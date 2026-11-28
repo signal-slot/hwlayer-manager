@@ -116,27 +116,48 @@ Filled by: `scripts/am62p-scenes.py` (planned).
 
 ## Photographs and camera-check
 
-One photograph per scene, with the verdict of `scripts/camera-check.py`.
-Replace each placeholder path with the committed photograph (the checker
-verifies that linked files exist).
+One photograph per scene as a markdown image link relative to `docs/`,
+followed by its `scripts/camera-check.py` verdict line. Commit each
+photograph under `docs/m3-am62p/` (use the real extension). The checker
+fails with fewer than 8 image links, a linked file that does not exist, or
+a link without a verdict on its line or the next 2 lines.
 
-- Photo 1: <photo-scene1.png>
-- Photo 2: <photo-scene2.png>
-- Photo 3: <photo-scene3.png>
-- Photo 4: <photo-scene4.png>
-- Photo 5: <photo-scene5.png>
-- Photo 6: <photo-scene6.png>
-- Photo 7: <photo-scene7.png>
-- Photo 8: <photo-scene8.png>
+Remove the code fence when filling in; it only keeps the link check of
+`check-doc-links.sh` from following the placeholders.
+
+```markdown
+![scene 1](m3-am62p/scene1.png)
 
 - Scene 1: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 2](m3-am62p/scene2.png)
+
 - Scene 2: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 3](m3-am62p/scene3.png)
+
 - Scene 3: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 4](m3-am62p/scene4.png)
+
 - Scene 4: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 5](m3-am62p/scene5.png)
+
 - Scene 5: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 6](m3-am62p/scene6.png)
+
 - Scene 6: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 7](m3-am62p/scene7.png)
+
 - Scene 7: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+
+![scene 8](m3-am62p/scene8.png)
+
 - Scene 8: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>
+```
 
 Filled by: `scripts/camera-check.py` (verdicts), the camera capture of the
 board session (photographs).

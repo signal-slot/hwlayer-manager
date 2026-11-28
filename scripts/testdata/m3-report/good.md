@@ -25,15 +25,36 @@ RESULT PASS
 
 ## Photographs and camera-check
 
-![scene 1](scene1.png)
+![scene 1](../am62p-photo-manifest/photos/scene1.png)
 
 - Scene 1: camera-check PASS
+
+![scene 2](../am62p-photo-manifest/photos/scene2.png)
+
 - Scene 2: camera-check PASS
+
+![scene 3](../am62p-photo-manifest/photos/scene3.png)
+
 - Scene 3: camera-check PASS
+
+![scene 4](../am62p-photo-manifest/photos/scene4.png)
+
 - Scene 4: camera-check PASS
+
+![scene 5](../am62p-photo-manifest/photos/scene5.png)
+
 - Scene 5: camera-check PASS
+
+![scene 6](../am62p-photo-manifest/photos/scene6.png)
+
 - Scene 6: camera-check PASS
+
+![scene 7](../am62p-photo-manifest/photos/scene7.png)
+
 - Scene 7: camera-check PASS
+
+![scene 8](../am62p-photo-manifest/photos/scene8.png)
+
 - Scene 8: camera-check PASS
 
 ## Restore and Torizon confirmation

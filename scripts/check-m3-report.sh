@@ -8,6 +8,11 @@
 #     markdown quoting/indent) and a "RESULT PASS|FAIL" line;
 #   - every image or file linked as [..](path) exists (relative to the report
 #     or the repository root; http(s) and #anchors are skipped);
+#   - photographs: at least 8 image links (target ending .png .jpg .jpeg
+#     .webp .gif, e.g. ![scene N](m3-am62p/sceneN.png)); each linked image
+#     exists relative to the report's directory, and its line or one of the
+#     next 2 lines holds "camera-check" followed by PASS, FAIL, SKIP or
+#     BLOCKED;
 #   - per scene a verdict line mentioning "scene N" and "camera-check"
 #     followed by PASS, FAIL, SKIP or BLOCKED;
 #   - board, BSP, kernel and panel each as a heading or a "Label:" line;
@@ -58,6 +63,38 @@ while IFS= read -r l; do
 done <<EOF2
 $links
 EOF2
+
+# photographs: image links, their files and their verdicts
+imgs=$(awk '
+    { line[NR] = $0 }
+    END {
+        for (i = 1; i <= NR; i++) {
+            rest = line[i]
+            while (match(rest, /\]\([^)[:space:]]+\)/)) {
+                t = substr(rest, RSTART + 2, RLENGTH - 3)
+                rest = substr(rest, RSTART + RLENGTH)
+                sub(/#.*/, "", t)
+                if (tolower(t) !~ /\.(png|jpe?g|webp|gif)$/) continue
+                near = line[i] " " line[i + 1] " " line[i + 2]
+                v = (near ~ /camera-check.*(PASS|FAIL|SKIP|BLOCKED)/) ? "v" : "-"
+                print v, i, t
+            }
+        }
+    }' "$report")
+nimg=0
+if [ -n "$imgs" ]; then
+    while read -r v ln p; do
+        nimg=$((nimg + 1))
+        case $p in
+        http://* | https://*) ;;
+        *) [ -f "$dir/$p" ] || fail "photograph does not exist: $p (line $ln)" ;;
+        esac
+        [ "$v" = v ] || fail "photograph $p (line $ln) has no camera-check verdict on its line or the next 2"
+    done <<EOF3
+$imgs
+EOF3
+fi
+[ "$nimg" -ge 8 ] || fail "only $nimg photograph image links (need 8: ![scene N](path))"
 
 # board facts
 for label in board bsp kernel panel; do

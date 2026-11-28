@@ -8,14 +8,17 @@ chk=$here/check-m3-report.sh
 td=$here/testdata/m3-report
 tmp=$(mktemp -d "${TMPDIR:-.}/m3rt.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-cp "$td/scene1.png" "$tmp/"
+mkdir "$tmp/photos" || exit 2
+cp "$td"/../am62p-photo-manifest/photos/scene[1-8].png "$tmp/photos/"
+# the good report, with its photograph links pointing at the copies in $tmp
+sed 's|\.\./am62p-photo-manifest/photos/|photos/|' "$td/good.md" >"$tmp/good.md"
 rc=0
 bad() {
     echo "FAIL: $*" >&2
     rc=1
 }
 
-sh "$chk" "$td/good.md" >/dev/null 2>&1 || bad "good fixture rejected"
+sh "$chk" "$tmp/good.md" >/dev/null 2>&1 || bad "good fixture rejected"
 out=$(sh "$chk" "$tmp/nope.md" 2>&1) || bad "missing report must exit 0"
 case $out in
 *"no report yet"*) ;;
@@ -24,7 +27,7 @@ esac
 
 # case_ NAME SED-EXPR EXPECTED-MESSAGE
 case_() {
-    sed -e "$2" "$td/good.md" >"$tmp/$1.md"
+    sed -e "$2" "$tmp/good.md" >"$tmp/$1.md"
     out=$(sh "$chk" "$tmp/$1.md" 2>&1) && bad "$1 accepted"
     case $out in
     *"$3"*) ;;
@@ -34,7 +37,11 @@ case_() {
 case_ nodate 's/2026-12-01/some day/g' 'no date'
 case_ noscene 's/^SCENE 5 /SCENE X /' "missing console line 'SCENE 5"
 case_ noresult 's/^RESULT PASS/DONE/' "RESULT"
-case_ nolink 's/scene1.png/gone.png/' 'does not exist: gone.png'
+case_ nolink 's|photos/scene1.png|photos/gone.png|' 'does not exist: photos/gone.png'
+case_ missingphoto 's|photos/scene4.png|photos/scene4.jpg|' 'photograph does not exist: photos/scene4.jpg'
+case_ toofewlinks 's|^!\[scene [78]\](.*)$|scene image omitted|' 'only 6 photograph image links'
+case_ plainphoto 's|^!\[scene \([1-8]\)\](\(.*\))$|Photo \1: \2|' 'only 0 photograph image links'
+case_ noimgverdict '/^- Scene 6: camera-check/d' 'photograph photos/scene6.png (line'
 case_ noverdict 's/^- Scene 3: camera-check PASS/- Scene 3: looked fine/' 'scene 3 has no camera-check'
 case_ nopanel 's/^- Panel:.*//' "no 'panel'"
 case_ nokernel 's/^- Kernel:.*//' "no 'kernel'"
