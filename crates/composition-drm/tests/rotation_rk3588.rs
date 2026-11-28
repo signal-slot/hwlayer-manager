@@ -384,3 +384,86 @@ fn rotated_layer_still_fails_the_scaling_check_without_a_scaler() {
     let reasons = no_plane_reasons(plane_ids(&caps, &[l(Rect::new(0, 0, 128, 64))]));
     assert!(reasons.contains(RejectReasons::SCALING), "{reasons:?}");
 }
+
+// ---- DriverProfile::Rk3588Vop2: what the profile claims about transforms ----
+//
+// Recorded rotation data (docs/observed/rk3588-props.md and
+// docs/rk3588-vop2-session-2026-11-28.md, observed 2026-11-27/28, kernel
+// 6.18.55-current-rockchip64): the `rotation` property is a bitmask whose
+// current value is 1 (rotate-0) on all eight planes; the supported bits were
+// NOT recorded. docs/observed/rk3588-source.md (read from source, vendor
+// develop-6.1) lists Cluster main windows with ROTATE_90/270 and REFLECT_X/Y
+// and Esmart with REFLECT_Y only, but that is the vendor kernel, not the
+// board's. The profile therefore adds no transform claim (src/profile/rk3588.rs
+// header, "Transforms"). No recorded value contradicts that claim, so no
+// assertion below is `#[ignore]`d; the claim is simply unmeasured.
+
+fn rk3588(mut caps: Capabilities) -> Capabilities {
+    DriverProfile::Rk3588Vop2.apply(&mut caps);
+    caps
+}
+
+fn cluster_ids() -> Vec<u32> {
+    PLANES
+        .iter()
+        .filter(|p| p.2 == Class::Cluster)
+        .map(|p| p.0)
+        .collect()
+}
+
+fn esmart_ids() -> Vec<u32> {
+    PLANES
+        .iter()
+        .filter(|p| p.2 == Class::Esmart)
+        .map(|p| p.0)
+        .collect()
+}
+
+#[test]
+fn rk3588_profile_adds_no_transform_to_recorded_planes() {
+    // Recorded rotation value is rotate-0 only (rk3588-props.md): caps carry 0.
+    let caps = rk3588(full_caps());
+    assert!(!caps.planes.is_empty());
+    for plane in caps.planes.iter() {
+        assert_eq!(plane.transforms, 0, "plane {}", plane.id.0);
+    }
+}
+
+#[test]
+fn rk3588_profile_refuses_every_transform_on_both_classes() {
+    // rk3588-props.md: supported bits unobserved, so no transform is offered.
+    for ids in [cluster_ids(), esmart_ids()] {
+        let caps = rk3588(caps_with(&ids));
+        for transform in TRANSFORMS {
+            for buffer in [LIN, AFBC] {
+                let r = plane_ids(&caps, &[rotated(buffer, 0, transform)]);
+                assert!(transform_refused(r), "{ids:?} {transform:?} {buffer:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn rk3588_profile_keeps_a_transform_mask_kms_reports() {
+    // If a later dump lists supported bits, the profile must not erase them
+    // (src/profile/rk3588.rs: "transforms stays as KMS gave it").
+    // Cluster mask follows rk3588-source.md (read from source): all five;
+    // Esmart stays 0 (the builder cannot set a per-class Esmart mask).
+    let ids: Vec<u32> = PLANES.iter().map(|p| p.0).collect();
+    let caps = rk3588(build(&ids, all_transforms_mask(), false));
+    for plane in caps.planes.iter() {
+        let want = if cluster_ids().contains(&plane.id.0) {
+            all_transforms_mask()
+        } else {
+            0
+        };
+        assert_eq!(plane.transforms, want, "plane {}", plane.id.0);
+    }
+}
+
+#[test]
+fn rk3588_profile_normal_transform_still_plans() {
+    // rotate-0 is the recorded current value on every plane (rk3588-props.md).
+    let caps = rk3588(full_caps());
+    assert!(plane_ids(&caps, &[layer(LIN, 0)]).is_ok());
+}
