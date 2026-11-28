@@ -273,10 +273,15 @@ render node on both boards is not a display path. — source; observed 2026-11-2
    works; the CM4 has no capture).
 2. **Bandwidth and underrun.** Load the HVS with many large and scaled layers and read
    `hvs_underrun`; find where frames drop while `TEST_ONLY` still passes. No threshold is known;
-   both boards read 0 under two planes only.
+   both boards read 0 under two planes only. **Status: open** (board sessions running, 2026-11-29);
+   summary in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
 3. **Modifier set per generation.** Dump the raw `IN_FORMATS` on the CM4 (not done), check the
    modifier numbering against `drm_fourcc.h`, `TEST_ONLY` a T-tiled and a SAND64 buffer on the Pi 5
    to settle the blob-versus-source disagreement (§5), then commit a real SAND NV12 buffer on both.
+   **Status: partly answered.** CM4 done 2026-11-28: 49 pairs per plane on all 60 planes, above the cut
+   of 32, linear last, no AFBC, numbering matches `drm_fourcc.h`
+   ([`../observed/bcm2711-cm4-in-formats-2026-11-28.md`](../observed/bcm2711-cm4-in-formats-2026-11-28.md));
+   the Pi 5 `TEST_ONLY` and real SAND commits are still open; summary in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
 4. **Plane count after the enumeration fix.** Re-run probe on both boards with the fix; record how
    many planes each output gets; decide cursor handling and whether `MAX_PLANES` 16 is enough.
 5. **Two overlays, primary off.** `TEST_ONLY` a CRTC with its primary disabled and two overlays
@@ -285,7 +290,12 @@ render node on both boards is not a display path. — source; observed 2026-11-2
    does; the source suggests commits on a channel are serialised.
 7. **Two active outputs.** Neither board had a second output active. Drive two (CM4 HDMI, Pi 5
    HDMI-A-2) and check overlay sharing, channel pinning (Pi 5: HDMI1 against `moplet`) and the
-   dlist budget.
+   dlist budget. **Status: partly answered.** CM4 done 2026-11-28: both outputs driven at once, an overlay
+   serves one CRTC at a time, at most 107 of 4064 dlist words, underrun 0
+   ([`../observed/bcm2711-cm4-two-outputs-2026-11-28.md`](../observed/bcm2711-cm4-two-outputs-2026-11-28.md)).
+   Pi 5 not answerable with one sink (one-output baseline only,
+   [`../observed/bcm2712-two-outputs-2026-11-28.md`](../observed/bcm2712-two-outputs-2026-11-28.md)); summary
+   in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
 8. **Pi 5 plane arithmetic.** The recorded 4 primaries, 34, 16 and 3 add up to 57, not 56; read the
    device tree and `state` side by side and type the extra planes (cursor or not).
 9. **Rotation.** Program rotate-180 and reflect on both generations once composition-drm does, and
@@ -293,7 +303,10 @@ render node on both boards is not a display path. — source; observed 2026-11-2
 10. **Which kernel.** Source rows are `rpi-6.18.y` at one commit; the CM4 runs 6.12.47 and the Pi 5
     6.18.50. Re-check plane, modifier and LBM details against the kernels that run.
 11. **CM4 display check.** The panel has no capture; z-order and alpha there stay unverified until
-    something looks at the glass.
+    something looks at the glass. **Status: answered for HDMI-A-1** (2026-11-28): z-order and alpha seen on
+    glass through the KVM, DSI-1 not looked at
+    ([`../observed/bcm2711-cm4-glass-2026-11-28.md`](../observed/bcm2711-cm4-glass-2026-11-28.md)); summary
+    in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
 12. **Detection key.** Whether an HVS profile is keyed on the GPU compatible string, the modifier
     set, or an explicit option.
 
