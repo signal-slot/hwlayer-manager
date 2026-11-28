@@ -12,7 +12,14 @@ written (the writing session had no network access). Every statement about
 the Hardware Composer is therefore tagged **inferred**: it is the author's
 recollection of the public AOSP interface, to be re-read against the cited
 paths before anyone relies on it. Statements about this repository are
-**read from source**. Public places to check the HWC side:
+**read from source**. A later retry fetched only `IComposerClient.aidl` (main branch, 2026-11-29).
+It read from source that this file carries fences only for the readback
+buffer (`getReadbackBufferFence` returns an acquire sync fence fd that
+"must signal" before the buffer is accessed; `setReadbackBuffer` takes a
+`releaseFence` fd). The per-layer acquire, per-display present and per-layer
+release fences are defined in other files of the directory (`Buffer.aidl`,
+`CommandResultPayload.aidl`), which that retry could not fetch; those claims
+stay **inferred**. Public places to check the HWC side:
 
 - AOSP, `hardware/interfaces`, directory
   `graphics/composer/aidl/android/hardware/graphics/composer3/`
