@@ -116,6 +116,41 @@ py "$tool" "$root/swapz.txt" --out "$root/m6" --phase swapped > /dev/null 2> "$r
 rc=$?
 if [ $rc -eq 3 ] && grep -q 'fixed zpos' "$root/m6.err"; then ok "SWAPZ line: --phase swapped is exit 3"; else bad "SWAPZ line --phase swapped"; fi
 
+# Valid JSON (json.tool) and the option flags; bad arguments are exit 2.
+for f in "$root/a/expect-normal.json" "$root/b/expect-swapped.json" "$root/c/expect-commit.json"; do
+    if py -m json.tool "$f" > /dev/null 2>&1; then ok "json.tool accepts $(basename "$f")"; else bad "json.tool $f"; fi
+done
+cat > "$root/keys.py" <<'P'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert set(d) == {"rotation", "panel", "tolerance", "regions"}, sorted(d)
+assert d["panel"]["unit"] == "frac" and len(d["panel"]["corners"]) == 4
+assert [r["name"] for r in d["regions"]] == ["green block", "overlay opaque over green", "background"]
+assert [r["expect"] for r in d["regions"]] == [[0, 255, 0], [255, 255, 0], [16, 32, 48]]
+assert all(set(r) == {"name", "rect", "expect"} for r in d["regions"])
+P
+if py "$root/keys.py" "$root/a/expect-normal.json"; then ok "expected keys and colours"; else bad "expected keys and colours"; fi
+py "$tool" "$root/n.txt" --out "$root/o1" --size 0.1 --tolerance 12 --rotation 90 > /dev/null
+if py -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["rotation"]==90 and d["tolerance"]==12 and d["regions"][0]["rect"]==[0.15,0.45,0.25,0.55], d' "$root/o1/expect-normal.json"; then ok "--size/--tolerance/--rotation"; else bad "--size/--tolerance/--rotation"; fi
+py "$tool" "$root/n.txt" --out "$root/o2" --panel corners --corners 0.1,0.1,0.9,0.1,0.9,0.9,0.1,0.9 > /dev/null
+if py -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["panel"]["corners"]==[[0.1,0.1],[0.9,0.1],[0.9,0.9],[0.1,0.9]]' "$root/o2/expect-normal.json"; then ok "--panel corners"; else bad "--panel corners"; fi
+badarg() {
+    name=$1; shift
+    py "$tool" "$@" > /dev/null 2>&1
+    [ $? -eq 2 ] && ok "$name is exit 2" || bad "$name"
+}
+badarg "unknown option" "$root/n.txt" --out "$root/q" --bogus
+badarg "two inputs" "$root/n.txt" "$root/ns.txt" --out "$root/q"
+badarg "--out without value" "$root/n.txt" --out
+badarg "--size not a number" "$root/n.txt" --out "$root/q" --size abc
+badarg "--size zero" "$root/n.txt" --out "$root/q" --size 0
+badarg "--size above 1" "$root/n.txt" --out "$root/q" --size 1.5
+badarg "--rotation not an int" "$root/n.txt" --out "$root/q" --rotation x
+badarg "--panel unknown" "$root/n.txt" --out "$root/q" --panel bogus
+badarg "--panel corners without --corners" "$root/n.txt" --out "$root/q" --panel corners
+badarg "--corners with 6 values" "$root/n.txt" --out "$root/q" --panel corners --corners 0,0,1,0,1,1
+badarg "bad --phase name" "$root/n.txt" --out "$root/q" --phase 'Bad Name'
+
 # Round trip: a picture painted from the canned text, and one with a wrong colour.
 cat > "$root/mk.py" <<'P'
 import re, sys
