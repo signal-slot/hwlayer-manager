@@ -283,7 +283,9 @@ from the session and comparison files linked in them.
   refusal. Equal zpos on one CRTC was not tried (the sweep only uses distinct
   values; `crates/composition-drm/examples/zpos_probe.rs`, read from source,
   covers exactly this case), and the cross-CRTC case cannot be made on this
-  board (HDMIA-2 disconnected, observed 2026-11-28).*
+  board (HDMIA-2 disconnected, observed 2026-11-28). *Update 2026-11-28: a further session
+  could not reach the board, so it stays open; see
+  [`rk3588-vop2-session-2026-11-28b.md`](rk3588-vop2-session-2026-11-28b.md).*
 - **Q7.** Does a second output work through two leases on this board? The
   recorded board has no second connected output.
   *Status (2026-11-29): still open — the board still has one connected output
@@ -310,7 +312,10 @@ from the session and comparison files linked in them.
   `camera-check` was not run (`verify-camera-2026-11-28.txt`). The driver
   offers no async flip (`async page flip: 0`, observed 2026-11-27 in the
   probe record). The intended semantics are read from source
-  ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md)).*
+  ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md)).
+  *Update 2026-11-28: still open; a further session could not reach the board
+  ([`rk3588-vop2-session-2026-11-28b.md`](rk3588-vop2-session-2026-11-28b.md)),
+  which lists the commands for the next one.*
 
 ## 8. Proposed items
 
