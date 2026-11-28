@@ -54,6 +54,120 @@ Use colours measured from a calibration picture of the same camera if possible;
 the camera's colour response is not sRGB-exact, so choose saturated, well-separated
 colours and a generous tolerance, and check the distance column for margin.
 
+## Arguments
+
+| argument | meaning |
+|---|---|
+| `PICTURE` | image to judge (first positional) |
+| `EXPECT.json` | expectation file (second positional); exactly two positionals, else exit 2 |
+| `--compare PICTURE2` | second picture for `compare` and `regions_after` entries; required if the file has `compare` |
+| `--rotation N` | clockwise rotation (integer; 0, 90, 180 or 270 take effect), overrides `"rotation"` in the file (default 180) |
+| `--panel full\|auto` | overrides `"panel"` in the file; any other value is an input error |
+| `--json` | print the full result as JSON instead of the text report |
+| `--self-test` | run the built-in checks on synthetic pictures and print `PASS` |
+| `-h`, `--help` | print the script's usage text, exit 0 |
+
+An unknown `-option` is an input error.
+
+## Input image
+
+Any picture of the screen: a camera photo of a panel, or a KVM frame. With
+Pillow installed any format loads; without it only 8-bit PNG and binary PPM
+(P6). The image is converted to 8-bit RGB. The script does not record the
+picture's size or colour range.
+
+## EXPECT JSON
+
+Top-level keys, as read in `run()` and `prepare()`:
+
+| key | default | meaning |
+|---|---|---|
+| `rotation` | `180` | degrees clockwise, applied first |
+| `panel` | `"auto"` | `"auto"`, `"full"`, a list of four corners, or `{"corners": [...], "unit": "px"\|"frac"}` |
+| `tolerance` | `40` | default RGB distance limit for regions with `expect` |
+| `regions` | `[]` | list of `{"name", "rect": [u0,v0,u1,v1], "expect": [r,g,b], "tolerance"}`; `name` and `rect` are required, `expect` and `tolerance` optional |
+| `regions_after` | none | like `regions`, judged in the second picture (needs `--compare`) |
+| `compare` | `[]` | list of `{"region", "expect": "changed"\|"same", "threshold"}`; `region` must name an entry of `regions` |
+
+Duplicate region names, a `rect` outside `0<=u0<u1<=1`, `0<=v0<v1<=1`, a region
+that maps outside the picture, `compare` without `--compare`, and a file that
+defines nothing to check are input errors (exit 2).
+
+### Where the files come from
+
+The checker does not write EXPECT files. Two generators do. Both only state
+what a picture should show, not what any board showed:
+
+- `scripts/twoplane-expect.py` turns the `EXPECT` lines printed by the
+  `twoplane` and `plane_commit` examples into one JSON file per phase (see
+  [`twoplane-expect-README.md`](twoplane-expect-README.md)). Defaults:
+  rotation 0, panel `full`, tolerance 40.
+- `scripts/scenario-expect.py` writes the file for the picture a
+  `tools/drm-harness` scenario leaves for rows A1-A6 (see
+  [`scenario-expect-README.md`](scenario-expect-README.md)). By default it
+  writes `"rotation": 0` and the four frac corners `0,0 .. 1,1`, which equals
+  `full`, so the files suit KVM pictures. For a camera use its
+  `--panel corners` option.
+
+`scenario-expect.py` adds `compare` entries for these scenarios:
+
+- `stop`, and `modeset` with `--modeset-compare changed` (its default): each
+  listed region must be `changed` between the hold picture and the later
+  picture, threshold 60 unless `--threshold` is given.
+- `combos`: `same`, threshold 30 (nothing is committed).
+
+`--modeset-compare drawing` writes no `compare` but the two-planes colours,
+for a sink that scales both modes to the same picture. Judge the picture taken
+in each mode with the same file, without `--compare`. How `board-scenarios.sh`
+chooses between the two is not covered here (the wiring is a separate item).
+
+## Verdict output
+
+Text report, one line per judged entry, then the verdict:
+
+```
+PASS  A_only           measured (220.0, 20.0, 20.0) expected (220.0, 20.0, 20.0) distance    0.0 tol  60.0
+PASS  after:NAME       ...                                   (regions_after entries)
+FAIL  compare NAME     want changed distance   12.0 threshold  60.0  A (r,g,b) B (r,g,b)
+VERDICT: FAIL
+```
+
+The columns are the mean colour, the expected colour, the Euclidean RGB
+distance and the tolerance; compare lines show the threshold and the two
+means. The last line is `VERDICT: PASS` only if every line passed. Regions
+without `expect` print nothing. With `--json` the output is
+`{"regions": [...], "regions_after": [...], "compare": [...], "pass": bool}`
+(`regions_after` and `compare` only when present), entries with the fields of
+the text line (`name`, `measured`, `expected`, `distance`, `tolerance`, `ok`;
+compare: `name`, `expect`, `distance`, `threshold`, `ok`, `a`, `b`). Errors
+print `error: ...` on stderr and nothing on stdout.
+
+| exit | meaning |
+|---|---|
+| 0 | `VERDICT: PASS` (also `--help`, and a passing `--self-test`) |
+| 1 | `VERDICT: FAIL` (a failing self-test also exits 1) |
+| 2 | usage or input error: bad option, unreadable picture or JSON, invalid expectation |
+
+## Thresholds
+
+All values are read from `camera-check.py` and `scenario-expect.py`. None is a
+measurement on a board, a camera or a KVM.
+
+| value | where | set by |
+|---|---|---|
+| region tolerance 40 | `camera-check.py`, `run()` | `tolerance` at top level or per region |
+| compare threshold 30 | `camera-check.py`, `run()` | `threshold` per `compare` entry |
+| 16 x 16 samples per region | `SAMPLES` | fixed |
+| auto panel: bright = luminance (0.299 R + 0.587 G + 0.114 B) at or above the midpoint of the darkest and brightest sample; less than 20 apart is an error ("no bright area"); sampling step `max(w,h)//400` | `auto_corners()` | fixed |
+| tolerance 40 for coloured scenario files | `scenario-expect.py`, `DEFAULT_TOL` | `--tolerance` |
+| tolerance for `rotate` and `revoke`: `max(40, round(363*32/(0.22*width)) + 20)`, sized for the worst case of the moving white bar | `bar_tolerance()` | `--tolerance` |
+| compare threshold 60 (`stop`, `modeset` changed), 30 (`combos` same) | `scenario-expect.py` | `--threshold` |
+
+The tolerances 60 and 50 in the examples below are example choices, not
+measured limits. A pass only says the mean colours are within the stated
+distance of the expected colours; it does not say the tolerance suits a given
+board. Look at the distance column of a known pattern before trusting one.
+
 ## Example: two overlapping solid planes, top colour in the overlap
 
 Plane A (red, bottom plane) covers u 0.10..0.60, v 0.30..0.90. Plane B (blue, top
@@ -231,6 +345,8 @@ picture without the log, or a log without the picture, is not a pass.
   PNG can take tens of seconds. Install Pillow or downscale first.
 - The self-test runs every JSON example of this file on synthetic pictures of the
   layouts described, with a black panel background.
+  It expects exactly four `json` fenced blocks in this file, so show any other
+  JSON or output in an unlabelled fence.
 
 - Colours are 8-bit RGB, distances are Euclidean in RGB (max about 441).
 - `--json` prints the full result for the report.
