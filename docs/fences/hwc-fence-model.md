@@ -19,7 +19,33 @@ buffer (`getReadbackBufferFence` returns an acquire sync fence fd that
 `releaseFence` fd). The per-layer acquire, per-display present and per-layer
 release fences are defined in other files of the directory (`Buffer.aidl`,
 `CommandResultPayload.aidl`), which that retry could not fetch; those claims
-stay **inferred**. Public places to check the HWC side:
+stay **inferred**.
+
+Update, same day: `Buffer.aidl` and `CommandResultPayload.aidl` were then
+fetched (same URL pattern, `?format=TEXT`, base64) and their comments read
+from source:
+
+- `Buffer.fence`: "Buffer fence that represents when it is safe to access
+  the buffer. A null fence indicates that the buffer can be accessed
+  immediately." (read from source; the buffer also carries `slot` and
+  `handle`).
+- `CommandResultPayload.presentFence`: for physical displays "must be
+  signaled at the vsync when the result of composition of this frame starts
+  to appear (for video-mode panels) or starts to transfer to panel memory
+  (for command-mode panels)"; for virtual displays when writes to the output
+  buffer have completed (read from source). So it marks the start of
+  appearing, not the end of scanout.
+- `CommandResultPayload.releaseFences`: for "device layers on this display
+  which will receive new buffer contents this frame", a fence "signaled
+  after the device has finished reading from the buffer presented in the
+  prior frame"; if a layer's fence is not returned the prior buffer is
+  assumed writable; fences must be unique per layer even if they point to
+  the same sync object (read from source).
+
+These confirm the §1 table and §4 point 2 (one descriptor per consumer). The
+rest of §1 (ownership of the acquire fd, GPU-composited layers, error
+behaviour) was not in those comments and stays **inferred**. Public places to
+check the HWC side:
 
 - AOSP, `hardware/interfaces`, directory
   `graphics/composer/aidl/android/hardware/graphics/composer3/`
