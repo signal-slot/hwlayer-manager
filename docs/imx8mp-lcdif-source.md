@@ -130,6 +130,85 @@ file and may be off by a few lines.
 | Vendor ARGB formats are advertised but, with a single plane at zpos 0, there is nothing to blend with in this file | `lcdifv3-plane.c:22-30`, `~150-177` | inferred |
 | The vendor tree adds no overlay or blending beyond mainline, as far as this plane file shows; the CRTC file, register layer, DT nodes and `gpu-viv` stay unread | section above | inferred (open) |
 
+## 10. 6.12 Atmark tree (read from source)
+
+Date: 2026-11-29. No board was used; nothing here is `observed`.
+
+**Version.** Atmark's public repository `atmark-techno/linux-6.12-at`
+(`github.com/atmark-techno/linux-6.12-at`), tag `6.12.105-r0`: tag object
+`f407f2092fa6b493cbd5842b57317abd485df15d`, peeled commit
+`c81457c34d65b452e985ff129784ba7b6ccc7d66` (both from `git ls-remote`). The
+tag's `Makefile` starts `VERSION = 6`, `PATCHLEVEL = 12`, `SUBLEVEL = 105`,
+`EXTRAVERSION =` (read from source). It is the closest tag to the X2's
+`6.12.105-0-at`: same sublevel; the `-r0` tag is Atmark's release of it, and
+that the running `-0-at` build is exactly this commit is `inferred`. The newest
+tags listed are `6.12.119-r0` and below; `6.12.98-r1` precedes `6.12.105-r0`.
+
+**How it was read, and the limits.** `git clone`/`fetch` and `curl` were
+refused on this node, so the files were fetched as raw pages through a web
+reader and read from its output; nothing was cloned into the dependency cache.
+Line numbers are therefore **approximate**: about ±1 for `lcdifv3-plane.c`,
+about ±10 for `lcdifv3-crtc.c`, about ±15 for `lcdifv3-common.c`. Re-count
+before quoting them. Files read: `drivers/gpu/drm/imx/lcdifv3/{lcdifv3-plane.c,
+lcdifv3-plane.h, lcdifv3-crtc.c, lcdifv3-kms.c}`,
+`drivers/gpu/imx/lcdifv3/lcdifv3-common.c`, `include/video/imx-lcdifv3.h`
+(declarations only). **Not read:** `lcdifv3-regs.h` (bit values), the DT nodes
+of the X2, the HDMI/PVI bridge path, and DRM core. The plane file's licence
+line is GPL-2.0+; nothing is copied here.
+
+All paths below are relative to the Atmark root. "6.6" means section 9.
+
+| Fact | Where (6.12.105-r0) | Tag |
+|---|---|---|
+| Plane format list: XRGB8888, ARGB8888, RGB565, XBGR8888, ABGR8888, ARGB1555, XRGB1555 (seven; no YUV, no XRGB4444). Same list as 6.6 | `drivers/gpu/drm/imx/lcdifv3/lcdifv3-plane.c:22-30` | read from source |
+| The plane is created with a NULL modifier list and `fb_modifiers_not_supported` is set: linear only, same as 6.6 | `lcdifv3-plane.c:~166-186` | read from source |
+| Scaling: `drm_atomic_helper_check_plane_state` with `DRM_PLANE_NO_SCALING` both ways, can-position false, can-update-disabled true. Same as 6.6 | `lcdifv3-plane.c:~55-63` | read from source |
+| A nonzero `crtc_x` or `crtc_y` returns `-EINVAL` (comment: the CRTC can only show a plane from (0,0)); an invisible plane returns `-EINVAL`. Same as 6.6 | `lcdifv3-plane.c:~51-53`, `~65-66` | read from source |
+| There is no check in the plane file that the plane is as large as the mode. Full-screen follows only from `NO_SCALING` with can-position false (the clipped destination must equal the unscaled source, and must cover the CRTC area; a destination smaller than the mode is, I expect, refused by the helper's "can position" rule) | `lcdifv3-plane.c:~55-66` | inferred |
+| Pitch rule: if there is an old fb and the CRTC state does not already have `mode_changed`, a different `pitches[0]` sets `crtc_state->mode_changed = true`; the comment says the pitch registers cannot be configured while the controller runs. Same as 6.6 | `lcdifv3-plane.c:~68-75` | read from source |
+| The pitch register (`CTRLDESCL0_3`, built from scratch: pitch plus fixed burst fields) is written by `lcdifv3_set_pitch`, whose only caller in the files read is the CRTC `atomic_enable`; the plane update never writes it | `drivers/gpu/imx/lcdifv3/lcdifv3-common.c:~347-372`; `lcdifv3-crtc.c:~170` | read from source |
+| So a new pitch reaches hardware only through a modeset (disable, then enable) | the two rows above | inferred |
+| The CRTC `atomic_check` does not look at `mode_changed`; it refuses an active CRTC with an empty plane mask and accepts bus formats RGB565_1X16, RGB666_1X18 and RGB888_1X24 only (`-EINVAL`) | `lcdifv3-crtc.c:~84-118` | read from source |
+| How the forced modeset surfaces: the driver itself returns no error for a pitch change. Without `DRM_MODE_ATOMIC_ALLOW_MODESET`, the DRM core refuses a commit (including `TEST_ONLY`) that needs a modeset, with `-EINVAL`; with the flag, `TEST_ONLY` passes and a real commit does a full CRTC disable and enable. The tree read does not contain that code | DRM core, not read here | inferred |
+| Plane `atomic_update` handles `DRM_PLANE_TYPE_PRIMARY` only (source offset plus fb DMA address, then `lcdifv3_set_pix_fmt`); the default branch is a "TODO: add overlay later" return. Still a TODO in 6.12 | `lcdifv3-plane.c:~95-113` | read from source |
+| The CRTC holds `plane[2]` but `lcdifv3_crtc_init` creates only the primary (zpos 0) and a comment `/* TODO: Overlay plane */`; no cursor plane. `lcdifv3_set_fb_addr` ignores any id other than 0 ("TODO: add overlay support") | `lcdifv3-crtc.c:~28`, `~265-285`; `lcdifv3-common.c:~332-345` | read from source |
+| zpos: `lcdifv3_plane_init` refuses nonzero zpos and creates an immutable zpos property (value 0). Same as 6.6 | `lcdifv3-plane.c:~169-192` | read from source |
+| No alpha or pixel-blend-mode property is created, and no alpha, global-alpha or blend register is written in any file read | `lcdifv3-plane.c:~157-195`; `lcdifv3-common.c` (no match) | read from source |
+| `lcdifv3_set_pix_fmt` writes one BPP code in `CTRLDESCL0_5`: RGB565 to the 16-bit RGB565 code; ARGB1555 and XRGB1555 to one ARGB1555 code; ARGB8888 and XRGB8888 to one ARGB8888 code; ABGR8888 and XBGR8888 to one ABGR8888 code; anything else is `-EINVAL` ("unsupported pixel format") | `lcdifv3-common.c:~267-300` | read from source |
+| So AR24 and XR24 (also AB24/XB24, AR15/XR15) program identical registers. Whether the scanout then ignores or blends the alpha byte is a hardware property the code cannot show; with no blend source and nothing programmed, the picture is expected to equal the X variant | the two rows above | inferred |
+| Mode config: `max_width` and `max_height` are 4096 (mainline: 0xffff) | `lcdifv3-crtc.c:~335-345` | read from source |
+| The commit tail is custom: modeset disables, modeset enables, planes (active only), hw done, wait for vblanks, cleanup. The CRTC flush only sets shadow-load | `lcdifv3-kms.c`; `lcdifv3-crtc.c:~134-141` | read from source |
+| `lcdifv3_disable_controller` clears the enable bit, waits 20-25 ms, then clears display-on; the comment says DMA configuration takes effect only at the end of a frame | `lcdifv3-common.c:~480-512` | read from source |
+| The core driver compatibles seen are `fsl,imx93-lcdif`, `fsl,imx8mp-lcdif1` and `fsl,imx8mp-lcdif2`; which driver binds the HDMI LCDIF (`lcdif3`) on the X2 was not read | `lcdifv3-common.c:~70-76` | read from source (partial; open) |
+
+### Differences from 6.6 (section 9)
+
+| Item | Result | Tag |
+|---|---|---|
+| Format list, NO_SCALING, (0,0) position and visibility `-EINVAL`, pitch forces `mode_changed`, primary-only `atomic_update` with the overlay TODO, zpos 0 immutable, no modifiers | Identical in 6.12.105-r0; **no difference** found in the plane file | read from source |
+| Overlay | Still a TODO in the plane file, the CRTC (`plane[2]` slot unused) and the register helper | read from source |
+| Pitch to register | New in this section: written only at CRTC enable; the 6.6 note had read only the plane file | read from source |
+| Maximum framebuffer size 4096 | New in this section; no 6.6 figure was recorded | read from source |
+
+### What this changes for the profile and the board run
+
+- `profile/imx8mp.rs`: nothing in 6.12 contradicts the proposal (scaling
+  None, `full_output_only`, one plane, immutable zpos 0, no alpha or blend
+  property, linear only). No format beyond the seven above should be listed;
+  XRGB4444 and the YUV formats of mainline are not in this tree (read from source).
+  A maximum size of 4096 may be recorded as read from source, not observed.
+- Pitch case (proposal item 5): expect `TEST_ONLY` without `ALLOW_MODESET` to
+  fail with `-EINVAL`, with the flag to pass, and the committed change to
+  blank and re-light the output (inferred). A pitch change on the same fb with
+  no old fb or an already-modeset CRTC takes no such path.
+- Format case: RG16, XB24, AB24, AR15, XR15 without the modifier flag should
+  all be in the list and pass `TEST_ONLY`; XR12 should not (read from source).
+- Alpha case: AR24 and AB24 are expected to show the same KVM picture as XR24
+  and XB24, since no register differs (inferred). A picture that does differ
+  would point at the scanout or the HDMI bridge, not at this tree.
+- Open: the HDMI LCDIF binding on the X2 and the bit values in
+  `lcdifv3-regs.h` are unread.
+
 ## Open questions
 
 1. **Vendor tree, mostly unread.** Only `lcdifv3-plane.c` was read. The
