@@ -47,4 +47,49 @@ sh "$S" --root "$R" snapshot "$T/c"
 sh "$S" compare "$T/a" "$T/c" >"$T/out"; rc=$?
 [ $rc -eq 1 ] || fail "diff exit $rc"
 grep -q 'driver tidss bound' "$T/out" || fail "diff content"
+
+# --- m4boot, firmware names and firmware files ---
+mkdir -p "$T/bin" "$R/lib/firmware"
+cat >"$T/bin/fw_printenv" <<'X'
+#!/bin/sh
+echo "m4boot=$(cat "$FAKE_M4BOOT")"
+X
+chmod +x "$T/bin/fw_printenv"
+echo ';' >"$T/m4"; export FAKE_M4BOOT=$T/m4
+echo blob >"$R/lib/firmware/other.bin"
+snap() { PATH="$T/bin:$PATH" sh "$S" --root "$R" snapshot "$1" || fail "snapshot $1"; }
+snap "$T/d1"; snap "$T/d2"
+grep -q '^m4boot ;$' "$T/d1" || fail "m4boot not recorded"
+grep -q '^remoteproc name=r5f state=offline firmware=fw.elf$' "$T/d1" || fail "rproc line"
+if grep -q other.bin "$T/d1"; then fail "unrelated firmware file listed"; fi
+[ "$(sh "$S" compare "$T/d1" "$T/d2")" = SAME ] || fail "case 1: identical"
+
+echo 'run m4_start' >"$T/m4"; snap "$T/d3"
+sh "$S" compare "$T/d1" "$T/d3" >/dev/null; [ $? -eq 1 ] || fail "case 2: m4boot change passed"
+echo ';' >"$T/m4"
+
+echo img >"$R/lib/firmware/am62p_r5f_test.elf"
+snap "$T/d4"
+grep -q '^fwfile /lib/firmware/am62p_r5f_test.elf 4 ' "$T/d4" || fail "fwfile line"
+sh "$S" compare "$T/d1" "$T/d4" >/dev/null; [ $? -eq 1 ] || fail "case 3: left-behind file passed"
+rm "$R/lib/firmware/am62p_r5f_test.elf"
+echo changed >"$R/lib/firmware/other.bin"
+snap "$T/d5"; [ "$(sh "$S" compare "$T/d1" "$T/d5")" = SAME ] || fail "unrelated file changed result"
+
+echo other.elf >"$R/sys/class/remoteproc/remoteproc0/firmware"
+snap "$T/d6"
+sh "$S" compare "$T/d1" "$T/d6" >/dev/null; [ $? -eq 1 ] || fail "case 4: firmware name change passed"
+echo fw.elf >"$R/sys/class/remoteproc/remoteproc0/firmware"
+
+mkdir -p "$R/sys/module/firmware_class/parameters"
+echo /tmp/x >"$R/sys/module/firmware_class/parameters/path"
+snap "$T/d7"
+sh "$S" compare "$T/d1" "$T/d7" >/dev/null; [ $? -eq 1 ] || fail "fwpath change passed"
+rm -r "$R/sys/module"
+
+STATE_FW_PRINTENV=no-such-fw-printenv sh "$S" --root "$R" snapshot "$T/u1" || fail "case 5: snapshot failed"
+STATE_FW_PRINTENV=no-such-fw-printenv sh "$S" --root "$R" snapshot "$T/u2" || fail "case 5b"
+grep -q '^m4boot unavailable$' "$T/u1" || fail "case 5: not unavailable"
+[ "$(sh "$S" compare "$T/u1" "$T/u2")" = SAME ] || fail "case 5: unavailable pair"
+if grep -q 'fw_set' "$S"; then fail "script mentions the env writer"; fi
 echo PASS
