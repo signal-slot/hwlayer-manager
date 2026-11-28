@@ -1,6 +1,6 @@
 # i.MX95 M7: reduced-scope bring-up if the M7 cannot own the DPU
 
-Date written: 2026-11-28. Method: reading this repository's recorded docs and
+Date written: 2026-11-28; steps checked against the repository tip on 2026-11-29. Method: reading this repository's recorded docs and
 scripts. Nothing here was run. **Everything below is not measured.** No board
 was touched for this file.
 
@@ -64,19 +64,31 @@ respect (**read from source**):
   restores them (**read from source**). Its behaviour on a board is **not
   measured**: it has only a host test, `scripts/imx95-m7-rproc.test.sh`.
 
-Repository paths the candidates would use. The `tests/board/...` paths do not
-exist in this snapshot; they are names for the items that build them
-(**inferred**):
+Repository paths the candidates use. Checked against the tip on 2026-11-29 by
+reading the tree (**read from source**); nothing was run:
 
-| Path | Role |
-| --- | --- |
-| `scripts/imx95-m7-rproc.sh` | load ELF from `/tmp`, run, capture, stop, restore |
-| `tests/board/imx95_m7/` | M7 hello and DPU ownership probe application |
-| `tests/board/imx95_m7_engine/` | M7 application linking `composition-ffi-staticlib` |
-| `tests/board/imx95_m7_shm/` | M7 renderer for the shared-memory candidate |
+| Path | Role | In the repository |
+| --- | --- | --- |
+| `scripts/prepare-zephyr.sh` | fetch the pinned Zephyr workspace and SDK under a directory you name | yes |
+| `scripts/build-zephyr-apps.sh` | `west build` every app in `tests/board/`, from the `west build -b` line in its `README.md` | yes |
+| `scripts/imx95-m7-rproc.sh` | load ELF from `/tmp`, run, capture, stop, restore | yes |
+| `scripts/imx95-m7-log.sh` | on the board: read the rpmsg tty for N seconds into a file under `/tmp` | yes |
+| `tests/board/imx95_m7/` | M7 hello and DPU probe application | yes |
+| `tests/board/imx95_m7_engine/` | M7 application linking `composition-ffi-staticlib` | yes |
+| `tests/board/imx95_m7_shm/` | M7 renderer for the shared-memory candidate | not yet in the repository: the app |
 | `crates/composition-ffi-staticlib` | the engine as `libcomposition_engine.a` (`no_std` with `panic-handler`) |
 | `crates/composition-ffi/include/composition_engine.h` | C header the Zephyr app includes |
 | `crates/composition-fake` | host reference for the scene the M7 would plan |
+
+Build and start (commands that exist): `scripts/prepare-zephyr.sh <dest-root>`
+prints the `ZEPHYR_WORKSPACE` and SDK lines to export;
+`scripts/build-zephyr-apps.sh` builds the apps (`--dry-run` lists the
+`west build` lines); the usage of `scripts/imx95-m7-rproc.sh` is in the header
+of the script. The script has two forms: `start IMAGE | stop`, and the
+one-shot `[--log FILE] ELF REMOTEPROC` used below. In the one-shot form `--log`
+runs `cat FILE` during the run and prints the result as `log:` lines; FILE
+must be a readable path on the board (a tty or a file), the script does not
+open a UART itself.
 
 ## 3. Candidate A: M7 read-only probe of DPU register ownership
 
@@ -88,7 +100,14 @@ Steps:
    value or the fault. No write to any of those addresses.
 2. Install a fault handler that records a bus fault, prints it and continues.
 3. Load with `scripts/imx95-m7-rproc.sh --log <log> <elf> <index>`, run a few
-   seconds; the script stops the core and restores settings.
+   seconds; the script stops the core and restores settings. The app
+   `tests/board/imx95_m7/` already prints its report over the console UART and,
+   with `CONFIG_HWLM_RPMSG=y` (default for the target), re-sends it over rpmsg
+   to every message it receives. So `<log>` must be an rpmsg tty that something
+   has written to: **not yet in the repository: a tty writer** (a helper that
+   sends one message to the M7's rpmsg tty and reads the reply). With
+   `-DCONFIG_HWLM_RPMSG=n` the report goes only to the console UART, which
+   `--log` cannot read; **not yet in the repository: a UART capture script**.
 4. Compare the reads with the Linux-side register view in
    [docs/imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md).
 
@@ -106,8 +125,14 @@ to be side-effect free; a clear-on-read status register would disturb Linux's
 DPU driver, so the list must exclude interrupt status registers. Reads while a
 clock is gated may hang the bus instead of faulting. Both **not measured**.
 
-Verdict lines (printed by the M7 per register, then a summary; the last is
-written by the host script):
+Verdict lines. **Not yet in the repository**: the app does not print any
+`M7P:` line today. It prints `dpu: <name> @0x<addr> = 0x<value>` or
+`dpu: <name> @0x<addr> bus error`, SCMI state lines and a
+`FRAMEGEN0_FGTIMESTAMP` line (`tests/board/imx95_m7/src/main.c`), and a change
+that prints `M7P:` lines is not done. **Not yet in the repository**: the host
+script that turns a captured log into the final `M7P: verdict` line. Until
+both exist, the `dpu:` lines are the evidence and the verdict is read by hand.
+Planned format:
 
 ```
 M7P: reg <name> <value-hex>
@@ -127,21 +152,25 @@ Board rules: nothing beyond section 2. Weston stays up.
 Steps:
 
 1. Build `tests/board/imx95_m7_engine/` as an upstream-Zephyr app linking
-   `composition-ffi-staticlib`, built with
+   `composition-ffi-staticlib` (the app's CMake runs cargo itself, see its
+   `README.md`; the equivalent host build is)
    `cargo build -p composition-ffi-staticlib --no-default-features --features panic-handler --target thumbv7em-none-eabihf --release`
    (the build [docs/ci.md](ci.md) already runs on the host).
-2. The app registers a C backend through `ce_backend_ops` that reports a fixed
-   synthetic output and planes (a fake, not the DPU), runs one fixed scene
-   through the planner, and prints the plan as text lines. The scene is taken
-   from [docs/m2-comparison-plan.md](m2-comparison-plan.md), cut down to what
-   the fake can describe.
-3. The lines go out over the M7 rpmsg log channel if the resource table and
-   OpenAMP are in the image, otherwise over the M7 console UART. The channel
-   is a separate design item (`docs/imx95-m7-rpmsg-log.md` if it has landed;
-   it is not in this snapshot). The host script's `--log` reads it.
+2. The app (exists) registers a C backend that reports a fixed synthetic
+   output and one primary plane (a fake, not the DPU), runs fixed scenes
+   through the planner and prints text lines such as `scene:`, `plan:` and
+   `RESULT: PASS`. Those scenes are the app's own, not the scene of
+   [docs/m2-comparison-plan.md](m2-comparison-plan.md).
+3. The app prints with `printk` over the console UART only
+   (`tests/board/imx95_m7_engine/prj.conf`). It has no rpmsg or OpenAMP code, so
+   `--log` and `scripts/imx95-m7-log.sh` (which read `ttyRPMSG*`) get nothing
+   from it. **Not yet in the repository**: a UART capture of the console, and
+   an rpmsg log channel in this app (design:
+   [docs/imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md)).
 4. Load, run, stop and restore with `scripts/imx95-m7-rproc.sh`.
-5. On the host, run the same scene through `composition-fake` and diff the
-   plan text.
+5. Comparing with the host plan: **not yet in the repository**: a host
+   program that prints the app's scenes from `composition-fake` in the same
+   text, so there is nothing to diff against yet.
 
 Proves (**inferred**): the `no_std` engine, built for `thumbv7em-none-eabihf`,
 starts and plans on the real Cortex-M7 under Zephyr; the M7 can be started and
@@ -153,7 +182,9 @@ fake, so every `Latched` event would be synthetic and must be labelled so);
 overlay; DPU ownership; timing against Linux. It cannot support an M2 claim
 about the display.
 
-Verdict lines:
+Verdict lines. **Not yet in the repository**: the app prints no `M7E:` line
+(only the lines named in step 2), and the host script that writes the final
+verdict does not exist. Planned format:
 
 ```
 M7E: engine start ok abi=<n>
@@ -172,7 +203,7 @@ Board rules: nothing beyond section 2. The display is not touched.
 
 Steps:
 
-1. `tests/board/imx95_m7_shm/` renders a known pattern (gradient with a frame
+1. `tests/board/imx95_m7_shm/` (not yet in the repository) renders a known pattern (gradient with a frame
    counter in a corner) into a DDR region both sides can address, and logs a
    counter and a checksum.
 2. A small Linux program kept in the repository (a new directory under
@@ -209,7 +240,8 @@ Variant that stops Weston: the Linux program takes DRM master itself. That fits
 active afterwards, and only with a display lease for that window. Not
 recommended for a first run.
 
-Verdict lines:
+Verdict lines (**not yet in the repository**: neither the M7 app nor the
+Linux program exists; planned format):
 
 ```
 M7S: frame <n> checksum <hex>
@@ -264,11 +296,17 @@ result or with any other SoC.
 
 1. Check the lease and that no other item holds the board; confirm the M7
    remoteproc is `offline`.
-2. Run B, then A, each through `scripts/imx95-m7-rproc.sh` with logs under `/tmp`.
+2. Run B, then A, each through `scripts/imx95-m7-rproc.sh` with logs under
+   `/tmp`. For B the log capture is missing (step 3 of section 4); for A the
+   rpmsg tty writer is missing (section 3). Until those exist neither run
+   yields a captured log.
 3. Remove the files under `/tmp`; confirm the remoteproc `firmware` name and
-   `firmware_class` path equal what the script recorded; confirm Weston is
-   active.
-4. Report the verdict lines verbatim, dated, with the evidence tag "observed" and the run date.
+   `firmware_class` path equal what the script recorded (the `stop` form of
+   the script prints `OK`/`FAIL` lines for these); confirm
+   `systemctl is-active weston` says active. Write only under `/tmp`; no
+   `fw_setenv` or `saveenv`; never write `mmcblk0boot0` or `mmcblk0boot1`.
+4. Report the captured lines verbatim, dated, with the evidence tag "observed"
+   and the run date. No such run exists yet.
 
 ## Not measured
 
