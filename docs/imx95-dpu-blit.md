@@ -56,25 +56,25 @@ Tag column: `src` = *read from source* at the pin named in the "Where" column;
 | Item | Finding | Where | Tag |
 | --- | --- | --- | --- |
 | Files | The directory has `dpu95-blit.c`, `dpu95-blit.h`, `dpu95-blit-registers.h` next to the KMS files. The Makefile lists `dpu95-blit.o` unconditionally in `imx95-dpu-drm-objs`; Kconfig has the single symbol `DRM_IMX95_DPU`, so the blit engine is not optional in this tree | `NXP` `dpu95/Makefile`, `dpu95/Kconfig`, directory listing | src |
-| Units driven | `dpu95_be_init_units()` writes `*_STATICCONTROL` (shadow enable) and the `PIXENGCFG_*_DYNAMIC` source registers for FETCHDECODE9, FETCHROT9, FETCHECO9, HSCALER9, VSCALER9, ROP9, MATRIX9, BLITBLEND9 and STORE9 | `NXP` `dpu95/dpu95-blit.c`, function `dpu95_be_init_units` | src |
-| Register offsets inside the DPU window | ROP9 `0x40008`, MATRIX9 `0x60008`, BLITBLEND9 `0x70008`, FETCHROT9 `0x80008`, FETCHDECODE9 `0x90008`, FETCHECO9 `0xa0008`, HSCALER9 `0xb0008`, VSCALER9 `0xc0008`, STORE9 `0xe0008` (all `*_STATICCONTROL`); `STORE9_START` `0xe0068`; command sequencer `CMDSEQ_HIF` `0x10000` | `NXP` `dpu95/dpu95-blit-registers.h` | src |
-| What the kernel does with a blit | Nothing format-specific. The ioctl copies a userspace array of command words and `dpu95_be_blit()` writes each word to `CMDSEQ_HIF`; more than 192 words (`CMDSEQ_FIFO_SPACE_THRESHOLD`) is `-EINVAL`. The kernel code has no copy, fill, blend, rotate or scale routine and no pixel-format handling: what runs is whatever the command list encodes | `NXP` `dpu95/dpu95-blit.c`, functions `dpu95_be_blit` and the set-cmdlist ioctl handler | src |
-| uAPI | Four render-node ioctls, each `DRM_RENDER_ALLOW`: `IMX_DPU_SET_CMDLIST`, `IMX_DPU_WAIT`, `IMX_DPU_GET_PARAM`, `IMX_DPU_SYNC_DMABUF`. The driver is `DRIVER_MODESET \| DRIVER_GEM \| DRIVER_ATOMIC \| DRIVER_RENDER`. Parameters: `DRM_IMX_MAX_DPUS`, `DRM_IMX_GET_FENCE` (a `sync_file` for completion) | `NXP` `dpu95/dpu95-blit.c` (`imx_drm_dpu95_ioctls`), `dpu95/dpu95-drv.c` (driver features and `.ioctls`), `include/uapi/drm/imx_drm.h` | src |
-| Command buffer | 16 KiB in the DPU's OCRAM, `CMDSEQ_OCRAM_D_ADDR 0x300000`; this is why the `ocram` clock is required | `NXP` `dpu95/dpu95-blit.h` (`COMMAND_BUFFER_SIZE`, `CMDSEQ_OCRAM_D_ADDR`) | src |
-| Completion and interrupts | The command sequence triggers STORE9, waits for `CMDSEQ_SEQCOMPLETE_SYNC` (`0x20000102`, with `STORE9_SEQCOMPLETE_IRQ` = 2), then presets a COMCTRL software interrupt. The blit engine maps COMCTRL software interrupts `DPU95_IRQ_COMCTRL_SW0` to `SW3` (enum values 54 to 57) and requests them with names `blit_ctrl%d-%s`. STORE9 has three interrupts in the enum: shadow load 0, frame complete 1, sequence complete 2 | `NXP` `dpu95/dpu95-blit.c` (`dpu95_bliteng_load`, the COMCTRL handler), `dpu95/dpu95.h` (`DPU95_IRQ_*`), `dpu95/dpu95-core.c` (`dpu95_irq_init`, `dpu95_map_comctrl_irq`) | src |
-| Sharing with display | Same device, same DRM driver (`dpu95_load()` calls core init, KMS prepare, then `dpu95_bliteng_load`), but separate unit instances (index 9). The scalers are two instances each, display `4` and blit `9` (HScaler at `0x270000` / `0xb0000`, VScaler at `0x280000` / `0xc0000`). Rev 1.0/1.1 silicon drops the display VScaler4 only; VScaler9 stays. One `struct mutex` in a global `dpu_bliteng` serialises blits (global: a second DPU instance would overwrite it). It takes no KMS locks. Runtime PM is shared: suspend drains the blit queue, resume re-inits the units | `NXP` `dpu95/dpu95-drv.c` (`dpu95_load`), `dpu95/dpu95-core.c` (unit tables), `dpu95/dpu95-blit.c` (mutex, `pm_runtime_*`) | src |
+| Units driven | `dpu95_be_init_units()` writes `*_STATICCONTROL` (shadow enable) and the `PIXENGCFG_*_DYNAMIC` source registers for FETCHDECODE9, FETCHROT9, FETCHECO9, HSCALER9, VSCALER9, ROP9, MATRIX9, BLITBLEND9 and STORE9 | `NXP` `dpu95/dpu95-blit.c:283-357` (`dpu95_be_init_units`; MATRIX9 at `321-323`, `355-357`) | src |
+| Register offsets inside the DPU window | ROP9 `0x40008`, MATRIX9 `0x60008`, BLITBLEND9 `0x70008`, FETCHROT9 `0x80008`, FETCHDECODE9 `0x90008`, FETCHECO9 `0xa0008`, HSCALER9 `0xb0008`, VSCALER9 `0xc0008`, STORE9 `0xe0008` (all `*_STATICCONTROL`); `STORE9_START` `0xe0068`; command sequencer `CMDSEQ_HIF` `0x10000` | `NXP` `dpu95/dpu95-blit-registers.h:79`, `101`, `127`, `151`, `160`, `170`, `182`, `194`, `211`, `235`, `239` | src |
+| What the kernel does with a blit | Nothing format-specific. The ioctl copies a userspace array of command words and `dpu95_be_blit()` writes each word to `CMDSEQ_HIF`; more than 192 words (`CMDSEQ_FIFO_SPACE_THRESHOLD`) is `-EINVAL`. The kernel code has no copy, fill, blend, rotate or scale routine and no pixel-format handling: what runs is whatever the command list encodes | `NXP` `dpu95/dpu95-blit.c:259-266` (`dpu95_be_blit`), `44`, `494-500` (cmdlist copy and submit) | src |
+| uAPI | Four render-node ioctls, each `DRM_RENDER_ALLOW`: `IMX_DPU_SET_CMDLIST`, `IMX_DPU_WAIT`, `IMX_DPU_GET_PARAM`, `IMX_DPU_SYNC_DMABUF`. The driver is `DRIVER_MODESET \| DRIVER_GEM \| DRIVER_ATOMIC \| DRIVER_RENDER`. Parameters: `DRM_IMX_MAX_DPUS`, `DRM_IMX_GET_FENCE` (a `sync_file` for completion) | `NXP` `dpu95/dpu95-blit.c:617-625` (`imx_drm_dpu95_ioctls`), `dpu95/dpu95-drv.c:30`, `32-33`, `include/uapi/drm/imx_drm.h` (struct and enum names relayed, no line numbers) | src |
+| Command buffer | 16 KiB in the DPU's OCRAM, `CMDSEQ_OCRAM_D_ADDR 0x300000`; this is why the `ocram` clock is required | `NXP` `dpu95/dpu95-blit.h:10-11` | src |
+| Completion and interrupts | The command sequence triggers STORE9, waits for `CMDSEQ_SEQCOMPLETE_SYNC` (`0x20000102`, with `STORE9_SEQCOMPLETE_IRQ` = 2), then presets a COMCTRL software interrupt. The blit engine maps COMCTRL software interrupts `DPU95_IRQ_COMCTRL_SW0` to `SW3` (enum values 54 to 57) and requests them with names `blit_ctrl%d-%s`. STORE9 has three interrupts in the enum: shadow load 0, frame complete 1, sequence complete 2 | `NXP` `dpu95/dpu95-blit.c:23-25`, `220-224`, `423-429`; `dpu95/dpu95.h:81-83`, `135-138`; `dpu95/dpu95-core.c:521`, `589` | src |
+| Sharing with display | Same device, same DRM driver (`dpu95_load()` calls core init, KMS prepare, then `dpu95_bliteng_load`), but separate unit instances (index 9). The scalers are two instances each, display `4` and blit `9` (HScaler at `0x270000` / `0xb0000`, VScaler at `0x280000` / `0xc0000`). Rev 1.0/1.1 silicon drops the display VScaler4 only; VScaler9 stays. One `struct mutex` in a global `dpu_bliteng` serialises blits (global: a second DPU instance would overwrite it). It takes no KMS locks. Runtime PM is shared: suspend drains the blit queue, resume re-inits the units | `NXP` `dpu95/dpu95-drv.c:43-55` (`dpu95_load`), `128`, `181`; `dpu95/dpu95-core.c:218-219`, `256-257`, `272-273`; `dpu95/dpu95-blit.c:81-86`, `413`, `483-504` | src |
 | KMS code does not use it | `dpu95-kms.c`, `dpu95-plane.c` and `dpu95-crtc.c` contain no `blit`, `bliteng` or `STORE9`; the planes use LayerBlend, FetchLayer, FetchYUV and the display-side scalers only; the CRTC interrupts are DISENGCFG, DOMAINBLEND and EXTDST only. The three files were read in full | `NXP` `dpu95/dpu95-kms.c`, `dpu95-plane.c`, `dpu95-crtc.c` | src |
 | Is there a writeback connector? | Not found in the three KMS files or the parts of `dpu95-drv.c`, `dpu95-core.c`, `dpu95.h`, `dpu95-blit.c` that were read; the other unit files of the directory were not searched, and a code-search query could not be run. **Not established** | `NXP` as listed | src (absence in the files read only) |
-| Blit units absent from the KMS-side struct | `dpu95.h` has no `dpu95_store` struct and no Store, Rop, FetchRot or FetchDecode instances; `struct dpu95_soc` has arrays for `cf db dt ed fe fg fl fy hs lb vs` only. The blit engine reaches its units by raw register offsets, not through unit objects | `NXP` `dpu95/dpu95.h` | src |
+| Blit units absent from the KMS-side struct | `dpu95.h` has no `dpu95_store` struct and no Store, Rop, FetchRot or FetchDecode instances; `struct dpu95_soc` has arrays for `cf db dt ed fe fg fl fy hs lb vs` only. The blit engine reaches its units by raw register offsets, not through unit objects | `NXP` `dpu95/dpu95.h:413` (`struct dpu95_soc`) | src |
 
 ### 3.2 Linux, resources the DPU node asks for
 
 | Item | Finding | Where | Tag |
 | --- | --- | --- | --- |
-| Register window | `display-controller@4b400000`, compatible `nxp,imx95-dpu`, `reg = <0x0 0x4b400000 0x0 0x400000>`: one 4 MiB window that holds display and blit units alike; the blit code maps `4096*SZ_1K` of it | `NXP` `imx95.dtsi` (node `dpu:`); `dpu95/dpu95-blit.c` (`devm_ioremap`) | src (the dtsi page was truncated and the node was relayed as a summary, not verbatim; see section 6) |
-| Power domain | `power-domains = <&scmi_devpd IMX95_PD_DISPLAY>`; the blit engine takes runtime PM references around each submission | `NXP` `imx95.dtsi`; `dpu95/dpu95-blit.c` (`pm_runtime_resume_and_get`) | src (dtsi: as above) |
-| Clocks | `clock-names = "pix", "apb", "axi", "ocram", "ldb", "ldb_vco"`; the `ocram` clock is the one the command buffer needs; the driver requests all six whether or not a display is on | `NXP` `imx95.dtsi`; `dpu95/dpu95-core.c`; `dpu95/dpu95-blit.h` | src (dtsi: as above) |
-| Interrupts | 86 `interrupt-names`, indexed by the `DPU95_IRQ_*` enum value, not looked up by name; the parent is `displaymix_irqsteer` | `NXP` `imx95.dtsi`; `dpu95/dpu95-core.c` | src (dtsi: as above) |
+| Register window | `display-controller@4b400000`, compatible `nxp,imx95-dpu`, `reg = <0x0 0x4b400000 0x0 0x400000>`: one 4 MiB window that holds display and blit units alike; the blit code maps `4096*SZ_1K` of it | `NXP` `imx95.dtsi:2604-2606`; `dpu95/dpu95-blit.c:409` (`devm_ioremap`) | src |
+| Power domain | `power-domains = <&scmi_devpd IMX95_PD_DISPLAY>`; the blit engine takes runtime PM references around each submission | `NXP` `imx95.dtsi:2723`; `dpu95/dpu95-blit.c:483`, `504` (`pm_runtime_*`) | src |
+| Clocks | `clock-names = "pix", "apb", "axi", "ocram", "ldb", "ldb_vco"`; the `ocram` clock is the one the command buffer needs; the driver requests all six whether or not a display is on | `NXP` `imx95.dtsi:2722`; `dpu95/dpu95-core.c:1069` (`ocram` clock); `dpu95/dpu95-blit.h:10-11` | src |
+| Interrupts | 86 `interrupt-names`, indexed by the `DPU95_IRQ_*` enum value, not looked up by name; the parent is `displaymix_irqsteer` | `NXP` `imx95.dtsi:2607-2608`, `2630`; `dpu95/dpu95.h:167` (`DPU95_IRQ_COUNT = 86`); `dpu95/dpu95-core.c:589` | src |
 | Does the blit path need the pixel clock, LDB or a panel? | Nothing in the blit code touches `pix`, `ldb` or `ldb_vco`, or any display unit. That a pure memory-to-memory blit therefore needs only the display power domain, the `axi`, `apb` and `ocram` clocks and its own interrupt is **inferred**: the Linux driver enables all six clocks regardless | `NXP` `dpu95/dpu95-blit.c` (no reference to those clocks) | inf |
 
 ### 3.3 NXP MCUXpresso SDK (`MCUX`, `dpu_1`)
@@ -137,19 +137,14 @@ Tag column: `src` = *read from source* at the pin named in the "Where" column;
 
 ## 6. Limits of this reading
 
-- **Line numbers.** `MCUX` and `ZEPH` citations are file:line from a local
-  checkout. The `NXP` kernel files could only be fetched as raw text through
-  a web fetch tool; line numbers could not be obtained from it, and a git
-  clone of the kernel was not possible in this session (network git was not
-  permitted). `NXP` citations therefore name the file and the function or
-  symbol; the quoted constants (offsets, sizes, IDs) come from that text. A
-  reader with a clone can add line numbers with
-  `git show 5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc:<path> | nl -ba`.
-- **`imx95.dtsi`.** The page was truncated and the DPU node was relayed as a
-  summary with relative line numbers, so section 3.2's dtsi facts (register
-  window size, clock names, power domain, parent interrupt controller) are
-  not verbatim reads. They should be re-read from a clone before being relied
-  on.
+- **Line numbers.** All citations are file:line from files read with
+  `git show 5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc:<path>` after a
+  blob-less shallow fetch of that commit (2026-11-28 reading), and from the
+  local `hal_nxp` and Zephyr checkouts. Exceptions: `include/uapi/drm/imx_drm.h`
+  (struct and enum names were relayed by a web-fetch tool, not read with
+  line numbers), and the statement that `dpu95-kms.c`, `dpu95-plane.c` and
+  `dpu95-crtc.c` hold no blit reference, which was made from full raw reads
+  and not re-checked with `grep -n`.
 - **Toradex kernel.** Not read at its own pin (section 2).
 - **Register contents.** No register map from the reference manual was
   available, so the formats unit 9 accepts, the reset state of BlitBlend and
