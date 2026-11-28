@@ -94,3 +94,25 @@ advice.
 - AGL Confluence space, `meta-agl` licence files.
 - freedesktop.org-wide pages on AI contributions.
 - The same files at Weston tag `16.0.2` and in stable branches.
+
+## Weston tag 16.0.2 and main tip: AI/LLM files and DCO text (2026-11-29)
+
+Status: **not read**. The shallow clone of `https://gitlab.freedesktop.org/wayland/weston`
+at tag `16.0.2` and of the default branch was refused by the sandbox of the
+run that wrote this section (the `git clone` command needed an approval that
+was not granted). An attempt to fetch the raw files over HTTPS got an
+anti-bot block page instead of file content, so it proves nothing about
+presence or absence. No file content of the tag was read on 2026-11-29.
+
+| Fact | Basis |
+| --- | --- |
+| `git ls-remote` on 2026-11-29: tag `16.0.2` is an annotated tag object `41d888493b03573ee455d3079bef57d8a1502f29` that points to commit `530ae6c769d2fd55ea5157542654810be81a3193` | observed (2026-11-29) |
+| `git ls-remote` on 2026-11-29: `HEAD` of the default branch is `c8d00e2a1dbc98f4a8fb6473a4b485ffce409f3a`, the same commit as the pin above, so the 2026-11-28 reads of `main` still describe the tip | observed (2026-11-29) |
+| `LLM-USAGE.md`, `AGENTS.md`, `CONTRIBUTING.md` and the DCO text at `530ae6c` | not read (2026-11-29): clone refused; nothing may be assumed about presence or absence |
+| The same files at the `main` tip `c8d00e2` | read from source (2026-11-28), see the Weston table above; not re-read on 2026-11-29 |
+| Whether a human sign-off binds under the `16.0.2` rules, and what they say about AI-authored code | not read (2026-11-29); owner decides, and the tag read must be redone with a working clone |
+
+To finish: run `git clone --depth 1 --branch 16.0.2 https://gitlab.freedesktop.org/wayland/weston.git`,
+check the four files and search `CONTRIBUTING.md` for `Signed-off-by`, `DCO`, `LLM`
+and `AI`, and record each result as `read from source (date)` or
+`not present at 530ae6c`.
