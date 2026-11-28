@@ -1,0 +1,85 @@
+# i.MX95 Cortex-M7 rpmsg echo (Zephyr)
+
+A minimal Zephyr application for the Cortex-M7 of the i.MX95. It gives a
+Linux-side helper, and the reduced-scope M7 bring-up, a peer to talk to over
+rpmsg. It uses upstream Zephyr only. It contains no code from any private or
+showcase repository.
+
+Status (2026-11-29): **built on the host only. Not run on hardware.** Nothing
+below about run-time behaviour is a measurement; it is read from source.
+
+## What it does
+
+1. At start it prints one line on the console UART: `M7R: ready`.
+2. It carries a remoteproc resource table (`CONFIG_OPENAMP_RSC_TABLE`), so
+   Linux `imx_rproc` can load the ELF and set up the rpmsg virtio device.
+3. After Linux has brought up the virtio device it creates the rpmsg
+   endpoint `rpmsg-tty`. The name service announcement makes the Linux
+   `rpmsg_tty` driver create a `ttyRPMSG` device.
+4. For every complete line it receives (terminated by `\n`; `\r` is dropped)
+   it sends `M7R: echo <line>\n` back. A line may arrive split over several
+   messages. A line longer than 400 bytes is echoed in pieces.
+
+The endpoint cannot send first: the M7 learns the Linux address from the
+first message. So Linux writes a line, then reads the answer. Errors are
+printed on the console as `M7R: error: ...`.
+
+## Board target and overlay
+
+There is no Verdin iMX95 board in upstream Zephyr. As in
+[`../imx95_m7`](../imx95_m7/README.md), this app builds for the NXP EVK
+target `imx95_evk/mimx9596/m7`. `CMakeLists.txt` uses that app's
+`boards/imx95_evk_mimx9596_m7.overlay` (mailbox, shared memory, resource table
+address, disabled EVK peripherals) so that both apps share the same addresses;
+it does not copy it. Those are EVK values, to be compared with the target
+board's devicetree before any load (see the other app's README).
+
+The Kconfig values in `prj.conf` follow upstream Zephyr's
+`samples/subsys/ipc/openamp_rsc_table`.
+
+## Pinned versions
+
+The same pin as `../imx95_m7`: Zephyr commit
+`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`VERSION` 4.5.99), Zephyr SDK
+1.0.1 (`arm-zephyr-eabi`, GCC 14.3.0). The workspace is prepared as
+[`docs/zephyr-workspace.md`](../../../docs/zephyr-workspace.md) and
+`scripts/prepare-zephyr.sh` document.
+
+## Build
+
+From inside the west workspace:
+
+```sh
+cd "$ZEPHYR_WORKSPACE"
+west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_rpmsg_echo \
+    -- -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+```
+
+The artefact for remoteproc is `<build-dir>/zephyr/zephyr.elf`.
+
+Host build result (2026-11-29, pinned versions above): builds, no warnings.
+Last lines of the build output:
+
+```
+[219/219] Linking C executable zephyr/zephyr.elf
+Memory region         Used Size  Region Size  %age Used
+           FLASH:       31544 B       256 KB     12.03%
+             RAM:        8652 B       256 KB      3.30%
+            ITCM:           0 B       256 KB      0.00%
+        IDT_LIST:           0 B        32 KB      0.00%
+```
+
+`arm-zephyr-eabi-size` on the ELF: text 30476, data 1068, bss 7673 bytes. The
+ELF has a `.resource_table` section of 88 bytes at `0x7ae0`. All `PT_LOAD`
+segments are at addresses below `0x7b38` or in the `0x2000_0000` data region.
+
+## Use (intended, not run)
+
+Load the ELF through remoteproc as described in the load procedure of
+[`../imx95_m7/README.md`](../imx95_m7/README.md), then, on Linux, write a line
+to the `ttyRPMSG` device and read the answer:
+
+    write:  hello
+    answer: M7R: echo hello
+
+The console shows `M7R: ready` once at start. This sequence has not been run.
