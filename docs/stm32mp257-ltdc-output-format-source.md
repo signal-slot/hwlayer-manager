@@ -10,7 +10,7 @@ Status: **read from source, one pinned tree, written 2026-11-29.** Nothing here 
 | Commit | `3056405e0479330b0889c2a971452bfd10014b70` (the same commit as `docs/stm32mp257-ltdc-sync-source.md`) |
 | File | `drivers/gpu/drm/stm/ltdc.c`, read through `https://raw.githubusercontent.com/STMicroelectronics/linux/3056405e0479330b0889c2a971452bfd10014b70/drivers/gpu/drm/stm/ltdc.c` |
 | Also | `ltdc.h` at the same commit: it has only the capability and device structs and the load/unload/suspend/resume prototypes. Every register and bit define is in `ltdc.c`. |
-| Method | The file was fetched in chunks with a web fetch tool (not a clone) and read verbatim, except two spans of about 14 characters at chunk boundaries. Line numbers were not counted, so references are `file:function`. |
+| Method | The file was fetched in chunks with a web fetch tool (not a clone) and read verbatim, except two spans of about 14 characters at chunk boundaries. Rows are referenced as `file:function`. After that read, the file was downloaded once (2026-11-29) and searched with `grep -n` to confirm the claims. The uses of `BCCR_BCBLACK`, `GCR_DEN`, `GCR_DEPOL`, `GCR_PCPOL`, `MEDIA_BUS_FMT_*`, `input_bus_cfg`, `EDCR`, `DCCR_DCBLACK`, `LXCACR_CONSTA`, the dithering attach and the `DRM_MODE_ENCODER_*` tests all sit where the rows say. `GC1R_WBCH`, `GC1R_WGCH`, `GC1R_WRCH`, `GC1R_BCP`, `GC1R_BBEN`, `GC1R_SPP`, `GC1R_DT` and `GC1R_DWP` appear only as `#define` lines. The only `DRM_MODE_ENCODER_DPI` use is the one in `ltdc_encoder_init`. |
 
 Tag used: `read from source` on every row. Only the last section is `inferred`.
 
