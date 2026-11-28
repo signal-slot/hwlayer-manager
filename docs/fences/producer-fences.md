@@ -1,17 +1,19 @@
 # How producers export acquire fences (EGL and Vulkan sync-fd)
 
-Status: **desk note, specification texts not read.** The three Khronos texts
-(`EGL_ANDROID_native_fence_sync`, `VK_KHR_external_semaphore_fd`,
-`VK_KHR_external_fence_fd`) could not be fetched from this node: every
-fetch of `registry.khronos.org` was refused for lack of permission. Per the
-task rule, each of sections 2 and 3 is therefore tagged **not read**. Every
-statement below is tagged **inferred** (written from general knowledge of the
-APIs, not checked against the text). No statement here is read from source,
-and nothing here was run on any device. Before anyone relies on a row, someone
-should read the three texts and upgrade or correct the tags.
+Status: **desk note.** The EGL text was read; the two Vulkan texts were not.
+`EGL_ANDROID_native_fence_sync` (Version 3, September 4, 2012, EGL Extension
+\#50) was fetched from `registry.khronos.org` through a fetch agent that
+reported its content; section 2 is tagged `[read from source]` where the
+text says so. `VK_KHR_external_semaphore_fd` and `VK_KHR_external_fence_fd`
+could not be read (the registry man-page URLs answer with a redirect to
+`docs.vulkan.org`, whose fetch was not permitted), so section 3 is tagged
+**not read** and every statement in it is `[inferred]` from general knowledge
+of the APIs. Nothing here was run on any device. Whoever has access should
+read the two Vulkan texts and upgrade or correct section 3.
 
-Tag key: `[inferred]` = from memory of the API, unchecked. `[not read]` = the
-named specification text was not opened.
+Tag key: `[read from source]` = stated by the named specification text.
+`[inferred]` = not stated there, or from memory of the API, unchecked.
+`[not read]` = the named specification text was not opened.
 
 ## 1. Purpose and scope
 
@@ -26,36 +28,49 @@ text; they may not exist yet). `[inferred]`
 
 ## 2. EGL: EGL_ANDROID_native_fence_sync
 
-Specification: `EGL_ANDROID_native_fence_sync`, **not read** (revision unknown).
+Specification: `EGL_ANDROID_native_fence_sync`, Version 3, September 4, 2012,
+status Complete; requires EGL 1.1 and `EGL_KHR_fence_sync`.
+`[read from source]`
 
-- Extension purpose: it lets an EGL sync object carry a native fence fd,
-  which on Linux is a `sync_file`. `[inferred]`
+- Extension purpose: an EGL sync object can carry a native fence fd; the
+  text calls it a "native fence" and does not itself say `sync_file`. That
+  the fd is a `sync_file` on Linux is `[inferred]`.
 - Creation: `eglCreateSyncKHR(dpy, EGL_SYNC_NATIVE_FENCE_ANDROID, attribs)`
-  with an empty attribute list creates a new fence sync that signals when the
-  commands queued before it complete. It builds on the `EGL_KHR_fence_sync`
-  entry points. `[inferred]`
-- Export: `eglDupNativeFenceFDANDROID(dpy, sync)` returns a new fd that
-  refers to the sync's native fence. `[inferred]`
-- When the fd becomes valid: the native fence fd is only created once the
-  fence command has been flushed to the GPU. Calling
-  `eglDupNativeFenceFDANDROID` right after `eglCreateSyncKHR` without a flush
-  (for example `glFlush()` on the same context) can return
-  `EGL_NO_NATIVE_FENCE_FD_ANDROID` (`-1`) even though the work is not done,
-  and `-1` is then not "signalled". The producer glue must flush between
-  create and dup. `[inferred]` This is the point most worth confirming
-  against the text, because a wrong reading makes the engine treat an
-  unflushed fence as "already complete". `[inferred]`
-- Ownership: the fd returned by `eglDupNativeFenceFDANDROID` belongs to the
-  caller, who must `close()` it. The sync object keeps its own fd and
-  releases it in `eglDestroySyncKHR`, so destroying the sync does not
-  invalidate the dup. `[inferred]`
-- Import direction (not needed by the engine): creating the sync with
-  `EGL_SYNC_NATIVE_FENCE_FD_ANDROID` set to an fd makes EGL take ownership
-  of that fd on success. `[inferred]`
-- "Already signalled": when the sync has no pending work, the dup call can
-  return `-1`, which the extension names `EGL_NO_NATIVE_FENCE_FD_ANDROID`.
-  The same value is also what an error looks like, so the caller must check
-  `eglGetError()` to tell the two apart. `[inferred]`
+  with no fd attribute (or `EGL_SYNC_NATIVE_FENCE_FD_ANDROID` set to
+  `EGL_NO_NATIVE_FENCE_FD_ANDROID`) inserts a fence command into the command
+  stream of the current context; the condition stays
+  `EGL_SYNC_PRIOR_COMMANDS_COMPLETE_KHR`. No current context, or a `dpy`
+  that is not the current display, gives `EGL_BAD_MATCH`.
+  `[read from source: section 3.8.1 changes]`
+- Export: `eglDupNativeFenceFDANDROID(dpy, sync)` duplicates the fd stored in
+  the sync's `EGL_SYNC_NATIVE_FENCE_FD_ANDROID` attribute and returns the
+  new fd. `[read from source]`
+- When the fd becomes valid: "the next Flush() operation performed by the
+  current client API causes a new native fence object to be created" and
+  its fd stored in the sync. Before that flush the attribute is
+  `EGL_NO_NATIVE_FENCE_FD_ANDROID`. `[read from source]` So a dup before
+  the flush finds no fd and, by the dup error rule, returns `-1` with
+  `EGL_BAD_PARAMETER`. The text does not say this in one sentence; the
+  combination is `[inferred]`. The producer glue must flush between create
+  and dup. `[inferred]`
+- Ownership: "Whenever a file descriptor is passed into or returned from an
+  EGL call in this extension, ownership of that file descriptor is
+  transfered. The recipient ... must close it." The caller therefore owns
+  and closes the fd from `eglDupNativeFenceFDANDROID`. `[read from source:
+  Issue 2]` `eglDestroySyncKHR` closes the fd the sync itself still holds,
+  so the dup stays valid after the sync is destroyed. `[read from source
+  for the close; inferred for the consequence]`
+- Import direction (not needed by the engine): when a real fd is passed in
+  the attribute list, "the EGL implementation assumes ownership of the file
+  descriptor, so the caller must not use it after calling
+  eglCreateSyncKHR". The text does not say what happens to the fd if the
+  create fails. `[read from source; failure case not specified]`
+- "Already signalled": the text has **no** special return for it.
+  `-1` (`EGL_NO_NATIVE_FENCE_FD_ANDROID`) is documented only as the error
+  return, with `EGL_BAD_PARAMETER`. `[read from source]` An implementation
+  might hand back a fd that is already signalled, which is then an ordinary
+  fd; that is `[inferred]`. Glue must therefore treat `-1` as an error and
+  never as "ready now". `[inferred]`
 
 ## 3. Vulkan: sync-fd export
 
@@ -84,7 +99,7 @@ scope.
   the work has completed. `[inferred]`
 - "Already signalled": when the payload is already signalled at export, the
   call may return `-1` with `VK_SUCCESS`, meaning no fd is needed. A `-1` is
-  success here, unlike in EGL where it can also be an error. `[inferred]`
+  success here, unlike in EGL where it is the error return. `[inferred]`
 - Ownership: the application owns the returned fd and must close it. On
   import (`vkImportSemaphoreFdKHR`, not needed by the engine) the fd is owned
   by the implementation after success. `[inferred]`
@@ -94,28 +109,30 @@ scope.
 ## 4. Mapping table
 
 Token column: what the engine's readiness token (§3.1) would hold on the
-Linux backend. All cells are `[inferred]`; none was read from the texts.
+Linux backend; that column is `[inferred]` in every row. The EGL row's other
+cells are read from the EGL text; the Vulkan rows are `[inferred]`, texts
+not read.
 
 | API | call | fd ownership | "already signalled" representation | what the engine token would hold | tag |
 |---|---|---|---|---|---|
-| EGL | `eglCreateSyncKHR(EGL_SYNC_NATIVE_FENCE_ANDROID)`, flush, `eglDupNativeFenceFDANDROID` | caller owns the dup and closes it; sync keeps its own fd | `-1` (`EGL_NO_NATIVE_FENCE_FD_ANDROID`), ambiguous with error: check `eglGetError()` | an owned `sync_file` fd, or "ready now" if `-1` with no error | inferred, EGL text not read |
+| EGL | `eglCreateSyncKHR(EGL_SYNC_NATIVE_FENCE_ANDROID)`, flush, `eglDupNativeFenceFDANDROID` | caller owns the dup and closes it; sync keeps its own fd | no representation in the text; `-1` is the error return only | an owned fd; `-1` is an error, not "ready now" | read from source (EGL_ANDROID_native_fence_sync v3); token content inferred |
 | Vulkan semaphore | `vkGetSemaphoreFdKHR`, `SYNC_FD` | caller owns and closes it | `-1` with `VK_SUCCESS` | an owned `sync_file` fd, or "ready now" for `-1` | inferred, Vulkan texts not read |
 | Vulkan fence | `vkGetFenceFdKHR`, `SYNC_FD` | caller owns and closes it | `-1` with `VK_SUCCESS` | an owned `sync_file` fd, or "ready now" for `-1` | inferred, Vulkan texts not read |
 
-Reading of the table, `[inferred]`: all three produce a `sync_file` that the
-caller owns, so the engine can take it as an owned fd and hand it to the
-backend (`docs/sync-fences.md` §3.4: "owned by the engine on success, by the
-caller on failure"). The core token stays an opaque number with no fd; the fd
-lives in backend or glue code. The glue should map `-1` to "no fence needed"
-only after the producer-side checks above (EGL: no error, flush done).
+Reading of the table, `[inferred]`: all three hand the caller an owned fd, so
+the engine can take it as an owned fd and hand it to the backend
+(`docs/sync-fences.md` §3.4: "owned by the engine on success, by the caller
+on failure"). The core token stays an opaque number with no fd; the fd lives
+in backend or glue code. The two APIs differ on `-1`: an error in EGL (read
+from source), "already signalled" in Vulkan (inferred, not read).
 
 ## 5. Open points
 
 For the items core-token, ffi-fence and drm-glue. All `[inferred]`.
 
 - **core-token:** the token must express "ready now" (no fd) as well as
-  "wait on this"; the `-1` cases map to the first. The EGL `-1`-on-error case
-  must never be mapped to it by glue.
+  "wait on this". Only the Vulkan `-1` (if confirmed) maps to the first; the
+  EGL `-1` is an error (read from source) and must never be mapped to it.
 - **ffi-fence:** both APIs hand the caller an owned fd, so a C entry point
   that transfers ownership to the engine on success (as §3.4 proposes) fits;
   it must say what happens to the fd on failure, and whether the engine or
@@ -124,5 +141,6 @@ For the items core-token, ffi-fence and drm-glue. All `[inferred]`.
   (Vulkan) before taking the fd; the backend cannot check this, and a
   producer that exports too early can hand over a fence that never signals
   or a wrongly "ready" frame.
-- **all:** read the three Khronos texts and replace every `[inferred]` above
-  with `read from source` plus revision, or correct it.
+- **all:** read `VK_KHR_external_semaphore_fd` and `VK_KHR_external_fence_fd`
+  (via `docs.vulkan.org`) and replace the `[inferred]` tags in section 3
+  with `read from source` plus revision, or correct them.
