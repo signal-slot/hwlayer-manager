@@ -344,6 +344,119 @@ ce_status ce_set_latch_timeout(ce_engine *engine, uint64_t ticks);
 ce_status ce_advance_time(ce_engine *engine, uint64_t now);
 
 /*
+ * Readiness tokens, for buffers handed over before their content is
+ * complete (a GPU job, a DMA transfer, a camera frame still writing).
+ *
+ * A token is an opaque, nonzero uint64_t chosen by the producer-side glue
+ * and meaningful only to the backend that waits for it: a sync_file fd
+ * number on Linux, an index into a flag table on an MCU. The library copies
+ * it and compares it for equality; it never interprets, duplicates or
+ * closes it. Several buffers may share one token.
+ *
+ * Ownership: whatever the token names stays owned by the caller. It must
+ * stay valid while ce_buffer_readiness reports CE_READINESS_PENDING for a
+ * buffer finished with it; a backend that needs it longer (a submission
+ * still waiting) takes its own reference in set_readiness and drops it in
+ * clear_readiness or readiness_failed.
+ *
+ * While a buffer's token is pending, ce_present refuses a frame that shows
+ * it with CE_ERR_BUFFER_NOT_READY, unless the backend registered readiness
+ * hooks (ce_set_readiness_ops): the backend is then given the token and
+ * waits for it itself. The pending state ends when ce_readiness_signalled
+ * reports the token, when a waiting backend latches a submission showing
+ * the buffer, or when the buffer is written again or unregistered. After
+ * ce_readiness_failed or the readiness timeout the buffer is refused with
+ * CE_ERR_BUFFER_NOT_READY until written again, and a submission a waiting
+ * backend still holds for it is reported as CE_EVENT_DROPPED (its buffers
+ * as CE_EVENT_RELEASED). A signal after a failure changes nothing.
+ * Callers that never use tokens see no change.
+ */
+
+/* ce_buffer_readiness */
+enum {
+	CE_READINESS_NONE = 0,      /* no token, or it signalled */
+	CE_READINESS_PENDING = 1,   /* complete once the token signals */
+	CE_READINESS_FAILED = 2,    /* ce_readiness_failed reported the token */
+	CE_READINESS_TIMED_OUT = 3, /* no signal within ce_set_readiness_timeout */
+};
+
+/*
+ * The producer handed the buffer over; its content is complete once token
+ * signals. As ce_finish_write otherwise. Token 0 is refused with
+ * CE_ERR_INVALID_ARGUMENT: use ce_finish_write for complete content.
+ */
+ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, uint64_t token);
+/*
+ * CE_READINESS_*, with the token in *token (if not NULL) unless
+ * CE_READINESS_NONE; -1 if the buffer is not registered. ce_buffer_state
+ * says CE_BUFFER_READY for a pending buffer; this tells the difference.
+ */
+int32_t ce_buffer_readiness(const ce_engine *engine, uint32_t buffer, uint64_t *token);
+/*
+ * token signalled: every buffer pending on it is ready. Returns how many
+ * there were (0: unknown, already signalled, failed or timed out; nothing
+ * changes), or a negative status (CE_ERR_INVALID_ARGUMENT for token 0).
+ */
+int32_t ce_readiness_signalled(ce_engine *engine, uint64_t token);
+/*
+ * token will never signal. Returns how many buffers were pending on it, or
+ * a negative status: CE_ERR_INVALID_ARGUMENT for token 0, or
+ * CE_ERR_EVENT_QUEUE_FULL with nothing changed (poll events and retry).
+ */
+int32_t ce_readiness_failed(ce_engine *engine, uint64_t token);
+/*
+ * A token still pending this many ticks (see ce_advance_time) after the
+ * buffer was finished counts as failed: CE_READINESS_TIMED_OUT, with the
+ * effects of ce_readiness_failed. 0, the default, waits forever.
+ */
+ce_status ce_set_readiness_timeout(ce_engine *engine, uint64_t ticks);
+
+/*
+ * Readiness hooks of a backend that waits for tokens itself (an atomic
+ * commit with IN_FENCE_FD, a controller programmed from a completion
+ * interrupt). Called with the ctx of ce_engine_init, from within engine
+ * calls only. Separate from ce_backend_ops, whose layout is unchanged.
+ *
+ * Such a backend must never report CE_BACKEND_LATCHED for a commit before
+ * every token given for its buffers has signalled or been cleared: the
+ * engine takes the latch as proof that the content was complete.
+ */
+typedef struct ce_readiness_ops {
+	/*
+	 * Required. buffer's content is complete once token signals; called
+	 * before the checks of a ce_present and again before its commit, for
+	 * every pending buffer of the frame. The token stays attached until
+	 * the next call for the buffer, clear_readiness, readiness_failed, or a
+	 * latch of a commit showing it. Return CE_OK, or refuse the token
+	 * (never ignore it) with CE_ERR_BACKEND_REJECTED or another code as
+	 * for check; ce_present then fails with it and nothing is committed.
+	 */
+	ce_status (*set_readiness)(void *ctx, uint32_t buffer, uint64_t token);
+	/*
+	 * Optional. buffer no longer depends on its token: it signalled, or the
+	 * buffer is written again or unregistered.
+	 */
+	void (*clear_readiness)(void *ctx, uint32_t buffer);
+	/*
+	 * Optional. token will never signal: forget it and never report a
+	 * latch for a commit waiting on it. The engine reports such a
+	 * submission as dropped once this returns.
+	 */
+	void (*readiness_failed)(void *ctx, uint64_t token);
+} ce_readiness_ops;
+
+/*
+ * Registers the readiness hooks (*ops is copied), or removes them if ops is
+ * NULL. ops_size must be sizeof(ce_readiness_ops); a different size or a
+ * NULL set_readiness is refused with CE_ERR_INVALID_ARGUMENT and changes
+ * nothing. Call it right after ce_engine_init, before any buffer is
+ * finished with a token.
+ */
+ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, size_t ops_size);
+#define CE_SET_READINESS_OPS(engine, ops) \
+	ce_set_readiness_ops((engine), (ops), sizeof(ce_readiness_ops))
+
+/*
  * Advisory planning, stateless: which layers can go on planes, which the
  * caller draws into one composition buffer itself, and why. No engine, no
  * backend, no buffer registration; nothing is committed and nothing is
