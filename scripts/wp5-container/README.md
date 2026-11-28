@@ -20,4 +20,13 @@ sh scripts/wp5-container/build.test.sh      # host test, needs no docker
 
 ## Run record
 
-not run 2026-11-29. The task had to try one real build with `timeout 45m` if docker was available. A docker command (`docker --version`) was refused by the execution environment's permission rules, so no image was built and no container was started, and the build was not retried. No artefacts and no sha256 values exist. The Dockerfile and `build.sh` are therefore **not verified by a build**; only `build.test.sh` was run (observed 2026-11-29: all checks passed, no docker). The first run on a machine with docker should add an `observed` or `failed` entry here.
+observed 2026-11-29. One build, wrapped in `timeout 45m`, finished well inside the limit (exit 0, wall time not recorded). Host facts: Docker 29.10.0 (client), image `hwl-wp5-build:local` 1.43 GB disk usage, x86-64 host, `rustc 1.99.0 (b940084d7 2026-09-28)` with `toolchain: active` and target `aarch64-unknown-linux-musl`, daemon built through the `aarch64-linux-gnu-gcc` route at the pins drm-lease-manager `68c48758c46d`, libdrm `25dec5b91fe4`, tomlc99 `62ce93ceb713`. `file` reports all executables as `ELF 64-bit LSB executable, ARM aarch64`, statically linked (daemon and dlm-client-test stripped). The base image was not pinned by digest. SHA-256 of the artefacts (one build, not compared with a second build, so bit-for-bit reproducibility is **not measured**):
+
+```
+a3082fce2155b9ee11faf55f25d033fe4c258183cee855d989a0f8dcfafc337c  probe
+98d096d7c5232749144217ff1695364c15f853a68924565809fbf2b2c185dc55  drm-harness
+bc3c3746d80a9843dd59fa7a8b2b7dc3e6c7fc69e45ca18cfbdefe52e687278c  drm-lease-manager
+8126af45b515b88b5f10942dc4367d0f0a4b2e03039cf43bd8baf74e084bc88d  dlm-client-test
+```
+
+The build ran from the committed workspace commit of this item; the artefacts were not run on any board. Earlier in the same day the first attempt was recorded as "not run" because docker was refused by permissions; that was not a build failure.
