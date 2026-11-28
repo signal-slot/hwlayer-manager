@@ -11,25 +11,27 @@ Tags: **read from source** is a statement of a file at a named ref;
 **inferred** is a conclusion drawn by this page; **observed** is a dated
 board fact copied from an existing doc.
 
-## Result: the sources could not be obtained here
+## Result: cloned, but the patch directory could not be checked out
 
 The board's kernel is `6.18.55-current-rockchip64 #1 SMP PREEMPT` (Armbian,
 aarch64), observed 2026-11-28 (`docs/observed/rk3588-topology.md`). The
-planned single attempt was a shallow, sparse clone of the `armbian/build`
-repository (no ref pinned, because nothing was fetched) into the project
-dependency cache, checking out only `patch/kernel/archive/rockchip64-6.18`.
+single permitted attempt was a shallow, blobless, sparse clone of
+`armbian/build`. It ran on 2026-11-29 and succeeded after a first refusal
+of the same command: `main` is at
+`dff8ebe2f9bda19fe3f042f8d7563350602968cd` (read from the clone's
+`refs/heads/main`, 2026-11-29). It sits in the project dependency cache as
+`armbian-build`.
 
-On 2026-11-29 the harness refused that clone command as a permission
-denial. It was not run and no network traffic took place. As the item
-instructs, no other way of fetching was tried (no `curl`, no archive
-download, no `gh`). The dependency cache has no earlier `armbian-build`
-checkout to reuse (inferred: its listing on 2026-11-29 has no entry of
-that name).
+The next step, `git sparse-checkout set patch/kernel/archive/rockchip64-6.18`,
+was refused by the harness (approval required), and so was `git rev-parse`.
+Without it `patch/kernel` is absent from the working tree (observed
+2026-11-29: `ls` reports no such directory), and blobs are not fetched.
+No other way was tried, as the item instructs.
 
 Consequences:
 
-- No patch file name is listed and no `armbian/build` commit hash is
-  cited: there is none to cite. Nothing on this page is "read from source".
+- No patch file name is listed. Nothing on this page is "read from source"
+  about the patches themselves.
 - Whether any Armbian patch changes plane count, formats, zpos, scaling,
   rotation or flip timing is **not known**. This page makes no claim
   either way.
@@ -45,11 +47,11 @@ excluded (inferred).
 
 ## To close it
 
-On a node where the clone is permitted:
+The clone exists. A run that may call `git sparse-checkout set` finishes it:
 
-1. Shallow, sparse clone of `armbian/build`, then
-   `git sparse-checkout set patch/kernel/archive/rockchip64-6.18` (or the
-   nearest `rockchip64-*` directory), and record `git rev-parse HEAD`.
+1. `git sparse-checkout set patch/kernel/archive/rockchip64-6.18` in the
+   dependency-cache `armbian-build` (or the nearest `rockchip64-*`
+   directory); the commit to cite is the one above unless it is updated.
 2. `grep -l -E 'vop2|rockchip_drm|display-subsystem|vop@'` over that
    directory; list the files by name, one line each, with the hash.
 3. Judge each against plane count, formats, zpos, scaling, rotation and
