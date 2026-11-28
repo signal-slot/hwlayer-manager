@@ -1,0 +1,142 @@
+# DMA_BUF_IOCTL_EXPORT_SYNC_FILE / IMPORT_SYNC_FILE: what the source says
+
+Supports [docs/sync-fences.md](../sync-fences.md) §3.2 (Linux DRM backend:
+`IN_FENCE_FD` for a buffer whose producer gives no explicit fence). Scope is
+these two ioctls only. The comparison of implicit and explicit sync belongs
+to `docs/fences/implicit-sync.md` and is not repeated here. Nothing here was
+run: no kernel module, DRM, udev or seat setting was touched, and no board
+was used. Nothing is a hardware claim.
+
+## Pin
+
+- Tag: `v6.6` of the stable kernel tree (`linux.git`), the baseline used by
+  the other notes in this directory.
+- Commit: `ffc253263a1375a65fa6c9f62a893e9767fbebfa` (the commit the tag
+  `v6.6` dereferences to; the tag object is
+  `5260836abb7056beed3f3f0d0e4262c11f36f0d0`), as listed by `git ls-remote
+  --tags` on 2026-11-29.
+- Files read, and only these:
+  `drivers/dma-buf/dma-buf.c` and `include/uapi/linux/dma-buf.h`. No caller
+  was read. `git clone`/`curl` into `$TMPDIR` were refused on this node, and
+  git.kernel.org answered 403 to a fetch tool. The two files were instead
+  read as raw files of the same tag at
+  `https://raw.githubusercontent.com/gregkh/linux/v6.6/` (tag `v6.6`) through
+  a fetch tool, with no local copy. That is a deviation from the planned
+  shallow fetch; it is the same tag, but the commit was not checked against
+  the fetched bytes. Line numbers are not given because the tool returned
+  none; statements name the function or struct.
+
+Tags: **read from source (v6.6)** is a statement about the named function or
+struct at that tag. **inferred** is a conclusion from it, from an unread file
+or from memory, and was not seen to happen.
+
+## 1. What the ioctls are
+
+| Statement | Tag |
+| --- | --- |
+| `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` is `_IOWR('b', 2, struct dma_buf_export_sync_file)` and `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` is `_IOW('b', 3, struct dma_buf_import_sync_file)`. Each struct is `{ __u32 flags; __s32 fd; }`, with no padding field. | read from source (v6.6) (`dma-buf.h`) |
+| Export takes a snapshot of the fences on the dma-buf at call time as a new `sync_file` fd. The header says it "takes a snapshot of the current fences on the dma-buf for waiting later instead of waiting immediately". | read from source (v6.6) (`dma-buf.h`, comment on `struct dma_buf_export_sync_file`) |
+| Import inserts the fences of a `sync_file` into the dma-buf's reservation object for later implicitly synchronized users. | read from source (v6.6) (`dma_buf_import_sync_file`) |
+| The case labels and both functions sit inside `#if IS_ENABLED(CONFIG_SYNC_FILE)`; without that option `dma_buf_ioctl` falls to `default` and returns `-ENOTTY`. | read from source (v6.6) (`dma_buf_ioctl`) |
+
+## 2. What the exported sync_file waits on
+
+| Flags passed to export | The returned sync_file waits on | Tag |
+| --- | --- | --- |
+| `DMA_BUF_SYNC_READ` only | the writers of the dma-buf. The header says this is "equivalent to `poll()` with `POLLIN`". | read from source (v6.6) (`dma-buf.h`) |
+| `DMA_BUF_SYNC_WRITE` | all users, read and write. "Equivalent to `poll()` with `POLLOUT`". | read from source (v6.6) (`dma-buf.h`) |
+| `READ \| WRITE` | the same as `WRITE` alone. | read from source (v6.6) (`dma-buf.h`) |
+
+Details of `dma_buf_export_sync_file`:
+
+- Any bit other than `READ`/`WRITE` returns `-EINVAL`, and so does zero
+  flags. (read from source (v6.6))
+- It picks `usage = dma_resv_usage_rw(arg.flags & DMA_BUF_SYNC_WRITE)` and
+  calls `dma_resv_get_singleton(dmabuf->resv, usage, &fence)`. (read from
+  source (v6.6))
+- `dma_resv_usage_rw(write)` returns the write usage for true and the read
+  usage for false, so READ-only selects the writers' fences and WRITE selects
+  writers and readers. `dma-resv.h` was not read. (inferred, matches the
+  header comment)
+- `DMA_RESV_USAGE_KERNEL` and `DMA_RESV_USAGE_BOOKKEEP` are not named in
+  either function. (read from source (v6.6))
+- If the reservation object has no matching fence, the function wraps
+  `dma_fence_get_stub()` in the `sync_file`; a wait on it returns at once.
+  (read from source (v6.6))
+- The fd is created with `O_CLOEXEC` and installed only after
+  `copy_to_user` succeeded. The input value of `fd` is ignored. (read from
+  source (v6.6))
+- Several fences are returned as one fence by `dma_resv_get_singleton`; the
+  fence type of that merge is in `dma-resv.c`, which was not read.
+  (inferred)
+- Whether an error on a merged fence is visible on the `sync_file` is not
+  shown by these two files. (inferred, unverified)
+
+Import: same flag checks. The `fd` must be a `sync_file`
+(`sync_file_get_fence` returning NULL gives `-EINVAL`). `WRITE` adds the
+fences with write usage, otherwise read usage. A `sync_file` with no fences
+makes the ioctl a successful no-op. (read from source (v6.6),
+`dma_buf_import_sync_file`)
+
+## 3. Which kernel introduced them
+
+The two files at `v6.6` contain both ioctls, so they exist in v6.6.
+(read from source (v6.6))
+
+The release that first had them cannot be read from a single tagged file. I
+believe they arrived in v6.0 (Faith Ekstrand's series for Vulkan/dma-buf
+interop in 2022). (inferred, from memory, not checked against a tag; the
+sibling note `fence-kernel-versions` owns the version table and should
+settle it with `git log -S`.)
+
+## 4. An implicit dma-buf fence as `IN_FENCE_FD` for composition-drm
+
+Situation: a producer (GL, a video decoder, a driver that attaches fences to
+the dma-buf's reservation object) gives the engine a dma-buf fd and no
+explicit fence.
+
+Procedure (inferred from §2 and from the `IN_FENCE_FD` text of
+[sync-fences.md §3.2](../sync-fences.md)):
+
+1. After the producer has submitted its work, call
+   `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` on the dma-buf fd with
+   `DMA_BUF_SYNC_READ`. The display only reads the buffer, so it needs the
+   writers' fences and not other readers'. (inferred)
+2. Store the returned fd as the buffer's acquire fence in the backend, as
+   §3.2 describes for an explicit fence. At commit, set `IN_FENCE_FD` on the
+   plane to that fd. The kernel takes its own reference, so the fd can be
+   closed after the commit ioctl (per §3.2; the DRM side is not read here).
+   (inferred)
+3. If the reservation object had no writer fence, the fd is already
+   signalled (stub fence), and `IN_FENCE_FD` is harmless. (inferred from the
+   stub in §2)
+
+Limits that the source shows:
+
+- It is a snapshot. Fences a producer adds after the export call are not
+  covered. The header says userspace must exclude other submitters itself if
+  it wants ordering. The caller must therefore export after the last
+  submission for that frame and not before. (read from source (v6.6),
+  comment in `dma-buf.h`; the consequence for the engine is inferred)
+- `READ` is not enough if the engine wants to know that no other reader still
+  uses the buffer before it hands the buffer back to a producer to overwrite;
+  that needs `WRITE`, which waits on readers too. (inferred)
+- The ioctl needs `CONFIG_SYNC_FILE`. A kernel without it returns `-ENOTTY`;
+  the backend should then fall back to no fence and rely on the producer's
+  own promise (the existing `finish_write` / not-ready path). (read from
+  source (v6.6) for the `-ENOTTY`; the fallback is a design suggestion,
+  inferred)
+- Whether the display driver also waits on the implicit fences of the
+  framebuffer on its own, so that the export is redundant, depends on the
+  DRM helper used by the driver. Not read here; see
+  `docs/fences/implicit-sync.md`. (inferred, not verified)
+- The reverse direction (`IMPORT_SYNC_FILE`, e.g. to publish an out-fence
+  from `OUT_FENCE_PTR` to an implicit-sync consumer) is available by the
+  same reading (`WRITE` makes all later implicit users wait). (inferred)
+
+## 5. Not verified
+
+- No run: no ioctl was called, on vkms or elsewhere. A vkms check would be
+  tagged vkms, never hardware.
+- Errors: how a fence error on a merged export is reported was not read.
+- Introduction release: §3, unverified.
