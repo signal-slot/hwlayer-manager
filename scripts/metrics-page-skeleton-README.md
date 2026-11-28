@@ -1,0 +1,37 @@
+# metrics-page-skeleton.sh
+
+POSIX sh. Prints a dated markdown skeleton of an observed board-metrics page
+(`docs/observed/<soc>-metrics-<date>.md`) to stdout. It states that the
+figures sit outside the milestones and say nothing about M1, M2 or M3, and
+lists bandwidth and power as `not available (no instrument on the farm)`.
+It claims no figure: unfilled fields are `TODO`.
+
+    scripts/metrics-page-skeleton.sh --soc SLUG --date YYYY-MM-DD --board NAME
+        [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N]
+
+| Option | Meaning |
+|---|---|
+| `--soc SLUG` | required; lowercase slug, used in the raw-log path |
+| `--date YYYY-MM-DD` | required; page title and `[observed DATE]` tags |
+| `--board NAME` | board name for the title; `TODO` if omitted |
+| `--drm-info FILE` | `key=value` lines: `kernel=`, `driver=`, `mode=`, `refresh_hz=`; other lines are ignored, missing keys stay `TODO` |
+| `--metrics FILE` | `METRIC` lines (with optional `RUN` lines, as `trace-to-metrics.py` prints) become table rows; the run number counts `RUN` lines |
+| `--variant plane-alpha` | Variant section gets a `VARIANT: plane-alpha` placeholder instead of `none` |
+| `--runs N` | number of TODO rows when no `--metrics` (default 3) |
+
+Section order: title, non-milestone statement, Setup, Commands, Per-run
+figures, Median and spread, Variant, Not measured, Raw logs.
+Evidence tags are written `[observed YYYY-MM-DD]`, the form
+`scripts/check-doc-tags.sh` accepts. Values that look like an address, host
+name, serial or UART path are replaced by `TODO`. Exit status 2 on usage
+errors (missing `--soc` or `--date`, bad date, unreadable file).
+
+Example:
+
+    scripts/metrics-page-skeleton.sh --soc bcm2712 --date 2026-11-28 \
+        --board "Raspberry Pi 5" --drm-info drm-info.txt \
+        > docs/observed/bcm2712-metrics-2026-11-28.md
+
+Test: `sh scripts/metrics-page-skeleton.test.sh` (synthetic inputs only).
+The test does not run `check-no-board-secrets.sh`, which scans git diffs
+rather than files; it greps the output for addresses and UART paths instead.
