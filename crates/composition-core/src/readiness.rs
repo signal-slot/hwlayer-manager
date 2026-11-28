@@ -26,6 +26,139 @@
 //!   unregistered.
 //!
 //! A signal that arrives after the failure or timeout changes nothing.
+//!
+//! # Example: a pending buffer refuses submit until it signals
+//!
+//! ```rust
+//! # use composition_core::*;
+//! # struct Backend(Option<SubmissionId>);
+//! # impl DisplayBackend for Backend {
+//! #     fn capabilities(&mut self, caps: &mut Capabilities) {
+//! #         let argb = PixelFormat::fourcc(b"AR24");
+//! #         let _ = caps.outputs.push(OutputCaps {
+//! #             id: OutputId(0),
+//! #             size: Size { width: 64, height: 64 },
+//! #             refresh_mhz: 60_000,
+//! #         });
+//! #         let mut plane = PlaneCaps {
+//! #             outputs: 1,
+//! #             blend_modes: BlendMode::Opaque.mask(),
+//! #             transforms: Transform::Normal.mask(),
+//! #             ..PlaneCaps::default()
+//! #         };
+//! #         let _ = plane.formats.push(FormatModifier::linear(argb));
+//! #         let _ = caps.planes.push(plane);
+//! #     }
+//! #     fn check(&mut self, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> { Ok(()) }
+//! #     fn commit(&mut self, id: SubmissionId, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> {
+//! #         self.0 = Some(id);
+//! #         Ok(())
+//! #     }
+//! #     fn poll_event(&mut self) -> Option<BackendEvent> {
+//! #         self.0.take().map(|submission| BackendEvent::Latched { output: OutputId(0), submission })
+//! #     }
+//! # }
+//! # let info = BufferInfo {
+//! #     size: Size { width: 64, height: 64 },
+//! #     format: PixelFormat::fourcc(b"AR24"),
+//! #     modifier: Modifier::LINEAR,
+//! # };
+//! # let full = Rect { x: 0, y: 0, width: 64, height: 64 };
+//! # let mut engine = Engine::new(Backend(None));
+//! # let buffer = BufferId(1);
+//! # engine.register_buffer(buffer, info).unwrap();
+//! # engine.begin_write(buffer).unwrap();
+//! # let layers = [Layer::new(buffer, full, full, 0)];
+//! # let frame = Frame { output: OutputId(0), layers: &layers };
+//! let token = ReadyToken(7);
+//! // The producer hands the buffer over before its GPU job has finished.
+//! engine.finish_write_pending(buffer, token).unwrap();
+//! assert_eq!(engine.readiness(buffer), Some(ReadinessState::Pending(token)));
+//!
+//! // The backend does not wait for readiness itself, so the frame is refused.
+//! assert_eq!(
+//!     engine.present(&frame),
+//!     Err(Error::Present(PresentError::BufferNotReady(buffer)))
+//! );
+//!
+//! // The client reports the token signalled; the same frame is now accepted.
+//! assert_eq!(engine.readiness_signalled(token), 1);
+//! assert_eq!(engine.readiness(buffer), None);
+//! let submission = engine.present(&frame).unwrap();
+//! assert!(matches!(
+//!     engine.poll_event(),
+//!     Ok(Some(DisplayEvent::Presented { submission: s, .. })) if s == submission
+//! ));
+//! ```
+//!
+//! # Example: a failed or timed-out token is observable
+//!
+//! ```rust
+//! # use composition_core::*;
+//! # struct Backend(Option<SubmissionId>);
+//! # impl DisplayBackend for Backend {
+//! #     fn capabilities(&mut self, caps: &mut Capabilities) {
+//! #         let argb = PixelFormat::fourcc(b"AR24");
+//! #         let _ = caps.outputs.push(OutputCaps {
+//! #             id: OutputId(0),
+//! #             size: Size { width: 64, height: 64 },
+//! #             refresh_mhz: 60_000,
+//! #         });
+//! #         let mut plane = PlaneCaps {
+//! #             outputs: 1,
+//! #             blend_modes: BlendMode::Opaque.mask(),
+//! #             transforms: Transform::Normal.mask(),
+//! #             ..PlaneCaps::default()
+//! #         };
+//! #         let _ = plane.formats.push(FormatModifier::linear(argb));
+//! #         let _ = caps.planes.push(plane);
+//! #     }
+//! #     fn check(&mut self, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> { Ok(()) }
+//! #     fn commit(&mut self, id: SubmissionId, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> {
+//! #         self.0 = Some(id);
+//! #         Ok(())
+//! #     }
+//! #     fn poll_event(&mut self) -> Option<BackendEvent> {
+//! #         self.0.take().map(|submission| BackendEvent::Latched { output: OutputId(0), submission })
+//! #     }
+//! # }
+//! # let info = BufferInfo {
+//! #     size: Size { width: 64, height: 64 },
+//! #     format: PixelFormat::fourcc(b"AR24"),
+//! #     modifier: Modifier::LINEAR,
+//! # };
+//! # let full = Rect { x: 0, y: 0, width: 64, height: 64 };
+//! # let mut engine = Engine::new(Backend(None));
+//! # let buffer = BufferId(1);
+//! # engine.register_buffer(buffer, info).unwrap();
+//! # engine.begin_write(buffer).unwrap();
+//! # let layers = [Layer::new(buffer, full, full, 0)];
+//! # let frame = Frame { output: OutputId(0), layers: &layers };
+//! // A token the client reports as failed.
+//! let token = ReadyToken(7);
+//! engine.finish_write_pending(buffer, token).unwrap();
+//! assert_eq!(engine.readiness_failed(token), Ok(1));
+//! assert_eq!(engine.readiness(buffer), Some(ReadinessState::Failed(token)));
+//! assert!(engine.present(&frame).is_err());
+//! // A late signal changes nothing.
+//! assert_eq!(engine.readiness_signalled(token), 0);
+//! assert_eq!(engine.readiness(buffer), Some(ReadinessState::Failed(token)));
+//!
+//! // Writing the buffer again forgets the failure.
+//! engine.begin_write(buffer).unwrap();
+//! assert_eq!(engine.readiness(buffer), None);
+//!
+//! // A token that does not signal within the readiness timeout.
+//! let token = ReadyToken(8);
+//! engine.set_readiness_timeout(Some(10));
+//! engine.advance_time(100);
+//! engine.finish_write_pending(buffer, token).unwrap();
+//! engine.advance_time(105);
+//! assert_eq!(engine.readiness(buffer), Some(ReadinessState::Pending(token)));
+//! engine.advance_time(110);
+//! assert_eq!(engine.readiness(buffer), Some(ReadinessState::TimedOut(token)));
+//! assert!(engine.present(&frame).is_err());
+//! ```
 
 use crate::fixed::FixedVec;
 use crate::limits::MAX_BUFFERS;
@@ -37,6 +170,13 @@ use crate::types::BufferId;
 /// waits for it, as a [`BufferId`] is meaningful only to the backend that
 /// imported the buffer. The core compares tokens for equality and nothing
 /// else; several buffers may share one token.
+///
+/// ```rust
+/// use composition_core::ReadyToken;
+///
+/// assert_eq!(ReadyToken(3), ReadyToken(3));
+/// assert_ne!(ReadyToken(3), ReadyToken(4));
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ReadyToken(pub u64);
 
@@ -53,6 +193,13 @@ pub enum ReadinessState {
 
 impl ReadinessState {
     /// The token the buffer was finished with.
+    ///
+    /// ```rust
+    /// use composition_core::{ReadinessState, ReadyToken};
+    ///
+    /// let t = ReadyToken(5);
+    /// assert_eq!(ReadinessState::Failed(t).token(), t);
+    /// ```
     pub fn token(self) -> ReadyToken {
         match self {
             Self::Pending(token) | Self::Failed(token) | Self::TimedOut(token) => token,
@@ -60,6 +207,15 @@ impl ReadinessState {
     }
 
     /// Returns `true` while the token may still signal.
+    ///
+    /// ```rust
+    /// use composition_core::{ReadinessState, ReadyToken};
+    ///
+    /// let t = ReadyToken(5);
+    /// assert!(ReadinessState::Pending(t).is_pending());
+    /// assert!(!ReadinessState::Failed(t).is_pending());
+    /// assert!(!ReadinessState::TimedOut(t).is_pending());
+    /// ```
     pub fn is_pending(self) -> bool {
         matches!(self, Self::Pending(_))
     }
