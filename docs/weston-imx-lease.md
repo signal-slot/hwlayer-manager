@@ -2,17 +2,23 @@
 
 Question: does the Weston that NXP and Toradex ship for the Verdin iMX95
 (Toradex Reference Multimedia Image 7.8.0, NXP BSP kernel 6.6.157-7.8.0) have
-any DRM lease support? Answered from source only; no board was touched.
+any DRM lease support? Answered from source (sections 2 to 5) and, since
+2026-11-28, by a read-only look at the board (section 2a).
 
-Tags: **read from source** (URL + commit or tag + read date) or **inferred**.
+Tags: **read from source** (URL + commit or tag + read date), **observed** (board, dated), **inferred** or **not read**.
 All reads were made on 2026-11-28 from shallow fetches over ssh to GitHub.
 
 ## 1. Answer
 
 - NXP's `weston-imx` has **no lease code** at any of the three revisions
   searched (rows S3 to S5). That covers the one the NXP recipe selects.
-- Whether the Toradex 7.8.0 image uses that `weston-imx` is **not established**:
-  Toradex's own layers could not be read (section 5). The match is **inferred**.
+- **Observed 2026-11-28:** the board's Weston is the host package
+  `weston 12.0.4.imx-r0` (`weston --version`: `weston 12.0.4`), not a
+  container, and has **no lease support** (no `--drm-lease` option, no lease
+  strings in the binary or the DRM backend, no `libdlmclient` or
+  `drm-lease-manager` on the image). It is `12.0.4.imx`, one patch release
+  before the revision of rows S3 and L3. Toradex's layers were still not
+  read (section 5).
 - AGL does carry lease patches for Weston, but as a lease **client**
   (`--drm-lease=<name>` taking an fd from `drm-lease-manager`), against Weston
   13.0.x. That is not a Wayland lease protocol and not Weston as lease
@@ -32,7 +38,26 @@ All reads were made on 2026-11-28 from shallow fetches over ssh to GitHub.
 | L5 | `weston-init.bbappend` only edits the systemd unit (log file, `User=root`) and the commented `gbm-format` line in `weston.ini`. No lease option. | read from source | same repo and tag |
 | L6 | `meta-imx-bsp/conf/machine/imx95-19x19-verdin.conf` exists (`#@DESCRIPTION: Machine configuration for Toradex i.MX 95 19x19 Verdin board`), requiring `imx95-evk.inc`. | read from source | same repo and tag |
 | L7 | Which `meta-imx` revision, which `meta-freescale` revision and which Toradex bbappends the 7.8.0 manifest pins, and which weston recipe is selected in the Toradex image. | **not read** | Toradex's manifest and layers are not on GitHub; `git.toradex.com` refused automated fetches (bot protection) and https git was not usable from the worker |
-| L8 | Toradex's i.MX95 stack is NXP-BSP based (kernel `6.6.157-7.8.0` is a Toradex-stable-tracking 6.6; NXP userspace `scarthgap-6.6.52-2.2.x`), so the image likely builds `weston_12.0.5.imx`. | inferred | L1 to L6; the version is not confirmed by any 7.8.0 file or by `weston --version` on the board |
+| L8 | The image's Weston is the NXP one, but `12.0.4.imx`, not the `12.0.5.imx` that L2/L3 selected: the inference "likely `weston_12.0.5.imx`" is **refuted** by O1/O2. The NXP-based reading (L1 to L6) holds for the family only. | observed 2026-11-28 | O1, O2 |
+| L9 | Recipe `weston_12.0.4.imx.bb` of the Toradex 7.8.0 image and its Toradex layer pins were not read; only the installed package database says the recipe name. | not read | O2 |
+
+## 2a. Observed on the Verdin iMX95 (2026-11-28)
+
+Read-only ssh session on the board (Toradex Reference Multimedia Image
+7.8.0, kernel `6.6.157-7.8.0`). Nothing was started, stopped, installed or
+changed; no lease or display use. Raw outputs were kept off-repo and scrubbed
+of host names and addresses.
+
+| # | Fact | Tag | Evidence |
+|---|------|-----|----------|
+| O1 | `weston --version` prints `weston 12.0.4`. | observed 2026-11-28 | `/usr/bin/weston --version` on the host |
+| O2 | Weston is a **host package**, not a container: `weston`, `libweston-12-0`, `weston-examples`, `weston-xwayland` all `12.0.4.imx-r0`; `weston-init 1.0-r0`; `Source: weston_12.0.4.imx.bb` in the opkg control file. `docker` is not installed. | observed 2026-11-28 | opkg database and `/var/lib/opkg/info/weston.control` |
+| O3 | `/etc/os-release`: `ID=tdx-xwayland`, `VERSION="7.8.0+build.17 (scarthgap)"`. | observed 2026-11-28 | `/etc/os-release` |
+| O4 | Weston runs as a systemd service (`weston.service`, enabled, active; socket-activated by `weston.socket`), `User=root`, `ExecStart=/usr/bin/weston --modules=systemd-notify.so`. `/etc/xdg/weston/weston.ini` has 26 lines (content not read). So **Weston owns the DRM device while the image is up**; a lease by `drm-lease-manager` on that device would need Weston stopped or a second DRM device. | observed 2026-11-28 | `systemctl cat/status weston` (read only), `ps` |
+| O5 | `weston --help` lists `-B/--backend` with `drm` as the only backend and the drm options only `--drm-device=CARD` (plus the common ones shown); **no `--drm-lease` option**. | observed 2026-11-28 | `weston --help \| grep -i -E "lease\|backend\|drm"` |
+| O6 | Case-insensitive `lease` in `/usr/bin/weston`, `/usr/lib/libweston-12/drm-backend.so` and `/usr/lib/libweston-12.so.0.0.4`: the only distinct words are `release` forms (`buffer_release`, `weston_output_release`, ...) and a prose "Please" fragment. No `drm-lease`, `dlm_get_lease`, `libdlmclient`, `wp_drm_lease` or `CREATE_LEASE` string. | observed 2026-11-28 | `grep -a -i` over the three files (`strings` present) |
+| O7 | `libdlmclient` and `drm-lease-manager` are **absent**: no file named `*dlmclient*`, `*drm-lease*` or `*drm_lease*` on the root filesystem; no such package in the opkg list. The `wp_drm_lease_device_v1` global was not listed (no client run; it would need a Wayland client on the live compositor). Given O6 it is not built in. | observed 2026-11-28 | `find / -xdev`, opkg list |
+| O8 | Weston 12.0.4.imx source was **not** read; S3 covers `12.0.5` only. The "no lease code" statement for the board rests on the binaries (O5, O6), not on a source read of 12.0.4. | inferred | S3 vs O1 |
 
 ## 3. Lease search in weston-imx
 
@@ -69,7 +94,7 @@ ioctl and protocol names, file names) were run on S3 only.
   fetched either; a search found a 7.8.0 download listing for Verdin iMX95
   dated 2026-11-16 and no 7.8.0 release notes, so even the 7.8.0 layer
   revisions are unconfirmed.
-- Any file on the board; `weston --version` on the image. `docs/m1-imx95-test-plan.md` §8 already requires the report to state it.
+- `weston.ini` content and the live Wayland globals on the board (no client run).
 - Whether an `imx-nxp-bsp` Toradex build uses `weston_12.0.5.imx` or a different Weston (for example the OE-core one).
 - AGL's `meta-agl-devel` (`drm-lease-manager` container recipes referenced by the README) and any non-`unagi_20.92.0` AGL tag.
 - Weston upstream releases (`weston-imx` revisions not listed above, e.g. `weston-imx-12.0.4`, `14.0.1`).
@@ -77,9 +102,12 @@ ioctl and protocol names, file names) were run on S3 only.
 
 ## 6. Consequence for the open issues (not edited here)
 
-- WP5-01: the NXP side is answered ("no lease code in weston-imx 12.0.5,
-  14.0.2, 15.0.1"); the Toradex side stays open until one `weston --version`
-  from the board or the Toradex layers are read.
+- WP5-01: answered for the board (observed 2026-11-28: host
+  `weston 12.0.4.imx-r0`, no lease support) and for NXP `weston-imx` 12.0.5,
+  14.0.2, 15.0.1 (no lease code). Left open: the Toradex layer pins (L7, L9)
+  and a source read of 12.0.4.imx.
+- Weston runs as a root service owning DRM on the image (O4); the lease
+  route must account for that.
 - The AGL difference: a client-side patch set exists, for 13.0.x, `Pending`
   upstream. The wp5 gap analysis said AGL's Weston "may carry lease
   support"; this is the form it takes.
