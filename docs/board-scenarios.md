@@ -90,7 +90,14 @@ Board rule for any later AM62P work (project rule, not from `docs/imx95-board.md
 
 ## 4. What this catalogue leaves undone
 
-- No runner script, result-file writer or trace checker exists; building them is outside this page.
+- Rows A1-A6 now have a runner and checkers: [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) (see [`scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md)) drives the `drm-harness` binary of [`tools/drm-harness`](../tools/drm-harness/README.md), writes one result file per row, and with `--trace` runs the harness's `trace-check`. Rows outside A1-A6 (Paths B and C) have no runner in this repository.
 - Every pass bound given as a number (one second to report revocation, run length, drop and memory bounds) is a proposal or comes from the M1 plan, and is unmeasured.
 - Rows Z4-Z6 depend on the DPU ownership answer for the M7, which this page does not decide.
 - Whether Weston 7.8.0 supports leases, and whether the panel exposes several modes, are not recorded in the repository as far as this page read.
+
+## 5. Recorded runs
+
+Results of the A-row runner on boards. They are portability evidence and do not count toward M1, M2 or M3.
+
+- STM32MP257F-DK, A1-A5, observed 2026-11-28: [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md).
+- STM32MP257F-DK, A1-A6 with `--trace`, observed 2026-11-28 (A5 PASS, A6 FAIL): [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
