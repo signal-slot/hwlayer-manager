@@ -18,3 +18,19 @@ What it proves: the backend compiles warning-free for both cores with clang, and
 ## Job `msrv`
 
 The workflow `ci` has a job `msrv` (read from source, `.github/workflows/ci.yml`, 2026-11-28). It installs exactly Rust 1.83.0 with the minimal profile and the `thumbv7em-none-eabihf` target, the floor measured in `docs/msrv.md` (observed, 2026-11-28, see that file). It runs `cargo build --workspace --locked`, `cargo test --workspace --locked`, `cargo build -p composition-core --target thumbv7em-none-eabihf --locked`, and the static-library build (`-p composition-ffi-staticlib --no-default-features --features panic-handler --target thumbv7em-none-eabihf --release --locked`). It does not run clippy or rustfmt. The job was added on 2026-11-28 and has not yet run on a pull request (observed, 2026-11-28); nothing here claims it passes. The version in the job must be kept equal to `rust-version` in `Cargo.toml` (inferred: otherwise the job tests a different floor than the declared one).
+
+## AM62P and R5F host checks: in CI and outside it
+
+Read from `.github/workflows/ci.yml` and the scripts on this tip (2026-11-29). CI builds no board program and runs nothing on hardware. No job builds the Zephyr image of `tests/board/am62p_r5f/`, boots a board, or photographs anything; the M3 board run is manual. The only AM62P/R5F-related script a workflow step calls is `scripts/check-arm-link.sh` (job `arm-backend`, above). None of the other scripts below is called by `ci.yml`; run them by hand from the repository root. Each is a host check: it compiles or links, and nothing runs.
+
+| Script | In CI? | By hand | Toolchain |
+| --- | --- | --- | --- |
+| `scripts/check-armv7r-build.sh` | No. CI builds only `thumbv7em-none-eabihf`. | `sh scripts/check-armv7r-build.sh [--strict]` | `cargo` and the Rust target `armv7r-none-eabihf`. Without the target it prints `ARMV7R SKIP` and exits 0; `--strict` makes that an error. It never installs the target. |
+| `scripts/check-am62p-r5f-c.sh` | No (its own header says so). | `sh scripts/check-am62p-r5f-c.sh [OUT_DIR]` | An Arm-capable `clang` and `nm`; optionally the `armv7r-none-eabihf` target, for the library symbol check (otherwise that part is skipped). Without clang it prints `skipped` and exits 0. |
+| `scripts/check-am62p-r5f-elf.sh` | No. | `sh scripts/check-am62p-r5f-elf.sh` | `cargo` with `armv7r-none-eabihf`, a C compiler for it (clang, or `arm-none-eabi-gcc`), and a linker: `ld.lld`, else `rust-lld`, else `arm-none-eabi-gcc`. Prints `PASS`, `FAIL: ...` or `SKIP: ...`. |
+| `scripts/check-ffi-r5f-link.sh` | No. | `sh scripts/check-ffi-r5f-link.sh` | `cargo` with `armv7r-none-eabihf` (it tries `rustup target add` if rustup exists), `arm-none-eabi-gcc` or else `clang` with `ld.lld`/`rust-lld`. Prints `PASS`, `FAIL: ...` or `SKIP: ...`. |
+| `scripts/check-am62p-board-env.sh` | No. | `sh scripts/check-am62p-board-env.sh` | No compiler; reads `MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR` and looks for `west` and `cmake`. It says whether a node could build the Zephyr image; it builds nothing. |
+| `scripts/check-am62p-matrix.sh` | No. | `sh scripts/check-am62p-matrix.sh [--require-observed]` | POSIX `sh` only; checks the AM62P column of `docs/am62p-imx95-matrix.md`. |
+| `scripts/check-arm-link.sh` | Yes, job `arm-backend` (`CC_KIND=clang`). | `CC_KIND=clang sh scripts/check-arm-link.sh` | `clang`, `lld`, `llvm`, and the targets `thumbv7em-none-eabihf` and `armv7r-none-eabihf`; see above. |
+
+What does run in CI for this board test is `cargo test --workspace`: the scene sequence of `tests/board/am62p_r5f/` compiled with the runner's `cc` against a fake panel, and the `backends/twoplane` host tests. That shows the host logic, not the firmware, and not the board. Each `check-*.sh` script above has a `.test.sh` beside it; CI does not run those either.
