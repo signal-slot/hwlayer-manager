@@ -113,6 +113,12 @@ from source at a pinned commit); this repository's `CONTRIBUTING.md` has no
 sign-off text yet. Source record: [wp5-gap-analysis.md](wp5-gap-analysis.md)
 (W5-07; WP5-05 in [open-issues.md](open-issues.md)).
 
+**DID**: The domain identifier in the System Manager configuration (for example
+`did=4` for the M7's logical machine); with TRDC it decides which bus master may
+touch which resource. The repository records that which DID the DPU masters
+under, and the TRDC rules, are unread. See
+[imx95-m2-blocker-report.md](imx95-m2-blocker-report.md) (B5).
+
 **DeviceLost**: The event that the backend lost its display resources (reset,
 lease revoked); everything pending is dropped and all buffers are released.
 First defined: `crates/composition-core/src/presentation.rs`.
@@ -231,6 +237,12 @@ used: `SoW.md`.
 **imx_rproc**: The Linux remoteproc driver for NXP cores, including the i.MX95
 M7. The repository reads what it accepts as an ELF and its address map from
 source. First used: [imx95-m7-rproc-load.md](imx95-m7-rproc-load.md).
+
+**imx-mkimage container**: The boot image that imx-mkimage's `iMX95/soc.mak`
+assembles as `flash.bin`; the System Manager runs from it, and the SM
+configuration is baked into the SM binary. Read from source in
+[imx95-display-handover.md](imx95-display-handover.md) §3; the board rules
+forbid writing it.
 
 ## L
 
