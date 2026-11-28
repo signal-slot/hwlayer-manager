@@ -19,6 +19,7 @@ use drm::Device as BasicDevice;
 
 use crate::draw::{self, Op};
 use crate::producer::Producers;
+use crate::provoke::{self, Provoke};
 use crate::record::{list, Record};
 use crate::recovery::Loss;
 use crate::source::{Holder, Source};
@@ -47,6 +48,8 @@ pub struct Options {
     pub producers: ProducerMode,
     /// How `recovery` takes the display away.
     pub loss: Loss,
+    /// A trace event to provoke (`--provoke`).
+    pub provoke: Provoke,
 }
 
 /// Who allocates and draws the buffers.
@@ -112,6 +115,10 @@ pub struct Session {
     next_buffer: u32,
     /// The run's zero for the time the engine is told (`tick`).
     clock: Instant,
+    /// Milliseconds added to the clock by `--provoke latch-timeout`.
+    skew: u64,
+    /// Whether the latch-timeout step is still to be made (once per run).
+    expire_pending: bool,
     /// Driver profile, for a backend reopened on the same descriptor.
     profile: DriverProfile,
     /// Producer processes, with `--producers external`.
@@ -292,7 +299,10 @@ impl Session {
             ));
         }
 
-        let engine = Box::new(Engine::new(backend).with_trace(SharedTrace));
+        let mut engine = Box::new(Engine::new(backend).with_trace(SharedTrace));
+        if options.provoke == Provoke::LatchTimeout {
+            engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
+        }
         let caps = engine.capabilities();
         let mut selected = None;
         for (index, out) in caps.outputs.iter().enumerate() {
@@ -403,6 +413,8 @@ impl Session {
             infos: Infos::default(),
             next_buffer: 1,
             clock: Instant::now(),
+            skew: 0,
+            expire_pending: options.provoke == Provoke::LatchTimeout,
             profile: options.profile,
             producers: match &options.producers {
                 ProducerMode::Local => None,
@@ -443,7 +455,10 @@ impl Session {
             },
         )
         .map_err(|e| os("DRM backend", e))?;
-        let engine = Box::new(Engine::new(backend).with_trace(SharedTrace));
+        let mut engine = Box::new(Engine::new(backend).with_trace(SharedTrace));
+        if self.expire_pending {
+            engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
+        }
         let out = engine
             .capabilities()
             .outputs
@@ -521,7 +536,7 @@ impl Session {
     /// (`at_unit=ms`). Returns the value. Call it every frame, so that
     /// the `at` of the trace lines moves.
     pub fn tick(&mut self) -> u64 {
-        let now = ticks_since(self.clock);
+        let now = ticks_since(self.clock).saturating_add(self.skew);
         self.engine.advance_time(now);
         now
     }
@@ -765,6 +780,20 @@ impl Session {
             .commit(&frame, &plan)
             .map_err(|e| format!("commit: {}", describe(&e)))?;
         let commit_us = micros(submitted.elapsed());
+        // `--provoke latch-timeout`: the time passes the timeout before the
+        // first event is read, on the first commit that is still pending
+        // once `commit` returns (a first, modeset commit may have latched
+        // inside `commit` already: nothing is overdue then, so it waits).
+        if self.expire_pending
+            && self
+                .engine
+                .backend()
+                .pending_latch(self.output)
+                .is_some_and(|(pending, _)| pending == submission)
+        {
+            self.expire_pending = false;
+            provoke::expire(&mut self.engine, &mut self.skew, ticks_since(self.clock));
+        }
         let (latched, events) = self.wait_presented(submission, LATCH_TIMEOUT)?;
         Ok(Shown {
             submission,

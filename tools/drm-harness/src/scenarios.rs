@@ -12,6 +12,7 @@ use composition_core::{
 };
 
 use crate::draw::{colour, Op};
+use crate::provoke::Provoke;
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, rect, Options, Session, Shown, LATCH_TIMEOUT};
 use crate::stats::{micros, missed_vblanks, period_us, summary_fields, Usage};
@@ -1680,6 +1681,30 @@ const RECOVERED: Picture = Picture {
         "green full screen with white edge, yellow rectangle with blue edge on top in the middle",
 };
 
+/// Validates and commits one frame of `buffers` (bottom, top) without
+/// waiting for anything.
+fn offer(
+    s: &mut Session,
+    buffers: [BufferId; 2],
+) -> Result<composition_core::SubmissionId, String> {
+    let size = s.size;
+    let (w, h) = (size.width, size.height);
+    let top_size = Size::new(w / 2, h / 2);
+    let layers = [
+        Layer::new(buffers[0], whole(size), whole(size), 0),
+        Layer::new(buffers[1], whole(top_size), at(w / 4, h / 4, top_size), 1),
+    ];
+    s.tick();
+    let frame = s.frame(&layers);
+    let plan = s
+        .engine
+        .validate(&frame)
+        .map_err(|e| format!("validate: {}", describe(&e)))?;
+    s.engine
+        .commit(&frame, &plan)
+        .map_err(|e| format!("commit: {}", describe(&e)))
+}
+
 /// Offers one frame of `buffers` (bottom, top) after the loss and waits up
 /// to [`RECOVERY_BUDGET`] for the engine's answer, telling it the time as
 /// it goes so that its latch timeout can fire. Prints a `loss_attempt`
@@ -1688,26 +1713,11 @@ fn loss_attempt(
     s: &mut Session,
     step: &str,
     buffers: [BufferId; 2],
-) -> (crate::recovery::Report, u64) {
+) -> (crate::recovery::Report, u64, Vec<DisplayEvent>) {
     use crate::recovery::{report_of, Report};
 
-    let size = s.size;
-    let (w, h) = (size.width, size.height);
-    let top_size = Size::new(w / 2, h / 2);
-    let layers = [
-        Layer::new(buffers[0], whole(size), whole(size), 0),
-        Layer::new(buffers[1], whole(top_size), at(w / 4, h / 4, top_size), 1),
-    ];
     let started = Instant::now();
-    s.tick();
-    let frame = s.frame(&layers);
-    let committed = match s.engine.validate(&frame) {
-        Err(e) => Err(format!("validate: {}", describe(&e))),
-        Ok(plan) => s
-            .engine
-            .commit(&frame, &plan)
-            .map_err(|e| format!("commit: {}", describe(&e))),
-    };
+    let committed = offer(s, buffers);
     let mut events = Vec::new();
     let report = match committed {
         Err(e) => Report::Error(e),
@@ -1753,7 +1763,7 @@ fn loss_attempt(
             list(events.iter().map(|e| format!("{e:?}").replace(' ', ""))),
         )
         .emit();
-    (report, after_ms)
+    (report, after_ms, events)
 }
 
 /// Turns the CRTC of `pairing` back on with its original mode if it is
@@ -1818,6 +1828,16 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
         pair[0] = framed(&mut s, 0, size, XRGB, colour::GREY, colour::BLACK)?;
         pair[1] = framed(&mut s, 1, top_size, XRGB, colour::GREY, colour::BLACK)?;
     }
+    // `--provoke pending-loss`: one more frame, committed just before the
+    // loss. Its buffers exist only then, so the default run is unchanged.
+    let pending_pair = if o.provoke == Provoke::PendingLoss {
+        Some([
+            framed(&mut s, 0, size, XRGB, colour::GREY, colour::BLACK)?,
+            framed(&mut s, 1, top_size, XRGB, colour::GREY, colour::BLACK)?,
+        ])
+    } else {
+        None
+    };
     Record::new("hold")
         .field("step", "recovery-before")
         .field("seconds", o.seconds)
@@ -1846,6 +1866,26 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
         print_resources("recovery", &usage);
         return Ok(Outcome::new(&failures, String::new()));
     }
+
+    // `--provoke pending-loss`: commit one more frame and read no event, so
+    // that the loss finds it pending.
+    let pending = match pending_pair {
+        Some(pair) => match offer(&mut s, pair) {
+            Ok(submission) => {
+                Record::new("pending_commit")
+                    .field("submission", submission.0)
+                    .emit();
+                Some(submission)
+            }
+            Err(e) => {
+                failures.push(format!(
+                    "pending-loss: could not commit the pending frame: {e}"
+                ));
+                None
+            }
+        },
+        None => None,
+    };
 
     // The loss. The second descriptor is kept until master is taken back.
     let mut other = None;
@@ -1877,7 +1917,7 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
                 .map_or("?".to_string(), |a| a.to_string()),
         )
         .emit();
-    let (first, first_ms) = loss_attempt(&mut s, "after-loss", after_loss[0]);
+    let (first, first_ms, mut seen_after_loss) = loss_attempt(&mut s, "after-loss", after_loss[0]);
     let mut master_back = None;
     let mut second = None;
     if o.loss == Loss::Master {
@@ -1894,10 +1934,20 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
             .field("result", result_text(&back))
             .emit();
         if back.is_ok() {
-            second = Some(loss_attempt(&mut s, "master-back", after_loss[1]).0);
+            let (report, _, seen) = loss_attempt(&mut s, "master-back", after_loss[1]);
+            seen_after_loss.extend(seen);
+            second = Some(report);
         }
         master_back = Some(back);
     }
+    let pending_outcome = pending.map(|submission| {
+        let outcome = crate::provoke::pending_outcome(submission, &seen_after_loss);
+        Record::new("pending_at_loss")
+            .field("submission", submission.0)
+            .field("outcome", outcome.text())
+            .emit();
+        outcome
+    });
     let states: Vec<(BufferId, Option<BufferState>)> = s
         .buffer_ids()
         .into_iter()
@@ -1947,6 +1997,12 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
     // the master-back frame if the same engine latched it.
     let shown = if second == Some(crate::recovery::Report::Latched) {
         after_loss[1].to_vec()
+    } else if let (Some(pair), Some(crate::provoke::PendingOutcome::Latched)) =
+        (pending_pair, pending_outcome)
+    {
+        // The pending frame latched before the loss was seen: it is what
+        // the display holds.
+        pair.to_vec()
     } else {
         on_screen
     };
@@ -1990,6 +2046,7 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
                 .map_or("-".to_string(), result_text),
         )
         .field("relatched", findings.relatched)
+        .field("pending_at_loss", pending_outcome.map_or("-", |p| p.text()))
         .field(
             "crtc_active_end",
             findings
@@ -2006,10 +2063,14 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
         &failures,
         format!(
             "{} loss reported as {} after {first_ms} ms; no buffer held beyond \
-             the last latched frame ({}); a new run latched {relatched} commits",
+             the last latched frame ({}); a new run latched {relatched} commits{}",
             o.loss.name(),
             findings.first.text(),
-            list(findings.shown.iter().map(|b| b.0))
+            list(findings.shown.iter().map(|b| b.0)),
+            pending_outcome.map_or(String::new(), |p| format!(
+                "; {}",
+                crate::provoke::pending_reason(p)
+            ))
         ),
     ))
 }
