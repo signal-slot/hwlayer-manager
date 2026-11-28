@@ -5,18 +5,19 @@
 This note is meant to record how three open-source compositor stacks drive
 the atomic fence properties, so that `composition-drm` can follow practice
 that already works for them (see [`../sync-fences.md`](../sync-fences.md)
-§3.2). **In this revision none of the three sources could be read, so the
-per-project sections are empty and say "not read"**; nothing below is a
-finding about their code, and none of it is a hardware or M1 to M3 claim.
+§3.2). **In this revision only libliftoff was read; Weston and wlroots could not be
+read and say "not read"**; none of it is a hardware or M1 to M3 claim.
 
 Attempt made: one file per project at a released tag, namely
 `libweston/backend-drm/kms.c` of Weston 16.0.2, `backend/drm/atomic.c` of
 wlroots 0.20.2, and libliftoff v0.5.0 (file to be found by grep). Tags were
 taken from `git ls-remote` (inferred to be the latest release tags at that
 time, 2026-11-29). The raw-file fetches for Weston, wlroots and libliftoff
-returned an anti-bot "Access Denied" page instead of source from the git host
-(gitlab.freedesktop.org) and the shallow `git clone` and `curl` into `$TMPDIR`
-were refused by the sandbox, so no source text was obtained.
+returned an anti-bot "Access Denied" page from the git host
+(gitlab.freedesktop.org). The shallow `git clone` of libliftoff into `$TMPDIR`
+later succeeded; the Weston and wlroots `curl` downloads failed because
+`mkdir` of their target directories was not possible in the sandbox, so no
+source text was obtained for them.
 
 ## 2. Projects
 
@@ -36,11 +37,23 @@ were refused by the sandbox, so no source text was obtained.
 
 ### libliftoff
 
-- Tag and file: v0.5.0, file that sets IN_FENCE_FD not located (the grep could
-  not be run).
-- IN_FENCE_FD (plane, when the fd is closed): not read.
-- OUT_FENCE_PTR (whether, how, what is done with the result): not read.
-- Property absent: not read.
+- Tag and file: v0.5.0 (shallow clone, tag object b48e8e6), `alloc.c`. A grep
+  of all `*.c` and `*.h` for `IN_FENCE_FD`, `OUT_FENCE_PTR` and `sync_file`
+  found `IN_FENCE_FD` only in `alloc.c` (plus tests); `OUT_FENCE_PTR` and
+  `sync_file` do not occur in the library sources.
+- IN_FENCE_FD: *read from source*: libliftoff itself does not set it. It is
+  an ordinary layer property that the caller sets with
+  `liftoff_layer_set_property` (the tests do so with the name `"IN_FENCE_FD"`).
+  The only special case is in `alloc.c`, function around line 689, which says
+  "We should never need a re-alloc when IN_FENCE_FD or FB_DAMAGE_CLIPS
+  changes", so a changed fence value does not invalidate the previous plane
+  allocation. Which plane gets it is whatever plane the layer is allocated
+  to; I did not read the code that writes it into the atomic request, nor any
+  closing of the fd, so those are *not read*.
+- OUT_FENCE_PTR: *read from source*: not touched by the library; it is a CRTC
+  property, left to the caller.
+- Property absent: not read (the generic property-matching code was not
+  read).
 
 ## 3. Comparison
 
@@ -48,12 +61,15 @@ were refused by the sandbox, so no source text was obtained.
 |---|---|---|---|
 | Weston 16.0.2 | not read | not read | not read |
 | wlroots 0.20.2 | not read | not read | not read |
-| libliftoff v0.5.0 | not read | not read | not read |
+| libliftoff v0.5.0 | caller-set layer property; change never forces re-allocation (`alloc.c`) | not touched by the library | not read |
 
 ## 4. What this means for composition-drm
 
-No bullet below comes from the three sources, so none is tagged *read from
-source*.
+Only libliftoff was read (partly); Weston and wlroots are still *not read*.
+
+- *read from source* (libliftoff `alloc.c`): a plane allocator can treat the
+  in-fence value as not affecting plane assignment; a per-frame new fence fd
+  need not trigger re-planning. The engine's planner could do the same.
 
 - *inferred*: the design in `sync-fences.md` §3.2 (set `IN_FENCE_FD` only
   where the plane lists it, request `OUT_FENCE_PTR` only where the CRTC lists
