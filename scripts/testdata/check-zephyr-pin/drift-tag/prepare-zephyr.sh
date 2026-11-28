@@ -1,0 +1,3 @@
+#!/bin/sh
+ZEPHYR_TAG=v4.5.0
+SDK_VERSION=0.17.4
