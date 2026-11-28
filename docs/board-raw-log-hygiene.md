@@ -27,7 +27,7 @@ A line containing the marker `secrets-ok` is ignored.
 | kind | what matches |
 |---|---|
 | ipv4 | any dotted quad. Lines containing the loopback or unspecified address are skipped **as a whole line**; `Cargo.lock` and `vendor/` are skipped |
-| tty | `/dev/tty<name>` and `/dev/serial/by-id`. A name followed directly by `<`, `$` or `{` is a placeholder and passes; `/dev/ttyRPMSG*` passes |
+| tty | a tty device node under the device directory, and the serial by-id directory. A name followed directly by `<`, `$` or `{` is a placeholder and passes; the rpmsg tty node passes |
 | mac | six hex pairs with one separator, `:` or `-` |
 | serial | the word serial (also "serial number", "serial_no") followed within four non-alphanumeric characters by exactly 8 digits that end the token |
 | hostname | the Toradex default form `<family>-<soc>-<8 digits>` for verdin, colibri, apalis, aquila, smarc |
@@ -36,7 +36,7 @@ A line containing the marker `secrets-ok` is ignored.
 | secret | `password`, `passwd`, `token`, `secret` or `api_key`, then `=`, then a value not starting with `$`, `<` or `{` |
 
 It also has an opt-in `--c7` mode that greps added lines of chosen paths for
-dotted quads, `/dev/tty`, `password` and `@<domain>.`.
+dotted quads, tty device paths, `password` and `@<domain>.`.
 
 ### `scripts/check-no-farm-ids.sh`
 
@@ -48,7 +48,7 @@ entry blanks it and nothing else matches on the rest of the line.
 |---|---|
 | IPv4 | dotted quad. Allowlisted: loopback and unspecified, the three RFC 5737 documentation ranges, a few version strings that look like addresses |
 | .ts.net | any `<name>.ts.net` |
-| serial/UART path | `/dev/ttyUSB` and `/dev/ttyACM` (with a number or any non-placeholder suffix), `/dev/serial/by-id/`, `/dev/serial/by-path/`. Placeholders `<n>`, `$N`, `${N}` pass |
+| serial/UART path | the ttyUSB and ttyACM device nodes under the device directory (with a number or any non-placeholder suffix), and the serial by-id and by-path directories. Placeholders `<n>`, `$N`, `${N}` pass |
 | user@host ssh target | `ssh ... <user>@<host>`, or any `<user>@<name>.<tld>` outside a path |
 | MAC | six hex pairs separated by `:` only |
 | credential | `password`, `passwd` or `token`, then `=` or `:`, then a value of three or more characters not starting with `$ < { (` |
@@ -72,7 +72,7 @@ For each output: what may carry an identifier, and which check would notice.
 | `ip a`, `ip r`, `ip neigh`, `ifconfig`, `nmcli`, `resolvectl` | `<ip>`, `<mac>`, gateway, DNS, IPv6 addresses and link-local suffixes derived from the MAC, wifi SSID | IPv4 and colon MAC yes; IPv6, bare 12-hex MACs, SSIDs no |
 | `ssh -v`, `scp`, `rsync` output, shell history | `<user>@<host>`, `<ip>`, key fingerprints, `Warning: Permanently added '<host>'` | partly; fingerprints and bare host names no |
 | `modetest`, `drm_info`, `kmsprint`, `edid-decode` | the EDID block: monitor name, a monitor serial `<serial>`, manufacture week and year; hex dumps of the EDID | neither (EDID serials are hex or text and rarely 8 digits after the word serial) |
-| `ls /dev/serial/by-id`, `stty -F <tty>`, `dmesg` lines naming a console | `/dev/tty<name>` UART path, USB-serial adapter serial inside a by-id name | both catch `/dev/ttyUSB`/`ttyACM`/`serial/by-id`; board-secrets also catches other `tty` names; farm-ids does not catch `ttyS`, `ttyAMA`, `ttyUSB` written without the `/dev/` prefix |
+| a by-id listing of serial adapters, `stty -F <tty>`, `dmesg` lines naming a console | a UART device node `<tty>`, the USB-serial adapter serial inside a by-id name | both catch the ttyUSB, ttyACM and by-id forms; board-secrets also catches other tty node names; farm-ids does not catch ttyS or ttyAMA nodes, nor a bare tty name without the device directory |
 | `systemctl status`, `ps`, `ss -tlnp`, `lsof -i` | host name in the header, listening addresses, user names, paths under home | IPv4 only |
 | `env`, `printenv`, `/proc/<pid>/environ` | `SSH_CONNECTION` (client and server `<ip>`), `SSH_TTY`, `HOSTNAME`, `USER`, tokens in variables | IPv4 and `token=` forms only |
 | `/etc/os-release`, `uname -r`, `lsmod`, `lsb_release` | build host and user inside `uname -v` of some kernels (`<user>@<buildhost>` in the kernel version string) | board-secrets if the build host starts with a letter |
@@ -103,7 +103,7 @@ For each output: what may carry an identifier, and which check would notice.
   removed in a later commit is still in the history.
 - **Paths that look like a placeholder.** A name directly followed by `<`,
   `$` or `{` passes the tty check, so a real path that was edited carelessly
-  into `/dev/ttyUSB<...` form is the author's responsibility.
+  into a `<...` form is the author's responsibility.
 - **A line with `secrets-ok`** is skipped by both; never add it to raw logs.
 - **Credentials that do not follow the `key=value` form**, for example a
   token on its own line or a URL with embedded user and secret.
