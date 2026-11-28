@@ -69,3 +69,13 @@ Host tests that pin the backend's latch and release behaviour. They run on a fak
 - `backends/twoplane/tests/m3_03_host.rs`: host simulation of the M3-03 cases (producer stops and restarts, safety flip over an in-flight commit, back-to-back commits, latch timeout).
 
 Not measured: no AM62P board measurement of the GO bit, the latch, or its timing exists yet. Every timing in this section is read from a source or modelled on the host, not measured. The board result will be in docs/m3-am62p-report.md.
+
+## GO-bit timing cases (host behaviour only)
+
+`backends/twoplane/tests/late_commit.rs` runs three timing cases on the host, with a fake panel that models the GO bit as its commit count: every hardware write counts one commit, and a frame start (vsync) makes the latched count equal the commit count. This section states what the backend does in each case. It is **host behaviour only**: nothing here was measured on a board. The AM62P board observation is pending in docs/m3-am62p-report.md. In the cases below one commit of the test is a safety-layer write plus an application-layer write, so it counts two.
+
+- **A late commit** (`late_commit_after_go_set`): a commit that arrives after a frame was latched and before the next vsync is counted but not latched. Nothing is presented or released for it, and its buffers stay submitted. It latches at the next vsync, which reports its presentation and releases the buffers of the earlier frame that it replaces. It does not latch at the vsync that already happened.
+- **Two commits in one frame** (`two_commits_one_frame`): only the second commit's state is latched, as one latched value that then equals the commit count. In the engine the second supersedes the first at once, before the vsync: the first commit's buffers are idle (release queued) and the second's are submitted. At the vsync the backend reports DROPPED for the first commit, releases its buffers, and then reports PRESENTED for the second only. The test marks the DROPPED event and the release order as current behaviour; the documents do not specify them.
+- **A commit without vsync** (`commit_without_vsync`): the commit is counted and not latched (commits 2, latched 0). No event is reported and nothing is released. Its buffers stay submitted. The commit is held back, not lost: the test's final frame start latches it.
+
+The test's comments mark the DROPPED-then-release order of the second case as current behaviour. The doc did not contradict the test before this section, because it had no statement on these cases.
