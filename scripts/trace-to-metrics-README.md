@@ -79,3 +79,34 @@ not checked here.
 `scripts/trace-to-metrics.test.sh`. The fixtures in
 `scripts/testdata/trace-to-metrics/` are **synthetic** (invented numbers, dates
 and `build="synthetic"`; `variant-*.log` cover variant runs), not board data, and make no hardware claim.
+
+## Mixed logs and counts
+
+A board log may mix harness lines (`harness`, `session`, `VERDICT ...`) with
+`CETRACE` lines. Those other lines are skipped. The script reads three kinds of
+line: `# date:` comments, `RUN` lines (only for `alpha=`) and lines starting
+with `CETRACE`.
+
+It checks `ev=` only to count. The events `commit` (with `result=ok`),
+`latched`, `dropped` and `latch_timeout` are counted into `M-3.*`, and
+`validate` gives `M-5.plane`. `released` is not counted. Any other `ev=` value
+(including an unknown name) is accepted and ignored, but a line without `ev=`,
+or a non-`hdr` line without `seq=` and `t=`, is exit 2. The strict event-type
+rules are in [`docs/trace-format.md`](../docs/trace-format.md).
+
+## Example
+
+`scripts/testdata/trace-samples/hold.log` is synthetic and has no `# date:`
+line, so it is exit 2 as it is (`no '# date: YYYY-MM-DD' comment line in the
+log`). With `# date: 2026-01-01` added on top of a copy, the output includes
+these lines (the harness lines in the log are skipped):
+
+    RUN date=2026-01-01 side=linux tool=trace-to-metrics
+    METRIC id=M-3.submitted name="submitted frames" unit=frames value=1
+    METRIC id=M-3.latched name="latched frames" unit=frames value=1
+    METRIC id=M-3.dropped name="dropped frames" unit=frames value=0
+    METRIC id=M-3.timeouts name="latch timeouts" unit=events value=0
+    METRIC id=M-3.pending name="pending at end of log" unit=frames value=0
+    METRIC id=M-6.violations name="event order violations" unit=events value=0
+
+`bad-unknown-version.log` (`v=2`) is exit 2: `line 6: unknown version 2`.
