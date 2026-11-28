@@ -8,6 +8,9 @@
 # (CE_OK = 0, CE_ERR_BACKEND_REJECTED = -16), the commit count ("N commit(s)")
 # and the release count ("N release(s)", none stated = 0) against the host
 # line's "expected" values, and that the host line ends in ": ok".
+# It also maps the "should show" column to "corner left right" colours with
+# the explicit phrase table below ("unchanged from N" repeats the previous
+# scene) and compares them with the host test's "PANEL n:" line.
 # Last line: PASS, FAIL: <reason> or SKIP: <reason>. Exit 0 for PASS/SKIP.
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
@@ -25,6 +28,7 @@ trap 'rm -f "$tmp"' EXIT HUP INT TERM
     || { tail -n 20 "$tmp"; fail "host test failed"; }
 
 lines=$(grep '^SCENE ' "$tmp")
+panels=$(grep '^PANEL ' "$tmp")
 [ -n "$lines" ] || fail "host test printed no SCENE lines"
 
 # Doc rows: n|name|status|commits|releases
@@ -39,7 +43,17 @@ rows=$(awk -F'|' '
         c = 0; r = 0
         if (match(e, /[0-9]+ commits?/)) { s = substr(e, RSTART, RLENGTH); sub(/ .*/, "", s); c = s }
         if (match(e, /[0-9]+ releases?/)) { s = substr(e, RSTART, RLENGTH); sub(/ .*/, "", s); r = s }
-        print n "|" name "|" st "|" c "|" r
+        # Phrase table: the doc colour wording -> "corner left right".
+        w = tolower($6)
+        pc = "?"
+        if (w ~ /^ *red everywhere *$/) pc = "red red red"
+        else if (w ~ /^ *blue, red rectangle on the left, on top *$/) pc = "blue red blue"
+        else if (w ~ /^ *green, the red rectangle still on the left *$/) pc = "green red green"
+        else if (w ~ /^ *green, red rectangle on the right *$/) pc = "green green red"
+        else if (w ~ /^ *the controller.s background \(black expected\), red rectangle on the right *$/) pc = "black black red"
+        else if (w ~ /^ *unchanged from [0-9]+ *$/) { k = w; gsub(/[^0-9]/, "", k); pc = ((k + 0) in seen ? seen[k + 0] : "?") }
+        seen[n + 0] = pc
+        print n "|" name "|" st "|" c "|" r "|" pc
     }' "$doc")
 [ -n "$rows" ] || fail "no scene table rows in $doc"
 
@@ -55,7 +69,10 @@ while IFS= read -r l; do
     row=$(echo "$rows" | awk -F'|' -v n="$n" '$1 == n')
     [ -n "$row" ] || fail "scene $n missing from the doc table"
     want="$n|$name|$st|$d|$r"
-    [ "$row" = "$want" ] || fail "scene $n: doc (number|name|status|commits|releases) is '$row', host test expects '$want'"
+    [ "${row%|*}" = "$want" ] || fail "scene $n: doc (number|name|status|commits|releases) is '${row%|*}', host test expects '$want'"
+    pl=$(echo "$panels" | sed -n "s/^PANEL $n: corner \([a-z]*\), left \([a-z]*\), right \([a-z]*\)\$/\1 \2 \3/p")
+    [ -n "$pl" ] || fail "host test printed no PANEL line for scene $n"
+    [ "${row##*|}" = "$pl" ] || fail "scene $n: doc 'should show' maps to '${row##*|}' (corner left right), host PANEL line is '$pl'"
 done <<EOT
 $lines
 EOT
