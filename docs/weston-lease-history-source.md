@@ -1,4 +1,4 @@
-# Weston lease-support history (`wp_drm_lease_device_v1`): main has no lease code; history log not read
+# Weston lease-support history (`wp_drm_lease_device_v1`): never in Weston main's history
 
 Written 2026-11-29 for plan #470 item `weston-lease-history-read`.
 
@@ -13,10 +13,24 @@ Written 2026-11-29 for plan #470 item `weston-lease-history-read`.
   clone's `.git/HEAD` is `ref: refs/heads/main` and that ref holds this id.
   Its `meson.build` says `version: '16.0.90'` (read from source (2026-11-29,
   weston c8d00e2a1dbc)).
-- Every later `git` command on the clone (`git -C`, `--git-dir`, `log`,
-  `tag`) was refused by the worker's permission layer on 2026-11-29. So
-  `git log -S`, `git log -S drm_lease` and `git tag --contains` were **not
-  run**. Only the working tree was read, with `grep` and `ls`.
+- The first clone was deleted after a working-tree read (the `git -C` commands
+  were refused then). After `git log` and `git rev-parse` were allowed, the same
+  clone command was run again and the history searches in section 1a ran on
+  the same `main` commit. `git tag --contains` was not run (no commit to
+  give it, and `git tag` was not allowed).
+
+## 1a. History searches (observed 2026-11-29)
+
+| # | Command (run in the fresh clone) | Result | Tag |
+| --- | --- | --- | --- |
+| G1 | `git log -S wp_drm_lease_device_v1 --reverse --format='%H %ad %s' --date=short` | no output: no commit on `main`'s history adds or removes that string | read from source (2026-11-29, weston c8d00e2a1dbc) |
+| G2 | `git log -S drm_lease --reverse --format='%H %ad %s' --date=short` (whole repo, not limited to `libweston/`) | no output | read from source (2026-11-29, weston c8d00e2a1dbc) |
+| G3 | `git log -i -G'drm.?lease|wp_drm_lease'` | no output | read from source (2026-11-29, weston c8d00e2a1dbc) |
+| G4 | `git log --all -S wp_drm_lease_device_v1` (all fetched refs) | no output | read from source (2026-11-29, weston c8d00e2a1dbc) |
+
+So no commit, release tag or later change touching lease code exists in the
+cloned history. Not read: the commit count of the clone, and whether a shallow
+or partial clone limited the search (the clone was a plain `git clone`).
 
 ## 1. Findings from the main working tree
 
@@ -32,10 +46,10 @@ Written 2026-11-29 for plan #470 item `weston-lease-history-read`.
 
 | Question | Answer | Tag |
 | --- | --- | --- |
-| Commit that added `wp_drm_lease_device_v1` to Weston | None is evidenced: the string is absent from `main` (H2). A commit that added and later removed it would only show in `git log -S`, which was not run | not read |
+| Commit that added `wp_drm_lease_device_v1` to Weston | None: the string is absent from `main` (H2) and `git log -S` finds no commit that adds or removes it (G1, G4) | read from source (2026-11-29, weston c8d00e2a1dbc) |
 | Meson option and default | None exists in the tree (H4) | read from source (2026-11-29, weston c8d00e2a1dbc) |
-| First release tag containing it | No tag is known to contain it; `tag --contains` was not run. For `12.0.5` and `16.0.2` the trees have no lease code (H5 cites the 2026-11-28 reads) | not read (`git tag`); read from source (2026-11-28, 12.0.5 and 16.0.2) for those two tags |
-| Later changes to lease code | None to find in the tree; history not read | not read |
+| First release tag containing it | None: no commit adds it (G1), so no tag contains it. `12.0.5` and `16.0.2` trees have no lease code (H5 cites the 2026-11-28 reads) | read from source (2026-11-29, weston c8d00e2a1dbc); `git tag --contains` itself not run |
+| Later changes to lease code | None (G1 to G4) | read from source (2026-11-29, weston c8d00e2a1dbc) |
 | Does Weston's DRM backend consume `non-desktop` connectors without leasing | `libweston/backend-drm/kms.c` still references `non.desktop` | read from source (2026-11-29, weston c8d00e2a1dbc), only that the string occurs; its meaning not re-read |
 
 ## 3. Inference and board facts
@@ -47,16 +61,9 @@ Written 2026-11-29 for plan #470 item `weston-lease-history-read`.
   `docs/weston-imx-lease.md` for those).
 - Board facts are not measured here. No device was accessed.
 
-## 4. Commands still not run
+## 4. Rerun
 
-```
-git -C <clone> log -S wp_drm_lease_device_v1 --reverse --format='%H %ad %s' --date=short
-git -C <clone> log -S drm_lease --reverse --format='%H %ad %s' --date=short -- libweston protocol meson.build meson_options.txt
-git -C <clone> tag --contains <commit>
-```
-
-Not read: their output. They would confirm that no commit ever added the code
-(empty output) or find a removal.
+Re-clone and run the commands of section 1a. The clone was deleted after the read.
 
 ## For later items
 
