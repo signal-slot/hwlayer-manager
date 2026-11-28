@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Options of the composition engine module. Nothing is built unless
+# COMPOSITION_ENGINE is set.
+
+menuconfig COMPOSITION_ENGINE
+	bool "Composition engine (Rust static library, C API)"
+	depends on CPU_CORTEX_R5 || CPU_CORTEX_M7
+	depends on FPU && FP_HARDABI
+	help
+	  Build crates/composition-ffi-staticlib with cargo for the CPU of the
+	  firmware (armv7r-none-eabihf for Cortex-R5, thumbv7em-none-eabihf for
+	  Cortex-M7), link it into the image and export composition_engine.h.
+	  Only the two hard-float targets are supported. The build host needs
+	  cargo and the Rust target installed; the module installs neither.
+	  The static library carries a halting panic handler, so the firmware
+	  must contain no other Rust code.
+
+if COMPOSITION_ENGINE
+
+config COMPOSITION_ENGINE_TWOPLANE
+	bool "Two-plane backend (backends/twoplane/ce_twoplane.c)"
+	help
+	  Compile the C two-plane backend into the firmware. The hardware port
+	  (struct ce_twoplane_hw) stays in the firmware.
+
+endif # COMPOSITION_ENGINE
