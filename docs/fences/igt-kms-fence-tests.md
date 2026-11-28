@@ -155,16 +155,16 @@ body line 212).
 
 | IGT subtest | In-fence | Out-fence | Source | Asserted answer |
 |---|---|---|---|---|
-| `kms_atomic@plane-invalid-params-fence` A | DRM fd, not a sync_file | no | n/a | `EINVAL` |
+| `kms_atomic` subtest `plane-invalid-params-fence` A | DRM fd, not a sync_file | no | n/a | `EINVAL` |
 | same, B | unsignalled, plane `CRTC_ID=~0` | no | sw_sync | `EINVAL` |
 | same, C | signalled | no | sw_sync | commit `0` |
-| `kms_atomic@crtc-invalid-params-fence`, bad pointer (3 mappings) | no | non-writable pointer | mmap | `EFAULT` |
+| `kms_atomic` subtest `crtc-invalid-params-fence`, bad pointer (3 mappings) | no | non-writable pointer | mmap | `EFAULT` |
 | same, `ACTIVE=0` without modeset; bad `MODE_ID` | unsignalled (first) | with and without flip event | sw_sync | `EINVAL` |
 | same, TEST_ONLY with both fences | yes | yes | sw_sync | `0`, `out_fence_fd == -1` |
 | same, out-fence without flip event | no | yes | n/a | `0`, `out_fence_fd != -1` |
 | `kms_atomic_transition@*-fencing` | unsignalled, signalled after 5 ms | yes | sw_sync + thread | `0`; blocking: out-fence already signalled; signals within 30 s |
 | `...@plane-use-after-nonblocking-unbind-fencing` | same | yes, saved | sw_sync + thread | earlier out-fence signalled once the dependent commit returns |
-| `kms_explicit_fence@multiplane-atomic-fence-wait` | 2 signalled, 1 unsignalled | yes | sw_sync | non-blocking commit `0`; out-fence status `0` and display unchanged while any in-fence pends; `1` after |
+| `kms_explicit_fence` subtest `multiplane-atomic-fence-wait` | 2 signalled, 1 unsignalled | yes | sw_sync | non-blocking commit `0`; out-fence status `0` and display unchanged while any in-fence pends; `1` after |
 
 ## 5. Where the task text and the source differ
 
