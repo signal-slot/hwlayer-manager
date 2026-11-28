@@ -11,8 +11,9 @@ Tags used (as in `docs/platform-capabilities.md`): **read from source** is what 
 - Tag `v6.18`, commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449` of torvalds/linux
   (https://raw.githubusercontent.com/torvalds/linux/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/gpu/drm/drm_modes.c).
 - Files and functions read: `drivers/gpu/drm/drm_modes.c` (`drm_mode_set_name`, `drm_mode_vrefresh`, `drm_mode_set_crtcinfo`, `drm_mode_convert_to_umode`) and `drivers/gpu/drm/drm_vblank.c` (`drm_calc_timestamping_constants`).
-- The files were read through a web fetch of the raw file at that commit; the fetch carries no line numbers, so none are given. Functions are named, not line-cited.
-- Not read: `include/uapi/drm/drm_mode.h`, `drm_mode_convert_umode` (the user-to-kernel direction), libdrm and `modetest` source. Statements about them are `inferred` or stated as not read.
+- The files were first read through a web fetch and then re-read from a direct download of the raw files at that commit (2026-11-29). Line numbers at v6.18: `drm_modes.c`: `drm_mode_set_name` 1270, `drm_mode_vrefresh` 1287, `drm_mode_set_crtcinfo` 1348, `drm_mode_convert_to_umode` 2582, `drm_mode_convert_umode` 2637; `drm_vblank.c`: `drm_calc_timestamping_constants` 612 (`framedur_ns` halved at 643).
+- Not read: `include/uapi/drm/drm_mode.h`, libdrm and `modetest` source. Statements about them are `inferred` or stated as not read.
+- `drm_mode_convert_umode` (user to kernel, line 2637) was only grepped: it copies `clock` and `vscan`, and checks `vrefresh` against `INT_MAX` (read from source); the rest was not read. The userspace `vrefresh` field is not what the kernel stores.
 - Boards run other kernels (for example 6.6.x, 6.12.x, 6.18.x vendor trees). That these functions are unchanged there was not checked (inferred: they are core helpers that rarely change).
 
 ## 1. The numbers a mode carries
