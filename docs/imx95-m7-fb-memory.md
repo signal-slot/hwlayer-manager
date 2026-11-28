@@ -148,7 +148,12 @@ The Toradex Linux on the same board (observed 2026-11-27, from
 - `reserved-memory/memory@80000000`: 16 MiB, `no-map`, at the bottom of DDR.
 - `reserved-memory/vdev0vring0@88000000`, `vdev0vring1`, `vdev1vring0`,
   `vdev1vring1`, `vdevbuffer@88020000` (1 MiB shared-dma-pool), and
-  `rsc-table@88220000` (1 MiB), all `no-map`.
+  `rsc-table@88220000` (4 KiB: `reg` size `0x1000` in
+  `docs/imx95-zephyr/observed-2026-11-27.txt`, observed 2026-11-27; the
+  Toradex 7.8.0 `imx95-verdin.dtsi` also has `0x1000`, read from source, see
+  [`imx95-verdin-bsp-src.md`](imx95-verdin-bsp-src.md) and
+  [`imx95-m7-verdin-bsp.md`](imx95-m7-verdin-bsp.md#3-resource-table-and-rpmsg-vrings-versus-the-dt)),
+  all `no-map`. An earlier version of this note said 1 MiB; that was wrong.
 - `linux,cma`: 960 MiB shared-dma-pool, `reusable`, `alloc-ranges` starting at
   0x80000000.
 - The `remoteproc-cm7` node (`fsl,imx95-cm7`) lists seven `memory-region`
