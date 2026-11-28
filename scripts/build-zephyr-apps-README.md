@@ -6,7 +6,7 @@ it loads nothing onto a board and runs nothing, so a successful run is a
 compile-and-link result, not a hardware result.
 
     scripts/build-zephyr-apps.sh --dry-run
-    scripts/build-zephyr-apps.sh [--keep-going] [--build-root DIR] [ROOT]
+    scripts/build-zephyr-apps.sh [--keep-going] [--build-root DIR] [--verdin-imx95] [ROOT]
 
 ## Which apps, for which boards
 
@@ -27,6 +27,21 @@ Each app is built with
 run inside `ZEPHYR_WORKSPACE`. `<name>` is the path below `tests/` with `/`
 replaced by `_` (`board_<app>`, `zephyr_<app>`). `-p always` makes every build
 a pristine one.
+
+### Opt-in: the out-of-tree Verdin iMX95 M7 board
+
+The Verdin iMX95 M7 board is defined out of tree under `tests/board/boards/`
+(see `tests/board/README.md`), so the READMEs' default `imx95_evk` lines do not
+build it. `--verdin-imx95` adds one build after the default apps:
+
+    west build -p always -b verdin_imx95/mimx9596/m7 -d <build-root>/board_imx95_m7_verdin \
+        <ROOT>/tests/board/imx95_m7 -- -DBOARD_ROOT=<ROOT>/tests/board
+
+The board root is `tests/board`, not `tests/board/boards`. Without the flag the
+set of builds and the exit code are unchanged. With it, the extra build counts
+in `built`/`failed` like any app; it is skipped after an earlier failure unless
+`--keep-going` is given, and `--dry-run` prints its command. Like all builds
+here it is a host compile-and-link result, not a hardware result.
 
 ## Inputs
 
@@ -49,6 +64,7 @@ none of them.
 | `--dry-run` | print the `west build` command of each app, run nothing, need no environment |
 | `--build-root DIR` | root of the per-app build directories |
 | `--keep-going` | build the remaining apps after a failure (default: stop at the first) |
+| `--verdin-imx95` | opt-in: also build the Verdin iMX95 M7 hello app for the out-of-tree board (see below) |
 | `ROOT` | repository root (default: the one holding the script) |
 | `-h`, `--help` | print the header of the script |
 
@@ -80,5 +96,6 @@ is a separate script, `scripts/check-zephyr-apps.sh`.
 `scripts/build-zephyr-apps.test.sh` runs the script against fake apps and a
 fake `west`; it needs no Zephyr and builds nothing real. It checks the dry-run
 output and board parsing, the exit-2 cases, the build-in-workspace call,
-stop versus `--keep-going`, a missing board line, and that the default build
-root is not `/tmp`.
+stop versus `--keep-going`, a missing board line, that the default build
+root is not `/tmp`, and that `--verdin-imx95` is off by default and adds the
+`BOARD_ROOT` build (dry-run and fake-west call).
