@@ -14,6 +14,7 @@ mod lease;
 mod lessor;
 mod modeset;
 mod producer;
+mod provoke;
 mod record;
 mod recovery;
 mod scenarios;
@@ -31,6 +32,7 @@ use std::sync::atomic::Ordering;
 use composition_drm::DriverProfile;
 
 use crate::lease::LeaseRequest;
+use crate::provoke::Provoke;
 use crate::record::{blocked_line, verdict_line, Record};
 use crate::recovery::Loss;
 use crate::scenarios::{Outcome, MOVE_FRAMES, REVOKE_FRAMES, ROTATE_FRAMES};
@@ -157,6 +159,19 @@ fn usage() -> String {
          \x20 --trace <FILE>        write the engine's trace to FILE, one `CETRACE` line per entry\n\
          \x20                       (docs/trace-format.md), flushed at exit, also after SIGTERM;\n\
          \x20                       a `trace lines=N failed=M` record ends the output\n\
+         \x20 --provoke <TRIGGER>  make a trace event a normal run does not produce (default: none):\n\
+         \x20                         latch-timeout  any scenario: the engine's latch timeout is set\n\
+         \x20                                        to 100 ms and its clock moves past it once,\n\
+         \x20                                        right after the first commit still\n\
+         \x20                                        pending (not a modeset commit that latched\n\
+         \x20                                        inside commit), so the trace has a\n\
+         \x20                                        latch_timeout, then the normal latched; a\n\
+         \x20                                        one-commit scenario (two-planes) has none\n\
+         \x20                         pending-loss   recovery only: one more frame is committed and\n\
+         \x20                                        the display lost before any event is read,\n\
+         \x20                                        so the engine can report dropped(device_lost);\n\
+         \x20                                        if the flip wins it reports latched, and the\n\
+         \x20                                        reason says which happened\n\
          \x20 -h, --help            print this help\n\
          \n\
          Trace check: drm-harness trace-check <FILE>\n\
@@ -225,6 +240,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut dlm_dir = None;
     let mut producers = "local".to_string();
     let mut loss = Loss::default();
+    let mut provoke = Provoke::default();
     let mut once = false;
     let mut trace = None;
     let mut check_file = None;
@@ -266,6 +282,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--source" => source = value(key)?,
             "--producers" => producers = value(key)?,
             "--loss" => loss = Loss::parse(&value(key)?)?,
+            "--provoke" => provoke = Provoke::parse(&value(key)?)?,
             "--profile" => {
                 profile = match value(key)?.as_str() {
                     "generic" => DriverProfile::Generic,
@@ -362,6 +379,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if scenario != "all" && !known {
         return Err(format!("unknown scenario {scenario}"));
     }
+    if provoke == Provoke::PendingLoss && scenario != "recovery" && scenario != "all" {
+        return Err("--provoke pending-loss is for the recovery scenario".into());
+    }
     Ok(Command::Run(
         Box::new(Options {
             source,
@@ -372,6 +392,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             buffers,
             producers,
             loss,
+            provoke,
         }),
         scenario,
         trace,
@@ -767,6 +788,32 @@ mod tests {
         ] {
             assert!(parse(&args(bad)).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn provoke_is_off_by_default_and_parses_its_triggers() {
+        assert_eq!(options("two-planes").0.provoke, Provoke::Off);
+        assert_eq!(options("recovery").0.provoke, Provoke::Off);
+        let (o, _) = options("--provoke latch-timeout two-planes");
+        assert_eq!(o.provoke, Provoke::LatchTimeout);
+        let (o, _) = options("--provoke=pending-loss recovery");
+        assert_eq!(o.provoke, Provoke::PendingLoss);
+        let (o, _) = options("--provoke pending-loss all");
+        assert_eq!(o.provoke, Provoke::PendingLoss);
+        for bad in [
+            "--provoke caps-changed recovery",
+            "--provoke recovery",
+            "--provoke pending-loss two-planes",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn help_lists_provoke() {
+        let text = usage();
+        assert!(text.contains("--provoke <TRIGGER>"));
+        assert!(text.contains("latch-timeout") && text.contains("pending-loss"));
     }
 
     #[test]
