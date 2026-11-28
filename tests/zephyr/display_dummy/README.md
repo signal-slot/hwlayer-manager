@@ -25,6 +25,36 @@ The guest does not exit by itself (the board has no clean exit for it), so `time
 
 `CONFIG_DISPLAY` makes Zephyr start QEMU with `-display sdl` instead of `-nographic`. QEMU then waits on a window and the console is not on stdio. `CMakeLists.txt` therefore sets `QEMU_EXTRA_FLAGS` to `-display none`.
 
+### Rust toolchain
+
+Observed 2026-11-29: on integration tip `f16fb63` this app built and passed under QEMU only with these two variables set in the shell that runs `west`. Without them the build failed.
+
+| Variable | Value |
+| --- | --- |
+| `RUSTUP_HOME` | `<rustup-home>`, a rustup home that has the nightly toolchain below installed |
+| `RUSTUP_TOOLCHAIN` | `nightly-2026-07-01` |
+
+Why the nightly is needed: not established. Nothing in this app's `CMakeLists.txt`, `prj.conf` or the repository (no `rust-toolchain` file, no `build-std`, no `#![feature]` in `composition-ffi-staticlib`, no script that sets the toolchain; `scripts/prepare-zephyr.sh` does not install Rust) asks for it, so this is what the passing run used, not a requirement read from source. Use it as the known-good toolchain.
+
+Install it in the rustup home and add the target to it:
+
+```sh
+export RUSTUP_HOME=<rustup-home>
+rustup toolchain install nightly-2026-07-01 --profile minimal
+rustup target add thumbv7m-none-eabi --toolchain nightly-2026-07-01
+```
+
+Then build and run from the Zephyr workspace:
+
+```sh
+export RUSTUP_HOME=<rustup-home>
+export RUSTUP_TOOLCHAIN=nightly-2026-07-01
+west build -p always -b qemu_cortex_m3 tests/zephyr/display_dummy
+timeout 30 west build -t run
+```
+
+Judge by the `RESULT:` line. `qemu_engine` needs nothing extra beyond its own README (no `RUSTUP_HOME` or `RUSTUP_TOOLCHAIN` was needed on 2026-11-29).
+
 ## Recorded run
 
 Run of 2026-11-27 (UTC, the clock of the build machine), Zephyr v4.5.0, Zephyr SDK 1.0.1 (GCC 14.3.0), QEMU `qemu-system-arm`, board `qemu_cortex_m3`. Build: flash 57 KB, RAM 55608 B of 64 KB. Output:
