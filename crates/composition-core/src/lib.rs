@@ -22,6 +22,7 @@
 #![forbid(unsafe_code)]
 
 pub mod advise;
+pub mod advise_stateful;
 pub mod backend;
 pub mod caps;
 pub mod engine;
@@ -36,6 +37,9 @@ pub mod types;
 pub use advise::{
     advise, explain_layer, Advice, AdviceError, AdviseOptions, Blocker, ComposeTarget, LayerAdvice,
     Placement, COMPOSE_LAYER, MAX_CANDIDATES,
+};
+pub use advise_stateful::{
+    AdviseMemory, Outcome, StatefulAdvice, StatefulError, StatefulOptions, MAX_REFUSALS,
 };
 pub use backend::{BackendError, BackendEvent, DisplayBackend};
 pub use caps::{
