@@ -7,7 +7,7 @@
 > [CONTRIBUTING.md](../CONTRIBUTING.md): everything the script prints is
 > *observed* on that host on the printed date, and nothing else.
 
-`scripts/host-demo.sh` is the WP5 reproducible demo that needs no device
+`scripts/host-demo.sh` (usage and options: [script README](../scripts/host-demo-README.md)) is the WP5 reproducible demo that needs no device
 (SoW.md, WP5). It uses only what already exists in the repository and changes
 no crate.
 

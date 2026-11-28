@@ -66,7 +66,7 @@ No document records an AM62P board observation ([`sow-traceability.md`](sow-trac
 
 | Deliverable | What exists | Status |
 | --- | --- | --- |
-| Reproducible demo | Host demo script `scripts/host-demo.sh` and [`host-demo.md`](host-demo.md): builds the workspace, runs fake-backend scenes, builds for `thumbv7em-none-eabihf`. **Not a hardware result.** A clean-checkout board demo does not exist | host only; board demo: not measured |
+| Reproducible demo | Host demo script `scripts/host-demo.sh` ([README: usage and options](../scripts/host-demo-README.md)) and [`host-demo.md`](host-demo.md): builds the workspace, runs fake-backend scenes, builds for `thumbv7em-none-eabihf`. **Not a hardware result.** A clean-checkout board demo does not exist | host only; board demo: not measured |
 | Benchmark evidence, host | [`host-metrics.md`](host-metrics.md): plane assignment time on a development host, 2026-11-28, with `crates/composition-fake/examples/plan_time.rs`. **Not a hardware result**; never compared with a board figure | host only |
 | Benchmark evidence, board | Harness figures in [`m1-imx95-report.md`](m1-imx95-report.md) "Condition 7 fields" (2026-11-27). Plane assignment time on a board, M7 frame interval, M7 submit-to-latch, CPU and memory on the M7, display bandwidth and power: not measured ([`wp5-evidence-plan.md`](wp5-evidence-plan.md) §3) | observed 2026-11-27 (Linux harness only); the rest not measured |
 | Gap analysis | [`wp5-gap-analysis.md`](wp5-gap-analysis.md), a desk analysis | host only (desk) |
