@@ -1,0 +1,87 @@
+# Next MCU candidate for SoW WP4 / §5.4 (M3-06): input for the owner
+
+Date: 2026-11-29. **Status: this is input for the owner's decision, not a decision.** It is a desk synthesis. Nothing here is observed on hardware: no board for any of the three targets exists on the farm, and no device was used. It reads only documents already in this repository and fetched no upstream source. It counts toward none of M1, M2 or M3.
+
+## Tags and sources
+
+- **read from source** = the cited repository document states it. That document in turn cites the upstream repository, commit and line (see the "Trees" or "Pinned" sections of each).
+- **inferred** = a conclusion drawn here from those rows, or a fact that needs a manual that no source doc had.
+
+Short names (all in `docs/`, except SoW and the test file):
+
+| Short | File |
+|---|---|
+| SoW | `SoW.md` |
+| RT | `rt1170-lcdifv2-source.md` |
+| RA | `ra8p1-glcdc-source.md` |
+| H7 | `stm32h7-ltdc-source.md` |
+| CM | `mcu-candidates-contract-map.md` |
+| T | `crates/composition-core/tests/mcu_candidates.rs` |
+
+"§n" is a section number of that document. The board facts in section 3 that no repo doc cites come from an earlier read of upstream Zephyr board support and are tagged inferred. Every limit the source docs state carries over: none of them read a Reference Manual (RT, RA, H7 each say so).
+
+## 1. Criteria and their SoW lines
+
+SoW §5.4 (`SoW.md:196-203`) lists the candidates and says a backend is implemented only after documenting these six things (read from source, `SoW.md:203`; the dependency on board availability is at `SoW.md:198`):
+
+1. the SoC's actual display topology;
+2. plane, format, scaling and alpha restrictions;
+3. framebuffer memory accessibility;
+4. synchronization semantics;
+5. a testable board configuration;
+6. board availability.
+
+Items 1 to 4 are covered, at desk level, by RT, RA and H7 and joined to the model by CM. Item 5 and 6 are scored below. The table in section 2 uses five axes that group these six: board availability (5, 6), Zephyr driver maturity (5, and what a backend can build on), plane count (1, 2), latch/VSYNC semantics (4) and fit to the contract (2, 3, 4 against the code). Memory (3) is the same task on all three (alignment, D-cache clean before scan-out, external RAM) and does not separate them; see section 2, note on memory.
+
+## 2. Score table
+
+Each cell: a short reason, section pointer, tag. "R" = read from source, "I" = inferred. No target scores on the farm axis: none has a board here today.
+
+| Axis | i.MX RT1170 (LCDIFv2) | Renesas RA8P1 (GLCDC; RA8D1 where RA8P1 has no source) | STM32H7 (LTDC + DMA2D) |
+|---|---|---|---|
+| Board availability | None on the farm (RT §7) **R**. Needed: MIMXRT1170-EVK (or EVKB) with the RK055HDMIPI4MA0 MIPI panel shield, cm7 target (RT §7 names it) **R**; that it is the strongest-supported pairing upstream (a shield, a CI fixture name, an LVGL sample) is **inferred** | None on the farm (RA §8) **R**. Needed: EK-RA8P1 (cm85 or cm33 variant) plus a panel the Zephyr tree does not describe; no panel or `zephyr,display` on the EK-RA8P1 (RA §8) **R**; which display kit ships with it is unknown (RA §8, open) **R** | None on the farm (H7 §7) **R**. Needed: a discovery board with a parallel RGB LTDC panel, `stm32h7b3i_dk` or `stm32h750b_dk` (H7 §7, both with a DT-enabled panel and SDRAM) **R** |
+| Zephyr driver maturity | eLCDIF driver mature with events and PXP rotate; LCDIFv2 driver new, layer 0 only, no blend, no event callback (RT §6) **R**. A two-layer backend needs HAL calls beside it or a new driver **I** | `display_renesas_ra` uses layer 1 only, one framebuffer, no layer API; layer 2 and fade reachable only through FSP calls the driver does not make (RA §7) **R**. Board support is thin: no display config on either EK board (RA §8) **R** | `display_stm32_ltdc` uses layer 1 only, `LayerCfg[0]` hard-wired, reload immediate (H7 §6) **R**; DMA2D node present but no driver (H7 §4) **R**. Driver is the most complete of the three on boards: two boards with enabled panels (H7 §7) **R** |
+| Plane count | 8 layers; Zephyr uses 1 (RT §2.2, §6) **R**. No scaling in the HAL; packed YUV 4:2:2 only (RT §2.2) **R** | 2 layers over a background; Zephyr uses 1 (RA §2, §7) **R**. No YUV, no scaling (RA §3) **R** | 2 layers; Zephyr uses 1 (H7 §2, §6) **R**; part-dependent, not checked per part (H7, open question 4) **R**. No YUV on H7, no scaling (H7 §2) **R** |
+| Latch / VSYNC | Per-layer shadow load at the next frame's VSYNC; the blanking interrupt is Zephyr's completion signal; a second write overwrites (RT §4) **R** (overwrite legality **I**). Atomic across layers: open (RT, open question 2) **R** | Per-layer valid bit; line detect near the end of the active area; a change while pending is refused with `FSP_ERR_INVALID_UPDATE_TIMING` (RA §5) **R** | One global reload for both layers; Zephyr uses immediate reload on the line interrupt at line 0, not vertical-blanking reload (H7 §3, §6) **R**. Overwrite until reload (CM §2.3) **I** |
+| Fit to `Capabilities` and the twoplane hooks | Fits two layers; per-layer latch is the risk; `scaling = None`, plane alpha yes, z direction open (CM §2.1, §3.3, §4) **I**. Video + UI works only with packed YUV, no NV12 (CM §4) **I** | Fits two layers only with work: the twoplane backend hard-codes `replace_pending = 1` and a premultiplied safety plane, neither true on GLCDC (CM §3.3 points 1, 2) **R** for the hard-coding, **I** for the consequence. Overlay must be straight alpha (CM §4) **I** | Best fit: constant alpha, premultiplied and straight both selectable by factor names, one reload for both layers (CM §2.3, §3.3 point 6) **I** (equation needs RM0433, unread, H7 §2) |
+| Overall reading of the axes | Most layers and richest blend, weakest Zephyr stack for more than one layer, best-supported board pairing **I** | Weakest on three axes: fit, board support and driver breadth **I** | Simplest model, two boards ready in Zephyr, fewest layers and no YUV **I** |
+
+Notes.
+
+- **Memory** (criterion 3). All three need aligned layer addresses (64 byte on RT and RA, 32 byte on H7), a D-cache clean before scan-out and, usually, external RAM (RT §5, RA §6, H7 §5) **R**. RT and RA's MPU attributes and bus bandwidth are open questions (RT open question 4, RA open question list) **R**. H7 additionally has an FMC speculative-read workaround (CM §5 item 12) **R**. It does not rank the three.
+- **2D helpers** (PXP, DRW, DMA2D) are memory-to-memory only, not scan-out planes, and the model has no place for them (CM §5 items 10, 11) **R**. PXP can scale and rotate (RT §3) **R**; DMA2D neither scales nor rotates (H7 §4) **R**; Zephyr uses DRW in no display path (RA §4) **R**. A "compose into one buffer" fallback is a separate design on every target **I**.
+- **Host test values** in T model the same topologies as `Capabilities` and are tagged inferred from the source docs there **I**; this file did not re-run or re-read them beyond CM's use of the same rows. If T and CM disagree later, T is the one to re-align.
+- **Model gaps shared by all three** (CM §5, §7): no reload-mode or latch-group field, no CLUT or palette, no background-colour plane, no 2D-engine path, no alignment or memory region field **R**.
+
+## 3. Recommended order, and what would change it
+
+This is a recommendation for the owner to take or reject, not a decision.
+
+1. **First: STM32H7 for the simplest backend work, or RT1170 for the broadest board and layer support.** The two cannot be ranked on the axes alone **I**. They differ in what they risk:
+   - **STM32H7 has the lowest contract risk.** Its latch is one global reload, which matches the twoplane "writes reach the panel together" rule; it can express both blend roles of the contract; it has two discovery boards with enabled panels in Zephyr (CM §3.3 point 6, §7 point 1; H7 §7) **R**. Its limits: two layers, no YUV, immediate reload in Zephyr, so a tear-free commit means leaving the Zephyr driver's path **I**.
+   - **RT1170 has the strongest board pairing and the most layers**, which is what the SoW "video + UI" and "unsupported geometry" scenes need if a PXP pass is accepted; but its stacking direction and cross-layer atomicity are open, and Zephyr's LCDIFv2 driver is layer 0 only (RT §6, open questions 1 and 2) **R**.
+   - Recommendation: **RT1170 first if the owner will buy one EVK** because the board pairing is the most testable (a shield with board files, a documented panel, and the PXP enabled in the board DTS, RT §7) **R**, with the strong-support claim itself **inferred**. **STM32H7 first if the aim is to get a second backend into the twoplane contract with the fewest changes** **I**.
+2. **Last: RA8P1.** Weakest fit (two twoplane assumptions fail, CM §3.3), thinnest Zephyr board support (no panel, no display chosen, RA §8) and unconfirmed RA8P1 silicon limits (RA §1, open question 3) **R**. Treat RA8D1 as the stand-in only for the GLCDC code path, which FSP shares **R** (RA §9, **I** for the conclusion).
+
+What would change this order:
+
+- A board for any one target on the farm: that target moves up, since the "testable board configuration" criterion (SoW:203) would then be met **I**.
+- A Reference Manual read that settles RT1170's stacking direction and shadow-load atomicity (RT open questions 1, 2): RT1170 would then lose its main contract risk **I**.
+- Upstream Zephyr extending `display_mcux_lcdifv2.c` beyond layer 0, or a decision to build a new C layer over the HAL on all targets (RT open question 6) **R**: Zephyr maturity would stop being a separator **I**.
+- A change to `backends/twoplane` so `replace_pending` and the premultiplied claim come from the hardware description (CM §7 point 2) **R**: RA8P1 would then fit as a two-plane target **I**.
+- The owner accepting a PXP, DMA2D or DRW fallback into the model: a model change, not a backend one (CM §5) **I**.
+- An RA8P1 display kit shipping a panel that Zephyr describes: RA board support would rise **I**.
+
+## 4. Open questions for the owner
+
+1. Is a third-target board added to the farm: the MIMXRT1170-EVK with the RK055 MIPI shield, EK-RA8P1, or an STM32H7 discovery board (`stm32h7b3i_dk` or `stm32h750b_dk`)? Without one, the farm cannot meet the "testable board configuration" criterion (SoW:203) for any of the three **I**.
+2. If only one board: which? The table's two lead candidates are RT1170 (board pairing, layers) and STM32H7 (contract fit, simplicity) **I**.
+3. Is a Reference Manual desk pass (RT1170 RM, GLCDC user's manual chapter, RM0433 with AN4861) wanted before any backend, as CM §7 point 5 suggests? RT, RA and H7 each say the manual was not reachable **R**.
+4. Is the video + UI WP0 scene required on these targets? If yes, RA8P1 and STM32H7 fail it unless the video is RGB, and RT1170 needs packed YUV or a PXP pass (CM §4) **R** (the scene reading itself is **I**).
+5. May `backends/twoplane` change to take `replace_pending` and the premultiplied claim from the hardware? It decides whether GLCDC is a candidate at all (CM §7 point 2) **R**. This file touches no code.
+6. Should a 2D-engine (PXP, DMA2D, DRW) path enter the model, or stay backend-internal (CM §5 items 10, 11)? **R**
+7. M3-06 in `docs/open-issues.md` is not edited here; the row text change belongs to the item that owns that file **R** (CM §7 point 6).
+
+## 5. Not done
+
+Nothing is marked TODO. Not covered: any manual-level fact, any run on a board, and any re-check of the upstream citations (those belong to the source docs and their citation checks).
