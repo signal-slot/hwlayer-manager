@@ -14,6 +14,8 @@
 // Reason: this file calls the `extern "C"` API, whose functions are `unsafe`,
 // and builds the C-layout structures a C caller would pass.
 #![allow(unsafe_code)]
+// Reason: the C-layout fixture mirrors events.rs; not all of it is used here.
+#![allow(dead_code)]
 
 use core::ffi::c_void;
 
@@ -418,7 +420,7 @@ fn two_frames_two_buffers() {
     let (status, a) = f.present(1);
     assert_eq!(status, CE_OK);
     assert_eq!((f.state(1), f.state(2)), (SUBMITTED, READY));
-    assert_eq!(f.begin(1), CE_ERR_BUFFER_NOT_WRITABLE, "submitted");
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE, "submitted");
     assert_eq!(f.state(1), SUBMITTED, "a refusal changes nothing");
 
     // Latch: nothing is visible until the event is polled.
@@ -426,7 +428,7 @@ fn two_frames_two_buffers() {
     assert_eq!(f.state(1), SUBMITTED);
     assert_eq!(f.drain(), [(EV_PRESENTED, 0, a, 0)]);
     assert_eq!((f.state(1), f.state(2)), (SCANNING, READY));
-    assert_eq!(f.begin(1), CE_ERR_BUFFER_NOT_WRITABLE, "scanning");
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE, "scanning");
     assert_ne!(f.finish(1), CE_OK);
     assert_eq!(f.state(1), SCANNING);
 
@@ -434,18 +436,18 @@ fn two_frames_two_buffers() {
     let (status, b) = f.present(2);
     assert_eq!(status, CE_OK);
     assert_eq!((f.state(1), f.state(2)), (SCANNING, SUBMITTED));
-    assert_eq!(f.begin(1), CE_ERR_BUFFER_NOT_WRITABLE);
-    assert_eq!(f.begin(2), CE_ERR_BUFFER_NOT_WRITABLE);
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE);
+    assert_eq!(f.begin(2), CE_ERR_BUFFER_IN_USE);
     assert!(f.drain().is_empty());
 
     // The backend latches B: still nothing until the events are polled.
     f.backend(BACKEND_LATCHED, b);
     assert_eq!((f.state(1), f.state(2)), (SCANNING, SUBMITTED));
-    assert_eq!(f.begin(1), CE_ERR_BUFFER_NOT_WRITABLE, "no release yet");
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE, "no release yet");
     assert_eq!(f.drain(), [(EV_PRESENTED, 0, b, 0), (EV_RELEASED, 0, 0, 1)]);
     // Released: ready, not writable, until begin_write.
     assert_eq!((f.state(1), f.state(2)), (READY, SCANNING));
-    assert_eq!(f.begin(2), CE_ERR_BUFFER_NOT_WRITABLE);
+    assert_eq!(f.begin(2), CE_ERR_BUFFER_IN_USE);
     assert_eq!(f.begin(1), CE_OK);
     assert_eq!(f.state(1), WRITABLE);
     assert_ne!(
@@ -461,7 +463,7 @@ fn two_frames_two_buffers() {
     let (status, c) = f.present(1);
     assert_eq!(status, CE_OK);
     assert_eq!((f.state(1), f.state(2)), (SUBMITTED, SCANNING));
-    assert_eq!(f.begin(2), CE_ERR_BUFFER_NOT_WRITABLE);
+    assert_eq!(f.begin(2), CE_ERR_BUFFER_IN_USE);
     f.backend(BACKEND_LATCHED, c);
     assert_eq!(f.drain(), [(EV_PRESENTED, 0, c, 0), (EV_RELEASED, 0, 0, 2)]);
     assert_eq!((f.state(1), f.state(2)), (SCANNING, READY));
