@@ -1,0 +1,6 @@
+- https://docs.zephyrproject.org/latest/boards/nxp/mimx95_evk/doc/index.html
+- https://developer.toradex.com/software/linux
+- https://www.nxp.com/products/i.MX95
+- https://github.com/zephyrproject-rtos/zephyr/issues/12345
+- https://github.com/signal-slot/hwlayer-manager/blob/main/README.md
+- https://github.com/zephyrproject-rtos/zephyr
