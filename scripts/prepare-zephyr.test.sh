@@ -19,6 +19,15 @@ sdk=$(val SDK_VERSION)
 west=$(val WEST_VERSION)
 [ -n "$tag" ] && [ -n "$sdk" ]; check "script defines ZEPHYR_TAG and SDK_VERSION" $?
 
+# The fetched west modules include everything the i.MX95 M7 apps need (rpmsg needs
+# open-amp and libmetal). --print-modules reads the list without network or writes.
+mods=$(sh "$script" --print-modules 2>/dev/null); rc=$?
+[ "$rc" -eq 0 ]; check "--print-modules exits 0" $?
+for m in cmsis cmsis_6 hal_nxp open-amp libmetal; do
+    case " $mods " in *" $m "*) rc=0 ;; *) rc=1 ;; esac
+    check "module list includes $m" $rc
+done
+
 # Usage errors exit 2 and create nothing.
 dest=$tmp/dest
 for args in "" "--bogus DEST" "--dry-run" "--dry-run DEST DEST.b" "--clean-git-config" "-h" "--help"; do
