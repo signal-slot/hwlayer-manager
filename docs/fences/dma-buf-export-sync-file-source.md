@@ -17,14 +17,17 @@ was used. Nothing is a hardware claim.
   --tags` on 2026-11-29.
 - Files read, and only these:
   `drivers/dma-buf/dma-buf.c` and `include/uapi/linux/dma-buf.h`. No caller
-  was read. `git clone`/`curl` into `$TMPDIR` were refused on this node, and
-  git.kernel.org answered 403 to a fetch tool. The two files were instead
-  read as raw files of the same tag at
-  `https://raw.githubusercontent.com/gregkh/linux/v6.6/` (tag `v6.6`) through
-  a fetch tool, with no local copy. That is a deviation from the planned
-  shallow fetch; it is the same tag, but the commit was not checked against
-  the fetched bytes. Line numbers are not given because the tool returned
-  none; statements name the function or struct.
+  was read. Both were fetched with `curl` from
+  `git.kernel.org/.../stable/linux.git/plain/<path>?id=<commit above>` into
+  `$TMPDIR` on 2026-11-29 (single-file fetches, not a clone and not a
+  `git fetch`), and read there. Line numbers below are of those files:
+  `dma-buf.h` 78-84 (`DMA_BUF_SYNC_*`), 88-138 (export struct and comment),
+  140-168 (import struct), 179-180 (ioctl numbers);
+  `dma-buf.c` 335-390 (`dma_buf_export_sync_file`), 392-437
+  (`dma_buf_import_sync_file`), 483-488 (dispatch inside `#if
+  IS_ENABLED(CONFIG_SYNC_FILE)`).
+  The first read of these files, by a fetch tool on a GitHub mirror of tag
+  `v6.6`, gave identical text for every statement below.
 
 Tags: **read from source (v6.6)** is a statement about the named function or
 struct at that tag. **inferred** is a conclusion from it, from an unread file
