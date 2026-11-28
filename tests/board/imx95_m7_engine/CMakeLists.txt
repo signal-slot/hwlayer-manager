@@ -44,3 +44,14 @@ add_dependencies(composition_engine composition_engine_cargo)
 target_sources(app PRIVATE src/main.c)
 target_include_directories(app PRIVATE ${CE_INCLUDE_DIR})
 target_link_libraries(app PRIVATE composition_engine)
+
+if(CONFIG_OPENAMP_RSC_TABLE)
+  # rpmsg log path (boards/imx95_evk_mimx9596_m7.conf), as in tests/board/imx95_m7:
+  # resource_table.h and addr_translation.h come from Zephyr's
+  # subsys/ipc/open-amp; libmetal and OpenAMP headers from their modules.
+  target_include_directories(app PRIVATE
+    ${LIBMETAL_INCLUDE_DIR}
+    ${OPENAMP_INCLUDE_DIR}
+    ${ZEPHYR_BASE}/subsys/ipc/open-amp
+  )
+endif()
