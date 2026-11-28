@@ -256,15 +256,20 @@ impl Run {
                     self.engine.readiness_signalled(t);
                 } else {
                     self.m.signalled.insert(t);
-                    // Excluded pattern: a signal at the fake that the engine
-                    // is never told of, which a later failure or timeout of
-                    // the token then races with (see the ignored
-                    // reproducer below). The engine is always told; the
-                    // fake sometimes first.
-                    if rng.chance(1, 2) {
-                        self.engine.backend_mut().signal_token(t);
+                    // The fake, the engine, or both (the fake first) learn
+                    // of the signal. A signal at the fake only may later race
+                    // with a failure or timeout of the token at the engine
+                    // (see the reproducer below).
+                    match rng.below(3) {
+                        0 => self.engine.backend_mut().signal_token(t),
+                        1 => {
+                            self.engine.readiness_signalled(t);
+                        }
+                        _ => {
+                            self.engine.backend_mut().signal_token(t);
+                            self.engine.readiness_signalled(t);
+                        }
                     }
-                    self.engine.readiness_signalled(t);
                 }
             }
             42..=45 if self.m.next_token > 1 => {
@@ -508,19 +513,12 @@ fn seeded_sequences_never_scan_out_an_unready_buffer() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Defect (design race, fake and engine disagree): a token signalled at the
-/// fake only, then failed (or timed out) at the engine, which still believes
-/// it pending. The engine drops the submission and releases the buffer, but
-/// the fake cannot withdraw a commit no longer waiting, so it stays pending
-/// and the next vertical blank scans out a buffer the engine handed back.
-///
-/// Fix design: `FakeBackend::readiness_failed` keeps the tokens of every
-/// pending commit (not only the unsignalled ones) and withdraws the commit
-/// of any listed token, so that the fake never outlives the engine's drop;
-/// or the engine reports the late latch of a dropped submission as a
-/// distinct, harmless event instead of `UnexpectedLatch`.
+/// A token signalled at the fake only, then failed (or timed out) at the
+/// engine, which still believes it pending. The engine drops the submission
+/// and releases the buffer, so the fake must withdraw the commit too, though
+/// it no longer waits on the token; otherwise the next vertical blank would
+/// scan out a buffer the engine handed back.
 #[test]
-#[ignore = "defect: a commit whose token signalled at the fake only survives the engine failing that token"]
 fn token_signalled_at_the_fake_only_then_failed_leaves_the_commit_pending() {
     let mut backend = FakeBackend::new(caps(false));
     backend.set_waits_for_readiness(true);
