@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fake systemctl for imx95-m7-rproc.test.sh: the state of "weston" lives in
+# the file $WESTON_FILE. "start weston" makes it active unless the file
+# $WESTON_FILE.stuck exists (then start does nothing). Calls are logged to
+# $WESTON_FILE.calls.
+echo "$*" >> "$WESTON_FILE.calls"
+case $1 in
+is-active) cat "$WESTON_FILE" ;;
+start) [ -e "$WESTON_FILE.stuck" ] || echo active > "$WESTON_FILE" ;;
+esac
+exit 0
