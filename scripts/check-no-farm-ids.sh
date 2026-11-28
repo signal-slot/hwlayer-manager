@@ -33,10 +33,14 @@ ALLOW=(
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
+  'agl-dev-community@lists\.automotivelinux\.org|public AGL upstream mailing-list address'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
   'tty(USB|ACM)(<[A-Za-z_]+>|\$\{?[A-Za-z_]+\}?)|UART placeholder (ttyUSB<n>, ttyACM$N), as in check-no-board-secrets.sh'
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
+  'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
+  'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
+  'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -71,6 +75,7 @@ FIXTURES=(
   'scripts/check-m2-acceptance.test.sh|/dev/ttyUSB0|fixture: fake UART path the M2 acceptance check must reject'
   'scripts/check-no-farm-ids.test.sh|let token = abc123|fixture: credential sample that must stay flagged'
   'crates/composition-drm/tests/common/recorded.rs|parse_format(token: &str)|Rust parameter named token, not a credential'
+  'crates/composition-core/src/engine.rs|/// token: unregistered, writable,|doc comment listing readiness-token states, not a credential'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
