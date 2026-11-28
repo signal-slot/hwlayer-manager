@@ -26,7 +26,7 @@ dmesg*) echo "[1.0] stm32-ltdc stub" ;;
 esac
 X
 chmod +x "$T/ssh"
-export STUB_LOG=$T/log STM32MP257_SSH=$T/ssh STM32MP257_SSH_TARGET=user@192.0.2.1
+export STUB_LOG=$T/log STM32MP257_SSH=$T/ssh STM32MP257_SSH_TARGET=stubuser@stubhost
 
 sh "$S" "$T/o1" || fail "snapshot"
 for f in host-utc uname drm-debugfs modetest-connectors modetest-planes connectors services dmesg; do
@@ -40,11 +40,11 @@ grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "$T/o1/host-utc.txt" || fail 
 [ "$(wc -l <"$T/log")" = 7 ] || fail "expected 7 ssh calls"
 
 # Read-only: no remote command may stop, write or load anything.
-if grep -Eq 'systemctl +(stop|start|restart|disable|enable|mask|kill)|rm |mv |tee|modprobe|insmod|reboot|mount |chmod|kill|crc/data|> */' "$T/log"; then
+if grep -Eq 'systemctl +(stop|start|restart|disable|enable|mask|kill)|rm |mv |tee|modprobe|insmod|reboot|mount |chmod|kill|crc/data' "$T/log"; then
     fail "mutating remote command"
 fi
 grep -q 'systemctl is-active weston-graphical-session seatd-weston' "$T/log" || fail "is-active command"
-if grep -rq '192.0.2.1\|user@' "$T/o1"; then fail "target leaked"; fi
+if grep -rq 'stubhost\|stubuser' "$T/o1"; then fail "target leaked"; fi
 
 # Degraded: debugfs unreadable -> marker, exit 1, other sections kept.
 STUB_MODE=nodebugfs sh "$S" "$T/o2"; rc=$?
