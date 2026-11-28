@@ -1,0 +1,147 @@
+# M3: what remains after the first AM62P R5F board session
+
+Written 2026-11-29. This page lists what is left of SoW §9 M3 (WP4, "AM62P portability regression") once the first AM62P R5F board session is done. It is a plan. It claims nothing about hardware and marks no row done.
+
+The session report, `docs/m3-am62p-report.md`, is **pending**: it does not exist on this tip. Until a dated merged report exists, no repository document records an AM62P board observation, and every board statement below is "not measured". Where a later plan cites the report, it should cite its date.
+
+The wording of the rows comes from [open-issues.md](open-issues.md) (M3-03, M3-05, M3-06, X-05), [sow-traceability.md](sow-traceability.md) (M3 rows) and [SoW.md](../SoW.md) §9. This page changes none of them. An earlier, shorter list is [m3-roadmap.md](m3-roadmap.md); this page adds inputs, needs and done criteria per piece.
+
+The M3 acceptance conditions (SoW §9): two-plane composition, correct VSYNC latch tracking, safe frame release, no visible intermediate-state regression, a recorded difference matrix versus i.MX95. The first session targets the base scenes ([board-test-am62p-r5f.md](board-test-am62p-r5f.md), [m3-am62p-test-plan.md](m3-am62p-test-plan.md)). Its risks are in [m3-am62p-risks.md](m3-am62p-risks.md).
+
+Suggested order: (a) and (b) can proceed in parallel after the first session; (c) waits for plan 462 and the report; (d) waits for M1.
+
+## (a) M3-03: safety layer and producer failure under real R5F/DSS concurrency
+
+Row wording: priority-layer transitions and producer restart have host tests with a fake driver only; real concurrency, caches and memory ordering between the R5F, the DSS and the producer are untested.
+
+**Inputs (merged, on this tip)**
+
+- Design and plan: [m3-03-board-test-design.md](m3-03-board-test-design.md), [m3-03-test-plan.md](m3-03-test-plan.md).
+- Fault study: [m3-03-r5f-fault-source.md](m3-03-r5f-fault-source.md).
+- Hardware sources: [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), [am62p-dss-source.md](am62p-dss-source.md), [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md).
+- Draft board scenes 9 to 12, host-checked and not run: [tests/board/am62p_r5f_m3_03/](../tests/board/am62p_r5f_m3_03/README.md); script [check-am62p-m3-03-c.sh](../scripts/check-am62p-m3-03-c.sh).
+- Host simulation (not a board result): [m3_03_host.rs](../backends/twoplane/tests/m3_03_host.rs), [late_commit.rs](../backends/twoplane/tests/late_commit.rs), [twoplane-backend.md](twoplane-backend.md) ("What the host test cannot show").
+- Judging: [camera-check.py](../scripts/camera-check.py), [camera-check-README.md](../scripts/camera-check-README.md), [am62p-scenes.py](../scripts/am62p-scenes.py); run and restore tools [am62p-r5f-run.sh](../scripts/am62p-r5f-run.sh), [am62p-trace-extract.py](../scripts/am62p-trace-extract.py), [am62p-console-compare.py](../scripts/am62p-console-compare.py).
+
+**Not measured on hardware**
+
+- Anything about the safety-layer flip during commits, producer stop and restart, caches and memory ordering between the R5F, the DSS and a producer, and the real GO-bit timing under that load.
+- That scenes 9 to 12 build and run on the R5F at all. They are a host-checked draft.
+- Whether a viewer sees an intermediate state. Host simulation and fake-driver tests cannot show it.
+
+**Needs (by kind)**
+
+- The Verdin AM62P and its camera.
+- Build environment: MCUI_SHOWCASE_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR.
+- A way to read the R5F console (the remoteproc trace buffer; the serial console only as an optional extra when free).
+- A producer: only an R5F-internal second thread is in reach of this repository. A producer on the application cores is outside it and not designed.
+
+**Preconditions and ordering**
+
+1. The first session report exists and shows the eight base scenes run, with the latched count against commits.
+2. The GO-bit behaviour the report records is used to choose the timing parameters of scenes 9 to 12. Until then they are parameters, not results.
+3. Each image needs a reboot to be replaced; the board is returned to its Torizon boot chain and checked over ssh before the session ends (owner rule).
+
+**Done criteria a later plan could adopt**
+
+- Scenes 9 to 12 run on the board; a dated report records SCENE/RESULT lines, latched count against commits, releases, and refusals per scene.
+- For each scene a photograph and a camera-check result, with the picture-and-log rule kept (a picture alone is not proof).
+- Producer failure: the safety layer stays visible, and recovery after producer restart is shown, or the report states exactly what failed.
+- Anything not shown is written as "not measured"; host results stay labelled as host.
+
+## (b) M3-05: linking composition-ffi-staticlib and the C header in a real Zephyr firmware build
+
+Row wording: CI compiles the C backend for the two Arm targets and links it into a freestanding image (host only, nothing run). Not done: the link in a real firmware build.
+
+**Inputs (merged, on this tip)**
+
+- Plans and design: [m3-05-firmware-link-plan.md](m3-05-firmware-link-plan.md), [m3-05-zephyr-module-design.md](m3-05-zephyr-module-design.md), [m3-05-evidence-checklist.md](m3-05-evidence-checklist.md), [zephyr-workspace.md](zephyr-workspace.md), [twoplane-backend.md](twoplane-backend.md).
+- Zephyr upstream study: [am62p-zephyr-upstream-source.md](am62p-zephyr-upstream-source.md).
+- Host checks: [check-armv7r-build.sh](../scripts/check-armv7r-build.sh), [check-ffi-r5f-link.sh](../scripts/check-ffi-r5f-link.sh), [check-am62p-r5f-elf.sh](../scripts/check-am62p-r5f-elf.sh), [check-am62p-r5f-c.sh](../scripts/check-am62p-r5f-c.sh), [check-ffi-header.sh](../scripts/check-ffi-header.sh), [check-ffi-header-sync.sh](../scripts/check-ffi-header-sync.sh), [measure-ffi-staticlib-size-armv7r.sh](../scripts/measure-ffi-staticlib-size-armv7r.sh), [measure-ffi-staticlib-size.sh](../scripts/measure-ffi-staticlib-size.sh).
+- The board test app that consumes the engine's C API: [tests/board/](../tests/board/README.md), [board-test-am62p-r5f.md](board-test-am62p-r5f.md).
+
+**Not measured on hardware**
+
+- That the static library and the header link and run inside a real Zephyr firmware on the R5F. Host links and size measurements are host results.
+- Run-time stack use, memory fit and timing of the engine on the R5F.
+- Anything that depends on the first session's image booting; the first session's own image is the first real-build data point, once the report exists.
+
+**Needs (by kind)**
+
+- Build environment: MCUI_SHOWCASE_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR, plus the Rust targets for the Arm cores.
+- For a run: the Verdin AM62P.
+- Showcase files are never copied into this repository.
+
+**Preconditions and ordering**
+
+1. Decide where the firmware build lives (this repository, or pinned), per the design and the open-issues row.
+2. The module skeleton from the design is host-checked first; the evidence checklist's host-checkable steps run before any board step.
+3. The first session report shows whether the image runs; a failed boot is a finding for this item, not for M3-03.
+
+**Done criteria a later plan could adopt**
+
+- A firmware build in this repository (or pinned) links composition-ffi-staticlib and the header, and the checklist's evidence items are recorded with the command and its output.
+- The image runs on the board and the console shows the expected SCENE/RESULT lines, with a dated report.
+- Host-only evidence stays labelled; open-issues M3-05 is updated only in the traceability item.
+
+## (c) The AM62P section of docs/platform-capabilities.md
+
+Row wording: the AM62P section of [platform-capabilities.md](platform-capabilities.md) says "Not researched yet" (open-issues M3-04). **Plan 462 is changing that file (i.MX8M Plus). This section is written only after plan 462 has landed.** This page does not edit it.
+
+**Inputs (merged, on this tip)**
+
+- Staging draft, written from merged studies only: [am62p-platform-capabilities-draft.md](am62p-platform-capabilities-draft.md). The follow-up is to merge it in and delete the draft.
+- Source studies: [am62p-dss-source.md](am62p-dss-source.md), [am62p-dss-limits-source.md](am62p-dss-limits-source.md), [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), [am62p-dt-source.md](am62p-dt-source.md), [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md), [am62p-torizon-boot-source.md](am62p-torizon-boot-source.md), [am62p-zephyr-upstream-source.md](am62p-zephyr-upstream-source.md).
+- Matrices: [am62p-imx95-matrix.md](am62p-imx95-matrix.md), [wp4-difference-matrix.md](wp4-difference-matrix.md); check [check-am62p-matrix.sh](../scripts/check-am62p-matrix.sh).
+
+**Not measured on hardware**
+
+- Every cell a board run would turn into a value: plane and format limits as seen at run time, GO-bit latch behaviour, blend and z-order behaviour, panel mode. They stay "not measured" until a dated merged report supplies them.
+
+**Needs (by kind)**
+
+- No device for the source-derived rows.
+- The dated session report and its observed AM62P document, for the rows that become observed.
+
+**Preconditions and ordering**
+
+1. Plan 462 has landed in main; rebase on it before editing.
+2. For observed rows: the first session report is merged. Without it, the section is source-tagged only, as in the draft.
+3. Tags follow the existing file's convention; no row is upgraded to "observed" without a cited dated report.
+
+**Done criteria a later plan could adopt**
+
+- The "Not researched yet" paragraph is replaced by the section; every cell carries a tag and a source link that exists.
+- Cells from the board run cite the dated report; the rest say "not measured".
+- The staging draft is removed in the same change and [sow-traceability.md](sow-traceability.md) and [open-issues.md](open-issues.md) M3-04 are updated in the traceability item, not here.
+- `sh scripts/check-doc-links.sh` passes.
+
+## (d) M3-06: the optional third target, decided after M1
+
+Row wording: optional third target (i.MX RT1170 or RA8P1) is not started; implementation is optional until i.MX95 is demonstrated; decision recorded after M1, not required for M3 (SoW WP4 last bullet, §5.4).
+
+**Inputs (merged, on this tip)**
+
+- Decision inputs collected from repository documents: [m3-06-third-target-options.md](m3-06-third-target-options.md). It makes no decision.
+- Related platform notes: [platform-capabilities.md](platform-capabilities.md), [wp4-difference-matrix.md](wp4-difference-matrix.md), [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md), [m2-linux-zephyr-comparison.md](m2-linux-zephyr-comparison.md).
+
+**Not measured on hardware**
+
+- Everything about a third target. Nothing is started and no such board has been used in this repository.
+- The M1 result (i.MX95 Linux) is the input that gates the decision; it is not restated here.
+
+**Needs (by kind)**
+
+- To decide: the merged M1 report and the options document. No device.
+- To implement, if chosen: the third target's board, its vendor SDK, and a way to observe its display output. Not specified until chosen.
+
+**Preconditions and ordering**
+
+1. M1 has produced its dated report.
+2. The decision is recorded (owner decision), including the "not pursued" outcome.
+3. Not required for M3 acceptance; it must not block (a) to (c).
+
+**Done criteria a later plan could adopt**
+
+- A dated decision is recorded in the repository, naming the target, or recording that none is pursued, with the reasons taken from the options document and the M1 report.
+- If a target is chosen: a separate plan with its own inputs, needs and done criteria; this page is not extended for it.
