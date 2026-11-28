@@ -9,11 +9,11 @@ SoW §10 (`docs/open-issues.md` X-04), which sit outside the milestones.
 - **read from source**: Linux tag `v6.18`, files `drivers/gpu/drm/drm_atomic_helper.c`,
   `drm_atomic_uapi.c` and `drm_atomic.c`, from a local copy of that tree (read 2026-11-29).
   Line numbers are for those files.
-- **read from source**: `drivers/gpu/drm/drm_vblank.c` from the Raspberry Pi kernel tree at
-  `6.12.119` (Makefile `VERSION 6`, `PATCHLEVEL 12`, `SUBLEVEL 119`), read 2026-11-29. The
-  `v6.18` copy of this file could not be fetched in this session, so the vblank line numbers
-  below are **not** from `v6.18`. The Pi tree carries the upstream file with its own patches
-  on top, so a difference from upstream `v6.18` is possible and not checked.
+- **read from source**: `drivers/gpu/drm/drm_vblank.c` at `v6.18`, fetched from
+  `https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/drivers/gpu/drm/drm_vblank.c?h=v6.18`
+  (tag `v6.18`), read 2026-11-29. The line numbers below are from that copy. They were first
+  taken from the Raspberry Pi tree at `6.12.119` and then re-checked against `v6.18` by
+  searching for each function; the code is the same and every line is one higher.
 - **read from source**: `crates/composition-drm/examples/m2scene.rs`,
   `crates/composition-drm/src/lib.rs` and `crates/composition-core/src/engine.rs` at the commit
   this page was written on (`d0eab38`).
@@ -82,22 +82,22 @@ here.
    waits for one vblank on each CRTC with an active update, before the buffers of the old
    state are cleaned up. This wait affects when the old framebuffers are released and when
    `cleanup_done` completes; it is not what delivers the event to the file.
-10. **The event.** **read from source**: two ways in `drm_vblank.c` (Pi 6.12.119):
-    - `drm_crtc_arm_vblank_event()` (line 1098) sets `e->sequence` to the accurate vblank
-      count `+ 1` and puts the event on `dev->vblank_event_list` (lines 1107 to 1108). On a
-      later vblank interrupt, `drm_handle_vblank()` (line 1917) updates the count (line 1944),
-      wakes waiters (line 1948) and, through `drm_handle_vblank_events()` (line 1875), sends
-      every listed event on that pipe whose sequence has passed (lines 1887 to 1898), with the
-      `now` and `seq` of `drm_vblank_count_and_time()` (line 1885);
-    - `drm_crtc_send_vblank_event()` (line 1123) sends at once: with a vblank-capable device
-      it uses `drm_vblank_count_and_time()` (line 1132), otherwise `seq = 0` and
-      `ktime_get()` (lines 1134 to 1136). Drivers call it from their own interrupt handler.
+10. **The event.** **read from source**: two ways in `drm_vblank.c` (`v6.18`):
+    - `drm_crtc_arm_vblank_event()` (line 1099) sets `e->sequence` to the accurate vblank
+      count `+ 1` and puts the event on `dev->vblank_event_list` (lines 1108 to 1109). On a
+      later vblank interrupt, `drm_handle_vblank()` (line 1918) updates the count (line 1945),
+      wakes waiters (line 1949) and, through `drm_handle_vblank_events()` (line 1876), sends
+      every listed event on that pipe whose sequence has passed (lines 1888 to 1899), with the
+      `now` and `seq` of `drm_vblank_count_and_time()` (line 1886);
+    - `drm_crtc_send_vblank_event()` (line 1124) sends at once: with a vblank-capable device
+      it uses `drm_vblank_count_and_time()` (line 1133), otherwise `seq = 0` and
+      `ktime_get()` (lines 1135 to 1137). Drivers call it from their own interrupt handler.
       `drm_atomic_helper_fake_vblank()` (`drm_atomic_helper.c:2613`) calls it from the worker
       only for CRTCs with `no_vblank` (line 2622).
-11. **What is in the event.** **read from source**: `send_vblank_event()` (line 1024) writes
-    `sequence` and `tv_sec`/`tv_usec` from `now` for `DRM_EVENT_FLIP_COMPLETE` (lines 1033 to
-    1041), a monotonic timestamp (comment at lines 1035 to 1038), then
-    `drm_send_event_timestamp_locked()` (line 1057), which queues it for the file descriptor
+11. **What is in the event.** **read from source**: `send_vblank_event()` (line 1025) writes
+    `sequence` and `tv_sec`/`tv_usec` from `now` for `DRM_EVENT_FLIP_COMPLETE` (lines 1034 to
+    1042), a monotonic timestamp (comment at lines 1036 to 1039), then
+    `drm_send_event_timestamp_locked()` (line 1058), which queues it for the file descriptor
     and wakes a `poll()`. The timestamp is the vblank time held by the vblank code, not the
     time of the send. **inferred**: so the event time can be earlier than the moment the
     reader is woken; the gap depends on interrupt latency, the driver and scheduling.
@@ -127,7 +127,7 @@ when they exist), not for this page.
   (the usual case) gives an event for the vblank after the write; a driver that flips
   immediately and arms the event for the next vblank can be one period longer or shorter
   depending on the race described in the `drm_crtc_arm_vblank_event()` comment
-  (`drm_vblank.c:1071` to `1093`).
+  (`drm_vblank.c:1072` to `1094`).
 
 ## 3. Where m2scene takes its timestamps
 
@@ -206,8 +206,9 @@ the check, setup and queueing only, not the worker.
 
 ## Open
 
-- `drm_vblank.c` at upstream `v6.18` was not read (see the pin above); re-read it to confirm
-  the line numbers when the file is available.
+- Nothing in the generic code is left open. The comment range cited at `1072` to `1094` was
+  matched by its first and last sentences ("A possible sequence", "The only way to make this
+  work"), not read line by line twice.
 - The drivers' `atomic_commit_tail` and `atomic_flush` (which way the event is sent) are for
   the driver pages.
 - The flip-event timestamp clock and its accuracy: `docs/drm-flip-event-timestamp-source.md`.
