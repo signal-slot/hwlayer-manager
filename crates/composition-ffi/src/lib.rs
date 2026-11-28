@@ -25,8 +25,8 @@ use composition_core::{
     BufferId, BufferInfo, BufferLookup, BufferState, Capabilities, ComposeTarget, DisplayBackend,
     DisplayEvent, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier, OutputCaps,
     OutputId, PixelFormat, Placement, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
-    Rect, RejectReasons, ResourceGroup, ScaleLimits, SearchLimits, Size, SubmissionId, Transform,
-    Verdict, Zpos, MAX_CANDIDATES,
+    ReadinessState, ReadyToken, Rect, RejectReasons, ResourceGroup, ScaleLimits, SearchLimits,
+    Size, SubmissionId, Transform, Verdict, Zpos, MAX_CANDIDATES,
 };
 
 /// Status code: zero for success, negative otherwise.
@@ -114,6 +114,16 @@ pub const CE_BLOCKER_BUDGET: u8 = 5;
 /// `ce_assignment.layer` of the composition target, in `ce_advice.compose`
 /// and in what `ce_advise` hands to the check callback.
 pub const CE_COMPOSE_LAYER: u32 = u32::MAX;
+
+/// `ce_buffer_readiness`: no token (finished without one, or it signalled).
+pub const CE_READINESS_NONE: i32 = 0;
+/// `ce_buffer_readiness`: complete once the token signals.
+pub const CE_READINESS_PENDING: i32 = 1;
+/// `ce_buffer_readiness`: the token was reported failed.
+pub const CE_READINESS_FAILED: i32 = 2;
+/// `ce_buffer_readiness`: the token did not signal within the readiness
+/// timeout.
+pub const CE_READINESS_TIMED_OUT: i32 = 3;
 
 const _: () = assert!(size_of::<Engine<CBackend>>() <= CE_ENGINE_SIZE);
 const _: () = assert!(align_of::<Engine<CBackend>>() <= CE_ENGINE_ALIGN);
@@ -258,6 +268,17 @@ pub struct ce_backend_ops {
     poll_event: Option<unsafe extern "C" fn(*mut c_void, *mut ce_backend_event) -> bool>,
 }
 
+/// See `ce_readiness_ops` in the header. Registered separately from
+/// [`ce_backend_ops`] by [`ce_set_readiness_ops`], so that the size of the
+/// latter, which `ce_abi_check` verifies, stays as it was.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_readiness_ops {
+    set_readiness: Option<unsafe extern "C" fn(*mut c_void, u32, u64) -> i32>,
+    clear_readiness: Option<unsafe extern "C" fn(*mut c_void, u32)>,
+    readiness_failed: Option<unsafe extern "C" fn(*mut c_void, u64)>,
+}
+
 /// See `ce_event` in the header.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -341,6 +362,9 @@ pub struct CBackend {
     /// `ce_engine` that holds this backend, in the caller's storage, which
     /// does not move. Not on the stack: it is about 9 KiB.
     raw_caps: *mut ce_capabilities,
+    /// The readiness hooks, if the C backend registered them with a
+    /// `set_readiness` function: it then waits for readiness tokens itself.
+    readiness: Option<ce_readiness_ops>,
 }
 
 /// The engine as seen from C.
@@ -619,6 +643,40 @@ impl DisplayBackend for CBackend {
             }
         }
     }
+
+    fn waits_for_readiness(&self) -> bool {
+        self.readiness.is_some()
+    }
+
+    fn set_readiness(&mut self, buffer: BufferId, token: ReadyToken) -> Result<(), BackendError> {
+        // Without hooks the engine never calls this; refuse rather than
+        // ignore the token if it does.
+        let Some(set_readiness) = self.readiness.and_then(|ops| ops.set_readiness) else {
+            return Err(BackendError::Rejected);
+        };
+        // SAFETY: the function and `ctx` were supplied through
+        // `ce_set_readiness_ops` and `ce_engine_init`, whose callers vouch
+        // for them.
+        match unsafe { set_readiness(self.ctx, buffer.0, token.0) } {
+            CE_OK => Ok(()),
+            CE_ERR_BACKEND_UNKNOWN_BUFFER => Err(BackendError::UnknownBuffer(buffer)),
+            other => Err(backend_error(other)),
+        }
+    }
+
+    fn clear_readiness(&mut self, buffer: BufferId) {
+        if let Some(clear_readiness) = self.readiness.and_then(|ops| ops.clear_readiness) {
+            // SAFETY: as in `set_readiness`.
+            unsafe { clear_readiness(self.ctx, buffer.0) }
+        }
+    }
+
+    fn readiness_failed(&mut self, token: ReadyToken) {
+        if let Some(readiness_failed) = self.readiness.and_then(|ops| ops.readiness_failed) {
+            // SAFETY: as in `set_readiness`.
+            unsafe { readiness_failed(self.ctx, token.0) }
+        }
+    }
 }
 
 fn describe(error: Error) -> ce_error_info {
@@ -778,6 +836,7 @@ pub unsafe extern "C" fn ce_engine_init(
             ops: *ops,
             ctx,
             raw_caps,
+            readiness: None,
         };
         let placed = &raw mut (*engine).0;
         placed.write(Engine::new_unprobed(backend));
@@ -1022,6 +1081,152 @@ pub unsafe extern "C" fn ce_advance_time(engine: *mut ce_engine, now: u64) -> ce
         }
         None => CE_ERR_INVALID_ARGUMENT,
     }
+}
+
+/// Declares a buffer handed over with content that is complete once `token`
+/// signals. Token 0 is refused: use `ce_finish_write` for complete content.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`.
+#[no_mangle]
+pub unsafe extern "C" fn ce_finish_write_ready(
+    engine: *mut ce_engine,
+    buffer: u32,
+    token: u64,
+) -> ce_status {
+    // SAFETY: per the contract.
+    match unsafe { engine.as_mut() } {
+        Some(engine) if token != 0 => status(
+            engine
+                .0
+                .finish_write_pending(BufferId(buffer), ReadyToken(token)),
+        ),
+        _ => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Readiness of a buffer: a `CE_READINESS_*` value, with the token in
+/// `*token` (if not null) unless it is `CE_READINESS_NONE`, or -1 if the
+/// buffer is not registered or `engine` is null.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`; `token` must be valid for
+/// writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_buffer_readiness(
+    engine: *const ce_engine,
+    buffer: u32,
+    token: *mut u64,
+) -> i32 {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_ref() }) else {
+        return -1;
+    };
+    let buffer = BufferId(buffer);
+    if engine.0.buffer_state(buffer).is_none() {
+        return -1;
+    }
+    let (value, state) = match engine.0.readiness(buffer) {
+        None => return CE_READINESS_NONE,
+        Some(state @ ReadinessState::Pending(_)) => (CE_READINESS_PENDING, state),
+        Some(state @ ReadinessState::Failed(_)) => (CE_READINESS_FAILED, state),
+        Some(state @ ReadinessState::TimedOut(_)) => (CE_READINESS_TIMED_OUT, state),
+    };
+    // SAFETY: `token` is valid for writes or null per the contract.
+    if let Some(token) = unsafe { token.as_mut() } {
+        *token = state.token().0;
+    }
+    value
+}
+
+/// Reports that `token` signalled. Returns how many buffers were pending on
+/// it (0 changes nothing), or a negative status.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`.
+#[no_mangle]
+pub unsafe extern "C" fn ce_readiness_signalled(engine: *mut ce_engine, token: u64) -> i32 {
+    // SAFETY: per the contract.
+    match unsafe { engine.as_mut() } {
+        // At most one entry per registered buffer: the count fits.
+        Some(engine) if token != 0 => engine.0.readiness_signalled(ReadyToken(token)) as i32,
+        _ => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Reports that `token` will never signal. Returns how many buffers were
+/// pending on it (0 changes nothing), or a negative status;
+/// `CE_ERR_EVENT_QUEUE_FULL` changes nothing.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`.
+#[no_mangle]
+pub unsafe extern "C" fn ce_readiness_failed(engine: *mut ce_engine, token: u64) -> i32 {
+    // SAFETY: per the contract.
+    match unsafe { engine.as_mut() } {
+        Some(engine) if token != 0 => match engine.0.readiness_failed(ReadyToken(token)) {
+            Ok(count) => count as i32,
+            Err(error) => describe(error).status,
+        },
+        _ => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Sets the readiness timeout in ticks; zero turns it off.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_readiness_timeout(engine: *mut ce_engine, ticks: u64) -> ce_status {
+    // SAFETY: per the contract.
+    match unsafe { engine.as_mut() } {
+        Some(engine) => {
+            engine
+                .0
+                .set_readiness_timeout((ticks != 0).then_some(ticks));
+            CE_OK
+        }
+        None => CE_ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// Registers the readiness hooks of the C backend, or removes them when
+/// `ops` is null. `ops_size` must be `sizeof(ce_readiness_ops)` of the
+/// caller; `set_readiness` must not be null.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`. `ops` must be valid or null,
+/// and its functions safe to call with the engine's `ctx` for as long as the
+/// engine is used.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_readiness_ops(
+    engine: *mut ce_engine,
+    ops: *const ce_readiness_ops,
+    ops_size: usize,
+) -> ce_status {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    // The size first: a caller with a different layout must not be read.
+    if !ops.is_null() && ops_size != size_of::<ce_readiness_ops>() {
+        return CE_ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: per the contract `ops` is valid when not null, and the
+    // caller's structure has this library's size.
+    let readiness = match unsafe { ops.as_ref() } {
+        None => None,
+        Some(ops) if ops.set_readiness.is_some() => Some(*ops),
+        Some(_) => return CE_ERR_INVALID_ARGUMENT,
+    };
+    engine.0.backend_mut().readiness = readiness;
+    CE_OK
 }
 
 /// The caller's buffer table of `ce_advise`; the first entry of an id wins.
