@@ -36,20 +36,35 @@ synthetic input, no toolchain needed).
 
 ## Run
 
-Date: 2026-11-29. Commit: 9af2bac28eaa (the integration tip at the start).
+Date: 2026-11-29. Commit: 2b00f2638678 (this branch; the Rust sources equal
+the integration tip 9af2bac28eaa). Toolchain: `rustc 1.99.0 (b940084d7
+2026-09-28)` with `RUSTC_BOOTSTRAP=1`, because the node's nightly
+(`1.102.0-nightly c7d5ba59d 2026-11-20`) has no `armv7r-none-eabihf` target
+(plain `sh scripts/measure-ffi-stack-armv7r.sh` prints `STACK SKIP: target
+armv7r-none-eabihf not installed for toolchain nightly` there).
 
-    $ sh scripts/measure-ffi-stack-armv7r.sh
-    STACK SKIP: target armv7r-none-eabihf not installed for toolchain nightly
+    $ STACK_TOOLCHAIN=stable STACK_RUSTC_BOOTSTRAP=1 sh scripts/measure-ffi-stack-armv7r.sh
+    STACK ce_abi_check frame=16 depth=16
+    STACK ce_abi_check_advise frame=8 depth=8
+    STACK ce_advance_time frame=16 depth=not-bounded (no frame figure for core::slice::index::slice_index_fail)
+    STACK ce_advise frame=16736 depth=not-bounded (indirect call in ce_advise)
+    STACK ce_begin_write frame=24 depth=not-bounded (no frame figure for __aeabi_memcpy8)
+    STACK ce_buffer_state frame=8 depth=not-bounded (no frame figure for __aeabi_memcpy8)
+    STACK ce_engine_init frame=48 depth=not-bounded (no frame figure for __aeabi_memclr8)
+    STACK ce_explain_layer frame=9592 depth=not-bounded (indirect call in ce_explain_layer)
+    STACK ce_finish_write frame=24 depth=not-bounded (no frame figure for core::slice::index::slice_index_fail)
+    STACK ce_poll_event frame=88 depth=not-bounded (indirect call in ce_poll_event)
+    STACK ce_present frame=4024 depth=not-bounded (indirect call in ce_present)
+    STACK ce_register_buffer frame=56 depth=not-bounded (no frame figure for core::slice::index::slice_index_fail)
+    STACK ce_set_latch_timeout frame=8 depth=8
+    STACK ce_unregister_buffer frame=24 depth=not-bounded (no frame figure for __aeabi_memcpy8)
 
-Toolchains on the node: nightly `rustc 1.102.0-nightly (c7d5ba59d 2026-11-20)`
-without the `armv7r-none-eabihf` target; stable `rustc 1.99.0 (b940084d7
-2026-09-28)` has the target but rejects `-Z` flags.
+(The slice_index_fail name is shortened here from its mangled form.)
 
-So this run holds **no byte figure** for `ce_present` or `ce_poll_event`.
-The attempt to use stable with `RUSTC_BOOTSTRAP=1` was refused by the
-environment and was not pursued; nothing was installed.
-
-To get the figures, on a machine where `rustup +nightly target add
-armv7r-none-eabihf` has been run (or with `rust-src` and `-Z build-std`, which
-this script does not do), run the script again and paste its output in a
-dated block here.
+Reading: the large frames are `ce_advise` 16736 bytes, `ce_explain_layer` 9592
+and `ce_present` 4024 own frame, as the planner's fixed arrays suggested;
+`ce_poll_event` is 88. Worst-case depth is not bounded for most functions:
+the callees `__aeabi_mem*` and panic paths have no frame figure, and some
+functions contain a register-indirect branch (possibly a jump table, not
+necessarily a call). The depth must therefore be at least the frame, plus an
+unknown amount. Do not read the frame as a thread-stack size.
