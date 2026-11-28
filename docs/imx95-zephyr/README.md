@@ -48,6 +48,14 @@ A snapshot says what the board does today. It does not say who could own the
 DPU under a different System Manager configuration; that comes from source
 reading and is in the feasibility document, not here.
 
+## Summaries
+
+- [`summary-2026-11-27.md`](summary-2026-11-27.md): ownership table of the
+  first snapshot, what Linux holds of the display pipeline (observed and
+  inferred, from that file only).
+- [`summary-2026-11-28.md`](summary-2026-11-28.md): the same kind of summary
+  for the second snapshot (interrupts, panel timing, SoC and SM facts).
+
 ## How these are made and read
 
 Tools that make and read the snapshots:
@@ -64,15 +72,22 @@ Tools that make and read the snapshots:
 
 Docs that cite these snapshots:
 
+- [`docs/am62p-imx95-matrix.md`](../am62p-imx95-matrix.md)
 - [`docs/glossary.md`](../glossary.md)
 - [`docs/imx95-display-power.md`](../imx95-display-power.md)
 - [`docs/imx95-m7-fb-memory.md`](../imx95-m7-fb-memory.md)
 - [`docs/imx95-m7-ldb-driver.md`](../imx95-m7-ldb-driver.md)
+- [`docs/imx95-m7-lvds-route.md`](../imx95-m7-lvds-route.md)
 - [`docs/imx95-m7-reduced-scope.md`](../imx95-m7-reduced-scope.md)
 - [`docs/imx95-m7-rpmsg-log.md`](../imx95-m7-rpmsg-log.md)
 - [`docs/imx95-m7-rproc-load.md`](../imx95-m7-rproc-load.md)
+- [`docs/imx95-m7-runbook.md`](../imx95-m7-runbook.md)
+- [`docs/imx95-sm-display-lm.md`](../imx95-sm-display-lm.md)
+- [`docs/imx95-verdin-lvds-panel.md`](../imx95-verdin-lvds-panel.md)
+- [`docs/imx95-verdin-sm-config.md`](../imx95-verdin-sm-config.md)
+- [`docs/imx95-zephyr-feasibility.md`](../imx95-zephyr-feasibility.md)
+- [`docs/m2-status.md`](../m2-status.md)
 - [`docs/open-issues.md`](../open-issues.md)
 - [`docs/sow-traceability.md`](../sow-traceability.md)
+- [`docs/wp4-difference-matrix.md`](../wp4-difference-matrix.md)
 - [`docs/wp5-evidence.md`](../wp5-evidence.md)
-
-No `summary-*.md` file exists in this directory on this tip, so none is linked.
