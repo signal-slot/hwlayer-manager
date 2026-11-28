@@ -23,7 +23,17 @@ expect_fail "commit count" 's/3 commits (buffer/4 commits (buffer/'
 expect_fail "scene name" 's/`app-replaced`/`app-swapped`/'
 expect_fail "release count" '/^| 3 |/s/1 release/2 releases/'
 expect_fail "status" '/^| 7 |/s/CE_ERR_BACKEND_REJECTED/CE_OK/'
+expect_fail "panel colour" '/^| 3 |/s/| green, the red rectangle still on the left |/| blue, the red rectangle still on the left |/'
+expect_fail "unchanged-from phrase" '/^| 6 |/s/unchanged from 5/unchanged from 1/'
+expect_fail "unknown colour phrase" '/^| 4 |/s/green, red rectangle on the right/yellow, red rectangle on the right/'
 expect_fail "missing scene" '/^| 8 |/d'
+
+# A copy that differs only in letter case of a colour phrase still passes.
+sed '/^| 1 |/s/| red everywhere |/| Red everywhere |/' "$doc" >"$work/doc.md"
+cmp -s "$doc" "$work/doc.md" && { echo "test bug: case edit changed nothing"; exit 1; }
+out=$(sh "$here/check-am62p-doc-scenes.sh" "$work/doc.md")
+[ "$(echo "$out" | tail -n 1)" = PASS ] || { echo "FAIL (test): matching colour case: $(echo "$out" | tail -n 1)"; exit 1; }
+echo "ok: matching colour phrase"
 
 last=$(sh "$here/check-am62p-doc-scenes.sh" | tail -n 1)
 [ "$last" = PASS ] || { echo "FAIL (test): unmodified doc gave '$last'"; exit 1; }
