@@ -123,25 +123,17 @@ Verdin board):
 
 | Item | Value |
 |---|---|
-| Zephyr | `https://github.com/zephyrproject-rtos/zephyr`, commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`main`, 2026-11-27, build string `v4.5.0-5218-ge53873cbd0ef`, `VERSION` 4.5.99) |
-| hal_nxp | `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (from Zephyr's `west.yml`) |
-| cmsis / cmsis_6 | `512cc7e895e8491696b61f7ba8066b4a182569b8` / `1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8` |
-| open-amp / libmetal | `6833b0d2cd8dcb0fa51908a5c2e3732e2a82048f` / `e425e3bc3670aada8801886f0ad7c87956aecdee` |
-| Zephyr SDK | 1.0.1 (`zephyr/SDK_VERSION`), toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
+| Zephyr | `https://github.com/zephyrproject-rtos/zephyr`, tag `v4.5.0` (`ZEPHYR_TAG` in `scripts/prepare-zephyr.sh`, which is where this pin comes from) |
+| Modules | `cmsis`, `cmsis_6`, `hal_nxp`, `libmetal`, `open-amp`, at the revisions of `west.yml` in that tag |
+| Zephyr SDK | 1.0.1 (`SDK_VERSION` in `scripts/prepare-zephyr.sh`), toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
 
 ## Prepare the workspace
 
-The way Zephyr's Getting Started guide documents it, limited to the modules
-this program needs:
-
-```sh
-west init -m https://github.com/zephyrproject-rtos/zephyr --mr main "$ZEPHYR_WORKSPACE"
-cd "$ZEPHYR_WORKSPACE"
-git -C zephyr checkout e53873cbd0ef45d63ef9ded1a45d10717e7c71d7
-west config manifest.project-filter -- '-.*,+cmsis,+cmsis_6,+hal_nxp,+libmetal,+open-amp'
-west update --narrow -o=--depth=1
-west sdk install --version 1.0.1 -d "$ZEPHYR_SDK_INSTALL_DIR" -t arm-zephyr-eabi -H
-```
+The Zephyr revision and the SDK version come from `scripts/prepare-zephyr.sh`
+(Zephyr `v4.5.0`, SDK 1.0.1); run it as `docs/zephyr-workspace.md` describes
+and use the `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR` it prints. Any
+earlier build of this program on a different Zephyr checkout was not re-run at
+this pin.
 
 The Python packages come from `zephyr/scripts/requirements-base.txt`.
 Install them in a virtual environment, not system-wide.

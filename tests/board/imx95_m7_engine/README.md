@@ -14,7 +14,7 @@ Upstream Zephyr only. Nothing here comes from the showcase.
 
 ## Zephyr version
 
-Built with upstream `zephyrproject-rtos/zephyr` `main` at `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (2026-11-27; the build reports `v4.5.0-5218-ge53873cbd0ef`, Zephyr 4.5.99), with Zephyr SDK 1.0.1 (`arm-zephyr-eabi`, GCC 14.3.0) and the modules `hal_nxp`, `cmsis`, `cmsis_6`, `libmetal` and `open-amp` from that commit's `west.yml`.
+The pin comes from `scripts/prepare-zephyr.sh`: upstream `zephyrproject-rtos/zephyr` tag `v4.5.0` and Zephyr SDK 1.0.1 (`arm-zephyr-eabi`), with the modules `hal_nxp`, `cmsis`, `cmsis_6`, `libmetal` and `open-amp` from that tag's `west.yml`. The results under "Status" were recorded on an earlier Zephyr `main` checkout (2026-11-27, Zephyr 4.5.99) and were not re-run at this pin.
 
 ## Build
 
@@ -111,8 +111,8 @@ Zephyr's boot banner (`*** Booting Zephyr OS ... ***`) comes before these lines.
 
 As of 2026-11-28:
 
-- Done: the one-step `west build -p always -b imx95_evk/mimx9596/m7` above, with the Zephyr commit and SDK named in "Zephyr version". CMake ran cargo and linked the library with no warnings. `zephyr.elf`: 64864 B text, 888 B data, 48537 B bss. In the linker's region map, FLASH used 65756 B of 256 KiB and RAM 49424 B of 256 KiB.
+- Done: the one-step `west build -p always -b imx95_evk/mimx9596/m7` above, with the Zephyr checkout and SDK described in "Zephyr version". CMake ran cargo and linked the library with no warnings. `zephyr.elf`: 64864 B text, 888 B data, 48537 B bss. In the linker's region map, FLASH used 65756 B of 256 KiB and RAM 49424 B of 256 KiB.
 - Done: `west build -p always -b mps2/an386` of the same application. It links too: 56080 B text, 180 B data, 50330 B bss.
 - Done: `src/main.c` compiled without warnings for the host (gcc, `-Wall -Wextra`) and ran with the output above, against the hosted library.
-- Done (emulation, not hardware): `west build -b mps2/an386 ... -t run` under the SDK's QEMU (Cortex-M4F). After `*** Booting Zephyr OS build v4.5.0-5218-ge53873cbd0ef ***` it printed exactly the lines above, with `mps2/an386` in the banner, and ended with `RESULT: PASS`. QEMU keeps running after `main` returns: leave it with `Ctrl+a x`, or wrap the command in `timeout`.
+- Done (emulation, not hardware): `west build -b mps2/an386 ... -t run` under the SDK's QEMU (Cortex-M4F). After the Zephyr boot banner it printed exactly the lines above, with `mps2/an386` in the banner, and ended with `RESULT: PASS`. QEMU keeps running after `main` returns: leave it with `Ctrl+a x`, or wrap the command in `timeout`.
 - Not done: any run on hardware.

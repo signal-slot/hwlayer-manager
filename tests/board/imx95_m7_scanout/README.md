@@ -7,7 +7,8 @@ Zephyr's generic display API, with per-frame timing of `display_write`.
 **Status: nothing here has been run on hardware. All timing and scanout
 results are not measured.** Only host builds were done (observed, 2026-11-28):
 both `west build` commands below succeed, with the DPU option off and on.
-They were built with the SDK 1.0.1 `arm-zephyr-eabi` toolchain through
+They were built on a Zephyr `main` checkout, not at the pin of
+`scripts/prepare-zephyr.sh`, with the SDK 1.0.1 `arm-zephyr-eabi` toolchain through
 `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile`, and linked images were produced;
 they were not loaded anywhere.
 
@@ -64,10 +65,10 @@ driver. Neither point has been tested.
 
 ## Pinned upstream
 
-Zephyr `main` at commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7`
-(<https://github.com/zephyrproject-rtos/zephyr>). The driver was merged in May
-2026, so it is not in a release tag. Source facts above were read at that
-commit.
+The pin comes from `scripts/prepare-zephyr.sh`: Zephyr `v4.5.0`
+(<https://github.com/zephyrproject-rtos/zephyr>), Zephyr SDK 1.0.1. The source
+facts above were read on a Zephyr `main` checkout and not re-read at this tag;
+the DPU driver was merged in May 2026, so it may be newer than `v4.5.0`.
 
 ## Overlay
 
@@ -90,7 +91,7 @@ west build -p -b imx95_evk/mimx9596/m7/ddr tests/board/imx95_m7_scanout -- \
     -DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y
 ```
 
-Requires a Zephyr workspace at the commit above and the Zephyr SDK
+Requires a Zephyr workspace at the pin above (`scripts/prepare-zephyr.sh`) and the Zephyr SDK
 (`ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`).
 
 Build result (observed, 2026-11-28): default config links with the DPU driver
