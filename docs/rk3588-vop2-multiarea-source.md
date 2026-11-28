@@ -39,64 +39,67 @@ Source: rockchip-linux/kernel, branch `develop-6.1`, commit
 `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`:
 https://github.com/rockchip-linux/kernel/blob/77168c8d5ab82399f65a80e9f807b50ba37cf483/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
 
-Fetch: one attempt only. A clone and `curl` of the raw file were refused by the
-sandbox (no approval possible unattended); the one attempt that worked was the
-web-fetch agent on the raw URL, as in `docs/rk3588-vendor-vop2-source.md`. It
-returns clipped chunks with **no line numbers**, so the claims below name the
-function and give quoted text, not line numbers. Parts of the 620,964-character
-file were summarised, not read verbatim (about characters 179,698-279,698 and
-499,698-539,698) and characters 279,698-499,698 were not read. The vendor
-`rockchip_vop2_reg.c` was not re-fetched in this run.
+Fetch: the vendor `rockchip_drm_vop2.c` (20,043 lines) and
+`rockchip_vop2_reg.c` (7,577 lines) were downloaded whole from the raw URL
+of that commit into the dependency cache, so the line numbers below are exact
+for that commit (an earlier web-fetch attempt of the same day had no line
+numbers; its quotes match the text below).
 
-- `struct vop2` has `bool support_multi_area;`, and `vop2_bind()` sets it from
-  the DT property: `vop2->support_multi_area =
-  of_property_read_bool(dev->of_node, "support-multi-area");`. It is read
-  before `vop2_win_init()`. *read from source (vendor develop-6.1 @
-  77168c8d, `vop2_bind`; line not counted).*
-- `vop2_win_init()` creates a `struct vop2_win` for each hardware window, then
-  `if (!vop2->support_multi_area) continue;`. Only with the flag does the loop
-  over `win_data->area_size` create area windows (`area->parent = win`, type
-  `DRM_PLANE_TYPE_OVERLAY`, `area_id = j + 1`, same `win_id`/`phys_id`,
-  name = parent name plus area number), each with its own `plane_id` and
-  counted in `num_wins`. `vop2->registered_num_wins = num_wins` follows. *read
-  from source (same file, `vop2_win_init`; line not counted).*
-- `vop2_plane_init()` has a second gate: `if (!vop2->support_multi_area) { if
-  (win->feature & WIN_FEATURE_CLUSTER_SUB) return -EACCES; }`, commented "Some
-  userspace software don't want cluster sub plane". *read from source (same
-  file, `vop2_plane_init`).*
-- `vop2_create_crtc()` skips windows with `win->parent` or
-  `WIN_FEATURE_CLUSTER_SUB` when picking primary and cursor planes, so these
-  windows can only become **overlay** planes; the overlay loop runs over
-  `registered_num_wins`, and a failed `vop2_plane_init` only warns (`failed to
-  init overlay plane`). *read from source (same file, `vop2_create_crtc`).*
-- `vop2_bind()` sizes the allocation as an upper bound ignoring the flag
-  (`num_wins += win_data->area_size + 1`). *read from source (same file).*
+- `struct vop2` has `bool support_multi_area;` (`rockchip_drm_vop2.c:1004`)
+  and `vop2_bind()` sets it from the DT node:
+  `of_property_read_bool(dev->of_node, "support-multi-area")` (`:19693`).
+  *read from source (vendor develop-6.1 @ 77168c8d).*
+- `vop2_win_init()` creates one `struct vop2_win` per table entry
+  (`num_wins++`), then `if (!vop2->support_multi_area) continue;`
+  (`:19000-19003`). Only with the flag does the loop over `win_data->area_size`
+  add area windows (`area->type = DRM_PLANE_TYPE_OVERLAY` `:19012`,
+  `area->area_id = j + 1` `:19031`). `registered_num_wins = num_wins` at
+  `:19040`. *read from source (same file).*
+- `vop2_plane_init()`: `if (!vop2->support_multi_area) { if (win->feature &
+  WIN_FEATURE_CLUSTER_SUB) return -EACCES; }` (`:18027-18029`), under the
+  comment "Some userspace software don't want cluster sub plane". *read from
+  source (same file).*
+- `vop2_create_crtc()` skips `win->parent` / `WIN_FEATURE_CLUSTER_SUB` windows
+  when picking primary and cursor planes (`:18637`, `:18690`); they can only
+  be overlay planes. A failed `vop2_plane_init` only warns, `failed to init
+  overlay plane %s` (`:18838`). *read from source (same file).*
+- `vop2_bind()` sizes the allocation as an upper bound ignoring the flag:
+  `num_wins += win_data->area_size + 1` (`:19665`). *read from source.*
+- Window table `rk3588_vop_win_data[]` (`rockchip_vop2_reg.c:6035`): 12
+  entries. `Cluster0..3-win0` and `Cluster0..3-win1` (names at `:6037`, `:6069`,
+  `:6097`, `:6128`, `:6156`, `:6188`, `:6216`, `:6247`), all `OVERLAY`; the
+  `-win1` entries carry `WIN_FEATURE_AFBDC | WIN_FEATURE_CLUSTER_SUB`
+  (`:6093`, `:6152`, `:6212`, `:6271`). `Esmart0/2/1/3-win0` (`:6275`,
+  `:6307`, `:6340`, `:6372`) are `PRIMARY`, carry `WIN_FEATURE_MULTI_AREA` and
+  `.area_size = ARRAY_SIZE(rk3568_area_data)` (`:6290`, `:6323`, `:6355`,
+  `:6387`). `rk3568_area_data[]` has three entries, `rk3568_area1..3_data`
+  (`:3866-3870`). *read from source (vendor `rockchip_vop2_reg.c`).*
 
 Inferred:
 
-- Vendor plane count depends on the DT flag: without `support-multi-area` the
-  Esmart multi-area windows are never created and Cluster `win1` entries are
-  refused with `-EACCES`, giving 8 planes; with it the vendor tree can
-  register up to 12 planes (4 Cluster win0, 4 Cluster win1, 4 Esmart; plus any
-  Esmart `area` windows the vendor table lists via `area_size`, whose count was
-  not read here). The exact total with the flag is therefore **not** confirmed
-  by this read.
+- Vendor plane count depends on the DT flag. Without `support-multi-area`:
+  4 Cluster win0 + 4 Esmart = 8 planes (the four `-win1` entries return
+  `-EACCES`; no area windows exist). With it: 12 table windows plus
+  4 Esmart x 3 areas = 24 registered windows, minus any that
+  `vop2_plane_init` refuses for other reasons (AFBC disabled, Esmart line
+  buffer mode; not read here). The exact plane count with the flag is therefore
+  an upper bound of 24, not a confirmed figure.
 - The board runs a mainline-based Armbian kernel
   (`6.18.55-current-rockchip64`, observed 2026-11-28,
   `docs/observed/rk3588-topology.md`; see `docs/rk3588-kernel-compare.md`), not
   the vendor 6.1 tree, so the vendor gate does not apply to it.
 - A profile for this board should treat Cluster `win1` and Esmart multi-area
   as **not planes**; a vendor-kernel board would need a DT check, which KMS
-  does not expose (the plane names `...-win1`/area suffix are visible only via
-  debugfs, see `docs/rk3588-window-class-source.md`).
+  does not expose (plane names are visible only via debugfs, see
+  `docs/rk3588-window-class-source.md`).
 
 ## Still open
 
 - Whether Armbian patches (the running tree is mainline plus Armbian patches)
   add the vendor multi-area code. Nothing read here suggests it; no Armbian
   patch set was read (other items cover that).
-- Vendor line numbers, and the vendor `area_size` per window (needs
-  `rockchip_vop2_reg.c`, not re-fetched).
+- Which vendor windows `vop2_plane_init` refuses for reasons other than the
+  flag (not read), so the vendor count with the flag is an upper bound.
 
 ## Q8 verdict
 
@@ -106,6 +109,5 @@ multi-area do **not** become DRM planes; each of the 8 windows is one plane.
 list (observed 2026-11-27 and 2026-11-28).*
 
 For the vendor 6.1 tree the answer is **conditional** (planes only with DT
-`support-multi-area`; *read from source*, vendor `develop-6.1` @ 77168c8d, no
-line numbers); that tree is not what the board runs, so it does not change
+`support-multi-area`; *read from source*, vendor `develop-6.1` @ 77168c8d); that tree is not what the board runs, so it does not change
 the verdict.
