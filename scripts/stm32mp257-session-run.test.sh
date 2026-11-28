@@ -31,10 +31,10 @@ chmod +x "$t/stub/ssh"
 printf '#!/bin/sh\nexit 0\n' > "$t/bin/probe"; chmod +x "$t/bin/probe"
 export STUB_LOG=$t/log RESTORE_WAIT=0 RESTORE_TRIES=2
 marker=fake-board-marker-xyz
-run() { PATH=$t/stub:$PATH BOARD_SSH="login-$marker" "$s" "$@"; }
+run() { PATH=$t/stub:$PATH BOARD_SSH="login-$marker" bash "$s" "$@"; }
 
 # dry-run
-out=$(BOARD_SSH="login-$marker" "$s" --dry-run --out "$t/d" --bin "$t/bin/probe" --cmd "./probe /dev/dri/card0")
+out=$(BOARD_SSH="login-$marker" bash "$s" --dry-run --out "$t/d" --bin "$t/bin/probe" --cmd "./probe /dev/dri/card0")
 for w in "systemctl stop" "systemctl start" "is-active" "RESTORE: OK" "rm -rf" "./probe /dev/dri/card0"; do
 	case $out in *"$w"*) ;; *) fail "dry-run lacks '$w'" ;; esac
 done
@@ -72,7 +72,7 @@ for bad in "reboot" "modprobe foo" "udevadm trigger" "dd if=/dev/zero of=/dev/mm
 	if run --out "$t/o4" --cmd "$bad" >/dev/null 2>&1; then fail "accepted '$bad'"; fi
 done
 if run --out "$t/o4" >/dev/null 2>&1; then fail "no commands accepted"; fi
-if env -u BOARD_SSH PATH=$t/stub:$PATH "$s" --out "$t/o4" --cmd x >/dev/null 2>&1; then fail "ran without BOARD_SSH"; fi
+if env -u BOARD_SSH PATH=$t/stub:$PATH bash "$s" --out "$t/o4" --cmd x >/dev/null 2>&1; then fail "ran without BOARD_SSH"; fi
 [ ! -e "$t/o4" ] || fail "refused run created output"
 
 if grep -rIl "$marker" "$t/o1" "$t/o2" "$t/o3" "$t/log" 2>/dev/null; then fail "secret written to a file"; fi
