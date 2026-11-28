@@ -2,6 +2,7 @@
 # Prepare a pinned Zephyr west workspace and a minimal Zephyr SDK (arm-zephyr-eabi only).
 #
 #   scripts/prepare-zephyr.sh [--dry-run] [--clean-git-config] <dest-root>
+#   scripts/prepare-zephyr.sh --print-modules    # print the west modules fetched, then exit
 #
 # Everything is written under <dest-root>/zephyr:
 #   venv/                  python venv with west and Zephyr's base requirements
@@ -18,7 +19,7 @@ ZEPHYR_TAG=v4.5.0
 SDK_VERSION=1.0.1
 WEST_VERSION=1.5.0
 # west projects fetched besides zephyr itself; everything else in west.yml is skipped.
-WEST_MODULES="cmsis cmsis_6 hal_nxp"
+WEST_MODULES="cmsis cmsis_6 hal_nxp open-amp libmetal"
 SDK_BASE=https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v$SDK_VERSION
 SDK_MINIMAL=zephyr-sdk-${SDK_VERSION}_linux-x86_64_minimal.tar.xz
 SDK_MINIMAL_SHA256=ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb
@@ -37,6 +38,7 @@ DEST=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dry-run) DRY=1 ;;
+	--print-modules) echo "$WEST_MODULES"; exit 0 ;;
 	--clean-git-config) GIT_CONFIG_GLOBAL=/dev/null; GIT_CONFIG_NOSYSTEM=1; export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM ;;
 	-h|--help) usage ;;
 	-*) usage ;;
