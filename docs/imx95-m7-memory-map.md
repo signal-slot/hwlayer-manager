@@ -126,7 +126,7 @@ running DT can still differ if U-Boot or an overlay changes it (see the
 | `vdev1vring0` (`:197-200`) | `0x88010000` | `0x8000` | `no-map` | read from source (K; L `:85`) |
 | `vdev1vring1` (`:202-205`) | `0x88018000` | `0x8000` | `no-map` | read from source (K; L `:90`) |
 | `vdevbuffer` (`:207-211`) | `0x88020000` | `0x100000` (1 MiB), `compatible = "shared-dma-pool"` | `no-map` | read from source (K; L `:100-104`) |
-| `rsc_table: rsc-table@88220000` (`:182-185`) | `0x88220000` | `0x1000` (4 KiB) | `no-map` | read from source (K; L `:95`) |
+| `rsc_table: rsc-table@88220000` (`:182-185`) | `0x88220000` | `0x1000` (4 KiB) region. The table section the repository's app builds is much smaller (88 bytes in the default `tests/board/imx95_m7` ELF, `tests/board/imx95_m7/README.md`; the app's EVK overlay reserves `0x100` bytes for it, `tests/board/imx95_m7/boards/imx95_evk_mimx9596_m7.overlay`), and Linux `imx_rproc` assumes `SZ_1K` on the attach path (`imx95-m7-rproc-load.md`) | `no-map` | read from source (K; L `:95`; repository files named); the 88-byte figure is the app README's build record, not re-measured here |
 | `linux_cma: linux,cma` (`:162-168`) | `alloc-ranges = <0 0x80000000 0 0x7F000000>`, i.e. `0x80000000`..`0xFEFFFFFF` | `0x3c000000` (960 MiB) | `reusable`, `shared-dma-pool`, `linux,cma-default` | read from source (K; L EVK dts `:62-67` has the same size) |
 | `ele_reserved: memory@9c300000` (`:156-160`) | `0x9c300000` | `0x100000` (1 MiB), `shared-dma-pool` | `no-map` | read from source (K); used by `&ele_fw2`, not by the M7 |
 | `npu_dma: npu-dma` (`:175-180`) | dynamic (no `reg`, no `alloc-ranges`) | `0x8000000` (128 MiB), alignment 1 MiB | `reusable`, `shared-dma-pool` | read from source (K); used by `&neutron`, not by the M7 |
@@ -140,7 +140,7 @@ Further facts:
 | `linux_cma`'s allocation range includes `0x80000000`, but `m7_reserved` and the vdev nodes are `no-map` carveouts, so Linux neither maps nor allocates them | read from source (`no-map`, `alloc-ranges`); the consequence is inferred |
 | The `0x80000000-0x8FFFFFFF` bytes outside those nodes (the rest of the first 256 MiB; a Toradex patch summary says the first 256 MB of SDRAM is "reserved for Cortex-M7 firmware", summary text only) are **not** carved out in K, so they sit inside `linux_cma`'s range. That includes the 1 MiB gap `0x88120000-0x8821FFFF` between `vdevbuffer`'s end and `rsc_table` | read from source (node list of K); the consequence and the gap arithmetic are inferred; the 256 MB remark was not read in full |
 | Linux `imx_rproc` loads ELF segments only into addresses it can map: the TCM windows, and memory-regions whose node name does not start with `vdev` (`m7_reserved`, `rsc_table`). A DDR address outside those fails with "bad phdr da" | read from source ([`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md): L `imx_rproc.c:765-844`; `drivers/remoteproc/imx_rproc.c` is identical at T and K, 2026-11-28); Toradex user report of `bad phdr da 0x90000000` is consistent (inferred) |
-| This repository's earlier snapshot of the live board and the source disagree on the `rsc-table` size (1 MiB versus 4 KiB; see [`imx95-m7-fb-memory.md`](imx95-m7-fb-memory.md#7-interaction-with-linuxs-reserved-memory) and [`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md)). K, the 7.8.0 source, has 4 KiB, so if the snapshot's 1 MiB holds, something after the kernel build (U-Boot fixup, overlay or a different DTB) changes the running DT | read from source (K size); the explanation is inferred; not resolved here (a board matter) |
+| The `rsc-table` region is 4 KiB (`0x1000`) in K, the 7.8.0 source. The board snapshot of 2026-11-27 recorded `reg` `00000000 88220000 00000000 00001000`, also 4 KiB ([`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md#notes-for-other-documents)). An earlier statement of 1 MiB for this region (in [`imx95-m7-fb-memory.md`](imx95-m7-fb-memory.md#7-interaction-with-linuxs-reserved-memory)) is not supported by K or by that snapshot. The region (4 KiB) and the table section (88 bytes in the repository's default M7 build; `0x100` reserved in the app's EVK overlay) are different sizes | read from source (K size, app README, overlay); observed 2026-11-27 (snapshot `reg`, as recorded in the rproc-load doc); no board re-check here |
 
 Reading (**inferred**): the only DDR the Verdin DT gives the M7 for code and
 data is the 16 MiB `m7_reserved` at `0x80000000`, plus the vdev carveouts at
@@ -251,8 +251,9 @@ What that needs (all **inferred**; none of it was tried or built):
 ## 6. What this study does not establish
 
 - That the running board's DT matches source K. Section 2 is confirmed at
-  the 7.8.0 kernel source (2026-11-28), not on the board; the earlier board
-  snapshot's 1 MiB `rsc-table` suggests a later change (**inferred**).
+  the 7.8.0 kernel source (2026-11-28), not on the board; the recorded
+  2026-11-27 snapshot also has a 4 KiB `rsc-table`, so there is no known
+  mismatch for that region (a 1 MiB figure elsewhere is not verified).
 - Whether the DPU may bus-master into `m7_reserved` under the Verdin SM
   configuration, and whether it can reach any M7MIX address (**not found**).
 - Any figure from the i.MX95 reference manual itself (not public here).
