@@ -102,6 +102,20 @@ rc=$?
 [ "$rc" -eq 1 ] && echo "$out" | grep -q 'fail board_c: no '
 check no-board-line $?
 
+# --verdin-imx95: off by default; opt-in adds one build with BOARD_ROOT
+rm -rf "$root/tests/board/c"
+mkapp "$root/tests/board/imx95_m7" 'west build -b imx95_evk/mimx9596/m7 .'
+out=$(sh "$script" --dry-run --build-root /bb "$root")
+! echo "$out" | grep -q -e verdin -e BOARD_ROOT
+check verdin-off-by-default $?
+out=$(sh "$script" --dry-run --build-root /bb --verdin-imx95 "$root")
+echo "$out" | grep -qx "west build -p always -b verdin_imx95/mimx9596/m7 -d /bb/board_imx95_m7_verdin $root/tests/board/imx95_m7 -- -DBOARD_ROOT=$root/tests/board"
+check verdin-dry-run $?
+out=$(run --verdin-imx95)
+rc=$?
+[ "$rc" -eq 0 ] && grep -q "^$ws build -p always -b verdin_imx95/mimx9596/m7 .* -- -DBOARD_ROOT=$root/tests/board\$" "$FAKE_LOG"
+check verdin-build $?
+
 # default build root is never /tmp
 out=$(TMPDIR=/tmp sh "$script" --dry-run "$root" 2>&1)
 ! echo "$out" | grep -q -- '-d /tmp/'

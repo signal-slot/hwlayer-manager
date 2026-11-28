@@ -7,30 +7,38 @@
 #   west build -p always -b <board> -d <build-root>/<app> <app>
 # run inside ZEPHYR_WORKSPACE.
 #
-# Usage: build-zephyr-apps.sh [--dry-run] [--build-root DIR] [--keep-going] [ROOT]
+# Opt-in extra build (--verdin-imx95): tests/board/imx95_m7 for the out-of-tree
+# board verdin_imx95/mimx9596/m7, with -DBOARD_ROOT=<ROOT>/tests/board. It is
+# built after the apps above and is named board_imx95_m7_verdin.
+#
+# Usage: build-zephyr-apps.sh [--dry-run] [--build-root DIR] [--keep-going]
+#                             [--verdin-imx95] [ROOT]
 #   --dry-run       print the commands, run nothing (needs no environment)
 #   --build-root D  build directory root (default: $TMPDIR, else <ROOT>/target;
 #                   never /tmp)
 #   --keep-going    build the remaining apps after a failure
+#   --verdin-imx95  also build the Verdin iMX95 M7 hello app (off by default)
 #   ROOT            repository root (default: the one holding this script)
 # Exit: 0 all built, 1 a build failed, 2 missing environment or bad usage.
 set -u
 
 dry=0
 keep=0
+verdin=0
 build_root=
 root=
 while [ $# -gt 0 ]; do
     case $1 in
     --dry-run) dry=1 ;;
     --keep-going) keep=1 ;;
+    --verdin-imx95) verdin=1 ;;
     --build-root)
         [ $# -ge 2 ] || { echo "error: --build-root needs a directory" >&2; exit 2; }
         build_root=$2
         shift
         ;;
     -h | --help)
-        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
     -*) echo "error: unknown option $1" >&2; exit 2 ;;
@@ -91,6 +99,26 @@ for app in "$root"/tests/board/* "$root"/tests/zephyr/*; do
         [ "$keep" -eq 1 ] || break
     fi
 done
+
+if [ "$verdin" -eq 1 ] && { [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ]; }; then
+    vapp=$root/tests/board/imx95_m7
+    vboard=verdin_imx95/mimx9596/m7
+    vname=board_imx95_m7_verdin
+    if [ ! -f "$vapp/CMakeLists.txt" ]; then
+        echo "fail $vname: no tests/board/imx95_m7 app" >&2
+        failed=$((failed + 1))
+    elif [ "$dry" -eq 1 ]; then
+        echo "west build -p always -b $vboard -d $build_root/$vname $vapp -- -DBOARD_ROOT=$root/tests/board"
+    else
+        echo "build $vname ($vboard)"
+        if (cd "$ZEPHYR_WORKSPACE" && west build -p always -b "$vboard" -d "$build_root/$vname" "$vapp" -- -DBOARD_ROOT="$root/tests/board"); then
+            built=$((built + 1))
+        else
+            echo "fail $vname: west build failed" >&2
+            failed=$((failed + 1))
+        fi
+    fi
+fi
 
 if [ "$dry" -eq 1 ]; then
     [ "$failed" -eq 0 ]
