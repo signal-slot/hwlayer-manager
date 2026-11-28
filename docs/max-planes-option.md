@@ -3,8 +3,8 @@
 Written 2026-11-29 (host UTC) as input to the owner decision named on the
 roadmap. It is a finding only: no code was changed, `MAX_PLANES` stays 16.
 `MAX_FORMATS` is covered by a separate brief
-([format-modifier-set-option.md](format-modifier-set-option.md), written by another
-item) and is not discussed here beyond where it shares a cost.
+(`docs/format-modifier-set-option.md`, written by another
+item and not yet merged when this was written) and is not discussed here beyond where it shares a cost.
 
 Tags: **observed** (with the date and host UTC), **read from source** (file in
 this repository at the commit below), **inferred** (arithmetic or reasoning,
