@@ -42,6 +42,9 @@ scripts/cross-aarch64.sh --locked -p composition-drm --example kms_sweep
 scripts/cross-aarch64.sh --locked -p composition-drm --example scale_probe
 scripts/cross-aarch64.sh --locked -p composition-drm --example twoplane
 scripts/cross-aarch64.sh --locked -p composition-drm --example plane_commit
+scripts/cross-aarch64.sh --locked -p composition-drm --example mode_test
+scripts/cross-aarch64.sh --locked -p composition-drm --example pending_probe
+scripts/cross-aarch64.sh --locked -p composition-drm --example zpos_probe
 ```
 
 The repository documents the `probe` line and the no-argument recipe (probe plus harness); the other `--example` lines apply the same documented "any cargo build args" form and are inferred, not documented one by one. The script prints each executable's path on stdout. The BCM2711 and BCM2712 boards are aarch64 too, so the same binaries serve all three boards (inferred; the board architecture is stated in `docs/observed/bcm2711-*.md` and `docs/observed/bcm2712*.md`).
