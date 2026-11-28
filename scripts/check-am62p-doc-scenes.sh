@@ -9,8 +9,7 @@
 # and the release count ("N release(s)", none stated = 0) against the host
 # line's "expected" values, and that the host line ends in ": ok".
 # It also maps the "should show" column to "corner left right" colours with
-# the explicit phrase table below ("unchanged from N" repeats the previous
-# scene) and compares them with the host test's "PANEL n:" line.
+# the explicit phrase table below ("unchanged from N" repeats scene N) and compares them with the host test's "PANEL n:" line.
 # Last line: PASS, FAIL: <reason> or SKIP: <reason>. Exit 0 for PASS/SKIP.
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
