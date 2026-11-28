@@ -16,7 +16,10 @@ RE_ISO = re.compile(ISO)
 # the caller).
 RE_SUMMARY = re.compile(
     r"^(?:\[?(?P<ts>" + ISO + r")\]?\s+)?(?P<row>A[1-6])\s+(?P<name>[\w-]+)\s+"
-    r"(?P<res>PASS|FAIL|BLOCKED|NOT-RUN)\s*$")
+    r"(?P<res>PASS|FAIL|BLOCKED|NOT-RUN)"
+    r"(?:\s+host_start=(?P<hs>" + ISO + r")\s+host_end=(?P<he>" + ISO + r")"
+    r"\s+host_seconds=(?P<hsec>\d+))?\s*$")
+RE_HOSTKV = re.compile(r"^host_(start|end|seconds)=(\S+)\s*$")
 # A standalone time line applies to the summary lines after it.
 RE_TIMELINE = re.compile(
     r"^(?:#\s*)?(?:host[ -]?time|date|time)\s*[:=]?\s*(?P<ts>" + ISO + r")\s*$",
@@ -58,6 +61,7 @@ def parse_log(path, rows):
     cur_ts = None
     scen = {}      # name -> reasons seen under its SCENARIO block
     block = None
+    hostkv = {}    # SCENARIO name -> host_start/end/seconds from result.txt
     found = []
     with open(path, errors="replace") as fh:
         for line in fh:
@@ -71,6 +75,10 @@ def parse_log(path, rows):
                 block = m.group(1)
                 scen.setdefault(block, [])
                 continue
+            m = RE_HOSTKV.match(line)
+            if m and block:
+                hostkv.setdefault(block, {})[m.group(1)] = m.group(2)
+                continue
             m = RE_REASON.match(line)
             if m and block:
                 scen[block].append(m.group("r"))
@@ -80,9 +88,16 @@ def parse_log(path, rows):
                 block = None
                 found.append((m.group("row"), {
                     "res": m.group("res"), "name": m.group("name"),
-                    "ts": m.group("ts") or cur_ts}))
+                    "ts": m.group("ts") or m.group("hs") or cur_ts,
+                    "hs": m.group("hs"), "he": m.group("he"),
+                    "hsec": m.group("hsec")}))
     for row, r in found:
         r["reasons"] = scen.get(r["name"], [])
+        kv = hostkv.get(r["name"], {})
+        r["hs"] = r["hs"] or kv.get("start")
+        r["he"] = r["he"] or kv.get("end")
+        r["hsec"] = r["hsec"] or kv.get("seconds")
+        r["ts"] = r["ts"] or r["hs"]
         rows[row] = r
 
 
@@ -117,6 +132,9 @@ def render(board, rows, pics, disclaimer):
             parts = [r["name"]]
             if r["res"] == "NOT-RUN":
                 parts.append("not run")
+            if r["hs"] and r["he"] and r["hsec"]:
+                parts.append("host_start=%s host_end=%s host_seconds=%s"
+                             % (r["hs"], r["he"], r["hsec"]))
             parts += r["reasons"]
             detail = "; ".join(sanitize(p) for p in parts)
         if row in pics:
