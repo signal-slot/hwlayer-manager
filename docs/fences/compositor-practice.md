@@ -5,8 +5,8 @@
 This note is meant to record how three open-source compositor stacks drive
 the atomic fence properties, so that `composition-drm` can follow practice
 that already works for them (see [`../sync-fences.md`](../sync-fences.md)
-§3.2). **In this revision only libliftoff was read; Weston and wlroots could not be
-read and say "not read"**; none of it is a hardware or M1 to M3 claim.
+§3.2). **In this revision libliftoff and Weston were read; wlroots could not be
+read and says "not read"**; none of it is a hardware or M1 to M3 claim.
 
 Attempt made: one file per project at a released tag, namely
 `libweston/backend-drm/kms.c` of Weston 16.0.2, `backend/drm/atomic.c` of
@@ -15,18 +15,33 @@ taken from `git ls-remote` (inferred to be the latest release tags at that
 time, 2026-11-29). The raw-file fetches for Weston, wlroots and libliftoff
 returned an anti-bot "Access Denied" page from the git host
 (gitlab.freedesktop.org). The shallow `git clone` of libliftoff into `$TMPDIR`
-later succeeded; the Weston and wlroots `curl` downloads failed because
-`mkdir` of their target directories was not possible in the sandbox, so no
-source text was obtained for them.
+later succeeded, and the Weston `kms.c` download succeeded with
+`--create-dirs`; the wlroots download was not permitted by the sandbox, so
+no source text was obtained for it.
 
 ## 2. Projects
 
 ### Weston
 
-- Tag and file: 16.0.2, `libweston/backend-drm/kms.c`.
-- IN_FENCE_FD (plane, when the fd is closed): not read.
-- OUT_FENCE_PTR (whether, how, what is done with the result): not read.
-- Property absent: not read.
+- Tag and file: 16.0.2, `libweston/backend-drm/kms.c` (raw file, read).
+- IN_FENCE_FD: *read from source*: the property is in the plane property
+  table (`[WDRM_PLANE_IN_FENCE_FD] = { .name = "IN_FENCE_FD" }`, line 141).
+  When building the atomic request, for each plane state it adds the
+  property only when the state carries a fence: `if (plane_state->in_fence_fd
+  >= 0)` then `plane_add_prop(req, plane, WDRM_PLANE_IN_FENCE_FD, ...)`
+  (lines 2000 to 2004). So it is per plane, any plane that has a fence fd,
+  and omitted otherwise. Where the fd comes from and where it is closed is
+  not in this file (no close of it found by grep): *not read*.
+- OUT_FENCE_PTR: *read from source*: the grep finds no CRTC `OUT_FENCE_PTR`
+  in this file. The only out-fence is `WRITEBACK_OUT_FENCE_PTR` on the
+  writeback connector, pointing at `&wb_state->out_fence_fd` (lines 1889 to
+  1891), used for the screenshot path, with the state then set to
+  `DRM_OUTPUT_WB_SCREENSHOT_CHECK_FENCE`. What happens to that fd afterwards
+  is *not read*.
+- Property absent: the legacy `SetCrtc` path asserts
+  `scanout_state->in_fence_fd == -1` with the comment "The legacy SetCrtc API
+  doesn't support fences" (line 1076 to 1077), *read from source*. Behaviour
+  when the atomic plane lacks `IN_FENCE_FD` is *not read*.
 
 ### wlroots
 
@@ -59,13 +74,18 @@ source text was obtained for them.
 
 | project | in-fence | out-fence | fallback when absent |
 |---|---|---|---|
-| Weston 16.0.2 | not read | not read | not read |
+| Weston 16.0.2 | per plane, only when the plane state has a fence fd (`kms.c`) | none on the CRTC in this file; writeback connector only | legacy SetCrtc asserts no fence; atomic case not read |
 | wlroots 0.20.2 | not read | not read | not read |
 | libliftoff v0.5.0 | caller-set layer property; change never forces re-allocation (`alloc.c`) | not touched by the library | not read |
 
 ## 4. What this means for composition-drm
 
-Only libliftoff was read (partly); Weston and wlroots are still *not read*.
+libliftoff and Weston were read (partly); wlroots is still *not read*.
+
+- *read from source* (Weston `kms.c`): the CRTC `OUT_FENCE_PTR` is not
+  requested in the file read; only the in-fence is added, and only when a
+  plane state has a fence. Requesting `OUT_FENCE_PTR` is therefore not
+  something every compositor does.
 
 - *read from source* (libliftoff `alloc.c`): a plane allocator can treat the
   in-fence value as not affecting plane assignment; a per-frame new fence fd
