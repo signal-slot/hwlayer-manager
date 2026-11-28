@@ -1,15 +1,13 @@
 # How producers export acquire fences (EGL and Vulkan sync-fd)
 
-Status: **desk note.** The EGL text was read; the two Vulkan texts were not.
-`EGL_ANDROID_native_fence_sync` (Version 3, September 4, 2012, EGL Extension
-\#50) was fetched from `registry.khronos.org` through a fetch agent that
-reported its content; section 2 is tagged `[read from source]` where the
-text says so. `VK_KHR_external_semaphore_fd` and `VK_KHR_external_fence_fd`
-could not be read (the registry man-page URLs answer with a redirect to
-`docs.vulkan.org`, whose fetch was not permitted), so section 3 is tagged
-**not read** and every statement in it is `[inferred]` from general knowledge
-of the APIs. Nothing here was run on any device. Whoever has access should
-read the two Vulkan texts and upgrade or correct section 3.
+Status: **desk note.** `EGL_ANDROID_native_fence_sync` (Version 3, September
+4, 2012, EGL Extension \#50) was read from `registry.khronos.org`.
+`VK_KHR_external_semaphore_fd` (Revision 1, 2016-10-21) and
+`VK_KHR_external_fence_fd` (Revision 1, 2017-05-08) were read as reference
+pages on `docs.vulkan.org`. All three were fetched through a fetch agent that
+reported the text, not opened by hand. Where the text says something the tag
+is `[read from source]`; where it does not, or where a page was not opened,
+the tag is `[inferred]`. Nothing here was run on any device.
 
 Tag key: `[read from source]` = stated by the named specification text.
 `[inferred]` = not stated there, or from memory of the API, unchecked.
@@ -75,64 +73,94 @@ status Complete; requires EGL 1.1 and `EGL_KHR_fence_sync`.
 ## 3. Vulkan: sync-fd export
 
 Specifications: `VK_KHR_external_semaphore_fd` and `VK_KHR_external_fence_fd`,
-both **not read** (revision unknown). Only the `SYNC_FD` handle type is in
-scope.
+read through the Vulkan reference pages on `docs.vulkan.org` (`latest`; no
+spec patch version is shown there): `VK_KHR_external_semaphore_fd` Revision 1
+(2016-10-21), `VK_KHR_external_fence_fd` Revision 1 (2017-05-08), with the
+pages `vkGetSemaphoreFdKHR`, `vkGetFenceFdKHR`, `VkSemaphoreGetFdInfoKHR`,
+`VkFenceGetFdInfoKHR`, `vkImportSemaphoreFdKHR` and the import-info pages.
+`[read from source]` Only the `SYNC_FD` handle type is in scope. The spec
+chapters on importing state and on external properties were not read.
 
 - Semaphore export: `vkGetSemaphoreFdKHR` with
   `VkSemaphoreGetFdInfoKHR.handleType =
-  VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT`. The semaphore must have
-  been created with `VkExportSemaphoreCreateInfo` listing that handle type,
-  and the implementation must report it exportable through
-  `vkGetPhysicalDeviceExternalSemaphoreProperties`. `[inferred]`
+  VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT`. The handle type must have
+  been in `VkExportSemaphoreCreateInfo::handleTypes` when the payload was
+  created (VUID -01132), and the semaphore must be binary (VUID -03253).
+  `[read from source: VkSemaphoreGetFdInfoKHR]` That the implementation must
+  also report it exportable through
+  `vkGetPhysicalDeviceExternalSemaphoreProperties` is `[inferred]`; the
+  properties pages were not read.
 - Fence export: `vkGetFenceFdKHR` with
-  `VkFenceGetFdInfoKHR.handleType = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT`,
-  with the analogous `VkExportFenceCreateInfo` and property query. `[inferred]`
-- Copy transference: `SYNC_FD` has *copy* transference. Export does not
-  share the semaphore or fence with the fd; it copies the current payload
-  into the fd and then resets the object to the unsignalled state, as if a
-  wait had consumed it. The Vulkan object can be reused for the next frame,
-  and the fd is independent of it. `[inferred]`
-- Pending signal rule: the export must happen after the signal operation has
-  been submitted (for a semaphore, after the `vkQueueSubmit` that signals it,
-  with no wait yet queued on it) or after the fence's submission; exporting
-  an object with no pending signal is invalid. The fd can be exported before
-  the work has completed. `[inferred]`
-- "Already signalled": when the payload is already signalled at export, the
-  call may return `-1` with `VK_SUCCESS`, meaning no fd is needed. A `-1` is
-  success here, unlike in EGL where it is the error return. `[inferred]`
-- Ownership: the application owns the returned fd and must close it. On
-  import (`vkImportSemaphoreFdKHR`, not needed by the engine) the fd is owned
-  by the implementation after success. `[inferred]`
-- Errors: `VK_ERROR_TOO_MANY_OBJECTS` and `VK_ERROR_OUT_OF_HOST_MEMORY` are
-  the usual failure codes of both export calls. `[inferred]`
+  `VkFenceGetFdInfoKHR.handleType = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT`;
+  the handle type must have been in `VkExportFenceCreateInfo::handleTypes`
+  (VUID -01453). `[read from source: VkFenceGetFdInfoKHR]` The property query
+  is `[inferred]`.
+- Copy transference: the import tables list `SYNC_FD` as "Copy | Temporary",
+  and importing a copy-transference handle type must use the `TEMPORARY`
+  import flag (VUID -07307 for semaphores, -07306 for fences).
+  `[read from source: VkImport*FdInfoKHR]` The export pages say only that
+  export "may have side effects depending on the transference" and defer to
+  the spec's importing-state sections. That export copies the payload and
+  resets the object to unsignalled is therefore `[inferred]`, not confirmed.
+- Pending signal rule: a semaphore must be signalled or have a signal
+  operation pending, and that signal operation, with those it depends on,
+  must already be submitted (VUID -01135, -03254); no queue may be waiting
+  on it (VUID -01134). A fence must be signalled or have a signal pending
+  (VUID -01454). `[read from source]` The fd can be exported before the
+  work completes. `[inferred]`
+- "Already signalled": for a fence, "if ... the fence is signaled at the time
+  `vkGetFenceFdKHR` is called, `pFd` **may** return the value `-1` instead of
+  a valid file descriptor". `[read from source: vkGetFenceFdKHR]` So `-1` is
+  optional, never required. The semaphore export page has no such sentence;
+  the import page says exporting a signalled semaphore may return `-1`
+  `[read from source]`. The return code is `VK_SUCCESS`, the only success
+  code `[read from source]`. On import, `-1` is "treated like a valid sync
+  file descriptor referring to an object that has already signaled"
+  `[read from source]`.
+- Ownership: "Each call to `vkGetSemaphoreFdKHR` must create a new file
+  descriptor and transfer ownership of it to the application"; the
+  application must release it (for example `close()`), and the implementation
+  sets close-on-exec where the OS supports it. `[read from source]` Import
+  "transfers ownership of the file descriptor from the application to the
+  Vulkan implementation", and the application must not use it after a
+  successful import `[read from source: vkImportSemaphoreFdKHR]`; the
+  fence import page was not read. Ownership on a failed import is not
+  stated on the pages. `[inferred]` from extension Issue 1 that it stays with
+  the application.
+- Errors: export returns `VK_SUCCESS` or `VK_ERROR_OUT_OF_HOST_MEMORY`,
+  `VK_ERROR_TOO_MANY_OBJECTS`, `VK_ERROR_UNKNOWN`,
+  `VK_ERROR_VALIDATION_FAILED`. `[read from source]`
 
 ## 4. Mapping table
 
 Token column: what the engine's readiness token (§3.1) would hold on the
 Linux backend; that column is `[inferred]` in every row. The EGL row's other
-cells are read from the EGL text; the Vulkan rows are `[inferred]`, texts
-not read.
+cells are read from the EGL text; the Vulkan rows are read from the
+reference pages except where marked.
 
 | API | call | fd ownership | "already signalled" representation | what the engine token would hold | tag |
 |---|---|---|---|---|---|
 | EGL | `eglCreateSyncKHR(EGL_SYNC_NATIVE_FENCE_ANDROID)`, flush, `eglDupNativeFenceFDANDROID` | caller owns the dup and closes it; sync keeps its own fd | no representation in the text; `-1` is the error return only | an owned fd; `-1` is an error, not "ready now" | read from source (EGL_ANDROID_native_fence_sync v3); token content inferred |
-| Vulkan semaphore | `vkGetSemaphoreFdKHR`, `SYNC_FD` | caller owns and closes it | `-1` with `VK_SUCCESS` | an owned `sync_file` fd, or "ready now" for `-1` | inferred, Vulkan texts not read |
-| Vulkan fence | `vkGetFenceFdKHR`, `SYNC_FD` | caller owns and closes it | `-1` with `VK_SUCCESS` | an owned `sync_file` fd, or "ready now" for `-1` | inferred, Vulkan texts not read |
+| Vulkan semaphore | `vkGetSemaphoreFdKHR`, `SYNC_FD`, after the signalling submit | application owns the new fd and closes it | optional `-1` with `VK_SUCCESS` ("may"); never required | an owned fd, or "ready now" for `-1` | read from source (VK_KHR_external_semaphore_fd r1); token content inferred |
+| Vulkan fence | `vkGetFenceFdKHR`, `SYNC_FD` | application owns the new fd and closes it | optional `-1` ("may") if signalled at export | an owned fd, or "ready now" for `-1` | read from source (VK_KHR_external_fence_fd r1); token content inferred |
 
 Reading of the table, `[inferred]`: all three hand the caller an owned fd, so
 the engine can take it as an owned fd and hand it to the backend
 (`docs/sync-fences.md` §3.4: "owned by the engine on success, by the caller
 on failure"). The core token stays an opaque number with no fd; the fd lives
-in backend or glue code. The two APIs differ on `-1`: an error in EGL (read
-from source), "already signalled" in Vulkan (inferred, not read).
+in backend or glue code. The two APIs differ on `-1`: an error in EGL, an
+optional "already signalled" in Vulkan (both read from source).
 
 ## 5. Open points
 
-For the items core-token, ffi-fence and drm-glue. All `[inferred]`.
+For the items core-token, ffi-fence and drm-glue. Conclusions are `[inferred]`
+from the readings above.
 
 - **core-token:** the token must express "ready now" (no fd) as well as
-  "wait on this". Only the Vulkan `-1` (if confirmed) maps to the first; the
-  EGL `-1` is an error (read from source) and must never be mapped to it.
+  "wait on this". Only the Vulkan `-1` maps to the first; the EGL `-1` is an
+  error and must never be mapped to it. A Vulkan export may also return a
+  real fd for an already-signalled object, so "ready now" is an option, not
+  a guarantee.
 - **ffi-fence:** both APIs hand the caller an owned fd, so a C entry point
   that transfers ownership to the engine on success (as §3.4 proposes) fits;
   it must say what happens to the fd on failure, and whether the engine or
@@ -141,6 +169,6 @@ For the items core-token, ffi-fence and drm-glue. All `[inferred]`.
   (Vulkan) before taking the fd; the backend cannot check this, and a
   producer that exports too early can hand over a fence that never signals
   or a wrongly "ready" frame.
-- **all:** read `VK_KHR_external_semaphore_fd` and `VK_KHR_external_fence_fd`
-  (via `docs.vulkan.org`) and replace the `[inferred]` tags in section 3
-  with `read from source` plus revision, or correct them.
+- **all:** two points stay unconfirmed: whether SYNC_FD export resets the
+  Vulkan object to unsignalled (in the spec's importing-state sections, not
+  read) and the exportable-properties query (not read).
