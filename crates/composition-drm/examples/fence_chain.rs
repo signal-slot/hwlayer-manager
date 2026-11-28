@@ -20,8 +20,8 @@
 //! fence of frame N+1". The merged API cannot express it: the backend never
 //! requests `OUT_FENCE_PTR` (see the docs of `composition_drm::fence`),
 //! because the descriptor the kernel writes there can only be owned through
-//! `OwnedFd::from_raw_fd`, which is `unsafe`, and this example, like the
-//! crate, contains no unsafe code. The example therefore prints
+//! `OwnedFd::from_raw_fd`, which the crate's `forbid` lint rejects, and
+//! this example is written in the same safe subset. The example therefore prints
 //! `OUT_FENCE_PTR requested by the backend: no` and uses the closest working
 //! form: a signalled `sync_file` made from a DRM syncobj stands in for the
 //! out-fence of the frame before. It exercises the `IN_FENCE_FD` half of the
@@ -109,7 +109,7 @@ fn run(device: &str, frames: u32) -> Result<(), String> {
     let out_fence = engine.backend().output_out_fence_supported(output);
     println!("IN_FENCE_FD listed on {in_fence} of {planes} planes");
     println!("OUT_FENCE_PTR listed on output {output:?}: {out_fence}");
-    println!("OUT_FENCE_PTR requested by the backend: no (needs unsafe to own the fd)");
+    println!("OUT_FENCE_PTR requested by the backend: no (the fd cannot be owned in safe code)");
     if in_fence == 0 {
         println!("fence_chain: the driver lists no IN_FENCE_FD; nothing to chain, exiting");
         return Ok(());
