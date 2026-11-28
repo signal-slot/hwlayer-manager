@@ -7,12 +7,19 @@
 #
 # Roots can be overridden so the host test can run it on a fake tree:
 #   PROC_ROOT  (default /proc)   SYSFS_ROOT (default /sys)
-#   DMESG_CMD  (default dmesg)
+#   DMESG_CMD  (default dmesg); only honoured when OBSERVE_TEST_HOOKS=1, so
+#              an environment variable cannot make the board run another command
+# Extra values to scrub from the output (ssh address, user, ...), space
+# separated, are taken from OBSERVE_REDACT; the script never hard-codes them.
 # debugfs is read from $SYSFS_ROOT/kernel/debug.
 
 PROC_ROOT=${PROC_ROOT:-/proc}
 SYSFS_ROOT=${SYSFS_ROOT:-/sys}
-DMESG_CMD=${DMESG_CMD:-dmesg}
+if [ "${OBSERVE_TEST_HOOKS:-}" = 1 ]; then
+    DMESG_CMD=${DMESG_CMD:-dmesg}
+else
+    DMESG_CMD=dmesg
+fi
 
 DT_RE='display|dpu|ldb|lvds|dsi|remoteproc|imx_rproc|reserved-memory|scmi'
 # "sm" only as a word, otherwise it matches "system" and the like.
@@ -93,6 +100,12 @@ report() {
 host=
 [ -r "$PROC_ROOT/sys/kernel/hostname" ] && host=$(cat "$PROC_ROOT/sys/kernel/hostname")
 [ -n "$host" ] || host=$(uname -n)
+# Other names the board may print: uname -n, /etc/hostname, the short name and
+# the OBSERVE_REDACT values.
+unamen=$(uname -n)
+etchost=
+[ -r /etc/hostname ] && etchost=$(head -n 1 /etc/hostname)
+short=${host%%.*}
 serial=$(dt_text "$PROC_ROOT/device-tree/serial-number" | tr -d ' ')
 
 esc() { printf '%s' "$1" | sed 's/[][\.*^$/]/\\&/g'; }
@@ -100,8 +113,8 @@ esc() { printf '%s' "$1" | sed 's/[][\.*^$/]/\\&/g'; }
 # Literal values (hostname, serial) are redacted in a second sed pass.
 literals() {
     expr=
-    for v in "$host" "$serial"; do
-        [ -n "$v" ] && expr="$expr -e s/$(esc "$v")/<redacted>/g"
+    for v in "$host" "$unamen" "$etchost" "$short" "$serial" ${OBSERVE_REDACT:-}; do
+        [ -n "$v" ] && [ "${#v}" -ge 3 ] && expr="$expr -e s/$(esc "$v")/<redacted>/g"
     done
     if [ -n "$expr" ]; then
         # shellcheck disable=SC2086
@@ -114,6 +127,10 @@ literals() {
 filter() {
     sed -e 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<redacted>/g' \
         -e 's/[0-9A-Fa-f]\{2\}\(:[0-9A-Fa-f]\{2\}\)\{5\}/<redacted>/g' \
+        -e 's/\([0-9A-Fa-f]\{1,4\}:\)\{7\}[0-9A-Fa-f]\{1,4\}/<redacted>/g' \
+        -e 's/\([0-9A-Fa-f]\{1,4\}:\)\{1,6\}\(:[0-9A-Fa-f]\{1,4\}\)\{1,6\}/<redacted>/g' \
+        -e 's/\([0-9A-Fa-f]\{1,4\}:\)\{1,7\}:/<redacted>/g' \
+        -e 's/::[0-9A-Fa-f]\{1,4\}/<redacted>/g' \
         -e 's/[0-9A-Fa-f]\{2\}\(-[0-9A-Fa-f]\{2\}\)\{5\}/<redacted>/g' \
         -e 's/\([Ss]erial[ _-]*\([Nn]umber\|[Nn]o\)\{0,1\}[ ]*[:=][ ]*\)[^ ]*/\1<redacted>/g' |
         literals

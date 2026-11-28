@@ -45,7 +45,7 @@ echo "[ 1.4] unrelated system line"
 EOT
 chmod +x "$root/dmesg.sh"
 
-PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=$root/dmesg.sh sh "$script" >"$root/out" 2>&1
+OBSERVE_TEST_HOOKS=1 PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=$root/dmesg.sh sh "$script" >"$root/out" 2>&1
 [ $? -eq 0 ] && ok "exit 0" || bad "exit 0"
 
 has "date section" "### date"
@@ -76,8 +76,46 @@ hasnt "serial redacted" "$ser"
 
 # unreadable debugfs and dmesg
 rm -f "$s/kernel/debug/clk/clk_summary"
-PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=false sh "$script" >"$root/out" 2>&1
+OBSERVE_TEST_HOOKS=1 PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=false sh "$script" >"$root/out" 2>&1
 has "not readable reported" "not readable"
+
+# fix 1: IPv6 addresses are scrubbed, clock times are not
+ip6="fe80:""0:0:0:1234:abcd:ef01:2345"
+ip6c="2001:db8""::42"
+cat >"$root/dmesg6.sh" <<EOT
+#!/bin/sh
+echo "[ 2.0] SCMI: peer $ip6 and $ip6c at 12:34:56"
+EOT
+chmod +x "$root/dmesg6.sh"
+OBSERVE_TEST_HOOKS=1 PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=$root/dmesg6.sh sh "$script" >"$root/out" 2>&1
+hasnt "ipv6 full redacted" "$ip6"
+hasnt "ipv6 compressed redacted" "$ip6c"
+has "clock time kept" "12:34:56"
+
+# fix 2: values from OBSERVE_REDACT (ssh user, address) and the short host name
+# are scrubbed too
+usr="boarduser""x"
+fq="$host.example.invalid"
+printf '%s\n' "$fq" >"$p/sys/kernel/hostname"
+cat >"$root/dmesgu.sh" <<EOT
+#!/bin/sh
+echo "[ 3.0] SCMI: login $usr from $fq, short $host"
+EOT
+chmod +x "$root/dmesgu.sh"
+OBSERVE_REDACT="$usr" OBSERVE_TEST_HOOKS=1 PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=$root/dmesgu.sh sh "$script" >"$root/out" 2>&1
+hasnt "OBSERVE_REDACT user redacted" "$usr"
+hasnt "fqdn redacted" "$fq"
+hasnt "short host redacted" "$host"
+
+# fix 3: DMESG_CMD is ignored unless OBSERVE_TEST_HOOKS=1
+printf '#!/bin/sh\necho INJECTED-COMMAND-RAN SCMI\n' >"$root/evil.sh"
+chmod +x "$root/evil.sh"
+PROC_ROOT=$p SYSFS_ROOT=$s DMESG_CMD=$root/evil.sh sh "$script" >"$root/out" 2>&1
+hasnt "DMESG_CMD ignored without test hook" "INJECTED-COMMAND-RAN"
+
+# fix 4: nothing in the script can break the board rules
+rules=$(grep -v '^[[:space:]]*#' "$script" | grep -Ei 'mount|systemctl|weston|fw_setenv|saveenv|mmcblk0boot|opkg|dnf|pip |/dev/dri|/dev/mmc|drmModeAtomicCommit|rm |tee |dd ')
+if [ -z "$rules" ]; then ok "no forbidden commands"; else bad "no forbidden commands: $rules"; fi
 
 # the script must not redirect output to any file
 if grep -v '^[[:space:]]*#' "$script" | sed -e 's/2>&1//g' -e 's/<redacted>//g' | grep -q '>'; then
