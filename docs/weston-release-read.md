@@ -16,8 +16,13 @@ checkout of each tag.
 | **16.0.2** | `16.0.2` | `530ae6c769d2fd55ea5157542654810be81a3193` | 2026-10-26 | Highest release tag at `git ls-remote --tags` on 2026-11-28. The `x.0.9x` tags (`15.0.91` to `15.0.93` and so on) are alphas, betas and release candidates, not releases |
 | **12.0.5** | `12.0.5` | `3d2cd9978c68c6338e902e9369266dbe8c4766c3` | 2025-04-29 | The upstream base of NXP `weston-imx-12.0.5`. That branch's `meson.build` says `version: '12.0.5'` (`docs/weston-imx-lease.md` row S3), and upstream has a `12.0.5` tag, so no nearer 12.0.x is needed |
 
-What NXP changed on top of upstream 12.0.5 was **not read**. Every 12.0.5 row
-below describes upstream 12.0.5, not `weston-imx-12.0.5`.
+What NXP changed on top of upstream 12.0.5 is read in
+`docs/weston-imx-nxp-read.md` (NXP `weston-imx-12.0.5` at commit
+`a29bbd0f65e68b9beda47a94144bd9b2801c42cb`, read from source (2026-11-28)).
+Every 12.0.5 row below describes upstream 12.0.5, not `weston-imx-12.0.5`; §9
+summarises the NXP differences.
+
+Updated 2026-11-29: §9 now cites `docs/weston-imx-nxp-read.md`.
 
 Files read in both trees:
 
@@ -211,9 +216,16 @@ The place for a patch is `drm_assign_planes` or `drm_output_propose_state` in
 
 ## 9. What this read does not claim
 
-- Nothing about NXP's `weston-imx-12.0.5` beyond its stated upstream base.
-  NXP's patches (for example `imxg2d`, `docs/weston-imx-lease.md` row L4) may
-  change plane assignment and were not read.
+- NXP's `weston-imx-12.0.5` is read in `docs/weston-imx-nxp-read.md` (commit
+  `a29bbd0f65e68b9beda47a94144bd9b2801c42cb`, read from source (2026-11-28)).
+  Findings: no DRM lease support (no `lease` hits in the tree); plane
+  assignment in the DRM backend is changed with underlay (overlay planes below
+  the primary) and a through hole in the renderer image, and the plane-busy
+  check spans all outputs of a repaint; no new hook for an advisory planner and
+  no i.MX plane-hardware model. That doc's inferred tags (for example the
+  effect of some changes on plane choice) stay inferred, and it did not read
+  the G2D renderer body or the GL renderer diff line by line. Nothing about the
+  Weston installed on any board is observed here.
 - Nothing measured. Whether a given i.MX95, AM62P or RK3588 plane takes a
   given YUV, scaled or rotated buffer is decided by the kernel's `TEST_ONLY` in
   both releases (row V3). Only a board can answer it.
