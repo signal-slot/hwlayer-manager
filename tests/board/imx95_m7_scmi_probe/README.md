@@ -159,8 +159,8 @@ checked on a Verdin board):
 
 | Item | Value |
 |---|---|
-| Zephyr | <https://github.com/zephyrproject-rtos/zephyr>, tag `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` (the pin of [docs/zephyr-workspace.md](../../../docs/zephyr-workspace.md)) |
-| Zephyr SDK | 1.0.1, toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
+| Zephyr | <https://github.com/zephyrproject-rtos/zephyr>, tag `v4.5.0` (the pin of `scripts/prepare-zephyr.sh`, see [docs/zephyr-workspace.md](../../../docs/zephyr-workspace.md)) |
+| Zephyr SDK | 1.0.1 (also from `scripts/prepare-zephyr.sh`), toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
 | west | 1.5.0 |
 | Board target | `imx95_evk/mimx9596/m7` |
 
