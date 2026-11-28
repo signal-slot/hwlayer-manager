@@ -7,7 +7,7 @@ Date of reading: 2026-11-29. **Nothing here is a board measurement.** Every row 
 | Item | Value | Tag |
 | --- | --- | --- |
 | Source | Mainline Linux tag **v6.18**, `drivers/gpu/drm/bridge/adv7511/adv7511_drv.c` and `adv7533.c` (`adv7533.c` is 185 lines). Raw files: `https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/gpu/drm/bridge/adv7511/adv7511_drv.c` and the same path with `adv7533.c`. | read from source |
-| Line numbers | The files were fetched through a web-fetch helper that returns text without line numbers, so the numbers were counted by that helper and were not re-checked against a local checkout. Treat each `file:N` as exact to a few lines at worst and spot-check before relying on one. | caveat |
+| Line numbers | `adv7511_drv.c` (1507 lines) was re-fetched with `curl` on 2026-11-29 and the cited anchors were checked with `grep -n`: 516 (`adv7511_get_edid_block`), 540 (200 ms wait), 604 (`drm_edid_read_custom`), 823 (`tmds_char_rate_valid`), 844 (`adv7533_mode_valid` call), 988, 1323, 1423/1434 (`max_lane_freq_khz`), 1439 (`hpd_override_enable`) all match. The other `adv7511_drv.c` numbers were taken from a web-fetch helper's hand count and not individually checked. `adv7533.c` could not be re-fetched (`curl` returned an HTTP error), so every `adv7533.c:N` number is the helper's count and unchecked: spot-check before relying on one. | caveat |
 | Board kernel | The STM32MP257F-DK runs a 6.6-based ST kernel (see the other STM32MP257 baselines), not v6.18. That its adv7511 driver behaves like v6.18 is **not established**: the EDID and mode-filter code was reworked between 6.6 and 6.18 (see "Not read"). | inferred |
 
 `adv7511_drv.c:N` and `adv7533.c:N` below are lines of those files at v6.18.
