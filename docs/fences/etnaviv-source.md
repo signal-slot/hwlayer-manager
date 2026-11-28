@@ -5,10 +5,9 @@ display commit could wait on, for the acquire-fence design in
 `docs/sync-fences.md`. Host reading only. Nothing was run on a board and
 nothing was measured, so this note makes no M1 to M3 and no hardware claim.
 
-**Status: partial.** Three of four files were read in full. The fourth,
-`etnaviv_gem_submit.c`, could not be fetched (see "Not read"), so the
-ioctl-side handling of the in-fence, the out-fence fd and implicit sync is
-not read and is only inferred from the uapi header and the scheduler file.
+**Status: all four files read.** What stays open is the DRM scheduler core and
+sync_file code, which are outside the four files (see "Not read"). Statements
+about them are tagged inferred.
 
 ## Pinned tag
 
@@ -20,7 +19,7 @@ form `https://raw.githubusercontent.com/torvalds/linux/v6.6/<path>`.
 | `include/uapi/drm/etnaviv_drm.h` | 300 | read |
 | `drivers/gpu/drm/etnaviv/etnaviv_sched.c` | 150 | read |
 | `drivers/gpu/drm/etnaviv/etnaviv_gpu.c` | 1975 | read, relevant parts |
-| `drivers/gpu/drm/etnaviv/etnaviv_gem_submit.c` | n/a | not read, fetch failed (HTTP error, curl exit 22, repeated) |
+| `drivers/gpu/drm/etnaviv/etnaviv_gem_submit.c` | 636 | read, relevant parts (first fetches failed, a later one worked) |
 
 Line numbers below are v6.6 and were taken from the fetched files.
 
@@ -39,10 +38,35 @@ not an fd.
 Read from source (v6.6, include/uapi/drm/etnaviv_drm.h:161-167): each buffer
 carries `ETNA_SUBMIT_BO_READ` (0x1) or `ETNA_SUBMIT_BO_WRITE` (0x2).
 
-Inferred: with `ETNA_SUBMIT_FENCE_FD_IN` the job waits on a sync_file fd, and
-with `ETNA_SUBMIT_FENCE_FD_OUT` a sync_file fd for job completion is returned
-in `fence_fd`. The creating and importing code (`etnaviv_gem_submit.c`) was
-not read.
+Read from source (v6.6, etnaviv_gem_submit.c:450): the ioctl rejects flags
+outside `ETNA_SUBMIT_FLAGS`.
+
+Read from source (v6.6, etnaviv_gem_submit.c:553-563): with
+`ETNA_SUBMIT_FENCE_FD_IN` the ioctl calls `sync_file_get_fence(args->fence_fd)`;
+a NULL result returns `-EINVAL`. Otherwise the fence is added with
+`drm_sched_job_add_dependency(&submit->sched_job, in_fence)`. So the in-fence
+is a scheduler dependency: the job does not reach `run_job` until it signals.
+The wait is not in the ioctl. Any error from the add also fails the ioctl.
+
+Read from source (v6.6, etnaviv_gem_submit.c:508-514): with
+`ETNA_SUBMIT_FENCE_FD_OUT` the fd is reserved early with
+`get_unused_fd_flags(O_CLOEXEC)`.
+
+Read from source (v6.6, etnaviv_gem_submit.c:595-612): after
+`etnaviv_sched_push_job` and `submit_attach_object_fences`, the
+ioctl calls `sync_file_create(submit->out_fence)` and
+`fd_install(out_fence_fd, sync_file->file)`. A comment at line 596-600 admits
+that creating the sync file after the job is pushed leaves an `-ENOMEM`
+window. On that late error the job stays queued but the caller gets an error and no
+fd.
+
+Read from source (v6.6, etnaviv_gem_submit.c:615-616): the ioctl sets
+`args->fence_fd = out_fence_fd` (which is -1 when the out flag is not set) and
+`args->fence = submit->out_fence_id`. On error the reserved fd is released
+with `put_unused_fd` (lines 628-629).
+
+So the sync_file exported to userspace wraps the scheduler finished fence of
+section 2.
 
 ## 2. What the out-fence is
 
@@ -141,11 +165,25 @@ Read from source (v6.6, include/uapi/drm/etnaviv_drm.h:221-228,44-47):
 Read from source (v6.6, include/uapi/drm/etnaviv_drm.h:186): implicit sync is
 the default and `ETNA_SUBMIT_NO_IMPLICIT` opts out.
 
-Inferred: the per-buffer READ/WRITE flags decide which `dma_resv` fences the
-job waits on and which fence it adds to each buffer. The code that does this
-is in `etnaviv_gem_submit.c` and was not read. Whether a display driver's
-`prepare_fb` then waits on that reservation fence is a property of the display
-driver (see the LCDIF note owned by another item).
+Read from source (v6.6, etnaviv_gem_submit.c:177-191, `submit_fence_sync`):
+for every buffer the ioctl calls `dma_resv_reserve_fences(robj, 1)`. Unless
+`ETNA_SUBMIT_NO_IMPLICIT` is set it then calls
+`drm_sched_job_add_implicit_dependencies(..., bo->flags & ETNA_SUBMIT_BO_WRITE)`,
+so the job waits on the buffer's reservation fences (for a write buffer, the
+read and write ones; the exact selection is in the scheduler helper, not
+read).
+
+Read from source (v6.6, etnaviv_gem_submit.c:200-210,
+`submit_attach_object_fences`): after the push, `submit->out_fence` is added
+to every buffer's `dma_resv` with `DMA_RESV_USAGE_WRITE` for a write buffer
+and `DMA_RESV_USAGE_READ` otherwise. This happens whether or not the out-fence
+fd was requested, and `NO_IMPLICIT` does not disable it (the flag is only
+tested at line 186).
+
+So the same fence is visible both as a sync_file (explicit) and on the
+buffer's reservation object (implicit). A display driver that does implicit
+sync in `prepare_fb` can wait for a write buffer without an fd. Whether the
+LCDIF driver does is for another item's note.
 
 ## 6. What this means for the engine, inferred
 
@@ -159,13 +197,8 @@ consumer.
 
 ## Not read
 
-- `etnaviv_gem_submit.c` (fetch failed repeatedly): how the in-fence becomes a
-  scheduler dependency, creation and install of the out-fence fd and its
-  ordering against push, error paths, flag validation, what `args->fence` is
-  set to, the implicit dependency and reservation code.
-- `drm_sched` core and sync_file code: when the finished fence signals, what
+- Parts of `etnaviv_gem_submit.c` other than the fence handling (BO lookup,
+  relocation, pinning, perfmon).
+- `drm_sched` core, including `drm_sched_job_add_implicit_dependencies` and sync_file code: when the finished fence signals, what
   error it gets on a dropped job.
 - The rest of `etnaviv_gpu.c` (power management, hardware init).
-
-A follow-up should fetch `etnaviv_gem_submit.c` at v6.6 and fill sections 1, 2
-and 5.
