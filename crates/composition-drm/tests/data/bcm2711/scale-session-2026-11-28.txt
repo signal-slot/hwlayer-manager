@@ -1,0 +1,16 @@
+# date: 2026-11-28 (UTC, host clock)
+# kernel: 6.12.47+rpt-rpi-v8
+# board: Seeed reTerminal, Raspberry Pi CM4 (BCM2711, HVS5)
+# source: scale_probe lines quoted in docs/vc4-hvs-session-cm4-scale-2026-11-28.md
+#   ("Raw evidence" block), copied verbatim, including its "..." elision line.
+#   The first RESULT group is the `--max-factor 32` run; the SCALE and RESULT
+#   lines for planes 127 and 91 come from the `--plane N --max-factor 4096` runs.
+#   TEST_ONLY only, XR24 linear, destination 960x540.
+VERDICT scale_probe: OK 17 plane(s) probed at dst 960x540, resolution 256/65536
+RESULT plane=91 kind=Primary format=XR24 max_upscale_h=32.0000+ max_upscale_v=32.0000+ max_upscale_both=32.0000+ downscale=accepted min_downscale=0.5000
+RESULT plane=127 kind=Overlay format=XR24 max_upscale_h=32.0000+ max_upscale_v=32.0000+ max_upscale_both=32.0000+ downscale=accepted min_downscale=0.5000
+... same line for planes 138, 149, 160, 171, 182, 193, 204, 215, 226, 237, 248, 259, 270, 281, 292 ...
+SCALE plane=127 axis=both src=15.0000x8.4375 dst=960x540 factor=64.0000 test_only=accepted errno=0
+SCALE plane=127 axis=both src=1920.0000x1080.0000 dst=960x540 factor=0.5000 test_only=accepted errno=0
+RESULT plane=127 kind=Overlay format=XR24 max_upscale_h=960.0000+ max_upscale_v=540.0000+ max_upscale_both=540.0000+ downscale=accepted min_downscale=0.5000
+RESULT plane=91 kind=Primary format=XR24 max_upscale_h=960.0000+ max_upscale_v=540.0000+ max_upscale_both=540.0000+ downscale=accepted min_downscale=0.5000
