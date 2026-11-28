@@ -1,8 +1,12 @@
 # Verdin iMX95 Cortex-M7 under Zephyr: what a board would need (source study)
 
 Study date: 2026-11-28. Method: reading upstream Zephyr source and the
-repository's existing i.MX95 notes. No device was accessed, nothing was built,
-and no board file exists. This file makes no hardware claim.
+repository's existing i.MX95 notes. No device was accessed and nothing was
+built for this study. This file makes no hardware claim. *Update 2026-11-29:*
+the out-of-tree board it proposes now exists under
+[tests/board/boards/](../tests/board/boards/README.md) as
+`verdin_imx95/mimx9596/m7` (host build only, not run on any board); sections 5
+and 6 below are the original proposal, with notes where the board differs.
 
 Tags on every finding:
 
@@ -16,9 +20,10 @@ Upstream Zephyr has no Verdin iMX95 board. The only i.MX95 M7 target is NXP's
 EVK, `imx95_evk/mimx9596/m7`. The Verdin side comes from
 [imx95-m7-verdin-bsp.md](imx95-m7-verdin-bsp.md) (Toradex-authored upstream
 patches and Toradex pages, not the BSP tree) and the other `docs/imx95-*.md`
-notes. `docs/imx95-verdin-bsp-src.md` does not exist on this branch; anything
-that would need the Toradex BSP device tree or SM configuration is marked
-*not read*.
+notes. [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) now exists in the
+repository but this file was written without it; anything below that would
+need the Toradex BSP device tree or SM configuration is marked *not read*
+(not re-verified against that note).
 
 ## 1. The EVK M7 target, as upstream ships it
 
@@ -164,10 +169,19 @@ The `imx95_evk` board itself cannot be edited (non-goal: no upstream change),
 so the out-of-tree board reuses `nxp_imx95_m7.dtsi` and the SoC support, and
 the application layer carries board files under `tests/board/`.
 
-## 6. Proposed file list (not created)
+## 6. Proposed file list (original proposal; see the board that exists)
 
-For the work item that owns `tests/board/imx95_m7/` (running at the time of
-writing). Paths are proposals; the application directory name is theirs.
+Original proposal, written before the board existed. The board that was
+built differs: it lives in `tests/board/boards/toradex/verdin_imx95/`, which
+is a `BOARD_ROOT` passed on the command line (`-DBOARD_ROOT=<repo>/tests/board`,
+not set in the application's `CMakeLists.txt`); there is no `zephyr/module.yml`,
+`rsc_table.c`, `memory_map.md` or stage-1 overlay for it. It contains
+`board.yml`, `Kconfig.verdin_imx95`, `board.cmake`,
+`verdin_imx95_mimx9596_m7.dts`, `verdin_imx95_mimx9596_m7-pinctrl.dtsi`,
+`verdin_imx95_mimx9596_m7_defconfig` and `verdin_imx95_mimx9596_m7.yaml`.
+Build target: `verdin_imx95/mimx9596/m7`. The memory-map numbers are in
+[imx95-m7-memory-map.md](imx95-m7-memory-map.md). The tree below is the
+proposal, not what exists.
 
 ```
 tests/board/imx95_m7/
@@ -177,7 +191,7 @@ tests/board/imx95_m7/
   boards/imx95_evk_mimx9596_m7.overlay # stage 1: overlay on the EVK target
   zephyr/module.yml                    # declares board_root for stage 2
   boards/nxp_like/verdin_imx95/        # stage 2: out-of-tree board
-    board.yml                          # board verdin_imx95, soc mimx9596, cpucluster m7
+    board.yml                          # board verdin_imx95, soc mimx9596 (the m7 qualifier comes from the SoC)
     Kconfig.verdin_imx95               # BOARD_VERDIN_IMX95 selects SOC_MIMX9596_M7
     verdin_imx95_mimx9596_m7.dts       # includes nxp/imx/nxp_imx95_m7.dtsi
     verdin_imx95_mimx9596_m7-pinctrl.dtsi  # console pads, from the Verdin datasheet
@@ -185,7 +199,7 @@ tests/board/imx95_m7/
     verdin_imx95_mimx9596_m7.yaml      # twister metadata (ram 256, flash 256)
     board.cmake                        # no runner; build the ELF for remoteproc
     rsc_table.c                        # .resource_table at the Linux rsc_table address
-    memory_map.md                      # the carve-out table of section 3, kept in step with Linux
+    memory_map.md                      # proposed only, not created; see imx95-m7-memory-map.md
 ```
 
 Contents to decide before writing them:
@@ -193,7 +207,8 @@ Contents to decide before writing them:
 - `board.yml` and the Kconfig layout follow the hardware-model-v2 pattern used
   by `boards/nxp/imx95_evk` (read from source: `board.yml` with socs and
   variants).
-- `verdin_*.dts` console: LPUART3 unless the Verdin SM and Mallow wiring are
+- `verdin_*.dts` console: LPUART3 (what the built board uses, as in the EVK;
+  the pads are not verified for Mallow, see the board README) unless the Verdin SM and Mallow wiring are
   read first (section 3). Disable or omit every EVK-only peripheral.
 - `rsc_table.c`: sets `CONFIG_OPENAMP_RSC_TABLE` so the SoC linker emits the
   section; the table's vring and buffer addresses are copied from section 3.
