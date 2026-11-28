@@ -38,6 +38,10 @@ struct Commit {
     planes: Vec<PlaneState>,
     /// Tokens of its buffers that have not signalled yet.
     waiting: Vec<(BufferId, ReadyToken)>,
+    /// Every token given for its buffers that the engine has not cleared,
+    /// signalled at the fake or not: the engine still counts these buffers
+    /// pending, so a failure of any of them withdraws the commit.
+    tokens: Vec<(BufferId, ReadyToken)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -301,16 +305,22 @@ impl DisplayBackend for FakeBackend {
                 zpos: a.zpos,
             })
             .collect::<Vec<_>>();
-        let waiting = self
+        let tokens: Vec<_> = self
             .tokens
             .iter()
-            .filter(|(b, t)| planes.iter().any(|p| p.buffer == *b) && !self.signalled.contains(t))
+            .filter(|(b, _)| planes.iter().any(|p| p.buffer == *b))
+            .copied()
+            .collect();
+        let waiting = tokens
+            .iter()
+            .filter(|(_, t)| !self.signalled.contains(t))
             .copied()
             .collect();
         state.pending = Some(Commit {
             submission,
             planes,
             waiting,
+            tokens,
         });
         self.commits += 1;
         if let Some(event) = self.event_in_next_commit.take() {
@@ -348,6 +358,7 @@ impl DisplayBackend for FakeBackend {
         for (_, state) in &mut self.outputs {
             if let Some(commit) = &mut state.pending {
                 commit.waiting.retain(|(b, _)| *b != buffer);
+                commit.tokens.retain(|(b, _)| *b != buffer);
             }
         }
     }
@@ -355,13 +366,15 @@ impl DisplayBackend for FakeBackend {
     fn readiness_failed(&mut self, token: ReadyToken) {
         self.failed_log.push(token);
         self.tokens.retain(|(_, t)| *t != token);
-        // A commit waiting on the token is withdrawn: never latched, and
-        // what was latched before stays on screen.
+        // A commit showing a buffer the engine still counts pending on the
+        // token is withdrawn, even if the token signalled at the fake: the
+        // engine drops it, so it is never latched, and what was latched
+        // before stays on screen.
         for (_, state) in &mut self.outputs {
             if state
                 .pending
                 .as_ref()
-                .is_some_and(|c| c.waiting.iter().any(|(_, t)| *t == token))
+                .is_some_and(|c| c.tokens.iter().any(|(_, t)| *t == token))
             {
                 state.pending = None;
             }
