@@ -101,6 +101,67 @@ with the line number and reason (nothing is counted around a bad line) for a
 malformed line or a file without trace lines, 2 if it cannot be read.
 `scripts/board-scenarios.sh --trace` uses both.
 
+## Rows, exit codes and a board run
+
+Everything in this section was read from source (`src/main.rs`,
+`scenarios.rs`, `session.rs`, `recovery.rs`, `scripts/board-scenarios.sh`,
+`scripts/display-guard.sh`, the `--help` text) unless it says otherwise. It
+makes no claim about any hardware; results of board runs are in dated files
+under `docs/`, not here.
+
+Which scenario each row of `docs/board-scenarios.md` runs (read from source,
+`scripts/board-scenarios.sh`):
+
+| Row | Scenario and options |
+|-----|----------------------|
+| A1 startup | `two-planes --source master`, then `--source kernel-lease` |
+| A2 steady state | `rotate` |
+| A3 stop/restart | `two-planes` held long, stopped with SIGTERM, separately SIGKILL; then A1's master check again |
+| A4 lease loss | `revoke --source kernel-lease` |
+| A5 modeset | `modeset --source master` |
+| A6 display recovery | `recovery --source master`, `--loss master` or `disable` |
+
+`combos`, `move` and `zorder-alpha` have no row; `all` runs `combos`,
+`two-planes`, `zorder-alpha`, `move`, `rotate` and (with `--source
+kernel-lease`) `revoke`, not `modeset` or `recovery`.
+
+Exit codes (read from source, `src/main.rs`):
+
+| Code | Meaning |
+|------|---------|
+| 0 | every scenario that ran passed (also `--help`, `trace-check` with a good file, `lessor` and `producer` ending normally) |
+| 1 | a scenario failed (a `FAIL` verdict, also after SIGTERM or SIGINT before the checks were made); also `trace-check` on a malformed line or a file without trace lines, and an error in `lessor` or `producer` |
+| 2 | command line error (usage on stderr), a `--trace` file that cannot be created, or a `trace-check` file that cannot be read |
+| 3 | no scenario failed but one was `BLOCKED` |
+
+SIGKILL cannot be handled: no `resources`, `VERDICT` or trace flush follows
+it. With SIGTERM or SIGINT the harness ends the run as described under
+[Output](#output).
+
+Trace format and parser: the line format is `docs/trace-format.md`; the
+formatter and strict parser are the crate `crates/composition-trace`, which
+`--trace` and `trace-check` use (read from source). The events themselves are
+`TraceEvent` and `DropReason` in `crates/composition-core/src/trace.rs`.
+
+Running on a board (the documented recipe, read from source, not a result):
+
+1. Build for aarch64 as in [Build](#build) with `scripts/cross-aarch64.sh`.
+2. Copy the binary to the board's `/tmp` and keep everything the run writes
+   there too: the trace file (`--trace /tmp/trace.log`), the output
+   (`| tee /tmp/harness.log`) and the display-guard state file.
+3. If a display manager or compositor is active, stop it only for the run
+   with `scripts/display-guard.sh` (copy it to `/tmp`; it is POSIX `sh`):
+   `sh /tmp/display-guard.sh stop /tmp/dg.state`, run the harness as root,
+   then `sh /tmp/display-guard.sh restore /tmp/dg.state`, which starts the
+   recorded units again and exits 0 only if each is active. `detect` lists
+   the active units without stopping any. The helper never touches DRM, udev
+   or seat configuration.
+4. Run a scenario, for example
+   `/tmp/drm-harness --trace /tmp/trace.log --seconds 10 two-planes`, check
+   the `VERDICT` line and the exit code, then run
+   `/tmp/drm-harness trace-check /tmp/trace.log`.
+   `scripts/board-scenarios.sh` does this for rows A1 to A6.
+
 ## Output
 
 Every line is `kind key=value ...`; values with spaces are double-quoted.
