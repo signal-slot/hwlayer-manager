@@ -55,3 +55,16 @@ fn recovery_without_device_traces_no_commit_or_latch() {
     }
     let _ = std::fs::remove_file(&file);
 }
+
+#[test]
+fn recovery_without_device_prints_a_failing_verdict() {
+    let out = recovery(&[]);
+    let all = format!("{}{}", text(&out.stdout), text(&out.stderr));
+    let verdicts: Vec<&str> = all.lines().filter(|l| l.starts_with("VERDICT ")).collect();
+    assert_eq!(verdicts.len(), 1, "one VERDICT line expected:\n{all}");
+    assert!(
+        verdicts[0].starts_with("VERDICT recovery FAIL "),
+        "{}",
+        verdicts[0]
+    );
+}
