@@ -190,6 +190,11 @@ All of these are host tests. None needs a board and none says anything about har
    ([`vc4-scale-limits-source.md`](vc4-scale-limits-source.md)). The driver imposes no minimum or
    maximum through the DRM helper (min 1, max `INT_MAX`), and its own limit is a TPZ ratio field
    of 21 bits whose fixed-point meaning was not worked out. (source; inferred)
+   *Update 2026-11-28 ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md), observed):
+   the floor is now measured by the new `downscale_probe`: no downscale is rejected down to a
+   one-pixel destination on either generation, but from a ratio of 32:1 the driver writes a
+   `vc4_write_tpz` kernel warning, because the TPZ field is 21 bits of a 16.16 ratio (read from
+   source). Answered: accepted is safe only below 32:1.*
 2. **Bandwidth.** The engine cannot see a limit that neither `TEST_ONLY` nor the driver
    enforces. Options: a backend-side estimate in `check` using the source's own load formula
    (`vc4_plane_calc_load`) against a threshold measured on a board; or document the limit as
@@ -223,7 +228,10 @@ All of these are host tests. None needs a board and none says anything about har
    (`REPLACE first=ok second=EBUSY events=1`); a not-yet-latched commit cannot be replaced, and
    the kernel reports `EBUSY`, as the source predicted
    ([`vc4-replace-pending-source.md`](vc4-replace-pending-source.md)). The run used the primary
-   flip path; an overlay-pending replacement was not separately tested.* The commit-ordering row
+   flip path; an overlay-pending replacement was not separately tested.* *Update 2026-11-28
+   ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md), observed): an overlay
+   commit replaced before its flip event is refused with `EBUSY` on both boards, a blocking second
+   commit waits and is accepted.* The commit-ordering row
    in the source suggested `false`; the board confirms it. (source; observed 2026-11-27)
 7. **Which kernel.** *Status (2026-11-29): answered, with a negative result — the row-by-row
    comparison against the boards' running kernels is on the tip and finds the rows do **not**
@@ -231,7 +239,11 @@ All of these are host tests. None needs a board and none says anything about har
    ([`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md)).* The source rows are for
    `rpi-6.18.y` at one commit; the boards' kernels (`6.18.50+rpt-rpi-2712` observed on the Pi 5,
    2026-11-28) are not the same build. Plane and modifier details may differ, and the comparison
-   says where. (source; observed 2026-11-28)
+   says where. (source; observed 2026-11-28) *Update 2026-11-28
+   ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md), read from source): the exact
+   tags of the running kernels (6.18.50 and 6.12.47) were fetched and the rows the design relies
+   on (scale check, rotation set, load tracker, HDMI clocks, TPZ field) are the same as at the pin;
+   the files themselves differ, so rows outside that list remain as the compare page rates them.*
 8. **Firmware KMS** (`vc4-fkms-v3d`) is out of scope; the design assumes full KMS. *Status
    (2026-11-29): unchanged; not a measurement question.*
 9. **Shared resources across outputs.** `ResourceGroup` describes one output's frame. The HVS
@@ -247,7 +259,9 @@ All of these are host tests. None needs a board and none says anything about har
     section Q10); the writeback's 4096x2160 bound is the writeback, not HDMI (observed
     2026-11-28, [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).
     The missing measurement is a `mode_test` run (read from source,
-    `crates/composition-drm/examples/mode_test.rs`) with a 4K-capable sink.*
+    `crates/composition-drm/examples/mode_test.rs`) with a 4K-capable sink.* *Update 2026-11-28
+    ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md)): unchanged, still open; the
+    600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too.*
 
 No board was used for the design text above. The 2026-11-29 status notes in §7 only point at
 dated board sessions recorded in the linked files; nothing was re-measured here.
