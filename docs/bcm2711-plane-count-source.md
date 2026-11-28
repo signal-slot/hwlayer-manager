@@ -15,8 +15,8 @@ observed file gives it, 2026-11-28).
 
 **Scope limit (what was read).** A shallow `git fetch` was refused, so single raw files were
 downloaded instead (2026-11-29 UTC): `vc4_plane.c`, `vc4_crtc.c`, `vc4_hvs.c`, `vc4_drv.c`,
-`vc4_drv.h`. Line numbers below refer to those files at 16ae2649 (file named per row). Not read:
-`vc4_regs.h` (value of `SCALER_DLIST_SIZE`), `vc4_txp.c`, `vc4_kms.c`, and the BCM2711 device tree.
+`vc4_drv.h`, `vc4_regs.h`. Line numbers below refer to those files at 16ae2649 (file named per row). Not read:
+`vc4_txp.c`, `vc4_kms.c`, and the BCM2711 device tree.
 Those leave the TXP unit count and the numeric dlist size open (section 4).
 
 ## 1. Plane creation — read from source
@@ -81,12 +81,12 @@ The recorded 60 equals the arithmetic only if the cursor planes are counted as i
 | LBM need | Zero without vertical scaling; otherwise `pix_per_line * 8` (TPZ) or `* 16`, rounded up to 128 on HVS5 (64 otherwise) and divided by 4 pixels per word on HVS5 (2 otherwise) | read from source (`vc4_plane.c:802-849`) |
 | LBM allocation | A plane that needs LBM takes an `ida` handle ("Out of lbm_handles" on failure) and a `drm_mm_insert_node_generic` from `hvs->lbm_mm`; failure returns an error from the plane check ("Failed to allocate LBM entry") | read from source (`vc4_plane.c:1140-1164`) |
 | HVS5 LBM size align | `lbm_size = ALIGN(lbm_size, 64)` for gen 5 | read from source (`vc4_plane.c:1110-1111`) |
-| HVS5 dlist memory | gen 4/5: the dlist allocator starts at `HVS_BOOTLOADER_DLIST_END` with size `(SCALER_DLIST_SIZE >> 2) - HVS_BOOTLOADER_DLIST_END` words. The comments say "just 128b out of our 16K". The numeric `SCALER_DLIST_SIZE` is in `vc4_regs.h`, not read, so 16K is the comment's figure only | read from source (`vc4_hvs.c:1641-1642`, `vc4_hvs.c:1635-1640`, `vc4_hvs.c:1682-1684`) |
+| HVS5 dlist memory | gen 4/5: the dlist allocator starts at `HVS_BOOTLOADER_DLIST_END` with size `(SCALER_DLIST_SIZE >> 2) - HVS_BOOTLOADER_DLIST_END` words. The comments say "just 128b out of our 16K". `SCALER_DLIST_SIZE` = 0x4000 bytes (`vc4_regs.h:549`) and `HVS_BOOTLOADER_DLIST_END` = 32 (`vc4_regs.h:1079`), so the pool is 4096 - 32 = 4064 32-bit words (computed) | read from source (`vc4_hvs.c:1641-1642`, `vc4_hvs.c:1635-1640`, `vc4_hvs.c:1682-1684`) |
 | HVS5 LBM pool | `lbm_size` = 60 * SZ_1K words ("60k words of 4x12-bit pixels") for `VC4_GEN_5`; the pool is one global `drm_mm` shared by all planes ("we just allocate globally") | read from source (`vc4_hvs.c:1698-1701`, `vc4_hvs.c:1686-1690`, `vc4_hvs.c:1717`) |
 | LBM handles | `VC4_NUM_LBM_HANDLES` = 64 (array of 65 entries, index 0 unused) | read from source (`vc4_drv.h:304`, `vc4_drv.h:365`) |
 | Per-CRTC dlist budget | No per-CRTC dlist limit appears in the files read: one shared `dlist_mm` for all channels | inferred (`vc4_hvs.c:1670`) |
 | Number of planes per frame | No count limit is enforced in plane creation; the practical limit is dlist memory and LBM (S10) | inferred |
-| TXP unit count and `feeds_txp` on BCM2711, numeric `SCALER_DLIST_SIZE` | not read (`vc4_txp.c`, `vc4_regs.h`, device tree) | open |
+| TXP unit count and `feeds_txp` on BCM2711 | not read (`vc4_txp.c`, device tree) | open |
 
 Consequence (inferred): vertical scaling costs LBM, so the number of simultaneously
 vertical-scaled planes is bounded by the 60K-word pool and 64 handles; the bound itself is a
