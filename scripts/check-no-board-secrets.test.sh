@@ -299,8 +299,17 @@ bare bare-real-secret-pw 1 docs/a.md "$pw"
 bare bare-testdata-fake 0 scripts/testdata/x/in.txt "board at $ip $tty $mac"
 bare bare-scripts-not-excluded 1 scripts/other.sh "board at $ip"
 bare bare-testdata-lookalike 1 xscripts/testdata/in.txt "board at $ip"
-# A documentation-range (RFC 5737) address, planted at run time, is flagged.
+# A documentation-range (RFC 5737) address is a placeholder and is allowed.
 doc="192.0.""2.55"
-bare bare-doc-range-planted 1 src/b.txt "board at $doc"
+bare bare-doc-range-allowed 0 src/b.txt "board at $doc"
+
+# Placeholder allow-list and the opt-out marker: one fixture file per case in
+# testdata/check-no-board-secrets. pos-*.txt must be flagged, neg-*.txt not.
+fixdir=$here/testdata/check-no-board-secrets
+for f in "$fixdir"/pos-*.txt "$fixdir"/neg-*.txt; do
+    b=$(basename "$f" .txt)
+    case $b in pos-*) want=1 ;; *) want=0 ;; esac
+    run "fixture-$b" "$want" a.txt "$(cat "$f")"
+done
 
 exit $fail

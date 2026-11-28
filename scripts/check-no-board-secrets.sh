@@ -77,6 +77,18 @@
 #     lines, and only the user@host check is affected.
 #   - A kernel mailing-list archive URL (lore.kernel.*) whose message id
 #     contains "@".
+# Placeholder allow-list (documentation values; applied per token, so a real
+# value on the same line is still reported):
+#   - ipv4: RFC 5737 ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24.
+#     (0.0.0.0 and 127.0.0.1 are allowed as above; x.x.x.x-style forms and
+#     IPv6 under 2001:db8::/32 are not matched by any pattern.)
+#   - user@host: both parts one of user, root, host, board, target, example,
+#     your-board (so "root@board7" is still flagged); any host ending in
+#     .example, .invalid or .test.
+#   - mac: an all-00 address (00:00:00:00:00:00); xx octets are not hex and
+#     never match.
+#   - Per-line opt-out: a line containing "secrets-check: allow" is skipped
+#     (same effect as "secrets-ok").
 # Other false-positive rules:
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
@@ -212,7 +224,7 @@ for c in $(git rev-list "$log_range"); do
     }
 done >>"$raw"
 
-grep -v "secrets-ok" "$raw" >"$stream"
+grep -v -e "secrets-ok" -e "secrets-check: allow" "$raw" >"$stream"
 : >"$hits"
 
 # Fixture allowlist: "path|extended regex|reason". A stream line of exactly
@@ -264,6 +276,8 @@ safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
 s#(^|[^A-Za-z0-9_])(user@host|repo@commit|repo@pin)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
+s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
+s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
@@ -296,15 +310,32 @@ uh_filter() {
 # report KIND: reads matching stream lines, appends "KIND: where: text".
 report() { sed "s/^/$1: /; s/$tab/: /" >>"$hits"; }
 
+# Reads stream lines; prints those where PAT still matches after the
+# placeholder tokens (SED expression $1) are blanked out of the text.
+tok_filter() {
+    sedx=$1 pat=$2
+    while IFS= read -r l; do
+        t=${l#*"$tab"}
+        r=$(printf '%s\n' "$t" | sed -E "$sedx; $sedx")
+        if printf '%s\n' "$r" | grep -Eq "$pat"; then printf '%s\n' "$l"; fi
+    done
+}
+ip_pat='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}($|[^0-9])'
+ip_ok='s#(^|[^0-9.])(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}($|[^0-9])#\1 \3#g'
+mac_pat='(^|[^0-9A-Fa-f:-])(([0-9A-Fa-f]{2}:){5}|([0-9A-Fa-f]{2}-){5})[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:-])'
+mac_ok='s#(^|[^0-9A-Fa-f:-])(00:00:00:00:00:00|00-00-00-00-00-00)($|[^0-9A-Fa-f:-])#\1 \3#g'
+
 # ipv4 (dependency files excluded, loopback/unspecified lines allowed)
-grep -E '(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}($|[^0-9])' "$stream" |
+grep -E "$ip_pat" "$stream" |
     grep -vE '^(.*/)?(Cargo\.lock|vendor/)' |
     grep -vE "${tab}(.*[^0-9.])?(0\.0\.0\.0|127\.0\.0\.1)([^0-9.].*)?\$" |
+    tok_filter "$ip_ok" "$ip_pat" |
     report ipv4
 grep -E '/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)' "$stream" |
     grep -vE '/dev/ttyRPMSG' |
     report tty
-grep -E '(^|[^0-9A-Fa-f:-])(([0-9A-Fa-f]{2}:){5}|([0-9A-Fa-f]{2}-){5})[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:-])' "$stream" |
+grep -E "$mac_pat" "$stream" |
+    tok_filter "$mac_ok" "$mac_pat" |
     report mac
 grep -iE 'serial([ _-]?(number|no))?[^A-Za-z0-9@]{0,4}[0-9]{8}($|[^0-9A-Za-z])' "$stream" |
     report serial
