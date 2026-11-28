@@ -17,7 +17,32 @@ echo "garbage" | python3 -I "$py" >/dev/null 2>&1
 [ $? -eq 1 ] || check "unparsable input should exit 1"
 python3 -I "$py" "$tmp/missing" >/dev/null 2>&1
 [ $? -eq 1 ] || check "missing file should exit 1"
-python3 -I "$py" --bogus >/dev/null 2>&1
+# Error paths: exit status and key text, pinned to current behaviour.
+# (1) nonexistent snapshot path: exit 1, stderr says the file cannot be read
+python3 -I "$py" "$tmp/does-not-exist" >"$tmp/o1" 2>"$tmp/e1"; rc=$?
+[ $rc -eq 1 ] || check "nonexistent path: exit $rc, want 1"
+grep -q "cannot read input" "$tmp/e1" || check "nonexistent path: stderr lacks 'cannot read input'"
+[ ! -s "$tmp/o1" ] || check "nonexistent path: stdout should be empty"
+# (2) empty snapshot file: exit 1, not a snapshot
+: >"$tmp/empty"
+python3 -I "$py" "$tmp/empty" >"$tmp/o2" 2>"$tmp/e2"; rc=$?
+[ $rc -eq 1 ] || check "empty file: exit $rc, want 1"
+grep -q "not an imx95-observe.sh snapshot" "$tmp/e2" || check "empty file: stderr lacks 'not an imx95-observe.sh snapshot'"
+[ ! -s "$tmp/o2" ] || check "empty file: stdout should be empty"
+# (3a) section headers with no body: accepted today (exit 0, empty tables say
+# 'none'). Arguably lenient; pinned as is.
+python3 -I "$py" "$fx/empty-sections.txt" >"$tmp/o3" 2>"$tmp/e3"; rc=$?
+[ $rc -eq 0 ] || check "headers without bodies: exit $rc, want 0"
+grep -qx "none" "$tmp/o3" || check "headers without bodies: no 'none' table"
+grep -qx "not observed" "$tmp/o3" || check "headers without bodies: no 'not observed'"
+[ ! -s "$tmp/e3" ] || check "headers without bodies: stderr should be empty"
+# (3b) truncated mid-section, before the device tree section: exit 1
+python3 -I "$py" "$fx/truncated.txt" >"$tmp/o4" 2>"$tmp/e4"; rc=$?
+[ $rc -eq 1 ] || check "truncated snapshot: exit $rc, want 1"
+grep -q "not an imx95-observe.sh snapshot" "$tmp/e4" || check "truncated snapshot: stderr lacks 'not an imx95-observe.sh snapshot'"
+[ ! -s "$tmp/o4" ] || check "truncated snapshot: stdout should be empty"
+
+python3 -I "$py" --bogus>/dev/null 2>&1
 [ $? -eq 2 ] || check "bad option should exit 2"
 python3 -I "$py" a b >/dev/null 2>&1
 [ $? -eq 2 ] || check "two arguments should exit 2"
