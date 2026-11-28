@@ -7,6 +7,8 @@ are built against two things that live outside the repository:
 - `ZEPHYR_SDK_INSTALL_DIR`: a Zephyr SDK with the `arm-zephyr-eabi` toolchain
 
 `scripts/prepare-zephyr.sh` creates both, pinned, under one destination root.
+The script is the single source of the pins: `ZEPHYR_TAG` and `SDK_VERSION` at
+its top. If this page and the script ever differ, the script wins.
 
 ## Pins (2026-11-28)
 
