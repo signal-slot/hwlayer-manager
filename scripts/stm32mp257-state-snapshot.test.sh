@@ -26,7 +26,7 @@ dmesg*) echo "[1.0] stm32-ltdc stub" ;;
 esac
 X
 chmod +x "$T/ssh"
-export STUB_LOG=$T/log STM32MP257_SSH=$T/ssh STM32MP257_SSH_TARGET=stubuser@stubhost
+export STUB_LOG=$T/log STM32MP257_SSH=$T/ssh STM32MP257_SSH_TARGET=stubtarget
 
 sh "$S" "$T/o1" || fail "snapshot"
 for f in host-utc uname drm-debugfs modetest-connectors modetest-planes connectors services dmesg; do
@@ -44,7 +44,7 @@ if grep -Eq 'systemctl +(stop|start|restart|disable|enable|mask|kill)|rm |mv |te
     fail "mutating remote command"
 fi
 grep -q 'systemctl is-active weston-graphical-session seatd-weston' "$T/log" || fail "is-active command"
-if grep -rq 'stubhost\|stubuser' "$T/o1"; then fail "target leaked"; fi
+if grep -rq stubtarget "$T/o1"; then fail "target leaked"; fi
 
 # Degraded: debugfs unreadable -> marker, exit 1, other sections kept.
 STUB_MODE=nodebugfs sh "$S" "$T/o2"; rc=$?
