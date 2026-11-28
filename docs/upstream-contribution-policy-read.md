@@ -93,26 +93,39 @@ advice.
 
 - AGL Confluence space, `meta-agl` licence files.
 - freedesktop.org-wide pages on AI contributions.
-- The same files at Weston tag `16.0.2` and in stable branches.
+- The same files in Weston stable branches. (Tag `16.0.2` was read on
+  2026-11-29, see the last section.)
 
 ## Weston tag 16.0.2 and main tip: AI/LLM files and DCO text (2026-11-29)
 
-Status: **not read**. The shallow clone of `https://gitlab.freedesktop.org/wayland/weston`
-at tag `16.0.2` and of the default branch was refused by the sandbox of the
-run that wrote this section (the `git clone` command needed an approval that
-was not granted). An attempt to fetch the raw files over HTTPS got an
-anti-bot block page instead of file content, so it proves nothing about
-presence or absence. No file content of the tag was read on 2026-11-29.
+Both commits were read in shallow clones (`git clone --depth 1`) on 2026-11-29.
+Tag `16.0.2` is an annotated tag (object `41d888493b03573ee455d3079bef57d8a1502f29`);
+the commit it points to is `530ae6c769d2fd55ea5157542654810be81a3193`. The
+default branch `main` tip is `c8d00e2a1dbc98f4a8fb6473a4b485ffce409f3a` (the same
+commit as the 2026-11-28 read above). Nothing here is legal advice; what the
+rules mean for this repository is for the owner to decide.
 
-| Fact | Basis |
+| File | At `530ae6c` (16.0.2) | At `c8d00e2` (main) |
+| --- | --- | --- |
+| `LLM-USAGE.md` | not present at `530ae6c` | present |
+| `AGENTS.md` | not present at `530ae6c` | present |
+| `CONTRIBUTING.md` | present | present |
+| `DCO-1.1.txt` | present | present |
+
+| Statement | Basis |
 | --- | --- |
-| `git ls-remote` on 2026-11-29: tag `16.0.2` is an annotated tag object `41d888493b03573ee455d3079bef57d8a1502f29` that points to commit `530ae6c769d2fd55ea5157542654810be81a3193` | observed (2026-11-29) |
-| `git ls-remote` on 2026-11-29: `HEAD` of the default branch is `c8d00e2a1dbc98f4a8fb6473a4b485ffce409f3a`, the same commit as the pin above, so the 2026-11-28 reads of `main` still describe the tip | observed (2026-11-29) |
-| `LLM-USAGE.md`, `AGENTS.md`, `CONTRIBUTING.md` and the DCO text at `530ae6c` | not read (2026-11-29): clone refused; nothing may be assumed about presence or absence |
-| The same files at the `main` tip `c8d00e2` | read from source (2026-11-28), see the Weston table above; not re-read on 2026-11-29 |
-| Whether a human sign-off binds under the `16.0.2` rules, and what they say about AI-authored code | not read (2026-11-29); owner decides, and the tag read must be redone with a working clone |
+| The top-level listing of the `16.0.2` tree has no `LLM-USAGE.md` and no `AGENTS.md`; a text search of its `*.md`, `*.txt`, `*.rst` and `*.build` files for `LLM`, `AI agent`, `AI-generated`, `artificial intelligence` and `AGENTS` found nothing | read from source (2026-11-29), `530ae6c`: not present at `530ae6c` |
+| `16.0.2` `CONTRIBUTING.md` has no section on LLM, AI or machine-generated contributions; its only matches for `Signed-off-by` and `DCO` are lines 107-120 | read from source (2026-11-29), `530ae6c` |
+| `16.0.2` `CONTRIBUTING.md`: "Your patches must also include a Signed-off-by line with your name (or pseudonym) and email address which indicates that you agree to the Developer's Certificate of Origin 1.1" (links `DCO-1.1.txt`); it "certifies that you created the patch, that it was created under an appropriate open source license, or provided to you under those terms" | read from source (2026-11-29), `530ae6c`: `CONTRIBUTING.md` |
+| `16.0.2` `CONTRIBUTING.md`: "**Agreeing to DCO 1.1 is mandatory.** Patches without a Signed-off-by cannot be accepted, but using a pseudonym is fine as long as the email address is yours personally." The sign-off is mandatory and personal to the signer; the text does not say who may sign and says nothing about AI-authored code | read from source (2026-11-29), `530ae6c` |
+| `main` `CONTRIBUTING.md`: the same sign-off and "mandatory" sentences (opening "Your commit messages must also include a Signed-off-by line"), plus an "LLM-Policy" section linking `LLM-USAGE.md`: "Please read it before opening a MR if you want to use any LLM or AI tools" | read from source (2026-11-29), `c8d00e2` |
+| `main` `LLM-USAGE.md`: "Only humans can legally certify the Developer Certificate of Origin." and "AI agents MUST NOT add Signed-off-by tags."; the human submitter reviews all AI-generated materials, ensures licensing compliance and adds "their own Signed-off-by tag". This binds a human sign-off | read from source (2026-11-29), `c8d00e2` |
+| `main` `LLM-USAGE.md`: AI agents must not use API, CLI or web UI automation to create, edit or close issues, comment on merge requests, issues or commits, or open or update merge requests; AI prose goes upstream only if "concise, and fully reviewed and copyedited by a human first" | read from source (2026-11-29), `c8d00e2` |
+| `main` `LLM-USAGE.md`: "The human contributor is solely responsible for all code committed to Weston repositories."; AI-generated code and comments "are treated as human-written code"; "AI suggested it" is not an acceptable justification; AI-assisted code goes through standard peer review. The file does not ban AI-authored code | read from source (2026-11-29), `c8d00e2` |
+| `main` `AGENTS.md`: "Never add a Signed-off-by tag."; no automation on issues, merge requests or commits; no documentation, commit messages, merge-request text or code comments for the human unless asked for a rough draft; "The human submitter is responsible for correctness, licensing, and final submission." | read from source (2026-11-29), `c8d00e2` |
+| The body of `DCO-1.1.txt` at either commit | not read (2026-11-29): only its presence was checked |
 
-To finish: run `git clone --depth 1 --branch 16.0.2 https://gitlab.freedesktop.org/wayland/weston.git`,
-check the four files and search `CONTRIBUTING.md` for `Signed-off-by`, `DCO`, `LLM`
-and `AI`, and record each result as `read from source (date)` or
-`not present at 530ae6c`.
+Reading across the two commits: the AI/LLM rules exist on `main` and are not
+present in the `16.0.2` tree; the tag's own rule is the DCO text above. Whether
+the `main` rules apply to a merge request based on `16.0.2`, and whether the
+DCO as worded covers AI-assisted code: owner decides.
