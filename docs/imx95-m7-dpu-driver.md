@@ -1,7 +1,7 @@
 # Upstream Zephyr DPU driver on the i.MX95 M7: scanout and VSYNC/latch path
 
 Source study for SoW §5.1 / WP3 / M2 (framebuffer scanout and VSYNC/latch
-reporting from Zephyr on the i.MX95 M7). Written 2026-11-28. **No device was
+reporting from Zephyr on the i.MX95 M7). Written 2026-11-28, corrected 2026-11-29. **No device was
 touched and nothing here is a hardware claim.** Every statement is tagged:
 
 - **read from source**: the cited file and line says it.
@@ -11,13 +11,16 @@ touched and nothing here is a hardware claim.** Every statement is tagged:
 
 | What | Pin |
 |---|---|
-| Zephyr `main` | commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (2026-11-27, "tests: benchmark: remove platform_key filter"), https://github.com/zephyrproject-rtos/zephyr/tree/e53873cbd0ef45d63ef9ded1a45d10717e7c71d7 |
-| `hal_nxp` | commit `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650`, the revision `west.yml` pins for `hal_nxp` at the Zephyr commit above (`west.yml:215-216`), https://github.com/zephyrproject-rtos/hal_nxp/tree/1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650 |
+| Zephyr | tag `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` (the pin of `scripts/prepare-zephyr.sh` and `docs/zephyr-workspace.md`), https://github.com/zephyrproject-rtos/zephyr/tree/v4.5.0 |
+| `hal_nxp` | commit `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`, the revision `west.yml` pins for `hal_nxp` at `v4.5.0` (`west.yml:215-216`), https://github.com/zephyrproject-rtos/hal_nxp/tree/a8b437ef366ff9a6f9bee3377dc189c4d2623f5b |
 
-Method: both trees were read from local checkouts whose `HEAD` is exactly the
-two commits above (checked 2026-11-28), so every line number below is exact
-for those commits. The `DISP.H` and `DTSI` numbers were re-counted the same
-way.
+Method: the first version of this note (2026-11-28) read Zephyr `main` commit
+`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` and `hal_nxp` `1a8937f3`. On
+2026-11-29 every statement was re-checked against the two pins in the table
+above, read from a local west workspace whose Zephyr `HEAD` is the `v4.5.0`
+commit and whose `modules/hal/nxp` `HEAD` is the `hal_nxp` commit. All line
+numbers below are for those two commits; see the Corrections section at the end
+for what moved.
 
 **Which HAL directory is built.** `hal_nxp` has two DPU directories under
 `mcux/mcux-sdk-ng/drivers/`: `dpu/` and `dpu_1/`. Zephyr's
@@ -55,22 +58,34 @@ Other files read: `drivers/display/Kconfig.socionext_dpu`,
 - Compatible `socionext,dpu`; driver is `DRV`, Kconfig `DISPLAY_SOCIONEXT_DPU`,
   default `y` when a node is enabled (`Kconfig.socionext_dpu:4-9`). Binding
   says "socionext DPU display controller for DSI panels", requires `reg` and
-  `interrupts` and includes `lcd-controller.yaml` (`socionext,dpu.yaml:4-15`).
+  `interrupts` and includes `base.yaml` and `lcd-controller.yaml`
+  (`socionext,dpu.yaml:4-15`). The compatible is listed as new in the Zephyr
+  4.5 release notes (`doc/releases/release-notes-4.5.rst:1895`).
 - It is a thin wrapper over the NXP MCUX DPU HAL (`#include <fsl_dpu.h>`,
   `DRV:14`); every register access is a HAL call. The driver itself contains no
   register offsets.
-- Copyright header is 2026 NXP (`DRV:2`): the driver is new and has no
-  history of use that this study can see.
-- DTSI node: `dpu: dpu@4b400000` (`DTSI:1093`), `reg = <0x4b400000 0x1000>`
-  (`:1095`), `height = <0>`, `width = <0>`, `interrupts = <215 0>` (`:1098`),
+- Copyright header is 2026 NXP (`DRV:2`): the driver is new at `v4.5.0` and has
+  no history of use that this study can see.
+- DTSI node: `dpu: dpu@4b400000` (`DTSI:1054`), `reg = <0x4b400000 0x1000>`
+  (`:1058`), `height = <0>`, `width = <0>` (`:1056-1057`), `interrupts = <215 0>`
+  (`:1059`),
   `status = "disabled"`. `width`/`height` are zero: a board must override them
   and add a `display-timings` child (`DRV:365-370` read `display-timings`).
-- The only board that mentions it is `imx95_evk_mimx9596_m7.dts`, which only
-  creates the labels `zephyr_dpu`, `zephyr_mipi_dsi`, `display_i2c`
+- The only board file that mentions it is `imx95_evk_mimx9596_m7.dts`, which
+  only creates the labels `zephyr_dpu`, `zephyr_mipi_dsi`, `display_i2c`
   (`:302-306`); no board sets `status = "okay"` on the DPU, DSI or display
-  irqsteer. No `samples/drivers/display/boards/` overlay for i.MX95 exists.
-  A search of `tests/` and `doc/` was not done, so "no test enables it" is
-  **not established**.
+  irqsteer. The one thing in the tree that does enable the DPU is the shield
+  `boards/shields/nxp_mx9_dsi_oled/nxp_mx9_dsi_oled.overlay`: it sets the DPU to
+  1080x2340, `PANEL_PIXEL_FORMAT_ARGB_8888`, `display-timings` with
+  `clock-frequency = <148444444>`, `status = "okay"` (`:19-39`), sets
+  `zephyr,display = &dpu` (`:11`), and enables `mipi_dsi` with an RM692C9 DSI
+  panel (`:41-58`). It does **not** enable `disp_irqsteer` or any of its
+  masters. A grep of `boards`, `samples`, `tests`, `dts`, `doc`, `snippets` for
+  `socionext,dpu`, `&dpu` and `DISPLAY_SOCIONEXT_DPU` (2026-11-29) found only
+  that shield, the two SoC dtsi (`nxp_imx95_m7.dtsi`, `nxp_imx952_m7.dtsi`),
+  the board labels and the release note. No `samples/drivers/display/boards/`
+  overlay for i.MX95 exists. The shield targets a DSI OLED panel, not the
+  Verdin's LVDS panel.
 - No i.MX LDB/LVDS driver or binding was found by file name in
   `drivers/display/`, `drivers/mipi_dsi/`, `dts/bindings/display/`,
   `dts/bindings/mipi-dsi/`. The only display output path wired to the DPU is
@@ -90,8 +105,9 @@ Other files read: `drivers/display/Kconfig.socionext_dpu`,
    - `DPU_Init` (`HAL.c:1074-1095`) makes **no clock call**. For MDR5 it only
      ORs `DOMAINMASK_ENABLE` into the Store9, ExtDst0/4/1/5 domain-mask
      registers (`HAL.c:1089-1093`). Its comment says the related root clocks
-     "were enabled in dpu_board.c" (`HAL.c:1076-1077`), a file I did not
-     look for. The only clock-related code in `HAL.c` is an empty
+     "were enabled in dpu_board.c" (`HAL.c:1076-1077`), a file that a search of the Zephyr and
+     `hal_nxp` checkouts at the two pins (2026-11-29, `find -name 'dpu_board*'`)
+     does not find. The only clock-related code in `HAL.c` is an empty
      `#if !FSL_SDK_DISABLE_DRIVER_CLOCK_CONTROL` block (`HAL.c:983-985`).
    - `DPU_PreparePathConfig` (`HAL.c:1139-1175`) disables shadow loading on
      the pipelines Store9, ExtDst0/1/4/5 (`:1141-1149`), sets every listed
@@ -225,7 +241,7 @@ except that `display_write` has returned.
 
 ### What the driver does (read from source)
 
-- One IRQ, from DT `interrupts = <215 0>` (`DTSI:1098`, `DRV:350-352`;
+- One IRQ, from DT `interrupts = <215 0>` (`DTSI:1059`, `DRV:350-352`;
   priority from DT).
 - `dpu_isr` reads pending flags of interrupt **group 0**, clears them, and
   gives the semaphore if `kDPU_Group0ExtDst0ShadowLoadInterrupt` is set
@@ -256,12 +272,14 @@ except that `display_write` has returned.
   a latent bug (a leftover from a different board) that would leave the ISR
   never seeing a flag and the first `display_write` blocked forever. It must
   be settled on hardware or with the reference manual, not from these files.
-- The DT IRQ 215 is `&nvic 215`, which `DTSI` lists as
-  `disp_irqsteer_master1` (`DTSI:1042`); that irqsteer (`:1022`) and its
-  masters and `mipi_dsi` (`:1010`) are `status = "disabled"`.
+- The DT IRQ 215 is `&nvic 215` (the `dpu` node has no `interrupt-parent`),
+  which `DTSI` lists as the parent line of `disp_irqsteer_master1`
+  (`DTSI:1003-1011`); that irqsteer (`:983`), its masters and `mipi_dsi`
+  (`:1063`) are `status = "disabled"` in the dtsi, and the shield of section 1
+  does not enable the irqsteer.
   **Inferred:** the DPU IRQ is only delivered if a board enables the display
   irqsteer and the steer channel is routed; the driver does not do that.
-- The `disp_irqsteer` node carries `power-domains = <&disp_mix>` (`DTSI:1027`)
+- The `disp_irqsteer` node carries `power-domains = <&disp_mix>` (`DTSI:990`)
   and `disp_mix` is an SCMI power-domain, `reg = <0xd>` (`DTSI:120`).
 
 ### Interrupt flags that exist for the i.MX95 (read from source)
@@ -296,47 +314,48 @@ FrameGen Int0-3 on a given line needs a direct register write or a HAL patch
 The brief said the display API has no vblank callback. At this commit that is
 only half right:
 
-- `struct display_capabilities.supported_events` (DISP.H:394) and
+- `struct display_capabilities.supported_events` (DISP.H:365) and
   `enum display_event` with `DISPLAY_EVENT_LINE_INT`, `DISPLAY_EVENT_VSYNC`,
-  `DISPLAY_EVENT_FRAME_DONE`, `DISPLAY_EVENT_FIFO_UNDERFLOW` (`:461-469`);
-  `struct display_event_data` carries a `timestamp`, a line, and a
-  `buffer_id` (`:444-456`); callback type `display_event_cb_t` (`:497`),
-  `display_register_event_cb()`/`display_unregister_event_cb()`
-  (`:1023-1071`) which return `-ENOSYS` when `supported_events` is 0 and
+  `DISPLAY_EVENT_FRAME_DONE`, `DISPLAY_EVENT_FIFO_UNDERFLOW` (`:402-413`);
+  `struct display_event_data` carries a `timestamp` and a union `info` holding
+  `line` or `buffer_id` (`:387-400`); callback type `display_event_cb_t`
+  (`:440`), `display_register_event_cb()` (`:890-913`) and
+  `display_unregister_event_cb()` (`:926-939`). The register wrapper returns
+  `-ENOSYS` when the driver op is missing or `supported_events` is 0 and
   `-EINVAL` for an unsupported mask; driver ops `register_event_cb`,
-  `unregister_event_cb` (`:675-679`).
+  `unregister_event_cb` (`:596-600`).
 - The word "vblank" does not occur in the header. There is no
   `set_framebuffer`/page-flip call; a flip is `display_write`.
 - The DPU driver implements none of it: `dpu_api` has only
   `set_pixel_format`, `write`, `get_capabilities`, `get_framebuffer`
   (`DRV:332-337`); `dpu_get_capabilities` does not set `supported_events`
   (`DRV:139-150`), and `display_get_capabilities` zeroes the struct first
-  (DISP.H:891). Applications therefore see **no** VSYNC or frame-done
+  (DISP.H:812). Applications therefore see **no** VSYNC or frame-done
   event from this driver; the only completion signal is `display_write`
   returning after the shadow-load interrupt.
 
 ## 6. Clocks, power domains, resets (read from source)
 
 - The DPU node has **no** `clocks`, `power-domains`, `resets` or
-  `pinctrl` properties (`DTSI:1093-1100`), and the driver calls no
+  `pinctrl` properties (`DTSI:1054-1061`), and the driver calls no
   clock-control, power-domain or reset API (`DRV` has no such include beyond
   `gpio.h`, which it does not use).
 - The HAL does **not** enable any clock either: `DPU_Init` only sets domain
   masks (section 2 step 3, `HAL.c:1074-1095`) and `HAL.c` has no
   `CLOCK_EnableClock` call. So in this driver **no software enables the DPU
-  or pixel clocks**; `HAL.c:1076-1077` says that is done in a board file this
-  study did not find (**not established** whether anything in Zephyr does it).
+  or pixel clocks**; `HAL.c:1076-1077` says that is done in a board file that
+  does not exist in either checkout (**not established** whether anything in Zephyr does it).
 - No code in `DRV` or `DSI` programs the display **pixel clock** or a
   display PLL. **Inferred:** the pixel clock has to be set up by something
   else (SM defaults, a board init, or the application), and no upstream
   Zephyr sample demonstrates it.
 - SCMI services the M7 DTS declares (`DTSI:73-114`): SCMI over MU5
-  (`mu5`, `DTSI:894-896`), shared memory at `0x44611000` (`:69`), protocols
+  (`mu5`, `DTSI:869`), shared memory at `0x44611000` (`:67`), protocols
   power (0x11), system (0x12), clock (0x14), pinctrl (0x19), and NXP CPU
   (0x82). Power domains: `disp_mix` (0xd) and `netc_mix` (0x12).
-- `mipi_dsi` (`DTSI:1010-1020`) uses `clocks = <&scmi_clk 0>` (`:1017`),
+- `mipi_dsi` (`DTSI:1063-1073`) uses `clocks = <&scmi_clk 0>` (`:1071`),
   `nxp,dc = <&dpu>` and `interrupt-parent = <&disp_irqsteer_master0>`
-  (`:1015`), interrupt 48. `DSI` uses the clock only for
+  (`:1069`), interrupt 48 (`:1070`). `DSI` uses the clock only for
   `clock_control_set_rate` of the PHY configuration clock (`DSI:224-233`),
   and under `CONFIG_SOC_MIMX9596_M7` writes directly to
   `CAMERA__DSI_OR_CSI_PHY_CSR`, `CAMERA__DSI_MASTER_CSR` and
@@ -429,7 +448,9 @@ All **inferred** from the code, except where cited:
   (`display_write` with a panel-sized, 32-byte-aligned buffer) only after
   board-level pieces the driver does not provide: DT overrides for
   `width/height/display-timings/pixel-format`, enabling `dpu`, display
-  irqsteer, `mipi_dsi` (or an out-of-tree LVDS path), an M7-reachable
+  irqsteer, `mipi_dsi` (the `nxp_mx9_dsi_oled` shield of section 1 is the only
+  upstream example of the DPU and DSI enabled, with a DSI OLED panel and no
+  irqsteer; or an out-of-tree LVDS path), an M7-reachable
   framebuffer region, a pixel clock source, enabling the DPU clocks (the HAL
   does not), and SM permission for all of them.
 - Latch timing can be measured from the ExtDst0 shadow-load IRQ with a
@@ -438,3 +459,43 @@ All **inferred** from the code, except where cited:
   extra interrupt sources in section 8(a)3.
 - Do not claim parity with the i.MX95 Linux DPU path or with other SoCs from
   this study; no register behaviour here was confirmed.
+
+## Corrections (2026-11-29)
+
+The 2026-11-28 version read Zephyr `main` `e53873cb` and `hal_nxp` `1a8937f3`,
+not the pin of this repository. This revision re-checks every driver fact
+against `v4.5.0` (`41d10b59`) and `hal_nxp` `a8b437ef` (pins at the top; read
+from source, 2026-11-29). No device was touched; nothing here is measured.
+
+- **Pins.** Source table now names the repository's tag and commits, with URLs
+  that carry a commit or tag. The earlier `main` commit is only mentioned as
+  history.
+- **Unchanged and re-verified.** All `DRV` line numbers, the Kconfig and
+  binding text, all `HAL.c`/`HAL.h` line numbers and enum bits, the MDR5 feature
+  switches, `DISPLAY_SEERIS_BASE`, the `drivers.cmake:116` selection of
+  `dpu_1`, the `APP_DPU_DC` (`0x4B780000`) discrepancy and the `DSI` line
+  ranges are identical at the new pins.
+- **DTSI line numbers moved** (the file is shorter at `v4.5.0`): `dpu` 1093 to
+  1054, `reg` 1095 to 1058, `interrupts` 1098 to 1059, `disp_irqsteer` 1022 to
+  983 (`power-domains` 1027 to 990), `disp_irqsteer_master1` 1042 to 1003,
+  `mipi_dsi` 1010 to 1063 (`clocks` 1017 to 1071, `interrupt-parent` 1015 to
+  1069), `mu5` 894 to 869, shared memory 69 to 67. Node contents are as before.
+- **`display.h` line numbers and shape corrected:** `supported_events` 394 to
+  365, `enum display_event` 461-469 to 402-413, `display_event_cb_t` 497 to 440,
+  register/unregister wrappers 1023-1071 to 890-939, driver ops 675-679 to
+  596-600, capabilities zeroing 891 to 812. `display_event_data` holds
+  `timestamp` plus a union `info` (`line` or `buffer_id`), not three fields.
+  The register wrapper returns `-ENOSYS` for a missing op or an empty
+  `supported_events` and `-EINVAL` for a bad mask; the earlier text lumped the
+  op case in less precisely.
+- **"No board enables the DPU" was wrong.** The shield `nxp_mx9_dsi_oled` enables
+  the DPU and the DSI host with a DSI OLED panel (section 1). It still leaves
+  `disp_irqsteer` disabled. The "no test enables it" caveat is replaced by the
+  grep result recorded in section 1.
+- **`dpu_board.c`** is no longer "not looked for": no such file exists in either
+  checkout.
+- **Release note.** Added that `socionext,dpu` is new in Zephyr 4.5.
+- **Binding.** It includes `base.yaml` as well as `lcd-controller.yaml`.
+- **Not carried from another SoC.** Nothing in this doc was taken from another
+  SoC or board; the i.MX952 dtsi also uses the driver but was only used to
+  confirm that the compatible exists there, and no i.MX952 statement is made.
