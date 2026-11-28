@@ -54,3 +54,35 @@ the header text alone.
 `scripts/check-trace-log.test.sh` covers each rule, the exit codes and the
 warning. Its fixtures in `scripts/testdata/check-trace-log/` are synthetic,
 not board data.
+
+## Mixed logs and what is not checked
+
+A board log may mix harness output (`harness`, `session`, `commit step=...`,
+`VERDICT ...`) with `CETRACE` lines. Only two kinds of line are read: lines
+starting with `CETRACE`, and comment lines starting with `#`. All other lines
+are skipped.
+
+The script does not check event types or counts. It does not read `ev=`, so an
+unknown event name (such as `ev=frobnicate`) passes. It does not count
+`commit`, `latched`, `released` or `dropped`. For the counts, see
+[`trace-to-metrics-README.md`](trace-to-metrics-README.md) (`commit`, `latched`,
+`dropped`, `latch_timeout`) and the format rules in
+[`docs/trace-format.md`](../docs/trace-format.md).
+
+## Example
+
+The sample logs in `scripts/testdata/trace-samples/` are synthetic and have no
+`# date:` line, so the script rejects them as they are:
+
+    $ sh scripts/check-trace-log.sh scripts/testdata/trace-samples/hold.log
+    fail scripts/testdata/trace-samples/hold.log:1: no "# date: YYYY-MM-DD" comment line
+
+With two comment lines added at the top of a copy of `hold.log`
+(`# date: 2026-01-01` and `# host run, not a hardware result`), the same
+`CETRACE` and harness lines pass:
+
+    $ sh scripts/check-trace-log.sh hold-dated.log
+    ok
+
+A `v=2` line, as in `bad-unknown-version.log`, fails with `unsupported or
+missing version "2" (supported: v=1)` once a date line is present.
