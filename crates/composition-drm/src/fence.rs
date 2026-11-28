@@ -41,6 +41,30 @@
 //!   ...) go through the backend's usual mapping, so a lost device is still
 //!   `DeviceLost`. No [`BackendError`] variant is added for fences.
 //!
+//! # Readiness tokens
+//!
+//! The core's readiness token (`composition_core::ReadyToken`) lets a
+//! caller commit a frame before the buffer's content is complete. For a
+//! `sync_file`, [`DrmBackend::import_fence`] returns the token. The
+//! backend then implements the core's hooks: `waits_for_readiness` is true
+//! when some plane lists `IN_FENCE_FD`; `set_readiness` attaches a
+//! duplicate of the token's fence to the buffer, so that the next check and
+//! commit set `IN_FENCE_FD` on the plane the buffer lands on and the kernel
+//! waits; `clear_readiness` and `readiness_failed` close what was kept.
+//! An unknown token, or a fenced buffer on a plane without `IN_FENCE_FD`,
+//! is [`BackendError::Rejected`]. Fence errors map as listed above. The
+//! token's own descriptor is kept until `clear_readiness`,
+//! `readiness_failed` or removal of the buffer, so that a commit that
+//! fails or a later commit before the latch can be fenced again.
+//!
+//! **`latch_timeout` caveat (§3.2).** The kernel holds the flip until the
+//! fence signals. A fence that never signals therefore delays the page-flip
+//! event past the backend's `latch_timeout`, which logs the commit as
+//! overdue ([`DrmFailure`]) although the driver is fine; the backend still
+//! never reports `Latched` before the flip happened, as the core requires.
+//! Set the engine's readiness timeout (`Engine::set_readiness_timeout`) so
+//! that a fence nobody signals is failed by the engine instead.
+//!
 //! # `OUT_FENCE_PTR` is discovered but never requested
 //!
 //! `OUT_FENCE_PTR` takes the address of an `s32` in the caller's memory,
@@ -63,7 +87,7 @@
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 
-use composition_core::{BackendError, BufferId, Frame, OutputId, Plan, PlaneId};
+use composition_core::{BackendError, BufferId, Frame, OutputId, Plan, PlaneId, ReadyToken};
 use drm::control::atomic::AtomicModeReq;
 use drm::control::{property, AtomicCommitFlags, Device as ControlDevice, RawResourceHandle};
 
@@ -161,6 +185,17 @@ pub struct FenceTable {
     planes: Vec<(PlaneId, Option<u32>)>,
     outputs: Vec<(OutputId, Option<u32>)>,
     acquire: Vec<(BufferId, OwnedFd)>,
+    tokens: Vec<Token>,
+    next_token: u64,
+}
+
+/// A `sync_file` imported as a readiness token, and the buffers the engine
+/// bound it to.
+#[derive(Debug)]
+struct Token {
+    token: ReadyToken,
+    fence: OwnedFd,
+    buffers: Vec<BufferId>,
 }
 
 impl FenceTable {
@@ -232,6 +267,80 @@ impl FenceTable {
             .iter()
             .find(|(b, _)| *b == buffer)
             .map(|(_, fd)| fd.as_fd())
+    }
+
+    /// Whether any plane lists `IN_FENCE_FD`: the backend can then wait
+    /// for readiness tokens (the core's `waits_for_readiness`). Whether the
+    /// plane a fenced buffer lands on has it is decided per frame by
+    /// [`FenceTable::in_fences`].
+    pub fn waits_for_readiness(&self) -> bool {
+        self.planes.iter().any(|(_, id)| id.is_some())
+    }
+
+    /// Takes `fence` as a readiness token. The token is opaque to the
+    /// core; here it is a counter, not the descriptor number.
+    pub fn import_fence(&mut self, fence: OwnedFd) -> ReadyToken {
+        self.next_token += 1;
+        let token = ReadyToken(self.next_token);
+        self.tokens.push(Token {
+            token,
+            fence,
+            buffers: Vec::new(),
+        });
+        token
+    }
+
+    /// Whether `token` was imported and not yet cleared or failed.
+    pub fn knows_token(&self, token: ReadyToken) -> bool {
+        self.tokens.iter().any(|t| t.token == token)
+    }
+
+    /// Core hook `set_readiness`: attaches a duplicate of the token's fence
+    /// to `buffer` as its acquire fence, replacing any other. An unknown
+    /// token is [`BackendError::Rejected`]; a failed duplication is
+    /// [`BackendError::Platform`].
+    pub fn set_readiness(
+        &mut self,
+        buffer: BufferId,
+        token: ReadyToken,
+    ) -> Result<(), BackendError> {
+        let entry = self
+            .tokens
+            .iter_mut()
+            .find(|t| t.token == token)
+            .ok_or(BackendError::Rejected)?;
+        let duplicate = entry
+            .fence
+            .try_clone()
+            .map_err(|error| BackendError::Platform(error.raw_os_error().unwrap_or(0)))?;
+        if !entry.buffers.contains(&buffer) {
+            entry.buffers.push(buffer);
+        }
+        self.set_acquire_fence(buffer, duplicate);
+        Ok(())
+    }
+
+    /// Core hook `clear_readiness`: forgets the fence of `buffer` and the
+    /// tokens bound to it.
+    pub fn clear_readiness(&mut self, buffer: BufferId) {
+        self.clear_acquire_fence(buffer);
+        self.tokens.retain_mut(|t| {
+            let had = t.buffers.contains(&buffer);
+            t.buffers.retain(|b| *b != buffer);
+            !(had && t.buffers.is_empty())
+        });
+    }
+
+    /// Core hook `readiness_failed`: closes the token and the fences it
+    /// gave to buffers.
+    pub fn readiness_failed(&mut self, token: ReadyToken) {
+        let Some(index) = self.tokens.iter().position(|t| t.token == token) else {
+            return;
+        };
+        let entry = self.tokens.swap_remove(index);
+        for buffer in entry.buffers {
+            self.clear_acquire_fence(buffer);
+        }
     }
 
     /// The `IN_FENCE_FD` values for a planned frame.
@@ -344,6 +453,13 @@ impl DrmBackend {
         }
         self.fences.set_acquire_fence(buffer, fence);
         Ok(())
+    }
+
+    /// Takes a `sync_file` as a readiness token for the core's
+    /// `Engine::finish_write_pending`. Nothing is checked about the
+    /// descriptor until the kernel sees it.
+    pub fn import_fence(&mut self, fence: OwnedFd) -> ReadyToken {
+        self.fences.import_fence(fence)
     }
 
     /// Detaches the acquire fence of `buffer` and gives it back.

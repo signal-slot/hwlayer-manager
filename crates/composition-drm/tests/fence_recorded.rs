@@ -487,3 +487,325 @@ fn replacing_and_clearing_a_fence() {
     assert!(table.clear_acquire_fence(OVERLAY).is_none());
     assert!(table.acquire_fence(OVERLAY).is_none());
 }
+
+// ---------------------------------------------------------------------
+// Engine-level: core readiness tokens backed by acquire fences.
+//
+// `DrmBackend` needs a device, so `Model` stands in for it on the host: it
+// implements the core's backend hooks by delegating to the same
+// `FenceTable` methods the backend delegates to, and builds the fence part
+// of a request with `FenceTable::in_fences` as `check` and `commit` do. The
+// kernel is modelled by `vsync`: a commit that carried an in-fence latches
+// only after `signal`. Host results only; vkms covers the real ioctls
+// (`tests/vkms_fence.rs`).
+
+use composition_core::{
+    BackendEvent, BufferState, DisplayBackend, DisplayEvent, Engine, Error, PresentError,
+    ReadinessState, ReadyToken, SubmissionId,
+};
+
+struct Model {
+    caps: Capabilities,
+    table: FenceTable,
+    pending: Option<(SubmissionId, bool)>,
+    signalled: bool,
+    events: Vec<BackendEvent>,
+    /// `IN_FENCE_FD` properties of each commit: (plane, property id).
+    commits: Vec<Vec<(u32, u32)>>,
+    set_calls: usize,
+    clear_calls: usize,
+}
+
+impl Model {
+    fn new(caps: Capabilities, table: FenceTable) -> Self {
+        Self {
+            caps,
+            table,
+            pending: None,
+            signalled: false,
+            events: Vec::new(),
+            commits: Vec::new(),
+            set_calls: 0,
+            clear_calls: 0,
+        }
+    }
+
+    /// The fence the kernel waits on signals.
+    fn signal(&mut self) {
+        self.signalled = true;
+    }
+
+    /// A vertical blank: latches the pending commit unless it still waits.
+    fn vsync(&mut self) {
+        if let Some((submission, fenced)) = self.pending {
+            if !fenced || self.signalled {
+                self.pending = None;
+                self.events.push(BackendEvent::Latched {
+                    output: self.caps.outputs[0].id,
+                    submission,
+                });
+            }
+        }
+    }
+}
+
+impl DisplayBackend for Model {
+    fn capabilities(&mut self, caps: &mut Capabilities) {
+        *caps = self.caps;
+    }
+
+    fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
+        self.table.in_fences(frame, plan, Purpose::Check).map(drop)
+    }
+
+    fn commit(
+        &mut self,
+        submission: SubmissionId,
+        frame: &Frame<'_>,
+        plan: &Plan,
+    ) -> Result<(), BackendError> {
+        let fences = self.table.in_fences(frame, plan, Purpose::Commit)?;
+        self.commits.push(
+            fences
+                .properties()
+                .iter()
+                .map(|p| (p.object, p.property))
+                .collect(),
+        );
+        self.pending = Some((submission, !fences.is_empty()));
+        self.signalled = false;
+        self.table.committed(&fences);
+        Ok(())
+    }
+
+    fn poll_event(&mut self) -> Option<BackendEvent> {
+        (!self.events.is_empty()).then(|| self.events.remove(0))
+    }
+
+    fn waits_for_readiness(&self) -> bool {
+        self.table.waits_for_readiness()
+    }
+
+    fn set_readiness(&mut self, buffer: BufferId, token: ReadyToken) -> Result<(), BackendError> {
+        self.set_calls += 1;
+        self.table.set_readiness(buffer, token)
+    }
+
+    fn clear_readiness(&mut self, buffer: BufferId) {
+        self.clear_calls += 1;
+        self.table.clear_readiness(buffer);
+    }
+
+    fn readiness_failed(&mut self, token: ReadyToken) {
+        self.table.readiness_failed(token);
+    }
+}
+
+fn engine(soc: &Soc, table: FenceTable) -> Engine<Model> {
+    let caps = caps(soc);
+    let size = caps.outputs[0].size;
+    let mut engine = Engine::new(Model::new(caps, table));
+    let info = |size, format| BufferInfo {
+        size,
+        format,
+        modifier: Modifier::LINEAR,
+    };
+    engine
+        .register_buffer(BACKGROUND, info(size, PixelFormat::XRGB8888))
+        .unwrap();
+    engine
+        .register_buffer(OVERLAY, info(Size::new(128, 128), PixelFormat::ARGB8888))
+        .unwrap();
+    engine
+}
+
+fn present(engine: &mut Engine<Model>) -> Result<SubmissionId, Error> {
+    let layers = layers(engine.capabilities().outputs[0].size);
+    let output = engine.capabilities().outputs[0].id;
+    engine.present(&Frame {
+        output,
+        layers: &layers,
+    })
+}
+
+fn drain(engine: &mut Engine<Model>) -> Vec<DisplayEvent> {
+    let mut events = Vec::new();
+    while let Some(event) = engine.poll_event().unwrap() {
+        events.push(event);
+    }
+    events
+}
+
+#[test]
+fn engine_commits_a_pending_buffer_with_in_fence_fd_and_latches_after_the_signal() {
+    for soc in &SOCS {
+        let mut engine = engine(soc, table(&parse_props(soc.props)));
+        assert!(engine.backend().waits_for_readiness(), "{}", soc.name);
+        engine.finish_write(BACKGROUND).unwrap();
+        let token = engine.backend_mut().table.import_fence(stand_in());
+        engine.finish_write_pending(OVERLAY, token).unwrap();
+        assert_eq!(engine.buffer_state(OVERLAY), Some(BufferState::Ready));
+        assert_eq!(
+            engine.readiness(OVERLAY),
+            Some(ReadinessState::Pending(token))
+        );
+
+        let submission = present(&mut engine).expect(soc.name);
+        let model = engine.backend();
+        assert!(model.set_calls >= 2, "before the check and the commit");
+        assert_eq!(model.commits.len(), 1);
+        assert_eq!(model.commits[0].len(), 1, "{}", soc.name);
+        assert_eq!(model.commits[0][0].1, 18, "IN_FENCE_FD");
+
+        // The kernel holds the flip: nothing latches, nothing is reported.
+        engine.backend_mut().vsync();
+        assert!(drain(&mut engine).is_empty(), "{}", soc.name);
+
+        // The producer's fence signals: the engine clears the wait, and the
+        // flip happens.
+        engine.backend_mut().signal();
+        assert_eq!(engine.readiness_signalled(token), 1);
+        assert_eq!(engine.backend().clear_calls, 1);
+        assert!(!engine.backend().table.knows_token(token));
+        assert!(engine.backend().table.acquire_fence(OVERLAY).is_none());
+        engine.backend_mut().vsync();
+        let output = engine.capabilities().outputs[0].id;
+        assert!(drain(&mut engine).contains(&DisplayEvent::Presented { output, submission }));
+        assert_eq!(engine.readiness(OVERLAY), None);
+    }
+}
+
+#[test]
+fn engine_refuses_a_pending_buffer_where_no_plane_lists_in_fence_fd() {
+    for soc in &SOCS {
+        let mut stripped = table(&parse_props(soc.props));
+        for (id, _) in &parse_props(soc.props).planes {
+            stripped.set_plane(PlaneId(*id), None);
+        }
+        let mut engine = engine(soc, stripped);
+        assert!(!engine.backend().waits_for_readiness(), "{}", soc.name);
+        engine.finish_write(BACKGROUND).unwrap();
+        let token = engine.backend_mut().table.import_fence(stand_in());
+        engine.finish_write_pending(OVERLAY, token).unwrap();
+        assert_eq!(
+            present(&mut engine),
+            Err(Error::Present(PresentError::BufferNotReady(OVERLAY))),
+            "{}",
+            soc.name
+        );
+        let model = engine.backend();
+        assert_eq!((model.set_calls, model.commits.len()), (0, 0));
+    }
+}
+
+#[test]
+fn engine_never_commits_a_fence_on_a_plane_without_in_fence_fd() {
+    for soc in &SOCS {
+        let caps = caps(soc);
+        let layers = layers(caps.outputs[0].size);
+        let overlay_plane = plane_of(&planned(&caps, &layers), 1);
+        let mut edited = table(&parse_props(soc.props));
+        edited.set_plane(overlay_plane, None);
+        let mut engine = engine(soc, edited);
+        assert!(engine.backend().waits_for_readiness());
+        engine.finish_write(BACKGROUND).unwrap();
+        let token = engine.backend_mut().table.import_fence(stand_in());
+        engine.finish_write_pending(OVERLAY, token).unwrap();
+        // Either refused, or planned onto a plane that has the property.
+        if present(&mut engine).is_ok() {
+            let commit = &engine.backend().commits[0];
+            assert_eq!(commit.len(), 1, "{}", soc.name);
+            assert_ne!(commit[0].0, overlay_plane.0, "{}", soc.name);
+        } else {
+            assert!(engine.backend().commits.is_empty());
+        }
+    }
+}
+
+#[test]
+fn an_unknown_token_is_rejected_by_the_backend_and_the_frame_is_refused() {
+    for soc in &SOCS {
+        let mut engine = engine(soc, table(&parse_props(soc.props)));
+        let unknown = ReadyToken(4242);
+        assert_eq!(
+            engine.backend_mut().set_readiness(OVERLAY, unknown),
+            Err(BackendError::Rejected)
+        );
+        engine.finish_write(BACKGROUND).unwrap();
+        engine.finish_write_pending(OVERLAY, unknown).unwrap();
+        assert!(present(&mut engine).is_err(), "{}", soc.name);
+        assert!(engine.backend().commits.is_empty());
+    }
+}
+
+#[test]
+fn a_failed_token_drops_the_submission_and_closes_the_fence() {
+    for soc in &SOCS {
+        let mut engine = engine(soc, table(&parse_props(soc.props)));
+        engine.finish_write(BACKGROUND).unwrap();
+        let token = engine.backend_mut().table.import_fence(stand_in());
+        engine.finish_write_pending(OVERLAY, token).unwrap();
+        let submission = present(&mut engine).expect(soc.name);
+        assert_eq!(engine.readiness_failed(token), Ok(1));
+        assert!(!engine.backend().table.knows_token(token));
+        assert!(engine.backend().table.acquire_fence(OVERLAY).is_none());
+        let events = drain(&mut engine);
+        let output = engine.capabilities().outputs[0].id;
+        assert!(
+            events.contains(&DisplayEvent::Dropped { output, submission }),
+            "{}: {events:?}",
+            soc.name
+        );
+        // Not shown again until written again.
+        assert_eq!(
+            engine.readiness(OVERLAY),
+            Some(ReadinessState::Failed(token))
+        );
+        assert_eq!(
+            present(&mut engine),
+            Err(Error::Present(PresentError::BufferNotReady(OVERLAY)))
+        );
+    }
+}
+
+#[test]
+fn engine_frames_without_tokens_are_unchanged() {
+    for soc in &SOCS {
+        let mut engine = engine(soc, table(&parse_props(soc.props)));
+        // Not ready until finished, with or without fences in the topology.
+        assert!(matches!(
+            present(&mut engine),
+            Err(Error::Present(PresentError::BufferNotReady(_)))
+        ));
+        engine.finish_write(BACKGROUND).unwrap();
+        engine.finish_write(OVERLAY).unwrap();
+        let submission = present(&mut engine).expect(soc.name);
+        let model = engine.backend();
+        assert_eq!(model.set_calls, 0, "{}", soc.name);
+        assert_eq!(model.commits, [Vec::new()], "no fence properties");
+        engine.backend_mut().vsync();
+        let output = engine.capabilities().outputs[0].id;
+        assert_eq!(
+            drain(&mut engine),
+            [DisplayEvent::Presented { output, submission }]
+        );
+    }
+}
+
+#[test]
+fn clearing_one_buffer_keeps_other_tokens() {
+    let mut table = FenceTable::new();
+    let first = table.import_fence(stand_in());
+    let second = table.import_fence(stand_in());
+    assert_ne!(first, second);
+    table.set_readiness(BACKGROUND, first).unwrap();
+    table.set_readiness(OVERLAY, second).unwrap();
+    table.clear_readiness(BACKGROUND);
+    assert!(!table.knows_token(first));
+    assert!(table.knows_token(second));
+    assert!(table.acquire_fence(OVERLAY).is_some());
+    // Re-binding after a commit consumed the buffer's fence works.
+    table.clear_acquire_fence(OVERLAY);
+    table.set_readiness(OVERLAY, second).unwrap();
+    assert!(table.acquire_fence(OVERLAY).is_some());
+}

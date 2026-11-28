@@ -41,7 +41,7 @@ use composition_core::limits::{MAX_FORMATS, MAX_OUTPUTS, MAX_PLANES};
 use composition_core::{
     Assignment, BackendError, BackendEvent, BlendMode, BufferId, BufferInfo, Capabilities,
     DisplayBackend, FormatModifier, Frame, Modifier, OutputCaps, OutputId, PixelFormat, Plan,
-    PlaneCaps, PlaneId, PlaneKind, ScaleLimits, Size, SubmissionId, Zpos, ALPHA_OPAQUE,
+    PlaneCaps, PlaneId, PlaneKind, ReadyToken, ScaleLimits, Size, SubmissionId, Zpos, ALPHA_OPAQUE,
 };
 use drm::buffer::{DrmFourcc, DrmModifier, PlanarBuffer};
 use drm::control::atomic::AtomicModeReq;
@@ -807,7 +807,7 @@ impl DrmBackend {
             .position(|b| b.id == buffer)
             .ok_or_else(|| missing("buffer"))?;
         let entry = self.buffers.swap_remove(index);
-        self.fences.clear_acquire_fence(buffer);
+        self.fences.clear_readiness(buffer);
         self.card.destroy_framebuffer(entry.framebuffer)?;
         if let Some(dumb) = entry.dumb {
             self.card.destroy_dumb_buffer(dumb)?;
@@ -1399,6 +1399,28 @@ impl DisplayBackend for DrmBackend {
             output.overdue = false;
         }
         Ok(())
+    }
+
+    fn waits_for_readiness(&self) -> bool {
+        self.fences.waits_for_readiness()
+    }
+
+    fn set_readiness(&mut self, buffer: BufferId, token: ReadyToken) -> Result<(), BackendError> {
+        if self.lost {
+            return Err(BackendError::DeviceLost);
+        }
+        if !self.buffers.iter().any(|b| b.id == buffer) {
+            return Err(BackendError::Rejected);
+        }
+        self.fences.set_readiness(buffer, token)
+    }
+
+    fn clear_readiness(&mut self, buffer: BufferId) {
+        self.fences.clear_readiness(buffer);
+    }
+
+    fn readiness_failed(&mut self, token: ReadyToken) {
+        self.fences.readiness_failed(token);
     }
 
     fn poll_event(&mut self) -> Option<BackendEvent> {

@@ -234,6 +234,67 @@ fn a_frame_with_a_signalled_in_fence_is_presented() {
     println!("VERDICT vkms_fence signalled: PASS (modeset and flip with IN_FENCE_FD)");
 }
 
+#[test]
+#[ignore = "needs root and vkms"]
+fn engine_presents_a_buffer_pending_on_an_imported_in_fence() {
+    let vkms = vkms();
+    let mut engine = vkms.engine();
+    assert_in_fence_listed(&engine);
+    assert!(composition_core::DisplayBackend::waits_for_readiness(
+        engine.backend()
+    ));
+    let (out, size) = output(&engine);
+    let first = solid(&mut engine, 1, size, 0xFF00_8000);
+    let second = solid(&mut engine, 2, size, 0xFF80_0000);
+    fn frame_of(out: OutputId, layers: &[Layer; 1]) -> Frame<'_> {
+        Frame {
+            output: out,
+            layers,
+        }
+    }
+
+    // Modeset first, without a fence.
+    let layers = [background(first, size)];
+    let submission = engine.present(&frame_of(out, &layers)).unwrap();
+    wait_presented(&mut engine, submission);
+
+    // An unknown token is refused, not ignored.
+    engine.begin_write(first).unwrap();
+    engine
+        .finish_write_pending(first, composition_core::ReadyToken(4242))
+        .unwrap();
+    let layers = [background(first, size)];
+    assert!(engine.present(&frame_of(out, &layers)).is_err());
+
+    // The second buffer is handed over with a signalled sync_file.
+    let card = engine.backend().card();
+    let fence = match card.create_syncobj(true).and_then(|handle| {
+        let fd = card.syncobj_to_fd(handle, true);
+        let _ = card.destroy_syncobj(handle);
+        fd
+    }) {
+        Ok(fd) => fd,
+        Err(error) => {
+            println!(
+                "VERDICT vkms_fence engine token: PARTIAL no sync_file source (syncobj: {error}); \
+                 only the unknown-token refusal passed"
+            );
+            return;
+        }
+    };
+    engine.begin_write(second).unwrap();
+    let token = engine.backend_mut().import_fence(fence);
+    engine.finish_write_pending(second, token).unwrap();
+    let layers = [background(second, size)];
+    let submission = engine
+        .present(&frame_of(out, &layers))
+        .expect("pending frame");
+    wait_presented(&mut engine, submission);
+    assert_eq!(engine.readiness_signalled(token), 1);
+
+    println!("VERDICT vkms_fence engine token: PASS (pending buffer committed with IN_FENCE_FD)");
+}
+
 /// A signalled `sync_file` from a syncobj on the device.
 fn card_fence(engine: &Engine<DrmBackend>) -> OwnedFd {
     let card = engine.backend().card();
