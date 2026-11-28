@@ -160,6 +160,20 @@ zpos values (inferred from plan lines and `normalized-zpos`). A backend may
 rely on plane order following zpos defaults 0, 1, 2 (observed), but the
 property being writable was not exercised by a commit.
 
+Observed 2026-11-28 (second board run, rows A1-A6 of
+`scripts/board-scenarios.sh` with `--trace` on current main; details in
+[`../stm32mp257-board-scenarios-2026-11-28-trace.md`](../stm32mp257-board-scenarios-2026-11-28-trace.md)):
+A1 to A4 PASS. A5 modeset PASS (1920x1080@60 to 1920x1080@50 and back to
+1920x1080@60; 111 commits, 111 latched, 218 released), and the connector name
+is now `HDMI-A-1`, so the earlier name bug is gone. A6 display-recovery FAIL
+in both loss modes (`--loss master` and `--loss disable`): buffers 5 and 6
+were still `Scanning` after the loss was reported, yet the run recovered
+(`reported=true`, 177 of 177 commits relatched, CRTC active at the end).
+`trace-check` parsed every trace with `failed=0`. Whether A6 is an engine
+defect or a check that is too strict is not decided. No picture was judged
+(KVM capture fails). This is portability evidence and does not count toward
+M1, M2 or M3.
+
 ## 7. Open questions for a board session
 
 The console and reset are away: a session is ssh only and must not reboot,
