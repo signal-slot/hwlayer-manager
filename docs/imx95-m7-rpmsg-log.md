@@ -1,7 +1,10 @@
 # i.MX95 M7: taking the Zephyr log over rpmsg / trace buffer (design note)
 
-Status: design only, written 2026-11-28. No board was accessed for this
-note and no code was written. Nothing here is a hardware result.
+Status: design note, written 2026-11-28; Section 0a added 2026-11-29 to
+match the repository tip. No board was accessed for this note or for that
+update. Nothing here is a hardware result. Statements about scripts and apps
+cite `file:line` at the tip and are **read from source** (repository files,
+read 2026-11-29).
 
 Purpose: a later board run starts a Zephyr image on the i.MX95 Cortex-M7
 through Linux remoteproc (`imx_rproc`) on the Verdin iMX95 (Reference
@@ -21,13 +24,63 @@ Tags used for every finding:
   behaviour that I did **not** read in the 6.6.157-7.8.0 tree. Inferred items
   must be confirmed on the board before they are relied on.
 
+## 0a. What exists in the repository (read from source, 2026-11-29)
+
+- `scripts/imx95-m7-log.sh SECS OUTFILE` (usage at
+  `scripts/imx95-m7-log.sh:6-8`): reads the first `ttyRPMSG*` found under
+  `DEV_ROOT` with `cat` for SECS seconds (`:40-61`), then appends every
+  `remoteproc/*/trace*` file under debugfs, each after a
+  `# remoteproc trace: <dir>/<file>` line (`:63-67`). The output starts with
+  `# date: YYYY-MM-DD` (`:51`). OUTFILE must be under `/tmp` without `..`
+  (`:30-34`). It loads no module and changes no setting (`:12-13`). It only
+  **reads** the tty: it never writes to it.
+- Exit codes of that script (`scripts/imx95-m7-log.sh:18`, `:24`, `:28`,
+  `:31`, `:33`, `:48`): `0` ok, `1` no `ttyRPMSG*` found, `2` usage or refused
+  path. With no tty it stops with `1` **before** reading any trace file, so
+  trace-only runs (Section 2, decision 4) cannot be captured by this script
+  at the tip.
+- `scripts/imx95-m7-rproc.sh --log FILE` (`:14`): runs `cat FILE` in the
+  background from before `start` (`:282-285`) until after `--run-secs`, then
+  prints it with a `log: ` prefix (`:300-303`). FILE is any path the caller
+  names (an rpmsg tty or a file); the script does not look for a tty itself
+  and does not read the remoteproc trace buffer. Exit codes
+  (`scripts/imx95-m7-rproc.sh:18-19`): `0` ok and restored, `1` failure
+  (restore still attempted), `2` usage, `3` refused (core not offline), `4`
+  restore failed. It writes only the remoteproc `firmware` and `state` files
+  and the `firmware_class` `path` parameter (`:21-22`).
+- Apps under `tests/board/`:
+  - `imx95_m7` enables rpmsg/OpenAMP, in the board file
+    `boards/imx95_evk_mimx9596_m7.conf:9-16` (`CONFIG_OPENAMP`,
+    `CONFIG_OPENAMP_RSC_TABLE`, `..._NUM_RPMSG_BUFF=8`,
+    `CONFIG_HWLM_RPMSG=y`), not in `prj.conf` (`prj.conf:3-4` says so). It
+    sets no `CONFIG_RAM_CONSOLE` anywhere under `tests/board/imx95_m7*`, so it
+    produces no `trace0` entry. The endpoint name defaults to `rpmsg-tty`
+    (`Kconfig:18-20`).
+  - `imx95_m7` **needs a host write first**: it answers every message from
+    Linux with the report (`Kconfig:13-16`, `src/main.c:10-12`,
+    `src/main.c:270-276`) and the callback is its only sender
+    (`src/main.c:276-300`). A reader that never writes to `<dev>/ttyRPMSG*`
+    gets no report over rpmsg; the report still goes to the UART
+    (`src/main.c:8-9`).
+  - `imx95_m7_scmi_probe`: no resource table, no rpmsg; UART only
+    (`README.md:154`, overlay comment `boards/imx95_evk_mimx9596_m7.overlay:11`).
+  - `imx95_m7_engine`: `prj.conf` has no rpmsg or OpenAMP option (console
+    UART only, `prj.conf:1-2`). `imx95_m7_scanout`: no rpmsg option in its
+    `prj.conf` or `boards/`.
+- **Not present at the tip**: a helper that writes to and reads from the rpmsg
+  tty (no such file in `scripts/`), and any app option that sends the log
+  unprompted. Until one exists, `imx95-m7-log.sh` against `imx95_m7` yields
+  an empty tty part unless something else writes to the tty first. A hand
+  `echo` to the tty is what the Zephyr sample's README shows (Section 3), not
+  something a repository script does.
+
 ## 0. Sources and what could not be read
 
 | Source | Pin | Used for |
 |---|---|---|
 | Zephyr, `https://github.com/zephyrproject-rtos/zephyr` | commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (tree `VERSION` 4.5.99; `git describe --tags` in the local workspace checkout gives `v4.5.0-5218-ge53873cbd0e`, i.e. 5218 commits after tag `v4.5.0`; read 2026-11-28) | `samples/subsys/ipc/openamp_rsc_table/**`, `subsys/ipc/open-amp/{resource_table.c,resource_table.h,Kconfig}`, `drivers/console/Kconfig`, `subsys/shell/backends/Kconfig.backends`, `boards/nxp/imx95_evk/**` |
 | Repository snapshot `docs/imx95-zephyr/observed-2026-11-27.txt` | this repository, commit `4e7b888` | device-tree and remoteproc state of the Verdin iMX95 |
-| Repository `scripts/imx95-m7-rproc.sh` | this repository, commit `4e7b888` | load, stop and restore procedure |
+| Repository `scripts/imx95-m7-rproc.sh` | this repository, commit `4e7b888` (re-read at the tip, Section 0a) | load, stop and restore procedure |
 
 Not read (no network access from the writing node, 2026-11-28): the Toradex /
 NXP Linux 6.6.157-7.8.0 tree (`drivers/remoteproc/imx_rproc.c`,
@@ -137,10 +190,11 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   board, not a Verdin board. A Verdin M7 board definition is not upstream
   (inferred from the directory listing at the pinned commit: only the EVK is
   present); the overlay and conf would be reused as an application overlay on
-  the EVK board, as in the `m7-app` item.
+  the EVK board; `tests/board/imx95_m7/boards/imx95_evk_mimx9596_m7.{conf,overlay}`
+  does this (Section 0a).
 - Sample `samples/subsys/ipc/openamp_rsc_table` is the remote side of the
   Linux rpmsg client sample and the Linux `rpmsg_tty` driver; its README
-  says so and shows `cat /dev/ttyRPMSG0` and `echo ... >/dev/ttyRPMSG0`.
+  says so and shows `cat <dev>/ttyRPMSG0` and `echo ... ><dev>/ttyRPMSG0`.
   `CONFIG_SHELL_BACKEND_RPMSG` (in `subsys/shell/backends/Kconfig.backends`)
   also puts the Zephyr shell on an rpmsg endpoint.
 - The overlay (read from source):
@@ -175,7 +229,7 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   node (`nxp,rpmsg-lifecycle`) is present (**recorded observation**), which
   suggests NXP's rpmsg stack is built; that is not proof of
   `rpmsg_char`/`rpmsg_tty`. The board run should read `/proc/config.gz`
-  (if present), `lsmod` and `ls /dev/rpmsg* /dev/ttyRPMSG*` read-only
+  (if present), `lsmod` and `ls /dev/rpmsg* <dev>/ttyRPMSG*` read-only
   first. If neither driver exists, rpmsg is out and the trace buffer (needing
   only `imx_rproc` and debugfs) is the log path.
 - `trace0` additionally needs debugfs mounted at `/sys/kernel/debug`
@@ -184,7 +238,7 @@ at `remoteproc0`), so select it by its `name` file, never by number.
 ### Which driver to prefer (inferred)
 
 - **`rpmsg_tty`**: Zephyr's sample announces a `rpmsg-tty` channel and Linux
-  creates `/dev/ttyRPMSGn`; plain `cat` reads the log. Best for a one-way log
+  creates `<dev>/ttyRPMSGn`; plain `cat` reads the log. Best for a one-way log
   plus occasional commands. Requires `CONFIG_RPMSG_TTY`.
 - **`rpmsg_char`** (`/dev/rpmsg_ctrlN`, `/dev/rpmsgN`): needs a small program
   to create endpoints; more flexible, more work. Not recommended for the
@@ -219,18 +273,21 @@ holds the board.
 1. Read-only checks (no writes): note `name`, `state`, `firmware` of the M7
    remoteproc (found by `name`), the value of
    `/sys/module/firmware_class/parameters/path`, whether debugfs is mounted,
-   which of `/dev/rpmsg*`, `/dev/ttyRPMSG*` exist, `/proc/config.gz`
+   which of `/dev/rpmsg*`, `<dev>/ttyRPMSG*` exist, `/proc/config.gz`
    contents for the options in Section 4, and that Weston is active.
 2. Copy the ELF to a new directory under `/tmp` on the board.
 3. Use `scripts/imx95-m7-rproc.sh` (it writes only the remoteproc
    `firmware`, `state` and the `firmware_class` path parameter, and restores
-   them; see its header) to point the firmware search path at the `/tmp`
+   them; header at `scripts/imx95-m7-rproc.sh:21-22`) to point the firmware search path at the `/tmp`
    directory, set the firmware name, and start the core.
 4. Log capture, in this order of preference:
    a. `cat` the debugfs `trace0` file for the M7 remoteproc, repeatedly, with
-      a host-side timestamp per read;
-   b. if `rpmsg_tty` exists: `cat` the new `/dev/ttyRPMSGn` into a file
-      under `/tmp` in the background;
+      a host-side timestamp per read (no script does this at the tip;
+      `imx95-m7-log.sh` reads trace files only after finding a tty, Section 0a);
+   b. if `rpmsg_tty` exists: `scripts/imx95-m7-log.sh` or
+      `imx95-m7-rproc.sh --log` reads the tty into a file under `/tmp`; for
+      `imx95_m7` something must write to the tty first, and no helper does
+      (Section 0a);
    c. M7 UART, if wired, as the cross-check (separate item).
 5. Stop the core through the script; confirm state `offline`.
 
