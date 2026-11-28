@@ -33,17 +33,42 @@ All are upstream Zephyr, repository `zephyrproject-rtos/zephyr`, annotated tag
 | `drivers/timer/cortex_m_systick.c` | SysTick system timer and its cycle getter |
 | `dts/arm/nxp/imx/nxp_imx95_m7.dtsi` | M7 clock, system timer, DPU node, interrupt numbers |
 
-Caveat on the reading: the files were fetched through a page-reading tool that
-returns text without line numbers, and for the driver the quotations were
-checked by the tool, not by a local checkout. Citations below therefore name
-functions and macros, not lines. A pinned local checkout (see
-`scripts/` workspace preparation, when it lands) should re-confirm each quoted
-identifier before the first board run. **Not verified locally.**
+The tag is the pin that `scripts/prepare-zephyr.sh` fetches (`ZEPHYR_TAG=v4.5.0`).
+As corrected on 2026-11-28 (see "Corrections"), the files were re-read from a
+local checkout of that tag (HEAD `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`);
+citations name functions, and line numbers where given are of that checkout.
 
-No `docs/trace-format.md` exists in the tree this note was written against
-(the proposal is a separate, unmerged item). Section 6 therefore builds on the
-event names the Linux harness already uses and says what to align once that
-file exists.
+Cross-references: [imx95-m7-dpu-irq.md](imx95-m7-dpu-irq.md) pins a different
+Zephyr revision (`e53873cbd0ef…`, 4.5.99); this note stays on `v4.5.0` and does
+not assume the two trees agree. The Linux side is **read from source** only as
+recorded in [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) (Toradex
+`linux-toradex` commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, 6.6.157,
+`drivers/gpu/drm/imx/dpu95/dpu95-crtc.c`); this note did not re-read that tree.
+Trace field names come from [trace-format.md](trace-format.md).
+
+## Corrections (2026-11-28)
+
+Re-derived against the pinned sources. Changes to the earlier text:
+
+1. Section 2: the DPU node is `interrupts = <215 0>`, a direct NVIC line (the
+   output of display-IRQSTEER master 1). `disp_irqsteer` and its masters are
+   `status = "disabled"` and nothing in the driver enables them. The ISR and
+   `DPU_EnableInterrupts` use the hard-coded base `APP_DPU_DC` = `0x4B780000`
+   (driver line 17); the DPU node's `reg` is `0x4b400000`. Both are SoC
+   addresses, not board addresses.
+2. Sections 2 and 4.2: the earlier text left open which event the ExtDst0
+   shadow load is. Linux sends the page-flip event and calls
+   `drm_crtc_handle_vblank()` from the DisEngCFG **frame-complete** interrupt,
+   and only waits for the ExtDst shadow load in atomic flush. The stock Zephyr
+   driver consumes only the ExtDst0 shadow load. The two `latched` times are
+   different events and are not comparable per frame.
+3. Section 3: the SoC chooses `lptmr1` (32768 Hz) as system timer, and
+   `CORTEX_M_SYSTICK` defaults to n when the LPTMR timer is used. So
+   `k_cycle_get_32()` is not a core-clock counter, and the DWT frequency
+   fallback is not SysTick based. The SysTick row was wrong for this SoC.
+4. Section 6: `docs/trace-format.md` exists; section 6 now maps onto it.
+5. Every timing figure is marked not measured; nominal-clock arithmetic is
+   labelled as arithmetic.
 
 ## 2. What the stock driver exposes
 
@@ -70,14 +95,25 @@ All **read from source** (`display_socionext_dpu.c`, `display.h`, v4.5.0):
   `k_sem_take(..., K_FOREVER)` ("Wait for frame send to complete"). So the call
   is synchronous and cannot be made from an ISR.
 - The driver's register block pointer in the ISR and in `DPU_EnableInterrupts`
-  is a hard-coded macro (`APP_DPU_DC`), while the other calls use the base from
-  the devicetree `reg`. The SoC dtsi puts the DPU node at a different address
-  than that macro, as read. **Whether that matters on the Verdin is not known**;
-  it is a reason to read the code on the board's tree before trusting any
-  interrupt result.
-- The SoC dtsi has `dpu` (`socionext,dpu`, interrupt 215) and `mipi_dsi`
-  disabled by default, and no LVDS node was seen. The display interrupts go
-  through an `nxp,irqsteer-intc` node whose master lines map to NVIC lines.
+  is the hard-coded macro `APP_DPU_DC` = `0x4B780000`, while the other calls
+  use the base from the devicetree `reg` = `0x4b400000` (dtsi). They differ, as
+  read. **Whether that matters on the Verdin is not known**; read the code on
+  the board's tree before trusting any interrupt result.
+- The SoC dtsi has `dpu` (`socionext,dpu`, `interrupts = <215 0>`, a direct NVIC
+  line) and `mipi_dsi` (on display-IRQSTEER master 0, input 48) disabled by
+  default; no LVDS/LDB node exists in that dtsi. NVIC 215 is the output of
+  `disp_irqsteer_master1`; `disp_irqsteer` and all its masters are disabled
+  and the driver never touches them, so whether NVIC 215 fires at all without
+  extra IRQSTEER setup is **inferred** open (see
+  [imx95-m7-dpu-irq.md](imx95-m7-dpu-irq.md) section 4).
+- `dpu_write`'s no-copy condition is: x=y=0, full width and height, source
+  stride equal to the driver stride, and buffer 32-byte aligned; otherwise it
+  copies into a driver framebuffer, and returns `-ENOTSUP` if
+  `CONFIG_DPU_FB_NUM` is 0.
+- Linux, for comparison (**read from source**, as recorded in
+  imx95-dpu-source-6.6.md): the page-flip event and vblank come from the
+  DisEngCFG frame-complete interrupt; atomic flush enables the ExtDst
+  shadow-load interrupt, triggers it and waits on it with a 1 s timeout.
 
 Consequences for the design (**inferred**):
 
@@ -90,17 +126,22 @@ Consequences for the design (**inferred**):
    needs the patched copy or a wrapper at the ISR. A patch is a deviation and
    has to be listed with its upstream commit, as m2-comparison-plan.md already
    requires.
-3. Whether the ExtDst0 shadow-load interrupt coincides with the start of
-   scan-out of the new buffer, with the vertical blanking, or with the end of
-   the previous frame is **not established**. It has to be read from the
-   reference manual and the fsl_dpu sources, and then decided by the external
-   reference in section 4. Until then the event is called `latched` in logs
-   only as the name of the harness event, with the hardware meaning
-   *unconfirmed*.
+3. The ExtDst0 shadow-load interrupt is **not** the event Linux uses for
+   vblank and page-flip (that is DisEngCFG frame complete, see above; a Linux
+   code comment, as recorded, puts it about one whole vblank after the ExtDst
+   shadow load). Where the shadow load falls relative to scan-out is **not
+   established**; the reference manual and an external reference (section 4)
+   decide it. A Zephyr `latched` stamped at ExtDst0 shadow load and a Linux
+   `latched` stamped at frame complete must not be compared per frame; M-2a
+   for the M7 needs the frame-complete event too (enable it in a patched
+   driver copy, **inferred**), or the difference is reported as unmeasured.
 4. `DISPLAY_EVENT_FRAME_DONE` is the nearest standard event. If a patched
    driver adopts the event API it should use that and fill
-   `display_event_data.timestamp`, but the timestamp's clock is the driver's
-   choice; the application must still take its own cycle count.
+   `display_event_data.timestamp` (the header comment says it can come from
+   `k_cycle_get_64()`), but the clock is the driver's choice; the application
+   must still take its own cycle count. `display_register_event_cb()` also
+   returns `-EINVAL` for a mask outside `supported_events` (**read from
+   source**, `display.h`).
 
 ## 3. Time sources on the Cortex-M7
 
@@ -109,14 +150,14 @@ Consequences for the design (**inferred**):
 | Source | How it is read | Resolution and wrap | Tag |
 |---|---|---|---|
 | DWT `CYCCNT` | `CONFIG_TIMING_FUNCTIONS` builds `arch/arm/core/cortex_m/timing.c` when `CONFIG_CORTEX_M_DWT` is on (`CORTEX_M_DWT` defaults to y with `TIMING_FUNCTIONS`); `arch_timing_counter_get()` returns `z_arm_dwt_get_cycles()`. Application API: `timing_init()`, `timing_start()`, `timing_counter_get()`, `timing_cycles_to_ns()` | one core clock cycle; 32-bit | read from source |
-| DWT frequency | `z_arm_dwt_freq_get()` uses `SystemCoreClock` if the CMSIS core header is present, else `sys_clock_hw_cycles_per_sec()` with `CONFIG_CORTEX_M_SYSTICK`, else calibrates against `k_cycle_get_32()` | the M7 core clock | read from source |
-| `k_cycle_get_32()` | the system timer driver's cycle getter. For SysTick: `cycle_count + elapsed(NULL)` in `cortex_m_systick.c`, built on the generic timer core | SysTick clock; 32-bit | read from source (the generic core was not read; `sys_clock_cycle_get_32` there is **inferred**) |
-| System timer of the SoC | the dtsi chooses `zephyr,system-timer = &lptmr1`, a 32768 Hz LPTMR, `status = "disabled"` in the SoC file; a board file enables what it uses | 32768 Hz is one tick per about 30.5 µs | read from source for the node; the board file's choice was not read |
+| DWT frequency | `z_arm_dwt_freq_get()` uses `SystemCoreClock` if `CONFIG_CMSIS_CORE_HAS_SYSTEM_CORE_CLOCK`, else `sys_clock_hw_cycles_per_sec()` only with `CONFIG_CORTEX_M_SYSTICK` (n here), else calibrates against `k_cycle_get_32()` over a 10 ms `k_busy_wait`. On this SoC the last branch applies unless the CMSIS symbol is set (not checked), and its accuracy is limited by the 32768 Hz reference (about 327 counts in 10 ms, arithmetic; not measured) | the M7 core clock | read from source; which branch is built: **inferred**, check the built `.config` |
+| `k_cycle_get_32()` | the system timer driver's cycle getter. On this SoC the chosen system timer is `lptmr1` (below) and `CORTEX_M_SYSTICK` defaults to n when `MCUX_LPTMR_TIMER` is on (`Kconfig.defconfig.mimx95.m7`), so this is the LPTMR clock, **not** SysTick and not the core clock. (`cortex_m_systick.c`'s `cycle_count + elapsed(NULL)` applies only if a board selects SysTick.) | the LPTMR clock, 32768 Hz nominal; 32-bit | read from source for the Kconfig and dtsi; the LPTMR driver's getter was not read (**inferred** to count that clock) |
+| System timer of the SoC | the dtsi chooses `zephyr,system-timer = &lptmr1`, `clock-frequency = <32768>`, `status = "disabled"` in the SoC file; the EVK M7 board file has a `&lptmr1` override (line 266, content not read); the Verdin board's choice is not known | one tick per about 30.5 µs (arithmetic from 32768 Hz; not measured) | read from source for the node |
 | Dtsi M7 clock | `cpu0` `clock-frequency = <DT_FREQ_M(800)>` | 800 MHz nominal | read from source |
 
-Arithmetic from the nominal clock (**inferred**, plain division): at 800 MHz a
-32-bit counter wraps every 2^32 / 800e6 ≈ 5.37 s, and one 60 Hz frame is about
-13.3 million cycles. A 32-bit `CYCCNT` is therefore enough for one frame
+Arithmetic from the nominal clock (**inferred**, plain division, not
+measured): at 800 MHz a 32-bit counter wraps every 2^32 / 800e6 ≈ 5.37 s, and
+one 60 Hz frame is about 13.3 million cycles. A 32-bit `CYCCNT` is therefore enough for one frame
 interval and for any single submit-to-latch span, provided the log stores raw
 32-bit values and the host unwraps them (consecutive differences, modulo 2^32).
 The 30.5 µs tick of the 32768 Hz timer is too coarse for jitter work on a
@@ -129,8 +170,10 @@ The 30.5 µs tick of the 32768 Hz timer is too coarse for jitter work on a
   used, enabling `DWT->CTRL.CYCCNTENA` and unlocking via the lock access
   register is the application's job; the timing API does it).
 - Secondary, for cross-check: `k_cycle_get_32()` read at the same points in
-  the same handler. Two counters that disagree beyond their nominal ratio
-  point at a wrong clock assumption.
+  the same handler. On this SoC it runs on the 32768 Hz LPTMR (section 3.1), so
+  it only checks the clock ratio over many frames and cannot resolve ISR-level
+  differences. Counters that disagree beyond their nominal ratio point at a
+  wrong clock assumption.
 - The clock frequency is **read from the running system** (the SCMI clock
   rate the M7 observes, or `SystemCoreClock`, and the board's own report),
   logged in the run header, and never taken from the 800 MHz dtsi figure. The
@@ -214,7 +257,7 @@ All **inferred**; none is measured. Each has a way to bound it.
 |---|---|---|
 | Interrupt latency: other IRQs, the NVIC priority of the DPU line (the DPU `interrupts` cell is priority 0 in the dtsi, read from source), `irq_lock()` regions, tail-chaining | delay between the DPU event and the first instruction of the ISR; one-sided (always late) | read CYCCNT first in the ISR; measure the same path with a timer interrupt of known period |
 | Cache and DDR/OCRAM bus contention on the ISR's own fetch | variable ISR entry time on a cached-M7 | keep the handler and vector in TCM if the board has it, and state where the code runs |
-| Reading `display_write`'s return instead of the ISR | adds semaphore wake-up and scheduler latency, tens of microseconds or more | take the timestamp in the ISR (patched driver copy), and log both so the difference is itself a result |
+| Reading `display_write`'s return instead of the ISR | adds semaphore wake-up and scheduler latency (size not measured) | take the timestamp in the ISR (patched driver copy), and log both so the difference is itself a result |
 | Clock domains: the DPU pixel clock (derived from a PLL, set through SCMI) and the M7 core clock are not the same oscillator path | slow relative drift of frame interval versus CYCCNT time; not noise, a scale error | compare the analyser's frame spacing with the CYCCNT spacing over thousands of frames |
 | Wrong frequency assumption | every time conversion scales | read the rate at run time, log it, cross-check with the second counter and the analyser |
 | 32-bit wrap | a spurious interval | host unwraps modulo 2^32; the application logs at least one entry per wrap period (5.37 s at the nominal clock) |
@@ -233,16 +276,20 @@ or `k_uptime_get()` is enough for that.
 
 ### 6.1 Alignment with the trace format
 
-`docs/trace-format.md` does not exist in the tree this was written from, so
-nothing here is read from it. The Linux harness's trace events are `validate`,
-`commit`, `latched`, `released` and `dropped`, and the M2 plan requires the
-Zephyr application to emit the same names so one checker reads both
-(m2-comparison-plan.md, M-6). **Read from source** (that plan and the
-harness's scenario and session code). When the trace-format proposal merges,
-this section is to be replaced by a pointer to it; the field set below is a
-provisional shape, not a format.
+[trace-format.md](trace-format.md) defines the `CETRACE v=1` line format
+(**read from source**, that file): events `validate`, `commit`, `latched`,
+`released`, `dropped`, `latch_timeout`, and so on; a `hdr` line with `src`,
+`clock` (`cyc32` for `k_cycle_get_32`), `freq_hz` read from the running
+system, and `t0`; and an optional `tev` on `latched`, which on Zephyr is the
+cycle counter read in the DPU interrupt handler. A real log also needs the
+`# date:` line. The M7 binary ring below is only a staging form; what it
+dumps must be `CETRACE` lines, not the ad hoc text of 6.2.
+Note the clock choice: `cyc32` in that format means `k_cycle_get_32()`, which
+here is the 32768 Hz LPTMR (section 3.1); a DWT count needs `cyc64` or a
+documented extension, and the format's `hdr` keys do not yet say "DWT".
+That is a gap to settle with trace-format.md, not decided here.
 
-### 6.2 Provisional line shape
+### 6.2 Provisional ring record and text (superseded in form by 6.1)
 
 The M7 does not format text in the measured path. It writes fixed-size binary
 records into a RAM ring buffer, then prints text after the run; the host
@@ -295,8 +342,9 @@ run must then be marked so (M-4 in the comparison plan).
 1. Re-read the five pinned files in a local checkout and add line numbers.
 2. Decide patched-driver ISR stamp versus event API, and record the patch as
    a deviation with the upstream commit.
-3. Read the i.MX95 reference manual for the ExtDst0 shadow-load and vertical
-   blank semantics, and the hard-coded base address question.
+3. Read the i.MX95 reference manual for the ExtDst0 shadow-load and frame
+   complete semantics, the `APP_DPU_DC` versus devicetree base question, and
+   whether NVIC 215 needs display-IRQSTEER setup.
 4. Choose the GPIO and the logic-analyser setup from the lease description.
 5. Check whether a Linux/M7 shared counter exists, from source.
 6. Align section 6 with `docs/trace-format.md` when it lands.
