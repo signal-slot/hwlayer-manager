@@ -2,6 +2,9 @@
 # Self-test for check-doc-tags.sh.
 # Run: sh scripts/check-doc-tags.test.sh
 # Builds fixture files under a mktemp directory inside $TMPDIR.
+# Limits: the checker has no "unknown or malformed tag" rule (a misspelt tag
+# is simply no tag), so that case is covered only as "no evidence tag".
+# The default docs/imx95-*.md set is run, but its findings are not asserted.
 
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/check-doc-tags.sh
@@ -43,6 +46,14 @@ raw: https://raw.githubusercontent.com/o/r/$sha/f
 tag: https://github.com/o/r/releases/tag/v1.2.3
 T
 
+printf '%s\n' '# T' 'observed on 2026-11-28: clk on' > "$root/tag-observed.md"
+printf '%s\n' '# T' 'Read from source: a.c' > "$root/tag-source.md"
+printf '%s\n' '# T' 'Inferred: nothing else' > "$root/tag-inferred.md"
+printf '%s\n' '# T' 'OBSERVED 2026-11-28 and INFERRED' > "$root/tag-upper.md"
+printf '%s\n' '# T' 'Observed: clk on' > "$root/colon-undated.md"
+printf '%s\n' '# T 2026-11-28' 'Observed: clk on' > "$root/colon-heading-date.md"
+printf '%s\n' '# T' 'we obsrved and infered things' > "$root/tag-typo.md"
+
 check() { # NAME WANT_RC PATTERN ARGS...
     name=$1 want=$2 pat=$3
     shift 3
@@ -76,6 +87,13 @@ absent url-sha-ok "url.md:10" "$root/url.md"
 absent url-tag-ok "url.md:11" "$root/url.md"
 absent url-near-tag-ok "url.md:9" "$root/url.md"
 check multi-file-rc 1 "notag.md:1" "$root/good.md" "$root/notag.md"
+check tag-observed-only 0 '' "$root/tag-observed.md"
+check tag-source-only 0 '' "$root/tag-source.md"
+check tag-inferred-only 0 '' "$root/tag-inferred.md"
+check tag-case-insensitive 0 '' "$root/tag-upper.md"
+check colon-undated 1 "colon-undated.md:2: observed tag without" "$root/colon-undated.md"
+check colon-heading-date 0 '' "$root/colon-heading-date.md"
+check tag-misspelt 1 "no evidence tag" "$root/tag-typo.md"
 check bad-option 2 usage --bogus
 check missing-file 2 'not a file' "$root/absent.md"
 # Default file set: findings are allowed, a usage error is not.
