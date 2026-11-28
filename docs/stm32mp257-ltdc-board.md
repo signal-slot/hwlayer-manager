@@ -155,3 +155,7 @@ VERDICT scale_probe: OK 1 plane(s) probed at dst 1920x1080, resolution 256/65536
 * The probe binary was removed from the board's `/tmp` and Weston was
   restarted: `systemctl is-active weston-graphical-session seatd-weston`
   printed `active` twice.
+
+## See also
+
+- [stm32mp257-profile-evidence.md](stm32mp257-profile-evidence.md): the evidence ledger for every `Stm32Ltdc` profile claim.
