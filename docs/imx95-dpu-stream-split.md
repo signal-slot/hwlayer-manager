@@ -24,8 +24,13 @@ Earlier findings are cited, not repeated. The main ones are [imx95-zephyr-feasib
 The kernel version and why S2 is used:
 
 - The board runs Toradex's 6.6.157-7.8.0 kernel. NXP publishes no `lf-6.6.157-*` tag, and the newest NXP `lf-6.6` tag is `lf-6.6.52-2.2.2` (recorded in [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) from `git ls-remote`). Per the brief, S2 is that **nearest tag, not a match** for 6.6.157.
-- The Toradex kernel commit the board's recipe names (`64f85d65c112c45ceb6c7e0566885afc62b1a551`, git.toradex.com `linux-toradex`, per [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md)) could not be fetched in this run, because network fetches needed approval.
-- In S2, these statements sit on the same line numbers that [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) recorded at `64f85d65`: `dpu95-drv.h`:17-21, `dpu95-core.c`:149, 182, 199, 234, 1001-1007 and 1084-1087. That check was made on 2026-11-29. The DPU files therefore probably agree in the parts used here (inferred; no full diff was made).
+- **Compared with the board's kernel (2026-11-29).** The Toradex kernel commit the board's recipe names is `64f85d65c112c45ceb6c7e0566885afc62b1a551` (`git://git.toradex.com/linux-toradex.git`, per [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md)). It was fetched shallowly (`git fetch --depth 1 --filter=blob:none`), and each file S2 is cited for was compared with S2 byte for byte (read from source, both trees):
+  - **Identical:** `dpu95-core.c`, `dpu95-drv.c`, `dpu95-crtc.c`, `dpu95-framegen.c`, `dpu95-blit.c`, `dpu95-extdst.c`, `dpu95.h`, `dpu95-drv.h`, `imx95-ldb.c`, `imx95-pixel-interleaver.c` and `irq-imx-irqsteer.c`. Their line numbers below hold for the board's kernel too.
+  - **`dpu95-kms.c`:** one hunk (lines 556-563 at `64f85d65`). A bridge-attach failure with `-EPROBE_DEFER` is logged at debug level instead of as an error. No line cited below is affected.
+  - **`imx95-pixel-link.c`:** `64f85d65` adds 31 lines to the probe-time port parsing (lines 125-175 there). They skip the port-3 LDB channel-1 endpoint when the panel on it is dual-link. The `CTRL` register macros and the `PL_ENABLE`/`PL_VALID` writes are unchanged. Cited lines after 124 sit 31 lines later at `64f85d65` (197 → 228).
+  - **`imx95.dtsi`:** the hunks are outside the display mix (thermal zone names, two I3C nodes, `#address-cells` lines, an ADC). The display nodes cited are identical in content, but sit 43 lines later at `64f85d65` (for example `dpu` at 2647 instead of 2604, as [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) records).
+
+  For this note, S2 therefore stands for the board's kernel (read from source). The DPU files' line numbers also agree with those [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) recorded.
 
 How S2-S4 were read: from source trees already in this machine's dependency cache. S3 and S4 are git checkouts whose `HEAD` is the pinned commit. S2 is an extracted source tree of the tag, with no `.git`; its identity rests on two things. Its directory label and `Makefile` (`SUBLEVEL = 52`) say `lf-6.6.52-2.2.2`. And `dpu95-drv.c` (241 lines) and `imx95-ldb.c` (541 lines) have the line counts that [imx95-display-handover.md](imx95-display-handover.md) recorded for raw files fetched at that tag (inferred: the same tree).
 
@@ -191,7 +196,7 @@ Proposals for the planner. None was started by this item.
 1. **Record the verdict in the blocker report.** Add a row "stream split between A55 and M7" to [imx95-m2-blocker-report.md](imx95-m2-blocker-report.md) citing this note: not possible with the shipped software; possible only with X1-X6; blocked by the same board rules.
 2. **Confirm the 64 KiB MBC block size** (the §3.1 inference) from the i.MX95 reference manual or the imx-sm TRDC C sources at S1. This decides whether X1 is expressible at all.
 3. **Read Toradex's `verdin-imx95.cfg`** (open in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)) to check whether Toradex changed any `DC*`, `LVDS` or `BLK_CTRL_DISPLAYMIX` line. A Toradex `displaymix.cfg` change would be visible only in the fork's `devices/` tree, which should be checked too.
-4. **Diff the dpu95, LDB, pixel-link, interleaver and IRQSTEER files** between S2 and the Toradex kernel commit `64f85d65` once git.toradex.com is reachable, to replace the "nearest tag" caveat of §1.
+4. **Check Toradex's display overlay against this note.** The driver files were compared with the Toradex kernel `64f85d65` in §1 and agree. The Verdin/Mallow LVDS overlay (Toradex `device-tree-overlays`) is still unread. It decides whether the board's tree enables LDB channel 1 or DSI, the outputs Linux would keep in a split.
 5. **Keep stream 0 for the M7 in any design note.** The Verdin panel is on LDB channel 0, which only stream 0 reaches (§2.1). Any M7 driver work (the out-of-tree LDB driver, M2-10; the DPU driver work in [imx95-m7-dpu-driver.md](imx95-m7-dpu-driver.md)) should treat `DPU_PreparePathConfig` and the `PIXEL_LINK_CTRL` store as whole-ownership-only code paths.
 6. **Do not plan a split run.** A board test of a split needs X1-X3 on a board that may be reflashed. It is not a reduced-scope bring-up candidate; [imx95-m7-reduced-scope.md](imx95-m7-reduced-scope.md) stays the reduced-scope route.
 
@@ -199,5 +204,5 @@ Proposals for the planner. None was started by this item.
 
 - No board behaviour. Whether an M7 access to a `DC_*` block faults under the board's SM, whether the IRQSTEER outputs reach both cores, and whether `CHANCTRL` selects the M7's view: all *not measured*.
 - The 64 KiB block size and the block-to-unit mapping of §3 are inferred. The meaning of the unidentified blocks (`DC` 7-10 and 15, `DC1` 48, `LVDS` 16, `DC_XPC`) is unknown.
-- The Toradex kernel and the Toradex SM cfg were not read (§1). Every Linux row is about NXP `lf-6.6.52-2.2.2`.
+- The Toradex SM cfg and the Toradex display overlay were not read. The Linux rows cite NXP `lf-6.6.52-2.2.2`, and §1 shows the cited files match the Toradex kernel `64f85d65` apart from the hunks listed there.
 - Nothing here compares with another SoC. No parity is claimed.
