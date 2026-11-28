@@ -20,6 +20,10 @@ Limits of this read:
 
 - The files were fetched raw at the tag through a text fetch tool that gives
   no line numbers. Citations are therefore `file:function`, not line numbers.
+- `lcdif_kms.c` at `v7.0` was afterwards re-read verbatim (full file, raw
+  fetch) and agrees with every `lcdif_kms.c` row below. `lcdif_drv.c` and
+  the DRM core files were read through a fetch agent's excerpts, not
+  verbatim by the author of this note.
 - The older doc read a later mainline commit (its own "Trees" table). Here
   the tag is `v7.0`. The LCDIF files were not compared between the two, so
   that they agree is `inferred`, not read.
