@@ -19,6 +19,7 @@ tsup=$(printf '%s' "$tsnet" | tr a-z A-Z)
 tty="/dev/tty""USB0"
 acm="/dev/tty""ACM1"
 byid="/dev/serial/by-""id/usb-x"
+ttys="/dev/tty""S2"
 uh="root@""board7.corp"
 sshuh="ssh -p 22 root@""board7"
 mac="aa:bb:cc:dd:ee:""ff"
@@ -53,6 +54,15 @@ frun tsnet-case 1 a.txt "host $tsup"
 frun serial-usb 1 a.txt "console $tty" "== serial/UART path =="
 frun serial-acm 1 a.txt "console $acm"
 frun serial-by-id 1 a.txt "console $byid"
+frun serial-ttys-digits 1 a.txt "console $ttys" "== serial/UART path =="
+frun serial-ttys-console 1 a.txt "console /dev/tty""S0"
+# tty forms that name a slot, not a device: the placeholder forms board-result
+# docs use.  A placeholder never hides a real device path on the same line.
+frun tty-x-suffix 0 a.txt "console /dev/tty""USBX or ttyX"
+frun tty-angle-name 0 a.txt 'console at <tty> (/dev/<tty>)'
+frun tty-ttys-placeholder 0 a.txt 'console /dev/ttyS<N> or /dev/ttyS$N and /dev/ttyS${N}'
+frun tty-x-not-hiding 1 a.txt "/dev/tty""USBX and $tty" "== serial/UART path =="
+frun tty-ttys-placeholder-not-hiding 1 a.txt "/dev/ttyS<N> $ttys"
 frun ssh-target 1 a.txt "$sshuh" "== user@host ssh target =="
 frun user-at-fqdn 1 a.txt "mail $uh" "== user@host ssh target =="
 frun mac 1 a.txt "eth $mac" "== MAC address =="

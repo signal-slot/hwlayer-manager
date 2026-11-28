@@ -28,6 +28,7 @@ ALLOW=(
   '(^|[^0-9.])(127\.0\.0\.1|0\.0\.0\.0)($|[^0-9])|loopback / unspecified address, not a farm host'
   '(^|[^0-9.])(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]+|RFC 5737 documentation ranges'
   '(^|[^0-9.])(6\.6\.157|12\.0\.4|7\.8\.0)($|[^0-9.])|board kernel / Weston / BSP versions that look like IPs'
+  'tty(USB|ACM|S)?(X|<[A-Za-z_]+>|\$\{?[A-Za-z_]+\}?)|UART placeholder token: ttyX, ttyUSBX, ttyUSB<n>, ttyACM$N; a tty name carrying digits is a real device and stays flagged'
   '@(example\.(com|org|net|invalid)|users\.noreply\.github\.com)|documentation, .invalid or noreply addresses'
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
@@ -80,6 +81,10 @@ EXCLUDE=(':(exclude)scripts/check-no-farm-ids.sh' ':(exclude)Cargo.lock' ':(excl
 allow_re=""
 for e in "${ALLOW[@]}"; do allow_re+="${allow_re:+|}(${e%|*})"; done
 
+# A /dev/ttyS<digits> console device is a real UART (like ttyUSB0 or ttyACM1).
+# ttyS<N>, ttyS$N and ttySX name a slot, not a device, so they are allowed.
+TTYS='/dev/ttyS([0-9]+|[^0-9<${X]|$)'
+
 fail=0
 scan() { # name regex [grep flags]
   local name=$1 re=$2 out
@@ -108,7 +113,7 @@ scan() { # name regex [grep flags]
 
 scan 'IPv4 address'         "$IPV4"
 scan '.ts.net name'         "$TSNET" -i
-scan 'serial/UART path'     "$SERIAL"
+scan 'serial/UART path'     "$SERIAL" -e "$TTYS"
 scan 'user@host ssh target' "$SSHTGT"
 scan 'MAC address'          "$MAC"
 scan 'credential'           "$CRED" -i
