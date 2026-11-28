@@ -86,6 +86,20 @@ git rm -q -f docs/bad.md
 check all-good 0 ''
 check all-good-anchors 0 '' --anchors
 
+# A link to a new dated doc from another doc: it fails while the file is
+# absent and passes once it exists.  The checker walks git-tracked *.md files
+# in the repository it runs in, so the fixture repo stands in for docs/.
+echo '[res](linux-board-scenarios-2026-11-28.md)' > docs/index.md
+git add . >/dev/null 2>&1
+check dated-doc-missing 1 'docs/index.md:1: missing target linux-board-scenarios-2026-11-28.md'
+printf '# Results\n\n## Run A1\n' > docs/linux-board-scenarios-2026-11-28.md
+git add . >/dev/null 2>&1
+check dated-doc-ok 0 ''
+echo '[res](linux-board-scenarios-2026-11-28.md#run-a1) [bad](linux-board-scenarios-2026-11-28.md#run-a9)' > docs/index.md
+git add . >/dev/null 2>&1
+check dated-doc-anchor-bad 1 'docs/index.md:1: missing anchor linux-board-scenarios-2026-11-28.md#run-a9' --anchors
+git rm -q -f docs/index.md docs/linux-board-scenarios-2026-11-28.md
+
 # Works from a subdirectory too.
 echo '[x](nope.md)' > sub\ dir/c.md
 git add . >/dev/null 2>&1
