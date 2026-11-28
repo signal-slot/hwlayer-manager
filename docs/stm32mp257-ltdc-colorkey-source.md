@@ -1,54 +1,53 @@
 # STM32MP257 LTDC: colour keying and whether KMS exposes it, read from source
 
-Date of reading: 2026-11-29 (host UTC). **Nothing here is a board measurement.** Every row is tagged **read from source** (stated by the code read) or **inferred** (a conclusion drawn from it). Same style as [`stm32mp257-ltdc-blend-source.md`](stm32mp257-ltdc-blend-source.md); the plane properties it lists are the context for this question.
+Date of reading: 2026-11-29 (host UTC). **Nothing here is a board measurement.** Every row is tagged **read from source** (stated by the code read) or **inferred** (a conclusion drawn from it). Same style as [`stm32mp257-ltdc-blend-source.md`](stm32mp257-ltdc-blend-source.md), which lists the other plane properties.
 
 ## Pinned source
 
 | Item | Value | Tag |
 | --- | --- | --- |
-| Tree | Mainline Linux, tag `v6.6` (the kernel series the board runs, per the other baselines), file `drivers/gpu/drm/stm/ltdc.c`, fetched as `https://raw.githubusercontent.com/torvalds/linux/v6.6/drivers/gpu/drm/stm/ltdc.c`. One tree only; ST's `linux-stm32` tree was not read. | read from source |
-| Line numbers | The file was read through a fetch tool that returns no line numbers; the numbers below were **hand-counted and can be off by a few lines**. The identifiers and quoted text are what to anchor on. The file is about 2103 lines. | read from source |
-| ST tree | That ST's public tree behaves the same for colour keying is not checked. ST's tree adds MP25 code (for example the firewall layer removal in the other baselines), so a colour-key difference cannot be ruled out from this file alone. | inferred |
-| Board kernel | The board's `ltdc.c` is taken to match the pinned file for this question. | inferred |
+| Tree | ST's public tree `STMicroelectronics/linux`, commit `548f960c059bc4b9165cb69895fd67551f6061ca` (the commit the other STM32MP257 baselines pin), file `drivers/gpu/drm/stm/ltdc.c`, 2943 lines, fetched with `curl` from `raw.githubusercontent.com` at that commit. All `ltdc.c:N` below are lines of that file. One tree only; mainline was not read. | read from source |
+| Board kernel | The board's `ltdc.c` is taken to match the pinned file for this question (the board runs 6.6.x). | inferred |
 
 ## 1. Are the per-layer colour-key registers programmed?
 
-| Fact | Where (`ltdc.c`, approx.) | Tag |
+| Fact | Where | Tag |
 | --- | --- | --- |
-| The register is named: `#define LTDC_L1CKCR (ldev->caps.layer_regs[6]) /* L1 color keying configuration */` | `:92` | read from source |
-| The enable bit is named: `#define LXCR_COLKEN BIT(1) /* Color Keying Enable */` (a bit of the layer control register `LTDC_L1CR`) | `:187` | read from source |
-| The per-layer register table has a "L1 color keying configuration" slot (index 6) in all three variants: offset `0x90` in `ltdc_layer_regs_a0`, `0x94` in `ltdc_layer_regs_a1`, `0x118` in `ltdc_layer_regs_a2` (the 4.x block that the MP257 uses, per the other baseline) | `:373`, `:401`, `:429` | read from source |
-| `LTDC_L1CKCR` and `LXCR_COLKEN` occur only in those definitions and tables. No other line of the file uses either of them. | whole file | read from source |
-| `ltdc_plane_atomic_update` writes window position, pixel format, constant alpha (`LTDC_L1CACR`), blending factors, frame buffer address and pitch, and `LTDC_L1PCR`; it never writes `LTDC_L1CKCR`. The layer control write is `regmap_write_bits(ldev->regmap, LTDC_L1CR + lofs, LXCR_LEN \| LXCR_CLUTEN \| LXCR_HMEN, val)` with `val` built from `LXCR_CLUTEN` (format C8), `LXCR_LEN` and `LXCR_HMEN` (reflect X) only. The mask excludes `LXCR_COLKEN`. | `:1260-1504`, `:1469-1477` | read from source |
-| Disable paths clear `LXCR_LEN`, `LXCR_CLUTEN` (and `LXCR_HMEN` per plane); they do not touch `LXCR_COLKEN` | `:1514-1515`, `:808-810` | read from source |
-| So the driver **does not program** colour keying: the key value register is never written and the enable bit is never set by the driver. | | inferred |
-| The reset state of `LTDC_L1CKCR` and `LXCR_COLKEN` is not given by the driver. That the bit is clear after reset, so that no key is active, is a hardware-manual fact that was not read. | | inferred |
+| The key register is named: `#define LTDC_L1CKCR (ldev->caps.layer_regs[6]) /* L1 color keying configuration */` | `ltdc.c:103` | read from source |
+| The enable bit is named: `#define LXCR_COLKEN BIT(1) /* Color Keying Enable */`, a bit of the layer control register `LTDC_L1CR` | `ltdc.c:212` | read from source |
+| `LXCR_MASK` is `LXCR_LEN \| LXCR_COLKEN \| LXCR_CLUTEN \| LXCR_HMEN \| LXCR_SCEN`: the mask of every `L1CR` write includes the colour-key enable bit | `ltdc.c:216` | read from source |
+| The per-layer register table has a colour-key slot (index 6) in all three variants: offset `0x90` (a0), `0x94` (a1), `0x118` (a2, the 4.x block that the MP257 uses per the other baseline) | `ltdc.c:400`, `434`, `468` | read from source |
+| `LTDC_L1CKCR` is listed as a readable and a writeable register of the regmap (so the driver can reach it and a register dump shows it) | `ltdc.c:569`, `685` | read from source |
+| Outside those lists and the table, `LTDC_L1CKCR` is never used, and `LXCR_COLKEN` is used only inside `LXCR_MASK`. No call writes a key value and none sets `COLKEN`. | whole file (`grep` of `COLKEN`, `CKCR`, `colorkey`, `color key`) | read from source |
+| `ltdc_plane_atomic_update` builds `lxcr` only from `LXCR_CLUTEN` (format C8), `LXCR_HMEN` (reflect X) and `LXCR_SCEN` (scaling), then writes `LTDC_L1CR` with mask `LXCR_MASK` and value `lxcr` or `lxcr \| LXCR_LEN`. | `ltdc.c:1973-1982`, `2008`, `2010` | read from source |
+| Because `COLKEN` is in the mask but never in the value, every plane update **writes `COLKEN` as 0**. The disable paths do the same: `ltdc_plane_atomic_disable` writes `LXCR_MASK` with 0, and the CRTC disable and the suspend loop write `LXCR_MASK` with 0 for every layer. | `ltdc.c:2074`, `1296`, `1150` | read from source |
+| So the driver does **not program** colour keying, and it **clears** the enable bit on each plane update, so a key left active by firmware before the driver ran would not survive the first update of that layer. | | inferred |
+| That an update always happens before a layer is shown on this board (so no stale key is ever visible) follows from the points above for any layer the driver enables; for a layer the driver never touches it is not shown by the source. | | inferred |
 
 ## 2. Does any KMS property expose it?
 
 | Fact | Where | Tag |
 | --- | --- | --- |
-| Properties created on a plane: `drm_plane_create_color_properties` (COLOR_ENCODING and COLOR_RANGE, only when the layer can take YCbCr input) and `drm_plane_create_alpha_property` in `ltdc_plane_create` | `:1628-1634`, `:1639` | read from source |
-| Properties created in `ltdc_crtc_init`: zpos (mutable on the primary and the overlays; the immutable-zpos call sits on the same path), and rotation | `:1670-1675`, `:1706-1712` | read from source |
-| No colour-key property is created, no blend-mode property and no scaling-filter property. Nothing in the file names a driver-private plane property, because the colour-key names above are the only matches for `colorkey`, `color key`, `COLKEN` or `CKCR`. | `:1561-1712` | read from source |
-| The DRM core has no generic colour-key plane property either (a standard property list of that kernel: alpha, zpos, rotation, blend mode, colour encoding/range, scaling filter, plus CRTC-level ones), so KMS userspace on this driver has no way to set a key. This statement about the core was not read from `drm_blend.c` or the core property headers in this task. | | inferred |
-| A userspace client that wanted a keyed overlay would have to be given a new driver property or a vendor patch; neither exists in the pinned tree. | | inferred |
+| Properties created on every plane in `ltdc_plane_create`: colour encoding and range (`drm_plane_create_color_properties`, only when the layer can take YCbCr input) and alpha | `ltdc.c:2217`, `2228` | read from source |
+| Properties created in the CRTC init path: zpos on the primary and on each overlay (mutable, or immutable via `drm_plane_create_zpos_immutable_property` when the hardware has no dynamic z-order) and rotation | `ltdc.c:2259`, `2261`, `2265`, `2273`, `2306`, `2308`, `2311` | read from source |
+| That is the full list: a `grep` for `create_.*property` finds only the calls above. No colour-key property, no blend-mode property and no scaling-filter property is created. The scaler is driven by size alone (`LXCR_SCEN` set when source and destination sizes differ). | whole file; `ltdc.c:1979-1982` | read from source |
+| The DRM core has no generic colour-key plane property in that kernel series, so KMS userspace has no way to set a key through this driver. This statement about the core was not read from the core sources in this task. | | inferred |
+| Nothing about the key is reachable from userspace short of writing the register directly (no such path was looked for), or a new driver patch. | | inferred |
 
 ## 3. What the engine could rely on
 
 | Point | Tag |
 | --- | --- |
 | Not on colour keying. The engine should treat the Stm32Ltdc layers as having **no** colour-key capability: nothing in KMS lets it request one, so a feature "transparent where pixel equals K" must be unsupported on this backend, to be rejected or emulated, never silently assumed. | inferred |
-| What it can rely on for transparency instead (all in the other baselines): per-plane constant alpha, truncated to 8 bits, and per-pixel alpha on formats that carry it, with the single premultiplied blend that the missing blend-mode property implies. See [`stm32mp257-ltdc-blend-source.md`](stm32mp257-ltdc-blend-source.md). | read from source (alpha, no blend-mode property); inferred (the engine consequence) |
-| An application that needs keyed transparency can produce per-pixel alpha itself in an ARGB format (a CPU or GPU pass over the buffer); that this is within the layer's format list is not checked here. | inferred |
-| The hardware itself has the key register (section 1), so a vendor kernel patch could expose it. Whether the MP257 hardware really implements the same colour-key block as the older LTDC is not established by this source. | inferred |
-| Because the driver leaves the bit untouched, a stale key left by earlier firmware (boot logo, bootloader) is a theoretical risk that the driver would not clear. The source shows no reset of the register. Whether any boot stage sets it is unknown. | inferred |
+| Transparency it can rely on instead: per-plane constant alpha (truncated to 8 bits) and per-pixel alpha on formats that carry it, with the single premultiplied blend that the missing blend-mode property implies. See [`stm32mp257-ltdc-blend-source.md`](stm32mp257-ltdc-blend-source.md). | read from source (alpha, no blend-mode property); inferred (the engine consequence) |
+| An application that needs keyed transparency can produce per-pixel alpha itself in an ARGB format; that this is within the layer's format list is not checked here. | inferred |
+| The hardware has the key register (section 1), so a vendor patch could expose it. Whether the MP25 block implements the same key behaviour is not established by this source. | inferred |
+| Because every plane update clears `COLKEN`, the engine does not need to defend against a stale key from the boot stages for layers it uses. | inferred |
 
 ## Not reached
 
-- ST's `linux-stm32` tree (the tree whose branch the other baselines pin) was not read for this question; a colour-key patch there is not excluded.
-- Line numbers are hand-counted from a fetch that returned unnumbered text; they may be off by a few lines.
+- Mainline Linux was not read for this question; that it matches the ST tree here is not checked.
 - The DRM core property list was not re-read; the claim that the core has no generic colour-key property is inferred.
 - The reference-manual description of `LTDC_LxCKCR` (reset value, key range, whether the MP25 block keeps it) was not read.
-- No register dump of a running board, so whether `COLKEN` is clear at runtime is not known.
-- Whether any boot stage (bootloader, firmware) sets a key is not known.
+- No register dump of a running board, so the runtime value of `COLKEN` is not observed.
+- Whether any user-space path (debugfs register write, for example) can set the key was not looked for.
