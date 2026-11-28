@@ -18,6 +18,14 @@ printf 'fake-m7\n' > "$RP/name"
 printf 'dmesg 1\ndmesg 2\n' > "$T/dmesg.txt"
 printf '#!/bin/sh\ncat "%s/dmesg.txt"\n' "$T" > "$T/bin/dmesg"
 chmod +x "$T/bin/dmesg"
+FIX=$here/testdata/imx95-m7-rproc
+WESTON_FILE=$T/weston
+export WESTON_FILE
+echo active > "$WESTON_FILE"
+# mktemp wrapper that logs its arguments (scratch must stay under the root)
+REALMKTEMP=$(command -v mktemp)
+printf '#!/bin/sh\necho "$*" >> "%s/mktemp.log"\nexec %s "$@"\n' "$T" "$REALMKTEMP" > "$T/bin/mktemp"
+chmod +x "$T/bin/mktemp"
 
 # mode: ok | fail (core crashes on start) | hang (never leaves "start")
 sim() {
@@ -53,6 +61,7 @@ reset() { # state mode
 }
 run() {
 	ROOT=$ROOT RPROC_FW_ROOT=$T RPROC_POLL=0.05 RPROC_POLLS_PER_SEC=20 \
+		SYSTEMCTL="sh $FIX/systemctl" PATH=$T/bin:$PATH \
 		DMESG=$T/bin/dmesg sh "$script" --timeout 1 --run-secs 0 "$@" > "$T/out" 2>&1
 	rcode=$?
 }
@@ -123,10 +132,8 @@ check "validation: nothing changed" untouched offline
 
 # 8. start / stop subcommands (SYSFS_ROOT, fake systemctl)
 SD=$T/state
-printf '#!/bin/sh\ncat "%s/weston"\n' "$T" > "$T/bin/systemctl"
-chmod +x "$T/bin/systemctl"
 sub() { # args...
-	SYSFS_ROOT=$ROOT/sys SYSTEMCTL=$T/bin/systemctl M7_STATE_DIR=$SD \
+	SYSFS_ROOT=$ROOT/sys SYSTEMCTL="sh $FIX/systemctl" M7_STATE_DIR=$SD \
 		RPROC_FW_ROOT=$T RPROC_POLL=0.05 RPROC_POLLS_PER_SEC=20 M7_TIMEOUT=1 \
 		sh "$script" "$@" > "$T/out" 2>&1
 	rcode=$?
@@ -155,7 +162,9 @@ check "sub stop: weston verdict" has 'OK weston-active'
 fresh
 sub start "$T/fw/m7.elf"
 echo inactive > "$T/weston"
+: > "$T/weston.stuck"
 sub stop
+rm -f "$T/weston.stuck"
 check "sub stop: weston down is FAIL (1)" rc_is 1
 check "sub stop: FAIL weston line" has 'FAIL weston-active'
 check "sub stop: still restored" test "$(cat "$PARAM")" = /lib/firmware
@@ -199,5 +208,130 @@ printf 'fail\n' > "$T/mode"
 sub start "$T/fw/m7.elf"
 check "sub start: crash exits 1" rc_is 1
 check "sub start: crash rolled back" sub_restored
+
+# --- board-rule cases (one per fix) ----------------------------------------
+# R1. forbidden targets are refused before anything changes
+for bad in /dev/mmcblk0boot0 fw_setenv saveenv update_uboot; do
+	reset offline ok
+	run "$T/fw/$bad" 3
+	check "R1 one-shot refuses $bad (2)" rc_is 2
+	check "R1 $bad: nothing changed" untouched offline
+done
+reset offline ok
+mkdir -p "$T/fw/mmcblk0boot1"
+: > "$T/fw/mmcblk0boot1/m7.elf"
+run "$T/fw/mmcblk0boot1/m7.elf" 3
+check "R1 boot-partition path refused (2)" rc_is 2
+run --log /dev/mmcblk0boot0 "$T/fw/m7.elf" 3
+check "R1 boot-partition --log refused (2)" rc_is 2
+check "R1 refusal text" has 'forbidden target'
+SD=$T/state-mmcblk0boot0
+fresh
+sub start "$T/fw/m7.elf"
+check "R1 sub start: forbidden state dir refused (2)" rc_is 2
+check "R1 sub start: nothing created" test ! -e "$SD"
+SD=$T/state
+
+# R2. scratch dir of the one-shot mode is under the root, not TMPDIR
+reset offline ok
+rm -f "$T/mktemp.log"
+TMPDIR=/var/tmp run "$T/fw/m7.elf" 3
+check "R2 mktemp template under root" grep -q "^-d $T/imx95-m7-rproc" "$T/mktemp.log"
+check "R2 no scratch left" sh -c "! ls -d $T/imx95-m7-rproc.* 2>/dev/null | grep -q ."
+
+# R3. one-shot: signal during the run still stops the core and restores
+reset offline ok
+ROOT=$ROOT RPROC_FW_ROOT=$T RPROC_POLL=0.05 RPROC_POLLS_PER_SEC=20 SYSTEMCTL="sh $FIX/systemctl" \
+	DMESG=$T/bin/dmesg sh "$script" --timeout 1 --run-secs 30 "$T/fw/m7.elf" 3 > "$T/out" 2>&1 &
+pid=$!
+n=0
+while ! has '^running' && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+kill -TERM "$pid"
+wait "$pid"
+rcode=$?
+check "R3 TERM: exit 143" rc_is 143
+check "R3 TERM: restored" restored
+
+# R4. one-shot: Weston stopped meanwhile is started again and checked
+reset offline ok
+echo active > "$WESTON_FILE"
+rm -f "$WESTON_FILE.calls" "$WESTON_FILE.stuck"
+printf '#!/bin/sh\necho inactive > "%s"\nexec cat /dev/null\n' "$WESTON_FILE" > "$T/bin/dmesg"
+run "$T/fw/m7.elf" 3
+check "R4 weston started again" grep -q '^start weston' "$WESTON_FILE.calls"
+check "R4 weston active at the end" test "$(cat "$WESTON_FILE")" = active
+check "R4 exit 0, restored" sh -c "[ $rcode -eq 0 ]" 
+check "R4 reports OK weston-active" has 'OK weston-active'
+# ... and failing to restore it is an error (4)
+reset offline ok
+echo active > "$WESTON_FILE"
+: > "$WESTON_FILE.stuck"
+run "$T/fw/m7.elf" 3
+check "R4 weston stuck: exit 4" rc_is 4
+check "R4 weston stuck: FAIL line" has 'FAIL weston-active'
+check "R4 weston stuck: core still restored" test "$(cat "$PARAM")" = /lib/firmware
+rm -f "$WESTON_FILE.stuck"
+printf '#!/bin/sh\ncat "%s/dmesg.txt"\n' "$T" > "$T/bin/dmesg"
+echo active > "$WESTON_FILE"
+
+# R5. sub stop: Weston down is started again when it was active before
+fresh
+sub start "$T/fw/m7.elf"
+echo inactive > "$WESTON_FILE"
+rm -f "$WESTON_FILE.calls"
+sub stop
+check "R5 sub stop: weston started again" grep -q '^start weston' "$WESTON_FILE.calls"
+check "R5 sub stop: exit 0" rc_is 0
+check "R5 sub stop: OK weston line" has 'OK weston-active'
+# a Weston that was already down before start is not started by us
+fresh
+echo inactive > "$WESTON_FILE"
+sub start "$T/fw/m7.elf"
+rm -f "$WESTON_FILE.calls"
+sub stop
+check "R5 weston down before: not started" sh -c "! grep -q '^start' $WESTON_FILE.calls"
+echo active > "$WESTON_FILE"
+
+# R6. sub start: signal during start rolls everything back
+fresh
+printf 'hang\n' > "$T/mode"
+SYSFS_ROOT=$ROOT/sys SYSTEMCTL="sh $FIX/systemctl" M7_STATE_DIR=$SD RPROC_FW_ROOT=$T \
+	RPROC_POLL=0.05 RPROC_POLLS_PER_SEC=20 M7_TIMEOUT=30 sh "$script" start "$T/fw/m7.elf" > "$T/out" 2>&1 &
+pid=$!
+n=0
+while [ ! -e "$T/seen" ] && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+kill -TERM "$pid"
+wait "$pid"
+rcode=$?
+check "R6 TERM during start: exit 1" rc_is 1
+check "R6 TERM during start: rolled back" sub_restored
+check "R6 rollback message" has 'rolling back'
+
+# R7. sub stop refuses a state file that points outside the remoteproc class
+fresh
+sub start "$T/fw/m7.elf"
+sed "s|^rproc=.*|rproc=$T/evil|" "$SD/state" > "$SD/state.new" && mv "$SD/state.new" "$SD/state"
+mkdir -p "$T/evil"
+echo running > "$T/evil/state"
+sub stop
+check "R7 tampered rproc: exit 1" rc_is 1
+check "R7 tampered rproc: file outside untouched" test "$(cat "$T/evil/state")" = running
+sed "s|^rproc=.*|rproc=$RP|" "$SD/state" > "$SD/state.new" && mv "$SD/state.new" "$SD/state"
+sub stop
+check "R7 real rproc: cleaned up" sub_restored
+
+# R8. state dir that is a symlink is refused
+fresh
+mkdir -p "$T/real-state"
+ln -s "$T/real-state" "$SD"
+sub start "$T/fw/m7.elf"
+check "R8 symlinked state dir: exit 2" rc_is 2
+check "R8 nothing changed" untouched offline
+rm -f "$SD"
+
+# R9. no board address, user or forbidden command is hard-coded or run
+check "R9 no user@host or IPv4 in script" sh -c "! grep -E '[A-Za-z0-9_]+@[A-Za-z0-9_.-]+|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' '$script'"
+check "R9 forbidden names only in the guard" sh -c "[ \$(grep -E 'fw_setenv|saveenv|mmcblk0boot|update_uboot' '$script' | grep -vE '^#|case|\*fw_setenv' | wc -l) -eq 0 ]"
+check "R9 no package manager" sh -c "! grep -E '(opkg|dnf|apt-get|pip) (install|add)' '$script'"
 
 if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; exit 1; fi
