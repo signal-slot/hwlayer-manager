@@ -3,7 +3,7 @@
 Lints the WP5 support docs for advantage or acceptance claims without an
 evidence tag. POSIX sh plus awk; no dependencies.
 
-    sh scripts/check-wp5-claims.sh [file ...]
+    sh scripts/check-wp5-claims.sh [--sources] [file ...]
     sh scripts/check-wp5-claims.test.sh
 
 ## Rule
@@ -25,6 +25,18 @@ Exit status: 0 clean, 1 findings (printed as `file:line: untagged claim: ...`),
 `wp5-proposal.md` and `wp5-demo.md` (those are covered by
 `check-wp5-docs.sh`).
 
+## --sources (opt-in)
+
+`--sources` adds these docs, when they exist, to the file list (the default
+list, or the files given): `libliftoff-api-mapping`,
+`weston-drm-lease-source-read`, `agl-weston-version-source`,
+`libliftoff-licence-source`, `dlm-client-api-source`,
+`upstream-contribution-policy-read`, `agl-contribution-policy-read`,
+`toradex-weston-recipe-source`, `weston-imx-nxp-read`, `advise-host-metrics`
+(all `docs/<name>.md`). A missing one is skipped with a note on stderr, not an
+error. Same rule and exit codes. Without the flag nothing changes. The env
+var `WP5_CLAIMS_DOCS` overrides the docs directory (used by the test).
+
 ## Limits
 
 - Paragraph-level tagging is lenient: one tag excuses every claim in the
@@ -41,3 +53,12 @@ not edited. Docs added by other plans after this commit were not checked.
 
 `check-wp5-claims.test.sh` passes (pass, fail and missing-file cases using
 `scripts/testdata/check-wp5-claims/`).
+
+## Result of a `--sources` run
+
+Run 2026-11-29 on the integration tip (commit 42d8ba8): 4 of the 10 source
+docs exist (`advise-host-metrics`, `libliftoff-licence-source`,
+`toradex-weston-recipe-source`, `upstream-contribution-policy-read`); 6 were
+skipped as missing. One finding, in `docs/advise-host-metrics.md:5`: "nothing
+here says the planner is faster or slower" is a negated mention, not a claim
+(a false positive of the keyword rule). The docs were not edited.

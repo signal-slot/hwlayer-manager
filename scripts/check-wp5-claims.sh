@@ -1,10 +1,15 @@
 #!/bin/sh
 # Lint WP5 support docs for untagged advantage or acceptance claims.
-# Usage: sh scripts/check-wp5-claims.sh [file ...]
+# Usage: sh scripts/check-wp5-claims.sh [--sources] [file ...]
 # Exit: 0 clean, 1 findings, 2 usage/missing file. See check-wp5-claims-README.md.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-docs=$here/../docs
+docs=${WP5_CLAIMS_DOCS:-$here/../docs}
+sources=0
+for a in "$@"; do
+    shift
+    if [ "$a" = --sources ]; then sources=1; else set -- "$@" "$a"; fi
+done
 if [ $# -eq 0 ]; then
     set -- "$docs/wp5-gap-analysis.md" "$docs/wp5-evidence-plan.md" \
         "$docs/advisory-planner-design.md" "$docs/libliftoff-crosscheck.md" \
@@ -15,6 +20,19 @@ if [ $# -eq 0 ]; then
             */wp5-gap-analysis.md|*/wp5-evidence-plan.md) continue ;;
         esac
         [ -f "$f" ] && set -- "$@" "$f"
+    done
+fi
+if [ "$sources" = 1 ]; then
+    for n in libliftoff-api-mapping weston-drm-lease-source-read \
+        agl-weston-version-source libliftoff-licence-source \
+        dlm-client-api-source upstream-contribution-policy-read \
+        agl-contribution-policy-read toradex-weston-recipe-source \
+        weston-imx-nxp-read advise-host-metrics; do
+        if [ -f "$docs/$n.md" ]; then
+            set -- "$@" "$docs/$n.md"
+        else
+            echo "check-wp5-claims: --sources: skipping missing docs/$n.md" >&2
+        fi
     done
 fi
 for f in "$@"; do
