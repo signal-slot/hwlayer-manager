@@ -85,7 +85,8 @@ Notes:
   - Read the top-level register first, then the per-block ones, and keep all in one list, so a decoder can see which registers disagree.
 - **inferred**: only 32-bit reads; a narrower access to a device region can fault.
 - Caveats, all **inferred**:
-  - **Clocks and power.** If the DSS power domain or functional clock is off (tidss unbound, runtime PM), a read can hang or return an error. Sample only while the DSS is running, and only after the firmware has started it.  - **`/dev/mem` access.** Kernel options (`STRICT_DEVMEM`, `IO_STRICT_DEVMEM`) can refuse a region that a driver has claimed with `request_mem_region`; tidss maps its regions through the platform device, so a refusal while tidss is bound is possible. Whether the Torizon kernel refuses was not read.
+  - **Clocks and power.** If the DSS power domain or functional clock is off (tidss unbound, runtime PM), a read can hang or return an error. Sample only while the DSS is running, and only after the firmware has started it.
+  - **`/dev/mem` access.** Kernel options (`STRICT_DEVMEM`, `IO_STRICT_DEVMEM`) can refuse a region that a driver has claimed with `request_mem_region`; tidss maps its regions through the platform device, so a refusal while tidss is bound is possible. Whether the Torizon kernel refuses was not read.
   - **Not atomic.** The reads are separate bus accesses; a bit can be set between two of them. Sample twice and use the union.
   - **Racing with the kernel** is in section 4. A sample taken while tidss owns the VP shows what the kernel left, not what happened.
   - **Never write** from the sampler: a write of 1 clears the status the firmware or the kernel may still need.
