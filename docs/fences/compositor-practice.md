@@ -5,8 +5,8 @@
 This note is meant to record how three open-source compositor stacks drive
 the atomic fence properties, so that `composition-drm` can follow practice
 that already works for them (see [`../sync-fences.md`](../sync-fences.md)
-§3.2). **In this revision libliftoff and Weston were read; wlroots could not be
-read and says "not read"**; none of it is a hardware or M1 to M3 claim.
+§3.2). **All three were read, each only around its fence code; unread details say
+"not read"**; none of it is a hardware or M1 to M3 claim.
 
 Attempt made: one file per project at a released tag, namely
 `libweston/backend-drm/kms.c` of Weston 16.0.2, `backend/drm/atomic.c` of
@@ -16,8 +16,7 @@ time, 2026-11-29). The raw-file fetches for Weston, wlroots and libliftoff
 returned an anti-bot "Access Denied" page from the git host
 (gitlab.freedesktop.org). The shallow `git clone` of libliftoff into `$TMPDIR`
 later succeeded, and the Weston `kms.c` download succeeded with
-`--create-dirs`; the wlroots download was not permitted by the sandbox, so
-no source text was obtained for it.
+`--create-dirs`, and so did the wlroots `atomic.c` download.
 
 ## 2. Projects
 
@@ -45,10 +44,22 @@ no source text was obtained for it.
 
 ### wlroots
 
-- Tag and file: 0.20.2, `backend/drm/atomic.c`.
-- IN_FENCE_FD (plane, when the fd is closed): not read.
-- OUT_FENCE_PTR (whether, how, what is done with the result): not read.
-- Property absent: not read.
+- Tag and file: 0.20.2, `backend/drm/atomic.c` (raw file, read).
+- IN_FENCE_FD: *read from source*: when the commit state has a
+  `wait_timeline`, the connector commit exports a sync_file from the
+  timeline point (`wlr_drm_syncobj_timeline_export_sync_file`, lines 365 to
+  368) and returns false (commit refused) if the export fails. The fd is kept
+  as `primary_in_fence_fd` (line 399) and, if `>= 0`, added with
+  `set_plane_in_fence_fd(atom, crtc->primary, ...)` (lines 535 to 536), so
+  only the CRTC's primary plane gets it. The fd is closed in
+  `drm_atomic_connector_apply_commit` (lines 423 to 425) and in
+  `drm_atomic_connector_rollback_commit` (lines 440 to 442).
+- OUT_FENCE_PTR: *read from source*: no match in this file; no CRTC
+  `OUT_FENCE_PTR` is requested here.
+- Property absent: *read from source*: `set_plane_in_fence_fd` logs "Plane %u
+  is missing the IN_FENCE_FD property" at error level and sets
+  `atom->failed = true` (lines 484 to 489), so the atomic commit fails and
+  there is no CPU-side fallback in this file.
 
 ### libliftoff
 
@@ -75,31 +86,29 @@ no source text was obtained for it.
 | project | in-fence | out-fence | fallback when absent |
 |---|---|---|---|
 | Weston 16.0.2 | per plane, only when the plane state has a fence fd (`kms.c`) | none on the CRTC in this file; writeback connector only | legacy SetCrtc asserts no fence; atomic case not read |
-| wlroots 0.20.2 | not read | not read | not read |
+| wlroots 0.20.2 | primary plane only, from the commit's wait timeline exported as sync_file; fd closed on apply or rollback (`atomic.c`) | none in this file | commit fails (`atom->failed`), logged as error |
 | libliftoff v0.5.0 | caller-set layer property; change never forces re-allocation (`alloc.c`) | not touched by the library | not read |
 
 ## 4. What this means for composition-drm
 
-libliftoff and Weston were read (partly); wlroots is still *not read*.
+All three files were read only around their fence code (grep hits).
 
-- *read from source* (Weston `kms.c`): the CRTC `OUT_FENCE_PTR` is not
-  requested in the file read; only the in-fence is added, and only when a
-  plane state has a fence. Requesting `OUT_FENCE_PTR` is therefore not
-  something every compositor does.
-
-- *read from source* (libliftoff `alloc.c`): a plane allocator can treat the
-  in-fence value as not affecting plane assignment; a per-frame new fence fd
-  need not trigger re-planning. The engine's planner could do the same.
-
-- *inferred*: the design in `sync-fences.md` §3.2 (set `IN_FENCE_FD` only
-  where the plane lists it, request `OUT_FENCE_PTR` only where the CRTC lists
-  it) is unchanged by this note; it neither confirms nor contradicts it.
-- *inferred*: the open question of who closes the in-fence fd after commit
-  and who owns the out-fence fd is still to be answered from source; a rerun
-  with a working clone should read that first in each project.
-- *inferred*: the fallback when a property is absent (commit without the
-  fence, with a CPU-side wait or with the layer refused) should be checked in
-  the same rerun, because it decides the `composition-drm` error mapping.
-- *inferred*: a rerun needs a shallow `git clone --depth 1 --branch <tag>` per
-  project into `$TMPDIR` to be permitted on the node, since the raw HTTP
-  route is blocked by the host's bot filter.
+- *read from source* (wlroots `atomic.c`): the in-fence fd is owned by the
+  per-commit state and closed in both the apply and the rollback function,
+  so `composition-drm` can close its copy once the commit outcome is known,
+  on success and on failure.
+- *read from source* (wlroots `atomic.c`, Weston `kms.c`): wlroots fails the
+  commit when a plane lacks `IN_FENCE_FD`, which fits reporting a backend
+  error rather than scanning out an unready buffer; Weston adds the property
+  only when a plane state carries a fence, so an unfenced commit carries no
+  fence property.
+- *read from source* (Weston `kms.c`, wlroots `atomic.c`): neither file
+  requests a CRTC `OUT_FENCE_PTR` (Weston uses only the writeback
+  connector's out-fence), so it can stay optional in `composition-drm`.
+- *read from source* (libliftoff `alloc.c`): a changed in-fence value does
+  not invalidate the previous plane allocation, so the planner need not
+  re-plan only because a fence changed.
+- *inferred*: the §3.2 design in [`../sync-fences.md`](../sync-fences.md)
+  (only where the plane or CRTC lists the property) is consistent with these
+  three; who closes an out-fence fd, and Weston's and libliftoff's behaviour
+  for a plane lacking the property, remain *not read*.
