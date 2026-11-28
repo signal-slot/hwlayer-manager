@@ -270,6 +270,77 @@ impl<L: BufferLookup> BufferLookup for WithTarget<'_, L> {
 /// each, and at most `options.limits.backend_checks` calls of `accept`. If a
 /// search is cut and a later candidate is accepted, the composed layers that
 /// the cut candidate would have kept on planes get [`Blocker::Budget`].
+///
+/// # What the advice means
+///
+/// The result is advisory. It says which layers could go on planes and which
+/// run the caller would draw into the composition target, as far as the
+/// capability data and `accept` say. It commits nothing, reserves no plane
+/// and no buffer, and is not a [`Plan`]. The caller still renders the
+/// composed layers, builds the real frame and checks it with the driver (a
+/// DRM `TEST_ONLY` commit) before it presents; `docs/advisory-planner-design.md`
+/// describes this split.
+///
+/// # Examples
+///
+/// One primary plane cannot show two layers, so the advice asks for both to
+/// be composed into the target:
+///
+/// ```
+/// use composition_core::{
+///     advise, AdviseOptions, BlendMode, BufferId, BufferInfo, BufferLookup, Capabilities,
+///     ComposeTarget, FormatModifier, Frame, Layer, Modifier, OutputCaps, OutputId,
+///     PixelFormat, PlaneCaps, PlaneId, PlaneKind, Rect, Size, Transform, Verdict, Zpos,
+/// };
+///
+/// struct Buffers;
+/// impl BufferLookup for Buffers {
+///     fn buffer_info(&self, _: BufferId) -> Option<BufferInfo> {
+///         Some(BufferInfo {
+///             size: Size::new(64, 64),
+///             format: PixelFormat::XRGB8888,
+///             modifier: Modifier::LINEAR,
+///         })
+///     }
+/// }
+///
+/// let mut caps = Capabilities::default();
+/// caps.outputs
+///     .push(OutputCaps { id: OutputId(0), size: Size::new(64, 64), refresh_mhz: 60_000 })
+///     .unwrap();
+/// let mut plane = PlaneCaps {
+///     id: PlaneId(1),
+///     kind: PlaneKind::Primary,
+///     outputs: 1,
+///     blend_modes: BlendMode::Opaque.mask(),
+///     transforms: Transform::Normal.mask(),
+///     zpos: Zpos::Fixed(0),
+///     full_output_only: true,
+///     ..PlaneCaps::default()
+/// };
+/// plane.formats.push(FormatModifier::linear(PixelFormat::XRGB8888)).unwrap();
+/// caps.planes.push(plane).unwrap();
+///
+/// let area = Rect::new(0, 0, 64, 64);
+/// let layers = [
+///     Layer::new(BufferId(1), area, area, 0),
+///     Layer::new(BufferId(2), area, area, 1),
+/// ];
+/// let frame = Frame { output: OutputId(0), layers: &layers };
+/// let options = AdviseOptions {
+///     compose: Some(ComposeTarget {
+///         format: PixelFormat::XRGB8888,
+///         modifier: Modifier::LINEAR,
+///         blend: BlendMode::Opaque,
+///     }),
+///     ..AdviseOptions::default()
+/// };
+///
+/// // `Verdict::Accept` stands in for the caller's TEST_ONLY check.
+/// let advice = advise(&frame, &caps, &Buffers, &options, |_, _| Verdict::Accept).unwrap();
+/// assert!(!advice.is_direct());
+/// assert_eq!(advice.compose_run(), Some((0, 1)));
+/// ```
 pub fn advise<L: BufferLookup>(
     frame: &Frame<'_>,
     caps: &Capabilities,
