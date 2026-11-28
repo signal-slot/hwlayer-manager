@@ -5,9 +5,10 @@ what the Cortex-M7 needs to have the display mix powered and the DPU/LDB out of
 reset, who may switch these, and what Linux does to them. No board was
 accessed. Nothing was built or run.
 
-Each finding is tagged **read from source** (with file:line at the pin below)
-or **inferred**. One recorded observation made by another item is cited as
-such; this item observed nothing.
+Each finding is tagged **read from source** (with file:line at the pin
+below), **inferred**, or — where another item's dated board record is quoted
+(§2 and §6) — **observed**, with the run date 2026-11-27 on the quoting
+line. This item observed nothing itself.
 
 It does not repeat:
 
@@ -54,9 +55,15 @@ Limits, stated plainly:
   instead. Before quoting a number elsewhere, check it with `grep -n` on a
   checkout at the pin.
 - **The stock config is not the board's config.** The board runs Toradex
-  Reference Multimedia 7.8.0, kernel 6.6.157-7.8.0. Toradex's imx-sm commit
-  and Verdin SM configuration were **not read**, and no public Toradex imx-sm
-  fork was found (see [imx95-sm-display-lm.md](imx95-sm-display-lm.md) §1).
+  Reference Multimedia 7.8.0, kernel 6.6.157-7.8.0. When this note was first
+  written, no Toradex imx-sm fork was found ([imx95-sm-display-lm.md](imx95-sm-display-lm.md)
+  §1, 2026-11-28). A pinned layer-recipe read made the same day supersedes
+  that: the image builds a Toradex fork `imx-sm-toradex` with
+  `SYSTEM_MANAGER_CONFIG = "verdin-imx95"` and
+  `SRCREV 9e5555333eb27c75dc670945443a13dfc2760f16` (read from source
+  2026-11-28, recipe at `33dc3310b4ee14c592da5896470dd713cc191a88`,
+  [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2), but the fork's
+  `configs/verdin-imx95.cfg` was still not read (2026-11-28, same doc §6).
   The `mx95evk` permissions below are NXP's reference. That the Verdin image
   uses the same permissions is **inferred**.
 - The NXP 6.6 tree stands in for the Toradex kernel. That they share these
@@ -72,6 +79,7 @@ Limits, stated plainly:
 | Linux uses the same numbers: `IMX95_PD_CAMERA 3`, `IMX95_PD_DISPLAY 13` | LX `include/dt-bindings/power/fsl,imx95-power.h:12,22` | read from source |
 | In `displaymix.cfg`, every DISPLAYMIX resource names `PD_DISPLAY`: `DC` (:39-41; it is also the only one that names `PD_CAMERA`), `DC0` (:49), `DC1` (:50-51), `BLK_CTRL_DISPLAYMIX` (:60), `LVDS` (:64-65), `GPV_DISPLAY` (:66) | SM `devices/MIMX95/configtool/displaymix.cfg` | read from source |
 | In the Linux SoC dtsi, these nodes are on `<&scmi_devpd IMX95_PD_DISPLAY>`: `dispmix_csr` (syscon@4b010000), `displaymix_irqsteer`, `lvds_csr`, `ldb0_phy`, `ldb1_phy`, `dpu`. `mipi_dsi` and `display_master_csr` are on `IMX95_PD_CAMERA`. `ldb`, `display_pixel_link` and `pixel_interleaver` have no `power-domains` and depend on their parent's domain | LX `arch/arm64/boot/dts/freescale/imx95.dtsi`, by node label; lines not counted. For dtsi line ranges, see [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) | read from source |
+| The board's running device tree gives power-domain index 13 to `display-controller@4b400000` (`dpu`), `syscon@4b010000` (`dispmix_csr`), `syscon@4b0c0000` (`lvds_csr`) and its `phy@8` (`fsl,imx95-lvds0-phy`), and index 3 to `dsi@4acf0000`; `ldb@4` and `bridge@4b0d0000` (`pixel_interleaver`) have no `power-domains` property. The cells read `0x5c / 0x0d` and `0x5c / 0x03` (phandle `0x5c` not resolved to a node in the snapshots; the index values are 13 and 3) | [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt) selected-nodes section; [observed-2026-11-28.txt](imx95-zephyr/observed-2026-11-28.txt) node dumps | observed 2026-11-27 |
 
 So an LVDS scanout from the M7 needs **one** power domain: `PD_DISPLAY` (13).
 `PD_CAMERA` (3) is needed only for the DSI branch, and through `DC`'s TRDC
@@ -208,11 +216,21 @@ and the observation):
 - **When the DPU runtime-suspends** (for example when the CRTC is disabled
   because Weston stopped or the output is off) and no other device on the
   domain is active, genpd powers `display` off. The SCMI vote of AP-NS
-  becomes OFF. On the board, the DPU is the only device attached
-  (observation above), so nothing else holds the domain. If the dispmix and
-  lvds CSR were attached, they would keep it on: runtime PM is never enabled
-  for them, so `pm_runtime_suspended()` is false. The Toradex DT apparently
-  does not attach them, which is inferred from the summary.
+  becomes OFF. On the board, `pm_genpd` lists the DPU as the only child of
+  `display` (observed 2026-11-27, above), so nothing else held the domain at
+  that moment. If the dispmix and lvds CSR devices were attached to the
+  genpd, they would keep it on: runtime PM is never enabled for them, so
+  `pm_runtime_suspended()` is false. Corrected 2026-11-28: the earlier line
+  "the Toradex DT apparently does not attach them" was wrong about the DT —
+  the board's running DT carries `dispmix_csr`, `lvds_csr` and its `phy@8`
+  enabled, with `power-domains` on all three, and `ldb@4` enabled with its
+  gates active (observed 2026-11-27, the §2 board row and the snapshots).
+  The 23:00 snapshot also lists devlinks whose supplier is an SCMI device
+  (`platform:firmware:scmi` and `scmi_protocol:scmi_dev.4`) to
+  `4b010000.syscon`, `4b0c0000.syscon` and `4b0c0000.syscon:phy@8` (observed
+  2026-11-27, [observed-2026-11-28.txt](imx95-zephyr/observed-2026-11-28.txt)
+  sysfs section). Whether those devices are genpd children of `display` was
+  not settled by the snapshots (not observed).
 - **At boot**, `genpd_power_off_unused` would power off `display` if no
   enabled device kept it on. On a Linux DT with the display nodes disabled
   (the design of [imx95-sm-display-lm.md](imx95-sm-display-lm.md) §4), Linux
@@ -268,7 +286,11 @@ Summary for M2:
   - `SM_DISPLAY_CONFIG_FUNC` (defined nowhere in the tree).
 - The SDK `fsl_power.h` values.
 - The meaning of `FUNC_STAT_PSW_STAT` in the reference manual.
-- The Toradex Verdin SM configuration and the Toradex kernel deltas to the
+- The Toradex Verdin SM configuration: its fork name (`imx-sm-toradex`),
+  `SRCREV` and config name (`verdin-imx95`) are on record from the pinned
+  layer-recipe read (read from source 2026-11-28,
+  [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2); the cfg itself
+  is still unread (2026-11-28, same doc §6). The Toradex kernel deltas to the
   drivers in §6.
 - The second half of `drivers/base/power/domain.c` (`pm_genpd_init`, noirq
   suspend), which was read only as a summary.
