@@ -71,4 +71,24 @@ rhas "(measured on Linux 2026-01-02, Zephyr 2026-01-03)" "report dates"
 rhas "| M-1.median frame interval median | 16.667000 ms | 16.846000 ms | +0.179 ms |" "report M-1 diff"
 rhas "| M-3.dropped dropped frames | 1 frames | 0 frames | -1 frames |" "report counts"
 rhas "| M-5.plane plane assignment (first validate ok) | layer 0 plane 31 zpos 0 | not measured | not measured |" "report not measured"
+
+# hand-computed fixture: latch tev 16.667 / 33.334 ms after t0; commits return at 0.3 / 17.0 ms
+$T $D/valid.trace >"$tmp/v.txt" || bad "valid.trace exit"
+has "$tmp/v.txt" 'RUN date=2026-11-29 side=linux tool=trace-to-metrics' "valid.trace RUN line"
+has "$tmp/v.txt" 'id=M-1.max name="frame interval max" unit=ms value=16.667000' "valid.trace interval max"
+has "$tmp/v.txt" 'id=M-2a.median name="commit-to-latch median" unit=ms value=16.350500' "valid.trace latency median"
+has "$tmp/v.txt" 'id=M-2a.p95 name="commit-to-latch p95" unit=ms value=16.367000' "valid.trace latency p95"
+has "$tmp/v.txt" 'id=M-3.latched name="latched frames" unit=frames value=2' "valid.trace latched"
+
+# malformed CETRACE line (t=abc): exit 2, message on stderr, nothing on stdout
+$T $D/bad.trace >"$tmp/b.out" 2>"$tmp/b.err"
+[ $? -eq 2 ] && ok "bad.trace exit 2" || bad "bad.trace exit 2"
+[ ! -s "$tmp/b.out" ] && ok "bad.trace: no stdout" || bad "bad.trace: no stdout"
+has "$tmp/b.err" "trace-to-metrics: line 4: t=abc is not an unsigned integer" "bad.trace message"
+
+# usage error: no LOG argument
+$T >"$tmp/u.out" 2>"$tmp/u.err"
+[ $? -eq 2 ] && ok "usage exit 2" || bad "usage exit 2"
+[ ! -s "$tmp/u.out" ] && ok "usage: no stdout" || bad "usage: no stdout"
+has "$tmp/u.err" "usage: trace-to-metrics.py" "usage message"
 exit $fail
