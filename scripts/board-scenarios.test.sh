@@ -533,9 +533,9 @@ rm -rf "$T/out"
 sh "$script" --out "$T/out" --rows A1,A4 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
 rc=$?
 [ "$rc" -eq 0 ] && ok || bad "A1,A4 rc=$rc"
-grep -q '^A1 startup PASS$' "$T/stdout" && grep -q '^A4 lease-loss PASS$' "$T/stdout" &&
-	grep -q '^A2 steady-state NOT-RUN$' "$T/stdout" &&
-	grep -q '^A6 display-recovery NOT-RUN$' "$T/stdout" && ok || bad "summary lines"
+grep -q '^A1 startup PASS host_start=' "$T/stdout" && grep -q '^A4 lease-loss PASS host_start=' "$T/stdout" &&
+	grep -q '^A2 steady-state NOT-RUN host_start=' "$T/stdout" &&
+	grep -q '^A6 display-recovery NOT-RUN host_start=' "$T/stdout" && ok || bad "summary lines"
 [ "$(sed -n 1p "$T/out/A2/result.txt")" = "SCENARIO steady-state NOT-RUN" ] && ok || bad "A2 NOT-RUN file"
 
 printf '#!/bin/sh\necho "$1 $2" >> "%s/hook.log"\n' "$T" > "$T/hook"
@@ -547,6 +547,26 @@ A2 hold-end" ] && ok || bad "hook calls"
 sh "$script" > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "usage exit"
 sh "$script" --rows A9 "$T/harness" > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "bad row exit"
 sh "$script" "$T/nonexistent" > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "missing harness exit"
+
+# ---- host time per row: all of A1-A6, also BLOCKED and FAIL rows
+rm -rf "$T/out"
+MOCK_MS=blocked MOCK_TP_LEASE=exit1 sh "$script" --out "$T/out" --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+for r in A1 A2 A3 A4 A5 A6; do
+	f=$T/out/$r/result.txt
+	hs=$(sed -n 's/^host_start=//p' "$f"); he=$(sed -n 's/^host_end=//p' "$f")
+	sec=$(sed -n 's/^host_seconds=//p' "$f")
+	iso='^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$'
+	want=$(python3 -I -c 'import sys,datetime as d
+f=lambda x:d.datetime.strptime(x,"%Y-%m-%dT%H:%M:%SZ")
+print(int((f(sys.argv[2])-f(sys.argv[1])).total_seconds()))' "$hs" "$he" 2>/dev/null)
+	if printf '%s\n%s\n' "$hs" "$he" | grep -Evq "$iso"; then bad "$r host time not ISO: $hs $he"
+	elif ! printf '%s' "$sec" | grep -Eq '^[0-9]+$'; then bad "$r host_seconds=$sec"
+	elif [ "$sec" != "$want" ]; then bad "$r host_seconds=$sec, end-start=$want"
+	elif ! grep -q "^$r .* host_start=$hs host_end=$he host_seconds=$sec\$" "$T/stdout"; then bad "$r summary lacks its host time"
+	else ok; fi
+done
+grep -q '^A5 modeset BLOCKED ' "$T/stdout" && ok || bad "host-time case: A5 not BLOCKED"
+grep -q '^A1 startup FAIL ' "$T/stdout" && ok || bad "host-time case: A1 not FAIL"
 
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"

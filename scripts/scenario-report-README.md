@@ -13,7 +13,15 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   (`SCENARIO name RESULT`, then evidence and `failed:` / `BLOCKED:` lines),
   the `failed:` and `BLOCKED:` reasons go into Detail. A later log, or a later
   line, replaces an earlier one for the same row.
-- **Host time.** `board-scenarios.sh` prints none, so the caller supplies it,
+- **Per-row host time.** `board-scenarios.sh` records, for every row (also
+  BLOCKED, SKIPPED/NOT-RUN and FAIL), `host_start=` and `host_end=` (UTC
+  `YYYY-MM-DDThh:mm:ssZ`) and `host_seconds=` (whole seconds, end minus
+  start). They are in each row's `result.txt` (one line each, after the
+  `SCENARIO` line) and appended to the summary line:
+  `A1 startup PASS host_start=... host_end=... host_seconds=9`. The report
+  accepts both forms, shows them in Detail, and uses `host_start` as the
+  row's Host time unless a prefix or `host time:` line gives one.
+- **Host time otherwise.** If the log has no such fields, the caller supplies it,
   either as a prefix (`2026-11-28T10:05:00Z A3 stop-restart PASS`) or as a
   line `host time: 2026-11-28T10:00:00Z` that covers the rows after it. The
   format is ISO 8601 `YYYY-MM-DDThh:mm:ss[Z|+hh:mm]`.

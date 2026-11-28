@@ -88,6 +88,23 @@ python3 -I "$rep" --board nanopc-t6 --disclaimer "$T/p1.log" "$T/p2.log" \
 	> "$T/merged.md"
 t "two logs merge and pass the checker" sh "$chk" "$T/merged.md"
 
+# Per-row host time: summary-line fields and result.txt lines are shown.
+cat > "$T/ht.log" <<'LOG'
+A1 startup PASS host_start=2026-11-28T12:00:00Z host_end=2026-11-28T12:00:09Z host_seconds=9
+A2 steady-state BLOCKED host_start=2026-11-28T12:00:09Z host_end=2026-11-28T12:00:09Z host_seconds=0
+SCENARIO steady-state BLOCKED
+host_start=2026-11-28T12:00:09Z
+host_end=2026-11-28T12:00:09Z
+host_seconds=0
+BLOCKED: no sink
+LOG
+python3 -I "$rep" --board x "$T/ht.log" > "$T/ht.md" 2>/dev/null
+t "summary host time shown, used as the row time" grep -q '^| A1 | PASS | 2026-11-28T12:00:00Z | observed | startup; host_start=2026-11-28T12:00:00Z host_end=2026-11-28T12:00:09Z host_seconds=9' "$T/ht.md"
+t "BLOCKED row keeps its times and reason" grep -q '^| A2 | BLOCKED | 2026-11-28T12:00:09Z | observed | steady-state; host_start=.*host_seconds=0; no sink' "$T/ht.md"
+# Times only in the result.txt block (older summary line).
+printf 'A1 startup PASS\nSCENARIO startup PASS\nhost_start=2026-11-28T13:00:00Z\nhost_end=2026-11-28T13:00:02Z\nhost_seconds=2\n' > "$T/ht2.log"
+python3 -I "$rep" --board x "$T/ht2.log" 2>/dev/null | grep -q '^| A1 | PASS | 2026-11-28T13:00:00Z | observed | startup; host_start=.*host_seconds=2' && ok "result.txt lines read" || bad "result.txt host lines"
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"

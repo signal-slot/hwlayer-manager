@@ -116,7 +116,10 @@
 # device it was given, undone before it exits. Only --source master and
 # kernel-lease are used.
 #
-# Prints one `ROW name RESULT` summary line per row. Exit: 0 every selected
+# Every row records host_start=, host_end= (UTC ISO-8601) and host_seconds=
+# (whole seconds) in result.txt, whatever its result.
+# Prints one `ROW name RESULT host_start=.. host_end=.. host_seconds=..`
+# summary line per row. Exit: 0 every selected
 # row PASS, 1 a row FAILed, 2 usage, 3 no FAIL but a row is BLOCKED or
 # NOT-RUN among the selected ones.
 
@@ -320,13 +323,21 @@ run_two_planes() {
 	check_trace "$1" two-planes
 }
 
+# host_now: h_iso (UTC ISO-8601) and h_epoch from one date call.
+host_now() {
+	h_now=$(date -u +'%Y-%m-%dT%H:%M:%SZ %s')
+	h_iso=${h_now% *} h_epoch=${h_now#* }
+}
+
 finish() { # ROW NAME: write result.txt from ev/bad
 	d=$out/$1
 	mkdir -p "$d"
 	if [ -n "$bad" ]; then st=FAIL; else st=${forced:-PASS}; fi
-	{ echo "SCENARIO $2 $st"; printf '%s' "$ev"
+	{ echo "SCENARIO $2 $st"
+	  echo "host_start=$h_start"; echo "host_end=$h_end"
+	  echo "host_seconds=$h_secs"; printf '%s' "$ev"
 	  printf '%s' "$bad" | sed 's/^/failed: /'; } > "$d/result.txt"
-	echo "$1 $2 $st"
+	echo "$1 $2 $st host_start=$h_start host_end=$h_end host_seconds=$h_secs"
 	eval "res_$1=$st"
 }
 
@@ -563,6 +574,7 @@ for r in A1 A2 A3 A4 A5 A6; do
 	A4) name=lease-loss ;; A5) name=modeset ;; A6) name=display-recovery ;;
 	esac
 	ev= bad= forced=
+	host_now; h_start=$h_iso; s_epoch=$h_epoch
 	case $sel in
 	*",$r,"*) "row_$(echo "$r" | tr 'A' 'a')" ;;
 	*)
@@ -570,6 +582,8 @@ for r in A1 A2 A3 A4 A5 A6; do
 		note "row not selected"
 		;;
 	esac
+	host_now; h_end=$h_iso; h_secs=$((h_epoch - s_epoch))
+	[ "$h_secs" -ge 0 ] || h_secs=0
 	finish "$r" "$name"
 	eval "st=\$res_$r"
 	case $st in
