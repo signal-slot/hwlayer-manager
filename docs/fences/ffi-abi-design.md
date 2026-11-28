@@ -81,7 +81,7 @@ typedef uint64_t ce_ready_token;
 
 ```c
 /* Bind a token to a buffer at the end of drawing. ce_finish_write is
- * unchanged and means token = none. */
+ * unchanged and means no token. */
 ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, ce_ready_token token);
 
 /* Engine-tracked tokens (only if core-token keeps state). */
