@@ -3,7 +3,20 @@
 # Run ON the board. See am62p-state-snapshot-README.md.
 #   am62p-state-snapshot.sh [--root DIR] snapshot FILE
 #   am62p-state-snapshot.sh [--root DIR] compare BEFORE AFTER   (SAME or diff; 1 on difference)
+# --root DIR is the optional root prefix (default: empty, the real /); the test
+# uses it for a fixture tree. Read-only: nothing is written but FILE.
+# Besides services, drivers and connectors, the snapshot records:
+#   m4boot       the U-Boot variable, read with fw_printenv (read only);
+#                "unavailable" if the tool is missing or fails
+#   remoteproc   name, state and firmware name of every remoteproc instance
+#   fwpath       the firmware_class path parameter
+#   fwfile       size and sha256 of files in /lib/firmware and in the fwpath
+#                directory that match STATE_FW_GLOBS or that a remoteproc names
+#                as its firmware
+# A difference in any line is a restore failure (compare exits 1).
 # STATE_SYSTEMCTL / STATE_DOCKER override the systemctl / docker commands.
+# STATE_FW_PRINTENV overrides fw_printenv. STATE_FW_GLOBS: space separated
+# patterns of firmware file names (default "*am62p*r5f* *r5f* *zephyr*").
 set -u
 ROOT=
 while [ $# -gt 0 ]; do
@@ -14,13 +27,48 @@ while [ $# -gt 0 ]; do
 done
 SYSTEMCTL=${STATE_SYSTEMCTL:-systemctl}
 DOCKER=${STATE_DOCKER:-docker}
+FWPRINTENV=${STATE_FW_PRINTENV:-fw_printenv}
+FWGLOBS=${STATE_FW_GLOBS:-*am62p*r5f* *r5f* *zephyr*}
 FMT='{{.Names}}'
 usage() { echo "usage: $0 [--root DIR] snapshot FILE | compare BEFORE AFTER" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 
 rd() { [ -r "$1" ] && tr -d '\n' <"$1" || printf '?'; }
 
+fwlist() {
+    fwp=$(rd "$ROOT/sys/module/firmware_class/parameters/path")
+    [ "$fwp" = '?' ] && fwp=
+    echo "fwpath ${fwp:-empty}"
+    dirs="$ROOT/lib/firmware"
+    [ -n "$fwp" ] && dirs="$dirs $ROOT$fwp"
+    names=
+    for d in "$ROOT"/sys/class/remoteproc/remoteproc*; do
+        [ -f "$d/firmware" ] && names="$names $(rd "$d/firmware")"
+    done
+    for dir in $dirs; do
+        [ -d "$dir" ] || continue
+        for f in "$dir"/*; do
+            [ -f "$f" ] || continue
+            b=${f##*/}
+            hit=0
+            for g in $FWGLOBS; do
+                case $b in $g) hit=1 ;; esac
+            done
+            for n in $names; do [ "$b" = "$n" ] && hit=1; done
+            [ $hit = 1 ] || continue
+            shown=$(printf '%s' "$f" | sed "s|^$ROOT||")
+            echo "fwfile $shown $(wc -c <"$f" | tr -d ' ') $(sha256sum <"$f" | cut -d' ' -f1)"
+        done
+    done
+}
+
 body() {
+    if command -v "$FWPRINTENV" >/dev/null 2>&1 && v=$("$FWPRINTENV" m4boot 2>/dev/null); then
+        echo "m4boot ${v#m4boot=}"
+    else
+        echo "m4boot unavailable"
+    fi
+    fwlist
     for d in "$ROOT"/sys/class/remoteproc/remoteproc*; do
         [ -d "$d" ] || continue
         echo "remoteproc name=$(rd "$d/name") state=$(rd "$d/state") firmware=$(rd "$d/firmware")"
