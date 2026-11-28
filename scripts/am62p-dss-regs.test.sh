@@ -51,6 +51,39 @@ EOF
 # stdin
 py < "$data/drm-state.txt" > "$root/stdin.md" && has "$root/stdin.md" "drm-state" "stdin input"
 
+# Field positions against tidss v6.12 (see the comments in am62p-dss-regs.py).
+cat > "$root/fields.txt" <<'EOT'
+VP0 CONTROL = 0x00000020
+VP0 SIZE_SCREEN = 0x01df031f
+VP1 CONTROL = 0x00000001
+VID0 ATTRIBUTES = 0x0000000d
+VID0 SIZE = 0x006300c7
+VID0 GLOBAL_ALPHA = 0x000000ab
+VID1 ATTRIBUTES = 0x00000000
+OVR1.L0 ATTRIBUTES = 0x01901903
+OVR1.L1 ATTRIBUTES = 0x00003c06
+EOT
+py --json "$root/fields.txt" > "$root/fields.json" || bad "fields exit"
+python3 -I - "$root/fields.json" <<'EOT' && ok "field positions" || bad "field positions"
+import json, sys
+d = json.load(open(sys.argv[1]))
+v0, v1 = d["vps"]
+# GO is bit 5 only; ENABLE is bit 0 only
+assert (v0["go"], v0["enable"]) == (True, False)
+assert (v1["go"], v1["enable"]) == (False, True)
+assert v0["size"] == [800, 480]
+p0, p1 = d["planes"]
+# ATTRIBUTES 0xd: enable bit 0, format bits 6:1 = 6
+assert p0["enabled"] is True and p0["format_code"] == "0x06"
+assert p0["size"] == [200, 100] and p0["alpha"] == 0xab
+assert p1["enabled"] is False
+# OVR1 layer 0 = 0x01901903: enable bit 0 = 1, plane bits 4:1 = 1,
+# x bits 17:6 = 100, y bits 30:19 = 50 (AM62P/AM65X layout); the layer's
+# video port is the overlay number (1). VID1 has no POSITION line.
+assert p1["zorder"] == 0 and p1["vp"] == 1 and p1["layer_enabled"] is True
+assert p1["position"] == [100, 50]
+EOT
+
 # unknown format: exit 2, nothing on stdout
 py "$data/unknown.txt" > "$root/unk.out" 2> "$root/unk.err"
 rc=$?

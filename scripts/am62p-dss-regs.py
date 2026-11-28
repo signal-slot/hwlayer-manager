@@ -13,22 +13,59 @@ import json
 import re
 import sys
 
-# Bit fields of the regdump format. Source and verification status of each
-# entry: scripts/am62p-dss-regs-README.md ("Register fields").
+# Bit fields of the regdump format. Each field is checked against the Linux
+# tidss driver at tag v6.12 (drivers/gpu/drm/tidss/tidss_dispc.c and
+# tidss_dispc_regs.h; the one cited by docs/am62p-dss-gobit-source.md).
+# tidss_dispc_regs.h has only register offsets, no field macros: the bit
+# ranges are the literal (start, end) arguments of *_REG_FLD_MOD / *_REG_GET /
+# FLD_VAL in tidss_dispc.c. Status: matched / fixed / not found in source.
+# Per-field table: scripts/am62p-dss-regs-README.md ("Register fields").
+
+# DISPC_VP_CONTROL: dispc_vp_enable / dispc_vp_disable, (.., 0, 0). matched
 VP_CONTROL_ENABLE = (0, 0)
+# DISPC_VP_CONTROL: dispc_vp_go_busy / dispc_vp_go, (.., 5, 5). matched
 VP_CONTROL_GOBIT = (5, 5)
+# DISPC_VP_SIZE_SCREEN: dispc_vp_enable, FLD_VAL(hdisplay - 1, 11, 0). matched
 VP_SIZE_SCREEN_W = (11, 0)       # width - 1
+# DISPC_VP_SIZE_SCREEN: dispc_vp_enable, FLD_VAL(vdisplay - 1, 27, 16). matched
 VP_SIZE_SCREEN_H = (27, 16)      # height - 1
+# DISPC_VID_ATTRIBUTES: dispc_plane_enable, (.., !!enable, 0, 0). matched
 VID_ATTR_ENABLE = (0, 0)
+# DISPC_VID_ATTRIBUTES: dispc_plane_set_pixel_format, (.., dss_code, 6, 1).
+# matched
 VID_ATTR_FORMAT = (6, 1)
+# DISPC_VID_GLOBAL_ALPHA: dispc_plane_setup, 0xFF & (state->alpha >> 8).
+# matched
 VID_GLOBAL_ALPHA = (7, 0)
+# DISPC_VID_POSITION does not exist for the AM62P in tidss_dispc_regs.h; only
+# DISPC_VID_K2G_POSITION (K2G, written x | (y << 16) with no masks). NOT FOUND
+# in source for AM62P. Kept for regdump files that carry a VID POSITION line
+# (the shift 16 agrees with the K2G write; the widths are the script's own).
+# On AM62P the position is in OVR ATTRIBUTES, see OVR_ATTR_POS_* below.
 VID_POS_X = (13, 0)
 VID_POS_Y = (29, 16)
+# DISPC_VID_SIZE and DISPC_VID_PICTURE_SIZE: dispc_plane_setup writes
+# (w - 1) | ((h - 1) << 16) with no mask macros. Shifts 0 and 16 matched; the
+# top bits (13, 29) are NOT FOUND in source (the driver never masks).
 VID_SIZE_W = (13, 0)             # width - 1
 VID_SIZE_H = (29, 16)            # height - 1
+# DISPC_OVR_ATTRIBUTES(n): dispc_ovr_enable_layer, (.., !!enable, 0, 0).
+# matched
 OVR_ATTR_ENABLE = (0, 0)
+# DISPC_OVR_ATTRIBUTES(n): dispc_am65x_ovr_set_plane and
+# dispc_j721e_ovr_set_plane, (.., hw_plane, 4, 1). matched
 OVR_ATTR_PLANE = (4, 1)          # hardware plane placed in this layer
-OVR_ATTR_VP = (13, 10)           # video port the layer input comes from
+# AM62P (DISPC_AM625 case of dispc_ovr_set_plane = dispc_am65x_ovr_set_plane):
+# layer position in DISPC_OVR_ATTRIBUTES(layer), (.., x, 17, 6) and
+# (.., y, 30, 19). Added: the script had no position decode that exists on
+# AM62P.
+OVR_ATTR_POS_X = (17, 6)
+OVR_ATTR_POS_Y = (30, 19)
+# FIXED: the script decoded the layer's video port as bits 13:10 of
+# DISPC_OVR_ATTRIBUTES. No such field is in the driver; on AM62P bits 13:10
+# lie inside the x position (17:6). The driver selects the overlay by video
+# port: every OVR_REG_FLD_MOD passes hw_videoport as the overlay index, so the
+# overlay number is the video port number.
 
 
 def field(val, bits):
@@ -145,11 +182,13 @@ def parse_regdump(lines):
         if sz is None:
             sz = regs.get(("VID", n, None, "PICTURE_SIZE"))
         alpha = regs.get(("VID", n, None, "GLOBAL_ALPHA"))
-        zorder = vp = None
+        zorder = vp = ovr_pos = None
         layer_on = None
         for (ovr, layer), val in sorted(layers.items()):
             if field(val, OVR_ATTR_PLANE) == n:
-                zorder, vp = layer, field(val, OVR_ATTR_VP)
+                zorder, vp = layer, ovr   # overlay n belongs to VP n
+                ovr_pos = [field(val, OVR_ATTR_POS_X),
+                           field(val, OVR_ATTR_POS_Y)]
                 layer_on = bool(field(val, OVR_ATTR_ENABLE))
                 break
         planes.append({
@@ -158,8 +197,8 @@ def parse_regdump(lines):
             "format_code": None if attr is None else "0x%02x" % field(attr, VID_ATTR_FORMAT),
             "size": None if sz is None else [field(sz, VID_SIZE_W) + 1,
                                              field(sz, VID_SIZE_H) + 1],
-            "position": None if pos is None else [field(pos, VID_POS_X),
-                                                  field(pos, VID_POS_Y)],
+            "position": ovr_pos if pos is None else [field(pos, VID_POS_X),
+                                                     field(pos, VID_POS_Y)],
             "zorder": zorder,
             "vp": vp,
             "layer_enabled": layer_on,
