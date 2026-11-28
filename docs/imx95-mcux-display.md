@@ -42,9 +42,8 @@ appears as "IMX95VERDINEVK", quality "Early Access Release (EAR)" in REL
 (summary). `B/ChangeLog_board.md` lists only "[25.06.00] Initial version"
 (summary). The SDK that matches the Toradex 7.8.0 image therefore **was not
 established**; the SDK read here is newer than anything the board's Linux
-image is known to pair with. Release notes
-(`https://mcuxpresso.nxp.com/mcuxsdk/25.09.00/html/boards/i.MX/imx95verdinevk/releaseNotes/rnindex.html`)
-were *not read*.
+image is known to pair with. The SDK 25.09.00 release notes page for the
+board was *not read*.
 
 ## Answer in one paragraph
 
@@ -68,7 +67,7 @@ machine they assume**, so that part is open (see below).
 | No lvgl, fbdev, pxp or stand-alone LDB/DSI example in the Verdin board tree; LDB and DSI appear only as options inside `display_support` | read from source (EX) | `B/demo_apps` (only `hello_world`, `power_mode_switch`, `sai_low_power_audio`) |
 | Generic `display_examples/` (fbdev_freertos, mipi_dsi_compliant_test, ...) exist at EX root; whether any is enabled for i.MX95 was *not read* | read from source (EX), enablement not read | `EX/display_examples` |
 | `figure_display` has only `cm7/{app.h, hardware_init.c, pin_mux.*}`, a readme and `reconfig.cmake` in the board tree; its main source was **not found**. `fetch_decode/dpu_fetch_decode.c` was read as the nearest generic example, but that `figure_display` builds it is **not verified** | read from source (EX) / inferred | `B/driver_examples/dpu/figure_display`, `EX/driver_examples/dpu/fetch_decode/dpu_fetch_decode.c` |
-| Panels in `display_support.h`: `DEMO_PANEL_MX9_DSI_OLED` (13, default, RM692C9 1080x2340), `MIPI2HDMI` (14, ADV7535 1920x1080), `CAP_TOUCH_LVDS` (16, 1280x800), `CAP_TOUCH_DSI` (17, 1280x800 via SN65DSI83). Default interface `DPU_DI_MIPI`; with `DPU_DI_LVDS` display index is 1 and the output is LDB | read from source (EX) | `B/display_support.h` |
+| Panels in `display_support.h` (ids re-read 2026-11-29): `DEMO_PANEL_MX9_DSI_OLED` (13, default), `MIPI2HDMI` (14), `CAP_TOUCH_LVDS` (16), `CAP_TOUCH_DSI` (17). The resolutions and bridge parts named earlier (RM692C9 1080x2340, ADV7535 1920x1080, 1280x800 panels, SN65DSI83) come from the first read and were not re-checked; `prj.conf` does list display drivers `rm692c9`, `adv7535`, `sn65dsi83` and `it6263`. Default interface `DPU_DI_MIPI` (`DPU_DI_LVDS` is 0, `DPU_DI_MIPI` is 1); with `DPU_DI_LVDS` the display index is 1 and `BOARD_InitDisplayInterface` calls `LDB_Init(APP_LDB, APP_DPU_DISPLAY_INDEX, LDB_DUAL_PANEL, LVDS_SPWG)`, i.e. dual-panel mode and SPWG mapping in the example, not necessarily what a single Toradex panel needs | read from source (EX); resolutions not re-checked | `B/display_support.h`, `B/display_support.c` |
 | The Toradex 10.1" LVDS panel of this project is **not** one of the listed panels; `CAP_TOUCH_LVDS` is the closest, with panel identity not read | inferred | `B/display_support.h` |
 
 ### Drivers and DPU units
@@ -76,8 +75,8 @@ machine they assume**, so that part is open (see below).
 | Finding | Tag | Source |
 |---|---|---|
 | Verdin `prj.conf` enables `driver.dpu_1`, `driver.ldb_1`, `driver.mipi_dsi_imx`, `driver.lpi2c`, `driver.rgpio`, expanders and panel drivers | read from source (EX) | `B/driver_examples/dpu/prj.conf` |
-| `drivers/dpu_1/fsl_dpu.h` (Copyright 2023-2026): `DPU_Init(DISPLAY_SEERIS_Type *)`; units FetchDecode9, FetchRot9, FetchEco0-2, FetchLayer0-1, FetchYuv0-3, H/V scalers, LayerBlend1-6, BlitBlend9, Rop9, ConstFrame0/1/4/5, ExtDst0/1/4/5, Store9, DomainBlend0/1, FrameGen0/1, Sig0-2. Unit list cross-checked against the verbatim enum; other lines are summary | read from source (CORE) | `CORE/drivers/dpu_1/fsl_dpu.h` |
-| `drivers/dpu/` is the older Iris-MVPL variant (Copyright 2017-2020, `IRIS_MVPL_Type`); not the one the Verdin `prj.conf` selects | read from source (CORE) | `CORE/drivers/dpu/fsl_dpu.h` |
+| `drivers/dpu_1/fsl_dpu.h` (Copyright 2023-2026, `FSL_DPU_DRIVER_VERSION` 2.5.1): `DPU_Init(DISPLAY_SEERIS_Type *)`; units FetchDecode9, FetchRot9, FetchEco0-2, FetchLayer0-1, FetchYuv0-3, H/V scalers, LayerBlend1-6, BlitBlend9, Rop9, ConstFrame0/1/4/5, ExtDst0/1/4/5, Store9, DomainBlend0/1, FrameGen0/1, Sig0-2. **This is the union of two builds**: the header selects unit, offset and interrupt tables with `FSL_FEATURE_DISPLAY_SEERIS_MDR7` (offsets block, interrupt enum, `_dpu_unit_source`), and `dpu_unit_t` has a `#if !(MDR7)` part. `docs/imx95-m7-overlay-design.md` records that FetchYuv2, FetchEco2 and LayerBlend6 exist only in the non-MDR7 build. Which build applies to the i.MX95 was **not established from the MCUX files read here** (the device header was not found, see Corrections). `docs/imx95-m7-dpu-driver.md` reads the Zephyr `hal_nxp` copy and reports the MIMX9596 M7 uses the non-MDR7 (MDR5) layout; that is a different pin and was not re-read here | read from source (CORE, MDR7 conditionals verbatim; unit list from the earlier whole-file read); build selection: see sibling doc | `CORE/drivers/dpu_1/fsl_dpu.h` |
+| `drivers/dpu/` is the older Iris-MVPL variant (Copyright 2017, 2019-2020, base type `IRIS_MVPL_Type`); not the one the Verdin `prj.conf` selects | read from source (CORE) | `CORE/drivers/dpu/fsl_dpu.h` |
 | `fsl_dpu.c` (either variant), `fsl_ldb.[ch]`, `fsl_mipi_dsi.[ch]`, `fsl_dpu_irqsteer.h` exist but were **not read** | read from source (CORE), not read | `CORE/drivers/{dpu_1,ldb_1,mipi_dsi_imx,dpu_irqsteer}` |
 | `dpu_fetch_decode.c` init order: `DPU_Init`, `DPU_PreparePathConfig`, `DPU_InitDisplayTiming`, `DPU_SetDisplayConfig` (`kDPU_DisplayPrimOnTop`), `DPU_TriggerDisplayShadowLoad`, `APP_InitPixelLink`, `APP_StartDisplayInterface`, `DPU_StartDisplay` | read from source (EX) | `EX/driver_examples/dpu/fetch_decode/dpu_fetch_decode.c` |
 | Units used there: content stream FetchDecode0 + VScaler4/HScaler4 + ConstFrame0 + LayerBlend0 + an ExtDst; safety stream FetchDecode1 + VScaler5/HScaler5 + ConstFrame4 + LayerBlend2 + an ExtDst. DPR/PRG prefetch only if `APP_DPU_USE_PREFETCH` | read from source (EX) | same file |
@@ -91,7 +90,7 @@ machine they assume**, so that part is open (see below).
 | `B/sm/hal_config.h` (read whole): `SM_CLOCK 1`, `SM_POWER 1`, `SM_PINCTRL 1`, `CCM_CLOCK 0`, `CCMSRCGPC_POWER 0`, `IOMUXC_PINCTRL 0`. `B/nonsm/hal_config.h` is the inverse (M7 drives CCM/GPC/IOMUXC directly). Board `prj.conf` says "sm option2 now is for IMX95 CM7" | read from source (EX); `sm/hal_config.h` re-read verbatim from raw.githubusercontent.com at the pin on 2026-11-28 | `B/sm/hal_config.h`, `B/nonsm/hal_config.h` |
 | So the display build for the SM flow requests clocks and power from the SM over SCMI via that HAL; that the HAL uses SCMI is **inferred** from `scmi.h`/`scmi_cpu.h` includes and the `SM_*` naming. `sm_platform.h`, `hal_clock`, `hal_power`, agent id, MU base and channel were **not found** (not in CORE `components/`, which 404s; probably another manifest repo, not checked) | inferred; sources not read | `B/cm7/app_srtm.c` includes |
 | Display bring-up order: `SM_Platform_Init`, display MIX power on, camera MIX power on (DSI/CSI PHY registers live there), `BOARD_ConfigMPU`, pins, `BOARD_BootClockRUN`, console, root clocks, `BOARD_PrepareDisplay` | read from source (EX) | `hardware_init.c` |
-| Display root clocks requested: `dispapb` from SYSPLL1 DFS1/2 (div 3, comment 133 MHz), `dispaxi` from SYSPLL1 DFS2 (800 MHz), `dispocram` (div 2, 333 MHz), pixel clock `disp1pix` from VIDEOPLL1 (OLED: 4008 MHz VCO, 446.33 MHz, div 3), LDB path `ldbpllctl` 2986.2 MHz / `ldbpll` 497.7 MHz (the board file; the LPD5 board uses 4158 / 1039.5 MHz for the IT6263 bridge) | read from source (EX) | `B/display_support.c`, `hardware_init.c`, `imx95lpd5evk19/display_support.c` |
+| Display root clocks requested: `dispapb` from SYSPLL1 DFS1/2 (div 3, comment 133 MHz), `dispaxi` from SYSPLL1 DFS2 (800 MHz), `dispocram` (div 2, 333 MHz), pixel clock `disp1pix` from VIDEOPLL1 (OLED and external converter panels: `videopll1ctl` 4008 MHz, `videopll1` 446.333 MHz, div 3; `CAP_TOUCH_DSI`: 3360 MHz, 420 MHz, div 6), LDB path `ldbpllctl` 2986.2 MHz / `ldbpll` 497.7 MHz. Re-check of 2026-11-29: the VIDEOPLL1/`disp1pix`/LDB values are in `B/display_support.c`; the `dispapb`/`dispaxi`/`dispocram` names were **not found there** and are attributed to `hardware_init.c`, which was not re-read. The earlier LPD5 EVK figures (4158 / 1039.5 MHz) belong to another i.MX95 board, were **not re-verified** and are not a Verdin claim | read from source (EX); partly not re-verified as stated | `B/display_support.c`, `hardware_init.c` |
 | Direct register writes by the app: `DISPLAY__BLK_CTRL_DISPLAYMIX->PIXEL_LINK_CTRL`, `DISPLAY_ENGINES_CLOCK_CONTROL` (LDBPLL/7 select), `CAMERA__DSI_MASTER_CSR`, `CAMERA__DSI_OR_CSI_PHY_CSR` combo PHY | read from source (EX) | `B/display_support.c` |
 | **SM configuration / logical machine the examples assume: not found.** No file read names an SM config (e.g. an EVK or Verdin config), an LM id for the M7, or says that the DPU/LDB resources must be granted to the M7's LM. The only LM reference read is `SM_PLATFORM_LMID_A55` in `app_srtm.c`, used to detect A55 suspend/reset notifications | read from source (EX); absence | `B/cm7/app_srtm.c` |
 | It is therefore **inferred** that the examples need an SM image whose M7 LM may use the DISPLAY and CAMERA MIX power, the display clock roots and the DPU/IRQSTEER (output "display 0 B ... duplicate sent to Cortex-M"), and that this is satisfied on NXP EVKs by an SM config that is not part of EX. Whether Toradex's SM config does the same is **not known** | inferred | — |
@@ -100,16 +99,16 @@ machine they assume**, so that part is open (see below).
 
 | Finding | Tag | Source |
 |---|---|---|
-| DPU interrupt reaches the M7 through IRQSTEER: handlers `DISP_IRQSTEER1/3/7_DriverIRQHandler` each call `DPU_IRQHandler()`; `BOARD_InitDpuInterrupt()` writes `DPU_IRQSTEER->CHN_MASK[13] = 0x10249` (display 0), `[9]` (display 1), `[1] = 0x7` (blit) and `EnableIRQ`s them. Comment: "INT_OUT [2] - display 0 B (a duplicate to be sent to Cortex-M core)" | read from source (EX) | `B/display_support.c` |
-| VSYNC/latch signals: `kDPU_Group0ExtDst0ShadowLoadInterrupt` (content stream), `kDPU_Group0Display0ShadowLoadInterrupt` (display stream), `kDPU_Group0Store9FrameCompleteInterrupt` (blit complete); `dpu_1` header also has `DomainBlend0ShadowLoad/FrameComplete`, `DiSengcfgShadowLoad0` and FrameGen0 Int0..3 and `PrimSyncOn` | read from source (EX header macros; CORE enum) | `B/display_support.h`, `CORE/drivers/dpu_1/fsl_dpu.h` |
+| DPU interrupt reaches the M7 through IRQSTEER: handlers `DISP_IRQSTEER1/3/7_DriverIRQHandler` each call `DPU_IRQHandler()`; `BOARD_InitDpuInterrupt()` writes `DPU_IRQSTEER->CHN_MASK[13] = 0x10249U` and `[9] = 0x10249U`, each with `EnableIRQ` of `DISP_IRQSTEER1`/`3`, and `[1] = 0x7U` with `DISP_IRQSTEER7`. The 13 and 9 writes sit under `#if (0 == APP_DPU_DISPLAY_INDEX)` branches in that function, so which index writes which channel is **not stated here** (the earlier "display 0 / display 1" labelling was not confirmed by the 2026-11-29 re-check and is withdrawn); `[1]` is the blit one only by inference from the macro `APP_DPU_BLIT`. Comment in the file (spelling as in source): "INT_OUT [2] - display 0 B (a duplicate to be sent to Coretex-M core)" | read from source (EX); labelling inferred | `B/display_support.c` |
+| VSYNC/latch signals, selected by display index in `display_support.h`: index 0 uses `kDPU_Group0ExtDst0ShadowLoadInterrupt` (content stream), `kDPU_Group0ExtDst4ShadowLoadInterrupt` (safety stream), `kDPU_Group0Sig0ShadowLoadInterrupt` and `kDPU_Group0Display0ShadowLoadInterrupt` (display stream); index 1 (the LVDS case) uses ExtDst1, ExtDst5, `kDPU_Group1Sig1ShadowLoadInterrupt` and `Display1`; the blit side uses `kDPU_Group0Store9ShadowLoadInterrupt` (shadow load) and `Store9FrameComplete` (complete). Other names in the `dpu_1` header: `dpu_1` header also has `DomainBlend0ShadowLoad/FrameComplete`, `DiSengcfgShadowLoad0` and FrameGen0 Int0..3 and `PrimSyncOn` | read from source (EX header macros; CORE enum) | `B/display_support.h`, `CORE/drivers/dpu_1/fsl_dpu.h` |
 | Latch handling in the example: `APP_TriggerStreamShadowLoad` sets `isShadowLoadPending` and calls `DPU_TriggerPipelineShadowLoad`; `DPU_IRQHandler` reads `DPU_GetInterruptsPendingFlags`, the example clears the pending flag and `DPU_ClearInterruptsPendingFlags`; main loop updates a stream only when no shadow load is pending; interrupts enabled with `DPU_EnableInterrupts(APP_DPU, 0/1, mask)` | read from source (EX) | `dpu_fetch_decode.c` |
-| DPU register bases used: `0x4B780000` (stream 0), `0x4B7A0000` (stream 1), blit `0x4B430000` | read from source (EX) | `B/display_support.h` |
+| DPU register addresses in `display_support.h` (all typed `DISPLAY_SEERIS_Type *`): `APP_DPU` = `DISPLAY_SEERIS_BASE` (value defined in the device header, **not read** at the MCUX pin; `docs/imx95-m7-dpu-driver.md` reports `0x4B400000` from the Zephyr `hal_nxp` copy, a different pin); `APP_DPU_DC` = `0x4B780000` for display index 0 and `0x4B7A0000` for index 1; `APP_DPU_BLIT` = `0x4B430000`. `APP_DPU_DC` is the display-controller block of the selected index, not a separate "stream" base. The 0x4B780000 minus 0x4B400000 offset of 0x380000 is the sibling doc's inference | read from source (EX); base value from sibling doc | `B/display_support.h` lines 45-53 |
 
 ### Framebuffer memory
 
 | Finding | Tag | Source |
 |---|---|---|
-| Board linker script: M7 code `0x00001000` (252 KiB) and data `0x20004000` (104 KiB) in TCM; `m_ncache` at `0x80000000`, length 128 MiB, receives `NonCacheable` sections; resource table in DRAM at `0x88220000` | read from source (EX) | `B/driver_examples/dpu/linker/MIMX9596_cm7_ram.ld` |
+| Board linker script (re-read 2026-11-29): `m_interrupts` `0x00000000` (4 KiB), `m_text` `0x00001000` length `0x3F000` (252 KiB), `m_data` `0x20004000` length `0x1A000` (104 KiB), all in TCM; `m_ncache` `0x80000000` length `0x08000000` (128 MiB) receives `NonCacheable` and `NonCacheable.init`; resource table: `m_rsc_tbl` `0x2003C000` (16 KiB, TCM) and `m_rsc_tbl_in_dram` `0x88220000` (16 KiB, DRAM); the `.resource_table` output section itself is placed in `m_text` | read from source (EX) | `B/driver_examples/dpu/linker/MIMX9596_cm7_ram.ld` |
 | `figure_display` readme loads image binaries by J-Link `loadbin` at `0x80000000` and then a per-panel address (`0x809a3f80` OLED, `0x807e9000` MIPI2HDMI, `0x803e8000` both CAP_TOUCH panels): fixed DDR framebuffers | read from source (EX) | `.../figure_display/example_board_readme.md` |
 | `dpu_fetch_decode.c` instead uses a static `AT_NONCACHEABLE_SECTION_ALIGN(uint32_t s_frameBuffers[streams][sublayers][2][H][W], 32)` ARGB8888 array, double-buffered per stream, i.e. a non-cacheable DDR placement by linker section | read from source (EX) | `dpu_fetch_decode.c` |
 | M7 MPU in `board.c`: region 1 Device memory `0x80000000`/512 MB, region 14 non-cacheable `0x81000000`/1 MB (PDM), region 15 `0xC0000000`/256 MB (audio). Region 1 (base attribute) is device-like TEX=2/C=0/B=0; the "NonCacheable" label is backed by MPU region 10, and region 9 makes the first 64 MB cacheable under `USE_SDRAM` (see Line citations, corrections) | read from source (EX) | `B/board.c` |
@@ -122,7 +121,7 @@ machine they assume**, so that part is open (see below).
 |---|---|---|
 | Display examples are started from a **J-Link debugger** ("Launch the debugger in your IDE"); no U-Boot `bootaux` or Linux remoteproc text anywhere in the DPU examples' readmes | read from source (EX) | `.../figure_display/example_board_readme.md` |
 | The only Linux-coexistence example read, `rpmsg_lite_pingpong_rtos_linux/remote`, builds with `-DSCMI_LMM_POWER_CHANGE_PROCESSED=1`, includes `rsc_table.c`, `app_srtm.c` and **imx95lpd5evk19** (not Verdin) paths; its readme says "Make flash.bin and burn it to imx95 ... Boot to linux", i.e. the M7 is started by the boot image, shared memory base `0xb8000000` | read from source (EX) | `EX/multicore_examples/rpmsg_lite_pingpong_rtos_linux/remote` |
-| `rsc_table.c` is copied to TCM (`0x2001f000` NS) and to DRAM "for early M Core boot case" | read from source (EX) | `B/rsc_table.c` |
+| `rsc_table.c` comments (re-read 2026-11-29): at startup DDR is not enabled when the M core copies the resource table ("such as: 0x2001f000(NS)/0x3001F000(S) in TCM"); the table is then copied to the DRAM region `__RscTblInDramStart` as a "backup in dram" for the rpmsg resource table. The text "early M Core boot case" was not found and is withdrawn. The TCM address in the comment (`0x2001f000`) differs from the linker script's `m_rsc_tbl` (`0x2003C000`); the reason was not read | read from source (EX) | `B/rsc_table.c`, linker script above |
 | How the Toradex image starts an M7 (U-Boot `bootaux`, Linux `imx_rproc` over SCMI LMM) is **not covered by NXP's SDK text read** and belongs to the sibling source studies | not found | — |
 
 ## What this tells us about Zephyr on the Verdin
@@ -176,7 +175,7 @@ run or built). Line numbers refer to the raw file at the pin. The earlier
 | Init order: `DPU_Init` 578, `DPU_PreparePathConfig` 580, `DPU_InitDisplayTiming` 594, `DPU_SetDisplayConfig` 613, `DPU_TriggerDisplayShadowLoad` 615, `APP_InitPixelLink` 624, `APP_StartDisplayInterface` 626, `DPU_StartDisplay` 628; `main` 658 | `EX/driver_examples/dpu/fetch_decode/dpu_fetch_decode.c` | 578-628; 658 | read from source |
 | Latch: `isShadowLoadPending` 150, `APP_TriggerStreamShadowLoad` 341-345, flag cleared 352, `DPU_EnableInterrupts` 550-551, `DPU_IRQHandler` 641-651 | same | as listed | read from source |
 | Non-cacheable framebuffer array | same | 172 (`AT_NONCACHEABLE_SECTION_ALIGN`) | read from source |
-| `DPU_DI_LVDS 0`, `DPU_DI_MIPI 1`, panel ids, default `DPU_EXAMPLE_DI`/`DEMO_PANEL`; display index 1 for LVDS else 0; DPU bases `0x4B430000` (blit), `0x4B780000` (display 0), `0x4B7A0000` (display 1) | `B/display_support.h` | 12-17, 21, 25; 37-42; 47-53 | read from source |
+| `DPU_DI_LVDS 0`, `DPU_DI_MIPI 1`, panel ids, default `DPU_EXAMPLE_DI`/`DEMO_PANEL`; display index 1 for LVDS else 0; `APP_DPU_BLIT` `0x4B430000`, `APP_DPU_DC` `0x4B780000` (index 0) / `0x4B7A0000` (index 1), `APP_DPU` = `DISPLAY_SEERIS_BASE` (lines 45-53) | `B/display_support.h` | 12-17, 21, 25; 37-42; 47-53 | read from source |
 | Stream interrupt macros (ExtDst0/1/4/5, Display0/1, Store9 shadow load and frame complete) | `B/display_support.h` | 161-192 | read from source |
 | `DPU_Init` decl 838; `DPU_EnableInterrupts` 880; `DPU_TriggerPipelineShadowLoad` 952; `DPU_GetInterruptsPendingFlags` 1415; `DPU_ClearInterruptsPendingFlags` 1435; `DPU_InitDisplayTiming` 1464; `DPU_TriggerDisplayShadowLoad` 1527 | `CORE/drivers/dpu_1/fsl_dpu.h` | as listed | read from source |
 | Interrupt enums: Store9 frame complete 326, ExtDst0 shadow load 328, DomainBlend0 shadow load/frame complete 340-341, DiSengcfg shadow load0 343, FrameGen0 Int0-3 346-349, PrimSyncOn 383 | `CORE/drivers/dpu_1/fsl_dpu.h` | as listed | read from source |
@@ -212,6 +211,50 @@ Corrections found by this re-read:
 Still not read: `fsl_dpu.c` bodies, `fsl_ldb.c`, `fsl_mipi_dsi.c`,
 `fsl_dpu_irqsteer.h`, HAL and `SM_Platform_Init` sources, the device header
 that defines `Display0ShadowLoad`, `B/nonsm`, `B/ca55`, `B/cm33`.
+
+## Corrections (2026-11-28)
+
+Cross-checked against `docs/imx95-m7-overlay-design.md`,
+`docs/imx95-m7-dpu-driver.md`, `docs/imx95-m7-fb-memory.md` and
+`docs/imx95-dpu-source-6.6.md`, and the MCUX files re-fetched at the EX and
+CORE pins above (web fetch, partly condensed; the re-check ran on
+2026-11-29, the heading date is the one the item asked for). Nothing was
+built or run, no board was accessed, no MCUX code was copied here.
+
+1. **DPU base addresses.** `0x4B780000` / `0x4B7A0000` are `APP_DPU_DC`,
+   the per-display-index block, not "stream 0/1" bases. `APP_DPU` is
+   `DISPLAY_SEERIS_BASE`, whose value this document never read; `0x4B400000`
+   is the sibling doc's reading of the Zephyr `hal_nxp` copy (read from
+   source there, **inferred** to be the same at the MCUX pin).
+2. **`dpu_1` build variant.** The unit list is the union of the MDR7 and
+   non-MDR7 tables; the earlier "cross-checked against the verbatim enum"
+   hid that. The MIMX9596 selection (non-MDR7/MDR5) is the sibling doc's
+   reading of `hal_nxp`, not established at the MCUX pin.
+3. **IRQSTEER channel labels.** "CHN_MASK[13] display 0, [9] display 1" was
+   not supported: both writes are index-conditional. Withdrawn.
+4. **Interrupt names per display index** are now listed (index 0 versus the
+   LVDS index 1); the earlier row implied only the index-0 names.
+5. **Resource-table text.** "early M Core boot case" is not in
+   `rsc_table.c`; the comment says DDR is not up at copy time and the DRAM
+   copy is a backup. The TCM address in the comment differs from the linker
+   `m_rsc_tbl`. The linker row now lists every region with its length.
+6. **Clock row.** `dispapb`/`dispaxi`/`dispocram` are not in
+   `display_support.c`; the `CAP_TOUCH_DSI` and LDB figures were added; the
+   LPD5 EVK figures are marked as another board's and not re-verified.
+7. **LVDS example setup.** `LDB_Init(..., LDB_DUAL_PANEL, LVDS_SPWG)` added;
+   it describes the example, not the Toradex panel.
+8. **Copyright strings** corrected for `drivers/dpu` (2017, 2019-2020); a
+   `release notes` URL without a commit or tag was removed.
+9. **Other SoCs.** No i.MX8QM/8QXP or other-SoC claims were found in this
+   file. The MDR7 build is mentioned only as a variant name; its use by
+   other SoCs is not claimed here.
+10. **Zephyr.** This file makes no claim about the Zephyr driver beyond a
+    pointer to `docs/platform-capabilities.md`; nothing needed checking
+    against the `scripts/prepare-zephyr.sh` pin (v4.5.0).
+
+Not re-checked: the `hardware_init.c` clock names, panel resolutions,
+`fsl_dpu.h` line numbers (re-fetch was truncated), and everything listed
+under "Still not read".
 
 ## Per-example summary of points (2) and (3)
 
