@@ -102,6 +102,14 @@ chapters on importing state and on external properties were not read.
   export "may have side effects depending on the transference" and defer to
   the spec's importing-state sections. That export copies the payload and
   resets the object to unsignalled is therefore `[inferred]`, not confirmed.
+  The handle-type pages (`VkExternal{Semaphore,Fence}HandleTypeFlagBits`) say
+  `SYNC_FD` is "a POSIX file descriptor handle to a Linux Sync File or
+  Android Fence", that it "owns a reference to the underlying
+  synchronization primitive", and that they carry no transference or reset
+  wording `[read from source]`. The implementation may produce either a Linux
+  sync file or an Android fence "at the implementation's discretion"
+  `[read from source: semaphore page]`; that the engine must accept only
+  sync files on Linux is `[inferred]`.
 - Pending signal rule: a semaphore must be signalled or have a signal
   operation pending, and that signal operation, with those it depends on,
   must already be submitted (VUID -01135, -03254); no queue may be waiting
@@ -124,9 +132,9 @@ chapters on importing state and on external properties were not read.
   "transfers ownership of the file descriptor from the application to the
   Vulkan implementation", and the application must not use it after a
   successful import `[read from source: vkImportSemaphoreFdKHR]`; the
-  fence import page was not read. Ownership on a failed import is not
-  stated on the pages. `[inferred]` from extension Issue 1 that it stays with
-  the application.
+  `vkImportFenceFdKHR` has the same wording `[read from source]`. Ownership
+  on a failed import is not stated on either page; that it stays with the
+  application is `[inferred]` from extension Issue 1.
 - Errors: export returns `VK_SUCCESS` or `VK_ERROR_OUT_OF_HOST_MEMORY`,
   `VK_ERROR_TOO_MANY_OBJECTS`, `VK_ERROR_UNKNOWN`,
   `VK_ERROR_VALIDATION_FAILED`. `[read from source]`
@@ -170,5 +178,6 @@ from the readings above.
   producer that exports too early can hand over a fence that never signals
   or a wrongly "ready" frame.
 - **all:** two points stay unconfirmed: whether SYNC_FD export resets the
-  Vulkan object to unsignalled (in the spec's importing-state sections, not
-  read) and the exportable-properties query (not read).
+  Vulkan object to unsignalled (absent from the handle-type and get-fd pages;
+  it would be in the spec's synchronization chapter, not read) and the
+  exportable-properties query (absent from the pages read).
