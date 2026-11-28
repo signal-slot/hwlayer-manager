@@ -52,8 +52,7 @@ All **read from source (libdrm-2.4.123)**:
   gives `-EINVAL`, timeout `-ETIMEDOUT`. Then `dump_output_fb` runs.
   `close` does not appear next to `writeback_fence_fd`, so the fd is not
   closed in the lines read (the `grep` for `close(` was not exhaustive over
-  the whole flow) and the field is read uninitialised if the commit sets
-  nothing.
+  the whole flow).
 
 ## 3. Our side (local file, read)
 
