@@ -19,7 +19,7 @@ Tags, as in [`platform-capabilities.md`](platform-capabilities.md): every result
 | This repository | commit `6e882338cfc86dd661ef7a449f4bd7b5c6b24859` (`6e88233`), clean tree; harness code and fixtures unchanged. The earlier report ran at `7d0481f` plus a harness fix, and its step (f) at `ba1a840` |
 | libliftoff | `c4226a79b7a52f59bb51789b1eda112658609125` (`c4226a7`), the pinned commit; `build-liftoff.sh` printed it after its commit check. Fetched by the script into the project's dependency cache and built in a scratch directory, not vendored |
 | libdrm | headers only, system libdrm 2.4.134 (same as the report); symbols come from the harness's fake libdrm |
-| Toolchain | rustc 1.99.0, GCC 16.2.1 (same as the report). The meson/ninja versions were not recorded in this run |
+| Toolchain | rustc 1.99.0, GCC 16.2.1 (same as the report). meson 1.12.1 (**observed (host)**, `meson --version`, 2026-11-29, queried after the run on the same host; the ninja version was not recorded) |
 | Generator | `GEN_VERSION=1`, seed `0x5eed11f70ffc4226`, 200 samples, `edge=off` (sweep header, same as the report) |
 | Model settings | both `structural` and `full`, as in the report |
 
@@ -134,7 +134,7 @@ The 25 files under `findings/` replayed with the classes the report cites for th
 - Repository commit: the report's runs were at `7d0481f` plus a harness fix, and step (f) at `ba1a840`; this run is at `6e88233`. The harness code and fixtures are unchanged between them for what the report cites, and all outcomes agree.
 - The converted probe files lived in a different scratch directory than the report's. The case seed uses the file name only, and the counts agree, so the random frames reproduced.
 - This run recorded the per-frame lines of all 45 frame files; the report tabulates only the differing frames. Agreement is therefore stated per file here, and per class (counts) for the sweeps. Per-frame outcome of each of the 2,776 sweep frames per setting was not compared line by line against the earlier run, because the earlier run's frame lines were not kept in the repository. The class counts per family agree, which is the strongest comparison the repository's records allow.
-- meson/ninja versions were not recorded, and the build log of the report does not record them either.
+- The ninja version was not recorded, and the earlier report records neither meson nor ninja versions, so no comparison is possible.
 
 ## What this does and does not support
 
