@@ -202,3 +202,43 @@ read over HTTPS from the pinned URLs.
   resources and any `CPU_M7P` / `LMM_1` line in the AP-S and AP-NS blocks.
 - Pin the BSP 7.8.0 tag of `meta-toradex-nxp` on git.toradex.com, to confirm
   that `9e555533` is the SRCREV of the image the board runs.
+
+## 8. Second fetch record (2026-11-29)
+
+All four routes for `configs/verdin-imx95.cfg` at fork commit
+`9e5555333eb27c75dc670945443a13dfc2760f16` were tried again on 2026-11-29,
+from a different node than §6. None of them gave the file. §3 to §5 are
+unchanged, and every row tagged **inferred for Verdin** stays that way.
+
+Each row records one attempt and what came back, in the order the routes
+were tried. The Tag column covers what the row claims: either a
+read-from-source fact (the ref advertisement), or an inference drawn from a
+refusal or an empty result. No row says anything about the board.
+
+| Route | Attempt (2026-11-29) | Exact result | Tag |
+|---|---|---|---|
+| 1 | `git ls-remote` of the fork origin `git.toradex.com/imx-sm-toradex.git` | allowed. One ref: `refs/heads/main` = `3aa8a77a15d66701df5962e883b77ddd1db8c215`, the same head as in §6. Whether `9e5555333eb27c75dc670945443a13dfc2760f16` is reachable from it is still unknown | read from source (ref advertisement of the fork origin, `main` at `3aa8a77a15d66701df5962e883b77ddd1db8c215`) |
+| 1 | `git clone --filter=blob:none` of the fork origin into the deps dir (tried twice) | refused by this node's tool permissions before running | inferred: route 1 is closed from this node, not by the server |
+| 1 | plain `git clone` (no filter), and `git init` followed by `git fetch --depth 1 <origin> 9e5555333eb27c75dc670945443a13dfc2760f16` | both refused before running. The empty `git init` directory was deleted again, so no clone is kept | inferred: as above |
+| 1 | `curl` of the cgit `plain/configs/verdin-imx95.cfg?id=9e5555333eb27c75dc670945443a13dfc2760f16` | refused before running | inferred: as above |
+| 1 | the same cgit `plain` URL at `id=9e5555333eb27c75dc670945443a13dfc2760f16`, through the web fetcher | HTTP 200, `text/html`, an "Anubis" reject page ("Access Denied", Anubis v1.28.2), with no file content | inferred: the cgit pages refuse automated readers, as in §6 |
+| 2 | Software Heritage API through the web fetcher: `api/1/origin/search/imx-sm-toradex/`, `api/1/revision/9e5555333eb27c75dc670945443a13dfc2760f16/`, `api/1/origin/<fork origin>/get/`, `api/1/origin/<fork origin>/visits/` | each HTTP 200, `text/html`, an "Anubis" reject page ("Access Denied", Anubis 1.24.0), with no JSON. No directory or content id was obtained, so the `directory/.../configs/verdin-imx95.cfg/` and `content/.../raw/` steps could not be made | inferred: whether Software Heritage archived the fork or this revision is still unknown |
+| 3 | GitHub REST repository search for `imx-sm-toradex` and for `imx-sm toradex` | HTTP 200, `total_count` 0 for both | inferred: no public GitHub mirror of the fork under that name |
+| 3 | GitHub code search for `verdin-imx95.cfg` | a "Sign in to search code" page, with no results | inferred: route not usable without a GitHub login |
+| 3 | `gh search repos imx-sm-toradex` | refused before running | inferred: as route 1 |
+| 3 | GitLab API project search for `imx-sm-toradex` and for `imx-sm` | HTTP 200, `[]` for both | inferred: no public GitLab.com mirror |
+| 3 | Codeberg repository search for `imx-sm-toradex` | the fetch was not approved, so no result | inferred: route not tried to the end |
+| 3 | GitHub forks of NXP `imx-sm` (one page, `per_page=100`) | about 25 forks. Vendor forks from phytec, tq-systems, boundarydevices, Gateworks and Advantech-EECC, and none owned by Toradex or named Verdin. Only the first part of the page was read verbatim; the rest came from a summary | inferred: the fork list holds no Toradex copy (not fully verified) |
+| 3 | GitHub `toradex` organisation page | 10 of 85 repositories shown. None is an imx-sm or OEI fork; `i.MX-System-Controller-Firmware` is the i.MX8 SCU firmware, not the i.MX95 SM. The other 75 were not listed | inferred: not settled for the 75 unlisted repositories |
+| 4 | `artifacts.toradex.com` (root and the `tdxref-oe-prod-frankfurt` repository) and `feeds.toradex.com` | the fetches were not approved, so no result. From §2, P6 offers only the prebuilt `m33_image-verdin-imx95.bin` and names no source or `.cfg` | inferred: whether a Toradex artefact carries the `.cfg` is still unknown |
+
+Nothing was downloaded and kept, and nothing went into the repository.
+
+What this changes: nothing in §3 to §5. The remoteproc gate (§5 point 4)
+and the `CPU_M7P` / `LMM_1` row in §4 stay **open** (inferred). The
+reachable route most likely to work is still a `git clone` of the fork
+origin, followed by
+`git show 9e5555333eb27c75dc670945443a13dfc2760f16:configs/verdin-imx95.cfg`,
+from a node whose permissions allow git network access. Smart HTTP answered
+`ls-remote` on 2026-11-29, so the server side is not what stops it
+(inferred).
