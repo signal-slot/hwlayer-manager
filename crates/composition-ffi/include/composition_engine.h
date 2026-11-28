@@ -279,7 +279,10 @@ typedef struct ce_event {
 	uint8_t kind;
 } ce_event;
 
-/* Details of the last failure of a call that takes one. */
+/*
+ * Details of the last failure of a call that takes one. In ce_advise the pointer
+ * may be NULL; when given, status equals the return value.
+ */
 typedef struct ce_error_info {
 	ce_status status;
 	uint32_t layer;   /* layer index, for layer-related plan errors */
@@ -496,6 +499,10 @@ typedef struct ce_compose_target {
 	uint8_t enabled; /* 0: composition is not allowed */
 } ce_compose_target;
 
+/*
+ * options must not be NULL; compose is only looked at when compose.enabled is
+ * non-zero.
+ */
 typedef struct ce_advise_options {
 	uint32_t max_steps;          /* planner steps per candidate; 0: default */
 	uint32_t max_backend_checks; /* check calls in total; 0: default */
@@ -510,6 +517,10 @@ typedef struct ce_layer_advice {
 	uint8_t blocker;          /* CE_BLOCKER_* */
 } ce_layer_advice;
 
+/*
+ * The caller must supply a whole ce_advice: ce_advise has no output-length
+ * parameter. Written in full on CE_OK, untouched otherwise.
+ */
 typedef struct ce_advice {
 	ce_layer_advice layers[CE_MAX_LAYERS]; /* [0, layer_count), frame order */
 	ce_assignment compose;  /* valid if has_compose; layer is CE_COMPOSE_LAYER */
@@ -524,7 +535,10 @@ typedef struct ce_advice {
 	uint8_t has_compose;
 } ce_advice;
 
-/* Buffer metadata for ce_advise: the caller's own table. */
+/*
+ * Buffer metadata for ce_advise: the caller's own table. The table may be NULL
+ * only with a count of zero; the first entry of an id wins.
+ */
 typedef struct ce_buffer_entry {
 	uint32_t buffer;
 	ce_buffer_info info;
@@ -559,6 +573,56 @@ bool ce_abi_check_advise(size_t compose_target, size_t advise_options, size_t la
  * plane (info->reasons says why, 0 if check refused it).
  * The library converts caps on the stack (about the size of
  * ce_capabilities).
+ *
+ * Contract (as pinned by crates/composition-ffi/tests/advise_edge_cases.rs):
+ *
+ * Required pointers: caps, frame, options and advice must not be NULL; a NULL
+ * one returns CE_ERR_INVALID_ARGUMENT (info->layer 0) and writes nothing to
+ * *advice. info may always be NULL, on success and on failure. When info is
+ * given, info->status equals the return value.
+ *
+ * Buffer table: buffers may be NULL only with buffer_count == 0, which is an
+ * empty table; NULL with buffer_count > 0, or a count too large for the address
+ * space (more than SIZE_MAX / 2 bytes of entries), is CE_ERR_INVALID_ARGUMENT.
+ * With an empty table a layer's buffer is unknown: CE_ERR_UNKNOWN_BUFFER, with
+ * info->layer and info->buffer set. Zero layers need no table.
+ *
+ * Layers: at most CE_MAX_LAYERS (16) layers per call. frame->layer_count above
+ * that returns CE_ERR_TOO_MANY_LAYERS; nothing is truncated and no layer is
+ * read. This count is checked before frame->layers is tested for NULL, so a
+ * count over the limit gives CE_ERR_TOO_MANY_LAYERS even with NULL layers.
+ * frame->layers may be NULL only with layer_count == 0; NULL with a
+ * non-zero count is CE_ERR_INVALID_ARGUMENT. Exactly 16 layers is accepted and
+ * fills advice->layers completely. Zero layers succeeds: layer_count 0,
+ * has_compose 0, everything else zero.
+ *
+ * Output buffer: advice must point to a whole ce_advice (sizeof(ce_advice)
+ * bytes, CE_MAX_LAYERS layer entries). There is no output-length parameter and
+ * the library cannot detect a smaller buffer; a caller that passes less has
+ * undefined behaviour. On CE_OK all of *advice is written: entries from
+ * layer_count on are zero. On any other status *advice is not written.
+ *
+ * Unknown output: frame->output must be the id of one of the first
+ * caps->output_count entries of caps->outputs. Otherwise the result is
+ * CE_ERR_UNKNOWN_OUTPUT, also with zero layers and also with output_count 0.
+ * Counts in caps above the array sizes (CE_MAX_PLANES, CE_MAX_OUTPUTS,
+ * CE_MAX_RESOURCE_GROUPS) are clamped to them.
+ *
+ * Other invalid input: an options->compose.blend that is not a CE_BLEND_*
+ * value is CE_ERR_INVALID_ARGUMENT, but only if compose.enabled is non-zero. A
+ * layer with an invalid blend or transform is CE_ERR_INVALID_ARGUMENT with
+ * info->layer set to its index. An empty source or destination rectangle is
+ * CE_ERR_INVALID_SOURCE or CE_ERR_INVALID_DESTINATION with info->layer set.
+ * A layer whose buffer id is not in the table is CE_ERR_UNKNOWN_BUFFER.
+ * With no plane to take the composition target, CE_ERR_NO_COMPOSE_PLANE.
+ *
+ * Return codes seen in the tests: CE_OK, CE_ERR_INVALID_ARGUMENT,
+ * CE_ERR_UNKNOWN_OUTPUT, CE_ERR_TOO_MANY_LAYERS, CE_ERR_UNKNOWN_BUFFER,
+ * CE_ERR_INVALID_SOURCE, CE_ERR_INVALID_DESTINATION, CE_ERR_NO_COMPOSE_PLANE.
+ * The other negative statuses come from the planner limits and the check
+ * callback; see their definitions.
+ *
+ * Thread-safety: not specified.
  */
 ce_status ce_advise(const ce_capabilities *caps, const ce_buffer_entry *buffers,
 		    size_t buffer_count, const ce_frame *frame, const ce_advise_options *options,
