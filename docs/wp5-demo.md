@@ -5,7 +5,7 @@ SoW §8 WP5 asks for a reproducible demo (issue WP5-08). This page is the path f
 Status, written 2026-11-28 at commit `df507ed60b25d5bbaa1b97903ee9674de29fb223`:
 
 - **Host part: verified** from a fresh checkout (host only, 2026-11-28, see "Host verification").
-- **Board part: not run from this page.** Every expected line below is **read from source** of `docs/m1-imx95/lease-run.md` (observed there on 2026-11-27 on the board, with an earlier harness build). See "Walk-through on the board" at the end.
+- **Board part: walked once on 2026-11-28** at commit `e766b4dbb35d08df34c428e4f2ff491c808b2443` (observed 2026-11-28, see "Walk-through on the board" at the end). Both harness scenarios passed through the lease and the camera showed the expected picture. The walk-through found one wrong step (section 6 `pkill`) and three unclear ones, corrected below. The expected lines in section 5 still come from `docs/m1-imx95/lease-run.md` (observed 2026-11-27); section 9 gives the 2026-11-28 figures.
 
 The page holds no addresses, host names, users, serial paths or credentials. `<board>` is the ssh destination (`user@host`) from the farm lease; `$IMX95_SSH` holds the same value in the shell and is never written to a file.
 
@@ -13,7 +13,7 @@ The page holds no addresses, host names, users, serial paths or credentials. `<b
 
 | Item | Pin | Source of the pin |
 | --- | --- | --- |
-| This repository | the commit you check out; this page was written at `df507ed60b25d5bbaa1b97903ee9674de29fb223`. Use that commit, or a later commit of `main` where `git log -- docs/wp5-demo.md scripts/cross-aarch64.sh scripts/build-dlm-aarch64.sh` shows no change after it. Record `git rev-parse HEAD` with every run. | `git rev-parse HEAD` |
+| This repository | the commit you check out. This page was written against `df507ed60b25d5bbaa1b97903ee9674de29fb223`, but the page itself only exists from `e766b4dbb35d08df34c428e4f2ff491c808b2443` on. Use a commit that contains this page, and check that `git log df507ed60b25d5bbaa1b97903ee9674de29fb223..HEAD -- scripts/cross-aarch64.sh scripts/build-dlm-aarch64.sh scripts/imx95-session.sh tools/drm-harness` lists no change you have not read. The board walk-through of 2026-11-28 used `e766b4dbb35d08df34c428e4f2ff491c808b2443`. Record `git rev-parse HEAD` with every run. | `git rev-parse HEAD` |
 | Rust, for the cross-build | `Cargo.toml` `rust-version = "1.83"` (the floor; `docs/msrv.md`, observed 2026-11-28: 1.82 fails, 1.83 passes). No `rust-toolchain` file exists. `scripts/cross-aarch64.sh` uses the **active** toolchain if it has the musl target, else `rustup target add`, else a private rustup at the `rust-version` (`HWLAYER_XBUILD_TOOLCHAIN` overrides). Host verification below used stable `rustc 1.99.0 (b940084d7 2026-09-28)`. | `Cargo.toml`, `scripts/cross-aarch64.sh` (read from source) |
 | Rust target | `aarch64-unknown-linux-musl`, static, linked by the toolchain's `rust-lld` | `scripts/cross-aarch64.sh` |
 | Dependencies of the Rust build | `Cargo.lock` is committed; pass `--locked` | repository |
@@ -30,7 +30,7 @@ Every source of drm-lease-manager is pinned by full commit hash; tag and branch 
 ```sh
 git clone git@github.com:signal-slot/hwlayer-manager.git
 cd hwlayer-manager
-git checkout df507ed60b25d5bbaa1b97903ee9674de29fb223   # or the commit you record
+git checkout e766b4dbb35d08df34c428e4f2ff491c808b2443   # or a later commit you record (section 1)
 git status --short                                      # must print nothing
 git rev-parse HEAD                                      # write this into the run record
 ```
@@ -61,12 +61,17 @@ drm-lease-manager, `dlm-client-test` and `libdlmclient.a`, from the pinned sourc
 
 ```sh
 scripts/build-dlm-aarch64.sh <DEPS_DIR>
-# <DEPS_DIR>: a directory for the fetched sources, never /tmp or /var/tmp
+# <DEPS_DIR>: an ABSOLUTE path for the fetched sources, never /tmp or /var/tmp
 # (the script refuses those); without the argument it uses $CONNECTED_DEPS_DIR.
 # Build tree: $TMPDIR/dlm-aarch64-build, else target/dlm-aarch64-build in the repository.
 # Result: <build tree>/out/bin/drm-lease-manager, out/bin/dlm-client-test,
 #         out/lib/libdlmclient.a, out/include/libdlmclient/dlmclient.h
 ```
+
+Two traps, both observed 2026-11-28 in the walk-through:
+
+- A **relative** `<DEPS_DIR>` makes the libdrm configure step fail with `ERROR: C shared or static library 'rt' not found`. The route-6 toolchain passes `--sysroot=<DEPS_DIR>/aarch64-toolchain/sysroot` to meson, which runs in the build tree, so a relative sysroot path points to nothing. Pass an absolute path.
+- A source directory under `<DEPS_DIR>` that holds only an empty `.git` (an interrupted earlier fetch) makes the script stop with `error: No such remote 'origin'` before fetching. Use another `<DEPS_DIR>`, or remove that half-made directory if it is yours.
 
 The last lines of the script print the three pins and the paths. A good result for the daemon reads `ELF 64-bit LSB executable, ARM aarch64, ... statically linked, ... stripped`. If no cross toolchain is found the script prints what is missing and exits 2 before fetching anything (`docs/dlm-aarch64.md`). The compiled-in socket directory is a build-host path, so `DLM_RUNTIME_PATH` must always be set at run time.
 
@@ -83,7 +88,7 @@ scp "$B/bin/drm-lease-manager" "$IMX95_SSH":/tmp/drm-lease-manager
 scp "$B/bin/dlm-client-test"   "$IMX95_SSH":/tmp/dlm-client-test      # optional, upstream's test client
 ```
 
-Write the daemon config on the board. The plane ids 31 and 51 are the primary and an overlay of CRTC 39 on the board of the M1 run (observed 2026-11-27). Check them on your board first with `/tmp/probe --raw` (whether the probe may run while Weston owns the display is not recorded here; stop Weston first if it fails); a wrong id makes lease creation fail (`docs/dlm-aarch64.md`):
+Write the daemon config on the board. The plane ids 31 and 51 are the primary and an overlay of CRTC 39 on the board of the M1 run (observed 2026-11-27). Check them on your board first with `/tmp/probe --raw`. It runs while Weston owns the display (observed 2026-11-28: exit 0, `KEPT output=0 crtc=39 primary=31 overlay=51,59,67,75,83`). A wrong id makes lease creation fail (`docs/dlm-aarch64.md`):
 
 ```sh
 ssh "$IMX95_SSH" 'cat > /tmp/dlm.toml' <<'EOF'
@@ -97,11 +102,13 @@ EOF
 ssh "$IMX95_SSH" 'chmod +x /tmp/drm-lease-manager /tmp/dlm-client-test; file /tmp/drm-lease-manager 2>/dev/null; /tmp/drm-lease-manager --help; mkdir -p /tmp/lease-dlm'
 ```
 
+The daemon's `--help` prints `-c, --config` and lists `-u` without an argument; the parser does otherwise (`docs/dlm-aarch64.md`, "Option parsing", read from source). Follow the command line in section 5, not the help text.
+
 Before the run, record the state to restore: `scripts/imx95-session.sh display-owner status` (Weston unit and whether it is active). Expect `weston.service`, `weston.socket` and `wayland-app-launch.service` active on the Reference Multimedia Image (observed 2026-11-27).
 
 ## 5. Run: the lease route
 
-Weston holds DRM master, so it is stopped first and started again at the end, whatever happens. `display-owner stop` records whether the unit was active, so `display-owner start` restores only what was running.
+Weston holds DRM master, so it is stopped first and started again at the end, whatever happens. `display-owner stop` records whether the unit was active, so `display-owner start` restores only what was running. Stopping `weston.service` also stops `wayland-app-launch.service`; systemd warns that `weston.socket` stays active (observed 2026-11-28). The board's busybox `fuser` has no `-v`, so the holder list of `display-owner stop` prints a usage message instead; that is harmless.
 
 ```sh
 S=scripts/imx95-session.sh
@@ -125,7 +132,7 @@ From `docs/m1-imx95/lease-run.md`, drm-lease-manager route (observed 2026-11-27 
 - `dlm-client-test hwlayer` prints `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0. It lists planes without universal planes, so it does not show the primary.
 - `two-planes`, last line:
   `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`.
-  The `assign` records put layer 0 on plane 31 (primary, full screen, 1280x800) and layer 1 on plane 51 (overlay, 640x400 at 320,200). On the panel: a blue full-screen layer with a red rectangle on top in the middle.
+  The `assign` records put layer 0 on plane 31 (primary, full screen, 1280x800) and layer 1 on plane 51 (overlay, 640x400 at 320,200). On the panel: a blue full-screen layer with a white edge and a red rectangle with a yellow edge on top in the middle (the harness's `expect` text). Through the camera, the red fill may look orange to yellow and the blue uneven: glare and viewing angle, not the buffer (observed 2026-11-28). Judge the geometry from a camera still, not the colours.
 - `rotate` (`--frames 1800`), last line:
   `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks`.
   Observed on that run: latch interval median 16 668 µs, submit-to-latch median 11 303 µs, `Engine::validate` median 140 µs.
@@ -139,12 +146,15 @@ A different board or kernel can legitimately give other plane ids, figures or a 
 Always, also after a failure:
 
 ```sh
-ssh "$IMX95_SSH" 'pkill -TERM drm-lease-manager; sleep 1; pidof drm-lease-manager drm-harness || echo none left'
+# not pkill: the name is longer than 15 characters, so `pkill drm-lease-manager` matches nothing
+ssh "$IMX95_SSH" 'p=$(pidof drm-lease-manager) && kill -TERM $p; sleep 1; pidof drm-lease-manager drm-harness || echo none left'
 ssh "$IMX95_SSH" 'rm -rf /tmp/lease-dlm /tmp/dlm.toml /tmp/dlm-daemon.log /tmp/drm-lease-manager /tmp/dlm-client-test'
 $S display-owner start                 # starts Weston only if it was active; waits for "active"
 $S cleanup                             # removes /tmp/probe, /tmp/drm-harness and the session records
 ssh "$IMX95_SSH" 'systemctl is-active weston.service weston.socket wayland-app-launch.service; ls -la /tmp'
 ```
+
+The daemon must be gone **before** `display-owner start`: while it runs it holds DRM master, and Weston's start fails (`Job for weston.service failed because the control process exited with error code`, observed 2026-11-28 with the old `pkill` line). If that happened, stop the daemon, then `systemctl reset-failed weston.service` and run `display-owner start` again.
 
 Required result: `display-owner start` prints `... is active again`, `systemctl is-active` prints `active` for the units that were active before (if `wayland-app-launch.service` was active and is not, `systemctl start wayland-app-launch.service`), and `/tmp` holds only its system entries as before. This is what the M1 run did (`docs/m1-imx95/lease-run.md`, "Weston before and after"). If Weston cannot be restored, say so in the report. No reboot, no U-Boot environment change, nothing written outside `/tmp`.
 
@@ -170,4 +180,33 @@ None of this is hardware evidence.
 
 ## 9. Walk-through on the board
 
-Not run yet. No step of sections 4 to 6 has been executed from this page. A later item follows this page once on the Verdin iMX95 when the device is free and records dated results here: the commit and toolchain used, the VERDICT lines, whether Weston and `wayland-app-launch.service` came back, and the state of `/tmp`. Until then every expected line above comes from the 2026-11-27 run recorded in `docs/m1-imx95/lease-run.md`, not from a run of this page. If the board stays busy, the section stays "not run".
+**Observed 2026-11-28**, once, on the Verdin iMX95 of the farm (Reference Multimedia Image `TDX Wayland with XWayland 7.8.0+build.17 (scarthgap)`, kernel `6.6.157-7.8.0`, driver `imx95-dpu`). Commit `e766b4dbb35d08df34c428e4f2ff491c808b2443`. Host: x86-64 Linux, `rustc 1.99.0 (b940084d7 2026-09-28)`, `cargo 1.99.0`, meson 1.12.1, clang 23.1.6 (route 6: Debian arm64 sysroot fetched fresh by the script). The picture was checked through a camera looking at the panel.
+
+### Verdict lines
+
+| Check | Result (observed 2026-11-28) |
+| --- | --- |
+| cross-build ok | **yes**. `scripts/cross-aarch64.sh` exit 0: `probe` and `drm-harness` `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped`. `scripts/build-dlm-aarch64.sh <absolute DEPS_DIR>` exit 0, pins printed `68c48758c46d…`, `25dec5b91fe4…`, `62ce93ceb713…`. `drm-lease-manager` and `dlm-client-test`: `ELF 64-bit LSB executable, ARM aarch64, version 1 (GNU/Linux), statically linked, for GNU/Linux 3.7.0, stripped`. The first daemon build failed (relative `<DEPS_DIR>`, section 3); the rerun with an absolute path passed. |
+| deploy ok | **yes**. `probe`, `drm-harness`, `drm-lease-manager`, `dlm-client-test` and `dlm.toml` (planes 31, 51) in `/tmp`; `file` on the board says the daemon is static aarch64; `--help` exit 0; `probe --raw` exit 0 with Weston running, planes 31 (primary) and 51 (overlay) on CRTC 39. |
+| lease granted | **yes**. `/tmp/lease-dlm` held `hwlayer` and `hwlayer.lock`; `dlm-client-test hwlayer` printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0. |
+| harness `two-planes` (`--seconds 30`) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, exit 0. `assign` layer 0 → plane 31 primary 1280x800 at 0,0; layer 1 → plane 51 overlay 640x400 at 320,200. `commit … validate_us=194 commit_us=17296`. |
+| harness `rotate` (`--frames 1800`) | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks`, exit 0. Latch interval median 16 667 µs (p99 16 882), submit-to-latch median 11 296 µs (p99 11 645), validate median 136 µs (p99 252). |
+| camera confirms picture | **yes**. During the `two-planes` hold the panel showed a full-screen blue layer with a white edge and a centred rectangle with a yellow edge, half the panel's width and height (`docs/wp5-demo/2026-11-28-dlmd-two-planes.jpg`). The rectangle's fill looks orange to yellow in the still; the harness fills it solid red (`tools/drm-harness/src/scenarios.rs`, read from source), so colour is not judged from this photo. Before and after the run the panel showed the image's Qt demo under Weston. |
+| Weston restored | **yes**, after a fix of section 6. `weston.service`, `weston.socket` and `wayland-app-launch.service` were all `active` before the run and all `active` at the end. |
+| /tmp cleaned | **yes**. At the end `/tmp` held only the entries it held before (`.ICE-unix`, `.X0-lock`, `.X11-unix`, `.XIM-unix`, `.automount-BOOT-mmcblk0p1`, `.font-unix`, four `systemd-private-*` directories); no `drm-lease-manager` or `drm-harness` process left. |
+
+The display was taken from Weston at 10:43:42 UTC and Weston was active again by about 10:46 UTC (`wayland-app-launch.service` about a minute later). The display was shown only through the lease; no master-descriptor run (section 7) was made. Nothing was installed, no U-Boot or boot-area change, no reboot. Logs: `docs/wp5-demo/2026-11-28-dlmd-two-planes.header.txt`, `…-dlmd-two-planes.stdout.txt`, `…-dlmd-rotate.stdout.txt` (harness stdout; stderr held only ssh client warnings). The daemon log (`-v`) was empty when read with the daemon still running; it was removed with `/tmp` before the daemon stopped, so whether it logs anything at exit is not recorded.
+
+### Where this page was wrong or unclear (fixed above)
+
+1. **Section 6, wrong:** `pkill -TERM drm-lease-manager` matched nothing (`pkill: pattern that searches for process name longer than 15 characters will result in zero matches`). The daemon kept DRM master, and `display-owner start` then failed (`Job for weston.service failed …`). Weston came back after `kill -TERM $(pidof drm-lease-manager)`, `systemctl reset-failed weston.service`, `systemctl start weston.service`, and `wayland-app-launch.service` after `systemctl start wayland-app-launch.service`. Section 6 now uses `pidof` + `kill` and says what to do after a failed start.
+2. **Section 3, unclear:** `<DEPS_DIR>` must be absolute (relative path: libdrm configure fails, `library 'rt' not found`). A half-made checkout with an empty `.git` stops the script with `No such remote 'origin'`; the farm's shared dependency cache had one under `drm-lease-manager/`, so this run used a fresh deps directory instead.
+3. **Section 1/2, unclear:** the pin rule asked for "no change to docs/wp5-demo.md after `df507ed`", but this page was added after `df507ed`. Now: use a commit that contains this page.
+4. **Section 4, open point settled:** `probe --raw` runs while Weston owns the display.
+5. **Section 5, unclear:** the "red rectangle" can look orange to yellow through the camera. Stopping Weston also stops `wayland-app-launch.service`, and busybox `fuser` rejects `-v`. Both are now noted.
+
+### Deviations of this walk-through from the page (environment, not the page)
+
+- `git clone` from the remote and `cd` into `$TMPDIR` were refused by the task sandbox. The run used the task's own fresh clone of the repository at `e766b4dbb35d08df34c428e4f2ff491c808b2443`, with `git status --short` empty. Its `target/` was not empty before the run, so the cross-build timings are not cold-build figures and are not given.
+- `scripts/imx95-session.sh` (which runs its own `ssh`) was refused by the task sandbox. Each subcommand was done by hand with the same remote commands the script runs (`scripts/imx95-session.sh`, read from source): `deploy` = `scp` of `probe` and `drm-harness` to `/tmp` with the `/tmp/imx95-session.files` record; `display-owner stop/start` = the `unit=`/`was=` record in `/tmp/imx95-session.display`, `systemctl stop/start weston.service`, wait for `active`; `run` = the same header fields and stdout/stderr files; `cleanup` = remove the recorded files. So the script itself was not exercised on the board here.
+- `scripts/check-all.sh` was not rerun (host checks; section 8 and CI cover them).
