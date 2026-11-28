@@ -219,3 +219,54 @@ board.
 These tests check the scripts, not the hardware. A script that talks to a
 board is tested against a fake, so a pass is **not** a board result. For
 board sessions see `docs/imx95-m7-runbook.md`.
+
+## Host-side M2 checks (i.MX95 M7)
+
+Written 2026-11-29. **Read from source**: the usage text of the scripts and
+the READMEs named here were read; nothing was built or run for this section.
+Every check below runs on a host. **None is a hardware result**, and none
+counts towards M1, M2 or M3 until a board run is recorded as a dated
+measurement. CI builds none of the board programs (`docs/ci.md`).
+
+**Zephyr apps for the M7 (`tests/board/imx95_m7*`).**
+
+1. `sh scripts/prepare-zephyr.sh [--dry-run] <dest-root>` fetches the pinned
+   west workspace and SDK and prints the `ZEPHYR_WORKSPACE` and
+   `ZEPHYR_SDK_INSTALL_DIR` lines to export (`docs/zephyr-workspace.md`;
+   `scripts/prepare-zephyr-README.md`). Its self-test is
+   `bash scripts/prepare-zephyr.test.sh`.
+2. `sh scripts/build-zephyr-apps.sh [--dry-run] [--build-root DIR]
+   [--keep-going]` runs `west build -p always` for each app, with the board
+   from the app's README (the i.MX95 apps use `imx95_evk/mimx9596/m7/ddr`).
+   Exit 0 all built, 1 a build failed, 2 missing environment
+   (`scripts/build-zephyr-apps-README.md`). To build one app, use the `west
+   build` line in its README, indexed in `tests/board/README.md`.
+3. `sh scripts/check-zephyr-apps.sh` lints the app layout and needs no Zephyr
+   environment (`scripts/check-zephyr-apps-README.md`).
+
+A successful build shows that the app compiles and links, nothing more.
+
+**QEMU apps (`tests/zephyr/`).** `qemu_engine` runs the engine's C ABI and
+`display_dummy` drives the engine against upstream's dummy display, both on a
+QEMU Cortex-M board. Build with the `west build` line in each README, then
+`west build -d <build-dir> -t run`; the last console line is `PASS` or
+`FAIL` and the exit status follows it. QEMU is not the i.MX95: the dummy
+display has no VSYNC and no latch (`tests/zephyr/qemu_engine/README.md`,
+`tests/zephyr/display_dummy/README.md`).
+
+**Script self-tests for the i.MX95 work.** Run each from the repository root,
+with the interpreter on its first line. They use fixtures under
+`scripts/testdata/` or fake commands and touch no board.
+
+- `scripts/imx95-observe.test.sh`, `scripts/imx95-observe-summary.test.sh`
+- `scripts/imx95-m7-rproc.test.sh`, `scripts/imx95-m7-log.test.sh`,
+  `scripts/imx95-m7-verdict.test.sh`, `scripts/imx95-session.test.sh`
+- `scripts/m2-compare-report.test.sh`, `scripts/m2-pipeline.test.sh`
+  (synthetic trace logs through `trace-to-metrics` to the comparison table;
+  the numbers are invented)
+- `scripts/check-feasibility-doc.test.sh`,
+  `scripts/check-m2-acceptance.test.sh`, `scripts/check-m2-status.test.sh`
+
+A pass shows the script handles its fixtures. A script that would talk to the
+board is tested against a fake. For real board sessions see
+`docs/imx95-m7-runbook.md`.
