@@ -20,8 +20,12 @@ no repository search):
 Read 2026-11-29. Caveat on the method: the worker could not run `curl` itself,
 so the files were read through a fetch agent that returned the function bodies
 quoted from the tag. Line numbers are therefore not cited; functions are.
-The file contents were not saved or hashed, so a reader should re-open the
-URLs above before relying on a detail.
+Afterwards `tidss_kms.c` alone was downloaded directly (sha256
+`e32a6b7a91eb26d4736f65811be68f8268ed060a9c7d2b4888d9a3444c139c50`) and
+searched: it contains no `fence`, `prepare` or `async_page_flip` and sets
+`.atomic_commit = drm_atomic_helper_commit` and the custom commit tail, which
+confirms the agent's report for that file. The other four files were not
+re-downloaded, so re-open their URLs before relying on a detail.
 
 Caveat on the kernel: the tag is not the kernel of any AM62P image of this
 repository. A vendor (TI or Toradex) kernel may differ. Statements hold for
@@ -154,8 +158,8 @@ bypasses either property:
 
 - No `.atomic_check` of tidss (`tidss_atomic_check`, `tidss_plane_atomic_check`,
   `tidss_crtc_atomic_check`) reads `state->fence`, `IN_FENCE_FD` or the event.
-- The `tidss_modeset_init` excerpt that was read shows no `async_page_flip`
-  setting (the excerpt was partial, so this is not a full-file claim), and the CRTC's `.page_flip` is `drm_atomic_helper_page_flip`
+- `tidss_kms.c` has no `async_page_flip` anywhere (read from source, v6.12,
+  whole-file search), and the CRTC's `.page_flip` is `drm_atomic_helper_page_flip`
   (v6.12, tidss_crtc.c:tidss_crtc_funcs). So no async path with its own fence
   handling exists in these files.
 - tidss does not create any fence-related property of its own. The plane
