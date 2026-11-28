@@ -16,12 +16,16 @@
 //! memory arithmetic):
 //!
 //! - `rt1170_elcdif`: one plane, no alpha, no scaler, 720x1280.
-//! - `rt1170_lcdifv2`: eight rectangle layers, per-layer alpha and blend,
-//!   packed YUV 4:2:2, two colour-space converters, no scaler, 720x1280.
-//! - `ra8p1_glcdc`: two layers, per-pixel alpha only, no YUV, no scaler,
-//!   1280x800.
-//! - `stm32h7_ltdc`: two layers, constant and per-pixel alpha, no YUV, no
-//!   scaler, 480x272.
+//! - `rt1170_lcdifv2`: eight rectangle layers, per-layer constant and pixel
+//!   alpha, packed YUV 4:2:2 (the doc lists UYVY, VYUY, YUYV and YVYU,
+//!   rt1170 doc line 67; the model carries YUYV and UYVY only) and no planar
+//!   or semi-planar YUV such as NV12 (line 68), two colour-space converters,
+//!   no scaler, 720x1280.
+//! - `ra8p1_glcdc`: two layers, per-pixel alpha only, no YUV input format
+//!   (ra8p1 doc line 81), no scaler, 1280x800.
+//! - `stm32h7_ltdc`: two layers, constant and per-pixel alpha, no YUV in the
+//!   LTDC layer (stm32h7 doc lines 70-71; DMA2D can read YCbCr but writes RGB,
+//!   line 197), no scaler, 480x272.
 //!
 //! The scenes are the SoW WP0 shapes, built the same way for every
 //! candidate: (1) two UI layers; (2) video + UI; (3) UI + a translucent
@@ -86,6 +90,15 @@
 //! - FINDING 11 (LCDIFv2): Porter-Duff. 12 operators and a global-alpha mode
 //!   are reduced to `BlendMode::{Opaque, Coverage, Premultiplied}` and a
 //!   bool; the other operators cannot be requested.
+//! - FINDING 13 (LCDIFv2, STM32H7): premultiplied blending. No doc shows it.
+//!   The LCDIFv2 doc names "embedded" (pixel alpha) and Porter-Duff operators
+//!   with an alpha, colour and global-alpha mode (rt1170 doc lines 69-71),
+//!   without saying whether a premultiplied source is meant. The H7 doc reads
+//!   the blend as `F1 x layer + F2 x below`, with `F1` = `CA` or `PAxCA`
+//!   (stm32h7 doc lines 72-73), which is straight alpha. So
+//!   `BlendMode::Premultiplied` is in no plane's `blend_modes` here, and no
+//!   test asserts it. A Porter-Duff `Over` with a premultiplied colour mode
+//!   might give it on LCDIFv2; that needs the RM.
 //! - FINDING 12 (Zephyr): through Zephyr's display API each controller is one
 //!   layer (the LCDIFv2 driver drives layer 0, `display_renesas_ra` layer 1,
 //!   `display_stm32_ltdc` layer 1). The `Capabilities` below describe the
@@ -141,7 +154,6 @@ struct Candidate {
 
 const OPAQUE: u8 = 1 << BlendMode::Opaque as u8;
 const COVERAGE: u8 = 1 << BlendMode::Coverage as u8;
-const PREMULTIPLIED: u8 = 1 << BlendMode::Premultiplied as u8;
 
 fn plane(
     id: u32,
@@ -201,6 +213,15 @@ fn candidate(
 
 /// eLCDIF: one buffer, no alpha, no scaler (rt1170 doc section 2.1).
 ///
+/// Inferred from `docs/rt1170-lcdifv2-source.md`: one plane (lines 54, 58),
+/// formats (line 57), no alpha or blend (line 58), latch is the next-buffer
+/// address at frame done (line 112; not modelled, FINDING 1).
+///
+/// GUESS: the output size 720x1280 is the RK055 panel of line 159 (the doc
+/// names the panel, not that the test must use it); the compose target
+/// `XRGB8888` is the only 32-bit format of line 57, the doc is silent on
+/// which one a caller would pick.
+///
 /// GUESS: `full_output_only` is `true`. The doc says eLCDIF scans out one
 /// buffer and has no layer rectangle call (`fsl_elcdif.h:404-409`), so the
 /// buffer is the whole panel; the doc does not state it as a rule.
@@ -225,10 +246,22 @@ fn rt1170_elcdif() -> Candidate {
 /// index is on top is open.
 /// GUESS: all eight layers take every format. The doc lists one format set
 /// for the layer type, not per layer.
-/// GUESS: all three blend modes. The doc lists "embedded" (straight pixel
-/// alpha) and Porter-Duff with a colour mode; premultiplied is read from the
-/// latter, not stated.
+/// `Opaque` and `Coverage` only. The doc lists "embedded" (straight pixel
+/// alpha) and Porter-Duff with a colour mode (lines 69-71); premultiplied is
+/// not shown, see FINDING 13.
 /// GUESS: `full_output_only` is `false` (layers have offset and size).
+/// GUESS: `plane_alpha` is `true` on all eight layers. The doc has an 8-bit
+/// `globalAlpha` and the override mode per layer (lines 69-70), not a per-layer
+/// capability list.
+/// GUESS: output size 720x1280 (RK055 panel, line 159) and compose target
+/// `ARGB8888`; the doc is silent on both for a composed fallback.
+///
+/// Inferred from `docs/rt1170-lcdifv2-source.md`: 8 layers and 2 colour-space
+/// converters (line 65), rectangle layers (line 72), formats (line 67, no
+/// NV12 line 68), per-layer alpha disable/override/embedded/Porter-Duff
+/// (lines 69-71), no scaler (lines 73-74), shadow load per layer at the next
+/// VSYNC (lines 104-105; not modelled, FINDING 1). No premultiplied blend:
+/// FINDING 13.
 fn rt1170_lcdifv2() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -240,7 +273,7 @@ fn rt1170_lcdifv2() -> Candidate {
         PixelFormat::YUYV,
         PixelFormat::UYVY,
     ];
-    let blends = OPAQUE | COVERAGE | PREMULTIPLIED;
+    let blends = OPAQUE | COVERAGE;
     let planes: Vec<PlaneCaps> = (0..8u32)
         .map(|i| {
             let kind = if i == 0 {
@@ -267,6 +300,19 @@ fn rt1170_lcdifv2() -> Candidate {
 /// the hardware blend modes only as transparent / non-transparent /
 /// on-lower-layer, private to `r_glcdc.c`.
 /// GUESS: input format `RGB888` (32 bit) is `XRGB8888`.
+/// GUESS: the format list follows doc line 79; `RGB888` 24-bit packed is not
+/// in the GLCDC input list and is left out.
+/// GUESS: `plane_alpha` is `false` because the only constant alpha is the
+/// fade ramp (FINDING 4); the doc does not say how the planner's bool should
+/// treat a ramp.
+/// GUESS: output size 1280x800 comes from the doc's memory arithmetic (line
+/// 134), not from a named panel (line 180 says the kit panel is open); the
+/// compose target `XRGB8888` is a caller choice the doc is silent on.
+///
+/// Inferred from `docs/ra8p1-glcdc-source.md`: two layers (line 65), fixed
+/// order (line 69), formats (line 79), no YUV (line 81), per-pixel alpha only
+/// (line 82), no scaling (line 71), per-layer valid bit applied at the next
+/// VSYNC and refused while pending (lines 106-108; not modelled, FINDING 1).
 fn ra8p1_glcdc() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -286,10 +332,21 @@ fn ra8p1_glcdc() -> Candidate {
 /// LTDC: two layers over a background, fixed order, constant alpha and
 /// per-pixel alpha, no YUV, no scaler (stm32h7 doc section 2).
 ///
-/// GUESS: all three blend modes. The HAL accepts two values for each of the
-/// two blending factors (`CA`, `PAxCA`), and the combinations read as
-/// straight and premultiplied alpha; the blend equation is in RM0433, which
-/// was not read.
+/// `Opaque` and `Coverage` only. The HAL accepts two values for each of the
+/// two blending factors (`CA`, `PAxCA`), which read as straight alpha
+/// (line 73); the blend equation is in RM0433, which was not read.
+/// Premultiplied is not shown: FINDING 13.
+/// GUESS: `plane_alpha` is `true` on both layers: constant `Alpha` 0..255 is
+/// in the layer config (line 74).
+/// GUESS: output size 480x272 is the panel of the two Zephyr boards (lines
+/// 168-169); the compose target `ARGB8888` is a caller choice the doc is
+/// silent on.
+///
+/// Inferred from `docs/stm32h7-ltdc-source.md`: two layers (line 65), fixed
+/// order (line 78), formats (line 69; L8, AL44 and AL88 are CLUT, FINDING 3),
+/// no YUV (lines 70-71), window equals source so no scaling (line 75), a
+/// global reload `IMR` or `VBR` over both layers (lines 88, 98; not
+/// modelled, FINDING 1).
 fn stm32h7_ltdc() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -298,7 +355,7 @@ fn stm32h7_ltdc() -> Candidate {
         ARGB1555,
         ARGB4444,
     ];
-    let blends = OPAQUE | COVERAGE | PREMULTIPLIED;
+    let blends = OPAQUE | COVERAGE;
     let planes = [
         plane(1, PlaneKind::Primary, 0, &formats, true, blends),
         plane(2, PlaneKind::Overlay, 1, &formats, true, blends),
@@ -306,6 +363,10 @@ fn stm32h7_ltdc() -> Candidate {
     candidate(Size::new(480, 272), &planes, &[], PixelFormat::ARGB8888)
 }
 
+// GUESS: the layer sizes of the scenes below (a third or half of the output,
+// 64x64 and 160x90 windows, the 10 pixel offsets, constant alpha 0x8000) are
+// test shapes. None of the three docs gives them; they only have to fit the
+// output and the SoW WP0 scene they stand for.
 struct Scene {
     layers: Vec<Layer>,
     buffers: Buffers,
