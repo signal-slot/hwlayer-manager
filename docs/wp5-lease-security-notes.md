@@ -1,0 +1,96 @@
+# Security notes on the lease route (WP5)
+
+Written 2026-11-29. Question: on the lease route (a compositor or the harness gets a DRM lease from `drm-lease-manager`), who holds DRM master, who can reach whom through the socket, what can a leased client do to the lessor's connectors, and what happens when something dies. This is a reading note for the owner and for upstream reviewers. It is not a threat model and not a security audit.
+
+Tags (each statement carries one, with the date it was written):
+
+- **read from source (2026-11-29)**: read on 2026-11-29 in a local checkout of the files named. The `drm-lease-manager` checkout is at commit `68c48758c46d93c8e83abb2fb1ec168fa13d1a53` (its `.git/HEAD`), the commit pinned in `docs/dlm-aarch64.md`. The harness files are this repository's `tools/drm-harness/src/` at the commit this branch started from. Kernel statements are not re-read here: they cite `docs/drm-lease-source.md` (Linux `v6.18`, read 2026-11-28).
+- **inferred (2026-11-29)**: a conclusion from the rows named, or ordinary Linux behaviour that no file here shows.
+- **not measured (2026-11-29)**: nobody has run it. Nothing in this document is newly observed on hardware.
+- **observed (date, cited)**: only where an already merged document records it. The statement is repeated from that document, never re-measured.
+
+No board address, host name, serial number or credential appears here.
+
+## 1. Who holds DRM master
+
+| # | Statement | Tag |
+|---|-----------|-----|
+| M1 | `drm-lease-manager` opens the device with `open(device, O_RDWR)` (`drm-lease-manager/lease-manager.c`, `drm_device_get_resources`). A grep of the daemon, `common/` and `libdlmclient/` finds no `drmSetMaster`, no `drmDropMaster`, no `SO_PEERCRED`, no `chmod`, `chown`, `umask`, `setuid` or `setgid`. The daemon never asks for master: it has it only if the kernel gave it to the process that opened the device first, or if no other file holds it. | read from source (2026-11-29) |
+| M2 | It creates leases with `drmModeCreateLease` on that descriptor and revokes them with `drmModeRevokeLease` (`lease-manager.c`, `lm_lease_grant`, `lm_lease_revoke`). Creating a lease needs the descriptor to be master at that moment. | read from source (2026-11-29) for the calls; inferred (2026-11-29) for "needs master", from the `Permission denied` row below |
+| M3 | Compositor first, daemon second: the daemon starts and opens its sockets, and `drmModeCreateLease` then fails with `Permission denied`; the client's request is refused. Daemon first, compositor second: the compositor's presentation fails with `Permission denied`. So at any time exactly one of them is master. | observed 2026-11-28, cited from `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md` (CM4 vc4 only; not the i.MX95) |
+| M4 | Stop whatever holds master (for example Weston) before starting the daemon; `docs/dlm-aarch64.md` step 3 and the Weston-stopped note in `docs/m1-imx95-report.md` say the same. On the Verdin iMX95 Weston was stopped during every lease run and restarted afterwards. | observed 2026-11-27, cited from `docs/m1-imx95-report.md` (Route (c), "No Weston fork") |
+| M5 | The harness has two lessor forms. `drm-harness --source kernel-lease` and `drm-harness lessor` call `Lessor::open`, which calls `acquire_master_lock` and stops with "lessor is not DRM master; stop the compositor that owns the device" if it fails (`tools/drm-harness/src/lease.rs`, `open`). A harness run with `--source master` is itself master and refuses to start when it is not (README, "not DRM master"). A harness run with `--source dlm` opens no device node: it holds only the lease descriptor it received. | read from source (2026-11-29) |
+| M6 | Table of the three roles on the lease route: **lessor** (`drm-lease-manager`, or `drm-harness lessor` as a stand-in) = master, holds the device node, decides what is leased. **Compositor** = not part of the route today. On the Verdin image Weston has no lease client; it is stopped. The AGL patches would make Weston a lease client (a lessee), not a lessor (`docs/weston-imx-lease.md` S7, S8, read from source 2026-11-28, patches not in the i.MX95 image). **Harness** = lessee, with a lease descriptor from the socket. | read from source (2026-11-29) for the harness and the daemon; the Weston-as-lessee row is cited from `docs/weston-imx-lease.md` |
+| M7 | The master-ness of a lessee: a lease descriptor is a separate `drm_file` that the kernel treats as a lessee master of its own leased objects; it is not the lessor's file. The kernel facts are in `docs/drm-lease-source.md` sections 2 to 4 (E1 to E5, T1 to T3). | read from source (2026-11-28, cited) |
+
+## 2. Socket and permission model of drm-lease-manager
+
+All rows are read from `drm-lease-manager/lease-server.c`, `main.c`, `common/socket-path.c`, `common/dlm-protocol.c` and `libdlmclient/dlmclient.c` at the pinned commit, read 2026-11-29, unless the tag says otherwise. The wire format itself is in `docs/dlm-aarch64.md`, "libdlmclient wire protocol", and is not repeated.
+
+| # | Statement | Tag |
+|---|-----------|-----|
+| S1 | One `AF_UNIX`, `SOCK_SEQPACKET`, non-blocking socket per lease name, at `<dir>/<lease name>`. `<dir>` is `DLM_RUNTIME_PATH` if set in the daemon's environment, else the compiled-in default. The daemon does not create `<dir>` (no `mkdir`). | read from source (2026-11-29) |
+| S2 | Access control is whatever the file system gives. `bind` creates the socket file; there is no `chmod`, `fchmod`, `fchown` or `umask` call. A client can connect only if the socket file's mode and directory permissions let its user write to the file and traverse the directory. | read from source (2026-11-29) for the missing calls; inferred (2026-11-29) for the Linux rule (connect on a path socket needs write permission on the file) |
+| S3 | The mode of the socket file is therefore the process umask applied to the default socket mode, and its owner is the daemon's user (root in the M1 runs). Which mode a given board produced was not recorded. | inferred (2026-11-29); mode and owner on the board not measured (2026-11-29) |
+| S4 | The lock file `<socket path>.lock` is created with `S_IRUSR \| S_IWUSR \| S_IRGRP \| S_IWGRP` (mode 0660 before umask) and `flock(LOCK_EX \| LOCK_NB)`. A second daemon with the same lease name fails with "socket in use". The daemon then `unlink`s the old socket and binds. | read from source (2026-11-29) |
+| S5 | The daemon does not check who connects: no `SO_PEERCRED`, no `getsockopt`, no uid or gid test anywhere in the checked directories. Every process that can connect is accepted, one lease name at a time. | read from source (2026-11-29) |
+| S6 | `listen` is called with backlog 0 and the server keeps `ACTIVE_CLIENTS` (2) client slots per lease socket. The lease itself is exclusive: a second `DLM_GET_LEASE` for the same lease is refused (the daemon closes that client) unless the daemon was started with `-t`, in which case the first client is disconnected and the lease is revoked and re-granted to the second (`main.c`, `lm_lease_transfer`). | read from source (2026-11-29) |
+| S7 | A second client being refused is recorded on hardware: `ERROR: Can't fulfill lease request`. | observed 2026-11-27, cited from `docs/m1-imx95-report.md` (route (c)); `-t` was not exercised |
+| S8 | Same-socket-name sharing: lease names are the TOML `name`, or `card<minor>-<connector>` by default. A user who may connect to any socket in `<dir>` can ask for any lease the daemon offers there, including leases the owner meant for a different client. There is no per-lease access list. | inferred (2026-11-29), from S2 and S5 |
+| S9 | The lessee gets the lease descriptor over `SCM_RIGHTS`. Because it is an ordinary fd, it can be passed on (to a child, over another socket). The daemon does not track where the fd went, and the revoke in section 4 acts on the lease, not on the holder. | inferred (2026-11-29) |
+| S10 | The harness's own stand-in lessor (`wire::listen`, `tools/drm-harness/src/wire.rs`) copies the shape: it removes a stale file, binds, listens with backlog 1, with no `chmod` and no peer check. It serves one lease at a time and refuses a second request by closing the connection. | read from source (2026-11-29) |
+| S11 | The harness's client side connects to the path it is given and takes one fd from the reply; EOF means refusal (`wire.rs`; `docs/dlm-aarch64.md` "Reply"). It does not check who owns the socket file. A hostile process that can write into `<dir>` could replace the socket and hand back any fd. | read from source (2026-11-29) for the client; inferred (2026-11-29) for the substitution risk |
+| S12 | Nothing here is a hardened deployment. The M1 runs placed the socket directory under `/tmp`, started the daemon as root by hand and used a single trusted user. The AGL layer's systemd unit (`enable-systemd` build option) and any group or tmpfiles setup were not read. | observed 2026-11-27 for the `/tmp` placement, cited from `docs/m1-imx95-report.md`; the unit is not read (2026-11-29) |
+
+What would need a decision before a production use (inferred, 2026-11-29): which user owns the socket directory, which group may connect, whether the directory is created by the service manager with mode 0750 or 0770, and whether a per-client check (peer credentials) is wanted. These are upstream's and the integrator's choices, not this repository's.
+
+## 3. What a leased client can and cannot do to the lessor's connectors
+
+The kernel enforces the lease. The rows cite `docs/drm-lease-source.md` (Linux `v6.18`, read from source 2026-11-28) and are not re-read.
+
+| # | Statement | Tag |
+|---|-----------|-----|
+| C1 | A lessee sees only the CRTCs, connectors and planes in its lease; object lookup of anything else returns the same error as a missing object. A plane list read through the lease is a subset of the master's. | read from source (2026-11-28, cited) `docs/drm-lease-source.md` E1 to E3, T1 |
+| C2 | A lessee cannot reference a non-leased object in an atomic request (`-ENOENT`), nor set a non-leased CRTC as `CRTC_ID` (`-EACCES`). | read from source (2026-11-28, cited) T2, T3 |
+| C3 | Framebuffers, blobs and property definitions are not lease-controlled. A lessee can attach a framebuffer id it can find, and can read the `IN_FORMATS` blob of its own planes. Whether framebuffer ids of the lessor can be guessed and attached to a leased plane was not read to the end (kernel buffer ownership across files is a separate question). | read from source (2026-11-28, cited) T5, F5; the cross-file framebuffer question is not measured (2026-11-29) |
+| C4 | Within its lease a lessee has the full atomic API on its objects: it can modeset the leased CRTC and connector, blank it (ACTIVE=0) and replace its framebuffers. That is the point of the route. | inferred (2026-11-29), from M7 and the lessee harness runs; the harness's recovery scenario turns the CRTC off on the engine's descriptor in `recovery.rs` (read from source 2026-11-29) |
+| C5 | Atomic check can pull in non-requested state of the device (for example a shared plane or bandwidth resource) and a lessee's request can therefore fail because of the lessor's other outputs, or the reverse. Whether one lessee can starve another's checks is not decided by the files read. | inferred (2026-11-28, cited, T7); not measured (2026-11-29) |
+| C6 | Shared overlays: an overlay that can reach two CRTCs can be in only one lease. The daemon's per-connector `planes` list decides which, and a listed plane that does not exist makes lease creation fail (`docs/dlm-aarch64.md`, citing the configuration guide). | read from source (2026-11-28, cited); the one-lease-per-object rule is E4's `-EBUSY` |
+| C7 | A lessee cannot take master from the lessor, create a lease of its own for objects outside its lease, or change the lessor's connectors. It has no ioctl route to them. | inferred (2026-11-29), from C1 and C2; nested leases are not read (the lessee-of-a-lessee case in `drm_lease.c` is not covered by `docs/drm-lease-source.md`) and not measured |
+| C8 | What a lessee can still do to the system: hold the CRTC and its planes busy for as long as it keeps the descriptor (a denial of that output for the lessor), consume DMA memory and CMA with its own buffers, and keep the lease alive in a crashing-but-not-dead process. The daemon does not time out a lease. | inferred (2026-11-29), from S6 and the daemon's main loop in `main.c` |
+| C9 | Observation on hardware: through the daemon, the harness's lessee saw exactly the two planes in the config (31 and 51); the kernel lease and the daemon lease ran two planes, a 1800-frame `rotate` and external producers with 0 dropped frames. | observed 2026-11-27, cited from `docs/m1-imx95-report.md` (Plane assignments, Condition 5) |
+
+## 4. Failure modes
+
+| # | Case | What the source says | Tag |
+|---|------|----------------------|-----|
+| F1 | **Client exits cleanly** | The client sends `DLM_RELEASE_LEASE` and closes. The daemon disconnects the client, clears the owner, revokes the lease and closes its copy of the lease fd (`main.c`, `LS_REQ_RELEASE_LEASE`). | read from source (2026-11-29) |
+| F2 | **Client dies (crash, `SIGKILL`)** | The socket closes. The daemon sees `LS_REQ_CLIENT_DISCONNECT`, which takes the same branch as a release: revoke, then close the lease fd unless started with `-k` (`--keep-on-crash`). With `-k`, a disconnect without an explicit release revokes but keeps the daemon's lease descriptor open so the lease object stays alive (the display is not blanked by the close). The next client then gets a lease. | read from source (2026-11-29); `-k` effect on display state inferred (2026-11-29) |
+| F3 | Display content after F1 or F2 | Revoke invalidates the client's descriptor, so every later ioctl on it fails. The kernel's own lease also ends when the last descriptor of the lessee is closed. What stays on screen (last framebuffer, off) is a property of the kernel's fbdev or the next owner, not set by the daemon. The daemon has a helper thread that waits for the CRTC's framebuffer id to change before closing the previous fd on a transfer (`lease-manager.c`, `wait_for_fb_update`, `finish_transition_task`). | read from source (2026-11-29); what is on screen not measured (2026-11-29) |
+| F4 | Harness stand-in lessor, client dies | `Lessor::end` revokes the lease if it still exists. The kernel destroys a lease when the last descriptor of the lessee closes, and revoke then fails with `ENOENT`, which `end` treats as "already ended", not an error. | read from source (2026-11-29) `tools/drm-harness/src/lease.rs` |
+| F5 | **Lessor restarts or is killed** | The daemon installs no signal handler (no `signal`, `sigaction`, `atexit` found), so `SIGTERM` or `SIGKILL` ends it without running `lm_destroy`. Its exit closes its DRM descriptor. Whether the kernel then revokes live leases at once, or only when the lessee descriptors close, is the kernel's rule and was not read here. The daemon unlinks stale sockets and the lock is an `flock`, which the kernel drops at exit, so a restart can rebind. A running client keeps a descriptor to a lease whose lessor is gone. | read from source (2026-11-29) for the daemon; the kernel's behaviour for lessors that exit is not read and not measured (2026-11-29) |
+| F6 | Observation, lessor killed under a running client | A `rotate` run with the lessor killed failed with `DeviceLost` at the next validate; the report counts the releases after the loss as checker violations, not a lease defect. | observed 2026-11-27, cited from `docs/m1-imx95-report.md` ("Errors") |
+| F7 | Normal exit of the lessor | `lm_destroy` revokes and closes every lease, closes the DRM fd and frees the state. The main loop returns `EXIT_FAILURE` on every path out, including `ls_get_request` failing (`main.c`), so a supervisor sees a non-zero exit even on a normal stop. | read from source (2026-11-29) |
+| F8 | **A lease is revoked while the client runs** | By the daemon: only on release, disconnect, transfer (`-t`) or shutdown, as above. The client's descriptor then returns errors from every ioctl. The engine's reaction is in the harness: `DeviceLost`, buffers released once, no further commits (README of `tools/drm-harness`, "recovery" scenario; `tools/drm-harness/src/recovery.rs` read 2026-11-29). | read from source (2026-11-29) |
+| F9 | Observation, kernel-lease revocation | `revoke` through a kernel lease gave `DeviceLost` once and released the buffers once. The harness refuses `revoke` for `--source dlm` by design, so the daemon's revocation under a live client was not exercised. `docs/m1-imx95-report.md` lists it under "Not covered". | observed 2026-11-27, cited from `docs/m1-imx95-report.md` |
+| F10 | Transfer (`-t`) | The old client is disconnected and its lease revoked, then the lease is granted again and the new fd sent. The old client's next ioctl fails. | read from source (2026-11-29); not measured (2026-11-29) |
+| F11 | Compositor restart | Nothing in the daemon reacts. A compositor that is not a lease client opens the device itself and will get master only when no master exists. That is the order-1/order-2 conflict in M3. | inferred (2026-11-29), from M3 |
+| F12 | Hot-unplug of a leased connector, a VT switch to a process that grabs master, a lessor that is not master at grant time | Not read, not measured. The first grant-time failure is the `Permission denied` in M3. | not measured (2026-11-29) |
+
+## 5. What this means for the proposal (inferred, 2026-11-29)
+
+- The lease route moves the privilege boundary to the socket directory. This repository's code adds no access control to it; it only speaks the daemon's protocol (S10, S11). Anything claimed upstream about isolation should be limited to what the kernel enforces (section 3) and what the daemon does not (S2, S5, S8).
+- A packaged integration (AGL image) needs a stated socket owner, group and mode. Where AGL sets them is not read (S12); this repository does not ship a unit.
+- Revoke while a client runs is the least evidenced path: the stand-in lessor and the kernel lease were exercised on the Verdin iMX95, the real daemon's revoke under load was not (F6, F9).
+
+## 6. Not read, not measured (2026-11-29)
+
+- The kernel's behaviour when a lessor exits with live leases; nested leases; hot-unplug; VT switch.
+- The mode and owner of the daemon's socket on any board.
+- AGL's systemd unit, tmpfiles and group setup, and Weston's lessee-side handling (the AGL patches are being read by another item).
+- `-t` and `-k` on hardware; the daemon's `-v` log.
+- Any security review of `libdlmclient` input handling beyond the wire-length checks quoted in `docs/dlm-aarch64.md`.
+
+## 7. How this was read
+
+`drm-lease-manager` files in a local checkout at the pinned commit, searched with `grep` for the terms in M1 and F5, then read in `main.c`, `lease-server.c` (`create_socket_lock`, `server_setup`), `lease-manager.c` (`lm_lease_grant`, `lm_lease_transfer`, `lm_lease_revoke`, `lm_destroy`, the transition helpers). The harness: `tools/drm-harness/src/lease.rs`, `lessor.rs`, `wire.rs`, `recovery.rs` and the usage text in `main.rs`, read only. Other documents are cited by name; none was edited.
