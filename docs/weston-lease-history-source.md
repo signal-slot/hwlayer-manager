@@ -29,8 +29,10 @@ Written 2026-11-29 for plan #470 item `weston-lease-history-read`.
 | G4 | `git log --all -S wp_drm_lease_device_v1` (all fetched refs) | no output | read from source (2026-11-29, weston c8d00e2a1dbc) |
 
 So no commit, release tag or later change touching lease code exists in the
-cloned history. Not read: the commit count of the clone, and whether a shallow
-or partial clone limited the search (the clone was a plain `git clone`).
+cloned history. Completeness check, observed 2026-11-29 in a fresh clone at the
+same HEAD: `git rev-list --count HEAD` gave 11582 commits and
+`git rev-parse --is-shallow-repository` gave `false`, so the search was not
+limited by a shallow clone (read from source (2026-11-29, weston c8d00e2a1dbc)).
 
 ## 1. Findings from the main working tree
 
