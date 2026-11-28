@@ -9,26 +9,32 @@ that file.
 
 Evidence tags used below: **read from source**, **inferred**.
 
-In the session that wrote this note, the network tools that could fetch
-`torvalds/linux` at `v6.12` and `wayland-protocols` at `1.38` were refused or
-rate limited (HTTP 429 from raw.githubusercontent.com, an anti-bot page from
-gitlab.freedesktop.org). So **nothing here is "read from source" yet**. The
-facts in §1 to §3 are written from the author's knowledge of those files and
-are tagged **inferred (unverified)**. §6 lists the exact items to check
-against the named files, so a later reader can turn each into "read from
-source". The recommendation in §5 does not depend on any single unverified
-detail; where it leans on one, §6 says so.
-
-Files to read, at these versions:
+Three files were read in full on 2026-11-29 and are tagged **read from
+source** where a statement rests on them:
 
 - `include/uapi/linux/sync_file.h` at Linux `v6.12`
+  (raw.githubusercontent.com/torvalds/linux/v6.12/include/uapi/linux/sync_file.h)
 - `include/uapi/drm/drm.h` at Linux `v6.12` (syncobj structs, flags, ioctls)
-- `include/uapi/linux/dma-buf.h` at Linux `v6.12` (sync_file import and export on a dma-buf)
-- `staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml` at wayland-protocols `1.38`
+  (raw.githubusercontent.com/torvalds/linux/v6.12/include/uapi/drm/drm.h)
+- `staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml` at wayland-protocols
+  `1.38`
+  (gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/1.38/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml)
+
+Not read: `include/uapi/linux/dma-buf.h`, the kernel-doc of
+`drivers/gpu/drm/drm_syncobj.c` and `drm_atomic_uapi.c` (what the ioctls do
+with a timeline syncobj), and the wayland-protocols release notes. Statements
+that depend on those stay **inferred (unverified)** and are listed in §6. The
+uapi headers give the struct layouts and flags, not the kernel behaviour.
 
 ## 1. sync_file (what `IN_FENCE_FD` takes)
 
-Inferred (unverified):
+Read from source (`sync_file.h`, v6.12): the ioctls are `SYNC_IOC_MERGE`
+(merge two fences into a new fd), `SYNC_IOC_FILE_INFO` (per-fence status:
+0 active, 1 signalled, negative error) and `SYNC_IOC_SET_DEADLINE` (a
+CLOCK_MONOTONIC deadline hint). The structs carry no timeline value. Merge
+creates a fence "containing copies of the sync_pts" of both inputs.
+
+The rest of this section is inferred (unverified):
 
 - A `sync_file` is a file descriptor that wraps one `dma_fence` (or a merged
   array of them). It is **binary**: unsignalled, signalled, or signalled with
@@ -49,7 +55,20 @@ Inferred (unverified):
 
 ## 2. DRM syncobj (binary and timeline)
 
-Inferred (unverified):
+Read from source (`drm.h`, v6.12): `DRM_CAP_SYNCOBJ` (0x13) and
+`DRM_CAP_SYNCOBJ_TIMELINE` (0x14) exist. Ioctls: `CREATE`, `DESTROY`,
+`HANDLE_TO_FD`, `FD_TO_HANDLE`, `WAIT`, `RESET`, `SIGNAL`, `TIMELINE_WAIT`,
+`QUERY`, `TRANSFER`, `TIMELINE_SIGNAL`, `EVENTFD`. Flags:
+`CREATE_SIGNALED`, `FD_TO_HANDLE_FLAGS_IMPORT_SYNC_FILE`,
+`HANDLE_TO_FD_FLAGS_EXPORT_SYNC_FILE`, wait flags `WAIT_ALL`,
+`WAIT_FOR_SUBMIT`, `WAIT_AVAILABLE` ("wait for time point to become
+available"), `WAIT_DEADLINE`, and `QUERY_FLAGS_LAST_SUBMITTED` ("last
+available point on timeline syncobj"). `struct drm_syncobj_eventfd` takes a
+handle, a point ("zero for binary syncobjs"), an eventfd and flags: zero waits
+for the point to signal, `WAIT_AVAILABLE` waits for a fence to be available.
+The eventfd counter is incremented by one.
+
+The rest of this section is inferred (unverified), except where marked:
 
 - A syncobj is a kernel object named by a **per-DRM-file handle** (`u32`),
   created with `DRM_IOCTL_SYNCOBJ_CREATE`. A handle means nothing outside the
@@ -74,12 +93,16 @@ Inferred (unverified):
   - A binary syncobj exports as a sync_file with `HANDLE_TO_FD` plus
     `EXPORT_SYNC_FILE`. A sync_file imports into a binary syncobj with
     `FD_TO_HANDLE` plus `IMPORT_SYNC_FILE`.
-  - A timeline point has two routes. (a) `DRM_IOCTL_SYNCOBJ_TRANSFER` copies
-    `(src, src_point)` into `(dst, dst_point)`: transfer into a **binary**
-    syncobj, then export that as a sync_file. (b) Some kernels accept a point
-    together with `EXPORT_SYNC_FILE` in `HANDLE_TO_FD`; whether v6.12 does is
-    on the §6 list.
-  - Both routes need a fence behind the point. If the point is not submitted
+  - A timeline point has one route in the v6.12 uapi. `struct
+    drm_syncobj_handle` (used by `HANDLE_TO_FD` and `FD_TO_HANDLE`) has only
+    `handle`, `flags`, `fd`, `pad`: **no point field** (read from source,
+    `drm.h` v6.12). So a point cannot be named in an export.
+    `DRM_IOCTL_SYNCOBJ_TRANSFER` has `src_handle`, `dst_handle`, `src_point`,
+    `dst_point`, `flags` (read from source), so: transfer `(src, src_point)`
+    into a **binary** syncobj, then export that as a sync_file. That a
+    transfer into a binary destination is accepted is inferred from the
+    kernel, not read.
+  - The route needs a fence behind the point. If the point is not submitted
     yet, the conversion fails, unless a `WAIT_FOR_SUBMIT` / `WAIT_AVAILABLE`
     wait or an `EVENTFD` came first. **A sync_file cannot represent "not
     submitted yet".** This is the core mismatch.
@@ -88,8 +111,9 @@ Inferred (unverified):
 
 ## 3. linux-drm-syncobj-v1 (Wayland)
 
-Inferred (unverified). The protocol is in `staging/`; it was added around
-wayland-protocols 1.34 (check on the §6 list).
+Read from source (`linux-drm-syncobj-v1.xml`, wayland-protocols 1.38), except
+the release in which it first appeared (not read). The protocol sits in
+`staging/` and its text says it is "in the testing phase".
 
 - `wp_linux_drm_syncobj_manager_v1` has `get_surface` and `import_timeline`
   (takes a timeline syncobj fd). `wp_linux_drm_syncobj_timeline_v1` is the
@@ -102,12 +126,19 @@ wayland-protocols 1.34 (check on the §6 list).
 - **Acquire point:** the compositor must not read the buffer until the point
   is signalled. **Release point:** the compositor signals it when it no longer
   reads the buffer. Protocol errors cover a missing buffer, one point of the
-  pair missing, a bad timeline, and a release point that is not strictly after
-  the acquire point on the same timeline.
-- Using it switches the surface to explicit sync: no implicit dma-buf
-  synchronisation for that buffer.
+  pair missing, a bad timeline, and `conflicting_points`: if acquire and
+  release use the same timeline, the **acquire value must be strictly less
+  than the release value**.
+- While the surface object lives, "the compositor may ignore implicit
+  synchronization" for its buffers, and `wl_buffer.release` delivery becomes
+  undefined.
 - The release is per buffer attach (per commit) and is signalled by the
-  compositor.
+  compositor. The text warns that a compositor "may release buffers without
+  ever reading from them", may signal release points out of order, and that
+  signalling a point also signals every earlier point on the timeline. It
+  recommends one release timeline per buffer. For the engine this means the
+  release a client sees need not follow the order of the engine's own latch
+  events; the glue, not the core, has to map them.
 
 ## 4. How a timeline-syncobj client reaches the engine
 
@@ -192,19 +223,22 @@ already consumed must give a defined refusal (sync-fences §3.1, no silent
 ignore); a sync_file that signals with an error must become an observable
 refusal or drop (§3.2 failure behaviour). None of these changes the choice.
 
-## 6. To verify against the named sources
+## 6. Still to verify
 
-Each line, once read, gets the tag "read from source" with file and version.
+Read from source on 2026-11-29: `sync_file.h` and `drm.h` at Linux v6.12,
+`linux-drm-syncobj-v1.xml` at wayland-protocols 1.38 (§0). Not yet read:
 
-| Item | File and version |
+| Item | Where to read it |
 | --- | --- |
-| sync_file ioctl names; `struct sync_fence_info` status values (active, signalled, error) | `linux/sync_file.h`, v6.12 |
-| syncobj ioctl list including `TRANSFER`, `TIMELINE_WAIT`, `EVENTFD`; `DRM_CAP_SYNCOBJ`, `DRM_CAP_SYNCOBJ_TIMELINE` | `drm/drm.h`, v6.12 |
-| flag names `EXPORT_SYNC_FILE`, `IMPORT_SYNC_FILE`, `WAIT_FOR_SUBMIT`, `WAIT_AVAILABLE`; whether `HANDLE_TO_FD` takes a `point` and a timeline flag (route (b) in §2) | `drm/drm.h`, v6.12 |
-| dma-buf sync_file import and export ioctls | `linux/dma-buf.h`, v6.12 |
-| manager, timeline and surface requests; the split point words; error names; the "release strictly after acquire" rule; the wording on implicit sync | `linux-drm-syncobj-v1.xml`, wayland-protocols 1.38 |
-| first wayland-protocols release with the protocol | wayland-protocols release notes |
-| `IN_FENCE_FD` / `OUT_FENCE_PTR` semantics (the uapi header probably has no text for them; the text is in kernel-doc of `drm_atomic_uapi.c` / `drm_crtc.c`) | Linux `v6.12` kernel-doc |
+| dma-buf sync_file import and export ioctls (§1) | `include/uapi/linux/dma-buf.h`, v6.12 |
+| what `HANDLE_TO_FD` with `EXPORT_SYNC_FILE` does for a timeline syncobj (which point), and that `TRANSFER` into a binary destination is accepted (§2) | `drivers/gpu/drm/drm_syncobj.c`, v6.12 |
+| first wayland-protocols release with the protocol (§3) | wayland-protocols release notes |
+| `IN_FENCE_FD` / `OUT_FENCE_PTR` semantics (`drm_mode.h` v6.12 has no text for them) | kernel-doc of `drm_atomic_uapi.c` / `drm_crtc.c`, v6.12 |
+
+The recommendation in §5 rests on the read-from-source facts: a sync_file
+carries no point, `drm_syncobj_handle` has no point field, a point can be
+unavailable (`WAIT_AVAILABLE`), and the Wayland points are per commit. The
+unread items would change §2 details, not the recommendation.
 
 Not covered: hardware behaviour of any board, vkms behaviour, and latency.
 Those belong to the source notes and to the board checks of the M1 plan; this
