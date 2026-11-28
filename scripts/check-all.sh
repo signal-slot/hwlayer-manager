@@ -170,7 +170,7 @@ if [ "$lint" -eq 1 ]; then
         check-m3-report: check-photo-metadata:python3 check-test-data:git \
         check-zephyr-apps: display-guard: picture-hook: \
         scenario-expect:python3 scenario-report:python3 \
-        twoplane-expect:python3; do
+        twoplane-expect:python3 check-readme-docs:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
