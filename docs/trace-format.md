@@ -1,13 +1,39 @@
 # Trace line format for engine events (X-03)
 
-**Status: implemented, format version 1, in the crate
-`crates/composition-trace` (2026-11-28). Nothing in this file is
-measured.** The crate (`no_std`, no `unsafe`, depending only on
-`composition-core`) has the formatter, a strict parser and a `Trace` sink;
-section 10 lists the choices the implementation made where this document
-left one open, each one the owner may revisit. No producer emits the lines
-yet: no board log in the repository uses the format, and the Linux harness
-and the Zephyr applications do not attach the sink. The example lines in
+**Status: implemented, format version 1 (2026-11-28). Nothing in this file
+is measured.** Claims in this status are **read from source**.
+
+- Formatter and strict parser: the crate
+  [`composition-trace`](../crates/composition-trace/src/lib.rs) (`no_std`,
+  no `unsafe`, depending only on `composition-core`), with round-trip,
+  malformed-line and fuzz-style tests in
+  [`crates/composition-trace/tests`](../crates/composition-trace/tests).
+- Producer: [`tools/drm-harness`](../tools/drm-harness/src/main.rs) writes
+  the lines to a file when run with `--trace FILE`, and none without the
+  flag. The Zephyr applications do not attach the sink.
+- Consumer: [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
+  runs the harness's `trace-check` (the strict parser) on the trace and
+  checks the commit/latched/released/dropped counts.
+
+Format decisions the implementation made, each **read from source**; the
+owner may revisit every one (the full list is D1-D10 in section 10):
+
+- Field order: `v=` and `ev=` come first, then the fields in the order of
+  section 6, and the parser checks the version before anything else (D9).
+  The owner may revisit this.
+- Numbers: one spelling, decimal with no `+` and no leading zero, `-` only
+  on signed fields; `reasons=` is lower-case `0x` hex; each field is
+  range-checked against its core type (D3). The owner may revisit this.
+- Unknown keys: refused, replacing the proposal's rule of ignoring them
+  (D2). The owner may revisit this.
+- Non-trace lines: a line not starting with `CETRACE` is foreign and is
+  skipped, so a console time stamp in front makes it foreign (D1). The
+  owner may revisit this.
+- Strictness: duplicate keys, missing fields, trailing spaces and
+  undefined `reasons=` bits are errors (D2, D6). The owner may revisit
+  this.
+
+The example lines in
 section 6 are invented to show the grammar; their numbers are not results
 from any device. The crate's tests parse every one of them and format it
 back to the same text. First written 2026-11-28 as a proposal; status
