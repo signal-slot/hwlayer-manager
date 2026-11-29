@@ -28,9 +28,11 @@ line and every METRIC line; without it they say `variant=none`.
   same `sub=`. No pairing by order is needed. A `released` with `sub=-`
   (device loss) or with no matching latch is ignored. Submission ids are
   taken as unique in a log (`m2scene` drives one output).
-- latched-to-released = time of `released` (`t`) minus the latch time of the
-  paired frame, which is `tev` when present, else `t` (the format says to
-  prefer `tev`). Unit conversion uses the `hdr` `freq_hz` (default 1e9, as
+- latched-to-released (b, `docs/board-metrics.md`) = for each `released`
+  line with a numeric `sub`, its `t` minus the `t` (not `tev`) of the
+  `latched` line with the same `sub`, so both ends come from the same sink
+  clock. Every such `released` line counts, so two buffers released under one
+  `sub` give two values. Unit conversion uses the `hdr` `freq_hz` (default 1e9, as
   `monotonic_ns`); for `clock=cyc32` the difference is taken modulo 2^32.
 - Meaning: the release of the previous buffer is recorded when the next
   frame latches, so this figure is roughly the interval between consecutive

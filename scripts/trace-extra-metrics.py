@@ -85,7 +85,7 @@ def derive(hdr, events):
     if freq <= 0:
         raise Bad("hdr freq_hz must be positive")
     wrap = hdr.get("clock") == "cyc32"
-    latched = {}  # sub -> latch time (tev if present, else t), raw ticks
+    latched = {}  # sub -> t of the latched line (not tev), raw ticks
     order = []
     released_subs = set()
     deltas = []
@@ -94,8 +94,8 @@ def derive(hdr, events):
         if e["ev"] == "latched":
             if sub not in latched:
                 order.append(sub)
-            latched[sub] = int(e.get("tev", e["t"]))
-        elif sub in latched and sub not in released_subs:
+            latched[sub] = int(e["t"])  # sink time, same clock as released t
+        elif sub in latched:
             released_subs.add(sub)
             d = int(e["t"]) - latched[sub]
             if wrap:
