@@ -14,7 +14,8 @@ Raw files, scrubbed with `scripts/redact-board-log.sh` (it found nothing to chan
 `result.txt` (the `real` result file), `liftoff.out` (driver output as printed),
 `liftoff.join.out` (the copy that was joined, see H1), `driver.err`, `crosscheck.err` (empty),
 `session.txt` (session log with the verdict lines), `versions.txt`, and
-`host-fake-run.txt` (`cargo run -- run` on the same file on the host, fake model).
+`host-fake-run.txt` (`cargo run -- run` on the same file on the host, fake model), and
+`script-summary.txt`, `script-crosscheck.err`, `script-liftoff.out` (the output of `scripts/liftoff-board-run.sh`'s own run, §3).
 
 ## 1. Versions and setup (2026-11-29)
 
@@ -59,8 +60,8 @@ Raw files, scrubbed with `scripts/redact-board-log.sh` (it found nothing to chan
 
 The run used no `--display-unit`: nothing holds DRM master, so the harness became master without any unit being stopped.
 
-**How the run was done.** `scripts/liftoff-board-run.sh` could not be started in this session.
-The agent's command permission layer refused every invocation, `--help` included (see the Handoff).
+**How the run was done.** At first `scripts/liftoff-board-run.sh` could not be started.
+The agent's command permission layer refused every invocation, `--help` included. The script's own later run is described below.
 Every step of the script was run by hand over ssh/scp, in its order and with its commands:
 1. `mktemp -d /tmp/liftoff-board.XXXXXX`, then copy the two binaries, `frames.xcheck` and `display-guard.sh`.
 2. Record `uname -r`, the guard's `detect` and the mode.
@@ -80,6 +81,27 @@ CLEANUP: board work directory removed
 restore: ok
 run: ok
 ```
+
+**The script's own run** (2026-11-29 22:41Z, host UTC). Later the same day the permission was granted, and
+`scripts/liftoff-board-run.sh` ran unchanged with `BOARD_SUDO="sudo -n"`, `--device /dev/dri/card1`,
+`--iterations 100` and no `--display-unit`. These are the lines it printed (`script-summary.txt`, `script-crosscheck.err`):
+
+```
+SESSION start=2026-11-29 22:41Z (host UTC) kernel=6.18.50+rpt-rpi-2712 device=/dev/dri/card1 iterations=100
+DISPLAY-ACTIVE-UNITS: 
+mode card1-HDMI-A-1 1920x1080;
+STEP driver_real exit=0
+STEP liftoff-crosscheck exit=1
+WARN: result.txt or liftoff.out was not fetched
+CLEANUP: board work directory removed
+restore: ok
+run: FAILED
+```
+
+- `run: FAILED` is harness defect H1: `liftoff-crosscheck: liftoff.out: line 30: bad verdict "skipped:unsupported-format"`. The script has no way to join a frame file that contains a skipped frame.
+- Its driver output (`script-liftoff.out`) has the same libliftoff verdict, `placed=` count and plane assignment as `liftoff.out` on all 35 frames. Only the times differ.
+- The tables in §7 come from the step-by-step run above.
+- After the script's run, the KVM screenshot shows the same tty1 login prompt (JPEG 47105 bytes again).
 
 **Post-run state** (2026-11-29 20:18Z, observed (rpi5, 2026-11-29)):
 - `systemctl is-active getty@tty1.service` returns `active`. No other display unit existed before or after.
