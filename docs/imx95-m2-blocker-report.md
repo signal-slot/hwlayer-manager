@@ -13,9 +13,9 @@ No claim here is about another SoC, and nothing here is a claim toward M1 or M3.
 ## How to read this report
 
 - Every row names the repository document that records the fact, quotes it,
-  and keeps **that document's own tag**: **observed** (with the date of the
-  observation), **read from source** (with the pin the document gives) or
-  **inferred**. The "Doc date" column is the date the document gives for
+  and keeps **that document's own tag**: observed (with the date of the
+  observation), read from source (with the pin the document gives) or
+  inferred. The "Doc date" column is the date the document gives for
   itself. This report adds no fact of its own and re-tags nothing.
 - **Confirmed** means a merged document records it as observed or read from
   source, for the thing it is about. **Unconfirmed** means the documents
