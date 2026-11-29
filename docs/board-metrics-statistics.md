@@ -9,14 +9,22 @@ sit outside the milestones. The method for taking them is in
 
 ## Definitions belong to the scripts
 
-On the tip this page was written against, `scripts/metrics-summary-README.md`
-and `scripts/frame-interval-metrics-README.md` do not exist. The definitions
-of the summary statistics and of the late-frame count therefore belong to
-`scripts/metrics-summary.py` and `scripts/frame-interval-metrics.py`, and to
-their READMEs once those land. Where this page and a script README
-disagree, the README wins and this page needs a fix. Per-run figures from
-the trace come from `scripts/trace-to-metrics.py` (see
-`scripts/trace-to-metrics-README.md`).
+The definitions of the summary statistics and of the late-frame count belong
+to the scripts and their READMEs. Where this page and a README disagree, the
+README wins and this page needs a fix.
+
+- [`scripts/metrics-summary-README.md`](../scripts/metrics-summary-README.md)
+  (`scripts/metrics-summary.py`): `median` is `statistics.median`; `spread` is
+  `max - min`, "the full range over the runs, not a confidence interval; one
+  outlier run widens it"; `iqr` (inclusive quartiles, `q3 - q1`) is printed
+  only when `n >= 4`, so three runs give no `iqr`.
+- [`scripts/frame-interval-metrics-README.md`](../scripts/frame-interval-metrics-README.md)
+  (`scripts/frame-interval-metrics.py`): a late frame is an interval
+  `latched[i+1] - latched[i]` "strictly greater than `late-factor / refresh-hz`
+  seconds"; the `--late-factor` default is 1.5 refresh periods. A frame latched
+  exactly on the limit is not late.
+- Per-run figures from the trace come from `scripts/trace-to-metrics.py` (see
+  [`scripts/trace-to-metrics-README.md`](../scripts/trace-to-metrics-README.md)).
 
 ## Two levels of numbers
 
@@ -56,10 +64,11 @@ stated error.
 ## How a late frame is counted
 
 A frame is **late** when its latched-to-latched interval, from the previous
-frame's `latched` timestamp to this one's, exceeds one refresh period plus a
-stated tolerance. The refresh period comes from the mode. The tolerance must
-be written next to every late-frame count; a count without its tolerance is
-not a result.
+frame's `latched` timestamp to this one's, exceeds the refresh period times the
+`late-factor` (see the frame-interval README linked above). The refresh
+period comes from the mode. The tolerance, which is the `late-factor`, must
+be written next to every late-frame count; a count without it is not a
+result.
 
 ### Why the count is sensitive to the tolerance
 
