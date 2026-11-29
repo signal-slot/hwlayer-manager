@@ -27,9 +27,16 @@
 //! hundredths of a Hz. Size is from the same list. Rows 0/1, 7/8 and 17/18 are
 //! duplicate entries in that list and are kept as listed.
 //!
-//! Left out: modes beyond the sink's EDID (never recorded), odd-timing data
-//! for the interlaced mode, and any measured TEST_ONLY result (the modes
-//! session is a separate item).
+//! Measured rows: `MEASURED` holds the `mode_test` TEST_ONLY | ALLOW_MODESET
+//! result of each of those 20 modes from
+//! `docs/vc4-hvs-session-rpi5-modes-2026-11-28.md`, observed 2026-11-28 (host
+//! UTC): 20 tested, 20 accepted, highest 148500 kHz. No prediction was
+//! contradicted, so none was flipped. That session offered no 4K row (the
+//! sink's EDID has none), so the 340/550/600 MHz gates stay untested on the
+//! board.
+//!
+//! Left out: modes beyond the sink's EDID (never recorded) and odd-timing data
+//! for the interlaced mode.
 
 /// Firmware core-clock tier (G1): which HDMI gates are open.
 #[derive(Clone, Copy, Debug)]
@@ -105,6 +112,32 @@ const RECORDED: [Mode; 20] = [
     m(19, 720, 400, 7008, 28_320, false),
 ];
 
+/// Measured TEST_ONLY result per listed mode: (row, hdisplay, vdisplay,
+/// refresh in whole Hz as printed by `mode_test`, clock kHz, accepted).
+/// Source: `docs/vc4-hvs-session-rpi5-modes-2026-11-28.md`, observed 2026-11-28.
+const MEASURED: [(u8, u32, u32, u32, u64, bool); 20] = [
+    (0, 1920, 1080, 60, 148500, true),
+    (1, 1920, 1080, 60, 148500, true),
+    (2, 1920, 1080, 60, 148352, true),
+    (3, 1920, 1080, 50, 148500, true),
+    (4, 1920, 1080, 50, 74250, true),
+    (5, 1280, 1024, 75, 135000, true),
+    (6, 1280, 1024, 60, 108000, true),
+    (7, 1280, 720, 60, 74250, true),
+    (8, 1280, 720, 60, 74250, true),
+    (9, 1280, 720, 60, 74176, true),
+    (10, 1280, 720, 50, 74250, true),
+    (11, 1024, 768, 75, 78750, true),
+    (12, 1024, 768, 60, 65000, true),
+    (13, 800, 600, 75, 49500, true),
+    (14, 800, 600, 60, 40000, true),
+    (15, 640, 480, 75, 31500, true),
+    (16, 640, 480, 60, 25200, true),
+    (17, 640, 480, 60, 25175, true),
+    (18, 640, 480, 60, 25175, true),
+    (19, 720, 400, 70, 28320, true),
+];
+
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
     Accepted,
@@ -175,6 +208,30 @@ fn interlaced_row_is_not_judged_by_the_odd_timing_rule() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].row, INTERLACED_ROW);
     assert_eq!(predict(rows[0], BELOW_550), Verdict::Accepted);
+}
+
+#[test]
+fn measured_rows_match_the_recorded_modes() {
+    for (row, h, v, hz, khz, _) in MEASURED {
+        let r = &RECORDED[usize::from(row)];
+        assert_eq!(
+            (r.hdisplay, r.vdisplay, r.clock_khz),
+            (h, v, khz),
+            "row {row}"
+        );
+        assert_eq!((r.vrefresh_centi + 50) / 100, hz, "row {row}");
+    }
+}
+
+#[test]
+fn measured_results_agree_with_the_predictions() {
+    // Observed 2026-11-28: tested=20 ok=20, highest_ok_clock=148500.
+    assert_eq!(MEASURED.iter().filter(|x| x.5).count(), 20);
+    assert_eq!(MEASURED.iter().map(|x| x.4).max(), Some(148_500));
+    for (row, .., accepted) in MEASURED {
+        let predicted = predict(&RECORDED[usize::from(row)], BELOW_550) == Verdict::Accepted;
+        assert_eq!(predicted, accepted, "row {row}");
+    }
 }
 
 // The cases below are NOT recorded rows. They are the standard CTA timings
