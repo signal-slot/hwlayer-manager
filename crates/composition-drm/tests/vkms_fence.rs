@@ -20,6 +20,18 @@
 //! syncobj support, that test prints a `SKIP` line and passes without
 //! claiming anything. The other test commits with a descriptor that is not
 //! a `sync_file`, which the kernel must refuse, and needs no fence source.
+//!
+//! What these tests may assume about ordering: nothing beyond what the
+//! kernel guarantees. `docs/fences/vkms-source.md` (section 1, read from
+//! source) shows that vkms waits for an in-fence on a blocking commit but
+//! not on a `DRM_MODE_ATOMIC_NONBLOCK` one: its own `atomic_commit_tail`
+//! never calls `drm_atomic_helper_wait_for_fences`. The commits here are
+//! non-blocking, and every fence they pass is already signalled, so no
+//! assertion depends on the wait. They assert only that the commit with
+//! `IN_FENCE_FD` is accepted (or refused with EINVAL for a bad descriptor)
+//! and that the flip event arrives. Do not add "the flip arrives only after
+//! the fence signals" here; proving that needs a blocking commit and a fence
+//! held pending (`sw_sync`), which is not available to these tests.
 
 use std::os::fd::OwnedFd;
 use std::sync::{Mutex, MutexGuard};
@@ -259,11 +271,14 @@ fn engine_presents_a_buffer_pending_on_an_imported_in_fence() {
     wait_presented(&mut engine, submission);
 
     // An unknown token is refused, not ignored.
-    engine.begin_write(first).unwrap();
+    // A buffer on screen cannot be rewritten (`BufferInUse`), so the pending
+    // buffer is a third one that has not been shown.
+    let third = solid(&mut engine, 3, size, 0xFF00_0080);
+    engine.begin_write(third).unwrap();
     engine
-        .finish_write_pending(first, composition_core::ReadyToken(4242))
+        .finish_write_pending(third, composition_core::ReadyToken(4242))
         .unwrap();
-    let layers = [background(first, size)];
+    let layers = [background(third, size)];
     assert!(engine.present(&frame_of(out, &layers)).is_err());
 
     // The second buffer is handed over with a signalled sync_file.
