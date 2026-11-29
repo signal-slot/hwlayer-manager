@@ -25,6 +25,7 @@ mod stats;
 mod stop;
 mod trace;
 mod wire;
+mod wp0_later;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -115,6 +116,9 @@ fn usage() -> String {
         .chain(MODE_SCENARIOS.iter())
     {
         text.push_str(&format!("  {name:<14}{help}\n"));
+    }
+    for (name, _, help) in wp0_later::SCENARIOS.iter() {
+        text.push_str(&format!("  {name:<16}{help}\n"));
     }
     text.push_str(&format!(
         "  {:<14}all of the above but modeset and recovery, in this order (revoke\n\
@@ -383,6 +387,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         .iter()
         .chain(LEASE_SCENARIOS.iter())
         .chain(MODE_SCENARIOS.iter())
+        .chain(wp0_later::SCENARIOS.iter())
         .any(|(name, _, _)| *name == scenario);
     if scenario != "all" && !known {
         return Err(format!("unknown scenario {scenario}"));
@@ -456,6 +461,11 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
     } else {
         &MODE_SCENARIOS
     };
+    let wp0_scenarios: &[(&str, Scenario, &str)] = if scenario == "all" {
+        &[]
+    } else {
+        &wp0_later::SCENARIOS
+    };
     let mut passed = 0;
     let mut failed = 0;
     let mut blocked = 0;
@@ -463,6 +473,7 @@ fn run(options: &Options, scenario: &str, args: &[String]) -> ExitCode {
         .iter()
         .chain(lease_scenarios.iter())
         .chain(mode_scenarios.iter())
+        .chain(wp0_scenarios.iter())
     {
         if scenario != "all" && scenario != *name {
             continue;
