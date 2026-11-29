@@ -23,13 +23,14 @@ use composition_drm::DriverProfile;
 
 /// Every variant. The `match` in `evidence` has no wildcard, so a new variant
 /// fails to compile there until it is handled; add it here too.
-const PROFILES: [DriverProfile; 6] = [
+const PROFILES: [DriverProfile; 7] = [
     DriverProfile::Generic,
     DriverProfile::Imx95Dpu,
     DriverProfile::Stm32Ltdc,
     DriverProfile::Rk3588Vop2,
     DriverProfile::Vc4Hvs5,
     DriverProfile::Vc4Hvs6,
+    DriverProfile::Imx8mpLcdifv3,
 ];
 
 /// Broadcom T-tiled and SAND64 modifiers: the pairs `Vc4Hvs6` removes.
@@ -66,6 +67,11 @@ fn evidence(profile: DriverProfile) -> &'static str {
             "[vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), \
              [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), \
              [observed/bcm2712.md](observed/bcm2712.md)"
+        }
+        DriverProfile::Imx8mpLcdifv3 => {
+            "[imx8mp-x2-board.md](imx8mp-x2-board.md), \
+             [observed/imx8mp-x2-2026-11-28/](observed/imx8mp-x2-2026-11-28/README.md), \
+             [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md)"
         }
     }
 }

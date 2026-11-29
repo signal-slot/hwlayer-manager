@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! cargo run -p composition-drm --example profile_check -- /dev/dri/cardN \
-//!     --profile generic|imx95|stm32|rk3588|hvs5|hvs6 [--output N] [--show SECONDS]
+//!     --profile generic|imx95|stm32|rk3588|hvs5|hvs6|imx8mp [--output N] [--show SECONDS]
 //!
 //!   --profile NAME     driver profile to add to what KMS reports (required)
 //!   --output N         index of the output in the probed capabilities (default 0)
@@ -99,7 +99,7 @@ use drm::control::Device as _;
 use drm::Device as _;
 
 const USAGE: &str = "usage: profile_check /dev/dri/cardN --profile \
-generic|imx95|stm32|rk3588|hvs5|hvs6 [--output N] [--show SECONDS]";
+generic|imx95|stm32|rk3588|hvs5|hvs6|imx8mp [--output N] [--show SECONDS]";
 
 /// How long to wait for the picture, or the blank frame, to latch.
 const LATCH_TIMEOUT: Duration = Duration::from_secs(1);
@@ -145,6 +145,7 @@ fn parse_profile(name: &str) -> Result<DriverProfile, String> {
         "rk3588" => DriverProfile::Rk3588Vop2,
         "hvs5" => DriverProfile::Vc4Hvs5,
         "hvs6" => DriverProfile::Vc4Hvs6,
+        "imx8mp" => DriverProfile::Imx8mpLcdifv3,
         other => return Err(format!("unknown profile {other}")),
     })
 }
@@ -1638,6 +1639,7 @@ mod tests {
             ("imx95", DriverProfile::Imx95Dpu),
             ("stm32", DriverProfile::Stm32Ltdc),
             ("hvs5", DriverProfile::Vc4Hvs5),
+            ("imx8mp", DriverProfile::Imx8mpLcdifv3),
         ] {
             assert_eq!(
                 args(&format!("d --profile {name}")).unwrap().profile,

@@ -288,6 +288,7 @@ impl Session {
                     DriverProfile::Rk3588Vop2 => "rk3588",
                     DriverProfile::Vc4Hvs5 => "vc4-hvs5",
                     DriverProfile::Vc4Hvs6 => "vc4-hvs6",
+                    DriverProfile::Imx8mpLcdifv3 => "imx8mp",
                 },
             )
             .field("producers", options.producers.name())
