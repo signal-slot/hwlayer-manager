@@ -290,6 +290,7 @@ struct Buffers {
 impl Buffers {
     fn new() -> Self {
         let mut storage = Box::new(Storage([0; CE_ENGINE_SIZE]));
+        let mut ctx = 0u8;
         // SAFETY: the storage is large and aligned enough and outlives the
         // engine; `OPS` is a valid table; the context is unused by it.
         let engine = unsafe {
@@ -297,7 +298,7 @@ impl Buffers {
                 storage.0.as_mut_ptr().cast(),
                 CE_ENGINE_SIZE,
                 (&OPS as *const Ops).cast(),
-                core::ptr::null_mut(),
+                (&raw mut ctx).cast(),
             )
         };
         assert!(!engine.is_null());

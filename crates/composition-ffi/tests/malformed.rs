@@ -666,7 +666,6 @@ fn init_copies_the_ops_table() {
 }
 
 #[test]
-#[ignore = "bug: ce_engine_init accepts storage smaller than CE_ENGINE_SIZE (header: 'at least CE_ENGINE_SIZE bytes')"]
 fn init_rejects_storage_below_the_documented_size() {
     // The library accepts any `size` of at least size_of::<ce_engine>(),
     // which is below CE_ENGINE_SIZE. Harmless for the library's own use, but
@@ -683,7 +682,6 @@ fn init_rejects_storage_below_the_documented_size() {
 }
 
 #[test]
-#[ignore = "bug: ce_engine_init accepts a NULL ctx although the header returns NULL if an argument is NULL"]
 fn init_rejects_null_ctx() {
     // The header's wording is literal ("or an argument is NULL"); a backend
     // with no state may reasonably want a NULL ctx, so the header or the
