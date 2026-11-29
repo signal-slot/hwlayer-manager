@@ -374,15 +374,15 @@ observed 2026-11-28:
 
 ## Proposed DriverProfile
 
-Design proposal only. Nothing here is implemented, and `crates/composition-drm`
-is not edited (plans 457 and drm-plane-truncate are changing it). It
-extends the sections above and does not replace them. Tags:
+The variant is implemented (see Implementation below). It extends the
+sections above and does not replace them. Tags:
 **observed 2026-11-28** = a fact in this note's own dumps
 ([`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md)).
 **read from source** = read in a kernel tree, as recorded by
 [`imx8mp-lcdif-source.md`](imx8mp-lcdif-source.md). **inferred** = concluded,
-neither seen nor stated. The `TEST_ONLY` session of item x2-testonly had not
-merged when this was written, so every `TEST_ONLY` expectation below is open.
+neither seen nor stated. The `TEST_ONLY` session of 2026-11-28 has merged, so
+rows 1-3 of the list below are settled. Rows 4 and 5 stay open. A host test
+is a check of the code against the recorded dumps, not a hardware result.
 
 ### Is an existing variant enough?
 
@@ -435,29 +435,37 @@ Atmark kernel's own source was not read.
 
 ### What `TEST_ONLY` on the board should confirm
 
-All open: item x2-testonly had not merged. When it does, its `kms_sweep` and
-`scale_probe` results settle rows 1 and 2; read the rest against them.
+Rows 1-3 are settled by the `TEST_ONLY` sweep of 2026-11-28 (the sweep
+section above and the dumps in the observed directory); rows 4 and 5 are still
+open and belong to the next board session.
 
-1. A second layer on a second plane is impossible, because no second plane
-   exists. A primary-only commit is accepted (`kms_sweep`).
-2. `SRC` ≠ `CRTC` size on the primary is refused (expected from
-   `DRM_PLANE_NO_SCALING`; `scale_probe`).
-3. A primary at a non-zero `CRTC_X/Y`, and a primary smaller than the mode
-   at (0,0), are each accepted or refused. This decides whether
-   `full_output_only` is right or too strict. It needs a small case beyond
-   the two named examples.
-4. `AR24` and `AB24` buffers are accepted on the primary. Whether the alpha
-   channel changes the picture needs the KVM picture and is not a
-   `TEST_ONLY` fact.
-5. A framebuffer with a different pitch is accepted with or refused without
-   the modeset flag.
+1. Settled, observed 2026-11-28: a second layer on a second plane is
+   impossible, because no second plane exists. A primary-only commit is
+   accepted.
+2. Settled, observed 2026-11-28: `SRC` ≠ `CRTC` size on the primary is
+   refused with `ERANGE`, up and down (`scale_probe`). `scaling: None` matches
+   the board.
+3. Settled, observed 2026-11-28: the primary is accepted only when it covers
+   the whole mode from (0,0). An offset plane and a smaller plane at the
+   origin were refused with `EINVAL`. `full_output_only` therefore matches the
+   board and is not too strict.
+4. Open (not measured): `AR24` and `AB24` buffers are accepted on the primary
+   (AR24 was accepted by `TEST_ONLY`, AB24 not measured). Whether the alpha
+   channel changes the picture needs the KVM picture and is not a `TEST_ONLY`
+   fact.
+5. Open (not measured): a framebuffer with a different pitch is accepted with
+   or refused without the modeset flag.
 
 ### Implementation
 
-Not started. It waits until `crates/composition-drm` is free. The planned
-change is a `DriverProfile::Imx8mpLcdifv3` arm that sets `scaling: None` and
-`full_output_only` on every non-cursor plane, a unit test on a fake
-one-primary capability set, and a doc comment tagged like the variants above.
+Done on the host. `DriverProfile::Imx8mpLcdifv3` is in
+`crates/composition-drm/src/profile/imx8mp.rs`. It sets `scaling: None` and
+`full_output_only` on every non-cursor plane and changes nothing else. The
+host test `crates/composition-drm/tests/profile_imx8mp.rs` applies it to the
+recorded X2 probe (`tests/data/imx8mp-x2/probe-raw-2026-11-28.txt`, observed
+2026-11-28) and checks one primary per CRTC, no overlay, scaling none,
+`full_output_only`, the seven linear formats and zpos fixed 0. That test
+checks code against a recording; it is not a board result.
 
 ## Proposed open-issues row
 
