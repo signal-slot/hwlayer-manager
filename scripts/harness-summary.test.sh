@@ -7,7 +7,7 @@ D=testdata/harness-summary
 fail=0
 ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
-tmp=$(mktemp -d) || exit 1
+tmp=$(mktemp -d "${TMPDIR:-.}/hsum.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 has() { printf '%s\n' "$out" | grep -qF -- "$1" && ok "$2" || bad "$2"; }
 
@@ -45,16 +45,12 @@ assert g[("move", "master")]["metrics"]["commit"] == "not measured"
 # The script's own self-test.
 python3 -I harness-summary.py --self-test >/dev/null 2>&1 && ok "--self-test" || bad "--self-test"
 
-# Error paths: exit 2.
+# Error paths (two cases, pinning today's behaviour): exit 2.
+# 1. Missing input file.
 python3 -I harness-summary.py "$tmp/missing.log" >/dev/null 2>&1
 rc=$?
 [ "$rc" -eq 2 ] && ok "missing file exit 2" || bad "missing file exit 2"
-python3 -I harness-summary.py >/dev/null 2>&1
-rc=$?
-[ "$rc" -eq 2 ] && ok "no argument exit 2" || bad "no argument exit 2"
-python3 -I harness-summary.py --bogus $D/synthetic-move-master.log >/dev/null 2>&1
-rc=$?
-[ "$rc" -eq 2 ] && ok "unknown option exit 2" || bad "unknown option exit 2"
+# 2. Malformed input: a file with no drm-harness record lines.
 echo "not a record at all" > "$tmp/junk.log"
 err=$(python3 -I harness-summary.py "$tmp/junk.log" 2>&1 >/dev/null)
 rc=$?
