@@ -18,14 +18,17 @@
 //! - `rt1170_elcdif`: one plane, no alpha, no scaler, 720x1280.
 //! - `rt1170_lcdifv2`: eight rectangle layers, per-layer constant and pixel
 //!   alpha, packed YUV 4:2:2 (the doc lists UYVY, VYUY, YUYV and YVYU,
-//!   rt1170 doc line 67; the model carries YUYV and UYVY only) and no planar
-//!   or semi-planar YUV such as NV12 (line 68), two colour-space converters,
-//!   no scaler, 720x1280.
+//!   rt1170 doc line 81; the model carries YUYV and UYVY only) and no planar
+//!   or semi-planar YUV such as NV12 (line 82), two colour-space converters
+//!   (line 79), no scaler (line 87 read from source; "no scaling" itself is
+//!   `inferred`, line 88), 720x1280.
 //! - `ra8p1_glcdc`: two layers, per-pixel alpha only, no YUV input format
-//!   (ra8p1 doc line 81), no scaler, 1280x800.
+//!   (ra8p1 doc line 84), no scaler (`inferred`, line 74), 1280x800.
 //! - `stm32h7_ltdc`: two layers, constant and per-pixel alpha, no YUV in the
-//!   LTDC layer (stm32h7 doc lines 70-71; DMA2D can read YCbCr but writes RGB,
-//!   line 197), no scaler, 480x272.
+//!   LTDC layer (stm32h7 doc lines 69 and 72; the absence on H7 parts other
+//!   than the H743 is `inferred` and not confirmed, lines 69 and 73; DMA2D can
+//!   read YCbCr but writes RGB, line 109), no scaler (`inferred`, line 77),
+//!   480x272.
 //!
 //! The scenes are the SoW WP0 shapes, built the same way for every
 //! candidate: (1) two UI layers; (2) video + UI; (3) UI + a translucent
@@ -35,7 +38,19 @@
 //!
 //! The tests rely on one shared reading: the layer stack order is fixed by
 //! the hardware (the RT1170 doc leaves open which index is on top). The
-//! planes below use `Zpos::Fixed(index)`.
+//! planes below use `Zpos::Fixed(index)`. The docs tag the order itself
+//! `inferred`: rt1170 doc line 89 (which index is on top: open), ra8p1 doc
+//! line 72, stm32h7 doc line 80 (no z-order register read; "layer 2 on top"
+//! is inferred, the RM was not read).
+//!
+//! Tag audit of the docs this file follows: the RA8P1 doc marks the
+//! `hal_renesas`/FSP line numbers and the `~` ranges "not re-verified at the
+//! pin" (ra8p1 doc lines 61, 73, 87-90, 109, 129-135); the RT1170 doc marks
+//! the `Z:` (Zephyr) citations "not verified at the pin" except
+//! `display_mcux_elcdif.c:34-35` (rt1170 doc lines 54-55, 102, 155-156); the
+//! STM32H7 doc leaves the Zephyr drift, the `drivers/display/` listing and
+//! the DTS/board line numbers at `bc833f46` as open rechecks (stm32h7 doc
+//! lines 115, 172-173). No value below depends on those line numbers.
 //!
 //! FINDING: what the model cannot express (no core source was changed).
 //! Each item says which candidate it concerns and where the doc has it.
@@ -92,10 +107,10 @@
 //!   bool; the other operators cannot be requested.
 //! - FINDING 13 (LCDIFv2, STM32H7): premultiplied blending. No doc shows it.
 //!   The LCDIFv2 doc names "embedded" (pixel alpha) and Porter-Duff operators
-//!   with an alpha, colour and global-alpha mode (rt1170 doc lines 69-71),
+//!   with an alpha, colour and global-alpha mode (rt1170 doc lines 83-85),
 //!   without saying whether a premultiplied source is meant. The H7 doc reads
 //!   the blend as `F1 x layer + F2 x below`, with `F1` = `CA` or `PAxCA`
-//!   (stm32h7 doc lines 72-73), which is straight alpha. So
+//!   (stm32h7 doc lines 74-75; the reading is `inferred`), which is straight alpha. So
 //!   `BlendMode::Premultiplied` is in no plane's `blend_modes` here, and no
 //!   test asserts it. A Porter-Duff `Over` with a premultiplied colour mode
 //!   might give it on LCDIFv2; that needs the RM.
@@ -213,13 +228,15 @@ fn candidate(
 
 /// eLCDIF: one buffer, no alpha, no scaler (rt1170 doc section 2.1).
 ///
-/// Inferred from `docs/rt1170-lcdifv2-source.md`: one plane (lines 54, 58),
-/// formats (line 57), no alpha or blend (line 58), latch is the next-buffer
-/// address at frame done (line 112; not modelled, FINDING 1).
+/// Inferred from `docs/rt1170-lcdifv2-source.md`: one plane (lines 68, 73;
+/// the summary "1 layer, opaque, no scaler" is `inferred`), formats (line
+/// 71, Zephyr's list, read from source), no alpha or blend (lines 69, 72;
+/// that the hardware lacks them is `inferred`), latch is the next-buffer
+/// address at frame done (lines 129-130, `inferred`; not modelled, FINDING 1).
 ///
-/// GUESS: the output size 720x1280 is the RK055 panel of line 159 (the doc
+/// GUESS: the output size 720x1280 is the RK055 panel of line 178 (the doc
 /// names the panel, not that the test must use it); the compose target
-/// `XRGB8888` is the only 32-bit format of line 57, the doc is silent on
+/// `XRGB8888` is the only 32-bit format of line 71, the doc is silent on
 /// which one a caller would pick.
 ///
 /// GUESS: `full_output_only` is `true`. The doc says eLCDIF scans out one
@@ -243,11 +260,11 @@ fn rt1170_elcdif() -> Candidate {
 /// YUV 4:2:2, no scaler (rt1170 doc section 2.2), 2 colour-space converters.
 ///
 /// GUESS: `Zpos::Fixed(index)`, layer 0 at the bottom. The doc says which
-/// index is on top is open.
+/// index is on top is `inferred` and open (line 89).
 /// GUESS: all eight layers take every format. The doc lists one format set
 /// for the layer type, not per layer.
 /// `Opaque` and `Coverage` only. The doc lists "embedded" (straight pixel
-/// alpha) and Porter-Duff with a colour mode (lines 69-71); premultiplied is
+/// alpha) and Porter-Duff with a colour mode (lines 83-85); premultiplied is
 /// not shown, see FINDING 13.
 /// GUESS: `full_output_only` is `false` (layers have offset and size).
 /// GUESS: `plane_alpha` is `true` on all eight layers. The doc has an 8-bit
@@ -257,11 +274,13 @@ fn rt1170_elcdif() -> Candidate {
 /// `ARGB8888`; the doc is silent on both for a composed fallback.
 ///
 /// Inferred from `docs/rt1170-lcdifv2-source.md`: 8 layers and 2 colour-space
-/// converters (line 65), rectangle layers (line 72), formats (line 67, no
-/// NV12 line 68), per-layer alpha disable/override/embedded/Porter-Duff
-/// (lines 69-71), no scaler (lines 73-74), shadow load per layer at the next
-/// VSYNC (lines 104-105; not modelled, FINDING 1). No premultiplied blend:
-/// FINDING 13.
+/// converters (line 79), rectangle layers (line 86), formats (line 81, no
+/// NV12 line 82), per-layer alpha disable/override/embedded/Porter-Duff
+/// (lines 83-85), no scaler (line 87 read from source; the conclusion at line
+/// 88 is `inferred`), shadow load per layer at the next VSYNC (lines 120-122;
+/// per-layer scope `inferred`, cross-layer atomicity open at line 128; not
+/// modelled, FINDING 1). Zephyr drives layer 0 only (lines 158-159). No
+/// premultiplied blend: FINDING 13.
 fn rt1170_lcdifv2() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -300,19 +319,23 @@ fn rt1170_lcdifv2() -> Candidate {
 /// the hardware blend modes only as transparent / non-transparent /
 /// on-lower-layer, private to `r_glcdc.c`.
 /// GUESS: input format `RGB888` (32 bit) is `XRGB8888`.
-/// GUESS: the format list follows doc line 79; `RGB888` 24-bit packed is not
+/// GUESS: the format list follows doc line 82; `RGB888` 24-bit packed is not
 /// in the GLCDC input list and is left out.
 /// GUESS: `plane_alpha` is `false` because the only constant alpha is the
-/// fade ramp (FINDING 4); the doc does not say how the planner's bool should
-/// treat a ramp.
+/// fade ramp (FINDING 4; doc line 86, `inferred`, enums not re-verified); the
+/// doc does not say how the planner's bool should treat a ramp.
 /// GUESS: output size 1280x800 comes from the doc's memory arithmetic (line
-/// 134), not from a named panel (line 180 says the kit panel is open); the
+/// 137, `inferred`), not from a named panel (line 183 says the kit panel is
+/// not in the files read); the
 /// compose target `XRGB8888` is a caller choice the doc is silent on.
 ///
-/// Inferred from `docs/ra8p1-glcdc-source.md`: two layers (line 65), fixed
-/// order (line 69), formats (line 79), no YUV (line 81), per-pixel alpha only
-/// (line 82), no scaling (line 71), per-layer valid bit applied at the next
-/// VSYNC and refused while pending (lines 106-108; not modelled, FINDING 1).
+/// Inferred from `docs/ra8p1-glcdc-source.md`: two layers (line 68), fixed
+/// order (line 72, `inferred`), formats (line 82), no YUV (line 84),
+/// per-pixel alpha only (line 85, `inferred`: absence of a field), no scaling
+/// (line 74, `inferred`), per-layer valid bit applied at the next VSYNC and
+/// refused while pending (lines 109-111, 114; the apply-at-VSYNC reading is
+/// `inferred`, and the `hal_renesas` line numbers there are not re-verified
+/// at the pin; not modelled, FINDING 1).
 fn ra8p1_glcdc() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -334,19 +357,23 @@ fn ra8p1_glcdc() -> Candidate {
 ///
 /// `Opaque` and `Coverage` only. The HAL accepts two values for each of the
 /// two blending factors (`CA`, `PAxCA`), which read as straight alpha
-/// (line 73); the blend equation is in RM0433, which was not read.
+/// (lines 74-75, the reading is `inferred`); the blend equation is in RM0433,
+/// which was not read.
 /// Premultiplied is not shown: FINDING 13.
 /// GUESS: `plane_alpha` is `true` on both layers: constant `Alpha` 0..255 is
-/// in the layer config (line 74).
+/// in the layer config (line 76).
 /// GUESS: output size 480x272 is the panel of the two Zephyr boards (lines
-/// 168-169); the compose target `ARGB8888` is a caller choice the doc is
+/// 172-173; the DTS and board line numbers at `bc833f46` are an open
+/// recheck); the compose target `ARGB8888` is a caller choice the doc is
 /// silent on.
 ///
-/// Inferred from `docs/stm32h7-ltdc-source.md`: two layers (line 65), fixed
-/// order (line 78), formats (line 69; L8, AL44 and AL88 are CLUT, FINDING 3),
-/// no YUV (lines 70-71), window equals source so no scaling (line 75), a
-/// global reload `IMR` or `VBR` over both layers (lines 88, 98; not
-/// modelled, FINDING 1).
+/// Inferred from `docs/stm32h7-ltdc-source.md`: two layers (line 67), fixed
+/// order (line 80, `inferred`), formats (line 71; L8, AL44 and AL88 are CLUT,
+/// FINDING 3), no YUV (lines 69, 72-73; confirmed in the H743 header only, the
+/// other H7 parts are `inferred`), window equals source so no scaling (line
+/// 77, `inferred`), a global reload `IMR` or `VBR` over both layers (lines
+/// 90, 98, 100; the shadow model and the both-layers atomicity are
+/// `inferred`; not modelled, FINDING 1).
 fn stm32h7_ltdc() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -877,6 +904,33 @@ fn scene4_layer_past_the_edge_is_clipped_exactly() {
         );
         assert_eq!(summary(&c, &s, true), direct_summary(), "{name}");
     }
+}
+
+#[test]
+fn scene4_layer_past_the_edge_elcdif_composes_everything() {
+    // Inferred from the rt1170 doc (lines 68, 73): one full-output plane. The
+    // ARGB8888 first layer is not in Zephyr's format list and the clipped
+    // window cannot be a full-output plane, so both are composed.
+    let c = rt1170_elcdif();
+    let s = out_of_bounds(&c);
+    assert_eq!(
+        planned(&c, &s),
+        Err(PlanError::NoPlane {
+            layer: 1,
+            reasons: IN_USE
+        })
+    );
+    assert_eq!(
+        summary(&c, &s, true),
+        one_plane_compose(
+            RejectReasons::FORMAT,
+            r(&[
+                RejectReasons::FORMAT,
+                RejectReasons::BLEND,
+                RejectReasons::FULL_OUTPUT
+            ])
+        )
+    );
 }
 
 #[test]
