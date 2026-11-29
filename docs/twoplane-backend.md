@@ -81,3 +81,7 @@ Not measured: no AM62P board measurement of the GO bit, the latch, or its timing
 - **A commit without vsync** (`commit_without_vsync`): the commit is counted and not latched (commits 2, latched 0). No event is reported and nothing is released. Its buffers stay submitted. The commit is held back, not lost: the test's final frame start latches it.
 
 The test's comments mark the DROPPED-then-release order of the second case as current behaviour. The doc did not contradict the test before this section, because it had no statement on these cases.
+
+## Safety buffer release rule
+
+The safety guarantee is that the safety buffer on screen is never handed back to its producer while it is shown. A safety buffer that a newer one has replaced on screen is no longer shown, and it is released back to its producer like any other superseded buffer. `backends/twoplane/tests/release_accounting.rs` checks this on the host for the eight board scenes in `tests/board/am62p_r5f/src/scenes.c`: SAFETY_B is released in scene 2 and SAFETY_A in scene 4, each when the other buffer replaces it, and the buffer on screen is never released. Host behaviour only; no board observation is claimed.
