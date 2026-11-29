@@ -302,6 +302,29 @@ fn unplug_a_with_buffers_in_flight() -> Engine<FakeBackend> {
 // submission (`Dropped`), releases its pending and on-screen buffers
 // (`Released`), and forgets the output, queueing those events before
 // `CapabilitiesChanged`. Other outputs are not touched.
+//
+// Behaviour as found (2026-11-30, at 688d1f6): that design was implemented
+// and tried. It is small (a `Presentation::forget_output` helper and an
+// `Engine::forget_vanished_outputs` step run before `CapabilitiesChanged`
+// is queued, plus a short list of the dropped (output, submission) pairs so
+// that the latch the fake still delivers for the old flip is ignored). It
+// makes this test pass and changes no public API. It stays unapplied because
+// ten existing tests pin today's behaviour (a removal reports only
+// `CapabilitiesChanged`, and the old commit still latches) and would have to
+// move with it:
+// - composition-fake/tests/readiness_output_removal.rs: five tests (the
+//   shared helper at line 118 expects `[CapabilitiesChanged]` alone)
+// - composition-fake/tests/rk3588_scenarios.rs: port_1_going_away_and_coming_back
+// - composition-fake/tests/sow3_reconfiguration.rs:
+//   submission_pending_on_a_removed_output_is_not_dropped_by_the_engine
+// - composition-fake/tests/stm32mp257_hotplug.rs: output_gone_then_same_mode_returns,
+//   repeated_cycles_with_alternating_modes_recover
+// - composition-ffi-staticlib/tests/sow7_c_failures.rs: sow7_c_fail_output_loss
+//   (the C case expects no DROPPED or RELEASED event on output loss)
+// In every one the new events are exactly the intended ones (Dropped for the
+// pending submission, then Released for each of the output's buffers), so the
+// fix and those test updates belong in one change. The test below keeps
+// pinning today's behaviour until then.
 #[test]
 #[ignore = "defect: unplugging output A leaves its pending and on-screen buffers in use, never released"]
 fn hotplug_of_a_returns_all_of_a_s_buffers() {
