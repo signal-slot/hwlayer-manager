@@ -24,7 +24,14 @@ TSNET='[A-Za-z0-9-]+\.ts\.net'
 SERIAL='/dev/(ttyUSB|ttyACM)([0-9]+|[^0-9<${]|$)|/dev/serial/by-(id|path)/'
 SSHTGT='ssh[[:space:]]+([^[:space:]@]+[[:space:]]+)*[a-z_][a-z0-9_-]*@[A-Za-z0-9]|(^|[^A-Za-z0-9_.@/-])[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}'
 MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
-CRED='(password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}'
+# A credential is a name followed by a literal value.  password/passwd: any
+# opaque unquoted word or a quoted string.  token: a quoted string of 3+
+# characters, or an unquoted opaque literal mixing letters and digits
+# (abc123secret) not followed by ( : . < (a call, path or prose).
+# Identifiers, types, calls, 0x.. numbers and prose after "token:" are not
+# credentials.  An unquoted all-letter token value is not caught (accepted).
+CREDVAL='([A-Za-z][A-Za-z_-]*[0-9]|[1-9][0-9]*[A-Za-z_-])[A-Za-z0-9_-]*($|[^A-Za-z0-9_(:.<-])'
+CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|'"$CREDVAL"')'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
 ALLOW=(
@@ -103,6 +110,9 @@ FIXTURES=(
   'crates/composition-ffi-staticlib/tests/c/fence_edges.c|uint64_t token = 55;|C test local holding a readiness token id, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A signalled token: submission id|English prose in a C test comment, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A failed token: DROPPED|English prose in a C test comment, not a credential'
+  'scripts/liftoff-report-lint-README.md|`6.6.23.1`|README example of a four-part version string that the lint would match, not an address'
+  'scripts/board-run-bundle-scenarios.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
