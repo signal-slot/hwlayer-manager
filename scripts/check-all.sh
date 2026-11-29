@@ -15,11 +15,14 @@
 #                 that exist: check-doc-links.sh, check-zephyr-apps.sh,
 #                 check-ffi-header.sh, check-doc-tags.sh,
 #                 check-no-board-secrets.sh, check-commit-subjects.sh and
-#                 check-feasibility-doc.sh (on docs/imx95-zephyr-feasibility.md),
+#                 check-feasibility-doc.sh (on docs/imx95-zephyr-feasibility.md)
+#                 and check-wp5-docs.sh,
 #                 then the self-tests check-arm-link.test.sh,
 #                 check-no-farm-ids.test.sh, check-feasibility-doc.test.sh and
 #                 m2-compare-report.test.sh, then imx95-m7-rproc.test.sh,
 #                 imx95-observe.test.sh, check-m2-acceptance.test.sh,
+#                 check-wp5-claims.test.sh and check-wp5-docs.test.sh (no
+#                 tools needed),
 #                 every other scripts/*.test.sh not run unconditionally, each
 #                 skipped with a message when a tool it needs is missing,
 #                 m2-pipeline.test.sh and m2scene-trace.test.sh (the last two
@@ -40,7 +43,7 @@ for a in "$@"; do
         --keep-going) keep_going=1 ;;
         --cross) cross=1 ;;
         --lint) lint=1 ;;
-        -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
         *) echo "unknown argument: $a" >&2; exit 2 ;;
     esac
 done
@@ -142,7 +145,8 @@ done
 
 if [ "$lint" -eq 1 ]; then
     for l in check-doc-links check-zephyr-apps check-ffi-header check-doc-tags \
-        check-no-board-secrets check-commit-subjects check-feasibility-doc; do
+        check-no-board-secrets check-commit-subjects check-feasibility-doc \
+        check-wp5-docs; do
         f=scripts/$l.sh
         if [ ! -f "$f" ]; then
             echo "SKIP  lint $l: $f does not exist"
@@ -184,7 +188,8 @@ if [ "$lint" -eq 1 ]; then
         check-m3-report: check-photo-metadata:python3 check-test-data:git \
         check-zephyr-apps: display-guard: picture-hook: \
         scenario-expect:python3 scenario-report:python3 \
-        twoplane-expect:python3 check-readme-docs:; do
+        twoplane-expect:python3 check-readme-docs: \
+        check-wp5-claims: check-wp5-docs:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
