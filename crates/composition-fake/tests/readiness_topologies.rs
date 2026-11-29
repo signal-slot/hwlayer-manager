@@ -404,14 +404,11 @@ fn timeout_and_latch_resolve_each_submission_exactly_once() {
     }
 }
 
-/// BUG (composition-core): the engine times a waiting submission out and
-/// tells the backend, but the backend had already latched it in the same
-/// tick; the engine then polls that `Latched` for a submission it dropped and
-/// fails with `Present(UnexpectedLatch)` instead of ending the submission
-/// once. The race needs a decision (the latch wins, or the stale latch is
-/// ignored); until then this test stays ignored.
+/// The backend latched a waiting submission in the same tick as its
+/// readiness timeout expired, before the engine polled the latch. The latch
+/// wins (see `composition_core::readiness`, "Failure, timeout and latch"):
+/// the submission ends once, as presented, with no `UnexpectedLatch`.
 #[test]
-#[ignore = "core bug: timeout racing a latch gives UnexpectedLatch"]
 fn timeout_racing_a_latch_in_one_tick_ends_the_submission_once() {
     for topo in topologies() {
         let name = topo.name;
