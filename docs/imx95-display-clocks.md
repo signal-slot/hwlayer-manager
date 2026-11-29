@@ -40,7 +40,7 @@ exact number. The line numbers given for `fsl_fract_pll.c`, `fsl_ccm.c` and
 `example.cfg` were counted on the fetched raw text and should be within ±2.
 As a spot check, `CCM_RootSetRate` sits at exactly the counted lines
 (145-230, guard 149, divider write 223-225) in a local clone of imx-sm
-`master` (`eec232878ab7`, 2026-11-28). That clone could not be checked out
+`master` (`eec232878ab7dd460f5a8f3767d39dc7e9412efa`, 2026-11-28). That clone could not be checked out
 at the pin on this node, and `master` is 218 commits ahead of `af1e3702`, so
 it is not used as a source for anything else here.
 Re-check against a clone before citing a line elsewhere. **Not read**: the
@@ -55,7 +55,7 @@ the Verdin cfg itself is still unread, so `mx95evk` is a stand-in, not the
 board's config (inferred).
 
 **Newer SM releases change this path.** GitHub's compare of `af1e3702`
-with `master` `eec232878ab7` (2026-11-28) lists a new
+with `master` `eec232878ab7dd460f5a8f3767d39dc7e9412efa` (2026-11-28) lists a new
 `boards/mcimx95evk/sm/brd_sm_clock.c`. Its `BRD_SM_ClockInit` sets an
 extended "SRCPRE" config on `DEV_SM_CLK_LDBPLL` and `DEV_SM_CLK_DISP1PIX`.
 Its `BRD_SM_ClockRateSet`, which becomes `SM_CLOCKRATESET`, reprograms
