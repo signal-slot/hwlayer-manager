@@ -10,18 +10,22 @@ milestones; they say nothing about M1, M2 or M3.
                          [-t TIMEOUT_S] [-s SAMPLER] [-- extra m2scene args]
 
 Defaults: REPEATS 3, FRAMES 300, TIMEOUT_S 120, SAMPLER `proc-sample.sh`
-next to this script (used only if it exists and is executable). Each run is
+next to this script (used only if it is a readable file). Each run is
 `timeout TIMEOUT_S M2SCENE_BIN --profile generic --frames FRAMES <extra>`.
 
-The sampler is called as `SAMPLER -p PID -o OUTDIR/run-k.proc -n TIMEOUT_S`
-(PID is the m2scene process; `-n` bounds the sample count) and is waited
-for after m2scene exits.
+The sampler is called as
+`sh SAMPLER -p PID -i 1 -n TIMEOUT_S -l run-k > OUTDIR/run-k.proc`, the
+real interface in `proc-sample-README.md`. PID is the m2scene process; `-n`
+is a maximum sample count, so with a 1 s interval it equals TIMEOUT_S. The
+sampler ends when the PID is gone or after `-n` samples, and the script waits
+for it after m2scene exits. Its stdout (`# date:`, `RUN`, `METRIC` lines) is
+the `.proc` file.
 
 ## Output layout
 
 - `OUTDIR/run-k.log`: `# date:` (UTC), `# cmd:`, then stdout and stderr of
   m2scene (the `CETRACE v=1` lines and the RESULT line).
-- `OUTDIR/run-k.proc`: sampler output, if a sampler ran.
+- `OUTDIR/run-k.proc`: sampler stdout, if a sampler ran.
 - `OUTDIR/summary.txt`: one line per run, `run k: exit N ...`.
 
 ## Exit codes

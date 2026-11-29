@@ -18,7 +18,18 @@ exit "${STUB_EXIT:-0}"
 S
 cat > "$t/sampler" <<'S'
 #!/bin/sh
-echo "METRIC stub pid=$2" > "$4"
+pid=; n=; i=; l=
+while [ $# -gt 0 ]; do
+    case $1 in
+        -p) pid=$2 ;; -i) i=$2 ;; -n) n=$2 ;; -l) l=$2 ;; -r) ;;
+        *) echo "stub sampler: bad option $1" >&2; exit 2 ;;
+    esac
+    shift 2
+done
+[ -n "$pid" ] && [ -n "$n" ] && [ -n "$l" ] || { echo "stub sampler: missing option" >&2; exit 2; }
+echo "# date: 2026-01-01T00:00:00Z"
+echo "RUN label=$l pid=$pid interval_s=${i:-1} clk_tck=100"
+echo "METRIC stub pid=$pid n=$n"
 S
 chmod +x "$t/stub" "$t/sampler"
 
@@ -30,6 +41,9 @@ for k in 1 2 3; do
     ck "grep -q '^# cmd: ' $t/o1/run-$k.log" "cmd in run-$k"
     ck "grep -q '^RESULT' $t/o1/run-$k.log" "RESULT in run-$k"
     ck "[ -s $t/o1/run-$k.proc ]" "proc file $k"
+    ck "head -n 1 $t/o1/run-$k.proc | grep -q '^# date: '" "proc date line $k"
+    ck "grep -q '^RUN label=run-$k ' $t/o1/run-$k.proc" "proc label $k"
+    ck "grep -q ' n=5\$' $t/o1/run-$k.proc" "proc -n from timeout $k"
 done
 ck "[ \$(wc -l < $t/o1/summary.txt) -eq 3 ]" "summary has 3 entries"
 
