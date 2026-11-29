@@ -1,0 +1,11 @@
+# Synthetic four-view scene for the table form: a desktop background, an NV12
+# video scaled to a window, a translucent ARGB panel, and a layer with a
+# modifier no plane lists. Not a recorded compositor scene. The compositor=
+# values are made up to show the columns; the last view has none, so the table
+# shows "not recorded".
+scene ui-video-mix
+output 39
+layer desktop size=1280x800 format=XR24 modifier=0x0 dst=0,0,1280,800 z=0 compositor=plane:31
+layer video   size=640x360  format=NV12 modifier=0x0 dst=100,100,960,540 z=1 compositor=plane:51
+layer panel   size=400x300  format=AR24 modifier=0x0 dst=800,400,400,300 z=2 blend=premul alpha=52428 compositor=renderer
+layer tiled   size=256x256  format=XR24 modifier=0x0100000000000001 dst=20,20,256,256 z=3
