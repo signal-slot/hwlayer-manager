@@ -75,7 +75,7 @@ else
     bad "redacted log still flagged (rc=$r)"
     cat "$T/sec.out" "$T/farm.out"
 fi
-for p in 192.0.2.17 2001:db8 00:00:5e fakeboard 00000042 USB0; do
+for p in 192.0.2.17 2001:db8 00:00:5e fakeboard 00000042 USB0; do # secrets-ok
     ! grep -q "$p" "$red" || bad "leftover $p in redacted log"
 done
 grep -E '^(CETRACE|VERDICT) ' "$raw" >"$T/a"
