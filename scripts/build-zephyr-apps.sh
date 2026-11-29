@@ -7,6 +7,10 @@
 #   west build -p always -b <board> -d <build-root>/<app> <app>
 # run inside ZEPHYR_WORKSPACE.
 #
+# The default list is found by that rule, not spelled out: it includes
+# tests/board/imx95_m7 and tests/board/imx95_m7_dpu_probe, both built for
+# imx95_evk/mimx9596/m7 (the board of their README 'west build' line).
+#
 # Opt-in extra build (--verdin-imx95): tests/board/imx95_m7 for the out-of-tree
 # board verdin_imx95/mimx9596/m7, with -DBOARD_ROOT=<ROOT>/tests/board. It is
 # built after the apps above and is named board_imx95_m7_verdin.
