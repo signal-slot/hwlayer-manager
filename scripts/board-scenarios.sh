@@ -455,6 +455,10 @@ row_a5() {
 	run_held A5 "" hold-start hold-end "$f" \
 		"$harness" $common --source master --seconds "$s" $(targ "$f") modeset
 	note "exit=$rc"
+	mc=$(fld "$f" connector_modes count)
+	if [ -n "$mc" ]; then
+		note "modes=$mc $(fld "$f" connector_modes modes | tr ',' ' ')"
+	fi
 	note "connector=$(fld "$f" connector_modes connector) current=$(fld "$f" connector_modes current) modes listed=$(fld "$f" connector_modes count)"
 	v=$(grep '^VERDICT modeset ' "$f" | tail -n 1)
 	[ -z "$v" ] || note "$v"
@@ -466,6 +470,7 @@ row_a5() {
 	"VERDICT modeset BLOCKED"*)
 		[ "$rc" -eq 3 ] || fail "modeset: BLOCKED with exit status $rc, expected 3"
 		forced=BLOCKED
+		note "reason=${v#VERDICT modeset BLOCKED }"
 		note "BLOCKED: ${v#VERDICT modeset BLOCKED }"
 		return
 		;;
