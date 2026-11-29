@@ -16,6 +16,21 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [rk3588-vop2-source.md](rk3588-vop2-source.md) | How the Rockchip VOP2 driver treats plane in-fences, implicit sync, the vblank event and `OUT_FENCE_PTR`. | read from source |
 | [stm32mp257-ltdc-source.md](stm32mp257-ltdc-source.md) | How the upstream STM32 LTDC driver treats `IN_FENCE_FD`, `OUT_FENCE_PTR` and implicit dma-buf sync. | read from source |
 | [v3d-source.md](v3d-source.md) | How the v3d driver (BCM2711, BCM2712 GPU) produces the job-completion fences a display commit could wait on as `IN_FENCE_FD`. | read from source |
+| [am62p-tidss-source.md](am62p-tidss-source.md) | How the TI `tidss` driver (AM62P display controller) treats `IN_FENCE_FD`, implicit dma-buf fences, the flip event and `OUT_FENCE_PTR`. | read from source |
+| [powervr-source.md](powervr-source.md) | How the mainline `imagination` driver (PowerVR, AM62P GPU family) produces job-completion fences. | read from source |
+| [etnaviv-source.md](etnaviv-source.md) | What the etnaviv driver (Vivante GPU, i.MX8MP) offers as fences a display commit could wait on; partial. | read from source |
+| [drm-core-source.md](drm-core-source.md) | DRM core handling of `IN_FENCE_FD` and `OUT_FENCE_PTR` at two kernel pins, including errored fences. | read from source |
+| [drm-core-atomic-helper.md](drm-core-atomic-helper.md) | Fence waits and out-fence signalling in `drm_atomic_helper.c` (one file, Linux v6.18). | read from source, inferred |
+| [drm-gem-atomic-helper.md](drm-gem-atomic-helper.md) | Implicit versus explicit plane fences in `drm_gem_atomic_helper.c` (one file, Linux 6.12.119). | read from source |
+| [implicit-sync.md](implicit-sync.md) | What the kernel does with a framebuffer's `dma_resv` with and without `IN_FENCE_FD`. | read from source |
+| [fence-deadline-source.md](fence-deadline-source.md) | `dma_fence` deadline hints (Linux v6.6) and the readiness token's timeout policy; partial. | read from source |
+| [tracepoints-source.md](tracepoints-source.md) | `dma_fence` and DRM vblank tracepoints a later measurement could use. | read from source |
+| [libdrm-modetest-source.md](libdrm-modetest-source.md) | How libdrm 2.4.123 `modetest` sets `IN_FENCE_FD` / `OUT_FENCE_PTR`, compared with `fence.rs`. | read from source |
+| [compositor-practice.md](compositor-practice.md) | `IN_FENCE_FD` / `OUT_FENCE_PTR` in Weston, wlroots and libliftoff, read around their fence code. | read from source |
+| [rust-crates.md](rust-crates.md) | `sync_file` and fence support in the Rust crates `composition-drm` uses. | read from source |
+| [producer-fences.md](producer-fences.md) | How producers export acquire fences (EGL and Vulkan sync-fd); desk note. | read from source |
+| [vkms-fence-sources.md](vkms-fence-sources.md) | Producing test fences inside the vkms VM; docs only, nothing run. | read from source |
+| [errored-fence.md](errored-fence.md) | Cross-reference of errored acquire fences across the driver notes. | read from source, inferred |
 
 ## Design and policy
 
@@ -23,6 +38,19 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | --- | --- | --- |
 | [ffi-abi-design.md](ffi-abi-design.md) | C ABI design note for readiness tokens (sync-fences §3.4); every code block is a proposal. | read from source, design/proposal, inferred |
 | [syncobj-vs-syncfile.md](syncobj-vs-syncfile.md) | DRM syncobj and `linux-drm-syncobj-v1` versus `sync_file`, as input to the token-or-per-layer-fence question in §7. | read from source, inferred |
+| [device-lost.md](device-lost.md) | Readiness tokens across `DeviceLost`: what the engine does today against the design. | host, read from source, inferred, design/proposal |
+| [whole-frame-gating.md](whole-frame-gating.md) | Per-buffer readiness gating versus whole-frame submit, and the safety layer; records options, decides nothing. | read from source, inferred |
+| [out-fence-request.md](out-fence-request.md) | How `composition-drm` could request `OUT_FENCE_PTR` without unsafe code; no code change. | read from source, inferred, design/proposal |
+| [drop-reason-proposal.md](drop-reason-proposal.md) | Proposal to make readiness drops and timeouts distinguishable in events and traces; nothing implemented. | read from source, inferred, design/proposal |
+| [timeout-policy.md](timeout-policy.md) | Readiness timeout and fence error policy. | read from source, host, inferred, design/proposal |
+| [event-model.md](event-model.md) | Maps SoW §7 submitted, latched and released onto the engine events. | read from source, inferred |
+| [trace-design.md](trace-design.md) | Readiness and fence waits in `composition-trace`. | read from source, inferred, design/proposal |
+| [hwc-fence-model.md](hwc-fence-model.md) | Android HWC fence model compared with this engine. | read from source, inferred, design/proposal |
+| [kernel-versions.md](kernel-versions.md) | First mainline release of each fence piece, set against the kernels in the recorded probes. | read from source |
+| [open-questions.md](open-questions.md) | Current answers to the four open questions of sync-fences §7, from merged work. | host, read from source, inferred |
+| [twoplane-open-points.md](twoplane-open-points.md) | The open points of the two-plane note, settled from local sources. | read from source, inferred |
+| [zephyr-readiness.md](zephyr-readiness.md) | How the readiness token maps onto Zephyr's display driver API. | read from source, inferred |
+| [traceability-draft.md](traceability-draft.md) | Proposed fence rows for sow-traceability and open-issues; not applied. | host, vkms, read from source, design/proposal |
 | [twoplane-readiness.md](twoplane-readiness.md) | How the readiness token applies to the two-plane MCU backend, from a reading of the listed files. | read from source, inferred |
 | [writeback-out-fence.md](writeback-out-fence.md) | Design for a later vkms test that pairs an in-fenced commit with a writeback capture as evidence of a complete scanout. | read from source, design/proposal |
 
@@ -36,6 +64,12 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [error-catalogue.md](error-catalogue.md) | Every fence-related failure the merged code can produce and how it surfaces to the caller; host reading only. | host |
 | [igt-kms-fence-tests.md](igt-kms-fence-tests.md) | IGT KMS fence tests to mirror in the vkms test; research note, no IGT test was run. | read from source |
 | [core-size-baseline.md](core-size-baseline.md) | `composition-core` code size on thumbv7em before the readiness token landed; host cross-build sizes. | host |
+| [ffi-size-baseline.md](ffi-size-baseline.md) | `composition-ffi-staticlib` size on thumbv7em before readiness reached the C ABI; host build. | host |
+| [core-footprint.md](core-footprint.md) | Memory footprint of the readiness state in `composition-core`, by `size_of` on the host. | host |
+| [host-overhead.md](host-overhead.md) | Per-frame cost of the readiness check on the fake backend, release build on the host. | host |
+| [drm-host-overhead.md](drm-host-overhead.md) | CPU cost of assembling fence properties in `composition-drm`; no DRM device opened. | host |
+| [caller-guide.md](caller-guide.md) | Adopting readiness tokens as an engine caller: `finish_write` to `finish_write_pending`. | host, read from source |
+| [review-checklist.md](review-checklist.md) | Reviewer checklist for PRs that touch fences. | read from source |
 
 ## Board check (future, plan #453)
 
@@ -47,4 +81,4 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 
 Other items are writing these notes. They are plain text, not links, until the files exist.
 
-event-model.md, timeout-policy.md, measurement-plan.md, implicit-sync.md, producer-fences.md, compositor-practice.md, mcu-gpu-completion.md, trace-design.md, open-questions.md, hwc-fence-model.md, panthor-source.md, kernel-versions.md, am62p-tidss-source.md, zephyr-readiness.md, vkms-fence-sources.md
+measurement-plan.md, mcu-gpu-completion.md, panthor-source.md
