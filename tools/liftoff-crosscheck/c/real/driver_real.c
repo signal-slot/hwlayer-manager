@@ -1,0 +1,930 @@
+/*
+ * Real-device side of the libliftoff cross-check (docs/wp5-04-crosscheck-plan.md
+ * section 5, items 2-4; protocol in PROTOCOL-real.md).
+ *
+ * Reads the frames of one xcheck v1 file (plane and format records are
+ * ignored: the planes come from the real device), opens a DRM card, takes DRM
+ * master and, for every frame, creates dumb buffers of each layer's size and
+ * format, runs liftoff_output_apply (whose own TEST_ONLY commits go to the
+ * kernel through real libdrm) and then one final TEST_ONLY commit of
+ * libliftoff's request. One "frame" line is printed per frame, then "done".
+ *
+ * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
+ * every buffer, framebuffer and libliftoff object at the end of each frame.
+ *
+ * Standalone: shares no code with driver.c / fake_drm.c (the fake path).
+ *
+ * Usage: liftoff-real-driver (--device /dev/dri/cardN | --dry-run)
+ *            [--register crtc|all] [--timeout-ns N] [--verbose] FILE.xcheck
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+#include <drm_fourcc.h>
+#include <drm_mode.h>
+#include <libliftoff.h>
+#include <xf86drm.h>
+#include <xf86drmMode.h>
+
+#define PROG "liftoff-real-driver"
+
+/* --- parsed file ---------------------------------------------------------- */
+
+enum blend { BLEND_OPAQUE, BLEND_PREMUL, BLEND_COVERAGE, BLEND_COUNT };
+
+struct buffer {
+	uint32_t id, width, height, fourcc;
+	uint64_t modifier;
+};
+
+struct layer {
+	uint32_t buffer;
+	int64_t src[4];
+	int64_t dst[4];
+	int32_t z;
+	uint32_t alpha;
+	enum blend blend;
+	uint32_t rotation;
+};
+
+struct frame {
+	char *name;
+	uint32_t output;
+	size_t n_layers;
+	struct layer *layers;
+	int line;
+};
+
+struct file {
+	char *origin;
+	size_t n_buffers;
+	struct buffer *buffers;
+	size_t n_frames;
+	struct frame *frames;
+};
+
+static const char *path = "-";
+static int lineno;
+
+static void die(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	fprintf(stderr, PROG ": %s:%d: ", path, lineno);
+	vfprintf(stderr, fmt, ap);
+	fputc('\n', stderr);
+	va_end(ap);
+	exit(1);
+}
+
+static void fatal(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	fputs(PROG ": ", stderr);
+	vfprintf(stderr, fmt, ap);
+	fputc('\n', stderr);
+	va_end(ap);
+	exit(1);
+}
+
+static void *grow(void *array, size_t n, size_t size)
+{
+	void *p = realloc(array, (n + 1) * size);
+	if (!p)
+		die("out of memory");
+	memset((char *)p + n * size, 0, size);
+	return p;
+}
+
+static uint64_t parse_u64(const char *s, const char *what)
+{
+	char *end;
+	errno = 0;
+	unsigned long long v = strtoull(s, &end, 0);
+	if (errno || end == s || *end || *s == '-')
+		die("bad %s '%s'", what, s);
+	return v;
+}
+
+static int64_t parse_i64(const char *s, const char *what)
+{
+	char *end;
+	errno = 0;
+	long long v = strtoll(s, &end, 10);
+	if (errno || end == s || *end)
+		die("bad %s '%s'", what, s);
+	return v;
+}
+
+static uint32_t parse_u32(const char *s, const char *what)
+{
+	uint64_t v = parse_u64(s, what);
+	if (v > UINT32_MAX)
+		die("%s '%s' out of range", what, s);
+	return (uint32_t)v;
+}
+
+static uint32_t parse_fourcc(const char *s)
+{
+	size_t n = strlen(s);
+	if (n == 0 || n > 4)
+		die("bad fourcc '%s'", s);
+	char c[4] = { ' ', ' ', ' ', ' ' };
+	memcpy(c, s, n);
+	return fourcc_code(c[0], c[1], c[2], c[3]);
+}
+
+static void parse_rect(const char *s, int64_t r[4], const char *what)
+{
+	long long v[4];
+	int used = 0;
+	if (sscanf(s, "%lld,%lld,%lld,%lld%n", &v[0], &v[1], &v[2], &v[3], &used) != 4 ||
+	    s[used] != '\0')
+		die("bad %s rectangle '%s'", what, s);
+	if (v[2] < 0 || v[3] < 0)
+		die("negative size in %s rectangle '%s'", what, s);
+	for (int i = 0; i < 4; i++)
+		r[i] = v[i];
+}
+
+static enum blend parse_blend(const char *s)
+{
+	if (!strcmp(s, "opaque"))
+		return BLEND_OPAQUE;
+	if (!strcmp(s, "premul"))
+		return BLEND_PREMUL;
+	if (!strcmp(s, "coverage"))
+		return BLEND_COVERAGE;
+	die("bad blend mode '%s'", s);
+	return BLEND_PREMUL;
+}
+
+static uint32_t parse_transform_name(const char *s)
+{
+	static const struct {
+		const char *name;
+		uint32_t bits;
+	} names[] = {
+		{ "normal", DRM_MODE_ROTATE_0 },     { "rot90", DRM_MODE_ROTATE_90 },
+		{ "rot180", DRM_MODE_ROTATE_180 },   { "rot270", DRM_MODE_ROTATE_270 },
+		{ "flip_h", DRM_MODE_REFLECT_X },    { "flip_v", DRM_MODE_REFLECT_Y },
+	};
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		if (!strcmp(s, names[i].name))
+			return names[i].bits;
+	die("bad transform '%s'", s);
+	return 0;
+}
+
+static uint32_t parse_layer_transform(char *s)
+{
+	uint32_t bits = 0;
+	char *save;
+	for (char *t = strtok_r(s, "+", &save); t; t = strtok_r(NULL, "+", &save))
+		bits |= parse_transform_name(t);
+	if (!(bits & DRM_MODE_ROTATE_MASK))
+		bits |= DRM_MODE_ROTATE_0;
+	return bits;
+}
+
+static char *kv(char *tok, char **key)
+{
+	char *eq = strchr(tok, '=');
+	if (!eq)
+		return NULL;
+	*eq = '\0';
+	*key = tok;
+	return eq + 1;
+}
+
+static void parse_layer(struct frame *fr, char **tok, int n)
+{
+	fr->layers = grow(fr->layers, fr->n_layers, sizeof(*fr->layers));
+	struct layer *l = &fr->layers[fr->n_layers++];
+	l->alpha = 0xFFFF;
+	l->blend = BLEND_PREMUL;
+	l->rotation = DRM_MODE_ROTATE_0;
+	bool have_buf = false, have_src = false, have_dst = false, have_z = false;
+	for (int i = 1; i < n; i++) {
+		char *key, *val = kv(tok[i], &key);
+		if (!val)
+			die("bad layer field '%s'", tok[i]);
+		if (!strcmp(key, "buffer")) {
+			have_buf = true;
+			l->buffer = parse_u32(val, "buffer id");
+		} else if (!strcmp(key, "src")) {
+			have_src = true;
+			parse_rect(val, l->src, "src");
+			if (l->src[0] < 0 || l->src[1] < 0)
+				die("negative src origin");
+		} else if (!strcmp(key, "dst")) {
+			have_dst = true;
+			parse_rect(val, l->dst, "dst");
+		} else if (!strcmp(key, "z")) {
+			have_z = true;
+			int64_t z = parse_i64(val, "z");
+			if (z < INT32_MIN || z > INT32_MAX)
+				die("z out of range");
+			l->z = (int32_t)z;
+		} else if (!strcmp(key, "alpha")) {
+			uint32_t a = parse_u32(val, "alpha");
+			if (a > 0xFFFF)
+				die("alpha above 65535");
+			l->alpha = a;
+		} else if (!strcmp(key, "blend")) {
+			l->blend = parse_blend(val);
+		} else if (!strcmp(key, "transform")) {
+			l->rotation = parse_layer_transform(val);
+		} else {
+			fprintf(stderr, PROG ": %s:%d: ignoring layer field '%s'\n", path, lineno, key);
+		}
+	}
+	if (!have_buf || !have_src || !have_dst || !have_z)
+		die("layer needs buffer=, src=, dst= and z=");
+}
+
+#define MAX_TOKENS 64
+
+static void parse_file(struct file *f, FILE *in)
+{
+	char *line = NULL;
+	size_t cap = 0;
+	bool header = false;
+	struct frame *cur = NULL;
+	memset(f, 0, sizeof(*f));
+	lineno = 0;
+
+	while (getline(&line, &cap, in) >= 0) {
+		lineno++;
+		char *hash = strchr(line, '#');
+		if (hash)
+			*hash = '\0';
+		line[strcspn(line, "\r\n")] = '\0';
+
+		char *p = line + strspn(line, " \t");
+		if (!strncmp(p, "origin", 6) && (p[6] == ' ' || p[6] == '\t')) {
+			if (!header)
+				die("origin before the xcheck header");
+			if (f->origin)
+				die("second origin line");
+			char *text = p + 6 + strspn(p + 6, " \t");
+			size_t len = strlen(text);
+			while (len && (text[len - 1] == ' ' || text[len - 1] == '\t'))
+				text[--len] = '\0';
+			char kind[16];
+			if (sscanf(text, "%15s", kind) != 1 ||
+			    (strcmp(kind, "observed") && strcmp(kind, "source") &&
+			     strcmp(kind, "synthetic")))
+				die("origin must start with observed, source or synthetic");
+			f->origin = strdup(text);
+			continue;
+		}
+
+		char *tok[MAX_TOKENS];
+		int n = 0;
+		char *save;
+		for (char *t = strtok_r(line, " \t", &save); t; t = strtok_r(NULL, " \t", &save)) {
+			if (n == MAX_TOKENS)
+				die("too many fields");
+			tok[n++] = t;
+		}
+		if (n == 0)
+			continue;
+
+		if (!header) {
+			if (n != 2 || strcmp(tok[0], "xcheck") || strcmp(tok[1], "1"))
+				die("first line must be 'xcheck 1'");
+			header = true;
+			continue;
+		}
+		if (!f->origin)
+			die("origin must follow the xcheck header");
+
+		if (!strcmp(tok[0], "profile") || !strcmp(tok[0], "group") ||
+		    !strcmp(tok[0], "output") || !strcmp(tok[0], "plane")) {
+			/* The real device is the topology: its CRTCs and planes
+			 * are used, these records are not. */
+			cur = NULL;
+		} else if (!strcmp(tok[0], "format")) {
+			if (cur)
+				die("format inside a frame");
+		} else if (!strcmp(tok[0], "buffer")) {
+			if (n != 6)
+				die("buffer needs <id> <w> <h> <fourcc> <modifier>");
+			f->buffers = grow(f->buffers, f->n_buffers, sizeof(*f->buffers));
+			struct buffer *b = &f->buffers[f->n_buffers++];
+			b->id = parse_u32(tok[1], "buffer id");
+			b->width = parse_u32(tok[2], "width");
+			b->height = parse_u32(tok[3], "height");
+			b->fourcc = parse_fourcc(tok[4]);
+			b->modifier = parse_u64(tok[5], "modifier");
+			if (b->id == 0)
+				die("buffer id 0 means 'no framebuffer'");
+			for (size_t i = 0; i + 1 < f->n_buffers; i++)
+				if (f->buffers[i].id == b->id)
+					die("duplicate buffer %u", b->id);
+		} else if (!strcmp(tok[0], "frame")) {
+			if (n != 3 || strncmp(tok[2], "output=", 7))
+				die("frame needs <name> output=<id>");
+			f->frames = grow(f->frames, f->n_frames, sizeof(*f->frames));
+			cur = &f->frames[f->n_frames++];
+			cur->name = strdup(tok[1]);
+			cur->output = parse_u32(tok[2] + 7, "frame output");
+			cur->line = lineno;
+		} else if (!strcmp(tok[0], "layer")) {
+			if (!cur)
+				die("layer outside a frame");
+			parse_layer(cur, tok, n);
+		} else if (!strcmp(tok[0], "end")) {
+			cur = NULL;
+		} else {
+			die("unknown record '%s'", tok[0]);
+		}
+	}
+	free(line);
+	if (!header)
+		die("empty file");
+	if (!f->origin)
+		die("no origin line");
+}
+
+/* --- helpers --------------------------------------------------------------- */
+
+static const char *errno_name(int e)
+{
+	static char buf[24];
+	switch (e) {
+	case EPERM: return "EPERM";
+	case ENOENT: return "ENOENT";
+	case EIO: return "EIO";
+	case E2BIG: return "E2BIG";
+	case EBADF: return "EBADF";
+	case EAGAIN: return "EAGAIN";
+	case ENOMEM: return "ENOMEM";
+	case EACCES: return "EACCES";
+	case EFAULT: return "EFAULT";
+	case EBUSY: return "EBUSY";
+	case EEXIST: return "EEXIST";
+	case ENODEV: return "ENODEV";
+	case EINVAL: return "EINVAL";
+	case ENOTTY: return "ENOTTY";
+	case ENOSPC: return "ENOSPC";
+	case ERANGE: return "ERANGE";
+	case EDEADLK: return "EDEADLK";
+	case ENOSYS: return "ENOSYS";
+	case EOVERFLOW: return "EOVERFLOW";
+	case EOPNOTSUPP: return "EOPNOTSUPP";
+	case ETIMEDOUT: return "ETIMEDOUT";
+	case EINTR: return "EINTR";
+	default:
+		snprintf(buf, sizeof(buf), "E%d", e);
+		return buf;
+	}
+}
+
+static int64_t now_ns(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+}
+
+static const struct buffer *find_buffer(const struct file *f, uint32_t id)
+{
+	for (size_t i = 0; i < f->n_buffers; i++)
+		if (f->buffers[i].id == id)
+			return &f->buffers[i];
+	return NULL;
+}
+
+/* Memory layout of a dumb buffer per format. Two-plane formats are one dumb
+ * allocation of 8 bpp: the Y plane, then the interleaved chroma plane. */
+struct fmt_layout {
+	uint32_t fourcc;
+	uint32_t bpp;     /* plane 0 */
+	int two_plane;    /* 1: Y + interleaved CbCr */
+	uint32_t vsub;    /* chroma rows divisor (2 for 4:2:0, 1 for 4:2:2) */
+};
+
+static const struct fmt_layout *find_layout(uint32_t fourcc)
+{
+	static const struct fmt_layout table[] = {
+		{ DRM_FORMAT_XRGB8888, 32, 0, 0 }, { DRM_FORMAT_ARGB8888, 32, 0, 0 },
+		{ DRM_FORMAT_XBGR8888, 32, 0, 0 }, { DRM_FORMAT_ABGR8888, 32, 0, 0 },
+		{ DRM_FORMAT_RGBX8888, 32, 0, 0 }, { DRM_FORMAT_RGBA8888, 32, 0, 0 },
+		{ DRM_FORMAT_BGRX8888, 32, 0, 0 }, { DRM_FORMAT_BGRA8888, 32, 0, 0 },
+		{ DRM_FORMAT_XRGB2101010, 32, 0, 0 }, { DRM_FORMAT_ARGB2101010, 32, 0, 0 },
+		{ DRM_FORMAT_XBGR2101010, 32, 0, 0 }, { DRM_FORMAT_ABGR2101010, 32, 0, 0 },
+		{ DRM_FORMAT_RGB888, 24, 0, 0 },      { DRM_FORMAT_BGR888, 24, 0, 0 },
+		{ DRM_FORMAT_RGB565, 16, 0, 0 },      { DRM_FORMAT_BGR565, 16, 0, 0 },
+		{ DRM_FORMAT_XRGB1555, 16, 0, 0 },    { DRM_FORMAT_ARGB1555, 16, 0, 0 },
+		{ DRM_FORMAT_XRGB4444, 16, 0, 0 },    { DRM_FORMAT_ARGB4444, 16, 0, 0 },
+		{ DRM_FORMAT_YUYV, 16, 0, 0 },        { DRM_FORMAT_YVYU, 16, 0, 0 },
+		{ DRM_FORMAT_UYVY, 16, 0, 0 },        { DRM_FORMAT_VYUY, 16, 0, 0 },
+		{ DRM_FORMAT_C8, 8, 0, 0 },           { DRM_FORMAT_R8, 8, 0, 0 },
+		{ DRM_FORMAT_NV12, 8, 1, 2 },         { DRM_FORMAT_NV21, 8, 1, 2 },
+		{ DRM_FORMAT_NV16, 8, 1, 1 },         { DRM_FORMAT_NV61, 8, 1, 1 },
+	};
+	for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++)
+		if (table[i].fourcc == fourcc)
+			return &table[i];
+	return NULL;
+}
+
+/* Skip reason of a buffer that cannot be made on any device, or NULL. Only
+ * linear (0) and implicit (DRM_FORMAT_MOD_INVALID) modifiers can be dumb. */
+static const char *buffer_unsupported(const struct buffer *b)
+{
+	if (!find_layout(b->fourcc))
+		return "unsupported-format";
+	if (b->modifier != DRM_FORMAT_MOD_LINEAR && b->modifier != DRM_FORMAT_MOD_INVALID)
+		return "unsupported-modifier";
+	if (b->width == 0 || b->height == 0)
+		return "empty-buffer";
+	return NULL;
+}
+
+/* --- device ---------------------------------------------------------------- */
+
+struct device {
+	int fd;
+	drmModeRes *res;
+	uint64_t blend_value[BLEND_COUNT];
+	bool blend_from_device;
+};
+
+/* Kernel enum values of "pixel blend mode" (include/drm/drm_blend.h:
+ * DRM_MODE_BLEND_PREMULTI 0, DRM_MODE_BLEND_COVERAGE 1,
+ * DRM_MODE_BLEND_PIXEL_NONE 2), used when no plane of the device exposes the
+ * property; otherwise the values are taken from the property's enum names. */
+static void read_blend_values(struct device *d)
+{
+	d->blend_value[BLEND_PREMUL] = 0;
+	d->blend_value[BLEND_COVERAGE] = 1;
+	d->blend_value[BLEND_OPAQUE] = 2;
+	drmModePlaneRes *pr = drmModeGetPlaneResources(d->fd);
+	if (!pr)
+		return;
+	for (uint32_t i = 0; i < pr->count_planes && !d->blend_from_device; i++) {
+		drmModeObjectProperties *props =
+			drmModeObjectGetProperties(d->fd, pr->planes[i], DRM_MODE_OBJECT_PLANE);
+		if (!props)
+			continue;
+		for (uint32_t j = 0; j < props->count_props && !d->blend_from_device; j++) {
+			drmModePropertyRes *p = drmModeGetProperty(d->fd, props->props[j]);
+			if (!p)
+				continue;
+			if (!strcmp(p->name, "pixel blend mode") && (p->flags & DRM_MODE_PROP_ENUM)) {
+				for (int k = 0; k < p->count_enums; k++) {
+					const char *n = p->enums[k].name;
+					uint64_t v = p->enums[k].value;
+					if (!strcmp(n, "None"))
+						d->blend_value[BLEND_OPAQUE] = v;
+					else if (!strcmp(n, "Pre-multiplied"))
+						d->blend_value[BLEND_PREMUL] = v;
+					else if (!strcmp(n, "Coverage"))
+						d->blend_value[BLEND_COVERAGE] = v;
+				}
+				d->blend_from_device = true;
+			}
+			drmModeFreeProperty(p);
+		}
+		drmModeFreeObjectProperties(props);
+	}
+	drmModeFreePlaneResources(pr);
+}
+
+static void open_device(struct device *d, const char *node)
+{
+	memset(d, 0, sizeof(*d));
+	d->fd = open(node, O_RDWR | O_CLOEXEC);
+	if (d->fd < 0)
+		fatal("%s: %s", node, strerror(errno));
+	drmVersion *v = drmGetVersion(d->fd);
+	if (!v)
+		fatal("%s: not a DRM device (%s)", node, strerror(errno));
+	fprintf(stderr, PROG ": %s: driver %s %d.%d.%d\n", node, v->name, v->version_major,
+		v->version_minor, v->version_patchlevel);
+	drmFreeVersion(v);
+	/* The first opener is master already; otherwise ask (fails while a
+	 * compositor holds master). */
+	if (drmIsMaster(d->fd) == 0 && drmSetMaster(d->fd) != 0)
+		fatal("%s: cannot become DRM master: %s (stop the compositor first)", node,
+		      strerror(errno));
+	if (drmSetClientCap(d->fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0)
+		fatal("%s: DRM_CLIENT_CAP_UNIVERSAL_PLANES: %s", node, strerror(errno));
+	if (drmSetClientCap(d->fd, DRM_CLIENT_CAP_ATOMIC, 1) != 0)
+		fatal("%s: DRM_CLIENT_CAP_ATOMIC: %s", node, strerror(errno));
+	uint64_t dumb = 0;
+	if (drmGetCap(d->fd, DRM_CAP_DUMB_BUFFER, &dumb) != 0 || !dumb)
+		fatal("%s: no dumb buffer support", node);
+	d->res = drmModeGetResources(d->fd);
+	if (!d->res)
+		fatal("%s: drmModeGetResources: %s", node, strerror(errno));
+	read_blend_values(d);
+}
+
+static int crtc_index(const struct device *d, uint32_t crtc_id)
+{
+	for (int i = 0; i < d->res->count_crtcs; i++)
+		if (d->res->crtcs[i] == crtc_id)
+			return i;
+	return -1;
+}
+
+/* A dumb buffer and its framebuffer, made for one frame. */
+struct real_fb {
+	uint32_t file_id; /* buffer id in the xcheck file */
+	uint32_t handle;
+	uint32_t fb_id;
+};
+
+static void destroy_fb(int fd, struct real_fb *fb)
+{
+	if (fb->fb_id)
+		drmModeRmFB(fd, fb->fb_id);
+	if (fb->handle) {
+		struct drm_mode_destroy_dumb dd = { .handle = fb->handle };
+		drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &dd);
+	}
+	fb->fb_id = fb->handle = 0;
+}
+
+/* Returns NULL, or a skip reason (static string, or written to buf). */
+static const char *create_fb(int fd, const struct buffer *b, struct real_fb *fb, char *buf,
+			     size_t buflen)
+{
+	const struct fmt_layout *lay = find_layout(b->fourcc);
+	struct drm_mode_create_dumb cd = { 0 };
+	cd.width = b->width;
+	cd.height = b->height;
+	cd.bpp = lay->bpp;
+	if (lay->two_plane)
+		cd.height = b->height + (b->height + lay->vsub - 1) / lay->vsub;
+	if (drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &cd) != 0) {
+		snprintf(buf, buflen, "dumb-%s", errno_name(errno));
+		return buf;
+	}
+	fb->handle = cd.handle;
+	uint32_t handles[4] = { cd.handle }, pitches[4] = { cd.pitch }, offsets[4] = { 0 };
+	if (lay->two_plane) {
+		handles[1] = cd.handle;
+		pitches[1] = cd.pitch;
+		offsets[1] = cd.pitch * b->height;
+	}
+	if (drmModeAddFB2(fd, b->width, b->height, b->fourcc, handles, pitches, offsets,
+			  &fb->fb_id, 0) != 0) {
+		fb->fb_id = 0;
+		snprintf(buf, buflen, "addfb-%s", errno_name(errno));
+		destroy_fb(fd, fb);
+		return buf;
+	}
+	return NULL;
+}
+
+/* --- per-frame run --------------------------------------------------------- */
+
+static bool verbose;
+
+static void log_handler(enum liftoff_log_priority priority, const char *fmt, va_list args)
+{
+	if (!verbose && priority != LIFTOFF_ERROR)
+		return;
+	fputs("libliftoff: ", stderr);
+	vfprintf(stderr, fmt, args);
+	fputc('\n', stderr);
+}
+
+enum reg_mode { REG_CRTC, REG_ALL };
+
+struct run {
+	const struct file *f;
+	struct device *dev; /* NULL in --dry-run */
+	enum reg_mode reg;
+	int64_t timeout_ns;
+};
+
+static void print_skipped(size_t index, const struct frame *fr, const char *reason)
+{
+	printf("frame %zu %s liftoff verdict=skipped:%s placed=0/%zu planes=", index, fr->name,
+	       reason, fr->n_layers);
+	if (!fr->n_layers)
+		putchar('-');
+	for (size_t i = 0; i < fr->n_layers; i++)
+		printf("%s%zu:-", i ? "," : "", i);
+	printf(" composed=- apply_ns=0 test_ns=0\n");
+	fflush(stdout);
+}
+
+/* Registers the planes libliftoff may use for this CRTC. REG_CRTC: only the
+ * planes whose possible_crtcs include it, so that libliftoff does not disable
+ * planes of other CRTCs in its requests. REG_ALL: every plane, as
+ * liftoff_device_register_all_planes does. */
+static int register_planes(struct liftoff_device *ld, int fd, int crtc_idx, enum reg_mode reg)
+{
+	if (reg == REG_ALL)
+		return liftoff_device_register_all_planes(ld);
+	drmModePlaneRes *pr = drmModeGetPlaneResources(fd);
+	if (!pr)
+		return -errno;
+	int ret = 0;
+	for (uint32_t i = 0; i < pr->count_planes && ret == 0; i++) {
+		drmModePlane *p = drmModeGetPlane(fd, pr->planes[i]);
+		if (!p) {
+			ret = -errno;
+			break;
+		}
+		if (p->possible_crtcs & (1u << crtc_idx)) {
+			if (!liftoff_plane_create(ld, p->plane_id))
+				ret = -EINVAL;
+		}
+		drmModeFreePlane(p);
+	}
+	drmModeFreePlaneResources(pr);
+	return ret;
+}
+
+static void run_frame(struct run *r, size_t index, const struct frame *fr)
+{
+	size_t n = fr->n_layers;
+	char reason[64];
+	lineno = fr->line;
+
+	for (size_t i = 0; i < n; i++) {
+		const struct buffer *b = find_buffer(r->f, fr->layers[i].buffer);
+		if (!b) {
+			print_skipped(index, fr, "unknown-buffer");
+			return;
+		}
+		const char *why = buffer_unsupported(b);
+		if (why) {
+			print_skipped(index, fr, why);
+			return;
+		}
+	}
+	if (!r->dev) {
+		print_skipped(index, fr, "dry-run");
+		return;
+	}
+	struct device *d = r->dev;
+	int fd = d->fd;
+	int cidx = crtc_index(d, fr->output);
+	if (cidx < 0) {
+		print_skipped(index, fr, "unknown-output");
+		return;
+	}
+	drmModeCrtc *crtc = drmModeGetCrtc(fd, fr->output);
+	bool active = crtc && crtc->mode_valid;
+	drmModeFreeCrtc(crtc);
+	if (!active) {
+		print_skipped(index, fr, "crtc-inactive");
+		return;
+	}
+
+	/* Framebuffers, one per distinct buffer id of the frame. */
+	struct real_fb *fbs = calloc(n ? n : 1, sizeof(*fbs));
+	uint32_t *layer_fb = calloc(n ? n : 1, sizeof(*layer_fb));
+	size_t n_fbs = 0;
+	const char *skip = NULL;
+	for (size_t i = 0; i < n && !skip; i++) {
+		uint32_t id = fr->layers[i].buffer;
+		size_t k;
+		for (k = 0; k < n_fbs; k++)
+			if (fbs[k].file_id == id)
+				break;
+		if (k == n_fbs) {
+			fbs[k].file_id = id;
+			skip = create_fb(fd, find_buffer(r->f, id), &fbs[k], reason, sizeof(reason));
+			if (skip)
+				break;
+			n_fbs++;
+		}
+		layer_fb[i] = fbs[k].fb_id;
+	}
+
+	struct liftoff_device *ld = NULL;
+	struct liftoff_output *out = NULL;
+	struct liftoff_layer **layers = calloc(n ? n : 1, sizeof(*layers));
+	size_t *rank = calloc(n ? n : 1, sizeof(*rank));
+	drmModeAtomicReq *req = NULL;
+
+	if (!skip) {
+		ld = liftoff_device_create(fd);
+		if (!ld)
+			skip = "liftoff-device";
+	}
+	if (!skip && register_planes(ld, fd, cidx, r->reg) != 0)
+		skip = "liftoff-planes";
+	if (!skip) {
+		out = liftoff_output_create(ld, fr->output);
+		if (!out)
+			skip = "liftoff-output";
+	}
+	if (!skip) {
+		/* Layer zpos = rank of a stable sort by z (equal z: later on top),
+		 * as in driver.c. */
+		for (size_t i = 0; i < n; i++)
+			for (size_t j = 0; j < n; j++)
+				if (fr->layers[j].z < fr->layers[i].z ||
+				    (fr->layers[j].z == fr->layers[i].z && j < i))
+					rank[i]++;
+		for (size_t i = 0; i < n && !skip; i++) {
+			const struct layer *l = &fr->layers[i];
+			struct liftoff_layer *ll = liftoff_layer_create(out);
+			if (!ll) {
+				skip = "liftoff-layer";
+				break;
+			}
+			layers[i] = ll;
+			int ret = 0;
+			ret |= liftoff_layer_set_property(ll, "FB_ID", layer_fb[i]);
+			ret |= liftoff_layer_set_property(ll, "SRC_X", (uint64_t)l->src[0] << 16);
+			ret |= liftoff_layer_set_property(ll, "SRC_Y", (uint64_t)l->src[1] << 16);
+			ret |= liftoff_layer_set_property(ll, "SRC_W", (uint64_t)l->src[2] << 16);
+			ret |= liftoff_layer_set_property(ll, "SRC_H", (uint64_t)l->src[3] << 16);
+			ret |= liftoff_layer_set_property(ll, "CRTC_X", (uint64_t)l->dst[0]);
+			ret |= liftoff_layer_set_property(ll, "CRTC_Y", (uint64_t)l->dst[1]);
+			ret |= liftoff_layer_set_property(ll, "CRTC_W", (uint64_t)l->dst[2]);
+			ret |= liftoff_layer_set_property(ll, "CRTC_H", (uint64_t)l->dst[3]);
+			ret |= liftoff_layer_set_property(ll, "zpos", rank[i]);
+			ret |= liftoff_layer_set_property(ll, "alpha", l->alpha);
+			ret |= liftoff_layer_set_property(ll, "pixel blend mode",
+							  d->blend_value[l->blend]);
+			ret |= liftoff_layer_set_property(ll, "rotation", l->rotation);
+			if (ret)
+				skip = "liftoff-property";
+		}
+	}
+	if (!skip) {
+		req = drmModeAtomicAlloc();
+		if (!req)
+			skip = "atomic-alloc";
+	}
+
+	if (skip) {
+		print_skipped(index, fr, skip);
+	} else {
+		struct liftoff_output_apply_options opts = { .timeout_ns = r->timeout_ns };
+		int64_t t0 = now_ns();
+		int ret = liftoff_output_apply(out, req, 0, &opts);
+		int64_t apply_ns = now_ns() - t0;
+		if (ret != 0) {
+			snprintf(reason, sizeof(reason), "apply-%s", errno_name(ret < 0 ? -ret : ret));
+			print_skipped(index, fr, reason);
+		} else {
+			int64_t t1 = now_ns();
+			int tret = drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
+			/* libdrm returns -errno. */
+			int terr = tret < 0 ? -tret : (tret ? EINVAL : 0);
+			int64_t test_ns = now_ns() - t1;
+
+			size_t placed = 0;
+			char *pl = NULL, *co = NULL;
+			size_t pl_len = 0, co_len = 0;
+			FILE *ps = open_memstream(&pl, &pl_len);
+			FILE *cs = open_memstream(&co, &co_len);
+			bool any_composed = false;
+			for (size_t i = 0; i < n; i++) {
+				struct liftoff_plane *p = liftoff_layer_get_plane(layers[i]);
+				if (p) {
+					placed++;
+					fprintf(ps, "%s%zu:%" PRIu32, i ? "," : "", i,
+						liftoff_plane_get_id(p));
+				} else {
+					fprintf(ps, "%s%zu:-", i ? "," : "", i);
+				}
+				if (liftoff_layer_needs_composition(layers[i])) {
+					fprintf(cs, "%s%zu", any_composed ? "," : "", i);
+					any_composed = true;
+				}
+			}
+			fclose(ps);
+			fclose(cs);
+			printf("frame %zu %s liftoff verdict=", index, fr->name);
+			if (tret == 0)
+				printf("accept");
+			else
+				printf("reject:%s", errno_name(terr));
+			printf(" placed=%zu/%zu planes=%s composed=%s apply_ns=%" PRId64
+			       " test_ns=%" PRId64 "\n",
+			       placed, n, n ? pl : "-", any_composed ? co : "-", apply_ns, test_ns);
+			fflush(stdout);
+			free(pl);
+			free(co);
+		}
+	}
+
+	if (req)
+		drmModeAtomicFree(req);
+	for (size_t i = 0; i < n; i++)
+		if (layers[i])
+			liftoff_layer_destroy(layers[i]);
+	if (out)
+		liftoff_output_destroy(out);
+	if (ld)
+		liftoff_device_destroy(ld);
+	for (size_t k = 0; k < n; k++)
+		if (fbs[k].handle || fbs[k].fb_id)
+			destroy_fb(fd, &fbs[k]);
+	free(rank);
+	free(layers);
+	free(layer_fb);
+	free(fbs);
+}
+
+/* --- main ------------------------------------------------------------------ */
+
+static void usage(void)
+{
+	fprintf(stderr,
+		"usage: " PROG " (--device /dev/dri/cardN | --dry-run) [--register crtc|all]\n"
+		"           [--timeout-ns N] [--verbose] FILE.xcheck\n");
+	exit(2);
+}
+
+int main(int argc, char **argv)
+{
+	const char *device = NULL, *file = NULL;
+	bool dry_run = false;
+	struct run r = { .reg = REG_CRTC, .timeout_ns = INT64_C(60000000000) };
+
+	for (int i = 1; i < argc; i++) {
+		const char *a = argv[i];
+		if (!strcmp(a, "--device") && i + 1 < argc) {
+			if (device)
+				usage();
+			device = argv[++i];
+		} else if (!strcmp(a, "--dry-run")) {
+			dry_run = true;
+		} else if (!strcmp(a, "--register") && i + 1 < argc) {
+			const char *v = argv[++i];
+			if (!strcmp(v, "crtc"))
+				r.reg = REG_CRTC;
+			else if (!strcmp(v, "all"))
+				r.reg = REG_ALL;
+			else
+				usage();
+		} else if (!strcmp(a, "--timeout-ns") && i + 1 < argc) {
+			char *end;
+			errno = 0;
+			long long v = strtoll(argv[++i], &end, 10);
+			if (errno || *end || v <= 0)
+				usage();
+			r.timeout_ns = v;
+		} else if (!strcmp(a, "--verbose")) {
+			verbose = true;
+		} else if (a[0] == '-' || file) {
+			usage();
+		} else {
+			file = a;
+		}
+	}
+	if (!file || (dry_run == (device != NULL)))
+		usage();
+
+	path = file;
+	FILE *in = fopen(file, "r");
+	if (!in)
+		fatal("%s: %s", file, strerror(errno));
+	struct file f;
+	parse_file(&f, in);
+	fclose(in);
+	r.f = &f;
+
+	struct device dev;
+	if (device) {
+		open_device(&dev, device);
+		r.dev = &dev;
+		fprintf(stderr, PROG ": pixel blend mode values %s: opaque=%" PRIu64
+			" premul=%" PRIu64 " coverage=%" PRIu64 "\n",
+			dev.blend_from_device ? "from the device" : "kernel defaults",
+			dev.blend_value[BLEND_OPAQUE], dev.blend_value[BLEND_PREMUL],
+			dev.blend_value[BLEND_COVERAGE]);
+	}
+	liftoff_log_set_priority(verbose ? LIFTOFF_DEBUG : LIFTOFF_ERROR);
+	liftoff_log_set_handler(log_handler);
+
+	for (size_t i = 0; i < f.n_frames; i++)
+		run_frame(&r, i, &f.frames[i]);
+	printf("done frames=%zu\n", f.n_frames);
+	fflush(stdout);
+
+	if (r.dev) {
+		drmModeFreeResources(dev.res);
+		close(dev.fd);
+	}
+	return 0;
+}

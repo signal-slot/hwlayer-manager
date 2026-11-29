@@ -1,0 +1,217 @@
+# Real-device driver protocol (xcheck v1 cross-check, C side)
+
+This describes `liftoff-real-driver`, built from `driver_real.c` by
+`../../build-liftoff-aarch64.sh`. It runs libliftoff (pin
+`c4226a79b7a52f59bb51789b1eda112658609125`, `docs/libliftoff-tests-source.md`)
+against a **real** DRM device through real libdrm. The fake path
+(`../driver.c`, `../fake_drm.c`, `../PROTOCOL.md`) is separate and unchanged:
+the two drivers share no code.
+
+The driver only makes `TEST_ONLY` atomic commits. It never makes a commit
+without `DRM_MODE_ATOMIC_TEST_ONLY`, so the display does not change. It does
+need DRM master, so the compositor that drives the card must be stopped (or
+switched away) first. Stopping and restoring it is the job of the session
+script, not of the driver.
+
+## Invocation
+
+```
+liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
+                    [--timeout-ns N] [--verbose] FILE.xcheck
+```
+
+- `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer` and
+  `end` records are used. `output`, `plane`, `format`, `profile` and `group`
+  records are parsed and ignored, because the CRTCs and planes come from the
+  device.
+- `--device PATH`: the DRM card to open (`O_RDWR`).
+- `--dry-run`: open no device. Parse the file and print every frame as
+  `skipped` (below). Used by the self-test on hosts with no DRM device.
+- Exactly one of `--device` and `--dry-run` must be given.
+- `--register crtc` (default): for each frame, register with libliftoff only
+  the planes whose `possible_crtcs` include the frame's CRTC
+  (`liftoff_plane_create`). libliftoff disables every registered plane it does
+  not use in its requests, so registering all planes would also disable planes
+  that another CRTC is showing. `--register all` calls
+  `liftoff_device_register_all_planes`, as the fake driver does.
+- `--timeout-ns N`: `liftoff_output_apply_options.timeout_ns`. The default is
+  60 s, as in the fake driver, so the search runs to its end.
+- `--verbose`: libliftoff debug log on stderr. Without it, only libliftoff
+  errors are printed.
+
+Exit status: 0 after the `done` line, also when frames were skipped or
+rejected. 1 for a fatal error: an unreadable or malformed file, a node that
+cannot be opened, a node that is not a DRM device, no DRM master, the
+universal-planes or atomic client cap refused, or no dumb buffer support. A
+fatal error prints one line on stderr and no `done` line, so a missing `done`
+means the run failed. 2 for a usage error.
+
+Diagnostics go to stderr. These are the driver name and version of the device
+and the `pixel blend mode` values in use. stdout carries only the lines below.
+
+## Frame mapping
+
+- `frame <name> output=<id>`: `<id>` is the **CRTC object id** on the device,
+  for example 39 or 50 in the i.MX95 probe topology. If the device has no such
+  CRTC, the frame is `skipped:unknown-output`. If the CRTC has no mode set
+  (`mode_valid` 0), it is `skipped:crtc-inactive`, because libliftoff only
+  changes plane properties and leaves the CRTC's mode alone.
+- Each `buffer` that a frame's layers use becomes one dumb buffer
+  (`DRM_IOCTL_MODE_CREATE_DUMB`) plus one framebuffer (`drmModeAddFB2`, no
+  modifier flag) for that frame. Buffers are made per frame and freed at its
+  end. The contents are left as the kernel zeroes them.
+  - Formats: XR24 AR24 XB24 AB24 RX24 RA24 BX24 BA24 XR30 AR30 XB30 AB30
+    (32 bpp), RG24 BG24 (24 bpp), RG16 BG16 XR15 AR15 XR12 AR12 YUYV YVYU UYVY
+    VYUY (16 bpp), C8 R8 (8 bpp), and NV12 NV21 (4:2:0) and NV16 NV61 (4:2:2).
+    A two-plane format is one dumb buffer of 8 bpp, height × 1.5 (4:2:0) or
+    height × 2 (4:2:2). The Y plane is at offset 0 and the CbCr plane at
+    `pitch × height`, with the same pitch. Any other fourcc is
+    `skipped:unsupported-format`.
+  - Modifier: only 0 (linear) and `DRM_FORMAT_MOD_INVALID` (implicit) can be
+    dumb. Any other modifier is `skipped:unsupported-modifier`.
+- Layers: the properties are those of `../driver.c`. `FB_ID` is the real
+  framebuffer. `SRC_*` is the source rectangle `<< 16`, `CRTC_*` is `dst`,
+  `zpos` is the rank of a stable sort by `z` (equal `z`: later layer on top),
+  and `alpha` and `rotation` are as in the file.
+- `pixel blend mode`: the value comes from the device's enum names (`None`
+  for opaque, `Pre-multiplied`, `Coverage`), read from the first plane that
+  has the property. When no plane has it, the kernel values are used
+  (`include/drm/drm_blend.h`: pre-multiplied 0, coverage 1, none 2). These are
+  the values libliftoff assumes too: it lets a layer with value 0 onto a plane
+  that has no blend property (`plane.c` at the pin). The fake topology numbers
+  the same enum differently (`../xcheck_fake.h`: opaque 0, premul 1,
+  coverage 2). The fake path is self-consistent, but on a plane without the
+  property it lets an **opaque** layer through, where the real kernel and
+  libliftoff let a **pre-multiplied** layer through.
+- No composition layer is set (`liftoff_output_set_composition_layer` is not
+  called), as in the fake driver. Layers that libliftoff cannot place are
+  reported as composed and are not in the request.
+
+Per frame, the driver does the following:
+
+1. Create the dumb buffers and framebuffers.
+2. Create a liftoff device on the card, register the planes, and create the
+   output and the layers.
+3. `liftoff_output_apply(output, req, 0, &opts)`. libliftoff's own trial
+   commits go to the kernel as `DRM_MODE_ATOMIC_TEST_ONLY` through real libdrm.
+   The time this takes is `apply_ns`.
+4. `drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY, NULL)` on
+   libliftoff's final request. Its result is the verdict, and its time is
+   `test_ns`.
+5. Read `liftoff_layer_get_plane` and `liftoff_layer_needs_composition` for
+   each layer.
+6. Free the request, the layers, the output, the liftoff device, the
+   framebuffers and the dumb buffers.
+
+Times are `CLOCK_MONOTONIC` wall times on the device, in nanoseconds. A time
+in a report is a dated measurement from such a run.
+
+## Lines on stdout
+
+One line per frame, in file order, then one final line. The grammar is exact.
+Fields are separated by one space.
+
+```
+frame <index> <name> liftoff verdict=<verdict> placed=<m>/<n> planes=<planes> composed=<composed> apply_ns=<ns> test_ns=<ns>
+done frames=<count>
+```
+
+- `<index>`: the 0-based position of the frame in the file.
+- `<name>`: the frame name from the file.
+- `liftoff`: the planner that made the line. It is a literal word, so that
+  lines from other planners (`advise`, `engine`) can be joined to these by
+  `<index>` and `<name>`.
+- `<verdict>` is one of:
+  - `accept`: the final `TEST_ONLY` returned 0.
+  - `reject:<ERRNO>`: the final `TEST_ONLY` failed. `<ERRNO>` is the symbolic
+    name (`EINVAL`, `ERANGE`, `ENOSPC`, `EBUSY`, `EACCES`, ...), or `E<number>`
+    for a code without a name in the driver's table.
+  - `skipped:<reason>`: the frame was not tested (see the reasons below).
+- `placed=<m>/<n>`: `<m>` is the number of layers that libliftoff put on a
+  plane, and `<n>` is the number of layers in the frame.
+- `<planes>`: for each layer in file order, `<layer>:<plane-id>`, or
+  `<layer>:-` when the layer is on no plane. `<layer>` is the 0-based index of
+  the layer in the frame. The entries are joined by `,`. A frame with no
+  layers prints `-`.
+- `<composed>`: the 0-based indices of the layers for which
+  `liftoff_layer_needs_composition` is true, joined by `,`, or `-` for none.
+  A layer with alpha 0 is on no plane and is not composed.
+- `apply_ns`, `test_ns`: as above. Both are 0 in a `skipped` line.
+- `done frames=<count>`: the number of frame lines printed. It is always the
+  number of frames in the file.
+
+Skip reasons:
+
+| reason | cause |
+| --- | --- |
+| `dry-run` | `--dry-run`: no device was opened |
+| `unknown-buffer` | a layer names a buffer id the file does not define |
+| `unsupported-format` | buffer fourcc not in the format list above |
+| `unsupported-modifier` | buffer modifier other than 0 or `DRM_FORMAT_MOD_INVALID` |
+| `empty-buffer` | buffer width or height 0 |
+| `unknown-output` | no CRTC with the frame's output id on the device |
+| `crtc-inactive` | the CRTC has no mode set |
+| `dumb-<ERRNO>` | `DRM_IOCTL_MODE_CREATE_DUMB` failed |
+| `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take) |
+| `liftoff-device`, `liftoff-planes`, `liftoff-output`, `liftoff-layer`, `liftoff-property` | the libliftoff object or property call failed |
+| `atomic-alloc` | `drmModeAtomicAlloc` failed |
+| `apply-<ERRNO>` | `liftoff_output_apply` returned an error, so there is no request to test |
+
+The checks without a device come first, in this order: `unknown-buffer`,
+`unsupported-format` / `unsupported-modifier` / `empty-buffer`, then
+`dry-run`. So `--dry-run` already shows which frames cannot run on any
+device.
+
+In a `skipped` line, `<planes>` lists every layer as `-` and `<composed>` is
+`-`.
+
+Example (the format only, not a measurement):
+
+```
+frame 0 two-layer liftoff verdict=accept placed=2/2 planes=0:31,1:42 composed=- apply_ns=812345 test_ns=60321
+frame 1 video liftoff verdict=reject:EINVAL placed=1/2 planes=0:31,1:- composed=1 apply_ns=1523001 test_ns=70112
+frame 2 tiled liftoff verdict=skipped:unsupported-modifier placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+done frames=3
+```
+
+Regular expression for a frame line (used by `selftest.sh`):
+
+```
+^frame [0-9]+ [^ ]+ liftoff verdict=(accept|reject:E[A-Z0-9]+|skipped:[a-z0-9-]+(-E[A-Z0-9]+)?) placed=[0-9]+/[0-9]+ planes=(-|[0-9]+:([0-9]+|-)(,[0-9]+:([0-9]+|-))*) composed=(-|[0-9]+(,[0-9]+)*) apply_ns=[0-9]+ test_ns=[0-9]+$
+```
+
+## Build
+
+```
+tools/liftoff-crosscheck/build-liftoff-aarch64.sh            # static aarch64, cross (clang)
+tools/liftoff-crosscheck/build-liftoff-aarch64.sh --host     # this host, system libdrm
+tools/liftoff-crosscheck/build-liftoff-aarch64.sh --native --liftoff-src DIR   # on the board
+```
+
+The last line printed is the binary's path. In cross mode, `versions` next to
+the binary records the libliftoff and libdrm commits, the compiler, the linker
+and the sysroot packages. See the header of the script for the sources, pins
+and directories. libdrm is the core of tag `libdrm-2.4.123`, commit
+`25dec5b91fe4d2638787d033a0b22b6c1dc145e0` (MIT). Neither libliftoff nor libdrm
+is vendored.
+
+`--native`, on an aarch64 board, in `/tmp` there. Copy over
+`build-liftoff-aarch64.sh`, `c/real/driver_real.c` (keep the relative layout)
+and the libliftoff tree. If the copy has no `.git`, write the pin into
+`.liftoff-crosscheck-commit` at its top. libdrm comes from the board
+(`pkg-config libdrm`, or `LIBDRM_CFLAGS`/`LIBDRM_LIBS`, for example
+`LIBDRM_LIBS=/usr/lib/libdrm.so.2` when there is no `.so` symlink). If the
+board has no libdrm headers, copy the libdrm tree too and set `LIBDRM_SRC`
+(this needs `python3` on the board). The native build is linked against the
+board's libdrm and is not static.
+
+## Self-test
+
+`selftest.sh` builds with `--host` and checks the following: the `--dry-run`
+lines word for word (including NV12, an empty frame and the device-free skip
+reasons), the line grammar, the usage errors (exit 2), and the fatal errors
+(exit 1, no stdout). For the fatal errors it uses a missing file, a missing
+node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM
+device. `../../build-liftoff-aarch64.test.sh` checks the build script's
+argument handling. If a cross build exists, it also checks that `file` reports
+a static aarch64 ELF.
