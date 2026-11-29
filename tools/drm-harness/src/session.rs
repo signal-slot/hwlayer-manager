@@ -938,4 +938,113 @@ mod tick_tests {
         assert!(ats[0] > 0, "{ats:?}");
         assert!(ats[0] < ats[1] && ats[1] < ats[2], "{ats:?}");
     }
+
+    #[test]
+    fn fourcc_prints_the_code() {
+        assert_eq!(fourcc(PixelFormat::XRGB8888), "XR24");
+        assert_eq!(fourcc(PixelFormat::ARGB8888), "AR24");
+        assert_eq!(fourcc(PixelFormat::RGB565), "RG16");
+    }
+
+    #[test]
+    fn fourcc_replaces_non_graphic_bytes() {
+        // NUL, space, DEL and a byte above 0x7f are not graphic.
+        assert_eq!(fourcc(PixelFormat(0)), "????");
+        assert_eq!(fourcc(PixelFormat::fourcc(b"XR\x01\x24")), "XR?$");
+        assert_eq!(fourcc(PixelFormat::fourcc(b"A B\x7f")), "A?B?");
+        assert_eq!(
+            fourcc(PixelFormat::fourcc(&[b'A', 0xc3, b'B', b'C'])),
+            "A?BC"
+        );
+        assert_eq!(fourcc(PixelFormat(0xffff_ffff)), "????");
+    }
+
+    #[test]
+    fn rect_is_x_y_wxh() {
+        assert_eq!(rect(Rect::new(10, 20, 640, 480)), "10,20,640x480");
+        assert_eq!(rect(Rect::new(-5, -7, 1, 2)), "-5,-7,1x2");
+    }
+
+    #[test]
+    fn rect_with_zero_size() {
+        assert_eq!(rect(Rect::new(0, 0, 0, 0)), "0,0,0x0");
+        assert_eq!(rect(Rect::new(3, 4, 0, 9)), "3,4,0x9");
+        assert_eq!(rect(Rect::new(3, 4, 9, 0)), "3,4,9x0");
+    }
+
+    #[test]
+    fn kind_name_covers_every_plane_kind() {
+        assert_eq!(kind_name(PlaneKind::Primary), "primary");
+        assert_eq!(kind_name(PlaneKind::Overlay), "overlay");
+        assert_eq!(kind_name(PlaneKind::Cursor), "cursor");
+    }
+
+    #[test]
+    fn zpos_text_fixed_and_range() {
+        assert_eq!(zpos_text(Zpos::Fixed(0)), "fixed:0");
+        assert_eq!(zpos_text(Zpos::Fixed(3)), "fixed:3");
+        assert_eq!(zpos_text(Zpos::Fixed(-1)), "fixed:-1");
+        assert_eq!(zpos_text(Zpos::Range { min: 0, max: 5 }), "0..5");
+        assert_eq!(zpos_text(Zpos::Range { min: 2, max: 2 }), "2..2");
+    }
+
+    /// Two planes with fixed positions; layer 0 is above layer 1, so the
+    /// planner lists the assignments as layer 1, layer 0.
+    fn out_of_order_plan() -> Plan {
+        use composition_core::planner::plan;
+        use composition_core::{BlendMode, Capabilities, FormatModifier, OutputCaps};
+
+        let mut caps = Capabilities::default();
+        caps.outputs
+            .push(OutputCaps {
+                id: OutputId(0),
+                size: Size::new(64, 64),
+                refresh_mhz: 60_000,
+            })
+            .unwrap();
+        for (id, z) in [(10, 0), (20, 1)] {
+            let mut p = PlaneCaps {
+                id: PlaneId(id),
+                kind: PlaneKind::Overlay,
+                outputs: 1,
+                zpos: Zpos::Fixed(z),
+                blend_modes: BlendMode::Opaque.mask(),
+                ..PlaneCaps::default()
+            };
+            p.formats
+                .push(FormatModifier::linear(PixelFormat::XRGB8888))
+                .unwrap();
+            caps.planes.push(p).unwrap();
+        }
+        let mut infos = Infos::default();
+        for b in [1, 2] {
+            infos.0.insert(
+                BufferId(b),
+                BufferInfo {
+                    size: Size::new(64, 64),
+                    format: PixelFormat::XRGB8888,
+                    modifier: Modifier::LINEAR,
+                },
+            );
+        }
+        let full = Rect::new(0, 0, 64, 64);
+        let layers = [
+            Layer::new(BufferId(1), full, full, 1),
+            Layer::new(BufferId(2), full, full, 0),
+        ];
+        let frame = Frame {
+            output: OutputId(0),
+            layers: &layers,
+        };
+        plan(&frame, &caps, &infos).unwrap()
+    }
+
+    #[test]
+    fn planes_of_sorts_by_layer_not_by_assignment_order() {
+        let plan = out_of_order_plan();
+        let layers: Vec<usize> = plan.assignments().iter().map(|a| a.layer).collect();
+        assert_eq!(layers, [1, 0], "the plan must list layers out of order");
+        // Layer 0 is on the upper plane, layer 1 on the lower one.
+        assert_eq!(planes_of(&plan), [20, 10]);
+    }
 }
