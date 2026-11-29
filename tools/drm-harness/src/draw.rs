@@ -183,4 +183,463 @@ mod tests {
         assert_eq!(at(1, 1), colour::RED);
         assert_eq!(at(3, 2), colour::WHITE);
     }
+
+    /// Test buffer: `w`x`h` visible pixels plus `pad` sentinel pixels per row.
+    struct Buf {
+        pixels: Vec<u8>,
+        pitch: usize,
+        w: usize,
+        h: usize,
+    }
+
+    const SENTINEL: u8 = 0xA5;
+
+    impl Buf {
+        fn new(w: usize, h: usize, pad: usize) -> Self {
+            let pitch = (w + pad) * 4;
+            Self {
+                pixels: vec![SENTINEL; pitch * h],
+                pitch,
+                w,
+                h,
+            }
+        }
+        fn at(&self, x: usize, y: usize) -> u32 {
+            u32::from_le_bytes(
+                self.pixels[y * self.pitch + x * 4..][..4]
+                    .try_into()
+                    .unwrap(),
+            )
+        }
+        fn padding_untouched(&self) -> bool {
+            (0..self.h).all(|y| {
+                self.pixels[y * self.pitch + self.w * 4..(y + 1) * self.pitch]
+                    .iter()
+                    .all(|b| *b == SENTINEL)
+            })
+        }
+        fn corners_centre(&self) -> [u32; 5] {
+            let (r, b) = (self.w - 1, self.h - 1);
+            [
+                self.at(0, 0),
+                self.at(r, 0),
+                self.at(0, b),
+                self.at(r, b),
+                self.at(self.w / 2, self.h / 2),
+            ]
+        }
+    }
+
+    const ALL: [u32; 8] = [
+        colour::BLUE,
+        colour::RED,
+        colour::GREEN,
+        colour::WHITE,
+        colour::BLACK,
+        colour::GREY,
+        colour::YELLOW,
+        colour::RED_HALF_PREMULTIPLIED,
+    ];
+
+    #[test]
+    fn colour_constants_are_pinned() {
+        assert_eq!(colour::BLUE, 0xFF00_2080);
+        assert_eq!(colour::RED, 0xFFE0_1010);
+        assert_eq!(colour::GREEN, 0xFF10_C010);
+        assert_eq!(colour::WHITE, 0xFFFF_FFFF);
+        assert_eq!(colour::BLACK, 0xFF00_0000);
+        assert_eq!(colour::GREY, 0xFF60_6060);
+        assert_eq!(colour::YELLOW, 0xFFF0_E000);
+        assert_eq!(colour::RED_HALF_PREMULTIPLIED, 0x8070_0808);
+    }
+
+    #[test]
+    fn fill_byte_order_is_b_g_r_a_for_xrgb_and_argb() {
+        // XRGB8888 / ARGB8888 are little-endian words: memory is B, G, R, A/X.
+        let mut b = Buf::new(2, 1, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            0x4411_2233,
+        );
+        assert_eq!(&b.pixels[..4], &[0x33, 0x22, 0x11, 0x44]);
+        assert_eq!(&b.pixels[4..8], &[0x33, 0x22, 0x11, 0x44]);
+        let mut b = Buf::new(1, 1, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::BLUE,
+        );
+        assert_eq!(&b.pixels[..4], &[0x80, 0x20, 0x00, 0xFF]);
+        let mut b = Buf::new(1, 1, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::RED_HALF_PREMULTIPLIED,
+        );
+        assert_eq!(&b.pixels[..4], &[0x08, 0x08, 0x70, 0x80]);
+    }
+
+    #[test]
+    fn fill_every_colour_round_trips() {
+        for c in ALL {
+            let mut b = Buf::new(3, 3, 0);
+            fill(
+                &mut b.pixels,
+                b.pitch,
+                Rect::new(0, 0, b.w as u32, b.h as u32),
+                c,
+            );
+            assert_eq!(b.corners_centre(), [c; 5]);
+        }
+    }
+
+    #[test]
+    fn fill_whole_buffer_with_stride_keeps_padding() {
+        let mut b = Buf::new(5, 4, 3);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::GREEN,
+        );
+        assert_eq!(b.corners_centre(), [colour::GREEN; 5]);
+        assert!(b.padding_untouched());
+        assert_eq!(b.pitch, 32);
+    }
+
+    #[test]
+    fn fill_uses_stride_for_row_addressing() {
+        let mut b = Buf::new(3, 3, 2);
+        fill(&mut b.pixels, b.pitch, Rect::new(0, 2, 3, 1), colour::RED);
+        assert_eq!(b.at(0, 1), u32::from_le_bytes([SENTINEL; 4]));
+        assert_eq!(b.at(0, 2), colour::RED);
+        assert_eq!(b.at(2, 2), colour::RED);
+    }
+
+    #[test]
+    fn fill_partial_rect_leaves_outside_untouched() {
+        let mut b = Buf::new(6, 6, 0);
+        fill(&mut b.pixels, b.pitch, Rect::new(2, 1, 3, 2), colour::WHITE);
+        let s = u32::from_le_bytes([SENTINEL; 4]);
+        for y in 0..6 {
+            for x in 0..6 {
+                let inside = (2..5).contains(&x) && (1..3).contains(&y);
+                assert_eq!(
+                    b.at(x, y),
+                    if inside { colour::WHITE } else { s },
+                    "{x},{y}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fill_clips_negative_and_oversized_rects() {
+        let mut b = Buf::new(4, 4, 0);
+        fill(&mut b.pixels, b.pitch, Rect::new(-3, -3, 5, 5), colour::RED);
+        assert_eq!(b.at(1, 1), colour::RED);
+        assert_ne!(b.at(2, 2), colour::RED);
+        assert_ne!(b.at(3, 3), colour::RED);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(2, 2, 100, 100),
+            colour::GREEN,
+        );
+        assert_eq!(b.at(3, 3), colour::GREEN);
+        assert_eq!(b.at(2, 2), colour::GREEN);
+        // Entirely outside, empty and wholly negative rects change nothing.
+        let before = b.pixels.clone();
+        fill(&mut b.pixels, b.pitch, Rect::new(4, 0, 2, 2), colour::BLACK);
+        fill(&mut b.pixels, b.pitch, Rect::new(0, 4, 2, 2), colour::BLACK);
+        fill(&mut b.pixels, b.pitch, Rect::new(0, 0, 0, 3), colour::BLACK);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(-5, 0, 3, 3),
+            colour::BLACK,
+        );
+        assert_eq!(b.pixels, before);
+    }
+
+    #[test]
+    fn fill_odd_sizes() {
+        for (w, h) in [(1, 1), (3, 5), (7, 3), (5, 1), (1, 7), (13, 9)] {
+            for pad in [0, 1, 5] {
+                let mut b = Buf::new(w, h, pad);
+                fill(
+                    &mut b.pixels,
+                    b.pitch,
+                    Rect::new(0, 0, b.w as u32, b.h as u32),
+                    colour::YELLOW,
+                );
+                assert_eq!(b.corners_centre(), [colour::YELLOW; 5], "{w}x{h}+{pad}");
+                assert!(b.padding_untouched(), "{w}x{h}+{pad}");
+            }
+        }
+    }
+
+    #[test]
+    fn border_colours_edges_and_leaves_centre() {
+        let mut b = Buf::new(9, 7, 2);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::BLUE,
+        );
+        border(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            2,
+            colour::WHITE,
+        );
+        let [tl, tr, bl, br, centre] = b.corners_centre();
+        assert_eq!([tl, tr, bl, br], [colour::WHITE; 4]);
+        assert_eq!(centre, colour::BLUE);
+        for (x, y, c) in [
+            (1, 3, colour::WHITE),
+            (2, 3, colour::BLUE),
+            (7, 3, colour::WHITE),
+            (6, 3, colour::BLUE),
+            (4, 1, colour::WHITE),
+            (4, 2, colour::BLUE),
+            (4, 5, colour::WHITE),
+            (4, 4, colour::BLUE),
+        ] {
+            assert_eq!(b.at(x, y), c, "{x},{y}");
+        }
+        assert!(b.padding_untouched());
+    }
+
+    #[test]
+    fn border_thickness_is_limited_to_half_the_size() {
+        // 5x3 with a huge thickness: t = min(5/2, 3/2) = 1.
+        let mut b = Buf::new(5, 3, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::BLACK,
+        );
+        border(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            50,
+            colour::RED,
+        );
+        assert_eq!(b.at(0, 0), colour::RED);
+        assert_eq!(b.at(4, 2), colour::RED);
+        assert_eq!(b.at(2, 1), colour::BLACK);
+        assert_eq!(b.at(1, 1), colour::BLACK);
+    }
+
+    #[test]
+    fn border_offset_rect_and_zero_thickness() {
+        let mut b = Buf::new(8, 8, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::BLACK,
+        );
+        border(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(2, 2, 4, 4),
+            1,
+            colour::GREEN,
+        );
+        assert_eq!(b.at(2, 2), colour::GREEN);
+        assert_eq!(b.at(5, 5), colour::GREEN);
+        assert_eq!(b.at(3, 3), colour::BLACK);
+        assert_eq!(b.at(1, 1), colour::BLACK);
+        assert_eq!(b.at(6, 6), colour::BLACK);
+        let before = b.pixels.clone();
+        border(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(2, 2, 4, 4),
+            0,
+            colour::WHITE,
+        );
+        assert_eq!(b.pixels, before);
+    }
+
+    #[test]
+    fn checker_alternates_cells_starting_with_a() {
+        let mut b = Buf::new(8, 8, 3);
+        checker(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            2,
+            colour::WHITE,
+            colour::BLACK,
+        );
+        assert_eq!(
+            [b.at(0, 0), b.at(7, 0), b.at(0, 7), b.at(7, 7)],
+            [colour::WHITE, colour::BLACK, colour::BLACK, colour::WHITE]
+        );
+        assert_eq!(b.at(1, 1), colour::WHITE);
+        assert_eq!(b.at(2, 0), colour::BLACK);
+        assert_eq!(b.at(0, 2), colour::BLACK);
+        assert_eq!(b.at(2, 2), colour::WHITE);
+        assert!(b.padding_untouched());
+    }
+
+    #[test]
+    fn checker_odd_size_partial_cells() {
+        let mut b = Buf::new(5, 3, 1);
+        checker(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            2,
+            colour::RED,
+            colour::GREEN,
+        );
+        let row0: Vec<u32> = (0..5).map(|x| b.at(x, 0)).collect();
+        assert_eq!(
+            row0,
+            [
+                colour::RED,
+                colour::RED,
+                colour::GREEN,
+                colour::GREEN,
+                colour::RED
+            ]
+        );
+        let row2: Vec<u32> = (0..5).map(|x| b.at(x, 2)).collect();
+        assert_eq!(
+            row2,
+            [
+                colour::GREEN,
+                colour::GREEN,
+                colour::RED,
+                colour::RED,
+                colour::GREEN
+            ]
+        );
+        assert_eq!(b.at(4, 1), colour::RED);
+        assert!(b.padding_untouched());
+    }
+
+    #[test]
+    fn checker_zero_cell_acts_as_one_pixel_cells() {
+        let mut b = Buf::new(3, 3, 0);
+        checker(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            0,
+            colour::WHITE,
+            colour::BLACK,
+        );
+        assert_eq!(b.at(0, 0), colour::WHITE);
+        assert_eq!(b.at(1, 0), colour::BLACK);
+        assert_eq!(b.at(0, 1), colour::BLACK);
+        assert_eq!(b.at(1, 1), colour::WHITE);
+        assert_eq!(b.at(2, 2), colour::WHITE);
+    }
+
+    #[test]
+    fn checker_in_offset_rect_stays_inside() {
+        let mut b = Buf::new(8, 8, 0);
+        fill(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(0, 0, b.w as u32, b.h as u32),
+            colour::GREY,
+        );
+        checker(
+            &mut b.pixels,
+            b.pitch,
+            Rect::new(2, 2, 4, 4),
+            2,
+            colour::WHITE,
+            colour::BLACK,
+        );
+        assert_eq!(b.at(2, 2), colour::WHITE);
+        assert_eq!(b.at(4, 2), colour::BLACK);
+        assert_eq!(b.at(5, 5), colour::WHITE);
+        assert_eq!(b.at(1, 1), colour::GREY);
+        assert_eq!(b.at(6, 6), colour::GREY);
+    }
+
+    #[test]
+    fn checksum_ignores_padding_and_sees_pixels() {
+        let mut a = Buf::new(5, 3, 0);
+        let mut p = Buf::new(5, 3, 4);
+        for b in [&mut a, &mut p] {
+            fill(
+                &mut b.pixels,
+                b.pitch,
+                Rect::new(0, 0, b.w as u32, b.h as u32),
+                colour::RED,
+            );
+            border(
+                &mut b.pixels,
+                b.pitch,
+                Rect::new(0, 0, b.w as u32, b.h as u32),
+                1,
+                colour::WHITE,
+            );
+        }
+        assert_eq!(
+            checksum(&a.pixels, a.pitch, 5, 3),
+            checksum(&p.pixels, p.pitch, 5, 3)
+        );
+        let base = checksum(&p.pixels, p.pitch, 5, 3);
+        p.pixels[5 * 4] ^= 0xFF;
+        assert_eq!(checksum(&p.pixels, p.pitch, 5, 3), base);
+        p.pixels[0] ^= 0x01;
+        assert_ne!(checksum(&p.pixels, p.pitch, 5, 3), base);
+    }
+
+    #[test]
+    fn checksum_empty_is_fnv_offset_basis() {
+        assert_eq!(checksum(&[], 0, 0, 0), 0xcbf2_9ce4_8422_2325);
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for _ in 0..4 {
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        assert_eq!(checksum(&[0, 0, 0, 0], 4, 1, 1), h);
+    }
+
+    #[test]
+    fn apply_with_stride_and_empty_ops() {
+        let mut b = Buf::new(5, 5, 3);
+        let before = b.pixels.clone();
+        apply(&mut b.pixels, b.pitch, &[]);
+        assert_eq!(b.pixels, before);
+        let full = Rect::new(0, 0, b.w as u32, b.h as u32);
+        apply(
+            &mut b.pixels,
+            b.pitch,
+            &[
+                Op::Fill {
+                    rect: full,
+                    colour: colour::BLUE,
+                },
+                Op::Checker {
+                    rect: Rect::new(1, 1, 3, 3),
+                    cell: 1,
+                    a: colour::YELLOW,
+                    b: colour::RED,
+                },
+            ],
+        );
+        assert_eq!(b.at(0, 0), colour::BLUE);
+        assert_eq!(b.at(1, 1), colour::YELLOW);
+        assert_eq!(b.at(2, 1), colour::RED);
+        assert_eq!(b.at(4, 4), colour::BLUE);
+        assert!(b.padding_untouched());
+    }
 }
