@@ -25,6 +25,7 @@ RE_TIMELINE = re.compile(
     r"^(?:#\s*)?(?:host[ -]?time|date|time)\s*[:=]?\s*(?P<ts>" + ISO + r")\s*$",
     re.I)
 RE_SCENARIO = re.compile(r"^SCENARIO\s+([\w-]+)\s+(PASS|FAIL|BLOCKED|NOT-RUN)\s*$")
+RE_TRACE = re.compile(r"^trace:\s.*$")
 RE_REASON = re.compile(r"^(?:BLOCKED|failed):\s*(?P<r>.+)$")
 
 FILE_EXT = {"log", "txt", "json", "png", "md", "sh", "py", "rs", "toml", "c",
@@ -61,6 +62,7 @@ def parse_log(path, rows):
     cur_ts = None
     scen = {}      # name -> reasons seen under its SCENARIO block
     block = None
+    traces = {}    # SCENARIO name -> `trace:` lines, verbatim
     hostkv = {}    # SCENARIO name -> host_start/end/seconds from result.txt
     found = []
     with open(path, errors="replace") as fh:
@@ -79,6 +81,9 @@ def parse_log(path, rows):
             if m and block:
                 hostkv.setdefault(block, {})[m.group(1)] = m.group(2)
                 continue
+            if block and RE_TRACE.match(line):
+                traces.setdefault(block, []).append(line.rstrip())
+                continue
             m = RE_REASON.match(line)
             if m and block:
                 scen[block].append(m.group("r"))
@@ -93,6 +98,7 @@ def parse_log(path, rows):
                     "hsec": m.group("hsec")}))
     for row, r in found:
         r["reasons"] = scen.get(r["name"], [])
+        r["traces"] = traces.get(r["name"], [])
         kv = hostkv.get(r["name"], {})
         r["hs"] = r["hs"] or kv.get("start")
         r["he"] = r["he"] or kv.get("end")
@@ -136,6 +142,7 @@ def render(board, rows, pics, disclaimer):
                 parts.append("host_start=%s host_end=%s host_seconds=%s"
                              % (r["hs"], r["he"], r["hsec"]))
             parts += r["reasons"]
+            parts += r.get("traces", [])
             detail = "; ".join(sanitize(p) for p in parts)
         if row in pics:
             detail += "; " + "; ".join(sanitize(p) for p in pics[row])

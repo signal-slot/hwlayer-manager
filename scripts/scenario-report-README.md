@@ -21,6 +21,12 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   `A1 startup PASS host_start=... host_end=... host_seconds=9`. The report
   accepts both forms, shows them in Detail, and uses `host_start` as the
   row's Host time unless a prefix or `host time:` line gives one.
+- **Trace lines.** The `trace:` evidence lines of a row's `result.txt`
+  (`trace: commit=3 latched=3 ...`, or `trace: none (blocked)`) are copied
+  verbatim into that row's Detail, after the host-time fields and the
+  `failed:` / `BLOCKED:` reasons, in log order. Rows without such lines get
+  nothing added. Only lines starting `trace: ` count; `trace failure:` lines
+  are not read yet.
 - **Host time otherwise.** If the log has no such fields, the caller supplies it,
   either as a prefix (`2026-11-28T10:05:00Z A3 stop-restart PASS`) or as a
   line `host time: 2026-11-28T10:00:00Z` that covers the rows after it. The
