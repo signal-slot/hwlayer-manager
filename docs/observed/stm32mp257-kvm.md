@@ -225,10 +225,12 @@ as in every earlier session:
 HTTP 404 dialing http://<kvm relay>/p2p/v1/<id>/<id>/kvm/<id>/mcp
 ```
 
-A tool search found no screenshot tool registered. A second, unauthenticated
-read-only probe of the KVM web interface from the host was refused by the
-worker permission layer and was not made, so no HTTP status other than the
-relay 404 was seen. No screenshot was taken, no picture was saved, and
+A tool search found no screenshot tool registered. Second path: one
+unauthenticated read-only probe of the KVM web interface from the host (first
+attempt refused by the permission layer, then allowed and run): the front
+page answered HTTP 200 and the MJPEG stream endpoint answered HTTP 401, as in
+the third and fourth rehearsals. The KVM is up, but a frame needs the
+credential, which is not on this host and was not requested. No screenshot was taken, no picture was saved, and
 `scripts/camera-check.py` was not run on a frame. Host self-test only:
 `python3 scripts/camera-check.py --self-test` printed `31 checks` and `PASS`.
 
