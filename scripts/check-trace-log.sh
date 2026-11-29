@@ -4,6 +4,7 @@
 # comment). Usage: sh scripts/check-trace-log.sh <log>...
 # Output per log: 'ok' or 'fail <file>:<line>: <reason>'; warnings go to
 # stderr. Exit 0 all pass, 1 any failure, 2 usage error.
+# Every CETRACE line's ev= must be a type of section 3.4.
 # Only the shape is checked, as the doc does; no date is validated as real.
 
 [ $# -ge 1 ] || { echo "usage: check-trace-log.sh <log>..." >&2; exit 2; }
@@ -16,11 +17,19 @@ rc=0
 for f in "$@"; do
     out=$(awk -v F="$f" '
     function fail(n, why) { if (!bad) { printf "fail %s:%d: %s\n", F, n, why; bad = 1 } }
+    BEGIN {
+        # Event types of docs/trace-format.md section 3.4.
+        n = split("hdr check validate commit latched released dropped latch_timeout device_lost caps_changed", names, " ")
+        for (i = 1; i <= n; i++) known[names[i]] = 1
+    }
     { sub(/\r$/, "") }
     /^CETRACE( |$)/ {
         v = ""
         if (match($0, /^CETRACE v=[^ ]*/)) v = substr($0, 11, RLENGTH - 10)
         if (v != "1") fail(NR, "unsupported or missing version \"" v "\" (supported: v=1)")
+        ev = ""
+        if (substr($3, 1, 3) == "ev=") ev = substr($3, 4)
+        if (!(ev in known)) fail(NR, "unknown event type \"" ev "\" (docs/trace-format.md 3.4)")
         ncet++
         next
     }
