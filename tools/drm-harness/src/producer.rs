@@ -464,8 +464,96 @@ pub fn recv(socket: BorrowedFd<'_>) -> io::Result<Option<(Message, Vec<OwnedFd>)
 struct Owned {
     dumb: DumbBuffer,
     size: Size,
-    /// Lent to the harness: may be on screen, must not be drawn.
-    lent: bool,
+}
+
+/// Why a [`Lending`] request is refused.
+#[derive(Debug, PartialEq, Eq)]
+enum LendError {
+    Unknown,
+    /// Drawing into a buffer that is lent to the harness.
+    Lent,
+    /// Releasing a buffer that is not lent.
+    NotLent,
+}
+
+/// The producer's pure lend/release bookkeeping: a buffer is lent from
+/// allocation or draw until the harness reports a release.
+#[derive(Default)]
+struct Lending {
+    lent: HashMap<u32, bool>,
+}
+
+impl Lending {
+    /// A new buffer starts lent. False if `buffer` exists.
+    fn add(&mut self, buffer: u32) -> bool {
+        self.lent.insert(buffer, true).is_none()
+    }
+
+    /// Whether `buffer` may be drawn now.
+    fn check_drawable(&self, buffer: u32) -> Result<(), LendError> {
+        match self.lent.get(&buffer) {
+            None => Err(LendError::Unknown),
+            Some(true) => Err(LendError::Lent),
+            Some(false) => Ok(()),
+        }
+    }
+
+    /// A draw was done: the buffer is lent again.
+    fn lend(&mut self, buffer: u32) {
+        self.lent.insert(buffer, true);
+    }
+
+    fn release(&mut self, buffer: u32) -> Result<(), LendError> {
+        match self.lent.get_mut(&buffer) {
+            None => Err(LendError::Unknown),
+            Some(lent) if !*lent => Err(LendError::NotLent),
+            Some(lent) => {
+                *lent = false;
+                Ok(())
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn lent_count(&self) -> usize {
+        self.lent.values().filter(|l| **l).count()
+    }
+}
+
+/// The harness side's pure bookkeeping of lent buffers (see [`Producers`]).
+#[derive(Default)]
+struct Ledger {
+    lent: HashSet<BufferId>,
+    releases_sent: u32,
+    returned_unshown: u32,
+}
+
+impl Ledger {
+    /// A buffer was supplied (allocated and drawn): it is lent.
+    fn supplied(&mut self, buffer: BufferId) {
+        self.lent.insert(buffer);
+    }
+
+    /// Whether a draw must first hand the buffer back (never shown).
+    fn needs_return(&self, buffer: BufferId) -> bool {
+        self.lent.contains(&buffer)
+    }
+
+    /// The producer acknowledged a release.
+    fn released(&mut self, buffer: BufferId) {
+        self.lent.remove(&buffer);
+        self.releases_sent += 1;
+    }
+
+    /// A never-shown buffer was handed back before a redraw.
+    fn returned(&mut self) {
+        self.returned_unshown += 1;
+    }
+
+    /// A draw was done: lent again.
+    fn drawn(&mut self, buffer: BufferId) {
+        self.lent.insert(buffer);
+    }
 }
 
 /// What a producer counts.
@@ -481,6 +569,7 @@ struct Counters {
 struct Producer {
     card: Card,
     buffers: HashMap<u32, Owned>,
+    lending: Lending,
     counters: Counters,
 }
 
@@ -518,14 +607,8 @@ impl Producer {
                 return Err(error);
             }
         };
-        self.buffers.insert(
-            buffer,
-            Owned {
-                dumb,
-                size,
-                lent: true,
-            },
-        );
+        self.buffers.insert(buffer, Owned { dumb, size });
+        self.lending.add(buffer);
         self.counters.allocs += 1;
         Ok((
             Message::Buffer {
@@ -541,22 +624,26 @@ impl Producer {
     }
 
     fn draw(&mut self, buffer: u32, ops: &[Op]) -> io::Result<Message> {
+        match self.lending.check_drawable(buffer) {
+            Ok(()) => {}
+            Err(LendError::Lent) => {
+                self.counters.refused += 1;
+                return Err(bad(format!(
+                    "buffer {buffer} is lent to the harness: no release seen, not drawing"
+                )));
+            }
+            Err(_) => return Err(bad(format!("no buffer {buffer}"))),
+        }
         let owned = self
             .buffers
             .get_mut(&buffer)
             .ok_or_else(|| bad(format!("no buffer {buffer}")))?;
-        if owned.lent {
-            self.counters.refused += 1;
-            return Err(bad(format!(
-                "buffer {buffer} is lent to the harness: no release seen, not drawing"
-            )));
-        }
         let start = Instant::now();
         let pitch = owned.dumb.pitch() as usize;
         let mut map = self.card.map_dumb_buffer(&mut owned.dumb)?;
         draw::apply(map.as_mut(), pitch, ops);
         drop(map);
-        owned.lent = true;
+        self.lending.lend(buffer);
         self.counters.draws += 1;
         Ok(Message::Drawn {
             buffer,
@@ -565,15 +652,14 @@ impl Producer {
     }
 
     fn released(&mut self, buffer: u32) -> io::Result<Message> {
-        let owned = self
-            .buffers
-            .get_mut(&buffer)
-            .ok_or_else(|| bad(format!("no buffer {buffer}")))?;
-        if !owned.lent {
-            self.counters.refused += 1;
-            return Err(bad(format!("buffer {buffer} released twice")));
+        match self.lending.release(buffer) {
+            Ok(()) => {}
+            Err(LendError::NotLent) => {
+                self.counters.refused += 1;
+                return Err(bad(format!("buffer {buffer} released twice")));
+            }
+            Err(_) => return Err(bad(format!("no buffer {buffer}"))),
         }
-        owned.lent = false;
         self.counters.releases += 1;
         Ok(Message::Ack { buffer })
     }
@@ -618,6 +704,7 @@ pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
     let mut producer = Producer {
         card,
         buffers: HashMap::new(),
+        lending: Lending::default(),
         counters: Counters::default(),
     };
     loop {
@@ -704,12 +791,9 @@ pub struct Producers {
     device: PathBuf,
     processes: Vec<Process>,
     owner: HashMap<BufferId, usize>,
-    /// Buffers the producers consider lent to the harness.
-    lent: HashSet<BufferId>,
-    /// Release notices sent.
-    releases_sent: u32,
-    /// Of those, buffers handed back because they were never shown.
-    returned_unshown: u32,
+    /// Buffers the producers consider lent, and the release counts
+    /// (notices sent; of those, buffers handed back never shown).
+    ledger: Ledger,
 }
 
 impl Producers {
@@ -719,9 +803,7 @@ impl Producers {
             device,
             processes: Vec::new(),
             owner: HashMap::new(),
-            lent: HashSet::new(),
-            releases_sent: 0,
-            returned_unshown: 0,
+            ledger: Ledger::default(),
         }
     }
 
@@ -820,7 +902,7 @@ impl Producers {
                 pitch,
             } if b == buffer.0 && fds.len() == 1 => {
                 self.owner.insert(buffer, layer);
-                self.lent.insert(buffer);
+                self.ledger.supplied(buffer);
                 let info = BufferInfo {
                     size,
                     format: PixelFormat(format),
@@ -855,9 +937,9 @@ impl Producers {
     /// handed back to the producer first, since the display never read it.
     pub fn draw(&mut self, buffer: BufferId, ops: &[Op]) -> Result<u32, String> {
         let index = self.index_of(buffer)?;
-        if self.lent.contains(&buffer) {
+        if self.ledger.needs_return(buffer) {
             self.released(buffer)?;
-            self.returned_unshown += 1;
+            self.ledger.returned();
         }
         let drawn = match self.ask(
             index,
@@ -869,7 +951,7 @@ impl Producers {
             (Message::Drawn { buffer: b, draw_us }, _) if b == buffer.0 => draw_us,
             (other, _) => return Err(format!("unexpected reply to draw: {other:?}")),
         };
-        self.lent.insert(buffer);
+        self.ledger.drawn(buffer);
         Ok(drawn)
     }
 
@@ -878,8 +960,7 @@ impl Producers {
         let index = self.index_of(buffer)?;
         match self.ask(index, &Message::Released { buffer: buffer.0 })? {
             (Message::Ack { buffer: b }, _) if b == buffer.0 => {
-                self.lent.remove(&buffer);
-                self.releases_sent += 1;
+                self.ledger.released(buffer);
                 Ok(())
             }
             (other, _) => Err(format!("unexpected reply to release: {other:?}")),
@@ -943,8 +1024,8 @@ impl Producers {
             record.emit();
         }
         Record::new("producers")
-            .field("releases_passed_on", self.releases_sent)
-            .field("returned_unshown", self.returned_unshown)
+            .field("releases_passed_on", self.ledger.releases_sent)
+            .field("returned_unshown", self.ledger.returned_unshown)
             .field("problems", problems)
             .emit();
         PROBLEMS.fetch_add(problems, Ordering::Relaxed);
@@ -1116,5 +1197,84 @@ mod tests {
         assert_eq!(fds.len(), 1);
         drop(producer);
         assert!(recv(harness.as_fd()).unwrap().is_none());
+    }
+
+    #[test]
+    fn producer_side_never_releases_twice_or_draws_lent() {
+        let mut l = Lending::default();
+        assert!(l.add(1));
+        assert!(!l.add(1));
+        assert_eq!(l.check_drawable(1), Err(LendError::Lent));
+        assert_eq!(l.release(1), Ok(()));
+        assert_eq!(l.release(1), Err(LendError::NotLent));
+        assert_eq!(l.release(9), Err(LendError::Unknown));
+        assert_eq!(l.check_drawable(9), Err(LendError::Unknown));
+        assert_eq!(l.check_drawable(1), Ok(()));
+        l.lend(1);
+        assert_eq!(l.lent_count(), 1);
+    }
+
+    /// Commits, a stop, a revoke and a device loss: every lend event
+    /// (supply or draw) is a release or still lent; none is released twice.
+    #[test]
+    fn lends_equal_releases_plus_still_lent() {
+        let mut p = Lending::default();
+        let mut h = Ledger::default();
+        let mut lends = 0u32;
+        let ids: Vec<u32> = (0..4).collect();
+        for &b in &ids {
+            assert!(p.add(b));
+            h.supplied(BufferId(b));
+            lends += 1;
+        }
+        let mut sent = 0;
+        let mut release = |p: &mut Lending, h: &mut Ledger, b: u32| {
+            if p.release(b).is_ok() {
+                h.released(BufferId(b));
+                sent += 1;
+            }
+        };
+        // N commits: the engine releases the buffers it replaced.
+        release(&mut p, &mut h, 0);
+        release(&mut p, &mut h, 1);
+        // A duplicate release (as after a revoke) is refused, not counted.
+        release(&mut p, &mut h, 1);
+        // Redraw a released buffer, and one that was never shown.
+        assert_eq!(p.check_drawable(0), Ok(()));
+        p.lend(0);
+        h.drawn(BufferId(0));
+        lends += 1;
+        assert!(h.needs_return(BufferId(2)));
+        release(&mut p, &mut h, 2);
+        h.returned();
+        p.lend(2);
+        h.drawn(BufferId(2));
+        lends += 1;
+        // Stop / revoke / device loss release the rest once each.
+        for &b in &ids {
+            release(&mut p, &mut h, b);
+        }
+        let h_lent = h.lent.len() as u32;
+        assert_eq!(h.releases_sent, sent);
+        assert_eq!(lends, h.releases_sent + h_lent);
+        assert_eq!(h_lent as usize, p.lent_count());
+        assert_eq!(h_lent, 0);
+        assert_eq!(h.returned_unshown, 1);
+    }
+
+    /// A device loss that releases nothing leaves the buffers reported as
+    /// lent, so released + still-lent still equals the lends.
+    #[test]
+    fn unreleased_buffers_stay_counted() {
+        let mut p = Lending::default();
+        let mut h = Ledger::default();
+        for b in 0..3 {
+            p.add(b);
+            h.supplied(BufferId(b));
+        }
+        p.release(0).unwrap();
+        h.released(BufferId(0));
+        assert_eq!(3, h.releases_sent + h.lent.len() as u32);
+        assert_eq!(p.lent_count(), h.lent.len());
     }
 }
