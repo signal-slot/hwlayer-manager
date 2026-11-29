@@ -19,10 +19,16 @@ its own tree before relying on a detail.
 - https://github.com/torvalds/linux/blob/v6.12/fs/proc/array.c (`do_task_stat`)
 - https://github.com/torvalds/linux/blob/v6.12/fs/proc/task_mmu.c (`task_mem`, `task_statm`, smaps code)
 - https://github.com/torvalds/linux/blob/v6.12/kernel/sched/cputime.c (`task_cputime_adjusted`, `cputime_adjust`)
-- proc(5) (man7.org): **not read yet**. The field numbering below (14 utime,
-  15 stime, 24 rss) is taken from the position of the `seq_put_*` calls in
-  `do_task_stat`, which is **inferred**; the man page wording on units and
-  on inaccurate values still needs reading.
+- proc(5) is an index on man7.org (man-pages 6.19); the fields are on
+  https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html and
+  https://man7.org/linux/man-pages/man5/proc_pid_status.5.html.
+  **read from source:** utime (14) and stime (15) are "measured in clock
+  ticks (divide by sysconf(_SC_CLK_TCK))" and utime includes guest time;
+  rss (24) is in pages and "inaccurate; see /proc/pid/statm"; VmRSS is "the
+  sum of RssAnon, RssFile, and RssShmem" and also "inaccurate"; RssShmem
+  covers SysV shm, tmpfs mappings and shared anonymous mappings. The man page
+  never says USER_HZ. The statm page, which explains "inaccurate", was **not
+  read yet**.
 
 Fetch note: raw.githubusercontent.com answered 429 for `array.c` and
 `task_mmu.c`, so they were read via the github.com blob view (`task_mmu.c`
@@ -129,4 +135,4 @@ The sampler is `scripts/proc-sample.sh`; this page does not depend on it.
 ## Open
 
 Tick versus vtime accounting per board, the RSS class of the scene's
-buffers, `get_mm_rss`, `smaps_rollup` and the proc(5) wording: not read yet.
+buffers, `get_mm_rss`, `smaps_rollup` and proc_pid_statm(5): not read yet.
