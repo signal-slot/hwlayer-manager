@@ -427,7 +427,33 @@ From `twoplane /dev/dri/card0 --frames 0 --unsupported`, 2026-11-27 (the re-run 
 
 ## NXP i.MX8M Plus (LCDIFv3)
 
-Desk study only (SoW §5.3, "a contrasting design"). **No board run was made, so there is no observed subsection and no observed row.** Every row is `read from source` or `inferred`, and each points at `docs/imx8mp-lcdif-source.md`, which has the file and line references and the trees read (mainline Linux at `f4585067150b`; NXP `linux-imx` `lf-6.6.52-2.2.2`, of which only `lcdifv3-plane.c` was read, so vendor CRTC, DT and GPU code are unread). Nothing here is a measured or timing claim.
+SoW §5.3, "a contrasting design". This is §5.3 work, outside M1-M3, and it claims no milestone. The first board results (Atmark Armadillo-X2, 2026-11-28) are in the subsection "i.MX8M Plus, observed" below; they take precedence over the source rows where they overlap. The two source subsections stay desk study: every row in them is `read from source` or `inferred`, and each points at `docs/imx8mp-lcdif-source.md`, which has the file and line references and the trees read (mainline Linux at `f4585067150b`; NXP `linux-imx` `lf-6.6.52-2.2.2`, of which only `lcdifv3-plane.c` was read, so vendor CRTC, DT and GPU code are unread). Nothing here is a measured or timing claim.
+
+### i.MX8M Plus, observed
+
+Atmark Armadillo-X2, read and swept over ssh on 2026-11-28. Record: [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md); raw dumps in [`docs/observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/). SoW §5.3 work, outside M1-M3; **no milestone is claimed**. Only results dated 2026-11-28 in the board note appear here.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| Board, kernel | Atmark-Techno Armadillo-X2 (i.MX8M Plus rev 1.1), kernel `6.12.105-0-at`, Armadillo Base OS 3.24-at.3 ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Driver | `imx-drm` 1.0.0, CRTCs from `imx-lcdifv3` / `imx-lcdifv3-crtc`. The note reads this as Atmark's vendor kernel with NXP's display stack, not mainline `imx-lcdif` (that reading is inferred there) ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Planes | One primary plane per CRTC (two CRTCs, two planes). No overlay, no cursor ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| zpos | Present, immutable, range `0..=0`, value 0 ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Formats | Seven: XR24 AR24 RG16 XB24 AB24 AR15 XR15. No `IN_FORMATS` property and `DRM_CAP_ADDFB2_MODIFIERS` = 0, so no modifier is listed ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Plane alpha, blend | No `alpha` and no `pixel blend mode` property: plane alpha false ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Scaling | None: a scaled primary is refused by `TEST_ONLY` with `ERANGE` ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Primary position, size | Accepted only full-screen at (0,0) ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+
+Not measured, pending later board sessions (the board note has no result for any of these):
+
+| Item | Status | Basis |
+| --- | --- | --- |
+| Framebuffer pitch change, committed with and without `ALLOW_MODESET` | not measured | pending |
+| `TEST_ONLY` of RG16, XB24, AB24, AR15 and XR15 without the modifier flag (only XR24 and AR24 were tried that way) | not measured | pending |
+| Whether AR24 / AB24 alpha changes the KVM picture | not measured | pending |
+| SoW §10 scenarios A1-A6 on this single-plane target | not measured | pending |
+
+The source rows below were written before the board run. They agree with the observed rows on one primary, no overlay, no scaling, immutable zpos 0 and no alpha property. The mainline format row (no alpha-channel format) does not describe this kernel, which lists AR24, AB24 and AR15 as the vendor plane file does.
 
 ### i.MX8M Plus, read from source
 
