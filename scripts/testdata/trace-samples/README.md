@@ -44,6 +44,8 @@ makes an earlier plan `StalePlan` (`engine.rs:296-300`, `:528-532`) and the
 | `revoke.log` | revoke (A4) | 3 | 2 | 3 | 1 | accept | 1 release by latch + 2 `sub=-` by loss; one `dropped reason=device_lost`; one refused commit. |
 | `modeset.log` | modeset (A5) | 2 | 2 | 1 | 0 | accept | `caps_changed` then a `stale_plan` refusal then re-validate; the stale commit is not counted. The exact sequence a real modeset emits is **inferred**. |
 | `recovery.log` | recovery (A6) | 3 | 2 | 1 | 1 | accept | two runs; a second `hdr` (`seq=0`) starts run 2, so state (pending, on-screen, `seq`) restarts. Per run: run 1 = 2/1/1/1, run 2 = 1/1/0/0. Treating `hdr` as a run boundary is **inferred**. |
+| `replaced.log` | move (replaced) | 2 | 1 | 1 | 1 | accept | sub 1 is replaced before latch: `dropped reason=replaced`, then its unused buffer is released, both before the replacing `commit` (`trace-format.md` §6, **read from source**: `presentation.rs:389-395`). No board scenario produces `replaced` today (**read from source**, item sample-variant-gaps). |
+| `latch-timeout.log` | move (latch timeout) | 2 | 2 | 1 | 0 | accept | `latch_timeout` for sub 2, which stays pending and latches later; it is not a drop (`trace-format.md` §7). No board scenario fires it yet. The exact timing is **inferred**. |
 | `bad-released-exceeds-commits.log` | - | 2 | 2 | 3 | 0 | reject | breaks R1: 1-layer frames, 3 releases > 2 commits. |
 | `bad-missing-latch.log` | - | 2 | 1 | 1 | 0 | reject | breaks R2: sub 1 neither latched nor dropped, yet released. |
 | `bad-unknown-event.log` | - | 1 | 1 | 0 | 0 | reject | breaks R3 (`ev=frobnicate`); counts are those if the line were skipped. |
@@ -55,4 +57,8 @@ the line for R3-R5), not count around the bad line; the "if skipped" counts
 are only for a test that checks the parser did not silently do so.
 
 Not covered (listed for the parser's tests, no sample): a `seq` gap
-(`trace-format.md` §3.3), `latch_timeout` (`trace.rs:93`), `cyc32` wrap.
+(`trace-format.md` §3.3), `cyc32` wrap.
+
+`caps_changed` appears only in `modeset.log`. A board run cannot produce it
+or `dropped reason=replaced` (both need a change in held crates), so do not
+expect either in a board log; `latch_timeout` is likewise unproduced on boards.

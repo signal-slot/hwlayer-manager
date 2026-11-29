@@ -1,0 +1,13 @@
+# SYNTHETIC - hand-written sample, NOT a measurement. Never quote as board evidence.
+# latch_timeout (a missed flip event): sub 2 stays pending after the timeout and still latches later;
+# a latch_timeout is not a drop and not a latch (docs/trace-format.md section 7).
+# Counts: commit=2 latched=2 released=1 dropped=0. ACCEPT.
+harness version=0.1.0 scenario=move args="--source master --seconds 60 --trace move"
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=same build="sample" board="sample"
+CETRACE v=1 ev=commit seq=1 t=1000300000 at=0 out=0 result=ok sub=1
+CETRACE v=1 ev=latched seq=2 t=1016900000 at=0 out=0 sub=1
+CETRACE v=1 ev=commit seq=3 t=1017000000 at=0 out=0 result=ok sub=2
+CETRACE v=1 ev=latch_timeout seq=4 t=1117000000 at=0 out=0 sub=2
+CETRACE v=1 ev=latched seq=5 t=1120000000 at=0 out=0 sub=2
+CETRACE v=1 ev=released seq=6 t=1120000000 at=0 buf=1 sub=1
+VERDICT move PASS
