@@ -3,8 +3,7 @@
 Written 2026-11-29 (host UTC) as input to the owner decision named on the
 roadmap. It is a finding only: no code was changed, `MAX_PLANES` stays 16.
 `MAX_FORMATS` is covered by a separate brief
-(`docs/format-modifier-set-option.md`, written by another
-item and not yet merged when this was written) and is not discussed here beyond where it shares a cost.
+([`format-modifier-set-option.md`](format-modifier-set-option.md)) and is not discussed here beyond where it shares a cost.
 
 Tags: **observed** (with the date and host UTC), **read from source** (file in
 this repository at the commit below), **inferred** (arithmetic or reasoning,
@@ -23,6 +22,8 @@ not seen). Repository commit read: `2fd1e59db23cd90fd92e6b154fb504b9e63278b0`.
 | The engine holds two copies of the capabilities: the core `Capabilities` and the FFI `ce_capabilities` mirror | read from source | `crates/composition-ffi/src/lib.rs:347` |
 | The DRM backend cuts to `MAX_PLANES` in `keep_planes`: reachable planes first, then primaries, cursors, overlays, truncate, then re-sort | read from source | `crates/composition-drm/src/lib.rs:1407-1433` |
 | Several host tests pin the cut (16 kept, cursor last, overlays `MAX_PLANES - 2`) on the recorded BCM2711 and BCM2712 reach | read from source | `crates/composition-drm/tests/reach_cut_vc4.rs`, `plane_select.rs`, `generic_vc4.rs` |
+
+The plane count times format count cost named in the second row is worked through per `MAX_FORMATS` value in section 4 of the [MAX_FORMATS brief](format-modifier-set-option.md#4-option-2-raise-the-cap).
 
 ### Measured size of the engine against MAX_PLANES
 
