@@ -194,6 +194,7 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/m2-status.md`](docs/m2-status.md): M2 status, one row per proposed item.
 - [`docs/imx95-m2-blocker-report.md`](docs/imx95-m2-blocker-report.md): blocker report for Zephyr display ownership on the M7 (draft).
 - [`docs/imx95-m7-dpu-formats.md`](docs/imx95-m7-dpu-formats.md): Zephyr DPU driver formats and layer limits against the engine planner model.
+- [`docs/imx95-dpu-fetch-formats.md`](docs/imx95-dpu-fetch-formats.md): which DPU fetch units feed display layers, the formats and limits of each, and the engine's formats against them (source reading only).
 - [`docs/imx95-m7-fb-cache.md`](docs/imx95-m7-fb-cache.md): cache maintenance and memory attributes for a DPU framebuffer on the M7.
 - [`docs/imx95-m7-trace-mapping.md`](docs/imx95-m7-trace-mapping.md): mapping M7 DPU events onto the trace format (M2-07).
 - [`docs/imx95-m7-bringup-dpu.md`](docs/imx95-m7-bringup-dpu.md): ordered DPU enable sequence for an M7 driver (source study).
