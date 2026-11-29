@@ -1,0 +1,20 @@
+# Versions for the 2026-11-29 Raspberry Pi 5 run.
+repo 9a719732307b4de722d3fe1275239af346da818e
+board-model Raspberry Pi 5 Model B Rev 1.1
+board-os Debian GNU/Linux 13 (trixie), Raspberry Pi OS Lite arm64
+kernel 6.18.50+rpt-rpi-2712 (package linux-image-rpi-2712 1:6.18.50-1+rpt1, build 2026-09-11)
+drm-driver vc4 0.0.0 (/dev/dri/card1)
+firmware vcgencmd version: 2025/06/13 10:39:26, version 5855b10b (release) (embedded); package raspi-firmware 1:1.20260915-1
+board-libdrm libdrm2 2.4.134-3~bpo13+1+rpt1 (installed; not used: both binaries are static)
+cmdline-video video=HDMI-A-1:1920x1080M@60
+# driver_real (tools/liftoff-crosscheck/build-liftoff-aarch64.sh, cross mode, static aarch64)
+libliftoff c4226a79b7a52f59bb51789b1eda112658609125
+libdrm 25dec5b91fe4d2638787d033a0b22b6c1dc145e0 libdrm-2.4.123
+compiler clang version 23.1.6
+linker ld.lld (LLD 23.1.6 (compatible with GNU linkers))
+sysroot arm64 libc6-dev 2.41-12+deb13u5
+sysroot arm64 linux-libc-dev 6.12.117-1
+# liftoff-crosscheck (scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml)
+liftoff-crosscheck aarch64-unknown-linux-musl, release profile, static
+# host fake-model run (host-fake-run.txt)
+host-driver tools/liftoff-crosscheck/build-liftoff.sh, libliftoff c4226a7 against the fake libdrm
