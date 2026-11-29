@@ -5,6 +5,9 @@
 # the script plus one file, and never touches the real repository.  Fake values
 # are assembled from pieces so this file itself stays clean.
 
+# Re-exec under bash when started as `sh` (dash).
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/check-no-farm-ids.sh
 mkdir -p "${TMPDIR:-$PWD/.tmp}"
@@ -124,6 +127,14 @@ cp "$script" "$repo/scripts/"
 echo "board at $ip" >"$repo/untracked.txt"
 (cd "$repo" && git init -q . && git add scripts && bash scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
 if [ $? -eq 0 ]; then echo "ok   untracked-ignored"; else echo "FAIL untracked-ignored"; fail=1; fi
+
+# Started as `sh` (dash) it must give the same result as under bash.
+(cd "$repo" && sh scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
+if [ $? -eq 0 ] && ! grep -q 'Syntax error' "$root/out"; then echo "ok   run-via-sh-clean"; else echo "FAIL run-via-sh-clean"; cat "$root/out"; fail=1; fi
+echo "board at $ip" >"$repo/bad.txt"
+(cd "$repo" && git add bad.txt && sh scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q 'bad.txt:1' "$root/out"; then echo "ok   run-via-sh-flagged"; else echo "FAIL run-via-sh-flagged"; cat "$root/out"; fail=1; fi
+(cd "$repo" && git rm -qf bad.txt)
 
 # Runs from a subdirectory of the repository.
 (cd "$repo/scripts" && bash check-no-farm-ids.sh >"$root/out" 2>&1)
