@@ -6,9 +6,11 @@ does not exist. POSIX `sh`, needs `git`, `awk`, `sed`, `grep`.
     scripts/check-doc-links.sh             # missing files only
     scripts/check-doc-links.sh --anchors   # also check #fragments
 
-It takes no file argument. It always scans every tracked `*.md` file of the
-whole repository (`git ls-files '*.md'`), and can be run from any
-subdirectory of the work tree. Untracked files are not scanned.
+It takes no file argument. It scans every tracked `*.md` file of the whole
+repository (`git ls-files '*.md'`), except the one excluded directory
+`scripts/testdata/`: its Markdown is fixture data for other scripts'
+self-tests and may link to files that deliberately do not exist. It can be
+run from any subdirectory of the work tree. Untracked files are not scanned.
 
 ## What counts as a link
 
@@ -55,6 +57,7 @@ Each problem prints one line, `file:line: missing target <target>` or
 `sh scripts/check-doc-links.test.sh` builds a throwaway git repository under
 `$TMPDIR` and checks missing inline and reference links, code and fence
 skipping, `<…>` and `%20` targets, the anchor rules (punctuation, duplicate
-headings, self links), exit 2 on a bad option, and running from a
-subdirectory. It never touches the real repository and prints
-`all tests passed` on success.
+headings, self links), exit 2 on a bad option, running from a
+subdirectory, and the `scripts/testdata/` exclusion (a broken link in a
+fixture is ignored, one next to it is reported). It never touches the real
+repository and prints `all tests passed` on success.

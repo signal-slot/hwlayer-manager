@@ -66,7 +66,12 @@ slugs() {
 
 tab=$(printf '\t')
 
-git ls-files '*.md' | while IFS= read -r f; do
+# scripts/testdata/ is not scanned: its Markdown is fixture data for other
+# scripts' self-tests and may link to files that deliberately do not exist
+# (check-board-apps-index.test.sh feeds exactly such a README to its check).
+# Same directory exclusion as scripts/check-no-farm-ids.sh and
+# scripts/check-no-board-secrets.sh.
+git ls-files '*.md' -- ':(exclude)scripts/testdata' | while IFS= read -r f; do
     [ -f "$f" ] || continue
     dir=$(dirname "$f")
     extract_links "$f" | while IFS=$tab read -r ln target; do

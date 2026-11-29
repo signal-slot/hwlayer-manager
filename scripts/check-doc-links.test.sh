@@ -105,6 +105,17 @@ echo '[x](nope.md)' > sub\ dir/c.md
 git add . >/dev/null 2>&1
 cd docs || exit 2
 check subdir-cwd 1 'sub dir/c.md:1: missing target nope.md'
+cd "$repo" || exit 2
+
+# scripts/testdata/ is the one excluded directory: a fixture Markdown that
+# links to a deliberately absent file (the shape of the check-board-apps-index
+# fixture) is not reported, while a broken link in any other file is.
+mkdir -p scripts/testdata/fake
+echo '[app_a](app_a/README.md)' > scripts/testdata/fake/README.md
+echo '[gone](missing.md)' > scripts/other.md
+git add . >/dev/null 2>&1
+check fixture-not-scanned 1 'scripts/other.md:1: missing target missing.md'
+absent fixture-dir-skipped 'scripts/testdata/fake/README.md'
 
 [ "$fail" = 0 ] && echo "all tests passed"
 exit "$fail"
