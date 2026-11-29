@@ -105,7 +105,7 @@ o=$work/run1
 out=$("$run" --bin-dir "$bins" --frames "$frames" --device /dev/dri/card1 \
 	--iterations 3 --display-unit weston --out "$o" 2>&1)
 rc=$?
-if [ $rc -eq 0 ]; then ok "run exit 0"; else bad "run exit $rc"; fi
+if [ $rc -eq 0 ]; then ok "run exit 0"; else bad "run exit $rc"; echo "$out" | sed 's/^/  | /'; fi
 has "$out" '^run: ok$' "verdict run: ok"
 has "$out" '^restore: ok$' "verdict restore: ok"
 has "$out" 'kernel=6.12.99-fake' "summary has uname"
@@ -153,14 +153,14 @@ cat > "$work/ssh-int" <<'FAKE'
 #!/bin/sh
 for last; do :; done
 case $last in
-*driver_real*) touch "$FAKE_STOPPED.seen"; kill -TERM "$PPID"; sleep 1; exit 0 ;;
+*'./driver_real '*) touch "$FAKE_STOPPED.seen"; kill -TERM "$PPID"; sleep 1; exit 0 ;;
 esac
 exec "$FAKE_REAL" "$@"
 FAKE
 chmod +x "$work/ssh-int"
 FAKE_REAL=$work/ssh SSH_BIN=$work/ssh-int "$run" --bin-dir "$bins" --frames "$frames" \
 	--device /dev/dri/card1 --display-unit weston --out "$work/run4" > "$work/run4.txt" 2>&1
-if [ -e "$work/started" ] && [ -e "$work/gone" ]; then ok "SIGTERM: unit started, dir removed"; else bad "SIGTERM: no restore"; fi
+if [ -e "$work/started" ] && [ -e "$work/gone" ]; then ok "SIGTERM: unit started, dir removed"; else bad "SIGTERM: no restore"; sed 's/^/  | /' "$work/run4.txt"; ls "$work"; fi
 has "$(cat "$work/run4.txt")" '^restore: ok$' "SIGTERM: restore verdict"
 
 # unit does not come back: restore FAILED, exit 3
