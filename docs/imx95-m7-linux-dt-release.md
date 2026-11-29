@@ -114,18 +114,39 @@ buffers are 8 192 000 bytes, less than 8 MiB (arithmetic, from the timings in
 [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md) §7-§8 the buffers must sit in a
 `no-map` region that neither Linux's mapping nor its CMA hands out.
 
-Proposal (**inferred**): one new child of `/reserved-memory`, `no-map`, 8 MiB,
-placed directly after `m7_reserved` so it does not overlap any region listed
-above. The base address `0x81000000` is a choice of this note, not a value
-from any source; the M7 app's memory map and the MPU region rounding of
-[imx95-m7-fb-memory.md](imx95-m7-fb-memory.md) would have to match it, and
-whether the DPU master and the TRDC let both sides reach it is **not
-examined** (see [imx95-m7-trdc.md](imx95-m7-trdc.md) if that note exists at
-your checkout). It does *not* need to be listed in the `cm7` node's
-`memory-region`: that list is what Linux's `imx_rproc` maps for loading, and
-the M7 reaches the buffer itself (inferred; imx_rproc source was not read).
+Check against [imx95-m7-memory-map.md](imx95-m7-memory-map.md) (read
+2026-11-29, `:123-131`, `:140-141`, `:173-174`, `:220-222`) and the board
+snapshot [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt)
+(`/reserved-memory` section, observed 2026-11-27: `memory@80000000` size
+`0x01000000`, `rsc-table@88220000` size `0x1000`, the four vrings, `vdevbuffer`,
+`optee_core@8c000000` size `0x2000000`, `optee_shm@8e000000`, `npu-dma`
+reusable 128 MiB, `linux,cma`):
 
-One timing caveat (**inferred**): `/reserved-memory` is consumed in early boot
+- An earlier version of this section proposed a new `no-map` node at
+  `0x81000000`, 8 MiB. It overlaps none of the recorded regions, but the
+  memory map shows it is not free: `0x80000000-0x8FFFFFFF` outside the vdev
+  nodes is not carved out and lies in `linux_cma`'s range (`:141`), and a
+  Zephyr `m7/ddr` window of 42 MiB would cover it (`:78`, `:149`). The map
+  calls DDR outside `m7_reserved` "do not use" for a scanout buffer (`:174`)
+  and recommends `m7_reserved` (`:220-222`). The only region for which "the
+  DPU can fetch" is even expected is `m7_reserved` (`:173`).
+- Proposal (**inferred**): no new `/reserved-memory` node. Use the upper half
+  of the existing `m7_reserved`: `0x80800000-0x80FFFFFF`, 8 MiB. Both frames,
+  2 x 4 096 000 = 8 192 000 bytes, fit in 8 388 608 (arithmetic). The base
+  is 8 MiB-aligned, so an MPU region of that size needs no rounding
+  (`:247`). `0x80000000-0x807FFFFF` stays for an M7 image if one is placed
+  in DDR. No overlap with the vrings (`0x88000000-0x8801FFFF`),
+  `vdevbuffer` (`0x88020000-0x8811FFFF`), `rsc_table`
+  (`0x88220000-0x88220FFF`), `optee_*`, `npu-dma`, `ele_reserved` or
+  `vpu_boot`, and it is already `no-map` (`:140`), so Linux's mapping and CMA
+  do not hand it out. The M7 app's memory map would have to match it.
+  Whether the DPU master and the TRDC let both sides reach it is **not
+  examined** (`:249`; see [imx95-m7-trdc.md](imx95-m7-trdc.md) if that note
+  exists at your checkout). It is already in the `cm7` node's
+  `memory-region` (`:139`), so `imx_rproc` maps it (inferred; the driver
+  source was not read here).
+
+One timing caveat (**inferred**), relevant only if a different range outside `m7_reserved` were ever chosen: `/reserved-memory` is consumed in early boot
 from the flattened tree. The region therefore takes effect only if the overlay
 is merged *before* the kernel starts (a boot-loader overlay). A runtime
 overlay could not carve memory out from under an already-booted kernel.
@@ -159,14 +180,9 @@ those the panel overlay uses, the file name is invented.
    &{/panel-lvds-native} { status = "disabled"; }; the backlight likewise.
    The exact node paths are not read here. */
 
-/* A no-map carve-out for two 1280x800 XRGB8888 buffers (inferred size).
-   0x81000000 is this note's choice, directly after m7_reserved. */
-&{/reserved-memory} {
-	m7_fb: m7-framebuffer@81000000 {
-		reg = <0 0x81000000 0 0x00800000>;
-		no-map;
-	};
-};
+/* No new reserved-memory node (section 4): the two 1280x800 buffers use
+   0x80800000-0x80FFFFFF, the upper 8 MiB of the existing m7_reserved
+   (inferred). Nothing to add here. */
 ```
 
 Notes on the block (**inferred**): a `status = "disabled"` set by a later
@@ -188,7 +204,7 @@ text). Neither the boot partition nor the environment may be written. A runtime
 overlay is not available either: the NXP 6.6.52 kernel has `CONFIG_OF_OVERLAY`
 but no configfs loader (read from source, handover note §4, whose pin is the
 NXP tree, not TK), so the board kernel is **inferred** the same, and the
-carve-out of §4 could not take effect at runtime in any case. Disabling the
+reserved-memory change of §4 (were one needed) could not take effect at runtime in any case. Disabling the
 nodes would also pull the display from Weston (R5), and on this board Weston
 must stay up.
 
@@ -206,7 +222,7 @@ Each item is a change the project's rules currently forbid (**inferred**):
    check that Weston is active again afterwards.
 3. A Verdin SM configuration (or a matching boot container) that gives the
    M7 the DPU, LDB, clocks and power domain, since §3 is useless without it.
-4. The memory carve-out address of §4 and its agreement with the M7 memory map.
+4. The framebuffer range of §4 (inside `m7_reserved`) and its agreement with the M7 memory map.
 5. That a board left in this state is put back to the stock boot
    configuration before another project uses it.
 
