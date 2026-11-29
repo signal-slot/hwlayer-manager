@@ -105,6 +105,26 @@ t "BLOCKED row keeps its times and reason" grep -q '^| A2 | BLOCKED | 2026-11-28
 printf 'A1 startup PASS\nSCENARIO startup PASS\nhost_start=2026-11-28T13:00:00Z\nhost_end=2026-11-28T13:00:02Z\nhost_seconds=2\n' > "$T/ht2.log"
 python3 -I "$rep" --board x "$T/ht2.log" 2>/dev/null | grep -q '^| A1 | PASS | 2026-11-28T13:00:00Z | observed | startup; host_start=.*host_seconds=2' && ok "result.txt lines read" || bad "result.txt host lines"
 
+# trace: lines: copied verbatim after host time and reasons; none when absent.
+cat > "$T/tr.log" <<'LOG'
+A1 startup PASS host_start=2026-11-28T14:00:00Z host_end=2026-11-28T14:00:09Z host_seconds=9
+A2 steady-state PASS host_start=2026-11-28T14:00:09Z host_end=2026-11-28T14:00:19Z host_seconds=10
+A5 modeset BLOCKED host_start=2026-11-28T14:00:19Z host_end=2026-11-28T14:00:20Z host_seconds=1
+SCENARIO startup PASS
+host_start=2026-11-28T14:00:00Z
+trace: commit=5 latched=5 released=4 dropped=0 device_lost=0 lines=14
+trace: second line
+SCENARIO steady-state PASS
+host_start=2026-11-28T14:00:09Z
+SCENARIO modeset BLOCKED
+BLOCKED: no second mode
+trace: none (blocked)
+LOG
+python3 -I "$rep" --board x "$T/tr.log" > "$T/tr.md" 2>/dev/null
+t "A1 trace lines verbatim, in order, after host time" grep -q '^| A1 | PASS .*host_seconds=9; trace: commit=5 latched=5 released=4 dropped=0 device_lost=0 lines=14; trace: second line |' "$T/tr.md"
+if grep '^| A2 |' "$T/tr.md" | grep -q 'trace:'; then bad "A2 has no trace lines"; else ok "row without trace lines has none"; fi
+t "BLOCKED row: reason then trace: none" grep -q '^| A5 | BLOCKED .*; no second mode; trace: none (blocked) |' "$T/tr.md"
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"
