@@ -38,10 +38,11 @@ are being corrected by other items of plan #455 at the time of writing
 
 | Fact | Tag |
 |---|---|
-| The ownership verdict is still open: the Toradex `verdin-imx95.cfg` was not read, so no statement about the Verdin's System Manager configuration is source-backed | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §5, [../m2-status.md](../m2-status.md) M2-01) |
+| The Verdin's own System Manager file was read (2026-11-29): Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`. Its diff against `mx95evk.cfg` in the same tree touches no `DC*`, `LVDS`, `MIPI_*`, `BLK_CTRL_DISPLAYMIX`, display clock, PLL, `CPU_M7P`, `M7P` or `LMM_*` line, so the Verdin's display and M7 rights are those of `mx95evk` | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.2) |
 | In NXP's `mx95evk.cfg` every display resource (`DC`, `DC0`, `DC1`, `DC_*`, `LVDS`, `MIPI_DSI`, `BLK_CTRL_DISPLAYMIX`, video PLL, pixel and LDB clocks) belongs to the AP-NS agent (Linux); the M7 logical machine owns none | read from source ([../imx95-zephyr-feasibility.md](../imx95-zephyr-feasibility.md) §1, imx-sm `af1e37026c6b`); applies to the NXP EVK file only |
-| For the Verdin the same split is the expectation; it is a guess until the Toradex file is read | inferred |
-| `remoteproc1` is `imx-rproc`, state `offline`, firmware name `rproc-imx-rproc-fw`; no M7 image was loaded; the `remoteproc` load was skipped, so nothing says the System Manager lets Linux start the M7 | observed 2026-11-27 (state and name); gate result read from source ([../imx95-zephyr-feasibility.md](../imx95-zephyr-feasibility.md) §8) |
+| Verdict on Q1, shipped SM: AP-NS (Linux) owns the DPU and its sub-blocks, DISPLAYMIX block control, LVDS, DSI and PHY and VIDEO_PLL1; the M7's logical machine (LM1) has no display line. The M7 cannot own the display with this SM image | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5 item 2, Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`); that the board runs this SM build is inferred ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.1). No board observation confirms the verdict |
+| Verdict on starting the M7 from Linux: neither AP-S nor AP-NS has a `CPU_M7P` line and AP-NS holds only `LMM_1 NOTIFY`, so a CPU-protocol or LMM-protocol start of the M7 would be denied; Linux `remoteproc` cannot start it on the shipped SM. The denial itself was not run | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5 item 1); the generated `cpuPerms` being `NONE` is inferred |
+| `remoteproc1` is `imx-rproc`, state `offline`, firmware name `rproc-imx-rproc-fw`; no M7 image was loaded by that observation | observed 2026-11-27 (state and name); the start is denied by the shipped SM per the row above (read from source) |
 | The Linux side holds the display today and Weston uses it | observed 2026-11-27 ([../imx95-zephyr-feasibility.md](../imx95-zephyr-feasibility.md) §3); not an ownership proof |
 
 ### 1.2 DPU units available to a scanout
@@ -206,24 +207,29 @@ measurement design is in [../imx95-m7-latch-measure.md](../imx95-m7-latch-measur
 | The buffer table (`lookup`) holds M7-visible addresses; the engine's buffer states already guard reuse, so the backend does not track the last-used buffer | inferred ([../imx95-m7-backend-contract.md](../imx95-m7-backend-contract.md) §3.5) |
 | Zephyr's DPU driver framebuffer array (`CONFIG_DPU_FB_NUM`, default 2) is set to 0 when the caller's buffers are scanned directly | read from source ([../imx95-m7-fb-memory.md](../imx95-m7-fb-memory.md) §8, point 7) |
 
-## 5. What the ownership verdict would change
+## 5. What the ownership verdict changes
 
-The verdict is open (§1.1). The columns say what the design looks like under
-each outcome; none is a prediction.
+The verdict is no longer open (§1.1): on the shipped Verdin SM the M7 cannot
+own the display and Linux cannot start the M7 (read from source,
+[../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5; Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`; no board observation). The model A and B/C columns below
+are what the design would look like only on a different, rebuilt SM
+configuration (inferred); the third column is the one that applies to the
+shipped board. None of this is a prediction.
 
-| Aspect | Verdict: M7 owns the display instead of Linux (model A) | Verdict: split by stream or safety stream (models B, C) | Verdict: M7 cannot own it | Tag |
+| Aspect | Verdict: M7 owns the display instead of Linux (model A) | Verdict: split by stream or safety stream (models B, C) | Verdict: M7 cannot own it (applies to the shipped SM) | Tag |
 |---|---|---|---|---|
-| Boot configuration | an SM configuration moving the display lines to the M7's logical machine and a Linux DT without the display nodes; a rebuilt boot container, which the board rules forbid on the shared board | an SM configuration no NXP release provides, plus Linux `dpu95` changes (reserved-unit list, no resets of the M7's units on resume, a lock for `PLANE_ASSOCIATION`, an interrupt split) | no DPU backend runs on this board; the reduced-scope bring-up of [../imx95-m7-reduced-scope.md](../imx95-m7-reduced-scope.md) replaces it | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §5; [../imx95-m7-overlay-design.md](../imx95-m7-overlay-design.md) §4); applying them is inferred |
+| Boot configuration | an SM configuration moving the display lines to the M7's logical machine and a Linux DT without the display nodes; a rebuilt boot container, which the board rules forbid on the shared board | an SM configuration no NXP release provides, plus Linux `dpu95` changes (reserved-unit list, no resets of the M7's units on resume, a lock for `PLANE_ASSOCIATION`, an interrupt split) | no DPU backend runs on this board with the shipped SM; the M7 can run without the display only if something with the right to boot LM1 (for example a boot container with an M7 image; LM1 is `boot=2, skip=1`) starts it, and the runnable M2 path is the reduced-scope bring-up of [../imx95-m7-reduced-scope.md](../imx95-m7-reduced-scope.md). Models A to C need a rebuilt SM (`m33_image`) and boot container as drafted in [../imx95-sm-display-lm.md](../imx95-sm-display-lm.md), which the board rules forbid on the shared board | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5; [../imx95-m7-overlay-design.md](../imx95-m7-overlay-design.md) §4); the rebuilt-SM and boot-container paths are inferred |
 | `capabilities()` | the full unit set of §1.2 | only the M7's units; Linux's `DriverProfile::Imx95Dpu` capacities would shrink (a `composition-drm` change, out of scope here) | none | inferred |
 | Contention handled by the backend | none; Linux must not touch the DPU | the backend must not trigger while another core's flip is pending, a rule it cannot see | none | inferred |
-| Power and clocks | the M7 requests the display power domain and clocks over SCMI; the Zephyr driver does none of this today | the same, shared with Linux's runtime PM | none | read from source for the driver gap ([../imx95-m7-backend-contract.md](../imx95-m7-backend-contract.md) §2); the SM's permission is open |
+| Power and clocks | the M7 requests the display power domain and clocks over SCMI; the Zephyr driver does none of this today | the same, shared with Linux's runtime PM | none | read from source for the driver gap ([../imx95-m7-backend-contract.md](../imx95-m7-backend-contract.md) §2); the SM grants the M7 no display clock or power right on the shipped config ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5, read from source) |
 | `DeviceLost` | rarely needed | possible if Linux powers the domain or resets the DPU; Linux's runtime resume resets every unit and clears every interrupt | n/a | read from source for the resume path ([../imx95-m7-overlay-design.md](../imx95-m7-overlay-design.md) §4); mapping inferred |
 | Interrupts | the M7 enables the display IRQSTEER itself | split channels | none | inferred |
 | Overlay | FetchLayer/FetchYUV units and LayerBlends of §1.2 | a safety-stream overlay is research only: its existence and semantics are inferred | none | inferred |
 | Linux-vs-Zephyr comparison (WP3) | same scene on one board in two boot configurations | not directly comparable | the comparison reduces to the reduced scope | inferred |
 
-Nothing below the gate runs on the board before the verdict. Host-only work
-(section 6.4 steps 2 to 6) does not depend on it.
+With the shipped SM the gate is closed: nothing below it runs on this board
+(inferred from the verdict above). Host-only work (section 6.4 steps 2 to 6)
+does not depend on it.
 
 ## 6. Proposal (inferred)
 
@@ -286,9 +292,14 @@ from board results, not from this note.
 
 None is answered here; each needs the board or a source not yet read.
 
-- **Q1.** Who owns the DPU, display power domain, clocks, IRQSTEER and scanout
-  memory under the Toradex boot flow? Does `verdin-imx95.cfg` differ from the
-  NXP EVK file for the display or for `CPU_M7P`?
+- **Q1.** *(Answered for the shipped SM, read from source.)* Who owns the DPU,
+  display power domain, clocks, IRQSTEER and scanout memory under the Toradex
+  boot flow? Verdict: AP-NS (Linux) owns the display resources, the M7 owns
+  none, and `verdin-imx95.cfg` does not differ from `mx95evk.cfg` for the
+  display or `CPU_M7P` ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.2 and §9.5, Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`).
+  What stays open: that the board runs this SM build (inferred) and any board
+  observation of the denial. IRQSTEER and scanout-memory ownership are not
+  separately stated in the verdict.
 - **Q2.** Can Linux's `imx_rproc` start an M7 image at all on this board, with
   files only under `/tmp` and nothing written to the boot partitions?
 - **Q3.** Is the Verdin's SoC the `MIMX9596` variant? Which HAL feature switch
