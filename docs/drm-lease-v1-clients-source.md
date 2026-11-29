@@ -138,13 +138,48 @@ earlier reads. Neither was tried on a device in this work.
   connector. That case is what the CM4 coexistence record is about; Route B
   has not been tried there.
 
-## 7. What was not done
+## 7. What was not done, and what the clones settled
 
-- `drm-lease-v1.xml` at `1.50`, its first release and its licence: **not read**.
-- wlroots `types/wlr_drm_lease_v1.c` at `0.20.2`: **not read**.
-- Monado at `v25.1.0`: **not read**. This is the main gap; with a
-  clone it takes one `grep -rn wp_drm_lease src/`.
-- First release of the protocol in each compositor: **not read** for all of them.
-- The cause: gitlab.freedesktop.org answered with an anti-bot page, and
-  cloning or `curl` was not permitted in this session. A re-run on a machine
-  that can clone should close these rows.
+The first pass of this document could not clone (gitlab.freedesktop.org
+answered with an anti-bot page, and cloning or `curl` was not permitted).
+A second pass on 2026-11-29 read full (not shallow) clones of the three
+repositories from gitlab.freedesktop.org, kept in the project's dependency
+cache. Each clone's checked-out `HEAD` was compared with the peeled commit of
+the tag in its `packed-refs`; all three match. The text search was
+`grep -rn wp_drm_lease` over the whole tree, excluding `.git`.
+
+`git log -S wp_drm_lease --oneline` was **not run**: in that session every
+`git` command on the clones (including `git log`, `git rev-parse` and
+fetching the tags into another repository) was refused by the session's
+permission settings, and so was a fresh `git clone`. The first commits that
+added the protocol are therefore **not read**; the rows say so.
+
+| Repository | Tag (tag object → commit) | `grep -rn wp_drm_lease` | `git log -S wp_drm_lease` | Tag |
+|---|---|---|---|---|
+| wayland-protocols | `1.50` (`cd14622888ca6f71f5162a1459681eb0bd58e6d0` → `3eab2dccf4bfdd85c16d312a6c8c8fbc2a6e73a8`) | 30 matches, all in `staging/drm-lease/drm-lease-v1.xml`. It defines `wp_drm_lease_device_v1`, `wp_drm_lease_connector_v1`, `wp_drm_lease_request_v1` and `wp_drm_lease_v1`, each `version="1"`. `meson.build` line 57 lists it as staging `'drm-lease': {'v1': []}`. The XML copyright block names NXP (2018), Status Research & Development GmbH (2019) and Xaver Hugl (2021) and carries the MIT (Expat) permission text. `staging/drm-lease/README` lists three maintainers | not run (see above); the first commit and the first release with `staging/drm-lease` are **not read** | read from source (2026-11-29) |
+| wlroots | `0.20.2` (`7621df59d572696a09979cff03615fa51c893f24` → `d783533489e1f75d6886c2ab5c5960090ef268f8`) | 35 matches, all in `types/wlr_drm_lease_v1.c`, which implements the server side of all four interfaces (`DRM_LEASE_DEVICE_V1_VERSION 1`). It is built from `types/meson.build` line 114, and `protocol/meson.build` line 32 takes the XML from `staging/drm-lease/drm-lease-v1.xml`. This replaces the "inferred" in the §3 wlroots row: wlroots serves the protocol | not run; first commit and first release **not read** | read from source (2026-11-29) |
+| Monado | `v25.1.0` (`a9852583c64d4578b6245bf36e3f4c5543a2f3f8` → `3b450e37b624f5edea366492ee2d267d673a35aa`) | 32 matches, all in `src/xrt/compositor/main/comp_window_direct_wayland.c` (header: Copyright 2019 Collabora, `SPDX-License-Identifier: BSL-1.0`). The file binds `wp_drm_lease_device_v1` from the registry, handles connector `name` and `description` events, and calls `wp_drm_lease_device_v1_create_lease_request`, `wp_drm_lease_request_v1_request_connector` and `wp_drm_lease_request_v1_submit`, with listeners for `lease_fd` and `finished`. It is compiled only when `XRT_HAVE_WAYLAND_DIRECT` is on (`src/xrt/compositor/CMakeLists.txt` lines 260-266). `CMakeLists.txt` line 239 makes that option depend on Wayland, libdrm and `WAYLAND_PROTOCOLS_VERSION VERSION_GREATER_EQUAL 1.22` | not run; first commit **not read** | read from source (2026-11-29) |
+
+What this changes in the rows above:
+
+- **Monado is a client of the protocol at `v25.1.0`.** The grep shows it, and
+  this answers the open question in §4. It uses the protocol only in builds
+  with `XRT_HAVE_WAYLAND_DIRECT` on. Whether a given distribution package
+  enables that option was **not read**.
+- **wlroots serves the protocol at `0.20.2`.** The §3 wlroots row was
+  "inferred"; the server code is now read.
+- **The protocol XML has been read at `1.50`**: it is in `staging`, the
+  interfaces are version 1, and it is MIT-licensed.
+- **First release of `staging/drm-lease` in wayland-protocols: inferred, not
+  read.** Monado's build requires wayland-protocols ≥ 1.22 for direct mode,
+  which suggests the XML arrived in 1.22 or earlier. This is inferred from
+  Monado's CMake only. Running `git log -S wp_drm_lease --oneline` in the
+  clone settles it.
+
+Still open:
+
+- `git log -S wp_drm_lease --oneline` in all three clones (first commits):
+  **not run**, for the permission reason above.
+- First release of the protocol in each compositor of §3: **not read** for
+  all of them.
+- Mutter's `META_WP_DRM_LEASE_DEVICE_V1_VERSION` value (§2): **not read**.
