@@ -8,9 +8,13 @@ is measured.** Claims in this status are **read from source**.
   no `unsafe`, depending only on `composition-core`), with round-trip,
   malformed-line and fuzz-style tests in
   [`crates/composition-trace/tests`](../crates/composition-trace/tests).
+  The formatter is `src/format.rs`, the strict parser `src/parse.rs` and
+  the `LineTrace` sink `src/sink.rs`.
 - Producer: [`tools/drm-harness`](../tools/drm-harness/src/main.rs) writes
   the lines to a file when run with `--trace FILE`, and none without the
-  flag. The Zephyr applications do not attach the sink.
+  flag, and `drm-harness trace-check FILE` parses and counts them. No
+  hardware claim is made here. The Zephyr applications do not attach the
+  sink.
 - Consumer: [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
   runs the harness's `trace-check` (the strict parser) on the trace and
   checks the commit/latched/released/dropped counts.
@@ -26,12 +30,21 @@ owner may revisit every one (the full list is D1-D10 in section 10):
   range-checked against its core type (D3). The owner may revisit this.
 - Unknown keys: refused, replacing the proposal's rule of ignoring them
   (D2). The owner may revisit this.
+- Unknown keys inside a known version are rejected (`ErrorKind::UnknownKey`
+  in `src/parse.rs`), not ignored. The owner may revisit this.
 - Non-trace lines: a line not starting with `CETRACE` is foreign and is
   skipped, so a console time stamp in front makes it foreign (D1). The
   owner may revisit this.
 - Strictness: duplicate keys, missing fields, trailing spaces and
   undefined `reasons=` bits are errors (D2, D6). The owner may revisit
   this.
+
+Decisions D1-D10 of section 10, by number and title only (each one the
+owner may revisit): D1 foreign-line rule, D2 strict parser, D3 number
+spelling and ranges, D4 empty assignment list, D5 error extras, D6
+undefined `reasons=` bits, D7 header values and quoting, D8 where `tev=`
+and `dur=` are allowed, D9 field order and version check, D10 `LineTrace`
+sequence numbers and write failures.
 
 The example lines in
 section 6 are invented to show the grammar; their numbers are not results
