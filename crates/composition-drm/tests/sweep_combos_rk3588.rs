@@ -4,11 +4,13 @@
 //! Fixtures: `sweep-combos-2026-11-27.txt` (unscaled) and
 //! `sweep-combos-scaled-2026-11-27.txt` (three runs, v 2x, h 2x, h 0.5).
 //! Both were run with `--max 8` on a CRTC with 7 usable planes, so the
-//! sweep stopped at k = 7: **eight windows were not tried in this
-//! recording**. RK Q4 (are eight simultaneous windows possible) stays open
-//! for the t6-sweep-session-b session; what is asserted here is only what
-//! the recording shows: at most four windows accepted, k >= 5 refused with
-//! EINVAL on every set tried.
+//! sweep stopped at k = 7. The sweep-b session
+//! (`docs/rk3588-vop2-session-sweep-2026-11-28.md`, observed 2026-11-28)
+//! repeated it for counts 1..=8 on connector 84 / crtc 81: `COMBO_MAX
+//! accepted_k` was 1,2,3,4,4,4,4,4, and eight windows cannot be built
+//! because only 7 planes are usable on that CRTC. Its COMBO_MAX lines are
+//! inline below (`SWEEP_B_MAXES`, `SWEEP_B_LOG`). What is asserted: at most
+//! four windows accepted, k >= 5 refused with EINVAL on every set tried.
 //!
 //! Profile side: `Rk3588Vop2` adds one resource group over every plane with
 //! capacity 4, which equals the recorded maximum, so it claims no more
@@ -24,6 +26,28 @@ use composition_drm::DriverProfile;
 
 const UNSCALED: &str = include_str!("data/rk3588/sweep-combos-2026-11-27.txt");
 const SCALED: &str = include_str!("data/rk3588/sweep-combos-scaled-2026-11-27.txt");
+/// The COMBO_MAX line of each `=== COUNT n` step of the sweep-b session.
+const SWEEP_B_LOG: &str = "\
+=== COUNT 1
+COMBO_MAX accepted_k=1
+=== COUNT 2
+COMBO_MAX accepted_k=2
+=== COUNT 3
+COMBO_MAX accepted_k=3
+=== COUNT 4
+COMBO_MAX accepted_k=4
+=== COUNT 5
+COMBO_MAX accepted_k=4
+=== COUNT 6
+COMBO_MAX accepted_k=4
+=== COUNT 7
+COMBO_MAX accepted_k=4
+=== COUNT 8
+NOTE --max 8 is more than the 7 usable planes
+COMBO_MAX accepted_k=4
+CANDIDATES 33,45,51,57,63,69,75 primary 33
+";
+const SWEEP_B_MAXES: [usize; 8] = [1, 2, 3, 4, 4, 4, 4, 4];
 const PROBE: &str = include_str!("data/rk3588/probe-raw-2026-11-27.txt");
 
 #[derive(Debug)]
@@ -125,14 +149,40 @@ fn refusals_are_einval_from_five_windows_up() {
 }
 
 #[test]
-fn eight_windows_were_not_tried() {
-    // Seven usable planes, so k = 8 cannot be formed; the sweep ended at 7.
-    // Q4 stays open for t6-sweep-session-b.
+fn eight_windows_cannot_be_built_on_seven_planes() {
+    // Seven usable planes, so k = 8 cannot be formed; the first recording
+    // ended at 7 and so did sweep-b (the tool printed the NOTE for count 8).
     assert_eq!(all().iter().map(|c| c.k).max(), Some(7));
     for text in [UNSCALED, SCALED] {
         assert!(text.contains("NOTE --max 8 is more than the 7 usable planes"));
         assert!(text.contains("CANDIDATES 33,45,51,57,63,69,75 primary 33"));
     }
+    assert!(SWEEP_B_LOG.contains("NOTE --max 8 is more than the 7 usable planes"));
+    let line = SWEEP_B_LOG
+        .lines()
+        .find(|l| l.starts_with("CANDIDATES"))
+        .unwrap();
+    let usable: Vec<u32> = line
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .map(|p| p.parse().unwrap())
+        .collect();
+    assert_eq!(usable, [33, 45, 51, 57, 63, 69, 75]);
+    assert!(usable.len() < 8);
+}
+
+#[test]
+fn sweep_b_accepted_k_per_count() {
+    let (_, maxes) = parse(SWEEP_B_LOG);
+    assert_eq!(maxes, SWEEP_B_MAXES);
+    // Never more than the count asked for, never decreasing, capped at 4.
+    for (n, m) in SWEEP_B_MAXES.iter().enumerate() {
+        assert!(*m <= n + 1);
+    }
+    assert!(SWEEP_B_MAXES.windows(2).all(|w| w[0] <= w[1]));
+    assert_eq!(SWEEP_B_MAXES.iter().max(), Some(&4));
 }
 
 #[test]
@@ -144,11 +194,15 @@ fn profile_claims_no_more_than_the_recording_accepted() {
     assert_eq!(groups.len(), 1);
     let claimed = groups[0].capacity as usize;
     // No gap today: the claim equals the recorded maximum. If a later change
-    // raises it (for instance after the eight-window session), this must be
+    // raises it (for instance after a raised measurement), this must be
     // edited together with the evidence.
     assert!(
         claimed <= recorded_max,
         "claims {claimed}, recorded {recorded_max}"
     );
     assert_eq!(claimed, 4);
+    // The sweep-b maximum over counts 1..=8 is the same bound.
+    let measured = *SWEEP_B_MAXES.iter().max().unwrap();
+    assert_eq!(recorded_max, measured);
+    assert!(claimed <= measured, "claims {claimed}, measured {measured}");
 }
