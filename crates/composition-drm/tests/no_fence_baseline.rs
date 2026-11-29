@@ -5,8 +5,8 @@
 //! the part that decides which fence properties a request gets:
 //! [`FenceTable::in_fences`] returns every `IN_FENCE_FD` value a planned frame
 //! adds, for the check and for the commit. `OUT_FENCE_PTR` is discovered but
-//! never requested (`composition_drm::fence` docs); the backend's `lib.rs`
-//! must not use it, which is checked on its source.
+//! never part of that list; the last test checks, with and without an acquire
+//! fence, that the list holds `IN_FENCE_FD` only when a fence is given.
 //!
 //! Every recorded topology (BCM2711, BCM2712, RK3588) lists `IN_FENCE_FD` on
 //! its planes and `OUT_FENCE_PTR` on its CRTCs, so that the absence of fence
@@ -15,10 +15,14 @@
 
 mod common;
 
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
+
 use common::recorded;
 use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
-    BufferId, BufferInfo, Frame, Layer, Modifier, OutputId, PixelFormat, PlaneId, Rect, Size,
+    BufferId, BufferInfo, Frame, Layer, Modifier, OutputId, PixelFormat, PlaneId, ReadyToken, Rect,
+    Size,
 };
 use composition_drm::fence::{property_id, FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
 
@@ -154,17 +158,62 @@ fn a_frame_without_fences_sets_no_in_fence_fd_on_any_recorded_topology() {
 }
 
 #[test]
-fn the_backend_requests_no_out_fence_ptr() {
-    let lib = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs"),
-    )
-    .unwrap();
-    for (n, line) in lib.lines().enumerate() {
-        let code = line.split("//").next().unwrap();
-        assert!(
-            !code.contains("OUT_FENCE_PTR") && !code.contains("output_out_fence("),
-            "lib.rs:{}: OUT_FENCE_PTR appears in code",
-            n + 1
-        );
+fn fence_properties_appear_only_when_a_fence_is_given() {
+    for (name, props, probe) in TOPOLOGIES {
+        let (planes, crtcs) = fence_ids(props);
+        let mut table = FenceTable::new();
+        for (id, prop) in &planes {
+            table.set_plane(PlaneId(*id), *prop);
+        }
+        for (id, prop) in &crtcs {
+            table.set_output(OutputId(*id), *prop);
+        }
+        let caps = recorded::load(probe).expect(name).caps;
+        let output = caps.outputs[0];
+        let size = output.size;
+        let layers = [Layer::new(
+            BufferId(1),
+            Rect::new(0, 0, size.width, size.height),
+            Rect::new(0, 0, size.width, size.height),
+            0,
+        )];
+        let frame = Frame {
+            output: output.id,
+            layers: &layers,
+        };
+        let planned = plan(&frame, &caps, &Buffers(size)).expect("frame plans");
+        let assignment = planned.assignments()[0];
+        let plane = assignment.plane;
+        let in_fence = table.plane_in_fence(plane).expect(name);
+        let out_ids: Vec<u32> = crtcs.iter().filter_map(|(_, p)| *p).collect();
+
+        // No acquire fence and no readiness token: nothing is requested.
+        assert!(table.waits_for_readiness(), "{name}: capability only");
+        assert!(!table.knows_token(ReadyToken(1)), "{name}: no token");
+        for purpose in [Purpose::Check, Purpose::Commit] {
+            let fences = table.in_fences(&frame, &planned, purpose).unwrap();
+            assert!(fences.properties().is_empty(), "{name} {purpose:?}");
+        }
+
+        // The same frame with a fence carries IN_FENCE_FD on that plane,
+        // and still no OUT_FENCE_PTR.
+        let (fence, _peer) = UnixStream::pair().unwrap();
+        table.set_acquire_fence(BufferId(1), OwnedFd::from(fence));
+        for purpose in [Purpose::Check, Purpose::Commit] {
+            let fences = table.in_fences(&frame, &planned, purpose).unwrap();
+            let props = fences.properties();
+            assert_eq!(props.len(), 1, "{name} {purpose:?}");
+            assert_eq!(props[0].object, plane.0, "{name} {purpose:?}");
+            assert_eq!(props[0].property, in_fence, "{name} {purpose:?}");
+            assert!(
+                props.iter().all(|p| !out_ids.contains(&p.property)),
+                "{name} {purpose:?}: OUT_FENCE_PTR"
+            );
+        }
+
+        // Removing the fence returns to the baseline.
+        assert!(table.clear_acquire_fence(BufferId(1)).is_some());
+        let fences = table.in_fences(&frame, &planned, Purpose::Commit).unwrap();
+        assert!(fences.properties().is_empty(), "{name}: after clear");
     }
 }
