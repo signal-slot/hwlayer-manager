@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sample CPU time and RSS of one PID from /proc. See proc-sample-README.md.
-# Usage: proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL]
+# Usage: proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL] [-o FILE]
 # Exit: 0 done, 2 usage error or PID missing at start.
 set -u
 
@@ -9,14 +9,24 @@ interval=1
 max=600
 root=/proc
 label=proc
+outfile=
+
+# dec VAR: strip leading zeros of $VAR in place, so $(( )) never reads 08 or 09
+# as invalid octal (dash, busybox). Empty or all zeros becomes 0.
+dec() {
+    eval "_v=\$$1"
+    _v=${_v#"${_v%%[!0]*}"}
+    eval "$1=\${_v:-0}"
+}
 
 usage() {
-    echo "usage: proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL]" >&2
+    echo "usage: proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL] [-o FILE]" >&2
     exit 2
 }
 
-while getopts p:i:n:r:l: opt; do
+while getopts p:i:n:r:l:o: opt; do
     case $opt in
+    o) outfile=$OPTARG ;;
     p) pid=$OPTARG ;;
     i) interval=$OPTARG ;;
     n) max=$OPTARG ;;
@@ -59,12 +69,19 @@ fi
 
 tick_note=
 hz=$(getconf CLK_TCK 2>/dev/null)
+case $hz in *[!0-9]*) ;; *) dec hz ;; esac
 case $hz in
 *[!0-9]* | '' | 0)
     hz=100
     tick_note=" clk_tck_source=fallback"
     ;;
 esac
+
+# -o: only this script's own lines go to FILE; a sampled process keeps its own
+# stdout and stderr.
+if [ -n "$outfile" ]; then
+    exec >"$outfile" || exit 2
+fi
 
 echo "# date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "RUN label=$label pid=$pid interval_s=$interval clk_tck=$hz$tick_note"
@@ -92,6 +109,9 @@ while [ "$n" -lt "$max" ]; do
     rss=$(sed -n 's/^VmRSS:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$root/$pid/status" 2>/dev/null)
     # Kernel threads and zombies have no VmRSS line.
     [ -n "$rss" ] || rss=0
+    dec ut
+    dec st
+    dec rss
     read -r up _ <"$root/uptime" 2>/dev/null || up=0
     echo "METRIC name=cpu_utime_ticks unit=ticks value=$ut t=$up"
     echo "METRIC name=cpu_stime_ticks unit=ticks value=$st t=$up"
