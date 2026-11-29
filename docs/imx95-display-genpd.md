@@ -20,10 +20,18 @@ never `observed`.
 
 ## 1. Sources and pins
 
-This item re-read **no** upstream file: network fetches of the source trees
-were refused in this session (2026-11-29). Every source row below is
-therefore **carried from an earlier item's pinned read**, with that item
-named. Line numbers are those the earlier item recorded; they are not
+One file was re-read here: LX `arch/arm64/boot/dts/freescale/imx95.dtsi`,
+fetched from `raw.githubusercontent.com/nxp-imx/linux-imx/5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc/`
+on 2026-11-29 (read from source). At that commit `power-domains =
+<&scmi_devpd IMX95_PD_DISPLAY>` is on `dispmix_csr` (node at :2350, property
+:2357), `displaymix_irqsteer` (:2426, :2437), `lvds_csr` (:2447, :2454),
+`ldb0_phy` (:2511, :2519), `ldb1_phy` (:2528, :2536) and `dpu` (:2604, :2723);
+`ldb` (:2456), `display_pixel_link` (:2366) and `pixel_interleaver` (:2546)
+have none between their node start and the next node's start. These
+line numbers differ from the bsp-src doc's (it read a Toradex branch head),
+so they are not interchangeable. The six other LX files below could not be
+fetched in this session: every other source row is **carried from an earlier
+item's pinned read**, with that item named. Line numbers are those the earlier item recorded; they are not
 re-checked here. Before quoting one elsewhere, check it with `grep -n` at the
 pin.
 
