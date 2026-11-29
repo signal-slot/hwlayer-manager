@@ -209,7 +209,10 @@ texpect() {
 check_trace() {
 	[ -n "$trace" ] || return 0
 	tl=$1 tk=$2 tf=${1%.log}.trace tcout=${1%.log}.trace-check
-	if [ ! -s "$tf" ]; then fail "trace: no trace file written"; return; fi
+	if [ ! -s "$tf" ]; then
+		if [ "$tk" = blocked ]; then note "trace: none (blocked)"; else fail "trace: no trace file written"; fi
+		return
+	fi
 	"$harness" trace-check "$tf" > "$tcout" 2> "$tcout.err"
 	trc=$?
 	if [ "$trc" -ne 0 ]; then
@@ -223,7 +226,7 @@ check_trace() {
 	if [ -n "$rl" ]; then
 		texpect lines "$(tget lines)" "$rl"
 		[ "$(fld "$tl" trace failed)" = 0 ] || fail "trace: the harness reports failed=$(fld "$tl" trace failed)"
-	elif [ "$tk" != stop-term ] && [ "$tk" != stop-kill ]; then
+	elif [ "$tk" != stop-term ] && [ "$tk" != stop-kill ] && [ "$tk" != blocked ]; then
 		fail "trace: no trace record in the log"
 	fi
 	cm=$(count "$tl" commit)
@@ -232,7 +235,7 @@ check_trace() {
 	case $tk in
 	two-planes)
 		texpect commit "$tc" "$cm"; texpect latched "$tla" "$lt"; texpect dropped "$tdr" 0 ;;
-	stop-term | modeset)
+	stop-term | modeset | blocked)
 		texpect commit "$tc" "$cm"; texpect latched "$tla" "$lt" ;;
 	recovery)
 		[ "$tc" -ge "$cm" ] || fail "trace: commit=$tc below the harness's $cm commit records"
@@ -247,6 +250,16 @@ check_trace() {
 		texpect latched "$tla" "$(fld "$tl" before_revoke frames)"
 		texpect device_lost "$tdl" "$(fld "$tl" revoke_result device_lost_events)" ;;
 	esac
+}
+
+# check_trace_blocked LOG: a BLOCKED row's trace is judged too, but a failure
+# goes to `tbad` (reported as "trace failure:" in result.txt and the summary)
+# and the row stays BLOCKED. No trace lines: `trace: none (blocked)`, which is
+# not a failure.
+check_trace_blocked() {
+	sb=$bad bad=
+	check_trace "$1" blocked
+	tbad=$bad bad=$sb
 }
 
 # runhook ROW PHASE [LABEL]
@@ -336,8 +349,10 @@ finish() { # ROW NAME: write result.txt from ev/bad
 	{ echo "SCENARIO $2 $st"
 	  echo "host_start=$h_start"; echo "host_end=$h_end"
 	  echo "host_seconds=$h_secs"; printf '%s' "$ev"
-	  printf '%s' "$bad" | sed 's/^/failed: /'; } > "$d/result.txt"
+	  printf '%s' "$bad" | sed 's/^/failed: /'
+	  printf '%s' "$tbad" | sed 's/^/trace failure: /'; } > "$d/result.txt"
 	echo "$1 $2 $st host_start=$h_start host_end=$h_end host_seconds=$h_secs"
+	[ -z "$tbad" ] || printf '%s' "$tbad" | sed "s/^/$1 $2 trace failure: /"
 	eval "res_$1=$st"
 }
 
@@ -478,6 +493,7 @@ row_a5() {
 		[ "$rc" -eq 3 ] || fail "modeset: BLOCKED with exit status $rc, expected 3"
 		forced=BLOCKED
 		note "BLOCKED: ${v#VERDICT modeset BLOCKED }"
+		check_trace_blocked "$f"
 		return
 		;;
 	"VERDICT modeset PASS"*)
@@ -573,7 +589,7 @@ for r in A1 A2 A3 A4 A5 A6; do
 	A1) name=startup ;; A2) name=steady-state ;; A3) name=stop-restart ;;
 	A4) name=lease-loss ;; A5) name=modeset ;; A6) name=display-recovery ;;
 	esac
-	ev= bad= forced=
+	ev= bad= forced= tbad=
 	host_now; h_start=$h_iso; s_epoch=$h_epoch
 	case $sel in
 	*",$r,"*) "row_$(echo "$r" | tr 'A' 'a')" ;;
