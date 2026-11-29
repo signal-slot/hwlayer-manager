@@ -1,0 +1,36 @@
+# STM32MP257 LTDC: does the engine set COLOR_ENCODING and COLOR_RANGE for NV12?
+
+Date: 2026-11-29. Host-only reading of this repository at commit `1e79cea`. **No hardware claim**: nothing here was seen on the board, and the board's NV12 colours are **not measured**. Tags: **read from source** means stated by repository code at the cited line; **inferred** means reasoned from that code, not seen.
+
+Background, not repeated here: the LTDC offers `COLOR_ENCODING` (BT.601, BT.709) and `COLOR_RANGE` (limited, full) on its YCbCr layers and defaults to BT.601 limited ([`stm32mp257-ltdc-yuv-csc-short.md`](stm32mp257-ltdc-yuv-csc-short.md), kernel source). A producer feeding plane 42 ([`stm32mp257-nv12-producers-source.md`](stm32mp257-nv12-producers-source.md)) therefore needs the properties set per source if its buffers are not BT.601 limited.
+
+## Answers
+
+| # | Question | Answer | Tag | Where |
+| --- | --- | --- | --- | --- |
+| 1 | Can an application describe a layer's YUV encoding and range? | **No.** `BufferInfo` holds size, pixel format and modifier only. `Layer` holds buffer, source, destination, z order, alpha, blend and transform. The C structs `ce_buffer_info` and `ce_layer` mirror them with no colour field. A search of `crates/` for `color_encoding`, `color_range` and `encoding` finds no engine code or API (only test and doc comments). | read from source | `crates/composition-core/src/types.rs:151-159` (`BufferInfo`), `:214-232` (`Layer`); `crates/composition-ffi/include/composition_engine.h:118-134`; `crates/composition-ffi/src/lib.rs:141-165` |
+| 1a | Does the core even know a format is YUV? | Only as a planner trait: `is_known_yuv` adds `LayerTraits::YUV`, which is counted against shared YUV units. The trait carries no encoding or range. | read from source | `types.rs:120-126`; `planner.rs:569-571`; `caps.rs:113` |
+| 2 | Does composition-drm look up and set the properties? | **No.** Plane properties are read by name into a list and then picked out individually. The ones kept are `type`, `IN_FORMATS`, `alpha`, `pixel blend mode`, `zpos`, `FB_ID`, `CRTC_ID` and `SRC_*`/`CRTC_*`. `PlaneProps` has no field for either colour property, and the commit builder adds only those fields. | read from source | `crates/composition-drm/src/lib.rs:309-326` (`named_properties`, `find`); `:203-214` (`PlaneProps`); `:507-610` (discovery); `:624-636` (entry built); `:1164-1281` (`request`, the `add_property` calls) |
+| 2a | Is it the same for rotation? | `transform` is not committed either: neither `rotation` nor the layer's `transform` appears in `composition-drm/src/lib.rs`. The colour properties follow the existing pattern of properties the backend ignores; this is not an isolated oversight. Transforms themselves are outside this note. | read from source (absence by search) | `crates/composition-drm/src/lib.rs` (whole file, searched for `rotation` and `transform`); `crates/composition-drm/src/lib.rs:14` says rotation is not reported |
+| 3 | What happens when a plane lacks them? | Nothing different: the backend never asks for them, so a plane with and a plane without the properties are treated alike, and no error, log line or capability flag exists for either. On a plane that has them, the commit leaves them out of the atomic request, so the kernel keeps the plane's existing value. | read from source (nothing is requested) | `lib.rs:1164-1281` |
+| 3a | Which value does the kernel then keep? | The driver default (BT.601, limited) after probe, or whatever an earlier DRM master left. | inferred | driver default: `stm32mp257-ltdc-yuv-csc-short.md`, "Defaults" row |
+| 3b | Is the property's presence visible to the planner? | No. `PlaneCaps` is filled from `alpha`, `pixel blend mode`, `zpos`, IN_FORMATS and scaling only, so the planner cannot prefer a plane that has the properties for a layer that needs a non-default encoding. | read from source (what is filled); inferred (consequence) | `lib.rs:540-610` |
+| 4 | Does the `Stm32Ltdc` profile say anything about them? | **No.** Its doc comment lists scaling, straight alpha, transforms and formats ("left as KMS reports them"), the YUV scaling limit and what is not measured. Neither property name appears. The `apply` arm touches `blend_modes` and `scaling` only. The profile test `stm32_ltdc_adds_no_transform_claims` pins transforms and formats, not colour. | read from source | `crates/composition-drm/src/profile.rs:100-139` (doc), `:189-213` (`apply`), `:397` (test) |
+| 5 | Does the fake backend model them? | **No.** `PlaneState` records plane, buffer and zpos. The STM32MP257 format test says it "does not model YUV colour encoding or range, which are not tested". | read from source | `crates/composition-fake/src/lib.rs:24-33`; `crates/composition-fake/tests/stm32mp257_formats.rs:16` |
+
+## Defect: no way to set the YUV colour properties
+
+**Statement (read from source).** The engine cannot express or program the colour space of a YUV layer. An NV12 layer on LTDC plane 42 is always scanned out with whatever the plane holds, normally BT.601 limited range.
+
+**Effect (inferred).** A BT.601 limited-range source (the `plane_commit` NV12 pattern, [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md)) is shown correctly. A BT.709 source (typical for HD video) or a full-range source is shown with wrong colours and no diagnostic from the engine. The size of the error is in the encoding-mismatch rows of the same note; it is not measured on the board. The same gap applies to every SoC profile whose planes have the properties; this note only checked the STM32MP257 side.
+
+**Fix options (not applied).**
+
+1. **Per-buffer description.** Add optional encoding and range to `BufferInfo` (a property of the data, set at registration) with an `Unspecified` default, in core, FFI header and FFI struct. The DRM backend looks up `COLOR_ENCODING` and `COLOR_RANGE` per plane, with their enum values by name like `pixel blend mode` (`lib.rs:553-566`), and adds them to the request only for YUV layers whose value is not `Unspecified`. This changes the C ABI of `ce_buffer_info`, so it needs a version note.
+2. **Per-layer description.** The same fields on `Layer`. Easier to change per frame, but the colour space belongs to the data, and the `ce_layer` ABI changes.
+3. **Capability plus planner rule.** With option 1 or 2, add a `PlaneCaps` flag for "has colour properties" and refuse (or report in `advise`) a YUV layer that asks for a non-default value on a plane without them, so the miss is not silent. A layer asking for the default stays accepted.
+4. **Profile claim.** After a board run with pictures, state in the `Stm32Ltdc` doc and pin by a host test which values the LTDC accepts (BT.601 and BT.709, limited and full; no BT.2020, per the kernel source note). Not before: today the claim would be source-only.
+5. **Fake model.** Add the two values to `PlaneState` so a host test can check what the backend would program. Prerequisite for testing options 1 to 3 without hardware.
+6. **Interim, no code.** Document that producers for plane 42 must deliver BT.601 limited range, or convert before registering the buffer.
+
+Which option to take, and whether it fits before M1 to M3, is for the planner. No code, other doc or board was touched.
