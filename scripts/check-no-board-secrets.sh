@@ -66,14 +66,14 @@
 #   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
 #     @example.org, @example.net, @example.invalid address.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
-#     device-tree unit addresses ("port@0/1", "phy@c"), the "@N" placeholder and
+#     device-tree unit addresses ("port@0/1", "phy@c"), the "@N" and "@NN" placeholders and
 #     systemd instance names (getty, serial-getty, modprobe). These rules are
 #     NOT applied to a line that mentions ssh, scp, sftp or rsync, so
 #     an ssh target with a hex-only host name stays flagged.
 #   - name@HOST for an exact public mailing-list or archive domain
 #     (lists.freedesktop.org, vger.kernel.org, lore.kernel.org,
 #     mail-archive.com, lists.infradead.org, lists.linaro.org,
-#     lists.debian.org, lists.zephyrproject.org); not on ssh/scp/sftp/rsync
+#     lists.debian.org, lists.zephyrproject.org, lists.automotivelinux.org); not on ssh/scp/sftp/rsync
 #     lines, and only the user@host check is affected.
 #   - A kernel mailing-list archive URL (lore.kernel.*) whose message id
 #     contains "@".
@@ -81,6 +81,11 @@
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
+#   - secret: Rust code of the readiness type ReadyToken is not a credential.
+#     Blanked before the check: "token = ReadyToken(" (also the const form
+#     "ReadyToken = ReadyToken("), "had_token = self.", "let token = if ",
+#     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
+#     Any other credential on the same line is still reported.
 #   - FIXTURES below: sample values that another script's self-test writes on
 #     purpose, allowed per file and per text only.
 
@@ -237,6 +242,11 @@ scripts/check-no-farm-ids.test.sh|1\.2\.3\.4|lockfile version that must not be f
 scripts/check-no-farm-ids.test.sh|password=changeme|placeholder credential sample
 scripts/check-no-farm-ids.test.sh|let token = abc123|credential sample that must stay flagged
 scripts/check-no-farm-ids.test.sh|dri-devel@lists|mailing-list address next to an ssh target sample
+scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|made-up Toradex host name the KMS-dump scrubber must replace
+scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
+scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
+scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
+commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
@@ -269,10 +279,10 @@ s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
 # longer name does not match). Like shape_sed, not applied to ssh lines.
-ml_hosts='lists\.freedesktop\.org|vger\.kernel\.org|lore\.kernel\.org|mail-archive\.com|lists\.infradead\.org|lists\.linaro\.org|lists\.debian\.org|lists\.zephyrproject\.org'
+ml_hosts='lists\.automotivelinux\.org|lists\.freedesktop\.org|vger\.kernel\.org|lore\.kernel\.org|mail-archive\.com|lists\.infradead\.org|lists\.linaro\.org|lists\.debian\.org|lists\.zephyrproject\.org'
 # Only for lines without ssh/scp/sftp/rsync: pins, DT unit addresses, units.
 shape_sed='s#@[0-9a-f]{1,40}'"$B"'# #g;
-s#@N'"$B"'# #g;
+s#@NN?'"$B"'# #g;
 s#(serial-getty|getty|modprobe)@[A-Za-z0-9]+# #g;
 s#[A-Za-z0-9_.-]+@('"$ml_hosts"')'"$B"'# #g'
 uh_re='[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z][A-Za-z0-9-]*'
@@ -315,7 +325,19 @@ grep -E "$uh_re" "$stream" |
     uh_filter |
     report user@host
 grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
-grep -iE '(password|passwd|token|secret|api_key) *= *["'\'']?[A-Za-z0-9+/_.-]' "$stream" |
+secret_re='(password|passwd|token|secret|api_key) *= *["'\'']?[A-Za-z0-9+/_.-]'
+# Benign ReadyToken Rust code (see header) is blanked; a line is reported
+# only if a credential is still left on it.
+secret_sed='s#[Tt]oken *= *ReadyToken\(# #g;
+s#had_token *= *self\.# #g;
+s#let token *= *if # #g;
+s#_token *= *[0-9]+(u8|u16|u32|u64|usize)([^A-Za-z0-9_]|$)# #g'
+grep -iE "$secret_re" "$stream" |
+    while IFS= read -r l; do
+        t=${l#*"$tab"}
+        r=$(printf '%s\n' "$t" | sed -E "$secret_sed")
+        if printf '%s\n' "$r" | grep -iEq "$secret_re"; then printf '%s\n' "$l"; fi
+    done |
     report secret
 
 if [ -s "$hits" ]; then

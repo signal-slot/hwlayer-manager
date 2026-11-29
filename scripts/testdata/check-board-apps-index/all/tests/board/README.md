@@ -1,3 +1,3 @@
-[app_a](app_a/README.md)
+[app_a](app_a/)
 `app_b`
 See boards/README.md

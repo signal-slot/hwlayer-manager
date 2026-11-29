@@ -61,13 +61,17 @@ flagged.
   and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder);
   a few literal placeholder spellings and
   the reserved example domains; name-at-commit pins (hex only), device-tree
-  unit addresses, `@N`, and systemd instance names; exact public mailing-list
+  unit addresses, `@N` / `@NN`, and systemd instance names; exact public mailing-list
   and archive domains; kernel mailing-list archive URLs with an `@` in the
   message id. The pin, unit-address and mailing-list rules do **not** apply
   to a line that mentions `ssh`, `scp`, `sftp` or `rsync`, so an ssh target
   stays flagged.
 - `tty`: the rpmsg tty node (the RPMSG name) is not a UART.
-- `secret`: values starting with `$`, `<` or `{` (placeholders).
+- `secret`: values starting with `$`, `<` or `{` (placeholders); Rust code
+  of the readiness type `ReadyToken` (a token assigned a `ReadyToken(..)`
+  value, `had_token` computed from `self.`, a token bound to an `if`
+  expression, a `_token` counter set to a suffixed integer such as `100u64`).
+  Another credential on the same line is still reported.
 - Any line containing the marker `secrets-ok` (use sparingly, for documented
   non-board examples only).
 - Not scanned at all: the script, its test and `scripts/check-no-farm-ids.sh`
