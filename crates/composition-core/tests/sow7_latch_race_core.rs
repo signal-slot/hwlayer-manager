@@ -152,7 +152,7 @@ fn drain(engine: &mut Engine<Backend>) -> Vec<Result<DisplayEvent, Error>> {
         let stop = event.is_err();
         events.push(event);
         if stop {
-            // An error leaves the queue as it was; poll once more below.
+            // Stop at the first error; the caller polls again to see the rest.
             break;
         }
     }
