@@ -76,6 +76,10 @@ bash "$s" --dry-run --out "$t/o" --cmds "$t/all.txt" > /dev/null || fail "--cmds
 for bad in \
 	"$PC --layer $P; systemctl stop weston-graphical-session" \
 	'systemctl stop seatd-weston' \
+	'reboot' \
+	'modprobe somemodule' \
+	'echo 0 > /dev/mmcblk0boot0' \
+	'fw_setenv bootcmd x' \
 	"$PC --layer $P && reboot"; do
 	if bash "$s" --dry-run --out "$t/o" --cmd "$bad" > /dev/null 2>&1; then
 		fail "forbidden line accepted: $bad"
