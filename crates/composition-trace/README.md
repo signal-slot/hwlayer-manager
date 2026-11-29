@@ -21,7 +21,7 @@ Public items of `src/` (**read from source**, `src/lib.rs` re-exports):
 - `Assignments`: the owned assignments of a parsed line.
 - `ParseError { kind, offset }`, `ErrorKind`: why and where a line was refused.
 - `LineTrace<W, C>`: a `Trace` sink writing one line per entry, for `Engine::with_trace`.
-- `runs(&str)`, `Runs`, `Run`, `RunError`: split a log into runs at each `hdr` line.
+- `runs(&str)`, `Runs`, `Run`, `RunError`: split a log into runs at each `hdr` line; see [RUNS.md](./RUNS.md).
 - `PREFIX` (`"CETRACE"`), `VERSION` (`1`): the line prefix and format version.
 
 Format a `TraceEvent`, then parse it back (**observed**: this example was run
