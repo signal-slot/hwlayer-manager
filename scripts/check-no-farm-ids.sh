@@ -103,6 +103,18 @@ FIXTURES=(
   'crates/composition-ffi-staticlib/tests/c/fence_edges.c|uint64_t token = 55;|C test local holding a readiness token id, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A signalled token: submission id|English prose in a C test comment, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A failed token: DROPPED|English prose in a C test comment, not a credential'
+  'scripts/board-run-bundle-scenarios.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
+  'scripts/liftoff-report-lint-README.md|`6.6.23.1`|README example of a four-part version the lint flags'
+  'crates/composition-core/tests/readiness_footprint.rs|let token = size_of::<ReadyToken>();|size of the readiness type, not a credential'
+  'crates/composition-core/tests/readiness_random.rs|// Time-out is per token: once|English prose in a test comment, not a credential'
+  'crates/composition-drm/tests/no_fence_baseline.rs|no readiness token: nothing is requested|English prose in a test comment, not a credential'
+  'crates/composition-fake/tests/readiness_fallback.rs|A failed or timed-out token: the|English prose in a doc comment, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|let mut token = 0xDEAD_BEEF;|out-parameter poison value in a test, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|let mut token = 0xDEAD_BEEF_u64;|out-parameter poison value in a test, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
+  'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
