@@ -23,17 +23,18 @@ async/cursor update path (`atomic_async_check`, `atomic_async_update`) is not co
     files `drivers/gpu/drm/vc4/vc4_kms.c` and `vc4_crtc.c`, fetched from
     `https://raw.githubusercontent.com/raspberrypi/linux/16ae2649dcfadf9d81445b1177a3191efa3cb82e/drivers/gpu/drm/vc4/vc4_kms.c`
     (and `vc4_crtc.c`).
-  - rockchip: mainline tag `v6.18`; files `drivers/gpu/drm/rockchip/rockchip_drm_drv.c` and
-    `rockchip_drm_fb.c` from `git.kernel.org` torvalds/linux with `?h=v6.18`. The running ref
-    `v6.18.55` was not re-read for these two files (the compare note covers only
-    `rockchip_drm_vop2.c`); inferred unchanged.
+  - rockchip: stable tag `v6.18.55` (commit `5c70e682251f50354711645fd494be38495f46ec`), re-read on
+    2026-11-29 UTC from `git.kernel.org` stable (shallow fetch). Line numbers in the rockchip
+    sections below were first read at mainline tag `v6.18`; files `drivers/gpu/drm/rockchip/rockchip_drm_drv.c` and
+    `rockchip_drm_fb.c` from `git.kernel.org` torvalds/linux with `?h=v6.18`. At `v6.18.55`
+    the two files were re-read; see the rockchip section.
   - generic helper: `drivers/gpu/drm/drm_atomic_helper.c` and `drm_atomic.c` at `v6.18`, as in
     [`drm-nonblock-commit-source.md`](drm-nonblock-commit-source.md); `drm_atomic.c:68-94`
     (`drm_crtc_commit_wait`) and `drm_atomic_helper.c:1934-1950`, `:2539-2540` were read again here.
   - VOP2 behaviour in `rockchip_drm_vop2.c` is carried from
     [`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md) (tag `v6.18`); vc4 `vc4_hvs.c` lines
     are carried from [`vc4-replace-pending-source.md`](vc4-replace-pending-source.md).
-- The source files are fetched into the node's dependency cache; this note holds no copy.
+- The source files were fetched shallow into a git object store on the node; this note holds no copy.
 
 ## vc4 (HVS5 and HVS6)
 
@@ -100,8 +101,12 @@ branches found are the clock block and the PV mux code).
   `SCALER6_DISPX_DL(chan)` field `LACT` when `gen >= VC4_GEN_6_C`, else from
   `SCALER_DISPLACTX(chan)`. This is the one HVS5/HVS6 difference on the event path.
 - **read from source** (`vc4_crtc.c:625-635`, `vc4_crtc_send_vblank`): a second sender sends
-  `crtc->state->event` at once; it is called from `:664` and is not the page-flip path (its caller
-  at `:664` was not studied here).
+  `crtc->state->event` at once; it is not the page-flip path. It has two callers at `16ae2649`
+  (`git grep` of `drivers/gpu/drm/vc4`, read from source 2026-11-29 UTC): `vc4_crtc.c:664`, the last
+  step of `vc4_crtc_atomic_disable` (`:639-666`, after `vc4_hvs_atomic_disable`, comment at `:660-663`:
+  issue a vblank event after disabling the CRTC if someone was waiting), and `vc4_hvs.c:1306`, in
+  `vc4_hvs_atomic_flush` (`:1282`) when `drm_dev_enter` fails (device unplugged). Both are the
+  disable and unplug paths, not an overlay flip on a running CRTC (inferred).
 - **inferred**: the event is sent in the first vblank interrupt at which the hardware reports the
   new list as active, so it follows the latch; it is not a submit acknowledgement. Whether the
   hardware switches in that same vblank or earlier is **not measured**. The backend side is in
@@ -109,7 +114,15 @@ branches found are the clock block and the PV mux code).
 
 ## rockchip VOP2 (RK3588)
 
-### Hooks it overrides (`v6.18`)
+### Hooks it overrides (`v6.18`, re-read at `v6.18.55`)
+
+- **read from source** (`v6.18.55`, 2026-11-29 UTC): `rockchip_drm_fb.c` has the same hooks at the same
+  lines as listed below (`:27-29`, `:62-66`, `:68-84`, `normalize_zpos = true` at `:84`), and
+  `rockchip_drm_drv.c` has no commit hook: a search for `atomic_commit`, `commit_tail`,
+  `commit_setup`, `atomic_check` and `.atomic_` found none. Only the lines moved: the
+  `rockchip_drm_mode_config_init` call is at `:177` and the helper suspend/resume at `:249`, `:256`
+  (`v6.18`: `:174`, `:246`, `:253`). So `atomic_commit_tail` and `atomic_commit` match the generic
+  helper at `v6.18.55` as at `v6.18`.
 
 - **read from source** (`rockchip_drm_fb.c:62-66`): `rockchip_drm_mode_config_funcs` has
   `.atomic_check = drm_atomic_helper_check` and `.atomic_commit = drm_atomic_helper_commit`.
@@ -170,11 +183,13 @@ returns.
 
 ## Still open
 
-- `v6.18.55` was not re-read for `rockchip_drm_fb.c` and `rockchip_drm_drv.c`; the HVS5/HVS6
-  boards' kernels versus `16ae2649` is HVS Q7 (kernel-compare notes), and `rpi-6.12.y` was not
-  re-read for the hooks here (the replace-pending note read it).
+- Closed 2026-11-29 UTC: the `v6.18.55` re-read of `rockchip_drm_fb.c` and `rockchip_drm_drv.c`
+  (no change in the hooks). The HVS5/HVS6 boards' kernels versus `16ae2649` is HVS Q7
+  (kernel-compare notes), and `rpi-6.12.y` was not re-read for the hooks here (the replace-pending
+  note read it).
 - `vc4_hvs.c` and `rockchip_drm_vop2.c` lines are carried from the cited notes, not re-read, apart
   from the `commit` / `EBUSY` search above.
-- The caller of `vc4_crtc_send_vblank` (`vc4_crtc.c:664`) was not studied.
+- Closed 2026-11-29 UTC: the callers of `vc4_crtc_send_vblank` are `vc4_crtc.c:664` (CRTC disable)
+  and `vc4_hvs.c:1306` (flush on unplug), both at `16ae2649`.
 - Hardware: when the latch happens relative to the event, and what a board returns for B, are not
   measured.
