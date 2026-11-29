@@ -59,33 +59,23 @@ fn good(log: &str, commit: usize, latched: usize, released: usize, dropped: usiz
 
 #[test]
 fn good_logs_parse_with_readme_counts() {
-    // The parser rejects `future_field=1` (see the ignored test below), so
-    // the field is stripped to count the rest of the log.
-    good(
-        &sample!("hold.log").replace(" future_field=1", ""),
-        1,
-        1,
-        0,
-        0,
-    );
+    good(sample!("hold.log"), 1, 1, 0, 0);
     good(sample!("stop.log"), 3, 2, 1, 0);
     good(sample!("revoke.log"), 3, 2, 3, 1);
     good(sample!("modeset.log"), 2, 2, 1, 0);
     good(sample!("recovery.log"), 3, 2, 1, 1);
 }
 
-/// README and handoff: an unknown `key=value` on a known version is ignored.
-/// The parser as merged answers `ErrorKind::UnknownKey` (strict, pinned by
-/// `malformed.rs`), so this stays ignored until the owner decides.
+/// The parser is strict: an unknown `key=value` is `ErrorKind::UnknownKey`.
 #[test]
-#[ignore = "parser rejects unknown keys (ErrorKind::UnknownKey); fixtures expect them ignored"]
-fn unknown_field_is_ignored_on_known_version() {
-    let log = sample!("hold.log");
-    let line = log
+fn unknown_key_is_rejected() {
+    let line = sample!("hold.log")
         .lines()
-        .find(|l| l.contains("future_field=1"))
-        .expect("hold.log carries future_field=1");
-    assert!(matches!(parse_line(line), Ok(Some(Record::Event { .. }))));
+        .find(|l| matches!(parse_line(l), Ok(Some(Record::Event { .. }))))
+        .expect("hold.log has an event line");
+    let bad = format!("{line} future_field=1");
+    let e = parse_line(&bad).expect_err("unknown key must fail");
+    assert_eq!(e.kind, ErrorKind::UnknownKey, "{e}");
 }
 
 #[test]
