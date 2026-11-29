@@ -40,6 +40,15 @@ The BSP 7.8.0 U-Boot recipe and its `SRCREV` are **not read** (§6, Q1).
   found". `git ls-remote` works (refs only); `git clone` and `git fetch` of that
   host were not permitted in this session. So the recipe, its `SRCREV`, its
   defconfig and its device trees stay unread (**open**).
+- **Partial read, 2026-11-29 (later):** a plain `curl` of the cgit tree page
+  `https://git.toradex.com/cgit/meta-toradex-nxp.git/tree/recipes-bsp/u-boot?h=scarthgap-7.x.y`
+  was served (cgit page, not the challenge). It lists one U-Boot recipe,
+  `u-boot-toradex_2024.04.bb`, and a `files` directory (**read from source**,
+  branch head only, not the 7.8.0 commit). The version `2024.04` in the name is
+  **inferred** to be the U-Boot base, so a Toradex fork branch such as
+  `toradex_imx_lf_v2024.04` is the likelier source than upstream `v2026.07`
+  (names only). The recipe body (`SRCREV`) was still not read: fetching the
+  `plain/` URL was not permitted, so Q1 stays **open**.
 - **Which U-Boot the board ran.** Not read from the board (no access), so the
   U-Boot version of the running image is **open** too.
 - **The distro boot script** (`boot.scr` of `meta-toradex-bsp-common`), which
