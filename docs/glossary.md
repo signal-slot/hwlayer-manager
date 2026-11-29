@@ -16,6 +16,12 @@ defined from outside knowledge (search of 2026-11-28).
 repository contrasts them with the M7 when asking who owns the display. First
 used: `README.md`; the ownership question is in `docs/platform-capabilities.md`.
 
+**acquire fence**: A fence a producer hands over with a buffer; the display must
+not read the buffer before it signals. The engine's DRM backend passes it as
+`IN_FENCE_FD` (host tests on the recorded topologies; a vkms test exists but is
+ignored by default). Covered in [sync-fences.md](sync-fences.md) §3.2 and
+[fences/producer-fences.md](fences/producer-fences.md).
+
 **Advice**: The result of the advisory planner (`composition_core::Advice`): per
 layer, whether it sits on a plane or is composed, and why not. It is not a
 `Plan` and has no way to commit. Defined in
@@ -131,6 +137,11 @@ serves all channels. Read from source (2026-11-28) in
 
 **DLM**: Short for *drm-lease-manager* in `docs/dlm-aarch64.md`.
 
+**dma_fence**: The Linux kernel's in-kernel completion object that `sync_file`
+and DRM fences are built on. The repository records it from source notes only,
+not from running one: [fences/drm-core-source.md](fences/drm-core-source.md),
+[fences/vkms-source.md](fences/vkms-source.md).
+
 **DPU**: The i.MX95 display processing unit. The repository knows it from
 driver source (`dpu95`) and device-tree text, not from running it. First
 used: `SoW.md`; the source reading is `docs/imx95-dpu-source-6.6.md`.
@@ -171,6 +182,13 @@ reads linear buffers and NV formats and has the 8x scaler; rotation is
 [rk3588-vop2-scale-source.md](rk3588-vop2-scale-source.md) and
 [rk3588-vendor-vop2-source.md](rk3588-vendor-vop2-source.md). The repository
 docs do not use a separate "Smart window" term.
+
+
+**explicit sync**: Synchronization in which the producer passes a fence with the
+buffer (here `IN_FENCE_FD`) and the display waits on that fence, not on the
+buffer's attached state. The engine's design is explicit; see
+[sync-fences.md](sync-fences.md) §3 and
+[fences/syncobj-vs-syncfile.md](fences/syncobj-vs-syncfile.md).
 
 **ExtDst**: An i.MX95 DPU block at the end of the pipeline. The repository
 records that the stock Zephyr `socionext,dpu` driver uses `ExtDst0` and that
@@ -234,6 +252,14 @@ in [vc4-mainline-source.md](vc4-mainline-source.md).
 **i.MX95**: The NXP SoC of the main board target (A55 cores and an M7). First
 used: `SoW.md`.
 
+
+**implicit sync**: Synchronization in which the kernel waits on fences attached to
+the buffer itself, so the producer passes none. The engine does not rely on it;
+how drivers treat it is read from source in
+[fences/vc4-source.md](fences/vc4-source.md) and
+[fences/imx95-dpu-source.md](fences/imx95-dpu-source.md); the contrast is in
+[sync-fences.md](sync-fences.md) §1 and §3.2.
+
 **imx_rproc**: The Linux remoteproc driver for NXP cores, including the i.MX95
 M7. The repository reads what it accepts as an ELF and its address map from
 source. First used: [imx95-m7-rproc-load.md](imx95-m7-rproc-load.md).
@@ -243,6 +269,13 @@ assembles as `flash.bin`; the System Manager runs from it, and the SM
 configuration is baked into the SM binary. Read from source in
 [imx95-display-handover.md](imx95-display-handover.md) §3; the board rules
 forbid writing it.
+
+
+**in-fence (IN_FENCE_FD)**: The DRM plane property that takes an acquire fence as a
+file descriptor. `composition-drm` sets it only where the driver lists it, shown
+by host tests on the recorded topologies (presence per probe:
+[fences/property-presence.md](fences/property-presence.md)); design in
+[sync-fences.md](sync-fences.md) §3.2.
 
 ## L
 
@@ -324,6 +357,12 @@ them is open question Q8 in [rk3588-backend-design.md](rk3588-backend-design.md)
 
 **OSTree deployment**: One bootable, versioned root filesystem tree managed by OSTree, which Torizon OS uses for atomic updates and rollback, per Toradex documentation. The M3 board rule (return the board to Torizon) means booting the deployment again. See `Torizon OS`.
 
+**out-fence (OUT_FENCE_PTR)**: The DRM CRTC property that makes a commit return a
+fence which signals when the commit's frame is on screen. `composition-drm`
+requests it only where the driver lists it, shown by host tests on the recorded
+topologies; design in [sync-fences.md](sync-fences.md) §3.2, the writeback case
+in [fences/writeback-out-fence.md](fences/writeback-out-fence.md).
+
 **output**: The engine's scan-out target (`OutputId`); in DRM terms a CRTC with
 its connector. First defined: `crates/composition-core/src/types.rs`.
 
@@ -372,9 +411,28 @@ reached the screen, it never did, a buffer may be reused. First defined:
 existing demo. What enforces the split is not recorded
 (`docs/am62p-imx95-matrix.md`). First used: `SoW.md` §5.2.
 
+
+**readiness timeout**: The tick count after which a buffer still pending on its
+readiness token becomes `TimedOut`; it is off by default and the caller
+supplies the time. Shown on the fake backend on host; policy in
+[fences/timeout-policy.md](fences/timeout-policy.md).
+
+**readiness token**: An opaque value a caller attaches to a buffer to say it is not
+yet ready; submit refuses the buffer until the token is signalled. It is in
+`composition-core` and behaves the same on host with and without fences; design
+in [sync-fences.md](sync-fences.md) §3.1, tests in
+[fences/test-matrix.md](fences/test-matrix.md).
+
 **release**: The moment a buffer is no longer referenced by the display and may
 be written again; reported as `Released`. A successful submission does not
 imply it. First used: `SoW.md` §4; `crates/composition-core/src/presentation.rs`.
+
+
+**release fence**: A fence that signals when the display no longer reads a buffer,
+so the producer may write it again. The engine's equivalent is the `Released`
+event, shown on host; a fence form is design only in
+[sync-fences.md](sync-fences.md) §3 and compared in
+[fences/sow-mapping.md](fences/sow-mapping.md).
 
 **remoteproc**: The Linux framework that loads firmware onto a remote core and
 starts and stops it. For the i.MX95 M7 the repository has a load script and a
@@ -422,6 +480,21 @@ static library for Zephyr and bare-metal builds. First used: `README.md`.
 In code the states are `Writable`, `Ready`, `Submitted` and `Scanning`, and
 `Released` is an event. First used: `SoW.md` §4;
 `crates/composition-core/src/presentation.rs`.
+
+
+**submitted / latched / released events**: The three events of `SoW.md` §7 that
+the engine reports separately (`Submitted` return, `Presented`, `Released`;
+`Dropped` for a frame that never shows). Their order is shown on host on the
+fake backend; the mapping is in [fences/event-model.md](fences/event-model.md)
+and [sync-fences.md](sync-fences.md) §3.
+
+**sync_file**: The Linux file descriptor that wraps a `dma_fence`; it is what
+`IN_FENCE_FD` and `OUT_FENCE_PTR` carry. Read from source only:
+[fences/syncobj-vs-syncfile.md](fences/syncobj-vs-syncfile.md).
+
+**syncobj**: The DRM synchronization object, a handle that holds a fence and can be
+exported as a `sync_file`. The repository does not use it; the comparison is in
+[fences/syncobj-vs-syncfile.md](fences/syncobj-vs-syncfile.md).
 
 **System Manager (SM)**: NXP firmware on the i.MX95 that provides SCMI and whose
 configuration would decide which core owns which resource; the repository says
