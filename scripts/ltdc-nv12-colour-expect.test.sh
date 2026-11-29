@@ -92,7 +92,7 @@ done
 python3 -I "$tool" judge "$tmp/flat-bt601-full.ppm" --yuv 235,128,128 --region 0,0,10,10 --tolerance 3 >/dev/null 2>&1
 [ $? -eq 1 ] && ok "no match -> exit 1" || bad "no-match exit"
 # tie: white does not separate the encodings
-o=$(python3 -I "$tool" judge "$tmp/bt601-limited.ppm" --yuv 235,128,128 --region 400,300,20,20 2>&1)
+o=$(python3 -I "$tool" judge "$tmp/bt601-limited.ppm" --yuv 235,128,128 --region 600,400,20,20 2>&1)
 echo "$o" | grep -q "^TIE" && ok "white reports a tie" || bad "white tie"
 # input errors
 python3 -I "$tool" judge "$tmp/nope.ppm" --yuv 1,2,3 --region 0,0,1,1 >/dev/null 2>&1
