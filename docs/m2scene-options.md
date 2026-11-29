@@ -83,7 +83,7 @@ Read from source: lines 48-75 (output doc comment), 245-262, 655-697, 779,
 | `DEVICE <path>` | Device run (`(not opened)` suffix in a dry run) | |
 | `KERNEL <osrelease>` | Device run | From `/proc/sys/kernel/osrelease`, `unknown` if unreadable. |
 | `DRIVER <name> profile <Profile>` | Device run, after the device opened | Driver name from the backend. |
-| `MODE <W>x<H> at <R.RRR> Hz output N (crtc C)` | Device run, after master and output lookup | Refresh in mHz split as `R.RRR`. |
+| `MODE 1280x800@60.000Hz output 0 (crtc 31)` (literal example) | Device run, after master and output lookup | Fields: `{width}x{height}@{refresh}Hz`, refresh printed as whole Hz, a dot and three digits of the milli-Hz remainder; then the output index and the CRTC id. Source: `m2scene.rs:828`. |
 | `SCENE layer=base\|top buffer=a,b format=AR24 src=... dst=... zorder=Z blend=premultiplied alpha=0xAAAA` | Two lines, before the trace header | `top` carries the `--plane-alpha` value. |
 | `CETRACE v=1 ev=hdr ...` | Before the first frame | Header; `clock=monotonic_ns`, or `rel_ns` if the monotonic base cannot be read. |
 | `CETRACE v=1 ev=validate\|commit\|latched\|released ...` | Per frame | Also `dropped`, `latch_timeout`, `device_lost`, `caps_changed` events when they occur (lines 492-575). |
