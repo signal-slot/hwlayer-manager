@@ -14,10 +14,12 @@
 //! are copied from `advise_scenes.rs` (itself a copy in minimal form of
 //! `rk3588_two_ports.rs` and `bcm2711_hvs5.rs`); that file is unchanged.
 
+use composition_core::planner::plan;
 use composition_core::{
-    advise, Advice, AdviceError, AdviseOptions, BlendMode, BufferId, BufferInfo, BufferLookup,
-    Capabilities, ComposeTarget, FormatModifier, Frame, Layer, Modifier, OutputCaps, OutputId,
-    PixelFormat, Placement, PlaneCaps, PlaneId, PlaneKind, Rect, Size, Verdict, Zpos,
+    advise, advise_with_memory, Advice, AdviceError, AdviseMemory, AdviseOptions, BlendMode,
+    BufferId, BufferInfo, BufferLookup, Capabilities, ComposeTarget, FormatModifier, Frame, Layer,
+    Modifier, OutputCaps, OutputId, PixelFormat, Placement, PlaneCaps, PlaneId, PlaneKind, Rect,
+    Size, StatefulError, StatefulOptions, Verdict, Zpos,
 };
 
 const XR24: PixelFormat = PixelFormat::XRGB8888;
@@ -378,6 +380,105 @@ fn sequences() -> Vec<Sequence> {
             alternate_at_reach(HVS_REACH as u32, 16, bcm2711::layers),
         ),
     ]
+}
+
+/// The planner accepts the frame with the composed run replaced by one
+/// full-output layer of the composition buffer (same check as
+/// `advise_scenes.rs::reduced_frame_plans`, which stays unchanged).
+fn assert_legal(frame: &Frame<'_>, caps: &Capabilities, buffers: &Buffers, advice: &Advice) {
+    const TARGET_BUFFER: BufferId = BufferId(0xc0de);
+    let size = caps.outputs.as_slice()[caps.output_index(frame.output).unwrap()].size;
+    let full = Rect::new(0, 0, size.width, size.height);
+    let mut reduced: Vec<Layer> = Vec::new();
+    let mut inserted = false;
+    for (layer, a) in frame.layers.iter().zip(advice.layers()) {
+        if a.placement == Placement::Compose {
+            if !inserted {
+                reduced.push(Layer::new(TARGET_BUFFER, full, full, layer.z_order));
+                inserted = true;
+            }
+        } else {
+            reduced.push(*layer);
+        }
+    }
+    let mut all = Buffers(buffers.0.clone());
+    all.0.push((TARGET_BUFFER, info(size, XR24)));
+    let reduced = Frame {
+        output: frame.output,
+        layers: &reduced,
+    };
+    plan(&reduced, caps, &all).expect("the advised frame is legal");
+}
+
+type Advisor = Box<
+    dyn FnMut(&Frame<'_>, &Capabilities, &Buffers, &AdviseOptions) -> Result<Advice, AdviceError>,
+>;
+
+/// Stateful advisor with its own memory, buffer ids as layer keys. Every
+/// advice is checked for legality; with `compare` set it is also compared
+/// with the stateless advice of the same frame.
+fn stateful(hold_frames: u16, refusal_ttl_frames: u16, compare: bool) -> Advisor {
+    let mut memory = AdviseMemory::new();
+    Box::new(move |frame, caps, buffers, options| {
+        let keys: Vec<u64> = frame.layers.iter().map(|l| u64::from(l.buffer.0)).collect();
+        let opts = StatefulOptions {
+            advise: *options,
+            layer_keys: &keys,
+            hold_frames,
+            refusal_ttl_frames,
+        };
+        let advice = advise_with_memory(&mut memory, frame, caps, buffers, &opts, 0, |_, _| {
+            Verdict::Accept
+        })
+        .map_err(|e| match e {
+            StatefulError::Advise(e) => e,
+            other => panic!("unexpected stateful error {other:?}"),
+        })?
+        .into_advice();
+        assert_legal(frame, caps, buffers, &advice);
+        if compare {
+            assert_eq!(advice, stateless(frame, caps, buffers, options)?);
+        }
+        Ok(advice)
+    })
+}
+
+#[test]
+fn stateful_plane_set_changes_over_recorded_scenes() {
+    let options = options();
+    let settings: [(u16, u16); 6] = [(0, 0), (2, 0), (4, 0), (0, 4), (2, 4), (4, 4)];
+    println!("advise_with_memory vs advise (stateless): plane-set changes");
+    println!("host count, not a hardware result, not measured on a board");
+    print!("{:<40} {:>9}", "sequence", "stateless");
+    for (h, t) in settings {
+        print!(" {:>8}", format!("h{h}/t{t}"));
+    }
+    println!();
+    for seq in sequences() {
+        let base = replay(&seq, &options, stateless);
+        print!("{:<40} {:>9}", seq.name, base.changes);
+        for (hold, ttl) in settings {
+            let compare = hold == 0 && ttl == 0;
+            let got = replay(&seq, &options, stateful(hold, ttl, compare));
+            print!(" {:>8}", got.changes);
+            assert_eq!(got.ok, got.frames, "{} h{hold}/t{ttl}", seq.name);
+            if compare {
+                assert_eq!(got, base, "{}", seq.name);
+            }
+            // Section 6 test 3: no more flapping than stateless on the
+            // sequences that alternate a layer at the reach.
+            if seq.name.contains("alternates") {
+                assert!(
+                    got.changes <= base.changes,
+                    "{} h{hold}/t{ttl}: {} > {}",
+                    seq.name,
+                    got.changes,
+                    base.changes
+                );
+            }
+        }
+        println!();
+    }
 }
 
 #[test]
