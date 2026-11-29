@@ -44,7 +44,7 @@ it from Linux.
 | LPUART8 | `lpuart8` enabled on Mallow; `serial1` (Verdin UART_2) | AP-NS `OWNER, test` (line 790) | GPIO_IO12 / GPIO_IO13 `OWNER` (lines 939, 940); GPIO_IO14 / IO15 as RTS/CTS `ACCESS` | no: no M7 line | S4, S5, S6 |
 
 Tags for the whole table: SM owners, pads and line numbers: read from source
-(S4, working copy, see section 5). Linux claims: read from source (S5, S6,
+(S4, blob verified against the pin, see section 5). Linux claims: read from source (S5, S6,
 branch head; the match with the running kernel is inferred, as in
 [imx95-m7-console.md](imx95-m7-console.md) section 2.1). The "M7 usable"
 column: inferred from those reads. "not read" in the pads column means the
@@ -79,7 +79,7 @@ stays open.
 | S1 | Zephyr, `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts`, https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts | tag `v4.5.0` = commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` |
 | S2 | Zephyr, `boards/nxp/imx95_evk/imx95_evk-pinctrl.dtsi`, https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/boards/nxp/imx95_evk/imx95_evk-pinctrl.dtsi | same |
 | S3 | Zephyr, `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/dts/arm/nxp/imx/nxp_imx95_m7.dtsi | same |
-| S4 | Toradex SM fork, `configs/verdin-imx95.cfg`, https://git.toradex.com/imx-sm-toradex.git | commit `9e5555333eb27c75dc670945443a13dfc2760f16` (`SRCREV` of the Toradex recipe, per [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 9.1). The lines here were taken from a working copy of the file (git blob `0f8e61776432a599e77f2dd3f51683fc405a90e9`); that it equals the file at the pinned commit is inferred, since its line numbers (LPUART3 at 396 and 785) agree with the section 9 reads of that note, which were taken with `git show` at the pin |
+| S4 | Toradex SM fork, `configs/verdin-imx95.cfg`, https://git.toradex.com/imx-sm-toradex.git | commit `9e5555333eb27c75dc670945443a13dfc2760f16` (`SRCREV` of the Toradex recipe, per [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 9.1). The lines here were taken from a working copy of the file (git blob `0f8e61776432a599e77f2dd3f51683fc405a90e9`); `git rev-parse <commit>:configs/verdin-imx95.cfg` in the `imx-sm-toradex` clone gives the same blob hash, so the working copy is the file at the pinned commit (read from source, 2026-11-29) |
 | S5 | Toradex kernel DT, `imx95-verdin.dtsi` and `imx95-verdin-mallow.dtsi`, https://git.toradex.com/linux-toradex.git, branch `toradex_6.6-2.2.x-imx` | commit `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df` (read 2026-11-28, [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) section 3). The BSP 7.8.0 `SRCREV_machine` is `64f85d65c112c45ceb6c7e0566885afc62b1a551`; [imx95-source-pins.md](imx95-source-pins.md) records that these DT files do not differ between the two |
 | S6 | Same files, the Mallow include that sets `status = "okay"` on lpuart1, lpuart2, lpuart7, lpuart8 | same as S5 |
 | S7 | Toradex, Verdin UART table and the alternative-core page, as quoted in [imx95-m7-console.md](imx95-m7-console.md) (its S7, S10) | pins as given there |
