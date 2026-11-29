@@ -1,6 +1,6 @@
 # i.MX95 SM ownership tables: Verdin iMX95 vs mx95evk
 
-Run date: 2026-11-29. Every finding below is **read from source** (the two
+Run date: 2026-11-29 (§1 and §4 updated 2026-11-30). Every finding below is **read from source** (the two
 `.cfg` files and the two include files named, at the commits named, read
 through `git show` from local clones; no board was accessed), except lines
 tagged **inferred**.
@@ -10,26 +10,18 @@ tagged **inferred**.
 | Config | URL | Commit | Tag |
 |---|---|---|---|
 | Toradex `configs/verdin-imx95.cfg` (1025 lines) | `https://git.toradex.com/imx-sm-toradex.git`, path `configs/verdin-imx95.cfg` | `9e5555333eb27c75dc670945443a13dfc2760f16` (the `SRCREV` of `imx-sm-toradex_1.0.0.bb`; [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.1) | read from source |
-| The fork's own `configs/mx95evk.cfg` (1022 lines), the EVK stand-in used below | same repository and commit | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
-| Included files read by hand: `devices/MIMX95/configtool/device.cfg`, `displaymix.cfg`, `m7mix.cfg` | same repository and commit | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
+| NXP `configs/mx95evk.cfg`, the EVK column | `https://github.com/nxp-imx/imx-sm`, path `configs/mx95evk.cfg` | `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` (tag `lf-6.6.52-2.2.2`, the pin [scripts/sm-cfg-owners-README.md](../scripts/sm-cfg-owners-README.md) names) | read from source (2026-11-30, over HTTPS from `raw.githubusercontent.com` at that commit) |
+| The Toradex fork's own `configs/mx95evk.cfg` (1022 lines), kept only for the comparison in §4 | `https://git.toradex.com/imx-sm-toradex.git` | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
+| Included files read by hand: `devices/MIMX95/configtool/device.cfg`, `displaymix.cfg`, `m7mix.cfg` | Toradex repository, same commit | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
 
-**Deviation.** The item asked for NXP's `configs/mx95evk.cfg` at
-`https://github.com/nxp-imx/imx-sm`, commit
-`af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` (tag `lf-6.6.52-2.2.2`, the pin
-[scripts/sm-cfg-owners-README.md](../scripts/sm-cfg-owners-README.md) names).
-On this node, on 2026-11-29, these were refused ("requires approval") before
-running, so that file was **not** read:
-
-```
-git --git-dir=<deps>/imx-sm-af1e3702/.git cat-file -t af1e37026c6ba19cdca98fd6e91494efd3e7b5ec
-git --git-dir=<deps>/imx-sm-af1e3702/.git show af1e37026c6ba19cdca98fd6e91494efd3e7b5ec:configs/mx95evk.cfg
-git -C <deps>/imx-sm-af1e3702 show af1e37026c6ba19cdca98fd6e91494efd3e7b5ec:configs/mx95evk.cfg
-curl -sSfL https://raw.githubusercontent.com/nxp-imx/imx-sm/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/configs/mx95evk.cfg
-```
-
-The "EVK" column below is therefore the copy of `mx95evk.cfg` that sits in the
-Toradex fork at the Verdin pin. Whether it equals NXP's file at `af1e3702` is
-not known (it has 1022 lines; the record says `af1e3702`'s has 1019).
+**How NXP's file was read (2026-11-30).** The local `git show` of the deps
+checkout, and a `curl -o` or `git show >` redirect into a file, needed approval
+that was not granted for the redirected forms. The `curl -sSfL` of the URL
+above, printed to the terminal, was allowed. So NXP's file was **read in full
+on screen and compared by hand** against the script's tables in §3; it was
+**not** fed to `scripts/sm-cfg-owners.py`, and no `.cfg` copy of it was saved.
+The §3 tables themselves are the script's output for the two Toradex-repository
+files (2026-11-29).
 
 ## 2. Commands
 
@@ -83,14 +75,43 @@ MU rows and `LPUART3` are not on the script's watch list; they are in
 [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4 and were not
 re-read here.
 
-## 4. Diff, Verdin vs EVK (fork copy)
+## 4. Diff, Verdin vs EVK
 
-`diff` of the two script outputs: **empty**. The script's tables for
-`verdin-imx95.cfg` and the fork's `mx95evk.cfg` are identical, for the
-display rows and the M7 rows. Differences between the two files (GPIO, CAN,
-UART pin access, RTC, watchdog action; see §9.2 of the record) do not touch a
-watched resource. This compares two files at one fork commit; it does not
-compare against NXP's `mx95evk.cfg` at `af1e3702` (§1).
+Two comparisons, both **read from source**.
+
+**Verdin vs the fork's `mx95evk.cfg`** (script output, 2026-11-29): `diff` of
+the two outputs is **empty**. Differences between the files (GPIO, CAN, UART
+pin access, RTC, watchdog action; §9.2 of the record) do not touch a watched
+resource.
+
+**NXP `mx95evk.cfg` at `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` vs the §3
+tables** (hand comparison, 2026-11-30; the script was not run on it, §1). For
+every row of §3 NXP's file gives the same answer:
+
+- LMs: LM0 `SM` (did 2, boot 1, `rpc=none`, `safe=feenv`), LM1 `M7` (did 4,
+  boot 2, `rpc=scmi`, `skip=1`, `safe=seenv`), LM2 `AP` (did 3, boot 3,
+  `rpc=scmi`, `skip=1`, `default`).
+- Display and DPU: `DC` (`OWNER, test`), `DC0`, `DC1` and the 14 `DC_*`
+  sub-blocks, `BLK_CTRL_DISPLAYMIX`, `LVDS`, `MIPI_DSI`, `MIPI_PHY` are
+  `OWNER` in the LM2 non-secure section (AP-NS). LM1 lists none of them.
+  `LDB` and `LVDS_PHY` appear in no LM.
+- Clocks: `CLOCK_DISP1PIX`, `CLOCK_DISP2PIX`, `CLOCK_DISP3PIX` and `LDB_PLL`
+  are `ALL` for AP-NS; `VIDEO_PLL1` is `OWNER` for AP-NS; `VIDEO_PLL2` and
+  `CLOCK_LDB` appear nowhere; `CLK_DISPAPB`, `CLK_DISPAXI`, `CLK_DISPOCRAM`
+  are `ALL` in LM0.
+- Power domains: `PD_DISPLAY`, `PD_LVDS` and `PERF_DISP` have no entry in any
+  LM (same bundling through the include as in §5).
+- M7: LM1 has `M7P OWNER`, `IRQSTEER_M7 OWNER`, `PD_M7` and `CPU_M7P`
+  start/stop for msel 0, 1 and 2, and `PD_M7 test`; LM2 has `LMM_1 NOTIFY`
+  and no `CPU_M7P`; `CPU_M7` appears nowhere.
+
+**Result.** The Toradex fork's copy of `mx95evk.cfg` matches NXP's at
+`af1e3702` for the display, LVDS/DSI, clock and power-domain rows, and for the
+M7 rows, as far as a hand read of the watched rows goes. The line counts
+differ (the fork's is 1022; the record gives 1019 for NXP's), so the files are
+not identical; the differences were not enumerated and none was seen on a
+watched row. Verdin vs NXP EVK is therefore also "no display or M7
+difference". The `LM2` pin-by-pin and non-watched rows were not compared.
 
 ## 5. Includes (the script does not follow `include` lines)
 
@@ -128,5 +149,5 @@ and does not contradict it; that doc is unchanged.
   §9.4 (`CpuStart` needs `EXCLUSIVE`, `LmmBoot` needs `PRIV`), a Linux start
   of the M7 would be denied (the denial is inferred from those source
   checks; not observed).
-- **Verdin vs EVK.** No display or M7 difference between the two files at this
-  commit. A difference from NXP's file at `af1e3702` is not excluded (§1).
+- **Verdin vs EVK.** No display or M7 difference against the fork's copy, nor
+  against NXP's file at `af1e3702` (hand comparison, §4).
