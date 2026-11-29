@@ -320,8 +320,13 @@ def main():
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.date):
         ap.error("--date must be YYYY-MM-DD")
     if a.input:
-        with open(a.input, encoding="utf-8", errors="replace") as f:
-            text = f.read()
+        try:
+            with open(a.input, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError as e:
+            print("probe-table: cannot read %s: %s" % (a.input, e.strerror or e),
+                  file=sys.stderr)
+            return 1
     else:
         text = sys.stdin.read()
     try:
