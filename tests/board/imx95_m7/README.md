@@ -124,7 +124,7 @@ Verdin board):
 | Item | Value |
 |---|---|
 | Zephyr | `https://github.com/zephyrproject-rtos/zephyr`, tag `v4.5.0` (`ZEPHYR_TAG` in `scripts/prepare-zephyr.sh`, which is where this pin comes from) |
-| Modules | `cmsis`, `cmsis_6`, `hal_nxp`, `libmetal`, `open-amp`, at the revisions of `west.yml` in that tag |
+| Modules | `cmsis`, `cmsis_6`, `hal_nxp`, `libmetal`, `open-amp`, at the revisions of `west.yml` in that tag; `scripts/prepare-zephyr.sh` fetches all of them, including `open-amp` and `libmetal` (`sh scripts/prepare-zephyr.sh --print-modules` lists them offline) |
 | Zephyr SDK | 1.0.1 (`SDK_VERSION` in `scripts/prepare-zephyr.sh`), toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
 
 ## Prepare the workspace
