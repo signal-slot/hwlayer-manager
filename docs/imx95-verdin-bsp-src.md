@@ -26,9 +26,18 @@ Two imx-sm pins are in use across the i.MX95 notes. This note reads
 Neither is proven to be the SM the board runs, which reports firmware version
 0x23e (observed 2026-11-27, S1/S2); each statement names the pin it rests on.
 
-The Toradex SHA is the branch head on the resolution date, not the SRCREV of
-BSP 7.8.0 (that recipe in `meta-toradex-nxp` was not read), so it identifies
-the tree but is **inferred** to be near, not equal to, the running kernel.
+The Toradex SHA `8ad2b7ff` is the branch head on the resolution date
+(2026-11-28), not the SRCREV of BSP 7.8.0. The 7.8.0 `SRCREV_machine` is
+`64f85d65c112c45ceb6c7e0566885afc62b1a551` (**read from source** in
+`meta-toradex-nxp` commit `e0f9a9c3a84f`, recipe
+`linux-toradex_6.6-2.2.x.bb:36-40`, 2026-11-28; chain in
+[imx95-m7-memory-map.md](imx95-m7-memory-map.md) section "How K is tied to
+BSP 7.8.0", row 4, pins K and N). The Verdin/Mallow DT files and
+`drivers/remoteproc/imx_rproc.c` are identical at `64f85d65` and `8ad2b7ff`
+(**read from source**, `git diff` empty, 2026-11-28; same document, pin T), so
+the statements below that rest on `8ad2b7ff` hold for the 7.8.0 tree for those
+files. That this tree is the running `6.6.157-7.8.0` kernel is **inferred**
+(version string plus release tag; same document).
 
 ## 2. SM logical-machine assignment (read from source)
 
@@ -118,10 +127,14 @@ Which core would take the DPU interrupts (an NVIC mapping for the
 | `git ls-remote https://github.com/toradex/linux-toradex.git` | "Repository not found" (a GitHub copy under that name is **inferred** absent; a rename or privacy change would look the same) |
 | `raw.githubusercontent.com/torvalds/linux/v6.18/.../imx95-verdin.dtsi`, `imx95-toradex-smarc.dtsi` | HTTP 404 at that tag; not used |
 
-Still unread: the `meta-toradex-nxp` recipe and SRCREV for BSP 7.8.0; the
-Toradex `imx_rproc.c` at `8ad2b7ff` (it would settle from source whether the
-board's driver starts the M7 by SMC or SCMI LMM; the board shows no LMM or CPU
-SCMI driver, observed 2026-11-27, S2); the carrier dts of the "Verdin
+Settled since this note was first written (2026-11-28): the
+`meta-toradex-nxp` recipe and SRCREV for BSP 7.8.0 (section 1 above).
+Still unread: a comparison of the Toradex `imx_rproc.c` (identical at
+`64f85d65` and `8ad2b7ff`, per [imx95-m7-memory-map.md](imx95-m7-memory-map.md)
+pin T) against NXP's 6.6.52 copy, so whether the board's driver starts the M7
+by SMC or SCMI LMM is **not established** from the Toradex source
+([imx95-m7-verdin-bsp.md](imx95-m7-verdin-bsp.md), the open-points list; the
+board shows no LMM or CPU SCMI driver, observed 2026-11-27, S2); the carrier dts of the "Verdin
 Development Board" model; any Toradex-shipped SM config for the Verdin
 (`verdin-imx95`, [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)); imx-mkimage; the display overlay for
 the 10.1" LVDS panel (it is not in the files above).
