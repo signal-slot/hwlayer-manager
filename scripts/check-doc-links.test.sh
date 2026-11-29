@@ -100,6 +100,18 @@ git add . >/dev/null 2>&1
 check dated-doc-anchor-bad 1 'docs/index.md:1: missing anchor linux-board-scenarios-2026-11-28.md#run-a9' --anchors
 git rm -q -f docs/index.md docs/linux-board-scenarios-2026-11-28.md
 
+# Fixtures under testdata/ are skipped; a broken link in docs/ still fails.
+mkdir -p scripts/testdata/x/tests testdata
+echo '[gone](app_a/README.md)' > scripts/testdata/x/tests/README.md
+echo '[gone](nope.md)' > testdata/t.md
+git add . >/dev/null 2>&1
+check testdata-ignored 0 ''
+echo '[gone](nope.md)' > docs/real.md
+git add . >/dev/null 2>&1
+check docs-still-fails 1 'docs/real.md:1: missing target nope.md'
+absent testdata-not-reported 'testdata/'
+git rm -q -f docs/real.md
+
 # Works from a subdirectory too.
 echo '[x](nope.md)' > sub\ dir/c.md
 git add . >/dev/null 2>&1
