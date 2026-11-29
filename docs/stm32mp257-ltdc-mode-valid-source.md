@@ -85,6 +85,8 @@ The chain is LTDC, DSI host `dsi@48000000` (`st,stm32mp25-dsi`, driver `dw_mipi_
 
 ## Open rows
 
+**Note, 2026-11-29: fetch failed, row 1 stays open.** A second attempt to read the ST 6.6 `ltdc.c` and the `st,stm32-ltdc.yaml` binding at commit `548f960c059bc4b9165cb69895fd67551f6061ca` did not get any file. The shallow `git clone` of `STMicroelectronics/linux` (branch `v6.6-stm32mp`) and the `curl` of the raw files were both refused by the work environment (no network permission). No ST tree under the project's dependency cache holds that commit's `drivers/gpu/drm/stm`, so there was nothing local to read. No row above was changed and no new claim was made.
+
 1. Re-read the ST 6.6 `ltdc_encoder_mode_valid` and `ltdc_crtc_atomic_enable` bodies, and the `st,stm32-ltdc.yaml` binding (for any `max-freq` or `st,burstlen`-like property), when the network allows it. The mainline bodies are quoted above.
 2. The `dw_mipi_dsi_stm` and `adv7511` `mode_valid` limits (section 5).
 3. The hardware maximum of the LTDC timing fields from the reference manual (section 4).
