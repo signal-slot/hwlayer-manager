@@ -277,12 +277,12 @@ apart (Q2).
 
 | Case | Host time (UTC) | src → dst | Commit | Matching reference | `fifo_underrun_warning` while held (≈1.4 s) |
 |---|---|---|---|---|---|
-| h4-v4 | host time not recorded (within 22:46:00Z–22:47:24Z); not re-run, see below | 240x135 → 960x540 | ok, 801 ms | none | +279 |
-| h4-v2 | host time not recorded (same range); not re-run, see below | 240x270 → 960x540 | ok, 747 ms | none | +98 |
-| h2-v4 | host time not recorded (same range); not re-run, see below | 480x135 → 960x540 | ok, 748 ms | none | +310 |
-| h1.5-v1.5 | host time not recorded (same range); not re-run, see below | 640x360 → 960x540 | ok, 747 ms | none | +105 |
-| h3-v3 | host time not recorded (same range); not re-run, see below | 320x180 → 960x540 | ok, 748 ms | none | +192 |
-| h1-v1 | host time not recorded (same range); not re-run, see below | 960x540 → 960x540 | ok, 746 ms | all five (identical pictures) | +0 |
+| h4-v4 | host time not recorded (within 22:46:00Z–22:47:24Z); re-run attempted at host 2026-11-29T02:55:21Z, no result (see "Re-run with ltdc_crcprobe") | 240x135 → 960x540 | ok, 801 ms | none | +279 |
+| h4-v2 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 240x270 → 960x540 | ok, 747 ms | none | +98 |
+| h2-v4 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 480x135 → 960x540 | ok, 748 ms | none | +310 |
+| h1.5-v1.5 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 640x360 → 960x540 | ok, 747 ms | none | +105 |
+| h3-v3 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 320x180 → 960x540 | ok, 748 ms | none | +192 |
+| h1-v1 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 960x540 → 960x540 | ok, 746 ms | all five (identical pictures) | +0 |
 
 - Observed 2026-11-27: each scaled picture gave a stable CRC (the same
   about 0.5 s later, and the same in the repeat run). It **matched none of
@@ -845,6 +845,8 @@ Status after the re-run of 2026-11-28 (observed 2026-11-28):
 | `scale_probe` plane 49 | re-run, host 2026-11-28T07:48:37Z |
 | `scale_probe` plane 42 `--dst 1920x1080` | re-run, host 2026-11-28T07:48:37Z |
 | six scaled-commit cases (h4-v4, h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1) | **not re-run: the `crcprobe` tool is not in the repository.** Original range kept: 22:46:00Z to 22:47:24Z on 2026-11-27 |
+| scaled-commit case h4-v4, 2026-11-29 | re-run attempted with `ltdc_crcprobe`, host 2026-11-29T02:55:21Z to 02:55:23Z: **no result**, the tool stopped at its first CRC read (see "Re-run with ltdc_crcprobe"). Original values kept |
+| scaled-commit cases h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1, 2026-11-29 | **not repeated**: the same CRC read fails the same way in every scale case, so these runs could not give a result. Original range kept |
 
 None of the nine runs left the display stopped in the original session.
 
@@ -891,6 +893,59 @@ The six scaled-commit cases stay not re-run, with the original range
 `/tmp` or anywhere on the board, and no file or commit of this repository
 contains it (`git log --all -S crcprobe` finds only this note). Writing a new
 probe would be a new experiment, which this re-run does not do.
+
+## Re-run with ltdc_crcprobe (2026-11-29)
+
+Observed 2026-11-29 (host UTC date), over ssh only. The six scaled-commit
+cases were to be repeated one per invocation with
+[`ltdc_crcprobe`](../crates/composition-drm/examples/ltdc_crcprobe.rs), the
+committed replacement of the throwaway `crcprobe`, each with its own host
+`date -u` right before and after. The probe was built at commit `5b28905cfadc`
+for `aarch64-unknown-linux-musl` (rust-lld) without
+`scripts/cross-aarch64.sh`. It went to a directory under the board's `/tmp`,
+which was removed at the end. Each step below was one ssh command, and
+`weston-graphical-session` and `seatd-weston` were stopped once for all of them
+and started again at the end. No DRM, udev or seat configuration was changed,
+nothing was installed, and there was no reboot, serial, flashing or boot-chain
+change. One write went to debugfs: `--crc-control auto` on the h4-v4 run
+wrote `auto` to `crtc-0/crc/control`, as the 2026-11-27 runs did (Q2). The
+`control` file read back empty (zero bytes) before and after the session.
+
+| Host time before → after (UTC) | Step | Observed | Tag |
+|---|---|---|---|
+| 2026-11-29T02:55:05Z → 02:55:06Z | Pre-check, then stop both services | `systemctl is-active weston-graphical-session seatd-weston` printed `active` twice; `transfer_error=0 fifo_underrun_error=0 fifo_underrun_warning=0`; then `systemctl stop weston-graphical-session seatd-weston`, after which `is-active` printed `inactive` twice | observed 2026-11-29 |
+| 2026-11-29T02:55:09Z → 02:55:10Z | h4-v4, `ltdc_crcprobe /dev/dri/card0 32 41 34 42 scale --modeset --case h4-v4 --hold-ms 1200 --crc-control auto` | `VERDICT ltdc_crcprobe: FAIL no CRTC 32`, exit 2, before any commit or debugfs write. The tool takes `<crtc> <connector>`, and on this board the CRTC is 41 and the connector 32 (debugfs `state`: `crtc[41]: crtc-0`, `connector[32]: HDMI-A-1`). The `32 41` order of the 2026-11-27 command line does not fit the new tool. Counters unchanged, no new dmesg line | observed 2026-11-29 |
+| 2026-11-29T02:55:21Z → 02:55:23Z | h4-v4, the same with `41 32` | `MODE 1920x1080@60Hz period_us=16666 connector 32 crtc 41 crtc_index 0`, `CRC_CONTROL auto`, `RESTORE ok`, then `VERDICT ltdc_crcprobe: FAIL bad crc/data line "\00x00410993 0x0000d103"`, exit 2. No `SCALE` line was printed, so this run has no commit time, CRC, reference match or counter delta. After it: `transfer_error=0 fifo_underrun_error=0 fifo_underrun_warning=0`, no new dmesg line | observed 2026-11-29 |
+| 2026-11-29T02:55:41Z → 02:55:41Z | Read-only look | CRTC 41 `enable=1 active=0` with Weston stopped; `crc/data` could not be read (`Input/output error`), so the raw bytes of an entry were not seen | observed 2026-11-29 |
+| not run | h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1 | **Not repeated.** All six cases share the CRC read that failed, so each would stop the same way without a result. The display was not left stopped: the services came back (below) | inferred (same code path) |
+| 2026-11-29T02:55:53Z → 02:56:06Z | Restore | No new dmesg line since the pre-check; the probe's `/tmp` directory removed (`ls` reports it absent); `systemctl start seatd-weston`, `systemctl start weston-graphical-session`; plane 34 `allocated by = weston`, CRTC `active=1`, `transfer_error=0 fifo_underrun_error=0 fifo_underrun_warning=0` | observed 2026-11-29 |
+
+- Inferred: the kernel's `crc/data` read hands each entry over with a
+  trailing NUL byte after the newline. The second entry then starts with
+  `\0`, and `take_crc_lines` in the example's `logic.rs` trims only
+  whitespace, so the frame field `\00x00410993` does not parse. The first
+  entry parsed, and the second, `0x00410993 0x0000d103` (frame, CRC), did
+  not. This fits the Session B note that entries are separated by a NUL byte
+  (observed 2026-11-27, "Session B: conditions"). The 2026-11-27 throwaway
+  program read the same file without this problem. The failure of
+  `ltdc_crcprobe` is observed; its cause is inferred from the failing line.
+- So the 2026-11-27 results of the six cases (the Q3 table) are neither
+  confirmed nor contradicted. They keep their original range,
+  2026-11-27T22:46:00Z to 22:47:24Z, and stay without a per-case host time
+  until the CRC read is fixed and the cases are run again.
+- Observed 2026-11-29: the counters stayed at `fifo_underrun_warning=0` after
+  the h4-v4 attempt, which showed the scaled picture for a short time. The
+  delta on 2026-11-27 was +279 over about 1.4 s. Inferred: this neither agrees
+  nor disagrees, because the time on screen is unknown and the counters may
+  have been reset by the modeset. It is not a result.
+
+End state, host 2026-11-29T02:55:53Z to 02:56:06Z, on the board:
+
+```text
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+```
 
 ## Summary of sessions A and B
 
