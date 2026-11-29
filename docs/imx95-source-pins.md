@@ -111,6 +111,35 @@ should use.
 | imx-sm tag object | `5c94700d6a54` named as the annotated tag object of `lf-6.6.52-2.2.2` for imx-sm | `f9a8e33f5cde...` named as that tag's object for linux-imx | imx95-display-clocks.md:26 vs imx95-display-handover.md:26, imx95-m7-ldb-driver.md:42, imx95-m7-rproc-load.md. Different repositories, so not a conflict; listed because both are called "the tag object" |
 | Short versus full SHA | 12-character form | 40-character form | feas S1-S10, imx95-display-clocks.md:27, imx95-display-handover.md:26-27, imx95-display-power.md:32, imx95-m7-lvds-route.md:9, imx95-dpu-source-6.6.md:8 give 12 characters. imx95-m7-ldb-driver.md and mm give the full form of the same commits |
 
+### 3.1 Verdicts (checked 2026-11-29, read from source)
+
+Method: `git ls-remote` against each remote on 2026-11-29. A blob-less
+`git fetch` was **not** possible in this run (it was not permitted), so **no
+ancestry was computed and no file or line was checked for existence at any
+commit**. Where a verdict needs that, the row says `undecided` and why.
+Reference pins of the project: Zephyr `v4.5.0` (what `docs/zephyr-workspace.md`
+and `scripts/prepare-zephyr.sh` fetch) and the Toradex BSP 7.8.0 / NXP
+`lf-6.6.52-2.2.2` set.
+
+| Source | What `ls-remote` shows (2026-11-29) | Recommended pin | Docs to change |
+|---|---|---|---|
+| NXP imx-sm | `rel_imx_sm_2025q3` peels to `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec`, as does `lf-6.6.52-2.2.2^{}`. `rel_imx_sm_2026q3` = `eec232878ab7dd460f5a8f3767d39dc7e9412efa` = head of `master` today. Both pins resolve as stated. | Two releases, not an error. For statements about the SM of a 6.6.52 / BSP-era system use `rel_imx_sm_2025q3` (`af1e3702...`). Keep `2026q3` only where a doc says it reads the newest NXP SM. **undecided** whether a cited file or line differs between the two: no fetch. | imx95-verdin-bsp-src.md, imx95-m7-console.md, imx95-m7-memory-map.md (S), imx95-m7-dpu-irq.md: name `2025q3` as the primary pin, or state beside each citation that it is a `2026q3` reading. |
+| Zephyr | `v4.5.0` tag object `d6e5dc6a...`, peeled `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`. `main` head today is `add26c03d61f469481fefca6256da82a3aff831a`, so `e53873cb` is no longer the head of `main`. | `v4.5.0` (`41d10b59...`) for every build, README and board doc. The driver-study docs that cite `display_socionext_dpu.c` and `dsi_nxp_dwc.c` may keep `e53873cb` only as a labelled "source-study commit". **undecided** whether those files exist at `v4.5.0`, and whether `e53873cb` is an ancestor of `main`: no fetch. | To the `v4.5.0` pin: feas (S7), the `imx95_m7`, `imx95_m7_engine` and `imx95_m7_scanout` READMEs, imx95-m7-rpmsg-log.md. Add a "not the build pin" label: imx95-m7-dpu-driver.md, imx95-m7-overlay-design.md. Name one pin only: imx95-m7-ldb-driver.md, imx95-m7-lvds-route.md. |
+| hal_nxp | `master` = `eaffbf4ea1c272988a8a4cbe5c001ad45e0965fd`, no tags. Neither `1a8937f3...` nor `a8b437ef...` is the tip of an advertised branch. The `west.yml` revisions were not re-read. | Follow the Zephyr row: `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` with `v4.5.0`; `1a8937f3...` only with the source-study commit. **undecided**: the `west.yml` revisions, no fetch. | imx95-m7-dpu-driver.md, imx95-m7-dpu-irq.md, imx95-m7-ldb-driver.md (label `1a8937f3` as belonging to `e53873cb` only). |
+| Toradex linux-toradex | `toradex_6.6-2.2.x-imx` head today = `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df`, as in section 1.1. `64f85d65...` is not the head. Ancestry and the 7.8.0 `SRCREV_machine` were not re-checked. | `64f85d65c112c45ceb6c7e0566885afc62b1a551` (7.8.0 `SRCREV_machine`, the kernel the docs say the board runs). `8ad2b7ff` only as "later head, same DT per mm T". **undecided**: ancestry and the mm T identity claim, no fetch. | imx95-verdin-bsp-src.md and feas (S9): use `64f85d65` as the pin, mention `8ad2b7ff` as a later head. |
+| Toradex meta-toradex-nxp | On git.toradex.com `scarthgap-7.x.y` = `b0b9f0fd9d3e4854e3d764bcd2b383b337318f3a` (the commit feas S8 gave as "not read"). The GitHub mirror head is `33dc3310b4ee14c592da5896470dd713cc191a88`, **different** from it. `e0f9a9c3...` and `962f3217b3e4` are not advertised refs. | `e0f9a9c3a84f...` (the commit manifest 7.8.0 pins) for anything about BSP 7.8.0; heads are context only. **undecided**: whether `962f3217` and `e0f9a9c3` are ancestors of the head, no fetch. | imx95-dpu-source-6.6.md:8 and feas S8: use `e0f9a9c3` or label the others "branch head on <date>"; smcfg P3: label `33dc3310` as the mirror head, not the BSP pin. |
+| NXP linux-imx | `lf-6.6.52-2.2.2` tag object `f9a8e33f5cde3e96a57569e9dfa70481fe688943`, peeled `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` = head of `lf-6.6.y` today. Consistent. | Tag `lf-6.6.52-2.2.2` plus the full commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`. | imx95-display-power.md:32, imx95-display-handover.md:26, imx95-m7-lvds-route.md:9: add the commit. |
+| imx-sm tag object | imx-sm tag object `5c94700d6a548ee508a5aa4a821c69ecd5ecc52c`; linux-imx tag object `f9a8e33f5cde3e96a57569e9dfa70481fe688943`. Both as stated. | No conflict (different repositories). | none |
+| Short versus full SHA | Peeled tags today: imx-mkimage `81fca6434be0610f3f9216a762aadc4dc3e8d8db`, uboot-imx `ce32a3dfd3e47ac0cf339ab35a0baee5857cfbc5`, imx-atf `8ec7e38031f8c022a9760a8da77bdc6e1938db8c`; meta-imx branch `474d2b45015f73e6b0d77729e2028b00e008f730`. Each 12-character form in the index is a prefix of these. | The 40-character form everywhere. | feas S1-S10, imx95-display-clocks.md:27, imx95-display-handover.md:26-27, imx95-display-power.md:32, imx95-m7-lvds-route.md:9, imx95-dpu-source-6.6.md:8: expand to full SHAs. |
+
+Remotes reached on 2026-11-29: github.com (nxp-imx, zephyrproject-rtos,
+lmp-mirrors) and git.toradex.com (linux-toradex, toradex-manifest,
+meta-toradex-nxp, imx-sm-toradex); none was unreachable. Manifest tag `7.8.0`
+still resolves to `d989ca3a34d834e0829b1ee2ef92822ec32b046e` and
+`imx-sm-toradex` `main` to `3aa8a77a15d66701df5962e883b77ddd1db8c215`. Section 4
+is unchanged; its overlaps are the missing commits on the Zephyr `main` and
+`hal_nxp` rows, which the Zephyr and hal_nxp verdicts above settle.
+
 ## 4. Citations that are not fully pinned
 
 Format `doc:line`. Items are grouped by what is missing.
