@@ -27,9 +27,9 @@ study.
 Of the `H:` citations, `fsl_lcdifv2.h`, `fsl_elcdif.h` and `fsl_pxp.h` lines
 were re-checked against the pinned hal_nxp commit in a later audit; the one
 correction found is applied below. The features header
-`MIMXRT1176_cm7_features.h` was checked only against another hal_nxp checkout
-(`a8b437e`), because the fetch at the pin was refused: its rows are marked
-"features header: not verified at the pin". The `Z:` citations were
+`MIMXRT1176_cm7_features.h` was then fetched at the pin and its cited lines
+(`:620`, `:629-635`, `:631`, `:973-987`) match; those rows say "features
+header confirmed at the pin". The `Z:` citations were
 re-checked from a fetched file at the pin only for
 `drivers/display/display_mcux_elcdif.c:34-35` (row in §2.1); the other `Z:`
 rows keep their original lines and are "not verified at the pin" (the
@@ -66,7 +66,7 @@ source and are cited as such.
 | Fact | Where | Tag |
 |---|---|---|
 | The HAL exposes one frame buffer: only `ELCDIF_SetNextBufferAddr` (writes `NEXT_BUF`) selects pixels; no layer index exists in the API | H: `drivers/elcdif/fsl_elcdif.h:404-409` | read from source |
-| The SoC feature header says `FSL_FEATURE_LCDIF_HAS_NO_AS` (no alpha surface) for the RT1176 | H: `devices/RT/RT1170/MIMXRT1176/MIMXRT1176_cm7_features.h:620` | read from source (header value, not measured; features header: not verified at the pin) |
+| The SoC feature header says `FSL_FEATURE_LCDIF_HAS_NO_AS` (no alpha surface) for the RT1176 | H: `devices/RT/RT1170/MIMXRT1176/MIMXRT1176_cm7_features.h:620` | read from source (header value, not measured; confirmed at the pin) |
 | RGB-mode pixel formats in the HAL: RAW8, RGB565, RGB666 (unpacked), XRGB8888, RGB888 | H: `fsl_elcdif.h:156-161` | read from source |
 | Zephyr's eLCDIF driver advertises only RGB565, XRGB8888 (alpha byte unused), RGB888 | Z: `drivers/display/display_mcux_elcdif.c:34-35` | read from source |
 | No alpha, blend, scaling or ordering control exists on this controller in the HAL or driver | H: `fsl_elcdif.h` (whole file); Z: `drivers/display/display_mcux_elcdif.c` (whole file) | read from source (absence, whole file); that the hardware lacks them is inferred (needs the RM) |
@@ -76,7 +76,7 @@ source and are cited as such.
 
 | Fact | Where | Tag |
 |---|---|---|
-| The RT1176 has 8 LCDIFv2 layers and 2 layer colour-space converters (`FSL_FEATURE_LCDIFV2_LAYER_COUNT (8)`, `..._LAYER_CSC_COUNT (2)`), 2 interrupt domains, and a CLUT RAM at offset 0x2000 | H: `MIMXRT1176_cm7_features.h:629-635` | read from source (header value, not measured; features header: not verified at the pin) |
+| The RT1176 has 8 LCDIFv2 layers and 2 layer colour-space converters (`FSL_FEATURE_LCDIFV2_LAYER_COUNT (8)`, `..._LAYER_CSC_COUNT (2)`), 2 interrupt domains, and a CLUT RAM at offset 0x2000 | H: `MIMXRT1176_cm7_features.h:629-635` | read from source (header value, not measured; confirmed at the pin) |
 | The HAL has per-layer calls: size, offset, buffer config, buffer address, enable, background colour, blend config, colour-space mode | H: `drivers/lcdifv2/fsl_lcdifv2.h:462`, `:476`, `:489`, `:500`, `:512`, `:549`, `:561`, `:572` | read from source |
 | Layer pixel formats: LUT index 1/2/4/8 bpp, RGB565, ARGB1555, ARGB4444, YUV 4:2:2 packed (UYVY, VYUY, YUYV, YVYU), RGB888 (24-bit packed), ARGB8888, ABGR8888 | H: `fsl_lcdifv2.h:148-167` | read from source |
 | No planar or semi-planar YUV format (NV12 and the like) is listed | H: `fsl_lcdifv2.h:148-167` | read from source |
@@ -102,10 +102,10 @@ the planner would have to refuse them or route them through the PXP.
 | The PXP is a separate node (`nxp,pxp`, `#dma-cells = <0>`) and Zephyr drives it as a DMA device | Z: `dts/arm/nxp/imxrt/imxrt11xx/nxp_rt11xx.dtsi:1099-1104`; `drivers/dma/dma_mcux_pxp.c:23`, `:182` | read from source (DT value, not measured; not verified at the pin) |
 | So the PXP is a memory-to-memory engine, not part of the scan-out path | the row above | inferred (the DT node and DMA binding do not by themselves show the scan-out path; RM not read) |
 | The HAL enum offers rotation 0/90/180/270 with a choice to rotate the output buffer or the process surface; flips: horizontal, vertical, both | H: `drivers/pxp/fsl_pxp.h:276-296`, `:1736` | read from source |
-| The RT1176 features header sets `HAS_NO_ROT_POS (1)` (`MIMXRT1176_cm7_features.h:987`), so whether the process-surface rotation position works on this SoC is unconfirmed | H: `MIMXRT1176_cm7_features.h:987`; `fsl_pxp.h:283-286` | inferred (features header: not verified at the pin; checked at `a8b437e` only) |
+| The RT1176 features header sets `HAS_NO_ROT_POS (1)` (`MIMXRT1176_cm7_features.h:987`), so whether the process-surface rotation position works on this SoC is unconfirmed | H: `MIMXRT1176_cm7_features.h:987`; `fsl_pxp.h:283-286` | inferred (header value confirmed at the pin; not measured) |
 | Rotating the process surface "cannot be used together with flip, scale, or decimation" | H: `fsl_pxp.h:285-287` | read from source |
 | Scaling of the process surface is available | H: `fsl_pxp.h:1587` (`PXP_SetProcessSurfaceScaler`) | read from source |
-| Alpha-surface blending, Porter-Duff, overlay colour key, and one CSC (CSC1); the RT1176 features header says `HAS_NO_CSC2`, `HAS_NO_LUT`, no dither. The `num`-indexed overloads (`fsl_pxp.h:1443`, `:2104`) are V3/V4 only and absent on the RT1176 (`V3 (0)`, `V4 (0)`); the variants it builds are at `:1487` and `:2114` | H: `fsl_pxp.h:1417`, `:1487`, `:1917`, `:2114`; `MIMXRT1176_cm7_features.h:973-987` | read from source (header values, not measured; `fsl_pxp.h` lines confirmed at the pin, features header: not verified at the pin) |
+| Alpha-surface blending, Porter-Duff, overlay colour key, and one CSC (CSC1); the RT1176 features header says `HAS_NO_CSC2`, `HAS_NO_LUT`, no dither. The `num`-indexed overloads (`fsl_pxp.h:1443`, `:2104`) are V3/V4 only and absent on the RT1176 (`V3 (0)`, `V4 (0)`); the variants it builds are at `:1487` and `:2114` | H: `fsl_pxp.h:1417`, `:1487`, `:1917`, `:2114`; `MIMXRT1176_cm7_features.h:973-987` | read from source (header values, not measured; `fsl_pxp.h` lines and features header confirmed at the pin) |
 | Input formats include ARGB8888, ARGB1555/4444, RGB565, packed and semi-planar YUV 4:2:0/4:2:2; outputs include ARGB8888, RGB888, RGB565 and YUV | H: `fsl_pxp.h:311-327`, `:348-375`, `:401-412` | read from source |
 | Zephyr uses the PXP only for rotation and flip, on formats RGB565, RGB888 and ARGB8888; the DMA driver configures the process surface, the output buffer, position, `PXP_SetRotateConfig`, and starts it | Z: `dma_mcux_pxp.c:70-125`, `:149-182` | read from source |
 | The eLCDIF driver calls the PXP in `display_write` only when `CONFIG_MCUX_ELCDIF_PXP` is on and the input is a full-size frame; otherwise it logs "PXP rotation/flip will not work correctly unless a full sized framebuffer is provided" | Z: `display_mcux_elcdif.c:155-224`; `Kconfig.mcux_elcdif:46-56` | read from source |
@@ -121,7 +121,7 @@ the planner would have to refuse them or route them through the PXP.
 | The trigger takes a `layerIndex` | H: `fsl_lcdifv2.h:535-538` | read from source |
 | So the latch is per layer, not per frame across layers | the row above | inferred (a conclusion from the signature; cross-layer atomicity is open, see below) |
 | The CLUT upload takes a `useShadowLoad` flag: with it, the data goes through the shadow and needs the trigger; without it, "loaded to hardware directly" | H: `fsl_lcdifv2.h:429-443` | read from source |
-| LCDIFv2 interrupts: vertical blanking ("start of vertical blanking period"), VSYNC edge, output underrun, and per layer FIFO-empty, DMA-done, DMA-error, over 2 domains | H: `fsl_lcdifv2.h:80-108`; features `:631` | read from source (header values, not measured; features header: not verified at the pin) |
+| LCDIFv2 interrupts: vertical blanking ("start of vertical blanking period"), VSYNC edge, output underrun, and per layer FIFO-empty, DMA-done, DMA-error, over 2 domains | H: `fsl_lcdifv2.h:80-108`; features `:631` | read from source (header values, not measured; features header confirmed at the pin) |
 | Zephyr's `display_write` on LCDIFv2 sets the buffer address, enables the vertical-blanking interrupt, enables the display, triggers the shadow load, and then blocks on a semaphore | Z: `display_mcux_lcdifv2.c:116-134` | read from source |
 | The ISR clears the status, and on vertical blanking disables that interrupt and gives the semaphore; so Zephyr treats "shadow loaded / frame handed to scan-out" as "the vertical-blanking interrupt fired once after the trigger" | Z: `display_mcux_lcdifv2.c:226-243` | read from source |
 | "Latched" for this controller therefore means: the shadow-load request was taken at a frame boundary, after which the new address is active. The driver's own proof is only the blanking interrupt, not a read-back of an active-register or a flag | Z: `drivers/display/display_mcux_lcdifv2.c:130-134`; H: `fsl_lcdifv2.h:525-535` | inferred (not measured) |
