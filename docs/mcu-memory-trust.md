@@ -47,7 +47,7 @@ The path: an A53 produces the application frame (RGB565); the R5F owns the safet
 
 ### A.2 Cache clean and invalidate
 
-- The two-plane backend itself does no cache maintenance. Its driver table has no clean or invalidate call, and the port table has only interrupt lock, wake, lookup and device-ready (read from source: docs/twoplane-backend.md, "The driver" and "The port").
+- The two-plane backend's driver table has no clean or invalidate call, and its port table has only interrupt lock, wake, lookup and device-ready (read from source: docs/twoplane-backend.md, "The driver" and "The port").
 - The backend says nothing in the files read about who cleans the A53-written application frame before the display reads it (not measured).
 - The host test cannot show memory ordering or caches between the R5F, the display controller and the producer (read from source: docs/twoplane-backend.md, "What the host test cannot show").
 - The registered-buffer table (`lookup`) returns address, size, stride and format. It has no cache attribute, so the backend cannot learn whether a buffer is cached (read from source: docs/twoplane-backend.md, "The port").
@@ -66,7 +66,7 @@ The path: an A53 produces the application frame (RGB565); the R5F owns the safet
 - Whether the hardware needs an alignment that the Linux driver does not check is not known (not measured).
 - The DSS fetches from the address written to a plane's registers. Those plane registers are shadowed and take effect when the video port's GO bit latches at the vertical front porch (read from source: docs/am62p-dss-gobit-source.md, "(a)").
 - So "visible to the display" means two things: the pixels are in memory (clean done) and the address register is latched (GO copy done). The second is a register matter, not a cache matter (inferred).
-- A plane address written while the GO bit still reads 1 can be copied in two parts across two frames. The Linux driver avoids this by never writing planes while GO reads 1 (read from source: docs/am62p-dss-gobit-source.md, "(c)").
+- A plane address written while the GO bit still reads 1 can be copied in two parts across two frames. The Linux driver avoids this by never writing planes while GO reads 1 (inferred; docs/am62p-dss-gobit-source.md, "(c)" tags the torn-configuration risk inferred, and reads the driver's GO check from source).
 - The backend's rule "released only after the latch" protects the display from a producer that rewrites a buffer too early. It does not protect against a producer that never cleans (inferred).
 - The AM62P errata advisory i2097 says disabling a layer can cause a synclost and a blank or corrupted frame depending on the timing of the GO bit (read from source: docs/am62p-dss-gobit-source.md, "(c)").
 - The shared-mode reserved framebuffer is 128 MiB at `0x93500000` in TI's overlay. Which DDR the DSS may read for the demo's frames is not stated for the Verdin (read from source: docs/am62p-dss-source.md, "Shared mode" row for the overlay; the Verdin case is not covered there).
@@ -75,16 +75,17 @@ The path: an A53 produces the application frame (RGB565); the R5F owns the safet
 
 ### A.4 Shared-memory producer trust boundaries
 
-- The application frame comes from the A53 through the demo's compositor and its link, and the engine's lookup table of registered buffers is filled by that producer. None of this is in this repository (read from source: docs/twoplane-backend.md, "Also missing").
+- The application frame comes from the A53 through the demo's compositor and its link, and the engine's lookup table of registered buffers is filled by that producer. The demo's compositor and its link are not in this repository; the board test's own fixed buffers and scenes stand in for them (read from source: docs/twoplane-backend.md, "Also missing").
 - A producer on the A53 that writes into a buffer the DSS is scanning can show a torn or wrong frame on the application plane (inferred).
-- A producer that writes into the R5F's safety buffer would corrupt the safety plane. The sources name only firewall read-only access for Linux on the DSS registers and framebuffer region in TI's example, not for the demo (read from source: docs/am62p-dss-sharing-source.md, "(b) What the remote core owns").
+- A producer that writes into the R5F's safety buffer would corrupt the safety plane (inferred).
+- The sources name only firewall read-only access for Linux on the DSS registers and framebuffer region in TI's example, not for the demo (read from source: docs/am62p-dss-sharing-source.md, "(b) What the remote core owns").
 - Whether the demo's safety buffer lies in memory the A53 cannot write is not recorded (not measured).
 - The backend validates a buffer through `lookup` and the driver's `app_format_ok` and `set_app_buffer`. A nonzero return refuses the buffer and writes nothing (read from source: docs/twoplane-backend.md, "The driver").
 - The engine can check format, size and id of a registered buffer against its table. It cannot check that the producer left the contents alone, that the address is outside the safety region, or that the memory behind the address is the memory the producer says (inferred).
 - The engine cannot check which core wrote a buffer last, or whether the producer cleaned its cache (inferred).
 - The SoW lists resilience when the rich-UI producer stops as an invariant of the existing demo; it is a description of one configuration, not a general guarantee (read from source: SoW.md, §5.2 and §7 safety paragraph).
-- When Linux and the R5F both write one video port's registers, they share its GO bit, and one core's commit can latch the other's half-written registers (read from source: docs/twoplane-backend.md, "Latch semantics and evidence").
-- The safe configurations in the sources are TI's partitioned shared mode, or Linux fully detached from the DSS during the R5F run (read from source: docs/am62p-dss-sharing-source.md, "(d)", last line, tagged inferred there).
+- When Linux and the R5F both write one video port's registers, they share its GO bit, and one core's commit can latch the other's half-written registers (inferred; docs/twoplane-backend.md, "Latch semantics and evidence" and docs/am62p-dss-sharing-source.md, "(d)" state it, and the sharing study tags it inferred).
+- The safe configurations in the sources are TI's partitioned shared mode, or Linux fully detached from the DSS during the R5F run (inferred; docs/am62p-dss-sharing-source.md, "(d)", last line, tags it inferred).
 - A producer crash is a different failure from a producer that writes bad data. The crash case is covered by the demo's behaviour; the bad-data case has no stated defence in the files read (inferred).
 
 ## B. i.MX95, Cortex-M7 path
