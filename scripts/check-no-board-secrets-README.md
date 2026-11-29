@@ -42,7 +42,7 @@ as `commit:<short sha>:<line>`). Kinds:
 | `mac` | six pairs of hex digits joined by `:` or by `-` (one separator throughout) |
 | `user@host` | a user name, an `@`, then a host name that starts with a letter |
 | `ssh-key` | a PEM `BEGIN ... PRIVATE KEY` header line |
-| `secret` | one of five credential words (see the script header; any case), then `=`, then a value |
+| `secret` | one of five credential words (see the script header; any case), then `=`, then a literal value (see "What it allows") |
 
 `--c7` mode uses one case-insensitive pattern: a dotted quad, the tty device-node prefix,
 a credential word, or an `@` followed by a name and a dot. It prints
@@ -66,19 +66,43 @@ flagged.
   message id. The pin, unit-address and mailing-list rules do **not** apply
   to a line that mentions `ssh`, `scp`, `sftp` or `rsync`, so an ssh target
   stays flagged.
-- `tty`: the rpmsg tty node (the RPMSG name) is not a UART.
-- `secret`: values starting with `$`, `<` or `{` (placeholders); Rust code
-  of the readiness type `ReadyToken` (a token assigned a `ReadyToken(..)`
-  value, `had_token` computed from `self.`, a token bound to an `if`
-  expression, a `_token` counter set to a suffixed integer such as `100u64`).
-  Another credential on the same line is still reported.
+- `tty`: the rpmsg tty node (the RPMSG name) is not a UART; a virtual
+  terminal path (`/dev/tty` followed only by digits, such as VT 7) is allowed.
+  USB, ACM, by-id and by-path serial paths are still rejected, also on a
+  line that has a VT path.
+- `user@host`: also `@sha256:<digest>` image pins (the `@sha256:` part is
+  blanked). DT node names (`protocol@12`, `@NN`) and the listed public
+  mailing-list domains were already allowed (see above); a root login on an
+  unlisted host is still flagged.
+- `secret`: only literal values match, never identifiers, expressions or
+  types. Three shapes: (1) a credential word, `=` with no space on either
+  side, then a bare value (config lines, URL queries, shell assignments); (2) a credential word, `=` (spaces allowed), then a quoted
+  literal of 4 or more characters; (3) `password` or `passwd` ` = ` and a bare
+  word at the end of the line. Code such as `let token = size_of::<T>();`,
+  `dc->tokens[i].token = token;` or `let mut token = 0xDEAD_BEEF;` does not
+  match. Values starting with `$`, `<` or `{` (placeholders) never match
+  in shape (2). This replaces the earlier ReadyToken blanking rules.
 - Any line containing the marker `secrets-ok` (use sparingly, for documented
   non-board examples only).
 - Not scanned at all: the script, its test and `scripts/check-no-farm-ids.sh`
   (they spell out the patterns), and the directory `scripts/testdata/`
-  (fake fixture data). A small `FIXTURES` table in the script allows named
-  fake sample values in named test files of other scripts, per file and per
-  text only.
+  (fake fixture data).
+- FIXTURES allowlist (exact paths, no globs, each with its reason in the
+  script; a file of another name is still scanned in full):
+  - `scripts/redact-board-log.sh`, `scripts/redact-board-log.test.sh`: the
+    redactor spells out the patterns it removes and its test feeds it fake
+    addresses, MACs, serials, UART paths and prompts.
+  - `scripts/check-sow-risks.test.sh`,
+    `scripts/board-run-bundle-scenarios.test.sh`,
+    `scripts/metrics-page-skeleton.test.sh`: self-tests that plant a fake
+    address or MAC to prove another checker or scrubber rejects it.
+  - `scripts/scrub-kms-dump.test.sh`, `scripts/scrub-kms-dump-README.md`:
+    the fake serial-bearing host name the scrubber must remove.
+  - `scripts/check-commit-msg-secrets.sh`: sibling checker that spells out
+    the credential regex.
+  - `scripts/liftoff-report-lint-README.md`: explains that a four-part
+    version string looks like an IPv4 address.
+  The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
 

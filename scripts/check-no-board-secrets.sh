@@ -211,6 +211,27 @@ while IFS= read -r l; do
         # Excluded as one directory; patterns are not loosened. Never put
         # real data there.
         scripts/testdata/*) ;;
+        # FIXTURES: exact paths that deliberately contain fake addresses,
+        # MACs, serials, UART paths or prompts. One file, one reason; no
+        # globs. Add a file only with a reason here and in the README.
+        #  redact-board-log.sh / .test.sh: the redactor spells out the
+        #    patterns it removes and its test feeds it fake board data.
+        #  check-sow-risks.test.sh, board-run-bundle-scenarios.test.sh,
+        #    metrics-page-skeleton.test.sh: self-tests that plant a fake
+        #    address/MAC to prove another checker or scrubber rejects it.
+        #  scrub-kms-dump.test.sh, scrub-kms-dump-README.md: the fake host
+        #    name the scrubber must remove.
+        #  check-commit-msg-secrets.sh: sibling checker that spells out the
+        #    credential pattern as a regex.
+        #  liftoff-report-lint-README.md: explains a four-part version string
+        #    that looks like an IPv4 address.
+        scripts/redact-board-log.sh | scripts/redact-board-log.test.sh | \
+            scripts/check-sow-risks.test.sh | \
+            scripts/board-run-bundle-scenarios.test.sh | \
+            scripts/metrics-page-skeleton.test.sh | \
+            scripts/scrub-kms-dump.test.sh | scripts/scrub-kms-dump-README.md | \
+            scripts/check-commit-msg-secrets.sh | \
+            scripts/liftoff-report-lint-README.md) ;;
         *) printf '%s:%s\t%s\n' "$file" "$n" "${l#+}" ;;
         esac
         n=$((n + 1))
@@ -292,6 +313,7 @@ s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
+s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
 # longer name does not match). Like shape_sed, not applied to ssh lines.
@@ -343,8 +365,11 @@ grep -E "$ip_pat" "$stream" |
     grep -vE "${tab}(.*[^0-9.])?(0\.0\.0\.0|127\.0\.0\.1)([^0-9.].*)?\$" |
     tok_filter "$ip_ok" "$ip_pat" |
     report ipv4
-grep -E '/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)' "$stream" |
+# /dev/ttyN (digits only) is a virtual terminal, not a UART: blanked first.
+tty_pat='/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)'
+grep -E "$tty_pat" "$stream" |
     grep -vE '/dev/ttyRPMSG' |
+    tok_filter 's#/dev/tty[0-9]+([^A-Za-z0-9_]|$)# #g' "$tty_pat" |
     report tty
 grep -E "$mac_pat" "$stream" |
     tok_filter "$mac_ok" "$mac_pat" |
@@ -358,20 +383,17 @@ grep -E "$uh_re" "$stream" |
     uh_filter |
     report user@host
 grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
-secret_re='(password|passwd|token|secret|api_key) *= *["'\'']?[A-Za-z0-9+/_.-]'
-# Benign ReadyToken Rust code (see header) is blanked; a line is reported
-# only if a credential is still left on it.
-secret_sed='s#[Tt]oken *= *[A-Za-z_][A-Za-z0-9_:.]*\(# #g;
-s#[Tt]oken(\[[^]]*\])? = [0-9]+(u8|u16|u32|u64|usize|ul|ull|u|l|ll)?[;,]# #g;
-s#had_token *= *self\.# #g;
-s#let token *= *if # #g;
-s#_token *= *[0-9]+(u8|u16|u32|u64|usize)([^A-Za-z0-9_]|$)# #g'
+# Literal values only, so code identifiers, expressions and types never match:
+#  (1) key=value, no space round "=", bare value (config, shell, URL query);
+#  (2) key = "literal" or 'literal' of 4+ characters, not starting with a
+#      placeholder character ($ < {);
+#  (3) "password"/"passwd" = bare word at the end of the line (YAML, docs).
+# "let token = size_of::<T>();", "dc->tokens[i].token = token;" and
+# "let mut token = 0xDEAD_BEEF;" have spaces round "=" and no quote: no match.
+sq=$(printf '\047')
+kw='(password|passwd|token|secret|api_key)'
+secret_re="${kw}=[\"${sq}]?[A-Za-z0-9+/_.-]|${kw} *= *[\"${sq}][^\"${sq} \$<{][^\"${sq}]{3,}[\"${sq}]|(^|[^A-Za-z0-9_])(password|passwd) += +[A-Za-z0-9+/_.-]+ *\$"
 grep -iE "$secret_re" "$stream" |
-    while IFS= read -r l; do
-        t=${l#*"$tab"}
-        r=$(printf '%s\n' "$t" | sed -E "$secret_sed")
-        if printf '%s\n' "$r" | grep -iEq "$secret_re"; then printf '%s\n' "$l"; fi
-    done |
     report secret
 
 if [ -s "$hits" ]; then
