@@ -120,7 +120,7 @@ above. The base address `0x81000000` is a choice of this note, not a value
 from any source; the M7 app's memory map and the MPU region rounding of
 [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md) would have to match it, and
 whether the DPU master and the TRDC let both sides reach it is **not
-examined** (see [imx95-m7-trdc.md](imx95-m7-trdc.md) if that note exists at
+examined** (see `docs/imx95-m7-trdc.md` if that note exists at
 your checkout). It does *not* need to be listed in the `cm7` node's
 `memory-region`: that list is what Linux's `imx_rproc` maps for loading, and
 the M7 reaches the buffer itself (inferred; imx_rproc source was not read).

@@ -166,6 +166,7 @@ nrun() {
             git config user.name t &&
             echo base >README && git add README && git commit -q -m base &&
             if [ "$mainref" = main ]; then git branch main; fi &&
+            if [ "$mainref" = mirror ]; then git update-ref refs/mirror/origin/heads/main HEAD; fi &&
             git checkout -q -b topic &&
             printf '%s\n' "$content" >a.txt &&
             git add . && git commit -q -m change &&
@@ -182,6 +183,8 @@ nrun() {
 }
 nrun noarg-local-main 0 main "nothing to see" "using base main"
 nrun noarg-local-main-hit 1 main "board at $ip" "ipv4: a.txt:1"
+nrun noarg-mirror-main 0 mirror "nothing to see" "using base refs/mirror/origin/heads/main"
+nrun noarg-mirror-main-hit 1 mirror "board at $ip" "ipv4: a.txt:1"
 nrun noarg-full-scan-clean 0 none "nothing to see" "full scan of HEAD"
 nrun noarg-full-scan-hit 1 none "board at $ip" "ipv4: a.txt:1"
 # Full scan also covers content that predates the branch.

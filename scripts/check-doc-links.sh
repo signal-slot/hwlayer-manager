@@ -6,6 +6,7 @@
 # #anchor links. With --anchors, #fragments (including pure #anchor links) are
 # also checked against the target file's headings (GitHub slug style).
 # Prints "file:line: missing target" and exits 1 on any miss.
+# Files under scripts/testdata/ (self-test fixtures) are not checked.
 
 anchors=0
 case ${1:-} in
@@ -66,7 +67,9 @@ slugs() {
 
 tab=$(printf '\t')
 
-git ls-files '*.md' | while IFS= read -r f; do
+# scripts/testdata/ holds fixtures of other checkers' self-tests, some with
+# deliberately broken links; they are not documentation.
+git ls-files -- '*.md' ':!:scripts/testdata/**' | while IFS= read -r f; do
     [ -f "$f" ] || continue
     dir=$(dirname "$f")
     extract_links "$f" | while IFS=$tab read -r ln target; do

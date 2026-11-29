@@ -83,6 +83,11 @@ absent anchor-readme-ok 'README.md:' --anchors
 check bad-option 2 'usage' --bogus
 
 git rm -q -f docs/bad.md
+# Self-test fixtures under scripts/testdata/ are skipped.
+mkdir -p scripts/testdata/fx
+echo '[gone](missing.md)' > scripts/testdata/fx/README.md
+git add . >/dev/null 2>&1
+absent testdata-skipped 'scripts/testdata/'
 check all-good 0 ''
 check all-good-anchors 0 '' --anchors
 

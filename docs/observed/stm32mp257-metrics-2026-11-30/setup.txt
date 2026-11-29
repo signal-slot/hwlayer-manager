@@ -1,0 +1,59 @@
+# date: 2026-11-30
+# Read over ssh before the runs. The board clock said 2026-11-29T04:49Z; the
+# build host's UTC clock said 2026-11-29T15:16Z (2026-11-30 local), so the
+# board is about 10.5 h behind. Addresses, host names and serials removed.
+
+$ uname -r
+6.6.129
+$ ls /dev/dri
+by-path
+card0
+$ basename $(readlink /sys/class/drm/card0/device/driver)
+stm32-display
+$ status, first mode, enabled, dpms of each connector
+card0-HDMI-A-1 connected 1920x1080 enabled On
+$ grep -A3 '^crtc\[' /sys/kernel/debug/dri/0/state ; grep mode: ...
+crtc[41]: crtc-0
+	enable=1
+	active=1
+	self_refresh_active=0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+$ ps -eo pid,comm,args | grep -E 'seatd|weston|demo|launcher'
+  61985 seatd           /usr/bin/seatd -u weston -g video
+  62030 systemctl       /bin/systemctl --wait --user start weston.service
+  62035 weston          /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+  62039 start_up_demo_l /bin/sh /usr/local/weston-start-at-startup/start_up_demo_launcher.sh
+  62042 weston-keyboard /usr/libexec/weston-keyboard
+  62043 weston-desktop- /usr/libexec/weston-desktop-shell
+  62052 launch-demo-gtk /bin/sh /usr/local/demo/launch-demo-gtk.sh
+  62062 demo_launcher.p /usr/bin/python3 /usr/local/demo/demo_launcher.py
+$ cat /sys/kernel/debug/dri/0/clients
+             command  tgid dev master a   uid      magic
+               seatd 61985   0   y    y     0          0
+$ uptime
+ 04:49:43 up 1 day,  8:06,  2 users,  load average: 0.01, 0.09, 0.07
+
+# Run (three times, n = 1 2 3), from /tmp on the board:
+#   { echo "# date: 2026-11-30"; sh /tmp/sample-inline.sh /tmp/cpu-$n.txt -- \
+#       /tmp/m2scene --device /dev/dri/card0 --profile generic --frames 300 2>&1; \
+#     echo "# exit: $?"; } > /tmp/run-$n.log
+# The second "# date:" line and the RUN line's date= and time= come from
+# m2scene and the board clock (2026-11-29).
+
+# After the runs:
+$ rm -f /tmp/m2scene /tmp/sample-inline.sh /tmp/run-[123].log /tmp/cpu-[123].txt
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+$ pgrep -a weston
+62035 /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+62042 /usr/libexec/weston-keyboard
+62043 /usr/libexec/weston-desktop-shell
+$ grep seatd /sys/kernel/debug/dri/0/clients
+               seatd 61985   0   y    y     0          0
+$ cat /sys/class/drm/card0-HDMI-A-1/enabled /sys/class/drm/card0-HDMI-A-1/dpms
+enabled
+On

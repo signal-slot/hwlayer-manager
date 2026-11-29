@@ -14,7 +14,10 @@
 # Base: an explicit BASE_REF is used as given and exit 2 if it does not exist.
 # With no argument the first of origin/main, main, refs/remotes/origin/HEAD
 # that resolves to a commit is used (a checkout without origin/main, such as
-# a plain clone of a topic branch, still works). If none resolves, the scan
+# a plain clone of a topic branch, still works). Next, a mirror of origin's
+# main under a ref namespace is tried: the first ref matching
+# refs/*/origin/remotes/origin/main, then refs/*/origin/heads/main (a clone
+# that keeps read-only copies of origin's refs). If none resolves, the scan
 # falls back to a FULL scan: the diff base is git's empty tree (two-dot
 # `git diff EMPTY HEAD`, since three-dot needs a commit), so every line of
 # every tracked file counts as added, and the messages of all commits in
@@ -142,6 +145,17 @@ else
             break
         fi
     done
+    if [ -z "$base" ]; then
+        # A clone that mirrors origin's refs under a namespace, e.g.
+        # refs/<ns>/origin/remotes/origin/main or refs/<ns>/origin/heads/main.
+        for pat in 'refs/*/origin/remotes/origin/main' 'refs/*/origin/heads/main'; do
+            cand=$(git for-each-ref --count=1 --format='%(refname)' "$pat")
+            if [ -n "$cand" ] && git rev-parse --verify --quiet "$cand^{commit}" >/dev/null; then
+                base=$cand
+                break
+            fi
+        done
+    fi
     if [ -z "$base" ]; then
         full=1
         base=$(git hash-object -t tree /dev/null) || exit 2

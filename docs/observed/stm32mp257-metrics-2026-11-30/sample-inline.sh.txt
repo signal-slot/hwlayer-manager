@@ -1,0 +1,25 @@
+#!/bin/sh
+# One-off /proc sampler used because scripts/proc-sample.sh was not on the
+# integration tip. Usage: sample-inline.sh OUT -- CMD ARGS. Runs CMD with its
+# stdout/stderr to the caller, samples /proc/PID/stat utime+stime and
+# /proc/PID/status VmRSS/VmHWM about every 10 ms, and writes SAMPLE and EXIT lines.
+out=$1; shift; [ "$1" = "--" ] && shift
+tck=$(getconf CLK_TCK 2>/dev/null || echo 100)
+"$@" & pid=$!
+t0=$(date +%s%N)
+echo "RUN tool=sample-inline pid=$pid clk_tck=$tck" > "$out"
+while [ -r /proc/$pid/stat ]; do
+  st=$(cat /proc/$pid/stat 2>/dev/null) || break
+  set -- $(echo "$st" | sed 's/^.*) //')
+  s=$1; ut=${12}; stt=${13}
+  [ "$s" = "Z" ] && break
+  rss=$(awk '/^VmRSS/{print $2}' /proc/$pid/status 2>/dev/null)
+  hwm=$(awk '/^VmHWM/{print $2}' /proc/$pid/status 2>/dev/null)
+  now=$(date +%s%N)
+  echo "SAMPLE t_ms=$(( (now - t0) / 1000000 )) ticks=$((ut + stt)) rss_kb=${rss:-0} hwm_kb=${hwm:-0}" >> "$out"
+  sleep 0.01
+done
+wait $pid; rc=$?
+now=$(date +%s%N)
+echo "EXIT status=$rc wall_ms=$(( (now - t0) / 1000000 ))" >> "$out"
+exit $rc

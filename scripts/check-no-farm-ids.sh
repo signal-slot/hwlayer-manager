@@ -42,6 +42,10 @@ ALLOW=(
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
   'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
+  'token[[:space:]]*:[[:space:]]*(\*[[:space:]]*(mut|const)[[:space:]]+)?[ui](8|16|32|64|size)([^A-Za-z0-9_]|$)|Rust parameter or field of integer type (readiness token id), not a credential'
+  'let[[:space:]]+(mut[[:space:]]+)?token[[:space:]]*=[[:space:]]*(ReadyToken\(|engine\.|\|)|Rust local bound to a ReadyToken, an engine call or a closure, not a credential'
+  'token[[:space:]]*=[[:space:]]*[0-9]+([ui](8|16|32|64|size))?[[:space:]]*;|integer literal assigned in code (token counter or test id), not a credential'
+  'token[[:space:]]*=[[:space:]]*token;|C field assigned from a variable named token, not a credential'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -77,6 +81,17 @@ FIXTURES=(
   'scripts/check-no-farm-ids.test.sh|let token = abc123|fixture: credential sample that must stay flagged'
   'crates/composition-drm/tests/common/recorded.rs|parse_format(token: &str)|Rust parameter named token, not a credential'
   'crates/composition-core/src/engine.rs|/// token: unregistered, writable,|doc comment listing readiness-token states, not a credential'
+  'crates/composition-core/tests/sow7_presentation_states.rs|waited for the token: plainly ready|comment about a readiness token, not a credential'
+  'crates/composition-fake/tests/readiness_topologies.rs|behind a third token: BG2|comment about a readiness token, not a credential'
+  'crates/composition-drm/tests/vkms_fence.rs|VERDICT vkms_fence engine token: |VERDICT label of the engine-token check, not a credential'
+  'docs/fences/ffi-abi-design.md|"no token: complete"|C comment in an ABI proposal, not a credential'
+  'crates/composition-ffi/src/lib.rs|*token = state.token().0;|out-parameter write of the readiness token id, not a credential'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20|fixture: fake board address the risk-register check must reject'
+  'scripts/redact-board-log.sh|/dev/serial/by-id/|comment and sed pattern naming the path the redactor replaces'
+  'scripts/redact-board-log.test.sh|5.6.7.8|fixture: fake IPv4 the redactor must replace'
+  'scripts/redact-board-log.test.sh|1.2.3.4|fixture: version string the redactor must keep'
+  'scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the redactor must replace'
+  'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the redactor must replace'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and

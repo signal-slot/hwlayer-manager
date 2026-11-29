@@ -14,7 +14,7 @@ repository and changes nothing.
 
 | Form | Meaning |
 |---|---|
-| (no argument) | Base is the first of `origin/main`, `main`, `refs/remotes/origin/HEAD` that resolves to a commit; the choice is printed to stderr. If none resolves, a **full scan** of `HEAD` runs: every line of every tracked file counts as added and every commit of `git rev-list HEAD` is scanned. |
+| (no argument) | Base is the first of `origin/main`, `main`, `refs/remotes/origin/HEAD` that resolves to a commit; the choice is printed to stderr. Next comes a mirror of origin's main under a ref namespace: the first ref matching `refs/*/origin/remotes/origin/main`, then `refs/*/origin/heads/main` (a clone that keeps read-only copies of origin's refs). If none resolves, a **full scan** of `HEAD` runs: every line of every tracked file counts as added and every commit of `git rev-list HEAD` is scanned. |
 | `BASE_REF` | Use this ref as given. A ref that does not resolve is exit 2. Any second argument is a usage error (exit 2). |
 | `--c7 BASE_REF [PATH...]` | Opt-in mode that reproduces acceptance check c7 (below). `BASE_REF` is required (missing is exit 2, unknown ref is exit 2). Default `PATH`s: `README.md`, `CONTRIBUTING.md`, `docs/imx95-zephyr-feasibility.md`, `docs/imx95-zephyr`, `tests/board`. |
 
