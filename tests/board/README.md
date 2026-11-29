@@ -22,6 +22,7 @@ run on hardware.
 | [imx95_m7_overlay](imx95_m7_overlay/README.md) | Primary plane plus an overlay plane on the i.MX95 DPU from the M7, both changed by one commit. DPU code is off unless `IMX95_M7_OVERLAY_ENABLE_DPU` is set. Target `imx95_evk/mimx9596/m7/ddr`. | M2 overlay step (SoW §5.1, WP3) | "not run on hardware"; every scanout, overlay, latch and timing result is not measured. Host builds recorded 2026-11-28. |
 | [imx95_m7_scene](imx95_m7_scene/README.md) | The WP3 comparison scene driven through the engine on the i.MX95 M7, writing `CETRACE v=1` event lines for the Linux vs Zephyr comparison. Target `imx95_evk/mimx9596/m7/ddr`. | M2 (WP3), Linux vs Zephyr comparison | "not run on hardware"; host builds and a QEMU run on a different core (`mps2/an386`), recorded 2026-11-28, are not hardware runs. |
 | [imx95_m7_rpmsg_echo](imx95_m7_rpmsg_echo/README.md) | Rpmsg echo for the i.MX95 M7: prints `M7R: ready`, announces the endpoint `rpmsg-tty` and echoes each received line. Target `imx95_evk/mimx9596/m7`. | M2 reduced-scope bring-up peer for Linux | "built on the host only. Not run on hardware." (2026-11-29) |
+| [imx95_m7_dpu_probe](imx95_m7_dpu_probe/README.md) | Read-only probe: reads eight DPU ComCtrl identification/status registers from the i.MX95 M7 and prints each value, to show which core owns the DPU before any scanout work. Target `imx95_evk/mimx9596/m7`. | M2 (WP3), which core owns the DPU (SoW §5.1) | "host build only. It is not run on the board in this item." (2026-11-29) |
 
 ### Out-of-tree board root
 
