@@ -7,7 +7,7 @@ of M1, M2 or M3. No relay address, id or board address is written here; the reco
 
 Sources: `docs/observed/*kvm*.md` (one file: `stm32mp257-kvm.md`), the other `docs/observed` pages that mention a
 KVM, `scripts/camera-check-README.md`, `docs/open-issues.md` X-05. [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md)
-(written 2026-11-29, host-only) covers the STM32MP257 rows below: seven attempts, no frame ever, the cause is
+(written 2026-11-29, host-only) covers the STM32MP257 rows below up to the fourth rehearsal (it counts seven attempts; with the fifth rehearsal below, `docs/observed/stm32mp257-kvm.md` holds five `## KVM rehearsal` sections), no frame ever, the cause is
 **inferred** (the relay has no route for the MCP path, a wrong id or path, or a stopped MCP agent; the records cannot
 choose), and the board, the checker and the unit's web server are excluded as causes.
 
@@ -31,10 +31,11 @@ self-test). All dates are the dates in the cited files.
 | STM32MP257F-DK, rehearsal 2 | 2026-11-28 09:30 UTC | fails | HTTP 404; no tool registered; no other path granted | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
 | STM32MP257F-DK, rehearsal 3 | 2026-11-28 09:55 UTC | fails | HTTP 404 from the MCP relay. One unauthenticated host probe: the KVM's front page answered 200, its MJPEG stream endpoint 401 | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
 | STM32MP257F-DK, rehearsal 4 | 2026-11-28 10:00 UTC | fails | same as rehearsal 3: HTTP 404, front page 200, stream 401 | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
+| STM32MP257F-DK, rehearsal 5 | 2026-11-29 05:58 UTC (host UTC 05:57 to 06:00) | fails | HTTP 404 from the MCP relay; no tool registered. One unauthenticated host probe: front page 200, MJPEG stream endpoint 401; the stream needs a credential the worker does not have and did not request | no (self-test only: 31 checks, PASS) | `docs/observed/stm32mp257-kvm.md` (2026-11-29) |
 | STM32MP257F-DK, A1-A6 scenario run | 2026-11-28 | not observed for every row | KVM MCP server again failed to connect; hook only logged | no | `docs/stm32mp257-board-scenarios.md` and `docs/stm32mp257-board-scenarios-2026-11-28-trace.md` (2026-11-28) |
 
 Not in the table: boards with no KVM recorded at all (AM62P, i.MX95, Zephyr targets) are outside this comparison.
-Newer STM32MP257 rehearsals than the fourth (2026-11-28 10:00 UTC) are not in the repository at this tip.
+`docs/observed/stm32mp257-kvm.md` records five rehearsals at this tip; the newest is the fifth (2026-11-29 05:58 UTC). Nothing newer is in the repository.
 
 What `scripts/camera-check-README.md` says (read from source): its "Using a KVM capture instead of a camera" section
 is "a procedure, not a result"; it records that no KVM frame from the STM32MP257F-DK has been checked, and the capture
