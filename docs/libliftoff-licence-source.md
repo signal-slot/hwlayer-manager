@@ -64,3 +64,51 @@ items; not repeated).
    a dev commit.
 3. Read `README.md` and `CONTRIBUTING*` only for licensing lines.
 4. Clone AGL's layers and the Weston recipe they build; search for `liftoff`.
+
+## Fetch retry at a release tag (2026-11-29): not read
+
+Attempt: `git clone` of the libliftoff repository into the task's own
+temporary directory, to check out the newest release tag. Result: **not
+read**. The command was refused because outbound network access needed an
+approval that nobody could give in this unattended run (observed,
+2026-11-29). No clone exists, so none of the following were read:
+
+- release tag and commit hash: not read
+- `LICENSE` text identity: not read
+- `meson.build` `project()` licence field: not read
+- SPDX / licence header counts per `.c`/`.h` file: not read
+- licensing lines in `README.md` / `CONTRIBUTING*`: not read
+
+The MIT claim inherited from `docs/libliftoff-crosscheck.md` is therefore
+neither confirmed nor contradicted. The "Reads still to do" list above
+stands unchanged.
+
+## Read from a fetched clone (2026-11-29)
+
+This section supersedes the "not read" section above for the facts below. The
+clone was made on 2026-11-29 from the project's upstream GitLab. **Limit:**
+`git checkout` of the release tag was refused (needs approval), so the
+working tree read is the clone's default branch, **not** the tag. The tree is
+the pinned commit of `docs/libliftoff-crosscheck.md`. Files at the release tag
+were **not read**.
+
+| Fact | Value | Tag |
+|---|---|---|
+| Newest release tag | `v0.5.0` (tags: v0.1.0 .. v0.5.0; tag object `b48e8e68b04ce692a87198c526e624487174c502`) | read from source (2026-11-29) |
+| Commit the tag points to | `8b08dc1c14fd019cc90ddabe34ad16596b0691f4` | read from source (2026-11-29) (from the clone's `packed-refs`, peeled) |
+| Commit actually read (default branch tip) | `c4226a79b7a52f59bb51789b1eda112658609125`, `meson.build` version `0.6.0-dev`; equals the commit pinned in the cross-check doc | read from source (2026-11-29) |
+| Pin is a tag? | No: the pin is a dev commit after `v0.5.0` (version `0.6.0-dev`); ancestry against the tag was not computed | read from source (2026-11-29) / not measured (ancestry) |
+| `LICENSE` | 21 lines, begins "MIT License", "Copyright (c) 2019 Simon Ser"; sha256 `9b230152f28fc7898665f40da7c311a1bf238a68b12cc39d9c83bbfc117a7b6b` (default-branch tip) | read from source (2026-11-29) |
+| `meson.build` `project()` | `license: 'MIT'` (default-branch tip) | read from source (2026-11-29) |
+| Per-file headers | 26 `.c`/`.h` files; 0 contain `SPDX-License-Identifier`; 26 have no licence or copyright text either (the first line of `layer.c` is `#include <assert.h>`) (default-branch tip) | read from source (2026-11-29) |
+| `README.md` | "## License" section is the single word "MIT"; "## Contributing": bugs and pull requests on GitLab, "We use the Wayland/Weston style and contribution guidelines" with a link to Weston's contributing document | read from source (2026-11-29) |
+| `CONTRIBUTING*` | no such file in the tree | read from source (2026-11-29) |
+
+Result for the earlier claim: libliftoff's licence is **MIT**, now **confirmed**
+by three places (LICENSE text, meson field, README) at the default-branch tip.
+That the same holds at `v0.5.0` itself is **not read**. libliftoff has no
+per-file SPDX headers, so the licence is stated at project level only. This
+doc draws no further licensing conclusion; the owner decides.
+
+Still open: checkout of `v0.5.0` and a repeat of the LICENSE / meson / header
+reads at the tag.
