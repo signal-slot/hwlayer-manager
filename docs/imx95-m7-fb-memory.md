@@ -152,6 +152,12 @@ The Toradex Linux on the same board (observed 2026-11-27, from
   `vdev1vring1@88018000` (each 0x8000, 32 KiB), `vdevbuffer@88020000`
   (0x100000, 1 MiB, `shared-dma-pool`) and `rsc-table@88220000` (0x1000,
   **4 KiB**), all `no-map` (observed 2026-11-27, `reg` bytes in the snapshot).
+  The same 0x1000 (4 KiB) `rsc-table` size is read from source in the Toradex
+  kernel of BSP 7.8.0 (`linux-toradex.git` commit `64f85d65c112`,
+  `imx95-verdin.dtsi:182-185`, as recorded in
+  [`imx95-m7-memory-map.md`](imx95-m7-memory-map.md)). That 4 KiB is the
+  reserved region, not the size of the table an M7 image carries; the
+  memory-map doc records the table-section sizes separately.
 - `memory@9c300000` (0x100000, 1 MiB, `shared-dma-pool`, `no-map`),
   `optee_core@8c000000` (0x2000000, 32 MiB, `no-map`),
   `optee_shm@8e000000` (0x200000, 2 MiB, `no-map`) and `vpu_boot@a0000000`
