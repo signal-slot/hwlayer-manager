@@ -47,6 +47,7 @@ No claim here is about another SoC, and nothing here is a claim toward M1 or M3.
 | B3 | Linux cannot start the M7 through remoteproc on the shipped SM (§4) | **No-go, read from source / inferred** ([§9.5](imx95-verdin-sm-config.md#95-verdict) item 1): no `CPU_M7P` line for AP-S or AP-NS, only `LMM_1 NOTIFY`. The denial itself was **not observed**: no start was attempted | No. Needs an SM change (B1) or a boot container carrying an M7 image; both are boot-area writes |
 | B4 | Upstream Zephyr has no LDB/LVDS driver, and its DPU driver is single-plane, blocking and has no latch event (§5) | **Confirmed** (read from source) | Yes for host work. An out-of-tree driver is writable; running it still needs B1 |
 | B5 | Memory and bus access: TRDC rules, the DPU's bus-master reach and the scanout carve-out (§6) | **Unconfirmed**. TRDC/DID rules are unread. With B1 as read, the M7 would hold no DPU in any case | Carve-out choice is host work |
+| B6 | Stream split: the DPU's two display streams cannot be divided between Linux (A55) and the M7 to get around B1 (see [imx95-dpu-stream-split.md](imx95-dpu-stream-split.md) §6) | **Not possible with the shipped software; possible only with SM, Linux dpu95/LDB and Zephyr driver changes (X1-X6)** (inferred, 2026-11-29; no board access) | No. X1, X2, X3 and X6 need boot-container, kernel or rootfs changes; it is a larger change than a whole hand-over |
 
 Reduced-scope path if B1 stays: [imx95-m7-reduced-scope.md](imx95-m7-reduced-scope.md)
 (§7).

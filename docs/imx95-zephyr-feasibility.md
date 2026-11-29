@@ -221,6 +221,8 @@ What the observation adds (2026-11-27): the M7's clock and power-domain entries 
 
 Alternative: a single-LM config in the style of `mx95alt` (M7 and A55 in one LM) also lets the M7 reach the display, but with no isolation from Linux. It needs the same new SM firmware and boot container (inferred).
 
+Splitting the DPU's two display streams between Linux and the M7 is not a way around this: [imx95-dpu-stream-split.md](imx95-dpu-stream-split.md) §6 concludes it is possible only with SM, Linux dpu95/LDB and Zephyr driver changes (X1-X6), several of them boot-container, kernel or rootfs writes the board rules forbid (inferred, 2026-11-29).
+
 ## 5. Scanout and vblank/latch path the Zephyr driver would use
 
 | Item | Finding | Basis |
