@@ -7,9 +7,15 @@
 # then 'SEEN <kinds>' and 'MISSING <kinds>' ('none' if empty) over all logs.
 # 'other' counts every other ev= name (hdr, check, latch_timeout, ...).
 # Lines that do not start with CETRACE are ignored. CRLF is accepted.
-# Exit 0 ok, 1 a --require kind is missing, 2 usage error or unreadable file.
+# An ev= name that is not one of the ten composition-trace event types (or a
+# CETRACE line with no ev=) is reported on stderr as '<file>:<line>: unknown
+# event "<name>"'; counting continues and the exit status is 3.
+# Exit 0 ok, 1 a --require kind is missing, 2 usage error or unreadable file,
+# 3 unknown event name (takes precedence over 1).
 
 KINDS="validate commit latched released dropped"
+# All event types of crates/composition-trace/src/parse.rs (EVENTS).
+EVENTS="hdr check validate commit latched released dropped latch_timeout device_lost caps_changed"
 usage() { echo "usage: trace-events.sh [--require <kind,...>] <log>..." >&2; exit 2; }
 
 req=
@@ -37,8 +43,8 @@ for f in "$@"; do
     [ -f "$f" ] && [ -r "$f" ] || { echo "trace-events.sh: cannot read $f" >&2; exit 2; }
 done
 
-awk -v KINDS="$KINDS" -v REQ="$reqs" '
-BEGIN { nk = split(KINDS, K, " ") }
+awk -v KINDS="$KINDS" -v EVENTS="$EVENTS" -v REQ="$reqs" '
+BEGIN { nk = split(KINDS, K, " "); ne = split(EVENTS, E, " ") }
 function flush(   i, s) {
     s = file ":"
     for (i = 1; i <= nk; i++) s = s " " K[i] "=" c[K[i]]
@@ -52,6 +58,9 @@ FNR == 1 { if (file != "") flush(); file = FILENAME; for (i = 1; i <= nk; i++) c
     known = 0
     for (i = 1; i <= nk; i++) if (ev == K[i]) { c[ev]++; seen[ev] = 1; known = 1 }
     if (!known) other++
+    ok = 0
+    for (i = 1; i <= ne; i++) if (ev == E[i]) ok = 1
+    if (!ok) { printf "trace-events.sh: %s:%d: unknown event \"%s\"\n", FILENAME, FNR, ev > "/dev/stderr"; unk = 1 }
 }
 END {
     if (file != "") flush()
@@ -64,5 +73,5 @@ END {
     print "MISSING " (m == "" ? "none" : m)
     n = split(REQ, R, " ")
     for (i = 1; i <= n; i++) if (!seen[R[i]]) bad = 1
-    exit bad
+    exit unk ? 3 : bad
 }' "$@"
