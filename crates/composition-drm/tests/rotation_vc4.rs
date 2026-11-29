@@ -19,7 +19,7 @@
 //! The reader gap: composition-drm does not read `rotation`, so recorded
 //! `PlaneCaps` carry `transforms == 0` and the profiles add nothing. The claim
 //! "no more than the property offers" holds today; the claim "the offered set"
-//! does not, and sits in an `#[ignore]` test for profile-tighten.
+//! does for `Vc4Hvs6` non-cursor planes since profile-tighten (H6-7); HVS5 adds none.
 
 mod common;
 
@@ -184,8 +184,6 @@ fn probe_planes_are_in_the_recorded_props() {
 }
 
 #[test]
-#[ignore = "profile-tighten, H6-6: Vc4Hvs6 sets no transform mask yet; the offered \
-            set is rotate-0, rotate-180, reflect-x, reflect-y"]
 fn hvs6_non_cursor_planes_claim_the_offered_set() {
     let c = with_profile(BCM2712_PROBE, DriverProfile::Vc4Hvs6);
     let mut seen = 0;

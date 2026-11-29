@@ -63,6 +63,15 @@
 //!   risks only a lost choice). HVS5 keeps the KMS list, which matches the
 //!   source (source; blob observed 2026-11-27).
 //!
+//! - Transforms, HVS6 non-cursor planes only: rotate-0, rotate-180,
+//!   reflect-x and reflect-y are claimed, 90 and 270 are not. The BCM2712
+//!   `rotation` property offers exactly those four (observed 2026-11-28,
+//!   `docs/observed/bcm2712-topology.md`), and the source refuses nothing by
+//!   modifier on gen 6 (source, `docs/vc4-transform-source.md`). The claim
+//!   is added to what KMS reported (OR, never clears a bit), because the
+//!   reader does not read `rotation` yet. Cursor planes: not measured, no
+//!   claim. HVS5 adds no transform claim (not measured).
+//!
 //! Not modelled (left to `TEST_ONLY`): dlist words (4064 shared by all
 //! outputs, far above one frame's need: source and inferred), memory
 //! bandwidth and the HVS clock (no check at commit time on gen 5 and 6:
@@ -76,7 +85,7 @@
 use composition_core::fixed::FixedVec;
 use composition_core::{
     Capabilities, FormatModifier, LayerTraits, Modifier, PlaneKind, ResourceGroup, ScaleLimits,
-    Size,
+    Size, Transform,
 };
 
 /// Which hardware video scaler generation a profile describes.
@@ -102,6 +111,12 @@ fn rejected_on_hvs6(pair: &FormatModifier) -> bool {
     pair.modifier == T_TILED || (m >> 56 == VENDOR_BROADCOM && m & 0xff == SAND64_CODE)
 }
 
+/// The rotation/reflection set the BCM2712 `rotation` property offers.
+const HVS6_TRANSFORMS: u8 = Transform::Normal.mask()
+    | Transform::Rotate180.mask()
+    | Transform::FlipH.mask()
+    | Transform::FlipV.mask();
+
 /// Adds the vc4 HVS constraints of `generation` to `caps`.
 pub(super) fn apply_vc4(caps: &mut Capabilities, generation: Generation) {
     let max_source = match generation {
@@ -125,6 +140,9 @@ pub(super) fn apply_vc4(caps: &mut Capabilities, generation: Generation) {
                 max_downscale: 2 << 16,
             });
             plane.max_source = Some(max_source);
+            if generation == Generation::Hvs6 {
+                plane.transforms |= HVS6_TRANSFORMS;
+            }
         }
     }
 
