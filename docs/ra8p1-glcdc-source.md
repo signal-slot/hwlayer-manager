@@ -200,7 +200,7 @@ All rows below are `inferred` from sections 2-8.
 
 ## Open questions
 
-1. Re-check the rows still marked `~` (board files, binding YAML, Kconfig, DSI driver, part of `r_display_api.h`) against the checkout; the rest was checked.
+1. The Zephyr rows marked `~` (binding YAML, Kconfig, DSI driver) were audited at `bc833f46…` and match in content (the citation-audit note under the sources table), but their exact line numbers are still not confirmed, so those ranges stay approximate; the board-file name was corrected there. The `~` ranges in `r_display_api.h` and every other `H` row are not re-verified at Zephyr's pin `f3d847da…` (question 2; inferred until that read).
 2. Read the same `hal_renesas` files at Zephyr's pin `f3d847dac…` and diff against `31e99f1c…`.
 3. Fetch the RA8P1 and RA8D1 user's manual GLCDC chapters: layer count and sizes per SoC, whether `PVEN` clears at VSYNC or at line detect, what "valid" means for each register block, maximum pixel clock and dot clock of RA8P1, bus bandwidth.
 4. D-cache behaviour on the Cortex-M85: does FSP place framebuffers in a non-cacheable region, and where does the clean belong in a backend? (needs the manual and the FSP BSP linker files `bsp_linker.c`)
