@@ -330,4 +330,19 @@ for f in "$fixdir"/pos-*.txt "$fixdir"/neg-*.txt; do
     run "fixture-$b" "$want" a.txt "$(cat "$f")"
 done
 
+# Full-scan allowances: each has a case that passes and a real hit that stays caught.
+run secret-sizeof-generic 0 a.rs 'let token = size_of::<ReadyToken>();'
+run secret-c-self-assign 0 a.c 'dc->tokens[i].token = token;'
+run secret-hex-literal 0 a.rs 'let mut token = 0xDEAD_BEEF_u64;'
+run secret-real-still-caught 1 a.rs 'password=hunter22'
+run secret-real-token-with-ident 1 a.c 'token = abc123xyz;'
+run digest-pin 0 a.md 'BASE_IMAGE=debian:trixie-slim@sha256:<digest>'
+run digest-pin-ssh-flagged 1 a.md "ssh root@""sha256host"
+run fixture-redact-own-file 0 scripts/redact-board-log.test.sh "check ipv4 'x 5.6.7.8'"
+run fixture-redact-other-file 1 scripts/other.sh "check ipv4 'x 5.6.7.8'"
+run fixture-redact-real-ip-same-file 1 scripts/redact-board-log.test.sh "board at 172.16.9.40"
+run fixture-tty7-own-file 0 docs/stm32mp257-weston-plane-use-source.md 'TTYPath=/dev/tty7'
+run fixture-tty7-other-file 1 docs/other.md 'TTYPath=/dev/tty7'
+run fixture-tty7-real-uart 1 docs/stm32mp257-weston-plane-use-source.md "console /dev/ttyUSB0"
+
 exit $fail

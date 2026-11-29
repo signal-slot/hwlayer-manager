@@ -98,7 +98,8 @@
 #     result, e.g. "const U: ReadyToken = ReadyToken(8);"), "token = 0;" or
 #     "token = 0," (C or Rust code: spaces round "=", a plain integer, then
 #     ; or ,), "had_token = self.", "let token = if ",
-#     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
+#     "token = token;" (C self-assignment), "token = 0xHEX;" (hex literal),
+#     "= NAME::<T>(" calls, and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
 #     Any other credential on the same line is still reported.
 #   - FIXTURES below: sample values that another script's self-test writes on
 #     purpose, allowed per file and per text only.
@@ -265,6 +266,26 @@ crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the a
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
 scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject'
+# Added for the full scan: fake values that the self-tests and docs of the
+# redaction/scrub scripts must spell out. Same format and per-file scope.
+FIXTURES_FULLSCAN='scripts/board-run-bundle-scenarios.test.sh|10\.9\.8\.7|fake board address the bundle scrubber must remove
+scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the bundle scrubber must remove
+scripts/check-sow-risks.test.sh|192\.168\.1\.20|private-range sample the SOW risk check must reject
+scripts/metrics-page-skeleton.test.sh|host=10\.1\.2\.3|fake host the metrics page test feeds in
+scripts/liftoff-report-lint-README.md|6\.6\.23\.1|four-part version used as the example that matches the address pattern
+scripts/redact-board-log.test.sh|5\.6\.7\.8|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|1\.2\.3\.4|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|/dev/ttyUSB0|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|/dev/serial/by-id/usb-Acme|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|Serial Number: 12345678|fake value the log redactor must remove
+scripts/redact-board-log.test.sh|root@myboard|fake value the log redactor must remove
+scripts/redact-board-log.sh|/dev/serial/by-id/|the redactor pattern and comment naming the path class
+docs/stm32mp257-weston-plane-use-source.md|TTYPath=/dev/tty7|virtual console number in a quoted unit file, not a UART
+docs/m2scene-metric-gaps.md|WxH@N\.NNNHz|mode-string format, not an ssh target
+scripts/recompute-board-metrics-README.md|WxH@HZHz|mode-line format, not an ssh target'
+FIXTURES="$FIXTURES
+$FIXTURES_FULLSCAN"
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
     printf '%s\n' "$fre" >>"$work/fx-res"
@@ -292,6 +313,7 @@ s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
+s#[A-Za-z0-9_.-]+@sha256:[0-9a-f<][^ ]*# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
 # longer name does not match). Like shape_sed, not applied to ssh lines.
@@ -361,7 +383,9 @@ grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
 secret_re='(password|passwd|token|secret|api_key) *= *["'\'']?[A-Za-z0-9+/_.-]'
 # Benign ReadyToken Rust code (see header) is blanked; a line is reported
 # only if a credential is still left on it.
-secret_sed='s#[Tt]oken *= *[A-Za-z_][A-Za-z0-9_:.]*\(# #g;
+secret_sed='s#[Tt]oken *= *[A-Za-z_][A-Za-z0-9_:.<>]*\(# #g;
+s#[Tt]oken *= *token;# #g;
+s#[Tt]oken *= *0x[0-9A-Fa-f_]+(u8|u16|u32|u64|usize)?;# #g;
 s#[Tt]oken(\[[^]]*\])? = [0-9]+(u8|u16|u32|u64|usize|ul|ull|u|l|ll)?[;,]# #g;
 s#had_token *= *self\.# #g;
 s#let token *= *if # #g;
