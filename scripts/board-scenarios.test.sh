@@ -430,6 +430,25 @@ E="MOCK_REV=nolost"; t "trace with a failed row" A4 "SCENARIO lease-loss FAIL" 1
 t "trace A3 KILL parsed" A3 "SCENARIO stop-restart PASS" 0 --trace
 has A3 "TERM: exit=143"
 
+# ---- BLOCKED rows are trace-checked too; the row stays BLOCKED
+E="MOCK_MS=blocked"; t "trace blocked good" A5 "SCENARIO modeset BLOCKED" 3 --trace
+has A5 "BLOCKED: the connector offers only one mode"
+has A5 "trace: commit=0 latched=0"
+grep -q 'trace failure' "$T/out/A5/result.txt" && bad "good BLOCKED trace reported as failure" || ok
+E="MOCK_MS=blocked MOCK_TRACE=nofile"; t "trace blocked none" A5 "SCENARIO modeset BLOCKED" 3 --trace
+has A5 "trace: none (blocked)"
+grep -q 'trace failure\|^failed:' "$T/out/A5/result.txt" && bad "no-trace BLOCKED row failed" || ok
+E="MOCK_MS=blocked MOCK_TRACE=mismatch"; t "trace blocked mismatch" A5 "SCENARIO modeset BLOCKED" 3 --trace
+has A5 "trace failure: trace: latched=1 but the harness's records say 0"
+has A5 "BLOCKED: the connector offers only one mode"
+grep -q 'A5 modeset trace failure: trace: latched=1' "$T/stdout" && ok || bad "blocked trace failure not in the summary"
+E="MOCK_MS=blocked MOCK_TRACE=malformed"; t "trace blocked malformed" A5 "SCENARIO modeset BLOCKED" 3 --trace
+has A5 "trace failure: trace: trace-check exit 1"
+# A row that would PASS fails on a mismatched count.
+E="MOCK_TRACE=mismatch"; t "trace mismatch turns PASS into FAIL" A1 "SCENARIO startup FAIL" 1 --trace
+has A1 "failed: trace: latched="
+E=; t "same row without mismatch passes" A1 "SCENARIO startup PASS" 0 --trace
+
 # ---- picture hooks: ROW PHASE LABEL per call; A3 has post-stop and restart
 # phases.
 printf '#!/bin/sh\necho "$1 $2 ${3:--}" >> "%s/hook3.log"\n' "$T" > "$T/hook3"
