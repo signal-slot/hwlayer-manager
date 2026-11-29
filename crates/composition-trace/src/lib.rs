@@ -20,6 +20,33 @@
 //!
 //! The crate is `no_std` and contains no `unsafe`, like the core. Only
 //! [`runs`], which splits a log into runs, uses `alloc`.
+//!
+//! # Example
+//!
+//! Format one event, parse the line back, and compare:
+//!
+//! ```
+//! use composition_core::{OutputId, SubmissionId, TraceEvent};
+//! use composition_trace::{parse_line, write_event, Record, Stamp};
+//!
+//! let stamp = Stamp { seq: 3, t: 1_000_300_000, at: 1_000_200_000, ..Stamp::default() };
+//! let event = TraceEvent::Commit { output: OutputId(0), result: Ok(SubmissionId(1)) };
+//!
+//! let mut line = String::new();
+//! write_event(&mut line, &stamp, &event).unwrap();
+//! assert_eq!(
+//!     line.trim_end(),
+//!     "CETRACE v=1 ev=commit seq=3 t=1000300000 at=1000200000 out=0 result=ok sub=1"
+//! );
+//!
+//! match parse_line(&line).unwrap() {
+//!     Some(Record::Event { stamp: parsed, event: parsed_event }) => {
+//!         assert_eq!(parsed, stamp);
+//!         assert_eq!(parsed_event.as_trace_event(), event);
+//!     }
+//!     other => panic!("not an event line: {other:?}"),
+//! }
+//! ```
 
 #![no_std]
 #![forbid(unsafe_code)]
