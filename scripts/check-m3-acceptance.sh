@@ -96,19 +96,25 @@ else
     fi
 fi
 
-# ---- C3
+# ---- C3 (section = restore heading up to the next heading of the same or higher level)
 if [ ! -f "$report" ]; then
     res 3 FAIL "$report missing"
 elif ! grep -qi torizon "$report"; then
     res 3 FAIL "report never mentions Torizon"
 else
     sec=$(awk '
-        /^#+[ \t]/ { if (on) exit; if (tolower($0) ~ /restore/) on = 1 }
+        /^#+[ \t]/ {
+            m = match($0, /^#+/); lvl = RLENGTH
+            if (on && lvl <= start) exit
+            if (!on && tolower($0) ~ /restore/) { on = 1; start = lvl }
+        }
         on { print }' "$report")
     if [ -z "$sec" ]; then
         res 3 FAIL "no heading containing 'restore'"
     elif ! printf '%s\n' "$sec" | grep -qi torizon; then
         res 3 FAIL "restore section does not mention Torizon"
+    elif ! printf '%s\n' "$sec" | grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2}'; then
+        res 3 FAIL "restore section has no YYYY-MM-DD date"
     elif ! printf '%s\n' "$sec" | grep -qi ssh; then
         res 3 FAIL "restore section does not mention ssh confirmation"
     else
