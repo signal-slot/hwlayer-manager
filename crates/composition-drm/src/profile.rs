@@ -9,6 +9,7 @@
 //!
 //! A profile is chosen explicitly through [`crate::DrmOptions::profile`].
 
+mod imx8mp;
 mod rk3588;
 mod vc4;
 
@@ -148,6 +149,11 @@ pub enum DriverProfile {
     /// groups, and no T-tiled or SAND64 pairs. The tagged table is the module
     /// doc of `profile/vc4.rs`.
     Vc4Hvs6,
+    /// NXP i.MX8M Plus LCDIFv3, vendor driver `imx-lcdifv3` (Armadillo-X2):
+    /// one primary plane per CRTC, no scaling and full-output only on every
+    /// non-cursor plane. Tagged observed 2026-11-28 / read from source /
+    /// inferred in the module doc of `profile/imx8mp.rs`.
+    Imx8mpLcdifv3,
 }
 
 impl DriverProfile {
@@ -214,6 +220,7 @@ impl DriverProfile {
             DriverProfile::Rk3588Vop2 => rk3588::apply_rk3588_vop2(caps),
             DriverProfile::Vc4Hvs5 => vc4::apply_vc4(caps, vc4::Generation::Hvs5),
             DriverProfile::Vc4Hvs6 => vc4::apply_vc4(caps, vc4::Generation::Hvs6),
+            DriverProfile::Imx8mpLcdifv3 => imx8mp::apply_imx8mp_lcdifv3(caps),
         }
     }
 }

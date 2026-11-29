@@ -21,13 +21,14 @@ use composition_core::{
 };
 use composition_drm::DriverProfile;
 
-const PROFILES: [DriverProfile; 6] = [
+const PROFILES: [DriverProfile; 7] = [
     DriverProfile::Generic,
     DriverProfile::Imx95Dpu,
     DriverProfile::Stm32Ltdc,
     DriverProfile::Rk3588Vop2,
     DriverProfile::Vc4Hvs5,
     DriverProfile::Vc4Hvs6,
+    DriverProfile::Imx8mpLcdifv3,
 ];
 const SEEDS: [u64; 4] = [0, 1, 0x5eed_0fd1, u64::MAX];
 const ROUNDS: usize = 800;
@@ -223,7 +224,13 @@ fn check_sane(before: &Capabilities, after: &Capabilities, profile: DriverProfil
             // Also the blend mode (session 2026-11-27, Q2).
             b2.blend_modes = a.blend_modes;
         }
-        assert_eq!(&b2, a, "{profile:?} changed more than scaling/max_source");
+        if profile == DriverProfile::Imx8mpLcdifv3 && b.kind != PlaneKind::Cursor {
+            // No scaling and full output only (observed 2026-11-28).
+            assert_eq!(a.scaling, None, "{profile:?}");
+            assert!(a.full_output_only, "{profile:?}");
+            b2.full_output_only = a.full_output_only;
+        }
+        assert_eq!(&b2, a, "{profile:?} changed more than it may");
         // Rk3588Vop2 sets scaling and max_source on cursor planes too; see
         // `rk3588_gives_a_cursor_plane_no_scaler` below.
         if b.kind == PlaneKind::Cursor && profile != DriverProfile::Rk3588Vop2 {
