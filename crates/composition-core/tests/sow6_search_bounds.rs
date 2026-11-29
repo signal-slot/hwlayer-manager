@@ -414,3 +414,78 @@ fn engine_default_limits_exhaust() {
     assert_eq!(engine.backend().checks, 12);
     assert_eq!(engine.backend().commits, 0);
 }
+
+// ---------------------------------------------------------------------------
+// Success under limits, determinism and the exact boundary.
+// ---------------------------------------------------------------------------
+
+/// Under the default limits a legal scene is planned: the first candidate is
+/// accepted after one backend check and places every layer.
+#[test]
+fn default_limits_plan_a_legal_scene() {
+    let layers = two_layers();
+    let (result, checks, _) = search(4, &layers, SearchLimits::default(), always(Verdict::Accept));
+    let plan = result.expect("a legal two-layer scene must plan under default limits");
+    assert_eq!(checks, 1);
+    assert_eq!(plan.assignments().len(), layers.len());
+    // Behaviour as found: the first candidate puts layer 0 on the first
+    // plane and layer 1 on the second.
+    let placed: Vec<(usize, PlaneId)> = plan
+        .assignments()
+        .iter()
+        .map(|a| (a.layer, a.plane))
+        .collect();
+    assert_eq!(placed, [(0, PlaneId(1)), (1, PlaneId(2))]);
+}
+
+/// Accepts the third candidate and rejects the others.
+fn accept_third(n: u32) -> Verdict {
+    if n == 3 {
+        Verdict::Accept
+    } else {
+        Verdict::TryNext
+    }
+}
+
+/// The same input under the same tight limits gives the identical outcome
+/// every time: the same error, the same number of backend checks and the
+/// same sequence of offered candidates. Likewise for an accepted plan.
+#[test]
+fn limited_search_is_deterministic() {
+    let layers = two_layers();
+    let tight = SearchLimits {
+        steps: 100_000,
+        backend_checks: 3,
+    };
+    let first = search(4, &layers, tight, always(Verdict::TryNext));
+    let second = search(4, &layers, tight, always(Verdict::TryNext));
+    assert_eq!(first.0, Err(PlanError::LimitExceeded));
+    assert_eq!(first, second);
+
+    let first = search(4, &layers, tight, accept_third);
+    let second = search(4, &layers, tight, accept_third);
+    assert!(first.0.is_ok());
+    assert_eq!(first, second);
+}
+
+/// The `steps` limit at the boundary: the first complete assignment of the
+/// two-layer scene costs three layer-to-plane attempts (see
+/// `steps_limit_bounds_internal_work`), so `steps: 3` plans the frame and
+/// `steps: 2` refuses it with `LimitExceeded` and no plan, without asking
+/// the backend. Behaviour as found.
+#[test]
+fn steps_limit_exact_boundary() {
+    let layers = two_layers();
+    let at = SearchLimits {
+        steps: 3,
+        backend_checks: 32,
+    };
+    let (result, checks, _) = search(4, &layers, at, always(Verdict::Accept));
+    assert_eq!(result.map(|p| p.assignments().len()), Ok(layers.len()));
+    assert_eq!(checks, 1);
+
+    let below = SearchLimits { steps: 2, ..at };
+    let (result, checks, _) = search(4, &layers, below, always(Verdict::Accept));
+    assert_eq!(result, Err(PlanError::LimitExceeded));
+    assert_eq!(checks, 0);
+}
