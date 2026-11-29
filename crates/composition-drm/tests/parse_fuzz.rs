@@ -230,6 +230,11 @@ fn check_sane(before: &Capabilities, after: &Capabilities, profile: DriverProfil
             assert!(a.full_output_only, "{profile:?}");
             b2.full_output_only = a.full_output_only;
         }
+        if profile == DriverProfile::Vc4Hvs6 && b.kind != PlaneKind::Cursor {
+            // H6-7: only ORs in the measured transform bits, clears none.
+            assert_eq!(a.transforms & b.transforms, b.transforms);
+            b2.transforms = a.transforms;
+        }
         assert_eq!(&b2, a, "{profile:?} changed more than it may");
         // Rk3588Vop2 sets scaling and max_source on cursor planes too; see
         // `rk3588_gives_a_cursor_plane_no_scaler` below.
