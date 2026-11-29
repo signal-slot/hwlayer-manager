@@ -5,6 +5,7 @@
 # Usage: display-guard.sh [--wait N] detect
 #        display-guard.sh [--wait N] stop STATEFILE
 #        display-guard.sh [--wait N] restore STATEFILE
+#        display-guard.sh [--wait N] run [--drm-master] STATEFILE -- CMD...
 #
 #   detect   print each active display unit, one per line. The candidates are
 #            a fixed list of display managers, compositors and kiosk units
@@ -25,6 +26,20 @@
 #            "DISPLAY-GUARD no-state-file" and exits 2 (nothing can be
 #            shown to be active again, so it is not reported as success).
 #
+#   run      run CMD. Without --drm-master nothing is stopped: CMD just runs
+#            and its exit status is returned. With --drm-master the active
+#            units are recorded and stopped first, and on EVERY exit path
+#            (CMD succeeds, CMD fails, stop fails, SIGINT, SIGTERM, SIGHUP)
+#            they are started again and confirmed with `systemctl is-active`
+#            (weston is confirmed as `weston`). Exit status is CMD's, or
+#            128+signal after a signal; if a unit does not come back the
+#            helper prints "DISPLAY-GUARD restore-failed ..." and
+#            "display-guard: FAILED: ..." on stderr and exits 70, whatever
+#            CMD returned.
+#
+# STATEFILE must be an absolute path under /tmp without "..": the helper
+# writes nothing anywhere else.
+#
 # The helper only runs systemctl is-active, stop and start, on units that
 # were already active. It never enables, disables, masks or edits units, and
 # never touches DRM, udev or seat configuration.
@@ -36,6 +51,70 @@ cage.service cog.service sway.service plasma-kiosk.service kiosk.service"
 wait_s=15
 
 die() { echo "display-guard: $*" >&2; exit 2; }
+
+# Only /tmp may be written (board rule).
+check_state_path() {
+	case $1 in
+	*/../* | */..) die "STATEFILE must not contain .." ;;
+	/tmp/?*) ;;
+	*) die "STATEFILE must be an absolute path under /tmp" ;;
+	esac
+}
+
+# restore_units STATEFILE: start every recorded unit, wait, print the verdict.
+# Returns 0 only if every unit is confirmed active.
+restore_units() {
+	units=$(cat "$1")
+	[ -n "$units" ] || { echo "DISPLAY-GUARD none"; return 0; }
+	for u in $units; do
+		systemctl start "$u" || :
+	done
+	rc=0
+	for u in $units; do
+		i=0
+		while :; do
+			st=$(systemctl is-active "$u" 2>/dev/null)
+			[ "$st" = active ] && break
+			[ "$i" -ge "$wait_s" ] && break
+			sleep 1
+			i=$((i + 1))
+		done
+		# The board rule names `systemctl is-active weston`: confirm that
+		# form too, so a differently-spelled unit cannot hide a failure.
+		if [ "$st" = active ] && [ "$u" = weston.service ]; then
+			st=$(systemctl is-active weston 2>/dev/null)
+		fi
+		if [ "$st" = active ]; then
+			echo "DISPLAY-GUARD restored $u active"
+		else
+			echo "DISPLAY-GUARD restore-failed $u ${st:-unknown}"
+			rc=1
+		fi
+	done
+	return $rc
+}
+
+# stop_units STATEFILE: record, then stop, each active unit.
+stop_units() {
+	units=$(detect)
+	: > "$1" || die "cannot write $1"
+	if [ -z "$units" ]; then
+		echo "DISPLAY-GUARD none"
+		return 0
+	fi
+	rc=0
+	for u in $units; do
+		# Record first: a half-failed stop must still be restored.
+		echo "$u" >> "$1"
+		if systemctl stop "$u"; then
+			echo "DISPLAY-GUARD stopped $u"
+		else
+			echo "DISPLAY-GUARD stop-failed $u"
+			rc=1
+		fi
+	done
+	return $rc
+}
 
 detect() {
 	for u in $CANDIDATES; do
@@ -70,60 +149,77 @@ detect)
 stop)
 	state=${2:-}
 	[ -n "$state" ] || die "stop needs a STATEFILE"
-	units=$(detect)
-	: > "$state" || die "cannot write $state"
-	if [ -z "$units" ]; then
-		echo "DISPLAY-GUARD none"
-		exit 0
-	fi
-	rc=0
-	for u in $units; do
-		# Record first: a half-failed stop must still be restored.
-		echo "$u" >> "$state"
-		if systemctl stop "$u"; then
-			echo "DISPLAY-GUARD stopped $u"
-		else
-			echo "DISPLAY-GUARD stop-failed $u"
-			rc=1
-		fi
-	done
-	exit $rc
+	check_state_path "$state"
+	stop_units "$state"
+	exit $?
 	;;
 restore)
 	state=${2:-}
 	[ -n "$state" ] || die "restore needs a STATEFILE"
+	check_state_path "$state"
 	if [ ! -f "$state" ]; then
 		echo "DISPLAY-GUARD no-state-file"
 		exit 2
 	fi
-	units=$(cat "$state")
-	if [ -z "$units" ]; then
-		echo "DISPLAY-GUARD none"
-		exit 0
+	restore_units "$state"
+	exit $?
+	;;
+run)
+	shift
+	master=0
+	if [ "${1:-}" = --drm-master ]; then
+		master=1
+		shift
 	fi
-	for u in $units; do
-		systemctl start "$u" || :
-	done
-	rc=0
-	for u in $units; do
-		i=0
-		while :; do
-			st=$(systemctl is-active "$u" 2>/dev/null)
-			[ "$st" = active ] && break
-			[ "$i" -ge "$wait_s" ] && break
-			sleep 1
-			i=$((i + 1))
-		done
-		if [ "$st" = active ]; then
-			echo "DISPLAY-GUARD restored $u active"
-		else
-			echo "DISPLAY-GUARD restore-failed $u ${st:-unknown}"
-			rc=1
+	state=${1:-}
+	[ -n "$state" ] || die "run needs a STATEFILE"
+	shift
+	[ "${1:-}" = -- ] || die "run needs -- before the command"
+	shift
+	[ $# -gt 0 ] || die "run needs a command"
+	if [ $master -eq 0 ]; then
+		# DRM master not requested: leave every display client alone.
+		"$@"
+		exit $?
+	fi
+	check_state_path "$state"
+	pid=
+	sig=0
+	done_restore=0
+	finish() {
+		# Idempotent: runs once, from EXIT or from a signal.
+		[ $done_restore -eq 0 ] || return 0
+		done_restore=1
+		trap '' INT TERM HUP
+		if [ -n "$pid" ]; then
+			kill "$pid" 2>/dev/null
+			wait "$pid" 2>/dev/null
 		fi
-	done
-	exit $rc
+		[ -f "$state" ] || return 0
+		if ! restore_units "$state"; then
+			echo "display-guard: FAILED: display not restored; the board is not in its starting state" >&2
+			return 1
+		fi
+		return 0
+	}
+	on_sig() { sig=$1; finish; fin=$?; [ $fin -eq 0 ] || exit 70; exit $((128 + sig)); }
+	trap 'on_sig 2' INT
+	trap 'on_sig 15' TERM
+	trap 'on_sig 1' HUP
+	trap 'finish' EXIT
+	if ! stop_units "$state"; then
+		finish || exit 70
+		exit 1
+	fi
+	"$@" &
+	pid=$!
+	wait "$pid"
+	crc=$?
+	pid=
+	finish || exit 70
+	exit $crc
 	;;
 *)
-	die "usage: display-guard.sh [--wait N] detect|stop STATEFILE|restore STATEFILE"
+	die "usage: display-guard.sh [--wait N] detect|stop STATEFILE|restore STATEFILE|run [--drm-master] STATEFILE -- CMD..."
 	;;
 esac
