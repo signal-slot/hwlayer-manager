@@ -1,0 +1,99 @@
+#!/bin/sh
+# Self-test of check-board-regression-page.sh. Run: sh scripts/check-board-regression-page.test.sh
+# Fake secrets are assembled at run time so this file holds no address.
+here=$(cd "$(dirname "$0")" && pwd)
+chk=$here/check-board-regression-page.sh
+work=$(mktemp -d "${TMPDIR:-.}/cbrp-test.XXXXXX") || exit 2
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+fails=0
+n=0
+
+ok_cell='PASS observed 2026-11-29'
+mkpage() { # file [row-to-skip] [row-with-untagged-picture]
+    skip=$2
+    bad=$3
+    {
+        echo '# Board regression, test board'
+        echo
+        echo 'Tested commit: 07beeffbe1be. Kernel: 6.12.34.'
+        echo 'These runs never count toward M1, M2 or M3.'
+        echo
+        echo '| Row | Log | Picture | Trace |'
+        echo '|---|---|---|---|'
+        for r in A1 A2 A3 A4 A5 A6; do
+            [ "$r" = "$skip" ] && continue
+            if [ "$r" = "$bad" ]; then
+                echo "| $r | $ok_cell | PASS | $ok_cell |"
+            else
+                echo "| $r | $ok_cell | $ok_cell | not measured |"
+            fi
+        done
+    } >"$1"
+}
+newdir() {
+    d=$work/$1
+    mkdir -p "$d/board-regression"
+    : >"$d/board-regression/b1-2026-11-29.baseline"
+    page=$d/board-regression-b1-2026-11-29.md
+}
+run() {
+    out=$(sh "$chk" "$@" 2>&1)
+    rc=$?
+}
+check() { # name want-rc want-pattern
+    n=$((n + 1))
+    if [ "$rc" -ne "$2" ] || { [ -n "$3" ] && ! printf '%s\n' "$out" | grep -q -e "$3"; }; then
+        echo "FAIL $1 (rc=$rc): $out"
+        fails=$((fails + 1))
+    else
+        echo "ok   $1"
+    fi
+}
+
+newdir good; mkpage "$page"
+run "$page"; check "good page" 0 '^ok$'
+
+newdir nobase; mkpage "$page"; rm "$d/board-regression/b1-2026-11-29.baseline"
+run "$page"; check "missing baseline" 1 'baseline .* not found'
+
+newdir norow; mkpage "$page" A4
+run "$page"; check "missing row" 1 'no table row for A4'
+
+newdir untag; mkpage "$page" "" A3
+run "$page"; check "untagged cell" 1 'row A3 picture cell has no tag'
+
+newdir addr; mkpage "$page"
+printf 'Board at %s.%s\n' "10.20.30" "40" >>"$page"
+run "$page"; check "IPv4 address" 1 'IPv4 address found'
+
+newdir mac; mkpage "$page"
+printf 'MAC %s\n' "aa:bb:cc:dd:ee:""ff" >>"$page"
+run "$page"; check "MAC address" 1 'MAC address found'
+
+newdir uh; mkpage "$page"
+printf 'ssh %s\n' "root""@verdinhost" >>"$page"
+run "$page"; check "user@host" 1 'user@host found'
+
+newdir tty; mkpage "$page"
+printf 'UART %s\n' "/dev/tty""USB0" >>"$page"
+run "$page"; check "tty path" 1 'serial/tty path found'
+
+newdir nocommit; mkpage "$page"; grep -v 'Tested commit' "$page" >"$page.t"; mv "$page.t" "$page"
+run "$page"; check "no commit/kernel" 1 'tested commit'
+
+newdir nocount; mkpage "$page"; grep -v 'never count' "$page" >"$page.t"; mv "$page.t" "$page"
+run "$page"; check "no never-count" 1 'never count'
+
+newdir badname; mkpage "$d/notes.md"
+run "$d/notes.md"; check "bad file name" 1 'file name does not match'
+
+run; check "usage: no args" 2 'usage'
+run a b; check "usage: two args" 2 'usage'
+run "$work/nonexistent.md"; check "usage: unreadable" 2 'cannot read'
+
+if [ "$fails" -eq 0 ]; then
+    echo "all $n checks passed"
+    exit 0
+fi
+echo "$fails of $n checks failed"
+exit 1
