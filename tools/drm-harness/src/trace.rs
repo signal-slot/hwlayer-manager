@@ -327,4 +327,204 @@ mod tests {
         // Nothing in the unit tests calls `enable`.
         assert!(!SharedTrace.enabled());
     }
+
+    // ---- every line the harness can emit parses with composition-trace ----
+
+    use composition_core::{Assignment, BackendError, BufferId, Error, PlaneId, Rect};
+
+    /// A sink built the way `enable` builds it, with a fixed clock.
+    fn harness_sink() -> Line {
+        let clock: fn() -> u64 = || 77;
+        let mut line = LineTrace::new(String::new(), clock);
+        line.header(&Header {
+            src: Source::Linux,
+            clock: Clock::MonotonicNs,
+            freq_hz: 1_000_000_000,
+            t0: 1,
+            at_unit: "ms",
+            build: env!("CARGO_PKG_VERSION"),
+            board: "linux-drm",
+        })
+        .unwrap();
+        line
+    }
+
+    /// The lines check tools select: those starting with the `CETRACE`
+    /// token (the harness adds no other prefix or timestamp).
+    fn trace_lines(text: &str) -> Vec<&str> {
+        text.lines()
+            .filter(|l| l.starts_with(composition_trace::PREFIX))
+            .collect()
+    }
+
+    fn assignment() -> Assignment {
+        Assignment {
+            layer: 0,
+            plane: PlaneId(31),
+            plane_index: 1,
+            zpos: 2,
+            source: Rect {
+                x: 0,
+                y: 0,
+                width: 64,
+                height: 32,
+            },
+            destination: Rect {
+                x: 10,
+                y: 20,
+                width: 64,
+                height: 32,
+            },
+        }
+    }
+
+    #[test]
+    fn every_event_the_harness_can_emit_parses_back() {
+        let out = OutputId(3);
+        let sub = SubmissionId(7);
+        let assigned = [assignment()];
+        let errors = [
+            Error::Backend(BackendError::DeviceLost),
+            Error::Backend(BackendError::Busy),
+            Error::Backend(BackendError::Rejected),
+            Error::Backend(BackendError::Platform(-22)),
+            Error::StalePlan,
+        ];
+        let mut events: Vec<TraceEvent<'_>> = vec![
+            TraceEvent::Check {
+                output: out,
+                assignments: &assigned,
+                result: Ok(()),
+            },
+            TraceEvent::Check {
+                output: out,
+                assignments: &assigned,
+                result: Err(BackendError::Rejected),
+            },
+            TraceEvent::Validate {
+                output: out,
+                layers: 1,
+                result: Ok(&assigned),
+            },
+            TraceEvent::Commit {
+                output: out,
+                result: Ok(sub),
+            },
+            TraceEvent::Latched {
+                output: out,
+                submission: sub,
+            },
+            TraceEvent::Released {
+                buffer: BufferId(4),
+                submission: Some(sub),
+            },
+            TraceEvent::Released {
+                buffer: BufferId(4),
+                submission: None,
+            },
+            TraceEvent::LatchTimeout {
+                output: out,
+                submission: sub,
+            },
+            TraceEvent::DeviceLost,
+            TraceEvent::CapabilitiesChanged,
+        ];
+        for reason in [DropReason::Replaced, DropReason::DeviceLost] {
+            events.push(TraceEvent::Dropped {
+                output: out,
+                submission: sub,
+                reason,
+            });
+        }
+        for e in errors {
+            events.push(TraceEvent::Validate {
+                output: out,
+                layers: 2,
+                result: Err(e),
+            });
+            events.push(TraceEvent::Commit {
+                output: out,
+                result: Err(e),
+            });
+        }
+
+        let mut sink = harness_sink();
+        for (i, event) in events.iter().enumerate() {
+            sink.record(i as u64 * 5, *event);
+        }
+        assert_eq!(sink.failed(), 0);
+        let text = sink.into_inner();
+        let lines = trace_lines(&text);
+        assert_eq!(lines.len(), events.len() + 1, "{text}");
+        for (i, (line, event)) in lines[1..].iter().zip(&events).enumerate() {
+            let Some(Record::Event { stamp, event: got }) =
+                parse_line(line).unwrap_or_else(|e| panic!("{line:?}: {e}"))
+            else {
+                panic!("{line:?} is not an event");
+            };
+            assert_eq!(got.as_trace_event(), *event, "{line:?}");
+            assert_eq!(stamp.seq, i as u64 + 1, "{line:?}");
+            assert_eq!(stamp.at, i as u64 * 5, "{line:?}");
+            assert_eq!(stamp.t, 77, "{line:?}");
+        }
+        // The whole text also counts, with every kind seen.
+        let c = count(&text).unwrap();
+        assert_eq!(c.lines as usize, events.len() + 1);
+        assert_eq!(c.hdr, 1);
+        assert_eq!(c.check, 2);
+        assert_eq!(c.released, 2);
+        assert_eq!(c.dropped_replaced, 1);
+        assert_eq!(c.dropped_device_lost, 1);
+        assert_eq!(c.latch_timeout, 1);
+        assert_eq!(c.device_lost, 1);
+        assert_eq!(c.caps_changed, 1);
+        assert_eq!(c.commit_ok, 1);
+        assert_eq!(c.commit_err, errors.len() as u64);
+        assert_eq!(c.validate, 1 + errors.len() as u64);
+    }
+
+    #[test]
+    fn the_header_line_parses_with_the_harness_fields() {
+        let text = harness_sink().into_inner();
+        let lines = trace_lines(&text);
+        assert_eq!(lines.len(), 1);
+        let Some(Record::Header { seq, header }) = parse_line(lines[0]).unwrap() else {
+            panic!("not a header: {:?}", lines[0]);
+        };
+        assert_eq!(seq, 0);
+        assert_eq!(header.src, Source::Linux);
+        assert_eq!(header.clock, Clock::MonotonicNs);
+        assert_eq!(header.freq_hz, 1_000_000_000);
+        assert_eq!(header.t0, 1);
+        assert_eq!(header.at_unit, "ms");
+        assert_eq!(header.build, env!("CARGO_PKG_VERSION"));
+        assert_eq!(header.board, "linux-drm");
+    }
+
+    #[test]
+    fn seq_increases_by_one_per_line_and_the_sink_counts_it() {
+        let mut sink = harness_sink();
+        for _ in 0..4 {
+            sink.record(0, TraceEvent::DeviceLost);
+        }
+        assert_eq!(sink.seq(), 5);
+        let text = sink.into_inner();
+        let seqs: Vec<u64> = trace_lines(&text)
+            .iter()
+            .map(|l| match parse_line(l).unwrap().unwrap() {
+                Record::Header { seq, .. } => seq,
+                Record::Event { stamp, .. } => stamp.seq,
+            })
+            .collect();
+        assert_eq!(seqs, [0, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn harness_log_with_other_lines_around_the_trace_still_counts() {
+        let mut sink = harness_sink();
+        sink.record(0, TraceEvent::CapabilitiesChanged);
+        let log = format!("harness start\n{}VERDICT x PASS ok\n", sink.into_inner());
+        assert_eq!(trace_lines(&log).len(), 2);
+        assert_eq!(count(&log).unwrap().lines, 2);
+    }
 }
