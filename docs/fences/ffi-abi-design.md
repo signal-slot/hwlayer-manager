@@ -1,287 +1,118 @@
 # C ABI design note: readiness tokens
 
-Status: **design note, nothing implemented.** It is input for the `ffi-fence`
-item (sync-fences §3.4) and is written while `core-token` is still changing
-`crates/composition-core`. No `.rs` or `.h` file is changed by this note; every
-code block is a proposal. Claims are host-level or design-level only: nothing
-here is a board result, and M1 to M3 are not claimed.
+Status: design note, host-level only. It changes no code and no header, and it
+makes no hardware claim. Tags: **read from source (this repository)** for what
+the files below say, **inferred** for reasoning drawn from them. Nothing was
+run to write this note.
 
-Evidence tags: **read from source** (a file in this repository at snapshot
-f16fb63), **design** (a proposal of this note or of `docs/sync-fences.md`),
-**inferred** (drawn from source, not checked by running anything). Points that
-depend on the final core API are marked **to confirm against core-token**.
+The C readiness ABI has already landed in `composition_engine.h`, so part 2
+describes it as written. It does not propose a second shape.
 
-## 1. What the source says today
+## 1. Core API to expose
 
-- **read from source** `docs/sync-fences.md` §3.1: the core gets an opaque
-  `ReadyToken(u64)` (0 / none = complete). The preference is *per buffer*,
-  attached at `finish_write` time, so `Layer` and `ce_layer` stay unchanged.
-  The core never holds a file descriptor and never interprets the token. A
-  backend that cannot wait for a token must refuse a frame carrying one.
-- **read from source** `docs/sync-fences.md` §3.4: do not grow `ce_layer` or
-  `ce_event`; add `ce_finish_write_fence(engine, buffer, int64_t token)`;
-  append a capability flag; bump the ABI version; a negative or invalid
-  descriptor gets a defined status. §7 leaves "token or per-layer fence" open.
-- **read from source** `composition_engine.h` and `composition-ffi/src/lib.rs`:
-  `ce_status` is `int32_t`, 0 is success, negative otherwise. Groups are `-1`,
-  `-10..-19` (planning), `-30..-39` (lifecycle), `-50..-53` (backend);
-  `-40..-49` and `-54..` are unused. Structs are `#[repr(C)]` and mirrored by
-  hand. `ce_abi_check` compares seven `sizeof` values plus `CE_ENGINE_SIZE`
-  for equality; `ce_abi_check_advise` was added as a *second* function so
-  `ce_abi_check` kept its signature. `scripts/check-ffi-header.sh` fails a
-  commit that changes the ABI surface of `lib.rs` without touching the header.
-- **read from source** There is no ABI version number, only the size checks.
-  `ce_engine_init` returns NULL if the storage is too small, and `lib.rs` has a
-  compile-time assert that `Engine<CBackend>` fits `CE_ENGINE_SIZE`.
-- **read from source** `ce_backend_ops` is a four-function vtable
-  (`capabilities`, `check`, `commit`, `poll_event`). `check` and `commit` see a
-  `ce_frame` and `ce_assignment` array, which carry no readiness data.
-  `ce_event` has `submission, output, buffer, kind`, no status field.
-- **read from source** `composition-ffi-staticlib` is `no_std` without the
-  `std` feature, has `#![forbid(unsafe_code)]`, and offers a halting
-  `panic-handler` feature. The MCU gate (CONTRIBUTING.md) is
-  `cargo build -p composition-ffi-staticlib --no-default-features --features
-  panic-handler --target thumbv7em-none-eabihf --release`.
+All **read from source (this repository)**.
 
-## 2. Principles (design)
+| Item | Where |
+|---|---|
+| `ReadyToken(pub u64)`, opaque, compared for equality only, several buffers may share one | `crates/composition-core/src/readiness.rs:41` |
+| `ReadinessState::{Pending, Failed, TimedOut}(ReadyToken)` | `readiness.rs:45` |
+| `Engine::finish_write_pending(buffer, token)` | `crates/composition-core/src/engine.rs:242` |
+| `Engine::readiness(buffer)` | `engine.rs:259` |
+| `Engine::readiness_signalled(token) -> usize` | `engine.rs:269` |
+| `Engine::readiness_failed(token) -> Result<usize, Error>` | `engine.rs:295` |
+| `Engine::set_readiness_timeout(Option<u64>)`, `None` waits forever | `engine.rs:202` |
+| `DisplayBackend::waits_for_readiness(&self) -> bool`, default `false` | `crates/composition-core/src/backend.rs:106` |
 
-1. **No file descriptor crosses the engine ABI.** The engine is `no_std`,
-   allocation-free and single-context; a descriptor needs `dup`/`close`/`poll`,
-   which belong to the backend. One header then serves Linux and the MCU.
-2. **The token is a number the caller picks; the backend knows what it means.**
-   This matches `BufferId`: the engine copies it and hands it back.
-3. **Additive only.** New functions, constants, structs. No existing struct
-   changes size and no existing function changes signature.
-4. **A frame carrying a token the backend cannot honour is refused with a
-   status, never ignored** (design doc §3.1).
+- A pending buffer is refused with `PresentError::BufferNotReady` unless
+  `waits_for_readiness()` is true. Then the backend gets the token through
+  `set_readiness` and must not report a latch before the token signalled
+  (`backend.rs:100-106`, `engine.rs:236-241`).
+- `readiness_failed` fails with `EventQueueFull` and changes nothing if the
+  events do not fit (`engine.rs:291-294`).
 
-## 3. Proposed C surface (design)
+## 2. C forms (as in the header)
 
-### 3.1 Token type
+All **read from source (this repository)**:
+`crates/composition-ffi/include/composition_engine.h:347-457` and
+`crates/composition-ffi/src/lib.rs:1093-1229`.
 
 ```c
-/* Proposal only. 0 means "no token: complete". */
-typedef uint64_t ce_ready_token;
-#define CE_READY_NONE 0u
+ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, uint64_t token);
+int32_t   ce_buffer_readiness(const ce_engine *engine, uint32_t buffer, uint64_t *token);
+int32_t   ce_readiness_signalled(ce_engine *engine, uint64_t token);
+int32_t   ce_readiness_failed(ce_engine *engine, uint64_t token);
+ce_status ce_set_readiness_timeout(ce_engine *engine, uint64_t ticks);
+ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, size_t ops_size);
+#define CE_SET_READINESS_OPS(engine, ops) \
+	ce_set_readiness_ops((engine), (ops), sizeof(ce_readiness_ops))
 ```
 
-- **design** The width follows the core `ReadyToken(u64)` of §3.1.
-  **To confirm against core-token**: width, whether 0 is reserved, and whether
-  the core keeps a state per token (pending / signalled / failed) or only
-  stores the number.
-- Two ways to obtain a token, one C type:
-  - *Backend-defined* (usual on Linux): the caller's backend keeps a table
-    `token -> its own fd` and picks the number. The engine only stores it.
-  - *Engine-tracked* (MCU, software producers): a fixed-capacity table in the
-    engine with create / signal / fail / drop below. Needed only if the core
-    keeps token state; otherwise the engine is a pure carrier and these
-    functions are not added. **To confirm against core-token.**
+- The token is a plain nonzero `uint64_t`. Token 0 is refused with
+  `CE_ERR_INVALID_ARGUMENT` by `ce_finish_write_ready`, `ce_readiness_signalled`
+  and `ce_readiness_failed`. `ce_finish_write` still means "complete".
+- `ce_buffer_readiness` returns `CE_READINESS_NONE` (0), `_PENDING` (1),
+  `_FAILED` (2) or `_TIMED_OUT` (3), or -1 for an unknown buffer or a NULL
+  engine. `*token` may be NULL and is written unless the result is NONE.
+- `ce_readiness_signalled` and `ce_readiness_failed` return the number of
+  buffers that were pending (0 changes nothing) or a negative `ce_status`;
+  `ce_readiness_failed` can return `CE_ERR_EVENT_QUEUE_FULL` with no change.
+- `ce_set_readiness_timeout(ticks)` maps 0 to `None`; time comes from
+  `ce_advance_time`.
+- `ce_readiness_ops` is a separate vtable, so `ce_backend_ops` keeps its
+  layout: required `set_readiness(ctx, buffer, token)`, optional
+  `clear_readiness(ctx, buffer)` and `readiness_failed(ctx, token)`.
+  `ce_set_readiness_ops` takes a copy; NULL removes it; a wrong `ops_size` or
+  a NULL `set_readiness` gives `CE_ERR_INVALID_ARGUMENT` and changes nothing.
+  Registering the ops is what makes `waits_for_readiness()` true
+  (`lib.rs:647`).
+- A failed or timed-out token refuses the buffer with
+  `CE_ERR_BUFFER_NOT_READY` until it is written again. A submission a waiting
+  backend holds is reported as `CE_EVENT_DROPPED`, its buffers as
+  `CE_EVENT_RELEASED`. No new status code and no new event kind exist.
 
-### 3.2 Functions
+## 3. Constraints
 
-```c
-/* Bind a token to a buffer at the end of drawing. ce_finish_write is
- * unchanged and means no token. */
-ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, ce_ready_token token);
+- **no_std and thumbv7em.** **read from source (this repository)**: the new
+  functions are plain `extern "C"` in `composition-ffi`, take scalars and one
+  `*mut u64`, and use no allocation. `composition-core` stays `no_std`.
+  The thumbv7em build must stay green (`CONTRIBUTING.md`).
+- **Error codes.** **read from source (this repository)**: `ce_status` is
+  `int32_t`, 0 is success, negative is an error. The `int32_t` count returns
+  mix a count (>= 0) with a status (< 0). That is safe because a count cannot
+  exceed the buffer table and no status is positive.
+- **NULL handling.** **read from source (this repository)**: a NULL engine
+  gives `CE_ERR_INVALID_ARGUMENT` (or -1 from `ce_buffer_readiness`);
+  `ce_buffer_readiness` accepts a NULL `token`.
+- **Header in step with `lib.rs`.** **read from source (this repository)**:
+  `scripts/check-ffi-header.sh` and `scripts/check-ffi-header-sync.sh` exist.
+  Any new function lands with its prototype in the same commit.
+- **fd versus flag index.** **read from source (this repository)**: the header
+  says the token is "a sync_file fd number on Linux, an index into a flag
+  table on an MCU". The library copies it and never interprets, duplicates or
+  closes it. The caller keeps ownership of whatever it names, and a waiting
+  backend takes its own reference in `set_readiness`. **inferred**: on Linux
+  the fd must stay open until the backend has duplicated it, so a caller that
+  closes its fd right after `ce_finish_write_ready` is wrong unless the
+  backend already holds a copy.
+- **Context.** **read from source (this repository)**: the engine is not
+  thread-safe. **inferred**: an interrupt handler on an MCU must set a flag
+  and let the main loop call `ce_readiness_signalled`.
 
-/* Engine-tracked tokens (only if core-token keeps state). */
-ce_status ce_ready_create(ce_engine *engine, ce_ready_token *out);   /* pending  */
-ce_status ce_ready_signal(ce_engine *engine, ce_ready_token token);  /* complete */
-ce_status ce_ready_fail(ce_engine *engine, ce_ready_token token, int32_t code);
-ce_status ce_ready_drop(ce_engine *engine, ce_ready_token token);    /* forget   */
+## 4. Recommendation (inferred)
 
-/* CE_READY_PENDING / _SIGNALLED / _FAILED (>= 0), or a negative ce_status. */
-int32_t ce_ready_state(const ce_engine *engine, ce_ready_token token, int32_t *code);
-```
-
-- **design** *Create*: allocates a slot, returns a non-zero token in `*out`
-  (`CE_ERR_READY_TABLE_FULL` if none).
-- **design** *Signal / error*: first writer wins; a second call returns
-  `CE_ERR_READY_ALREADY_SET` and the state does not change.
-- **design** *Drop*: frees the slot. Dropping a token still bound to a
-  submitted buffer returns `CE_ERR_BUSY`, so the engine never loses a token a
-  backend waits on. `ce_unregister_buffer` and `ce_begin_write` release the
-  buffer's binding.
-- **design** A failed or timed-out token is observable two ways: the submission
-  is refused at `ce_present` with `CE_ERR_READY_FAILED` / `_TIMEOUT`, or, if it
-  failed after submit, the existing `CE_EVENT_DROPPED` is reported and
-  `ce_ready_state` returns the cause. `ce_event` is not extended.
-  **To confirm against core-token**: whether the core reports this as
-  `DisplayEvent::Dropped` or a new variant; if new, add
-  `CE_EVENT_READY_FAILED = 6` (next free value in the header enum).
-- **design** Timeout is a policy, not a C function: the caller (or backend)
-  calls `ce_ready_fail(.., CE_ERR_READY_TIMEOUT)`. Whether
-  `CE_EVENT_LATCH_TIMEOUT` pauses while a frame waits on a token is open in
-  sync-fences §7 and is not decided here.
-
-### 3.3 How a frame names its token per layer
-
-- **design** *Per buffer.* `ce_layer` and `ce_frame` are unchanged. A layer
-  names a buffer; the buffer carries the token bound by
-  `ce_finish_write_ready`. Two layers on one buffer share one token (the §3.1
-  preference). Recommended; the §7 question is decided by the core.
-  **To confirm against core-token.**
-- **design** *How the backend sees it.* `ce_backend_ops` cannot grow (it is
-  size-checked). Add an optional second vtable carrying a parallel array:
-
-```c
-/* tokens[i] is the token of layer i of the frame, or 0. */
-typedef struct ce_ready_view {
-	const ce_ready_token *tokens;
-	size_t count;
-} ce_ready_view;
-
-typedef struct ce_backend_ready_ops {
-	ce_status (*check)(void *ctx, const ce_frame *frame, const ce_ready_view *ready,
-			   const ce_assignment *assignments, size_t count);
-	ce_status (*commit)(void *ctx, uint64_t submission, const ce_frame *frame,
-			    const ce_ready_view *ready, const ce_assignment *assignments,
-			    size_t count);
-} ce_backend_ready_ops;
-
-ce_status ce_set_backend_ready_ops(ce_engine *engine, const ce_backend_ready_ops *ops);
-```
-
-  If the ops are not set and a submitted layer's buffer has a token,
-  `ce_present` returns `CE_ERR_BACKEND_NO_READY` and changes nothing
-  (principle 4). If set, the engine calls them for frames with at least one
-  token and the old `check`/`commit` for frames with none, so an old backend
-  is never confused. **To confirm against core-token**: how the core hands
-  tokens to `DisplayBackend::check` / `commit`; this vtable mirrors that.
-- **inferred** The per-layer alternative would add a `ce_frame2` and
-  `ce_present2`; worth it only if core-token puts the token on `Layer`.
-
-### 3.4 Return codes (design)
-
-New codes in the unused ranges, same style. `CE_ERR_BUFFER_NOT_READY` (-33)
-keeps its meaning: the producer has not called finish at all.
-
-```c
-#define CE_ERR_READY_UNKNOWN_TOKEN (-40)  /* not created, or already dropped */
-#define CE_ERR_READY_TABLE_FULL    (-41)
-#define CE_ERR_READY_PENDING       (-42)  /* present: token not signalled and
-                                             not waitable by the backend */
-#define CE_ERR_READY_FAILED        (-43)  /* the token reported an error */
-#define CE_ERR_READY_TIMEOUT       (-44)  /* failed by timeout */
-#define CE_ERR_READY_ALREADY_SET   (-45)  /* signal/fail on a settled token */
-#define CE_ERR_BACKEND_NO_READY    (-54)  /* backend cannot honour tokens */
-#define CE_ERR_BACKEND_BAD_FD      (-55)  /* backend: invalid descriptor */
-```
-
-**To confirm against core-token**: the `PresentError` / `BackendError` names,
-and whether "pending" is refused at `present` (the brief for core-token) or
-accepted and waited on by the backend (design doc §3.1). In the second case
-`CE_ERR_READY_PENDING` is returned only by backends without a waiter. Platform
-errors from a fence wait use `CE_ERR_BACKEND_PLATFORM` with
-`ce_error_info.platform`, as today.
-
-## 4. File descriptor ownership on Linux (design)
-
-- **Proposed decision: the engine ABI has no fd parameter.** The Linux DRM
-  backend (`composition-drm`, Rust) and any C backend a program writes own
-  their descriptors; only the token number crosses the ABI. This removes an
-  ambiguity in sync-fences §3.4, which says both "owned by the caller until
-  the call returns, then duplicated" and "owned by the engine on success, by
-  the caller on failure". Those two rules differ.
-- **Rule for the backend-side table (recommended): borrowed and duplicated.**
-  The caller passes a descriptor to its backend's own function. The callee
-  `dup`s it with close-on-exec (`F_DUPFD_CLOEXEC`) before returning, so the
-  caller always closes its own copy, on success and on failure. The backend
-  closes its duplicate exactly once: at token drop, at latch of the
-  submission, or on device loss, whichever comes first. No ownership depends
-  on success or failure.
-- A negative or non-sync descriptor gives `CE_ERR_BACKEND_BAD_FD`, never a
-  silent "complete". A descriptor already signalled at import is still a token
-  (the backend sees it complete at its first wait).
-- **Release export** (not M1 in the design doc): if added, a backend function
-  with `int *fd_out`, a *new* descriptor owned by the caller, `-1` for none.
-  The engine ABI does not carry it.
-- **inferred** The staticlib forbids unsafe code and the engine crate has no
-  libc dependency, so `dup`/`close`/`ioctl` cannot go into `composition-ffi`
-  without a new dependency. Keeping them in the backend also keeps them out of
-  the thumbv7em build.
-- If `ffi-fence` wants one convenience call for C programs that use the Rust
-  DRM backend, put it in a separate Linux-only header (e.g.
-  `composition_engine_drm.h`), so `composition_engine.h` stays identical for
-  the MCU.
-
-## 5. MCU form (design)
-
-- No descriptor type appears in `composition_engine.h`; §3 compiles without
-  `<unistd.h>`. `ce_ready_token` is a `uint64_t`: an index into the engine's
-  fixed table, or a value the board glue assigns.
-- The engine-tracked set (`create` / `signal` / `fail` / `drop` / `state`) is
-  the MCU form: the producer (2D-engine completion, DMA-done flag, SPI-done
-  handler) is what signals. **To confirm against core-token** that these
-  states exist in the core.
-- **Context rule.** The header says the engine is "not thread safe: call it
-  from one context". An interrupt handler must therefore not call
-  `ce_ready_signal`. Options for `ffi-fence`: (a) the ISR sets a flag and the
-  main loop calls `ce_ready_signal`; (b) a separate `ce_ready_irq_signal(token)`
-  that only sets a `core::sync::atomic` word, folded in at the next
-  `ce_poll_event`. (b) needs no `unsafe` and exists on thumbv7em (**inferred**).
-  Recommended: (a) first; it needs no new core machinery.
-- **Build constraints.** The new functions are plain `extern "C"` in
-  `composition-ffi`, use only fixed-size tables, do not allocate, and avoid
-  formatting paths that panic; the halting handler of
-  `composition-ffi-staticlib` stays the only one. `composition-core` stays
-  `no_std`, dependency-free, `#![forbid(unsafe_code)]`. Gate: both thumbv7em
-  commands of CONTRIBUTING.md, plus a host C test in
-  `crates/composition-ffi-staticlib/tests/c` next to `smoke.c`.
-- The Zephyr side (M2) can bind a token to a `k_poll_signal` or semaphore in
-  its own backend glue; see the `zephyr-readiness` item.
-
-## 6. ABI versioning (design)
-
-- **Today** (read from source): size checks only, no version number.
-- **Proposal.** Add `#define CE_ABI_VERSION 2` to the header and
-  `uint32_t ce_abi_version(void)` to the library. `ce_abi_check` and
-  `ce_abi_check_advise` keep their signatures. Add
-  `ce_abi_check_ready(size_t ready_view, size_t backend_ready_ops)` with a
-  `CE_ABI_CHECK_READY()` macro, in the style of `ce_abi_check_advise`. A
-  program compares header and library versions once at start-up.
-- A support flag: sync-fences §3.4 appends `acquire_fences` at the **end** of
-  `ce_capabilities`. That changes `sizeof(ce_capabilities)`, so `ce_abi_check`
-  fails for a binary built with the old header. This is deliberate and loud.
-  Alternative without a size change: support is shown by
-  `ce_set_backend_ready_ops` succeeding. **To confirm against core-token**
-  whether the core `Capabilities` gains the flag and its name.
-- `scripts/check-ffi-header.sh` needs the header and `lib.rs` to move in one
-  commit; the C snippets above and their Rust twins land together.
-
-## 7. Compatibility of unchanged callers (design, inferred)
-
-- Unchanged *source* works after recompiling with the new header: no existing
-  function, status value, enum value or struct field changes; `ce_finish_write`
-  means "no token" and behaves as today; frames with no tokens take the old
-  `check`/`commit` and the old `ce_present` path; `ce_backend_ops` is
-  unchanged and `ce_set_backend_ready_ops` is optional.
-- The one visible change is `CE_ENGINE_SIZE` if core-token grows the engine
-  (a per-buffer table of 64 `u64` is about 512 bytes plus any state;
-  **inferred**, **to confirm against core-token**). A program that sizes its
-  storage with the macro just recompiles. A binary built against the old header
-  gets `ce_abi_check() == false` or a NULL from `ce_engine_init`: loud, not
-  silent. If binary compatibility with old headers is wanted, keep the token
-  table in caller storage (`ce_ready_table_init(engine, storage, size)`): one
-  more init step; not recommended for a pre-1.0 static library.
-- Callers that never bind a token cannot reach the new status codes.
-
-## 8. Test hooks for `ffi-fence` (design)
-
-Host C tests in `crates/composition-ffi-staticlib/tests/c`: a pending token
-refuses or defers submit; `signal` then present succeeds; `fail` gives
-`CE_ERR_READY_FAILED` or `CE_EVENT_DROPPED` plus `ce_ready_state`; a frame with
-a token and no ready ops gives `CE_ERR_BACKEND_NO_READY` with no state change;
-the existing `smoke.c` is unchanged; `ce_abi_check` and `ce_abi_check_ready`
-pass; `scripts/check-ffi-header.sh` passes. Both thumbv7em builds stay green.
-These would be host results only.
-
-## 9. Points to confirm against core-token
-
-1. Token width, reserved 0, and whether the core holds token state.
-2. Per buffer versus per layer (design doc §7).
-3. Is a pending token refused at `present`, or accepted and waited on?
-4. Error mapping: `DisplayEvent::Dropped` or a new variant for a failed token.
-5. How tokens reach `DisplayBackend::check` / `commit` (shape of §3.3).
-6. Whether `Capabilities` gains an acquire flag, and its name.
-7. Engine growth, hence the new `CE_ENGINE_SIZE`.
+- Keep the landed shape: an opaque `uint64_t` token, with the `ce_readiness_ops`
+  hooks in a separate vtable. It is the first of the two shapes the plan
+  considered. The alternative, an `int` fd plus a `uint32_t` flag index, would
+  put an fd type into a header shared with the MCU and add a second path in
+  every function. `docs/fences/syncobj-vs-syncfile.md` §5 reaches the same
+  conclusion: the token is a small id into a table the backend owns, and a
+  `sync_file` is the interchange form on Linux.
+- Caller rule to document: pick a token that is not an fd the caller closes
+  early. A table index owned by the glue is safer than a raw fd number,
+  because a closed and reused fd number would alias another token.
+- Open point for `ffi-fence` and later items: the header has no ABI version
+  number, only `ce_abi_check` size checks. Adding the ops struct did not change
+  an existing struct, so it needs none today. A later change to
+  `ce_readiness_ops` needs a size check like `ce_abi_check_advise`.
+- This note claims nothing about boards. Whether a backend can honour an
+  in-fence on a given board is a separate board result, not made here.
