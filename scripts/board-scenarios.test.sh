@@ -125,7 +125,11 @@ modeset)
 		exit 0
 		;;
 	esac
-	echo "connector_modes connector=$conn current=1920x1080@60 count=3 modes=1920x1080@60,1920x1080@50,1280x720@60"
+	if [ "$mode" = twomodes ]; then
+		echo "connector_modes connector=$conn current=1920x1080@60 count=2 modes=1920x1080@60,1920x1080@50"
+	else
+		echo "connector_modes connector=$conn current=1920x1080@60 count=3 modes=1920x1080@60,1920x1080@50,1280x720@60"
+	fi
 	echo "mode_candidate index=1 mode=1920x1080@50 name=1920x1080 test_only=ok"
 	echo "step label=modeset-before width=1920 height=1080 seconds=1"
 	echo "commit step=modeset-before submission=1 validate_us=100 commit_us=30000 latency_us=30100"
@@ -527,6 +531,15 @@ sh "$script" --pause x --out "$T/o2" "$T/harness" > /dev/null 2>&1; [ $? -eq 2 ]
 E="MOCK_MS=blocked MOCK_CONN=HDMIA-1"; t "A5 blocked, harness connector name" A5 "SCENARIO modeset BLOCKED" 3
 has A5 "connector=HDMIA-1 current=800x480@60 modes listed=1"
 has A5 "1 listed"
+# the A5 evidence carries the mode list and, when BLOCKED, the reason.
+has A5 "^modes=1 800x480@60$"
+has A5 "^reason=the connector offers only one mode (800x480@60, 1 listed)$"
+[ "$(sed -n 1p "$T/out/A5/result.txt")" = "SCENARIO modeset BLOCKED" ] && ok || bad "A5 first line changed"
+E="MOCK_MS=twomodes"; t "A5 two-mode evidence" A5 "SCENARIO modeset PASS" 0
+has A5 "^modes=2 1920x1080@60 1920x1080@50$"
+grep -q '^reason=' "$T/out/A5/result.txt" && bad "A5 PASS has a reason= line" || ok
+t "A5 three-mode evidence" A5 "SCENARIO modeset PASS" 0
+has A5 "^modes=3 1920x1080@60 1920x1080@50 1280x720@60$"
 
 # ---- selection, summary, hook, usage
 rm -rf "$T/out"
