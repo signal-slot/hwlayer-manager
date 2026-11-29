@@ -300,8 +300,13 @@ None is answered here; each needs the board or a source not yet read.
   What stays open: that the board runs this SM build (inferred) and any board
   observation of the denial. IRQSTEER and scanout-memory ownership are not
   separately stated in the verdict.
-- **Q2.** Can Linux's `imx_rproc` start an M7 image at all on this board, with
-  files only under `/tmp` and nothing written to the boot partitions?
+- **Q2.** *(Answered for the shipped SM, read from source.)* Can Linux's
+  `imx_rproc` start an M7 image at all on this board, with files only under
+  `/tmp` and nothing written to the boot partitions? Answer: no, because
+  neither AP-S nor AP-NS has a `CPU_M7P` line, so the start would be denied
+  ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5 item 1,
+  read from source; the denial itself was not run, and the generated
+  `cpuPerms` being `NONE` is inferred).
 - **Q3.** Is the Verdin's SoC the `MIMX9596` variant? Which HAL feature switch
   matches its registers (MDR5 as read, or MDR7)? Do LB6 and FY2 exist?
 - **Q4.** Where does the ExtDst0 shadow-load interrupt fall relative to the
