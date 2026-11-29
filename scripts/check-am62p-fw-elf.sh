@@ -13,7 +13,8 @@
 #
 # Checks (one output line each): ELF32, little-endian, ARM, type EXEC;
 # .resource_table section; a trace entry (RSC_TRACE, type 2) in it, which is
-# the console the board run reads; every PT_LOAD inside a --region.
+# the console the board run reads; every PT_LOAD inside a --region; the trace entry's da/len (printed as hex
+# and decimal) non-empty and wholly inside one --region.
 # Last line: PASS, FAIL: <reason> or SKIP: <reason> (no readelf found).
 # Exit: 0 PASS or SKIP, 1 FAIL, 2 usage error.
 #
@@ -110,9 +111,13 @@ else
             t=0
             for (i=0;i<num;i++) { o=w[4+i]
                 if (o%4 || o+4 > got) { print "bad=entry " i " offset " o " out of range"; exit }
-                if (w[o/4] == 2) t++ }
+                if (w[o/4] == 2) { if (!t && o+16 > got) { print "bad=trace entry " i " truncated"; exit }
+                    if (!t) { da=w[o/4+1]; len=w[o/4+2] }; t++ } }
             print "traces=" t " ver=" w[0] " num=" num
+            if (t) printf "trace=%d %d\n", da, len
         }')
+    tr=$(echo "$res" | sed -n 's/^trace=//p')
+    res=$(echo "$res" | sed '/^trace=/d')
     case $res in
         bad=*) fail "resource table malformed: ${res#bad=}" ;;
         traces=0*) fail "resource table has no trace entry (RSC_TRACE, type 2): $res" ;;
@@ -142,6 +147,32 @@ else
         fail "PT_LOAD outside every --region: $segfail"
     else
         ok "all PT_LOAD segments inside a --region"
+    fi
+fi
+
+# Trace buffer (da, len of the first trace entry) against the regions.
+if [ -n "$tr" ]; then
+    tda=${tr% *}; tlen=${tr#* }
+    th=$(printf 'da=0x%x len=0x%x (da=%s len=%s)' "$tda" "$tlen" "$tda" "$tlen")
+    if [ "$tlen" = 0 ]; then
+        fail "trace buffer len is 0: $th"
+    elif [ -z "$regions" ]; then
+        echo "check skipped: trace buffer range not checked (no --region given): $th"
+    else
+        inr=$(awk -v regs="$regions" -v da="$tda" -v len="$tlen" '
+            function num(s,   i, v) { s=tolower(s); if (s !~ /^0x/) return s+0
+                v=0; s=substr(s,3)
+                for (i=1;i<=length(s);i++) v=v*16+index("0123456789abcdef", substr(s,i,1))-1
+                return v }
+            BEGIN { n=split(regs, r, " "); ok=0
+                for (i=1;i<=n;i++) { split(r[i], p, ":"); a=num(p[1])
+                    if (da >= a && da+len <= a+num(p[2])) ok=1 }
+                print ok }')
+        if [ "$inr" = 1 ]; then
+            ok "trace buffer inside a --region: $th"
+        else
+            fail "trace buffer outside every --region: $th"
+        fi
     fi
 fi
 
