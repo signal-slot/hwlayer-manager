@@ -1,0 +1,65 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Instantiates the nxp,imx95-ldb skeleton on imx95_evk/mimx9596/m7.
+ *
+ * - The two reg blocks are the LVDS CSR and the display-mix CSR of the
+ *   i.MX95 (docs/imx95-m7-ldb-driver.md, sections 3 and 5.2).
+ * - The timings are the typical values of the Toradex 10.1" LVDS panel
+ *   (original revision) in docs/imx95-verdin-lvds-panel.md, section 3. They
+ *   sit on the dpu node because the LDB reads them through nxp,dc.
+ * - The dpu node stays disabled: this sample does not build or start the
+ *   display controller driver. Devicetree properties of a disabled node can
+ *   still be read at build time.
+ * - nxp,phy-ch-en-bit is left out on purpose (open question, see the
+ *   binding), so the driver would refuse to power the PHY.
+ */
+
+#include <zephyr/dt-bindings/clock/imx95_clock.h>
+#include <zephyr/dt-bindings/display/panel.h>
+
+/ {
+	soc {
+		ldb: ldb@4b0c0000 {
+			compatible = "nxp,imx95-ldb";
+			reg = <0x4b0c0000 0x10000>, <0x4b010000 0x10000>;
+			reg-names = "lvds", "dispmix";
+			nxp,dc = <&dpu>;
+			nxp,dpu-stream = <0>;
+			clocks = <&scmi_clk IMX95_CLK_DISPAPB>,
+				 <&scmi_clk IMX95_CLK_LDBPLL>;
+			clock-names = "apb", "ldbpll";
+			power-domains = <&disp_mix>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			channel@0 {
+				reg = <0>;
+				data-mapping = "spwg";
+				data-width = <24>;
+			};
+		};
+	};
+};
+
+&dpu {
+	width = <1280>;
+	height = <800>;
+	pixel-format = <PANEL_PIXEL_FORMAT_ARGB_8888>;
+
+	display-timings {
+		compatible = "zephyr,panel-timing";
+		clock-frequency = <71100000>;
+		hfront-porch = <60>;
+		hback-porch = <60>;
+		hsync-len = <40>;
+		vfront-porch = <7>;
+		vback-porch = <7>;
+		vsync-len = <9>;
+		hsync-active = <0>;
+		vsync-active = <0>;
+		de-active = <1>;
+		pixelclk-active = <1>;
+	};
+};
