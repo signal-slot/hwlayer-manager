@@ -97,7 +97,8 @@ are listed so the pin is not mistaken for a branch.
 ## 3. Where two documents pin the same source differently
 
 Each difference is a different moment or purpose, not necessarily an error. The
-index records them; it does not decide which one a reader should use.
+table records them; the verdicts in section 3.1 say which pin each document
+should use.
 
 | Source | Pin A | Pin B | Where |
 |---|---|---|---|
