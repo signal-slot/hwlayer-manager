@@ -24,8 +24,13 @@ that the panel was driven from the M7.
 Line numbers in ZY were counted by hand on the fetched raw text; ZH was read
 by character offset, so no ZH line numbers are given.
 
-`docs/imx95-m7-panel-control.md` (backlight, panel GPIOs)
-does not exist at this note's base commit and was not cross-read.
+Cross-read, not edited: [imx95-display-clocks.md](imx95-display-clocks.md)
+(§5) and [imx95-m7-panel-control.md](imx95-m7-panel-control.md). The latter
+covers the backlight PWM, the enable GPIOs and their pads; it holds no timing,
+clock or LDB fact, so nothing in §2-§5 depends on it. Its result (the three
+control signals belong to the Linux LM in NXP's reference SM configuration)
+means correct timings alone do not light the panel from the M7 (read from
+source there; relevance inferred).
 
 ## 2. Panel timings (TO)
 
@@ -116,7 +121,7 @@ Original typ values. "Expressible" means the v4.5.0 DPU driver programs it.
 | Serializer ratio | single link: PHY clock = `LDBPLL` = 7 × pixel clock; a dual / split link would be 3.5 ×. This panel is single link, so **7 ×** | read from source for the dividers (LX, via imx95-m7-ldb-driver.md); ratios inferred |
 | Rates required | original: `LDBPLL` = 7 × 71.1 = 497.7 MHz, `LDBPLL_VCO` = 6 × 497.7 = 2986.2 MHz; V2: 451.5 and 2709 MHz | inferred arithmetic; equals TO's `assigned-clock-rates` (read from source, TO) |
 | Single-link limit | Linux `imx95_ldb_bridge_mode_valid` rejects above 165 MHz on a single link; 71.1 MHz is within it | read from source (LX, via imx95-m7-ldb-driver.md); comparison inferred |
-| Is the rate reachable | the same VCO/output pair is what Toradex's overlay asks the SM for, so the SM's fractional-PLL path is expected to accept it. Whether it does from the **M7's** agent depends on the SM rights for `LDB_PLL`, which the stock reference config gives to the Linux agent | inferred; rights read from source (SM, via imx95-display-clocks.md and imx95-m7-scmi.md) |
+| Is the rate reachable | the same VCO/output pair is what Toradex's overlay asks the SM for, so the SM's fractional-PLL path is expected to accept it. Whether it does from the **M7's** agent depends on the SM rights for `LDB_PLL`: the Verdin's `configs/verdin-imx95.cfg` at Toradex imx-sm (`https://git.toradex.com/imx-sm-toradex.git`) commit `9e5555333eb27c75dc670945443a13dfc2760f16` has `LDB_PLL ALL` under the Linux agent (AP-NS) and no display, pixel or LDB entry in the M7's LM1, so with the shipped SM image the M7 cannot set it | reachability inferred; rights read from source (via [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4, read 2026-11-29) |
 | Who sets it on Zephyr | nobody at v4.5.0: the DPU driver ignores `clock-frequency`; `soc_init()` programs only the DSI clocks (VIDEOPLL1, DISP1PIX); Zephyr's binding has `IMX95_CLK_LDBPLL` / `_VCO` IDs but no code uses them | read from source (via imx95-m7-scmi.md) |
 | SCMI rate call | [imx95-m7-scmi.md](imx95-m7-scmi.md) records that Zephyr's SCMI clock driver passes the rate pointer instead of the value; an M7 rate request for `LDBPLL` would hit that | read from source there; impact inferred |
 | Frame-generator clock select | the Linux DPU driver writes `CLOCK_CTRL` = `LVDS_PLL_7` for LVDS; no Zephyr or HAL code at the pins writes `CLOCK_CTRL` | read from source (via imx95-display-clocks.md); Zephyr side read from source (ZY, ZH) |
@@ -125,7 +130,8 @@ Original typ values. "Expressible" means the v4.5.0 DPU driver programs it.
 Conclusion (inferred): the panel needs 71.1 MHz from `LDBPLL` / 7 with
 `LDBPLL` at 497.7 MHz; the rate matches Toradex's own Linux setting, so it is
 not a PLL-range problem. The gap is that no Zephyr code at v4.5.0 requests the
-rate, selects `LVDS_PLL_7`, or opens the LDB gates.
+rate, selects `LVDS_PLL_7`, or opens the LDB gates, and that the shipped SM
+configuration gives the `LDB_PLL` rights to Linux's agent, not the M7's.
 
 ## 6. Gaps
 
@@ -201,9 +207,12 @@ existing M7 overlays; they were not re-checked against ZY (inferred).
 2. G4: on the LVDS route, which of DPU `POLARITYCTRL`, pixel interleaver
    `CTRL` and LDB `DI0_*_POL` must carry the active-low syncs, and does the
    panel care about HS/VS at all (it is DE-timed)? Not stated by any source read.
-3. Can the M7's SCMI agent set `LDBPLL_VCO`/`LDBPLL` under the Verdin SM
-   configuration (the Toradex `verdin-imx95.cfg` is not read in this repository
-   yet)?
+3. Closed 2026-11-29 from [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)
+   §9.4: `LDB_PLL ALL` is granted to Linux's agent in the Verdin SM config and
+   the M7's LM has no display clock entry (read from source there), so an M7
+   rate request needs another SM image. Still open: whether the SM's PLL code
+   yields exactly 2 986 200 000 / 497 700 000 Hz without rounding; no rate was
+   read back from a board for this note.
 4. Must `CLOCK_CTRL` (DPU frame-generator clock source) be written by the M7,
    and does its TRDC rule allow it?
 5. Does the board's display ever use V2 (64.5 MHz, `pixelclk-active` 0)? The
