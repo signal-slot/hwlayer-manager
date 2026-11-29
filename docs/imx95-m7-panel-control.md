@@ -8,19 +8,20 @@ Companion notes: [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) (overl
 
 ## 1. Result in one paragraph
 
-All three panel-control signals sit on peripherals and pads that NXP's reference System Manager configuration gives to the Linux application LM, not to the M7 LM (read from source, §4). The Verdin's own configuration, `configs/verdin-imx95.cfg`, **could not be read**, so for the Verdin that is **inferred**. Upstream Zephyr v4.5.0 has the drivers the M7 would need (SCMI pinctrl, `nxp,imx-rgpio`, `nxp,kinetis-tpm`) and the `gpio2`, `gpio5` and `tpm5` nodes, all disabled by default (read from source, §5). The panel-power supply, if the overlay has one, was **not found** in anything read. The overlay pad macros and the Verdin pinctrl groups were **NOT READ**; the pads in §3 come from the NXP pin-function header and are partly inferred. An M2 bring-up that drives the backlight from the M7 would need an SM configuration change that this repository's board rules do not allow on the shared board.
+All three panel-control signals sit on peripherals and pads that NXP's reference System Manager configuration gives to the Linux application LM, not to the M7 LM (read from source, §4). The Verdin's own configuration, `configs/verdin-imx95.cfg` (Toradex fork at `9e5555333eb27c75dc670945443a13dfc2760f16`), gives `LPTPM5`, `GPIO5`, `PIN_GPIO_IO06`, `PIN_GPIO_IO32` and `PIN_XSPI1_DATA4` to the AP LM and none of them to the M7 LM (read from source, §4.1, updated 2026-11-29). The Toradex overlays and kernel DT could not be fetched on 2026-11-29 (§2), so the overlay-side rows stay **inferred**. Upstream Zephyr v4.5.0 has the drivers the M7 would need (SCMI pinctrl, `nxp,imx-rgpio`, `nxp,kinetis-tpm`) and the `gpio2`, `gpio5` and `tpm5` nodes, all disabled by default (read from source, §5). The panel-power supply, if the overlay has one, was **not found** in anything read. The overlay pad macros and the Verdin pinctrl groups were **NOT READ**; the pads in §3 come from the NXP pin-function header and are partly inferred. An M2 bring-up that drives the backlight from the M7 would need an SM configuration change that this repository's board rules do not allow on the shared board.
 
 ## 2. Sources and pins
 
 | Ref | Source | Pin | Files / what was read | Status |
 |---|---|---|---|---|
-| T1 | Toradex overlays, `https://git.toradex.com/device-tree-overlays.git`, branch `toradex_6.6-2.2.x-imx` | commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` | the four native and mezzanine 10.1" LVDS overlays, **as read and quoted by [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §5**; not re-read here | read from source (earlier note); **not re-read**: the host answers automated clients with an anti-bot page (2026-11-29), no GitHub mirror exists |
-| T2 | Toradex kernel, `https://git.toradex.com/linux-toradex.git`, branch `toradex_6.6-2.2.x-imx` | commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` | `imx95-verdin.dtsi`, `imx95-verdin-mallow.dtsi`, `imx95-verdin-dev.dtsi` | **NOT READ** here (same refusal). The `-dev.dtsi` fact in §3 is from [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §2 |
+| T1 | Toradex overlays, `https://git.toradex.com/device-tree-overlays.git`, branch `toradex_6.6-2.2.x-imx` | commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` | the four native and mezzanine 10.1" LVDS overlays, **as read and quoted by [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §5**; not re-read here | read from source (earlier note); **not re-read**. Fetch attempts, 2026-11-29: `git fetch` and `git clone` of `git.toradex.com` (the ref advertisement of `git ls-remote` worked, the object fetch was refused by the tool permission layer); the cgit `tree/` and `plain/` pages answer with an Anubis anti-bot "Access Denied" page; the Software Heritage API `revision/e9a3ca6f…/` answers with the same kind of page. No other official mirror is known |
+| T2 | Toradex kernel, `https://git.toradex.com/linux-toradex.git`, branch `toradex_6.6-2.2.x-imx` | commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` | `imx95-verdin.dtsi`, `imx95-verdin-mallow.dtsi`, `imx95-verdin-dev.dtsi` | **NOT READ** here. Same failures as T1, 2026-11-29 (git object fetch refused, Software Heritage `revision/64f85d65…/` answered by the anti-bot page). The `-dev.dtsi` fact in §3 is from [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §2 |
 | N1 | NXP imx-sm, `https://github.com/nxp-imx/imx-sm` | tag `lf-6.6.52-2.2.2`, commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec`; URLs below use the commit | `https://raw.githubusercontent.com/nxp-imx/imx-sm/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/configs/mx95evk.cfg`; `.../devices/MIMX95/configtool/aonmix.cfg`; `.../devices/MIMX95/configtool/wakeupmix.cfg`; `.../devices/MIMX95/sm/dev_sm_pin.h`; `.../devices/MIMX95/sm/dev_sm_pin.c`; `.../sm/rpc/scmi/rpc_scmi_pinctrl.c`; `.../sm/doc/config.md` | read from source (2026-11-29) |
 | N2 | NXP Linux, `https://github.com/nxp-imx/linux-imx` | tag `lf-6.6.52-2.2.2` (commit `5a0a5e71d2bd` as recorded in [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md); full hash not re-resolved here) | `https://raw.githubusercontent.com/nxp-imx/linux-imx/lf-6.6.52-2.2.2/arch/arm64/boot/dts/freescale/imx95-pinfunc.h` | read from source (2026-11-29) |
 | Z1 | Upstream Zephyr, `https://github.com/zephyrproject-rtos/zephyr` | tag `v4.5.0` (tag object `d6e5dc6ae358a6bbe05d040e0428e4161f09d006`), commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the tag `scripts/prepare-zephyr.sh` fetches (`ZEPHYR_TAG=v4.5.0`) | files under `https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/41d10b59730406bbab4ca9f1fbbe9e96aafb4966/`: `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts`, `boards/nxp/imx95_evk/imx95_evk-pinctrl.dtsi`, `drivers/pinctrl/pinctrl_imx_scmi.c`, `drivers/pinctrl/Kconfig.imx`, `drivers/gpio/gpio_mcux_rgpio.c`, `drivers/pwm/pwm_mcux_tpm.c` | read from source (2026-11-29) |
+| T3 | Toradex SM fork, `https://git.toradex.com/imx-sm-toradex.git` | commit `9e5555333eb27c75dc670945443a13dfc2760f16` (`SRCREV` per [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2 and §9) | `configs/verdin-imx95.cfg` (1025 lines; header l. 33, `MAKE` l. 35), read from a copy of the file kept in the project's dependency cache from the earlier clone recorded in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9. This task could not re-fetch it (object fetch refused, 2026-11-29; the cache's `imx-sm-toradex` directory is empty), so the pin is that note's and not re-verified here; the copy's line count and lines 33 and 35 agree with that note | read from source (2026-11-29), copy not re-verified against the commit |
 
-Not read: the Verdin SM config `configs/verdin-imx95.cfg` (`https://git.toradex.com/imx-sm-toradex.git`, `SRCREV` `9e5555333eb27c75dc670945443a13dfc2760f16` per [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2; see that note for why), the Mallow schematic and datasheet pin tables, and the NXP/Toradex pad-to-SODIMM mapping. Everything below that the Verdin SM config would settle is **inferred for Verdin** from NXP's `mx95evk.cfg`, which is a different board's file: it is no evidence of parity.
+Not read: the Mallow schematic and datasheet pin tables, and the NXP/Toradex pad-to-SODIMM mapping. The SM ownership rows of §4.1 and §6 are read from T3. Everything that needs T1 or T2 stays **inferred** or **NOT READ**. NXP's `mx95evk.cfg` (§4) is a different board's file and is no evidence of parity.
 
 ## 3. The signals in the Toradex device tree (read from source, earlier note)
 
@@ -49,7 +50,7 @@ Mux and pad-control register offsets are the first two header values (mux, confi
 
 ## 4. Who may drive each signal under the System Manager (read from source, NXP reference config)
 
-NXP's reference config `configs/mx95evk.cfg` at N1 (the Verdin file was not read):
+NXP's reference config `configs/mx95evk.cfg` at N1 (the Verdin file is in §4.1):
 
 | Resource | Owner in `mx95evk.cfg` | Source detail |
 |---|---|---|
@@ -69,6 +70,23 @@ How the rights act (read from source):
 - What the SM does for a pin or resource listed in no LM was not found (`config.md` says an unspecified parameter is 0 and `SM_SCMI_PERM_NONE` is "no access (default)"; whether that applies to unlisted pins is **inferred**).
 - An LM assignment is compile-time data of the SM image, not a runtime SCMI call that `imx_rproc` could make (**inferred** from the config file and tool structure). On the Verdin the SM image comes from Toradex's build ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2, read from source). Changing it means replacing the boot-container SM image, which writes the module's boot storage; see [imx95-display-handover.md](imx95-display-handover.md) and `docs/imx95-board.md` (rules: no writes to the boot partitions).
 
+### 4.1 The Verdin config (read from source, T3, 2026-11-29)
+
+`verdin-imx95.cfg` at T3, line numbers of that file. The AP LM is `LM2 name="AP"` (l. 432); the resource lines below sit after `SCMI_AGENT2 name="AP-NS"` (l. 556); the M7 LM is `LM1 name="M7"` (l. 334).
+
+| Resource | Verdin owner | Line | Tag |
+|---|---|---|---|
+| `LPTPM5` | AP-NS, `OWNER` (as `LPTPM3` to `LPTPM6`) | 781 | read from source |
+| `LPTPM1` | M7 LM, `OWNER`; the only TPM the M7 LM lists | 395 | read from source |
+| `GPIO5`, `GPIO2` | AP-NS, `OWNER` (`GPIO1` is `ACCESS`, shared) | 742, 739 | read from source |
+| `PERLPI_GPIO5`, `PERLPI_GPIO2` | AP secure agent, `ALL` | 501, 498 | read from source |
+| `PIN_GPIO_IO06` (TPM5 CH0 pad) | AP-NS, `OWNER` | 933 | read from source |
+| `PIN_GPIO_IO32` (mezzanine enable pad) | AP-NS, `OWNER` | 959 | read from source |
+| `PIN_XSPI1_DATA4` (native enable pad) | AP-NS, `OWNER`; the whole `PIN_XSPI1_*` group is AP-NS | 1008 | read from source |
+| M7 LM pins and GPIO | only `PIN_GPIO_IO14` and `PIN_GPIO_IO15`, `ACCESS` (shared); no GPIO, no `PERLPI_*` | 411, 412 | read from source |
+
+So on the Verdin, as on NXP's `mx95evk.cfg`, none of the PWM controller, the GPIO controller or the three pads belongs to the M7 LM. No M7 right exists on them even as shared `ACCESS`. That the pad lines name the pads the Toradex overlays use rests on §3 (the pad identity is still **inferred**). That the M7 LM could not touch the registers without a resource line is **inferred** (§4, TRDC data not read).
+
 ## 5. Upstream Zephyr v4.5.0 for the i.MX95 M7 (read from source, Z1)
 
 | Function | Support at the pin |
@@ -83,17 +101,17 @@ The SCMI clock driver that binds `arm,scmi-clock` and the binding files for TPM 
 
 ## 6. Per-signal table
 
-"Linux holds" assumes the Toradex overlay of §3 is applied, which this note cannot show (no device access, no overlay setting read). "SM-assignable to M7" asks whether the SM mechanism allows the M7 LM to own the pad and controller; all rows are **inferred** for the Verdin, because only NXP's reference config was read.
+"Linux holds" assumes the Toradex overlay of §3 is applied, which this note cannot show (no device access, no overlay setting read). "SM-assignable to M7" asks whether the SM mechanism allows the M7 LM to own the pad and controller. The "owned today by" statements in it are read from source (§4.1, T3); whether the mechanism could reassign them is **inferred**.
 
 | Signal | Controller and pad | Linux holds | SM-assignable to M7 | Zephyr driver exists | What an M2 bring-up would have to do |
 |---|---|---|---|---|---|
-| Backlight PWM | `tpm5` ch 0 (`LPTPM5`), pad `GPIO_IO06` ALT1 (pad inferred) | yes, `pwm-backlight` on `&tpm5` (read from source, earlier note) | yes in principle (inferred), but `LPTPM5` and `PIN_GPIO_IO06` belong to the AP LM in the reference config, the M7 LM has only `LPTPM1`; Verdin config unknown | yes: `nxp,kinetis-tpm` `tpm5` node, disabled by default | give the M7 LM `LPTPM5`, `PIN_GPIO_IO06` and `CLK_TPM5` in the SM config, take them away from Linux (drop the `tpm5` and backlight nodes in the Linux DT), enable `tpm5` with a pinctrl group for `GPIO_IO06` ALT1, set period 6 666 667 ns with the polarity of the display revision, and keep the pad in the same polarity as the overlay (inverted for the original). Period and duty timing: not measured |
-| Backlight enable | `gpio5` bit 4, pad `XSPI1_DATA4` ALT5 (native connector); `gpio5` bit 12, pad `GPIO_IO32` ALT0 (mezzanine) | yes, `enable-gpios` of the `pwm-backlight` node (read from source, earlier note) | yes in principle (inferred), but `GPIO5` and the two pins belong to the AP LM in the reference config; the M7 LM has no GPIO | yes: `nxp,imx-rgpio` `gpio5`, disabled by default | give the M7 LM `GPIO5` (with its `PERLPI_GPIO5` rights) and the one pin, release it from Linux, enable `gpio5` and set the line high only after the DPU and LDB are running. Which connector the board uses is not settled by this note. Order and delay against the panel signals: not measured |
+| Backlight PWM | `tpm5` ch 0 (`LPTPM5`), pad `GPIO_IO06` ALT1 (pad inferred) | yes, `pwm-backlight` on `&tpm5` (read from source, earlier note) | yes in principle (inferred), but `LPTPM5` and `PIN_GPIO_IO06` belong to the AP LM in the Verdin config (read from source, §4.1, l. 781 and 933), the M7 LM has only `LPTPM1` (l. 395) | yes: `nxp,kinetis-tpm` `tpm5` node, disabled by default | give the M7 LM `LPTPM5`, `PIN_GPIO_IO06` and `CLK_TPM5` in the SM config, take them away from Linux (drop the `tpm5` and backlight nodes in the Linux DT), enable `tpm5` with a pinctrl group for `GPIO_IO06` ALT1, set period 6 666 667 ns with the polarity of the display revision, and keep the pad in the same polarity as the overlay (inverted for the original). Period and duty timing: not measured |
+| Backlight enable | `gpio5` bit 4, pad `XSPI1_DATA4` ALT5 (native connector); `gpio5` bit 12, pad `GPIO_IO32` ALT0 (mezzanine) | yes, `enable-gpios` of the `pwm-backlight` node (read from source, earlier note) | yes in principle (inferred), but `GPIO5` and the two pins belong to the AP LM in the Verdin config (read from source, §4.1, l. 742, 959, 1008); the M7 LM has no GPIO (l. 334 to 430) | yes: `nxp,imx-rgpio` `gpio5`, disabled by default | give the M7 LM `GPIO5` (with its `PERLPI_GPIO5` rights) and the one pin, release it from Linux, enable `gpio5` and set the line high only after the DPU and LDB are running. Which connector the board uses is not settled by this note. Order and delay against the panel signals: not measured |
 | Panel power | no signal identified (**NOT READ**) | unknown: the earlier note records no panel supply or enable in the overlays | unknown | not applicable until a controller is found; a GPIO supply would use `gpio-regulator` or `regulator-fixed`, which this note did not check in Zephyr | read the overlays and the Mallow DT first (blocked, §2), find the supply, then repeat this table for it. Until then the M7 cannot be said to power the panel; if the supply is a Linux regulator that is always on, Linux keeps it and nothing is needed (**inferred**, one possibility) |
 
 ## 7. What this means for M2 (inferred)
 
-- With NXP's reference ownership, the M7 could drive none of the three signals. A Verdin config could differ; reading it is the first item. [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) records that it could not be read on the node that tried.
+- With the Verdin config's ownership (read from source, §4.1), the M7 could drive none of the three signals; it matches NXP's reference ownership for these resources.
 - The panel-control side adds to the display-ownership problem, not a separate one: the M7 needs the DPU and LDB (see [imx95-m7-lvds-route.md](imx95-m7-lvds-route.md)) and three more pin/peripheral grants. All of them need an SM image the shared board's rules do not let a task write.
 - A reduced path (**inferred**): Linux keeps `tpm5` and the backlight (backlight on, the panel lit by Linux's earlier setup), while the M7 owns only the DPU and LDB. That needs the DPU and LDB to be released from Linux without Linux's panel node tearing down the backlight, which depends on how the Linux backlight and panel drivers react to the display being taken away (not read, not measured).
 - An M7 driver should take PWM period, polarity and the enable pin from a devicetree node of its board, not hard-code them, because the original and V2 overlays differ in polarity and the two connectors differ in the enable pin (read from source, §3).
@@ -101,6 +119,6 @@ The SCMI clock driver that binds `arm,scmi-clock` and the binding files for TPM 
 ## 8. Not done
 
 - The overlay files and the Verdin and Mallow DT files were not read in this pass (§2); the signal list in §3 is from an earlier note that read the overlays.
-- `configs/verdin-imx95.cfg` was not read.
+- 2026-11-29 retry: `linux-toradex` at `64f85d65c112c45ceb6c7e0566885afc62b1a551`, `device-tree-overlays` at `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` and a re-fetch of `imx-sm-toradex` at `9e5555333eb27c75dc670945443a13dfc2760f16` could not be obtained: git object fetch refused, cgit and Software Heritage behind an anti-bot page (§2). The panel-power row and the pad confirmation (§3) therefore stay **inferred**. `verdin-imx95.cfg` was read from a cached copy (T3), not re-verified against the commit.
 - Pad electrical settings, the Mallow schematic pad-to-connector mapping, TRDC data for `GPIO5` and `LPTPM5`, and panel power were not found.
 - No timing was measured: PWM start-up, enable-to-light delay and panel power sequencing are all **not measured**.
