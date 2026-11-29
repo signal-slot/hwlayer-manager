@@ -17,11 +17,13 @@ Read from `backends/twoplane/ce_twoplane.c`, `ce_twoplane.h`, `docs/twoplane-bac
 
 ### The producer, and what "concurrent" can mean here
 
-The engine's `ce_present`, `ce_poll_event` and the buffer calls are called from one context at a time; the backend's comments call that "the engine lock" and `ce_twoplane_port` only protects state shared with the vsync interrupt. The board test today is one thread plus the vsync callback. In the demo firmware the producer is the A53 side, reached through a link that is not in this repository (M3-05). So the concurrency a board can show in this repository is:
+The engine's `ce_present`, `ce_poll_event` and the buffer calls are called from one context at a time; the backend's comments call that "the engine lock" and `ce_twoplane_port` only protects state shared with the vsync interrupt. The board test today is one thread plus the vsync callback, and the M3-03 scenes keep that. In the demo firmware the producer is the A53 side, reached through a link that is not in this repository (M3-05). So the concurrency a board can show in this repository is:
 
 1. the vsync interrupt against the engine's thread (already present in every scene, never stressed);
-2. a second thread of the firmware acting as a producer (drawing buffers, calling `ce_begin_write` and `ce_finish_write`) and, separately, a thread that presents and polls, each serialised with the other by the firmware's own mutex. The design below assumes this; whether the mutex is acceptable (the demo's own locking is not in this repository) is an open question for whoever writes the scenes;
+2. the producer steps (drawing buffers, `ce_begin_write`, `ce_finish_write`) and the safety-layer steps (`ce_present`, `ce_poll_event`) run **interleaved in one loop of the one firmware thread**, in an order each scene fixes. This is the model the draft `tests/board/am62p_r5f_m3_03/src/main.c` uses and `docs/m3-03-test-plan.md` (concurrency decision) states; no mutex is needed because there is no second thread. A stop of the "producer" in scene 9 is the loop not running the producer steps for a stated number of frames.
 3. the DSS reading memory while the R5F or a producer writes it.
+
+**Possible later extension, not measured and not in the draft:** a second firmware thread as producer, with the presenting thread, serialised by a firmware mutex. It would add preemption of a producer between `ce_begin_write` and `ce_finish_write` at points the loop does not choose, and contention on the engine lock, which the single loop cannot show. It depends on how the demo firmware locks (not in this repository); until that is read, the extension is not designed and no result for it exists.
 
 A true second producer on the A53 is **not** designed here. A safety flip issued from outside the engine (a call to `hw->safety_flip` that does not pass `ce_present`) is also outside what the engine promises: the adversarial host test drives the backend that way (`out_of_band_frame`) only to check the backend's own counters.
 
@@ -79,7 +81,7 @@ Order of work for each new scene: write the host check first (a scene that fails
 
 *What is meant.* Several `ce_present` calls between two frame starts, each a different frame (application buffer 1, 2, then 1 again, and a flip in between). The backend merges them (`replace_pending`); only the last one latches. This is the engine's ordinary path for a fast producer, and the board shows whether the driver's `commit_count` and `latched_count` stay consistent when several commits wait for one GO bit.
 
-*Expected behaviour.* All but the last submission are `DROPPED` with their buffers released; the last is `PRESENTED` at the frame start; `latched_count` jumps by the number of commits at once; the buffer that is both in a dropped frame and in the last one is not released. The producer is not allowed to reuse a buffer until its release event; the scene's own producer thread obeys that and a negative control does not (see below).
+*Expected behaviour.* All but the last submission are `DROPPED` with their buffers released; the last is `PRESENTED` at the frame start; `latched_count` jumps by the number of commits at once; the buffer that is both in a dropped frame and in the last one is not released. The producer is not allowed to reuse a buffer until its release event; the scene's own producer steps obey that and a negative control does not (see below).
 
 *Firmware check.*
 
@@ -120,7 +122,7 @@ The scene is a pair of controls around a normal drawing:
 
 ## What this design does not decide
 
-- The mutex and thread layout of the producer thread against the presenting thread (above): chosen when the scenes are written, from how the demo firmware locks.
+- A second producer thread with a mutex (above): a possible later extension, not measured; chosen from how the demo firmware locks.
 - The camera's capability for burst checking, and the exposure and hold time for the photographs; to come from the camera probe and the first run.
 - The MPU attributes of the buffers' region and the DSS's data-capture ability; to be read from the Zephyr configuration of the board test and the tidss source study.
 - The A53 as a real producer, the link to it, and the safety layer's behaviour when that producer dies: M3-05 and the remaining part of M3-03.
