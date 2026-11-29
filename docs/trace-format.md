@@ -137,90 +137,170 @@ The proposal therefore puts two time fields on every line (section 4).
 
 ## 3. Line format (version 1, implemented)
 
-One event is one line of ASCII text, ending in `\n`, no embedded newline.
-Lines that do not start with the prefix are ignored by the parser, so the
-format can share a console with other output (**decided**, D1: "start
-with the prefix" means the line's first byte; a console time stamp in
-front of `CETRACE` makes the line a foreign line, and `CETRACE` must be
-followed by a space; the parser also takes a line ending in `\r\n`).
+One event is one line of ASCII text, ending in `\n` (or `\r\n`), with no
+other line break inside it. The parser takes one line at a time and also
+accepts a line with no line end at all. Everything in this section is
+**read from source** (`crates/composition-trace/src/parse.rs`,
+`format.rs`, `lib.rs`) and is pinned by the tests in
+`crates/composition-trace/tests`.
+
+Lines that are not trace lines are ignored by the parser, so the format can
+share a console with other output. Which lines those are (**decided**, D1):
+
+- A line whose first bytes are not `CETRACE` is not a trace line. A console
+  time stamp, a space, a NUL, a no-break space or a lone `\r` in front of
+  `CETRACE` make the line one that is not a trace line (`parse_line`
+  returns `Ok(None)`), not a parse error.
+- A line that starts with `CETRACE` followed by anything other than the
+  exact separator, one space (`0x20`), is also a line that is not a trace
+  line, not a parse error: `CETRACE` followed by a tab, a NUL, a no-break
+  space, a vertical tab, or a letter such as `CETRACEx`. A second space
+  (`CETRACE` and two spaces) is not foreign: it is a syntax error.
+- A line that is exactly `CETRACE` and nothing else (apart from its line
+  end) is a trace line without a version: the error `MissingField("v")`.
+- A line that starts with `CETRACE` and holds a `\r` or `\n` other than its
+  one final line end is a syntax error, and this is checked before the
+  separator, so `CETRACE`, a tab and a stray `\r` is an error, not a line
+  that is not a trace line.
+
+Every other line that starts with `CETRACE` and a space is a trace line,
+and the parser accepts it only if it follows 3.1-3.7 exactly.
 
 ### 3.1 Version and prefix
 
-Every line starts with the token `CETRACE` followed by `v=<n>`. This
-format is `v=1`. A parser must reject a line whose version it does not
-know. The proposal also said a parser must ignore unknown `key=value`
-fields in a known version; the implemented parser does not (**decided**,
-D2): it is strict and rejects every key that section 3.3-3.7 does not
-allow on that line, so a new field needs a parser change (or a version
-bump) before a producer may write it. Removing or re-meaning a field bumps
-the version.
+Every trace line starts with the token `CETRACE`, one space and `v=<n>`.
+This format is `v=1`. The parser checks the version before any other
+field, so a line of another version is refused for its version alone
+(`UnknownVersion(n)`), even if the rest of it is malformed. `v=` must be
+the first field and `ev=` the second; if either is absent, quoted or in
+another place, the parser reports the field missing.
+
+The proposal said a parser must ignore unknown `key=value` fields in a
+known version. The implemented parser does not (**decided**, D2): it is
+strict and rejects every unknown key, and every key that sections 3.3-3.7
+do not allow on that line, so a new field needs a parser change (or a
+version bump) before a producer may write it. Removing or re-meaning a
+field bumps the version. The two refusals are distinct errors: a key that
+is in no line of the format at all is `UnknownKey`, a key the format
+defines but not on this kind of line (or not with this `result=`) is
+`UnexpectedKey`. A key given twice is `DuplicateKey`.
 
 ### 3.2 Grammar (EBNF)
 
 ```
-line      = "CETRACE" SP "v=" uint SP kind { SP field } LF ;
-kind      = "ev=" name ;
+line      = "CETRACE" SP "v=" uint SP "ev=" name { SP field } [ CR ] [ LF ] ;
 name      = "hdr" | "check" | "validate" | "commit" | "latched" | "released"
           | "dropped" | "latch_timeout" | "device_lost" | "caps_changed" ;
 field     = key "=" value ;
 key       = lower { lower | digit | "_" } ;
 value     = word | quoted ;
 word      = 1*( ALPHA | digit | "-" | "_" | "." | ":" | "/" | "," | ";" ) ;
-quoted    = DQUOTE *( any char except DQUOTE and LF ) DQUOTE ;   (* hdr only *)
-uint      = digit { digit } ;
-SP        = " " ;
+quoted    = DQUOTE *( %x20-21 | %x23-7E ) DQUOTE ;   (* build and board only *)
+uint      = "0" | ( "1"-"9" { digit } ) ;
+SP        = %x20 ;
+ALPHA     = %x41-5A | %x61-7A ;
 ```
 
-A `word` may contain `;` and `,` so the `assign=` list (3.6) is one value.
-Field order after `ev=` is as in 3.4 so a plain text tool can cut columns,
-but a parser must not depend on it. A value holds no space (so a split on
-SP, then on the first `=`, is a complete parser), except the `quoted` form,
-used only on `hdr`. `v=` and `ev=` are always the first two fields, as the
-grammar says; the parser enforces it.
+`[ CR ] [ LF ]` is `\r\n`, `\n` or nothing, never a `\r` alone. A `word`
+may contain `;` and `,` so the `assign=` list (3.6) is one value. Every
+field follows exactly one space: two spaces in a row, a trailing space, a
+tab or any other white space in place of the space is refused (a syntax
+error, or trailing garbage after the last field). A `key` is followed by
+`=` at once; a field without `=`, with an empty key or with an empty value
+is a syntax error. Apart from the `quoted` form, a split on SP, then on
+the first `=`, is a complete parser.
 
-### 3.3 Common fields
+The `quoted` form is used only by `build` and `board`, and those two keys
+must use it; a bare value for them, or a quoted value for any other key,
+is refused (`BadValue`). A quoted value holds printable ASCII
+(`0x20`-`0x7E`) except `"`, with no escape, so it can hold spaces and may
+be empty; it ends at the next `"`, which must be followed by a space or
+the end of the line (`TrailingGarbage` otherwise); a control character, a
+NUL, a tab or a non-ASCII byte inside it is a `BadValue`.
 
-| Key | Type | Meaning |
+`v=` and `ev=` are always the first two fields, as the grammar says; the
+parser enforces it. The fields after them may come in any order, as the
+parser reads them by key (the formatter writes them in the order of 3.4,
+so a plain text tool can cut columns); a key twice is an error.
+
+Numbers (**decided**, D3) have one spelling: decimal digits, no `+`, no
+leading zero (`0` alone is fine), no `0x`, and no `-` except on the signed
+fields below, never `-0`. A value past the range of its type is refused
+(`BadNumber`), never wrapped. The one exception to decimal is `reasons=`
+(3.7).
+
+### 3.3 Fields and their types
+
+These are all 29 keys of version 1. A line may carry only the keys 3.4
+allows for its `ev=`.
+
+| Key | Type (range) | Meaning |
 | --- | --- | --- |
-| `seq` | uint | Per-run line counter starting at 0, in the order the sink received the events. A gap means lines were lost (ring overflow, console loss) and the checker reports it. |
-| `t` | uint | Raw timestamp taken by the sink inside `Trace::record` (section 5). Unit and clock are given by the `hdr` line. |
-| `at` | uint | The `at` argument of `record`: the engine time last given to `advance_time`. Same clock as `t` if the client passes the platform stamp to `advance_time`; the `hdr` line says so (`at_unit`). |
-| `tev` | uint, optional | Time of the underlying hardware event, when the platform knows it, in the same unit as `t`: the DRM page-flip event timestamp for `latched` on Linux, the cycle counter read in the DPU interrupt handler on Zephyr. Absent when unknown. A tool must prefer `tev` over `t` for `latched`. |
-| `dur` | uint, optional | Ticks spent in the operation (for `validate`, `commit`). The core does not provide it (section 2.3); the platform wrapper that calls the engine measures it with the same clock. Absent when not measured. |
-| `out` | uint | `OutputId` |
-| `sub` | uint | `SubmissionId`, or `-` where the core has `None` |
-| `buf` | uint | `BufferId` |
+| `v` | u32 | The format version, `1`. |
+| `ev` | name | The event type (3.4). |
+| `seq` | u64 | Per-run line counter starting at 0, in the order the sink received the events. A gap means lines were lost (ring overflow, console loss) and the checker reports it. The parser does not check continuity. |
+| `t` | u64 | Raw timestamp taken by the sink inside `Trace::record` (section 5). Unit and clock are given by the `hdr` line. |
+| `at` | u64 | The `at` argument of `record`: the engine time last given to `advance_time`. Same clock as `t` if the client passes the platform stamp to `advance_time`; the `hdr` line says so (`at_unit`). |
+| `tev` | u64, optional | Time of the underlying hardware event, when the platform knows it, in the same unit as `t`: the DRM page-flip event timestamp for `latched` on Linux, the cycle counter read in the DPU interrupt handler on Zephyr. Absent when unknown. Only `latched` may carry it. A tool must prefer `tev` over `t` for `latched`. |
+| `dur` | u64, optional | Ticks spent in the operation. Only `validate` and `commit` may carry it. The core does not provide it (section 2.3); the platform wrapper that calls the engine measures it with the same clock. Absent when not measured. |
+| `out` | u32 | `OutputId` |
+| `sub` | u64 | `SubmissionId`; on `released` only, `-` where the core has `None` (device loss) |
+| `buf` | u32 | `BufferId` |
+| `n` | usize | Number of `assign=` items; must equal it (`CountMismatch`). |
+| `assign` | list (3.6) | Resource assignments, or `-` for none. At most 16 items (`MAX_LAYERS`; more is `TooManyAssignments`). |
+| `layers` | usize | Number of layers in the frame (`validate`). |
+| `result` | word | `ok` or a code (3.7). |
+| `reason` | word | `replaced` or `device_lost` (`dropped`, 3.4). |
+| `layer` | usize | Layer index, in the `plan.*` codes that name one (3.7). |
+| `reasons` | `0x` hex | `RejectReasons` bit set of `plan.no_plane` (3.7). |
+| `count` | usize | Layer count of `plan.too_many_layers`. |
+| `candidates` | u32 | Candidate count of `plan.backend_rejected`. |
+| `errno` | i32 | Platform error number of `platform` (3.7). The only signed key outside `assign=`. |
+| `err_out` | u32 | Output named by an error code (3.7). |
+| `err_sub` | u64 | Submission named by `present.unexpected_latch`. |
+| `src`, `clock`, `freq_hz`, `t0`, `at_unit`, `build`, `board` | | `hdr` only, see 3.5. |
+
+`usize` is the target's pointer width. `u32` ranges to 4294967295 and
+`u64` to 18446744073709551615.
 
 ### 3.4 Events
 
-Fields after `ev=NAME seq= t= at=`:
+Event names are exactly the ten of the grammar, lower case; any other name
+is `UnknownEvent`, and it is refused before the line's other fields are
+read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
+`ev=NAME seq= t= at=`:
 
 | `ev=` | From | Further fields |
 | --- | --- | --- |
-| `hdr` | not a `TraceEvent`; written once at start by the platform | see 3.5 (carries `seq`, but not `t` or `at`) |
-| `check` | `Check` | `out`, `n` (number of assignments), `assign=` (3.6), `result=ok` or `result=<code>` (3.7) |
-| `validate` | `Validate` | `out`, `layers`, then `result=ok` with `n` and `assign=`, or `result=<code>` and the code's extra fields; optional `dur` |
-| `commit` | `Commit` | `out`, then `result=ok sub=<id>` or `result=<code>` and extras; optional `dur` |
+| `hdr` | not a `TraceEvent`; written once at start by the platform | see 3.5; carries `seq`, but not `t`, `at`, `tev` or `dur` (the parser refuses them) |
+| `check` | `Check` | `out`, `n`, `assign=` (3.6), `result=ok` or `result=<code>` with a code of `BackendError` (3.7); no `dur` |
+| `validate` | `Validate` | `out`, `layers`, then `result=ok` with `n` and `assign=`, or `result=<code>` and the code's extra fields (no `n` or `assign` then); optional `dur` |
+| `commit` | `Commit` | `out`, then `result=ok` with `sub=<id>`, or `result=<code>` and extras (no `sub` then); optional `dur` |
 | `latched` | `Latched` | `out`, `sub`; optional `tev` |
 | `released` | `Released` | `buf`, `sub` (`-` for device loss) |
-| `dropped` | `Dropped` | `out`, `sub`, `reason=replaced` or `reason=device_lost` |
+| `dropped` | `Dropped` | `out`, `sub`, `reason=replaced` or `reason=device_lost`; no other reason is accepted (`BadValue`) |
 | `latch_timeout` | `LatchTimeout` | `out`, `sub` |
 | `device_lost` | `DeviceLost` | none |
 | `caps_changed` | `CapabilitiesChanged` | none |
+
+A missing required field is `MissingField` naming it; a field from another
+row (for example `out` on `device_lost`, or `tev` on `commit`) is
+`UnexpectedKey`.
 
 ### 3.5 The `hdr` line
 
 Written once per run, before the first event, by the platform code (not by
 the core). It carries what the host needs to convert and to attribute the
-log:
+log. Besides `v`, `ev` and `seq` it carries exactly these keys, all
+required:
 
 | Key | Meaning |
 | --- | --- |
-| `src` | `linux` or `zephyr` |
-| `clock` | `monotonic_ns` (Linux), `cyc32` (Zephyr `k_cycle_get_32`), `cyc64` (a 64-bit cycle counter if the application has one), `uptime_ticks` (Zephyr `k_uptime_ticks`) |
-| `freq_hz` | ticks per second of that clock, **read from the running system** (Zephyr `sys_clock_hw_cycles_per_sec()` or `CONFIG_SYS_CLOCK_TICKS_PER_SEC`; `1000000000` for `monotonic_ns`), never assumed |
-| `t0` | the clock value at the time of the header, the run's zero |
-| `at_unit` | `same` if `at` and `t` share the clock, otherwise a free-text unit, e.g. `ms` |
+| `src` | `linux` or `zephyr`; nothing else |
+| `clock` | `monotonic_ns` (Linux), `cyc32` (Zephyr `k_cycle_get_32`), `cyc64` (a 64-bit cycle counter if the application has one), `uptime_ticks` (Zephyr `k_uptime_ticks`); nothing else |
+| `freq_hz` | u64, not 0 (`BadValue`): ticks per second of that clock, **read from the running system** (Zephyr `sys_clock_hw_cycles_per_sec()` or `CONFIG_SYS_CLOCK_TICKS_PER_SEC`; `1000000000` for `monotonic_ns`), never assumed |
+| `t0` | u64: the clock value at the time of the header, the run's zero |
+| `at_unit` | one `word`: `same` if `at` and `t` share the clock, otherwise a unit such as `ms`; the parser accepts any word |
 | `build` | quoted string naming the source revision of the producer |
 | `board` | quoted, free text such as the SoC name; no address, host name, user or serial path |
 
@@ -234,31 +314,46 @@ A list of `;`-joined items, one per `Assignment` (`planner.rs:212`), each
 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,256,256:100,80,256,256
 ```
 
-`plane` is the `PlaneId` (backend-defined), `index` is `plane_index`.
+`plane` is the `PlaneId` (backend-defined), `index` is `plane_index`. An
+item has exactly six `:`-separated parts and a rectangle exactly four
+`,`-separated numbers, else `BadValue`. Types: `layer` and `index` usize,
+`plane` u32, `zpos` i32, `x` and `y` i32, `w` and `h` u32. The signed ones
+take a `-` (`-5`, never `-0`).
+
 The plane's kind, format and modifier are not in `Assignment`; the Linux
 harness's `commit` lines (`m2-comparison-plan.md` §4.1 M-5) may add
 `kind=`, `fmt=`, `mod=` fields for them, but that is outside this format
-and the core cannot supply them; the strict parser (D2) rejects them today.
+and the core cannot supply them; the strict parser (D2) rejects them today
+as unknown keys.
 
 An empty list (a `check` or `validate ok` with no assignment) is written
-`n=0 assign=-`, since a `word` cannot be empty (**decided**, D4).
+`n=0 assign=-`, since a `word` cannot be empty (**decided**, D4). `n` must
+equal the item count also for `-`, so `n=1 assign=-` is `CountMismatch`.
 
 ### 3.7 Errors: `result=<code>`
 
 `result=ok` or a code from this table, plus the extras. Codes are the
-lower-case snake form of the variant; a nested error is joined by `.`.
+lower-case snake form of the variant; a nested error is joined by `.`. An
+unknown code is `BadValue`, and an extra that the code does not take is
+`UnexpectedKey`. On `check` the code is a bare `BackendError` code (no
+`backend.` prefix); on `validate` and `commit` it is an engine `Error`
+code.
 
 | Source variant | Code | Extras |
 | --- | --- | --- |
 | `Error::StalePlan` | `stale_plan` | |
 | `Error::PlanMismatch` | `plan_mismatch` | |
-| `Error::Backend(e)` | `backend.<e>` | for `unknown_buffer` `buf=`; for `platform` `errno=<int>` |
+| `Error::Backend(e)` | `backend.<e>` | for `unknown_buffer` `buf=`; for `platform` `errno=<i32>`; `rejected`, `busy`, `device_lost` none |
 | `Error::Plan(e)` | `plan.<e>` | `unknown_output` `err_out=`; `too_many_layers` `count=`; `unknown_buffer` `layer=` `buf=`; `invalid_source`, `invalid_destination`, `cannot_clip` `layer=`; `no_plane` `layer=` `reasons=0x<hex>`; `backend_rejected` `candidates=`; `limit_exceeded`; `aborted` |
 | `Error::Present(e)` | `present.<e>` | `unknown_buffer`, `duplicate_buffer`, `buffer_in_use`, `buffer_not_ready`, `buffer_not_writable` `buf=`; `busy` `err_out=`; `unexpected_latch` `err_out=` `err_sub=`; `buffer_table_full`, `too_many_outputs`, `too_many_buffers`, `event_queue_full` none |
 | `BackendError` (in `check`) | `rejected`, `busy`, `unknown_buffer`, `device_lost`, `platform` | as above |
 
-`reasons=` is the raw `RejectReasons` bit set; its bit meaning is defined
-in `planner.rs:32-` and is not repeated here.
+`reasons=` is the raw `RejectReasons` bit set, written `0x` and lower-case
+hex digits with no leading zero (`0x0` for none), at most eight digits.
+Upper case, `0X`, a bare decimal, a sign, an empty digit string or a value
+past 32 bits is `BadNumber`. A value with a bit the core does not define
+(the core defines bits 0-10, so up to `0x7ff`) is `BadValue`. Its bit
+meaning is defined in `planner.rs:32-` and is not repeated here.
 
 The proposal wrote the output of `plan.unknown_output` and `present.busy`
 as `out=`, and the output and submission of `present.unexpected_latch` as
