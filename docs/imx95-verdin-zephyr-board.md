@@ -82,7 +82,7 @@ unless named otherwise. Tag per row.
 |---|---|---|---|
 | Board identity | `compatible = "nxp,imx95_evk"`, model "NXP i.MX95 EVK board" | needs its own model/compatible | inferred |
 | Console UART instance | LPUART3, pads `GPIO_IO14`/`GPIO_IO15` | LPUART3 is **not** used by Linux in the Verdin DT (Linux uses LPUART1, 2, 6, 7, 8). The alt-core console is on a USB-debug-port channel per Toradex. So LPUART3 is the likely M7 console, but no Verdin source names it | inferred; Linux's use of LPUART1/2/6/7/8: read from source (Toradex U-Boot and Linux patches) |
-| Console pins and header | EVK pinctrl above | which SODIMM/Mallow pins carry the M7 console, and whether `GPIO_IO14/15` reach any: **not found** by that note; Verdin datasheet and Mallow schematic **not read** | not read |
+| Console pins and header | EVK pinctrl above | `GPIO_IO14`/`GPIO_IO15` are the module's UART_2 CTS/RTS pads (SODIMM 143/141), which Linux on Mallow muxes for `lpuart8`; the out-of-tree board copies the EVK `lpuart3_default` onto them (`tests/board/boards/toradex/verdin_imx95/verdin_imx95_mimx9596_m7-pinctrl.dtsi` lines 4-7 and 13-20; `tests/board/boards/README.md` line 60). Whether Mallow routes them to a header, and whether the M7 can take them from Linux's `lpuart8`, is not established. The earlier 'not found' is superseded by this row | read from source (repository board files, which cite the datasheet); outcome for M7 output: inferred |
 | Whether the Verdin SM grants LPUART3 and its pads to the M7 | EVK config grants `LPUART3`, `PIN_GPIO_IO14`, `PIN_GPIO_IO15` to LM1 (M7) | Toradex SM configuration **not read** | not read |
 | Memory: M7 code and data | ITCM `0x0`, DTCM `0x20000000`, 256 KiB each | Linux's `imx_rproc` table maps the M7 view `0x0` to `0x203C0000` and `0x20000000` to `0x20400000` (256 KiB each) and DDR `0x80000000` size `0x50000000`. The base target's ITCM/DTCM layout matches those M7-side addresses | read from source (Linux patch) for the table; match: inferred |
 | DDR carve-out | EVK DDR variant: 42 MiB at `0x80000000` (secondary note) | Linux Verdin DT reserves `m7_reserved` `0x80000000` 16 MiB `no-map`. A DDR variant must shrink to fit. The BSP 6.6 tree's final node names: not read | read from source (Toradex U-Boot patch v2; Linux patches); fit: inferred |
@@ -131,10 +131,13 @@ NXP-EVK reading).
 
 ## 5. Overlay on `imx95_evk/mimx9596/m7`, or an out-of-tree board?
 
-Recommendation: **overlay for the first application, an out-of-tree board
-before any display work.** Both are *inferred*; nothing was built.
+Outcome: the out-of-tree board was chosen and exists
+(`tests/board/boards/toradex/verdin_imx95/`, build target
+`verdin_imx95/mimx9596/m7`); an overlay on `imx95_evk` is not the current
+stage. The text below is the original analysis (*inferred*) that led there,
+kept for its reasons.
 
-An overlay (`boards/imx95_evk_mimx9596_m7.overlay` in the application) can
+An overlay (`boards/imx95_evk_mimx9596_m7.overlay` in the application) could
 work for a hello/probe image because devicetree lets an overlay override
 `chosen`, aliases and `status`:
 
@@ -175,7 +178,7 @@ Original proposal, written before the board existed. The board that was
 built differs: it lives in `tests/board/boards/toradex/verdin_imx95/`, which
 is a `BOARD_ROOT` passed on the command line (`-DBOARD_ROOT=<repo>/tests/board`,
 not set in the application's `CMakeLists.txt`); there is no `zephyr/module.yml`,
-`rsc_table.c`, `memory_map.md` or stage-1 overlay for it. It contains
+`rsc_table.c`, `memory_map.md` or overlay on `imx95_evk` for it. It contains
 `board.yml`, `Kconfig.verdin_imx95`, `board.cmake`,
 `verdin_imx95_mimx9596_m7.dts`, `verdin_imx95_mimx9596_m7-pinctrl.dtsi`,
 `verdin_imx95_mimx9596_m7_defconfig` and `verdin_imx95_mimx9596_m7.yaml`.
@@ -188,9 +191,9 @@ tests/board/imx95_m7/
   CMakeLists.txt                       # sets BOARD_ROOT to the directory below
   prj.conf                             # CONSOLE, SERIAL, optional DISPLAY
   src/main.c                           # hello, then a DPU register/ownership probe
-  boards/imx95_evk_mimx9596_m7.overlay # stage 1: overlay on the EVK target
-  zephyr/module.yml                    # declares board_root for stage 2
-  boards/nxp_like/verdin_imx95/        # stage 2: out-of-tree board
+  boards/imx95_evk_mimx9596_m7.overlay # dropped: the out-of-tree board replaced the EVK overlay
+  zephyr/module.yml                    # not created; BOARD_ROOT is passed on the command line
+  boards/nxp_like/verdin_imx95/        # out-of-tree board (built, under tests/board/boards/toradex/)
     board.yml                          # board verdin_imx95, soc mimx9596 (the m7 qualifier comes from the SoC)
     Kconfig.verdin_imx95               # BOARD_VERDIN_IMX95 selects SOC_MIMX9596_M7
     verdin_imx95_mimx9596_m7.dts       # includes nxp/imx/nxp_imx95_m7.dtsi
@@ -222,7 +225,7 @@ Contents to decide before writing them:
 |---|---|
 | Verdin SM configuration: which LM owns LPUART3, its pads, the DPU, LVDS, DISPLAYMIX, and whether the M7 LM can start/stop | not read |
 | Toradex BSP kernel DT and `imx-boot` contents | not read |
-| M7 console pins on Verdin / Mallow | not read |
+| M7 console pins on Verdin / Mallow | module pads known (section 3, read from source); Mallow header routing not read |
 | EVK `m7/ddr` and `m7/flash` variant dts | not read here |
 | Mallow LVDS panel wiring, backlight, enable GPIO | not read |
 | Zephyr `dts/bindings/display` entries after `solomon` | not read (listing cut off) |
