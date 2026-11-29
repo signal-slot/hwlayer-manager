@@ -39,7 +39,14 @@ How the sources were read, and what that limits:
 - `NXP`, `ZEPH` and `MCUX` were read as raw text through a web fetch on
   2026-11-29. The fetch returns no line numbers. **Line numbers below are
   counted from the returned text and are accurate to about 3 lines**; they
-  are marked `~`. Function and macro names are exact.
+  are marked `~`. Function and macro names are exact. Afterwards, on
+  2026-11-29, the `NXP` files `dpu95-plane.c`, `dpu95-kms.c`,
+  `dpu95-core.c`, `dpu95-fetchyuv.c`, `dpu95-hscaler.c` were downloaded and
+  grepped: the values and rules quoted from them were confirmed (for example
+  `dpu95-plane.c:26-27`, `185`, `364-366`, `463-466`, `527-553`;
+  `dpu95-kms.c:182-183`, `201-209`, `223`; `dpu95-fetchyuv.c:236-237`;
+  `dpu95-core.c:219`, `257`, `1084-1087`; `dpu95-hscaler.c:154`). Citations
+  still marked `~` were not re-counted.
 - `fsl_dpu.h` was read verbatim. For `fsl_dpu.c` only the first 39,848 of
   186,658 characters were read verbatim. The bodies of `DPU_InitScaler` and
   `DPU_SetScalerConfig` came back as a model summary, **not verbatim**, so
@@ -74,7 +81,7 @@ How the sources were read, and what that limits:
 | Source size limit | Unscaled: source width and height each at most 8192 (`DPU95_PLANE_MAX_PIX_CNT`). Scaled: each at most 2048 (`DPU95_PLANE_MAX_PIX_CNT_WITH_SCALER`). The test is `src_w == dst_w \|\| src_h == dst_h`, so a layer scaled on **one** axis only gets the 8192 limit | `NXP` `dpu95-plane.c` (lines 23-27; check ~178-204, branch ~185) | read from source |
 | Formats while scaled | The plane format list has 13 entries (ARGB8888, XRGB8888, ABGR8888, XBGR8888, RGBA8888, RGBX8888, BGRA8888, BGRX8888, RGB565, YUYV, UYVY, NV12, NV21), all linear. The code does not restrict the list when a scaler is active; it only restricts which fetch unit may carry the scaler (3.2). Whether the scalers accept every format at the hardware level is **not established** | `NXP` `dpu95-plane.c` `dpu95_plane_formats` (~29-44) | read from source |
 | Sharing | The plane group holds one `hs` and one `vs`, with `hs_used` and `vs_used`; the comment says the resources are shared by the two CRTCs. A second plane that needs a scaler gets `-EINVAL`; a scaler bound to the other stream is not migrated | `NXP` `dpu95-kms.c` `dpu95_plane_alloc_hscaler`, `dpu95_plane_alloc_vscaler` (~69-133); `dpu95.h` `struct dpu95_plane_grp` | read from source |
-| Silicon rev 1.0 and 1.1 | On `i.MX95` rev `1.0` and `1.1` `use_vs4` stays false, VScaler4 is not instantiated, FetchYUV loses `CAP_USE_VSCALER4`, and a layer with `src_h != dst_h` is refused. Horizontal scaling still works. The VScaler9 of the blit engine stays | `NXP` `dpu95-core.c` (`imx95_rev_1_x_soc_devices`, lines 35-39; `use_vs4` set near the end of `dpu95_core_init`); `dpu95-fetchyuv.c` (~16-25, ~236-237) | read from source; the revision of the board's SoC: not known here |
+| Silicon rev 1.0 and 1.1 | On `i.MX95` rev `1.0` and `1.1` `use_vs4` stays false, VScaler4 is not instantiated, FetchYUV loses `CAP_USE_VSCALER4`, and a layer with `src_h != dst_h` is refused. Horizontal scaling still works. The VScaler9 of the blit engine stays | `NXP` `dpu95-core.c` (`imx95_rev_1_x_soc_devices`, lines 35-39; `use_vs4` set at 1084-1087); `dpu95-fetchyuv.c` (~16-25, ~236-237) | read from source; the revision of the board's SoC: not known here |
 
 ### 3.2 Linux (`NXP`): fetch units
 
