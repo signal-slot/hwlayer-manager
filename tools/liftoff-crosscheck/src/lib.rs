@@ -9,6 +9,7 @@ pub mod core_side;
 pub mod model;
 pub mod pipe;
 pub mod probe;
+pub mod real;
 pub mod state;
 pub mod sweep;
 pub mod xcheck;

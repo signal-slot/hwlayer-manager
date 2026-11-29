@@ -4,7 +4,12 @@
 //! liftoff-crosscheck convert <probe.txt> [--allow-missing-formats]
 //! liftoff-crosscheck run <file.xcheck> --driver <path> [--trace]
 //! liftoff-crosscheck sweep <file.xcheck> --driver <path> [--out DIR] [--samples N] [--seed N]
+//! liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN [--liftoff FILE]
+//!                         [--iterations N] --out FILE
 //! ```
+//!
+//! `real` is the only command that opens a DRM device; it sends `TEST_ONLY`
+//! checks and commits nothing (`real.rs`).
 //!
 //! Not in CI; recorded or synthetic topologies give no hardware claim, and
 //! every result line carries the origin of its input.
@@ -20,6 +25,7 @@ use liftoff_crosscheck::compare::{
 };
 use liftoff_crosscheck::model::Setting;
 use liftoff_crosscheck::probe;
+use liftoff_crosscheck::real;
 use liftoff_crosscheck::sweep::{self, Bounds, GEN_VERSION};
 use liftoff_crosscheck::xcheck::{self, OriginKind, Profile, XCheck};
 
@@ -27,7 +33,11 @@ const USAGE: &str = "\
 usage: liftoff-crosscheck convert <probe.txt> [--allow-missing-formats]
        liftoff-crosscheck run <file.xcheck> --driver <path> [--trace]
        liftoff-crosscheck sweep <file.xcheck> --driver <path> [--out DIR] [--samples N] [--seed N]
+       liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN [--liftoff FILE]
+                               [--iterations N] --out FILE
 
+real runs advise and the engine on a DRM device with TEST_ONLY checks (nothing
+is committed) and joins the output file of the real-device C driver.
 The driver is the last line printed by tools/liftoff-crosscheck/build-liftoff.sh.
 Not in CI. No hardware claim: results describe the planners on the input topology.";
 
@@ -51,6 +61,9 @@ struct Opts {
     out: Option<PathBuf>,
     samples: Option<u32>,
     seed: Option<u64>,
+    device: Option<PathBuf>,
+    liftoff: Option<PathBuf>,
+    iterations: Option<u32>,
     allow_missing: bool,
     trace: bool,
 }
@@ -62,6 +75,9 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         out: None,
         samples: None,
         seed: None,
+        device: None,
+        liftoff: None,
+        iterations: None,
         allow_missing: false,
         trace: false,
     };
@@ -75,6 +91,17 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         match a.as_str() {
             "--driver" => o.driver = Some(value("--driver")?.into()),
             "--out" => o.out = Some(value("--out")?.into()),
+            "--device" => o.device = Some(value("--device")?.into()),
+            "--liftoff" => o.liftoff = Some(value("--liftoff")?.into()),
+            "--iterations" => {
+                let v = value("--iterations")?;
+                o.iterations = Some(
+                    v.parse()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .ok_or_else(|| format!("bad --iterations {v:?}"))?,
+                );
+            }
             "--samples" => {
                 let v = value("--samples")?;
                 o.samples = Some(v.parse().map_err(|_| format!("bad --samples {v:?}"))?);
@@ -126,8 +153,69 @@ fn real_main(args: &[String]) -> Result<(), String> {
             };
             sweep_cmd(input, &driver, &out, bounds)
         }
+        "real" => {
+            let device = o.device.ok_or("real needs --device /dev/dri/cardN")?;
+            let out = o.out.ok_or("real needs --out <file>")?;
+            let iterations = o.iterations.unwrap_or(real::DEFAULT_ITERATIONS);
+            real_cmd(input, &device, o.liftoff.as_deref(), iterations, &out)
+        }
         _ => Err(format!("unknown command {cmd:?}\n{USAGE}")),
     }
+}
+
+/// `real`: the frames of `input` on the DRM device `device`, `TEST_ONLY`
+/// only, joined with the C driver's output `liftoff` if given.
+fn real_cmd(
+    input: &Path,
+    device: &Path,
+    liftoff: Option<&Path>,
+    iterations: u32,
+    out: &Path,
+) -> Result<(), String> {
+    let x = read_file(input)?;
+    // The driver's output is read first: a bad file must not cost a run.
+    let lines = match liftoff {
+        Some(path) => {
+            let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+            let text = std::fs::read_to_string(path).map_err(|e| at(&e))?;
+            let lines = real::parse_liftoff(&text).map_err(|e| at(&e))?;
+            real::index_base(&x.frames, &lines).map_err(|e| at(&e))?;
+            Some(lines)
+        }
+        None => None,
+    };
+    let options = real::drm_options(&x);
+    let backend = real::open_drm(device, options)?;
+    let run = real::run(backend, &x, iterations)?;
+    let header = real::Header {
+        date: real::utc_date(),
+        kernel: real::kernel_uname(),
+        device: device.display().to_string(),
+        input: input
+            .file_name()
+            .map_or_else(|| "input".into(), |n| n.to_string_lossy().into_owned()),
+        origin: format!(
+            "{} {} {}",
+            origin_word(x.origin.kind),
+            x.origin.date,
+            x.origin.text
+        ),
+        options: real::options_word(&options),
+        liftoff: lines.is_some(),
+    };
+    let text = real::render(&header, &x, &run, lines.as_deref())?;
+    std::fs::write(out, &text).map_err(|e| format!("{}: {e}", out.display()))?;
+    println!(
+        "liftoff-crosscheck real: {} frames, {} iterations, driver {}, result in {}",
+        run.frames.len(),
+        run.iterations,
+        run.driver,
+        out.display()
+    );
+    for line in text.lines().filter(|l| l.starts_with("# classes:")) {
+        println!("{}", line.trim_start_matches("# "));
+    }
+    Ok(())
 }
 
 fn read_file(path: &Path) -> Result<XCheck, String> {

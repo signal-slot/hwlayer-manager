@@ -11,8 +11,9 @@ input (`observed`/`source`/`synthetic`, date, text) and the model setting.
 Modules: `xcheck` (the input format `xcheck 1`: reader and writer), `state`
 (`PlaneState`, shared), `probe` (probe text to xcheck), `model` (the
 test-commit model, the fake kernel), `core_side` (composition-core planner
-runs), `pipe` (the C driver's `TEST_ONLY` pipe), `compare` (design section 6)
-and `sweep` (the frame generator).
+runs), `pipe` (the C driver's `TEST_ONLY` pipe), `compare` (design section 6),
+`sweep` (the frame generator) and `real` (the real-device mode, section
+"Real device"; the modules before it never open a device).
 
 ## Assumption for the project owner: one model, over a pipe
 
@@ -90,6 +91,125 @@ An output with id 0 is given a fresh id in the file handed to the driver only
 families `fill`, `zperm`, `fmt`, `scale`, `tie`, `alpha0`, `rand`
 (`notes/frame-generator.md`), every layer inside the output, SplitMix64 with a
 per-case seed, `GEN_VERSION` bumped by any change that alters frames.
+
+## Real device
+
+`real` (`src/real.rs`) runs the Rust planners against a DRM device instead of
+the model, and joins the output of the real-device C driver, which runs
+libliftoff on the same device and frame file. It is the only command that
+opens a device. It sends atomic `TEST_ONLY` checks through `composition-drm`'s
+backend, used as it is, and **commits nothing**. It needs DRM master on the
+device (stop the compositor first, as the board's rules say, and restore it
+after). **Never run it on a development host**; the host tests
+(`tests/real.rs`) use a stub around `composition-fake` only. A result
+describes one device, kernel and boot: **no hardware milestone is claimed**.
+
+```sh
+liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN \
+    [--liftoff <driver output file>] [--iterations N] --out <result file>
+```
+
+What it does per frame of the file (`N` iterations each, default 100):
+
+- **advise**: `composition_core::advise` with the device's `TEST_ONLY` check
+  as the callback and a composition target (XR24, linear, opaque, the size of
+  the output; one dumb buffer per output). Recorded: verdict, layers on planes
+  (`advise_planes`, `advise_placed`), composed layers with their `Blocker`
+  (`advise_composed`, `advise_blockers`), the target's plane, candidates,
+  checks and the kernel's refusals (`advise_refusals`, errno names).
+- **engine**: `composition_core::planner::plan` (`plan=`, the static answer
+  with no check) followed by `Engine::validate` (`engine=`, the planner with
+  the `TEST_ONLY` check), with the validated assignment and the refusals.
+- **times**: `std::time::Instant` around one whole call with its checks,
+  median and p99 (nearest rank) over the `N` iterations (`*_median_ns`,
+  `*_p99_ns`); `*_stable=0` says the iterations did not all give the same
+  result. The engine's time covers `plan` plus `validate`. The header states
+  `N`, the date and the build profile; a time is that dated measurement and
+  nothing more.
+
+Inputs taken from the file: buffers, frames, the `profile` line and, as the
+scaling limits of all planes, the first explicit `scaling=` of its plane lines
+(KMS reports no limits; without them no plane is offered a scaled layer). The
+**capabilities are the device's**, not the file's plane lines, and a frame's
+`output=` must be a CRTC id of the device (else `skipped=unknown-output`).
+Each `buffer` line becomes a dumb buffer (XR24, AR24, XB24, AB24, RG16) or,
+for NV12, NV21, NV16 and NV61, one 8-bit dumb buffer imported again as a
+two-plane DMA-BUF; a buffer that cannot be made is a `# note:` line and its
+frames are `skipped=buffer-<id>-not-made`. Layers with alpha 0 are left out,
+as libliftoff drops them (`alpha0=`); layer numbers are always the file's.
+
+A candidate of `advise` that composes layers names the composition target as
+a layer that is not in the frame, which the backend cannot check. `real`
+builds the same configuration as a frame of its own (target buffer included),
+plans it again and gives the device the plan with the same planes, zpos and
+rectangles; `advise_unmatched` counts candidates for which that failed (they
+are passed over). The `advise` time includes this second planning.
+
+### The C driver's output (`--liftoff`)
+
+One line per frame and a final count; `#` lines and empty lines are skipped,
+anything else is an error, and so is a missing `done` line:
+
+```
+frame <index> <name> liftoff verdict=<accept|reject:<errno-name>> placed=<m>/<n> planes=<layer>:<plane-id|->,... composed=<layer>,...|- apply_ns=<n> test_ns=<n>
+frame <index> <name> skipped:<reason>
+done frames=<n>
+```
+
+The join is by frame index, and every line's name must be the name of the
+file's frame at that index, counted from 0 or from 1 (whichever fits all
+lines); otherwise the output belongs to another frame file and is refused.
+
+### The result file (`--out`)
+
+`#` header lines (format version `liftoff-crosscheck real 1`, `date` in UTC,
+`kernel` as `uname -srm`, `driver`, `device`, `libliftoff` pin, `input` file
+name, `origin`, `options`, `device-outputs`, `device-planes`, `iterations`,
+`timing`, `claim`, `note`), then one line per frame of the file, a
+`# classes:` count and `done frames=<n>`. The header is taken at run time and
+names no host and no address. A frame line is `frame <index> <name>` followed
+by `key=value` words: `layers`, `alpha0`, `skipped` (Rust side not run), the
+`advise_*`, `plan`, `engine*` and `liftoff*` fields, and last `class`:
+
+| `class` | Meaning (`advise` against libliftoff) |
+| --- | --- |
+| `same-split` | both accepted, same number of layers on planes (the planes may differ) |
+| `advise-more-planes` | both accepted, `advise` put more layers on planes |
+| `liftoff-more-planes` | both accepted, libliftoff put more layers on planes |
+| `both-reject` | both refused |
+| `verdict-disagree` | one accepted, the other refused |
+| `not-compared(<reason>)` | `no-liftoff`, `liftoff-skipped` or `advise-skipped` |
+
+`advise=accept` means a configuration passed the device's check: every layer
+on a plane, or some on planes and the rest in the composition target.
+`advise=reject:no-direct-assignment` appears only when no composition target
+could be made.
+
+### Building for a board
+
+The board binary is a static aarch64 build, linked by the toolchain's
+`rust-lld` as `scripts/cross-aarch64.sh` does (see `docs/imx95-board.md`).
+From the repository root, the script sets the linker variables and runs the
+cargo command below it (observed 2026-11-29 on an x86_64 host with rustc
+1.99.0: a statically linked aarch64 ELF); its output is
+`target/aarch64-unknown-linux-musl/release/liftoff-crosscheck` under the
+repository root, because the script sets `CARGO_TARGET_DIR`:
+
+```sh
+scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml
+```
+
+The same by hand, with the `aarch64-unknown-linux-musl` target installed:
+
+```sh
+host=$(rustc -vV | sed -n 's/^host: //p')
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-lld" \
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static -C relocation-model=static" \
+cargo build --manifest-path tools/liftoff-crosscheck/Cargo.toml --release --target aarch64-unknown-linux-musl
+```
+
+By hand the binary is
+`tools/liftoff-crosscheck/target/aarch64-unknown-linux-musl/release/liftoff-crosscheck`.
 
 ## Checks
 
