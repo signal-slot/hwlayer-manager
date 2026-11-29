@@ -46,7 +46,7 @@ ms with six decimals (the unit of `unit=ms`).
 |---|---|
 | `M-1.median`, `M-1.max` | differences of consecutive latch times, per output, pooled. Needs two latches. |
 | `M-2a.median`, `.p95`, `.max` | `commit result=ok` line time `t` to the latch time of the same `(out, sub)`. p95 is nearest-rank. |
-| `M-3.submitted`, `.latched`, `.dropped`, `.timeouts`, `.pending` | counts of `commit ok`, `latched`, `dropped`, `latch_timeout`; pending = committed with neither latched nor dropped. |
+| `M-3.submitted`, `.latched`, `.dropped`, `.released`, `.timeouts`, `.pending` | counts of `commit ok`, `latched`, `dropped`, `released`, `latch_timeout`; pending = committed with neither latched nor dropped. |
 | `M-5.plane` | layer, plane and zpos of the first `validate result=ok` with `assign=`. |
 | `M-6.violations` | `seq` gaps or repeats, a `latched`/`dropped` for a `(out, sub)` never committed or already ended, a repeated commit id. |
 
@@ -88,8 +88,9 @@ line: `# date:` comments, `RUN` lines (only for `alpha=`) and lines starting
 with `CETRACE`.
 
 It checks `ev=` only to count. The events `commit` (with `result=ok`),
-`latched`, `dropped` and `latch_timeout` are counted into `M-3.*`, and
-`validate` gives `M-5.plane`. `released` is not counted. Any other `ev=` value
+`latched`, `dropped`, `released` and `latch_timeout` are counted into `M-3.*`
+(`M-3.released`, `unit=events`, is 0 when the log has none), and
+`validate` gives `M-5.plane`. Any other `ev=` value
 (including an unknown name) is accepted and ignored, but a line without `ev=`,
 or a non-`hdr` line without `seq=` and `t=`, is exit 2. The strict event-type
 rules are in [`docs/trace-format.md`](../docs/trace-format.md).
@@ -105,6 +106,7 @@ these lines (the harness lines in the log are skipped):
     METRIC id=M-3.submitted name="submitted frames" unit=frames value=1
     METRIC id=M-3.latched name="latched frames" unit=frames value=1
     METRIC id=M-3.dropped name="dropped frames" unit=frames value=0
+    METRIC id=M-3.released name="released buffers" unit=events value=0
     METRIC id=M-3.timeouts name="latch timeouts" unit=events value=0
     METRIC id=M-3.pending name="pending at end of log" unit=frames value=0
     METRIC id=M-6.violations name="event order violations" unit=events value=0
