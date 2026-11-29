@@ -29,7 +29,7 @@ Not repeated here, see them for the Linux side and the SM side:
 | TD | Toradex U-Boot fork, <https://git.toradex.com/u-boot-toradex.git> | **refs only**, `git ls-remote`, 2026-11-29: `toradex_imx_lf_v2024.04` = `b7c747d8c084504a4096f9eeea9191e9acd6c5e2`, `toradex_imx_lf_v2025.04` = `f0bcc0ffe2284a0f241a757215d22e1e0359c832`, `toradex_imx_lf_v2026.04` = `f51b30894e05070e2b948acf42dedd8a165a5da5`, `master` = `ece349ade2973e220f524ce59e59711cc919263f`. No file of this fork was read | none |
 | TL | Toradex layer, <https://git.toradex.com/meta-toradex-nxp.git> | refs only, `git ls-remote`, 2026-11-29: branch `scarthgap-7.x.y` = `b0b9f0fd9d3e4854e3d764bcd2b383b337318f3a`. It is a branch head of that day, not the commit of BSP 7.8.0. No file was read | none |
 
-The BSP 7.8.0 U-Boot recipe and its `SRCREV` are **not read** (§6, Q1).
+The U-Boot recipe of the layer branch `scarthgap-7.x.y` was read on 2026-11-29 (**read from source**, via `https://git.toradex.com/cgit/meta-toradex-nxp.git/plain/recipes-bsp/u-boot/u-boot-toradex_2024.04.bb?h=scarthgap-7.x.y`; branch head, not proven to be the BSP 7.8.0 commit): `SRC_URI = "git://git.toradex.com/u-boot-toradex.git;protocol=https;branch=${SRCBRANCH}"`, `SRCBRANCH = "toradex_imx_lf_v2024.04"`, `SRCREV = "b7c747d8c084504a4096f9eeea9191e9acd6c5e2"`, `COMPATIBLE_MACHINE = "(colibri-imx8x|apalis-imx8|mx9-generic-bsp)"`. That `SRCREV` equals the fork branch head from `ls-remote` the same day. So the U-Boot is an NXP-`lf_v2024.04`-based Toradex fork, **not** upstream `v2026.07` (§3 then applies only as a lower bound). That the 7.8.0 release used this same `SRCREV` is **inferred**. The fork's defconfig and device trees at that commit were **not read** (fetch of `plain/configs/...` not permitted), so Q1 stays open.
 
 ## 2. What could not be read, and why
 
@@ -126,7 +126,7 @@ names). Nothing below says the Toradex module image enables it.
 ## 6. The questions, answered
 
 **Q1. Does the Toradex U-Boot of BSP 7.8.0 enable a video driver or splash for the DPU, LDB or DSI?**
-**Open for the exact image** (recipe, `SRCREV` and fork unreadable, §2). Bounds from
+**Open for the exact image**: the recipe's `SRCREV` is known (`b7c747d8…`, an NXP `lf_v2024.04`-based fork, §1) but the fork's defconfig was not read (§2). Bounds from
 what was read:
 
 - If it is upstream `v2026.07` or a descendant keeping that defconfig
