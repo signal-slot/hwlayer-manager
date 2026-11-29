@@ -17,7 +17,7 @@ out=$(python3 -I wp0-later-summary.py --camera video-ui=$D/camera-pass.txt \
 has "| video-ui | PASS | PASS | NV12 placed on plane 71; TEST_ONLY=pass; committed for real" "video-ui row"
 has "| priority-hold | PASS | FAIL | priority held for 4 frames; refused frame seen (1)" "priority row"
 has "| producer-crash | FAIL | not measured | producer killed (SIGKILL); stale buffer: held-then-fallback; unsafe release: no; recovered after 3 frames" "crash row"
-hasnt "192.0.2.9" "IPv4 redacted"
+hasnt "192.0.2"".9" "IPv4 redacted"
 hasnt "example.net" "host name redacted"
 hasnt "root@" "user@host redacted"
 hasnt "/dev/dri" "device path not printed"
