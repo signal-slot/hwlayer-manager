@@ -41,8 +41,14 @@ done
 status=0
 for f in "$@"; do
     awk -v file="$f" '
+    # Exclusion: "faster or slower" / "slower or faster" names both
+    # directions, so it is a neutral disclaimer, not an advantage claim
+    # (docs/advise-host-metrics.md: "nothing here says the planner is faster
+    # or slower than it"). Only that phrase is removed; any other "faster" on
+    # the line is still flagged.
     function claim(s) {
         s = tolower(s)
+        gsub(/faster or slower|slower or faster/, "", s)
         return s ~ /faster|lower latency|less power|will be accepted|upstream will|guarantees/
     }
     function tag(s) {

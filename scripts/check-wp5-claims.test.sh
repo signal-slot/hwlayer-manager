@@ -29,4 +29,17 @@ if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'skipping missing docs/advise-h
 rc=0; out=$(WP5_CLAIMS_DOCS=$t/sources-empty sh "$s" --sources "$t/pass-plain.md" 2>&1) || rc=$?
 n=$(printf '%s\n' "$out" | grep -c 'skipping missing' || true)
 if [ "$rc" = 0 ] && [ "$n" = 10 ]; then ok "--sources with no source docs exits 0"; else ng "--sources empty: rc=$rc n=$n"; fi
+# "faster or slower" disclaimer (false positive on docs/advise-host-metrics.md:5)
+tmp=$(mktemp -d "${TMPDIR:-$here}/check-wp5-claims.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+printf '%s\n' 'This is a host run. No libliftoff code' \
+    'was run, and nothing here says the planner is faster or slower than it.' \
+    '' 'Neither is it slower or faster on any board.' >"$tmp/neutral.md"
+rc=0; out=$(sh "$s" "$tmp/neutral.md" 2>&1) || rc=$?
+if [ "$rc" = 0 ] && [ -z "$out" ]; then ok "'faster or slower' disclaimer passes"; else ng "disclaimer flagged: rc=$rc $out"; fi
+printf '%s\n' 'Nothing here says it is faster or slower; it is faster than libliftoff.' \
+    '' 'The planner is faster than libliftoff.' >"$tmp/still-bad.md"
+rc=0; out=$(sh "$s" "$tmp/still-bad.md" 2>&1) || rc=$?
+n=$(printf '%s\n' "$out" | grep -c 'untagged claim' || true)
+if [ "$rc" = 1 ] && [ "$n" = 2 ]; then ok "real 'faster' claims still flagged"; else ng "real claims: rc=$rc n=$n"; fi
 exit $fail
