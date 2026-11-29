@@ -209,3 +209,32 @@ no console or reset was used.
 The picture items (Q1, Q6, NV12, plane-34 scaling) stay blocked until the
 relay path of the MCP server works or the stream credential is available to
 the worker.
+
+## KVM rehearsal 2026-11-29 05:58 UTC (fifth)
+
+Verdict: **capture fails.**
+
+Host UTC time of the attempt: 2026-11-29 05:57 to 06:00 (`date -u` on the
+host; the board clock is not used).
+
+Access path tried: the KVM MCP server, registered for this task from the KVM
+lease. It failed to connect at the start of the session with the same error
+as in every earlier session:
+
+```
+HTTP 404 dialing http://<kvm relay>/p2p/v1/<id>/<id>/kvm/<id>/mcp
+```
+
+A tool search found no screenshot tool registered. A second, unauthenticated
+read-only probe of the KVM web interface from the host was refused by the
+worker permission layer and was not made, so no HTTP status other than the
+relay 404 was seen. No screenshot was taken, no picture was saved, and
+`scripts/camera-check.py` was not run on a frame. Host self-test only:
+`python3 scripts/camera-check.py --self-test` printed `31 checks` and `PASS`.
+
+No keyboard input was sent and the board was not touched (no ssh, no console,
+no reset).
+
+The picture items (Q1, Q6, NV12, plane-34 scaling) stay blocked until the
+relay path of the MCP server works or the stream credential is available to
+the worker.
