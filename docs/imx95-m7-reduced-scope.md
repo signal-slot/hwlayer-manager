@@ -168,9 +168,13 @@ Steps:
    an rpmsg log channel in this app (design:
    [docs/imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md)).
 4. Load, run, stop and restore with `scripts/imx95-m7-rproc.sh`.
-5. Comparing with the host plan: **not yet in the repository**: a host
-   program that prints the app's scenes from `composition-fake` in the same
-   text, so there is nothing to diff against yet.
+5. Comparing with the host plan: the host program exists as
+   [crates/composition-fake/examples/imx95_m7_engine_scenes.rs](../crates/composition-fake/examples/imx95_m7_engine_scenes.rs)
+   (`cargo run -p composition-fake --example imx95_m7_engine_scenes`). Keep
+   only `grep '^M7E: plan'` on both the example output and the captured M7
+   log, then `diff` the two. Only scenes 2 and 5 produce plan lines; refused
+   scenes produce none and are matched by order. It is host output with the
+   fake backend, **not measured** on any board.
 
 Proves (**inferred**): the `no_std` engine, built for `thumbv7em-none-eabihf`,
 starts and plans on the real Cortex-M7 under Zephyr; the M7 can be started and
