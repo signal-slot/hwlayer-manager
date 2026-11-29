@@ -11,14 +11,18 @@
 # and exits 0.
 #
 # Cases:
-#   1. good run: only plain .ko files are left, modules.dep is regenerated
-#      with .ko paths and the vkms line names fake_helper.ko, stdout is the two
-#      VKMS_* lines and GITHUB_ENV gets the same lines;
-#   2. a tampered .deb fails the sha256 check and nothing is extracted;
+#   1. good run: DIR/bzImage is a readable regular file, DIR/modules/<ver>
+#      holds only plain .ko files, modules.dep is regenerated with .ko paths
+#      and the vkms line names fake_helper.ko, DIR/root is gone, stdout is
+#      the two VKMS_* lines and GITHUB_ENV gets the same lines;
+#   2. a tampered .deb fails the sha256 check, names the file, and nothing
+#      is extracted (an earlier result in the same DIR is removed too);
 #   3. a module set without vkms.ko fails;
 #   4. missing work directory (no DIR, CI_VKMS_DIR, RUNNER_TEMP or TMPDIR)
 #      fails with exit 2;
-#   5. --print-pin prints the kernel line, URLs and sha256s.
+#   5. --print-pin prints the kernel line, URLs and sha256s;
+#   6. without depmod on PATH the packaged modules.dep is rewritten with sed
+#      to .ko names and the stale modules.*.bin indexes are removed.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -64,10 +68,11 @@ for m in helper vkms other; do
     cc -c -O0 -fno-pic -o "$t/src/$m.o" "$t/src/$m.c"
 done
 
-# build_debs <out dir> <with vkms: 1|0>
+# build_debs <out dir> <with vkms: 1|0> [full modules.dep: 1|0]
 build_debs() {
     out=$1
     with_vkms=$2
+    full_dep=${3:-0}
     mkdir -p "$out"
     for pkg in image modules extra; do
         r=$t/pkgroot-$pkg
@@ -89,6 +94,16 @@ build_debs() {
                 # A stale modules.dep with compressed paths, as a package could
                 # carry; depmod must replace it.
                 printf 'kernel/lib/other.ko.xz:\n' > "$d/modules.dep"
+                if [ "$full_dep" -eq 1 ]; then
+                    # What a depmod-less host must rewrite: compressed paths
+                    # everywhere and a binary index that names them.
+                    {
+                        echo 'kernel/drivers/gpu/drm/helper/fake_helper.ko.zst:'
+                        echo 'kernel/drivers/gpu/drm/vkms/vkms.ko.zst: kernel/drivers/gpu/drm/helper/fake_helper.ko.zst'
+                        echo 'kernel/lib/other.ko.xz:'
+                    } > "$d/modules.dep"
+                    printf 'stale\n' > "$d/modules.dep.bin"
+                fi
                 ;;
             extra)
                 d=$r/lib/modules/$ver
@@ -140,9 +155,9 @@ write_pins "$t/good" "$t/good.pin"
 CI_VKMS_DEB_DIR=$t/good CI_VKMS_PIN_FILE=$t/good.pin GITHUB_ENV=$t/github_env \
     run "$t/out1" "$t/err1" "$t/w1"
 w1=$(cd "$t/w1" && pwd -P)
-mods=$w1/root/lib/modules/$ver
+mods=$w1/modules/$ver
 if [ "$rc" -eq 0 ]; then ok "good run exits 0"; else bad "good run exit $rc"; sed 's/^/  /' "$t/err1"; fi
-expect="VKMS_KERNEL=$w1/root/boot/vmlinuz-$ver
+expect="VKMS_KERNEL=$w1/bzImage
 VKMS_MODULES=$mods"
 if [ "$(cat "$t/out1")" = "$expect" ]; then ok "stdout is exactly the two VKMS_* lines"
 else bad "stdout: $(cat "$t/out1")"; fi
@@ -159,6 +174,17 @@ if [ -f "$mods/modules.dep" ] && ! grep -q '\.ko\.' "$mods/modules.dep" &&
 else
     bad "modules.dep:"; sed 's/^/  /' "$mods/modules.dep" 2>/dev/null || true
 fi
+if [ -f "$w1/bzImage" ] && [ ! -L "$w1/bzImage" ] && [ -r "$w1/bzImage" ] &&
+    [ "$(cat "$w1/bzImage")" = 'fake bzImage' ]; then
+    ok "bzImage is a readable regular copy of the vmlinuz"
+else
+    bad "bzImage missing or not a regular readable file"
+fi
+if [ ! -e "$w1/root" ] && [ "$(basename "$mods")" = "$ver" ]; then
+    ok "DIR/root removed; module directory named after the kernel version"
+else
+    bad "DIR/root left behind or module directory misnamed"
+fi
 # The line vkms-vm-test.sh's sed picks up.
 sel=$(sed -n 's|^\(kernel/.*/vkms\.ko[^:]*\):.*|\1|p' "$mods/modules.dep" 2>/dev/null)
 if [ "$sel" = kernel/drivers/gpu/drm/vkms/vkms.ko ]; then ok "vkms-vm-test.sh's pattern finds vkms.ko"
@@ -173,6 +199,8 @@ else bad "second run exit $rc"; sed 's/^/  /' "$t/err1b"; fi
 mkdir -p "$t/tampered"
 cp "$t/good/"*.deb "$t/tampered/"
 printf 'x' >> "$t/tampered/fake-modules.deb"
+# Start from a good result in w2, which the failed run must not leave behind.
+CI_VKMS_DEB_DIR=$t/good CI_VKMS_PIN_FILE=$t/good.pin run "$t/out2a" "$t/err2a" "$t/w2"
 CI_VKMS_DEB_DIR=$t/tampered CI_VKMS_PIN_FILE=$t/good.pin run "$t/out2" "$t/err2" "$t/w2"
 if [ "$rc" -eq 1 ] && grep -q 'checksum verification failed' "$t/err2" &&
     grep -q 'fake-modules.deb: FAILED' "$t/err2"; then
@@ -180,7 +208,8 @@ if [ "$rc" -eq 1 ] && grep -q 'checksum verification failed' "$t/err2" &&
 else
     bad "tampered .deb: exit $rc"; sed 's/^/  /' "$t/err2"
 fi
-if [ ! -e "$t/w2/root" ] && [ ! -s "$t/out2" ]; then ok "nothing extracted, nothing printed"
+if [ ! -e "$t/w2/root" ] && [ ! -e "$t/w2/bzImage" ] && [ ! -e "$t/w2/modules" ] &&
+    [ ! -s "$t/out2" ]; then ok "nothing extracted, nothing printed"
 else bad "tampered run extracted or printed something"; fi
 
 # --- 3. no vkms.ko -------------------------------------------------------------
@@ -210,6 +239,34 @@ if [ "$rc" -eq 0 ] && grep -q '^kernel: [0-9].*-generic$' "$t/out5" &&
     ok "--print-pin prints kernel, three debs and sha256s"
 else
     bad "--print-pin: exit $rc"; sed 's/^/  /' "$t/out5" "$t/err5"
+fi
+
+# --- 6. no depmod: sed rewrite of the packaged modules.dep ---------------------
+# A PATH of links to every tool the wrapper uses, except depmod.
+mkdir -p "$t/bin"
+for tool in sh sha256sum find ar tar zstd xz gzip cp mv rm mkdir sed grep cat \
+    wc tr basename chmod modinfo env; do
+    p=$(command -v "$tool" 2>/dev/null) || continue
+    case $p in /*) ln -sf "$p" "$t/bin/$tool" ;; esac
+done
+build_debs "$t/nodepmod" 1 1
+write_pins "$t/nodepmod" "$t/nodepmod.pin"
+shbin=$(command -v sh)
+set +e
+env PATH="$t/bin" CI_VKMS_DEB_DIR="$t/nodepmod" CI_VKMS_PIN_FILE="$t/nodepmod.pin" \
+    CI_VKMS_FALLBACK= "$shbin" "$wrapper" "$t/w6" > "$t/out6" 2> "$t/err6"
+rc=$?
+set -e
+mods6=$t/w6/modules/$ver
+if [ "$rc" -eq 0 ] && grep -q 'depmod not found' "$t/err6" &&
+    ! grep -q '\.ko\.' "$mods6/modules.dep" &&
+    grep -qx 'kernel/drivers/gpu/drm/vkms/vkms.ko: kernel/drivers/gpu/drm/helper/fake_helper.ko' "$mods6/modules.dep" &&
+    [ -z "$(find "$mods6" -name 'modules.*.bin')" ] &&
+    [ -z "$(find "$mods6" -name '*.ko.*')" ]; then
+    ok "without depmod: modules.dep rewritten to .ko names, .bin indexes removed"
+else
+    bad "without depmod: exit $rc"; sed 's/^/  /' "$t/err6"
+    sed 's/^/  dep: /' "$mods6/modules.dep" 2>/dev/null || true
 fi
 
 if [ "$fails" -ne 0 ]; then

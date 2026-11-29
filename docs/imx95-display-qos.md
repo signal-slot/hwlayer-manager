@@ -23,7 +23,7 @@ No git checkout was available on this node and network clones were not permitted
 | H | hal_nxp, `https://github.com/zephyrproject-rtos/hal_nxp` | commit `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` (the revision `west.yml` of `v4.5.0` names; [imx95-source-pins.md](imx95-source-pins.md) section 1.1) |
 | U | Toradex U-Boot / NXP uboot-imx | **no pinned display file in the index; not read** (section 3) |
 
-File URLs are the raw form `https://raw.githubusercontent.com/<org>/<repo>/<commit>/<path>` with the commit above.
+File URLs are the raw form `https://raw.githubusercontent.com/<org>/<repo>/<commit>/<path>` with the commit above (Z: `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, H: `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`).
 
 ## 2. Q1: which QoS controls exist for the display path
 
