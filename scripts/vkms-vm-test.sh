@@ -21,7 +21,10 @@
 # Environment:
 #   VKMS_KERNEL   kernel image       (default: /usr/src/linux/arch/x86/boot/bzImage)
 #   VKMS_MODULES  module directory   (default: /lib/modules/$(uname -r))
-# The two must belong to the same kernel build.
+# The two must belong to the same kernel build; a version mismatch is refused
+# (exit 2).
+#   VKMS_VM_TIMEOUT  seconds the QEMU run may take (default: 900). On expiry
+#                    the VM is killed and the run fails with "VM did not finish".
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,6 +35,25 @@ work=$root/target/vkms-vm
 
 [ -r "$kernel" ] || { echo "kernel image not readable: $kernel" >&2; exit 2; }
 [ -r "$modules/modules.dep" ] || { echo "no modules.dep in $modules" >&2; exit 2; }
+
+# Refuse a kernel and modules of different versions. The kernel release comes
+# from the image header (`file`), the modules' from the directory name; the
+# check is skipped, with a note, when either cannot be read.
+kver=$(file -bL "$kernel" 2>/dev/null | sed -n 's/.*[Vv]ersion \([^ ,]*\).*/\1/p' | head -n 1)
+mver=$(basename "$modules")
+case $mver in
+    [0-9]*) ;;
+    *) mver= ;;
+esac
+if [ -n "$kver" ] && [ -n "$mver" ]; then
+    if [ "$kver" != "$mver" ]; then
+        echo "kernel/modules version mismatch: kernel $kver ($kernel) vs modules $mver ($modules)" >&2
+        echo "set VKMS_KERNEL and VKMS_MODULES to the same kernel build" >&2
+        exit 2
+    fi
+else
+    echo "note: kernel/modules version check skipped (kernel '${kver:-unknown}', modules '${mver:-unknown}')" >&2
+fi
 
 cd "$root"
 cargo build --quiet -p vm-init --target "$target" --release
@@ -95,15 +117,23 @@ done
 accel=
 [ -w /dev/kvm ] && accel="-enable-kvm -cpu host"
 # shellcheck disable=SC2086
-timeout 300 qemu-system-x86_64 $accel -m 512 -nographic -vga none -no-reboot \
+timeout "${VKMS_VM_TIMEOUT:-900}" qemu-system-x86_64 $accel -m 512 -nographic -vga none -no-reboot \
     -kernel "$kernel" -initrd "$work/initramfs.gz" \
     -append "console=ttyS0 quiet panic=-1 rdinit=/init" \
     < /dev/null | tr -d '\r' > "$work/console.log" || true
 
+# A run that never printed VM_TEST_RESULT (stall, timeout, kernel panic) is a
+# failure, whatever else the log holds.
+vm_done=1
+grep -q '^VM_TEST_RESULT=' "$work/console.log" || vm_done=0
+
 # Show the test output only; the full console is kept in console.log.
 sed -n '/--- command:/,/^VM_TEST_RESULT=/p' "$work/console.log"
+[ "$vm_done" = 1 ] ||
+    echo "VM did not finish: no VM_TEST_RESULT line within ${VKMS_VM_TIMEOUT:-900}s (see $work/console.log)"
 echo "(vkms is a virtual device: none of this is a hardware result)"
 rc=0
+[ "$vm_done" = 1 ] || rc=1
 for ex in probe props kms_sweep; do
     code=$(sed -n "s|^--- exit \(-\{0,1\}[0-9]*\): /opt/$ex .*|\1|p" "$work/console.log" | tail -n 1)
     if [ "$code" = 0 ]; then
