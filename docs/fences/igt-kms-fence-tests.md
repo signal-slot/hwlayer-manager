@@ -10,11 +10,12 @@ was run or built. Facts are tagged `read from source (IGT v2.6)`; the rest is
   existing docs/fences notes already cite. That it is the newest tag is
   `inferred`; it was not re-listed.
 - Files: `tests/kms_atomic.c` (1771 lines) and `tests/kms_atomic_transition.c`
-  (1355 lines), from an earlier raw fetch of that tag. Two fresh fetches
-  (one per file) were refused by the host's anti-bot page, so nothing here
-  was re-read against the source: subtest names and rows are carried from
-  the earlier fetch and need re-checking when the host allows a fetch. No
-  other IGT file was read.
+  (1355 lines), from an earlier raw fetch of that tag. Both files
+  were fetched again as raw files from the tag (HTTP 200, same line counts)
+  and not kept in the tree. That fetch was used to re-check the subtest
+  names and the `fencing` tables only; row details (errnos, fence
+  sources) are carried from the earlier full read. No other IGT file was
+  read.
 - Every fence subtest in both files needs `sw_sync` (`igt_require_sw_sync()`
   or the `sw_sync.h` timeline helpers). read from source (IGT v2.6)
 
