@@ -262,7 +262,22 @@ enum {
 	CE_EVENT_PRESENTED = 0,            /* output, submission: now on screen */
 	CE_EVENT_DROPPED = 1,              /* output, submission: never shown */
 	CE_EVENT_RELEASED = 2,             /* buffer: may be reused */
+	/*
+	 * The device is gone. Reported last: when a frame was pending, the
+	 * events before it, in this order, are CE_EVENT_DROPPED for the
+	 * pending submission, CE_EVENT_RELEASED for its buffers, and
+	 * CE_EVENT_RELEASED for the buffer that was on screen, if any. No
+	 * CE_EVENT_PRESENTED is reported. Every buffer ends in
+	 * CE_BUFFER_READY. With nothing pending, only this event is reported.
+	 */
 	CE_EVENT_DEVICE_LOST = 3,
+	/*
+	 * The backend's capabilities changed and the engine re-read them. It
+	 * carries no output, submission or buffer. It does not invalidate a
+	 * pending submission: that submission still latches and is reported
+	 * as CE_EVENT_PRESENTED in queue order. Later calls plan against the
+	 * new capabilities.
+	 */
 	CE_EVENT_CAPABILITIES_CHANGED = 4,
 	/*
 	 * output, submission: no latch within the time set by
@@ -338,6 +353,10 @@ ce_status ce_present(ce_engine *engine, const ce_frame *frame, uint64_t *submiss
  * Takes the next event. Returns 1 and fills *event, 0 if there is none, or
  * a negative status if the backend reported something inconsistent.
  * Call it regularly: the engine only learns about latches here.
+ *
+ * On a device loss the events come in the order documented at
+ * CE_EVENT_DEVICE_LOST, with CE_EVENT_DEVICE_LOST last. A
+ * CE_EVENT_CAPABILITIES_CHANGED leaves a pending submission valid.
  */
 int32_t ce_poll_event(ce_engine *engine, ce_event *event);
 

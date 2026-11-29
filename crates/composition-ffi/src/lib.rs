@@ -279,7 +279,9 @@ pub struct ce_readiness_ops {
     readiness_failed: Option<unsafe extern "C" fn(*mut c_void, u64)>,
 }
 
-/// See `ce_event` in the header.
+/// See `ce_event` in the header. `kind` 3 (device lost) comes last, after
+/// the Dropped and Released events of a pending frame; `kind` 4
+/// (capabilities changed) leaves a pending submission valid.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_event {
@@ -1012,6 +1014,12 @@ pub unsafe extern "C" fn ce_present(
 
 /// Takes the next event: 1 with `*event` filled, 0 for none, negative on a
 /// backend inconsistency.
+///
+/// On a device loss with a pending frame the events come in this order:
+/// Dropped (the pending submission), Released (its buffers), Released (the
+/// on-screen buffer, if any), DeviceLost last. Every buffer ends READY.
+/// CapabilitiesChanged does not invalidate a pending submission: it still
+/// latches and is reported as Presented in queue order.
 ///
 /// # Safety
 ///
