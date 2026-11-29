@@ -39,7 +39,8 @@ pub use advise::{
     Placement, COMPOSE_LAYER, MAX_CANDIDATES,
 };
 pub use advise_stateful::{
-    AdviseMemory, Outcome, StatefulAdvice, StatefulError, StatefulOptions, MAX_REFUSALS,
+    advise_with_memory, AdviseMemory, Outcome, StatefulAdvice, StatefulError, StatefulOptions,
+    MAX_REFUSALS,
 };
 pub use backend::{BackendError, BackendEvent, DisplayBackend};
 pub use caps::{
