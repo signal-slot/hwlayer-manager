@@ -103,6 +103,37 @@ cmp -s "$root/modeset-drawing.json" "$root/two-planes.json" && ok "modeset drawi
 py "$tool" --scenario two-planes --modeset-compare drawing > "$root/tp-drawing.json"
 cmp -s "$root/tp-drawing.json" "$root/two-planes.json" && ok "--modeset-compare leaves other scenarios alone" || bad "--modeset-compare other"
 
+# --modeset-compare, exact content. The option takes changed|drawing (there is
+# no before/after mode pair argument: the modes are the harness's business).
+if python3 -c '
+import json, sys
+c = json.load(open(sys.argv[1]))
+d = json.load(open(sys.argv[2]))
+names = ["blue bottom plane", "red top plane"]
+assert [r["name"] for r in c["regions"]] == names, c["regions"]
+assert all("expect" not in r for r in c["regions"])
+assert c["compare"] == [{"region": n, "expect": "changed", "threshold": 60} for n in names], c["compare"]
+assert "compare" not in d and "tolerance" in d
+assert len(d["regions"]) == 2 and all("expect" in r for r in d["regions"]), d["regions"]
+' "$root/modeset-changed.json" "$root/modeset-drawing.json"; then ok "modeset compare values (changed: two plane regions, threshold 60; drawing: colours)"; else bad "modeset compare values"; fi
+py "$tool" --scenario modeset --modeset-compare changed --threshold 25 > "$root/modeset-thr.json" \
+    && grep -q '"threshold": 25' "$root/modeset-thr.json" && ok "modeset changed honours --threshold" || bad "modeset --threshold"
+# Without the flag every scenario's output is the same as with the default.
+for s in combos two-planes zorder-alpha move rotate revoke stop recovery; do
+    py "$tool" --scenario "$s" > "$root/nf-$s.json"
+    py "$tool" --scenario "$s" --modeset-compare changed > "$root/wf-$s.json"
+    cmp -s "$root/nf-$s.json" "$root/wf-$s.json" && ok "$s: --modeset-compare changed is the default" || bad "$s: default compare"
+done
+# Bad or missing argument: exit 2 and a message on stderr, nothing on stdout.
+py "$tool" --scenario modeset --modeset-compare same > "$root/o.out" 2> "$root/o.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q -- '--modeset-compare must be changed or drawing' "$root/o.err" && [ ! -s "$root/o.out" ]; then ok "bad --modeset-compare value: message, exit 2"; else bad "bad --modeset-compare value"; fi
+py "$tool" --scenario modeset --modeset-compare > "$root/o.out" 2> "$root/o.err"
+rc=$?
+if [ $rc -eq 2 ] && [ -s "$root/o.err" ] && [ ! -s "$root/o.out" ]; then ok "missing --modeset-compare value: message, exit 2"; else bad "missing --modeset-compare value"; fi
+py "$tool" --scenario modeset --modeset-compare "" > /dev/null 2>&1
+[ $? -eq 2 ] && ok "empty --modeset-compare value is exit 2" || bad "empty --modeset-compare value"
+
 # Options.
 py "$tool" --scenario two-planes --rotation 180 --width 1280 --height 720 > "$root/r180.json" \
     && py "$root/chk.py" "$root/r180.json" 180 colours && ok "--rotation 180, --width/--height" || bad "--rotation"
