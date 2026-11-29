@@ -5,8 +5,7 @@ Source reading, no measurement. Date of reading: 2026-11-29.
 This page says nothing about M1, M2 or M3. It is a non-milestone note
 for the board-side figures of SoW §10 (open-issues X-04). It gives no
 measurement: nothing here was run on a board, and no timing value is
-stated. For the figure itself see `docs/board-metrics.md` (if present on
-your branch) and `docs/trace-format.md`.
+stated. For the figure itself see `docs/board-metrics.md` and `docs/trace-format.md`.
 
 ## What was read
 
