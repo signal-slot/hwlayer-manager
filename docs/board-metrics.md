@@ -1,17 +1,19 @@
 # Board metrics: method
 
-**These board figures sit outside the milestones. They say nothing about
-M1, M2 or M3.** They are not pass or fail criteria of any milestone, they do
+**These board figures are non-milestone: they sit outside the milestones and say nothing about M1, M2 or M3.**
+They are not pass or fail criteria of any milestone, they do
 not replace or pre-fill a cell of `docs/m2-comparison-plan.md` §3, and they
 are not the M3 AM62P regression. M1 figures belong in
 `docs/m1-imx95-report.md`; the M2 same-scene Linux and Zephyr comparison has
 its own plan (`docs/m2-comparison-plan.md`).
 
-This page is the **method** only. It holds no board figure: nothing on it has
-been run yet, so there is no observed statement here. Every claim is tagged
-**read from source** (code or docs of this repository) or **inferred**. The
-per-board pages under `docs/observed/` will carry the figures, each with its
-date.
+This page is the **method** only. It holds no board figure and no measured
+value. Every claim is tagged **read from source** (code, scripts or docs of
+this repository) or **inferred**, as in `docs/platform-capabilities.md`. The
+per-board pages under `docs/observed/` carry the figures, each with its date.
+The step-by-step session procedure is `docs/board-metrics-runbook.md`; what
+median and spread over three runs can say is in
+`docs/board-metrics-statistics.md`.
 
 ## Why this page exists
 
@@ -20,162 +22,198 @@ only the host plane assignment time exists (`docs/host-metrics.md`) and that
 time to latch, latency, dropped and late frames, CPU, memory, bandwidth and
 power are not measured in any committed doc (read from source). This page
 fixes how the first board-side figures are taken on idle non-NXP Linux DRM
-boards, so that every board page uses the same definitions.
+boards (Raspberry Pi 5 BCM2712, reTerminal CM4 BCM2711, Raspberry Pi 4
+BCM2711, STM32MP257F-DK), so that every board page uses the same definitions.
 
 ## The scene and the log (read from source)
 
 `crates/composition-drm/examples/m2scene.rs` runs a fixed two-layer scene
-(`docs/m2-linux-scene.md`) on any DRM device with `--profile generic`. Per
-frame it does `validate`, a `NONBLOCK | PAGE_FLIP_EVENT` commit, and a wait
+(`docs/m2-linux-scene.md`) on any DRM device with `--profile generic`
+(options and exit codes: `docs/m2scene-options.md`). Per frame it does
+`validate`, a `NONBLOCK | PAGE_FLIP_EVENT` commit, and a wait of at most 1 s
 for that submission's page-flip event. At the end it commits an empty frame
 so the last buffers come back. It prints:
 
 - `RUN`, `DEVICE`, `KERNEL`, `DRIVER`, `MODE` and `SCENE` lines;
 - `CETRACE v=1` lines (`docs/trace-format.md`): `validate`, `commit`,
   `latched`, `released`. `t` and `at` are `CLOCK_MONOTONIC` nanoseconds;
-  `latched` also carries `tev`, the page-flip event's vblank time, and
-  `vseq`; `validate` and `commit` carry `dur`;
-- `RESULT frames=N committed=C latched=L dropped=D timeouts=T`, which counts
-  every commit, the final empty one included.
+  `latched` also carries `tev`, the page-flip event's vblank time
+  (`docs/drm-flip-event-timestamp-source.md`), and `vseq`; `validate` and
+  `commit` carry `dur`;
+- `RESULT frames=N committed=C latched=L dropped=D timeouts=T`, where
+  `committed` counts every commit, the final empty one included, so a
+  300-frame run can show 301.
 
-`m2scene` exits 2 when it cannot become DRM master. It never stops other
-processes.
+What `m2scene` does not provide for a metric is listed as findings in
+`docs/m2scene-metric-gaps.md`; this page does not change `m2scene`.
 
 ## Metrics
 
-Ids are those of `docs/m2-comparison-plan.md` §3 where one exists. A metric
-that cannot be derived is reported as "not measured" or "not available",
-never estimated.
+Ids are those of `docs/m2-comparison-plan.md` §3 where one exists, or of
+the script that prints them. A metric that cannot be derived is reported as
+"not measured" or "not available", never estimated.
 
 ### (a) Commit to latched, M-2a (read from source)
 
 `scripts/trace-to-metrics.py` takes the time `t` of a `commit result=ok`
 line and the latch time of the `latched` line with the same `(out, sub)`.
 The latch time is `tev` when the line has it, otherwise `t`. It prints
-`M-2a.median`, `M-2a.p95` (nearest rank) and `M-2a.max`, in ms. `t` of the
-commit line is taken when the sink records the entry, which is after the
-commit call returned, so the figure is "commit call returned to vblank time
-of the flip event". It is not the commit call's own duration (that is the
-`dur` field of the line).
+`M-2a.median`, `M-2a.p95` (nearest rank) and `M-2a.max`, in ms
+(`scripts/trace-to-metrics-README.md`). `t` of the commit line is taken when
+the sink records the entry, after the commit call returned, so the figure is
+"commit call returned to vblank time of the flip event"
+(`docs/drm-nonblock-commit-path-source.md`). It is not the commit call's own
+duration (that is the `dur` field of the line).
 
-### (b) Latched to released (inferred)
+### (b) Latched to released (read from source)
 
-A `released` line has `buf=` and `sub=` (`docs/trace-format.md` §3.4); `sub`
-ties the buffer to the submission whose latch gave it back, and `sub=-`
-means device loss. The figure is, for each `released` line with a numeric
-`sub`, its `t` minus the `t` (not `tev`) of the `latched` line carrying the
-same `sub`, so both ends come from the same sink clock. `trace-to-metrics.py`
-does not emit it and is not changed for it: a board page computes it from the
-`CETRACE` lines by hand or with a one-off `awk` that is stored next to the
-raw logs, and says which. Because the scene only reuses a buffer once the
-next frame has latched, this is the software delay between the event and the
-release bookkeeping, not a hardware time; expect small values. Report
-median/p95/max over the lines.
+`scripts/trace-extra-metrics.py` pairs each `released` line with the
+`latched` line of the same `sub=` (`docs/trace-format.md` §3.4) and takes the
+`released` time `t` minus the latch time of that frame (`tev` when present,
+else `t`). It prints `X-1.count`, `X-1.unreleased`, `X-1.median`, `X-1.p95`
+and `X-1.max` in ms (`scripts/trace-extra-metrics-README.md`). A `released`
+with `sub=-` (device loss) is ignored. Because the scene gives the previous
+buffer back when the next frame latches, this figure is roughly one latch
+interval plus the delay from the event time to the release bookkeeping
+(inferred from that README). It is not a time read from the hardware, and
+the last frame of a run normally has no release.
 
 ### (c) Late frames, M-3.late (read from source)
 
-Intervals between consecutive `latched` times of one output (M-1) above 1.5
-refresh periods. `trace-to-metrics.py --refresh-us N` prints `M-3.late`
-(and `M-1.outliers`, the intervals more than half a period from `N`). `N` is
-the mode's refresh period in microseconds, taken from the `MODE` line of the
-log. Whether `N` is the panel's real refresh is the caller's claim; the
-script does not check it. A board page states how `N` was chosen.
+A frame is late when the interval between its latch time and the previous
+latch time of the same output (M-1) is above **1.5 refresh periods**.
+`trace-to-metrics.py --refresh-us N` prints `M-3.late` with that threshold
+(and `M-1.outliers`, intervals more than half a period from `N`).
+`scripts/frame-interval-metrics.py --refresh-hz HZ` counts the same with
+`--late-factor` defaulting to 1.5; a page that uses another factor says so.
+The period comes from the connector mode (the log's `MODE` line or
+`scripts/drm-info.sh`), derived as in `docs/drm-refresh-period-source.md`.
+Whether it is the panel's real refresh is the caller's claim; neither script
+checks it. A board page states the period it used.
 
-### (d) Dropped and timeouts, M-3 (read from source)
+### (d) Dropped frames and timeouts, M-3 (read from source)
 
-From the `RESULT` line and, in agreement, `M-3.dropped` and `M-3.timeouts`
-of `trace-to-metrics.py`. `latched + dropped` should equal `committed`;
-`m2scene` waits for each flip, so a drop is not expected in this scene. A
-non-zero value is reported as it is.
+From the `RESULT` line, and in agreement `M-3.dropped` and `M-3.timeouts` of
+`trace-to-metrics.py`. `latched + dropped` should equal `committed`.
+`m2scene` waits for each flip, so a drop is not expected in this scene, and a
+timeout means a submission was not latched within 1 s (`m2scene` then exits
+1). A non-zero value is reported as it is.
 
-### (e) CPU, M-4 (read from source, inferred)
+### (e) CPU time (read from source, inferred)
 
-`scripts/proc-sample.sh` (written by another item of this plan; read its
-README for the exact behaviour) samples a PID's user plus system CPU time
-from `/proc/PID/stat` during the run. Its interface is
-`proc-sample.sh [-i MS] [-o FILE] -- CMD ARGS` or `-p PID`, and it writes
-`# date:`, `RUN date=... tool=proc-sample pid= interval_ms= clk_tck=`,
-`SAMPLE t_ms= cpu_ms= rss_kb=` and `METRIC id=` lines for `M-4.cpu_ms`,
-`M-4.wall_ms`, `M-4.cpu_pct`, `M-7.rss_max_kb` and `M-7.rss_last_kb`. The
-figure is the CPU time of the `m2scene` process only. It does not include the
-display controller or other processes, and the resolution is the kernel clock
-tick. `M-4.cpu_pct` is CPU time over wall time of the run, which includes
-start-up, the planner and buffer fill, not only the submit path. The board's
-load average, if quoted, is context only.
+`scripts/proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-l LABEL]`
+samples the `m2scene` PID from `/proc` (`scripts/proc-sample-README.md`).
+Per sample it prints `cpu_utime_ticks`, `cpu_stime_ticks` (fields 14 and 15
+of `/proc/PID/stat`) and `rss_kib`; at the end `cpu_total_ms`, the user plus
+system CPU of the sampled window, after a `# date:` and a `RUN` line with
+`clk_tck`. The figure covers the `m2scene` process only, not the display
+controller, the kernel's work for other tasks or child processes. Its
+resolution is one clock tick and one sample interval
+(`docs/proc-cpu-rss-resolution-source.md`). CPU over wall time, if a page
+quotes it, includes start-up, planning and buffer fill, not only the submit
+path (inferred). `scripts/cpu-clock-context.sh` records governor, frequency
+and temperature as context; it is not a CPU figure.
 
-### (f) Memory, M-7 (read from source, inferred)
+### (f) Memory, RSS (read from source, inferred)
 
-`VmRSS` and `VmHWM` of the process from `/proc/PID/status`, as
-`M-7.rss_max_kb` and `M-7.rss_last_kb`. This is the resident memory of the
-process. It does **not** include the scanout buffers when they live in CMA
-or GEM memory outside the process's resident set; the buffers' size is
-computed from the scene's geometry (`SCENE` lines) if a page wants to quote
-it, and is labelled as computed.
+`rss_kib` is `VmRSS` of `/proc/PID/status`; `rss_max_kib` is the largest
+sample, so a peak between two samples is missed. It is the resident memory
+of the process, counted in full for shared pages (RSS, not PSS). It does
+**not** include scanout buffers in CMA or GEM memory outside the process's
+resident set (read from source, `scripts/proc-sample-README.md`). A page that
+wants the buffers' size computes it from the `SCENE` lines and labels it as
+computed (inferred).
 
 ### (g) End-to-end latency, ready buffer to light: not measured
 
-There is no instrument for it. The KVM capture lags the HDMI output by about
-10 to 25 s (`docs/linux-board-scenarios.md`, `docs/camera-check-boards.md`)
-and is a picture check, not a latency instrument. M-2b is likewise not
-available from software (`docs/m2-comparison-plan.md` §4.3).
+There is no instrument for it. The KVM capture lags the HDMI output by
+seconds (`docs/linux-board-scenarios.md`, `docs/camera-check-boards.md`) and
+is a picture check, not a latency instrument (read from source). M-2b is
+likewise not available from software (`docs/m2-comparison-plan.md` §4.3).
 
 ### (h) Bandwidth and power: not available
 
-No instrument for memory bandwidth or power exists on the farm. Both are
-reported as "not available" on every board page, not as zero and not as an
-estimate.
+Bandwidth and power are "not available": the farm has no instrument for
+memory bandwidth or power. Every board page reports both as "not available",
+not as zero and not as an estimate. What a future figure would need is in
+`docs/board-power-bandwidth-options.md` (read from source).
 
-## Session recipe
+## Run protocol (read from source)
 
-Each board session follows the same steps, with the board idle and its
-display stack left as found.
+Each board session runs with the board idle and leaves its display stack as
+it found it. The commands and their order are in
+`docs/board-metrics-runbook.md`; the rules are:
 
-1. **Build.** On the host:
-   `scripts/cross-aarch64.sh -p composition-drm --example m2scene`
-   (`scripts/cross-aarch64-README.md`). Record the commit.
-2. **Deploy** the binary and `proc-sample.sh` to a directory under `/tmp` on
-   the board. Nothing else is installed.
-3. **Note the setup:** kernel, driver, connector, mode and refresh (from the
-   log's `KERNEL`, `DRIVER`, `MODE` lines), and what held the display before
-   the run (a compositor, the text console).
-4. **Run** at least three times, each with at least 300 frames:
-   `proc-sample.sh -o cpu-N.txt -- ./m2scene --device /dev/dri/cardX --profile generic --frames 300 > run-N.log`
-   Add a `# date: YYYY-MM-DD` line to every log (the trace format has no
-   calendar date, and the script refuses a log without one). Copy logs and
-   `cpu-N.txt` to the host; the raw files go in a directory next to the
-   board's page.
-5. **Convert** on the host:
-   `python3 -I scripts/trace-to-metrics.py --refresh-us N run-N.log`
-   with `N` from the mode's refresh. Compute (b) separately.
-6. **Report** per run and then the median and the spread (min to max) over
-   the runs, for every metric above; do not average away a single bad run,
-   list it.
-7. **Picture.** Take one KVM picture while the scene is held, and judge it
-   with `python3 -I scripts/camera-check.py --panel full --rotation 0`
-   (`scripts/camera-check-README.md`), with an expectation built from the
-   scene geometry. The picture only says the scene is on the panel; it adds
-   no timing. A board with no KVM records the picture as "not available".
-8. **Restore** the display stack to how it was found and say so.
-9. **Write** the page `docs/observed/<soc>-metrics-<date>.md` stating what
-   was not measured: at least (g) and (h).
+1. **Build** on the host with `scripts/cross-aarch64.sh`
+   (`scripts/cross-aarch64-README.md`) and record the commit.
+2. **Record the setup** before the run: kernel, DRM driver, connector, mode
+   and refresh (`scripts/drm-info.sh`), what held the display
+   (`scripts/drm-holders.sh`) and a display-stack snapshot
+   (`scripts/display-state.sh`).
+3. **Run** `m2scene --profile generic` with **at least 300 frames**, **three
+   repeats**, each with `proc-sample.sh` on its PID.
+   `scripts/board-metrics-run.sh` does this with a bound per run (defaults: 3
+   repeats, 300 frames, 120 s) and writes `run-k.log` (with `# date:`) and
+   `run-k.proc` per run (`scripts/board-metrics-run-README.md`). Every log
+   needs a `# date:` line; `trace-to-metrics.py` refuses a log without one.
+   `scripts/check-cetrace-log.sh` checks a log is complete enough.
+4. **Convert** on the host: `trace-to-metrics.py --refresh-us N`,
+   `trace-extra-metrics.py` and, if used, `frame-interval-metrics.py`, per
+   run.
+5. **Summarise**: give every run's figures, then the **median** and the
+   **spread** (min to max) over the runs, with `scripts/metrics-summary.py`.
+   A single bad run is listed, not averaged away.
+6. **Picture**: take **one KVM picture** while the scene is held and judge it
+   with `scripts/camera-check.py --panel full --rotation 0`, with the
+   expectation from `scripts/m2scene-expect.py` (`docs/kvm-picture-check.md`).
+   The picture says only that the scene is on the panel; it adds no timing. A
+   board with no KVM records the picture as "not available".
+7. **Restore** the display stack to how it was found, compare with the
+   snapshot from step 2, and say so on the page.
 
 ### The board refuses the scene
 
 If validation fails, for example `plan.no_plane` with `reasons=0x10` (the
-plane cannot do the plane alpha of the scene), the page reports that as the
-result. It may then re-run with `--plane-alpha 0xffff`. That run is a
-**variant**, not the scene: `m2scene` adds `alpha=A` to its `RUN` line,
-`trace-to-metrics.py` prints nothing for such a log (it only notes it on
-stderr), so the variant's figures are derived by hand from the `CETRACE`
-lines with the definitions above, and are marked as variant wherever they
-appear. They are never mixed with scene figures.
+plane has no plane alpha property), the page reports that as the result of
+the scene. It may then re-run with `--plane-alpha 0xffff`
+(`docs/m2scene-plane-alpha-variant.md`). That run is a **variant**, not the
+scene: `m2scene` adds `alpha=0xffff` to its `RUN` line,
+`trace-to-metrics.py` prints nothing for such a log,
+`trace-extra-metrics.py --variant plane-alpha` and `metrics-summary.py`
+label it as a variant. Its figures are marked as variant wherever they
+appear and are never mixed with scene figures.
 
 ### Not DRM master (exit 2)
 
-If `m2scene` exits 2 because another process holds the DRM master, that is
-the result: it is reported with the log line and the holder if known. The
-session never stops, signals or restarts another process to become master,
-never loads `vkms`, and never touches udev or seat configuration.
+`m2scene` exits 2 when it cannot become DRM master (exit 2 also covers usage
+errors and an unopenable device; the `VERDICT` line says which). Not being
+master is the result: the page reports it with the log line and the holder
+if known. The session never stops, signals or restarts another process to
+become master, never loads `vkms`, and never touches udev or seat
+configuration.
+
+## What an observed page holds (read from source)
+
+One page per board and session, `docs/observed/<soc>-metrics-<date>.md`
+(the real date of the session), with the raw logs in the directory
+`docs/observed/<soc>-metrics-<date>/` next to it.
+`scripts/metrics-page-skeleton.sh` writes a dated skeleton;
+`scripts/check-metrics-page.sh`, `scripts/check-observed-metrics-layout.sh`
+and `scripts/check-non-milestone.sh` check it mechanically. The page holds:
+
+- the non-milestone statement (one line naming M1, M2 and M3);
+- the session date, carried by the evidence tag of every figure;
+- board and SoC, kernel, DRM driver, connector, mode and refresh period used;
+- what held the display before the run, and how the stack was restored;
+- the commit of the build and the exact run and conversion commands;
+- per run: (a) to (f) above and the `RESULT` counts;
+- the median and spread over the runs for each figure;
+- the camera-check result of the KVM picture, or "not available";
+- a refused scene, a variant run (marked variant) or an exit 2, if any;
+- what was not measured: at least (g), and (h) as "not available".
+
+Raw logs are scrubbed of board addresses, host names, serials and UART paths
+before commit (`docs/board-raw-log-hygiene.md`).
 
 ## Not covered
 
