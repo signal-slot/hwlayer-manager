@@ -23,13 +23,14 @@ How the sources were read: the files were fetched over HTTPS from `raw.githubuse
 | S5 | https://github.com/nxp-imx/uboot-imx | tag `lf-6.6.52-2.2.2` = commit `ce32a3dfd3e4` | `arch/arm/mach-imx/imx_bootaux.c` |
 | S6 | https://github.com/nxp-imx/linux-imx | tag `lf-6.6.52-2.2.2` = commit `5a0a5e71d2bd` | `drivers/remoteproc/imx_rproc.c` (full); `remoteproc_sysfs.c`; `remoteproc_core.c` (truncated, second half summarised); `drivers/firmware/arm_scmi/` (listing); `arch/arm64/boot/dts/freescale/imx95.dtsi` (DPU node cut off mid-node); `imx95-19x19-evk.dts`; `imx95-19x19-verdin.dts`, `-verdin-rpmsg.dts`, `-verdin-panel-cap-touch-10inch-lvds.dts`; `Makefile` |
 | S7 | https://github.com/zephyrproject-rtos/zephyr | `main` = commit `e53873cbd0ef` (2026-11-28) | `drivers/display/display_socionext_dpu.c`, `Kconfig.socionext_dpu`, `CMakeLists.txt`; `drivers/mipi_dsi/dsi_nxp_dwc.c`; `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`; `boards/nxp/imx95_evk/` (`board.yml`, `imx95_evk_mimx9596_m7{,_ddr}.{dts,yaml}`, `doc/index.rst`); `soc/nxp/imx/imx9/imx95/m7/soc.c`, `m7/linker.ld`, `Kconfig.defconfig.mimx95.m7`; `samples/subsys/ipc/openamp_rsc_table/boards/imx95_evk_mimx9596_m7.{overlay,conf}`; `boards/toradex/` (listing); `boards/shields/nxp_mx9_dsi_oled/` (overlay, `shield.yml`, doc). The LVDS and shield rows were then checked by searching a full checkout at the same commit |
-| S8 | https://git.toradex.com/meta-toradex-nxp.git | branch `scarthgap-7.x.y` = commit `b0b9f0fd9d3e` | **Not read.** The cgit pages return a bot challenge, and clone was not available |
-| S9 | https://git.toradex.com/linux-toradex.git | branch `toradex_6.6-2.2.x-imx` = commit `8ad2b7ff6b56` (6.6.161, newer than the board) | **Not read** (same reason) |
-| S10 | https://git.toradex.com/device-tree-overlays.git | branch `toradex_6.6-2.2.x-imx` = commit `e9a3ca6fbd6b` | **Not read** (same reason) |
+| S8 | https://git.toradex.com/meta-toradex-nxp.git | branch `scarthgap-7.x.y` = commit `b0b9f0fd9d3e` | **Not read in this document's own reading** (the cgit pages returned a bot challenge). A later read, recorded in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 2 (P3, GitHub mirror `lmp-mirrors/meta-toradex-nxp`, commit `33dc3310b4ee14c592da5896470dd713cc191a88`, which is not `b0b9f0fd9d3e`), read `imx-sm-toradex_1.0.0.bb` and `verdin-imx95.conf` (read from source there, 2026-11-28). Whether either is the BSP 7.8.0 revision is not shown (inferred) |
+| S9 | https://git.toradex.com/linux-toradex.git | branch `toradex_6.6-2.2.x-imx` = commit `8ad2b7ff6b56` (6.6.161, newer than the board) | **Not read in this document.** Its Verdin/Mallow DT files were read by other items (see section 3) |
+| S10 | https://git.toradex.com/device-tree-overlays.git | branch `toradex_6.6-2.2.x-imx` = commit `e9a3ca6fbd6b` | **Not read in this document** (same reason as S8) |
+| S12 | https://git.toradex.com/imx-sm-toradex.git (Toradex `imx-sm` fork) | commit `9e5555333eb27c75dc670945443a13dfc2760f16` (the `SRCREV` of `imx-sm-toradex_1.0.0.bb:15-16`, an ancestor of `main` = `3aa8a77a15d66701df5962e883b77ddd1db8c215`) | `configs/verdin-imx95.cfg` (1025 lines), `configs/mx95evk.cfg` (for the diff), `sm/rpc/scmi/rpc_scmi_cpu.c`, `rpc_scmi_lmm.c`, `rpc_scmi_config.h`. Read 2026-11-29 by the sm-config-swh item; the record is [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 9. **read from source.** That this SM is the one in the board's BSP 7.8.0 image is not shown (inferred) |
 
 | S11 | Board snapshot, `docs/imx95-zephyr/observed-2026-11-27.txt` | taken 2026-11-27 (board clock 18:49 UTC), Reference Multimedia Image 7.8.0 build 17, kernel 6.6.157-7.8.0 | remoteproc sysfs, `/proc/device-tree`, dmesg, debugfs `clk_summary` and `pm_genpd`, `/lib/firmware`. Not read: `/proc/interrupts`, SoC revision, the SM cfg, any M7 console |
 
-S8 to S10 are what the board actually runs. The SM configuration, the Verdin/Mallow device tree and the LVDS panel overlay that Toradex ships are therefore **unknown** in this document's own reading. The later read in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) (2026-11-28) supersedes the earlier statement that no Toradex `imx-sm` fork exists: the fork is `imx-sm-toradex` (`git.toradex.com/imx-sm-toradex.git`, pinned `SRCREV` `9e5555333eb27c75dc670945443a13dfc2760f16`, read from source there). The earlier `git ls-remote` check covered only the names `github.com/toradex/imx-sm` and `git.toradex.com/imx-sm.git`. The fork's `configs/verdin-imx95.cfg` itself has still not been read.
+S8 to S10 are what the board's BSP is built from, and they were not read in this document's own reading. The part that decides ownership, the Verdin System Manager configuration, has since been read: `configs/verdin-imx95.cfg` of S12 (pin `9e5555333eb27c75dc670945443a13dfc2760f16`), recorded in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 9 and used below (read from source, 2026-11-29). It supersedes the earlier statement that no Toradex `imx-sm` fork exists: the fork is `imx-sm-toradex`, and the earlier `git ls-remote` check covered only the names `github.com/toradex/imx-sm` and `git.toradex.com/imx-sm.git`. Still unknown after that read: whether the board's SM build is this revision (the board reports firmware version 0x23e, which names no cfg or commit), the TRDC/DID programming behind the cfg lines, the generated `cpuPerms` for the M7 (the configtool mapping was not read), and every runtime effect, since nothing was run on a board for this question.
 
 ## 1. Ownership model
 
@@ -46,7 +47,7 @@ S8 to S10 are what the board actually runs. The SM configuration, the Verdin/Mal
 
 ### `mx95evk.cfg`, the config NXP builds for its own Verdin machine
 
-S2 builds `mx95evk` for `imx95-19x19-verdin`. That machine requires `imx95-evk.inc`, which sets `SYSTEM_MANAGER_CONFIG` to `mx95evk` unless an `IMXBOOT_VARIANT` is set, and the Verdin conf does not override it (read from source, S2). **Toradex's BSP does not build the same config:** its layer sets `SYSTEM_MANAGER_CONFIG = "verdin-imx95"` and builds the `imx-sm-toradex` fork (read from source, [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2.1). The `mx95evk` tables below are therefore NXP's, not the board's.
+S2 builds `mx95evk` for `imx95-19x19-verdin`. That machine requires `imx95-evk.inc`, which sets `SYSTEM_MANAGER_CONFIG` to `mx95evk` unless an `IMXBOOT_VARIANT` is set, and the Verdin conf does not override it (read from source, S2). **Toradex's BSP does not build the same config:** its layer sets `SYSTEM_MANAGER_CONFIG = "verdin-imx95"` and builds the `imx-sm-toradex` fork (read from source, [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2.1). The `mx95evk` tables below are therefore NXP's, not the board's. They are kept because the Verdin file carries the same display and M7 rights (next subsection).
 
 | LM | Header | CPUs | Display resources |
 | --- | --- | --- | --- |
@@ -59,6 +60,23 @@ All rows read from source (S1, `mx95evk.cfg`). The generated `config_scmi.h` agr
 The M7 LM also holds: TCM (`M7MIX DATA` ranges), `DDR EXEC` from 0x80000000 to 0x89FFFFFF, `LPUART3`, `MU5_A`, `MU7_B`, `MU8_B`, `IRQSTEER_M7`, timers and `WDOG5`. Its SCMI mailbox line is `MAILBOX type=mu, mu=9, ...` (read from source). `MU7` is the pair Linux's `cm7` node uses (S6), and its A side is in AP-NS (read from source).
 
 Nowhere in the cfg does display interrupt routing appear (the display `irqsteer`, or `PD_DISPLAY` as a resource line). `PD_DISPLAY` shows up only as an SCMI permission in the generated header (read from source). The display irqsteer probably sits under `BLK_CTRL_DISPLAYMIX` or a `DC_*` TRDC region, but that was not checked (`config_trdc.h` holds only raw register writes) (inferred).
+
+### `verdin-imx95.cfg`, the config Toradex builds (S12, pin `9e5555333eb27c75dc670945443a13dfc2760f16`)
+
+All rows read from source (S12, 2026-11-29; details and line numbers are in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) sections 9.2 to 9.4) unless a row says inferred.
+
+| Finding | Basis |
+| --- | --- |
+| `git diff` of `mx95evk.cfg` against `verdin-imx95.cfg` in the same tree touches the header, some GPIO/CAN/LPUART/pin lines, the RTC and button controls, an `ACCESS:` default in LM1, AP-S `PERLPI_CAN1`/`PERLPI_LPUART2/3` and `FAULT_WDOG3`. It touches no `DC*`, `LVDS`, `MIPI_*`, `BLK_CTRL_DISPLAYMIX`, display clock, PLL, `CPU_M7P`, `M7P` or `LMM_*` line | read from source (S12, sm-config 9.2) |
+| So the Verdin's display and M7 rights are those of `mx95evk`: AP-NS (Linux) owns `DC`, `DC0`, `DC1` and the `DC_*` sub-blocks, `BLK_CTRL_DISPLAYMIX`, `LVDS`, `MIPI_DSI`, `MIPI_PHY` and `VIDEO_PLL1`, and holds `CLOCK_DISP1PIX/2PIX/3PIX` and `LDB_PLL` at `ALL`. LM1 "M7" (`rpc=scmi, boot=2, skip=1, did=4`) has no display, pixel, LDB, DSI, DISPLAYMIX or display-PD entry. The display bus clocks and `GPV_DISPLAY` stay with LM0 (SM) | read from source (S12, sm-config 9.4) |
+| `PD_DISPLAY` and `PERF_DISP` have no line in the file; that they follow the display resources through `displaymix.cfg` is the P1 reading | read from source for the absence; "follows the resources" inferred |
+| `CPU_M7P` appears only in LM1's own boot and shutdown lists. Neither AP-S nor AP-NS has a `CPU_M7P` line. AP-NS has `LMM_1 NOTIFY` only; AP-S has no `LMM_` line | read from source (S12, sm-config 9.4) |
+| `CpuStart`, `CpuStop` and `CpuResetVectorSet` return `SM_ERR_DENIED` below `EXCLUSIVE`. `LmmBoot`, `LmmReset`, `LmmShutdown`, `LmmPowerOn` and `LmmResetVectorSet` deny below `PRIV` | read from source (S12, `rpc_scmi_cpu.c`, `rpc_scmi_lmm.c`, `rpc_scmi_config.h`; sm-config 9.4) |
+| An agent without a `CPU_M7P` line gets `cpuPerms` = `NONE` for the M7 | inferred (the configtool's mapping was not read) |
+| The board runs this SM build | inferred; not shown by the version observed on 2026-11-27 |
+| The M7 agent holds `LMM_2 ALL` and `SYS ALL`, so it may boot or reset LM2 (Linux). LM1 owns `LPUART3`, `IRQSTEER_M7`, `MU5_A`, `MU7_B`, `MU8_B` | read from source (S12, sm-config 9.4) |
+
+Verdict as written in sm-config section 9.5 (read from source; the "no" follows from the checks, and nothing was run): on the shipped SM, Linux cannot start the M7 by remoteproc, and the M7 cannot own the display.
 
 ### The other two mx95 configs
 
@@ -89,10 +107,10 @@ Nowhere in the cfg does display interrupt routing appear (the display `irqsteer`
 | Linux holds the DPU (`nxp,imx95-dpu`, `okay`, `imx95-dpu` DRM device on minor 0, fb0), the LDB (`fsl,imx95-ldb`, channel 0 `okay`), the pixel link and the DISPLAYMIX CSRs. Weston was active before and after the snapshot | observed (2026-11-27) |
 | Linux scans out and runs on the display power domain (`display` `on`, DPU `active`), and the DISP AXI (800 MHz), APB (133 MHz) and OCRAM (400 MHz) clocks are enabled | observed (2026-11-27) |
 | The AP agent sees SCMI protocols 0x11-0x15, 0x19, 0x81, 0x84 only. This agrees with NXP's DT. It says nothing about the M7 agent's rights | observed (2026-11-27) |
-| SM identity: SCMI v2.1, vendor `NXP:IMX`, firmware version 0x23e. The version does not name a cfg. That the board's cfg is `mx95evk` is **not** shown | observed (2026-11-27) |
+| SM identity: SCMI v2.1, vendor `NXP:IMX`, firmware version 0x23e. The version does not name a cfg. That the board's cfg is `mx95evk` or the Toradex `verdin-imx95` is **not** shown | observed (2026-11-27) |
 | **Agreement with the source:** Linux holds every display resource that `mx95evk` gives to LM2. **Not tested:** that the M7 LM lacks them, since no M7 agent was reachable | observed (2026-11-27) + read from source |
 
-Conclusion (inferred): under `mx95evk` and `mx95evkrpmsg`, the A55/Linux LM owns the DPU, the LVDS and DSI routes, their clocks and the display power domain. The M7 LM has no access. If the board's SM follows either config, the M7 cannot drive the display, and a DPU register read from the M7 should be refused by the TRDC (a bus fault). The fault is inferred from the ownership model; the TRDC programming itself was not read.
+Conclusion: under `mx95evk`, `mx95evkrpmsg` and, by the S12 reading above, the Toradex `verdin-imx95.cfg`, the A55/Linux LM owns the DPU, the LVDS and DSI routes, their clocks and the display power domain, and the M7 LM has no entry for them (read from source, S1 and S12 at pin `9e5555333eb27c75dc670945443a13dfc2760f16`; sm-config 9.4 and 9.5). That the board runs that SM build is inferred. That a DPU register read from the M7 would be refused by the TRDC (a bus fault) is inferred from the ownership model; the TRDC programming itself was not read, and no M7 access was run on the board.
 
 ## 2. How M7 firmware is loaded on this board
 
@@ -100,8 +118,8 @@ Conclusion (inferred): under `mx95evk` and `mx95evkrpmsg`, the A55/Linux LM owns
 | --- | --- | --- |
 | Boot container | `imx-mkimage` `flash_all` packs `-m7 $(M7_IMG) 0 $(M7_TCM_ADDR) $(M7_TCM_ADDR_ALIAS)` (`M7_IMG ?= m7_image.bin`); `flash_a55` has no `-m7`. `flash_lpboot_sm_all` = `flash_all`, `flash_lpboot_sm_a55` = `flash_a55` | read from source (S3) |
 | NXP Verdin machine | `IMXBOOT_TARGETS_BASENAME = "flash"` gives `flash_all flash_a55` for SD/eMMC, and `flash_all` becomes `imx-boot`. `M4_DEFAULT_IMAGE_MX95 = "imx95-verdin-evk_m7_TCM_power_mode_switch.bin"` is copied to `m7_image.bin`. Four `imx95-verdin-evk_m7_TCM_*.bin` demos are added to `IMAGE_BOOT_FILES` | read from source (S2) |
-| SM at reset | With `boot=2, skip=1`, the SM boots LM1 at reset if the container holds an M7 image and ignores its absence otherwise | read from source (S1 `config.md`) + inferred for this board |
-| Consequence | On NXP's Verdin image the M7 is already running the power_mode_switch demo when Linux starts. Whether the Toradex image does the same is unknown (S8 not read) | inferred |
+| SM at reset | With `boot=2, skip=1`, the SM boots LM1 at reset if the container holds an M7 image and ignores its absence otherwise. The Verdin cfg has LM1 at `boot=2, skip=1` (line 334) | read from source (S1 `config.md`; S12, sm-config 9.4) |
+| Consequence | On NXP's Verdin image the M7 is already running the power_mode_switch demo when Linux starts. Toradex's machine conf sets `IMXBOOT_TARGETS = "flash_a55"` (no `-m7`) and names no M7 firmware (S8 mirror read, sm-config section 2.1), so its container is not expected to hold an M7 image; that conclusion is inferred, and it agrees with the `offline` state observed 2026-11-27 | read from source (the two conf lines); inferred |
 | U-Boot `bootaux` | `imx_bootaux.c` has no i.MX95, SCMI or LMM code; its body is `#ifndef CONFIG_IMX8` and handles i.MX8M/older SRC. An i.MX95 `bootaux` path, if one exists, is elsewhere and was not found | read from source (S5) |
 | Linux `imx_rproc` | `fsl,imx95-cm7` uses `.method = IMX_RPROC_SMC`: start is `arm_smccc_smc(IMX_SIP_RPROC, IMX_SIP_RPROC_START, rproc->bootaddr, ...)`, stop is `IMX_SIP_RPROC_STOP`, and probe asks `IMX_SIP_RPROC_STARTED`. The 6.6 driver has no SCMI LMM or CPU code and no `fsl,lmm-id`/`fsl,cpu-id`. `drivers/firmware/arm_scmi/` has only `imx-sm-bbm.c` and `imx-sm-misc.c`, and `imx95.dtsi` declares no LMM or CPU protocol node | read from source (S6) |
 | TF-A | SiP `0xC2000005` (`IMX_SIP_SRC`) → `imx_src_handler()` in `imx95_m7.c`. START is `scmi_core_set_reset_addr(..., x2, IMX9_SCMI_CPU_M7P, SCMI_CPU_VEC_FLAGS_BOOT)` then `scmi_core_start(..., IMX9_SCMI_CPU_M7P)`. STOP is `scmi_core_stop` then `scmi_base_reset_agent_config(agent "M7")`. STARTED returns 1 for run mode START or SLEEP, and the return code of `scmi_core_info_get` is not checked. These are the SCMI **CPU** protocol (0x82). A separate SiP `0xC200000F` does LMM boot/shutdown (`imx95_lmm.c`), but `imx_rproc` 6.6 does not call it | read from source (S4) |
@@ -135,9 +153,9 @@ The Linux side needs no persistent change (inferred):
 
 None of this writes the rootfs, the U-Boot environment or the eMMC boot partitions. Whether the start then works depends on the SM:
 
-- Under `mx95evk`, AP-S has no `CPU_M7P` permission, and AP-NS has only `LMM_1 NOTIFY` (`.lmmPerms[1] = SM_SCMI_PERM_NOTIFY`, no `cpuPerms` for M7P). TF-A's `scmi_core_set_reset_addr`/`scmi_core_start` would be refused, and so would `scmi_core_stop` (inferred from S1 and S4; the SM's permission check in the CPU protocol handler was not read).
-- Under `mx95evkrpmsg`, AP-S has `CPU_M7P ALL`, so the same calls are allowed (inferred, same caveat).
-- `mx95evkrpmsg` sits under `configs/other`, and the S2 recipe has no variant for it. S2's NXP Verdin image builds `mx95evk` and boots the M7 from the container. Under that config, Linux can only attach to the running M7; it can neither stop it nor load a new image (inferred).
+- **Under the Toradex `verdin-imx95.cfg`** (S12, pin `9e5555333eb27c75dc670945443a13dfc2760f16`): neither AP-S (TF-A) nor AP-NS (Linux) has a `CPU_M7P` line, and AP-NS has only `LMM_1 NOTIFY`. The SM's `CpuStart`, `CpuStop` and `CpuResetVectorSet` need `EXCLUSIVE`, and the LMM boot and stop calls need `PRIV`, so TF-A's `scmi_core_set_reset_addr`, `scmi_core_start` and `scmi_core_stop` would be denied (read from source, sm-config 9.4 and 9.5). That the generated `cpuPerms` for the M7 are `NONE`, and that the board runs this SM build, are inferred. The denial itself was not observed. This closes check (c) of section 8 as no-go on the shipped SM.
+- Under `mx95evk` the lines are the same for these rights. The permission check in the CPU protocol handler, earlier "not read", is the one read in S12 (read from source).
+- Under `mx95evkrpmsg` (NXP's, in `configs/other`), AP-S has `CPU_M7P ALL`, so the same calls would be allowed (read from source, S1). Toradex's cfg does not carry that change, and the S2 recipe has no variant for it. Under a config where the container does boot the M7, Linux could only attach to the running M7; it could neither stop it nor load a new image (inferred).
 
 Who starts the M7 in the 6.6 BSP: the SMC to TF-A path above (read from source, S4 and S6). A mainline patch series that adds SCMI LMM/CPU operations to `imx_rproc` describes a different driver and does not apply to this kernel; the board shows no LMM or CPU protocol and no related probe line (observed 2026-11-27 and 2026-11-28).
 
@@ -145,7 +163,7 @@ imx-sm pin: S1 above is `rel_imx_sm_2025q3`. [imx95-verdin-bsp-src.md](imx95-ver
 
 ## 3. What Linux holds
 
-The Toradex Verdin/Mallow device tree and its LVDS overlay (S9, S10) were not read. The rows below are NXP's own `imx95-19x19-verdin*` files (S6). They show what NXP's Verdin build claims; they are not the board's tree.
+The Toradex Verdin/Mallow device tree and its LVDS overlay (S9, S10) were not read in this document. Other items read Toradex's kernel DT (commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, recorded in [imx95-m7-memory-map.md](imx95-m7-memory-map.md)); that reading is not folded in here. The Toradex SM configuration, on which the ownership rows depend, was read (S12, section 1). The rows below are NXP's own `imx95-19x19-verdin*` files (S6). They show what NXP's Verdin build claims; they are not the board's tree.
 
 | Node | NXP Verdin (S6) | Basis |
 | --- | --- | --- |
@@ -176,13 +194,13 @@ The Toradex Verdin/Mallow device tree and its LVDS overlay (S9, S10) were not re
 | Power domains | `disp` on; `display` on (DPU `active`); `camera` on; `m7` on | observed (2026-11-27) |
 | DRM | `[drm] Initialized imx95-dpu 1.0.0 ... on minor 0`, then `fb0: imx95-dpudrmfb`. One dmesg line: `imx95-ldb ... Failed to create device link (0x180) with bridge@8` (the display still came up) | observed (2026-11-27) |
 
-The board's Toradex DT sources (S9, S10) were not read. These rows are the board's own tree and replace the earlier "unknown" for the items listed. The panel's part number and timing values remain open.
+The board's Toradex DT sources (S9, S10) were not read in this document. These rows are the board's own tree and replace the earlier "unknown" for the items listed. The panel's part number and timing values remain open.
 
 ## 4. Can the M7 own the DPU/LVDS route, alongside Linux or instead of it?
 
 ### Alongside Linux
 
-Not without Linux giving it up (inferred).
+Not without Linux giving it up (inferred). On the shipped SM the answer is stronger: AP-NS owns every display line and the M7 LM has none (read from source, S12, sm-config 9.5), so neither side-by-side nor instead-of is available without a different SM image.
 
 - The SM can split resources only by its cfg lines (`DC0`, `DC1` and the `DC_*` sub-blocks are separate entries). The DPU's fetch units, LayerBlends and scalers, however, are one pool shared by both streams, and Linux's `dpu95` driver manages that pool across both CRTCs (`docs/imx95-dpu-source-6.6.md`).
 - Giving one stream (`DC1` plus its FrameGen) to the M7 while Linux keeps `DC0` would need a cfg that no NXP release provides. It would also need a `dpu95` driver that leaves part of the pixel engine alone, which the 6.6 driver does not do.
@@ -194,7 +212,7 @@ Observed (2026-11-27) in support: one DPU, one `ldb` with both channels in the s
 
 Possible in principle (inferred). It would take every one of these:
 
-1. **SM cfg change:** move `DC`, `DC0`, `DC1`, all `DC_*`, `LVDS`, `BLK_CTRL_DISPLAYMIX`, `VIDEO_PLL1` and the display irqsteer region (location not confirmed) to LM1. Grant the M7 agent `CLOCK_DISP1PIX`, `LDB_PLL`, `PD_DISPLAY` and `PERF_DISP`. Give AP-S `CPU_M7P` (and `PD_M7`) if Linux should still be able to restart the M7. Rebuild the SM firmware.
+1. **SM cfg change** (the Verdin cfg has these lines in AP-NS today; read from source, S12): move `DC`, `DC0`, `DC1`, all `DC_*`, `LVDS`, `BLK_CTRL_DISPLAYMIX`, `VIDEO_PLL1` and the display irqsteer region (location not confirmed) to LM1. Grant the M7 agent `CLOCK_DISP1PIX`, `LDB_PLL`, `PD_DISPLAY` and `PERF_DISP`. Give AP-S `CPU_M7P` (and `PD_M7`) if Linux should still be able to restart the M7. Rebuild the SM firmware.
 2. **New boot container:** the SM firmware lives in the `imx-boot` container (S2, S3). A new SM means writing the boot container, which on this board is in the eMMC boot partitions. **The board rules forbid that.**
 3. **Linux DT overlay:** disable `&dpu`, `&displaymix_irqsteer`, `&pixel_interleaver`, `&display_pixel_link`, `&ldb`, `&ldb0_phy`, the panel and the backlight in Linux. Otherwise Linux probes hardware it no longer owns. Loading such an overlay at boot needs a U-Boot env or `/boot` change, which the board rules also forbid.
 4. **Zephyr driver work:** upstream Zephyr has no i.MX95 LDB/LVDS driver (next section). The Verdin's panel is LVDS.
@@ -235,14 +253,14 @@ All four points are inferred.
 
 | # | Blocker | Evidence | Basis |
 | --- | --- | --- | --- |
-| B1 | The board's SM configuration is unknown, so it is unknown whether the M7 may use the display or may be started and stopped from Linux | The only SM facts observed are `SCMI Protocol v2.1 'NXP:IMX' Firmware version 0x23e`, MISC 1.1, BBM 1.0. No cfg name or build banner is printed. The Toradex sources (S8) were not readable | observed (2026-11-27) for the version; read from source for S8 |
+| B1 | On the shipped SM the M7 has no display resource and Linux has no right to start or stop it. The board's SM configuration should be Toradex's `verdin-imx95.cfg` (S12), built by the S8 recipe; that the board runs exactly that build is not shown | `verdin-imx95.cfg` at `9e5555333eb27c75dc670945443a13dfc2760f16` gives the display lines to AP-NS and no `CPU_M7P` to AP-S or AP-NS (sm-config 9.4, 9.5). Observed SM facts: `SCMI Protocol v2.1 'NXP:IMX' Firmware version 0x23e`, MISC 1.1, BBM 1.0; no cfg name or build banner is printed | read from source (S12, 2026-11-29); observed (2026-11-27) for the version; inferred that the board runs this build |
 | B2 | Linux owns and uses the display now | `dpu` and `ldb` channel 0 `okay`, `imx95-dpu` bound with fb0, display power domain on and `active` for the DPU, display AXI/APB/OCRAM clocks and the LDB PLL enabled, Weston active | observed (2026-11-27) |
-| B3 | Neither NXP's cfg nor any cfg read here gives the display to an M7 LM that runs beside Linux | `mx95evk`: LM2 (Linux) has every display resource; `mx95alt` is the only cfg where the M7 reaches it and it shares one LM with the A55 cores | read from source (S1) |
+| B3 | Neither NXP's cfgs nor Toradex's `verdin-imx95.cfg` give the display to an M7 LM that runs beside Linux | `mx95evk` and `verdin-imx95`: LM2 (Linux) has every display resource; `mx95alt` is the only cfg where the M7 reaches it and it shares one LM with the A55 cores | read from source (S1, S12) |
 | B4 | Moving the display needs an SM cfg rebuild, a new boot container and a Linux DT change. Each is a write to the eMMC boot area, the U-Boot environment or `/boot` | `docs/imx95-board.md` forbids these writes | read from source (S1-S3) for the artefacts; the rule is the board's |
 | B5 | Zephyr has no LVDS/LDB driver; its only DPU route is DSI | no `ldb`/`lvds` driver, binding or node in S7. The board's panel is `panel-lvds` on LDB channel 0; its DSI node is `disabled` | read from source (S7); observed (2026-11-27) for the board |
 | B6 | The stock Zephyr DPU driver is one plane with a blocking commit, no timestamp or frame counter, and a hard-coded DPU base in the ISR | see section 5 | read from source (S7) |
 | B7 | No Zephyr board or devicetree for the Verdin iMX95 exists upstream; the M7 console UART on Mallow is not known | `boards/toradex/` has no iMX95 board | read from source (S7); UART unknown |
-| B8 | Whether `imx_rproc` can start an M7 image at all is not shown | state is `offline`; no evidence of `CPU_M7P` for the AP agent (section 8) | observed (2026-11-27); evidence absent |
+| B8 | `imx_rproc` is not expected to start an M7 image on the shipped SM | state is `offline` (observed 2026-11-27); no `CPU_M7P` line for AP-S or AP-NS in `verdin-imx95.cfg`, and `CpuStart` needs `EXCLUSIVE` (section 8) | observed (2026-11-27) for the state; read from source (S12) for the cfg and checks; the denial itself is inferred and not observed |
 
 ### Open questions: settled by the observation, and still open
 
@@ -257,8 +275,8 @@ All four points are inferred.
 | Display clocks and power domains | On under Linux (section 3) | observed (2026-11-27) |
 | Is the M7 already running a container demo? | Not reported: `offline`. That the container holds no M7 image is inferred | observed (2026-11-27); inferred |
 | Is `firmware_class` path writable? | Only its existence and empty value were read; writability was not tested | observed (2026-11-27) for the value; open for writability |
-| Which SM config does the board run, and does AP-S have `CPU_M7P`? | **Open** | |
-| Which DID the DPU masters under, and are TRDC rules in place? | **Open** | |
+| Which SM config does the board run, and does AP-S have `CPU_M7P`? | Toradex builds `verdin-imx95` (S8 mirror recipe); its cfg at `9e5555333eb27c75dc670945443a13dfc2760f16` gives AP-S no `CPU_M7P`. Whether the board runs that build is **open** (version 0x23e names no cfg) | read from source (S12); inferred for the board |
+| Which DID the DPU masters under, and are TRDC rules in place? | **Open** (the cfg's TRDC programming was not read) | |
 | Do M7 NVIC 215 and the A55 GIC SPIs come from the same irqsteer? `/proc/interrupts` was not read | **Open** | |
 | SoC revision | **Open** (not read) | |
 | Panel part number and timing values; pixel clock needed | **Open** (the panel node has `panel-timing`, values not captured) | |
@@ -268,46 +286,46 @@ All four points are inferred.
 
 Related design notes in this repository: `docs/imx95-sm-display-lm.md`, `docs/imx95-m7-fb-memory.md`, `docs/imx95-m7-overlay-design.md`, `docs/imx95-m7-backend-contract.md`, `docs/imx95-m7-scmi.md`, `docs/imx95-m7-verdin-bsp.md`, `docs/m2-comparison-plan.md`. They are not re-checked here.
 
-1. **Settle ownership** (M2-01; with the TRDC/DID rules of M2-09 and the scanout memory that the DPU may read, which belong to the same "ownership first" gate of SoW §5.1). Read S8 to S10 where `git clone` from git.toradex.com works, to find `SYSTEM_MANAGER_CONFIG`, whether the container holds an M7 image and whether the cfg gives AP-S `CPU_M7P`. Optionally read the SM boot banner on the console of the board, with a power cycle only when no other item holds it. Decides B1 and B8.
-2. **Ownership probe from the M7** (second row "Feasibility 2" of [m2-status.md](m2-status.md); the start of the M7 is M2-08), only if the gate (section 8) turns to met: build a TCM image, read DPU and display blk-ctrl registers behind a fault handler, query SCMI `PD_DISPLAY` as the M7 agent. Expected under `mx95evk`: refused or fault (inferred).
+1. **Settle ownership** (M2-01; with the TRDC/DID rules of M2-09 and the scanout memory that the DPU may read, which belong to the same "ownership first" gate of SoW §5.1). Done as a source read (2026-11-29): `SYSTEM_MANAGER_CONFIG = "verdin-imx95"` and a container without `-m7` (S8 mirror read), and `verdin-imx95.cfg` at `9e5555333eb27c75dc670945443a13dfc2760f16` gives AP-S no `CPU_M7P` (S12; sm-config 9.5). B1 and B8 are settled on the shipped SM (read from source; that the board runs this build is inferred). Still open: confirming the board's SM build (for example its boot banner on the console, with a power cycle only when no other item holds the board) and the TRDC/DID rules (M2-09).
+2. **Ownership probe from the M7** (second row "Feasibility 2" of [m2-status.md](m2-status.md); the start of the M7 is M2-08), only if the gate (section 8) turns to met: build a TCM image, read DPU and display blk-ctrl registers behind a fault handler, query SCMI `PD_DISPLAY` as the M7 agent. Expected under the shipped Verdin cfg, which has the `mx95evk` display and M7 rights: refused or fault (inferred). With the gate at no-go on the shipped SM, this item is not runnable there.
 3. **Scanout** (M2-03, with the LDB driver M2-10). Two routes, depending on 2 and on a board the project may reflash:
    - If the M7 can reach the DPU: scanout from the M7 on a DSI panel through the stock driver (the `nxp_mx9_dsi_oled` shield route on the EVK). This is a different panel from the Verdin's LVDS one.
    - On the Verdin's LVDS panel: write an LDB driver for Zephyr, a new SM cfg, a boot container and a Linux DT with the display disabled. All of it needs a reflashable board.
 4. **VSYNC/latch reporting** (M2-04). Errors and timeouts are reported explicitly, not swallowed. Make the commit non-blocking with a timeout; report the ExtDst0 shadow-load latch with a FrameGen frame counter and a timestamp; read the DPU base from the devicetree. Check the result against the Linux flip-done on the same scene.
-5. **Overlay or blocker report** (no M2-NN id of its own; "Feasibility 5" in m2-status.md). The deliverables include a hardware test report with traces and the documented limitations of the SoW acceptance conditions. Only after scanout and latch work. A second fetch unit and a LayerBlend need a multi-plane driver. If 2 shows Linux ownership and no reflashable board is granted, the deliverable is this document's section 6 as the blocker report plus the reduced-scope bring-up (an M7 that runs without the display).
+5. **Overlay or blocker report** (no M2-NN id of its own; "Feasibility 5" in m2-status.md). The deliverables include a hardware test report with traces and the documented limitations of the SoW acceptance conditions. Only after scanout and latch work. A second fetch unit and a LayerBlend need a multi-plane driver. On the shipped SM item 2 would show Linux ownership (read from source, sm-config 9.5). With no reflashable board granted, the deliverable is this document's section 6 as the blocker report plus the reduced-scope bring-up (an M7 that runs without the display).
 6. **Linux vs Zephyr comparison of the same scene** (M2-07; with explicit differences in features and synchronization; latch time, frame count, missed latches) with dated measurements, as `docs/m2-comparison-plan.md` sets out. Measurements on a different SoC are not a substitute.
 
 Numbering: this list has no M2-NN ids of its own. [m2-status.md](m2-status.md) maps them to [open-issues.md](open-issues.md). M2-02, M2-05, M2-06, M2-11 and M2-12 have no item in this list (board path, engine backend, DPU facts from the Linux driver, console route, boot address); they are tracked there.
 
 ## 8. Gate: can an M7 image be started from Linux remoteproc with files only under /tmp?
 
-Gate: not met (no-go, as in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 5, 2026-11-28). The core is `offline` (observed 2026-11-27), but nothing shows that the System Manager lets the Linux side start or stop `CPU_M7P`. The Toradex fork's `configs/verdin-imx95.cfg` (pinned `9e5555333eb27c75dc670945443a13dfc2760f16`) was not read, and NXP's default `mx95evk` refuses it (read from source). The gate stays closed until that file is read.
+Gate: **not met, no-go on the shipped SM** (read from source: [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) section 9.5, 2026-11-29; `configs/verdin-imx95.cfg` of S12, pinned `9e5555333eb27c75dc670945443a13dfc2760f16`). The core is `offline` (observed 2026-11-27), but neither AP-S (TF-A, the path `imx_rproc` takes) nor AP-NS (Linux) has a `CPU_M7P` line, `CpuStart` and `CpuStop` need `EXCLUSIVE`, and AP-NS holds only `LMM_1 NOTIFY` where the LMM boot and stop calls need `PRIV`. A start through remoteproc is therefore expected to be denied. That the board runs this SM build, and the generated `cpuPerms` for the M7, are inferred; the denial was not observed, because nothing was run.
 
-The decision rule from the draft: yes only if the M7 remoteproc reports `offline` and there is evidence that the SM config grants the M7 start/stop right. Check by check:
+The decision rule from the draft (its evidence clause is now answered by the Verdin reading): yes only if the M7 remoteproc reports `offline` and there is evidence that the SM config grants the M7 start/stop right. Check by check:
 
 | Check | Result | Basis |
 | --- | --- | --- |
 | (a) a `remoteproc` named `imx-rproc` | Met: `remoteproc1` | observed (2026-11-27) |
 | (b) state `offline` rather than `attached`/`running` | Met | observed (2026-11-27) |
-| (c) evidence that the SM grants `CPU_M7P` to the agent TF-A uses | **Not met.** Only the SM version was observed; no cfg name or permission table. The Linux SCMI node has no 0x82 protocol, and does not need one, because `imx_rproc` reaches the CPU protocol through TF-A | observed (2026-11-27) for the version; read from source (S1, S4, S6) for the path |
+| (c) evidence that the SM grants `CPU_M7P` to the agent TF-A uses | **Not met; the evidence points the other way.** `verdin-imx95.cfg` at `9e5555333eb27c75dc670945443a13dfc2760f16` gives AP-S no `CPU_M7P`. The Linux SCMI node has no 0x82 protocol, and does not need one, because `imx_rproc` reaches the CPU protocol through TF-A. Observed: only the SM version, no permission table | read from source (S1, S4, S6, S12) for the cfg, checks and path; observed (2026-11-27) for the version; inferred that the board runs this build |
 | Linux side writes nothing persistent | Plausible: the `firmware_class` path (read as empty) and the remoteproc `firmware`/`state` attributes are runtime settings. Writability of the path was not tested | observed (2026-11-27) for the path value; inferred for the rest |
 | No M7 image installed | `/lib/firmware` has no M7 or `imx*` file, so a file would have to come from a search path under `/tmp` | observed (2026-11-27) |
 
 What the offline state means for risk (inferred): a refused `start` leaves the core as it was. Nothing is running that would have to be stopped, so the draft's hazard of stopping an attached core does not apply. The remaining risk is a `start` that succeeds with a bad image, followed by a refused `stop`: the M7 would then run until the next reset, and the farm has no remote power control for this board.
 
-What turns the answer into met: evidence for (c) from item 1 of section 7, or a decision by the planner that a single `start` attempt of a harmless image on the offline core is itself the evidence. That decision is not taken here.
+What would turn the answer into met: an SM image that gives AP-S or AP-NS the right (not possible on the shared board, per the board rules), or evidence that the board's SM differs from the S12 pin in these lines. A single `start` attempt on the offline core would test the inferred denial, but no planner decision accepting that is recorded, and the cfg reading does not need it.
 
 Even if met, only an M7 hello and an ownership probe follow. It does not put a Zephyr image on the display. The power domain `m7` shows `on` and the `m7` clock 800 MHz with an enable count of 0 (observed 2026-11-27). Whether the core itself is held in reset was not observed.
 
 ### M7 run (skipped 2026-11-28)
 
-Not run. The gate above reads "not met": check (c), evidence that the System Manager lets the Linux side start and stop `CPU_M7P`, is still open, and no planner decision has accepted a single `start` attempt as that evidence. The m7-run item therefore left the board untouched: no ssh session, no copy to `/tmp`, no write to `firmware_class.path` or to the remoteproc `firmware`/`state` attributes, and no build of `tests/board/imx95_m7` for the run. The values last observed (2026-11-27, section 2 and the table above) still stand: `remoteproc1` (`imx-rproc`) `offline`, `firmware_class.path` empty. Nothing was changed, so no restore check was needed.
+Not run. The gate read "not met" at that time: check (c), evidence that the System Manager lets the Linux side start and stop `CPU_M7P`, was open, and no planner decision has accepted a single `start` attempt as that evidence. The m7-run item therefore left the board untouched: no ssh session, no copy to `/tmp`, no write to `firmware_class.path` or to the remoteproc `firmware`/`state` attributes, and no build of `tests/board/imx95_m7` for the run. The values last observed (2026-11-27, section 2 and the table above) still stand: `remoteproc1` (`imx-rproc`) `offline`, `firmware_class.path` empty. Nothing was changed, so no restore check was needed.
 
-To run it later: close check (c) (item 1 of section 7), or record a planner decision that accepts one `start` attempt on the offline core as the evidence. Then follow "Load procedure (Linux remoteproc)" in [tests/board/imx95_m7/README.md](../tests/board/imx95_m7/README.md).
+Since 2026-11-29 check (c) is closed as no-go on the shipped SM (S12 reading, above). To run it anyway, record a planner decision that accepts one `start` attempt on the offline core as a test of the inferred denial. Then follow "Load procedure (Linux remoteproc)" in [tests/board/imx95_m7/README.md](../tests/board/imx95_m7/README.md).
 
 ### m7-run2 outcome: remoteproc load skipped (2026-11-28)
 
-Not run; nothing was loaded. The item was gated on a "Gate verdict for m7-run2" section that the sm-config-read item was to add to [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md). That section does not exist at the integration tip this item started from. sm-config-read could not read the Toradex Verdin SM configuration (its section 3.3 lists the Toradex-shipped SM config and the BSP 7.8.0 SRCREVs as still unread), and its handoff says to treat the gate as no-go. Check (c) of section 8, evidence that the System Manager lets the Linux side start and stop `CPU_M7P`, therefore stays open, and no planner decision accepts a single `start` attempt as that evidence.
+Not run; nothing was loaded. The item was gated on a "Gate verdict for m7-run2" section that the sm-config-read item was to add to [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md). That section does not exist at the integration tip this item started from. sm-config-read could not read the Toradex Verdin SM configuration (its section 3.3 lists the Toradex-shipped SM config and the BSP 7.8.0 SRCREVs as still unread), and its handoff says to treat the gate as no-go. Check (c) of section 8 therefore stayed open on 2026-11-28. The later source read (S12, section 8) closes it as no-go.
 
 What was done on the board: one read-only ssh look, 2026-11-28 06:59 UTC (observed). No file was copied, and no sysfs attribute or other setting was written.
 
@@ -327,4 +345,4 @@ Post-run checks (observed in the same session; nothing was changed, so nothing h
 
 Board restore (observed): in the board sessions of 2026-11-27 (18:49 and 23:00 UTC) and 2026-11-28 (06:59 UTC) no `fw_setenv` or `saveenv` was run and no `mmcblk0boot*` device was written. Every session was read-only (the records are `docs/imx95-zephyr/observed-2026-11-27.txt`, `observed-2026-11-28.txt` and the paragraph above).
 
-To run it later: the same condition as in "M7 run (skipped 2026-11-28)" above applies. Either a re-run of sm-config-read records a go verdict from the Toradex SM config, or the planner records that one `start` attempt on the offline core is accepted as the evidence.
+The Toradex SM config has since been read (S12) and gives no go verdict, so the condition in "M7 run (skipped 2026-11-28)" above applies unchanged.
