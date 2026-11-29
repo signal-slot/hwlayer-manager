@@ -25,6 +25,7 @@ Each row is an observed record with its date.
 | [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md) | inferred, 2026-11-29 | Host-only analysis of why the KVM capture failed (HTTP 404) and the options left. |
 | [`observed/stm32mp257-crc-probe-2026-11-28.md`](observed/stm32mp257-crc-probe-2026-11-28.md) | observed 2026-11-28 | Read-only probe of the debugfs CRC files and the display kernel log. |
 | [`observed/stm32mp257-kvm-alt-capture-2026-11-29.md`](observed/stm32mp257-kvm-alt-capture-2026-11-29.md) | observed 2026-11-29 | Direct probe of the NanoKVM's own HTTP endpoints, without the MCP relay. |
+| [`observed/stm32mp257-state-2026-11-29-short.md`](observed/stm32mp257-state-2026-11-29-short.md) | observed 2026-11-29 | Passive display-state snapshot while Weston runs (read-only, no DRM master taken). |
 
 ## Read-from-source notes
 
@@ -72,6 +73,10 @@ Each row is an observed record with its date.
 | [`stm32mp257-errata-source.md`](stm32mp257-errata-source.md) | read from source 2026-11-29 | Public STM32MP25 errata entries touching the display path. |
 | [`stm32mp257-gpu-export-source.md`](stm32mp257-gpu-export-source.md) | read from source 2026-11-29 | GPU (GCNano) dma-buf export formats and modifiers. |
 | [`stm32mp257-kernel-config-source.md`](stm32mp257-kernel-config-source.md) | read from source 2026-11-29 | OpenSTLinux display-related kernel config. |
+| [`stm32mp257-dk-dt-display-source.md`](stm32mp257-dk-dt-display-source.md) | read from source 2026-11-30 | DK device tree display nodes: LTDC, DSI, ADV7535 and LVDS. |
+| [`stm32mp257-ltdc-debugfs-source.md`](stm32mp257-ltdc-debugfs-source.md) | read from source 2026-11-29 | LTDC debugfs files (CRC, registers, fps); the CRC files may be missing if a layer is RIF-secured. |
+| [`stm32mp257-ltdc-scale-check-source.md`](stm32mp257-ltdc-scale-check-source.md) | read from source 2026-11-29 | Scale-factor bounds in plane atomic_check (plane 34 baseline). |
+| [`stm32mp257-open-questions.md`](stm32mp257-open-questions.md) | inferred 2026-11-29 | Dated list of open questions built from merged docs; no new result. |
 | [`stm32mp257-nv12-producers-source.md`](stm32mp257-nv12-producers-source.md) | read from source 2026-11-28 | Which blocks produce NV12 for plane 42. |
 | [`stm32mp257-weston-plane-use-source.md`](stm32mp257-weston-plane-use-source.md) | read from source 2026-11-28 | Which LTDC planes ST's Weston would use. |
 | [`stm32mp257-m33-display-short.md`](stm32mp257-m33-display-short.md) | public sources 2026-11-29 | Whether the Cortex-M33 can drive an LTDC layer (desk read). |
@@ -143,6 +148,9 @@ Models typed in from the observed topology on the fake backend. They show what t
 | [`scripts/ltdc-picture-synthetic.py`](../scripts/ltdc-picture-synthetic.py) | Synthetic LTDC frames for offline picture tests; test `ltdc-picture-synthetic.test.sh`. |
 | [`scripts/stm32mp257-session-run-README.md`](../scripts/stm32mp257-session-run-README.md) | How `stm32mp257-session-run.sh` runs a session with Weston restore; tests `stm32mp257-session-run.test.sh`, `stm32mp257-session-run-sessionc.test.sh`. |
 | [`scripts/stm32mp257-state-snapshot-README.md`](../scripts/stm32mp257-state-snapshot-README.md) | Read-only display-state snapshot; test `stm32mp257-state-snapshot.test.sh`. |
+| [`scripts/picture-hook-stm32.test.sh`](../scripts/picture-hook-stm32.test.sh) | offline test: `picture-hook.sh` on STM32MP257-sized synthetic frames, a stand-in for the KVM capture. |
+| [`scripts/ltdc-picture-q1.test.sh`](../scripts/ltdc-picture-q1.test.sh) | offline test: the session C Q1 picture judges on synthetic frames. |
+| [`scripts/drm-crc-parse-ltdc.test.sh`](../scripts/drm-crc-parse-ltdc.test.sh) | offline test: `drm-crc-parse.py` on LTDC-shaped CRC captures. |
 | [`scripts/camera-check-stm32.test.sh`](../scripts/camera-check-stm32.test.sh) | `camera-check.py` on STM32MP257-sized synthetic frames. |
 | [`scripts/check-trace-log-stm32-short.test.sh`](../scripts/check-trace-log-stm32-short.test.sh) | `check-trace-log.sh` on a fixture shaped like the A1-A6 `--trace` output. |
 | [`scripts/check-doc-links-stm32.test.sh`](../scripts/check-doc-links-stm32.test.sh) | `check-doc-links.sh` on STM32MP257-shaped docs. |
