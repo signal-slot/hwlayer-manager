@@ -85,7 +85,7 @@ pub fn missed_vblanks(interval_us: u64, period_us: u64) -> u64 {
     if period_us == 0 {
         return 0;
     }
-    ((interval_us + period_us / 2) / period_us).saturating_sub(1)
+    (interval_us.saturating_add(period_us / 2) / period_us).saturating_sub(1)
 }
 
 /// CPU times of a process, in clock ticks, from `/proc/<pid>/stat`.
@@ -128,7 +128,7 @@ impl Usage {
         let times = std::fs::read_to_string("/proc/self/stat")
             .ok()
             .and_then(|s| parse_stat_times(&s));
-        let to_us = |t: u64| (ticks > 0).then(|| t * 1_000_000 / ticks);
+        let to_us = |t: u64| (ticks > 0).then(|| t.saturating_mul(1_000_000) / ticks);
         Self {
             at: Instant::now(),
             user_us: times.and_then(|(u, _)| to_us(u)),
@@ -140,8 +140,14 @@ impl Usage {
     pub fn fields_since(&self, record: Record) -> Record {
         let now = Usage::now();
         let wall_us = micros(now.at - self.at);
-        let user = now.user_us.zip(self.user_us).map(|(b, a)| b - a);
-        let system = now.system_us.zip(self.system_us).map(|(b, a)| b - a);
+        let user = now
+            .user_us
+            .zip(self.user_us)
+            .map(|(b, a)| b.saturating_sub(a));
+        let system = now
+            .system_us
+            .zip(self.system_us)
+            .map(|(b, a)| b.saturating_sub(a));
         let cpu_pct = user
             .zip(system)
             .filter(|_| wall_us > 0)
@@ -237,5 +243,90 @@ mod tests {
         assert_eq!(parse_status_kib(status, "VmSwap"), None);
         // A key that is a prefix of another is not confused with it.
         assert_eq!(parse_status_kib(status, "Vm"), None);
+    }
+
+    #[test]
+    fn zero_samples_print_count_only() {
+        assert_eq!(summarize(&[]), None);
+        let r = summary_fields(Record::new("latency"), "commit", &[]);
+        assert_eq!(r.to_string(), "latency commit_count=0");
+    }
+
+    #[test]
+    fn one_sample() {
+        let s = summarize(&[42]).unwrap();
+        assert_eq!(
+            s,
+            Summary {
+                count: 1,
+                min: 42,
+                median: 42,
+                p99: 42,
+                max: 42,
+                mean: 42,
+            }
+        );
+        assert_eq!(
+            s.fields(Record::new("l"), "c").to_string(),
+            "l c_count=1 c_min_us=42 c_median_us=42 c_p99_us=42 c_max_us=42 c_mean_us=42"
+        );
+    }
+
+    #[test]
+    fn huge_counts_do_not_overflow() {
+        let s = summarize(&[u64::MAX; 5]).unwrap();
+        assert_eq!((s.min, s.mean, s.max), (u64::MAX, u64::MAX, u64::MAX));
+        let s = summarize(&[u64::MAX, u64::MAX - 1, 0]).unwrap();
+        assert_eq!(s.mean, ((2 * u128::from(u64::MAX) - 1) / 3) as u64);
+        assert_eq!((s.min, s.max), (0, u64::MAX));
+        let big = vec![u64::MAX / 2; 1000];
+        assert_eq!(summarize(&big).unwrap().mean, u64::MAX / 2);
+        assert_eq!(percentile(&[1, 2, 3], u32::MAX), Some(3));
+    }
+
+    #[test]
+    fn huge_intervals_do_not_overflow() {
+        assert_eq!(missed_vblanks(u64::MAX, 16_666), u64::MAX / 16_666 - 1);
+        assert_eq!(missed_vblanks(u64::MAX, u64::MAX), 0);
+        assert_eq!(missed_vblanks(0, 16_666), 0);
+        assert_eq!(
+            period_us(u32::MAX),
+            Some(1_000_000_000 / u64::from(u32::MAX))
+        );
+        assert_eq!(micros(Duration::MAX), u64::MAX);
+        assert_eq!(micros(Duration::from_micros(7)), 7);
+    }
+
+    #[test]
+    fn duplicate_and_unordered_samples() {
+        let a = summarize(&[5, 5, 5, 5]).unwrap();
+        assert_eq!((a.min, a.median, a.p99, a.max, a.mean), (5, 5, 5, 5, 5));
+        let up = summarize(&[1, 2, 3, 4, 100]).unwrap();
+        assert_eq!(up, summarize(&[100, 4, 3, 2, 1]).unwrap());
+        assert_eq!(up, summarize(&[3, 100, 1, 4, 2]).unwrap());
+    }
+
+    #[test]
+    fn input_is_not_modified() {
+        let samples = [3, 1, 2];
+        let _ = summarize(&samples);
+        assert_eq!(samples, [3, 1, 2]);
+    }
+
+    #[test]
+    fn summary_text_follows_other_fields() {
+        let r = Record::new("run").field("frames", 0);
+        let r = summary_fields(r, "latch", &[]);
+        assert_eq!(r.to_string(), "run frames=0 latch_count=0");
+    }
+
+    #[test]
+    fn stat_edge_cases() {
+        assert_eq!(parse_stat_times(""), None);
+        assert_eq!(parse_stat_times("1 (x)"), None);
+        assert_eq!(parse_stat_times("1 (x) S 1 1 1 0 -1 0 0 0 0 0 abc 5"), None);
+        assert_eq!(parse_status_kib("VmRSS:\t12 MB\n", "VmRSS"), None);
+        assert_eq!(parse_status_kib("VmRSS:\t12\n", "VmRSS"), None);
+        assert_eq!(parse_status_kib("", "VmRSS"), None);
     }
 }
