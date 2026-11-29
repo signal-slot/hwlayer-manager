@@ -31,7 +31,7 @@ mk() {
         echo "RESULT PASS"
         echo "![s1](photos/s1.jpg) [extra](extra.md#a) [web](https://example.invalid/x)"
         echo "## Restore"
-        echo "Torizon was brought back and confirmed up over ssh."
+        echo "2026-11-29: Torizon was brought back and confirmed up over ssh."
     } >"$d/docs/m3-am62p-report.md"
     echo "# observed" >"$d/docs/observed/am62p.md"
     echo "AM62P observed (2026-11-28)" >"$d/docs/am62p-imx95-matrix.md"
@@ -94,6 +94,48 @@ bad c5-no-trace-ref C5 sh -c 'echo none >docs/sow-traceability.md'
 bad c6-secrets C6 sh -c 'echo "exit 1" >scripts/check-no-board-secrets.sh'
 bad c6-farm-ids C6 sh -c 'echo "exit 1" >scripts/check-no-farm-ids.sh'
 bad c6-doc-links C6 sh -c 'echo "exit 1" >scripts/check-doc-links.sh'
+
+# c3 section shapes: replace the report's restore section with stdin
+c3() { # NAME WANT_EXIT PATTERN...
+    rm -rf "$v"
+    cp -R "$good" "$v"
+    sed -i '/^## Restore/,$d' "$v/docs/m3-am62p-report.md"
+    cat >>"$v/docs/m3-am62p-report.md"
+    n=$1
+    w=$2
+    shift 2
+    expect "$n" "$v" "$w" "$@"
+}
+c3 c3-flat 0 '^C3 PASS' <<'EOF'
+## Restore and Torizon confirmation
+Torizon restored on 2026-11-29, confirmed over ssh.
+## Next
+EOF
+c3 c3-subheadings 0 '^C3 PASS' <<'EOF'
+## Restore and Torizon confirmation
+### Reboot
+Verdin AM62P rebooted into Torizon on 2026-11-29.
+#### Detail
+more
+### Confirmation
+Checked over ssh.
+## Next
+unrelated
+EOF
+c3 c3-no-date 1 '^C3 FAIL.*date' <<'EOF'
+## Restore and Torizon confirmation
+### Confirmation
+Torizon is up, confirmed over ssh.
+## Next
+2026-11-29 ssh (outside the section)
+EOF
+c3 c3-no-ssh-subheadings 1 '^C3 FAIL.*ssh' <<'EOF'
+## Restore and Torizon confirmation
+### Confirmation
+Torizon is up on 2026-11-29, seen on the serial console.
+## Next
+ssh (outside the section)
+EOF
 
 # empty tree: every criterion except C1 (SKIP) fails; usage errors exit 2
 mkdir "$work/empty"
