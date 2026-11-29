@@ -23,14 +23,14 @@ Each pattern is replaced by a fixed placeholder. The rules run in this order
 | 4 | A line that starts with `hostname`, `nodename`, `host name`, `Hostname` or `Static hostname`, then `:` or `=`: the value | `<host>` |
 | 5 | `user@host` where host starts with a letter and is followed by `:`, `~`, `#`, `$`, a blank or the line end: the host part (the user stays) | `<host>` |
 | 6 | `/dev/tty` followed by letters, digits or `_` | `<tty>` |
-| 7 | `/dev/serial/by-id/` followed by the rest of the path | `<tty>` |
+| 7 | the by-id directory of the serial devices under `/dev`, with the rest of the path | `<tty>` |
 | 8 | MAC address, six hex pairs joined by `:` or `-` | `<mac>` |
 | 9 | Full IPv6 (eight groups) and compressed IPv6 containing `::` | `<ip6>` |
 | 10 | IPv4, four dotted groups of 1 to 3 digits | `<ip>` |
 
 MAC and IPv4 rules run twice, so two matches that are one character apart
 are both replaced. The keyword rules (1 to 4) are case sensitive as listed.
-IPv4 octets are not range checked, so a dotted version such as `1.2.3.4` is
+IPv4 octets are not range checked, so a dotted four-number version string is
 also replaced.
 
 ## Lines passed through unchanged
@@ -54,7 +54,7 @@ rules above, not checked on a board):
 - serial numbers not introduced by the keywords of rules 1 and 2, for
   example a bare value after another label
 - tty names written without the `/dev/` prefix, and by-path or by-id links
-  outside `/dev/serial/by-id/`
+  outside that by-id directory
 - MACs written in other forms (for example without separators)
 - URLs, domain names and anything else not listed in the table
 
