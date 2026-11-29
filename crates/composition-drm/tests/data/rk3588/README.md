@@ -208,3 +208,9 @@ has a `#` header (date, kernel, what was read, scrub note).
 | `debugfs-2026-11-28-dmesg.txt` | `uname -r` and the dmesg lines matching vop2, rockchip-drm, `[drm]` |
 | `source-2026-11-28.md` | not a board run: copy of the former observed-notes file `rk3588-source.md` (read from source 2026-11-28) |
 | `topology-2026-11-28.md` | copy of the former observed-notes file `rk3588-topology.md`: topology session on the NanoPC-T6 observed 2026-11-28, no frame submitted |
+
+## Further session files (observed 2026-11-28)
+
+| File | Content |
+| --- | --- |
+| `zpos-probe-2026-11-28.txt` | `zpos_probe` run on the NanoPC-T6: ZPOS cases (distinct and equal zpos on planes 33 and 45) and their results |

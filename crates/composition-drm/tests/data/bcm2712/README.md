@@ -219,3 +219,9 @@ header.
 | `debugfs-2026-11-28-hvs_dlists.txt` | `hvs_dlists` |
 | `debugfs-2026-11-28-hvs_regs.txt` | `hvs_regs` |
 | `debugfs-2026-11-28-hvs_lbm_upm.txt` | LBM Handles and UPM Handles lists (the header does not name the debugfs files) |
+
+## Further session files (observed 2026-11-28)
+
+| File | Content |
+| --- | --- |
+| `scale-session-2026-11-28.txt` | `scale_probe` RESULT lines of the BCM2712 scale session (TEST_ONLY, XR24; destination 960x540 and 1920x1080 runs) |
