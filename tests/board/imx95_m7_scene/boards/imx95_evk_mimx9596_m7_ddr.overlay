@@ -38,9 +38,15 @@
 		vfront-porch = <7>;
 		vback-porch = <7>;
 		vsync-len = <9>;
-		hsync-active = <0>;
-		vsync-active = <0>;
-		de-active = <1>;
-		pixelclk-active = <0>;
+		/*
+		 * Panel: HS/VS active low, DE active high, pixelclk-active 1.
+		 * The v4.5.0 DPU driver inverts hsync/vsync/de against the
+		 * binding, so these are the inverse values. See
+		 * docs/imx95-m7-panel-timing.md (G1). Not measured on hardware.
+		 */
+		hsync-active = <1>;
+		vsync-active = <1>;
+		de-active = <0>;
+		pixelclk-active = <1>;
 	};
 };
