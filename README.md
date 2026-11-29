@@ -196,6 +196,13 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/imx95-m7-dpu-formats.md`](docs/imx95-m7-dpu-formats.md): Zephyr DPU driver formats and layer limits against the engine planner model.
 - [`docs/imx95-m7-fb-cache.md`](docs/imx95-m7-fb-cache.md): cache maintenance and memory attributes for a DPU framebuffer on the M7.
 - [`docs/imx95-m7-trace-mapping.md`](docs/imx95-m7-trace-mapping.md): mapping M7 DPU events onto the trace format (M2-07).
+- [`docs/imx95-m7-bringup-dpu.md`](docs/imx95-m7-bringup-dpu.md): ordered DPU enable sequence for an M7 driver (source study).
+- [`docs/imx95-m7-bringup-ldb.md`](docs/imx95-m7-bringup-ldb.md): ordered power, clock, display-CSR and LDB enable sequence before the DPU (source study).
+- [`docs/imx95-dpu-stream-split.md`](docs/imx95-dpu-stream-split.md): whether the DPU's two display streams can be split between Linux and the M7.
+- [`docs/imx95-m2-risks.md`](docs/imx95-m2-risks.md): M2 risk register for the i.MX95 M7 display work.
+- [`docs/imx95-m2-test-cases.md`](docs/imx95-m2-test-cases.md): M2 board test-case table for the i.MX95 M7.
+- [`docs/imx95-m7-dsi-route.md`](docs/imx95-m7-dsi-route.md): MIPI DSI as an alternative M7 display route (source study).
+- [`docs/imx95-linux-display-loss.md`](docs/imx95-linux-display-loss.md): what Linux imx-drm and Weston do if the display is taken away (source study).
 
 #### AM62P
 
