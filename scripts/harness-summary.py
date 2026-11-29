@@ -32,7 +32,7 @@ RESULT_SUMMARY_KINDS = ("move_result", "rotate_result")
 SINGLE_RESULT_KINDS = ("move_result", "rotate_result", "combos_result",
                        "revoke_result", "before_revoke", "lease", "lease_check")
 
-VERDICT_RE = re.compile(r"^VERDICT\s+(\S+)\s+(PASS|FAIL)\b\s*(.*)$")
+VERDICT_RE = re.compile(r"^VERDICT\s+(\S+)\s+(PASS|FAIL|BLOCKED)\b\s*(.*)$")
 
 
 class SummaryError(Exception):
@@ -108,7 +108,7 @@ def parse_fields(tokens):
 def parse_line(line):
     """One record line into `(kind, fields)`, or None for blank/comment lines.
 
-    `VERDICT <scenario> PASS|FAIL <reason>` becomes kind `verdict`. Lines
+    `VERDICT <scenario> PASS|FAIL|BLOCKED <reason>` becomes kind `verdict`. Lines
     starting with `#` are comments (used by the synthetic test data; the
     harness itself never writes one)."""
     stripped = line.strip()
@@ -120,6 +120,7 @@ def parse_line(line):
         if match:
             return ("verdict", {"scenario": match.group(1),
                                 "pass": match.group(2) == "PASS",
+                                "blocked": match.group(2) == "BLOCKED",
                                 "reason": match.group(3).strip()})
         return ("verdict", {"scenario": tokens[1] if len(tokens) > 1 else NOT_MEASURED,
                             "pass": False, "reason": stripped})
@@ -322,8 +323,15 @@ def run_verdict(run):
         return None
     passed = sum(1 for v in run["verdicts"] if v["pass"])
     reasons = [v for v in run["verdicts"] if not v["pass"]]
+    failed = [v for v in reasons if not v.get("blocked")]
+    if passed == len(run["verdicts"]):
+        result = "PASS"
+    elif failed:
+        result = "FAIL"
+    else:
+        result = "BLOCKED"
     return {
-        "result": "PASS" if passed == len(run["verdicts"]) else "FAIL",
+        "result": result,
         "reasons": [v["reason"] for v in reasons],
     }
 
@@ -341,7 +349,7 @@ def run_errors(run):
     verdict = run_verdict(run)
     if verdict:
         for reason in verdict["reasons"]:
-            errors.append("FAIL %s: %s" % (run["scenario"], reason))
+            errors.append("%s %s: %s" % (verdict["result"], run["scenario"], reason))
     combos = run["results"].get("combos_result")
     if combos and (as_int(combos.get("errors"), 0) or 0) > 0:
         errors.append("combos: %s TEST_ONLY error(s)" % combos.get("errors"))
@@ -474,9 +482,17 @@ def group_of(runs):
     verdicts = [run_verdict(r) for r in runs]
     known = [v for v in verdicts if v]
     if known:
-        group["verdict"] = "PASS" if all(v["result"] == "PASS" for v in known) else "FAIL"
-        group["runs_passed"] = sum(1 for v in known if v["result"] == "PASS")
-        group["runs_failed"] = sum(1 for v in known if v["result"] == "FAIL")
+        results = [v["result"] for v in known]
+        if "FAIL" in results:
+            group["verdict"] = "FAIL"
+        elif "BLOCKED" in results:
+            group["verdict"] = "BLOCKED"
+        else:
+            group["verdict"] = "PASS"
+        group["runs_passed"] = results.count("PASS")
+        group["runs_failed"] = results.count("FAIL")
+        if results.count("BLOCKED"):
+            group["runs_blocked"] = results.count("BLOCKED")
         if len(known) < len(runs):
             group["runs_without_verdict"] = len(runs) - len(known)
     else:
