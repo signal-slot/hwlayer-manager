@@ -260,3 +260,11 @@ only) and no scaling or rotation, so the planner refuses `plane-alpha-50`
 of `zorder-alpha`, and the alpha, coverage, scaling and rotation combos:
 `zorder-alpha` fails there, which is a property of vkms, not of the
 harness. A vkms run says nothing about any hardware.
+
+## fence-caps
+
+`drm-harness fence-caps [--device <PATH>]` prints `plane <id>: IN_FENCE_FD
+yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for every plane and CRTC. It
+reads only and needs no DRM master. Host-tested on the recorded probes of
+`crates/composition-drm/tests/data`; not measured on hardware. Presence of
+a property does not say the driver honours a fence.
