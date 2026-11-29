@@ -69,9 +69,9 @@ impl ModeKey {
 /// refresh once, in the connector's order (the kernel lists the preferred
 /// mode first, then by size). Empty when the sink offers only `current`.
 pub fn candidates(current: ModeKey, modes: &[ModeKey]) -> Vec<usize> {
-    let differs = |m: &ModeKey| {
-        (m.width, m.height, m.vrefresh) != (current.width, current.height, current.vrefresh)
-    };
+    // `current` may itself be interlaced: a progressive mode of the same
+    // size and refresh is then a different mode.
+    let differs = |m: &ModeKey| *m != current;
     let mut chosen: Vec<usize> = Vec::new();
     for (index, mode) in modes.iter().enumerate() {
         if mode.interlaced || !differs(mode) {
@@ -428,6 +428,65 @@ mod tests {
             .contains("only one mode"));
         assert!(candidates(current, &[]).is_empty());
         assert!(blocked_reason(current, &[]).is_some());
+    }
+
+    #[test]
+    fn refresh_only_difference_is_chosen() {
+        let current = key(1920, 1080, 60);
+        let modes = [key(1920, 1080, 60), key(1920, 1080, 59)];
+        assert_eq!(candidates(current, &modes), vec![1]);
+    }
+
+    #[test]
+    fn preferred_first_or_last() {
+        let current = key(1920, 1080, 60);
+        let first = [key(1920, 1080, 60), key(1280, 720, 60), key(800, 600, 60)];
+        let last = [key(800, 600, 60), key(1280, 720, 60), key(1920, 1080, 60)];
+        assert_eq!(candidates(current, &first), vec![1, 2]);
+        assert_eq!(candidates(current, &last), vec![0, 1]);
+    }
+
+    #[test]
+    fn odd_sizes_are_kept() {
+        let modes = [key(1366, 768, 60), key(1, 1, 1), key(0, 0, 0)];
+        assert_eq!(candidates(key(1366, 768, 60), &modes), vec![1, 2]);
+    }
+
+    #[test]
+    fn interlaced_current_allows_same_size_progressive() {
+        let mut current = key(1920, 1080, 60);
+        current.interlaced = true;
+        let modes = [current, key(1920, 1080, 60)];
+        assert_eq!(candidates(current, &modes), vec![1]);
+        assert_eq!(blocked_reason(current, &modes), None);
+    }
+
+    #[test]
+    fn twenty_modes() {
+        let current = key(1920, 1080, 60);
+        let mut modes = vec![current];
+        for i in 0..19u32 {
+            // Some duplicates and some interlaced among them.
+            let mut m = key(1920 - 64 * (i as u16 / 2), 1080, 60);
+            m.interlaced = i % 5 == 4;
+            modes.push(m);
+        }
+        assert_eq!(modes.len(), 20);
+        let chosen = candidates(current, &modes);
+        assert!(!chosen.is_empty() && chosen.len() < 19);
+        assert!(chosen.windows(2).all(|w| w[0] < w[1]));
+        for &c in &chosen {
+            assert!(!modes[c].interlaced && modes[c] != current);
+        }
+        for (n, &c) in chosen.iter().enumerate() {
+            assert!(chosen[..n].iter().all(|&d| modes[d] != modes[c]));
+        }
+        assert_eq!(blocked_reason(current, &modes), None);
+        // All 20 the same as current: blocked, and the reason counts 20.
+        let same = vec![current; 20];
+        assert!(blocked_reason(current, &same)
+            .unwrap()
+            .contains("20 listed"));
     }
 
     #[test]
