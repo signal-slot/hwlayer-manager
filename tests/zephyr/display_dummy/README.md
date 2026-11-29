@@ -36,6 +36,8 @@ Observed 2026-11-29: on integration tip `f16fb63` this app built and passed unde
 
 Why the nightly is needed: not established. Nothing in this app's `CMakeLists.txt`, `prj.conf` or the repository (no `rust-toolchain` file, no `build-std`, no `#![feature]` in `composition-ffi-staticlib`, no script that sets the toolchain; `scripts/prepare-zephyr.sh` does not install Rust) asks for it, so this is what the passing run used, not a requirement read from source. Use it as the known-good toolchain.
 
+Checked 2026-11-29 without finding a reason (read from source; still undecided): `CMakeLists.txt` runs plain `cargo build --release --locked -p composition-ffi-staticlib --no-default-features --features panic-handler --target thumbv7m-none-eabi` with no `-Z` flag and no `+toolchain`; there is no `rust-toolchain` file or `.cargo/config`; `crates/composition-ffi-staticlib/src/lib.rs` and `crates/composition-ffi/src/lib.rs` use only `#![no_std]` and `#[panic_handler]`, no `#![feature]`; the workspace `rust-version` is 1.83; and Zephyr v4.5.0's `cmake/` and top-level `CMakeLists.txt` contain no `cargo`, `rustc` or `RUSTUP` reference (Rust support is not part of that tree). The only observed difference between the failing and passing runs is the toolchain and rustup home together, so a missing `thumbv7m-none-eabi` target in the default toolchain would explain the failure as well as a nightly requirement. A cargo build of the same command on a stable toolchain was not run for this check, so that distinction is open.
+
 Install it in the rustup home and add the target to it:
 
 ```sh
