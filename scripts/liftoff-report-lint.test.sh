@@ -3,7 +3,7 @@
 # scripts/testdata/liftoff-report-lint/ and checks exit codes and messages.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-run=$here/liftoff-report-lint.sh
+script=$here/liftoff-report-lint.sh
 data=$here/testdata/liftoff-report-lint
 fail=0
 ok() { echo "ok   $*"; }
@@ -11,29 +11,30 @@ bad() { echo "FAIL $*"; fail=1; }
 has() { if grep -q -e "$2" <<<"$1"; then ok "$3"; else bad "$3"; fi; }
 hasnt() { if grep -q -e "$2" <<<"$1"; then bad "$3"; else ok "$3"; fi; }
 expect_rc() { if [ "$1" -eq "$2" ]; then ok "$3"; else bad "$3 (exit $1)"; fi; }
+run() { bash "$script" "$@"; }
 
-if bash -n "$run"; then ok "bash -n"; else bad "bash -n"; fi
+if bash -n "$script"; then ok "bash -n"; else bad "bash -n"; fi
 
-out=$("$run" "$data/pass.md" 2>&1); rc=$?
+out=$(run "$data/pass.md" 2>&1); rc=$?
 expect_rc $rc 0 "pass.md exit 0"
 if [ -z "$out" ]; then ok "pass.md silent"; else bad "pass.md output: $out"; fi
 
-out=$("$run" "$data/fail-undated.md" 2>&1); rc=$?
+out=$(run "$data/fail-undated.md" 2>&1); rc=$?
 expect_rc $rc 1 "undated exit 1"
 has "$out" "fail-undated.md:7: timing without a date" "undated table row reported"
 has "$out" "fail-undated.md:9: timing without a date" "undated sentence reported"
 
-out=$("$run" "$data/fail-private.md" 2>&1); rc=$?
+out=$(run "$data/fail-private.md" 2>&1); rc=$?
 expect_rc $rc 1 "private exit 1"
 has "$out" "fail-private.md:3: private data" "line 3 reported"
 has "$out" "fail-private.md:4: private data" "line 4 reported"
 
-out=$("$run" "$data/pass.md" "$data/fail-private.md" 2>&1); rc=$?
+out=$(run "$data/pass.md" "$data/fail-private.md" 2>&1); rc=$?
 expect_rc $rc 1 "mixed exit 1"
 hasnt "$out" "pass.md:" "clean file not named"
 
-"$run" >/dev/null 2>&1; expect_rc $? 2 "no args exit 2"
-"$run" "$data/missing.md" >/dev/null 2>&1; expect_rc $? 2 "missing file exit 2"
+run >/dev/null 2>&1; expect_rc $? 2 "no args exit 2"
+run "$data/missing.md" >/dev/null 2>&1; expect_rc $? 2 "missing file exit 2"
 
 if [ $fail -eq 0 ]; then echo "all ok"; else echo "FAILED"; fi
 exit $fail
