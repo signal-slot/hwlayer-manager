@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Options of the i.MX95 LDB/LVDS driver skeleton.
+
+config IMX95_LDB
+	bool "i.MX95 LDB / LVDS display bridge (skeleton, not run on hardware)"
+	default y
+	depends on DT_HAS_NXP_IMX95_LDB_ENABLED
+	help
+	  Driver skeleton for the LVDS display bridge (LDB) of the i.MX95,
+	  for Zephyr on the Cortex-M7. It computes the register words of the
+	  LVDS route from devicetree (see include/imx95_ldb.h). Nothing in it
+	  has been run on hardware.
+
+if IMX95_LDB
+
+config IMX95_LDB_HW_ACCESS
+	bool "Compile the register-writing path"
+	select CLOCK_CONTROL
+	help
+	  Off: imx95_ldb_prepare(), imx95_ldb_enable() and imx95_ldb_disable()
+	  return -ENOTSUP, and the driver contains no register access and no
+	  SCMI call. Only the plan (the computed words) is available.
+
+	  On: the three calls write the LVDS CSR and the display-mix CSR and
+	  use the SCMI clocks of the node. Even then the driver writes nothing
+	  at init; only an explicit call does. This path is compiled only. It
+	  was never run. On a board where Linux owns the display it would
+	  fight Linux for the same registers.
+
+config IMX95_LDB_INIT_PRIORITY
+	int "Init priority"
+	default 80
+	help
+	  POST_KERNEL priority of the device. The init function touches no
+	  hardware, so the value matters only for ordering against a caller.
+
+module = IMX95_LDB
+module-str = imx95_ldb
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # IMX95_LDB

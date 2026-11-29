@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  NXP i.MX95 LVDS display bridge (LDB) with its LVDS PHY, pixel link and the
+  display-mix clock selection, as one node.
+
+  Linux describes this route as several nodes (fsl,imx95-ldb under the
+  fsl,imx95-dispmix-lvds-csr syscon, fsl,imx95-lvds0-phy, the pixel link under
+  the fsl,imx95-dispmix-csr syscon). Zephyr has no syscon/regmap parent
+  pattern, and all the registers are a few words in two blocks, so this
+  binding takes the two blocks as two reg entries.
+
+  The node points back at the display controller with nxp,dc, the way
+  nxp,mipi-dsi-dwc does. Panel timings and sync polarity are read from the
+  display-timings child of that node (hsync-active / vsync-active 0 means
+  active low).
+
+  Exactly one channel child may be enabled: dual-link (split) mode is not
+  supported.
+
+  This binding is out of tree and was never used on hardware.
+
+compatible: "nxp,imx95-ldb"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+    description: |
+      Two register blocks: the LVDS CSR (PHY clock control, LDB control and
+      the two PHY control words) and the display-mix CSR (display engine
+      clock selection, pixel interleaver control, pixel link control).
+
+  reg-names:
+    required: true
+    description: |
+      Must be "lvds", "dispmix". (No hyphen: Zephyr v4.5.0 puts a reg name
+      into a C macro name unchanged.)
+
+  nxp,dc:
+    type: phandle
+    required: true
+    description: |
+      The display controller (socionext,dpu) whose stream feeds the LDB. It
+      must have a display-timings child.
+
+  clocks:
+    description: |
+      SCMI clocks, named by clock-names. Used only when
+      CONFIG_IMX95_LDB_HW_ACCESS is set.
+
+  clock-names:
+    description: |
+      "apb" (bus clock of the two CSR blocks) and "ldbpll" (the LDB PLL
+      output, which must run at 7 times the pixel clock for a single link).
+
+  nxp,dpu-stream:
+    type: int
+    default: 0
+    enum:
+      - 0
+      - 1
+    description: |
+      Display stream of the DPU that feeds the LDB. It selects the pixel
+      link stream and the display engine clock selector. Linux routes
+      stream 0 to LDB channel 0. Whether stream 1 is a valid source for an
+      LVDS panel driven from the M7 is an open question of the design note.
+
+child-binding:
+  description: One LDB channel with its LVDS PHY.
+
+  properties:
+    reg:
+      type: int
+      required: true
+      enum:
+        - 0
+        - 1
+      description: |
+        Channel number. Channel 0 takes LDB input DI0 and PHY 0; channel 1
+        takes DI1 and PHY 1 (the single-link assignment of the Linux driver).
+
+    data-mapping:
+      type: string
+      required: true
+      enum:
+        - "spwg"
+        - "jeida"
+      description: |
+        LVDS bit mapping. "spwg" is what Linux panel nodes call vesa-24 (or
+        the 18-bit SPWG mapping with data-width 18). "jeida" needs
+        data-width 24.
+
+    data-width:
+      type: int
+      required: true
+      enum:
+        - 18
+        - 24
+      description: Bits per pixel on the LVDS link.
+
+    nxp,phy-cc-adj:
+      type: int
+      default: 2
+      description: PHY CC_ADJ field (3 bits). The default is the Linux value.
+
+    nxp,phy-pre-emph-adj:
+      type: int
+      default: 3
+      description: |
+        PHY PRE_EMPH_ADJ field (3 bits). The default is the Linux value.
+
+    nxp,phy-ch-en-bit:
+      type: int
+      enum:
+        - 0
+        - 1
+      description: |
+        Bit number of the channel-enable bit in this channel's PHY control
+        word. There is no default on purpose: Linux uses BIT(id) with an id
+        taken from a PHY child node, and the source read so far does not
+        show which id the i.MX95 uses (bit 1 would be the DISABLE_LVDS bit).
+        Without this property the driver computes the plan, but
+        imx95_ldb_enable() refuses to run.
