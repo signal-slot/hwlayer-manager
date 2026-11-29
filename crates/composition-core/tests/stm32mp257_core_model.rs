@@ -1,21 +1,25 @@
 //! A modelled STM32MP257 LTDC (three planes) through composition-core's
-//! planner. INFERRED, not observed.
+//! planner. modelled/inferred, not observed.
 //!
-//! The plane list, the scaling limits and the blend mode are typed in from
-//! the `Stm32Ltdc` claims of `crates/composition-drm/src/profile.rs` (read
-//! from source; that crate is not a dependency here):
+//! The plane list follows `docs/observed/stm32mp257-topology.md` (planes 34,
+//! 42 and 49: one primary and two overlays, no cursor plane). The ST driver
+//! creates no cursor plane at all and initialises the CRTC with a NULL
+//! cursor (`docs/stm32mp257-ltdc-cursor-source.md`, read from source). The
+//! blend, scaling and zpos claims are typed in from the `Stm32Ltdc` profile
+//! of `crates/composition-drm/src/profile.rs` (read from source; that crate
+//! is not a dependency here):
 //!
-//! - every non-cursor plane claims straight alpha (`Coverage`) only;
-//! - the primary and the first overlay claim scaling, `max_upscale` of
-//!   1080x and `max_downscale` of 1x (so no reduction); later overlays and
-//!   the cursor do not scale.
+//! - every plane claims straight alpha (`Coverage`) only;
+//! - the primary (34) and the first overlay (42) claim scaling,
+//!   `max_upscale` of 1080x and `max_downscale` of 1x (so no reduction); the
+//!   second overlay (49) does not scale;
+//! - zpos is a range 0..=2 on all three planes;
+//! - formats: 34 and 49 are RGB only, 42 adds NV12 (the only YUV 4:2:0
+//!   plane); only `Transform::Normal` is claimed, as the profile does.
 //!
-//! The cursor plane is an assumption of this model: one ARGB8888-only plane
-//! with a 64x64 source limit and no scaling, plane alpha or transform. Plane
-//! ids, formats (NV12 on the first overlay only) and the zpos range follow
-//! `docs/observed/stm32mp257-topology.md` loosely. Nothing here was measured
-//! on a board; only composition-core's public API is used, and, as a
-//! `tests/` file, it is host-only and does not affect the thumbv7em build.
+//! Nothing here was measured on a board; only composition-core's public API
+//! is used, and, as a `tests/` file, it is host-only and does not affect the
+//! thumbv7em build.
 
 #![forbid(unsafe_code)]
 
@@ -31,7 +35,7 @@ const H: u32 = 1080;
 const OUT: OutputId = OutputId(0);
 const P_PRIMARY: PlaneId = PlaneId(34);
 const P_OVERLAY: PlaneId = PlaneId(42);
-const P_CURSOR: PlaneId = PlaneId(51);
+const P_OVERLAY2: PlaneId = PlaneId(49);
 
 struct Buffers(Vec<(BufferId, BufferInfo)>);
 
@@ -90,11 +94,10 @@ fn model() -> Capabilities {
         &[rgb[0], rgb[1], PixelFormat::NV12],
     );
     overlay.scaling = scale;
-    let mut cursor = plane(P_CURSOR, PlaneKind::Cursor, &[PixelFormat::ARGB8888]);
-    cursor.max_source = Some(Size::new(64, 64));
-    cursor.zpos = Zpos::Fixed(2);
-    cursor.blend_modes = BlendMode::Premultiplied.mask();
-    for p in [primary, overlay, cursor] {
+    // The second overlay: RGB only, no scaling (the profile gives scaling to
+    // the first overlay only).
+    let overlay2 = plane(P_OVERLAY2, PlaneKind::Overlay, &rgb);
+    for p in [primary, overlay, overlay2] {
         caps.planes.push(p).unwrap();
     }
     caps
@@ -104,7 +107,7 @@ fn buffers() -> Buffers {
     Buffers(vec![
         buf(1, W, H, PixelFormat::XRGB8888),
         buf(2, 384, 540, PixelFormat::XRGB8888),
-        buf(3, 64, 64, PixelFormat::ARGB8888),
+        buf(3, 64, 64, PixelFormat::XRGB8888),
         buf(4, 200, 100, PixelFormat::XRGB8888),
         buf(5, 640, 360, PixelFormat::NV12),
         buf(6, 800, 600, PixelFormat::XRGB8888),
@@ -124,15 +127,13 @@ fn window() -> Layer {
     )
 }
 
-fn pointer() -> Layer {
-    let mut l = Layer::new(
+fn third() -> Layer {
+    Layer::new(
         BufferId(3),
         Rect::new(0, 0, 64, 64),
         Rect::new(500, 500, 64, 64),
         2,
-    );
-    l.blend = BlendMode::Premultiplied;
-    l
+    )
 }
 
 fn small(z: i32) -> Layer {
@@ -186,23 +187,51 @@ fn two_layers_use_primary_and_overlay() {
 
 #[test]
 fn three_layers_fill_all_three_planes() {
-    let p = run(&[background(), window(), pointer()]).unwrap();
+    let p = run(&[background(), window(), third()]).unwrap();
     assert_eq!(p.assignments().len(), 3);
     assert_eq!(plane_of(&p, 0), P_PRIMARY);
     assert_eq!(plane_of(&p, 1), P_OVERLAY);
-    assert_eq!(plane_of(&p, 2), P_CURSOR);
+    assert_eq!(plane_of(&p, 2), P_OVERLAY2);
 }
 
 #[test]
 fn four_layers_do_not_fit_on_three_planes() {
-    let r = run(&[background(), window(), pointer(), small(3)]);
+    let r = run(&[background(), window(), third(), small(3)]);
     assert!(matches!(r, Err(PlanError::NoPlane { .. })), "{r:?}");
 }
 
 #[test]
-fn a_large_xrgb_layer_never_lands_on_the_cursor() {
-    // Third layer is 200x100 XRGB: the cursor takes ARGB8888 up to 64x64.
-    let r = run(&[background(), window(), small(2)]);
+fn the_third_plane_takes_any_rgb_layer_at_native_size() {
+    let p = run(&[background(), window(), small(2)]).unwrap();
+    assert_eq!(plane_of(&p, 2), P_OVERLAY2);
+}
+
+#[test]
+fn the_third_plane_does_not_scale() {
+    // Plane 49 has no scaler, so only two layers per frame can be upscaled
+    // (34 and 42). Three upscaled layers have no plane for the third.
+    let up = |x, z| {
+        Layer::new(
+            BufferId(4),
+            Rect::new(0, 0, 200, 100),
+            Rect::new(x, 10, 400, 200),
+            z,
+        )
+    };
+    let r = run(&[up(0, 0), up(500, 1), up(1000, 2)]);
+    assert!(matches!(r, Err(PlanError::NoPlane { .. })), "{r:?}");
+    // Two upscaled layers plus an unscaled one fit; the unscaled one may
+    // take plane 49.
+    let p = run(&[up(0, 0), up(500, 1), small(2)]).unwrap();
+    assert_eq!(p.assignments().len(), 3);
+    assert_eq!(plane_of(&p, 2), P_OVERLAY2);
+}
+
+#[test]
+fn the_third_plane_has_no_nv12() {
+    // 49 is RGB only; 42 is the only NV12 plane, so two NV12 layers beside
+    // a background have no plane for the second.
+    let r = run(&[background(), nv12(0, 1), nv12(700, 2)]);
     assert!(matches!(r, Err(PlanError::NoPlane { .. })), "{r:?}");
 }
 
@@ -249,11 +278,10 @@ fn downscale_is_refused_on_every_plane() {
 }
 
 #[test]
-fn premultiplied_layers_are_refused_on_the_straight_alpha_planes() {
+fn premultiplied_layers_are_refused_on_every_plane() {
     let mut premul = window();
     premul.blend = BlendMode::Premultiplied;
-    // Primary and overlay claim Coverage only; the cursor takes
-    // premultiplied but the 384x540 XRGB window does not fit it.
+    // All three planes claim Coverage only.
     let r = run(&[background(), premul]);
     assert!(matches!(r, Err(PlanError::NoPlane { .. })), "{r:?}");
 }
