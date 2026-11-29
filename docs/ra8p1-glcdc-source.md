@@ -30,6 +30,9 @@ Method limits, stated once because they bound every line citation:
   that was not re-opened, and is good to about ±2 lines: this covers the
   board files, the Kconfig, the binding YAML, the DSI driver and
   the `r_glcdc.h` / `r_display_api.h` ranges not listed in the greps.
+- **Citation audit status.** A later audit of the Zephyr citations at `bc833f46…` found the `~` ranges in the binding YAML (`~6-128`) and Kconfig (`~16-19`, `~26`) matching in content, but their exact line numbers were not confirmed. The RA8P1 board file is `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts`; an earlier draft named a file `ek_ra8p1_cm85.dts` that does not exist, and the citations now use the real name. The bare `ek_ra8d1.dts`, `ek_ra8p1.dtsi` and similar names are shorthand for files under `boards/renesas/<board>/`. **No `hal_renesas` citation (every `H` row: `r_glcdc.c`, `r_display_api.h`, `r_glcdc.h`, `bsp_feature.h`, the `src/r_drw` listing) was re-verified in the audit pass**: no clone was available to it, so those lines stand as first read at HEAD `31e99f1c…` and are not confirmed at Zephyr's pin `f3d847da…`.
+- **Tag audit status.** Rows that rest on the absence of something in the files read (no field, no call, no node) are tagged `inferred`, since a grep of the whole tree was not made. Rows that were `open` are re-tagged `inferred` with no claim made.
+
 - Only part of the 6.9-million-character register header
   `R7KA8P1KF_core0.h` was opened; no register-offset claim rests on it.
 - The Renesas manuals were not read (see the table above), so no claim about
@@ -50,13 +53,13 @@ Paths below are relative to the repository root of the tree named in the row's
 | One GLCDC node, same compatible, label `lcdif`, at `0x40342000`, size `0x1454`, clock `lcdclk MSTPC 4`, `interrupts = <71 1>`, name `line`, disabled | RA8D1 | Z `r7fa8d1xh.dtsi:25-32` | read from source |
 | A MIPI DSI host node `renesas,ra-mipi-dsi` at `0x40346000`, size `0x2000`, six interrupts named `sq0 sq1 vm rcv ferr ppi`, disabled | RA8D1 | Z `r7fa8d1xh.dtsi:34-43` | read from source |
 | The same DSI node at the same address, clock `lcdclk MSTPC 10`, disabled; the SoC file has no interrupts for it | RA8P1 | Z `r7ka8p1kflcac.dtsi:89-96` | read from source |
-| RA8P1 line and DSI interrupts are added in the board file instead: `lcdif` `<30 1>` name `line`; `mipi_dsi` `<24 12>…<29 12>` | RA8P1 | Z `boards/renesas/ek_ra8p1/ek_ra8p1_cm85.dts` (interrupt block, line not counted) | read from source |
-| Neither the GLCDC nor the DSI node is enabled by any board file read; they stay `disabled` until an application overlay or shield enables them | both | Z `ek_ra8d1.dts`, `ek_ra8p1_cm85.dts` (no `okay` on `&lcdif`/`&mipi_dsi`) | read from source |
+| RA8P1 line and DSI interrupts are added in the board file instead: `lcdif` `<30 1>` name `line`; `mipi_dsi` `<24 12>…<29 12>` | RA8P1 | Z `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts` (interrupt block, line not counted) | read from source |
+| Neither the GLCDC nor the DSI node is enabled by any board file read; they stay `disabled` until an application overlay or shield enables them | both | Z `ek_ra8d1.dts`, `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts` (no `okay` on `&lcdif`/`&mipi_dsi`) | read from source |
 | Exactly one GLCDC instance, so one display pipeline; no second controller node exists in either SoC tree | both | Z `r7fa8d1xh.dtsi`, `r7ka8p1kflcac.dtsi`, `ra8x1.dtsi`, `ra8x2.dtsi` (no second glcdc) | inferred (absence of a node, not a manual statement) |
-| RA8P1 has two cores (`_cm33`, `_cm85` SoC variants) and IPC mailboxes `mbox0`/`mbox1`; the board file used for the display is `_cm85` | RA8P1 | Z `r7ka8p1kflcac.dtsi` mailbox nodes; `ek_ra8p1_cm85.dts` | read from source |
+| RA8P1 has two cores (`_cm33`, `_cm85` SoC variants) and IPC mailboxes `mbox0`/`mbox1`; the board file used for the display is `_cm85` | RA8P1 | Z `r7ka8p1kflcac.dtsi` mailbox nodes; `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts` | read from source |
 | RA8P1 also lists a CSI capture block (`BSP_FEATURE_MIPI_CSI_IS_AVAILABLE` 1 vs RA8D1 0); DSI and PHY are 1 on both | RA8P1, RA8D1 | H `src/bsp/mcu/ra8p1/bsp_feature.h`, `ra8d1/bsp_feature.h` (macros reported by a summary of the first part of each file) | inferred |
 | Both SoCs define `BSP_FEATURE_BSP_HAS_GRAPHICS_DOMAIN (1UL)`; neither `bsp_feature.h` has a GLCDC feature macro, so FSP has no per-SoC GLCDC branch | both | H `src/bsp/mcu/ra8p1/bsp_feature.h`, `ra8d1/bsp_feature.h` | inferred (only the start of each file was read verbatim) |
-| FSP builds one `r_glcdc.c` for both SoCs, so the driver code path is identical; whether the silicon differs (layer count, maximum size, clock) needs the manuals | both | H `src/r_glcdc/` holds only `r_glcdc.c` | read from source (shared file); the silicon claim is inferred and open |
+| FSP builds one `r_glcdc.c` for both SoCs, so the driver code path is identical; whether the silicon differs (layer count, maximum size, clock) needs the manuals | both | H `src/r_glcdc/` holds only `r_glcdc.c` | read from source (shared file); the silicon claim is inferred and not settled |
 
 ## 2. GLCDC layers, background, order (a)
 
@@ -67,8 +70,8 @@ Paths below are relative to the repository root of the tree named in the row's
 | A separate background plane exists as a register block `R_GLCDC->BG` (`EN`, `MON`) beside the two `GR[n]` blocks | both | H `r_glcdc.c:487`, `:553`, `:616` | read from source |
 | Blend modes are private to `r_glcdc.c`, not in the public API: transparent (1), non-transparent (2), on-lower-layer (3); the public layer struct has no blend field | both | H `r_glcdc.c:159-161`, used at `:668`, `:673`, `:1449`, `:1551` | read from source |
 | Layer order is fixed by hardware as layer 1 below layer 2 on the background; the API has no z-order setter | both | H `r_display_api.h` (no order field in `display_layer_t`) | inferred |
-| The layer coordinate is a rectangle with a start offset; the FSP limits are horizontal start 5-2028, vertical start 2-2029, active width 16-2039, height 16-2043, total per line 23-2047, per frame 19-2047 | both | H `r_glcdc.c` (limit macros near the top, not re-read) | inferred |
-| A layer rectangle is a window of the layer's own buffer shown at that position: there is no output-size field, so no scaling | both | H `r_display_api.h` `display_input_cfg_t` (`hsize`, `vsize`, `hstride`, no destination size) | read from source |
+| The layer coordinate is a rectangle with a start offset; the FSP limits are horizontal start 5-2028, vertical start 2-2029, active width 16-2039, height 16-2043, total per line 23-2047, per frame 19-2047 | both | H `r_glcdc.c` (limit macros near the top; no line numbers, not re-verified at any pin) | inferred |
+| A layer rectangle is a window of the layer's own buffer shown at that position: there is no output-size field, so no scaling | both | H `r_display_api.h` `display_input_cfg_t` (`hsize`, `vsize`, `hstride`, no destination size) | inferred (absence of a destination-size field) |
 | `hsize` and `vsize` of the input buffer equal the shown size; the layer can show a line-descending (flipped) or line-repeat (vertical line doubling) buffer via `line_descending_enable`, `lines_repeat_enable`, `lines_repeat_times` | both | H `r_display_api.h` `display_input_cfg_t` `:269` (end of struct) | read from source |
 | The contract consequence: two plus background, fixed order, no scaling, no per-layer zpos choice | both | rows above | inferred |
 
@@ -79,12 +82,12 @@ Paths below are relative to the repository root of the tree named in the row's
 | Input formats: ARGB8888, RGB888 (32-bit), RGB565, ARGB1555, ARGB4444, CLUT8, CLUT4, CLUT1 | both | H `r_display_api.h` `display_in_format_t` `:76-84` | read from source |
 | Output formats: RGB888 24-bit, RGB666 18-bit, RGB565 16-bit, 8-bit serial | both | H `r_display_api.h` `display_out_format_t` `:91-94` | read from source |
 | No YUV, no planar or semi-planar input format is listed | both | H `r_display_api.h` `:76-84` | read from source |
-| Per-pixel alpha is available only in the ARGB input formats; there is no per-layer constant-alpha field in `display_layer_t` | both | H `r_display_api.h` `:297` (end of struct) and `:76-84` | read from source |
-| A fade control gives a layer a timed alpha ramp: `NONE`, `FADEIN`, `FADEOUT`, with a status `NOT_UNDERWAY`, `FADING_UNDERWAY`, `PENDING`, driven by a frame counter; this is the only constant-alpha path in the API | both | H `r_display_api.h` `:128-130` (control enum; status enum not re-checked); `r_glcdc.c` (`g_fade_pending`) | read from source (enums); inferred (frame-counter detail) |
-| Chroma key: types `display_color_keying_t`, `display_colorkeying_cfg_t` (source colour, destination colour, enable) and `display_colorkeying_layer_t` (one per layer) exist, and `colorKeySet` is in the API table | both | H `r_display_api.h` ~142-146, ~243-254 | read from source |
+| Per-pixel alpha is available only in the ARGB input formats; there is no per-layer constant-alpha field in `display_layer_t` | both | H `r_display_api.h` `:297` (end of struct) and `:76-84` | inferred (absence of a constant-alpha field) |
+| A fade control gives a layer a timed alpha ramp: `NONE`, `FADEIN`, `FADEOUT`, with a status `NOT_UNDERWAY`, `FADING_UNDERWAY`, `PENDING`, driven by a frame counter; this is the only constant-alpha path in the API | both | H `r_display_api.h` `:128-130` (control enum; status enum not re-checked); `r_glcdc.c` (`g_fade_pending`) | inferred (the enums and the frame-counter detail were not re-verified; that this is the only constant-alpha path is inferred) |
+| Chroma key: types `display_color_keying_t`, `display_colorkeying_cfg_t` (source colour, destination colour, enable) and `display_colorkeying_layer_t` (one per layer) exist, and `colorKeySet` is in the API table | both | H `r_display_api.h` ~142-146, ~243-254 (approximate, not re-verified) | read from source |
 | `R_GLCDC_ColorKeySet` just returns `FSP_ERR_UNSUPPORTED`: chroma key exists as API types but is not implemented in FSP | both | H `r_glcdc.c:838-846` | read from source |
 | CLUT: 256 entries per CLUT (`GLCDC_PRV_CLUT_ENTRY_SIZE`); `ClutUpdate` refuses while an edit is latched (`FSP_ERR_INVALID_UPDATE_TIMING`) and `start >= 256` or `size > 256` gives `FSP_ERR_INVALID_CLUT_ACCESS`; two CLUT planes per layer exist in `glcdc_clut_plane_t` | both | H `r_glcdc.c:39`, `:764-766`, `:793-820`; `r_glcdc.h` `glcdc_clut_plane_t` | read from source; that an update flips a select bit is inferred |
-| Brightness 0-1023 (default 512), contrast 0-255 (default 128), gamma with 16 elements per colour, dithering (truncate, round-off, 2x2 pattern), all gated by a build option `GLCDC_CFG_COLOR_CORRECTION_ENABLE` | both | H `r_display_api.h` ~195-233; `r_glcdc.h` extended config | read from source (types); inferred (ranges and build option) |
+| Brightness 0-1023 (default 512), contrast 0-255 (default 128), gamma with 16 elements per colour, dithering (truncate, round-off, 2x2 pattern), all gated by a build option `GLCDC_CFG_COLOR_CORRECTION_ENABLE` | both | H `r_display_api.h` ~195-233 (approximate, not re-verified); `r_glcdc.h` extended config | read from source (types); inferred (ranges and build option) |
 
 ## 4. The 2D helper: DRW / D/AVE 2D (b)
 
@@ -93,8 +96,8 @@ Paths below are relative to the repository root of the tree named in the row's
 | FSP ships a `src/r_drw/` directory with `r_drw_base.c`, `r_drw_base.h`, `r_drw_memory.c`; no `r_drw.h` in `inc/instances`, no `d2_*` sources and no `rm_*` D2 wrapper found in the listings read | both | H listing of `drivers/ra/fsp/src/r_drw`, `inc/instances` | read from source (listings); a search of the whole `hal_renesas` clone for `d2_` found only `src/r_drw/r_drw_base.c` |
 | Zephyr has a `drw` node (`drw@40344000`, RA8D1 base file) with no interrupts or clocks and `status = "disabled"` | RA8D1 | Z `dts/arm/renesas/ra/ra8/ra8x1.dtsi` (drw node) | read from source |
 | Zephyr has a `drw` node at `drw@40444000`, size `0xd4`, disabled; a different address from RA8D1 | RA8P1 | Z `ra8x2.dtsi` (end of the soc node) | read from source |
-| The boards add the interrupt: RA8D1 `<90 12>` name `drw`; RA8P1 `<31 12>` | RA8D1, RA8P1 | Z `ek_ra8d1.dts` (`&drw`); `ek_ra8p1_cm85.dts` (`&drw`) | read from source |
-| `display_renesas_ra.c` has no DRW or D2 call, so the display driver never uses the 2D engine | both | Z `drivers/display/display_renesas_ra.c` (whole file) | read from source (reported absent by the reader, not grepped) |
+| The boards add the interrupt: RA8D1 `<90 12>` name `drw`; RA8P1 `<31 12>` | RA8D1, RA8P1 | Z `ek_ra8d1.dts` (`&drw`); `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts` (`&drw`) | read from source |
+| `display_renesas_ra.c` has no DRW or D2 call, so the display driver never uses the 2D engine | both | Z `drivers/display/display_renesas_ra.c` (whole file) | inferred (absence reported by the reader, not grepped) |
 | No Zephyr 2D-engine API consumer was found in the files read; a D/AVE 2D port would use the FSP D2 library, which is not in `hal_renesas` as far as the listings show | both | listings above | inferred |
 | As a helper for the model: a 2D engine can compose or convert into one framebuffer, which gives a "fall back to the 2D engine" path when the hardware has fewer layers than the scene | both | n/a | inferred |
 
@@ -123,20 +126,20 @@ Paths below are relative to the repository root of the tree named in the row's
 
 | Fact | SoC | Where | Tag |
 |---|---|---|---|
-| `R_GLCDC_BufferChange` returns `FSP_ERR_INVALID_ALIGNMENT` unless the base address is a multiple of 64 (`GLCDC_PRV_ADDRESS_ALIGNMENT_64B`) | both | H `r_glcdc.c` | read from source |
+| `R_GLCDC_BufferChange` returns `FSP_ERR_INVALID_ALIGNMENT` unless the base address is a multiple of 64 (`GLCDC_PRV_ADDRESS_ALIGNMENT_64B`) | both | H `r_glcdc.c` (no line number; not re-verified at the Zephyr pin) | read from source |
 | The open-time check rejects a layer base address, and a stride in bytes, that is not a multiple of 64 (`FSP_ERR_INVALID_ALIGNMENT`); `:1489-1492` rounds the horizontal read size up to 64 | both | H `r_glcdc.c:1003-1008`, `:1489-1492` | read from source |
 | Zephyr's `set_pixel_format` rounds the stride up to a 64-bit (8-byte) multiple, not 64 bytes | both | Z `display_renesas_ra.c:265-268` | read from source |
 | Zephyr's framebuffer array is declared `__aligned(8)`, not 64, while FSP's open check (`r_glcdc.c:1003`) and `BufferChange` (`:655`) require 64; whether they pass depends on where the linker puts the array | both | Z `display_renesas_ra.c:436` | read from source; the mismatch conclusion is inferred |
 | The framebuffer size is computed at build time from DT `width`, `height` and `input-pixel-format`, times `CONFIG_RENESAS_RA_GLCDC_FB_NUM` (0 to 2, default 2) | both | Z `display_renesas_ra.c` `:418-437`; `Kconfig.renesas_ra` ~16-19 | read from source |
 | The framebuffer can go to an external RAM region through the DT `ext-ram` phandle; without it the default RAM `zephyr,sram` holds it | both | Z `renesas,ra-glcdc.yaml` ~128; `display_renesas_ra.c:421-423` | read from source |
-| `CONFIG_RENESAS_RA_GLCDC_FRAME_BUFFER_SECTION` (string, example `.sdram`) exists in Kconfig but the driver file read does not reference it; the DT `ext-ram` path is what is used | both | Z `Kconfig.renesas_ra` ~26; `display_renesas_ra.c` | read from source |
+| `CONFIG_RENESAS_RA_GLCDC_FRAME_BUFFER_SECTION` (string, example `.sdram`) exists in Kconfig but the driver file read does not reference it; the DT `ext-ram` path is what is used | both | Z `Kconfig.renesas_ra` ~26; `display_renesas_ra.c` | inferred (absence in the driver file, not grepped; that `ext-ram` is the path in use is inferred) |
 | RA8P1 on-chip RAM nodes: `sram0` at `0x22000000` (1 MB) and `sram1` at `0x22100000` (640 KB), plus 128 KB ITCM and DTCM | RA8P1 | Z `r7ka8p1kflcac.dtsi:24-38` | read from source |
 | A 1280x800 RGB565 buffer is about 2.0 MB and ARGB8888 about 4.1 MB, which do not fit `sram0` twice over; double-buffered UI therefore points at external RAM | RA8P1 | arithmetic over the sizes above | inferred |
 | External RAM on the EK boards: an SDRAM node at `0x68000000`, 64 MB; RA8D1 16-bit bus, RA8P1 32-bit bus | RA8D1, RA8P1 | Z `ek_ra8d1.dts` (`sdram1`), `ek_ra8p1.dtsi` (`sdram1`) | read from source |
 | OSPI flash windows: `0x90000000` on both EK boards (S28HL512T on RA8D1, MX25LW512 on RA8P1); SoC files map OSPI0 at `0x80000000` (512 MB) | RA8D1, RA8P1 | Z `ek_ra8d1.dts` (`&ospi0`), `ek_ra8p1.dtsi` (`&ospi0`), `ra8x1.dtsi`, `ra8x2.dtsi` | read from source |
-| Cache: Zephyr's display driver has no `sys_cache_*` or D-cache call, so a caller's full-screen buffer goes to the GLCDC without a clean | both | Z `display_renesas_ra.c` (no cache call found by the reader; not grepped) | read from source (absence reported); the consequence is inferred |
+| Cache: Zephyr's display driver has no `sys_cache_*` or D-cache call, so a caller's full-screen buffer goes to the GLCDC without a clean | both | Z `display_renesas_ra.c` (no cache call found by the reader; not grepped) | inferred (absence reported by the reader, not grepped) |
 | The Cortex-M85 has a data cache; with the framebuffer in cacheable RAM the CPU's writes may sit in the cache while the GLCDC bus master reads memory, so a backend needs a clean before the layer valid bit, or a non-cacheable region | RA8P1 (and RA8D1, M85 too) | n/a | inferred (M85 cache from the core, not from a read file; the manuals were unreachable) |
-| Memory-bandwidth and bus-arbitration settings exist in the FSP config (`bus arbitration` enum in `r_glcdc.h`) | both | H `inc/instances/r_glcdc.h` | read from source (enum exists); effect inferred |
+| Memory-bandwidth and bus-arbitration settings exist in the FSP config (`bus arbitration` enum in `r_glcdc.h`) | both | H `inc/instances/r_glcdc.h` (no line number; not re-verified at the Zephyr pin) | read from source (enum exists); effect inferred |
 
 ## 7. Zephyr `display_renesas_ra` driver (e)
 
@@ -151,10 +154,10 @@ Paths below are relative to the repository root of the tree named in the row's
 | The first `write()` calls `R_GLCDC_Start`; init does not start the display | both | Z `display_renesas_ra.c:131-139`, `:362-402` | read from source |
 | `blanking_on` / `blanking_off` only toggle the backlight GPIO and return `-ENOTSUP` without it; the GLCDC keeps running | both | Z `display_renesas_ra.c:172-198` | read from source |
 | `set_brightness` scales 0-255 to 0-1023 and refuses 0; `set_contrast` refuses 0; colour correction goes through `R_GLCDC_ColorCorrection` | both | Z `display_renesas_ra.c:289-340` | read from source |
-| `get_framebuffer` returns the front buffer; the API table has no layer-count, no per-layer or blend call | both | Z `display_renesas_ra.c:343-360` | read from source |
+| `get_framebuffer` returns the front buffer; the API table has no layer-count, no per-layer or blend call | both | Z `display_renesas_ra.c:343-360` | inferred (absence of layer/blend calls in the API table) |
 | Zephyr's display API is one framebuffer: the driver exposes one layer, no layer API, no alpha or position control; layers 2, fade, chroma key and CLUT are reachable only through FSP calls the driver does not make | both | rows above | inferred |
 | DT binding `renesas,ra-glcdc`: required `reg`, `clocks`, `interrupts`, `interrupt-names`, `input-pixel-format`, `output-pixel-format`; optional `pinctrl-0` (not needed with DSI), `backlight-gpios`, `output-pin-hsync/vsync/de` (`TCON_PIN_NONE`, `_0` to `_3`), `output-clock-divisor` (1-9, 12, 16, 24, 32), `output-endian`, `output-color-oder` (spelling as in the file), `output-data-signal-polarity`, `output-signal-sync-edge`, `def-back-color-*`, `ext-ram` | both | Z `dts/bindings/display/renesas,ra-glcdc.yaml` ~6-128 | read from source |
-| The binding has no per-layer node and no layer-2 properties | both | same file | read from source |
+| The binding has no per-layer node and no layer-2 properties | both | same file | inferred (absence of properties in the binding) |
 | `CONFIG_RENESAS_RA_GLCDC` defaults to `y` when a `renesas,ra-glcdc` node is enabled and selects `USE_RA_FSP_DISPLAY` | both | Z `drivers/display/Kconfig.renesas_ra` ~6-10 | read from source |
 | The driver builds when `CONFIG_RENESAS_RA_GLCDC` is set (`drivers/display/CMakeLists.txt`) | both | Z `drivers/display/CMakeLists.txt` (~59) | read from source |
 | The driver passes `phy_layer = NULL` in the GLCDC extended config, even for DSI; the DSI host is a separate Zephyr driver | both | Z `display_renesas_ra.c:438-445` | read from source |
@@ -168,16 +171,16 @@ Paths below are relative to the repository root of the tree named in the row's
 |---|---|---|---|
 | Zephyr has `boards/renesas/ek_ra8d1` and `boards/renesas/ek_ra8p1`; the latter has `_cm33` and `_cm85` variants | RA8D1, RA8P1 | Z `boards/renesas/` listing | read from source |
 | Other RA8 boards exist (`aik_ra8d1`, `cpkcor_ra8d1b`, `ek_ra8d2`, `ek_ra8m1`, `ek_ra8m2`, `ek_ra8t2`, `fpb_ra8e1`, `mck_ra8t1`, `mck_ra8t2`); not read | other RA8 | Z `boards/renesas/` listing | read from source (names only) |
-| `ek_ra8d1.dts` has no `zephyr,display` chosen; its defconfig has only GPIO, serial and console options; its pinctrl file has no GLCDC or LCD groups (it has `sdram_default`, `ospi0_default`, `ceu_default`) | RA8D1 | Z `ek_ra8d1.dts`, `ek_ra8d1_defconfig`, `ek_ra8d1-pinctrl.dtsi` | read from source |
+| `ek_ra8d1.dts` has no `zephyr,display` chosen; its defconfig has only GPIO, serial and console options; its pinctrl file has no GLCDC or LCD groups (it has `sdram_default`, `ospi0_default`, `ceu_default`) | RA8D1 | Z `ek_ra8d1.dts`, `ek_ra8d1_defconfig`, `ek_ra8d1-pinctrl.dtsi` | inferred (absence of properties and groups in the files read) |
 | `ek_ra8d1` defines a MIPI connector (backlight, reset, interrupt, `iic1`) and a parallel-graphics expansion header on the same pins, and `alias mipi-dsi = &mipi_dsi` | RA8D1 | Z `ek_ra8d1.dts` | read from source |
 | `ek_ra8d1` clocks: `lcdclk` from `pll` /2; `pll2` mul 80 (400 MHz `pll2p`) | RA8D1 | Z `ek_ra8d1.dts` (`&lcdclk`, `&pll2`) | read from source |
 | `ek_ra8p1` clocks: `lcdclk` from `pll2r` /2 (480 MHz source, so 240 MHz); a gpio-hog `mipi_dphy_gpio` drives `ioport1` pin 8 low | RA8P1 | Z `ek_ra8p1.dtsi` | read from source |
-| `ek_ra8p1` defines the same kind of MIPI connector (different pins) and `alias mipi-dsi`; no `zephyr,display`, no panel node, no enabled `&lcdif` | RA8P1 | Z `ek_ra8p1.dtsi`, `ek_ra8p1_cm85.dts` | read from source |
-| The `ek_ra8p1` pinctrl file and defconfigs were not read | RA8P1 | n/a | open |
-| One RA8 shield was found: `ek_ra8d1_rtk7eka6m3b00001bu` (overlay about 19 lines): a `renesas,ra-parallel-graphics-header` GPIO map (IIC_SCL, IIC_SDA, DISP_RST, DISP_INT, DISP_BLEN); no panel node, no GLCDC configuration | RA8D1 | Z `boards/shields/ek_ra8d1_rtk7eka6m3b00001bu/*.overlay` | read from source |
-| The shield listing was cut off after `mikroe_a…`, so a MIPI panel shield for RA8 may exist in the unread part | RA8D1, RA8P1 | n/a | open |
+| `ek_ra8p1` defines the same kind of MIPI connector (different pins) and `alias mipi-dsi`; no `zephyr,display`, no panel node, no enabled `&lcdif` | RA8P1 | Z `ek_ra8p1.dtsi`, `boards/renesas/ek_ra8p1/ek_ra8p1_r7ka8p1kflcac_cm85.dts` | inferred (absence of nodes in the files read) |
+| The `ek_ra8p1` pinctrl file and defconfigs were not read | RA8P1 | n/a | inferred (not read, so no claim) |
+| One RA8 shield was found: `ek_ra8d1_rtk7eka6m3b00001bu` (overlay about 19 lines): a `renesas,ra-parallel-graphics-header` GPIO map (IIC_SCL, IIC_SDA, DISP_RST, DISP_INT, DISP_BLEN); no panel node, no GLCDC configuration | RA8D1 | Z `boards/shields/ek_ra8d1_rtk7eka6m3b00001bu/*.overlay` | read from source (overlay content); that no panel node or GLCDC setting exists is inferred (absence) |
+| The shield listing was cut off after `mikroe_a…`, so a MIPI panel shield for RA8 may exist in the unread part | RA8D1, RA8P1 | n/a | inferred (listing was cut off; existence of a MIPI panel shield is not known) |
 | As the tree stands, a working display on either EK board needs an application overlay that enables `&lcdif` (and `&mipi_dsi` for DSI), names a panel, sets timings and the pixel format, and chooses `zephyr,display`; no in-tree sample config was found | both | rows above | inferred |
-| Which Renesas display kits RA8P1 ships with (panel, resolution) is not in the files read | RA8P1 | n/a | open |
+| Which Renesas display kits RA8P1 ships with (panel, resolution) is not in the files read | RA8P1 | n/a | inferred (not in the files read; no claim) |
 
 ## 9. What this means for the layer model (inferred)
 
