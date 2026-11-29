@@ -12,11 +12,11 @@ M1, M2 or M3. It bounds what `commit` to `latched tev` means in
   2026-11-29 gave commit `bba53a117a4a5c29da892962332ff1605990e17a`.
 - Files: `drivers/gpu/drm/vc4/vc4_crtc.c`, `vc4_hvs.c`, `vc4_kms.c`. Nothing
   else was read; DRM core (`drm_vblank.c`, `drm_atomic_helper.c`) was not.
-- Caveat: the three files were read through a web-fetch agent that quoted
-  the functions (direct `curl` and `git clone` needed approval nobody could
-  give). The quotes were taken from the branch head at fetch time; the hash
-  above was queried a few minutes later, so a push in between is possible.
-  Line numbers are not given for that reason.
+- Caveat: the three files were first read through a web-fetch agent that
+  quoted the functions. The key statements (handler, event send, dlist
+  compare, `t_vblank`, `vpos`, event arming) were then re-checked by
+  grep against raw downloads of `vc4_crtc.c` and `vc4_hvs.c`; `vc4_kms.c`
+  was not re-checked. The branch head was unchanged at that check.
 
 Tags: **read from source** (file, function) or **inferred**.
 
