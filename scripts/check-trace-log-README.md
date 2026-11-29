@@ -62,8 +62,12 @@ A board log may mix harness output (`harness`, `session`, `commit step=...`,
 starting with `CETRACE`, and comment lines starting with `#`. All other lines
 are skipped.
 
-The script does not check event types or counts. It does not read `ev=`, so an
-unknown event name (such as `ev=frobnicate`) passes. It does not count
+Event types are checked: the third field of every `CETRACE` line must be
+`ev=` with one of the ten names of section 3.4 (`hdr`, `check`, `validate`,
+`commit`, `latched`, `released`, `dropped`, `latch_timeout`, `device_lost`,
+`caps_changed`). Anything else, a misspelling such as `latchd` or a missing
+`ev=`, fails with `unknown event type "<value>"` at that line. The script does
+not check event fields or counts. It does not count
 `commit`, `latched`, `released` or `dropped`. For the counts, see
 [`trace-to-metrics-README.md`](trace-to-metrics-README.md) (`commit`, `latched`,
 `dropped`, `latch_timeout`) and the format rules in
