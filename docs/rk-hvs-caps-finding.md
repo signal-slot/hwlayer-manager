@@ -31,6 +31,9 @@ dropped AFBC pair shows up as a `FORMAT` refusal and a dropped plane as a
 | CRTCs registered | 2 (`video_port0`, `video_port1`); one connected | observed 2026-11-28 | [observed/rk3588-topology.md](observed/rk3588-topology.md) |
 | Planes per CRTC | 7 usable on each: its own Cluster primary (Cluster0 on port 0, Cluster1 on port 1) plus the six movable planes 45..75, which reach both ports (`0b11`) | read from source (mainline 6.18 `rockchip_drm_vop2.c`, pin in the doc) | [rk3588-dt-source.md](rk3588-dt-source.md) |
 | Plane types | Cluster0, Cluster1 Primary; the other six Overlay; no cursor plane | observed 2026-11-28 | [observed/rk3588-topology.md](observed/rk3588-topology.md) |
+| Usable planes on CRTC 81 | 7 (33, 45, 51, 57, 63, 69, 75); plane 39 is Primary but not possible on that CRTC | observed 2026-11-28 | [rk3588-vop2-session-sweep-2026-11-28.md](rk3588-vop2-session-sweep-2026-11-28.md) |
+| Simultaneous windows (TEST_ONLY, 1920x1080 at 1:1) | at most 4 accepted (`COMBO_MAX accepted_k=4`); 5 and 7 refused with EINVAL; 8 cannot be built because only 7 planes are usable | observed 2026-11-28 | [rk3588-vop2-session-sweep-2026-11-28.md](rk3588-vop2-session-sweep-2026-11-28.md) |
+| Rotation and reflection | Cluster (33, 45, 51): rotate-0/90/270, reflect-x, reflect-y accepted, rotate-180 refused; Esmart (57, 63, 69, 75): rotate-0 and reflect-y only; plane 39 skipped (no reachable active CRTC) | observed 2026-11-28 | [rk3588-vop2-session-rotation-2026-11-28.md](rk3588-vop2-session-rotation-2026-11-28.md) |
 | Pairs per Cluster plane | 126 = 14 formats x 9 AFBC modifiers, no linear pair | observed 2026-11-27 (raw blob); read from source (mainline 6.18, `rockchip_vop2_reg.c`) | [rk3588-vop2-formats-source.md](rk3588-vop2-formats-source.md) |
 | Pairs per Esmart plane | 21 (21 formats, linear only) | observed 2026-11-27 and 2026-11-28 | [rk3588-vop2-formats-source.md](rk3588-vop2-formats-source.md), [observed/rk3588-topology.md](observed/rk3588-topology.md) |
 | Vendor 6.1 variant | 4 video ports; 8 planes, or 12 with DT `support-multi-area` | read from source (`rockchip-linux/kernel` `develop-6.1` @ `77168c8d`) | [rk3588-backend-design.md §3](rk3588-backend-design.md) |
@@ -59,6 +62,7 @@ Do the caps hide anything?
 | CRTCs | 6: `txp` (writeback) plus 5 pixelvalves | observed 2026-11-28 | [observed/bcm2711-cm4-topology.md](observed/bcm2711-cm4-topology.md) |
 | Planes per display CRTC | 18 = own primary + 16 shared overlays + own cursor; the 32 writeback overlays reach `txp` only | read from source (same file) | [bcm2712-dt-source.md](bcm2712-dt-source.md) |
 | Formats per plane | 35 formats, 5 modifiers in the blob; 34 of the formats are linear | observed 2026-11-27 (blob) | [vc4-hvs-format-source.md](vc4-hvs-format-source.md) |
+| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and all 16 overlays; downscale: 0.5 accepted (also 0.75, 0.9), nothing below 0.5 tried, so the smallest accepted downscale is not found | observed 2026-11-28 | [vc4-hvs-session-cm4-scale-2026-11-28.md](vc4-hvs-session-cm4-scale-2026-11-28.md) |
 | Pairs per plane (total) | not counted in the repository | **not measured yet** | |
 | What the engine saw | 16 planes, 32 formats per plane | observed 2026-11-28 | [observed/bcm2711-cm4-topology.md](observed/bcm2711-cm4-topology.md) |
 
@@ -79,7 +83,10 @@ Do the caps hide anything?
 |---|---|---|---|
 | Planes, total | 56 = 34 on CRTC 0 only (32 writeback overlays, primary, cursor) + 16 shared overlays + 3 x (primary + cursor) | observed 2026-11-28 (56); split read from source and arithmetic | [bcm2712-dt-source.md](bcm2712-dt-source.md), [observed/bcm2712-topology.md](observed/bcm2712-topology.md) |
 | CRTCs | 4 (ids by index 0..3); only index 2 active | observed 2026-11-28 | [observed/bcm2712-topology.md](observed/bcm2712-topology.md) |
-| Planes per display CRTC | 18 = own primary + 16 shared overlays + own cursor (the extra plane being a cursor is read from source, not yet seen on the board) | read from source; board check **not measured yet** (HVS Q5, `rpi5-hvs6-scale-session`) | [bcm2712-dt-source.md](bcm2712-dt-source.md) |
+| Planes per display CRTC | 18 = own primary + 16 shared overlays + own cursor; on CRTC 94 (HDMI-A-1) 17 non-cursor candidates plus 1 cursor; the 32 CRTC-0 overlays cannot drive it, and the four cursor planes are one per CRTC | observed 2026-11-28 (split first read from source) | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md), [bcm2712-dt-source.md](bcm2712-dt-source.md) |
+| Simultaneous planes (TEST_ONLY, full-screen XR24 at 1:1) | 16 accepted, the 17th refused with ENOSPC | observed 2026-11-28 | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md) |
+| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and overlays; downscale: 0.5 accepted, nothing below 0.5 tried | observed 2026-11-28 | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md) |
+| HDMI-A-1 listed modes | 20 listed modes tested, 20 accepted by TEST_ONLY modeset, highest accepted clock 148500 kHz; says nothing about modes the EDID does not list | observed 2026-11-28 | [vc4-hvs-session-rpi5-modes-2026-11-28.md](vc4-hvs-session-rpi5-modes-2026-11-28.md) |
 | Formats per plane | 45 formats, 5 modifiers; 44 formats linear (P030 has no linear pair) | observed 2026-11-27 (blob); read from source (45-entry table, 6.18 pin) | [vc4-hvs-format-source.md](vc4-hvs-format-source.md) |
 | Pairs per plane (total) | not counted in the repository | **not measured yet** | |
 | What the engine saw | 16 of 56 planes (40 dropped), 32 of 45 linear formats (13 dropped) | observed 2026-11-28 | [hvs-backend-design.md §4](hvs-backend-design.md) |
@@ -106,7 +113,7 @@ bring back a plane or pair that was cut (read from source,
 |---|---|---|---|---|---|
 | RK3588 | 8 (observed 2026-11-28) | 7 (read from source) | no | Cluster 126, Esmart 21 (observed 2026-11-27) | Cluster: 94 each; Esmart: none |
 | BCM2711 | 60 (observed 2026-11-28) | 18 (read from source) | yes, 44 | 35 formats x 5 modifiers, total not counted | yes (inferred) |
-| BCM2712 | 56 (observed 2026-11-28) | 18 (read from source; not measured yet on board) | yes, 40 (observed 2026-11-28) | 45 formats x 5 modifiers, total not counted | yes, at least 13 formats (observed 2026-11-28) |
+| BCM2712 | 56 (observed 2026-11-28) | 18 (observed 2026-11-28: 17 candidates + 1 cursor on CRTC 94; [session](vc4-hvs-session-rpi5-scale-2026-11-28.md)) | yes, 40 (observed 2026-11-28) | 45 formats x 5 modifiers, total not counted | yes, at least 13 formats (observed 2026-11-28) |
 
 ## 4. Options
 
