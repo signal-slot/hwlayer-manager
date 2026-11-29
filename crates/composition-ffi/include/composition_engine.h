@@ -306,8 +306,11 @@ bool ce_abi_check(size_t capabilities, size_t layer, size_t frame, size_t event,
 
 /*
  * Creates an engine in caller-provided storage of at least CE_ENGINE_SIZE
- * bytes aligned to CE_ENGINE_ALIGN. Returns NULL if the storage is too
- * small or misaligned, or an argument is NULL. *ops is copied; ctx must
+ * bytes aligned to CE_ENGINE_ALIGN. The arguments are checked before the
+ * storage is touched: returns NULL if storage, ops or ctx is NULL, if size
+ * is less than CE_ENGINE_SIZE, or if storage is not aligned to
+ * CE_ENGINE_ALIGN. ctx must not be NULL; pass any non-NULL pointer if the
+ * backend keeps no state. *ops is copied; ctx must
  * stay valid for the life of the engine. There is nothing to destroy.
  */
 ce_engine *ce_engine_init(void *storage, size_t size, const ce_backend_ops *ops, void *ctx);

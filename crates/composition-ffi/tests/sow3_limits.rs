@@ -302,12 +302,13 @@ impl Fixture {
         let mut storage = Box::new(Storage([0; CE_ENGINE_SIZE]));
         // SAFETY: the storage is aligned and `CE_ENGINE_SIZE` bytes; the ops
         // table is valid and copied; the backend ignores its context.
+        let mut ctx = 0u8;
         let engine = unsafe {
             ce_engine_init(
                 storage.0.as_mut_ptr().cast(),
                 CE_ENGINE_SIZE,
                 (&OPS as *const Ops).cast(),
-                core::ptr::null_mut(),
+                (&raw mut ctx).cast(),
             )
         };
         assert!(!engine.is_null());
