@@ -50,6 +50,12 @@ SECTIONS {
 EOF
 cat > "$tmp/fw.c" <<'EOF'
 int _start(void) { return 0; }
+#ifndef TRACE_DA
+#define TRACE_DA 0x1200
+#endif
+#ifndef TRACE_LEN
+#define TRACE_LEN 0x100
+#endif
 #ifndef NO_TABLE
 /* ver, num, reserved[2], offset[1], then one entry of 12 words */
 __attribute__((section(".resource_table"), used, aligned(4)))
@@ -57,7 +63,7 @@ const unsigned rt[] = { 1, 1, 0, 0, 20,
 #ifdef NO_TRACE
   0, 0x1000, 0x100, 0, 0, 0, 0, 0, 0, 0, 0, 0   /* RSC_CARVEOUT only */
 #else
-  2, 0x1200, 0x100, 0, 0, 0, 0, 0, 0, 0, 0, 0   /* RSC_TRACE */
+  2, TRACE_DA, TRACE_LEN, 0, 0, 0, 0, 0, 0, 0, 0, 0   /* RSC_TRACE */
 #endif
 };
 #endif
@@ -80,6 +86,10 @@ build "$tmp/notable.elf" -DNO_TABLE || exit 1
 build "$tmp/notrace.elf" -DNO_TRACE || exit 1
 build "$tmp/far.elf" -DFAR_SEG || exit 1
 
+build "$tmp/tout.elf" -DTRACE_DA=0x3000 || exit 1
+build "$tmp/tzero.elf" -DTRACE_LEN=0 || exit 1
+build "$tmp/tstraddle.elf" -DTRACE_DA=0x1f80 || exit 1
+
 R=0x1000:0x1000
 t good 0 PASS sh "$chk" "$tmp/good.elf" --region $R
 t good-two-regions 0 PASS sh "$chk" "$tmp/good.elf" --region 0x800:0x100 --region 4096:4096
@@ -89,6 +99,12 @@ t no-trace 1 "FAIL: resource table has no trace" sh "$chk" "$tmp/notrace.elf" --
 t segment-outside 1 "FAIL: PT_LOAD outside" sh "$chk" "$tmp/far.elf" --region $R
 t far-ok-with-both 0 PASS sh "$chk" "$tmp/far.elf" --region $R --region 0x8000:0x100
 t region-too-small 1 "FAIL: PT_LOAD outside" sh "$chk" "$tmp/good.elf" --region 0x1000:0x10
+t trace-line 0 "check ok: trace buffer inside a --region: da=0x1200 len=0x100 (da=4608 len=256)" sh -c "sh '$chk' '$tmp/good.elf' --region $R | grep 'trace buffer'"
+t trace-out-of-range 1 "FAIL: trace buffer outside every --region" sh "$chk" "$tmp/tout.elf" --region $R
+t trace-len-0 1 "FAIL: trace buffer len is 0" sh "$chk" "$tmp/tzero.elf" --region $R
+t trace-straddle 1 "FAIL: trace buffer outside every --region" sh "$chk" "$tmp/tstraddle.elf" --region $R
+t trace-straddle-ok-two 0 PASS sh "$chk" "$tmp/tstraddle.elf" --region $R --region 0x2000:0x100 --region 0x1f00:0x200
+t trace-end-exact 0 PASS sh "$chk" "$tmp/good.elf" --region 0x1000:0x300
 t not-elf 1 "FAIL:" sh "$chk" "$chk"
 
 echo "$pass passed, $failn failed"
