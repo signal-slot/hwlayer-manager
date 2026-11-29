@@ -104,10 +104,10 @@ Steps:
    `tests/board/imx95_m7/` already prints its report over the console UART and,
    with `CONFIG_HWLM_RPMSG=y` (default for the target), re-sends it over rpmsg
    to every message it receives. So `<log>` must be an rpmsg tty that something
-   has written to: **not yet in the repository: a tty writer** (a helper that
-   sends one message to the M7's rpmsg tty and reads the reply). With
+   has written to: the helper [scripts/imx95-rpmsg-tty.sh](../scripts/imx95-rpmsg-tty.sh)
+   (sends one message to the M7's rpmsg tty and reads the reply). With
    `-DCONFIG_HWLM_RPMSG=n` the report goes only to the console UART, which
-   `--log` cannot read; **not yet in the repository: a UART capture script**.
+   `--log` cannot read; use [scripts/imx95-m7-uart-capture.sh](../scripts/imx95-m7-uart-capture.sh).
 4. Compare the reads with the Linux-side register view in
    [docs/imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md).
 
