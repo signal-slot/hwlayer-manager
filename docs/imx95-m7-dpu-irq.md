@@ -16,18 +16,23 @@ date: 2026-11-28; cross-checked and corrected 2026-11-28 (see "Changes
 
 | Short name | Source | Pin |
 |---|---|---|
-| Zephyr | https://github.com/zephyrproject-rtos/zephyr | commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (VERSION 4.5.99, main) |
+| Zephyr | https://github.com/zephyrproject-rtos/zephyr | tag `v4.5.0` (commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`; tag object `d6e5dc6ae358a6bbe05d040e0428e4161f09d006`), the pin of `scripts/prepare-zephyr.sh` and `docs/zephyr-workspace.md`. Re-checked 2026-11-29; all Zephyr citations below are `v4.5.0` unless labelled otherwise |
+| Zephyr (earlier read) | https://github.com/zephyrproject-rtos/zephyr | commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (VERSION 4.5.99, main). Kept only where it differs from `v4.5.0`; this file was first written against it, and sibling docs still cite its line numbers |
 | hal_nxp | https://github.com/zephyrproject-rtos/hal_nxp | commit `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (the revision `west.yml` of the Zephyr pin names) |
 | linux-imx | https://github.com/nxp-imx/linux-imx, branch `lf-6.6.y` | commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` (tip when read; no `lf-6.6.y_*` tag was found) |
 | imx-sm | https://github.com/nxp-imx/imx-sm, branch `master` | commit `eec232878ab7dd460f5a8f3767d39dc7e9412efa` (tags `lf-6.18.37-2.1.0`, `rel_imx_sm_2026q3`) |
 
 Files read:
 
-- Zephyr: `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`,
+- Zephyr (`v4.5.0`; re-read 2026-11-29 from a read-only local checkout, URLs
+  `https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/<path>`):
+  `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`,
   `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts`,
   `drivers/display/display_socionext_dpu.c`,
   `drivers/interrupt_controller/intc_nxp_irqsteer.c`,
-  `dts/bindings/interrupt-controller/nxp,irqsteer-{intc,master}.yaml`.
+  `dts/bindings/interrupt-controller/nxp,irqsteer-{intc,master}.yaml`,
+  `dts/bindings/display/socionext,dpu.yaml`,
+  `include/zephyr/drivers/display.h`.
 - hal_nxp (under `mcux/mcux-sdk-ng/`):
   `devices/i.MX/i.MX95/MIMX9596/MIMX9596_cm7_COMMON.h`,
   `.../MIMX9596_cm7_features.h`, `drivers/dpu_1/fsl_dpu.{h,c}`.
@@ -66,6 +71,35 @@ Limits of this study:
 - Detail on the DPU driver itself belongs to `docs/imx95-m7-dpu-driver.md`
   and is not repeated here.
 
+### Re-pin of the Zephyr citations (2026-11-29)
+
+Every Zephyr claim in this file was re-checked against `v4.5.0` (*read from
+source*, 2026-11-29). Result of the comparison with `e53873cbd0ef`:
+
+- **Same text, same line numbers:** `drivers/display/display_socionext_dpu.c`
+  (all `DRV:` citations below hold at `v4.5.0` unchanged),
+  `drivers/interrupt_controller/intc_nxp_irqsteer.c`,
+  `dts/bindings/display/socionext,dpu.yaml` and
+  `dts/bindings/interrupt-controller/nxp,irqsteer-{intc,master}.yaml`.
+- **Same content, different line numbers:** `nxp_imx95_m7.dtsi` and
+  `imx95_evk_mimx9596_m7.dts`. The `disp_irqsteer`, `disp_irqsteer_master*`,
+  `dpu`, `irqsteer` and `disp_mix` nodes carry the same values in both trees
+  (only property order differs). The `e53873cbd0ef` file has other peripheral
+  nodes ahead of them, so the display nodes sit about 39 lines later there
+  (for example `dpu` at 1093 instead of 1054). Line numbers below are
+  `v4.5.0`'s.
+- **Different:** `include/zephyr/drivers/display.h`. `e53873cbd0ef` has
+  `@version 0.11.0` and an additional 2-plane YUV 4:2:0 pixel format
+  enumerator that `v4.5.0` (`@version 0.10.0`) lacks, so every later line
+  moves. The display-event API (`supported_events`, `DISPLAY_EVENT_*`,
+  `display_register_event_cb()`) is the same in both.
+  `docs/imx95-m7-dpu-driver.md` cites `DISP.H` lines of the `e53873cbd0ef`
+  tree (394-469, 1023-1071); the `v4.5.0` lines are given where this file
+  uses them.
+
+No claim of this file changes meaning. This is a source comparison only; no
+hardware result is involved.
+
 ## 1. The two-stage interrupt path
 
 Findings:
@@ -78,12 +112,13 @@ Findings:
    of 64 inputs").
 2. The display-mix IRQSTEER sits at bus address `0x4b0b0000` (64 KiB window in
    Zephyr, 4 KiB in Linux) on both the Linux and the Zephyr/NXP-header view.
-   — *read from source* (`imx95.dtsi`; `nxp_imx95_m7.dtsi` `disp_irqsteer`;
+   — *read from source* (`imx95.dtsi`; `nxp_imx95_m7.dtsi:983-991`
+   `disp_irqsteer` at `v4.5.0`;
    `MIMX9596_cm7_COMMON.h` `DPU_IRQSTEER_BASE`).
 3. It is a separate block from the general IRQSTEER (`0x44680000`, NVIC
    224–233, `nxp,irq-offset = <234>`, 640 inputs) that the M7 DT lists for
-   other peripherals. — *read from source* (`nxp_imx95_m7.dtsi`;
-   `MIMX9596_cm7_features.h` `FSL_FEATURE_IRQSTEER_*`).
+   other peripherals. — *read from source* (`nxp_imx95_m7.dtsi:884-890` at
+   `v4.5.0`; `MIMX9596_cm7_features.h` `FSL_FEATURE_IRQSTEER_*`).
 4. Register layout (shared IP, from the Linux driver with
    `reg_num = num_irqs/32`): `CHANCTRL` at 0, then `CHnMASK`, `CHnSET`,
    `CHnSTATUS` arrays, then `CHnMINTDIS` and `CHnMASTRSTAT`. Register index is
@@ -226,8 +261,10 @@ All *read from source* (`fsl_dpu.h`, `fsl_dpu.c`, `display_socionext_dpu.c`):
   `display_register_event_cb()` and a `timestamp` in `display_event_data`, but
   the DPU driver sets no `supported_events` and implements no callback
   registration, so `display_register_event_cb()` returns `-ENOSYS`
-  (`docs/imx95-m7-dpu-driver.md` §5, `DISP.H:394-469, 1023-1071`,
-  `DRV:139-150, 332-337`; *read from source*). The HAL never programs the
+  (`display.h:365, 400-412, 596, 890-909` and `display_socionext_dpu.c:139-150,
+  332-337` at `v4.5.0`, re-read 2026-11-29; `docs/imx95-m7-dpu-driver.md` §5
+  cites the `e53873cbd0ef` lines `DISP.H:394-469, 1023-1071`; *read from
+  source*). The HAL never programs the
   FrameGen `INTCONFIG` registers (`HAL.c:276`, struct member only), so
   enabling FrameGen INT0-3 would need a direct write; what value selects
   "per frame" is not examined (*inferred* from absence of use).
@@ -295,18 +332,21 @@ Findings:
    `nxp,irq-offset = <874>`, `nxp,num-irqs = <512>`, `disp_mix` power
    domain) with masters 0,1,2,3,4,7 on NVIC 214,215,216,217,218,219. Both
    the IRQSTEER and its masters are `status = "disabled"`. — *read from
-   source* (`nxp_imx95_m7.dtsi`).
+   source* (`nxp_imx95_m7.dtsi:120-124, 983-1052` at `v4.5.0`).
 4. In the same DT, `mipi_dsi` uses the display IRQSTEER (master 0, input 48)
    but `dpu` declares `interrupts = <215 0>` with no `interrupt-parent`, so it
-   is a direct NVIC line. That is output group 1 (inputs 64–127, "stream 0"
+   is a direct NVIC line (`nxp_imx95_m7.dtsi:1054-1060` for `dpu`,
+   `:1063-1073` for `mipi_dsi` at `v4.5.0`; the binding requires
+   `interrupts`, `socionext,dpu.yaml:14-15`). That is output group 1 (inputs 64–127, "stream 0"
    of Linux), not a level-1 line of its own. — *read from source*; the
    implication that the DPU's event inputs must be unmasked in the display
    IRQSTEER (and that the IRQSTEER must be enabled) for NVIC 215 to ever fire
    is *inferred*: nothing in the DT or the driver enables
    `disp_irqsteer` today, and the DPU driver never touches it.
 5. Neither EVK board for the M7 enables `disp_irqsteer`; the 9596 board file
-   only enables `zephyr_dpu` and `zephyr_mipi_dsi`. — *read from source*
-   (`imx95_evk_mimx9596_m7.dts`).
+   only declares the `zephyr_dpu` and `zephyr_mipi_dsi` aliases (empty
+   `&dpu {}` / `&mipi_dsi {}` references that leave the nodes `disabled`).
+   — *read from source* (`imx95_evk_mimx9596_m7.dts:302, 304` at `v4.5.0`).
 6. With only groups 1 (215) bound, the M7 sees stream-0 events (ExtDst0 /
    DomainBlend0 / DisEngCFG0 / FrameGen0, inputs 64–92 on the Linux numbering)
    and nothing else. The stream-0 vblank (DisEngCFG0 frame complete, input 74)
@@ -423,6 +463,72 @@ For a **vblank callback**:
 For reporting honestly, any measurement taken this way must record which of
 the two events was timestamped; no hardware result is claimed by this file.
 
+## Vblank versus latch
+
+Two different things are easy to conflate when a driver reports "the frame
+was shown":
+
+- **Vblank** is frame timing: an event the display engine's frame generator
+  raises once per displayed frame, at a fixed point in the frame. It tells
+  software where the scan is. By itself it does not say a new framebuffer
+  address was applied.
+- **Latch** is when shadowed (double-buffered) register writes take effect.
+  The CPU writes the framebuffer address or a layer enable into a shadow
+  copy; a shadow-load trigger arms the transfer; the hardware copies shadow
+  to active at a defined moment. A latch event says the new state is now
+  active.
+
+Findings (2026-11-29 reads unless another date is given):
+
+1. **Which DPU bit reports each, in the pinned DPU sources.** In Linux
+   (`dpu95-crtc.c`) vblank is DisEngCFG frame complete (MDR5 group-0 bit 19,
+   input 74 on stream 0) and latch is ExtDst0 shadow load (bit 3, input 64),
+   with the DomainBlend and DisEngCFG shadow loads (bits 15 and 18) as
+   further latches. Linux does not use the FrameGen `INT0..3` interrupts for
+   vblank. — *read from source* (§2.2, §2.3). Note that DisEngCFG is the
+   display-engine configuration block; this file does not show that its
+   frame-complete event is raised by the FrameGen itself, so "frame
+   generator" in the vblank definition above is the generic meaning, and
+   which DPU block raises Linux's vblank bit is as named, not verified
+   (*inferred*).
+2. **Whether those bits mean on i.MX95 what their names suggest is not
+   shown.** No reference-manual text was read. The Linux comment puts the
+   frame-complete event after the ExtDst shadow load by "about a time
+   duration of an entire vblank" (*read from source*); that is a comment, not
+   a measurement. The reading "shadow load = latch took effect at the end of
+   the last blanking line; frame complete = vblank" is *inferred*
+   (`docs/imx95-m7-dpu-driver.md` §4). They are separate bits, so a vblank
+   timestamp is not a latch timestamp.
+3. **Linux counters.** One `/proc/interrupts` read, *observed 2026-11-27*:
+   frame complete 13824 and ExtDst0 shadow load 13538 on stream 0 (§2.2).
+   The near-equal counts are observed; "one latch per frame" is *inferred*.
+   Phase and latency between them were not measured (**not measured**).
+4. **What the Zephyr driver exposes at `v4.5.0`** (*read from source*, same
+   text at `e53873cbd0ef`). `display_socionext_dpu.c` enables only
+   `kDPU_Group0ExtDst0ShadowLoadInterrupt` (`:302`); its ISR clears the
+   group-0 status and gives a semaphore on that bit alone (`:197-207`);
+   `dpu_write` sets the buffer address, triggers an ExtDst0 shadow load
+   (`:59-64, 127`) and blocks on the semaphore (`:134`). So the driver waits
+   on a **latch** event, never on vblank, and handles no DisEngCFG
+   frame-complete or FrameGen event. `dpu_get_capabilities` sets no
+   `supported_events` (`:139-150`) and the API table has no `register_event_cb`
+   (`:332-337`), so `display_register_event_cb()` returns `-ENOSYS`
+   (`display.h:890-909`); the API's `DISPLAY_EVENT_VSYNC` and
+   `DISPLAY_EVENT_FRAME_DONE` (`display.h:406-408`) are unused by this driver.
+5. **Consequence for the Linux comparison (*inferred*).** `dpu_write`
+   returning is closest to Linux's wait for the ExtDst shadow load in atomic
+   flush (§2.2), not to Linux's page-flip completion, which is sent from the
+   frame-complete handler. A measurement must say which event was stamped
+   (end of §6).
+6. **Unknown:** the reference-manual definition of each bit and of the
+   point in the frame where shadow load applies; whether the ISR, which clears
+   every status bit it reads (`:203`), can drop an event that arrives between
+   read and clear; the latch-to-frame-complete interval on the M7; whether the
+   M7 sees the same bank contents as Linux (§2.3). All **not measured**; no
+   hardware result is claimed. `docs/imx95-m7-latch-measure.md` and
+   `docs/imx95-m7-dpu-driver.md` were read for consistency and are not edited;
+   the driver doc's own vblank-versus-latch gap is left to a later item.
+
 ## 7. Open items for the M2 list
 
 1. Obtain Toradex's imx-sm config (`verdin-imx95.cfg`) and re-check §5 against
@@ -488,6 +594,12 @@ All sources are the pinned ones named above or the repository docs cited.
    **not measured**. Step 6 notes that input 74 is not in the MCUX display-0
    mask.
 10. **Open items (§7)** updated to match the above.
+
+11. **Zephyr re-pinned to `v4.5.0` (2026-11-29).** The Zephyr pin moved from
+    `e53873cbd0ef` (4.5.99) to the repository's `v4.5.0`; each Zephyr claim
+    was re-read there (see "Re-pin of the Zephyr citations"), line numbers
+    replaced, and the `display.h` difference recorded. Added "Vblank versus
+    latch". No claim changed meaning (*read from source*).
 
 Not changed because nothing settled it: the §1 IRQSTEER register offsets
 (derived), the `nxp,irq-offset = <874>` and NVIC 214-219 numbers (they agree
