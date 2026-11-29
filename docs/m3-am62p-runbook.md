@@ -52,6 +52,9 @@ sharing the DSS), [am62p-zephyr-upstream-source.md](am62p-zephyr-upstream-source
 | `scripts/camera-check.py` | host | stdout |
 | `scripts/am62p-photo-manifest.py` | host | stdout |
 | `scripts/check-photo-metadata.py` | host | stdout (`strip` writes OUT) |
+| `scripts/am62p-trace-extract.py` | host | stdout |
+| `scripts/check-am62p-trace-size.sh` | host | nothing |
+| `scripts/am62p-dss-regdump.sh` | board (read-only, `ssh sh -s`) | stdout, which you redirect on the host |
 | `scripts/am62p-dss-regs.py` | host | stdout |
 | `scripts/check-m3-report.sh` | host | nothing |
 | `scripts/am62p-torizon-check.sh` | host, over ssh (read-only) | nothing |
@@ -189,6 +192,38 @@ and trace entry of the image, and the trace buffer size
 wrapped buffer loses the first lines. The log stays on the board under
 `/tmp`; keep `<S>/run.log` from the host side.
 
+Before the run, the host can check that the console's `SCENE` and `RESULT`
+lines fit the trace buffer (host stand-in, not a board result; default input
+is `cargo test -p composition-twoplane board_scenes -- --nocapture`, or name a
+console file):
+
+```sh
+sh scripts/check-am62p-trace-size.sh [-c <console-file>] [-s <source-dir>]
+```
+
+Output `TRACE-SIZE PASS used=<n> size=<m>`, `FAIL ...` (exit 1) or `SKIP:
+size not found` (exit 0, nothing was checked).
+
+Optional raw trace dump. While the core is still running (before step 9 and
+the reboot), read the whole ring buffer and let the host cut out the last
+run's own lines. debugfs must be mounted and the file is readable by root
+only; `<REMOTEPROC>` is the same index as above:
+
+```sh
+ssh <board> cat /sys/kernel/debug/remoteproc/remoteproc<REMOTEPROC>/trace0 > <S>/trace0.raw
+python3 scripts/am62p-trace-extract.py <S>/trace0.raw > <S>/console.txt
+python3 scripts/am62p-scenes.py summary <S>/console.txt
+```
+
+The extractor drops NUL padding and takes the lines from the last
+`BEGIN hwlayer-manager board test am62p_r5f` banner (or the last `SCENE 1`)
+to the first `RESULT` after it. Exit 0: a complete run was found (`RESULT
+FAIL` still exits 0; the verdict is the summary's). Exit 1: no run or the
+last run is incomplete (`no RESULT line`, `missing SCENE n`; reason on
+stderr). Exit 2: usage or unreadable file. A wrap that cut the banner and
+`SCENE 1` makes the run incomplete. The `trace:` lines of `<S>/run.log` stay
+the primary record; this is a second read of the same buffer.
+
 **Do not run `restore` yet if you still want the display for photographs.**
 Restore happens in step 9.
 
@@ -259,7 +294,32 @@ Exit 0 clean, 1 metadata found (strip into a new file, then check the new
 file; a checksum of the picture changes by stripping), 2 not parseable.
 Pixel contents are not examined: look for a visible serial number yourself.
 
-Optional DSS state per scene: if the session saved a DRM atomic state
+Optional read-only DSS register dump. It runs on the board over ssh, writes
+nothing there, and its output goes to the host parser. Take it while the
+display is still showing a scene (before step 9):
+
+```sh
+ssh <board> sh -s < scripts/am62p-dss-regdump.sh > <S>/dss-regs.txt
+python3 -I scripts/am62p-dss-regs.py <S>/dss-regs.txt
+```
+
+If there is no `devmem`/`devmem2`, `/dev/mem` is unreadable or the first read
+fails, it prints `REGDUMP SKIP: <reason>` and exits 0: that is no dump. A
+later failing read becomes a `#` comment line.
+
+**Its values, including the GO bit, are not evidence.** The register offsets
+inside each region are written from memory and the field positions in
+`am62p-dss-regs.py` are not yet checked: until both are checked against the
+kernel tidss source (`tidss_dispc_regs.h`, `tidss_dispc.c`), do not put a
+value or a GO bit from this dump in the report as a result. Set the
+`DSS_OFF_*` or `DSS_BASE_*` environment variables (names in
+[scripts/am62p-dss-regdump-README.md](../scripts/am62p-dss-regdump-README.md))
+to override an offset or base without editing the script. They must reach
+the board's shell: `ssh <board> env DSS_OFF_<NAME>=<value> sh -s < scripts/am62p-dss-regdump.sh`. A read may also
+return the shadow or the work copy, and `/dev/mem` access may be refused
+(`STRICT_DEVMEM`). Not run on a board when this was written.
+
+Other DSS state per scene: if the session saved a DRM atomic state
 (`drm-state`, from debugfs `dri/N/state` over ssh) or a register text in the
 `regdump` format, run `python3 -I scripts/am62p-dss-regs.py [--json] FILE`.
 Pass: exit 0 and a table of VP and planes. Exit 2: unknown format. The
