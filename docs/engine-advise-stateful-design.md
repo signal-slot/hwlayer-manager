@@ -1,8 +1,10 @@
 # Design note: stateful `Engine::advise` (roadmap after WP5-03)
 
-Status (2026-11-28): **proposal. No code, no header change.** This note covers one roadmap item: an `advise` that lives in the `Engine` and keeps state between frames. It does not edit [`advisory-planner-design.md`](advisory-planner-design.md) (WP5-03), which stays the reference for the stateless form.
+Status (2026-11-29): **the host-only Rust core is implemented as the caller-owned variant of Q1** (read from source, 2026-11-29): the free functions `advise_with_memory` / `report_outcome` / `reset` over a caller-owned `AdviseMemory`, in `crates/composition-core/src/advise_stateful.rs`, on a candidate loop shared with the stateless `advise`. **`Engine::advise`, `report_outcome` / `reset_advise_memory` on `Engine`, and the C ABI of §5 are not built yet** and are the next roadmap step; §4 (the proposed Engine form) and §5 stay proposals, and the header is unchanged. §4.1 gives the real signatures. Earlier status (2026-11-28): proposal, no code.
 
-Tags: **read from source (2026-11-28)** is what the tree at commit `aca3066` does today. **Inferred** is reasoning from that, and covers all of the proposal. Nothing here is observed on hardware, nothing is measured, and no upstream acceptance is implied. Sizes and costs in §3 are estimates until a `size_of` test and a host timing exist (**not measured**).
+This note covers one roadmap item: an `advise` that lives in the `Engine` and keeps state between frames. It does not edit [`advisory-planner-design.md`](advisory-planner-design.md) (WP5-03), which stays the reference for the stateless form.
+
+Tags: **read from source (2026-11-28)** is what the tree at commit `aca3066` did (§1-§3, §5, §7 as written). **Read from source (2026-11-29)** is what `advise_stateful.rs` and its tests do in the tree at `4436536`, plus host test runs. **Inferred** is reasoning from that, and covers all of the proposal. Nothing here is observed on hardware, nothing is measured, and no upstream acceptance is implied. Sizes and costs in §3 are estimates until a `size_of` test and a host timing exist (**not measured**).
 
 ## 1. Why state at all (inferred)
 
@@ -98,7 +100,7 @@ Why a TTL and not a permanent ban (inferred): TEST_ONLY failures can depend on t
 
 `Advice` gets a new reading: `Blocker::Backend` already exists; a skipped candidate is reported as `Blocker::Backend` too, with a flag `from_memory` so a log can tell "refused now" from "refused earlier". Whether to add the flag or a new `Blocker` variant is open (Q5; the stateless design chose no new `RejectReasons` bits, decision 5).
 
-## 4. Proposed Rust API (inferred)
+## 4. Proposed Rust API (inferred; the Engine form is not built, §4.1 is what was)
 
 ```rust
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,9 +135,82 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
 
 * `&mut self` because the memory is updated. It does not touch buffer states, the event queue or `generation` (§6, test 1).
 * The stateless `advise` is unchanged and remains the base. `Engine::advise` calls an internal function that takes `&mut AdviseMemory` and shares the candidate loop; the loop moves into a helper used by both, so the stateless path is the stateful path with an empty memory and `hold_frames = 0`. That identity is a test (§6, test 2).
-* `AdviseMemory` fields are private; the type is exposed only if a caller-owned memory is wanted (Q1).
+* `AdviseMemory` fields are private; the type is exposed only if a caller-owned memory is wanted (Q1). (Built as the caller-owned form; see §4.1.)
 * `hold_frames == 0 && refusal_ttl_frames == 0` must give exactly the stateless advice.
 * Name clash: the design note's earlier sketch used `Engine::advise(&mut self, frame, compose)`; this form replaces it with `options`. The existing stateless `advise` keeps its name in the `composition_core::advise` module; the method is not ambiguous, but docs must say which is meant.
+
+## 4.1 Rust API as built (read from source, 2026-11-29)
+
+This is the caller-owned form of Q1, in `composition_core::advise_stateful`. It is **not** the Engine form of §4: no method was added to `Engine`, `engine.rs` and the header are untouched, and `CE_ENGINE_SIZE` does not change. The stateless `advise` / `explain_layer` are unchanged; both it and the stateful call run one crate-private candidate loop in `advise.rs` (`Prepared`, `SearchState`, `CandidateHooks`).
+
+```rust
+pub const MAX_REFUSALS: usize = 8;          // refusal ring; a full ring overwrites the oldest
+
+pub struct AdviseMemory { /* private; one per output; also Default */ }
+impl AdviseMemory {
+    pub const fn new() -> Self;
+    pub fn output(&self) -> Option<OutputId>; // output it is bound to
+    pub fn tick(&self) -> u64;                // calls counted since the last clear
+    pub fn has_advice(&self) -> bool;
+    pub fn refusal_count(&self) -> usize;
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StatefulOptions<'a> {
+    pub advise: AdviseOptions,
+    pub layer_keys: &'a [u64],      // empty = match by index; else one key per layer
+    pub hold_frames: u16,           // 0 = hysteresis off
+    pub refusal_ttl_frames: u16,    // 0 = remember nothing
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome { Committed, CommitFailed }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatefulError {
+    Advise(AdviceError),                              // stateless errors underneath; From<AdviceError>
+    KeyCount { expected: usize, got: usize },
+    NoPriorAdvice,
+    WrongOutput { memory: OutputId, given: OutputId },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StatefulAdvice { /* private */ }
+impl StatefulAdvice {
+    pub fn advice(&self) -> &Advice;
+    pub fn into_advice(self) -> Advice;
+    pub fn from_memory_skips(&self) -> u32;   // candidates skipped from a remembered refusal
+    pub fn identity_used(&self) -> bool;      // keys used (true) or index matching (false)
+    pub fn held(&self) -> bool;               // previous run kept though a smaller one was legal
+}
+
+pub fn advise_with_memory<L: BufferLookup>(
+    memory: &mut AdviseMemory,
+    frame: &Frame<'_>,
+    caps: &Capabilities,
+    buffers: &L,
+    options: &StatefulOptions<'_>,
+    epoch: u32,
+    accept: impl FnMut(&Plan, Option<usize>) -> Verdict,
+) -> Result<StatefulAdvice, StatefulError>;
+
+pub fn report_outcome(
+    memory: &mut AdviseMemory,
+    output: OutputId,
+    outcome: Outcome,
+    refusal_ttl_frames: u16,      // pass the same value as the advise calls
+) -> Result<(), StatefulError>;
+
+pub fn reset(memory: &mut AdviseMemory);  // forgets everything, the output binding included
+```
+
+* **`epoch`** is a caller-supplied `u32`. A call with an epoch other than the one in the memory clears the memory first (runs, streak, refusals, last advice), so that call equals the stateless one. The caller should pass something that changes with the capability set or a `probe`; the module does not read `generation` (no `Engine` is involved). That an epoch of the caller's choosing is enough is **inferred**.
+* **Rules as implemented** (the module documentation is the authority). With `hold_frames > 0` the previous run is tried first. If it is illegal, the stateless order follows at once. If it is legal, only runs with fewer composed layers are searched; a legal one is taken on the `hold_frames`-th consecutive call (`N - 1` calls keep the old run), otherwise the previous run is kept, a same-size run included. A candidate whose signature is remembered as refused and not expired is skipped without calling `accept`; a plan `accept` refuses is remembered for `refusal_ttl_frames` calls. `report_outcome(CommitFailed)` remembers the last advice as refused, resets the streak and makes the next call drop the previous run; `Committed` changes nothing.
+* **Equivalence at zero.** `hold_frames == 0 && refusal_ttl_frames == 0` with no refusal in the memory gives an `Advice` equal to `advise`, `candidates()` and `backend_checks()` included. With `hold_frames == 0` the whole hysteresis is off, the same-size rule too; this differs from §3.2 step 4 as written (see Q3 in §8).
+* **Errors.** A key count other than 0 or `frame.layers.len()` is `KeyCount`. A memory used for another output is `WrongOutput` (not cleared; call `reset`). `report_outcome` with no advice is `NoPriorAdvice`. Errors before the search change nothing; an error of the search keeps the counted call and the refusals recorded during it and leaves the remembered advice as it was.
+* **Size.** `size_of::<AdviseMemory>()` is **432 bytes on the host build** (x86_64 Linux, printed by `advise_stateful_fuzz` on 2026-11-29; host run). The in-crate test `memory_size_is_bounded` only bounds it (`<= 512`, `>= 16 * MAX_LAYERS + 16 * MAX_REFUSALS`); there is no exact-value pin. The size on `thumbv7em-none-eabihf` is **not measured**.
+
+The Engine form of §4 and the ABI of §5 would wrap these functions with the engine's capabilities, buffers and `backend.check`. They stay proposals.
 
 ## 5. Proposed C ABI (inferred)
 
@@ -179,6 +254,28 @@ Which of `CE_ENGINE_SIZE` growth or a separate caller-owned memory block avoids 
 
 ## 6. Tests it would need (inferred; host only)
 
+Which exist (read from source, 2026-11-29; all host only). Tests 1, 13 and the `Engine` parts of 7, 9 and 14 need the Engine form or the C ABI and **do not exist**. For the caller-owned form:
+
+* `crates/composition-core/src/advise_stateful.rs`, `mod tests` (28 tests ran with `cargo test -p composition-core --lib advise_stateful`): epoch change clears the memory (test 8), a same-size run is kept, refusal and ring bookkeeping (tests 6, 7, 10), and `memory_size_is_bounded` (test 14, a bound only).
+* `crates/composition-core/tests/advise_stateful.rs`: the harness for frame sequences (alternating layer, run becomes illegal, smaller run legal, rotated buffer ids with the same keys, random sequences) with a legality check and the **stateless** baseline only; it has no call of `advise_with_memory`. It is the base for tests 3-5; they are **not** covered by it.
+* `crates/composition-fake/tests/advise_stateful_fuzz.rs`: frame-sequence fuzz over the fake topologies. `zero_options_equal_stateless_advice` (test 2), `random_hold_and_ttl_are_legal_and_deterministic` (tests 4, 10, 11, 12 minus the Engine parts; constant `size_of`), `key_count_mismatch_errors_and_keeps_memory` (test 9, key count), `epoch_change_gives_stateless_advice` (test 8), and the stateless baseline fuzz.
+* `crates/composition-fake/tests/advise_stateful_replay.rs`: replay of recorded scenes. **Host replay, not a hardware result.** From `cargo test -p composition-fake --test advise_stateful_replay -- --nocapture --test-threads=1` (2026-11-29), plane-set changes between consecutive frames:
+
+| sequence | stateless | stateful (h0/t0, h2/t0, h4/t0, h0/t4, h2/t4, h4/t4: all equal) |
+| --- | --- | --- |
+| rk3588 ramp 1..16..1 | 36 | 36 |
+| rk3588 bottom layer toggles (9/8) | 0 | 0 |
+| rk3588 alternates 7/8 at reach | 15 | 15 |
+| bcm2711 ramp 1..16..1 | 20 | 20 |
+| bcm2711 bottom layer toggles (13/12) | 0 | 0 |
+| bcm2711 alternates 11/12 at reach | 15 | 15 |
+
+  On these scenes the stateful advisor changes the plane set exactly as often as the stateless one. This is **not evidence that hysteresis reduces flapping**, and not evidence against it: no scene has a layer toggling below the run, which is the case hysteresis is for (test 3). That scene is a gap and its effect is **not measured**.
+
+Not found in the tree, so **not built**: test 3 with `stateful < stateless` asserted, test 5 (switch exactly on the `N`-th better frame), and an exact `size_of` pin. The in-crate tests may cover parts of 5; not checked line by line here (**inferred** from the test names only).
+
+The original list follows unchanged.
+
 1. **No side effects.** `Engine::advise` leaves buffer states, the event queue, pending submissions and `generation` unchanged, and never calls `backend.commit` (counting fake backend). This is test 9 of the stateless note, which does not exist yet.
 2. **Equivalence at zero.** With empty memory, or `hold_frames = 0` and `refusal_ttl_frames = 0`, `Engine::advise` equals `composition_core::advise` for the same inputs. Random frames from the existing fake topologies and fuzz seeds (`crates/composition-fake`).
 3. **No flapping.** A replay of a frame sequence in which one layer toggles legality for one frame: stateless advice changes the run, stateful with `hold_frames = N` does not until the streak reaches `N`. Count run changes over the sequence; assert stateful is not more than stateless.
@@ -215,17 +312,19 @@ Not testable here: that a compositor sees fewer glitches or lower cost. That nee
 
 ## 8. Open questions for the owner
 
-* **Q1.** Memory inside the engine (grows `CE_ENGINE_SIZE` if there is no headroom) or in a caller-owned block (no growth, but not engine-held and the caller handles the lifetime).
-* **Q2.** Layer identity as a side array of keys, or a field in `Layer` (reverses decision 3 and changes `ce_layer`). And what a missing or mismatched key array does: error or index matching.
-* **Q3.** Defaults and units: `hold_frames`, `refusal_ttl_frames`, frames or time. No data supports any value.
-* **Q4.** Whether plane stickiness inside a run is wanted. It needs a preference input in the planner.
-* **Q5.** How a refusal from memory is reported: same `Blocker::Backend`, a flag, or a new variant.
-* **Q6.** Header versioning: size-check functions only, or an `CE_ABI_VERSION` macro.
-* **Q7.** Whether the engine's `advise` replaces `Engine::validate` for compositors, or both stay (this note keeps both).
+* **Q1. Taken by the implementation, owner may revisit** (read from source, 2026-11-29): caller-owned `AdviseMemory`, one per output; `CE_ENGINE_SIZE` does not grow. The Engine-held form is not built and stays open. Original question: memory inside the engine (grows `CE_ENGINE_SIZE` if there is no headroom) or in a caller-owned block (no growth, but not engine-held and the caller handles the lifetime).
+* **Q2. Taken by the implementation, owner may revisit** (read from source, 2026-11-29): a side array `layer_keys: &[u64]`, `Layer` unchanged; empty means index matching, any other length is `StatefulError::KeyCount`. Original question: layer identity as a side array of keys, or a field in `Layer` (reverses decision 3 and changes `ce_layer`). And what a missing or mismatched key array does: error or index matching.
+* **Q3. Taken by the implementation, owner may revisit** (read from source, 2026-11-29): both fields count frames (calls for one output) and default to 0, which gives the stateless advice; `hold_frames = 0` turns the whole hysteresis off, the same-size rule included. No data supports any non-zero value (**not measured**). Original question: defaults and units, `hold_frames`, `refusal_ttl_frames`, frames or time.
+* **Q4 (still open).** Whether plane stickiness inside a run is wanted. It needs a preference input in the planner.
+* **Q5. Taken by the implementation, owner may revisit** (read from source, 2026-11-29): a candidate skipped from memory reads `Blocker::Backend`; no new `Blocker` variant, no `RejectReasons` bit; the count is `StatefulAdvice::from_memory_skips()`, not a per-layer flag. Original question: how a refusal from memory is reported: same `Blocker::Backend`, a flag, or a new variant.
+* **Q6 (still open).** Header versioning: size-check functions only, or an `CE_ABI_VERSION` macro.
+* **Q7 (still open).** Whether the engine's `advise` replaces `Engine::validate` for compositors, or both stay (this note keeps both).
 
 ## 9. What this note does not claim
 
-* Nothing is implemented, and nothing was run; the current-behaviour section is a reading of the source at `aca3066`.
+* The Engine form (§4) and the C ABI (§5) are not implemented. The caller-owned Rust core (§4.1) is implemented, and its host tests were run on 2026-11-29 (read from source and host runs). The current-behaviour section is a reading of the source at `aca3066`.
+* **No hardware, no compositor acceptance, no timing.** No board or compositor has used the stateless or the stateful form, and no compositor was run to see whether it takes the advice. The replay counts and the 432-byte size are host figures, not a hardware result.
+* No claim that hysteresis reduces plane-set changes: the recorded-scene replay shows equal counts, and the scene that would show a difference is not built.
 * No size, timing, power or glitch figure is claimed. The estimates in §3 are not measured.
 * No claim that Weston or libliftoff has the same problem, or that they would take this; neither was read for this note. No upstream acceptance is implied.
 * No hardware: no board or compositor has used the stateless form either (see the design note, §7).
