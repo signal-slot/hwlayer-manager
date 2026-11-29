@@ -1,0 +1,351 @@
+# Board metrics: session runbook
+
+**These board figures sit outside the milestones. They say nothing about
+M1, M2 or M3.** A session that follows this runbook does not pass or fail a
+milestone, does not fill a cell of
+[docs/m2-comparison-plan.md](m2-comparison-plan.md) §3, and is not the M3
+AM62P regression. Every page it writes repeats this sentence.
+
+This page is the ordered checklist for one board-metrics session on an idle,
+non-NXP Linux DRM board. The definitions of the metrics are in
+[docs/board-metrics.md](board-metrics.md); this page only says what to do,
+in which order. It holds no board figure. Each step is tagged **read from
+source** (code or docs of this repository) or **inferred** (a rule this
+runbook sets, or a conclusion drawn from the sources).
+
+Boards in scope for the first sessions (inferred, from the plan): Raspberry
+Pi 5 (BCM2712, vc4), reTerminal (CM4, BCM2711, vc4), Raspberry Pi 4
+(BCM2711, vc4) and STM32MP257F-DK (LTDC). Not in scope: any NXP board, the
+Verdin AM62P, the NanoPC-T6 and the Armadillo X2.
+
+## Hard rules (inferred: session rules of this plan)
+
+Keep these through every step. If a step would break one, skip the step and
+say so on the page.
+
+1. **Exit 2 means stop.** `m2scene` exits 2 when it cannot become DRM
+   master; it never stops other processes (read from source:
+   [m2scene.rs](../crates/composition-drm/examples/m2scene.rs), the
+   `DRM master unavailable` failure after `acquire_master_lock`). The session
+   must not stop, signal, restart or reconfigure another process to free the
+   master. Report the exit, the `VERDICT m2scene: FAIL DRM master unavailable
+   ...` line and, if known, the holder (step 2); then go to step 10 (restore
+   check) and step 12 (page). Do not retry with the holder stopped.
+2. **Only `/tmp` on the board.** Every file you copy or create on the board
+   goes into one session directory under `/tmp`, removed at the end.
+3. **No installs.** No package install, no `pip`, no new system files.
+4. **No `vkms`, no udev, no seat.** Never load `vkms` or any module; never
+   touch udev rules, logind or seat configuration.
+5. **No identifiers in the repository.** Board addresses, host names,
+   serial numbers, MAC addresses, UART paths and ssh targets never go into a
+   file or a commit message
+   ([scripts/check-no-board-secrets-README.md](../scripts/check-no-board-secrets-README.md),
+   [scripts/check-no-farm-ids-README.md](../scripts/check-no-farm-ids-README.md)).
+6. **No figure is invented.** A metric that has no source is written as
+   "not measured" or "not available", never estimated.
+
+## Helper scripts (read from source)
+
+All of these exist at this commit. Each has a README next to it. The board
+side scripts are POSIX sh and read-only; the host side scripts are Python 3
+standard library only and run with `python3 -I`.
+
+| Step | Where | Script |
+|------|-------|--------|
+| build | host | [scripts/cross-aarch64.sh](../scripts/cross-aarch64.sh) |
+| display state | board | [scripts/display-state.sh](../scripts/display-state.sh), [scripts/drm-holders.sh](../scripts/drm-holders.sh), [scripts/drm-info.sh](../scripts/drm-info.sh) |
+| run context | board | [scripts/cpu-clock-context.sh](../scripts/cpu-clock-context.sh) |
+| repeat runs, CPU and RSS | board | [scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), [scripts/proc-sample.sh](../scripts/proc-sample.sh) |
+| log check | host | [scripts/check-cetrace-log.sh](../scripts/check-cetrace-log.sh) |
+| figures | host | [scripts/trace-to-metrics.py](../scripts/trace-to-metrics.py), [scripts/trace-extra-metrics.py](../scripts/trace-extra-metrics.py), [scripts/frame-interval-metrics.py](../scripts/frame-interval-metrics.py), [scripts/metrics-summary.py](../scripts/metrics-summary.py), [scripts/metrics-table.py](../scripts/metrics-table.py) |
+| picture | host | [scripts/m2scene-expect.py](../scripts/m2scene-expect.py), [scripts/camera-check.py](../scripts/camera-check.py) |
+| page | host | [scripts/metrics-page-skeleton.sh](../scripts/metrics-page-skeleton.sh), [scripts/check-metrics-page.sh](../scripts/check-metrics-page.sh), [scripts/check-observed-metrics-layout.sh](../scripts/check-observed-metrics-layout.sh) |
+
+## Checklist
+
+### 1. Prepare on the host (read from source)
+
+- Check out the commit you will build and write its short SHA down; the page
+  quotes it.
+- Rehearse once without a device:
+  `cargo run -p composition-drm --example m2scene -- --dry-run`. It prints
+  the `RUN` line, the scene and the plan on a modelled topology. It is not a
+  hardware result and its output is never quoted as a figure.
+- Cross-build:
+  `scripts/cross-aarch64.sh -p composition-drm --example m2scene`
+  ([scripts/cross-aarch64-README.md](../scripts/cross-aarch64-README.md)).
+  The script prints the executable path on stdout and fails unless `file`
+  says `ARM aarch64`. Keep the `toolchain:` line for the page.
+
+### 2. Record the display state first (read from source)
+
+Before anything runs on the board, copy the board-side scripts of the table
+above into one session directory under `/tmp` and save a "before" snapshot
+there. All of these only read; none changes anything.
+
+```sh
+sh display-state.sh snapshot > before.txt
+sh drm-holders.sh > holders-before.txt
+sh drm-info.sh > drm-info.txt
+```
+
+- `display-state.sh` records the DRM holders by command name and the state
+  of the usual display units
+  ([scripts/display-state-README.md](../scripts/display-state-README.md)).
+  Run it as the same user in both snapshots.
+- `drm-info.sh` gives the kernel, driver per card, connectors and their
+  modes, and the refresh if debugfs is already readable; otherwise it says
+  `refresh=not available` and nothing is guessed
+  ([scripts/drm-info-README.md](../scripts/drm-info-README.md)). Never mount
+  debugfs for it.
+- Note what the panel shows (text console, compositor picture, nothing).
+
+This snapshot is what step 10 compares against. If the board is not idle (a
+user session, a running demo), stop and report that instead of measuring
+(inferred).
+
+### 3. Deploy (inferred)
+
+- Copy the `m2scene` binary into the same session directory. Nothing else.
+- Find the card that drives the panel from `drm-info.txt` (the connector
+  with `status=connected`). Use that `/dev/dri/cardN` in every run.
+
+### 4. Context of the run (read from source)
+
+```sh
+sh cpu-clock-context.sh > context.txt
+```
+
+It records the cpufreq governor, the frequencies and the thermal zones as
+`CONTEXT` lines, with `not available` for anything unreadable
+([scripts/cpu-clock-context-README.md](../scripts/cpu-clock-context-README.md)).
+These are context, not figures.
+
+### 5. Run the scene: three runs, 300 frames each (read from source)
+
+`board-metrics-run.sh` runs `m2scene --profile generic` three times with
+300 frames each, writes `run-K.log` (a `# cmd:` line, then stdout and stderr
+of `m2scene`) and `summary.txt`, and stops after a run that exits 2
+([scripts/board-metrics-run-README.md](../scripts/board-metrics-run-README.md)).
+`m2scene` prints its own `# date: YYYY-MM-DD` line, so the log is accepted
+by `trace-to-metrics.py` without editing (read from source: `main()` in
+[m2scene.rs](../crates/composition-drm/examples/m2scene.rs)).
+
+**Known mismatch (read from source, finding).** `board-metrics-run.sh` calls
+its sampler as `SAMPLER -p PID -o FILE -n N` and discards the sampler's
+stdout, but `proc-sample.sh` takes no `-o` option (its `getopts` string is
+`p:i:n:r:l:`), so given `proc-sample.sh` directly it exits 2 and no CPU or
+RSS figure is written. Until one of the two scripts changes, pass a
+two-line adapter in the session directory as the sampler. It is a file
+under `/tmp`, not an install:
+
+```sh
+cat > sampler.sh <<'EOF'
+#!/bin/sh
+while getopts p:o:n: o; do case $o in p) p=$OPTARG;; o) f=$OPTARG;; n) n=$OPTARG;; esac; done
+exec sh "$(dirname "$0")/proc-sample.sh" -p "$p" -n "$n" -l m2scene > "$f"
+EOF
+chmod +x sampler.sh
+sh board-metrics-run.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dri/cardN
+echo "exit=$?" >> runs/summary.txt
+```
+
+Each `runs/run-K.proc` then holds `proc-sample.sh` output (`cpu_total_ms`,
+`rss_max_kib`, per-sample lines;
+[scripts/proc-sample-README.md](../scripts/proc-sample-README.md)). If a
+`.proc` file is empty, record CPU and memory for that run as "not measured"
+with the reason. More runs are fine (`-r`); fewer than three is not a
+session.
+
+After each run read `summary.txt` and the `VERDICT` line of the log:
+
+| Exit | `VERDICT` | Meaning and next step |
+|------|-----------|-----------------------|
+| 0 | `DONE` | Good run. Continue. |
+| 2 | `FAIL DRM master unavailable ...` | Hard rule 1: report and stop measuring. |
+| 2 | `FAIL cannot open ...`, or a usage message | Wrong device or arguments. Fix the command, not the board. |
+| 1 | `FAIL ... no_plane layer=top reasons=0x10` | The board refuses the scene: step 6. |
+| 124 | none | The run hit the `-t` timeout. Report it; look at the last `CETRACE` lines. |
+| 1 | any other `FAIL` | Report it as the result, with the log. |
+
+(read from source: `main()` and the failure paths of
+[m2scene.rs](../crates/composition-drm/examples/m2scene.rs); exit 2 also
+covers an unopenable device and bad arguments, so always read the `VERDICT`
+line before deciding. `board-metrics-run.sh` writes every exit 2 as "not DRM
+master", so the `VERDICT` line is the one to quote.)
+
+### 6. If the scene is refused: the `--plane-alpha` variant (read from source)
+
+`plan.no_plane ... reasons=0x10` means no plane can do the scene's plane
+alpha on `top`. Report the refusal as the scene's result first, with the
+`VERDICT` line. Then re-run the three runs into a separate directory:
+
+```sh
+sh board-metrics-run.sh -b ./m2scene -o variant -s ./sampler.sh -- --device /dev/dri/cardN --plane-alpha 0xffff
+```
+
+The `RUN` line then carries `alpha=0xffff`. This is a **variant**, not the
+scene: label every figure from it "variant (plane alpha 0xffff)" on the page
+and never put it in the same column or median as scene figures.
+`trace-to-metrics.py` prints no `METRIC` lines for such a log (it notes it on
+stderr). Use `trace-extra-metrics.py --variant plane-alpha` and
+`frame-interval-metrics.py` for the variant's figures, and derive the commit
+to latched figure from the `CETRACE` lines with the definition of
+[docs/board-metrics.md](board-metrics.md) §(a); store the `awk` or script
+used next to the raw logs. `metrics-summary.py` keeps runs with `alpha=` or
+`variant=` apart from the scene runs.
+
+### 7. Picture: one KVM capture (read from source)
+
+While a run holds the scene on the panel, take one picture from the board's
+KVM. Build the expectation from the panel mode and judge the picture:
+
+```sh
+python3 -I scripts/m2scene-expect.py --width W --height H > expect.json
+python3 -I scripts/camera-check.py frame.png expect.json --panel full --rotation 0
+```
+
+([scripts/m2scene-expect-README.md](../scripts/m2scene-expect-README.md),
+[scripts/camera-check-README.md](../scripts/camera-check-README.md)). Add
+`--plane-alpha 0xffff` to `m2scene-expect.py` for a variant picture. The
+geometry follows [docs/m2-linux-scene.md](m2-linux-scene.md). The KVM lags
+the output by many seconds
+([docs/camera-check-boards.md](camera-check-boards.md)), so start a longer
+run (for example `./m2scene --device /dev/dri/cardN --profile generic
+--frames 3000`) for the picture; that run is not one of the three measured
+runs. The picture only says the scene is on the panel; it adds no timing. A
+board with no KVM records the picture as "not available".
+
+### 8. Copy back and convert on the host (read from source)
+
+- Copy `runs/` (and `variant/`), the snapshots, `drm-info.txt`,
+  `context.txt` and the picture to the host.
+- Check each log first:
+  `sh scripts/check-cetrace-log.sh run-K.log 300`
+  ([scripts/check-cetrace-log-README.md](../scripts/check-cetrace-log-README.md)).
+  A log that fails is reported, not converted.
+- Per log:
+  `python3 -I scripts/trace-to-metrics.py --refresh-us N run-K.log > run-K.metrics.txt`
+  with `N` the refresh period in microseconds from the log's `MODE` line
+  ([scripts/trace-to-metrics-README.md](../scripts/trace-to-metrics-README.md)).
+  Write on the page how `N` was chosen.
+- Latched to released:
+  `python3 -I scripts/trace-extra-metrics.py run-K.log > run-K.extra.txt`
+  ([scripts/trace-extra-metrics-README.md](../scripts/trace-extra-metrics-README.md);
+  definition in [docs/board-metrics.md](board-metrics.md) §(b)).
+- Late frames from latched-to-latched intervals, as a cross-check of
+  `M-3.late`:
+  `python3 -I scripts/frame-interval-metrics.py --refresh-hz HZ run-K.log > run-K.interval.txt`
+  ([scripts/frame-interval-metrics-README.md](../scripts/frame-interval-metrics-README.md)).
+- Check `RESULT`: `latched + dropped` should equal `committed`. Report any
+  difference as it is.
+
+### 9. Scrub the raw logs (inferred)
+
+Before anything is committed, read every raw file and remove board
+identifiers: IP addresses, host names (also in shell prompts and kernel
+lines), serial numbers, MAC addresses, UART paths, user names in ssh
+targets. Replace each with a neutral word such as `<board>`. For a KMS
+`props` or `probe` dump use
+[scripts/scrub-kms-dump.py](../scripts/scrub-kms-dump.py). The picture file
+must not show anything but the panel. Then run, on the host:
+
+```sh
+sh scripts/check-no-board-secrets.sh
+sh scripts/check-no-farm-ids.sh
+```
+
+Both must pass before the commit. Do not mark a hit `secrets-ok` to get it
+through.
+
+### 10. Restore the board and check it (read from source, inferred)
+
+The session stopped nothing, so restoring means: no `m2scene` process is
+left, the display stack matches step 2, and the session directory under
+`/tmp` is removed.
+
+- `pgrep m2scene` (or `ps`) shows nothing.
+- Take an "after" snapshot and compare:
+  `sh display-state.sh snapshot > after.txt` then
+  `sh display-state.sh compare before.txt after.txt` (exit 0: match; exit 1:
+  a diff, which is a finding). Copy `after.txt` and the compare output to the
+  host.
+- `rm -rf` the session directory under `/tmp` (only that directory).
+- Look once more at the panel through the KVM: it shows what it showed
+  before (text console or compositor picture).
+
+If anything differs, write it on the page as a finding and tell the
+planner. Do not "fix" it by restarting services that the session did not
+stop.
+
+### 11. Figures to report (read from source)
+
+From [docs/board-metrics.md](board-metrics.md), per run, then the median
+and the spread (min to max) over the runs:
+
+- commit to latched (`M-2a.median`, `M-2a.p95`, `M-2a.max`), ms;
+- latched to released, ms;
+- late frames (`M-3.late`) with the refresh period used;
+- dropped and timeouts (from `RESULT` and `M-3`);
+- CPU time and CPU share of the `m2scene` process (`M-4`), if sampled;
+- RSS max and last (`M-7`), if sampled.
+
+`python3 -I scripts/metrics-table.py run-1.metrics.txt run-2.metrics.txt
+run-3.metrics.txt` prints the per-run table, and
+`python3 -I scripts/metrics-summary.py run-*.metrics.txt` the median, min,
+max and spread per metric
+([scripts/metrics-table-README.md](../scripts/metrics-table-README.md),
+[scripts/metrics-summary-README.md](../scripts/metrics-summary-README.md)).
+List a single bad run as it is; do not average it away.
+
+### 12. Write the page (inferred)
+
+Write `docs/observed/<soc>-metrics-<date>.md` with the real date of the
+session, and put the scrubbed raw files in
+`docs/observed/<soc>-metrics-<date>/`. Start from
+`scripts/metrics-page-skeleton.sh --soc SLUG --date DATE --board NAME
+--drm-info FILE --metrics FILE` (add `--variant plane-alpha` if step 6 ran;
+[scripts/metrics-page-skeleton-README.md](../scripts/metrics-page-skeleton-README.md))
+and replace every `TODO`. The page holds, in this order:
+
+1. The sentence: "These figures sit outside the milestones. They say
+   nothing about M1, M2 or M3."
+2. Board, SoC, kernel (`uname -r`), DRM driver, connector, mode, refresh
+   rate and the refresh period used, and what held the display before the
+   run. No address, host name, serial or UART path.
+3. Commit SHA of the build, the `toolchain:` line and the exact run
+   commands, including the sampler adapter of step 5 if it was used.
+4. A per-run table of the figures of step 11, then median and spread.
+5. Variant figures, if step 6 ran, in their own table marked as variant.
+6. The picture verdict of step 7, or "not available".
+7. Not measured: at least end-to-end latency to light, bandwidth and power
+   ("not available", no instrument on the farm), plus anything else that
+   was skipped and why.
+8. Restore result of step 10.
+
+Tag every board statement with the session date, for example
+"observed 2026-11-28" with the real date, so that
+`scripts/check-doc-tags.sh` accepts the page. Statements taken from code are
+tagged read from source; conclusions are tagged inferred.
+
+### 13. Checks before the commit (read from source)
+
+```sh
+sh scripts/check-metrics-page.sh docs/observed/<soc>-metrics-<date>.md
+sh scripts/check-observed-metrics-layout.sh
+sh scripts/check-doc-tags.sh docs/observed/<soc>-metrics-<date>.md
+sh scripts/check-doc-links.sh
+sh scripts/check-no-board-secrets.sh
+sh scripts/check-no-farm-ids.sh
+```
+
+All six must pass. `check-metrics-page.sh` checks words and layout only
+([scripts/check-metrics-page-README.md](../scripts/check-metrics-page-README.md));
+a page can pass with wrong numbers, so read the figures against the raw logs
+once more.
+
+## What this runbook does not cover (inferred)
+
+Latency to light, bandwidth and power (not available), any NXP board, any
+Zephyr side, sync fences, and any statement about a milestone. The figures a
+session produces hold for that board, kernel and date only.
