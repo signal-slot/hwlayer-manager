@@ -211,19 +211,29 @@ fn select_overlays(
 /// Picks the connector, its CRTC (the way `DrmBackend` pairs them), the
 /// CRTC's primary plane and the overlays.
 fn choose(card: &Card, request: &LeaseRequest) -> io::Result<Leased> {
-    let found = pairings(card)?;
-    let pairing = found
-        .into_iter()
-        .find(|p| match &request.connector {
-            Some(want) => crate::conn_names::connector_matches(&p.connector, want),
-            None => true,
-        })
-        .ok_or_else(|| {
-            other(match &request.connector {
-                Some(want) => format!("no connected connector matches {want}"),
-                None => "no connected connector".into(),
-            })
-        })?;
+    let mut found = pairings(card)?;
+    let index = match &request.connector {
+        Some(want) => {
+            let names = found.iter().map(|p| p.connector.as_str());
+            let picked = crate::conn_names::pick(names.clone(), want);
+            if let Some(warning) = picked.warning(want) {
+                eprintln!("{warning}");
+            }
+            match picked.chosen {
+                Some((index, _)) => index,
+                None => {
+                    return Err(other(crate::conn_names::no_match_message(
+                        names,
+                        want,
+                        "connector",
+                    )))
+                }
+            }
+        }
+        None if found.is_empty() => return Err(other("no connected connector".into())),
+        None => 0,
+    };
+    let pairing = found.remove(index);
     let resources = card.resource_handles()?;
     let mut primary = None;
     let mut overlays = Vec::new();

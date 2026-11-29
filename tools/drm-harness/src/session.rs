@@ -306,21 +306,37 @@ impl Session {
         }
         let caps = engine.capabilities();
         let mut selected = None;
+        let names: Vec<String> = caps
+            .outputs
+            .iter()
+            .map(|out| {
+                pairings
+                    .iter()
+                    .find(|p| u32::from(p.crtc) == out.id.0)
+                    .map_or("?".to_string(), |p| p.connector.clone())
+            })
+            .collect();
+        let chosen = match &options.connector {
+            Some(want) => {
+                let found = crate::conn_names::pick(names.iter().map(String::as_str), want);
+                if let Some(warning) = found.warning(want) {
+                    eprintln!("{warning}");
+                }
+                found.chosen.map(|(index, _)| index)
+            }
+            None => (!names.is_empty()).then_some(0),
+        };
         for (index, out) in caps.outputs.iter().enumerate() {
             let pairing = pairings.iter().find(|p| u32::from(p.crtc) == out.id.0);
-            let name = pairing.map_or("?".to_string(), |p| p.connector.clone());
-            let wanted = match &options.connector {
-                Some(want) => crate::conn_names::connector_matches(&name, want),
-                None => true,
-            };
-            let pick = wanted && selected.is_none();
+            let name = &names[index];
+            let pick = chosen == Some(index);
             if pick {
                 selected = Some(*out);
             }
             let mut record = Record::new("output")
                 .field("index", index)
                 .field("id", out.id.0)
-                .field("connector", &name)
+                .field("connector", name)
                 .field("width", out.size.width)
                 .field("height", out.size.height)
                 .field("refresh_mhz", out.refresh_mhz);
@@ -336,7 +352,11 @@ impl Session {
         }
         let Some(out) = selected else {
             return Err(match &options.connector {
-                Some(want) => format!("no connected output matches connector {want}"),
+                Some(want) => crate::conn_names::no_match_message(
+                    names.iter().map(String::as_str),
+                    want,
+                    "output",
+                ),
                 None => "no connected output".into(),
             });
         };

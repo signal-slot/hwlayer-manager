@@ -42,6 +42,80 @@ pub fn connector_matches(name: &str, want: &str) -> bool {
     !want.ends_with(char::is_numeric) || !rest.starts_with(char::is_numeric)
 }
 
+/// The outcome of choosing a connector for `--connector`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Pick<'a> {
+    /// Position and name of the first match, if any.
+    pub chosen: Option<(usize, &'a str)>,
+    /// Every other match, in the order given.
+    pub others: Vec<&'a str>,
+}
+
+impl Pick<'_> {
+    /// The warning for several matches, `None` for zero or one.
+    pub fn warning(&self, want: &str) -> Option<String> {
+        let (_, name) = self.chosen?;
+        if self.others.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "warning: --connector {want} matches {} connectors; using {name}, ignoring {}",
+            self.others.len() + 1,
+            self.others.join(", ")
+        ))
+    }
+}
+
+/// Picks the first of `names` that `want` matches (see [`connector_matches`])
+/// and lists the other matches.
+pub fn pick<'a>(names: impl IntoIterator<Item = &'a str>, want: &str) -> Pick<'a> {
+    let mut chosen = None;
+    let mut others = Vec::new();
+    for (index, name) in names.into_iter().enumerate() {
+        if connector_matches(name, want) {
+            if chosen.is_none() {
+                chosen = Some((index, name));
+            } else {
+                others.push(name);
+            }
+        }
+    }
+    Pick { chosen, others }
+}
+
+/// The error for a `want` that matched nothing: lists the available names,
+/// and says to drop a `cardN-` prefix, which the harness does not use.
+pub fn no_match_message<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    want: &str,
+    what: &str,
+) -> String {
+    let names: Vec<&str> = names.into_iter().collect();
+    let mut text = format!("no connected {what} matches {want}");
+    if names.is_empty() {
+        text.push_str("; no connectors are available");
+    } else {
+        text.push_str(&format!("; available: {}", names.join(", ")));
+    }
+    if let Some(rest) = strip_card_prefix(want) {
+        text.push_str(&format!(
+            "; drop the card prefix: the harness uses the kernel connector name \
+             without `cardN-`, so write {rest}"
+        ));
+    }
+    text
+}
+
+/// `want` without a leading `card<digits>-`, if it has one.
+fn strip_card_prefix(want: &str) -> Option<&str> {
+    let rest = want.strip_prefix("card")?;
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return None;
+    }
+    rest[digits..].strip_prefix('-')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +226,55 @@ mod tests {
         assert!(connector_matches("DP-11", "DP"));
         assert!(connector_matches("DP-11", "DP-"));
         assert!(connector_matches("DP-11", "DP-11"));
+    }
+
+    const TWO_HDMI: [&str; 3] = ["DSI-1", "HDMI-A-1", "HDMI-A-2"];
+
+    #[test]
+    fn pick_one_match() {
+        let got = pick(TWO_HDMI, "HDMI-A-2");
+        assert_eq!(got.chosen, Some((2, "HDMI-A-2")));
+        assert!(got.others.is_empty());
+        assert_eq!(got.warning("HDMI-A-2"), None);
+    }
+
+    #[test]
+    fn pick_several_matches_keeps_order() {
+        let got = pick(["HDMI-A-2", "DP-1", "HDMI-A-1", "HDMI-A-3"], "HDMI");
+        assert_eq!(got.chosen, Some((0, "HDMI-A-2")));
+        assert_eq!(got.others, ["HDMI-A-1", "HDMI-A-3"]);
+        let warning = got.warning("HDMI").unwrap();
+        assert!(warning.contains("using HDMI-A-2"), "{warning}");
+        assert!(warning.contains("HDMI-A-1, HDMI-A-3"), "{warning}");
+    }
+
+    #[test]
+    fn pick_no_match_lists_available() {
+        let got = pick(TWO_HDMI, "DP");
+        assert_eq!(got.chosen, None);
+        let message = no_match_message(TWO_HDMI, "DP", "connector");
+        assert!(
+            message.contains("available: DSI-1, HDMI-A-1, HDMI-A-2"),
+            "{message}"
+        );
+        assert!(!message.contains("card"), "{message}");
+        assert!(no_match_message([], "DP", "connector").contains("no connectors"));
+    }
+
+    #[test]
+    fn pick_no_match_with_card_prefix_hints() {
+        let want = "card0-HDMI-A-1";
+        assert_eq!(pick(TWO_HDMI, want).chosen, None);
+        let message = no_match_message(TWO_HDMI, want, "connector");
+        assert!(message.contains("drop the card prefix"), "{message}");
+        assert!(message.contains("write HDMI-A-1"), "{message}");
+        // Not a cardN- prefix: no hint.
+        for plain in ["card-X", "cardx-1", "card0", "DP"] {
+            let message = no_match_message(TWO_HDMI, plain, "connector");
+            assert!(
+                !message.contains("drop the card prefix"),
+                "{plain}: {message}"
+            );
+        }
     }
 }
