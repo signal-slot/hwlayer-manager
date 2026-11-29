@@ -10,6 +10,7 @@
 
 mod conn_names;
 mod draw;
+mod fence_caps;
 mod lease;
 mod lessor;
 mod modeset;
@@ -180,6 +181,10 @@ fn usage() -> String {
          \x20 latched released dropped dropped_replaced dropped_device_lost latch_timeout\n\
          \x20 device_lost caps_changed). Exit 1 on a malformed line or no trace line, 2 if unreadable.\n\
          \n\
+         Fence caps: drm-harness fence-caps [--device <PATH>]\n\
+         \x20 Prints `plane <id>: IN_FENCE_FD yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for\n\
+         \x20 every plane and CRTC. Reads only; needs no DRM master. Exit 1 if the device fails.\n\
+         \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
          \x20 A small leaser: opens the device as DRM master and serves <DIR>/<NAME> with\n\
@@ -206,6 +211,7 @@ enum Command {
     Help,
     Run(Box<Options>, String, Option<PathBuf>),
     TraceCheck(PathBuf),
+    FenceCaps(PathBuf),
     Lessor(lessor::LessorOptions),
     Producer { device: PathBuf, layer: u32 },
 }
@@ -226,6 +232,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         Some("lessor") => ("lessor", &args[1..]),
         Some("producer") => ("producer", &args[1..]),
         Some("trace-check") => ("trace-check", &args[1..]),
+        Some("fence-caps") => ("fence-caps", &args[1..]),
         _ => ("run", args),
     };
     let mut device = PathBuf::from("/dev/dri/card0");
@@ -334,6 +341,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             let file = check_file.ok_or("trace-check: give the file to check")?;
             return Ok(Command::TraceCheck(file));
         }
+        "fence-caps" => return Ok(Command::FenceCaps(device)),
         "producer" => {
             let layer = layer.ok_or("producer: --layer is required")?;
             return Ok(Command::Producer { device, layer });
@@ -571,6 +579,18 @@ fn main() -> ExitCode {
             status
         }
         Command::TraceCheck(path) => trace::check_file(&path),
+        Command::FenceCaps(device) => match fence_caps::probe(&device) {
+            Ok(topology) => {
+                for line in fence_caps::lines(&fence_caps::caps(&topology)) {
+                    println!("{line}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("drm-harness fence-caps: {}: {error}", device.display());
+                ExitCode::FAILURE
+            }
+        },
         Command::Lessor(options) => match lessor::run_lessor(&options) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
