@@ -9,14 +9,21 @@
   scenario-expect.py --list
 
 Scenarios of tools/drm-harness today: combos, two-planes, zorder-alpha, move,
-rotate, revoke, modeset, recovery. The stop phase has no drawing of its own (a
+rotate, revoke, modeset, recovery, and the WP0 'Later' scenarios video-ui,
+priority-hold and producer-crash (pictures fixed by the plan, not read from
+the harness source; see below). The stop phase has no drawing of its own (a
 'changed' compare against the hold picture, no colours). modeset draws the
 two-planes picture in both modes: by default a 'changed' compare against the
 picture before the switch, with --modeset-compare drawing the two-planes colours
 (for a sink that scales both modes to the full screen, so that the pictures look
 alike). recovery draws two-planes before the loss (--phase before) and a green
 and yellow picture after it (--phase after, the default). The JSON goes to
-stdout; judge a picture with
+stdout. video-ui is red (NV12 Y=81 U=90 V=240, BT.601 limited) under an opaque
+white rectangle (w/4, h/4, w/2, h/2), judged with a wider tolerance (80) for
+the YUV conversion. priority-hold is blue (0,0,255) with a green band (0, 0, w,
+h/8) and a yellow rectangle (w/2, h/2, w/4, h/4). producer-crash is the picture
+after recovery: blue with a magenta rectangle (w/4, h/4, w/2, h/2). Judge a
+picture with
   camera-check.py PICTURE EXPECT.json [--compare PICTURE2]
 Exit status: 0 = ok, 2 = input error. Python 3, standard library only.
 
@@ -133,7 +140,9 @@ def bar_tolerance(w):
 
 
 COLOURED = ("two-planes", "zorder-alpha", "move", "rotate", "revoke")
-SCENARIOS = ("combos",) + COLOURED + ("stop", "modeset", "recovery")
+WP0 = ("video-ui", "priority-hold", "producer-crash")
+SCENARIOS = ("combos",) + COLOURED + ("stop", "modeset", "recovery") + WP0
+YUV_TOL = 80    # NV12 BT.601 limited conversion and the capture chain
 PHASES = ("before", "after")
 MODESET_COMPARES = ("changed", "drawing")
 
@@ -149,6 +158,25 @@ def pictures(name, step, w, h, phase="after"):
     if name == "move":
         return move(w, h)
     return bars(w, h)
+
+
+def wp0(name):
+    # Pictures fixed by the WP0 'Later' plan (tools/drm-harness wp0_later).
+    # Regions stay clear of every rectangle edge; fractions of the mode.
+    # video-ui: NV12 Y=81 U=90 V=240 is RGB (255, 0, 0); white rect u,v .25..75.
+    # priority-hold: green band v 0..1/8; yellow rect u,v 0.5..0.75.
+    # producer-crash (after recovery): magenta rect u,v 0.25..0.75.
+    if name == "video-ui":
+        return [("red video plane", [0.04, 0.04, 0.20, 0.20], (255, 0, 0)),
+                ("white ui rectangle", [0.35, 0.35, 0.65, 0.65], WHITE)]
+    if name == "priority-hold":
+        return [("green priority band", [0.04, 0.02, 0.96, 0.10], (0, 255, 0)),
+                ("blue application background", [0.04, 0.20, 0.40, 0.45],
+                 (0, 0, 255)),
+                ("yellow application rectangle", [0.55, 0.55, 0.70, 0.70],
+                 (255, 255, 0))]
+    return [("blue background", [0.04, 0.04, 0.20, 0.20], (0, 0, 255)),
+            ("magenta rectangle", [0.35, 0.35, 0.65, 0.65], (255, 0, 255))]
 
 
 def probe_regions():
@@ -169,6 +197,12 @@ def build(args):
     # and on the new mode; 'drawing' judges those colours instead of a change.
     if name == "modeset" and args["modeset_compare"] == "drawing":
         name = "two-planes"
+    if name in WP0:
+        exp["tolerance"] = tol if tol is not None else (
+            YUV_TOL if name == "video-ui" else DEFAULT_TOL)
+        exp["regions"] = [{"name": n, "rect": [round(v, 4) for v in r],
+                           "expect": list(c)} for n, r, c in wp0(name)]
+        return exp
     if name in COLOURED or name == "recovery":
         if tol is None:
             tol = bar_tolerance(w) if name in ("rotate", "revoke") else DEFAULT_TOL
@@ -221,6 +255,10 @@ def parse(argv):
             k = argv[i]
             if k == "--list":
                 return None
+            if i == 0 and k in SCENARIOS:   # bare name = --scenario NAME
+                a["scenario"] = k
+                i += 1
+                continue
             if k not in keys:
                 raise InputError("unknown argument " + k)
             i += 1
