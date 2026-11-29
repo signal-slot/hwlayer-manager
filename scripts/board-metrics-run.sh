@@ -50,8 +50,10 @@ while [ "$k" -le "$repeats" ]; do
     fi
     [ -n "$child" ] && target=$child
     spid=
-    if [ -x "$sampler" ]; then
-        "$sampler" -p "$target" -o "$out/run-$k.proc" -n "$tmo" >/dev/null 2>&1 &
+    if [ -r "$sampler" ]; then
+        # -n is a sample count; at -i 1 that is TIMEOUT_S samples. The sampler
+        # also ends by itself when the PID is gone. Output goes to run-k.proc.
+        sh "$sampler" -p "$target" -i 1 -n "$tmo" -l "run-$k" >"$out/run-$k.proc" 2>/dev/null &
         spid=$!
     fi
     wait "$tpid"
