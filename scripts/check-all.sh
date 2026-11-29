@@ -117,6 +117,20 @@ for t in format-cut-report decode-modifiers scrub-kms-dump \
     fi
     step "script test $t" sh "$f"
 done
+# Board regression wrapper and its page checker (synthetic pictures and logs;
+# the wrapper calls python3).
+for t in board-regression check-board-regression-page; do
+    f=scripts/$t.test.sh
+    if [ ! -f "$f" ]; then
+        echo "SKIP  script test $t: $f does not exist"
+        continue
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "SKIP  script test $t: missing tool(s): python3"
+        continue
+    fi
+    step "script test $t" sh "$f"
+done
 for l in check-fixture-provenance check-test-data check-profile-tags; do
     f=scripts/$l.sh
     if [ ! -f "$f" ]; then
