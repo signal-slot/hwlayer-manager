@@ -107,6 +107,32 @@ board at $ip" "a.txt:2:"
 # A reference-typed token parameter is allowed, an assignment is not.
 frun token-ref-not-hiding 1 a.rs "fn f(token: &str) { let token = abc123; }"
 
+# Rust/C token identifiers (farm-id-fixtures-retry): each shape passes ...
+frun id-ready-token 0 a.rs 'let token = ReadyToken(77);'
+frun id-next-token 0 a.rs '    next_token: u64,'
+frun id-token-param 0 a.rs 'fn f(engine: *mut E, token: u64) -> i32 {'
+frun id-token-outparam 0 a.rs '    token: *mut u64,'
+frun id-token-deref 0 a.rs '        *token = state.token().0;'
+frun id-token-call 0 a.rs 'let token = table.import_fence(fd);'
+frun id-c-field 0 a.c 'dc->last_set_token = token;'
+frun id-c-slot 0 a.c 'dc->tokens[i].token = token;'
+frun id-c-refuse 0 a.c 'dc.refuse_token = 14;'
+frun id-c-uint64 0 a.c 'uint64_t token = 55;'
+frun id-ready-path 0 a.rs 'assert_eq!(ReadyToken::default(), ReadyToken(0));'
+# ... but a quoted literal, or an identifier next to a real one, still fails.
+frun id-quoted-literal 1 a.rs "let tok""en = \"hunter2\";" "== credential =="
+frun id-quoted-literal-short 1 a.rs "tok""en = \"abc12\";"
+frun id-token-not-hiding-pw 1 a.rs "token: u64, $pw" "== credential =="
+frun id-token-bare-literal 1 a.c "dc->tok""en = abc123;"
+frun id-tty-digits-still-fails 1 a.sh "# console $tty" "== serial/UART path =="
+frun id-tty-placeholder-not-hiding 1 a.sh "# /dev/ttyUSB<n> $tty"
+# Fixture lines pass only in their own file.
+frun fx-sow-risks-ip 0 scripts/check-sow-risks.test.sh "echo 'board at 192.168.""1.20 here'"
+frun fx-sow-risks-ip-elsewhere 1 a.sh "echo 'board at 192.168.""1.20 here'"
+frun fx-prose-comment 0 crates/composition-fake/tests/readiness_trace.rs '// The same frame without a token: identical trace.'
+frun fx-prose-elsewhere 1 a.rs '// The same frame without a token: identical trace.'
+frun fx-ttyusb-placeholder 0 scripts/check-no-board-secrets.test.sh '# placeholder /dev/ttyUSB<n>'
+
 # Fixtures are per file and per string.
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"
 frun fixture-own-file 0 scripts/check-zephyr-apps.test.sh "echo 192.168.""1.5"

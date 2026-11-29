@@ -84,6 +84,46 @@ FIXTURES=(
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
 )
 
+# Additional allowances (farm-id-fixtures-retry).  Kept apart from the tables
+# above; both are appended to them before use.  Rust/C identifiers named token
+# are not credentials: a credential needs a literal value, and every shape
+# below has an expression, a type or an integer slot name there instead.
+ALLOW+=(
+  '[A-Za-z_]*token[[:space:]]*:[[:space:]]*(\*mut[[:space:]]+)?u64([^A-Za-z0-9_]|$)|Rust field or parameter of type u64 (readiness token id), not a credential'
+  'token[[:space:]]*=[[:space:]]*(ReadyToken\(|size_of::<|\|)|Rust local bound to a ReadyToken constructor, size_of or a closure, not a credential'
+  'token[[:space:]]*=[[:space:]]*[A-Za-z_][A-Za-z0-9_.()>-]*\(|Rust local bound to a call result such as import_fence(...), rng.below(...) or token.unwrap(), not a literal'
+  '(next|refuse)_token[[:space:]]*=[[:space:]]*[0-9]+(u64)?;|integer test counter or knob named next_token/refuse_token, not a credential'
+  'uint64_t[[:space:]]+token[[:space:]]*=[[:space:]]*[0-9]+;|C integer readiness token id, not a credential'
+  '(->|\.)[A-Za-z_]*token[[:space:]]*=[[:space:]]*token;|C struct field assigned from the local variable token, not a literal'
+  'ReadyToken::[A-Za-z_]+|Rust path on the ReadyToken type (ReadyToken::default), not a credential'
+  '\*token[[:space:]]*=[[:space:]]*state\.token\(\)|Rust out-parameter assigned from the readiness state, not a literal'
+)
+FIXTURES+=(
+  'crates/composition-core/tests/readiness_random.rs|waited for the token:|comment prose, not a credential'
+  'crates/composition-core/tests/readiness_random.rs|is per token:|comment prose, not a credential'
+  'crates/composition-core/tests/sow7_presentation_states.rs|waited for the token:|comment prose, not a credential'
+  'crates/composition-drm/tests/vkms_fence.rs|engine token:|VERDICT text naming the engine readiness token, not a credential'
+  'crates/composition-fake/tests/readiness_buffer_reuse.rs|with a new token:|comment prose, not a credential'
+  'crates/composition-fake/tests/readiness_topologies.rs|behind a third token:|comment prose, not a credential'
+  'crates/composition-fake/tests/readiness_trace.rs|without a token:|comment prose, not a credential'
+  'crates/composition-ffi-staticlib/tests/c/fence_events.c|token: |C comment prose on signalled/failed readiness tokens, not a credential'
+  'scripts/check-no-board-secrets.sh|token = NAME(|comment describing the scanner exemption for constructor calls, no value'
+  'scripts/check-no-board-secrets.sh|integer literal with a Rust suffix|comment describing the next_token exemption, no value'
+  'scripts/check-no-board-secrets.sh|/dev/ttyS devices|allowlist reason text naming the ttyS device family, not a path'
+  'scripts/check-no-board-secrets.sh|00:00:00:00:00:00|all-zero MAC exemption in the scanner, not a farm address'
+  'scripts/board-run-bundle-scenarios.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
+  'scripts/check-sow-risks.test.sh|192.168.1.20|fixture: private-range sample the SoW risk check must reject'
+  'scripts/liftoff-report-lint-README.md|6.6.23.1|README example of a four-part version string that the lint would flag'
+  'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host value the metrics skeleton check must reject'
+  'scripts/redact-board-log.sh|/dev/serial/by-id/|scrubber comment and sed pattern that replace the path, no real path'
+  'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the log redactor must remove'
+  'scripts/redact-board-log.test.sh|/dev/serial/by-id/usb-Acme|fixture: fake serial path the log redactor must remove'
+  'scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the log redactor must remove'
+  'scripts/redact-board-log.test.sh|5.6.7.8|fixture: fake address the log redactor must remove'
+  'scripts/redact-board-log.test.sh|1.2.3.4|fixture: version-like string in a trace header'
+)
+
 # Never scanned: this script (holds the patterns), the lockfile, and
 # scripts/testdata/ (deliberately fake IPs, MACs, UART paths and credentials
 # for the scrubber self-tests; the only directory exclusion, patterns are
