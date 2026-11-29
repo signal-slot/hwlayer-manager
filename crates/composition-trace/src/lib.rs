@@ -18,18 +18,20 @@
 //!   every entry into a writer the caller supplies, for
 //!   [`Engine::with_trace`](composition_core::Engine::with_trace).
 //!
-//! The crate is `no_std`, allocation-free and contains no `unsafe`, like the
-//! core.
+//! The crate is `no_std` and contains no `unsafe`, like the core. Only
+//! [`runs`], which splits a log into runs, uses `alloc`.
 
 #![no_std]
 #![forbid(unsafe_code)]
 
 mod format;
 mod parse;
+mod runs;
 mod sink;
 
 pub use format::{write_event, write_header};
 pub use parse::{parse_line, ErrorKind, Event, ParseError, Record};
+pub use runs::{runs, Run, RunError, Runs};
 pub use sink::LineTrace;
 
 use composition_core::fixed::FixedVec;
