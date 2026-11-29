@@ -118,5 +118,60 @@ mod tests {
         request();
         assert!(requested());
         assert_eq!(check(), Err(STOPPED.to_string()));
+        // Repeated requests change nothing; the flag stays set and `check`
+        // keeps giving the same error (there is no way to clear it).
+        request();
+        request();
+        assert!(requested());
+        assert_eq!(check(), Err(STOPPED.to_string()));
+        assert_eq!(check(), Err(STOPPED.to_string()));
+    }
+
+    #[test]
+    fn stopped_text_is_what_run_matches_on() {
+        // main.rs maps exactly this text to the cut-off end.
+        assert_eq!(STOPPED, "stopped by signal");
+    }
+
+    #[test]
+    fn max_seconds_is_one_day() {
+        assert_eq!(MAX_SECONDS, 86_400);
+    }
+
+    #[test]
+    fn ticks_get_at_most_one_slice() {
+        let slice = Duration::from_millis(5);
+        let n = Cell::new(0);
+        let longest = Cell::new(Duration::ZERO);
+        let held = hold_for::<()>(3600, slice, &|| n.get() >= 4, |left| {
+            n.set(n.get() + 1);
+            longest.set(longest.get().max(left));
+            Ok(())
+        });
+        assert_eq!(held, Ok(false));
+        assert!(longest.get() <= slice);
+        assert!(longest.get() > Duration::ZERO);
+    }
+
+    #[test]
+    fn stop_wins_over_an_expired_deadline_and_skips_ticks() {
+        let ticks = Cell::new(0);
+        let held = hold_for::<()>(0, Duration::from_millis(1), &|| true, |_| {
+            ticks.set(ticks.get() + 1);
+            Ok(())
+        });
+        assert_eq!(held, Ok(false));
+        assert_eq!(ticks.get(), 0);
+    }
+
+    #[test]
+    fn a_tick_error_ends_the_hold_at_once() {
+        let ticks = Cell::new(0);
+        let held = hold_for(5, Duration::from_millis(1), &|| false, |_| {
+            ticks.set(ticks.get() + 1);
+            Err("lost")
+        });
+        assert_eq!(held, Err("lost"));
+        assert_eq!(ticks.get(), 1);
     }
 }
