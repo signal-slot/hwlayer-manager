@@ -46,9 +46,19 @@ name them; their sizes come from `src/readiness.rs` (`MAX_BUFFERS` = 64 from
 
 ## thumbv7em-none-eabihf
 
-Not measured. A build with `-Zprint-type-sizes` needs the nightly toolchain,
-and running it was not permitted in this run. Read from source only (assuming
-the EABI alignment of `u64` is 8 and `usize` is 4): the entry would be 32
-bytes and the table 2056 bytes, as on the host, because the 8-byte alignment
-of the `u64` fields dominates. That is an expectation, not a measurement. The
-32-bit `Engine` size is not measured.
+Measured by the host compiler (a type-size query during a build for this
+target; no code runs on a device; tag **host build**), commit `0de8822`,
+rustc 1.102.0-nightly (c7d5ba59d 2026-11-20), command
+`cargo +nightly rustc -Zbuild-std=core --target thumbv7em-none-eabihf -p composition-core --lib -- -Zprint-type-sizes`:
+
+| Item | Bytes | Tag |
+|---|---|---|
+| `ReadinessEntry` | 32 | host build |
+| `Readiness` / `FixedVec<ReadinessEntry, 64>` | 2056 | host build |
+| `ReadinessState` | 16 | host build |
+| `Presentation` | 7248 | host build |
+
+Entry and table equal the host values: the 8-byte alignment of the `u64`
+fields dominates. `Engine<B>` is generic and the library does not instantiate
+it, so its size on this target is not measured; neither is the baseline
+before the token.
