@@ -1143,7 +1143,19 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
             chains[c].push(id);
         }
     }
-    let all: Vec<BufferId> = chains.iter().flatten().copied().collect();
+    let mut all: Vec<BufferId> = chains.iter().flatten().copied().collect();
+    // `--provoke pending-loss`: one more frame, committed just before the
+    // revocation. Its buffers exist only then, so the default run is unchanged.
+    let pending_pair = if o.provoke == Provoke::PendingLoss {
+        let pair = [
+            s.dumb(0, size, XRGB, &[fill(whole(size), colour::GREY)])?,
+            s.dumb(1, top_size, XRGB, &[fill(whole(top_size), colour::GREY)])?,
+        ];
+        all.extend(pair);
+        Some(pair)
+    } else {
+        None
+    };
     Record::new("step")
         .field("label", "revoke")
         .field("frames_before", frames)
@@ -1233,6 +1245,20 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
         ));
     }
 
+    // `--provoke pending-loss`: commit one more frame and read no event, so
+    // that the revocation finds it pending.
+    let pending: Vec<BufferId> = match pending_pair {
+        Some(pair) => {
+            let submission = offer(&mut s, pair)
+                .map_err(|e| format!("pending-loss: could not commit the pending frame: {e}"))?;
+            Record::new("pending_commit")
+                .field("submission", submission.0)
+                .emit();
+            pair.to_vec()
+        }
+        None => Vec::new(),
+    };
+
     // The lessor revokes between two frames; the next frame is prepared
     // as usual and must fail with the loss of the device.
     s.revoke()?;
@@ -1317,7 +1343,19 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
             ));
         }
     }
-    if let Some(extra) = released.iter().find(|b| !on_screen.contains(b)) {
+    for buffer in &pending {
+        let count = released.iter().filter(|b| *b == buffer).count();
+        if count != 1 {
+            failures.push(format!(
+                "pending buffer {} released {count} times after the revocation, expected 1",
+                buffer.0
+            ));
+        }
+    }
+    if let Some(extra) = released
+        .iter()
+        .find(|b| !on_screen.contains(b) && !pending.contains(b))
+    {
         failures.push(format!(
             "buffer {} released after the revocation but was not on screen",
             extra.0

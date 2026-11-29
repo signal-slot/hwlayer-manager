@@ -167,8 +167,9 @@ fn usage() -> String {
          \x20                                        inside commit), so the trace has a\n\
          \x20                                        latch_timeout, then the normal latched; a\n\
          \x20                                        one-commit scenario (two-planes) has none\n\
-         \x20                         pending-loss   recovery only: one more frame is committed and\n\
-         \x20                                        the display lost before any event is read,\n\
+         \x20                         pending-loss   recovery and revoke only: one more frame is\n\
+         \x20                                        committed and the display lost (the master\n\
+         \x20                                        revoked, in revoke) before any event is read,\n\
          \x20                                        so the engine can report dropped(device_lost);\n\
          \x20                                        if the flip wins it reports latched, and the\n\
          \x20                                        reason says which happened\n\
@@ -219,6 +220,11 @@ fn plane_list(text: &str) -> Result<Vec<u32>, String> {
                 .map_err(|_| format!("--planes: not a plane id: {s}"))
         })
         .collect()
+}
+
+/// Scenarios that can apply `--provoke pending-loss`.
+fn pending_loss_scenario(scenario: &str) -> bool {
+    matches!(scenario, "recovery" | "revoke" | "all")
 }
 
 fn parse(args: &[String]) -> Result<Command, String> {
@@ -379,8 +385,10 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if scenario != "all" && !known {
         return Err(format!("unknown scenario {scenario}"));
     }
-    if provoke == Provoke::PendingLoss && scenario != "recovery" && scenario != "all" {
-        return Err("--provoke pending-loss is for the recovery scenario".into());
+    if provoke == Provoke::PendingLoss && !pending_loss_scenario(&scenario) {
+        return Err(format!(
+            "--provoke pending-loss is for the recovery and revoke scenarios, not {scenario}"
+        ));
     }
     Ok(Command::Run(
         Box::new(Options {
@@ -797,6 +805,8 @@ mod tests {
         let (o, _) = options("--provoke latch-timeout two-planes");
         assert_eq!(o.provoke, Provoke::LatchTimeout);
         let (o, _) = options("--provoke=pending-loss recovery");
+        assert_eq!(o.provoke, Provoke::PendingLoss);
+        let (o, _) = options("--provoke pending-loss revoke");
         assert_eq!(o.provoke, Provoke::PendingLoss);
         let (o, _) = options("--provoke pending-loss all");
         assert_eq!(o.provoke, Provoke::PendingLoss);
