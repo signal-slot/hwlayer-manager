@@ -27,7 +27,9 @@ sh scripts/irq-snapshot.sh [--match REGEX] before.txt [after.txt]
 * Lines without a chip column (`IPI0:`, `Err:`) are handled; their name is the
   label plus the description and CHIP/HWIRQ are `-`.
 * Ends with `IRQ-LINES n=<count>` and `IRQSTEER present|absent` (the latter
-  looks at the whole last capture, not only the `--match` result).
+  looks at the chip column of every numbered line of the last capture, not
+  only the `--match` result: `present` means some line has an `irqsteer` chip.
+  A GICv3 parent line or an action name containing `irqsteer` does not count).
 * Exit 2 on usage errors or unreadable files.
 
 Test: `sh scripts/irq-snapshot.test.sh` (synthetic, invented fixtures written
