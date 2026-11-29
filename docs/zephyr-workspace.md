@@ -19,7 +19,7 @@ its top. If this page and the script ever differ, the script wins.
 | SDK minimal bundle | `zephyr-sdk-1.0.1_linux-x86_64_minimal.tar.xz`, sha256 `ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb`, 70.7 MB | `https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/` |
 | arm toolchain | `toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz`, sha256 `21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634`, 101.8 MB | same directory |
 | west | `1.5.0` (PyPI) | https://pypi.org/project/west/ |
-| west modules | `cmsis`, `cmsis_6`, `hal_nxp` (revisions come from the `v4.5.0` `west.yml`) | https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/west.yml |
+| west modules | `cmsis`, `cmsis_6`, `hal_nxp`, `open-amp`, `libmetal` (fetched by `scripts/prepare-zephyr.sh`; revisions come from the `v4.5.0` `west.yml`) | https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/west.yml |
 
 The two SDK checksums equal both the `digest` field of the GitHub release API and
 the line in the release's `sha256.sum` (read 2026-11-28).
@@ -60,8 +60,11 @@ package registration, which would write to `~/.cmake`, is deliberately skipped):
 
 1. `python3 -m venv venv`; `pip install west==1.5.0`.
 2. `west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.5.0 workspace`.
-3. `west update --narrow --fetch-opt=--depth=1 cmsis cmsis_6 hal_nxp` (project
-   names are the allowlist; every other project in `west.yml` is skipped).
+3. `west update --narrow --fetch-opt=--depth=1 cmsis cmsis_6 hal_nxp open-amp libmetal`
+   (the script's `WEST_MODULES` list is the allowlist; every other project in
+   `west.yml` is skipped). `open-amp` and `libmetal` are needed by the i.MX95 M7
+   apps; the script fetches them, so no manual step is needed. `sh
+   scripts/prepare-zephyr.sh --print-modules` prints the list without network access.
 4. Blobs: none fetched. `hal_nxp`'s `module.yml` blobs are Wi-Fi/BT/NPU libraries and
    EVK boot-firmware images (the latter click-through), none linked into an
    i.MX95 M7 build.
@@ -92,7 +95,8 @@ west build -b imx95_evk/mimx9596/m7 <repo>/tests/board/<app> -d <build dir outsi
 
 Use a build directory outside the repository and outside `/tmp`. If an
 application needs a further west module, add it to `WEST_MODULES` in the script
-rather than running an unrestricted `west update`.
+rather than running an unrestricted `west update`. `open-amp` and `libmetal` are
+already in that list; do not fetch them by hand.
 
 ## Status of this document
 
