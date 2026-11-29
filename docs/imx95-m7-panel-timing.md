@@ -80,7 +80,7 @@ Totals and refresh, **computed, not measured** (inferred arithmetic):
 | Effect of the adjustment | V total, and so the frame rate, is unchanged; the vertical sync-plus-back-porch window is one line longer and the front porch one line shorter than the DT says | inferred from the two rows above |
 | Field ranges | 1440 and 823 (original), 1322 and 813 (V2) fit the 14-bit fields | inferred |
 | Clocks | the DPU driver has no `clock_control` call and no clock reference; HAL `DPU_Init` only documents ungating "the DPU clock" | read from source (ZY, ZH) |
-| LDB / LVDS | no node in `nxp_imx95_m7.dtsi` has `ldb`, `lvds` or `pixel` in its name or compatible; `dts/bindings/display` lists no LDB/LVDS binding (the listing read was truncated after `solomon,…`, so a later-alphabet file is not ruled out); the DPU driver references no LDB, DSI, `nxp,dc` or bridge | read from source (ZY) |
+| LDB / LVDS | no node in `nxp_imx95_m7.dtsi` has `ldb`, `lvds` or `pixel` in its name or compatible; the full `dts/bindings/display` listing (129 entries, read 2026-11-29 through the GitHub contents API at `ref=v4.5.0`) has no name containing `ldb`, `lvds`, `imx95`, `pixel`, `interleaver` or `bridge`, and `drivers/display` (165 files) none containing `ldb`, `lvds` or `imx`; the DPU driver references no LDB, DSI, `nxp,dc` or bridge | read from source (ZY) |
 | Only output path at the pin | `dsi_nxp_dwc.c` borrows width, height and porches from the DPU's `display-timings` via `nxp,dc`, hard-codes `kDSI_DpiVsyncActiveLow \| kDSI_DpiHsyncActiveLow`, and sets only the D-PHY reference clock | read from source (ZY) |
 | EVK board | `imx95_evk_mimx9596_m7.dts` only labels `&dpu` and `&mipi_dsi`; no panel, LVDS or timing | read from source (ZY) |
 
@@ -209,9 +209,10 @@ existing M7 overlays; they were not re-checked against ZY (inferred).
 5. Does the board's display ever use V2 (64.5 MHz, `pixelclk-active` 0)? The
    live node recorded earlier is the original revision; the overlay choice was
    not read.
-6. Is there an LDB/LVDS binding later in the `dts/bindings/display` listing
-   than the truncated part read here? A full tree listing at the tag would
-   close this.
+6. Closed 2026-11-29: the full listings of `dts/bindings/display` and
+   `drivers/display` at v4.5.0 have no LDB/LVDS binding or driver (§3, read
+   from source). The `panel/` subdirectory holds only
+   `zephyr,panel-color-palette.yaml` and `zephyr,panel-timing.yaml`.
 7. The overlay files were not re-fetched for this note (server refused,
    2026-11-29); a direct re-read at `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69`
    would remove the "via" dependency.
