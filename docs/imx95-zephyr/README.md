@@ -69,6 +69,8 @@ Tools that make and read the snapshots:
 - [`docs/imx95-zephyr-feasibility.md`](../imx95-zephyr-feasibility.md): the
   feasibility document that reads the snapshots together with the source
   studies.
+- [`docs/imx95-m2-blocker-report.md`](../imx95-m2-blocker-report.md): the
+  evidence-based blocker report for M7 display ownership.
 
 Docs that cite these snapshots:
 
