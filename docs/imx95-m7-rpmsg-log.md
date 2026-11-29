@@ -213,8 +213,11 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   assertion (`BUILD_ASSERT(sizeof(struct fw_resource_table) <= RSC_TABLE_SIZE)`
   when `COPY_RSC_TABLE` is on) guards it (read from source).
 - Open point: `CONFIG_OPENAMP_RSC_TABLE_IPM_RX_ID`/`TX_ID` default to 0/1,
-  which are also the vring ids Linux kicks; the DT mailbox indices (below)
-  must agree. Not verifiable without the 6.6.157 `imx_rproc.c`.
+  which are also the vring ids Linux kicks (`vqid << 16` data on `tx`, read
+  from source at the NXP tag above); the DT mailbox indices (below) agree
+  with `<&mu7 1>` on both Zephyr entries (see
+  [imx95-m7-mu.md](imx95-m7-mu.md)). That the Toradex 6.6.157
+  `imx_rproc.c` does the same is inferred, not verifiable without it.
 
 ## 4. Linux side
 
@@ -257,8 +260,18 @@ at `remoteproc0`), so select it by its `name` file, never by number.
 - `remoteproc-cm7` mailboxes: `mbox-names = "tx", "rx", "rxdb"`, all on one
   MU instance with indices 1, 1 and 1 and types 0, 1 and 3. This matches
   the sample overlay's `<&mu7 1>` for both directions (read from source),
-  and the `rxdb` doorbell is what a vring kick from the M7 arrives on
-  (inferred).
+  and a vring kick from the M7 arrives as a 4-byte data message on the
+  `rx` channel (index 1), not on `rxdb` (**read from source** and
+  **inferred**; see [imx95-m7-mu.md](imx95-m7-mu.md) section 3.3 for the
+  cited lines). `imx_rproc.c` at the NXP `linux-imx` tag `lf-6.6.52-2.2.2`
+  (commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`) requests only `tx`
+  and `rx` and kicks Linux-to-M7 with `vqid << 16` as data on `tx`; Zephyr
+  `v4.5.0` (commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`) sends the
+  M7-to-Linux kick through `ipm_send(dev, 0, id, &id, 4)` in
+  `samples/subsys/ipc/openamp_rsc_table`, which `drivers/mbox/mbox_nxp_imx_mu.c`
+  turns into a TR1 write, not a GenInt doorbell. The `rxdb` entry
+  (`&mu7 3 1`) is therefore unused by that pairing. That the Toradex
+  6.6.157-7.8.0 `imx_rproc.c` behaves the same is **inferred** (not read).
 - Nothing in the Linux DT needs to change for either path if the table
   addresses fit the existing reserved regions; the whole recipe is
   therefore expected to be doable without a DT change (inferred; the
