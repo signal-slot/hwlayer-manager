@@ -25,8 +25,10 @@ same() {
 }
 
 printf '# Page\nThese figures are non-milestone and say nothing about M1, M2 or M3.\n' >"$t/good.md"
-printf '# Page\nM1 and M2 and M3 are mentioned.\nThis is non-milestone.\n' >"$t/split.md"
+printf '# Page\nM1 and M2 and M3 are mentioned.\n\nThis is non-milestone.\n' >"$t/split.md"
 printf '# Page\nOutside the Milestones: says nothing about M1, M2 or M3\n' >"$t/case.md"
+printf '# Page\n\nThese figures are non-milestone and\nsay nothing about\n  M1, M2\nor M3.\n\nNext.\n' >"$t/wrap.md"
+printf '# Page\n\nThese figures are non-milestone.\n\nThey say nothing about M1, M2\n\nor M3.\n' >"$t/paras.md"
 printf '# Page\nNothing here.\n' >"$t/bad.md"
 
 out=$(sh "$s" "$t/good.md")
@@ -40,6 +42,12 @@ same fail "missing $t/bad.md: no non-milestone statement" "$out"
 sh "$s" "$t/split.md" >/dev/null
 got=$?
 chk split-lines 1
+sh "$s" "$t/wrap.md" >/dev/null
+got=$?
+chk wrapped-paragraph 0
+sh "$s" "$t/paras.md" >/dev/null
+got=$?
+chk split-paragraphs 1
 sh "$s" "$t/case.md" >/dev/null
 got=$?
 chk case-insensitive-wording 0
