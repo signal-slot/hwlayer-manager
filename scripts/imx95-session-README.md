@@ -17,12 +17,11 @@ export IMX95_DISPLAY_UNIT=weston.service            # optional; default: autodet
 ```
 
 ```
-bash scripts/imx95-session.sh [--dry-run] [--ssh DEST] [--out DIR] <subcommand>
-bash scripts/imx95-session.sh -h | --help
+scripts/imx95-session.sh [--dry-run] [--ssh DEST] [--out DIR] <subcommand>
+scripts/imx95-session.sh -h | --help
 ```
 
-The script has a `bash` shebang but is not executable in git yet, so it is
-started with `bash`. `-h`/`--help` prints the usage and exits 0.
+`-h`/`--help` prints the usage and exits 0.
 
 | Option | Meaning |
 |---|---|
