@@ -1,7 +1,7 @@
 #!/bin/sh
 # Host test: am62p-trace-extract.py on synthetic trace0 dumps from a ring that
-# wrapped or was truncated. Records CURRENT behaviour; it does not assert what
-# the extractor should do. Cases marked FINDING document a silent loss or merge.
+# wrapped or was truncated. Cases marked FINDING lose text; the extractor keeps
+# stdout and exit code but names the loss in a WARNING line on stderr.
 # Run: sh scripts/am62p-trace-extract-wrap.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
 tool=$here/am62p-trace-extract.py
@@ -84,7 +84,7 @@ want wrap-no-banner 0 "" 8
 # 5 FINDING: fragment glued to the banner (no newline between). The banner
 # regex needs a word boundary, so the glued line is not a banner; the extractor
 # falls back to SCENE 1 and the banner line is silently lost (exit 0).
-want wrap-glued-banner 0 "" 8
+want wrap-glued-banner 0 "^WARNING: banner glued" 8
 if grep -q '^BEGIN ' "$root/wrap-glued-banner.out"; then
     bad "glued-banner: banner now recognised (behaviour changed; update the expectation)"
 else
@@ -94,7 +94,7 @@ fi
 # 6 FINDING: truncated inside SCENE 8 after ": status ". The SCENE pattern
 # only needs that prefix, so the cut line counts as present: the report is only
 # "no RESULT line" and the partial line is not named. Nothing is printed.
-want trunc-in-scene8 1 "^incomplete run: no RESULT line$" 0
+want trunc-in-scene8 1 "^incomplete run: no RESULT line; missing SCENE 8; SCENE 8 line truncated: " 0
 [ ! -s "$root/trunc-in-scene8.out" ] && ok "trunc-in-scene8: nothing on stdout" || bad "trunc-in-scene8: stdout not empty"
 
 # 7 FINDING: a newline inside a SCENE line splits it; both halves fail the
@@ -111,7 +111,7 @@ want nul-trailing-no-result 1 "no RESULT line" 0
 
 # 10 FINDING: NULs inside a line are deleted, not treated as a break, so the
 # line is silently repaired (halves rejoin) and exit is 0.
-want nul-inside-line 0 "" 8
+want nul-inside-line 0 "^WARNING: 1 NUL run" 8
 
 # 11 missing RESULT
 want no-result 1 "no RESULT line" 0
@@ -119,7 +119,7 @@ grep -qx 'incomplete run: no RESULT line' "$root/no-result.err" && ok "no-result
 
 # 12 FINDING: lines after the first RESULT of the last run are dropped
 # silently (output stops at the first RESULT after the last banner).
-want two-results 0 "" 8
+want two-results 0 "^WARNING: 2 line(s) after the first RESULT dropped" 8
 [ "$(grep -c '^RESULT ' "$root/two-results.out")" -eq 1 ] && ok "two-results: one RESULT printed, later lines dropped" || bad "two-results: RESULT count"
 
 [ $fail -eq 0 ] && echo "all ok"

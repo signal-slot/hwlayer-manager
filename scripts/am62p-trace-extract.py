@@ -13,6 +13,9 @@ SCENES = 8
 BANNER = re.compile(r"\bBEGIN hwlayer-manager board test am62p_r5f\b")
 SCENE = re.compile(r"\bSCENE (\d+) [a-z0-9-]+: status ")
 SCENE1 = re.compile(r"\bSCENE 1 [a-z0-9-]+:")
+SCENE_DONE = re.compile(r": (ok|FAIL)$")
+BANNER_LOOSE = re.compile(r"BEGIN hwlayer-manager board test am62p_r5f\b")
+NUL_INSIDE = re.compile(rb"[^\0\n]\0+[^\0\n]")
 RESULT = re.compile(r"\bRESULT (PASS|FAIL)\b")
 
 
@@ -42,7 +45,17 @@ def main(argv):
     except OSError as e:
         print("am62p-trace-extract: %s" % e, file=sys.stderr)
         return 2
+    warn = []
+    nul = len(NUL_INSIDE.findall(data))
+    if nul:
+        warn.append("%d NUL run(s) inside a line were deleted; the text around "
+                    "them was joined" % nul)
     lines = lines_of(data)
+    for l in lines:
+        m = BANNER_LOOSE.search(l)
+        if m and not BANNER.search(l):
+            warn.append("banner glued to preceding text, which is dropped: %r"
+                        % l[:m.start()])
     starts = [i for i, l in enumerate(lines) if BANNER.search(l)]
     if not starts:
         starts = [i for i, l in enumerate(lines) if SCENE1.search(l)]
@@ -52,6 +65,13 @@ def main(argv):
     run = lines[starts[-1]:]
     end = next((i for i, l in enumerate(run) if RESULT.search(l)), None)
     body = run if end is None else run[:end + 1]
+    if end is not None and len(run) > end + 1:
+        warn.append("%d line(s) after the first RESULT dropped; first: %r"
+                    % (len(run) - end - 1, run[end + 1]))
+    truncated = None
+    if end is None and SCENE.search(body[-1]) and not SCENE_DONE.search(body[-1]):
+        truncated = body[-1]
+        body = body[:-1]
     have = set()
     for l in body:
         m = SCENE.search(l)
@@ -63,6 +83,11 @@ def main(argv):
     missing = [n for n in range(1, SCENES + 1) if n not in have]
     if missing:
         problems.append("missing SCENE " + ", ".join(map(str, missing)))
+    if truncated is not None:
+        problems.append("SCENE %s line truncated: %r"
+                        % (SCENE.search(truncated).group(1), truncated))
+    for w in warn:
+        print("WARNING: " + w, file=sys.stderr)
     if problems:
         print("incomplete run: " + "; ".join(problems), file=sys.stderr)
         return 1
