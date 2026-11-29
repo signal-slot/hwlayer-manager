@@ -112,3 +112,60 @@ impl Source {
         matches!(self, Source::Master { .. })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn master() -> Source {
+        Source::Master {
+            device: PathBuf::from("/dev/dri/card7"),
+        }
+    }
+
+    fn kernel_lease() -> Source {
+        Source::KernelLease(LeaseRequest {
+            device: PathBuf::from("/dev/dri/card3"),
+            connector: Some("HDMI-A-1".into()),
+            overlays: None,
+        })
+    }
+
+    fn dlm() -> Source {
+        Source::Dlm {
+            socket: PathBuf::from("/run/lease/card0-HDMI-A-1"),
+        }
+    }
+
+    #[test]
+    fn kind_names_each_source() {
+        assert_eq!(master().kind(), "master");
+        assert_eq!(kernel_lease().kind(), "kernel-lease");
+        assert_eq!(dlm().kind(), "dlm");
+    }
+
+    #[test]
+    fn describe_gives_the_path_that_was_opened() {
+        assert_eq!(master().describe(), "/dev/dri/card7");
+        assert_eq!(kernel_lease().describe(), "/dev/dri/card3");
+        assert_eq!(dlm().describe(), "/run/lease/card0-HDMI-A-1");
+    }
+
+    #[test]
+    fn only_a_master_source_needs_master() {
+        assert!(master().needs_master());
+        assert!(!kernel_lease().needs_master());
+        assert!(!dlm().needs_master());
+    }
+
+    #[test]
+    fn master_open_of_a_missing_node_fails_with_not_found() {
+        let source = Source::Master {
+            device: PathBuf::from("/nonexistent/dri/card0"),
+        };
+        match source.open() {
+            Err(err) => assert_eq!(err.kind(), io::ErrorKind::NotFound),
+            Ok(_) => panic!("opened a node that does not exist"),
+        }
+    }
+}
