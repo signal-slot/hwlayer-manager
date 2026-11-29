@@ -5,6 +5,7 @@
 # reference-definition "[label]: target" links; skips http(s), mailto and pure
 # #anchor links. With --anchors, #fragments (including pure #anchor links) are
 # also checked against the target file's headings (GitHub slug style).
+# Markdown under any testdata/ directory (test fixtures) is skipped.
 # Prints "file:line: missing target" and exits 1 on any miss.
 
 anchors=0
@@ -68,6 +69,9 @@ tab=$(printf '\t')
 
 git ls-files '*.md' | while IFS= read -r f; do
     [ -f "$f" ] || continue
+    # Files under a testdata directory are fixtures for the script tests (some
+    # have broken links on purpose), not documentation; do not check them.
+    case $f in testdata/* | */testdata/*) continue ;; esac
     dir=$(dirname "$f")
     extract_links "$f" | while IFS=$tab read -r ln target; do
         case $target in

@@ -8,7 +8,10 @@ does not exist. POSIX `sh`, needs `git`, `awk`, `sed`, `grep`.
 
 It takes no file argument. It always scans every tracked `*.md` file of the
 whole repository (`git ls-files '*.md'`), and can be run from any
-subdirectory of the work tree. Untracked files are not scanned.
+subdirectory of the work tree. Untracked files are not scanned. Markdown under
+any `testdata/` directory (for example `scripts/testdata/**`) is skipped: those
+files are fixtures for other scripts' tests and may contain broken links on
+purpose.
 
 ## What counts as a link
 
@@ -56,5 +59,6 @@ Each problem prints one line, `file:line: missing target <target>` or
 `$TMPDIR` and checks missing inline and reference links, code and fence
 skipping, `<…>` and `%20` targets, the anchor rules (punctuation, duplicate
 headings, self links), exit 2 on a bad option, and running from a
-subdirectory. It never touches the real repository and prints
+subdirectory, and that a broken link under a `testdata/` directory is ignored
+while one in `docs/` still fails. It never touches the real repository and prints
 `all tests passed` on success.
