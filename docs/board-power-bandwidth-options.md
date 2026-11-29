@@ -15,10 +15,10 @@ This page only lists what would have to change for that to stop being true.
 
 | Board | Power option | Bandwidth option | Missing on the farm |
 |---|---|---|---|
-| Raspberry Pi 5 (BCM2712) | External USB-C meter or inline meter in the supply path (**inferred**). On-board PMIC telemetry: `vcgencmd pmic_read_adc` (**read from source**: [Raspberry Pi vcgencmd docs](https://www.raspberrypi.com/documentation/computers/os.html#vcgencmd)); not verified on this board. | DDR perf PMU: not verified on this board (**inferred**). Scanout estimate, formula below, **inferred**, from the 1920x1080 @ 60 Hz mode (**read from source**: `docs/observed/bcm2712.md`). | A USB-C meter, or a check that the PMIC read works on the farm's firmware; a check of `perf list` for a memory PMU. |
+| Raspberry Pi 5 (BCM2712) | External USB-C meter or inline meter in the supply path (**inferred**). On-board PMIC telemetry: `vcgencmd pmic_read_adc` (**read from source**; the vcgencmd documentation page was not checked, so no link is given); not verified on this board. | DDR perf PMU: not verified on this board (**inferred**). Scanout estimate, formula below, **inferred**, from the 1920x1080 @ 60 Hz mode (**read from source**: `docs/observed/bcm2712.md`). | A USB-C meter, or a check that the PMIC read works on the farm's firmware; a check of `perf list` for a memory PMU. |
 | reTerminal (CM4, BCM2711) | External meter on the supply of the carrier board (**inferred**). The CM4 has no PMIC ADC read that this repository cites; not verified on this board. | DDR perf PMU: not verified on this board (**inferred**). Scanout estimate from the 720x1280 @ 60 Hz portrait panel (**read from source**: `docs/observed/bcm2711-cm4.md`), **inferred**. | A meter in the carrier's supply; the carrier also powers the panel and backlight, so a meter reads the whole unit, not the SoC (**inferred**). |
 | Raspberry Pi 4 (BCM2711) | External USB-C meter (**inferred**). No on-board power telemetry is cited; not verified on this board. | Same BCM2711 as the CM4: DDR perf PMU not verified (**inferred**). Mode of this board: not read yet; no committed page names it. | A USB-C meter; the mode and refresh from a board session. |
-| STM32MP257F-DK | Inline meter on the DK supply (**inferred**). Telemetry of the on-board STPMIC25 ([ST STPMIC25 page](https://www.st.com/en/power-management/stpmic25.html)) is not verified on this board, nor whether Linux exposes it. | DDR performance counters of the STM32MP25 DDR controller: not verified on this board (**inferred**). Scanout estimate from the 1920x1080 @ 60 Hz mode (**read from source**: `docs/stm32mp257-ltdc-board.md`), **inferred**. | A meter on the DK supply; a check of what the kernel exposes for the PMIC and the DDR controller. |
+| STM32MP257F-DK | Inline meter on the DK supply (**inferred**). Telemetry of the on-board STPMIC25 ([ST STPMIC25 page](https://www.st.com/en/power-management/stpmic25.html), fetched 2026-11-29: it resolves and is the product page of a PMIC for the STM32MP2x family; it does not say whether Linux exposes telemetry) is not verified on this board, nor whether Linux exposes it. | DDR performance counters of the STM32MP25 DDR controller: not verified on this board (**inferred**). Scanout estimate from the 1920x1080 @ 60 Hz mode (**read from source**: `docs/stm32mp257-ltdc-board.md`), **inferred**. | A meter on the DK supply; a check of what the kernel exposes for the PMIC and the DDR controller. |
 
 ## Scanout bandwidth: formula (inferred)
 
@@ -48,7 +48,7 @@ Scanout read traffic of the display engine, per second, for one output:
   (**inferred**).
 - **Bandwidth:** either a kernel perf PMU for the memory controller or a bus
   monitor. Without one, only the inferred estimate is possible (**inferred**).
-  Perf background: [perf wiki](https://perf.wiki.kernel.org/).
+  Perf background: perf wiki (URL not checked, link removed).
 - A future figure would be recorded after a dated board session,
   with the instrument, its resolution and sample rate on the page.
 
