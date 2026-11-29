@@ -12,8 +12,9 @@
 //! - Only the 1920x1080@60 Hz CRTC and its three planes (34 Primary, 42 and
 //!   49 Overlay) are modelled. All planes reach the one CRTC (mask 0x1).
 //! - Every modifier is LINEAR. Formats follow the observed lists.
-//! - zpos is the mutable range 0..=2 on all planes. Blend is premultiplied
-//!   only (no `pixel blend mode` property, so the KMS default). Plane alpha
+//! - zpos is the mutable range 0..=2 on all planes. Blend is coverage
+//!   only (modelled on the profile claim; read from source: no `pixel blend
+//!   mode` property). Plane alpha
 //!   is supported. Transforms are none: composition-drm programs no rotation
 //!   although plane 34 lists rotate-90/180/270 and every plane the
 //!   reflections.
@@ -86,9 +87,11 @@ fn ltdc_plane(
         outputs: 1,
         scaling,
         plane_alpha: true,
-        // Observed: no `pixel blend mode` property, composition-drm reports
-        // premultiplied only.
-        blend_modes: BlendMode::Premultiplied.mask(),
+        // Modelled on the Stm32Ltdc profile claim (coverage, straight alpha,
+        // only). Read from source: the driver creates no `pixel blend mode`
+        // property (docs/stm32mp257-ltdc-blend-source.md); inferred, not
+        // observed on the board, that the profile reports coverage only.
+        blend_modes: BlendMode::Coverage.mask(),
         transforms: 0,
         zpos: Zpos::Range { min: 0, max: 2 },
         ..PlaneCaps::default()
@@ -164,7 +167,8 @@ fn engine_with(caps: Capabilities) -> Engine<FakeBackend> {
 }
 
 fn premul(mut layer: Layer) -> Layer {
-    layer.blend = BlendMode::Premultiplied;
+    // Name kept for the callers; the modelled caps take coverage only.
+    layer.blend = BlendMode::Coverage;
     layer
 }
 
@@ -339,11 +343,13 @@ fn constant_plane_alpha_is_accepted() {
     engine.present(&frame(&layers)).unwrap();
 }
 
-// Models: "Alpha variants" `--blend coverage` and `--blend none`:
-// `NoPlane { layer: 1, reasons: BLEND }` from the planner, nothing committed.
+// Modelled/inferred: the caps claim coverage only (Stm32Ltdc profile), so a
+// premultiplied layer, and an opaque-blend layer whose buffer (AR24) may carry
+// alpha, are refused: `NoPlane { layer: 1, reasons: BLEND }` from the planner,
+// nothing committed. The refusal is the fake planner's, not a board result.
 #[test]
-fn coverage_and_opaque_blend_are_refused_for_lack_of_a_blend_property() {
-    for blend in [BlendMode::Coverage, BlendMode::Opaque] {
+fn premultiplied_and_opaque_blend_are_refused_on_coverage_only_planes() {
+    for blend in [BlendMode::Premultiplied, BlendMode::Opaque] {
         let mut engine = engine_with(observed_caps());
         let mut layers = scene();
         layers[1].blend = blend;
