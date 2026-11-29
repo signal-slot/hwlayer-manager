@@ -1,6 +1,6 @@
 # i.MX95 SM ownership tables: Verdin iMX95 vs mx95evk
 
-Run date: 2026-11-29 (§1 and §4 updated 2026-11-30). Every finding below is **read from source** (the two
+Run date: 2026-11-29 (§1, §4 and §6 updated 2026-11-30). Every finding below is **read from source** (the two
 `.cfg` files and the two include files named, at the commits named, read
 through `git show` from local clones; no board was accessed), except lines
 tagged **inferred**.
@@ -14,14 +14,11 @@ tagged **inferred**.
 | The Toradex fork's own `configs/mx95evk.cfg` (1022 lines), kept only for the comparison in §4 | `https://git.toradex.com/imx-sm-toradex.git` | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
 | Included files read by hand: `devices/MIMX95/configtool/device.cfg`, `displaymix.cfg`, `m7mix.cfg` | Toradex repository, same commit | `9e5555333eb27c75dc670945443a13dfc2760f16` | read from source |
 
-**How NXP's file was read (2026-11-30).** The local `git show` of the deps
-checkout, and a `curl -o` or `git show >` redirect into a file, needed approval
-that was not granted for the redirected forms. The `curl -sSfL` of the URL
-above, printed to the terminal, was allowed. So NXP's file was **read in full
-on screen and compared by hand** against the script's tables in §3; it was
-**not** fed to `scripts/sm-cfg-owners.py`, and no `.cfg` copy of it was saved.
-The §3 tables themselves are the script's output for the two Toradex-repository
-files (2026-11-29).
+**How NXP's file was read (2026-11-30).** `curl -sSfL -o` of the URL above
+(1019 lines), then `python3 scripts/sm-cfg-owners.py` on the saved copy. The
+copy stayed outside the repository and is not committed. The §3 tables are
+the script's output for the two Toradex-repository files (2026-11-29); NXP's
+output is compared with them in §4.
 
 ## 2. Commands
 
@@ -84,34 +81,25 @@ the two outputs is **empty**. Differences between the files (GPIO, CAN, UART
 pin access, RTC, watchdog action; §9.2 of the record) do not touch a watched
 resource.
 
-**NXP `mx95evk.cfg` at `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` vs the §3
-tables** (hand comparison, 2026-11-30; the script was not run on it, §1). For
-every row of §3 NXP's file gives the same answer:
+**NXP `mx95evk.cfg` at `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` vs the
+fork's copy** (script output, 2026-11-30): `diff` of the two outputs is
+**empty** (53 lines each). So for every row the script watches, NXP's file
+gives the same answer as the fork's copy and as §3: the logical machines, the
+DPU and its sub-blocks, `BLK_CTRL_DISPLAYMIX`, `LVDS`, `MIPI_DSI`/`MIPI_PHY`,
+the pixel clocks, `LDB_PLL`, `VIDEO_PLL1`, the LM0 display bus clocks, the
+absent power-domain and `LDB`/`LVDS_PHY` rows, and the M7 rows.
 
-- LMs: LM0 `SM` (did 2, boot 1, `rpc=none`, `safe=feenv`), LM1 `M7` (did 4,
-  boot 2, `rpc=scmi`, `skip=1`, `safe=seenv`), LM2 `AP` (did 3, boot 3,
-  `rpc=scmi`, `skip=1`, `default`).
-- Display and DPU: `DC` (`OWNER, test`), `DC0`, `DC1` and the 14 `DC_*`
-  sub-blocks, `BLK_CTRL_DISPLAYMIX`, `LVDS`, `MIPI_DSI`, `MIPI_PHY` are
-  `OWNER` in the LM2 non-secure section (AP-NS). LM1 lists none of them.
-  `LDB` and `LVDS_PHY` appear in no LM.
-- Clocks: `CLOCK_DISP1PIX`, `CLOCK_DISP2PIX`, `CLOCK_DISP3PIX` and `LDB_PLL`
-  are `ALL` for AP-NS; `VIDEO_PLL1` is `OWNER` for AP-NS; `VIDEO_PLL2` and
-  `CLOCK_LDB` appear nowhere; `CLK_DISPAPB`, `CLK_DISPAXI`, `CLK_DISPOCRAM`
-  are `ALL` in LM0.
-- Power domains: `PD_DISPLAY`, `PD_LVDS` and `PERF_DISP` have no entry in any
-  LM (same bundling through the include as in §5).
-- M7: LM1 has `M7P OWNER`, `IRQSTEER_M7 OWNER`, `PD_M7` and `CPU_M7P`
-  start/stop for msel 0, 1 and 2, and `PD_M7 test`; LM2 has `LMM_1 NOTIFY`
-  and no `CPU_M7P`; `CPU_M7` appears nowhere.
+The files themselves are not identical: `diff` of NXP's against the fork's
+copy (1019 vs 1022 lines) shows only DOM0/DOM10/DOM12 `name=` fields, two
+extra DOM0 lines (`OWNER`, `ACCESS`) and `V2X_ACC` in the fork, a
+`FAULT_DRAM` in the fork's LM0, `SENSOR_TEMP_ANA ... test` in NXP's LM1,
+`PERF_DRAM ALL` in NXP's LM0 and AP-S rows, and `clr=8` on one fork `DDR`
+line. None is a watched row.
 
-**Result.** The Toradex fork's copy of `mx95evk.cfg` matches NXP's at
-`af1e3702` for the display, LVDS/DSI, clock and power-domain rows, and for the
-M7 rows, as far as a hand read of the watched rows goes. The line counts
-differ (the fork's is 1022; the record gives 1019 for NXP's), so the files are
-not identical; the differences were not enumerated and none was seen on a
-watched row. Verdin vs NXP EVK is therefore also "no display or M7
-difference". The `LM2` pin-by-pin and non-watched rows were not compared.
+**Result (read from source, pin `af1e3702`).** The Toradex fork's EVK copy
+matches NXP's for the display, LVDS/DSI, clock and power-domain rows, and for
+the M7 rows. Verdin vs NXP EVK is therefore also "no display or M7
+difference" at the script's level.
 
 ## 5. Includes (the script does not follow `include` lines)
 
@@ -150,4 +138,4 @@ and does not contradict it; that doc is unchanged.
   of the M7 would be denied (the denial is inferred from those source
   checks; not observed).
 - **Verdin vs EVK.** No display or M7 difference against the fork's copy, nor
-  against NXP's file at `af1e3702` (hand comparison, §4).
+  against NXP's file at `af1e3702` (script, §4).
