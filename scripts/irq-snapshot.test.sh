@@ -96,6 +96,53 @@ out=$(sh "$S" "$T/a.txt" "$T/b2.txt")
 check not "$out" "# interval_s=unknown"
 absent not "$out" "/s)"
 
+# 7. chip-name parsing (invented addresses; 6 CPUs and 1 CPU)
+cat > "$T/c6a.txt" <<'EOF2'
+# t=10
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5
+ 20:          3          0          0          0          0          0     GICv3 190 Level     4b0c0000.irqsteer
+ 21:          4          1          0          0          0          0  irqsteer   0 Level     4b0c0000.display-controller
+ 22:          2          0          0          0          0          0  irqsteer   1 Edge      dpu
+ 23:          2          0          0          0          0          0   ITS-MSI 524288-edge    dpu-msi
+ 24:          2          0          0          0          0          0     GIC-0  45 Level     dc0
+EOF2
+sed -e 's/^# t=10/# t=12/' -e 's/^ 21:          4/ 21:         34/' \
+    -e 's/^ 22:          2/ 22:          9/' "$T/c6a.txt" > "$T/c6b.txt"
+out=$(sh "$S" "$T/c6a.txt" "$T/c6b.txt")
+check chip6 "$out" "20 3 0 GICv3 190 4b0c0000.irqsteer (0.00/s)"
+check chip6 "$out" "21 35 30 irqsteer 0 4b0c0000.display-controller (15.00/s)"
+check chip6 "$out" "22 9 7 irqsteer 1 dpu (3.50/s)"
+check chip6 "$out" "23 2 0 ITS-MSI 524288-edge dpu-msi"
+check chip6 "$out" "24 2 0 GIC-0 45 dc0"
+check chip6 "$out" "IRQ-LINES n=5"
+check chip6 "$out" "IRQSTEER present"
+
+cat > "$T/c1.txt" <<'EOF2'
+           CPU0
+ 21:          4  irqsteer   0 Level     4b0c0000.display-controller
+ 22:          2  irqsteer   1 Edge      dpu
+EOF2
+out=$(sh "$S" "$T/c1.txt")
+check chip1 "$out" "21 4 irqsteer 0 4b0c0000.display-controller"
+check chip1 "$out" "22 2 irqsteer 1 dpu"
+check chip1 "$out" "IRQSTEER present"
+
+# 8. IRQSTEER follows the chip column: an irqsteer parent line on GICv3, or a
+# name that merely contains 'irqsteer', is not an irqsteer chip line.
+cat > "$T/par.txt" <<'EOF2'
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5
+ 20:          3          0          0          0          0          0     GICv3 190 Level     4b0c0000.irqsteer
+ 25:          1          0          0          0          0          0     GICv3 191 Level     irqsteer-user
+EOF2
+out=$(sh "$S" "$T/par.txt")
+check parent "$out" "20 3 GICv3 190 4b0c0000.irqsteer"
+check parent "$out" "IRQ-LINES n=2"
+check parent "$out" "IRQSTEER absent"
+# the chip decides even when --match hides the irqsteer lines
+out=$(sh "$S" --match 'dc0' "$T/c6a.txt")
+check chipmatch "$out" "IRQ-LINES n=1"
+check chipmatch "$out" "IRQSTEER present"
+
 # 6. usage errors
 if sh "$S" >/dev/null 2>&1; then echo "FAIL: no args accepted"; fail=1; fi
 if sh "$S" "$T/missing.txt" >/dev/null 2>&1; then echo "FAIL: missing file accepted"; fail=1; fi

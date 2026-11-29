@@ -59,9 +59,13 @@ function parse(file, idx,    line, f, nf, st, ncpu, i, lab, sum, rest, p, name, 
             if (f[st + i] !~ /^[0-9]+$/) break
             sum += f[st + i]
         }
-        if (tolower(line) !~ RE_) continue
         rest = ""
         for (i = st + 1 + ncpu; i <= nf; i++) rest = rest (rest == "" ? "" : " ") f[i]
+        # IRQSTEER is judged on the chip column (first field after the counts
+        # of a numbered line), whatever --match selects.
+        if (idx == last && lab ~ /^[0-9]+$/ && tolower(f[st + 1 + ncpu]) ~ /irqsteer/)
+            STEER = 1
+        if (tolower(line) !~ RE_) continue
         chip = "-"; hw = "-"
         if (lab ~ /^[0-9]+$/) {
             # N: counts chip hwirq [type] name
@@ -107,9 +111,6 @@ BEGIN {
         }
     }
     printf "IRQ-LINES n=%d\n", no
-    st = 0
-    while ((getline l < ARGV[last]) > 0)
-        if (l !~ /^#/ && tolower(l) ~ /irqsteer/) st = 1
-    print (st ? "IRQSTEER present" : "IRQSTEER absent")
+    print (STEER ? "IRQSTEER present" : "IRQSTEER absent")
     exit
 }' "$@"
