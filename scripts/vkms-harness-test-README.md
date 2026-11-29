@@ -64,6 +64,10 @@ All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`
 | 2 | Setup failed before the VM: kernel image not readable, no `modules.dep`, `COMMANDS-FILE` not readable, vkms module not found, or a compressed module. |
 | other | `cargo build` failed (set -e), with cargo's status. |
 
+## Test
+
+`sh scripts/vkms-harness-test.test.sh` checks the script with cargo, timeout and qemu mocked on PATH. It needs no VM, no vkms and no root. It checks that every scenario of the built-in list is passed to the VM, that a failing VM run fails the script, that `VKMS_TIMEOUT` reaches `timeout`, and the exit-2 input errors.
+
 ## Relation to `scripts/vkms-vm-test.sh`
 
 Both scripts build the same VM: the host's kernel image, an initramfs with `tools/vm-init` as PID 1, and the vkms modules loaded in dependency order (`enable_overlay=1 enable_cursor=1` on vkms only). They share the `VKMS_KERNEL` and `VKMS_MODULES` variables and the exit-2 setup errors. They differ in what they run:
