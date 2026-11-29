@@ -77,6 +77,7 @@ pub const SCENARIOS: [(&str, Scenario, &str); 3] = [
 ];
 
 /// The help section of these scenarios, one entry per scenario.
+#[cfg(test)]
 pub fn help() -> String {
     let mut text = String::from("WP0 scenarios (not run by all):\n");
     for (name, _, help) in SCENARIOS {
@@ -1788,6 +1789,7 @@ mod tests {
             buffers: 3,
             producers,
             loss: Loss::default(),
+            provoke: crate::provoke::Provoke::default(),
         }
     }
 
