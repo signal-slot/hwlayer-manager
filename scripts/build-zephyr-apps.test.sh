@@ -36,8 +36,24 @@ esac
 exit 0
 EOS
 chmod +x "$tmp/bin/west"
+# stub Zephyr checkouts: a git repo whose HEAD is tagged with the pin read from
+# prepare-zephyr.sh (like the script does), and one a commit past it
+pin=$(sed -n 's/^ZEPHYR_TAG=\([^ #]*\).*/\1/p' "$here/prepare-zephyr.sh" | sed -n 1p)
+mkzephyr() { # workspace [extra-commit]
+    mkdir -p "$1/zephyr"
+    git -C "$1/zephyr" init -q
+    git -C "$1/zephyr" -c user.name=t -c user.email=t@example.invalid \
+        commit -q --allow-empty -m base
+    git -C "$1/zephyr" tag "$pin"
+    if [ -n "${2:-}" ]; then
+        git -C "$1/zephyr" -c user.name=t -c user.email=t@example.invalid \
+            commit -q --allow-empty -m extra
+    fi
+}
 ws=$tmp/ws
-mkdir -p "$ws"
+mkzephyr "$ws"
+wsdrift=$tmp/wsdrift
+mkzephyr "$wsdrift" extra
 export FAKE_LOG=$tmp/log
 
 # dry run: prints both commands, board parsed, runs nothing, needs no env
@@ -84,6 +100,45 @@ rc=$?
 [ "$rc" -eq 0 ] && [ "$(wc -l < "$FAKE_LOG")" -eq 2 ] &&
     [ "$(grep -c "^$ws build -p always -b " "$FAKE_LOG")" -eq 2 ]
 check build-all $?
+
+# pin guard: match prints the describe line; drift fails with 3 naming both
+# values; --allow-drift and ZEPHYR_ALLOW_DRIFT=1 warn and build; a missing
+# workspace or a workspace without a zephyr checkout is exit 2
+[ -n "$pin" ]
+check pin-read $?
+out=$(run)
+echo "$out" | grep -qx "zephyr: $pin"
+check pin-match-summary $?
+drift=$(git -C "$wsdrift/zephyr" describe --tags)
+rm -f "$FAKE_LOG"
+out=$(ZEPHYR_WORKSPACE=$wsdrift ZEPHYR_SDK_INSTALL_DIR=$ws PATH="$tmp/bin:$PATH" \
+    sh "$script" --build-root "$tmp/out" "$root" 2>&1)
+rc=$?
+[ "$rc" -eq 3 ] && [ ! -e "$FAKE_LOG" ] && echo "$out" | grep -q "$drift" &&
+    echo "$out" | grep -q "pinned tag is '$pin'" && echo "$out" | grep -q 'prepare-zephyr.sh'
+check drift-fails $?
+out=$(ZEPHYR_WORKSPACE=$wsdrift ZEPHYR_SDK_INSTALL_DIR=$ws PATH="$tmp/bin:$PATH" \
+    sh "$script" --allow-drift --build-root "$tmp/out" "$root" 2>&1)
+rc=$?
+[ "$rc" -eq 0 ] && [ "$(wc -l < "$FAKE_LOG")" -eq 2 ] && echo "$out" | grep -q "^warning: .*$drift" &&
+    echo "$out" | grep -qx "zephyr: $drift"
+check drift-allowed-flag $?
+out=$(ZEPHYR_ALLOW_DRIFT=1 ZEPHYR_WORKSPACE=$wsdrift ZEPHYR_SDK_INSTALL_DIR=$ws PATH="$tmp/bin:$PATH" \
+    sh "$script" --build-root "$tmp/out" "$root" 2>&1)
+rc=$?
+[ "$rc" -eq 0 ] && echo "$out" | grep -q '^warning: '
+check drift-allowed-env $?
+out=$(ZEPHYR_WORKSPACE=$tmp/nonexistent ZEPHYR_SDK_INSTALL_DIR=$ws PATH="$tmp/bin:$PATH" \
+    sh "$script" "$root" 2>&1)
+rc=$?
+[ "$rc" -eq 2 ] && echo "$out" | grep -q 'not a directory'
+check missing-workspace-dir $?
+mkdir -p "$tmp/wsnogit"
+out=$(ZEPHYR_WORKSPACE=$tmp/wsnogit ZEPHYR_SDK_INSTALL_DIR=$ws PATH="$tmp/bin:$PATH" \
+    sh "$script" "$root" 2>&1)
+rc=$?
+[ "$rc" -eq 2 ] && echo "$out" | grep -q 'git describe'
+check workspace-without-zephyr $?
 
 # failure stops without --keep-going, continues with it
 out=$(FAIL_A=1 run)
