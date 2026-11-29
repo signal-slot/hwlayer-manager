@@ -69,8 +69,8 @@ The question of Armbian patches applies to every row and is not repeated.
 | 4 | Format list, Cluster | `REG` `formats_cluster` 58-73 | 14 entries, no NV12 | arrays `REG:58-126` unchanged | AFBC plus linear | same (read from source); different from vendor (inferred) |
 | 5 | Format list, Esmart | `REG` `formats_esmart` 106-126 | 21 entries, linear only | unchanged | linear only | same (read from source); same as vendor (inferred) |
 | 6 | Modifier tables | `REG` `format_modifiers_afbc` 203-239, `format_modifiers` 198-201 | Cluster: nine AFBC 16x16, no LINEAR; Esmart: LINEAR | `REG` hunks start at 1372 | Cluster AFBC combinations plus linear | same (read from source); different from vendor (inferred) |
-| 7 | Modifier acceptance | `V2C` `rockchip_vop2_mod_supported` 383-422 | 10-bit RGB32 needs AFBC on RK3588 | not in the `V2C` hunks | not read | same (read from source); unknown for vendor |
-| 8 | zpos range | `V2C:2301-2302` | 0..7, initial `win_id`, same for every window | not in the `V2C` hunks | not read | same (read from source); unknown for vendor |
+| 7 | Modifier acceptance | `V2C` `rockchip_vop2_mod_supported` 383-422 | 10-bit RGB32 needs AFBC on RK3588 | not in the `V2C` hunks | same rule at `develop-6.1` @ `77168c8d`: `rockchip_vop2_mod_supported` (`rockchip_drm_vop2.c:3097`), XRGB2101010/XBGR2101010 on RK3588 need AFBC (`:3112-3118`) (read from source) | same (read from source); same as vendor (read from source) |
+| 8 | zpos range | `V2C:2301-2302` | 0..7, initial `win_id`, same for every window | not in the `V2C` hunks | `drm_plane_create_zpos_property(&win->base, win->win_id, 0, vop2->registered_num_wins - 1)` (`rockchip_drm_vop2.c:18080`, `develop-6.1` @ `77168c8d`): initial `win_id`, upper bound is the registered window count, not a fixed 7 (read from source) | same (read from source); initial value same as vendor; range 0..7 only when 8 windows are registered (read from source; the vendor count with multi-area is not read) |
 | 9 | Scale check | `V2C` `vop2_plane_atomic_check` 992-1061 (1004-1005) | 1/8..8 on every window; `max_upscale_factor`/`max_downscale_factor` (4 Cluster, 8 Esmart, `REG:1136` etc.) not used | unchanged | hardware 4x Cluster, 8x Esmart; check 1/8..8 | same (read from source): the check is 1/8..8 and the 4x/8x fields are not used (`grep` of both `V2C` copies finds none); vendor unknown |
 | 10 | Max source size | `REG` `rk3588_vop` 2525; `V2C:1042-1051` | 4096x4320 | `rk3588_vop` (`REG:2520-2538`) unchanged | 4096x7680, Cluster sub 2048 | same (read from source); different from vendor (inferred) |
 | 11 | Rotation per window | `REG:1131-1132`, `REG:1207` | Cluster 90/270 plus X/Y reflect; Esmart `REFLECT_Y`; no buffer check | table and update path identical | Cluster rotate only for AFBC buffers | same (read from source); different from vendor (inferred) |
@@ -95,6 +95,11 @@ The question of Armbian patches applies to every row and is not repeated.
   formats) changed. Row 13 and the unknown row 15 matter for multi-output
   ordering and flip timing, and should be kept in mind when Q9 is measured.
 - **Still open**: whether the Armbian patch set changes
-  `drivers/gpu/drm/rockchip/` (unknown), and the vendor rows marked unknown.
-  The vendor column rests on the cited docs, not on a fresh read of
-  `develop-6.1`.
+  `drivers/gpu/drm/rockchip/` (unknown). Reason, 2026-11-29: the
+  `armbian/build` clone in the dependency cache has no `patch/kernel`
+  checked out, and the host refused the `git sparse-checkout` and
+  `git clone` commands needed to fetch it; see
+  `docs/rk3588-armbian-vop2-patches.md`. Also still open: the vendor cells
+  marked "not read" (rows 13, 14, 15) and unknown (row 15). Rows 7 and 8
+  were resolved from the cached `develop-6.1` @ `77168c8d`
+  `rockchip_drm_vop2.c`; the remaining vendor cells rest on the cited docs.
