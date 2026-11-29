@@ -1,6 +1,6 @@
 #!/bin/sh
 # Print the section sizes of composition-core and composition-ffi-staticlib
-# built for thumbv7em-none-eabihf (release), as stable key=value lines:
+# built for thumbv7em-none-eabihf (release; --target selects another), as stable key=value lines:
 #
 #   core.text=N  core.rodata=N  core.data=N  core.bss=N
 #   staticlib.text=N  staticlib.rodata=N  staticlib.data=N  staticlib.bss=N
@@ -21,10 +21,35 @@
 #   CORE_SIZE_NO_BUILD=1   skip cargo; read the artifacts from
 #   CORE_SIZE_RELEASE_DIR  the directory holding libcomposition_core.rlib and
 #                          libcomposition_engine.a
-# Run: scripts/core-size.sh
+# Run: scripts/core-size.sh [--target thumbv7em-none-eabihf|armv7r-none-eabihf]
+# A target that is not installed makes the script exit 2; it installs nothing.
 set -eu
 
 target=thumbv7em-none-eabihf
+while [ $# -gt 0 ]; do
+    case $1 in
+    --target)
+        [ $# -ge 2 ] || { echo "core-size: --target needs a value" >&2; exit 2; }
+        target=$2
+        shift 2
+        ;;
+    --target=*)
+        target=${1#--target=}
+        shift
+        ;;
+    *)
+        echo "usage: core-size.sh [--target thumbv7em-none-eabihf|armv7r-none-eabihf]" >&2
+        exit 2
+        ;;
+    esac
+done
+case $target in
+thumbv7em-none-eabihf | armv7r-none-eabihf) ;;
+*)
+    echo "core-size: unsupported target $target (thumbv7em-none-eabihf or armv7r-none-eabihf)" >&2
+    exit 2
+    ;;
+esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 tool=${CORE_SIZE_TOOL:-}
@@ -44,6 +69,11 @@ fi
 if [ "${CORE_SIZE_NO_BUILD:-}" = 1 ]; then
     rel=${CORE_SIZE_RELEASE_DIR:?CORE_SIZE_RELEASE_DIR is required with CORE_SIZE_NO_BUILD=1}
 else
+    sysroot=$(rustc --print sysroot 2>/dev/null) || sysroot=
+    if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib/rustlib/$target/lib" ]; then
+        echo "core-size: target $target is not installed (rustup target add $target); not installing it" >&2
+        exit 2
+    fi
     cd "$root"
     cargo build --locked -q -p composition-core --release --target "$target" >&2
     cargo build --locked -q -p composition-ffi-staticlib --no-default-features \
