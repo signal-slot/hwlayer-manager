@@ -83,6 +83,11 @@ defined: `crates/composition-core/src/presentation.rs`.
 formats, scaling, z-order and resource groups. First defined:
 `crates/composition-core/src/caps.rs`.
 
+**carve-out**: A memory region the device tree reserves out of Linux's use,
+such as the DDR a remote core runs from. For the AM62P MCU R5F the repository
+records the carve-outs from the device-tree source, not from a board; see
+[am62p-dt-source.md](am62p-dt-source.md) §(c).
+
 **Cluster window**: A VOP2 window class on the RK3588 (Cluster0 to Cluster3) that
 takes AFBC buffers and 10-bit RGB and can rotate them; the source gives it 4x
 scaling. Read from source (2026-11-28) in
@@ -285,6 +290,13 @@ replaced before then is `Dropped`. Which hardware event stands for it differs
 per backend and is not measured here. First used: `SoW.md` §4;
 `crates/composition-core/src/presentation.rs`.
 
+**latched count**: The twoplane backend's `latched_count`: commits the hardware
+has latched, read against the commit count; on host the property test asserts
+it never goes above the commits. The plan for establishing the latched count
+against commits on a board is [am62p-gobit-observation-method.md](am62p-gobit-observation-method.md);
+the API is in [twoplane-backend.md](twoplane-backend.md) and the GO-bit
+mechanics in [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md).
+
 **layer**: One placed region of a buffer in a frame. The planner assigns layers
 to planes. First defined: `crates/composition-core/src/types.rs` (`Layer`).
 
@@ -423,6 +435,12 @@ yet ready; submit refuses the buffer until the token is signalled. It is in
 in [sync-fences.md](sync-fences.md) §3.1, tests in
 [fences/test-matrix.md](fences/test-matrix.md).
 
+**refused scene**: A board-test scene the backend refuses: the call returns
+nonzero (`CE_ERR_BACKEND_REJECTED`) and nothing is written, so the scene
+commits nothing; scenes 6 to 8 of the AM62P board test are refused scenes.
+Listed per scene in [board-test-am62p-r5f.md](board-test-am62p-r5f.md); the
+call contract is in [twoplane-backend.md](twoplane-backend.md).
+
 **release**: The moment a buffer is no longer referenced by the display and may
 be written again; reported as `Released`. A successful submission does not
 imply it. First used: `SoW.md` §4; `crates/composition-core/src/presentation.rs`.
@@ -438,6 +456,12 @@ event, shown on host; a fence form is design only in
 starts and stops it. For the i.MX95 M7 the repository has a load script and a
 read-only observation. First used: `docs/imx95-zephyr/README.md`; script
 `scripts/imx95-m7-rproc.sh`.
+
+**remoteproc route**: The way the M3 board test runs: the R5F image is
+installed as the core's firmware and started through Linux remoteproc, and the
+console is read from the trace buffer over ssh. Steps:
+[board-test-am62p-r5f.md](board-test-am62p-r5f.md); source reading:
+[am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md).
 
 **reproducible demo (WP5-08)**: The SoW §8 WP5 deliverable of a demo that a
 reviewer can rebuild and run from a clean checkout with pinned versions. Open
@@ -492,6 +516,10 @@ and [sync-fences.md](sync-fences.md) §3.
 `IN_FENCE_FD` and `OUT_FENCE_PTR` carry. Read from source only:
 [fences/syncobj-vs-syncfile.md](fences/syncobj-vs-syncfile.md).
 
+**SYNC_LOST**: A DSS video-port interrupt status event that reports a lost
+output sync. The repository reads its register bit from the Linux `tidss`
+driver, not from a board; see [am62p-dss-irq-source.md](am62p-dss-irq-source.md).
+
 **syncobj**: The DRM synchronization object, a handle that holds a fence and can be
 exported as a `sync_file`. The repository does not use it; the comparison is in
 [fences/syncobj-vs-syncfile.md](fences/syncobj-vs-syncfile.md).
@@ -538,6 +566,11 @@ controller, written for the AM62P model with an i.MX95 note. First used:
 **trace buffer**: The log memory a remoteproc firmware declares in its resource table; Linux exposes it as `trace0` under the remoteproc debugfs directory, per kernel documentation. M3 reads the R5F test's console from it over ssh because the UART may be busy; the AM62P run has not happened yet. Compare `resource table`.
 
 ## U
+
+**underflow**: A DSS plane FIFO event: the plane's input pipeline ran out of
+data while scanning out. The source study places it in the plane's own status
+register, not in the video port's; see
+[am62p-dss-irq-source.md](am62p-dss-irq-source.md).
 
 **UPM**: The HVS6 (BCM2712) pool of unified buffer memory, one handle per colour
 plane. Read from source (2026-11-28) in
