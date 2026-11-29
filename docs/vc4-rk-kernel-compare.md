@@ -86,25 +86,27 @@ running kernel.
 
 ## Package pins found 2026-11-29
 
-Found 2026-11-29 (host UTC) with `git ls-remote` against raspberrypi/linux
-(the only network command this node allowed): the repository has tags named
-after the package dates, `stable_20260911` and `stable_20250916`, which match
-the `uname -v` dates above.
+Found 2026-11-29 (host UTC). raspberrypi/linux has tags named after the
+package dates. A blob-less depth-1 fetch of the three revisions below was made
+into the workspace clone on 2026-11-29 (the earlier pass could not fetch), and
+the files named in the rows were read with `git show REV:path`:
 
-- `stable_20260911` = `cff533aec2fa601846766b32ff57204e0a61bed7`, the likely
-  source of the Pi 5's `6.18.50+rpt` package (inferred: the tag date equals the
-  package date; the tag's kernel version was not read).
-- `stable_20250916` = `359f37f0faefb712add32a39f98751aea67d5c1f`, the likely
-  source of the CM4's `6.12.47+rpt` package (inferred, same reasoning).
-- The pin `16ae2649dcfadf9d81445b1177a3191efa3cb82e` is still the `rpi-6.18.y`
-  head (read from source: `git ls-remote`, 2026-11-29).
+- `stable_20260911` = `cff533aec2fa601846766b32ff57204e0a61bed7`, committed
+  2026-09-10 13:34 +0100. Its `Makefile` says `VERSION = 6`, `PATCHLEVEL = 18`,
+  `SUBLEVEL = 50`, which is the Pi 5's `6.18.50+rpt`. read from source. That it
+  is the exact commit of the Debian package is inferred (same version, tag date
+  one day before the package date).
+- `stable_20250916` = `359f37f0faefb712add32a39f98751aea67d5c1f`, committed
+  2025-09-15 12:44 +0100, `Makefile` 6.12.47, the CM4's `6.12.47+rpt`. read from
+  source; exact-commit claim inferred in the same way.
+- Pin `16ae2649dcfadf9d81445b1177a3191efa3cb82e` is the `rpi-6.18.y` head
+  (read from source: `git ls-remote`, 2026-11-29).
 
-These are fetchable refs, so the rows below can be settled by a sparse fetch
-of `drivers/gpu/drm/vc4` at each. **That fetch was not possible on this node
-again** (read from source, 2026-11-29): `git fetch`, `curl` and `git remote`
-into the dependency cache were all refused, so no file was read at either
-revision and no `file:line` could be recorded. The rows named in the contract
-stay open for that reason; the revisions to read are now known.
+Below, "6.18.50" means `stable_20260911`, "pin" means `16ae2649`, and "6.12.47"
+means `stable_20250916`. Rows R7, R8, R17, R21, R25 to R28 and C12 were settled
+by reading the files at these revisions; line numbers are those of the
+revision named. This replaces the "No tree was fetched" statements below for
+those rows only; the other rows are still by commit subject.
 
 ## Rows: the Pi 5 (HVS6) against the 6.18 pin
 
@@ -123,8 +125,8 @@ pin have no board running them.
 | R4 | S: no refusal other than a missing CRTC state and margins (`vc4_plane.c:593-621`) | differs | `7484579` "Reject YUV444 sources too wide for the doubled width" and `2798693` "Reject YUV sources smaller than a chroma sample" (both 2026-11-17) add refusals. | read from source (history) |
 | R5 | S: upscale constants, TPZ upscale writes `(1<<16)+1` (`vc4_plane.c:707-713`) | differs | `00a8cba` "Only use the TPZ upscale for RGB at an integer position" (2026-11-17) changes when TPZ upscale is used. | read from source (history), inferred |
 | R6 | S: scale field widths, 17-bit PPF and 21-bit TPZ (`vc4_regs.h:1333`, `:1348`) | same | `vc4_regs.h` has one commit in the window, `aa4df0e` (interlaced position bit); it does not name the scale fields. | read from source (history), inferred |
-| R7 | S, F, T: source width on gen 6, no check; wider sources truncate (`vc4_plane.c:2289-2296`) | still open | No subject names the generic width. `7484579` adds a YUV444 width refusal only. The diff was not read. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history) |
-| R8 | S: HVS6 LBM capacity 1024 units, 64 handles (`vc4_hvs.c:1693-1711`, `vc4_drv.h:304`) | still open | No `vc4_hvs.c` commit in the window concerns LBM size. `vc4_drv.h` was not listed, so the handle count is **not checked**. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history), inferred |
+| R7 | S, F, T: source width on gen 6, no check; wider sources truncate (`vc4_plane.c:2289-2296`) | same | `vc4_plane.c`, `vc6_plane_mode_set`: no gen-6 source-width check at either revision. Pin: width = `vc4_src_span(src_x, src_w[0])` at `:2084`, written as `VC4_SET_FIELD(width - 1, SCALER6_POS2_SRC_WIDTH)` at `:2292-2295` (a field write, so a wider value truncates). 6.18.50: width = `src_w[0] >> 16` at `:1988` (plus one pixel for a fractional edge, `:2033-2034`), same `SRC_WIDTH` write at `:2217-2221`. The only width comparison in the file is the gen-5 `FIELD_MAX(SCALER5_POS2_WIDTH_MASK)` check at pin `:1729` (6.18.50 has none). The claim "no check on gen 6" holds at both; how the width is computed differs (partial-pixel span). | read from source |
+| R8 | S: HVS6 LBM capacity 1024 units, 64 handles (`vc4_hvs.c:1693-1711`, `vc4_drv.h:304`) | same | `vc4_hvs.c`: `lbm_size = 1024;` at pin `:1709` and 6.18.50 `:1683` (HVS6 branch); `drm_mm_init(&hvs->lbm_mm, 0, lbm_size)` at pin `:1717`, 6.18.50 `:1691`. `vc4_drv.h`: `#define VC4_NUM_LBM_HANDLES 64` at `:304` at both revisions (also `VC4_NUM_UPM_HANDLES 32` at `:317`). | read from source |
 | R9 | S: LBM need, `__vc6_lbm_size` (`vc4_plane.c:931`) and the 240-of-1024 worked number | differs | `fee384e` (round up LBM width of subsampled channels), `76999cf` (LBM for YUV444 chroma), `0f9adcd` (size the LBM from the pixels actually fetched), `9cef3b4` (size the vc6 LBM for H-TPZ from the destination width), all 2026-11-17. | read from source (history) |
 | R10 | S: LBM failure errors, `vc4_plane_allocate_lbm` (`vc4_plane.c:1142`, `:1159`) | same | No subject in the window concerns the allocator. | inferred |
 | R11 | S: UPM allocation on every plane | same | No `vc4_hvs.c` or `vc4_plane.c` subject concerns UPM. | inferred |
@@ -133,18 +135,18 @@ pin have no board running them.
 | R14 | F: modifier array order and per-format rules (`vc4_plane.c:2858-2881`, `vc4_format_mod_supported:2761-2837`), except the gen-6 refusal | same | No subject in the window concerns it. | inferred |
 | R15 | F, T: on gen >= 6 `T_TILED` and `SAND64` are refused for every format (`vc4_plane.c:2767-2771`); 49 pairs | differs | **Confirmed by the board.** `7f362e5` "hvs6: Don't advertise T-tiled or SAND64 modifiers" is dated 2026-11-17. The Pi 5's IN_FORMATS (observed 2026-11-28) lists `0x0700000000000001` T-tiled for XR24 AR24 AB24 XB24 RG16 BG16 AR15 XR15 and code 3 for NV12 NV21, in addition to codes 4 (NV12 NV21 P030) and 5 (NV12 NV21): 44 linear + 8 + 2 + 3 + 2 = 59 pairs, not 49. The recorded doc matches code 3 with SAND128 from memory; the source docs' blob order (SAND64 = 3, SAND128 = 4, SAND256 = 5) says code 3 is SAND64 (inferred). | observed 2026-11-28, read from source (history), inferred |
 | R16 | T: rotation mask 0, 180, reflect-x, reflect-y on every plane (`vc4_plane_init`, `vc4_plane.c:2896-2900`) | same | Observed 2026-11-28 on the Pi 5: rotate-0, 180, reflect-x, reflect-y, no 90/270 ([observed/bcm2712-topology.md](observed/bcm2712-topology.md)). No window commit names the mask. | observed 2026-11-28 |
-| R17 | T: reflect-x and reflect-y programming on gen 6 (`vc6_plane_mode_set`, `vc4_plane.c:2111-2113`, `:2271`, `:2314`) | still open | `b0b7d20` "Keep the source offset for an async page flip" and `68d8e92` (line skip) touch code next to the flip base pointer; the diffs were not read. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history) |
+| R17 | T: reflect-x and reflect-y programming on gen 6 (`vc6_plane_mode_set`, `vc4_plane.c:2111-2113`, `:2271`, `:2314`) | same | Flip programming is identical in form. Pin (`vc6_plane_mode_set`): `src_y += height - 1` when `REFLECT_Y` at `:2113-2114`; `SCALER6_POS0_HFLIP` for `REFLECT_X` at `:2271`; `SCALER6_PTR0_VFLIP` for `REFLECT_Y` at `:2314`. 6.18.50: `:2023-2024`, `:2198`, `:2239`. Only the value of `height` differs (pin: `vc4_src_span`, `:2085`; 6.18.50: `src_h[0] >> 16`, `:1989`), as in R7. The async path (R18) is a separate row. | read from source |
 | R18 | T: async path, `vc4_plane_async_set_fb` takes `ptr0_src_offset` (pin) | differs | `b0b7d20`, 2026-11-17, is that change (the 6.12 side has the older form, see C10). The running 6.18.50 kernel most likely has the older form. | read from source (history), inferred |
 | R19 | P: S1 plane properties (rotation, alpha, blend, colour encoding, scaling filter, chroma siting) in `vc4_plane_init` | differs | Chroma-siting default changed by `bb74628` "Default vertical chroma siting to interstitial" (2026-09-23) and `268c0eb` (ignore siting on a non-subsampled axis). The property set is not named by any subject. | read from source (history) |
 | R20 | P: S2 one Primary per CRTC (`vc4_crtc_init`); S9 CRTC data and HDMI/TXP bindings | same | `vc4_crtc.c` has only the interlaced-position commit; `vc4_txp.c` none. Observed 2026-11-28: four CRTCs, four primaries, 56 planes ([observed/bcm2712-topology.md](observed/bcm2712-topology.md), [hvs-backend-design.md](hvs-backend-design.md) §7 Q4). | read from source (history), observed 2026-11-28 |
-| R21 | P: S3 `vc4_plane_create_additional_planes` runs after `component_bind_all`, only when `!vc4->firmware_kms` (`vc4_drv.c:vc4_drm_bind`) | still open | Eleven `vc4_drv.c` commits since 2026-09-01, five of them about the firmware-KMS mode (revert, reapply, IOMMU), which is the condition this row names. The board runs full KMS (observed 2026-11-28), so the branch taken is the same; the code around it was not read. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history), observed 2026-11-28 |
+| R21 | P: S3 `vc4_plane_create_additional_planes` runs after `component_bind_all`, only when `!vc4->firmware_kms` (`vc4_drv.c:vc4_drm_bind`) | same | `vc4_drv.c`: `component_bind_all`, then `if (!vc4->firmware_kms)` calling `vc4_plane_create_additional_planes(drm)`, at pin `:418`, `:426-427`; 6.18.50 `:405`, `:413-414`. Same order and same condition. What differs is the code before it: the pin has `fkms = firmware_kms()` at `:341`, 6.18.50 has an `if (firmware && !firmware_kms())` guard at `:395`; neither touches the additional-planes call. | read from source |
 | R22 | P: S4, S6 counts (16 shared overlays, 32 TXP overlays, a cursor per CRTC) | same | 4 + 16 + 32 + 4 = 56 planes observed on the Pi 5 (observed 2026-11-28). `fda2f62` (2026-11-26) concerns the zpos range of the writeback overlays, not the count. | observed 2026-11-28, inferred |
 | R23 | P: S6 to S8 zpos ranges (shared overlays 1..17; TXP overlays 1..33; cursor 17) | differs | `fda2f62` "Fix the zpos range of the writeback overlay planes" (2026-11-26) changes the TXP overlay range. The shared-overlay range 1..=17 was observed 2026-11-28 and matches the row; the TXP overlay range was not recorded. | read from source (history), observed 2026-11-28 |
 | R24 | P: S11, S13 HVS6 channels, output-to-FIFO map, LBM and UPM sizes (`vc4_hvs.c`, `vc4_drv.h`) | same | `vc4_hvs.c` commits in the window do not concern them (see R8). | inferred |
-| R25 | P: S12 dlist size from `SCALER6_CXM_SIZE` | still open | The source doc did not resolve the value; no window commit is named for it. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history) |
-| R26 | HDMI limits, `docs/bcm2712-hdmi-limits-source.md` | still open | The doc is not in this base (its item had not merged). The window has fifteen `vc4_hdmi.c` commits (scrambling before the TMDS clock, PHY power-down, audio), so the row will need this comparison when it lands. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | read from source (history) |
-| R27 | Replace-pending, `vc4-replace-pending-source.md` | still open | The doc is not in this base. Commit ordering code is in `vc4_kms.c`, which no window query covered. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | inferred |
-| R28 | Any row quoted from `vc4_kms.c`, `vc4_hdmi.c` bodies or `drm_fourcc.h` | still open | Not queried: no tree could be fetched, and `include/uapi/drm/drm_fourcc.h` is only needed for the modifier names in R15. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | inferred |
+| R25 | P: S12 dlist size from `SCALER6_CXM_SIZE` | same | `vc4_hvs.c`: `dlist_size = HVS_READ(SCALER6_CXM_SIZE);` (with `4096` only under a KUnit test) at pin `:1654-1656` and 6.18.50 `:1628-1630`, then `drm_mm_init(&hvs->dlist_mm, dlist_start, dlist_size)` at pin `:1670`, 6.18.50 `:1644`. The value of the register itself is a board fact and is not read here. | read from source |
+| R26 | HDMI limits, `docs/bcm2712-hdmi-limits-source.md` | same | `vc4_hdmi.c`: `HDMI_14_MAX_TMDS_CLK (340 * 1000 * 1000)` at `:117` at both the pin and 6.18.50. `vc4_hdmi_connector_clock_valid`: the three `MODE_CLOCK_HIGH` returns at `:1667-1668`, `:1670-1671`, `:1674-1677` at both. BCM2712 variants: `.max_pixel_clock = 600000000`, `unsupported_odd_h_timings = false`, `unsupported_int_odd_h_timings = true` at pin `:3409`, `:3418-3419` (HDMI0) and `:3437`, `:3446-3447` (HDMI1); 6.18.50 `:3394`, `:3403-3404` and `:3422`, `:3431-3432`. `scdc_enabled = true` in bind: pin `:3219-3220`, 6.18.50 `:3204-3205`. The cited bodies are unchanged; only the variant tables moved (15 lines). | read from source |
+| R27 | Replace-pending, `vc4-replace-pending-source.md` | same | `vc4_kms.c` has the same line numbers at the pin and 6.18.50 for the cited items: `vc4_atomic_commit_tail` at `:422`, `drm_atomic_helper_commit_planes` `:519`, `commit_hw_done` `:526`, `legacy_cursor_update = false` unless firmware KMS `:559-560`, `.atomic_commit_tail` `:1160`, `.atomic_commit = drm_atomic_helper_commit` `:1165`, `:1171`, `async_page_flip = true` `:1215`. The replace-pending doc cites the pin, so it holds for the Pi 5 on these lines. | read from source |
+| R28 | Any row quoted from `vc4_kms.c`, `vc4_hdmi.c` bodies or `drm_fourcc.h` | same | `vc4_kms.c` and the cited `vc4_hdmi.c` bodies: see R26 and R27 (same). `drm_fourcc.h`: `DRM_FORMAT_MOD_BROADCOM_VC4_T_TILED` is code 1 (`:1109`), SAND32/64/128/256 are codes 2/3/4/5 (`:1139-1146`), UIF is 6 (`:1176`), identical at the pin and 6.18.50. So code 3 is SAND64, which confirms the inference in R15. | read from source |
 
 ## Rows: the CM4 (HVS5) against the 6.12 tip
 
@@ -166,7 +168,7 @@ rows for HVS5 have no board and are not compared.
 | C9 | T: rotation mask and gen-5 programming (`vc4_plane_mode_set`, `vc4_plane.c:1405-1408`, `:1684-1689`) | same | No subject concerns the mask or the flip bits. The CM4's supported mask was not read (observed 2026-11-28 shows the current value only). | inferred |
 | C10 | T: async path, `vc4_plane_async_set_fb` adds the `REFLECT_Y` move itself (6.12, `vc4_plane.c:2425-2444`) | differs | `590178d` "Correct buffer address on async commit when vertically flipped" (2026-01-13) changed that code after the package. | read from source (history) |
 | C11 | F: YUV plane order of Cb/Cr for YVU formats | differs | `f55958e`, `df1d52b` (2025-11-03, -04) swap Cb/Cr pointers and offsets for YVU. The source docs do not cite this row; listed because it changes what YV12/YV16/YV24 mean on the CM4 against the tip. | read from source (history) |
-| C12 | Replace-pending (`vc4_kms.c`) and HDMI limits on HVS5 | still open | The source docs are not in this base; `vc4_kms.c` and `vc4_hdmi.c` were not queried for 6.12. Not settled 2026-11-29: no file could be fetched at the package pin (see "Package pins found 2026-11-29"), so no `file:line` at both revisions. | inferred |
+| C12 | Replace-pending (`vc4_kms.c`) and HDMI limits on HVS5 | same | 6.12.47 against the pin for the same cited items. `vc4_kms.c` (6.12.47): `vc4_atomic_commit_tail` `:388`, `commit_planes` `:483`, `commit_hw_done` `:490`, `legacy_cursor_update = false` `:529-530`, `.atomic_commit_tail` `:1129`, `.atomic_commit` `:1134`, `:1140`, `async_page_flip = true` `:1184` (matches the replace-pending doc, which cites `:1184` for 6.12). `vc4_hdmi.c` (6.12.47): `MODE_CLOCK_HIGH` returns `:1735-1745`; BCM2711 HDMI0 `.max_pixel_clock = 600000000` `:3476`, HDMI1 `= HDMI_14_MAX_TMDS_CLK` `:3506`, `unsupported_odd_h_timings = true` `:3485`, `:3515`; this matches H4 of the HDMI source doc. | read from source |
 
 ## What this changes for HVS Q7
 
@@ -179,11 +181,11 @@ rows for HVS5 have no board and are not compared.
 2. **CM4.** The 6.12 tip differs in the LBM size and in four more formats
    (C6, C7). The scale rows (C1 to C4) are the same code as the running
    kernel, by commit subject only.
-3. **Rows that remain open:** R7, R8 (handle count), R17, R21, R25 (not
-   checked), R26 to R28 and C12 (still open). To settle them a checkout of
-   `rpi-6.18.y` and `rpi-6.12.y` is needed, or the board's source package.
-   The exact package commit would turn every "after the package date" in this
-   page into a fact.
+3. **Rows settled 2026-11-29:** R7, R8, R17, R21, R25 to R28 and C12 were read
+   at the package tags (see "Package pins found 2026-11-29") and all match the
+   pin for the cited items. No row is still open. The other rows are still by
+   commit subject; a diff of `vc4_plane.c` between `stable_20260911` and the
+   pin would turn their "after the package date" into a fact.
 4. Wording for the design doc (not edited here, by the item's contract): Q7
    can be marked **answered: the rows do not all match**, with this page as
    the link, and the open rows above as the remainder.
