@@ -36,20 +36,9 @@ fn committed(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// The committed sample. `hold.log` carries `future_field=1`, which the
-/// README says a parser ignores within a known version, but the harness's
-/// parser rejects it today (`UnknownKey`); for the counts a copy without
-/// that key is used, so the test does not depend on that open question.
+/// The committed sample, used directly.
 fn sample(name: &str) -> PathBuf {
-    let text = std::fs::read_to_string(committed(name)).unwrap();
-    if !text.contains(" future_field=1") {
-        return committed(name);
-    }
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let copy = scratch(&format!("copy{n}-{name}"));
-    std::fs::write(&copy, text.replace(" future_field=1", "")).unwrap();
-    copy
+    committed(name)
 }
 
 fn scratch(name: &str) -> PathBuf {

@@ -13,6 +13,8 @@ ordinary harness output (`tools/drm-harness/README.md`); the parser must
 ignore any line that does not start with `CETRACE` (`trace-format.md` §3).
 `scenario=` and `--trace` in them are the planned names, not yet implemented.
 
+Unknown keys: within a known version the parser rejects an unknown `key=value` (`ErrorKind::UnknownKey`, `crates/composition-trace/src/parse.rs`, **read from source**). A new key needs a version bump or a parser change. No sample carries one. Decision (**inferred**, the owner may revisit): the parser stays strict.
+
 Counts are over `commit result=ok`, `latched`, `released`, `dropped` lines.
 A `commit` with `result=<error>` is a refused commit and is not counted.
 
@@ -39,7 +41,7 @@ makes an earlier plan `StalePlan` (`engine.rs:296-300`, `:528-532`) and the
 
 | File | Scenario | commit | latched | released | dropped | Verdict | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `hold.log` | hold (A1) | 1 | 1 | 0 | 0 | accept | frame stays on screen, so no release (**read from source**: `presentation.rs:420-424`). Carries `future_field=1` on one line: an unknown `key=value` is ignored within a known version (`trace-format.md` §3.1, **read from source**). |
+| `hold.log` | hold (A1) | 1 | 1 | 0 | 0 | accept | frame stays on screen, so no release (**read from source**: `presentation.rs:420-424`). Parses strictly: it carries no unknown keys. |
 | `stop.log` | stop (A3) | 3 | 2 | 1 | 0 | accept | sub 3 pending when SIGTERM arrives; allowed at the end (**inferred** from §7). The harness lines show the intended post-fix output (`resources`, `VERDICT`). |
 | `revoke.log` | revoke (A4) | 3 | 2 | 3 | 1 | accept | 1 release by latch + 2 `sub=-` by loss; one `dropped reason=device_lost`; one refused commit. |
 | `modeset.log` | modeset (A5) | 2 | 2 | 1 | 0 | accept | `caps_changed` then a `stale_plan` refusal then re-validate; the stale commit is not counted. The exact sequence a real modeset emits is **inferred**. |

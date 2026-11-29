@@ -9,9 +9,6 @@
 # Scratch files go under TMPDIR only. Exit 0 if no unexpected check fails.
 #
 # Real disagreements found (kept as XFAIL, tools not fixed here):
-#   * hold.log: trace-check rejects the unknown key future_field=1 (UnknownKey)
-#     though docs/trace-format.md 3.1 says unknown keys are ignored within a
-#     known version.
 #   * bad-missing-latch.log, bad-released-exceeds-commits.log: trace-check
 #     accepts them; the samples README (relations R1/R2) expects a reject.
 #     trace-check has no cross-line relation checks.
@@ -80,8 +77,6 @@ for f in "$samples"/*.log; do
     *)
         if [ $tc -eq 0 ]; then
             ok "$n: trace-check accepts"
-        elif [ "$n" = hold.log ]; then
-            expected_fail "$n: trace-check rejected a good sample: $(cat "$tmp/tc.err")"
         else
             bad "$n: trace-check rejected a good sample: $(cat "$tmp/tc.err")"
         fi
@@ -92,8 +87,6 @@ for f in "$samples"/*.log; do
             b=$(printf '%s\n' "$line" | tr ' ' '\n' | sed -n "s/^$k=//p")
             if [ -n "$a" ] && [ "$a" = "$b" ]; then
                 ok "$n: $k count $a agrees"
-            elif [ -z "$a" ] && [ "$n" = hold.log ]; then
-                expected_fail "$n: $k: no trace-check count (file rejected); trace-events.sh says '$b'"
             else
                 bad "$n: $k trace-check='$a' trace-events.sh='$b'"
             fi
