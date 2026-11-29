@@ -677,7 +677,6 @@ fn zpos_at_i32_max_cannot_stack_a_second_plane_above() {
 }
 
 #[test]
-#[ignore = "bug: planner accepts a Zpos::Range with min > max for the lowest layer"]
 fn inverted_zpos_range_is_unusable() {
     let caps = one_plane_caps(simple_plane(Zpos::Range { min: 5, max: 2 }));
     if let Ok(p) = try_plan(&caps) {
