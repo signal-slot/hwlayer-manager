@@ -88,6 +88,8 @@ frun rust-ref-mut-param 0 a.rs 'fn parse(token: &mut Tok) {'
 frun tty-placeholder-angle 0 a.txt "console /dev/ttyUSB<n> or /dev/ttyACM<n>"
 frun tty-placeholder-var 0 a.txt 'console /dev/ttyACM$N and /dev/ttyUSB${N}'
 frun tty-placeholder-not-hiding 1 a.txt "/dev/ttyUSB<n> and $tty" "== serial/UART path =="
+frun tty-real-usb3 1 a.txt "console /dev/tty""USB3" "== serial/UART path =="
+frun tty-real-usb3-after-placeholder 1 a.txt "/dev/ttyUSB<n> then /dev/tty""USB3" "== serial/UART path =="
 frun tty-bare-name 1 a.txt "console /dev/tty""USB"
 frun usage-name-hz 0 a.txt 'usage: --mode NAME@HZ'
 frun lowercase-user-hz-flagged 1 a.txt "ssh root@""hz.corp"
