@@ -2,6 +2,8 @@
 
 Date of reading: 2026-11-28. **Desk read. No board was touched, nothing was run, and no Weston or seat configuration was changed.** Every row is tagged **read from source** (stated by the file read), **inferred** (a conclusion drawn from rows named in the row) or, where it comes from another document of this repository, the tag that document gives.
 
+**Weston 13.0.1 and 15.0.0 read attempt, 2026-11-29: the fetch failed, nothing was read.** The planned tags were `13.0.1` and `15.0.0` of `wayland/weston` (`libweston/backend-drm/state-propose.c` and `drm.c`). The `git clone --depth 1 --branch <tag>` and `curl` commands for `gitlab.freedesktop.org` were refused by the sandbox's permission layer before any request was sent, so no file of either tag was obtained. No row of this document was changed by this attempt: the bridge rows stay **inferred** and section 6 still applies. A retry needs network permission for `gitlab.freedesktop.org` (or a copy of the two tags under the project's dependency cache).
+
 The plane list of the board is not restated here. It is in [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md) (section "Planes (LTDC layers)"): one CRTC, plane 34 primary, planes 42 and 49 overlay, `zpos` a mutable range 0..2 on all three, no cursor plane, every format `LINEAR`. Upstream Weston's plane code was read in more depth, for 12.0.5 and 16.0.2, in [`weston-release-read.md`](weston-release-read.md); this file applies it to the STM32MP257F-DK and adds the ST layer.
 
 ## 1. Sources and what was and was not read
