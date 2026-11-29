@@ -220,6 +220,63 @@ These tests check the scripts, not the hardware. A script that talks to a
 board is tested against a fake, so a pass is **not** a board result. For
 board sessions see `docs/imx95-m7-runbook.md`.
 
+## i.MX95 M2: host-side checks
+
+Written 2026-11-30. **Read from source**: the usage text in each script's
+header was read; nothing was built or run for this section. These are the
+host-side checks for the i.MX95 Cortex-M7 Zephyr work (milestone M2).
+
+- **Zephyr workspace.** `scripts/prepare-zephyr.sh [--dry-run]
+  [--clean-git-config] <dest-root>` fetches Zephyr `v4.5.0`, the west modules
+  that `--print-modules` lists, and a minimal SDK, all under
+  `<dest-root>/zephyr`. At the end it prints the `ZEPHYR_WORKSPACE` and
+  `ZEPHYR_SDK_INSTALL_DIR` lines to export. See
+  [docs/zephyr-workspace.md](zephyr-workspace.md) and
+  [its README](../scripts/prepare-zephyr-README.md).
+- **M7 board apps.** The `tests/board/imx95_m7*` apps are listed in
+  [tests/board/README.md](../tests/board/README.md).
+  [`scripts/build-zephyr-apps.sh`](../scripts/build-zephyr-apps.sh) builds
+  each one for the board named in its README. Its options are `[--dry-run]
+  [--build-root DIR] [--keep-going] [--verdin-imx95] [--allow-drift] [ROOT]`.
+  `--verdin-imx95` also builds `tests/board/imx95_m7` for the out-of-tree board
+  `verdin_imx95/mimx9596/m7`. The script refuses with exit 3 if the workspace
+  is not at the pinned tag, unless `--allow-drift` is given. The other exit
+  codes are 0 (all built), 1 (a build failed) and 2 (environment missing or
+  bad usage).
+  [`scripts/check-zephyr-apps.sh [repo-root]`](../scripts/check-zephyr-apps.sh)
+  lints the app layouts and needs no Zephyr. For
+  `imx95-m7-elf-check.sh`, which checks a built `zephyr.elf`, see
+  [its README](../scripts/imx95-m7-elf-check-README.md).
+- **QEMU apps.** [`tests/zephyr/qemu_engine`](../tests/zephyr/qemu_engine/README.md)
+  and [`tests/zephyr/display_dummy`](../tests/zephyr/display_dummy/README.md)
+  are built and run with `west build ... -t run` on QEMU Cortex-M boards
+  (`mps2/an386`, `qemu_cortex_m3`), as their READMEs describe. Each prints a
+  result line. They exercise the engine's C ABI under Zephyr. They are not the
+  i.MX95 and not a display: `display_dummy` uses upstream's dummy display, which
+  has no VSYNC and no latch.
+- **Script tests.** These run with fakes or synthetic fixtures and touch no
+  board: `scripts/imx95-m7-elf-check.test.sh`, `imx95-m7-log.test.sh`,
+  `imx95-m7-rproc.test.sh`, `imx95-m7-verdict.test.sh`,
+  `imx95-observe.test.sh`, `imx95-observe-diff.test.sh`,
+  `imx95-observe-summary.test.sh`, `imx95-rpmsg-tty.test.sh`,
+  `imx95-session.test.sh`, `m2-compare-report.test.sh`,
+  `m2-compare-report.e2e.test.sh`, `m2-pipeline.test.sh`,
+  `check-feasibility-doc.test.sh` and `check-m2-acceptance.test.sh`.
+  Run each one with the interpreter named in its first line.
+  `sh scripts/check-all.sh --lint` runs them as well and skips any whose tool
+  is missing.
+- **Doc and acceptance checks.** `scripts/check-feasibility-doc.sh [FILE]`
+  checks `docs/imx95-zephyr-feasibility.md` for the evidence tags, a date and
+  pinned URLs. `scripts/check-m2-acceptance.sh [--cargo] [BASE_REF]` prints one
+  PASS, FAIL or SKIP line per check, c1 to c8. c8 is board-side and always
+  SKIP.
+
+CI builds no board program and none of these Zephyr apps
+([docs/ci.md](ci.md)). A pass from any check above is **not** a hardware
+result. A host build or a QEMU run says nothing about DPU ownership, scanout,
+latch timing or the panel. Those claims need a run on the board, recorded as a
+dated measurement (see [docs/imx95-m7-runbook.md](imx95-m7-runbook.md)).
+
 ## AM62P / MCU R5F host checks and tests
 
 These are host or emulation checks and never a hardware result; board results are in the dated reports.
