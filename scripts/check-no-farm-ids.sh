@@ -103,6 +103,19 @@ FIXTURES=(
   'crates/composition-ffi-staticlib/tests/c/fence_edges.c|uint64_t token = 55;|C test local holding a readiness token id, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A signalled token: submission id|English prose in a C test comment, not a credential'
   'crates/composition-ffi-staticlib/tests/c/fence_events.c|A failed token: DROPPED|English prose in a C test comment, not a credential'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove (planted line and scrub check)'
+  'scripts/liftoff-report-lint-README.md|(`6.6.23.1`)|README prose: four-part version that looks like an IPv4 address'
+  'crates/composition-core/tests/readiness_footprint.rs|let token = size_of::<ReadyToken>();|Rust local holding a type size, not a credential'
+  'crates/composition-core/tests/readiness_random.rs|Time-out is per token: once one buffer|English prose in a test comment, not a credential'
+  'crates/composition-drm/src/fence.rs|token: Option<OwnedFd>,|Rust struct field holding a fence fd, not a credential'
+  'crates/composition-drm/src/fence.rs|slot.token = Some(duplicate);|Rust assignment of a duplicated fd, not a credential'
+  'crates/composition-drm/tests/no_fence_baseline.rs|no readiness token: nothing is requested|English prose in a test comment, not a credential'
+  'crates/composition-fake/tests/readiness_fallback.rs|A failed or timed-out token: the over-capacity|English prose in a doc comment, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|let mut token = 0xDEAD_BEEF;|Rust test local holding a hex readiness token id, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|let mut token = 0xDEAD_BEEF_u64;|Rust test local holding a hex readiness token id, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
+  'crates/composition-ffi/tests/readiness.rs|A failed token: the buffer is refused|English prose in a doc comment, not a credential'
+  'scripts/check-no-board-secrets.sh|"token = NAME(" (a constructor or call|comment describing a blanked pattern, not a credential'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
