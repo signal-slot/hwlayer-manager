@@ -19,10 +19,10 @@ looked at.
   byte-identical (plain `diff`, no output) to the copy in the NXP
   `linux-imx` `lf-6.6.52-2.2.2` tree, from which the lines were read.
   So the `ltdc.c` line numbers hold for upstream v6.6. read from source.
-- `drivers/gpu/drm/drm_vblank.c` was read only in the NXP tree
-  (kernel 6.6.52). It was **not** fetched from upstream v6.6 or diffed,
-  so its line numbers and content are an NXP-tree reading. not read for
-  upstream.
+- `drivers/gpu/drm/drm_vblank.c` (2219 lines) was also downloaded from
+  the raw file of tag `v6.6` and is byte-identical (plain `diff`, no
+  output) to the NXP-tree copy the lines were read from. So its line
+  numbers hold for upstream v6.6. read from source.
 
 ## Where the driver sends the event
 
@@ -89,8 +89,6 @@ All of these are **inferred** from the rows above.
 
 ## Not read
 
-- Upstream `v6.6` `drm_vblank.c` (not fetched); differences between
-  the NXP tree and upstream for that file.
 - ST's downstream BSP trees and patches (named only: ST's
   `linux-stm32` kernel tree and the OpenSTLinux/Yocto BSP layers).
 - The kernel actually running on the board; its config and device tree.
