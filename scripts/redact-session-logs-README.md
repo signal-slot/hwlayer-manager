@@ -29,7 +29,7 @@ sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [PATH...]
 |---|---|
 | `<ip>` | IPv4 dotted quads (also loopback), IPv6 addresses with `::` or eight groups, with a `%zone` suffix |
 | `<mac>` | six hex pairs joined by `:` or by `-` (a time range such as `19:44:22-19:45:12` is not one) |
-| `<host>` | `user@host` and `user@address` (the user goes with it), Toradex default host names that embed a board serial (`verdin-<soc>-<8 digits>` and the other families), every `--host`/`REDACT_HOSTS` name |
+| `<host>` | ssh-style targets: a user name, an at sign and a host name or address (the user goes with it), Toradex default host names that embed a board serial (`verdin-<soc>-<8 digits>` and the other families), every `--host`/`REDACT_HOSTS` name |
 | `<uart>` | `/dev/tty*` (including `/dev/ttyUSB*`, `/dev/ttyACM*`, `/dev/ttyS*`), `/dev/serial/by-id/*` and `by-path/*`, and the bare kernel names `ttyS2`, `ttyUSB1`, `ttyACM0`, `ttyAMA`, `ttyO`, `ttyMXC`, `ttySAC`, `ttyTCU` followed by digits. `/dev/ttyRPMSG*` is the rpmsg driver node, not a UART, but is also replaced because the rule is `/dev/tty*` |
 | `<serial>` | the value after `serial`, `Serial Number`, `serial_no`, `serial#` (8 or more digits), a 12 or more digit hex value after the keyword (`/proc/cpuinfo` style), and a line that is only 8 to 12 digits (the output of `cat /proc/device-tree/serial-number`) |
 | `<secret>` | the value after `password=`, `passwd=`, `token=`, `secret=`, `api_key=` |
