@@ -1,0 +1,98 @@
+# KVM capture outcomes across the farm's boards (X-05)
+
+Written 2026-11-29. **Host-only desk comparison.** It reads the repository's own records and takes no new
+measurement and no device access. Tags: **read from source** (a repository file says it, with its date) and
+**inferred** (a conclusion drawn here, not observed). Nothing here is a board measurement. It counts toward none
+of M1, M2 or M3. No relay address, id or board address is written here; the records leave them out too.
+
+Sources: `docs/observed/*kvm*.md` (one file: `stm32mp257-kvm.md`), the other `docs/observed` pages that mention a
+KVM, `scripts/camera-check-README.md`, `docs/open-issues.md` X-05. `docs/stm32mp257-kvm-404-analysis.md` does not
+exist on this tip (another item is writing it), so it is not used.
+
+## 1. Outcomes per board
+
+"Frame read by camera-check" means the repository records a KVM frame judged by `scripts/camera-check.py` (not only its
+self-test). All dates are the dates in the cited files.
+
+| Board | Date of attempt | Capture verdict | Failure mode | camera-check read a frame | Source file (date in it) |
+| --- | --- | --- | --- | --- | --- |
+| Raspberry Pi 5 (BCM2712, vc4), NanoKVM Lite on HDMI-A-1 | 2026-11-28 | worked: 1920x1080 JPEG, console baseline and harness patterns | none for capture. Stale frames: the first one or two screenshots after a picture change showed the old picture, so take three and use the last | yes: PASS rows for A1-A5 pictures; early stale frames FAIL as expected | `docs/observed/bcm2712-topology.md` (baseline, 2026-11-28); `docs/observed/bcm2712.md` and `docs/observed/bcm2712-recheck.md` (colour samples by a scratch script, 2026-11-28); `docs/linux-board-scenarios.md` (A1-A5 picture verdicts, 2026-11-28) |
+| Raspberry Pi 5, second-output and coexistence sessions | 2026-11-28 | worked for HDMI-A-1 (tty1 console picture) | none | not run: no engine picture existed to judge | `docs/observed/bcm2712-two-outputs-2026-11-28.md` (2026-11-28) |
+| reTerminal CM4 (BCM2711, HVS5), NanoKVM on HDMI-A-1 | 2026-11-28 | worked after the HDMI mode was forced to 1920x1080 for the session; failed on the console | `failed to capture screenshot` at the fbcon console mode 640x480@75, before, after and on a re-probe (13:19 UTC); a stale frame in the first one to three screenshots after a run started | yes: z-order and alpha runs PASS with `--rotation 0`; a 5b-vs-5a cross-check FAILs on the overlap region only, as designed | `docs/observed/bcm2711-cm4-glass-2026-11-28.md` (2026-11-28); `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md` (2026-11-28, HDMI picture while two clients ran) |
+| reTerminal CM4, earlier topology page | 2026-11-28 | "no KVM exists for this board" | no capture path at that time | no | `docs/observed/bcm2711-cm4-topology.md` (2026-11-28; superseded by the glass page, same day) |
+| FriendlyElec NanoPC-T6 (RK3588), HDMI-A-1 | 2026-11-27 | worked | stale pictures (still the console) for the first one or two; picture lag 10-20 s | yes: A1, A2, A3 pictures PASS; two stale pictures FAIL; A4, A5 not applicable | `docs/linux-board-scenarios.md` (run 2026-11-27) |
+| Armadillo-X2 (i.MX8M Plus) | 2026-11-28 | no attempt | no KVM leased for that item (its sink EDID is the NanoKVM Lite's, inferred from wiring) | no | `docs/imx8mp-x2-board.md` (2026-11-28) |
+| STM32MP257F-DK, session A and B | 2026-11-27 | fails | KVM MCP server did not connect; HTTP 404 from its relay; no screenshot tool registered | no | `docs/stm32mp257-ltdc-session-2026-11-28.md` (sessions A, B at 2026-11-27); `docs/observed/stm32mp257.md` (KVM result) |
+| STM32MP257F-DK, session C gate | 2026-11-28, 01:37 and 01:51 host UTC; retry 02:03 | fails | same HTTP 404 | no | `docs/stm32mp257-ltdc-session-c-2026-11-28.md`; `docs/stm32mp257-ltdc-session-2026-11-28.md` (session C section) |
+| STM32MP257F-DK, topology survey | 2026-11-28 | fails (not tried another way) | HTTP 404 on the MCP endpoint; the credentials live on another node, so no other route was open | no | `docs/observed/stm32mp257-topology.md` ("KVM baseline", 2026-11-28) |
+| STM32MP257F-DK, rehearsal 1 | 2026-11-28 01:03 UTC | fails | HTTP 404; no tool registered; only `camera-check.py --self-test` ran (31 checks, PASS) | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
+| STM32MP257F-DK, rehearsal 2 | 2026-11-28 09:30 UTC | fails | HTTP 404; no tool registered; no other path granted | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
+| STM32MP257F-DK, rehearsal 3 | 2026-11-28 09:55 UTC | fails | HTTP 404 from the MCP relay. One unauthenticated host probe: the KVM's front page answered 200, its MJPEG stream endpoint 401 | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
+| STM32MP257F-DK, rehearsal 4 | 2026-11-28 10:00 UTC | fails | same as rehearsal 3: HTTP 404, front page 200, stream 401 | no (self-test only) | `docs/observed/stm32mp257-kvm.md` (2026-11-28) |
+| STM32MP257F-DK, A1-A6 scenario run | 2026-11-28 | not observed for every row | KVM MCP server again failed to connect; hook only logged | no | `docs/stm32mp257-board-scenarios.md` and `docs/stm32mp257-board-scenarios-2026-11-28-trace.md` (2026-11-28) |
+
+Not in the table: boards with no KVM recorded at all (AM62P, i.MX95, Zephyr targets) are outside this comparison.
+Newer STM32MP257 rehearsals than the fourth (2026-11-28 10:00 UTC) are not in the repository at this tip.
+
+What `scripts/camera-check-README.md` says (read from source): its "Using a KVM capture instead of a camera" section
+is "a procedure, not a result"; it records that no KVM frame from the STM32MP257F-DK has been checked, and the capture
+there did not work. `docs/open-issues.md` X-05 says the checker exists for M1 and is not yet generic across
+boards or part of any regression run. The table's pass rows show the checker has been used on KVM frames of three
+other boards (Pi 5, CM4, NanoPC-T6), so the "not generic" part of X-05 is about the missing regression run, not
+about KVM frames (inferred from the table).
+
+## 2. Where the STM32MP257 differs from the boards where capture worked
+
+All items are **inferred** unless marked otherwise; none was measured here.
+
+1. **The failure is before the picture (read from source).** On the STM32MP257 the failure is the MCP relay's HTTP 404
+   at connect time, in every session from 2026-11-27 to 2026-11-28. No screenshot tool was ever registered. On the Pi 5, CM4 and
+   NanoPC-T6, the records show a screenshot tool that returned frames or the message `failed to capture screenshot`. A
+   tool that answers with a capture error is a tool that connected. So the difference is the access path to the KVM, not
+   the HDMI signal.
+2. **The KVM unit and the HDMI signal are probably fine (inferred).** On the STM32MP257 the sink EDID is named
+   "NanoKVM" and Weston scans out 1920x1080 on an active CRTC (`observed/stm32mp257-topology.md`, 2026-11-28). The
+   unit's front page answered 200 from the host. Only the stream endpoint needed a credential (401). The Pi 5 and CM4
+   needed a capturable mode (the CM4's 640x480@75 console failed), but the STM32MP257 was already at 1920x1080@60.
+   So the CM4 failure mode (unsupported mode) does not explain the STM32MP257.
+3. **Credential and node placement (read from source, then inferred).** `observed/stm32mp257-topology.md` says the
+   KVM's credentials live on another node, and later rehearsals say the credential file is not on the worker's host and the
+   lease grants ssh to the board only. The other boards' records do not mention such a limit, and show pictures taken from
+   the host in step with hook markers (`linux-board-scenarios-2026-11-28.md`). Inferred cause: for the boards where
+   capture worked, the worker could reach the KVM's capture endpoint with a credential it held. For the STM32MP257 it could
+   not.
+4. **A relay path, not a direct one (inferred).** The 404 comes from a `p2p` relay URL path (`.../kvm/<id>/mcp`). A
+   404 from a relay usually means the relay has no registered upstream for that id. A stale or unregistered KVM
+   registration for this one unit would give exactly this and would leave the unit itself up. No record says the other boards go
+   through the same relay form, so this cause is a guess to check, not a finding.
+5. **Different KVM unit, same model (read from source).** The Pi 5, CM4 and i.MX8M Plus records name a NanoKVM Lite. The
+   STM32MP257 records say only "NanoKVM". Whether it is the same hardware or firmware is not recorded. No
+   other board's record shows its stream endpoint, so the units cannot be compared on that point.
+6. **Not a board-side cause (inferred).** The harness runs, DRM state and Weston all worked on the STM32MP257 over ssh in
+   the same sessions, and the board reports the sink as connected. Nothing on the board side was changed between
+   a failing and a working state, because no working state exists for this unit.
+
+## 3. What would settle it
+
+These are for the planner, not done here:
+
+- One STM32MP257 rehearsal that records whether the MCP server registers at the start of the session. If it does, the
+  verdict can leave "capture fails" at last. If it still returns 404, the relay registration of that one KVM is the
+  likely owner (cause 4).
+- Compare, from the farm side, how the working boards' KVM tools are registered against the STM32MP257's. That is a
+  farm-configuration read, not a repository read, so it is not done here.
+- A second route that needs only a credential the worker can hold (the stream endpoint's 401 shows one exists). It
+  needs the owner's decision, since a credential must not go into files.
+- Until then, the CRC route (`docs/stm32mp257-ltdc-crc-source.md`) is the picture-free substitute for the Q1, Q6, NV12 and
+  scaling items. It does not replace a picture (X-05's "picture alone cannot exclude a flattened buffer" works the other
+  way as well).
+
+## 4. Caveats
+
+- The Pi 5 colour tables are from a scratch script outside the repository (`bcm2712.md`), not `camera-check.py`. Only the
+  `linux-board-scenarios.md` rows and the CM4 glass page record `camera-check.py` verdicts.
+- The NanoPC-T6 run does not record the `--rotation` value used (`linux-board-scenarios.md`).
+- `docs/observed/bcm2711-cm4-topology.md` says no KVM exists for the CM4, while the same-day glass page used one on
+  HDMI-A-1. The two are reconciled here as "the glass page is later" (inferred from the pages' content, not their time).
+- `docs/imx8mp-x2-board.md` has a template line `VERDICT: PASS (camera-check on the KVM picture)` in a transcript example,
+  but also says no KVM was leased, so the i.MX8M Plus is counted as no attempt.
