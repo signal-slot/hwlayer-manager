@@ -249,25 +249,41 @@ from the session and comparison files linked in them.
   name; the debugfs name was used in the recording. Candidates: the plane
   `type` plus the `IN_FORMATS` content (AFBC present means Cluster), or the
   `SCALE_RATE` property on the vendor kernel.
-  *Status (2026-11-29): answered (observed 2026-11-27 and 2026-11-28:
-  [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) Q3).
+  *Status (2026-11-29): answered, with plane 39 unmeasured (observed
+  2026-11-28:
+  [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) Q3
+  and
+  [`rk3588-vop2-session-rotation-2026-11-28.md`](rk3588-vop2-session-rotation-2026-11-28.md)).
   On this kernel no property or name tells the class (`SCALE_RATE` does not
-  exist), and the class is read off `IN_FORMATS`: a listed modifier of vendor
-  `0x08` means Cluster, else Esmart — the rule
+  exist). Two signals agree: a listed modifier of vendor `0x08` in
+  `IN_FORMATS` means Cluster, else Esmart — the rule
   `crates/composition-drm/src/profile/rk3588.rs` (read 2026-11-29)
-  implements. The supported `rotation` bits remain unmeasured: the `props`
-  dumps hold the current value only (observed 2026-11-27).*
+  implements — and the `TEST_ONLY` rotation set. Cluster planes 33, 45 and 51
+  accepted rotate-0, rotate-90, rotate-270, reflect-x, reflect-y,
+  rotate-90+reflect-x and reflect-x+reflect-y and refused rotate-180 with
+  `EINVAL`; Esmart planes 57, 63, 69 and 75 accepted only rotate-0 and
+  reflect-y (observed 2026-11-28 22:14Z). Plane 39 was skipped (no active
+  CRTC reachable), so its set is inferred from its Cluster siblings. The
+  mapping of plane ids to Cluster0..3 and Esmart0..3 is a weak hint (inferred).
+  The `rotation` property shows only the current value, so the supported
+  bits show only through a `TEST_ONLY` probe.*
 - **Q4.** Is eight simultaneous windows achievable? Not determined in the
   source document; needs a `TEST_ONLY` sweep on a board.
-  *Status (2026-11-29): answered for this board and device tree (observed
-  2026-11-27, `crates/composition-drm/tests/data/rk3588/sweep-combos-2026-11-27.txt`
-  and its scaled re-run, `COMBO_MAX accepted_k=4`): no — every `TEST_ONLY`
-  set of four full-screen planes on the connected CRTC was accepted and every
-  set of five or more refused with `EINVAL`, at 1:1 and at 2x/0.5 scaling;
-  with one connected output there is no way to reach eight. The source row
-  `win_size / nvps = 4` for the two used video ports matches
-  ([`rk3588-vop2-window-assign-source.md`](rk3588-vop2-window-assign-source.md));
-  a device tree with one used port would allow eight (§4), untested.*
+  *Status (2026-11-29): answered for this board and device tree: no
+  (observed 2026-11-28,
+  [`rk3588-vop2-session-sweep-2026-11-28.md`](rk3588-vop2-session-sweep-2026-11-28.md);
+  earlier run observed 2026-11-27,
+  `crates/composition-drm/tests/data/rk3588/sweep-combos-2026-11-27.txt`). On
+  the connected CRTC `COMBO_MAX accepted_k` was 1, 2, 3, 4, 4, 4, 4, 4 for
+  counts 1 to 8. Only seven planes can scan out on that CRTC, so eight windows
+  cannot be built (the tool noted `--max 8 is more than the 7 usable
+  planes`), and the sampled sets of five or more windows, up to all seven,
+  returned `EINVAL`. The sets are a sample, not all subsets (inferred). The
+  cause of the refusal at five is not identified by the measurement. The
+  source row `win_size / nvps = 4` for the two used video ports matches
+  ([`rk3588-vop2-window-assign-source.md`](rk3588-vop2-window-assign-source.md),
+  read from source); a device tree with one used port would allow eight (§4),
+  untested.*
 - **Q5.** Should the planner prefer Esmart for plain RGB to leave Cluster
   free for AFBC and rotation? The core has no cost model; adding one is
   outside this note.
@@ -297,8 +313,14 @@ from the session and comparison files linked in them.
   2026-11-28,
   [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md)
   Q8): the board exposes exactly eight planes, one window each — no Cluster
-  `win1` and no Esmart multi-area plane exist, so the pairing rule has no
-  case here. A vendor 6.1 kernel with `support-multi-area` was not tested.*
+  `win1` and no Esmart multi-area plane exist, and mainline `v6.18` builds
+  eight window entries (read from source). For the vendor 6.1 tree the
+  answer is conditional: per
+  [`rk3588-vop2-multiarea-source.md`](rk3588-vop2-multiarea-source.md) (read
+  from source, vendor `develop-6.1` @ 77168c8d) they become planes only with
+  the device-tree flag `support-multi-area`, up to 24 registered windows, an
+  upper bound and not a confirmed count (inferred). The vendor tree is not
+  what the board runs and was not tested.*
 - **Q9.** Overlay-plane flip behaviour and latch reporting: nothing was
   committed in the recording, so the `Latched` event semantics (page-flip
   event per CRTC) are not evidenced for this driver.
