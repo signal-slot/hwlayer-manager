@@ -348,6 +348,11 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/wp5-compositor-trial-plan.md`](docs/wp5-compositor-trial-plan.md): WP5 compositor trial on hardware, plan.
 - [`docs/wp5-licence-options.md`](docs/wp5-licence-options.md): WP5 Apache-2.0 or MIT for offering code upstream.
 - [`docs/wp5-proposal.md`](docs/wp5-proposal.md): WP5 upstreaming proposal: libliftoff, Weston and AGL meta-agl-drm-lease.
+- [`docs/imx95-m7-console-uart.md`](docs/imx95-m7-console-uart.md): which LPUART the M7 console can own on the Verdin iMX95.
+- [`docs/imx95-mallow-display-route.md`](docs/imx95-mallow-display-route.md): Mallow carrier display connectors and the LVDS panel route.
+- [`docs/imx95-dpu-layerblend.md`](docs/imx95-dpu-layerblend.md): DPU layerblend and alpha modes vs the engine's blend semantics.
+- [`docs/imx95-dpu-color-pipeline.md`](docs/imx95-dpu-color-pipeline.md): DPU CSC, gamma and dither stages for a Linux vs M7 pixel comparison.
+- [`docs/imx95-dpu-prefetch.md`](docs/imx95-dpu-prefetch.md): DPU prefetch and tiling engines an M7 scanout must handle.
 
 ## Status
 
