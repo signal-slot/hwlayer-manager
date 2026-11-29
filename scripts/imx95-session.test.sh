@@ -30,7 +30,7 @@ eval "dst=\\\${\$(( \$# - 1 ))}"
 shift \$(( \$# - 1 ))
 echo "ssh \$*" >>"$log"
 printf 'CMD %s\n----\n' "\$cmd" >>"$log"
-PATH=$root/rbin:$bin:\$PATH sh -c "\$(printf '%s' "\$cmd" | sed 's#/tmp/imx95-session#$fake/tmp/imx95-session#g')"
+PATH=$root/rbin:$bin:\$PATH sh -c "\$(printf '%s' "\$cmd" | sed -e 's#/tmp/imx95-session#$fake/tmp/imx95-session#g' -e 's#/sys/class/remoteproc#$fake/sys/class/remoteproc#g')"
 EOT
 cat >"$bin/scp" <<EOT
 #!/bin/sh
@@ -72,7 +72,13 @@ chmod +x "$bin/ssh" "$root/rbin/chmod"
 chmod +x "$bin/ssh" "$bin/scp" "$bin/systemctl" "$root/rbin/rm"
 
 run() { PATH=$bin:$PATH bash "$script" "$@"; }
-reset() { : >"$log"; rm -f "$root/systemctl.log";rm -rf "$fake/tmp"; mkdir -p "$fake/tmp"; rm -f "$fake/svc"; }
+td=$here/testdata/imx95-session
+sed "s#@FAKE@#$fake#g" "$td/fw_printenv" >"$root/rbin/fw_printenv"; chmod +x "$root/rbin/fw_printenv"
+reset() {
+    : >"$log"; rm -f "$root/systemctl.log"; rm -rf "$fake/tmp" "$fake/sys"; mkdir -p "$fake/tmp"; rm -f "$fake/svc"
+    mkdir -p "$fake/sys/class/remoteproc"; cp -r "$td/remoteproc0" "$fake/sys/class/remoteproc/"
+    cp "$td/uboot.env" "$fake/uboot.env"
+}
 sshcalls() { grep -c '^ssh ' "$log"; }
 no_start_logged() { ! grep -q '^systemctl start' "$root/systemctl.log" 2>/dev/null; }
 
@@ -225,9 +231,98 @@ bad_paths=$(cat "$log" "$root/dry" | grep -oE '(>>?|rm -f|chmod [0-9]+|mkdir -p)
     | grep -oE '/[^ ;"]*$' | grep -v '^/tmp/' | grep -v '^/dev/null$')
 check "all written remote paths are under /tmp" [ -z "$bad_paths" ]
 check "wrote at least one /tmp path (sanity)" grep -q '/tmp/imx95-session' "$log"
-check "nothing escaped the fake root" [ -z "$(ls -A "$fake" | grep -vE '^(tmp|svc)$')" ]
+check "nothing escaped the fake root" [ -z "$(ls -A "$fake" | grep -vE '^(tmp|svc|sys|uboot.env)$')" ]
 forbidden() { cat "$log" "$root/dry" | grep -qE 'fw_setenv|saveenv|mmcblk0boot|opkg|apt-get'; }
 check "no forbidden board operations issued" bash -c "$(declare -f forbidden); log=$log root=$root; ! forbidden"
+
+# --- board rules: state check, restore, secrets ------------------------------
+post_lines() { grep -q 'post-run check: systemctl is-active weston' "$1" && grep -q 'post-run check: remoteproc state' "$1"; }
+
+# fix 1: post-run lines on success
+reset; echo active >"$fake/svc"
+run --out "$root/l" run ok1 -- true >"$root/o" 2>&1; rc=$?
+check "success path: exit 0" [ $rc -eq 0 ]
+check "success path: post-run weston and remoteproc lines" post_lines "$root/o"
+check "success path: pre-run state recorded" grep -q 'pre-run state: weston=active remoteproc=remoteproc0:offline' "$root/o"
+check "success path: uboot env unchanged line" grep -q 'uboot env: unchanged' "$root/o"
+
+# fix 2: post-run lines on the error path, weston restored after a failing --then
+reset; echo active >"$fake/svc"
+run display-owner stop --then false >"$root/o" 2>&1; rc=$?
+check "error path: exit status non-zero" [ $rc -ne 0 ]
+check "error path: post-run weston and remoteproc lines" post_lines "$root/o"
+check "error path: weston active again" [ "$(cat "$fake/svc")" = active ]
+check "error path: post-run says weston active" grep -q 'is-active weston: active (before: active)' "$root/o"
+
+# fix 3: weston stopped by the run itself is started again and confirmed
+reset; echo active >"$fake/svc"
+run --out "$root/l" run st -- systemctl stop weston >"$root/o" 2>&1; rc=$?
+check "restore: weston started again" [ "$(cat "$fake/svc")" = active ]
+check "restore: says it restored" grep -q 'weston restored' "$root/o"
+check "restore: confirm line active" grep -q 'is-active weston: active (before: active)' "$root/o"
+check "restore: exit 0 when the run succeeded" [ $rc -eq 0 ]
+
+# fix 4: a weston that was inactive stays untouched
+reset; echo inactive >"$fake/svc"
+run --out "$root/l" run q -- true >"$root/o" 2>&1
+check "inactive weston is not started" no_start_logged
+check "inactive weston: post line says inactive" grep -q 'is-active weston: inactive (before: inactive)' "$root/o"
+
+# fix 5: plain 'display-owner stop' keeps it stopped, still prints the lines
+reset; echo active >"$fake/svc"
+run display-owner stop >"$root/o" 2>&1; rc=$?
+check "plain stop keeps weston stopped" [ "$(cat "$fake/svc")" = inactive ]
+check "plain stop prints post-run lines" post_lines "$root/o"
+
+# fix 6: remoteproc state change is reported and fails the session
+reset
+run --out "$root/l" run rp -- sh -c "echo running > /sys/class/remoteproc/remoteproc0/state" >"$root/o" 2>&1; rc=$?
+check "remoteproc change: lines printed" post_lines "$root/o"
+check "remoteproc change: flagged CHANGED" grep -q 'remoteproc state CHANGED' "$root/o"
+check "remoteproc change: exit non-zero" [ $rc -ne 0 ]
+
+# fix 7: U-Boot env change is flagged (fw_printenv is read only)
+reset
+run --out "$root/l" run env -- sh -c "echo x=1 >> $fake/uboot.env" >"$root/o" 2>&1; rc=$?
+check "uboot env change: flagged" grep -q 'uboot env: CHANGED' "$root/o"
+check "uboot env change: exit non-zero" [ $rc -ne 0 ]
+reset; rm -f "$root/rbin/fw_printenv"
+run --out "$root/l" run noenv -- true >"$root/o" 2>&1; rc=$?
+check "unreadable uboot env: reported, not an error" grep -q 'uboot env: not readable' "$root/o"
+check "unreadable uboot env: exit 0" [ $rc -eq 0 ]
+sed "s#@FAKE@#$fake#g" "$td/fw_printenv" >"$root/rbin/fw_printenv"; chmod +x "$root/rbin/fw_printenv"
+
+# fix 8: unreachable board before anything changes: nothing is run
+reset
+mkdir -p "$root/nobin"; printf '#!/bin/sh\nexit 255\n' >"$root/nobin/ssh"; chmod +x "$root/nobin/ssh"
+env IMX95_SSH=board PATH=$root/nobin:$bin:$PATH bash "$script" --out "$root/l" run x -- true >"$root/o" 2>&1; rc=$?
+check "unreachable board: fails before running" [ $rc -ne 0 ]
+check "unreachable board: no run log written" [ ! -e "$root/l/x.stdout" ] || [ ! -s "$root/l/x.stdout" ]
+
+# fix 9: more forbidden commands refused
+for c in update_uboot "rpm -i x" "dpkg -i x" "pip3 install x"; do
+    reset
+    # shellcheck disable=SC2086
+    run --out "$root/l" run bad -- sh -c "$c" >/dev/null 2>&1; rc=$?
+    check "run refuses '$c'" [ $rc -ne 0 ]
+    check "refused '$c' sends nothing" [ "$(sshcalls)" = 0 ]
+done
+
+# fix 10: the destination never appears in output (also on errors) and --ssh works
+reset; echo active >"$fake/svc"
+fu=zzuser; fh=zzboard-host; dest="$fu@$fh"
+cat >"$root/rbin/chatty" <<EOT
+#!/bin/sh
+echo "ssh: connect to host zzboard-host failed" >&2
+exit 3
+EOT
+chmod +x "$root/rbin/chatty"
+env -u IMX95_SSH PATH=$bin:$PATH bash "$script" --ssh "$dest" --out "$root/l" run c -- chatty >"$root/o" 2>&1; rc=$?
+check "--ssh destination is accepted" [ $rc -eq 3 ]
+check "destination absent from output" bash -c "! grep -q zzboard-host '$root/o'"
+check "destination absent from run files" bash -c "! grep -rq zzboard-host '$root/l'"
+env -u IMX95_SSH PATH=$bin:$PATH bash "$script" --dry-run --ssh "$dest" run t -- true >"$root/o" 2>&1
+check "dry-run hides the destination" bash -c "! grep -q zzboard-host '$root/o'"
 
 echo
 if [ $fail -eq 0 ]; then echo "all passed"; else echo "FAILED"; fi
