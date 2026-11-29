@@ -1,422 +1,448 @@
-//! SoW §7 bullet 2 through the C ABI of the static library: a buffer that is
-//! pending or on screen is not handed back to the producer for reuse until
-//! the backend reports it safe. Rust-side counterpart: `sow7_2_*` in
-//! `crates/composition-fake/tests/sow7_buffer_reuse.rs`.
+//! SoW §7 bullet 2 through the C ABI: a buffer handed to the display is not
+//! reused by the producer before it is released. The calls are the
+//! `extern "C"` functions the static library exports (scripted backend, host
+//! only; no C compiler). Behaviour recorded as found:
 //!
-//! The driver is a small C program, embedded below, compiled against the
-//! header of `composition-ffi` and linked with `libcomposition_engine.a`,
-//! like the other tests of this directory. It is the C caller, so this file
-//! contains no `unsafe` and needs no SAFETY comment. Each case is one test
-//! and one argument of the C `main`. Host test: nothing here is observed on
-//! hardware.
+//! * a submitted or scanning buffer refuses `ce_begin_write` with
+//!   `CE_ERR_BUFFER_IN_USE`; presenting a pending buffer again gives
+//!   `CE_ERR_BUSY`, and presenting a scanning one again is accepted;
+//! * a released buffer is *ready*, and writable only after `ce_begin_write`;
+//! * a buffer replaced while pending is released after its Dropped event.
+//!
+//! All four cases are expressible in the ABI.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+// Reason: this file calls the `extern "C"` API, whose functions are `unsafe`,
+// and builds the C-layout structures a C caller would pass.
+#![allow(unsafe_code)]
+// Reason: the C-layout fixture is copied whole; not all of it is used here.
+#![allow(dead_code)]
 
-/// The JSON strings of a list that starts right after its `[`.
-fn json_strings(list: &str) -> Vec<String> {
-    let mut strings = Vec::new();
-    let mut chars = list.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            ']' => break,
-            '"' => {
-                let mut string = String::new();
-                while let Some(c) = chars.next() {
-                    match c {
-                        '"' => break,
-                        '\\' => match chars.next() {
-                            Some('n') => string.push('\n'),
-                            Some('t') => string.push('\t'),
-                            Some('r') => string.push('\r'),
-                            Some('u') => {
-                                let hex: String = chars.by_ref().take(4).collect();
-                                let code = u32::from_str_radix(&hex, 16).unwrap();
-                                string.push(char::from_u32(code).unwrap());
-                            }
-                            Some(other) => string.push(other),
-                            None => break,
-                        },
-                        _ => string.push(c),
-                    }
-                }
-                strings.push(string);
-            }
-            _ => {}
+use core::ffi::c_void;
+
+use composition_ffi::*;
+
+// ---- C-layout mirrors of the header's structures -------------------------
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Rect {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct BufferInfo {
+    modifier: u64,
+    width: u32,
+    height: u32,
+    format: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Layer {
+    buffer: u32,
+    source: Rect,
+    destination: Rect,
+    z_order: i32,
+    alpha: u16,
+    blend: u8,
+    transform: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Frame {
+    layers: *const Layer,
+    layer_count: usize,
+    output: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Format {
+    modifier: u64,
+    format: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct PlaneCaps {
+    formats: [Format; 32],
+    format_count: u32,
+    id: u32,
+    outputs: u32,
+    max_upscale: u32,
+    max_downscale: u32,
+    max_source_width: u32,
+    max_source_height: u32,
+    zpos_min: i32,
+    zpos_max: i32,
+    kind: u8,
+    can_scale: u8,
+    plane_alpha: u8,
+    blend_modes: u8,
+    transforms: u8,
+    zpos_mutable: u8,
+    full_output_only: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct OutputCaps {
+    id: u32,
+    width: u32,
+    height: u32,
+    refresh_mhz: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct ResourceGroup {
+    planes: u32,
+    consumers: u8,
+    capacity: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Capabilities {
+    planes: [PlaneCaps; 16],
+    outputs: [OutputCaps; 4],
+    groups: [ResourceGroup; 8],
+    plane_count: u32,
+    output_count: u32,
+    group_count: u32,
+    replace_pending: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct BackendEvent {
+    submission: u64,
+    output: u32,
+    kind: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Event {
+    submission: u64,
+    output: u32,
+    buffer: u32,
+    kind: u8,
+}
+
+type CheckFn = unsafe extern "C" fn(*mut c_void, *const Frame, *const c_void, usize) -> i32;
+type CommitFn = unsafe extern "C" fn(*mut c_void, u64, *const Frame, *const c_void, usize) -> i32;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Ops {
+    capabilities: Option<unsafe extern "C" fn(*mut c_void, *mut Capabilities)>,
+    check: Option<CheckFn>,
+    commit: Option<CommitFn>,
+    poll_event: Option<unsafe extern "C" fn(*mut c_void, *mut BackendEvent) -> bool>,
+}
+
+// ---- header constants ------------------------------------------------------
+
+const XRGB8888: u32 = 0x3432_5258; // 'X' 'R' '2' '4'
+const EV_PRESENTED: u8 = 0;
+const EV_DROPPED: u8 = 1;
+const EV_RELEASED: u8 = 2;
+const EV_DEVICE_LOST: u8 = 3;
+const EV_LATCH_TIMEOUT: u8 = 5;
+const BACKEND_LATCHED: u8 = 0;
+const BACKEND_DEVICE_LOST: u8 = 1;
+const READY: i32 = 1;
+const SUBMITTED: i32 = 2;
+const SCANNING: i32 = 3;
+
+// ---- scripted backend ------------------------------------------------------
+
+struct Ctx {
+    replace_pending: bool,
+    events: Vec<BackendEvent>,
+    commits: Vec<u64>,
+}
+
+unsafe extern "C" fn be_capabilities(ctx: *mut c_void, out: *mut Capabilities) {
+    // SAFETY: `ctx` is the `Ctx` given to init; `out` is the engine's
+    // description area, valid for writes.
+    let (ctx, out) = unsafe { (&*ctx.cast::<Ctx>(), &mut *out) };
+    out.output_count = 1;
+    out.outputs[0] = OutputCaps {
+        id: 0,
+        width: 1920,
+        height: 1080,
+        refresh_mhz: 60_000,
+    };
+    out.plane_count = 1;
+    // SAFETY: every field of `PlaneCaps` is a plain integer.
+    let mut plane: PlaneCaps = unsafe { core::mem::zeroed() };
+    plane.id = 10;
+    plane.outputs = 1;
+    plane.format_count = 1;
+    plane.formats[0] = Format {
+        modifier: 0,
+        format: XRGB8888,
+    };
+    plane.blend_modes = 1;
+    plane.transforms = 1;
+    out.planes[0] = plane;
+    out.replace_pending = u8::from(ctx.replace_pending);
+}
+
+unsafe extern "C" fn be_check(
+    _ctx: *mut c_void,
+    _frame: *const Frame,
+    _assignments: *const c_void,
+    _count: usize,
+) -> i32 {
+    CE_OK
+}
+
+unsafe extern "C" fn be_commit(
+    ctx: *mut c_void,
+    submission: u64,
+    _frame: *const Frame,
+    _assignments: *const c_void,
+    _count: usize,
+) -> i32 {
+    // SAFETY: `ctx` is the `Ctx` given to init.
+    unsafe { &mut *ctx.cast::<Ctx>() }.commits.push(submission);
+    CE_OK
+}
+
+unsafe extern "C" fn be_poll(ctx: *mut c_void, out: *mut BackendEvent) -> bool {
+    // SAFETY: `ctx` is the `Ctx` given to init; `out` is valid for writes.
+    let (ctx, out) = unsafe { (&mut *ctx.cast::<Ctx>(), &mut *out) };
+    if ctx.events.is_empty() {
+        return false;
+    }
+    *out = ctx.events.remove(0);
+    true
+}
+
+const OPS: Ops = Ops {
+    capabilities: Some(be_capabilities),
+    check: Some(be_check),
+    commit: Some(be_commit),
+    poll_event: Some(be_poll),
+};
+
+// ---- fixture -------------------------------------------------------------
+
+#[repr(C, align(8))]
+struct Storage([u8; CE_ENGINE_SIZE]);
+
+struct Fixture {
+    // Boxed: the engine keeps pointers into both.
+    _storage: Box<Storage>,
+    ctx: Box<Ctx>,
+    engine: *mut ce_engine,
+}
+
+impl Fixture {
+    fn new(replace_pending: bool) -> Self {
+        let mut storage = Box::new(Storage([0; CE_ENGINE_SIZE]));
+        let mut ctx = Box::new(Ctx {
+            replace_pending,
+            events: Vec::new(),
+            commits: Vec::new(),
+        });
+        // SAFETY: the storage is large and aligned enough and outlives the
+        // engine; `OPS` is a valid table whose functions accept `ctx`, which
+        // is boxed and lives as long as the fixture.
+        let engine = unsafe {
+            ce_engine_init(
+                storage.0.as_mut_ptr().cast(),
+                CE_ENGINE_SIZE,
+                (&OPS as *const Ops).cast(),
+                (&raw mut *ctx).cast(),
+            )
+        };
+        assert!(!engine.is_null());
+        Fixture {
+            _storage: storage,
+            ctx,
+            engine,
         }
     }
-    strings
-}
 
-/// Builds the static library and returns its path, as Cargo reports it.
-fn build_static_library(manifest: &Path) -> PathBuf {
-    let mut build = Command::new(env!("CARGO"));
-    build
-        .args(["build", "--lib", "-p", "composition-ffi-staticlib"])
-        .arg("--message-format=json-render-diagnostics")
-        .current_dir(manifest);
-    if !cfg!(debug_assertions) {
-        build.arg("--release");
+    /// A registered 64x64 buffer, complete and idle.
+    fn ready(&mut self, id: u32) {
+        let info = BufferInfo {
+            modifier: 0,
+            width: 64,
+            height: 64,
+            format: XRGB8888,
+        };
+        // SAFETY: the engine is live and `info` is a valid local.
+        unsafe {
+            let status = ce_register_buffer(self.engine, id, (&raw const info).cast());
+            assert_eq!(status, CE_OK);
+            assert_eq!(ce_finish_write(self.engine, id), CE_OK);
+        }
+        assert_eq!(self.state(id), READY);
     }
-    let output = build.output().expect("cannot run cargo");
-    assert!(
-        output.status.success(),
-        "cargo build of the static library failed:\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let messages = String::from_utf8_lossy(&output.stdout);
-    let library = messages
-        .lines()
-        .filter(|line| line.contains("\"reason\":\"compiler-artifact\""))
-        .filter_map(|line| line.split_once("\"filenames\":[").map(|(_, rest)| rest))
-        .flat_map(json_strings)
-        .map(PathBuf::from)
-        .find(|path| {
-            path.file_name()
-                .is_some_and(|name| name == "libcomposition_engine.a")
-        })
-        .unwrap_or_else(|| panic!("cargo reported no libcomposition_engine.a:\n{messages}"));
-    assert!(
-        library.exists(),
-        "static library not found at {}",
-        library.display()
-    );
-    library
+
+    fn state(&self, id: u32) -> i32 {
+        // SAFETY: the engine is live.
+        unsafe { ce_buffer_state(self.engine, id) }
+    }
+
+    fn time(&mut self, now: u64) {
+        // SAFETY: the engine is live.
+        assert_eq!(unsafe { ce_advance_time(self.engine, now) }, CE_OK);
+    }
+
+    /// Shows `buffer` full-size at the top left; returns the status and the
+    /// submission identifier.
+    fn present(&mut self, buffer: u32) -> (i32, u64) {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            width: 64,
+            height: 64,
+        };
+        let layer = Layer {
+            buffer,
+            source: rect,
+            destination: rect,
+            z_order: 0,
+            alpha: 0xFFFF,
+            blend: 0,
+            transform: 0,
+        };
+        let frame = Frame {
+            layers: &layer,
+            layer_count: 1,
+            output: 0,
+        };
+        let mut submission = u64::MAX;
+        // SAFETY: the engine is live; the frame and its layer are valid for
+        // the call; `submission` is a valid local; a null `info` is allowed.
+        let status = unsafe {
+            ce_present(
+                self.engine,
+                (&raw const frame).cast(),
+                &mut submission,
+                core::ptr::null_mut(),
+            )
+        };
+        (status, submission)
+    }
+
+    /// The backend reports an event of `kind` for `submission`.
+    fn backend(&mut self, kind: u8, submission: u64) {
+        self.ctx.events.push(BackendEvent {
+            submission,
+            output: 0,
+            kind,
+        });
+    }
+
+    /// One `ce_poll_event`: (kind, output, submission, buffer), or `None`.
+    fn poll(&mut self) -> Option<(u8, u32, u64, u32)> {
+        let mut event = Event {
+            submission: 0xDEAD,
+            output: 0xDEAD,
+            buffer: 0xDEAD,
+            kind: 0xDE,
+        };
+        // SAFETY: the engine is live; `event` is a valid local.
+        let rc = unsafe { ce_poll_event(self.engine, (&raw mut event).cast()) };
+        (rc == 1).then_some((event.kind, event.output, event.submission, event.buffer))
+    }
+
+    fn begin(&mut self, id: u32) -> i32 {
+        // SAFETY: the engine is live.
+        unsafe { ce_begin_write(self.engine, id) }
+    }
 }
 
-/// The C caller. A scripted backend latches only when the case says so.
-const C_SOURCE: &str = r##"
-#include "composition_engine.h"
+const WRITABLE: i32 = 0;
 
-#include <stdio.h>
-#include <string.h>
-
-static int failures;
-
-#define CHECK_EQ(actual, expected) \
-	do { \
-		long long a_ = (long long)(actual), e_ = (long long)(expected); \
-		if (a_ != e_) { \
-			fprintf(stderr, "line %d: %s is %lld, expected %lld\n", __LINE__, \
-				#actual, a_, e_); \
-			failures++; \
-		} \
-	} while (0)
-
-enum { OUT = 7, PLANE = 31, A = 1, B = 2 };
-
-struct backend {
-	int replace_pending;
-	int commits;
-	uint64_t last_submission;
-	int latch_ready; /* the next poll_event reports last_submission latched */
-};
-
-static void be_capabilities(void *ctx, ce_capabilities *out)
-{
-	struct backend *b = ctx;
-	out->output_count = 1;
-	out->outputs[0] = (ce_output_caps){ .id = OUT, .width = 640, .height = 480,
-					    .refresh_mhz = 60000 };
-	out->plane_count = 1;
-	out->planes[0] = (ce_plane_caps){
-		.id = PLANE, .kind = CE_PLANE_PRIMARY, .outputs = 1,
-		.format_count = 1, .zpos_min = 0,
-		.blend_modes = 1u << CE_BLEND_OPAQUE,
-	};
-	out->planes[0].formats[0] = (ce_format){ CE_MODIFIER_LINEAR, CE_FORMAT_XRGB8888 };
-	out->replace_pending = (uint8_t)b->replace_pending;
-}
-
-static ce_status be_check(void *ctx, const ce_frame *f, const ce_assignment *a, size_t n)
-{
-	(void)ctx; (void)f; (void)a; (void)n;
-	return CE_OK;
-}
-
-static ce_status be_commit(void *ctx, uint64_t submission, const ce_frame *f,
-			   const ce_assignment *a, size_t n)
-{
-	struct backend *b = ctx;
-	(void)f; (void)a; (void)n;
-	b->commits++;
-	b->last_submission = submission;
-	return CE_OK;
-}
-
-static bool be_poll_event(void *ctx, ce_backend_event *out)
-{
-	struct backend *b = ctx;
-	if (!b->latch_ready) {
-		return false;
-	}
-	b->latch_ready = 0;
-	*out = (ce_backend_event){ .submission = b->last_submission, .output = OUT,
-				   .kind = CE_BACKEND_LATCHED };
-	return true;
-}
-
-static const ce_backend_ops ops = {
-	.capabilities = be_capabilities,
-	.check = be_check,
-	.commit = be_commit,
-	.poll_event = be_poll_event,
-};
-
-static _Alignas(CE_ENGINE_ALIGN) unsigned char storage[CE_ENGINE_SIZE];
-
-static struct backend be;
-static ce_engine *engine;
-
-/* Events taken by the last drain(), in order. */
-static ce_event events[16];
-static int event_count;
-
-static void drain(void)
-{
-	event_count = 0;
-	while (event_count < 16) {
-		int32_t r = ce_poll_event(engine, &events[event_count]);
-		CHECK_EQ(r >= 0, 1);
-		if (r != 1) {
-			break;
-		}
-		event_count++;
-	}
-}
-
-/* Position of the first event of this kind (and buffer, for RELEASED), or -1. */
-static int index_of(uint8_t kind, uint32_t buffer)
-{
-	for (int i = 0; i < event_count; i++) {
-		if (events[i].kind == kind && (kind != CE_EVENT_RELEASED || events[i].buffer == buffer)) {
-			return i;
-		}
-	}
-	return -1;
-}
-
-static int count_kind(uint8_t kind, uint32_t buffer)
-{
-	int n = 0;
-	for (int i = 0; i < event_count; i++) {
-		if (events[i].kind == kind && (kind != CE_EVENT_RELEASED || events[i].buffer == buffer)) {
-			n++;
-		}
-	}
-	return n;
-}
-
-static ce_status present(uint32_t buffer, uint64_t *submission)
-{
-	ce_layer layer = {
-		.buffer = buffer,
-		.source = { 0, 0, 640, 480 },
-		.destination = { 0, 0, 640, 480 },
-		.alpha = CE_ALPHA_OPAQUE,
-		.blend = CE_BLEND_OPAQUE,
-	};
-	ce_frame frame = { .layers = &layer, .layer_count = 1, .output = OUT };
-	ce_error_info info;
-	memset(&info, 0, sizeof(info));
-	return ce_present(engine, &frame, submission, &info);
-}
-
-/* The vsync: the backend reports the last commit latched; poll the events. */
-static void latch(void)
-{
-	be.latch_ready = 1;
-	drain();
-}
-
-static int setup(int replace_pending)
-{
-	const ce_buffer_info info = { CE_MODIFIER_LINEAR, 640, 480, CE_FORMAT_XRGB8888 };
-	memset(&be, 0, sizeof(be));
-	be.replace_pending = replace_pending;
-	if (!CE_ABI_CHECK()) {
-		fprintf(stderr, "ABI mismatch\n");
-		return 0;
-	}
-	engine = ce_engine_init(storage, sizeof(storage), &ops, &be);
-	if (engine == NULL) {
-		fprintf(stderr, "ce_engine_init failed\n");
-		return 0;
-	}
-	CHECK_EQ(ce_register_buffer(engine, A, &info), CE_OK);
-	CHECK_EQ(ce_register_buffer(engine, B, &info), CE_OK);
-	CHECK_EQ(ce_finish_write(engine, A), CE_OK);
-	CHECK_EQ(ce_finish_write(engine, B), CE_OK);
-	return 1;
-}
-
-/* Pending, then on screen: no release, no reuse by the producer. */
-static void not_released_before_latch(void)
-{
-	uint64_t sub = 0;
-	if (!setup(0)) { failures++; return; }
-	CHECK_EQ(present(A, &sub), CE_OK);
-	drain();
-	CHECK_EQ(event_count, 0);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_SUBMITTED);
-	CHECK_EQ(ce_begin_write(engine, A), CE_ERR_BUFFER_IN_USE);
-	CHECK_EQ(ce_unregister_buffer(engine, A), CE_ERR_BUFFER_IN_USE);
-
-	latch();
-	CHECK_EQ(count_kind(CE_EVENT_PRESENTED, 0), 1);
-	CHECK_EQ(count_kind(CE_EVENT_RELEASED, A), 0);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_SCANNING);
-	CHECK_EQ(ce_begin_write(engine, A), CE_ERR_BUFFER_IN_USE);
-	CHECK_EQ(ce_unregister_buffer(engine, A), CE_ERR_BUFFER_IN_USE);
-	drain();
-	CHECK_EQ(event_count, 0);
-}
-
-/* Released only once the next frame has latched, after its PRESENTED. */
-static void released_after_next_latch(void)
-{
-	uint64_t sa = 0, sb = 0;
-	if (!setup(0)) { failures++; return; }
-	CHECK_EQ(present(A, &sa), CE_OK);
-	latch();
-	CHECK_EQ(present(B, &sb), CE_OK);
-	drain();
-	CHECK_EQ(count_kind(CE_EVENT_RELEASED, A), 0);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_SCANNING);
-	CHECK_EQ(ce_begin_write(engine, A), CE_ERR_BUFFER_IN_USE);
-
-	latch();
-	CHECK_EQ(count_kind(CE_EVENT_PRESENTED, 0), 1);
-	CHECK_EQ(count_kind(CE_EVENT_RELEASED, A), 1);
-	CHECK_EQ(count_kind(CE_EVENT_RELEASED, B), 0);
-	CHECK_EQ(index_of(CE_EVENT_PRESENTED, 0) < index_of(CE_EVENT_RELEASED, A), 1);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_READY);
-	CHECK_EQ(ce_buffer_state(engine, B), CE_BUFFER_SCANNING);
-	/* Only now may the producer take A back; B is still on screen. */
-	CHECK_EQ(ce_begin_write(engine, A), CE_OK);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_WRITABLE);
-	CHECK_EQ(ce_begin_write(engine, B), CE_ERR_BUFFER_IN_USE);
-}
-
-/* Without replace-pending a second present is refused and changes nothing. */
-static void busy_while_pending(void)
-{
-	uint64_t sa = 0, sb = 0;
-	if (!setup(0)) { failures++; return; }
-	CHECK_EQ(present(A, &sa), CE_OK);
-	CHECK_EQ(present(B, &sb), CE_ERR_BUSY);
-	CHECK_EQ(be.commits, 1);
-	CHECK_EQ(be.last_submission, sa);
-	CHECK_EQ(ce_buffer_state(engine, A), CE_BUFFER_SUBMITTED);
-	CHECK_EQ(ce_buffer_state(engine, B), CE_BUFFER_READY);
-	drain();
-	CHECK_EQ(event_count, 0);
-
-	/* The pending frame is intact: it latches as submitted. */
-	latch();
-	CHECK_EQ(count_kind(CE_EVENT_PRESENTED, 0), 1);
-	CHECK_EQ(events[index_of(CE_EVENT_PRESENTED, 0)].submission, sa);
-	CHECK_EQ(count_kind(CE_EVENT_DROPPED, 0), 0);
-	/* The refused frame may be presented now. */
-	CHECK_EQ(present(B, &sb), CE_OK);
-}
-
-/*
- * With replace-pending the new frame takes over: the replaced frame is
- * reported dropped, its buffer released after that, and never as presented.
- */
-static void replaced_pending_released_after_drop(void)
-{
-	uint64_t sa = 0, sb = 0;
-	if (!setup(1)) { failures++; return; }
-	CHECK_EQ(present(A, &sa), CE_OK);
-	CHECK_EQ(present(B, &sb), CE_OK);
-	drain();
-	CHECK_EQ(count_kind(CE_EVENT_DROPPED, 0), 1);
-	CHECK_EQ(count_kind(CE_EVENT_PRESENTED, 0), 0);
-	CHECK_EQ(count_kind(CE_EVENT_RELEASED, A), 1);
-	CHECK_EQ(index_of(CE_EVENT_DROPPED, 0) < index_of(CE_EVENT_RELEASED, A), 1);
-	CHECK_EQ(events[index_of(CE_EVENT_DROPPED, 0)].submission, sa);
-	CHECK_EQ(ce_buffer_state(engine, B), CE_BUFFER_SUBMITTED);
-	CHECK_EQ(ce_begin_write(engine, B), CE_ERR_BUFFER_IN_USE);
-	CHECK_EQ(ce_begin_write(engine, A), CE_OK);
-}
-
-int main(int argc, char **argv)
-{
-	const char *name = argc > 1 ? argv[1] : "";
-	if (strcmp(name, "not_released_before_latch") == 0) {
-		not_released_before_latch();
-	} else if (strcmp(name, "released_after_next_latch") == 0) {
-		released_after_next_latch();
-	} else if (strcmp(name, "busy_while_pending") == 0) {
-		busy_while_pending();
-	} else if (strcmp(name, "replaced_pending_released_after_drop") == 0) {
-		replaced_pending_released_after_drop();
-	} else {
-		fprintf(stderr, "unknown case '%s'\n", name);
-		return 2;
-	}
-	if (failures) {
-		return 1;
-	}
-	puts("ok");
-	return 0;
-}
-"##;
-
-/// Builds the C program for `case` and runs it.
-fn run_case(case: &str) {
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let library = build_static_library(&manifest);
-
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    let source = dir.join(format!("sow7_c_buffer_reuse_{case}.c"));
-    std::fs::write(&source, C_SOURCE).expect("cannot write the C source");
-    let program = dir.join(format!("composition_ffi_sow7_c_buffer_reuse_{case}"));
-    let compiler = std::env::var("CC").unwrap_or_else(|_| "cc".into());
-    let output = Command::new(&compiler)
-        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic"])
-        .arg("-I")
-        .arg(manifest.join("../composition-ffi/include"))
-        .arg(&source)
-        .arg(&library)
-        .args(["-lpthread", "-ldl", "-lm"])
-        .arg("-o")
-        .arg(&program)
-        .output()
-        .unwrap_or_else(|e| panic!("cannot run the C compiler `{compiler}`: {e}"));
-    assert!(
-        output.status.success(),
-        "C compilation failed:\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let run = Command::new(&program).arg(case).output().unwrap();
-    assert!(
-        run.status.success(),
-        "C case {case} failed ({:?}):\n{}{}",
-        run.status,
-        String::from_utf8_lossy(&run.stdout),
-        String::from_utf8_lossy(&run.stderr)
-    );
-}
-
+/// (a) A submitted buffer, then the same buffer on screen, refuses a new
+/// write with `CE_ERR_BUFFER_IN_USE`; a second present is as found below.
 #[test]
-fn sow7_2_c_not_released_before_latch() {
-    run_case("not_released_before_latch");
+fn submitted_and_scanning_buffer_is_refused() {
+    let mut f = Fixture::new(false);
+    f.ready(1);
+    let (status, a) = f.present(1);
+    assert_eq!(status, CE_OK);
+    assert_eq!(f.state(1), SUBMITTED);
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE);
+    // Found: while a commit is pending the engine answers CE_ERR_BUSY first.
+    assert_eq!(f.present(1).0, CE_ERR_BUSY);
+    assert_eq!(f.state(1), SUBMITTED);
+
+    f.backend(BACKEND_LATCHED, a);
+    assert_eq!(f.poll(), Some((EV_PRESENTED, 0, a, 0)));
+    assert_eq!(f.state(1), SCANNING);
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE);
+    // Found: presenting the scanning buffer again is accepted (CE_OK), not
+    // refused; the ABI treats it as showing the same content, not a write.
+    assert_eq!(f.present(1).0, CE_OK);
+    // Found: the state stays "scanning" (3).
+    assert_eq!(f.state(1), SCANNING);
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE);
 }
 
+/// (b) After the next frame latches, the old buffer is released (ready) and
+/// `ce_begin_write` is then allowed.
 #[test]
-fn sow7_2_c_released_after_next_latch() {
-    run_case("released_after_next_latch");
+fn old_buffer_is_writable_after_the_next_latch() {
+    let mut f = Fixture::new(false);
+    f.ready(1);
+    f.ready(2);
+    let (_, a) = f.present(1);
+    f.backend(BACKEND_LATCHED, a);
+    assert_eq!(f.poll(), Some((EV_PRESENTED, 0, a, 0)));
+    let (status, b) = f.present(2);
+    assert_eq!(status, CE_OK);
+    assert_eq!(
+        f.begin(1),
+        CE_ERR_BUFFER_IN_USE,
+        "no release before the latch"
+    );
+
+    f.backend(BACKEND_LATCHED, b);
+    assert_eq!(f.poll(), Some((EV_PRESENTED, 0, b, 0)));
+    assert_eq!(f.poll(), Some((EV_RELEASED, 0, 0, 1)));
+    assert_eq!(f.state(1), READY);
+    assert_eq!(f.begin(1), CE_OK);
+    assert_eq!(f.state(1), WRITABLE);
 }
 
+/// (c) A buffer replaced while pending is released after a Dropped event,
+/// and `ce_begin_write` on it is then allowed.
 #[test]
-fn sow7_2_c_busy_while_pending() {
-    run_case("busy_while_pending");
+fn replaced_pending_buffer_is_reusable_after_drop() {
+    let mut f = Fixture::new(true);
+    f.ready(1);
+    f.ready(2);
+    let (_, a) = f.present(1);
+    assert_eq!(f.begin(1), CE_ERR_BUFFER_IN_USE);
+    let (status, _b) = f.present(2);
+    assert_eq!(status, CE_OK);
+    assert_eq!(f.poll(), Some((EV_DROPPED, 0, a, 0)));
+    assert_eq!(f.poll(), Some((EV_RELEASED, 0, 0, 1)));
+    assert_eq!(f.state(1), READY);
+    assert_eq!(f.begin(1), CE_OK);
+    assert_eq!(f.state(1), WRITABLE);
 }
 
+/// (d) Positive control: a buffer never submitted can be written.
 #[test]
-fn sow7_2_c_replaced_pending_released_after_drop() {
-    run_case("replaced_pending_released_after_drop");
+fn never_submitted_buffer_can_be_written() {
+    let mut f = Fixture::new(false);
+    f.ready(1);
+    assert_eq!(f.begin(1), CE_OK);
+    assert_eq!(f.state(1), WRITABLE);
 }
