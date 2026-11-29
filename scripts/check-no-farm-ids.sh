@@ -44,6 +44,14 @@ ALLOW=(
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
   'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(\*(mut|const)[[:space:]]+)?[ui](8|16|32|64|128|size)([^A-Za-z0-9_]|$)|Rust field, parameter or binding typed as an integer (token: u64, next_token: u64), not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*ReadyToken\(|let binding whose value is a ReadyToken(...) constructor, not a credential'
+  '[A-Za-z0-9_]*token::[A-Za-z_]+|Rust path separator after an identifier ending in token (ReadyToken::default), not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*[0-9][0-9_]*[ui](8|16|32|64|128|size)([^A-Za-z0-9_]|$)|Rust integer literal with a type suffix (next_token = 100u64), not a credential'
+  'let[[:space:]]+(mut[[:space:]]+)?[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*(\|[^|]*\||[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*(\(\))?)*\.[A-Za-z_][A-Za-z0-9_]*\()|Rust let binding of a closure or a method-call expression, not a credential'
+  '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
+  '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
+  '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -82,6 +90,19 @@ FIXTURES=(
   'crates/composition-fake/tests/sow7_unready_scanout.rs|next_token: u64,|Rust struct field (token counter), not a credential'
   'crates/composition-fake/tests/sow7_unready_scanout.rs|let token = ReadyToken(7);|Rust readiness token value, not a credential'
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20 here|fixture: fake board address the R-01 check must reject'
+  'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host address the metrics page must not carry'
+  'scripts/redact-board-log.test.sh|5.6.7.8.|fixture: fake IPv4 the board-log redactor must replace'
+  'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the board-log redactor must replace'
+  'scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the board-log redactor must replace'
+  'scripts/redact-board-log.sh|# /dev/serial/by-id/* -> <tty>|comment naming the pattern the redactor replaces'
+  'scripts/redact-board-log.sh|s#/dev/serial/by-id/[^|sed pattern the redactor uses to replace UART paths'
+  'scripts/check-no-board-secrets.sh|/dev/ttyS devices|allowlist entry naming the ttyS device family in an old commit message'
+  'scripts/check-no-board-secrets.sh|00:00:00:00:00:00|all-zero MAC the secrets check deliberately allows (comment and sed pattern)'
+  'crates/composition-fake/tests/readiness_buffer_reuse.rs|with a new token: the old|English prose in a test comment, not a credential'
+  'crates/composition-ffi-staticlib/tests/c/fence_edges.c|uint64_t token = 55;|C test local holding a readiness token id, not a credential'
+  'crates/composition-ffi-staticlib/tests/c/fence_events.c|A signalled token: submission id|English prose in a C test comment, not a credential'
+  'crates/composition-ffi-staticlib/tests/c/fence_events.c|A failed token: DROPPED|English prose in a C test comment, not a credential'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
