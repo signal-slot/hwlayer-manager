@@ -15,8 +15,8 @@
 
 use composition_core::{
     BufferId, BufferInfo, Capabilities, DisplayEvent, Engine, Error, FormatModifier, Frame, Layer,
-    Modifier, OutputCaps, OutputId, PixelFormat, PlaneCaps, PlaneId, PlaneKind, PresentError, Rect,
-    ReadyToken, Size, SubmissionId, Zpos,
+    Modifier, OutputCaps, OutputId, PixelFormat, PlaneCaps, PlaneId, PlaneKind, PresentError,
+    ReadyToken, Rect, Size, SubmissionId, Zpos,
 };
 use composition_fake::FakeBackend;
 use composition_trace::{parse_line, Clock, Event, Header, LineTrace, Record, Source};
@@ -230,7 +230,10 @@ fn replay_equals_live_run_on_a_waiting_backend_with_drops() {
         .iter()
         .filter(|d| matches!(d, Decision::Dropped(_)))
         .count();
-    assert!(drops >= 2, "failed and timed-out submissions drop: {live:?}");
+    assert!(
+        drops >= 2,
+        "failed and timed-out submissions drop: {live:?}"
+    );
     // Failed and timed-out buffers are refused afterwards.
     assert!(live.iter().any(is_readiness_refusal));
     // A dropped submission is never latched.
