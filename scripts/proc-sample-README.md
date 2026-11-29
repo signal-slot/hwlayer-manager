@@ -4,7 +4,7 @@ Samples the CPU time and resident memory of one process from `/proc` and
 prints dated `METRIC` lines. POSIX `sh`, busybox compatible. It needs only
 `sed`, `sleep`, `date` and, optionally, `getconf`.
 
-    sh scripts/proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL]
+    sh scripts/proc-sample.sh -p PID [-i INTERVAL_S] [-n MAX_SAMPLES] [-r PROC_ROOT] [-l LABEL] [-o FILE]
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -13,10 +13,20 @@ prints dated `METRIC` lines. POSIX `sh`, busybox compatible. It needs only
 | `-n` | 600 | hard upper bound on the number of samples |
 | `-r` | `/proc` | proc root (a fake tree for tests) |
 | `-l` | `proc` | label in the `RUN` line (no spaces) |
+| `-o` | stdout | write the script's own lines to FILE; nothing of the sampled process goes there |
 
 The loop ends when the PID's `stat` file is gone or after `-n` samples, so
 it never runs unbounded. Exit 0 on a normal end. Exit 2 on bad options, or if
 the PID does not exist at the start.
+
+## dash
+
+Works under dash and busybox `sh`. Numbers read from `/proc` are stripped of
+leading zeros before any `$(( ))`, so `08` and `09` are not read as invalid
+octal (the printed `value=` is the stripped number). With `-o FILE`, only the
+script's own `# date:`, `RUN` and `METRIC` lines go to FILE; the sampled
+process keeps its own stdout and stderr. The test runs under `sh` and, when
+installed, under `dash` (else it prints `skip: dash not installed`).
 
 ## Output
 
