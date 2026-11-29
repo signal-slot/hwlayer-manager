@@ -8,7 +8,8 @@ does not exist. POSIX `sh`, needs `git`, `awk`, `sed`, `grep`.
 
 It takes no file argument. It always scans every tracked `*.md` file of the
 whole repository (`git ls-files '*.md'`), and can be run from any
-subdirectory of the work tree. Untracked files are not scanned.
+subdirectory of the work tree. Untracked files are not scanned. Files under
+any `testdata/` directory (e.g. `scripts/testdata/`) are skipped.
 
 ## What counts as a link
 

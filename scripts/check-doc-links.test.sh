@@ -82,6 +82,21 @@ absent anchor-punct-ok 'hello-world-v2' --anchors
 absent anchor-readme-ok 'README.md:' --anchors
 check bad-option 2 'usage' --bogus
 
+# Fixtures under a testdata/ directory are skipped; a broken link elsewhere
+# still fails.
+mkdir -p scripts/testdata/x/sub testdata
+echo '[b](gone.md)' > scripts/testdata/x/sub/bad.md
+echo '[b](gone.md)' > testdata/top.md
+git add . >/dev/null 2>&1
+absent testdata-skipped 'testdata/'
+check testdata-skip-still-fails-elsewhere 1 'docs/bad.md:2: missing target missing.md'
+git rm -q -f scripts/testdata/x/sub/bad.md testdata/top.md
+mkdir -p scripts
+echo '[b](gone.md)' > scripts/notdata.md
+git add . >/dev/null 2>&1
+check non-testdata-scripts-fails 1 'scripts/notdata.md:1: missing target gone.md'
+git rm -q -f scripts/notdata.md
+
 git rm -q -f docs/bad.md
 check all-good 0 ''
 check all-good-anchors 0 '' --anchors
