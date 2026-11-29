@@ -277,273 +277,503 @@ pub fn advise<L: BufferLookup>(
     options: &AdviseOptions,
     mut accept: impl FnMut(&Plan, Option<usize>) -> Verdict,
 ) -> Result<Advice, AdviceError> {
-    let output_index = caps
-        .output_index(frame.output)
-        .ok_or(AdviceError::UnknownOutput(frame.output))?;
-    let output_size = caps.outputs[output_index].size;
-    let count = frame.layers.len();
-    if count > MAX_LAYERS {
-        return Err(AdviceError::TooManyLayers { count });
-    }
-
-    // Validate every layer as the planner does, and classify it.
-    let mut visibility = [Visibility::Hidden; MAX_LAYERS];
-    // `Some(reasons)` for a layer no plane can take on its own.
-    let mut fixed = [None; MAX_LAYERS];
-    for (index, layer) in frame.layers.iter().enumerate() {
-        let info = checked_info(layer, buffers, index)?;
-        visibility[index] = match clip_to_output(layer, output_size) {
-            Ok(None) => Visibility::Hidden,
-            Err(()) => Visibility::Unclippable,
-            Ok(Some((source, destination))) => {
-                let shown = Layer {
-                    source,
-                    destination,
-                    ..*layer
-                };
-                fixed[index] = static_blocker(&shown, &info, caps, output_index, output_size);
-                Visibility::Shown
-            }
-        };
-    }
-
-    // Stacking order of the layers on the output; insertion sort keeps
-    // equal z in frame order, as the planner does.
-    let mut order = [0usize; MAX_LAYERS];
-    let mut n = 0;
-    for (index, seen) in visibility[..count].iter().enumerate() {
-        if *seen != Visibility::Hidden {
-            order[n] = index;
-            n += 1;
-        }
-    }
-    for i in 1..n {
-        let mut j = i;
-        while j > 0 && frame.layers[order[j - 1]].z_order > frame.layers[order[j]].z_order {
-            order.swap(j - 1, j);
-            j -= 1;
-        }
-    }
-
-    // Positions every run has to cover: layers no plane can ever take.
-    let mut must: Option<(usize, usize)> = None;
-    for (position, &index) in order[..n].iter().enumerate() {
-        if visibility[index] == Visibility::Unclippable || fixed[index].is_some() {
-            must = Some(must.map_or((position, position), |(low, _)| (low, position)));
-        }
-    }
-
-    // The composition target stands in for a run under a buffer id no layer
-    // uses: at most MAX_LAYERS ids are taken, so one of these is free.
-    let target_id = (0..=MAX_LAYERS as u32)
-        .map(|k| BufferId(u32::MAX - k))
-        .find(|id| frame.layers.iter().all(|l| l.buffer != *id))
-        .unwrap_or(BufferId(u32::MAX));
-    let target = options.compose.map(|t| WithTarget {
-        buffers,
-        id: target_id,
-        info: BufferInfo {
-            size: output_size,
-            format: t.format,
-            modifier: t.modifier,
-        },
-    });
-
+    let prepared = Prepared::new(frame, caps, buffers, options)?;
     let mut plan = Plan::EMPTY;
-    let mut layers =
-        [Layer::new(BufferId(0), Rect::new(0, 0, 0, 0), Rect::new(0, 0, 0, 0), 0); MAX_LAYERS];
-    let mut candidates = 0u32;
-    let mut checks = 0u32;
-    let mut cut = false;
-    let mut out_of_budget = false;
-    // Frame indices of layers a refused candidate kept on planes.
-    let mut refused = 0u32;
-    let mut target_reasons = RejectReasons::NONE;
-    let mut found: Option<Option<(usize, usize)>> = None;
+    let search = prepared.search(&mut plan, &mut accept, &mut NoHooks)?;
+    prepared.build(&search, &plan)
+}
 
-    let longest = if target.is_some() { n } else { 0 };
-    'search: for length in 0..=longest {
-        let starts = if length == 0 { 1 } else { n - length + 1 };
-        for low in 0..starts {
-            let run = (length > 0).then(|| (low, low + length - 1));
-            let covers = match (must, run) {
-                (None, _) => true,
-                (Some(_), None) => false,
-                (Some((m_low, m_high)), Some((r_low, r_high))) => {
-                    r_low <= m_low && m_high <= r_high
-                }
-            };
-            if !covers {
-                continue;
-            }
-            if candidates >= options.max_candidates.min(MAX_CANDIDATES) {
-                out_of_budget = true;
-                break 'search;
-            }
-            candidates += 1;
+// The machinery of `advise`, split so that the stateful advisor
+// (`advise_stateful`) can run the same candidates with its own order, filter
+// and observer. `advise` is `Prepared::new`, then `Prepared::search` with
+// `NoHooks`, then `Prepared::build`; with `NoHooks` the hooks change nothing.
 
-            let limits = SearchLimits {
-                steps: options.limits.steps,
-                backend_checks: options.limits.backend_checks.saturating_sub(checks),
-            };
-            let result = match (run, &target) {
-                (Some((r_low, r_high)), Some(target)) => {
-                    let target_layer = order[r_low];
-                    layers[..count].copy_from_slice(frame.layers);
-                    for &index in &order[r_low..=r_high] {
-                        layers[index] = if index == target_layer {
-                            Layer {
-                                blend: options.compose.map_or(BlendMode::Opaque, |t| t.blend),
-                                ..Layer::new(
-                                    target_id,
-                                    Rect::new(0, 0, output_size.width, output_size.height),
-                                    Rect::new(0, 0, output_size.width, output_size.height),
-                                    frame.layers[index].z_order,
-                                )
-                            }
-                        } else {
-                            hide(&frame.layers[index])
-                        };
-                    }
-                    let reduced = Frame {
-                        output: frame.output,
-                        layers: &layers[..count],
+/// Hooks of the candidate search for a stateful caller; [`NoHooks`] is the
+/// stateless search.
+///
+/// `run` is the candidate as in [`Prepared::evaluate`]; `compose_at` is the
+/// second argument the caller's `accept` gets.
+pub(crate) trait CandidateHooks {
+    /// Called for each legal plan before the check counter is incremented.
+    /// `true` skips it: the planner sees [`Verdict::TryNext`], `accept` is
+    /// not called and the check is not counted in
+    /// [`Advice::backend_checks`]. The planner still counts the offer
+    /// against the candidate's own `backend_checks` limit, and a candidate
+    /// whose plans were all skipped or refused ends as
+    /// [`PlanError::BackendRejected`].
+    fn skip(
+        &mut self,
+        run: Option<(usize, usize)>,
+        plan: &Plan,
+        compose_at: Option<usize>,
+    ) -> bool {
+        let _ = (run, plan, compose_at);
+        false
+    }
+
+    /// Called for each plan the caller's `accept` answered with
+    /// [`Verdict::TryNext`] (not for skipped ones).
+    fn refused(&mut self, run: Option<(usize, usize)>, plan: &Plan, compose_at: Option<usize>) {
+        let _ = (run, plan, compose_at);
+    }
+}
+
+/// No filter and no observer: the stateless search.
+pub(crate) struct NoHooks;
+
+impl CandidateHooks for NoHooks {}
+
+/// What one candidate did to the search.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// The candidate failed; the search may go on.
+    Next,
+    /// The search is over: the candidate was accepted
+    /// ([`SearchState::found`] is set), or the budget ran out.
+    Stop,
+}
+
+/// Bookkeeping of a candidate search, as [`Prepared::build`] reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SearchState {
+    /// Candidates planned, the frame as it is included.
+    pub(crate) candidates: u32,
+    /// Calls of the caller's `accept`.
+    pub(crate) checks: u32,
+    /// The limits cut the search of some candidate.
+    pub(crate) cut: bool,
+    /// The candidate or check budget ran out.
+    pub(crate) out_of_budget: bool,
+    /// Bit per frame index: a refused candidate kept the layer on a plane.
+    pub(crate) refused: u32,
+    /// The planner's reasons for the composition target alone.
+    pub(crate) target_reasons: RejectReasons,
+    /// The accepted candidate, if any.
+    pub(crate) found: Option<Option<(usize, usize)>>,
+}
+
+impl SearchState {
+    /// Nothing tried yet.
+    pub(crate) const fn new() -> Self {
+        Self {
+            candidates: 0,
+            checks: 0,
+            cut: false,
+            out_of_budget: false,
+            refused: 0,
+            target_reasons: RejectReasons::NONE,
+            found: None,
+        }
+    }
+}
+
+/// A validated and classified frame, ready for candidates.
+pub(crate) struct Prepared<'p, 'f, L> {
+    frame: &'p Frame<'f>,
+    caps: &'p Capabilities,
+    buffers: &'p L,
+    options: &'p AdviseOptions,
+    output_size: Size,
+    visibility: [Visibility; MAX_LAYERS],
+    /// `Some(reasons)` for a layer no plane can take on its own.
+    fixed: [Option<RejectReasons>; MAX_LAYERS],
+    /// Frame indices of the layers on the output, in stacking order.
+    order: [usize; MAX_LAYERS],
+    n: usize,
+    /// Positions every run has to cover: layers no plane can ever take.
+    must: Option<(usize, usize)>,
+    target_id: BufferId,
+    target: Option<WithTarget<'p, L>>,
+}
+
+impl<'p, 'f, L: BufferLookup> Prepared<'p, 'f, L> {
+    /// Validates every layer as the planner does, classifies it and builds
+    /// the stacking order, the `must` run and the composition target.
+    pub(crate) fn new(
+        frame: &'p Frame<'f>,
+        caps: &'p Capabilities,
+        buffers: &'p L,
+        options: &'p AdviseOptions,
+    ) -> Result<Self, AdviceError> {
+        let output_index = caps
+            .output_index(frame.output)
+            .ok_or(AdviceError::UnknownOutput(frame.output))?;
+        let output_size = caps.outputs[output_index].size;
+        let count = frame.layers.len();
+        if count > MAX_LAYERS {
+            return Err(AdviceError::TooManyLayers { count });
+        }
+
+        // Validate every layer as the planner does, and classify it.
+        let mut visibility = [Visibility::Hidden; MAX_LAYERS];
+        let mut fixed = [None; MAX_LAYERS];
+        for (index, layer) in frame.layers.iter().enumerate() {
+            let info = checked_info(layer, buffers, index)?;
+            visibility[index] = match clip_to_output(layer, output_size) {
+                Ok(None) => Visibility::Hidden,
+                Err(()) => Visibility::Unclippable,
+                Ok(Some((source, destination))) => {
+                    let shown = Layer {
+                        source,
+                        destination,
+                        ..*layer
                     };
-                    plan_into(
-                        &reduced,
-                        caps,
-                        target,
-                        limits,
-                        |p: &Plan| {
-                            checks += 1;
-                            let at = p.assignments().iter().position(|a| a.layer == target_layer);
-                            accept(p, at)
-                        },
-                        &mut plan,
-                    )
+                    fixed[index] = static_blocker(&shown, &info, caps, output_index, output_size);
+                    Visibility::Shown
                 }
-                _ => plan_into(
-                    frame,
-                    caps,
-                    buffers,
+            };
+        }
+
+        // Stacking order of the layers on the output; insertion sort keeps
+        // equal z in frame order, as the planner does.
+        let mut order = [0usize; MAX_LAYERS];
+        let mut n = 0;
+        for (index, seen) in visibility[..count].iter().enumerate() {
+            if *seen != Visibility::Hidden {
+                order[n] = index;
+                n += 1;
+            }
+        }
+        for i in 1..n {
+            let mut j = i;
+            while j > 0 && frame.layers[order[j - 1]].z_order > frame.layers[order[j]].z_order {
+                order.swap(j - 1, j);
+                j -= 1;
+            }
+        }
+
+        let mut must: Option<(usize, usize)> = None;
+        for (position, &index) in order[..n].iter().enumerate() {
+            if visibility[index] == Visibility::Unclippable || fixed[index].is_some() {
+                must = Some(must.map_or((position, position), |(low, _)| (low, position)));
+            }
+        }
+
+        // The composition target stands in for a run under a buffer id no
+        // layer uses: at most MAX_LAYERS ids are taken, so one of these is
+        // free.
+        let target_id = (0..=MAX_LAYERS as u32)
+            .map(|k| BufferId(u32::MAX - k))
+            .find(|id| frame.layers.iter().all(|l| l.buffer != *id))
+            .unwrap_or(BufferId(u32::MAX));
+        let target = options.compose.map(|t| WithTarget {
+            buffers,
+            id: target_id,
+            info: BufferInfo {
+                size: output_size,
+                format: t.format,
+                modifier: t.modifier,
+            },
+        });
+
+        Ok(Self {
+            frame,
+            caps,
+            buffers,
+            options,
+            output_size,
+            visibility,
+            fixed,
+            order,
+            n,
+            must,
+            target_id,
+            target,
+        })
+    }
+
+    /// Number of layers on the output.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn len(&self) -> usize {
+        self.n
+    }
+
+    /// Frame indices of the layers on the output, in stacking order: the
+    /// positions of a run index this slice.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn order(&self) -> &[usize] {
+        &self.order[..self.n]
+    }
+
+    /// The positions every run has to cover, if any.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn must(&self) -> Option<(usize, usize)> {
+        self.must
+    }
+
+    /// `true` if `options.compose` allows composition.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn can_compose(&self) -> bool {
+        self.target.is_some()
+    }
+
+    /// `true` if `run` is a candidate at all: it covers the `must` run.
+    pub(crate) fn covers(&self, run: Option<(usize, usize)>) -> bool {
+        match (self.must, run) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some((m_low, m_high)), Some((r_low, r_high))) => r_low <= m_low && m_high <= r_high,
+        }
+    }
+
+    /// Plans one candidate into `plan`: `run` is `(low, high)` in stacking
+    /// positions, inclusive, composed into the target; `None` (or no
+    /// composition target) is the frame as it is. `check` is offered every
+    /// legal plan, with the index of the target's assignment.
+    pub(crate) fn evaluate(
+        &self,
+        run: Option<(usize, usize)>,
+        limits: SearchLimits,
+        plan: &mut Plan,
+        mut check: impl FnMut(&Plan, Option<usize>) -> Verdict,
+    ) -> Result<(), PlanError> {
+        let frame = self.frame;
+        match (run, &self.target) {
+            (Some((r_low, r_high)), Some(target)) => {
+                let count = frame.layers.len();
+                let output_size = self.output_size;
+                let mut layers =
+                    [Layer::new(BufferId(0), Rect::new(0, 0, 0, 0), Rect::new(0, 0, 0, 0), 0);
+                        MAX_LAYERS];
+                let target_layer = self.order[r_low];
+                layers[..count].copy_from_slice(frame.layers);
+                for &index in &self.order[r_low..=r_high] {
+                    layers[index] = if index == target_layer {
+                        Layer {
+                            blend: self.options.compose.map_or(BlendMode::Opaque, |t| t.blend),
+                            ..Layer::new(
+                                self.target_id,
+                                Rect::new(0, 0, output_size.width, output_size.height),
+                                Rect::new(0, 0, output_size.width, output_size.height),
+                                frame.layers[index].z_order,
+                            )
+                        }
+                    } else {
+                        hide(&frame.layers[index])
+                    };
+                }
+                let reduced = Frame {
+                    output: frame.output,
+                    layers: &layers[..count],
+                };
+                plan_into(
+                    &reduced,
+                    self.caps,
+                    target,
                     limits,
                     |p: &Plan| {
-                        checks += 1;
-                        accept(p, None)
+                        let at = p.assignments().iter().position(|a| a.layer == target_layer);
+                        check(p, at)
                     },
-                    &mut plan,
-                ),
-            };
-            match result {
-                Ok(()) => {
-                    found = Some(run);
+                    plan,
+                )
+            }
+            _ => plan_into(
+                frame,
+                self.caps,
+                self.buffers,
+                limits,
+                |p: &Plan| check(p, None),
+                plan,
+            ),
+        }
+    }
+
+    /// Tries one candidate with the search's bookkeeping: the candidate
+    /// budget, the check counter and its limit, the hooks, and what the
+    /// failure says about the layers. The caller has checked
+    /// [`Self::covers`].
+    pub(crate) fn try_candidate(
+        &self,
+        state: &mut SearchState,
+        run: Option<(usize, usize)>,
+        plan: &mut Plan,
+        accept: &mut impl FnMut(&Plan, Option<usize>) -> Verdict,
+        hooks: &mut impl CandidateHooks,
+    ) -> Result<Step, AdviceError> {
+        let options = self.options;
+        if state.candidates >= options.max_candidates.min(MAX_CANDIDATES) {
+            state.out_of_budget = true;
+            return Ok(Step::Stop);
+        }
+        state.candidates += 1;
+
+        let limits = SearchLimits {
+            steps: options.limits.steps,
+            backend_checks: options.limits.backend_checks.saturating_sub(state.checks),
+        };
+        let checks = &mut state.checks;
+        let result = self.evaluate(run, limits, plan, |p, at| {
+            if hooks.skip(run, p, at) {
+                return Verdict::TryNext;
+            }
+            *checks += 1;
+            let verdict = accept(p, at);
+            if verdict == Verdict::TryNext {
+                hooks.refused(run, p, at);
+            }
+            verdict
+        });
+        let whole = run.map_or(0, |(low, high)| high - low + 1) == self.n;
+        match result {
+            Ok(()) => {
+                state.found = Some(run);
+                return Ok(Step::Stop);
+            }
+            Err(PlanError::NoPlane { reasons, .. }) => {
+                if whole {
+                    state.target_reasons = reasons;
+                }
+            }
+            Err(PlanError::BackendRejected { .. }) => {
+                for (position, &index) in self.order[..self.n].iter().enumerate() {
+                    if run.is_none_or(|(r_low, r_high)| position < r_low || position > r_high) {
+                        state.refused |= 1 << index;
+                    }
+                }
+                if whole {
+                    state.target_reasons = RejectReasons::NONE;
+                }
+            }
+            Err(PlanError::LimitExceeded) => {
+                state.cut = true;
+                if state.checks >= options.limits.backend_checks {
+                    state.out_of_budget = true;
+                    return Ok(Step::Stop);
+                }
+            }
+            Err(PlanError::Aborted) => return Err(AdviceError::Aborted),
+            // The layers were validated in `new` and every run covers the
+            // unclippable ones; nothing else can come back.
+            Err(_) => {}
+        }
+        Ok(Step::Next)
+    }
+
+    /// The stateless order: the frame as it is, then every contiguous run
+    /// that covers `must` by increasing length, lower runs first, until one
+    /// is accepted or the budget runs out. The accepted plan is in `plan`.
+    pub(crate) fn search(
+        &self,
+        plan: &mut Plan,
+        accept: &mut impl FnMut(&Plan, Option<usize>) -> Verdict,
+        hooks: &mut impl CandidateHooks,
+    ) -> Result<SearchState, AdviceError> {
+        let mut state = SearchState::new();
+        let n = self.n;
+        let longest = if self.target.is_some() { n } else { 0 };
+        'search: for length in 0..=longest {
+            let starts = if length == 0 { 1 } else { n - length + 1 };
+            for low in 0..starts {
+                let run = (length > 0).then(|| (low, low + length - 1));
+                if !self.covers(run) {
+                    continue;
+                }
+                if self.try_candidate(&mut state, run, plan, accept, hooks)? == Step::Stop {
                     break 'search;
                 }
-                Err(PlanError::NoPlane { reasons, .. }) => {
-                    if length == n {
-                        target_reasons = reasons;
-                    }
-                }
-                Err(PlanError::BackendRejected { .. }) => {
-                    for (position, &index) in order[..n].iter().enumerate() {
-                        if run.is_none_or(|(r_low, r_high)| position < r_low || position > r_high) {
-                            refused |= 1 << index;
-                        }
-                    }
-                    if length == n {
-                        target_reasons = RejectReasons::NONE;
-                    }
-                }
-                Err(PlanError::LimitExceeded) => {
-                    cut = true;
-                    if checks >= options.limits.backend_checks {
-                        out_of_budget = true;
-                        break 'search;
-                    }
-                }
-                Err(PlanError::Aborted) => return Err(AdviceError::Aborted),
-                // The layers were validated above and every run covers the
-                // unclippable ones; nothing else can come back.
-                Err(_) => {}
             }
         }
+        Ok(state)
     }
 
-    let run = match found {
-        Some(run) => run,
-        None if cut || out_of_budget => return Err(AdviceError::LimitExceeded),
-        None if target.is_some() => {
-            return Err(AdviceError::NoComposePlane {
-                reasons: target_reasons,
-            })
+    /// Builds the advice from a finished search; `plan` is the accepted
+    /// candidate's plan when `state.found` is set.
+    pub(crate) fn build(&self, state: &SearchState, plan: &Plan) -> Result<Advice, AdviceError> {
+        let n = self.n;
+        let order = &self.order;
+        let cut = state.cut;
+        let run = match state.found {
+            Some(run) => run,
+            None if cut || state.out_of_budget => return Err(AdviceError::LimitExceeded),
+            None if self.target.is_some() => {
+                return Err(AdviceError::NoComposePlane {
+                    reasons: state.target_reasons,
+                })
+            }
+            // No composition allowed and the frame as it is failed: every
+            // layer on the output is off planes.
+            None => Some((0, n.max(1) - 1)),
+        };
+
+        let mut advice = Advice {
+            output: self.frame.output,
+            layers: FixedVec::empty_filled(LayerAdvice::default()),
+            compose: None,
+            compose_run: None,
+            candidates: state.candidates,
+            backend_checks: state.checks,
+        };
+        let in_run =
+            |position: usize| run.is_some_and(|(low, high)| low <= position && position <= high);
+        let mut position_of = [usize::MAX; MAX_LAYERS];
+        for (position, &index) in order[..n].iter().enumerate() {
+            position_of[index] = position;
         }
-        // No composition allowed and the frame as it is failed: every layer
-        // on the output is off planes.
-        None => Some((0, n.max(1) - 1)),
-    };
-
-    let mut advice = Advice {
-        output: frame.output,
-        layers: FixedVec::empty_filled(LayerAdvice::default()),
-        compose: None,
-        compose_run: None,
-        candidates,
-        backend_checks: checks,
-    };
-    let in_run =
-        |position: usize| run.is_some_and(|(low, high)| low <= position && position <= high);
-    let mut position_of = [usize::MAX; MAX_LAYERS];
-    for (position, &index) in order[..n].iter().enumerate() {
-        position_of[index] = position;
-    }
-    for index in 0..count {
-        let position = position_of[index];
-        let entry = if visibility[index] == Visibility::Hidden {
-            LayerAdvice::default()
-        } else if in_run(position) {
-            let (blocker, reasons) = if visibility[index] == Visibility::Unclippable {
-                (Blocker::Clip, RejectReasons::NONE)
-            } else if let Some(reasons) = fixed[index] {
-                (Blocker::Static, reasons)
-            } else if cut {
-                (Blocker::Budget, RejectReasons::NONE)
-            } else if refused & (1 << index) != 0 {
-                (Blocker::Backend, RejectReasons::NONE)
+        let count = self.frame.layers.len();
+        for (index, &position) in position_of[..count].iter().enumerate() {
+            let entry = if self.visibility[index] == Visibility::Hidden {
+                LayerAdvice::default()
+            } else if in_run(position) {
+                let (blocker, reasons) = if self.visibility[index] == Visibility::Unclippable {
+                    (Blocker::Clip, RejectReasons::NONE)
+                } else if let Some(reasons) = self.fixed[index] {
+                    (Blocker::Static, reasons)
+                } else if cut {
+                    (Blocker::Budget, RejectReasons::NONE)
+                } else if state.refused & (1 << index) != 0 {
+                    (Blocker::Backend, RejectReasons::NONE)
+                } else {
+                    (Blocker::Combination, RejectReasons::NONE)
+                };
+                LayerAdvice {
+                    placement: Placement::Compose,
+                    blocker,
+                    reasons,
+                }
             } else {
-                (Blocker::Combination, RejectReasons::NONE)
+                LayerAdvice {
+                    placement: plan
+                        .assignments()
+                        .iter()
+                        .find(|a| a.layer == index)
+                        .map_or(Placement::Hidden, |a| Placement::Plane(*a)),
+                    ..LayerAdvice::default()
+                }
             };
-            LayerAdvice {
-                placement: Placement::Compose,
-                blocker,
-                reasons,
-            }
-        } else {
-            LayerAdvice {
-                placement: plan
+            // Cannot fail: at most `count <= MAX_LAYERS` entries are pushed.
+            let _ = advice.layers.push(entry);
+        }
+        if state.found.is_some() && self.target.is_some() {
+            if let Some((low, high)) = run {
+                advice.compose = plan
                     .assignments()
                     .iter()
-                    .find(|a| a.layer == index)
-                    .map_or(Placement::Hidden, |a| Placement::Plane(*a)),
-                ..LayerAdvice::default()
+                    .find(|a| a.layer == order[low])
+                    .map(|a| Assignment {
+                        layer: COMPOSE_LAYER,
+                        ..*a
+                    });
+                advice.compose_run = Some((low as u8, high as u8));
             }
-        };
-        // Cannot fail: at most `count <= MAX_LAYERS` entries are pushed.
-        let _ = advice.layers.push(entry);
-    }
-    if found.is_some() && target.is_some() {
-        if let Some((low, high)) = run {
-            advice.compose = plan
-                .assignments()
-                .iter()
-                .find(|a| a.layer == order[low])
-                .map(|a| Assignment {
-                    layer: COMPOSE_LAYER,
-                    ..*a
-                });
-            advice.compose_run = Some((low as u8, high as u8));
         }
+        Ok(advice)
     }
-    Ok(advice)
+}
+
+impl Advice {
+    /// The composed run as stored: `(low, high)` stacking positions.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn compose_run_raw(&self) -> Option<(u8, u8)> {
+        self.compose_run
+    }
+
+    /// Sets the counters, for a caller that ran more than one search.
+    #[allow(dead_code)] // for advise_stateful
+    pub(crate) fn set_counters(&mut self, candidates: u32, backend_checks: u32) {
+        self.candidates = candidates;
+        self.backend_checks = backend_checks;
+    }
 }
 
 /// Per-plane static reasons of one layer, without a search: `out[i]` is
