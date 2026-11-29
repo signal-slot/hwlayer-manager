@@ -1,10 +1,17 @@
 # dma_fence deadline hints and the readiness token's timeout policy
 
-Status: **partial.** Pinned tag: Linux v6.6. Four of the five planned files were read, each
-fetched whole from `raw.githubusercontent.com` at tag v6.6: `drivers/dma-buf/dma-fence.c`
-(1024 lines), `include/uapi/linux/sync_file.h` (91 lines), `drivers/gpu/drm/drm_atomic_helper.c`
-and `drivers/gpu/drm/drm_vblank.c`. `drivers/dma-buf/sync_file.c` was not read: the fetch
-returned HTTP 429 on every retry. No hardware and no measured claim is made.
+Status: **read from source.** Pinned tag: Linux v6.6. Five files were fetched whole from
+`git.kernel.org` (plain endpoint, `?h=v6.6`): `drivers/dma-buf/dma-fence.c` (1024 lines),
+`include/linux/dma-fence.h` (669), `drivers/gpu/drm/drm_atomic_helper.c` (3761),
+`drivers/dma-buf/sync_file.c` (372) and `include/uapi/linux/sync_file.h` (91). The
+`drm_vblank.c` claims below come from an earlier read and were not re-fetched. No hardware and
+no measured claim is made.
+
+**Answer at v6.6:** `dma_fence_set_deadline` **exists** (read from source, v6.6,
+drivers/dma-buf/dma-fence.c:968-973, declared in include/linux/dma-fence.h:625).
+`SYNC_IOC_SET_DEADLINE` **does not exist** (read from source, v6.6,
+include/uapi/linux/sync_file.h:88-89 defines only `SYNC_IOC_MERGE` and `SYNC_IOC_FILE_INFO`;
+drivers/dma-buf/sync_file.c:350-361 handles only those two).
 
 ## What was to be answered
 
@@ -28,6 +35,9 @@ returned HTTP 429 on every retry. No hardware and no measured claim is made.
 - read from source (v6.6, drivers/dma-buf/dma-fence.c:950-953): the hint is "just that, a
   hint". The driver that created the fence may raise frequency, change scheduling, "or doing
   nothing at all".
+- read from source (v6.6, include/linux/dma-fence.h:262-279): the `set_deadline` op is
+  documented as optional ("This callback is optional"); with several deadlines the callee is
+  expected to track the soonest, and a deadline before the current time means "immediate".
 - read from source (v6.6, drivers/dma-buf/dma-fence.c:968-972): `dma_fence_set_deadline()`
   calls `fence->ops->set_deadline` only if the op is set and the fence is not yet signaled.
   A fence whose producer has no such op ignores the hint.
@@ -53,8 +63,15 @@ returned HTTP 429 on every retry. No hardware and no measured claim is made.
   is unknown (:1009) or when the last vblank timestamp cannot be had (:1012). It otherwise adds
   the vblank-start offset to the last vblank timestamp. So the deadline is a computed estimate
   and is absent when any of these fail.
-- inferred: a driver that does not call `drm_atomic_helper_wait_for_fences()` (own commit tail)
-  does not get this hint from this helper. Which drivers do was not checked.
+- read from source (v6.6, drivers/gpu/drm/drm_atomic_helper.c:1536-1571, :1602): the only
+  caller of `set_fence_deadline()` in this file is `drm_atomic_helper_wait_for_fences()`, so a
+  driver that never reaches that function does not get this hint from this helper.
+- read from source (v6.6, drivers/gpu/drm/drm_atomic_helper.c:1816, :2031):
+  `drm_atomic_helper_wait_for_fences()` is called from the helper's `commit_tail()` (:1816) and
+  from `drm_atomic_helper_commit()` for blocking commits (:2031, `pre_swap` true). A driver
+  with its own `atomic_commit` or commit tail that uses neither may skip it.
+- inferred (not confirmed in v6.6): which drivers use these helpers. Only the five named files
+  were fetched, so no driver source was read.
 
 ## sync_file uapi
 
@@ -62,20 +79,26 @@ returned HTTP 429 on every retry. No hardware and no measured claim is made.
   `SYNC_IOC_MERGE` and `SYNC_IOC_FILE_INFO` (`grep` for "deadline" in the file finds nothing).
   There is no `SYNC_IOC_SET_DEADLINE` at v6.6, so the task statement's userspace deadline ioctl
   is not in this tag's uapi header. Whether a later tag adds it was not checked.
-- Not read: `drivers/dma-buf/sync_file.c`, so what a sync_file does with the fences inside is not
-  claimed here.
+- read from source (v6.6, drivers/dma-buf/sync_file.c:350-361): `sync_file_ioctl()` switches
+  only on `SYNC_IOC_MERGE` and `SYNC_IOC_FILE_INFO`; a search for "deadline" in `sync_file.c`
+  and `sync_file.h` finds nothing. So a sync_file fd at v6.6 has no way to set a deadline on
+  its fence from userspace.
+- inferred (not confirmed in v6.6): whether a later tag adds a deadline ioctl. Only v6.6 was
+  read.
 
 ## Implication for the timeout policy
 
-- inferred (from dma-fence.c:950-953, :968-972 and drm_atomic_helper.c:1615): a deadline hint
-  does not make a fence signal and does not bound how long it stays pending. The hint may be
-  ignored, and the helper's own wait has no timeout, so the token's own timeout stays necessary.
-- inferred: the token's timeout should not be derived from the kernel deadline. The engine owns
-  "give up and drop" (an observable drop per §3.1); the kernel deadline only helps a
-  producer finish early.
-- inferred: if the DRM glue hands the in-fence to the kernel with IN_FENCE_FD in an atomic
+- Design reading of dma-fence.c:950-953, :968-972, dma-fence.h:262-279 and
+  drm_atomic_helper.c:1615 (those lines are read from source; the conclusion is the note's
+  own): a deadline hint does not make a fence signal and does not bound how long it stays
+  pending. The hint may be ignored, and the helper's own wait has no timeout, so the token's
+  own timeout stays necessary.
+- Design reading, same lines: the token's timeout should not be derived from the kernel
+  deadline. The engine owns "give up and drop" (an observable drop per §3.1); the kernel
+  deadline only helps a producer finish early.
+- Design reading (drm_atomic_helper.c:1602, :1816, :2031; sync_file.c:350-361): if the DRM glue hands the in-fence to the kernel with IN_FENCE_FD in an atomic
   commit on a driver that uses the helper, the kernel sets the hint itself and the engine need
-  not. An engine that waits on the fence itself before commit gives the producer no hint, and
+  not (which drivers use it is inferred, not confirmed in v6.6). An engine that waits on the fence itself before commit gives the producer no hint, and
   at v6.6 userspace has no sync_file ioctl to add one (see above).
 
 ## What `timeout-policy.md` could cite
@@ -83,10 +106,10 @@ returned HTTP 429 on every retry. No hardware and no measured claim is made.
 From this file as source evidence: the `read from source (v6.6, ...)` claims above, in
 particular that a hint may be ignored (dma-fence.c:950-953, :968-972), that the helper sets it
 only for single-CRTC non-modeset updates (drm_atomic_helper.c:1532-1571), that its wait has no
-timeout (:1615), and that v6.6's sync_file.h has no deadline ioctl. The "inferred" claims are
-design input only.
+timeout (:1615), and that v6.6's sync_file.h has no deadline ioctl. The one claim left
+unconfirmed (which drivers use the helper) is design input only.
 
 ## Not read
 
-`drivers/dma-buf/sync_file.c` (HTTP 429), and `include/linux/dma-fence.h` (where the
-`set_deadline` op is documented; not on the file list).
+No driver source (the `set_deadline` implementations in GPU drivers) and no tag after v6.6.
+`drivers/gpu/drm/drm_vblank.c` was not re-fetched in this pass.
