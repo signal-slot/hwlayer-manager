@@ -90,27 +90,27 @@ The path: an A53 produces the application frame (RGB565); the R5F owns the safet
 
 ## B. i.MX95, Cortex-M7 path
 
-The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 holds the display today. No M7 image has been run (read from source: docs/wp4-difference-matrix.md, "Matrix", rows "Core that owns the display" and "Zephyr support"). The notes below are design notes for the M2 app (read from source: docs/imx95-m7-fb-memory.md, intro).
+The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 holds the display in the dated snapshot that the matrix records. No M7 image has been run (read from source: docs/wp4-difference-matrix.md, "Matrix", rows "Core that owns the display" and "Zephyr support"). The notes below are design notes for the M2 app (read from source: docs/imx95-m7-fb-memory.md, intro).
 
 ### B.1 Memory protection
 
 - Zephyr selects the M7 MPU (`ARM_MPU`) and D- and I-cache for this SoC. The SoC provides no MPU region table (read from source: docs/imx95-m7-fb-memory.md, section 4, rows "Cache support" and "MPU region set").
 - The generic MPU code programs the chosen `zephyr,sram` region (and flash with XIP). Its attribute is Normal, write-back, write/read allocate, non-shareable (read from source: docs/imx95-m7-fb-memory.md, section 4, rows "MPU region set" and "SRAM attribute").
 - On v7-M the region size rounds up to a power of two, so the 42 MiB DDR window of the `m7/ddr` board becomes a 64 MiB cacheable region at `0x80000000` (read from source: docs/imx95-m7-fb-memory.md, section 4, row "Region size on v7-M"; the 64 MiB figure is inferred there).
-- That region is larger than the window the board believes it owns (read from source: docs/imx95-m7-fb-memory.md, section 7).
-- The M7 MPU is a local protection of the M7's own accesses. It does not decide system-level ownership (read from source: docs/imx95-m7-fb-memory.md, section 7).
+- That region is larger than the window the board believes it owns (inferred; docs/imx95-m7-fb-memory.md, section 7 lists it among its inferred consequences).
+- The M7 MPU is a local protection of the M7's own accesses. It does not decide system-level ownership (inferred; docs/imx95-m7-fb-memory.md, section 7 lists it among its inferred consequences).
 - The system-level owner is the System Manager on the M33, which assigns resources per logical machine from a static config compiled into its firmware (read from source: docs/wp4-difference-matrix.md, "Matrix", row "Firmware / resource manager").
 - In NXP's EVK config, the M7 logical machine is granted M7MIX data windows and DDR execute access `0x080000000-0x089FFFFFF` (160 MiB), and the display resources belong to the Linux logical machine (read from source: docs/imx95-m7-memory-map.md, section 1.2; docs/wp4-difference-matrix.md, "Matrix", row "Core that owns the display").
 - The Verdin's own System Manager config was not read, so what the M7 may touch on this board is open (read from source: docs/imx95-m7-memory-map.md, section 3 and section 6).
 - In the Verdin kernel device tree, `m7_reserved` is a 16 MiB `no-map` carveout at `0x80000000`. Vring and shared-buffer carveouts sit from `0x88000000`, and the `rsc_table` at `0x88220000` is 4 KiB in the source (read from source: docs/imx95-m7-memory-map.md, section 2 table).
-- `no-map` means Linux neither maps nor allocates the region. It is a convention in the Linux device tree and does not stop the M7 or the DPU (read from source: docs/imx95-m7-memory-map.md, section 2 "Further facts"; the second clause is inferred from section 7 of docs/imx95-m7-fb-memory.md).
-- The rest of `0x80000000-0x8FFFFFFF` is not carved out and lies in Linux's CMA allocation range. That includes the 26 MiB of the Zephyr `m7/ddr` window beyond `m7_reserved` (read from source: docs/imx95-m7-memory-map.md, section 2 "Further facts" and the "Reading" paragraph).
-- A Zephyr image or framebuffer placed there can corrupt Linux or be corrupted by it (read from source: docs/imx95-m7-fb-memory.md, section 7, tagged inferred there).
-- A framebuffer therefore has to sit inside a `no-map` carveout that Linux does not allocate (read from source: docs/imx95-m7-fb-memory.md, section 7; docs/imx95-m7-memory-map.md, section 5, both tagged inferred there).
-- The recommended placement is the 16 MiB `m7_reserved` region, two ARGB8888 frames of 1280x800 (7.813 MiB), with the M7 image in TCM (read from source: docs/imx95-m7-memory-map.md, section 5, tagged inferred there).
-- The board's running device tree can differ from the kernel source. An earlier snapshot reports a 1 MiB `rsc-table` where the source has 4 KiB (read from source: docs/imx95-m7-memory-map.md, section 2 "Further facts").
+- `no-map` means Linux neither maps nor allocates the region. It is a convention in the Linux device tree and does not stop the M7 or the DPU (inferred; docs/imx95-m7-memory-map.md, section 2 "Further facts" reads `no-map` and `alloc-ranges` from source and infers the consequence, and the second clause rests on section 7 of docs/imx95-m7-fb-memory.md).
+- The rest of `0x80000000-0x8FFFFFFF` is not carved out and lies in Linux's CMA allocation range. That includes the 26 MiB of the Zephyr `m7/ddr` window beyond `m7_reserved` (read from source: docs/imx95-m7-memory-map.md, section 2 "Further facts" for the node list; the 26 MiB figure is inferred there, in the "Reading" paragraph).
+- A Zephyr image or framebuffer placed there can corrupt Linux or be corrupted by it (inferred; docs/imx95-m7-fb-memory.md, section 7, tagged inferred there).
+- A framebuffer therefore has to sit inside a `no-map` carveout that Linux does not allocate (inferred; docs/imx95-m7-fb-memory.md, section 7 and docs/imx95-m7-memory-map.md, section 5, both tagged inferred there).
+- The recommended placement is the 16 MiB `m7_reserved` region, two ARGB8888 frames of 1280x800 (7.813 MiB), with the M7 image in TCM (inferred; docs/imx95-m7-memory-map.md, section 5, tagged inferred there).
+- Linux's running device tree can differ from the kernel source. docs/imx95-m7-memory-map.md records a 4 KiB `rsc-table` in the 7.8.0 kernel source and in the 2026-11-27 snapshot, so no mismatch is known for it. An earlier 1 MiB figure for it in docs/imx95-m7-fb-memory.md is not supported by either (read from source: docs/imx95-m7-memory-map.md, section 2 "Further facts").
 - The M7 and Linux ownership of the display, and the System Manager rights of the M7 over the DPU, clocks and memory, are open (read from source: docs/imx95-m7-fb-memory.md, section 9).
-- The optional catch-all no-access MPU region (`ARM_MPU_CM7_UNMAPPED_REGION`) should be set only after the buffer and DPU registers are mapped (read from source: docs/imx95-m7-fb-memory.md, section 8, item 8).
+- The optional catch-all no-access MPU region (`ARM_MPU_CM7_UNMAPPED_REGION`) should be set only after the buffer and DPU registers are mapped (inferred; docs/imx95-m7-fb-memory.md, section 8, item 8, listed among that doc's inferred recommendations; the option itself is read from source in `arch/arm/core/mpu/Kconfig` per that item).
 
 ### B.2 Cache clean and invalidate
 
@@ -118,30 +118,30 @@ The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 hol
 - The cache line size defaults to 32 bytes, since the M7 node gives none (read from source: docs/imx95-m7-fb-memory.md, section 4, row "Line size").
 - Range operations map to the CMSIS clean, invalidate and clean-invalidate by address. `arch_dcache_invd_all` returns `-ENOTSUP` (read from source: docs/imx95-m7-fb-memory.md, section 4, row "Cache backend").
 - The stock DPU driver performs no cache maintenance. Nothing in the driver or the board files cleans the buffer (read from source: docs/imx95-m7-fb-memory.md, section 4, row "Stock DPU driver").
-- With the stock driver on the write-back region, the DPU can fetch stale DDR contents unless the caller flushes the buffer first (read from source: docs/imx95-m7-fb-memory.md, section 4, after the table).
-- The engine's order is: finish write, clean the buffer's lines, barrier, write the DPU address register, wait for the shadow-load event, then release (read from source: docs/imx95-m7-fb-memory.md, sections 2 and 6, tagged inferred there).
-- After the clean, the CPU must not write the buffer until it is released (read from source: docs/imx95-m7-fb-memory.md, section 6, item 1, tagged inferred there).
-- No invalidate is needed for a buffer the CPU writes and the DPU only reads. An invalidate is needed only if a device writes the buffer (read from source: docs/imx95-m7-fb-memory.md, section 6, item 3, tagged inferred there).
-- A clean of a neighbour's partial line is harmless, since clean never discards data. An invalidate of a non-line-aligned range would be unsafe (read from source: docs/imx95-m7-fb-memory.md, section 5, row "Risk").
-- The first bring-up option is a non-cacheable region by device tree (`zephyr,memory-attr` with `ATTR_MPU_RAM_NOCACHE`), which removes cache maintenance as a variable (read from source: docs/imx95-m7-fb-memory.md, section 8, item 3, tagged inferred there).
-- The later option is cacheable buffers with an explicit range flush before every commit (read from source: docs/imx95-m7-fb-memory.md, section 8, item 4, tagged inferred there).
+- With the stock driver on the write-back region, the DPU can fetch stale DDR contents unless the caller flushes the buffer first (inferred; docs/imx95-m7-fb-memory.md, section 4, after the table, draws it from the driver source and says whether it works on hardware is not known).
+- The engine's order is: finish write, clean the buffer's lines, barrier, write the DPU address register, wait for the shadow-load event, then release (inferred; docs/imx95-m7-fb-memory.md, sections 2 and 6, tagged inferred there).
+- After the clean, the CPU must not write the buffer until it is released (inferred; docs/imx95-m7-fb-memory.md, section 6, item 1, tagged inferred there).
+- No invalidate is needed for a buffer the CPU writes and the DPU only reads. An invalidate is needed only if a device writes the buffer (inferred; docs/imx95-m7-fb-memory.md, section 6, item 3, tagged inferred there).
+- A clean of a neighbour's partial line is harmless, since clean never discards data. An invalidate of a non-line-aligned range would be unsafe (inferred; docs/imx95-m7-fb-memory.md, section 5, row "Risk", rests on Arm cache rules that doc did not re-read).
+- The first bring-up option is a non-cacheable region by device tree (`zephyr,memory-attr` with `ATTR_MPU_RAM_NOCACHE`), which removes cache maintenance as a variable (inferred; docs/imx95-m7-fb-memory.md, section 8, item 3, tagged inferred there).
+- The later option is cacheable buffers with an explicit range flush before every commit (inferred; docs/imx95-m7-fb-memory.md, section 8, item 4, tagged inferred there).
 - The cost of flush versus the non-cacheable region is not measured (not measured).
 - Whether the stock driver shows correct output with a cacheable, uncleaned buffer has not been run (not measured).
-- A dropped submission was already cleaned. The producer must clean again after rewriting its buffer (read from source: docs/imx95-m7-fb-memory.md, section 6, item 5, tagged inferred there).
+- A dropped submission was already cleaned. The producer must clean again after rewriting its buffer (inferred; docs/imx95-m7-fb-memory.md, section 6, item 5, tagged inferred there).
 
 ### B.3 DMA visibility
 
 - The DPU fetch unit takes a 64-bit base address, and the Linux driver sets a 40-bit DMA mask (read from source: docs/imx95-m7-memory-map.md, section 3).
-- The Zephyr DPU driver passes the CPU pointer as a 32-bit value with no translation, so the scanout buffer must lie below 4 GiB (read from source: docs/imx95-m7-memory-map.md, section 3; the limit is inferred there).
-- The DPU node in the Linux device tree has no `iommus`, `memory-region` or `dma-ranges`, so the DPU sees system addresses unchanged (read from source: docs/imx95-m7-memory-map.md, section 3, tagged absence and inferred there).
+- The Zephyr DPU driver passes the CPU pointer as a 32-bit value with no translation, so the scanout buffer must lie below 4 GiB (inferred; docs/imx95-m7-memory-map.md, section 3 reads the 32-bit cast from source and infers the limit).
+- The DPU node in the Linux device tree has no `iommus`, `memory-region` or `dma-ranges`, so the DPU sees system addresses unchanged (inferred; docs/imx95-m7-memory-map.md, section 3 reads the absence of those properties from source and infers the reading).
 - Whether the DPU reads through a cache-coherent path is not stated in any file read. The notes assume it does not snoop the M7's cache, and so require a clean or a non-cacheable region (inferred).
 - The stock driver's alignment rule is a 32-byte base and pitch. The driver adopts a caller's buffer only if it is 32-byte aligned, full-frame, at x=0, y=0 and with the panel's pitch. Otherwise it copies into its own static buffer (read from source: docs/imx95-m7-fb-memory.md, section 3 and section 8, item 7; docs/imx95-m7-memory-map.md, section 1.1).
-- For a 1280x800 panel the pitches are 5120 B (ARGB8888) and 2560 B (RGB565), both multiples of 32 (read from source: docs/imx95-m7-memory-map.md, section 4, tagged inferred there).
-- Only DDR holds a 1280x800 frame. TCM (256 KiB each) and OCRAM (96 KiB) are too small (read from source: docs/imx95-m7-memory-map.md, section 4, tagged inferred there).
-- The buffer must not be placed in TCM. DPU master reach of the M7 TCM and OCRAM is not found in any source read (read from source: docs/imx95-m7-fb-memory.md, section 3 and section 9).
-- The M7's local TCM address `0x20000000` is not a system address the DPU can use. The system alias is `0x20400000` (read from source: docs/imx95-m7-memory-map.md, section 3, verdict table, tagged inferred there).
-- Whether the DPU's bus transactions may read `0x80000000-0x80FFFFFF` depends on whose domain they carry in the System Manager config. In the EVK config the A55's grants do not list `0x80000000-0x87FFFFFF` (read from source: docs/imx95-m7-memory-map.md, section 3, tagged inferred there).
-- "Latched" is the DPU shadow-load event the driver reports, not the register write. Until it fires, the old buffer is still fetched (read from source: docs/imx95-m7-fb-memory.md, section 6, item 2, tagged inferred there).
+- For a 1280x800 panel the pitches are 5120 B (ARGB8888) and 2560 B (RGB565), both multiples of 32 (inferred; docs/imx95-m7-memory-map.md, section 4, tagged inferred there).
+- Only DDR holds a 1280x800 frame. TCM (256 KiB each) and OCRAM (96 KiB) are too small (inferred; docs/imx95-m7-memory-map.md, section 4, tagged inferred there).
+- The buffer must not be placed in TCM. DPU master reach of the M7 TCM and OCRAM is not found in any source read (inferred; docs/imx95-m7-fb-memory.md, section 3 and section 9 record the reach as "not found" and state the TCM rule as a consequence).
+- The M7's local TCM address `0x20000000` is not a system address the DPU can use. The system alias is `0x20400000` (inferred; docs/imx95-m7-memory-map.md, section 3, verdict table, tagged inferred there).
+- Whether the DPU's bus transactions may read `0x80000000-0x80FFFFFF` depends on whose domain they carry in the System Manager config. In the EVK config the A55's grants do not list `0x80000000-0x87FFFFFF` (inferred; docs/imx95-m7-memory-map.md, section 3, tagged inferred there).
+- "Latched" is the DPU shadow-load event the driver reports, not the register write. Until it fires, the old buffer is still fetched (inferred; docs/imx95-m7-fb-memory.md, section 6, item 2, tagged inferred there).
 - The stock driver gives one semaphore for any shadow-load flag, and it keeps no frame counter or timestamp. This is enough for one plane (read from source: docs/wp4-difference-matrix.md, "Matrix", row "vblank / latch reporting"; docs/imx95-m7-fb-memory.md, section 6, item 6).
 - The driver's interrupt handler uses a hard-coded DPU register base, not the devicetree address (read from source: docs/imx95-m7-memory-map.md, section 1.1).
 - Which interrupt-steering lines reach the M7 on this board is not recorded (read from source: docs/wp4-difference-matrix.md, "Matrix", row "vblank / latch reporting").
@@ -150,14 +150,15 @@ The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 hol
 
 - The engine's buffers on this path are in DDR, shared with Linux as neighbour of a CMA pool and with any producer that writes into the carveout (inferred).
 - A producer on another core or domain (an A55 process, or another M7 task) that writes into a buffer in the carveout can change pixels the DPU scans. Nothing in the sources read stops that (inferred).
-- The M7 MPU stops the M7's own stray writes only. It does not stop an A55 write or a DPU access (read from source: docs/imx95-m7-fb-memory.md, section 7, for the local-scope statement; the A55 and DPU part is inferred).
+- The M7 MPU stops the M7's own stray writes only. It does not stop an A55 write or a DPU access (inferred; docs/imx95-m7-fb-memory.md, section 7 gives the local-scope statement among its inferred consequences, and the A55 and DPU part is not stated there).
 - Whether the System Manager restricts what the A55 can write in `m7_reserved` is not read. The EVK config grants the M7 DDR execute access in a window that contains it (read from source: docs/imx95-m7-memory-map.md, section 1.2 and section 3).
-- Linux's own DPU driver also uses DDR for scanout. The two must never use the same display at once (read from source: docs/imx95-m7-fb-memory.md, section 7).
-- The rpmsg vring, shared-buffer and resource-table carveouts are the Linux-defined channel with the M7. They are `no-map` regions, and which side can corrupt which is not documented in the files read (read from source: docs/imx95-m7-memory-map.md, section 2 table; the trust question is not measured).
-- The stock Zephyr driver passes a raw CPU pointer to the fetch unit and does no checks on it (read from source: docs/imx95-m7-memory-map.md, section 1.1).
+- Linux's own DPU driver also uses DDR for scanout. The two must never use the same display at once (inferred; docs/imx95-m7-fb-memory.md, section 7, listed among its inferred consequences).
+- The rpmsg vring, shared-buffer and resource-table carveouts are the Linux-defined channel with the M7. They are `no-map` regions (read from source: docs/imx95-m7-memory-map.md, section 2 table).
+- Which side can corrupt which of those carveouts is not documented in the files read (not measured).
+- The stock Zephyr driver passes a raw CPU pointer to the fetch unit and does not check that the address is reachable by the DPU (read from source: docs/imx95-m7-memory-map.md, section 1.1; docs/wp4-difference-matrix.md, MCU-core table, row "Scanout memory for the MCU image").
 - The engine can check size, format and registration of a buffer id. It cannot check that the address is inside the carveout, that Linux has not reused it, or that no other core writes it (inferred).
 - The engine cannot check whether the producer cleaned its cache before submit. A missing clean shows up as stale pixels, not as an error (inferred).
-- A change of the carveout contract (address or size) is a change in two places: the Zephyr board device tree and the Linux device tree (read from source: docs/imx95-m7-memory-map.md, section 5, last rows of the table, tagged inferred there).
+- A change of the carveout contract (address or size) is a change in two places: the Zephyr board device tree and the Linux device tree (inferred; docs/imx95-m7-memory-map.md, section 5, last rows of the table, tagged inferred there).
 
 ## C. What the engine requests and what the SoC enforces
 
@@ -166,8 +167,8 @@ The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 hol
 | Layer priority or protected layer | a policy request in the core | nothing in the engine itself | (read from source: SoW.md, §2 and §7 safety paragraph) |
 | AM62P DSS register ownership | R5F owns the safety plane and GO | TI's shared mode, with a firewall, in the TI example; for the demo not stated | (read from source: docs/am62p-dss-sharing-source.md, "(b)"; docs/wp4-difference-matrix.md, "Matrix") |
 | AM62P framebuffer memory | `lookup` table of ids | a reserved, firewalled region in the TI example; for the demo not stated | (read from source: docs/am62p-dss-sharing-source.md, "(b)") |
-| i.MX95 M7 memory | a buffer id and a registered region | the M7 MPU for the M7's own accesses; the System Manager config for the system; the Linux `no-map` carveout for Linux | (read from source: docs/imx95-m7-fb-memory.md, section 7; docs/imx95-m7-memory-map.md, section 2) |
-| Cache clean before submit | a rule in the backend or the app | no hardware or driver does it for the M7 stock driver; for the R5F not stated | (read from source: docs/imx95-m7-fb-memory.md, section 4) |
+| i.MX95 M7 memory | a buffer id and a registered region | the M7 MPU for the M7's own accesses; the System Manager config for the system; the Linux `no-map` carveout for Linux | (inferred; docs/imx95-m7-fb-memory.md, section 7 and docs/imx95-m7-memory-map.md, section 2 give the parts, section 7 among its inferred consequences) |
+| Cache clean before submit | a rule in the backend or the app | nothing in the stock driver or board files does it for the M7; for the R5F not stated | (read from source: docs/imx95-m7-fb-memory.md, section 4, for the M7 half; docs/twoplane-backend.md, "The driver", for the R5F half) |
 
 ## Open questions / not measured
 
@@ -185,6 +186,6 @@ All items below are open. None was answered by a board run (not measured).
 10. i.MX95: the cost of a range flush against a non-cacheable region (not measured).
 11. i.MX95: whether the stock DPU driver shows stale pixels with a cacheable, uncleaned buffer (not measured).
 12. i.MX95: whether a `zephyr,memory-region` over DDR, `CONFIG_DPU_FB_NUM=0` and the linker placement build and run (not measured).
-13. i.MX95: whether the running board's device tree matches the kernel source, for example the `rsc-table` size (not measured).
+13. i.MX95: whether the running board's device tree matches the kernel source (not measured).
 14. Both: what an A55 or A53 producer can overwrite in the shared buffer, and what the engine could do about it beyond checking size, format and id (not measured).
 15. Both: the AM62P and i.MX95 fields of this note are not compared by a board run. The WP4 difference matrix says no AM62P cell is confirmed by a board and the generic constraints are not yet answerable (read from source: docs/wp4-difference-matrix.md, "What the matrix does and does not support").
