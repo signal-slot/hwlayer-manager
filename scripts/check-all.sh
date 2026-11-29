@@ -21,8 +21,9 @@
 #                 check-no-farm-ids.test.sh, check-feasibility-doc.test.sh and
 #                 m2-compare-report.test.sh, then imx95-m7-rproc.test.sh,
 #                 imx95-observe.test.sh, check-m2-acceptance.test.sh,
-#                 check-wp5-claims.test.sh and check-wp5-docs.test.sh (no
-#                 tools needed),
+#                 check-wp5-claims.test.sh, check-wp5-docs.test.sh and
+#                 imx95-m7-uart-capture.test.sh (no tools needed; the last
+#                 one reads a regular-file fixture, no serial device),
 #                 every other scripts/*.test.sh not run unconditionally, each
 #                 skipped with a message when a tool it needs is missing,
 #                 m2-pipeline.test.sh and m2scene-trace.test.sh (the last two
@@ -189,7 +190,7 @@ if [ "$lint" -eq 1 ]; then
         check-zephyr-apps: display-guard: picture-hook: \
         scenario-expect:python3 scenario-report:python3 \
         twoplane-expect:python3 check-readme-docs: \
-        check-wp5-claims: check-wp5-docs:; do
+        check-wp5-claims: check-wp5-docs: imx95-m7-uart-capture:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
