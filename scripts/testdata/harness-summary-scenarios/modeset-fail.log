@@ -1,0 +1,16 @@
+# SYNTHETIC - hand-made records in the shape tools/drm-harness prints. NOT measurements: never quote these numbers.
+# modeset FAIL: the mode switch is refused. Source lines: scenarios.rs modeset() (switch failure
+# pushed as "switch to ...: <error>" before modeset_result at 1633, verdict via Outcome::new), modeset.rs:332, record.rs verdict_line.
+# Mock shape: scripts/board-scenarios.test.sh modeset) MOCK_MS=switchfail, lines 134-136.
+harness version=0.1.0 scenario=modeset args="--connector Virtual --scenario modeset --seconds 1"
+session scenario=modeset source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=40 connector=Virtual-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+connector_modes connector=Virtual-1 current=1920x1080@60 count=2 modes=1920x1080@60,1920x1080@50
+mode_candidate index=1 mode=1920x1080@50 name=1920x1080 test_only=ok
+step label=modeset-before width=1920 height=1080 seconds=1 expect="two planes"
+commit step=modeset-before submission=1 validate_us=100 commit_us=30000 latency_us=30100
+commit step=modeset-before submission=2 validate_us=100 commit_us=200 latency_us=16700
+modeset step=switch mode=1920x1080@50 mode_name=1920x1080 commit_us=90 result="Invalid argument (os error 22)" crtc_mode=1920x1080@60
+modeset_result from=1920x1080@60 to=1920x1080@50 refused=- before_commits=2 before_latched=2 switch_us=- after_commits=0 after_latched=0 restored=-
+resources scenario=modeset wall_ms=1200 cpu_user_ms=10 cpu_sys_ms=20 cpu_pct=1.0 rss_kib=1000 peak_rss_kib=1000
+VERDICT modeset FAIL switch to 1920x1080@50: Invalid argument (os error 22)

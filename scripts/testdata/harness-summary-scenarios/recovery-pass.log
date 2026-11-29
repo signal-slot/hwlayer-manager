@@ -1,0 +1,22 @@
+# SYNTHETIC - hand-made records in the shape tools/drm-harness prints. NOT measurements: never quote these numbers.
+# recovery PASS. Source lines: scenarios.rs recovery() (hold 1841, before_loss 1860, recovery_result 2022-2060,
+# resources via print_resources 127, VERDICT text 2063), session.rs:271/:319, record.rs verdict_line.
+# loss/loss_attempt/master_back/buffers_after_loss shapes: scripts/board-scenarios.test.sh recovery) case, lines 164-199.
+harness version=0.1.0 scenario=recovery args="--source master --scenario recovery --loss master --seconds 1"
+session scenario=recovery source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=40 connector=Virtual-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+hold step=recovery-before seconds=1
+step label=recovery-before width=1920 height=1080 seconds=1 expect="blue full screen"
+commit step=recovery-before submission=1 validate_us=100 commit_us=30000 latency_us=30100
+commit step=recovery-before submission=2 validate_us=100 commit_us=200 latency_us=16700
+before_loss commits=2 latched=2 on_screen=7,8
+loss method=master crtc=40 result=ok crtc_active=false
+loss_attempt step=after-loss report=error:validate:Backend(Platform(13)) after_ms=0 backend_failures=NotMaster{operation:Check,errno:13} device_lost=false pending_latch=false events=-
+master_back other_closed=true result=ok
+buffers_after_loss states=7:Scanning,8:Scanning,9:Ready busy=-
+hold step=recovery-after seconds=1
+commit step=recovery-after submission=1 validate_us=100 commit_us=17000 latency_us=17100
+commit step=recovery-after submission=2 validate_us=100 commit_us=200 latency_us=16700
+recovery_result loss=master made=ok first=error:validate:Backend(Platform(13)) first_ms=0 reported=true second=error:commit:Backend(Rejected) still_busy=- master_back=ok relatched=2 crtc_active_end=true
+resources scenario=recovery wall_ms=2211 cpu_user_ms=0 cpu_sys_ms=140 cpu_pct=6.3 rss_kib=1060 peak_rss_kib=1080
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held; a new run latched 2 commits
