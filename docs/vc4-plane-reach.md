@@ -405,5 +405,5 @@ The earlier statement that the plan would stay the same, with cursor 686 kept an
 
 - Post-fix commits: CM4 0ba62fc, RPi4 62086e2, RPi5 e3c6f68.
 - The RPi5 pre-fix values come from the 2026-11-28 re-run; the notes of the 2026-11-27 run were lost (observed 2026-11-28).
-- Planner suggestion carried from the CM4 run: say in the VERDICT line when `--swap-z` was requested but skipped (change belongs in `twoplane.rs`).
+- The VERDICT line now says when `--swap-z` was requested but skipped (`swapz=skipped(fixed-zpos)`); the RPi5 post-fix run shows it (observed 2026-11-28).
 - Folding this file into `platform-capabilities.md` and updating X-08 / X-09 in `open-issues.md` is left to the plan's later step; this file edits neither.
