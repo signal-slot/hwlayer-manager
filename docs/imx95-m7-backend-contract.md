@@ -1,18 +1,21 @@
 # Mapping the engine's backend contract onto Zephyr for the i.MX95 M7
 
-Date of the study: 2026-11-28. No device was touched and no code was changed. Nothing here is a hardware measurement.
+Date of the study: 2026-11-28. Re-checked against the FFI header and the merged M7 apps on 2026-11-30 (repository tip `ee2ab144724f`, see Sources). No device was touched and no code was changed. Nothing here is a hardware measurement.
 
 Revision 2026-11-28 (read from source): sections 3.1, 3.2, 5, 6 and 7 were checked against `crates/composition-ffi/include/composition_engine.h`, `backends/twoplane/ce_twoplane.{h,c}`, `backends/twoplane/src/imx95.rs` and `tests/board/imx95_m7_engine/src/main.c` of this repository, and corrected where they differed. Statements that describe what the repository code does carry the file; the design question that remains is in section 7.
 
 This file says how an i.MX95 M7 Zephyr backend would implement each operation of the engine's backend contract, what the stock Zephyr display driver allows, what needs a driver extension, how errors and latch events map onto SoW §7, and how much of `backends/twoplane` carries over. It does not settle whether the M7 may own the DPU at all; that is the question of `docs/imx95-zephyr-feasibility.md` (written by another item). Everything below assumes that question is answered in favour of the M7, and does not claim it is.
 
-Tags: **read from source** (a file at a pinned revision, or this repository), **inferred** (reasoning from what was read, not checked by running anything). There is no **observed** row.
+Tags: **read from source** (a file at a pinned revision, or this repository), **inferred** (reasoning from what was read, not checked by running anything). **planned** means not implemented in this repository yet. There is no **observed** row.
+
+Citations: `H:<line>` is `crates/composition-ffi/include/composition_engine.h`, `L:<line>` is `crates/composition-ffi/src/lib.rs`, `E:<line>` is `tests/board/imx95_m7_engine/src/main.c`, `S:<line>` is `tests/board/imx95_m7_scanout/src/main.c`, all at the tip below.
 
 ## Sources
 
 | Source | Pin |
 | --- | --- |
-| This repository | `f30c09350ee0f8fcc68766b161bddc1c485bf142` (`crates/composition-core/src/{backend,engine,caps,types}.rs`, `crates/composition-ffi/include/composition_engine.h`, `backends/twoplane/ce_twoplane.{c,h}`, `docs/twoplane-backend.md`, `SoW.md` §5.1, §6, §7, WP3, M2) |
+| This repository, API facts and apps (`H`, `L`, `E`, `S`) | `ee2ab144724f` |
+| This repository, original study | `f30c09350ee0f8fcc68766b161bddc1c485bf142` (`crates/composition-core/src/{backend,engine,caps,types}.rs`, `crates/composition-ffi/include/composition_engine.h`, `backends/twoplane/ce_twoplane.{c,h}`, `docs/twoplane-backend.md`, `SoW.md` §5.1, §6, §7, WP3, M2) |
 | Zephyr | `zephyrproject-rtos/zephyr` commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`main`, committed 2026-11-27) |
 | Zephyr files at that commit | `include/zephyr/drivers/display.h`, `drivers/display/display_socionext_dpu.c`, `drivers/display/Kconfig.socionext_dpu`, `dts/bindings/display/socionext,dpu.yaml`, `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts` |
 
@@ -22,16 +25,25 @@ Limit of the Zephyr reading: the Zephyr files were read through a web fetch that
 
 ## 1. The contract to implement
 
-**Read from source.** `DisplayBackend` (`composition-core/src/backend.rs`) and, for C firmware, `ce_backend_ops` (`composition_engine.h`) have four operations:
+**Read from source.** `DisplayBackend` (`composition-core/src/backend.rs`) and, for C firmware, `ce_backend_ops` (`H:231-251`) have four operations. In C the table is four function pointers, copied by `ce_engine_init(storage, size, ops, ctx)` (`H:313`); every call receives `ctx` (`H:222-224`):
+
+| C member | Signature |
+| --- | --- |
+| `capabilities` | `void (*)(void *ctx, ce_capabilities *out)` (`H:233`) |
+| `check` | `ce_status (*)(void *ctx, const ce_frame *frame, const ce_assignment *assignments, size_t count)` (`H:235-236`) |
+| `commit` | `ce_status (*)(void *ctx, uint64_t submission, const ce_frame *frame, const ce_assignment *assignments, size_t count)` (`H:247-248`) |
+| `poll_event` | `bool (*)(void *ctx, ce_backend_event *out)` (`H:250`); the event has `submission`, `output`, `kind` (`H:216-220`); kinds `CE_BACKEND_LATCHED`, `CE_BACKEND_DEVICE_LOST`, `CE_BACKEND_CAPABILITIES_CHANGED` (`H:210-214`) |
+
+Return codes of `check` and `commit` (`H:226-229`): `CE_OK`; `CE_ERR_BACKEND_REJECTED` (`H:59`); `CE_ERR_BACKEND_BUSY` (`H:76`); `CE_ERR_DEVICE_LOST` (`H:77`); `CE_ERR_BACKEND_UNKNOWN_BUFFER` (`H:79`). Any other value is passed on as a platform error: the engine returns `CE_ERR_BACKEND_PLATFORM` (`H:78`) and `ce_error_info.platform` holds the backend's code (`H:291`; mapping at `L:517-523` and `L:749-757`). There is no `CE_ERR_REJECTED` or `CE_ERR_PLATFORM`. The operations in prose:
 
 | Operation | Contract |
 | --- | --- |
 | `capabilities(out)` | Fill outputs, planes, resource groups and `replace_pending` with what is usable now. `out` arrives cleared. |
-| `check(frame, assignments)` | Final validation of a planned frame, no display change. `REJECTED` means "this assignment does not work, try another"; any other error aborts planning. |
+| `check(frame, assignments)` | Final validation of a planned frame, no display change. `CE_ERR_BACKEND_REJECTED` means "this assignment does not work, try another" (`H:226-228`); any other error aborts planning. |
 | `commit(submission, frame, assignments)` | Program the frame. Success means accepted, not shown. A replaced, unlatched commit is never reported latched, except a latch that really happened before the takeover, which must be queued by the time `commit` returns. |
-| `poll_event()` | Next `Latched{output, submission}`, `DeviceLost` or `CapabilitiesChanged`; must not block. |
+| `poll_event()` | Next `Latched{output, submission}`, `DeviceLost` or `CapabilitiesChanged`; must not block. The engine skips unknown event kinds (`L:646-647`). |
 
-Buffers are not part of the trait: the backend has its own import path keyed by `BufferId`. The engine tracks buffer states (writable, ready, submitted, scanning) and turns backend events into `Presented`, `Dropped`, `Released`, `LatchTimeout`, `DeviceLost`, `CapabilitiesChanged`. Time is the client's: `advance_time` plus an optional latch timeout.
+Buffers are not part of the backend table: `ce_buffer_info` carries only modifier, width, height and format (`H:119-124`), no address or stride, so the backend has its own import path keyed by the buffer id (`ce_layer.buffer`, `H:127`). The engine tracks `CE_BUFFER_WRITABLE`, `READY`, `SUBMITTED`, `SCANNING` (`H:253-259`; `ce_register_buffer`, `ce_begin_write`, `ce_finish_write`, `H:316-322`) and turns backend events into `CE_EVENT_PRESENTED`, `DROPPED`, `RELEASED`, `DEVICE_LOST`, `CAPABILITIES_CHANGED`, `LATCH_TIMEOUT` (`H:261-273`), read through `ce_poll_event` (`H:339`). Frames go in through `ce_present(engine, frame, &submission, &info)` (`H:331-332`). Time is the client's: `ce_advance_time(engine, now)` plus `ce_set_latch_timeout(engine, ticks)` (`H:346-347`; 0 turns it off). The header also has the stateless `ce_advise` and `ce_explain_layer` (`H:627`, `H:640`); they are not part of what a backend implements.
 
 ## 2. What the stock Zephyr display API and DPU driver give
 
@@ -61,7 +73,7 @@ Consequence for this contract (**inferred**): the stock driver is a one-plane, b
 | Modifier | Linear only. | none |
 | Blend, alpha, transform, scaling | `blend_modes = Opaque`, `plane_alpha = false`, transform `Normal`, no scaling. ARGB8888 with `Opaque` blend means alpha ignored; whether the hardware ignores it is *not read*. | Driver/HAL reading of LayerBlend1 and FetchYUV0 to say anything else. |
 | Resource groups | None known. | A DPU resource study (`dpu-zdrv-src` item) before any group is stated. |
-| `replace_pending` | `false` for the stock driver: `write` blocks until the shadow load, so there is no pending commit to replace. With a non-blocking extension (3.3), `true` is correct only if a second shadow write before the trigger point simply overwrites the first, as in the AM62P case; that is *not known* for the DPU. | Decide with the extension. |
+| `replace_pending` | `false` for the stock driver (and in the engine app, `E:170`): `write` blocks until the shadow load, so there is no pending commit to replace. With a non-blocking extension (3.3), `true` is correct only if a second shadow write before the trigger point simply overwrites the first, as in the AM62P case; that is *not known* for the DPU. | Decide with the extension. |
 | `CapabilitiesChanged` | Never: no hotplug, no mode change after init. | none |
 
 The stock driver would be wrapped by a capability description built from `display_get_capabilities`; no number is taken from another SoC (SoW §5.1).
@@ -85,9 +97,9 @@ The core's `check` runs before every candidate; with no test-only hardware path,
 | Cache | None: neither the copy path nor the zero-copy path cleans the D-cache. | Backend or producer must clean the buffer range before commit (SoW §7 asks for this to be documented). Whether the M7 maps scanout memory cacheable is not read. |
 | Which buffers | `get_framebuffer` returns the active buffer, and nothing tracks the last-used one. | The engine's buffer states already guard reuse; the backend relies on the engine, not on the driver. |
 
-Commit with the stock driver (**inferred**): validate as in `check`; call `display_write`; on return the shadow load has completed (the semaphore was given by the ExtDst0 shadow-load interrupt), so the submission can be marked latched immediately after `display_write` returns, in `commit` or at the next `poll_event`. What that interrupt means in display terms (the start of the next frame, or earlier) is not read from the HAL or the manual; if it fires at a frame boundary then "Latched" is honest; if it fires when the shadow registers are copied it still is the hardware's latch, but a pixel may not be on the panel yet. The doc a later item writes must say which, measured, not assumed.
+Status in the merged apps: the engine app's `fb_commit` programs nothing, prints the plan and sets a flag, and `fb_poll_event` returns one `CE_BACKEND_LATCHED` for it, so its latch is immediate by construction (`E:187-229`). The scanout app calls `display_write(dev, 0, 0, &desc, buf)` with a full-panel descriptor, `pitch = WIDTH` in pixels, 32-byte aligned buffers, and times the call with `k_cycle_get_32` (`S:44`, `S:75-79`, `S:121-123`); it calls `display_blanking_off` and accepts `-ENOSYS` (`S:98-103`); it registers no event callback (`S:105-110`). The two are not joined: a backend whose `commit` calls `display_write` is **planned**. Commit with the stock driver (**inferred**): validate as in `check`; call `display_write`; on return the shadow load has completed (the semaphore was given by the ExtDst0 shadow-load interrupt), so the submission can be marked latched immediately after `display_write` returns, in `commit` or at the next `poll_event`. What that interrupt means in display terms (the start of the next frame, or earlier) is not read from the HAL or the manual; if it fires at a frame boundary then "Latched" is honest; if it fires when the shadow registers are copied it still is the hardware's latch, but a pixel may not be on the panel yet. The doc a later item writes must say which, measured, not assumed.
 
-Ordering rule to keep (**read from source**, `backend.rs`): if a pending commit was latched before the new commit took over, queue that latch before `commit` returns. With a blocking `write` this cannot happen: each commit is complete before the next begins. With a non-blocking extension it can, and `ce_twoplane`'s `note_latch` under the interrupt lock before overwriting `pending` is the model.
+Ordering rule to keep (**read from source**, `backend.rs`, `H:238-246`): if a pending commit was latched before the new commit took over, queue that latch before `commit` returns. With a blocking `write` this cannot happen: each commit is complete before the next begins. With a non-blocking extension it can, and `ce_twoplane`'s `note_latch` under the interrupt lock before overwriting `pending` is the model.
 
 ### 3.4 `poll_event` and the latch
 
@@ -111,11 +123,11 @@ The `DISPLAY_EVENT_*` API gives a timestamp in the event data. That timestamp, p
 | --- | --- | --- |
 | No scanout of a partially rendered buffer | Engine: only buffers finished with `finish_write` become planable. Backend: nothing to add. | read from source |
 | No reuse of a displayed or pending buffer | Engine releases a buffer only after the latch that takes it off screen. With a blocking `write`, release follows the next commit's return; with callbacks, the next latch. Zero-copy `write` has no guard of its own. | read from source / inferred |
-| Accepted / latched / released are distinct | commit `Ok` = accepted; `Latched` from the shadow-load interrupt; `Released` by the engine. | read from source |
-| Dropped or overwritten pending frames observable | Only if the backend commits while one is pending (`replace_pending = true`): the engine emits `Dropped`. The stock blocking driver never has a pending frame. | inferred |
-| VSYNC, missing interrupts | Stock: a missing shadow-load interrupt blocks `write` forever, indistinguishable from a hang. Needed: non-blocking trigger plus `ce_set_latch_timeout`/`ce_advance_time` so that `LatchTimeout` is reported once and recovery is the caller's. | read from source / inferred |
-| Atomic commit failure | `display_write` returns a negative errno or asserts: the driver asserts on buffer size (`height * stride <= buf_size`) rather than returning an error, so the backend must check size itself. Map: invalid arguments before any write: `BackendError::Rejected`; `-ENOTSUP` (copy path with `FB_NUM == 0`): `Rejected`; other: `Platform(errno)`. `Busy` only when the engine commits while the backend holds an unreported latch, as `ce_twoplane` does (`CE_ERR_BACKEND_BUSY` before writing anything). | inferred |
-| Hotplug, modeset, lease revocation, reset | The M7 has no lease; the display can be lost if its owner (Linux, the System Manager) takes it back or the DPU is reset. The Zephyr driver has no detection of this. `DeviceLost` would come from a device-ready check or an underflow event, if an extension supplies one. Unknown whether Linux and Zephyr can both be running with the display (feasibility doc). | inferred |
+| Accepted / latched / released are distinct | commit `Ok` = accepted; `CE_BACKEND_LATCHED` from the shadow-load interrupt, surfaced as `CE_EVENT_PRESENTED`; `CE_EVENT_RELEASED` by the engine. | read from source |
+| Dropped or overwritten pending frames observable | Only if the backend commits while one is pending (`replace_pending = true`): the engine emits `CE_EVENT_DROPPED`. The stock blocking driver never has a pending frame. | inferred |
+| VSYNC, missing interrupts | Stock: a missing shadow-load interrupt blocks `write` forever, indistinguishable from a hang. Needed: non-blocking trigger plus `ce_set_latch_timeout`/`ce_advance_time` so that `CE_EVENT_LATCH_TIMEOUT` is reported once (`H:267-272`) and recovery is the caller's. | read from source / inferred |
+| Atomic commit failure | `display_write` returns a negative errno or asserts: the driver asserts on buffer size (`height * stride <= buf_size`) rather than returning an error, so the backend must check size itself. Map (C codes): invalid arguments before any write and `-ENOTSUP` (copy path with `FB_NUM == 0`): `CE_ERR_BACKEND_REJECTED`; other: return the negative errno, which the engine reports as `CE_ERR_BACKEND_PLATFORM` with the errno in `ce_error_info.platform` (`L:517-523`, `L:754-757`), taking care that it does not equal one of the four named codes. `Busy` only when the engine commits while the backend holds an unreported latch, as `ce_twoplane` does (`CE_ERR_BACKEND_BUSY` before writing anything). | inferred |
+| Hotplug, modeset, lease revocation, reset | The M7 has no lease; the display can be lost if its owner (Linux, the System Manager) takes it back or the DPU is reset. The Zephyr driver has no detection of this. `CE_BACKEND_DEVICE_LOST` would come from a device-ready check or an underflow event, if an extension supplies one. Unknown whether Linux and Zephyr can both be running with the display (feasibility doc). | inferred |
 | Format, alpha, pitch, memory layout validated | In `check`/`commit` as in 3.2; premultiplication: `ce_twoplane` assumes a driver call; none exists. | inferred |
 | MCU memory protection, cache, DMA visibility, producer trust | Not covered by the stock driver; a backend doc item must state the M7 cache attributes and who writes the scanout memory. | not read |
 | Deterministic fallback on producer failure | Not in the backend contract; `ce_twoplane`'s safety layer is its AM62P approach and has no stock equivalent. | read from source |
