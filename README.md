@@ -138,6 +138,19 @@ Writing and running one: [`docs/board-tests.md`](docs/board-tests.md).
 - [`docs/sync-fences.md`](docs/sync-fences.md): readiness, fences and release.
 - [`docs/twoplane-backend.md`](docs/twoplane-backend.md): the C two-plane backend and what a board test still needs.
 
+### WP5 deliverable docs
+
+Drafts below are unsent. None of these docs claims upstream acceptance, and a hardware result counts only where the linked doc records it with a date and an observed tag.
+
+- [`docs/wp5-proposal.md`](docs/wp5-proposal.md): upstreaming proposal (libliftoff, Weston, AGL meta-agl-drm-lease); a draft for the owner.
+- [`docs/wp5-demo.md`](docs/wp5-demo.md): reproducible M1 demo on the Verdin iMX95, from a clean checkout.
+- [`docs/wp5-evidence-index.md`](docs/wp5-evidence-index.md): index of WP5 deliverables and their evidence.
+- [`docs/wp5-lease-route-sequence.md`](docs/wp5-lease-route-sequence.md): step-by-step sequence of the lease route.
+- [`docs/wp5-api-stability.md`](docs/wp5-api-stability.md): API/ABI stability statement for `advise` and `ce_advise` (draft).
+- [`docs/wp5-weston-discussion-draft.md`](docs/wp5-weston-discussion-draft.md): draft of a Weston issue on an advisory plane-assignment hook (unsent).
+- [`docs/wp5-compositor-trial-plan.md`](docs/wp5-compositor-trial-plan.md): plan for a compositor trial on hardware (plan only).
+- [`docs/observed/bcm2711-cm4-coexistence-2026-11-28.md`](docs/observed/bcm2711-cm4-coexistence-2026-11-28.md): reTerminal CM4 coexistence record (compositor and lease on separate connectors).
+
 ### CI and scripts
 
 - [`docs/wp5-evidence-plan.md`](docs/wp5-evidence-plan.md): plan for the reproducible demo and benchmark evidence (not yet produced).
