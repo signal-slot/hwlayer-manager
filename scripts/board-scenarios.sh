@@ -105,7 +105,7 @@
 #                    the CRTC turned off), checks that the engine reports it
 #                    and holds no buffer, then a new run commits for N
 #                    seconds. PASS: exit 0, VERDICT PASS, recovery_result with
-#                    reported=true, still_busy=-, relatched >= 1 and
+#                    reported=true, not_released=-, relatched >= 1 and
 #                    crtc_active_end=true, commits before the loss and after
 #                    the recovery all latched, no commit of the first run
 #                    after the loss record, and a resources record.
@@ -568,10 +568,11 @@ row_a6() {
 	note "loss=$(fld "$f" loss method) made=$(fld "$f" "$rr" made) crtc_active_after_loss=$(fld "$f" loss crtc_active)"
 	note "first=$(fld "$f" "$rr" first) first_ms=$(fld "$f" "$rr" first_ms) second=$(fld "$f" "$rr" second) master_back=$(fld "$f" "$rr" master_back)"
 	rep=$(fld "$f" "$rr" reported)
-	busy=$(fld "$f" "$rr" still_busy)
+	busy=$(fld "$f" "$rr" not_released)
+	shown=$(fld "$f" "$rr" last_shown)
 	rl=$(fld "$f" "$rr" relatched)
 	act=$(fld "$f" "$rr" crtc_active_end)
-	note "reported=$rep still_busy=$busy relatched=$rl crtc_active_end=$act"
+	note "reported=$rep still_busy=$(fld "$f" "$rr" still_busy) last_shown=$shown not_released=$busy relatched=$rl crtc_active_end=$act"
 	if ! grep -q "^$rr " "$f"; then fail "no $rr record"; return; fi
 	[ "$rep" = true ] || fail "the engine did not report the loss (first=$(fld "$f" "$rr" first))"
 	[ "$busy" = - ] || fail "buffers still held after the loss: $busy"
