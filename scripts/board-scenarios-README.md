@@ -36,7 +36,7 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--trace` | Pass `--trace FILE` to every harness run, run the harness's `trace-check FILE` on it (strict parse) and compare its counts with the harness's own records. A mismatch or parse failure fails the row. The per-row comparisons are listed in the script header. |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
-| `--profile NAME` | Passed to the harness unchanged. |
+| `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
 | `--hook CMD` | Command called as `CMD ROW PHASE [LABEL]` around each hold, so the caller can take a camera or KVM picture (see below). Its failure is only noted. |
 | `--` | End of options. |
 
