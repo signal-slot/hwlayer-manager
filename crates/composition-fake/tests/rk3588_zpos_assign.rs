@@ -174,4 +174,3 @@ fn overlay_45_zpos_follows_its_rank_when_it_moves_from_port_0_to_port_1() {
     assert_eq!(moved.zpos, 2);
     assert_ne!(moved.zpos, on0[1].zpos);
 }
-
