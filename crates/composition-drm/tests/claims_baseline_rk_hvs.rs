@@ -26,8 +26,8 @@
 //!
 //! So this file pins: the `Rk3588Vop2` scaling and source claims on the
 //! two plane kinds the recorded fixture does not contain (a cursor and a
-//! plane with no formats); `Rk3588Vop2`, `Vc4Hvs5` and `Vc4Hvs6` making no
-//! transform claim; `replace_pending` on the two recorded vc4 boards and
+//! plane with no formats); `Rk3588Vop2` and `Vc4Hvs5` making no transform claim, `Vc4Hvs6` only
+//! the four measured bits on non-cursor planes (H6-7); `replace_pending` on the two recorded vc4 boards and
 //! with it set (already pinned for RK by `profile_rk3588.rs`); and the
 //! exact modifier pairs `Vc4Hvs6` cuts, SAND64 with parameter bits among
 //! them — a shape random fuzz can produce but never name.
@@ -182,7 +182,7 @@ fn rk3588_adds_no_transform_claim() {
 }
 
 #[test]
-fn vc4_adds_no_transform_claim() {
+fn vc4_transform_claims() {
     // Rotation comes from KMS: "Formats, zpos, alpha, blend, rotation and
     // plane reach come from KMS; this table only adds what KMS does not
     // carry" (source of the table, `src/profile/vc4.rs`; the rotation
@@ -200,7 +200,32 @@ fn vc4_adds_no_transform_claim() {
         }
         profile.apply(&mut caps);
         let masks: Vec<u8> = caps.planes.iter().map(|p| p.transforms).collect();
-        assert_eq!(masks, [ROT_BITS, ROT_BITS, ROT_BITS], "{profile:?}");
+        // HVS6 only ORs in the Normal bit on non-cursor planes; no bit is
+        // cleared and no bit is added to the cursor.
+        let non_cursor = match profile {
+            DriverProfile::Vc4Hvs6 => ROT_BITS | Transform::Normal.mask(),
+            _ => ROT_BITS,
+        };
+        assert_eq!(masks, [non_cursor, non_cursor, ROT_BITS], "{profile:?}");
+
+        // From nothing (the reader leaves 0): HVS5 claims none; HVS6 claims
+        // rotate-0/180/reflect-x/y on non-cursor planes only (observed
+        // 2026-11-28, host UTC; H6-7).
+        let mut bare = caps_of([
+            plane(79, PlaneKind::Primary, &[linear]),
+            plane(127, PlaneKind::Overlay, &[linear]),
+            plane(677, PlaneKind::Cursor, &[linear]),
+        ]);
+        profile.apply(&mut bare);
+        let masks: Vec<u8> = bare.planes.iter().map(|p| p.transforms).collect();
+        let offered = Transform::Normal.mask()
+            | Transform::Rotate180.mask()
+            | Transform::FlipH.mask()
+            | Transform::FlipV.mask();
+        match profile {
+            DriverProfile::Vc4Hvs6 => assert_eq!(masks, [offered, offered, 0]),
+            _ => assert_eq!(masks, [0, 0, 0]),
+        }
     }
 }
 
