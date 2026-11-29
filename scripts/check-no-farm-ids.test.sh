@@ -104,6 +104,16 @@ frun marker-mac 0 a.txt "eth $mac # secrets-ok"
 frun marker-cred 0 a.txt "$pw # secrets-ok"
 frun marker-other-line 1 a.txt "ok # secrets-ok
 board at $ip" "a.txt:2:"
+# Integer literals, calls and three-word prose after "token" are code or text;
+# a bare word value is still a credential.
+frun token-int-literal 0 a.c '	uint64_t token = 55;'
+frun token-hex-literal 0 a.rs '    let mut token = 0xDEAD_BEEF_u64;'
+frun token-call 0 a.rs '    let token = size_of::<ReadyToken>();'
+frun token-prose 0 a.rs '    // Cycle 2 with a new token: the old failure state is gone.'
+frun token-word-flagged 1 a.txt "to""ken: abcdef" "== credential =="
+frun token-int-not-hiding 1 a.c "x = 55; $tk"
+frun mac-all-zero 0 a.txt 'ether 00:00:00:00:00:00'
+frun mac-all-zero-not-hiding 1 a.txt "ether 00:00:00:00:00:00 $mac" "== MAC address =="
 # A reference-typed token parameter is allowed, an assignment is not.
 frun token-ref-not-hiding 1 a.rs "fn f(token: &str) { let token = abc123; }"
 

@@ -52,6 +52,10 @@ ALLOW=(
   '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
   '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*(0[xX][0-9A-Fa-f_]+|[0-9][0-9_]*)(_?[ui](8|16|32|64|128|size))?[[:space:]]*;|Rust or C statement assigning a plain or hex integer literal (uint64_t token = 55; token = 0xDEAD_BEEF_u64;), not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(::<|\()|value is a function call or generic call (size_of::<T>(), NAME(...)), not a credential'
+  'token[[:space:]]*:[[:space:]]+[A-Za-z]+,?[[:space:]]+[A-Za-z]+,?[[:space:]]+[A-Za-z]|English prose: three plain words after "token:" (per token: once one buffer), not a single credential value'
+  '(^|[^0-9A-Fa-f:])00(:00){5}($|[^0-9A-Fa-f:])|all-zero MAC address, a null placeholder, not a device'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -90,6 +94,16 @@ FIXTURES=(
   'crates/composition-fake/tests/sow7_unready_scanout.rs|next_token: u64,|Rust struct field (token counter), not a credential'
   'crates/composition-fake/tests/sow7_unready_scanout.rs|let token = ReadyToken(7);|Rust readiness token value, not a credential'
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC (planted line also holds a fake address) the bundle scrubber must remove'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20 here|fixture: fake private address the R-01 check must reject'
+  'scripts/liftoff-report-lint-README.md|(`6.6.23.1`)|README prose: four-part version that looks like an IPv4 address'
+  'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host value the skeleton must not copy'
+  'scripts/redact-board-log.test.sh|5.6.7.8|fixture: fake address the log redactor must replace'
+  'scripts/redact-board-log.test.sh|build="1.2.3.4" board="aa:bb:cc:dd:ee:ff"|fixture: fake version and MAC the log redactor must handle'
+  'scripts/redact-board-log.test.sh|ether aa:bb:cc:dd:ee:ff|fixture: fake MAC the log redactor must replace'
+  'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the log redactor must replace'
+  'scripts/redact-board-log.sh|/dev/serial/by-id/|comment and sed pattern naming the path family the redactor replaces'
+  'scripts/check-no-board-secrets.sh|/dev/ttyS devices|FIXTURES table entry naming the ttyS device family, not a device path'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
