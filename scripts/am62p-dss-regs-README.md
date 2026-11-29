@@ -58,37 +58,47 @@ constants at the top):
 
 | register | field | bits | source |
 |---|---|---|---|
-| `VP CONTROL` | ENABLE | 0 | tidss `dispc_vp_enable` / `dispc_vp_prepare` |
-| `VP CONTROL` | GOBIT | 5 | tidss `dispc_vp_go` |
-| `VP SIZE_SCREEN` | width-1, height-1 | 11:0, 27:16 | tidss `dispc_vp_prepare` |
-| `VID ATTRIBUTES` | ENABLE | 0 | tidss `dispc_plane_enable` |
-| `VID ATTRIBUTES` | FORMAT | 6:1 | tidss `dispc_plane_setup` |
-| `VID GLOBAL_ALPHA` | alpha | 7:0 | tidss `dispc_plane_setup` |
-| `VID POSITION` | x, y | 13:0, 29:16 | tidss `dispc_plane_setup` |
-| `VID SIZE` | width-1, height-1 | 13:0, 29:16 | tidss `dispc_plane_setup` |
-| `OVR ATTRIBUTES(layer)` | ENABLE | 0 | tidss `dispc_ovr_set_plane` |
-| `OVR ATTRIBUTES(layer)` | plane id | 4:1 | tidss `dispc_ovr_set_plane` |
-| `OVR ATTRIBUTES(layer)` | video port (CHANNELIN) | 13:10 | tidss `dispc_ovr_set_plane` |
+| `VP CONTROL` | ENABLE | 0 | read from source: `tidss_dispc.c` `dispc_vp_enable`, `dispc_vp_disable` (matched) |
+| `VP CONTROL` | GOBIT | 5 | read from source: `tidss_dispc.c` `dispc_vp_go_busy`, `dispc_vp_go` (matched) |
+| `VP SIZE_SCREEN` | width-1 | 11:0 | read from source: `tidss_dispc.c` `dispc_vp_enable`, `FLD_VAL(hdisplay - 1, 11, 0)` (matched) |
+| `VP SIZE_SCREEN` | height-1 | 27:16 | read from source: `tidss_dispc.c` `dispc_vp_enable`, `FLD_VAL(vdisplay - 1, 27, 16)` (matched) |
+| `VID ATTRIBUTES` | ENABLE | 0 | read from source: `tidss_dispc.c` `dispc_plane_enable` (matched) |
+| `VID ATTRIBUTES` | FORMAT | 6:1 | read from source: `tidss_dispc.c` `dispc_plane_set_pixel_format` (matched) |
+| `VID GLOBAL_ALPHA` | alpha | 7:0 | read from source: `tidss_dispc.c` `dispc_plane_setup`, `0xFF & (state->alpha >> 8)` (matched) |
+| `VID POSITION` | x, y | 13:0, 29:16 | **not found in source for AM62P**: `tidss_dispc_regs.h` has no `DISPC_VID_POSITION`, only `DISPC_VID_K2G_POSITION`, written `x \| (y << 16)` with no masks (shift 16 agrees; widths are the script's own). Kept for regdump files that carry a `VID POSITION` line; on AM62P use the `OVR ATTRIBUTES` position |
+| `VID SIZE` (or `VID PICTURE_SIZE`) | width-1, height-1 | 13:0, 29:16 | read from source: `tidss_dispc.c` `dispc_plane_setup` writes `(w - 1) \| ((h - 1) << 16)`; shifts 0 and 16 matched, the top bits 13 and 29 are not found in source (the driver never masks) |
+| `OVR ATTRIBUTES(layer)` | ENABLE | 0 | read from source: `tidss_dispc.c` `dispc_ovr_enable_layer` (matched) |
+| `OVR ATTRIBUTES(layer)` | plane id | 4:1 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane`, `dispc_j721e_ovr_set_plane`, hw_plane (matched) |
+| `OVR ATTRIBUTES(layer)` | position x | 17:6 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
+| `OVR ATTRIBUTES(layer)` | position y | 30:19 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
+
+The script no longer decodes a video-port field in `OVR ATTRIBUTES`. The
+earlier decode of bits 13:10 was wrong: no such field is in the driver, and
+those bits lie inside the x position (17:6). The driver passes `hw_videoport`
+as the overlay index in every `OVR_REG_FLD_MOD`, so the overlay number is the
+video port number; the script reports `vp` as the overlay index `n` of
+`OVRn` and `zorder` as the layer number.
 
 Sources, public: Linux `drivers/gpu/drm/tidss/tidss_dispc.c` (the functions
-named above) and `tidss_dispc_regs.h` (field masks), and the AM62Px TRM DSS
+named above) and `tidss_dispc_regs.h` (register offsets only, no field masks), and the AM62Px TRM DSS
 chapter (TI document SPRUJ83). The script uses field positions only; it
 contains no register address offsets, because the text format names the
 registers and a dump taken through the kernel does not need them.
 
-Commits identified for the two files (latest commit touching each, from the
-GitHub API on 2026-11-28):
+Latest commits touching the two files on 2026-11-28 (from the GitHub API;
+the fields were checked at tag v6.12, not at these commits):
 
 - `tidss_dispc_regs.h`: `7287177e5abe2472c03f1c78099352c64d1b86fc`
 - `tidss_dispc.c`: `4dd10fbbeb9c33709edc89916e19c03c780a0751`
 
-**Not yet checked against those commits.** The field positions in the table
-were written from knowledge of the driver, not re-read from the two files at
-these commits: raw.githubusercontent.com answered HTTP 429 and no kernel tree
-was readable in the session. Whoever next has the sources must compare each
-row with `tidss_dispc.c` and the TRM and correct the constants; the self-test
-checks the parser against the fixtures, not the fields against the hardware.
-The OVR plane-id and video-port positions are the least certain rows.
+The field positions were compared with `tidss_dispc.c` at Linux tag v6.12
+(the tag cited by `docs/am62p-dss-gobit-source.md`) by item
+dss-regs-fields-verify. `tidss_dispc_regs.h` holds register offsets only, so
+each bit range is the literal (start, end) argument of a `*_REG_FLD_MOD`,
+`*_REG_GET` or `FLD_VAL` in `tidss_dispc.c`. The rows marked not found are
+the script's own widths. The fields were not re-checked against the TRM, and
+the self-test checks the parser against the fixtures, not the fields against
+the hardware.
 
 ## Fixtures
 
