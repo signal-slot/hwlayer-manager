@@ -455,4 +455,137 @@ mod tests {
         server_thread.join().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[test]
+    fn decode_edge_cases() {
+        assert!(DlmRequest::decode(&[]).is_err());
+        assert!(DlmRequest::decode(&[0; 5]).is_err());
+        assert_eq!(DlmRequest::decode(&2u32.to_ne_bytes()).unwrap(), None);
+        assert_eq!(DlmRequest::decode(&u32::MAX.to_ne_bytes()).unwrap(), None);
+        // The opcode is a native-endian int: the byte-swapped 1 is not 1.
+        if cfg!(target_endian = "little") {
+            assert_eq!(DlmRequest::decode(&[0, 0, 0, 1]).unwrap(), None);
+            assert_eq!(
+                DlmRequest::decode(&[1, 0, 0, 0]).unwrap(),
+                Some(DlmRequest::ReleaseLease)
+            );
+        }
+        let message = DlmRequest::decode(&[0; 3]).unwrap_err().to_string();
+        assert!(message.contains("3 bytes"), "{message}");
+    }
+
+    #[test]
+    fn socket_path_edge_cases() {
+        let dir = Some(Path::new("/run/x"));
+        assert_eq!(dlm_socket_path(dir, ""), PathBuf::from("/run/x/"));
+        // An absolute name replaces the directory (Path::join semantics).
+        assert_eq!(dlm_socket_path(dir, "/abs"), PathBuf::from("/abs"));
+        assert_eq!(
+            dlm_socket_path(Some(Path::new("/run/x/")), "n"),
+            PathBuf::from("/run/x/n")
+        );
+        // Whatever the environment says, the name is the last component.
+        assert_eq!(
+            dlm_socket_path(None, "card1-HDMI-A-1").file_name().unwrap(),
+            "card1-HDMI-A-1"
+        );
+        assert_eq!(DLM_DEFAULT_RUNTIME_PATH, "/var/run/drm-lease-manager");
+    }
+
+    #[test]
+    fn a_zero_length_message_reads_as_closed() {
+        let (a, b) = seqpacket_pair().unwrap();
+        send(a.as_fd(), &[], None).unwrap();
+        let mut buf = [0u8; 4];
+        assert_eq!(recv(b.as_fd(), &mut buf).unwrap().len, 0);
+    }
+
+    #[test]
+    fn a_message_exactly_the_buffer_size_is_accepted() {
+        let (a, b) = seqpacket_pair().unwrap();
+        send(a.as_fd(), &[9; 8], None).unwrap();
+        let mut buf = [0u8; 8];
+        assert_eq!(recv(b.as_fd(), &mut buf).unwrap().len, 8);
+        assert_eq!(buf, [9; 8]);
+        // One byte more is truncated.
+        send(a.as_fd(), &[9; 9], None).unwrap();
+        let error = recv(b.as_fd(), &mut buf).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    }
+
+    fn send_many(socket: BorrowedFd<'_>, fds: &[BorrowedFd<'_>], space: &mut [MaybeUninit<u8>]) {
+        let mut control = SendAncillaryBuffer::new(space);
+        assert!(control.push(SendAncillaryMessage::ScmRights(fds)));
+        net::sendmsg(
+            socket,
+            &[io::IoSlice::new(&[0])],
+            &mut control,
+            SendFlags::NOSIGNAL,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn too_many_descriptors_are_an_error() {
+        let (a, b) = seqpacket_pair().unwrap();
+        let file = temp_file(b"x");
+        // 32 descriptors: observed, 6 still fit the receive buffer of `recv`
+        // on this kernel, so the limit is not exactly 4.
+        let mut space = [MaybeUninit::<u8>::uninit(); rustix::cmsg_space!(ScmRights(32))];
+        send_many(a.as_fd(), &[file.as_fd(); 32], &mut space);
+        let mut buf = [0u8; 4];
+        let error = recv(b.as_fd(), &mut buf).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("descriptors"), "{error}");
+    }
+
+    #[test]
+    fn a_reply_with_two_descriptors_is_a_protocol_error() {
+        let (client, server) = seqpacket_pair().unwrap();
+        let file = temp_file(b"x");
+        let mut space = [MaybeUninit::<u8>::uninit(); rustix::cmsg_space!(ScmRights(2))];
+        send_many(server.as_fd(), &[file.as_fd(); 2], &mut space);
+        let error = dlm_request_lease(client.as_fd()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("2 descriptors"), "{error}");
+    }
+
+    #[test]
+    fn read_request_rejects_bad_requests() {
+        let (client, server) = seqpacket_pair().unwrap();
+        // Wrong length.
+        send(client.as_fd(), &[0; 3], None).unwrap();
+        assert!(dlm_read_request(server.as_fd()).is_err());
+        // Longer than the server's read buffer.
+        send(client.as_fd(), &[0; 17], None).unwrap();
+        assert!(dlm_read_request(server.as_fd()).is_err());
+        // With a descriptor.
+        let file = temp_file(b"x");
+        send(
+            client.as_fd(),
+            &DlmRequest::GetLease.encode(),
+            Some(file.as_fd()),
+        )
+        .unwrap();
+        assert!(dlm_read_request(server.as_fd()).is_err());
+        // Unknown opcode: well-formed, ignored.
+        send(client.as_fd(), &9u32.to_ne_bytes(), None).unwrap();
+        assert_eq!(dlm_read_request(server.as_fd()).unwrap(), Some(None));
+    }
+
+    #[test]
+    fn listen_replaces_a_stale_socket_and_get_fails_without_a_listener() {
+        let dir = std::env::temp_dir().join(format!("dw{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("s");
+        drop(listen(&path).unwrap());
+        // The socket file is left behind; a second listen replaces it.
+        assert!(path.exists());
+        let _again = listen(&path).unwrap();
+        let missing = dir.join("none");
+        let error = DlmLease::get(&missing).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(error.to_string().starts_with("connect:"), "{error}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
