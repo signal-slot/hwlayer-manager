@@ -809,6 +809,10 @@ pub extern "C" fn ce_abi_check_advise(
 
 /// Creates an engine in caller-provided storage.
 ///
+/// Returns null, writing nothing, if `storage`, `ops` or `ctx` is null,
+/// `size` is below `CE_ENGINE_SIZE` or `storage` is not aligned to
+/// `CE_ENGINE_ALIGN`.
+///
 /// # Safety
 ///
 /// `storage` must be valid for writes of `size` bytes and stay untouched by
@@ -821,10 +825,12 @@ pub unsafe extern "C" fn ce_engine_init(
     ops: *const ce_backend_ops,
     ctx: *mut c_void,
 ) -> *mut ce_engine {
+    // All arguments are checked before any memory is touched.
     if storage.is_null()
         || ops.is_null()
-        || size < size_of::<ce_engine>()
-        || (storage as usize) % align_of::<ce_engine>() != 0
+        || ctx.is_null()
+        || size < CE_ENGINE_SIZE
+        || (storage as usize) % CE_ENGINE_ALIGN != 0
     {
         return core::ptr::null_mut();
     }
