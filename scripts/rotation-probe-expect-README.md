@@ -5,18 +5,23 @@ reflect values a `TEST_ONLY` atomic commit accepted or refused, compared
 with what the kernel source says the plane offers. Python 3, standard
 library only.
 
-The input line format is the one planned for the `rotation_probe` example
-(a new example, not yet in the tree when this script was written; check the
-example's output if it differs):
+The input line format is the one the `rotation_probe` example prints:
 
 ```
 ROT plane=<id> type=<Primary|Overlay|Cursor> value=<name> bits=0x<hex> result=ok
-ROT plane=<id> type=<Primary|Overlay|Cursor> value=<name> bits=0x<hex> result=errno=<n>
+ROT plane=<id> type=<Primary|Overlay|Cursor> value=<name> bits=0x<hex> result=errno=<n>(<NAME>)
+ROT plane=<id> type=<Primary|Overlay|Cursor> result=skipped reason=<text>
 ```
 
+The errno is read with or without its name (`errno=22(EINVAL)` or
+`errno=22`). A `skipped` line makes the plane known but gives it no results,
+so the plane is `incomplete`.
+
 The eight values are `rotate-0`, `rotate-90`, `rotate-180`, `rotate-270`,
-`reflect-x`, `reflect-y`, `rotate-90|reflect-x` and
-`rotate-0|reflect-x|reflect-y`.
+`reflect-x`, `reflect-y`, `rotate-90+reflect-x` and `reflect-x+reflect-y`
+(the example's names; the last is rotate-0 with both reflections). The older
+`|` spellings `rotate-90|reflect-x` and `rotate-0|reflect-x|reflect-y` are
+read too. Output and the tables below use the `|` names.
 
 ```sh
 python3 -I scripts/rotation-probe-expect.py rot.log --profile rk3588

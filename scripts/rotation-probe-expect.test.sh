@@ -149,5 +149,34 @@ check bad-option 2 "" --bogus
 check bad-profile 2 "" --profile rk3399 "$tmp/hvs-good.txt"
 check bad-id-list 2 "bad plane list" --profile rk3588 --cluster x "$tmp/hvs-good.txt"
 
+# real rotation_probe format: errno=22(EINVAL), + in combined names, skipped
+real() {
+    local id=$1 type=$2
+    shift 2
+    # real ID TYPE RESULT x8: the eight example names with their bits; the
+    # args are the results in order.
+    local names=(rotate-0 rotate-90 rotate-180 rotate-270 reflect-x reflect-y
+                 rotate-90+reflect-x reflect-x+reflect-y)
+    local bs=(0x01 0x02 0x04 0x08 0x11 0x21 0x12 0x31) i
+    for i in 0 1 2 3 4 5 6 7; do
+        echo "ROT plane=$id type=$type value=${names[$i]} bits=${bs[$i]} result=$1"
+        shift
+    done
+}
+E="errno=22(EINVAL)"
+{
+    echo "PLANE id 33 Primary rotation_current=0x1"
+    real 33 Primary ok ok "$E" ok ok ok ok ok
+    real 57 Overlay ok "$E" "$E" "$E" "$E" ok "$E" "$E"
+} > "$tmp/real.txt"
+check real-format-table 1 "refused=rotate-180(errno=22)" --profile rk3588 "$tmp/real.txt"
+check real-cluster 1 "VERDICT plane=33 mismatch refused_unexpected=rotate-180 class=cluster" --profile rk3588 "$tmp/real.txt"
+check real-esmart 1 "VERDICT plane=57 match class=esmart" --profile rk3588 "$tmp/real.txt"
+check real-plus-name 1 "rotate-90|reflect-x" --profile rk3588 "$tmp/real.txt"
+echo "ROT plane=1 type=Cursor value=rotate-90 bits=0x2 result=errno=999(errno999)" > "$tmp/e999.txt"
+check errno-unnamed-form 1 "rotate-90(errno=999)" "$tmp/e999.txt"
+echo "ROT plane=39 type=Primary result=skipped reason=no active CRTC reachable" > "$tmp/skip.txt"
+check skipped-incomplete 1 "VERDICT plane=39 incomplete" --profile rk3588 "$tmp/skip.txt"
+
 [ "$fail" = 0 ] && echo "all passed"
 exit "$fail"
