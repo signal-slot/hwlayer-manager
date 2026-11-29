@@ -27,6 +27,30 @@
 //!
 //! A signal that arrives after the failure or timeout changes nothing.
 //!
+//! # Failure, timeout and latch
+//!
+//! A failure or timeout and the backend's latch can race: the backend may
+//! latch a submission waiting on the token (the token signalled at the
+//! backend) before the engine has polled that latch. The rule is that the
+//! latch the backend has already reported wins, so that the events always
+//! match what is scanned out:
+//!
+//! - Before a failure or timeout withdraws a submission a waiting backend
+//!   holds, the engine first records the latches the backend has queued.
+//!   A submission found latched is reported [`crate::DisplayEvent::Presented`]
+//!   and follows the normal latched and released lifecycle; its buffers'
+//!   readiness ends as for any latch, so the failure or timeout no longer
+//!   applies to them.
+//! - Only a submission still unlatched is withdrawn and reported
+//!   [`crate::DisplayEvent::Dropped`], once; the backend is then told
+//!   ([`crate::DisplayBackend::readiness_failed`]) and must never latch it.
+//!   A latch it still reports for that submission breaks this contract and
+//!   is reported as [`crate::PresentError::UnexpectedLatch`], since the
+//!   dropped frame's buffers have already been released.
+//! - A frame the engine refused before submitting it (a backend that does
+//!   not wait for readiness) never reaches the backend, so nothing can
+//!   latch it.
+//!
 //! # Example: a pending buffer refuses submit until it signals
 //!
 //! ```rust

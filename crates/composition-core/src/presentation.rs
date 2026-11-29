@@ -400,6 +400,14 @@ impl Presentation {
         Ok(())
     }
 
+    /// Returns `true` if a pending submission shows a buffer pending on
+    /// `token`.
+    pub(crate) fn holds_waiting_on(&self, token: ReadyToken) -> bool {
+        self.slots
+            .iter()
+            .any(|slot| slot.pending.is_some_and(|s| self.waits_on(&s, token)))
+    }
+
     /// Returns `true` if a buffer of `submission` is pending on `token`.
     fn waits_on(&self, submission: &Submission, token: ReadyToken) -> bool {
         submission

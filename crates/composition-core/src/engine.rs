@@ -300,6 +300,20 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         if self.presentation.pending_on(token).next().is_none() {
             return Ok(0);
         }
+        // The backend may already have latched a submission waiting on the
+        // token, its latch still queued: it waited, so the content was
+        // complete and the frame is on screen. Record those latches first,
+        // so that only a submission the backend still holds is withdrawn
+        // (see `crate::readiness`, "Failure, timeout and latch").
+        if self.backend.waits_for_readiness() && self.presentation.holds_waiting_on(token) {
+            if self.collect_latches_before_drop()? {
+                // The device was lost: every submission has been dropped.
+                return Ok(0);
+            }
+            if self.presentation.pending_on(token).next().is_none() {
+                return Ok(0);
+            }
+        }
         // Make sure the events fit before the backend forgets the token.
         self.presentation.check_readiness_failed(token)?;
         if self.backend.waits_for_readiness() {
@@ -576,6 +590,35 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             };
             lost |= event == BackendEvent::DeviceLost;
             self.apply_backend_event(event)?;
+        }
+        Ok(lost)
+    }
+
+    /// Records the events the backend has queued before a readiness failure
+    /// or timeout withdraws a submission, like
+    /// [`Engine::collect_backend_events`]. A latch that matches nothing is
+    /// held back for [`Engine::poll_event`], as during a commit, instead of
+    /// failing the readiness report. Returns `true` if the device was lost.
+    fn collect_latches_before_drop(&mut self) -> Result<bool, Error> {
+        let mut lost = false;
+        while self.presentation.events_room() > MAX_LAYERS + 1 {
+            let Some(event) = self.backend.poll_event() else {
+                break;
+            };
+            match event {
+                BackendEvent::Latched { output, submission } => {
+                    match self.latched(output, submission) {
+                        Err(Error::Present(PresentError::UnexpectedLatch { .. })) => {
+                            let _ = self.unexpected.push((output, submission));
+                        }
+                        result => result?,
+                    }
+                }
+                event => {
+                    lost |= event == BackendEvent::DeviceLost;
+                    self.apply_backend_event(event)?;
+                }
+            }
         }
         Ok(lost)
     }
