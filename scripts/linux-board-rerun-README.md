@@ -43,7 +43,7 @@ them into any file):
 - `drm-harness`
 - [board-scenarios.sh](board-scenarios.sh)
 - [display-guard.sh](display-guard.sh)
-- [linux-board-preflight.sh](linux-board-preflight.sh) **(planned)**, if it
+- `linux-board-preflight.sh` **(planned)**, if it
   has landed
 - [picture-hook.sh](picture-hook.sh) and [camera-check.py](camera-check.py)
   only if the pictures are judged on the board; the usual place is the host
@@ -60,7 +60,7 @@ and `trace-check`, and the preflight (step 3) shows the connectors.
 sh linux-board-preflight.sh          # (planned) read-only
 ```
 
-[linux-board-preflight.sh](linux-board-preflight.sh) **(planned)** is the
+`linux-board-preflight.sh` **(planned)** is the
 read-only check of the board before a run (DRM nodes, connectors, modes,
 active display units). If it is not present, collect the same by hand,
 read-only: the connectors and their `modes` files under `/sys/class/drm/`
@@ -199,7 +199,7 @@ the board.
    See [picture-hook-README.md](picture-hook-README.md).
 3. **KVM MCP tool fallback.** If the KVM MCP tool writes its file outside
    `$TMPDIR`, where the agent cannot move it, do not use the tool: use
-   [kvm-snapshot.sh](kvm-snapshot.sh) **(planned; check that it exists)**. It
+   `kvm-snapshot.sh` **(planned; check that it exists)**. It
    is meant to save one NanoKVM frame to a path you choose, with the address
    and credentials taken from the environment, never from arguments or
    files. Use it as `PICTURE_CAPTURE`. If it is not on the tip and the tool's
@@ -239,7 +239,7 @@ sh scripts/redact-board-log.sh run.log > run.redacted.log
 ```
 
 [redact-board-log.sh](redact-board-log.sh) replaces IPv4/IPv6 and MAC
-addresses, `/dev/tty*` and `/dev/serial/by-id/*`, serial-number values and
+addresses, serial-console device paths, serial-number values and
 host names, and passes `CETRACE` and `VERDICT` lines unchanged. It does not
 catch bare host names in free text: read the log yourself before using it.
 [check-no-board-secrets.sh](check-no-board-secrets.sh) takes no file
