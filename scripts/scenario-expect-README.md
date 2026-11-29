@@ -48,6 +48,19 @@ taken in each mode (judge both pictures with the same file, no `--compare`).
 `--after` only applies to `stop`, `--phase` only to `recovery` and
 `--modeset-compare` only to `modeset`.
 
+## WP0 'Later' scenarios
+
+`video-ui`, `priority-hold` and `producer-crash` are registered in
+`tools/drm-harness` by the WP0 'Later' work. Their pictures are fixed by that
+plan (W x H is the mode), not read from the harness source here. All have
+colour regions, no compare; `--tolerance` overrides.
+
+| `--scenario` | picture | regions |
+|---|---|---|
+| `video-ui` | red full screen from an NV12 layer (Y=81 U=90 V=240, BT.601 limited, about RGB 255,0,0) under an opaque white rectangle at (W/4, H/4, W/2, H/2) | red corner, white centre; tolerance 80 (YUV conversion) |
+| `priority-hold` | blue (0,0,255) full screen, green (0,255,0) band at (0, 0, W, H/8), yellow (255,255,0) rectangle at (W/2, H/2, W/4, H/4) | band, blue area, yellow rectangle; tolerance 40 |
+| `producer-crash` | the picture after recovery: blue full screen, magenta (255,0,255) rectangle at (W/4, H/4, W/2, H/2) | blue corner, magenta centre; tolerance 40 |
+
 ## Using it
 
 The default `--rotation` is 0 (KVM pictures; camera-check's own default for a

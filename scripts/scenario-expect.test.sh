@@ -172,6 +172,31 @@ for s in two-planes zorder-alpha move rotate revoke recovery recovery-before mod
     if grep -q 'VERDICT: FAIL' "$root/w.log"; then ok "camera-check FAIL on wrong colour: $s"; else bad "camera-check FAIL: $s"; fi
 done
 
+# WP0 Later scenarios: colours, tolerance, camera-check round trip.
+for s in video-ui priority-hold producer-crash; do
+    py "$tool" --scenario "$s" > "$root/$s.json" || bad "$s exit"
+    if py "$root/chk.py" "$root/$s.json" 0 colours; then ok "$s json (colours)"; else bad "$s json"; fi
+    py "$root/mk.py" "$root/$s.json" "$root/$s-good.ppm" good
+    py "$root/mk.py" "$root/$s.json" "$root/$s-wrong.ppm" wrong
+    py "$cam" "$root/$s-good.ppm" "$root/$s.json" > "$root/g.log" 2>&1
+    if grep -q 'VERDICT: PASS' "$root/g.log"; then ok "camera-check PASS: $s"; else bad "camera-check PASS: $s"; cat "$root/g.log"; fi
+    py "$cam" "$root/$s-wrong.ppm" "$root/$s.json" > "$root/w.log" 2>&1
+    if grep -q 'VERDICT: FAIL' "$root/w.log"; then ok "camera-check FAIL on wrong colour: $s"; else bad "camera-check FAIL: $s"; fi
+done
+if python3 -c '
+import json, sys
+def load(n):
+    d = json.load(open(sys.argv[1] + "/" + n + ".json"))
+    return d["tolerance"], {r["name"]: r["expect"] for r in d["regions"]}
+t, c = load("video-ui")
+assert t > 40 and sorted(c.values()) == [[255, 0, 0], [255, 255, 255]], c
+t, c = load("priority-hold")
+assert t == 40 and sorted(c.values()) == [[0, 0, 255], [0, 255, 0], [255, 255, 0]], c
+t, c = load("producer-crash")
+assert t == 40 and sorted(c.values()) == [[0, 0, 255], [255, 0, 255]], c
+' "$root"; then ok "WP0 colours and tolerances"; else bad "WP0 colours and tolerances"; fi
+py "$tool" --list | grep -qx producer-crash && ok "--list has the WP0 scenarios" || bad "--list WP0"
+
 # Compare entries: hold picture against a blank (stopped) picture is "changed",
 # against itself is not; combos wants "same".
 py "$root/mk.py" "$root/stop.json" "$root/hold.ppm" good
