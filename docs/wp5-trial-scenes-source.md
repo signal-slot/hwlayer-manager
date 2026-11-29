@@ -6,9 +6,11 @@ Tags: **read from source** (a line of the cited file), **inferred**, **proposal*
 
 ## 1. Which source was read
 
-The task named upstream Weston tag 12.0.5. That fetch (`git clone` and `curl` of `gitlab.freedesktop.org`) was refused in the run's sandbox, so it was **not** done. These files were read instead from an existing local checkout of NXP's `weston-imx` branch `weston-imx-12.0.5`, at commit `a29bbd0f65e68b9beda47a94144bd9b2801c42cb`. That commit is the `SRCREV` of the NXP recipe in `docs/weston-imx-lease.md` (L2, L3), so it is the source of the Weston that the Toradex i.MX95 image is expected to ship (the image itself is inferred, L8 of that doc).
+Read from upstream `https://gitlab.freedesktop.org/wayland/weston.git`, tag `12.0.5`, shallow-cloned into a scratch directory outside the repository on 2026-11-30 (nothing vendored). The tag is an annotated object (`0a82a10b7a7ce9f8d53353bd882cff45ad83ce01`); it points at commit **`3d2cd9978c68c6338e902e9369266dbe8c4766c3`**. Every `file:line` below was checked against that commit by grep on 2026-11-30, and every one is read from source at that commit.
 
-All `file:line` below are `clients/<file>:<line>` at that commit. Whether upstream tag 12.0.5 differs in these files was **not checked**; the line numbers may be off by a few there. A later reader with network access should re-run the greps in §6 on the tag and fix the numbers.
+An earlier draft of this note was read from NXP's `weston-imx` branch `weston-imx-12.0.5` (commit `a29bbd0f65e68b9beda47a94144bd9b2801c42cb`, the `SRCREV` of the NXP recipe in `docs/weston-imx-lease.md`, L2, L3) because the fetch had failed. This version replaces it. That fork is the Weston that the Toradex i.MX95 image is expected to ship (the image itself is inferred, L8 of that doc). Whether the fork differs from upstream in these client files was **not checked**: this is an **open item**, the line numbers and strings may differ there.
+
+All `file:line` below are `clients/<file>:<line>` at upstream commit `3d2cd99`.
 
 Which of these clients are installed on the image: **not measured**. Which ones the image's Weston build includes is also not measured. Build conditions are in §4.
 
@@ -35,11 +37,11 @@ Fourcc names: `XR24` is `DRM_FORMAT_XRGB8888`, `AR24` is `ARGB8888`, `RG16` is `
 |---|---|---|
 | Buffer size | Square, `window_size`, default **256** (`simple-dmabuf-egl.c:1529`). `-s N` sets it with `strtol` (`:1553-1555`). `create_window(display, window_size, window_size, opts)` (`:1577`). The `xdg_toplevel` configure handler has an empty body (`:480-484`), so a compositor resize or fullscreen request does not change the buffer size. | read from source |
 | Buffer count | 4 (`NUM_BUFFERS`, `:135`) | read from source |
-| Format | Default `DRM_FORMAT_XRGB8888` (`:1525`). `-f 0x<fourcc>` overrides it (`:1566-1568`, `strtoul(optarg, NULL, 0)`, so a numeric fourcc such as `0x34325241` for `AR24`). The client exits with "format not available" if the compositor does not advertise it (`:1426-1430`). | read from source |
-| Modifier rule | The client binds `zwp_linux_dmabuf_v1` at version 3 at most and only if the compositor offers version 3 or higher (`:1091-1095`). It does **not** use the version 4 feedback object. It collects the legacy per-format `modifier` events for its one format and drops `DRM_FORMAT_MOD_INVALID` (`:1033-1050`). It then keeps only the modifiers that EGL can import (`:1302-1372`). If at least one remains it calls `gbm_bo_create_with_modifiers` or the `...2` variant with that list and `GBM_BO_USE_RENDERING` (`:344-364`), and records the modifier GBM chose. If the list is empty, or the call fails, it calls `gbm_bo_create` and records `DRM_FORMAT_MOD_INVALID` (implicit modifier) (`:367-374`). No scanout usage flag is ever passed. | read from source |
+| Format | Default `DRM_FORMAT_XRGB8888` (`:1525`). `-f 0x<fourcc>` overrides it (`:1566-1568`, `strtoul(optarg, NULL, 0)`, so a numeric fourcc such as `0x34325241` for `AR24`). The client prints `format 0x%X is not available` and exits if the compositor does not advertise it (`:1426-1428`). | read from source |
+| Modifier rule | The client binds `zwp_linux_dmabuf_v1` at version 3 at most and only if the compositor offers version 3 or higher (`:1091-1095`). It does **not** use the version 4 feedback object. It collects the legacy per-format `modifier` events for its one format and drops `DRM_FORMAT_MOD_INVALID` (`:1033-1051`). It then keeps only the modifiers that EGL can import (`:1302-1372`). If at least one remains it calls `gbm_bo_create_with_modifiers` or the `...2` variant with that list and `GBM_BO_USE_RENDERING` (`:344-364`; calls at `:347`, `:355`), and records the modifier GBM chose. If the list is empty, or the call fails, it calls `gbm_bo_create` and records `DRM_FORMAT_MOD_INVALID` (implicit modifier) (`:366-374`). No scanout usage flag is ever passed. | read from source |
 | Which modifier results on the i.MX95 | Depends on the GPU driver's GBM and EGL and on what Weston advertises. | not measured |
-| Fullscreen or windowed | Windowed `xdg_toplevel` (`:674-692`, title and app id `simple-dmabuf-egl`). No call to set fullscreen exists in the file (no hit for `set_fullscreen`). With only `zwp_fullscreen_shell_v1` it uses that path (`:696-700`). | read from source |
-| Flags | `-i/--import-immediate=0|1`, `-d/--drm-render-node=<path>` (default `/dev/dri/renderD128`, `:1528`), `-s/--size=<px>`, `-e/--explicit-sync=0|1` (default 1), `-f/--format=0x<fourcc>`, `-m/--mandelbrot`, `-g/--direct-display`, `-h/--help` (`:1483-1507`, option table `:1531-1541`) | read from source |
+| Fullscreen or windowed | Windowed `xdg_toplevel` (`:672-692`, title and app id `simple-dmabuf-egl`, `:689-690`). No call to set fullscreen exists in the file (no hit for `set_fullscreen`). With only `zwp_fullscreen_shell_v1` it uses that path (`:696-700`). | read from source |
+| Flags | `-i/--import-immediate=0|1`, `-d/--drm-render-node=<path>` (default `/dev/dri/renderD128`, `:1528`), `-s/--size=<px>`, `-e/--explicit-sync=0|1` (default 1), `-f/--format=0x<fourcc>`, `-m/--mandelbrot`, `-g/--direct-display`, `-h/--help` (usage text `:1483-1507`, option table `:1531-1541`) | read from source |
 | `-g` | Enables the `weston_direct_display_v1` extension on the buffer's params (`:414-415`). The help text says this "attempts direct scan-out" and the image is shown inverted (`:1497-1502`). | read from source |
 | Plane eligibility | `-g` is the one switch in these clients that asks for direct scan-out. Without it Weston decides alone. | read from source (`-g`); inferred (rest) |
 
@@ -47,10 +49,10 @@ Fourcc names: `XR24` is `DRM_FORMAT_XRGB8888`, `AR24` is `ARGB8888`, `RG16` is `
 
 | Item | Value | Tag |
 |---|---|---|
-| Buffer size | The `xdg_toplevel` configure size, which for a fullscreen toplevel is the output size (`:786-791`, `:804-811`, `:479-488`). All buffers are recreated at that size when it changes. | read from source |
+| Buffer size | The `xdg_toplevel` configure size, which for a fullscreen toplevel is the output size (`:779-800`, `:802-812`, `:476-491`). All buffers are recreated at that size when it changes. | read from source |
 | Size on the i.MX95 | The probe's active output is 1280x800 (`output 39 1280 800 59993` in `imx95-observed.xcheck`), so 1280x800 is expected if Weston fullscreens it on that output. | inferred |
-| Buffer count | 4 (`NUM_BUFFERS`, `:191`, `:608`) | read from source |
-| Format and modifier rule | It binds `zwp_linux_dmabuf_v1` only if the compositor offers version 4 (`:1444-1450`). It asks for per-surface feedback (`:972-978`). Rule at each `done` (`:1326-1360`): tranches are walked in order. For a tranche with the **scanout** flag it takes the first format that is not the initial format and that `pixel_format_get_info` knows, with all the modifiers of that format in that tranche, and the buffer usage becomes `GBM_BO_USE_RENDERING | GBM_BO_USE_SCANOUT` (`:1291-1318`). For a renderer tranche it takes `INITIAL_BUFFER_FORMAT` = `DRM_FORMAT_XRGB8888` (`:64`) with all its modifiers and usage `GBM_BO_USE_RENDERING` (`:1270-1288`). Buffers are created with that modifier list (`:534-572`), falling back to `gbm_bo_create` and `DRM_FORMAT_MOD_INVALID` when the list is empty or the call fails (`:550-572`). | read from source |
+| Buffer count | 4 (`NUM_BUFFERS`, `:58`; array `:191`, loop `:608`) | read from source |
+| Format and modifier rule | It binds `zwp_linux_dmabuf_v1` only if the compositor offers version 4 (`:1444-1450`). It asks for per-surface feedback (`:972-978`). Rule at each `done` (`:1322-1371`, scanout branch `:1339-1355`): tranches are walked in order. For a tranche with the **scanout** flag it takes the first format that is not the initial format and that `pixel_format_get_info` knows, with all the modifiers of that format in that tranche, and the buffer usage becomes `GBM_BO_USE_RENDERING | GBM_BO_USE_SCANOUT` (`:1291-1320`). For a renderer tranche it takes `INITIAL_BUFFER_FORMAT` = `DRM_FORMAT_XRGB8888` (`:64`) with all its modifiers and usage `GBM_BO_USE_RENDERING` (`:1270-1289`). Buffers are created with that modifier list (`:534-572`), falling back to `gbm_bo_create` and `DRM_FORMAT_MOD_INVALID` when the list is empty or the call fails (`:550-572`). | read from source |
 | Consequence | On a stock Weston with no scanout tranche the client uses `XR24` with the renderer tranche's modifiers. The source comment says the client only reaches another format if the DRM backend is hacked to treat `XR24` as unsupported by the planes (`:1525-1527`). A hacked Weston is not allowed in the trial plan §7. | read from source (comment); inferred (consequence) |
 | Fullscreen or windowed | Fullscreen: `xdg_toplevel_set_fullscreen(window->xdg_toplevel, NULL)` (`:1002`). The surface also gets an opaque region over the whole output (`:714-717`). | read from source |
 | Lifetime | It stops after `MAX_TIME_SECONDS = 3` seconds (`:1552`, `:1565`). The trial's "two state dumps a few seconds apart" (§5.B.4 of the plan) does not fit this client. | read from source |
@@ -61,12 +63,12 @@ Fourcc names: `XR24` is `DRM_FORMAT_XRGB8888`, `AR24` is `ARGB8888`, `RG16` is `
 
 | Item | Value | Tag |
 |---|---|---|
-| Buffer size | Default 250x250 (`window.buffer_size`, `simple-egl.c:1313-1315`). Fullscreen or maximized: the logical size from the configure (`:516-524`), turned into the buffer size with the transform, fractional scale and integer scale (`:336-418`). With `-r` and fullscreen it is the smaller side squared (`:388-401`). The EGL window is created and resized at that size (`:434-436`, `:410-412`). | read from source |
-| Format | The client does not name a fourcc. It asks EGL for a config with RGB and alpha size 1, GLES2 (`:184-193`). `-o` (opaque) or `-s` (16 bpp) sets the alpha size to 0 (`:199-200`). `-s` also selects a 16-bit config. The wl_buffer format that Mesa then allocates for those configs is not in this file. | read from source (request); inferred (the fourcc: `AR24` without `-o`, `XR24` with `-o`, `RG16` with `-s`) |
+| Buffer size | Default 250x250 (`window.buffer_size`, `simple-egl.c:1313-1315`). Fullscreen or maximized: the logical size from the configure (`:516-524`), turned into the buffer size with the transform, fractional scale and integer scale (`:336-418`). With `-r` and fullscreen it is the smaller side squared (`:388-403`). The EGL window is created and resized at that size (`:434-436`, `:410-412`). | read from source |
+| Format | The client does not name a fourcc. It asks EGL for a config with RGB and alpha size 1, GLES2 (`:185-194`). `-o` (opaque) or `-s` (16 bpp) sets the alpha size to 0 (`:199-200`, `config_attribs[9]`). `-s` also sets `buffer_bpp = 16` (`:1338-1339`). The wl_buffer format that Mesa then allocates for those configs is not in this file. | read from source (request); inferred (the fourcc: `AR24` without `-o`, `XR24` with `-o`, `RG16` with `-s`) |
 | Modifier | Chosen by the EGL driver's Wayland platform, not by this file. | inferred; not measured |
 | Opaque region | Set to the whole window when `-o` or fullscreen (`:614-621`, `:675-681`). | read from source |
-| Fullscreen or windowed | Windowed by default. `-f` calls `xdg_toplevel_set_fullscreen` (`:768-769`). `-m` is maximized. F11 toggles fullscreen (`:1045-1054`). | read from source |
-| Flags | `-d <us>` swap delay, `-f` fullscreen, `-r` fixed ratio when fullscreen, `-m` maximized, `-o` opaque surface, `-s` 16 bpp config, `-b` no vsync (`eglSwapInterval 0`), `-t` tearing, `-T` toggle tearing every 5 s, `-v` moving vertical bar, `-h` help (`:1285-1303`, parsing `:1328-1348`) | read from source |
+| Fullscreen or windowed | Windowed by default. `-f` calls `xdg_toplevel_set_fullscreen` (`:769`). `-m` is maximized (`:771`). F11 toggles fullscreen (`:1050-1054`). | read from source |
+| Flags | `-d <us>` swap delay, `-f` fullscreen, `-r` fixed ratio when fullscreen, `-m` maximized, `-o` opaque surface, `-s` 16 bpp config, `-b` no vsync (`eglSwapInterval 0`), `-t` tearing, `-T` toggle tearing every 5 s, `-v` moving vertical bar, `-h` help (`:1285-1303`, parsing `:1328-1352`) | read from source |
 | Scale hints | If the compositor offers `wp_viewporter` and `wp_fractional_scale_manager_v1` the buffer is scaled by the preferred fractional scale and the surface gets a viewport (`:726-736`, `:773-781`). Weston 12 offers these protocols: not checked here. | read from source (client); not measured (compositor) |
 
 ### 2.5 `weston-terminal` (`terminal.c`, with `window.c` of the toy toolkit)
@@ -75,12 +77,12 @@ Fourcc names: `XR24` is `DRM_FORMAT_XRGB8888`, `AR24` is `ARGB8888`, `RG16` is `
 |---|---|---|
 | Grid size | 80 columns by 24 rows when not fullscreen or maximized (`terminal.c:3126`, `terminal_create` first sets 80x25 at `:3014-3015`). | read from source |
 | Buffer size in pixels | `columns * average_width + margin` by `rows * line_height + margin` plus window frame, with margin 5 (`terminal.c:2959`, `:871-877`). It depends on the font (default `monospace` size 14, `:3159-3160`), so it is not a fixed number. | read from source (formula); not measured (pixels) |
-| Format | The toy toolkit draws with Cairo `ARGB32` (`window.c:699-711`) and the `wl_shm` format is `XRGB8888` if the surface has `SURFACE_OPAQUE`, else `ARGB8888` (`window.c:719-722`). The main surface is created with only `SURFACE_HINT_RESIZE` (`window.c:1324-1332`), so it is `ARGB8888`. Other callers of `surface_create_surface` were not read. | read from source (rule); inferred (`AR24` for the main surface) |
+| Format | The toy toolkit draws with Cairo `ARGB32` (`window.c:699-711`) and the `wl_shm` format is `XRGB8888` if the surface has `SURFACE_OPAQUE`, else `ARGB8888` (`window.c:719-722`). The main surface is created with only `SURFACE_HINT_RESIZE` (`window.c:1322-1333`), so it is `ARGB8888`. The only other caller of `surface_create_surface` is `window.c:1646`, which passes flags `0` for non-main surfaces. | read from source (rule); inferred (`AR24` for the main surface) |
 | Modifier | None (`wl_shm`). | read from source |
 | Opaque region | The terminal widget is not transparent (`terminal.c:2954`), so the widget area is declared opaque inside the frame (`window.c:2141-2150`, `:4100-4103`). A `wl_shm` `AR24` buffer with an opaque region is the case a compositor can treat as opaque. | read from source |
-| Fullscreen or windowed | Windowed by default with a client-side frame. `-f/--fullscreen` or `-m/--maximized` (`terminal.c:3121-3124`). Fullscreen toggles by key (`:2272`). | read from source |
-| Flags | `--fullscreen/-f`, `--maximized/-m`, `--font=NAME`, `--font-size=SIZE`, `--shell=SHELL` (table `terminal.c:3131-3136`, usage text after `:3163`). Defaults come from `weston.ini` section `terminal` (`:3159-3161`). | read from source |
-| Side effects | It forks a shell on a pty (`terminal.c:3106-3112`). On a board that is a login-free shell as the user running it. | read from source |
+| Fullscreen or windowed | Windowed by default with a client-side frame. `-f/--fullscreen` or `-m/--maximized` (`terminal.c:3121-3126`). Fullscreen toggles by key (`:2272`). | read from source |
+| Flags | `--fullscreen/-f`, `--maximized/-m`, `--font=NAME`, `--font-size=SIZE`, `--shell=SHELL` (table `terminal.c:3132-3136`, usage text `:3164-3170`). Defaults come from `weston.ini` section `terminal` (`:3159-3161`). | read from source |
+| Side effects | It forks a shell on a pty (`forkpty` at `terminal.c:3091`, failure message `:3108`). On a board that is a login-free shell as the user running it. | read from source |
 
 ## 3. Proposed scenes
 
@@ -109,7 +111,7 @@ Notes for choosing:
 All read from source. Whether the image has any of them: **not measured**.
 
 - `simple-shm`: entry at `meson.build:157` (needs only Wayland client libs).
-- `simple-dmabuf-egl`: entry at `meson.build:93`, `dep_libdrm_headers`, option `renderer-gl` (`meson.build:112`).
+- `simple-dmabuf-egl`: entry at `meson.build:93`, `dep_libdrm` (not the headers-only dependency), deps `egl`, `glesv2`, `gbm`, option `renderer-gl` (`meson.build:112`).
 - `simple-dmabuf-feedback`: entry at `meson.build:66`, deps `egl`, `glesv2`, `gbm`, option `renderer-gl` (`meson.build:88`).
 - `simple-egl`: entry at `meson.build:132`, option `renderer-gl` (`meson.build:151`).
 - `terminal`: entry at `meson.build:242-244`, depends on the toy toolkit (`dep_toytoolkit`).
@@ -117,14 +119,14 @@ All read from source. Whether the image has any of them: **not measured**.
 ## 5. What this note leaves open
 
 - Which Weston clients are installed on the image: **not measured**. A scene with no installed client is out (plan §5.B.3).
-- Whether upstream tag 12.0.5 equals the NXP commit in the files read here: **not checked**.
+- Whether NXP's `weston-imx-12.0.5` commit `a29bbd0` differs from upstream 12.0.5 in these client files: **not checked** (open item; the image is expected to ship the fork).
 - What the compositor's shell adds to each scene, and which modifiers Weston advertises: **not measured**.
 - Everything about planes beyond the format column, and every timing: **not measured**.
 - No hardware milestone is claimed.
 
 ## 6. Re-check commands (no board)
 
-Run in `clients/` of a checkout of the tag, then fix the numbers above if they moved:
+Run in `clients/` of a checkout of the tag (upstream `3d2cd99`, or the NXP fork for the open item), then fix the numbers above if they moved. Done against upstream on 2026-11-30:
 
 ```
 grep -n "create_window(display, 250\|WL_SHM_FORMAT_XRGB8888" simple-shm.c
