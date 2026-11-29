@@ -156,6 +156,7 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 
 - [`docs/wp5-evidence-plan.md`](docs/wp5-evidence-plan.md): plan for the reproducible demo and benchmark evidence (not yet produced).
 - [`docs/ci.md`](docs/ci.md): what CI runs and what a green run does and does not show.
+- [`docs/ci-vkms.md`](docs/ci-vkms.md): the `vkms` CI job (vkms tests in a QEMU VM, pinned Ubuntu kernel; a virtual device, never a hardware result).
 - [`docs/host-metrics.md`](docs/host-metrics.md): plane-assignment cost of the core on a development host (no board involved).
 - [`docs/board-metrics.md`](docs/board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/observed/` pages).
 - [`docs/dlm-aarch64.md`](docs/dlm-aarch64.md): pinned sources and build script for drm-lease-manager on aarch64.

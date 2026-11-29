@@ -1,0 +1,85 @@
+# Runs scripts/vkms-vm-test.sh inside a QEMU VM on the hosted runner.
+#
+# vkms is a virtual device. A green run here is never a hardware result: it
+# says nothing about any SoC's planes, scanout or timing. No board or device
+# is involved; vkms is loaded only inside the VM, never on the runner.
+name: vkms
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels that pull request's run still in
+# progress. Pushes to main are grouped by commit and never cancelled.
+concurrency:
+  group: vkms-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  vkms:
+    name: vkms
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      # The script builds vm-init, the composition-drm `vkms` and `vkms_fence`
+      # test binaries and the `twoplane` example for this target. The crates
+      # have no build script and rustc links musl self-contained, so the
+      # runner needs no musl-tools.
+      - name: Install Rust (stable, x86_64-unknown-linux-musl)
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-musl
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Install QEMU, cpio and zstd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 cpio zstd
+          qemu-system-x86_64 --version
+
+      # GitHub's documented rule for /dev/kvm on hosted runners. It changes
+      # only the runner. Without KVM the script falls back to TCG (slower).
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "no /dev/kvm: the VM runs under TCG"
+
+      # The wrapper downloads the pinned Ubuntu kernel and module .debs, checks
+      # their sha256 sums and downloads into this directory. Keyed on the
+      # wrapper, which holds the pins.
+      - name: Cache kernel packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vkms-kernel
+          key: vkms-kernel-${{ hashFiles('scripts/ci-vkms-kernel.sh') }}
+
+      # Prints exactly two lines: VKMS_KERNEL=... and VKMS_MODULES=...
+      - name: Prepare the pinned kernel and modules
+        run: scripts/ci-vkms-kernel.sh "$RUNNER_TEMP/vkms-kernel" >> "$GITHUB_ENV"
+
+      # Needs `VERDICT twoplane: PASS` and `VM_TEST_RESULT=0`.
+      - name: Run vkms-vm-test.sh in QEMU
+        run: scripts/vkms-vm-test.sh
+
+      - name: Upload the VM console log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vkms-console-log
+          path: target/vkms-vm/console.log
+          if-no-files-found: ignore
