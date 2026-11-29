@@ -1,0 +1,23 @@
+# Fixture: actions/checkout pinned by tag, not by commit SHA (check d).
+name: vkms
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  vkms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM group perms
+        run: |
+          if test -w /dev/kvm; then echo kvm; fi
+      - name: Fetch pinned kernel
+        run: |
+          export VKMS_KERNEL="$RUNNER_TEMP/vmlinuz"
+          export VKMS_MODULES="$RUNNER_TEMP/modules"
+          scripts/ci-vkms-kernel.sh
+      - name: Run vkms in QEMU
+        run: scripts/vkms-vm-test.sh

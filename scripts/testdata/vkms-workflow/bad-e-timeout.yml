@@ -1,0 +1,24 @@
+# Fixture: no job-level timeout-minutes (check e). The step-level one does
+# not count.
+name: vkms
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  vkms:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Enable KVM group perms
+        run: |
+          if test -w /dev/kvm; then echo kvm; fi
+      - name: Fetch pinned kernel
+        run: |
+          export VKMS_KERNEL="$RUNNER_TEMP/vmlinuz"
+          export VKMS_MODULES="$RUNNER_TEMP/modules"
+          scripts/ci-vkms-kernel.sh
+      - name: Run vkms in QEMU
+        timeout-minutes: 20
+        run: scripts/vkms-vm-test.sh
