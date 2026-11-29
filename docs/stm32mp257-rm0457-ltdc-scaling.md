@@ -6,11 +6,20 @@ counts toward neither M1, M2 nor M3.
 ## Verdict
 
 **RM0457 was not read.** No page of the reference manual was opened, so this file
-holds no document revision and no section numbers. The cause was not a refusal by
-ST's server: this session could not start the download. The sandbox required
-approval for creating the scratch directory under `$TMPDIR` and for the `curl`
-fetch of the ST PDF, and nobody could answer in an unattended run. Nothing was
-downloaded, extracted or committed.
+holds no section numbers. Two attempts on 2026-11-29:
+
+1. First attempt: the sandbox needed approval for the scratch directory and the
+   `curl`, and nobody could answer in an unattended run.
+2. Second attempt, after approval of one exact `curl`: the guessed URL
+   `.../reference_manual/rm0457-stm32mp25x-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf`
+   on st.com returned HTTP 404 (an HTML error page, about 180 kB, no PDF). It was
+   deleted. A search found no direct PDF link; a second guessed URL needed
+   approval and was not run.
+
+Only search-result text was seen: ST's STM32MP257F product page lists RM0457 at
+version 5.0 (updated 19 Sep 2024), and errata ES0598 notes that RM0457 up to
+revision 5 describes the HSERDY flag wrongly (inferred as the newest revision, not
+checked against a PDF). Nothing was committed besides this note.
 
 ## What stays open
 
@@ -26,9 +35,8 @@ are unchanged:
 ## To redo
 
 1. In a new empty directory, download the RM0457 PDF from ST's public document
-   page (the `rm0457` file under `st.com/resource/en/reference_manual/`; the exact
-   file name has to be taken from the product page, since the one tried was not
-   confirmed).
+   page. Take the exact link from the STM32MP2 series documentation page on
+   st.com (the `rm0457-stm32mp25x-...` name guessed on 2026-11-29 gave 404).
 2. `pdftotext -layout` it (it is installed on the host), outside the repository.
 3. Read the LTDC chapter: layer identification and capability registers, the
    `SCA` field, the scaler factor registers and their limits, and the YUV
