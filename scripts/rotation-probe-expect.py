@@ -9,6 +9,14 @@ Reads saved rotation_probe output (files, or stdin when none is given or for
 
   ROT plane=<id> type=<Primary|Overlay|Cursor> value=<name> bits=0x<hex> result=ok
   ROT plane=<id> type=<...> value=<name> bits=0x<hex> result=errno=<n>
+  ROT plane=<id> type=<...> value=<name> bits=0x<hex> result=errno=<n>(<NAME>)
+  ROT plane=<id> type=<...> result=skipped reason=<text>
+
+The example prints the errno with its name, e.g. errno=22(EINVAL); the bare
+errno=<n> form is accepted too. Combined values are written with + by the
+example (rotate-90+reflect-x, reflect-x+reflect-y) and with | in older notes;
+both are read and mapped to the names below. A skipped line makes the plane
+known but leaves it without results, so it is incomplete.
 
 Every plane gets a table line of accepted and refused values:
 
@@ -38,6 +46,8 @@ import sys
 VALUES = ("rotate-0", "rotate-90", "rotate-180", "rotate-270", "reflect-x",
           "reflect-y", "rotate-90|reflect-x", "rotate-0|reflect-x|reflect-y")
 TYPES = ("Primary", "Overlay", "Cursor")
+ALIASES = {"reflect-x|reflect-y": "rotate-0|reflect-x|reflect-y"}
+ERRNO = re.compile(r"errno=(\d+)(?:\([A-Za-z0-9_]*\))?")
 KV = re.compile(r"(\w+)=(\S+)")
 PLANE_LINE = re.compile(r"^PLANE\s+(?:id\s+|plane=)(\d+)\b")
 
@@ -83,10 +93,17 @@ def parse(text):
         if not line.startswith("ROT plane="):
             continue
         f = dict(KV.findall(line))
+        if f.get("result") == "skipped" and "value" not in f:
+            try:
+                planes.add(int(f["plane"]))
+            except (KeyError, ValueError):
+                raise InputError("bad ROT line: " + line)
+            continue
         try:
             plane = int(f["plane"])
             ptype = f["type"]
-            value = f["value"]
+            value = f["value"].replace("+", "|")
+            value = ALIASES.get(value, value)
             int(f["bits"], 16)
             res = f["result"]
         except (KeyError, ValueError):
@@ -97,7 +114,7 @@ def parse(text):
         if res == "ok":
             outcome = None
         else:
-            em = re.fullmatch(r"errno=(\d+)", res)
+            em = ERRNO.fullmatch(res)
             if not em or int(em.group(1)) == 0:
                 raise InputError("bad ROT result: " + line)
             outcome = int(em.group(1))
