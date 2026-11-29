@@ -1,0 +1,189 @@
+# Cache and memory ordering between the MCU R5F, the DSS and Linux (source study for M3-03, scene 12)
+
+Status: source read, written 2026-11-29. **This document claims nothing about hardware.** No board was used, nothing
+was built or run, nothing was measured, no code or test document is changed, and the private showcase was not read.
+Nothing below is `observed`.
+
+It serves [`open-issues.md`](open-issues.md) M3-03 and scene 12 (cache maintenance) of
+[`m3-03-board-test-design.md`](m3-03-board-test-design.md) and [`m3-03-test-plan.md`](m3-03-test-plan.md) (T12). The host
+test [`m3_03_host.rs`](../backends/twoplane/tests/m3_03_host.rs) says scene 12 has no host content, because its fake
+panel reads memory directly. Context: [`am62p-dss-gobit-source.md`](am62p-dss-gobit-source.md),
+[`am62p-dt-source.md`](am62p-dt-source.md), [`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md),
+[`am62p-zephyr-upstream-source.md`](am62p-zephyr-upstream-source.md),
+[`m3-03-r5f-fault-source.md`](m3-03-r5f-fault-source.md).
+
+## Tags and pins
+
+- **read from source**: read by this item on 2026-11-29 in the file, section or function named.
+- **inferred**: concluded from what was read, or general Arm or Linux knowledge that was not re-read here. Every
+  statement about what the hardware does is `inferred`, because the Arm architecture manual and the AM62P TRM were **not
+  read** (see the limits).
+
+| Source | Pin | Read how |
+|---|---|---|
+| Zephyr | tag `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` (the version `scripts/prepare-zephyr.sh` pins) | local checkout, exact files and line numbers; CMSIS under `modules/hal/cmsis` of the same workspace (`CMSIS/Core_R/Include/core_cr.h`) |
+| Linux tidss, `kernel/dma/coherent.c`, `k3-am62p-main.dtsi` | mainline tag `v6.12` | a helper agent read `raw.githubusercontent.com` text and returned quoted lines; line numbers are approximate and a part of `tidss_dispc.c` came back as a summary, so it is not used here |
+| TI `ti-linux-kernel`, branch `ti-linux-6.6.y` | `a7758da1`, as read by the merged studies | only through the repository's own documents named in each row |
+| This repository | the tip of `main` at 2026-11-29 | files read directly |
+
+**Limits, not read.**
+
+- The AM62P TRM, in particular its DSS DMA and coherency sections: the document was not available to this item, so
+  nothing below cites a TRM section. Where the TRM would decide, the row says so.
+- The Arm architecture manual and the Cortex-R5F TRM (cache size, line size, the rule for completion of cache
+  maintenance, MPU attribute encodings).
+- The Verdin board definition and the SoC glue the image is built with (`verdin_am62p/am62p54/mcu_r5f0_0`, from the
+  `YAKOGL_DIR` of [`board-test-am62p-r5f.md`](board-test-am62p-r5f.md)), the demo module's DSS driver, the resource table
+  and the image's final linker script. None of them is in this repository or was read.
+- The board's kernel (`toradex_ti-linux-6.6.y`) and its device tree; the merged studies read TI's tree and Toradex's
+  `k3-am62p-verdin.dtsi` through documents, see [`am62p-dt-source.md`](am62p-dt-source.md).
+
+## What the test does today
+
+| Fact | Tag |
+|---|---|
+| `tests/board/am62p_r5f/` has no board overlay and no linker script of its own: `prj.conf`, `CMakeLists.txt` and `src/` only. The board, its devicetree, its MPU setup and its memory map come from outside the repository. | read from source: `ls tests/board/am62p_r5f` |
+| `prj.conf` sets `CONFIG_SERIAL=n`, `CONFIG_UART_CONSOLE=n`, `CONFIG_RAM_CONSOLE=y`, `CONFIG_PRINTK`, `CONFIG_WATCHDOG=n`, `CONFIG_I2C`, `CONFIG_GPIO`, `CONFIG_FPU`, `CONFIG_FP_HARDABI`, `CONFIG_MAIN_STACK_SIZE=16384`. It does **not** set `CONFIG_DCACHE`, `CONFIG_CACHE_MANAGEMENT`, `CONFIG_ARM_MPU`, `CONFIG_NOCACHE_MEMORY`, `CONFIG_MEM_ATTR` or any cache option. | read from source: `tests/board/am62p_r5f/prj.conf` |
+| The application buffers are `static uint16_t app_mem[2][TEST_APP_MAX_WIDTH * TEST_APP_MAX_HEIGHT] __aligned(64)` in `main.c`: plain `.bss`, 2 MB each at the 1280 x 800 default, no section attribute. The address passed to the plane is `app_mem`'s own address. | read from source: `tests/board/am62p_r5f/src/main.c`; `docs/board-test-am62p-r5f.md` (image size paragraph) |
+| The two safety buffers belong to the driver: the test asks `safety_buffer()` for them and writes them through the returned pointer. Where the driver allocated them and with what attribute was not read. | read from source: `tests/board/am62p_r5f/src/hw_am62p.c`, `scenes.c`; the driver is private and not read |
+| The firmware's console is `CONFIG_RAM_CONSOLE`, a 64 KB region the linker report names `RAM_CONSOLE`. | read from source: `docs/board-test-am62p-r5f.md` |
+| The M3-03 app has the same `env_flush` (`sys_cache_data_flush_range`), but returns its result, and its source comment says whether the region is cached by the R5F "is what scene 12 asks; the MPU attributes are to be read on the board". | read from source: `tests/board/am62p_r5f_m3_03/src/main.c` |
+
+## (a) Is the framebuffer the R5F writes mapped cacheable on the R5F?
+
+**Short answer: provisional. Zephyr's generic Cortex-R5 configuration maps the chosen RAM region write-back and
+cacheable, with the D-cache on from early init. Whether the Verdin image keeps that, and whether `app_mem` lies inside the
+region, depends on the board definition that was not read.**
+
+| Finding | Source | Tag |
+|---|---|---|
+| The SoC series entry `SOC_SERIES_J722S_R5` selects `CPU_CORTEX_R5` and `CPU_HAS_ARM_MPU`. There is no AM62P SoC upstream. The J722S R5 entry is the nearest one; the AM62P entry of the board test comes from outside the repository. | `soc/ti/k3/j722s/Kconfig`; [`am62p-zephyr-upstream-source.md`](am62p-zephyr-upstream-source.md) (a) | read from source |
+| `CONFIG_DCACHE` depends on `CPU_HAS_DCACHE` and defaults to `y`. The Cortex-R5 `CONFIG_CPU_CORTEX_R5` option is in the Cortex-A/R Kconfig next to the other R cores that select `CPU_HAS_DCACHE`. | `arch/Kconfig` (menu "Cache Options", `config DCACHE`) | read from source (the default); `CPU_CORTEX_R5` selecting `CPU_HAS_DCACHE` was not looked at line by line: inferred |
+| `CONFIG_CACHE_MANAGEMENT` has no `default y` in `arch/Kconfig`; it depends on `DCACHE` or `ICACHE`. The J722S entry's Kconfig and defconfig do not set it, and `prj.conf` does not. Without it, `sys_cache_data_flush_range()` returns `-ENOTSUP` and does nothing (see (b)). Whether the board definition selects it was not read. | `arch/Kconfig` (`config CACHE_MANAGEMENT`); `soc/ti/k3/j722s/Kconfig`, `Kconfig.defconfig`; `prj.conf` | read from source; the board's own Kconfig: not read |
+| `soc_early_init_hook()` of the shared K3 R5 code calls `sys_cache_data_enable()` and `sys_cache_instr_enable()`. So the D-cache is on from early boot, before `main()`. | `soc/ti/k3/common/cortex_r/soc.c` lines 53-59 | read from source |
+| `arch_dcache_enable()` for Cortex-A/R sets `SCTLR.C`; if it is already set, it cleans and invalidates the whole D-cache instead. | `arch/arm/core/cortex_a_r/cache.c` lines 49-69 | read from source |
+| The shared K3 R5 MPU table has one region, `"SRAM"`, at `DT_CHOSEN_SRAM_ADDR` with size `REGION_SRAM_SIZE`, attribute `NORMAL_OUTER_INNER_WRITE_BACK_WRITE_READ_ALLOCATE_NON_SHAREABLE`, privileged read/write. A `"Device"` region over `0x0` for 2 GB is added **only** for `CONFIG_SOC_AM2434_R5F0_0`. The file is built when `CONFIG_ARM_MPU` is set. | `soc/ti/k3/common/cortex_r/arm_mpu_regions.c` lines 19-27; `soc/ti/k3/common/CMakeLists.txt` line 24 | read from source |
+| In the BeagleY-AI MCU R5 board (J722S), `zephyr,sram` is `&ddr1`, a 14 MiB `zephyr,memory-region` `"DRAM"` at `0xa1200000`. So there the whole of `.bss` lives in the region the MPU table makes write-back. The node has no `zephyr,memory-attr`. | `boards/beagle/beagley_ai/beagley_ai_j722s_mcu_r5f0_0.dts` lines 19, 47-51 | read from source (for the BeagleY-AI board, not the Verdin) |
+| `z_arm_mpu_init()` programs the table. With `CONFIG_MEM_ATTR` it also programs devicetree regions that carry a `zephyr,memory-attr`, after the static ones. | `arch/arm/core/mpu/arm_mpu.c` (`z_arm_mpu_init`, `mpu_configure_regions_from_dt`) | read from source |
+| For Cortex-A/R the SoC MPU table does not name the peripheral space. Peripheral (DSS register) accesses are therefore either covered by the core's default memory map for addresses outside any MPU region, or by a board table that was not read. | same file; the board is not read | inferred |
+| A Cortex-R5F L1 D-cache is not coherent with a second bus master such as the DSS. Dirty lines stay in the cache until evicted or cleaned, and the DSS reads the memory behind the cache. | Arm Cortex-R5 documentation, not read | inferred |
+
+Consequences for the test, all **inferred**:
+
+1. If the Verdin board definition reuses the shared K3 table with a `zephyr,sram` that holds `.bss` (as the BeagleY-AI
+   board does), then `app_mem` is **cacheable write-back, write-allocate, non-shareable**, and a missing clean leaves
+   dirty lines the DSS cannot see.
+2. If the board instead lists a `zephyr,memory-attr` of non-cacheable for the carve-out, or places the buffers in a
+   no-cache section, the buffers are uncached and `sys_cache_data_flush_range()` is redundant and harmless. Nothing in
+   this repository selects that: `prj.conf` has no `CONFIG_NOCACHE_MEMORY` and `main.c` has no section attribute for
+   `app_mem`.
+3. Whether `.bss` lies inside the region the MPU maps is a property of the board's `zephyr,sram` and the linker. The
+   merged study ([`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md)) already says `.bss` must land in the
+   firmware carve-out or Linux's memory is written; the MPU region has to cover the same range, or the buffer is
+   outside every region. For an address outside every region the Arm background rule applies (privileged access uses the
+   default map if the background region is enabled, else a fault). Which applies was not read.
+4. The test cannot say which case holds. The M3-03 plan's `region cacheable <0|1|unknown>` field is the right place to
+   report it, and today only `unknown` can be printed (plan section 8 says the code that reads it is not written).
+
+## (b) What the R5F must do before the GO bit, and what is done today
+
+**What a producer that writes a framebuffer through a cacheable mapping must do: clean (write back) the D-cache lines of
+the written range, and make sure the clean has completed before the register write that makes the DSS read it.**
+No invalidate is needed for a buffer the DSS only reads. (**inferred**: Arm cache rules, not re-read; the engine's
+buffers are never written by the DSS, see [`m3-03-board-test-design.md`](m3-03-board-test-design.md) 12c.)
+
+| Finding | Source | Tag |
+|---|---|---|
+| `sys_cache_data_flush_range(addr, size)` returns `cache_data_flush_range()` only when both `CONFIG_CACHE_MANAGEMENT` and `CONFIG_DCACHE` are set. Otherwise it returns `-ENOTSUP` and does nothing. | `include/zephyr/cache.h` lines 209-220 | read from source |
+| On Cortex-A/R `cache_data_flush_range` is `arch_dcache_flush_range`. It rounds the start address **down** to the line size, then runs `L1C_CleanDCacheMVA()` on each line while `addr < start + size`, and returns 0. It does not round the end up, but the loop covers the last partial line because the test is `addr < end_addr`. | `include/zephyr/arch/cache.h` lines 108-110; `arch/arm/core/cortex_a_r/cache.c` lines 105-121 | read from source |
+| The line size comes from the Cache Type Register: `arch_dcache_line_size_get()` computes `4 << DminLine`. Zephyr's Kconfig default for the Cortex-A/R `DCACHE_LINE_SIZE` is 32, 64 for R52. | `arch/arm/core/cortex_a_r/cache.c` lines 34-47; `arch/arm/core/cortex_a_r/Kconfig` lines 306-309 | read from source |
+| `L1C_CleanDCacheMVA()` writes `DCCMVAC` and then executes a `__DMB()` (the CMSIS comment: "ensure the ordering of data cache maintenance operations and their effects"). It does **not** execute a `DSB`. `arch_dcache_flush_range()` adds no barrier after its loop. | `modules/hal/cmsis/CMSIS/Core_R/Include/core_cr.h` lines 951-954; `cache.c` lines 105-121 | read from source |
+| `backends/twoplane/ce_twoplane.c` and `ce_twoplane.h` contain no cache call, no barrier and no register write: the backend only calls the driver's functions (`set_app_buffer`, `enable_app_plane`, `safety_flip`, `commit_count`, `latched_count`). The GO write is inside the driver, which is the demo module's and was not read. | grep of `backends/twoplane` for `cache`, `flush`, `dsb`, `dmb`, `barrier`, `fence`: no hit in `ce_twoplane.[ch]` | read from source |
+| The cache clean today lives in the test, not in the backend: `fill_app()` and the safety fill in `scenes.c` call `env->flush(base, height * stride_bytes)` after the last pixel is written and before the scene presents. `main.c` binds it to `sys_cache_data_flush_range`, ignoring the return value. | `tests/board/am62p_r5f/src/scenes.c` lines 94 and 109; `main.c` `env_flush` | read from source |
+| The M3-03 app does the same for 12a and records the return value, whether the start and the length are multiples of 32 bytes, and then deliberately skips the clean in 12b and cleans afterwards. Its line size is a fixed `M3_CACHE_LINE_BYTES 32u`, not read from the core. | `tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c` (`scene12`, `flush`, `M3_CACHE_LINE_BYTES`) | read from source |
+| The engine's contract is that the producer finishes writing, and that the buffer is then registered or handed to the engine: the engine knows nothing of caches. So a clean belongs to the producer or to the backend's `set_app_buffer`, never to the engine core. | `docs/m3-03-board-test-design.md` scene 12; `crates/composition-core` has no cache concept | read from source (design text); the placement is a recommendation: inferred |
+
+Where this leaves the code, as a statement of the gap and not a change:
+
+- The backend does not clean. If the cache is on and the region is cacheable, a producer that does not clean (which the
+  C API does not require it to) has no guard from the backend. Today only the board test cleans. A real producer in a
+  firmware build (M3-05) would have to, or the backend's `set_app_buffer` would. **inferred**
+- Zephyr's clean ends in `DMB`, not `DSB`, so its own code does not wait for completion. **read from source** (CMSIS
+  `core_cr.h`); the consequence is **inferred** (see (c)).
+- A return of `-ENOTSUP` is possible and means no clean happened. `env_flush` in the eight-scene app discards it, so that
+  app cannot tell a missing `CONFIG_CACHE_MANAGEMENT` from a clean that ran. The M3-03 app records it. **read from
+  source** for the discard; the consequence is **inferred**.
+
+## (c) Barriers between the register writes and GO
+
+| Finding | Source | Tag |
+|---|---|---|
+| Zephyr's own `arch_dcache_enable()` and `arch_dcache_disable()` use `barrier_dsync_fence_full()` before writing `SCTLR` and `barrier_isync_fence_full()` after it. They are the places where Zephyr's authors needed completion, and the flush-by-range does not use them. | `arch/arm/core/cortex_a_r/cache.c` lines 49-82 | read from source |
+| Order of the GO sequence in Linux: check GO not busy, write the VP and plane registers, take the event lock, set GO, arm the event. GO is a read-modify-write of bit 5 of `DISPC_VP_CONTROL`. Plane register writes are shadowed and taken in at the next copy. | [`am62p-dss-gobit-source.md`](am62p-dss-gobit-source.md) (a), (c) | read from source (merged doc) |
+| Linux tidss itself calls no cache maintenance and no `dma_sync_*` for the framebuffer. Its files read (`tidss_plane.c`, `tidss_drv.c`, `tidss_kms.c`) use the DRM GEM DMA helpers: `DRM_GEM_DMA_DRIVER_OPS_VMAP`, `drm_gem_fb_create`, `drm_fb_dma_get_scanout_buffer`. `tidss_dispc.c` calls `dma_set_mask_and_coherent(dev, DMA_BIT_MASK(48))`. | Linux `v6.12` `drivers/gpu/drm/tidss/` (helper-agent quotes; `dma_sync` not found in four files; the unread half of `tidss_dispc.c` is not covered) | read from source (partly) |
+| Memory the DSS reads from GEM DMA buffers is coherent for Linux because the DMA API gives the buffer an attribute that matches the device's coherency (coherent mapping, or the device marked `dma-coherent`, or sync calls in the DRM core). Whether the AM62P `dss` node says `dma-coherent` was **not found**: the v6.12 `k3-am62p-main.dtsi` is a short file without a `dss` node, and the shared K3 file was not read. | `k3-am62p-main.dtsi` v6.12 | read from source (absence in that file); the conclusion is inferred |
+| The order needed on the R5F: (1) pixel stores, (2) clean by range, (3) a `DSB` so the clean has completed, (4) the register writes for the plane, (5) a barrier that orders them before the GO write if the device mapping does not already order them, (6) the GO write. A `DMB` after each clean (what CMSIS does) orders the clean against later memory accesses but does not by itself wait for completion; a `DSB` waits. | Arm architecture rules for cache maintenance and Device memory, not read | inferred |
+| Writes to Device or Strongly-ordered memory are ordered with respect to each other by the architecture, so steps 4 to 6 need no extra barrier if the DSS registers are mapped as Device. The shared K3 MPU table does not name the peripheral space (see (a)), so the attribute of the DSS registers is not known from what was read. | Arm architecture rules, not read; MPU table read | inferred |
+| Where the barriers are today: none in the backend; none in the test; the driver's register helpers (and whether `GO` is written through a function that ends in a `DSB`) were not read. | grep of `backends/twoplane` and `tests/board/am62p_r5f*`: no `dsb`, `dmb`, `barrier` | read from source (for the repository); the driver is not read |
+| Zephyr offers `barrier_dsync_fence_full()` (`zephyr/sys/barrier.h`), which `cache.c` includes. A `DSB` after `sys_cache_data_flush_range()` is a one-line change in the test or the backend and would remove the question. | `arch/arm/core/cortex_a_r/cache.c` line 18 (include), uses at lines 66, 79 | read from source; the recommendation is inferred |
+
+Answer to (c): a **`DSB`** is needed after the last clean and before the GO write unless the driver already ends its
+register path with one. A `DMB` alone is what CMSIS issues after each line, and by the architecture's wording that orders
+and does not guarantee completion. All of this is **inferred**; the TRM and the Arm manual were not read. The driver may
+already do it, which only the board run or a reading of the driver can show.
+
+## (d) How Linux maps the same carve-out
+
+| Finding | Source | Tag |
+|---|---|---|
+| Linux does not map the MCU R5F's firmware carve-out for ordinary use. On Verdin and on the SK, `mcu_r5fss0_core0_memory_region` is `0x9b900000`, 15 MiB (`0xf00000`), and `mcu_r5fss0_core0_dma_memory_region` is `0x9b800000`, 1 MiB. Both are in the board's `reserved-memory` node and **`no-map`**; the DMA one is `shared-dma-pool`. | [`am62p-dt-source.md`](am62p-dt-source.md) "Verdin overrides" (TDX 6.6 `k3-am62p-verdin.dtsi`); [`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md) section 3 table (TI `a7758da1` `k3-am62p5-sk.dts`) | read from source (merged docs) |
+| `no-map`: the region is not part of the kernel's linear mapping, so Linux has no cacheable alias of it. This is the standard meaning of the property. The binding text itself was not re-read (the fetch of `reserved-memory.yaml` returned 404). | `reserved-memory.yaml` (not read) | inferred |
+| The driver maps the carve-out only when it loads the firmware: the K3 R5 remoteproc driver gives each static carveout a device address equal to the physical address and maps it with **`ioremap_wc`**. So Linux's own view of the carve-out, while it loads and while the trace buffer is read, is **write-combining, non-cacheable**. | [`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md) row "Region 1" (`k3_r5_reserved_mem_init`) | read from source (merged doc) |
+| The vring DMA pool is a `shared-dma-pool` with `no-map`. `kernel/dma/coherent.c` `dma_init_coherent_memory()` maps such a pool with `memremap(..., MEMREMAP_WC)`, and `rmem_dma_setup()` refuses `reusable`; the `no-map` requirement is enforced only under `CONFIG_ARM`. | Linux `v6.12` `kernel/dma/coherent.c` (helper-agent quotes) | read from source |
+| The Zephyr image's `.bss` (the framebuffers) is zeroed by the loader when Linux loads the ELF: `rproc_elf_load_segments` zero-fills `memsz - filesz` of each `PT_LOAD`. The buffers therefore start cleared if they are in a loaded segment. | [`m3-03-r5f-fault-source.md`](m3-03-r5f-fault-source.md) 3b | read from source (merged doc); that `app_mem` is inside a segment: inferred, the linker script is not read |
+| Linux does not use the carve-out for DSS scanout in the test's route. The SK file enables `dss0` and gives it no carve-out; the Verdin file's display wiring was read for wiring only. The remote core programs the DSS itself, with Linux's tidss stopped or unbound as `docs/remoteproc-bringup.md` of the showcase lists (not read here). | [`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md); [`am62p-dss-sharing-source.md`](am62p-dss-sharing-source.md) | read from source (merged docs); the showcase's list: not read |
+| Same-physical-memory, two views: Linux sees the carve-out write-combining (when it maps it), the R5F sees it write-back cacheable (if (a) holds), the DSS sees the memory behind both. A write-combining Linux view has no stale cache lines to worry about; the R5F's lines are the only ones that can hold data the others cannot see. | combination of the rows above | inferred |
+| The 128 MiB `rtos-framebuffer-memory@93500000` region of TI's shared-display overlay is `no-map` too, but nothing in the Verdin files uses it. It is not the test's carve-out. | [`am62p-dt-source.md`](am62p-dt-source.md) | read from source (merged doc) |
+
+Open points for (d): the Verdin `reserved-memory` sizes and addresses come from the Toradex 6.6 file through the merged
+document, not from this item's reading; the board kernel may differ; and `.bss`'s address in the final ELF (inside the
+15 MiB carve-out, as the merged study says it must be) was not read.
+
+## (e) What a board test can observe if maintenance is missing
+
+All of this is **inferred**; none of it was measured. The photograph is the only direct observation, as the design says.
+
+| Case | What the firmware can see | What the camera can see |
+|---|---|---|
+| Region cacheable, D-cache on, clean skipped (scene 12b as designed: a full buffer of white drawn over a buffer that held another colour and was cleaned before) | Nothing: status, commit and latched counts are the same as in 12a, because a latch is the registers, not the memory. A read back through the cached mapping returns the new data and proves nothing. | The part of the new data still dirty in the cache is not on the panel; the DSS shows what DDR holds, the **old colour** of that buffer (or whatever the loader zero-filled it with). The part already evicted shows the new colour. |
+| Which part is dirty | The buffer is 2 MB at the default size and the R5F's L1 D-cache is small (the Cortex-R5F cache size was not read here; "small" is an assumption). A sequential fill of a buffer many times the cache size evicts the earlier lines through write-back as it goes. Only about the last cache-size of the fill, the **bottom** rows, can still be dirty at the end. | A frame that is the new colour above and the old colour in a **band at the bottom**, a few rows to some tens of rows high at the default panel size, with a sharp edge at a line-size boundary. Not "a mixture at cache-line granularity everywhere" as the design guessed for a buffer the size of a cache. For a small buffer (a few KB, as in the host fake), the whole buffer can still be dirty and the frame would be wholly old. |
+| Region cacheable, clean done, no `DSB`, GO written at once | Counts as in 12a. | Normally the new colour. A rare miss would show as the same bottom band for one frame and corrected by the next frame; it would not be repeatable on demand. Whether the hardware allows this window was not read. |
+| Region cacheable, `CONFIG_CACHE_MANAGEMENT` not set | The flush returns `-ENOTSUP`. The eight-scene app discards it; the M3-03 app prints it (its `FLUSH` lines carry the return value), so 12a would fail its own line. | The same band as the row above, in 12a as well. |
+| Region uncached | 12a and 12b agree in every count. | 12b equals 12a: the plan's "no difference" outcome. The design says this is also an answer. |
+| Stale lines in the R5F cache of a buffer another agent wrote | Not possible in this test: the DSS reads and nothing else writes a buffer except the R5F (design 12c, listed under M3-05). | Not applicable. |
+| Loader zeroing, not caching | An unflushed 12b shows the loader's zero fill (black) if the buffer was never cleaned in the run, not the previous colour. The firmware cannot tell which. | Black bottom band versus old-colour bottom band. To keep the two apart the 12b buffer should have been cleaned with a known colour before; the M3-03 app's `y` buffer may not have been (it is the other buffer of the pair). **inferred** from `scene12` in `m3_03_scenes.c`. |
+
+What follows for the plan (observations of this study, not changes made):
+
+1. 12b's expected picture is a **bottom band**, not a pattern over the whole frame. `camera-check.py` cannot describe
+   it, but a check that samples a row near the bottom edge and a row near the top would separate "all new" from "bottom
+   old". **inferred**
+2. The `cacheable` field cannot be filled in from the Zephyr configuration alone; it needs the board definition or a read
+   of the core's MPU registers (`DRBAR`, `DRSR`, `DRACR`) in the firmware. **inferred**
+3. `-ENOTSUP` from the flush should be treated as a failure in both apps. **inferred**
+4. Which of 12a's pass conditions ("aligned to the line size the core reports") needs the real line size: the plan reads
+   `M3_CACHE_LINE_BYTES` as 32; `arch_dcache_line_size_get()` reads the Cache Type Register. If they differ, the 12a
+   alignment line is wrong, not the run. **read from source** for both functions; the effect is **inferred**
+
+## Not answered by any source read
+
+- The AM62P TRM's DSS section on DMA, the cache or coherency of the memory the DSS reads, and whether the DSS has a
+  per-frame CRC or capture unit the firmware could read (the design leaves this to the tidss study). Not read.
+- The `dma-coherent` property of the AM62P `dss` node in the board's kernel.
+- The Verdin board's `zephyr,sram`, `zephyr,memory-attr` nodes, MPU table and the image's linker script, and so whether
+  `app_mem` is inside a cacheable region.
+- Whether the demo module's DSS driver cleans the safety buffers or ends its register path with a `DSB`.
+- The Cortex-R5F D-cache size and the MPU region attribute encodings.
+
+The remaining answers come from a build with a map file (the address of `app_mem` and the MPU settings), a read of the
+core's MPU registers from the firmware, and the photographs of scene 12.
