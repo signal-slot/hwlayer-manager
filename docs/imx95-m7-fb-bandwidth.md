@@ -15,7 +15,7 @@ Tags: **read from source** = read at the pin in section 1, or carried from a rep
 | S | NXP imx-sm | `https://github.com/nxp-imx/imx-sm`, tag `rel_imx_sm_2026q3`, commit `eec232878ab7dd460f5a8f3767d39dc7e9412efa` |
 | M | MCUXpresso SDK DPU example | `https://github.com/nxp-mcuxpresso/mcuxsdk-examples`, commit `cc8974f843f496ac0ec959c55164766fd0d489bd`, via [imx95-mcux-display.md](imx95-mcux-display.md) |
 
-The formats come from the driver source at pin Z, because `docs/imx95-m7-dpu-formats.md` is not merged in this workspace. Those rows were not re-read here.
+The formats and bytes per pixel were re-checked on 2026-11-29 against [imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) (F), which read the driver at Zephyr `v4.5.0` (Z45). Bytes per pixel (RGB565 2, RGB888 3, ARGB8888 4: F lines 49-51) and the 32 B pitch rule (F line 59) agree with the figures below; no bandwidth number changed. The citations are to F's line numbers at that check. F's other formats (XRGB8888 and the rest, F lines 52-56) are not offered by the stock driver and are not tabulated here. The stock-driver buffer sizing of 4 B per pixel is not stated in F (F line 40 gives `CONFIG_DPU_FB_NUM` and the zero-copy rule only), so it still rests on Z.
 
 The memory docs ([imx95-m7-fb-memory.md](imx95-m7-fb-memory.md), [imx95-m7-memory-map.md](imx95-m7-memory-map.md)) are used as they stand and are not edited. Other items are changing both, so cross-check the placement rows against their merged versions.
 
@@ -26,7 +26,8 @@ The memory docs ([imx95-m7-fb-memory.md](imx95-m7-fb-memory.md), [imx95-m7-memor
 | Panel active size | 1280 x 800 = 1,024,000 pixels | read from source (P) |
 | Timing, original set (the set the board shows) | pixel clock 71.1 MHz typ; totals 1440 x 823 | read from source (P: clock, porches, sync lengths; the totals are the sum, inferred) |
 | Timing, V2 set (not on this board) | 64.5 MHz; totals 1322 x 813 | same |
-| Formats the Zephyr driver offers | RGB565 (2 B), RGB888 (3 B), ARGB8888 (4 B); pitch aligned to 32 B | read from source (Z, via [imx95-m7-dpu-driver.md](imx95-m7-dpu-driver.md)) |
+| Formats the Zephyr driver offers | RGB565 (2 B), RGB888 (3 B), ARGB8888 (4 B); pitch = `ROUND_UP(width x B, 32)` | read from source ([imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) lines 37, 49-51, 59, Z45 `display_socionext_dpu.c:171-182`, `:21`) |
+| Engine reach of those formats | RGB565 and ARGB8888 are plannable; RGB888 has no engine constant and is not in Linux's format list, so a Linux-vs-Zephyr scene cannot use it; the RGB888 rows below are driver-only arithmetic | read from source ([imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) lines 49-51, 88) |
 | Stock driver buffer sizing | `CONFIG_DPU_FB_NUM` copies (default 2) at 4 B per pixel whatever the format | read from source (Z `:339-345`, via that doc) |
 | Fetch address | 64-bit register pair in the hardware; the Zephyr driver passes a 32-bit address | read from source (L, Z, via the memory map) |
 
@@ -51,7 +52,7 @@ Original timing (71.1 MHz, 59.994 Hz), one full-screen layer:
 
 V2 timing (64.5 MHz, 60.012 Hz): the average is 122.9 / 184.4 / 245.8 MB/s for 2 / 3 / 4 B. The peaks are 129.0 / 193.5 / 258.0 MB/s. The V2 set is not what this board shows.
 
-Pitches are all multiples of 32, so no padding is added.
+Pitches are all multiples of 32, so no padding is added (rule: [imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) line 59).
 
 ### One layer and two layers
 
@@ -65,7 +66,7 @@ Original timing, average, ARGB8888 on both layers = 2 x 245.7 = **491.5 MB/s**. 
 | 1 | ARGB8888 | 245.7 MB/s | 284.4 MB/s |
 | 2 full-screen | RGB565 + RGB565 | 245.7 MB/s | 284.4 MB/s |
 | 2 full-screen | ARGB8888 + ARGB8888 | 491.5 MB/s | 568.8 MB/s |
-| 2 full-screen | RGB888 + RGB888 | 368.6 MB/s | 426.6 MB/s |
+| 2 full-screen | RGB888 + RGB888 (driver-only; no engine format, formats doc line 50) | 368.6 MB/s | 426.6 MB/s |
 
 For comparison only: the MCUXpresso example sets the display AXI root to 800 MHz, `dispapb` to 133 MHz (div 3) and `dispocram` to 333 MHz (read from source, M, via [imx95-mcux-display.md](imx95-mcux-display.md)). These are clock rates. The AXI data width, the DPU's burst behaviour and the DDR controller's share to the display were **not found** in any source read. They cannot be turned into a bytes-per-second limit here. Whether 492 MB/s is small against the bus is unknown; the figure stands alone.
 
