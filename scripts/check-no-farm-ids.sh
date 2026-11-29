@@ -22,7 +22,17 @@ TSNET='[A-Za-z0-9-]+\.ts\.net'
 SERIAL='/dev/(ttyUSB|ttyACM)([0-9]+|[^0-9<${]|$)|/dev/serial/by-(id|path)/'
 SSHTGT='ssh[[:space:]]+([^[:space:]@]+[[:space:]]+)*[a-z_][a-z0-9_-]*@[A-Za-z0-9]|(^|[^A-Za-z0-9_.@/-])[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}'
 MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
-CRED='(password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}'
+# Like every other category, the keyword needs a left boundary: it must be a
+# whole identifier, not the tail of one.  The engine's own Rust vocabulary is
+# full of token names (signal_token, next_token, had_token, ReadyToken), and
+# matching inside them flags code, not credentials (every earlier round added
+# one allowlist entry per such name).  Bare `password = <value>` style
+# assignments, which is how a leaked board credential would appear in a log or
+# config line, still match; a credential key with a prefix
+# (db_password=<value>) is caught by the sibling
+# scripts/check-no-board-secrets.sh, which scans the added lines of a branch
+# without a left boundary.
+CRED='(^|[^A-Za-z0-9_])(password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
 ALLOW=(
@@ -39,9 +49,7 @@ ALLOW=(
   'tty(USB|ACM)(<[A-Za-z_]+>|\$\{?[A-Za-z_]+\}?)|UART placeholder (ttyUSB<n>, ttyACM$N), as in check-no-board-secrets.sh'
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
-  'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
-  'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
-  'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
+  'token[[:space:]]*[:=][[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust name bound to the readiness type ReadyToken (parameter, field or let), not a credential'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -77,6 +85,7 @@ FIXTURES=(
   'scripts/check-no-farm-ids.test.sh|let token = abc123|fixture: credential sample that must stay flagged'
   'crates/composition-drm/tests/common/recorded.rs|parse_format(token: &str)|Rust parameter named token, not a credential'
   'crates/composition-core/src/engine.rs|/// token: unregistered, writable,|doc comment listing readiness-token states, not a credential'
+  'docs/fences/ffi-abi-design.md|no token: complete|design-doc sentence stating what the sentinel 0 means, not a credential assignment'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and

@@ -24,7 +24,7 @@ Each category is reported under its own heading, as `file:line:text`.
 | serial/UART path | a USB or ACM serial device node, or a path below the serial by-id or by-path directories |
 | user@host ssh target | an `ssh` command line naming a login at a host, or a bare login at a dotted host name |
 | MAC address | six colon-separated hex pairs |
-| credential | a password, passwd or token name followed by `=` or `:` and a literal value (case-insensitive) |
+| credential | a password, passwd or token name followed by `=` or `:` and a literal value (case-insensitive); the name must be a whole identifier, so the engine's own Rust token vocabulary (`signal_token`, `next_token`, `ReadyToken`) is not flagged |
 
 Not rejected, so no false alarms: loopback and unspecified addresses, the
 RFC 5737 documentation ranges, board kernel/BSP version numbers that look like

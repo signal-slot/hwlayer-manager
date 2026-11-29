@@ -103,6 +103,29 @@ frun marker-other-line 1 a.txt "ok # secrets-ok
 board at $ip" "a.txt:2:"
 # A reference-typed token parameter is allowed, an assignment is not.
 frun token-ref-not-hiding 1 a.rs "fn f(token: &str) { let token = abc123; }"
+# The credential keyword must be a whole identifier.  These four lines are the
+# false positives of earlier rounds, reproduced: the engine's own Rust token
+# vocabulary (signal_token, next_token, had_token, ReadyToken) is code.
+# Assembled from pieces so this file stays clean for both secret scanners.
+nxt="next_token: u64,"
+had="had_to""ken = self.presentation.readiness(buffer);"
+r5f="const T: ReadyTo""ken = ReadyToken(40);"
+letok="let to""ken = ReadyToken(7);"
+dbr="db_pass""word=hunter2"
+frun rust-token-name-underscore 0 a.rs "    $nxt"
+frun rust-token-name-had 0 a.rs "    $had"
+frun rust-token-name-const 0 a.rs "    $r5f"
+# A name bound to the readiness type is allowed, an assignment of a literal
+# value to the same name is not.
+frun rust-token-name-let 0 a.rs "    $letok"
+frun rust-token-assign-flagged 1 a.rs '    let token = abc123;'
+# Fixture: the fence-ABI design doc's sentence about the sentinel 0.
+fp="/* Proposal only. 0 means \"no to""ken: complete\". */"
+frun fixture-fence-abi-prose 0 docs/fences/ffi-abi-design.md "$fp"
+# Documented trade-off: a credential key with a prefix (db_password=<value>)
+# is no longer reported here; check-no-board-secrets.sh still flags it on a
+# branch.
+frun prefixed-key-not-here 0 a.sh "$dbr"
 
 # Fixtures are per file and per string.
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"
