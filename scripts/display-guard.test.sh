@@ -192,6 +192,78 @@ check "refused paths: weston never stopped" state_is u.weston active
 check "refused paths: nothing written" test ! -e /var/tmp/dg-state
 check "refused paths: no relative file" test ! -e relative-state
 
+# starts UNIT: how many times `systemctl start UNIT` was issued.
+starts() { grep -cx "start $1" "$MOCK_DIR/log" 2> /dev/null; }
+# wait_for FILE-TEST...: poll up to 5 s for a condition.
+wait_for() {
+	i=0
+	while ! "$@" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+}
+
+# 13. a failing guarded command: the EXIT trap restores, its status is kept
+reset
+echo active > "$MOCK_DIR/u.weston"
+out=$(sh "$script" run --drm-master "$T/sf" -- sh -c 'exit 42')
+rc=$?
+check "trap/failure: exit status 42 kept" eq $rc 42
+check "trap/failure: weston active again" state_is u.weston active
+check "trap/failure: restore reported" has "$out" "DISPLAY-GUARD restored weston.service active"
+check "trap/failure: confirmed with is-active weston" logged "is-active weston"
+check "trap/failure: started exactly once" eq "$(starts weston.service)" 1
+
+# 14. the guarded command itself is killed with TERM (not the helper)
+reset
+echo active > "$MOCK_DIR/u.weston"
+sh "$script" run --drm-master "$T/sf" -- \
+	sh -c 'echo $$ > "$MOCK_DIR/cpid"; exec sleep 30' > "$T/out" 2>&1 &
+gp=$!
+wait_for test -s "$MOCK_DIR/cpid"
+check "child TERM: weston stopped while the command runs" state_is u.weston inactive
+kill -TERM "$(cat "$MOCK_DIR/cpid")"
+wait $gp
+rc=$?
+check "child TERM: exit status 143 (128+TERM)" eq $rc 143
+check "child TERM: weston active again" state_is u.weston active
+check "child TERM: restore reported" has "$(cat "$T/out")" "DISPLAY-GUARD restored weston.service active"
+check "child TERM: started exactly once" eq "$(starts weston.service)" 1
+
+# 15. no double restart: more signals while the restore is under way, then
+# the EXIT trap, still give one start per unit. A wrapper slows `start` so
+# the second and third signals land inside the restore.
+reset
+echo active > "$MOCK_DIR/u.weston"
+echo active > "$MOCK_DIR/u.gdm"
+mkdir -p "$T/slowbin"
+cat > "$T/slowbin/systemctl" << EOF
+#!/bin/sh
+[ "\$1" = start ] && { : > "\$MOCK_DIR/starting"; sleep 1; }
+exec "$T/bin/systemctl" "\$@"
+EOF
+chmod +x "$T/slowbin/systemctl"
+set -m
+PATH=$T/slowbin:$PATH sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
+gp=$!
+wait_for grep -qsx 'stop weston.service' "$MOCK_DIR/log"
+sleep 0.3
+kill -TERM $gp
+wait_for test -e "$MOCK_DIR/starting"
+kill -TERM $gp 2> /dev/null
+kill -INT $gp 2> /dev/null
+wait $gp
+rc=$?
+set +m
+check "repeat signals: exit status 143 from the first TERM" eq $rc 143
+check "repeat signals: weston started exactly once" eq "$(starts weston.service)" 1
+check "repeat signals: gdm started exactly once" eq "$(starts gdm.service)" 1
+check "repeat signals: weston active again" state_is u.weston active
+check "repeat signals: gdm active again" state_is u.gdm active
+check "repeat signals: one restored line per unit" eq "$(grep -c '^DISPLAY-GUARD restored' "$T/out")" 2
+# The plain success path must not restart twice either (finish + EXIT trap).
+reset
+echo active > "$MOCK_DIR/u.weston"
+sh "$script" run --drm-master "$T/sf" -- true > /dev/null
+check "success path: weston started exactly once" eq "$(starts weston.service)" 1
+
 # 12. only is-active/stop/start were used; the script has no forbidden command
 check "no other systemctl verb in any run" test ! -f "$MOCK_DIR/bad"
 check "script has no forbidden commands or hosts" test -z "$(grep -vE '^[[:space:]]*#' "$script" | grep -E 'fw_setenv|saveenv|mmcblk|apt-get|dpkg|opkg|ssh|@[a-z]')"
