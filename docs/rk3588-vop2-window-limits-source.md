@@ -1,98 +1,104 @@
-# RK3588 VOP2: limits that could refuse many simultaneous windows (mainline v6.18)
+# RK3588 VOP2: what could refuse eight simultaneous windows (mainline v6.18)
 
-Written 2026-11-29 (host UTC) for question Q4 of `docs/rk3588-backend-design.md`
-§7 (can eight windows be shown at once). No board was touched. Nothing here is a
-measurement.
+Written 2026-11-30 (host UTC) for question Q4 of `docs/rk3588-backend-design.md`
+§7 (can eight windows be shown at once). It is a source read only. No board was
+touched, and nothing here is a measurement.
 
-## How this page was made
+## Version and scope
 
-`rockchip_drm_vop2.c` (2793 lines) and `rockchip_vop2_reg.c` (2577 lines) were
-fetched at tag `v6.18` over HTTPS on 2026-11-29 (one file per request, kept
-outside the repository) and the lines below were checked against them. Rows
-tagged **read from source** were re-checked on that copy; rows that say
-"(cited)" keep a line range copied from `docs/rk3588-vop2-window-assign-source.md`,
-`docs/rk3588-vop2-limits-source.md` or `docs/rk3588-kernel-compare.md`
-(2026-11-28) that was not re-checked. The tag object was not re-resolved;
-the line counts match those earlier docs.
+- Version read: mainline Linux tag `v6.18`. `docs/vc4-rk-kernel-compare.md`
+  covers the vc4 boards only and gives no NanoPC-T6 kernel version, so the
+  task's fallback, `v6.18`, applies. The board's kernel (`6.18.55`, an Armbian
+  `rockchip64` build) is compared with `v6.18` for these two files in
+  [rk3588-kernel-compare.md](rk3588-kernel-compare.md). That page reports a
+  layer-config wait change and line shifts, not changes to the checks cited
+  here (inferred from that page; not re-read for this one).
+- Files read: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c` (2793 lines) and
+  `drivers/gpu/drm/rockchip/rockchip_vop2_reg.c` (2577 lines) at `v6.18`, from
+  the copy in the project's dependency cache that the earlier VOP2 source reads
+  used. Its line counts match theirs. A fresh download to cross-check the copy
+  was not possible on this node, so treat the copy's identity with `v6.18` as
+  inferred from those matching counts.
+- Out of scope: vendor (BSP) and Armbian trees
+  ([rk3588-armbian-vop2-patches.md](rk3588-armbian-vop2-patches.md) covers
+  Armbian), the DRM core, and device-tree files.
 
-Tags: **read from source** = checked on the fetched `v6.18` copy; **(cited)**
-= taken from an earlier doc and not re-checked; **inferred** = drawn by this page.
-`V2C` = `rockchip_drm_vop2.c`, `V2R` = `rockchip_vop2_reg.c`, both at `v6.18`.
-The running board kernel is `6.18.55-current-rockchip64` (observed 2026-11-27,
-`docs/linux-board-scenarios.md`); `docs/rk3588-kernel-compare.md` found the two
-files differ from `v6.18` only in rows 13 and 14 (line shifts, a layer-config
-wait change), not in the checks below.
+Abbreviations: `V2C` = `rockchip_drm_vop2.c`, `V2R` = `rockchip_vop2_reg.c`,
+both at `v6.18`. Each **read from source** row cites lines in that copy, all
+re-checked on 2026-11-30. **inferred** marks a conclusion this page draws.
 
-## 1. Paths that can refuse many windows on one CRTC
+## (a) How many windows, and how they are split between video ports
 
-| # | Path | What it does | Tag |
+| # | Finding | Tag |
+|---|---|---|
+| A1 | RK3588 has 8 windows: `Cluster0-win0` to `Cluster3-win0` and `Esmart0-win0` to `Esmart3-win0`. `win_size = ARRAY_SIZE(rk3588_vop_win_data)` | read from source (V2R:1121-1267 table rows, names at 1123, 1142, 1161, 1180, 1199, 1216, 1233, 1250; `win_size` V2R:2529) |
+| A2 | RK3588 has 4 video ports: `nr_vps = 4` | read from source (V2R:2524) |
+| A3 | Every one of the 8 windows has `possible_vp_mask = BIT(0) \| BIT(1) \| BIT(2) \| BIT(3)`. The table does not tie any window to a port | read from source (V2R:1126, 1145, 1164, 1183, 1201, 1218, 1236, 1252) |
+| A4 | A port becomes a CRTC only if its device-tree port has a remote endpoint. `nvps` counts those ports | read from source (V2C:2362-2366 skip; `nvps++` V2C:2374) |
+| A5 | Each CRTC gets as its primary the first unused window whose table type is PRIMARY (the four Clusters, V2R:1139, 1152, 1171, 1190), with `possible_crtcs = BIT(nvp)`. A CRTC with no such window fails probe with `-ENOENT`. Esmarts are OVERLAY in the table (V2R:1208, 1225, 1242, 1259), so at most four CRTCs can get a primary | read from source (V2C:2378-2415, `BIT(nvp)` at 2400, the error at 2412-2414) |
+| A6 | Every remaining window (unused Clusters and all Esmarts) is registered as an OVERLAY whose `possible_crtcs` has one bit per registered CRTC (all of them, given A3) | read from source (V2C:2417-2447, the mask built at 2430-2441) |
+| A7 | RK3588 has no mirror windows: `vop2_is_mirror_win` returns true only for `soc_id == 3566` | read from source (V2C:2314-2330) |
+| A8 | The per-port layer budget is set once at probe: `vp->nlayers = win_size / nvps` for each used port. On RK3588 that is 8 with one used port, 4 with two, 2 with three (8/3, integer division) and 2 with four. The comment says the count is "very hard to change ... during runtime" | read from source (V2C:2474-2484) |
+| A9 | So the split is not fixed per window. Any window can reach any CRTC, but each CRTC may hold at most `nlayers` planes at once. With two used ports, as on the recorded NanoPC-T6 topology, the 8 windows are 4 + 4 | A8 read from source; the two-port case inferred (the port count comes from the board's device tree, not read here) |
+
+## (b) What atomic_check refuses when many planes share one CRTC
+
+| # | Check | Refuses | Tag |
 |---|---|---|---|
-| L1 | Per-CRTC layer count, `vop2_crtc_atomic_check` | Counts the planes in the CRTC state; `nplanes > vp->nlayers` returns `-EINVAL`. The primary is counted. It is the only per-port layer cap in the driver | read from source (V2C:1816-1834, the check is at 1832) |
-| L2 | `nlayers` value | `vp->nlayers = win_size / nvps` for each used port. RK3588 has `win_size` 8, so 8 with one port, 4 with two, 2 with three, 2 with four (integer division). `nvps` counts ports that have a device-tree remote endpoint | read from source (V2C:2483; `nvps` is incremented only for a port with a remote endpoint, V2C:2361-2371; `.win_size` V2R:2529) |
-| L3 | Window-to-port reach | Every window row has `possible_vp_mask = BIT(0)..BIT(3)`; `possible_crtcs` of an overlay has one bit per registered CRTC. So the table does not limit which windows one CRTC may use | read from source (cited: V2R:1126-1252; V2C:2417-2445) |
-| L4 | Primary per CRTC | Each registered CRTC gets the first unused window of type PRIMARY (a Cluster) at probe; a CRTC with none fails probe. Fewer active ports means extra Clusters become overlays | read from source (cited: V2C:2378-2414; `possible_crtcs = BIT(nvp)` at V2C:2400) |
-| L5 | zpos range | zpos is 0..`registered_num_wins - 1` (0..7) on every plane, not per CRTC. The DRM core normalises zpos per CRTC; equal values are ordered by plane id, not rejected | read from source (V2C:2301-2302; core `drm_atomic_helper.c:1115-1116`, `drm_blend.c:437-446`) |
-| L6 | Layer mixer slot | Slot is `normalized_zpos + ofs`, `ofs` the sum of `nlayers` of lower-numbered ports; the overlay code is `rk3568_vop2_setup_overlay`. This is programming, not a check | read from source (cited: V2R:2161-2165, 2457-2461) |
-| L7 | Port mux | Per-port layer counts are written to `PORT0..2_MUX` as running totals; port 3 is a fixed value 7 on RK3588. Programming, not a check | read from source (cited: V2R:2123-2152) |
-| L8 | Window migration | `OVL_PORT_SEL` is written per window; a window moving between ports or a zpos change waits for the mux and layer config latch. Not a check | read from source (cited: V2R:2170-2260) |
+| B1 | `vop2_crtc_atomic_check`: counts every plane in the new CRTC state (`drm_atomic_crtc_state_for_each_plane`, so the primary counts too) | `nplanes > vp->nlayers` returns `-EINVAL`. This is the only per-CRTC count check in the driver | read from source (V2C:1816-1836, loop 1829-1830, check 1832-1833) |
+| B2 | `vop2_crtc_atomic_check_gamma`, called first | Gamma LUT state only. It does not depend on how many windows are enabled | read from source (call at V2C:1825; the `nr_vps` loop of the gamma helper at V2C:926-933) |
+| B3 | `vop2_plane_atomic_check`: `drm_atomic_helper_check_plane_state` with `min_scale = 1/8`, `max_scale = 8`, the same for every window class | Per plane, against its own src/dst only | read from source (V2C:1004-1005, 1020-1024) |
+| B4 | Same function: format conversion | Unsupported fourcc returns the negative `vop2_convert_format` result | read from source (V2C:1029-1031) |
+| B5 | Same function: source or destination under 4x4 | Not a refusal. The plane is made invisible and 0 is returned | read from source (V2C:1033-1040) |
+| B6 | Same function: source above `max_input` (4096 x 4320 on RK3588) | `-EINVAL`, per plane | read from source (V2C:1042-1050; `max_input` V2R:2525) |
+| B7 | Same function: odd source x with a YUV format | `-EINVAL`, per plane | read from source (V2C:1056-1059) |
+| B8 | Cluster/Esmart pairing | None. No check in either function relates one window to another (no Cluster win0/win1 pairing, and no Cluster-versus-Esmart mix rule) | read from source (V2C:994-1062 and 1816-1836 read whole) |
+| B9 | Bandwidth, line buffer, total scaling | None. Neither atomic_check reads any bandwidth, clock, line-buffer or summed-scaling value. `max_output` (V2R:2526) is not read in `V2C` (no match) | read from source (same ranges; text search of `V2C` for `bandwidth` and `max_output`: no match) |
+| B10 | Consequence | On one CRTC the first count refusal is plane `nlayers + 1`: plane 9 with one used port (so never, with 8 windows), plane 5 with two. Eight windows on one CRTC need a device tree with only one connected port | inferred from B1 and A8 |
 
-## 2. Per-plane checks that apply to every window in the set
+## (c) Do AFBC or scaling rules per window type limit how many can be active?
 
-| # | Path | Refuses | Tag |
-|---|---|---|---|
-| P1 | Scale range, `vop2_plane_atomic_check` | `min_scale` 1/8, `max_scale` 8, same for every class; the table's per-class `max_upscale_factor`/`max_downscale_factor` (4 Cluster, 8 Esmart) are not read by `V2C` | read from source (V2C:1004-1005 and 1020-1022; the table fields are not referenced in `vop2.c`: no match; table V2R:1121-1275) |
-| P2 | Source size | Source width or height above `max_input` (4096 x 4320 on RK3588) gives `-EINVAL`; no per-class value | read from source (V2C:1042-1050; V2R:2525) |
-| P3 | Minimum size | Source or destination edge under 4 px makes the plane invisible and returns 0, so it does not refuse | read from source (cited: V2C:1032-1041) |
-| P4 | YUV origin | Odd source x with a YUV format gives `-EINVAL` | read from source (cited: V2C:1052-1059) |
-| P5 | Format | Unsupported fourcc returns the negative result of `vop2_convert_format` | read from source (cited: V2C:1030-1032) |
-| P6 | Modifier and format pair | Checked at framebuffer creation (`rockchip_vop2_mod_supported`), not in atomic check: `DRM_FORMAT_MOD_INVALID` refused; 10-bit RGB needs AFBC on RK3588; other non-linear modifiers must be in the plane's list and convert to an AFBC format | read from source (cited: V2C:380-422) |
-| P7 | AFBC alignment | Width is aligned down to a multiple of 4 silently; no error | read from source (cited: V2C:1245-1249) |
-| P8 | Rotation | Per-window `supported_rotations` (Cluster: 90, 270, reflect X, reflect Y; Esmart: reflect Y). Refused by the core's property range, not by this driver | read from source (cited: V2R:1131-1132, 1207); the core refusal is inferred |
-| P9 | Gamma | `vop2_crtc_atomic_check_gamma` can refuse a CRTC; it concerns the gamma LUT, not windows | read from source (cited: V2C:1789, 1825) |
+| # | Finding | Tag |
+|---|---|---|
+| C1 | AFBC: the modifier/format pair is checked when the framebuffer is created (`rockchip_vop2_mod_supported`), per plane. On RK3588 the rules are: `DRM_FORMAT_MOD_INVALID` is refused, 10-bit XRGB/XBGR need an AFBC modifier, and any non-linear modifier must be in that plane's list and map to an AFBC format. The RK3568-only rule "Cluster needs AFBC" does not apply to RK3588. Nothing counts AFBC windows | read from source (V2C:383-422; the RK3568 condition at 392-400, the RK3588 10-bit rule at 402-409) |
+| C2 | AFBC at update time: the width is silently aligned down to a multiple of 4, and an unaligned stride with mirror or rotate only logs a debug line. Neither returns an error | read from source (V2C:1245-1249, 1293-1296) |
+| C3 | Scaling: the per-class table values (`max_upscale_factor` / `max_downscale_factor` 4 for Cluster, 8 for Esmart) are not used by the check. B3's 1/8..8 applies to every window. There is no rule about how many windows may scale at once | read from source (table V2R:1136-1137, 1156-1157, 1175-1176, 1194-1195, 1212-1213, 1229-1230, 1246-1247, 1263-1264; B3) |
+| C4 | Esmart scale-down workaround: when `actual_w % 16 == 1`, a non-AFBC window drops one source pixel. This is an adjustment, not a refusal | read from source (V2C:1233-1243) |
+| C5 | Rotation: Clusters offer 90/270 plus reflects, Esmarts offer reflect-Y only. That is a per-plane property range, not a count. The Cluster line-buffer mode (2 when rotated 90/270, else 0) is written at update time and is never a reason to refuse | read from source (V2R:1131, 1150, 1169, 1188, 1207, 1224, 1241, 1258; `vop2_get_cluster_lb_mode` V2C:520-528, written at 1397-1399) |
+| C6 | Answer: no. Within these two files no AFBC or scaling rule limits how many of the eight windows are active at once. Each rule refuses or adjusts one plane on its own | inferred from C1-C5 and B8-B9 |
 
-## 3. Limits looked for and not found
+## (d) Does the VP/layer mixer setup cap the number of active layers?
 
-Read from source (cited: absence reported by `docs/rk3588-vop2-window-assign-source.md`
-R11 and `docs/rk3588-vop2-limits-source.md` §1-2):
+| # | Finding | Tag |
+|---|---|---|
+| D1 | RK3588 uses `rk3568_vop2_setup_overlay`, which calls `rk3568_vop2_setup_layer_mixer` | read from source (`rk3588_vop_ops` V2R:2457-2461; call at V2R:2338) |
+| D2 | The port mux is written from `nlayers`: `PORT0_MUX = vp0.nlayers - 1`, `PORT1_MUX = vp0 + vp1 - 1`, `PORT2_MUX = vp0 + vp1 + vp2 - 1` (8 = unused when a port has 0 layers), and on RK3588 `PORT3_MUX` is fixed at 7. The mixer slots are therefore partitioned by the probe-time `nlayers` of A8 | read from source (V2R:2132-2152) |
+| D3 | Layer slot of a plane = `normalized_zpos + ofs`, where `ofs` is the sum of `nlayers` of the lower-numbered ports. No bounds check is done there. B1 keeps `normalized_zpos` below `nlayers` for the CRTC, so a plane cannot spill into the next port's slots | read from source (V2R:2158-2166); the no-spill claim inferred from B1 |
+| D4 | Moving a window between ports or reordering it rewrites `OVL_PORT_SEL`/`OVL_LAYER_SEL` and may wait for the previous layer config to latch. This is programming, not a refusal | read from source (V2R:2170-2269, the wait at 2266-2267) |
+| D5 | Answer: the mixer adds no cap of its own. Its partition is the same `nlayers` that B1 enforces, so the effective cap is `win_size / nvps` per CRTC and 8 in total | inferred from D2-D3 and A8 |
 
-- No bandwidth or memory-bus check (a search for `bandwidth` found nothing).
-- No line-buffer check in atomic check. The Cluster line-buffer mode
-  (`vop2_get_cluster_lb_mode`, V2C:514-528) is chosen at update time (2 for
-  rotate 90/270, else 0) and is hardware state, not a reject reason. No
-  line-buffer mode is written for Esmart (V2R:396).
-- No cap on how many Cluster, Esmart or AFBC windows are used.
-- `max_output` is data only; no line in `V2C` reads it.
+## Summary for Q4 (inferred)
 
-## 4. What this implies for a TEST_ONLY sweep (inferred)
+- From these two files, the only thing that can refuse eight simultaneous
+  windows is the per-CRTC layer count (B1) against `nlayers = 8 / nvps` (A8).
+  Eight on one CRTC can pass only when one port is connected in the device
+  tree. With two connected ports the most is 4 per CRTC, and 8 in total only
+  when both CRTCs are active.
+- No pairing, AFBC-count, bandwidth, line-buffer or summed-scaling check
+  exists in these files. A TEST_ONLY pass therefore says nothing about
+  scan-out underflow; only a real commit and a picture can.
+- The merged TEST_ONLY sweeps are in
+  [rk3588-vop2-session-sweep-2026-11-28.md](rk3588-vop2-session-sweep-2026-11-28.md).
+  This page does not restate their results.
 
-- inferred: the first refusal as windows are added on one CRTC is L1. With one
-  port exposed it should come after eight planes (so none); with two exposed
-  CRTCs, `nlayers` is 4 and the fifth plane on one CRTC returns `-EINVAL`. The
-  recorded board exposes two CRTCs (`docs/observed/rk3588-topology.md`), so
-  four per CRTC is the expectation, if the running kernel matches `v6.18` here.
-- inferred: whether an idle but exposed CRTC lowers `nlayers` depends on
-  whether its port has a device-tree endpoint (L2). The sweep cannot tell this
-  from the source alone.
-- inferred: since no bandwidth or line-buffer check exists (section 3), a
-  sweep that passes at any count says nothing about underflow at scan-out; only
-  a real commit and a picture can.
-- inferred: a failure below the layer cap would come from a per-plane rule
-  (P1 to P6), for example a scaled plane or an AFBC buffer, not from the count.
-- inferred: if the first refusal is below four per CRTC, or the board accepts
-  more than `nlayers`, the running Armbian tree differs from `v6.18` in these
-  functions (`docs/rk3588-armbian-vop2-patches.md` is the item reading the
-  Armbian patch set).
+## Still open
 
-## 5. Open
-
-- Rows tagged "(cited)" (L3 to L8, P3 to P9, section 3 line numbers) were not
-  re-checked on the fetched copy; re-verify before quoting one.
-- Whether the DRM core refuses a CRTC state with no primary plane before
-  `vop2_crtc_atomic_check` runs is not read; the earlier doc tags it inferred.
-- Whether a commit may migrate a window to another CRTC and use it in the same
-  atomic commit is not decided by either file.
-- How many ports the recorded board's device tree gives an endpoint (so `nvps`)
-  is not read here; `docs/rk3588-dt-source.md` and the board sweep are the
-  places that decide it.
-- Anything about the running Armbian tree beyond the `v6.18` to `v6.18.55`
-  comparison is not known from source.
+- The number of ports with a device-tree endpoint on the NanoPC-T6 (so `nvps`)
+  is not read here. [rk3588-dt-source.md](rk3588-dt-source.md) and the
+  session docs decide it.
+- Whether the DRM core refuses anything before `vop2_crtc_atomic_check` when
+  many planes are enabled (for example a CRTC state with no primary) is outside
+  these two files: not read.
+- Whether a single atomic commit may move a window from one CRTC to another
+  and use it there is not decided by either file (D4 only shows that the
+  programming handles a move): still open.
