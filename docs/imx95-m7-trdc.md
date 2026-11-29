@@ -157,6 +157,10 @@ it cannot be applied here). (inferred, from the configtool rules of §2)
 
 ## 8. Open questions
 
+2026-11-29: the questions below are still blocked, because the imx-sm source at
+`af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` could not be fetched (the shallow
+fetch was refused and the deps-cache directory for it is empty).
+
 1. **Verdin config.** What `configs/verdin-imx95.cfg` at fork commit
    `9e5555333eb27c75dc670945443a13dfc2760f16` does with the display
    resources and the LM DIDs. Every Verdin row above stays inferred until it
