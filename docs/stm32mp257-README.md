@@ -21,6 +21,8 @@ Each row is an observed record with its date.
 | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) | observed 2026-11-28 | Session C Q8 (other outputs) and Q4 (scaler layers per variant). |
 | [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) | observed 2026-11-28 | Scenario rows A1-A5 on the board. |
 | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) | observed 2026-11-28 | Scenario rows A1-A6 with `--trace`, second run. |
+| [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md) | read from source and inferred, 2026-11-28 | Host-only analysis of the recorded A6 FAIL (the FAIL itself is observed 2026-11-28 in the linked record). |
+| [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md) | inferred, 2026-11-29 | Host-only analysis of why the KVM capture failed (HTTP 404) and the options left. |
 
 ## Read-from-source notes
 
@@ -34,6 +36,10 @@ Each row is an observed record with its date.
 | [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) | read from source 2026-11-28 | YCbCr-to-RGB conversion in the driver. |
 | [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md) | read from source 2026-11-28 | Whether the CRC readout can serve as a picture-free pixel check. |
 | [`stm32mp257-two-output-source.md`](stm32mp257-two-output-source.md) | read from source 2026-11-28 | Whether DSI and LVDS can run at once (WP5-07). |
+| [`stm32mp257-ltdc-blend-source.md`](stm32mp257-ltdc-blend-source.md) | read from source 2026-11-28 | Zpos, plane alpha and blending; the Q1 baseline (predicted colours are inferred). |
+| [`stm32mp257-ltdc-modifier-source.md`](stm32mp257-ltdc-modifier-source.md) | read from source 2026-11-29 | Framebuffer modifiers, IN_FORMATS and dma-buf import. |
+| [`stm32mp257-ltdc-recovery-source.md`](stm32mp257-ltdc-recovery-source.md) | read from source 2026-11-28 | Underrun, transfer-error and recovery paths; the A5, A6 and trace-check baseline. |
+| [`stm32mp257-ltdc-vblank-source.md`](stm32mp257-ltdc-vblank-source.md) | read from source 2026-11-29 | Vblank, page-flip event and shadow-register reload; no timing measured. |
 
 ## Host tests (inferred)
 
@@ -44,6 +50,10 @@ Models typed in from the observed topology on the fake backend. They show what t
 | [`crates/composition-fake/tests/topology_stm32mp257.rs`](../crates/composition-fake/tests/topology_stm32mp257.rs) | What the planner and fake engine accept or refuse on the modelled planes 34, 42 and 49. |
 | [`crates/composition-fake/tests/stm32mp257_advise.rs`](../crates/composition-fake/tests/stm32mp257_advise.rs) | What `advise()` returns on that topology. |
 | [`crates/composition-fake/tests/stm32mp257_scenarios.rs`](../crates/composition-fake/tests/stm32mp257_scenarios.rs) | A5 modeset and A6 recovery on that topology. |
+| [`crates/composition-fake/tests/stm32mp257_clipping.rs`](../crates/composition-fake/tests/stm32mp257_clipping.rs) | Placement, clipping and off-screen layers on that topology. |
+| [`crates/composition-fake/tests/stm32mp257_formats.rs`](../crates/composition-fake/tests/stm32mp257_formats.rs) | NV12 and RGB placement on the modelled planes. |
+| [`crates/composition-fake/tests/stm32mp257_trace.rs`](../crates/composition-fake/tests/stm32mp257_trace.rs) | Engine trace events on that topology (X-03 host baseline). |
+| [`crates/composition-drm/tests/stm32_ltdc_profile.rs`](../crates/composition-drm/tests/stm32_ltdc_profile.rs) | Pins the claims `DriverProfile::Stm32Ltdc` makes about the three planes (host test, no board). |
 
 ## Runbooks and scripts
 
