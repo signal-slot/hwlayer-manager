@@ -5,13 +5,11 @@ line of a file read in an earlier, recorded session), **inferred**, **not read**
 
 ## What this note could and could not read
 
-The task asked for one `curl --max-time 60` of `drivers/gpu/drm/stm/ltdc.c` at
-mainline tag `v6.18`. That fetch was **not done**: the sandbox of this task
-refused every `curl` command (it asked for approval, and nobody could answer),
-and the retry with a different output path was refused the same way. Per the
-task, this note is therefore written from the repository's existing source
-notes. **Every row below is a citation of those notes, not a fresh read.** The
-line numbers are the ones those notes recorded; this task did not re-count them.
+Mainline `drivers/gpu/drm/stm/ltdc.c` at tag `v6.18` was fetched once with
+`curl --max-time 60` on 2026-11-29 (2113 lines) and read: those rows carry exact
+lines and are tagged **read from source (fetched)**. The first attempt in this
+task was refused by the sandbox, so the ST-tree rows (`v6.18-stm32mp`, `v6.6-stm32mp`)
+are still **citations of earlier notes**, whose line numbers were not re-counted.
 
 | Source | Pinned to | Used for |
 | --- | --- | --- |
@@ -31,7 +29,7 @@ requested tag, but by citation.
 | ST `v6.18-stm32mp`: the scaling checks are at `ltdc.c:1585-1602`; the YUV check at `ltdc.c:1586-1592` | `ltdc.c:1585-1602` (ST `3056405e`) | read from source (cited from `stm32mp257-ltdc-source-full.md`) |
 | ST `v6.6-stm32mp`: `ltdc_plane_atomic_check` spans `ltdc.c:1566-1605`; the plane path of `v6.18-stm32mp` is identical, with line numbers 5 to 6 higher | `ltdc.c:1566-1605` (ST `548f960c`) | read from source (cited) |
 | The function does **not** call `drm_atomic_helper_check_plane_state`. So there are no `min_scale` / `max_scale` arguments to report: the bounds are open-coded comparisons, not helper arguments. The relay text had no line numbers and the whole file range was searched for the helper name with no hit | `ltdc.c:ltdc_plane_atomic_check` (ST `548f960c`, no line) | read from source (cited, ST 6.6 only) |
-| That the mainline `v6.18` function also lacks the helper call was not re-checked here | mainline `v6.18` | not read |
+| Mainline v6.18 `ltdc_plane_atomic_check` is at `ltdc.c:1237-1260`. It returns 0 if `fb` is NULL (`1246`), shifts `src_w`, `src_h` right by 16 (`1250-1251`), and returns `-EINVAL` ("Scaling is not supported", `1256`) if either differs from `crtc_w` / `crtc_h`. It has no call to `drm_atomic_helper_check_plane_state`, so no min/max scale arguments, no clipping, no rotation test and no size limit. Registered at `ltdc.c:1562` | `ltdc.c:1237-1260`, `1562` (mainline v6.18) | read from source (fetched) |
 
 ## The bounds the code applies
 
@@ -41,8 +39,8 @@ requested tag, but by citation.
 | On such a layer, `src_w > crtc_w` or `src_h > crtc_h` returns `-EINVAL` ("Downscaling is not supported"). Equivalent effective bounds: minimum scale 1.0 (16.16: `0x10000`), no maximum | `ltdc.c:1585-1602` | read from source (cited); the `0x10000` phrasing is inferred |
 | On a layer without the ability, any `src_w != crtc_w` or `src_h != crtc_h` returns `-EINVAL` ("Scaling is not supported on layer %d") | `ltdc.c:1585-1602` | read from source (cited) |
 | The comparison is on `src >> 16` (integers) against `crtc_w` / `crtc_h`, so a fractional source size is truncated before the check | `ltdc.c:ltdc_plane_atomic_check` | read from source (cited) |
-| Mainline `v6.18` is stricter: it rejects every `src` / `dst` size difference, with no scaler path ("Scaling is not supported") | `ltdc.c:1254-1258` (mainline `7d0a66e4`; `1254` is the line the properties note found by `grep`) | read from source (cited) |
-| Mainline defines `LXCR_C1R_SCA` at `ltdc.c:219` but never uses it; it has no `plane_scaling` field | `ltdc.c:219` (mainline) | read from source (cited) |
+| Mainline `v6.18` is stricter: it rejects every `src` / `dst` size difference, with no scaler path ("Scaling is not supported") | `ltdc.c:1254-1258` (mainline v6.18) | read from source (fetched) |
+| Mainline defines `LXCR_C1R_SCA` at `ltdc.c:219` but never uses it; it has no `plane_scaling` field | `ltdc.c:219` (mainline); no `plane_scaling`, `check_plane_state`, `STM_MAX_FB` or `min_scale` in the file (`grep`, 0 hits) | read from source (fetched) |
 
 ## Which layers allow scaling
 
@@ -77,8 +75,7 @@ requested tag, but by citation.
 
 ## Not read
 
-- Mainline `v6.18` `ltdc_plane_atomic_check` with fresh line numbers (the
-  fetch was refused).
+- ST-tree line numbers re-counted (only mainline was fetched).
 - The DRM core's `drm_atomic_helper_check_plane_state` (not used by this
   driver in the ST 6.6 text).
 - The reference manual's per-layer `SCA` statement (see
