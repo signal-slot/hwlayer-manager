@@ -1,6 +1,6 @@
 # M3-06: optional third target, decision inputs
 
-Written 2026-11-28. **This document makes no decision.** SoW §9 M3-06 is the optional third target; [`open-issues.md`](open-issues.md) row M3-06 says "Decision recorded after M1; not required for M3". The decision therefore waits for M1 (the i.MX95 Linux run). This note only collects what the repository already says, so that the decision can be made quickly then.
+Written 2026-11-28. Updated 2026-11-29: RT1170 and RA8P1 now link their merged source studies (sections 2, 3.1, 5); nothing else was rewritten. **This document makes no decision.** SoW §9 M3-06 is the optional third target; [`open-issues.md`](open-issues.md) row M3-06 says "Decision recorded after M1; not required for M3". The decision therefore waits for M1 (the i.MX95 Linux run). This note only collects what the repository already says, so that the decision can be made quickly then.
 
 **No new hardware claim is made.** Nothing here was measured, read from a datasheet or checked on a board for this note. Every fact is copied from a repository document that is named next to it, and keeps that document's tag. Tags as in [`platform-capabilities.md`](platform-capabilities.md): **observed** (read on a board, with a date), **read from source** (driver or tool source), **inferred** (a conclusion). Where the repository records nothing, the cell says "not recorded". "Not recorded" does not mean "does not exist". Where a fact is quoted, the tag of the quoted document is shown; a tag on a line of this note is that document's tag, not a new one.
 
@@ -23,8 +23,8 @@ Two groups appear. The SoW names the MCU candidates (RT1170, RA8P1, STM32H7). Th
 
 | Candidate | In the SoW as | Repository material |
 | --- | --- | --- |
-| NXP i.MX RT1170 (LCDIFv2) | M3-06 candidate; §5.4 | Name only |
-| Renesas RA8P1 (GLCDC, DRW) | M3-06 candidate; §5.4 | Name only |
+| NXP i.MX RT1170 (LCDIFv2) | M3-06 candidate; §5.4 | Read from source ([`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md)); nothing observed |
+| Renesas RA8P1 (GLCDC, DRW) | M3-06 candidate; §5.4 | Read from source ([`ra8p1-glcdc-source.md`](ra8p1-glcdc-source.md)); nothing observed |
 | STM32H7 (LTDC, DMA2D) | §5.4 | Name only |
 | STM32MP257 (LTDC) | not named | Board and source records, profile in code |
 | Rockchip RK3588 (VOP2) | §5.4 | Board and source records, design note, profile in code |
@@ -35,14 +35,18 @@ Two groups appear. The SoW names the MCU candidates (RT1170, RA8P1, STM32H7). Th
 
 For each: planes and composition as recorded (with tags), remote-core or MCU path, what the repository has, risks. Risks are this note's reading of the recorded gaps; they are **inferred** from the cited rows and are not measurements.
 
-### 3.1 NXP i.MX RT1170 and Renesas RA8P1, and STM32H7
+### 3.1 NXP i.MX RT1170 and Renesas RA8P1 (read from source)
 
-- **Planes and composition:** not recorded. The only text is the SoW's list of controller names (LCDIFv2; GLCDC and DRW; LTDC and DMA2D). The repository has no source reading, no observation and no tag for any of them. A grep of the repository finds the names RT1170 and RA8P1 only in `SoW.md`, `open-issues.md` and `m3-am62p-test-plan.md`.
-- **Remote-core or MCU path:** these are MCUs, so the target would be a bare-metal or Zephyr firmware. The repository does not say whether a Zephyr board or display driver exists for them. Not recorded.
-- **What the repository has:** the engine's C API and the no-allocation core are the part that would be reused. For comparison, the MCU work already done is for the i.MX95 M7 and the AM62P R5F: see [`imx95-m7-backend-contract.md`](imx95-m7-backend-contract.md), [`imx95-twoplane-port.md`](imx95-twoplane-port.md), `tests/board/imx95_m7*`, `tests/board/am62p_r5f` and `backends/twoplane`. Those are the pattern, not material about these SoCs. The glossary, harness and profiles hold nothing for them.
+Status: **RT1170: read from source ([`rt1170-lcdifv2-source.md`](rt1170-lcdifv2-source.md)). RA8P1: read from source ([`ra8p1-glcdc-source.md`](ra8p1-glcdc-source.md)).** Both are desk studies of Zephyr and HAL source dated 2026-11-28; neither read a reference manual and neither used a device. **Nothing about either part is observed on hardware**, and the repository records no RT1170 or RA8P1 board in the farm. The comparison against the engine is in [`mcu-candidates-contract-map.md`](mcu-candidates-contract-map.md); [`m3-06-decision-input.md`](m3-06-decision-input.md) reports both studies against the §5.4 items.
+
+- **RT1170 (read from source, inferred where the study says so):** LCDIFv2 has eight layers with packed YUV 4:2:2, 8-bit global alpha and Porter-Duff operators, and no scaling in the HAL; eLCDIF, the board's default controller, has one layer and no alpha. The engine's two-layer model fits, but each layer has its own shadow load, so a two-layer commit may split over two frames (open, inferred), and the stock Zephyr LCDIFv2 driver drives layer 0 only.
+- **RA8P1 (read from source, inferred where the study says so):** GLCDC has two layers over a background, no YUV, no scaling and a fixed order; a second change while one is pending is refused, and there is no premultiplied mode. `backends/twoplane` hard-codes both assumptions, so it does not fit as it is (inferred, [`mcu-candidates-contract-map.md`](mcu-candidates-contract-map.md)).
+- **STM32H7:** name only; the SoW's controller names (LTDC and DMA2D) are all this note quotes for it. It has its own study, [`stm32h7-ltdc-source.md`](stm32h7-ltdc-source.md), which this note did not read.
+- **Remote-core or MCU path:** these are MCUs, so the target would be a bare-metal or Zephyr firmware. The two studies record the Zephyr board targets and display driver state; see them.
+- **What the repository has:** the engine's C API and the no-allocation core would be reused. For comparison, the MCU work already done is for the i.MX95 M7 and the AM62P R5F: see [`imx95-m7-backend-contract.md`](imx95-m7-backend-contract.md), [`imx95-twoplane-port.md`](imx95-twoplane-port.md), `tests/board/imx95_m7*`, `tests/board/am62p_r5f` and `backends/twoplane`. Those are the pattern, not material about these SoCs.
 - **Risks (inferred):**
-  - The §5.4 sentence needs the topology and limits documented first. For these three, that desk work has not started, so it is the whole cost.
-  - "Subject to board availability": the repository does not record that any such board exists in the farm. Not recorded.
+  - The manuals are unread, so register-level items stay open (RT1170: stacking order, shadow-load atomicity, scaler absence, memory attributes; RA8P1: layer count, latch timing, M85 cache).
+  - "Subject to board availability": no board is recorded in the farm.
   - The SoW itself says implementation is optional until i.MX95 is demonstrated, and M1 and M2 are not done in the repository's records.
 
 ### 3.2 STM32MP257 (LTDC)
@@ -97,7 +101,7 @@ A way to use them: answer C1 and C2 first; they can end the discussion. Then fil
 
 - The decision itself. It waits for M1.
 - Whether any RT1170 or RA8P1 board is available. Not recorded.
-- Anything about the RT1170, RA8P1 or STM32H7 hardware. The repository holds only their names.
+- Anything about the RT1170 or RA8P1 hardware: the repository holds source studies only, nothing observed. For STM32H7 this note holds only the name.
 - Remote-core paths for the Linux SoCs other than i.MX8M Plus. The repository documents read for this note do not record them, which is not a statement that none exists.
 
 ## 6. Sources in this repository
