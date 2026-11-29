@@ -184,9 +184,20 @@ impl InFences {
 pub struct FenceTable {
     planes: Vec<(PlaneId, Option<u32>)>,
     outputs: Vec<(OutputId, Option<u32>)>,
-    acquire: Vec<(BufferId, OwnedFd)>,
+    slots: Vec<Slot>,
     tokens: Vec<Token>,
     next_token: u64,
+}
+
+/// The fences of one buffer: its own acquire fence and the copy of a
+/// readiness token's fence, kept apart so that clearing one leaves the other.
+#[derive(Debug)]
+struct Slot {
+    buffer: BufferId,
+    acquire: Option<OwnedFd>,
+    token: Option<OwnedFd>,
+    /// Whether the token's entry was set after the acquire fence.
+    token_newer: bool,
 }
 
 /// A `sync_file` imported as a readiness token, and the buffers the engine
@@ -244,29 +255,74 @@ impl FenceTable {
             .and_then(|(_, id)| *id)
     }
 
-    /// Attaches `fence` to `buffer`, returning the fence it replaces.
+    /// Attaches `fence` to `buffer` as its acquire fence, returning the
+    /// acquire fence it replaces. A readiness token's copy on the same buffer
+    /// is not touched and stays underneath (see [`FenceTable::acquire_fence`]).
     pub fn set_acquire_fence(&mut self, buffer: BufferId, fence: OwnedFd) -> Option<OwnedFd> {
-        match self.acquire.iter_mut().find(|(b, _)| *b == buffer) {
-            Some(entry) => Some(std::mem::replace(&mut entry.1, fence)),
-            None => {
-                self.acquire.push((buffer, fence));
-                None
-            }
+        let slot = self.slot_mut(buffer);
+        slot.token_newer = false;
+        slot.acquire.replace(fence)
+    }
+
+    /// Detaches the fence of `buffer`, whichever route set it, and returns
+    /// the one in effect ([`FenceTable::acquire_fence`]). Both entries are
+    /// closed; the token itself stays known.
+    pub fn clear_acquire_fence(&mut self, buffer: BufferId) -> Option<OwnedFd> {
+        let index = self.slots.iter().position(|s| s.buffer == buffer)?;
+        let slot = self.slots.swap_remove(index);
+        if slot.token_newer {
+            slot.token.or(slot.acquire)
+        } else {
+            slot.acquire.or(slot.token)
         }
     }
 
-    /// Detaches and returns the fence of `buffer`.
-    pub fn clear_acquire_fence(&mut self, buffer: BufferId) -> Option<OwnedFd> {
-        let index = self.acquire.iter().position(|(b, _)| *b == buffer)?;
-        Some(self.acquire.swap_remove(index).1)
+    /// The fence a request sets for `buffer`: at most one descriptor, since
+    /// the kernel takes one `IN_FENCE_FD` per plane.
+    ///
+    /// A buffer has two independent entries: the one a readiness token put
+    /// there ([`FenceTable::set_readiness`]) and the one of
+    /// [`FenceTable::set_acquire_fence`]. When both are present the most
+    /// recently set one is used (the two are never merged). Clearing the
+    /// token ([`FenceTable::clear_readiness`], [`FenceTable::readiness_failed`])
+    /// removes only the token's entry, so the acquire fence is then the one
+    /// in effect and is not lost.
+    pub fn acquire_fence(&self, buffer: BufferId) -> Option<BorrowedFd<'_>> {
+        let slot = self.slots.iter().find(|s| s.buffer == buffer)?;
+        let (first, second) = if slot.token_newer {
+            (&slot.token, &slot.acquire)
+        } else {
+            (&slot.acquire, &slot.token)
+        };
+        first.as_ref().or(second.as_ref()).map(|fd| fd.as_fd())
     }
 
-    /// The fence attached to `buffer`.
-    pub fn acquire_fence(&self, buffer: BufferId) -> Option<BorrowedFd<'_>> {
-        self.acquire
-            .iter()
-            .find(|(b, _)| *b == buffer)
-            .map(|(_, fd)| fd.as_fd())
+    fn slot_mut(&mut self, buffer: BufferId) -> &mut Slot {
+        let index = match self.slots.iter().position(|s| s.buffer == buffer) {
+            Some(index) => index,
+            None => {
+                self.slots.push(Slot {
+                    buffer,
+                    acquire: None,
+                    token: None,
+                    token_newer: false,
+                });
+                self.slots.len() - 1
+            }
+        };
+        &mut self.slots[index]
+    }
+
+    /// Closes the token's entry of `buffer`, keeping its acquire fence.
+    fn drop_token_entry(&mut self, buffer: BufferId) {
+        if let Some(index) = self.slots.iter().position(|s| s.buffer == buffer) {
+            let slot = &mut self.slots[index];
+            slot.token = None;
+            slot.token_newer = false;
+            if slot.acquire.is_none() {
+                self.slots.swap_remove(index);
+            }
+        }
     }
 
     /// Whether any plane lists `IN_FENCE_FD`: the backend can then wait
@@ -296,7 +352,8 @@ impl FenceTable {
     }
 
     /// Core hook `set_readiness`: attaches a duplicate of the token's fence
-    /// to `buffer` as its acquire fence, replacing any other. An unknown
+    /// to `buffer` as the token's entry, replacing a token entry set before
+    /// (the buffer's own acquire fence is kept underneath). An unknown
     /// token is [`BackendError::Rejected`]; a failed duplication is
     /// [`BackendError::Platform`].
     pub fn set_readiness(
@@ -316,14 +373,16 @@ impl FenceTable {
         if !entry.buffers.contains(&buffer) {
             entry.buffers.push(buffer);
         }
-        self.set_acquire_fence(buffer, duplicate);
+        let slot = self.slot_mut(buffer);
+        slot.token = Some(duplicate);
+        slot.token_newer = true;
         Ok(())
     }
 
-    /// Core hook `clear_readiness`: forgets the fence of `buffer` and the
-    /// tokens bound to it.
+    /// Core hook `clear_readiness`: forgets the token's entry for `buffer`
+    /// and the tokens bound to it. An acquire fence of the buffer stays.
     pub fn clear_readiness(&mut self, buffer: BufferId) {
-        self.clear_acquire_fence(buffer);
+        self.drop_token_entry(buffer);
         self.tokens.retain_mut(|t| {
             let had = t.buffers.contains(&buffer);
             t.buffers.retain(|b| *b != buffer);
@@ -331,15 +390,15 @@ impl FenceTable {
         });
     }
 
-    /// Core hook `readiness_failed`: closes the token and the fences it
-    /// gave to buffers.
+    /// Core hook `readiness_failed`: closes the token and the entries it
+    /// gave to buffers; acquire fences of those buffers stay.
     pub fn readiness_failed(&mut self, token: ReadyToken) {
         let Some(index) = self.tokens.iter().position(|t| t.token == token) else {
             return;
         };
         let entry = self.tokens.swap_remove(index);
         for buffer in entry.buffers {
-            self.clear_acquire_fence(buffer);
+            self.drop_token_entry(buffer);
         }
     }
 
@@ -356,7 +415,7 @@ impl FenceTable {
         purpose: Purpose,
     ) -> Result<InFences, BackendError> {
         let mut fences = InFences::default();
-        if self.acquire.is_empty() {
+        if self.slots.is_empty() {
             return Ok(fences);
         }
         for assignment in plan.assignments() {

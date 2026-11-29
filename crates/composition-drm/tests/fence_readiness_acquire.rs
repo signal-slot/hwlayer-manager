@@ -17,9 +17,11 @@
 //!    the slot's own fd, for `Purpose::Check` a duplicate of it (same inode,
 //!    new number). The last writer wins; two fences are never merged into
 //!    one `IN_FENCE_FD`.
-//!  * `clear_readiness` and `readiness_failed` clear the buffer's slot
-//!    whatever its source: a per-buffer fence set after the token is lost
-//!    with it. This is pinned as is; see the `BUG?` comments.
+//!  * `clear_readiness` and `readiness_failed` remove only the token's
+//!    entry; a per-buffer fence stays (`fence_slot_split.rs`).
+//!
+//! (Updated: the two routes now keep separate entries; the most recently set
+//! one is used when both are present.)
 
 use std::fs::File;
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
@@ -181,8 +183,9 @@ fn both_routes_on_one_buffer_last_writer_wins_token_first() {
     // The slot holds a duplicate of the token's fence.
     assert_eq!(inode(table.acquire_fence(OVERLAY).unwrap()), token_inode);
     // The per-buffer route replaces it and gets the duplicate back.
-    let old = table.set_acquire_fence(OVERLAY, manual).expect("duplicate");
-    assert_eq!(inode(&old), token_inode);
+    // The token's copy is a separate entry: nothing is replaced, it is
+    // shadowed by the newer acquire fence.
+    assert!(table.set_acquire_fence(OVERLAY, manual).is_none());
     assert!(table.knows_token(token));
 
     let plane = setup.plane_of(1);
@@ -238,36 +241,41 @@ fn both_routes_on_one_buffer_last_writer_wins_acquire_first() {
 }
 
 #[test]
-fn clearing_readiness_also_drops_a_per_buffer_fence_set_after_it() {
+fn clearing_readiness_keeps_a_per_buffer_fence_set_after_it() {
     let setup = Setup::new();
     let mut table = setup.table();
     let token = table.import_fence(socket());
     table.set_readiness(OVERLAY, token).unwrap();
-    table.set_acquire_fence(OVERLAY, socket());
+    let manual = socket();
+    let manual_inode = inode(&manual);
+    table.set_acquire_fence(OVERLAY, manual);
 
     table.clear_readiness(OVERLAY);
-    // BUG? against "clearing one route leaves the other": the per-buffer
-    // fence shares the slot and goes with the token. Pinned as is.
-    assert!(table.acquire_fence(OVERLAY).is_none());
+    // Separate entries: only the token's goes (see fence_slot_split.rs).
+    assert_eq!(inode(table.acquire_fence(OVERLAY).unwrap()), manual_inode);
     assert!(!table.knows_token(token), "the only buffer left the token");
     for purpose in [Purpose::Check, Purpose::Commit] {
-        assert!(fences(&setup, &table, purpose).is_empty());
+        assert_eq!(fences(&setup, &table, purpose).properties().len(), 1);
     }
 }
 
 #[test]
-fn failing_readiness_also_drops_a_per_buffer_fence_set_after_it() {
+fn failing_readiness_keeps_a_per_buffer_fence_set_after_it() {
     let setup = Setup::new();
     let mut table = setup.table();
     let token = table.import_fence(socket());
     table.set_readiness(OVERLAY, token).unwrap();
-    table.set_acquire_fence(OVERLAY, socket());
+    let manual = socket();
+    let manual_inode = inode(&manual);
+    table.set_acquire_fence(OVERLAY, manual);
 
     table.readiness_failed(token);
-    // BUG? as above: the manual fence is cleared with the token's.
-    assert!(table.acquire_fence(OVERLAY).is_none());
+    assert_eq!(inode(table.acquire_fence(OVERLAY).unwrap()), manual_inode);
     assert!(!table.knows_token(token));
-    assert!(fences(&setup, &table, Purpose::Commit).is_empty());
+    assert_eq!(
+        fences(&setup, &table, Purpose::Commit).properties().len(),
+        1
+    );
 }
 
 #[test]
@@ -331,9 +339,10 @@ fn a_buffer_with_one_route_is_not_affected_by_the_other_buffer() {
         inode(table.acquire_fence(BACKGROUND).unwrap()),
         background_inode
     );
+    // OVERLAY keeps its own fence; only the token's entry went.
     let f = fences(&setup, &table, Purpose::Commit);
-    assert_eq!(f.buffers(), &[BACKGROUND]);
-    assert!(value_of(&f, setup.plane_of(1)).is_none());
+    assert_eq!(f.buffers().len(), 2);
+    assert!(value_of(&f, setup.plane_of(1)).is_some());
 }
 
 #[test]
