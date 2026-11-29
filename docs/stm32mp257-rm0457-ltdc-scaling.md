@@ -13,8 +13,10 @@ holds no section numbers. Two attempts on 2026-11-29:
 2. Second attempt, after approval of one exact `curl`: the guessed URL
    `.../reference_manual/rm0457-stm32mp25x-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf`
    on st.com returned HTTP 404 (an HTML error page, about 180 kB, no PDF). It was
-   deleted. A search found no direct PDF link; a second guessed URL needed
-   approval and was not run.
+   deleted. A search found no direct PDF link. A second guessed URL,
+   `.../rm0457-stm32mp23xx-and-stm32mp25xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf`,
+   also returned HTTP 404 (HTML, about 170 kB) and was deleted. Further guesses
+   were not approved.
 
 Only search-result text was seen: ST's STM32MP257F product page lists RM0457 at
 version 5.0 (updated 19 Sep 2024), and errata ES0598 notes that RM0457 up to
