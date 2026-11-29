@@ -20,8 +20,7 @@
 //! * counters for run changes and plane-set changes over a sequence of
 //!   `Advice`.
 //!
-//! There are no stateful assertions here: the stateful tests are added on
-//! top of these helpers. The helpers are general on purpose: a sequence
+//! The stateful tests of §6 follow the helpers (see "stateful tests"). The helpers are general on purpose: a sequence
 //! carries its capabilities, composition target, frames and layer keys.
 //!
 //! Every result is a host result of the planner on fixtures. Nothing here is
@@ -43,12 +42,15 @@
 // The stateful tests added later use helpers this file does not yet call.
 #![allow(dead_code)]
 
+use composition_core::advise_stateful::{report_outcome, reset};
+use composition_core::limits::MAX_LAYERS;
 use composition_core::planner::plan;
 use composition_core::{
-    advise, Advice, AdviceError, AdviseOptions, Assignment, BlendMode, Blocker, BufferId,
-    BufferInfo, BufferLookup, Capabilities, ComposeTarget, FormatModifier, Frame, Layer,
-    LayerTraits, Modifier, OutputCaps, OutputId, PixelFormat, Placement, Plan, PlaneCaps, PlaneId,
-    PlaneKind, Rect, ResourceGroup, ScaleLimits, Size, Transform, Verdict, Zpos,
+    advise, advise_with_memory, Advice, AdviceError, AdviseMemory, AdviseOptions, Assignment,
+    BlendMode, Blocker, BufferId, BufferInfo, BufferLookup, Capabilities, ComposeTarget,
+    FormatModifier, Frame, Layer, LayerTraits, Modifier, Outcome, OutputCaps, OutputId,
+    PixelFormat, Placement, Plan, PlaneCaps, PlaneId, PlaneKind, Rect, ResourceGroup, ScaleLimits,
+    Size, StatefulAdvice, StatefulError, StatefulOptions, Transform, Verdict, Zpos, MAX_REFUSALS,
 };
 
 // ---------------------------------------------------------------- generator
@@ -1105,4 +1107,760 @@ fn generator_is_deterministic() {
     let s1 = random_sequence(11, am62p_like(), target_with(BlendMode::Opaque), 4);
     let s2 = random_sequence(11, am62p_like(), target_with(BlendMode::Opaque), 4);
     assert_eq!(format!("{:?}", s1.frames), format!("{:?}", s2.frames));
+}
+
+// ------------------------------------------------------------ stateful tests
+//
+// §6 tests of the note: host results on fixtures only. Nothing here is a
+// board figure and none claims a compositor accepts the advice.
+
+impl Sequence {
+    /// One stateful call for frame `f`; keys are given when `keys` is true.
+    #[allow(clippy::too_many_arguments)]
+    fn stateful_call(
+        &self,
+        memory: &mut AdviseMemory,
+        f: usize,
+        hold: u16,
+        ttl: u16,
+        keys: bool,
+        epoch: u32,
+        accept: impl FnMut(&Plan, Option<usize>) -> Verdict,
+    ) -> Result<StatefulAdvice, StatefulError> {
+        let frame = &self.frames[f];
+        let view = Frame {
+            output: OUT,
+            layers: &frame.layers,
+        };
+        let options = StatefulOptions {
+            advise: self.options(),
+            layer_keys: if keys { &frame.keys } else { &[] },
+            hold_frames: hold,
+            refusal_ttl_frames: ttl,
+        };
+        advise_with_memory(memory, &view, &self.caps, frame, &options, epoch, accept)
+    }
+
+    /// Every frame through one fresh memory with an accepting check.
+    fn stateful(&self, hold: u16, ttl: u16) -> Vec<StatefulAdvice> {
+        let mut memory = AdviseMemory::new();
+        (0..self.frames.len())
+            .map(|f| {
+                self.stateful_call(&mut memory, f, hold, ttl, true, 1, |_, _| Verdict::Accept)
+                    .unwrap_or_else(|e| panic!("{}: frame {f}: {e:?}", self.name))
+            })
+            .collect()
+    }
+
+    /// One call with an accepting check on a shared memory, hold, ttl 0.
+    fn call(&self, memory: &mut AdviseMemory, f: usize, hold: u16) -> StatefulAdvice {
+        self.stateful_call(memory, f, hold, 0, true, 1, |_, _| Verdict::Accept)
+            .unwrap()
+    }
+}
+
+fn plain(advices: &[StatefulAdvice]) -> Vec<Advice> {
+    advices.iter().map(|a| *a.advice()).collect()
+}
+
+type Hardware = (&'static str, fn() -> Capabilities, BlendMode);
+
+fn hardware() -> [Hardware; 3] {
+    [
+        ("am62p", am62p_like, BlendMode::Opaque),
+        ("imx95", imx95_like, BlendMode::Opaque),
+        ("ltdc", ltdc_like, BlendMode::Premultiplied),
+    ]
+}
+
+/// Random sequences for the property tests.
+fn random_sequences(salt: u64, frames: usize) -> Vec<(String, Sequence)> {
+    let mut rng = Rng::new(0x5eed_57a7_e000_0000 ^ salt);
+    (0..cases())
+        .map(|case| {
+            let seed = rng.next();
+            let (name, caps, blend) = hardware()[(case % 3) as usize];
+            (
+                format!("{name} seed {seed:#x}"),
+                random_sequence(seed, caps(), target_with(blend), frames),
+            )
+        })
+        .collect()
+}
+
+/// Hand-built scenarios, the hidden-top scene and random sequences.
+fn all_sequences(salt: u64) -> Vec<(String, Sequence)> {
+    let mut all: Vec<(String, Sequence)> = scenarios()
+        .into_iter()
+        .map(|s| (s.name.to_string(), s))
+        .collect();
+    all.push(("hidden top".into(), hidden_top(5, Some(2))));
+    all.extend(random_sequences(salt, 6));
+    all
+}
+
+/// A deterministic, plan-dependent refusal (about a third of the plans with
+/// two or more assignments).
+fn refuse_some(plan: &Plan, _: Option<usize>) -> Verdict {
+    let sum: usize = plan
+        .assignments()
+        .iter()
+        .map(|a| a.plane_index * 3 + a.layer)
+        .sum();
+    if plan.assignments().len() >= 2 && sum % 3 == 0 {
+        Verdict::TryNext
+    } else {
+        Verdict::Accept
+    }
+}
+
+/// Whether running `run` (stacking positions) is a legal choice for frame
+/// `f`, as `check_legal` judges it: the reduced frame plans.
+fn run_is_legal(seq: &Sequence, f: usize, run: Option<(usize, usize)>) -> bool {
+    let frame = &seq.frames[f];
+    if let Some((_, high)) = run {
+        if high >= stacking(frame).len() {
+            return false;
+        }
+    }
+    let (layers, _) = reduced_frame(frame, &seq.target, run);
+    let lookup = Reduced {
+        frame,
+        target_info: BufferInfo {
+            size: Size::new(WIDTH, HEIGHT),
+            format: seq.target.format,
+            modifier: seq.target.modifier,
+        },
+    };
+    let view = Frame {
+        output: OUT,
+        layers: &layers,
+    };
+    plan(&view, &seq.caps, &lookup).is_ok()
+}
+
+/// Four full layers on two planes (a run of three composed). From frame 1
+/// on, the top layer is entirely off the output on every frame but the one
+/// at `worse_at` (0-based among those `n`), so a run of two is legal. The
+/// layer count and keys stay the same, so the remembered run applies.
+fn hidden_top(n: usize, worse_at: Option<usize>) -> Sequence {
+    let mut frames = vec![run_size_frame(false)];
+    for i in 0..n {
+        let mut frame = run_size_frame(false);
+        if worse_at != Some(i) {
+            frame.layers[3].destination.x = WIDTH as i32 + 16;
+        }
+        frames.push(frame);
+    }
+    Sequence {
+        name: "hidden top layer",
+        caps: am62p_like(),
+        target: target_with(BlendMode::Opaque),
+        frames,
+    }
+}
+
+fn run_len_of(a: &StatefulAdvice) -> usize {
+    a.advice().compose_run().map_or(0, |(l, h)| h - l + 1)
+}
+
+fn run_of(a: &StatefulAdvice) -> Option<(usize, usize)> {
+    a.advice().compose_run()
+}
+
+/// (1) Zero equivalence: with both settings 0 the advice is the stateless
+/// one, counters included, on a memory that has seen earlier frames.
+#[test]
+fn zero_settings_equal_the_stateless_advice() {
+    for (label, seq) in &all_sequences(1) {
+        let stateless = seq.stateless();
+        for keys in [true, false] {
+            let mut memory = AdviseMemory::new();
+            for (f, want) in stateless.iter().enumerate() {
+                let got = seq
+                    .stateful_call(&mut memory, f, 0, 0, keys, 1, |_, _| Verdict::Accept)
+                    .unwrap();
+                assert_eq!(got.advice(), want, "{label} frame {f}");
+                assert_eq!(got.advice().candidates(), want.candidates());
+                assert_eq!(got.advice().backend_checks(), want.backend_checks());
+                assert_eq!(got.from_memory_skips(), 0);
+                assert!(!got.held());
+                // An empty frame has no keys to use.
+                assert_eq!(got.identity_used(), keys && !seq.frames[f].keys.is_empty());
+            }
+        }
+        // With a refusing check, which records nothing at ttl 0.
+        let mut memory = AdviseMemory::new();
+        for f in 0..seq.frames.len() {
+            let want = seq.advise_frame_with(f, refuse_some);
+            let got = seq.stateful_call(&mut memory, f, 0, 0, true, 1, refuse_some);
+            match (want, got) {
+                (Ok(w), Ok(g)) => assert_eq!(g.advice(), &w, "{label} frame {f}"),
+                (Err(w), Err(StatefulError::Advise(g))) => assert_eq!(g, w, "{label} frame {f}"),
+                (w, g) => panic!("{label} frame {f}: {w:?} vs {g:?}"),
+            }
+            assert_eq!(memory.refusal_count(), 0);
+        }
+    }
+}
+
+/// (2) Legality is never traded for stability: every stateful advice passes
+/// the checker whatever `hold_frames` is.
+#[test]
+fn stateful_advice_is_always_legal() {
+    for (label, seq) in &all_sequences(2) {
+        for hold in [0u16, 1, 2, 3, 100] {
+            for ttl in [0u16, 3] {
+                let advices = plain(&seq.stateful(hold, ttl));
+                for (f, a) in advices.iter().enumerate() {
+                    if let Err(why) = check_legal(seq, f, a) {
+                        panic!("{label} hold {hold} ttl {ttl} frame {f}: {why}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// (2) The call after the previous run turns illegal leaves it, whatever
+/// `hold_frames` is.
+#[test]
+fn illegal_previous_run_is_left_at_once() {
+    for hold in [0u16, 1, 2, 5, u16::MAX] {
+        let (frames, k) = (6, 3);
+        let seq = run_becomes_illegal(frames, k);
+        let advices = plain(&seq.stateful(hold, 0));
+        let old = advices[0].compose_run();
+        for (f, a) in advices.iter().enumerate() {
+            assert_eq!(a.compose_run() == old, f < k, "hold {hold} frame {f}");
+        }
+        assert!(!run_is_legal(&seq, k, old));
+    }
+    // On random sequences: when the previous run is illegal on this frame,
+    // the new run is another one.
+    for (label, seq) in random_sequences(3, 6) {
+        for hold in [1u16, 4] {
+            let advices = plain(&seq.stateful(hold, 0));
+            for f in 1..advices.len() {
+                let old = advices[f - 1].compose_run();
+                if seq.frames[f].layers.len() == seq.frames[f - 1].layers.len()
+                    && !run_is_legal(&seq, f, old)
+                {
+                    assert_ne!(
+                        advices[f].compose_run(),
+                        old,
+                        "{label} hold {hold} frame {f}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// (3) No flapping: stateful run changes are at most the stateless ones,
+/// and a change away from a run only happens when that run is illegal.
+#[test]
+fn alternating_layer_does_not_flap() {
+    for at in [AlternateAt::Top, AlternateAt::Below] {
+        let seq = alternating_layer(10, at);
+        let stateless = run_changes(&seq.stateless());
+        for hold in [1u16, 2, 3, 6] {
+            let advices = plain(&seq.stateful(hold, 0));
+            let changes = run_changes(&advices);
+            assert!(
+                changes <= stateless,
+                "{at:?} hold {hold}: {changes} > {stateless}"
+            );
+            for f in 1..advices.len() {
+                if advices[f].compose_run() != advices[f - 1].compose_run() {
+                    assert!(
+                        !run_is_legal(&seq, f, advices[f - 1].compose_run()),
+                        "{at:?} hold {hold} frame {f}"
+                    );
+                }
+            }
+        }
+        // With hold 0 the hysteresis is off: exactly the stateless advice.
+        assert_eq!(plain(&seq.stateful(0, 0)), seq.stateless());
+    }
+    // Top-alternating scene: the stateless run changes on every frame, the
+    // stateful one fewer times (read from this fixture).
+    let seq = alternating_layer(10, AlternateAt::Top);
+    assert_eq!(run_changes(&seq.stateless()), 9);
+    assert!(run_changes(&plain(&seq.stateful(2, 0))) < 9);
+}
+
+/// (3) With `hold_frames = N` the run does not change before the streak
+/// reaches N: frames 1..N keep the first run and report `held`.
+#[test]
+fn hold_delays_the_switch_to_a_smaller_run() {
+    for hold in 1u16..=4 {
+        let seq = hidden_top(6, None);
+        let advices = seq.stateful(hold, 0);
+        let base = seq.stateless();
+        assert!(
+            base[1].compose_run().map_or(0, |(l, h)| h - l + 1) < run_len_of(&advices[0]),
+            "the scene needs a smaller legal run"
+        );
+        for f in 1..advices.len() {
+            let held = f < hold as usize;
+            assert_eq!(
+                run_of(&advices[f]) == run_of(&advices[0]),
+                held,
+                "hold {hold} frame {f}"
+            );
+            assert_eq!(advices[f].held(), held, "hold {hold} frame {f}");
+        }
+    }
+}
+
+/// (4) The switch happens on the N-th consecutive better frame, and a worse
+/// frame in between resets the streak.
+#[test]
+fn promotion_is_exactly_on_the_nth_better_frame() {
+    let hold = 3u16;
+    let seq = hidden_top(6, None);
+    let advices = seq.stateful(hold, 0);
+    let long = run_of(&advices[0]);
+    assert_eq!(run_of(&advices[1]), long);
+    assert_eq!(run_of(&advices[2]), long);
+    let small = run_of(&advices[3]);
+    assert_ne!(small, long);
+    assert!(run_len_of(&advices[3]) < run_len_of(&advices[0]));
+    assert!(!advices[3].held());
+    assert!(advices[4..].iter().all(|a| run_of(a) == small));
+
+    // Frames: 0 large, 1 better, 2 worse, 3 better, 4 better, 5 better.
+    let seq = hidden_top(5, Some(1));
+    let advices = seq.stateful(hold, 0);
+    for (f, a) in advices.iter().enumerate().take(5).skip(1) {
+        assert_eq!(run_of(a), long, "frame {f} still holds the long run");
+    }
+    assert!(run_len_of(&advices[5]) < run_len_of(&advices[0]));
+    let held: Vec<bool> = advices.iter().map(|a| a.held()).collect();
+    assert_eq!(held, [false, true, false, true, true, false]);
+
+    // hold 1 switches on the first better frame.
+    let advices = hidden_top(3, None).stateful(1, 0);
+    assert!(run_len_of(&advices[1]) < run_len_of(&advices[0]));
+
+    // Committed reports in between change nothing.
+    let seq = hidden_top(5, Some(1));
+    let mut memory = AdviseMemory::new();
+    let mut with_reports = Vec::new();
+    for f in 0..seq.frames.len() {
+        with_reports.push(seq.call(&mut memory, f, hold));
+        report_outcome(&mut memory, OUT, Outcome::Committed, 0).unwrap();
+    }
+    assert_eq!(with_reports, seq.stateful(hold, 0));
+}
+
+/// The first signature the stateless search of frame 0 accepts.
+fn first_signature(seq: &Sequence) -> Signature {
+    first_accepted_signature(seq, 0).unwrap()
+}
+
+/// (5) A refused signature reaches the check once, is skipped for the TTL
+/// and is tried again after it.
+#[test]
+fn refusal_is_skipped_then_retried_after_the_ttl() {
+    let seq = smaller_run_legal(0, None);
+    let sig = first_signature(&seq);
+    for ttl in [1u16, 2, 5] {
+        let mut memory = AdviseMemory::new();
+        let mut accept = RefusingAccept::new(sig.clone());
+        let mut seen_refused = 0;
+        for call in 0..(2 * ttl as usize + 4) {
+            let before = accept.calls;
+            let advice = seq
+                .stateful_call(&mut memory, 0, 0, ttl, true, 1, |p, c| accept.accept(p, c))
+                .unwrap();
+            let used = accept.calls - before;
+            assert!(used <= advice.advice().backend_checks(), "call {call}");
+            let refused_now = accept.refused > seen_refused;
+            seen_refused = accept.refused;
+            // The refusal at call 0 covers the next `ttl` calls.
+            if call % (ttl as usize + 1) == 0 {
+                assert!(refused_now, "ttl {ttl} call {call}: reaches the check");
+                assert_eq!(advice.from_memory_skips(), 0, "ttl {ttl} call {call}");
+            } else {
+                assert!(!refused_now, "ttl {ttl} call {call}: must be skipped");
+                assert_eq!(advice.from_memory_skips(), 1, "ttl {ttl} call {call}");
+            }
+        }
+    }
+}
+
+/// (5) A changed geometry or changed keys is another signature and is not
+/// skipped.
+#[test]
+fn changed_geometry_or_keys_is_not_skipped() {
+    let seq = smaller_run_legal(0, None);
+    let sig = first_signature(&seq);
+    let mut memory = AdviseMemory::new();
+    let mut accept = RefusingAccept::new(sig.clone());
+    seq.stateful_call(&mut memory, 0, 0, 10, true, 1, |p, c| accept.accept(p, c))
+        .unwrap();
+    assert_eq!(accept.refused, 1);
+    assert_eq!(memory.refusal_count(), 1);
+    let again = seq
+        .stateful_call(&mut memory, 0, 0, 10, true, 1, |_, _| Verdict::Accept)
+        .unwrap();
+    assert_eq!(again.from_memory_skips(), 1);
+
+    // Changed geometry: nothing is skipped and the first candidate reaches
+    // the check as another plan.
+    let mut moved = seq.clone();
+    for l in &mut moved.frames[0].layers {
+        l.source = Rect::new(0, 0, 1900, 1000);
+        l.destination = Rect::new(0, 0, 1900, 1000);
+    }
+    let mut first = None;
+    let advice = moved
+        .stateful_call(&mut memory, 0, 0, 10, true, 1, |p, _| {
+            first.get_or_insert_with(|| signature(p));
+            Verdict::Accept
+        })
+        .unwrap();
+    assert_eq!(advice.from_memory_skips(), 0);
+    assert_ne!(first.as_ref(), Some(&sig));
+
+    // Changed keys, same geometry: the refused plan reaches the check again.
+    let mut rekeyed = seq.clone();
+    for k in &mut rekeyed.frames[0].keys {
+        *k += 1000;
+    }
+    let advice = rekeyed
+        .stateful_call(&mut memory, 0, 0, 10, true, 1, |p, c| accept.accept(p, c))
+        .unwrap();
+    assert_eq!(advice.from_memory_skips(), 0);
+    assert_eq!(
+        accept.refused, 2,
+        "the refused plan reached the check again"
+    );
+
+    // Keys given versus not given is another identity too.
+    let advice = seq
+        .stateful_call(&mut memory, 0, 0, 10, false, 1, |_, _| Verdict::Accept)
+        .unwrap();
+    assert_eq!(advice.from_memory_skips(), 0);
+    assert!(!advice.identity_used());
+}
+
+/// (5) The check is never called more often than `backend_checks`, under
+/// random refusals with skips.
+#[test]
+fn accept_calls_never_exceed_backend_checks() {
+    for (label, seq) in random_sequences(5, 6) {
+        let mut memory = AdviseMemory::new();
+        for f in 0..seq.frames.len() {
+            let mut calls = 0u32;
+            let r = seq.stateful_call(&mut memory, f, 2, 4, true, 1, |p, c| {
+                calls += 1;
+                refuse_some(p, c)
+            });
+            if let Ok(a) = r {
+                assert!(calls <= a.advice().backend_checks(), "{label} frame {f}");
+            }
+        }
+    }
+}
+
+/// (6) `CommitFailed` refuses the last advice (the next one differs when an
+/// alternative exists) and drops the previous run; `Committed` changes
+/// nothing.
+#[test]
+fn commit_failed_changes_the_next_advice() {
+    let seq = smaller_run_legal(0, None);
+    for hold in [0u16, 2] {
+        let mut memory = AdviseMemory::new();
+        let first = seq
+            .stateful_call(&mut memory, 0, hold, 6, true, 1, |_, _| Verdict::Accept)
+            .unwrap();
+        assert!(memory.has_advice());
+        let kept = memory;
+        report_outcome(&mut memory, OUT, Outcome::Committed, 6).unwrap();
+        assert_eq!(memory, kept, "Committed changes nothing");
+        report_outcome(&mut memory, OUT, Outcome::CommitFailed, 6).unwrap();
+        assert_eq!(memory.refusal_count(), 1);
+        let second = seq
+            .stateful_call(&mut memory, 0, hold, 6, true, 1, |_, _| Verdict::Accept)
+            .unwrap();
+        assert_ne!(
+            second.advice().layers(),
+            first.advice().layers(),
+            "hold {hold}"
+        );
+        assert_eq!(second.from_memory_skips(), 1);
+    }
+    // With a time to live of 0 nothing is recorded, but the streak and the
+    // previous run are dropped: a held run is not kept after the failure.
+    let seq = hidden_top(4, None);
+    let hold = 3;
+    let mut memory = AdviseMemory::new();
+    seq.call(&mut memory, 0, hold);
+    assert!(seq.call(&mut memory, 1, hold).held());
+    report_outcome(&mut memory, OUT, Outcome::CommitFailed, 0).unwrap();
+    assert_eq!(memory.refusal_count(), 0);
+    let b = seq.call(&mut memory, 2, hold);
+    assert!(!b.held());
+    assert_eq!(b.advice(), &seq.advise_frame(2).unwrap());
+}
+
+/// (6) Without a prior advice, or for another output, `report_outcome` is an
+/// error and the memory is untouched.
+#[test]
+fn report_outcome_errors_change_nothing() {
+    for outcome in [Outcome::Committed, Outcome::CommitFailed] {
+        let mut memory = AdviseMemory::new();
+        let before = memory;
+        assert_eq!(
+            report_outcome(&mut memory, OUT, outcome, 4),
+            Err(StatefulError::NoPriorAdvice)
+        );
+        assert_eq!(memory, before);
+
+        let seq = smaller_run_legal(0, None);
+        seq.call(&mut memory, 0, 1);
+        let before = memory;
+        let other = OutputId(7);
+        assert_eq!(
+            report_outcome(&mut memory, other, outcome, 4),
+            Err(StatefulError::WrongOutput {
+                memory: OUT,
+                given: other
+            })
+        );
+        assert_eq!(memory, before);
+
+        reset(&mut memory);
+        assert_eq!(
+            report_outcome(&mut memory, OUT, outcome, 4),
+            Err(StatefulError::NoPriorAdvice)
+        );
+    }
+    // An advise call for another output is an error and leaves the memory.
+    let seq = smaller_run_legal(0, None);
+    let mut memory = AdviseMemory::new();
+    seq.call(&mut memory, 0, 1);
+    let before = memory;
+    let frame = &seq.frames[0];
+    let view = Frame {
+        output: OutputId(9),
+        layers: &frame.layers,
+    };
+    let options = StatefulOptions {
+        advise: seq.options(),
+        ..StatefulOptions::default()
+    };
+    let r = advise_with_memory(&mut memory, &view, &seq.caps, frame, &options, 1, |_, _| {
+        Verdict::Accept
+    });
+    assert!(r.is_err());
+    assert_eq!(memory, before);
+}
+
+/// (7) A changed epoch clears the memory; so does `reset`. The next call is
+/// the stateless advice.
+#[test]
+fn epoch_change_and_reset_clear_the_memory() {
+    let seq = hidden_top(3, None);
+    let hold = 3;
+    let sig = first_signature(&seq);
+    for clear in ["epoch", "reset"] {
+        let mut memory = AdviseMemory::new();
+        let mut accept = RefusingAccept::new(sig.clone());
+        seq.stateful_call(&mut memory, 0, hold, 9, true, 1, |p, c| accept.accept(p, c))
+            .unwrap();
+        assert!(memory.refusal_count() >= 1);
+        let held = seq
+            .stateful_call(&mut memory, 1, hold, 9, true, 1, |_, _| Verdict::Accept)
+            .unwrap();
+        assert!(held.held(), "the memory is in effect before {clear}");
+        let epoch = if clear == "epoch" { 2 } else { 1 };
+        if clear == "reset" {
+            reset(&mut memory);
+            assert_eq!(memory, AdviseMemory::new());
+            assert_eq!(memory.output(), None);
+        }
+        let after = seq
+            .stateful_call(&mut memory, 2, hold, 9, true, epoch, |_, _| Verdict::Accept)
+            .unwrap();
+        assert_eq!(after.advice(), &seq.advise_frame(2).unwrap(), "{clear}");
+        assert!(!after.held());
+        assert_eq!(memory.refusal_count(), 0);
+        assert_eq!(memory.tick(), 1, "{clear}: the cleared memory counts anew");
+        assert_eq!(memory.output(), Some(OUT));
+    }
+    // An epoch that stays the same keeps everything.
+    let mut memory = AdviseMemory::new();
+    seq.stateful_call(&mut memory, 0, hold, 9, true, 5, |_, _| Verdict::Accept)
+        .unwrap();
+    let kept = seq
+        .stateful_call(&mut memory, 1, hold, 9, true, 5, |_, _| Verdict::Accept)
+        .unwrap();
+    assert!(kept.held());
+}
+
+/// (8) Identity: buffers renamed every frame with the same keys keep the
+/// memory; empty keys mean index identity; a wrong key count is an error
+/// that leaves the memory alone.
+#[test]
+fn identity_is_the_keys_not_the_buffers() {
+    let base = hidden_top(5, Some(2));
+    let rotated = rotate_buffers(&base);
+    for hold in [1u16, 3] {
+        let (r, b) = (rotated.stateful(hold, 2), base.stateful(hold, 2));
+        assert_eq!(plain(&r), plain(&b), "hold {hold}");
+        let held = |v: &[StatefulAdvice]| v.iter().map(|a| a.held()).collect::<Vec<_>>();
+        assert_eq!(held(&r), held(&b), "hold {hold}");
+    }
+    assert!(base.stateful(3, 0)[1].held());
+
+    // Other keys on the next frame: the previous run is not matched, so the
+    // stateless advice comes at once.
+    let mut memory = AdviseMemory::new();
+    base.call(&mut memory, 0, 3);
+    let mut renamed = base.clone();
+    for k in &mut renamed.frames[1].keys {
+        *k ^= 0xff00;
+    }
+    let a = renamed.call(&mut memory, 1, 3);
+    assert!(!a.held());
+    assert_eq!(a.advice(), &base.advise_frame(1).unwrap());
+
+    // Empty keys: identity_used is false and matching is by index.
+    let mut memory = AdviseMemory::new();
+    let a = base
+        .stateful_call(&mut memory, 0, 3, 0, false, 1, |_, _| Verdict::Accept)
+        .unwrap();
+    assert!(!a.identity_used());
+    let b = base
+        .stateful_call(&mut memory, 1, 3, 0, false, 1, |_, _| Verdict::Accept)
+        .unwrap();
+    assert!(!b.identity_used() && b.held());
+
+    // Key count mismatch.
+    let before = memory;
+    let frame = &base.frames[3];
+    let view = Frame {
+        output: OUT,
+        layers: &frame.layers,
+    };
+    for bad in [&frame.keys[..3], &[1u64, 2, 3, 4, 5][..]] {
+        let options = StatefulOptions {
+            advise: base.options(),
+            layer_keys: bad,
+            hold_frames: 3,
+            refusal_ttl_frames: 3,
+        };
+        let r = advise_with_memory(
+            &mut memory,
+            &view,
+            &base.caps,
+            frame,
+            &options,
+            1,
+            |_, _| Verdict::Accept,
+        );
+        assert_eq!(
+            r.err(),
+            Some(StatefulError::KeyCount {
+                expected: 4,
+                got: bad.len()
+            })
+        );
+        assert_eq!(memory, before);
+    }
+}
+
+/// (9) More refusals than the ring holds: the oldest are overwritten and
+/// nothing panics, also with `MAX_LAYERS` layers.
+#[test]
+fn refusal_ring_overflow_overwrites_the_oldest() {
+    let mut overflowed = false;
+    for n in [5usize, 6, MAX_LAYERS] {
+        let specs: Vec<Spec> = (0..n)
+            .map(|i| {
+                spec(
+                    KEY + i as u64,
+                    i as i32,
+                    if i % 2 == 0 { XR24 } else { AR24 },
+                )
+            })
+            .collect();
+        let seq = Sequence {
+            name: "many layers",
+            caps: imx95_like(),
+            target: target_with(BlendMode::Opaque),
+            frames: vec![full_frame(&specs)],
+        };
+        let mut memory = AdviseMemory::new();
+        let mut order = Vec::new();
+        // Ok or an error of the search; only the ring matters here.
+        let _ = seq.stateful_call(&mut memory, 0, 0, 50, true, 1, |p, _| {
+            order.push(signature(p));
+            Verdict::TryNext
+        });
+        assert!(memory.refusal_count() <= MAX_REFUSALS, "n {n}");
+        let mut distinct: Vec<Signature> = Vec::new();
+        for s in &order {
+            if !distinct.contains(s) {
+                distinct.push(s.clone());
+            }
+        }
+        if distinct.len() > MAX_REFUSALS {
+            overflowed = true;
+            assert_eq!(memory.refusal_count(), MAX_REFUSALS, "n {n}");
+            let mut second = Vec::new();
+            let _ = seq.stateful_call(&mut memory, 0, 0, 50, true, 1, |p, _| {
+                second.push(signature(p));
+                Verdict::TryNext
+            });
+            assert_eq!(second.first(), order.first(), "n {n}: oldest overwritten");
+        }
+    }
+    assert!(overflowed, "some case must exceed the ring");
+    // Through CommitFailed reports: many distinct advices, no panic.
+    let seq = alternating_layer(12, AlternateAt::Below);
+    let mut memory = AdviseMemory::new();
+    for round in 0..3 {
+        for f in 0..seq.frames.len() {
+            // Once everything is refused the search may fail; that is fine.
+            if seq
+                .stateful_call(&mut memory, f, 1, 40, true, 1, |_, _| Verdict::Accept)
+                .is_ok()
+            {
+                report_outcome(&mut memory, OUT, Outcome::CommitFailed, 40).unwrap();
+            }
+            assert!(memory.refusal_count() <= MAX_REFUSALS, "round {round}");
+        }
+    }
+}
+
+/// (10) The size of the memory. The value is read from this build (a host
+/// compile); it is not a board figure.
+#[test]
+fn memory_size_is_pinned() {
+    assert_eq!(std::mem::size_of::<AdviseMemory>(), 432);
+}
+
+/// (11) The same call sequence gives the same advice sequence.
+#[test]
+fn stateful_replay_is_deterministic() {
+    for (label, seq) in random_sequences(11, 8) {
+        let run = || {
+            let mut memory = AdviseMemory::new();
+            let mut out = Vec::new();
+            for f in 0..seq.frames.len() {
+                let r = seq.stateful_call(&mut memory, f, 2, 3, f % 4 != 3, 1, refuse_some);
+                if r.is_ok() && f % 2 == 0 {
+                    report_outcome(&mut memory, OUT, Outcome::CommitFailed, 3).unwrap();
+                }
+                out.push((r, memory));
+            }
+            out
+        };
+        assert_eq!(run(), run(), "{label}");
+    }
 }
