@@ -26,12 +26,13 @@ $T <$F >"$tmp/stdin.txt" 2>/dev/null
 cmp -s "$tmp/out.txt" "$tmp/stdin.txt" && ok "stdin == file" || bad "stdin == file"
 
 # error 1: missing input file.
-# NOTE (looks wrong, pinned as-is): no friendly message; a Python traceback
-# (FileNotFoundError) and exit status 1.
+# one-line message on stderr, exit status 1, no traceback.
 $T "$tmp/missing.txt" >"$tmp/o1" 2>"$tmp/e1"
 rc=$?
 [ "$rc" -eq 1 ] && ok "missing file exit 1" || bad "missing file exit 1 (got $rc)"
-has "$tmp/e1" 'FileNotFoundError' "missing file traceback"
+has "$tmp/e1" "probe-table: cannot read $tmp/missing.txt: No such file or directory" "missing file message"
+grep -q Traceback "$tmp/e1" && bad "missing file: no traceback" || ok "missing file: no traceback"
+[ "$(wc -l <"$tmp/e1")" -eq 1 ] && ok "missing file: one line" || bad "missing file: one line"
 
 # error 2: empty input has no 'raw' line
 : >"$tmp/empty.txt"
