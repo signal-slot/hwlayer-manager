@@ -177,10 +177,12 @@ recovery)
 	echo "before_loss commits=2 latched=2 on_screen=7,8"
 	echo "loss method=$lossm crtc=40 result=ok crtc_active=false"
 	[ "$mode" = late ] && echo "commit step=recovery-before submission=3 validate_us=1 commit_us=1 latency_us=1"
-	first="error:validate:Backend(Platform(13))"; rep=true; busy=-; rl=2; act=true
+	# Real post-loss output: the frames last shown stay scanning (still_busy
+	# and last_shown) but none is held beyond them (not_released=-).
+	first="error:validate:Backend(Platform(13))"; rep=true; busy=7,8; nr=-; rl=2; act=true
 	case $mode in
 	stall) first=silent; rep=false ;;
-	fail|passbusy) busy=7,8 ;;
+	fail|passbusy) nr=7,8 ;;
 	norelatch) rl=0 ;;
 	crtcoff) act=false ;;
 	esac
@@ -192,7 +194,7 @@ recovery)
 		echo "commit step=recovery-after submission=1 validate_us=100 commit_us=17000 latency_us=17100"
 		echo "commit step=recovery-after submission=2 validate_us=100 commit_us=200 latency_us=16700"
 	fi
-	echo "recovery_result loss=$lossm made=ok first=$first first_ms=0 reported=$rep second=error:commit:Backend(Rejected) still_busy=$busy master_back=ok relatched=$rl crtc_active_end=$act"
+	echo "recovery_result loss=$lossm made=ok first=$first first_ms=0 reported=$rep second=error:commit:Backend(Rejected) still_busy=$busy last_shown=7,8 not_released=$nr master_back=ok relatched=$rl crtc_active_end=$act"
 	echo "resources scenario=recovery wall_ms=2211 cpu_user_ms=0 cpu_sys_ms=140 cpu_pct=6.3 rss_kib=1060 peak_rss_kib=1080"
 	case $mode in
 	noverdict) exit 1 ;;
@@ -344,7 +346,7 @@ t "A6 pass" A6 "SCENARIO display-recovery PASS" 0
 has A6 "VERDICT recovery PASS"
 has A6 "loss=master made=ok crtc_active_after_loss=false"
 has A6 "first=error:validate:Backend(Platform(13)) first_ms=0"
-has A6 "reported=true still_busy=- relatched=2 crtc_active_end=true"
+has A6 "reported=true still_busy=7,8 last_shown=7,8 not_released=- relatched=2 crtc_active_end=true"
 has A6 "recovery-before: commits=2 latched=2"
 has A6 "recovery-after: commits=2 latched=2"
 grep -q -- '--source master --seconds 0 recovery' "$T/out/A6/recovery.log" && ok ||
