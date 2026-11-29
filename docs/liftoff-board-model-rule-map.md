@@ -1,0 +1,90 @@
+# Fake-kernel model rules against a real TEST_ONLY answer: rule map
+
+Written 2026-11-29 for plan 490, item model-rule-map. **No board result is claimed or used.** The note says, for each rule of the harness's fake kernel, what a real `TEST_ONLY` answer would have to look like to contradict it, and how a comparison note can tell which rule produced a model refusal. It predicts no kernel verdict; the expect-* source notes do that.
+
+Tags: **read from source** = read in repository source on 2026-11-29 (files named per row); **inferred** = my reading, not stated in any file.
+
+Sources: `tools/liftoff-crosscheck/notes/model-rules.md` (rules R1-R14, "notes"), `tools/liftoff-crosscheck/src/model.rs` (the code, "model.rs"), `docs/libliftoff-crosscheck.md` §6, `docs/liftoff-crosscheck-rerun-2026-11-29.md`, `topologies/bcm2712.xcheck`, `topologies/imx95-observed.xcheck`, `crates/composition-drm/src/profile.rs` (`Imx95Dpu`).
+
+## 0. Where the notes and the code differ (read from source)
+
+`model-rules.md` is a proposal written before the code; `model.rs` is what runs. The comparison note must use the code. Differences that change a row below:
+
+- **Order.** The code checks, per state in input order: plane exists, plane listed once, (disabled plane: stop), R2 reach, R4 buffer, R5 format, R7 empty/inside-output, R6 zpos (range/fixed, then uniqueness), R9 alpha, blend, rotation; then, `full` only, R8, R11, R12, collecting R13 consumers, and R13 after the loop. The notes say R-number order. The first failing check names the reason, so a frame that breaks two rules shows the earlier one in this order.
+- **R3** (cursor guard): `model.rs` has **no** cursor check. The notes call it a v1 guard; it is not implemented. A cursor plane in a state is judged by the other rules.
+- **R6(b)** range: the code returns `EINVAL`; the notes propose `ERANGE`.
+- **R7(a)**: the code refuses only an empty `src` or `dst` (zero width or height). It does **not** check that `src` lies inside the buffer. No source or destination alignment rule exists in either.
+- **R8** with rotation by 90/270 swaps source axes before the scale comparison (code only).
+- **R11** rounds a fractional source up to whole pixels (code only).
+- **R14** is not modelled (notes and code agree). It is listed last, because a real `ENOSPC` or `EINVAL` from a count or bandwidth limit would be a contradiction no model reason can explain.
+- A disabled plane (no buffer) only has to exist and be unique (R1, R10); all other rules skip it.
+
+## 1. Settings, errnos and profiles
+
+- `structural`: R1-R7, R9, R10. `full`: adds R8, R11, R12, R13 (model.rs doc comment and `check`; **read from source**).
+- Only `EINVAL`, `ERANGE`, `ENOSPC` are returned (**read from source**, `Errno`).
+- The two board topologies as recorded (**read from source**):
+  - **vc4/HVS6**: `bcm2712.xcheck`, `profile generic`, output 94 (1920x1080), 16 planes: primaries 48, 67, 83, 95 (`zpos=fixed:0`, only 83 has `outputs=0x1`), overlays 107..228 (`zpos=1..17`, `outputs=0x1`). Every plane: `alpha=1`, blend opaque/premul/coverage, transforms normal/rot180/flip_h/flip_v (no rot90/270), `scaling=none`, `max_source=none`, `full_output=0`, 32 linear formats (modifier 0x0), no `group` lines. No frames in the file. In the `full` setting the model therefore enforces R8 as "equal sizes only" and has no R11, R12 or R13 content.
+  - **imx95dpu**: `imx95-observed.xcheck`, `profile imx95dpu`, output 39 (1280x800), planes 31 (primary, reaches output), 42 (primary, `outputs=0x0`), overlays 51, 59, 67, 75, 83 (reach output); `zpos=0..5` on all; alpha=1, blend opaque/premul/coverage, `transforms=-`, 13 linear formats each. In `full` the profile supplies, per non-cursor plane, scaling up to 2048x and down 1x (`max_upscale 2048<<16`, `max_downscale 1<<16`), `max_source` 8192x8192, and four groups over all planes: ANY capacity 6; SCALED|YUV capacity 4; SCALED_H capacity 1; SCALED_V capacity 1 (`profile.rs`, `DriverProfile::Imx95Dpu`; these numbers are the profile's, not a kernel statement).
+- "Contradiction" columns: **M-ref/K-ok** = model refuses, kernel accepts; **M-ok/K-ref** = model accepts, kernel refuses; **errno** = both refuse with different errno. "Exercised" is about the recorded topology, not about what the kernel does. A kernel refusal with errno other than the three (for example `EBUSY`, `EPERM`, `EOPNOTSUPP`) is outside the model's vocabulary for every rule; list it separately.
+
+## 2. The map
+
+| Rule | Model errno (property) | Setting | Frame kind that exercises it | Contradiction that would count | vc4/HVS6 | imx95dpu |
+| --- | --- | --- | --- | --- | --- | --- |
+| R1 plane and output exist | `EINVAL` (unknown output, unknown plane) | both | A state naming an id the file lacks. Frames generated from the file never do; only a hand-made frame can. Not a useful real-device probe. | M-ref/K-ok if the kernel accepts an id the dump lacks (**inferred**: only possible if the dump was incomplete, e.g. a probe cut view). The 16-plane cut of `bcm2712.xcheck` leaves out 40 of the kernel's 56 planes (file comment, **read from source**): a frame using one of those is a dump gap, not a rule contradiction. | Yes, only via the cut view | No (all 7 planes of the probe are in the file) |
+| R2 possible CRTCs | `EINVAL` (reason "cannot reach output") | both | Any frame that puts a layer on a plane whose `outputs` mask excludes the output: planes 48, 67, 95 on bcm2712; plane 42 on imx95. Needs a hand-made or deliberately wrong state (the planners will not choose these). | M-ref/K-ok: the kernel accepts a plane the mask says cannot reach the output (mask wrong or stale, **inferred**). M-ok/K-ref: kernel refuses a plane the mask allows (e.g. a plane busy on another CRTC, **inferred**). | Yes (3 primaries unreachable) | Yes (plane 42) |
+| R3 cursor guard | none in `model.rs` (notes: `EINVAL` type) | n/a | None: not implemented; neither topology has a cursor plane (comment in `bcm2712.xcheck`; no `kind=cursor` line in `imx95-observed.xcheck`, **read from source**). | Cannot contradict. A real cursor plane would only be reachable by adding it to a topology, which is outside v1. | No | No |
+| R4 buffer exists | `EINVAL` (reason "unknown framebuffer") | both | A state with a framebuffer id absent from the file. Core skips such frames earlier (`UnknownBuffer`), so only the C driver or a hand-made state reaches it. | Model-internal on a real device: the harness registers real framebuffers, so a real kernel refusal for a missing fb id (`ENOENT`, `EINVAL`) is a harness fault, not a rule contradiction (**inferred**). | Yes, as a harness check | Yes, as a harness check |
+| R5 format and modifier | `EINVAL` (reason "format ... modifier ... not listed") | both | Layers whose (fourcc, modifier) is not in the plane's list: a non-listed fourcc, or a listed fourcc with a non-zero modifier (`fmt` family of the sweeps). Both recorded topologies list only modifier 0x0. | M-ref/K-ok: the kernel accepts a pair the model's list lacks. Most likely cause is a truncated list (bcm2712's 32-pair cut, no modifiers recorded; file comments, **read from source**), then the row is a dump gap. M-ok/K-ref: the kernel refuses a listed pair (e.g. a pair valid only for some sizes or buffers, **inferred**). | Yes. Likely M-ref/K-ok for any non-linear (e.g. Broadcom-modifier) buffer and for formats beyond the first 32 | Yes (13 formats, all modifier 0x0) |
+| R6(a) zpos fixed | `EINVAL` (reason "zpos N but fixed at M") | both | A state with a zpos other than the fixed value on a fixed plane. In `bcm2712.xcheck` the four primaries are `fixed:0`; the other layers use `zpos_now` of their plane. | M-ref/K-ok: kernel accepts another value on a plane the file calls fixed (the property is writable or immutable differently from the dump, **inferred**). M-ok/K-ref: kernel refuses the fixed value (e.g. a different constraint between planes, **inferred**). | Yes (primaries; 83 is the only reachable one) | No (no fixed zpos; all `0..5`) |
+| R6(b) zpos range | `EINVAL` in the code (notes: `ERANGE`); property `zpos` | both | A state with zpos outside the plane's `min..max`: bcm2712 overlays `1..17`, imx95 all planes `0..5`. Frames that put a plane at zpos 0 on an overlay, or 6+ on imx95, hit it. | errno: kernel returns `ERANGE` while the model says `EINVAL` (**inferred**: the notes' proposal was `ERANGE`, from recalled kernel practice, unchecked). M-ref/K-ok: kernel accepts a value outside the dumped range. | Yes (overlays) | Yes (all planes) |
+| R6(c) zpos unique | `EINVAL` (reason "zpos N already in use") | both | Two enabled layers with equal zpos. imx95 is the case the recorded data names: the five overlays all carry `zpos_now=1` (file comment, **read from source**), so a state that copies `zpos_now` for several overlays collides (`zperm`, `tie` families, which the rerun reports core-only on imx95-observed: 104 and 8 frames). | M-ref/K-ok: the kernel accepts equal zpos on different planes (it may normalise or sort, **inferred**), which would show core-only frames as accepted by the real kernel when they were refused by the model. M-ok/K-ref: kernel refuses an assignment the model accepts because zpos order and overlap interact (the model has no such rule, **inferred**). | Yes (overlays; `zpos_now` 5..15 are distinct in the file) | Yes, strongly (five overlays share `zpos_now=1`) |
+| R7 geometry | `EINVAL` (reasons "empty source or destination", "destination outside the WxH output") | both | Layers with an empty rectangle, or a destination partly outside the output. Frames with out-of-output layers are a deliberate subset (design §7 restricts v1 to inside the output). | M-ref/K-ok: the kernel accepts a partly outside destination (clipping, **inferred**); this is expected for HVS/DPU-style planes and is a model choice, not a planner lead (notes §1 R7(c), "refuse, so clipping frames stay skipped"). M-ok/K-ref: the kernel refuses a rectangle the model accepts: alignment, stride, minimum size, or a source outside the buffer (the model checks neither, see §0). | Yes | Yes |
+| R8 scaling (`full`) | `ERANGE` (reason "scaling beyond the plane's limits"; property in the notes `SRC_*`/`CRTC_*`) | full | Any layer whose source and destination sizes differ: the `scale` family. vc4: `scaling=none` means *any* scaling is refused. imx95: up to 2048x, no downscale (profile). | vc4/HVS6: **M-ref/K-ok is the contradiction to expect for the model, as a model gap**: the topology comment says `scaling=none` is "not invented" because KMS exposes no scaling property (**read from source**). Any real acceptance of a scaled frame contradicts R8 as written there. imx95: M-ref/K-ok for a downscale the model refuses (`max_downscale = 1x`); M-ok/K-ref for a large upscale the profile allows but the DPU refuses. errno: kernel `EINVAL` vs model `ERANGE` is likely (**inferred**). | Yes (as "no scaling" only) | Yes (profile limits) |
+| R9(a) alpha | `EINVAL` (reason "no alpha property, alpha ...") | both | Layer alpha other than 0xFFFF on a plane with `alpha=0`. Both recorded topologies have `alpha=1` on every plane, so it is not exercised on either. | Cannot contradict on these two topologies (no plane has `alpha=0`). | No | No |
+| R9(b) blend | `EINVAL` (reason "blend mode ... not listed") | both | Layer blend mode outside the plane's list. Both topologies list opaque, premul, coverage (all three), so no `BlendMode` is refused. | Cannot contradict unless a real kernel refuses a listed mode (M-ok/K-ref, e.g. premultiplied combined with a format without alpha, **inferred**). | Only M-ok/K-ref | Only M-ok/K-ref |
+| R9(c) rotation | `EINVAL` (reasons "malformed rotation", "rotation ... not listed") | both | A layer with a rotation or reflection the plane does not list: rot90/rot270 on vc4/HVS6; any rotation or reflection on imx95 (`transforms=-`, dump read no rotation property; the file notes this, **read from source**). | M-ref/K-ok: the kernel accepts a rotation the dump did not show. On imx95 that is the dump gap the notes warn about ("a dump that did not read the bitmask ... reports it"). M-ok/K-ref: the kernel refuses rot180/flip the topology lists (format-dependent rotation, e.g. non-linear buffers, **inferred**). | Yes (rot90/270 refused by the model) | Yes (everything but `normal` refused) |
+| R10 plane used once | `EINVAL` (reason "listed twice") | both | Two states for one plane id. The planners assign one layer per plane; only a hand-made state can hit it. | Cannot contradict on a real device: a duplicated plane id cannot be sent as an atomic request. Model-internal guard (**inferred**). | Not on a device | Not on a device |
+| R11 max_source (`full`) | `ERANGE` (reason "source WxH above WxH") | full | A source larger than the plane's maximum. vc4: `max_source=none`, never refuses. imx95: 8192x8192 (profile). A frame needs a buffer wider or taller than 8192, which the recorded topology's 1280x800 output does not call for. | M-ok/K-ref: the kernel refuses a source the model accepts (HVS and DPU have real width limits not in the files, **inferred**). M-ref/K-ok cannot happen on vc4 (no limit set). | Only M-ok/K-ref | Yes, but needs a source above 8192 (a large allocation) |
+| R12 full-output (`full`) | `EINVAL` (reason "must cover the whole output") | full | A layer on a `full_output=1` plane whose destination is not the whole output. Both topologies carry `full_output=0` on every plane, so this rule never fires on them. | M-ok/K-ref: the kernel requires a full-output primary (some drivers do, **inferred**) while the file says `full_output=0`. This is how a missing constraint would show, and the rule itself cannot fire. | Only M-ok/K-ref (e.g. a small primary) | Only M-ok/K-ref |
+| R13 resource groups (`full`) | `ENOSPC` (reason "group N: U consumers, capacity C") | full | Frames that place more layers in a group than its capacity: five or more YUV/scaled layers (SCALED|YUV capacity 4), two horizontally scaled layers (SCALED_H capacity 1), two vertically scaled layers (SCALED_V capacity 1), seven or more enabled planes (ANY capacity 6; the topology has 7 planes, one unreachable). vc4 has no group lines in `bcm2712.xcheck` (**read from source**), so no group can refuse. | imx95: M-ref/K-ok if the kernel accepts a count the profile refuses; M-ok/K-ref if it refuses fewer. errno: kernel `EINVAL` where the model says `ENOSPC` is likely for allocation failures (**inferred**). vc4: only M-ok/K-ref, the missing-group case: the topology comment says the design names LBM/UPM limits (sections 3 and 4) but no capacity is adopted ("check (TEST_ONLY) stays authoritative"). | Only M-ok/K-ref | Yes |
+| R14 per-CRTC count, bandwidth | not modelled | none | `six_rgb`-style frames with every plane enabled (notes §1 R14). | M-ok/K-ref with any errno: the real kernel refuses a state the model accepts on count, bandwidth or clock grounds; no rule can explain it, the comparison note should file it as "unmodelled limit". | Yes | Yes |
+
+## 3. Reading a disagreement: which rule fired
+
+Applies when the model refused a state that a real `TEST_ONLY` accepted, or both refused with different errno. For a frame where the **model accepted and the kernel refused**, no rule fired; use the last paragraph.
+
+1. Take the frame's `Refusal` (errno and `reason`) from the harness result for the assignment in question (core's, liftoff's, or the replay). `reason` is a free string; match it against this table (strings from `model.rs`, **read from source**). The table is in check order; the first row that matches is the rule.
+
+   | `reason` starts with / contains | Rule |
+   | --- | --- |
+   | `unknown output` | R1 |
+   | `unknown` after `plane N:` (and not `framebuffer`) | R1 |
+   | `listed twice` | R10 |
+   | `cannot reach output` | R2 |
+   | `unknown framebuffer` | R4 |
+   | `format` and `not listed` | R5 |
+   | `empty source or destination`, `destination outside` | R7 |
+   | `zpos` and `but fixed at` | R6(a) |
+   | `zpos` and `outside` | R6(b) |
+   | `zpos` and `already in use` | R6(c) |
+   | `no alpha property` | R9(a) |
+   | `blend mode` | R9(b) |
+   | `malformed rotation`, `rotation ... not listed` | R9(c) |
+   | `scaling beyond` | R8 |
+   | `source WxH above` | R11 |
+   | `must cover the whole output` | R12 |
+   | `group` and `consumers, capacity` | R13 |
+
+2. Cross-check the errno with §2 (it is the second key: R6(b) is `EINVAL`, R8 and R11 `ERANGE`, R13 `ENOSPC`, all others `EINVAL`). An errno that does not fit the reason means the harness mislabelled the refusal; stop and report it.
+3. Work out whether the setting could have produced it: R8, R11, R12, R13 appear only in a `full` run. A `structural` refusal is R1-R7, R9, R10 only.
+4. Remember the order of §0: the reason names the **first** failing check. To learn whether a second rule would also fire, rerun the model on the same states with the first cause removed. Do not assume a single cause.
+5. Decide which kind of contradiction it is with the §2 row: for a topology gap (R1 cut view, R5 truncated formats, R9(c) on imx95 `transforms=-`, R8 on vc4 `scaling=none`) record "dump gap, rule unchanged"; otherwise record "rule contradicted by kernel".
+6. Where the **model accepted and the kernel refused**, no `reason` exists. Record it as "unmodelled": check whether the topology had the relevant property at all (R9(a) and R12 never fire on these topologies; R13 never on vc4) and, if not, name the missing constraint (§2, R12 and R13 rows). If the property was present, the contradicted rule is the one in whose row that refusal is listed as M-ok/K-ref.
+
+## 4. What stays open
+
+- No board result informs this note. Every "would count" is a conditional.
+- Rows marked **inferred** are hypotheses for the comparison note to confirm or drop once real answers exist. They do not predict a verdict.
+- Which of the rules fires on a real frame depends on the frame list; this note does not read `frames/board/**` (another item owns it). The board-comparison item should fill a "fired / not fired" column from the real result files.
