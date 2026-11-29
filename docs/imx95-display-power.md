@@ -30,7 +30,7 @@ It does not repeat:
 | Id | Source | Pin | Notes |
 |---|---|---|---|
 | SM | NXP imx-sm, <https://github.com/nxp-imx/imx-sm> | tag `rel_imx_sm_2025q3` = commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec`. The same commit is `lf-6.6.52-2.2.2^{}` (checked with `git ls-remote` on 2026-11-28) | Read over HTTPS from `https://raw.githubusercontent.com/nxp-imx/imx-sm/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/<path>` |
-| LX | NXP linux-imx, <https://github.com/nxp-imx/linux-imx> | tag `lf-6.6.52-2.2.2`. The commit is `5a0a5e71d2bd` as recorded in [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md) (S6); it was not re-resolved here | Read from `https://raw.githubusercontent.com/nxp-imx/linux-imx/lf-6.6.52-2.2.2/<path>` |
+| LX | NXP linux-imx, <https://github.com/nxp-imx/linux-imx> | tag `lf-6.6.52-2.2.2` (tag object `f9a8e33f5cde3e96a57569e9dfa70481fe688943`) = commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`, resolved and settled in [imx95-source-pins.md](imx95-source-pins.md) section 3.1 on 2026-11-29 (read from source); the same commit is recorded in [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md) (S6) | Read from `https://raw.githubusercontent.com/nxp-imx/linux-imx/lf-6.6.52-2.2.2/<path>` |
 
 Limits, stated plainly:
 
