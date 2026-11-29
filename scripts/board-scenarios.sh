@@ -399,7 +399,11 @@ row_a2() {
 # stop_run LOG SIGNAL: start a long hold, signal it, check the exit.
 stop_run() {
 	log=$1 sig=$2
-	ta=$(targ "$log")	# before the job starts, so that its log exists at once
+	ta=$(targ "$log")
+	# Create the log before the job starts: the background redirect below
+	# opens it only once the shell has forked, and count() on a missing
+	# file prints nothing, which made the wait loop below end at once.
+	: > "$log"
 	# shellcheck disable=SC2086
 	"$harness" $common --source master --seconds 600 $ta two-planes > "$log" 2>&1 &
 	pid=$!
