@@ -10,7 +10,9 @@ fi
 elf=$1
 [ -f "$elf" ] || { echo "usage: $0 ELF (not a file: $elf)" >&2; exit 2; }
 readelf=${READELF:-readelf}
-export LC_ALL=C  # readelf output is parsed below; fix the locale
+# readelf output is parsed below; fix the locale so it is not translated.
+LC_ALL=C
+export LC_ALL
 ranges=${RANGES:-$here/testdata/imx95-m7-elf-check/ranges.txt}
 [ -f "$ranges" ] || { echo "usage: ranges file missing: $ranges" >&2; exit 2; }
 
