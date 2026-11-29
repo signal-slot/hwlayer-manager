@@ -141,7 +141,7 @@ def derive(hdr, events, refresh_ns=None):
     latch_at = {}
     violations = 0
     late = None
-    submitted = latched = dropped = timeouts = 0
+    submitted = latched = dropped = timeouts = released = 0
     first_assign = None
     prev_seq = None
     for i, e in enumerate(events):
@@ -170,6 +170,8 @@ def derive(hdr, events, refresh_ns=None):
                 dropped += 1
         elif ev == "latch_timeout":
             timeouts += 1
+        elif ev == "released":
+            released += 1
     pending = len([k for k in commit_at if k not in ended])
 
     if times:
@@ -200,6 +202,7 @@ def derive(hdr, events, refresh_ns=None):
         add("M-3.submitted", "submitted frames", str(submitted), "frames")
         add("M-3.latched", "latched frames", str(latched), "frames")
         add("M-3.dropped", "dropped frames", str(dropped), "frames")
+        add("M-3.released", "released buffers", str(released), "events")
         add("M-3.timeouts", "latch timeouts", str(timeouts), "events")
         add("M-3.pending", "pending at end of log", str(pending), "frames")
         if late is not None:

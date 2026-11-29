@@ -32,6 +32,12 @@ has "$tmp/nolatch.txt" "id=M-3.submitted" "no-latch keeps counts"
 lacks "$tmp/nolatch.txt" "id=M-1" "no-latch omits M-1"
 lacks "$tmp/nolatch.txt" "id=M-2a" "no-latch omits M-2a"
 has "$tmp/viol.txt" 'id=M-6.violations name="event order violations" unit=events value=2' "violations counted"
+has "$tmp/linux.txt" 'id=M-3.released name="released buffers" unit=events value=0' "no released events: 0"
+$T $D/released.log >"$tmp/rel.txt" || bad "released exit"
+has "$tmp/rel.txt" 'id=M-3.released name="released buffers" unit=events value=3' "released counted"
+has "$tmp/rel.txt" 'id=M-3.latched name="latched frames" unit=frames value=2' "released does not change latched"
+sed 's/ev=released/ev=released_x/' $D/released.log >"$tmp/rel2.log"
+$T "$tmp/rel2.log" 2>/dev/null | grep -qF 'M-3.released name="released buffers" unit=events value=0' && ok "other ev not counted" || bad "other ev not counted"
 
 for f in bad-nodate bad-version; do
 	$T $D/$f.log >/dev/null 2>&1
