@@ -119,6 +119,9 @@ struct Live {
 fn live() -> Live {
     let mut storage = vec![0u64; CE_ENGINE_SIZE / 8];
     let ops: ce_backend_ops = zero();
+    // A non-null ctx is required; the table has no functions, so it is
+    // never dereferenced.
+    let mut ctx = 0u8;
     // SAFETY: storage is CE_ENGINE_SIZE bytes, 8-aligned and outlives the
     // engine (kept in `Live`); `ops` is a valid table with no functions.
     let engine = unsafe {
@@ -126,7 +129,7 @@ fn live() -> Live {
             storage.as_mut_ptr().cast(),
             CE_ENGINE_SIZE,
             &ops,
-            null_mut::<c_void>(),
+            (&raw mut ctx).cast::<c_void>(),
         )
     };
     assert!(!engine.is_null());
