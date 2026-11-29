@@ -35,7 +35,10 @@ composes the remainder itself. Rust form `composition_core::advise`, C form
 `ce_advise` in `crates/composition-ffi`; an `Engine::advise` form does not
 exist. Design and status:
 [advisory-planner-design.md](advisory-planner-design.md); the gap it answers is
-in [wp5-gap-analysis.md](wp5-gap-analysis.md).
+in [wp5-gap-analysis.md](wp5-gap-analysis.md). See also
+[wp5-proposal.md](wp5-proposal.md), [wp5-why-not-liftoff.md](wp5-why-not-liftoff.md),
+[wp5-03-decisions.md](wp5-03-decisions.md)
+and [engine-advise-stateful-design.md](engine-advise-stateful-design.md).
 
 **AFBC**: A compressed buffer modifier (Arm Frame Buffer Compression). The
 repository mentions it only in the RK3588 notes; the engine's own model is
@@ -102,7 +105,7 @@ used: `README.md`; its probe is in `docs/observed/bcm2711-cm4.md`.
 leased output on another is driven by a separate client. It is open issue
 WP5-07 and gap W5-10; this glossary records the term only, not a result. See
 [wp5-gap-analysis.md](wp5-gap-analysis.md) and the survey of idle boards in
-[wp5-coexistence-survey.md](wp5-coexistence-survey.md) (not the trial).
+[wp5-coexistence-survey.md](wp5-coexistence-survey.md) (not the trial). See also [wp5-proposal.md](wp5-proposal.md).
 
 **commit**: Two meanings that the repository keeps apart. `Engine::commit(plan)`
 submits an accepted plan to a backend and returns a `SubmissionId`
@@ -168,7 +171,8 @@ used: `crates/composition-drm/src/lib.rs`; the board consequence is in
 **DriverProfile**: An opt-in enum in `composition-drm` that adds a driver's
 known constraints to what KMS reports. `Generic` adds nothing; `Imx95Dpu` adds
 what was read from the `dpu95` source and is marked not measured. First
-defined: `crates/composition-drm/src/profile.rs`.
+defined: `crates/composition-drm/src/profile.rs`. See also
+[wp5-09-profile-options.md](wp5-09-profile-options.md).
 
 **DM firmware**: The TI Device Manager firmware that runs on the AM62P's wakeup-domain R5F (the "DM R5F") and answers Linux's and other cores' requests for clocks, power and resource ownership. Per the TI AM62Px TRM and TI's public system firmware documentation, not observed here. The M3 work names it because a remote-core DSS owner depends on what it grants; see `docs/am62p-imx95-matrix.md` and `docs/open-issues.md` (M3).
 
@@ -350,7 +354,9 @@ milestone M2. Whether it can own the display is an open question. First used:
 upstream-based Weston 13.0.x to take a lease from `drm-lease-manager` through
 `libdlmclient` (`--drm-lease=<name>`). It is a lease client route, not
 `wp_drm_lease_device_v1`; read from source at tag `unagi_20.92.0`, not run
-here: [weston-imx-lease.md](weston-imx-lease.md) (S7 to S9).
+here: [weston-imx-lease.md](weston-imx-lease.md) (S7 to S9). See also
+[wp5-lease-route-sequence.md](wp5-lease-route-sequence.md) and
+[wp5-proposal.md](wp5-proposal.md).
 
 **modifier**: A buffer layout descriptor (for example linear). First defined:
 `crates/composition-core/src/types.rs` (`Modifier`).
@@ -467,7 +473,8 @@ console is read from the trace buffer over ssh. Steps:
 reviewer can rebuild and run from a clean checkout with pinned versions. Open
 issue WP5-08; the plan, with nothing measured, is
 [wp5-evidence-plan.md](wp5-evidence-plan.md); the cross-build recipe is
-[dlm-aarch64.md](dlm-aarch64.md).
+[dlm-aarch64.md](dlm-aarch64.md). See also
+[wp5-demo.md](wp5-demo.md).
 
 **resource group**: A shared hardware resource with a capacity (for example the
 DPU's scalers or fetch units) that layers consume by trait. First defined:
