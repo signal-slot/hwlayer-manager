@@ -554,14 +554,12 @@ impl<'p, 'f, L: BufferLookup> Prepared<'p, 'f, L> {
     }
 
     /// Number of layers on the output.
-    #[allow(dead_code)] // for advise_stateful
     pub(crate) fn len(&self) -> usize {
         self.n
     }
 
     /// Frame indices of the layers on the output, in stacking order: the
     /// positions of a run index this slice.
-    #[allow(dead_code)] // for advise_stateful
     pub(crate) fn order(&self) -> &[usize] {
         &self.order[..self.n]
     }
@@ -573,7 +571,6 @@ impl<'p, 'f, L: BufferLookup> Prepared<'p, 'f, L> {
     }
 
     /// `true` if `options.compose` allows composition.
-    #[allow(dead_code)] // for advise_stateful
     pub(crate) fn can_compose(&self) -> bool {
         self.target.is_some()
     }
