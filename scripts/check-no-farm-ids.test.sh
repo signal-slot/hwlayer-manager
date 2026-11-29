@@ -129,8 +129,8 @@ frun id-tty-placeholder-not-hiding 1 a.sh "# /dev/ttyUSB<n> $tty"
 # Fixture lines pass only in their own file.
 frun fx-sow-risks-ip 0 scripts/check-sow-risks.test.sh "echo 'board at 192.168.""1.20 here'"
 frun fx-sow-risks-ip-elsewhere 1 a.sh "echo 'board at 192.168.""1.20 here'"
-frun fx-prose-comment 0 crates/composition-fake/tests/readiness_trace.rs '// The same frame without a token: identical trace.'
-frun fx-prose-elsewhere 1 a.rs '// The same frame without a token: identical trace.'
+frun fx-prose-comment 0 crates/composition-fake/tests/readiness_trace.rs "// The same frame without a tok""en: identical trace."
+frun fx-prose-elsewhere 1 a.rs "// The same frame without a tok""en: identical trace."
 frun fx-ttyusb-placeholder 0 scripts/check-no-board-secrets.test.sh '# placeholder /dev/ttyUSB<n>'
 
 # Fixtures are per file and per string.
