@@ -11,20 +11,31 @@
 # board verdin_imx95/mimx9596/m7, with -DBOARD_ROOT=<ROOT>/tests/board. It is
 # built after the apps above and is named board_imx95_m7_verdin.
 #
+# Pin guard: before building, $ZEPHYR_WORKSPACE/zephyr must describe exactly as
+# the ZEPHYR_TAG that scripts/prepare-zephyr.sh pins (read with sed, never
+# sourced). Otherwise the build is refused (exit 3) unless --allow-drift or
+# ZEPHYR_ALLOW_DRIFT=1 turns that into a warning. The summary prints
+# 'zephyr: <git describe --tags>'.
+#
 # Usage: build-zephyr-apps.sh [--dry-run] [--build-root DIR] [--keep-going]
-#                             [--verdin-imx95] [ROOT]
+#                             [--verdin-imx95] [--allow-drift] [ROOT]
 #   --dry-run       print the commands, run nothing (needs no environment)
 #   --build-root D  build directory root (default: $TMPDIR, else <ROOT>/target;
 #                   never /tmp)
 #   --keep-going    build the remaining apps after a failure
 #   --verdin-imx95  also build the Verdin iMX95 M7 hello app (off by default)
+#   --allow-drift   warn instead of exit 3 when the Zephyr checkout is not at
+#                   the pinned tag (also ZEPHYR_ALLOW_DRIFT=1)
 #   ROOT            repository root (default: the one holding this script)
-# Exit: 0 all built, 1 a build failed, 2 missing environment or bad usage.
+# Exit: 0 all built, 1 a build failed, 2 missing environment or bad usage,
+#       3 Zephyr checkout is not at the pinned tag.
 set -u
 
 dry=0
 keep=0
 verdin=0
+drift_ok=0
+[ "${ZEPHYR_ALLOW_DRIFT:-0}" = 1 ] && drift_ok=1
 build_root=
 root=
 while [ $# -gt 0 ]; do
@@ -32,13 +43,14 @@ while [ $# -gt 0 ]; do
     --dry-run) dry=1 ;;
     --keep-going) keep=1 ;;
     --verdin-imx95) verdin=1 ;;
+    --allow-drift) drift_ok=1 ;;
     --build-root)
         [ $# -ge 2 ] || { echo "error: --build-root needs a directory" >&2; exit 2; }
         build_root=$2
         shift
         ;;
     -h | --help)
-        sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
     -*) echo "error: unknown option $1" >&2; exit 2 ;;
@@ -71,6 +83,31 @@ if [ "$dry" -eq 0 ]; then
         exit 2
     fi
     [ -d "$ZEPHYR_WORKSPACE" ] || { echo "error: ZEPHYR_WORKSPACE is not a directory" >&2; exit 2; }
+
+    pin_file=$(dirname "$0")/prepare-zephyr.sh
+    pin=$(sed -n 's/^ZEPHYR_TAG=\([^ #]*\).*/\1/p' "$pin_file" 2> /dev/null | sed -n 1p | tr -d '"')
+    [ -n "$pin" ] || { echo "error: no ZEPHYR_TAG= line in prepare-zephyr.sh" >&2; exit 2; }
+    zdesc=
+    if [ -e "$ZEPHYR_WORKSPACE/zephyr/.git" ]; then
+        zdesc=$(git -C "$ZEPHYR_WORKSPACE/zephyr" describe --tags 2> /dev/null)
+    fi
+    if [ -z "$zdesc" ]; then
+        echo "error: cannot run 'git describe --tags' in the zephyr checkout of ZEPHYR_WORKSPACE" >&2
+        echo "run scripts/prepare-zephyr.sh into a fresh workspace" >&2
+        exit 2
+    fi
+    if [ "$zdesc" != "$pin" ]; then
+        msg="Zephyr checkout is '$zdesc', pinned tag is '$pin'"
+        if [ "$drift_ok" -eq 1 ]; then
+            echo "warning: $msg; results do not reflect the pin" >&2
+        else
+            echo "error: $msg" >&2
+            echo "run scripts/prepare-zephyr.sh into a fresh workspace, or pass --allow-drift" >&2
+            exit 3
+        fi
+    fi
+else
+    zdesc="not checked (--dry-run)"
 fi
 
 built=0
@@ -121,8 +158,10 @@ if [ "$verdin" -eq 1 ] && { [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ]; }; then
 fi
 
 if [ "$dry" -eq 1 ]; then
+    echo "zephyr: $zdesc"
     [ "$failed" -eq 0 ]
     exit
 fi
+echo "zephyr: $zdesc"
 echo "built $built, failed $failed"
 [ "$failed" -eq 0 ]
