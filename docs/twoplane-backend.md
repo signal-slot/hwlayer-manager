@@ -1,6 +1,6 @@
 # The two-plane backend and what a board test still needs
 
-`backends/twoplane/` holds the engine's backend for a display driver with two planes on one output (`ce_twoplane.h`, `ce_twoplane.c`). It was taken from the MCU firmware of the AM62P demo, where it was written against Zephyr, and the Zephyr calls were replaced by a port table. It is C, uses no C library beyond `<stdbool.h>`, `<stddef.h>` and `<stdint.h>`, and is compiled by the firmware that uses it.
+`backends/twoplane/` holds the engine's backend for a display driver with two planes on one output (`ce_twoplane.h`, `ce_twoplane.c`). The engine reaches it through `ce_twoplane_ops` (a `ce_backend_ops` with `capabilities`, `check`, `commit` and `poll_event`; `backends/twoplane/ce_twoplane.h:131`, `ce_twoplane.c:233-258`), whose `ctx` is a `struct ce_twoplane` set up by `ce_twoplane_init(b, hw, port, dev)` (`ce_twoplane.h:137`, `ce_twoplane.c:260`) and passed to `ce_engine_init` (`crates/composition-ffi/include/composition_engine.h:310`). It was taken from the MCU firmware of the AM62P demo, where it was written against Zephyr, and the Zephyr calls were replaced by a port table. It is C, uses no C library beyond `<stdbool.h>`, `<stddef.h>` and `<stdint.h>`, and is compiled by the firmware that uses it.
 
 ## What is tested, and where
 
@@ -9,7 +9,7 @@
 - compiles the backend and `backends/twoplane/tests/c/twoplane_test.c` with the system C compiler, links them with `libcomposition_engine.a`, and runs them. The test's fake driver has shadow registers, a commit count, a latched count and a frame start the test triggers, at any point of the backend's writes, with or without running the vsync interrupt.
 - compiles the backend alone with `-ffreestanding -nostdinc` and the compiler's own headers only, checks that it reads no other system header, and that the object needs no symbol other than those a compiler may call for structure copies (`memcpy`, `memset`, `memmove`, `memcmp`).
 
-Both run on the host only. The tests do not compile for Arm. Done by hand once (2026-11-26, clang 23, `-ffreestanding -nostdinc` with clang's own headers, `-O2`), the backend compiled without warnings for `thumbv7em-none-eabihf` (`-mcpu=cortex-m7`) and `armv7r-none-eabihf` (`-mcpu=cortex-r5`). Both objects need one outside symbol, `__aeabi_memclr4`, an Arm EABI helper the compiler calls to clear structures; the toolchain's runtime library (libgcc, compiler-rt) provides it. CI now compiles the backend for both cores and links each into a freestanding image with the engine's static library (job `arm-backend`, `scripts/check-arm-link.sh`, `backends/twoplane/arm/`; see `docs/ci.md`): `__aeabi_memclr4` is resolved there from `compiler_builtins` inside that library, . Nothing is run, on a device or in an emulator.
+Both run on the host only. The tests do not compile for Arm. Done by hand once (2026-11-26, clang 23, `-ffreestanding -nostdinc` with clang's own headers, `-O2`), the backend compiled without warnings for `thumbv7em-none-eabihf` (`-mcpu=cortex-m7`) and `armv7r-none-eabihf` (`-mcpu=cortex-r5`). Both objects need one outside symbol, `__aeabi_memclr4`, an Arm EABI helper the compiler calls to clear structures; the toolchain's runtime library (libgcc, compiler-rt) provides it. CI now compiles the backend for both cores and links each into a freestanding image with the engine's static library (job `arm-backend`, `scripts/check-arm-link.sh`, `backends/twoplane/arm/`; see `docs/ci.md`): `__aeabi_memclr4` is resolved there from `compiler_builtins` inside that library (with Arm GCC the object calls `memset` instead, which the same library defines; `docs/ci.md`). Nothing is run, on a device or in an emulator.
 
 ## What a board test needs and does not have yet
 
@@ -19,12 +19,12 @@ A board test needs a firmware that provides the following. Read from source (202
 
 ### The driver: `struct ce_twoplane_hw`
 
-The demo firmware fills this table for the AM62P DSS and the i.MX 95 DPU (`display_port_<soc>.c` there, Zephyr; not in this repository. Read from source: this repository's AM62P binding is `tests/board/am62p_r5f/src/hw_am62p.c`, and no i.MX 95 binding exists). Calls that write the planes each count as one commit; the writes of a commit reach the panel together at a frame start.
+The members are declared at `backends/twoplane/ce_twoplane.h:67-83`. The demo firmware fills this table for the AM62P DSS and the i.MX 95 DPU (`display_port_<soc>.c` there, Zephyr; not in this repository. Read from source: this repository's AM62P binding is `tests/board/am62p_r5f/src/hw_am62p.c`, and no i.MX 95 binding exists). Calls that write the planes each count as one commit; the writes of a commit reach the panel together at a frame start.
 
 | Call | What the backend expects of it |
 | --- | --- |
 | `app_format_ok(format)` | Whether the application plane takes this `CE_FORMAT_*` |
-| `set_app_buffer(dev, buf)` | Points the application plane at `buf` (address, size, stride, format, frame number). Nonzero: refused, nothing written |
+| `set_app_buffer(dev, buf)` | Points the application plane at `buf`, a `struct ce_twoplane_buf` (`seq`, `pa`, `width`, `height`, `stride_bytes`, `format`; `ce_twoplane.h:45-52`). Nonzero: refused, nothing written |
 | `enable_app_plane(dev, on)` | Switches the application plane on or off |
 | `safety_flip(dev)` | Presents `safety_buffer()` at the next frame start |
 | `safety_buffer(dev, &w, &h, &stride)` | The safety buffer that is not on the plane, and the panel's size |
@@ -38,10 +38,12 @@ The demo firmware fills this table for the AM62P DSS and the i.MX 95 DPU (`displ
 
 | Member | Zephyr equivalent in the demo |
 | --- | --- |
-| `irq_lock()`, `irq_unlock(key)` | `irq_lock`, `irq_unlock`: keeps the vsync callback out |
-| `wake(wake_arg)` | `k_sem_give` on the semaphore of the thread that polls the engine; called at every vsync |
-| `lookup(lookup_arg, id)` | `fw_comp_get`: the firmware's table of registered buffers (id, frame number, address, width, height, stride, format) |
-| `device_ready(dev)` | `device_is_ready` |
+| `irq_lock()`, `irq_unlock(key)` | `irq_lock`, `irq_unlock`: keeps the vsync callback out. `irq_lock` returns the `unsigned int` key that `irq_unlock` takes; the backend does not nest them |
+| `wake(wake_arg)`, `wake_arg` | `k_sem_give` on the semaphore of the thread that polls the engine; called at every vsync |
+| `lookup(lookup_arg, id)`, `lookup_arg` | `fw_comp_get`: the firmware's table of registered buffers. Returns a `const struct ce_twoplane_record *` (`id`, `seq`, `pa`, `width`, `height`, `stride_bytes`, `format`; `ce_twoplane.h:55-63`) or NULL |
+| `device_ready(dev)` | `device_is_ready`. If it says no, `ce_twoplane_init` returns `-CE_TWOPLANE_ENODEV` (19) and calls nothing on the driver (`ce_twoplane.h:42,133-138`) |
+
+Every member is required (`ce_twoplane.h:85-108`). The port members are declared at those lines.
 
 ### Also missing
 
