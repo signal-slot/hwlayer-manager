@@ -9,7 +9,7 @@ Rules for filling it in:
 
 - Replace every `<angle-bracket text>` with the real content, or with
   "not done" and the reason.
-- Every claim carries one tag: `observed`, `read from source` or `inferred`.
+- Every claim carries one tag: observed, read from source or inferred.
 - Every observation carries a date (YYYY-MM-DD).
 - Every timing value is marked `measured <date>` or `not measured`.
 - Board access details (addresses, host names, users, serial numbers, UART
@@ -87,5 +87,5 @@ Write "none" if none.>
 ## Evidence tags
 
 <List of the evidence used, one line each, with its tag
-(observed / read from source / inferred), its date, and for source reads the
+(one of: observed / read from source / inferred), its date, and for source reads the
 URL with a commit or tag.>
