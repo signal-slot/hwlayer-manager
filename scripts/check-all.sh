@@ -190,6 +190,14 @@ if [ "$lint" -eq 1 ]; then
     done
 fi
 
+# composition-core must declare no dependencies.
+f=scripts/check-core-no-deps.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-core-no-deps: $f does not exist"
+else
+    step "lint check-core-no-deps" sh "$f"
+fi
+
 # M3 host checks for the AM62P R5F (armv7r-none-eabihf). They run in their
 # skip-friendly mode (no --strict): a missing target, clang or arm gcc prints a
 # SKIP/skipped verdict and exits 0, so a node without them still passes. Each
