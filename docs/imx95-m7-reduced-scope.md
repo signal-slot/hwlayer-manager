@@ -186,9 +186,9 @@ fake, so every `Latched` event would be synthetic and must be labelled so);
 overlay; DPU ownership; timing against Linux. It cannot support an M2 claim
 about the display.
 
-Verdict lines. **Not yet in the repository**: the app prints no `M7E:` line
-(only the lines named in step 2), and the host script that writes the final
-verdict does not exist. Planned format:
+Verdict lines. The app prints the `M7E:` lines
+(`tests/board/imx95_m7_engine/src/main.c`), and the host script that writes
+the final verdict is `scripts/imx95-m7-verdict.py`. Format:
 
 ```
 M7E: engine start ok abi=<n>
