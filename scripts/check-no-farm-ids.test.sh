@@ -106,6 +106,25 @@ frun marker-other-line 1 a.txt "ok # secrets-ok
 board at $ip" "a.txt:2:"
 # A reference-typed token parameter is allowed, an assignment is not.
 frun token-ref-not-hiding 1 a.rs "fn f(token: &str) { let token = abc123; }"
+# Code shapes of the readiness token (typed, computed, small integers, prose).
+frun token-int-param 0 a.rs 'fn f(token: u64, p: *mut u64) {}'
+frun token-ptr-param 0 a.rs '    token: *mut u64,'
+frun token-path 0 a.rs 'assert_eq!(ReadyToken::default(), ReadyToken(0));'
+frun token-call 0 a.rs 'let token = ReadyToken(7);'
+frun token-method 0 a.rs 'let token = table.import_fence(fd);'
+frun token-deref-method 0 a.rs '*token = state.token().0;'
+frun token-turbofish 0 a.rs 'let token = size_of::<ReadyToken>();'
+frun token-closure 0 a.rs 'let token = |slot: usize, e: &[u64; 4]| {'
+frun token-small-int 0 a.c 'dc.refuse_token = 14; let mut next_token = 100u64;'
+frun token-from-var 0 a.c 'dc->tokens[i].token = token;'
+frun token-prose 0 a.rs '// It waited for the token: the content was complete.'
+frun token-verdict 0 a.rs 'println!("VERDICT engine token: PASS");'
+frun mac-all-zero 0 a.txt 'mac (00:00:00:00:00:00) is unset'
+# ... and none of them hides a credential-looking value.
+frun token-long-int 1 a.txt "to""ken = 123456;" "== credential =="
+frun token-dotted-literal 1 a.txt "to""ken = eyJabc.eyJdef" "== credential =="
+frun token-call-not-hiding 1 a.rs "let token = ReadyToken(7); $tk" "== credential =="
+frun token-prose-other-word 1 a.txt "to""ken: hunter2x" "== credential =="
 
 # Fixtures are per file and per string.
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"

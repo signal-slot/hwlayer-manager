@@ -48,4 +48,4 @@ Sibling audits cover other SoW sections. Rows that overlap them point to them in
 - Plan 477 audits SoW §11 and §13. Its output file is not in the tree at the time of writing.
 - Plan 481 audits SoW §2, §3 and §12. Its output file is not in the tree at the time of writing.
 
-Related documents: [SoW traceability](sow-traceability.md), [platform capabilities](platform-capabilities.md), [open issues](open-issues.md).
+Related documents: [SoW traceability](../sow-traceability.md), [platform capabilities](../platform-capabilities.md), [open issues](../open-issues.md).

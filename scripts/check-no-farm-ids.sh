@@ -44,6 +44,13 @@ ALLOW=(
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
   'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
+  'token[[:space:]]*:[[:space:]]*(\*(mut|const)[[:space:]]+)?([iu](8|16|32|64|size)|bool)([^A-Za-z0-9_]|$)|Rust parameter or field typed as an integer, bool or raw pointer to one, not a credential'
+  'token[[:space:]]*::|Rust path segment (ReadyToken::default), not a credential'
+  'token[[:space:]]*=[[:space:]]*(\|[^|]*\||[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(::[A-Za-z_<][A-Za-z0-9_<>]*)*\()|value computed by a function or method call, or a closure: code, not a credential literal'
+  'token[[:space:]]*=[[:space:]]*[0-9]{1,3}([iu](8|16|32|64|size))?([^A-Za-z0-9_.]|$)|integer of at most three digits (counter or handle in test code), not a credential'
+  'token[[:space:]]*=[[:space:]]*token[[:space:]]*;|C or Rust field assigned from a variable named token, not a credential'
+  'token:[[:space:]]+(the|a|an|once|identical|submission|dropped|plainly|pass|partial|fail|bg[0-9]+)([^A-Za-z0-9_]|$)|English prose or a verdict after "token:", not a credential value'
+  '(^|[^0-9A-Fa-f:])00(:00){5}($|[^0-9A-Fa-f:])|all-zero MAC (no address), as check-no-board-secrets.sh allows'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -82,6 +89,16 @@ FIXTURES=(
   'crates/composition-fake/tests/sow7_unready_scanout.rs|next_token: u64,|Rust struct field (token counter), not a credential'
   'crates/composition-fake/tests/sow7_unready_scanout.rs|let token = ReadyToken(7);|Rust readiness token value, not a credential'
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
+  'scripts/check-no-board-secrets.sh|/dev/ttyS devices|FIXTURES table entry naming the ttyS device family, not a device path'
+  'scripts/board-run-bundle-scenarios.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
+  'scripts/board-run-bundle-scenarios.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
+  'scripts/check-sow-risks.test.sh|192.168.1.20|fixture: fake board address the SoW-risk check must reject'
+  'scripts/liftoff-report-lint-README.md|`6.6.23.1`|README example of a four-part version the lint flags'
+  'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host address the metrics-page skeleton must not publish'
+  'scripts/redact-board-log.sh|/dev/serial/by-id/|the redaction pattern itself and its comment'
+  'scripts/redact-board-log.test.sh|5.6.7.8|fixture: fake address the log redactor must remove'
+  'scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the log redactor must remove'
+  'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the log redactor must remove'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
