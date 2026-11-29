@@ -94,6 +94,7 @@ Writing and running one: [`docs/board-tests.md`](docs/board-tests.md).
 
 - [`docs/glossary.md`](docs/glossary.md): terms of the engine, DRM, Zephyr and the i.MX95.
 - [`docs/sow-traceability.md`](docs/sow-traceability.md): SoW deliverables and milestone criteria mapped to repository evidence.
+- [`docs/sow-1-audit.md`](docs/sow-1-audit.md): SoW §1 background and objectives, audited one requirement at a time with the observed / read-from-source / inferred evidence split.
 - [`docs/architecture.md`](docs/architecture.md): engine architecture overview.
 - [`docs/testing.md`](docs/testing.md): test map from SoW §10 to the tests in this repository.
 - [`docs/msrv.md`](docs/msrv.md): minimum Rust version of the workspace.
