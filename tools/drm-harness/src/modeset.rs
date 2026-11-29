@@ -90,7 +90,12 @@ pub fn blocked_reason(current: ModeKey, modes: &[ModeKey]) -> Option<String> {
     if !candidates(current, modes).is_empty() {
         return None;
     }
-    Some(if modes.iter().all(|m| !m.interlaced) {
+    Some(if modes.is_empty() {
+        format!(
+            "the connector lists no modes (current mode {})",
+            current.text()
+        )
+    } else if modes.iter().all(|m| !m.interlaced) {
         format!(
             "the connector offers only one mode ({}, {} listed)",
             current.text(),
@@ -427,7 +432,17 @@ mod tests {
             .unwrap()
             .contains("only one mode"));
         assert!(candidates(current, &[]).is_empty());
-        assert!(blocked_reason(current, &[]).is_some());
+    }
+
+    #[test]
+    fn empty_mode_list_says_no_modes() {
+        let current = key(800, 480, 60);
+        let reason = blocked_reason(current, &[]).unwrap();
+        assert_eq!(
+            reason,
+            "the connector lists no modes (current mode 800x480@60)"
+        );
+        assert!(!reason.contains("only one mode"));
     }
 
     #[test]
