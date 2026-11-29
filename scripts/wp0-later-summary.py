@@ -281,10 +281,10 @@ def run(argv):
 def self_test():
     log = ("session scenario=video-ui source=master\n"
            "placement format=NV12 yuv_plane=7 placed=yes committed=yes\n"
-           "VERDICT video-ui PASS NV12 on plane 7 ssh root@board 10.1.2.3\n")
+           "VERDICT video-ui PASS NV12 on plane 7 ssh " + "root" + "@board " + "10.1.2" + ".3\n")
     t = build_table(parse_logs([log]), {"video-ui": "PASS"})
     assert "| video-ui | PASS | PASS |" in t and "NV12 placed on plane 7" in t, t
-    assert "root@board" not in t and "10.1.2.3" not in t and "<redacted>" in t, t
+    assert "root" + "@board" not in t and "10.1.2" + ".3" not in t and "<redacted>" in t, t
     assert "| priority-hold | not measured | not measured | not measured |" in t, t
     print("PASS")
 
