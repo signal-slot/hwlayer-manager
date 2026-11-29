@@ -6,8 +6,10 @@ measurement and no device access. Tags: **read from source** (a repository file 
 of M1, M2 or M3. No relay address, id or board address is written here; the records leave them out too.
 
 Sources: `docs/observed/*kvm*.md` (one file: `stm32mp257-kvm.md`), the other `docs/observed` pages that mention a
-KVM, `scripts/camera-check-README.md`, `docs/open-issues.md` X-05. `docs/stm32mp257-kvm-404-analysis.md` does not
-exist on this tip (another item is writing it), so it is not used.
+KVM, `scripts/camera-check-README.md`, `docs/open-issues.md` X-05. [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md)
+(written 2026-11-29, host-only) covers the STM32MP257 rows below: seven attempts, no frame ever, the cause is
+**inferred** (the relay has no route for the MCP path, a wrong id or path, or a stopped MCP agent; the records cannot
+choose), and the board, the checker and the unit's web server are excluded as causes.
 
 ## 1. Outcomes per board
 
