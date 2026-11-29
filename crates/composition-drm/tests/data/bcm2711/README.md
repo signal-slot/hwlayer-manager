@@ -200,3 +200,10 @@ board, debugfs already mounted, read-only, scrubbed with
 | `debugfs-2026-11-28-hvs_dlist_allocs.txt` | `dri/<card>/hvs_dlist_allocs` |
 | `debugfs-2026-11-28-hvs_regs.txt` | `dri/<card>/hvs_regs` |
 | `debugfs-2026-11-28-hvs_underrun_lbm.txt` | `dri/<card>/hvs_underrun`, then `dri/<card>/hvs_lbm` |
+
+## Further session files (observed 2026-11-28)
+
+| File | Content |
+| --- | --- |
+| `pending-basic-2026-11-28.txt` | `pending_probe` run (`--flips 30`, then `--replace`), quoted from the session note: FLIP lines with vblank counters and submit-to-event times |
+| `scale-session-2026-11-28.txt` | `scale_probe` RESULT/SCALE lines of the CM4 scale session (TEST_ONLY, XR24 linear, destination 960x540), copied from the session note |
