@@ -71,7 +71,8 @@ def main(argv):
         sys.stderr.write("cannot read input: %s\n" % e)
         return 1
     secs = split_sections(text)
-    if secs is None or "remoteproc" not in secs or "device tree" not in secs:
+    if secs is None or "remoteproc" not in secs or "device tree" not in secs \
+            or not any(l.strip() for body in secs.values() for l in body):
         sys.stderr.write("not an imx95-observe.sh snapshot\n")
         return 1
 

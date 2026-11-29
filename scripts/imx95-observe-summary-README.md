@@ -21,7 +21,7 @@ imx95-observe-summary.py [FILE]
 | code | meaning |
 |---|---|
 | 0 | summary written |
-| 1 | input unreadable, or not an `imx95-observe.sh` snapshot |
+| 1 | input unreadable, or not an `imx95-observe.sh` snapshot (including one whose sections are all empty) |
 | 2 | usage error |
 
 ## Input

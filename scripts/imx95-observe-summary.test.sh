@@ -29,13 +29,20 @@ python3 -I "$py" "$tmp/empty" >"$tmp/o2" 2>"$tmp/e2"; rc=$?
 [ $rc -eq 1 ] || check "empty file: exit $rc, want 1"
 grep -q "not an imx95-observe.sh snapshot" "$tmp/e2" || check "empty file: stderr lacks 'not an imx95-observe.sh snapshot'"
 [ ! -s "$tmp/o2" ] || check "empty file: stdout should be empty"
-# (3a) section headers with no body: accepted today (exit 0, empty tables say
-# 'none'). Arguably lenient; pinned as is.
+# (3a) every section header present but all bodies empty: not an observation,
+# exit 1 with the same message as a snapshot without sections.
 python3 -I "$py" "$fx/empty-sections.txt" >"$tmp/o3" 2>"$tmp/e3"; rc=$?
-[ $rc -eq 0 ] || check "headers without bodies: exit $rc, want 0"
-grep -qx "none" "$tmp/o3" || check "headers without bodies: no 'none' table"
-grep -qx "not observed" "$tmp/o3" || check "headers without bodies: no 'not observed'"
-[ ! -s "$tmp/e3" ] || check "headers without bodies: stderr should be empty"
+[ $rc -eq 1 ] || check "all sections empty: exit $rc, want 1"
+grep -q "not an imx95-observe.sh snapshot" "$tmp/e3" || check "all sections empty: stderr lacks 'not an imx95-observe.sh snapshot'"
+[ ! -s "$tmp/o3" ] || check "all sections empty: stdout should be empty"
+# (3a') some sections hold data, others are empty: still accepted, empty ones
+# are shown as 'none' / 'not observed'.
+python3 -I "$py" "$fx/partly-empty.txt" >"$tmp/o3b" 2>"$tmp/e3b"; rc=$?
+[ $rc -eq 0 ] || check "partly empty: exit $rc, want 0"
+grep -qx "none" "$tmp/o3b" || check "partly empty: no 'none' table"
+grep -qx "not observed" "$tmp/o3b" || check "partly empty: no 'not observed'"
+grep -qF "| remoteproc0 | imx-rproc | offline | example-m7.elf |" "$tmp/o3b" || check "partly empty: remoteproc row missing"
+[ ! -s "$tmp/e3b" ] || check "partly empty: stderr should be empty"
 # (3b) truncated mid-section, before the device tree section: exit 1
 python3 -I "$py" "$fx/truncated.txt" >"$tmp/o4" 2>"$tmp/e4"; rc=$?
 [ $rc -eq 1 ] || check "truncated snapshot: exit $rc, want 1"
