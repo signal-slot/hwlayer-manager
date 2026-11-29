@@ -1,0 +1,9 @@
+# SYNTHETIC - hand-made records in the shape tools/drm-harness prints. NOT measurements: never quote these numbers.
+# recovery BLOCKED: a what-if. record.rs blocked_line gives `VERDICT <scenario> BLOCKED <reason>` for any
+# scenario; scenarios.rs recovery() has no Outcome::blocked path today (it returns PASS, FAIL or an error),
+# so this pins the summarizer's handling of the shape only, not a line the harness prints now.
+harness version=0.1.0 scenario=recovery args="--source master --scenario recovery --loss disable"
+session scenario=recovery source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=40 connector=Virtual-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+resources scenario=recovery wall_ms=40 cpu_user_ms=0 cpu_sys_ms=0 cpu_pct=0.0 rss_kib=900 peak_rss_kib=900
+VERDICT recovery BLOCKED the CRTC cannot be turned off on this device

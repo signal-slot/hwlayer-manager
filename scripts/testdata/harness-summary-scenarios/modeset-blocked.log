@@ -1,0 +1,10 @@
+# SYNTHETIC - hand-made records in the shape tools/drm-harness prints. NOT measurements: never quote these numbers.
+# modeset BLOCKED: the sink offers one mode. Source lines: scenarios.rs modeset() (connector_modes 1514,
+# blocked_reason -> Outcome::blocked 1522), record.rs blocked_line (`VERDICT <scenario> BLOCKED <reason>`).
+# Mock shape: scripts/board-scenarios.test.sh modeset) case, lines 117-123.
+harness version=0.1.0 scenario=modeset args="--connector Virtual --scenario modeset --seconds 1"
+session scenario=modeset source=master device=/dev/dri/card0 driver=vkms master=yes profile=generic producers=local
+output index=0 id=40 connector=Virtual-1 width=800 height=480 refresh_mhz=60000 mode=800x480 vrefresh=60 clock_khz=33000 selected=yes
+connector_modes connector=Virtual-1 current=800x480@60 count=1 modes=800x480@60
+resources scenario=modeset wall_ms=50 cpu_user_ms=0 cpu_sys_ms=0 cpu_pct=0.0 rss_kib=900 peak_rss_kib=900
+VERDICT modeset BLOCKED the connector offers only one mode (800x480@60, 1 listed)
