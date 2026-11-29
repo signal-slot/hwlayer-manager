@@ -1,0 +1,172 @@
+//! Ownership of the descriptor the kernel installs for a DRM
+//! `OUT_FENCE_PTR` request (`docs/fences/out-fence-request.md`, option (d)).
+//!
+//! `OUT_FENCE_PTR` takes the address of an `s32` in the caller's memory.
+//! The kernel writes `-1` there when it parses the property, then, if the
+//! atomic ioctl succeeds, the number of a new `sync_file` descriptor that it
+//! has installed in the calling process (`O_CLOEXEC`). If the ioctl fails it
+//! installs nothing and writes `-1` back (`drm_atomic_uapi.c`, read from
+//! source in the note above). That number can only be turned into an
+//! [`OwnedFd`] with [`FromRawFd::from_raw_fd`], which is `unsafe`; neither
+//! `drm` nor `rustix` has a safe function for it, and safe Rust cannot close
+//! a descriptor known only by number. Without ownership every successful
+//! commit would leak one descriptor.
+//!
+//! This crate holds that one `unsafe` call so that `composition-drm` stays
+//! `#![forbid(unsafe_code)]`. It has no dependencies (std only). The cell
+//! the kernel writes to is private to [`OutFenceSlot`]; safe code can only
+//! read its address, so the only writer of a value other than `-1` is the
+//! kernel, through the pointer handed over in an atomic request.
+//!
+//! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
+//! `CONTRIBUTING.md`): this crate adopts the descriptor the kernel installs
+//! for `OUT_FENCE_PTR` (one `from_raw_fd` call).
+//!
+//! Host-tested only. Nothing here was run against a kernel in this crate's
+//! tests; the kernel is simulated by a test-only writer.
+
+#![allow(unsafe_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+use std::os::fd::{FromRawFd, OwnedFd, RawFd};
+use std::sync::atomic::{AtomicI32, Ordering};
+
+/// The `s32` an `OUT_FENCE_PTR` property points to, armed at `-1`.
+///
+/// Use: create one per CRTC per real (not `TEST_ONLY`) commit, keep it at a
+/// fixed address (for example in a `Box`) until the ioctl has returned, add
+/// [`OutFenceSlot::as_ptr_value`] as the property value, then call exactly
+/// one of [`OutFenceSlot::take_after_ok_commit`] (the ioctl returned
+/// success) or [`OutFenceSlot::discard_after_failed_commit`] (it failed).
+///
+/// Do not put the slot in a `TEST_ONLY` request: a successful check installs
+/// a descriptor as well, and the backend never asks for one there.
+#[derive(Debug)]
+pub struct OutFenceSlot(AtomicI32);
+
+impl Default for OutFenceSlot {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OutFenceSlot {
+    /// An armed slot: it holds `-1`, no descriptor.
+    pub fn new() -> Self {
+        Self(AtomicI32::new(-1))
+    }
+
+    /// The address of the cell, as the `u64` value of an `OUT_FENCE_PTR`
+    /// property. Valid as long as `self` is neither moved nor dropped.
+    pub fn as_ptr_value(&self) -> u64 {
+        self.0.as_ptr() as usize as u64
+    }
+
+    /// The raw value the cell holds now: `-1` when no descriptor was
+    /// written, or a descriptor number not yet taken.
+    pub fn raw(&self) -> RawFd {
+        self.0.load(Ordering::Acquire)
+    }
+
+    /// Takes ownership of the descriptor the kernel wrote, and re-arms the
+    /// slot. `None` when the cell holds `-1` (no request was made with this
+    /// slot, the kernel did not install a descriptor, or it was taken
+    /// already).
+    ///
+    /// Call this only after the atomic ioctl that carried the slot returned
+    /// success; after a failure call
+    /// [`OutFenceSlot::discard_after_failed_commit`].
+    pub fn take_after_ok_commit(&self) -> Option<OwnedFd> {
+        let raw = self.0.swap(-1, Ordering::AcqRel);
+        if raw < 0 {
+            return None;
+        }
+        // SAFETY: the cell is private and only its address leaves this
+        // type, so a value other than -1 was written by the kernel through
+        // an OUT_FENCE_PTR request. After a successful ioctl the kernel has
+        // installed that descriptor in this process for the caller and
+        // nothing else owns it (drm_atomic_uapi.c: fd_install when the
+        // ioctl succeeds). The swap above re-arms the cell, so the same
+        // number is never adopted twice.
+        Some(unsafe { OwnedFd::from_raw_fd(raw) })
+    }
+
+    /// Re-arms the slot after the ioctl failed. The kernel installs no
+    /// descriptor on failure and writes `-1` back itself; this only makes
+    /// sure the cell does not hold a stale number.
+    pub fn discard_after_failed_commit(&self) {
+        self.0.store(-1, Ordering::Release);
+    }
+
+    /// Stands in for the kernel in tests: writes the number of `fd`,
+    /// whose ownership passes to the cell, as the kernel would.
+    #[cfg(test)]
+    fn simulate_kernel_write(&self, fd: OwnedFd) {
+        use std::os::fd::IntoRawFd;
+        self.0.store(fd.into_raw_fd(), Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::os::fd::AsRawFd;
+    use std::os::unix::net::UnixStream;
+
+    /// A connected pair: `(reader, writer)`.
+    fn pipe() -> (UnixStream, UnixStream) {
+        UnixStream::pair().expect("socket pair")
+    }
+
+    #[test]
+    fn a_new_slot_is_armed_at_minus_one_and_takes_nothing() {
+        let slot = OutFenceSlot::new();
+        assert_eq!(slot.raw(), -1);
+        assert!(slot.take_after_ok_commit().is_none());
+        assert_eq!(OutFenceSlot::default().raw(), -1);
+    }
+
+    #[test]
+    fn the_pointer_value_is_the_cell_address() {
+        let slot = Box::new(OutFenceSlot::new());
+        let value = slot.as_ptr_value();
+        assert_ne!(value, 0);
+        assert_eq!(value % std::mem::align_of::<i32>() as u64, 0);
+        assert_eq!(value, slot.as_ptr_value());
+    }
+
+    #[test]
+    fn a_taken_descriptor_is_owned_and_closed_on_drop() {
+        let (reader, writer) = pipe();
+        let slot = OutFenceSlot::new();
+        let number = writer.as_raw_fd();
+        slot.simulate_kernel_write(writer.into());
+        assert_eq!(slot.raw(), number);
+
+        let owned = slot.take_after_ok_commit().expect("descriptor");
+        assert_eq!(owned.as_raw_fd(), number);
+        assert_eq!(slot.raw(), -1, "re-armed");
+        assert!(slot.take_after_ok_commit().is_none(), "taken once only");
+
+        // The descriptor works, and dropping it closes it: the reader then
+        // sees end of file, which needs every descriptor of the other end
+        // closed (checked without /proc).
+        let mut writer = UnixStream::from(owned);
+        writer.write_all(b"x").unwrap();
+        drop(writer);
+        let mut reader = reader;
+        let mut got = Vec::new();
+        reader.read_to_end(&mut got).unwrap();
+        assert_eq!(got, b"x");
+    }
+
+    #[test]
+    fn after_a_failed_commit_nothing_is_taken() {
+        let slot = OutFenceSlot::new();
+        // The kernel resets the cell to -1 on failure; discard does as well.
+        slot.discard_after_failed_commit();
+        assert!(slot.take_after_ok_commit().is_none());
+        assert_eq!(slot.raw(), -1);
+    }
+}

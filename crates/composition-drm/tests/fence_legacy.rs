@@ -16,9 +16,10 @@
 //!   `BackendError::Rejected` for check and commit, and the whole frame is
 //!   refused with every fence still held.
 //! - **(c) `OUT_FENCE_PTR` on some CRTCs only:** discovery is per CRTC, and
-//!   the request never contains `OUT_FENCE_PTR` (see the module comment of
-//!   `src/fence.rs`: it is discovered but not requested), so a missing one
-//!   changes nothing in the in-fence result.
+//!   so is the request (`src/outfence.rs`): a real commit on a CRTC that
+//!   lists the property carries one `OUT_FENCE_PTR` entry on that CRTC, a
+//!   CRTC without it gets none, a check never does, and the in-fence result
+//!   is the same either way.
 //! - **(d) Frames without fences** give an empty result in all of these.
 
 mod common;
@@ -33,6 +34,7 @@ use composition_core::{
     PixelFormat, Plan, PlaneId, Rect, Size,
 };
 use composition_drm::fence::{property_id, FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
+use composition_drm::outfence::OutFences;
 
 struct Soc {
     name: &'static str,
@@ -283,7 +285,7 @@ fn out_fence_ptr_is_discovered_per_crtc() {
 }
 
 #[test]
-fn a_missing_out_fence_ptr_on_one_crtc_changes_nothing_in_the_in_fence_result() {
+fn out_fence_ptr_is_requested_per_crtc_and_never_changes_the_in_fence_result() {
     for soc in &SOCS {
         let caps = caps(soc);
         let layers = layers(caps.outputs[0].size);
@@ -293,16 +295,34 @@ fn a_missing_out_fence_ptr_on_one_crtc_changes_nothing_in_the_in_fence_result() 
             layers: &layers,
         };
         let out0 = caps.outputs[0].id.0;
+        let (_, crtcs) = parse_props(soc.props);
         // Hidden on the frame's CRTC, then on every other CRTC.
         for hide_on_frame_crtc in [true, false] {
-            let mut t = table(soc, |_| false, |id| (id == out0) == hide_on_frame_crtc);
+            let hidden = |id: u32| (id == out0) == hide_on_frame_crtc;
+            let mut t = table(soc, |_| false, hidden);
             t.set_acquire_fence(OVERLAY, stand_in());
             let fences = t.in_fences(&frame, &plan, Purpose::Commit).unwrap();
             assert_eq!(fences.properties().len(), 1, "{}", soc.name);
             assert_eq!(fences.properties()[0].object, plane_of(&plan, 1).0);
             assert_eq!(fences.properties()[0].property, 18);
-            // OUT_FENCE_PTR (id 19) is never in the request.
+            // The in-fence result never carries OUT_FENCE_PTR (id 19).
             assert!(fences.properties().iter().all(|p| p.property != 19));
+
+            // The out-fence request is per CRTC: one entry on each CRTC that
+            // lists the property, on real commits only; none elsewhere.
+            let outs = OutFences::new();
+            for (crtc, _) in &crtcs {
+                let commit = outs.request(&t, OutputId(*crtc), Purpose::Commit).unwrap();
+                let check = outs.request(&t, OutputId(*crtc), Purpose::Check).unwrap();
+                assert!(check.is_none(), "{} crtc {crtc}", soc.name);
+                if hidden(*crtc) {
+                    assert!(commit.is_none(), "{} crtc {crtc}", soc.name);
+                } else {
+                    let p = commit.expect("listed CRTC is requested").property();
+                    assert_eq!((p.object, p.property), (*crtc, 19), "{}", soc.name);
+                    assert_ne!(p.value, 0, "{}", soc.name);
+                }
+            }
         }
     }
 }
