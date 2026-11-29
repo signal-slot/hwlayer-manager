@@ -133,6 +133,9 @@ frun rt-real-after-int 1 a.rs "next_token: u64, to""ken: ghp_abc123"
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"
 frun fixture-own-file 0 scripts/check-zephyr-apps.test.sh "echo 192.168.""1.5"
 frun fixture-wrong-string 1 scripts/check-zephyr-apps.test.sh "echo $ip"
+frun fixture-new-own-file 0 scripts/liftoff-report-lint-README.md 'A four-part version (`6.6.23.1`) would match'
+frun fixture-new-other-file 1 a.md 'A four-part version (`6.6.23.1`) would match'
+frun fixture-new-token-elsewhere 1 a.rs "    token: Option<OwnedFd>,"
 
 # Exclusions: the lockfile is never scanned.
 frun excluded-lockfile 0 Cargo.lock "version = \"1.2.3.4\""
