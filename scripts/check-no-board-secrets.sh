@@ -82,8 +82,10 @@
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
 #   - secret: Rust code of the readiness type ReadyToken is not a credential.
-#     Blanked before the check: "token = ReadyToken(" (also the const form
-#     "ReadyToken = ReadyToken("), "had_token = self.", "let token = if ",
+#     Blanked before the check: "token = NAME(" (a constructor or call
+#     result, e.g. "const U: ReadyToken = ReadyToken(8);"), "token = 0;" or
+#     "token = 0," (C or Rust code: spaces round "=", a plain integer, then
+#     ; or ,), "had_token = self.", "let token = if ",
 #     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
 #     Any other credential on the same line is still reported.
 #   - FIXTURES below: sample values that another script's self-test writes on
@@ -328,7 +330,8 @@ grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
 secret_re='(password|passwd|token|secret|api_key) *= *["'\'']?[A-Za-z0-9+/_.-]'
 # Benign ReadyToken Rust code (see header) is blanked; a line is reported
 # only if a credential is still left on it.
-secret_sed='s#[Tt]oken *= *ReadyToken\(# #g;
+secret_sed='s#[Tt]oken *= *[A-Za-z_][A-Za-z0-9_:.]*\(# #g;
+s#[Tt]oken(\[[^]]*\])? = [0-9]+(u8|u16|u32|u64|usize|ul|ull|u|l|ll)?[;,]# #g;
 s#had_token *= *self\.# #g;
 s#let token *= *if # #g;
 s#_token *= *[0-9]+(u8|u16|u32|u64|usize)([^A-Za-z0-9_]|$)# #g'
