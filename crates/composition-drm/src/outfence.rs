@@ -1,0 +1,233 @@
+//! Completion fences through the CRTC property `OUT_FENCE_PTR`
+//! (`docs/sync-fences.md` §3.2, design (d) of
+//! `docs/fences/out-fence-request.md`).
+//!
+//! The rules:
+//!
+//! - **Where listed.** A real commit (`Purpose::Commit`) for an output whose
+//!   CRTC lists `OUT_FENCE_PTR` ([`DrmBackend::output_out_fence_supported`])
+//!   carries exactly one `OUT_FENCE_PTR` entry, on that CRTC. A CRTC without
+//!   the property gets none, and its request is the same as before.
+//! - **Never on `TEST_ONLY`.** A successful check would install a
+//!   descriptor as well (`drm_atomic_uapi.c`, read from source in the note),
+//!   so `check` never carries the property.
+//! - **Required but missing.** A caller that needs the out-fence of an
+//!   output says so with [`DrmBackend::require_out_fence`]. A frame for that
+//!   output on a CRTC without `OUT_FENCE_PTR` is then refused with
+//!   [`BackendError::Rejected`] by `check` and `commit`, before the kernel is
+//!   asked; the fence is never silently missing. Without that call nothing
+//!   is refused.
+//! - **Ownership.** The value is the address of a boxed
+//!   [`composition_fd::OutFenceSlot`], alive across the ioctl. After a
+//!   successful commit the descriptor the kernel installed is taken into an
+//!   [`OwnedFd`] at once and kept per output until the commit latches (the
+//!   page-flip event), when it is closed, or until the caller takes it with
+//!   [`DrmBackend::take_out_fence`]. After a failed commit the kernel
+//!   installs nothing and the slot is discarded. So at most one descriptor
+//!   per output is open at any time; none leaks per commit.
+//! - **Errors.** No new [`BackendError`] variant. A refused commit goes
+//!   through the backend's usual mapping.
+//!
+//! The page-flip event stays the latch; the out-fence signals at the same
+//! point and is for exporting to a producer (§3.2).
+//!
+//! The one `unsafe` call (adopting the kernel's descriptor number) is in
+//! `composition-fd`; this crate stays `#![forbid(unsafe_code)]`. Host tests
+//! on recorded topologies only (`tests/fence_out_request.rs`); not run on
+//! hardware.
+
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+
+use composition_core::{BackendError, Frame, OutputId};
+use composition_fd::OutFenceSlot;
+use drm::control::atomic::AtomicModeReq;
+use drm::control::{property, RawResourceHandle};
+
+use crate::fence::{FenceProperty, FenceTable, Purpose};
+use crate::DrmBackend;
+
+/// The `OUT_FENCE_PTR` entry of one real commit, with the cell the kernel
+/// writes the descriptor number to. Keep it until the ioctl has returned,
+/// then hand it to [`OutFences::committed`] or [`OutFences::failed`].
+#[derive(Debug)]
+pub struct OutFenceRequest {
+    output: OutputId,
+    property: u32,
+    slot: Box<OutFenceSlot>,
+}
+
+impl OutFenceRequest {
+    /// The output (CRTC) the request is for.
+    pub fn output(&self) -> OutputId {
+        self.output
+    }
+
+    /// The property value: CRTC object, `OUT_FENCE_PTR` id, and the
+    /// address of the cell (never zero).
+    pub fn property(&self) -> FenceProperty {
+        FenceProperty {
+            object: self.output.0,
+            property: self.property,
+            value: self.slot.as_ptr_value(),
+        }
+    }
+
+    /// Adds the property to `request`.
+    pub fn apply(&self, request: &mut AtomicModeReq) {
+        let p = self.property();
+        let (Some(object), Some(prop)) = (
+            RawResourceHandle::new(p.object),
+            drm::control::from_u32::<property::Handle>(p.property),
+        ) else {
+            return;
+        };
+        request.add_raw_property(object, prop, p.value);
+    }
+}
+
+/// Which outputs need an out-fence, and the out-fences of commits not yet
+/// latched. Kept by [`DrmBackend`]; public so that the request building
+/// can be tested on recorded topologies without a device.
+#[derive(Debug, Default)]
+pub struct OutFences {
+    required: Vec<OutputId>,
+    held: Vec<(OutputId, OwnedFd)>,
+}
+
+impl OutFences {
+    /// Nothing required, nothing held.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether frames for `output` must carry an out-fence.
+    pub fn set_required(&mut self, output: OutputId, required: bool) {
+        self.required.retain(|o| *o != output);
+        if required {
+            self.required.push(output);
+        }
+    }
+
+    /// Whether frames for `output` must carry an out-fence.
+    pub fn is_required(&self, output: OutputId) -> bool {
+        self.required.contains(&output)
+    }
+
+    /// The `OUT_FENCE_PTR` entry for a frame on `output`.
+    ///
+    /// `None` for [`Purpose::Check`] and for a CRTC without the property.
+    /// [`BackendError::Rejected`] if the output requires an out-fence and its
+    /// CRTC does not list the property, for either purpose.
+    pub fn request(
+        &self,
+        table: &FenceTable,
+        output: OutputId,
+        purpose: Purpose,
+    ) -> Result<Option<OutFenceRequest>, BackendError> {
+        let Some(property) = table.output_out_fence(output) else {
+            if self.is_required(output) {
+                return Err(BackendError::Rejected);
+            }
+            return Ok(None);
+        };
+        Ok(match purpose {
+            Purpose::Check => None,
+            Purpose::Commit => Some(OutFenceRequest {
+                output,
+                property,
+                slot: Box::new(OutFenceSlot::new()),
+            }),
+        })
+    }
+
+    /// After a successful commit: takes the descriptor the kernel wrote and
+    /// keeps it for the output, closing one kept before.
+    pub fn committed(&mut self, request: Option<OutFenceRequest>) {
+        let Some(request) = request else {
+            return;
+        };
+        let output = request.output;
+        let taken = request.slot.take_after_ok_commit();
+        self.held.retain(|(o, _)| *o != output);
+        if let Some(fd) = taken {
+            self.held.push((output, fd));
+        }
+    }
+
+    /// After a failed commit: the kernel installed nothing.
+    pub fn failed(&mut self, request: Option<OutFenceRequest>) {
+        if let Some(request) = request {
+            request.slot.discard_after_failed_commit();
+        }
+    }
+
+    /// The commit on `output` latched: its out-fence has signalled and is
+    /// closed unless the caller took it.
+    pub fn latched(&mut self, output: OutputId) {
+        self.held.retain(|(o, _)| *o != output);
+    }
+
+    /// The out-fence of the last commit on `output`, if not yet latched or
+    /// taken.
+    pub fn out_fence(&self, output: OutputId) -> Option<BorrowedFd<'_>> {
+        self.held
+            .iter()
+            .find(|(o, _)| *o == output)
+            .map(|(_, fd)| fd.as_fd())
+    }
+
+    /// Takes the out-fence of the last commit on `output`.
+    pub fn take(&mut self, output: OutputId) -> Option<OwnedFd> {
+        let index = self.held.iter().position(|(o, _)| *o == output)?;
+        Some(self.held.swap_remove(index).1)
+    }
+
+    /// How many out-fences are kept (at most one per output).
+    pub fn held(&self) -> usize {
+        self.held.len()
+    }
+}
+
+impl DrmBackend {
+    /// Requires an out-fence on every frame for `output`: a frame on a CRTC
+    /// without `OUT_FENCE_PTR` is then refused with
+    /// [`BackendError::Rejected`]. Off by default; where the CRTC lists the
+    /// property the out-fence is requested either way.
+    pub fn require_out_fence(&mut self, output: OutputId, required: bool) {
+        self.out_fences.set_required(output, required);
+    }
+
+    /// The out-fence (`sync_file`) of the last commit on `output`, kept
+    /// until that commit latches.
+    pub fn out_fence(&self, output: OutputId) -> Option<BorrowedFd<'_>> {
+        self.out_fences.out_fence(output)
+    }
+
+    /// Takes the out-fence of the last commit on `output`, for example to
+    /// pass it to a producer as a release fence. Take it before the latch
+    /// is dispatched; after that it is closed.
+    pub fn take_out_fence(&mut self, output: OutputId) -> Option<OwnedFd> {
+        self.out_fences.take(output)
+    }
+
+    /// The out-fence requirements and kept out-fences.
+    pub fn out_fences(&self) -> &OutFences {
+        &self.out_fences
+    }
+
+    /// Adds the `OUT_FENCE_PTR` entry for the frame to `request`.
+    pub(crate) fn attach_out_fence(
+        &self,
+        request: &mut AtomicModeReq,
+        frame: &Frame<'_>,
+        purpose: Purpose,
+    ) -> Result<Option<OutFenceRequest>, BackendError> {
+        let out = self
+            .out_fences
+            .request(&self.fences, frame.output, purpose)?;
+        if let Some(out) = &out {
+            out.apply(request);
+        }
+        Ok(out)
+    }
+}

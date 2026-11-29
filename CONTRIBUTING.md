@@ -69,11 +69,13 @@ rejected, what it does not cover.
 
 ## Code rules
 
-- Every crate has `#![forbid(unsafe_code)]` except `composition-ffi`, the one
-  crate that needs `unsafe` for the C ABI. Check with
+- Every crate has `#![forbid(unsafe_code)]` except `composition-ffi`, which
+  needs `unsafe` for the C ABI, and `composition-fd`, whose one `unsafe` call
+  adopts the descriptor the kernel installs for a DRM `OUT_FENCE_PTR`
+  request (`docs/fences/out-fence-request.md`, option (d)). Check with
   `grep -rL 'forbid(unsafe_code)' crates/*/src/lib.rs backends/*/src/lib.rs`
-  (only `composition-ffi` may be listed). The workspace default is
-  `unsafe_code = "deny"`.
+  (only `composition-ffi` and `composition-fd` may be listed). The workspace
+  default is `unsafe_code = "deny"`.
 - `composition-core` is `no_std` and has no dependencies; keep its
   `Cargo.toml` free of a `[dependencies]` section.
 - `crates/composition-ffi/include/composition_engine.h` is written by hand and

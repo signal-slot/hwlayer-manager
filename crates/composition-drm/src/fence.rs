@@ -65,24 +65,24 @@
 //! Set the engine's readiness timeout (`Engine::set_readiness_timeout`) so
 //! that a fence nobody signals is failed by the engine instead.
 //!
-//! # `OUT_FENCE_PTR` is discovered but never requested
+//! # `OUT_FENCE_PTR` is requested on real commits where the CRTC lists it
 //!
 //! `OUT_FENCE_PTR` takes the address of an `s32` in the caller's memory,
 //! into which the kernel writes the number of a new `sync_file` descriptor.
-//! Handing out that address is possible in safe Rust (an `AtomicI32` that
-//! outlives the ioctl), but the descriptor number it receives can only be
-//! turned into an [`OwnedFd`] with `OwnedFd::from_raw_fd`, which is
-//! `unsafe`, and neither `drm` 0.15 nor `rustix` 1.x offers a safe
-//! function that takes ownership of a raw descriptor. This crate is
-//! `#![forbid(unsafe_code)]`. Requesting the out-fence without taking
-//! ownership would leak one descriptor per commit, so the request is left
-//! out. Page-flip events stay the latch, as before; the out-fence would
-//! signal at the same point (§3.2) and matters only for exporting a release
-//! fence to an external producer, which is not implemented (§3.4).
+//! Only the CRTC's property id is kept here ([`FenceTable::output_out_fence`]);
+//! [`FenceTable::in_fences`] never adds `OUT_FENCE_PTR`. The request, on real
+//! commits only and never on `TEST_ONLY`, and the ownership of the returned
+//! descriptor are in [`crate::outfence`]: the descriptor number is adopted
+//! into an [`OwnedFd`] by `composition-fd`, the one place with the `unsafe`
+//! call (`docs/fences/out-fence-request.md`, option (d)), so that this crate
+//! stays `#![forbid(unsafe_code)]` and no descriptor leaks per commit.
+//! Page-flip events stay the latch; the out-fence signals at the same point
+//! (§3.2).
 //!
 //! Nothing here was run on hardware. The request building is tested on the
-//! host against recorded property lists (`tests/fence_recorded.rs`); the
-//! commit path has an ignored vkms test (`tests/vkms_fence.rs`).
+//! host against recorded property lists (`tests/fence_recorded.rs`,
+//! `tests/fence_out_request.rs`); the commit path has an ignored vkms test
+//! (`tests/vkms_fence.rs`).
 
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
@@ -433,8 +433,8 @@ impl DrmBackend {
         self.fences.plane_in_fence(plane).is_some()
     }
 
-    /// Whether the CRTC of `output` lists `OUT_FENCE_PTR`. Reported only:
-    /// the backend does not request it (see the [module](self) docs).
+    /// Whether the CRTC of `output` lists `OUT_FENCE_PTR`, so that real
+    /// commits for it request an out-fence ([`crate::outfence`]).
     pub fn output_out_fence_supported(&self, output: OutputId) -> bool {
         self.fences.output_out_fence(output).is_some()
     }

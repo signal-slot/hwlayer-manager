@@ -26,9 +26,12 @@ change (see `CONTRIBUTING.md`).
 
 In scope:
 
-- **`composition-ffi`** (`crates/composition-ffi`): the only crate allowed to
-  contain `unsafe` code. Its C ABI is declared in
+- **`composition-ffi`** (`crates/composition-ffi`): one of the two crates
+  allowed to contain `unsafe` code. Its C ABI is declared in
   `crates/composition-ffi/include/composition_engine.h`.
+- **`composition-fd`** (`crates/composition-fd`): the other one; a single
+  `unsafe` call that takes ownership of the `sync_file` descriptor the kernel
+  installs for the DRM backend's `OUT_FENCE_PTR` request.
 - **`composition-ffi-staticlib`** (`crates/composition-ffi-staticlib`): the
   static library that packages the C ABI for C programs, built for
   `thumbv7em` among other targets. It is `#![forbid(unsafe_code)]`.
@@ -86,6 +89,16 @@ for `unsafe_code` is `deny`; `composition-ffi` opts out with
   (`composition-ffi-staticlib` offers a halting one under its
   `panic-handler` feature). Do not rely on a panic being turned into an error
   code.
+
+`composition-fd` also opts out with `#![allow(unsafe_code)]`, for one call,
+`OwnedFd::from_raw_fd` in `OutFenceSlot::take_after_ok_commit`
+(`crates/composition-fd/src/lib.rs`). The cell the kernel writes the
+descriptor number to is private; safe code only gets its address for the
+`OUT_FENCE_PTR` property. The number is adopted only when it is not `-1`,
+and the cell is reset in the same atomic swap, so one number is never
+adopted twice. The DRM backend takes it only after an atomic commit returned
+success, never puts the property in a `TEST_ONLY` check, and discards the
+cell after a failed commit (the kernel installs nothing then).
 
 No claim is made that the unsafe code has been formally verified or audited.
 Reports that find a path where valid inputs, as documented in the `# Safety`

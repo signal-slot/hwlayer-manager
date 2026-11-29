@@ -6,7 +6,8 @@
 
 # Exempt crates, one "name|reason" per line. The reason is the one stated
 # in a comment in the crate itself.
-EXEMPT_LIST='composition-ffi|C ABI crate: exports extern "C" functions and takes raw pointers from C'
+EXEMPT_LIST='composition-ffi|C ABI crate: exports extern "C" functions and takes raw pointers from C
+composition-fd|adopts the descriptor the kernel installs for OUT_FENCE_PTR (one from_raw_fd call)'
 
 dir=${1:-.}
 cd "$dir" || exit 2

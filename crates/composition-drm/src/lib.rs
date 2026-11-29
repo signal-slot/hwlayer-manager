@@ -27,6 +27,7 @@
 #![forbid(unsafe_code)]
 
 pub mod fence;
+pub mod outfence;
 pub mod profile;
 
 pub use profile::DriverProfile;
@@ -294,6 +295,7 @@ pub struct DrmBackend {
     require_primary: bool,
     latch_timeout: Option<Duration>,
     fences: fence::FenceTable,
+    out_fences: outfence::OutFences,
 }
 
 fn invalid(message: &'static str) -> io::Error {
@@ -418,6 +420,7 @@ impl DrmBackend {
             require_primary: false,
             latch_timeout: Some(DEFAULT_LATCH_TIMEOUT),
             fences: fence::FenceTable::new(),
+            out_fences: outfence::OutFences::new(),
         };
         backend.discover()?;
         backend.discover_fences()?;
@@ -1049,6 +1052,7 @@ impl DrmBackend {
                     timestamp: flip.duration,
                 };
                 output.last_latch = Some(info);
+                self.out_fences.latched(info.output);
                 if self.latches.len() == LOG_LENGTH {
                     self.latches.pop_front();
                 }
@@ -1312,6 +1316,8 @@ impl DisplayBackend for DrmBackend {
         let primary_used = self.primary_check(frame, plan)?;
         let (mut request, modeset) = self.request(frame, plan)?;
         let fences = self.attach_fences(&mut request, frame, plan, fence::Purpose::Check)?;
+        // Never Some for a check: a successful TEST_ONLY would install a fd.
+        self.attach_out_fence(&mut request, frame, fence::Purpose::Check)?;
         let mut flags = AtomicCommitFlags::TEST_ONLY;
         if modeset {
             flags |= AtomicCommitFlags::ALLOW_MODESET;
@@ -1351,6 +1357,7 @@ impl DisplayBackend for DrmBackend {
         let primary_used = self.primary_check(frame, plan)?;
         let (mut request, modeset) = self.request(frame, plan)?;
         let fences = self.attach_fences(&mut request, frame, plan, fence::Purpose::Commit)?;
+        let out_fence = self.attach_out_fence(&mut request, frame, fence::Purpose::Commit)?;
         // The first commit of an output sets the mode and blocks. A modeset
         // can take several frame times (PLL lock, LVDS PHY power-up), and a
         // nonblocking one fails with EBUSY while the kernel is still
@@ -1365,6 +1372,7 @@ impl DisplayBackend for DrmBackend {
             AtomicCommitFlags::NONBLOCK | AtomicCommitFlags::PAGE_FLIP_EVENT
         };
         if let Err(error) = self.card.atomic_commit(flags, request) {
+            self.out_fences.failed(out_fence);
             if let Some(refused) = self.fence_refusal(
                 &fences,
                 frame,
@@ -1378,6 +1386,7 @@ impl DisplayBackend for DrmBackend {
             return Err(self.fail(Operation::Commit, error, primary_used));
         }
         self.fences.committed(&fences);
+        self.out_fences.committed(out_fence);
 
         let crtc = self
             .outputs
