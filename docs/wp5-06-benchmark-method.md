@@ -1,6 +1,6 @@
 # WP5-06 board benchmark method
 
-**Proposal.** Nothing in this note was run. It claims no number and no result, and it is not a hardware milestone. It was written on 2026-11-29 for the roadmap step after plan #490 (the WP5 compositor trial, `docs/wp5-compositor-trial-plan.md`, then WP5-06 benchmark evidence for `docs/wp5-proposal.md`).
+**Proposal.** Nothing in this note was run. It claims no number and no result, and it is not a hardware milestone. It was written on 2026-11-29 (and matched to the merged `real` subcommand on 2026-11-30) for the roadmap step after plan #490 (the WP5 compositor trial, `docs/wp5-compositor-trial-plan.md`, then WP5-06 benchmark evidence for `docs/wp5-proposal.md`).
 
 Tags: **read from source** (a repository file, named), **proposal**, **observed YYYY-MM-DD** (only in a report that carries the run), **not measured**. Every timing in a report is tagged observed with its date, or it is marked not measured. This note has no timing, so none is dated.
 
@@ -8,16 +8,51 @@ Read: `docs/board-metrics.md` (definitions, session recipe, "not measured" disci
 
 ## 1. What the real-device mode times
 
-The `real` mode of `tools/liftoff-crosscheck` (plan #490 item 1; interface owned by the items `real-rust` and `liftoff-real-c`, so the field names below are a **proposal** to be matched to the actual result file) runs three planners on the same frame against one real DRM device. For each frame it records the assignment of each planner, the kernel's `TEST_ONLY` verdict, and a wall time. The wall times of interest:
+The `real` subcommand of `tools/liftoff-crosscheck` (merged; `src/real.rs`, `tools/liftoff-crosscheck/README.md` section "Real device", `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`) runs the planners on the same frame file against one real DRM device. Its command line is `liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN [--liftoff FILE] [--iterations N] --out FILE` (read from source: `src/main.rs`). libliftoff runs in a **separate process**, the C driver `liftoff-real-driver` (`--device`, `--register crtc|all`, `--timeout-ns N`, `--verbose`, `FILE.xcheck`); `real` only joins the driver's output file (`--liftoff`) by frame index. The two are run one after the other, not interleaved.
 
-| Timer | What is inside it | What is not inside it |
+The field names below are the merged ones (read from source). Where this note assumed something the harness does not have, the row says **not in the harness yet** and §1.3 lists what a later item would add.
+
+### 1.1 Timers and the merged field that carries each
+
+| Timer | What is inside it | Merged field (result file `--out`) | What is not inside it |
+| --- | --- | --- | --- |
+| `t_liftoff` | `liftoff_output_apply` including every `TEST_ONLY` commit libliftoff issues, with timeout `--timeout-ns` (driver default 60 s; the `INT64_MAX` of `docs/wp5-04-crosscheck-plan.md` §4 is not the default, so a run passes it or states 60 s) | `liftoff_apply_ns` (one sample per frame, the driver's `apply_ns=`) | buffer, framebuffer and liftoff object setup and teardown; the final verdict commit |
+| `t_advise` | `composition_core::advise` with the device's `TEST_ONLY` check as callback, plus the second planning of composed candidates (`advise_unmatched` counts those passed over) | `advise_median_ns`, `advise_p99_ns` over `--iterations N` | the frame's verdict commit |
+| `t_engine` | `planner::plan` plus `Engine::validate` | `engine_median_ns`, `engine_p99_ns` over `--iterations N` | as above |
+| `t_verdict` | one `TEST_ONLY` commit of libliftoff's final request | `liftoff_test_ns` (the driver's `test_ns=`), recorded once; the Rust planners have no equivalent field | not a planner time; never added to the planner timers |
+
+Other fields per frame: assignments `liftoff_planes`, `advise_planes`, `engine_planes` (`layer:plane` or `-`); placed `liftoff_placed`, `advise_placed` (m/n); composed layers `liftoff_composed`, `advise_composed`; verdicts `liftoff=accept|reject:<errno>`, `advise=`, `plan=`, `engine=`; kernel refusals `advise_refusals`, `engine_refusals`; `class=` (`same-split`, `advise-more-planes`, `liftoff-more-planes`, `both-reject`, `verdict-disagree`, `not-compared(<reason>)`; it compares `advise` with libliftoff only, the engine has no class). Dates: the header line `# date:` (UTC) and `# timing:` ("observed <date>", the iteration count, the build profile). A time is that dated measurement and nothing more.
+
+### 1.2 Assumed features: mapped or missing
+
+| Assumed feature | Status | Where it is, or what is missing |
 | --- | --- | --- |
-| `t_liftoff` | libliftoff output apply: `liftoff_output_apply` including every `TEST_ONLY` atomic commit libliftoff issues itself, with timeout `INT64_MAX` (`docs/wp5-04-crosscheck-plan.md` §4) | frame setup (buffer and layer creation), the final verdict commit if the driver issues one separately |
-| `t_advise` | `composition_core::advise` with the real `TEST_ONLY` check as its callback (one ioctl per check; the count is `Advice::backend_checks()`) | the same frame's verdict commit |
-| `t_engine` | `Engine::plan` plus `Engine::validate` (the validate step issues the real check for the chosen plan) | as above |
-| `t_verdict` | one `TEST_ONLY` commit of the assignment the planner returned, for the recorded kernel verdict | it is a recorded result, not a planner time; it is not added to the planner timers |
+| Ioctl count per planner | **partial** | `advise_checks` (= `Advice::backend_checks()`) exists. libliftoff: **not in the harness yet** (the driver prints no count of its commits; PROTOCOL-real.md has no such field). Engine: **not in the harness yet** (`engine_*` has refusals, no counter). No time per ioctl either. |
+| Recorded shuffle seed, interleaved (frame, planner) order | **not in the harness yet** | `--seed` exists only for `sweep` (frame generator), not for `real`. `real` runs all `N` advise iterations of a frame, then all `N` engine iterations, then the next frame; libliftoff is in another process. No shuffle, no interleaving across planners, no seed in the header. |
+| Fresh-versus-warm switch | **not in the harness yet** (fixed behaviour, no flag) | Rust side is warm: one `Engine` and one capability set for the whole run, only frame objects rebuilt per call (read from `real::run`). The C driver is fresh per frame: a new liftoff device, dumb buffers and framebuffers per frame, each frame run once (PROTOCOL-real.md, "Per frame"). Within one result file the two sides are different variants. There is no `--fresh`/`--warm` flag and no variant header line. |
+| Warm-up count | **not in the harness yet** | No warm-up samples; the first iteration is in the statistics. |
+| Sample count | **mapped** | `--iterations N` (default `real::DEFAULT_ITERATIONS`, 100; 0 is refused); header `# iterations:`. It applies to `advise` and the engine only. libliftoff has one sample per frame (`apply_ns`, `test_ns`), so no median or p99. Rule 5's 200 samples is reached for the Rust planners with `--iterations 200` or more; for libliftoff it needs the gap list. |
+| Statistics | **partial** | Median and p99 (nearest rank) for `advise` and the engine. Min, max, outlier count and a median/spread across runs: **not in the harness yet** (rules 6 and 8; one `real` invocation is one run). |
+| Per-frame "assignment stable across samples" flag | **mapped for the Rust planners** | `advise_stable=0\|1` and `engine_stable=0\|1` (same result in all iterations, refusals included). libliftoff: **not in the harness yet** (one sample, so the flag cannot exist). |
+| Clock | **partial** | Rust: `std::time::Instant`. C driver: `CLOCK_MONOTONIC`. Two call paths; no empty-call overhead is recorded (not measured). |
+| Device-state reset, CPU governor and frequency capture (rules 2, 9) | **not in the harness yet** | Not in the result file; a session script or the report would have to take them. |
 
-Also recorded per frame, because they explain a time: the number of `TEST_ONLY` ioctls each planner issued (libliftoff's count comes from the C driver's wrapper around the commit call; the others from `backend_checks()` and the engine's counter), and the result class (all placed, partial, refused).
+The same-frames rule is met by giving both programs the same `.xcheck` file; the join refuses a driver output whose frame names do not match the file (README, "The C driver's output").
+
+### 1.3 Gap list for a later item
+
+Each gap is code in `tools/liftoff-crosscheck` or in the C driver, outside this note's item.
+
+1. **Ioctl counts.** Count commit calls in the C driver (a wrapper around the commit, a new `ioctls=<n>` word on the frame line, with PROTOCOL-real.md and the regex of `selftest.sh` updated); a counter around the engine's check in `real`, written as `engine_checks=`.
+2. **Repeated libliftoff samples.** `--iterations N` and a warm-up count in the driver, with median, p99, min, max and a `liftoff_stable` flag; or loop the driver from the session script and join the runs.
+3. **Warm-up.** `--warmup N` in `real` (and the driver), discarded, not in any statistic, count in the header.
+4. **Seed and interleaving.** A `--seed` for `real` and one scheduler that runs (frame, planner) samples in shuffled order. libliftoff is in another process, so the driver would take an order list on its command line, or get a loop mode that `real` drives line by line. The seed goes into the header.
+5. **Fresh/warm switch.** `--variant fresh|warm` in both programs (a new `Engine` and capability read per sample against one per run; a new liftoff device per sample against one per run) and a `# variant:` header line.
+6. **Statistics fields.** Min, max, outlier count above a stated multiple of the median, and an aggregate over runs (or a script that reads several result files).
+7. **Session capture.** Governor, frequency, `nproc`, load average before and after each run, and the state-as-found check, in the session script or the header.
+8. **Timeout.** Make `INT64_MAX` the driver default, or have the session script always pass `--timeout-ns`.
+
+Until these exist, a report built from `real` says, for each rule of §2 whose row above reads "not in the harness yet", that the rule was not followed, and tabulates no time for it.
 
 A `TEST_ONLY` commit is a kernel call whose cost depends on the driver and on what the commit changes. Because of that, the **ioctl count and the time per ioctl are reported next to every total**. A planner that issues fewer commits is not thereby faster per commit, and the reverse.
 
@@ -91,14 +126,22 @@ specification or a claim about another board or the host.
 - state as found (compositor or console), left as found: yes/no, how confirmed
 - cpufreq governor and frequency, before / after, per run; or not available
 - nproc, load average before / after
-- variant: fresh | warm; warm-up discarded; timed samples per frame;
-  runs; shuffle seed; clock; outlier threshold and count
+- variant: Rust side warm, C driver fresh (as merged; the header has no
+  variant line); `--iterations N` (header `# iterations:`); libliftoff
+  samples per frame (1 until §1.3 is done); warm-up: not in the harness
+  yet; shuffle seed: not in the harness yet; runs; clock; outlier
+  count: not in the harness yet
 
 ## Frames: assignment and verdict (one table per variant)
-| frame | libliftoff placed/composed | advise placed/composed | engine placed/refused | kernel TEST_ONLY verdict for each | class |
+| frame | `liftoff_placed` / `liftoff_composed` | `advise_placed` / `advise_composed` | `engine_planes` / `engine_refusals` | `liftoff=`, `advise=`, `engine=` verdicts | `class` |
 
 ## Frames: timing (observed DATE; one table per variant)
 | frame | planner | ioctls | median | p99 | min | max | outliers | stable assignment |
+Source of each cell (§1.2): ioctls = `advise_checks` (advise only; the
+others "not in the harness yet"); median and p99 = `*_median_ns` and
+`*_p99_ns` (libliftoff: its one `liftoff_apply_ns`, labelled a single
+sample, no p99); min, max, outliers = "not in the harness yet"; stable
+= `advise_stable` / `engine_stable` (libliftoff: not in the harness yet).
 Per-run rows first; then median across runs and min-to-max spread.
 
 ## Disagreements and triage
@@ -123,7 +166,7 @@ Allowed: "on frame F, planner P took M (observed DATE) with N ioctls, in variant
 
 ## 7. Open points of the proposal
 
-- The result-file field names of the `real` mode were not read when this was written; §1 and §5 must be matched to them.
+- The field names of `real` were read on 2026-11-30 and §1 and §5 are matched to them; the gaps are in §1.3. Whether they are closed before the board runs is the planner's decision.
 - Whether the 200-sample floor is affordable on the Verdin lease (short lease, Weston stopped for the shortest time) is open; if not, the fresh variant may be run with fewer samples and p99 omitted by rule 5.
 - Whether libliftoff's per-device plane-allocation memory is treated as warm-only is a decision for the owner.
 - Whether CPU governor control is allowed on each board is not checked here.
