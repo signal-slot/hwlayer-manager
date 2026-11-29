@@ -217,8 +217,11 @@ All of these are host tests. None needs a board and none says anything about har
    (observed 2026-11-28, [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md),
    section Q5): the CRTCs are the two writeback blocks (59 `mop`, 78 `moplet`) and the two HDMI
    pixelvalves (94 HDMI-A-1, 106 HDMI-A-2), and the 56 planes are 4 primaries, 16 overlays shared
-   by CRTCs 1 to 3, 32 overlays bound to CRTC 0 and one cursor per CRTC — the extra per-CRTC
-   planes are **not** cursors, and the 57-vs-56 doubt resolves to 4 + 16 + 32 + 4 = 56.* The
+   by CRTCs 1 to 3, 32 overlays bound to CRTC 0 and one cursor per CRTC (planes 635, 646, 657 and
+   668, each reaching only its own CRTC; observed 2026-11-27 in the recording that
+   `crates/composition-drm/tests/plane_types_bcm2712.rs` pins). Planes reachable per CRTC are 34,
+   18, 18 and 18; the one plane per CRTC beyond its primary plus overlays is that CRTC's cursor,
+   and the 57-vs-56 doubt resolves to 4 + 16 + 32 + 4 = 56.* The
    CRTC roles came out of KMS itself (encoder `possible_crtcs`, connector names), not the device
    tree, and the cursor question is closed. (observed 2026-11-28; inferred)
 6. **`replace_pending`.** *Status (2026-11-29): answered on both generations (observed 2026-11-27,
@@ -253,13 +256,15 @@ All of these are host tests. None needs a board and none says anything about har
    (observed 2026-11-28,
    [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).*
 10. **HDMI limits** on BCM2712 (600 MHz) are unverified in the source record. *Status
-    (2026-11-29): still open — the attached sink's EDID caps at 1920x1080@60 (148.5 MHz), so no
-    4K or 600 MHz limit could be shown with it (observed 2026-11-28,
-    [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md),
-    section Q10); the writeback's 4096x2160 bound is the writeback, not HDMI (observed
-    2026-11-28, [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).
-    The missing measurement is a `mode_test` run (read from source,
-    `crates/composition-drm/examples/mode_test.rs`) with a 4K-capable sink.* *Update 2026-11-28
+    (2026-11-29): still open. The `mode_test` run (`TEST_ONLY | ALLOW_MODESET`, observed
+    2026-11-28, [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md);
+    rows pinned by `crates/composition-drm/tests/hdmi_modes_bcm2712.rs`) accepted all 20 modes the
+    sink lists on connector 35 / CRTC 94, none refused, up to 148500 kHz including 1080i@50. Still
+    unproven (inferred): the 600 MHz / 4K limit, because the sink's EDID stops at 1920x1080@60 (148.5
+    MHz) and no 4K or out-of-EDID mode was requested; HDMI-A-2 has no sink. The writeback's
+    4096x2160 bound is the writeback, not HDMI (observed 2026-11-28,
+    [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).
+    Closing it needs a `mode_test` run with a 4K-capable sink.* *Update 2026-11-28
     ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md)): unchanged, still open; the
     600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too.*
 
