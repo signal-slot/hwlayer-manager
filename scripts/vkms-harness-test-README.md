@@ -48,7 +48,9 @@ The harness is at `/bin/drm-harness` in the VM, the device is `/dev/dri/card0`, 
 
 ### Built-in command list
 
-All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`, `all`; then `modeset` and `recovery --loss master` / `--loss disable` (neither is part of `all`); then the kernel-lease scenarios (`--source kernel-lease revoke` and `all`); external DMA-BUF producers (`--producers external all`, and with `kernel-lease revoke`); finally a lease over drm-lease-manager's protocol (`drm-harness lessor` in the background, then `--source dlm --lease vkms --dlm-dir /tmp all`). The comments in the script say why each is there.
+All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`, `all`; then `modeset` and `recovery --loss master` / `--loss disable` (neither is part of `all`); then the kernel-lease scenarios (`--source kernel-lease revoke` and `all`); external DMA-BUF producers (`--producers external all`, and with `kernel-lease revoke`); finally a lease over drm-lease-manager's protocol (`drm-harness lessor` in the background, then `--source dlm --lease vkms --dlm-dir /tmp all`). The three WP0 "Later" scenarios follow, each named because none is part of `all`: `video-ui`, `priority-hold` and `--producers external producer-crash`. The comments in the script say why each is there.
+
+`video-ui` ends with `VERDICT video-ui BLOCKED` (exit 3: the engine refused the frame whole and the UI is shown without the video) when no vkms plane lists NV12. vm-init counts only exit 0 as a pass, so the script accepts a run whose only non-zero exit is `video-ui` with exit 3 and a `VERDICT video-ui BLOCKED` line; any other non-zero exit, `--- timeout` or `vm-init:` line still fails it. This is a vkms profile result, not a hardware one.
 
 ## Output
 
@@ -59,7 +61,7 @@ All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`
 
 | Code | Meaning |
 | --- | --- |
-| 0 | `VM_TEST_RESULT=0` was on the console: every command exited with 0. |
+| 0 | `VM_TEST_RESULT=0` was on the console: every command exited with 0, or the only exception was `video-ui` ending BLOCKED (exit 3). |
 | 1 | The console has no `VM_TEST_RESULT=0`: a command failed, the VM timed out, or it never got far enough (check `console.log`). |
 | 2 | Setup failed before the VM: kernel image not readable, no `modules.dep`, `COMMANDS-FILE` not readable, vkms module not found, or a compressed module. |
 | other | `cargo build` failed (set -e), with cargo's status. |

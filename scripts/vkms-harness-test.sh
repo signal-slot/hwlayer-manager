@@ -74,6 +74,17 @@ $h --source kernel-lease all
 # Buffers from separate producer processes, as DMA-BUFs.
 $h --producers external all
 $h --source kernel-lease --producers external revoke
+# The WP0 "Later" scenarios (tools/drm-harness/src/wp0_later.rs). They need
+# DRM master, so they come before the lessor below, which holds it. Never part
+# of \`all\`, so named here. video-ui commits an NV12 layer under an ARGB UI;
+# a vkms kernel whose planes do not list NV12 ends with VERDICT video-ui
+# BLOCKED (exit 3, the UI is shown without the video). That verdict is
+# accepted below; a failing verdict is not. priority-hold keeps a priority
+# layer on its plane and checks the refusal case. producer-crash SIGKILLs an
+# external producer while its buffer is on a plane, then restarts it.
+$h video-ui
+$h priority-hold
+$h --producers external producer-crash
 # A lease received over drm-lease-manager's protocol from drm-harness lessor.
 & /bin/drm-harness lessor --lease vkms --dlm-dir /tmp
 wait /tmp/vkms
@@ -113,4 +124,13 @@ timeout "$vm_timeout" qemu-system-x86_64 $accel -smp 2 -m 1024 -nographic -vga n
 # Show the commands' output only; the full console is kept in console.log.
 # Not anchored: the first line follows the firmware's escape sequences.
 sed -n '/--- command: /,/^VM_TEST_RESULT=/p' "$work/console.log" | sed 's/^.*--- command: /--- command: /'
-grep -q '^VM_TEST_RESULT=0' "$work/console.log"
+grep -q '^VM_TEST_RESULT=0' "$work/console.log" && exit 0
+# vm-init passes only commands that exit 0, but video-ui exits 3 with
+# VERDICT video-ui BLOCKED where no vkms plane lists NV12 (a vkms result,
+# not a failure). Accept the run if that is the only non-zero exit.
+grep -q '^VM_TEST_RESULT=1' "$work/console.log" || exit 1
+if grep -q '^--- timeout\|^vm-init:' "$work/console.log"; then exit 1; fi
+bad=$(grep '^--- exit [0-9-]*: ' "$work/console.log" | grep -v '^--- exit 0: ' |
+    grep -v '^--- exit 3: .* video-ui$' || true)
+[ -z "$bad" ] || exit 1
+grep -q '^VERDICT video-ui BLOCKED' "$work/console.log"
