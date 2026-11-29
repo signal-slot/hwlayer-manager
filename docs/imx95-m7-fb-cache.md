@@ -222,3 +222,41 @@ Everything here is **inferred** and untested; none of it has been built or run.
   practice (section 6) and every recommendation.
 - **not measured:** no cache-clean time, no scanout result, no tearing, no
   latch timing. No board was used and nothing was built.
+
+## 10. Summary table: how a Zephyr v4.5.0 M7 app treats a DPU-scanned framebuffer
+
+Written 2026-11-30 as a time-boxed retry (fbcache-doc2). It restates sections
+2-4 and 8 as one table with a full URL per row. Rows tagged **read from source**
+were read on 2026-11-29 (see section 1); this retry **did not re-fetch** them.
+Base for every `Z` URL: `https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/`
+(tag `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`).
+
+| Topic | Rule for the M7 app | Source URL (tag v4.5.0) | Tag |
+|---|---|---|---|
+| D-cache state | On from early boot; the app need not enable it | `Z`+`soc/nxp/imx/imx9/imx95/m7/soc.c` (lines 167-173) | read from source |
+| Default attribute of DDR | Cacheable write-back, so CPU writes sit in the cache until cleaned | `Z`+`include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` (132-134) and `Z`+`boards/nxp/imx95_evk/imx95_evk_mimx9596_m7_ddr.dts` (11-22) | read from source |
+| Option A: non-cacheable region | `zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>` on the framebuffer node; no cache call needed; region is XN | `Z`+`arch/arm/core/mpu/arm_mpu.c` (105-135, 531-545), `Z`+`include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` (138-139) | read from source; that it links and programs on this SoC is inferred |
+| Option B: explicit clean | `sys_cache_data_flush_range(buf, size)` once per commit, after the last CPU write and before the fetch-address write; check for 0 | `Z`+`include/zephyr/cache.h` (95-110, 195-225) | read from source; the need for it is inferred |
+| Invalidate | Not needed for a CPU-written, DPU-read buffer; `arch_dcache_invd_all()` is `-ENOTSUP` | `Z`+`arch/arm/core/cortex_m/cache.c` (28-76) | read from source |
+| Stock DPU driver | Does no cache maintenance, so never pass it a cacheable buffer without a clean in the caller | `Z`+`drivers/display/display_socionext_dpu.c` (65-135) | read from source; the visible effect is inferred |
+| MPU table in the SoC dir | None; only the generic region from `zephyr,sram` | `Z`+`arch/arm/core/mpu/arm_mpu_regions.c` | read from source |
+| TCM | Never a scanout buffer; DPU reach not found | `Z`+`dts/arm/nxp/imx/nxp_imx95_m7.dtsi` (134-143) | read from source (nodes); reach inferred |
+| Where the framebuffer goes | The 16 MiB `m7_reserved` carve-out at DDR base `0x80000000`; two ARGB8888 frames take 7.813 MiB; the `m7/ddr` board's 42 MiB window is too large for this DT | [imx95-m7-memory-map.md](imx95-m7-memory-map.md) section 5 (Toradex kernel DT, pins in that doc) | inferred (recommendation); carve-out nodes read from source there |
+
+## 11. Not checked
+
+- Arm Cortex-M7 and ARMv7-M documents: cache non-coherence with the DPU, MPU
+  overlap precedence and TCM behaviour are all inferred.
+- The NXP i.MX95 reference manual: which bus path the DPU uses to reach DDR,
+  and whether it can address TCM or OCRAM.
+- Whether `ARM_MPU_CM7_UNMAPPED_REGION` is set for the i.MX95 M7, and the MPU
+  background-map setting.
+- Whether a second `zephyr,memory-region` over DDR links and programs as
+  intended on `m7/ddr` or the out-of-tree Verdin board.
+- Whether the Verdin SM configuration or the live device tree matches the
+  carve-out addresses in the memory-map doc.
+- The D-cache line size Kconfig text (32 B taken from
+  [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md)).
+- Everything on a board: no build, run, tearing check, flush cost or latch
+  timing exists for this topic (**not measured**).
+- This retry did not re-fetch Zephyr; it relied on the 2026-11-29 reading.
