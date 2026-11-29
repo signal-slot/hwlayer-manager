@@ -107,6 +107,26 @@ board at $ip" "a.txt:2:"
 # A reference-typed token parameter is allowed, an assignment is not.
 frun token-ref-not-hiding 1 a.rs "fn f(token: &str) { let token = abc123; }"
 
+# ReadyToken identifiers are code, not credentials; real credentials stay flagged.
+frun rt-int-field 0 a.rs "    next_token: u64,"
+frun rt-int-param 0 a.rs "fn pending(token: u64) -> u8 {"
+frun rt-ptr-param 0 a.rs "    token: *mut u64,"
+frun rt-ctor 0 a.rs "let token = ReadyToken(7);"
+frun rt-ctor-self 0 a.rs "let token = ReadyToken(self.next_token);"
+frun rt-suffix-literal 0 a.rs "let mut next_token = 100u64;"
+frun rt-path 0 a.rs "assert_eq!(ReadyToken::default(), ReadyToken(0));"
+frun rt-let-call 0 a.rs "let token = engine.backend_mut().import_fence(fence);"
+frun rt-let-closure 0 a.rs "let token = |slot: usize| {"
+frun rt-assign-semi 0 a.c "dc.refuse_token = 14;"
+frun rt-deref 0 a.rs "*token = state.token().0;"
+frun rt-prose 0 a.md '/* 0 means "no token: complete". */'
+frun rt-real-eq 1 a.txt "to""ken = abcdef123" "== credential =="
+frun rt-real-eq-prefix 1 a.txt "api_to""ken = abcdef123" "== credential =="
+frun rt-real-pw 1 a.txt "pass""word: hunter22" "== credential =="
+frun rt-real-ghp 1 a.txt "to""ken: ghp_xxx1234"
+frun rt-real-after-ctor 1 a.rs "let token = ReadyToken(7); to""ken = abcdef123;x"
+frun rt-real-after-int 1 a.rs "next_token: u64, to""ken: ghp_abc123"
+
 # Fixtures are per file and per string.
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"
 frun fixture-own-file 0 scripts/check-zephyr-apps.test.sh "echo 192.168.""1.5"
