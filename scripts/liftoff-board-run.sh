@@ -188,8 +188,9 @@ if ! cp "$bin_dir/driver_real" "$bin_dir/liftoff-crosscheck" "$guard_src" "$stag
 fi
 tar -C "$stage" -cf - driver_real liftoff-crosscheck frames.xcheck display-guard.sh |
 	run_ssh "tar -C $dir -xf -" 2>&1 | clean >> "$summary"
-rc_copy=${PIPESTATUS[0]}
-rc_tar=${PIPESTATUS[1]}
+pst=("${PIPESTATUS[@]}")
+rc_copy=${pst[0]}
+rc_tar=${pst[1]}
 rm -rf "$stage"
 if [ "$rc_copy" -ne 0 ] || [ "$rc_tar" -ne 0 ]; then
 	say "FAIL: copy to the board failed"
