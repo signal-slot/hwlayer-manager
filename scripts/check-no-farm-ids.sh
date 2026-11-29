@@ -77,6 +77,9 @@ FIXTURES=(
   'scripts/check-no-farm-ids.test.sh|let token = abc123|fixture: credential sample that must stay flagged'
   'crates/composition-drm/tests/common/recorded.rs|parse_format(token: &str)|Rust parameter named token, not a credential'
   'crates/composition-core/src/engine.rs|/// token: unregistered, writable,|doc comment listing readiness-token states, not a credential'
+  'crates/composition-fake/tests/sow7_unready_scanout.rs|next_token: u64,|Rust struct field (token counter), not a credential'
+  'crates/composition-fake/tests/sow7_unready_scanout.rs|let token = ReadyToken(7);|Rust readiness token value, not a credential'
+  'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
