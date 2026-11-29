@@ -15,7 +15,7 @@ that the panel was driven from the M7.
 
 | Id | Source | Pin | Files |
 |---|---|---|---|
-| TO | Toradex device-tree overlays, `https://git.toradex.com/device-tree-overlays.git`, branch `toradex_6.6-2.2.x-imx` | commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` | `overlays/verdin-imx95_panel-cap-touch-10inch-lvds_overlay.dts` (original display revision), `overlays/verdin-imx95_panel-cap-touch-10inch-lvds-v2_overlay.dts` (V2). Read at that commit by [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §1-§4. A re-fetch for this note on 2026-11-29 was refused by the server's bot protection, so every TO value below is tagged *(via imx95-verdin-lvds-panel.md)* |
+| TO | Toradex device-tree overlays, `https://git.toradex.com/device-tree-overlays.git`, branch `toradex_6.6-2.2.x-imx` | commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` | `overlays/verdin-imx95_panel-cap-touch-10inch-lvds_overlay.dts` (original display revision), `overlays/verdin-imx95_panel-cap-touch-10inch-lvds-v2_overlay.dts` (V2). Read for this note on 2026-11-29 from a shallow clone of the branch, whose HEAD was that commit; the values agree with [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §3-§4, which read the same commit. Line numbers: original `panel-timing` lines 45-59, `&ldb` lines 83-106; V2 `panel-timing` lines 39-53, `&ldb` from line 75 |
 | ZY | Zephyr, `https://github.com/zephyrproject-rtos/zephyr` | tag `v4.5.0` = commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the tag `scripts/prepare-zephyr.sh` fetches (`ZEPHYR_TAG=v4.5.0`) | `drivers/display/display_socionext_dpu.c`, `dts/bindings/display/socionext,dpu.yaml`, `dts/bindings/display/lcd-controller.yaml`, `dts/bindings/display/panel/zephyr,panel-timing.yaml`, `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7.dts`, `drivers/mipi_dsi/dsi_nxp_dwc.c`, `west.yml`. Read as raw files from `https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/v4.5.0/<path>` on 2026-11-29 |
 | ZH | `hal_nxp`, `https://github.com/zephyrproject-rtos/hal_nxp` | commit `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`, the `hal_nxp` revision in `west.yml` at ZY | `mcux/mcux-sdk-ng/drivers/dpu_1/fsl_dpu.h`, `fsl_dpu.c` (driver version 2.5.1). Read 2026-11-29; the timing enum, struct and `DPU_InitDisplayTiming` are identical to commit `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650`, which [imx95-m7-dpu-driver.md](imx95-m7-dpu-driver.md) cites |
 | LX | NXP linux-imx, `https://github.com/nxp-imx/linux-imx` | tag `lf-6.6.52-2.2.2` = commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` | LDB / clock facts, not re-read here: *(via [imx95-m7-ldb-driver.md](imx95-m7-ldb-driver.md) §3 and [imx95-display-clocks.md](imx95-display-clocks.md) §2)* |
@@ -24,7 +24,7 @@ that the panel was driven from the M7.
 Line numbers in ZY were counted by hand on the fetched raw text; ZH was read
 by character offset, so no ZH line numbers are given.
 
-[imx95-m7-panel-control.md](imx95-m7-panel-control.md) (backlight, panel GPIOs)
+`docs/imx95-m7-panel-control.md` (backlight, panel GPIOs)
 does not exist at this note's base commit and was not cross-read.
 
 ## 2. Panel timings (TO)
@@ -35,23 +35,23 @@ here). V2 is listed because a driver must not hard-code one set.
 
 | Field | Original (`..._lvds_overlay.dts`), min / typ / max | V2 (`..._lvds-v2_overlay.dts`) | Tag |
 |---|---|---|---|
-| Panel node, compatible | `panel-lvds-native`, `panel-lvds` | `panel-lvds-native`, `optologic,scx1001511ggc49`, `panel-lvds` | read from source (via imx95-verdin-lvds-panel.md) |
-| `clock-frequency` (pixel clock) | 68 900 000 / 71 100 000 / 73 400 000 Hz | 64 500 000 Hz | read from source (via imx95-verdin-lvds-panel.md) |
-| `hactive` | 1280 | 1280 | read from source (via imx95-verdin-lvds-panel.md) |
-| `hfront-porch` | 23 / 60 / 71 | 20 | read from source (via imx95-verdin-lvds-panel.md) |
-| `hback-porch` | 23 / 60 / 71 | 20 | read from source (via imx95-verdin-lvds-panel.md) |
-| `hsync-len` | 15 / 40 / 47 | 2 | read from source (via imx95-verdin-lvds-panel.md) |
-| `vactive` | 800 | 800 | read from source (via imx95-verdin-lvds-panel.md) |
-| `vfront-porch` | 5 / 7 / 10 | 5 | read from source (via imx95-verdin-lvds-panel.md) |
-| `vback-porch` | 5 / 7 / 10 | 5 | read from source (via imx95-verdin-lvds-panel.md) |
-| `vsync-len` | 6 / 9 / 12 | 3 | read from source (via imx95-verdin-lvds-panel.md) |
-| `hsync-active` / `vsync-active` | 0 / 0 (active low) | 0 / 0 | read from source (via imx95-verdin-lvds-panel.md) |
-| `de-active` | 1 (active high) | 1 | read from source (via imx95-verdin-lvds-panel.md) |
-| `pixelclk-active` | 1 | 0 | read from source (via imx95-verdin-lvds-panel.md) |
-| LVDS link | single channel: `&ldb` `channel@0` only, `&pixel_interleaver` `channel@0`, `&ldb0_phy` | same | read from source (via imx95-verdin-lvds-panel.md) |
-| `data-mapping` | `vesa-24` (no `data-width` property) | `vesa-24` | read from source (via imx95-verdin-lvds-panel.md) |
+| Panel node, compatible | `panel-lvds-native`, `panel-lvds` | `panel-lvds-native`, `optologic,scx1001511ggc49`, `panel-lvds` | read from source (TO) |
+| `clock-frequency` (pixel clock) | 68 900 000 / 71 100 000 / 73 400 000 Hz | 64 500 000 Hz | read from source (TO) |
+| `hactive` | 1280 | 1280 | read from source (TO) |
+| `hfront-porch` | 23 / 60 / 71 | 20 | read from source (TO) |
+| `hback-porch` | 23 / 60 / 71 | 20 | read from source (TO) |
+| `hsync-len` | 15 / 40 / 47 | 2 | read from source (TO) |
+| `vactive` | 800 | 800 | read from source (TO) |
+| `vfront-porch` | 5 / 7 / 10 | 5 | read from source (TO) |
+| `vback-porch` | 5 / 7 / 10 | 5 | read from source (TO) |
+| `vsync-len` | 6 / 9 / 12 | 3 | read from source (TO) |
+| `hsync-active` / `vsync-active` | 0 / 0 (active low) | 0 / 0 | read from source (TO) |
+| `de-active` | 1 (active high) | 1 | read from source (TO) |
+| `pixelclk-active` | 1 | 0 | read from source (TO) |
+| LVDS link | single channel: `&ldb` `channel@0` only, `&pixel_interleaver` `channel@0`, `&ldb0_phy` | same | read from source (TO) |
+| `data-mapping` | `vesa-24` (no `data-width` property) | `vesa-24` | read from source (TO) |
 | Bus format | 24 bpp, 8 bits per colour, VESA/SPWG bit order (Linux `MEDIA_BUS_FMT_RGB888_1X7X4_SPWG` for `panel-lvds` `vesa-24`) | same | inferred from the `data-mapping` string; the binding and media-bus mapping were not re-read |
-| LDB PLL | `assigned-clock-rates` 2 986 200 000 (`LDBPLL_VCO`) and 497 700 000 Hz (`LDBPLL`), comment "LDBPLL_VCO = 6 * 7 * pixelclk, LDBPLL = 7 * pixelclk" | 2 709 000 000 and 451 500 000 Hz | read from source (via imx95-verdin-lvds-panel.md) |
+| LDB PLL | `assigned-clock-rates` 2 986 200 000 (`LDBPLL_VCO`) and 497 700 000 Hz (`LDBPLL`), comment "6*7*pixelclk and 7*pixelclk" | 2 709 000 000 and 451 500 000 Hz, comment "LDBPLL_VCO = 6 * 7 * pixelclk, LDBPLL = 7 * pixelclk" | read from source (TO) |
 
 Totals and refresh, **computed, not measured** (inferred arithmetic):
 
@@ -114,7 +114,7 @@ Original typ values. "Expressible" means the v4.5.0 DPU driver programs it.
 |---|---|---|
 | Clock chain | `LDBPLL_VCO` → `LDBPLL` (SCMI) → fixed ÷7 `ldb_pll_div7` → LDB DI gate (pixel input) and the DPU frame generator when `CLOCK_CTRL` selects `LVDS_PLL_7`; `LDBPLL` → `ldb_phy_div` (÷1 single link, ÷2 split) → LVDS PHY serial clock | read from source (via imx95-display-clocks.md §2.3 and imx95-m7-ldb-driver.md §3.5) |
 | Serializer ratio | single link: PHY clock = `LDBPLL` = 7 × pixel clock; a dual / split link would be 3.5 ×. This panel is single link, so **7 ×** | read from source for the dividers (LX, via imx95-m7-ldb-driver.md); ratios inferred |
-| Rates required | original: `LDBPLL` = 7 × 71.1 = 497.7 MHz, `LDBPLL_VCO` = 6 × 497.7 = 2986.2 MHz; V2: 451.5 and 2709 MHz | inferred arithmetic; equals TO's `assigned-clock-rates` (read from source, via imx95-verdin-lvds-panel.md) |
+| Rates required | original: `LDBPLL` = 7 × 71.1 = 497.7 MHz, `LDBPLL_VCO` = 6 × 497.7 = 2986.2 MHz; V2: 451.5 and 2709 MHz | inferred arithmetic; equals TO's `assigned-clock-rates` (read from source, TO) |
 | Single-link limit | Linux `imx95_ldb_bridge_mode_valid` rejects above 165 MHz on a single link; 71.1 MHz is within it | read from source (LX, via imx95-m7-ldb-driver.md); comparison inferred |
 | Is the rate reachable | the same VCO/output pair is what Toradex's overlay asks the SM for, so the SM's fractional-PLL path is expected to accept it. Whether it does from the **M7's** agent depends on the SM rights for `LDB_PLL`, which the stock reference config gives to the Linux agent | inferred; rights read from source (SM, via imx95-display-clocks.md and imx95-m7-scmi.md) |
 | Who sets it on Zephyr | nobody at v4.5.0: the DPU driver ignores `clock-frequency`; `soc_init()` programs only the DSI clocks (VIDEOPLL1, DISP1PIX); Zephyr's binding has `IMX95_CLK_LDBPLL` / `_VCO` IDs but no code uses them | read from source (via imx95-m7-scmi.md) |
@@ -213,6 +213,5 @@ existing M7 overlays; they were not re-checked against ZY (inferred).
    `drivers/display` at v4.5.0 have no LDB/LVDS binding or driver (§3, read
    from source). The `panel/` subdirectory holds only
    `zephyr,panel-color-palette.yaml` and `zephyr,panel-timing.yaml`.
-7. The overlay files were not re-fetched for this note (server refused,
-   2026-11-29); a direct re-read at `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69`
-   would remove the "via" dependency.
+7. Closed 2026-11-29: both overlays were read directly at
+   `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` (§1).
