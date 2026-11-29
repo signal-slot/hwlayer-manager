@@ -1,6 +1,6 @@
 # Third-party licences
 
-The licences of the code this repository depends on or names as a build input. Written 2026-11-28 at commit `5d30922`. It closes the licence-recording part of WP5-05 (`docs/open-issues.md`) and W5-07 (`docs/wp5-gap-analysis.md` §5).
+The licences of the code this repository depends on or names as a build input. Written 2026-11-28 at commit `5d30922`; section 2 re-checked 2026-11-29 on commit `90a6d5a`. It closes the licence-recording part of WP5-05 (`docs/open-issues.md`) and W5-07 (`docs/wp5-gap-analysis.md` §5).
 
 The fit column says whether a licence fits with Apache-2.0 for redistribution of this repository. **Every fit statement is inferred, not legal advice.**
 
@@ -22,9 +22,9 @@ Tags:
 
 ## 2. Rust crates in `Cargo.lock`
 
-Source: `cargo metadata --locked --format-version 1` on 2026-11-28 (cargo 1.98.0-nightly). The licence is the `license` field of each crate's own `Cargo.toml`, as published on crates.io; **read from source (2026-11-28)** for every row. Every crate comes from `https://crates.io` (registry `https://github.com/rust-lang/crates.io-index`). The version plus the checksum in `Cargo.lock` pins the exact source. `Cargo.lock` lists 26 packages: 8 workspace crates and the 18 external ones below.
+Source: `cargo metadata --locked --format-version 1` on 2026-11-29 (commit `90a6d5a`; first run 2026-11-28, cargo 1.98.0-nightly). The licence is the `license` field of each crate's own `Cargo.toml`, as published on crates.io; **read from source (2026-11-29, `Cargo.lock` and each crate's manifest)** for every row. Every crate comes from `https://crates.io` (registry `https://github.com/rust-lang/crates.io-index`). The version plus the checksum in `Cargo.lock` pins the exact source. `cargo metadata` lists 29 packages on 2026-11-29: 9 workspace crates (`composition-core`, `composition-drm`, `composition-drm-harness`, `composition-fake`, `composition-ffi`, `composition-ffi-staticlib`, `composition-trace`, `composition-twoplane`, `vm-init`) and the 20 external ones below. The 2026-11-28 text said 26 and 18: it did not count `composition-trace` and missed `signal-hook` and `signal-hook-registry`, which `composition-drm-harness` declares.
 
-"Used by" lists the workspace crates that reach the crate, directly or through other crates. "Kind" is the dependency kind (`normal`, `dev` or `build`) of the edge from the workspace crate, taken from `dep_kinds` in the `cargo metadata` resolve graph; it is `normal` for every row, because no workspace crate declares a `[dev-dependencies]` or `[build-dependencies]` entry on an external crate (checked 2026-11-28). Proc-macro crates are `normal` dependencies of the crate that uses them. "How" says how the crate ends up in a build:
+"Used by" lists the workspace crates that reach the crate, directly or through other crates. "Kind" is the dependency kind (`normal`, `dev` or `build`) of the edge from the workspace crate, taken from `dep_kinds` in the `cargo metadata` resolve graph; it is `normal` for every row, because no workspace crate declares a `[dev-dependencies]` or `[build-dependencies]` entry on an external crate (read from source, 2026-11-29: the `dependencies` of the nine workspace packages in `cargo metadata`; the only dev edges are between workspace crates). Unused-by-default optional dependencies and dev- or build-dependencies of the external crates themselves (for example `serial_test` and `cc` of `signal-hook`) are not in `Cargo.lock`'s resolved set for this workspace and are not rows. Proc-macro crates are `normal` dependencies of the crate that uses them. "How" says how the crate ends up in a build:
 
 - **linked**: compiled into the binary or library.
 - **build only**: a proc-macro or its dependency. It runs in the compiler and is not in the output.
@@ -40,7 +40,9 @@ Source: `cargo metadata --locked --format-version 1` on 2026-11-28 (cargo 1.98.0
 | `drm-fourcc` | 2.2.0 | `MIT` | composition-drm, composition-drm-harness | normal | linked | yes; keep its MIT notice |
 | `drm-sys` | 0.8.1 | `MIT` | composition-drm, composition-drm-harness | normal | linked | yes; keep its MIT notice |
 | `errno` | 0.3.15 | `MIT OR Apache-2.0` | composition-drm, composition-drm-harness, vm-init (through `rustix`) | normal | other targets only | yes |
-| `libc` | 0.2.191 | `MIT OR Apache-2.0` | composition-drm, composition-drm-harness, vm-init (through `drm`, `drm-sys`, `errno`) | normal | other targets only | yes |
+| `libc` | 0.2.191 | `MIT OR Apache-2.0` | composition-drm, composition-drm-harness, vm-init (through `drm`, `drm-sys`, `errno`); composition-drm-harness also through `signal-hook` and `signal-hook-registry` | normal | linked (in `composition-drm-harness` through `signal-hook`; `cargo tree -e normal --target x86_64-unknown-linux-gnu`, 2026-11-29) | yes |
+| `signal-hook` | 0.3.18 | `Apache-2.0/MIT` | composition-drm-harness (direct, `default-features = false`) | normal | linked | yes; the manifest writes `Apache-2.0/MIT`, the older SPDX-invalid form of an OR; Apache-2.0 can be chosen (inferred) |
+| `signal-hook-registry` | 1.4.8 | `MIT OR Apache-2.0` | composition-drm-harness (through `signal-hook`) | normal | linked | yes; Apache-2.0 can be chosen |
 | `linux-raw-sys` | 0.9.4 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | composition-drm, composition-drm-harness (through `drm-sys`) | normal | linked | yes; Apache-2.0 can be chosen |
 | `linux-raw-sys` | 0.12.1 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | composition-drm, composition-drm-harness, vm-init (through `rustix`) | normal | linked | yes; Apache-2.0 can be chosen |
 | `proc-macro2` | 1.0.107 | `MIT OR Apache-2.0` | composition-drm, composition-drm-harness | normal | build only | yes |
@@ -53,8 +55,8 @@ Source: `cargo metadata --locked --format-version 1` on 2026-11-28 (cargo 1.98.0
 
 What this means per build (inferred from `cargo tree -e normal` on 2026-11-28):
 
-- `composition-core`, `composition-fake`, `composition-ffi`, `composition-ffi-staticlib` and `composition-twoplane` have **no external dependency**. The `thumbv7em` builds and the Zephyr staticlib carry no third-party crate code.
-- The `composition-drm` library, its examples, `composition-drm-harness` and `vm-init` link `MIT` crates (`drm`, `drm-ffi`, `drm-fourcc`, `drm-sys`) and dual- or triple-licensed crates. Whoever distributes one of these **binaries** should ship the MIT copyright and permission notices of the four `drm*` crates with it. Today nobody distributes binaries: they are built on a development machine and copied to a board under `/tmp` for a test.
+- `composition-core`, `composition-fake`, `composition-ffi`, `composition-ffi-staticlib`, `composition-twoplane` and `composition-trace` have **no external dependency**. `composition-trace` (added after the 2026-11-28 version of this section) depends only on `composition-core`, with `composition-fake` as a dev-dependency; both are workspace crates (read from source, 2026-11-29: `crates/composition-trace/Cargo.toml`). The `thumbv7em` builds and the Zephyr staticlib carry no third-party crate code.
+- The `composition-drm` library, its examples, `composition-drm-harness` (which also links `signal-hook` and `signal-hook-registry`) and `vm-init` link `MIT` crates (`drm`, `drm-ffi`, `drm-fourcc`, `drm-sys`) and dual- or triple-licensed crates. Whoever distributes one of these **binaries** should ship the MIT copyright and permission notices of the four `drm*` crates with it. Today nobody distributes binaries: they are built on a development machine and copied to a board under `/tmp` for a test.
 - No crate here has a copyleft licence. No dev-dependency is external.
 
 ## 3. Upstream projects named as build or test inputs
@@ -145,7 +147,7 @@ Fit (inferred, not legal advice): Zephyr's main licence is the same as this repo
 
 ## 5. Regenerating the Rust table
 
-Checked 2026-11-28: every non-workspace package of `cargo metadata --format-version 1 --locked` (26 packages minus the 8 workspace members = 18) appears in section 2 with the same version and the same `license` field. `composition-core` has no dependencies at all, so it appears in no "Used by" cell except as a workspace crate.
+Checked 2026-11-29: every non-workspace package of `cargo metadata --format-version 1 --locked` (29 packages minus the 9 workspace members = 20) appears in section 2 with the same version and the same `license` field. `composition-core` has no dependencies at all, so it appears in no "Used by" cell except as a workspace crate.
 
 To regenerate, after `cargo fetch --locked`:
 
