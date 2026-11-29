@@ -12,6 +12,8 @@
 # are blanked out of a matched line, then the category regex is tested again
 # on what is left, so an allowed string never hides another identifier on the
 # same line.  Keep each regex narrow and give every entry a reason.
+# Re-exec under bash when started as `sh` (dash): the code below is bash.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 

@@ -59,6 +59,11 @@ fixture table in the script; do not widen an existing one.
 
     bash scripts/check-no-farm-ids.test.sh
 
+Both the script and its test also work when started as `sh` (dash on
+Debian/Ubuntu): each re-executes itself under `bash` first, so
+`sh scripts/check-no-farm-ids.sh` gives the same result and exit code as
+`bash scripts/check-no-farm-ids.sh`.
+
 Each case builds a throwaway git repository under `$TMPDIR` with a copy of the
 script and one file, so the real repository is untouched. It covers every
 category, the allowlist (including not hiding a second identifier), the
