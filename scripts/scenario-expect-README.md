@@ -66,3 +66,45 @@ Colours are the colours the harness writes; the display and capture chain may
 shift them, so check the distance column and record the measured colour if a
 board needs a wider `--tolerance`. Plane alpha and pixel alpha rows depend on
 the driver's blend formula (see `camera-check-README.md`).
+
+## Output and exit status
+
+stdout is one JSON object: `rotation`, `panel` (fractional corners; `full` is
+the unit square), `tolerance`, `regions` (each with a `name` and a fractional
+`rect`, plus the colour to look for) and, for `stop`, `combos` and `modeset`
+with the default compare, a `compare` list. `--list` prints the scenario names,
+one per line, and exits 0. Exit status: 0 ok, 2 input error (message on stderr
+as `scenario-expect: ...`: unknown scenario, argument or option value, bad
+`--panel corners`, size below 64). The script has no `--help`; an unknown
+argument, including `--help`, is an input error.
+
+## Callers
+
+`scenario-expect.py` is a generator only. `picture-hook.sh` (the `--hook` of
+`board-scenarios.sh`, see `picture-hook-README.md`) reads
+`$PICTURE_EXPECT_DIR/ROW.json` (ROW is A1-A6) and runs
+`camera-check.py PICTURE ROW.json`. Neither `picture-hook.sh` nor
+`board-scenarios.sh` calls `scenario-expect.py` or passes `--modeset-compare`
+today: the caller writes the ROW.json files before the run, for example
+`python3 scripts/scenario-expect.py --scenario two-planes > "$dir/A1.json"`.
+The row to scenario mapping is the caller's choice; `docs/board-scenarios.md`
+lists the rows. The hook calls `camera-check.py` without `--compare`, so a
+`compare` list in the JSON is not evaluated by the hook, only the colour
+regions are. Judge `stop` and `modeset` (default compare) by running
+`camera-check.py ... --compare` yourself.
+
+## Row A5 (`--modeset-compare`)
+
+A5 is the `modeset` scenario. `--modeset-compare changed` (default) expects the
+picture to differ from the one before the switch. `drawing` expects the
+two-planes colours in the picture of each mode; use it for a sink that scales
+both modes to the full screen, so the hook can judge the colours in each hold.
+
+## Relation to `twoplane-expect.py`
+
+`twoplane-expect.py` turns the `EXPECT` lines that `twoplane` and
+`plane_commit` print into `expect-<phase>.json` files. `scenario-expect.py`
+takes no input: it knows the `tools/drm-harness` pictures and writes the same
+camera-check EXPECT format from the scenario name and screen size. Use
+`twoplane-expect.py` for the `twoplane` programs and `scenario-expect.py` for
+`drm-harness` rows.
