@@ -26,6 +26,10 @@ RE_TIMELINE = re.compile(
     re.I)
 RE_SCENARIO = re.compile(r"^SCENARIO\s+([\w-]+)\s+(PASS|FAIL|BLOCKED|NOT-RUN)\s*$")
 RE_TRACE = re.compile(r"^trace:\s.*$")
+# `trace failure: ...` in a result.txt block, or the same text on the summary
+# stream prefixed `A1 startup `.
+RE_TFAIL = re.compile(r"^(?:A[1-6]\s+(?P<name>[\w-]+)\s+)?trace failure:\s.*$")
+RE_TFPFX = re.compile(r"^A[1-6]\s+[\w-]+\s+")
 RE_REASON = re.compile(r"^(?:BLOCKED|failed):\s*(?P<r>.+)$")
 
 FILE_EXT = {"log", "txt", "json", "png", "md", "sh", "py", "rs", "toml", "c",
@@ -63,6 +67,7 @@ def parse_log(path, rows):
     scen = {}      # name -> reasons seen under its SCENARIO block
     block = None
     traces = {}    # SCENARIO name -> `trace:` lines, verbatim
+    tfails = {}    # row name -> `trace failure:` lines, verbatim, no repeats
     hostkv = {}    # SCENARIO name -> host_start/end/seconds from result.txt
     found = []
     with open(path, errors="replace") as fh:
@@ -80,6 +85,13 @@ def parse_log(path, rows):
             m = RE_HOSTKV.match(line)
             if m and block:
                 hostkv.setdefault(block, {})[m.group(1)] = m.group(2)
+                continue
+            m = RE_TFAIL.match(line.strip())
+            if m and (m.group("name") or block):
+                lst = tfails.setdefault(m.group("name") or block, [])
+                text = RE_TFPFX.sub("", line.strip())
+                if text not in lst:
+                    lst.append(text)
                 continue
             if block and RE_TRACE.match(line):
                 traces.setdefault(block, []).append(line.rstrip())
@@ -99,6 +111,7 @@ def parse_log(path, rows):
     for row, r in found:
         r["reasons"] = scen.get(r["name"], [])
         r["traces"] = traces.get(r["name"], [])
+        r["tfails"] = tfails.get(r["name"], [])
         kv = hostkv.get(r["name"], {})
         r["hs"] = r["hs"] or kv.get("start")
         r["he"] = r["he"] or kv.get("end")
@@ -143,6 +156,7 @@ def render(board, rows, pics, disclaimer):
                              % (r["hs"], r["he"], r["hsec"]))
             parts += r["reasons"]
             parts += r.get("traces", [])
+            parts += r.get("tfails", [])
             detail = "; ".join(sanitize(p) for p in parts)
         if row in pics:
             detail += "; " + "; ".join(sanitize(p) for p in pics[row])

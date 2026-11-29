@@ -125,6 +125,25 @@ t "A1 trace lines verbatim, in order, after host time" grep -q '^| A1 | PASS .*h
 if grep '^| A2 |' "$T/tr.md" | grep -q 'trace:'; then bad "A2 has no trace lines"; else ok "row without trace lines has none"; fi
 t "BLOCKED row: reason then trace: none" grep -q '^| A5 | BLOCKED .*; no second mode; trace: none (blocked) |' "$T/tr.md"
 
+# trace failure: lines: attached to their row, after trace: lines.
+cat > "$T/tf.log" <<'LOG'
+trace failure: stray before any row
+A1 startup FAIL host_start=2026-11-28T15:00:00Z host_end=2026-11-28T15:00:09Z host_seconds=9
+A1 startup trace failure: trace: commit=4 expected 5
+A2 steady-state PASS host_start=2026-11-28T15:00:09Z host_end=2026-11-28T15:00:19Z host_seconds=10
+SCENARIO startup FAIL
+host_start=2026-11-28T15:00:00Z
+trace: commit=4 latched=5 lines=14
+trace failure: trace: commit=4 expected 5
+SCENARIO steady-state PASS
+host_start=2026-11-28T15:00:09Z
+trace: commit=5 latched=5 lines=14
+LOG
+python3 -I "$rep" --board x "$T/tf.log" > "$T/tf.md" 2>/dev/null
+t "trace-count-only failure shows its reason after trace:, once" grep -q '^| A1 | FAIL .*; trace: commit=4 latched=5 lines=14; trace failure: trace: commit=4 expected 5 |' "$T/tf.md"
+t "passing row unchanged" grep -q '^| A2 | PASS | 2026-11-28T15:00:09Z | observed | steady-state; host_start=.*host_seconds=10; trace: commit=5 latched=5 lines=14 |' "$T/tf.md"
+if grep -q 'stray before' "$T/tf.md"; then bad "stray failure line ignored"; else ok "stray failure line ignored"; fi
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"

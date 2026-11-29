@@ -25,8 +25,13 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   (`trace: commit=3 latched=3 ...`, or `trace: none (blocked)`) are copied
   verbatim into that row's Detail, after the host-time fields and the
   `failed:` / `BLOCKED:` reasons, in log order. Rows without such lines get
-  nothing added. Only lines starting `trace: ` count; `trace failure:` lines
-  are not read yet.
+  nothing added. Only lines starting `trace: ` count here.
+- **Trace failures.** A `trace failure: ...` line (in a row's `result.txt`
+  block, or on the summary stream as `A1 startup trace failure: ...`) is
+  copied verbatim into that row's Detail after its `trace:` lines, so a row
+  that fails only on a trace-count mismatch shows the reason. The same text
+  seen in both places is shown once. A `trace failure:` line that belongs to
+  no row (before any row header) is ignored, like other stray lines.
 - **Host time otherwise.** If the log has no such fields, the caller supplies it,
   either as a prefix (`2026-11-28T10:05:00Z A3 stop-restart PASS`) or as a
   line `host time: 2026-11-28T10:00:00Z` that covers the rows after it. The
