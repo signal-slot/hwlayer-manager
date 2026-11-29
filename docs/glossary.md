@@ -77,6 +77,8 @@ defined: `crates/composition-core/src/presentation.rs`.
 formats, scaling, z-order and resource groups. First defined:
 `crates/composition-core/src/caps.rs`.
 
+**carve-out**: A memory region the device tree reserves for a remote core, so that Linux does not use it. For the AM62P MCU R5F the repository records the carve-outs from the device-tree source, not from a board; see [am62p-dt-source.md](am62p-dt-source.md) §(c).
+
 **Cluster window**: A VOP2 window class on the RK3588 (Cluster0 to Cluster3) that
 takes AFBC buffers and 10-bit RGB and can rotate them; the source gives it 4x
 scaling. Read from source (2026-11-28) in
@@ -240,6 +242,8 @@ replaced before then is `Dropped`. Which hardware event stands for it differs
 per backend and is not measured here. First used: `SoW.md` §4;
 `crates/composition-core/src/presentation.rs`.
 
+**latched count**: The twoplane backend's count of submissions the hardware took at a GO-bit latch, compared with the count of commits. It is never above the commits; see [twoplane-backend.md](twoplane-backend.md) and, for how the M3 run reads it, [am62p-gobit-observation-method.md](am62p-gobit-observation-method.md).
+
 **layer**: One placed region of a buffer in a frame. The planner assigns layers
 to planes. First defined: `crates/composition-core/src/types.rs` (`Layer`).
 
@@ -360,9 +364,13 @@ reached the screen, it never did, a buffer may be reused. First defined:
 existing demo. What enforces the split is not recorded
 (`docs/am62p-imx95-matrix.md`). First used: `SoW.md` §5.2.
 
+**refused scene**: A board-test scene that the twoplane backend refuses (a call returns nonzero and nothing is written), so it is not committed. Refusals are listed per scene in [board-test-am62p-r5f.md](board-test-am62p-r5f.md); the call contract is in [twoplane-backend.md](twoplane-backend.md).
+
 **release**: The moment a buffer is no longer referenced by the display and may
 be written again; reported as `Released`. A successful submission does not
 imply it. First used: `SoW.md` §4; `crates/composition-core/src/presentation.rs`.
+
+**remoteproc route**: The way the M3 board test runs: the R5F image is installed as the core's firmware and started through Linux remoteproc, and the console is read from the trace buffer over ssh. Steps: [board-test-am62p-r5f.md](board-test-am62p-r5f.md); source reading: [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md).
 
 **remoteproc**: The Linux framework that loads firmware onto a remote core and
 starts and stops it. For the i.MX95 M7 the repository has a load script and a
@@ -411,6 +419,8 @@ In code the states are `Writable`, `Ready`, `Submitted` and `Scanning`, and
 `Released` is an event. First used: `SoW.md` §4;
 `crates/composition-core/src/presentation.rs`.
 
+**SYNC_LOST**: A DSS video-port interrupt status event that reports a lost output sync. The source study reads its register bit from the Linux `tidss` driver, not from a board; see [am62p-dss-irq-source.md](am62p-dss-irq-source.md).
+
 **System Manager (SM)**: NXP firmware on the i.MX95 that provides SCMI and whose
 configuration would decide which core owns which resource; the repository says
 nobody had examined that configuration. First used:
@@ -453,6 +463,8 @@ controller, written for the AM62P model with an i.MX95 note. First used:
 **trace buffer**: The log memory a remoteproc firmware declares in its resource table; Linux exposes it as `trace0` under the remoteproc debugfs directory, per kernel documentation. M3 reads the R5F test's console from it over ssh because the UART may be busy; the AM62P run has not happened yet. Compare `resource table`.
 
 ## U
+
+**underflow**: A DSS plane FIFO event: the plane's input pipeline ran out of data while scanning out. The source study places it in the plane's own status register, not in the video port's; see [am62p-dss-irq-source.md](am62p-dss-irq-source.md).
 
 **UPM**: The HVS6 (BCM2712) pool of unified buffer memory, one handle per colour
 plane. Read from source (2026-11-28) in
