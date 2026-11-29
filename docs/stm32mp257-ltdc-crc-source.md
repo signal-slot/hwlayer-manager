@@ -34,7 +34,7 @@ That is the commit the other LTDC source notes pin ([`stm32mp257-ltdc-source-ful
 
 ### 1a. Mainline cross-check of the two callbacks (2026-11-30, host only)
 
-Source: mainline `torvalds/linux` tag `v6.18` (tag object `f7b88edb52c8dd01b7e576390d658ae6eef0e134`, checkout commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`, the pin of [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md)), file `drivers/gpu/drm/stm/ltdc.c`, 2113 lines, read from the dependency-cache copy of that file. A fresh download was refused in this run, so the tag was not re-fetched; the pin is the one recorded by the earlier note. Line numbers below are of that file.
+Source: mainline `torvalds/linux` tag `v6.18` (tag object `f7b88edb52c8dd01b7e576390d658ae6eef0e134`, checkout commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`, the pin of [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md)), file `drivers/gpu/drm/stm/ltdc.c`, 2113 lines, read from the dependency-cache copy of that file. The cached copy was compared byte for byte (`cmp`) with the raw file `torvalds/linux` tag `v6.18` `drivers/gpu/drm/stm/ltdc.c` fetched on 2026-11-30 and is identical. Line numbers below are of that file.
 
 | Claim | Where | Tag |
 | --- | --- | --- |
