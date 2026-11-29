@@ -450,3 +450,128 @@ implementer's (2026-11-28), recorded so the owner may revisit it:
 | D8 | `tev=` is allowed only on `latched` and `dur=` only on `validate` and `commit`; the formatter refuses to write them elsewhere. A `check` line carries `n=` and `assign=` whatever its result; a refused `validate` carries neither. |
 | D9 | `v=` and `ev=` must be the first two fields, and the version is checked before anything else on the line, so a line of a later version is refused only for its version. |
 | D10 | `LineTrace` advances `seq` for every line it is handed, also when the writer fails, so a lost line shows as a `seq` gap; it counts failures (`failed()`). A writer failing mid-line may leave a partial line, which the parser refuses. The sink does not check that the header comes first. |
+
+## 11. Proposed extensions (M2, i.MX95 M7)
+
+**Non-normative.** Nothing in this section is part of format version 1.
+Sections 3 to 8 stay as they are: a line written with anything below is
+outside `v=1` as the crate parser defines it. The four additions come from
+the mapping note [imx95-m7-trace-mapping.md](imx95-m7-trace-mapping.md)
+(its §2.2 and §4), which marks them as proposed. No timing value appears
+here; any figure a log would carry for them is **not measured**. All
+statements about producers and consumers below are **read from source**, at
+commit `fbf0662` (2026-11-29); the example lines are invented, not output of
+any run.
+
+Why the tag matters: the crate parser (`crates/composition-trace/src/parse.rs`)
+accepts only the `KEYS` and `EVENTS` tables it declares and rejects
+anything else (section 3.1, D2). `vseq` and `vbl_ns` are not in `KEYS`
+(`UnknownKey`), `vblank` and an overrun event are not in `EVENTS`
+(`UnknownEvent`), and `clock=rel_ns` is not a clock the `hdr` parser knows
+(`BadValue("clock")`). The consumers named below are every script at that
+commit that reads `CETRACE` lines (`scripts/trace-to-metrics.py`,
+`scripts/m2-compare-traces.py` through it, `scripts/check-trace-log.sh`,
+`scripts/trace-events.sh`) and the `trace-check` mode of the DRM harness.
+
+### 11.1 `vseq=<n>` on `latched` (proposed)
+
+- **Syntax and example:** an optional extra unsigned field after `tev`:
+  `CETRACE v=1 ev=latched seq=7 t=1000 at=1000 out=0 sub=3 tev=990 vseq=412`
+  (invented values).
+- **Meaning:** the CRTC's vblank counter at the page-flip event that
+  completed the submission. On the i.MX95 M7 the equivalent would be a frame
+  counter incremented in a frame-complete interrupt handler, and only if a
+  driver raises one; the stock driver does not (mapping note §2.2). Absent
+  otherwise.
+- **Producer today:** `crates/composition-drm/examples/m2scene.rs` (module
+  doc, and `Sink::flush`, which appends `vseq` from the flip event's
+  sequence to each `latched` line it can match). No Zephyr app writes it.
+- **Consumers today (read from source):**
+  - `scripts/trace-to-metrics.py`: ignored. `parse_line` collects every
+    `key=value` token and checks only `seq`, `t`, `at`, `tev`, `dur`, `out`
+    and `buf`; `vseq` is never read. `scripts/m2-compare-traces.py` reads
+    logs with that module's `read` and `clock_ns`, so it ignores it too.
+  - `scripts/check-trace-log.sh`: ignored (it checks the prefix, the `v=`
+    token and the comment lines only).
+  - `scripts/trace-events.sh`: ignored (it reads only `ev=`).
+  - `drm-harness trace-check` (`tools/drm-harness/src/trace.rs`, which calls
+    the crate parser): rejected, `UnknownKey`.
+
+### 11.2 `vbl_ns=<n>` with `clock=rel_ns` (proposed)
+
+- **Syntax and example:** `hdr` with `clock=rel_ns`, and `latched` carrying
+  `vbl_ns` where `tev` would be:
+  `CETRACE v=1 ev=hdr seq=0 src=linux clock=rel_ns freq_hz=1000000000 t0=0 at_unit=same ...`
+  and
+  `CETRACE v=1 ev=latched seq=7 t=1000 at=1000 out=0 sub=3 vbl_ns=990 vseq=412`
+  (invented values).
+- **Meaning:** a fallback for a producer whose monotonic time cannot be
+  read: `t` counts nanoseconds from the start of the run, and the kernel's
+  vblank time is written as `vbl_ns`, not `tev`, because the two clocks then
+  have no common origin while `tev` must share `t`'s clock (section 3.3).
+  The mapping note says the M7 does not need it.
+- **Producer today:** `m2scene.rs` (`Clock::name` returns `rel_ns` when no
+  monotonic base is available; `Sink::flush` then writes `vbl_ns` in place
+  of `tev`).
+- **Consumers today (read from source):**
+  - `scripts/trace-to-metrics.py`: `clock=rel_ns` is not rejected (the
+    script tests only for `cyc32`, so there is no wrap handling) and
+    `vbl_ns` is ignored. A `latched` line then has no `tev`, so the script
+    uses the sink time `t` as latch time; nothing in its output says so.
+    `scripts/m2-compare-traces.py` behaves the same through the same code.
+  - `scripts/check-trace-log.sh`: ignored (`hdr` content is not checked).
+  - `scripts/trace-events.sh`: ignored.
+  - `drm-harness trace-check`: rejected, `BadValue` on `clock=rel_ns` and
+    `UnknownKey` on `vbl_ns`.
+
+### 11.3 Raw `ev=vblank` event (proposed)
+
+- **Syntax and example:** an event with the common fields, the field list
+  being the mapping note's suggestion and not settled:
+  `CETRACE v=1 ev=vblank seq=8 t=1010 at=1010 out=0 tev=1005 vseq=413`
+  (invented values).
+- **Meaning:** one record per display frame-complete or vblank, independent
+  of any submission, so a frame-complete interrupt on the M7 has a line of
+  its own, distinct from the shadow-load `latched` (mapping note §3.3).
+- **Producer today:** none. No file in `crates/`, `tools/` or `scripts/`
+  writes `ev=vblank`.
+- **Consumers today (read from source):**
+  - `scripts/trace-to-metrics.py`: ignored as an event kind; its loop acts
+    only on `commit`, `validate`, `latched`, `dropped` and `latch_timeout`.
+    Its line check still requires `seq=` and `t=` on every non-`hdr` line,
+    and a `seq` gap counts as an ordering violation, so the line must carry
+    both and take its place in the `seq` count. `scripts/m2-compare-traces.py`
+    likewise.
+  - `scripts/check-trace-log.sh`: ignored.
+  - `scripts/trace-events.sh`: counted in `other`.
+  - `drm-harness trace-check`: rejected, `UnknownEvent`.
+
+### 11.4 Ring-overrun marker (proposed)
+
+- **Syntax and example:** the mapping note names `ev=isr_overrun` as an
+  option and leaves the form open, for example
+  `CETRACE v=1 ev=isr_overrun seq=9 t=1020 at=1020 count=2`
+  (invented; the `count` field is a placeholder, not a decision). The
+  latch-measure note's related wish is a final `#` comment line with an
+  `overrun=` value, which is an ordinary comment, not an event.
+- **Meaning:** an in-ISR trace ring on the M7 lost entries. Today a loss
+  shows only as a `seq` gap (section 3.3), which says that lines are
+  missing, not how many or where.
+- **Producer today:** none.
+- **Consumers today (read from source):**
+  - `scripts/trace-to-metrics.py`: ignored as an event kind (see 11.3); a
+    `seq` gap counts as a violation with or without the marker.
+    `scripts/m2-compare-traces.py` likewise.
+  - `scripts/check-trace-log.sh`: ignored.
+  - `scripts/trace-events.sh`: counted in `other`.
+  - `drm-harness trace-check`: rejected, `UnknownEvent`.
+
+### 11.5 What a change would need
+
+Not done here. Accepting any of 11.1 to 11.4 would mean adding the keys and
+event names to the crate's `KEYS` and `EVENTS` tables and rules, a rule for
+`rel_ns` in its `hdr` parser, and a revision of this document in the same
+change; the scripts that read `t` and `tev` would need to treat `vbl_ns`
+and `rel_ns` explicitly instead of falling back silently. Whether to extend
+the format or to drop `vseq` and `vbl_ns` from the Linux example is the
+owner's decision (mapping note §4).
