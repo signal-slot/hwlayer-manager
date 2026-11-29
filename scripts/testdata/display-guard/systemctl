@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stub systemctl for display-guard.test.sh. Never talks to systemd. One file
+# per unit in $MOCK_DIR holds its state; unit names are normalised so
+# "weston" and "weston.service" are the same unit. Every call is appended to
+# $MOCK_DIR/log. Units in MOCK_NOSTART never become active on start.
+# MOCK_FAILSTOP=1 makes every stop fail.
+: "${MOCK_DIR:?stub systemctl needs MOCK_DIR}"
+echo "$*" >> "$MOCK_DIR/log"
+verb=$1
+unit=${2%.service}
+f=$MOCK_DIR/u.$unit
+case $verb in
+is-active)
+	if [ -f "$f" ]; then cat "$f"; else echo inactive; fi
+	[ "$(cat "$f" 2>/dev/null)" = active ]
+	;;
+stop)
+	[ "${MOCK_FAILSTOP:-}" = 1 ] && exit 1
+	echo inactive > "$f"
+	;;
+start)
+	case " $MOCK_NOSTART " in
+	*" $unit "*) echo failed > "$f" ;;
+	*) echo active > "$f" ;;
+	esac
+	;;
+*) echo "$verb" >> "$MOCK_DIR/bad"; exit 1 ;;
+esac

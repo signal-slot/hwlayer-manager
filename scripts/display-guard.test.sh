@@ -1,36 +1,16 @@
 #!/bin/sh
-# Host test for display-guard.sh against a mocked systemctl on PATH. The mock
-# keeps one file per unit in $MOCK_DIR holding its state and logs every call
-# to $MOCK_DIR/log. Units named in MOCK_NOSTART never come back on start.
-# No systemd, no board.
+# Host test for display-guard.sh against the stub systemctl in
+# testdata/display-guard/ (never a real systemctl). No systemd, no board.
 
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/display-guard.sh
-T=$(mktemp -d "${TMPDIR:-/tmp}/display-guard-test.XXXXXX") || exit 1
+# State files must live under /tmp (board rule), so the test does too.
+T=$(mktemp -d /tmp/display-guard-test.XXXXXX) || exit 1
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' INT TERM
 
 mkdir "$T/bin" "$T/state"
-cat > "$T/bin/systemctl" <<'MOCK'
-#!/bin/sh
-echo "$*" >> "$MOCK_DIR/log"
-verb=$1
-unit=$2
-case $verb in
-is-active)
-	if [ -f "$MOCK_DIR/$unit" ]; then cat "$MOCK_DIR/$unit"; else echo inactive; fi
-	[ "$(cat "$MOCK_DIR/$unit" 2>/dev/null)" = active ]
-	;;
-stop) echo inactive > "$MOCK_DIR/$unit" ;;
-start)
-	case " $MOCK_NOSTART " in
-	*" $unit "*) echo failed > "$MOCK_DIR/$unit" ;;
-	*) echo active > "$MOCK_DIR/$unit" ;;
-	esac
-	;;
-*) echo "$verb" >> "$MOCK_DIR/bad"; exit 1 ;;
-esac
-MOCK
+cp "$here/testdata/display-guard/systemctl" "$T/bin/systemctl"
 chmod +x "$T/bin/systemctl"
 PATH=$T/bin:$PATH
 MOCK_DIR=$T/state
@@ -46,7 +26,8 @@ check() {
 reset() {
 	rm -f "$MOCK_DIR"/* "$T/sf"
 	MOCK_NOSTART=
-	export MOCK_NOSTART
+	MOCK_FAILSTOP=
+	export MOCK_NOSTART MOCK_FAILSTOP
 }
 has() { printf '%s\n' "$1" | grep -qx "$2"; }
 lacks() { ! has "$1" "$2"; }
@@ -54,6 +35,8 @@ eq() { [ "$1" = "$2" ]; }
 is_empty() { [ ! -s "$1" ]; }
 nonzero() { [ "$1" -ne 0 ]; }
 state_is() { [ "$(cat "$MOCK_DIR/$1")" = "$2" ]; }
+logged() { grep -qx "$1" "$MOCK_DIR/log" 2> /dev/null; }
+not_logged() { ! logged "$1"; }
 
 # 1. none active
 reset
@@ -71,9 +54,9 @@ check "none: restore exit 0" eq $rc 0
 
 # 2. two active, one inactive: stop and restore
 reset
-echo active > "$MOCK_DIR/gdm.service"
-echo active > "$MOCK_DIR/weston.service"
-echo inactive > "$MOCK_DIR/sddm.service"
+echo active > "$MOCK_DIR/u.gdm"
+echo active > "$MOCK_DIR/u.weston"
+echo inactive > "$MOCK_DIR/u.sddm"
 out=$(sh "$script" detect)
 check "detect: lists gdm" has "$out" gdm.service
 check "detect: lists weston" has "$out" weston.service
@@ -81,24 +64,25 @@ check "detect: omits inactive sddm" lacks "$out" sddm.service
 out=$(sh "$script" stop "$T/sf")
 rc=$?
 check "stop: exit 0" eq $rc 0
-check "stop: gdm inactive" state_is gdm.service inactive
-check "stop: weston inactive" state_is weston.service inactive
+check "stop: gdm inactive" state_is u.gdm inactive
+check "stop: weston inactive" state_is u.weston inactive
 check "stop: state file records both" eq "$(sort "$T/sf" | tr '\n' ' ')" "gdm.service weston.service "
-check "stop: inactive unit never stopped" lacks "$(cat "$MOCK_DIR/log")" "stop sddm.service"
+check "stop: inactive unit never stopped" not_logged "stop sddm.service"
 out=$(sh "$script" restore "$T/sf")
 rc=$?
 check "restore: exit 0" eq $rc 0
 check "restore: gdm line" has "$out" "DISPLAY-GUARD restored gdm.service active"
 check "restore: weston line" has "$out" "DISPLAY-GUARD restored weston.service active"
-check "restore: gdm active again" state_is gdm.service active
+check "restore: gdm active again" state_is u.gdm active
+check "restore: weston confirmed with is-active weston" logged "is-active weston"
 check "no enable/disable/mask or other verb used" test ! -f "$MOCK_DIR/bad"
 
 # 3. a restore that never comes back
 reset
-echo active > "$MOCK_DIR/lightdm.service"
-echo active > "$MOCK_DIR/weston.service"
+echo active > "$MOCK_DIR/u.lightdm"
+echo active > "$MOCK_DIR/u.weston"
 sh "$script" stop "$T/sf" > /dev/null
-MOCK_NOSTART=lightdm.service
+MOCK_NOSTART=lightdm
 export MOCK_NOSTART
 out=$(sh "$script" --wait 2 restore "$T/sf")
 rc=$?
@@ -121,6 +105,96 @@ sh "$script" restore > /dev/null 2>&1
 check "restore without STATEFILE fails" nonzero $?
 sh "$script" --wait x detect > /dev/null 2>&1
 check "non-numeric --wait fails" nonzero $?
+
+# 5. run without --drm-master never touches a display unit
+reset
+echo active > "$MOCK_DIR/u.weston"
+sh "$script" run "$T/sf" -- sh -c 'exit 3'
+rc=$?
+check "no --drm-master: command status passed through" eq $rc 3
+check "no --drm-master: weston not stopped" state_is u.weston active
+check "no --drm-master: no stop issued" not_logged "stop weston.service"
+check "no --drm-master: no state file written" test ! -e "$T/sf"
+
+# 6. run --drm-master: weston stopped during the command, started after
+reset
+echo active > "$MOCK_DIR/u.weston"
+out=$(sh "$script" run --drm-master "$T/sf" -- sh -c 'cat "$MOCK_DIR/u.weston" > "$MOCK_DIR/during"')
+rc=$?
+check "run: exit 0" eq $rc 0
+check "run: weston was inactive while the command ran" eq "$(cat "$MOCK_DIR/during")" inactive
+check "run: weston active afterwards" state_is u.weston active
+check "run: reports restored" has "$out" "DISPLAY-GUARD restored weston.service active"
+check "run: confirmed with is-active weston" logged "is-active weston"
+
+# 7. restore after a failing wrapped command
+reset
+echo active > "$MOCK_DIR/u.weston"
+sh "$script" run --drm-master "$T/sf" -- sh -c 'exit 7' > /dev/null
+rc=$?
+check "failing command: its status is returned" eq $rc 7
+check "failing command: weston active again" state_is u.weston active
+
+# 8. restore after SIGTERM and SIGINT while the command runs
+for sg in TERM INT; do
+	reset
+	echo active > "$MOCK_DIR/u.weston"
+	set -m # job control: a background job otherwise has SIGINT ignored
+	sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
+	gp=$!
+	i=0
+	while [ ! -s "$T/sf" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	sleep 0.5
+	check "SIG$sg: weston stopped while the command runs" state_is u.weston inactive
+	kill -$sg $gp
+	wait $gp
+	rc=$?
+	set +m
+	check "SIG$sg: weston active again" state_is u.weston active
+	if [ $sg = TERM ]; then want=143; else want=130; fi
+	check "SIG$sg: exit status 128+signal" eq $rc $want
+	check "SIG$sg: restore reported" has "$(cat "$T/out")" "DISPLAY-GUARD restored weston.service active"
+done
+
+# 9. weston that does not come back fails loudly
+reset
+echo active > "$MOCK_DIR/u.weston"
+MOCK_NOSTART=weston
+export MOCK_NOSTART
+sh "$script" --wait 1 run --drm-master "$T/sf" -- true > "$T/out" 2> "$T/err"
+rc=$?
+check "no-restart: exit 70 though the command succeeded" eq $rc 70
+check "no-restart: restore-failed on stdout" has "$(cat "$T/out")" "DISPLAY-GUARD restore-failed weston.service failed"
+check "no-restart: loud message on stderr" grep -q FAILED "$T/err"
+
+# 10. a failed stop still restores, and the command does not run
+reset
+echo active > "$MOCK_DIR/u.weston"
+MOCK_FAILSTOP=1
+export MOCK_FAILSTOP
+sh "$script" run --drm-master "$T/sf" -- touch "$MOCK_DIR/ran" > /dev/null
+rc=$?
+check "stop failure: nonzero exit" nonzero $rc
+check "stop failure: command did not run" test ! -e "$MOCK_DIR/ran"
+check "stop failure: weston still active" state_is u.weston active
+check "stop failure: restore attempted" logged "start weston.service"
+
+# 11. state files outside /tmp are refused; nothing is written there
+reset
+echo active > "$MOCK_DIR/u.weston"
+for p in /var/tmp/dg-state /tmp/../var/tmp/dg-state relative-state; do
+	sh "$script" stop "$p" > /dev/null 2>&1
+	check "path $p refused by stop" nonzero $?
+	sh "$script" run --drm-master "$p" -- true > /dev/null 2>&1
+	check "path $p refused by run" nonzero $?
+done
+check "refused paths: weston never stopped" state_is u.weston active
+check "refused paths: nothing written" test ! -e /var/tmp/dg-state
+check "refused paths: no relative file" test ! -e relative-state
+
+# 12. only is-active/stop/start were used; the script has no forbidden command
+check "no other systemctl verb in any run" test ! -f "$MOCK_DIR/bad"
+check "script has no forbidden commands or hosts" test -z "$(grep -vE '^[[:space:]]*#' "$script" | grep -E 'fw_setenv|saveenv|mmcblk|apt-get|dpkg|opkg|ssh|@[a-z]')"
 
 if [ $fails -eq 0 ]; then
 	echo "display-guard tests passed"
