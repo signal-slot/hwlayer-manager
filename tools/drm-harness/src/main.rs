@@ -145,7 +145,7 @@ fn usage() -> String {
          \x20                                   allocates and draws its own buffers, passes them as\n\
          \x20                                   DMA-BUF descriptors; redraws only after the harness\n\
          \x20                                   has passed on the engine's release\n\
-         \x20 --profile <PROFILE>   driver profile: generic or imx95 [default: generic]\n\
+         \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --seconds <N>         how long to hold each picture for a camera, and the screen after the\n\
          \x20                       revocation in revoke, the commits after the switch in modeset, and\n\
          \x20                       the commits before the loss and after it in recovery\n\
@@ -300,6 +300,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 profile = match value(key)?.as_str() {
                     "generic" => DriverProfile::Generic,
                     "imx95" => DriverProfile::Imx95Dpu,
+                    "imx8mp" => DriverProfile::Imx8mpLcdifv3,
                     other => return Err(format!("--profile: unknown profile {other}")),
                 }
             }
@@ -629,6 +630,13 @@ mod tests {
             Command::Run(options, scenario, _) => (*options, scenario),
             _ => panic!("not a run: {text}"),
         }
+    }
+
+    #[test]
+    fn profile_imx8mp_parses() {
+        let (o, _) = options("--profile imx8mp two-planes");
+        assert_eq!(o.profile, DriverProfile::Imx8mpLcdifv3);
+        assert!(parse(&args("--profile nope two-planes")).is_err());
     }
 
     #[test]
