@@ -106,6 +106,16 @@ fn recovery_has_two_headers() {
     assert_eq!(headers, 2);
 }
 
+#[test]
+fn latch_timeout_log_parses_with_log_counts() {
+    good(sample!("latch-timeout.log"), 2, 2, 1, 0);
+}
+
+#[test]
+fn replaced_log_parses_with_log_counts() {
+    good(sample!("replaced.log"), 2, 1, 1, 1);
+}
+
 fn bad(log: &str, line: usize, kind: ErrorKind) {
     let (n, e) = parse_log(log).expect_err("bad log must be rejected");
     assert_eq!((n, e.kind), (line, kind));
