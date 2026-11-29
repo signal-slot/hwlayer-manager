@@ -21,7 +21,20 @@ PICTURE_DIR=out/pictures PICTURE_EXPECT_DIR=out/expect \
 | `PICTURE_EXPECT_DIR` | optional; `ROW.json` there is the camera-check EXPECT file for ROW |
 | `PICTURE_ON_PHASES` | optional; other phases (space or comma separated) that get an immediate picture |
 | `PICTURE_SHOTS` | capture runs per picture, back to back (default 2); only the last image is kept and judged. `1` takes one shot. Not a positive integer: exit 2 |
+| `PICTURE_MODESET_COMPARE` | optional, row A5 only: `changed` or `drawing`. The hook writes the EXPECT file itself with `scenario-expect.py --scenario modeset --modeset-compare VALUE --panel full` (kept as `*.expect.json` next to the picture) and judges with it instead of `A5.json`. Other rows ignore it. Any other value: exit 2 |
 | `PICTURE_WAIT` | seconds `hold-end` waits for a running capture (default 120) |
+
+### Row A5 and `--modeset-compare`
+
+`board-scenarios.sh --modeset-compare changed|drawing` sets
+`PICTURE_MODESET_COMPARE` for the hook calls of row A5 and for no other row.
+Without the option the variable is not set and `A5.json` is used as before.
+`drawing` suits a sink that scales both modes to the full screen: the
+two-planes colours must be seen. `changed` writes an EXPECT with a `compare`
+entry, which `camera-check.py` can only judge with a second picture; the hook
+takes one picture per hold and passes none, so `changed` is judged `error
+(camera-check status N)` until the compare is run by hand. The picture size is
+scenario-expect's default (1920x1080), which only moves the margins.
 
 ## Phases
 

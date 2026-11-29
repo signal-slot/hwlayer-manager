@@ -14,6 +14,9 @@
 #   PICTURE_SHOTS       capture runs per picture, back to back; only the last
 #                       image is kept and judged (default 2; a KVM can return
 #                       a stale first frame). A positive integer.
+#   PICTURE_MODESET_COMPARE  changed | drawing; row A5 only: the EXPECT file is
+#                       written by scenario-expect.py --scenario modeset
+#                       --modeset-compare VALUE (instead of A5.json)
 #   PICTURE_WAIT       seconds hold-end waits for a running capture
 #                       (default 120)
 #
@@ -45,6 +48,12 @@ case $shots in ''|*[!0-9]*|0*)
 	echo "picture-hook: PICTURE_SHOTS must be a positive integer" >&2
 	exit 2 ;;
 esac
+mc=
+if [ "$row" = A5 ]; then mc=${PICTURE_MODESET_COMPARE:-}; fi
+case $mc in ''|changed|drawing) ;; *)
+	echo "picture-hook: PICTURE_MODESET_COMPARE must be changed or drawing" >&2
+	exit 2 ;;
+esac
 mkdir -p "$dir" || exit 2
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -72,8 +81,17 @@ shoot() {
 		log "$1" "$2" - "capture failed (status $crc)"
 		return 1
 	fi
-	if [ -n "$expdir" ] && [ -f "$expdir/$1.json" ]; then
-		python3 -I "$here/camera-check.py" "$3" "$expdir/$1.json" \
+	exp=
+	if [ -n "$mc" ]; then
+		exp=${3%.png}.expect.json
+		python3 -I "$here/scenario-expect.py" --scenario modeset \
+			--modeset-compare "$mc" --panel full > "$exp" 2>/dev/null ||
+			{ log "$1" "$2" "$3" "error (scenario-expect failed)"; return 1; }
+	elif [ -n "$expdir" ] && [ -f "$expdir/$1.json" ]; then
+		exp=$expdir/$1.json
+	fi
+	if [ -n "$exp" ]; then
+		python3 -I "$here/camera-check.py" "$3" "$exp" \
 			> "${3%.png}.check.txt" 2>&1
 		jrc=$?
 		case $jrc in

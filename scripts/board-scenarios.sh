@@ -42,6 +42,9 @@
 #                   and, when the log has the harness's `trace lines= failed=`
 #                   record, lines == the file's line count and failed == 0.
 #                   A mismatch or a parse failure fails the row.
+#   --modeset-compare changed|drawing
+#                   row A5 only: the hook gets PICTURE_MODESET_COMPARE with
+#                   this value (see picture-hook-README.md); no other row
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --hook CMD      command called as `CMD ROW PHASE [LABEL]` around each
@@ -133,6 +136,7 @@ allow_drops=0
 stop_wait=10
 hook=
 trace=
+modeset_compare=
 common=
 seconds_given=
 pause=
@@ -150,6 +154,7 @@ while [ $# -gt 0 ]; do
 	--hook) shift; hook=${1:-} ;;
 	--pause) shift; pause=${1:-} ;;
 	--loss) shift; loss=${1:-} ;;
+	--modeset-compare) shift; modeset_compare=${1:-} ;;
 	--trace) trace=1 ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
@@ -170,6 +175,7 @@ done
 for r in $(echo "$rows" | tr ',' ' '); do
 	case $r in A1|A2|A3|A4|A5|A6) ;; *) echo "unknown row: $r" >&2; exit 2 ;; esac
 done
+case $modeset_compare in ''|changed|drawing) ;; *) echo "unknown modeset compare: $modeset_compare" >&2; exit 2 ;; esac
 case $loss in ''|master|disable) ;; *) echo "unknown loss: $loss" >&2; exit 2 ;; esac
 [ -n "$frames" ] || frames=$((hold * fps))
 mkdir -p "$out" || exit 2
@@ -264,7 +270,14 @@ check_trace_blocked() {
 
 # runhook ROW PHASE [LABEL]
 runhook() {
-	[ -z "$hook" ] || $hook "$1" "$2" ${3:+"$3"} || note "hook $1 $2 ${3:-} failed"
+	[ -n "$hook" ] || return 0
+	# Row A5 only: tell the hook which --modeset-compare to judge with.
+	if [ "$1" = A5 ] && [ -n "$modeset_compare" ]; then
+		PICTURE_MODESET_COMPARE=$modeset_compare $hook "$1" "$2" ${3:+"$3"} ||
+			note "hook $1 $2 ${3:-} failed"
+	else
+		$hook "$1" "$2" ${3:+"$3"} || note "hook $1 $2 ${3:-} failed"
+	fi
 }
 
 # run_held ROW LABEL START END LOG CMD...: run CMD in the background, call
@@ -399,7 +412,8 @@ row_a2() {
 # stop_run LOG SIGNAL: start a long hold, signal it, check the exit.
 stop_run() {
 	log=$1 sig=$2
-	ta=$(targ "$log")	# before the job starts, so that its log exists at once
+	ta=$(targ "$log")
+	: > "$log"	# create it before the job: the background redirect races the first count
 	# shellcheck disable=SC2086
 	"$harness" $common --source master --seconds 600 $ta two-planes > "$log" 2>&1 &
 	pid=$!
