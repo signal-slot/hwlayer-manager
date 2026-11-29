@@ -159,7 +159,7 @@ impl Lessor {
                     .emit();
                 Ok(true)
             }
-            Err(e) if e.raw_os_error() == Some(rustix::io::Errno::NOENT.raw_os_error()) => {
+            Err(e) if is_noent(&e) => {
                 Record::new("lease_ended")
                     .field("lessee", u32::from(lessee))
                     .field("why", "the lessee closed its descriptor")
@@ -179,6 +179,33 @@ impl Lessor {
     pub fn device(&self) -> &Path {
         &self.device
     }
+}
+
+/// Whether the error is `ENOENT`, which `REVOKE_LEASE` returns for a lease
+/// the kernel already destroyed.
+fn is_noent(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(rustix::io::Errno::NOENT.raw_os_error())
+}
+
+/// The requested overlays, in request order, out of those usable on the CRTC.
+fn select_overlays(
+    usable: &[plane::Handle],
+    wanted: &[u32],
+    crtc: crtc::Handle,
+) -> io::Result<Vec<plane::Handle>> {
+    let mut chosen = Vec::new();
+    for id in wanted {
+        match usable.iter().find(|p| u32::from(**p) == *id) {
+            Some(plane) => chosen.push(*plane),
+            None => {
+                return Err(other(format!(
+                    "plane {id} is not an overlay usable on CRTC {}",
+                    u32::from(crtc)
+                )))
+            }
+        }
+    }
+    Ok(chosen)
 }
 
 /// Picks the connector, its CRTC (the way `DrmBackend` pairs them), the
@@ -226,19 +253,7 @@ fn choose(card: &Card, request: &LeaseRequest) -> io::Result<Leased> {
         ))
     })?;
     if let Some(wanted) = &request.overlays {
-        let mut chosen = Vec::new();
-        for id in wanted {
-            match overlays.iter().find(|p| u32::from(**p) == *id) {
-                Some(plane) => chosen.push(*plane),
-                None => {
-                    return Err(other(format!(
-                        "plane {id} is not an overlay usable on CRTC {}",
-                        u32::from(pairing.crtc)
-                    )))
-                }
-            }
-        }
-        overlays = chosen;
+        overlays = select_overlays(&overlays, wanted, pairing.crtc)?;
     }
     Ok(Leased {
         connector: pairing.handle,
@@ -247,4 +262,84 @@ fn choose(card: &Card, request: &LeaseRequest) -> io::Result<Leased> {
         primary,
         overlays,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use drm::control::from_u32;
+
+    fn plane(n: u32) -> plane::Handle {
+        from_u32(n).unwrap()
+    }
+
+    fn crtc(n: u32) -> crtc::Handle {
+        from_u32(n).unwrap()
+    }
+
+    #[test]
+    fn plane_ids_lists_primary_first() {
+        let leased = Leased {
+            connector: from_u32(30).unwrap(),
+            connector_name: "HDMI-A-1".into(),
+            crtc: crtc(40),
+            primary: plane(7),
+            overlays: vec![plane(9), plane(8)],
+        };
+        assert_eq!(leased.plane_ids(), vec![7, 9, 8]);
+    }
+
+    #[test]
+    fn plane_ids_without_overlays_is_the_primary() {
+        let leased = Leased {
+            connector: from_u32(30).unwrap(),
+            connector_name: "DSI-1".into(),
+            crtc: crtc(40),
+            primary: plane(7),
+            overlays: vec![],
+        };
+        assert_eq!(leased.plane_ids(), vec![7]);
+    }
+
+    #[test]
+    fn select_overlays_keeps_request_order() {
+        let usable = [plane(10), plane(11), plane(12)];
+        let got = select_overlays(&usable, &[12, 10], crtc(40)).unwrap();
+        assert_eq!(got, vec![plane(12), plane(10)]);
+    }
+
+    #[test]
+    fn select_overlays_empty_request_selects_none() {
+        let usable = [plane(10)];
+        assert!(select_overlays(&usable, &[], crtc(40)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn select_overlays_rejects_unusable_plane_with_ids() {
+        let usable = [plane(10)];
+        let e = select_overlays(&usable, &[10, 99], crtc(40)).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            e.to_string(),
+            "plane 99 is not an overlay usable on CRTC 40"
+        );
+    }
+
+    #[test]
+    fn noent_is_recognised_only_for_enoent() {
+        assert!(is_noent(&io::Error::from_raw_os_error(
+            rustix::io::Errno::NOENT.raw_os_error()
+        )));
+        assert!(!is_noent(&io::Error::from_raw_os_error(
+            rustix::io::Errno::PERM.raw_os_error()
+        )));
+        assert!(!is_noent(&io::Error::other("no errno")));
+    }
+
+    #[test]
+    fn other_is_not_found() {
+        let e = other("x".into());
+        assert_eq!(e.kind(), io::ErrorKind::NotFound);
+        assert_eq!(e.to_string(), "x");
+    }
 }
