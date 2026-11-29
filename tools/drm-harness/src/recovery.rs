@@ -125,6 +125,66 @@ pub fn states_text(states: &[(BufferId, Option<BufferState>)]) -> String {
     }))
 }
 
+/// What the `errno` of a refused request says about DRM master, for
+/// [`classify`].
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// `EACCES` or `EPERM`: the descriptor is not DRM master.
+    NotMaster,
+    /// Anything else.
+    Other,
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+impl Refusal {
+    /// The class of `errno`.
+    pub fn of(errno: i32) -> Self {
+        use rustix::io::Errno;
+        if errno == Errno::ACCESS.raw_os_error() || errno == Errno::PERM.raw_os_error() {
+            Refusal::NotMaster
+        } else {
+            Refusal::Other
+        }
+    }
+}
+
+/// What a refusal after the loss means for the engine, see [`classify`].
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// The device is lost: the engine is to forget every submission and
+    /// release every buffer (its `reset()`), with `DeviceLost` and
+    /// `dropped(device_lost)` in the trace.
+    Lost,
+    /// Master may come back with the display as it was: the last latched
+    /// frame stays scanning, see [`kept`].
+    Keep,
+}
+
+/// Whether a refusal with the CRTC in the state `crtc_active` (`None`: it
+/// could not be read) loses the device.
+///
+/// Not master alone keeps the device: a compositor may hand master back
+/// with the CRTC still showing the engine's frame. Not master with the CRTC
+/// off means the other master took the display and turned it off; what
+/// was on screen is not shown any more and will not be again, so the
+/// device is lost. Any other refusal, or a CRTC state that cannot be read,
+/// keeps it.
+///
+/// Only the DRM backend can lose the device for the engine (it queues
+/// `DeviceLost`), and it does not apply this rule yet: it reports every
+/// not-master refusal as `Platform(errno)` while the CRTCs exist. Until it
+/// does, [`kept`] judges what the engine reported, and the scenario does not
+/// call this.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn classify(refusal: Refusal, crtc_active: Option<bool>) -> Verdict {
+    match (refusal, crtc_active) {
+        (Refusal::NotMaster, Some(false)) => Verdict::Lost,
+        _ => Verdict::Keep,
+    }
+}
+
 /// What the scenario found after the loss, for [`judge`].
 #[derive(Debug)]
 pub struct Findings {
@@ -269,7 +329,12 @@ pub fn result_text<E: std::fmt::Display>(result: &Result<(), E>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use composition_core::OutputId;
+    use composition_core::fixed::FixedVec;
+    use composition_core::{
+        BackendError, BackendEvent, BufferInfo, Capabilities, DisplayBackend, Engine,
+        FormatModifier, Frame, Layer, Modifier, OutputCaps, OutputId, PixelFormat, Plan, PlaneCaps,
+        PlaneId, PlaneKind, Rect, Size, Trace, TraceEvent, Zpos,
+    };
 
     const SUB: SubmissionId = SubmissionId(7);
     const OUT: OutputId = OutputId(31);
@@ -523,6 +588,291 @@ mod tests {
             ..passing()
         };
         assert!(judge(&f, 2000).is_empty());
+    }
+
+    #[test]
+    fn not_master_and_other_errnos_are_told_apart() {
+        assert_eq!(Refusal::of(13), Refusal::NotMaster); // EACCES
+        assert_eq!(Refusal::of(1), Refusal::NotMaster); // EPERM
+        for errno in [0, -1, 2, 16, 19, 22, 4096] {
+            assert_eq!(Refusal::of(errno), Refusal::Other, "errno {errno}");
+        }
+    }
+
+    #[test]
+    fn only_not_master_with_the_crtc_off_is_lost() {
+        let cases = [
+            (Refusal::NotMaster, Some(false), Verdict::Lost),
+            (Refusal::NotMaster, Some(true), Verdict::Keep),
+            (Refusal::NotMaster, None, Verdict::Keep),
+            (Refusal::Other, Some(false), Verdict::Keep),
+            (Refusal::Other, Some(true), Verdict::Keep),
+            (Refusal::Other, None, Verdict::Keep),
+        ];
+        for (refusal, active, verdict) in cases {
+            assert_eq!(classify(refusal, active), verdict, "{refusal:?} {active:?}");
+        }
+    }
+
+    /// A one-output, two-plane display for the engine, which refuses every
+    /// request while not master and then applies [`classify`] as the DRM
+    /// backend is to: `Lost` queues `DeviceLost` and fails with it, `Keep`
+    /// fails with `Platform(errno)`. A commit latches at the next poll
+    /// unless `hold` is set.
+    struct Display {
+        caps: Capabilities,
+        master: bool,
+        hold: bool,
+        crtc_active: bool,
+        pending: Option<SubmissionId>,
+        events: std::collections::VecDeque<BackendEvent>,
+    }
+
+    const EACCES: i32 = 13;
+
+    impl Display {
+        fn new() -> Self {
+            let mut caps = Capabilities::default();
+            caps.outputs
+                .push(OutputCaps {
+                    id: OUT,
+                    size: SIZE,
+                    refresh_mhz: 60_000,
+                })
+                .unwrap();
+            for (id, kind, zpos) in [(1, PlaneKind::Primary, 0), (2, PlaneKind::Overlay, 1)] {
+                let mut formats = FixedVec::new();
+                formats
+                    .push(FormatModifier::linear(PixelFormat::XRGB8888))
+                    .unwrap();
+                caps.planes
+                    .push(PlaneCaps {
+                        id: PlaneId(id),
+                        kind,
+                        outputs: 1,
+                        formats,
+                        zpos: Zpos::Fixed(zpos),
+                        ..PlaneCaps::default()
+                    })
+                    .unwrap();
+            }
+            caps.replace_pending = true;
+            Display {
+                caps,
+                master: true,
+                hold: false,
+                crtc_active: true,
+                pending: None,
+                events: Default::default(),
+            }
+        }
+
+        fn refused(&mut self) -> Result<(), BackendError> {
+            if self.master {
+                return Ok(());
+            }
+            match classify(Refusal::of(EACCES), Some(self.crtc_active)) {
+                Verdict::Lost => {
+                    self.pending = None;
+                    self.events.push_back(BackendEvent::DeviceLost);
+                    Err(BackendError::DeviceLost)
+                }
+                Verdict::Keep => Err(BackendError::Platform(EACCES)),
+            }
+        }
+    }
+
+    impl DisplayBackend for Display {
+        fn capabilities(&mut self, caps: &mut Capabilities) {
+            *caps = self.caps;
+        }
+
+        fn check(&mut self, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> {
+            self.refused()
+        }
+
+        fn commit(
+            &mut self,
+            submission: SubmissionId,
+            _: &Frame<'_>,
+            _: &Plan,
+        ) -> Result<(), BackendError> {
+            self.refused()?;
+            self.pending = Some(submission);
+            Ok(())
+        }
+
+        fn poll_event(&mut self) -> Option<BackendEvent> {
+            self.events.pop_front().or_else(|| {
+                if self.hold {
+                    return None;
+                }
+                let submission = self.pending.take()?;
+                Some(BackendEvent::Latched {
+                    output: OUT,
+                    submission,
+                })
+            })
+        }
+    }
+
+    /// The trace entries that matter here, as text.
+    #[derive(Default)]
+    struct Entries(Vec<String>);
+
+    impl Trace for Entries {
+        fn record(&mut self, _: u64, event: TraceEvent<'_>) {
+            match event {
+                TraceEvent::Released { buffer, .. } => {
+                    self.0.push(format!("released {}", buffer.0))
+                }
+                TraceEvent::Dropped {
+                    submission, reason, ..
+                } => self.0.push(format!("dropped {} {reason:?}", submission.0)),
+                TraceEvent::DeviceLost => self.0.push("device_lost".into()),
+                _ => {}
+            }
+        }
+    }
+
+    const SIZE: Size = Size::new(64, 48);
+    const BUFFERS: [BufferId; 4] = [BufferId(1), BufferId(2), BufferId(3), BufferId(4)];
+
+    /// An engine with frame 1, 2 latched (scanning) and frame 3, 4
+    /// committed but not latched (submitted): the display holds every
+    /// buffer.
+    fn showing() -> Engine<Display, Entries> {
+        let mut engine = Engine::new(Display::new()).with_trace(Entries::default());
+        let info = BufferInfo {
+            size: SIZE,
+            format: PixelFormat::XRGB8888,
+            modifier: Modifier::LINEAR,
+        };
+        for buffer in BUFFERS {
+            engine.register_buffer(buffer, info).unwrap();
+            engine.begin_write(buffer).unwrap();
+            engine.finish_write(buffer).unwrap();
+        }
+        engine
+            .present(&frame(&two(BUFFERS[0], BUFFERS[1])))
+            .unwrap();
+        while engine.poll_event().unwrap().is_some() {}
+        engine.backend_mut().hold = true;
+        engine
+            .present(&frame(&two(BUFFERS[2], BUFFERS[3])))
+            .unwrap();
+        assert_eq!(busy(&states(&engine)), BUFFERS.to_vec());
+        engine
+    }
+
+    fn two(bottom: BufferId, top: BufferId) -> [Layer; 2] {
+        let whole = Rect::new(0, 0, SIZE.width, SIZE.height);
+        let half = Size::new(SIZE.width / 2, SIZE.height / 2);
+        [
+            Layer::new(bottom, whole, whole, 0),
+            Layer::new(
+                top,
+                Rect::new(0, 0, half.width, half.height),
+                Rect::new(16, 12, half.width, half.height),
+                1,
+            ),
+        ]
+    }
+
+    fn frame(layers: &[Layer]) -> Frame<'_> {
+        Frame {
+            output: OUT,
+            layers,
+        }
+    }
+
+    fn states<T: Trace>(engine: &Engine<Display, T>) -> Vec<(BufferId, Option<BufferState>)> {
+        BUFFERS
+            .iter()
+            .map(|b| (*b, engine.buffer_state(*b)))
+            .collect()
+    }
+
+    /// Offers a frame after the loss, as `loss_attempt` does, and returns
+    /// the report and the display events that came with it.
+    fn offer(engine: &mut Engine<Display, Entries>) -> (Report, Vec<DisplayEvent>) {
+        let layers = two(BUFFERS[0], BUFFERS[1]);
+        let committed = match engine.validate(&frame(&layers)) {
+            Err(e) => Err(format!("validate: {e:?}")),
+            Ok(plan) => engine
+                .commit(&frame(&layers), &plan)
+                .map(|_| ())
+                .map_err(|e| format!("commit: {e:?}")),
+        };
+        let mut events = Vec::new();
+        while let Some(event) = engine.poll_event().unwrap() {
+            events.push(event);
+        }
+        let report = match committed {
+            Err(e) => report_of(SUB, &events).unwrap_or(Report::Error(e)),
+            Ok(()) => Report::Latched,
+        };
+        (report, events)
+    }
+
+    #[test]
+    fn not_master_with_the_crtc_off_releases_every_buffer() {
+        let mut engine = showing();
+        engine.trace_mut().0.clear();
+        let display = engine.backend_mut();
+        display.master = false;
+        display.crtc_active = false;
+        let (report, events) = offer(&mut engine);
+        assert_eq!(report, Report::Event("DeviceLost"));
+        assert!(events.contains(&DisplayEvent::DeviceLost), "{events:?}");
+        for buffer in BUFFERS {
+            assert!(
+                events.contains(&DisplayEvent::Released { buffer }),
+                "{buffer:?} not released: {events:?}"
+            );
+        }
+        let states = states(&engine);
+        assert_eq!(busy(&states), Vec::<BufferId>::new(), "{states:?}");
+        // The unlatched frame is dropped for the loss, every buffer is
+        // released, then the loss itself.
+        let entries = &engine.trace().0;
+        assert_eq!(
+            entries.first().map(String::as_str),
+            Some("dropped 2 DeviceLost")
+        );
+        assert_eq!(entries.last().map(String::as_str), Some("device_lost"));
+        for buffer in BUFFERS {
+            assert!(
+                entries.contains(&format!("released {}", buffer.0)),
+                "{entries:?}"
+            );
+        }
+        // As the scenario judges it: DeviceLost and nothing busy passes.
+        let f = Findings {
+            first: report,
+            second: None,
+            busy: busy(&states),
+            shown: BUFFERS[..2].to_vec(),
+            ..passing()
+        };
+        assert_eq!(kept(&f), Vec::<BufferId>::new());
+        assert_eq!(judge(&f, 2000), Vec::<String>::new());
+    }
+
+    #[test]
+    fn not_master_with_the_crtc_on_keeps_the_display() {
+        let mut engine = showing();
+        engine.trace_mut().0.clear();
+        engine.backend_mut().master = false;
+        let (report, events) = offer(&mut engine);
+        assert_eq!(
+            report,
+            Report::Error("validate: Backend(Platform(13))".into())
+        );
+        assert!(events.is_empty(), "{events:?}");
+        assert_eq!(busy(&states(&engine)), BUFFERS.to_vec());
+        assert!(engine.trace().0.is_empty(), "{:?}", engine.trace().0);
+        assert!(!engine.backend().events.contains(&BackendEvent::DeviceLost));
     }
 
     #[test]
