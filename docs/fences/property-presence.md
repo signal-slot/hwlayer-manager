@@ -35,6 +35,8 @@ that lists planes or CRTCs has no row. Run it as
 | i.MX95 (imx95-dpu) | Verdin iMX95, kernel 6.6.157-7.8.0, card0 | `docs/imx95-probe-2026-11-28.txt` | 2026-11-28 | 7/7: 31 42 51 59 67 75 83 | 2/2: 39 50 | observed 2026-11-28 (recorded probe) |
 | i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `docs/observed/imx8mp-x2-2026-11-28/probe-card1.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
 | i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `docs/observed/imx8mp-x2-2026-11-28/props-card1.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
+| i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `crates/composition-drm/tests/data/imx8mp-x2/probe-raw-2026-11-28.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
+| i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `crates/composition-drm/tests/data/imx8mp-x2/props-2026-11-28.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
 
 ## Recorded files that list no plane or CRTC properties
 
