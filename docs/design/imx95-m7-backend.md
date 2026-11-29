@@ -21,7 +21,10 @@ Tags, as in [../platform-capabilities.md](../platform-capabilities.md):
   `hal_nxp` commit `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (`dpu_1/fsl_dpu.{h,c}`);
   NXP `linux-imx` tag `lf-6.6.52-2.2.2` (commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`,
   `drivers/gpu/drm/imx/dpu95/`); NXP `imx-sm` tag `rel_imx_sm_2025q3` (commit
-  `af1e37026c6b`, `configs/mx95evk.cfg`). Row text quotes the repository doc,
+  `af1e37026c6b`, `configs/mx95evk.cfg`); Toradex `imx-sm-toradex`
+  (<https://git.toradex.com/imx-sm-toradex.git>, recipe `SRCREV` commit
+  `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`;
+  pin per [../imx95-source-pins.md](../imx95-source-pins.md)). Row text quotes the repository doc,
   not the upstream file; I did not reread upstream.
   "Repository" means this repository's files as written (the engine header,
   `backends/twoplane/src/imx95.rs`).
@@ -274,8 +277,10 @@ from board results, not from this note.
 
 ### 6.4 Sequence
 
-1. Settle ownership (read the Toradex SM configuration). Nothing after this
-   runs on the board before it.
+1. Ownership: the Q1 answer in §7 (read from source, shipped SM: Linux owns
+   the display, the M7 owns none) is the input. Still to confirm on the board
+   is that the board runs this SM build (inferred) and the denial itself, per
+   §7; nothing after this runs on the board before that.
 2. Driver extension: latch events through `register_event_cb`, enabled
    interrupts taken from the DT, interrupt base fixed.
 3. Driver extension: a non-blocking, bounded present that takes plane address,
@@ -290,7 +295,8 @@ from board results, not from this note.
 
 ## 7. Open questions for a board session
 
-None is answered here; each needs the board or a source not yet read.
+Q1 and Q2 are answered below, for the shipped SM and read from source; Q3 to
+Q12 stay open, and each needs the board or a source not yet read.
 
 - **Q1.** *(Answered for the shipped SM, read from source.)* Who owns the DPU,
   display power domain, clocks, IRQSTEER and scanout memory under the Toradex
