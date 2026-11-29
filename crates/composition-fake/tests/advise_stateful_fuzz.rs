@@ -8,7 +8,10 @@
 //! legality checker for one `Advice`. The only advice test here runs the
 //! stateless `composition_core::advise::advise` on every step of a few
 //! hundred sequences and asserts no panic, an `Ok` result (or a listed
-//! budget error) and legality. No stateful assertion is made.
+//! budget error) and legality. The stateful tests at the end compare
+//! `advise_with_memory` with it (zero equivalence, epoch change), check
+//! legality, determinism and a constant `size_of` under random hold and
+//! time to live with random outcome reports, and the key-count error.
 //!
 //! Sources: the splitmix64 `Rng`, `Buffers`, the check and the reduced-frame
 //! legality check are copied in shape from `advise_fuzz.rs`; the topologies
@@ -20,9 +23,11 @@
 //! `COMPOSITION_STATEFUL_FUZZ_SEQUENCES` and `COMPOSITION_STATEFUL_FUZZ_SEED`
 //! change the number of sequences (default 300) and the seed.
 #![forbid(unsafe_code)]
-// The helpers below are the interface for the later stateful item.
-#![allow(dead_code)]
 
+use composition_core::advise_stateful::{
+    advise_with_memory, report_outcome, reset, AdviseMemory, Outcome, StatefulAdvice,
+    StatefulError, StatefulOptions, MAX_REFUSALS,
+};
 use composition_core::fixed::FixedVec;
 use composition_core::planner::plan_with;
 use composition_core::{
@@ -743,4 +748,327 @@ fn stateless_advise_over_frame_sequences_is_legal() {
     eprintln!(
         "stateful fuzz (stateless baseline): {sequences} sequences, {total} steps, {ok} ok ({direct} direct, {composed} composed), {budget_errors} budget errors, {failed_outcomes} CommitFailed outcomes (host count, not a hardware result)"
     );
+}
+
+// ------------------------------------------------------- stateful tests
+
+/// Sequences for the stateful tests; modest, as each step runs the advisor
+/// once or twice.
+fn stateful_sequences() -> u32 {
+    env_or("COMPOSITION_STATEFUL_FUZZ_SEQUENCES", DEFAULT_SEQUENCES) / 2
+}
+
+fn stateful_seed() -> u64 {
+    env_or("COMPOSITION_STATEFUL_FUZZ_SEED", DEFAULT_SEED)
+}
+
+fn outcome_of(o: StepOutcome) -> Outcome {
+    match o {
+        StepOutcome::Committed => Outcome::Committed,
+        StepOutcome::CommitFailed => Outcome::CommitFailed,
+    }
+}
+
+/// Options of a stateful call for a step.
+fn stateful_options<'a>(
+    seq: &Sequence,
+    keys: &'a [u64],
+    hold_frames: u16,
+    refusal_ttl_frames: u16,
+) -> StatefulOptions<'a> {
+    StatefulOptions {
+        advise: options(seq),
+        layer_keys: keys,
+        hold_frames,
+        refusal_ttl_frames,
+    }
+}
+
+/// One stateful call for a step; also returns the number of check calls.
+fn run_stateful(
+    seq: &Sequence,
+    step: &Step,
+    check: &Check,
+    memory: &mut AdviseMemory,
+    hold_frames: u16,
+    refusal_ttl_frames: u16,
+    epoch: u32,
+) -> (Result<StatefulAdvice, StatefulError>, u32) {
+    let layers = step.frame_layers();
+    let keys = step.keys();
+    let frame = Frame {
+        output: seq.output,
+        layers: &layers,
+    };
+    let opts = stateful_options(seq, &keys, hold_frames, refusal_ttl_frames);
+    let mut calls = 0;
+    let result = advise_with_memory(
+        memory,
+        &frame,
+        &seq.caps,
+        &Buffers(buffer_table()),
+        &opts,
+        epoch,
+        |plan, _| {
+            calls += 1;
+            check.verdict(plan)
+        },
+    );
+    (result, calls)
+}
+
+fn gen_check(rng: &mut Rng) -> Check {
+    Check {
+        seed: rng.next_u64(),
+        refuse: [0, 0, 1, 2][rng.below(4) as usize],
+    }
+}
+
+/// Compares a stateless and a stateful result of the same step.
+fn assert_same(
+    want: &Result<Advice, AdviceError>,
+    got: &Result<StatefulAdvice, StatefulError>,
+    ctx: &str,
+) -> bool {
+    match (want, got) {
+        (Ok(w), Ok(g)) => {
+            assert_eq!(w, g.advice(), "advice differs, {ctx}");
+            true
+        }
+        (Err(w), Err(StatefulError::Advise(g))) => {
+            assert_eq!(w, g, "error differs, {ctx}");
+            false
+        }
+        _ => panic!("result kinds differ: {want:?} vs {got:?}, {ctx}"),
+    }
+}
+
+/// §6 test 2: with `hold_frames` 0 and `refusal_ttl_frames` 0 the advice
+/// equals the stateless one on every step, `candidates()` and
+/// `backend_checks()` included, also with outcomes reported.
+#[test]
+fn zero_options_equal_stateless_advice() {
+    let seed = stateful_seed();
+    let mut rng = Rng(seed);
+    let mut compared = 0u32;
+    for index in 0..stateful_sequences() {
+        let seq = gen_sequence(&mut rng);
+        let check = gen_check(&mut rng);
+        let mut memory = AdviseMemory::new();
+        for (n, step) in seq.steps.iter().enumerate() {
+            let ctx = format!(
+                "seed {seed:#x}, sequence {index}, step {n}, {}",
+                seq.topology
+            );
+            let (want, want_calls) = run_stateless(&seq, step, &check);
+            let (got, got_calls) = run_stateful(&seq, step, &check, &mut memory, 0, 0, 1);
+            compared += assert_same(&want, &got, &ctx) as u32;
+            assert_eq!(want_calls, got_calls, "check calls differ, {ctx}");
+            if got.is_ok() {
+                report_outcome(&mut memory, seq.output, outcome_of(step.outcome), 0)
+                    .expect("advice is in the memory");
+            }
+        }
+    }
+    eprintln!("stateful fuzz: {compared} advices equal the stateless ones (host count)");
+    assert!(compared > 100);
+}
+
+/// Counts of one `stateful_run`, plus the log of every result.
+struct RunSummary {
+    log: Vec<String>,
+    size: usize,
+    held: u32,
+    skipped: u32,
+}
+
+/// Runs random hold and time to live with random reports. With `strict`,
+/// every advice is checked for legality.
+fn stateful_run(seed: u64, sequences: u32, strict: bool) -> RunSummary {
+    let mut rng = Rng(seed);
+    let mut run = RunSummary {
+        log: Vec::new(),
+        size: std::mem::size_of::<AdviseMemory>(),
+        held: 0,
+        skipped: 0,
+    };
+    for index in 0..sequences {
+        let seq = gen_sequence(&mut rng);
+        let check = gen_check(&mut rng);
+        let hold = rng.below(6) as u16;
+        let ttl = rng.below(6) as u16;
+        let mut memory = AdviseMemory::new();
+        for (n, step) in seq.steps.iter().enumerate() {
+            let ctx = format!(
+                "seed {seed:#x}, sequence {index}, step {n}, {}",
+                seq.topology
+            );
+            let (result, calls) = run_stateful(&seq, step, &check, &mut memory, hold, ttl, 7);
+            assert_eq!(std::mem::size_of_val(&memory), run.size);
+            match result {
+                Ok(adv) => {
+                    run.held += adv.held() as u32;
+                    run.skipped += (adv.from_memory_skips() > 0) as u32;
+                    if strict {
+                        if let Err(why) = legality(&seq, step, &check, adv.advice()) {
+                            panic!(
+                                "illegal stateful advice: {why}\n{ctx}\nhold {hold}, ttl {ttl}\n{step:#?}\n{adv:#?}"
+                            );
+                        }
+                    }
+                    run.log.push(format!("{adv:?} {calls}"));
+                    // Random reports: the generated outcome, and sometimes an
+                    // extra failure.
+                    report_outcome(&mut memory, seq.output, outcome_of(step.outcome), ttl)
+                        .expect("advice present");
+                    if rng.chance(1, 8) {
+                        report_outcome(&mut memory, seq.output, Outcome::CommitFailed, ttl)
+                            .expect("advice present");
+                    }
+                }
+                Err(e) => {
+                    // Budget or capability limits; every frame is valid input.
+                    assert!(
+                        matches!(
+                            e,
+                            StatefulError::Advise(
+                                AdviceError::LimitExceeded | AdviceError::NoComposePlane { .. }
+                            )
+                        ),
+                        "unexpected {e:?}, {ctx}"
+                    );
+                    run.log.push(format!("{e:?} {calls}"));
+                    // The memory may or may not hold an advice; the report
+                    // must not panic either way.
+                    let _ = report_outcome(&mut memory, seq.output, Outcome::CommitFailed, ttl);
+                }
+            }
+            if rng.chance(1, 40) {
+                reset(&mut memory);
+                assert_eq!(memory, AdviseMemory::new());
+            }
+            assert!(memory.refusal_count() <= MAX_REFUSALS);
+        }
+    }
+    run
+}
+
+/// §6 test 11 and the legality rule: random hold and time to live with
+/// random reports give legal advice, no panic, a constant `size_of` and the
+/// same advice sequence for the same seed.
+#[test]
+fn random_hold_and_ttl_are_legal_and_deterministic() {
+    let seed = stateful_seed();
+    let n = stateful_sequences();
+    let a = stateful_run(seed, n, true);
+    let b = stateful_run(seed, n, false);
+    assert_eq!(a.size, b.size);
+    assert_eq!(a.log, b.log, "same seed, different advice sequence");
+    eprintln!(
+        "stateful fuzz: {} calls, size_of AdviseMemory {}, {} held, {} with memory skips (host count, not a hardware result)",
+        a.log.len(),
+        a.size,
+        a.held,
+        a.skipped
+    );
+    if n >= DEFAULT_SEQUENCES / 2 {
+        assert!(a.held > 0, "hold never exercised");
+        assert!(a.skipped > 0, "refusal skip never exercised");
+    }
+}
+
+/// A key count that is neither 0 nor the layer count is an error and the
+/// memory stays as it was, an epoch change in the same call included.
+#[test]
+fn key_count_mismatch_errors_and_keeps_memory() {
+    let mut rng = Rng(stateful_seed() ^ 0x1);
+    for index in 0..stateful_sequences().min(100) {
+        let seq = gen_sequence(&mut rng);
+        let check = gen_check(&mut rng);
+        let (hold, ttl) = (rng.below(4) as u16, 1 + rng.below(4) as u16);
+        let mut memory = AdviseMemory::new();
+        for (n, step) in seq.steps.iter().take(8).enumerate() {
+            let _ = run_stateful(&seq, step, &check, &mut memory, hold, ttl, 3);
+            let _ = report_outcome(&mut memory, seq.output, outcome_of(step.outcome), ttl);
+            let before = memory;
+            let layers = step.frame_layers();
+            let count = layers.len();
+            let mut keys = step.keys();
+            keys.push(0xdead);
+            // One key too many, and (when it is not empty) one too few.
+            let mut wrong: Vec<&[u64]> = vec![&keys];
+            if count > 1 {
+                wrong.push(&keys[1..count]);
+            }
+            for bad in wrong {
+                for epoch in [3, 99] {
+                    let frame = Frame {
+                        output: seq.output,
+                        layers: &layers,
+                    };
+                    let opts = stateful_options(&seq, bad, hold, ttl);
+                    let mut calls = 0;
+                    let r = advise_with_memory(
+                        &mut memory,
+                        &frame,
+                        &seq.caps,
+                        &Buffers(buffer_table()),
+                        &opts,
+                        epoch,
+                        |_, _| {
+                            calls += 1;
+                            Verdict::Accept
+                        },
+                    );
+                    assert_eq!(
+                        r.err(),
+                        Some(StatefulError::KeyCount {
+                            expected: count,
+                            got: bad.len()
+                        }),
+                        "sequence {index}, step {n}"
+                    );
+                    assert_eq!(calls, 0, "check called on a key-count error");
+                    assert_eq!(memory, before, "memory changed, sequence {index}, step {n}");
+                }
+            }
+        }
+    }
+}
+
+/// An epoch change makes the next call equal the stateless advice, even
+/// with hold and refusals in the memory.
+#[test]
+fn epoch_change_gives_stateless_advice() {
+    let seed = stateful_seed() ^ 0x2;
+    let mut rng = Rng(seed);
+    let mut changes = 0u32;
+    for index in 0..stateful_sequences() {
+        let seq = gen_sequence(&mut rng);
+        let check = gen_check(&mut rng);
+        let hold = 1 + rng.below(5) as u16;
+        let ttl = 1 + rng.below(5) as u16;
+        let mut memory = AdviseMemory::new();
+        let mut epoch = 1u32;
+        for (n, step) in seq.steps.iter().enumerate() {
+            if n > 0 && rng.chance(1, 4) {
+                epoch += 1;
+                changes += 1;
+                let (want, want_calls) = run_stateless(&seq, step, &check);
+                let (got, got_calls) =
+                    run_stateful(&seq, step, &check, &mut memory, hold, ttl, epoch);
+                let ctx = format!(
+                    "seed {seed:#x}, sequence {index}, step {n}, {}",
+                    seq.topology
+                );
+                assert_same(&want, &got, &ctx);
+                assert_eq!(want_calls, got_calls, "{ctx}");
+                assert_eq!(memory.tick(), 1, "tick restarts after the clear, {ctx}");
+            } else {
+                let _ = run_stateful(&seq, step, &check, &mut memory, hold, ttl, epoch);
+            }
+            let _ = report_outcome(&mut memory, seq.output, outcome_of(step.outcome), ttl);
+        }
+    }
+    assert!(changes > 100, "too few epoch changes: {changes}");
 }
