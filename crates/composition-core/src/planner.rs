@@ -585,8 +585,11 @@ fn axis_within(source: u32, destination: u32, max_upscale: u32, max_downscale: u
     let destination = destination as u64;
     if destination > source {
         destination << 16 <= source * max_upscale as u64
-    } else {
+    } else if source > destination {
         source << 16 <= destination * max_downscale as u64
+    } else {
+        // An unscaled (1:1) axis is not scaled, so neither limit applies.
+        true
     }
 }
 
