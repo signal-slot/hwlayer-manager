@@ -1,6 +1,7 @@
 # STM32MP257F-DK: SoW §5.4 requirements mapped to the merged evidence
 
-Written 2026-11-29 from the integration tip only. This file records no new
+Written 2026-11-29 from the integration tip only; refreshed 2026-11-30 (see
+"Evidence merged since the first version"). This file records no new
 observation: every date below is the date of the cited document, which this
 file only points at. Nothing was run on a board for it.
 
@@ -15,6 +16,9 @@ SoW §10 is a different section and is not covered here.
 - **read from source**: stated by ST's kernel tree, as read in the cited
   document.
 - **inferred**: concluded, neither seen nor stated.
+- **host test, not measured**: a test on the fake backend, the core or the
+  profile. It shows what the software does with a model typed in from the
+  observed topology. It is never hardware evidence.
 - Status: **covered** = documented with observed or read-from-source evidence
   and nothing material open; **partial** = some documented, the rest open or
   only inferred; **open** = no evidence on the tip.
@@ -64,5 +68,61 @@ are host tests on a model or on the profile; none is a hardware result.
   layer ownership on the DK have no merged note.
 - A6 display recovery: FAIL on the board in the recorded run (R4).
 
-The SoW §10 mapping lives in a separate file that is not yet on the tip, so it
-is not linked from here.
+## Evidence merged since the first version (2026-11-30)
+
+Each row names the requirement it adds to and gives the tag the cited file
+gives. No row changes a status above by itself; a row only says what is now
+documented. Nothing was run on a board for this refresh.
+
+### Source notes
+
+| Req. | Note | What it adds | Tag |
+|---|---|---|---|
+| R3, R1 | [`stm32mp257-ltdc-rif-source.md`](stm32mp257-ltdc-rif-source.md) | RIF ids of the four LTDC resources (common 80, layers 119 and 120, rotator 121); on the DK every LTDC resource is non-secure and unprivileged in OP-TEE's RIF file, so Linux owns all three layers; OP-TEE has a secure-layer LTDC driver that is disabled on the DK; two `no-map` reserved regions exist for the secure layer and rotation. Closes the "RIF ownership on the DK has no merged note" point of R3 | read from source (OP-TEE, TF-A, ST Linux pins named in the note; 2026-11-30); the meaning of the RIF fields and the secure-layer design are inferred; the node ids and three planes are observed 2026-11-28 | 
+| R1 | [`stm32mp257-dk-dt-display-source.md`](stm32mp257-dk-dt-display-source.md) | Display nodes (LTDC, DSI, ADV7535, LVDS) in the DK device tree at the ST 6.18 and 6.6 pins; mainline v6.18 has the DK file without the display graph | read from source 2026-11-30 (a blobless fetch of the commits); board kernel is 6.6.129, so the 6.18 reading is inferred for the board |
+| R1, R5 | [`stm32mp257-dsi-host-source.md`](stm32mp257-dsi-host-source.md) (with [`stm32mp257-dsi-modeset-source.md`](stm32mp257-dsi-modeset-source.md)) | DSI host enable path, lanes, PLL and `mode_valid` limits, hand-off to the ADV7535 | read from source 2026-11-29; the host note carries its line numbers from the modeset note and re-read none, `adv7511_drv.c` and `drm_bridge.c` not read there |
+| R2c | [`stm32mp257-ltdc-scale-check-source.md`](stm32mp257-ltdc-scale-check-source.md) | Scale bounds in `ltdc_plane_atomic_check` are open-coded comparisons; mainline v6.18 `ltdc.c` was fetched and read, the ST rows are citations of earlier notes | read from source (fetched, mainline) and read from source (cited, ST tree) |
+| R2c | [`stm32mp257-rm0457-ltdc-scaling.md`](stm32mp257-rm0457-ltdc-scaling.md) | **Not read.** RM0457 was not opened (two guessed ST URLs returned HTTP 404). The per-layer `SCA` bit and scale limits stay open | not-read record 2026-11-29; the open rows are inferred. This does not close the "public reference manual not read" point |
+| R4 | [`stm32mp257-ltdc-async-source.md`](stm32mp257-ltdc-async-source.md) | No `atomic_async_check` or `atomic_async_update`, no driver `commit_tail`: the engine must not depend on async page flips | read from source 2026-11-29 (mainline v6.18); DRM core behaviour is inferred |
+| R4, R5 | [`stm32mp257-ltdc-fence-source.md`](stm32mp257-ltdc-fence-source.md), [`stm32mp257-ltdc-vblank-source.md`](stm32mp257-ltdc-vblank-source.md), [`stm32mp257-ltdc-flip-event-timing-source.md`](stm32mp257-ltdc-flip-event-timing-source.md), [`stm32mp257-ltdc-underrun-source.md`](stm32mp257-ltdc-underrun-source.md) | Explicit and implicit fences, flip-event and shadow-register reload, underrun and transfer-error path | read from source 2026-11-29; no timing measured |
+| R4, R5 | [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md), [`stm32mp257-ltdc-debugfs-source.md`](stm32mp257-ltdc-debugfs-source.md) | The CRC readout as a picture-free pixel check, and the debugfs files the driver exposes (the driver registers none of its own; only the DRM-core CRC files exist, and they may be missing if a layer is RIF-secured). A CRC-based check could replace the picture path for R7 only if run; none was run for it | read from source (2026-11-28, 2026-11-29); the probe of the files on the board is [`observed/stm32mp257-crc-probe-2026-11-28.md`](observed/stm32mp257-crc-probe-2026-11-28.md), observed 2026-11-28 |
+| R5 | [`stm32mp257-ltdc-writeback-source.md`](stm32mp257-ltdc-writeback-source.md) | The ST driver directory has no writeback connector, so there is no in-kernel frame readback besides CRC; session C pictures need the KVM or the CRC route | read from source 2026-11-29 (`ltdc.c` and `drv.c` at the ST 6.6 pin; mainline partly summarised) |
+| R1 | [`stm32mp257-wp5-07-precheck.md`](stm32mp257-wp5-07-precheck.md) | Q8 shows one connector, one encoder and one CRTC, so WP5-07 (a lease next to Weston) is **blocked by hardware and driver** on the DK as it stands; no-go for a board run | observed 2026-11-28 (Q8, quoted); read from source (one CRTC for the SoC, v6.18 pin, board kernel 6.6.129 so inferred for the board); the recommendation is inferred; repository read only |
+
+### Host tests
+
+All rows below are **host test, not measured**. A passing test shows what the
+profile or the engine does with the modelled topology; it says nothing about
+the hardware.
+
+| Req. | Test | What it pins |
+|---|---|---|
+| R2a, R2f | `crates/composition-drm/tests/stm32_ltdc_zpos_claims.rs` | zpos range and mutability claims of `Stm32Ltdc` |
+| R2d, R2f | `crates/composition-drm/tests/stm32_ltdc_blend_claims.rs` | blend and plane-alpha claims of `Stm32Ltdc` against the blend source note |
+| R2b, R2f | `crates/composition-drm/tests/stm32_ltdc_format_claims.rs` | per-plane format claims |
+| R2c, R2f | `crates/composition-drm/tests/stm32_ltdc_plane_select.rs` | plane selection for NV12, plane-34 scaling and alpha layers |
+| R2e, R2f | `crates/composition-drm/tests/stm32_ltdc_rotation_profile.rs` | plane 34 rotation handling (see [`stm32mp257-plane34-rotation-defect.md`](stm32mp257-plane34-rotation-defect.md)) |
+| R2e | `crates/composition-fake/tests/stm32mp257_transform_combos.rs` | combined transforms on planes 34, 42, 49 |
+| R2b | `crates/composition-ffi/tests/stm32mp257_nv12.rs` | an NV12 layer through the C API on the modelled topology |
+| R2d | `crates/composition-ffi/tests/stm32mp257_plane_alpha.rs` | layer opacity through the C API |
+| R2d | `crates/composition-core/tests/stm32mp257_core_alpha.rs` | alpha and opaque layers on a three-plane core model (core only, no DRM) |
+| R1 | `crates/composition-fake/tests/stm32mp257_two_output.rs`, `crates/composition-ffi/tests/stm32mp257_two_output.rs` | a hypothetical second output; it does not show the board can do it (see the WP5-07 row above) |
+
+Notes on these tests: the existing test files named in the R2 and R4 rows
+(`stm32_ltdc_profile.rs`, `stm32mp257_formats.rs`, `stm32mp257_scenarios.rs`)
+are host tests in the same sense. The index
+[`stm32mp257-README.md`](stm32mp257-README.md) lists the other model tests.
+
+## Status after the refresh
+
+- R3: the RIF ownership point is now covered by a source note (the Linux layer
+  ownership on the DK is read from source and inferred; observed only as far
+  as three planes exist). The other open points of R3 stay open.
+- R2c: the plane-34 scale check is read from source; RM0457 is still not read.
+- R1: WP5-07 is blocked by hardware and driver; the second output is not run.
+- R7 and the picture items are unchanged by this refresh.
+
+**None of this counts toward M1, M2 or M3.** It is portability evidence, and
+no host test in it is a hardware result.
+
+The SoW §10 mapping is in [`stm32mp257-sow10-evidence.md`](stm32mp257-sow10-evidence.md).
