@@ -25,6 +25,8 @@ cited document, which this file only points at.
   picture. The planner then follows what KMS reports.
 - Tests are in `crates/composition-drm/tests/profile.rs` (`ltdc_*`), except
   those marked `src`, which are in `crates/composition-drm/src/profile.rs`.
+  The claims are also pinned in the `stm32_ltdc_*` test files; the section
+  "Pinning tests and source notes per claim" below maps each claim to them.
 - Last column: **Q1** pixel colours (twoplane, both `--swap-z` phases,
   `--plane-alpha 32768`); **Q6** transforms on planes 34, 42, 49; **NV12**
   colours on plane 42; **P34** plane-34 scaling. These session C pictures are
@@ -70,6 +72,49 @@ BOARD = [`stm32mp257-ltdc-board.md`](stm32mp257-ltdc-board.md).
 | 22 | Scaling quality and underrun limits at large factors: not measured | `fifo_underrun_warning` rises with a scaled layer and only then; `fifo_underrun_error` and `transfer_error` stayed 0 under load (S Q3, Q7) | observed 2026-11-27 | no test | P34 for quality; not for the counters |
 | 23 | Selection by driver name (`stm`) is not done | Design choice | inferred | no test | no |
 | 24 | Outputs: no claim | One connector `HDMI-A-1`, one encoder, one CRTC; the LVDS route is disabled (SC Q8) | observed 2026-11-28 | no test | no |
+
+## Pinning tests and source notes per claim
+
+Added 2026-11-30. This section only points at merged tests and notes. It
+records no new observation. All tests below are host tests of
+`crates/composition-drm/tests/`: they pin what the profile says today and
+prove no hardware behaviour. Status vocabulary: **observed** (with the date of
+the cited board document), **read from source**, **profile claim, not
+measured**.
+
+| Claim | Pinning test (file `::` test) | Source note | Status |
+|---|---|---|---|
+| Blend: `Coverage` on all three planes (34, 42, 49), replacing the reported premultiplied | `stm32_ltdc_blend_claims.rs` `every_plane_claims_coverage_only`; `stm32_ltdc_profile.rs` `blend_is_coverage_only_on_every_plane` | [blend source](stm32mp257-ltdc-blend-source.md); [cursor source](stm32mp257-ltdc-cursor-source.md) | observed 2026-11-27 (plane 42, CRC, S Q2); read from source for the hardware factors; profile claim, not measured on planes 34 and 49; no picture of colours |
+| A layer whose blend mode a plane does not claim is refused with `RejectReasons::BLEND` | `stm32_ltdc_blend_claims.rs` `unclaimed_blend_mode_is_refused_with_blend`; `stm32_ltdc_plane_select.rs` `premultiplied_layer_is_refused` | [blend source](stm32mp257-ltdc-blend-source.md) | profile claim, not measured |
+| Plane alpha supported on every plane, as KMS reports it | `stm32_ltdc_blend_claims.rs` `plane_alpha_is_supported_on_every_plane`, `plane_alpha_layer_is_accepted`; `stm32_ltdc_profile.rs` `plane_alpha_and_zpos_stay_as_kms_reported` | [blend source](stm32mp257-ltdc-blend-source.md) | observed 2026-11-27 (KMS property, CRC change); the Q1 `--plane-alpha 32768` picture was not run, no picture |
+| The profile never writes zpos: the KMS range 0..=2 and values pass through | `stm32_ltdc_zpos_claims.rs` `profile_keeps_the_zpos_range_on_all_three_planes`, `profile_passes_any_zpos_through_unchanged`, `applying_twice_leaves_zpos_alone` | [blend source](stm32mp257-ltdc-blend-source.md) (zpos section) | read from source (`profile.rs`); range and defaults observed 2026-11-27 |
+| Planner stacking 34 < 42 < 49 at zpos 0, 1, 2; four layers do not fit | `stm32_ltdc_zpos_claims.rs` `one_layer_takes_plane_34_at_zpos_0`, `three_layers_get_zpos_0_1_2_on_planes_34_42_49`, `four_layers_do_not_fit_zpos_0_to_2` | [session C outputs](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) (Q8 topology) | profile claim, not measured on screen: CRC order observed 2026-11-27 (S Q5); Q1 `--swap-z` picture not run, no picture |
+| Pixel formats pass through as KMS reported them (34: RGB and packed YUV; 42: plus NV12 and planar; 49: RGB only), all `LINEAR` | `stm32_ltdc_format_claims.rs` `format_lists_pass_through_unchanged`, `every_format_stays_linear`, `nv12_stays_on_plane_42_only`, `plane_49_has_no_yuv`, `rgb_and_argb_on_every_plane`, `packed_yuv_on_34_and_42_only`, `nv12_listed_on_scaling_plane_42` | [formats source](stm32mp257-ltdc-formats-source.md); [modifier source](stm32mp257-ltdc-modifier-source.md) | observed 2026-11-27 (`IN_FORMATS`, S Q9); read from source (per-layer lists); NV12 colours not observed, no picture |
+| Plane selection: NV12 goes to 42; an upscaled ARGB layer goes to a scaling plane; a scaled NV12 layer follows the profile | `stm32_ltdc_plane_select.rs` `nv12_layer_goes_to_plane_42`, `upscaled_argb_layer_goes_to_a_scaling_plane`, `scaled_nv12_layer_follows_the_profile`, `translucent_argb_layer_is_placed`, `opaque_xrgb_layer_selection` | [scale-check source](stm32mp257-ltdc-scale-check-source.md); [formats source](stm32mp257-ltdc-formats-source.md) | profile claim, not measured (selection only; no board or picture run); plane-34 scaling picture not run, no picture |
+| Scaling on the primary and the first overlay only; 49 and cursor do not scale; upscale only | `stm32_ltdc_profile.rs` `scaling_on_primary_and_first_overlay_only`; `profile.rs` `ltdc_limits_on_the_scaling_planes_only` | [scale-check source](stm32mp257-ltdc-scale-check-source.md); [transform source](stm32mp257-ltdc-transform-source.md) | observed 2026-11-27 (`TEST_ONLY`, S Q3); read from source (no downscale, no numeric upscale cap) |
+| Three planes, in order primary, overlay, overlay; planes and outputs otherwise unchanged | `stm32_ltdc_profile.rs` `keeps_three_planes_in_order`, `no_resource_groups_and_outputs_unchanged`, `apply_is_idempotent` | [RIF source](stm32mp257-ltdc-rif-source.md) | observed 2026-11-27 and 2026-11-28 (SC Q8); read from source for layer 3 and RIF ownership (the `l3` access controller may hide a layer; the profile does not model it, profile claim, not measured) |
+| Transforms are left as KMS reports them; plane 34 keeps 90/270, which reach the rotator without rotation memory | `stm32_ltdc_rotation_profile.rs` `profile_keeps_plane_34_mask_as_reported`, `rotations_land_on_plane_34_today`, `reflections_and_normal_are_accepted_today`, `profile_does_not_add_rotations_back`; `stm32_ltdc_profile.rs` `transforms_formats_and_source_size_unchanged` | [transform source](stm32mp257-ltdc-transform-source.md); [rotation defect](stm32mp257-plane34-rotation-defect.md) | read from source (behaviour); masks observed 2026-11-27; the Q6 transforms on 34, 42, 49 were not run, no picture |
+| The profile does not refuse 90/270 on plane 34 | `stm32_ltdc_rotation_profile.rs` `baseline_correct_plane_34_refuses_90_and_270` (an ignored test that states the baseline-correct behaviour) | [rotation defect](stm32mp257-plane34-rotation-defect.md) | disagreement with the source baseline; defect not fixed here |
+| Cursor plane: not blended or scaled by the profile | `stm32_ltdc_profile.rs` `cursor_plane_is_left_alone`; `profile.rs` `ltdc_cursor_and_later_overlays_are_unclaimed` | [cursor source](stm32mp257-ltdc-cursor-source.md) | read from source (no cursor plane in the driver as read); inferred for the profile's cursor branch |
+
+### Not observed: claims that need a picture
+
+These stay **not observed** because the KVM capture failed (session C is "not
+run, no picture"): Q1 alpha and z-order colours (twoplane default, both
+`--swap-z` phases, `--plane-alpha 32768`); Q6 transforms on planes 34, 42, 49;
+NV12 colours on plane 42 (with `COLOR_ENCODING`, `COLOR_RANGE`); plane-34
+scaling quality. No row above is upgraded by any of them.
+
+### Finding, not fixed: Cursor branches never run on this board
+
+The `Stm32Ltdc` arm of `DriverProfile::apply` has `PlaneKind::Cursor` branches
+(`blend_modes` is skipped for a cursor plane and `scales` is `false`). The
+modelled board has three planes (primary, overlay, overlay) and no cursor
+plane (read from source in the [cursor source](stm32mp257-ltdc-cursor-source.md);
+no cursor plane observed 2026-11-27, SC Q8). These branches therefore never
+run on this model; only synthetic fixtures (`cursor_plane_is_left_alone`,
+`ltdc_cursor_and_later_overlays_are_unclaimed`) reach them. Reported, not
+changed: the profile and the tests are out of this item's scope.
 
 ## What a session C picture could change
 
