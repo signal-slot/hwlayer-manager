@@ -91,7 +91,9 @@ typedef int32_t ce_status;
 #define CE_REJECT_RESOURCE (1u << 9)
 #define CE_REJECT_IN_USE (1u << 10)
 
+/* Values of ce_layer.blend: opaque, premultiplied alpha, coverage. Other values are refused. */
 enum { CE_BLEND_OPAQUE = 0, CE_BLEND_PREMULTIPLIED = 1, CE_BLEND_COVERAGE = 2 };
+/* Values of ce_layer.transform: rotations by 90 degree steps and flips. Other values are refused. */
 enum {
 	CE_TRANSFORM_NORMAL = 0,
 	CE_TRANSFORM_ROTATE_90 = 1,
@@ -100,6 +102,7 @@ enum {
 	CE_TRANSFORM_FLIP_H = 4,
 	CE_TRANSFORM_FLIP_V = 5,
 };
+/* Values of ce_plane_caps.kind. A plane reporting any other kind is kept in the list but is unusable. */
 enum { CE_PLANE_PRIMARY = 0, CE_PLANE_OVERLAY = 1, CE_PLANE_CURSOR = 2 };
 
 /* Layer traits that consume a shared resource (ce_resource_group.consumers). */
@@ -108,6 +111,7 @@ enum { CE_PLANE_PRIMARY = 0, CE_PLANE_OVERLAY = 1, CE_PLANE_CURSOR = 2 };
 #define CE_TRAIT_SCALED_V (1u << 2)
 #define CE_TRAIT_YUV (1u << 3)
 
+/* A rectangle: origin x, y (may be negative) and size in pixels. */
 typedef struct ce_rect {
 	int32_t x;
 	int32_t y;
@@ -123,6 +127,7 @@ typedef struct ce_buffer_info {
 	uint32_t format;
 } ce_buffer_info;
 
+/* One layer of a frame: a buffer region shown in an output region. */
 typedef struct ce_layer {
 	uint32_t buffer;
 	ce_rect source;      /* in buffer pixels */
@@ -156,11 +161,16 @@ typedef struct ce_assignment {
 	ce_rect destination;
 } ce_assignment;
 
+/* A pixel format with its modifier, as supported by a plane. */
 typedef struct ce_format {
 	uint64_t modifier;
 	uint32_t format;
 } ce_format;
 
+/*
+ * What one plane can do. Entries the engine cannot interpret are dropped or
+ * make the plane unusable, never widened.
+ */
 typedef struct ce_plane_caps {
 	ce_format formats[CE_MAX_FORMATS];
 	uint32_t format_count;
@@ -181,6 +191,7 @@ typedef struct ce_plane_caps {
 	uint8_t full_output_only;
 } ce_plane_caps;
 
+/* One output (display) and its size in pixels. */
 typedef struct ce_output_caps {
 	uint32_t id;
 	uint32_t width;
@@ -207,12 +218,14 @@ typedef struct ce_capabilities {
 	uint8_t replace_pending;
 } ce_capabilities;
 
+/* Values of ce_backend_event.kind. Other values are skipped by the engine. */
 enum {
 	CE_BACKEND_LATCHED = 0,              /* output, submission */
 	CE_BACKEND_DEVICE_LOST = 1,
 	CE_BACKEND_CAPABILITIES_CHANGED = 2,
 };
 
+/* An event reported by the backend's poll_event callback. */
 typedef struct ce_backend_event {
 	uint64_t submission;
 	uint32_t output;
@@ -250,14 +263,16 @@ typedef struct ce_backend_ops {
 	bool (*poll_event)(void *ctx, ce_backend_event *out);
 } ce_backend_ops;
 
+/* Return values of ce_buffer_state. */
 enum {
-	CE_BUFFER_UNKNOWN = -1,
+	CE_BUFFER_UNKNOWN = -1, /* not registered, or engine is NULL */
 	CE_BUFFER_WRITABLE = 0,  /* the producer may draw */
 	CE_BUFFER_READY = 1,     /* complete and idle */
 	CE_BUFFER_SUBMITTED = 2, /* accepted, not latched yet */
 	CE_BUFFER_SCANNING = 3,  /* on screen */
 };
 
+/* Values of ce_event.kind, as returned by ce_poll_event. */
 enum {
 	CE_EVENT_PRESENTED = 0,            /* output, submission: now on screen */
 	CE_EVENT_DROPPED = 1,              /* output, submission: never shown */
@@ -287,6 +302,7 @@ enum {
 	CE_EVENT_LATCH_TIMEOUT = 5,
 };
 
+/* An event from ce_poll_event; the fields each kind sets are listed at CE_EVENT_*, the others are zero. */
 typedef struct ce_event {
 	uint64_t submission;
 	uint32_t output;
@@ -306,6 +322,7 @@ typedef struct ce_error_info {
 	int32_t platform; /* backend code, for CE_ERR_BACKEND_PLATFORM */
 } ce_error_info;
 
+/* The engine; opaque. Its storage is provided by the caller to ce_engine_init. */
 typedef struct ce_engine ce_engine;
 
 /*
@@ -366,6 +383,7 @@ int32_t ce_poll_event(ce_engine *engine, ce_event *event);
  * regularly, typically before ce_poll_event. Time must not go backwards.
  */
 ce_status ce_set_latch_timeout(ce_engine *engine, uint64_t ticks);
+/* Tells the engine the current time in ticks. Returns CE_ERR_INVALID_ARGUMENT if engine is NULL. */
 ce_status ce_advance_time(ce_engine *engine, uint64_t now);
 
 /*
@@ -532,6 +550,7 @@ typedef struct ce_advise_options {
 	ce_compose_target compose;
 } ce_advise_options;
 
+/* The advice for one layer of the frame given to ce_advise. */
 typedef struct ce_layer_advice {
 	ce_assignment assignment; /* valid if placement == CE_PLACE_PLANE */
 	uint32_t reasons;         /* CE_REJECT_*, for CE_BLOCKER_STATIC */

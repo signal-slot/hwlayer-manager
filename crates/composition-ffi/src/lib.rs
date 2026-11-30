@@ -128,7 +128,7 @@ pub const CE_READINESS_TIMED_OUT: i32 = 3;
 const _: () = assert!(size_of::<Engine<CBackend>>() <= CE_ENGINE_SIZE);
 const _: () = assert!(align_of::<Engine<CBackend>>() <= CE_ENGINE_ALIGN);
 
-/// See `ce_rect` in the header.
+/// A rectangle: origin `x`, `y` (may be negative) and size in pixels.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct ce_rect {
@@ -148,7 +148,10 @@ pub struct ce_buffer_info {
     format: u32,
 }
 
-/// See `ce_layer` in the header.
+/// One layer of a frame: a buffer region (`source`, in buffer pixels) shown in
+/// an output region (`destination`). `blend` is 0 opaque, 1 premultiplied,
+/// 2 coverage; `transform` is 0 to 5 (normal, rotate 90/180/270, flip H/V);
+/// other values are refused.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_layer {
@@ -182,7 +185,7 @@ pub struct ce_assignment {
     destination: ce_rect,
 }
 
-/// See `ce_format` in the header.
+/// A pixel format with its modifier, as supported by a plane.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_format {
@@ -190,7 +193,9 @@ pub struct ce_format {
     format: u32,
 }
 
-/// See `ce_plane_caps` in the header.
+/// What one plane can do. `kind` is 0 primary, 1 overlay, 2 cursor; a plane
+/// with another kind is kept in the list but is unusable. Entries the engine
+/// cannot interpret are dropped or masked, never widened.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_plane_caps {
@@ -213,7 +218,7 @@ pub struct ce_plane_caps {
     full_output_only: u8,
 }
 
-/// See `ce_output_caps` in the header.
+/// One output (display) and its size in pixels.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_output_caps {
@@ -245,7 +250,8 @@ pub struct ce_capabilities {
     replace_pending: u8,
 }
 
-/// See `ce_backend_event` in the header.
+/// An event reported by the backend's `poll_event` callback: `kind` 0 latched,
+/// 1 device lost, 2 capabilities changed; other kinds are skipped.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ce_backend_event {
@@ -279,7 +285,9 @@ pub struct ce_readiness_ops {
     readiness_failed: Option<unsafe extern "C" fn(*mut c_void, u64)>,
 }
 
-/// See `ce_event` in the header. `kind` 3 (device lost) comes last, after
+/// An event from `ce_poll_event`; the fields a kind does not use are zero.
+/// `kind` 0 presented, 1 dropped, 2 released, 3 device lost, 4 capabilities
+/// changed, 5 latch timeout. `kind` 3 (device lost) comes last, after
 /// the Dropped and Released events of a pending frame; `kind` 4
 /// (capabilities changed) leaves a pending submission valid.
 #[repr(C)]
@@ -324,7 +332,7 @@ pub struct ce_advise_options {
     compose: ce_compose_target,
 }
 
-/// See `ce_layer_advice` in the header.
+/// The advice for one layer of the frame given to `ce_advise`.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct ce_layer_advice {
@@ -374,7 +382,8 @@ pub struct CBackend {
     readiness: Option<ce_readiness_ops>,
 }
 
-/// The engine as seen from C.
+/// The engine as seen from C; opaque. Its storage is provided by the caller
+/// to `ce_engine_init`.
 pub struct ce_engine(Engine<CBackend>, ce_capabilities);
 
 fn blend_from(value: u8) -> Option<BlendMode> {
@@ -925,7 +934,8 @@ pub unsafe extern "C" fn ce_finish_write(engine: *mut ce_engine, buffer: u32) ->
     }
 }
 
-/// Returns the state of a buffer, or -1 if it is not registered.
+/// Returns the state of a buffer: 0 writable, 1 ready, 2 submitted, 3 scanning,
+/// or -1 if it is not registered or `engine` is null.
 ///
 /// # Safety
 ///
@@ -1085,7 +1095,8 @@ pub unsafe extern "C" fn ce_set_latch_timeout(engine: *mut ce_engine, ticks: u64
     }
 }
 
-/// Tells the engine the current time in ticks.
+/// Tells the engine the current time in ticks. Returns
+/// `CE_ERR_INVALID_ARGUMENT` if `engine` is null.
 ///
 /// # Safety
 ///
