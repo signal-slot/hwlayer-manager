@@ -112,7 +112,7 @@ Two structural facts explain most rows:
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
 | `docs/architecture.md` | `docs/architecture.md` | met on host | read from source | Exists. |
-| `docs/platform-capabilities.md` | `docs/platform-capabilities.md`, plus per-SoC `*-source.md`, `am62p-platform-capabilities-draft.md`, `am62p-imx95-matrix.md` | met on host | read from source | Exists and defines the observed / source / inferred tags. AM62P content is in a draft file. |
+| `docs/platform-capabilities.md` | `docs/platform-capabilities.md`, plus per-SoC `*-source.md`, `am62p-imx95-matrix.md` | met on host | read from source | Exists and defines the observed / source / inferred tags. The AM62P section is merged in the same file. |
 | `docs/buffer-lifecycle.md` | none by that name. Nearest: `docs/buffer-validation.md`, `docs/sync-fences.md`, `docs/fences/` (`ffi-abi-design.md`, `test-matrix.md`) | partial | read from source | Lifecycle topics are spread over these files; no single doc. |
 | `docs/agl-integration.md` | none by that name. Nearest: `docs/drm-lease-source.md`, `docs/dlm-client-api-source.md`, `docs/weston-drm-lease-source-read.md`, `docs/weston-imx-lease.md`, `docs/wp5-lease-route-sequence.md`, `docs/wp5-coexistence-survey.md`, `docs/agl-weston-version-source.md` | partial | read from source | AGL material exists as source readings and WP5 notes; no integration guide. |
 | `docs/validation.md` | none by that name. Nearest: `docs/testing.md`, `docs/ci.md`, `docs/board-tests.md`, `docs/buffer-validation.md`, `docs/sow-traceability.md` | partial | read from source | Test and CI content exists; the SoW-named doc does not. |
