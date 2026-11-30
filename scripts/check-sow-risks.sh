@@ -112,6 +112,10 @@ BEGIN {
             blk = 0; qdone = 0; last = 0; pend = 0; inb = 0; gap = 0
             nrisk = 0; nmit = 0; nquote = 0
             for (i = 1; i <= 3; i++) { hseen[i] = 0; hline[i] = 0 }
+        } else if (line ~ /^## Follow-ups[ \t]*$/) {
+            # The final follow-ups section is free text: not checked, and not
+            # counted among the R/D sections.
+            sec = ""
         } else if (line ~ /^## [RD]-/) {
             emit(NR, "malformed section heading (want \"## R-NN title\" or \"## D-NN title\")")
         }

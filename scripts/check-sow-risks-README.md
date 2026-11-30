@@ -46,7 +46,10 @@ A file holds one or more sections. A section starts with a level-2 heading
 5. `Closing the gap` has at least one bullet.
 6. With `--full`: a `YYYY-MM-DD` date in the first 10 lines, and all of
    R-01..R-11 then D-01..D-08, each exactly once and in that order.
-7. No line holds an IPv4 address (four dot-separated numbers).
+7. A final `## Follow-ups` section (free text, after D-08) is accepted with
+   `--full` and is not checked, except by rule 8. Its subsections and bullets
+   need no Status line, path or tag.
+8. No line holds an IPv4 address (four dot-separated numbers).
 
 Output is one line per failure, `<file>:<line>: <reason>`, then exit 1;
 otherwise `ok` and exit 0. A missing file, root or `<root>/SoW.md`, or a bad

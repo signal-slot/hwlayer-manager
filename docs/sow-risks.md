@@ -657,3 +657,75 @@ Status: exists
 
 - Nothing to close. Optional: re-run the grep when the SoW becomes a contract; no open item covers a recurring check, and none is needed while the SoW stays a draft.
 - The §13 row for `docs/sow-traceability.md` belongs to plan 476.
+
+## Follow-ups
+
+Written 2026-11-30. Work this audit found but did not do. It edits no reserved file: the rows and the README line below are proposals for whoever owns those files once they are free. Nothing here is a hardware claim; the status cells repeat only tags that the cited section carries.
+
+### Rows for docs/sow-traceability.md
+
+One row per audited item, in the style of the tables of `docs/sow-traceability.md` (SoW reference, item, evidence, status). The links are relative to `docs/`, so the rows can be pasted into that file as they are. "Materialised" and "Mitigation" are the Status values of the section, verbatim. A status cell holds "observed <date>" or "host only" only where the section itself carries that tag. Where a section carries both, both are named; no section supports "planned" or "not started" for the audit itself.
+
+| SoW | Item | Evidence in the repository | Status |
+| --- | --- | --- | --- |
+| SoW §11 row 1 (R-01) | Lease topology | Materialised: partly materialised. Mitigation: partial. Section: [R-01](sow-risks.md#r-01-lease-topology) | observed 2026-11-27; host only |
+| SoW §11 row 2 (R-02) | DRM property differences across drivers | Materialised: materialised. Mitigation: partial. Section: [R-02](sow-risks.md#r-02-drm-property-differences-across-drivers) | observed 2026-11-27, 2026-11-28; host only |
+| SoW §11 row 3 (R-03) | Shared scalers/bandwidth cause unexpected assignment failures | Materialised: partly materialised. Mitigation: partial. Section: [R-03](sow-risks.md#r-03-shared-scalersbandwidth-cause-unexpected-assignment-failures) | observed 2026-11-27, 2026-11-28; host only |
+| SoW §11 row 4 (R-04) | i.MX95 upstream-vs-vendor DPU/DRM | Materialised: partly materialised. Mitigation: partial. Section: [R-04](sow-risks.md#r-04-imx95-upstream-vs-vendor-dpudrm) | observed 2026-11-27, 2026-11-28 |
+| SoW §11 row 5 (R-05) | i.MX95 Zephyr composition mode | Materialised: materialised. Mitigation: partial. Section: [R-05](sow-risks.md#r-05-imx95-zephyr-composition-mode) | observed 2026-11-27; host only |
+| SoW §11 row 6 (R-06) | Existing AM62P behavior regresses during extraction | Materialised: not known. Mitigation: partial. Section: [R-06](sow-risks.md#r-06-existing-am62p-behavior-regresses-during-extraction) | host only |
+| SoW §11 row 7 (R-07) | Presentation events are mistaken for buffer release | Materialised: partly materialised. Mitigation: partial. Section: [R-07](sow-risks.md#r-07-presentation-events-are-mistaken-for-buffer-release) | observed 2026-11-28; host only |
+| SoW §11 row 8 (R-08) | Cache/DMA/physical memory handling differs on MCUs | Materialised: partly materialised. Mitigation: partial. Section: [R-08](sow-risks.md#r-08-cachedmaphysical-memory-handling-differs-on-mcus) | host only |
+| SoW §11 row 9 (R-09) | Safety layer vs certification | Materialised: not materialised. Mitigation: partial. Section: [R-09](sow-risks.md#r-09-safety-layer-vs-certification) | host only |
+| SoW §11 row 10 (R-10) | Scope expands into new Wayland compositor or GPU renderer | Materialised: not materialised. Mitigation: partial. Section: [R-10](sow-risks.md#r-10-scope-expands-into-new-wayland-compositor-or-gpu-renderer) | host only |
+| SoW §11 row 11 (R-11) | Existing Weston/libliftoff capabilities are reimplemented unnecessarily | Materialised: partly materialised. Mitigation: partial. Section: [R-11](sow-risks.md#r-11-existing-westonlibliftoff-capabilities-are-reimplemented-unnecessarily) | observed 2026-11-28; host only |
+| SoW §13 bullet 1 (D-01) | i.MX95 hardware access for M1 | Materialised: partly materialised. Mitigation: partial. Section: [D-01](sow-risks.md#d-01-imx95-hardware-access-for-m1) | observed 2026-11-27, 2026-11-28; host only |
+| SoW §13 bullet 2 (D-02) | Zephyr i.MX95 ownership, peripheral access and driver availability | Materialised: partly materialised. Mitigation: partial. Section: [D-02](sow-risks.md#d-02-zephyr-imx95-ownership-peripheral-access-and-driver-availability) | observed 2026-11-27; host only |
+| SoW §13 bullet 3 (D-03) | AM62P secondary for M3 | Materialised: not materialised. Mitigation: partial. Section: [D-03](sow-risks.md#d-03-am62p-secondary-for-m3) | observed 2026-11-28; host only |
+| SoW §13 bullet 4 (D-04) | Usable atomic DRM and lease path | Materialised: not materialised. Mitigation: partial. Section: [D-04](sow-risks.md#d-04-usable-atomic-drm-and-lease-path) | observed 2026-11-27, 2026-11-28; host only |
+| SoW §13 bullet 5 (D-05) | Mixed-criticality UI code as reference | Materialised: partly materialised. Mitigation: partial. Section: [D-05](sow-risks.md#d-05-mixed-criticality-ui-code-as-reference) | host only |
+| SoW §13 bullet 6 (D-06) | External firmware, bootloader, driver and SoC permissions | Materialised: materialised. Mitigation: partial. Section: [D-06](sow-risks.md#d-06-external-firmware-bootloader-driver-and-soc-permissions) | observed 2026-11-28; host only |
+| SoW §13 bullet 7 (D-07) | Additional MCU boards and 2D engines optional until M1/M2 | Materialised: partly materialised. Mitigation: partial. Section: [D-07](sow-risks.md#d-07-additional-mcu-boards-and-2d-engines-optional-until-m1m2) | observed 2026-11-27, 2026-11-28 |
+| SoW §13 bullet 8 (D-08) | Milestones, no commercial terms | Materialised: not materialised. Mitigation: exists. Section: [D-08](sow-risks.md#d-08-milestones-no-commercial-terms) | host only |
+
+### README index link
+
+Add this line to the docs index of `README.md`, after the `docs/sow-1-audit.md` line, in the same style as its neighbours:
+
+```
+- [`docs/sow-risks.md`](docs/sow-risks.md): SoW §11 risks and §13 dependencies, audited one row at a time with the observed / read-from-source / inferred evidence split.
+```
+
+`scripts/check-readme-docs.sh` reports `docs/sow-risks.md` as missing from the README until that line is added.
+
+### Future items for missing mitigations
+
+One bullet per gap that no open item covers, or per mitigation marked partial or missing whose closing needs new work. Gaps that an open item already covers are listed at the end with that item, so nothing is duplicated. Files named as new are proposed paths, not existing files.
+
+- R-01 / D-04: lease probe and daemon-side revocation tests. Title: "Lease topology probe and drm-lease-manager revocation runs". Delivers a probe run as a lessee that records the lease's CRTC, connector, plane set and renumbered `possible_crtcs`, a named and tested error for a lease that lacks a CRTC, connector or planes (distinct from `NoPlane`), and the M1 open items of `docs/m1-imx95-report.md`: revocation with a client holding the lease, `-t`, `-k`, a logged `-v` run, a kernel `TEST_ONLY` refusal and a `rotate` checker that expects a lease loss. Touches `crates/composition-drm`, `tools/drm-harness`, `docs/m1-imx95/lease-run.md` (reserved files are changed by the plan that owns them). A lease run on a NanoPC-T6 has no open item either.
+- R-02: hardware CI and driver profiles. Title: "Hardware CI job on idle boards, and profiles for i.MX95, i.MX8M Plus and AM62P". Delivers a job (or farm script) that runs the probe and `TEST_ONLY` checks on real boards, which X-01 (vkms only) does not cover, plus profile tables for the three Linux drivers named. Touches `.github/workflows/ci.yml`, `docs/ci.md`, `crates/composition-drm/src/profile.rs`. Part of the same gap as D-04's hardware CI; X-02 covers the per-scenario board scripts.
+- R-02 / R-03 / R-04: preserved kernel `TEST_ONLY` refusals. Title: "Preserve failed TEST_ONLY requests as replayable records". Delivers a structured record (errno and the full request) from a read-only `tools/drm-harness` observation on an idle board, a host test that replays it, the RK3588 five-plane `EINVAL` cause, the STM32 2x downscale refusal, and a fifth-YUV-layer and scaled-layer check on the i.MX95. Touches `tools/drm-harness`, `crates/composition-drm/tests/`, `docs/observed/`. The RK3588 Q4 session in `docs/rk3588-vop2-session-2026-11-28.md` has no open-issues ID.
+- R-03: bandwidth and cross-output resource model. Title: "vc4 bandwidth threshold and cross-output planning". Delivers the vc4 threshold and the errno on pool exhaustion from a Raspberry Pi run, and a planner model of cross-output resource use. Touches `docs/vc4-hvs-load-source.md`, `crates/composition-core/src/planner.rs`.
+- R-04: i.MX95 vendor-versus-upstream record. Title: "i.MX95 BSP pin and vendor/upstream patch-status comparison". Delivers the `meta-toradex-nxp` recipe state for the running image, the two imx-sm pins reconciled, and a comparison of the vendor driver with the upstream `dc` series. Touches `docs/imx95-dpu-source-6.6.md`, `docs/imx95-verdin-bsp-src.md`.
+- R-05: M2 gate script. Title: "Script that evaluates the M2 gate from recorded evidence". Delivers `scripts/check-m2-gate.sh` (proposed new file) with a host test and README, reading the recorded evidence, not only the form of `docs/imx95-zephyr-feasibility.md` (`scripts/check-feasibility-doc.sh` does the form). Touches `scripts/`, `docs/imx95-zephyr-feasibility.md`.
+- R-06: AM62P baseline. Title: "Baseline AM62P demo record". Delivers a pinned revision or a recorded build and output of the existing demo that the extracted backend is compared against, without copying the private showcase repository, and a note on whether any comparison preceded the planner. Touches `docs/m3-am62p-risks.md`, `docs/m3-am62p-report-template.md`.
+- R-07: A2 release counts. Title: "A2 buffer-release counts for NanoPC-T6 and reTerminal". Delivers the counts, filled in from the raw logs the report already lists under "What is left" (no new board run). Touches `docs/linux-board-scenarios-2026-11-28.md`.
+- R-08: MCU coherency contract. Title: "Coherency clause in the backend contract". Delivers who cleans, when, which address the DPU sees and alignment, in the headers or as a `ce_twoplane_hw` hook, and moves the alignment check from commit into `twoplane_check`. Touches `backends/twoplane/ce_twoplane.h`, `backends/twoplane/ce_twoplane.c`, `backends/twoplane/src/lib.rs`, `docs/imx95-m7-backend-contract.md`. The three other MCU candidates need their manuals read first (`docs/mcu-candidates-contract-map.md`, open question 5); no open item covers a backend for them.
+- R-09: safety limits and priority-layer policy. Title: "Safety limits document and priority-layer policy in the core". Delivers one short document stating that the engine is not certified, a priority layer is a composition policy, and no ASIL or freedom-from-interference claim is made, linked from the README and the architecture overview, and the policy and its refusal cases in the core. Touches `docs/safety-limits.md` (proposed new file), `docs/architecture.md`, `crates/composition-core/src/planner.rs`.
+- R-10: dependency guard. Title: "Dependency guard against Wayland, GPU and render crates". Delivers a check that fails when `Cargo.lock` gains a Wayland, GPU or render crate, with a host test. Touches `scripts/check-no-render-deps.sh` and `scripts/check-no-render-deps.test.sh` (proposed new files), `scripts/check-all.sh`, `docs/ci.md`.
+- R-11: Weston and libliftoff follow-ups. Title: "Cross-check lead L-1 and a regular cross-check job". Delivers the triage of lead L-1 (opaque blend on a plane without a blend property) and a CI or scheduled run of the cross-check harness so the comparison does not go stale. Touches `docs/liftoff-crosscheck-report.md`, `tools/liftoff-crosscheck/`, `.github/workflows/ci.yml`.
+- D-01: equivalence decision and board revisions. Title: "Decision: Verdin iMX95 on a Mallow carrier as the SoW's equivalent board". Delivers the requester's decision, recorded in a note, and the module and carrier PCB revisions read-only from the Toradex tools (no serial numbers). Touches `docs/m1-imx95-report.md`, `docs/m1-imx95-test-plan.md`.
+- D-01: SoW citation slip. Title: "Fix the §11-versus-§13 citation in the M1 report". Delivers a one-line correction of the SoW section cited in `docs/m1-imx95-report.md`. Touches `docs/m1-imx95-report.md`.
+- D-02: stale board-file line. Title: "Correct the 'no board file exists' line". Delivers an update of `docs/imx95-verdin-zephyr-board.md` to say what exists now. Touches `docs/imx95-verdin-zephyr-board.md`.
+- D-04: stale status line. Title: "Refresh the status line of docs/dlm-aarch64.md". Delivers the line brought in line with the 2026-11-28 build and the lease runs. Touches `docs/dlm-aarch64.md`. (The daemon-side tests of D-04 are in the first bullet above.)
+- D-06: external-dependency register. Title: "External-dependency register". Delivers one document linking the per-platform studies and naming each one's open item, plus the Toradex tree read (Torizon `uEnv.txt` template, R5F firmware origin, kernel tree), the STM32MP257 board kernel commit and the RK3588 Armbian patch set. Touches `docs/external-dependencies.md` (proposed new file), `docs/am62p-torizon-boot-source.md`, `docs/stm32mp257-ltdc-source-diff-6.6.md`.
+- D-07: milestone ordering. Title: "Milestone-versus-other-target date table and a written M3-06 decision". Delivers a table of milestone dates against other-target dates, which turns the inferred ordering into a read fact, and the M3-06 decision, including whether M2 must be complete first. Touches `docs/m3-roadmap.md`, `docs/open-issues.md` (reserved; the owner edits it).
+- D-08: optional recurring check. Title: "Commercial-wording grep as a script". Not needed while the SoW is a draft; if the SoW becomes a contract, add `scripts/check-no-commercial-terms.sh` (proposed new file) with the grep recorded in D-08.
+- X-01 (hardware part): hardware-CI job. Same item as the R-02 hardware CI bullet above; X-01 itself covers a vkms job only.
+- SoW §12: repository-structure naming. §12 leaves the repository structure to a separate decision, so this is a decision item, not a code item. Touches `SoW.md` §12 and `README.md` (reserved).
+
+Gaps that an open item already covers (named there, not proposed again): R-01 lease next to Weston, D-04 lease next to Weston: WP5-07; R-01 / D-04 board scripts: X-02; R-05 and D-02 (M2 gate, board choice, scanout, TRDC/DID, LDB, console, boot address, comparison): M2-01 to M2-12; R-06, D-03, D-05, R-08 (AM62P parts), R-09 (M3-03): M3-01 to M3-05 and issue #12; R-07: plans #454, #460 and #453; R-10 pre-composition interface: `docs/imx8mp-route3-precomposition.md` (no open-issues ID); R-11: WP5-03, WP5-04, WP5-06, WP5-08; R-02 profile tightening: item `profile-tighten`.
+
+### Roadmap
+
+Once the reserved files are free: (1) add the 19 rows above to `docs/sow-traceability.md` (plan 476 owns it); (2) add the README index line above to `README.md`; (3) open one item per bullet of the future-items list. Until (2) is done, `scripts/check-readme-docs.sh` fails for `docs/sow-risks.md`.
