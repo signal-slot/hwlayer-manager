@@ -81,16 +81,15 @@ driver cannot express as PASS.
    `scripts/board-scenarios.sh`, the `--out` directory and the hook file,
    e.g. under `/tmp/x2-scenarios/`. No package install. Run the script on
    the board, where the DRM device is (README, read from source).
-3. **Choose the card, never `card1`.**
+3. **Choose the card by its by-path link, never by number.**
    `DEV=$(readlink -f /dev/dri/by-path/platform-display-subsystem-card)`.
-   card0 is the GPU (`galcore`) and the card numbering can shift, so the
+   The GPU is a separate card and the card numbering can shift, so a
    number is not stable (observed 2026-11-28 layout; the shift is
    `imx8mp-x2-board.md`'s inference). `scripts/drm-card-select.sh` does the
-   same selection once item x2-card-select lands (it is not in the
-   repository at this writing).
-4. **Record the display state before.** `scripts/x2-display-state.sh` once
-   item x2-state-record lands; otherwise record what the 2026-11-28 session
-   recorded: HDMI-A-1 `connected` and LVDS-1 `disconnected` in sysfs, no
+   same selection (read from source: `drm-card-select-README.md`).
+4. **Record the display state before.** `scripts/x2-display-state.sh` (read from
+   source: `x2-display-state-README.md`); it records what the 2026-11-28
+   session recorded: HDMI-A-1 `connected` and LVDS-1 `disconnected` in sysfs, no
    process holding `/dev/dri/*`, the OpenRC default-runlevel service list,
    fbdev console on the screen. There is no display manager to stop
    (observed 2026-11-28), so stop nothing.
@@ -142,6 +141,6 @@ driver cannot express as PASS.
   reports and cannot express the full-output position limit (read from
   source: `imx8mp-x2-board.md`), so an engine-placed layer that does not
   cover the whole mode risks `EINVAL` at commit (inferred).
-- Whether DRM leases work on `imx-drm` card1 (not measured).
+- Whether DRM leases work on `imx-drm` (not measured).
 - The pitch-change case and the AR24/AB24 alpha picture belong to item
   x2-measure, not to these rows.
