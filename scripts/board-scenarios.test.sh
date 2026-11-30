@@ -493,6 +493,29 @@ for r in "A2 steady-state" "A4 lease-loss"; do
 	[ "$(sed -n 1p "$T/order.log")" = "hook $1 hold-start" ] && [ "$(sed -n 2p "$T/order.log")" = "harness-done" ] \
 		&& ok || { bad "$1 hold-start hook fired after the harness ended"; cat "$T/order.log" >&2; }
 done
+# --modeset-compare: only row A5's hook calls get PICTURE_MODESET_COMPARE.
+printf '#!/bin/sh\necho "$1 $2 [${PICTURE_MODESET_COMPARE:-}]" >> "%s/mc.log"\n' "$T" > "$T/hookmc"
+chmod +x "$T/hookmc"
+for pair in A1:startup A2:steady-state A3:stop-restart A4:lease-loss A5:modeset A6:display-recovery; do
+	row=${pair%%:*}; nm=${pair#*:}
+	rm -f "$T/mc.log"
+	t "modeset-compare $row" "$row" "SCENARIO $nm PASS" 0 --hook "$T/hookmc" --modeset-compare drawing
+	if [ "$row" = A5 ]; then
+		[ -s "$T/mc.log" ] && ! grep -qv '^A5 .* \[drawing\]$' "$T/mc.log" && ok ||
+			{ bad "A5 hook lacks PICTURE_MODESET_COMPARE=drawing"; cat "$T/mc.log" >&2; }
+	else
+		[ -s "$T/mc.log" ] && ! grep -v ' \[\]$' "$T/mc.log" | grep -q . && ok ||
+			{ bad "$row hook got PICTURE_MODESET_COMPARE"; cat "$T/mc.log" >&2; }
+	fi
+done
+rm -f "$T/mc.log"
+t "modeset-compare unset" A5 "SCENARIO modeset PASS" 0 --hook "$T/hookmc"
+grep -q '^A5 .* \[\]$' "$T/mc.log" && ! grep -v ' \[\]$' "$T/mc.log" | grep -q . && ok || bad "A5 hook got the variable without the option"
+rm -f "$T/mc.log"
+t "modeset-compare changed" A5 "SCENARIO modeset PASS" 0 --hook "$T/hookmc" --modeset-compare changed
+grep -q '^A5 hold-start \[changed\]$' "$T/mc.log" && ok || bad "A5 changed not passed"
+sh "$script" --out "$T/out" --rows A5 --modeset-compare bogus "$T/harness" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "bad --modeset-compare accepted"
+
 rm -f "$T/hook3.log"
 hookrun A6 display-recovery
 [ "$(cat "$T/hook3.log")" = "A6 hold-start -

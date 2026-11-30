@@ -115,6 +115,30 @@ for v in 0 -1 x 1.5 2x; do
 	[ "$rc" -eq 2 ] && ok "PICTURE_SHOTS='$v' exit 2" || bad "PICTURE_SHOTS='$v' exit $rc"
 done
 
+# A5 and PICTURE_MODESET_COMPARE: the EXPECT file comes from scenario-expect.py.
+# A5.json is red and would PASS the red picture; the generated drawing EXPECT
+# wants the two-planes colours, so a FAIL shows the generated file was used.
+mk_exp A5 "200, 20, 20"
+run_hold a5plain A5 1 "sh $root/capture.sh"; rc=$?
+[ "$rc" -eq 0 ] && ok "A5 without the variable uses A5.json" || bad "A5 plain exit $rc"
+PICTURE_MODESET_COMPARE=drawing run_hold a5draw A5 1 "sh $root/capture.sh"; rc=$?
+[ "$rc" -eq 1 ] && ok "A5 drawing exit 1" || bad "A5 drawing exit $rc"
+case $(last a5draw) in *" FAIL") ok "A5 drawing judged by the generated EXPECT" ;; *) bad "a5draw line: $(last a5draw)" ;; esac
+f=$root/a5draw/A5-hold-start-1.expect.json
+if [ -s "$f" ] && ! grep -q '"compare"' "$f" && grep -q '"regions"' "$f"; then
+	ok "drawing EXPECT has colours, no compare"; else bad "drawing EXPECT content"; fi
+PICTURE_MODESET_COMPARE=changed run_hold a5chg A5 1 "sh $root/capture.sh"
+f=$root/a5chg/A5-hold-start-1.expect.json
+grep -q '"compare"' "$f" 2>/dev/null && ok "changed EXPECT has compare" || bad "changed EXPECT content"
+# Other rows ignore the variable.
+PICTURE_MODESET_COMPARE=drawing run_hold a5other PASSROW 1 "sh $root/capture.sh"; rc=$?
+[ "$rc" -eq 0 ] && ok "other row ignores the variable" || bad "other row exit $rc"
+set -- "$root"/a5other/*.expect.json
+[ -e "$1" ] && bad "other row wrote a generated EXPECT" || ok "other row wrote no generated EXPECT"
+PICTURE_MODESET_COMPARE=bogus PICTURE_DIR=$root/a5bad PICTURE_CAPTURE="sh $root/capture.sh" \
+	sh "$hook" A5 hold-start 2>/dev/null; rc=$?
+[ "$rc" -eq 2 ] && ok "bad A5 compare value exit 2" || bad "bad A5 compare value exit $rc"
+
 # Environment errors.
 PICTURE_CAPTURE= sh "$hook" A1 hold-start 2>/dev/null; rc=$?
 [ "$rc" -eq 2 ] && ok "missing capture exit 2" || bad "missing capture exit $rc"
