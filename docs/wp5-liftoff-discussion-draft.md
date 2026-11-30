@@ -25,17 +25,17 @@ Title: `<TBD: owner picks title and venue; libliftoff's contribution route is no
 
 ## Owner must decide before sending
 
-- **Licence.** This repository is Apache-2.0 (read from source, 2026-11-28, as recorded in [`wp5-proposal.md`](wp5-proposal.md)). libliftoff is MIT according to [`libliftoff-licence-source.md`](libliftoff-licence-source.md), which says this is recalled from the design doc and not read from source in that item (2026-11-28). Whether to offer under Apache-2.0 or MIT is the owner's call; this draft decides nothing.
+- **Licence.** This repository is Apache-2.0 (read from source, 2026-11-28, as recorded in [`wp5-proposal.md`](wp5-proposal.md)). libliftoff is MIT: read from source (2026-11-29) in the LICENSE text, the meson `license:` field and the README at the default-branch tip (`c4226a7`), per [`libliftoff-licence-source.md`](libliftoff-licence-source.md). The same at the `v0.5.0` tag (`8b08dc1c14fd`) is not read. Whether to offer under Apache-2.0 or MIT is the owner's call; this draft decides nothing.
 - **Human sign-off.** Who certifies any contribution and whether the project requires it: `<TBD: libliftoff contribution rules not read in the cited docs>`. The text was written with AI assistance.
 - **AI-assistance disclosure.** Whether, where and in what words: `<TBD: owner's wording>`.
 - **Who sends it.** Sender, account and venue: `<TBD: owner>`. Check the figures against the repository tip first; the report is dated 2026-11-28.
-- Owner checklist: `docs/wp5-owner-checklist.md` does not exist on this branch (checked 2026-11-29); link it once it lands.
+- Owner checklist: [`wp5-owner-checklist.md`](wp5-owner-checklist.md) collects the open owner decisions.
 
 ## Sources
 
 - [`liftoff-crosscheck-report.md`](liftoff-crosscheck-report.md): host run, libliftoff `c4226a7`, 2026-11-28; dumps observed 2026-11-28 or synthetic; no board.
 - [`libliftoff-crosscheck.md`](libliftoff-crosscheck.md): design, proposal status, 2026-11-28.
-- [`libliftoff-licence-source.md`](libliftoff-licence-source.md): partly done, licence recalled and not read, 2026-11-28.
+- [`libliftoff-licence-source.md`](libliftoff-licence-source.md): licence read from a clone at the default-branch tip, 2026-11-29; `v0.5.0` tag files not read.
 - [`advisory-planner-design.md`](advisory-planner-design.md): API and decisions (§6, owner may revisit), read from source at `03fda2d`.
 - [`advise-host-metrics.md`](advise-host-metrics.md): observed on host, 2026-11-28, not a comparison with libliftoff.
 - [`wp5-09-profile-options.md`](wp5-09-profile-options.md): DriverProfile recommendation, not a decision, 2026-11-28.
