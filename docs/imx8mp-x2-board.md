@@ -306,6 +306,8 @@ was kept). Observed 2026-11-28:
   were accepted by `TEST_ONLY` (observed 2026-11-28). RG16, XB24, AB24,
   AR15 and XR15: not measured, because `plane_commit` only offers XR24, AR24
   and NV12. NV12: not measured, since it is not in the plane's format list.
+  (The five were answered on 2026-11-30: see "Pitch, formats and alpha
+  picture (2026-11-30)".)
 
 ### Real commit and picture
 
@@ -340,7 +342,9 @@ output. Observed 2026-11-28
   approximate). About 23 s after the hold, the KVM showed the fbdev console
   again (observed 2026-11-28).
 - Pitch change with or without a modeset (proposal item 5), and whether the
-  AR24 alpha channel changes the picture: not measured.
+  AR24 alpha channel changes the picture: not measured in this session.
+  Answered on 2026-11-30 (see "Pitch, formats and alpha picture
+  (2026-11-30)").
 
 ### Display-manager state
 
@@ -372,6 +376,193 @@ observed 2026-11-28:
 | [`sweep-plane-commit-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-plane-commit-crtc37.txt) | the one real commit |
 | [`sweep-picture-quadrants.jpg`](observed/imx8mp-x2-2026-11-28/sweep-picture-quadrants.jpg), [`sweep-picture-expect.json`](observed/imx8mp-x2-2026-11-28/sweep-picture-expect.json), [`sweep-picture-verdict.txt`](observed/imx8mp-x2-2026-11-28/sweep-picture-verdict.txt) | KVM picture, camera-check regions, verdict |
 
+## Pitch, formats and alpha picture (2026-11-30)
+
+**Scope: SoW §5.3 evidence only. It counts toward none of M1, M2 or M3.**
+This is item x2-measure of plan 478, run on 2026-11-30 at 03:08-03:18 UTC
+(host clock). It answers the cases that the sections above mark as not
+measured. `crates/composition-drm/examples/lcdif_probe.rs` (unchanged) was
+built with `scripts/cross-aarch64.sh -p composition-drm --example lcdif_probe`
+at commit 52dbfb7 and copied to `/tmp` on the board. It ran as root over ssh
+on the card selected with `--by-path platform-display-subsystem-card`
+(`drm-card-select.sh --driver imx-drm` gave the same node; the probe printed
+`CARD driver=imx-drm select=by-path`). It used connector 41 (HDMI-A-1),
+CRTC 37 (LCDIF3) and primary plane 35 in the running 1920x1080@60 mode
+(`MODE 1920x1080@60Hz connector 41 crtc 37 running=1`). Every framebuffer
+was added with plain ADDFB2, without the modifier flag. Kernel
+`6.12.105-0-at`. The raw outputs, scrubbed with `scripts/scrub-kms-dump.py`
+(0 replacements in each), the KVM frames and the verdicts are in
+[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md).
+
+Tags: **observed 2026-11-30** = printed on the board, or seen on the KVM, in
+this session. **inferred** = reasoned, not read. **not measured** = not
+tried.
+
+### Formats without the modifier flag
+
+Observed 2026-11-30
+([`lcdif-testonly-formats.txt`](observed/imx8mp-x2-2026-11-30/lcdif-testonly-formats.txt)).
+Each is a full-screen buffer at (0,0) on plane 35, `TEST_ONLY |
+ALLOW_MODESET`:
+
+```text
+RESULT testonly format=RG16 addfb=ok commit=ok
+RESULT testonly format=XB24 addfb=ok commit=ok
+RESULT testonly format=AB24 addfb=ok commit=ok
+RESULT testonly format=AR15 addfb=ok commit=ok
+RESULT testonly format=XR15 addfb=ok commit=ok
+RESULT testonly format=XR24 addfb=ok commit=ok
+RESULT testonly format=AR24 addfb=ok commit=ok
+VERDICT lcdif_probe: DONE
+```
+
+- All seven listed formats are accepted by ADDFB2 without the modifier flag
+  and by `TEST_ONLY` (observed 2026-11-30). This answers the five formats
+  that the 2026-11-28 sweep left not measured. It also confirms that the
+  `addfb=EINVAL` in `kms_sweep modifiers` came from the modifier flag, not
+  from the formats (inferred: same formats, the only difference is the flag).
+- These checks used `ALLOW_MODESET`, so they show that the format is
+  accepted, not that switching format needs no modeset. The real commits
+  below (XR24, AR24, AB24, with no modeset flag) show that a 32-bit format
+  change at the same pitch does not need one (observed 2026-11-30). A
+  16-bit format at the running mode changes the pitch (3840 against 7680),
+  and per the pitch result it would then need `ALLOW_MODESET` (inferred,
+  not measured).
+
+### Pitch change (proposal item 5)
+
+Observed 2026-11-30
+([`lcdif-pitch.txt`](observed/imx8mp-x2-2026-11-30/lcdif-pitch.txt)). Both
+buffers are XR24 at 1920x1080. The base buffer is solid blue with pitch 7680
+(the same as the console's buffer). The wide buffer is solid green on a dumb
+buffer 64 px wider, so its pitch is 7936:
+
+```text
+RESULT pitch step=base pitch=7680 commit=ok
+RESULT pitch step=wide pitch=7936 testonly=1 allow_modeset=0 commit=EINVAL
+RESULT pitch step=wide pitch=7936 testonly=1 allow_modeset=1 commit=ok
+RESULT pitch step=wide pitch=7936 testonly=0 allow_modeset=0 commit=EINVAL
+RESULT pitch step=wide pitch=7936 testonly=0 allow_modeset=1 commit=ok
+RESULT pitch step=reset pitch=7680 allow_modeset=1 commit=ok
+RESTORE ok
+VERDICT lcdif_probe: DONE
+```
+
+- **A framebuffer pitch change is refused with `EINVAL` without
+  `ALLOW_MODESET`, both under `TEST_ONLY` and in a real commit. With
+  `ALLOW_MODESET` it is accepted in both** (observed 2026-11-30).
+  `TEST_ONLY` predicts the real commit correctly here. This matches the
+  source reading that a pitch change forces a full modeset (read from source,
+  `lcdifv3-plane.c:~70-77` at `lf-6.6.52-2.2.2`). The board's own 6.12 source
+  was not read, but the behaviour now agrees with it (observed 2026-11-30 for
+  the behaviour; the match with the source is inferred).
+- A same-pitch buffer swap (console fb → base, no modeset flag) is accepted
+  (observed 2026-11-30).
+- The pitch case was judged by the commit results only. No KVM frame was
+  judged for the blue and green buffers. How long the forced modeset blanks
+  the output: not measured.
+
+### Alpha channel and the picture
+
+Observed 2026-11-30
+([`lcdif-alpha-90s.txt`](observed/imx8mp-x2-2026-11-30/lcdif-alpha-90s.txt)).
+Three full-screen buffers were committed in turn without the modeset flag
+and held for 90 s each. Every one stores #ff8000 in all four quadrants, with
+alpha 0x00, 0x40, 0xc0 and 0xff (top left, top right, bottom left, bottom
+right). XR24 is the reference (the X byte holds the same values and is
+ignored by definition). AB24 has the colour bytes in R, G, B, A order.
+
+```text
+LAYOUT alpha rgb=#ff8000 tl=0x00 tr=0x40 bl=0xc0 br=0xff
+RESULT alpha format=XR24 commit=ok seconds=90
+RESULT alpha format=AR24 commit=ok seconds=90
+RESULT alpha format=AB24 commit=ok seconds=90
+RESTORE ok
+VERDICT lcdif_probe: DONE
+```
+
+One KVM frame per phase, taken about 45-65 s into each hold, was judged by
+`scripts/camera-check.py` (`panel full`, rotation 0, tolerance 60) against
+two hypotheses fixed before judging. One is
+[`alpha-ignored.json`](observed/imx8mp-x2-2026-11-30/alpha-ignored.json):
+every quadrant #ff8000. The other is
+[`alpha-vs-black.json`](observed/imx8mp-x2-2026-11-30/alpha-vs-black.json):
+each quadrant alpha/255 × #ff8000, that is (0,0,0), (64,32,0), (192,96,0)
+and (255,128,0). This adapts the method of
+[`imx8mp-x2-alpha-check.md`](imx8mp-x2-alpha-check.md) to the probe's quadrant
+pattern. Observed 2026-11-30:
+
+| Frame | `alpha-ignored.json` | `alpha-vs-black.json` | Measured, every quadrant |
+| --- | --- | --- | --- |
+| [`alpha-xr24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-xr24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+| [`alpha-ar24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-ar24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+| [`alpha-ab24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-ab24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+
+- **The per-pixel alpha of AR24 and AB24 does not change the HDMI picture
+  on the LCDIF3 primary.** Alpha 0x00 shows the stored colour just like 0xff,
+  and the picture is the same as the XR24 reference (observed 2026-11-30).
+  This is outcome A ("ignored") of the alpha-check note. As that note says,
+  a premultiplied blend over black would look the same with this pattern, so
+  "shown as stored" is the finding, not how the hardware gets there
+  (inferred).
+- AB24 shows orange, not blue, so the driver programs the R/B order of AB24
+  correctly (observed 2026-11-30).
+- KVM caveat: the screenshot tool returns the frame from the previous
+  request. So two calls were made back to back in each hold, and the second
+  frame was kept. The first run (`--seconds 40`,
+  [`lcdif-alpha-40s.txt`](observed/imx8mp-x2-2026-11-30/lcdif-alpha-40s.txt))
+  printed the same `RESULT` lines and also gave `VERDICT: PASS` for
+  "ignored". Its "AB24" frame was a late AR24 frame, so its frames are not
+  kept (observed 2026-11-30). After each run's `RESTORE ok` the KVM showed
+  the fbdev console again (observed 2026-11-30).
+
+### Display-manager state
+
+- Before (observed 2026-11-30): no process had `/dev/dri/*` open, and there
+  was no compositor or display process. The OpenRC default runlevel had the
+  same 10 services started as on 2026-11-28. Podman containers
+  `slint-home-automation` and `slint-launcher` were both `Exited`. HDMI-A-1
+  was `connected`, LVDS-1 `disconnected`, and the KVM showed the fbdev
+  console. `x2-display-state.sh snapshot` recorded the boot id, kernel
+  `6.12.105-0-at` and `unit systemctl unavailable`, with no `dri` or
+  `container` line.
+- Nothing was stopped: the probe got DRM master without stopping anything,
+  so there was nothing to restart.
+- After (observed 2026-11-30): `x2-display-state.sh compare` printed
+  `SAME`. The boot id was the same, and still no process held `/dev/dri/*`.
+  The same 10 services were started, with restart count `(0)` for
+  `armadillo-twin-agentd`. Both containers were `Exited`, HDMI-A-1 was
+  `connected` and LVDS-1 `disconnected`. The KVM showed the fbdev console.
+  Every deployed file was removed (`x2-board-cleanup.sh`: removed 5, missing
+  0), and the directory too. `/tmp` held only the boot-time `.ICE-unix` and
+  `.X11-unix` directories, as before.
+- `scripts/x2-session.sh` was tried first. It failed in its copy step and
+  copied no binary. It left two directories under `/tmp` with its helper
+  scripts and a `before.txt`, which were removed by hand before the runs
+  (observed 2026-11-30). See the report of item x2-measure for the cause.
+
+### Against the profile
+
+`DriverProfile::Imx8mpLcdifv3` (`crates/composition-drm/src/profile/imx8mp.rs`)
+is not contradicted. It keeps the seven formats, and all seven are accepted.
+It leaves the pitch-change modeset to `TEST_ONLY`, and `TEST_ONLY` reports it
+correctly. It leaves plane alpha and blend as KMS reports them, and the
+alpha byte is ignored (observed 2026-11-30 for the results; the comparison
+is inferred). Its doc comment still calls the five formats, the pitch case
+and the alpha effect "not measured". The code was not changed by this item.
+Inferred consequence for the planner: a translucent AR24/AB24 layer placed
+alone on this primary is shown opaque, so a scene that needs it blended over
+the background has to be composed in software first.
+
+### Still not measured
+
+- How long the output blanks during the forced modeset of a pitch change.
+- The KVM picture of the 16-bit formats (RG16, AR15, XR15), and whether a
+  16-bit buffer at the running mode needs `ALLOW_MODESET` (its pitch
+  differs).
+- The LVDS CRTC 34: still forced off by `video=LVDS-1:d`. Enabling it is a
+  boot-chain change and stays out of scope.
+
 ## Proposed DriverProfile
 
 The variant is implemented (see Implementation below). It extends the
@@ -381,8 +572,10 @@ sections above and does not replace them. Tags:
 **read from source** = read in a kernel tree, as recorded by
 [`imx8mp-lcdif-source.md`](imx8mp-lcdif-source.md). **inferred** = concluded,
 neither seen nor stated. The `TEST_ONLY` session of 2026-11-28 has merged, so
-rows 1-3 of the list below are settled. Rows 4 and 5 stay open. A host test
-is a check of the code against the recorded dumps, not a hardware result.
+rows 1-3 of the list below are settled. Rows 4 and 5 are settled by the
+session of 2026-11-30 (section "Pitch, formats and alpha picture
+(2026-11-30)"). A host test is a check of the code against the recorded
+dumps, not a hardware result.
 
 ### Is an existing variant enough?
 
@@ -408,13 +601,13 @@ source below. What `Generic` cannot say is the position limit below.
 | Driver string it matches | none by itself. The DRM name is `imx-drm` (card1), and the older i.MX6 IPU driver also reports `imx-drm`, so the name is ambiguous. The caller selects the variant. A guard can also check the DT compatible `fsl,imx8mp` (`soc.txt`) | observed 2026-11-28 for the name and the compatible; the i.MX6 IPU overlap is inferred |
 | Sysfs hint for a tool | the CRTC's component device is `imx-lcdifv3-crtc.N`, with a parent bound to `imx-lcdifv3` | observed 2026-11-28 |
 | Planes per CRTC | one primary, no overlay, no cursor. The variant adds nothing: it takes what KMS reports | observed 2026-11-28 (KMS); read from source (vendor `lcdifv3-plane.c`: only the primary type is handled, overlay is a "TODO") |
-| Formats | the seven KMS formats XR24, AR24, RG16, XB24, AB24, AR15, XR15, linear only. No YUV, no modifier | observed 2026-11-28 (list, no `IN_FORMATS`); read from source (the same seven, `lcdifv3-plane.c:22-30` at `lf-6.6.52-2.2.2`, linear only) |
+| Formats | the seven KMS formats XR24, AR24, RG16, XB24, AB24, AR15, XR15, linear only. No YUV, no modifier. All seven are accepted by `TEST_ONLY` full screen with ADDFB2 without the modifier flag | observed 2026-11-28 (list, no `IN_FORMATS`); observed 2026-11-30 (all seven accepted); read from source (the same seven, `lcdifv3-plane.c:22-30` at `lf-6.6.52-2.2.2`, linear only) |
 | Scaling | none: `scaling: None` on every plane, set explicitly and not left to the default | observed 2026-11-28 (no scaling property); read from source (`DRM_PLANE_NO_SCALING` both ways, `lcdifv3-plane.c:~62-65`) |
 | zpos | fixed 0, immutable. Nothing to set | observed 2026-11-28 |
 | Plane alpha | `plane_alpha: false` (KMS already says so) | observed 2026-11-28 |
-| Blend modes | left as KMS reports (premultiplied is only composition-drm's default for an absent property). With one plane at zpos 0 nothing lies below it, so whether the `AR24` alpha is used by the scanout is not visible to the planner | observed 2026-11-28 for the absent property; the effect of the alpha channel is not measured |
+| Blend modes | left as KMS reports (premultiplied is only composition-drm's default for an absent property). With one plane at zpos 0 nothing lies below it. The `AR24`/`AB24` alpha byte does not change the HDMI picture: alpha 0x00 to 0xff all show the stored colour, the same as XR24, so a translucent layer on the primary is shown opaque | observed 2026-11-28 for the absent property; observed 2026-11-30 for the picture (KVM, `camera-check.py` `VERDICT: PASS` for "ignored", `VERDICT: FAIL` for "blended over black", XR24, AR24 and AB24) |
 | Position limit | the primary must sit at CRTC (0,0): a non-zero `crtc_x` or `crtc_y` is rejected, and so is an invisible plane. Proposal: set `full_output_only = true` on the primary. That is stricter than the source (origin, not full size), so it errs on the safe side | read from source (`lcdifv3-plane.c:~55-57`, `~67-68`); choosing the stricter flag is inferred |
-| Pitch change | a change of framebuffer pitch forces a full modeset, because the pitch registers cannot change while the controller runs. The planner cannot express this | read from source (`lcdifv3-plane.c:~70-77`); how it shows under `TEST_ONLY` is not measured |
+| Pitch change | a change of framebuffer pitch forces a full modeset, because the pitch registers cannot change while the controller runs. The planner cannot express this. On the board, a pitch change (7680 → 7936) is refused with `EINVAL` without `ALLOW_MODESET`, in `TEST_ONLY` and in a real commit, and accepted with it in both. `TEST_ONLY` therefore reports the rule, and the profile can leave it there | read from source (`lcdifv3-plane.c:~70-77`); observed 2026-11-30 (`lcdif_probe pitch`) |
 | `ResourceGroup` | none. No shared scaler, fetch unit or blender is exposed or was read. No "one plane per CRTC" group either, since the plane list already has one plane per CRTC | inferred |
 | Cross-CRTC limits | not modelled. Whether LCDIF2 and LCDIF3 can run together and share pixel clocks was not worked out | not measured |
 
@@ -436,8 +629,9 @@ Atmark kernel's own source was not read.
 ### What `TEST_ONLY` on the board should confirm
 
 Rows 1-3 are settled by the `TEST_ONLY` sweep of 2026-11-28 (the sweep
-section above and the dumps in the observed directory); rows 4 and 5 are still
-open and belong to the next board session.
+section above and its dumps, observed 2026-11-28). Rows 4 and 5 are
+settled by the session of 2026-11-30 (its section above and
+[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md)).
 
 1. Settled, observed 2026-11-28: a second layer on a second plane is
    impossible, because no second plane exists. A primary-only commit is
@@ -449,12 +643,16 @@ open and belong to the next board session.
    the whole mode from (0,0). An offset plane and a smaller plane at the
    origin were refused with `EINVAL`. `full_output_only` therefore matches the
    board and is not too strict.
-4. Open (not measured): `AR24` and `AB24` buffers are accepted on the primary
-   (AR24 was accepted by `TEST_ONLY`, AB24 not measured). Whether the alpha
-   channel changes the picture needs the KVM picture and is not a `TEST_ONLY`
-   fact.
-5. Open (not measured): a framebuffer with a different pitch is accepted with
-   or refused without the modeset flag.
+4. Settled, observed 2026-11-30: `AR24` and `AB24` buffers are accepted on
+   the primary, by `TEST_ONLY` and by a real commit without the modeset flag.
+   So are RG16, XB24, AR15 and XR15 (`TEST_ONLY`, ADDFB2 without the modifier
+   flag). The alpha channel does not change the KVM picture: XR24, AR24 and
+   AB24 quadrants with alpha 0x00/0x40/0xc0/0xff all measure (227,121,21),
+   and `camera-check.py` gives `VERDICT: PASS` against "alpha ignored" and
+   `VERDICT: FAIL` against "blended over black".
+5. Settled, observed 2026-11-30: a framebuffer with a different pitch is
+   refused (`EINVAL`) without the modeset flag and accepted with it, both
+   under `TEST_ONLY` and in a real commit.
 
 ### Implementation
 
