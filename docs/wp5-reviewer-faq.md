@@ -20,7 +20,7 @@ No. Both projects are C, and the proposal does not offer a Rust patch to either.
 
 Three reasons are recorded, and all three come from reading the sources. The contracts differ: libliftoff returns the best partial allocation and the caller composites the rest, while the engine's `Plan` puts every layer on a plane or refuses the frame (recorded, [`wp5-gap-analysis.md`](wp5-gap-analysis.md) §4; read from source 2026-11-28). libliftoff allocates in every `liftoff_output_apply`, which blocks it on the MCU targets, and it has no buffer lifecycle (read from source (2026-11-28), [`wp5-proposal.md`](wp5-proposal.md) §6.1). The advisory form (O1) answers libliftoff's own question as a separate call. That is a design argument. No patch to libliftoff was drafted or tried ([`wp5-proposal.md`](wp5-proposal.md) §4.4).
 
-### Q4. Is it faster, or does it use fewer test commits, than libliftoff?
+### Q4. Is it faster, or does it use fewer test commits, than libliftoff? (not measured)
 
 Not shown. Planning time against libliftoff, fewer `TEST_ONLY` commits, lower CPU, memory or power, and a smaller footprint are all **not measured** ([`wp5-proposal.md`](wp5-proposal.md) §6.4; read 2026-11-29). The only comparison is a host cross-check on a fake kernel model (host only, 2026-11-28, [`liftoff-crosscheck-report.md`](liftoff-crosscheck-report.md)). It also lists cases that go the other way, for example a frame where the engine stopped with `LimitExceeded` and libliftoff answered ([`wp5-proposal.md`](wp5-proposal.md) §6.2). A board-backed comparison is only planned ([`wp5-04-crosscheck-plan.md`](wp5-04-crosscheck-plan.md), a plan written 2026-11-28, no result).
 
@@ -60,7 +60,7 @@ On a host model, mostly. For the `fill`, `zperm`, `fmt`, `tie` and `alpha0` inpu
 
 ### Q12. What are the dependency and `no_std` footprint, and the Rust version needed?
 
-`composition-core` has no `[dependencies]` section and is `no_std` (read from source, 2026-11-29, `crates/composition-core/Cargo.toml`). CI builds it, and the engine static library without `std`, for `thumbv7em-none-eabihf`, and links freestanding images for Cortex-M7 and Cortex-R5 (read from source 2026-11-28, [`ci.md`](ci.md)); nothing runs in that job. `scripts/core-size.sh` prints section sizes of those builds, host cross-build sizes and not a board result. This page quotes no size figure, because none is recorded in the documents it read. The declared minimum Rust version is 1.83, measured on a host at an earlier commit than this page ([`msrv.md`](msrv.md), observed on host 2026-11-28). Crates that link the Linux DRM route use external crates; their licences are listed in [`third-party-licences.md`](third-party-licences.md) (read from source 2026-11-28).
+`composition-core` has no `[dependencies]` section and is `no_std` (read from source, 2026-11-29, `crates/composition-core/Cargo.toml`). CI builds it, and the engine static library without `std`, for `thumbv7em-none-eabihf`, and links freestanding images for Cortex-M7 and Cortex-R5 (read from source 2026-11-28, [`ci.md`](ci.md)); nothing runs in that job. `scripts/core-size.sh` prints section sizes of those builds, host cross-build sizes and not a board result. This page quotes no size figure, because none is recorded in the documents it read. The declared minimum Rust version is 1.83; the offered crates (`composition-core`, `composition-ffi`, the staticlib) build and test on 1.83.0 (host only, 2026-11-29, [`wp5-msrv-offered.md`](wp5-msrv-offered.md)). Crates that link the Linux DRM route use external crates; their licences are listed in [`third-party-licences.md`](third-party-licences.md) (read from source 2026-11-28).
 
 ### Q13. How is it tested?
 
@@ -91,6 +91,6 @@ Not as a finished feature. The stateless forms exist; the engine form `Engine::a
 ## What this page does not do
 
 - It promises no acceptance by libliftoff, Weston or AGL, and no maintenance.
-- It decides no owner question. D1 to D9 stay open in [`wp5-proposal.md`](wp5-proposal.md) §7.
+- It decides no owner question. D1 to D9 stay open in [`wp5-proposal.md`](wp5-proposal.md) §7; the open decisions are collected in [`wp5-owner-checklist.md`](wp5-owner-checklist.md).
 - It adds no measurement. Where the repository has none, the answer says **not measured**.
 - Licence statements are inferred, not legal advice.
