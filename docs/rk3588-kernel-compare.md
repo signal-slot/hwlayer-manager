@@ -95,11 +95,13 @@ The question of Armbian patches applies to every row and is not repeated.
   formats) changed. Row 13 and the unknown row 15 matter for multi-output
   ordering and flip timing, and should be kept in mind when Q9 is measured.
 - **Still open**: whether the Armbian patch set changes
-  `drivers/gpu/drm/rockchip/` (unknown). Reason, 2026-11-29: the
-  `armbian/build` clone in the dependency cache has no `patch/kernel`
-  checked out, and the host refused the `git sparse-checkout` and
-  `git clone` commands needed to fetch it; see
-  `docs/rk3588-armbian-vop2-patches.md`. Also still open: the vendor cells
+  `drivers/gpu/drm/rockchip/`. 2026-11-30: the file names of
+  `patch/kernel/archive/rockchip64-6.18` at `armbian/build` `main`
+  `95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd` were read (read from source);
+  none names VOP2, and only `general-drm-rockchip-Set-dma-mask-to-64-bit.patch`
+  is a `drm-rockchip` candidate. Patch bodies could not be downloaded, so
+  the verdict that no patch changes the compared rows is inferred from
+  names; see `docs/rk3588-armbian-vop2-patches.md`. Also still open: the vendor cells
   marked "not read" (rows 13, 14, 15) and unknown (row 15). Rows 7 and 8
   were resolved from the cached `develop-6.1` @ `77168c8d`
   `rockchip_drm_vop2.c`; the remaining vendor cells rest on the cited docs.
