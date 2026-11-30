@@ -155,11 +155,28 @@ As the source shows it (header comment and `ce_advise` in `lib.rs`):
   "unknown profile" error to report. `DriverProfile` data reaches the call
   only as the `caps` the caller builds (see `advise_profiles.rs`).
 - Where the source is silent: the exact cases that raise `CE_ERR_SEARCH_LIMIT`
-  for given `max_*` values, what the default limits are numerically, thread
-  safety (the function keeps no state between calls), and any timing or stack
-  cost beyond the header's "about the size of `ce_capabilities`": not measured.
+  for given `max_*` values, what the default limits are numerically, and any
+  timing or stack cost beyond the header's "about the size of
+  `ce_capabilities`": not measured.
+- Threads. The `ce_advise` header comment says "Thread-safety: not specified"
+  (read from source, 2026-11-30); the file header says the engine (the
+  `ce_engine` object, not `ce_advise`) is not thread safe. The test
+  `crates/composition-ffi/tests/advise_threads.rs` runs `ce_advise` from
+  several host threads at once on one fixed scene, each with its own output
+  structures, and compares every result with a single-threaded call. That
+  shows only that such calls were re-entrant in that test on the host; it is
+  not a stated guarantee, and sharing one `ce_advice` between threads or a
+  `check` callback that is not itself thread safe is outside it. Treat
+  thread safety as not specified until
+  [wp5-api-stability.md](wp5-api-stability.md) or the header says otherwise.
 
 ## See also
 
 - [advisory-planner-design.md](advisory-planner-design.md)
 - [wp5-proposal.md](wp5-proposal.md)
+- [examples/c/](../examples/c/): a minimal C program calling `ce_advise`
+- [c-advise-example-run.md](c-advise-example-run.md): host record of building
+  and running that example
+- [wp5-api-stability.md](wp5-api-stability.md): API/ABI stability statement
+- [driver-profile-table.md](driver-profile-table.md): `DriverProfile`
+  capability data as a table
