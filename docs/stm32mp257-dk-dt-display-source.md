@@ -178,3 +178,36 @@ All items below need the board or the image's own device-tree source, and none w
 3. Whether the image's `stm32mp257f-dk-resmem.dtsi` matches either ST commit, including the `ltdc-sec-*` addresses.
    Not observed.
 4. Whether `bootph-some-ram` on `&ltdc` (ST 6.18 only) has any counterpart in the image. Not observed.
+
+## Mainline v6.18 display-node status table (2026-11-30)
+
+Item `dk-dt-mainline-short`, host only, no board access. `arch/arm64/boot/dts/st/stm32mp257f-dk.dts` at mainline tag
+`v6.18` was fetched on 2026-11-30 from raw GitHub (`raw.githubusercontent.com/torvalds/linux/v6.18/...`): HTTP 200,
+136 lines, outside the working tree, nothing fetched is committed. The DK file lines below were read in that fetch. The
+`.dtsi` lines are the ones recorded in the section "Mainline v6.18 has the DK file, but without the display graph" above
+(read from a `v6.18` blobless fetch); they were not re-fetched for this table. All rows: read from source, tag `v6.18`.
+
+| Node | In `stm32mp257f-dk.dts` | Where mainline has it | Status at `v6.18` |
+|---|---|---|---|
+| `ltdc` (`display-controller@48010000`) | no `&ltdc` reference (file is lines 1-136, no `ltdc`) | `stm32mp251.dtsi:1571-1581` | `disabled`, never enabled for the DK |
+| `dsi` | none | no DSI host node in any included `.dtsi` | absent |
+| `adv7535` (`hdmi@3d`) | none; the file has no I2C bus node and no `hdmi` | none | absent |
+| `lvds` (`lvds@48060000`) | none | `stm32mp255.dtsi:15-25` | `disabled`, never enabled for the DK |
+| `panel-lvds` | none | none (mainline wires a panel only on `stm32mp257f-ev1.dts:311-330`) | absent |
+| backlight (`panel-lvds-backlight`) | none | none | absent |
+
+What the DK file does contain (lines 17-136): root node and `model` (`:17-19`), aliases (`:21-24`), `chosen` (`:26-28`),
+`gpio-keys` (`:30-44`), `gpio-leds` (`:46-56`), `memory@80000000` (`:58-61`), `reserved-memory` with only `fw@80000000`
+(`:63-73`), and `&arm_wdt`, `&ethernet1`, `&scmi_regu`, `&sdmmc1`, `&usart2` (`:76-136`). The includes are lines 9-15.
+
+Differences from the ST tree, relevant to the open question of why the board shows LVDS, panel and backlight disabled:
+
+1. Mainline's DK file never sets `status = "okay"` on any display node, because it references none. So a mainline-style
+   DK device tree leaves `lvds` and `ltdc` `disabled`, which is the state the board file records for LVDS. The two ST
+   trees (above) set LVDS, panel and backlight `okay`.
+2. This is a consistent-with observation, not an explanation. The board records an LTDC with `st,stm32mp25-ltdc` and
+   `st,syscon`, DSI and an ADV7535 path, which mainline does not have at all. A pure mainline DK tree would not show
+   them. The board's LVDS-off state therefore is not "the mainline tree"; it is a tree with the ST display graph and
+   LVDS, panel and backlight turned off by something else (overlay, variant file, bootloader patching), as open
+   question 1 already says. Not observed.
+3. Nothing here is a claim about the board's own `.dtb`.
