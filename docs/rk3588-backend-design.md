@@ -232,6 +232,7 @@ from the session and comparison files linked in them.
   ordering doubt resolves to "the Cluster planes list no linear pairs"
   (`TEST_ONLY` still accepts linear on Cluster). Raising `MAX_FORMATS` is a
   composition-core decision: recorded in
+  [`rk3588-format-cap-finding.md`](rk3588-format-cap-finding.md) and
   [`rk-hvs-caps-finding.md`](rk-hvs-caps-finding.md), not changed here.*
 - **Q2.** Which kernel does the target run: vendor 6.1 or a 6.18-based
   kernel (the recorded board)? Rotation, `support-multi-area`, the Primary
@@ -282,7 +283,13 @@ from the session and comparison files linked in them.
   cause of the refusal at five is not identified by the measurement. The
   source row `win_size / nvps = 4` for the two used video ports matches
   ([`rk3588-vop2-window-assign-source.md`](rk3588-vop2-window-assign-source.md),
-  read from source); a device tree with one used port would allow eight (§4),
+  read from source). The per-port layer budget and the one count check in
+  `vop2_crtc_atomic_check` (`nplanes > nlayers` returns `-EINVAL`, so plane 5
+  on two ports) are rows A8, B1 and B10 of
+  [`rk3588-vop2-window-limits-source.md`](rk3588-vop2-window-limits-source.md)
+  (read from source; no other window-count, bandwidth or AFBC rule refuses
+  eight windows, rows B9 and C6, inferred). The recorded maximum of 4 is
+  pinned by `crates/composition-drm/tests/sweep_combos_rk3588.rs`. A device tree with one used port would allow eight (§4),
   untested.*
 - **Q5.** Should the planner prefer Esmart for plain RGB to leave Cluster
   free for AFBC and rotation? The core has no cost model; adding one is
@@ -322,7 +329,9 @@ from the session and comparison files linked in them.
   from source, vendor `develop-6.1` @ 77168c8d) they become planes only with
   the device-tree flag `support-multi-area`, up to 24 registered windows, an
   upper bound and not a confirmed count (inferred). The vendor tree is not
-  what the board runs and was not tested.*
+  what the board runs and was not tested. The recorded plane list is pinned
+  against the source prediction by
+  `crates/composition-drm/tests/plane_exposure_rk3588.rs`.*
 - **Q9.** Overlay-plane flip behaviour and latch reporting: nothing was
   committed in the recording, so the `Latched` event semantics (page-flip
   event per CRTC) are not evidenced for this driver.
