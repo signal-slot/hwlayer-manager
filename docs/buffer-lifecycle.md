@@ -1,6 +1,6 @@
 # Buffer and frame lifecycle: states and events as the code implements them
 
-Status: source read, written 2026-11-29 from the tree at commit `b536b1e`. **No hardware result is
+Status: source read, written 2026-11-29 from the tree at commit `35b7b40`. **No hardware result is
 claimed.** Nothing was run on a board and nothing was measured. This note assembles what is already
 on `main` and links to it. It covers `SoW.md` §7 ("Buffer, synchronization, and failure semantics")
 and the §11 risk "Presentation events are mistaken for buffer release". It creates no new evidence.
@@ -72,11 +72,11 @@ All paths are relative to the repository root.
 
 ## 4. DRM: flip events onto latched
 
-- Read from source (`crates/composition-drm/src/lib.rs:1362-1366`): the real commit asks for
-  `PAGE_FLIP_EVENT`; `commit` itself is at `:1342`.
-- Read from source (`lib.rs:1034-1062`, in `read_events` at `:998`): a DRM `PageFlip` event for a
+- Read from source (`crates/composition-drm/src/lib.rs:1369-1373`): the real commit asks for
+  `PAGE_FLIP_EVENT`; `commit` itself is at `:1348`.
+- Read from source (`lib.rs:1037-1064`, in `read_events` at `:1001`): a DRM `PageFlip` event for a
   CRTC with a pending submission is turned into `BackendEvent::Latched` for that submission; a flip
-  with nothing pending is ignored. `poll_event` is at `:1404`.
+  with nothing pending is ignored. `poll_event` is at `:1435`.
 - Read from source: the DRM backend emits no release. `Released` comes from `Presentation::latched`
   (section 2).
 - The details, the second-commit-while-pending case and the kernel's answers are in
@@ -104,14 +104,16 @@ Read only. Another plan is changing these files, so line numbers may move.
 
 - Read from source (`crates/composition-ffi/include/composition_engine.h:254-259`): buffer states
   `CE_BUFFER_UNKNOWN` (-1), `CE_BUFFER_WRITABLE`, `CE_BUFFER_READY`, `CE_BUFFER_SUBMITTED`,
-  `CE_BUFFER_SCANNING`. `ce_buffer_state` (`crates/composition-ffi/src/lib.rs:862`) produces them.
+  `CE_BUFFER_SCANNING`. `ce_buffer_state` (declared in `composition_engine.h`, implemented as `ce_buffer_state` in
+  `crates/composition-ffi/src/lib.rs`) produces them.
 - Read from source (`composition_engine.h:261-272`): event kinds `CE_EVENT_PRESENTED` (0),
   `CE_EVENT_DROPPED`, `CE_EVENT_RELEASED`, `CE_EVENT_DEVICE_LOST`, `CE_EVENT_CAPABILITIES_CHANGED`,
   `CE_EVENT_LATCH_TIMEOUT`. The mapping from `DisplayEvent` is in `ce_poll_event`
-  (`lib.rs:951`, mapping `:967-990`).
+  (`ce_poll_event` in `crates/composition-ffi/src/lib.rs`, declared in `composition_engine.h`).
 - Read from source (`composition_engine.h:210-213`): backend-side events `CE_BACKEND_LATCHED` (0),
   `CE_BACKEND_DEVICE_LOST`, `CE_BACKEND_CAPABILITIES_CHANGED`; the Rust adapter maps them at
-  `lib.rs:608-618`. There is no backend-side release event.
+  the `poll_event` method of the backend adapter in `crates/composition-ffi/src/lib.rs`
+  (`ce_backend_event`, `ce_backend_ops.poll_event`). There is no backend-side release event.
 - Read from source (`composition_engine.h:237-246`): the header's contract for a backend commit:
   success means accepted, not shown; a commit replaced before its latch must not be reported as
   latched (with the exception stated there).
