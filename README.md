@@ -137,6 +137,7 @@ Writing and running one: [`docs/board-tests.md`](docs/board-tests.md).
 - [`docs/advisory-planner-design.md`](docs/advisory-planner-design.md): planner-only / advisory entry point.
 - [`docs/libliftoff-crosscheck.md`](docs/libliftoff-crosscheck.md): cross-checking the planner against libliftoff.
 - [`docs/sync-fences.md`](docs/sync-fences.md): readiness, fences and release.
+- [`docs/fences/`](docs/fences/): fence notes (kernel source reads, recorded-probe property presence, the i.MX95 board-check design, test matrix).
 - [`docs/twoplane-backend.md`](docs/twoplane-backend.md): the C two-plane backend and what a board test still needs.
 
 ### WP5 deliverable docs
