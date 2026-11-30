@@ -23,13 +23,13 @@ mod common;
 use std::fs::File;
 use std::os::fd::{AsRawFd, OwnedFd};
 
+use common::props::{lookup, parse_props, Buffers};
 use common::recorded;
-use composition_core::planner::{plan, BufferLookup};
+use composition_core::planner::plan;
 use composition_core::{
-    BackendError, BlendMode, BufferId, BufferInfo, Capabilities, Frame, Layer, Modifier, OutputId,
-    PixelFormat, PlaneId, Rect, Size,
+    BackendError, BlendMode, BufferId, Capabilities, Frame, Layer, OutputId, PlaneId, Rect, Size,
 };
-use composition_drm::fence::{property_id, FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
+use composition_drm::fence::{FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
 
 struct Soc {
     name: &'static str,
@@ -76,62 +76,7 @@ impl Rng {
     }
 }
 
-type Props = Vec<(u32, Vec<(String, u32)>)>;
-
-/// Plane and CRTC blocks of a `props` dump with `(name, id)` properties.
-fn parse_props(text: &str) -> (Props, Props) {
-    let (mut planes, mut crtcs): (Props, Props) = (Vec::new(), Vec::new());
-    // 0 = other, 1 = plane, 2 = crtc
-    let mut block = 0;
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("plane ") {
-            planes.push((rest.split(':').next().unwrap().parse().unwrap(), Vec::new()));
-            block = 1;
-        } else if let Some(rest) = line.strip_prefix("crtc ") {
-            crtcs.push((rest.split(' ').next().unwrap().parse().unwrap(), Vec::new()));
-            block = 2;
-        } else if !line.starts_with(' ') {
-            block = 0;
-        } else if let Some((name, rest)) = line.trim().split_once(" (id ") {
-            let Some((id, _)) = rest.split_once("):") else {
-                continue;
-            };
-            let entry = (name.to_string(), id.parse().unwrap());
-            match block {
-                1 => planes.last_mut().unwrap().1.push(entry),
-                2 => crtcs.last_mut().unwrap().1.push(entry),
-                _ => {}
-            }
-        }
-    }
-    (planes, crtcs)
-}
-
-fn lookup(list: &[(String, u32)], name: &str) -> Option<u32> {
-    property_id(list.iter().map(|(n, id)| (n.as_str(), *id)), name)
-}
-
 const BUFFERS: u32 = 4;
-
-struct Buffers(Size);
-
-impl BufferLookup for Buffers {
-    fn buffer_info(&self, buffer: BufferId) -> Option<BufferInfo> {
-        if !(1..=BUFFERS).contains(&buffer.0) {
-            return None;
-        }
-        let (size, format) = if buffer.0 == 1 {
-            (self.0, PixelFormat::XRGB8888)
-        } else {
-            (Size::new(128, 128), PixelFormat::ARGB8888)
-        };
-        Some(BufferInfo {
-            size,
-            format,
-            modifier: Modifier::LINEAR,
-        })
-    }
-}
 
 /// A background plus `count - 1` overlays; overlay buffers may repeat.
 fn random_layers(rng: &mut Rng, size: Size, count: usize) -> Vec<Layer> {
@@ -204,7 +149,7 @@ fn random_fence_assignment_matches_the_model_on_every_recorded_topology() {
                 output: output.id,
                 layers: &layers,
             };
-            let Ok(plan) = plan(&frame, &caps, &Buffers(output.size)) else {
+            let Ok(plan) = plan(&frame, &caps, &Buffers(output.size, BUFFERS)) else {
                 continue;
             };
             planned += 1;
@@ -343,7 +288,7 @@ fn unfenced_frames_add_nothing_whatever_the_topology_variant() {
                 output: output.id,
                 layers: &layers,
             };
-            let Ok(plan) = plan(&frame, &caps, &Buffers(output.size)) else {
+            let Ok(plan) = plan(&frame, &caps, &Buffers(output.size, BUFFERS)) else {
                 continue;
             };
             // A fence on a buffer no layer shows changes nothing.
