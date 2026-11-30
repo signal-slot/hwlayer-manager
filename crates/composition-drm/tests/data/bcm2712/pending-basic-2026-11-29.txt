@@ -1,0 +1,87 @@
+# pending_probe, Raspberry Pi 5 (BCM2712 HVS6), kernel 6.18.50+rpt-rpi-2712, observed 2026-11-29 host UTC.
+# Quoted verbatim from docs/vc4-hvs-session-rpi5-pending-basic-2026-11-29.md (--flips 8, --replace,
+# --replace-blocking, --cursor-move). Nothing was removed from the logs as the doc shows them.
+# RUN flips
+DATE 2026-11-29T02:37:41Z
+KERNEL 6.18.50+rpt-rpi-2712
+DEVICE /dev/dri/card1
+DRIVER vc4 version 0.0.0
+MODE 1920x1080@60Hz connector 35 crtc 94 (running mode, no modeset)
+START crtc_active=1 overlay=107 primary=83 primary_fb=680 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+SETUP commit=ok
+SETUP events=1
+FLIP n=1 fb=684 commit=ok seq=2171355 ts_us=36230830379 vblank_before=2171354 vblank_after=2171355 submit_to_event_us=16614 errno=0 return_us=33
+FLIP n=2 fb=685 commit=ok seq=2171356 ts_us=36230847045 vblank_before=2171355 vblank_after=2171356 submit_to_event_us=16658 errno=0 return_us=11
+FLIP n=3 fb=683 commit=ok seq=2171357 ts_us=36230863712 vblank_before=2171356 vblank_after=2171357 submit_to_event_us=16648 errno=0 return_us=17
+FLIP n=4 fb=684 commit=ok seq=2171358 ts_us=36230880379 vblank_before=2171357 vblank_after=2171358 submit_to_event_us=16661 errno=0 return_us=8
+FLIP n=5 fb=685 commit=ok seq=2171359 ts_us=36230897045 vblank_before=2171358 vblank_after=2171359 submit_to_event_us=16655 errno=0 return_us=11
+FLIP n=6 fb=683 commit=ok seq=2171360 ts_us=36230913712 vblank_before=2171359 vblank_after=2171360 submit_to_event_us=16658 errno=0 return_us=8
+FLIP n=7 fb=684 commit=ok seq=2171361 ts_us=36230930378 vblank_before=2171360 vblank_after=2171361 submit_to_event_us=16659 errno=0 return_us=8
+FLIP n=8 fb=685 commit=ok seq=2171362 ts_us=36230947045 vblank_before=2171361 vblank_after=2171362 submit_to_event_us=16659 errno=0 return_us=8
+SUMMARY flips: submitted=8 events=8 missed=0 mean_interval_us=16666 seq_gaps=0
+RESTORE ok
+VERDICT pending_probe: DONE
+# RUN replace
+DATE 2026-11-29T02:37:48Z
+KERNEL 6.18.50+rpt-rpi-2712
+DEVICE /dev/dri/card1
+DRIVER vc4 version 0.0.0
+MODE 1920x1080@60Hz connector 35 crtc 94 (running mode, no modeset)
+START crtc_active=1 overlay=107 primary=83 primary_fb=680 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+SETUP commit=ok
+SETUP events=1
+A commit=ok fb=684 errno=0 return_us=14
+B_TEST_ONLY commit=ok fb=685 errno=0 return_us=10
+B commit=EBUSY fb=685 errno=16 return_us=8
+EVENT n=1 seq=2171726 ts_us=36237013680
+VBLANK before=2171725 after=2171732
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=107 fb=684 shows=A
+VERDICT replace_pending: refused errno=EBUSY
+RESTORE ok
+VERDICT pending_probe: DONE
+# RUN replace-blocking
+DATE 2026-11-29T02:38:00Z
+KERNEL 6.18.50+rpt-rpi-2712
+DEVICE /dev/dri/card1
+DRIVER vc4 version 0.0.0
+MODE 1920x1080@60Hz connector 35 crtc 94 (running mode, no modeset)
+START crtc_active=1 overlay=107 primary=83 primary_fb=680 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+SETUP commit=ok
+SETUP events=1
+A commit=ok fb=684 errno=0 return_us=16
+B commit=ok fb=685 errno=0 return_us=33280
+EVENT n=1 seq=2172468 ts_us=36249380280
+EVENT n=2 seq=2172469 ts_us=36249396947
+VBLANK before=2172467 after=2172475
+EVENTS arrived=2 expected=2 a_event=yes b_event=yes
+COUNTS a_events=1 b_events=1 c_events=n/a extra_events=0
+PLANE_FB plane=107 fb=685 shows=B
+VERDICT replace_pending_blocking: accepted
+RESTORE ok
+VERDICT pending_probe: DONE
+# RUN cursor-move
+DATE 2026-11-29T02:38:07Z
+KERNEL 6.18.50+rpt-rpi-2712
+DEVICE /dev/dri/card1
+DRIVER vc4 version 0.0.0
+MODE 1920x1080@60Hz connector 35 crtc 94 (running mode, no modeset)
+START crtc_active=1 overlay=107 primary=83 primary_fb=680 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+CURSOR plane=657 size=64x64
+SETUP commit=ok
+SETUP events=1
+A commit=ok fb=684 errno=0 return_us=23
+C commit=EBUSY plane=657 errno=16 return_us=11
+EVENT n=1 seq=2172883 ts_us=36256296910
+VBLANK before=2172882 after=2172889
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=107 fb=684 shows=A
+VERDICT cursor_move_pending: refused errno=EBUSY
+RESTORE ok
+VERDICT pending_probe: DONE
