@@ -143,10 +143,24 @@ Caused by:
 
 ## Findings
 
-1. **Path dependencies lack a version** (observed 2026-11-29 (host)).
+1. ~~**Path dependencies lack a version** (observed 2026-11-29 (host)).
    `composition-ffi` and `composition-ffi-staticlib` cannot be packaged until
    `composition-core` and `composition-ffi` carry a `version = "..."` next to
-   `path`. `composition-core` has no path dependencies and packages.
+   `path`. `composition-core` has no path dependencies and packages.~~
+   **Superseded: fixed (read from source, 2026-11-30)** by the
+   `path-dep-versions` change. `crates/composition-ffi/Cargo.toml` has
+   `composition-core = { path = "../composition-core", version = "0.1.0" }` and
+   `crates/composition-ffi-staticlib/Cargo.toml` has
+   `composition-ffi = { path = "../composition-ffi", version = "0.1.0",
+   default-features = false }`. On 2026-11-30 (host)
+   `cargo package --list -p composition-ffi --allow-dirty` ran and listed
+   `include/composition_engine.h`, `src/lib.rs` and 38 files under `tests/`
+   (the 2026-11-29 list had 2). The manifest error above no longer appears.
+   A `cargo package -p composition-ffi --no-verify` run on 2026-11-30 (host)
+   now stops with `no matching package named composition-core found` in the
+   crates.io index: the dependency is not published, which is expected while
+   `publish = false` (observed 2026-11-30 (host)). The staticlib crate was
+   not re-run (not measured).
 2. **No `readme` field and no per-crate README** (read from source, 2026-11-29).
 3. **No `license-file` field, no per-crate `LICENSE`** (read from source,
    2026-11-29). `license = "Apache-2.0"` is present, but the licence text is not
