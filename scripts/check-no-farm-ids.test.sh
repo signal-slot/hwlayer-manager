@@ -50,6 +50,16 @@ frun() {
     fi
 }
 
+frun allow-getty-unit 0 a.txt "getty@tty1.service is active"
+frun allow-option-field 0 a.rs "    token: Option<OwnedFd>,"
+frun allow-some-assign 0 a.rs "        slot.token = Some(duplicate);"
+frun allow-int-field 0 a.rs "    next_token: u64,"
+frun allow-ready-token 0 a.rs "let token = ReadyToken(77);"
+frun allow-deref-assign 0 a.rs "*token = state.token().0;"
+frun allow-ttyusb-placeholder 0 a.sh "# console is /dev/ttyUSB<n>"
+frun real-ssh-still-flagged 1 a.txt "ssh deploy""@boardhost"
+frun real-quoted-cred-still-flagged 1 a.rs "let tok""en = \"abc123xyz\";"
+frun real-tty-digits-still-flagged 1 a.sh "# console is /dev/tty""USB3"
 frun clean 0 a.txt "nothing to see; version 1.2.3" "check-no-farm-ids: clean"
 frun ipv4 1 a.txt "board at $ip" "== IPv4 address =="
 frun ipv4-location 1 d/a.txt "x
