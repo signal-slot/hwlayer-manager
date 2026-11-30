@@ -1,12 +1,16 @@
 # Validation: how to check each SoW §10 bullet today
 
-Status: written 2026-11-29 from the tree at commit `b536b1edd290`. **No new hardware result is
-claimed.** Nothing was run on a board for this page, and the commands below were read from the
+Status: written 2026-11-29 from the tree at commit `b536b1edd290`; links and claims rechecked
+2026-11-30 against main at `35b7b401a5ae` and again 2026-12-07 against main at `35e3a3ba90f8`.
+**No new hardware result is claimed.** Nothing was run on a board for this page, and the commands
+below were read from the
 repository, not re-run. It claims no milestone. It is a how-to: for each of the six bullets of
 `SoW.md` §10 ("Quality, CI and instrumentation") it gives the commands that check the bullet today
 and says what is host only and what has a dated board run on main. It is not a coverage audit.
 The audit of §6 and §7 is [`sow-6-7-coverage.md`](sow-6-7-coverage.md), and the per-line test map is
-[`testing.md`](testing.md); this page links them and does not repeat them.
+[`testing.md`](testing.md); this page links them and does not repeat them. The audit of the six §10
+bullets and CI is [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) (rows `10-1a` to
+`10-6h` and `10-CI`; it also covers §4), linked per bullet below.
 
 ## Tags
 
@@ -33,8 +37,9 @@ All commands run from the repository root (read from source).
   `sh scripts/check-doc-links.sh`, `sh scripts/check-no-board-secrets.sh`,
   `sh scripts/check-no-farm-ids.sh`.
 - Workspace members (read from source, root `Cargo.toml`): `composition-core`,
-  `composition-trace`, `composition-fake`, `composition-drm`, `composition-ffi`,
-  `composition-ffi-staticlib`, `backends/twoplane` (package `composition-twoplane`),
+  `composition-trace`, `composition-fake`, `composition-drm`, `composition-fd`,
+  `composition-ffi`, `composition-ffi-staticlib`, `backends/twoplane`
+  (package `composition-twoplane`),
   `tools/vm-init`, `tools/drm-harness` (package `composition-drm-harness`).
   `tools/liftoff-crosscheck` is not a member.
 
@@ -51,19 +56,24 @@ cargo test -p composition-ffi          # C ABI: abi_check, events, null_args, ..
 cargo test -p composition-ffi-staticlib
 cargo test -p composition-twoplane     # backends/twoplane, including its C tests
 cargo test -p composition-drm-harness  # unit tests of tools/drm-harness only
+cargo test -p composition-fd           # OUT_FENCE_PTR descriptor ownership (unit tests in src)
 cargo test --workspace                 # all of the above; this is what CI runs
 ```
 
 Which file pins which behaviour of the bullet (read from source, `crates/*/tests/`): `planner.rs`
-and `planner_props.rs` (conflicts, resources), `rotation.rs`, `event_order.rs`, `readiness.rs`,
-`pending_busy.rs`, `engine.rs` in `composition-fake`; `fixed_props.rs`, `caps_props.rs`,
+(conflicts, resources), `rotation.rs`, `event_order.rs`, `readiness.rs`, `pending_busy.rs`,
+`engine.rs` in `composition-fake`; `planner_props.rs`, `fixed_props.rs`, `caps_props.rs`,
 `m2_scene.rs` in `composition-core`. The row-by-row mapping of §6 and §7 is in
 [`sow-6-7-coverage.md`](sow-6-7-coverage.md); the full table is in [`testing.md`](testing.md) §1.
+Audit of this bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-1a` to
+`10-1f`.
 
 Host only: all of it. **Board run: none, by design**; these tests need no hardware. Per-platform
 capability tables also have host tests on recorded kernel data (`crates/composition-drm/tests/`,
 for example `profile_*.rs`, `*_recorded.rs`), and those recordings come from dated board sessions
-under `docs/platform-capabilities.md` (each file name carries its date, 2026-11-28 for the ones on main). The test itself still runs on the
+under `crates/composition-drm/tests/data/` (dumps observed 2026-11-27 and 2026-11-28, dated in
+each directory's `README.md`); the sessions they come from are recorded in
+[`platform-capabilities.md`](platform-capabilities.md). The test itself still runs on the
 host only.
 
 ## 2. Fake-backend property and fuzz tests (malformed frames, adversarial event order)
@@ -91,7 +101,8 @@ Other seeded or fuzz-style test files (read from source): `crates/composition-co
 
 Known-bug tests are `#[ignore]`d; the list and how to run them is in [`testing.md`](testing.md)
 ("Known-bug tests"). Which §7 failure case each `sow7_*` file pins is in
-[`sow-6-7-coverage.md`](sow-6-7-coverage.md).
+[`sow-6-7-coverage.md`](sow-6-7-coverage.md). Audit of this bullet:
+[`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-2a, 10-2b`.
 
 Host only: all of it. **Board run: none.** The fake backend has no real timing, scanout or driver,
 so these tests cannot show how a real kernel orders events. Whether hardware ever produces an order
@@ -116,7 +127,8 @@ sh scripts/vkms-vm-test.sh                               # kernel DRM path on vk
 
 Read from source (`scripts/vkms-vm-test-README.md`, `.github/workflows/ci.yml`, `docs/ci.md`): the
 script boots a throwaway QEMU VM with the node's own kernel and its own `vkms` module and runs the
-`#[ignore]`d tests of `crates/composition-drm/tests/vkms.rs` and the `twoplane` example. CI does not
+`#[ignore]`d tests of `crates/composition-drm/tests/vkms.rs`, `vkms_fence.rs` and
+`latch_two_events.rs`, and the `twoplane` example. CI does not
 run it: the vkms tests stay ignored in `cargo test --workspace`. It needs `cargo` with the
 `x86_64-unknown-linux-musl` target, `qemu-system-x86_64`, `cpio`, `gzip`, `timeout`, and a readable
 kernel image (`VKMS_KERNEL`) and module directory (`VKMS_MODULES`) of the same build containing an
@@ -147,19 +159,25 @@ the evidence directory is in `board-scenarios.md` and `scripts/board-run-bundle-
 
 ### 3.4 Dated board runs on main
 
+Audit of this bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-3a` to
+`10-3f`.
+
 Each page below says it is portability evidence that never counts toward M1, M2 or M3, and this
 page repeats nothing beyond which rows ran and when.
 
 - observed 2026-11-27 and 2026-11-28: rows of A1 to A5 on a NanoPC-T6 (RK3588, 2026-11-27) and a
   Raspberry Pi 5 (BCM2712, 2026-11-28), in [`linux-board-scenarios.md`](linux-board-scenarios.md).
-- observed 2026-11-28: A1 to A6 on three DRM boards, in
-  [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md).
+- observed 2026-12-01 to 2026-12-04: re-runs of A1 to A6 on a NanoPC-T6 (RK3588), a Raspberry Pi 5
+  (BCM2712) and a reTerminal (CM4), in
+  [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (the file name keeps
+  2026-11-28, the date of the original runs that page says it replaced and does not use).
 - observed 2026-11-28: A1 to A6 with `--trace` on an STM32MP257F-DK, in
   [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
   That page records A6 (display recovery) as FAIL and A5 as PASS on that run; read it for the
   reason.
-- Other dated sessions are under [`platform-capabilities.md`](platform-capabilities.md) (for example
-  `docs/platform-capabilities.md` (BCM2711 section), `docs/platform-capabilities.md` (BCM2712 section)).
+- Other dated sessions are recorded per SoC in
+  [`platform-capabilities.md`](platform-capabilities.md) (for example its BCM2711 and BCM2712
+  sections).
 
 Lease loss and display recovery against a lease manager on the target boards of the SoW, and
 the AM62P and Zephyr paths: not measured on this page; their plans and any results are in
@@ -188,7 +206,8 @@ Host only: the fake-backend tests and the parser tests. Board runs with trace on
 (`trace-check` exit 0) and that the runner's cross-check of trace counts against the harness records
 found no mismatch (read it in
 [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md)).
-Traces through the C ABI: not measured on this page; see [`testing.md`](testing.md) §4.
+Traces through the C ABI: not measured on this page; see [`testing.md`](testing.md) §4. Audit of this
+bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-4a` to `10-4f`.
 
 ## 5. Image comparison or camera verification
 
@@ -208,22 +227,30 @@ pictures changed or stayed the same. It is a judge for a picture you already hav
 camera or a KVM capture of the board; it does not take pictures. Where its `EXPECT.json`, rotation
 and panel corners come from for each board, and which log evidence must accompany a picture, is in
 [`camera-check-boards.md`](camera-check-boards.md) (read from source). A picture never passes a
-scenario on its own: the log verdict stays separate.
+scenario on its own: the log verdict stays separate. Audit of this bullet:
+[`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) row `10-5`.
 
 Host only: the self-test, `camera-check.test.sh` (synthetic pictures) and the vkms CRC test (a
 virtual display). Dated board runs that judged pictures: observed 2026-11-28 (Raspberry Pi 5) and
-2026-11-27 (NanoPC-T6), in [`linux-board-scenarios.md`](linux-board-scenarios.md); the
+2026-11-27 (NanoPC-T6), in [`linux-board-scenarios.md`](linux-board-scenarios.md), and as re-runs
+observed 2026-12-03 (Raspberry Pi 5) and 2026-12-04 (NanoPC-T6), in
+[`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (the reTerminal re-run
+of 2026-12-01 on the same page took no pictures); the
 STM32MP257F-DK trace session of 2026-11-28 records "not observed" for its picture column. Any other
 board's physical-output verification: not measured on this page.
 
 ## 6. Performance metrics
+
+Audit of this bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-6a` to
+`10-6h`.
 
 | Metric | Command | Host only or board |
 | --- | --- | --- |
 | Plane assignment time | `cargo run --release -p composition-fake --example plan_time` (also `plan_bench`) | host only; results in [`host-metrics.md`](host-metrics.md) |
 | Ready buffer to latch, dropped and late frames | run the board scenarios with `--trace` (3.3), then `python3 -I scripts/trace-to-metrics.py [--stage S] [--refresh-us N] <log> > <metrics.txt>` | the converter is host only; the log must come from a board run |
 | End-to-end presentation latency | the harness records `latency_us` per commit (read from source, `docs/linux-board-scenarios.md`, row A1) | board; see the dated pages in 3.4 |
-| CPU and memory, DMA and display bandwidth, power | none | not measured |
+| CPU and memory of the `m2scene` process | runs sampled with `scripts/proc-sample.sh` (definitions in [`board-metrics.md`](board-metrics.md), (e) and (f)) | board; dated figures in [`platform-capabilities.md`](platform-capabilities.md), collected in [`board-metrics.md`](board-metrics.md) under "Board figures (non-milestone)" |
+| DMA and display bandwidth, power | none | not available: the farm has no instrument for either (read from source, [`board-metrics.md`](board-metrics.md) (h)) |
 
 Read from source (`scripts/trace-to-metrics-README.md`): `trace-to-metrics.py` turns one `CETRACE v=1`
 log into the `RUN` and `METRIC` lines that `scripts/m2-compare-report.py` reads. It needs a
@@ -232,17 +259,40 @@ exits 2 without one. A variant run (a `RUN` line with `alpha=`) produces no outp
 `sh scripts/trace-to-metrics.test.sh`.
 
 The method for taking the first board figures, with the definitions every board page must use, is
-[`board-metrics.md`](board-metrics.md) (read from source). It says it holds no board figure and that
-the figures belong on `docs/observed/<soc>-metrics-<date>.md` pages. **No such page is on main at
-this commit** (inferred from `ls docs/observed`), so time to latch, latency, late frames, CPU,
-memory, bandwidth and power on a board: not measured here. The host plane-assignment time is the
-only metric with figures on main.
+[`board-metrics.md`](board-metrics.md) (read from source). It is the method plus one section,
+"Board figures (non-milestone)", that collects the dated figures and links the record for each;
+its "What an observed page holds" section still describes the staging layout
+`docs/observed/<soc>-metrics-<date>.md`. Those staging pages were folded into
+[`platform-capabilities.md`](platform-capabilities.md) and deleted (inferred from
+`git log -- docs/observed`); the figures now sit in that file's per-SoC sections. Each record says it sits
+outside the milestones; this page copies no number and claims no milestone from any of them:
+
+- Raspberry Pi 5 (BCM2712), `m2scene`: observed 2026-11-29
+  ([BCM2712 section](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).
+- reTerminal (CM4, BCM2711), `m2scene` on HDMI and DSI: observed 2026-11-28
+  ([BCM2711 section](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)).
+- Raspberry Pi 4 (BCM2711), `m2scene`: observed 2026-11-29 (same BCM2711 section).
+- NanoPC-T6 (RK3588), `m2scene`: observed 2026-11-29
+  ([RK3588 section](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6)).
+- STM32MP257F-DK: a dated record of a refused run (`m2scene` exited 2 before the first frame), so
+  no figure: observed 2026-11-30
+  ([STM32MP257 section](platform-capabilities.md#stm32mp257-ltdc)).
+- [`m1-imx95-report.md`](m1-imx95-report.md) has i.MX95 board figures, such as a latch-interval,
+  CPU and memory line, observed 2026-11-27 and 2026-11-28 as that page dates them. It is a separate
+  report with its own verdicts; this page does not adopt them.
+
+Bandwidth and power: not available on any board (no instrument on the farm, read from source,
+[`board-metrics.md`](board-metrics.md) (h)). Which of time to latch, late frames, dropped frames,
+CPU and memory each record measured is for that record to say. The host plane-assignment time has
+figures in [`host-metrics.md`](host-metrics.md) (host only, not a hardware figure).
 
 ## What this page does not do
 
 - It does not say which §6 or §7 requirement is covered; see [`sow-6-7-coverage.md`](sow-6-7-coverage.md).
 - It does not repeat the test map or the list of known-bug tests; see [`testing.md`](testing.md).
-- It does not describe each CI job; see [`ci.md`](ci.md) and `.github/workflows/ci.yml`. In short
+- It does not describe each CI job; see [`ci.md`](ci.md), the audit
+  [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) row `10-CI` and
+  `.github/workflows/ci.yml`. In short
   (read from source): job `checks` runs fmt, clippy and `cargo test --workspace` plus bare-metal and
   aarch64 builds; `arm-backend` links the C backend for Cortex-M7 and R5; `msrv` builds and tests with
   the declared minimum Rust. None runs hardware or vkms.
