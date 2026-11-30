@@ -515,6 +515,12 @@ pattern. Observed 2026-11-30:
   "ignored". Its "AB24" frame was a late AR24 frame, so its frames are not
   kept (observed 2026-11-30). After each run's `RESTORE ok` the KVM showed
   the fbdev console again (observed 2026-11-30).
+- The three kept JPEGs are byte-identical (same MD5). This fits a uniform
+  #ff8000 frame from a lossless digital capture through the same encoder,
+  but it also means the files alone cannot prove they are three different
+  captures. That rests on the timing above, where each was the second of
+  two back-to-back calls inside its own 90 s hold (observed 2026-11-30 for
+  the identical bytes; the reading is inferred).
 
 ### Display-manager state
 
@@ -539,7 +545,8 @@ pattern. Observed 2026-11-30:
 - `scripts/x2-session.sh` was tried first. It failed in its copy step and
   copied no binary. It left two directories under `/tmp` with its helper
   scripts and a `before.txt`, which were removed by hand before the runs
-  (observed 2026-11-30). See the report of item x2-measure for the cause.
+  (observed 2026-11-30). The cause was not worked out in this session. It is
+  left to the item that owns `scripts/x2-session.sh`.
 
 ### Against the profile
 
