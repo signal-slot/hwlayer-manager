@@ -35,7 +35,7 @@ at `V2C:386`).
   stable and adds its own patch set. So the running tree is **mainline
   v6.18.55 plus Armbian patches**. It is not the Rockchip vendor 6.1 tree
   (`rockchip-linux/kernel` `develop-6.1`), whose version numbers are 6.1.x.
-  Whether Armbian patches touch `drivers/gpu/drm/rockchip/` is unknown here.
+  Armbian's `rockchip64-6.18` patches and VOP2: see the Armbian bullet under Answer to Q2.
 - Refs named below:
   - **cited mainline ref**: tag `v6.18` of torvalds/linux (tag object
     `f7b88edb52c8dd01b7e576390d658ae6eef0e134`),
@@ -94,14 +94,15 @@ The question of Armbian patches applies to every row and is not repeated.
   Only row 13 (layer-select ordering across ports) and row 14 (output
   formats) changed. Row 13 and the unknown row 15 matter for multi-output
   ordering and flip timing, and should be kept in mind when Q9 is measured.
-- **Still open**: whether the Armbian patch set changes
-  `drivers/gpu/drm/rockchip/`. 2026-11-30: the file names of
-  `patch/kernel/archive/rockchip64-6.18` at `armbian/build` `main`
-  `95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd` were read (read from source);
-  none names VOP2, and only `general-drm-rockchip-Set-dma-mask-to-64-bit.patch`
-  is a `drm-rockchip` candidate. Patch bodies could not be downloaded, so
-  the verdict that no patch changes the compared rows is inferred from
-  names; see `docs/rk3588-armbian-vop2-patches.md`. Also still open: the vendor cells
+- **Armbian patches** (read from source, 2026-11-30): the
+  `rockchip64-6.18` patch directory at `armbian/build`
+  `95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd` has no patch that changes
+  `rockchip_drm_vop2.c`, `rockchip_vop2_reg.c` or `rockchip_drm_vop2.h`;
+  the only `drivers/gpu/drm/rockchip` change is a 64-bit DMA mask in
+  `rockchip_drm_drv.c`. Rows 1-15 are therefore not altered by Armbian
+  patches in that directory (inferred); see
+  `docs/rk3588-armbian-vop2-patches.md`. The commit the board was built
+  from and other patch directories were not read. Also still open: the vendor cells
   marked "not read" (rows 13, 14, 15) and unknown (row 15). Rows 7 and 8
   were resolved from the cached `develop-6.1` @ `77168c8d`
   `rockchip_drm_vop2.c`; the remaining vendor cells rest on the cited docs.

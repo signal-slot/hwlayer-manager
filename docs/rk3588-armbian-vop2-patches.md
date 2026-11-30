@@ -11,50 +11,41 @@ Tags: **read from source** is a statement of a file at a named ref;
 **inferred** is a conclusion drawn by this page; **observed** is a dated
 board fact copied from an existing doc.
 
-## Result: file names read, patch bodies not read (2026-11-30)
+## Result: grepped; no patch changes the VOP2 plane or commit path (2026-11-30)
 
 The board's kernel is `6.18.55-current-rockchip64 #1 SMP PREEMPT` (Armbian,
 aarch64), observed 2026-11-28 (`docs/observed/rk3588-topology.md`).
 
-What was read on 2026-11-30 (host UTC): a shallow, blobless, sparse clone of
-`armbian/build` (read from the clone's `.git/shallow`, `main` at
-`95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd`), and the GitHub contents listing
-of `patch/kernel/archive/rockchip64-6.18` (`ref=main`, 2026-11-30). The listing
-gives file names only. The host again refused `git sparse-checkout set` (in
-the clone and in the earlier `armbian-build-2`) and the download of any patch
-body, so **no patch was grepped for `vop2|rockchip_drm|display-subsystem|vop@`**.
-The verdicts below are by file name only and are all **inferred**.
+Read on 2026-11-30 (host UTC): `armbian/build` `main` at
+`95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd` (committed 2026-11-29), shallow
+sparse clone, `patch/kernel/archive/rockchip64-6.18` (221 entries, including
+`dt/` and `overlay/`). `grep -l -E 'vop2|rockchip_drm|display-subsystem|vop@'`
+over the directory matched 37 files (read from source, that commit). This
+is the `main` tree, not necessarily the tree the board's 6.18.55 was built
+from (inferred: the tip may be newer than the board's build).
 
-## Candidate rows (from file names; verdicts inferred)
+## Rows
 
-Of the 58 listed names that mention rockchip, rk3xxx or dts, none has `vop2`
-in its name. These are the ones near the display path:
+| Match | What it changes (read from source at the commit) | Plane count / formats / zpos / scaling / rotation / AFBC / commit-flip |
+|---|---|---|
+| `general-drm-rockchip-Set-dma-mask-to-64-bit.patch` | `rockchip_drm_drv.c` only: `rockchip_drm_platform_probe` ends with `dma_coerce_mask_and_coherent(dev, DMA_BIT_MASK(64))` instead of `return 0` | None. It touches the DRM platform device's DMA mask, not `rockchip_drm_vop2.c`. Effect: no swiotlb bounce warnings with RAM above 4 GB (read from source, patch text). A probe failure from that call would now fail the probe (inferred). |
+| `rk3308-vop-output.patch` | Adds the RK3308 `display-subsystem` and `rk3308-vop` nodes and `rockchip_vop_reg.c/.h` | None for RK3588: it is the VOP1 driver (`rockchip_vop_reg.c`), not VOP2 (read from source). |
+| `media-0001-Add-rkvdec-Support-v5.patch` | Match is a context line `vop: vop@27d00000` in an RK3568-style DTSI hunk | Not a display change; matches only as DTS context (read from source). |
+| `media-0007-add-verisilicon-AV1-iommu-driver.patch` | Match is a context line `vop: vop@fdd90000` after the AV1 node | Not a display change; context only (read from source). |
+| `rk3588-1040-board-khadas-edge2-add-nodes.patch` | Includes `dt-bindings/soc/rockchip,vop2.h` in a new board DTS | Board DTS enabling its own outputs; not the NanoPC-T6, no driver change (read from source). |
+| `overlay/rockchip-rk3588-nanopi-m6-display-dsi1-yx35.dtso` | Includes `rockchip,vop2.h`; a DSI panel overlay for another board | No driver change (read from source). |
+| `dt/*.dts`, `dt/*.dtsi` (30 files: rk3399/rk3566/rk3568/rk3576/rk3588 boards) | Whole-file board device trees that enable `&vop`/`&vopb`/`&vopl`, `&vp*` or `display-subsystem` for each board | Board enablement only. None is a NanoPC-T6 file: `dt/rk3588-nanopc-t6-lts-plus.dts` has no `vop` match (read from source). No driver, plane, format or flip change. |
 
-| Patch (in `rockchip64-6.18`) | Verdict (inferred from the name) |
-|---|---|
-| `general-drm-rockchip-Set-dma-mask-to-64-bit.patch` | The only name that says `drm-rockchip`. Likely a DMA mask change in the rockchip DRM driver: no change to plane count, formats, zpos, scaling, rotation, AFBC or flip. Body not read, so this stays open. |
-| `rk3308-vop-output.patch`, `board-sakurapi-rk3308b-fix-vop-panel.patch` | RK3308 uses the VOP1 driver, not VOP2: not RK3588 (inferred). |
-| `rk3588-1301-drm-dw-hdmi-qp-HDMI-2.0-scrambling.patch`, `general-dw-hdmi-qp-error2info-logging-k618.patch`, `general-hdmi-clock-fixes.patch`, `rk356x-*HDMI*` PLL patches | HDMI TX bridge or clock tables, downstream of the VOP port: no plane or commit effect (inferred). |
-| `rk3588-1100`, `-1210` (`HDMI1`/second HDMI DTS) | Enable outputs in board DTS for other boards; the NanoPC-T6 DTS is not named (inferred). |
-| `rk3588-1051-board-nanopc-t6-fan-support.patch`, `rk3588-1052-board-nanopc-t6-fix-usb3-a.patch` | NanoPC-T6 DTS, fan and USB: not display (inferred). |
-| `rk3588-0025-add-missing-op-nodes.patch` | Operating-point nodes, not display (inferred). |
-| `iommu-rockchip-drop-global-rk-ops-per-device-ops.patch` | IOMMU ops; VOP2 uses the IOMMU, but this does not name a plane or commit behaviour (inferred). |
+No patch in the directory changes `rockchip_drm_vop2.c`,
+`rockchip_vop2_reg.c` or `rockchip_drm_vop2.h`: the only matching patches with
+a `drivers/gpu/drm/rockchip` hunk are the RK3308 VOP1 one and
+`rockchip_drm_drv.c` (read from source, the two patch texts).
 
-No listed name suggests a change to VOP2 planes, formats, zpos, scaling,
-rotation, AFBC or flip. That is **inferred from names**, not read from patch
-bodies.
+## RK Q2 remainder: answered for the patch directory
 
-## RK Q2 remainder: still open
-
-Still open: whether any patch body touches `rockchip_drm_vop2.c`,
-`rockchip_vop2_reg.c` or the `display-subsystem` / `vop@` nodes. The name
-triage suggests none changes the compared rows; only the DMA-mask patch is a
-`drm-rockchip` candidate, and it was not read (inferred).
-
-## To close it
-
-1. In a clone where `git sparse-checkout set patch/kernel/archive/rockchip64-6.18`
-   is permitted, record `git log -1`.
-2. `grep -l -E 'vop2|rockchip_drm|display-subsystem|vop@'` over the directory;
-   one row per match.
-3. Judge each match and tag it **read from source** with the commit.
+Armbian `rockchip64-6.18` at the commit above adds no change to the VOP2
+driver. So the compared mainline `v6.18`/`v6.18.55` plane-limit rows stand
+for the Armbian kernel (inferred: from the directory read, plus that the
+board runs a `-current-rockchip64` build of it). Not covered: patches that
+Armbian applies from other directories (for example a family-wide `general`
+or `rk35xx`-named set), and the exact commit the board was built from.
