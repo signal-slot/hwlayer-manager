@@ -526,7 +526,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/sow-6-7-hardware-cases.md`](docs/sow-6-7-hardware-cases.md): SoW §6/§7 cases that a host test cannot settle (desk note for the M1 to M3 board plans).
 - [`docs/sow-6-7-rows-draft.md`](docs/sow-6-7-rows-draft.md): Draft rows for SoW §6 and §7 (for `docs/sow-traceability.md` and `docs/open-issues.md`).
 - [`docs/sow-architecture-audit.md`](docs/sow-architecture-audit.md): SoW §2, §3 and §12 coverage audit.
-- [`docs/sow-linux-quality-audit/`](docs/sow-linux-quality-audit/)
+- [`docs/sow-linux-quality-audit.md`](docs/sow-linux-quality-audit.md)
 - [`docs/sow-risks.md`](docs/sow-risks.md): SoW §11 risks and §13 dependencies: audit.
 - [`docs/stm32mp257-README.md`](docs/stm32mp257-README.md): STM32MP257F-DK portability docs: index by evidence type.
 - [`docs/stm32mp257-a6-fail-analysis.md`](docs/stm32mp257-a6-fail-analysis.md): STM32MP257F-DK A6 "still Scanning" FAIL: candidate paths (2026-11-29)
