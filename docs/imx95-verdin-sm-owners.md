@@ -1,9 +1,10 @@
 # i.MX95 SM ownership tables: Verdin iMX95 vs mx95evk
 
-Run date: 2026-11-29 (§1, §4 and §6 updated 2026-11-30). Every finding below is **read from source** (the two
-`.cfg` files and the two include files named, at the commits named, read
-through `git show` from local clones; no board was accessed), except lines
-tagged **inferred**.
+Run date: 2026-11-29 (§1, §4 and §6 updated 2026-11-30). Every finding below is **read from source** (the three
+`.cfg` files and the three include files named, at the commits named; the two
+Toradex-repository `.cfg` files and the includes were read through `git show`
+from a local clone, and the NXP `mx95evk.cfg` at `af1e3702` was fetched over
+HTTPS; no board was accessed), except lines tagged **inferred**.
 
 ## 1. Sources
 
