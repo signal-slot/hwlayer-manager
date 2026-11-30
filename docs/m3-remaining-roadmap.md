@@ -90,7 +90,7 @@ Row wording: the AM62P section of [platform-capabilities.md](platform-capabiliti
 
 **Inputs (merged, on this tip)**
 
-- Staging draft, written from merged studies only: [am62p-platform-capabilities-draft.md](am62p-platform-capabilities-draft.md). The follow-up is to merge it in and delete the draft.
+- The AM62P section, written from merged studies only, is in [platform-capabilities.md](platform-capabilities.md#ti-am62p-dss-toradex-verdin-am62p). The staging draft is deleted.
 - Source studies: [am62p-dss-source.md](am62p-dss-source.md), [am62p-dss-limits-source.md](am62p-dss-limits-source.md), [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), [am62p-dt-source.md](am62p-dt-source.md), [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md), [am62p-torizon-boot-source.md](am62p-torizon-boot-source.md), [am62p-zephyr-upstream-source.md](am62p-zephyr-upstream-source.md).
 - Matrices: [am62p-imx95-matrix.md](am62p-imx95-matrix.md), [wp4-difference-matrix.md](wp4-difference-matrix.md); check [check-am62p-matrix.sh](../scripts/check-am62p-matrix.sh).
 

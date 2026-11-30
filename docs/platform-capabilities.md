@@ -1,11 +1,12 @@
 # Platform capabilities
 
-Status of what is known about each target, and how it was learned. The only board measurement so far is the i.MX95 Linux topology captured on 2026-11-28 (section "i.MX95, Linux, observed on the Verdin iMX95"); everything else is desk research or vkms. Rows are tagged:
+Status of what is known about each target, and how it was learned. Board records exist for the i.MX95 (section "i.MX95, Linux, observed on the Verdin iMX95", captured 2026-11-28), the Raspberry Pi 5 and CM4 (BCM2712, BCM2711), the STM32MP257F-DK, the Armadillo-X2 (i.MX8M Plus) and the NanoPC-T6 (RK3588), each in its own section with its dates. The TI AM62P has no board record: its section is desk research only. vkms is a software model. Rows are tagged:
 
 - **observed**: read from a real board with the repository's `probe` (date and kernel given per section). This is the KMS view the kernel exposes; it says nothing about what a commit accepts.
 - **vkms**: observed by running the backend against the kernel's virtual driver.
 - **source**: read from driver or tool source. Not run.
 - **inferred**: a conclusion drawn from the source, not stated by it.
+- **not measured**: a value or behaviour that no merged record measured. It is stated so that a gap is not read as a finding; the cell may say what the sources predict, with its own tag.
 
 Desk research was done on 2026-11-19 by reading the sources listed at the end. Key points of the i.MX95 driver (CRTC count, overlay `possible_crtcs`, zpos/alpha/blend properties, upscale-only, linear modifier) were spot-checked against the fetched files; the rest is as reported by that reading and has not been re-checked line by line. For the i.MX95 topology, the observed section below now takes precedence over the source rows; the source rows that a probe cannot see (fetch units, scalers, limits checked in `atomic_check`) are still unmeasured.
 
@@ -115,9 +116,175 @@ Observed with `probe` and the tests in `crates/composition-drm/tests/vkms.rs`.
 
 vkms is a software model. It validates the backend's use of the KMS API and the lifecycle, and says nothing about any SoC.
 
-## TI AM62P
+## TI AM62P (DSS, Toradex Verdin AM62P)
 
-Not researched yet. The existing implementation in `signal-slot/slint-zephyr-yakogl-mixed-criticality-ui` is the reference.
+Written 2026-11-30 from the merged AM62P studies of 2026-11-28 only. **No AM62P board run is merged: nothing in this section was measured.** Every row says what a file says (`read from source`) or what the author concludes from it (`inferred`). A value or behaviour that only a board run would show says `not measured`; its cell gives what the sources predict, with its own tag. The existing implementation in `signal-slot/slint-zephyr-yakogl-mixed-criticality-ui` is the reference for the firmware side. Nothing here counts as progress on M1, M2 or M3: these are portability rows (see `docs/sow-traceability.md`).
+
+Tags in this section: **read from source** (driver, device-tree, binding or vendor page, at the commit or page the study pins; not run), **inferred**, **not measured**. The tags `observed` and `vkms` are not used: nothing was run.
+
+Source studies (all in this repository): `DSS` = [am62p-dss-source.md](am62p-dss-source.md), `GO` = [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), `SHARE` = [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), `DT` = [am62p-dt-source.md](am62p-dt-source.md), `RPROC` = [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md), `ZEPH` = [am62p-zephyr-upstream-source.md](am62p-zephyr-upstream-source.md), `TORIZON` = [am62p-torizon-boot-source.md](am62p-torizon-boot-source.md), `TP` = [twoplane-backend.md](twoplane-backend.md), `PLAN` = [m3-am62p-test-plan.md](m3-am62p-test-plan.md).
+
+Caveats that apply to the rows:
+
+1. The kernel read is not necessarily the kernel on the board. `DSS` and `DT` read the Toradex tree; which kernel the board runs was not available (that it is the recipe state named below is inferred).
+2. The studies read different trees. `DSS` and `DT` read Toradex `toradex_ti-linux-6.6.y` at `9764efd3fe8e` (2026-11-28). `RPROC` read TI `ti-linux-6.6.y` at `a7758da1` and **not** the Toradex tree. `SHARE` read TI `ti-linux-6.12.y` (branch name only, no commit SHA was shown) and the SDK 9.1 binding, not the Toradex tree. `GO` read mainline Linux `v6.12` `tidss` and TI pages. A row names its study, so it says which tree it rests on.
+3. The AM62P TRM was not reached by `GO`; its register statements rest on the TI AM67 TRM (a sibling device, via search snippets), on Linux and on the AM62P errata. Rows from `GO` say so.
+4. [am62p-imx95-matrix.md](am62p-imx95-matrix.md) was written before these studies and still says the Linux DRM driver is "not recorded" and quotes this file's former placeholder paragraph. Its AM62P Linux-side cells are stale. It is not edited here.
+
+### TI AM62P, Linux (Toradex BSP kernel), read from source
+
+Tree: `git://git.toradex.com/linux-toradex.git`, branch `toradex_ti-linux-6.6.y`, commit `9764efd3fe8e5f3fa04045919296c102acd7517e` (`Merge tag 'v6.6.163'`, 2026-11-23; read 2026-11-28), `drivers/gpu/drm/tidss/`, compared with mainline `v6.12` (`adc218676eef25575469234709c2d87185ca223a`), which has no AM62P support in tidss. That the board's BSP is this recipe state (`meta-toradex-ti` `fe6bdf3e93d7`) is inferred; `uname -r` on the board against `6.6.163` is not measured.
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| Driver, compatibles | `tidss`; `ti,am62p51-dss` (DSS0) and `ti,am62p52-dss` (DSS1). Mainline `v6.12` has neither | `DSS` | read from source |
+| DSS instances | 2 in the SoC dtsi (`dss0` at `0x30200000`, `dss1` at `0x30220000`), both `disabled` there | `DSS`, `DT` | read from source |
+| Video ports | 2 per instance (`vp1`, `vp2`). DSS0: vp1 feeds the OLDI TX block, vp2 is parallel DPI. DSS1: both internal. Max pixel clock 165 MHz (DPI), 300 MHz (internal) | `DSS` | read from source; what the DSS1 internal ports connect to is inferred (`DSS` did not read the DSI node's port wiring; `DT` shows DSI overlays on `dss1` VP2) |
+| Planes | 2 per instance: `vid` (full VID) and `vidl1` (VIDL, lite). With one connected output the first-created plane is the primary and it is the lite plane (`vid_order = {1, 0}`); the full VID plane is the overlay. With two connected outputs both are primaries and no overlay exists | `DSS` | read from source (order and counts); roles inferred from the DRM core |
+| Plane count on the board | The count, types and `possible_crtcs` the running kernel exposes | `DSS` ("to confirm"), `PLAN` | not measured; expected 2 per active instance (inferred) |
+| CRTCs | One per video port with a panel or bridge on its OF graph port, so 0 to 2 per instance depending on the device tree | `DSS` | read from source |
+| Plane to CRTC | Every plane has `possible_crtcs` for all CRTCs, primaries included | `DSS` | read from source |
+| Formats | One list on every plane, 28: ARGB/ABGR/RGBA/BGRA/XRGB/XBGR/RGBX/BGRX 8888 variants, 4444 and 1555 variants, 2101010 variants, RGB565, BGR565, RGB888, BGR888, YUYV, UYVY, NV12. Not reduced for the lite plane. Whether the VIDL hardware renders YUV is not stated | `DSS` | read from source; lite-plane YUV inferred |
+| Modifiers | None advertised (modifiers argument NULL), so linear only | `DSS` | read from source; `IN_FORMATS` content inferred |
+| Scaling, which plane | Only the full `vid` plane scales. A lite plane with source size different from destination size gets `-EINVAL` | `DSS` | read from source |
+| Scaling limits (`vid`) | Up 16x per axis; down 4x (5-tap) or 2x (3-tap) with horizontal decimation up to `xinc_max` 32, so refused beyond 128x (5-tap). 5-tap input width up to 1280 (RGB) or 2560 (YUV), 3-tap up to 2560 or 4096. YUV input counts as scaled. The AM625 table has the same numbers; mainline has no AM62P table | `DSS` | read from source |
+| Scaling, on the board | Whether `TEST_ONLY` accepts and the panel shows a scaled overlay | `DSS` ("to confirm") | not measured |
+| DRM-level plane check | No DRM scale limit (min 0, max `INT_MAX`); partly off-screen planes are clipped; source x, y and width must be multiples of the chroma subsampling. No pitch or address alignment check in the files read | `DSS` | read from source; clipping meaning inferred |
+| Global alpha | `alpha` property, written as 8 bits (`alpha >> 8`) | `DSS` | read from source; default value inferred |
+| Blend modes | Pre-multiplied and Coverage only; **`None` is not offered**. Pre-multiplied sets `DISPC_VID_ATTRIBUTES` bit 28, every other mode clears it | `DSS` | read from source; default mode, and XRGB8888 under Coverage, inferred |
+| Blend modes, on the board | Which blend the panel shows for the safety plane (ARGB8888) | `DSS`, `TP` | not measured |
+| zpos | Mutable, range 0..1 (two planes); initial value is the creation index, so the lite plane starts at 0. `normalize_zpos` is on; the CRTC walks overlay layers in normalized zpos order | `DSS` | read from source; initial-value rule inferred |
+| Plane position | Written to the overlay manager (`DISPC_OVR_ATTRIBUTES(layer)`: x bits 17:6, y bits 30:19), not to the plane | `DSS` | read from source (Toradex tree) |
+| Rotation | No rotation property in tidss | `DSS` | read from source (absence by `git grep`, Toradex tree) |
+| Colour properties | `COLOR_ENCODING` BT.601 (default) and BT.709, `COLOR_RANGE` full (default) and limited, on every plane; a YUV format needs a matching CSC entry | `DSS` | read from source |
+| Primary plane required | tidss has no rule; a CRTC with no visible primary is not refused by the driver. DRM core and userspace conventions were not read | `DSS` | read from source; overlay-only commit inferred, to confirm by `TEST_ONLY` (not measured) |
+| Mode limits | `hdisplay`/`vdisplay` at most 4096, interlace refused, odd `hdisplay` refused, pixel clock by bus type; `mode_config` max 8096x8096 | `DSS` | read from source |
+| Bandwidth check | Only if the DT node has `max-memory-bandwidth` (4 bytes per pixel assumed). Not seen in the Verdin files; no DSS node is enabled there | `DSS` | read from source |
+| Gamma, CTM, background | Per-VP 256-entry gamma, CTM supported; default VP background black | `DSS` | read from source |
+| Clocks, power domains | DSS0: clocks `fck` (`k3_clks` 186/6), `vp1` (`dss0_vp1_clk`, a fixed divide-by-7 of `k3_clks` 186/0, the OLDI serial clock) and `vp2` (186/2); power domains 186 (DSS0), 243 and 244 (OLDI0/1). DSS1: `fck` 232/8, `vp1` 232/0 divided by 7, `vp2` 232/4; power domains 232, 244 | `DSS`, `DT` | read from source (Toradex tree, SoC dtsi) |
+| Underflow, sync lost | Plane FIFO underflow is logged (Toradex tree only; mainline has no such report); VP sync lost is a ratelimited error | `DSS` | read from source |
+| Sync lost on layer disable | Silicon advisory i2097 (AM62P errata SPRZ574B, read in full 2026-11-28): disabling a layer connected to the overlay may cause a sync lost during the next frame, dependent on the timing of the GO-bit write; the frame may be corrupt or blank, and the design recovers from the next GO. If the disable and the GO write fall in the same frame, no sync lost occurs. Workaround: move the layer off-screen before disabling | `GO` | read from source (TI errata page); that the backend's `enable_app_plane(dev, false)` meets it is inferred |
+| Sync lost on layer disable, on the board | Whether scenes that remove the application plane raise `SYNC_LOST` | `GO`, `PLAN` | not measured |
+
+### TI AM62P, GO bit and latch, read from source
+
+The register facts come from the AM67 TRM (a sibling, via search snippets), from Linux `tidss` at mainline `v6.12` (the Toradex tree has the same code per `DSS`), and from the AM62P errata. The AM62P TRM was not read (`GO`).
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| GO bit | Bit 5 of `DISPC_VP_CONTROL`, one per video port. Software writes 1 to validate the shadow configuration; hardware clears it when the shadow-to-work copy has happened | `GO`, `DSS` | read from source (AM67 TRM text for the clear; Linux for bit and position) |
+| What GO latches | The video-port and overlay registers and the plane (video) registers routed to that port. Plane enable is a plain shadowed register. No per-plane commit bit | `GO` | read from source; the full shadowed-register list for the AM62P inferred |
+| When the copy happens | At the vertical front porch, before the vblank interrupt, not at the VSYNC pulse | `GO`, `DSS` | read from source (Linux driver comment) |
+| How Linux decides "latched" | The vblank handler returns without sending the page-flip event while GO still reads 1; the event goes out at the first vblank after GO cleared. The driver keeps no count | `GO`, `DSS` | read from source |
+| Commit while GO is busy | `tidss_crtc_atomic_flush` warns and returns when GO still reads 1: the update is dropped by that path | `GO`, `DSS` | read from source; "a second commit in one frame can be lost" inferred |
+| GO written while already 1 | `dispc_vp_go()` warns and writes the 1 anyway. No source read says what the hardware does. Likely a no-op that merges both commits into one copy | `GO` | read from source (the driver); the hardware behaviour is inferred and no source answers it |
+| Plane writes while GO is pending | They land in the shadow set; if the copy comes mid-update the configuration can be torn across two frames. tidss avoids it by never writing planes while GO reads 1 | `GO` | inferred |
+| VP interrupts | tidss maps raw VP bits: frame done 0, vsync even 1, vsync odd 2, sync lost 4. The AM67 TRM ties the GO clear to the VSYNC interrupt entry; its bit numbers differ between device families | `GO` | read from source for tidss and the TRM text; the AM62P bit numbering is inferred |
+| Backend mapping | `commit_count` = one GO write per commit, `latched_count` = one increment per observed GO 1 to 0, seen by reading GO or in the VSYNC handler | `GO`, `TP` | inferred |
+| Latched count against commits | After each scene settles, `commit_count` equals `latched_count`; a difference points to a missed copy or a merged GO | `GO`, `PLAN` | not measured; expectation inferred |
+| GO read after the write, in the VSYNC handler | Expected 1 right after the write and 0 in the handler for a lone commit | `GO` | not measured; expectation inferred |
+| VSYNC interrupts between a commit and its latch | Expected at most one if GO is set before the VFP, one more after | `GO` | not measured; expectation inferred |
+| Two commits under one GO | Whether the latch counter credits both | `GO` | not measured; needs a scene made for it |
+| FRAMEDONE against VSYNC | Which one the latch follows on the AM62P | `GO` | not measured |
+
+### TI AM62P, sharing the DSS between Linux and a remote core, read from source
+
+Read in TI's `ti-linux-6.12.y` (branch name only; no commit SHA was shown), the SDK 9.1 binding and the SDK 12.01 pages (`SHARE`), and in the Toradex tree (`DSS`, `DT`). `SHARE` did not read the Toradex tree and calls its shared-mode support unknown; `DSS` and `DT` read it later and find the code and the binding there, so those two are taken for the Toradex tree.
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| Shared mode | Device-tree switch only (no Kconfig or module parameter): `ti,dss-shared-mode` with `-planes`, `-vp`, `-vp-owned`, `-common`, `-plane-zorder`. The driver prunes its feature table to what Linux owns and uses the shared-VP helpers for a VP Linux does not own (no VP, overlay or GO access) | `DSS`, `SHARE` | read from source |
+| Where it exists | Toradex 6.6 tree (`DSS`, `DT`) and TI 6.12 (`SHARE`); the SDK 9.1 binding defines it, the `ti-linux-6.12.y` binding file lacks the entries (not checked why). Mainline `tidss_drv.c` has no `shared_mode`; mainline `tidss_dispc.c` was not read | `DSS`, `SHARE` | read from source |
+| Spelling | `ti,dss-shared-mode-vp-owned` in code and overlay; the SDK page writes `-owned-vp` | `SHARE` | read from source |
+| Use in the Verdin files | None. No Verdin `.dts` or `.dtsi` read uses any `ti,dss-shared-mode*` property, and the overlays were read for display wiring only (a grep for shared-mode properties over the Verdin overlays was not run; three `-lvds-v2` overlays are unread). Linux owns the whole DSS unless an unread overlay says otherwise | `DSS`, `DT` | read from source (absence in the files read); the conclusion is inferred |
+| TI's layout | Remote core owns VIDL, VP1 and OVR1 and the global `common` bank; Linux owns VID through `common1`; Linux skips global init, `fck` and runtime PM. Framebuffer in a `no-map` reserved region (SK overlay: 128 MiB at `0x93500000`) | `SHARE`, `DSS` | read from source |
+| TI's remote core | The Device Manager (wakeup) R5F running FreeRTOS, started by the SBL. No TI page read describes the MCU R5F as display owner | `SHARE` | read from source; MCU R5F suitability inferred |
+| Access of the MCU R5F | TISCI host IDs, firewall entries and clock/power requests for an MCU R5F driving the DSS were not found in any page read | `SHARE` | not found in the sources; not measured |
+| Take-over route (what the test uses) | Stop whatever holds `/dev/dri/card*`, unbind fbcon and tidss; the R5F then sets up clocks, power domain, VP and OLDI itself. A re-bind alone is not shown to recover; a reboot is the safe restore | `SHARE` | inferred |
+| Two writers on one VP | TI protects by partition, not arbitration. Expected failures: clobbered configuration, shared GO latch, runtime-PM gating, interrupt-status races, teardown under a running core | `SHARE` | inferred (TI's partitioning is read from source) |
+| Crash isolation | TI's demo says the R5 keeps the panel alive when the A53 kernel crashes, in shared mode only. Without shared mode a Linux crash during an R5F run proves nothing | `SHARE` | read from source (demo page); the caveat is inferred |
+| Whether the R5F reaches DSS registers and the buffers | Result of a board run | `SHARE`, `PLAN` | not measured |
+| Whether a tidss re-bind recovers without a reboot | Result of a board run | `SHARE` | not measured |
+
+### TI AM62P, Verdin device tree, read from source
+
+Toradex tree `toradex_ti-linux-6.6.y` `9764efd3fe8e` and overlays repository `device-tree-overlays` `c93543ff886b` (branch `toradex_ti-linux-6.6.y`), both read 2026-11-28 (`DT`). Which kernel and overlay the board runs is not known.
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| Base display wiring | The Verdin dtsi files enable and wire neither `dss0` nor `dss1`; only DSI-named pins and GPIOs appear | `DT`, `DSS` | read from source (absence by grep) |
+| LVDS panels | Toradex overlays route `dss0` VP1 through OLDI0 and OLDI1 (single-channel 10.1 inch 1280x800 at 68.9 / 71.1 / 73.4 MHz; dual-channel 1080p at 138.5 MHz). The `-lvds-v2` variants were not read | `DT` | read from source |
+| DSI routes | Every DSI overlay read uses `dss1` VP2 through `dsi0` and a bridge (`lt8912b` to HDMI; `sn65dsi84` or `sn65dsi83` to LVDS panels; 7 inch 1024x600 and 10 inch 1280x800). The `-lvds-v2` variants were not read | `DT` | read from source |
+| DPI | No overlay read uses the DPI output | `DT` | read from source (absence) |
+| Active overlay on Torizon | Not stated in the repository; the image probably runs with no display overlay until one is selected | `DT` | inferred |
+| Active overlay, panel, DSS node status on the board | Taken from the running board | `DT` ("what the run should confirm"), `PLAN` | not measured |
+| R5F nodes | MCU R5F `r5f@79000000` (`ti,am62-r5f`, TCM 32 KiB + 32 KiB, `sram` 512 KiB at `0x79100000`, firmware name `am62p-mcu-r5f0_0-fw`); wakeup R5F `r5f@78000000`, firmware name `am62-wkup-r5f0_0-fw`. Both clusters are `disabled` in the SoC dtsi and `okay` in the Verdin dtsi | `DT` | read from source |
+| Carve-outs | MCU R5F: DMA pool `0x9b800000` (1 MiB) and memory `0x9b900000` (15 MiB). Wakeup R5F: `0x9c800000` and `0x9c900000`. `tfa@9e780000` and `optee@9e800000` are reserved after them | `DT` | read from source (Verdin dtsi `reserved-memory`) |
+| Mailbox | The MCU R5F has `mboxes`; the wakeup R5F override has none | `DT` | read from source |
+| Wakeup R5F is the Device Manager | The dts does not say it; the SK overlay's firmware label supports it | `DT` | inferred |
+| Carve-out sizes reported by remoteproc | Whether they match 1 MiB and 15 MiB | `DT` | not measured |
+
+### TI AM62P, R5F under remoteproc and Torizon, read from source
+
+Driver `ti_k3_r5_remoteproc.c` in TI `ti-linux-6.6.y` (`a7758da17c28`, branch tip of 2026-11-28); the Toradex kernel's driver was not read (`RPROC`). Torizon layers: `meta-toradex-ti` `fe6bdf3e93d7` (three files) and `meta-toradex-bsp-common` `8f13083c771e` (file list and one file) were partly read; `meta-toradex-torizon` has no public 7.x branch and was not read (`TORIZON`).
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| Modes | AM62P uses `ti,am62-r5fss`, single-core cluster mode by default. Per core: **IPC-only** (core already running, state `detached`; no `start` or `stop` ops) or **remoteproc mode** (core off). Decided once at probe | `RPROC` | read from source |
+| Boot at probe | If a file named like the DT `firmware-name` exists on the firmware path at probe, the core boots without a `start` write | `RPROC` | inferred from the code |
+| Who boots which R5F | The wakeup (Device Manager) R5F is booted by the boot chain and cannot be stopped; the MCU R5F's boot is not stated by any source found (default expectation: started from Linux through `state`; U-Boot could start a core only if `m4boot` is set, which was not read) | `TORIZON`, `RPROC` | read from source for the DM R5F (TI AM62x docs, search summary; AM62P by inference); MCU R5F inferred |
+| State of each remoteproc node at boot | `state` and `firmware` of each node | `TORIZON`, `RPROC` | not measured |
+| Stop | `stop` needs state `running` or `attached`; remoteproc mode sends a shutdown mailbox message and waits 5 s. No ack: logs a timeout and halts anyway. Ack but the core not in WFI within 2 ms: `can't stop rproc: -110`, state stays `running` (a display loop is not stopped). Second `stop` on an offline core: `-EINVAL`, silent. In IPC-only mode `stop` can never power the core off | `RPROC` | read from source |
+| Why "a second image needs a reboot" | Candidates: an ack-and-keep-running image (row above), IPC-only state, or a re-probe after unbind (`mismatched mode`). Not decided by source | `RPROC` | inferred; not measured |
+| Crash handling | `recovery_disabled` is true; a crash message is only logged, the core is not restarted | `RPROC` | read from source |
+| Trace buffer | The resource table needs a section `.resource_table`; a trace entry becomes `trace0` in `<debugfs>/remoteproc/remoteprocN/`, mode 0400, created at boot and removed at stop. The read ends at the **first NUL byte**; the address must lie in TCM, `sram` or a static DDR region (not the vring pool). Needs debugfs and root | `RPROC` | read from source |
+| Trace buffer format | Whether Zephyr's RAM console ends in a NUL after the last character and whether it wraps | `RPROC` | not read; not measured |
+| Firmware path and names | `/lib/firmware` by `firmware-name`. The names are those in the Toradex dtsi (`DT` rows above): `am62p-mcu-r5f0_0-fw` and `am62-wkup-r5f0_0-fw`. `TORIZON` guessed `am62p-wkup-r5f0_0-fw` for the wakeup core by analogy with the AM62 M4F; the device-tree reading replaces that guess. That the files exist in the image, and the `firmware` attribute's value, were not read | `DT`, `TORIZON` | read from source (names); image contents not measured |
+| Boot chain | Torizon boot chain, Torizon OS files and what "back on the Torizon boot chain" means: see the study | `TORIZON` | read from source (search summaries, three layer files) and inferred, as the study tags each row |
+| Torizon OS, BSP and kernel versions | `uname -r`, `/etc/os-release`, `/proc/device-tree/model` | `TORIZON`, `DSS` | not measured |
+
+### TI AM62P, Zephyr on the MCU R5F, read from source
+
+Zephyr `v4.5.0` (`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`), the version this repository pins, read 2026-11-28 (`ZEPH`).
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| SoC and board upstream | No AM62P SoC and no Verdin AM62P board. `verdin_am62` is the AM62 M4F only. Nearest part: J722S with `mcu_r5f0_0` (BeagleY-AI board) | `ZEPH` | read from source |
+| Reuse of J722S | Whether the AM62P MCU R5F's peripheral map equals J722S's (VIM base, timers, mailbox IRQs) is open | `ZEPH` | inferred; needs the TRM (not read) |
+| Drivers present | R5 architecture, VIM (`ti,vim`), `ns16550` UART, `ti,omap-mailbox`, `ti,am654-timer`, RTI watchdog node, GPIO, pinctrl, OpenAMP resource-table Kconfig. No I2C node in the J722S dtsi files | `ZEPH` | read from source (J722S nodes) |
+| Display driver | None for the TI DSS and no TI MIPI-DSI host. Rests on file and binding names, not on a content search | `ZEPH` | read from source (names); contents inferred |
+| Console route | `CONFIG_RAM_CONSOLE=y` makes a trace entry in the resource table, pointing at `ram_console_buf` | `ZEPH` | read from source |
+| What the board test takes from the showcase | The SoC `am62p54`, the board `verdin_am62p`, the DSS driver (`am62p_dss_*` calls) and the DSI/bridge setup. None exists upstream | `ZEPH` | read from source (absence) |
+| Memory | Upstream's carve-outs are BeagleY-AI's; the Verdin plan comes from the BSP device tree. Cache and MPU attributes of the DSS-read buffers are not recorded | `ZEPH`, `DT` | inferred |
+| FPU build options | `VFP_SP_D16` in the SoC entry against the test's `CONFIG_FPU` and hard-float setting: fit with the engine library not checked | `ZEPH` | inferred |
+| An upstream-only build | Not possible today: needs SoC, board and DSS driver. A link-only check could use `beagley_ai/j722s/mcu_r5f0_0` with a stub driver; it would prove toolchain and ABI, not the AM62P | `ZEPH` | inferred; not tried |
+
+### TI AM62P, the two-plane backend, read from source
+
+| Item | Finding | Source doc | Tag |
+| --- | --- | --- | --- |
+| Backend | `backends/twoplane` (`ce_twoplane.h`, `ce_twoplane.c`), taken from the MCU firmware of the AM62P demo with the Zephyr calls replaced by a port table. `latched_count` is meant to follow the GO bit. The board test's application is `tests/board/am62p_r5f/` | `TP` | read from source (this repository's code and doc); no board run |
+| Host tests | Latch, release and timing cases run on the host against a fake driver (shadow registers, commit and latched counts; the test triggers the frame start). These are host references, not AM62P results | `TP` | read from source (host test code); not measured on a board |
+| Compile for Arm | Compiled by hand once, 2026-11-26, with clang 23 for `armv7r-none-eabihf` (Cortex-R5) and `thumbv7em-none-eabihf` (Cortex-M7), without warnings; objects not linked or run | `TP` | read from source (the doc's statement); not a board result |
+| Two-plane composition on the glass | Application plane beneath the safety plane, as the engine composes it | `PLAN`, `TP` | not measured |
+| Releases, refused scenes | Buffer releases per scene and the scenes the engine refuses | `PLAN` | not measured |
+| Photographs of the eight scenes and their camera checks | Whether the panel shows what each scene expects | `PLAN` | not measured |
+
+### TI AM62P, inferred
+
+Each point is drawn from the rows above and is not asserted by a source.
+
+- The two-plane composition fits the hardware: two planes per DSS instance ordered by an overlay manager, per-plane global alpha, pre-multiplied blending (`DSS`). Under Linux with one output the primary is the lite plane, which cannot scale, so scaled content must go on the overlay (`DSS`).
+- A commit is one GO write after the plane writes, and one `latched_count` increment per GO 1 to 0 transition (`GO`). If the hardware merges two commits under one GO, a backend waiting for `latched >= commit` waits for the next commit (`GO`).
+- The only safe layouts are TI's partitioned shared mode or Linux fully detached from the DSS during the run; this project's route is the second (`SHARE`).
+- The Verdin image probably runs with no display overlay until one is selected, so the display route has to be read on the board (`DT`).
+
+### What a reader should not conclude from the AM62P section
+
+- Nothing about the AM62P was measured. A row tagged `read from source` is what a file says, not what the board does.
+- The kernel read may not be the kernel on the board, and the studies read different trees (caveat 2).
+- Single-DSS-instance facts (two planes, zpos 0..1) do not say which instance or video port the Verdin's panel uses.
+- None of these rows is M1, M2 or M3 progress.
 
 ## Broadcom BCM2712 (HVS, Raspberry Pi 5)
 
@@ -447,7 +614,7 @@ From `twoplane /dev/dri/card0 --frames 0 --unsupported`, 2026-11-27 (the re-run 
 
 ## NXP i.MX8M Plus (LCDIFv3)
 
-SoW §5.3, "a contrasting design". This is §5.3 work, outside M1-M3, and it claims no milestone. The first board results (Atmark Armadillo-X2, 2026-11-28) are in the subsection "i.MX8M Plus, observed" below; they take precedence over the source rows where they overlap. The two source subsections stay desk study: every row in them is `read from source` or `inferred`, and each points at `docs/imx8mp-lcdif-source.md`, which has the file and line references and the trees read (mainline Linux at `f4585067150b`; NXP `linux-imx` `lf-6.6.52-2.2.2`, of which only `lcdifv3-plane.c` was read, so vendor CRTC, DT and GPU code are unread). Nothing here is a measured or timing claim.
+SoW §5.3, "a contrasting design". This is §5.3 work, outside M1-M3, and it claims no milestone. The first board results (Atmark Armadillo-X2, 2026-11-28) are in the subsection "i.MX8M Plus, observed" below; they take precedence over the source rows where they overlap. The two source subsections stay desk study: every row in them is `read from source` or `inferred`, and each points at `docs/imx8mp-lcdif-source.md`, which has the file and line references and the trees read (mainline Linux at `f4585067150b`; NXP `linux-imx` `lf-6.6.52-2.2.2`, of which only `lcdifv3-plane.c` was read, so vendor CRTC, DT and GPU code are unread). Nothing in those two source subsections is a measured or timing claim.
 
 ### i.MX8M Plus, observed
 
@@ -570,6 +737,8 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 
 ## Sources
 
+### External sources
+
 - https://github.com/nxp-imx/linux-imx/tree/6e694eda40aabd6671fca82b5416dbd76beeebb9/drivers/gpu/drm/imx/dpu95
 - https://github.com/nxp-imx/linux-imx/blob/6e694eda40aabd6671fca82b5416dbd76beeebb9/arch/arm64/boot/dts/freescale/imx95.dtsi
 - https://github.com/torvalds/linux/tree/master/drivers/gpu/drm/imx/dc
@@ -582,5 +751,16 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 - `drm-lease-manager/lease-manager.c`, `drm-lease-manager/main.c`, `libdlmclient/dlmclient.h`, `README.md`, `doc/configuration-guide.md` on that branch
 - https://github.com/torvalds/linux/tree/f4585067150b85e33f60876149a6e742928da75e/drivers/gpu/drm/mxsfb (`lcdif_drv.c`, `lcdif_kms.c`, `lcdif_regs.h`) and `arch/arm64/boot/dts/freescale/imx8mp.dtsi` at that commit
 - https://github.com/nxp-imx/linux-imx/blob/5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc/drivers/gpu/drm/imx/lcdifv3/lcdifv3-plane.c (tag `lf-6.6.52-2.2.2`; the only vendor file read)
-- RK3588 records and source readings in this repository, folded in from the staging draft: `docs/rk3588-vop2-session-2026-11-28.md`, `docs/rk3588-vop2-session-sweep-2026-11-28.md`, `docs/rk3588-vop2-zpos-session-2026-11-28.md`, `docs/rk3588-vop2-session-rotation-2026-11-28.md`, `docs/rk3588-vop2-session-summary-2026-11-29.md`, `docs/linux-board-scenarios.md`, `docs/observed/rk3588-topology.md`, `docs/observed/rk3588-props.md`, `docs/rk3588-vop2-formats-source.md`, `docs/rk3588-vop2-scale-transform-source.md`, `docs/rk3588-vop2-window-assign-source.md`, `docs/rk3588-vop2-flip-source.md`, `docs/rk3588-vop2-layer-wait-source.md`, `docs/drm-pending-commit-source.md`, `docs/rk3588-kernel-compare.md`, `docs/design/rk3588-backend.md`
-- Raspberry Pi HVS (BCM2712, BCM2711) records and source readings in this repository, folded in from the staging draft: `docs/vc4-hvs-session-2026-11-28.md`, `docs/vc4-hvs-session-rpi5-scale-2026-11-28.md`, `docs/vc4-hvs-session-rpi5-modes-2026-11-28.md`, `docs/vc4-hvs-session-cm4-scale-2026-11-28.md`, `docs/vc4-hvs-session-cm4-pending-basic-2026-11-28.md`, `docs/vc4-hvs-session-cm4-pending-2026-11-29.md`, `docs/observed/bcm2712-load-2026-11-28.md`, `docs/observed/bcm2712-two-outputs-2026-11-28.md`, `docs/observed/bcm2711-cm4-load-2026-11-28.md`, `docs/observed/bcm2711-cm4-two-outputs-2026-11-28.md`, `docs/observed/bcm2711-cm4-in-formats-2026-11-28.md`, `docs/observed/bcm2712-recheck.md`, `docs/bcm2712-plane-count-source.md`, `docs/bcm2712-hdmi-limits-source.md`, `docs/vc4-formats-source.md`, `docs/vc4-scale-limits-source.md`, `docs/vc4-replace-pending-source.md`, `docs/vc4-rk-kernel-compare.md`, `docs/design/hvs-backend.md`
+- https://git.toradex.com/linux-toradex.git, branch `toradex_ti-linux-6.6.y`, commit `9764efd3fe8e5f3fa04045919296c102acd7517e` (`drivers/gpu/drm/tidss/`, `arch/arm64/boot/dts/ti/`), read for the AM62P rows; mainline Linux tag `v6.12`, commit `adc218676eef25575469234709c2d87185ca223a`, and TI `ti-linux-6.6.y` at `a7758da17c2807e5285d6546b6797aae1d34a7d6`, as the AM62P studies pin them
+- https://git.toradex.com/device-tree-overlays.git, branch `toradex_ti-linux-6.6.y`, commit `c93543ff886bd467219464c3cefabe8ed97d9464`; https://git.toradex.com/meta-toradex-ti.git, branch `scarthgap-7.x.y`, commit `fe6bdf3e93d72426650326978852e3c2c7a08762`; Zephyr `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`
+
+### Repository records
+
+Only files that exist in this repository. The records are grouped by platform; each platform's section above names the ones it rests on.
+
+- i.MX95: `docs/imx95-probe-2026-11-28.txt`, `docs/imx95-dpu-source-6.6.md`, `docs/observed/imx95-irq-2026-11-28.md`, `docs/observed/imx95-scenarios-2026-11-28.md`
+- i.MX8M Plus: `docs/imx8mp-lcdif-source.md`, `docs/imx8mp-x2-board.md`
+- STM32MP257: `docs/observed/stm32mp257-topology.md`, `docs/observed/stm32mp257.md`, `docs/observed/stm32mp257-source.md`, `docs/stm32mp257-ltdc-session-2026-11-28.md`
+- TI AM62P (source studies only): `docs/am62p-dss-source.md`, `docs/am62p-dss-gobit-source.md`, `docs/am62p-dss-sharing-source.md`, `docs/am62p-dt-source.md`, `docs/am62p-r5f-remoteproc-source.md`, `docs/am62p-torizon-boot-source.md`, `docs/am62p-zephyr-upstream-source.md`, `docs/twoplane-backend.md`, `docs/m3-am62p-test-plan.md`
+- RK3588: `docs/rk3588-vop2-session-2026-11-28.md`, `docs/rk3588-vop2-session-sweep-2026-11-28.md`, `docs/rk3588-vop2-zpos-session-2026-11-28.md`, `docs/rk3588-vop2-session-rotation-2026-11-28.md`, `docs/rk3588-vop2-session-summary-2026-11-29.md`, `docs/linux-board-scenarios.md`, `docs/observed/rk3588-topology.md`, `docs/observed/rk3588-props.md`, `docs/rk3588-vop2-formats-source.md`, `docs/rk3588-vop2-scale-transform-source.md`, `docs/rk3588-vop2-window-assign-source.md`, `docs/rk3588-vop2-flip-source.md`, `docs/rk3588-vop2-layer-wait-source.md`, `docs/drm-pending-commit-source.md`, `docs/rk3588-kernel-compare.md`, `docs/design/rk3588-backend.md`
+- Raspberry Pi HVS (BCM2712, BCM2711): `docs/vc4-hvs-session-2026-11-28.md`, `docs/vc4-hvs-session-rpi5-scale-2026-11-28.md`, `docs/vc4-hvs-session-rpi5-modes-2026-11-28.md`, `docs/vc4-hvs-session-cm4-scale-2026-11-28.md`, `docs/vc4-hvs-session-cm4-pending-basic-2026-11-28.md`, `docs/vc4-hvs-session-cm4-pending-2026-11-29.md`, `docs/observed/bcm2712-load-2026-11-28.md`, `docs/observed/bcm2712-two-outputs-2026-11-28.md`, `docs/observed/bcm2711-cm4-load-2026-11-28.md`, `docs/observed/bcm2711-cm4-two-outputs-2026-11-28.md`, `docs/observed/bcm2711-cm4-in-formats-2026-11-28.md`, `docs/observed/bcm2712-recheck.md`, `docs/bcm2712-plane-count-source.md`, `docs/bcm2712-hdmi-limits-source.md`, `docs/vc4-formats-source.md`, `docs/vc4-scale-limits-source.md`, `docs/vc4-replace-pending-source.md`, `docs/vc4-rk-kernel-compare.md`, `docs/design/hvs-backend.md`
