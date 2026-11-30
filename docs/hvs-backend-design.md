@@ -236,6 +236,23 @@ All of these are host tests. None needs a board and none says anything about har
    commit replaced before its flip event is refused with `EBUSY` on both boards, a blocking second
    commit waits and is accepted.* The commit-ordering row
    in the source suggested `false`; the board confirms it. (source; observed 2026-11-27)
+   *Status (2026-11-30): **answered** on both generations; one part is still open, noted last.
+   The dedicated `pending_probe` sessions repeat the result with flip/latch counts: the
+   reTerminal (BCM2711 HVS5, observed 2026-11-28,
+   [`vc4-hvs-session-cm4-pending-basic-2026-11-28.md`](vc4-hvs-session-cm4-pending-basic-2026-11-28.md))
+   gave 30 commits and 30 events with no gap, and the real second commit B returned `EBUSY` with
+   one event for A; the Pi 5 (BCM2712 HVS6, observed 2026-11-29,
+   [`vc4-hvs-session-rpi5-pending-basic-2026-11-29.md`](vc4-hvs-session-rpi5-pending-basic-2026-11-29.md))
+   gave 8 commits and 8 events, `EBUSY` for B in three runs of three (5 to 8 us), a blocking B
+   accepted after about two vblank periods with both commits latched in order, and an atomic
+   cursor-only commit refused the same way. So `replace_pending = false` holds on both, and a
+   refused commit is a retry-later condition, not a `Latched` one. The HVS5 recording is pinned
+   by the host test `crates/composition-drm/tests/pending_basic_bcm2711.rs` (read 2026-11-30);
+   no BCM2712 counterpart test exists on this tip, so the HVS6 rows rest on the session doc
+   alone. The source predictions held ([`vc4-replace-pending-source.md`](vc4-replace-pending-source.md),
+   read from source). Still open: the cursor case was only tried through the atomic ioctl, not
+   the legacy cursor ioctl, and the reTerminal session did not run the blocking and cursor
+   cases. (observed 2026-11-28 and 2026-11-29; read from source; inferred)*
 7. **Which kernel.** *Status (2026-11-29): answered, with a negative result — the row-by-row
    comparison against the boards' running kernels is on the tip and finds the rows do **not**
    match the running kernels where later commits touch them
@@ -247,6 +264,16 @@ All of these are host tests. None needs a board and none says anything about har
    tags of the running kernels (6.18.50 and 6.12.47) were fetched and the rows the design relies
    on (scale check, rotation set, load tracker, HDMI clocks, TPZ field) are the same as at the pin;
    the files themselves differ, so rows outside that list remain as the compare page rates them.*
+   *Status (2026-11-30): **answered, negative**, see
+   [`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md). The page read the package tags
+   (`stable_20260911` for the Pi 5's 6.18.50 and `stable_20250916` for the reTerminal's 6.12.47,
+   read from source 2026-11-29) and settled rows R7, R8, R17, R21, R25 to R28 and C12 as the
+   same as the pin, with no row left open. The other rows are still compared by commit subject
+   only, and two differ and are confirmed by the boards' own records: R15 (the Pi 5 lists
+   T-tiled modifiers the pin removes) and C7 (the reTerminal lacks four formats the pin has)
+   (observed 2026-11-28). Not done: each Debian package's exact commit is inferred from its
+   date, and a `vc4_plane.c` diff between the package tag and the pin would turn the remaining
+   rows into facts. (read from source; observed 2026-11-28; inferred)*
 8. **Firmware KMS** (`vc4-fkms-v3d`) is out of scope; the design assumes full KMS. *Status
    (2026-11-29): unchanged; not a measurement question.*
 9. **Shared resources across outputs.** `ResourceGroup` describes one output's frame. The HVS
