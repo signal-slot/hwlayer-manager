@@ -58,6 +58,13 @@ Markdown on stdout: `## Board: NAME` and a table
   evidence ... never count toward M1, M2 or M3`). Print it once per doc; with
   several boards, give it to the first only.
 
+Trace evidence is scoped per run, not per scenario name: the n-th `SCENARIO`
+block and the n-th summary line of one name belong together, and an
+`A3 name trace failure:` summary-stream line attaches to the latest summary
+line of that name. A log that repeats a scenario gives each row its own
+`trace:` and `trace failure:` lines. Logs with each scenario once are
+unchanged.
+
 `NAME` is a plain label (letters, digits, `_`, `+`, `-`): no address or host
 name.
 

@@ -144,6 +144,23 @@ t "trace-count-only failure shows its reason after trace:, once" grep -q '^| A1 
 t "passing row unchanged" grep -q '^| A2 | PASS | 2026-11-28T15:00:09Z | observed | steady-state; host_start=.*host_seconds=10; trace: commit=5 latched=5 lines=14 |' "$T/tf.md"
 if grep -q 'stray before' "$T/tf.md"; then bad "stray failure line ignored"; else ok "stray failure line ignored"; fi
 
+# The same scenario twice: each run keeps its own trace and failure lines.
+cat > "$T/rep.log" <<'LOG'
+A2 steady-state PASS host_start=2026-11-28T16:00:00Z host_end=2026-11-28T16:00:10Z host_seconds=10
+A3 steady-state FAIL host_start=2026-11-28T16:00:10Z host_end=2026-11-28T16:00:20Z host_seconds=10
+A3 steady-state trace failure: trace: commit=3 expected 5
+SCENARIO steady-state PASS
+host_start=2026-11-28T16:00:00Z
+trace: commit=5 latched=5 lines=14
+SCENARIO steady-state FAIL
+host_start=2026-11-28T16:00:10Z
+trace: commit=3 latched=3 lines=9
+trace failure: trace: commit=3 expected 5
+LOG
+python3 -I "$rep" --board x "$T/rep.log" > "$T/rep.md" 2>/dev/null
+t "repeated scenario: first run keeps its own trace only" grep -q '^| A2 | PASS .*; trace: commit=5 latched=5 lines=14 |$' "$T/rep.md"
+t "repeated scenario: second run has its trace and one failure" grep -q '^| A3 | FAIL .*; trace: commit=3 latched=3 lines=9; trace failure: trace: commit=3 expected 5 |$' "$T/rep.md"
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"
