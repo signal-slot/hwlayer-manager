@@ -1,6 +1,6 @@
 # SoW §3.3 backend-contract audit
 
-Written 2026-11-29 from the repository at the integration tip (`df5cedb`). It audits SoW §3.3 "Backend contract (illustrative, not final API)" (`SoW.md` lines 108-133): the illustrative `Layer`, `Frame` and `DisplayBackend` (Part A) and the closing paragraph's eight things the final API must additionally define (Part B).
+Written 2026-11-29 from the repository at the integration tip (`df5cedb`); evidence refreshed 2026-11-30 at `35b7b40` from the merged `sow3_*` host tests (section "Evidence from merged host tests", below). Every test result there is *host, read from source*: I opened each test file, I did not run it in this item, and none is milestone or hardware evidence. It audits SoW §3.3 "Backend contract (illustrative, not final API)" (`SoW.md` lines 108-133): the illustrative `Layer`, `Frame` and `DisplayBackend` (Part A) and the closing paragraph's eight things the final API must additionally define (Part B).
 
 Not audited here: §3.1 and §3.2 (the other audit item of plan #483, `docs/sow-3-audit.md`), the fence and sync detail of item (3) (reworked by plan #474 in `docs/sync-fences.md`) and §7 (plan #476). Rows that depend on them say so.
 
@@ -74,7 +74,7 @@ SoW: "immutable buffer metadata".
 | Sub-row | Defined by | C ABI | Tests (host) | Status | Tag |
 |---|---|---|---|---|---|
 | 2a. Metadata type | `BufferInfo { size, format, modifier }` `types.rs:152-159` (doc "Immutable metadata of a registered buffer", `:150`); `Copy`, fields are plain data | `ce_buffer_info` (header `:119-124`) | as 1a | covered | read from source |
-| 2b. Immutability after registration | `Entry.info` is set once in `register` (`presentation.rs:237-247`) and only read by `BufferLookup::buffer_info` (`presentation.rs:741`). **No setter exists**; the only way to change metadata is `unregister_buffer` then `register_buffer` with the same id | `ce_register_buffer` only | no test pins "metadata cannot change" or "re-register is the only path" (planned in the plan's `test-buffer-metadata` item; not present at `df5cedb`) | partly | inferred (absence of a mutator proven by reading `presentation.rs`, not by a test) |
+| 2b. Immutability after registration | `Entry.info` is set once in `register` (`presentation.rs:237-247`) and only read by `BufferLookup::buffer_info` (`presentation.rs:741`). **No setter exists**; the only way to change metadata is `unregister_buffer` then `register_buffer` with the same id | `ce_register_buffer` only | now pinned: `crates/composition-fake/tests/sow3_buffer_metadata.rs:97` (duplicate id refused, original metadata kept), `:129` (no change while submitted or scanning out), `:170` (unregister of an in-flight buffer refused, not deferred); C ABI `crates/composition-ffi/tests/sow3_buffer_registration.rs:410,423,449` | covered | host, read from source (absence of a mutator also read in `presentation.rs`). Caveat: the ABI cannot read metadata back, so through C it is shown only indirectly |
 | 2c. A `Plan` is not tied to the metadata it was made from | `Plan` stores output, assignments, a fingerprint and the generation only (`planner.rs:234-239`). The fingerprint covers buffer **id**, rects, z, alpha, blend, transform (`:289-296`) and **not** `BufferInfo`. `unregister_buffer` + `register_buffer` of the same id with a different format after `validate` leaves `plan.generation` unchanged (no bump, `engine.rs:212-218`) and `commit` (`:411-`) re-checks buffer *state* (`check_submit_with`) but not format or size | none: `ce_present` replans every call | none (a test would show the plan committing against new metadata, or being refused) | not covered | inferred (read the code path; not run) |
 
 2c is the one place the SoW's "invalidated when backend resources ... change" (item 8) meets item 2: a re-registered buffer is a changed resource the plan does not notice. Host-closable as a test of the current behaviour (`crates/composition-fake/tests/sow3_buffer_metadata.rs`, naming per plan #483 item `test-buffer-metadata`); whether the *right* behaviour is to refuse the commit (bump generation on unregister, or add metadata to the fingerprint) is an **owner decision** (API/semantics).
@@ -109,7 +109,7 @@ SoW: "event ordering".
 |---|---|---|---|---|---|---|
 | 5a. Order of Presented / Dropped / Released | `backend.rs:74-82` (a replaced pending submission is never reported latched, except a latch that really happened first; that latch is queued by the time `commit` returns; the engine records it before the new one); `presentation.rs:1-8` (Presented and Released are separate); `Engine::poll_event` `engine.rs:548` drains the display queue first, then the unexpected-latch list, then the backend | `ce_poll_event` (header `:336`, `lib.rs:951`), `ce_event` kinds `:262-272` | `crates/composition-fake/tests/event_order.rs` (randomised `:1050`, `:1175`, `:1229`, `:1264`, `:1307`, `:1343`), `engine.rs:278-397`, `lifecycle.rs:199`; C: `crates/composition-ffi-staticlib/tests/event_order.c`, `tests/event_order.rs`; `crates/composition-ffi/tests/events.rs` | fake; DRM: **observed** on i.MX95 2026-11-27: `rotate` 3000 frames, "order violations 0, 5998 releases" and "no buffer was released while latched" (`docs/m1-imx95-report.md` Condition 5); two-plane: `backends/twoplane/tests/latch_props.rs`, `release_props.rs` (host) | covered | Linux DRM single output: **observed** (2026-11-27); other backends and MCU: read from source |
 | 5b. Event queue bound | `MAX_EVENTS = MAX_OUTPUTS * (2 * MAX_LAYERS + 1) + 16` `limits.rs:24`; `PresentError::EventQueueFull` `presentation.rs:126`; `collect_backend_events` stops while room ≤ `MAX_LAYERS + 1` `engine.rs:573` so none is taken and lost | `CE_ERR_EVENT_QUEUE_FULL` (`lib.rs:76`, header) | `event_order.rs:1175` (`a_flood_of_events_is_neither_lost_nor_reordered`) | engine-side | covered | read from source |
-| 5c. Order across outputs | per-output slots (`OutputSlot`, `presentation.rs:155`) share one FIFO queue; a cross-output order guarantee is not written as a contract anywhere I found, and the only multi-output ordering tests are topology-level | none | `event_order.rs:1343` (latch for another output with the new id); plan #483 item `test-event-order` | | partly | inferred |
+| 5c. Order across outputs | per-output slots (`OutputSlot`, `presentation.rs:155`) share one FIFO queue; the contract (events of one output in submission order; outputs may interleave) is now stated and pinned by a deterministic test | none | `crates/composition-fake/tests/sow3_event_order.rs:137` (several outputs, interleaved commits), `:197` (submitted is not released), `:253` (loss: one terminal event per submission and buffer, `DeviceLost` last); earlier `event_order.rs:1343` | fake only | covered (fake and engine queue) | host, read from source |
 
 ### (6) Device loss
 
@@ -150,7 +150,7 @@ The plan #483 item `test-plan-invalidation` adds the missing angle for 8e as hos
 
 ## Summary
 
-Counts: **Part A**: 17 rows (8 Layer, 2 Frame, 7 DisplayBackend), all mapped; differences are additions or the documented shift of planning into the core, none a gap. **Part B**: 26 sub-rows: **covered 12**, **partly 10**, **not covered 2** (2c, 7b), **out of reach of this farm 2** (3c, 7c).
+Counts: **Part A**: 17 rows (8 Layer, 2 Frame, 7 DisplayBackend), all mapped; differences are additions or the documented shift of planning into the core, none a gap. **Part B**: 26 sub-rows: **covered 14** (2b and 5c moved from partly by the merged tests), **partly 8**, **not covered 2** (2c, 7b), **out of reach of this farm 2** (3c, 7c).
 The item-level status is the weakest sub-row, so all eight items are **partly** (none is fully covered): the core engine behaviour of (5) and (6) is covered, with 5c and 6c partly. The C ABI exposes (1), (2), (4b), (5) and (6) but not the readiness parts of (3) and (4a) nor any Plan.
 
 Hardware-observed (the only ones): Linux DRM device loss by lease revoke, once, buffers released once (6a, 2026-11-27); in-order release over 3000 rotate frames on one output (5a, 2026-11-27); dma-buf import by external producers (1b, 2026-11-27). Everything else is host evidence only.
@@ -159,10 +159,10 @@ Hardware-observed (the only ones): Linux DRM device loss by lease revoke, once, 
 
 | Gap | Where | Closure |
 |---|---|---|
-| Metadata immutability not pinned by a test | 2b | **host-closable**: `crates/composition-fake/tests/sow3_buffer_metadata.rs` (plan #483 `test-buffer-metadata`) |
+| Metadata immutability not pinned by a test | 2b | **closed** by `sow3_buffer_metadata.rs` and the ffi `sow3_buffer_registration.rs` (host) |
 | Plan survives unregister and re-register with other `BufferInfo` | 2c, 8e | test of current behaviour is **host-closable** (`sow3_plan_invalidation.rs`, plan #483 `test-plan-invalidation`); changing the behaviour **needs owner decision** (bump the generation, or fingerprint `BufferInfo`) |
-| Cross-output and across-loss event order not stated as a contract | 5c | **host-closable**: `sow3_event_order.rs` (plan #483 `test-event-order`) |
-| Latch deadline across replacement, double timeout report | 4b/4c | **host-closable**: `sow3_timeout_cancel.rs` (plan #483 `test-timeout-cancel`) |
+| Cross-output and across-loss event order not stated as a contract | 5c | **closed** by `sow3_event_order.rs` (host, fake) |
+| Latch deadline across replacement, double timeout report | 4b/4c | **closed** by `sow3_timeout_cancel.rs` (host) |
 | No explicit cancel of a pending submission | 4c | **needs owner decision** (API shape) |
 | No client-initiated reconfiguration | 7b | **needs owner decision** (API shape) |
 | No common buffer-import trait | 1b | **needs owner decision** (API shape; today per backend by design) |
@@ -171,6 +171,61 @@ Hardware-observed (the only ones): Linux DRM device loss by lease revoke, once, 
 | DRM and two-plane backends never emit `CapabilitiesChanged`; two-plane never emits `DeviceLost` | 6c, 7a | **needs owner decision** (backend scope; `composition-drm` is changed by other plans) |
 | No hardware record for readiness waiting, run-time reconfiguration or a latch timeout firing | 3c, 7c, 4b | out of reach of this farm (needs board time; none leased here) |
 
+## Evidence from merged host tests
+
+All rows: **host, read from source**; none is milestone or hardware evidence. Paths relative to `crates/`; line numbers are the `#[test]` function lines at `35b7b40`. "Ignored" means an `#[ignore = "gap: ..."]` test that records a gap and does not run.
+
+| Item | Test file | What it pins | Effect on this audit |
+|---|---|---|---|
+| (1) registration / import | `composition-fake/tests/sow3_buffer_metadata.rs:97,217,292`; `composition-ffi/tests/sow3_buffer_registration.rs:391,410,449,461,476,489,513` | duplicate id refused; unknown and unregistered ids refused at validate / present; 65th buffer gets `CE_ERR_BUFFER_TABLE_FULL`; ids carry no address meaning; null arguments refused | 1a stays covered, now with C ABI tests; 1b stays partly (no import in the core) |
+| (2) immutable metadata | same two files, `:129,:170,:246` and ffi `:423` | no metadata change while in flight; unregister of an in-flight buffer refused; source rect checked against the registered size | 2b covered. 2c unchanged: re-register with other `BufferInfo` after validate is not tested anywhere (`sow3_plan_binding.rs` header says so) |
+| (3) readiness sync | `composition-fake/tests/sow3_readiness_sync.rs:143,158,176,201` | unready input not latched and the previous frame stays; a signal after commit lets the latch go ahead; two layers latch on the last token; readiness on one output does not block another | 3a, 3b unchanged (partly; not in C). Form of readiness: see owner decision 2 |
+| (4) timeout / cancellation | `composition-fake/tests/sow3_timeout_cancel.rs:116-295` (readiness timeout at the limit, counted from the write finish, zero, disabled, near `u64::MAX`; latch timeout once, not for an in-time latch; shared token; replaced waiting frame; late signal after timeout); `composition-ffi/tests/sow3_timeout.rs:387,408,422,437,457,473`; ignored `:489` (no readiness timeout in the ABI), `:494` (no cancel in the ABI) | 4a and 4b boundary behaviour; time going backwards is accepted with zero elapsed (current behaviour) | 4a covered for Rust, absent in C; 4b covered; 4c stays partly |
+| (5) event ordering | `composition-fake/tests/sow3_event_order.rs:137,197,253` | per-output submission order, released only after the replacing `Presented`, one terminal event per submission on loss | 5c moves to covered (fake) |
+| (6) device loss | `composition-fake/tests/sow3_device_loss.rs:127-351` (header names the file `sow3_device_loss`, not `_api`); `composition-ffi/tests/sow3_stale_plan.rs:464,486,508` | every engine call after loss fails cleanly or works; buffers reusable; nothing pending or on screen; repeated loss; `probe()` alone does not recover but the backend `restore` does; old plans stay stale after recovery; loss before and during `ce_present` through the ABI | 6a, 6b covered; 6c partly (fake only). Owner-decision gaps listed in the file header (see below) |
+| (7) reconfiguration | `composition-fake/tests/sow3_reconfiguration.rs:104,169,198,248,283,313,351,374` | removed output rejects frames, the other stays usable; a submission pending on a removed output is **not** dropped by the engine; added output usable and old plans stale; plane removed seen by validation; mode change seen; `probe()` before the event; a `CapabilitiesChanged` with no change still stales plans | 7a partly (fake only); 7b not covered |
+| (8) plan binding / invalidation | `composition-fake/tests/sow3_plan_invalidation.rs:97,123,160,200`; `sow3_plan_binding.rs:168-218,251,275,289,316,339`; `composition-ffi/tests/sow3_stale_plan.rs:405,435` | stale after loss and recovery, after a plane or format disappears; bound to output, layer count and geometry; plan of another buffer or attributes refused; unregister after validate does not commit; same plan twice judged by buffer state; a refused commit leaves state alone; C: stale plan refused, then revalidation commits | 8b, 8c covered; 8e stays partly (re-register untested). Two ignored gap tests, see owner decisions 4 and 5 |
+| contract shape (Part A) | `composition-core/tests/sow3_contract_shape.rs:1-45` (table), generic driver over the real `DisplayBackend` | SoW sketch mapped to the real trait; drift fails to compile | Part A confirmed; three decisions at its head: owner decision 9 |
+| DRM on recorded profiles | `composition-drm/tests/sow3_drm_contract.rs:82,108,125,131,139,159` | from a recorded RK3588 probe (2026-11-27, observed then; the test itself is host): capabilities loader output and the core planner accept a supported frame and reject an unlisted format, unsupported scaling, out-of-range zpos; validation has no side effects | no row changes. `DrmBackend` cannot be built without a DRM fd, so its own `capabilities()`, commit, events and loss are not run: owner decision 8 |
+
 ## Proposed edits
 
-To be filled by the summary item of plan #483.
+Not applied: `docs/sow-traceability.md` and `docs/open-issues.md` are being changed by other plans (#474, #461, #465, #455, #470). Plans #481 (§2), #482 (§4, §10), #476 (§6, §7) and #477 (§11, §13) own their sections; rows below that touch them say so.
+
+### (a) Edits to `docs/sow-traceability.md`
+
+1. In the "Initial API proposal" row (WP0, cites `SoW.md` §3.3, line 29): add `docs/sow-3-3-audit.md` and the host tests `crates/composition-core/tests/sow3_contract_shape.rs`, `crates/composition-fake/tests/sow3_{buffer_metadata,readiness_sync,timeout_cancel,event_order,device_loss,reconfiguration,plan_invalidation,plan_binding}.rs`, `crates/composition-ffi/tests/sow3_{buffer_registration,timeout,stale_plan}.rs`, `crates/composition-drm/tests/sow3_drm_contract.rs`, each tagged "host, read from source; not milestone evidence".
+2. Add a status note to that row: the eight "final API must additionally define" items are all **partly** (this audit, Part B): (5) and (6) are covered engine-side; (3) readiness and (4a) readiness timeout are not in the C ABI; (7b) client-initiated reconfiguration and (2c) plan versus re-registered metadata are **not covered**.
+3. Hardware: record only the three dated 2026-11-27 observations already used here (kernel-lease revoke gives `DeviceLost` once; in-order release over 3000 rotate frames; DMA-BUF import by external producers). Rows for readiness waiting, run-time reconfiguration and a latch timeout firing on hardware stay **out of reach of this farm**.
+4. In the Architecture-note row (line 26), link the §3.3 audit next to `docs/sow-3-audit.md` (plan #483 part 1); do not restate §3.1 and §3.2.
+5. Where a row depends on fences, point to `docs/sync-fences.md` (plan #474) and on §7 to plan #476, and not to this audit.
+
+### (b) Items for `docs/open-issues.md`
+
+Under a new "SoW §3.3 backend contract" heading (one line each, all open, all host findings):
+
+- No explicit cancel of a pending submission (4c); only replace, readiness-failure drop and device loss exist.
+- The readiness token and the readiness timeout (3a, 3b, 4a) are not in the C ABI; `CBackend` is a non-waiting backend. Link plan #474.
+- No client-initiated reconfiguration (7b); `CapabilitiesChanged` is the only path.
+- DRM and two-plane backends never emit `CapabilitiesChanged`; two-plane never emits `DeviceLost` (6c, 7a).
+- A plan is not invalidated by re-registering a buffer with other metadata (2c, 8e).
+- No hardware record for readiness waiting, run-time reconfiguration or a latch timeout firing (3c, 7c, 4b).
+- `StalePlan` maps to `CE_ERR_INVALID_ARGUMENT` in the C ABI, a code shared with null pointers and malformed frames (`sow3_stale_plan.rs` header).
+- After device loss the engine keeps planning against the old capabilities; buffers are `Ready`, not `Writable`; a repeated `DeviceLost` is reported again (`sow3_device_loss.rs` header).
+
+### (c) Gaps that need an owner decision (recorded, not decided)
+
+1. **No explicit cancel of a pending submission.** Replace-only versus a `cancel(SubmissionId)` call (Rust and C). Ignored test `sow3_timeout.rs:494`; behaviour pinned in `sow3_timeout_cancel.rs`.
+2. **Readiness form: `ReadyToken` versus a file descriptor.** The SoW does not name the form; the DRM `IN_FENCE_FD` mapping is not host-tested. Belongs with plan #474 (fences, `docs/sync-fences.md`); decide there. Also whether the token and timeout enter the C ABI (ignored `sow3_timeout.rs:489`).
+3. **No metadata-change API.** Immutability holds by absence; a resize or reformat means unregister and register while idle (`sow3_buffer_metadata.rs` header). Decide whether that is the definition, and whether a re-registration should invalidate plans (2c, 8e).
+4. **No engine identity in `Plan`.** A same-generation plan from another engine is accepted (observed in `sow3_plan_binding.rs:275`; ignored test `:265`). API shape.
+5. **`commit` does not check the plan's output against the engine's own capabilities.** An engine with one output accepted a plan for output 1 (ignored test `sow3_plan_binding.rs:234`). API shape.
+6. **`CapabilitiesChanged` carries no detail** (which output, plane or mode), and the engine does not drop a submission pending on a removed output (`sow3_reconfiguration.rs:169`). Decide whether the engine drops it, and whether a reconfiguration event is needed.
+7. **Plan has no explicit mode field** (8d) and **no common buffer-import trait** (1b); both listed in Gaps above.
+8. **`DrmBackend` capabilities are not reachable from a recorded profile.** The backend needs a DRM fd, so only the loader and the planner run on recorded data (`sow3_drm_contract.rs` header). Options: a constructor from a profile, or a test double for the fd. Touches `composition-drm`, which other plans change, so it is not done here.
+9. **The three contract-shape decisions** at the head of `sow3_contract_shape.rs`: (i) whether the SoW sketch or the code is the reference for names and signatures; (ii) `Layer::blend` has no counterpart in the sketch: keep it and update the SoW text, or not; (iii) the engine, not the backend trait, carries `validate -> Plan`: whether the SoW text should show the engine/backend split.
+10. **Device-loss behaviour** from `sow3_device_loss.rs`: report an empty capability set after loss; an engine-level reopen; buffers handed back as `Writable`; coalescing a repeated `DeviceLost`.
+
+### Not changed here
+
+`docs/open-issues.md`, `docs/sow-traceability.md`, `README.md` and all code. Fixed-priority layers (§3 diagram) are not part of this audit; see `docs/sow-3-audit.md`.
