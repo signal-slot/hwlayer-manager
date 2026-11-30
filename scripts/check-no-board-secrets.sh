@@ -60,9 +60,11 @@
 #   - A YAML step line "uses: owner/repo[/path]@ref" (GitHub Actions) is
 #     skipped as a whole. A line that runs ssh to a host is not.
 #   - "actions/NAME@vN" anywhere (prose in commit messages, for example).
-#   - Display-mode strings: "WxH@Hz", "WxH@R", "NAME@HZ" and "<digits>x<digits>@<digits>[.<digits>]"
-#     (1920x1080@60, 1280x720@59.94). Only a user part that is a mode spec and
-#     a host part that is a rate match; "root@board7" is still flagged.
+#   - Display-mode strings: "WxH@Hz", "WxH@R", "NAME@HZ", "WxH@HZHz",
+#     "WxH@N.NNNHz" and "<digits>x<digits>@<digits>[.<digits>]"
+#     (1920x1080@60, 1280x720@59.94; docs that spell out the format itself use
+#     the placeholder rates HZHz and N.NNNHz). Only a user part that is a mode
+#     spec and a host part that is a rate match; "root@board7" is still flagged.
 #   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
 #     @example.org, @example.net, @example.invalid address.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
@@ -311,7 +313,7 @@ s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
-s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|HZHz|R|N(\.[N0-9]+)?Hz|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'

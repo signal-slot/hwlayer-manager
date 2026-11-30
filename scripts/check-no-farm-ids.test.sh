@@ -80,6 +80,11 @@ frun version-like 0 a.txt "kernel 6.6.157 and BSP 7.8.0"
 frun example-domain 0 a.txt "mail t@example.org"
 frun noreply-trailer 0 a.txt "Co-Authored-By: N <noreply@anthropic.com>"
 frun unit-instance 0 a.txt "systemd[1]: modprobe@drm.service: Deactivated"
+# Systemd getty unit instances (board-result docs quote them) are not ssh
+# targets; a real ssh-shaped target on the same line is still reported.
+frun unit-getty-tty1 0 a.txt "systemctl is-active getty@tty1.service returns active"
+frun unit-serial-getty 0 a.sh "# serial-getty@ttyAMA0.service is the console unit"
+frun unit-getty-not-hiding 1 a.txt "getty@tty1.service and root@""board7.corp" "== user@host ssh target =="
 frun mailing-list 0 a.txt "dri-devel@lists.freedesktop.org"
 frun git-remote 0 a.txt "git@github.com:org/repo.git"
 frun uses-line 0 .github/workflows/w.yml "        uses: actions/checkout@v4"
