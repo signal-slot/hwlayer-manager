@@ -1,8 +1,17 @@
 # Synchronization: readiness, fences and release
 
-Status: **design note**. Nothing in this document was run or measured on
-hardware. Sections 1 and 2 describe the code as read in the repository at the
-time of writing; sections 3 to 7 are proposals and are not implemented.
+Status: **design note, partly implemented**. Sections 1 and 2 describe the
+code as it was before the fence work. Of sections 3 to 7, the core readiness
+token (§3.1), the DRM acquire-fence plumbing (§3.2, first half) and the C ABI
+(§3.4) are implemented and host-tested; the OUT_FENCE_PTR request, the Zephyr
+backend (§3.3) and the remaining items are not. Each section carries its own
+status line. Evidence tags: **host** (a `cargo test` or C test on a
+development machine), **vkms** (a test in the throwaway vkms VM; vkms is a
+virtual driver), **read from source** (read from a file, not run). Nothing in
+this document is a hardware result, and none of it claims milestone M1, M2 or
+M3. Per-claim detail: [`fences/status.md`](fences/status.md) and
+[`fences/test-matrix.md`](fences/test-matrix.md); notes index:
+[`fences/`](fences/README.md).
 
 Why it matters: SoW.md §7 requires "no scanout of a partially rendered/unready
 buffer" and separate *accepted/submitted*, *latched/presented* and *released*
@@ -11,6 +20,13 @@ supported"; §6 WP2 / M1 condition 5 asks that the three events be separately
 observable and that rotation shows no unsafe overwrite in defined tests.
 
 ## 1. How readiness is expressed today
+
+This section and §2 describe the code as read before the fence work, and are
+kept as the baseline the design started from. What changed since is in the
+status lines of §3 and in the notes under 1.2 and 1.3 below. A caller that
+never uses a token still sees the behaviour described here (host: the
+baseline and compatibility tests listed in
+[`fences/test-matrix.md`](fences/test-matrix.md)).
 
 ### 1.1 Core: a producer-declared state, no fences
 
@@ -44,6 +60,11 @@ observable and that rotation shows no unsafe overwrite in defined tests.
 
 ### 1.2 DRM backend: no fence properties
 
+*Update (read from source, `crates/composition-drm/src/fence.rs`):* the
+backend now looks up `IN_FENCE_FD` and `OUT_FENCE_PTR` by name and sets
+`IN_FENCE_FD` for a fenced buffer; `OUT_FENCE_PTR` is still never requested.
+See §3.2. The text below is the pre-fence reading.
+
 - `crates/composition-drm/src/lib.rs` builds the atomic request in
   `DrmBackend::request` (around line 763). It sets the connector `CRTC_ID`,
   CRTC `MODE_ID` / `ACTIVE` for a modeset and per-plane properties including
@@ -66,6 +87,10 @@ observable and that rotation shows no unsafe overwrite in defined tests.
   unknown.
 
 ### 1.3 C ABI
+
+*Update (read from source, `composition_engine.h`):* readiness functions were
+added without changing `ce_layer`, `ce_event` or `ce_capabilities`; see §3.4.
+The text below is the pre-fence reading.
 
 - `composition_engine.h` exposes `ce_begin_write`, `ce_finish_write` (lines
   ~315-317), `ce_present`, the event enum `CE_EVENT_PRESENTED / DROPPED /
@@ -121,13 +146,30 @@ Given as design reading, not as a measurement:
 | Fences where supported (§4.1) | None: no `IN_FENCE_FD`, no `OUT_FENCE_PTR`, no fence in `Layer` or in the C ABI | Whole feature |
 | Zephyr / MCU | No readiness mechanism beyond `finish_write` | A flag or callback is not defined |
 
-## 3. Proposed design (not implemented)
+## 3. Design and status
+
+Status: **partly implemented (host)**.
+
+The sub-sections say which part.
 
 Constraints: the core stays `no_std`, allocation-free and dependency-free
 (it already has fixed-capacity types, `fixed.rs`, `limits.rs`) and never
 contains a file descriptor type. Fences are therefore **opaque to the core**.
 
 ### 3.1 Core: a readiness token, not a fence
+
+Status: **implemented (host)** in the per-buffer form: `ReadyToken(u64)`,
+`ReadinessState`, `Engine::finish_write_pending`, `readiness`,
+`readiness_signalled`, `readiness_failed`, `set_readiness_timeout` and the
+`DisplayBackend` hooks `waits_for_readiness`, `set_readiness`,
+`clear_readiness`, `readiness_failed`
+(`crates/composition-core/src/readiness.rs`; the crate stays `no_std`,
+dependency-free and `#![forbid(unsafe_code)]`, read from source). Host tests:
+`crates/composition-fake/tests/readiness*.rs` and the core unit tests (a
+pending token refuses submit, a signalled one allows it, a failure or timeout
+is a refusal or a `Dropped` event, frames without tokens are unchanged).
+Not implemented: a backend-reported early release and a release token for the
+producer. No `Layer` field was added.
 
 Add to the core a small opaque token that names "a thing a backend knows how
 to wait for", and a per-layer slot for it:
@@ -172,6 +214,31 @@ pub struct Layer { ...existing fields..., pub ready: Option<ReadyToken> }
 
 ### 3.2 Linux DRM backend
 
+Status: **partly implemented (host)**.
+
+Implemented (host, recorded
+topologies under `crates/composition-drm/tests/data`): discovery of
+`IN_FENCE_FD` per plane and `OUT_FENCE_PTR` per CRTC, `IN_FENCE_FD` set at
+commit for a buffer with an acquire fence (`set_acquire_fence`) or a core
+readiness token (`import_fence`, `waits_for_readiness`, `set_readiness`), a
+duplicate descriptor on the `TEST_ONLY` check, `Rejected` when the plane lacks
+the property, kernel refusals as `BackendError::Platform` (no new variant), no
+fence property on a frame without fences. The `Capabilities` flag proposed
+below was not added: presence is reported per plane and per output instead.
+vkms: `crates/composition-drm/tests/vkms_fence.rs` (`#[ignore]`, run by
+`scripts/vkms-vm-test.sh`). Commit `7ec04b7` says its engine case "was run in
+the VM"; no date, kernel or output is recorded for that run, and the syncobj
+fence source can make a test print `SKIP`, so no vkms run date is claimed
+here. The vkms source read says vkms does not wait on a non-blocking commit
+([`fences/vkms-source.md`](fences/vkms-source.md), read from source), so no
+test asserts that a flip waits for its fence. Not implemented: requesting
+`OUT_FENCE_PTR` (owning the returned descriptor needs `unsafe`, which the
+crate forbids; design in [`fences/out-fence-request.md`](fences/out-fence-request.md)),
+behaviour with an unsignalled or errored fence in a kernel (not run), any
+suspension of `LatchTimeout`. Property presence in the recorded probes:
+[`fences/property-presence.md`](fences/property-presence.md) (recorded probe,
+not a kernel-wide claim).
+
 - **Acquire (input) fence.** Backend-side `import_dmabuf` (or a new
   `set_acquire_fence(buffer, OwnedFd)`) stores a `sync_file` fd with the
   buffer. At commit, for each plane in the plan, if the buffer has an
@@ -207,6 +274,14 @@ pub struct Layer { ...existing fields..., pub ready: Option<ReadyToken> }
 
 ### 3.3 Zephyr / MCU
 
+Status: **not implemented**.
+
+No MCU or Zephyr backend implements
+`waits_for_readiness`; only the fake backend models a waiting backend (host).
+The token is opaque, so a flag index would fit (read from source). Notes:
+[`fences/zephyr-readiness.md`](fences/zephyr-readiness.md) and
+[`fences/twoplane-readiness.md`](fences/twoplane-readiness.md).
+
 The no-fd equivalent is the token from §3.1 plus a backend-defined wait:
 
 - **Readiness flag:** the token is an index into a small table owned by the
@@ -224,6 +299,18 @@ The no-fd equivalent is the token from §3.1 plus a backend-defined wait:
   it (SoW §4, DMA synchronization delegated to platform code).
 
 ### 3.4 C ABI
+
+Status: **implemented (host)**: `ce_finish_write_ready`, `ce_buffer_readiness`,
+`ce_readiness_signalled`, `ce_readiness_failed`, `ce_set_readiness_timeout`
+and the `ce_readiness_ops` hooks (`ce_set_readiness_ops`) in
+`crates/composition-ffi/include/composition_engine.h`, kept in step with
+`crates/composition-ffi/src/lib.rs`. The design below differs: the call is
+`ce_finish_write_ready` with a `uint64_t` token (token 0 refused), no
+`ce_capabilities` flag was added and so no struct size changed, and no release
+fd export exists (not implemented). Host tests: Rust tests in
+`crates/composition-ffi` and the C tests `fence.c`, `fence_edges.c` and
+`fence_events.c` under `crates/composition-ffi-staticlib/tests/c`. No C
+backend in this repository (the two-plane backend) registers the hooks yet.
 
 All of this would extend `crates/composition-ffi/include/composition_engine.h`
 (not changed by this note):
@@ -247,6 +334,14 @@ All of this would extend `crates/composition-ffi/include/composition_engine.h`
   backend cannot honour (§3.1).
 
 ## 4. Minimum for M1 versus later
+
+Status: **partly implemented (host)**.
+
+The "later" items 1 and 3 are
+implemented (host); item 2 is partly done (host request building; vkms tests
+exist, no dated run); item 4 (release fds, `OUT_FENCE_PTR`) and item 5
+(Zephyr) are not. The M1 text below is a plan and is not a result. Nothing
+here supports a milestone claim.
 
 M1 (SoW §9, conditions 3 and 5) needs:
 
@@ -275,6 +370,19 @@ Later, in this order (each separable):
 
 ## 5. Compatibility and risk notes (design)
 
+Status: **partly implemented (host)**.
+
+Held on the tree (read from source):
+`Layer` and `ce_layer` are unchanged, `Capabilities` and `ce_capabilities` are
+unchanged, `IN_FENCE_FD` is per plane and `OUT_FENCE_PTR` per CRTC, and release
+stays event-based. Open: whether the i.MX95 kernel lists `IN_FENCE_FD` (no
+probe of it is tabulated in [`fences/property-presence.md`](fences/property-presence.md);
+a source reading is in [`fences/imx95-dpu-source.md`](fences/imx95-dpu-source.md)),
+and implicit dma-buf sync on imported buffers (read from source:
+[`fences/implicit-sync.md`](fences/implicit-sync.md); not tested). In the
+drivers read, an explicit in-fence turns off the implicit write fence, so a
+caller should not expect both.
+
 - The core and the DRM backend both treat "the device went away" as a state,
   not an error code; a fence error should map the same way only when the
   device is gone, otherwise to a refused submission.
@@ -290,6 +398,15 @@ Later, in this order (each separable):
   fences; both need an answer for GPU producers and neither is answered here.
 
 ## 6. Wording advice for the M1 report, condition 5
+
+Status: **not implemented**.
+
+No report text was written by the fence work. The
+advice stands: host evidence supports "the request is built correctly on
+recorded topologies", not "synchronization verified" or "fences supported".
+The in-fence check that a later run would need on the i.MX95 is designed in
+[`fences/imx95-board-check-design.md`](fences/imx95-board-check-design.md)
+(read from source; a design, nothing run; it belongs to plan #453).
 
 If fences are not implemented when the report is written, the report must say
 so in the condition 5 entry, not leave it to be inferred. Suggested text, to
@@ -333,6 +450,33 @@ Advice:
   and the kernel's behaviour for an errored fence.
 
 ## 7. Open questions (for whoever implements)
+
+Status: **answered (source)**.
+
+This is a partial answer only. Question 3 is decided by the code
+(host) and questions 2 and 4 have source reads; question 1 and the
+kernel-behaviour part of question 2 stay open until a probe or run exists.
+
+Answers as far as the tree gives them:
+
+- Question 1 (display driver lists `IN_FENCE_FD`?): not answered. The probes
+  recorded in the repository are tabulated in
+  [`fences/property-presence.md`](fences/property-presence.md) (each row
+  "observed <date> (recorded probe)"); no i.MX95 probe is among them. The
+  driver source read is [`fences/imx95-dpu-source.md`](fences/imx95-dpu-source.md)
+  (read from source).
+- Question 2 (`NONBLOCK` and `PAGE_FLIP_EVENT`): vkms does not wait on a
+  non-blocking commit ([`fences/vkms-source.md`](fences/vkms-source.md), read
+  from source). Not observed in a run. Other drivers: the per-driver notes
+  listed in [`fences/`](fences/README.md) (read from source).
+- Question 3 (token or per-layer fence): per-buffer token, `Layer` unchanged
+  (host, read from source); the C ABI followed it (§3.4).
+- Question 4 (`LatchTimeout` while waiting on a fence): not suspended. The
+  engine has a separate `set_readiness_timeout`, off by default, and the DRM
+  module doc says a fence nobody signals delays the flip event past
+  `latch_timeout` (read from source).
+
+The original questions:
 
 - Does the board's display driver list `IN_FENCE_FD` on its planes? (probe
   output, WP0.)
