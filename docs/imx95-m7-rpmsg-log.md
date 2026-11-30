@@ -322,9 +322,22 @@ holds the board.
 
 ## 6. Risks and open items
 
-1. Linux-side facts (Section 4 driver set, `trace0` behaviour, vring and
-   mailbox index matching in 6.6.157-7.8.0) are not read from source; pin
-   the Toradex / NXP kernel tree and re-tag them.
+1. Linux-side facts are only partly read from source.
+   - **Read from source** (NXP `linux-imx` tag `lf-6.6.52-2.2.2`, commit
+     `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`; Zephyr `v4.5.0`, commit
+     `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`; details in Section 4 and
+     [imx95-m7-mu.md](imx95-m7-mu.md) section 3.3): `imx_rproc` requests
+     only the `tx` and `rx` mailboxes and kicks Linux-to-M7 with
+     `vqid << 16` as data on `tx`; the Zephyr sample's M7-to-Linux kick is a
+     data message on channel 1, which arrives on Linux's `rx` (index 1), not
+     on `rxdb`. The DT mailbox indices (1, 1, 1) and the overlay's
+     `<&mu7 1>` agree. This replaces the earlier "inferred" reading that the
+     M7 kick arrives on `rxdb`.
+   - **Inferred, not read**: that the Toradex 6.6.157-7.8.0 `imx_rproc.c` and
+     `imx-mailbox.c` behave as the NXP 6.6.52 pin (the Toradex kernel tree
+     is not pinned in Section 0); the Section 4 driver set and `trace0`
+     behaviour for that kernel. Pin the Toradex / NXP 6.6.157 tree and re-tag
+     them. No board run has confirmed any of this.
 2. The Zephyr overlay is for the EVK memory map; the Verdin M7 memory map and
    which regions the `remoteproc-cm7` node lists must be matched in
    `verdin-m7-bsp` and `m7-app`. If the RAM-console region is not mapped by
