@@ -437,7 +437,6 @@ fn scale_limit_is_symmetric_under_rotation() {
 // ------------------------------------------------------------ bug candidates
 
 #[test]
-#[ignore = "bug: an unscaled axis is checked against max_downscale, so a limit below 1.0 rejects a layer scaled on the other axis only"]
 fn unscaled_axis_must_not_be_limited() {
     // Factor 1 on the height cannot exceed any limit that admits upscaling.
     let l = ScaleLimits {
