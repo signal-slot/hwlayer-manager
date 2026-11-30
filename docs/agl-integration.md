@@ -55,7 +55,8 @@ Every step below carries one of these, or `desk only`. The dated records are in
    - cross-builds libdrm (static, GPU drivers off), tomlc99 as `libtoml.a` plus a `.pc` file, and
      drm-lease-manager with docs, tests and systemd off;
    - writes `bin/` and `lib/` under `$BUILD_DIR/out`, runs `file` on the executables and fails
-     unless `drm-lease-manager` is `ARM aarch64`; it refuses source and build directories under
+     unless `drm-lease-manager` is `ARM aarch64`, and only warns (does not fail) if it is not
+     statically linked; it refuses source and build directories under
      `/tmp` or `/var/tmp`.
 4. **Run on the Verdin iMX95, observed 2026-11-27.** The daemon built by that script, started from
    `/tmp` with a config that lists the LVDS connector and two planes, granted a lease that carries the
@@ -110,7 +111,7 @@ board itself; the harness binary running on the board is part of the dated recor
 
 ```sh
 # 3.1  the engine side: probe + drm-harness, static aarch64 musl, linked by rust-lld
-scripts/cross-aarch64.sh
+scripts/cross-aarch64.sh --locked -p composition-drm
 scripts/cross-aarch64.sh --locked -p composition-drm --example probe
 scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
 
@@ -121,11 +122,12 @@ scripts/build-dlm-aarch64.sh "$CONNECTED_DEPS_DIR"
 ```
 
 - 3.1 `scripts/cross-aarch64.sh`: see [`../scripts/cross-aarch64-README.md`](../scripts/cross-aarch64-README.md)
-  for the toolchain routes and the cache. CI runs the three `--locked` lines ([`ci.md`](ci.md)); that
+  for the toolchain routes and the cache. CI runs these three `--locked` lines, as in `.github/workflows/ci.yml` ([`ci.md`](ci.md)); that
   step only compiles and links. Built on the development machine and in CI. A run of the result on
   the Verdin iMX95 is observed 2026-11-27 in the lease-run record.
 - 3.2 `scripts/build-dlm-aarch64.sh`: see section 1, step 3. Built on the development machine
-  2026-11-28; run on the board observed 2026-11-27 per the lease-run record.
+  2026-11-28; run on the board observed 2026-11-27 per the lease-run record. The two dates are as
+  that record gives them; the host and board clocks may differ.
 - 3.3 (no command here) copying the binaries to the board's `/tmp` and starting the daemon: the exact command line and
   config are in the lease-run record (observed 2026-11-27) and in `dlm-aarch64.md` "Run on the board".
   This file repeats neither.
