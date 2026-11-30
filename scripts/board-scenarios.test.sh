@@ -65,6 +65,12 @@ two-planes)
 	mode=${MOCK_TP:-ok}
 	[ "$src" = kernel-lease ] && mode=${MOCK_TP_LEASE:-$mode}
 	if [ "$secs" = 600 ]; then
+		# Signal dispositions are set before the commit record is printed:
+		# the script signals as soon as it sees that line.
+		case ${MOCK_HOLD:-ok} in
+		ignoreterm) trap '' TERM ;;
+		termexit1) trap 'exit 1' TERM ;;
+		esac
 		case ${MOCK_HOLD:-ok} in
 		nocommit) exec sleep 30 ;;
 		*)
@@ -72,8 +78,7 @@ two-planes)
 			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700" ;;
 		esac
 		case ${MOCK_HOLD:-ok} in
-		ignoreterm) trap '' TERM; while :; do sleep 0.2; done ;;
-		termexit1) trap 'exit 1' TERM; while :; do sleep 0.2; done ;;
+		ignoreterm|termexit1) while :; do sleep 0.2; done ;;
 		*) exec sleep 600 ;;
 		esac
 	fi
@@ -251,9 +256,9 @@ t() {
 	shift 4
 	rm -rf "$T/out"
 	# shellcheck disable=SC2086
-	env $E sh "$script" --out "$T/out" --rows "$row" --seconds 0 --stop-wait 3 "$@" "$T/harness" > "$T/stdout" 2>&1
+	env $E sh "$script" --out "$T/out" --rows "$row" --seconds 0 --stop-wait "${SW:-15}" "$@" "$T/harness" > "$T/stdout" 2>&1
 	rc=$?
-	E=
+	E= SW=
 	got=$(sed -n 1p "$T/out/$row/result.txt" 2>/dev/null)
 	if [ "$got" = "$want" ] && [ "$rc" -eq "$wantrc" ]; then ok; else
 		bad "$name: got '$got' rc=$rc, want '$want' rc=$wantrc"
@@ -275,7 +280,7 @@ E="MOCK_TP_LEASE=nolatch"; t "A1 lease no latch" A1 "SCENARIO startup FAIL" 1
 has A1 "latched=0 differs from commits=1"
 E="MOCK_TP=exit1"; t "A1 nonzero exit" A1 "SCENARIO startup FAIL" 1
 has A1 "exit status 1"
-E="MOCK_TP=nocommit"; t "A1 no commit" A1 "SCENARIO startup FAIL" 1
+SW=3 E="MOCK_TP=nocommit"; t "A1 no commit" A1 "SCENARIO startup FAIL" 1
 
 # ---- A2
 t "A2 pass" A2 "SCENARIO steady-state PASS" 0 --hold 2 --fps 30
@@ -292,8 +297,8 @@ E="MOCK_ROT=exit1"; t "A2 nonzero" A2 "SCENARIO steady-state FAIL" 1 --frames 12
 t "A3 pass" A3 "SCENARIO stop-restart PASS" 0
 has A3 "TERM: exit=143"
 has A3 "KILL: exit=137"
-E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1
-E="MOCK_HOLD=ignoreterm"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1
+SW=3 E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1
+SW=3 E="MOCK_HOLD=ignoreterm"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1
 has A3 "still running after"
 E="MOCK_HOLD=termexit1"; t "A3 term exit 1" A3 "SCENARIO stop-restart FAIL" 1
 has A3 "unexpected exit status 1"
@@ -324,10 +329,10 @@ E="MOCK_MS=switchfail"; t "A5 switch refused" A5 "SCENARIO modeset FAIL" 1
 has A5 "Invalid argument"
 E="MOCK_MS=exit1"; t "A5 harness FAIL" A5 "SCENARIO modeset FAIL" 1
 has A5 "modeset: VERDICT modeset FAIL no latch after the switch"
-E="MOCK_MS=noverdict"; t "A5 no VERDICT" A5 "SCENARIO modeset FAIL" 1
+SW=3 E="MOCK_MS=noverdict"; t "A5 no VERDICT" A5 "SCENARIO modeset FAIL" 1
 has A5 "modeset: no VERDICT line"
 # The script's own checks hold even when the harness says PASS.
-E="MOCK_MS=noafter"; t "A5 no commit after the switch" A5 "SCENARIO modeset FAIL" 1
+SW=3 E="MOCK_MS=noafter"; t "A5 no commit after the switch" A5 "SCENARIO modeset FAIL" 1
 has A5 "no latch after the switch"
 E="MOCK_MS=nolatch"; t "A5 unlatched commit after the switch" A5 "SCENARIO modeset FAIL" 1
 has A5 "latched=1 differs from commits=2"
@@ -355,9 +360,9 @@ E="MOCK_REC=fail"; t "A6 harness FAIL" A6 "SCENARIO display-recovery FAIL" 1
 has A6 "recovery: exit status 1"
 has A6 "recovery: VERDICT recovery FAIL buffers 7,8 still submitted or scanning"
 has A6 "buffers still held after the loss: 7,8"
-E="MOCK_REC=noverdict"; t "A6 no VERDICT" A6 "SCENARIO display-recovery FAIL" 1
+SW=3 E="MOCK_REC=noverdict"; t "A6 no VERDICT" A6 "SCENARIO display-recovery FAIL" 1
 has A6 "recovery: no VERDICT line"
-E="MOCK_REC=stall"; t "A6 silent stall" A6 "SCENARIO display-recovery FAIL" 1
+SW=3 E="MOCK_REC=stall"; t "A6 silent stall" A6 "SCENARIO display-recovery FAIL" 1
 has A6 "the engine did not report the loss (first=silent)"
 # The script's own checks hold even when the harness says PASS.
 E="MOCK_REC=passbusy"; t "A6 PASS with buffers held" A6 "SCENARIO display-recovery FAIL" 1
@@ -502,7 +507,7 @@ A6 hold-end -
 A6 hold-start -
 A6 hold-end -" ] && ok || { bad "A6 hook calls"; cat "$T/hook3.log" >&2; }
 rm -f "$T/hook3.log"
-E="MOCK_REC=noverdict"; t "hooks A6 no VERDICT" A6 "SCENARIO display-recovery FAIL" 1 --hook "$T/hook3"
+SW=3 E="MOCK_REC=noverdict"; t "hooks A6 no VERDICT" A6 "SCENARIO display-recovery FAIL" 1 --hook "$T/hook3"
 [ "$(wc -l < "$T/hook3.log")" -eq 4 ] && ok || { bad "A6 hook calls without VERDICT"; cat "$T/hook3.log" >&2; }
 # Each A6 hold-start comes once its hold is under way: the first after a
 # commit before the loss, the second after a commit of the new run.
