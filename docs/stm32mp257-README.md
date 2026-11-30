@@ -1,6 +1,6 @@
 # STM32MP257F-DK portability docs: index by evidence type
 
-Index of the STM32MP257F-DK (ST LTDC) portability files on the current tip, as of 2026-11-29. It lists files and what each answers. It states no hardware result of its own; open a linked file for the result.
+Index of the STM32MP257F-DK (ST LTDC) portability files on the current tip, as of 2026-11-30. It lists files and what each answers. It states no hardware result of its own; open a linked file for the result.
 
 This is **portability evidence only**. It counts toward neither M1, M2 nor M3.
 
