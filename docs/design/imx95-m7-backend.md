@@ -21,7 +21,7 @@ Tags, as in [../platform-capabilities.md](../platform-capabilities.md):
   `hal_nxp` commit `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (`dpu_1/fsl_dpu.{h,c}`);
   NXP `linux-imx` tag `lf-6.6.52-2.2.2` (commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`,
   `drivers/gpu/drm/imx/dpu95/`); NXP `imx-sm` tag `rel_imx_sm_2025q3` (commit
-  `af1e37026c6b`, `configs/mx95evk.cfg`); Toradex `imx-sm-toradex`
+  `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec`, `configs/mx95evk.cfg`); Toradex `imx-sm-toradex`
   (<https://git.toradex.com/imx-sm-toradex.git>, recipe `SRCREV` commit
   `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`;
   pin per [../imx95-source-pins.md](../imx95-source-pins.md)). Row text quotes the repository doc,
@@ -42,7 +42,7 @@ are being corrected by other items of plan #455 at the time of writing
 | Fact | Tag |
 |---|---|
 | The Verdin's own System Manager file was read (2026-11-29): Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`. Its diff against `mx95evk.cfg` in the same tree touches no `DC*`, `LVDS`, `MIPI_*`, `BLK_CTRL_DISPLAYMIX`, display clock, PLL, `CPU_M7P`, `M7P` or `LMM_*` line, so the Verdin's display and M7 rights are those of `mx95evk` | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.2) |
-| In NXP's `mx95evk.cfg` every display resource (`DC`, `DC0`, `DC1`, `DC_*`, `LVDS`, `MIPI_DSI`, `BLK_CTRL_DISPLAYMIX`, video PLL, pixel and LDB clocks) belongs to the AP-NS agent (Linux); the M7 logical machine owns none | read from source ([../imx95-zephyr-feasibility.md](../imx95-zephyr-feasibility.md) §1, imx-sm `af1e37026c6b`); applies to the NXP EVK file only |
+| In NXP's `mx95evk.cfg` every display resource (`DC`, `DC0`, `DC1`, `DC_*`, `LVDS`, `MIPI_DSI`, `BLK_CTRL_DISPLAYMIX`, video PLL, pixel and LDB clocks) belongs to the AP-NS agent (Linux); the M7 logical machine owns none | read from source ([../imx95-zephyr-feasibility.md](../imx95-zephyr-feasibility.md) §1, imx-sm `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec`); applies to the NXP EVK file only |
 | Verdict on Q1, shipped SM: AP-NS (Linux) owns the DPU and its sub-blocks, DISPLAYMIX block control, LVDS, DSI and PHY and VIDEO_PLL1; the M7's logical machine (LM1) has no display line. The M7 cannot own the display with this SM image | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5 item 2, Toradex `imx-sm-toradex` commit `9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`); that the board runs this SM build is inferred ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.1). No board observation confirms the verdict |
 | Verdict on starting the M7 from Linux: neither AP-S nor AP-NS has a `CPU_M7P` line and AP-NS holds only `LMM_1 NOTIFY`, so a CPU-protocol or LMM-protocol start of the M7 would be denied; Linux `remoteproc` cannot start it on the shipped SM. The denial itself was not run | read from source ([../imx95-verdin-sm-config.md](../imx95-verdin-sm-config.md) §9.5 item 1); the generated `cpuPerms` being `NONE` is inferred |
 | `remoteproc1` is `imx-rproc`, state `offline`, firmware name `rproc-imx-rproc-fw`; no M7 image was loaded by that observation | observed 2026-11-27 (state and name); the start is denied by the shipped SM per the row above (read from source) |
