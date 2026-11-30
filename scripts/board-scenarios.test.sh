@@ -65,15 +65,21 @@ two-planes)
 	mode=${MOCK_TP:-ok}
 	[ "$src" = kernel-lease ] && mode=${MOCK_TP_LEASE:-$mode}
 	if [ "$secs" = 600 ]; then
+		[ -z "$MOCK_PIDFILE" ] || echo $$ > "$MOCK_PIDFILE"
 		case ${MOCK_HOLD:-ok} in
 		nocommit) exec sleep 30 ;;
 		*)
+			# Signal handlers first: the commit line is the marker that
+			# tells the script it may signal, so nothing may follow it.
+			case ${MOCK_HOLD:-ok} in
+			ignoreterm) trap '' TERM ;;
+			termexit1) trap 'exit 1' TERM ;;
+			esac
 			[ -z "$tf" ] || printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf"
 			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700" ;;
 		esac
 		case ${MOCK_HOLD:-ok} in
-		ignoreterm) trap '' TERM; while :; do sleep 0.2; done ;;
-		termexit1) trap 'exit 1' TERM; while :; do sleep 0.2; done ;;
+		ignoreterm|termexit1) while :; do sleep 0.2; done ;;
 		*) exec sleep 600 ;;
 		esac
 	fi
@@ -251,7 +257,7 @@ t() {
 	shift 4
 	rm -rf "$T/out"
 	# shellcheck disable=SC2086
-	env $E sh "$script" --out "$T/out" --rows "$row" --seconds 0 --stop-wait 3 "$@" "$T/harness" > "$T/stdout" 2>&1
+	env $E sh "$script" --out "$T/out" --rows "$row" --seconds 0 --stop-wait "${SW:-30}" "$@" "$T/harness" > "$T/stdout" 2>&1
 	rc=$?
 	E=
 	got=$(sed -n 1p "$T/out/$row/result.txt" 2>/dev/null)
@@ -292,8 +298,8 @@ E="MOCK_ROT=exit1"; t "A2 nonzero" A2 "SCENARIO steady-state FAIL" 1 --frames 12
 t "A3 pass" A3 "SCENARIO stop-restart PASS" 0
 has A3 "TERM: exit=143"
 has A3 "KILL: exit=137"
-E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1
-E="MOCK_HOLD=ignoreterm"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1
+E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
+E="MOCK_HOLD=ignoreterm"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
 has A3 "still running after"
 E="MOCK_HOLD=termexit1"; t "A3 term exit 1" A3 "SCENARIO stop-restart FAIL" 1
 has A3 "unexpected exit status 1"
@@ -562,6 +568,21 @@ chmod +x "$T/hook7"; rm -f "$T/hook7.log"
 t "A3 pause before restart" A3 "SCENARIO stop-restart PASS" 0 --seconds 1 --hook "$T/hook7"
 [ "$(cat "$T/hook7.log")" = "TERM not-restarted
 KILL not-restarted" ] && ok || { bad "A3 post-stop hook ran after the restart began"; cat "$T/hook7.log" >&2; }
+# A3 order, by marker and not by timing: the mock writes its pid; at hold-start
+# the harness is alive, at post-stop-start it is gone. A post-stop hook moved
+# before the stop shows "alive" and fails this case.
+cat > "$T/hook9" <<EOF
+#!/bin/sh
+if kill -0 "\$(cat "$T/pid")" 2>/dev/null; then s=alive; else s=gone; fi
+echo "\$2 \$3 \$s" >> "$T/hook9.log"
+exit 0
+EOF
+chmod +x "$T/hook9"; rm -f "$T/hook9.log" "$T/pid"
+E="MOCK_PIDFILE=$T/pid"; t "A3 hook order" A3 "SCENARIO stop-restart PASS" 0 --seconds 1 --hook "$T/hook9"
+[ "$(grep -E '^(hold-start|post-stop-start) ' "$T/hook9.log")" = "hold-start TERM alive
+post-stop-start TERM gone
+hold-start KILL alive
+post-stop-start KILL gone" ] && ok || { bad "A3 hook order: post-stop hook must run after the stop"; cat "$T/hook9.log" >&2; }
 # --pause sets the post-stop hold independently of --seconds.
 rm -f "$T/hook8.log"
 printf '#!/bin/sh\necho "$2 $(date +%%s)" >> "%s/hook8.log"\n' "$T" > "$T/hook8"
