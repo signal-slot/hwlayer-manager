@@ -62,6 +62,7 @@ FIXTURES=(
   'scripts/check-no-board-secrets.sh|1.2.3.4|comment: example dependency version that looks like an IPv4 address'
   'scripts/check-no-board-secrets.test.sh|1.2.3.4|fixture: dependency version in Cargo.lock/vendor must not be flagged'
   'scripts/check-no-board-secrets.sh|/dev/ttyUSB0|FIXTURES table entry that names the serial sample to allow'
+  'scripts/check-no-board-secrets.sh|/dev/serial/by-id/|FIXTURES table entries naming the UART-path pattern the board-log redactor replaces'
   'scripts/check-no-board-secrets.sh|aa:bb:cc:dd:ee:ff|FIXTURES table entry that names the MAC sample to allow'
   'scripts/check-no-board-secrets.sh|let token = abc123|FIXTURES table entry that names the credential sample to allow'
   'scripts/check-no-board-secrets.sh|Password=x|FIXTURES table entry that names the credential sample to allow'

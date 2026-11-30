@@ -58,7 +58,10 @@ flagged.
   versions look like addresses).
 - `user@host`: the public git hosting clone user, `noreply` addresses and
   `Co-Authored-By` / `Signed-off-by` lines; GitHub Actions `uses:` step lines
-  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder);
+  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder,
+  including the placeholder rates `WxH@HZHz` and `WxH@N.NNNHz`); container
+  image digest pins (`@sha256:` plus 64 hex digits, or the `<digest>`
+  placeholder; the colon is required and a bare host name is still flagged);
   a few literal placeholder spellings and
   the reserved example domains; name-at-commit pins (hex only), device-tree
   unit addresses, `@N` / `@NN`, and systemd instance names; exact public mailing-list
@@ -66,11 +69,17 @@ flagged.
   message id. The pin, unit-address and mailing-list rules do **not** apply
   to a line that mentions `ssh`, `scp`, `sftp` or `rsync`, so an ssh target
   stays flagged.
-- `tty`: the rpmsg tty node (the RPMSG name) is not a UART.
+- `tty`: the rpmsg tty node (the RPMSG name) is not a UART; a node named
+  `/dev/tty7` (one or two digits) is a Linux virtual console, not a UART
+  (for example a unit's `TTYPath`).
 - `secret`: values starting with `$`, `<` or `{` (placeholders); Rust code
   of the readiness type `ReadyToken` (a token assigned a `ReadyToken(..)`
   value, `had_token` computed from `self.`, a token bound to an `if`
-  expression, a `_token` counter set to a suffixed integer such as `100u64`).
+  expression, a `_token` counter set to a suffixed integer such as `100u64`);
+  placeholder values `none`, `null`, `true`, `false`, `xxx+`, `redacted` and
+  `changeme` (any case — the same words `check-no-farm-ids.sh` allows); and a
+  token field or member copied from the token variable
+  (`dc->tokens[i].token = token;`, C/Rust code).
   Another credential on the same line is still reported.
 - Any line containing the marker `secrets-ok` (use sparingly, for documented
   non-board examples only).

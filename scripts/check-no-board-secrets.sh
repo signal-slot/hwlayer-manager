@@ -61,8 +61,12 @@
 #     skipped as a whole. A line that runs ssh to a host is not.
 #   - "actions/NAME@vN" anywhere (prose in commit messages, for example).
 #   - Display-mode strings: "WxH@Hz", "WxH@R", "NAME@HZ" and "<digits>x<digits>@<digits>[.<digits>]"
-#     (1920x1080@60, 1280x720@59.94). Only a user part that is a mode spec and
+#     (1920x1080@60, 1280x720@59.94), plus the placeholder rates "WxH@HZHz"
+#     and "WxH@N.NNNHz". Only a user part that is a mode spec and
 #     a host part that is a rate match; "root@board7" is still flagged.
+#   - A container image digest pin "@sha256:<64 hex>" or "@sha256:<name>"
+#     placeholder (image:tag@sha256:...) is not a host; "root@sha256" and
+#     "root@sha256:abc" stay flagged.
 #   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
 #     @example.org, @example.net, @example.invalid address.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
@@ -93,6 +97,10 @@
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
+#   - tty: /dev/tty<1-2 digits> (one or two digits, then not a name
+#     character) is a Linux virtual console node (TTYPath=/dev/tty7), not a
+#     UART. Blanked per path; a real UART path on the same line is still
+#     reported.
 #   - secret: Rust code of the readiness type ReadyToken is not a credential.
 #     Blanked before the check: "token = NAME(" (a constructor or call
 #     result, e.g. "const U: ReadyToken = ReadyToken(8);"), "token = 0;" or
@@ -100,8 +108,20 @@
 #     ; or ,), "had_token = self.", "let token = if ",
 #     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
 #     Any other credential on the same line is still reported.
+#   - secret: placeholder values after a credential word (none, null, true,
+#     false, xxx+, redacted, changeme, any case, then a non-word character)
+#     are not credentials; a token field or member copied from the token
+#     variable ("dc->tokens[i].token = token;") is C/Rust code, not a
+#     credential. Mirrors the matching placeholder-value and token-copy ALLOW
+#     entries of check-no-farm-ids.sh. A bare literal such as "token =
+#     abc123;" is still reported.
 #   - FIXTURES below: sample values that another script's self-test writes on
-#     purpose, allowed per file and per text only.
+#     purpose, allowed per file and per text only. The table carries the fake
+#     addresses, MACs, serials, prompts and UART patterns that the log
+#     redactor, the bundle scenarios scrubber and the metrics-page skeleton
+#     self-tests plant, the four-part version string of the liftoff-report
+#     lint docs, and two Rust test values (size_of of ReadyToken, the
+#     0xDEAD_BEEF sentinel). Same values anywhere else are reported.
 
 # --c7 BASE_REF [PATH...]: opt-in, reproduces the plan's acceptance grep c7
 #   git diff BASE_REF -- PATHS | grep -Ei '<c7 pattern>'
@@ -264,7 +284,21 @@ commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device famil
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
-scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject'
+scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject
+scripts/board-run-bundle-scenarios.test.sh|10\.9\.8\.7 at boardhost\.lan|fake board address the bundle scenarios scrubber test plants
+scripts/board-run-bundle-scenarios.test.sh|10\\\.9\\\.8\\\.7|planted-address grep pattern in the bundle scenarios test
+scripts/check-sow-risks.test.sh|board at 192\.168\.1\.20 here|fake private address the SoW risk check must reject
+scripts/liftoff-report-lint-README.md|6\.6\.23\.1|four-part version string that looks like a dotted quad
+scripts/metrics-page-skeleton.test.sh|host=10\.1\.2\.3|fake host address the metrics-page skeleton must drop
+scripts/redact-board-log.test.sh|5\.6\.7\.8\.|fake IPv4 the board-log redactor must replace
+scripts/redact-board-log.test.sh|/dev/ttyUSB0|fake UART path the board-log redactor must replace
+scripts/redact-board-log.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the board-log redactor must replace
+scripts/redact-board-log.test.sh|Serial Number: 12345678|fake serial the board-log redactor must replace
+scripts/redact-board-log.test.sh|root@myboard|fake board prompt the board-log redactor must replace
+scripts/redact-board-log.sh|/dev/serial/by-id/\* -> <tty>|usage comment naming the pattern the redactor replaces
+scripts/redact-board-log.sh|s#/dev/serial/by-id/\[\^|sed rule of the redactor (the pattern it replaces), not a path
+crates/composition-core/tests/readiness_footprint.rs|size_of::<ReadyToken>|Rust size_of of the readiness type, not a credential
+crates/composition-ffi/tests/readiness.rs|0xDEAD_BEEF|test sentinel holding a readiness token id, not a credential'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
     printf '%s\n' "$fre" >>"$work/fx-res"
@@ -290,7 +324,7 @@ s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
-s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|HZHz|N(\.N+)?Hz|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
@@ -301,6 +335,9 @@ shape_sed='s#@[0-9a-f]{1,40}'"$B"'# #g;
 s#@NN?'"$B"'# #g;
 s#(serial-getty|getty|modprobe)@[A-Za-z0-9]+# #g;
 s#[A-Za-z0-9_.-]+@('"$ml_hosts"')'"$B"'# #g'
+# Container image digest pin "image:tag@sha256:<64 hex>" or the "@sha256:<name>"
+# placeholder. The ":" after sha256 is required: "root@sha256" stays a host.
+digest_sed='s#@sha256:([0-9a-f]{64}|<[a-z-]+>)# #g'
 uh_re='[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z][A-Za-z0-9-]*'
 uh_yaml_uses='^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[A-Za-z0-9_./-]+[[:space:]]*(#.*)?$'
 remote_cmd='(^|[^A-Za-z])(ssh|scp|sftp|rsync)([^A-Za-z]|$)'
@@ -311,7 +348,7 @@ uh_filter() {
     while IFS= read -r l; do
         t=${l#*"$tab"}
         if printf '%s\n' "$t" | grep -Eq "$uh_yaml_uses"; then continue; fi
-        r=$(printf '%s\n' "$t" | sed -E "$safe_sed; $safe_sed")
+        r=$(printf '%s\n' "$t" | sed -E "$digest_sed; $safe_sed; $safe_sed")
         if ! printf '%s\n' "$r" | grep -Eq "$remote_cmd"; then
             r=$(printf '%s\n' "$r" | sed -E "$shape_sed; $shape_sed")
         fi
@@ -345,6 +382,8 @@ grep -E "$ip_pat" "$stream" |
     report ipv4
 grep -E '/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)' "$stream" |
     grep -vE '/dev/ttyRPMSG' |
+    tok_filter 's#/dev/tty[0-9]{1,2}([^A-Za-z0-9_]|$)#<vt>\1#g' \
+        '/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)' |
     report tty
 grep -E "$mac_pat" "$stream" |
     tok_filter "$mac_ok" "$mac_pat" |
@@ -365,7 +404,9 @@ secret_sed='s#[Tt]oken *= *[A-Za-z_][A-Za-z0-9_:.]*\(# #g;
 s#[Tt]oken(\[[^]]*\])? = [0-9]+(u8|u16|u32|u64|usize|ul|ull|u|l|ll)?[;,]# #g;
 s#had_token *= *self\.# #g;
 s#let token *= *if # #g;
-s#_token *= *[0-9]+(u8|u16|u32|u64|usize)([^A-Za-z0-9_]|$)# #g'
+s#_token *= *[0-9]+(u8|u16|u32|u64|usize)([^A-Za-z0-9_]|$)# #g;
+s#(password|passwd|token|secret|api_key)[[:space:]]*=[[:space:]]*(none|null|true|false|xxx+|redacted|changeme)([^A-Za-z0-9_]|$)# #gI;
+s#(^|[^A-Za-z0-9_])[A-Za-z0-9_>.-]*(\[[A-Za-z0-9_]+\])?\.?[Tt]oken *= *token;# #g'
 grep -iE "$secret_re" "$stream" |
     while IFS= read -r l; do
         t=${l#*"$tab"}

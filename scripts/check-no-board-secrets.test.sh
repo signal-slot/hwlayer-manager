@@ -40,7 +40,7 @@ run() {
             mkdir -p "$(dirname "$file")" &&
             printf '%s\n' "$content" >"$file" &&
             git add . && git commit -q -m "$msg" &&
-            sh "$script" main >"$root/out" 2>&1
+            timeout 120 sh "$script" main >"$root/out" 2>&1
     )
     got=$?
     if [ "$got" -eq "$want" ]; then
@@ -162,6 +162,73 @@ run fixture-zephyr-allowed 0 scripts/check-zephyr-apps.test.sh "echo $tty"
 run fixture-mode-test-own-file 0 crates/composition-drm/examples/mode_test.rs 'args("--mode x@'"fast\")"
 run fixture-mode-test-other-file 1 a.txt 'args("--mode x@'"fast\")"
 
+# Full-scan false-positive rules (virtual console nodes, container image
+# digest pins, display-mode placeholder rates, placeholder credential values,
+# C token copies) and the FIXTURES entries added for the full scan: each
+# allowed shape passes and the nearest real-looking identifier still fails.
+# Values are assembled from pieces so this file stays clean.
+ttyvt="TTYPath=/dev/tty7"
+ip9="10.9.8.""7"
+ip56="5.6.7.""8."
+promp="root@""myboard"
+rblpat="/dev/serial/by-""id/"
+dg=$(printf 'a%.0s' $(seq 1 64))
+run tty-vt-console 0 a.txt "$ttyvt and chvt on /dev/tty12"
+run tty-vt-near-miss 1 a.txt "console /dev/tty""S0"
+run tty-vt-plus-real 1 a.txt "$ttyvt and $tty"
+run tty-vt-name-flagged 1 a.txt "console /dev/tty7""a"
+run digest-pin 0 a.txt "FROM debian:trixie-slim@sha256:$dg"
+run digest-placeholder 0 a.txt "pin debian:trixie-slim@sha256:<digest> here"
+run digest-short-flagged 1 a.txt "ssh root@""sha256:abc true"
+run digest-no-colon-flagged 1 a.txt "login root@""sha256host"
+run digest-plus-real 1 a.txt "debian@sha256:$dg and $uh"
+run mode-placeholder-rate 0 a.txt 'mode spec is `WxH@N.NNNHz` here'
+run mode-hz-hz 0 a.txt 'prints a MODE WxH@HZHz line'
+run mode-rate-domain-flagged 1 a.txt "login WxH@N.NNNHz.corp"
+run token-none 0 a.rs "slot.token = No""ne;"
+run token-placeholder-words 0 a.rs "let secret = redacted; token = nu""ll,"
+run token-placeholder-word-part-flagged 1 a.rs "slot.token = n""ull_pointer;"
+run token-c-copy 0 a.c "dc->tokens[i].token = to""ken;"
+run token-c-copy-field 0 a.c "dc->last_set_token = to""ken;"
+run token-c-literal-flagged 1 a.c "x.token = ab""c123;"
+run fx-brbs-plant 0 scripts/board-run-bundle-scenarios.test.sh \
+    "echo \"planted: board $ip9 at boardhost.lan mac $mac\""
+run fx-brbs-plant-near 1 scripts/board-run-bundle-scenarios.test.sh \
+    "echo \"board $ip9 at boardhost2.lan\""
+run fx-brbs-pattern 0 scripts/board-run-bundle-scenarios.test.sh \
+    "if grep -Eq '10\\.9\\.8\\.7|boardhost' \"\$f\"; then :; fi"
+run fx-brbs-elsewhere-flagged 1 scripts/other.test.sh \
+    "echo \"planted: board $ip9 at boardhost.lan mac $mac\""
+run fx-sow-plant 0 scripts/check-sow-risks.test.sh "echo 'board at 192.168.""1.20 here'"
+run fx-sow-near 1 scripts/check-sow-risks.test.sh "echo 'board at 192.168.""1.21 here'"
+run fx-mps-host 0 scripts/metrics-page-skeleton.test.sh "host=$ip"
+run fx-mps-near 1 scripts/metrics-page-skeleton.test.sh "host=10.1.""2.4"
+run fx-liftoff-version 0 scripts/liftoff-report-lint-README.md "a four-part version 6.6.23.""1 appears"
+run fx-liftoff-near 1 scripts/liftoff-report-lint-README.md "a four-part version 6.6.23.""2 appears"
+run fx-rbl-serial 0 scripts/redact-board-log.test.sh "check serial-number 'Serial Number: $sn' x"
+run fx-rbl-serial-near 1 scripts/redact-board-log.test.sh "Serial Number: 876543""21"
+run fx-rbl-tty 0 scripts/redact-board-log.test.sh "check tty .console $tty"
+run fx-rbl-tty-near 1 scripts/redact-board-log.test.sh "console /dev/tty""ACM3"
+run fx-rbl-mac 0 scripts/redact-board-log.test.sh "link/ether $mac"
+run fx-rbl-mac-near 1 scripts/redact-board-log.test.sh "link/ether 02:11:22:""33:44:55"
+run fx-rbl-ip 0 scripts/redact-board-log.test.sh "check ipv4 gw $ip56 x"
+run fx-rbl-ip-near 1 scripts/redact-board-log.test.sh "gw 5.6.7.""9. x"
+run fx-rbl-prompt 0 scripts/redact-board-log.test.sh "$promp:~# ls"
+run fx-rbl-prompt-near 1 scripts/redact-board-log.test.sh "root@""otherboard:~# ls"
+run fx-rbl-real-ip-flagged 1 scripts/redact-board-log.test.sh "board at 172.16.""99.1"
+run fx-rbl-real-mac-flagged 1 scripts/redact-board-log.test.sh "eth 02:aa:bb:""cc:dd:01"
+run fx-rblsh-usage 0 scripts/redact-board-log.sh "# $rblpat* -> <tty>, values -> <serial>,"
+run fx-rblsh-rule 0 scripts/redact-board-log.sh "-e s#$rblpat[^[:space:]]*#<tt""y>#g"
+run fx-rblsh-near 1 scripts/redact-board-log.sh "console $byid"
+run fx-footprint-sizeof 0 crates/composition-core/tests/readiness_footprint.rs \
+    "    let to""ken = size_of::<ReadyToken>();"
+run fx-footprint-near 1 crates/composition-core/tests/readiness_footprint.rs \
+    "    let to""ken = size_of::<SecretStruct>();"
+run fx-ffi-sentinel 0 crates/composition-ffi/tests/readiness.rs \
+    "    let mut to""ken = 0xDEAD_""BEEF_u64;"
+run fx-ffi-sentinel-near 1 crates/composition-ffi/tests/readiness.rs \
+    "    let mut to""ken = 0xCAFE_""BABE_u64;"
+
 # Hits are reported as file:line.
 run line 1 d/a.txt "x
 $ip"
@@ -222,7 +289,7 @@ c7run() {
             echo base >README.md && git add . && git commit -q -m base &&
             printf '%s\n' "$content" >tests/board/a.txt &&
             git add . && git commit -q -m change &&
-            sh "$script" --c7 HEAD~1 >"$root/out" 2>&1
+            timeout 120 sh "$script" --c7 HEAD~1 >"$root/out" 2>&1
     )
     got=$?
     if [ "$got" -eq "$want" ] && grep -q "$grepfor" "$root/out"; then
@@ -258,7 +325,8 @@ frun() {
     printf '%s\n' "$content" >>"$repo/$file"
     (
         cd "$repo" || exit 2
-        git init -q . && git add . && bash scripts/check-no-farm-ids.sh >"$root/out" 2>&1
+        git init -q . && git add . &&
+            timeout 120 bash scripts/check-no-farm-ids.sh >"$root/out" 2>&1
     )
     got=$?
     if [ "$got" -eq "$want" ]; then
