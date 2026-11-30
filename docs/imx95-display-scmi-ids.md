@@ -1,6 +1,7 @@
 # i.MX95 display path: SCMI clock and power-domain IDs across Zephyr, linux-imx and imx-sm
 
-Source cross-check, written 2026-11-29. SoW §5.1 / §9 M2 (WP3).
+Source cross-check, written 2026-11-29, ID table (§3) re-checked and reshaped
+on 2026-11-30. SoW §5.1 / §9 M2 (WP3).
 
 **Nothing in this note was observed on hardware.** No board was accessed,
 nothing was built or run; this is a read of three pinned source trees, done on
@@ -27,7 +28,7 @@ written on, so they are not linked and their content is not repeated here.
 |---|---|---|---|---|
 | ZP | upstream Zephyr, <https://github.com/zephyrproject-rtos/zephyr/tree/v4.5.0> | tag `v4.5.0` (tag object `d6e5dc6ae358a6bbe05d040e0428e4161f09d006`, peeled commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`). This is `ZEPHYR_TAG=v4.5.0` of `scripts/prepare-zephyr.sh:17` | `include/zephyr/dt-bindings/clock/imx95_clock.h`, `include/zephyr/dt-bindings/power/imx95_power.h`, `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `soc/nxp/imx/imx9/imx95/m7/soc.c` | local west workspace in the project's deps dir; checked-out `HEAD` and `packed-refs` read to confirm the commit; lines by `grep -n` |
 | LX | NXP linux-imx, <https://github.com/nxp-imx/linux-imx/tree/lf-6.6.52-2.2.2> | tag `lf-6.6.52-2.2.2` (tag object `f9a8e33f5cde3e96a57569e9dfa70481fe688943`, peeled commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`) | `include/dt-bindings/clock/fsl,imx95-clock.h`, `include/dt-bindings/power/fsl,imx95-power.h`, `arch/arm64/boot/dts/freescale/imx95.dtsi` | local checkout in the deps dir at that commit (`packed-refs` peeled line); lines by `grep -n` |
-| SM | NXP imx-sm, <https://github.com/nxp-imx/imx-sm/tree/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` = tag `lf-6.6.52-2.2.2` = `rel_imx_sm_2025q3`, the P1 pin of [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2 | `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h` | raw files at the commit over HTTPS through a page fetcher; **line numbers were counted by the fetcher**, not by `grep`, and could be off by one |
+| SM | NXP imx-sm, <https://github.com/nxp-imx/imx-sm/tree/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` = tag `lf-6.6.52-2.2.2` = `rel_imx_sm_2025q3`, the P1 pin of [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2 | `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h` | raw files at the commit over HTTPS through a page fetcher, on 2026-11-29 and again on 2026-11-30 (both reads gave the same lines); **line numbers were counted by the fetcher**, not by `grep`, and could be off by one |
 | TD | Toradex Verdin iMX95 kernel DT and display overlays | `linux-toradex` `64f85d65c112c45ceb6c7e0566885afc62b1a551`; `device-tree-overlays` `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` (pins as recorded in [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §1) | not re-read here | secondhand: taken from [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §3 and [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3, so every TD fact below is tagged **inferred** |
 | CFG | Verdin SM configuration `configs/verdin-imx95.cfg` in Toradex `imx-sm-toradex` | commit `9e5555333eb27c75dc670945443a13dfc2760f16` | not re-read here | the owner column is taken **only** from [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4 (line numbers there are `verdin-imx95.cfg` lines) |
 
@@ -66,43 +67,47 @@ unlikely but not excluded.
 
 ## 3. The table
 
-Legend: **=** the three trees agree on value and name; **≠ name** the value
-agrees but the name differs; **missing** the tree has no define for it.
-Owner = the holder in the Verdin SM cfg per
-[imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4 (cfg line in
-brackets). "AP-NS" is the Linux agent of LM2, "LM0" the SM itself, "LM1" the M7.
+One row per SCMI ID. Every ID was read from the pinned file named in the
+Source column; the URL carries the commit (imx-sm) or the tag (Zephyr
+`v4.5.0`, linux-imx `lf-6.6.52-2.2.2`) and the line. Zephyr and linux-imx
+lines are `grep -n` on the local trees at the §1 commits (re-run
+2026-11-30); imx-sm lines were counted by the page fetcher (see §1).
+"Match" compares imx-sm with Zephyr on value and name; linux-imx is the
+optional third column and agrees with Zephyr on every row. The role column
+says where LX's DT uses the ID (§4); it is not a statement about the
+Verdin SM configuration. For owners in the Verdin SM cfg see
+[imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4 and §6 below.
 
-### 3.1 Clocks
-
-| Block | ID | ZP name (`imx95_clock.h`) | LX name (`fsl,imx95-clock.h`) | SM name (`dev_sm_clock.h`) | Match | Owner, Verdin SM cfg (§9.4) | Tag |
+| Kind | Name (role on the display path) | ID in imx-sm `af1e3702` | ID in Zephyr `v4.5.0` | Match (imx-sm vs Zephyr) | ID in linux-imx `lf-6.6.52-2.2.2` | Source (URL with commit or tag, line) | Tag |
 |---|---|---|---|---|---|---|---|
-| Video PLL | 18 | `IMX95_CLK_VIDEOPLL1_VCO` (:27) | `IMX95_CLK_VIDEOPLL1_VCO` (:26) | `DEV_SM_CLK_VIDEOPLL1_VCO` (:86) | = | AP-NS, `VIDEO_PLL1 OWNER` [879]; that the line covers the VCO as well as the output is inferred | read from source |
-| Video PLL | 19 | `IMX95_CLK_VIDEOPLL1` (:28) | `IMX95_CLK_VIDEOPLL1` (:27) | `DEV_SM_CLK_VIDEOPLL1` (:87) | = | AP-NS, `VIDEO_PLL1 OWNER` [879] | read from source |
-| LDB PLL | 37 | `IMX95_CLK_LDBPLL_VCO` (:46) | `IMX95_CLK_LDBPLL_VCO` (:45) | `DEV_SM_CLK_LDBPLL_VCO` (:105) | = | AP-NS API, `LDB_PLL ALL` [584]; that it covers the VCO is inferred | read from source |
-| LDB PLL | 38 | `IMX95_CLK_LDBPLL` (:47) | `IMX95_CLK_LDBPLL` (:46) | `DEV_SM_CLK_LDBPLL` (:106) | = | AP-NS API, `LDB_PLL ALL` [584] | read from source |
-| DSI APB (comparison) | 62 | `IMX95_CLK_CAMAPB` (:74) | `IMX95_CLK_CAMAPB` (:73) | `DEV_SM_CLK_CAMAPB` (:131) | = | not listed in §9.4 | read from source |
-| MIPI PHY (comparison) | 66 | `IMX95_CLK_MIPIPHYCFG` (:78) | `IMX95_CLK_MIPIPHYCFG` (:77) | `DEV_SM_CLK_MIPIPHYCFG` (:135) | = | not listed in §9.4 | read from source |
-| MIPI PHY (comparison) | 67 | `IMX95_CLK_MIPIPHYPLLBYPASS` (:79) | `IMX95_CLK_MIPIPHYPLLBYPASS` (:78) | `DEV_SM_CLK_MIPIPHYPLLBYPASS` (:136) | = | not listed in §9.4 | read from source |
-| MIPI PHY (comparison) | 68 | `IMX95_CLK_MIPIPHYPLLREF` (:80) | `IMX95_CLK_MIPIPHYPLLREF` (:79) | `DEV_SM_CLK_MIPIPHYPLLREF` (:137) | = | not listed in §9.4 | read from source |
-| MIPI PHY (comparison) | 69 | `IMX95_CLK_MIPITESTBYTE` (:81) | `IMX95_CLK_MIPITESTBYTE` (:80) | `DEV_SM_CLK_MIPITESTBYTE` (:138) | = | not listed in §9.4 | read from source |
-| Display APB | 75 | `IMX95_CLK_DISPAPB` (:87) | `IMX95_CLK_DISPAPB` (:86) | `DEV_SM_CLK_DISPAPB` (:144) | = | LM0 (SM), `CLK_DISPAPB ALL` [163] | read from source |
-| Display AXI | 76 | `IMX95_CLK_DISPAXI` (:88) | `IMX95_CLK_DISPAXI` (:87) | `DEV_SM_CLK_DISPAXI` (:145) | = | LM0 (SM), `CLK_DISPAXI ALL` [164] | read from source |
-| Display (DP) | 77 | `IMX95_CLK_DISPDP` (:89) | `IMX95_CLK_DISPDP` (:88) | `DEV_SM_CLK_RESERVED77` (:146) | **≠ name**: SM calls it reserved | not listed in §9.4 | read from source; that it plays no part in the LVDS path is inferred (no LX display node names it) |
-| Display OCRAM | 78 | `IMX95_CLK_DISPOCRAM` (:90) | `IMX95_CLK_DISPOCRAM` (:89) | `DEV_SM_CLK_DISPOCRAM` (:147) | = | LM0 (SM), `CLK_DISPOCRAM ALL` [165] | read from source |
-| Display (USB3.1) | 79 | `IMX95_CLK_DISPUSB31` (:91) | `IMX95_CLK_DISPUSB31` (:90) | `DEV_SM_CLK_RESERVED79` (:148) | **≠ name**: SM calls it reserved | not listed in §9.4 | read from source; not in the display path (inferred, as for 77) |
-| DPU pixel clock 1 | 80 | `IMX95_CLK_DISP1PIX` (:92) | `IMX95_CLK_DISP1PIX` (:91) | `DEV_SM_CLK_DISP1PIX` (:149) | = | AP-NS API, `CLOCK_DISP1PIX ALL` [570] | read from source |
-| DPU pixel clock 2 | 81 | `IMX95_CLK_DISP2PIX` (:93) | `IMX95_CLK_DISP2PIX` (:92) | `DEV_SM_CLK_DISP2PIX` (:150) | = | AP-NS API, `CLOCK_DISP2PIX ALL` [571] | read from source |
-| DPU pixel clock 3 | 82 | `IMX95_CLK_DISP3PIX` (:94) | `IMX95_CLK_DISP3PIX` (:93) | `DEV_SM_CLK_DISP3PIX` (:151) | = | AP-NS API, `CLOCK_DISP3PIX ALL` [572] | read from source |
-| LDB pixel / channel gates (`lvds_di0/1`, `lvds_ch0/1`, `lvds_phy_div`) | none (CSR-local 0-4) | **missing** | `IMX95_CLK_DISPMIX_*` 0-4 on the `lvds_csr` provider (:194-199), not SCMI | **missing** | not an SCMI clock in any tree | `LVDS OWNER` [791] holds the CSR block, AP-NS | read from source (the absence in ZP and SM); "an M7 driver writes these gates as CSR registers, not through SCMI" is inferred |
+| clock | Video PLL VCO (parent of DISP1PIX in Zephyr's DSI setup) | 18 `DEV_SM_CLK_VIDEOPLL1_VCO` | 18 `IMX95_CLK_VIDEOPLL1_VCO` | yes | 18 `IMX95_CLK_VIDEOPLL1_VCO` | [imx-sm `dev_sm_clock.h`:86](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L86); [Zephyr `imx95_clock.h`:27](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L27); [linux-imx `fsl,imx95-clock.h`:26](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L26) | read from source |
+| clock | Video PLL output | 19 `DEV_SM_CLK_VIDEOPLL1` | 19 `IMX95_CLK_VIDEOPLL1` | yes | 19 `IMX95_CLK_VIDEOPLL1` | [imx-sm `dev_sm_clock.h`:87](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L87); [Zephyr `imx95_clock.h`:28](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L28); [linux-imx `fsl,imx95-clock.h`:27](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L27) | read from source |
+| clock | LDB PLL VCO (LVDS serial clock) | 37 `DEV_SM_CLK_LDBPLL_VCO` | 37 `IMX95_CLK_LDBPLL_VCO` | yes | 37 `IMX95_CLK_LDBPLL_VCO` | [imx-sm `dev_sm_clock.h`:105](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L105); [Zephyr `imx95_clock.h`:46](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L46); [linux-imx `fsl,imx95-clock.h`:45](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L45) | read from source |
+| clock | LDB PLL output (LDB pixel clock source) | 38 `DEV_SM_CLK_LDBPLL` | 38 `IMX95_CLK_LDBPLL` | yes | 38 `IMX95_CLK_LDBPLL` | [imx-sm `dev_sm_clock.h`:106](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L106); [Zephyr `imx95_clock.h`:47](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L47); [linux-imx `fsl,imx95-clock.h`:46](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L46) | read from source |
+| clock | Display APB (register clock of the DPU, display CSR / BLK_CTRL, LVDS CSR and LDB PHYs in LX's DT) | 75 `DEV_SM_CLK_DISPAPB` | 75 `IMX95_CLK_DISPAPB` | yes | 75 `IMX95_CLK_DISPAPB` | [imx-sm `dev_sm_clock.h`:144](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L144); [Zephyr `imx95_clock.h`:87](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L87); [linux-imx `fsl,imx95-clock.h`:86](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L86) | read from source |
+| clock | Display AXI (DPU "axi" clock in LX's DT) | 76 `DEV_SM_CLK_DISPAXI` | 76 `IMX95_CLK_DISPAXI` | yes | 76 `IMX95_CLK_DISPAXI` | [imx-sm `dev_sm_clock.h`:145](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L145); [Zephyr `imx95_clock.h`:88](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L88); [linux-imx `fsl,imx95-clock.h`:87](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L87) | read from source |
+| clock | Display root 77 | 77 `DEV_SM_CLK_RESERVED77` | 77 `IMX95_CLK_DISPDP` | value yes, name no (imx-sm: reserved) | 77 `IMX95_CLK_DISPDP` | [imx-sm `dev_sm_clock.h`:146](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L146); [Zephyr `imx95_clock.h`:89](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L89); [linux-imx `fsl,imx95-clock.h`:88](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L88) | read from source |
+| clock | Display OCRAM (DPU "ocram" clock in LX's DT) | 78 `DEV_SM_CLK_DISPOCRAM` | 78 `IMX95_CLK_DISPOCRAM` | yes | 78 `IMX95_CLK_DISPOCRAM` | [imx-sm `dev_sm_clock.h`:147](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L147); [Zephyr `imx95_clock.h`:90](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L90); [linux-imx `fsl,imx95-clock.h`:89](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L89) | read from source |
+| clock | Display root 79 | 79 `DEV_SM_CLK_RESERVED79` | 79 `IMX95_CLK_DISPUSB31` | value yes, name no (imx-sm: reserved) | 79 `IMX95_CLK_DISPUSB31` | [imx-sm `dev_sm_clock.h`:148](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L148); [Zephyr `imx95_clock.h`:91](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L91); [linux-imx `fsl,imx95-clock.h`:90](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L90) | read from source |
+| clock | DPU pixel clock, stream 1 | 80 `DEV_SM_CLK_DISP1PIX` | 80 `IMX95_CLK_DISP1PIX` | yes | 80 `IMX95_CLK_DISP1PIX` | [imx-sm `dev_sm_clock.h`:149](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L149); [Zephyr `imx95_clock.h`:92](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L92); [linux-imx `fsl,imx95-clock.h`:91](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L91) | read from source |
+| clock | DPU pixel clock, stream 2 | 81 `DEV_SM_CLK_DISP2PIX` | 81 `IMX95_CLK_DISP2PIX` | yes | 81 `IMX95_CLK_DISP2PIX` | [imx-sm `dev_sm_clock.h`:150](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L150); [Zephyr `imx95_clock.h`:93](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L93); [linux-imx `fsl,imx95-clock.h`:92](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L92) | read from source |
+| clock | DPU pixel clock, stream 3 | 82 `DEV_SM_CLK_DISP3PIX` | 82 `IMX95_CLK_DISP3PIX` | yes | 82 `IMX95_CLK_DISP3PIX` | [imx-sm `dev_sm_clock.h`:151](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L151); [Zephyr `imx95_clock.h`:94](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L94); [linux-imx `fsl,imx95-clock.h`:93](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L93) | read from source |
+| clock | DSI APB (comparison: DSI route) | 62 `DEV_SM_CLK_CAMAPB` | 62 `IMX95_CLK_CAMAPB` | yes | 62 `IMX95_CLK_CAMAPB` | [imx-sm `dev_sm_clock.h`:131](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L131); [Zephyr `imx95_clock.h`:74](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L74); [linux-imx `fsl,imx95-clock.h`:73](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L73) | read from source |
+| clock | MIPI PHY config (comparison) | 66 `DEV_SM_CLK_MIPIPHYCFG` | 66 `IMX95_CLK_MIPIPHYCFG` | yes | 66 `IMX95_CLK_MIPIPHYCFG` | [imx-sm `dev_sm_clock.h`:135](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L135); [Zephyr `imx95_clock.h`:78](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L78); [linux-imx `fsl,imx95-clock.h`:77](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L77) | read from source |
+| clock | MIPI PHY PLL bypass (comparison) | 67 `DEV_SM_CLK_MIPIPHYPLLBYPASS` | 67 `IMX95_CLK_MIPIPHYPLLBYPASS` | yes | 67 `IMX95_CLK_MIPIPHYPLLBYPASS` | [imx-sm `dev_sm_clock.h`:136](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L136); [Zephyr `imx95_clock.h`:79](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L79); [linux-imx `fsl,imx95-clock.h`:78](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L78) | read from source |
+| clock | MIPI PHY PLL ref (comparison) | 68 `DEV_SM_CLK_MIPIPHYPLLREF` | 68 `IMX95_CLK_MIPIPHYPLLREF` | yes | 68 `IMX95_CLK_MIPIPHYPLLREF` | [imx-sm `dev_sm_clock.h`:137](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L137); [Zephyr `imx95_clock.h`:80](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L80); [linux-imx `fsl,imx95-clock.h`:79](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L79) | read from source |
+| clock | MIPI test byte (comparison) | 69 `DEV_SM_CLK_MIPITESTBYTE` | 69 `IMX95_CLK_MIPITESTBYTE` | yes | 69 `IMX95_CLK_MIPITESTBYTE` | [imx-sm `dev_sm_clock.h`:138](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L138); [Zephyr `imx95_clock.h`:81](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h#L81); [linux-imx `fsl,imx95-clock.h`:80](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L80) | read from source |
+| power domain | Display mix (DPU, display CSR / BLK_CTRL, LDB, LVDS PHYs, pixel link, interleaver, display irqsteer in LX's DT) | 13 `DEV_SM_PD_DISPLAY` | 13 `IMX95_PD_DISPLAY` | yes | 13 `IMX95_PD_DISPLAY` | [imx-sm `dev_sm_power.h`:84](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_power.h#L84); [Zephyr `imx95_power.h`:23](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/power/imx95_power.h#L23); [linux-imx `fsl,imx95-power.h`:22](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/power/fsl,imx95-power.h#L22) | read from source |
+| power domain | Camera mix (comparison: MIPI DSI and its PHY) | 3 `DEV_SM_PD_CAMERA` | 3 `IMX95_PD_CAMERA` | yes | 3 `IMX95_PD_CAMERA` | [imx-sm `dev_sm_power.h`:74](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_power.h#L74); [Zephyr `imx95_power.h`:13](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/power/imx95_power.h#L13); [linux-imx `fsl,imx95-power.h`:12](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/power/fsl,imx95-power.h#L12) | read from source |
+| power domain | M7 platform (the driver's own core) | 17 `DEV_SM_PD_M7` | 17 `IMX95_PD_M7` | yes | 17 `IMX95_PD_M7` | [imx-sm `dev_sm_power.h`:88](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_power.h#L88); [Zephyr `imx95_power.h`:27](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/power/imx95_power.h#L27); [linux-imx `fsl,imx95-power.h`:26](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/power/fsl,imx95-power.h#L26) | read from source |
+| perf domain | Display performance domain | 12 `DEV_SM_PERF_DISP` | absent | no: absent in Zephyr | 12 `IMX95_PERF_DISP` | [imx-sm `dev_sm_perf.h`:76](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_perf.h#L76); Zephyr: no `IMX95_PERF` define anywhere in [`include/zephyr/dt-bindings` at v4.5.0](https://github.com/zephyrproject-rtos/zephyr/tree/v4.5.0/include/zephyr/dt-bindings); [linux-imx `fsl,imx95-power.h`:45](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/power/fsl,imx95-power.h#L45) | read from source |
+| not SCMI | LDB / LVDS gates: `lvds_phy_div`, `lvds_ch0/1`, `lvds_di0/1` | absent | absent | yes (absent in both) | CSR-local indices 0-4, `IMX95_CLK_DISPMIX_LVDS_PHY_DIV` .. `IMX95_CLK_DISPMIX_PIX_DI1_GATE`, on the `lvds_csr` provider; not SCMI IDs | [linux-imx `fsl,imx95-clock.h`:195-199](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L195-L199); imx-sm: no LVDS gate among the sources and roots from [`dev_sm_clock.h`:68](https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/devices/MIMX95/sm/dev_sm_clock.h#L68); Zephyr: none in [`imx95_clock.h` at v4.5.0](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/include/zephyr/dt-bindings/clock/imx95_clock.h) | read from source |
+| not SCMI | LDB pixel clock (LDB PLL ÷ 7) | absent | absent | yes (absent in both) | 175 `IMX95_CLK_LDBPLLDIV7`, a Linux-side ID above imx-sm's last clock (`DEV_SM_CLK_GPU_CGC`, 174) | [linux-imx `fsl,imx95-clock.h`:187](https://github.com/nxp-imx/linux-imx/blob/lf-6.6.52-2.2.2/include/dt-bindings/clock/fsl,imx95-clock.h#L187); LX's DT builds the clock as `ldb_pll_pixel`, a `fixed-factor-clock` of clock 38 (§4) | read from source |
 
-### 3.2 Power and performance domains
-
-| Block | ID | ZP name | LX name | SM name | Match | Owner, Verdin SM cfg (§9.4) | Tag |
-|---|---|---|---|---|---|---|---|
-| Display mix: DPU, display CSR / BLK_CTRL, LDB, LVDS PHY, pixel link, interleaver, display irqsteer | PD 13 | `IMX95_PD_DISPLAY` (`imx95_power.h:23`) | `IMX95_PD_DISPLAY` (`fsl,imx95-power.h:22`) | `DEV_SM_PD_DISPLAY` (`dev_sm_power.h:84`) | = | no `PD_DISPLAY` line in the cfg; follows the display resources AP-NS owns | read from source (IDs and the absence); "follows the resources" inferred, as in §9.4 |
-| Camera mix: MIPI DSI and its PHY (comparison) | PD 3 | `IMX95_PD_CAMERA` (:13) | `IMX95_PD_CAMERA` (:12) | `DEV_SM_PD_CAMERA` (:74) | = | not listed in §9.4 (`MIPI_DSI`, `MIPI_PHY OWNER` [794, 795] are AP-NS) | read from source |
-| M7 platform (for the driver's own core) | PD 17 | `IMX95_PD_M7` (:27) | `IMX95_PD_M7` (:26) | `DEV_SM_PD_M7` (:88) | = | LM1, `PD_M7 test` [403] | read from source |
-| Display performance domain | PERF 12 | **missing** (no i.MX95 perf binding) | `IMX95_PERF_DISP` (`fsl,imx95-power.h:45`) | `DEV_SM_PERF_DISP` (`dev_sm_perf.h:76`) | **missing in ZP** | no `PERF_DISP` line in the cfg (§9.4) | read from source |
+Result: no numeric mismatch. Every display clock and power-domain ID that
+imx-sm and Zephyr both define has the same value, and linux-imx agrees
+with both. The differences are names (imx-sm calls 77 and 79 reserved)
+and one absence (perf domain 12 has no Zephyr binding). Read from source.
 
 ## 4. Where each tree uses the IDs on the display path
 
@@ -169,3 +174,26 @@ would need a rebuilt SM configuration first, as drafted in
 [imx95-sm-display-lm.md](imx95-sm-display-lm.md) (inferred, following §9.5 of
 the SM-config note). Whether the SM answers such a request with `DENIED`
 was not observed.
+
+## 7. Not checked
+
+- The Toradex fork `imx-sm-toradex` (`9e5555333eb2`, the SM the Verdin
+  board runs): its own `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`
+  and `dev_sm_perf.h` were not read. The imx-sm column is NXP's tree.
+- The Toradex kernel (`linux-toradex`, 6.6.157-7.8.0 on the board): its
+  `fsl,imx95-clock.h` and `fsl,imx95-power.h` were not read; the linux-imx
+  column is NXP's tag.
+- imx-sm line numbers: counted by a page fetcher on two reads, not by
+  `grep -n` on a local tree (a network fetch into a local copy was refused
+  on this node). The values come from the `/*!< N: ... */` comments; the
+  macros behind them (`CLOCK_SRC_*`, `CLOCK_ROOT_*`, `CLOCK_NUM_SRC`,
+  `PWR_MIX_SLICE_IDX_*`) were not followed into their headers, so the
+  comment values were not recomputed.
+- imx-sm `rel_imx_sm_2026q3` (`eec232878ab7`) and Zephyr `main`: not
+  compared. Whether 77 and 79 are still reserved there, or whether a Zephyr
+  perf binding exists, is not known.
+- Reset IDs: out of scope here; see
+  [imx95-dpu-scmi-ids.md](imx95-dpu-scmi-ids.md) and
+  [imx95-display-resets.md](imx95-display-resets.md).
+- No ID was read back from a running SM over SCMI; nothing was observed on
+  hardware.
