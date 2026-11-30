@@ -49,6 +49,8 @@ So nothing was measured for any of the planned runs:
 | (b) `--swap-z`, second phase (about 7 s) | not run, no picture |
 | (c) `--plane-alpha 32768` | not run, no picture |
 
+Retry: session D ([stm32mp257-ltdc-session-d-2026-11-30.md](stm32mp257-ltdc-session-d-2026-11-30.md)) found the KVM capture still failing (HTTP 404, 2026-11-30 03:07 host UTC), so these runs are still not run.
+
 **Q1 verdict: open.** The prediction from sessions A and B (inferred) is still
 untested on the picture: opaque regions should pass, and translucent regions
 should match straight alpha (α = pixel α × plane α), not premultiplied. The
@@ -75,6 +77,8 @@ run. So no probe has a verdict:
 | Q6, plane 49: 0, reflect-x, reflect-y, rotate-180 | not run, no picture |
 | NV12 colours on plane 42, 1:1 | not run, no picture |
 | Plane 34 scaling, smaller src upscaled to the mode | not run, no picture |
+
+Retry: session D ([stm32mp257-ltdc-session-d-2026-11-30.md](stm32mp257-ltdc-session-d-2026-11-30.md)) found the KVM capture still failing (HTTP 404, 2026-11-30 03:07 host UTC), so these probes are still not run.
 
 **Q6 verdict: open.** The transform claims still rest on session B's
 TEST_ONLY and CRC results and on the source reading (inferred). Plane 49
