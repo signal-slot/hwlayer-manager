@@ -24,7 +24,7 @@ The engine app `tests/board/imx95_m7_engine/` is not a case of its own. See Open
 
 ## Open questions
 
-- `M7E:` lines: `tests/board/imx95_m7_engine/` has no `M7E:` emitter on this tip (the m7e-emit item is running). No case above uses `M7E:` for that reason.
+- `M7E:` lines: `tests/board/imx95_m7_engine/src/main.c` prints `M7E:` lines (engine start, plan, backend and a `verdict B` line). No case above uses `M7E:`.
 - Case 1 gate: nothing recorded decides check (c). A single `start` attempt on the offline core as evidence needs a planner decision (feasibility section 8).
 - `tests/board/imx95_m7/` is both the hello and the `M7P:` register probe. A separate probe app is not in the repository, so cases 1 and 3 share one app. Is that wanted?
 - No script turns a console log into a pass/fail verdict except `python3 scripts/imx95-m7-verdict.py --prefix M7P|M7E|SCMI LOGFILE` (`LOGFILE` may be `-` for stdin). It prints `<PREFIX>-VERDICT: PASS|FAIL|BLOCKED|NONE (<n> lines)` and exits 0 for PASS, 1 for FAIL, 3 for BLOCKED, 4 for NONE, 2 for a usage error.
