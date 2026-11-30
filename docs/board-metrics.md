@@ -7,8 +7,8 @@ are not the M3 AM62P regression. M1 figures belong in
 `docs/m1-imx95-report.md`; the M2 same-scene Linux and Zephyr comparison has
 its own plan (`docs/m2-comparison-plan.md`).
 
-This page is the **method** only. It holds no board figure and no measured
-value. Every claim is tagged **read from source** (code, scripts or docs of
+This page is the **method**, plus one comparison section ("Board figures
+(non-milestone)") that copies dated figures from the observed pages. Every claim is tagged **read from source** (code, scripts or docs of
 this repository) or **inferred**, as in `docs/platform-capabilities.md`. The
 per-board pages under `docs/observed/` carry the figures, each with its date.
 The step-by-step session procedure is `docs/board-metrics-runbook.md`; what
@@ -214,6 +214,82 @@ and `scripts/check-non-milestone.sh` check it mechanically. The page holds:
 
 Raw logs are scrubbed of board addresses, host names, serials and UART paths
 before commit (`docs/board-raw-log-hygiene.md`).
+
+## Board figures (non-milestone)
+
+**These figures sit outside the milestones and say nothing about M1, M2 or
+M3.** They are idle-board figures of the fixed two-layer `m2scene` scene with
+`--profile generic`, copied from the observed pages below (median and spread
+over three runs of each page; spread is max minus min). Nothing is recomputed
+here except where a line says so. Each cell carries its page's date.
+Bandwidth and power: **not available** (no instrument on the farm).
+End-to-end latency: not measured.
+
+| Board | Page | Date | Scene |
+| --- | --- | --- | --- |
+| Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-11-29](observed/bcm2712-metrics-2026-11-29.md) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run) |
+| reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-11-28](observed/bcm2711-cm4-metrics-2026-11-28.md) | observed 2026-11-28 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI |
+| STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](observed/stm32mp257-metrics-2026-11-30.md) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
+| Raspberry Pi 4 "elegance", BCM2711 | none cited here | n/a | not measured |
+
+### Setup per board
+
+| Board | Kernel | Driver | Mode and refresh | Tag |
+| --- | --- | --- | --- | --- |
+| Raspberry Pi 5 | `6.18.50+rpt-rpi-2712` | `vc4` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us | observed 2026-11-29 |
+| reTerminal HDMI | `6.12.47+rpt-rpi-v8` | `vc4` | HDMI-A-1 640x480@75.000 Hz, period 13333 us | observed 2026-11-28 |
+| reTerminal DSI | `6.12.47+rpt-rpi-v8` | `vc4` | DSI-1 720x1280@60.000 Hz, 16667 us used (measured latch interval 16.734 ms) | observed 2026-11-28 |
+| STM32MP257F-DK | `6.6.129` | `stm` | HDMI-A-1 1920x1080@60.000 Hz (period 16666.7 us) read from the kernel state; used by no run | observed 2026-11-30 |
+
+### Figures, median (spread)
+
+Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
+`VmHWM` high-water mark. Raspberry Pi 5 is runs 1 to 3 of 300 frames
+([page](observed/bcm2712-metrics-2026-11-29.md)); reTerminal is three runs of
+600 frames per output ([page](observed/bcm2711-cm4-metrics-2026-11-28.md)).
+
+| Metric | Raspberry Pi 5 (observed 2026-11-29) | reTerminal HDMI (observed 2026-11-28) | reTerminal DSI (observed 2026-11-28) | STM32MP257F-DK (observed 2026-11-30) |
+| --- | --- | --- | --- | --- |
+| Scene | default | default | default | not run (exit 2) |
+| Commit to latched, M-2a median | 17.171 (0.004) | 13.511 (0.012) | 17.108 (0.047) | not measured |
+| Latched to released, X-1 | 16.046 (0.001), tev-based | -0.445 (0.001), tev-based | -0.655 (0.011), tev-based | not measured |
+| Late frames | 0 (0) | 0 (0) | 0 (0) | not measured |
+| Dropped / timeouts | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | not measured: DRM master held by seatd (for Weston) |
+| CPU time, ms | 40 (10) | 270 (10) | 280 (50) | not measured |
+| RSS max, kB | 8944 (16) | 736 (4) | 736 (0) | not measured |
+| Bandwidth | not available | not available | not available | not available |
+| Power | not available | not available | not available | not available |
+
+The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
+17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from
+figures observed 2026-11-28.
+
+### Raspberry Pi 4 "elegance" (BCM2711)
+
+Not measured: the board has not answered on the farm since 2026-11-29. No
+figure is given for it in this section. (An observed page for it,
+[bcm2711-rpi4-metrics-2026-11-29](observed/bcm2711-rpi4-metrics-2026-11-29.md),
+is on the tip; it is not compared here and none of its figures are copied;
+that is left to a later item.)
+
+### How to read the table (inferred)
+
+- **Latched to released is not comparable across the vc4 pages.** Both use
+  the `tev`-based figure of `trace-extra-metrics.py`, yet it reads 16 ms on
+  the Raspberry Pi 5 and is negative on the reTerminal. The reTerminal page
+  also gives 0.014 to 0.019 ms by the logging-time definition of (b),
+  observed 2026-11-28. Do not rank boards by this row.
+- **vc4 commit to latched includes vertical blanking.** The event time `tev`
+  lies about 0.5 to 0.7 ms after the event is read, which fits the end of
+  vertical blanking (reTerminal page, finding 2, observed 2026-11-28), so
+  M-2a is above one refresh period there. No LTDC figure exists to compare.
+- M-2a is about one refresh period because `m2scene` commits right after the
+  previous flip event; it is not a hardware latency.
+- CPU and RSS cover the `m2scene` process only, at tick resolution. The
+  Raspberry Pi 5 RSS peak is short and seen only in `VmHWM`, per its page.
+- The STM32MP257F-DK has no figure: the stock image keeps DRM master with
+  seatd for Weston, and a session must not stop other processes
+  (observed 2026-11-30).
 
 ## Not covered
 
