@@ -456,6 +456,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/imx95-m7-frame-budget.md`](docs/imx95-m7-frame-budget.md): Per-frame budget of the engine on the i.MX95 M7 (not measured).
 - [`docs/imx95-m7-linux-dt-release.md`](docs/imx95-m7-linux-dt-release.md): i.MX95: Linux devicetree changes that would release the display to the M7 (design only).
 - [`docs/imx95-m7-mu.md`](docs/imx95-m7-mu.md): i.MX95 Messaging Units on the M7 path: SCMI, rpmsg and Linux's own SCMI channel.
+- [`docs/imx95-m7-soc-init.md`](docs/imx95-m7-soc-init.md): what the mimx95 M7 startup of Zephyr v4.5.0 does to shared clocks, power and pins (read from source).
 - [`docs/imx95-m7-panel-control.md`](docs/imx95-m7-panel-control.md): Verdin iMX95 LVDS panel control signals: backlight PWM, enables and pads, who owns them (source study).
 - [`docs/imx95-m7-panel-timing.md`](docs/imx95-m7-panel-timing.md): i.MX95 M7: the 10.1" LVDS panel timings against the Zephyr DPU / LDB path
 - [`docs/imx95-m7-recovery.md`](docs/imx95-m7-recovery.md): i.MX95 M7: what happens to the display when the M7 stops, faults or restarts.
