@@ -28,6 +28,16 @@ USERHOST_KEEP = re.compile(r"git@git(?:hub|lab)\.com|noreply|@example\.(?:com|or
 SERIAL = re.compile(
     r"(?i)(serial(?:[ _-]?(?:number|no\.?|num))?[ \t]*[:=]?[ \t]*)([^\s,;:=][^\s,;]*)"
 )
+SOC_UID = re.compile(
+    r"(?i)\b((?:soc[_-]?uid|unique[_-]?id)[ \t]*[:=]?[ \t]*)([^\s,;:=][^\s,;]*)"
+)
+SOC_ID_HEX = re.compile(r"(?i)\b(soc[_-]?id[ \t]*[:=][ \t]*)([0-9a-f]{8,})\b")
+# Atmark default host names: 'armadillo-<4+ hex>' / 'armadillo-x2-<4+ hex>', and
+# the bare lowercase 'armadillo' only as a log/login host field.
+ATMARK_HOST = re.compile(
+    r"(?<![A-Za-z0-9_./-])armadillo(?:-x2)?-[0-9a-f]{4,}(?![A-Za-z0-9-])"
+    r"|(?<![A-Za-z0-9_./-])armadillo(?=[ \t]+(?:login:|[A-Za-z][\w./-]*(?:\[\d+\])?:))"
+)
 TORADEX_HOST = re.compile(
     r"\b(?:verdin|colibri|apalis|aquila|smarc)-[a-z0-9]+-[0-9]{8}\b", re.I
 )
@@ -85,8 +95,11 @@ class Scrubber:
             s,
         )
         s = self.sub("serial", SERIAL, lambda m: None if m.group(2).startswith("<") else m.group(1) + "<serial>", s)
+        s = self.sub("serial", SOC_UID, lambda m: None if m.group(2).startswith("<") else m.group(1) + "<serial>", s)
+        s = self.sub("serial", SOC_ID_HEX, lambda m: m.group(1) + "<serial>", s)
         s = self.sub("secret", CRED_VALUE, lambda m: m.group(1) + m.group(2) + "<redacted>", s)
         s = self.sub("toradex-host", TORADEX_HOST, "<host>", s)
+        s = self.sub("atmark-host", ATMARK_HOST, "<host>", s)
         if self.hosts:
             s = self.sub("hostname", self.hosts, "<host>", s)
         return s
