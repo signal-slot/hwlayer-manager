@@ -647,6 +647,9 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/wp5-upstream-sequence.md`](docs/wp5-upstream-sequence.md): WP5: proposed sequence of upstream steps.
 - [`docs/wp5-why-not-liftoff.md`](docs/wp5-why-not-liftoff.md): Why not reuse libliftoff: evidence table (SoW §4.1).
 - [`docs/wp5-yocto-recipe-sketch.md`](docs/wp5-yocto-recipe-sketch.md): WP5: sketch of a Yocto/AGL recipe for the engine (not tested).
+- [`docs/imx95-zephyr-module-pins.md`](docs/imx95-zephyr-module-pins.md): Zephyr v4.5.0 module pins for the i.MX95 M7 apps.
+- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff cross-check on a real kernel, Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29; raw material in [`docs/liftoff-board-rpi5-2026-11-29/`](docs/liftoff-board-rpi5-2026-11-29/).
+- [`docs/sl1680-sow54-readiness.md`](docs/sl1680-sow54-readiness.md): SL1680 (Synaptics Astra) readiness against SoW §5.4 and the porting checklist (host only, no hardware claim).
 
 ### Board apps and driver module
 
