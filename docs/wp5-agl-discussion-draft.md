@@ -41,7 +41,7 @@ Thank you,
 - Channel: the `agl-dev-community` list is named as maintainer address in the layer README, and Gerrit is for patches; the choice is open. <TBD: confirm the list is the right place for a question>.
 - Sender: who sends it and with which account. <TBD: sender>.
 - The open planner items of `advisory-planner-design.md` §6 are still the owner's to revisit.
-- Open decisions are not yet collected in an owner checklist: `docs/wp5-owner-checklist.md` does not exist on this branch. Link it once it exists.
+- Open decisions are collected in the owner checklist: [`wp5-owner-checklist.md`](wp5-owner-checklist.md).
 
 ## Sources
 
