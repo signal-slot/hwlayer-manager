@@ -51,6 +51,9 @@ ALLOW=(
   'let[[:space:]]+(mut[[:space:]]+)?[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*(\|[^|]*\||[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*(\(\))?)*\.[A-Za-z_][A-Za-z0-9_]*\()|Rust let binding of a closure or a method-call expression, not a credential'
   '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
   '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
+  '[a-z_-]+@tty[0-9]+\.service|systemd getty unit instance name in a quoted boot log, not an ssh or mail target'
+  '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*Option<[A-Za-z_:]+>|Rust field typed Option<Type>, not a credential'
+  '[A-Za-z0-9_.]*token[[:space:]]*=[[:space:]]*Some\([A-Za-z_]+\)[[:space:]]*;|Rust assignment of Some(identifier), not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
 )
 
@@ -114,6 +117,10 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|let mut token = 0xDEAD_BEEF_u64;|out-parameter poison value in a test, not a credential'
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
+  'scripts/check-no-board-secrets-README.md|`let token = size_of::<T>();`|README example of code the secrets check must not flag'
+  'scripts/check-no-board-secrets-README.md|`dc->tokens[i].token = token;`|README example of code the secrets check must not flag'
+  'scripts/check-no-board-secrets.sh|"let token = size_of::<T>();"|comment example of code the secrets check must not flag'
+  'scripts/check-no-board-secrets.sh|"let mut token = 0xDEAD_BEEF;"|comment example of code the secrets check must not flag'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
 )
 
