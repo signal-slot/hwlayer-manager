@@ -163,7 +163,7 @@ the v6 patch quoted in
 | The SoC linker script adds `.resource_table` to the ROM region only with `CONFIG_OPENAMP_RSC_TABLE` | `soc/nxp/imx/imx9/imx95/m7/linker.ld:11-16` | read from source |
 | `CONFIG_OPENAMP_RSC_TABLE` defaults off and `imply OPENAMP`; `OPENAMP` depends on the `open-amp` module and selects `LIBMETAL` | `subsys/ipc/open-amp/Kconfig:8-14`; `modules/Kconfig.open-amp:7-12` | read from source |
 | The generic table (`resource_table.c`) has a vdev entry only if `CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF > 0` and a trace entry (`RSC_TRACE`, `ram_console_buf`, `CONFIG_RAM_CONSOLE_BUFFER_SIZE`, name `Zephyr_log`) only with `CONFIG_RAM_CONSOLE` | `subsys/ipc/open-amp/resource_table.h:36-44`, `:88-97`; `resource_table.c:40-53` | read from source |
-| Upstream's own i.MX95 M7 OpenAMP overlay (written for the NXP EVK, not for the Verdin; its carve-out addresses equal the Toradex DT's, read from source in [`imx95-m7-memory-map.md`](imx95-m7-memory-map.md), but the overlay is not Verdin evidence) puts the table at `0x88220000` (`zephyr,ipc_rsc_table`, `0x100` bytes) and shared memory at `0x88000000` (5 MiB), uses `mu7`, and sets `CONFIG_OPENAMP_COPY_RSC_TABLE=y` (the M7 copies its table there at run time) | `samples/subsys/ipc/openamp_rsc_table/boards/imx95_evk_mimx9596_m7.overlay:8-37`; `.conf:10`; `resource_table.c:32-36`, `:47-49` | read from source |
+| Upstream's own i.MX95 M7 OpenAMP overlay (written for the NXP EVK, not for the Verdin; its carve-out addresses equal the Toradex DT's, read from source in [`imx95-m7-memory-map.md`](imx95-m7-memory-map.md), but the overlay is not Verdin evidence) puts the table at `0x88220000` (`zephyr,ipc_rsc_table`, `0x100` bytes) and shared memory at `0x88000000` (the 5 MiB size is not stated in the memory-map or fb-memory docs: open question, not settled here), uses `mu7`, and sets `CONFIG_OPENAMP_COPY_RSC_TABLE=y` (the M7 copies its table there at run time) | `samples/subsys/ipc/openamp_rsc_table/boards/imx95_evk_mimx9596_m7.overlay:8-37`; `.conf:10`; `resource_table.c:32-36`, `:47-49` | read from source |
 | `prepare-zephyr.sh` pins only `cmsis`, `cmsis_6` and `hal_nxp` ([`zephyr-workspace.md`](zephyr-workspace.md#pins-2026-11-28)), so a build with `CONFIG_OPENAMP_RSC_TABLE` would also need `open-amp` and `libmetal` fetched | | read from source (pins) + inferred (need) |
 
 ### Does the default ELF fall inside the windows?
@@ -273,9 +273,11 @@ wrote nothing; the gate decision and both run records are in the
 ## Notes for other documents
 
 - [`imx95-m7-fb-memory.md`](imx95-m7-fb-memory.md#7-interaction-with-linuxs-reserved-memory)
-  section 7 gives `rsc-table@88220000` as 1 MiB. The snapshot's `reg` is
-  `00000000 88220000 00000000 00001000`, i.e. **4 KiB** (observed 2026-11-27).
-  That file is not changed here.
+  section 7 now gives `rsc-table@88220000` as 4 KiB (`0x1000`), as does
+  [`imx95-m7-memory-map.md`](imx95-m7-memory-map.md); an earlier version of
+  that section said 1 MiB. The snapshot's `reg` is
+  `00000000 88220000 00000000 00001000`, i.e. **4 KiB** (observed 2026-11-27),
+  so the three sources agree. Neither settled doc is changed here.
 - [`imx95-m7-verdin-bsp.md`](imx95-m7-verdin-bsp.md) §3 and §5 say Zephyr has
   no resource table for i.MX95. Z1 does have an i.MX95 M7 board overlay in
   `samples/subsys/ipc/openamp_rsc_table/boards/` and a `.resource_table`
