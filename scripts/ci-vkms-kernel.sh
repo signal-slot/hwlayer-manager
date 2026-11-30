@@ -18,15 +18,22 @@
 #      Launchpad's primary archive file links for superseded versions.
 #   2. Check all three with `sha256sum -c` against the pins. Any mismatch
 #      aborts before anything is extracted.
-#   3. Extract into DIR/root with dpkg-deb -x, or ar x plus tar.
-#   4. Decompress every .ko.zst/.ko.xz/.ko.gz to .ko, run
-#      `depmod -b DIR/root <version>`, and check that vkms.ko is present, that
-#      modules.dep lists no compressed module, and that every name in vkms's
-#      modinfo depends= is either on its modules.dep line or built in.
-#   5. Print exactly two lines on stdout (all progress goes to stderr):
-#        VKMS_KERNEL=<DIR>/root/boot/vmlinuz-<version>
-#        VKMS_MODULES=<DIR>/root/lib/modules/<version>
+#   3. Extract into DIR/root with ar x plus tar (data.tar.zst/.xz/.gz), not
+#      dpkg, so no root and no dpkg are needed.
+#   4. Decompress every .ko.zst/.ko.xz/.ko.gz to .ko, then rewrite modules.dep
+#      to the .ko names: `depmod -b DIR/root <version>` when depmod exists,
+#      else sed on the packaged modules.dep with the stale modules.*.bin
+#      indexes removed. Check that vkms.ko is present, that modules.dep lists
+#      no compressed module, and that every name in vkms's modinfo depends= is
+#      either on its modules.dep line or built in.
+#   5. Publish DIR/bzImage (a plain readable copy of the vmlinuz) and
+#      DIR/modules/<version> (the module tree), remove DIR/root, and print
+#      exactly two lines on stdout (all progress goes to stderr):
+#        VKMS_KERNEL=<DIR>/bzImage
+#        VKMS_MODULES=<DIR>/modules/<version>
 #      and append the same two lines to "$GITHUB_ENV" when it is set.
+#      DIR/root, DIR/bzImage and DIR/modules are removed before step 1, so a
+#      failed run never leaves an older result behind.
 #
 # Environment:
 #   CI_VKMS_DIR       work directory when DIR is not given
@@ -143,12 +150,9 @@ if [ -z "$dir" ]; then
 fi
 
 need sha256sum
-need depmod
 need find
-if ! command -v dpkg-deb >/dev/null 2>&1; then
-    need ar
-    need tar
-fi
+need ar
+need tar
 if [ -z "$deb_dir" ]; then
     command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 ||
         fail2 "missing tool: curl or wget (or set CI_VKMS_DEB_DIR for offline mode)"
@@ -162,6 +166,8 @@ esac
 debs=$abs/debs
 root=$abs/root
 mkdir -p "$debs"
+# Drop the outputs of an earlier run, so a failure below never leaves them.
+rm -rf "$root" "$abs/bzImage" "$abs/modules"
 say "kernel $version, work directory $abs"
 
 fetch() { # <url> <dest>
@@ -217,13 +223,8 @@ if ! (cd "$debs" && sha256sum -c "$sums" >&2); then
 fi
 
 # 3. Extract.
-rm -rf "$root"
 mkdir -p "$root"
 extract() { # <deb>
-    if command -v dpkg-deb >/dev/null 2>&1; then
-        dpkg-deb -x "$1" "$root" || fail1 "dpkg-deb -x failed on $(basename "$1")"
-        return 0
-    fi
     x=$abs/.ar
     rm -rf "$x"
     mkdir -p "$x"
@@ -276,9 +277,18 @@ rm -f "$abs/.compressed"
 left=$(find "$moddir" -type f \( -name '*.ko.zst' -o -name '*.ko.xz' -o -name '*.ko.gz' \) | sed -n 1p)
 [ -z "$left" ] || fail1 "compressed module left after decompression: $left"
 
-depmod -b "$root" "$version" || fail1 "depmod -b $root $version failed"
 dep=$moddir/modules.dep
-[ -f "$dep" ] || fail1 "depmod wrote no modules.dep"
+if command -v depmod >/dev/null 2>&1; then
+    depmod -b "$root" "$version" || fail1 "depmod -b $root $version failed"
+    [ -f "$dep" ] || fail1 "depmod wrote no modules.dep"
+else
+    [ -f "$dep" ] || fail2 "missing tool: depmod (and the packages carry no modules.dep to rewrite)"
+    say "warning: depmod not found; rewriting the packaged modules.dep with sed"
+    sed -e 's/\.ko\.zst/.ko/g' -e 's/\.ko\.xz/.ko/g' -e 's/\.ko\.gz/.ko/g' "$dep" > "$dep.new"
+    mv "$dep.new" "$dep"
+    # The binary indexes still name the compressed files; nothing may use them.
+    rm -f "$moddir"/modules.*.bin
+fi
 ! grep -qE '\.ko\.(zst|xz|gz)' "$dep" || fail1 "modules.dep still lists compressed modules"
 
 vkms=$(sed -n 's|^\(kernel/.*/vkms\.ko\):.*|\1|p' "$dep" | sed -n 1p)
@@ -309,9 +319,15 @@ else
     say "warning: modinfo not found; skipped the depends= cross-check"
 fi
 
-# 5. Output.
-out="VKMS_KERNEL=$kernel
-VKMS_MODULES=$moddir"
+# 5. Publish and print.
+cp "$kernel" "$abs/bzImage.part" || fail1 "cannot copy the kernel image"
+chmod 0644 "$abs/bzImage.part"
+mv "$abs/bzImage.part" "$abs/bzImage"
+mkdir -p "$abs/modules"
+mv "$moddir" "$abs/modules/$version" || fail1 "cannot move the module tree"
+rm -rf "$root"
+out="VKMS_KERNEL=$abs/bzImage
+VKMS_MODULES=$abs/modules/$version"
 printf '%s\n' "$out"
 if [ -n "${GITHUB_ENV:-}" ]; then
     printf '%s\n' "$out" >> "$GITHUB_ENV" || fail1 "cannot append to GITHUB_ENV"

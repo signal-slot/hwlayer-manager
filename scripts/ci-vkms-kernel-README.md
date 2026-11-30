@@ -47,13 +47,19 @@ All three are in `pool/main/l/linux/`. Running
    mismatch the script stops (exit 1) before anything is extracted. A
    mismatching download is deleted so a cached directory recovers on the next
    run. Files in `CI_VKMS_DEB_DIR` are never deleted.
-3. **Extract** into `DIR/root` with `dpkg-deb -x`. Without `dpkg-deb` it uses
-   `ar x` and unpacks `data.tar.zst`/`.xz`/`.gz` with `tar`. If the package is
-   usr-merged, `usr/lib/modules/<ver>` is moved to `lib/modules/<ver>`.
+3. **Extract** into `DIR/root` with `ar x`, then unpack `data.tar.zst`,
+   `.xz` or `.gz` (whichever the .deb has) with `tar`. dpkg is not used, so
+   no root and no dpkg are needed. If the package is usr-merged,
+   `usr/lib/modules/<ver>` is moved to `lib/modules/<ver>`.
 4. **Normalise** the modules. Every `*.ko.zst`, `*.ko.xz` and `*.ko.gz` is
    decompressed in place to `*.ko`, because `vkms-vm-test.sh` loads only plain
    `.ko` files. Then `depmod -b DIR/root <ver>` regenerates `modules.dep`, so
-   its entries name `.ko` paths. The script then checks that:
+   its entries name `.ko` paths. Without `depmod`, the packaged
+   `modules.dep` (if there is one) is rewritten with `sed` to the `.ko` names,
+   and the stale `modules.*.bin` indexes are removed so nothing points at a
+   compressed file. Ubuntu's module packages carry no `modules.dep` (their
+   postinst runs depmod), so for the real pin `depmod` is required in practice.
+   The script then checks that:
    - `vkms.ko` is present (it fails otherwise);
    - `modules.dep` lists no compressed module;
    - every module on vkms's `modules.dep` line exists;
@@ -61,11 +67,15 @@ All three are in `pool/main/l/linux/`. Running
      in `modules.builtin`. In the Ubuntu generic kernel, drm and
      drm_kms_helper are expected to be built in, so vkms's line can be short
      or empty.
-5. **Output** exactly two lines on stdout. All progress goes to stderr.
+5. **Publish** `DIR/bzImage`, a plain readable copy of `boot/vmlinuz-<ver>`,
+   and move the module tree to `DIR/modules/<ver>`. `DIR/root` is then
+   removed. The module directory keeps the kernel version as its name, which
+   `vkms-vm-test.sh` compares with the version in the image header.
+   The script prints exactly two lines on stdout. All progress goes to stderr.
 
    ```
-   VKMS_KERNEL=<DIR>/root/boot/vmlinuz-<ver>
-   VKMS_MODULES=<DIR>/root/lib/modules/<ver>
+   VKMS_KERNEL=<DIR>/bzImage
+   VKMS_MODULES=<DIR>/modules/<ver>
    ```
 
    When `GITHUB_ENV` is set, the same two lines are also appended to it.
@@ -80,8 +90,9 @@ Exit status: 0 on success; 1 on a download, checksum or verification failure;
 The work directory is taken from, in order: the first argument,
 `$CI_VKMS_DIR`, `$RUNNER_TEMP/ci-vkms`, and `$TMPDIR/ci-vkms`. If none of
 these is available the script fails with exit 2. A directory below `/tmp` or
-`/var/tmp` is refused. `DIR/root` is rebuilt on every run, and `DIR/debs` is
-kept, so `DIR` can be cached between CI runs.
+`/var/tmp` is refused. `DIR/root`, `DIR/bzImage` and `DIR/modules` are
+removed at the start of every run, so a failed run never leaves an older
+result behind. `DIR/debs` is kept, so `DIR` can be cached between CI runs.
 
 ## Environment
 
@@ -94,7 +105,7 @@ kept, so `DIR` can be cached between CI runs.
 | `CI_VKMS_PIN_FILE` | (unset) | test only: a file in the pin format that replaces the built-in pin; a warning is printed |
 | `GITHUB_ENV` | (set by Actions) | when set, the two output lines are appended to it |
 
-Tools: `sha256sum`, `depmod`, `find`, `dpkg-deb` or `ar`+`tar`, `curl` or
+Tools: `sha256sum`, `depmod` (see step 4), `find`, `ar`, `tar`, `curl` or
 `wget` (not in offline mode), and `zstd`/`xz`/`gzip` when the packages
 contain such files. `modinfo` is optional; without it the `depends=` check is
 skipped with a warning.
@@ -147,17 +158,19 @@ and `.modinfo` sections. `vkms.ko` uses a symbol exported by a zstd-compressed
 `fake_helper.ko` and declares `depends=fake_helper,drm`, with drm listed in
 `modules.builtin`. The test checks that:
 
-- a good run leaves only plain `.ko` files, writes a `modules.dep` with
-  `.ko` paths and the vkms dependency, prints the two `VKMS_*` lines and
-  appends them to `GITHUB_ENV`;
+- a good run writes `DIR/bzImage` as a readable regular file and
+  `DIR/modules/<ver>` with only plain `.ko` files and a `modules.dep` with
+  `.ko` paths and the vkms dependency, removes `DIR/root`, prints the two
+  `VKMS_*` lines and appends them to `GITHUB_ENV`;
 - a second run over the same directory gives the same result;
-- a tampered .deb fails the sha256 check (exit 1), with nothing extracted
-  and nothing printed;
+- a tampered .deb fails the sha256 check (exit 1) and the `FAILED` line names
+  the file; nothing is extracted, nothing is printed, and the earlier result
+  in the same directory is gone;
 - a module set without `vkms.ko` fails;
 - having no work directory fails with exit 2;
-- `--print-pin` prints the kernel, the three debs and their sha256s.
+- `--print-pin` prints the kernel, the three debs and their sha256s;
+- with `depmod` left off `PATH`, a packaged `modules.dep` with compressed
+  paths is rewritten to `.ko` names and the `modules.*.bin` index is removed.
 
 When `cc`, `depmod`, `modinfo`, `ar`, `tar`, `zstd`, `xz` or `sha256sum` is
-missing, the test prints `SKIP` and exits 0. The `dpkg-deb -x` path is used
-only when `dpkg-deb` is installed. On hosts without it the test covers the
-`ar` + `tar` path.
+missing, the test prints `SKIP` and exits 0.
