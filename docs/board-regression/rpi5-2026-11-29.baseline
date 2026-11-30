@@ -1,0 +1,26 @@
+# board-regression summary v1
+# Baseline of the RPi5 (BCM2712, vc4) board regression run, observed 2026-11-29
+# at commit ea7eb76, kernel 6.18.50+rpt-rpi-2712, HDMI captured by a NanoKVM.
+# Page: docs/board-regression-rpi5-2026-11-29.md. Copied from the reviewed
+# summary of that run (docs/board-regression/rpi5-2026-11-29/summary.txt).
+# Known failures, kept as FAIL on purpose:
+# - A6 log: composition-drm does not release the two buffers that were on
+#   screen after the loss (still_busy=5,6). Known since 2026-11-28; the fix
+#   belongs to another plan (#454).
+# - A2 picture: the moving bar of the rotate scene lay inside the blue sample
+#   region of the scenario-expect.py rotate EXPECT when the picture was taken.
+#   It depends on the bar position at that moment, so a later run may PASS this
+#   leg; any change shows in the compare output and needs a look.
+DATE 2026-11-29
+COMMIT ea7eb76
+BOARD rpi5
+CAPTURE kvm
+SOURCE board
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=PASS picture=PASS trace=PASS row=PASS
+ROW A6 log=FAIL picture=PASS trace=PASS row=FAIL
+WHY A2 picture hold-start-1: camera-check FAIL (blue bottom plane distance 54.0, tolerance 48.0; bar in the sample region)
+WHY A6 log buffers still held after the loss: 5,6

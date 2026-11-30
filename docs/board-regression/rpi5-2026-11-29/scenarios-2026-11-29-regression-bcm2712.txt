@@ -1,0 +1,83 @@
+# observed
+# date: 2026-11-29
+# kernel: 6.18.50+rpt-rpi-2712
+# command: sh scripts/board-regression.sh results target/rpi5run/run2
+== A1/result.txt
+SCENARIO startup PASS
+host_start=2026-11-29T17:16:25Z
+host_end=2026-11-29T17:19:05Z
+host_seconds=160
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source kernel-lease
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+== A2/result.txt
+SCENARIO steady-state PASS
+host_start=2026-11-29T17:19:05Z
+host_end=2026-11-29T17:20:25Z
+host_seconds=80
+hold=80s fps=60 (assumed) frames=4800 buffers=3 allow_drops=0
+exit=0
+VERDICT rotate PASS 4800 frames, 3 buffers per plane, 9598 releases in order, 0 dropped, 0 missed vblanks
+trace: commit=4800 latched=4800 released=9598 dropped=0 device_lost=0 lines=28799
+frames=4800 presented=4800 dropped=0 releases=9598 order_violations=0
+== A3/result.txt
+SCENARIO stop-restart PASS
+host_start=2026-11-29T17:20:25Z
+host_end=2026-11-29T17:26:06Z
+host_seconds=341
+TERM: exit=0 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+KILL: exit=137 after commits=1
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+== A4/result.txt
+SCENARIO lease-loss PASS
+host_start=2026-11-29T17:26:06Z
+host_end=2026-11-29T17:27:27Z
+host_seconds=81
+exit=0
+VERDICT revoke PASS 60 frames on planes 83,107, then revoked: DeviceLost once, buffers 3,6 released
+trace: commit=60 latched=60 released=120 dropped=0 device_lost=1 lines=365
+lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0
+commit-like records after before_revoke=0
+== A5/result.txt
+SCENARIO modeset PASS
+host_start=2026-11-29T17:27:27Z
+host_end=2026-11-29T17:28:48Z
+host_seconds=81
+exit=0
+connector=HDMI-A-1 current=1920x1080@60 modes listed=20
+VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 61 commits latched before, 4001 after the switch; 1920x1080@60 restored
+from=1920x1080@60 to=1920x1080@50 restored=1920x1080@60
+after the switch: commits=4001 latched=4001
+trace: commit=4062 latched=4062 released=8120 dropped=0 device_lost=0 lines=24369
+== A6/result.txt
+SCENARIO display-recovery FAIL
+host_start=2026-11-29T17:28:48Z
+host_end=2026-11-29T17:31:28Z
+host_seconds=160
+exit=0
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 4801 commits
+trace: commit=9602 latched=9602 released=19200 dropped=0 device_lost=0 lines=57614
+loss=master made=ok crtc_active_after_loss=false
+first=error:validate:Backend(Platform(13)) first_ms=0 second=error:commit:Backend(Rejected) master_back=ok
+reported=true still_busy=5,6 relatched=4801 crtc_active_end=true
+recovery-before: commits=4801 latched=4801
+recovery-after: commits=4801 latched=4801
+failed: buffers still held after the loss: 5,6
