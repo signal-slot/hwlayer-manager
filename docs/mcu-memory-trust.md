@@ -20,7 +20,7 @@ SoW §7's safety paragraph separates the priority the engine is asked to give a 
 
 - The SoW requires that the engine's requested priority is separated from enforced ownership and protection on the actual SoC (read from source: SoW.md, §7 safety paragraph).
 - The SoW says an R5F safety plane that survives an A53 application crash is evidence of one configuration, not a general safety guarantee (read from source: SoW.md, §7 safety paragraph).
-- The SoW excludes functional-safety certification and freedom-from-interference claims; the priority mechanism is a policy mechanism (read from source: SoW.md, §2 "In scope" and "Out of scope for initial release").
+- The SoW puts functional-safety certification, freedom-from-interference certification and an ASIL claim out of scope for the initial release, and describes the optional safety-layer priority as a policy mechanism, not a safety certification claim (read from source: SoW.md, §2 "Out of scope for initial release" and "In scope").
 - A priority flag in the engine is a request. It stops no write by another core to memory or registers (inferred).
 - Every "protection" statement below names who enforces it: a core's own MPU, a firewall, or the System Manager. Where no enforcer is named in the sources, the note says so (inferred).
 
