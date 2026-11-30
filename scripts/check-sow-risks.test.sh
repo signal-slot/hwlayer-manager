@@ -181,6 +181,12 @@ r_sec R-01 "bad quote" | sed 's/ (observed 2026-11-28)//' > "$tmp/e.md"
 out=$(sh "$script" --root "$root" "$tmp/e.md"); n=$(printf '%s\n' "$out" | wc -l)
 if [ "$n" -eq 2 ]; then echo "pass two-failures-two-lines"; else echo "FAIL two-failures ($n): $out"; fails=$((fails + 1)); fi
 
+# a final "## Follow-ups" section is accepted and its text is not checked
+{ full_file; printf '\n## Follow-ups\n\n### Rows\n\nStatus: anything\n- no path or tag here\n'; } > "$tmp/e.md"
+expect followups-ok 0 '^ok$' --full --root "$root" "$tmp/e.md"
+{ full_file; printf '\n## Follow-ups\n\nboard at 192.168.1.20\n'; } > "$tmp/e.md"
+expect followups-ipv4 1 'IPv4 address' --full --root "$root" "$tmp/e.md"
+
 # exit 2
 expect no-file 2 'not found' --root "$root" "$tmp/nope.md"
 expect no-root 2 'root .* not found' --root "$tmp/nope" "$tmp/r.md"
