@@ -49,7 +49,7 @@ tagged "via that doc":
 | `soc_early_init_hook()` calls `sys_cache_data_enable()` and `sys_cache_instr_enable()` under `CONFIG_CACHE_MANAGEMENT`. So the D-cache is **on** from early boot, before any application code | `Z soc/nxp/imx/imx9/imx95/m7/soc.c` lines 167-173 | read from source |
 | The M7 backend is the core's own SCB controller. `arch_dcache_flush_range` is `SCB_CleanDCache_by_Addr`, `arch_dcache_invd_range` is `SCB_InvalidateDCache_by_Addr`, `arch_dcache_flush_and_invd_range` is `SCB_CleanInvalidateDCache_by_Addr`, `arch_dcache_flush_all` is `SCB_CleanDCache`, `arch_dcache_flush_and_invd_all` is `SCB_CleanInvalidateDCache` | `Z arch/arm/core/cortex_m/cache.c` lines 28-76 | read from source |
 | `arch_dcache_invd_all()` returns `-ENOTSUP`; its comment says a whole-cache invalidate at run time can discard dirty lines of the stack and other state | same file, lines 35-48 | read from source |
-| Public API: `sys_cache_data_flush_range(addr, size)` is "clean to memory"; it returns `-ENOTSUP` unless both `CONFIG_CACHE_MANAGEMENT` and `CONFIG_DCACHE` are set. Likewise `sys_cache_data_flush_all`, `sys_cache_data_invd_range`. Zephyr's own comment: writing back is non-destructive, so an unaligned address or an unpadded size is not a problem for a flush. For an invalidate, an unaligned range is "undefined" | `Z include/zephyr/cache.h` lines 95-110, 195-225, 255-285 | read from source |
+| Public API: `sys_cache_data_flush_range(addr, size)` is "clean to memory"; it returns `-ENOTSUP` unless both `CONFIG_CACHE_MANAGEMENT` and `CONFIG_DCACHE` are set. Likewise `sys_cache_data_flush_all`, `sys_cache_data_invd_range`. Zephyr's own comment: writing back is non-destructive, so an unaligned address or an unpadded size is not a problem for a flush. For an invalidate, an unaligned range is "undefined" | `Z include/zephyr/cache.h` lines 95-109, 191-220, 251-281 | read from source |
 | The helpers `sys_cache_is_ptr_cached`, `sys_cache_is_ptr_uncached`, `sys_cache_cached_ptr_get`, `sys_cache_uncached_ptr_get` exist in the same header. Whether they are meaningful on this SoC (they depend on an address-alias scheme) was not read | `Z include/zephyr/cache.h` lines 448-526 | read from source (existence only) |
 | The D-cache line size is not in the i.MX95 M7 devicetree node (no `d-cache-line-size`), so Zephyr's default applies. [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md) records that default as 32 bytes (`Z arch/Kconfig`); this item did not re-open that Kconfig symbol's text | `Z dts/arm/nxp/imx/nxp_imx95_m7.dtsi` | read from source (absence); 32 B figure via that doc |
 | The CMSIS by-address functions work on whole lines, and issue the barriers themselves | CMSIS `core_cm7.h`, not read | inferred |
@@ -68,12 +68,12 @@ DPU never writes the buffer in scanout (the engine's states in
 |---|---|---|
 | The SoC directory has no MPU region table. The generic file programs region 1 `SRAM_0` from the chosen `zephyr,sram` node (and a flash region 0 only with `CONFIG_XIP`) | `Z arch/arm/core/mpu/arm_mpu_regions.c`; `Z soc/nxp/imx/imx9/imx95/m7/` (only `CMakeLists.txt`, `linker.ld`, `soc.c`, `soc.h` per [imx95-m7-memory-map.md](imx95-m7-memory-map.md)) | read from source |
 | `REGION_RAM_ATTR` is Normal memory, outer and inner write-back, write/read allocate, non-shareable, read/write for privileged code. So the SRAM region is **cacheable write-back** | `Z include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` lines 132-134 | read from source |
-| `CONFIG_ARM_MPU_SRAM_WRITE_THROUGH` selects `REGION_RAM_WT_ATTR` (write-through) for that region instead | `Z arch/arm/core/mpu/arm_mpu_regions.c` lines 11-16; `Z include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` lines 135-137 | read from source |
+| `CONFIG_ARM_MPU_SRAM_WRITE_THROUGH` selects `REGION_RAM_WT_ATTR` (write-through) for that region instead | `Z arch/arm/core/mpu/arm_mpu_regions.c` lines 12-16; `Z include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` lines 135-137 | read from source |
 | `REGION_RAM_NOCACHE_ATTR` is Normal, outer and inner non-cacheable, non-shareable, XN, privileged read/write | `Z include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` lines 138-139 and line 60 | read from source |
-| A devicetree node with `zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>` becomes an MPU region with that attribute (under `CONFIG_MEM_ATTR`); an assert rejects combining it with `DT_MEM_CACHEABLE`. DT regions are programmed after the static regions | `Z arch/arm/core/mpu/arm_mpu.c` lines 105-135, 531-545 (the `CONFIG_MEM_ATTR` block of `z_arm_mpu_init`) | read from source |
+| A devicetree node with `zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>` becomes an MPU region with that attribute (under `CONFIG_MEM_ATTR`); an assert rejects combining it with `DT_MEM_CACHEABLE`. DT regions are programmed after the static regions | `Z arch/arm/core/mpu/arm_mpu.c` lines 105-139, 526-539 (the `CONFIG_MEM_ATTR` block of `z_arm_mpu_init`) | read from source |
 | `CONFIG_NOCACHE_MEMORY`: `z_arm_mpu_init` first cleans and invalidates the D-cache (`SCB_CleanInvalidateDCache()` when `CONFIG_ARCH_CACHE` and the cache is enabled) and then programs the MPU; a `_nocache_ram_start/size` partition gets `K_MEM_PARTITION_P_RW_U_NA_NOCACHE` | `Z arch/arm/core/mpu/arm_mpu.c` lines 490-514; `Z arch/arm/core/mpu/arm_core_mpu.c` lines 78-85 | read from source |
 | `CONFIG_ARM_MPU_CM7_UNMAPPED_REGION` (a CM7-only option) programs region 0 as a 4 GB no-access catch-all, so explicit regions override it. Whether the i.MX95 M7 enables it was not checked | `Z arch/arm/core/mpu/Kconfig` lines 54-62 | read from source (option only) |
-| The v7-M region size is rounded up to the next power of two | `Z arch/arm/core/mpu/arm_mpu_v7_internal.h` lines 69-101 | read from source |
+| The v7-M region size is rounded up to the next power of two | `Z arch/arm/core/mpu/arm_mpu_v7_internal.h` lines 84-110 (`size_to_mpu_rasr_size`) | read from source |
 
 **DDR.** The `imx95_evk/mimx9596/m7/ddr` board sets `zephyr,sram` to a 42 MiB
 `memory@80000000` node and deletes `zephyr,flash` (`Z
@@ -106,7 +106,7 @@ and is not cached by the L1 cache (**inferred**; Arm TCM behaviour, not read).
 
 **No.** `Z drivers/display/display_socionext_dpu.c` contains no `sys_cache_*`,
 `arch_dcache_*` or `SCB_*` call (searched `cache`: no match; **read from
-source**). What `dpu_write()` does (lines 65-135):
+source**). What `dpu_write()` does (lines 66-137):
 
 1. If the write covers the full frame at x=y=0, the pitch matches and the
    pointer is 32-byte aligned, it stores the caller's pointer as `active_fb`
@@ -227,7 +227,8 @@ Everything here is **inferred** and untested; none of it has been built or run.
 
 Written 2026-11-30 as a time-boxed retry (fbcache-doc2). It restates sections
 2-4 and 8 as one table with a full URL per row. Rows tagged **read from source**
-were read on 2026-11-29 (see section 1); this retry **did not re-fetch** them.
+were read on 2026-11-29 (see section 1); the line ranges were re-checked on
+2026-11-30 (see section 11).
 Base for every `Z` URL: `https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/`
 (tag `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`).
 
@@ -235,10 +236,10 @@ Base for every `Z` URL: `https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.
 |---|---|---|---|
 | D-cache state | On from early boot; the app need not enable it | `Z`+`soc/nxp/imx/imx9/imx95/m7/soc.c` (lines 167-173) | read from source |
 | Default attribute of DDR | Cacheable write-back, so CPU writes sit in the cache until cleaned | `Z`+`include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` (132-134) and `Z`+`boards/nxp/imx95_evk/imx95_evk_mimx9596_m7_ddr.dts` (11-22) | read from source |
-| Option A: non-cacheable region | `zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>` on the framebuffer node; no cache call needed; region is XN | `Z`+`arch/arm/core/mpu/arm_mpu.c` (105-135, 531-545), `Z`+`include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` (138-139) | read from source; that it links and programs on this SoC is inferred |
-| Option B: explicit clean | `sys_cache_data_flush_range(buf, size)` once per commit, after the last CPU write and before the fetch-address write; check for 0 | `Z`+`include/zephyr/cache.h` (95-110, 195-225) | read from source; the need for it is inferred |
+| Option A: non-cacheable region | `zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>` on the framebuffer node; no cache call needed; region is XN | `Z`+`arch/arm/core/mpu/arm_mpu.c` (105-139, 526-539), `Z`+`include/zephyr/arch/arm/mpu/arm_mpu_v7m.h` (138-139) | read from source; that it links and programs on this SoC is inferred |
+| Option B: explicit clean | `sys_cache_data_flush_range(buf, size)` once per commit, after the last CPU write and before the fetch-address write; check for 0 | `Z`+`include/zephyr/cache.h` (95-109, 191-220) | read from source; the need for it is inferred |
 | Invalidate | Not needed for a CPU-written, DPU-read buffer; `arch_dcache_invd_all()` is `-ENOTSUP` | `Z`+`arch/arm/core/cortex_m/cache.c` (28-76) | read from source |
-| Stock DPU driver | Does no cache maintenance, so never pass it a cacheable buffer without a clean in the caller | `Z`+`drivers/display/display_socionext_dpu.c` (65-135) | read from source; the visible effect is inferred |
+| Stock DPU driver | Does no cache maintenance, so never pass it a cacheable buffer without a clean in the caller | `Z`+`drivers/display/display_socionext_dpu.c` (66-137) | read from source; the visible effect is inferred |
 | MPU table in the SoC dir | None; only the generic region from `zephyr,sram` | `Z`+`arch/arm/core/mpu/arm_mpu_regions.c` | read from source |
 | TCM | Never a scanout buffer; DPU reach not found | `Z`+`dts/arm/nxp/imx/nxp_imx95_m7.dtsi` (134-143) | read from source (nodes); reach inferred |
 | Where the framebuffer goes | The 16 MiB `m7_reserved` carve-out at DDR base `0x80000000`; two ARGB8888 frames take 7.813 MiB; the `m7/ddr` board's 42 MiB window is too large for this DT | [imx95-m7-memory-map.md](imx95-m7-memory-map.md) section 5 (Toradex kernel DT, pins in that doc) | inferred (recommendation); carve-out nodes read from source there |
@@ -259,4 +260,10 @@ Base for every `Z` URL: `https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.
   [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md)).
 - Everything on a board: no build, run, tearing check, flush cost or latch
   timing exists for this topic (**not measured**).
-- This retry did not re-fetch Zephyr; it relied on the 2026-11-29 reading.
+- Line ranges re-checked against v4.5.0 on 2026-11-30 (read from source): each
+  cited file was fetched from `raw.githubusercontent.com` at the tag and the
+  cited lines were compared with the text. Several ranges were corrected (in
+  `cache.h`, `arm_mpu_regions.c`, `arm_mpu.c`, `arm_mpu_v7_internal.h` and
+  `display_socionext_dpu.c`); the rest matched. Only line numbers were
+  checked; the absence claims (no OCRAM node, no `d-cache-line-size` in
+  `nxp_imx95_m7.dtsi`) were not re-searched.
