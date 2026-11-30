@@ -64,11 +64,17 @@ def sanitize(text):
 def parse_log(path, rows):
     """Fill rows[row] = dict(res, name, ts, reasons) from one log."""
     cur_ts = None
-    scen = {}      # name -> reasons seen under its SCENARIO block
+    # A run is (scenario name, n): the n-th SCENARIO block and the n-th
+    # summary line of that name belong together (both appear in run order).
+    # Summary-stream `A1 name trace failure:` lines belong to the latest
+    # summary line of that name.
+    scen = {}      # run -> reasons seen under its SCENARIO block
     block = None
-    traces = {}    # SCENARIO name -> `trace:` lines, verbatim
-    tfails = {}    # row name -> `trace failure:` lines, verbatim, no repeats
-    hostkv = {}    # SCENARIO name -> host_start/end/seconds from result.txt
+    nblocks = {}   # name -> SCENARIO blocks seen so far
+    nsums = {}     # name -> summary lines seen so far
+    traces = {}    # run -> `trace:` lines, verbatim
+    tfails = {}    # run -> `trace failure:` lines, verbatim, no repeats
+    hostkv = {}    # run -> host_start/end/seconds from result.txt
     found = []
     with open(path, errors="replace") as fh:
         for line in fh:
@@ -79,7 +85,9 @@ def parse_log(path, rows):
                 continue
             m = RE_SCENARIO.match(line)
             if m:
-                block = m.group(1)
+                n = nblocks.get(m.group(1), 0)
+                nblocks[m.group(1)] = n + 1
+                block = (m.group(1), n)
                 scen.setdefault(block, [])
                 continue
             m = RE_HOSTKV.match(line)
@@ -88,7 +96,12 @@ def parse_log(path, rows):
                 continue
             m = RE_TFAIL.match(line.strip())
             if m and (m.group("name") or block):
-                lst = tfails.setdefault(m.group("name") or block, [])
+                if m.group("name"):
+                    key = (m.group("name"),
+                           max(nsums.get(m.group("name"), 0) - 1, 0))
+                else:
+                    key = block
+                lst = tfails.setdefault(key, [])
                 text = RE_TFPFX.sub("", line.strip())
                 if text not in lst:
                     lst.append(text)
@@ -103,16 +116,19 @@ def parse_log(path, rows):
             m = RE_SUMMARY.match(line.strip())
             if m:
                 block = None
-                found.append((m.group("row"), {
+                nm = m.group("name")
+                nsums[nm] = nsums.get(nm, 0) + 1
+                found.append((m.group("row"), nsums[nm] - 1, {
                     "res": m.group("res"), "name": m.group("name"),
                     "ts": m.group("ts") or m.group("hs") or cur_ts,
                     "hs": m.group("hs"), "he": m.group("he"),
                     "hsec": m.group("hsec")}))
-    for row, r in found:
-        r["reasons"] = scen.get(r["name"], [])
-        r["traces"] = traces.get(r["name"], [])
-        r["tfails"] = tfails.get(r["name"], [])
-        kv = hostkv.get(r["name"], {})
+    for row, n, r in found:
+        run = (r["name"], n)
+        r["reasons"] = scen.get(run, [])
+        r["traces"] = traces.get(run, [])
+        r["tfails"] = tfails.get(run, [])
+        kv = hostkv.get(run, {})
         r["hs"] = r["hs"] or kv.get("start")
         r["he"] = r["he"] or kv.get("end")
         r["hsec"] = r["hsec"] or kv.get("seconds")
