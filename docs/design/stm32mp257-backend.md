@@ -187,9 +187,11 @@ read over ssh). Each question below is **answered** or **open**.
 
 1. **Pixel colours.** Status: **open**, not run, no picture. Session C was
    to take the pictures, but the KVM capture failed (HTTP 404 from the MCP
-   relay, observed 2026-11-28); the newest rehearsal, 2026-11-28 10:00 UTC,
+   relay, observed 2026-11-28); the newest rehearsal, 2026-11-29 05:58 UTC,
    gave the verdict "capture fails" (see its
-   [section](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-28-1000-utc-fourth)).
+   [section](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-29-0558-utc-fifth)),
+   and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) at 2026-11-30 03:07 host UTC, gave
+   "capture fails" again (HTTP 404, observed 2026-11-30), so no case ran.
    The planned fallback without a picture is the CRC readout
    ([`stm32mp257-ltdc-crc-source.md`](../stm32mp257-ltdc-crc-source.md),
    read from source; not yet run on the board). Wanted: screenshots in both
@@ -204,7 +206,8 @@ read over ssh). Each question below is **answered** or **open**.
 3. **Scaling upper bound and quality.** Status: **answered**. Plane 42
    upscales to the mode size, plane 49 does not scale, nothing downscales,
    the scaler filters, underrun warnings only while a scaled layer is shown
-   (observed 2026-11-27); plane 34 was not probed. See
+   (observed 2026-11-27); plane 34 was not probed (picture case not run in
+   [session D](../stm32mp257-ltdc-session-d-2026-11-30.md): capture fails, observed 2026-11-30). See
    [Q3](../stm32mp257-ltdc-session-2026-11-28.md#q3-scaling-bounds-quality-and-underrun).
 4. **Scaler layers on other MP25 variants or firewall settings** (register
    fact, one board seen). Status: **answered** from source only. No file
@@ -225,9 +228,11 @@ read over ssh). Each question below is **answered** or **open**.
    Missing: the effect in a picture, plane 49 (not tested), and whether a
    failure after a passing TEST_ONLY leaves the display stopped (none seen).
    Not run, no picture: session C took none (attempted 2026-11-28; the
-   newest KVM rehearsal, 2026-11-28 10:00 UTC, verdict "capture fails", see
-   [the rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-28-1000-utc-fourth)),
-   so it stays open. The CRC readout
+   newest KVM rehearsal, 2026-11-29 05:58 UTC, verdict "capture fails", see
+   [the rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-29-0558-utc-fifth)),
+   and [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC) gave "capture fails" again
+   (HTTP 404, observed 2026-11-30), so planes 34, 42 and 49 were not run
+   and it stays open. The CRC readout
    ([`stm32mp257-ltdc-crc-source.md`](../stm32mp257-ltdc-crc-source.md),
    read from source) is the planned fallback that needs no picture; see
    [session C, part 2](../stm32mp257-ltdc-session-c-2026-11-28.md#part-2-q6-transforms-nv12-colours-plane-34-scaling--not-run).
@@ -247,7 +252,8 @@ read over ssh). Each question below is **answered** or **open**.
    [session C, Q8](../stm32mp257-ltdc-session-c-outputs-2026-11-28.md#q8-other-outputs).
 9. **C8 and YUV.** Status: **answered**. NV12 commits on plane 42 at 1:1 and
    is scanned out, refused on plane 49 and when scaled; C8 is offered on all
-   three planes, not tried (observed 2026-11-27; NV12 colours not judged).
+   three planes, not tried (observed 2026-11-27; NV12 colours not judged:
+   not run in [session D](../stm32mp257-ltdc-session-d-2026-11-30.md), capture fails, observed 2026-11-30).
    See
    [Q9](../stm32mp257-ltdc-session-2026-11-28.md#q9-nv12-on-plane-42-and-c8).
 10. **Source gap.** Status: **answered**. The 6.6 plane path matches the 6.18
