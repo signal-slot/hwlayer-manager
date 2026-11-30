@@ -1,10 +1,10 @@
-# STM32MP257F-DK: SoW §10 scenarios and X-03 trace events mapped to evidence, 2026-11-29
+# STM32MP257F-DK: SoW §10 scenarios and X-03 trace events mapped to evidence, 2026-11-29 (refreshed 2026-11-30)
 
-A desk map made on 2026-11-29 from files on main. No board was touched. It answers, per SoW §10 hardware scenario (open-issues X-02) and per trace event (X-03), whether the STM32MP257F-DK has an observed result, and where.
+A desk map made on 2026-11-29, refreshed on 2026-11-30 with the notes and tests merged since (see "Evidence merged since the first map") from files on main. No board was touched. It answers, per SoW §10 hardware scenario (open-issues X-02) and per trace event (X-03), whether the STM32MP257F-DK has an observed result, and where.
 
 **Portability evidence only.** Nothing here counts toward M1, M2 or M3.
 
-Tags: **observed <date>** (a board session, in the file named), **read from source** (a repository file), **inferred** (drawn from other rows), **not measured**. A host-only result is a test on the fake backend of the *modelled* topology (`composition-fake`, `stm32mp257_*`); it is **inferred**, never a hardware result.
+Tags: **host test, not measured** (a test in this repository that runs on the host; never hardware evidence), **observed <date>** (a board session, in the file named), **read from source** (a repository file), **inferred** (drawn from other rows), **not measured**. A host-only result is a test on the fake backend of the *modelled* topology (`composition-fake`, `stm32mp257_*`); it is **inferred**, never a hardware result.
 
 ## Evidence files
 
@@ -48,6 +48,47 @@ The harness `--trace` file was parsed strictly in every run (`trace lines=N fail
 | fixed format and a parser in the test | Yes: `trace-check` is run by the script on each file | exit 0 on all ten runs | observed 2026-11-28 |
 
 X-03 on non-NXP hardware therefore has board evidence for every event type except a non-zero dropped-frame count and the assignment payload. No comparison with NXP counts is made.
+
+## Evidence merged since the first map (2026-11-30 refresh)
+
+Still a desk map: no board, KVM or console was touched for this refresh, and no row below is a new measurement. Every entry names the SoW §10 item it bears on. **None of it counts toward M1, M2 or M3.**
+
+### Read-from-source notes
+
+Tag **read from source** for each; what a note says about the board is only what it quotes from an earlier dated session.
+
+| Note | Bears on §10 | What it adds | Tag |
+| --- | --- | --- | --- |
+| [`stm32mp257-ltdc-rif-source.md`](stm32mp257-ltdc-rif-source.md) | hardware scenarios (layer ownership; mixed criticality) | RIF and secure-layer ownership of LTDC layers, from ST OP-TEE and TF-A. Its own header says some TF-A files returned HTTP 404 and line numbers are approximate | read from source 2026-11-30 |
+| [`stm32mp257-ltdc-debugfs-source.md`](stm32mp257-ltdc-debugfs-source.md) | image/pixel checks; trace and metrics | LTDC debugfs files (CRC, registers, fps); the CRC files may be missing if a layer is RIF-secured | read from source 2026-11-29 |
+| [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md) | image comparison without a picture | Whether the CRC readout can serve as a picture-free pixel check. Sessions A and B used the CRC (observed 2026-11-28); no CRC session for Q1, Q6, NV12 or scaling | read from source 2026-11-28 |
+| [`stm32mp257-ltdc-crc-runbook.md`](stm32mp257-ltdc-crc-runbook.md) | image comparison without a picture | A CRC-based pixel-check procedure | host-written 2026-11-28, not run |
+| [`stm32mp257-dk-dt-display-source.md`](stm32mp257-dk-dt-display-source.md) | startup, modeset | DK device tree display nodes: LTDC, DSI, ADV7535, LVDS | read from source 2026-11-30 |
+| [`stm32mp257-ltdc-scale-check-source.md`](stm32mp257-ltdc-scale-check-source.md) | unit tests for scaling limits | Scale-factor bounds in plane `atomic_check` (plane 34 baseline) | read from source 2026-11-29 |
+| [`stm32mp257-rm0457-ltdc-scaling.md`](stm32mp257-rm0457-ltdc-scaling.md) | unit tests for scaling limits | **Not-read record**: RM0457 was not read, so it supports no scaling claim | not measured; no source read (2026-11-29) |
+| [`stm32mp257-ltdc-async-source.md`](stm32mp257-ltdc-async-source.md) | event order; latch timing | Async plane updates, page flip and nonblocking commit | read from source 2026-11-29 |
+| [`stm32mp257-dsi-host-source.md`](stm32mp257-dsi-host-source.md) | startup, modeset (A5), display recovery (A6) | DSI host enable path, lanes, mode handling and hand-off to the ADV7535 | read from source 2026-11-29 |
+| [`stm32mp257-ltdc-writeback-source.md`](stm32mp257-ltdc-writeback-source.md) | image comparison | Whether a writeback connector or other in-kernel frame readback exists; its header lists parts not searched | read from source 2026-11-29 |
+
+### Host tests (not hardware evidence)
+
+Each is a test on the host, run by `cargo test` or a shell test. It pins a claim in this repository or a modelled topology. Tag for every row: **host test, not measured**. A passing test says nothing about what the board does.
+
+| Test | Bears on §10 | What it pins |
+| --- | --- | --- |
+| `crates/composition-drm/tests/stm32_ltdc_blend_claims.rs` | unit tests (z-order, alpha) | blend and plane-alpha claims of `Stm32Ltdc` |
+| `crates/composition-drm/tests/stm32_ltdc_format_claims.rs` | unit tests (format mismatch) | per-plane format claims of `Stm32Ltdc` |
+| `crates/composition-drm/tests/stm32_ltdc_zpos_claims.rs` | unit tests (z-order) | zpos range and mutability claims |
+| `crates/composition-drm/tests/stm32_ltdc_plane_select.rs` | unit tests (planner conflicts, scaling limits) | plane selection with the `Stm32Ltdc` profile (NV12, plane-34 scaling, alpha) |
+| `crates/composition-fake/tests/stm32mp257_transform_combos.rs` | unit tests | combined transforms on the modelled planes |
+| `crates/composition-ffi/tests/stm32mp257_nv12.rs` | unit tests (format) | an NV12 layer through the C API on the modelled topology |
+| `crates/composition-ffi/tests/stm32mp257_plane_alpha.rs` | unit tests (alpha) | layer opacity through the C API on the modelled topology |
+| `crates/composition-core/tests/stm32mp257_core_alpha.rs` | unit tests | alpha and opaque layers on a modelled three-plane LTDC (core only) |
+| `scripts/picture-hook-stm32.test.sh` | optional image comparison | `picture-hook.sh` on STM32MP257-sized synthetic frames, a stand-in for the KVM capture |
+| `scripts/ltdc-picture-q1.test.sh` | optional image comparison | the session C Q1 picture judges on synthetic frames |
+| `scripts/drm-crc-parse-ltdc.test.sh` | image comparison without a picture | `drm-crc-parse.py` on LTDC-shaped CRC captures |
+
+The picture and CRC tests use synthetic frames and captures. They show the judges work on a stand-in; they do not show the board produces those pictures or CRCs. The listed stand-in does not change the "Pictures for any row (KVM)" row above: capture is still not shown to work, and the Q1, Q6, NV12 and plane-34 scaling rows stay not measured.
 
 ## Gaps and owners
 
