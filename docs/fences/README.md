@@ -63,6 +63,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [sow-mapping.md](sow-mapping.md) | Maps each SoW clause about readiness or fences to the sync-fences section and the code or test that addresses it. | host |
 | [error-catalogue.md](error-catalogue.md) | Every fence-related failure the merged code can produce and how it surfaces to the caller; host reading only. | host |
 | [igt-kms-fence-tests.md](igt-kms-fence-tests.md) | IGT KMS fence tests to mirror in the vkms test; research note, no IGT test was run. | read from source |
+| [out-fence.md](out-fence.md) | What the merged `OUT_FENCE_PTR` code does: when it is requested, the refusal where it is absent, descriptor ownership, and how it relates to latched and released. | host |
 | [core-size-baseline.md](core-size-baseline.md) | `composition-core` code size on thumbv7em before the readiness token landed; host cross-build sizes. | host |
 | [ffi-size-baseline.md](ffi-size-baseline.md) | `composition-ffi-staticlib` size on thumbv7em before readiness reached the C ABI; host build. | host |
 | [core-footprint.md](core-footprint.md) | Memory footprint of the readiness state in `composition-core`, by `size_of` on the host. | host |
