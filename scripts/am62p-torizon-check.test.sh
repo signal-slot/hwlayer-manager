@@ -31,6 +31,8 @@ OS_VERSION_ID 7.2.0
 OS_PRETTY_NAME $2 7.2.0
 OS_VARIANT Docker
 KERNEL 6.6.0-test
+BOOT_ID ${BOOTID:-bbbb-2222}
+PROC_UPTIME 42.50
 UPTIME  10:00:00 up 1 min,  1 user,  load average: 0.10, 0.05, 0.01
 OSTREE * torizon abcdef.0 (host $ipa)
 OSTREE serial number 12345
@@ -88,6 +90,19 @@ check "ssh fails: exit 1" rc_is 1
 check "ssh fails: NOT-UP" has '^TORIZON NOT-UP ssh failed$'
 check "ssh fails: one verdict" one_verdict
 check "ssh fails: destination not printed" absent "$DEST"
+
+BOOTID=bbbb-2222 mkfake torizon "Torizon OS" running
+run --boot-id-before bbbb-2222 "$DEST"
+check "same boot id: exit 1" rc_is 1
+check "same boot id: NOT-UP" has '^TORIZON NOT-UP same boot id'
+check "same boot id: one verdict" one_verdict
+run --boot-id-before aaaa-1111 "$DEST"
+check "different boot id: exit 0" rc_is 0
+check "different boot id: boot id printed" has '^BOOT_ID bbbb-2222$'
+check "different boot id: uptime printed" has '^PROC_UPTIME 42.50$'
+run "$DEST"
+check "no argument: exit 0" rc_is 0
+check "no argument: verdict" has '^TORIZON UP$'
 
 run
 check "no destination: exit 2" rc_is 2

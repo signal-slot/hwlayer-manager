@@ -44,6 +44,8 @@ mk() {
 		fi
 		echo "KERNEL 6.6.0-test"
 		echo "UPTIME 10:00:00 up 1 min, 0 users"
+		echo "BOOT_ID ${BOOTID:-bbbb-2222}"
+		echo "PROC_UPTIME 42.50"
 		echo "OSTREE * torizon abc.0 (pending)"
 		echo "OSTREE serial 12345"
 		[ -n "$3" ] && echo "SYSTEMD $3"
@@ -58,6 +60,7 @@ mk other_chain "Debian GNU/Linux" running running
 mk starting "Torizon OS" starting offline
 mk no_os "" running offline
 mk no_systemd "Torizon OS" "" offline
+grep -v '^BOOT_ID' "$FAKE_DIR/healthy" >"$FAKE_DIR/no_bootid"
 printf 'DATE x\nOS_ID torizon\nSYSTEMD running\n' >"$FAKE_DIR/truncated"
 printf 'garbage %s.%s.%s.%s\n' 192 0 2 7 >"$FAKE_DIR/garbage"
 
@@ -94,6 +97,28 @@ run ssh-exit-1 healthy 1 1 "TORIZON NOT-UP ssh failed"
 run truncated truncated 0 1 "TORIZON NOT-UP incomplete answer"
 run garbage garbage 0 1 "TORIZON NOT-UP incomplete answer"
 run empty nonexistent 0 1 "TORIZON NOT-UP incomplete answer"
+
+# reboot proof: --boot-id-before
+rb() { # NAME BEFORE WANT_EXIT WANT_VERDICT
+	out=$(FAKE_CASE=healthy sh "$check" --boot-id-before "$2" board 2>/dev/null)
+	rc=$?
+	last=$(printf '%s\n' "$out" | tail -n 1)
+	if [ "$rc" = "$3" ] && [ "$last" = "$4" ]; then echo "ok   $1"; else
+		echo "FAIL $1: exit $rc, verdict '$last'"; fail=1; fi
+}
+rb same-boot-id bbbb-2222 1 "TORIZON NOT-UP same boot id, no reboot happened"
+rb different-boot-id aaaa-1111 0 "TORIZON UP"
+run no-boot-id-arg healthy 0 0 "TORIZON UP"
+has boot-id-printed healthy '^BOOT_ID bbbb-2222$' yes
+has proc-uptime-printed healthy '^PROC_UPTIME 42.50$' yes
+out=$(FAKE_CASE=no_bootid sh "$check" --boot-id-before aaaa board 2>/dev/null); rc=$?
+[ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "TORIZON NOT-UP boot id unreadable" ] &&
+	echo "ok   boot-id-unreadable" || { echo "FAIL boot-id-unreadable"; fail=1; }
+out=$(FAKE_CASE=healthy sh "$check" board --boot-id-before 2>/dev/null); rc=$?
+[ "$rc" = 2 ] && echo "ok   missing-option-value" || { echo "FAIL missing-option-value"; fail=1; }
+log=$tmp/log2; : >"$log"
+FAKE_LOG=$log FAKE_CASE=healthy sh "$check" --boot-id-before bbbb-2222 board >/dev/null 2>&1
+if grep -q bbbb-2222 "$log"; then echo "FAIL boot-id-not-sent-to-board"; fail=1; else echo "ok   boot-id-not-sent-to-board"; fi
 
 has serial-removed healthy serial no
 has ip-scrubbed garbage '192\.0\.2' no
