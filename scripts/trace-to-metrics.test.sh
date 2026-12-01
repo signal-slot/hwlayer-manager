@@ -36,7 +36,7 @@ has "$tmp/linux.txt" 'id=M-3.released name="released buffers" unit=events value=
 $T $D/released.log >"$tmp/rel.txt" || bad "released exit"
 has "$tmp/rel.txt" 'id=M-3.released name="released buffers" unit=events value=3' "released counted"
 has "$tmp/rel.txt" 'id=M-3.latched name="latched frames" unit=frames value=2' "released does not change latched"
-sed 's/ev=released/ev=released_x/' $D/released.log >"$tmp/rel2.log"
+sed 's/ev=released/ev=device_lost/' $D/released.log >"$tmp/rel2.log"
 $T "$tmp/rel2.log" 2>/dev/null | grep -qF 'M-3.released name="released buffers" unit=events value=0' && ok "other ev not counted" || bad "other ev not counted"
 
 for f in bad-nodate bad-version; do
@@ -91,6 +91,18 @@ $T $D/bad.trace >"$tmp/b.out" 2>"$tmp/b.err"
 [ $? -eq 2 ] && ok "bad.trace exit 2" || bad "bad.trace exit 2"
 [ ! -s "$tmp/b.out" ] && ok "bad.trace: no stdout" || bad "bad.trace: no stdout"
 has "$tmp/b.err" "trace-to-metrics: line 4: t=abc is not an unsigned integer" "bad.trace message"
+
+# unknown or missing ev=: same message shape as check-trace-log.sh, exit 2
+sed 's/ev=released/ev=bogus/' $D/released.log >"$tmp/unk.log"
+$T "$tmp/unk.log" >"$tmp/unk.out" 2>"$tmp/unk.err"
+[ $? -eq 2 ] && ok "unknown ev exit 2" || bad "unknown ev exit 2"
+[ ! -s "$tmp/unk.out" ] && ok "unknown ev: no stdout" || bad "unknown ev: no stdout"
+has "$tmp/unk.err" 'trace-to-metrics.py: '"$tmp"'/unk.log:' "unknown ev: message prefix"
+has "$tmp/unk.err" 'unknown event "bogus"' "unknown ev: message"
+sed 's/ ev=released//' $D/released.log >"$tmp/noev.log"
+$T "$tmp/noev.log" >/dev/null 2>"$tmp/noev.err"
+[ $? -eq 2 ] && ok "missing ev exit 2" || bad "missing ev exit 2"
+has "$tmp/noev.err" 'unknown event ""' "missing ev: message"
 
 # usage error: no LOG argument
 $T >"$tmp/u.out" 2>"$tmp/u.err"

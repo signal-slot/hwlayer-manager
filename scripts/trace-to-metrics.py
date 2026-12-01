@@ -11,6 +11,10 @@ unknown version, malformed CETRACE line). See trace-to-metrics-README.md.
 import re
 import sys
 
+# Event types of docs/trace-format.md section 3.4, in that order. Keep in step.
+EVENTS = ("hdr", "check", "validate", "commit", "latched", "released",
+          "dropped", "latch_timeout", "device_lost", "caps_changed")
+
 WRAP = 1 << 32
 NS = 10**9
 
@@ -19,7 +23,11 @@ class Bad(Exception):
     pass
 
 
-def parse_line(text, n):
+class UnknownEvent(Bad):
+    pass
+
+
+def parse_line(text, n, path="-"):
     toks = text.split()
     if len(toks) < 3 or not toks[1].startswith("v="):
         raise Bad("line %d: malformed CETRACE line" % n)
@@ -29,8 +37,8 @@ def parse_line(text, n):
     for t in re.findall(r'[a-z][a-z0-9_]*=(?:"[^"\n]*"|\S*)', text):
         k, _, v = t.partition("=")
         f.setdefault(k, v.strip('"'))
-    if "ev" not in f:
-        raise Bad("line %d: no ev=" % n)
+    if f.get("ev", "") not in EVENTS:
+        raise UnknownEvent('%s:%d: unknown event "%s"' % (path, n, f.get("ev", "")))
     for k in ("seq", "t", "at", "tev", "dur", "out", "buf"):
         if k in f and not f[k].isdigit():
             raise Bad("line %d: %s=%s is not an unsigned integer" % (n, k, f[k]))
@@ -64,7 +72,7 @@ def read(path):
                 continue
             if not line.startswith("CETRACE"):
                 continue
-            f = parse_line(line, n)
+            f = parse_line(line, n, path)
             if f["ev"] == "hdr":
                 if hdr:
                     raise Bad("line %d: second hdr line" % n)
@@ -241,7 +249,8 @@ def main(argv):
     try:
         date, hdr, events, variant = read(args[0])
     except Bad as e:
-        sys.stderr.write("trace-to-metrics: %s\n" % e)
+        sys.stderr.write("trace-to-metrics%s: %s\n"
+                         % (".py" if isinstance(e, UnknownEvent) else "", e))
         return 2
     if variant:
         sys.stderr.write("trace-to-metrics: %s: variant run (RUN alpha=%s), "
