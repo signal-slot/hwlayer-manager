@@ -238,9 +238,10 @@ Other facts:
 
 Rows of [`error-catalogue.md`](error-catalogue.md) (table A and B) and
 `crates/composition-drm/src/fence.rs`. `fence.rs` currently documents that
-`OUT_FENCE_PTR` is discovered and reported but never requested
-(module docs, "`OUT_FENCE_PTR` is discovered but never requested"), so every
-out-fence kernel error below has no live path in the merged backend. The
+`OUT_FENCE_PTR` is requested on real commits (not on `TEST_ONLY`) for an
+output whose CRTC lists it (`crates/composition-drm/src/outfence.rs` module
+doc; host tests `tests/fence_out_request.rs`, `tests/fence_test_only.rs`),
+so the out-fence kernel errors below now have a path in the backend. The
 mapping is inferred from the catalogue text and the `fence.rs` docs; the
 catalogue is dated 2026-11-28 and this table is only as current as it is.
 
@@ -251,12 +252,12 @@ catalogue is dated 2026-11-28 and this table is only as current as it is.
 | `IN_FENCE_FD` set to `-1` (accepted, no fence) | no row | The backend omits the property for unfenced planes instead of writing `-1` (inferred); A7 is the nearest, as a fence used once is not carried over |
 | `IN_FENCE_FD` given twice for one plane: `EINVAL` (lines 489-490) | no row | Inferred: the backend writes one value per plane per request |
 | `IN_FENCE_FD` on `TEST_ONLY`: same parse | A4 (duplicate for the check) | A5 also applies to the check, since a `TEST_ONLY` parses the fd |
-| `OUT_FENCE_PTR` unwritable pointer: `EFAULT` (lines 417, 1188) | no row | A2: never requested, so it cannot occur. A caller adding `OUT_FENCE_PTR` must own the pointer; Rust-side safe pointer ownership is outside this file |
-| `OUT_FENCE_PTR` allocation or fd errors: `ENOMEM`, fd allocation (`EMFILE`-like) | no row | Same as above. If requested later: `fence_refusal` would see them in the failure class `Other` and give `Platform(errno)` (inferred from A6 and A11) |
-| `OUT_FENCE_PTR` with `TEST_ONLY`: accepted, `-1` written | A2 | Nothing is requested today; a future probe would validate only the pointer |
+| `OUT_FENCE_PTR` unwritable pointer: `EFAULT` (lines 417, 1188) | no row | The backend passes the address of a boxed `composition_fd::OutFenceSlot` that lives across the ioctl, so a bad pointer from the backend is not expected (`outfence.rs`, "Ownership"). Not determined from the code: how a kernel `EFAULT` would be reported beyond the usual commit-error mapping; no test names it |
+| `OUT_FENCE_PTR` allocation or fd errors: `ENOMEM`, fd allocation (`EMFILE`-like) | no row | Not determined from the code: `outfence.rs` says a refused commit "goes through the backend's usual mapping" and adds no `BackendError` variant. `fence_refusal` (`fence.rs`) only re-tests when in-fences are present and the errno is in the refused class, so these are not named there (inferred); no test names them. After a failed commit the slot is discarded and no descriptor is kept (`tests/fence_out_request.rs`) |
+| `OUT_FENCE_PTR` with `TEST_ONLY`: accepted, `-1` written | A2 | The backend never carries `OUT_FENCE_PTR` on a check (`a_check_never_requests_out_fence_ptr`, `a_test_only_request_never_requests_out_fence_ptr`), so this kernel path is not used by the backend (host) |
 | `TEST_ONLY` with `PAGE_FLIP_EVENT`: `EINVAL` (line 1435) | no row | Not a fence error. It matters for a `check` that sets the event flag: it fails whatever the fences say |
 | `PAGE_FLIP_ASYNC` without driver support: `EINVAL` | no row | Not a fence error. `IN_FENCE_FD` is allowed in an async flip (lines 1087-1089) |
-| Commit failure after `OUT_FENCE_PTR`: pointer reset to `-1` (section 4) | A2 | Not requested today, so no pointer and no fd |
+| Commit failure after `OUT_FENCE_PTR`: pointer reset to `-1` (section 4) | A2 | The backend discards the slot after a failed commit and keeps no fd (`outfence.rs`, "Ownership"; host) |
 | Fence errors or never-signalling fences | A13 | Not in this file |
 | `-EDEADLK` retry | no row | Internal to the ioctl; the caller does not see it |
 
