@@ -4,7 +4,9 @@ Status: design note, written 2026-11-28; Section 0a added 2026-11-29 to
 match the repository tip. No board was accessed for this note or for that
 update. Nothing here is a hardware result. Statements about scripts and apps
 cite `file:line` at the tip and are **read from source** (repository files,
-read 2026-11-29).
+read 2026-11-29). Update 2026-11-30: Section 0 and the tags now record that
+the vring kick path was read in a pinned NXP Linux tree (Section 4); no new
+finding was added and no source was re-fetched.
 
 Purpose: a later board run starts a Zephyr image on the i.MX95 Cortex-M7
 through Linux remoteproc (`imx_rproc`) on the Verdin iMX95 (Reference
@@ -21,8 +23,11 @@ Tags used for every finding:
   ([`imx95-zephyr/observed-2026-11-27.txt`](imx95-zephyr/observed-2026-11-27.txt),
   taken 2026-11-27); not re-observed here.
 - **inferred**: derived from the above or from general remoteproc/OpenAMP
-  behaviour that I did **not** read in the 6.6.157-7.8.0 tree. Inferred items
-  must be confirmed on the board before they are relied on.
+  behaviour that I did **not** read. Linux statements about the mailbox
+  (`tx`/`rx`/`rxdb`) and vring kick path are **read from source** in the
+  pinned NXP tree of Section 4 (see Section 0); every other Linux-side
+  statement, and the Toradex 6.6.157-7.8.0 tree itself, stays inferred.
+  Inferred items must be confirmed on the board before they are relied on.
 
 ## 0a. What exists in the repository (read from source, 2026-11-29)
 
@@ -82,15 +87,24 @@ Tags used for every finding:
 | Repository snapshot `docs/imx95-zephyr/observed-2026-11-27.txt` | this repository, commit `4e7b888` | device-tree and remoteproc state of the Verdin iMX95 |
 | Repository `scripts/imx95-m7-rproc.sh` | this repository, commit `4e7b888` (re-read at the tip, Section 0a) | load, stop and restore procedure |
 
+Linux source read (2026-11-30 update; details and cited lines in Section 4
+and [imx95-m7-mu.md](imx95-m7-mu.md) section 3.3): NXP `linux-imx` tag
+`lf-6.6.52-2.2.2`, commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`,
+`drivers/remoteproc/imx_rproc.c` (and the mailbox driver cited there), for the
+vring kick path only, with Zephyr `v4.5.0` (commit
+`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`) for the M7 side. These statements
+are **read from source** at that pin, not for the Toradex tree.
+
 Not read (no network access from the writing node, 2026-11-28): the Toradex /
-NXP Linux 6.6.157-7.8.0 tree (`drivers/remoteproc/imx_rproc.c`,
-`remoteproc_core.c`, `drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`, the
-defconfig) and the Zephyr commit's presence on the upstream remote. Every
-Linux-side statement below is therefore **inferred** and carries the
-standard-kernel behaviour I expect; a follow-up must pin the kernel tree
-(URL plus commit or tag) and re-tag them. The Zephyr commit is known only
-from the local checkout; whether it is an ancestor of upstream `main` was not
-verified.
+NXP Linux 6.6.157-7.8.0 tree (`imx_rproc.c`, `remoteproc_core.c`,
+`drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`, the defconfig) and the Zephyr
+commit's presence on the upstream remote. Every Linux-side statement below
+that Section 4 does not mark **read from source** is therefore **inferred**
+and carries the standard-kernel behaviour I expect; a follow-up must pin the
+kernel tree (URL plus commit or tag) and re-tag them. That the 6.6.157-7.8.0
+tree behaves like the pinned 6.6.52 tree is also inferred. The Zephyr commit
+in the table is known only from the local checkout; whether it is an ancestor
+of upstream `main` was not verified.
 
 ## 1. Why consider rpmsg / trace instead of the UART
 
@@ -214,10 +228,11 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   when `COPY_RSC_TABLE` is on) guards it (read from source).
 - Open point: `CONFIG_OPENAMP_RSC_TABLE_IPM_RX_ID`/`TX_ID` default to 0/1,
   which are also the vring ids Linux kicks (`vqid << 16` data on `tx`, read
-  from source at the NXP tag above); the DT mailbox indices (below) agree
-  with `<&mu7 1>` on both Zephyr entries (see
+  from source at the NXP tag `lf-6.6.52-2.2.2`, commit
+  `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`, Section 4); the DT mailbox
+  indices (below) agree with `<&mu7 1>` on both Zephyr entries (see
   [imx95-m7-mu.md](imx95-m7-mu.md)). That the Toradex 6.6.157
-  `imx_rproc.c` does the same is inferred, not verifiable without it.
+  `imx_rproc.c` does the same is inferred, not read.
 
 ## 4. Linux side
 
@@ -261,8 +276,8 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   MU instance with indices 1, 1 and 1 and types 0, 1 and 3. This matches
   the sample overlay's `<&mu7 1>` for both directions (read from source),
   and a vring kick from the M7 arrives as a 4-byte data message on the
-  `rx` channel (index 1), not on `rxdb` (**read from source** and
-  **inferred**; see [imx95-m7-mu.md](imx95-m7-mu.md) section 3.3 for the
+  `rx` channel (index 1), not on `rxdb` (**read from source** at the NXP
+  tag and commit cited below; see [imx95-m7-mu.md](imx95-m7-mu.md) section 3.3 for the
   cited lines). `imx_rproc.c` at the NXP `linux-imx` tag `lf-6.6.52-2.2.2`
   (commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`) requests only `tx`
   and `rx` and kicks Linux-to-M7 with `vqid << 16` as data on `tx`; Zephyr
