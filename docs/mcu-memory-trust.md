@@ -26,7 +26,7 @@ SoW §7's safety paragraph separates the priority the engine is asked to give a 
 
 ## A. AM62P, MCU R5F two-plane path
 
-The path: an A53 produces the application frame (RGB565); the R5F owns the safety plane (ARGB8888) and the GO/commit; the DSS overlays safety above application (read from source: SoW.md, §5.2; docs/twoplane-backend.md, intro). The engine side is `backends/twoplane`, which runs on the R5F against a driver table (read from source: docs/twoplane-backend.md, "The driver: `struct ce_twoplane_hw`").
+The path: an A53 produces the application frame (RGB565); the R5F owns the safety plane (ARGB8888) and the GO/commit; the DSS overlays safety above application (read from source: SoW.md, §5.2 for the RGB565 application frame beneath the R5F-owned ARGB8888 safety plane using DSS hardware overlay, and for single ownership of GO/commit as an invariant; that the R5F is the GO/commit owner is inferred from that and from docs/twoplane-backend.md, intro). The engine side is `backends/twoplane`, which runs on the R5F against a driver table (read from source: docs/twoplane-backend.md, "The driver: `struct ce_twoplane_hw`").
 
 ### A.1 Memory protection
 
@@ -83,7 +83,7 @@ The path: an A53 produces the application frame (RGB565); the R5F owns the safet
 - The backend validates a buffer through `lookup` and the driver's `app_format_ok` and `set_app_buffer`. A nonzero return refuses the buffer and writes nothing (read from source: docs/twoplane-backend.md, "The driver").
 - The engine can check format, size and id of a registered buffer against its table. It cannot check that the producer left the contents alone, that the address is outside the safety region, or that the memory behind the address is the memory the producer says (inferred).
 - The engine cannot check which core wrote a buffer last, or whether the producer cleaned its cache (inferred).
-- The SoW lists resilience when the rich-UI producer stops as an invariant of the existing demo; it is a description of one configuration, not a general guarantee (read from source: SoW.md, §5.2 and §7 safety paragraph).
+- The SoW lists resilience when the rich-UI producer stops as an operational invariant of the existing AM62P path to preserve (read from source: SoW.md, §5.2). Its §7 safety paragraph calls an R5F safety plane surviving an A53 application crash evidence of a particular configuration, not a general safety guarantee (read from source: SoW.md, §7 safety paragraph). Applying that limit to the producer-stops invariant is inferred, since SoW.md does not say it in those words (inferred).
 - When Linux and the R5F both write one video port's registers, they share its GO bit, and one core's commit can latch the other's half-written registers (inferred; docs/twoplane-backend.md, "Latch semantics and evidence" and docs/am62p-dss-sharing-source.md, "(d)" state it, and the sharing study tags it inferred).
 - The safe configurations in the sources are TI's partitioned shared mode, or Linux fully detached from the DSS during the R5F run (inferred; docs/am62p-dss-sharing-source.md, "(d)", last line, tags it inferred).
 - A producer crash is a different failure from a producer that writes bad data. The crash case is covered by the demo's behaviour; the bad-data case has no stated defence in the files read (inferred).
@@ -164,7 +164,7 @@ The path: a Zephyr app on the M7 scans out through the DPU. Linux on the A55 hol
 
 | Item | Requested by the engine | Enforced by | Tag |
 |---|---|---|---|
-| Layer priority or protected layer | a policy request in the core | nothing in the engine itself | (read from source: SoW.md, §2 and §7 safety paragraph) |
+| Layer priority or protected layer | a policy request in the core | nothing in the engine itself | (inferred; SoW.md §2 describes the safety-layer priority as a policy mechanism and the §7 safety paragraph separates requested priority from enforced ownership/protection, but neither says the engine enforces nothing) |
 | AM62P DSS register ownership | R5F owns the safety plane and GO | TI's shared mode, with a firewall, in the TI example; for the demo not stated | (read from source: docs/am62p-dss-sharing-source.md, "(b)"; docs/wp4-difference-matrix.md, "Matrix") |
 | AM62P framebuffer memory | `lookup` table of ids | a reserved, firewalled region in the TI example; for the demo not stated | (read from source: docs/am62p-dss-sharing-source.md, "(b)") |
 | i.MX95 M7 memory | a buffer id and a registered region | the M7 MPU for the M7's own accesses; the System Manager config for the system; the Linux `no-map` carveout for Linux | (inferred; docs/imx95-m7-fb-memory.md, section 7 and docs/imx95-m7-memory-map.md, section 2 give the parts, section 7 among its inferred consequences) |
