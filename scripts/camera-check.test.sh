@@ -28,6 +28,8 @@ gen "$root/btop.ppm" b-top
 gen "$root/atop.ppm" a-top
 gen "$root/moved.ppm" b-moved
 gen "$root/btop.png" b-top
+gen "$root/black.ppm" black
+gen "$root/allred.ppm" all-red
 z=$fx/zorder-b-top.json
 
 if python3 -I "$tool" --self-test >"$root/st" 2>&1 && tail -1 "$root/st" | grep -qx PASS; then
@@ -46,6 +48,11 @@ else
     bad "fail verdict names overlap"
 fi
 expect "--panel full override" 0 "$root/btop.ppm" "$z" --panel full
+expect "fail: black picture" 1 "$root/black.ppm" "$z"
+grep -q 'VERDICT: FAIL' "$root/out" && ok "black verdict line" || bad "black verdict line"
+# panel full: one plane colour (A's red) covers the whole screen, B's blue is absent
+expect "fail: panel full, one colour covers the screen" 1 "$root/allred.ppm" "$z"
+grep -q 'VERDICT: FAIL' "$root/out" && ok "panel-full verdict line" || bad "panel-full verdict line"
 expect "wrong --rotation fails" 1 "$root/btop.ppm" "$z" --rotation 180
 expect "--json pass" 0 "$root/btop.ppm" "$z" --json
 grep -q '"pass": true' "$root/out" && ok "json pass true" || bad "json pass true"
