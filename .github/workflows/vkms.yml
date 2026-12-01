@@ -27,11 +27,11 @@ env:
 jobs:
   vkms:
     name: vkms
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Check out
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       # The script builds vm-init, the composition-drm `vkms` and `vkms_fence`
       # test binaries and the `twoplane` example for this target. The crates
@@ -52,25 +52,33 @@ jobs:
 
       # GitHub's documented rule for /dev/kvm on hosted runners. It changes
       # only the runner. Without KVM the script falls back to TCG (slower).
-      - name: Enable KVM
+      - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm || echo "no /dev/kvm: the VM runs under TCG"
+          if test -w /dev/kvm; then echo "KVM usable"; else echo "no writable /dev/kvm: the VM runs under TCG"; fi
 
       # The wrapper downloads the pinned Ubuntu kernel and module .debs, checks
       # their sha256 sums and downloads into this directory. Keyed on the
       # wrapper, which holds the pins.
       - name: Cache kernel packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/vkms-kernel
           key: vkms-kernel-${{ hashFiles('scripts/ci-vkms-kernel.sh') }}
 
-      # Prints exactly two lines: VKMS_KERNEL=... and VKMS_MODULES=...
+      # Prints exactly two lines: VKMS_KERNEL=... and VKMS_MODULES=...; they go to
+      # $GITHUB_ENV so the next step sees VKMS_KERNEL and VKMS_MODULES exported.
       - name: Prepare the pinned kernel and modules
-        run: scripts/ci-vkms-kernel.sh "$RUNNER_TEMP/vkms-kernel" >> "$GITHUB_ENV"
+        run: |
+          scripts/ci-vkms-kernel.sh "$RUNNER_TEMP/vkms-kernel" > "$RUNNER_TEMP/vkms-env"
+          cat "$RUNNER_TEMP/vkms-env"
+          # Exactly two lines, one per variable, before they reach $GITHUB_ENV.
+          test "$(wc -l < "$RUNNER_TEMP/vkms-env")" -eq 2
+          grep -q '^VKMS_KERNEL=.' "$RUNNER_TEMP/vkms-env"
+          grep -q '^VKMS_MODULES=.' "$RUNNER_TEMP/vkms-env"
+          cat "$RUNNER_TEMP/vkms-env" >> "$GITHUB_ENV"
 
       # Needs `VERDICT twoplane: PASS` and `VM_TEST_RESULT=0`.
       - name: Run vkms-vm-test.sh in QEMU
@@ -78,7 +86,7 @@ jobs:
 
       - name: Upload the VM console log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vkms-console-log
           path: target/vkms-vm/console.log
