@@ -45,6 +45,21 @@
 #   --modeset-compare changed|drawing
 #                   row A5 only: the hook gets PICTURE_MODESET_COMPARE with
 #                   this value (see picture-hook-README.md); no other row
+#   --provoke       opt in, off by default: after the rows, one more run per
+#                   selected row A4 and A6, each with --trace and
+#                   `--provoke` (the harness's trace-event triggers):
+#                     A4 selected: `--source kernel-lease revoke --provoke
+#                       pending-loss`, must write a `dropped` line with
+#                       reason device_lost (trace-check dropped_device_lost)
+#                     A6 selected: `--source master recovery --provoke
+#                       latch-timeout`, must write a `latch_timeout` line
+#                   Each run exits 0 with VERDICT PASS and a trace that
+#                   trace-check parses, or it FAILs. It prints
+#                   `PROVOKE name RESULT host_start=.. host_end=..
+#                   host_seconds=..` and `VERDICT provoke-name PASS|FAIL
+#                   reason`, writes OUT/PROVOKE-name/result.txt and
+#                   .log/.trace/.trace-check, and a FAIL makes the exit
+#                   status 1. Without the flag nothing changes.
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --hook CMD      command called as `CMD ROW PHASE [LABEL]` around each
@@ -141,6 +156,7 @@ common=
 seconds_given=
 pause=
 loss=
+provoke=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -156,6 +172,7 @@ while [ $# -gt 0 ]; do
 	--loss) shift; loss=${1:-} ;;
 	--modeset-compare) shift; modeset_compare=${1:-} ;;
 	--trace) trace=1 ;;
+	--provoke) provoke=1 ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
@@ -630,4 +647,66 @@ for r in A1 A2 A3 A4 A5 A6; do
 	*) [ "$overall" -eq 1 ] || { case $sel in *",$r,"*) overall=3 ;; esac; } ;;
 	esac
 done
+
+# provoked_run NAME SCENARIO WANT_TYPE ARGS...: one extra run with --trace and
+# --provoke; it must exit 0 with VERDICT PASS and the trace must hold WANT_TYPE
+# (a trace-check count). Never touches ev/bad of the rows.
+provoked_run() {
+	pn=$1 ps=$2 pw=$3
+	shift 3
+	pd=$out/PROVOKE-$pn
+	mkdir -p "$pd"
+	pl=$pd/$ps.log ptf=$pd/$ps.trace
+	pbad=
+	host_now; ps_iso=$h_iso; ps_epoch=$h_epoch
+	# shellcheck disable=SC2086
+	"$harness" $common "$@" --trace "$ptf" "$ps" > "$pl" 2>&1
+	prc=$?
+	[ "$prc" -eq 0 ] || pbad="$pbad exit status $prc;"
+	pv=$(grep "^VERDICT $ps " "$pl" | tail -n 1)
+	case $pv in
+	"VERDICT $ps PASS"*) ;;
+	'') pbad="$pbad no VERDICT line;" ;;
+	*) pbad="$pbad $pv;" ;;
+	esac
+	pn_got=
+	if [ ! -s "$ptf" ]; then pbad="$pbad no trace file written;"; else
+		"$harness" trace-check "$ptf" > "$pd/$ps.trace-check" 2> "$pd/$ps.trace-check.err"
+		ptc=$?
+		if [ "$ptc" -ne 0 ]; then
+			pbad="$pbad trace-check exit $ptc: $(sed -n 1p "$pd/$ps.trace-check.err");"
+		else
+			pn_got=$(awk -v n="$pw" '$1 == "TRACE" && $2 == n { print $3 }' "$pd/$ps.trace-check")
+			case $pn_got in ''|0) pbad="$pbad no $pw line in the trace (${pn_got:-no count});" ;; esac
+		fi
+	fi
+	host_now
+	pe_secs=$((h_epoch - ps_epoch))
+	[ "$pe_secs" -ge 0 ] || pe_secs=0
+	if [ -n "$pbad" ]; then pst=FAIL; overall=1; else pst=PASS; fi
+	{ echo "SCENARIO provoke-$pn $pst"
+	  echo "host_start=$ps_iso"; echo "host_end=$h_iso"
+	  echo "host_seconds=$pe_secs"
+	  echo "trace: $pw=${pn_got:-?}"
+	  [ -z "$pbad" ] || echo "failed:$pbad"; } > "$pd/result.txt"
+	echo "PROVOKE $pn $pst host_start=$ps_iso host_end=$h_iso host_seconds=$pe_secs"
+	if [ -z "$pbad" ]; then echo "VERDICT provoke-$pn PASS $pw=$pn_got"
+	else echo "VERDICT provoke-$pn FAIL$pbad"; fi
+}
+
+if [ -n "$provoke" ]; then
+	case $sel in
+	*,A4,*)
+		# shellcheck disable=SC2086
+		provoked_run pending-loss revoke dropped_device_lost \
+			--source kernel-lease --frames 60 --buffers 3 --seconds "$seconds" \
+			--provoke pending-loss ;;
+	esac
+	case $sel in
+	*,A6,*)
+		provoked_run latch-timeout recovery latch_timeout \
+			--source master --seconds "$seconds" ${loss:+--loss "$loss"} \
+			--provoke latch-timeout ;;
+	esac
+fi
 exit "$overall"

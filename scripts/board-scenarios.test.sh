@@ -38,16 +38,19 @@ if [ "$1" = trace-check ]; then
 	awk '/^CETRACE/ { l++ }
 		/ ev=commit / && / result=ok/ { c++ }
 		/ ev=latched / { la++ } / ev=released / { r++ } / ev=dropped / { d++ }
-		/ ev=device_lost/ { dl++ }
+		/ ev=device_lost/ { dl++ } / ev=latch_timeout/ { lt++ }
+		/ ev=dropped / && / reason=device_lost/ { ddl++ }
 		END { print "TRACE lines " l + 0; print "TRACE commit_ok " c + 0
 			print "TRACE latched " la + 0; print "TRACE released " r + 0
-			print "TRACE dropped " d + 0; print "TRACE device_lost " dl + 0 }' "$2"
+			print "TRACE dropped " d + 0; print "TRACE device_lost " dl + 0
+			print "TRACE dropped_device_lost " ddl + 0; print "TRACE latch_timeout " lt + 0 }' "$2"
 	exit 0
 fi
 for a; do scen=$a; done
-src=master; secs=5; tf=
+src=master; secs=5; tf=; prov=
 prev=
 for a; do
+	[ "$prev" = --provoke ] && prov=$a
 	[ "$prev" = --source ] && src=$a
 	[ "$prev" = --seconds ] && secs=$a
 	[ "$prev" = --trace ] && tf=$a
@@ -212,6 +215,8 @@ recovery)
 esac
 exit 0
 }
+# Every run is logged with its arguments for the --provoke cases.
+[ -z "$MOCK_ARGLOG" ] || echo "$*" >> "$MOCK_ARGLOG"
 if [ -z "$tf" ] || [ "$secs" = 600 ]; then body "$@"; exit $?; fi
 # A --trace run: print what the scenario prints, then write the trace the
 # real engine would have produced for those records.
@@ -222,7 +227,7 @@ tm=${MOCK_TRACE:-ok}
 if [ "$tm" != nofile ]; then
 	{
 		echo "$hdrline"
-		awk '
+		awk -v prov="$prov" '
 		function ev(s) { n++; print "CETRACE v=1 ev=" s }
 		function kv(s, k,   i, v) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) v = substr($i, length(k) + 2); return v }
 		$1 == "commit" { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=" kv($0, "submission"))
@@ -233,6 +238,8 @@ if [ "$tm" != nofile ]; then
 			for (i = 0; i < rel; i++) ev("released seq=" n " t=1 at=0 buf=1 sub=1") }
 		$1 == "before_revoke" { f = kv($0, "frames") + 0
 			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
+		$1 == "before_revoke" && prov == "pending-loss" && ENVIRON["MOCK_PROV"] != "none" { ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=device_lost") }
+		$1 == "before_loss" && prov == "latch-timeout" && ENVIRON["MOCK_PROV"] != "none" { ev("latch_timeout seq=" n " t=1 at=0 out=0 sub=1") }
 		$1 == "revoke_result" && kv($0, "device_lost_events") == 1 { ev("device_lost seq=" n " t=1 at=0") }
 		' "$tf.mock"
 		case $tm in
@@ -645,6 +652,48 @@ print(int((f(sys.argv[2])-f(sys.argv[1])).total_seconds()))' "$hs" "$he" 2>/dev/
 done
 grep -q '^A5 modeset BLOCKED ' "$T/stdout" && ok || bad "host-time case: A5 not BLOCKED"
 grep -q '^A1 startup FAIL ' "$T/stdout" && ok || bad "host-time case: A1 not FAIL"
+
+# ---- --provoke: opt-in extra runs
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A1,A4,A6 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || bad "no flag: rc=$rc"
+grep -q 'PROVOKE\|provoke' "$T/stdout" "$T/args.log" && bad "no flag: provoked output or arguments" || ok
+[ ! -e "$T/out/PROVOKE-pending-loss" ] && ok || bad "no flag: extra run dir"
+grep -c . "$T/args.log" | grep -q '^4$' && ok || bad "no flag: harness runs are not exactly A1 (2), A4 and A6"
+cp "$T/stdout" "$T/stdout.noflag"
+
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || bad "provoke: rc=$rc"
+grep -q -- '--source kernel-lease .*--provoke pending-loss --trace .* revoke$' "$T/args.log" && ok || bad "provoke: revoke arguments"
+grep -q -- '--source master .*--provoke latch-timeout --trace .* recovery$' "$T/args.log" && ok || bad "provoke: recovery arguments"
+grep -c -- '--provoke' "$T/args.log" | grep -q '^2$' && ok || bad "provoke: exactly two provoked runs"
+grep -q '^PROVOKE pending-loss PASS host_start=.* host_end=.* host_seconds=[0-9]*$' "$T/stdout" && ok || bad "provoke: revoke summary"
+grep -q '^PROVOKE latch-timeout PASS host_start=' "$T/stdout" && ok || bad "provoke: recovery summary"
+grep -q '^VERDICT provoke-pending-loss PASS dropped_device_lost=1$' "$T/stdout" && ok || bad "provoke: revoke verdict line"
+grep -q '^VERDICT provoke-latch-timeout PASS latch_timeout=1$' "$T/stdout" && ok || bad "provoke: recovery verdict line"
+has PROVOKE-pending-loss "SCENARIO provoke-pending-loss PASS"
+# the normal part of the output is the same as without the flag
+rm -rf "$T/out"
+sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 "$T/harness" > "$T/stdout.plain" 2>&1
+grep -v '^PROVOKE \|^VERDICT provoke-' "$T/stdout" | sed 's/host_.*//' > "$T/a"
+sed 's/host_.*//' "$T/stdout.plain" > "$T/b"
+cmp -s "$T/a" "$T/b" && ok || bad "provoke: normal rows output differs"
+
+# a missing expected event fails the extra run and the script
+rm -rf "$T/out"
+MOCK_PROV=none sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 1 ] && ok || bad "provoke missing event: rc=$rc"
+grep -q '^PROVOKE pending-loss FAIL ' "$T/stdout" && grep -q '^PROVOKE latch-timeout FAIL ' "$T/stdout" && ok || bad "provoke missing event: not FAIL"
+grep -q '^VERDICT provoke-pending-loss FAIL .*no dropped_device_lost line' "$T/stdout" && ok || bad "provoke missing event: verdict reason"
+grep -q '^A4 lease-loss PASS ' "$T/stdout" && ok || bad "provoke missing event: normal row changed"
+# only the rows selected get their extra run
+rm -rf "$T/out"
+sh "$script" --out "$T/out" --rows A4 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
+grep -q '^PROVOKE pending-loss ' "$T/stdout" && ! grep -q '^PROVOKE latch-timeout ' "$T/stdout" && ok || bad "provoke: A4 only"
 
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"
