@@ -114,7 +114,7 @@ Each row names the check that would fail if the code grew into the excluded item
 Two structural facts explain most rows:
 
 - The backend contract (`DisplayBackend`, `BackendError`) lives in `crates/composition-core/src/backend.rs`, not in a separate crate.
-- There is no `composition-imx95` or `composition-am62p` crate. The MCU-side backend is `backends/twoplane`, and the Zephyr applications are under `tests/board/` and `tests/zephyr/`, not under top-level `examples/`.
+- There is no `composition-imx95` or `composition-am62p` crate. The MCU-side backend is `backends/twoplane`, and the Zephyr applications are under `tests/board/` and `tests/zephyr/`, not under top-level `examples/`. A third top-level directory, `tests/qemu` (`am62p_r5f_scenes`), is also not proposed.
 
 ### Crates
 
@@ -141,7 +141,7 @@ Two structural facts explain most rows:
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | read from source | Per-crate layout. Top-level `tests/` holds only `tests/board` and `tests/zephyr`. |
+| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | read from source | Per-crate layout. Top-level `tests/` holds only `tests/board`, `tests/qemu` and `tests/zephyr`. |
 | `tests/planner/` | `crates/composition-core/tests/` (`planner_props.rs`, `caps_props.rs`, `fixed_props.rs`, `advise*.rs`, `linux_candidates.rs`, `mcu_candidates.rs`), `crates/composition-fake/tests/planner.rs` | partial | read from source | Per-crate layout. |
 | `tests/presentation/` | `crates/composition-core/tests/presentation_model.rs`, `crates/composition-fake/tests/` (`lifecycle.rs`, `event_order.rs`, `readiness*.rs`, `pending_busy.rs`), `crates/composition-ffi-staticlib/tests/` (`event_order.rs`, `not_ready.rs`) | partial | read from source | Per-crate layout. |
 
@@ -151,9 +151,9 @@ Two structural facts explain most rows:
 | --- | --- | --- | --- | --- |
 | `docs/architecture.md` | `docs/architecture.md` | met on host | read from source | Exists. |
 | `docs/platform-capabilities.md` | `docs/platform-capabilities.md`, plus per-SoC `*-source.md`, `am62p-imx95-matrix.md` | met on host | read from source | Exists and defines the observed / source / inferred tags. The AM62P section is merged in the same file. |
-| `docs/buffer-lifecycle.md` | none by that name. Nearest: `docs/buffer-validation.md`, `docs/sync-fences.md`, `docs/fences/` (`ffi-abi-design.md`, `test-matrix.md`) | partial | read from source | Lifecycle topics are spread over these files; no single doc. |
-| `docs/agl-integration.md` | none by that name. Nearest: `docs/drm-lease-source.md`, `docs/dlm-client-api-source.md`, `docs/weston-drm-lease-source-read.md`, `docs/weston-imx-lease.md`, `docs/wp5-lease-route-sequence.md`, `docs/wp5-coexistence-survey.md`, `docs/agl-weston-version-source.md` | partial | read from source | AGL material exists as source readings and WP5 notes; no integration guide. |
-| `docs/validation.md` | none by that name. Nearest: `docs/testing.md`, `docs/ci.md`, `docs/board-tests.md`, `docs/buffer-validation.md`, `docs/sow-traceability.md` | partial | read from source | Test and CI content exists; the SoW-named doc does not. |
+| `docs/buffer-lifecycle.md` | `docs/buffer-lifecycle.md` (written 2026-11-29; assembles states and events as the code implements them, with links to `docs/buffer-validation.md`, `docs/sync-fences.md`, `docs/fences/`) | met on host | read from source | Exists. It is source reading and claims no hardware result. |
+| `docs/agl-integration.md` | `docs/agl-integration.md` (written 2026-11-29; a DRM lease next to Weston, SoW §4.1/§4.2, WP2, WP5), linking `docs/drm-lease-source.md`, `docs/dlm-client-api-source.md`, `docs/weston-drm-lease-source-read.md`, `docs/weston-imx-lease.md`, `docs/wp5-lease-route-sequence.md`, `docs/wp5-coexistence-survey.md`, `docs/agl-weston-version-source.md` | met on host | read from source | Exists. It claims no new hardware result and no AGL upstream acceptance (S2-OUT-6). |
+| `docs/validation.md` | `docs/validation.md` (written 2026-11-29; how to check each SoW §10 bullet), next to `docs/testing.md`, `docs/ci.md`, `docs/board-tests.md`, `docs/buffer-validation.md`, `docs/sow-traceability.md` | met on host | read from source | Exists. It is a how-to, not a coverage audit. |
 
 ### Real crates and directories that §12 does not propose
 
@@ -162,15 +162,16 @@ Two structural facts explain most rows:
 | `crates/composition-fake` | fake backend and simulator used by most host tests | Counterpart of `examples/host-simulator`. |
 | `crates/composition-trace` | trace format, parser and sink (`docs/trace-format.md`) | Keeps trace parsing out of the core. |
 | `crates/composition-ffi-staticlib` | static-library wrapper of the C ABI | Split from `composition-ffi`. |
+| `crates/composition-fd` | owned-fd helper crate (`src/`; crate root has `#![allow(unsafe_code)]`) used by `composition-drm` for fence fds | Not in §12. See the notes below on the unsafe policy. |
 | `backends/twoplane` | two-plane backend in C with Rust glue (`src/imx95.rs`) and `tests/` | See `docs/twoplane-backend.md`. |
 | `tools/drm-harness`, `tools/vm-init`, `tools/liftoff-crosscheck` | DRM run harness, VM init for vkms, libliftoff cross-check | `liftoff-crosscheck` is outside the workspace (own `Cargo.toml` and lock file). |
 | `scripts/` | board, check and measurement scripts with `*.test.sh` | CI gates: `check-all.sh`, `check-core-no-deps.sh`, `core-size.sh`. |
-| `tests/board`, `tests/zephyr` | Zephyr applications for boards and QEMU | See the examples and tests rows. |
+| `tests/board`, `tests/qemu`, `tests/zephyr` | Zephyr applications for boards and QEMU | See the examples and tests rows. |
 | `examples/c` | C example for the advise API | Only content of top-level `examples/`. |
 | `docs/` subdirs `design`, `fences`, `imx95-zephyr`, `m1-imx95`, `observed`, `sow-linux-quality-audit`, `sow-risks` | design notes, source readings, dated observations | `docs/` also holds many per-SoC and WP files. |
 | `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `LICENSE`, `SoW.md` | project files | None is proposed in §12. |
 
-The workspace `Cargo.toml` lists nine members: core, trace, fake, drm, ffi, ffi-staticlib, `backends/twoplane`, `tools/vm-init` and `tools/drm-harness`.
+The workspace `Cargo.toml` lists ten members: core, trace, fake, drm, ffi, ffi-staticlib, fd, `backends/twoplane`, `tools/vm-init` and `tools/drm-harness`.
 
 ## Proposed edits
 
@@ -203,7 +204,7 @@ For `docs/architecture.md`:
 - State that reconfiguration is announced by the backend (`CapabilitiesChanged`) and that the caller has no call for it (S33-7).
 - Name `crates/composition-fd` together with `composition-ffi` as the crates without `#![forbid(unsafe_code)]` (see the note below).
 
-Notes found while filling §2/§3 (for the planner; §12 was left unchanged as the item asked):
+Notes found while filling §2/§3 (for the planner; §12 was re-checked against the tree and corrected during verification):
 
 - `crates/composition-fd` is a workspace member that the §12 tables do not list. It holds `#![allow(unsafe_code)]`, and `sow_scope_guard.rs::every_member_crate_root_forbids_unsafe_except_ffi` exempts it together with `composition-ffi`. So composition-ffi is no longer the only crate root without `#![forbid(unsafe_code)]`, despite the test's name.
-- `docs/buffer-lifecycle.md`, `docs/agl-integration.md` and `docs/validation.md` now exist in the tree, so the §12 Docs rows that say "none by that name" and the §12 candidates above are out of date.
+- `docs/buffer-lifecycle.md`, `docs/agl-integration.md` and `docs/validation.md` exist in the tree. The §12 Docs rows above were corrected on verification (they said "none by that name"); `docs/sow-traceability.md` rows for §12 should use the corrected status.
