@@ -1,9 +1,15 @@
 #!/bin/sh
 # Read-only check over ssh that a Verdin AM62P is running Torizon.
 #
-# usage: am62p-torizon-check.sh [DEST]
+# usage: am62p-torizon-check.sh [--boot-id-before ID] [DEST]
 #   DEST  ssh destination; default: the environment variable AM62P_SSH_DEST.
 #         It comes from the lease and is never printed.
+#   --boot-id-before ID
+#         the /proc/sys/kernel/random/boot_id read before the run. If given,
+#         the board's boot_id must differ (proof of a reboot), else
+#         "TORIZON NOT-UP same boot id, no reboot happened". Without it the
+#         verdicts are unchanged. BOOT_ID and PROC_UPTIME lines are always
+#         printed.
 # Environment: SSH  ssh command (default ssh; may carry options, split on
 #                   spaces). BatchMode and a connect timeout are added.
 #
@@ -18,9 +24,25 @@
 # remote command prints no host name, and the destination is never printed.
 # Exit: 0 only on TORIZON UP, 1 not up, 2 usage.
 
-dest=${1:-${AM62P_SSH_DEST:-}}
-if [ -z "$dest" ] || [ $# -gt 1 ]; then
-	echo "usage: am62p-torizon-check.sh [DEST]  (or set AM62P_SSH_DEST)" >&2
+before=
+dest=
+while [ $# -gt 0 ]; do
+	case $1 in
+	--boot-id-before)
+		[ $# -ge 2 ] && [ -n "$2" ] || { dest=; break; }
+		before=$2
+		shift 2
+		;;
+	*)
+		[ -z "$dest" ] || { dest=; break; }
+		dest=$1
+		shift
+		;;
+	esac
+done
+[ $# -eq 0 ] && dest=${dest:-${AM62P_SSH_DEST:-}}
+if [ -z "$dest" ] || [ $# -gt 0 ]; then
+	echo "usage: am62p-torizon-check.sh [--boot-id-before ID] [DEST]  (or set AM62P_SSH_DEST)" >&2
 	echo "TORIZON NOT-UP no destination given"
 	exit 2
 fi
@@ -33,6 +55,8 @@ echo "DATE $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 for k in ID NAME VERSION_ID PRETTY_NAME VARIANT; do echo "OS_$k $(osv $k)"; done
 echo "KERNEL $(uname -r)"
 echo "UPTIME $(uptime)"
+echo "BOOT_ID $(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+echo "PROC_UPTIME $(cut -d" " -f1 /proc/uptime 2>/dev/null)"
 if command -v ostree >/dev/null 2>&1; then
 	ostree admin status 2>&1 | sed "s/^/OSTREE /"
 fi
@@ -71,5 +95,10 @@ case $st in
 running | degraded) ;;
 *) nu "system state '${st:-unknown}'" ;;
 esac
+if [ -n "$before" ]; then
+	now=$(printf '%s\n' "$out" | sed -n 's/^BOOT_ID //p' | head -n 1)
+	[ -n "$now" ] || nu "boot id unreadable"
+	[ "$now" != "$before" ] || nu "same boot id, no reboot happened"
+fi
 echo "TORIZON UP"
 exit 0

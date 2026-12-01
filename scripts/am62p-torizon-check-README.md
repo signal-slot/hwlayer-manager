@@ -10,6 +10,22 @@ AM62P_SSH_DEST=<destination from the lease> sh scripts/am62p-torizon-check.sh
 sh scripts/am62p-torizon-check.sh <destination>
 ```
 
+Reboot proof: read `/proc/sys/kernel/random/boot_id` on the board before the
+run, then pass it afterwards:
+
+```sh
+sh scripts/am62p-torizon-check.sh --boot-id-before <boot_id read before> <destination>
+```
+
+The check always prints `BOOT_ID` and `PROC_UPTIME` (seconds since boot, from
+`/proc/uptime`; busybox-safe, no `uptime -s`). With `--boot-id-before`, an
+equal boot id gives `TORIZON NOT-UP same boot id, no reboot happened` (exit
+1), and an unreadable one `TORIZON NOT-UP boot id unreadable`. A different id
+leaves the verdict to the usual checks. The id is compared on the host and
+never sent to the board. Without the option, output and verdicts are as
+before, plus the two lines. Quote `PROC_UPTIME` in the report next to the
+two ids: a small value confirms a fresh boot.
+
 The destination comes from the lease (argument or `AM62P_SSH_DEST`); it is
 never stored in a file and never printed. `SSH` overrides the ssh command
 (default `ssh`; the script adds `-o BatchMode=yes -o ConnectTimeout=10`).
