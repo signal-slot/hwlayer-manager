@@ -58,7 +58,8 @@ flagged.
   versions look like addresses).
 - `user@host`: the public git hosting clone user, `noreply` addresses and
   `Co-Authored-By` / `Signed-off-by` lines; GitHub Actions `uses:` step lines
-  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder);
+  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder, including the placeholder rates `WxH@HZHz` and
+  `WxH@N.NNNHz`);
   a few literal placeholder spellings and
   the reserved example domains; name-at-commit pins (hex only), device-tree
   unit addresses, `@N` / `@NN`, and systemd instance names; exact public mailing-list
