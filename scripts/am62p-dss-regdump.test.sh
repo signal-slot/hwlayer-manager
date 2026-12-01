@@ -13,7 +13,7 @@ cat > "$T/bin/devmem" <<'F'
 [ "$2" = 32 ] || exit 2
 case $1 in
   0x3020a004) echo 0x00000021 ;;
-  0x3020a00c) echo 0x01df031f ;;
+  0x3020a050) echo 0x01df031f ;;
   *) echo 0x00000012 ;;
 esac
 F
