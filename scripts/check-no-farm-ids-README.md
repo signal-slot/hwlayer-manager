@@ -6,12 +6,19 @@ rule that no board addresses or credentials appear in files or commits.
 
 ## Usage
 
-    scripts/check-no-farm-ids.sh
+    scripts/check-no-farm-ids.sh [FILE...]
 
 Run it from anywhere inside the repository; it changes to the top level
-itself. It takes no options and no arguments, and reads no environment
-variables. It scans tracked files only (`git grep`), so an untracked file is
-not checked until it is added.
+itself. It takes no options and reads no environment variables.
+
+- Without arguments it scans tracked files only (`git grep`), so an untracked
+  file is not checked until it is added.
+- With one or more FILE arguments it scans only those files (tracked or not;
+  paths are resolved against the current directory before the script changes
+  to the top level). The same categories, allowlist, fixture table and
+  `secrets-ok` marker apply and hits are printed as `file:line:text`. The
+  built-in exclusions (the script itself, `Cargo.lock`, `scripts/testdata/`)
+  do not apply to a file you name explicitly.
 
 ## What it rejects
 
@@ -66,6 +73,7 @@ fixture table in the script; do not widen an existing one.
 | --- | --- |
 | 0 | clean; prints `check-no-farm-ids: clean` |
 | 1 | at least one match remains; every category with hits is printed |
+| 2 | a FILE argument does not exist or is not a regular file (nothing is scanned) |
 
 ## Test
 

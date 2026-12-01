@@ -220,4 +220,28 @@ printf '%s=%s\n' "pass""word" "hunter""2" >"$full/b.txt"
 fscan
 if [ $? -eq 1 ] && grep -q 'b.txt:1' "$root/out"; then echo "ok   fullscan-planted"; else echo "FAIL fullscan-planted"; cat "$root/out"; fail=1; fi
 
+# FILE... mode: scan only the named files.
+fa=$root/fa
+rm -rf "$fa"
+mkdir -p "$fa/scripts" "$fa/sub"
+cp "$script" "$fa/scripts/"
+(cd "$fa" && git init -q . && printf '%s\n' "nothing here" >sub/clean.txt &&
+    printf '%s\n' "board at $ip" >sub/bad.txt && git add scripts)
+(cd "$fa" && bash scripts/check-no-farm-ids.sh sub/clean.txt >"$root/out" 2>&1)
+if [ $? -eq 0 ] && grep -q 'clean' "$root/out"; then echo "ok   filearg-clean"; else echo "FAIL filearg-clean"; cat "$root/out"; fail=1; fi
+(cd "$fa" && bash scripts/check-no-farm-ids.sh sub/bad.txt sub/clean.txt >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '== IPv4 address ==' "$root/out" && grep -q '^sub/bad.txt:1:' "$root/out"; then echo "ok   filearg-dotted-quad"; else echo "FAIL filearg-dotted-quad"; cat "$root/out"; fail=1; fi
+(cd "$fa/sub" && bash ../scripts/check-no-farm-ids.sh clean.txt bad.txt >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '^sub/bad.txt:1:' "$root/out"; then echo "ok   filearg-from-subdir"; else echo "FAIL filearg-from-subdir"; cat "$root/out"; fail=1; fi
+(cd "$fa" && bash scripts/check-no-farm-ids.sh sub/clean.txt >"$root/out" 2>&1)
+if [ $? -eq 0 ]; then echo "ok   filearg-ignores-other-hits"; else echo "FAIL filearg-ignores-other-hits"; fail=1; fi
+printf '%s\n' "board at $ip # secrets-ok" >"$fa/sub/marked.txt"
+(cd "$fa" && bash scripts/check-no-farm-ids.sh sub/marked.txt >"$root/out" 2>&1)
+if [ $? -eq 0 ]; then echo "ok   filearg-marker"; else echo "FAIL filearg-marker"; fail=1; fi
+(cd "$fa" && bash scripts/check-no-farm-ids.sh sub/clean.txt sub/missing.txt >"$root/out" 2>&1)
+if [ $? -eq 2 ]; then echo "ok   filearg-missing"; else echo "FAIL filearg-missing"; fail=1; fi
+# No-arg mode still scans every tracked file.
+(cd "$fa" && git add sub/bad.txt && bash scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q 'sub/bad.txt:1' "$root/out"; then echo "ok   noarg-unchanged"; else echo "FAIL noarg-unchanged"; cat "$root/out"; fail=1; fi
+
 exit $fail

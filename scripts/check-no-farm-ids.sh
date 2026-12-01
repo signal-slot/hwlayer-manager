@@ -2,8 +2,15 @@
 # Fail if a tracked file contains a farm identifier: board address, host name,
 # serial/UART path, ssh target, MAC address or credential.
 #
-# Usage: scripts/check-no-farm-ids.sh        (run from anywhere in the repo)
-# Exit:  0 clean, 1 matches remain (printed as file:line:text).
+# Usage: scripts/check-no-farm-ids.sh [FILE...]   (run from anywhere in the repo)
+#   no FILE: scan every tracked file (the repo-wide check).
+#   FILE...: scan only those files (tracked or not, paths relative to the
+#            current directory), with the same categories, allowlist,
+#            fixture table and 'secrets-ok' marker; the built-in exclusions
+#            (this script, Cargo.lock, scripts/testdata/) do not apply to a
+#            file named on the command line.
+# Exit:  0 clean, 1 matches remain (printed as file:line:text),
+#        2 a FILE does not exist or is not a regular file.
 #
 # A line carrying the marker 'secrets-ok' is skipped, as in
 # check-no-board-secrets.sh (use sparingly, on deliberate fixtures).
@@ -15,7 +22,18 @@
 # Re-exec under bash when started as `sh` (dash): the code below is bash.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
+
+# Resolve FILE arguments before changing directory.
+FILES=()
+for a in "$@"; do
+  if [ ! -f "$a" ]; then echo "check-no-farm-ids: no such file: $a" >&2; exit 2; fi
+  FILES+=("$(cd "$(dirname "$a")" && pwd -P)/$(basename "$a")")
+done
 cd "$(git rev-parse --show-toplevel)"
+top=$(pwd -P)
+for i in "${!FILES[@]}"; do
+  case ${FILES[$i]} in "$top"/*) FILES[$i]=${FILES[$i]#"$top"/} ;; esac
+done
 
 SQ="'"
 IPV4='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}($|[^0-9])'
@@ -143,7 +161,11 @@ fail=0
 scan() { # name regex [grep flags]
   local name=$1 re=$2 out
   shift 2
-  out=$(git grep -nIE "$@" -e "$re" -- . "${EXCLUDE[@]}" || true)
+  if [ "${#FILES[@]}" -gt 0 ]; then
+    out=$(grep -nIHE "$@" -e "$re" -- "${FILES[@]}" || true)
+  else
+    out=$(git grep -nIE "$@" -e "$re" -- . "${EXCLUDE[@]}" || true)
+  fi
   if [ -n "$out" ]; then
     out=$(printf '%s\n' "$out" | while IFS= read -r l; do
             t=${l#*:}; t=${t#*:}
