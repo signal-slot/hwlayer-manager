@@ -164,7 +164,7 @@ fn fixture_is_the_recorded_topology() {
 }
 
 #[test]
-fn profile_sets_the_class_limits_and_nothing_else() {
+fn profile_sets_the_class_limits_and_transforms_and_nothing_else() {
     let before = recorded_caps();
     let after = rk3588();
     assert_eq!(after.outputs, before.outputs);
@@ -186,6 +186,10 @@ fn profile_sets_the_class_limits_and_nothing_else() {
         let mut restored = *new;
         restored.scaling = old.scaling;
         restored.max_source = old.max_source;
+        // Transforms: Cluster four bits, Esmart reflect-y (observed
+        // 2026-11-28); `profile_rk3588_transform.rs` pins them.
+        assert_ne!(new.transforms, 0);
+        restored.transforms = old.transforms;
         assert_eq!(&restored, old);
     }
 }
@@ -258,13 +262,29 @@ fn afbc_only_on_cluster() {
 }
 
 #[test]
-fn no_transform_is_offered() {
-    // The recorded rotation property shows its current value only, so the
-    // profile reports no transform on either class.
+fn only_the_measured_transforms_are_offered() {
+    // Observed 2026-11-28 (rotation_probe TEST_ONLY): Cluster accepts
+    // rotate-90/270 and both reflects, Esmart reflect-y only.
     let square = Rect::new(0, 0, 512, 512);
-    for window in [Window::Cluster, Window::Esmart] {
+    for (window, ok, refused_set) in [
+        (
+            Window::Cluster,
+            [Transform::Rotate90, Transform::FlipV],
+            [Transform::Rotate180],
+        ),
+        (
+            Window::Esmart,
+            [Transform::FlipV, Transform::FlipV],
+            [Transform::Rotate90],
+        ),
+    ] {
         let caps = only(&rk3588(), window);
-        for transform in [Transform::Rotate90, Transform::FlipV] {
+        for transform in ok {
+            let mut layer = Layer::new(native(window), square, square, 0);
+            layer.transform = transform;
+            assert!(plan_on(&caps, &[layer]).is_ok(), "{window:?} {transform:?}");
+        }
+        for transform in refused_set {
             let mut layer = Layer::new(native(window), square, square, 0);
             layer.transform = transform;
             assert_eq!(

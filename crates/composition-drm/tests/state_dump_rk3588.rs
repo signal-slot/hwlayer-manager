@@ -276,9 +276,11 @@ fn profile_agrees_with_the_recorded_plane_count_and_classes() {
             "{}",
             sp.name
         );
-        // rotation=1 (rotate-0 only) in the dump: the profile offers no
-        // transform.
-        assert_eq!(pc.transforms, 0, "{}", sp.name);
+        // rotation=1 in the dump is the current value only; the profile
+        // adds the class's measured bits (observed 2026-11-28, see
+        // profile_rk3588_transform.rs): Cluster 4 bits, Esmart reflect-y.
+        let n = pc.transforms.count_ones();
+        assert_eq!(n, if is_cluster(pc) { 4 } else { 1 }, "{}", sp.name);
     }
     let clusters = caps.planes.iter().filter(|p| is_cluster(p)).count();
     assert_eq!(clusters, 4);

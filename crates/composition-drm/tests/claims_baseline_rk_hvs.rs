@@ -7,8 +7,8 @@
 //! - `profile_rk3588.rs`: on the recorded NanoPC-T6 planes — scaling
 //!   8x up / 8x down and `max_source` 4096x4320 for both window classes;
 //!   formats, modifiers, zpos, plane alpha, blend modes and
-//!   `replace_pending` unchanged; `transforms == 0` as recorded, and the
-//!   planner refusing Rotate90 and FlipV on every class.
+//!   `replace_pending` unchanged; `transforms` per class as measured (see
+//!   `profile_rk3588_transform.rs`).
 //! - `profile_vc4.rs`: scaling 32x up / 2x down and the per-generation
 //!   `max_source` (8191x7680, 8192x8192) on the non-cursor planes of both
 //!   recorded boards, cursor planes left alone; LBM (8 / 4) and UPM (16)
@@ -26,7 +26,7 @@
 //!
 //! So this file pins: the `Rk3588Vop2` scaling and source claims on the
 //! two plane kinds the recorded fixture does not contain (a cursor and a
-//! plane with no formats); `Rk3588Vop2` and `Vc4Hvs5` making no transform claim, `Vc4Hvs6` only
+//! plane with no formats); `Vc4Hvs5` making no transform claim, `Vc4Hvs6` only
 //! the four measured bits on non-cursor planes (H6-7); `replace_pending` on the two recorded vc4 boards and
 //! with it set (already pinned for RK by `profile_rk3588.rs`); and the
 //! exact modifier pairs `Vc4Hvs6` cuts, SAND64 with parameter bits among
@@ -161,12 +161,11 @@ fn rk3588_claims_scaling_and_source_on_every_plane_it_gets() {
 }
 
 #[test]
-fn rk3588_adds_no_transform_claim() {
-    // Transforms stay as KMS gave them: observed 2026-11-27 (the recorded
-    // `rotation` property carries its current value only), while source
-    // says Cluster offers rotate 90/270 and reflect X/Y and Esmart reflect
-    // Y (REG:1131-1132, REG:1207) — design §4 option (a) is not taken.
-    // The profile adds no bit and clears none, on both classes.
+fn rk3588_adds_the_measured_transform_claim() {
+    // Observed 2026-11-28 (rotation_probe TEST_ONLY, kernel
+    // 6.18.55-current-rockchip64): Cluster rotate-90/270 and reflect-x/y,
+    // Esmart reflect-y. rotate-180 is refused on Cluster. The profile ORs
+    // these into what KMS gave and clears nothing.
     let afbc = pair(PixelFormat::XRGB8888, vendor_modifier(VENDOR_ARM, 1));
     let linear = pair(PixelFormat::XRGB8888, 0);
     let mut caps = caps_of([
@@ -174,11 +173,13 @@ fn rk3588_adds_no_transform_claim() {
         plane(34, PlaneKind::Overlay, &[linear]),
     ]);
     for plane in caps.planes.as_mut_slice() {
-        plane.transforms = ROT_BITS;
+        plane.transforms = Transform::Rotate180.mask();
     }
     DriverProfile::Rk3588Vop2.apply(&mut caps);
     let masks: Vec<u8> = caps.planes.iter().map(|p| p.transforms).collect();
-    assert_eq!(masks, [ROT_BITS, ROT_BITS]);
+    let cluster = ROT_BITS;
+    let esmart = Transform::Rotate180.mask() | Transform::FlipV.mask();
+    assert_eq!(masks, [cluster, esmart]);
 }
 
 #[test]

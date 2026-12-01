@@ -1944,7 +1944,8 @@ mod tests {
         // max_source 4096 wide.
         assert!(refused_for(&v, "wide-source", "SOURCE_SIZE"));
         assert!(refused_for(&v, "rotate-90", "TRANSFORM"));
-        assert!(refused_for(&v, "reflect-y", "TRANSFORM"));
+        // Esmart accepts reflect-y (observed 2026-11-28, rotation_probe).
+        assert!(v["reflect-y"].is_ok());
         // Every zpos is settable, so the small layer can go below.
         assert!(v["below-primary"].is_ok());
     }

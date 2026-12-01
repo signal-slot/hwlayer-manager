@@ -45,12 +45,18 @@
 //! - `max_source` 4096x4320 on both classes: source (`max_input`,
 //!   `REG:2525`, checked in `V2C:1042-1051` for every window, no per-class
 //!   limit). Not measured on the board. The vendor 4096x7680 is not used.
-//! - Transforms: none reported, `transforms` stays as KMS gave it (the DRM
-//!   backend reports no rotation). Source says Cluster offers rotate 90/270
-//!   and reflect X/Y and Esmart reflect Y (`REG:1131-1132`, `REG:1207`),
-//!   but the board's `rotation` property was recorded with its current value
-//!   only (rotate-0), not with its supported bits (observed 2026-11-27), so
-//!   design §4 option (a) is not taken until a dump lists them.
+//! - Transforms, per window class: Cluster rotate-90, rotate-270, reflect-x
+//!   and reflect-y, Esmart reflect-y only; rotate-0 is always allowed.
+//!   Observed 2026-11-28 (`rotation_probe` `TEST_ONLY`, kernel
+//!   6.18.55-current-rockchip64, `docs/rk3588-vop2-session-rotation-2026-11-28.md`):
+//!   Cluster planes 33, 45 and 51 accepted those four and refused rotate-180
+//!   with EINVAL; Esmart planes 57, 63, 69 and 75 accepted reflect-y and
+//!   refused rotate-90/180/270 and reflect-x. Source agrees
+//!   (`REG:1131-1132`, `REG:1207`). A 180 degree turn is not claimed (the
+//!   planner does not compose it from the two reflects). The bits are added
+//!   to what KMS reported, never cleared. Plane 39 (Cluster primary, no
+//!   reachable CRTC) was not probed and gets the Cluster set by class
+//!   (inferred). Cursor-like planes were not measured.
 //! - Formats and modifiers stay as KMS listed them: Cluster 14 formats under
 //!   9 AFBC modifiers (126 pairs, no linear, no NV12), Esmart 21 linear
 //!   formats including NV12 (observed 2026-11-27). Only the first 32 pairs of
@@ -85,7 +91,9 @@
 //! it must not accept one the profile refuses, except through the inferred
 //! items above.
 
-use composition_core::{Capabilities, LayerTraits, PlaneCaps, ResourceGroup, ScaleLimits, Size};
+use composition_core::{
+    Capabilities, LayerTraits, PlaneCaps, ResourceGroup, ScaleLimits, Size, Transform,
+};
 
 /// Arm modifier vendor (AFBC), in the top byte of a modifier.
 const VENDOR_ARM: u64 = 0x08;
@@ -114,6 +122,19 @@ impl Window {
         }
     }
 
+    /// Transform bits the class accepted in `TEST_ONLY` (observed 2026-11-28).
+    const fn transforms(self) -> u8 {
+        match self {
+            Window::Cluster => {
+                Transform::Rotate90.mask()
+                    | Transform::Rotate270.mask()
+                    | Transform::FlipH.mask()
+                    | Transform::FlipV.mask()
+            }
+            Window::Esmart => Transform::FlipV.mask(),
+        }
+    }
+
     /// Scaling limits and largest source of the class.
     const fn limits(self) -> (ScaleLimits, Size) {
         let scaling = ScaleLimits {
@@ -134,6 +155,7 @@ pub(super) fn apply_rk3588_vop2(caps: &mut Capabilities) {
         let (scaling, max_source) = Window::of(plane).limits();
         plane.scaling = Some(scaling);
         plane.max_source = Some(max_source);
+        plane.transforms |= Window::of(plane).transforms();
     }
 
     // Widened so that a (currently unreachable) count of 32 cannot overflow.

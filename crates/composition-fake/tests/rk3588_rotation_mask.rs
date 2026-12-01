@@ -143,21 +143,26 @@ fn outcome(e: &mut Engine<FakeBackend>, t: Transform) -> Result<u32, RejectReaso
 }
 
 #[test]
-fn profile_adds_no_transform_claim_on_any_plane() {
-    let before = recorded();
+fn profile_adds_reflect_y_only_on_these_linear_planes() {
+    // Every plane here lists linear formats only, so the profile takes it
+    // for Esmart and claims reflect-y alone (observed 2026-11-28, see
+    // crates/composition-drm/tests/profile_rk3588_transform.rs).
     let after = profiled(recorded());
-    for (b, a) in before.planes.as_slice().iter().zip(after.planes.as_slice()) {
-        assert_eq!(a.transforms, b.transforms, "plane {}", a.id.0);
-        assert_eq!(a.transforms & !Transform::Normal.mask(), 0);
+    for a in after.planes.as_slice() {
+        assert_eq!(a.transforms, Transform::FlipV.mask(), "plane {}", a.id.0);
     }
 }
 
 #[test]
-fn every_transform_except_normal_is_refused_to_composition() {
+fn every_transform_but_normal_and_reflect_y_is_refused_to_composition() {
     let mut e = engine(profiled(recorded()));
     // Normal takes the primary that reaches the output.
     assert_eq!(outcome(&mut e, Transform::Normal), Ok(33));
-    for t in ALL.into_iter().filter(|t| *t != Transform::Normal) {
+    assert_eq!(outcome(&mut e, Transform::FlipV), Ok(33));
+    for t in ALL
+        .into_iter()
+        .filter(|t| !matches!(t, Transform::Normal | Transform::FlipV))
+    {
         let reasons = outcome(&mut e, t).expect_err("must be refused");
         assert!(
             reasons.contains(RejectReasons::TRANSFORM),
@@ -213,7 +218,7 @@ fn a_mask_kms_reported_survives_the_profile_and_is_honoured_per_plane() {
         let expect = if matches!(p.id.0, 33 | 45 | 51) {
             hyp
         } else {
-            0
+            Transform::FlipV.mask()
         };
         assert_eq!(p.transforms, expect, "plane {}", p.id.0);
     }
