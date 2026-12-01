@@ -6,10 +6,20 @@
 #
 # Run (needs only git, grep and a POSIX sh):
 #   scripts/check-no-board-secrets.sh [BASE_REF]      # see "Base" below
+#   scripts/check-no-board-secrets.sh FILE...         # path form, see below
+#   scripts/check-no-board-secrets.sh -- FILE...      # path form, forced
 #   scripts/check-no-board-secrets.test.sh            # self-test
 #
 # Scans the ADDED lines of `git diff BASE_REF...HEAD` and every line of the
 # commit messages of `git log BASE_REF..HEAD`. Existing content is not scanned.
+#
+# Path form: when every argument is an existing regular file, or the
+# arguments follow a leading "--", EVERY line of each file is scanned with the
+# same patterns, allowlist, exclusions and FIXTURES (matched on the path as
+# given, a leading ./ removed). No commit message is scanned and no base ref
+# is needed. Hits print as "kind: file:line: text". Exit 0 clean, 1 hits, 2
+# if an argument after "--" is not a file, or if a non-file argument is mixed
+# with others. One argument that is not a file is a BASE_REF as below.
 #
 # Base: an explicit BASE_REF is used as given and exit 2 if it does not exist.
 # With no argument the first of origin/main, main, refs/remotes/origin/HEAD
@@ -141,13 +151,38 @@ if [ "${1:-}" = "--c7" ]; then
     echo ok
     exit 0
 fi
-if [ "$#" -gt 1 ]; then
-    echo "usage: $0 [BASE_REF]" >&2
+# Path form: every argument is an existing regular file, or the arguments
+# follow a leading "--". Whole files are scanned; no commit messages.
+filemode=0
+if [ "${1:-}" = "--" ]; then
+    shift
+    filemode=1
+    if [ "$#" -eq 0 ]; then
+        echo "usage: $0 -- FILE..." >&2
+        exit 2
+    fi
+    for a in "$@"; do
+        [ -f "$a" ] || {
+            echo "check-no-board-secrets: not a file: $a" >&2
+            exit 2
+        }
+    done
+elif [ "$#" -ge 1 ]; then
+    allfiles=1
+    for a in "$@"; do
+        [ -f "$a" ] || allfiles=0
+    done
+    [ "$allfiles" -eq 1 ] && filemode=1
+fi
+if [ "$filemode" -eq 0 ] && [ "$#" -gt 1 ]; then
+    echo "usage: $0 [BASE_REF] | FILE... | -- FILE..." >&2
     exit 2
 fi
 tab=$(printf '\t')
 full=0
-if [ "$#" -eq 1 ]; then
+if [ "$filemode" -eq 1 ]; then
+    base= log_range= desc="files"
+elif [ "$#" -eq 1 ]; then
     base=$1
     git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
         echo "check-no-board-secrets: unknown base ref: $base" >&2
@@ -169,15 +204,33 @@ else
         echo "check-no-board-secrets: no argument; using base $base" >&2
     fi
 fi
-if [ "$full" -eq 1 ]; then
+if [ "$filemode" -eq 1 ]; then
+    :
+elif [ "$full" -eq 1 ]; then
     log_range=HEAD
     desc="full scan of HEAD"
 else
     log_range="$base..HEAD"
     desc="$base...HEAD"
 fi
+# Path form: present each file as an all-added diff so the loop below, its
+# exclusions and every pattern apply unchanged.
+file_lines() {
+    for f in "$@"; do
+        p=$f
+        while :; do
+            case $p in ./*) p=${p#./} ;; *) break ;; esac
+        done
+        printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$p"
+        while IFS= read -r l || [ -n "$l" ]; do
+            printf '+%s\n' "$l"
+        done <"$f"
+    done
+}
 added_diff() {
-    if [ "$full" -eq 1 ]; then
+    if [ "$filemode" -eq 1 ]; then
+        file_lines "$@"
+    elif [ "$full" -eq 1 ]; then
         git -c core.quotepath=off diff -U0 --no-color --no-ext-diff "$base" HEAD
     else
         git -c core.quotepath=off diff -U0 --no-color --no-ext-diff "$base...HEAD"
@@ -192,7 +245,7 @@ hits=$work/hits
 
 # Stream format: "<where>:<line><TAB><text>"; where is a path or commit:<sha>.
 # Added lines of the diff.
-added_diff |
+added_diff "$@" |
 while IFS= read -r l; do
     case $l in
     "+++ /dev/null") file= ;;
@@ -205,6 +258,7 @@ while IFS= read -r l; do
     "+"*)
         case $file in
         scripts/check-no-board-secrets.sh | scripts/check-no-board-secrets.test.sh | \
+            scripts/check-no-board-secrets-filearg.test.sh | \
             scripts/check-no-farm-ids.sh) ;;
         # scripts/testdata/ holds deliberately fake secrets (fake IPs, MACs,
         # UART paths) that the self-tests of the scrubbers must contain.
@@ -239,8 +293,8 @@ while IFS= read -r l; do
     esac
 done >"$raw"
 
-# Commit messages.
-for c in $(git rev-list "$log_range"); do
+# Commit messages (none in the path form).
+[ "$filemode" -eq 1 ] || for c in $(git rev-list "$log_range"); do
     s=$(git rev-parse --short "$c")
     git log -1 --format=%B "$c" |
     {
@@ -397,7 +451,11 @@ grep -iE "$secret_re" "$stream" |
     report secret
 
 if [ -s "$hits" ]; then
-    echo "check-no-board-secrets: possible board secrets added since $desc:" >&2
+    if [ "$filemode" -eq 1 ]; then
+        echo "check-no-board-secrets: possible board secrets in $desc:" >&2
+    else
+        echo "check-no-board-secrets: possible board secrets added since $desc:" >&2
+    fi
     sort -u "$hits" >&2
     exit 1
 fi
