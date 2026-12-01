@@ -293,57 +293,45 @@ fn unplug_a_with_buffers_in_flight() -> Engine<FakeBackend> {
     e
 }
 
-// defect: a capability change that removes an output leaves its buffers
-// Scanning/Submitted forever; no Dropped/Released event, no way to reuse them.
-//
-// Fix design (composition-core, not done here): in `Engine::refresh_capabilities`
-// callers for `CapabilitiesChanged`, compare the old and new output lists; for
-// each output that vanished, call a `Presentation` helper that drops its pending
-// submission (`Dropped`), releases its pending and on-screen buffers
-// (`Released`), and forgets the output, queueing those events before
-// `CapabilitiesChanged`. Other outputs are not touched.
-//
-// Behaviour as found (2026-11-30, at 688d1f6): that design was implemented
-// and tried. It is small (a `Presentation::forget_output` helper and an
-// `Engine::forget_vanished_outputs` step run before `CapabilitiesChanged`
-// is queued, plus a short list of the dropped (output, submission) pairs so
-// that the latch the fake still delivers for the old flip is ignored). It
-// makes this test pass and changes no public API. It stays unapplied because
-// ten existing tests pin today's behaviour (a removal reports only
-// `CapabilitiesChanged`, and the old commit still latches) and would have to
-// move with it:
-// - composition-fake/tests/readiness_output_removal.rs: five tests (the
-//   shared helper at line 118 expects `[CapabilitiesChanged]` alone)
-// - composition-fake/tests/rk3588_scenarios.rs: port_1_going_away_and_coming_back
-// - composition-fake/tests/sow3_reconfiguration.rs:
-//   submission_pending_on_a_removed_output_is_not_dropped_by_the_engine
-// - composition-fake/tests/stm32mp257_hotplug.rs: output_gone_then_same_mode_returns,
-//   repeated_cycles_with_alternating_modes_recover
-// - composition-ffi-staticlib/tests/sow7_c_failures.rs: sow7_c_fail_output_loss
-//   (the C case expects no DROPPED or RELEASED event on output loss)
-// In every one the new events are exactly the intended ones (Dropped for the
-// pending submission, then Released for each of the output's buffers), so the
-// fix and those test updates belong in one change. The test below keeps
-// pinning today's behaviour until then.
 #[test]
-#[ignore = "defect: unplugging output A leaves its pending and on-screen buffers in use, never released"]
 fn hotplug_of_a_returns_all_of_a_s_buffers() {
-    let mut e = unplug_a_with_buffers_in_flight();
+    let e = unplug_a_with_buffers_in_flight();
     for b in [A1, A2] {
         assert_eq!(state(&e, b), BufferState::Ready, "{b:?}");
     }
-    let _ = &mut e;
 }
 
 #[test]
-fn hotplug_of_a_today_keeps_a_s_buffers_in_use() {
-    // Behaviour as found, pinning the defect above.
-    let e = unplug_a_with_buffers_in_flight();
-    assert_eq!(state(&e, A1), BufferState::Scanning);
-    assert_eq!(state(&e, A2), BufferState::Submitted);
+fn hotplug_of_a_drops_and_releases_only_a_s_buffers_before_reporting() {
+    let mut e = engine(false, true);
+    let on_screen = show(&mut e, OUT_A, A1).unwrap();
+    e.backend_mut().vsync();
+    assert_eq!(drain(&mut e), [presented(OUT_A, on_screen)]);
+    let pending = show(&mut e, OUT_A, A2).unwrap();
+
+    e.backend_mut().set_capabilities(caps(&[OUT_B], true));
+    assert_eq!(
+        drain(&mut e),
+        [
+            DisplayEvent::Dropped {
+                output: OUT_A,
+                submission: pending,
+            },
+            DisplayEvent::Released { buffer: A2 },
+            DisplayEvent::Released { buffer: A1 },
+            DisplayEvent::CapabilitiesChanged,
+        ]
+    );
     // B's buffers are unaffected.
     assert_eq!(state(&e, B1), BufferState::Ready);
     assert_eq!(state(&e, B2), BufferState::Ready);
+    // The fake still latches the flip that was in flight on A; the engine
+    // ignores it, and A's buffers stay free.
+    e.backend_mut().vsync();
+    assert_eq!(drain(&mut e), []);
+    assert_eq!(state(&e, A2), BufferState::Ready);
+    // A's buffers are reusable on B.
+    show(&mut e, OUT_B, A2).unwrap();
 }
 
 #[test]

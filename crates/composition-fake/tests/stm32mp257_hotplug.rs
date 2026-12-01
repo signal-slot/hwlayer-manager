@@ -229,7 +229,16 @@ fn output_gone_then_same_mode_returns() {
     assert!(drain(&mut e).contains(&presented(s1)));
 
     e.backend_mut().set_capabilities(caps_without_output());
-    assert_eq!(drain(&mut e), [DisplayEvent::CapabilitiesChanged]);
+    // The frame on screen is forgotten: its buffers are returned before the
+    // change is reported.
+    assert_eq!(
+        drain(&mut e),
+        [
+            DisplayEvent::Released { buffer: bg },
+            DisplayEvent::Released { buffer: ovl },
+            DisplayEvent::CapabilitiesChanged
+        ]
+    );
     assert!(e.capabilities().outputs.is_empty());
     let commits = e.backend().commit_count();
     unknown_output(e.validate(&frame(&scene)).unwrap_err());
@@ -388,7 +397,14 @@ fn repeated_cycles_with_alternating_modes_recover() {
             e.backend_mut().restore(caps_for(next));
         } else {
             e.backend_mut().set_capabilities(caps_without_output());
-            assert_eq!(drain(&mut e), [DisplayEvent::CapabilitiesChanged]);
+            assert_eq!(
+                drain(&mut e),
+                [
+                    DisplayEvent::Released { buffer: bg },
+                    DisplayEvent::Released { buffer: ovl },
+                    DisplayEvent::CapabilitiesChanged
+                ]
+            );
             e.backend_mut().set_capabilities(caps_for(next));
         }
         assert_eq!(drain(&mut e), [DisplayEvent::CapabilitiesChanged]);
