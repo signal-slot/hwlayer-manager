@@ -76,4 +76,13 @@ py "$tool" --rotation 45 > /dev/null 2>&1
 py "$tool" --bogus > /dev/null 2>&1
 [ $? -eq 2 ] && ok "unknown option exit 2" || bad "unknown option"
 
+# the README names the board results the expectations were checked against
+readme=$here/x2-scenarios-expect-README.md
+grep -q 'Checked against the 2026-11-30 X2 results' "$readme" && grep -q 'ALLOW_MODESET' "$readme" \
+    && ok "README names the 2026-11-30 results" || bad "README names the 2026-11-30 results"
+# no A1-A6 phase depends on pixel alpha: the expected colours are opaque RGB
+py "$tool" --json > "$root/all.json"
+py -c 'import json,sys; d=json.load(open(sys.argv[1])); assert all(len(r["expect"])==3 for e in d if "expect" in e for r in e["expect"]["regions"])' "$root/all.json" \
+    && ok "expected colours are opaque RGB (alpha ignored by the X2 scanout)" || bad "opaque RGB colours"
+
 exit $fail

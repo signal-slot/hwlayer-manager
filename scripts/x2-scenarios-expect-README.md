@@ -67,3 +67,28 @@ be run as a pass/fail picture check.
 - Tolerance and colours are unmeasured on this KVM; calibrate first as
   `camera-check-README.md` says.
 - Exit status: 0 ok, 2 input error.
+
+## Checked against the 2026-11-30 X2 results
+
+The expectations were checked against the two results of the 2026-11-30 X2
+board session in [`docs/imx8mp-x2-board.md`](../docs/imx8mp-x2-board.md)
+(search "observed 2026-11-30"; criterion in
+[`docs/imx8mp-x2-alpha-check.md`](../docs/imx8mp-x2-alpha-check.md)). Nothing
+in them contradicts the script, so no expectation changed:
+
+- **AR24/AB24 alpha does not change the HDMI picture** (alpha 0x00 to 0xff
+  show the stored colour, as XR24; observed 2026-11-30). The expected pictures
+  assume no alpha either: every A1-A6 scene draws its layers in XRGB8888 and
+  opaque (`two-planes`, `rotate`, `revoke`, `recovery` in
+  `tools/drm-harness/src/scenarios.rs`; read from source). The scenes that use
+  ARGB8888 or plane alpha (`zorder-alpha`, `combos`) are not A1-A6 rows and
+  have no expectation here. A translucent layer on this primary would show
+  opaque, so such a scene would need software composition first (inferred).
+- **A pitch change needs `ALLOW_MODESET`** (refused with `EINVAL` without it,
+  accepted with it, in `TEST_ONLY` and in a real commit; observed 2026-11-30).
+  No A1-A6 scene changes the pitch of a live buffer: A5 changes the mode,
+  which is a modeset anyway (and is *unknown* here for other reasons), and the
+  other rows keep one size (inferred from the harness source).
+
+Both are board results; this script still holds expectations, not
+measurements.
