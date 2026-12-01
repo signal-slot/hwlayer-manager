@@ -62,9 +62,12 @@ From `crates/composition-drm/src/fence.rs` at this commit:
   optional properties. `IN_FENCE_FD` is set from an `OwnedFd`, the value is
   the descriptor number as `u64`, added with `add_raw_property`.
 - `-1` is never sent: a plane without a fence gets no `IN_FENCE_FD`.
-- `OUT_FENCE_PTR` is discovered but never requested, because owning the
-  returned descriptor needs `unsafe` (`OwnedFd::from_raw_fd`) and the crate
-  forbids it.
+- `OUT_FENCE_PTR` is requested on real commits only, for an output whose
+  CRTC lists it (`crates/composition-drm/src/outfence.rs`; host tests
+  `tests/fence_out_request.rs`). The descriptor is adopted by
+  `composition_fd::OutFenceSlot`, so this crate stays `forbid(unsafe_code)`.
+  It is never on `TEST_ONLY`; `DrmBackend::require_out_fence` makes a
+  missing property a refusal.
 - `TEST_ONLY` uses a `try_clone` duplicate; after a successful commit the
   backend closes its descriptor.
 
@@ -73,8 +76,8 @@ From `crates/composition-drm/src/fence.rs` at this commit:
 | Point | modetest (section 2) | composition-drm | Comparison |
 | --- | --- | --- | --- |
 | In-fence on planes | never | yes, `IN_FENCE_FD` | modetest is no reference for `IN_FENCE_FD`; the libdrm tool gives no example of it |
-| CRTC `OUT_FENCE_PTR` | never | discovered, not requested | same: nothing to compare against |
-| Out-fence pointer shape | `u64` holding the address of an `s32` (writeback connector) | would be the same shape if requested | consistent: the kernel ABI shape our module doc states matches what modetest does for the writeback variant |
+| CRTC `OUT_FENCE_PTR` | never | requested on real commits where the CRTC lists it (host) | modetest is no reference for it either; nothing to compare against |
+| Out-fence pointer shape | `u64` holding the address of an `s32` (writeback connector) | same shape: the address of an `s32` cell (`OutFenceSlot`, host) | consistent: the kernel ABI shape our module doc states matches what modetest does for the writeback variant |
 | Value type | `uint64_t` | `u64` | same |
 | `-1` | not used | not used | same |
 | Order | fence property added before the planes, after the mode | fence properties are added to an already built request; no ordering rule | no ordering requirement is visible in modetest either, since it sets one property per object once |
