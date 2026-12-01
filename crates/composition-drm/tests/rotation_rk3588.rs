@@ -420,42 +420,48 @@ fn esmart_ids() -> Vec<u32> {
 }
 
 #[test]
-fn rk3588_profile_adds_no_transform_to_recorded_planes() {
-    // Recorded rotation value is rotate-0 only (rk3588-props.md): caps carry 0.
+fn rk3588_profile_adds_the_measured_transforms_to_recorded_planes() {
+    // Observed 2026-11-28 (docs/rk3588-vop2-session-rotation-2026-11-28.md):
+    // Cluster rotate-90/270 + both reflects, Esmart reflect-y.
     let caps = rk3588(full_caps());
     assert!(!caps.planes.is_empty());
+    let cluster = Transform::Rotate90.mask()
+        | Transform::Rotate270.mask()
+        | Transform::FlipH.mask()
+        | Transform::FlipV.mask();
     for plane in caps.planes.iter() {
-        assert_eq!(plane.transforms, 0, "plane {}", plane.id.0);
+        let want = if cluster_ids().contains(&plane.id.0) {
+            cluster
+        } else {
+            Transform::FlipV.mask()
+        };
+        assert_eq!(plane.transforms, want, "plane {}", plane.id.0);
     }
 }
 
 #[test]
-fn rk3588_profile_refuses_every_transform_on_both_classes() {
-    // rk3588-props.md: supported bits unobserved, so no transform is offered.
+fn rk3588_profile_refuses_rotate_180_on_both_classes() {
     for ids in [cluster_ids(), esmart_ids()] {
         let caps = rk3588(caps_with(&ids));
-        for transform in TRANSFORMS {
-            for buffer in [LIN, AFBC] {
-                let r = plane_ids(&caps, &[rotated(buffer, 0, transform)]);
-                assert!(transform_refused(r), "{ids:?} {transform:?} {buffer:?}");
-            }
+        for buffer in [LIN, AFBC] {
+            let r = plane_ids(&caps, &[rotated(buffer, 0, Transform::Rotate180)]);
+            assert!(transform_refused(r), "{ids:?} {buffer:?}");
         }
     }
 }
 
 #[test]
 fn rk3588_profile_keeps_a_transform_mask_kms_reports() {
-    // If a later dump lists supported bits, the profile must not erase them
-    // (src/profile/rk3588.rs: "transforms stays as KMS gave it").
-    // Cluster mask follows rk3588-source.md (read from source): all five;
-    // Esmart stays 0 (the builder cannot set a per-class Esmart mask).
+    // The profile ORs its bits in and must not erase what KMS reports.
+    // Cluster input is all five bits and stays so; Esmart input is 0 in the
+    // builder and gets reflect-y.
     let ids: Vec<u32> = PLANES.iter().map(|p| p.0).collect();
     let caps = rk3588(build(&ids, all_transforms_mask(), false));
     for plane in caps.planes.iter() {
         let want = if cluster_ids().contains(&plane.id.0) {
             all_transforms_mask()
         } else {
-            0
+            Transform::FlipV.mask()
         };
         assert_eq!(plane.transforms, want, "plane {}", plane.id.0);
     }

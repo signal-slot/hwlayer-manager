@@ -14,9 +14,7 @@
 //! accepted rotate-90 is Cluster, the others Esmart (inferred, as in the
 //! session record).
 //!
-//! The profile claims no transform today. One test pins that, another asserts
-//! that every transform a profile claims for a class was accepted on the
-//! board; `profile-tighten` must revisit both.
+//! The profile claims exactly the accepted set (minus rotate-0).
 
 use composition_core::{
     BlendMode, Capabilities, FormatModifier, Modifier, OutputCaps, OutputId, PixelFormat,
@@ -205,14 +203,14 @@ fn every_transform_the_profile_claims_was_accepted_on_the_board() {
 }
 
 #[test]
-fn profile_claims_no_transform_today() {
-    // Today the profile sets no transform on either class, although Cluster
-    // accepts rotate-90/270 and both reflects and Esmart accepts reflect-y.
-    // `profile-tighten` is to raise this to the measured set (never including
-    // rotate-180 on Cluster); update this test and the one above then.
+fn profile_claims_exactly_the_accepted_single_values() {
+    // Rotate-0 is implicit (`Normal` needs no bit); the claim must equal the
+    // accepted mask minus Normal on every measured plane.
     let mut c = caps();
     DriverProfile::Rk3588Vop2.apply(&mut c);
+    let m = measured();
     for p in c.planes.as_slice() {
-        assert_eq!(p.transforms, 0, "plane {:?}", p.id);
+        let want = accepted(&m[&p.id.0]) & !Transform::Normal.mask();
+        assert_eq!(p.transforms, want, "plane {:?}", p.id);
     }
 }

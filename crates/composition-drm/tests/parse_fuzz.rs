@@ -235,6 +235,11 @@ fn check_sane(before: &Capabilities, after: &Capabilities, profile: DriverProfil
             assert_eq!(a.transforms & b.transforms, b.transforms);
             b2.transforms = a.transforms;
         }
+        if profile == DriverProfile::Rk3588Vop2 {
+            // Observed 2026-11-28: ORs in the measured per-class bits, clears none.
+            assert_eq!(a.transforms & b.transforms, b.transforms);
+            b2.transforms = a.transforms;
+        }
         assert_eq!(&b2, a, "{profile:?} changed more than it may");
         // Rk3588Vop2 sets scaling and max_source on cursor planes too; see
         // `rk3588_gives_a_cursor_plane_no_scaler` below.

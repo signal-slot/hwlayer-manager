@@ -24,7 +24,9 @@
 mod common;
 
 use common::recorded::{self, VENDOR_ARM};
-use composition_core::{Capabilities, LayerTraits, PlaneCaps, PlaneKind, ScaleLimits, Size};
+use composition_core::{
+    Capabilities, LayerTraits, PlaneCaps, PlaneKind, ScaleLimits, Size, Transform,
+};
 use composition_drm::DriverProfile;
 
 const RK_PROBE: &str = include_str!("data/rk3588/probe-raw-2026-11-27.txt");
@@ -78,7 +80,16 @@ fn rk3588_classes_exist_in_the_recording_but_get_identical_claims() {
         assert_eq!(new.kind, old.kind);
         assert_eq!(new.zpos, old.zpos);
         assert_eq!(new.outputs, old.outputs);
-        assert_eq!(new.transforms, old.transforms);
+        // Transforms are the one per-class claim (observed 2026-11-28).
+        let want_t = if is_afbc(old) {
+            Transform::Rotate90.mask()
+                | Transform::Rotate270.mask()
+                | Transform::FlipH.mask()
+                | Transform::FlipV.mask()
+        } else {
+            Transform::FlipV.mask()
+        };
+        assert_eq!(new.transforms, old.transforms | want_t);
     }
     // One shared budget for all planes, not one per class.
     assert_eq!(after.resource_groups.len(), 1);
