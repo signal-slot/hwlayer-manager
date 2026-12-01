@@ -189,8 +189,8 @@ echo start > $RP/state
 
 # Output: the M7 console UART, and (rpmsg) the kernel log and the tty:
 dmesg | tail
-ls /dev/ttyRPMSG*                             # needs the Linux rpmsg_tty driver
-cat /dev/ttyRPMSG0 & echo hello > /dev/ttyRPMSG0
+d=/dev; ls "$d"/ttyRPMSG*                           # needs the Linux rpmsg_tty driver
+cat "$d"/ttyRPMSG0 & echo hello > "$d"/ttyRPMSG0
 
 # Restore everything:
 echo stop > $RP/state

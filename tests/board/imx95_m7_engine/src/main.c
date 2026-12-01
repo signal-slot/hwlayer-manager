@@ -485,7 +485,7 @@ static void run_engine(void)
 #define IPM_SEND(dev, w, id, d, s) ipm_send(dev, w, id, NULL, 0)
 #endif
 
-/* Linux rpmsg_tty binds this channel name (/dev/ttyRPMSG*). */
+/* Linux rpmsg_tty binds this channel name (the ttyRPMSG* nodes under /dev). */
 #define RPMSG_EPT_NAME "rpmsg-tty"
 
 #define SHM_NODE       DT_CHOSEN(zephyr_ipc_shm)
