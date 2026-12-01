@@ -106,7 +106,11 @@ const XRGB: PixelFormat = PixelFormat::XRGB8888;
 const ARGB: PixelFormat = PixelFormat::ARGB8888;
 
 /// NV12 colours (Y, Cb, Cr; BT.601 limited range) of the video frames:
-/// red, green, blue. The last frame shown is always the first, red.
+/// red, green, blue. The harness does not set `COLOR_ENCODING` /
+/// `COLOR_RANGE` (the backend is outside this module), so the planes keep
+/// their default, BT.709 limited on both i.MX95 and vc4: the hues shift a
+/// little but stay clearly red, green and blue. (BT.709 full range would
+/// be refused on i.MX95; limited range is never full.) The last frame shown is always the first, red.
 const VIDEO_COLOURS: [(u8, u8, u8); 3] = [(81, 90, 240), (145, 54, 34), (41, 240, 110)];
 
 fn whole(size: Size) -> Rect {
@@ -423,6 +427,32 @@ impl VideoFacts {
     }
 }
 
+/// Geometry of the NV12 video rectangle on an output of `size`: about half
+/// the output, at the quarter point.
+///
+/// Rules, from `docs/imx95-yuv-planes-source.md` (DPU: even source width,
+/// height, x and y; chroma base a multiple of 8; even chroma pitch) and
+/// `docs/bcm2712-yuv-planes-source.md` (vc4: linear NV12, even width and
+/// height):
+/// - width is even, so the luma pitch (the chroma pitch is the same
+///   value) stays even on drivers that do not round it up;
+/// - height is a multiple of 8, so the chroma plane offset `pitch * height`
+///   that `Session::nv12` uses is a multiple of 8 whatever pitch the
+///   driver picks (and so even);
+/// - the source rectangle is the whole buffer, at x = y = 0, hence even;
+/// - the position is rounded down to even, which no rule asks for but
+///   keeps 4:2:0 chroma sites on whole destination pixels.
+fn video_geometry(output: Size) -> (Size, Rect) {
+    let size = Size::new((output.width / 2) & !1, (output.height / 2) & !7);
+    let rect = Rect::new(
+        ((output.width / 4) & !1) as i32,
+        ((output.height / 4) & !1) as i32,
+        size.width,
+        size.height,
+    );
+    (size, rect)
+}
+
 /// The UI: transparent, a white bar at the top, a dark grey bar at the
 /// bottom and a yellow square over the upper left corner of the video.
 fn ui_ops(size: Size, video_at: Rect) -> Vec<Op> {
@@ -453,11 +483,9 @@ pub fn video_ui(o: &Options) -> Result<Outcome, String> {
     let usage = Usage::now();
     let frames = frames_or(o, VIDEO_UI_FRAMES);
     let size = s.size;
-    let (w, h) = (size.width, size.height);
     let planes = s.planes_on_output();
     let nv12_planes = yuv_planes(&planes);
-    let video_size = Size::new((w / 2) & !1, (h / 2) & !1);
-    let video_at = at(w / 4, h / 4, video_size);
+    let (video_size, video_at) = video_geometry(size);
 
     let bg = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
     let ui = s.dumb(2, size, ARGB, &ui_ops(size, video_at))?;
@@ -2207,6 +2235,52 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn video_geometry_meets_the_yuv_plane_rules() {
+        let sizes = [
+            (1920, 1080),
+            (1366, 768),
+            (1279, 719),
+            (1280, 800),
+            (800, 480),
+            (1023, 767),
+            (640, 480),
+            (65, 33),
+        ];
+        for (w, h) in sizes {
+            let output = Size::new(w, h);
+            let (size, at) = video_geometry(output);
+            assert!(size.width > 0 && size.height > 0, "{w}x{h}");
+            assert_eq!(size.width % 2, 0, "{w}x{h} width");
+            assert_eq!(size.height % 8, 0, "{w}x{h} height");
+            assert!(at.x % 2 == 0 && at.y % 2 == 0, "{w}x{h} position");
+            assert_eq!((at.width, at.height), (size.width, size.height));
+            // Inside the output, so the DPU's off-screen check passes.
+            assert!(at.x >= 0 && at.y >= 0, "{w}x{h}");
+            assert!(at.x as u32 + at.width <= w, "{w}x{h}");
+            assert!(at.y as u32 + at.height <= h, "{w}x{h}");
+            // About half the output: at most 7 rows / 1 column short.
+            assert!(size.width + 1 >= w / 2 && size.height + 7 >= h / 2);
+            // The chroma offset for any plausible pitch (width up to a
+            // 64-byte-aligned row, and unaligned ones) is a multiple of 8.
+            for pitch in [size.width, size.width.next_multiple_of(64), size.width + 2] {
+                assert_eq!(pitch % 2, 0);
+                assert_eq!((pitch * size.height) % 8, 0, "{w}x{h} pitch {pitch}");
+            }
+        }
+    }
+
+    #[test]
+    fn video_geometry_of_common_panels() {
+        let g = |w, h| {
+            let (s, r) = video_geometry(Size::new(w, h));
+            (s.width, s.height, r.x, r.y)
+        };
+        assert_eq!(g(1920, 1080), (960, 536, 480, 270));
+        assert_eq!(g(1366, 768), (682, 384, 340, 192));
+        assert_eq!(g(1279, 719), (638, 352, 318, 178));
     }
 
     #[test]
