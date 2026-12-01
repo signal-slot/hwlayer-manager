@@ -15,13 +15,17 @@
 //!
 //! Recorded behaviour that differs from `docs/sync-fences.md` §3.2:
 //!
-//! - §3.2 says the backend may set the CRTC's `OUT_FENCE_PTR`. The source
-//!   (`src/fence.rs`, "`OUT_FENCE_PTR` is discovered but never requested")
-//!   discovers it and reports it per output, but never adds it to a
-//!   request, modeset or not. `InFences` holds plane properties only, so
-//!   "OUT_FENCE_PTR where supported" is not carried by a modeset commit
-//!   today. The test `out_fence_ptr_is_discovered_but_never_in_a_modeset_request`
-//!   pins it.
+//! - §3.2 says the backend may set the CRTC's `OUT_FENCE_PTR`. It does,
+//!   but not through `InFences`, which holds plane properties only
+//!   (`src/fence.rs`, "`OUT_FENCE_PTR` is requested on real commits where
+//!   the CRTC lists it"). The request is built by `OutFences::request`
+//!   (`src/outfence.rs`): on a real commit for a CRTC that lists the
+//!   property, whether or not the caller called
+//!   `DrmBackend::require_out_fence` (that only makes a CRTC without the
+//!   property a refusal). Whether the commit is a modeset is not an input
+//!   either. The test
+//!   `in_fences_never_carry_out_fence_ptr_and_out_fences_request_it_on_a_modeset_commit`
+//!   pins both halves.
 //! - §3.2 says `check` returns `Rejected` for a fenced buffer on a plane
 //!   without `IN_FENCE_FD`; that holds, also for the modeset frame.
 //!
@@ -244,7 +248,7 @@ fn a_modeset_without_fences_carries_no_fence_property() {
             assert!(fences.duplicates().is_empty());
         }
         // Support alone adds nothing: IN_FENCE_FD and OUT_FENCE_PTR are
-        // listed on every recorded plane and CRTC, and still not used.
+        // listed on every recorded plane and CRTC, and adds nothing to `in_fences`.
         assert!(table.plane_in_fence(plane_of(&first.plan, 0)).is_some());
         assert!(table.output_out_fence(first.caps.outputs[0].id).is_some());
         // A fence on a buffer that is not in the frame changes nothing.
@@ -257,10 +261,9 @@ fn a_modeset_without_fences_carries_no_fence_property() {
 }
 
 #[test]
-fn out_fence_ptr_is_discovered_but_never_in_a_modeset_request() {
-    // Differs from §3.2 ("request OUT_FENCE_PTR on the CRTC, where
-    // supported"); recorded as it is. The table knows the CRTC's property
-    // id, but the only request input it produces is `IN_FENCE_FD`.
+fn in_fences_never_carry_out_fence_ptr_and_out_fences_request_it_on_a_modeset_commit() {
+    // `FenceTable::in_fences` produces `IN_FENCE_FD` only; the CRTC's
+    // `OUT_FENCE_PTR` comes from `OutFences::request`, on a commit only.
     for soc in &SOCS {
         let first = First::new(soc);
         let mut table = table(soc, &[]);
@@ -280,6 +283,19 @@ fn out_fence_ptr_is_discovered_but_never_in_a_modeset_request() {
                 assert_ne!(p.property, out_fence);
             }
         }
+        // The out-fence half: one entry on the CRTC for a real commit
+        // (the modeset commit is one), none for a check.
+        let out_fences = composition_drm::outfence::OutFences::new();
+        let commit = out_fences
+            .request(&table, crtc, Purpose::Commit)
+            .unwrap()
+            .expect("CRTC lists OUT_FENCE_PTR");
+        let p = commit.property();
+        assert_eq!((p.object, p.property), (crtc.0, out_fence), "{}", soc.name);
+        assert!(out_fences
+            .request(&table, crtc, Purpose::Check)
+            .unwrap()
+            .is_none());
     }
 }
 
