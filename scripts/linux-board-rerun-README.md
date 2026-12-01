@@ -43,8 +43,7 @@ them into any file):
 - `drm-harness`
 - [board-scenarios.sh](board-scenarios.sh)
 - [display-guard.sh](display-guard.sh)
-- `linux-board-preflight.sh` **(planned)**, if it
-  has landed
+- [linux-board-preflight.sh](linux-board-preflight.sh)
 - [picture-hook.sh](picture-hook.sh) and [camera-check.py](camera-check.py)
   only if the pictures are judged on the board; the usual place is the host
   (step 6), so they need not be copied.
@@ -57,12 +56,14 @@ and `trace-check`, and the preflight (step 3) shows the connectors.
 ## 3. Preflight
 
 ```sh
-sh linux-board-preflight.sh          # (planned) read-only
+sh linux-board-preflight.sh          # read-only
 ```
 
-`linux-board-preflight.sh` **(planned)** is the
+[linux-board-preflight.sh](linux-board-preflight.sh) is the
 read-only check of the board before a run (DRM nodes, connectors, modes,
-active display units). If it is not present, collect the same by hand,
+active display units); see
+[linux-board-preflight-README.md](linux-board-preflight-README.md). If it
+fails to run on a board, collect the same by hand,
 read-only: the connectors and their `modes` files under `/sys/class/drm/`
 (sysfs names them `cardN-<TYPE>-<n>`, for example `card0-HDMI-A-1`), and
 `systemctl is-active` of the display units. Pick the card (`--device`) and
@@ -125,22 +126,14 @@ to the logs. The script prints one `ROW name RESULT` line per row. Exit: 0 all
 selected rows PASS, 1 a row FAILed, 2 usage, 3 BLOCKED or NOT-RUN with no
 FAIL.
 
-**Per-row host time.** A per-row host time recorded by the script itself is
-**(planned)** (item row-host-time). Until it lands, run the rows one at a
-time and note the host's UTC time before and after each, keeping the
-picture counter and `--out` the same so the result files accumulate:
-
-```sh
-for r in A1 A2 A3 A4 A5 A6; do
-    date -u +"%Y-%m-%dT%H:%M:%SZ start $r"
-    sh board-scenarios.sh --trace --rows $r ... HARNESS
-    date -u +"%Y-%m-%dT%H:%M:%SZ end $r"
-done
-```
-
-The host time is the time on the machine you run the commands from, not the
-board's clock (the board's clock may be wrong). Record both start and end
-for every row.
+**Per-row host time.** The script records it itself: every row's
+`result.txt` has `host_start=`, `host_end=` (UTC, ISO-8601) and
+`host_seconds=`, and each `ROW name RESULT` line on stdout ends with the same
+three fields. Take the per-row times from those; no `date -u` loop is needed,
+and one run of all six rows is enough. The time is the clock of the machine
+that runs `board-scenarios.sh`. If that is the board, its clock may be wrong:
+note the host's own UTC time before and after the whole run as a cross-check.
+See [board-scenarios-README.md](board-scenarios-README.md).
 
 Row notes: A5 (modeset) is `BLOCKED` (exit 3) on a connector with one mode;
 that is a result, with the harness's reason, not a failure. A3 runs a TERM
@@ -178,9 +171,18 @@ the board.
      A5 uses `--scenario modeset --modeset-compare changed|drawing`:
      `changed` compares against the picture before the switch, `drawing`
      expects the two-planes colours, for a sink that scales both modes to the
-     full screen so that the pictures look alike. Row A5 wiring of
-     `--modeset-compare` into the hook is **(planned)** (item
-     modeset-compare-wire); until then, run the compare by hand.
+     full screen so that the pictures look alike. Row A5 is wired:
+     run `board-scenarios.sh --modeset-compare drawing --hook
+     picture-hook.sh`; the script passes the value to the hook as
+     `PICTURE_MODESET_COMPARE` (A5 only), and the hook runs
+     `scenario-expect.py --scenario modeset --modeset-compare drawing --panel
+     full` itself, writing `PICTURE_DIR/A5-hold-start-N.expect.json` (picture
+     size is `scenario-expect.py`'s default 1920x1080). Without the option the
+     hook uses `A5.json` from `PICTURE_EXPECT_DIR`. **`changed` does not work
+     with the hook:** it needs a picture from before the switch and the hook
+     takes one per hold, so the picture is logged as `error (camera-check
+     status N)`; use `drawing` with the hook, and judge `changed` by hand with
+     `--compare`.
      A6 has two pictures: `--scenario recovery --phase before` and `--phase
      after`.
    - KVM pictures are the whole screen: use `--panel full`
@@ -199,11 +201,12 @@ the board.
    See [picture-hook-README.md](picture-hook-README.md).
 3. **KVM MCP tool fallback.** If the KVM MCP tool writes its file outside
    `$TMPDIR`, where the agent cannot move it, do not use the tool: use
-   `kvm-snapshot.sh` **(planned; check that it exists)**. It
-   is meant to save one NanoKVM frame to a path you choose, with the address
+   [kvm-snapshot.sh](kvm-snapshot.sh) (see
+   [kvm-snapshot-README.md](kvm-snapshot-README.md)). It
+   saves one NanoKVM frame to a path you choose, with the address
    and credentials taken from the environment, never from arguments or
-   files. Use it as `PICTURE_CAPTURE`. If it is not on the tip and the tool's
-   file cannot be moved, report the pictures as not taken, with the reason;
+   files. Use it as `PICTURE_CAPTURE`. If it
+   cannot be used either, report the pictures as not taken, with the reason;
    do not invent a verdict.
 4. Judge by hand if needed: `python3 -I camera-check.py PICTURE EXPECT.json
    --panel full [--compare PICTURE2]`.
@@ -274,7 +277,8 @@ to `/tmp` on the board (only those; the board is otherwise unchanged).
 - The board, the date, and the commit of the checkout built.
 - Every `VERDICT` line and every `SCENARIO`/`ROW` result line, with exit
   codes; BLOCKED rows with the harness's reason.
-- The host time (UTC, host clock) at the start and end of every row.
+- The host time (UTC) at the start and end of every row, from the
+  `host_start=`/`host_end=` fields.
 - Trace counts per row from `trace-check`: commit, latched, released,
   dropped, plus which event types occurred, and that `dropped(replaced)` and
   `caps_changed` cannot be produced by a board run.
