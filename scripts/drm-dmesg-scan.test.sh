@@ -34,6 +34,11 @@ check rk-vblank 1 ": vblank wait timeout: " "$data/rk3588.txt" --soc rk3588
 check rk-postbuf 1 ": VOP2 POST_BUF_EMPTY / underrun: " "$data/rk3588.txt" --soc rk3588
 check rk-refusal 1 ": atomic check refusal: " "$data/rk3588.txt" --soc rk3588
 check rk-other 1 ": other drm error: " "$data/rk3588.txt" --soc rk3588
+# Real capture, read in place (not copied): observed 2026-11-28, NanoPC-T6.
+# Its 14 dmesg lines are bind/init and panthor GPU start-up lines, none of
+# them a refused commit, flip timeout or underrun, so the result is clean.
+rec=$here/../crates/composition-drm/tests/data/rk3588/debugfs-2026-11-28-dmesg.txt
+check rk-recorded-clean 0 "DMESG-SCAN: rk3588 clean" "$rec" --soc rk3588
 check 2711-count 1 "DMESG-SCAN: bcm2711 6 findings" "$data/vc4.txt" --soc bcm2711
 check 2711-underrun 1 ": vc4 underrun or FIFO: " "$data/vc4.txt" --soc bcm2711
 check 2711-commit 1 ": commit_done timeout: " "$data/vc4.txt" --soc bcm2711
