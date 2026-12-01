@@ -14,19 +14,19 @@
 //! attaches a fence to the buffer of every frame but the first with
 //! `DrmBackend::set_acquire_fence`.
 //!
-//! # Gap: the out-fence of frame N cannot be taken
+//! # Out-fence: opt-in, taken from the backend
 //!
-//! The intended chain is "the `OUT_FENCE_PTR` fd of frame N is the acquire
-//! fence of frame N+1". The merged API cannot express it: the backend never
-//! requests `OUT_FENCE_PTR` (see the docs of `composition_drm::fence`),
-//! because the descriptor the kernel writes there can only be owned through
-//! `OwnedFd::from_raw_fd`, which the crate's `forbid` lint rejects, and
-//! this example is written in the same safe subset. The example therefore prints
-//! `OUT_FENCE_PTR requested by the backend: no` and uses the closest working
-//! form: a signalled `sync_file` made from a DRM syncobj stands in for the
-//! out-fence of the frame before. It exercises the `IN_FENCE_FD` half of the
-//! chain only. If the device cannot make one, the frames are presented
-//! without fences and the output says so.
+//! The chain is "the `OUT_FENCE_PTR` fd of frame N is the acquire fence of
+//! frame N+1". The out-fence is opt-in per output: where the CRTC lists
+//! `OUT_FENCE_PTR` the example calls `DrmBackend::require_out_fence`, and
+//! after each `present` it takes the fence of that commit with
+//! `DrmBackend::take_out_fence` (before the latch, which closes it) and
+//! attaches it to the next frame's buffer with `set_acquire_fence`. The
+//! example owns no descriptor it did not get from the backend. Where the
+//! CRTC lists no `OUT_FENCE_PTR` it says so and falls back to a signalled
+//! `sync_file` made from a DRM syncobj as a stand-in, which exercises the
+//! `IN_FENCE_FD` half only. If the device cannot make one either, the frames
+//! are presented without fences and the output says so.
 //!
 //! Nothing here was run on hardware; it takes the display over, so run it
 //! only on a device meant for that.
@@ -109,14 +109,22 @@ fn run(device: &str, frames: u32) -> Result<(), String> {
     let out_fence = engine.backend().output_out_fence_supported(output);
     println!("IN_FENCE_FD listed on {in_fence} of {planes} planes");
     println!("OUT_FENCE_PTR listed on output {output:?}: {out_fence}");
-    println!("OUT_FENCE_PTR requested by the backend: no (the fd cannot be owned in safe code)");
+    if out_fence {
+        engine.backend_mut().require_out_fence(output, true);
+        println!(
+            "OUT_FENCE_PTR required for output {output:?}: frame N's out-fence feeds frame N+1"
+        );
+    } else {
+        println!("OUT_FENCE_PTR not listed: no out-fence is requested");
+    }
     if in_fence == 0 {
         println!("fence_chain: the driver lists no IN_FENCE_FD; nothing to chain, exiting");
         return Ok(());
     }
     if !out_fence {
         println!(
-            "fence_chain: the driver lists no OUT_FENCE_PTR; frame N has no out-fence to give"
+            "fence_chain: the CRTC lists no OUT_FENCE_PTR; frame N has no out-fence to give, \
+             using a stand-in fence"
         );
     }
 
@@ -152,12 +160,17 @@ fn run(device: &str, frames: u32) -> Result<(), String> {
         ids.push(id);
     }
 
+    let mut previous_out: Option<OwnedFd> = None;
     for (n, &id) in ids.iter().enumerate() {
-        let mut fenced = false;
+        let mut fenced = "none";
         if n > 0 {
-            if let Some(fence) = stand_in_fence(engine.backend()) {
+            let (fence, kind) = match previous_out.take() {
+                Some(fd) => (Some(fd), "frame N-1 out-fence"),
+                None => (stand_in_fence(engine.backend()), "stand-in"),
+            };
+            if let Some(fence) = fence {
                 match engine.backend_mut().set_acquire_fence(id, fence) {
-                    Ok(()) => fenced = true,
+                    Ok(()) => fenced = kind,
                     Err(e) => println!("frame {n}: cannot attach fence: {e}"),
                 }
             }
@@ -170,14 +183,13 @@ fn run(device: &str, frames: u32) -> Result<(), String> {
         let submission = engine
             .present(&frame)
             .map_err(|e| format!("frame {n}: present refused: {e:?}"))?;
-        println!(
-            "frame {n}: submitted {submission:?}, in-fence {}",
-            if fenced {
-                "attached (stand-in)"
-            } else {
-                "none"
+        println!("frame {n}: submitted {submission:?}, in-fence {fenced}");
+        if out_fence {
+            previous_out = engine.backend_mut().take_out_fence(output);
+            if previous_out.is_none() {
+                println!("frame {n}: the backend kept no out-fence");
             }
-        );
+        }
         wait_presented(&mut engine, submission).map_err(|e| format!("frame {n}: {e}"))?;
         println!("frame {n}: latched");
     }
