@@ -26,6 +26,8 @@
 #                 one reads a regular-file fixture, no serial device),
 #                 every other scripts/*.test.sh not run unconditionally, each
 #                 skipped with a message when a tool it needs is missing,
+#                 the WP0 Later tests (check-wp0-later-pages, wp0-later-run,
+#                 wp0-later-summary, wp0-later-synthetic),
 #                 m2-pipeline.test.sh and m2scene-trace.test.sh (the last two
 #                 are skipped when python3 or cargo is missing).
 #                 The three that take a base ref get origin/main and are
@@ -44,7 +46,7 @@ for a in "$@"; do
         --keep-going) keep_going=1 ;;
         --cross) cross=1 ;;
         --lint) lint=1 ;;
-        -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+        -h|--help) sed -n "2,35p" "$0"; exit 0 ;;
         *) echo "unknown argument: $a" >&2; exit 2 ;;
     esac
 done
@@ -190,7 +192,9 @@ if [ "$lint" -eq 1 ]; then
         check-zephyr-apps: display-guard: picture-hook: \
         scenario-expect:python3 scenario-report:python3 \
         twoplane-expect:python3 check-readme-docs: \
-        check-wp5-claims: check-wp5-docs: imx95-m7-uart-capture:; do
+        check-wp5-claims: check-wp5-docs: imx95-m7-uart-capture: \
+        check-wp0-later-pages: wp0-later-run: \
+        wp0-later-summary:python3 wp0-later-synthetic:python3; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
