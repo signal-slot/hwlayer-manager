@@ -106,8 +106,8 @@ from what `m2scene` itself prints.
 
 - Missing: the refresh period in the CETRACE header. The header lists
   `clock`, `freq_hz`, `t0`, `build` and `board` only. The mode, including
-  `refresh_mhz`, is printed on a separate `MODE` line as
-  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383, 827-835.
+  `refresh_mhz`, is printed on a separate `MODE` line as width x height at
+  N.NNN Hz. read from source: m2scene.rs:375-383, 827-835.
 - Effect: late frames (metric 3) need `--refresh-hz` (or `--refresh-us`)
   typed in by hand from the `MODE` line, and a typo changes the count without
   any check; the tools state that the caller's value is not verified.
