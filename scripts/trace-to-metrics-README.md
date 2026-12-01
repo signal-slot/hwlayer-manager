@@ -112,3 +112,10 @@ these lines (the harness lines in the log are skipped):
     METRIC id=M-6.violations name="event order violations" unit=events value=0
 
 `bad-unknown-version.log` (`v=2`) is exit 2: `line 6: unknown version 2`.
+
+## Event names
+
+A CETRACE line whose `ev=` is not an event type, or has none, is exit 2 with
+`trace-to-metrics.py: <file>:<line>: unknown event "<name>"` on stderr, as in
+`check-trace-log.sh` and `trace-events.sh`. The `EVENTS` constant near the top
+of the script must follow `docs/trace-format.md` section 3.4, in its order.
