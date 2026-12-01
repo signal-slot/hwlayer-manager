@@ -125,6 +125,38 @@ frun rt-prose 0 a.md '/* 0 means "no token: complete". */'
 frun rt-real-eq 1 a.txt "to""ken = abcdef123" "== credential =="
 frun rt-real-eq-prefix 1 a.txt "api_to""ken = abcdef123" "== credential =="
 frun rt-real-pw 1 a.txt "pass""word: hunter22" "== credential =="
+
+# Narrowed token rule: identifiers, calls, types, hex numbers and prose are not
+# credentials; quoted or opaque mixed letter/digit literals still are.
+frun tok-size-of 0 a.txt "let to""ken = size_of::<ReadyToken>();"
+frun tok-hex 0 a.txt "let mut to""ken = 0xDEAD_BEEF;"
+frun tok-hex-suffix 0 a.txt "let mut to""ken = 0xDEAD_BEEF_u64;"
+frun tok-prose 0 a.txt "// Time-out is per to""ken: once one buffer waits"
+frun tok-prose-failed 0 a.txt "/// A failed to""ken: the buffer is refused"
+frun tok-self-field 0 a.txt "let to""ken = self.next;"
+frun tok-quoted-real 1 a.txt "to""ken=\"abc123secret\"" "== credential =="
+frun tok-single-quoted 1 a.txt "to""ken = 'abc123secret'" "== credential =="
+frun tok-opaque 1 a.txt "api_to""ken: 9f8e7d6c5b" "== credential =="
+frun pw-hunter2-yaml 1 a.txt "pass""word: hunter2" "== credential =="
+frun tok-jwt 1 a.txt "to""ken: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig123" "== credential =="
+frun tok-dotted 1 a.txt "to""ken=abc123.secret" "== credential =="
+frun tok-b64-plus 1 a.txt "to""ken: AbC+/9xyz" "== credential =="
+frun tok-b64-slash 1 a.txt "to""ken=Abcdef/ghij" "== credential =="
+frun tok-not-hiding 1 a.txt "to""ken: u64 and to""ken=abc123secret" "== credential =="
+
+# Redaction fixtures: allowlisted per file and per text; the same text elsewhere
+# or a different real-looking value in the same file stays flagged.
+fxip="10.9.8"".7"
+oip="10.20.30"".41"
+omac="02:11:22:33:44:""55"
+frun fx-bundle-scenarios 0 scripts/board-run-bundle-scenarios.test.sh "echo planted $fxip $mac"
+frun fx-bundle-other-file 1 scripts/other.sh "echo planted $fxip" "== IPv4 address =="
+frun fx-bundle-other-ip 1 scripts/board-run-bundle-scenarios.test.sh "echo board $oip" "== IPv4 address =="
+frun fx-bundle-other-mac 1 scripts/board-run-bundle-scenarios.test.sh "echo mac $omac" "== MAC address =="
+frun real-ip-doc 1 docs/a.md "board at $oip" "== IPv4 address =="
+frun real-tty-doc 1 docs/a.md "console /dev/tty""USB3" "== serial/UART path =="
+frun getty-unit 0 docs/a.md "getty@tty1.service is active"
+frun real-ssh-still 1 docs/a.md "ssh root@""board1.lan" "== user@host ssh target =="
 frun rt-real-ghp 1 a.txt "to""ken: ghp_xxx1234"
 frun rt-real-after-ctor 1 a.rs "let token = ReadyToken(7); to""ken = abcdef123;x"
 frun rt-real-after-int 1 a.rs "next_token: u64, to""ken: ghp_abc123"

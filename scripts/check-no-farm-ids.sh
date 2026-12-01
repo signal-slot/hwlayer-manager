@@ -24,7 +24,15 @@ TSNET='[A-Za-z0-9-]+\.ts\.net'
 SERIAL='/dev/(ttyUSB|ttyACM)([0-9]+|[^0-9<${]|$)|/dev/serial/by-(id|path)/'
 SSHTGT='ssh[[:space:]]+([^[:space:]@]+[[:space:]]+)*[a-z_][a-z0-9_-]*@[A-Za-z0-9]|(^|[^A-Za-z0-9_.@/-])[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}'
 MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
-CRED='(password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}'
+# A credential is a name followed by a literal value.  password/passwd: any
+# opaque unquoted word or a quoted string.  token: a quoted string of 3+
+# characters, or an unquoted opaque literal mixing letters and digits
+# (abc123secret), JWT-like (a.b.c) or base64-like (+ /) value, not followed by
+# ( : < (a call, path or prose).
+# Identifiers, types, calls, 0x.. numbers and prose after "token:" are not
+# credentials.  An unquoted all-letter token value is not caught (accepted).
+CREDVAL='([A-Za-z][A-Za-z_-]*[0-9]|[1-9][0-9]*[A-Za-z_-]|[A-Za-z][A-Za-z_-]*[+/])[A-Za-z0-9_+/.-]*($|[^A-Za-z0-9_+/.(:<-])'
+CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|'"$CREDVAL"')'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
 ALLOW=(
@@ -35,6 +43,7 @@ ALLOW=(
   '@(example\.(com|org|net|invalid)|users\.noreply\.github\.com)|documentation, .invalid or noreply addresses'
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
+  'getty@tty[0-9]+\.service|systemd getty unit instance (getty@tty1.service) in a board log or doc, not a mail or ssh target'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
   'agl-dev-community@lists\.automotivelinux\.org|public AGL upstream mailing-list address'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
