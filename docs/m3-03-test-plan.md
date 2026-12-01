@@ -18,10 +18,10 @@ The plan holds no board address, host name, user, credential, serial path or ser
 | Piece | Status |
 | --- | --- |
 | The eight scenes, `tests/board/am62p_r5f/src/scenes.c`, `scenes.h`, `main.c`, `hw_am62p.c`, `host/fake_panel.c` | main |
-| Scenes 9 to 12 of the design, their firmware, their host checks | planned (§10) |
+| Scenes 9 to 12 of the design: firmware draft `tests/board/am62p_r5f_m3_03/` (`src/m3_03_scenes.c`, `src/main.c`, `host/m3_03_host.c`) | main as a host-checked draft; it has not run on the board (§10) |
 | `scripts/camera-check.py`, `scripts/am62p-scenes.py` (`expect`, `summary`) | main; `am62p-scenes.py` knows scenes 1 to 8 only, so scenes 9 to 12 need an extension (§10) |
-| `scripts/am62p-r5f-run.sh` | planned (another item of the plan) |
-| The host simulation of the safety flip and producer failure on two-plane | planned (another item; this plan does not duplicate it, §10) |
+| `scripts/am62p-r5f-run.sh` | main (`scripts/am62p-r5f-run.sh`, self-test `scripts/am62p-r5f-run.test.sh`); not yet run for scenes 9 to 12 |
+| The host simulation of the safety flip and producer failure on two-plane: `backends/twoplane/tests/m3_03_host.rs`, `staleness_monitor_min.rs`, `safety_interleave_min.rs`, `app_disable_min.rs`, `producer_failure_min.rs` | main. These are host simulations behind a fake panel, **not board results**; they show no real GO bit, concurrency or cache behaviour. Gaps, among them scene 12 (no host test): [`m3-03-host-coverage.md`](m3-03-host-coverage.md) |
 
 ## 1. What this plan decides, and the unknowns it keeps
 
@@ -285,7 +285,7 @@ Nothing here exists, and this plan does not change the firmware. For whoever wri
 6. **Colours:** a marker colour for the half-drawn buffer (magenta) and a third application colour (yellow), as `SCENES_*` constants next to the existing four.
 7. **A record of flush calls** in the host fake (`host/fake_panel.c`): every call's base and length, compared with what each scene drew (design, scene 12); and the same check in the firmware for the line size alignment.
 8. **The region's MPU attribute** printed as `cacheable <0|1|unknown>`: read from the Zephyr configuration or the core's registers (not read yet; design scene 12).
-9. **Host checks first**, none of them duplicated here: the offset sweep, the three stop points, the burst of N at and across a frame start, and flush recording, on `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`. The planned host simulation of M3-03 (another item) covers the same ground in `backends/twoplane/tests/`; whichever lands first, these plan numbers are the parameters (14 offsets, 20 trials; the burst rows of §4.3; 3 repetitions of T9) so the host and the board run the same trials.
+9. **Host checks first**, none of them duplicated here: the offset sweep, the three stop points, the burst of N at and across a frame start, and flush recording, on `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`. The host simulation of M3-03 now on main (`backends/twoplane/tests/m3_03_host.rs` and the `*_min.rs` tests; coverage and gaps in `m3-03-host-coverage.md`, scene 12 has no host test; they are not board results) covers the same ground; these plan numbers are the parameters (14 offsets, 20 trials; the burst rows of §4.3; 3 repetitions of T9) so the host and the board run the same trials.
 10. **Scripts:** `scripts/am62p-scenes.py` needs the scenes 9 to 12 (names `producer-stop-a/b/c`, `flip-during-commit`, `burst`, `cache-flushed`, `cache-unflushed`; EXPECT from B0 and the third colour), a `summary` that reads `SCENE`, `HIST`, `STEP` and `RESULT M3-03`, and accepts a name with a dash and a letter. `scripts/check-m3-report.sh` may need an M3-03 section check once the report has one. Until then the EXPECT files are written by hand from §5 to §8 and kept in the evidence directory.
 11. **A second producer thread** with its mutex (design, "what concurrent can mean") and the A53 producer are not in this plan; they are listed in §11.
 
