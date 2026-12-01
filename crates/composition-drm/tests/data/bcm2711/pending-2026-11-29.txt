@@ -1,0 +1,76 @@
+# pending_probe, reTerminal CM4 (BCM2711 HVS5), kernel 6.12.47+rpt-rpi-v8, observed 2026-11-29 host UTC (03:02).
+# Quoted from docs/vc4-hvs-session-cm4-pending-2026-11-29.md (--flips 10, three --replace runs, --replace-blocking, --cursor-move).
+# Per-run header lines (DEVICE, MODE, START, OVERLAY, SETUP, RESTORE, closing VERDICT) are left out, as in the doc.
+# Board facts: connector 47, CRTC 90, running mode 720x1280@60, overlay plane 127, primary 79 (fb 722), cursor plane 677.
+# Section replace holds three runs, each started by a '# run N' line.
+# RUN flips
+DATE 2026-11-29 03:02:01 UTC
+KERNEL 6.12.47+rpt-rpi-v8
+DRIVER vc4 version 0.0.0
+MODE 720x1280@60Hz connector 47 crtc 90 (running mode, no modeset)
+START crtc_active=1 overlay=127 primary=79 primary_fb=722 fresh_primary=0
+OVERLAY size=360x640 dst=180,320 buffers=3
+SETUP commit=ok
+SETUP events=1
+FLIP n=1 fb=728 commit=ok seq=7768514 ts_us=141341830261 vblank_before=7768513 vblank_after=7768514 submit_to_event_us=14658 errno=0 return_us=76
+FLIP n=2 fb=729 commit=ok seq=7768515 ts_us=141341846995 vblank_before=7768514 vblank_after=7768515 submit_to_event_us=16716 errno=0 return_us=35
+FLIP n=3 fb=727 commit=ok seq=7768516 ts_us=141341863729 vblank_before=7768515 vblank_after=7768516 submit_to_event_us=16682 errno=0 return_us=48
+FLIP n=4 fb=728 commit=ok seq=7768517 ts_us=141341880463 vblank_before=7768516 vblank_after=7768517 submit_to_event_us=16708 errno=0 return_us=29
+FLIP n=5 fb=729 commit=ok seq=7768518 ts_us=141341897196 vblank_before=7768517 vblank_after=7768518 submit_to_event_us=16712 errno=0 return_us=27
+FLIP n=6 fb=727 commit=ok seq=7768519 ts_us=141341913930 vblank_before=7768518 vblank_after=7768519 submit_to_event_us=16713 errno=0 return_us=27
+FLIP n=7 fb=728 commit=ok seq=7768520 ts_us=141341930664 vblank_before=7768519 vblank_after=7768520 submit_to_event_us=16717 errno=0 return_us=26
+FLIP n=8 fb=729 commit=ok seq=7768521 ts_us=141341947398 vblank_before=7768520 vblank_after=7768521 submit_to_event_us=16728 errno=0 return_us=31
+FLIP n=9 fb=727 commit=ok seq=7768522 ts_us=141341964131 vblank_before=7768521 vblank_after=7768522 submit_to_event_us=16673 errno=0 return_us=52
+FLIP n=10 fb=728 commit=ok seq=7768523 ts_us=141341980866 vblank_before=7768522 vblank_after=7768523 submit_to_event_us=16711 errno=0 return_us=28
+SUMMARY flips: submitted=10 events=10 missed=0 mean_interval_us=16733 seq_gaps=0
+# RUN replace
+# run 1
+A commit=ok fb=728 errno=0 return_us=31
+B_TEST_ONLY commit=ok fb=729 errno=0 return_us=25
+B commit=EBUSY fb=729 errno=16 return_us=23
+EVENT n=1 seq=7768527 ts_us=141342047800
+VBLANK before=7768526 after=7768532
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=728 shows=A
+VERDICT replace_pending: refused errno=EBUSY
+# run 2
+A commit=ok fb=728 errno=0 return_us=31
+B_TEST_ONLY commit=ok fb=729 errno=0 return_us=22
+B commit=EBUSY fb=729 errno=16 return_us=20
+EVENT n=1 seq=7768537 ts_us=141342215138
+VBLANK before=7768536 after=7768542
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=728 shows=A
+VERDICT replace_pending: refused errno=EBUSY
+# run 3
+A commit=ok fb=728 errno=0 return_us=32
+B_TEST_ONLY commit=ok fb=729 errno=0 return_us=23
+B commit=EBUSY fb=729 errno=16 return_us=21
+EVENT n=1 seq=7768547 ts_us=141342382476
+VBLANK before=7768546 after=7768552
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=728 shows=A
+VERDICT replace_pending: refused errno=EBUSY
+# RUN blocking
+A commit=ok fb=728 errno=0 return_us=40
+B commit=ok fb=729 errno=0 return_us=33349
+EVENT n=1 seq=7768557 ts_us=141342549814
+EVENT n=2 seq=7768558 ts_us=141342566547
+VBLANK before=7768556 after=7768564
+EVENTS arrived=2 expected=2 a_event=yes b_event=yes
+COUNTS a_events=1 b_events=1 c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=729 shows=B
+VERDICT replace_pending_blocking: accepted
+# RUN cursor
+CURSOR plane=677 size=64x64
+A commit=ok fb=728 errno=0 return_us=30
+C commit=EBUSY plane=677 errno=16 return_us=24
+EVENT n=1 seq=7768568 ts_us=141342733884
+VBLANK before=7768567 after=7768573
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=728 shows=A
+VERDICT cursor_move_pending: refused errno=EBUSY
