@@ -12,25 +12,48 @@ conclusion drawn in the linked doc or here.
 
 | Question | Status | Evidence |
 |---|---|---|
-| Q2 bandwidth and underrun | open | none yet (board sessions running) |
+| Q2 bandwidth and underrun | answered for one output at 1920x1080@60 (CM4 and Pi 5); two outputs, 4K, 120 Hz, YUV and modifiers not measured | [CM4 load 11-30](bcm2711-cm4-load-2026-11-30.md), [CM4 load 11-28](bcm2711-cm4-load-2026-11-28.md), [Pi 5 load](bcm2712-load-2026-11-28.md) |
 | Q3 modifier set per generation | partly answered (CM4 answered; Pi 5 half not done) | [CM4 IN_FORMATS](bcm2711-cm4-in-formats-2026-11-28.md) |
 | Q7 two active outputs | partly answered (CM4 answered; Pi 5 not answerable with the current setup) | [CM4 two outputs](bcm2711-cm4-two-outputs-2026-11-28.md), [Pi 5](bcm2712-two-outputs-2026-11-28.md) |
 | Q11 CM4 display check | answered for HDMI-A-1; DSI-1 not looked at | [CM4 glass](bcm2711-cm4-glass-2026-11-28.md) |
 
 ## Q2. Bandwidth and underrun
 
-Status: **open: the board sessions (hvs_load_probe ladder on the CM4 and the Pi 5) are running; results will
-be added.**
+Status: **answered for one output** (CM4 and Pi 5). Still open: two outputs loaded at once, 4K modes, YUV
+and modifiers, concurrent CPU or GPU memory load, the cause of the late flips (HVS or commit path), why 15 to
+17 layers on DSI-1 are clean again, and whether late steps look wrong on glass.
 
-What is known without a ladder:
+CM4 (BCM2711, HVS5), from [`bcm2711-cm4-load-2026-11-30.md`](bcm2711-cm4-load-2026-11-30.md) and
+[`bcm2711-cm4-load-2026-11-28.md`](bcm2711-cm4-load-2026-11-28.md) (the 2026-11-30 onset supersedes the
+2026-11-28 one by one layer):
 
-- Both boards read `hvs_underrun` 0 under the light loads they ran: up to three planes on one output on the
-  CM4 at 1920x1080@60 ([glass](bcm2711-cm4-glass-2026-11-28.md) §5), two outputs with two planes each
-  ([two outputs](bcm2711-cm4-two-outputs-2026-11-28.md)). observed 2026-11-28
-- No threshold where `hvs_underrun` moves or frames drop is known. The source reading of the load and
-  core-clock logic is [`../vc4-hvs-load-source.md`](../vc4-hvs-load-source.md); it is a prediction, not a
-  measurement. read from source
-- The dlist is far from full at those loads (107 of 4064 words at most, see Q7). observed 2026-11-28
+- `hvs_underrun` is not a usable signal on HVS5: it stayed 0 through every step, including steps where every
+  flip was late. observed 2026-11-30
+- `TEST_ONLY` is not sufficient on HVS5. With full-screen layers each downscaled 2x, XRGB8888, one output:
+  clean up to 4 layers at 1920x1080@60 (HDMI-A-1), 5 layers 2 or 3 late flips of 120, 6 to 10 layers every
+  flip late, from 11 layers `TEST_ONLY` refuses with `ENOSPC`; clean up to 6 layers at 720x1280@60
+  (DSI-1), 7 to 14 layers late, 15 to 17 clean again. No flip missing, no real commit refused after
+  `TEST_ONLY` passed. observed 2026-11-30
+- Safe measured bound for XRGB8888 on one output: at most 4 such layers at 1920x1080@60 and 6 at 720x1280@60.
+  inferred from the eight runs of 2026-11-28 and 2026-11-30
+- Dlist: at most 290 words on one channel accepted, `fw-clk-core` 500 MHz in every sample. observed 2026-11-30
+
+Pi 5 (BCM2712), from [`bcm2712-load-2026-11-28.md`](bcm2712-load-2026-11-28.md): **no threshold reached at
+1920x1080@60, one output, XRGB8888; `TEST_ONLY` sufficient for every state tried; the first limit a backend
+meets is LBM/UPM `-ENOSPC`, never the load tracker.** `hvs_underrun` stayed 0, no flip late or missing in any
+accepted step; all 46 rejections were `-ENOSPC`. observed 2026-11-28. Not measured: two outputs (HDMI-A-2 has
+no sink), 4K or 120 Hz, YUV and modifiers, concurrent CPU or GPU memory load.
+
+What it means: the two generations differ. The CM4 has no UPM and accepts more layers than the load
+allows, so `TEST_ONLY` cannot be the only check there; the Pi 5 refuses on pool space first. inferred
+
+The earlier note, kept for context:
+
+- Both boards read `hvs_underrun` 0 under light loads (up to three planes on one output on the CM4,
+  [glass](bcm2711-cm4-glass-2026-11-28.md) §5; two outputs with two planes each,
+  [two outputs](bcm2711-cm4-two-outputs-2026-11-28.md)). observed 2026-11-28
+- The source reading of the load and core-clock logic is [`../vc4-hvs-load-source.md`](../vc4-hvs-load-source.md);
+  it predicted no CM4 limit and is a prediction, not a measurement. read from source
 
 ## Q3. Modifier set per generation
 

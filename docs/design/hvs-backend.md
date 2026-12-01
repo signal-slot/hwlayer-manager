@@ -273,7 +273,13 @@ render node on both boards is not a display path. — source; observed 2026-11-2
    works; the CM4 has no capture).
 2. **Bandwidth and underrun.** Load the HVS with many large and scaled layers and read
    `hvs_underrun`; find where frames drop while `TEST_ONLY` still passes. No threshold is known;
-   both boards read 0 under two planes only. **Status: open** (board sessions running, 2026-11-29);
+   both boards read 0 under two planes only. **Status: answered for one output** (observed 2026-11-30 CM4, 2026-11-28 Pi 5). CM4: `hvs_underrun` stays 0
+   while flips are late, `TEST_ONLY` is not sufficient; safe bound 4 full-screen 2x-downscaled XRGB8888
+   layers at 1920x1080@60 and 6 at 720x1280@60 ([`../observed/bcm2711-cm4-load-2026-11-30.md`](../observed/bcm2711-cm4-load-2026-11-30.md),
+   [`../observed/bcm2711-cm4-load-2026-11-28.md`](../observed/bcm2711-cm4-load-2026-11-28.md)). Pi 5: no threshold
+   reached at 1920x1080@60, one output, XRGB8888; `TEST_ONLY` sufficient for every state tried; the first
+   limit is LBM/UPM `-ENOSPC`, never the load tracker ([`../observed/bcm2712-load-2026-11-28.md`](../observed/bcm2712-load-2026-11-28.md)).
+   Not measured: two outputs loaded, 4K or 120 Hz, YUV and modifiers, concurrent CPU or GPU memory load;
    summary in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
 3. **Modifier set per generation.** Dump the raw `IN_FORMATS` on the CM4 (not done), check the
    modifier numbering against `drm_fourcc.h`, `TEST_ONLY` a T-tiled and a SAND64 buffer on the Pi 5
