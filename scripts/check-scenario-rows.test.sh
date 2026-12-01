@@ -71,5 +71,16 @@ sh "$script" "$t/nope" >/dev/null 2>&1
 sh "$script" "$t/good/b.sh" "$t/good/empty.py" "$t/good/b.md" >/dev/null 2>&1
 [ $? -eq 1 ] && ok "empty source exits 1" || bad "empty source"
 
+# A6 release fields: the checker reads rows only, so the A6 pass form
+# (`still_busy=7,8 last_shown=7,8 not_released=-`) and a failing one
+# (`not_released=7`) in the script text must not change the verdict.
+mk "$t/rel" A1 A6
+echo '	note "reported=true still_busy=7,8 last_shown=7,8 not_released=- relatched=1"' >>"$t/rel/b.sh"
+if sh "$script" "$t/rel/b.sh" "$t/rel/r.py" "$t/rel/b.md" >/dev/null 2>&1; then ok "A6 not_released=- form accepted"; else bad "A6 not_released=- form"; fi
+mk "$t/rel2" A1 A6
+echo '	note "reported=true still_busy=7,8 last_shown=7,8 not_released=7 relatched=1"' >>"$t/rel2/b.sh"
+sh "$script" "$t/rel2/b.sh" "$t/rel2/r.py" "$t/rel2/b.md" >/dev/null 2>&1
+[ $? -eq 0 ] && ok "release fields are not row ids (not_released=7 ignored here; board-scenarios.sh fails it)" || bad "release field leaked into rows"
+
 [ $fails -eq 0 ] && echo "all tests passed"
 exit $fails
