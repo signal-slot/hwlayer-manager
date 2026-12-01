@@ -46,6 +46,15 @@ else
     bad "fail verdict names overlap"
 fi
 expect "--panel full override" 0 "$root/btop.ppm" "$z" --panel full
+# --panel overrides the file's "panel": the quarter-panel file fails as
+# written, passes with --panel full; --panel auto overrides "full" (auto finds
+# the plane union on this black-background picture, so "outside" fails).
+q=$fx/zorder-b-top-quarter.json
+expect "file panel quarter fails" 1 "$root/btop.ppm" "$q"
+expect "--panel full overrides file corners" 0 "$root/btop.ppm" "$q" --panel full
+expect "--panel auto overrides file full" 1 "$root/btop.ppm" "$z" --panel auto
+grep -q '^FAIL  *outside' "$root/out" && ok "auto override fails on outside" || bad "auto override fails on outside"
+expect "--panel full replaces malformed file panel" 0 "$root/btop.ppm" "$fx/bad-panel.json" --panel full
 expect "wrong --rotation fails" 1 "$root/btop.ppm" "$z" --rotation 180
 expect "--json pass" 0 "$root/btop.ppm" "$z" --json
 grep -q '"pass": true' "$root/out" && ok "json pass true" || bad "json pass true"
@@ -64,6 +73,8 @@ expect "--panel bad value" 2 "$root/btop.ppm" "$z" --panel oval
 expect "missing picture" 2 "$root/none.ppm" "$z"
 expect "missing expectation" 2 "$root/btop.ppm" "$root/none.json"
 expect "invalid JSON" 2 "$root/btop.ppm" "$fx/bad.json"
+expect "malformed panel in file" 2 "$root/btop.ppm" "$fx/bad-panel.json"
+grep -q 'panel needs 4 corners' "$root/err" && ok "malformed panel message" || bad "malformed panel message"
 expect "nothing to check" 2 "$root/btop.ppm" "$fx/no-checks.json"
 expect "compare in file, no second picture" 2 "$root/btop.ppm" "$fx/move.json"
 expect "invalid rotation value" 2 "$root/btop.ppm" "$z" --rotation 45
