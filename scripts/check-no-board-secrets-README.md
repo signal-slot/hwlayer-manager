@@ -78,10 +78,12 @@ flagged.
   types. Three shapes: (1) a credential word, `=` with no space on either
   side, then a bare value (config lines, URL queries, shell assignments); (2) a credential word, `=` (spaces allowed), then a quoted
   literal of 4 or more characters; (3) `password` or `passwd` ` = ` and a bare
-  word at the end of the line. Code such as `let token = size_of::<T>();`,
-  `dc->tokens[i].token = token;` or `let mut token = 0xDEAD_BEEF;` does not
-  match. Values starting with `$`, `<` or `{` (placeholders) never match
-  in shape (2). This replaces the earlier ReadyToken blanking rules.
+  word at the end of the line (only a letter or digit directly before the word
+  hides it, so an env-style assignment to DB_PASSWORD still matches). Code
+  such as `let token = size_of::<T>();`, `dc->tokens[i].token = token;` or
+  `let mut token = 0xDEAD_BEEF;` does not match. Values starting with `$`, `<`
+  or `{` (placeholders) never match in shape (2). This replaces the earlier
+  ReadyToken blanking rules.
 - Any line containing the marker `secrets-ok` (use sparingly, for documented
   non-board examples only).
 - Not scanned at all: the script, its test and `scripts/check-no-farm-ids.sh`

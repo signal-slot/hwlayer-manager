@@ -34,7 +34,7 @@ ALLOW=(
   'tty(USB|ACM|S)?(X|<[A-Za-z_]+>|\$\{?[A-Za-z_]+\}?)|UART placeholder token: ttyX, ttyUSBX, ttyUSB<n>, ttyACM$N; a tty name carrying digits is a real device and stays flagged'
   '@(example\.(com|org|net|invalid)|users\.noreply\.github\.com)|documentation, .invalid or noreply addresses'
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
-  'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
+  '(serial-getty|getty|modprobe)@(tty[0-9]+|drm)\.service|systemd unit instance name in a quoted boot log (modprobe@drm.service, getty@tty1.service), not a mail or ssh target'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
   'agl-dev-community@lists\.automotivelinux\.org|public AGL upstream mailing-list address'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
@@ -42,6 +42,7 @@ ALLOW=(
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(Option|Result|Box|Arc|Rc|Vec|VecDeque|BTreeMap|HashMap)<|Rust field or parameter typed as a standard library generic (token: Option<OwnedFd>), not a credential; a value starting with these type names is a type, not a secret'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
   'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
   '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(\*(mut|const)[[:space:]]+)?[ui](8|16|32|64|128|size)([^A-Za-z0-9_]|$)|Rust field, parameter or binding typed as an integer (token: u64, next_token: u64), not a credential'
@@ -115,6 +116,13 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
+  'crates/composition-drm/src/fence.rs|slot.token = Some(duplicate);|Rust field assignment of an fd Option, not a credential'
+  'scripts/check-no-board-secrets.sh|let token = size_of::<T>()|comment quoting a non-secret Rust binding example, not a credential'
+  'scripts/check-no-board-secrets.sh|dc->tokens[i].token = token;|comment quoting a non-secret C assignment example, not a credential'
+  'scripts/check-no-board-secrets.sh|let mut token = 0xDEAD_BEEF|comment quoting a non-secret poison value example, not a credential'
+  'scripts/check-no-board-secrets-README.md|let token = size_of::<T>()|README example of a non-secret Rust binding'
+  'scripts/check-no-board-secrets-README.md|dc->tokens[i].token = token;|README example of a non-secret C assignment'
+  'scripts/check-no-board-secrets-README.md|let mut token = 0xDEAD_BEEF|README example of a non-secret token value'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
