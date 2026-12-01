@@ -45,6 +45,7 @@ head -3 "$tmp/ebusy.txt" > "$tmp/trunc-replace.txt"
 head -1 "$tmp/ebusy.txt" > "$tmp/trunc-a.txt"
 printf 'A commit=EINVAL fb=1\nB commit=ok fb=2\nVERDICT replace_pending: unknown (A was refused errno=EINVAL)\n' > "$tmp/unknown.txt"
 printf 'hello\nworld\n' > "$tmp/junk.txt"
+td=$here/testdata/pending-probe-expect
 
 check() { # NAME WANT_RC PATTERN ARGS...
     name=$1 want=$2 pat=$3
@@ -85,5 +86,7 @@ check junk 2 "no pending_probe lines" "$tmp/junk.txt"
 check missing-file 2 "cannot read" "$tmp/none"
 check bad-expect 2 "accepted or ebusy" "$tmp/ebusy.txt" --expect-replace maybe
 check bad-n 2 "bad arguments" "$tmp/flips.txt" --expect-flips x
+check cursor-move-pass 0 "CURSOR PASS" "$td/cursor-move-pass.txt" --expect-cursor ebusy
+check cursor-move-fail 1 "CURSOR FAIL" "$td/cursor-move-fail.txt" --expect-cursor ebusy
 
 exit $fail

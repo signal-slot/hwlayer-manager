@@ -2,7 +2,7 @@
 """Judge a saved pending_probe log: flip/latch counts and replace-before-flip.
 
   pending-probe-expect.py [LOG|-] [--expect-replace accepted|ebusy]
-                          [--expect-flips N]
+                          [--expect-flips N] [--expect-cursor accepted|ebusy]
 
 Reads pending_probe stdout (file or stdin) and prints, for what the log holds:
 
@@ -19,6 +19,12 @@ from the FLIP / A,B lines and the verdict is "fail" when an expectation is
 given. The replace result follows the real commit B ("EBUSY" prints `ebusy`,
 any other errno prints as read, "A was refused" prints `unknown`).
 --expect-flips N needs commits=N, flips=N and missed=0.
+--expect-cursor judges a --cursor-move log and prints
+  CURSOR result=<accepted|ebusy|other errno|skipped> a_events=<n> c_events=<n|n/a>
+  CURSOR PASS | CURSOR FAIL <reason>
+PASS needs the VERDICT cursor_move_pending line to give the expected result,
+the C commit line and the COUNTS line to agree with it (accepted: C commit=ok,
+c_events=1; refused: c_events=n/a), a_events=1 and extra_events=0.
 Exit status: 0 = ok (or no expectation), 1 = EXPECT fail or truncated,
 2 = input error (no pending_probe lines, bad arguments).
 Python 3, standard library only.
@@ -30,9 +36,13 @@ FLIP = re.compile(r'^FLIP n=(\d+)\s.*?\bcommit=(\S+)\s.*?\bseq=(\S+)')
 SUMMARY = re.compile(
     r'^SUMMARY flips: submitted=(\d+) events=(\d+) missed=(\d+)')
 CHECK = re.compile(r'^(A|B) commit=(\S+)')
+CURSOR_C = re.compile(r'^C commit=(\S+)')
+COUNTS = re.compile(r'^COUNTS a_events=(\S+) b_events=(\S+) c_events=(\S+) '
+                    r'extra_events=(\S+)')
+CURSOR_VERDICT = re.compile(r'^VERDICT cursor_move_pending: (.*)$')
 VERDICT = re.compile(r'^VERDICT replace_pending: (.*)$')
 KNOWN = re.compile(r'^(DATE|KERNEL|DEVICE|DRIVER|SETUP|FLIP|SUMMARY|VERDICT|'
-                   r'EVENT|A |B |B_TEST_ONLY|PLANE_FB|RESTORE)')
+                   r'EVENT|CURSOR|COUNTS|A |B |C |B_TEST_ONLY|PLANE_FB|RESTORE)')
 
 
 class InputError(Exception):
@@ -41,7 +51,7 @@ class InputError(Exception):
 
 def parse(text):
     r = {"flips": [], "summary": None, "ab": {}, "verdict": None,
-         "seen": False}
+         "seen": False, "c": None, "counts": None, "cverdict": None}
     for line in text.splitlines():
         line = line.strip()
         if KNOWN.match(line):
@@ -61,7 +71,55 @@ def parse(text):
         m = VERDICT.match(line)
         if m:
             r["verdict"] = m.group(1).strip()
+            continue
+        m = CURSOR_C.match(line)
+        if m:
+            r["c"] = m.group(1)
+            continue
+        m = COUNTS.match(line)
+        if m:
+            r["counts"] = m.groups()
+            continue
+        m = CURSOR_VERDICT.match(line)
+        if m:
+            r["cverdict"] = m.group(1).strip()
     return r
+
+
+def judge_cursor(r, want):
+    """Return (output lines, reasons it failed) for a --cursor-move log."""
+    v = r["cverdict"]
+    if v is None:
+        return ["CURSOR FAIL no VERDICT cursor_move_pending line (truncated)"], \
+            ["cursor: no verdict"]
+    if v == "accepted":
+        res = "accepted"
+    elif v.startswith("skipped"):
+        res = "skipped"
+    else:
+        m = re.match(r'refused errno=(\S+)', v)
+        res = errno_result(m.group(1)) if m else "unknown"
+    a_ev, c_ev = (r["counts"][0], r["counts"][2]) if r["counts"] else ("?", "?")
+    out = ["CURSOR result=%s a_events=%s c_events=%s" % (res, a_ev, c_ev)]
+    bad = []
+    if res != want:
+        bad.append("result: want %s, got %s" % (want, res))
+    if r["counts"] is None:
+        bad.append("no COUNTS line")
+    else:
+        if a_ev != "1":
+            bad.append("a_events=%s, want 1" % a_ev)
+        if c_ev != ("1" if res == "accepted" else "n/a"):
+            bad.append("c_events=%s does not fit result %s" % (c_ev, res))
+        if r["counts"][3] != "0":
+            bad.append("extra_events=%s, want 0" % r["counts"][3])
+    c = r["c"]
+    if c is None:
+        bad.append("no C commit line")
+    elif (c == "ok") != (res == "accepted"):
+        bad.append("C commit=%s does not fit result %s" % (c, res))
+    out.append("CURSOR FAIL " + "; ".join(bad) if bad else "CURSOR PASS")
+    return out, bad
 
 
 def errno_result(e):
@@ -86,7 +144,7 @@ def replace_result(r):
     return ("accepted" if b == "ok" else errno_result(b)), True
 
 
-def judge(r, expect_replace, expect_flips):
+def judge(r, expect_replace, expect_flips, expect_cursor=None):
     out, bad = [], []
     if r["summary"] or r["flips"]:
         ok_flips = [f for f in r["flips"] if f[0] == "ok"]
@@ -119,13 +177,17 @@ def judge(r, expect_replace, expect_flips):
             bad.append("no replace data")
         elif res != expect_replace:
             bad.append("replace: want %s, got %s" % (expect_replace, res))
+    if expect_cursor is not None:
+        cout, cbad = judge_cursor(r, expect_cursor)
+        out.extend(cout)
+        bad.extend(cbad)
     if expect_replace is not None or expect_flips is not None:
         out.append("EXPECT fail " + "; ".join(bad) if bad else "EXPECT ok")
     return out, bad
 
 
 def main(argv):
-    path, er, ef = "-", None, None
+    path, er, ef, ec = "-", None, None, None
     args = list(argv)
     try:
         while args:
@@ -134,6 +196,10 @@ def main(argv):
                 er = args.pop(0)
                 if er not in ("accepted", "ebusy"):
                     raise InputError("--expect-replace: accepted or ebusy")
+            elif a == "--expect-cursor":
+                ec = args.pop(0)
+                if ec not in ("accepted", "ebusy"):
+                    raise InputError("--expect-cursor: accepted or ebusy")
             elif a == "--expect-flips":
                 ef = int(args.pop(0))
             elif a.startswith("--"):
@@ -159,7 +225,7 @@ def main(argv):
     if not r["seen"]:
         sys.stderr.write("no pending_probe lines in input\n")
         return 2
-    out, bad = judge(r, er, ef)
+    out, bad = judge(r, er, ef, ec)
     print("\n".join(out))
     return 1 if bad else 0
 
