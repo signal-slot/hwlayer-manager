@@ -58,8 +58,9 @@ esac
 EOS
     cat > "$b/cargo" <<'EOS'
 #!/bin/sh
-mkdir -p target/armv7r-none-eabihf/release
-: > target/armv7r-none-eabihf/release/libcomposition_engine.a
+t=${CARGO_TARGET_DIR:-target}
+mkdir -p "$t/armv7r-none-eabihf/release"
+: > "$t/armv7r-none-eabihf/release/libcomposition_engine.a"
 EOS
     cat > "$b/nm" <<'EOS'
 #!/bin/sh
@@ -87,13 +88,20 @@ stubs=$tmp/stubs
 mkbin "$stubs"
 
 run() { # extra env assignments are passed through "env"; PATH is the stubs
-    (cd "$root" && env FAKE_LIBDIR="$tmp/target-libdir" PATH="$stubs:$sys" "$@" sh "$script") 2>&1
+    (cd "$root" && env -u CARGO_TARGET_DIR FAKE_LIBDIR="$tmp/target-libdir" PATH="$stubs:$sys" "$@" sh "$script") 2>&1
 }
 last() { printf '%s\n' "$1" | tail -n 1; }
 
 # 1. PASS: everything resolves.
 out=$(run); rc=$?
 [ "$(last "$out")" = PASS ] && [ "$rc" -eq 0 ]; check "stub toolchain: PASS, exit 0" $?
+
+# 1b. PASS with CARGO_TARGET_DIR outside the repository (absolute, under $TMPDIR);
+# the stub cargo puts the library only there, so a <repo>/target lookup fails.
+rm -rf "$root/target"
+out=$(run CARGO_TARGET_DIR="$tmp/ext-target"); rc=$?
+[ "$(last "$out")" = PASS ] && [ "$rc" -eq 0 ] && [ -f "$tmp/ext-target/armv7r-none-eabihf/release/libcomposition_engine.a" ] && [ ! -e "$root/target" ]
+check "CARGO_TARGET_DIR outside the repo: PASS, exit 0" $?
 
 # 2. SKIP without clang (PATH has no clang at all), exit 0.
 out=$(cd "$root" && env PATH="$sys" sh "$script" 2>&1); rc=$?
@@ -110,7 +118,7 @@ case $(last "$out") in "SKIP: "*) [ "$rc" -eq 0 ]; check "clang without Arm: SKI
 # 5. SKIP without any linker (no ld.lld, no rust-lld, no arm-none-eabi-gcc).
 nold=$tmp/nold
 mkbin "$nold"; rm "$nold/ld.lld"
-out=$(cd "$root" && env FAKE_LIBDIR="$tmp/target-libdir" PATH="$nold:$sys" sh "$script" 2>&1); rc=$?
+out=$(cd "$root" && env -u CARGO_TARGET_DIR FAKE_LIBDIR="$tmp/target-libdir" PATH="$nold:$sys" sh "$script" 2>&1); rc=$?
 case $(last "$out") in "SKIP: "*linker*|"SKIP: no ld.lld"*) [ "$rc" -eq 0 ]; check "no linker: SKIP, exit 0" $? ;; *) echo "$out"; check "no linker: SKIP, exit 0" 1 ;; esac
 
 # 6. FAIL: the linker reports an undefined symbol, which is named.
