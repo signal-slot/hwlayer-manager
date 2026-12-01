@@ -36,7 +36,7 @@ has "$tmp/linux.txt" 'id=M-3.released name="released buffers" unit=events value=
 $T $D/released.log >"$tmp/rel.txt" || bad "released exit"
 has "$tmp/rel.txt" 'id=M-3.released name="released buffers" unit=events value=3' "released counted"
 has "$tmp/rel.txt" 'id=M-3.latched name="latched frames" unit=frames value=2' "released does not change latched"
-sed 's/ev=released/ev=released_x/' $D/released.log >"$tmp/rel2.log"
+sed 's/ev=released/ev=check/' $D/released.log >"$tmp/rel2.log"
 $T "$tmp/rel2.log" 2>/dev/null | grep -qF 'M-3.released name="released buffers" unit=events value=0' && ok "other ev not counted" || bad "other ev not counted"
 
 for f in bad-nodate bad-version; do
@@ -97,4 +97,20 @@ $T >"$tmp/u.out" 2>"$tmp/u.err"
 [ $? -eq 2 ] && ok "usage exit 2" || bad "usage exit 2"
 [ ! -s "$tmp/u.out" ] && ok "usage: no stdout" || bad "usage: no stdout"
 has "$tmp/u.err" "usage: trace-to-metrics.py" "usage message"
+
+# unknown event type: exit 2, line number and name on stderr, nothing on stdout
+sed 's/ev=latched/ev=bogus/' $D/linux-ok.log >"$tmp/unk.log"
+$T "$tmp/unk.log" >"$tmp/k.out" 2>"$tmp/k.err"
+[ $? -eq 2 ] && ok "unknown event exit 2" || bad "unknown event exit 2"
+[ ! -s "$tmp/k.out" ] && ok "unknown event: no stdout" || bad "unknown event: no stdout"
+has "$tmp/k.err" "unknown event bogus" "unknown event message"
+grep -q 'line [0-9]*: unknown event' "$tmp/k.err" && ok "unknown event line number" || bad "unknown event line number"
+# every known event type is accepted
+for e in hdr check validate commit latched released dropped latch_timeout device_lost caps_changed; do
+    [ $e = hdr ] && ok "known event hdr (the header line itself)" && continue
+    { echo "# date: 2026-01-01"
+      echo "CETRACE v=1 ev=hdr src=linux clock=ns freq=1000000000"
+      echo "CETRACE v=1 ev=$e seq=1 t=1"; } >"$tmp/ev.log"
+    $T "$tmp/ev.log" >/dev/null 2>"$tmp/ev.err" && ok "known event $e" || { bad "known event $e"; cat "$tmp/ev.err"; }
+done
 exit $fail

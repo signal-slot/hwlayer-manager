@@ -19,6 +19,11 @@ class Bad(Exception):
     pass
 
 
+# Same ten event types as EVENTS in trace-events.sh (and composition-trace).
+EVENTS = ("hdr", "check", "validate", "commit", "latched", "released",
+          "dropped", "latch_timeout", "device_lost", "caps_changed")
+
+
 def parse_line(text, n):
     toks = text.split()
     if len(toks) < 3 or not toks[1].startswith("v="):
@@ -31,6 +36,8 @@ def parse_line(text, n):
         f.setdefault(k, v.strip('"'))
     if "ev" not in f:
         raise Bad("line %d: no ev=" % n)
+    if f["ev"] not in EVENTS:
+        raise Bad("line %d: unknown event %s" % (n, f["ev"]))
     for k in ("seq", "t", "at", "tev", "dur", "out", "buf"):
         if k in f and not f[k].isdigit():
             raise Bad("line %d: %s=%s is not an unsigned integer" % (n, k, f[k]))

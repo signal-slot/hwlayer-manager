@@ -90,8 +90,10 @@ with `CETRACE`.
 It checks `ev=` only to count. The events `commit` (with `result=ok`),
 `latched`, `dropped`, `released` and `latch_timeout` are counted into `M-3.*`
 (`M-3.released`, `unit=events`, is 0 when the log has none), and
-`validate` gives `M-5.plane`. Any other `ev=` value
-(including an unknown name) is accepted and ignored, but a line without `ev=`,
+`validate` gives `M-5.plane`. Any other known event type (`hdr`, `check`, `device_lost`,
+`caps_changed`) is accepted and ignored. An `ev=` value that is not one of
+the ten composition-trace event types is exit 2 (`line N: unknown event X`; the
+list is kept in the script, same as `EVENTS` in `trace-events.sh`). A line without `ev=`,
 or a non-`hdr` line without `seq=` and `t=`, is exit 2. The strict event-type
 rules are in [`docs/trace-format.md`](../docs/trace-format.md).
 
