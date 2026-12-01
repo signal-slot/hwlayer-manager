@@ -229,7 +229,7 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/m3-am62p-risks.md`](docs/m3-am62p-risks.md): M3 AM62P board session risk and fallback register.
 - [`docs/am62p-dss-irq-source.md`](docs/am62p-dss-irq-source.md): where SYNC_LOST and underflow are reported (source study).
 - [`docs/am62p-dss-limits-source.md`](docs/am62p-dss-limits-source.md): planes, formats, scaling and blending limits (source study).
-- [`docs/am62p-platform-capabilities-draft.md`](docs/am62p-platform-capabilities-draft.md): TI AM62P section for platform-capabilities (staging draft).
+- [`docs/platform-capabilities.md`, TI AM62P section](docs/platform-capabilities.md#ti-am62p-dss-toradex-verdin-am62p): TI AM62P section of platform-capabilities (merged from the former staging draft).
 - [`docs/m3-03-r5f-fault-source.md`](docs/m3-03-r5f-fault-source.md): how an R5F producer fails and what Linux sees (source study for M3-03).
 - [`docs/m3-05-evidence-checklist.md`](docs/m3-05-evidence-checklist.md): M3-05 evidence checklist, what a real firmware link must show.
 - [`docs/m3-05-zephyr-module-design.md`](docs/m3-05-zephyr-module-design.md): M3-05 design, the engine as a Zephyr module.
