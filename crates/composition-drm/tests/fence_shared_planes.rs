@@ -9,10 +9,11 @@
 //! a distinct property id per object so that a lookup of the wrong plane or
 //! CRTC shows up (the real dumps use id 18 and 19 everywhere).
 //!
-//! Gap: the request assembly for `OUT_FENCE_PTR` is not public and the
-//! backend does not request it yet, so "requested only on the CRTCs in the
-//! commit" is tested as: the table answers per CRTC, and the property ids a
-//! commit over a set of CRTCs would use are exactly those of that set.
+//! `OUT_FENCE_PTR` is requested by `composition_drm::outfence::OutFences`
+//! for the CRTC of the commit's frame, where that CRTC lists it. These tests
+//! drive `OutFences::request` with the table, since a `DrmBackend` needs a
+//! device: the request names the commit's CRTC only, however many CRTCs the
+//! shared planes could attach to.
 
 mod common;
 
@@ -22,10 +23,11 @@ use std::os::fd::OwnedFd;
 use common::recorded;
 use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
-    BufferId, BufferInfo, Capabilities, Frame, Layer, Modifier, OutputId, PixelFormat, Plan,
-    PlaneId, Rect, Size,
+    BackendError, BufferId, BufferInfo, Capabilities, Frame, Layer, Modifier, OutputId,
+    PixelFormat, Plan, PlaneId, Rect, Size,
 };
 use composition_drm::fence::{property_id, FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
+use composition_drm::outfence::OutFences;
 
 struct Soc {
     name: &'static str,
@@ -352,5 +354,70 @@ fn a_crtc_without_out_fence_ptr_is_not_requested_beside_one_that_has_it() {
             "{}",
             soc.name
         );
+    }
+}
+
+#[test]
+fn a_commit_on_one_crtc_requests_out_fence_ptr_on_that_crtc_with_shared_planes() {
+    for soc in &SOCS {
+        let all = crtc_ids(soc.props);
+        let table = distinct_table(soc);
+        let mut out = OutFences::new();
+        for c in &all {
+            out.set_required(OutputId(*c), true);
+        }
+        for c in &all {
+            let request = out
+                .request(&table, OutputId(*c), Purpose::Commit)
+                .unwrap()
+                .expect(soc.name);
+            let p = request.property();
+            assert_eq!((p.object, p.property), (*c, 2000 + c), "{}", soc.name);
+            assert!(out
+                .request(&table, OutputId(*c), Purpose::Check)
+                .unwrap()
+                .is_none());
+        }
+        // The in-fence entries of the same commit stay on planes, never CRTCs.
+        let caps = caps(soc);
+        let layers = layers(caps.outputs[0].size);
+        let plan = planned(&caps, &layers);
+        let frame = Frame {
+            output: caps.outputs[0].id,
+            layers: &layers,
+        };
+        let mut table = table;
+        table.set_acquire_fence(OVERLAY, stand_in());
+        let fences = table.in_fences(&frame, &plan, Purpose::Commit).unwrap();
+        assert!(fences.properties().iter().all(|p| !all.contains(&p.object)));
+    }
+}
+
+#[test]
+fn a_crtc_without_the_property_beside_one_with_it_is_refused_only_if_opted_in() {
+    for soc in &SOCS {
+        let all = crtc_ids(soc.props);
+        let mut table = distinct_table(soc);
+        table.set_output(OutputId(all[1]), None);
+        let mut out = OutFences::new();
+        assert!(out
+            .request(&table, OutputId(all[1]), Purpose::Commit)
+            .unwrap()
+            .is_none());
+        assert!(out
+            .request(&table, OutputId(all[0]), Purpose::Commit)
+            .unwrap()
+            .is_some());
+        out.set_required(OutputId(all[1]), true);
+        assert_eq!(
+            out.request(&table, OutputId(all[1]), Purpose::Commit).err(),
+            Some(BackendError::Rejected),
+            "{}",
+            soc.name
+        );
+        assert!(out
+            .request(&table, OutputId(all[0]), Purpose::Commit)
+            .unwrap()
+            .is_some());
     }
 }

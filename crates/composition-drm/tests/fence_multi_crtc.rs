@@ -2,24 +2,27 @@
 //! (`docs/sync-fences.md` §3.2). Host tests only; no kernel is reached and
 //! nothing here is a hardware or vkms result.
 //!
-//! Finding: at this tip `composition-drm` only *discovers* `OUT_FENCE_PTR`
-//! (`FenceTable::set_output` / `output_out_fence`; module docs of
-//! `fence.rs`: "discovered but never requested"). The public API has no
-//! function that adds an `OUT_FENCE_PTR` value to a request, so "requested
-//! once per active CRTC, with distinct slots" cannot be shown through it.
-//! What these tests do show, on every recorded topology:
+//! Finding: `DrmBackend` requests `OUT_FENCE_PTR` on real commits for the
+//! CRTC of the frame's output, where that CRTC lists it
+//! (`composition_drm::outfence::OutFences::request`, called by
+//! `attach_out_fence`). A `DrmBackend` needs a device, so these tests drive
+//! `OutFences::request` with a `FenceTable` built from the recorded dumps.
+//! A frame names one output, so a commit covers one CRTC. Observed:
 //!
+//! - a commit request on CRTC *c* carries one `OUT_FENCE_PTR` entry, on *c*,
+//!   and none on any other CRTC; the same holds with `require_out_fence` set
+//!   on every CRTC or on none (listing, not the opt-in, decides whether it is
+//!   requested; the opt-in only makes a missing property a refusal);
+//! - a `TEST_ONLY` request carries none;
+//! - a CRTC without the property next to one that has it is not requested
+//!   (`Ok(None)`) unless it opted in, when `request` returns
+//!   `BackendError::Rejected` for check and commit; its neighbours are
+//!   unaffected either way;
 //! - each recorded topology has several CRTCs (BCM2711: 6, BCM2712: 4,
-//!   RK3588: 2), so the single-CRTC fallback is not needed for them;
-//! - the table reports `OUT_FENCE_PTR` per CRTC, keyed by that CRTC, and
-//!   absent for a CRTC that does not list it;
-//! - the request a commit on output 0 builds (`FenceTable::in_fences`)
-//!   carries no property on any CRTC, so no CRTC outside the commit gets
-//!   one, and nothing is requested twice;
-//! - a single-CRTC table behaves the same.
+//!   RK3588: 2).
 //!
-//! When the backend starts requesting out-fences, extend this file with the
-//! per-active-CRTC request count and distinct slot addresses.
+//! Host tests only; nothing here reaches a kernel and none of it is a
+//! hardware or vkms result.
 
 mod common;
 
@@ -30,9 +33,11 @@ use std::os::fd::OwnedFd;
 use common::recorded;
 use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
-    BufferId, BufferInfo, Frame, Layer, Modifier, OutputId, PixelFormat, PlaneId, Rect, Size,
+    BackendError, BufferId, BufferInfo, Frame, Layer, Modifier, OutputId, PixelFormat, PlaneId,
+    Rect, Size,
 };
 use composition_drm::fence::{property_id, FenceTable, Purpose, IN_FENCE_FD, OUT_FENCE_PTR};
+use composition_drm::outfence::OutFences;
 
 struct Soc {
     name: &'static str,
@@ -206,3 +211,70 @@ fn the_single_crtc_case_reports_one_output_and_no_other() {
     table.clear_topology();
     assert_eq!(table.output_out_fence(OutputId(7)), None);
 }
+
+#[test]
+fn a_commit_requests_out_fence_ptr_on_its_own_crtc_only() {
+    for soc in &SOCS {
+        let (table, crtcs) = table(soc.props);
+        for opted_in in [false, true] {
+            let mut out = OutFences::new();
+            for id in &crtcs {
+                out.set_required(OutputId(*id), opted_in);
+            }
+            for id in &crtcs {
+                let request = out
+                    .request(&table, OutputId(*id), Purpose::Commit)
+                    .unwrap()
+                    .unwrap_or_else(|| panic!("{} crtc {id} not requested", soc.name));
+                let p = request.property();
+                assert_eq!(p.object, *id, "{}", soc.name);
+                assert_eq!(p.property, 19, "{}", soc.name);
+                assert_ne!(p.value, 0, "{}", soc.name);
+                assert_eq!(request.output(), OutputId(*id));
+                assert!(out
+                    .request(&table, OutputId(*id), Purpose::Check)
+                    .unwrap()
+                    .is_none());
+            }
+            // A CRTC that is not in the topology gets nothing.
+            let unknown = OutputId(1);
+            assert!(!crtcs.contains(&unknown.0));
+            let r = out.request(&table, unknown, Purpose::Commit);
+            assert!(r.unwrap().is_none(), "{}", soc.name);
+        }
+    }
+}
+
+#[test]
+fn only_the_opted_in_crtc_without_the_property_is_refused() {
+    for soc in &SOCS {
+        let (mut table, crtcs) = table(soc.props);
+        let victim = OutputId(crtcs[1]);
+        table.set_output(victim, None);
+        let mut out = OutFences::new();
+        for purpose in PURPOSES {
+            // Not opted in: not requested, no error.
+            assert!(out.request(&table, victim, purpose).unwrap().is_none());
+        }
+        out.set_required(victim, true);
+        for purpose in PURPOSES {
+            assert_eq!(
+                out.request(&table, victim, purpose).err(),
+                Some(BackendError::Rejected),
+                "{}",
+                soc.name
+            );
+        }
+        // The other CRTCs still get their request; the victim's opt-in does
+        // not refuse them.
+        for id in crtcs.iter().filter(|c| OutputId(**c) != victim) {
+            let r = out
+                .request(&table, OutputId(*id), Purpose::Commit)
+                .unwrap()
+                .unwrap();
+            assert_eq!(r.property().object, *id, "{}", soc.name);
+        }
+    }
+}
+
+const PURPOSES: [Purpose; 2] = [Purpose::Check, Purpose::Commit];
