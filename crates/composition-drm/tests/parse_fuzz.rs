@@ -17,7 +17,7 @@ use composition_core::planner::{plan, BufferLookup};
 use composition_core::{
     BlendMode, BufferId, BufferInfo, Capabilities, FormatModifier, Frame, Layer, LayerTraits,
     Modifier, OutputCaps, OutputId, PixelFormat, PlaneCaps, PlaneId, PlaneKind, Rect,
-    ResourceGroup, ScaleLimits, Size, Zpos,
+    ResourceGroup, ScaleLimits, Size, Transform, Zpos,
 };
 use composition_drm::DriverProfile;
 
@@ -229,6 +229,13 @@ fn check_sane(before: &Capabilities, after: &Capabilities, profile: DriverProfil
             assert_eq!(a.scaling, None, "{profile:?}");
             assert!(a.full_output_only, "{profile:?}");
             b2.full_output_only = a.full_output_only;
+        }
+        if profile == DriverProfile::Rk3588Vop2 {
+            // Sets exactly the measured per-class set (observed 2026-11-28):
+            // never rotate-180, always rotate-0.
+            assert_eq!(a.transforms & Transform::Rotate180.mask(), 0);
+            assert_ne!(a.transforms & Transform::Normal.mask(), 0);
+            b2.transforms = a.transforms;
         }
         if profile == DriverProfile::Vc4Hvs6 && b.kind != PlaneKind::Cursor {
             // H6-7: only ORs in the measured transform bits, clears none.
