@@ -32,6 +32,13 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   that fails only on a trace-count mismatch shows the reason. The same text
   seen in both places is shown once. A `trace failure:` line that belongs to
   no row (before any row header) is ignored, like other stray lines.
+- **Runs.** Each `SCENARIO name RESULT` line starts a run; the `trace:`,
+  `trace failure:`, reason and `host_*` lines below it belong to that run
+  only. The n-th summary row of a name pairs with the n-th run of that name,
+  so a log that repeats a scenario gives separate rows with their own trace
+  counts and failures (a later row of the same A-number replaces an earlier
+  one). A prefixed `A1 startup trace failure:` summary line belongs to the
+  nearest preceding summary row of that name.
 - **Host time otherwise.** If the log has no such fields, the caller supplies it,
   either as a prefix (`2026-11-28T10:05:00Z A3 stop-restart PASS`) or as a
   line `host time: 2026-11-28T10:00:00Z` that covers the rows after it. The

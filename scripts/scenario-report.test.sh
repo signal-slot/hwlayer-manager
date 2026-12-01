@@ -144,6 +144,25 @@ t "trace-count-only failure shows its reason after trace:, once" grep -q '^| A1 
 t "passing row unchanged" grep -q '^| A2 | PASS | 2026-11-28T15:00:09Z | observed | steady-state; host_start=.*host_seconds=10; trace: commit=5 latched=5 lines=14 |' "$T/tf.md"
 if grep -q 'stray before' "$T/tf.md"; then bad "stray failure line ignored"; else ok "stray failure line ignored"; fi
 
+# A scenario run twice in one log: each row keeps its own traces and failures.
+cat > "$T/rep.log" <<'LOG'
+A1 startup FAIL host_start=2026-11-28T16:00:00Z host_end=2026-11-28T16:00:09Z host_seconds=9
+A1 startup trace failure: trace: commit=4 expected 5
+SCENARIO startup FAIL
+trace: commit=4 latched=4 lines=10
+trace failure: trace: commit=4 expected 5
+A1 startup PASS host_start=2026-11-28T16:01:00Z host_end=2026-11-28T16:01:09Z host_seconds=9
+SCENARIO startup PASS
+trace: commit=5 latched=5 lines=14
+LOG
+python3 -I "$rep" --board x "$T/rep.log" > "$T/rep.md" 2>/dev/null
+t "repeat: later run has only its own trace" grep -q '^| A1 | PASS .*trace: commit=5 latched=5 lines=14 |$' "$T/rep.md"
+if grep '^| A1 |' "$T/rep.md" | grep -q 'commit=4'; then bad "repeat: no leak from first run"; else ok "repeat: no leak from first run"; fi
+printf 'A1 startup FAIL host_start=2026-11-28T16:00:00Z host_end=2026-11-28T16:00:09Z host_seconds=9\nA2 startup PASS host_start=2026-11-28T16:01:00Z host_end=2026-11-28T16:01:09Z host_seconds=9\nSCENARIO startup FAIL\ntrace: commit=4 lines=1\ntrace failure: trace: commit=4 expected 5\nSCENARIO startup PASS\ntrace: commit=5 lines=2\n' > "$T/rep2.log"
+python3 -I "$rep" --board x "$T/rep2.log" > "$T/rep2.md" 2>/dev/null
+t "two rows, same name: first has its failure" grep -q '^| A1 | FAIL .*trace: commit=4 lines=1; trace failure: trace: commit=4 expected 5 |$' "$T/rep2.md"
+t "two rows, same name: second has no failure" grep -q '^| A2 | PASS .*trace: commit=5 lines=2 |$' "$T/rep2.md"
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"
