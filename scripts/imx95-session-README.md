@@ -88,7 +88,7 @@ stopped when it exits, and the state lives on the board, not in the shell:
 
 ```sh
 export IMX95_SSH=...                       # from the lease
-S='bash scripts/imx95-session.sh'
+S='scripts/imx95-session.sh'
 $S deploy
 $S display-owner stop
 $S --out m1/2026-11-28-a run two-planes -- /tmp/drm-harness --connector LVDS --profile imx95 two-planes
@@ -130,7 +130,7 @@ the stop immediately.
 
 ## Verification state
 
-Host test with a fake ssh: `bash scripts/imx95-session.test.sh`. Other host
+Host test with a fake ssh: `scripts/imx95-session.test.sh`. Other host
 checks: `bash -n scripts/imx95-session.sh`, `shellcheck` if installed, and
 `--dry-run` of each subcommand. The remote scripts have not been run on a
 board by this README's author.
