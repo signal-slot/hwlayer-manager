@@ -12,8 +12,10 @@
 //! and for each request purpose (`Check` is the TEST_ONLY request; `Commit`
 //! is what a page flip, a nonblocking commit and a modeset commit all use)
 //! the fenced request differs from the unfenced one by `IN_FENCE_FD`
-//! entries on planes and by nothing else. `OUT_FENCE_PTR` is never
-//! requested by the backend, so it must not appear either.
+//! entries on planes and by nothing else. `OUT_FENCE_PTR` is not part of
+//! `FenceTable::in_fences`; the backend requests it separately
+//! (`OutFences::request`, `src/outfence.rs`) on real commits where the CRTC
+//! lists it, so it must not appear in these plane lists.
 
 mod common;
 
@@ -252,7 +254,7 @@ fn commit_in_fence_fd_is_the_only_property_a_fence_adds_for_flip_nonblock_and_mo
 }
 
 #[test]
-fn out_fence_ptr_is_never_requested_at_any_commit_kind() {
+fn in_fences_never_contain_out_fence_ptr_at_any_commit_kind() {
     for soc in &SOCS {
         let out = out_fence_id(soc);
         for purpose in PURPOSES {
