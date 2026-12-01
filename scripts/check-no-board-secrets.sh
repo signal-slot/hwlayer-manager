@@ -61,6 +61,7 @@
 #     skipped as a whole. A line that runs ssh to a host is not.
 #   - "actions/NAME@vN" anywhere (prose in commit messages, for example).
 #   - Display-mode strings: "WxH@Hz", "WxH@R", "NAME@HZ" and "<digits>x<digits>@<digits>[.<digits>]"
+#     and the same shapes with a unit: "WxH@HZHz", "WxH@N.NNNHz", "<digits>x<digits>@<digits>[.<digits>]Hz"
 #     (1920x1080@60, 1280x720@59.94). Only a user part that is a mode spec and
 #     a host part that is a rate match; "root@board7" is still flagged.
 #   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
@@ -312,6 +313,7 @@ s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
