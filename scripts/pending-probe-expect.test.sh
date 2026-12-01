@@ -44,6 +44,24 @@ sed -e 's/B commit=EBUSY/B commit=EINVAL/' -e 's/errno=EBUSY/errno=EINVAL/' \
 head -3 "$tmp/ebusy.txt" > "$tmp/trunc-replace.txt"
 head -1 "$tmp/ebusy.txt" > "$tmp/trunc-a.txt"
 printf 'A commit=EINVAL fb=1\nB commit=ok fb=2\nVERDICT replace_pending: unknown (A was refused errno=EINVAL)\n' > "$tmp/unknown.txt"
+# Lines copied from docs/vc4-hvs-session-cm4-pending-2026-11-29.md (--cursor-move run).
+cat > "$tmp/cursor.txt" <<'X'
+DRIVER vc4 version 0.0.0
+CURSOR plane=677 size=64x64
+A commit=ok fb=728 errno=0 return_us=30
+C commit=EBUSY plane=677 errno=16 return_us=24
+EVENT n=1 seq=7768568 ts_us=141342733884
+VBLANK before=7768567 after=7768573
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=127 fb=728 shows=A
+VERDICT cursor_move_pending: refused errno=EBUSY
+X
+grep -v '^DRIVER' "$tmp/cursor.txt" > "$tmp/cursor-nodrv.txt"
+sed -e 's/^DRIVER vc4/DRIVER rockchip/' "$tmp/cursor.txt" > "$tmp/cursor-rk.txt"
+sed -e 's/C commit=EBUSY/C commit=ok/' -e 's/refused errno=EBUSY/accepted/' "$tmp/cursor.txt" > "$tmp/cursor-ok.txt"
+printf 'DRIVER rockchip\nCURSOR plane=none\nVERDICT cursor_move_pending: skipped (no cursor plane with ARGB8888)\n' > "$tmp/cursor-skip.txt"
+grep -v '^VERDICT' "$tmp/cursor.txt" > "$tmp/cursor-trunc.txt"
 printf 'hello\nworld\n' > "$tmp/junk.txt"
 
 check() { # NAME WANT_RC PATTERN ARGS...
@@ -81,6 +99,13 @@ check trunc-replace-expect 1 "EXPECT fail" "$tmp/trunc-replace.txt" --expect-rep
 check trunc-a-only 1 "no replace data" "$tmp/trunc-a.txt" --expect-replace ebusy
 check wrong-mode 1 "no replace data" "$tmp/flips.txt" --expect-replace ebusy
 check stdin 0 "PENDING replace result=ebusy" - < "$tmp/ebusy.txt"
+check cursor-vc4 0 "PENDING cursor result=ebusy expected=ebusy (vc4, docs/kms-async-update-source.md) match=yes" "$tmp/cursor.txt"
+check cursor-vc4-accepted 0 "result=accepted expected=ebusy (vc4, docs/kms-async-update-source.md) match=no" "$tmp/cursor-ok.txt"
+check cursor-no-driver 0 "PENDING cursor result=ebusy observed, no expectation" "$tmp/cursor-nodrv.txt"
+check cursor-rockchip 0 "result=ebusy expected=skipped (rockchip" "$tmp/cursor-rk.txt"
+check cursor-skipped 0 "PENDING cursor result=skipped expected=skipped" "$tmp/cursor-skip.txt"
+check cursor-trunc 1 "PENDING cursor result=ebusy" "$tmp/cursor-trunc.txt"
+check cursor-trunc-flag 1 "no VERDICT cursor_move_pending" "$tmp/cursor-trunc.txt"
 check junk 2 "no pending_probe lines" "$tmp/junk.txt"
 check missing-file 2 "cannot read" "$tmp/none"
 check bad-expect 2 "accepted or ebusy" "$tmp/ebusy.txt" --expect-replace maybe
