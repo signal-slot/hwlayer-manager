@@ -66,6 +66,9 @@ run mode-wxh-hz 0 a.txt "modes use WxH@Hz notation"
 run mode-concrete 0 a.txt "set 1920x1080@60 and 1280x720@59.94"
 run mode-wxh-r 0 a.txt 'format `WxH@R`'
 run mode-name-hz 0 a.txt "usage: [--mode NAME@HZ]"
+run mode-placeholder-nnn 0 a.txt 'mode printed as the format string `WxH@N.NNNHz`'
+run mode-placeholder-hzhz 0 a.txt 'parse the MODE WxH@HZHz line'
+run mode-placeholder-real 1 a.txt "ssh user@""HZHz.corp"
 run mode-name-real 1 a.txt "ssh NAME@""boardhost"
 run mode-real-root 1 a.txt "ssh root@""boardhost"
 run mode-real-ip 1 a.txt "ssh user@""10.0.0.""1"
