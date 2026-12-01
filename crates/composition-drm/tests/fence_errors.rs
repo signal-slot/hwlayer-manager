@@ -257,7 +257,8 @@ fn out_fence_ptr_missing_everywhere_changes_nothing_in_the_request() {
                     .collect::<Vec<_>>(),
             );
         }
-        // OUT_FENCE_PTR is never requested, so its absence changes nothing.
+        // OUT_FENCE_PTR is not part of the plane fence properties (it is requested
+        // only for outputs that opted in), so its absence changes nothing here.
         assert_eq!(requests[0], requests[1], "{}", soc.name);
         assert_eq!(requests[0].len(), 1);
     }

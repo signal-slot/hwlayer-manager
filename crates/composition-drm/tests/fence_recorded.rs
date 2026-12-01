@@ -432,7 +432,7 @@ fn a_fenced_buffer_on_a_plane_without_in_fence_fd_is_rejected() {
 }
 
 #[test]
-fn out_fence_ptr_is_reported_only_where_listed_and_never_requested() {
+fn out_fence_ptr_is_reported_only_where_listed_and_not_part_of_plane_fences() {
     for soc in &SOCS {
         let caps = caps(soc);
         let output = caps.outputs[0].id;
@@ -449,10 +449,10 @@ fn out_fence_ptr_is_reported_only_where_listed_and_never_requested() {
             assert_eq!(table.output_out_fence(OutputId(*crtc)), Some(19));
         }
 
-        // A fenced request touches planes only, whether or not the CRTC
-        // lists the property: OUT_FENCE_PTR is not requested (see the fence
-        // module docs: the returned descriptor cannot be owned without
-        // unsafe code).
+        // The plane fence properties touch planes only, whether or not the
+        // CRTC lists the property. OUT_FENCE_PTR is not among them: it is
+        // requested only on a real commit, for an output that opted in with
+        // `DrmBackend::require_out_fence` and whose CRTC lists it.
         let layers = layers(caps.outputs[0].size);
         let plan = planned(&caps, &layers);
         let frame = Frame {

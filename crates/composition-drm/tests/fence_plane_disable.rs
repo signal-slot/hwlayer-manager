@@ -271,7 +271,8 @@ fn disabling_every_plane_yields_no_fence_properties() {
             assert!(fences.duplicates().is_empty());
             assert!(fences.buffers().is_empty());
         }
-        // OUT_FENCE_PTR is never part of the fence properties either.
+        // OUT_FENCE_PTR is not part of the plane fence properties either (it is
+        // requested only for outputs that opted in).
         assert!(table.output_out_fence(caps.outputs[0].id).is_some());
     }
 }
