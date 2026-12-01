@@ -30,17 +30,14 @@ written on, so they are not linked and their content is not repeated here.
 | LX | NXP linux-imx, <https://github.com/nxp-imx/linux-imx/tree/lf-6.6.52-2.2.2> | tag `lf-6.6.52-2.2.2` (tag object `f9a8e33f5cde3e96a57569e9dfa70481fe688943`, peeled commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`) | `include/dt-bindings/clock/fsl,imx95-clock.h`, `include/dt-bindings/power/fsl,imx95-power.h`, `arch/arm64/boot/dts/freescale/imx95.dtsi` | local checkout in the deps dir at that commit (`packed-refs` peeled line); lines by `grep -n` |
 | SM | NXP imx-sm, <https://github.com/nxp-imx/imx-sm/tree/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` = tag `lf-6.6.52-2.2.2` = `rel_imx_sm_2025q3`, the P1 pin of [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2 | `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h` | raw files at the commit over HTTPS through a page fetcher, on 2026-11-29 and again on 2026-11-30 (both reads gave the same lines); **line numbers were counted by the fetcher**, not by `grep`, and could be off by one |
 | TD | Toradex Verdin iMX95 kernel DT and display overlays | `linux-toradex` `64f85d65c112c45ceb6c7e0566885afc62b1a551`; `device-tree-overlays` `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69` (pins as recorded in [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §1) | not re-read here | secondhand: taken from [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §3 and [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3, so every TD fact below is tagged **inferred** |
+| TF | Toradex SM fork, <https://git.toradex.com/imx-sm-toradex.git> | commit `9e5555333eb27c75dc670945443a13dfc2760f16` (the `SRCREV` of [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §2; commit date 2026-02-10, subject "board: toradex: ensure SMARC EC always catches the WDOG_ANY signal") | `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h` | `git init` plus `git fetch --depth 1 <URL> <full SHA>` over HTTPS into a scratch directory on 2026-11-30; fetched `HEAD` confirmed equal to the full SHA; lines by `grep -n` on that checkout |
 | CFG | Verdin SM configuration `configs/verdin-imx95.cfg` in Toradex `imx-sm-toradex` | commit `9e5555333eb27c75dc670945443a13dfc2760f16` | not re-read here | the owner column is taken **only** from [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4 (line numbers there are `verdin-imx95.cfg` lines) |
 
 Limits of the pins (inferred): the board runs Toradex Reference Multimedia
-7.8.0 with kernel 6.6.157-7.8.0. LX is NXP's tag, not the Toradex kernel, and
-SM is NXP's tree, not the Toradex fork the Verdin SM is built from. The
-Toradex fork's own `devices/MIMX95/sm/dev_sm_clock.h` was not read: the local
-blob-less clone of the fork lacks that blob, and the tool permissions on this
-node refused a network fetch of it. The IDs are a fixed SoC numbering shared by
-all three trees, and §9.2 of the SM-config note found the Verdin cfg differs
-from `mx95evk.cfg` in no display line, so a different value in the fork is
-unlikely but not excluded.
+7.8.0 with kernel 6.6.157-7.8.0. LX is NXP's tag, not the Toradex kernel. SM
+is NXP's tree; the Toradex fork the Verdin SM is built from was read
+separately on 2026-11-30 and is compared in §3.1 (TF row below).
+The Toradex kernel headers were not read (§7).
 
 ## 2. How the numbering works (read from source)
 
@@ -108,6 +105,46 @@ Result: no numeric mismatch. Every display clock and power-domain ID that
 imx-sm and Zephyr both define has the same value, and linux-imx agrees
 with both. The differences are names (imx-sm calls 77 and 79 reserved)
 and one absence (perf domain 12 has no Zephyr binding). Read from source.
+
+## 3.1 The same IDs in the Toradex SM fork (read from source, 2026-11-30)
+
+Source: Toradex `imx-sm-toradex`, <https://git.toradex.com/imx-sm-toradex.git>, commit
+`9e5555333eb27c75dc670945443a13dfc2760f16`, files `devices/MIMX95/sm/dev_sm_clock.h`,
+`dev_sm_power.h`, `dev_sm_perf.h` (fetched, not browsed). The fork value is the `/*!< N: ... */`
+comment next to each define, as in §3; the `CLOCK_ROOT_*` / `PWR_MIX_SLICE_IDX_*`
+macros were not followed. Lines are `grep -n` on the fetched checkout. "Same"
+means value and name equal to the §3 imx-sm column (`af1e3702`).
+
+| Kind | ID and name in the fork | Fork file:line | vs imx-sm `af1e3702` (§3) | Tag |
+|---|---|---|---|---|
+| clock | 18 `DEV_SM_CLK_VIDEOPLL1_VCO` | `dev_sm_clock.h`:86 | same (value, name, line) | read from source |
+| clock | 19 `DEV_SM_CLK_VIDEOPLL1` | `dev_sm_clock.h`:87 | same | read from source |
+| clock | 37 `DEV_SM_CLK_LDBPLL_VCO` | `dev_sm_clock.h`:105 | same | read from source |
+| clock | 38 `DEV_SM_CLK_LDBPLL` | `dev_sm_clock.h`:106 | same | read from source |
+| clock | 75 `DEV_SM_CLK_DISPAPB` | `dev_sm_clock.h`:144 | same | read from source |
+| clock | 76 `DEV_SM_CLK_DISPAXI` | `dev_sm_clock.h`:145 | same | read from source |
+| clock | 77 `DEV_SM_CLK_RESERVED77` | `dev_sm_clock.h`:146 | same (still reserved; differs from Zephyr/linux-imx `DISPDP`, as in §5 item 1) | read from source |
+| clock | 78 `DEV_SM_CLK_DISPOCRAM` | `dev_sm_clock.h`:147 | same | read from source |
+| clock | 79 `DEV_SM_CLK_RESERVED79` | `dev_sm_clock.h`:148 | same (still reserved; differs from `DISPUSB31` elsewhere) | read from source |
+| clock | 80 `DEV_SM_CLK_DISP1PIX` | `dev_sm_clock.h`:149 | same | read from source |
+| clock | 81 `DEV_SM_CLK_DISP2PIX` | `dev_sm_clock.h`:150 | same | read from source |
+| clock | 82 `DEV_SM_CLK_DISP3PIX` | `dev_sm_clock.h`:151 | same | read from source |
+| clock | 62 `DEV_SM_CLK_CAMAPB` | `dev_sm_clock.h`:131 | same | read from source |
+| clock | 66 `DEV_SM_CLK_MIPIPHYCFG` | `dev_sm_clock.h`:135 | same | read from source |
+| clock | 67 `DEV_SM_CLK_MIPIPHYPLLBYPASS` | `dev_sm_clock.h`:136 | same | read from source |
+| clock | 68 `DEV_SM_CLK_MIPIPHYPLLREF` | `dev_sm_clock.h`:137 | same | read from source |
+| clock | 69 `DEV_SM_CLK_MIPITESTBYTE` | `dev_sm_clock.h`:138 | same | read from source |
+| power domain | 13 `DEV_SM_PD_DISPLAY` | `dev_sm_power.h`:84 | same | read from source |
+| power domain | 3 `DEV_SM_PD_CAMERA` | `dev_sm_power.h`:74 | same | read from source |
+| power domain | 17 `DEV_SM_PD_M7` | `dev_sm_power.h`:88 | same | read from source |
+| perf domain | 12 `DEV_SM_PERF_DISP` (`12U`; `DEV_SM_NUM_PERF` `13U`) | `dev_sm_perf.h`:76 (`:58`) | same | read from source |
+
+Result: every display clock, power-domain and performance-domain ID of §3
+that the SM defines is the **same** in the Toradex fork at `9e5555333eb2`: same
+value, same name, same line. No ID is different. The two "not SCMI" rows of §3
+have no SM define and none was found in the fork's `dev_sm_clock.h` source and root lists
+(the fork's last-clock comment `DEV_SM_CLK_GPU_CGC` is a multi-line define at
+line 255; its value 174 was not recomputed). The comparison covers only the listed defines. Read from source.
 
 ## 4. Where each tree uses the IDs on the display path
 
@@ -177,12 +214,13 @@ was not observed.
 
 ## 7. Not checked
 
-- The Toradex fork `imx-sm-toradex` (`9e5555333eb2`, the SM the Verdin
-  board runs): its own `devices/MIMX95/sm/dev_sm_clock.h`, `dev_sm_power.h`
-  and `dev_sm_perf.h` were not read. The imx-sm column is NXP's tree.
+- Toradex fork headers: **read** on 2026-11-30 (§3.1), at the full commit
+  `9e5555333eb27c75dc670945443a13dfc2760f16` of <https://git.toradex.com/imx-sm-toradex.git>; all display IDs the SM defines are the same
+  as NXP's. Still not read: the fork's other SM files and its `.cfg`
+  resolution of `CLOCK_ROOT_*` / `PWR_MIX_SLICE_IDX_*` (comment values used).
 - The Toradex kernel (`linux-toradex`, 6.6.157-7.8.0 on the board): its
   `fsl,imx95-clock.h` and `fsl,imx95-power.h` were not read; the linux-imx
-  column is NXP's tag.
+  column is NXP's tag. **Left open** by this pass.
 - imx-sm line numbers: counted by a page fetcher on two reads, not by
   `grep -n` on a local tree (a network fetch into a local copy was refused
   on this node). The values come from the `/*!< N: ... */` comments; the
