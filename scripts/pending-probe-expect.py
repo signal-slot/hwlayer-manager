@@ -9,6 +9,7 @@ Reads pending_probe stdout (file or stdin) and prints, for what the log holds:
   PENDING commits=<n> flips=<n> latched=<n> missed=<n>     (--flips run)
   PENDING replace result=<accepted|ebusy|other errno|unknown>   (--replace run)
   PENDING truncated=yes ...                                (log ends early)
+  PENDING cursor result=<accepted|ebusy|errno|skipped|unknown> ...  (--cursor-move run)
   EXPECT ok|fail ...                                       (with an --expect-*)
 
 commits = commits the kernel accepted, flips = page-flip events that came
@@ -18,6 +19,13 @@ SUMMARY (flips) or the VERDICT (replace) line is truncated: the counts come
 from the FLIP / A,B lines and the verdict is "fail" when an expectation is
 given. The replace result follows the real commit B ("EBUSY" prints `ebusy`,
 any other errno prints as read, "A was refused" prints `unknown`).
+The cursor-move run prints one `PENDING cursor` line: the result of the
+cursor-plane-only commit C (from the VERDICT cursor_move_pending line, else
+the C line), then `expected=` per DRIVER family: vc4 `ebusy` (atomic NONBLOCK
+commit while A is pending, docs/kms-async-update-source.md); rockchip `skipped`
+(VOP2 has no cursor plane, same doc); any other driver, or no DRIVER line,
+`observed, no expectation`. A mismatch is reported (`match=no`), it does not
+change the exit status; a log with no VERDICT cursor line counts as truncated.
 --expect-flips N needs commits=N, flips=N and missed=0.
 Exit status: 0 = ok (or no expectation), 1 = EXPECT fail or truncated,
 2 = input error (no pending_probe lines, bad arguments).
@@ -31,7 +39,10 @@ SUMMARY = re.compile(
     r'^SUMMARY flips: submitted=(\d+) events=(\d+) missed=(\d+)')
 CHECK = re.compile(r'^(A|B) commit=(\S+)')
 VERDICT = re.compile(r'^VERDICT replace_pending: (.*)$')
-KNOWN = re.compile(r'^(DATE|KERNEL|DEVICE|DRIVER|SETUP|FLIP|SUMMARY|VERDICT|'
+CURSOR_VERDICT = re.compile(r'^VERDICT cursor_move_pending: (.*)$')
+CURSOR_C = re.compile(r'^C commit=(\S+)')
+DRIVER = re.compile(r'^DRIVER (\S+)')
+KNOWN = re.compile(r'^(CURSOR|C |DATE|KERNEL|DEVICE|DRIVER|SETUP|FLIP|SUMMARY|VERDICT|'
                    r'EVENT|A |B |B_TEST_ONLY|PLANE_FB|RESTORE)')
 
 
@@ -41,7 +52,7 @@ class InputError(Exception):
 
 def parse(text):
     r = {"flips": [], "summary": None, "ab": {}, "verdict": None,
-         "seen": False}
+         "seen": False, "cursor": None, "cursor_c": None, "driver": None}
     for line in text.splitlines():
         line = line.strip()
         if KNOWN.match(line):
@@ -61,7 +72,55 @@ def parse(text):
         m = VERDICT.match(line)
         if m:
             r["verdict"] = m.group(1).strip()
+            continue
+        m = CURSOR_VERDICT.match(line)
+        if m:
+            r["cursor"] = m.group(1).strip()
+            continue
+        m = CURSOR_C.match(line)
+        if m:
+            r["cursor_c"] = m.group(1)
+            continue
+        m = DRIVER.match(line)
+        if m:
+            r["driver"] = m.group(1)
     return r
+
+
+CURSOR_EXPECT = {
+    "vc4": ("ebusy", "docs/kms-async-update-source.md"),
+    "rockchip": ("skipped", "docs/kms-async-update-source.md"),
+}
+
+
+def cursor_lines(r):
+    """Return (lines, truncated) for a --cursor-move run, or ([], False)."""
+    v, c = r["cursor"], r["cursor_c"]
+    if v is None and c is None:
+        return [], False
+    if v is not None:
+        if v == "accepted":
+            res = "accepted"
+        elif v.startswith("skipped"):
+            res = "skipped"
+        else:
+            m = re.match(r'refused errno=(\S+)', v)
+            res = errno_result(m.group(1)) if m else "unknown"
+    else:
+        res = "unknown" if c is None else (
+            "accepted" if c == "ok" else errno_result(c))
+    drv = r["driver"] or ""
+    fam = "rockchip" if drv.startswith(("rockchip", "panthor")) else drv
+    exp = CURSOR_EXPECT.get(fam)
+    if exp is None:
+        line = "PENDING cursor result=%s observed, no expectation" % res
+    else:
+        line = "PENDING cursor result=%s expected=%s (%s, %s) match=%s" % (
+            res, exp[0], fam, exp[1], "yes" if res == exp[0] else "no")
+    out = [line]
+    if v is None:
+        out.append("PENDING truncated=yes (no VERDICT cursor_move_pending line)")
+    return out, v is None
 
 
 def errno_result(e):
@@ -119,6 +178,10 @@ def judge(r, expect_replace, expect_flips):
             bad.append("no replace data")
         elif res != expect_replace:
             bad.append("replace: want %s, got %s" % (expect_replace, res))
+    cl, ctrunc = cursor_lines(r)
+    out += cl
+    if ctrunc:
+        bad.append("log truncated")
     if expect_replace is not None or expect_flips is not None:
         out.append("EXPECT fail " + "; ".join(bad) if bad else "EXPECT ok")
     return out, bad
