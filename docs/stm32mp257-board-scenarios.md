@@ -4,6 +4,8 @@ One board session on the STM32MP257F-DK (ST LTDC, `stm` DRM driver, HDMI sink at
 
 A newer run of rows A1-A6 with `--trace` on current main (A5 modeset PASS, connector-name bug gone, A6 FAIL) is in [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
 
+A re-run of A1-A6 with `--trace` on main `52dbfb7` (observed 2026-11-30 host UTC, board clock 2026-11-29; A5 modeset PASS, connector-name bug gone, A6 display-recovery FAIL in the script row of the `52dbfb7` script, harness `VERDICT recovery PASS`) is in [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md).
+
 ## Portability evidence only
 
 These runs are portability evidence. **They never count toward M1, M2 or M3**: M1 is the i.MX95 Linux run, M2 the i.MX95 Zephyr comparison, M3 the AM62P run. A PASS here says that the harness and the DRM backend behave on the LTDC driver; it satisfies no acceptance condition of those milestones.
