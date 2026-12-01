@@ -1,0 +1,17 @@
+CARD driver=imx-lcdif select=driver
+MODE 1920x1080@60Hz connector 40 crtc 38 running=1
+START crtc_active=1 primary=36 primary_fb=90
+RESULT testonly format=RG16 addfb=ok commit=ok
+RESULT testonly format=XB24 addfb=ok commit=EINVAL
+RESULT testonly format=AR15 addfb=EINVAL commit=skipped
+RESULT pitch step=base pitch=7680 commit=ok
+RESULT pitch step=wide pitch=7808 testonly=0 allow_modeset=0 commit=EINVAL
+RESULT pitch step=wide pitch=7808 testonly=0 allow_modeset=1 commit=ok
+LAYOUT alpha rgb=#ff0000 tl=0xff tr=0xc0 bl=0x80 br=0x00
+PHASE alpha format=AR24
+RESULT alpha format=AR24 commit=ok seconds=5
+RESULT alpha format=AB24 commit=skipped fb=EINVAL
+RESTORE ok
+this line is garbage
+RESULT testonly format=XR15
+VERDICT lcdif_probe: DONE
