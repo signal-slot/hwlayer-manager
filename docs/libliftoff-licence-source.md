@@ -6,6 +6,16 @@ and contribution-route rows below are **not read from source** in this item.
 Only the Weston-tree and Toradex-layer greps are read from source. The
 checklist at the end lists the reads still to do.
 
+Corrected 2026-12-01: that status line holds only for the 2026-11-28 run. The
+"Read from a fetched clone (2026-11-29)" section below supersedes it for the
+licence, release-tag and contribution-route facts, and libliftoff's `LICENSE`
+at the pinned commit had already been read on 2026-11-28:
+`docs/wp5-licence-options.md` §2.2 records it, tagged "read from source
+(2026-11-28)", with the whole file re-read the same day ("Re-read for this
+note" there). The paragraph "What the licence facts mean for an offer from
+this project" also wrongly described this project as dual-licensed; see
+"Corrections (2026-12-01)" at the end.
+
 This doc states facts only. It draws no licensing conclusion; the owner decides.
 
 ## What was tried
@@ -24,7 +34,7 @@ This doc states facts only. It draws no licensing conclusion; the owner decides.
 |---|---|---|
 | Repository | `https://gitlab.freedesktop.org/emersion/libliftoff.git` | named in `docs/libliftoff-crosscheck.md` |
 | Pinned commit | `c4226a79b7a52f59bb51789b1eda112658609125` (`c4226a7`), committed 2026-08-24, `meson.build` version `0.6.0-dev` | recalled from `docs/libliftoff-crosscheck.md` (read there 2026-11-28); not re-read here |
-| Licence | MIT | recalled from `docs/libliftoff-crosscheck.md`; the LICENSE file, SPDX headers and the meson `license:` field were not read in this item |
+| Licence | MIT | corrected 2026-12-01 (the row said the LICENSE file, SPDX headers and the meson `license:` field were not read): `LICENSE` at `c4226a7` was read on 2026-11-28, recorded in `docs/wp5-licence-options.md` §2.2 ("read from source" 2026-11-28), and `LICENSE`, the meson `license:` field and the per-file headers were read on 2026-11-29 at the default-branch tip, in the section "Read from a fetched clone (2026-11-29)" below |
 | Current release tag | unknown | not measured (no tag listing obtained) |
 | Contribution route (CONTRIBUTING, README) | unknown | not read |
 
@@ -47,11 +57,19 @@ This doc states facts only. It draws no licensing conclusion; the owner decides.
 
 ## What the licence facts mean for an offer from this project
 
-Only what the existing docs state: libliftoff is recorded there as MIT, and
-this project is Apache-2.0/MIT, so the recorded licence of the target is one
-this project already uses. Whether an offer is made under MIT, Apache-2.0 or
-both, and whether libliftoff's own LICENSE or SPDX text adds anything, is
-**not decided here**; it needs the reads below. See
+Only what the existing docs state: libliftoff is recorded there as MIT.
+Corrected 2026-12-01: this paragraph used to give this project's licence as
+Apache-2.0 or MIT and to say the target's licence is one this project already
+uses. Both were wrong: this project is Apache-2.0 **only** — `LICENSE` is the
+Apache License, Version 2.0; `Cargo.toml` `[workspace.package]` has
+`license = "Apache-2.0"` and the member crates inherit it with
+`license.workspace = true`; `NOTICE` says "This product is licensed under the
+Apache License, Version 2.0" (read from source, 2026-12-01). MIT is therefore
+**not** a licence this project uses today, so libliftoff's MIT is a licence
+mismatch to work out, not one already covered; the options are in
+`docs/wp5-licence-options.md`. Whether an offer is made under MIT, Apache-2.0
+or both, and whether libliftoff's own LICENSE or SPDX text adds anything, is
+**not decided here**. See
 `docs/wp5-licence-options.md` for the compatibility note and
 `docs/upstream-contribution-policy-read.md` for DCO and AI policy (other
 items; not repeated).
@@ -64,6 +82,13 @@ items; not repeated).
    a dev commit.
 3. Read `README.md` and `CONTRIBUTING*` only for licensing lines.
 4. Clone AGL's layers and the Weston recipe they build; search for `liftoff`.
+
+Corrected 2026-12-01: items 1–3 were done on 2026-11-29 by the "Read from a
+fetched clone (2026-11-29)" section below, at the default-branch tip
+`c4226a7` (the tag objects were listed; files at the tag remain unread), and
+item 1's `LICENSE` read had a prior record: `docs/wp5-licence-options.md` §2.2
+reads libliftoff's `LICENSE` at `c4226a7`, tagged "read from source
+(2026-11-28)". Item 4 is unaffected.
 
 ## Fetch retry at a release tag (2026-11-29): not read
 
@@ -112,3 +137,29 @@ doc draws no further licensing conclusion; the owner decides.
 
 Still open: checkout of `v0.5.0` and a repeat of the LICENSE / meson / header
 reads at the tag.
+
+## Corrections (2026-12-01)
+
+Two statements in this doc were wrong; the inline "corrected 2026-12-01"
+notes carry the replacements. The pins and the dates of the reads stand
+unchanged.
+
+1. *This project's licence.* The 2026-11-28 paragraph "What the licence facts
+   mean for an offer from this project" gave this project's licence as
+   Apache-2.0 or MIT. This project is **Apache-2.0 only**: `LICENSE` is the
+   Apache License, Version 2.0; `Cargo.toml` `[workspace.package]` has
+   `license = "Apache-2.0"` (line 10) and the member crates inherit it with
+   `license.workspace = true`; `NOTICE` reads "This product is licensed under
+   the Apache License, Version 2.0" (all read from source, 2026-12-01).
+   `docs/wp5-licence-options.md` §2.1 records the same. This doc draws no
+   licensing conclusion; the owner decides.
+2. *libliftoff's `LICENSE` read status.* Sections above say it was not read.
+   It was: `docs/wp5-licence-options.md` §2.2 records libliftoff's `LICENSE`
+   at commit `c4226a79b7a52f59bb51789b1eda112658609125` — "MIT License",
+   "Copyright (c) 2019 Simon Ser", the standard MIT text — tagged **read from
+   source (2026-11-28)**, with the whole file re-read the same day in that
+   note's "Re-read for this note" paragraph. This doc's own
+   "Read from a fetched clone (2026-11-29)" section later confirmed MIT
+   independently at the default-branch tip `c4226a7` (same commit) from the
+   `LICENSE` text, the meson `license:` field and `README.md`. What remains
+   unread is only the tag `v0.5.0` itself (pointing at `8b08dc1c14fd...`).
