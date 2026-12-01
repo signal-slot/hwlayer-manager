@@ -1,9 +1,10 @@
 //! NXP i.MX8M Plus LCDIFv3 constraints (vendor driver `imx-lcdifv3`, DRM
 //! name `imx-drm`), as on the Atmark Armadillo-X2.
 //!
-//! Tags: **observed 2026-11-28** = through KMS or atomic `TEST_ONLY` on the
+//! Tags: **observed 2026-11-28** and **observed 2026-11-30** = through KMS,
+//! atomic `TEST_ONLY`, real commits or the HDMI picture on the KVM on the
 //! Armadillo-X2 (Atmark kernel `6.12.105-0-at`; `docs/imx8mp-x2-board.md`,
-//! dumps in `docs/observed/imx8mp-x2-2026-11-28/`); **read from source** =
+//! dumps in `docs/observed/imx8mp-x2-2026-11-28/` and `-2026-11-30/`); **read from source** =
 //! read in NXP `linux-imx` `lf-6.6.52-2.2.2`, file
 //! `drivers/gpu/drm/imx/lcdifv3/lcdifv3-plane.c` only
 //! (`docs/imx8mp-lcdif-source.md` §9), not run; **inferred** = concluded,
@@ -20,8 +21,14 @@
 //!   linear only, no `IN_FORMATS`, `DRM_CAP_ADDFB2_MODIFIERS` = 0: observed
 //!   2026-11-28; the same seven and `fb_modifiers_not_supported`: read from
 //!   source. The profile does not change the list. Only XR24 and AR24 were
-//!   accepted by `TEST_ONLY` (observed 2026-11-28); the other five are not
-//!   measured.
+//!   accepted by `TEST_ONLY` in the 2026-11-28 sweep, which used the modifier
+//!   flag; without the flag all seven (RG16, XB24, AB24, AR15 and XR15
+//!   included) pass ADDFB2 and `TEST_ONLY` (observed 2026-11-30), so the
+//!   earlier `addfb=EINVAL` came from the flag (inferred). That run used
+//!   `ALLOW_MODESET`; real commits of XR24, AR24 and AB24 without it were
+//!   accepted at the same pitch (observed 2026-11-30). A 16-bit format at the
+//!   running mode changes the pitch and would then need `ALLOW_MODESET`
+//!   (inferred, not measured).
 //! - No scaling: `scaling` is set to `None` on every non-cursor plane, so the
 //!   planner plans those planes 1:1. Observed 2026-11-28: any source size
 //!   other than the destination size was refused with `ERANGE`, up and down,
@@ -41,15 +48,23 @@
 //! - Plane alpha and blend modes stay as KMS reports them: there is no
 //!   `alpha` or `pixel blend mode` property (observed 2026-11-28). With one
 //!   plane at zpos 0 nothing lies below it, so whether the scanout uses the
-//!   AR24/AB24 alpha is invisible to the planner; not measured.
+//!   AR24/AB24 alpha is invisible to the planner. The alpha byte does not
+//!   change the HDMI picture: alpha 0x00 to 0xff all show the stored colour,
+//!   the same as XR24 (observed 2026-11-30, KVM `camera-check.py`), so a
+//!   translucent layer alone on the primary is shown opaque. A premultiplied
+//!   blend over black would look the same with that pattern, so "shown as
+//!   stored" is the finding, not the mechanism (inferred).
 //! - Cursor planes are left untouched. The board has none (observed
 //!   2026-11-28), so the exemption only keeps the rule of the other
 //!   profiles.
 //!
 //! Not modelled (left to `TEST_ONLY` or to the caller): a framebuffer pitch
 //! change forces a full modeset, because the pitch registers cannot change
-//! while the controller runs (read from source; how it shows under
-//! `TEST_ONLY` is not measured); the second CRTC (LCDIF2 → LVDS) was not
+//! while the controller runs (read from source). On the board a pitch change
+//! (7680 to 7936) is refused with `EINVAL` without `ALLOW_MODESET` and
+//! accepted with it, in `TEST_ONLY` and in a real commit alike, so
+//! `TEST_ONLY` reports the rule (observed 2026-11-30); how long the modeset
+//! blanks the output is not measured; the second CRTC (LCDIF2 → LVDS) was not
 //! testable, its connector being forced off (observed 2026-11-28); limits
 //! between the two CRTCs, such as shared pixel clocks, were not worked out.
 //!
