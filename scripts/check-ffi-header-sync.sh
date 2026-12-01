@@ -1,6 +1,14 @@
 #!/bin/sh
 # Compare composition-ffi with the C header: function names, struct/enum types
 # (pub #[repr(C)] in lib.rs vs typedef in the header) and CE_* constants.
+# Scope: a header opaque forward typedef (`typedef struct NAME NAME;` with no
+# body) is a handle whose layout C never sees, so it is exempt from the type
+# comparison when lib.rs defines a pub type of that name at all (without
+# #[repr(C)]); see the comment in the type comparison below. There is no
+# exemption for constants: a CE_* constant defined in the header and not as a
+# `pub const CE_*` in lib.rs is a real mismatch and stays listed as
+# MISSING-CONST-IN-RUST, because lib.rs carries such values only as inline
+# literals or composition_core items the C name cannot be checked against.
 # Usage: check-ffi-header-sync.sh [--rust FILE] [--header FILE]
 # Prints FFI-HEADER MISSING-IN-HEADER / MISSING-IN-RUST (functions),
 # MISSING-TYPE-IN-HEADER / MISSING-TYPE-IN-RUST, MISSING-CONST-IN-HEADER /
@@ -40,9 +48,14 @@ h = re.sub(r"\\[ \t]*\n", " ", h)
 
 # header types: typedef struct/enum/union ... NAME;
 htypes = set()
+# opaque forward typedefs: `typedef struct NAME NAME;` with no body, so the
+# struct tag is the typedef name and C only ever holds pointers to it.
+hopaque = set()
 for m in re.finditer(
         r"\btypedef\s+(?:struct|enum|union)\b[^;{]*?(?:\{(?:[^{}]|\{[^{}]*\})*\})?\s*([A-Za-z_]\w*)\s*;", h):
     htypes.add(m.group(1))
+for m in re.finditer(r"\btypedef\s+struct\b[^;{}]*?\s+([A-Za-z_]\w*)\s*;", h):
+    hopaque.add(m.group(1))
 
 # header constants: object-like defines and enum members; function-like macros
 hmacros = {}
@@ -86,6 +99,9 @@ for stmt in h.split(";"):
 
 # rust types and constants
 rtypes = set()
+# every pub type/struct/enum/union name, with or without #[repr(C)]
+rany = set(re.findall(r"\bpub\s+(?:struct|enum|union)\s+([A-Za-z_]\w*)", r))
+rany |= set(re.findall(r"\bpub\s+type\s+([A-Za-z_]\w*)\s*=", r))
 for m in re.finditer(
         r"#\[\s*repr\s*\(((?:[^()]|\([^()]*\))*)\)\s*\](?:\s*#\[[^\]]*\])*\s*pub(?:\([^)]*\))?\s+(?:struct|enum|union)\s+([A-Za-z_]\w*)", r):
     if re.search(r"\bC\b", m.group(1)):
@@ -164,7 +180,13 @@ for n in sorted(set(rconst) & set(hconst)):
 mh = sorted(rnames - hnames)
 mr = sorted(hnames - rnames)
 th = sorted(rtypes - htypes)
-tr = sorted(htypes - rtypes)
+# An opaque forward typedef in the header is a handle: C never sees its
+# layout, it only passes pointers, so Rust may define it without #[repr(C)]
+# and it will be absent from rtypes. Exempt it from MISSING-TYPE-IN-RUST
+# only when lib.rs does define a pub type of that name; a rename on either
+# side is still reported. ce_engine is this shape (typedef struct
+# ce_engine ce_engine; / pub struct ce_engine(...), used via pointers).
+tr = sorted(htypes - rtypes - {n for n in hopaque if n in rany})
 ch = sorted(set(rconst) - set(hconst))
 cr = sorted(set(hconst) - set(rconst))
 if mh:

@@ -95,6 +95,29 @@ printf '%s\npub struct ce_plain { a: u32 }\n' "$rs_base" >"$tmp/l.rs"
 printf '%s' "$h_base" >"$tmp/h.h"
 run non-repr-c-ignored 0 '^FFI-HEADER PASS$'
 
+# --- opaque forward typedefs (handles)
+# `typedef struct NAME NAME;` (with or without a distinct tag) is opaque in
+# C: no layout, only pointers. Rust may define it without repr(C).
+printf '%s\npub struct ce_handle(*mut u8, u32);\npub struct ce_ctx(u32);\n' "$rs_base" >"$tmp/l.rs"
+printf '%s\ntypedef struct ce_handle ce_handle;\ntypedef struct ce_ctx_s ce_ctx;\n' "$h_base" >"$tmp/h.h"
+run opaque-handle-exempt 0 '^FFI-HEADER PASS$'
+
+# the opaque typedef is still reported when Rust has no type of that name
+printf '%s' "$rs_base" >"$tmp/l.rs"
+printf '%s\ntypedef struct ce_handle ce_handle;\n' "$h_base" >"$tmp/h.h"
+run opaque-handle-missing-in-rust 1 '^FFI-HEADER MISSING-TYPE-IN-RUST: ce_handle$'
+
+# the exemption is only for body-less typedefs: a struct typedef with a
+# body and a plain (non-repr(C)) Rust struct is still a mismatch
+printf '%s\npub struct ce_plain { a: u32 }\n' "$rs_base" >"$tmp/l.rs"
+printf '%s\ntypedef struct ce_plain { int a; } ce_plain;\n' "$h_base" >"$tmp/h.h"
+run body-typedef-not-exempt 1 '^FFI-HEADER MISSING-TYPE-IN-RUST: ce_plain$'
+
+# the exemption covers only that one type: constants still fail
+printf '%s\npub struct ce_handle(*mut u8, u32);\npub const CE_BAD: u32 = 4;\n' "$rs_base" >"$tmp/l.rs"
+printf '%s\ntypedef struct ce_handle ce_handle;\n#define CE_BAD 5\n' "$h_base" >"$tmp/h.h"
+run opaque-handle-keeps-const-mismatch 1 '^FFI-HEADER CONST-MISMATCH: CE_BAD(rust=4,header=5)$'
+
 # --- constants
 printf '%s\npub const CE_ONLY_RS: u32 = 4;\n' "$rs_base" >"$tmp/l.rs"
 run const-missing-in-header 1 '^FFI-HEADER MISSING-CONST-IN-HEADER: CE_ONLY_RS$'
@@ -112,6 +135,11 @@ run const-value-differs 1 '^FFI-HEADER CONST-MISMATCH: CE_BIT(rust=16,header=8) 
 printf '%s\npub const CE_HEX: u32 = u32::MAX;\npub const CE_SPELL: u32 = 0x10;\n' "$rs_base" >"$tmp/l.rs"
 printf '%s\n#define CE_HEX 0xFFFFFFFFu\n#define CE_SPELL (uint32_t)(1u << 4)\n' "$h_base" >"$tmp/h.h"
 run const-spelling-ok 0 '^FFI-HEADER PASS$'
+
+# values compared across spellings: 0x10 versus a shifted 1u differ
+printf '%s\npub const CE_HEX: u32 = 0x10;\n' "$rs_base" >"$tmp/l.rs"
+printf '%s\n#define CE_HEX (1u << 5)\n' "$h_base" >"$tmp/h.h"
+run const-value-differs-macro 1 '^FFI-HEADER CONST-MISMATCH: CE_HEX(rust=16,header=32)$'
 
 # function-like macro used in a constant
 printf '%s\npub const CE_FMT: u32 = 0x36314752;\n' "$rs_base" >"$tmp/l.rs"
