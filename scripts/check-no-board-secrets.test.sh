@@ -66,6 +66,9 @@ run mode-wxh-hz 0 a.txt "modes use WxH@Hz notation"
 run mode-concrete 0 a.txt "set 1920x1080@60 and 1280x720@59.94"
 run mode-wxh-r 0 a.txt 'format `WxH@R`'
 run mode-name-hz 0 a.txt "usage: [--mode NAME@HZ]"
+run mode-wxh-placeholder 0 a.txt 'mode `WxH@HZHz` and `WxH@N.NNNHz`'
+run mode-wxh-near-miss 1 a.txt "ssh WxH@""boardhost"
+run mode-wxh-hzhost-near-miss 1 a.txt "ssh root@""HZHzhost"
 run mode-name-real 1 a.txt "ssh NAME@""boardhost"
 run mode-real-root 1 a.txt "ssh root@""boardhost"
 run mode-real-ip 1 a.txt "ssh user@""10.0.0.""1"
@@ -358,6 +361,62 @@ for f in "$fixdir"/pos-*.txt "$fixdir"/neg-*.txt; do
     b=$(basename "$f" .txt)
     case $b in pos-*) want=1 ;; *) want=0 ;; esac
     run "fixture-$b" "$want" a.txt "$(cat "$f")"
+done
+
+
+# The sibling checker's README names its all-letter token gap; allowed only there.
+run fixture-farm-ids-readme 0 scripts/check-no-farm-ids-README.md '(`to''ken=abcdefgh`), a known gap'
+run fixture-farm-ids-readme-other-file 1 docs/a.md '(`to''ken=abcdefgh`), a known gap'
+run fixture-farm-ids-readme-near-miss 1 scripts/check-no-farm-ids-README.md '(`to''ken=abcdefgh1`) and to''ken=s3cr3tvalue'
+
+# Commit messages are keyed by the full sha: the "commit:4ae432f" FIXTURES
+# entry must hold whatever abbreviation length git uses, and a hit is
+# printed with exactly 12 sha digits.
+abbrev_env() { GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.abbrev GIT_CONFIG_VALUE_0=$1; export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; }
+top=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)
+fx=4ae432f1e5499e47650cbde4ac5edc3e95836fef
+if [ -n "$top" ] && git -C "$top" cat-file -e "$fx^{commit}" 2>/dev/null &&
+    git -C "$top" cat-file -e "$fx^^{commit}" 2>/dev/null; then
+    clone=$root/c
+    git clone -q --shared --no-checkout "$top" "$clone" &&
+        git -C "$clone" checkout -q "$fx" &&
+        git -C "$clone" config user.email t@example.invalid &&
+        git -C "$clone" config user.name t
+    for ab in 7 8 12 40; do
+        (cd "$clone" && abbrev_env "$ab" && sh "$script" "$fx^" >"$root/out" 2>&1)
+        if [ $? -eq 0 ]; then echo "ok   commit-fixture-abbrev-$ab"; else
+            echo "FAIL commit-fixture-abbrev-$ab"; cat "$root/out"; fail=1; fi
+    done
+    # Near miss: the same text in another commit message is still reported.
+    (
+        cd "$clone" && git commit -q --allow-empty -m "subject
+
+names /dev/tty""S devices" && abbrev_env 8 && sh "$script" "$fx^" >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -Eq '^tty: commit:[0-9a-f]{12}:3: ' "$root/out" &&
+        ! grep -q "commit:${fx%"${fx#???????}"}" "$root/out"; then
+        echo "ok   commit-fixture-other-commit-flagged"
+    else
+        echo "FAIL commit-fixture-other-commit-flagged"; cat "$root/out"; fail=1
+    fi
+else
+    echo "skip commit-fixture-*: commit $fx (or its parent) not in this clone"
+fi
+# Output sha length does not follow core.abbrev.
+for ab in 7 40; do
+    rm -rf "$repo"
+    (
+        mkdir -p "$repo" && cd "$repo" && git init -q -b main . &&
+            git config user.email t@example.invalid && git config user.name t &&
+            echo base >README && git add README && git commit -q -m base &&
+            git commit -q --allow-empty -m "board $ip" &&
+            abbrev_env "$ab" && sh "$script" main~1 >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -Eq '^ipv4: commit:[0-9a-f]{12}:1: ' "$root/out"; then
+        echo "ok   commit-sha-12-abbrev-$ab"
+    else
+        echo "FAIL commit-sha-12-abbrev-$ab"; cat "$root/out"; fail=1
+    fi
 done
 
 exit $fail

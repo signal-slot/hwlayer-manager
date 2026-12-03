@@ -33,7 +33,8 @@ current directory).
 ## What it matches
 
 Normal mode reports each hit as `kind: file:line: text` (commit messages
-as `commit:<short sha>:<line>`). Kinds:
+as `commit:<sha>:<line>`, always 12 sha digits whatever git's
+abbreviation setting). Kinds:
 
 | Kind | Matches |
 |---|---|
@@ -58,7 +59,7 @@ flagged.
   versions look like addresses).
 - `user@host`: the public git hosting clone user, `noreply` addresses and
   `Co-Authored-By` / `Signed-off-by` lines; GitHub Actions `uses:` step lines
-  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder);
+  and the `actions/` version-tag shorthand; display modes (width x height, `@`, refresh rate, or the `WxH` placeholder, also `WxH@HZHz` and `WxH@N.NNNHz`);
   a few literal placeholder spellings and
   the reserved example domains; name-at-commit pins (hex only), device-tree
   unit addresses, `@N` / `@NN`, and systemd instance names; exact public mailing-list
@@ -102,6 +103,12 @@ flagged.
     the credential regex.
   - `scripts/liftoff-report-lint-README.md`: explains that a four-part
     version string looks like an IPv4 address.
+  Per-file, per-text FIXTURES entries (the same text elsewhere is reported):
+  - `scripts/check-no-farm-ids-README.md`: the quoted all-letter token
+    example that documents the sibling checker's known gap.
+  - `commit:4ae432f`: that commit's message names the ttyS device family,
+    not a device path. A `commit:` entry is a sha prefix matched against the
+    full sha, so it holds in any clone whatever abbreviation length git uses.
   The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
