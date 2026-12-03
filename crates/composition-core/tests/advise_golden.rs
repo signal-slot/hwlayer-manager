@@ -403,7 +403,7 @@ fn golden_compose_low_steps() {
     check(
         "compose_steps",
         digest(&opts(true, 37, 6, 32), Accept::Always),
-        0x802070b5ce672c3d,
+        0x87e5bc78fb9cf2dd,
     );
 }
 

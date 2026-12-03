@@ -724,6 +724,35 @@ impl<F: FnMut(&Plan) -> Verdict> Search<'_, F> {
         }
     }
 
+    /// Forward check: every layer from `from` up still has a plane that is
+    /// compatible with it and not yet taken. When one does not, no completion
+    /// of the current partial assignment can succeed, so the branch is cut
+    /// without changing which assignment is found first. The refusal is
+    /// recorded as the unplaceable layer would have recorded it, so the
+    /// reject report is the same as without the check.
+    fn later_layers_have_a_plane(&mut self, from: usize) -> bool {
+        for d in from..self.count {
+            let mut reasons = RejectReasons::NONE;
+            let mut free = false;
+            for p in 0..self.caps.planes.len() {
+                let compat = self.compat[d][p];
+                if !compat.is_empty() {
+                    reasons |= compat;
+                } else if self.used & (1 << p) != 0 {
+                    reasons |= RejectReasons::IN_USE;
+                } else {
+                    free = true;
+                    break;
+                }
+            }
+            if !free {
+                self.note(d, reasons);
+                return false;
+            }
+        }
+        true
+    }
+
     fn descend(&mut self, depth: usize, below: Option<i32>) -> Outcome {
         if depth == self.count {
             if self.backend_checks >= self.limits.backend_checks {
@@ -773,6 +802,10 @@ impl<F: FnMut(&Plan) -> Verdict> Search<'_, F> {
             }
 
             self.used |= 1 << plane_index;
+            if !self.later_layers_have_a_plane(depth + 1) {
+                self.used &= !(1 << plane_index);
+                continue;
+            }
             self.adjust_groups(plane_index, traits, true);
             // Cannot fail: at most `count <= MAX_LAYERS` entries are pushed.
             let _ = self.plan.assignments.push(Assignment {
