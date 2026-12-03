@@ -93,25 +93,40 @@ argument, including `--help`, is an input error.
 
 ## Callers
 
-`scenario-expect.py` is a generator only. `picture-hook.sh` (the `--hook` of
-`board-scenarios.sh`, see `picture-hook-README.md`) reads
-`$PICTURE_EXPECT_DIR/ROW.json` (ROW is A1-A6) and runs
-`camera-check.py PICTURE ROW.json`. Neither `picture-hook.sh` nor
-`board-scenarios.sh` calls `scenario-expect.py` or passes `--modeset-compare`
-today: the caller writes the ROW.json files before the run, for example
-`python3 scripts/scenario-expect.py --scenario two-planes > "$dir/A1.json"`.
-The row to scenario mapping is the caller's choice; `docs/board-scenarios.md`
-lists the rows. The hook calls `camera-check.py` without `--compare`, so a
-`compare` list in the JSON is not evaluated by the hook, only the colour
-regions are. Judge `stop` and `modeset` (default compare) by running
-`camera-check.py ... --compare` yourself.
+`scenario-expect.py` is a generator only. Two scripts call it or feed it:
+
+- `board-scenarios.sh` never runs `scenario-expect.py`. Its option
+  `--modeset-compare changed|drawing` (row A5 only, default unset) only sets
+  `PICTURE_MODESET_COMPARE` with that value for the hook call of row A5.
+- `picture-hook.sh` (the `--hook` of `board-scenarios.sh`, see
+  `picture-hook-README.md`) is the caller of `scenario-expect.py`. For row A5,
+  when `PICTURE_MODESET_COMPARE` is `changed` or `drawing`, it runs
+  `scenario-expect.py --scenario modeset --modeset-compare VALUE --panel full`
+  after each capture and before judging it, and writes the result next to the
+  picture as `<picture>.expect.json`. Any other value is an input error.
+  Otherwise (variable unset, or rows A1-A4 and A6) it uses
+  `$PICTURE_EXPECT_DIR/ROW.json` (ROW is A1-A6) when that file exists, which the
+  caller writes before the run, for example
+  `python3 scripts/scenario-expect.py --scenario two-planes > "$dir/A1.json"`;
+  when it does not exist the hook logs "not judged".
+
+The hook then runs `camera-check.py PICTURE EXPECT.json`. It never passes
+`--compare`, and `camera-check.py` raises an error for an EXPECT file with a
+`compare` list but no second picture, so the hook logs
+`error (camera-check status 2)` for such files (`stop`, and `modeset` with
+`changed`). Judge those by running `camera-check.py ... --compare` yourself.
+The row to scenario mapping for the `ROW.json` files is the caller's choice;
+`docs/board-scenarios.md` lists the rows.
 
 ## Row A5 (`--modeset-compare`)
 
-A5 is the `modeset` scenario. `--modeset-compare changed` (default) expects the
-picture to differ from the one before the switch. `drawing` expects the
-two-planes colours in the picture of each mode; use it for a sink that scales
-both modes to the full screen, so the hook can judge the colours in each hold.
+A5 is the `modeset` scenario. `--modeset-compare changed` (default of the
+generator) expects the picture to differ from the one before the switch; the
+hook cannot judge it, because it takes one picture per hold and the check needs
+two (it logs `error (camera-check status 2)`). `drawing` expects the two-planes
+colours in the picture of each mode; use it for a sink that scales both modes
+to the full screen, so the hook can judge the colours in each hold:
+`board-scenarios.sh --modeset-compare drawing --hook scripts/picture-hook.sh`.
 
 ## Relation to `twoplane-expect.py`
 
