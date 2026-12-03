@@ -659,6 +659,60 @@ impl Presentation {
         Ok(())
     }
 
+    /// Outputs that have a submission pending or on screen.
+    pub(crate) fn tracked_outputs(&self) -> impl Iterator<Item = OutputId> + '_ {
+        self.slots.iter().map(|s| s.output)
+    }
+
+    /// Forgets what `output` shows or is about to show, for an output the
+    /// backend no longer drives (unplugged, or gone from its capabilities).
+    ///
+    /// Emits [`DisplayEvent::Dropped`] for its pending submission, then
+    /// [`DisplayEvent::Released`] once for each of its buffers no other
+    /// output uses. Other outputs are untouched. Returns the dropped
+    /// submission, if any. An output with nothing tracked changes nothing.
+    ///
+    /// Fails with [`PresentError::EventQueueFull`], changing nothing, unless
+    /// the events fit with `reserve` places of the queue left over.
+    pub(crate) fn forget_output(
+        &mut self,
+        output: OutputId,
+        reserve: usize,
+    ) -> Result<Option<SubmissionId>, PresentError> {
+        let Some(index) = self.slots.iter().position(|s| s.output == output) else {
+            return Ok(None);
+        };
+        let slot = self.slots[index];
+        let needed = slot.pending.map_or(0, |s| 1 + s.buffers.len())
+            + slot.current.map_or(0, |s| s.buffers.len());
+        if self.events.remaining() < needed + reserve {
+            return Err(PresentError::EventQueueFull);
+        }
+        // Remove the slot keeping the others in order, so that later
+        // reports over all outputs keep their order too.
+        self.slots.as_mut_slice()[index..].rotate_left(1);
+        self.slots.pop();
+        if let Some(pending) = slot.pending {
+            self.emit(DisplayEvent::Dropped {
+                output,
+                submission: pending.id,
+            });
+            self.release_unused(&pending.buffers);
+        }
+        if let Some(current) = slot.current {
+            for buffer in current.buffers.iter() {
+                // Released with the pending submission already.
+                if slot.pending.is_some_and(|s| s.buffers.contains(buffer)) {
+                    continue;
+                }
+                if !self.in_use(*buffer) {
+                    self.emit(DisplayEvent::Released { buffer: *buffer });
+                }
+            }
+        }
+        Ok(slot.pending.map(|s| s.id))
+    }
+
     /// Tells the tracker the current time, in ticks of the client's choice.
     ///
     /// The core has no clock. Time only matters for
@@ -964,6 +1018,53 @@ mod tests {
         assert_eq!(p.on_screen(OUT), None);
         // Identifiers are not reused after a reset.
         assert!(p.submit(OUT, &[A], false).unwrap() > second);
+    }
+
+    #[test]
+    fn forget_output_returns_only_that_output_s_buffers_once() {
+        const OTHER: OutputId = OutputId(1);
+        let mut p = tracker(&[A, B, C]);
+        let first = p.submit(OUT, &[A, C], false).unwrap();
+        p.latched(OUT, first).unwrap();
+        let second = p.submit(OUT, &[A, B], false).unwrap();
+        // C is on screen on the other output too.
+        let other = p.submit(OTHER, &[C], false).unwrap();
+        drain(&mut p);
+
+        // Not enough room once the reserve is kept: nothing changes.
+        let room = p.events_room();
+        assert_eq!(
+            p.forget_output(OUT, room - 4),
+            Err(PresentError::EventQueueFull)
+        );
+        assert!(p.has_pending(OUT));
+
+        assert_eq!(p.forget_output(OUT, 0), Ok(Some(second)));
+        assert_eq!(
+            drain(&mut p),
+            [
+                DisplayEvent::Dropped {
+                    output: OUT,
+                    submission: second
+                },
+                DisplayEvent::Released { buffer: A },
+                DisplayEvent::Released { buffer: B },
+            ]
+        );
+        assert_eq!(p.state(C), Some(BufferState::Submitted));
+        assert_eq!(p.on_screen(OUT), None);
+        assert!(p.has_pending(OTHER));
+        // Forgetting it again changes nothing.
+        assert_eq!(p.forget_output(OUT, 0), Ok(None));
+        assert!(drain(&mut p).is_empty());
+        p.latched(OTHER, other).unwrap();
+        assert_eq!(
+            drain(&mut p),
+            [DisplayEvent::Presented {
+                output: OTHER,
+                submission: other
+            }]
+        );
     }
 
     #[test]

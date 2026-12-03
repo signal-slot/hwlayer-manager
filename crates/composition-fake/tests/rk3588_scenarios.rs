@@ -283,7 +283,15 @@ fn port_1_going_away_and_coming_back() {
 
     e.backend_mut()
         .set_capabilities(caps_with(&[(VP0, FULL_HD)]));
-    assert_eq!(drain(&mut e), [DisplayEvent::CapabilitiesChanged]);
+    // The frame on screen on port 1 is forgotten: its buffer is returned
+    // before the change is reported.
+    assert_eq!(
+        drain(&mut e),
+        [
+            DisplayEvent::Released { buffer: b },
+            DisplayEvent::CapabilitiesChanged
+        ]
+    );
     assert_eq!(e.capabilities().outputs.len(), 1);
     assert_eq!(
         e.validate(&frame(VP1, &lb)).unwrap_err(),

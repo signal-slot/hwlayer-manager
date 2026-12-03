@@ -18,12 +18,12 @@
 //! - an output that disappears (`CE_BACKEND_CAPABILITIES_CHANGED` with
 //!   fewer outputs).
 //!
+//! In `output_loss`, the lost output's pending frame is reported dropped
+//! and its buffers released before the capability change, and a late latch
+//! for the old flip is ignored.
+//!
 //! Found while writing this (recorded, not fixed; this item changes no
 //! non-test file):
-//! - `output_loss`: when the only output disappears through a capability
-//!   change, the buffer on screen and the pending one are not returned (no
-//!   dropped or released event, states unchanged). Only a device loss
-//!   returns them. This is the defect that item fix-hotplug owns.
 //! - `commit_device_lost`: `CE_ERR_DEVICE_LOST` returned by commit does not
 //!   reset the engine; the frame on screen stays scanning and no
 //!   `CE_EVENT_DEVICE_LOST` is queued. Only the backend event does that.
@@ -541,22 +541,25 @@ static void case_output_loss(void)
 	 * the buffer is not touched. */
 	CHECK_EQ(present_on(engine, BUF_C, OUT, &sub, NULL), CE_ERR_UNKNOWN_OUTPUT);
 	CHECK_EQ(ce_buffer_state(engine, BUF_C), CE_BUFFER_READY);
-	/* As found: the buffers of the lost output (A on screen, B pending)
-	 * are not returned by the capability change: no dropped or released
-	 * event, and the states do not change. A C caller must not rely on
-	 * the loss of an output to give its buffers back. */
-	int a = ce_buffer_state(engine, BUF_A);
-	int b = ce_buffer_state(engine, BUF_B);
-	CHECK_EQ(count_kind(&e, CE_EVENT_DROPPED), 0);
-	CHECK_EQ(count_kind(&e, CE_EVENT_RELEASED), 0);
-	CHECK_EQ(a, CE_BUFFER_SCANNING);
-	CHECK_EQ(b, CE_BUFFER_SUBMITTED);
-	/* A device reset is what returns them. */
-	push(&s, CE_BACKEND_DEVICE_LOST, 0, 0);
+	/* The lost output's pending frame is dropped and its buffers (B
+	 * pending, then A on screen) are returned before the capability
+	 * change is reported. */
+	CHECK_EQ(e.count, 4);
+	CHECK_EQ(e.list[0].kind, CE_EVENT_DROPPED);
+	CHECK_EQ(e.list[0].submission, pending);
+	CHECK_EQ(e.list[1].kind, CE_EVENT_RELEASED);
+	CHECK_EQ(e.list[1].buffer, BUF_B);
+	CHECK_EQ(e.list[2].kind, CE_EVENT_RELEASED);
+	CHECK_EQ(e.list[2].buffer, BUF_A);
+	CHECK_EQ(e.list[3].kind, CE_EVENT_CAPABILITIES_CHANGED);
+	CHECK_EQ(ce_buffer_state(engine, BUF_A), CE_BUFFER_READY);
+	CHECK_EQ(ce_buffer_state(engine, BUF_B), CE_BUFFER_READY);
+	/* A latch the backend still delivers for the old flip is ignored:
+	 * no event, no error, and the buffers stay free. */
+	push(&s, CE_BACKEND_LATCHED, OUT, pending);
 	e = drain(engine);
-	CHECK_EQ(count_for(&e, CE_EVENT_DROPPED, pending, 0), 1);
-	CHECK_EQ(count_for(&e, CE_EVENT_RELEASED, 0, BUF_A), 1);
-	CHECK_EQ(count_for(&e, CE_EVENT_RELEASED, 0, BUF_B), 1);
+	CHECK_EQ(e.result, 0);
+	CHECK_EQ(e.count, 0);
 	CHECK_EQ(ce_buffer_state(engine, BUF_A), CE_BUFFER_READY);
 	CHECK_EQ(ce_buffer_state(engine, BUF_B), CE_BUFFER_READY);
 }

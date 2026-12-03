@@ -103,17 +103,27 @@ fn assert_other_output_works(e: &mut Engine<FakeBackend>) {
     )));
 }
 
-/// Observed behaviour, not a requirement: the engine does not cancel the
-/// submission when its output goes away, so the signal still latches it and
-/// `Presented` is reported for the removed output. Nothing panics and the
-/// other output keeps working.
+/// The engine drops the submission when its output goes away and returns its
+/// buffer before reporting the change. The signal and the latch the fake
+/// still delivers for the old flip present nothing on the removed output.
+/// Nothing panics and the other output keeps working.
 #[test]
-fn signal_after_output_removal_still_latches_the_old_submission() {
+fn signal_after_output_removal_presents_nothing_on_the_removed_output() {
     let mut e = removed_with_pending();
     assert_eq!(e.readiness_signalled(T), 1);
     e.backend_mut().signal_token(T);
     e.backend_mut().vsync();
-    assert!(presented_on_out0(&drain(&mut e)));
+    assert_eq!(
+        drain(&mut e),
+        [
+            DisplayEvent::Dropped {
+                output: OUT0,
+                submission: SubmissionId(1)
+            },
+            DisplayEvent::Released { buffer: A },
+            DisplayEvent::CapabilitiesChanged,
+        ]
+    );
     assert_other_output_works(&mut e);
 }
 

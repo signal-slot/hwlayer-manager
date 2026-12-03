@@ -303,18 +303,27 @@ fn added_output_is_unknown_until_announced_then_usable() {
 }
 
 #[test]
-fn output_removed_with_a_frame_pending_keeps_the_pending_record() {
-    // Found behaviour: removing an output through set_capabilities does not
-    // reset the engine's record for it. The fake keeps the pending commit
-    // too, so a latch for it is still accepted and reported.
+fn output_removed_with_a_frame_pending_drops_it_and_releases_its_buffers() {
+    // Removing an output through set_capabilities drops its pending
+    // submission and returns its buffers before the change is reported.
+    // The fake keeps the pending commit, so a vsync still latches it; the
+    // engine ignores that latch and A stays free.
     let mut engine = engine(two_outputs());
     let sub = engine.present(&frame(OUT1, &[layer(A, 0)])).unwrap();
     engine.backend_mut().set_capabilities(one_output());
-    assert_eq!(drain(&mut engine), [DisplayEvent::CapabilitiesChanged]);
-    assert_eq!(engine.buffer_state(A), Some(BufferState::Submitted));
+    assert_eq!(
+        drain(&mut engine),
+        [
+            dropped(OUT1, sub),
+            released(A),
+            DisplayEvent::CapabilitiesChanged
+        ]
+    );
+    assert_eq!(engine.buffer_state(A), Some(BufferState::Ready));
     engine.backend_mut().vsync();
-    assert_eq!(drain(&mut engine), [presented(OUT1, sub)]);
-    assert_eq!(engine.buffer_state(A), Some(BufferState::Scanning));
+    assert_eq!(drain(&mut engine), []);
+    assert_eq!(engine.buffer_state(A), Some(BufferState::Ready));
+    assert!(engine.present(&frame(OUT0, &[layer(A, 0)])).is_ok());
 }
 
 #[test]
