@@ -388,6 +388,7 @@ s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*:[A-Za-z0-9_.:-]*\.(service|socket|target|timer)'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a

@@ -74,7 +74,8 @@ flagged.
   shape check-no-farm-ids.sh allows) is blanked on every line, ssh lines
   included: the instance part has no dot, so a dotted host name (even one
   ending in `.service`) is not blanked, and any other `user@host` on the line
-  is still reported.
+  is still reported. An instance with dots is blanked only when it also has a
+  colon (escaped form, `foo@a.b:c.timer`), which a plain host name lacks.
 - `tty`: the rpmsg tty node (the RPMSG name) is not a UART; a virtual
   terminal path (`/dev/tty` followed only by digits, such as VT 7) is allowed.
   USB, ACM, by-id and by-path serial paths are still rejected, also on a

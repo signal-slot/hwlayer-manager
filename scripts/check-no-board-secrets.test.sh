@@ -102,6 +102,8 @@ run systemd-instance 0 a.txt "getty@tty1 serial-getty@ttyAMA10 modprobe@drm"
 # check-no-farm-ids.test.sh); a host on the same line is still reported.
 run systemd-unit-suffix 0 a.txt "foo@bar1.socket and baz@qux.target, x@y.timer"
 run systemd-unit-on-ssh-line 0 a.txt "getty@tty1.service then ssh root@\"\"board7"
+run systemd-unit-escaped-colon 0 a.txt "foo@a.b:c.timer"
+run systemd-unit-dotted-no-colon-flagged 1 a.txt "ssh root@""board7.lan.timer"
 run systemd-unit-ssh-host-flagged 1 a.txt "getty@tty1.service then ssh $uh"
 run systemd-unit-dotted-host 1 a.txt "ssh root@""board7.lan.service"
 run systemd-unit-services-tld 1 a.txt "mail ops@""example7.services"
