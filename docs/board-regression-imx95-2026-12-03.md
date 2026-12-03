@@ -1,0 +1,309 @@
+# Board regression run: Verdin iMX95 Linux DRM path, board camera, observed 2026-12-03
+
+This run is X-02/X-03/X-05 evidence for the i.MX95 Linux path (SoW §10
+bullets 3, 4 and 5: hardware integration scenarios, structured traces and
+camera verification in one regression run).
+This run never counts toward M1, M2 or M3.
+M1 is plan #453's condition-based report
+([`m1-imx95-report.md`](m1-imx95-report.md)), M2 the i.MX95 Zephyr
+comparison, M3 the AM62P run.
+
+The run used [`scripts/board-regression.sh`](../scripts/board-regression.sh)
+(method: [`board-regression.md`](board-regression.md), wrapper:
+[`scripts/board-regression-README.md`](../scripts/board-regression-README.md))
+on rows A1-A6 of [`board-scenarios.md`](board-scenarios.md), made with
+`scripts/board-scenarios.sh --trace` over `tools/drm-harness` on a Verdin
+iMX95 with its 10.1" LVDS panel (1280x800), Weston stopped for the run and
+started again afterwards. Pictures came from the board camera (the camera
+unit over the panel, mounted upside down: rotation 180, explicit corners).
+
+Tags: **observed 2026-12-03** (seen in this run), **read from source**
+(file named), **inferred** (a conclusion, not seen), **not measured**.
+
+## Session
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Tested commit | `ea7eb76` (`git rev-parse --short HEAD` of the workspace, the integration tip the item started from) | observed 2026-12-03 |
+| Harness | `scripts/cross-aarch64.sh -p composition-drm-harness --bin drm-harness` (static aarch64 musl) at that commit | observed 2026-12-03 |
+| Board time of the run | 18:37:05-18:50:35 UTC (board `date -u`) | observed 2026-12-03 |
+| Kernel | `6.6.157-7.8.0` (`uname -r` on the board) | observed 2026-12-03 |
+| Weston | `weston 12.0.4` (`weston --version`) | observed 2026-12-03 |
+| Image | `VERSION_ID=7.8.0-build.17`, `PRETTY_NAME="TDX Wayland with XWayland 7.8.0+build.17 (scarthgap)"` | observed 2026-12-03 |
+| Display units | `display-guard.sh detect` listed `weston.service` only | observed 2026-12-03 |
+| Panel modes | one, `1280x800@60` (A5 harness record) | observed 2026-12-03 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and a marker hook copied to `/tmp` only; all removed at the end, `/tmp` then held only the image's `systemd-private-*` entries ([`board-after.txt`](board-regression/imx95-2026-12-03/board-after.txt)) | observed 2026-12-03 |
+
+No package was installed on the board, the U-Boot environment and the eMMC
+boot areas were not touched, and no DRM, udev or seat configuration was
+changed. — observed 2026-12-03 (commands of this run).
+
+## Display state before and after
+
+Verbatim from [`display-stop.txt`](board-regression/imx95-2026-12-03/display-stop.txt)
+and [`display-restore.txt`](board-regression/imx95-2026-12-03/display-restore.txt),
+observed 2026-12-03:
+
+```
+Thu Dec  3 18:37:05 UTC 2026
+before: weston active
+Stopping 'weston.service', but its triggering units are still active:
+weston.socket
+DISPLAY-GUARD stopped weston.service
+stop exit 0
+after stop: weston inactive
+```
+
+```
+Thu Dec  3 18:50:28 UTC 2026
+DISPLAY-GUARD restored weston.service active
+restore exit 0
+Thu Dec  3 18:50:30 UTC 2026
+weston active
+weston.socket active
+Thu Dec  3 18:50:35 UTC 2026
+weston active
+harness processes: 0
+```
+
+`systemctl is-active weston` printed `active` before the run and `active`
+twice after `display-guard.sh restore`, 5 s apart; `pgrep -c drm-harness`
+printed 0. `weston.socket` was not stopped (systemd's message above shows it
+stayed active through the run) and was `active` afterwards. A camera picture
+taken after the restore shows Weston's desktop on the panel
+([`weston-restored.jpg`](board-regression/imx95-2026-12-03/camera/thumbs/weston-restored.jpg)).
+— observed 2026-12-03.
+
+## Method
+
+Read from source: `scripts/board-regression-README.md`,
+`scripts/board-scenarios.sh`, `docs/camera-check-boards.md` §1-§2,
+`scripts/display-guard-README.md`. The command lines, with the ssh
+destination written as `<board>`:
+
+```
+# host
+scripts/cross-aarch64.sh -p composition-drm-harness --bin drm-harness
+scp drm-harness scripts/board-scenarios.sh scripts/display-guard.sh rg-hook.sh <board>:/tmp/
+ssh <board> -- 'systemctl is-active weston; sh /tmp/display-guard.sh stop /tmp/rg-display.state; systemctl is-active weston'
+# main run, rows A1-A6
+ssh <board> -- 'sh /tmp/board-scenarios.sh --out /tmp/rg-scen --trace --hold 60 --seconds 60 --pause 20 --hook "sh /tmp/rg-hook.sh" /tmp/drm-harness'
+# A1 again, alone (see "Deviations")
+ssh <board> -- 'sh /tmp/board-scenarios.sh --out /tmp/rg-scen-a1 --rows A1 --trace --seconds 60 --hook "sh /tmp/rg-hook.sh" /tmp/drm-harness'
+ssh <board> -- 'sh /tmp/display-guard.sh restore /tmp/rg-display.state; systemctl is-active weston; sleep 5; systemctl is-active weston; pgrep -c drm-harness'
+# judge, on the host
+sh scripts/board-regression.sh judge RUNDIR --board imx95 --commit ea7eb76 --date 2026-12-03 \
+    --source board --capture camera --corners 0.1009,0.0906,0.9530,0.2342,0.9323,1.0484,0.1393,1.4613 \
+    --width 1280 --height 800 --evidence EV --out summary.txt
+sh scripts/board-regression.sh compare summary.txt docs/board-regression/imx95-2026-12-03.baseline
+BOARD_RUN_BUNDLE_UNAME=6.6.157-7.8.0 sh scripts/board-regression.sh bundle RUNDIR --soc imx95 \
+    --out docs/board-regression/imx95-2026-12-03 --hostname <name> ...
+```
+
+- **Holds.** A2 `--hold 60` (3600 frames); every other hold `--seconds 60`;
+  A3 `--pause 20`. — observed 2026-12-03 (runner output).
+- **Pictures.** The board hook only appended `UTC ROW PHASE [LABEL]` to a
+  file in `/tmp`. A host loop followed that file over ssh and, for each
+  `hold-start` and `restart-start`, asked the camera unit's MCP server for
+  two raw 2304x1296 frames (`take_screenshot raw=true`), about 10-13 s each,
+  and wrote `pictures.log` in `picture-hook.sh`'s format
+  ([`camera/pictures.log`](board-regression/imx95-2026-12-03/camera/pictures.log);
+  request and return times in
+  [`marks-main-run.txt`](board-regression/imx95-2026-12-03/camera/marks-main-run.txt)
+  and [`marks-a1-rerun.txt`](board-regression/imx95-2026-12-03/camera/marks-a1-rerun.txt)).
+  The full frames are not committed; 480-pixel upright thumbnails are in
+  [`camera/thumbs/`](board-regression/imx95-2026-12-03/camera/thumbs).
+- **Corners, derived once.** From the first A1 picture (two-planes: blue full
+  screen, red top plane with yellow edge at screen 0.25..0.75, read from
+  source `tools/drm-harness/src/scenarios.rs` as cited in
+  `docs/observed/imx95-scenarios-2026-11-28.md`): three corners of the top
+  plane and the two panel corners in view, a least-squares homography from
+  screen to upright picture (largest misfit 5.9 px), evaluated at the unit
+  square. TL, TR, BR, BL as fractions of the upright picture:
+  `0.1009,0.0906,0.9530,0.2342,0.9323,1.0484,0.1393,1.4613` (the camera
+  does not see the panel's upright bottom band, so BR and BL lie outside the
+  picture). Reused for every picture of the session. Helper and its output:
+  [`camera/corners-helper.py.txt`](board-regression/imx95-2026-12-03/camera/corners-helper.py.txt),
+  [`camera/corners.txt`](board-regression/imx95-2026-12-03/camera/corners.txt).
+  — observed 2026-12-03.
+- **EXPECT.** Written by the wrapper's `expect` set (`scenario-expect.py`,
+  1280x800, `--rotation 180`, panel `corners`)
+  ([`camera/expect/`](board-regression/imx95-2026-12-03/camera/expect)).
+  A6 took two pictures per hold, so its four `hold-start` pictures were given
+  `RUNDIR/expect/A6-hold-start-K.json` files: K=1,2 the wrapper's `recovery
+  --phase before`, K=3,4 its `--phase after`
+  ([`camera/expect/run-override-*`](board-regression/imx95-2026-12-03/camera/expect)).
+  Without them the wrapper would judge K=2 (a before picture) as "after".
+
+## Results
+
+Verdicts are the wrapper's `summary.txt` (strict: the harness colours of
+`scenario-expect.py`). The "calibrated" column is a diagnostic second
+judgement of the same pictures (below); it is not the baseline.
+
+| Row | log | picture | trace | row | picture, calibrated colours |
+| --- | --- | --- | --- | --- | --- |
+| A1 startup | PASS (master and kernel-lease, 1 commit latched each), observed 2026-12-03 | FAIL: 4 pictures, colour distance 71-80 (blue) and 110-113 (red), tol 40; geometry right, observed 2026-12-03 | PASS (2 trace files ok, validate/commit/latched seen), observed 2026-12-03 | FAIL | PASS (4), observed 2026-12-03 |
+| A2 steady-state | PASS (3600 frames, 7198 releases in order, 0 dropped, 0 missed vblanks), observed 2026-12-03 | FAIL: 2 pictures, tol 61; both requested 5 and 18 s after the A2 hold ended, so they show A3's TERM hold, not A2, observed 2026-12-03 | PASS (1 trace file, released seen), observed 2026-12-03 | FAIL | PASS (2), but not of A2 (see left), observed 2026-12-03 |
+| A3 stop-restart | PASS (TERM exit 0, KILL exit 137, both restarts latched), observed 2026-12-03 | FAIL: 8 pictures (hold and restart, TERM and KILL), colour only, observed 2026-12-03 | PASS (4 trace files), observed 2026-12-03 | FAIL | PASS (8), observed 2026-12-03 |
+| A4 lease-loss | PASS (60 frames, DeviceLost once, buffers 3,6 released), observed 2026-12-03 | FAIL: 2 pictures, tol 61, colour only, observed 2026-12-03 | PASS (1 trace file), observed 2026-12-03 | FAIL | PASS (2), observed 2026-12-03 |
+| A5 modeset | BLOCKED: the connector offers only one mode (1280x800@60, 1 listed), observed 2026-12-03 | BLOCKED (row BLOCKED), observed 2026-12-03 | BLOCKED (row BLOCKED), observed 2026-12-03 | BLOCKED | BLOCKED, observed 2026-12-03 |
+| A6 display-recovery | FAIL: buffers still held after the loss: 5,6 (harness VERDICT PASS, runner rule `still_busy=-` not met), observed 2026-12-03 | FAIL: 4 pictures; before: blue/red colour only; after: green/yellow planes seen, distance 66-84, tol 40, observed 2026-12-03 | PASS (1 trace file, 43208 lines), observed 2026-12-03 | FAIL | PASS (4), observed 2026-12-03 |
+
+Summary lines, verbatim
+([`summary.txt`](board-regression/imx95-2026-12-03/summary.txt)), observed 2026-12-03:
+
+```
+ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A2 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A3 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=FAIL picture=FAIL trace=PASS row=FAIL
+judge exit 1
+```
+
+Runner summary of the main invocation and of the A1 rerun, verbatim
+([`runner-main.txt`](board-regression/imx95-2026-12-03/runner-main.txt),
+[`runner-a1-rerun.txt`](board-regression/imx95-2026-12-03/runner-a1-rerun.txt)),
+observed 2026-12-03:
+
+```
+A1 startup PASS host_start=2026-12-03T18:37:12Z host_end=2026-12-03T18:39:13Z host_seconds=121
+A2 steady-state PASS host_start=2026-12-03T18:39:13Z host_end=2026-12-03T18:40:13Z host_seconds=60
+A3 stop-restart PASS host_start=2026-12-03T18:40:13Z host_end=2026-12-03T18:44:54Z host_seconds=281
+A4 lease-loss PASS host_start=2026-12-03T18:44:54Z host_end=2026-12-03T18:45:56Z host_seconds=62
+A5 modeset BLOCKED host_start=2026-12-03T18:45:56Z host_end=2026-12-03T18:45:56Z host_seconds=0
+A6 display-recovery FAIL host_start=2026-12-03T18:45:56Z host_end=2026-12-03T18:47:57Z host_seconds=121
+runner exit status: 1
+```
+
+```
+A1 startup PASS host_start=2026-12-03T18:48:23Z host_end=2026-12-03T18:50:23Z host_seconds=120
+A2 steady-state NOT-RUN ...
+...
+A6 display-recovery NOT-RUN ...
+runner exit status: 0
+```
+
+The main run's output also has the shell's `Killed` line for the A3 SIGKILL
+run; that kill is the row's own step.
+
+### Compare against the baseline
+
+[`imx95-2026-12-03.baseline`](board-regression/imx95-2026-12-03.baseline) is
+this run's summary with its known FAIL and BLOCKED reasons as `#` lines. It
+is the first iMX95 baseline. Verbatim, observed 2026-12-03:
+
+```
+$ sh scripts/board-regression.sh compare docs/board-regression/imx95-2026-12-03/summary.txt docs/board-regression/imx95-2026-12-03.baseline
+SAME: the summary matches the baseline
+compare exit 0
+```
+
+Known FAIL and BLOCKED in the baseline:
+
+- **Picture FAIL, A1-A4 and A6 (strict).** Every judged picture shows the
+  expected planes in the expected places, and fails only on colour: the
+  camera sees the harness blue `0,32,128` as about `28,80,177` and red
+  `224,16,16` as about `229,122,50` (distance 71-97 and 97-115 against
+  tolerance 40, or 61 for A2/A4). The same effect was recorded on
+  2026-11-29 (`docs/observed/imx95-scenarios-2026-11-28.md`, "Pictures").
+  — observed 2026-12-03 ([`camera/check/`](board-regression/imx95-2026-12-03/camera/check)).
+- **A6 log FAIL.** The harness says `VERDICT recovery PASS ... no buffer held
+  beyond the last latched frame (5,6)`, the runner's rule asks for
+  `still_busy=-` and gets `still_busy=5,6`: `failed: buffers still held
+  after the loss: 5,6`. — observed 2026-12-03
+  ([`A6/result.txt`](board-regression/imx95-2026-12-03/A6/result.txt)). The
+  harness and runner rules disagree about the last latched frame's buffers;
+  which one is right is not decided here. — inferred.
+- **A5 BLOCKED.** One panel mode. — observed 2026-12-03.
+
+### Diagnostic: calibrated colours
+
+Following the camera-check README ("use colours measured from a calibration
+picture of the same camera"), the same pictures were judged again with the
+wrapper's EXPECT files whose blue and red were replaced by the colours
+measured in the A1 reference picture (`31.6,86.4,177.7` and
+`228.7,120.9,53.8`; that picture therefore passes by construction). No
+calibration picture exists for green and yellow, so A6's after-pictures keep
+the harness colours at tolerance 100, as on 2026-11-29. Files:
+[`camera/expect-calibrated/`](board-regression/imx95-2026-12-03/camera/expect-calibrated),
+[`camera/check-calibrated/`](board-regression/imx95-2026-12-03/camera/check-calibrated),
+[`summary-calibrated.txt`](board-regression/imx95-2026-12-03/summary-calibrated.txt),
+helper [`camera/calibrate-helper.py.txt`](board-regression/imx95-2026-12-03/camera/calibrate-helper.py.txt).
+Result, verbatim, observed 2026-12-03:
+
+```
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=FAIL picture=PASS trace=PASS row=FAIL
+```
+
+Its compare against the (strict) baseline, verbatim:
+
+```
+CHANGED A1 picture: baseline=FAIL run=PASS
+CHANGED A1 row: baseline=FAIL run=PASS
+CHANGED A2 picture: baseline=FAIL run=PASS
+CHANGED A2 row: baseline=FAIL run=PASS
+CHANGED A3 picture: baseline=FAIL run=PASS
+CHANGED A3 row: baseline=FAIL run=PASS
+CHANGED A4 picture: baseline=FAIL run=PASS
+CHANGED A4 row: baseline=FAIL run=PASS
+CHANGED A6 picture: baseline=FAIL run=PASS
+DIFFERENT: 9 change(s) against the baseline
+compare exit 1
+```
+
+That difference is the colour judgement only, which is why the strict
+summary stays the baseline. — inferred.
+
+## Comparison with the earlier iMX95 run
+
+The 2026-11-29 run (`docs/observed/imx95-scenarios-2026-11-28.md`, commit
+`c04d073`, a different commit, so no row was left out here) had no picture
+or trace verdict per row in the wrapper's sense. Log verdicts:
+
+| Scenario | 2026-11-29 at `c04d073` | 2026-12-03 at `ea7eb76` |
+| --- | --- | --- |
+| row A1 | PASS | PASS, observed 2026-12-03 |
+| row A2 | PASS (60 s) | PASS (60 s), observed 2026-12-03 |
+| row A3 | PASS | PASS, observed 2026-12-03 |
+| row A4 | PASS | PASS, observed 2026-12-03 |
+| row A5 | BLOCKED (one mode) | BLOCKED (one mode), observed 2026-12-03 |
+| row A6 | FAIL, `still_busy=5,6` | FAIL, `still_busy=5,6`, observed 2026-12-03 |
+
+No log verdict changed. — observed 2026-12-03.
+
+## Deviations
+
+- **A1 is from a second invocation.** In the main invocation the first three
+  A1 frames were taken with `capture_debug`, which draws its detection
+  outlines and numbered labels onto the frame, and the capture loop fell
+  behind (about 55 s per frame then), so the fourth A1 frame landed in A2.
+  The loop was switched to `take_screenshot raw=true` (no overlay) and A1
+  was run once more alone, with Weston still stopped, at 18:48:23-18:50:23
+  UTC. The judged A1 log, trace and pictures all come from that second
+  invocation; rows A2-A6 from the main one. — observed 2026-12-03.
+- **A2's pictures are not of A2.** The same lag pushed both A2 requests
+  (18:40:18 and 18:40:31 UTC) past the A2 hold (18:39:13-18:40:13); they
+  show A3's TERM hold. The A2 picture leg (FAIL strict, PASS calibrated)
+  therefore says nothing about A2's screen. — observed 2026-12-03
+  (`marks-main-run.txt`). A2 was not repeated.
+- **A5's two pictures** were taken during A6 (A5 BLOCKED at once); the
+  wrapper does not judge them because the row is BLOCKED. — observed
+  2026-12-03.
+- **Evidence size.** `A2/rotate.trace`, `A6/recovery.trace` and
+  `A6/recovery.log` (2.2, 4.5 and 0.6 MB) are not committed; their sha256
+  and sizes are in
+  [`omitted-files.sha256.txt`](board-regression/imx95-2026-12-03/omitted-files.sha256.txt),
+  and an excerpt of the A6 log is committed. The bundle
+  [`scenarios-2026-12-03-regression-imx95.txt`](board-regression/imx95-2026-12-03/scenarios-2026-12-03-regression-imx95.txt)
+  holds every row's `result.txt`. Its `# command:` line was shortened to a
+  repository-relative path; its `# kernel:` line is the board kernel, given
+  through `BOARD_RUN_BUNDLE_UNAME` because the wrapper's `bundle` runs on
+  the host and would otherwise record the host kernel.

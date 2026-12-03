@@ -1,0 +1,39 @@
+# board-regression summary v1
+# Baseline of the Verdin iMX95 Linux DRM path, board camera, observed 2026-12-03 at ea7eb76.
+# Known FAIL and BLOCKED, with reasons (see docs/board-regression-imx95-2026-12-03.md):
+# - picture FAIL A1-A4, A6: camera-check with the harness colours (tolerance 40/61) fails on the
+#   board camera's colour response only (blue seen as about 28,80,177, red as about 229,122,50);
+#   the planes are where the EXPECT puts them. With colours measured on the A1 reference
+#   picture every picture leg passes (summary-calibrated.txt). Known, camera side.
+# - A6 log FAIL: runner rule still_busy=- not met, buffers 5,6 still held after the master loss
+#   (same as 2026-11-29: still_busy=5,6). Known A6 buffer-release FAIL; not fixed here.
+# - A5 BLOCKED: the LVDS connector offers one mode (1280x800@60).
+DATE 2026-12-03
+COMMIT ea7eb76
+BOARD imx95
+CAPTURE camera
+SOURCE board
+ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A2 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A3 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=FAIL picture=FAIL trace=PASS row=FAIL
+WHY A1 log scenario PASS
+WHY A1 picture hold-start-1: camera-check FAIL
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture hold-start-1: camera-check FAIL
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture hold-start-1: camera-check FAIL
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture hold-start-1: camera-check FAIL
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario BLOCKED: the connector offers only one mode (1280x800@60, 1 listed)
+WHY A5 picture row BLOCKED
+WHY A5 trace row BLOCKED
+WHY A6 log buffers still held after the loss: 5,6
+WHY A6 picture hold-start-1: camera-check FAIL
+WHY A6 trace 1 trace files ok, required events seen

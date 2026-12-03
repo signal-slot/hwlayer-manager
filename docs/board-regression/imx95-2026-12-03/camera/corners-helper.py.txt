@@ -1,0 +1,46 @@
+# Panel corners (TL,TR,BR,BL as fractions of the upright = rotated-180 picture) of one camera frame
+# of the harness two-planes picture. Points found in the raw (camera-oriented) frame:
+#   top plane (red with yellow edge, screen rect 0.25..0.75): its three corners that are in view
+#   lit panel: its two corners in view (camera bottom = screen top edge)
+# then a least-squares homography from screen (u,v) to upright pixels, evaluated at the unit square.
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB"); W, H = im.size; px = im.load(); s = 2
+red, lit = [], []
+for y in range(0, H, s):
+    for x in range(0, W, s):
+        r, g, b = px[x, y]
+        if r > 140 and b < 120 and r - b > 80: red.append((x, y))
+        if max(r, g, b) > 80: lit.append((x, y))
+p_tl = min(red, key=lambda p: p[0] + p[1])          # camera top-left    -> screen (0.75, 0.75)
+p_bl = max(red, key=lambda p: p[1] - p[0])          # camera bottom-left -> screen (0.75, 0.25)
+p_br = max(red, key=lambda p: p[0] + p[1])          # camera bottom-right-> screen (0.25, 0.25)
+q_bl = max(lit, key=lambda p: p[1] - p[0])          # panel camera bottom-left  -> screen (1, 0)
+q_br = max(lit, key=lambda p: p[0] + p[1])          # panel camera bottom-right -> screen (0, 0)
+up = lambda p: (W - 1 - p[0], H - 1 - p[1])
+pairs = [((0.75, 0.75), up(p_tl)), ((0.75, 0.25), up(p_bl)), ((0.25, 0.25), up(p_br)),
+         ((1.0, 0.0), up(q_bl)), ((0.0, 0.0), up(q_br))]
+A, b = [], []
+for (u, v), (x, y) in pairs:
+    A.append([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.append(x)
+    A.append([0, 0, 0, u, v, 1, -u * y, -v * y]); b.append(y)
+# normal equations
+N = [[sum(A[k][i] * A[k][j] for k in range(len(A))) for j in range(8)] for i in range(8)]
+c = [sum(A[k][i] * b[k] for k in range(len(A))) for i in range(8)]
+M = [N[i] + [c[i]] for i in range(8)]
+for col in range(8):
+    p = max(range(col, 8), key=lambda r: abs(M[r][col])); M[col], M[p] = M[p], M[col]
+    for r in range(8):
+        if r != col:
+            f = M[r][col] / M[col][col]; M[r] = [a - f * d for a, d in zip(M[r], M[col])]
+h = [M[i][8] / M[i][i] for i in range(8)]
+def m(u, v):
+    d = h[6] * u + h[7] * v + 1
+    return ((h[0] * u + h[1] * v + h[2]) / d, (h[3] * u + h[4] * v + h[5]) / d)
+res = max(abs(m(u, v)[0] - x) + abs(m(u, v)[1] - y) for (u, v), (x, y) in pairs)
+cs = [m(0, 0), m(1, 0), m(1, 1), m(0, 1)]
+print("frame %dx%d, sampled every %d px" % (W, H, s))
+for (uv, xy) in pairs: print("screen %s -> upright px %s" % (uv, xy))
+print("fit: largest |dx|+|dy| at the points %.1f px" % res)
+print("panel corners upright px TL TR BR BL:", [(round(x, 1), round(y, 1)) for x, y in cs])
+print("CORNERS " + ",".join("%.4f,%.4f" % (x / W, y / H) for x, y in cs))
