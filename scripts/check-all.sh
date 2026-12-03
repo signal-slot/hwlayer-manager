@@ -214,6 +214,15 @@ if [ "$lint" -eq 1 ]; then
     done
 fi
 
+# Commits pinned in docs/wp5-demo.md must exist (exit 1 or 2 fails the step; a
+# warn line for a SHA outside this repository does not).
+f=scripts/check-wp5-demo-pins.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-wp5-demo-pins: $f does not exist"
+else
+    step "lint check-wp5-demo-pins" sh "$f"
+fi
+
 # composition-core must declare no dependencies.
 f=scripts/check-core-no-deps.sh
 if [ ! -f "$f" ]; then
