@@ -31,13 +31,33 @@ ovr2 +0x8000, vp1 +0xa000, vp2 +0xb000) come from `docs/am62p-dss-source.md`
 (device tree `k3-am62p-main.dtsi:1188-1197`, `tidss_dispc.c:276-286`). The GO
 bit is `DISPC_VP_CONTROL` bit 5 (`docs/am62p-dss-gobit-source.md`).
 
-**The offset of each register inside its region is in neither document.**
-The values in the script are written from memory of `tidss_dispc_regs.h`
-(VP CONTROL 0x04, SIZE_SCREEN 0x0c; VID GLOBAL_ALPHA 0x30, SIZE 0x38,
-ATTRIBUTES 0x3c, POSITION 0x58; OVR ATTRIBUTES 0x20 plus 4 per layer) and are
-**unverified**. Compare them with the header and the TRM before relying on a
-value. The environment variables `DSS_BASE_*` and `DSS_OFF_*` override them
-without editing the script.
+**The offsets of each register inside its region** are those of the script,
+read from `drivers/gpu/drm/tidss/tidss_dispc_regs.h` at Linux tag `v6.12`
+(the tag the other AM62P docs cite). The block bases above come from the
+6.6.163 Toradex tree. Not checked: that the 6.6 tree has the same offsets
+as `v6.12`, and the AM62P feature-table bases rest on an earlier study
+(`tidss_dispc.c` was not re-read).
+
+| Register | Offset |
+|---|---|
+| `DISPC_VP_CONTROL` | `0x04` |
+| `DISPC_VP_SIZE_SCREEN` | `0x50` |
+| `DISPC_VID_ATTRIBUTES` | `0x20` |
+| `DISPC_VID_GLOBAL_ALPHA` | `0x1fc` |
+| `DISPC_VID_SIZE` | `0x220` |
+| `DISPC_VID_K2G_POSITION` (the `VID POSITION` line) | `0x214` |
+| `DISPC_OVR_ATTRIBUTES(n)` | `0x20` + 4 per layer `n` |
+
+**These values are read from source, not observed on a board.** Compare
+them with the TRM before relying on a value.
+
+`VID POSITION`: `v6.12` has no AM62P `VID_POSITION`, only the K2G
+`DISPC_VID_K2G_POSITION` (`0x214`). The line is kept so the output keeps
+its 16 lines for the parser; its value is not meaningful on AM62P. The
+plane position is in the `OVR ATTRIBUTES` lines.
+
+The environment variables `DSS_BASE_*` and `DSS_OFF_*` override the bases
+and offsets without editing the script.
 
 Caveats: a read may return the shadow or the work copy
 (`am62p-dss-gobit-source.md`: not established). Reading `/dev/mem` while
