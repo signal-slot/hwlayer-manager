@@ -55,6 +55,8 @@ RUNDIR/scenarios/   the board-scenarios.sh --out tree, run with --trace:
                     ROW/result.txt, ROW/*.log, ROW/*.trace
 RUNDIR/pictures/    pictures.log and the pictures it names
 RUNDIR/expect/      optional EXPECT JSONs (see below)
+RUNDIR/colours      optional measured panel colours (see below)
+RUNDIR/kernel       optional, one line: the board's kernel version (bundle)
 ```
 
 `--scenarios DIR`, `--pictures DIR` and `--expect DIR` move each part.
@@ -77,9 +79,9 @@ and writes none of them into the summary.
 board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
     [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
-    [--expect DIR] [--evidence DIR] --out SUMMARY
+    [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
 board-regression.sh compare SUMMARY BASELINE
-board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H]
+board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H] [--colours FILE]
 board-regression.sh bundle RUNDIR --soc bcm2712|imx95 --out DIR [--name NAME] [--hostname NAME]...
 board-regression.sh results RUNDIR
 ```
@@ -93,6 +95,7 @@ board-regression.sh results RUNDIR
 | `--capture kvm\|camera\|none` | capture path, see below. `none`: the board has no capture, every picture leg is `NOT-RUN` |
 | `--corners` | panel corners for `camera`, TL, TR, BR, BL as fractions of the upright picture |
 | `--width`, `--height` | screen size given to `scenario-expect.py` (default 1920x1080; it only moves the margins and the bar tolerance) |
+| `--colours FILE` | measured panel colours for camera judging; default `RUNDIR/colours` if present. See "Measured colours" |
 | `--evidence DIR` | keep the EXPECT files, camera-check output and dated trace copies here; default: a temporary directory under `$TMPDIR`, removed at exit |
 | `--out SUMMARY` | summary file to write |
 
@@ -165,11 +168,42 @@ wrapper writes for the capture path (`kvm`, or `camera` with `--corners`):
 | A3 `hold-start`, `restart-start` | `--scenario two-planes` |
 | A4 `hold-start` | `--scenario revoke` |
 | A5 `hold-start` | `--scenario modeset --modeset-compare drawing` (both modes show the two-planes drawing) |
-| A6 `hold-start` K=1 | `--scenario recovery --phase before` |
-| A6 `hold-start` K=2 | `--scenario recovery --phase after` |
+| A6 `hold-start`, first hold | `--scenario recovery --phase before` (file `A6-hold-start-1.json`) |
+| A6 `hold-start`, second hold | `--scenario recovery --phase after` (file `A6-hold-start-2.json`) |
+
+A6 has two holds (`board-scenarios.sh`: `hold-start`/`hold-end` twice, first
+before the loss, then after the recovery). The wrapper counts the A6 pictures
+(`hold-start` lines, plus a `hold-end` line with FILE `-`) and takes the first
+half as the hold before and the second half as the hold after. One picture is
+the hold before. An odd count above one cannot be split and is not guessed: the
+picture leg is `NOT-RUN` with the reason `odd A6 picture count`, unless
+`RUNDIR/expect` gives the EXPECT. Files in `RUNDIR/expect` are still looked
+up by the picture's own K as above, so they win.
 
 `expect` also writes `ROW.json` (the first picture's EXPECT), the name
 `picture-hook.sh` looks for in `PICTURE_EXPECT_DIR`.
+
+### Measured colours
+
+`camera-check.py` has no option for colours: it reads them from the EXPECT
+JSON (`regions[].expect`, `tolerance`). So a board whose camera or capture
+shifts the harness colours gives the measured ones in a colours file,
+`RUNDIR/colours` or `--colours FILE` (also accepted by `expect`). The wrapper
+writes them into the EXPECTs it generates; EXPECTs in `RUNDIR/expect` are the
+caller's and are never changed. Lines:
+
+```
+# comment
+tolerance 60
+0 40 120 blue bottom plane
+```
+
+`R G B REGION NAME` sets the colour of the named region in every generated
+EXPECT that has it (names as `scenario-expect.py` prints, e.g. `blue bottom
+plane`, `red top plane`, `green bottom plane`, `yellow top plane`).
+`tolerance N` sets the tolerance of every region. A bad line, a value outside
+0-255, or a name that matches no region is an input error (exit 2). The
+camera-check arguments (`--rotation`, `--panel`) are not changed.
 
 ### trace
 
@@ -254,6 +288,14 @@ summary; `WHY` lines may stay.
 
 ## bundle and results
 
+The file is host-neutral. Its `# kernel:` line is the board's kernel from
+`RUNDIR/kernel` (first line, letters, digits and `._+-`); with no such file,
+`$BOARD_RUN_BUNDLE_UNAME` if the caller set it, else `not-recorded`. It is
+never the host's `uname -r`. The recorded command line is
+`sh board-regression.sh results .`, run from a scratch directory (under
+`$TMPDIR`) that links the script and `RUNDIR/scenarios`, so no absolute host
+path is written. `RUNDIR` and `--out` may be relative.
+
 `results RUNDIR` prints each row's `result.txt` under a `== ROW/result.txt`
 line. `bundle RUNDIR --soc S --out DIR` runs `board-run-bundle.sh --kind
 scenarios --name regression-S` on that output, so the stored file is dated,
@@ -273,4 +315,5 @@ wrong picture fails the picture leg and the row; a trace missing a required
 kind fails the trace leg and the row; a passing picture with a failing log
 fails the row, and the reverse; a changed baseline makes `compare` exit 1
 and name the row; the camera path with 180 degrees and corners; BLOCKED and
-NOT-RUN rows; usage errors. None of it is a hardware result.
+NOT-RUN rows; A6 with two pictures per hold, and an odd count; a measured
+colours file; the host-neutral bundle; usage errors. None of it is a hardware result.

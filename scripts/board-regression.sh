@@ -8,10 +8,10 @@
 #   board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
 #       --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
 #       [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
-#       [--expect DIR] [--evidence DIR] --out SUMMARY
+#       [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
 #   board-regression.sh compare SUMMARY BASELINE
 #   board-regression.sh expect DIR --capture kvm|camera [--corners ...]
-#       [--width W] [--height H]
+#       [--width W] [--height H] [--colours FILE]
 #   board-regression.sh bundle RUNDIR --soc bcm2712|imx95 --out DIR
 #       [--name NAME] [--hostname NAME]...
 #   board-regression.sh results RUNDIR
@@ -21,6 +21,8 @@
 #                      ROW/*.log, ROW/*.trace with --trace)
 #   RUNDIR/pictures/   pictures.log ('ROW PHASE UTC-TIME FILE VERDICT') and
 #                      the pictures it names (looked up by base name here)
+#   RUNDIR/kernel      optional: the board's kernel version (bundle header)
+#   RUNDIR/colours     optional: measured panel colours for camera judging
 #   RUNDIR/expect/     optional camera-check EXPECT JSONs; missing ones are
 #                      written by scenario-expect.py for the capture path
 #
@@ -41,7 +43,7 @@ LEGS="log picture trace row"
 HEADER="# board-regression summary v1"
 
 usage() {
-	sed -n '7,18s/^# \{0,1\}//p' "$0" >&2
+	sed -n '7,20s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 }
 die() { echo "board-regression: $*" >&2; exit 2; }
@@ -147,13 +149,87 @@ write_expect() {
 	done
 }
 
-# find_expect ROW PHASE K: the EXPECT file for that picture, or nothing.
+# find_expect ROW PHASE K HALF: the EXPECT file for that picture, or nothing.
+# K counts the pictures of PHASE in ROW. Files of the caller (RUNDIR/expect,
+# --expect) are looked up by K, then by phase, then by row. The generated set
+# (in $work/expect) has one A6 file for each hold phase: A6-hold-start-1 is
+# the hold before the loss, -2 the hold after the recovery, chosen by HALF
+# (see a6_half); with no HALF no generated file is used for A6.
 find_expect() {
 	for d in $expdirs; do
+		if [ "$d" = "$work/expect" ] && [ "$1" = A6 ]; then
+			[ -n "$4" ] && [ -f "$d/A6-$2-$4.json" ] && { echo "$d/A6-$2-$4.json"; return; }
+			continue
+		fi
 		for n in "$1-$2-$3" "$1-$2" "$1"; do
 			[ -f "$d/$n.json" ] && { echo "$d/$n.json"; return; }
 		done
 	done
+}
+
+# a6_half IDX N: 1 (hold before the loss) or 2 (hold after the recovery) for
+# the IDX-th of N pictures of A6, which board-scenarios.sh takes in two holds
+# (hold-start/hold-end twice). The first half of the pictures is the first
+# hold, the second half the second. One picture is the hold before. An odd
+# count above one cannot be split: nothing is printed and the caller must
+# give EXPECT files.
+a6_half() {
+	if [ "$2" -eq 1 ]; then echo 1; return; fi
+	[ $(($2 % 2)) -eq 0 ] || return 0
+	if [ "$1" -le $(($2 / 2)) ]; then echo 1; else echo 2; fi
+}
+
+# apply_colours FILE DIR: measured panel colours into the generated EXPECTs.
+# camera-check.py has no option for colours, so they go where it reads them,
+# the regions' 'expect' (and the 'tolerance') of the EXPECT JSON. FILE lines:
+#   # comment
+#   tolerance N
+#   R G B REGION NAME        e.g. 0 40 120 blue bottom plane
+apply_colours() {
+	py - "$1" "$2" <<'PYEOF'
+import glob, json, os, sys
+src, d = sys.argv[1], sys.argv[2]
+tol, cols = None, {}
+try:
+    lines = open(src).read().splitlines()
+except OSError as e:
+    sys.exit("board-regression: cannot read colours file: %s" % e)
+for n, ln in enumerate(lines, 1):
+    ln = ln.strip()
+    if not ln or ln.startswith("#"):
+        continue
+    w = ln.split(None, 3)
+    try:
+        if w[0] == "tolerance" and len(w) == 2:
+            tol = float(w[1])
+            if tol <= 0:
+                raise ValueError
+            continue
+        rgb = [int(x) for x in w[:3]]
+        if len(w) != 4 or not all(0 <= x <= 255 for x in rgb):
+            raise ValueError
+        cols[w[3].strip()] = rgb
+    except ValueError:
+        sys.exit("board-regression: colours file line %d: want 'R G B REGION NAME' or 'tolerance N'" % n)
+used = set()
+for f in sorted(glob.glob(os.path.join(d, "*.json"))):
+    j = json.load(open(f))
+    regs = j.get("regions", []) + j.get("regions_after", [])
+    for r in regs:
+        if r.get("name") in cols and "expect" in r:
+            r["expect"] = cols[r["name"]]
+            used.add(r["name"])
+    if tol is not None:
+        j["tolerance"] = tol
+        for r in regs:
+            r.pop("tolerance", None)
+    with open(f, "w") as o:
+        json.dump(j, o, indent=1)
+        o.write("\n")
+for name in cols:
+    if name not in used:
+        sys.exit("board-regression: colours file names no region: %s" % name)
+PYEOF
 }
 
 # ---------------------------------------------------------------- legs
@@ -258,10 +334,22 @@ picture_leg() {
 	mkdir -p "$work/pictures" || exit 2
 	# K counts the pictures of one phase of the row, in log order.
 	: > "$work/pictures/$1.count"
+	a6n=0 a6i=0
+	if [ "$1" = A6 ]; then
+		# The pictures of A6's two holds (a miss logged at hold-end counts).
+		a6n=$(awk '$1 == "A6" && ($2 == "hold-start" || ($2 == "hold-end" && $4 == "-"))' "$pl" | wc -l)
+		a6n=$((a6n + 0))
+	fi
 	while read -r prow pphase _ptime pfile pverdict; do
 		[ "$prow" = "$1" ] || continue
 		pseen=$((pseen + 1))
 		echo "$pphase" >> "$work/pictures/$1.count"
+		half=
+		if [ "$1" = A6 ]; then
+			case $pphase:$pfile in
+			hold-start:* | hold-end:-) a6i=$((a6i + 1)); half=$(a6_half "$a6i" "$a6n") ;;
+			esac
+		fi
 		k=$(grep -cx "$pphase" "$work/pictures/$1.count")
 		if [ "$pfile" = - ]; then
 			pfail=${pfail:-"$pphase-$k: $pverdict"}; continue
@@ -271,9 +359,11 @@ picture_leg() {
 		if [ ! -s "$pic" ]; then
 			pfail=${pfail:-"$pphase-$k: picture file missing"}; continue
 		fi
-		exp=$(find_expect "$1" "$pphase" "$k")
+		exp=$(find_expect "$1" "$pphase" "$k" "$half")
 		if [ -z "$exp" ]; then
-			nofile=${nofile:-"$pphase-$k: no EXPECT"}; continue
+			why_no="$pphase-$k: no EXPECT"
+			[ "$1" != A6 ] || [ -n "$half" ] || why_no="$why_no (odd A6 picture count: give RUNDIR/expect)"
+			nofile=${nofile:-$why_no}; continue
 		fi
 		chk=$work/pictures/$1-$pphase-$k.check.txt
 		# shellcheck disable=SC2086
@@ -301,14 +391,14 @@ cmd_judge() {
 	rundir=$1; shift
 	case $rundir in -*) usage ;; esac
 	board= commit= date= source= capture= corners= width=1920 height=1080
-	scen= picdir= expdir= evidence= out=
+	scen= picdir= expdir= evidence= out= colours=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
 		--board) board=$2 ;; --commit) commit=$2 ;; --date) date=$2 ;;
 		--source) source=$2 ;; --capture) capture=$2 ;; --corners) corners=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
-		--scenarios) scen=$2 ;; --pictures) picdir=$2 ;; --expect) expdir=$2 ;;
+		--scenarios) scen=$2 ;; --pictures) picdir=$2 ;; --expect) expdir=$2 ;; --colours) colours=$2 ;;
 		--evidence) evidence=$2 ;; --out) out=$2 ;;
 		*) usage ;;
 		esac
@@ -332,6 +422,8 @@ cmd_judge() {
 	picdir=${picdir:-$rundir/pictures}
 	expdir=${expdir:-$rundir/expect}
 	[ -d "$scen" ] || die "no scenarios directory: $scen"
+	[ -n "$colours" ] || { [ -f "$rundir/colours" ] && colours=$rundir/colours; }
+	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
 	if [ "$capture" = camera ] && [ -z "$corners" ] && [ ! -d "$expdir" ]; then
 		die "--capture camera needs --corners (or an --expect directory)"
 	fi
@@ -348,6 +440,7 @@ cmd_judge() {
 	if [ "$capture" = kvm ] || { [ "$capture" = camera ] && [ -n "$corners" ]; }; then
 		write_expect "$work/expect" "$capture" "$corners" "$width" "$height" || exit 2
 		expdirs="$expdirs $work/expect"
+		[ -z "$colours" ] || apply_colours "$colours" "$work/expect" || exit 2
 	fi
 
 	tmp=$out.tmp.$$
@@ -457,11 +550,11 @@ cmd_expect() {
 	[ $# -ge 1 ] || usage
 	dir=$1; shift
 	case $dir in -*) usage ;; esac
-	capture= corners= width=1920 height=1080
+	capture= corners= width=1920 height=1080 colours=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
-		--capture) capture=$2 ;; --corners) corners=$2 ;;
+		--capture) capture=$2 ;; --corners) corners=$2 ;; --colours) colours=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
 		*) usage ;;
 		esac
@@ -473,7 +566,9 @@ cmd_expect() {
 	*) die "--capture must be kvm or camera" ;;
 	esac
 	is_num "$width" && is_num "$height" || die "--width and --height must be numbers"
-	write_expect "$dir" "$capture" "$corners" "$width" "$height"
+	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
+	write_expect "$dir" "$capture" "$corners" "$width" "$height" || return 2
+	[ -z "$colours" ] || apply_colours "$colours" "$dir" || return 2
 }
 
 # results RUNDIR: every row's result.txt, the raw run output to bundle.
@@ -508,9 +603,27 @@ cmd_bundle() {
 	case $soc in bcm2712 | imx95) ;; *) die "--soc must be bcm2712 or imx95" ;; esac
 	[ -n "$out" ] || die "--out DIR is required"
 	[ -d "$rundir/scenarios" ] || die "no scenarios directory: $rundir/scenarios"
-	sh "$here/board-run-bundle.sh" --soc "$soc" --kind scenarios \
+	# Host-neutral: the kernel is the board's, from RUNDIR/kernel (one
+	# word), else a caller-set BOARD_RUN_BUNDLE_UNAME, else 'not recorded';
+	# never the host's `uname -r`. The command is run from a scratch
+	# directory that links the script and the scenarios, so the recorded
+	# command line holds relative paths only.
+	kern=
+	if [ -f "$rundir/kernel" ]; then
+		read -r kern < "$rundir/kernel"
+		case $kern in *[!A-Za-z0-9._+-]*) die "$rundir/kernel: not a kernel version" ;; esac
+	fi
+	[ -n "$kern" ] || kern=${BOARD_RUN_BUNDLE_UNAME:-not-recorded}
+	case $out in /*) ;; *) out=$(pwd)/$out ;; esac
+	case $rundir in /*) ;; *) rundir=$(pwd)/$rundir ;; esac
+	work=$(mktemp -d "${TMPDIR:-.}/board-regression.XXXXXX") || exit 2
+	trap 'rm -rf "$work"' EXIT HUP INT TERM
+	ln -s "$here/board-regression.sh" "$work/board-regression.sh" &&
+		ln -s "$rundir/scenarios" "$work/scenarios" || exit 2
+	cd "$work" || exit 2
+	BOARD_RUN_BUNDLE_UNAME=$kern sh "$here/board-run-bundle.sh" --soc "$soc" --kind scenarios \
 		--name "${name:-regression-$soc}" "$@" --out "$out" -- \
-		sh "$here/board-regression.sh" results "$rundir"
+		sh board-regression.sh results .
 }
 
 [ $# -ge 1 ] || usage
