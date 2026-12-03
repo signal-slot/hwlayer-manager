@@ -164,7 +164,7 @@ fn fixture_is_the_recorded_topology() {
 }
 
 #[test]
-fn profile_sets_the_class_limits_and_transforms_and_nothing_else() {
+fn profile_sets_the_class_limits_and_nothing_else() {
     let before = recorded_caps();
     let after = rk3588();
     assert_eq!(after.outputs, before.outputs);
@@ -183,12 +183,13 @@ fn profile_sets_the_class_limits_and_transforms_and_nothing_else() {
             })
         );
         assert_eq!(new.max_source, Some(Size::new(4096, 4320)));
+        // The measured transform set per class (observed 2026-11-28,
+        // rotation_session_rk3588.rs); `no_rotate_180_on_cluster...` below
+        // pins the masks.
+        assert_ne!(new.transforms, 0);
         let mut restored = *new;
         restored.scaling = old.scaling;
         restored.max_source = old.max_source;
-        // Transforms: Cluster four bits, Esmart reflect-y (observed
-        // 2026-11-28); `profile_rk3588_transform.rs` pins them.
-        assert_ne!(new.transforms, 0);
         restored.transforms = old.transforms;
         assert_eq!(&restored, old);
     }
@@ -263,35 +264,53 @@ fn afbc_only_on_cluster() {
 
 #[test]
 fn only_the_measured_transforms_are_offered() {
-    // Observed 2026-11-28 (rotation_probe TEST_ONLY): Cluster accepts
-    // rotate-90/270 and both reflects, Esmart reflect-y only.
+    // rotation_probe on the NanoPC-T6 (observed 2026-11-28): Cluster takes
+    // rotate-0/90/270 and reflect-x/y and refuses rotate-180; Esmart takes
+    // rotate-0 and reflect-y only.
     let square = Rect::new(0, 0, 512, 512);
-    for (window, ok, refused_set) in [
-        (
-            Window::Cluster,
-            [Transform::Rotate90, Transform::FlipV],
-            [Transform::Rotate180],
-        ),
-        (
-            Window::Esmart,
-            [Transform::FlipV, Transform::FlipV],
-            [Transform::Rotate90],
-        ),
-    ] {
+    let cases = [
+        (Window::Cluster, Transform::Rotate90, true),
+        (Window::Cluster, Transform::Rotate180, false),
+        (Window::Cluster, Transform::Rotate270, true),
+        (Window::Cluster, Transform::FlipH, true),
+        (Window::Cluster, Transform::FlipV, true),
+        (Window::Esmart, Transform::Rotate90, false),
+        (Window::Esmart, Transform::Rotate180, false),
+        (Window::Esmart, Transform::Rotate270, false),
+        (Window::Esmart, Transform::FlipH, false),
+        (Window::Esmart, Transform::FlipV, true),
+    ];
+    for (window, transform, ok) in cases {
         let caps = only(&rk3588(), window);
-        for transform in ok {
-            let mut layer = Layer::new(native(window), square, square, 0);
-            layer.transform = transform;
-            assert!(plan_on(&caps, &[layer]).is_ok(), "{window:?} {transform:?}");
-        }
-        for transform in refused_set {
-            let mut layer = Layer::new(native(window), square, square, 0);
-            layer.transform = transform;
-            assert_eq!(
-                plan_on(&caps, &[layer]),
-                refused(RejectReasons::TRANSFORM),
-                "{window:?} {transform:?}"
-            );
+        let mut layer = Layer::new(native(window), square, square, 0);
+        layer.transform = transform;
+        let want = if ok {
+            Ok(1)
+        } else {
+            refused(RejectReasons::TRANSFORM)
+        };
+        assert_eq!(plan_on(&caps, &[layer]), want, "{window:?} {transform:?}");
+    }
+}
+
+#[test]
+fn no_rotate_180_on_cluster_and_esmart_is_normal_and_flip_v() {
+    let caps = rk3588();
+    let esmart = Transform::Normal.mask() | Transform::FlipV.mask();
+    for plane in caps.planes.iter() {
+        match window_of(plane) {
+            Window::Cluster => {
+                assert_eq!(plane.transforms & Transform::Rotate180.mask(), 0);
+                assert_eq!(
+                    plane.transforms,
+                    Transform::Normal.mask()
+                        | Transform::Rotate90.mask()
+                        | Transform::Rotate270.mask()
+                        | Transform::FlipH.mask()
+                        | Transform::FlipV.mask()
+                );
+            }
+            Window::Esmart => assert_eq!(plane.transforms, esmart),
         }
     }
 }

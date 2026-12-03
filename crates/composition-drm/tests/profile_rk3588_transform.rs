@@ -7,7 +7,9 @@
 //!
 //! Cluster planes (33, 45, 51): rotate-0, rotate-90, rotate-270, reflect-x and
 //! reflect-y accepted, rotate-180 refused. Esmart planes (57, 63, 69, 75):
-//! rotate-0 and reflect-y accepted, everything else refused.
+//! rotate-0 and reflect-y accepted, everything else refused. The profile sets
+//! each plane's mask to exactly that set, rotate-0 (`Normal`) included, and
+//! clears any bit KMS reported outside it.
 
 use composition_core::{
     Capabilities, FormatModifier, Modifier, PixelFormat, PlaneCaps, PlaneId, PlaneKind, Transform,
@@ -59,17 +61,22 @@ fn mask_of(values: &[&str]) -> u8 {
             "rotate-270" => Transform::Rotate270.mask(),
             "reflect-x" => Transform::FlipH.mask(),
             "reflect-y" => Transform::FlipV.mask(),
-            _ => 0, // rotate-0 is Normal and needs no bit
+            _ => Transform::Normal.mask(), // rotate-0
         }
     })
 }
 
 fn claimed(id: u32, afbc: bool) -> u8 {
+    claimed_from(id, afbc, 0)
+}
+
+fn claimed_from(id: u32, afbc: bool, reported: u8) -> u8 {
     let mut caps = Capabilities::default();
     let mut p = PlaneCaps {
         id: PlaneId(id),
         kind: PlaneKind::Overlay,
         outputs: 1,
+        transforms: reported,
         ..PlaneCaps::default()
     };
     p.formats
@@ -94,7 +101,8 @@ fn cluster_claim_equals_the_accepted_set() {
     }
     assert_eq!(
         claimed(33, true),
-        Transform::Rotate90.mask()
+        Transform::Normal.mask()
+            | Transform::Rotate90.mask()
             | Transform::Rotate270.mask()
             | Transform::FlipH.mask()
             | Transform::FlipV.mask()
@@ -111,5 +119,21 @@ fn esmart_claim_equals_the_accepted_set() {
             "plane {id}"
         );
     }
-    assert_eq!(claimed(57, false), Transform::FlipV.mask());
+    assert_eq!(
+        claimed(57, false),
+        Transform::Normal.mask() | Transform::FlipV.mask()
+    );
+}
+
+#[test]
+fn a_reported_bit_outside_the_measured_set_is_cleared() {
+    let all = Transform::Normal.mask()
+        | Transform::Rotate90.mask()
+        | Transform::Rotate180.mask()
+        | Transform::Rotate270.mask()
+        | Transform::FlipH.mask()
+        | Transform::FlipV.mask();
+    assert_eq!(claimed_from(33, true, all), claimed(33, true));
+    assert_eq!(claimed_from(57, false, all), claimed(57, false));
+    assert_eq!(claimed_from(33, true, all) & Transform::Rotate180.mask(), 0);
 }
