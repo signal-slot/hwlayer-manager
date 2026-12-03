@@ -50,7 +50,7 @@ MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
 # Identifiers, types, calls, 0x.. numbers and prose after "token:" are not
 # credentials.  An unquoted all-letter token value is not caught (accepted).
 CREDVAL='([A-Za-z][A-Za-z_-]*[0-9]|[1-9][0-9]*[A-Za-z_-]|[A-Za-z][A-Za-z_-]*[+/])[A-Za-z0-9_+/.-]*($|[^A-Za-z0-9_+/.(:<-])'
-CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|'"$CREDVAL"')'
+CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(Some\(["'"$SQ"'][^[:space:]"'"$SQ"']{3,}["'"$SQ"']\)|0[xX][0-9A-Fa-f]{12,}|["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|'"$CREDVAL"')'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
 ALLOW=(
@@ -61,7 +61,7 @@ ALLOW=(
   '@(example\.(com|org|net|invalid)|users\.noreply\.github\.com)|documentation, .invalid or noreply addresses'
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
-  '[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target)([^A-Za-z0-9_]|$)|systemd unit instance (getty@tty1.service), not an ssh or mail target; a dotted host such as user@host.example.org stays flagged'
+  '[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)\.?([^A-Za-z0-9_.]|$)|systemd unit instance (getty@tty1.service), not an ssh or mail target; a dotted host such as user@host.example.org stays flagged'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
   'agl-dev-community@lists\.automotivelinux\.org|public AGL upstream mailing-list address'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
@@ -82,7 +82,6 @@ ALLOW=(
   '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(Option|Box|Arc|Rc|Vec)<[A-Za-z0-9_:<>]+>|Rust field or parameter typed Option<T> or another generic wrapper, not a credential'
   '[A-Za-z0-9_.]*token[[:space:]]*=[[:space:]]*Some\([A-Za-z_][A-Za-z0-9_]*\)[[:space:]]*;|Rust assignment of Some(identifier) to a token field, not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
-  '[a-z_][a-z0-9_-]*@[A-Za-z0-9_:.\\-]+\.(service|socket|timer)([^A-Za-z0-9_]|$)|systemd template-unit instance (getty@tty1.service); only with the unit suffix, so user@host still fails'
   '(^|[^A-Za-z0-9_])token[[:space:]]*:[[:space:]]*Option<|Rust field or parameter typed Option<...>, not a credential'
   '(^|[^A-Za-z0-9_])token[[:space:]]*=[[:space:]]*Some\([a-z_][a-z0-9_]*\)[[:space:]]*;|Rust assignment of Some(identifier); to a token field (slot.token = Some(duplicate);), not a credential; a literal inside Some(...) still fails'
   'let[[:space:]]+token[[:space:]]*=[[:space:]]*size_of::<|quoted non-secret example in check-no-board-secrets docs (let token = size_of::<T>();)'
@@ -113,6 +112,7 @@ FIXTURES=(
   'scripts/check-no-farm-ids.test.sh|let token = abc123;|fixture: token assignment this check must reject'
   'scripts/check-m2-acceptance.test.sh|board at 10.20.30.40|fixture: fake board address the c7 check must reject'
   'scripts/check-m2-acceptance.test.sh|/dev/ttyUSB0|fixture: serial path the c7 check must reject'
+  'scripts/check-no-board-secrets.test.sh|10.1.2.3Hz|fixture: fake IPv4 with a Hz suffix the secrets check must reject'
   'scripts/check-no-board-secrets.test.sh|linux-kernel@vger.kernel.org|fixture: public kernel mailing-list address'
   'scripts/board-run-bundle.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
   'scripts/board-run-bundle.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
