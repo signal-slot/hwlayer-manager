@@ -136,6 +136,13 @@ run password-quoted-flagged 1 a.py "pass""word = 'hunter2x'"
 run password-bare-spaced-flagged 1 a.md "pass""word = hunter2"
 run password-hunter2-flagged 1 a.md "$pw"
 run password-hunter2-commit-flagged 1 a.txt "ok" "set $pw"
+# Environment-variable spellings: "_" before the credential word does not
+# hide it, an env-style assignment to DB_PASSWORD or API_TOKEN with a literal
+# value must stay flagged (fake values assembled from pieces below).
+run password-env-flagged 1 a.sh "DB_PASS""WORD=hunter22"
+run token-env-flagged 1 a.sh "API_TO""KEN=abc123"
+run password-env-spaced-flagged 1 a.md "DB_PASS""WORD = hunter22"
+run password-env-placeholder-ok 0 a.sh "db_password = \$DB_PASSWORD"
 # VT paths /dev/ttyN are allowed; USB, ACM, by-id and by-path stay rejected.
 run vt-path-ok 0 a.md "TTYPath=/dev/tty7 and chvt on /dev/tty1."
 run vt-plus-usb-flagged 1 a.md "/dev/tty7 then /dev/tty""USB0"
@@ -157,6 +164,12 @@ run fixture-redact-test 0 scripts/redact-board-log.test.sh "board at $ip $mac $t
 run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
+# FIXTURES also carries documented display-mode format strings; the same
+# format string in any other file is still a user@host hit.
+run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
+run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
+run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"
