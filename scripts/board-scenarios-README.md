@@ -32,7 +32,7 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--seconds N` | How long each picture is held in A1, A3, A4, A5, A6. Default 3. A hold that a picture is taken 20 s or more into needs 25 or more. A5 runs 1 s unless this is given. |
 | `--loss NAME` | A6: how the harness loses the display, `master` or `disable`. Default: the harness's (`master`). |
 | `--allow-drops N` | Dropped frames A2 may report. Default 0. |
-| `--stop-wait N` | Seconds to wait for a signalled run (and for a first commit) before giving up. Default 10. |
+| `--stop-wait N` | Seconds to wait for a signalled run (and for a first commit) before giving up. Default 10. The environment variable `BOARD_SCENARIOS_START_WAIT=N` sets the wait for a first record (A3's first commit, the hold-start record, A6's first commit) apart from it; all waits poll the run's log every 0.1 s, none is a fixed sleep. |
 | `--trace` | Pass `--trace FILE` to every harness run, run the harness's `trace-check FILE` on it (strict parse) and compare its counts with the harness's own records. A mismatch or parse failure fails the row. The per-row comparisons are listed in the script header. |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |

@@ -22,6 +22,9 @@
 #                   (default: the harness's, master)
 #   --allow-drops N dropped frames A2 may report (default 0)
 #   --stop-wait N   seconds to wait for a signalled run to exit (default 10)
+#                   and, unless BOARD_SCENARIOS_START_WAIT is set, for a
+#                   run's first record (A3's first commit, the hold-start
+#                   record, A6's first commit)
 #   --trace         pass `--trace FILE` (FILE next to the run's log, .trace for
 #                   .log) to every harness run, run the harness's
 #                   `trace-check FILE` on it (strict parse; a malformed line
@@ -178,6 +181,10 @@ done
 case $modeset_compare in ''|changed|drawing) ;; *) echo "unknown modeset compare: $modeset_compare" >&2; exit 2 ;; esac
 case $loss in ''|master|disable) ;; *) echo "unknown loss: $loss" >&2; exit 2 ;; esac
 [ -n "$frames" ] || frames=$((hold * fps))
+# Seconds to poll for a run's first record; the environment can set it apart
+# from --stop-wait (e.g. a short exit wait on a loaded host).
+start_wait=${BOARD_SCENARIOS_START_WAIT:-$stop_wait}
+case $start_wait in ''|*[!0-9]*) echo "not a number: BOARD_SCENARIOS_START_WAIT=$start_wait" >&2; exit 2 ;; esac
 mkdir -p "$out" || exit 2
 
 # fld FILE KIND KEY: value of KEY on the last KIND record (quotes dropped).
@@ -290,15 +297,18 @@ runhook() {
 run_held() {
 	hrow=$1 hlab=$2 hs=$3 he=$4 hlog=$5
 	shift 5
+	# The log exists before the job starts, so the poll below never reads
+	# a missing file.
+	: > "$hlog"
 	"$@" > "$hlog" 2>&1 &
 	hpid=$!
 	t=0
 	while ! grep -Eq "${hmark:-^commit }" "$hlog" && kill -0 "$hpid" 2>/dev/null \
 		&& ! grep -q '^VERDICT ' "$hlog" \
-		&& [ "$t" -lt $((stop_wait * 10)) ]; do
+		&& [ "$t" -lt $((start_wait * 10)) ]; do
 		sleep 0.1; t=$((t + 1))
 	done
-	[ "$t" -lt $((stop_wait * 10)) ] || note "$hrow: no start record in ${stop_wait}s, hook $hs fired on the timeout"
+	[ "$t" -lt $((start_wait * 10)) ] || note "$hrow: no start record in ${start_wait}s, hook $hs fired on the timeout"
 	hmark=
 	runhook "$hrow" "$hs" "$hlab"
 	wait "$hpid"
@@ -421,12 +431,12 @@ stop_run() {
 	pid=$!
 	t=0
 	while [ "$(count "$log" commit)" -eq 0 ] && kill -0 "$pid" 2>/dev/null \
-		&& [ "$t" -lt $((stop_wait * 10)) ]; do
+		&& [ "$t" -lt $((start_wait * 10)) ]; do
 		sleep 0.1; t=$((t + 1))
 	done
 	if [ "$(count "$log" commit)" -eq 0 ]; then
 		kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
-		fail "$sig: no commit before the signal"
+		fail "$sig: no commit before the signal (polled ${start_wait}s)"
 		return
 	fi
 	hold_for A3 hold-start hold-end "$sig"
@@ -561,12 +571,13 @@ latched_step() {
 row_a6() {
 	d=$out/A6; mkdir -p "$d"; f=$d/recovery.log
 	ta=$(targ "$f")
+	: > "$f"
 	# shellcheck disable=SC2086
 	"$harness" $common --source master --seconds "$seconds" ${loss:+--loss "$loss"} \
 		$ta recovery > "$f" 2>&1 &
 	pid=$!
 	limit=$((seconds + stop_wait))
-	wait_line "$f" "$pid" '^commit .*step=recovery-before' "$stop_wait"
+	wait_line "$f" "$pid" '^commit .*step=recovery-before' "$start_wait"
 	runhook A6 hold-start
 	wait_line "$f" "$pid" '^loss ' "$limit"
 	runhook A6 hold-end
