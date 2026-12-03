@@ -9,7 +9,7 @@ Combines the two real-kernel runs of the WP5-04/WP5-06 cross-check with the host
 
 This note adds no run. It reads the three records above. Every board figure keeps the origin label of its report: **observed (rpi5, 2026-11-29)**, **observed (verdin-imx95, 2026-12-03)**; fake-model answers are **model** (host). **No hardware milestone is claimed.** The runs are `TEST_ONLY` only, on synthetic frame shapes (frames/board/README.md), one board, one kernel and one boot each.
 
-Unmerged, not used for any figure here: an RPi5 rerun addendum of 2026-12-03 (runner after the H1 join fix, commit `f6703399`, still in review when this note was written) says no frame changed verdict or assignment. Once merged, it can be cited as "same 35 frames, same classes, **observed (rpi5, 2026-12-03)**". The i.MX95 was not rerun.
+The RPi5 run was repeated on 2026-12-03 after the H1 join fix: [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md), raw files in [`liftoff-board-rpi5-rerun-2026-12-03/`](liftoff-board-rpi5-rerun-2026-12-03/). Its own report says the same 35 frames, the same frame file and options, and no frame differing in verdict or assignment; the class counts are the same (`same-split` 30, `liftoff-more-planes` 4, `not-compared(liftoff-skipped)` 1), and the runner printed `restore: ok` and `run: ok` itself, **observed (rpi5, 2026-12-03)**. No figure here is taken from the rerun. The i.MX95 was not rerun.
 
 ## 1. Frames and agreement classes
 
@@ -115,7 +115,7 @@ None of these files was changed by this item. A later item applies each row afte
 
 - Replace row WP5-04 with: `| WP5-04 | **Host done; first board `TEST_ONLY` runs done.** The cross-check against libliftoff `c4226a7` runs on a host ([report](liftoff-crosscheck-report.md), [rerun 2026-11-29](liftoff-crosscheck-rerun-2026-11-29.md); observed host) and on two real devices: RPi5 35 frames, observed (rpi5, 2026-11-29); Verdin iMX95 34 frames, observed (verdin-imx95, 2026-12-03). No request a planner sent was refused by the kernel; the fake model refused requests the kernel accepted (R7, R8, R6(c); [comparison](liftoff-board-comparison-2026-12-03.md)). Not in CI; counts toward no milestone | [`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md) | The 450 generated frames on a board; fair repeated timing; a composition layer in the C driver (frame 16) |`
 - WP5-06: append `Observed single-run wall times per frame on two boards (observed (rpi5, 2026-11-29), observed (verdin-imx95, 2026-12-03); no median for libliftoff); no advantage claimed.`
-- New row **H1** (join refused `verdict=skipped:<reason>`): fixed by the `h1-join` item; RPi5 rerun addendum shows `run: ok` (unmerged when this was written). The i.MX95 was not rerun and its report records a hand-repeat.
+- New row **H1** (join refused `verdict=skipped:<reason>`): fixed by the `h1-join` item; RPi5 rerun addendum shows `run: ok`. The i.MX95 was not rerun and its report records a hand-repeat.
 - New row (harness limits): `composition-drm` keeps 16 planes (RPi5 261, 272 hidden from the Rust planners, 18 reach CRTC 94); `scaling=none` in the bcm2712 frame header keeps the Rust planners from asking about scaling (R8 untested on overlays); the driver sets no composition layer (i.MX95 frame 16).
 
 ### README.md
