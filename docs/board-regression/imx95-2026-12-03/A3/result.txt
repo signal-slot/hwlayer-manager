@@ -1,0 +1,18 @@
+SCENARIO stop-restart PASS
+host_start=2026-12-03T18:40:13Z
+host_end=2026-12-03T18:44:54Z
+host_seconds=281
+TERM: exit=0 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+KILL: exit=137 after commits=1
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5

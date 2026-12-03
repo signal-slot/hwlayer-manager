@@ -1,0 +1,38 @@
+# Draw the EXPECT regions of one EXPECT JSON onto the upright picture (rotation 180),
+# mapped through the panel corners (projective map of the unit square), and save a 960-px copy.
+# usage: overlay.py EXPECT.json PICTURE OUT.jpg
+import json, sys
+from PIL import Image, ImageDraw
+e = json.load(open(sys.argv[1])); im = Image.open(sys.argv[2]).convert("RGB").rotate(180)
+W, H = im.size
+c = [(x * W, y * H) for x, y in e["panel"]["corners"]]  # TL TR BR BL
+
+
+def homography(dst):
+    src = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    A, b = [], []
+    for (x, y), (u, v) in zip(src, dst):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); b.append(v)
+    n = 8
+    M = [row[:] + [bb] for row, bb in zip(A, b)]
+    for i in range(n):
+        p = max(range(i, n), key=lambda r: abs(M[r][i])); M[i], M[p] = M[p], M[i]
+        for r in range(n):
+            if r != i:
+                f = M[r][i] / M[i][i]
+                M[r] = [a - f * bq for a, bq in zip(M[r], M[i])]
+    h = [M[i][n] / M[i][i] for i in range(n)] + [1]
+    return lambda x, y: ((h[0]*x + h[1]*y + h[2]) / (h[6]*x + h[7]*y + 1),
+                         (h[3]*x + h[4]*y + h[5]) / (h[6]*x + h[7]*y + 1))
+
+
+f = homography(c)
+d = ImageDraw.Draw(im)
+for r in e["regions"]:
+    x0, y0, x1, y1 = r["rect"]
+    pts = [f(x0, y0), f(x1, y0), f(x1, y1), f(x0, y1)]
+    d.polygon(pts, outline=(255, 255, 0), width=8)
+    d.text((pts[0][0] + 10, pts[0][1] + 10), r["name"], fill=(255, 255, 0))
+d.polygon([f(0, 0), f(1, 0), f(1, 1), f(0, 1)], outline=(0, 255, 0), width=6)
+im.thumbnail((960, 960)); im.save(sys.argv[3], quality=85)

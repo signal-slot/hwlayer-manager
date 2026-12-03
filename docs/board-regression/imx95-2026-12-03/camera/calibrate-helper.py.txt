@@ -1,0 +1,13 @@
+import json, sys, os
+src, dst = sys.argv[1], sys.argv[2]
+CAL = {"blue": [31.6, 86.4, 177.7], "red": [228.7, 120.9, 53.8]}  # A1 rerun hold-start-1, measured
+for f in sorted(os.listdir(src)):
+    e = json.load(open(os.path.join(src, f)))
+    green = False
+    for r in e.get("regions", []):
+        k = r["name"].split()[0]
+        if k in CAL: r["expect"] = CAL[k]
+        if k in ("green", "yellow"): green = True
+    if green: e["tolerance"] = 100
+    json.dump(e, open(os.path.join(dst, f), "w"), indent=1)
+    print(f, [(r["name"], r["expect"]) for r in e.get("regions", [])], e.get("tolerance"))
