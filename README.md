@@ -428,6 +428,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/hvs-q-evidence-index.md`](docs/hvs-q-evidence-index.md): Evidence index: HVS section 7 questions Q1, Q5, Q6, Q7 and Q10.
 - [`docs/imx8mp-x2-alpha-check.md`](docs/imx8mp-x2-alpha-check.md): Judging the AR24/AB24 alpha picture on the Armadillo-X2 KVM.
 - [`docs/imx8mp-x2-scenarios-runbook.md`](docs/imx8mp-x2-scenarios-runbook.md): Armadillo-X2 runbook: SoW §10 scenarios A1-A6 on one-primary-per-CRTC hardware.
+- [`docs/imx8mp-x2-board-scenarios.md`](docs/imx8mp-x2-board-scenarios.md): Armadillo-X2: SoW §10 scenarios A1-A6 (record skeleton).
 - [`docs/imx95-display-clock-rates.md`](docs/imx95-display-clock-rates.md): i.MX95 display clocks for an M7 display owner: sources, rates, who may set them
 - [`docs/imx95-display-genpd.md`](docs/imx95-display-genpd.md): i.MX95 display CSR and block nodes: SCMI power domains and their genpd state.
 - [`docs/imx95-display-qos.md`](docs/imx95-display-qos.md): i.MX95 display path: QoS controls, who programs them, and what that means for an M7 scanout.
