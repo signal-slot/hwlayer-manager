@@ -41,6 +41,8 @@ Files read in both trees:
 Not read: `kms.c` beyond the gap analysis' earlier read, `modes.c`, the
 renderers, the shells and the frontend (`frontend/`, `compositor/`).
 
+Follow-up for 12.0.5 `kms.c` and `modes.c`: both were later read in [`weston-kms-modes-release-read.md`](weston-kms-modes-release-read.md) (tag `12.0.5`, commit `3d2cd9978c68c6338e902e9369266dbe8c4766c3`) | read from source (2026-12-01).
+
 Source links, pinned to the commit:
 
 | File | 16.0.2 | 12.0.5 |
