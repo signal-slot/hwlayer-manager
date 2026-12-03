@@ -630,6 +630,7 @@ Atmark Armadillo-X2, read and swept over ssh on 2026-11-28. Record: [`docs/imx8m
 | Plane alpha, blend | No `alpha` and no `pixel blend mode` property: plane alpha false ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
 | Scaling | None: a scaled primary is refused by `TEST_ONLY` with `ERANGE` ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
 | Primary position, size | Accepted only full-screen at (0,0) ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 |
+| Host driver profile | `DriverProfile::Imx8mpLcdifv3` is implemented in `crates/composition-drm/src/profile/imx8mp.rs`. It sets scaling `None` and `full_output_only` on every non-cursor plane, and leaves planes, formats, zpos and alpha as KMS reports them. Both values match the recorded `TEST_ONLY` results above (scaling refused with `ERANGE`; primary accepted only full-screen at (0,0)). It is pinned against the recorded X2 dumps by `crates/composition-drm/tests/profile_imx8mp.rs`. This is a host test on recorded data, not a board run. The profile's doc comment tags each value; the full-size rule is `inferred`, since the source read only refuses a non-zero position ([board note](imx8mp-x2-board.md)) | observed 2026-11-28 (values); host test |
 
 Not measured, pending later board sessions (the board note has no result for any of these):
 
@@ -662,6 +663,7 @@ The source rows below were written before the board run. They agree with the obs
 - One plane per CRTC with no scaling, alpha or zpos means no overlay assignment is possible. Every layer but one must be composed into the primary buffer. inferred (§2, §4, §8)
 - The primary buffer must be contiguous linear memory in one of the listed formats, so whatever composes (CPU, GPU, `gpu2d` or another processor) must write into such memory. inferred (§6, §8)
 - Scan-out is latched at the vblank after flush and the old buffer is free only after the flip event; this fits the existing release-on-event model but is read from code, not run. inferred (§5)
+- The profile `Imx8mpLcdifv3` (host, `crates/composition-drm/src/profile/imx8mp.rs`) sets scaling `None` explicitly rather than trusting discovery, so a later default cannot turn scaling on for this driver. inferred
 - Whether `gpu2d` could blend for composition depends on the vendor tree, which is unread. inferred (open)
 
 ### Consequences for this project
