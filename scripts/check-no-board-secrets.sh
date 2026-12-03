@@ -351,6 +351,7 @@ scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name 
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
 commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
+commit:2bc997c|The fixture 10\.1\.2\.3 was one literal|old commit message quoting a fake documentation address, not a board address
 scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
