@@ -67,6 +67,22 @@ with the Linux unit table (for example FetchLayer0 `0x1d0000`, DomainBlend1
 `0x320000`, FrameGen1 `0x330000`, Dither aux `0x311000`/`0x371020`:
 `P`dpu95-core.c:101, 116-117, 169, 184). *read from source*
 
+Re-checked 2026-12-03 against `hal_nxp` `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`
+(`mcux/mcux-sdk-ng/drivers/dpu_1/fsl_dpu.h`, fetched over HTTPS from
+raw.githubusercontent.com; also compared with `mcuxsdk-core`
+`19b4cd9c4151edd6165306c82e750b06a9a4c54b`, where the file is 1715 lines in
+both and the lines below read identically). The Sig, IdHash0 and Sig1
+enumerators cited as `fsl_dpu.h:420-447` are in the **non-MDR7** branch
+(`#if MDR7` at 342, `#else` at 411, `#endif` at 481); the MDR7 branch holds
+different Sig numbering at 350-377. Lines found: Sig0 ShadowLoad/Valid/Error/
+ClusterError/ClusterMatch 420-424 (group 0 bits 25-29); Sig2 ShadowLoad 425,
+Valid 426 (group 0 bits 30-31), Error 427, ClusterError 428, ClusterMatch 429
+(group 1 bits 0-2); IdHash0 ShadowLoad 430, Valid 431, WindowsError 432
+(group 1 bits 3-5); Sig1 ShadowLoad 443, Valid 444, Error 445, ClusterError
+446, ClusterMatch 447 (group 1 bits 16-20). The citations (420-424, 425-429,
+430-432, 443-447, and 421-422 for Sig0 Valid/Error) are correct; no number
+changed. *read from source*
+
 ## 3. The Signature unit
 
 ### 3.1 Units, register windows, streams
