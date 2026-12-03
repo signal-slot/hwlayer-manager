@@ -14,8 +14,9 @@ performance figures outside the milestones; they say nothing about M1, M2 or M3.
 1. Takes every file in `DIR` (also `*.gz`) with a `CETRACE v=1` line.
 2. Per log runs `trace-to-metrics.py`, `trace-extra-metrics.py` and, when a
    refresh rate is known, `frame-interval-metrics.py --refresh-hz HZ`, each as
-   `python3 -I`. HZ is `--refresh-hz` if given, else the number in the log's
-   `MODE WxH@HZHz` line; with neither, the frame-interval tool is not run.
+   `python3 -I`. HZ is `--refresh-hz` if given, else the refresh number from the log's
+   `MODE` line (the number between the at sign and `Hz` in its width x height
+   mode string); with neither, the frame-interval tool is not run.
 3. Prints, per log, a `# log NAME` line and its RUN/METRIC lines, then
    `# summary` and the `metrics-summary.py` SUMMARY/METRIC lines.
 
