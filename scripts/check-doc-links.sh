@@ -36,6 +36,7 @@ extract_links() {
     fence { next }
     {
         line = $0
+        gsub(/``([^`]|`[^`])*``/, "", line)
         gsub(/`[^`]*`/, "", line)
         if (match(line, /^ ? ? ?\[[^]]+\]:[ \t]*/)) {
             t = substr(line, RLENGTH + 1)
