@@ -3,11 +3,15 @@
 //! covers `CE_ERR_TOO_MANY_LAYERS` and `CE_ERR_BUFFER_TABLE_FULL`; they are
 //! not repeated here.)
 //!
-//! * `CE_ERR_TOO_MANY_OUTPUTS` is reachable: the engine keeps one slot per
-//!   output it has submitted to, never freeing one until device loss, and
-//!   the backend may rename its outputs on `CE_BACKEND_CAPABILITIES_CHANGED`.
-//!   Submitting to `CE_MAX_OUTPUTS` distinct ids succeeds; a fifth id
-//!   declared by the new capabilities is refused with the named code.
+//! * `CE_ERR_TOO_MANY_OUTPUTS` is NOT reachable through the C ABI with a
+//!   well-behaved backend: the engine keeps one slot per output it has
+//!   submitted to, and frees the slot of an output the backend stops
+//!   declaring on `CE_BACKEND_CAPABILITIES_CHANGED` (SoW §7 hotplug: its
+//!   pending submission is Dropped and its buffers Released first). A backend
+//!   declares at most `CE_MAX_OUTPUTS` outputs, so a renamed output takes the
+//!   freed slot. The slot stays taken only while the event queue lacks the
+//!   room for the vanished output's events, which a C caller polling the
+//!   queue empty never sees. The test of the limit is ignored as a gap.
 //! * `CE_ERR_TOO_MANY_BUFFERS` is NOT reachable through the C ABI: a frame
 //!   holds at most `CE_MAX_LAYERS` layers (more is `CE_ERR_TOO_MANY_LAYERS`
 //!   first) and the engine's per-submission buffer set is sized the same, so
@@ -357,11 +361,12 @@ fn layer(buffer: u32) -> Layer {
 
 // ---- tests -----------------------------------------------------------------
 
-/// `MAX_OUTPUTS` distinct outputs take a submission each; a fifth id, which
-/// the backend introduces by a capability change, is refused with
-/// `CE_ERR_TOO_MANY_OUTPUTS`, and the engine works on afterwards.
+/// `MAX_OUTPUTS` distinct outputs take a submission each. When the backend
+/// declares id 20 in place of id 3, output 3 is forgotten: its pending
+/// submission is Dropped and its buffer Released before the
+/// capabilities-changed event, and id 20 takes the freed slot.
 #[test]
-fn a_fifth_output_is_too_many_outputs_and_the_engine_stays_usable() {
+fn a_renamed_output_takes_the_slot_of_the_output_that_went_away() {
     let mut f = Fixture::new();
     // One buffer per output: a buffer on screen cannot be reused.
     for id in 0..MAX_OUTPUTS as u32 {
@@ -383,17 +388,44 @@ fn a_fifth_output_is_too_many_outputs_and_the_engine_stays_usable() {
         output: 0,
         kind: BACKEND_CAPABILITIES_CHANGED,
     });
-    assert!(f.drain().contains(&4), "capabilities-changed event");
+    // Dropped (output 3's pending submission), Released (buffer 3),
+    // CapabilitiesChanged.
+    assert_eq!(f.drain(), [1, 2, 4]);
 
     let l = [layer(100)];
-    assert_eq!(f.present(l.as_ptr(), 1, 20), CE_ERR_TOO_MANY_OUTPUTS);
-    // Refused again, not corrupted by the first refusal.
-    assert_eq!(f.present(l.as_ptr(), 1, 20), CE_ERR_TOO_MANY_OUTPUTS);
-
-    // The engine is still usable: an output it already has takes a new
-    // submission, and the event queue still answers.
+    assert_eq!(f.present(l.as_ptr(), 1, 20), CE_OK);
+    // The outputs that stayed keep working, and buffer 3 is free again.
+    let l = [layer(3)];
     assert_eq!(f.present(l.as_ptr(), 1, 0), CE_OK);
     f.drain();
+}
+
+/// Gap: `CE_ERR_TOO_MANY_OUTPUTS` has no trigger in the C ABI once a
+/// vanished output's slot is freed (see the file comment). The desired
+/// behaviour, were one reachable, is that a fifth distinct output is refused
+/// with the named code. Running this test shows the code actually returned.
+#[test]
+#[ignore = "gap: CE_ERR_TOO_MANY_OUTPUTS is unreachable through the C ABI; a vanished output frees its slot"]
+fn too_many_outputs_is_reachable() {
+    let mut f = Fixture::new();
+    for id in 0..=MAX_OUTPUTS as u32 {
+        f.ready(id);
+    }
+    for output in 0..MAX_OUTPUTS as u32 {
+        let l = [layer(output)];
+        assert_eq!(f.present(l.as_ptr(), 1, output), CE_OK, "output {output}");
+    }
+    f.drain();
+    f.ctx.ids = [0, 1, 2, 20];
+    f.ctx.replace_pending = true;
+    f.ctx.events.push(BackendEvent {
+        submission: 0,
+        output: 0,
+        kind: BACKEND_CAPABILITIES_CHANGED,
+    });
+    f.drain();
+    let l = [layer(MAX_OUTPUTS as u32)];
+    assert_eq!(f.present(l.as_ptr(), 1, 20), CE_ERR_TOO_MANY_OUTPUTS);
 }
 
 /// Gap: `CE_ERR_TOO_MANY_BUFFERS` has no trigger in the C ABI. The desired

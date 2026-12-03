@@ -10,12 +10,12 @@
 //! capability set and invalidate earlier plans.
 //!
 //! gap: no reconfiguration event; owner decision. `CapabilitiesChanged`
-//! carries no detail (which output, plane or mode changed), and the engine
-//! does not touch its own submission state when an output disappears: a
-//! submission pending on a removed output stays pending and is reported
-//! `Presented` or `Dropped` only if the backend later latches it or the
-//! device is lost. Whether the engine should drop such submissions itself is
-//! an owner decision.
+//! carries no detail (which output, plane or mode changed).
+//!
+//! When an output disappears, the engine drops the submission pending on it
+//! (`Dropped`) and returns that output's buffers (`Released`) before it
+//! reports `CapabilitiesChanged`; a latch the backend still delivers for the
+//! old flip is ignored.
 
 use composition_core::{
     BackendEvent, BlendMode, BufferId, BufferInfo, BufferState, Capabilities, DisplayEvent, Engine,
@@ -166,7 +166,7 @@ fn removed_output_rejects_frames_and_keeps_the_other_output_usable() {
 }
 
 #[test]
-fn submission_pending_on_a_removed_output_is_not_dropped_by_the_engine() {
+fn submission_pending_on_a_removed_output_is_dropped_by_the_engine() {
     let mut e = engine(caps(2, SIZE, false));
     let l1 = [layer(B1, 0)];
     let f1 = Frame {
@@ -177,21 +177,25 @@ fn submission_pending_on_a_removed_output_is_not_dropped_by_the_engine() {
     assert_eq!(e.buffer_state(B1), Some(BufferState::Submitted));
 
     e.backend_mut().set_capabilities(caps(1, SIZE, false));
-    // Observed: the reconfiguration does not touch the pending submission
-    // (gap, see the module comment).
-    assert_eq!(drain(&mut e), [DisplayEvent::CapabilitiesChanged]);
-    assert_eq!(e.buffer_state(B1), Some(BufferState::Submitted));
-
-    // It reaches a terminal state when the backend latches it.
-    e.backend_mut().vsync();
+    // The pending submission is dropped and its buffer returned before the
+    // change is reported.
     assert_eq!(
         drain(&mut e),
-        [DisplayEvent::Presented {
-            output: OUT1,
-            submission
-        }]
+        [
+            DisplayEvent::Dropped {
+                output: OUT1,
+                submission
+            },
+            DisplayEvent::Released { buffer: B1 },
+            DisplayEvent::CapabilitiesChanged
+        ]
     );
-    assert_eq!(e.buffer_state(B1), Some(BufferState::Scanning));
+    assert_eq!(e.buffer_state(B1), Some(BufferState::Ready));
+
+    // A latch the backend still delivers for the old flip is ignored.
+    e.backend_mut().vsync();
+    assert_eq!(drain(&mut e), []);
+    assert_eq!(e.buffer_state(B1), Some(BufferState::Ready));
 }
 
 #[test]
