@@ -142,6 +142,8 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
+  'scripts/check-no-board-secrets.test.sh|10.1.2.3Hz|fixture: fake IP inside a mode-shaped ssh target (ssh root@10.1.2.3Hz) that the board-secrets self-test must still flag'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20|fixture: fake board address in the check-sow-risks self-test cases, including the "## Follow-ups" case that has no trailing word'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and

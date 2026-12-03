@@ -195,6 +195,8 @@ run tty-fixture-elsewhere-flagged 1 scripts/other.test.sh "echo $tty"
 run fixture-zephyr-allowed 0 scripts/check-zephyr-apps.test.sh "echo $tty"
 run fixture-mode-test-own-file 0 crates/composition-drm/examples/mode_test.rs 'args("--mode x@'"fast\")"
 run fixture-mode-test-other-file 1 a.txt 'args("--mode x@'"fast\")"
+run fixture-farm-ids-readme-gap 0 scripts/check-no-farm-ids-README.md "known gap: token=abc""defgh is not caught"
+run fixture-farm-ids-readme-other-file 1 a.txt "known gap: token=abc""defgh"
 
 # Hits are reported as file:line.
 run line 1 d/a.txt "x

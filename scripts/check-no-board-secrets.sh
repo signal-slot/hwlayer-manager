@@ -340,7 +340,8 @@ commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device famil
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
-scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject'
+scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject
+scripts/check-no-farm-ids-README.md|token=abcdefgh|sibling README quoting this credential shape as a documented gap of the secret pattern, in backticks, not a credential'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
     printf '%s\n' "$fre" >>"$work/fx-res"

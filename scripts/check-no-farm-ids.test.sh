@@ -166,6 +166,15 @@ frun fixture-other-file 1 a.txt "echo 192.168.""1.5"
 frun fixture-own-file 0 scripts/check-zephyr-apps.test.sh "echo 192.168.""1.5"
 frun fixture-wrong-string 1 scripts/check-zephyr-apps.test.sh "echo $ip"
 
+# Fixtures for fake values the sibling checkers' own self-tests must contain:
+# a mode-shaped ssh target with a fake IP (check-no-board-secrets.test.sh) and
+# a fake board address in the check-sow-risks cases (also without a trailing
+# word). The same text in another file is still reported.
+frun fx-bs-mode-ssh-target 0 scripts/check-no-board-secrets.test.sh "run mode-hz-user-real 1 a.txt \"ssh root@\"\"${ip}Hz\""
+frun fx-bs-mode-ssh-other-file 1 a.txt "ssh root@\"\"${ip}Hz" "== IPv4 address =="
+frun fx-sow-risks-followups 0 scripts/check-sow-risks.test.sh "board at 192.168.1.""20"
+frun fx-sow-risks-other-file 1 a.txt "board at 192.168.1.""20" "== IPv4 address =="
+
 # Exclusions: the lockfile is never scanned.
 frun excluded-lockfile 0 Cargo.lock "version = \"1.2.3.4\""
 
