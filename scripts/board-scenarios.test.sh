@@ -11,7 +11,8 @@
 #   MOCK_MS       modeset: ok | blocked | blockedexit0 | switchfail | nolatch |
 #                 noafter | norestore | exit1 | noverdict
 #   MOCK_LINGER   seconds rotate and revoke keep running after their `step`
-#                 record, as a hold does
+#                 record, as a hold does; with MOCK_ORDER, at most that long:
+#                 they end as soon as MOCK_ORDER has a `hook ` line
 #   MOCK_ORDER    file to which rotate and revoke append `harness-done`
 #                 after the linger
 #   MOCK_CONN     connector name of the selected output (default HDMI-A-1;
@@ -63,6 +64,19 @@ echo "session scenario=$scen source=$src device=/dev/dri/card0 driver=mockdrm ma
 echo "output index=0 id=31 connector=${MOCK_CONN:-HDMI-A-1} width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes"
 [ "$src" = kernel-lease ] && echo "lease route=kernel device=/dev/dri/card0 lessee=1 connector=31 connector_name=HDMI-A-1 crtc=40 primary=50 overlays=51,52 objects=5"
 verdict() { echo "VERDICT $1 $2 $3"; }
+# linger: stay alive after the `step` record. With MOCK_ORDER, poll for the
+# hook's line instead of sleeping a fixed time, so a slow host cannot let the
+# mock end before an on-time hook; a hook that fires only after the harness
+# ended still comes after `harness-done`.
+linger() {
+	[ -n "$MOCK_LINGER" ] || return 0
+	if [ -z "$MOCK_ORDER" ]; then sleep "$MOCK_LINGER"; return 0; fi
+	i=0
+	while ! grep -q '^hook ' "$MOCK_ORDER" 2>/dev/null && [ "$i" -lt $((MOCK_LINGER * 10)) ]; do
+		sleep 0.1; i=$((i + 1))
+	done
+	echo harness-done >> "$MOCK_ORDER"
+}
 case $scen in
 two-planes)
 	mode=${MOCK_TP:-ok}
@@ -78,7 +92,8 @@ two-planes)
 			ignoreterm) trap '' TERM ;;
 			termexit1) trap 'exit 1' TERM ;;
 			esac
-			[ -z "$tf" ] || printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf"
+			# Complete before the commit marker, and written atomically.
+			[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
 			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700" ;;
 		esac
 		case ${MOCK_HOLD:-ok} in
@@ -100,7 +115,7 @@ rotate)
 	frames=0; prev=
 	for a; do [ "$prev" = --frames ] && frames=$a; prev=$a; done
 	echo "step label=rotate frames=$frames buffers_per_plane=3 period_us=16666"
-	if [ -n "$MOCK_LINGER" ]; then sleep "$MOCK_LINGER"; [ -z "$MOCK_ORDER" ] || echo harness-done >> "$MOCK_ORDER"; fi
+	linger
 	pres=$frames; drop=0; rel=$((2 * (frames - 1)))
 	[ "$mode" = drop ] && { drop=2; pres=$frames; rel=$((rel + 4)); }
 	[ "$mode" = norelease ] && rel=0
@@ -111,7 +126,7 @@ rotate)
 revoke)
 	mode=${MOCK_REV:-ok}
 	echo "step label=revoke frames_before=60 buffers_per_plane=3"
-	if [ -n "$MOCK_LINGER" ]; then sleep "$MOCK_LINGER"; [ -z "$MOCK_ORDER" ] || echo harness-done >> "$MOCK_ORDER"; fi
+	linger
 	echo "progress frame=60 presented=60 dropped=0 releases=118 violations=0"
 	echo "before_revoke frames=60 releases=118 on_screen=3,6"
 	[ "$mode" = commitafter ] && echo "commit step=revoke submission=61 validate_us=1 commit_us=1 latency_us=1"
@@ -246,7 +261,7 @@ if [ "$tm" != nofile ]; then
 		mismatch) echo "CETRACE v=1 ev=latched seq=99 t=1 at=0 out=0 sub=1" ;;
 		malformed) echo "CETRACE v=1 ev=latched seq=99 t=abc at=0 out=0 sub=1" ;;
 		esac
-	} > "$tf"
+	} > "$tf.tmp" && mv "$tf.tmp" "$tf"
 	[ "$tm" = norecord ] || echo "trace lines=$(grep -c '^CETRACE' "$tf") failed=0"
 fi
 exit $rc
@@ -306,8 +321,13 @@ t "A3 pass" A3 "SCENARIO stop-restart PASS" 0
 has A3 "TERM: exit=143"
 has A3 "KILL: exit=137"
 E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
-E="MOCK_HOLD=ignoreterm"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
-has A3 "still running after"
+has A3 "TERM: no commit before the signal (polled 3s)"
+E="MOCK_HOLD=nocommit BOARD_SCENARIOS_START_WAIT=1"; t "A3 start wait from the environment" A3 "SCENARIO stop-restart FAIL" 1
+has A3 "TERM: no commit before the signal (polled 1s)"
+# A short exit wait, but a generous wait for the first commit: the row must
+# fail on the ignored TERM, not on a commit a loaded host printed late.
+E="MOCK_HOLD=ignoreterm BOARD_SCENARIOS_START_WAIT=${SW:-30}"; t "A3 term ignored" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
+has A3 "TERM: still running after 3s"
 E="MOCK_HOLD=termexit1"; t "A3 term exit 1" A3 "SCENARIO stop-restart FAIL" 1
 has A3 "unexpected exit status 1"
 E="MOCK_TP=nolatch"; t "A3 restart without latch" A3 "SCENARIO stop-restart FAIL" 1
@@ -503,7 +523,7 @@ chmod +x "$T/hookord"
 for r in "A2 steady-state" "A4 lease-loss"; do
 	set -- $r
 	rm -f "$T/order.log"
-	E="MOCK_LINGER=2 MOCK_ORDER=$T/order.log"
+	E="MOCK_LINGER=${SW:-30} MOCK_ORDER=$T/order.log"
 	t "hook order $1" "$1" "SCENARIO $2 PASS" 0 --hook "$T/hookord"
 	[ "$(sed -n 1p "$T/order.log")" = "hook $1 hold-start" ] && [ "$(sed -n 2p "$T/order.log")" = "harness-done" ] \
 		&& ok || { bad "$1 hold-start hook fired after the harness ended"; cat "$T/order.log" >&2; }
@@ -615,7 +635,7 @@ has A5 "^modes=3 1920x1080@60 1920x1080@50 1280x720@60$"
 
 # ---- selection, summary, hook, usage
 rm -rf "$T/out"
-sh "$script" --out "$T/out" --rows A1,A4 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+sh "$script" --out "$T/out" --rows A1,A4 --seconds 0 --stop-wait "${SW:-30}" "$T/harness" > "$T/stdout" 2>&1
 rc=$?
 [ "$rc" -eq 0 ] && ok || bad "A1,A4 rc=$rc"
 grep -q '^A1 startup PASS host_start=' "$T/stdout" && grep -q '^A4 lease-loss PASS host_start=' "$T/stdout" &&
@@ -635,7 +655,7 @@ sh "$script" "$T/nonexistent" > /dev/null 2>&1; [ $? -eq 2 ] && ok || bad "missi
 
 # ---- host time per row: all of A1-A6, also BLOCKED and FAIL rows
 rm -rf "$T/out"
-MOCK_MS=blocked MOCK_TP_LEASE=exit1 sh "$script" --out "$T/out" --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+MOCK_MS=blocked MOCK_TP_LEASE=exit1 sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" "$T/harness" > "$T/stdout" 2>&1
 for r in A1 A2 A3 A4 A5 A6; do
 	f=$T/out/$r/result.txt
 	hs=$(sed -n 's/^host_start=//p' "$f"); he=$(sed -n 's/^host_end=//p' "$f")
