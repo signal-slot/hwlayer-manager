@@ -54,7 +54,7 @@ Each gap is code in `tools/liftoff-crosscheck` or in the C driver, outside this 
 
 Until these exist, a report built from `real` says, for each rule of §2 whose row above reads "not in the harness yet", that the rule was not followed, and tabulates no time for it.
 
-A `TEST_ONLY` commit is a kernel call whose cost depends on the driver and on what the commit changes. Because of that, the **ioctl count and the time per ioctl are reported next to every total**. A planner that issues fewer commits is not thereby faster per commit, and the reverse.
+A `TEST_ONLY` commit is a kernel call whose cost depends on the driver and on what the commit changes. Because of that, the **ioctl count and the time per ioctl are reported next to every total**. A planner that issues fewer commits is not thereby faster per commit, and the reverse. (inferred, 2026-12-03; the cost of a `TEST_ONLY` commit on any driver is not measured)
 
 The host-only `advise` figure (`docs/advise-host-metrics.md`) used an accept-all check. It is a different quantity from `t_advise` (real check) and is never merged with it.
 
