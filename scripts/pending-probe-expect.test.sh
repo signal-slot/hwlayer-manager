@@ -106,6 +106,10 @@ check cursor-rockchip 0 "result=ebusy expected=skipped (rockchip" "$tmp/cursor-r
 check cursor-skipped 0 "PENDING cursor result=skipped expected=skipped" "$tmp/cursor-skip.txt"
 check cursor-trunc 1 "PENDING cursor result=ebusy" "$tmp/cursor-trunc.txt"
 check cursor-trunc-flag 1 "no VERDICT cursor_move_pending" "$tmp/cursor-trunc.txt"
+check cursor-move-pass 0 "CURSOR PASS" "$here/testdata/pending-probe-expect/cursor-move-pass.txt" --expect-cursor ebusy
+check cursor-move-fail 1 "CURSOR FAIL" "$here/testdata/pending-probe-expect/cursor-move-fail.txt" --expect-cursor ebusy
+check cursor-expect-on-vc4 0 "CURSOR PASS" "$tmp/cursor.txt" --expect-cursor ebusy
+check cursor-expect-wrong 1 "result: want accepted" "$tmp/cursor.txt" --expect-cursor accepted
 check junk 2 "no pending_probe lines" "$tmp/junk.txt"
 check missing-file 2 "cannot read" "$tmp/none"
 check bad-expect 2 "accepted or ebusy" "$tmp/ebusy.txt" --expect-replace maybe
