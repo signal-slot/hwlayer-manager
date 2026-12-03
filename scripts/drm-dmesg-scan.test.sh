@@ -34,6 +34,7 @@ check rk-vblank 1 ": vblank wait timeout: " "$data/rk3588.txt" --soc rk3588
 check rk-postbuf 1 ": VOP2 POST_BUF_EMPTY / underrun: " "$data/rk3588.txt" --soc rk3588
 check rk-refusal 1 ": atomic check refusal: " "$data/rk3588.txt" --soc rk3588
 check rk-other 1 ": other drm error: " "$data/rk3588.txt" --soc rk3588
+check rk-modifier-refusal 1 "7: atomic check refusal: [   15.000000] rockchip-drm display-subsystem: [drm] Unsupported format modifier 0x1" "$data/rk3588.txt" --soc rk3588
 # Real capture, read in place (not copied): observed 2026-11-28, NanoPC-T6.
 # Its 14 dmesg lines are bind/init and panthor GPU start-up lines, none of
 # them a refused commit, flip timeout or underrun, so the result is clean.
