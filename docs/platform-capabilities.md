@@ -105,7 +105,7 @@ Tree: AGL gerrit `src/drm-lease-manager`, `master` at `68c48758c46d`.
 
 ## vkms (kernel 7.2, virtual)
 
-Observed with `probe` and the tests in `crates/composition-drm/tests/vkms.rs`.
+Observed (tests last changed 2026-11-28) with `probe` and the tests in `crates/composition-drm/tests/vkms.rs`.
 
 | Item | Finding |
 | --- | --- |
@@ -742,8 +742,8 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 - https://github.com/torvalds/linux/tree/master/drivers/gpu/drm/imx/dc
 - https://www.mail-archive.com/dri-devel@lists.freedesktop.org/msg570400.html
 - https://mid.mail-archive.com/dri-devel@lists.freedesktop.org/msg612534.html
-- https://github.com/zephyrproject-rtos/zephyr/blob/main/drivers/display/display_socionext_dpu.c
-- https://github.com/zephyrproject-rtos/zephyr/blob/main/dts/arm/nxp/imx/nxp_imx95_m7.dtsi
+- https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/drivers/display/display_socionext_dpu.c
+- https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/dts/arm/nxp/imx/nxp_imx95_m7.dtsi
 - https://docs.zephyrproject.org/latest/boards/nxp/imx95_evk_15x15/doc/index.html
 - https://gerrit.automotivelinux.org/gerrit/projects/src%2Fdrm-lease-manager/branches/
 - `drm-lease-manager/lease-manager.c`, `drm-lease-manager/main.c`, `libdlmclient/dlmclient.h`, `README.md`, `doc/configuration-guide.md` on that branch
