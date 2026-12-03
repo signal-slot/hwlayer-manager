@@ -1,6 +1,6 @@
 # cross-aarch64.sh
 
-Cross-builds for aarch64 Linux (`aarch64-unknown-linux-musl`, static, linked by the toolchain's own `rust-lld`; no aarch64 gcc needed) and ends by running `file` on every executable it built. It exits non-zero unless all of them are `ARM aarch64`.
+Cross-builds for aarch64 Linux (`aarch64-unknown-linux-musl`, static, linked by the toolchain's own `rust-lld`; no aarch64 gcc needed) and ends by running `file` on every executable it built. It exits non-zero unless all of them are `ARM aarch64`. If `file(1)` is not installed, it reads the first 20 bytes of each output with `od` and checks the ELF header itself (magic, 64-bit, little-endian, type EXEC or DYN, machine 0xb7), printing `ELF 64-bit LSB executable, ARM aarch64 (from the ELF header; file(1) not installed)`; any other field makes it exit 1 and names the field. Nothing is installed. `scripts/testdata/cross-aarch64/test-no-file.sh` tests the fallback.
 
 ```sh
 scripts/cross-aarch64.sh                                    # the recipe: probe + drm-harness
