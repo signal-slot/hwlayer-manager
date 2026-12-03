@@ -4,7 +4,8 @@
 Usage: am62p-trace-extract.py [DUMP|-]      (default: stdin)
 
 See am62p-trace-extract-README.md. Exit 0: complete run printed; 1: the run is
-incomplete (reason on stderr); 2: usage or input error.
+incomplete (reason on stderr) or refused as a stale/mixed run; 2: usage or
+input error.
 """
 import re
 import sys
@@ -68,6 +69,16 @@ def main(argv):
     if end is not None and len(run) > end + 1:
         warn.append("%d line(s) after the first RESULT dropped; first: %r"
                     % (len(run) - end - 1, run[end + 1]))
+    stale = None
+    # A dump whose first line is cut mid-line starts inside the ring's wrap
+    # point, so lines after the run's RESULT are the older run's tail and are
+    # only dropped (warning). Without a cut start, a trailing SCENE sequence
+    # that does not restart at 1 is a newer run mixed with this older one.
+    cut_start = not re.match(r"(BEGIN |SCENE \d|RESULT |board test:)", lines[0])
+    if end is not None and not cut_start:
+        nums = [int(m.group(1)) for m in map(SCENE.search, run[end + 1:]) if m]
+        if nums and (nums[0] != 1 or any(b <= a for a, b in zip(nums, nums[1:]))):
+            stale = nums
     truncated = None
     if end is None and SCENE.search(body[-1]) and not SCENE_DONE.search(body[-1]):
         truncated = body[-1]
@@ -88,6 +99,12 @@ def main(argv):
                         % (SCENE.search(truncated).group(1), truncated))
     for w in warn:
         print("WARNING: " + w, file=sys.stderr)
+    if stale is not None:
+        print("WARNING: stale run refused: after the RESULT line of the last "
+              "banner's run, SCENE lines %s follow (not a restart at 1); an "
+              "older run is mixed with a newer run whose banner was lost"
+              % ",".join(map(str, stale)), file=sys.stderr)
+        return 1
     if problems:
         print("incomplete run: " + "; ".join(problems), file=sys.stderr)
         return 1
