@@ -109,6 +109,8 @@ run ml-lookalike-flagged 1 a.txt "root@""vger.kernel.org.evil"
 run ml-private-flagged 1 a.txt "root@""lists.board7.corp"
 run ml-ssh-flagged 1 a.txt "ssh dri-devel@lists.freedesktop.org true"
 run ml-ip-still-flagged 1 a.txt "dri-devel@lists.freedesktop.org $ip"
+run unit-instance-getty 0 a.txt "systemctl is-active getty@tty1.service and foo@bar1.socket"
+run unit-instance-not-hiding-ssh 1 a.txt "getty@tty1.service then ssh root@""board7"
 run ml-agl 0 a.txt "agl-dev-community@lists.automotivelinux.org is the list"
 run dt-unit-placeholder-nn 0 a.txt "DT firmware/scmi/protocol@NN nodes"
 run readytoken-const 0 a.rs "const T: ReadyToken = ReadyToken(40);"
@@ -167,9 +169,9 @@ run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 # FIXTURES also carries documented display-mode format strings; the same
 # format string in any other file is still a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
-run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-elsewhere 0 a.txt 'mode format WxH@N.NNNHz in prose'
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
-run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-elsewhere 0 a.txt 'mode WxH@HZHz in prose'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"

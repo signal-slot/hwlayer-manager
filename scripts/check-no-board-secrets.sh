@@ -101,6 +101,8 @@
 #   - Per-line opt-out: a line containing "secrets-check: allow" is skipped
 #     (same effect as "secrets-ok").
 # Other false-positive rules:
+#   - user@host: a systemd unit instance (getty@tty1.service) is no ssh or mail
+#     target; only with a unit suffix, so a dotted host stays flagged.
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
@@ -368,6 +370,7 @@ safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
 s#(^|[^A-Za-z0-9_])(user@host|repo@commit|repo@pin)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
+s#[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)([^A-Za-z0-9_]|$)# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
