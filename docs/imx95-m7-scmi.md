@@ -148,6 +148,14 @@ here. Everything from `mx95evk` is NXP's reference configuration, **not** the
 Verdin's: Toradex builds `configs/verdin-imx95.cfg` from its own fork, which
 nobody has read (see [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §1).
 
+The fork's SCMI-ID headers (`dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h`)
+are not unread: they were read on 2026-11-30 at Toradex `imx-sm-toradex` commit
+`9e5555333eb27c75dc670945443a13dfc2760f16`, and every display clock and
+power-domain ID the SM defines there equals NXP's `af1e370` value (read from
+source; [imx95-display-scmi-ids.md](imx95-display-scmi-ids.md) §3.1). The
+IDs below therefore hold for the Toradex SM; the per-agent rights still come
+from NXP's `mx95evk` and are not the Verdin's.
+
 | Statement | Value | Source | Tag |
 |---|---|---|---|
 | Agents in `mx95evk` | LM1 `M7` has `SCMI_AGENT0 "M7"`; LM2 has `SCMI_AGENT1 "AP-S"` (secure, TF-A) and `SCMI_AGENT2 "AP-NS"` (Linux) | imx-sm `configs/mx95evk.cfg` @ `af1e370` l. 358, 483, 552 (via imx95-verdin-sm-config.md §3) | read from source (NXP reference); inferred for Verdin |
