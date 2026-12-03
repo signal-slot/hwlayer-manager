@@ -181,6 +181,11 @@ run fixture-mode-gaps-elsewhere 0 a.txt 'mode format WxH@N.NNNHz in prose'
 run fixture-mode-gaps-near-miss 1 a.txt 'ssh WxH@''N1host and WxH@N.NNNHzhost'
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
 run fixture-recompute-readme-elsewhere 0 a.txt 'mode WxH@HZHz in prose'
+# Display-mode strings are not ssh targets; real user@host targets still are.
+run mode-1920x1080-60hz 0 a.txt "mode 1920x1080@60Hz and WxH@60Hz"
+run mode-string-beside-real-target 1 a.txt "WxH@60Hz then ssh $uh"
+run real-user-host-fqdn 1 a.txt "ssh user@""host.example.org"
+run scp-dotted-unit-to-board 1 a.txt "scp a.service root@""board7.lan:a.service"
 run fixture-recompute-readme-near-miss 1 a.txt 'ssh root@''HZHzhost'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
