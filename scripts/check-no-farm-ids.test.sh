@@ -73,10 +73,14 @@ frun uses-line 0 .github/workflows/w.yml "        uses: actions/checkout@v4"
 frun placeholder-cred 0 a.txt 'password=changeme token=null'
 frun env-cred 0 a.txt 'token=$TOKEN password=<secret>'
 frun rpmsg-tty 0 a.txt "cat /dev/ttyRPMSG0"
+frun tty-placeholder-angle 0 a.txt "console /dev/tty""USB<n> or /dev/tty""ACM<n>"
+frun tty-placeholder-var 0 a.txt 'console /dev/tty''ACM$N and /dev/tty''USB${N}'
+frun tty-placeholder-bare 1 a.txt "console /dev/tty""USB and more"
 frun rust-ref-param 0 a.rs 'fn parse(token: &str) -> u8 {'
 frun rust-ref-mut-param 0 a.rs 'fn parse(token: &mut Tok) {'
 # ... but never hides another identifier on the same line.
 frun allow-not-hiding-ip 1 a.txt "bind 127.0.0.1 then $ip"
+frun allow-not-hiding-tty 1 a.txt "/dev/tty""USB<n> and $tty" "== serial/UART path =="
 frun allow-not-hiding-ssh 1 a.txt "dri-devel@lists.freedesktop.org $sshuh"
 
 # The 'secrets-ok' marker skips its own line only.

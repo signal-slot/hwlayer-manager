@@ -24,6 +24,7 @@ MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
 CRED='(password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
+# The regexes are used inside sed s/.../ /, so write a '/' as '\/'.
 ALLOW=(
   '(^|[^0-9.])(127\.0\.0\.1|0\.0\.0\.0)($|[^0-9])|loopback / unspecified address, not a farm host'
   '(^|[^0-9.])(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]+|RFC 5737 documentation ranges'
@@ -33,6 +34,7 @@ ALLOW=(
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
+  '\/dev\/(ttyUSB|ttyACM)(<[A-Za-z_]+>|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?)|placeholder UART name (/dev/ttyUSB<n>, /dev/ttyACM$N), as check-no-board-secrets.sh allows'
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
 )
