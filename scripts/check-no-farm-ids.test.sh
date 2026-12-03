@@ -87,6 +87,13 @@ frun version-like 0 a.txt "kernel 6.6.157 and BSP 7.8.0"
 frun example-domain 0 a.txt "mail t@example.org"
 frun noreply-trailer 0 a.txt "Co-Authored-By: N <noreply@anthropic.com>"
 frun unit-instance 0 a.txt "systemd[1]: modprobe@drm.service: Deactivated"
+frun unit-instance-getty 0 a.txt "systemctl is-active getty@tty1.service; getty@tty1.service active"
+frun unit-instance-socket-target 0 a.txt "foo@bar1.socket and baz@qux.target"
+frun unit-instance-not-hiding-ssh 1 a.txt "getty@tty1.service then ssh root@""board7"
+frun unit-instance-fqdn-flagged 1 a.txt "mail $uh"
+frun rust-option-token 0 a.rs '    token: Option<OwnedFd>,'
+frun rust-some-token 0 a.rs '        slot.token = Some(duplicate);'
+frun rust-token-literal-still-flagged 1 a.rs "let to""ken = abc123;"
 frun mailing-list 0 a.txt "dri-devel@lists.freedesktop.org"
 frun git-remote 0 a.txt "git@github.com:org/repo.git"
 frun uses-line 0 .github/workflows/w.yml "        uses: actions/checkout@v4"
