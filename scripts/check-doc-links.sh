@@ -19,17 +19,25 @@ root=$(git rev-parse --show-toplevel) || exit 2
 cd "$root" || exit 2
 
 out=$(mktemp "${TMPDIR:-/tmp}/doc-links.XXXXXX") || exit 2
-trap 'rm -f "$out"' EXIT HUP INT TERM
+tmp=$(mktemp "${TMPDIR:-/tmp}/doc-links.XXXXXX") || exit 2
+err=$(mktemp "${TMPDIR:-/tmp}/doc-links.XXXXXX") || exit 2
+trap 'rm -f "$out" "$tmp" "$err"' EXIT HUP INT TERM
+# No awk regex below uses an interval expression ({n,m}): mawk 1.3.4 panics on
+# them.  Up to three leading spaces are stripped by hand instead.
 
 # Print "line<TAB>target" for each link outside fenced code blocks.
 extract_links() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    {
+        s = $0
+        if (match(s, /^ +/) && RLENGTH <= 3) s = substr(s, RLENGTH + 1)
+    }
+    s ~ /^(```|~~~)/ { fence = !fence; next }
     fence { next }
     {
         line = $0
         gsub(/`[^`]*`/, "", line)
-        if (match(line, /^ {0,3}\[[^]]+\]:[ \t]*/)) {
+        if (match(line, /^ ? ? ?\[[^]]+\]:[ \t]*/)) {
             t = substr(line, RLENGTH + 1)
             sub(/[ \t].*$/, "", t)
             print NR "\t" t
@@ -48,11 +56,15 @@ extract_links() {
 # Print the GitHub-style anchor slug of every heading in file $1.
 slugs() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    {
+        s = $0
+        if (match(s, /^ +/) && RLENGTH <= 3) s = substr(s, RLENGTH + 1)
+    }
+    s ~ /^(```|~~~)/ { fence = !fence; next }
     fence { next }
-    /^ {0,3}#{1,6}[ \t]/ {
-        h = $0
-        sub(/^ {0,3}#+[ \t]+/, "", h)
+    match(s, /^#+[ \t]/) && RLENGTH <= 7 {
+        h = s
+        sub(/^#+[ \t]+/, "", h)
         sub(/[ \t]+#+[ \t]*$/, "", h)
         gsub(/`/, "", h)
         gsub(/\]\([^)]*\)/, "", h)
@@ -73,7 +85,11 @@ git ls-files '*.md' | while IFS= read -r f; do
     # have broken links on purpose), not documentation; do not check them.
     case $f in testdata/* | */testdata/*) continue ;; esac
     dir=$(dirname "$f")
-    extract_links "$f" | while IFS=$tab read -r ln target; do
+    if ! extract_links "$f" > "$tmp"; then
+        echo "$f: awk failed while extracting links" >> "$err"
+        continue
+    fi
+    while IFS=$tab read -r ln target; do
         case $target in
             '' | http://* | https://* | mailto:*) continue ;;
             '#'*) [ "$anchors" = 1 ] || continue ;;
@@ -101,13 +117,22 @@ git ls-files '*.md' | while IFS= read -r f; do
             case $dest in
                 *.md)
                     want=$(printf '%s' "$frag" | tr 'A-Z' 'a-z')
-                    slugs "$dest" | grep -Fxq -- "$want" ||
-                        echo "$f:$ln: missing anchor $target"
+                    if ! sl=$(slugs "$dest"); then
+                        echo "$dest: awk failed while reading headings" >> "$err"
+                    else
+                        printf '%s\n' "$sl" | grep -Fxq -- "$want" ||
+                            echo "$f:$ln: missing anchor $target"
+                    fi
                     ;;
             esac
         fi
-    done >> "$out"
+    done < "$tmp" >> "$out"
 done
+
+if [ -s "$err" ]; then
+    cat "$err" >&2
+    exit 2
+fi
 
 if [ -s "$out" ]; then
     cat "$out"
