@@ -92,6 +92,8 @@
 # Other false-positive rules:
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
+#   - tty: a class name not followed by a digit (/dev/ttyS devices) is no
+#     device; /dev/ttyS0, /dev/ttyUSB0 stay flagged.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
 #   - secret: Rust code of the readiness type ReadyToken is not a credential.
 #     Blanked before the check: "token = NAME(" (a constructor or call
@@ -281,7 +283,6 @@ scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|
 scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
-commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
@@ -311,7 +312,7 @@ s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
-s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|HZHz|N\.N+Hz|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
@@ -365,11 +366,12 @@ grep -E "$ip_pat" "$stream" |
     grep -vE "${tab}(.*[^0-9.])?(0\.0\.0\.0|127\.0\.0\.1)([^0-9.].*)?\$" |
     tok_filter "$ip_ok" "$ip_pat" |
     report ipv4
-# /dev/ttyN (digits only) is a virtual terminal, not a UART: blanked first.
+# /dev/ttyN (digits only) is a virtual terminal, not a UART; a class name with
+# no digit (/dev/ttyS devices) names no device. Both are blanked first.
 tty_pat='/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)'
 grep -E "$tty_pat" "$stream" |
     grep -vE '/dev/ttyRPMSG' |
-    tok_filter 's#/dev/tty[0-9]+([^A-Za-z0-9_]|$)# #g' "$tty_pat" |
+    tok_filter 's#/dev/tty([0-9]+|[A-Za-z_]+)([^A-Za-z0-9_]|$)# #g' "$tty_pat" |
     report tty
 grep -E "$mac_pat" "$stream" |
     tok_filter "$mac_ok" "$mac_pat" |

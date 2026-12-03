@@ -105,6 +105,15 @@ run ml-lookalike-flagged 1 a.txt "root@""vger.kernel.org.evil"
 run ml-private-flagged 1 a.txt "root@""lists.board7.corp"
 run ml-ssh-flagged 1 a.txt "ssh dri-devel@lists.freedesktop.org true"
 run ml-ip-still-flagged 1 a.txt "dri-devel@lists.freedesktop.org $ip"
+run tty-class-bare-msg 0 a.txt ok "subject
+
+reads the /dev/ttyS devices list"
+run tty-usb-device-msg 1 a.txt ok "subject
+
+console on /dev/ttyUSB""0"
+run tty-s0-device 1 a.txt "console /dev/ttyS""0"
+run tty-acm0-device 1 a.txt "console /dev/ttyACM""0"
+run mode-placeholder-dotted 0 a.txt 'format `WxH@N.NNNHz` and `MODE WxH@HZHz`'
 run ml-agl 0 a.txt "agl-dev-community@lists.automotivelinux.org is the list"
 run dt-unit-placeholder-nn 0 a.txt "DT firmware/scmi/protocol@NN nodes"
 run readytoken-const 0 a.rs "const T: ReadyToken = ReadyToken(40);"
@@ -182,7 +191,7 @@ run ssh-lease-placeholder 0 a.txt 'ssh torizon@<lease dest> true'
 run ssh-env-placeholder 0 a.txt 'ssh "$AM62P_SSH_DEST" true; ssh torizon@$AM62P_HOST true'
 run tty-usb 1 a.txt "console /dev/tty""USB1"
 run tty-acm 1 a.txt "console /dev/tty""ACM0"
-run tty-acm-end 1 a.txt "console /dev/tty""ACM"
+run tty-acm-end 0 a.txt "console /dev/tty""ACM"
 run tty-placeholder-angle 0 a.txt "console /dev/<uart> or /dev/ttyUSB<n> or /dev/ttyACM<n>"
 run tty-placeholder-var 0 a.txt 'console /dev/ttyACM$N and /dev/ttyUSB${N}'
 run tty-placeholder-plus-real 1 a.txt "/dev/ttyUSB<n> and $tty"
