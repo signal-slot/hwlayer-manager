@@ -73,10 +73,24 @@ flagged.
   terminal path (`/dev/tty` followed only by digits, such as VT 7) is allowed.
   USB, ACM, by-id and by-path serial paths are still rejected, also on a
   line that has a VT path.
+- `tty`: a driver family named in prose (the tty device-node prefix, letters
+  only, then the word `devices` or `nodes`, as an old commit message does for
+  the 8250 family) names no device and is allowed. A name that carries a
+  digit, with or without the noun, and a family name without the noun are
+  still rejected. This is a pattern rule, not a per-commit entry: the scan
+  names a commit by its abbreviated hash, whose length differs between
+  clones, so an entry keyed on it would match in one clone and not in another.
 - `user@host`: also `@sha256:<digest>` image pins (the `@sha256:` part is
   blanked). DT node names (`protocol@12`, `@NN`) and the listed public
   mailing-list domains were already allowed (see above); a root login on an
   unlisted host is still flagged.
+- `user@host`: a systemd unit instance written with its unit suffix
+  (`.service`, `.socket`, `.target` or `.timer`, for example the getty unit
+  of VT 1) is allowed, also on a line that mentions `ssh`, matching the
+  systemd-instance entry of `check-no-farm-ids.sh`'s ALLOW list. The
+  instance part may not contain a dot, so a dotted host name that ends in
+  one of these suffixes, a longer suffix, and any other login on the same
+  line are still flagged.
 - `secret`: only literal values match, never identifiers, expressions or
   types. Three shapes: (1) a credential word, `=` with no space on either
   side, then a bare value (config lines, URL queries, shell assignments); (2) a credential word, `=` (spaces allowed), then a quoted

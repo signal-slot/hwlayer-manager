@@ -68,7 +68,7 @@ run mode-wxh-r 0 a.txt 'format `WxH@R`'
 run mode-wxh-nnnhz 0 a.txt 'prints `WxH@N.NNNHz` per mode'
 run mode-wxh-hzhz 0 a.txt 'line `MODE WxH@HZHz` and 1920x1080@59.94Hz'
 run mode-hz-real 1 a.txt "ssh 1920x1080@""boardhost"
-run mode-hz-user-real 1 a.txt "ssh root@""10.1.2.3Hz"
+run mode-hz-user-real 1 a.txt "ssh root@""10.1.2.""3Hz"
 run mode-name-hz 0 a.txt "usage: [--mode NAME@HZ]"
 run mode-name-real 1 a.txt "ssh NAME@""boardhost"
 run mode-real-root 1 a.txt "ssh root@""boardhost"
@@ -98,6 +98,13 @@ run placeholder-example 0 a.txt "mail t@example.invalid"
 run commit-pin 0 a.txt "read from source (imx-sm@af1e3702)."
 run dt-unit-address 0 a.txt "node port@0/1 and phy@c and channel@N"
 run systemd-instance 0 a.txt "getty@tty1 serial-getty@ttyAMA10 modprobe@drm"
+run unit-suffix-socket-target 0 a.txt "foo@bar1.socket and baz@qux.target"
+run unit-suffix-service-timer 0 a.txt "getty@tty1.service; fstrim@weekly.timer."
+run unit-suffix-on-ssh-line 0 a.txt "getty@tty1.service then ssh root@\"\"board7"
+run unit-suffix-not-hiding-ssh 1 a.txt "getty@tty1.service then ssh $uh"
+run unit-suffix-dotted-host-flagged 1 a.txt "ssh admin@""host.corp.service"
+run unit-suffix-longer-flagged 1 a.txt "ssh root@""board7.services"
+run unit-no-suffix-on-ssh-flagged 1 a.txt "ssh getty@""tty1"
 run lore-message-id 0 a.txt "see https://lore.kernel.org/list/AbCd1234@some-host/t/"
 run hex-host-after-ssh-flagged 1 a.txt "ssh $hexuh true"
 run hex-host-with-domain-flagged 1 a.txt "login $hexuh.corp"
@@ -164,15 +171,30 @@ run fixture-redact-test 0 scripts/redact-board-log.test.sh "board at $ip $mac $t
 run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
-# FIXTURES also carries documented display-mode format strings; the same
-# format string in any other file is still a user@host hit.
+# FIXTURES also carries documented display-mode format strings. The generic
+# display-mode rule (WxH@<rate>Hz, see mode-wxh-* above) allows the same
+# format string in any file; a login whose user part only looks like a mode
+# placeholder is still a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
-run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-elsewhere 0 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-near-miss 1 a.txt "ssh WxH@""boardhost"
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
-run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-elsewhere 0 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-near-miss 1 a.txt "ssh WxH@""HZhost"
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"
+# A driver family named in prose has no digit and names no device. The same
+# text in a commit message passes whatever length git abbreviates the hash to.
+fam="/dev/tty""S"
+run tty-family-prose 0 a.txt "now including $fam devices, which the scan"
+run tty-family-nodes 0 a.txt "the $fam nodes."
+run tty-family-commit-msg 0 a.txt "x" "still reported, now including $fam devices, which"
+run tty-family-digit-flagged 1 a.txt "now including ${fam}0, which the scan"
+run tty-family-digit-noun-flagged 1 a.txt "the ${fam}0 devices"
+run tty-family-no-noun-flagged 1 a.txt "console on $fam is used"
+run tty-family-not-hiding-real 1 a.txt "$fam devices such as $tty"
+run tty-family-commit-msg-digit-flagged 1 a.txt "x" "console on ${fam}2 devices"
 # AM62P session identifiers (serial number, MAC, ssh destination, UART path).
 sn="1234""5678"
 run serial-number 1 a.txt "Serial Number: $sn"

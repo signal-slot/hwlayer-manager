@@ -88,6 +88,12 @@
 #     lines, and only the user@host check is affected.
 #   - A kernel mailing-list archive URL (lore.kernel.*) whose message id
 #     contains "@".
+#   - A systemd unit instance written with its unit suffix (.service,
+#     .socket, .target or .timer), such as the getty unit of VT 1. The
+#     instance part may not contain a dot, so a dotted host name is still
+#     flagged. Applied on ssh lines too, as the systemd-instance entry of
+#     check-no-farm-ids.sh's ALLOW list is: such a suffix is not part of an
+#     ssh host, and any other login on the line still counts.
 # Placeholder allow-list (documentation values; applied per token, so a real
 # value on the same line is still reported):
 #   - ipv4: RFC 5737 ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24.
@@ -104,6 +110,9 @@
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
+#   - tty: a driver family named in prose, "/dev/ttyS devices" (letters only
+#     after tty, then "devices" or "nodes"), names no device. A name with a
+#     digit, or a family name without the noun, is still reported.
 #   - secret: Rust code of the readiness type ReadyToken is not a credential.
 #     Blanked before the check: "token = NAME(" (a constructor or call
 #     result, e.g. "const U: ReadyToken = ReadyToken(8);"), "token = 0;" or
@@ -315,6 +324,10 @@ grep -v -e "secrets-ok" -e "secrets-check: allow" "$raw" >"$stream"
 # this file whose text matches the regex is dropped before every check. These
 # are sample secrets that the Zephyr-app check's self-test must contain to
 # prove that check rejects them. The same text in any other file is reported.
+# Keys are file paths only. A "commit:<sha>" key is not used: the stream names
+# a commit by `git rev-parse --short`, whose length differs from clone to
+# clone, so such an entry matches in one clone and not in the next. Text in a
+# commit message is handled by a pattern rule instead (see tty_family below).
 FIXTURES='scripts/check-zephyr-apps.test.sh|192\.168\.1\.5|private-range sample the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|/dev/ttyUSB0|serial path the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|Password=x|credential sample the Zephyr-app check must reject
@@ -337,7 +350,6 @@ scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|
 scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
-commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
@@ -373,6 +385,7 @@ s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)([^A-Za-z0-9_.-]|\.?$)#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
@@ -426,10 +439,15 @@ grep -E "$ip_pat" "$stream" |
     tok_filter "$ip_ok" "$ip_pat" |
     report ipv4
 # /dev/ttyN (digits only) is a virtual terminal, not a UART: blanked first.
+# tty_family: a driver family named in prose, "/dev/ttyS devices" (or the
+# same with "nodes"): letters only after tty, then the plural noun. No digit,
+# so it names no device. A name with a digit, with or without the noun, and
+# a bare family name without the noun are still reported.
+tty_family='s#/dev/tty[A-Za-z]+ +(devices|nodes)([^A-Za-z0-9_]|$)# #g'
 tty_pat='/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)'
 grep -E "$tty_pat" "$stream" |
     grep -vE '/dev/ttyRPMSG' |
-    tok_filter 's#/dev/tty[0-9]+([^A-Za-z0-9_]|$)# #g' "$tty_pat" |
+    tok_filter 's#/dev/tty[0-9]+([^A-Za-z0-9_]|$)# #g; '"$tty_family" "$tty_pat" |
     report tty
 grep -E "$mac_pat" "$stream" |
     tok_filter "$mac_ok" "$mac_pat" |
