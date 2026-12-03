@@ -41,6 +41,14 @@ Files read in both trees:
 Not read: `kms.c` beyond the gap analysis' earlier read, `modes.c`, the
 renderers, the shells and the frontend (`frontend/`, `compositor/`).
 
+Follow-up (2026-12-03): the skipped `kms.c` and `modes.c` are read at upstream
+12.0.5 in [`weston-kms-modes-release-read.md`](weston-kms-modes-release-read.md).
+Its finding: the DRM backend writes only the basic plane properties (framebuffer,
+CRTC, source and destination rectangles, plus `rotation`, `zpos` and `alpha` when
+present), and no `kms.c`/`modes.c` line takes DRM master or leases a connector
+(read from source (2026-12-01)). Whether any of this holds on a board is not
+measured.
+
 Source links, pinned to the commit:
 
 | File | 16.0.2 | 12.0.5 |
