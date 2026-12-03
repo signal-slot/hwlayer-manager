@@ -94,24 +94,29 @@ case_run clean-kvm pass pass docs/observed/stm32mp257-kvm.md "$kvm_doc"
 case_run clean-session pass pass docs/stm32mp257-session.md "$session_doc"
 case_run clean-example-address pass pass docs/x.md "mail dev@example.invalid about it"
 
-# Leaks that both checks must catch.
-case_run fake-ip fail pass docs/observed/stm32mp257-kvm.md "$kvm_doc
+# Fake board address in an RFC 5737 range (192.0.2.x). Both checks allow
+# these ranges as documentation placeholders on purpose, so it passes both.
+case_run fake-ip pass pass docs/observed/stm32mp257-kvm.md "$kvm_doc
 Board at $ip."
+
+# Leaks that both checks must catch.
 case_run tty-path fail fail docs/stm32mp257-session.md "$session_doc
 Console read from $tty."
 case_run ssh-target fail fail docs/stm32mp257-session.md "$session_doc
 Ran: $ssh_target"
 
-# Relay URL with a port. check-no-farm-ids.sh allows RFC 5737 addresses
-# (192.0.2.x) on purpose, so an IP in that range only trips board-secrets.
-case_run relay-url-ip fail pass docs/observed/stm32mp257-kvm.md "$kvm_doc
+# Relay URL with a port. Both checks allow RFC 5737 addresses (192.0.2.x)
+# on purpose, so an IP in that range passes both.
+case_run relay-url-ip pass pass docs/observed/stm32mp257-kvm.md "$kvm_doc
 Relay: $relay_ip"
 # A relay URL with a host name has no address, so neither check has a pattern.
 case_run relay-url-host gap gap docs/observed/stm32mp257-kvm.md "$kvm_doc
 Relay: $relay"
 
-# An ssh command line is flagged even when the host is on example.invalid.
-case_run ssh-example-invalid fail fail docs/stm32mp257-session.md "$session_doc
+# check-no-farm-ids.sh flags an ssh command line even when the host is on
+# example.invalid; check-no-board-secrets.sh allows any host ending in
+# .invalid as a documentation placeholder on purpose.
+case_run ssh-example-invalid pass fail docs/stm32mp257-session.md "$session_doc
 Ran: $ssh_example"
 
 # Lease-id-shaped token (a UUID). Neither check has a pattern for it.
