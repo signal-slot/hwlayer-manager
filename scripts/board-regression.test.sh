@@ -298,6 +298,128 @@ if [ $rc -eq 0 ] && [ -f "$bf" ] && grep -q '^# date: 2026-01-01$' "$bf" &&
 	ok "bundle writes the dated results file"
 else bad "bundle (exit $rc)"; cat "$root/bundle.err"; fi
 
+# bundle is host-neutral: the kernel is the board's from RUNDIR/kernel, or
+# 'not-recorded'; the host's `uname -r` and absolute host paths are not
+# written, and the recorded command line has relative paths.
+hostk=$(uname -r)
+bundle_run() { # NAME RUNDIR [ARGS...]: bundle into $root/NAME, rc in brc
+	bn=$1 bd=$2; shift 2
+	mkdir -p "$root/$bn"
+	(unset BOARD_RUN_BUNDLE_UNAME; BOARD_RUN_BUNDLE_DATE=2026-01-01 \
+		sh "$tool" bundle "$bd" --soc bcm2712 --out "$root/$bn" "$@") \
+		> "$root/$bn.out" 2> "$root/$bn.err"
+	brc=$?
+	bf=$root/$bn/scenarios-2026-01-01-regression-bcm2712.txt
+}
+neutral() { # FILE: no absolute host path of this test in it
+	! grep -q -e "$root" -e "$here" -e "$(pwd)" "$1"
+}
+cp -R "$root/good" "$root/kern"
+echo "9.9.9-board" > "$root/kern/kernel"
+bundle_run bkern "$root/kern"
+if [ $brc -eq 0 ] && grep -qx '# kernel: 9.9.9-board' "$bf" && neutral "$bf" &&
+	grep -qx '# command: sh board-regression.sh results .' "$bf" &&
+	{ [ "$hostk" = 9.9.9-board ] || ! grep -qF -e "$hostk" "$bf"; }; then
+	ok "bundle: kernel from RUNDIR/kernel, relative command, no host path"
+else bad "bundle kernel from the run directory (exit $brc)"; cat "$bf" "$root/bkern.err"; fi
+bundle_run bnone "$root/good"
+if [ $brc -eq 0 ] && grep -qx '# kernel: not-recorded' "$bf" && neutral "$bf" &&
+	{ [ "$hostk" = not-recorded ] || ! grep -qF -e "$hostk" "$bf"; }; then
+	ok "bundle: no kernel recorded gives 'not-recorded', not the host's"
+else bad "bundle without a kernel (exit $brc)"; cat "$bf"; fi
+# A relative RUNDIR and --out give the same neutral file.
+(cd "$root" && mkdir -p brel && unset BOARD_RUN_BUNDLE_UNAME &&
+	BOARD_RUN_BUNDLE_DATE=2026-01-01 sh "$tool" bundle kern --soc bcm2712 --out brel) > /dev/null 2>&1
+if [ -f "$root/brel/scenarios-2026-01-01-regression-bcm2712.txt" ] &&
+	neutral "$root/brel/scenarios-2026-01-01-regression-bcm2712.txt"; then
+	ok "bundle: relative RUNDIR and --out"
+else bad "bundle with relative paths"; fi
+echo "6.1 bad" > "$root/kern/kernel"
+bundle_run bbad "$root/kern"
+if [ $brc -eq 2 ]; then ok "bundle: a bad RUNDIR/kernel is a usage error"; else bad "bundle bad kernel file (exit $brc)"; fi
+
+# A6 lookup follows the hold phases: two holds of two pictures each.
+a6set() { # NAME KIND...: a copy of good whose A6 pictures are KIND...
+	cp -R "$root/good" "$root/$1"
+	an=$1; shift
+	grep -v '^A6 ' "$root/$an/pictures/pictures.log" > "$root/$an/pl"
+	ai=0
+	for k in "$@"; do
+		ai=$((ai + 1))
+		cp "$root/$k.ppm" "$root/$an/pictures/A6-hold-start-9$ai.png"
+		echo "A6 hold-start 2026-01-01T00:01:0${ai}Z /b/A6-hold-start-9$ai.png not judged" >> "$root/$an/pl"
+	done
+	mv "$root/$an/pl" "$root/$an/pictures/pictures.log"
+}
+a6set a6four two-planes two-planes recovered recovered
+judge a6four "$root/a6four" --capture kvm --width $W --height $H
+if [ $jrc -eq 0 ] && has a6four "ROW A6 $ALLPASS"; then
+	ok "A6: two pictures per hold, before then after, PASS"
+else bad "A6 with four pictures (exit $jrc)"; cat "$root/a6four.sum"; fi
+a6set a6bad two-planes two-planes recovered two-planes
+judge a6bad "$root/a6bad" --capture kvm --width $W --height $H
+if [ $jrc -eq 1 ] && has a6bad "ROW A6 log=PASS picture=FAIL trace=PASS row=FAIL"; then
+	ok "A6: a before picture in the second hold fails"
+else bad "A6 four pictures, wrong last (exit $jrc)"; cat "$root/a6bad.sum"; fi
+a6set a6odd two-planes recovered recovered
+judge a6odd "$root/a6odd" --capture kvm --width $W --height $H
+if has a6odd "ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN" &&
+	grep -q '^WHY A6 picture .*odd A6 picture count' "$root/a6odd.sum"; then
+	ok "A6: an odd picture count is not guessed (NOT-RUN)"
+else bad "A6 odd count (exit $jrc)"; cat "$root/a6odd.sum"; fi
+# RUNDIR/expect overrides still decide the odd case.
+mkdir "$root/a6odd/expect"
+py "$here/scenario-expect.py" --scenario recovery --phase after --width $W --height $H --panel full --rotation 0 \
+	> "$root/a6odd/expect/A6.json"
+judge a6odd2 "$root/a6odd" --capture kvm --width $W --height $H
+if has a6odd2 "ROW A6 log=PASS picture=FAIL trace=PASS row=FAIL"; then
+	ok "A6: RUNDIR/expect still wins (the first picture fails the 'after' EXPECT)"
+else bad "A6 override"; cat "$root/a6odd2.sum"; fi
+
+# Measured panel colours (RUNDIR/colours or --colours) go into the generated
+# EXPECTs. A picture whose blue is off by more than the tolerance fails with
+# the harness colours and passes with the measured ones.
+py - "$root/two-planes.ppm" "$root/shifted.ppm" <<'P'
+import sys
+d = open(sys.argv[1], "rb").read()
+hdr, body = d[:d.index(b"255\n") + 4], bytearray(d[d.index(b"255\n") + 4:])
+for i in range(0, len(body), 3):
+    if tuple(body[i:i + 3]) == (0x00, 0x20, 0x80):
+        body[i:i + 3] = bytes((0x00, 0x20, 0xE0))
+open(sys.argv[2], "wb").write(hdr + body)
+P
+cp -R "$root/good" "$root/shift"
+for sp in "$root"/shift/pictures/*.png; do
+	cmp -s "$sp" "$root/two-planes.ppm" && cp "$root/shifted.ppm" "$sp"
+done
+judge shift0 "$root/shift" --capture kvm --width $W --height $H
+printf '# measured\n0 32 224 blue bottom plane\n' > "$root/shift/colours"
+judge shift1 "$root/shift" --capture kvm --width $W --height $H
+if has shift0 "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && [ $jrc -eq 0 ] &&
+	has shift1 "ROW A1 $ALLPASS"; then
+	ok "colours: RUNDIR/colours makes the measured blue pass"
+else bad "colours file (exit $jrc)"; grep "^ROW" "$root/shift0.sum"; fi
+# The same through --colours, and a wrong measured colour still fails A1.
+mv "$root/shift/colours" "$root/shift.col"
+judge shift2 "$root/shift" --capture kvm --width $W --height $H --colours "$root/shift.col"
+if has shift2 "ROW A1 $ALLPASS"; then ok "colours: --colours FILE"; else bad "--colours"; fi
+printf 'tolerance 500\n' > "$root/tol.col"
+judge shift3 "$root/shift" --capture kvm --width $W --height $H --colours "$root/tol.col"
+if has shift3 "ROW A1 $ALLPASS" && has shift3 "ROW A2 $ALLPASS"; then
+	ok "colours: a tolerance line is passed through"
+else bad "colours tolerance"; fi
+printf '0 0 0 blue bottom plane\n' > "$root/wrong.col"
+judge shift4 "$root/good" --capture kvm --width $W --height $H --colours "$root/wrong.col"
+if [ $jrc -eq 1 ] && has shift4 "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL"; then
+	ok "colours: a wrong measured colour still fails the picture"
+else bad "wrong colours (exit $jrc)"; fi
+printf '1 2 3 no such region\n' > "$root/nore.col"
+judge shift5 "$root/good" --capture kvm --width $W --height $H --colours "$root/nore.col"
+[ $jrc -eq 2 ] && ok "colours: an unknown region name is an input error" || bad "unknown region (exit $jrc)"
+printf '300 0 0 blue bottom plane\n' > "$root/range.col"
+judge shift6 "$root/good" --capture kvm --width $W --height $H --colours "$root/range.col"
+[ $jrc -eq 2 ] && ok "colours: out-of-range value is an input error" || bad "colour range (exit $jrc)"
+
 # Usage and input errors: exit 2.
 uerr() { # NAME ARGS...
 	un=$1; shift
