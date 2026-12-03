@@ -28,6 +28,8 @@ sshuh="ssh -p 22 root@""board7"
 mac="aa:bb:cc:dd:ee:""ff"
 pw="pass""word=hunter2"
 tk="to""ken: abc123"
+db_pw="DB_PASS""WORD=hunter22"
+api_tk="API_TO""KEN=abc123"
 
 # frun NAME WANT FILE CONTENT [PATTERN-EXPECTED-IN-OUTPUT]
 frun() {
@@ -72,6 +74,11 @@ frun mac 1 a.txt "eth $mac" "== MAC address =="
 frun credential-password 1 a.txt "$pw" "== credential =="
 frun credential-token 1 a.txt "$tk"
 frun credential-quoted 1 a.txt "Pass""word = \"hunter2\""
+# Environment-variable spellings and a bare prose credential: "_" before the
+# keyword and the colon form must stay flagged.
+frun credential-env-password 1 a.txt "$db_pw" "== credential =="
+frun credential-env-token 1 a.txt "$api_tk" "== credential =="
+frun credential-password-hunter 1 a.txt "pass""word: hunter" "== credential =="
 
 # Allowlist: each allowed shape passes ...
 frun loopback 0 a.txt "bind 127.0.0.1 and 0.0.0.0"
@@ -160,6 +167,13 @@ frun real-ssh-still 1 docs/a.md "ssh root@""board1.lan" "== user@host ssh target
 frun rt-real-ghp 1 a.txt "to""ken: ghp_xxx1234"
 frun rt-real-after-ctor 1 a.rs "let token = ReadyToken(7); to""ken = abcdef123;x"
 frun rt-real-after-int 1 a.rs "next_token: u64, to""ken: ghp_abc123"
+# A field typed as a standard generic is a type, not a secret; the allow
+# entry never hides a second credential on the line.  The Option(fd) field
+# assignment is a per-file fixture only: elsewhere it stays flagged.
+frun rt-option-field 0 a.rs "    token: Option<OwnedFd>,"
+frun rt-option-not-hiding 1 a.rs "token: Option<OwnedFd>, $tk"
+frun getty-unit 0 a.txt "systemd[1]: getty@tty1.service: Deactivated."
+frun getty-unit-not-hiding 1 a.txt "getty""@tty1.service $uh" "== user@host ssh target =="
 
 # Fixtures are per file and per string.
 frun fixture-other-file 1 a.txt "echo 192.168.""1.5"

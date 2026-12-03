@@ -51,6 +51,7 @@ ALLOW=(
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
+  '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(Option|Result|Box|Arc|Rc|Vec|VecDeque|BTreeMap|HashMap)<|Rust field or parameter typed as a standard library generic (token: Option<OwnedFd>), not a credential; a value starting with these type names is a type, not a secret'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
   'had_token[[:space:]]*=[[:space:]]*self\.|Rust bool local computed from self, not a credential'
   '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(\*(mut|const)[[:space:]]+)?[ui](8|16|32|64|128|size)([^A-Za-z0-9_]|$)|Rust field, parameter or binding typed as an integer (token: u64, next_token: u64), not a credential'
@@ -100,6 +101,7 @@ FIXTURES=(
   'crates/composition-fake/tests/sow7_unready_scanout.rs|let token = ReadyToken(7);|Rust readiness token value, not a credential'
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
   'scripts/check-sow-risks.test.sh|board at 192.168.1.20 here|fixture: fake board address the R-01 check must reject'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20\n|fixture: fake board address appended to a report the R-01 check must reject'
   'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host address the metrics page must not carry'
   'scripts/redact-board-log.test.sh|5.6.7.8.|fixture: fake IPv4 the board-log redactor must replace'
   'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the board-log redactor must replace'
@@ -124,6 +126,12 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
+  'scripts/check-no-board-secrets.sh|let token = size_of::<T>()|comment quoting a non-secret Rust binding example, not a credential'
+  'scripts/check-no-board-secrets.sh|dc->tokens[i].token = token;|comment quoting a non-secret C assignment example, not a credential'
+  'scripts/check-no-board-secrets.sh|let mut token = 0xDEAD_BEEF|comment quoting a non-secret poison value example, not a credential'
+  'scripts/check-no-board-secrets-README.md|let token = size_of::<T>()|README example of a non-secret Rust binding'
+  'scripts/check-no-board-secrets-README.md|dc->tokens[i].token = token;|README example of a non-secret C assignment'
+  'scripts/check-no-board-secrets-README.md|let mut token = 0xDEAD_BEEF|README example of a non-secret token value'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
