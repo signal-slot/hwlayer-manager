@@ -221,6 +221,7 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/m3-03-test-plan.md`](docs/m3-03-test-plan.md): M3-03 test plan, safety flip and producer failure.
 - [`docs/m3-05-firmware-link-plan.md`](docs/m3-05-firmware-link-plan.md): M3-05 plan, the engine linked into a real firmware build.
 - [`docs/m3-06-third-target-options.md`](docs/m3-06-third-target-options.md): M3-06 optional third target, decision inputs.
+- [`docs/m3-am62p-report.md`](docs/m3-am62p-report.md): M3 AM62P report, first board run of the R5F board test (2026-11-30).
 - [`docs/m3-am62p-report-template.md`](docs/m3-am62p-report-template.md): M3 AM62P report template.
 - [`docs/m3-am62p-risks.md`](docs/m3-am62p-risks.md): M3 AM62P board session risk and fallback register.
 - [`docs/am62p-dss-irq-source.md`](docs/am62p-dss-irq-source.md): where SYNC_LOST and underflow are reported (source study).

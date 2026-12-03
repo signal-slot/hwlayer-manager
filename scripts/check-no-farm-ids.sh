@@ -35,6 +35,7 @@ ALLOW=(
   '@(example\.(com|org|net|invalid)|users\.noreply\.github\.com)|documentation, .invalid or noreply addresses'
   'noreply@anthropic\.com|commit trailer address (Co-Authored-By), not a farm host'
   'modprobe@drm\.service|systemd unit instance name in a quoted boot log, not a mail or ssh target'
+  'getty@tty[0-9]+\.service|systemd unit instance name (console getty) in a board session record, not a mail or ssh target'
   '@lists\.freedesktop\.org|public upstream mailing-list address in kernel patch-series URLs'
   'agl-dev-community@lists\.automotivelinux\.org|public AGL upstream mailing-list address'
   'git@(github|gitlab)\.com|public git remote user, not a farm host'
@@ -50,6 +51,8 @@ ALLOW=(
   '[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*[0-9][0-9_]*[ui](8|16|32|64|128|size)([^A-Za-z0-9_]|$)|Rust integer literal with a type suffix (next_token = 100u64), not a credential'
   'let[[:space:]]+(mut[[:space:]]+)?[A-Za-z0-9_]*token[[:space:]]*=[[:space:]]*(\|[^|]*\||[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*(\(\))?)*\.[A-Za-z_][A-Za-z0-9_]*\()|Rust let binding of a closure or a method-call expression, not a credential'
   '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
+  'token[[:space:]]*:[[:space:]]*Option<|Rust field typed as an Option (token: Option<OwnedFd>), not a credential'
+  '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*Some\(|Rust assignment of an Option value to a field-access token name (slot.token = Some(duplicate);), not a credential'
   '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
 )
@@ -115,6 +118,10 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
+  'scripts/check-no-board-secrets.sh|"let token = size_of::<T>();", "dc->tokens[i].token = token;" and|comment listing code shapes the credential pattern must not match'
+  'scripts/check-no-board-secrets.sh|"let mut token = 0xDEAD_BEEF;" have spaces|comment listing code shapes the credential pattern must not match'
+  'scripts/check-no-board-secrets-README.md|Code such as `let token = size_of::<T>();`,|README example of code the credential pattern does not match'
+  'scripts/check-no-board-secrets-README.md|`dc->tokens[i].token = token;` or `let mut token = 0xDEAD_BEEF;`|README example of code the credential pattern does not match'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
