@@ -141,6 +141,76 @@ Caused by:
   the `path` specification will be removed from the dependency declaration.
 ```
 
+### Re-run on the tip (observed 2026-12-03 (host))
+
+Commit `42850eee`, `cargo 1.100.1 (3acc79c0c 2026-11-05)`, Linux host, with
+`--allow-dirty` (the tree was clean). The path dependency now carries
+`version = "0.1.0"`.
+
+`cargo package -p composition-ffi-staticlib --list --allow-dirty` exited 0 and
+listed 38 files (the 2026-11-29 list had 11), complete output:
+
+```
+.cargo_vcs_info.json
+Cargo.lock
+Cargo.toml
+Cargo.toml.orig
+src/lib.rs
+tests/advise.rs
+tests/c/advise.c
+tests/c/event_order.c
+tests/c/fence.c
+tests/c/fence_edges.c
+tests/c/fence_events.c
+tests/c/not_ready.c
+tests/c/smoke.c
+tests/c/sow3_lifecycle.c
+tests/c/sow3_state_queries.c
+tests/c/sow_c_abi.c
+tests/c_api.rs
+tests/event_order.rs
+tests/fence.rs
+tests/fence_edges.rs
+tests/fence_events.rs
+tests/not_ready.rs
+tests/sow3_c_lifecycle.rs
+tests/sow3_c_state_queries.rs
+tests/sow6_c_backend_check.rs
+tests/sow6_c_constraints.rs
+tests/sow6_c_noweaken.rs
+tests/sow6_c_plan.rs
+tests/sow6_c_reject.rs
+tests/sow6_c_unmet.rs
+tests/sow7_c_buffer_reuse.rs
+tests/sow7_c_buffer_validation.rs
+tests/sow7_c_dropped.rs
+tests/sow7_c_events.rs
+tests/sow7_c_failures.rs
+tests/sow7_c_mcu_fixed.rs
+tests/sow7_c_readiness.rs
+tests/sow_c_abi.rs
+```
+
+`cargo package -p composition-ffi-staticlib --no-verify --allow-dirty` exited
+101 (path trimmed):
+
+```
+   Packaging composition-ffi-staticlib v0.1.0 (<workspace>/crates/composition-ffi-staticlib)
+    Updating crates.io index
+error: failed to prepare local package for uploading
+
+Caused by:
+  no matching package named `composition-ffi` found
+  location searched: crates.io index
+  required by package `composition-ffi-staticlib v0.1.0 (<workspace>/crates/composition-ffi-staticlib)`
+```
+
+The earlier "does not specify a version" manifest error is gone. The remaining
+error is the expected one: `composition-ffi` is not published (observed
+2026-12-03 (host)). No `.crate` file was produced; the `target/package`
+directory was removed afterwards. No `Cargo.toml` was changed. Not measured:
+packaging after `composition-core` and `composition-ffi` are published.
+
 ## Findings
 
 1. ~~**Path dependencies lack a version** (observed 2026-11-29 (host)).
@@ -160,7 +230,8 @@ Caused by:
    now stops with `no matching package named composition-core found` in the
    crates.io index: the dependency is not published, which is expected while
    `publish = false` (observed 2026-11-30 (host)). The staticlib crate was
-   not re-run (not measured).
+   not re-run then; it was re-run on 2026-12-03 (observed (host)), see the
+   re-run section above.
 2. **No `readme` field and no per-crate README** (read from source, 2026-11-29).
 3. **No `license-file` field, no per-crate `LICENSE`** (read from source,
    2026-11-29). `license = "Apache-2.0"` is present, but the licence text is not
