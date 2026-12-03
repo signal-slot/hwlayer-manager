@@ -129,7 +129,7 @@ Caveats that apply to the rows:
 1. The kernel read is not necessarily the kernel on the board. `DSS` and `DT` read the Toradex tree; which kernel the board runs was not available (that it is the recipe state named below is inferred).
 2. The studies read different trees. `DSS` and `DT` read Toradex `toradex_ti-linux-6.6.y` at `9764efd3fe8e` (2026-11-28). `RPROC` read TI `ti-linux-6.6.y` at `a7758da1` and **not** the Toradex tree. `SHARE` read TI `ti-linux-6.12.y` (branch name only, no commit SHA was shown) and the SDK 9.1 binding, not the Toradex tree. `GO` read mainline Linux `v6.12` `tidss` and TI pages. A row names its study, so it says which tree it rests on.
 3. The AM62P TRM was not reached by `GO`; its register statements rest on the TI AM67 TRM (a sibling device, via search snippets), on Linux and on the AM62P errata. Rows from `GO` say so.
-4. [am62p-imx95-matrix.md](am62p-imx95-matrix.md) was written before these studies and still says the Linux DRM driver is "not recorded" and quotes this file's former placeholder paragraph. Its AM62P Linux-side cells are stale. It is not edited here.
+4. [am62p-imx95-matrix.md](am62p-imx95-matrix.md) was written before these studies and still says the Linux DRM driver is "not recorded" and quotes this file's former placeholder paragraph. Its display-controller row still carries that stale text; its commit/latch and VSYNC rows were filled from these studies on 2026-11-29. It is not edited here.
 
 ### TI AM62P, Linux (Toradex BSP kernel), read from source
 
@@ -144,7 +144,7 @@ Tree: `git://git.toradex.com/linux-toradex.git`, branch `toradex_ti-linux-6.6.y`
 | Plane count on the board | The count, types and `possible_crtcs` the running kernel exposes | `DSS` ("to confirm"), `PLAN` | not measured; expected 2 per active instance (inferred) |
 | CRTCs | One per video port with a panel or bridge on its OF graph port, so 0 to 2 per instance depending on the device tree | `DSS` | read from source |
 | Plane to CRTC | Every plane has `possible_crtcs` for all CRTCs, primaries included | `DSS` | read from source |
-| Formats | One list on every plane, 28: ARGB/ABGR/RGBA/BGRA/XRGB/XBGR/RGBX/BGRX 8888 variants, 4444 and 1555 variants, 2101010 variants, RGB565, BGR565, RGB888, BGR888, YUYV, UYVY, NV12. Not reduced for the lite plane. Whether the VIDL hardware renders YUV is not stated | `DSS` | read from source; lite-plane YUV inferred |
+| Formats | One list on every plane, 28 per the study (the list it names has 29 entries): ARGB/ABGR/RGBA/BGRA/XRGB/XBGR/RGBX/BGRX 8888 variants, 4444 and 1555 variants, 2101010 variants, RGB565, BGR565, RGB888, BGR888, YUYV, UYVY, NV12. Not reduced for the lite plane. Whether the VIDL hardware renders YUV is not stated | `DSS` | read from source; lite-plane YUV inferred |
 | Modifiers | None advertised (modifiers argument NULL), so linear only | `DSS` | read from source; `IN_FORMATS` content inferred |
 | Scaling, which plane | Only the full `vid` plane scales. A lite plane with source size different from destination size gets `-EINVAL` | `DSS` | read from source |
 | Scaling limits (`vid`) | Up 16x per axis; down 4x (5-tap) or 2x (3-tap) with horizontal decimation up to `xinc_max` 32, so refused beyond 128x (5-tap). 5-tap input width up to 1280 (RGB) or 2560 (YUV), 3-tap up to 2560 or 4096. YUV input counts as scaled. The AM625 table has the same numbers; mainline has no AM62P table | `DSS` | read from source |
@@ -213,7 +213,7 @@ Toradex tree `toradex_ti-linux-6.6.y` `9764efd3fe8e` and overlays repository `de
 | Item | Finding | Source doc | Tag |
 | --- | --- | --- | --- |
 | Base display wiring | The Verdin dtsi files enable and wire neither `dss0` nor `dss1`; only DSI-named pins and GPIOs appear | `DT`, `DSS` | read from source (absence by grep) |
-| LVDS panels | Toradex overlays route `dss0` VP1 through OLDI0 and OLDI1 (single-channel 10.1 inch 1280x800 at 68.9 / 71.1 / 73.4 MHz; dual-channel 1080p at 138.5 MHz). The `-lvds-v2` variants were not read | `DT` | read from source |
+| LVDS panels | Toradex overlays route `dss0` VP1 through OLDI0 and OLDI1 (single-channel 10 inch 1280x800 at 68.9 / 71.1 / 73.4 MHz; dual-channel 1080p at 138.5 MHz). The `-lvds-v2` variants were not read | `DT` | read from source |
 | DSI routes | Every DSI overlay read uses `dss1` VP2 through `dsi0` and a bridge (`lt8912b` to HDMI; `sn65dsi84` or `sn65dsi83` to LVDS panels; 7 inch 1024x600 and 10 inch 1280x800). The `-lvds-v2` variants were not read | `DT` | read from source |
 | DPI | No overlay read uses the DPI output | `DT` | read from source (absence) |
 | Active overlay on Torizon | Not stated in the repository; the image probably runs with no display overlay until one is selected | `DT` | inferred |
@@ -265,7 +265,7 @@ Zephyr `v4.5.0` (`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`), the version this r
 | --- | --- | --- | --- |
 | Backend | `backends/twoplane` (`ce_twoplane.h`, `ce_twoplane.c`), taken from the MCU firmware of the AM62P demo with the Zephyr calls replaced by a port table. `latched_count` is meant to follow the GO bit. The board test's application is `tests/board/am62p_r5f/` | `TP` | read from source (this repository's code and doc); no board run |
 | Host tests | Latch, release and timing cases run on the host against a fake driver (shadow registers, commit and latched counts; the test triggers the frame start). These are host references, not AM62P results | `TP` | read from source (host test code); not measured on a board |
-| Compile for Arm | Compiled by hand once, 2026-11-26, with clang 23 for `armv7r-none-eabihf` (Cortex-R5) and `thumbv7em-none-eabihf` (Cortex-M7), without warnings; objects not linked or run | `TP` | read from source (the doc's statement); not a board result |
+| Compile for Arm | Compiled by hand once, 2026-11-26, with clang 23 for `armv7r-none-eabihf` (Cortex-R5) and `thumbv7em-none-eabihf` (Cortex-M7), without warnings. CI now also compiles the backend for both cores and links each into a freestanding image with the engine's static library (job `arm-backend`); nothing is run, on a device or in an emulator | `TP` | read from source (the doc's statement); not a board result |
 | Two-plane composition on the glass | Application plane beneath the safety plane, as the engine composes it | `PLAN`, `TP` | not measured |
 | Releases, refused scenes | Buffer releases per scene and the scenes the engine refuses | `PLAN` | not measured |
 | Photographs of the eight scenes and their camera checks | Whether the panel shows what each scene expects | `PLAN` | not measured |
@@ -749,7 +749,7 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 - `drm-lease-manager/lease-manager.c`, `drm-lease-manager/main.c`, `libdlmclient/dlmclient.h`, `README.md`, `doc/configuration-guide.md` on that branch
 - https://github.com/torvalds/linux/tree/f4585067150b85e33f60876149a6e742928da75e/drivers/gpu/drm/mxsfb (`lcdif_drv.c`, `lcdif_kms.c`, `lcdif_regs.h`) and `arch/arm64/boot/dts/freescale/imx8mp.dtsi` at that commit
 - https://github.com/nxp-imx/linux-imx/blob/5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc/drivers/gpu/drm/imx/lcdifv3/lcdifv3-plane.c (tag `lf-6.6.52-2.2.2`; the only vendor file read)
-- https://git.toradex.com/linux-toradex.git, branch `toradex_ti-linux-6.6.y`, commit `9764efd3fe8e5f3fa04045919296c102acd7517e` (`drivers/gpu/drm/tidss/`, `arch/arm64/boot/dts/ti/`), read for the AM62P rows; mainline Linux tag `v6.12`, commit `adc218676eef25575469234709c2d87185ca223a`, and TI `ti-linux-6.6.y` at `a7758da17c2807e5285d6546b6797aae1d34a7d6`, as the AM62P studies pin them
+- https://git.toradex.com/linux-toradex.git, branch `toradex_ti-linux-6.6.y`, commit `9764efd3fe8e5f3fa04045919296c102acd7517e` (`drivers/gpu/drm/tidss/`, `arch/arm64/boot/dts/ti/`), read for the AM62P rows; mainline Linux tag `v6.12`, commit `adc218676eef25575469234709c2d87185ca223a`, and TI `ti-linux-6.6.y` at `a7758da17c2807e5285d6546b6797aae1d34a7d6`, and TI `ti-linux-6.12.y` (branch name only, no commit SHA shown) with the SDK 9.1 binding, as the AM62P studies pin them
 - https://git.toradex.com/device-tree-overlays.git, branch `toradex_ti-linux-6.6.y`, commit `c93543ff886bd467219464c3cefabe8ed97d9464`; https://git.toradex.com/meta-toradex-ti.git, branch `scarthgap-7.x.y`, commit `fe6bdf3e93d72426650326978852e3c2c7a08762`; Zephyr `v4.5.0`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`
 
 ### Repository records
