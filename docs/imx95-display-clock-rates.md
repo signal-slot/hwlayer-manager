@@ -16,8 +16,9 @@ SM config read is [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9
 the panel overlay is [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md);
 the feasibility summary is [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md);
 the pin index is [imx95-source-pins.md](imx95-source-pins.md). Not merged when this
-was written, so not used: `docs/imx95-display-scmi-ids.md` and
-`docs/imx95-m7-panel-timing.md`.
+was written, so not used: `docs/imx95-m7-panel-timing.md`. The SCMI IDs in this
+note are checked against the Toradex fork headers in
+[imx95-display-scmi-ids.md](imx95-display-scmi-ids.md#31-the-same-ids-in-the-toradex-sm-fork-read-from-source-2026-11-30) (§3.1).
 
 ## 1. Sources and pins
 
@@ -27,7 +28,7 @@ was written, so not used: `docs/imx95-display-scmi-ids.md` and
 | K2 | Toradex linux-toradex, <https://git.toradex.com/linux-toradex.git> | commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` (BSP 7.8.0 kernel, 6.6.157) | **not re-read here**; DT values cited secondhand from [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md) and [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) |
 | T1 | Toradex device-tree-overlays, <https://git.toradex.com/device-tree-overlays.git> | commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69`, files `overlays/verdin-imx95_panel-cap-touch-10inch-lvds_overlay.dts` and `..._lvds-v2_overlay.dts` | secondhand from [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §1-§4 (read there 2026-11-28); not re-read |
 | S1 | NXP imx-sm, <https://github.com/nxp-imx/imx-sm/tree/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec> | tag `rel_imx_sm_2025q3` = tag `lf-6.6.52-2.2.2` = commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` | secondhand from [imx95-display-clocks.md](imx95-display-clocks.md) §2, §4 (`dev_sm_clock.h`, `fsl_clock.c` root-mux table, `rpc_scmi_clock.c`, `fsl_fract_pll.c`, `fsl_ccm.c`) |
-| S2 | Toradex imx-sm fork, <https://git.toradex.com/imx-sm-toradex.git> | commit `9e5555333eb27c75dc670945443a13dfc2760f16`, file `configs/verdin-imx95.cfg` (1025 lines) | secondhand from [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9 (read there 2026-11-29); not re-read, the fork clone was not readable on this node |
+| S2 | Toradex imx-sm fork, <https://git.toradex.com/imx-sm-toradex.git> | commit `9e5555333eb27c75dc670945443a13dfc2760f16`, file `configs/verdin-imx95.cfg` (1025 lines) | secondhand from [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9 (read there 2026-11-29); not re-read for the `.cfg` here. The fork's header files `dev_sm_clock.h`, `dev_sm_power.h` and `dev_sm_perf.h` at this same commit were read in [imx95-display-scmi-ids.md](imx95-display-scmi-ids.md#31-the-same-ids-in-the-toradex-sm-fork-read-from-source-2026-11-30) §3.1 (read from source, 2026-11-30): every display clock, power-domain and performance-domain ID used in this note is the same value and name as in NXP imx-sm `af1e3702`, so there are no fork-specific display IDs |
 | S3 | NXP `mx95evk.cfg`, same tree as S1, <https://github.com/nxp-imx/imx-sm/blob/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/configs/mx95evk.cfg> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` | secondhand, same docs |
 | Z1 | Upstream Zephyr, <https://github.com/zephyrproject-rtos/zephyr/tree/v4.5.0> | tag `v4.5.0` = commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`; this is `ZEPHYR_TAG` in `scripts/prepare-zephyr.sh` | `drivers/display/display_socionext_dpu.c`, `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `soc/nxp/imx/imx9/imx95/m7/soc.c`, `drivers/clock_control/clock_control_arm_scmi.c`, fetched 2026-11-29 at `v4.5.0` from raw.githubusercontent.com. The fetcher returned unnumbered text, so Z1 line numbers are hand-counted and ±2 except where this note says otherwise |
 
