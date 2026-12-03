@@ -47,6 +47,15 @@ IPs, documentation and noreply mail addresses, the commit-trailer address, a
 systemd unit instance name, the public upstream mailing-list address, the
 public git remote login, Rust parameters typed as references, and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
+Also allowed (narrow entries, same blanking rule): a systemd template unit
+instance, `name@instance` followed by `.service`, `.socket`, `.target` or
+`.timer` (`getty@tty1.service`), ending at a non-name character so a host
+label such as `.service.` inside a longer name is not allowed; a Rust field typed `token: Option<...>`; a
+Rust assignment of `Some(...)` to a token field. A real login at a board or
+an ssh target, and a token assigned a plain literal, stay flagged (see the
+test cases). Fixture rows cover the code examples
+quoted in the `check-no-board-secrets` README and script comments, and the
+follow-ups fixture in `check-sow-risks.test.sh`.
 Allowed text is blanked out of the line and the category is tested again on
 the rest, so an allowed string never hides another identifier on the same
 line.

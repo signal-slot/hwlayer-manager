@@ -92,6 +92,23 @@ frun tty-placeholder-angle 0 a.txt "console /dev/ttyUSB<n> or /dev/ttyACM<n>"
 frun tty-placeholder-var 0 a.txt 'console /dev/ttyACM$N and /dev/ttyUSB${N}'
 frun tty-placeholder-not-hiding 1 a.txt "/dev/ttyUSB<n> and $tty" "== serial/UART path =="
 frun tty-real-usb3 1 a.txt "console /dev/tty""USB3" "== serial/UART path =="
+# systemd template units and Rust Option/Some token fields are not identifiers
+frun unit-template-getty 0 a.txt 'getty@tty1.service is active; systemctl is-active serial-getty@ttyS0.service'
+frun unit-template-timer 0 a.txt 'systemctl status foo@a.b:c.timer bar@x.socket baz@y.target'
+frun unit-template-not-hiding 1 a.txt "getty@tty1.service and $uh" "== user@host ssh target =="
+frun unit-template-not-ssh-hiding 1 a.txt "getty@tty1.service $sshuh" "== user@host ssh target =="
+frun unit-template-sentence-end 0 a.txt 'restart getty@tty1.service. Then continue'
+frun real-ssh-host-service-label 1 a.txt "ssh root@""board7.service.consul" "== user@host ssh target =="
+frun real-ssh-host-targets-label 1 a.txt "ssh admin@""node3.targets.lan" "== user@host ssh target =="
+frun real-root-at-board 1 a.txt "root@""board7.corp" "== user@host ssh target =="
+frun real-ssh-user-host 1 a.txt "ssh user@""host7" "== user@host ssh target =="
+frun real-user-at-ip 1 a.txt "login user@""10.0.""0.1" "== IPv4 address =="
+frun rust-option-field 0 a.rs '    to''ken: Option<OwnedFd>,'
+frun rust-some-assign 0 a.rs '        slot.to''ken = Some(duplicate);'
+frun rust-option-not-hiding 1 a.rs "    to""ken: Option<OwnedFd>, $tk" "== credential =="
+frun rust-some-not-hiding 1 a.rs "slot.to""ken = Some(duplicate); $pw" "== credential =="
+frun token-eq-value-flagged 1 a.txt 'to''ken = abc123' "== credential =="
+frun token-colon-plain-flagged 1 a.txt 'to''ken: abc123' "== credential =="
 frun tty-real-usb3-after-placeholder 1 a.txt "/dev/ttyUSB<n> then /dev/tty""USB3" "== serial/UART path =="
 frun tty-bare-name 1 a.txt "console /dev/tty""USB"
 frun usage-name-hz 0 a.txt 'usage: --mode NAME@HZ'

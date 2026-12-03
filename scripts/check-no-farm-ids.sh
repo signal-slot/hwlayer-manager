@@ -79,6 +79,9 @@ ALLOW=(
   '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
   '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
+  '[A-Za-z0-9_-]+@[A-Za-z0-9_.:-]*\.(service|socket|target|timer)\.?([^A-Za-z0-9_.-]|$)|systemd template unit instance (getty@tty1.service), not a login at a host'
+  'token[[:space:]]*:[[:space:]]*Option<|Rust field or parameter typed Option<...> (token: Option<OwnedFd>), not a credential'
+  '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*Some\(|Rust assignment of Some(...) to a token field (slot.token = Some(fd)), not a credential'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -99,6 +102,7 @@ FIXTURES=(
   'scripts/check-no-farm-ids.test.sh|let token = abc123;|fixture: token assignment this check must reject'
   'scripts/check-m2-acceptance.test.sh|board at 10.20.30.40|fixture: fake board address the c7 check must reject'
   'scripts/check-m2-acceptance.test.sh|/dev/ttyUSB0|fixture: serial path the c7 check must reject'
+  'scripts/check-no-board-secrets.test.sh|10.1.2.3Hz|fixture: fake IPv4 with a Hz suffix the secrets check must reject'
   'scripts/check-no-board-secrets.test.sh|linux-kernel@vger.kernel.org|fixture: public kernel mailing-list address'
   'scripts/board-run-bundle.test.sh|10.9.8.7|fixture: fake board address the bundle scrubber must remove'
   'scripts/board-run-bundle.test.sh|aa:bb:cc:dd:ee:ff|fixture: fake MAC the bundle scrubber must remove'
@@ -142,6 +146,11 @@ FIXTURES=(
   'crates/composition-ffi/tests/readiness.rs|share one token: one signal|English prose in a doc comment, not a credential'
   'crates/composition-ffi/tests/readiness.rs|/// A failed token: the buffer|English prose in a doc comment, not a credential'
   'scripts/check-no-board-secrets.sh|Blanked before the check: "token = NAME("|comment describing the allow pattern, not a credential'
+  'scripts/check-no-board-secrets-README.md|let token = size_of::<T>();|README example of code the secrets check does not flag'
+  'scripts/check-no-board-secrets-README.md|let mut token = 0xDEAD_BEEF;|README example of code the secrets check does not flag'
+  'scripts/check-no-board-secrets.sh|let token = size_of::<T>();|comment documenting a non-matching code example'
+  'scripts/check-no-board-secrets.sh|let mut token = 0xDEAD_BEEF;|comment documenting a non-matching code example'
+  'scripts/check-sow-risks.test.sh|board at 192.168.1.20\n|fixture: fake board address the R-01 check must reject (follow-ups section)'
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
