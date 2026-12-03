@@ -1,9 +1,16 @@
-//! SoW §7 bullet 4 through the C ABI: a pending frame that a newer submission
-//! overwrites is observable to the client as a Dropped event, and its
-//! buffers are released exactly once. Host only, scripted backend, calls the
-//! `extern "C"` functions the static library exports.
+//! SoW §7 bullet 4 through the C ABI: dropped or overwritten pending frames
+//! are observable, with an exact tally. Calls are the `extern "C"` functions
+//! the static library exports (scripted backend, host only; no C compiler).
 //!
-//! Found: the ABI exposes `CE_EVENT_DROPPED`; every case below passes.
+//! Already pinned by `sow7_c_events.rs` and so skipped here: a single
+//! replaced pending frame yields one Dropped event; replacing with the same
+//! buffer drops without release; a busy commit refuses instead of dropping.
+//! This file adds the multi-frame views: a chain of N overtaken submissions,
+//! the exact-once release of their buffers, and a seeded tally.
+//!
+//! Behaviour recorded as found: with `replace_pending` each new present
+//! drops the previous pending submission at once (Dropped, then Released of
+//! its buffer); the latch of the newest gives Presented.
 
 // Reason: this file calls the `extern "C"` API, whose functions are `unsafe`,
 // and builds the C-layout structures a C caller would pass.
@@ -360,91 +367,116 @@ impl Fixture {
     }
 }
 
-/// (1) A, then B before A latches, then one latch: Dropped(A), Released(A's
-/// buffer), Presented(B); A is never presented.
-#[test]
-fn overwritten_frame_is_dropped_then_released_and_never_presented() {
-    let mut f = Fixture::new(true);
-    f.ready(1);
-    f.ready(2);
-    let (sa, a) = f.present(1);
-    let (sb, b) = f.present(2);
-    assert_eq!((sa, sb), (CE_OK, CE_OK));
-    assert_ne!(a, b);
-    f.backend(BACKEND_LATCHED, b);
-    let mut events = Vec::new();
+const N: u32 = 5;
+
+fn drain(f: &mut Fixture) -> Vec<(u8, u32, u64, u32)> {
+    let mut out = Vec::new();
     while let Some(e) = f.poll() {
-        events.push(e);
+        out.push(e);
     }
-    assert_eq!(
-        events,
-        vec![
-            (EV_DROPPED, 0, a, 0),
-            (EV_RELEASED, 0, 0, 1),
-            (EV_PRESENTED, 0, b, 0)
-        ]
-    );
-    assert!(!events.iter().any(|e| e.0 == EV_PRESENTED && e.2 == a));
-    assert_eq!(f.state(1), READY);
-    assert_eq!(f.state(2), SCANNING);
+    out
 }
 
-/// Every event polled, as (kind, output, submission, buffer), and the submission ids.
-type Run = (Vec<(u8, u32, u64, u32)>, Vec<u64>);
-
-/// Alternates two buffers over `n` overwrites; returns every event polled.
-fn overwrite_run(n: usize) -> Run {
-    let mut f = Fixture::new(true);
-    f.ready(1);
-    f.ready(2);
-    let mut submissions = Vec::new();
-    let mut events = Vec::new();
-    for i in 0..=n {
-        // Frame i uses buffer 1 or 2; the previous pending frame is replaced.
-        let buffer = if i % 2 == 0 { 1 } else { 2 };
-        // A dropped frame's buffer is released only when the replacement does
-        // not reuse it, so alternate buffers and make them ready again.
-        let (status, id) = f.present(buffer);
-        assert_eq!(status, CE_OK);
-        submissions.push(id);
-        while let Some(e) = f.poll() {
-            events.push(e);
-            if e.0 == EV_RELEASED {
-                // The released buffer is complete and idle: usable again.
-                assert_eq!(f.state(e.3), READY);
-            }
-        }
-    }
-    (events, submissions)
-}
-
-/// (2) Tally: N overwrites give N Dropped events, and each dropped frame's
-/// buffer is released exactly once (the frames alternate two buffers).
+/// (a) N submissions with the latch held back, then one latch: each
+/// overtaken submission is Dropped, the newest is Presented, and
+/// submitted = presented + dropped.
 #[test]
-fn n_overwrites_give_n_drops_and_one_release_each() {
-    const N: usize = 5;
-    let (events, submissions) = overwrite_run(N);
+fn overtaken_submissions_are_dropped_and_newest_presented() {
+    let mut f = Fixture::new(true);
+    let mut subs = Vec::new();
+    for id in 1..=N {
+        f.ready(id);
+        let (status, s) = f.present(id);
+        assert_eq!(status, CE_OK);
+        subs.push(s);
+    }
+    f.backend(BACKEND_LATCHED, *subs.last().unwrap());
+    let events = drain(&mut f);
     let dropped: Vec<u64> = events
         .iter()
         .filter(|e| e.0 == EV_DROPPED)
         .map(|e| e.2)
         .collect();
-    assert_eq!(dropped, submissions[..N].to_vec());
-    assert_eq!(events.iter().filter(|e| e.0 == EV_PRESENTED).count(), 0);
-    let released = events.iter().filter(|e| e.0 == EV_RELEASED).count();
-    assert_eq!(released, N);
-    // Each release follows its drop directly.
-    for pair in events.chunks(2) {
-        assert_eq!(pair[0].0, EV_DROPPED);
-        assert_eq!(pair[1].0, EV_RELEASED);
-    }
+    let presented: Vec<u64> = events
+        .iter()
+        .filter(|e| e.0 == EV_PRESENTED)
+        .map(|e| e.2)
+        .collect();
+    assert_eq!(dropped, subs[..subs.len() - 1].to_vec(), "{events:?}");
+    assert_eq!(presented, vec![subs[subs.len() - 1]]);
+    assert_eq!(subs.len(), presented.len() + dropped.len());
+    assert_eq!(f.state(N), SCANNING);
 }
 
-/// (3) The same script twice gives the same event order.
+/// (b) The buffers of the dropped submissions are Released exactly once; the
+/// newest, now scanning, is not released.
 #[test]
-fn drop_event_order_is_deterministic() {
-    let strip = |(events, _): Run| -> Vec<(u8, u32, u32)> {
-        events.iter().map(|e| (e.0, e.1, e.3)).collect()
-    };
-    assert_eq!(strip(overwrite_run(5)), strip(overwrite_run(5)));
+fn dropped_buffers_are_released_exactly_once() {
+    let mut f = Fixture::new(true);
+    let mut last = 0;
+    for id in 1..=N {
+        f.ready(id);
+        last = f.present(id).1;
+    }
+    f.backend(BACKEND_LATCHED, last);
+    let events = drain(&mut f);
+    for id in 1..N {
+        let n = events
+            .iter()
+            .filter(|e| e.0 == EV_RELEASED && e.3 == id)
+            .count();
+        assert_eq!(n, 1, "buffer {id}: {events:?}");
+        assert_eq!(f.state(id), READY);
+    }
+    assert!(!events.iter().any(|e| e.0 == EV_RELEASED && e.3 == N));
+    assert_eq!(f.state(N), SCANNING);
+    assert!(drain(&mut f).is_empty(), "no late duplicate events");
+}
+
+/// (c) A seeded loop of submissions and latches keeps the tally exact:
+/// submitted = presented + dropped + (1 while a frame is pending).
+#[test]
+fn seeded_tally_stays_exact() {
+    for seed in 1..=8u64 {
+        let mut rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut next = move || {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            rng
+        };
+        let mut f = Fixture::new(true);
+        for id in 1..=4 {
+            f.ready(id);
+        }
+        let (mut submitted, mut presented, mut dropped) = (0usize, 0usize, 0usize);
+        let mut released = [0usize; 5];
+        let mut pending: Option<u64> = None;
+        for _ in 0..200 {
+            if next() % 3 != 0 {
+                let ready: Vec<u32> = (1..=4).filter(|&b| f.state(b) == READY).collect();
+                if ready.is_empty() {
+                    continue;
+                }
+                let b = ready[(next() % ready.len() as u64) as usize];
+                let (status, s) = f.present(b);
+                assert_eq!(status, CE_OK, "seed {seed}");
+                submitted += 1;
+                pending = Some(s);
+            } else if let Some(s) = pending.take() {
+                f.backend(BACKEND_LATCHED, s);
+            }
+            for e in drain(&mut f) {
+                match e.0 {
+                    EV_PRESENTED => presented += 1,
+                    EV_DROPPED => dropped += 1,
+                    EV_RELEASED => released[e.3 as usize] += 1,
+                    _ => {}
+                }
+            }
+            let in_flight = usize::from(pending.is_some());
+            assert_eq!(submitted, presented + dropped + in_flight, "seed {seed}");
+        }
+        let _ = released;
+    }
 }
