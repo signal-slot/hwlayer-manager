@@ -93,15 +93,12 @@
 #   - mac: all six groups must use the same separator, so a time range such as
 #     "19:44:22-19:45:12" is not a MAC address.
 #   - tty: /dev/ttyRPMSG* is the Linux rpmsg_tty driver node, not a UART.
-#   - secret: Rust code of the readiness type ReadyToken is not a credential.
-#     Blanked before the check: "token = NAME(" (a constructor or call
-#     result, e.g. "const U: ReadyToken = ReadyToken(8);"), "token = 0;" or
-#     "token = 0," (C or Rust code: spaces round "=", a plain integer, then
-#     ; or ,), "had_token = self.", "let token = if ",
-#     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
-#     Any other credential on the same line is still reported.
-#   - FIXTURES below: sample values that another script's self-test writes on
-#     purpose, allowed per file and per text only.
+#   - secret: only literal values match (the three shapes listed next to
+#     secret_re below), so Rust or C code that names a token variable, field
+#     or type is not reported; nothing is blanked first.
+#   - FIXTURES below: sample values another script's self-test writes on
+#     purpose and documented format strings that look like a pattern, allowed
+#     per file and per text only.
 
 # --c7 BASE_REF [PATH...]: opt-in, reproduces the plan's acceptance grep c7
 #   git diff BASE_REF -- PATHS | grep -Ei '<c7 pattern>'
@@ -285,7 +282,9 @@ commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device famil
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
 scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
-scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject'
+scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject
+docs/m2scene-metric-gaps.md|WxH@N\.NNNHz|display-mode format string with an N rate placeholder, not an ssh target
+scripts/recompute-board-metrics-README.md|WxH@HZHz|display-mode format string in the metrics tool docs, not an ssh target'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
     printf '%s\n' "$fre" >>"$work/fx-res"
@@ -387,12 +386,14 @@ grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
 #  (1) key=value, no space round "=", bare value (config, shell, URL query);
 #  (2) key = "literal" or 'literal' of 4+ characters, not starting with a
 #      placeholder character ($ < {);
-#  (3) "password"/"passwd" = bare word at the end of the line (YAML, docs).
+#  (3) "password"/"passwd" = bare word at the end of the line (YAML, docs);
+#      only a letter or digit before the word hides it, so the environment
+#      variable DB_PASSWORD still matches ("_" never hides a keyword).
 # "let token = size_of::<T>();", "dc->tokens[i].token = token;" and
 # "let mut token = 0xDEAD_BEEF;" have spaces round "=" and no quote: no match.
 sq=$(printf '\047')
 kw='(password|passwd|token|secret|api_key)'
-secret_re="${kw}=[\"${sq}]?[A-Za-z0-9+/_.-]|${kw} *= *[\"${sq}][^\"${sq} \$<{][^\"${sq}]{3,}[\"${sq}]|(^|[^A-Za-z0-9_])(password|passwd) += +[A-Za-z0-9+/_.-]+ *\$"
+secret_re="${kw}=[\"${sq}]?[A-Za-z0-9+/_.-]|${kw} *= *[\"${sq}][^\"${sq} \$<{][^\"${sq}]{3,}[\"${sq}]|(^|[^A-Za-z0-9])(password|passwd) += +[A-Za-z0-9+/_.-]+ *\$"
 grep -iE "$secret_re" "$stream" |
     report secret
 

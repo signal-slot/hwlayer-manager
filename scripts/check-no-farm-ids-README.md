@@ -30,7 +30,8 @@ Not rejected, so no false alarms: loopback and unspecified addresses, the
 RFC 5737 documentation ranges, board kernel/BSP version numbers that look like
 IPs, documentation and noreply mail addresses, the commit-trailer address, a
 systemd unit instance name, the public upstream mailing-list address, the
-public git remote login, Rust parameters typed as references, and placeholder
+public git remote login, Rust parameters typed as references or as a
+standard library generic such as `Option<...>`, and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
 Allowed text is blanked out of the line and the category is tested again on
 the rest, so an allowed string never hides another identifier on the same
