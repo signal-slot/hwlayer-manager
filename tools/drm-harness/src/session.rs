@@ -1,6 +1,6 @@
 //! One open DRM descriptor driven through the engine, on one output.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::os::fd::AsFd;
 use std::path::PathBuf;
@@ -119,6 +119,9 @@ pub struct Session {
     skew: u64,
     /// Whether the latch-timeout step is still to be made (once per run).
     expire_pending: bool,
+    /// Events drained but not yet handed to a caller: those that followed
+    /// the event a `wait_presented` stopped at. `drain` returns them first.
+    pending: VecDeque<DisplayEvent>,
     /// Driver profile, for a backend reopened on the same descriptor.
     profile: DriverProfile,
     /// Producer processes, with `--producers external`.
@@ -436,6 +439,7 @@ impl Session {
             clock: Instant::now(),
             skew: 0,
             expire_pending: options.provoke == Provoke::LatchTimeout,
+            pending: VecDeque::new(),
             profile: options.profile,
             producers: match &options.producers {
                 ProducerMode::Local => None,
@@ -831,7 +835,7 @@ impl Session {
     /// the buffer again.
     pub fn drain(&mut self) -> Result<Vec<DisplayEvent>, String> {
         self.tick();
-        let mut events = Vec::new();
+        let mut events: Vec<DisplayEvent> = self.pending.drain(..).collect();
         while let Some(event) = self
             .engine
             .poll_event()
@@ -869,18 +873,14 @@ impl Session {
         let deadline = Instant::now() + timeout;
         let mut events = Vec::new();
         loop {
-            for event in self.drain()? {
-                events.push(event);
-                match event {
-                    DisplayEvent::Presented { submission: s, .. } if s == submission => {
-                        return Ok((Instant::now(), events));
-                    }
-                    DisplayEvent::Dropped { submission: s, .. } if s == submission => {
-                        return Err(format!("submission {} was dropped", s.0));
-                    }
-                    DisplayEvent::DeviceLost => return Err("device lost".into()),
-                    _ => {}
-                }
+            let (taken, rest, end) = split_at_end(self.drain()?, submission);
+            events.extend(taken);
+            // Keep what followed the ending event for the next `drain`.
+            self.pending.extend(rest);
+            match end {
+                Some(Ok(())) => return Ok((Instant::now(), events)),
+                Some(Err(e)) => return Err(e),
+                None => {}
             }
             let now = Instant::now();
             if now >= deadline {
@@ -916,6 +916,33 @@ impl Session {
         events.extend(self.drain()?);
         Ok(events)
     }
+}
+
+/// Splits a drained batch at the event that ends a wait for `submission`
+/// (its `Presented`, its `Dropped`, or `DeviceLost`). Returns the events up
+/// to and including it, the events after it, and the outcome if it was met.
+fn split_at_end(
+    batch: Vec<DisplayEvent>,
+    submission: SubmissionId,
+) -> (
+    Vec<DisplayEvent>,
+    Vec<DisplayEvent>,
+    Option<Result<(), String>>,
+) {
+    for (i, event) in batch.iter().enumerate() {
+        let end = match event {
+            DisplayEvent::Presented { submission: s, .. } if *s == submission => Ok(()),
+            DisplayEvent::Dropped { submission: s, .. } if *s == submission => {
+                Err(format!("submission {} was dropped", s.0))
+            }
+            DisplayEvent::DeviceLost => Err("device lost".to_string()),
+            _ => continue,
+        };
+        let mut taken = batch;
+        let rest = taken.split_off(i + 1);
+        return (taken, rest, Some(end));
+    }
+    (batch, Vec::new(), None)
 }
 
 /// Milliseconds since `clock`.
@@ -1066,5 +1093,55 @@ mod tick_tests {
         assert_eq!(layers, [1, 0], "the plan must list layers out of order");
         // Layer 0 is on the upper plane, layer 1 on the lower one.
         assert_eq!(planes_of(&plan), [20, 10]);
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+
+    fn presented(n: u64) -> DisplayEvent {
+        DisplayEvent::Presented {
+            output: OutputId::default(),
+            submission: SubmissionId(n),
+        }
+    }
+
+    fn released(n: u32) -> DisplayEvent {
+        DisplayEvent::Released {
+            buffer: BufferId(n),
+        }
+    }
+
+    #[test]
+    fn events_after_presented_are_kept() {
+        let batch = vec![released(1), presented(7), released(2), presented(8)];
+        let (taken, rest, end) = split_at_end(batch, SubmissionId(7));
+        assert_eq!(end, Some(Ok(())));
+        assert_eq!(taken, vec![released(1), presented(7)]);
+        assert_eq!(rest, vec![released(2), presented(8)]);
+    }
+
+    #[test]
+    fn no_end_takes_everything() {
+        let (taken, rest, end) = split_at_end(vec![presented(6), released(1)], SubmissionId(7));
+        assert_eq!(end, None);
+        assert_eq!(taken.len(), 2);
+        assert!(rest.is_empty());
+    }
+
+    #[test]
+    fn dropped_and_device_lost_keep_the_rest() {
+        let dropped = DisplayEvent::Dropped {
+            output: OutputId::default(),
+            submission: SubmissionId(7),
+        };
+        let (_, rest, end) = split_at_end(vec![dropped, released(2)], SubmissionId(7));
+        assert!(matches!(end, Some(Err(_))));
+        assert_eq!(rest, vec![released(2)]);
+        let (_, rest, end) =
+            split_at_end(vec![DisplayEvent::DeviceLost, released(3)], SubmissionId(7));
+        assert!(matches!(end, Some(Err(_))));
+        assert_eq!(rest, vec![released(3)]);
     }
 }
