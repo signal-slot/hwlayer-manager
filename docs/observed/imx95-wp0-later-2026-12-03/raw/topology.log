@@ -1,0 +1,110 @@
+drm-harness: unknown scenario topology
+
+drm-harness: drive composition-drm on a DRM output with two hardware planes
+
+Usage: drm-harness [OPTIONS] <SCENARIO>
+       drm-harness lessor [LESSOR OPTIONS]
+       drm-harness producer --device <PATH> --layer <N>
+
+Scenarios:
+  combos        layer combinations the planner and TEST_ONLY accept or refuse; nothing is shown
+  two-planes    two separately allocated buffers on two hardware planes, held --seconds
+  zorder-alpha  swap the z-order, then plane alpha, then premultiplied pixel alpha, each held
+  move          move the top plane for --frames frames over an untouched bottom buffer
+  rotate        rotate --buffers buffers per plane for --frames frames; check release order, measure
+  revoke        kernel-lease only: rotate, then the lessor revokes the lease mid-rotation;
+                the engine must report DeviceLost once and release what was shown
+  modeset       commit on the current mode, switch to the first other mode the sink offers,
+                re-plan and commit for --seconds, restore the mode; BLOCKED with one mode
+  recovery      commit for --seconds, lose the display (--loss); the engine must report it and
+                hold no buffer; then a new run must latch, for --seconds
+  video-ui        NV12 video layer on a YCbCr plane under an ARGB UI layer, committed for
+                  --frames frames and held; BLOCKED if no plane takes NV12
+  priority-hold   priority layer on top kept on its plane for --frames frames while the
+                  application layers change; frames that cannot keep it refused
+  producer-crash  SIGKILL the producer of a shown buffer: stale picture, fallback, release,
+                  then a new producer shown again (--frames before and after)
+  all           all of the above but modeset and recovery, in this order (revoke
+                only with --source kernel-lease)
+
+Options:
+  --source <SOURCE>     where the DRM descriptor comes from [default: master]:
+                          master        the device node, as DRM master
+                          kernel-lease  this process opens the device as master and
+                                        leases one output (DRM_IOCTL_MODE_CREATE_LEASE);
+                                        the engine gets the lease descriptor only
+                          dlm           a lease from AGL drm-lease-manager's socket
+                                        (or from `drm-harness lessor`), see --lease
+  --device <PATH>       DRM device node [default: /dev/dri/card0]; the lessor's with
+                        kernel-lease, the producers' with --producers external
+  --connector <NAME>    connector to drive, name or prefix such as LVDS or HDMI-A-1
+                        [default: the first connected one]; with kernel-lease, the
+                        connector to lease
+  --planes <IDS>        kernel-lease: overlay plane ids to lease, comma-separated
+                        [default: every overlay usable on the connector's CRTC]
+  --lease <NAME>        dlm: lease name, the socket <dir>/<NAME>
+  --dlm-dir <DIR>       dlm: socket directory [default: $DLM_RUNTIME_PATH, else
+                        /var/run/drm-lease-manager]
+  --producers <MODE>    who allocates the buffers [default: local]:
+                          local     the harness, dumb buffers on its own descriptor
+                          external  one producer process per layer (this binary,
+                                    `producer`): opens --device without DRM master,
+                                    allocates and draws its own buffers, passes them as
+                                    DMA-BUF descriptors; redraws only after the harness
+                                    has passed on the engine's release
+  --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]
+  --seconds <N>         how long to hold each picture for a camera, and the screen after the
+                        revocation in revoke, the commits after the switch in modeset, and
+                        the commits before the loss and after it in recovery
+                        [default: 5, at most 86400]
+  --frames <N>          frames for move [default: 240], rotate [default: 600]
+                        and revoke, before the revocation [default: 60]
+  --buffers <K>         buffers per plane in rotate and revoke, at least 3 [default: 3]
+  --loss <LOSS>         how recovery loses the display [default: master]:
+                          master   the engine's descriptor drops DRM master; a second
+                                   descriptor takes it and turns the CRTC off (ACTIVE=0)
+                          disable  the CRTC is turned off on the engine's descriptor
+  --trace <FILE>        write the engine's trace to FILE, one `CETRACE` line per entry
+                        (docs/trace-format.md), flushed at exit, also after SIGTERM;
+                        a `trace lines=N failed=M` record ends the output
+  --provoke <TRIGGER>  make a trace event a normal run does not produce (default: none):
+                          latch-timeout  any scenario: the engine's latch timeout is set
+                                         to 100 ms and its clock moves past it once,
+                                         right after the first commit still
+                                         pending (not a modeset commit that latched
+                                         inside commit), so the trace has a
+                                         latch_timeout, then the normal latched; a
+                                         one-commit scenario (two-planes) has none
+                          pending-loss   recovery and revoke only: one more frame is
+                                         committed and the display lost (the master
+                                         revoked, in revoke) before any event is read,
+                                         so the engine can report dropped(device_lost);
+                                         if the flip wins it reports latched, and the
+                                         reason says which happened
+  -h, --help            print this help
+
+Trace check: drm-harness trace-check <FILE>
+  Parses FILE (a trace, or a log holding trace lines) strictly; prints
+  `TRACE <type> <count>` lines (lines hdr check validate commit commit_ok commit_err
+  latched released dropped dropped_replaced dropped_device_lost latch_timeout
+  device_lost caps_changed). Exit 1 on a malformed line or no trace line, 2 if unreadable.
+
+Fence caps: drm-harness fence-caps [--device <PATH>]
+  Prints `plane <id>: IN_FENCE_FD yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for
+  every plane and CRTC. Reads only; needs no DRM master. Exit 1 if the device fails.
+
+Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]
+        [--connector <NAME>] [--planes <IDS>] [--once]
+  A small leaser: opens the device as DRM master and serves <DIR>/<NAME> with
+  drm-lease-manager's client protocol. Each client that asks gets a fresh kernel
+  lease of the connector's output (descriptor passed with SCM_RIGHTS); the lease
+  is revoked when the client releases it or disconnects. --once: exit after the
+  first client. Use it with --source dlm --lease <NAME> --dlm-dir <DIR>.
+
+Producer: started by the harness with --producers external, one per layer, its
+socket on standard input; not meant to be run by hand.
+
+Output: one record per line, `kind key=value ...`; each scenario ends with
+`VERDICT <scenario> PASS|FAIL|BLOCKED <reason>`. The exit status is 0 only if
+every scenario run passed, 1 if one failed, 3 if none failed but one was
+BLOCKED (it could not run here, such as modeset on a sink with one mode).
