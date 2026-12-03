@@ -387,16 +387,13 @@ fn rotated_layer_still_fails_the_scaling_check_without_a_scaler() {
 
 // ---- DriverProfile::Rk3588Vop2: what the profile claims about transforms ----
 //
-// Recorded rotation data (docs/observed/rk3588-props.md and
-// docs/rk3588-vop2-session-2026-11-28.md, observed 2026-11-27/28, kernel
-// 6.18.55-current-rockchip64): the `rotation` property is a bitmask whose
-// current value is 1 (rotate-0) on all eight planes; the supported bits were
-// NOT recorded. docs/observed/rk3588-source.md (read from source, vendor
-// develop-6.1) lists Cluster main windows with ROTATE_90/270 and REFLECT_X/Y
-// and Esmart with REFLECT_Y only, but that is the vendor kernel, not the
-// board's. The profile therefore adds no transform claim (src/profile/rk3588.rs
-// header, "Transforms"). No recorded value contradicts that claim, so no
-// assertion below is `#[ignore]`d; the claim is simply unmeasured.
+// The NanoPC-T6 rotation session (docs/rk3588-vop2-session-rotation-2026-11-28.md,
+// rotation_probe TEST_ONLY, observed 2026-11-28, kernel
+// 6.18.55-current-rockchip64; pinned in rotation_session_rk3588.rs) measured
+// Cluster planes accepting rotate-0/90/270 and reflect-x/y and refusing
+// rotate-180, Esmart planes accepting rotate-0 and reflect-y only. The profile
+// sets exactly that mask per window class (src/profile/rk3588.rs,
+// "Transforms"), replacing whatever the caps carried.
 
 fn rk3588(mut caps: Capabilities) -> Capabilities {
     DriverProfile::Rk3588Vop2.apply(&mut caps);
@@ -419,51 +416,70 @@ fn esmart_ids() -> Vec<u32> {
         .collect()
 }
 
-#[test]
-fn rk3588_profile_adds_the_measured_transforms_to_recorded_planes() {
-    // Observed 2026-11-28 (docs/rk3588-vop2-session-rotation-2026-11-28.md):
-    // Cluster rotate-90/270 + both reflects, Esmart reflect-y.
-    let caps = rk3588(full_caps());
-    assert!(!caps.planes.is_empty());
-    let cluster = Transform::Rotate90.mask()
-        | Transform::Rotate270.mask()
-        | Transform::FlipH.mask()
-        | Transform::FlipV.mask();
-    for plane in caps.planes.iter() {
-        let want = if cluster_ids().contains(&plane.id.0) {
-            cluster
-        } else {
-            Transform::FlipV.mask()
-        };
-        assert_eq!(plane.transforms, want, "plane {}", plane.id.0);
+const CLUSTER_MEASURED: u8 = Transform::Normal.mask()
+    | Transform::Rotate90.mask()
+    | Transform::Rotate270.mask()
+    | Transform::FlipH.mask()
+    | Transform::FlipV.mask();
+const ESMART_MEASURED: u8 = Transform::Normal.mask() | Transform::FlipV.mask();
+
+fn measured_mask(id: u32) -> u8 {
+    if cluster_ids().contains(&id) {
+        CLUSTER_MEASURED
+    } else {
+        ESMART_MEASURED
     }
 }
 
 #[test]
-fn rk3588_profile_refuses_rotate_180_on_both_classes() {
-    for ids in [cluster_ids(), esmart_ids()] {
+fn rk3588_profile_sets_the_measured_mask_on_recorded_planes() {
+    // Plane 39 was skipped on the board; it gets the Cluster mask by class.
+    let caps = rk3588(full_caps());
+    assert!(!caps.planes.is_empty());
+    for plane in caps.planes.iter() {
+        assert_eq!(
+            plane.transforms,
+            measured_mask(plane.id.0),
+            "plane {}",
+            plane.id.0
+        );
+    }
+}
+
+#[test]
+fn rk3588_profile_plans_only_measured_transforms_per_class() {
+    // Cluster lists AFBC only and Esmart linear only, so each buffer lands
+    // on its class; a transform outside the class's measured set is refused.
+    for (ids, buffer, mask) in [
+        (cluster_ids(), AFBC, CLUSTER_MEASURED),
+        (esmart_ids(), LIN, ESMART_MEASURED),
+    ] {
         let caps = rk3588(caps_with(&ids));
-        for buffer in [LIN, AFBC] {
-            let r = plane_ids(&caps, &[rotated(buffer, 0, Transform::Rotate180)]);
-            assert!(transform_refused(r), "{ids:?} {buffer:?}");
+        for transform in TRANSFORMS {
+            let r = plane_ids(&caps, &[rotated(buffer, 0, transform)]);
+            if mask & transform.mask() != 0 {
+                assert!(r.is_ok(), "{ids:?} {transform:?} {r:?}");
+            } else {
+                assert!(transform_refused(r), "{ids:?} {transform:?}");
+            }
         }
     }
 }
 
 #[test]
-fn rk3588_profile_keeps_a_transform_mask_kms_reports() {
-    // The profile ORs its bits in and must not erase what KMS reports.
-    // Cluster input is all five bits and stays so; Esmart input is 0 in the
-    // builder and gets reflect-y.
+fn rk3588_profile_replaces_a_wider_mask_kms_reports() {
+    // A wider mask (every transform on Cluster) is cut to the measured set:
+    // rotate-180 was refused on the board, so it is never claimed.
     let ids: Vec<u32> = PLANES.iter().map(|p| p.0).collect();
     let caps = rk3588(build(&ids, all_transforms_mask(), false));
     for plane in caps.planes.iter() {
-        let want = if cluster_ids().contains(&plane.id.0) {
-            all_transforms_mask()
-        } else {
-            Transform::FlipV.mask()
-        };
-        assert_eq!(plane.transforms, want, "plane {}", plane.id.0);
+        assert_eq!(
+            plane.transforms,
+            measured_mask(plane.id.0),
+            "plane {}",
+            plane.id.0
+        );
+        assert_eq!(plane.transforms & Transform::Rotate180.mask(), 0);
     }
 }
 

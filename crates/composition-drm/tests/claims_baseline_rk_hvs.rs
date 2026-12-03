@@ -7,8 +7,9 @@
 //! - `profile_rk3588.rs`: on the recorded NanoPC-T6 planes — scaling
 //!   8x up / 8x down and `max_source` 4096x4320 for both window classes;
 //!   formats, modifiers, zpos, plane alpha, blend modes and
-//!   `replace_pending` unchanged; `transforms` per class as measured (see
-//!   `profile_rk3588_transform.rs`).
+//!   `replace_pending` unchanged; the measured transform mask per class
+//!   and the planner honouring it (`rotation_session_rk3588.rs` pins the
+//!   masks against the recorded rotation session too).
 //! - `profile_vc4.rs`: scaling 32x up / 2x down and the per-generation
 //!   `max_source` (8191x7680, 8192x8192) on the non-cursor planes of both
 //!   recorded boards, cursor planes left alone; LBM (8 / 4) and UPM (16)
@@ -26,7 +27,8 @@
 //!
 //! So this file pins: the `Rk3588Vop2` scaling and source claims on the
 //! two plane kinds the recorded fixture does not contain (a cursor and a
-//! plane with no formats); `Vc4Hvs5` making no transform claim, `Vc4Hvs6` only
+//! plane with no formats); `Rk3588Vop2` replacing any reported mask with the measured per-class set,
+//! `Vc4Hvs5` making no transform claim, `Vc4Hvs6` only
 //! the four measured bits on non-cursor planes (H6-7); `replace_pending` on the two recorded vc4 boards and
 //! with it set (already pinned for RK by `profile_rk3588.rs`); and the
 //! exact modifier pairs `Vc4Hvs6` cuts, SAND64 with parameter bits among
@@ -161,25 +163,35 @@ fn rk3588_claims_scaling_and_source_on_every_plane_it_gets() {
 }
 
 #[test]
-fn rk3588_adds_the_measured_transform_claim() {
-    // Observed 2026-11-28 (rotation_probe TEST_ONLY, kernel
-    // 6.18.55-current-rockchip64): Cluster rotate-90/270 and reflect-x/y,
-    // Esmart reflect-y. rotate-180 is refused on Cluster. The profile ORs
-    // these into what KMS gave and clears nothing.
+fn rk3588_sets_the_measured_transform_mask_per_class() {
+    // Observed 2026-11-28 (rotation_probe TEST_ONLY on the NanoPC-T6,
+    // `docs/rk3588-vop2-session-rotation-2026-11-28.md`): Cluster accepted
+    // rotate-0/90/270 and reflect-x/y and refused rotate-180; Esmart
+    // accepted rotate-0 and reflect-y only. The profile sets exactly that
+    // set by class, whatever the caps carried: a wider mask loses its
+    // unmeasured bits (rotate-180 on Cluster) and an empty one gains the
+    // measured bits.
+    let cluster = Transform::Normal.mask()
+        | Transform::Rotate90.mask()
+        | Transform::Rotate270.mask()
+        | Transform::FlipH.mask()
+        | Transform::FlipV.mask();
+    let esmart = Transform::Normal.mask() | Transform::FlipV.mask();
     let afbc = pair(PixelFormat::XRGB8888, vendor_modifier(VENDOR_ARM, 1));
     let linear = pair(PixelFormat::XRGB8888, 0);
-    let mut caps = caps_of([
-        plane(33, PlaneKind::Primary, &[afbc]),
-        plane(34, PlaneKind::Overlay, &[linear]),
-    ]);
-    for plane in caps.planes.as_mut_slice() {
-        plane.transforms = Transform::Rotate180.mask();
+    for reported in [0, ROT_BITS, ROT_BITS | Transform::Normal.mask()] {
+        let mut caps = caps_of([
+            plane(33, PlaneKind::Primary, &[afbc]),
+            plane(34, PlaneKind::Overlay, &[linear]),
+        ]);
+        for plane in caps.planes.as_mut_slice() {
+            plane.transforms = reported;
+        }
+        DriverProfile::Rk3588Vop2.apply(&mut caps);
+        let masks: Vec<u8> = caps.planes.iter().map(|p| p.transforms).collect();
+        assert_eq!(masks, [cluster, esmart], "reported {reported:#x}");
+        assert_eq!(masks[0] & Transform::Rotate180.mask(), 0);
     }
-    DriverProfile::Rk3588Vop2.apply(&mut caps);
-    let masks: Vec<u8> = caps.planes.iter().map(|p| p.transforms).collect();
-    let cluster = ROT_BITS;
-    let esmart = Transform::Rotate180.mask() | Transform::FlipV.mask();
-    assert_eq!(masks, [cluster, esmart]);
 }
 
 #[test]
