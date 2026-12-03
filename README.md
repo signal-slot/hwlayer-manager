@@ -255,7 +255,6 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/rk3588-vop2-session-2026-11-28.md`](docs/rk3588-vop2-session-2026-11-28.md): RK3588 VOP2 topology session, NanoPC-T6, 2026-11-28.
 - [`docs/rk-hvs-session-checklist.md`](docs/rk-hvs-session-checklist.md): board-session checklist for RK3588 VOP2 and Raspberry Pi HVS.
 - [`docs/rk-hvs-caps-finding.md`](docs/rk-hvs-caps-finding.md): RK3588 VOP2 and vc4 HVS against MAX_PLANES and MAX_FORMATS, decision brief.
-- [`docs/rk-hvs-caps-fold-draft.md`](docs/rk-hvs-caps-fold-draft.md): draft RK3588 VOP2 and Raspberry Pi HVS rows for platform-capabilities.
 - [`docs/rk-hvs-evidence-index.md`](docs/rk-hvs-evidence-index.md): evidence index for the RK3588 and HVS open questions.
 - [`docs/rk-hvs-profile-deltas.md`](docs/rk-hvs-profile-deltas.md): proposed claim changes for the Rk3588, HVS5 and HVS6 profiles.
 - [`docs/rk3588-vop2-layer-wait-source.md`](docs/rk3588-vop2-layer-wait-source.md): VOP2 layer-config wait, what it blocks on and its effect on flip timing.
