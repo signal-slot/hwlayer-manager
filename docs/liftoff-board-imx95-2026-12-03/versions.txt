@@ -1,0 +1,28 @@
+# Versions for the 2026-12-03 Verdin iMX95 run.
+repo 3b3d6ff16bf03e20a117bfb083f51a12dd0d3281
+board-model Toradex Verdin iMX95 on a Mallow carrier (DT model string names the Verdin Development Board), soc i.MX95 rev 2.0 (as in docs/imx95-probe-2026-11-28.txt)
+board-os Toradex Reference Multimedia Image 7.8.0 (Yocto scarthgap), not Torizon
+kernel 6.6.157-7.8.0
+drm-driver imx95-dpu 1.0.0 (/dev/dri/card0)
+compositor weston.service (stopped for the run, started again; active after)
+# driver_real (tools/liftoff-crosscheck/build-liftoff-aarch64.sh, cross mode, static aarch64)
+libliftoff c4226a79b7a52f59bb51789b1eda112658609125
+libdrm 25dec5b91fe4d2638787d033a0b22b6c1dc145e0 libdrm-2.4.123
+compiler Ubuntu clang version 18.1.3 (1ubuntu1)
+linker GNU ld (binutils-aarch64-linux-gnu 2.44-3, bootstrapped sysroot of docs/dlm-aarch64.md route 6)
+sysroot arm64 libc6-dev 2.41-12+deb13u5
+sysroot arm64 libc6 2.41-12+deb13u5
+sysroot arm64 linux-libc-dev 6.12.117-1
+sysroot arm64 libgcc-14-dev 14.2.0-19
+sysroot arm64 libgcc-s1 14.2.0-19
+sysroot arm64 libcrypt-dev 1:4.4.38-1
+sysroot arm64 libcrypt1 1:4.4.38-1
+sysroot amd64 binutils-aarch64-linux-gnu 2.44-3
+sysroot amd64 binutils-common 2.44-3
+sysroot amd64 libjansson4 2.14-2+b3
+sysroot amd64 libsframe1 2.44-3
+# liftoff-crosscheck (scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml)
+liftoff-crosscheck aarch64-unknown-linux-musl, release profile, static
+rustc rustc 1.100.1 (20ddd0171 2026-11-25)
+# host fake-model run (host-fake-run.txt)
+host-driver tools/liftoff-crosscheck/build-liftoff.sh steps, libliftoff c4226a7 against the fake libdrm (see report section 1, host build note)
