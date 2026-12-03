@@ -98,6 +98,14 @@ run placeholder-example 0 a.txt "mail t@example.invalid"
 run commit-pin 0 a.txt "read from source (imx-sm@af1e3702)."
 run dt-unit-address 0 a.txt "node port@0/1 and phy@c and channel@N"
 run systemd-instance 0 a.txt "getty@tty1 serial-getty@ttyAMA10 modprobe@drm"
+# Any systemd unit instance with its unit suffix, also on an ssh line (as in
+# check-no-farm-ids.test.sh); a host on the same line is still reported.
+run systemd-unit-suffix 0 a.txt "foo@bar1.socket and baz@qux.target, x@y.timer"
+run systemd-unit-on-ssh-line 0 a.txt "getty@tty1.service then ssh root@\"\"board7"
+run systemd-unit-ssh-host-flagged 1 a.txt "getty@tty1.service then ssh $uh"
+run systemd-unit-dotted-host 1 a.txt "ssh root@""board7.lan.service"
+run systemd-unit-services-tld 1 a.txt "mail ops@""example7.services"
+run systemd-unit-no-suffix-ssh 1 a.txt "ssh admin@""tty1"
 run lore-message-id 0 a.txt "see https://lore.kernel.org/list/AbCd1234@some-host/t/"
 run hex-host-after-ssh-flagged 1 a.txt "ssh $hexuh true"
 run hex-host-with-domain-flagged 1 a.txt "login $hexuh.corp"
@@ -167,9 +175,13 @@ run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 # FIXTURES also carries documented display-mode format strings; the same
 # format string in any other file is still a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
-run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+# The generic display-mode rule allows these placeholders anywhere (see
+# mode-wxh-nnnhz / mode-wxh-hzhz); a real host in the same place is flagged.
+run fixture-mode-gaps-elsewhere 0 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-near-miss 1 a.txt 'ssh WxH@''N1host and WxH@N.NNNHzhost'
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
-run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-elsewhere 0 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-near-miss 1 a.txt 'ssh root@''HZHzhost'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"
@@ -375,6 +387,56 @@ for f in "$fixdir"/pos-*.txt "$fixdir"/neg-*.txt; do
     b=$(basename "$f" .txt)
     case $b in pos-*) want=1 ;; *) want=0 ;; esac
     run "fixture-$b" "$want" a.txt "$(cat "$f")"
+done
+
+# Commit messages are keyed by the full sha: the "commit:4ae432f" FIXTURES
+# entry must hold whatever abbreviation length git uses, and a hit is
+# printed with exactly 12 sha digits.
+abbrev_env() { GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.abbrev GIT_CONFIG_VALUE_0=$1; export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; }
+top=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)
+fx=4ae432f1e5499e47650cbde4ac5edc3e95836fef
+if [ -n "$top" ] && git -C "$top" cat-file -e "$fx^{commit}" 2>/dev/null &&
+    git -C "$top" cat-file -e "$fx^^{commit}" 2>/dev/null; then
+    clone=$root/c
+    git clone -q --shared --no-checkout "$top" "$clone" &&
+        git -C "$clone" checkout -q "$fx" &&
+        git -C "$clone" config user.email t@example.invalid &&
+        git -C "$clone" config user.name t
+    for ab in 7 8 12 40; do
+        (cd "$clone" && abbrev_env "$ab" && sh "$script" "$fx^" >"$root/out" 2>&1)
+        if [ $? -eq 0 ]; then echo "ok   commit-fixture-abbrev-$ab"; else
+            echo "FAIL commit-fixture-abbrev-$ab"; cat "$root/out"; fail=1; fi
+    done
+    # Near miss: the same text in another commit message is still reported.
+    (
+        cd "$clone" && git commit -q --allow-empty -m "subject
+
+names /dev/tty""S devices" && abbrev_env 8 && sh "$script" "$fx^" >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -Eq '^tty: commit:[0-9a-f]{12}:3: ' "$root/out" &&
+        ! grep -q "commit:${fx%"${fx#???????}"}" "$root/out"; then
+        echo "ok   commit-fixture-other-commit-flagged"
+    else
+        echo "FAIL commit-fixture-other-commit-flagged"; cat "$root/out"; fail=1
+    fi
+else
+    echo "skip commit-fixture-*: commit $fx (or its parent) not in this clone"
+fi
+# Output sha length does not follow core.abbrev.
+for ab in 7 40; do
+    rm -rf "$repo"
+    (
+        mkdir -p "$repo" && cd "$repo" && git init -q -b main . &&
+            git config user.email t@example.invalid && git config user.name t &&
+            echo base >README && git add README && git commit -q -m base &&
+            git commit -q --allow-empty -m "board $ip" &&
+            abbrev_env "$ab" && sh "$script" main~1 >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -Eq '^ipv4: commit:[0-9a-f]{12}:1: ' "$root/out"; then
+        echo "ok   commit-sha-12-abbrev-$ab"
+    else
+        echo "FAIL commit-sha-12-abbrev-$ab"; cat "$root/out"; fail=1
+    fi
 done
 
 exit $fail
