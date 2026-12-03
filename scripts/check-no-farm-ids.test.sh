@@ -156,6 +156,10 @@ frun fx-bundle-other-mac 1 scripts/board-run-bundle-scenarios.test.sh "echo mac 
 frun real-ip-doc 1 docs/a.md "board at $oip" "== IPv4 address =="
 frun real-tty-doc 1 docs/a.md "console /dev/tty""USB3" "== serial/UART path =="
 frun getty-unit 0 docs/a.md "getty@tty1.service is active"
+frun getty-serial-ttys 0 docs/a.md "serial-getty@ttyS0.service is active"
+frun getty-serial-ttyama 0 a.sh "# serial-getty@ttyAMA0.service is the console unit"
+frun getty-not-hiding 1 docs/a.md "getty@tty1.service and root@""board7.corp" "target =="
+frun getty-lookalike-host 1 docs/a.md "mail getty@""ttyS0.corp" "target =="
 frun real-ssh-still 1 docs/a.md "ssh root@""board1.lan" "== user@host ssh target =="
 frun rt-real-ghp 1 a.txt "to""ken: ghp_xxx1234"
 frun rt-real-after-ctor 1 a.rs "let token = ReadyToken(7); to""ken = abcdef123;x"
@@ -189,6 +193,11 @@ echo "board at $ip" >"$repo/bad.txt"
 (cd "$repo" && git add bad.txt && sh scripts/check-no-farm-ids.sh >"$root/out" 2>&1)
 if [ $? -eq 1 ] && grep -q 'bad.txt:1' "$root/out"; then echo "ok   run-via-sh-flagged"; else echo "FAIL run-via-sh-flagged"; cat "$root/out"; fail=1; fi
 (cd "$repo" && git rm -qf bad.txt)
+
+# POSIX sh: the script parses under dash -n (when dash is installed).
+if command -v dash >/dev/null 2>&1; then
+    if dash -n "$script" 2>"$root/out"; then echo "ok   dash-parse"; else echo "FAIL dash-parse"; cat "$root/out"; fail=1; fi
+fi
 
 # Runs from a subdirectory of the repository.
 (cd "$repo/scripts" && bash check-no-farm-ids.sh >"$root/out" 2>&1)
@@ -233,6 +242,11 @@ if [ $? -eq 0 ] && grep -q 'clean' "$root/out"; then echo "ok   filearg-clean"; 
 if [ $? -eq 1 ] && grep -q '== IPv4 address ==' "$root/out" && grep -q '^sub/bad.txt:1:' "$root/out"; then echo "ok   filearg-dotted-quad"; else echo "FAIL filearg-dotted-quad"; cat "$root/out"; fail=1; fi
 (cd "$fa/sub" && bash ../scripts/check-no-farm-ids.sh clean.txt bad.txt >"$root/out" 2>&1)
 if [ $? -eq 1 ] && grep -q '^sub/bad.txt:1:' "$root/out"; then echo "ok   filearg-from-subdir"; else echo "FAIL filearg-from-subdir"; cat "$root/out"; fail=1; fi
+# A FILE name with spaces and a quote, run under sh.
+printf '%s\n' "board at $ip" >"$fa/sub/it's bad.txt"
+(cd "$fa" && sh scripts/check-no-farm-ids.sh "sub/it's bad.txt" >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q "^sub/it's bad.txt:1:" "$root/out"; then echo "ok   filearg-quoted-name-sh"; else echo "FAIL filearg-quoted-name-sh"; cat "$root/out"; fail=1; fi
+rm -f "$fa/sub/it's bad.txt"
 (cd "$fa" && bash scripts/check-no-farm-ids.sh sub/clean.txt >"$root/out" 2>&1)
 if [ $? -eq 0 ]; then echo "ok   filearg-ignores-other-hits"; else echo "FAIL filearg-ignores-other-hits"; fail=1; fi
 printf '%s\n' "board at $ip # secrets-ok" >"$fa/sub/marked.txt"
