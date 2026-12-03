@@ -98,6 +98,57 @@ fn profile_claims_lie_within_the_accepted_ratios() {
     }
 }
 
+/// Every ladder line classified against the claim: inside means the ratio
+/// (upscale F, or downscale 1/F) is at or below the claimed maximum.
+///
+/// FINDING (for profile-tighten): the recording and the claim disagree at
+/// the upscale end. The claim is 32x up / 2x down, but the 2026-11-27 ladder
+/// accepted 64x up on both planes (79 and 127, h, v and both), so the 64x
+/// rungs lie outside the claim although the kernel accepted them. No factor
+/// was refused, and downscale stops at 0.5 (2x), exactly the claim. This test
+/// pins the recorded fact; the claim in `src/profile/vc4.rs` is unchanged.
+#[test]
+fn ladder_factors_against_the_claim() {
+    let l = profile_limits();
+    let mut accepted_outside = Vec::new();
+    let mut refused = 0;
+    for line in LADDER.lines().filter(|l| l.starts_with("SCALE ")) {
+        let plane: u32 = field(line, "plane").expect("plane").parse().expect("id");
+        let f: f64 = field(line, "factor").expect("factor").parse().expect("f");
+        let ok = field(line, "test_only") == Some("accepted");
+        let (ratio, max) = if f >= 1.0 {
+            ((f * 65536.0).round() as u64, u64::from(l.max_upscale))
+        } else {
+            ((65536.0 / f).round() as u64, u64::from(l.max_downscale))
+        };
+        let inside = ratio <= max;
+        if ok && !inside {
+            accepted_outside.push((plane, f));
+        }
+        if !ok {
+            refused += 1;
+            assert!(
+                !inside,
+                "plane {plane}: factor {f} refused inside the claim"
+            );
+        }
+    }
+    // Recorded fact: nothing refused, and only the 64x upscale rungs
+    // (h, v, both on each plane) were accepted outside the 32x claim.
+    assert_eq!(refused, 0);
+    assert_eq!(
+        accepted_outside,
+        [
+            (79, 64.0),
+            (79, 64.0),
+            (79, 64.0),
+            (127, 64.0),
+            (127, 64.0),
+            (127, 64.0)
+        ]
+    );
+}
+
 #[test]
 fn no_claimed_ratio_was_refused() {
     let l = profile_limits();
