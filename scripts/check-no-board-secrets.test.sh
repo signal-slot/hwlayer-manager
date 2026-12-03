@@ -156,6 +156,9 @@ run mac-doc-flagged 1 a.md "eth0 $mac"
 run fixture-redact-test 0 scripts/redact-board-log.test.sh "board at $ip $mac $tty"
 run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
+run fixture-token-gap-readme 0 scripts/check-no-farm-ids-README.md '(`to''ken=abcdefgh`)'
+run fixture-token-gap-other-file 1 a.txt '(`to''ken=abcdefgh`)'
+run fixture-token-gap-readme-real 1 scripts/check-no-farm-ids-README.md 'set to''ken=Zx9kQ2mP'
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"

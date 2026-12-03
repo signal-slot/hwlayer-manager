@@ -336,6 +336,7 @@ scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|
 scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
+scripts/check-no-farm-ids-README.md|\(`token=abcdefgh`\)|prose naming a known gap of the token rule, a placeholder not a credential
 commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject

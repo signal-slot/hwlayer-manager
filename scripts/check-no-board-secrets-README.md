@@ -105,6 +105,9 @@ flagged.
     the credential regex.
   - `scripts/liftoff-report-lint-README.md`: explains that a four-part
     version string looks like an IPv4 address.
+  - `scripts/check-no-farm-ids-README.md`: only the text ``(`token=abcdefgh`)``,
+    prose that names a known gap of the token rule. Any other credential in
+    that file is still flagged.
   The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
