@@ -19,7 +19,7 @@ conclusion drawn in the linked doc or here.
 
 ## Q2. Bandwidth and underrun
 
-Status: **answered for one output** (CM4 and Pi 5). Still open: two outputs loaded at once, 4K modes, YUV
+Status: **answered for one output** (CM4 and Pi 5). Not yet measured: two outputs loaded at once, 4K modes, YUV
 and modifiers, concurrent CPU or GPU memory load, the cause of the late flips (HVS or commit path), why 15 to
 17 layers on DSI-1 are clean again, and whether late steps look wrong on glass.
 
