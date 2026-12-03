@@ -72,7 +72,7 @@ has "$tmp/vs.txt" "id=M-3.submitted" "RUN without alpha is the scene"
 [ ! -s "$tmp/vs.err" ] && ok "scene: no stderr" || bad "scene: no stderr"
 
 out=$(python3 -I m2-compare-report.py "$tmp/linux.txt" "$tmp/zephyr.txt") || bad "report exit"
-rhas() { grep -qF -- "$1" <<<"$out" && ok "$2" || bad "$2"; }
+rhas() { printf '%s\n' "$out" | grep -qF -- "$1" && ok "$2" || bad "$2"; }
 rhas "(measured on Linux 2026-01-02, Zephyr 2026-01-03)" "report dates"
 rhas "| M-1.median frame interval median | 16.667000 ms | 16.846000 ms | +0.179 ms |" "report M-1 diff"
 rhas "| M-3.dropped dropped frames | 1 frames | 0 frames | -1 frames |" "report counts"
@@ -103,6 +103,24 @@ sed 's/ ev=released//' $D/released.log >"$tmp/noev.log"
 $T "$tmp/noev.log" >/dev/null 2>"$tmp/noev.err"
 [ $? -eq 2 ] && ok "missing ev exit 2" || bad "missing ev exit 2"
 has "$tmp/noev.err" 'unknown event ""' "missing ev: message"
+
+# every event type the parser knows (hdr + TraceEvent variants; list kept in
+# step with scripts/trace-events.sh EVENTS) passes: exit 0, no stderr
+{
+	echo "# date: 2026-01-02"
+	echo 'CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=same build="synthetic"'
+	n=1
+	for e in check validate commit latched released dropped latch_timeout device_lost caps_changed; do
+		echo "CETRACE v=1 ev=$e seq=$n t=$((1000000000 + n)) at=0"
+		n=$((n + 1))
+	done
+} >"$tmp/all.log"
+$T "$tmp/all.log" >"$tmp/all.out" 2>"$tmp/all.err"
+[ $? -eq 0 ] && ok "every known ev: exit 0" || bad "every known ev: exit 0"
+[ ! -s "$tmp/all.err" ] && ok "every known ev: no stderr" || bad "every known ev: no stderr"
+sed -n 's/^EVENTS="\(.*\)"$/\1/p' trace-events.sh >"$tmp/te.txt"
+echo "hdr check validate commit latched released dropped latch_timeout device_lost caps_changed" | cmp -s - "$tmp/te.txt" \
+	&& ok "known ev list matches trace-events.sh" || bad "known ev list matches trace-events.sh"
 
 # usage error: no LOG argument
 $T >"$tmp/u.out" 2>"$tmp/u.err"

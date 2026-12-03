@@ -90,9 +90,10 @@ with `CETRACE`.
 It checks `ev=` only to count. The events `commit` (with `result=ok`),
 `latched`, `dropped`, `released` and `latch_timeout` are counted into `M-3.*`
 (`M-3.released`, `unit=events`, is 0 when the log has none), and
-`validate` gives `M-5.plane`. Any other `ev=` value
-(including an unknown name) is accepted and ignored, but a line without `ev=`,
-or a non-`hdr` line without `seq=` and `t=`, is exit 2. The strict event-type
+`validate` gives `M-5.plane`. The other known event types (`hdr`, `check`,
+`device_lost`, `caps_changed`) are accepted and not counted. An unknown or
+missing `ev=` is exit 2 (see Event names below), and so is a non-`hdr` line
+without `seq=` and `t=`. The strict event-type
 rules are in [`docs/trace-format.md`](../docs/trace-format.md).
 
 ## Example
@@ -118,4 +119,8 @@ these lines (the harness lines in the log are skipped):
 A CETRACE line whose `ev=` is not an event type, or has none, is exit 2 with
 `trace-to-metrics.py: <file>:<line>: unknown event "<name>"` on stderr, as in
 `check-trace-log.sh` and `trace-events.sh`. The `EVENTS` constant near the top
-of the script must follow `docs/trace-format.md` section 3.4, in its order.
+of the script must follow `docs/trace-format.md` section 3.4, in its order:
+`hdr` plus every `TraceEvent` variant the `composition-trace` parser accepts,
+the same list as `EVENTS` in `scripts/trace-events.sh`. The test builds a log
+with every known event type (it must pass) and checks that its list equals
+`trace-events.sh`'s.
