@@ -175,14 +175,24 @@ Design consequences, all inferred:
 ## 6. Alpha, blend, scaling, rotation, z-order
 
 - **Z-order.** Pi 5, observed 2026-11-28 with the KVM: the overlay hides the green block below it
-  and blends over the background. CM4, observed 2026-11-28: no capture; only `normalized-zpos` 0
-  and 1 and the dlist (overlay entry after the background entry, channel 0) were read. That the
-  HVS composes lowest zpos first is source; z-order on the CM4 panel is inferred from the two.
+  and blends over the background. CM4, observed 2026-11-28 through the
+  KVM on HDMI-A-1 ([glass](../observed/bcm2711-cm4-glass-2026-11-28.md)): two overlays (planes 127
+  and 138) at zpos 2/3 showed 138 on top in the overlap, and at zpos 3/2 showed 127; the dlist lists
+  the planes in increasing zpos and the capture shows the last entry on top. camera-check passed both
+  (tolerance 40), and the swapped capture fails the unswapped expectation on the overlap only. The
+  primary's zpos is fixed 0, so `--swap-z` was skipped. Caveats: the KVM returned stale frames for the
+  first screenshots after a run started, so each judged capture was checked by eye against its run; the
+  DSI panel itself still has no capture and was off during those runs. That the HVS composes lowest
+  zpos first is source.
 - **Alpha and blend.** Pi 5: premultiplied with plane alpha 0xffff, and coverage with plane alpha
   0x8000, matched the expected blend within the capture's colour error (up to 34 per channel on
   unblended points, up to 13 on blended ones, which the file attributes to the capture chain) —
-  observed 2026-11-28. CM4: the same configurations latched and passed `TEST_ONLY`; the output was
-  not seen — observed 2026-11-28. Source: plane alpha acts only when the format has alpha and the
+  observed 2026-11-28. CM4, observed 2026-11-28 on HDMI-A-1 through the KVM
+  ([glass](../observed/bcm2711-cm4-glass-2026-11-28.md)): premultiplied with 0xffff and coverage with
+  0x8000 passed camera-check (8 of 8 regions); blend none showed an opaque overlay (pixel alpha ignored)
+  and failed at tolerance 40 by 0.2 (distance 40.2), passing at 50. The capture's limited-range RGB
+  (full scale reads about 221 to 235) is the likely cause (inferred). The DSI panel itself still has no
+  capture. Source: plane alpha acts only when the format has alpha and the
   blend mode is not none; a non-opaque plane needs the background fill.
 - **Scaling.** Both boards accepted 2x up and 1/2 down in `TEST_ONLY` with a hand-built plan
   (observed 2026-11-28). Source: PPF for up and for down to 1.5x, TPZ beyond that, no limit from
