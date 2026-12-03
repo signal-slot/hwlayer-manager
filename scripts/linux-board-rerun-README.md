@@ -92,8 +92,10 @@ state if it still fails. Do not enable, disable, mask or edit units. See
 [display-guard-README.md](display-guard-README.md) if it is present.
 
 Run `restore` also when step 5 fails or is interrupted: the display must be
-shown active again at the end. (The script itself does not yet restore after a
-signal; do not interrupt the run between `stop` and `restore`.)
+shown active again at the end. (Only `display-guard.sh run --drm-master STATEFILE -- CMD...` restores by
+itself, on every exit path including SIGINT, SIGTERM and SIGHUP. The separate
+`stop` and `restore` steps used here do not: a signal between them leaves the
+display stopped, so run `restore` yourself.)
 
 ## 5. Run A1-A6 with traces and host times
 
@@ -144,13 +146,15 @@ process had not written is lost.
 
 A normal run on a board produces `hdr`, `check`/`validate`, `commit`,
 `commit_ok`/`commit_err`, `latched`, `released`, `device_lost` and, with the
-harness's provoked cases (planned in rows, see `--provoke` in `drm-harness
---help`), `latch_timeout`. **A board run cannot produce `dropped(replaced)`
+harness's provoked cases (`--provoke` in `drm-harness --help`; the re-runs do
+not use them, see below), `latch_timeout`. **A board run cannot produce `dropped(replaced)`
 or `caps_changed`:** the first needs a second submission replacing a pending
 one on the same output, the second a change of the engine's capabilities
 while it runs; no A1-A6 scenario does either. `dropped(device_lost)` comes
 from the A4 and A6 loss cases only when a frame is pending at the loss
-(`--provoke pending-loss`, **planned** for the board-scenarios.sh rows). In
+(`--provoke pending-loss`). `board-scenarios.sh --provoke` now accepts this
+as an opt-in extra run per selected row A4 and A6, but it is off by default and
+**the re-runs do not pass it**, so they do not produce these events. In
 the report list those two as "not producible on a board", not as missing.
 
 ## 6. Pictures from the KVM
