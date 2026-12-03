@@ -93,6 +93,17 @@ ssh <board> sh -s < scripts/am62p-state-snapshot.sh snapshot /tmp/am62p-before.t
 scp <board>:/tmp/am62p-before.txt <S>/before.txt
 ```
 
+Also, before anything is stopped or the image is started, keep the board's
+current boot id in the session directory. Step 10 uses it to prove the reboot:
+
+```sh
+ssh <board> cat /proc/sys/kernel/random/boot_id > <S>/boot-id-before.txt
+```
+
+Pass: the file holds one non-empty line (a UUID). Do not start step 5 without
+it. A boot id is not an address or a credential, but keep the file out of the
+repository unless the report quotes it.
+
 (The second command needs the script on the board: if `sh -s` passes no
 argument through on your ssh, copy the script to `/tmp` first and run it
 there.) `am62p-board-info.sh` prints a markdown table for the report's board,
@@ -361,16 +372,24 @@ the lease grants it). No U-Boot variable is changed: the board comes back on
 its normal boot chain. Then, from the host:
 
 ```sh
-AM62P_SSH_DEST=<board> sh scripts/am62p-torizon-check.sh
+AM62P_SSH_DEST=<board> sh scripts/am62p-torizon-check.sh \
+    --boot-id-before "$(cat <S>/boot-id-before.txt)"
 ```
 
-or `sh scripts/am62p-torizon-check.sh <board>`. Right after a reboot ssh fails
+or `sh scripts/am62p-torizon-check.sh --boot-id-before "$(cat <S>/boot-id-before.txt)" <board>`.
+The option takes the value saved in step 2; the destination comes from the
+lease and is never printed. Right after a reboot ssh fails
 or systemd reports `starting`: retry until the verdict is `TORIZON UP` or a
 time limit (a few minutes) passes.
 
 Pass: last line `TORIZON UP`, exit 0 (os-release names Torizon, systemd is
-`running` or `degraded`). Put the output, with the date, in the report's
-restore/Torizon section.
+`running` or `degraded`). With `--boot-id-before` the verdict is also
+`TORIZON NOT-UP same boot id, no reboot happened` if the board did not
+actually reboot. The output has a `BOOT_ID` line (the new boot id) and a
+`PROC_UPTIME` line (seconds since boot, small right after the reboot). Put
+the output, with the date, in the report's restore/Torizon section, and quote
+three things there: the verdict line, the new `BOOT_ID` next to the saved
+`<S>/boot-id-before.txt` value showing they differ, and `PROC_UPTIME`.
 
 Failure: `TORIZON NOT-UP <reason>`, exit 1 (2 is a usage error). Retry; if
 still down, power-cycle if the lease allows and follow
@@ -393,7 +412,8 @@ judge it and record it. Delete `/tmp/am62p-*` files on the board if desired
 ## 11. Repeating a run
 
 A second image needs a reboot. Reboot, confirm `TORIZON UP` (step 10), then
-repeat from step 4 with the new image. Fixes found by the run go into
+read a fresh boot id into `<S>/boot-id-before.txt` (step 2) and repeat from
+step 4 with the new image. Fixes found by the run go into
 `tests/board/am62p_r5f` or `backends/twoplane`; rebuild (step 3) and run again.
 
 ## 12. Report and its check
