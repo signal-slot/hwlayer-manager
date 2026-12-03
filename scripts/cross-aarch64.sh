@@ -180,10 +180,40 @@ bad=0
 # With no arguments both tools must come out; with arguments a library build
 # (no executable) is fine.
 [ "${#outs[@]}" -gt 0 ] || [ "$defaults" -eq 0 ] || bad=1
+# BEGIN elf_check (extracted by scripts/testdata/cross-aarch64/test-no-file.sh)
+# file(1) substitute: read the first 20 bytes with od and check the ELF header.
+# Prints a file-style line on success; on a mismatch prints which field differed
+# and returns 1.
+elf_check() {
+    local p=$1 h
+    if ! h=$(od -An -v -tu1 -N20 "$p" 2>/dev/null) || [ -z "$h" ]; then
+        echo "$p: cannot read the ELF header"; return 1
+    fi
+    set -- $h
+    if [ "$#" -lt 20 ]; then echo "$p: not ELF (shorter than an ELF header)"; return 1; fi
+    if [ "$1 $2 $3 $4" != "127 69 76 70" ]; then echo "$p: not ELF (bad magic)"; return 1; fi
+    if [ "$5" != 2 ]; then echo "$p: EI_CLASS is $5, want 2 (64-bit)"; return 1; fi
+    if [ "$6" != 1 ]; then echo "$p: EI_DATA is $6, want 1 (little-endian)"; return 1; fi
+    local type=$((${17} + 256 * ${18})) mach=$((${19} + 256 * ${20})) kind
+    case "$type" in
+        2) kind=executable ;;
+        3) kind="pie executable" ;;
+        *) echo "$p: e_type is $type, want 2 (EXEC) or 3 (DYN)"; return 1 ;;
+    esac
+    if [ "$mach" -ne 183 ]; then printf '%s: e_machine is 0x%x, want 0xb7 (AArch64)\n' "$p" "$mach"; return 1; fi
+    echo "$p: ELF 64-bit LSB $kind, ARM aarch64 (from the ELF header; file(1) not installed)"
+}
+# END elf_check
+have_file=0
+command -v file >/dev/null 2>&1 && have_file=1
 for p in "${outs[@]}"; do
-    d=$(file -b "$p")
-    echo "$p: $d" >&2
-    case "$d" in *"ARM aarch64"*) ;; *) bad=1 ;; esac
+    if [ "$have_file" -eq 1 ]; then
+        d=$(file -b "$p")
+        echo "$p: $d" >&2
+        case "$d" in *"ARM aarch64"*) ;; *) bad=1 ;; esac
+    else
+        if d=$(elf_check "$p"); then echo "$d" >&2; else echo "$d" >&2; bad=1; fi
+    fi
 done
 if [ "$bad" -ne 0 ]; then
     echo "error: not every output is an ARM aarch64 executable" >&2
