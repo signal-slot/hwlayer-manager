@@ -88,6 +88,12 @@
 #     lines, and only the user@host check is affected.
 #   - A kernel mailing-list archive URL (lore.kernel.*) whose message id
 #     contains "@".
+#   - A systemd unit instance written with its unit suffix (.service,
+#     .socket, .target or .timer), such as the getty unit of VT 1. The
+#     instance part may not contain a dot, so a dotted host name is still
+#     flagged. Applied on ssh lines too, as the systemd-instance entry of
+#     check-no-farm-ids.sh's ALLOW list is: such a suffix is not part of an
+#     ssh host, and any other login on the line still counts.
 # Placeholder allow-list (documentation values; applied per token, so a real
 # value on the same line is still reported):
 #   - ipv4: RFC 5737 ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24.
@@ -373,6 +379,7 @@ s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)([^A-Za-z0-9_.-]|\.?$)#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a

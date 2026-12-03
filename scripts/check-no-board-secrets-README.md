@@ -77,6 +77,13 @@ flagged.
   blanked). DT node names (`protocol@12`, `@NN`) and the listed public
   mailing-list domains were already allowed (see above); a root login on an
   unlisted host is still flagged.
+- `user@host`: a systemd unit instance written with its unit suffix
+  (`.service`, `.socket`, `.target` or `.timer`, for example the getty unit
+  of VT 1) is allowed, also on a line that mentions `ssh`, matching the
+  systemd-instance entry of `check-no-farm-ids.sh`'s ALLOW list. The
+  instance part may not contain a dot, so a dotted host name that ends in
+  one of these suffixes, a longer suffix, and any other login on the same
+  line are still flagged.
 - `secret`: only literal values match, never identifiers, expressions or
   types. Three shapes: (1) a credential word, `=` with no space on either
   side, then a bare value (config lines, URL queries, shell assignments); (2) a credential word, `=` (spaces allowed), then a quoted
