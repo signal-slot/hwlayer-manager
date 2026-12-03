@@ -428,35 +428,21 @@ fn adversarial(n: usize) -> (Engine<FakeBackend>, Vec<Layer>) {
     (engine, layers)
 }
 
-/// Finding: the default limit of 20 000 search steps is not enough for a
-/// frame of ten layers on ten planes with one badly placed constraint, although
-/// a full assignment exists. validate then reports `LimitExceeded`, i.e. the
-/// frame is rejected even though hardware could show it. Real display
-/// controllers have far fewer planes, but the limit is hit at 9-10 layers.
-/// This test pins the behaviour as found; the ignored test below states the
-/// correct behaviour.
+/// The default limit of 20 000 search steps used to be too small for a frame
+/// of ten layers on ten planes with one badly placed constraint, although a
+/// full assignment exists. The planner now cuts a branch as soon as a later
+/// layer has no free compatible plane left, so the frame is found by default.
 #[test]
-fn finding_default_limits_can_miss_a_full_assignment() {
-    // Small cases are fine: 5 layers solve well inside the limit.
+fn default_limits_find_a_full_assignment_for_the_adversarial_frame() {
     let (mut small, layers) = adversarial(5);
     assert!(validate(&mut small, &layers).is_ok());
 
     let (mut engine, layers) = adversarial(10);
-    let result = validate(&mut engine, &layers);
-    assert_eq!(result, Err(Error::Plan(PlanError::LimitExceeded)));
-
-    // With room to search, the same frame is found: it was a limit, not a
-    // lack of an assignment.
-    engine.set_search_limits(SearchLimits {
-        steps: 100_000_000,
-        ..SearchLimits::default()
-    });
-    let plan = validate(&mut engine, &layers).unwrap();
+    let plan = validate(&mut engine, &layers).expect("default limits suffice");
     assert_eq!(plan.assignments().len(), 10);
 }
 
 #[test]
-#[ignore = "defect: default SearchLimits report LimitExceeded for a feasible 10-layer frame"]
 fn default_limits_find_a_full_assignment_when_one_exists() {
     let (mut engine, layers) = adversarial(10);
     let plan = validate(&mut engine, &layers).expect("a full assignment exists");
