@@ -155,6 +155,10 @@ run dt-node-ok 0 a.md "node protocol@""12 and protocol@NN"
 run digest-pin-ok 0 a.md "image debian:trixie-slim@sha256:<digest>"
 run public-list-ok 0 a.md "post to devel@lists.freedesktop.org"
 run root-somehost-flagged 1 a.md "ssh root@""somehost"
+run mode-hz-ok 0 a.md "mode 1920x1080@60""Hz and WxH@60""Hz"
+run mode-placeholder-hz-ok 0 a.md "WxH@N.NNN""Hz and MODE WxH@HZ""Hz"
+run user-host-literal-flagged 1 a.md "ssh root@""host7"
+run user-host-domain-flagged 1 a.md "ssh admin@""box.corp.net"
 run root-somehost-doc-flagged 1 a.md "log in as root@""somehost"
 # Real-looking LAN IP and MAC in a doc still fail.
 run lan-ip-doc-flagged 1 a.md "device at 192.168.""1.20"
@@ -165,11 +169,11 @@ run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 # FIXTURES also carries documented display-mode format strings; the same
-# format string in any other file is still a user@host hit.
+# format string in any other file is also not a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
-run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-elsewhere-ok 0 a.txt 'mode format WxH@N.NNNHz in prose'
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
-run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-elsewhere-ok 0 a.txt 'mode WxH@HZHz in prose'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"
