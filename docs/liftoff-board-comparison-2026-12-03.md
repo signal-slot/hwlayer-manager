@@ -120,9 +120,9 @@ None of these files was changed by this item. A later item applies each row afte
 ### README.md
 
 After the line for `docs/liftoff-crosscheck-report.md`, add:
-- ``- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff and the planners against `TEST_ONLY` on a Raspberry Pi 5 (observed 2026-11-29).``
-- ``- [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): the same on the Verdin iMX95 (observed 2026-12-03).``
-- ``- [`docs/liftoff-board-comparison-2026-12-03.md`](docs/liftoff-board-comparison-2026-12-03.md): the two boards against the host rerun.``
+- ``- [`docs/liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md): libliftoff and the planners against `TEST_ONLY` on a Raspberry Pi 5 (observed 2026-11-29).``
+- ``- [`docs/liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md): the same on the Verdin iMX95 (observed 2026-12-03).``
+- ``- [`docs/liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md): the two boards against the host rerun.``
 
 ### docs/wp5-evidence.md and docs/wp5-evidence-index.md
 
