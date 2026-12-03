@@ -33,6 +33,7 @@ cat > README.md <<'T'
 [ref][r1]
 [r1]: docs/target.md
 `[inline code](nothere.md)`
+``- [`double code`](nothere.md)``
 ```
 [fenced](nothere.md)
 ```
