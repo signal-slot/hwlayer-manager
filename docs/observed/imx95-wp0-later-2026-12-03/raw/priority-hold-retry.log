@@ -1,0 +1,149 @@
+harness version=0.1.0 scenario=priority-hold args="--device /dev/dri/card0 --connector LVDS --seconds 40 --source master priority-hold"
+session scenario=priority-hold source=master device=/dev/dri/card0 driver=imx95-dpu master=yes profile=generic producers=local
+output index=0 id=39 connector=LVDS-1 width=1280 height=800 refresh_mhz=59993 mode=1280x800 vrefresh=60 clock_khz=71100 selected=yes
+plane id=31 kind=primary zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=51 kind=overlay zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=59 kind=overlay zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=67 kind=overlay zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=75 kind=overlay zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=83 kind=overlay zpos=0..5 on_output=yes alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+plane id=42 kind=primary zpos=0..5 on_output=no alpha=true blend_mask=7 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,YUYV,UYVY,NV12,NV21
+step label=priority-hold expect="yellow rectangle moves left to right over a background that switches between blue and grey; a red tell-tale with white edge stays still in the upper right corner" frames=120 priority_layer=2 priority_z=100 priority_model="top layer of every frame; frames map onto planes completely or are refused"
+assign step=priority-hold layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1280x800 dst=0,0,1280x800
+assign step=priority-hold layer=1 buffer=3 plane=51 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,320x200 dst=0,300,320x200
+assign step=priority-hold layer=2 buffer=4 plane=59 kind=overlay zpos=2 alpha=0xffff blend=Premultiplied src=0,0,256x133 dst=984,25,256x133
+plan step=priority-hold layers=3 assigned=3 planes=31,51,59
+commit step=priority-hold submission=1 validate_us=283 commit_us=5115 latency_us=5121
+frame n=0 submission=1 background_buffer=1 box_x=0 background_plane=31 box_plane=51 priority_plane=59 latency_us=5121
+frame n=1 submission=2 background_buffer=1 box_x=8 background_plane=31 box_plane=51 priority_plane=59 latency_us=16238
+frame n=2 submission=3 background_buffer=1 box_x=16 background_plane=31 box_plane=51 priority_plane=59 latency_us=16313
+frame n=3 submission=4 background_buffer=1 box_x=24 background_plane=31 box_plane=51 priority_plane=59 latency_us=16101
+frame n=4 submission=5 background_buffer=1 box_x=32 background_plane=31 box_plane=51 priority_plane=59 latency_us=16252
+frame n=5 submission=6 background_buffer=1 box_x=40 background_plane=31 box_plane=51 priority_plane=59 latency_us=16058
+frame n=6 submission=7 background_buffer=1 box_x=48 background_plane=31 box_plane=51 priority_plane=59 latency_us=16252
+frame n=7 submission=8 background_buffer=1 box_x=56 background_plane=31 box_plane=51 priority_plane=59 latency_us=15949
+frame n=8 submission=9 background_buffer=1 box_x=64 background_plane=31 box_plane=51 priority_plane=59 latency_us=16200
+frame n=9 submission=10 background_buffer=1 box_x=72 background_plane=31 box_plane=51 priority_plane=59 latency_us=16131
+frame n=10 submission=11 background_buffer=1 box_x=80 background_plane=31 box_plane=51 priority_plane=59 latency_us=16427
+frame n=11 submission=12 background_buffer=1 box_x=88 background_plane=31 box_plane=51 priority_plane=59 latency_us=16376
+frame n=12 submission=13 background_buffer=1 box_x=96 background_plane=31 box_plane=51 priority_plane=59 latency_us=16235
+frame n=13 submission=14 background_buffer=1 box_x=104 background_plane=31 box_plane=51 priority_plane=59 latency_us=16459
+frame n=14 submission=15 background_buffer=1 box_x=112 background_plane=31 box_plane=51 priority_plane=59 latency_us=16245
+frame n=15 submission=16 background_buffer=1 box_x=121 background_plane=31 box_plane=51 priority_plane=59 latency_us=16377
+frame n=16 submission=17 background_buffer=1 box_x=129 background_plane=31 box_plane=51 priority_plane=59 latency_us=16507
+frame n=17 submission=18 background_buffer=1 box_x=137 background_plane=31 box_plane=51 priority_plane=59 latency_us=15771
+frame n=18 submission=19 background_buffer=1 box_x=145 background_plane=31 box_plane=51 priority_plane=59 latency_us=16113
+frame n=19 submission=20 background_buffer=1 box_x=153 background_plane=31 box_plane=51 priority_plane=59 latency_us=15925
+frame n=20 submission=21 background_buffer=1 box_x=161 background_plane=31 box_plane=51 priority_plane=59 latency_us=15991
+frame n=21 submission=22 background_buffer=1 box_x=169 background_plane=31 box_plane=51 priority_plane=59 latency_us=15965
+frame n=22 submission=23 background_buffer=1 box_x=177 background_plane=31 box_plane=51 priority_plane=59 latency_us=15998
+frame n=23 submission=24 background_buffer=1 box_x=185 background_plane=31 box_plane=51 priority_plane=59 latency_us=16021
+frame n=24 submission=25 background_buffer=1 box_x=193 background_plane=31 box_plane=51 priority_plane=59 latency_us=16023
+frame n=25 submission=26 background_buffer=1 box_x=201 background_plane=31 box_plane=51 priority_plane=59 latency_us=16032
+frame n=26 submission=27 background_buffer=1 box_x=209 background_plane=31 box_plane=51 priority_plane=59 latency_us=15988
+frame n=27 submission=28 background_buffer=1 box_x=217 background_plane=31 box_plane=51 priority_plane=59 latency_us=16065
+frame n=28 submission=29 background_buffer=1 box_x=225 background_plane=31 box_plane=51 priority_plane=59 latency_us=15891
+frame n=29 submission=30 background_buffer=1 box_x=233 background_plane=31 box_plane=51 priority_plane=59 latency_us=16128
+frame n=30 submission=31 background_buffer=2 box_x=242 background_plane=31 box_plane=51 priority_plane=59 latency_us=15911
+frame n=31 submission=32 background_buffer=2 box_x=250 background_plane=31 box_plane=51 priority_plane=59 latency_us=16144
+frame n=32 submission=33 background_buffer=2 box_x=258 background_plane=31 box_plane=51 priority_plane=59 latency_us=16020
+frame n=33 submission=34 background_buffer=2 box_x=266 background_plane=31 box_plane=51 priority_plane=59 latency_us=15826
+frame n=34 submission=35 background_buffer=2 box_x=274 background_plane=31 box_plane=51 priority_plane=59 latency_us=16127
+frame n=35 submission=36 background_buffer=2 box_x=282 background_plane=31 box_plane=51 priority_plane=59 latency_us=16008
+frame n=36 submission=37 background_buffer=2 box_x=290 background_plane=31 box_plane=51 priority_plane=59 latency_us=15984
+frame n=37 submission=38 background_buffer=2 box_x=298 background_plane=31 box_plane=51 priority_plane=59 latency_us=16018
+frame n=38 submission=39 background_buffer=2 box_x=306 background_plane=31 box_plane=51 priority_plane=59 latency_us=16151
+frame n=39 submission=40 background_buffer=2 box_x=314 background_plane=31 box_plane=51 priority_plane=59 latency_us=15903
+frame n=40 submission=41 background_buffer=2 box_x=322 background_plane=31 box_plane=51 priority_plane=59 latency_us=16012
+frame n=41 submission=42 background_buffer=2 box_x=330 background_plane=31 box_plane=51 priority_plane=59 latency_us=16021
+frame n=42 submission=43 background_buffer=2 box_x=338 background_plane=31 box_plane=51 priority_plane=59 latency_us=16137
+frame n=43 submission=44 background_buffer=2 box_x=346 background_plane=31 box_plane=51 priority_plane=59 latency_us=16347
+frame n=44 submission=45 background_buffer=2 box_x=354 background_plane=31 box_plane=51 priority_plane=59 latency_us=16355
+frame n=45 submission=46 background_buffer=2 box_x=363 background_plane=31 box_plane=51 priority_plane=59 latency_us=16253
+frame n=46 submission=47 background_buffer=2 box_x=371 background_plane=31 box_plane=51 priority_plane=59 latency_us=16316
+frame n=47 submission=48 background_buffer=2 box_x=379 background_plane=31 box_plane=51 priority_plane=59 latency_us=16465
+frame n=48 submission=49 background_buffer=2 box_x=387 background_plane=31 box_plane=51 priority_plane=59 latency_us=16207
+frame n=49 submission=50 background_buffer=2 box_x=395 background_plane=31 box_plane=51 priority_plane=59 latency_us=16328
+frame n=50 submission=51 background_buffer=2 box_x=403 background_plane=31 box_plane=51 priority_plane=59 latency_us=16358
+frame n=51 submission=52 background_buffer=2 box_x=411 background_plane=31 box_plane=51 priority_plane=59 latency_us=16419
+frame n=52 submission=53 background_buffer=2 box_x=419 background_plane=31 box_plane=51 priority_plane=59 latency_us=16325
+frame n=53 submission=54 background_buffer=2 box_x=427 background_plane=31 box_plane=51 priority_plane=59 latency_us=16196
+frame n=54 submission=55 background_buffer=2 box_x=435 background_plane=31 box_plane=51 priority_plane=59 latency_us=16313
+frame n=55 submission=56 background_buffer=2 box_x=443 background_plane=31 box_plane=51 priority_plane=59 latency_us=16311
+frame n=56 submission=57 background_buffer=2 box_x=451 background_plane=31 box_plane=51 priority_plane=59 latency_us=16357
+frame n=57 submission=58 background_buffer=2 box_x=459 background_plane=31 box_plane=51 priority_plane=59 latency_us=16365
+frame n=58 submission=59 background_buffer=2 box_x=467 background_plane=31 box_plane=51 priority_plane=59 latency_us=16263
+frame n=59 submission=60 background_buffer=2 box_x=475 background_plane=31 box_plane=51 priority_plane=59 latency_us=16462
+frame n=60 submission=61 background_buffer=1 box_x=484 background_plane=31 box_plane=51 priority_plane=59 latency_us=16224
+frame n=61 submission=62 background_buffer=1 box_x=492 background_plane=31 box_plane=51 priority_plane=59 latency_us=16116
+frame n=62 submission=63 background_buffer=1 box_x=500 background_plane=31 box_plane=51 priority_plane=59 latency_us=16350
+frame n=63 submission=64 background_buffer=1 box_x=508 background_plane=31 box_plane=51 priority_plane=59 latency_us=16285
+frame n=64 submission=65 background_buffer=1 box_x=516 background_plane=31 box_plane=51 priority_plane=59 latency_us=16343
+frame n=65 submission=66 background_buffer=1 box_x=524 background_plane=31 box_plane=51 priority_plane=59 latency_us=16343
+frame n=66 submission=67 background_buffer=1 box_x=532 background_plane=31 box_plane=51 priority_plane=59 latency_us=16344
+frame n=67 submission=68 background_buffer=1 box_x=540 background_plane=31 box_plane=51 priority_plane=59 latency_us=16370
+frame n=68 submission=69 background_buffer=1 box_x=548 background_plane=31 box_plane=51 priority_plane=59 latency_us=16326
+frame n=69 submission=70 background_buffer=1 box_x=556 background_plane=31 box_plane=51 priority_plane=59 latency_us=16312
+frame n=70 submission=71 background_buffer=1 box_x=564 background_plane=31 box_plane=51 priority_plane=59 latency_us=16347
+frame n=71 submission=72 background_buffer=1 box_x=572 background_plane=31 box_plane=51 priority_plane=59 latency_us=16361
+frame n=72 submission=73 background_buffer=1 box_x=580 background_plane=31 box_plane=51 priority_plane=59 latency_us=16332
+frame n=73 submission=74 background_buffer=1 box_x=588 background_plane=31 box_plane=51 priority_plane=59 latency_us=16353
+frame n=74 submission=75 background_buffer=1 box_x=596 background_plane=31 box_plane=51 priority_plane=59 latency_us=16352
+frame n=75 submission=76 background_buffer=1 box_x=605 background_plane=31 box_plane=51 priority_plane=59 latency_us=16392
+frame n=76 submission=77 background_buffer=1 box_x=613 background_plane=31 box_plane=51 priority_plane=59 latency_us=16199
+frame n=77 submission=78 background_buffer=1 box_x=621 background_plane=31 box_plane=51 priority_plane=59 latency_us=16357
+frame n=78 submission=79 background_buffer=1 box_x=629 background_plane=31 box_plane=51 priority_plane=59 latency_us=16362
+frame n=79 submission=80 background_buffer=1 box_x=637 background_plane=31 box_plane=51 priority_plane=59 latency_us=16349
+frame n=80 submission=81 background_buffer=1 box_x=645 background_plane=31 box_plane=51 priority_plane=59 latency_us=16355
+frame n=81 submission=82 background_buffer=1 box_x=653 background_plane=31 box_plane=51 priority_plane=59 latency_us=16374
+frame n=82 submission=83 background_buffer=1 box_x=661 background_plane=31 box_plane=51 priority_plane=59 latency_us=16372
+frame n=83 submission=84 background_buffer=1 box_x=669 background_plane=31 box_plane=51 priority_plane=59 latency_us=16190
+frame n=84 submission=85 background_buffer=1 box_x=677 background_plane=31 box_plane=51 priority_plane=59 latency_us=16346
+frame n=85 submission=86 background_buffer=1 box_x=685 background_plane=31 box_plane=51 priority_plane=59 latency_us=16332
+frame n=86 submission=87 background_buffer=1 box_x=693 background_plane=31 box_plane=51 priority_plane=59 latency_us=16357
+frame n=87 submission=88 background_buffer=1 box_x=701 background_plane=31 box_plane=51 priority_plane=59 latency_us=16418
+frame n=88 submission=89 background_buffer=1 box_x=709 background_plane=31 box_plane=51 priority_plane=59 latency_us=16210
+frame n=89 submission=90 background_buffer=1 box_x=717 background_plane=31 box_plane=51 priority_plane=59 latency_us=16456
+frame n=90 submission=91 background_buffer=2 box_x=726 background_plane=31 box_plane=51 priority_plane=59 latency_us=16235
+frame n=91 submission=92 background_buffer=2 box_x=734 background_plane=31 box_plane=51 priority_plane=59 latency_us=16347
+frame n=92 submission=93 background_buffer=2 box_x=742 background_plane=31 box_plane=51 priority_plane=59 latency_us=16466
+frame n=93 submission=94 background_buffer=2 box_x=750 background_plane=31 box_plane=51 priority_plane=59 latency_us=16215
+frame n=94 submission=95 background_buffer=2 box_x=758 background_plane=31 box_plane=51 priority_plane=59 latency_us=16462
+frame n=95 submission=96 background_buffer=2 box_x=766 background_plane=31 box_plane=51 priority_plane=59 latency_us=16218
+frame n=96 submission=97 background_buffer=2 box_x=774 background_plane=31 box_plane=51 priority_plane=59 latency_us=16350
+frame n=97 submission=98 background_buffer=2 box_x=782 background_plane=31 box_plane=51 priority_plane=59 latency_us=16334
+frame n=98 submission=99 background_buffer=2 box_x=790 background_plane=31 box_plane=51 priority_plane=59 latency_us=16438
+frame n=99 submission=100 background_buffer=2 box_x=798 background_plane=31 box_plane=51 priority_plane=59 latency_us=16363
+frame n=100 submission=101 background_buffer=2 box_x=806 background_plane=31 box_plane=51 priority_plane=59 latency_us=16240
+frame n=101 submission=102 background_buffer=2 box_x=814 background_plane=31 box_plane=51 priority_plane=59 latency_us=16447
+frame n=102 submission=103 background_buffer=2 box_x=822 background_plane=31 box_plane=51 priority_plane=59 latency_us=16249
+frame n=103 submission=104 background_buffer=2 box_x=830 background_plane=31 box_plane=51 priority_plane=59 latency_us=16462
+frame n=104 submission=105 background_buffer=2 box_x=838 background_plane=31 box_plane=51 priority_plane=59 latency_us=16319
+frame n=105 submission=106 background_buffer=2 box_x=847 background_plane=31 box_plane=51 priority_plane=59 latency_us=16365
+frame n=106 submission=107 background_buffer=2 box_x=855 background_plane=31 box_plane=51 priority_plane=59 latency_us=16237
+frame n=107 submission=108 background_buffer=2 box_x=863 background_plane=31 box_plane=51 priority_plane=59 latency_us=16456
+frame n=108 submission=109 background_buffer=2 box_x=871 background_plane=31 box_plane=51 priority_plane=59 latency_us=16352
+frame n=109 submission=110 background_buffer=2 box_x=879 background_plane=31 box_plane=51 priority_plane=59 latency_us=16229
+frame n=110 submission=111 background_buffer=2 box_x=887 background_plane=31 box_plane=51 priority_plane=59 latency_us=16441
+frame n=111 submission=112 background_buffer=2 box_x=895 background_plane=31 box_plane=51 priority_plane=59 latency_us=16344
+frame n=112 submission=113 background_buffer=2 box_x=903 background_plane=31 box_plane=51 priority_plane=59 latency_us=16261
+frame n=113 submission=114 background_buffer=2 box_x=911 background_plane=31 box_plane=51 priority_plane=59 latency_us=16434
+frame n=114 submission=115 background_buffer=2 box_x=919 background_plane=31 box_plane=51 priority_plane=59 latency_us=16351
+frame n=115 submission=116 background_buffer=2 box_x=927 background_plane=31 box_plane=51 priority_plane=59 latency_us=16242
+frame n=116 submission=117 background_buffer=2 box_x=935 background_plane=31 box_plane=51 priority_plane=59 latency_us=16459
+frame n=117 submission=118 background_buffer=2 box_x=943 background_plane=31 box_plane=51 priority_plane=59 latency_us=16344
+frame n=118 submission=119 background_buffer=2 box_x=951 background_plane=31 box_plane=51 priority_plane=59 latency_us=16327
+frame n=119 submission=120 background_buffer=2 box_x=960 background_plane=31 box_plane=51 priority_plane=59 latency_us=16347
+step label=priority-refused expect="nothing changes: the last picture with the red tell-tale stays"
+refusal name=7-layers-beyond-6-planes layers=7 result=refused error="Plan(NoPlane { layer: 6, reasons: OUTPUT | IN_USE })" screen_kept=true events=-
+refusal name=priority-in-HWLX layers=3 result=refused error="Plan(NoPlane { layer: 2, reasons: OUTPUT | FORMAT })" screen_kept=true events=-
+step label=priority-kept expect="blue background with white edge, yellow rectangle at the right edge in the middle, red tell-tale with white edge in the upper right corner"
+assign step=priority-kept layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1280x800 dst=0,0,1280x800
+assign step=priority-kept layer=1 buffer=3 plane=51 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,320x200 dst=960,300,320x200
+assign step=priority-kept layer=2 buffer=4 plane=59 kind=overlay zpos=2 alpha=0xffff blend=Premultiplied src=0,0,256x133 dst=984,25,256x133
+plan step=priority-kept layers=3 assigned=3 planes=31,51,59
+commit step=priority-kept submission=121 validate_us=304 commit_us=256 latency_us=11769
+hold step=priority-kept seconds=40
+priority_result frames=120 presented=120 priority_plane=59 priority_plane_after=59 priority_released=0 priority_checksum_before=63d729986c1fcc65 priority_checksum_after=63d729986c1fcc65 app_changes=119 refused=2 tried=2 planes_on_output=6
+resources scenario=priority-hold wall_ms=42167 cpu_user_ms=110 cpu_sys_ms=80 cpu_pct=0.5 rss_kib=1136 peak_rss_kib=1136
+VERDICT priority-hold PASS priority layer kept on plane 59 over 120 frames and 119 application changes; 2 frames that could not keep it refused whole

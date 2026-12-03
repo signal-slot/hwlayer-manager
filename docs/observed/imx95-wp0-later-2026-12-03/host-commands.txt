@@ -1,0 +1,29 @@
+Command lines of the session, 2026-12-03 (UTC). The board's ssh destination comes from the
+farm lease (IMX95_SSH); it is not written here.
+
+# Host: cross-build at commit 817338a (integration tip)
+scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
+#   -> target/aarch64-unknown-linux-musl/release/drm-harness (ELF aarch64, static)
+#   sha256 df2c45d6771c671145e286bb53926d1e89d4b3d6b4553cd8a949a651c5e88aa3 (same on the board after scp)
+
+# Host -> board, /tmp only
+ssh "$IMX95_SSH" -- mkdir -p /tmp/wp0
+scp target/aarch64-unknown-linux-musl/release/drm-harness scripts/wp0-later-run.sh "$IMX95_SSH":/tmp/wp0/
+
+# Display owner stop, the run, one retry of priority-hold for its picture, display owner start
+scripts/imx95-session.sh display-owner stop
+scripts/imx95-session.sh --out OUT run wp0-later -- sh /tmp/wp0/wp0-later-run.sh \
+    --connector LVDS --seconds 25 --hold 5 /tmp/wp0/drm-harness /tmp/wp0/out
+scripts/imx95-session.sh --out OUT run priority-hold-retry -- /tmp/wp0/drm-harness \
+    --device /dev/dri/card0 --connector LVDS --seconds 40 --source master priority-hold
+scripts/imx95-session.sh display-owner start      # printed: weston.service is active again
+# then: copy /tmp/wp0/out back, rm -rf /tmp/wp0 on the board
+
+# Host: pictures through the camera unit's MCP tool, capture_debug raw=true (whole 4608x2592
+# frame, upside down), taken when the board's scenario log showed the held step.
+# Rectified to an upright 1280x800 picture with the homography of rectify-homography.py.txt
+# (Pillow 13.0.0 from the PyPI wheel, host only), then:
+python3 scripts/scenario-expect.py --scenario S --width 1280 --height 800 --rotation 0 --panel full > S.expect.json
+python3 scripts/camera-check.py raw/S-camera-rect.png S.expect.json --rotation 0 --panel full    # S.camera-check.txt
+python3 scripts/camera-check.py raw/S-camera-rect.png S.harness-expect.json --rotation 0 --panel full  # S.harness-check.txt
+python3 -I scripts/wp0-later-summary.py --camera S=S.camera-check.txt ... raw/video-ui.log raw/priority-hold.log raw/producer-crash.log
