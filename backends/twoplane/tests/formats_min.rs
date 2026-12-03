@@ -61,7 +61,9 @@ fn build_static_library() -> PathBuf {
 fn build_and_run(arg: &str) -> String {
     let library = build_static_library();
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
-    let source = dir.join("formats_min_test.c");
+    // One source file per case: the three tests run in parallel, and a shared
+    // file could be compiled while another test is rewriting it.
+    let source = dir.join(format!("formats_min_test_{arg}.c"));
     let program = dir.join(format!("composition_formats_min_{arg}"));
     std::fs::write(&source, C_PROGRAM).unwrap();
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());

@@ -1,0 +1,57 @@
+# Session log, Toradex Verdin iMX95 (imx95-dpu, kernel 6.6.157-7.8.0), 2026-12-03 (UTC).
+# Login, host and addresses are left out. Times are board UTC (board and host agreed to the minute).
+#
+# State as found, 19:21Z (read only):
+#   systemctl is-active weston -> active (weston.service, the only display unit)
+#   /sys/class/drm: card0, card0-LVDS-1 connected, first mode 1280x800
+#   modetest -p: CRTC 39 fb 95 1280x800, CRTC 50 fb 0; plane 31 on CRTC 39 fb 95, planes 42 51 59 67 75 83 fb 0
+#   plane zpos values (Weston's state): 31=0 42=0 51=1 59=2 67=1 75=1 83=1
+#   camera (tailvision, whole frame, upside down): Weston desktop, patterned background, panel with clock "Thu Dec 03, 07:21 PM"
+#   /tmp: tmpfs, no liftoff-board.* directory
+#
+# 1. scripts/liftoff-board-run.sh, unchanged, as printed (script-console.txt):
+#    BOARD_SSH=<board> scripts/liftoff-board-run.sh --bin-dir <bin> --frames tools/liftoff-crosscheck/frames/board/imx95-m1.xcheck \
+#        --device /dev/dri/card0 --out <out> --iterations 100 --display-unit weston
+SESSION start=2026-12-03 19:21Z (host UTC) kernel=6.6.157-7.8.0 device=/dev/dri/card0 iterations=100
+DISPLAY-ACTIVE-UNITS: weston.service
+UNIT weston.service: active before the run
+mode card0-LVDS-1 1280x800;
+STEP driver_real exit=0
+STEP liftoff-crosscheck exit=1
+WARN: result.txt or liftoff.out was not fetched
+UNIT weston.service: active again
+CLEANUP: board work directory removed
+restore: ok
+run: FAILED
+#    exit status 1. crosscheck.err: "liftoff.out: line 30: bad verdict "skipped:unsupported-format"" (harness defect H1 of
+#    docs/liftoff-board-rpi5-2026-11-29.md, still present at 3b3d6ff). The script's fetched driver output is script-liftoff.out.
+#
+# 2. Hand repeat of the script's steps 1-6 with the H1 join workaround (19:22Z). A board-side sh file in the mktemp
+#    directory ran: systemctl stop weston.service; driver_real; sed rewriting each
+#    "frame N NAME liftoff verdict=skipped:R ..." line to "frame N NAME skipped:R" (liftoff.join.out, every other line
+#    unchanged); liftoff-crosscheck real on liftoff.join.out; systemctl start weston.service from an EXIT trap.
+#    A first attempt ran the same steps correctly but its fetch failed (a quoting mistake in the host-side scp) and its
+#    directory was already removed; it was repeated at once. Only the second attempt's files are kept.
+START 2026-12-03 19:22Z (board UTC)
+UNIT weston.service: active before the run
+Stopping 'weston.service', but its triggering units are still active:
+weston.socket
+UNIT weston.service: inactive after stop
+STEP driver_real exit=0
+liftoff-crosscheck real: 34 frames, 100 iterations, driver imx95-dpu, result in result.txt
+classes: liftoff-more-planes=1 not-compared(liftoff-skipped)=1 same-split=32
+STEP liftoff-crosscheck exit=0 (on liftoff.join.out)
+UNIT weston.service: active
+END 2026-12-03 19:22Z
+FETCH result.txt liftoff.out liftoff.join.out driver.err crosscheck.err: ok (tar over ssh)
+CLEANUP: board work directory removed (ls -d: No such file or directory)
+restore: ok   (by hand, the script's criteria: weston.service active again, work directory gone)
+run: ok       (by hand, the script's criteria: driver_real exit 0, liftoff-crosscheck exit 0 on the joined file, result.txt fetched)
+#
+# Post-run state, 19:22:54Z (read only):
+systemctl is-active weston -> active   (ActiveEnterTimestamp 2026-12-03 19:22:46 UTC)
+#   card0-LVDS-1 first mode 1280x800; no /tmp/liftoff-board.* directory
+#   modetest -p: same as before except the framebuffer id on CRTC 39 / plane 31 (95 -> 94, Weston's new buffer)
+#   debugfs dri/0/state: same plane, CRTC and zpos values as before; only fb id and buffer addresses differ
+#   dmesg: no line after the boot-time messages (last at 22.5 s after boot, 2026-12-03 boot), none from the run
+#   camera: the same Weston desktop, clock "Thu Dec 03, 07:23 PM"
