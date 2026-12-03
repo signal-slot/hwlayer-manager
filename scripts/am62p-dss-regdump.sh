@@ -15,9 +15,9 @@
 # tidss_dispc.c:276-286): vidl1 +0x2000, vid +0x6000, ovr1 +0x7000,
 # ovr2 +0x8000, vp1 +0xa000, vp2 +0xb000. The GO bit is DISPC_VP_CONTROL bit 5
 # (docs/am62p-dss-gobit-source.md, tidss_dispc.c:1155-1164).
-# The register OFFSETS inside a region (below) are from tidss_dispc_regs.h at
-# Linux tag v6.12 (the tag the other AM62P docs cite); each block names its
-# source. They can be overridden through the environment.
+# The register OFFSETS inside a region (below) are read from
+# tidss_dispc_regs.h @ v6.6 (not observed on hardware); each line names its
+# define. They can be overridden through the environment.
 #
 # Mapping to the parser's names: VP0=vp1, VP1=vp2; OVR0=ovr1, OVR1=ovr2;
 # VID0=vidl1, VID1=vid.
@@ -30,17 +30,17 @@ BASE_OVR1=${DSS_BASE_OVR1:-0x30208000}
 BASE_VID0=${DSS_BASE_VID0:-0x30202000}
 BASE_VID1=${DSS_BASE_VID1:-0x30206000}
 
-# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h, Linux tag v6.12.
-OFF_VP_CONTROL=${DSS_OFF_VP_CONTROL:-0x04}               # DISPC_VP_CONTROL
-OFF_VP_SIZE_SCREEN=${DSS_OFF_VP_SIZE_SCREEN:-0x50}       # DISPC_VP_SIZE_SCREEN
-# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h, Linux tag v6.12 (VID block).
-OFF_VID_GLOBAL_ALPHA=${DSS_OFF_VID_GLOBAL_ALPHA:-0x1fc} # DISPC_VID_GLOBAL_ALPHA
-OFF_VID_SIZE=${DSS_OFF_VID_SIZE:-0x220}                  # DISPC_VID_SIZE
-OFF_VID_ATTRIBUTES=${DSS_OFF_VID_ATTRIBUTES:-0x20}       # DISPC_VID_ATTRIBUTES
-# tidss_dispc_regs.h v6.12 has only DISPC_VID_K2G_POSITION (0x214, K2G): AM62P keeps the position in OVR ATTRIBUTES, so this line is not meaningful on AM62P.
-OFF_VID_POSITION=${DSS_OFF_VID_POSITION:-0x214}          # DISPC_VID_K2G_POSITION
-# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h, Linux tag v6.12 (OVR block).
-OFF_OVR_ATTRIBUTES=${DSS_OFF_OVR_ATTRIBUTES:-0x20}       # DISPC_OVR_ATTRIBUTES(n) = 0x20 + 4*n
+# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h @ v6.6.
+OFF_VP_CONTROL=${DSS_OFF_VP_CONTROL:-0x04}               # DISPC_VP_CONTROL, tidss_dispc_regs.h @ v6.6
+OFF_VP_SIZE_SCREEN=${DSS_OFF_VP_SIZE_SCREEN:-0x50}       # DISPC_VP_SIZE_SCREEN, tidss_dispc_regs.h @ v6.6
+# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h @ v6.6 (VID block).
+OFF_VID_GLOBAL_ALPHA=${DSS_OFF_VID_GLOBAL_ALPHA:-0x1fc} # DISPC_VID_GLOBAL_ALPHA, tidss_dispc_regs.h @ v6.6
+OFF_VID_SIZE=${DSS_OFF_VID_SIZE:-0x220}                  # DISPC_VID_SIZE, tidss_dispc_regs.h @ v6.6
+OFF_VID_ATTRIBUTES=${DSS_OFF_VID_ATTRIBUTES:-0x20}       # DISPC_VID_ATTRIBUTES, tidss_dispc_regs.h @ v6.6
+# tidss_dispc_regs.h @ v6.6 has only DISPC_VID_K2G_POSITION (0x214, K2G): AM62P keeps the position in OVR ATTRIBUTES, so this line is not meaningful on AM62P.
+OFF_VID_POSITION=${DSS_OFF_VID_POSITION:-0x214}          # DISPC_VID_K2G_POSITION, tidss_dispc_regs.h @ v6.6
+# Offsets: drivers/gpu/drm/tidss/tidss_dispc_regs.h @ v6.6 (OVR block).
+OFF_OVR_ATTRIBUTES=${DSS_OFF_OVR_ATTRIBUTES:-0x20}       # DISPC_OVR_ATTRIBUTES(n) = 0x20 + 4*n, tidss_dispc_regs.h @ v6.6
 OVR_LAYERS=2
 
 skip() { echo "REGDUMP SKIP: $1"; exit 0; }

@@ -32,10 +32,10 @@ ovr2 +0x8000, vp1 +0xa000, vp2 +0xb000) come from `docs/am62p-dss-source.md`
 bit is `DISPC_VP_CONTROL` bit 5 (`docs/am62p-dss-gobit-source.md`).
 
 **The offsets of each register inside its region** are those of the script,
-read from `drivers/gpu/drm/tidss/tidss_dispc_regs.h` at Linux tag `v6.12`
-(the tag the other AM62P docs cite). The block bases above come from the
-6.6.163 Toradex tree. Not checked: that the 6.6 tree has the same offsets
-as `v6.12`, and the AM62P feature-table bases rest on an earlier study
+read from `drivers/gpu/drm/tidss/tidss_dispc_regs.h` at Linux tag `v6.6`
+(`tidss_dispc_regs.h @ v6.6`), the same major version as the 6.6.163 Toradex
+tree the block bases come from. Not checked: the vendor tree's own copy of the
+header, and the AM62P feature-table bases rest on an earlier study
 (`tidss_dispc.c` was not re-read).
 
 | Register | Offset |
@@ -51,7 +51,7 @@ as `v6.12`, and the AM62P feature-table bases rest on an earlier study
 **These values are read from source, not observed on a board.** Compare
 them with the TRM before relying on a value.
 
-`VID POSITION`: `v6.12` has no AM62P `VID_POSITION`, only the K2G
+`VID POSITION`: `v6.6` has no AM62P `VID_POSITION`, only the K2G
 `DISPC_VID_K2G_POSITION` (`0x214`). The line is kept so the output keeps
 its 16 lines for the parser; its value is not meaningful on AM62P. The
 plane position is in the `OVR ATTRIBUTES` lines.

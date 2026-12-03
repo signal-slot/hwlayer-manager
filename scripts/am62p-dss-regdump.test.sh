@@ -26,7 +26,7 @@ PATH="$T/bin:$PATH" sh "$T/sh/dump.sh" > "$T/out.txt" || fail "dump exit"
 grep -q '^VP0 CONTROL = 0x00000021$' "$T/out.txt" || fail "VP0 CONTROL line"
 python3 -I "$here/am62p-dss-regs.py" --json "$T/out.txt" > "$T/parsed.json" || fail "parser rejected output"
 grep -q '"go": true' "$T/parsed.json" || fail "GO bit not parsed"
-# Offsets (tidss_dispc_regs.h, Linux v6.12): the fake echoes the address read.
+# Offsets (tidss_dispc_regs.h, @ v6.6): the fake echoes the address read.
 for l in 'VP0 SIZE_SCREEN = 0x01df031f' 'VP1 CONTROL = 0x3020b004' 'VP1 SIZE_SCREEN = 0x3020b050' \
   'VID0 ATTRIBUTES = 0x30202020' 'VID1 ATTRIBUTES = 0x30206020' 'VID1 SIZE = 0x30206220' \
   'VID1 GLOBAL_ALPHA = 0x302061fc' 'VID1 POSITION = 0x30206214' \
