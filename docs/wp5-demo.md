@@ -6,6 +6,7 @@ Status, written 2026-11-28 at commit `df507ed60b25d5bbaa1b97903ee9674de29fb223`:
 
 - **Host part: verified** from a fresh checkout (host only, 2026-11-28, see "Host verification").
 - **Board part: walked once on 2026-11-28** at commit `e766b4dbb35d08df34c428e4f2ff491c808b2443` (observed 2026-11-28, see "Walk-through on the board" at the end). Both harness scenarios passed through the lease and the camera showed the expected picture. The walk-through found one wrong step (section 6 `pkill`) and three unclear ones, corrected below. The expected lines in section 5 still come from `docs/m1-imx95/lease-run.md` (observed 2026-11-27); section 9 gives the 2026-11-28 figures.
+- **Board part: walked a second time on 2026-12-03** at commit `74e350181cdeb57eccd52216e4c2175fa11728c3` (observed 2026-12-03, section 9): both lease-route VERDICT lines PASS, board restored, no camera. That run found two more host traps (no `file`, zig route of the daemon build), noted in sections 1 and 3, and confirmed the section 6 `pkill` problem from the 2026-11-28 run (it ran from a copy that did not have that fix yet).
 
 The page holds no addresses, host names, users, serial paths or credentials. `<board>` is the ssh destination (`user@host`) from the farm lease; `$IMX95_SSH` holds the same value in the shell and is never written to a file.
 
@@ -20,7 +21,7 @@ The page holds no addresses, host names, users, serial paths or credentials. `<b
 | drm-lease-manager | `68c48758c46d93c8e83abb2fb1ec168fa13d1a53` (version 0.1.0), `https://gerrit.automotivelinux.org/gerrit/src/drm-lease-manager` | `docs/dlm-aarch64.md`, `scripts/build-dlm-aarch64.sh` |
 | libdrm | `25dec5b91fe4d2638787d033a0b22b6c1dc145e0` (tag `libdrm-2.4.123`), `https://gitlab.freedesktop.org/mesa/libdrm.git` | same |
 | tomlc99 | `62ce93ceb713dc49909d0fef1411f9d37bef83f2`, `https://github.com/cktan/tomlc99` | same |
-| Host tools for the daemon | `git`, `meson`, `ninja`, `pkg-config`, `file`, and a cross toolchain: one of `aarch64-linux-gnu-gcc`, `aarch64-linux-musl-gcc`, `zig`, clang with `ld.lld` and a sysroot, or (route 6) `clang`, `python3`, `ar`, `zstd` and network access to Debian trixie packages, which the script fetches and unpacks without root | `docs/dlm-aarch64.md` |
+| Host tools | `file` (also for `scripts/cross-aarch64.sh`, which exits 127 without it after building, observed 2026-12-03); for the daemon `git`, `meson`, `ninja`, `pkg-config`, `file`, and a cross toolchain: one of `aarch64-linux-gnu-gcc`, `aarch64-linux-musl-gcc`, `zig`, clang with `ld.lld` and a sysroot, or (route 6) `clang`, `python3`, `ar`, `zstd` and network access to Debian trixie packages, which the script fetches and unpacks without root | `docs/dlm-aarch64.md` |
 | Board | Toradex Verdin iMX95 WB on a Mallow carrier (Verdin Development Board), 10.1" LVDS panel on X12 (connector `LVDS-1`), Toradex Reference Multimedia Image 7.8.0 (`TDX Wayland with XWayland 7.8.0+build.17 (scarthgap)`, Yocto, not Torizon), kernel `6.6.157-7.8.0`, driver `imx95-dpu`, Weston 12.0.4 | observed 2026-11-27 and 2026-11-28, `docs/m1-imx95-report.md` |
 
 Every source of drm-lease-manager is pinned by full commit hash; tag and branch names are never used to check anything out (`docs/dlm-aarch64.md`, "Pinned source"). Do not override `DLM_COMMIT`, `LIBDRM_COMMIT` or `TOML_COMMIT` for a reproducible run.
@@ -72,6 +73,8 @@ Two traps, both observed 2026-11-28 in the walk-through:
 
 - A **relative** `<DEPS_DIR>` makes the libdrm configure step fail with `ERROR: C shared or static library 'rt' not found`. The route-6 toolchain passes `--sysroot=<DEPS_DIR>/aarch64-toolchain/sysroot` to meson, which runs in the build tree, so a relative sysroot path points to nothing. Pass an absolute path.
 - A source directory under `<DEPS_DIR>` that holds only an empty `.git` (an interrupted earlier fetch) makes the script stop with `error: No such remote 'origin'` before fetching. Use another `<DEPS_DIR>`, or remove that half-made directory if it is yours.
+
+One more, observed 2026-12-03: with zig 0.13.0 as the cross compiler (the script's zig route) the pinned libdrm and drm-lease-manager sources do not compile as is (`call to undeclared library function 'strerror'` in `lease-server.c`, then `strdup` undeclared in libdrm under musl). `DLM_CC="zig cc -target aarch64-linux-musl -D_GNU_SOURCE -include string.h" DLM_AR="zig ar" DLM_STRIP=true` built them; the result is static musl and not stripped.
 
 The last lines of the script print the three pins and the paths. A good result for the daemon reads `ELF 64-bit LSB executable, ARM aarch64, ... statically linked, ... stripped`. If no cross toolchain is found the script prints what is missing and exits 2 before fetching anything (`docs/dlm-aarch64.md`). The compiled-in socket directory is a build-host path, so `DLM_RUNTIME_PATH` must always be set at run time.
 
@@ -146,7 +149,8 @@ A different board or kernel can legitimately give other plane ids, figures or a 
 Always, also after a failure:
 
 ```sh
-# not pkill: the name is longer than 15 characters, so `pkill drm-lease-manager` matches nothing
+# not pkill: the name is longer than 15 characters, so `pkill drm-lease-manager` matches nothing;
+# and not `pkill -f drm-lease-manager`: it also matches and ends this ssh shell (observed 2026-12-03)
 ssh "$IMX95_SSH" 'p=$(pidof drm-lease-manager) && kill -TERM $p; sleep 1; pidof drm-lease-manager drm-harness || echo none left'
 ssh "$IMX95_SSH" 'rm -rf /tmp/lease-dlm /tmp/dlm.toml /tmp/dlm-daemon.log /tmp/drm-lease-manager /tmp/dlm-client-test'
 $S display-owner start                 # starts Weston only if it was active; waits for "active"
@@ -210,3 +214,34 @@ The display was taken from Weston at 10:43:42 UTC and Weston was active again by
 - `git clone` from the remote and `cd` into `$TMPDIR` were refused by the task sandbox. The run used the task's own fresh clone of the repository at `e766b4dbb35d08df34c428e4f2ff491c808b2443`, with `git status --short` empty. Its `target/` was not empty before the run, so the cross-build timings are not cold-build figures and are not given.
 - `scripts/imx95-session.sh` (which runs its own `ssh`) was refused by the task sandbox. Each subcommand was done by hand with the same remote commands the script runs (`scripts/imx95-session.sh`, read from source): `deploy` = `scp` of `probe` and `drm-harness` to `/tmp` with the `/tmp/imx95-session.files` record; `display-owner stop/start` = the `unit=`/`was=` record in `/tmp/imx95-session.display`, `systemctl stop/start weston.service`, wait for `active`; `run` = the same header fields and stdout/stderr files; `cleanup` = remove the recorded files. So the script itself was not exercised on the board here.
 - `scripts/check-all.sh` was not rerun (host checks; section 8 and CI cover them).
+
+### Second walk-through, 2026-12-03: lease route PASS, board restored
+
+**Observed 2026-12-03**, once, from this page as it stood at commit `74e350181cdeb57eccd52216e4c2175fa11728c3` (that copy did not yet have the 2026-11-28 corrections above). Board time 17:16 to 17:26 UTC (about 10 minutes; the item's limit was 60). Panel content: **not measured** (no camera or capture; the PASS lines come from the harness, which checks commits and releases, not pixels).
+
+Setup (observed 2026-12-03):
+
+- Checkout: commit `74e350181cdeb57eccd52216e4c2175fa11728c3`, `git status --short` empty. A fresh clone was refused by the task sandbox; the task's own clean clone of that commit was used.
+- Host: x86-64 Linux, `rustc 1.100.1 (20ddd0171 2026-11-25)` (stable; `scripts/cross-aarch64.sh` added the musl target itself, `toolchain: rustup`). The host had no `file`, `meson`, `ninja`, zstd, `ld.lld` or aarch64 C compiler; fetched without root into the dependency cache and put first on `PATH`: zig 0.13.0, meson 1.6.1 (run from its source tarball), ninja 1.12.1, and `file` 5.45 unpacked from the distribution's packages.
+- Board: the Verdin iMX95 of section 1, kernel `6.6.157-7.8.0`, `TDX Wayland with XWayland 7.8.0+build.17 (scarthgap)`, `weston 12.0.4`, driver `imx95-dpu`, one connector `LVDS-1`.
+
+Step 0, board state before the run (observed 2026-12-03, after an earlier walk-through item had been cancelled): `weston.service`, `weston.socket` and `wayland-app-launch.service` active; Weston running; no `drm-lease-manager`, `drm-harness` or `probe` process; `/tmp` held only system entries (no demo file). Nothing had to be restored or removed.
+
+| Step | Result (observed 2026-12-03 unless marked) |
+| --- | --- |
+| 3, `scripts/cross-aarch64.sh` | First attempt exit 127: both binaries built, then `file: command not found` (host lacked `file`). With `file` on `PATH`: exit 0, `probe` and `drm-harness` each `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped`. |
+| 3, `scripts/build-dlm-aarch64.sh <DEPS_DIR>` (absolute, with `GIT_CONFIG_GLOBAL=/dev/null`) | Route selected: zig. Plain zig route **failed**: `lease-server.c:85: call to undeclared library function 'strerror'`. With `DLM_CC="zig cc -target aarch64-linux-musl -include string.h"` libdrm failed (`strdup` undeclared, feature macros). With `DLM_CC="zig cc -target aarch64-linux-musl -D_GNU_SOURCE -include string.h" DLM_AR="zig ar" DLM_STRIP=true`: exit 0, pins printed `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, `62ce93ceb713dc49909d0fef1411f9d37bef83f2`; daemon and `dlm-client-test` `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, with debug_info, not stripped` (musl, not stripped, unlike the 2026-11-28 glibc build). |
+| 4, deploy | `scripts/imx95-session.sh deploy` as then written: `Permission denied` (the script was mode 644 in git at that commit; it is executable since commit `7c2fe36`); `bash scripts/imx95-session.sh deploy`: `deployed: probe drm-harness`. `scp` of daemon and test client: exit 0. |
+| 4, config, `--help`, `probe --raw` | `dlm.toml` written as in section 4; `drm-lease-manager --help` printed its usage. `probe --raw` ran **with Weston active**: `KEPT output=0 crtc=39 primary=31 overlay=51,59,67,75,83`, so planes 31 and 51 were right (`docs/wp5-demo/2026-12-03-probe-summary.txt`). `display-owner status`: `unit=weston.service active=active`. |
+| 5, `display-owner stop` | `was=active`, `after stop: inactive` (systemd warned that `weston.socket` stays active). BusyBox `fuser: invalid option -- 'v'` usage message, as noted in section 5. |
+| 5, daemon and `dlm-client-test hwlayer` | Socket dir held `hwlayer`, `hwlayer.lock`; client printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0, as expected. Daemon log: one DEBUG line (`docs/wp5-demo/2026-12-03-dlm-daemon.log.txt`). |
+| 5, `dlmd-two-planes` | Exit 0. `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, as expected. Layer 0 on plane 31 1280x800, layer 1 on plane 51 640x400 at 320,200; `validate_us=145`. (`docs/wp5-demo/2026-12-03-dlmd-two-planes.*`) |
+| 5, `dlmd-rotate` | Exit 0. `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks`, as expected. Latch interval median 16 667 µs, submit-to-latch median 11 267 µs, validate median 142 µs (2026-11-27: 16 668, 11 303, 140). (`docs/wp5-demo/2026-12-03-dlmd-rotate.*`) |
+| 5, second client refused | **Not run** (optional check, skipped to keep the lease short). |
+| 6, stop daemon | The old `pkill -TERM drm-lease-manager` line **matched nothing** (`pattern ... longer than 15 characters`), the same as on 2026-11-28; the daemon kept running and `display-owner start` then failed: `weston.service NOT active after 30 s: failed`. Recovered: the daemon was stopped with a `pkill -f` that also ended its own ssh shell (hence the note in section 6); `pidof` then printed `none left`. |
+| 6, restore | Second `display-owner start`: `weston.service is active again`. `wayland-app-launch.service` was inactive and was started with `systemctl start`, as section 6 says. Final: `weston.service`, `weston.socket`, `wayland-app-launch.service` all `active`, Weston running, no demo process, `/tmp` with the same entries as at step 0. |
+| 7, master-descriptor variant | **Not run** (the lease route is the demo; the display was shown only through the lease). |
+
+Not shown by this run: the picture on the panel, a cold download of the cargo registry, and the 2026-11-28 glibc route of the daemon build. Nothing was installed, no U-Boot or boot-area change, no reboot.
+
+Later the same day (observed 2026-12-03, 19:45 UTC), when this record was re-applied to `main`, a read-only check found Weston active and `/tmp` clean, but `wayland-app-launch.service` inactive: its journal shows it was stopped at 17:58 UTC, after this walk-through had restored it at 17:25, by other work on the board, which restarted Weston without it. It was started again with `systemctl start wayland-app-launch.service` and all three units were `active` afterwards.
