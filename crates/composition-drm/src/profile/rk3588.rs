@@ -45,12 +45,27 @@
 //! - `max_source` 4096x4320 on both classes: source (`max_input`,
 //!   `REG:2525`, checked in `V2C:1042-1051` for every window, no per-class
 //!   limit). Not measured on the board. The vendor 4096x7680 is not used.
-//! - Transforms: none reported, `transforms` stays as KMS gave it (the DRM
-//!   backend reports no rotation). Source says Cluster offers rotate 90/270
-//!   and reflect X/Y and Esmart reflect Y (`REG:1131-1132`, `REG:1207`),
-//!   but the board's `rotation` property was recorded with its current value
-//!   only (rotate-0), not with its supported bits (observed 2026-11-27), so
-//!   design §4 option (a) is not taken until a dump lists them.
+//! - Transforms, per window class, set to exactly the measured set (any
+//!   bit KMS reported is replaced, so no unmeasured bit survives): Cluster
+//!   rotate-0, rotate-90, rotate-270, reflect-x and reflect-y; Esmart
+//!   rotate-0 and reflect-y. Observed 2026-11-28 (`rotation_probe`,
+//!   `TEST_ONLY`, `docs/rk3588-vop2-session-rotation-2026-11-28.md`,
+//!   `tests/data/rk3588/rotation-session-2026-11-28.txt`): Cluster planes
+//!   33, 45 and 51 accepted those five and refused rotate-180 with EINVAL;
+//!   Esmart planes 57, 63, 69 and 75 accepted only rotate-0 and reflect-y.
+//!   Matches source (Cluster rotate 90/270 and reflect X/Y, Esmart reflect
+//!   Y: `REG:1131-1132`, `REG:1207`). The class comes from the AFBC test
+//!   above; the session's class was taken from the accepted set (inferred),
+//!   and both agree on the recorded planes (inferred: the Cluster planes
+//!   are the ones listing AFBC, observed 2026-11-27).
+//! - Cluster plane 39 (no active CRTC reachable) was skipped by the probe
+//!   (observed 2026-11-28); it gets the Cluster set by class (inferred).
+//!   Combined values (rotate-90 with reflect-x, reflect-x with reflect-y)
+//!   were accepted on Cluster (observed 2026-11-28) but the core mask has
+//!   no combined bits, so nothing is claimed for them (inferred). Whether
+//!   a Cluster rotation needs an AFBC buffer is not modelled; every Cluster
+//!   format is AFBC on this kernel (observed 2026-11-27), so the planner
+//!   cannot pair a rotation with a linear Cluster buffer (inferred).
 //! - Formats and modifiers stay as KMS listed them: Cluster 14 formats under
 //!   9 AFBC modifiers (126 pairs, no linear, no NV12), Esmart 21 linear
 //!   formats including NV12 (observed 2026-11-27). Only the first 32 pairs of
@@ -85,7 +100,9 @@
 //! it must not accept one the profile refuses, except through the inferred
 //! items above.
 
-use composition_core::{Capabilities, LayerTraits, PlaneCaps, ResourceGroup, ScaleLimits, Size};
+use composition_core::{
+    Capabilities, LayerTraits, PlaneCaps, ResourceGroup, ScaleLimits, Size, Transform,
+};
 
 /// Arm modifier vendor (AFBC), in the top byte of a modifier.
 const VENDOR_ARM: u64 = 0x08;
@@ -126,14 +143,30 @@ impl Window {
             Window::Esmart => (scaling, max_source),
         }
     }
+
+    /// Transforms the class accepted on the board (`TEST_ONLY`, 2026-11-28).
+    const fn transforms(self) -> u8 {
+        match self {
+            Window::Cluster => {
+                Transform::Normal.mask()
+                    | Transform::Rotate90.mask()
+                    | Transform::Rotate270.mask()
+                    | Transform::FlipH.mask()
+                    | Transform::FlipV.mask()
+            }
+            Window::Esmart => Transform::Normal.mask() | Transform::FlipV.mask(),
+        }
+    }
 }
 
 /// Adds the RK3588 VOP2 constraints to `caps`.
 pub(super) fn apply_rk3588_vop2(caps: &mut Capabilities) {
     for plane in caps.planes.as_mut_slice() {
-        let (scaling, max_source) = Window::of(plane).limits();
+        let window = Window::of(plane);
+        let (scaling, max_source) = window.limits();
         plane.scaling = Some(scaling);
         plane.max_source = Some(max_source);
+        plane.transforms = window.transforms();
     }
 
     // Widened so that a (currently unreachable) count of 32 cannot overflow.

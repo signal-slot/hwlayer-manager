@@ -10,21 +10,19 @@
 //! for each transform and assert what the engine does.
 //!
 //! The profile's transform claim (source: `profile/rk3588.rs` module doc and
-//! `apply_rk3588_vop2`): it adds none. `transforms` stays as KMS reported it,
-//! and the board's `rotation` property was recorded with its current value
-//! only (observed 2026-11-27), so the recorded mask has no bit beyond
-//! rotate-0. Expectation: every non-`Normal` transform is refused with
-//! `NoPlane` carrying `RejectReasons::TRANSFORM`; `Normal` is accepted. The
-//! profile also removes nothing: a mask KMS did report survives it.
+//! `apply_rk3588_vop2`): it sets exactly the measured set per window class
+//! (rotation session, observed 2026-11-28): Cluster (a plane listing AFBC)
+//! rotate-0/90/270 and reflect-x/y, Esmart (any other) rotate-0 and
+//! reflect-y, replacing whatever mask the caps carried. This model lists
+//! linear XR24 on every plane, so the profile takes every plane for Esmart.
+//! Expectation: `Normal` and `FlipV` are accepted; every other transform is
+//! refused with `NoPlane` carrying `RejectReasons::TRANSFORM`.
 //!
 //! FINDINGS
-//! - Window class gap: today's public API does not tell Cluster and Esmart
-//!   apart (see `crates/composition-drm/tests/profile_window_class.rs`), and
-//!   the profile gives both classes the same transform claim (none added).
-//!   So every plane is treated alike here. Source says Cluster offers rotate
-//!   90/270 and reflect X/Y and Esmart reflect Y only; a per-class rotation
-//!   test needs profile-tighten to add class handling first. Window classes
-//!   are not modelled in this file.
+//! - Window classes: the profile tells them apart by AFBC modifiers only.
+//!   This linear-only model has no Cluster plane, so the Cluster set is not
+//!   exercised here (`composition-drm`'s `profile_rk3588.rs` and
+//!   `rotation_rk3588.rs` cover it on the recorded format lists).
 //! - Combination: `composition_core::Transform` is one value, not a set of
 //!   flags, so "rotate plus reflect" cannot be requested as such. The
 //!   combination tested is `Rotate180`, which is reflect-x plus reflect-y;
@@ -142,22 +140,27 @@ fn outcome(e: &mut Engine<FakeBackend>, t: Transform) -> Result<u32, RejectReaso
     }
 }
 
+/// The Esmart set the profile claims (observed 2026-11-28).
+const ESMART: u8 = Transform::Normal.mask() | Transform::FlipV.mask();
+
 #[test]
-fn profile_adds_no_transform_claim_on_any_plane() {
-    let before = recorded();
+fn profile_claims_the_esmart_set_on_every_linear_plane() {
     let after = profiled(recorded());
-    for (b, a) in before.planes.as_slice().iter().zip(after.planes.as_slice()) {
-        assert_eq!(a.transforms, b.transforms, "plane {}", a.id.0);
-        assert_eq!(a.transforms & !Transform::Normal.mask(), 0);
+    for a in after.planes.as_slice() {
+        assert_eq!(a.transforms, ESMART, "plane {}", a.id.0);
     }
 }
 
 #[test]
-fn every_transform_except_normal_is_refused_to_composition() {
+fn only_normal_and_flip_v_reach_a_plane() {
     let mut e = engine(profiled(recorded()));
-    // Normal takes the primary that reaches the output.
+    // Normal and reflect-y take the primary that reaches the output.
     assert_eq!(outcome(&mut e, Transform::Normal), Ok(33));
-    for t in ALL.into_iter().filter(|t| *t != Transform::Normal) {
+    assert_eq!(outcome(&mut e, Transform::FlipV), Ok(33));
+    for t in ALL
+        .into_iter()
+        .filter(|t| !matches!(t, Transform::Normal | Transform::FlipV))
+    {
         let reasons = outcome(&mut e, t).expect_err("must be refused");
         assert!(
             reasons.contains(RejectReasons::TRANSFORM),
@@ -194,11 +197,14 @@ fn rotate_180_stands_for_the_reflect_x_plus_reflect_y_combination() {
 }
 
 #[test]
-fn a_mask_kms_reported_survives_the_profile_and_is_honoured_per_plane() {
-    // Hypothetical mask: planes 33/45/51 report rotate 90/270 and both
-    // reflects, the others nothing. The profile must keep it as is.
+fn a_mask_kms_reported_is_replaced_by_the_class_set() {
+    // Hypothetical mask: planes 33/45/51 report rotate 90/180/270 and both
+    // reflects. The profile replaces it with the measured set of the class
+    // it sees (Esmart here: linear formats only), so rotate-90 and
+    // rotate-180 no longer reach any plane.
     let hyp = Transform::Normal.mask()
         | Transform::Rotate90.mask()
+        | Transform::Rotate180.mask()
         | Transform::Rotate270.mask()
         | Transform::FlipH.mask()
         | Transform::FlipV.mask();
@@ -210,23 +216,15 @@ fn a_mask_kms_reported_survives_the_profile_and_is_honoured_per_plane() {
     }
     let caps = profiled(caps);
     for p in caps.planes.as_slice() {
-        let expect = if matches!(p.id.0, 33 | 45 | 51) {
-            hyp
-        } else {
-            0
-        };
-        assert_eq!(p.transforms, expect, "plane {}", p.id.0);
+        assert_eq!(p.transforms, ESMART, "plane {}", p.id.0);
     }
     let mut e = engine(caps);
-    for t in [
-        Transform::Rotate90,
-        Transform::Rotate270,
-        Transform::FlipH,
-        Transform::FlipV,
-    ] {
-        assert_eq!(outcome(&mut e, t), Ok(33), "{t:?}");
+    assert_eq!(outcome(&mut e, Transform::FlipV), Ok(33));
+    for t in [Transform::Rotate90, Transform::Rotate180] {
+        let reasons = outcome(&mut e, t).unwrap_err();
+        assert!(
+            reasons.contains(RejectReasons::TRANSFORM),
+            "{t:?}: {reasons:?}"
+        );
     }
-    // Rotate180 is in that mask on no plane.
-    let reasons = outcome(&mut e, Transform::Rotate180).unwrap_err();
-    assert!(reasons.contains(RejectReasons::TRANSFORM), "{reasons:?}");
 }

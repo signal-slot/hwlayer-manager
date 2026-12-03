@@ -14,9 +14,10 @@
 //! accepted rotate-90 is Cluster, the others Esmart (inferred, as in the
 //! session record).
 //!
-//! The profile claims no transform today. One test pins that, another asserts
-//! that every transform a profile claims for a class was accepted on the
-//! board; `profile-tighten` must revisit both.
+//! The profile claims exactly the measured set per class (Cluster
+//! rotate-0/90/270 and reflect-x/y, Esmart rotate-0 and reflect-y). One test
+//! pins those masks, another asserts that every transform the profile claims
+//! for a class was accepted on the board.
 
 use composition_core::{
     BlendMode, Capabilities, FormatModifier, Modifier, OutputCaps, OutputId, PixelFormat,
@@ -205,14 +206,28 @@ fn every_transform_the_profile_claims_was_accepted_on_the_board() {
 }
 
 #[test]
-fn profile_claims_no_transform_today() {
-    // Today the profile sets no transform on either class, although Cluster
-    // accepts rotate-90/270 and both reflects and Esmart accepts reflect-y.
-    // `profile-tighten` is to raise this to the measured set (never including
-    // rotate-180 on Cluster); update this test and the one above then.
+fn profile_claims_the_measured_masks() {
+    // Cluster never claims rotate-180 (refused with EINVAL on the board);
+    // Esmart claims exactly rotate-0 and reflect-y.
     let mut c = caps();
     DriverProfile::Rk3588Vop2.apply(&mut c);
+    let m = measured();
+    let cluster = Transform::Normal.mask()
+        | Transform::Rotate90.mask()
+        | Transform::Rotate270.mask()
+        | Transform::FlipH.mask()
+        | Transform::FlipV.mask();
+    let esmart = Transform::Normal.mask() | Transform::FlipV.mask();
     for p in c.planes.as_slice() {
-        assert_eq!(p.transforms, 0, "plane {:?}", p.id);
+        let vals = &m[&p.id.0];
+        match class_of(vals) {
+            Class::Cluster => {
+                assert_eq!(p.transforms, cluster, "plane {:?}", p.id);
+                assert_eq!(p.transforms & Transform::Rotate180.mask(), 0);
+            }
+            Class::Esmart => assert_eq!(p.transforms, esmart, "plane {:?}", p.id),
+        }
+        // The claim is the measured set, not only a subset of it.
+        assert_eq!(p.transforms, accepted(vals), "plane {:?}", p.id);
     }
 }

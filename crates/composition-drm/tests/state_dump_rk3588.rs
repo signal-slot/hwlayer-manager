@@ -19,7 +19,7 @@
 //! Cluster1 and Esmart1 both 1). They are distinct within each window class,
 //! and Cluster0, the only plane bound to a CRTC, has 0.
 
-use composition_core::{Capabilities, PlaneCaps, PlaneId};
+use composition_core::{Capabilities, PlaneCaps, PlaneId, Transform};
 use composition_drm::DriverProfile;
 
 mod common;
@@ -276,9 +276,21 @@ fn profile_agrees_with_the_recorded_plane_count_and_classes() {
             "{}",
             sp.name
         );
-        // rotation=1 (rotate-0 only) in the dump: the profile offers no
-        // transform.
-        assert_eq!(pc.transforms, 0, "{}", sp.name);
+        // rotation=1 (rotate-0 only) is the dump's current value; the
+        // profile offers the measured set per class (rotation session,
+        // observed 2026-11-28): never rotate-180, rotate-90 on Cluster only.
+        assert_eq!(
+            pc.transforms & Transform::Rotate180.mask(),
+            0,
+            "{}",
+            sp.name
+        );
+        assert_eq!(
+            pc.transforms & Transform::Rotate90.mask() != 0,
+            is_cluster(pc),
+            "{}",
+            sp.name
+        );
     }
     let clusters = caps.planes.iter().filter(|p| is_cluster(p)).count();
     assert_eq!(clusters, 4);

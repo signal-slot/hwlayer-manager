@@ -13,10 +13,11 @@
 //!   detection API and defaults to `Generic`; the caller names it. Applying
 //!   a profile to another SoC's caps is not refused (pinned below).
 //! - `Rk3588Vop2` sorts Cluster (AFBC, Arm vendor modifier) from Esmart
-//!   internally, but both classes then receive the same limits. Through the
-//!   public API the two classes are therefore NOT told apart: the result is
-//!   identical. The only observable class difference is the one KMS already
-//!   reported (formats), which the profile keeps.
+//!   internally. Both classes receive the same scaling, source and budget
+//!   limits; the transform mask is the one claim that differs by class (the
+//!   measured rotation set, observed 2026-11-28: Cluster rotate-0/90/270 and
+//!   reflect-x/y, Esmart rotate-0 and reflect-y). Formats are kept as KMS
+//!   reported them.
 //! - `Vc4Hvs5` and `Vc4Hvs6` differ in `max_source`, resource groups, and
 //!   HVS6 removing T-tiled/SAND64 pairs. The recorded planes carry none of
 //!   those pairs, so on recorded data the format lists are unchanged.
@@ -57,15 +58,15 @@ fn default_profile_is_generic_and_changes_nothing() {
 }
 
 #[test]
-fn rk3588_classes_exist_in_the_recording_but_get_identical_claims() {
+fn rk3588_classes_get_identical_limits_and_class_transforms() {
     let before = load(RK_PROBE);
     let after = applied(RK_PROBE, DriverProfile::Rk3588Vop2);
     let cluster = before.planes.iter().filter(|p| is_afbc(p)).count();
     let esmart = before.planes.len() - cluster;
     assert_eq!((cluster, esmart), (4, 4));
 
-    // Everything the profile sets is the same for every plane, whatever
-    // its class: the classes are not told apart by the result.
+    // The limits the profile sets are the same for every plane, whatever
+    // its class; only the transform mask differs.
     let want = Some(ScaleLimits {
         max_upscale: 8 << 16,
         max_downscale: 8 << 16,
@@ -78,7 +79,10 @@ fn rk3588_classes_exist_in_the_recording_but_get_identical_claims() {
         assert_eq!(new.kind, old.kind);
         assert_eq!(new.zpos, old.zpos);
         assert_eq!(new.outputs, old.outputs);
-        assert_eq!(new.transforms, old.transforms);
+        // Transforms are the one claim that differs by class (the measured
+        // rotation set, observed 2026-11-28): `profile_rk3588.rs` pins it.
+        assert_eq!(old.transforms, 0);
+        assert_ne!(new.transforms, 0);
     }
     // One shared budget for all planes, not one per class.
     assert_eq!(after.resource_groups.len(), 1);
@@ -91,7 +95,8 @@ fn rk3588_classes_exist_in_the_recording_but_get_identical_claims() {
 #[test]
 fn rk3588_claims_do_not_depend_on_the_class_evidence() {
     // Stripping the AFBC pairs from every plane (so every plane looks like
-    // Esmart) changes nothing the profile sets: the class has no effect.
+    // Esmart) changes none of the limits the profile sets; only the
+    // transform mask follows the class.
     let mut stripped = load(RK_PROBE);
     for plane in stripped.planes.as_mut_slice() {
         let mut kept = composition_core::fixed::FixedVec::new();
@@ -109,6 +114,7 @@ fn rk3588_claims_do_not_depend_on_the_class_evidence() {
     for (a, b) in with_afbc.planes.iter().zip(stripped.planes.iter()) {
         assert_eq!(a.scaling, b.scaling);
         assert_eq!(a.max_source, b.max_source);
+        assert_eq!(b.transforms, with_esmart_mask());
     }
     assert_eq!(with_afbc.resource_groups, stripped.resource_groups);
 }
@@ -165,4 +171,9 @@ fn profile_is_not_checked_against_the_soc() {
         .iter()
         .filter(|p| p.kind != PlaneKind::Cursor)
         .all(|p| p.max_source == Some(Size::new(8192, 8192))));
+}
+
+/// Esmart's measured transform set (observed 2026-11-28).
+fn with_esmart_mask() -> u8 {
+    composition_core::Transform::Normal.mask() | composition_core::Transform::FlipV.mask()
 }
