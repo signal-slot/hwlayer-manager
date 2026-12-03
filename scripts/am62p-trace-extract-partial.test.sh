@@ -7,9 +7,8 @@
 #   B1: a wrap that cut the newest run's banner and first scenes, and no older
 #       banner survives.
 #   B2: the same cut, but an older run's banner survives before it.
-# For each case it prints what the extractor returned. It never fixes the
-# extractor. A case that returns a stale run or mixed runs prints
-# KNOWN-LIMITATION and does not fail.
+# For each case it prints what the extractor returned. B1 that returns a stale run or mixed runs prints
+# KNOWN-LIMITATION and does not fail. B2 must be refused (exit 1, WARNING).
 # Run: sh scripts/am62p-trace-extract-partial.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
 tool=$here/am62p-trace-extract.py
@@ -70,14 +69,10 @@ else
 fi
 
 run B2
-if mixed; then
-    echo "KNOWN-LIMITATION: B2 (older and newer run lines mixed)"
-elif [ "$rc" -eq 0 ] && [ "$nold" -gt 0 ]; then
-    echo "KNOWN-LIMITATION: B2 (older run returned as the newest, exit 0, no warning)"
-elif [ "$rc" -ne 0 ] && [ -s "$root/B2.err" ]; then
-    echo "ok: B2 exit $rc with a reason on stderr, nothing mixed"
+if [ "$rc" -eq 1 ] && grep -q '^WARNING: stale run refused' "$root/B2.err" && [ ! -s "$root/B2.out" ]; then
+    echo "ok: B2 stale older run mixed with banner-less newer run refused, exit 1, WARNING on stderr, no stdout"
 else
-    echo "FAIL: B2 unexpected result (exit $rc)"; fail=1
+    echo "FAIL: B2 not refused (exit $rc, mixed=$(mixed && echo yes || echo no), older-run lines $nold)"; fail=1
 fi
 
 [ $fail -eq 0 ] && echo PASS

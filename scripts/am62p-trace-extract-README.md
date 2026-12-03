@@ -39,11 +39,28 @@ not part of the run and are not printed.
 | Status | Meaning |
 | --- | --- |
 | 0 | a complete run was found and printed |
-| 1 | no run, or the last run is incomplete: reason on stderr (`no RESULT line`, `missing SCENE 7`) |
+| 1 | no run, the last run is incomplete (`no RESULT line`, `missing SCENE 7`), or a stale run is refused (`WARNING: stale run refused`); reason on stderr, nothing on stdout |
 | 2 | usage error, or the file cannot be read |
 
 Exit 0 only says the run is complete. `RESULT FAIL` still exits 0; the verdict
 is for `am62p-scenes.py summary`, which exits 1 on a failed scene.
+
+## Warnings
+
+Every `WARNING:` line goes to stderr. Unless noted, stdout and the exit status
+are unchanged (a complete run still exits 0).
+
+| WARNING text starts with | Meaning | Exit |
+| --- | --- | --- |
+| `N NUL run(s) inside a line were deleted` | NUL bytes in the middle of a line were removed and the text around them joined | unchanged |
+| `banner glued to preceding text, which is dropped` | a banner follows a fragment on one line (lost newline); the fragment is dropped | unchanged |
+| `N line(s) after the first RESULT dropped` | lines follow the run's first `RESULT` and are not printed | unchanged |
+| `stale run refused` | after the `RESULT` of the last banner's run, `SCENE` lines follow that do not restart at 1 or that go backwards, and the dump's first line is not cut mid-line (a cut first line marks a ring wrap whose older tail follows the newest run, which is only dropped): an older run with its banner is mixed with a newer run whose banner was lost to the wrap | 1, no stdout |
+
+The `incomplete run: ...` and `no run found: ...` messages are not
+`WARNING` lines; they come with exit 1. A trailing `SCENE 1 ... RESULT` after
+the first `RESULT` still only gives the "lines dropped" warning. Test:
+`sh scripts/am62p-trace-extract-partial.test.sh` (case B2).
 
 ## Test
 
@@ -55,6 +72,6 @@ fixtures are not board output; `generate.py` there rebuilds them.
 ## Limits
 
 A wrap that cuts the newest run's banner and its `SCENE 1` line makes it
-incomplete (`missing SCENE 1`). If an older run's banner survives after the
-newest run's `RESULT`, the older banner counts as the newest run. Neither
+incomplete (`missing SCENE 1`). An older run's banner that survives before a
+banner-less newer run is refused (see Warnings), not repaired. Neither
 happens with one run per boot, the case the board session uses.
