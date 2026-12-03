@@ -81,6 +81,13 @@
 #     systemd instance names (getty, serial-getty, modprobe). These rules are
 #     NOT applied to a line that mentions ssh, scp, sftp or rsync, so
 #     an ssh target with a hex-only host name stays flagged.
+#   - systemd unit instances with their unit suffix, "NAME@INSTANCE.service"
+#     (also .socket, .target, .timer; getty@tty1.service, foo@bar1.socket),
+#     as check-no-farm-ids.sh's ALLOW list does. The instance part has no
+#     dot, so a dotted host name ending in ".service" is not blanked, and
+#     ".services" (a real TLD) is not a unit suffix. Applied on ssh lines
+#     too: a unit name is never an ssh target, and any other ssh target on
+#     the line is still reported.
 #   - name@HOST for an exact public mailing-list or archive domain
 #     (lists.freedesktop.org, vger.kernel.org, lore.kernel.org,
 #     mail-archive.com, lists.infradead.org, lists.linaro.org,
@@ -113,7 +120,10 @@
 #     Any other credential on the same line is still reported.
 #   - FIXTURES below: sample values another script's self-test writes on
 #     purpose and documented format strings that look like a pattern, allowed
-#     per file and per text only.
+#     per file and per text only. An entry "commit:<sha>" (7+ hex digits)
+#     names a commit message: it matches the commit whose full sha starts
+#     with those digits, independent of git's abbreviation length. Hits in
+#     commit messages are printed as commit:<12-digit sha>:<line>.
 
 # --c7 BASE_REF [PATH...]: opt-in, reproduces the plan's acceptance grep c7
 #   git diff BASE_REF -- PATHS | grep -Ei '<c7 pattern>'
@@ -296,8 +306,11 @@ while IFS= read -r l; do
 done >"$raw"
 
 # Commit messages (none in the path form).
+# The stream keys a message by its FULL sha (git rev-list output), so a
+# "commit:" FIXTURES entry never depends on how many digits git's abbreviation
+# uses in a given clone (core.abbrev, object count). report() prints 12 digits.
 [ "$filemode" -eq 1 ] || for c in $(git rev-list "$log_range"); do
-    s=$(git rev-parse --short "$c")
+    s=$c
     git log -1 --format=%B "$c" |
     {
         i=1
@@ -338,12 +351,6 @@ scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name 
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
 commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
-crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
-scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
-scripts/check-m3-report.test.sh|aa:bb:cc:dd:ee:ff|fake MAC the M3 report check must reject
-scripts/check-m3-report.test.sh|root@verdinhost|fake ssh target the M3 report check must reject
-docs/m2scene-metric-gaps.md|WxH@N\.NNNHz|display-mode format string with an N rate placeholder, not an ssh target
-scripts/recompute-board-metrics-README.md|WxH@HZHz|display-mode format string in the metrics tool docs, not an ssh target
 scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
@@ -354,7 +361,13 @@ i=1
 while [ "$i" -le "$n_fx" ]; do
     fpath=$(sed -n "${i}p" "$work/fx-paths")
     fre=$(sed -n "${i}p" "$work/fx-res")
-    grep -vE "^${fpath}:[0-9]+${tab}.*(${fre})" "$stream" >"$work/fx-next" || true
+    # "commit:<sha prefix>" (7+ hex digits) matches the commit whose full sha
+    # starts with that prefix, whatever abbreviation length the clone uses.
+    case $fpath in
+    commit:*) fkey="${fpath}[0-9a-f]*" ;;
+    *) fkey=$fpath ;;
+    esac
+    grep -vE "^${fkey}:[0-9]+${tab}.*(${fre})" "$stream" >"$work/fx-next" || true
     mv "$work/fx-next" "$stream"
     i=$((i + 1))
 done
@@ -373,6 +386,7 @@ s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
+s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
@@ -402,7 +416,8 @@ uh_filter() {
 }
 
 # report KIND: reads matching stream lines, appends "KIND: where: text".
-report() { sed "s/^/$1: /; s/$tab/: /" >>"$hits"; }
+# A commit is printed with a fixed 12-digit sha (deterministic across clones).
+report() { sed -E "s/^commit:([0-9a-f]{12})[0-9a-f]*:/commit:\1:/; s/^/$1: /; s/$tab/: /" >>"$hits"; }
 
 # Reads stream lines; prints those where PAT still matches after the
 # placeholder tokens (SED expression $1) are blanked out of the text.

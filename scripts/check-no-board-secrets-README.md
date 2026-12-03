@@ -36,7 +36,8 @@ current directory).
 ## What it matches
 
 Normal mode reports each hit as `kind: file:line: text` (commit messages
-as `commit:<short sha>:<line>`). Kinds:
+as `commit:<sha>:<line>`, always 12 sha digits whatever git's
+abbreviation setting). Kinds:
 
 | Kind | Matches |
 |---|---|
@@ -68,7 +69,12 @@ flagged.
   and archive domains; kernel mailing-list archive URLs with an `@` in the
   message id. The pin, unit-address and mailing-list rules do **not** apply
   to a line that mentions `ssh`, `scp`, `sftp` or `rsync`, so an ssh target
-  stays flagged.
+  stays flagged. A systemd unit instance written with its unit suffix
+  (`getty@tty1.service`, `foo@bar1.socket`, `.target`, `.timer`; the same
+  shape check-no-farm-ids.sh allows) is blanked on every line, ssh lines
+  included: the instance part has no dot, so a dotted host name (even one
+  ending in `.service`) is not blanked, and any other `user@host` on the line
+  is still reported.
 - `tty`: the rpmsg tty node (the RPMSG name) is not a UART; a virtual
   terminal path (`/dev/tty` followed only by digits, such as VT 7) is allowed.
   USB, ACM, by-id and by-path serial paths are still rejected, also on a
@@ -107,6 +113,11 @@ flagged.
     the credential regex.
   - `scripts/liftoff-report-lint-README.md`: explains that a four-part
     version string looks like an IPv4 address.
+  Per-file, per-text FIXTURES entries (the same text elsewhere is reported)
+  are listed with their reasons in the script. A `commit:<sha>` entry (such
+  as `commit:4ae432f`, whose message names the ttyS device family, not a
+  device path) is a sha prefix matched against the full sha, so it holds in
+  any clone whatever abbreviation length git uses.
   The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
