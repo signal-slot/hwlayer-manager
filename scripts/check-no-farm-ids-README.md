@@ -10,6 +10,8 @@ rule that no board addresses or credentials appear in files or commits.
 
 Run it from anywhere inside the repository; it changes to the top level
 itself. It takes no options and reads no environment variables.
+It is plain POSIX sh: `dash -n` parses it, and `sh`, `dash` or `bash` run it
+with the same result.
 
 - Without arguments it scans tracked files only (`git grep`), so an untracked
   file is not checked until it is added.
@@ -37,9 +39,11 @@ A credential is a name followed by a literal value. For `token`, identifiers
 (`self.x`), calls (`ReadyToken(7)`, `size_of::<T>()`), types (`u64`,
 `*mut u64`), hex numbers (`0xDEAD_BEEF`) and prose after `token:` ("no token:
 complete") are not credentials. Known gaps: an unquoted all-letter token value
-(`token=abcdefgh`), an unquoted all-digit value, and an unquoted value directly
+(`token=` followed by letters only), an unquoted all-digit value, and an unquoted value directly
 followed by `(`, `:` or `<` are not caught; quote the value to be flagged.
-A quoted token value and a password value still fail (see the test cases).
+A quoted token value, a quoted value inside `Some(...)`, a hex literal of 12 or
+more digits and a password value still fail (see the test cases); a short hex
+poison value such as `0xDEAD_BEEF` does not.
 
 Not rejected, so no false alarms: loopback and unspecified addresses, the
 RFC 5737 documentation ranges, board kernel/BSP version numbers that look like
@@ -61,7 +65,8 @@ Skipped lines and files:
   (`redact-board-log*.sh`, `board-run-bundle-scenarios.test.sh`,
   `check-sow-risks.test.sh`), each named by file and text with a reason in
   the table, never a glob over `scripts/`;
-- systemd unit instance names (`modprobe@drm.service`, `getty@tty1.service`) are allowlisted by pattern;
+- systemd unit instance names (`modprobe@drm.service`, `getty@tty1.service`,
+  `serial-getty@ttyS0.service`, `serial-getty@ttyAMA0.service`) are allowlisted by pattern;
 - never scanned: the script itself, `Cargo.lock` and `scripts/testdata/`.
 
 To allow something new, add a narrow entry with a reason to the allowlist or

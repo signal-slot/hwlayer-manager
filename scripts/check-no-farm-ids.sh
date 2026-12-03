@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Fail if a tracked file contains a farm identifier: board address, host name,
 # serial/UART path, ssh target, MAC address or credential.
 #
@@ -19,21 +19,26 @@
 # are blanked out of a matched line, then the category regex is tested again
 # on what is left, so an allowed string never hides another identifier on the
 # same line.  Keep each regex narrow and give every entry a reason.
-# Re-exec under bash when started as `sh` (dash): the code below is bash.
-if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
-set -euo pipefail
+# This script is POSIX sh: it parses with `dash -n` and runs unchanged under
+# dash, bash or any POSIX shell (no arrays, no [[, no here-strings, no local).
+set -eu
 
-# Resolve FILE arguments before changing directory.
-FILES=()
+# quote WORD: print WORD as one single-quoted shell word, safe for eval.
+quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# Resolve FILE arguments before changing directory.  FILES_Q holds them as
+# single-quoted words (paths relative to the top level when inside it).
+top=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
+FILES_Q=''
+nfiles=0
 for a in "$@"; do
   if [ ! -f "$a" ]; then echo "check-no-farm-ids: no such file: $a" >&2; exit 2; fi
-  FILES+=("$(cd "$(dirname "$a")" && pwd -P)/$(basename "$a")")
+  abs="$(cd "$(dirname "$a")" && pwd -P)/$(basename "$a")"
+  case $abs in "$top"/*) abs=${abs#"$top"/} ;; esac
+  FILES_Q="$FILES_Q $(quote "$abs")"
+  nfiles=$((nfiles + 1))
 done
-cd "$(git rev-parse --show-toplevel)"
-top=$(pwd -P)
-for i in "${!FILES[@]}"; do
-  case ${FILES[$i]} in "$top"/*) FILES[$i]=${FILES[$i]#"$top"/} ;; esac
-done
+cd "$top"
 
 SQ="'"
 IPV4='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}($|[^0-9])'
@@ -50,10 +55,12 @@ MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
 # Identifiers, types, calls, 0x.. numbers and prose after "token:" are not
 # credentials.  An unquoted all-letter token value is not caught (accepted).
 CREDVAL='([A-Za-z][A-Za-z_-]*[0-9]|[1-9][0-9]*[A-Za-z_-]|[A-Za-z][A-Za-z_-]*[+/])[A-Za-z0-9_+/.-]*($|[^A-Za-z0-9_+/.(:<-])'
-CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|'"$CREDVAL"')'
+CRED='(password|passwd)[[:space:]]*[=:][[:space:]]*["'"$SQ"']?[^[:space:]"'"$SQ"'$<{(]{3,}|token[[:space:]]*[=:][[:space:]]*(["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|Some\([[:space:]]*["'"$SQ"'][^[:space:]"'"$SQ"'][^"'"$SQ"']{2,}["'"$SQ"']|0[xX][0-9A-Fa-f]{12,}([^0-9A-Fa-f_]|$)|'"$CREDVAL"')'
 
 # Allowlist (regex|reason).  The reason is everything after the last '|'.
-ALLOW=(
+# One entry per line; the wrapping single quotes are part of the entry text
+# and are stripped again when the entries are read.
+ALLOW=$(cat <<'ALLOW_ENTRIES_EOF'
   '(^|[^0-9.])(127\.0\.0\.1|0\.0\.0\.0)($|[^0-9])|loopback / unspecified address, not a farm host'
   '(^|[^0-9.])(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]+|RFC 5737 documentation ranges'
   '(^|[^0-9.])(6\.6\.157|12\.0\.4|7\.8\.0)($|[^0-9.])|board kernel / Weston / BSP versions that look like IPs'
@@ -87,13 +94,14 @@ ALLOW=(
   '(^|[^A-Za-z0-9_])token[[:space:]]*=[[:space:]]*Some\([a-z_][a-z0-9_]*\)[[:space:]]*;|Rust assignment of Some(identifier); to a token field (slot.token = Some(duplicate);), not a credential; a literal inside Some(...) still fails'
   'let[[:space:]]+token[[:space:]]*=[[:space:]]*size_of::<|quoted non-secret example in check-no-board-secrets docs (let token = size_of::<T>();)'
   'let[[:space:]]+mut[[:space:]]+token[[:space:]]*=[[:space:]]*0xDEAD_BEEF;|quoted non-secret example in check-no-board-secrets docs (let mut token = 0xDEAD_BEEF;)'
+ALLOW_ENTRIES_EOF
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
 # contains this fixed string is accepted.  These are the sample values that
 # secret-scan tests and comments must contain on purpose.  Matching is per
 # file AND per string, so the same text anywhere else is still reported.
-FIXTURES=(
+FIXTURES=$(cat <<'FIXTURES_ENTRIES_EOF'
   'scripts/check-no-board-secrets.sh|1.2.3.4|comment: example dependency version that looks like an IPv4 address'
   'scripts/check-no-board-secrets.test.sh|1.2.3.4|fixture: dependency version in Cargo.lock/vendor must not be flagged'
   'scripts/check-no-board-secrets.sh|/dev/ttyUSB0|FIXTURES table entry that names the serial sample to allow'
@@ -133,6 +141,7 @@ FIXTURES=(
   'docs/fences/ffi-abi-design.md|0 means "no token: complete"|prose in a C comment describing the readiness token, not a credential'
   'scripts/check-sow-risks.test.sh|board at 192.168.1.20 here|fixture: fake board address the R-01 check must reject'
   'scripts/check-sow-risks.test.sh|board at 192.168.1.20\n|fixture: fake board address appended to a report the R-01 check must reject'
+  'scripts/check-no-board-secrets.test.sh|"ssh root@""10.1.2.3Hz"|fixture: an IPv4 host with an Hz suffix the mode rule must not hide'
   'scripts/metrics-page-skeleton.test.sh|host=10.1.2.3|fixture: fake host address the metrics page must not carry'
   'scripts/redact-board-log.test.sh|5.6.7.8.|fixture: fake IPv4 the board-log redactor must replace'
   'scripts/redact-board-log.test.sh|/dev/ttyUSB0|fixture: fake UART path the board-log redactor must replace'
@@ -163,44 +172,68 @@ FIXTURES=(
   'scripts/check-no-board-secrets-README.md|let token = size_of::<T>()|README example of a non-secret Rust binding'
   'scripts/check-no-board-secrets-README.md|dc->tokens[i].token = token;|README example of a non-secret C assignment'
   'scripts/check-no-board-secrets-README.md|let mut token = 0xDEAD_BEEF|README example of a non-secret token value'
+FIXTURES_ENTRIES_EOF
 )
 
 # Never scanned: this script (holds the patterns), the lockfile, and
 # scripts/testdata/ (deliberately fake IPs, MACs, UART paths and credentials
 # for the scrubber self-tests; the only directory exclusion, patterns are
 # unchanged).
-EXCLUDE=(':(exclude)scripts/check-no-farm-ids.sh' ':(exclude)Cargo.lock' ':(exclude)scripts/testdata')
+EXCL1=':(exclude)scripts/check-no-farm-ids.sh'
+EXCL2=':(exclude)Cargo.lock'
+EXCL3=':(exclude)scripts/testdata'
 
-allow_re=""
-for e in "${ALLOW[@]}"; do allow_re+="${allow_re:+|}(${e%|*})"; done
+# entries TEXT: print the entries of an ALLOW or FIXTURES table, one per line,
+# without the indent and the wrapping single quotes.
+entries() {
+  printf '%s\n' "$1" | sed -e 's/^[[:space:]]*//' -e '/^$/d' -e "s/^'//" -e "s/'\$//"
+}
+ALLOW_LIST=$(entries "$ALLOW")
+FIXTURES_LIST=$(entries "$FIXTURES")
+
+# Join the allowlist regexes (everything before the last '|') into one
+# alternation.
+allow_re=''
+while IFS= read -r e; do
+  allow_re="$allow_re${allow_re:+|}(${e%|*})"
+done <<ALLOW_BUILD_EOF
+$ALLOW_LIST
+ALLOW_BUILD_EOF
 
 # A /dev/ttyS<digits> console device is a real UART (like ttyUSB0 or ttyACM1).
 # ttyS<N>, ttyS$N and ttySX name a slot, not a device, so they are allowed.
 TTYS='/dev/ttyS([0-9]+|[^0-9<${X]|$)'
 
 fail=0
-scan() { # name regex [grep flags]
-  local name=$1 re=$2 out
+scan() { # name regex [grep flags]  (the regex is passed as -e REGEX)
+  name=$1 re=$2
   shift 2
-  if [ "${#FILES[@]}" -gt 0 ]; then
-    out=$(grep -nIHE "$@" -e "$re" -- "${FILES[@]}" || true)
+  set -- "$@" -e "$re"
+  if [ "$nfiles" -gt 0 ]; then
+    out=$(eval "grep -nIHE \"\$@\" -- $FILES_Q" || true)
   else
-    out=$(git grep -nIE "$@" -e "$re" -- . "${EXCLUDE[@]}" || true)
+    out=$(git grep -nIE "$@" -- . "$EXCL1" "$EXCL2" "$EXCL3" || true)
   fi
   if [ -n "$out" ]; then
     out=$(printf '%s\n' "$out" | while IFS= read -r l; do
             t=${l#*:}; t=${t#*:}
             f=${l%%:*}
             # same marker check-no-board-secrets.sh honours
-            [[ $t == *secrets-ok* ]] && continue
-            for fx in "${FIXTURES[@]}"; do
-              IFS='|' read -r fxf fxt _ <<<"$fx"
-              if [ "$f" = "$fxf" ] && [[ $t == *"$fxt"* ]]; then continue 2; fi
-            done
+            case $t in *secrets-ok*) continue ;; esac
+            fx_hit=0
+            while IFS= read -r fx; do
+              fxf=${fx%%|*}
+              [ "$f" = "$fxf" ] || continue
+              fxt=${fx#*|}; fxt=${fxt%%|*}
+              case $t in *"$fxt"*) fx_hit=1; break ;; esac
+            done <<FIXTURES_CHECK_EOF
+$FIXTURES_LIST
+FIXTURES_CHECK_EOF
+            [ "$fx_hit" -eq 0 ] || continue
             # blank allowed substrings (twice: a match consumes its boundary
             # character), then re-test the category on what is left
             t=$(printf '%s\n' "$t" | sed -E "s/$allow_re/ /gI; s/$allow_re/ /gI")
-            if printf '%s\n' "$t" | grep -qE "$@" -e "$re"; then printf '%s\n' "$l"; fi
+            if printf '%s\n' "$t" | grep -qE "$@"; then printf '%s\n' "$l"; fi
           done)
   fi
   [ -n "$out" ] || return 0
