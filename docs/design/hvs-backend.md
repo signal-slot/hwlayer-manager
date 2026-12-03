@@ -270,7 +270,9 @@ render node on both boards is not a display path. — source; observed 2026-11-2
 
 1. **Scaling limits.** `TEST_ONLY` with growing ratios up and down per generation, to find where
    LBM, TPZ or the ratio field refuse; then commit a scaled frame and look at it (the Pi 5 KVM
-   works; the CM4 has no capture).
+   works; the CM4's HDMI-A-1 can be captured through a KVM, observed 2026-11-28, see
+   [coexistence](../observed/bcm2711-cm4-coexistence-2026-11-28.md) and
+   [glass](../observed/bcm2711-cm4-glass-2026-11-28.md); the DSI panel itself still has no capture).
 2. **Bandwidth and underrun.** Load the HVS with many large and scaled layers and read
    `hvs_underrun`; find where frames drop while `TEST_ONLY` still passes. No threshold is known;
    both boards read 0 under two planes only. **Status: answered for one output** (observed 2026-11-30 CM4, 2026-11-28 Pi 5). CM4: `hvs_underrun` stays 0
