@@ -91,7 +91,7 @@ frun unit-instance-getty 0 a.txt "systemctl is-active getty@tty1.service; getty@
 frun unit-instance-socket-target 0 a.txt "foo@bar1.socket and baz@qux.target"
 frun unit-instance-not-hiding-ssh 1 a.txt "getty@tty1.service then ssh root@""board7"
 frun unit-instance-fqdn-flagged 1 a.txt "mail $uh"
-frun unit-instance-timer 0 a.txt "systemctl status foo@a.b:c.timer"
+frun unit-instance-timer 0 a.txt "systemctl status foo@""a.b:c.timer"
 frun unit-instance-sentence-end 0 a.txt "restart getty@tty1.service. Then continue"
 frun unit-instance-dotted-host-flagged 1 a.txt "ssh root@""board7.service.consul" "== user@host ssh target =="
 frun unit-instance-targets-host-flagged 1 a.txt "ssh admin@""node3.targets.lan" "== user@host ssh target =="
