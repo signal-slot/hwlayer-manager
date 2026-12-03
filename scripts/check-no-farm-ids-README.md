@@ -44,8 +44,8 @@ A quoted token value and a password value still fail (see the test cases).
 Not rejected, so no false alarms: loopback and unspecified addresses, the
 RFC 5737 documentation ranges, board kernel/BSP version numbers that look like
 IPs, documentation and noreply mail addresses, the commit-trailer address, a
-systemd unit instance name, the public upstream mailing-list address, the
-public git remote login, Rust parameters typed as references, and placeholder
+systemd unit instance name (only with a .service, .socket or .timer suffix; without the suffix an ordinary login at a host is still rejected), the public upstream mailing-list address, the
+public git remote login, Rust parameters typed as references, Rust Option-typed token fields and Some(identifier) assignments to a token field (a literal inside Some(...) still fails), two quoted non-secret examples in the `check-no-board-secrets` docs, and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
 Allowed text is blanked out of the line and the category is tested again on
 the rest, so an allowed string never hides another identifier on the same

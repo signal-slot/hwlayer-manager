@@ -80,6 +80,11 @@ ALLOW=(
   '[A-Za-z0-9_>.]+token[[:space:]]*=[[:space:]]*([0-9]{1,6}|token)[[:space:]]*;|Rust or C assignment to a prefixed or field-access token name of a short number or of token (dc.refuse_token = 14; x.token = token;), not a credential'
   '\*token[[:space:]]*=[[:space:]]*[A-Za-z_]+\.|Rust deref assignment of an expression (*token = state.token().0), not a credential'
   '(no|a|the|third|engine|another|same) token[[:space:]]*:[[:space:]]+[A-Za-z][A-Za-z0-9]{0,9}[[:space:]"*,)]|English prose naming a readiness token followed by a short word, not a credential'
+  '[a-z_][a-z0-9_-]*@[A-Za-z0-9_:.\\-]+\.(service|socket|timer)([^A-Za-z0-9_]|$)|systemd template-unit instance (getty@tty1.service); only with the unit suffix, so user@host still fails'
+  '(^|[^A-Za-z0-9_])token[[:space:]]*:[[:space:]]*Option<|Rust field or parameter typed Option<...>, not a credential'
+  '(^|[^A-Za-z0-9_])token[[:space:]]*=[[:space:]]*Some\([a-z_][a-z0-9_]*\)[[:space:]]*;|Rust assignment of Some(identifier); to a token field (slot.token = Some(duplicate);), not a credential; a literal inside Some(...) still fails'
+  'let[[:space:]]+token[[:space:]]*=[[:space:]]*size_of::<|quoted non-secret example in check-no-board-secrets docs (let token = size_of::<T>();)'
+  'let[[:space:]]+mut[[:space:]]+token[[:space:]]*=[[:space:]]*0xDEAD_BEEF;|quoted non-secret example in check-no-board-secrets docs (let mut token = 0xDEAD_BEEF;)'
 )
 
 # Fixture allowlist (path|fixed text|reason): a line of exactly this file that
@@ -95,6 +100,7 @@ FIXTURES=(
   'scripts/check-no-board-secrets.sh|Password=x|FIXTURES table entry that names the credential sample to allow'
   'scripts/check-zephyr-apps.test.sh|192.168.1.5|fixture: private-range sample the Zephyr-app check must reject'
   'scripts/check-zephyr-apps.test.sh|/dev/ttyUSB0|fixture: serial path the Zephyr-app check must reject'
+  'scripts/check-sow-risks.test.sh|192.168.1.20|fixture: private-range sample the SoW-risks check must reject'
   'scripts/check-no-farm-ids.test.sh|ip="10.1.2.3"|fixture: fake IPv4 this check must reject'
   'scripts/check-no-farm-ids.test.sh|1.2.3.4|fixture: lockfile version that must not be flagged'
   'scripts/check-no-farm-ids.test.sh|let token = abc123;|fixture: token assignment this check must reject'

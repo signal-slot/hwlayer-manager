@@ -103,6 +103,19 @@ frun tty-real-usb3-after-placeholder 1 a.txt "/dev/ttyUSB<n> then /dev/tty""USB3
 frun tty-bare-name 1 a.txt "console /dev/tty""USB"
 frun usage-name-hz 0 a.txt 'usage: --mode NAME@HZ'
 frun lowercase-user-hz-flagged 1 a.txt "ssh root@""hz.corp"
+frun systemd-getty-unit 0 a.txt 'getty@tty1.service is active'
+frun systemd-socket-unit 0 a.txt "systemctl status foo""@bar.socket foo""@bar.timer"
+frun systemd-unit-not-hiding 1 a.txt "getty""@tty1.service and ssh admin@""somehost" "== user@host ssh target =="
+frun admin-at-host-flagged 1 a.txt "ssh admin@""somehost" "== user@host ssh target =="
+frun rust-token-option 0 a.rs '    token: Option<OwnedFd>,'
+frun rust-token-some 0 a.rs '        slot.token = Some(duplicate);'
+frun token-quoted-still-flagged 1 a.rs 'tok''en = "abc123"' "== credential =="
+frun token-some-string-flagged 1 a.rs 'tok''en = Some("abc123");' "== credential =="
+frun token-hex-long-flagged 1 a.rs 'let mut tok''en = 0x9f3a1b2c4d5e6f7a;' "== credential =="
+frun token-some-not-hiding 1 a.rs 'slot.token = Some(x); tok''en = "abc123"' "== credential =="
+frun quoted-example-size-of 0 a.md 'Code such as `let token = size_of::<T>();` is fine'
+frun quoted-example-hex 0 a.md 'or `let mut token = 0xDEAD_BEEF;` is fine'
+frun quoted-example-not-widened 1 a.rs 'let token = abc123' "== credential =="
 # ... but never hides another identifier on the same line.
 frun allow-not-hiding-ip 1 a.txt "bind 127.0.0.1 then $ip"
 frun allow-not-hiding-ssh 1 a.txt "dri-devel@lists.freedesktop.org $sshuh"
