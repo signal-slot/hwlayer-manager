@@ -336,8 +336,14 @@ fn liftoff_frame(rest: &str) -> Result<LiftoffFrame, String> {
     }
     frame.verdict = match field(parts.next(), "verdict")? {
         "accept" => Verdict::Accept,
-        other => match other.strip_prefix("reject:") {
-            Some(errno) if !errno.is_empty() => Verdict::Reject(errno.to_string()),
+        other => match (
+            other.strip_prefix("reject:"),
+            other.strip_prefix("skipped:"),
+        ) {
+            (Some(errno), _) if !errno.is_empty() => Verdict::Reject(errno.to_string()),
+            // The driver prints a skipped frame in this form, with the
+            // remaining fields (placed=0/n, planes=i:-, zero timings).
+            (_, Some(reason)) if !reason.is_empty() => Verdict::Skipped(reason.to_string()),
             _ => return Err(format!("bad verdict {other:?}")),
         },
     };

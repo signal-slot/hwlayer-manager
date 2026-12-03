@@ -151,7 +151,7 @@ One line per frame and a final count; `#` lines and empty lines are skipped,
 anything else is an error, and so is a missing `done` line:
 
 ```
-frame <index> <name> liftoff verdict=<accept|reject:<errno-name>> placed=<m>/<n> planes=<layer>:<plane-id|->,... composed=<layer>,...|- apply_ns=<n> test_ns=<n>
+frame <index> <name> liftoff verdict=<accept|reject:<errno-name>|skipped:<reason>> placed=<m>/<n> planes=<layer>:<plane-id|->,... composed=<layer>,...|- apply_ns=<n> test_ns=<n>
 frame <index> <name> skipped:<reason>
 done frames=<n>
 ```

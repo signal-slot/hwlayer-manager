@@ -88,6 +88,41 @@ fn a_malformed_driver_output_is_refused_with_its_line() {
     }
 }
 
+/// The exact line `print_skipped` in `c/real/driver_real.c` prints
+/// (`--dry-run` prints every frame this way).
+const DRIVER_SKIPPED: &str = "\
+frame 0 one liftoff verdict=skipped:dry-run placed=0/2 planes=0:-,1:- composed=- apply_ns=0 test_ns=0
+frame 1 empty liftoff verdict=skipped:unknown-buffer placed=0/0 planes=- composed=- apply_ns=0 test_ns=0
+frame 2 old skipped:unknown-output
+done frames=3
+";
+
+#[test]
+fn the_drivers_skipped_line_gives_a_skipped_frame() {
+    let frames = parse_liftoff(DRIVER_SKIPPED).unwrap();
+    assert_eq!(frames.len(), 3);
+    assert_eq!(frames[0].verdict, Verdict::Skipped("dry-run".into()));
+    assert_eq!(frames[0].placed, (0, 2));
+    assert_eq!(frames[0].planes, vec![(0, None), (1, None)]);
+    assert!(frames[0].composed.is_empty());
+    assert_eq!((frames[0].apply_ns, frames[0].test_ns), (0, 0));
+    assert_eq!(frames[1].verdict.to_string(), "skipped:unknown-buffer");
+    assert!(frames[1].planes.is_empty());
+    // The old bare form still parses.
+    assert_eq!(frames[2].verdict, Verdict::Skipped("unknown-output".into()));
+}
+
+#[test]
+fn a_skipped_verdict_without_a_reason_is_an_error() {
+    for bad in [
+        "frame 0 a liftoff verdict=skipped: placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0",
+        "frame 0 a liftoff verdict=skipped:x placed=0/1 planes=0:- composed=-",
+    ] {
+        let error = parse_liftoff(&format!("{bad}\ndone frames=1\n")).unwrap_err();
+        assert_eq!(error.line, 1, "{bad}: {error}");
+    }
+}
+
 // ------------------------------------------------------- classes and join
 
 fn advised(verdict: Verdict, placed: usize) -> AdviseResult {
