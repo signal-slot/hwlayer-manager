@@ -11,9 +11,10 @@
 //! the code does not reject it (CE_OK), counts the elapsed time as zero and
 //! reports nothing. That is asserted as current behaviour only.
 //!
-//! Gaps (owner decision on ABI shape, recorded as ignored tests below):
-//! * readiness timeout: the Rust Engine has `set_readiness_timeout`, the C
-//!   ABI has no entry point for it nor for readiness tokens.
+//! Readiness timeout: `ce_set_readiness_timeout` with `ce_finish_write_ready`
+//! and `ce_buffer_readiness` (header: CE_READINESS_TIMED_OUT, 0 waits forever).
+//!
+//! Gap (owner decision on ABI shape, recorded as an ignored test below):
 //! * cancellation: neither the header nor the ABI can cancel a pending
 //!   submission.
 //!
@@ -163,6 +164,8 @@ const EV_PRESENTED: u8 = 0;
 const EV_LATCH_TIMEOUT: u8 = 5;
 const BACKEND_LATCHED: u8 = 0;
 const READY: i32 = 1;
+const CE_READINESS_PENDING: i32 = 1;
+const CE_READINESS_TIMED_OUT: i32 = 3;
 const SUBMITTED: i32 = 2;
 const SCANNING: i32 = 3;
 
@@ -484,10 +487,86 @@ fn null_engine_is_invalid_argument() {
     }
 }
 
+/// `ce_set_readiness_timeout` (header: a token still pending this many ticks
+/// after the buffer was finished counts as failed, CE_READINESS_TIMED_OUT;
+/// 0 waits forever). No readiness hooks: the buffer is refused, nothing was
+/// submitted so no event is reported, and a late signal changes nothing.
 #[test]
-#[ignore = "gap: the C ABI has no readiness timeout (Engine::set_readiness_timeout is not exported); owner decision on ABI shape"]
 fn readiness_timeout_through_the_abi() {
-    unimplemented!("no ce_* entry point for readiness tokens or their timeout");
+    const TOKEN: u64 = 10;
+    let mut f = Fixture::new(false);
+    let e = f.engine;
+    // SAFETY (all calls below): the engine is live; `token_out` is a valid local.
+    unsafe {
+        assert_eq!(ce_set_readiness_timeout(e, 50), CE_OK);
+        f.time(100);
+        let info = BufferInfo {
+            modifier: 0,
+            width: 64,
+            height: 64,
+            format: XRGB8888,
+        };
+        assert_eq!(ce_register_buffer(e, 1, (&raw const info).cast()), CE_OK);
+        assert_eq!(ce_finish_write_ready(e, 1, TOKEN), CE_OK);
+        let mut token_out = 0u64;
+        f.time(149);
+        assert_eq!(
+            ce_buffer_readiness(e, 1, &mut token_out),
+            CE_READINESS_PENDING
+        );
+        f.time(150); // finished at 100, timeout 50: exactly at the limit
+        token_out = 0;
+        assert_eq!(
+            ce_buffer_readiness(e, 1, &mut token_out),
+            CE_READINESS_TIMED_OUT
+        );
+        assert_eq!(token_out, TOKEN);
+        assert_eq!(
+            ce_readiness_signalled(e, TOKEN),
+            0,
+            "late signal: no change"
+        );
+        assert_eq!(
+            ce_buffer_readiness(e, 1, core::ptr::null_mut()),
+            CE_READINESS_TIMED_OUT
+        );
+    }
+    assert_eq!(f.present(1).0, CE_ERR_BUFFER_NOT_READY);
+    assert!(f.ctx.commits.is_empty());
+    assert!(
+        f.drain().is_empty(),
+        "nothing was submitted, nothing dropped"
+    );
+
+    // 0 waits forever, also after a nonzero value; a null engine is refused.
+    let mut g = Fixture::new(false);
+    // SAFETY: the engine is live; null is the documented invalid case.
+    unsafe {
+        assert_eq!(ce_set_readiness_timeout(g.engine, 5), CE_OK);
+        assert_eq!(ce_set_readiness_timeout(g.engine, 0), CE_OK);
+        g.time(10);
+        assert_eq!(ce_finish_write_ready(g.engine, 1, 3), CE_ERR_UNKNOWN_BUFFER);
+        let info = BufferInfo {
+            modifier: 0,
+            width: 64,
+            height: 64,
+            format: XRGB8888,
+        };
+        assert_eq!(
+            ce_register_buffer(g.engine, 1, (&raw const info).cast()),
+            CE_OK
+        );
+        assert_eq!(ce_finish_write_ready(g.engine, 1, 3), CE_OK);
+        g.time(1_000_000);
+        assert_eq!(
+            ce_buffer_readiness(g.engine, 1, core::ptr::null_mut()),
+            CE_READINESS_PENDING
+        );
+        assert_eq!(
+            ce_set_readiness_timeout(core::ptr::null_mut(), 1),
+            CE_ERR_INVALID_ARGUMENT
+        );
+    }
 }
 
 #[test]
