@@ -3,8 +3,7 @@
 Written 2026-11-29. This page covers the three SoW WP0 test scenarios that
 [m1-imx95-test-plan.md](m1-imx95-test-plan.md) §10 marks **Later**. It gives the
 method, a results table and the open points. The BCM2712 results are filled in
-from a dated observed page. The i.MX95 cells stay "not measured" until its
-board session is done.
+from dated observed pages, the i.MX95 ones from the session of 2026-12-03.
 
 SoW references (see [SoW.md](../SoW.md)): §7 (buffer, synchronization and
 failure semantics, including stale producers), §10 (test plan) and §11 (risks).
@@ -114,16 +113,30 @@ harness scenes, not a capture problem.
 
 ### i.MX95 (Verdin), hardware
 
-| Scenario | Result |
-|---|---|
-| video-ui | not measured |
-| priority-hold | not measured |
-| producer-crash | not measured |
-| camera-check, all three | not measured |
+Observed 2026-12-03, kernel `6.6.157-7.8.0`, driver `imx95-dpu`, LVDS-1
+1280x800, master source, no compositor (display owner stopped for the runs and
+started again). Page: [observed/imx95-wp0-later-2026-12-03.md](observed/imx95-wp0-later-2026-12-03.md).
+This is a WP0 scenario run beyond the M1 conditions. It counts toward no
+milestone and gives no M1 verdict.
 
-The i.MX95 board session is pending; a later item fills these cells. Until
-then no i.MX95 hardware result exists. On the i.MX95 model the NV12 limit is
-the 4 YUV-capable units, not the plane format lists (every plane lists NV12).
+| Scenario | Date, kernel | Harness verdict | camera-check, repo expectations | camera-check, harness expectations |
+|---|---|---|---|---|
+| video-ui | 2026-12-03, `6.6.157-7.8.0` | PASS: 121 NV12 frames on overlay plane 51 under the ARGB UI on plane 59, committed for real and shown | FAIL (layout mismatch) | FAIL (white bar 98.9 over the tolerance; the other regions pass) |
+| priority-hold | 2026-12-03, `6.6.157-7.8.0` | PASS: priority layer kept on plane 59 over 120 frames and 119 application changes; 2 of 2 frames that could not keep it refused whole | FAIL (layout mismatch) | FAIL (dim exposure: yellow box 104.4 and red tell-tale 79.5 over the tolerance; hue and place as expected) |
+| producer-crash | 2026-12-03, `6.6.157-7.8.0` | FAIL: stale buffer released 0 times after the fallback, expected once. The stale picture, fallback and recovery were all shown; same result in the retry | FAIL (layout mismatch) | FAIL (dim exposure: blue 46.0 and yellow recovered buffer 109.0 over the tolerance) |
+
+The two camera-check columns fail for different reasons. The repository
+expectations describe a scene the harness does not draw, as on the BCM2712.
+The harness expectations fail on colour distance: the camera's automatic
+exposure darkened the bright areas, no tolerance was raised afterwards, and
+`calibrate_camera` was not run. The camera also does not see the lower part of
+the panel. The pictures show each scene's expected hues at the expected places,
+but colour accuracy cannot be judged from them. The producer-crash FAIL is the
+same as on the BCM2712 (cause inferred from source in the `wait_presented` path,
+not verified on the board). No unsafe release was seen. The board was left with
+`weston.service` active. On the i.MX95 model the NV12 limit is the 4
+YUV-capable units, not the plane format lists (every plane lists NV12; the
+board's planes on the output are the primary 31 and overlays 51, 59, 67, 75, 83).
 
 ### Host models, "model, not measured"
 
@@ -172,7 +185,8 @@ colour, which the page records as no visible tint.
   a safety result. SoW §7 says such a result is evidence of a particular
   configuration, not a general safety guarantee, and SoW §11 lists the risk.
 - **Scope of the evidence.** The BCM2712 run counts toward no milestone. The
-  i.MX95 run is a WP0 scenario beyond the M1 conditions and does not change M1.
+  i.MX95 run (2026-12-03) is a WP0 scenario beyond the M1 conditions and does
+  not change M1.
 - **Producer fallback policy.** Which fallback the engine should apply to a
   dead producer is a design choice. The run records what the engine does, not
   what it should do.
