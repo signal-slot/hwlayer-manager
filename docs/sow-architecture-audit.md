@@ -1,6 +1,6 @@
 # SoW §2, §3 and §12 coverage audit
 
-Date: 2026-11-29 (§12), 2026-11-30 (§2, §3)
+Date: 2026-11-29 (§12), 2026-11-30 (§2, §3), 2026-12-03 (§12 test citations and gate re-run)
 
 Purpose: a requirement-by-requirement audit of `SoW.md` §2 (scope boundaries and the seven principles), §3 (system architecture, including §3.2 platform boundary and §3.3 backend contract) and §12 (proposed repository structure) against the tree at the commit this doc was written from. The §12 comparison was written on 2026-11-29; the §2 and §3 tables were filled on 2026-11-30. It is desk and host work only and claims no hardware result.
 
@@ -109,7 +109,7 @@ Each row names the check that would fail if the code grew into the excluded item
 
 ## §12 Repository structure
 
-`SoW.md` §12 says the names are placeholders and that existing code stays where it is until migration is justified. Each row compares one proposed path with the tree. All rows are **read from source**: paths were checked with `ls` at this commit and no row claims a run. Status here means how closely the tree matches the proposal: met on host (same name and role), partial (role exists under another name or layout), not met (no counterpart).
+`SoW.md` §12 says the names are placeholders and that existing code stays where it is until migration is justified. Each row compares one proposed path with the tree. Rows are tagged **read from source** (paths checked with `ls`); rows whose path existence or absence is pinned by the host test `crates/composition-fake/tests/sow_section12_tree.rs` are tagged `observed 2026-12-03 (host)` and name the test function. That test asserts only directory and file presence (exact `crates/` and top-level `tests/` listings, the four proposed examples and three proposed test directories absent, the five proposed docs present); it asserts nothing about roles or content, and no row claims a board run. Status here means how closely the tree matches the proposal: met on host (same name and role), partial (role exists under another name or layout), not met (no counterpart).
 
 Two structural facts explain most rows:
 
@@ -120,40 +120,40 @@ Two structural facts explain most rows:
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `crates/composition-core` | `crates/composition-core` (`src/`: `types.rs`, `caps.rs`, `planner.rs`, `engine.rs`, `presentation.rs`, `readiness.rs`, `advise.rs`, `fixed.rs`, `limits.rs`, `trace.rs`; `tests/`) | met on host | read from source | Same name and role. Dependency check: `scripts/check-core-no-deps.sh`; size: `scripts/core-size.sh`. |
-| `crates/composition-backend-api` | none as a crate; the contract is `crates/composition-core/src/backend.rs` | partial | read from source | Role met, layout differs: merged into core. A backend crate therefore depends on the whole core. |
-| `crates/composition-drm` | `crates/composition-drm` (`src/lib.rs`, `fence.rs`, `profile.rs`, `profile/`; `tests/`; `examples/`) | met on host | read from source | Same name. Linux DRM/KMS atomic backend; also takes a DRM lease descriptor like a device node (module header of `src/lib.rs`; `tests/lost_master.rs`). Board results are in `docs/m1-imx95-report.md`, not re-read here. |
-| `crates/composition-dlmclient` | none as a crate. Nearest: `docs/dlm-client-api-source.md`, `docs/drm-lease-source.md`, `docs/dlm-aarch64.md`, `scripts/build-dlm-aarch64.sh` (builds the C `libdlmclient`) | not met | read from source | No Rust adapter calls `dlm_get_lease`. The lease fd comes from outside and is handed to `composition-drm`. The SoW marks the adapter optional. |
-| `crates/composition-imx95` | none as a crate. Nearest: `backends/twoplane` (`src/imx95.rs`, `ce_twoplane.c`, `ce_twoplane.h`, `arm/`), `tests/board/imx95_m7*`, `docs/imx95-m7-backend-contract.md`, `docs/imx95-twoplane-port.md` | partial | read from source | The Zephyr i.MX95 adapter exists as the twoplane backend plus board apps. Board status is in `docs/m2-status.md`; not re-read. |
-| `crates/composition-am62p` | none as a crate. Nearest: `crates/composition-core/tests/am62p_dss.rs`, `crates/composition-fake/tests/am62p_*.rs`, `tests/board/am62p_r5f*`, `docs/am62p-*.md`, `scripts/am62p-*` | partial | read from source | Host model and R5F test apps exist; no adapter crate. The SoW calls AM62P secondary (M3). |
-| `crates/composition-ffi` | `crates/composition-ffi` (`src/lib.rs`, `include/`, `tests/`) and `crates/composition-ffi-staticlib` (`src/lib.rs`, `tests/c/`, `tests/c_api.rs`) | met on host | read from source | `staticlib` is a split that produces the linkable library. Header sync: `scripts/check-ffi-header*.sh`. |
+| `crates/composition-core` | `crates/composition-core` (`src/`: `types.rs`, `caps.rs`, `planner.rs`, `engine.rs`, `presentation.rs`, `readiness.rs`, `advise.rs`, `fixed.rs`, `limits.rs`, `trace.rs`; `tests/`) | met on host | observed 2026-12-03 (host); paths read from source | Same name and role. Dependency check: `scripts/check-core-no-deps.sh`; size: `scripts/core-size.sh`. Test: `sow_section12_tree.rs::crates_proposed_and_present`. |
+| `crates/composition-backend-api` | none as a crate; the contract is `crates/composition-core/src/backend.rs` | partial | observed 2026-12-03 (host); paths read from source | Role met, layout differs: merged into core. A backend crate therefore depends on the whole core. Test: `sow_section12_tree.rs::crates_proposed_but_absent`. |
+| `crates/composition-drm` | `crates/composition-drm` (`src/lib.rs`, `fence.rs`, `profile.rs`, `profile/`; `tests/`; `examples/`) | met on host | observed 2026-12-03 (host); paths read from source | Same name. Linux DRM/KMS atomic backend; also takes a DRM lease descriptor like a device node (module header of `src/lib.rs`; `tests/lost_master.rs`). Board results are in `docs/m1-imx95-report.md`, not re-read here. Test: `sow_section12_tree.rs::crates_proposed_and_present`. |
+| `crates/composition-dlmclient` | none as a crate. Nearest: `docs/dlm-client-api-source.md`, `docs/drm-lease-source.md`, `docs/dlm-aarch64.md`, `scripts/build-dlm-aarch64.sh` (builds the C `libdlmclient`) | not met | observed 2026-12-03 (host); paths read from source | No Rust adapter calls `dlm_get_lease`. The lease fd comes from outside and is handed to `composition-drm`. The SoW marks the adapter optional. Test: `sow_section12_tree.rs::crates_proposed_but_absent`. |
+| `crates/composition-imx95` | none as a crate. Nearest: `backends/twoplane` (`src/imx95.rs`, `ce_twoplane.c`, `ce_twoplane.h`, `arm/`), `tests/board/imx95_m7*`, `docs/imx95-m7-backend-contract.md`, `docs/imx95-twoplane-port.md` | partial | observed 2026-12-03 (host); paths read from source | The Zephyr i.MX95 adapter exists as the twoplane backend plus board apps. Board status is in `docs/m2-status.md`; not re-read. Test: `sow_section12_tree.rs::crates_proposed_but_absent`. |
+| `crates/composition-am62p` | none as a crate. Nearest: `crates/composition-core/tests/am62p_dss.rs`, `crates/composition-fake/tests/am62p_*.rs`, `tests/board/am62p_r5f*`, `docs/am62p-*.md`, `scripts/am62p-*` | partial | observed 2026-12-03 (host); paths read from source | Host model and R5F test apps exist; no adapter crate. The SoW calls AM62P secondary (M3). Test: `sow_section12_tree.rs::crates_proposed_but_absent`. |
+| `crates/composition-ffi` | `crates/composition-ffi` (`src/lib.rs`, `include/`, `tests/`) and `crates/composition-ffi-staticlib` (`src/lib.rs`, `tests/c/`, `tests/c_api.rs`) | met on host | observed 2026-12-03 (host); paths read from source | `staticlib` is a split that produces the linkable library. Header sync: `scripts/check-ffi-header*.sh`. Test: `sow_section12_tree.rs::crates_proposed_and_present`. |
 
 ### Examples
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `examples/imx95-drm-leased-output/` | `crates/composition-drm/examples/` (`twoplane.rs`, `plane_commit.rs`, `m2scene.rs`, `probe.rs`, ...), `tools/drm-harness`, `docs/m1-imx95/` (`lease-run.md`, `master-run.md`) | partial | read from source | Same function, other location. Top-level `examples/` holds only `examples/c`. |
-| `examples/imx95-zephyr/` | `tests/board/imx95_m7*` (`_engine`, `_latch`, `_overlay`, `_scanout`, `_scene`, `_scmi_probe`), `tests/zephyr/qemu_engine`, `tests/zephyr/display_dummy`, `docs/imx95-zephyr/` | partial | read from source | Code is under `tests/board/` and `tests/zephyr/`; `docs/imx95-zephyr/` holds dated observations, not code. |
-| `examples/am62p-zephyr/` | `tests/board/am62p_r5f`, `tests/board/am62p_r5f_m3_03` | partial | read from source | R5F apps under `tests/board/`. |
-| `examples/host-simulator/` | `crates/composition-fake`, its `examples/` (`plan_bench.rs`, `plan_time.rs`, `advise_bench.rs`, `profile_table.rs`), `scripts/host-demo.sh`, `docs/host-demo.md`, `examples/c` | met on host | read from source | The simulator is a crate, not an example dir. |
+| `examples/imx95-drm-leased-output/` | `crates/composition-drm/examples/` (`twoplane.rs`, `plane_commit.rs`, `m2scene.rs`, `probe.rs`, ...), `tools/drm-harness`, `docs/m1-imx95/` (`lease-run.md`, `master-run.md`) | partial | observed 2026-12-03 (host); paths read from source | Same function, other location. Top-level `examples/` holds only `examples/c`. Test: `sow_section12_tree.rs::proposed_examples_absent`. |
+| `examples/imx95-zephyr/` | `tests/board/imx95_m7*` (`_engine`, `_latch`, `_overlay`, `_scanout`, `_scene`, `_scmi_probe`), `tests/zephyr/qemu_engine`, `tests/zephyr/display_dummy`, `docs/imx95-zephyr/` | partial | observed 2026-12-03 (host); paths read from source | Code is under `tests/board/` and `tests/zephyr/`; `docs/imx95-zephyr/` holds dated observations, not code. Test: `sow_section12_tree.rs::proposed_examples_absent`. |
+| `examples/am62p-zephyr/` | `tests/board/am62p_r5f`, `tests/board/am62p_r5f_m3_03` | partial | observed 2026-12-03 (host); paths read from source | R5F apps under `tests/board/`. Test: `sow_section12_tree.rs::proposed_examples_absent`. |
+| `examples/host-simulator/` | `crates/composition-fake`, its `examples/` (`plan_bench.rs`, `plan_time.rs`, `advise_bench.rs`, `profile_table.rs`), `scripts/host-demo.sh`, `docs/host-demo.md`, `examples/c` | met on host | observed 2026-12-03 (host); paths read from source | The simulator is a crate, not an example dir. Test: `sow_section12_tree.rs::proposed_examples_absent`. |
 
 ### Tests
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | read from source | Per-crate layout. Top-level `tests/` holds only `tests/board`, `tests/qemu` and `tests/zephyr`. |
-| `tests/planner/` | `crates/composition-core/tests/` (`planner_props.rs`, `caps_props.rs`, `fixed_props.rs`, `advise*.rs`, `linux_candidates.rs`, `mcu_candidates.rs`), `crates/composition-fake/tests/planner.rs` | partial | read from source | Per-crate layout. |
-| `tests/presentation/` | `crates/composition-core/tests/presentation_model.rs`, `crates/composition-fake/tests/` (`lifecycle.rs`, `event_order.rs`, `readiness*.rs`, `pending_busy.rs`), `crates/composition-ffi-staticlib/tests/` (`event_order.rs`, `not_ready.rs`) | partial | read from source | Per-crate layout. |
+| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Top-level `tests/` holds only `tests/board`, `tests/qemu` and `tests/zephyr`. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
+| `tests/planner/` | `crates/composition-core/tests/` (`planner_props.rs`, `caps_props.rs`, `fixed_props.rs`, `advise*.rs`, `linux_candidates.rs`, `mcu_candidates.rs`), `crates/composition-fake/tests/planner.rs` | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
+| `tests/presentation/` | `crates/composition-core/tests/presentation_model.rs`, `crates/composition-fake/tests/` (`lifecycle.rs`, `event_order.rs`, `readiness*.rs`, `pending_busy.rs`), `crates/composition-ffi-staticlib/tests/` (`event_order.rs`, `not_ready.rs`) | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
 
 ### Docs
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `docs/architecture.md` | `docs/architecture.md` | met on host | read from source | Exists. |
-| `docs/platform-capabilities.md` | `docs/platform-capabilities.md`, plus per-SoC `*-source.md`, `am62p-imx95-matrix.md` | met on host | read from source | Exists and defines the observed / source / inferred tags. The AM62P section is merged in the same file. |
-| `docs/buffer-lifecycle.md` | `docs/buffer-lifecycle.md` (written 2026-11-29; assembles states and events as the code implements them, with links to `docs/buffer-validation.md`, `docs/sync-fences.md`, `docs/fences/`) | met on host | read from source | Exists. It is source reading and claims no hardware result. |
-| `docs/agl-integration.md` | `docs/agl-integration.md` (written 2026-11-29; a DRM lease next to Weston, SoW §4.1/§4.2, WP2, WP5), linking `docs/drm-lease-source.md`, `docs/dlm-client-api-source.md`, `docs/weston-drm-lease-source-read.md`, `docs/weston-imx-lease.md`, `docs/wp5-lease-route-sequence.md`, `docs/wp5-coexistence-survey.md`, `docs/agl-weston-version-source.md` | met on host | read from source | Exists. It claims no new hardware result and no AGL upstream acceptance (S2-OUT-6). |
-| `docs/validation.md` | `docs/validation.md` (written 2026-11-29; how to check each SoW §10 bullet), next to `docs/testing.md`, `docs/ci.md`, `docs/board-tests.md`, `docs/buffer-validation.md`, `docs/sow-traceability.md` | met on host | read from source | Exists. It is a how-to, not a coverage audit. |
+| `docs/architecture.md` | `docs/architecture.md` | met on host | observed 2026-12-03 (host); paths read from source | Exists. Test: `sow_section12_tree.rs::docs_proposed`. |
+| `docs/platform-capabilities.md` | `docs/platform-capabilities.md`, plus per-SoC `*-source.md`, `am62p-imx95-matrix.md` | met on host | observed 2026-12-03 (host); paths read from source | Exists and defines the observed / source / inferred tags. The AM62P section is merged in the same file. Test: `sow_section12_tree.rs::docs_proposed`. |
+| `docs/buffer-lifecycle.md` | `docs/buffer-lifecycle.md` (written 2026-11-29; assembles states and events as the code implements them, with links to `docs/buffer-validation.md`, `docs/sync-fences.md`, `docs/fences/`) | met on host | observed 2026-12-03 (host); paths read from source | Exists. It is source reading and claims no hardware result. Test: `sow_section12_tree.rs::docs_proposed`. |
+| `docs/agl-integration.md` | `docs/agl-integration.md` (written 2026-11-29; a DRM lease next to Weston, SoW §4.1/§4.2, WP2, WP5), linking `docs/drm-lease-source.md`, `docs/dlm-client-api-source.md`, `docs/weston-drm-lease-source-read.md`, `docs/weston-imx-lease.md`, `docs/wp5-lease-route-sequence.md`, `docs/wp5-coexistence-survey.md`, `docs/agl-weston-version-source.md` | met on host | observed 2026-12-03 (host); paths read from source | Exists. It claims no new hardware result and no AGL upstream acceptance (S2-OUT-6). Test: `sow_section12_tree.rs::docs_proposed`. |
+| `docs/validation.md` | `docs/validation.md` (written 2026-11-29; how to check each SoW §10 bullet), next to `docs/testing.md`, `docs/ci.md`, `docs/board-tests.md`, `docs/buffer-validation.md`, `docs/sow-traceability.md` | met on host | observed 2026-12-03 (host); paths read from source | Exists. It is a how-to, not a coverage audit. Test: `sow_section12_tree.rs::docs_proposed`. |
 
 ### Real crates and directories that §12 does not propose
 
@@ -170,6 +170,10 @@ Two structural facts explain most rows:
 | `examples/c` | C example for the advise API | Only content of top-level `examples/`. |
 | `docs/` subdirs `design`, `fences`, `imx95-zephyr`, `m1-imx95`, `observed`, `sow-linux-quality-audit`, `sow-risks` | design notes, source readings, dated observations | `docs/` also holds many per-SoC and WP files. |
 | `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `LICENSE`, `SoW.md` | project files | None is proposed in §12. |
+
+`crates/composition-fake/tests/sow_section12_tree.rs::crates_extra_beyond_proposal` pins the exact `crates/` listing (seven crates) and the presence of `backends/twoplane`; `::proposed_examples_absent` also pins that `examples/c` exists, and `::proposed_tests_dirs_absent` pins the top-level `tests/` listing as `board`, `qemu`, `zephyr`.
+
+Note on `tools/`: the root `Cargo.toml` workspace also has `tools/vm-init` and `tools/drm-harness` as members, and `tools/liftoff-crosscheck` exists (outside the workspace). §12 proposes no `tools/` directory, and `sow_section12_tree.rs` does not pin it.
 
 The workspace `Cargo.toml` lists ten members: core, trace, fake, drm, ffi, ffi-staticlib, fd, `backends/twoplane`, `tools/vm-init` and `tools/drm-harness`.
 
@@ -208,3 +212,7 @@ Notes found while filling §2/§3 (for the planner; §12 was re-checked against 
 
 - `crates/composition-fd` is a workspace member that the §12 tables do not list. It holds `#![allow(unsafe_code)]`, and `sow_scope_guard.rs::every_member_crate_root_forbids_unsafe_except_ffi` exempts it together with `composition-ffi`. So composition-ffi is no longer the only crate root without `#![forbid(unsafe_code)]`, despite the test's name.
 - `docs/buffer-lifecycle.md`, `docs/agl-integration.md` and `docs/validation.md` exist in the tree. The §12 Docs rows above were corrected on verification (they said "none by that name"); `docs/sow-traceability.md` rows for §12 should use the corrected status.
+
+## Gate re-run (2026-12-03)
+
+2026-12-03, integration tip `8c12fa8` plus this doc edit, host only: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, both thumbv7em-none-eabihf builds (core; ffi-staticlib `--no-default-features --features panic-handler --release`) all passed; `sow_section3` (10), `sow_principles` (9), `sow_scope_guard` (6) and `sow_section12_tree` (6) passed. No hardware result.
