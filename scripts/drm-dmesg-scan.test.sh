@@ -28,6 +28,24 @@ check clean-rk 0 "DMESG-SCAN: rk3588 clean" "$data/clean.txt" --soc rk3588
 check clean-2711 0 "DMESG-SCAN: bcm2711 clean" "$data/clean.txt" --soc bcm2711
 check clean-2712 0 "DMESG-SCAN: bcm2712 clean" "$data/clean.txt" --soc bcm2712
 check rk-count 1 "DMESG-SCAN: rk3588 7 findings" "$data/rk3588.txt" --soc rk3588
+# rk-count, whole output: exactly these line numbers and categories, in order.
+# Line 3 (the WARN "cut here" banner) and line 9 (a vc4 "HVS underrun", not
+# an rk3588 pattern) must stay unmarked.
+want_rk='1: flip_done timeout
+2: commit_done timeout
+4: vblank wait timeout
+5: VOP2 POST_BUF_EMPTY / underrun
+6: atomic check refusal
+7: atomic check refusal
+8: other drm error
+DMESG-SCAN: rk3588 7 findings'
+got_rk=$(python3 -I "$tool" "$data/rk3588.txt" --soc rk3588 2>&1 |
+    sed 's/^\([0-9]*: [^:]*\):.*/\1/')
+if [ "$got_rk" = "$want_rk" ]; then
+    echo "ok   rk-count-lines"
+else
+    echo "FAIL rk-count-lines: got"; printf '%s\n' "$got_rk"; fail=1
+fi
 check rk-flip 1 ": flip_done timeout: " "$data/rk3588.txt" --soc rk3588
 check rk-commit 1 ": commit_done timeout: " "$data/rk3588.txt" --soc rk3588
 check rk-vblank 1 ": vblank wait timeout: " "$data/rk3588.txt" --soc rk3588
