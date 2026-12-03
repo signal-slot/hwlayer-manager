@@ -197,6 +197,21 @@ run fixture-mode-test-own-file 0 crates/composition-drm/examples/mode_test.rs 'a
 run fixture-mode-test-other-file 1 a.txt 'args("--mode x@'"fast\")"
 run fixture-farm-ids-readme-gap 0 scripts/check-no-farm-ids-README.md "known gap: token=abc""defgh is not caught"
 run fixture-farm-ids-readme-other-file 1 a.txt "known gap: token=abc""defgh"
+# The commit: fixture must tolerate any --short abbreviation length (it grows
+# with the object database). Build the matcher from the script's FIXTURES row.
+cfx=$(grep -m1 -e '^commit:' "$script" | cut -d'|' -f1)
+ctab=$(printf '\t')
+if printf 'commit:4ae432f:8%sx\n' "$ctab" | grep -qE "^${cfx}:[0-9]+${ctab}" &&
+    printf 'commit:4ae432f1:8%sx\n' "$ctab" | grep -qE "^${cfx}:[0-9]+${ctab}" &&
+    ! printf 'commit:9999999:8%sx\n' "$ctab" | grep -qE "^${cfx}:[0-9]+${ctab}"; then
+    echo "ok   fixture-commit-abbrev-length"
+else
+    echo "FAIL fixture-commit-abbrev-length (fixture path: $cfx)"
+    fail=1
+fi
+# The ttyS device family in a *different* commit message is still reported.
+tts="/dev/tty""S devices"
+run commit-ttys-other-message 1 a.txt ok "board log: $tts still reported"
 
 # Hits are reported as file:line.
 run line 1 d/a.txt "x
