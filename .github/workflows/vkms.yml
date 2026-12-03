@@ -33,6 +33,10 @@ jobs:
       - name: Check out
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
+      # Cheap early step: the static guard for this workflow file.
+      - name: Guard the workflow file
+        run: sh scripts/check-vkms-workflow.sh
+
       # The script builds vm-init, the composition-drm `vkms` and `vkms_fence`
       # test binaries and the `twoplane` example for this target. The crates
       # have no build script and rustc links musl self-contained, so the
