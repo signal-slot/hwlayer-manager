@@ -337,6 +337,8 @@ scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|
 scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
+scripts/check-no-farm-ids.test.sh|foo@bar1\.socket|systemd instance unit names in a farm-id self-test sample, not an ssh target
+scripts/check-no-farm-ids.test.sh|getty@tty1\.service then ssh|getty instance unit next to a fake ssh target sample the farm-id check must reject
 commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 crates/composition-drm/examples/mode_test.rs|"--mode x@fast"|bad mode spec the argument parser test must reject
 scripts/check-m3-report.test.sh|10\.20\.30\.40|fake address the M3 report check must reject
@@ -425,11 +427,14 @@ grep -E "$ip_pat" "$stream" |
     grep -vE "${tab}(.*[^0-9.])?(0\.0\.0\.0|127\.0\.0\.1)([^0-9.].*)?\$" |
     tok_filter "$ip_ok" "$ip_pat" |
     report ipv4
-# /dev/ttyN (digits only) is a virtual terminal, not a UART: blanked first.
+# /dev/ttyN (digits only) is a virtual terminal, not a UART, and a bare class
+# name with no instance number followed by a word (/dev/ttyS devices) names
+# no device: both are blanked
+# first. /dev/ttyUSB0, /dev/ttyS0 etc. keep a digit and stay caught.
 tty_pat='/dev/(tty[A-Za-z0-9_]+([^A-Za-z0-9_<${]|$)|serial/by-id)'
 grep -E "$tty_pat" "$stream" |
     grep -vE '/dev/ttyRPMSG' |
-    tok_filter 's#/dev/tty[0-9]+([^A-Za-z0-9_]|$)# #g' "$tty_pat" |
+    tok_filter 's#/dev/tty([0-9]+([^A-Za-z0-9_]|$)|[A-Za-z]+ [A-Za-z])# #g' "$tty_pat" |
     report tty
 grep -E "$mac_pat" "$stream" |
     tok_filter "$mac_ok" "$mac_pat" |

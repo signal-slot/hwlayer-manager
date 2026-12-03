@@ -59,6 +59,10 @@ run ipv4-cargo-lock 0 Cargo.lock "version = \"1.2.3.4\""
 run ipv4-vendor 0 vendor/x/a.txt "v 1.2.3.4"
 run ipv4-marker 0 a.txt "example $ip secrets-ok"
 run tty 1 a.txt "console $tty"
+run tty-bare-class-allowed 0 a.txt "see /dev/ttyS devices"
+run tty-bare-class-msg-allowed 0 a.txt "x" "use /dev/ttyS devices"
+run tty-bare-class-msg-real-caught 1 a.txt "x" "console $tty"
+run tty-ttyS-number-caught 1 a.txt "console /dev/tty""S0"
 run serial-by-id 1 a.txt "console $byid"
 run mac 1 a.txt "eth $mac"
 run user-at-host 1 a.txt "ssh $uh"
@@ -165,11 +169,12 @@ run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 # FIXTURES also carries documented display-mode format strings; the same
-# format string in any other file is still a user@host hit.
+# format string in any other file is also allowed, by the generic WxH@Hz
+# display-mode shape rule (not by the FIXTURES entry).
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
-run fixture-mode-gaps-elsewhere 1 a.txt 'mode format WxH@N.NNNHz in prose'
+run fixture-mode-gaps-generic-shape 0 a.txt 'mode format WxH@N.NNNHz in prose'
 run fixture-recompute-readme 0 scripts/recompute-board-metrics-README.md 'the `MODE WxH@HZHz` line; with neither.'
-run fixture-recompute-readme-elsewhere 1 a.txt 'mode WxH@HZHz in prose'
+run fixture-recompute-readme-generic-shape 0 a.txt 'mode WxH@HZHz in prose'
 run mac-time-range 0 a.txt "19:44:22-19:45:12 UTC"
 run mac-dash 1 a.txt "eth $macdash"
 run tty-rpmsg 0 a.txt "cat /dev/ttyRPMSG0"
