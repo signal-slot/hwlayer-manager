@@ -1,6 +1,6 @@
 # SoW §7 failure policy: one contract, as the code implements it
 
-Status: written from the tree at commit `7882975`. **This is host behaviour. Nothing here was
+Status: written from the tree at commit `7882975`; §8 was brought up to the tree at `a3f8ff7` (output removal). **This is host behaviour. Nothing here was
 run on a board, nothing was measured, and no hardware result is claimed.** Tests named below run on the host
 against `composition-core` and `composition-fake` (a model of a display backend); they show what the
 engine's bookkeeping does, not what a real controller, kernel or driver does.
@@ -252,35 +252,37 @@ Trigger: `BackendEvent::CapabilitiesChanged` (`engine.rs::apply_backend_event`,
 - **Plans**: the capability generation is bumped, so every plan made before is `Error::StalePlan`
   at `commit` (also when the change is collected inside that very `commit`). A frame for an output
   that no longer exists is refused at `validate` with `PlanError::UnknownOutput`.
-- **Buffers and screen, at the starting commit (`7882975`)**: the engine does **not** touch its
-  record of submissions. A pending submission stays pending and a frame on screen stays recorded, for
-  every output, including one that has just been removed. A latch the backend reports later for such
-  a submission is accepted and reported. So a removed output's pending buffer stays `Submitted` and
-  its on-screen buffer `Scanning`, not returned to the producer. This is what the tests below pin as
-  found, and it is the known defect `fake/sow7_output_isolation.rs::hotplug_of_a_returns_all_of_a_s_buffers`
-  (ignored).
+- **Output removal (host-tested behaviour, merged with `a3f8ff7`)**: when the capability change
+  removes an output, the engine (`engine.rs::forget_vanished_outputs`, `Presentation::forget_output`)
+  drops that output's pending submission and returns its buffers, before the change is reported.
+  The events are `Dropped` for the pending submission, then `Released` for each of the output's
+  buffers (pending ones first, then the on-screen ones that no other output uses), then
+  `CapabilitiesChanged`. The removed output's slot is forgotten; other outputs and their buffers are
+  untouched. A latch the backend still delivers for the flip that was in flight is ignored (no
+  `Presented`, no `UnexpectedLatch`); the engine keeps a bounded list of such dropped submissions
+  for this and clears it on device loss.
+- **Caveat, not tested**: if the event queue lacks room for these events when the output vanishes,
+  `CapabilitiesChanged` can be reported first; the `Dropped`/`Released` events then follow on a later
+  `poll_event` once the queue is empty. No test covers this case yet.
 - **Caller may**: re-`validate` against `Engine::capabilities`; present on the outputs that remain.
   Other outputs are not affected.
 
-> **Being changed (item fix-hotplug-v3).** Output removal is being changed to drop the removed
-> output's pending submission and release that output's buffers. This section describes the code
-> *before* that change and must be updated when it merges: the removal will then add `Dropped`
-> and `Released` events for that output, and the two tests that pin the present behaviour
-> (`hotplug_of_a_today_keeps_a_s_buffers_in_use`, `output_removed_with_a_frame_pending_keeps_the_pending_record`)
-> will change.
-
 Tests: `fake/sow7_backend_reset.rs::removed_output_gives_unknown_output_and_stales_plans`,
 `fake/sow7_backend_reset.rs::added_output_is_unknown_until_announced_then_usable`,
-`fake/sow7_backend_reset.rs::output_removed_with_a_frame_pending_keeps_the_pending_record`,
+`fake/sow7_backend_reset.rs::output_removed_with_a_frame_pending_drops_it_and_releases_its_buffers`,
 `fake/sow7_backend_reset.rs::mode_change_stales_old_plans_and_replans_for_the_new_size`,
 `fake/sow7_output_isolation.rs::hotplug_of_a_leaves_b_presenting`,
-`fake/sow7_output_isolation.rs::hotplug_of_a_today_keeps_a_s_buffers_in_use`,
+`fake/sow7_output_isolation.rs::hotplug_of_a_returns_all_of_a_s_buffers`,
+`fake/sow7_output_isolation.rs::hotplug_of_a_drops_and_releases_only_a_s_buffers_before_reporting`,
+`fake/sow3_reconfiguration.rs::submission_pending_on_a_removed_output_is_dropped_by_the_engine`,
+`fake/readiness_output_removal.rs::signal_after_output_removal_presents_nothing_on_the_removed_output`,
+`fake/readiness_output_removal.rs::failure_after_output_removal_drops_and_presents_nothing`,
 `fake/event_order.rs::commit_refuses_a_plan_made_stale_by_a_queued_capability_change`,
 `fake/lifecycle.rs::modeset_with_a_pending_frame_keeps_it_pending`,
 `fake/lifecycle.rs::modeset_that_loses_a_plane_makes_the_old_frame_unplannable`.
 
-Real hotplug and lease revocation on a board are not measured. A hotplug leaves no trace entry of
-its own for the output (gap `trace/sow7_failure_events.rs::gap_per_output_hotplug_has_no_trace_event`).
+Real hotplug and lease revocation on a board are not measured. Removal events are traced as drops with reason `DeviceLost`, but a hotplug leaves no trace entry
+naming the output (gap `trace/sow7_failure_events.rs::gap_per_output_hotplug_has_no_trace_event`).
 
 ## 9. A stale producer
 
