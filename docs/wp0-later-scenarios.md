@@ -2,9 +2,9 @@
 
 Written 2026-11-29. This page covers the three SoW WP0 test scenarios that
 [m1-imx95-test-plan.md](m1-imx95-test-plan.md) §10 marks **Later**. It gives the
-method, a results table and the open points. **No scenario has a result yet.**
-Every result cell says "not measured". A later item fills the table in from
-dated observed pages.
+method, a results table and the open points. The BCM2712 results are filled in
+from a dated observed page. The i.MX95 cells stay "not measured" until its
+board session is done.
 
 SoW references (see [SoW.md](../SoW.md)): §7 (buffer, synchronization and
 failure semantics, including stale producers), §10 (test plan) and §11 (risks).
@@ -89,18 +89,77 @@ The host check on vkms runs through `scripts/vkms-vm-test.sh`.
 
 ## Results
 
-"Not measured" means no run exists yet. The table does not claim a result.
+Verdicts are the harness verdicts of the run. "Camera-check" is
+`scripts/camera-check.py` on a KVM picture with two sets of expectations (see
+the observed page): the repository's `scenario-expect.py` expectations, and
+expectations written from the harness's own held-step colours.
 
-| Target | video-ui | priority-hold | producer-crash |
+### BCM2712 (Raspberry Pi 5, vc4), hardware
+
+Observed 2026-11-29, kernel `6.18.50+rpt-rpi-2712`, master source, no
+compositor. Page: [observed/bcm2712-wp0-later-2026-11-29.md](observed/bcm2712-wp0-later-2026-11-29.md).
+This is portability evidence and counts toward no milestone.
+
+| Scenario | Date, kernel | Harness verdict | camera-check, repo expectations | camera-check, harness expectations |
+|---|---|---|---|---|
+| video-ui | 2026-11-29, `6.18.50+rpt-rpi-2712` | PASS: 121 NV12 frames on overlay plane 107 under the ARGB UI on plane 118, committed for real | FAIL (expectations do not match what the harness draws) | PASS |
+| priority-hold | 2026-11-29, `6.18.50+rpt-rpi-2712` | PASS: priority layer kept on plane 118 over 120 frames and 119 application changes; the one frame that could not keep it was refused whole | FAIL (same reason) | PASS |
+| producer-crash | 2026-11-29, `6.18.50+rpt-rpi-2712` | FAIL: stale buffer released 0 times after the fallback, expected once. The stale picture, fallback and recovery were all shown | FAIL (same reason) | PASS (recovered picture only) |
+
+The page attributes the producer-crash FAIL to the harness losing the
+`Released` event in `Session::wait_presented` (inferred from source, not
+verified on the board). No unsafe release was seen. The "FAIL" cells for the
+repository expectations are a mismatch of the expectation files with the
+harness scenes, not a capture problem.
+
+### i.MX95 (Verdin), hardware
+
+| Scenario | Result |
+|---|---|
+| video-ui | not measured |
+| priority-hold | not measured |
+| producer-crash | not measured |
+| camera-check, all three | not measured |
+
+The i.MX95 board session is pending; a later item fills these cells. Until
+then no i.MX95 hardware result exists. On the i.MX95 model the NV12 limit is
+the 4 YUV-capable units, not the plane format lists (every plane lists NV12).
+
+### Host models, "model, not measured"
+
+These fake-backend tests check the engine's planning and fallback on modelled
+planes. They are models, not measurements, and say nothing about a board.
+
+| Test file | What it models |
+|---|---|
+| `crates/composition-fake/tests/wp0_later.rs` | the three scenarios on a modelled YUV plane: NV12 placement and fallback, priority layer kept or frame refused, a producer whose buffer goes stale mid-rotation with no unsafe release |
+| `crates/composition-fake/tests/wp0_later_yuv_formats.rs` | YUV formats other than NV12 and their fallback |
+| `crates/composition-fake/tests/wp0_later_priority_stress.rs` | seeded application churn around a priority layer |
+| `crates/composition-fake/tests/wp0_later_restart.rs` | producer restart and repeated crash/recovery cycles |
+| `crates/composition-fake/tests/wp0_later_topologies.rs` | the scenarios planned on the recorded BCM2712 topology (BCM2712 model) |
+| `crates/composition-fake/tests/wp0_later_bcm2712.rs` | BCM2712 model |
+| `crates/composition-fake/tests/wp0_later_imx95.rs` | i.MX95 model, function `imx95()`, with the probe as the single source for plane values |
+
+| Model | video-ui | priority-hold | producer-crash |
 |---|---|---|---|
-| BCM2712 (Raspberry Pi 5, vc4), hardware | not measured | not measured | not measured |
-| i.MX95 (Verdin), hardware | not measured | not measured | not measured |
-| vkms, host only, not hardware | not measured | not measured | not measured |
-| Fake backend, host tests only | not measured | not measured | not measured |
+| Fake backend, host tests | model, not measured | model, not measured | model, not measured |
+| vkms, host only | not measured on this page | not measured on this page | not measured on this page |
 
-The BCM2712 and i.MX95 rows will carry the date and the kernel version of the
-run. The vkms and fake-backend rows show host behaviour only and say nothing
-about a board.
+### What the priority-hold result means
+
+The core has **no priority flag**. A priority layer is a layer the application
+keeps in every frame. The refusal is `NoPlane` (`planner.rs`, SoW §6.7). The
+planner assigns bottom-up, so "held on its plane" holds only while the layer
+count is stable: when the application's layer count changes, the priority band
+can move between planes. On the BCM2712 run the layer count was stable and the
+band stayed on plane 118.
+
+### Colour caveat
+
+The harness fills NV12 with BT.601 values, while the planes use their BT.709
+limited-range default (see the nv12-buffer-rules item of this plan). Hues are
+slightly off. On the BCM2712 the measured red was 4.5 away from the intended
+colour, which the page records as no visible tint.
 
 ## What stays open
 
