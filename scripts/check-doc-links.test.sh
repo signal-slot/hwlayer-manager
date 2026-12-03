@@ -118,5 +118,53 @@ git add . >/dev/null 2>&1
 cd docs || exit 2
 check subdir-cwd 1 'sub dir/c.md:1: missing target nope.md'
 
+# Fixture Markdown under scripts/testdata/check-doc-links/.  The checker skips
+# testdata/ in the real tree, so copy each fixture to a throwaway repo root.
+fx=$here/testdata/check-doc-links
+fxrun() { # NAME WANT_RC PATTERN FIXTURE [SHIMDIR]
+    name=$1 want=$2 pat=$3 fix=$4 shim=${5:-}
+    r=$root/fx-$name
+    mkdir -p "$r/docs" && cp "$fx/$fix/index.md" "$r/docs/index.md" || { fail=1; return; }
+    mkdir -p "$r/broken" && cp "$fx/broken/index.md" "$r/broken/index.md"
+    got=$(cd "$r" && git init -q . && git add . && PATH=${shim:+$shim:}$PATH sh "$script" 2>&1)
+    rc=$?
+    if [ "$rc" != "$want" ]; then
+        echo "FAIL $name: exit $rc, want $want"; printf '%s\n' "$got"; fail=1
+    elif printf '%s\n' "$got" | grep -Fq REcompile; then
+        echo "FAIL $name: awk regex error"; fail=1
+    elif [ -n "$pat" ] && ! printf '%s\n' "$got" | grep -Fq -- "$pat"; then
+        echo "FAIL $name: output lacks '$pat'"; printf '%s\n' "$got"; fail=1
+    else
+        echo "ok   $name"
+    fi
+}
+# broken/ alone fails; the fence fixture's only miss must be the one in broken/.
+fxrun fixture-broken-fails 1 'broken/index.md:3: missing target docs/am62p-missing-draft.md' broken
+fxrun fixture-fence-ignored 1 '' fence-ignored
+r=$root/fx-fixture-fence-ignored
+(cd "$r" && git rm -q -f broken/index.md && sh "$script" >/dev/null 2>&1) &&
+    echo "ok   fixture-fence-link-ignored" || { echo "FAIL fixture-fence-link-ignored"; fail=1; }
+
+# awk failure must fail the checker (a shim awk that always errors).
+shim=$root/shim-bad
+mkdir -p "$shim"
+printf '#!/bin/sh\necho "awk: boom" >&2\nexit 2\n' > "$shim/awk"
+chmod +x "$shim/awk"
+fxrun awk-failure-propagates 2 'awk failed' broken "$shim"
+
+# Under mawk too, when installed (PATH shim named awk).
+if command -v mawk >/dev/null 2>&1; then
+    shim=$root/shim-mawk
+    mkdir -p "$shim"
+    ln -s "$(command -v mawk)" "$shim/awk"
+    fxrun mawk-broken-fails 1 'missing target docs/am62p-missing-draft.md' broken "$shim"
+    fxrun mawk-fence-ignored 1 '' fence-ignored "$shim"
+    r=$root/fx-mawk-fence-ignored
+    (cd "$r" && git rm -q -f broken/index.md && PATH=$shim:$PATH sh "$script" >/dev/null 2>&1) &&
+        echo "ok   mawk-fence-link-ignored" || { echo "FAIL mawk-fence-link-ignored"; fail=1; }
+else
+    echo "skip mawk tests: mawk not installed"
+fi
+
 [ "$fail" = 0 ] && echo "all tests passed"
 exit "$fail"
