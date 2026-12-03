@@ -43,14 +43,14 @@
 //! line 72, stm32h7 doc line 80 (no z-order register read; "layer 2 on top"
 //! is inferred, the RM was not read).
 //!
-//! Tag audit of the docs this file follows: the RA8P1 doc marks the
-//! `hal_renesas`/FSP line numbers and the `~` ranges "not re-verified at the
-//! pin" (ra8p1 doc lines 61, 73, 87-90, 109, 129-135); the RT1170 doc marks
-//! the `Z:` (Zephyr) citations "not verified at the pin" except
-//! `display_mcux_elcdif.c:34-35` (rt1170 doc lines 54-55, 102, 155-156); the
-//! STM32H7 doc leaves the Zephyr drift, the `drivers/display/` listing and
-//! the DTS/board line numbers at `bc833f46` as open rechecks (stm32h7 doc
-//! lines 115, 172-173). No value below depends on those line numbers.
+//! Tag audit of the docs this file follows: the RA8P1 doc now says its
+//! `hal_renesas`/FSP citations are verified at `f3d847da` and its Zephyr
+//! citations re-derived at `bc833f46` (ra8p1 doc lines 18, 33); the RT1170
+//! doc says its `H:` and `Z:` citations were re-checked at the pins (rt1170
+//! doc lines 26-36); the STM32H7 doc says its Zephyr, DTS and board lines
+//! and the `drivers/display/` and `drivers/dma/` listings were re-read at
+//! `bc833f46` (stm32h7 doc lines 14, 115, 168). The RM-level facts stay
+//! open in all three. No value below depends on those line numbers.
 //!
 //! FINDING: what the model cannot express (no core source was changed).
 //! Each item says which candidate it concerns and where the doc has it.
@@ -232,9 +232,9 @@ fn candidate(
 /// the summary "1 layer, opaque, no scaler" is `inferred`), formats (line
 /// 71, Zephyr's list, read from source), no alpha or blend (lines 69, 72;
 /// that the hardware lacks them is `inferred`), latch is the next-buffer
-/// address at frame done (lines 129-130, `inferred`; not modelled, FINDING 1).
+/// address at frame done (lines 132-133, `inferred`; not modelled, FINDING 1).
 ///
-/// GUESS: the output size 720x1280 is the RK055 panel of line 178 (the doc
+/// GUESS: the output size 720x1280 is the RK055 panel of line 181 (the doc
 /// names the panel, not that the test must use it); the compose target
 /// `XRGB8888` is the only 32-bit format of line 71, the doc is silent on
 /// which one a caller would pick.
@@ -268,9 +268,9 @@ fn rt1170_elcdif() -> Candidate {
 /// not shown, see FINDING 13.
 /// GUESS: `full_output_only` is `false` (layers have offset and size).
 /// GUESS: `plane_alpha` is `true` on all eight layers. The doc has an 8-bit
-/// `globalAlpha` and the override mode per layer (lines 69-70), not a per-layer
+/// `globalAlpha` and the override mode per layer (lines 83-84), not a per-layer
 /// capability list.
-/// GUESS: output size 720x1280 (RK055 panel, line 159) and compose target
+/// GUESS: output size 720x1280 (RK055 panel, line 181) and compose target
 /// `ARGB8888`; the doc is silent on both for a composed fallback.
 ///
 /// Inferred from `docs/rt1170-lcdifv2-source.md`: 8 layers and 2 colour-space
@@ -278,8 +278,8 @@ fn rt1170_elcdif() -> Candidate {
 /// NV12 line 82), per-layer alpha disable/override/embedded/Porter-Duff
 /// (lines 83-85), no scaler (line 87 read from source; the conclusion at line
 /// 88 is `inferred`), shadow load per layer at the next VSYNC (lines 120-122;
-/// per-layer scope `inferred`, cross-layer atomicity open at line 128; not
-/// modelled, FINDING 1). Zephyr drives layer 0 only (lines 158-159). No
+/// per-layer scope `inferred`, cross-layer atomicity open at line 131; not
+/// modelled, FINDING 1). Zephyr drives layer 0 only (lines 159, 161). No
 /// premultiplied blend: FINDING 13.
 fn rt1170_lcdifv2() -> Candidate {
     let formats = [
@@ -334,8 +334,8 @@ fn rt1170_lcdifv2() -> Candidate {
 /// per-pixel alpha only (line 85, `inferred`: absence of a field), no scaling
 /// (line 74, `inferred`), per-layer valid bit applied at the next VSYNC and
 /// refused while pending (lines 109-111, 114; the apply-at-VSYNC reading is
-/// `inferred`, and the `hal_renesas` line numbers there are not re-verified
-/// at the pin; not modelled, FINDING 1).
+/// `inferred`; the `hal_renesas` line numbers are verified at `f3d847da`
+/// per the doc; not modelled, FINDING 1).
 fn ra8p1_glcdc() -> Candidate {
     let formats = [
         PixelFormat::ARGB8888,
@@ -363,8 +363,8 @@ fn ra8p1_glcdc() -> Candidate {
 /// GUESS: `plane_alpha` is `true` on both layers: constant `Alpha` 0..255 is
 /// in the layer config (line 76).
 /// GUESS: output size 480x272 is the panel of the two Zephyr boards (lines
-/// 172-173; the DTS and board line numbers at `bc833f46` are an open
-/// recheck); the compose target `ARGB8888` is a caller choice the doc is
+/// 172-173; the DTS and board lines were re-read at `bc833f46`, doc line
+/// 168); the compose target `ARGB8888` is a caller choice the doc is
 /// silent on.
 ///
 /// Inferred from `docs/stm32h7-ltdc-source.md`: two layers (line 67), fixed
