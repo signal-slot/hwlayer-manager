@@ -37,13 +37,16 @@ Weston's human sign-off rules apply to any real contribution
 | # | Where | Idea | Cost / risk (inferred) |
 | --- | --- | --- | --- |
 | H1 | Inside `drm_output_propose_state`, per mode | Replace the greedy walk with `ce_advise`; keep the final `TEST_ONLY` | Largest patch; touches the mode logic and reuse |
-| H2 | New first step in `drm_assign_planes`, before the reuse step | Ask `advise`; if `is_direct()` or the run is accepted by Weston's own test, use it; else run the existing code unchanged | Smallest surface; the old path stays the fallback |
+| H2 | New first step in `drm_assign_planes`. At 16.0.2 (read from source 2026-11-28) that is before the reuse step; at 12.0.5 there is no reuse step (read from source 2026-12-01, [`weston-kms-modes-release-read.md`](weston-kms-modes-release-read.md) P1), so the hook goes before the planes-only try | Ask `advise`; if `is_direct()` or the run is accepted by Weston's own test, use it; else run the existing code unchanged | Smallest surface; the old path stays the fallback |
 | H3 | Debug-only call after Weston has chosen | Call `advise`, log `blocker`/`reasons` per view next to Weston's choice; change nothing | No behaviour change; the safest first step |
 
 Recommendation (inferred): H3 first, H2 only if the owner wants behaviour
-change. H1 is not recommended. <TBD: whether the renderer-and-cursor step and
-the reuse bit (`DRM_MAX_REUSE_FAILURES`) interact with a result from H2; needs
-reading `drm_assign_planes` in full.>
+change. H1 is not recommended. <TBD: whether the renderer-and-cursor step
+interacts with a result from H2; needs reading `drm_assign_planes` in full.>
+Version split: at 16.0.2 the reuse bit (`DRM_MAX_REUSE_FAILURES`) is a further
+open interaction with H2 (read from source 2026-11-28; interaction not
+checked). At 12.0.5 there is no reuse step, so that question does not arise
+(read from source 2026-12-01, `weston-kms-modes-release-read.md` P1).
 
 ## 3. Data mapping (inferred)
 
