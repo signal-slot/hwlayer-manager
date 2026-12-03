@@ -62,6 +62,9 @@ pub struct Engine<B: DisplayBackend, T: Trace = NoTrace> {
     /// backend had already accepted collected its events; reported by
     /// [`Engine::poll_event`].
     unexpected: FixedQueue<(OutputId, SubmissionId), MAX_OUTPUTS>,
+    /// Submissions dropped because their output went away. The backend may
+    /// still report the latch that was in flight then; it is ignored.
+    gone: FixedVec<(OutputId, SubmissionId), MAX_OUTPUTS>,
     trace: T,
 }
 
@@ -96,6 +99,7 @@ impl<B: DisplayBackend> Engine<B> {
             latch_timeout: None,
             readiness_timeout: None,
             unexpected: FixedQueue::empty_filled((OutputId(0), SubmissionId(0))),
+            gone: FixedVec::empty_filled((OutputId(0), SubmissionId(0))),
             trace: NoTrace,
         }
     }
@@ -116,6 +120,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             latch_timeout: self.latch_timeout,
             readiness_timeout: self.readiness_timeout,
             unexpected: self.unexpected,
+            gone: self.gone,
             trace,
         }
     }
@@ -569,6 +574,12 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             if let Some((output, submission)) = self.unexpected.pop() {
                 return Err(PresentError::UnexpectedLatch { output, submission }.into());
             }
+            // Outputs that went away while the queue lacked the room for
+            // their events are forgotten now that it is empty.
+            self.forget_vanished_outputs(0);
+            if !self.presentation.events_empty() {
+                continue;
+            }
             // The queue is empty here, so the events of one backend event
             // always fit.
             match self.backend.poll_event() {
@@ -629,6 +640,10 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             BackendEvent::DeviceLost => self.device_lost()?,
             BackendEvent::CapabilitiesChanged => {
                 self.refresh_capabilities();
+                // The buffers of an output that went away are returned
+                // before the change is reported, keeping room for that
+                // report.
+                self.forget_vanished_outputs(1);
                 let start = self.presentation.events_len();
                 self.presentation
                     .push_event(DisplayEvent::CapabilitiesChanged)?;
@@ -639,6 +654,12 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     }
 
     fn latched(&mut self, output: OutputId, submission: SubmissionId) -> Result<(), Error> {
+        // The flip that was in flight when its output went away: its
+        // buffers were released then, and nothing is left to record.
+        if let Some(index) = self.gone.iter().position(|g| *g == (output, submission)) {
+            self.gone.swap_remove(index);
+            return Ok(());
+        }
         // The buffers a latch releases belonged to the frame it takes off
         // screen.
         let previous = if self.trace.enabled() {
@@ -704,10 +725,44 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     fn device_lost(&mut self) -> Result<(), Error> {
         let start = self.presentation.events_len();
         self.presentation.reset()?;
+        self.gone.clear();
         self.refresh_capabilities();
         let pushed = self.presentation.push_event(DisplayEvent::DeviceLost);
         self.trace_events(start, None, DropReason::DeviceLost);
         Ok(pushed?)
+    }
+
+    /// Forgets every output the presentation tracks that the capabilities no
+    /// longer list: its pending submission is reported as
+    /// [`DisplayEvent::Dropped`] and its buffers as [`DisplayEvent::Released`]
+    /// (traced as [`DropReason::DeviceLost`]: the output's display resources
+    /// are gone). The backend no longer drives such an output, so nothing it
+    /// showed or was about to show is still read.
+    ///
+    /// An output whose events do not fit with `reserve` places left over
+    /// stays tracked, and is forgotten by a later call; [`Engine::poll_event`]
+    /// makes one whenever the queue is empty.
+    fn forget_vanished_outputs(&mut self, reserve: usize) {
+        let mut vanished: FixedVec<OutputId, MAX_OUTPUTS> = FixedVec::new();
+        for output in self.presentation.tracked_outputs() {
+            if !self.caps.outputs.iter().any(|o| o.id == output) {
+                // One per tracked output: it fits.
+                let _ = vanished.push(output);
+            }
+        }
+        for output in vanished.iter() {
+            let start = self.presentation.events_len();
+            if let Ok(Some(dropped)) = self.presentation.forget_output(*output, reserve) {
+                if self.gone.remaining() == 0 {
+                    // The oldest is the least likely to be latched still.
+                    self.gone.as_mut_slice().rotate_left(1);
+                    self.gone.pop();
+                }
+                // Room was made above.
+                let _ = self.gone.push((*output, dropped));
+            }
+            self.trace_events(start, None, DropReason::DeviceLost);
+        }
     }
 
     // Out of line and cold: it runs only when the display changes, and the
