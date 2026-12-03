@@ -539,7 +539,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/sow-6-7-hardware-cases.md`](docs/sow-6-7-hardware-cases.md): SoW §6/§7 cases that a host test cannot settle (desk note for the M1 to M3 board plans).
 - [`docs/sow-6-7-rows-draft.md`](docs/sow-6-7-rows-draft.md): Draft rows for SoW §6 and §7 (for `docs/sow-traceability.md` and `docs/open-issues.md`).
 - [`docs/sow-architecture-audit.md`](docs/sow-architecture-audit.md): SoW §2, §3 and §12 coverage audit.
-- [`docs/sow-linux-quality-audit/`](docs/sow-linux-quality-audit/)
+- [`docs/sow-linux-quality-audit.md`](docs/sow-linux-quality-audit.md): SoW §4 and §10 coverage audit: Linux / AGL backend, quality, CI and instrumentation.
 - [`docs/sow-risks.md`](docs/sow-risks.md): SoW §11 risks and §13 dependencies: audit.
 - [`docs/sow7-failure-policy.md`](docs/sow7-failure-policy.md): SoW §7 failure policy: one contract, as the code implements it.
 - [`docs/stm32mp257-README.md`](docs/stm32mp257-README.md): STM32MP257F-DK portability docs: index by evidence type.
