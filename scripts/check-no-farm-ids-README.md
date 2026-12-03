@@ -47,6 +47,10 @@ IPs, documentation and noreply mail addresses, the commit-trailer address, a
 systemd unit instance name (only with a .service, .socket or .timer suffix; without the suffix an ordinary login at a host is still rejected), the public upstream mailing-list address, the
 public git remote login, Rust parameters typed as references, Rust Option-typed token fields and Some(identifier) assignments to a token field (a literal inside Some(...) still fails), two quoted non-secret examples in the `check-no-board-secrets` docs, and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
+The systemd entry also accepts `.target`, and an optional trailing full stop,
+but never a dotted host label after the suffix (`root@board.service.lan` stays
+flagged). The token check also flags `token = Some("literal")` and a long
+hex literal (12 or more digits) assigned to a token.
 Allowed text is blanked out of the line and the category is tested again on
 the rest, so an allowed string never hides another identifier on the same
 line.
