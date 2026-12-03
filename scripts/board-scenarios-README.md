@@ -29,11 +29,14 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--hold SECS` | A2 steady-state hold. Default 10. A2 frames = `SECS * FPS`. |
 | `--fps N` | Refresh rate assumed for A2. Default 60. It is assumed, not read from the sink. |
 | `--frames N` | A2 frame count; overrides `--hold`/`--fps`. |
-| `--seconds N` | How long each picture is held in A1, A3, A4, A5, A6. Default 3. A hold that a picture is taken 20 s or more into needs 25 or more. A5 runs 1 s unless this is given. |
+| `--seconds N` | How long each picture is held in A1, A3, A4, A5, A6. Default 3. A hold that a picture is taken 20 s or more into needs 25 or more. A5 and A6 use it too; A5 runs 1 s unless this is given. |
 | `--loss NAME` | A6: how the harness loses the display, `master` or `disable`. Default: the harness's (`master`). |
+| `--pause SECS` | A3: how long the screen is held between the signal and the restart. Default: the `--seconds` value. |
 | `--allow-drops N` | Dropped frames A2 may report. Default 0. |
 | `--stop-wait N` | Seconds to wait for a signalled run (and for a first commit) before giving up. Default 10. |
 | `--trace` | Pass `--trace FILE` to every harness run, run the harness's `trace-check FILE` on it (strict parse) and compare its counts with the harness's own records. A mismatch or parse failure fails the row. The per-row comparisons are listed in the script header. |
+| `--modeset-compare changed\|drawing` | Row A5 only: the hook is called with `PICTURE_MODESET_COMPARE` set to this value, so a hook that judges pictures (see [`picture-hook-README.md`](picture-hook-README.md)) compares the A5 picture that way. No other row sets it. The script itself judges nothing from it. |
+| `--provoke` | Opt-in, off by default. After the rows, one extra run per selected row A4 and A6 with `--trace --provoke`: A4 `revoke --provoke pending-loss` must trace a `dropped` line with reason `device_lost`; A6 `recovery --provoke latch-timeout` must trace a `latch_timeout` line. Each must exit 0 with `VERDICT PASS` and a trace that `trace-check` parses. Prints `PROVOKE NAME RESULT host_start=.. host_end=.. host_seconds=..`, writes `OUT/PROVOKE-NAME/`, and a FAIL makes the exit status 1. |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
 | `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
@@ -51,8 +54,8 @@ missing or non-executable `HARNESS`, or a non-number is a usage error (exit 2).
 | A2 | steady-state | `rotate --frames N --buffers 3` | `VERDICT PASS`, presented == frames, dropped <= `--allow-drops`, releases == 2*(presented-1)+2*dropped and > 0, no order violations |
 | A3 | stop-restart | long `two-planes`, SIGTERM once the first commit is seen; separately SIGKILL; then A1's master check again after each | each run exits within `--stop-wait` with an expected status, the restart passes |
 | A4 | lease-loss | `revoke --source kernel-lease` | `VERDICT PASS`, `DeviceLost` on the first attempt, `device_lost_events=1`, nothing busy, no outputs or planes after, no commit after `before_revoke` |
-| A5 | modeset | `modeset --source master` | `VERDICT PASS`, post-switch commits latched, original mode restored. `VERDICT BLOCKED` (exit 3, connector offers one mode) gives `BLOCKED` |
-| A6 | display-recovery | `recovery --source master` | `VERDICT PASS`, `reported=true`, `still_busy=-`, `relatched >= 1`, `crtc_active_end=true`, commits before and after all latched, none of the first run after the loss, a `resources` record |
+| A5 | modeset | `modeset --source master` | commits on the current mode, switches to the first other mode that passes TEST_ONLY, re-plans, commits, restores. `VERDICT PASS`, at least one `commit step=modeset-after` and each latched, `modeset_result` restored= the original mode. `VERDICT BLOCKED` (exit 3, connector offers one mode) gives `BLOCKED` |
+| A6 | display-recovery | `recovery --source master [--loss NAME]` (commits, loses the display, checks the engine reports it and holds no buffer, then a new run commits) | `VERDICT PASS`, `reported=true`, `not_released=-`, `relatched >= 1`, `crtc_active_end=true`, commits before and after all latched, none of the first run after the loss, a `resources` record |
 
 The script never starts or stops a display manager and never touches DRM,
 udev or seat configuration. Stop the compositor yourself before the run and
@@ -60,12 +63,38 @@ restore it afterwards. The A5 mode switch and the A6 CRTC off are commits of
 the harness on the device it was given, undone before it exits. Only
 `--source master` and `kernel-lease` are used.
 
+### Host time
+
+Every row records `host_start=` and `host_end=` (UTC, ISO-8601) and
+`host_seconds=` (whole seconds, from the host clock) in its `result.txt`,
+whatever the result, and prints
+`ROW name RESULT host_start=.. host_end=.. host_seconds=..` on standard
+output. Use these for the host time of a run.
+
+### Trace check (`--trace`)
+
+With `--trace` each harness run writes `FILE.trace` next to its log and the
+script runs `HARNESS trace-check FILE` on it: a strict parse (a malformed
+line fails the row) whose `commit`, `latched`, `dropped`, `released` and
+`device_lost` counts are compared with the harness's own records of the same
+run. The comparison per scenario (A1/A3 restart: commit and latched against
+the `commit` records, no drops; A2: latched == presented, dropped, released;
+A4: latched == frames before revoke, `device_lost` == `device_lost_events`;
+A5: commit and latched; A6: commit >= records, latched == records with
+`latency_us`; A3 TERM compares, A3 KILL only parses) is in the script
+header. When the log has the harness's `trace lines= failed=` record, lines
+must equal the file's line count and failed must be 0. The format is in
+[`docs/trace-format.md`](../docs/trace-format.md). BLOCKED rows are checked
+too.
+
 ### Hook phases
 
 `--hook` is called as `CMD ROW PHASE [LABEL]`. `hold-start` is called once
 the hold is under way (the run's first `commit` record is seen), so the hook
 may sleep and then take its picture; `hold-end` follows the end of the hold.
-A1 and A3 pass a label (source, or signal); A3 also has `post-stop-start` /
+A5's `hold-start` comes with its first commit on the original mode, about 1 s
+before the switch, so a picture taken 20 s in shows the second mode only if
+`--seconds` is 25 or more. A1 and A3 pass a label (source, or signal); A3 also has `post-stop-start` /
 `post-stop-end` and `restart-start` / `restart-end`; A6 calls the hold phases
 twice, before the loss and after the recovery. The header of the script lists
 every phase by row.
