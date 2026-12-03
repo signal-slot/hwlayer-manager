@@ -161,6 +161,23 @@ python3 -I "$rep" --board x "$T/rep.log" > "$T/rep.md" 2>/dev/null
 t "repeated scenario: first run keeps its own trace only" grep -q '^| A2 | PASS .*; trace: commit=5 latched=5 lines=14 |$' "$T/rep.md"
 t "repeated scenario: second run has its trace and one failure" grep -q '^| A3 | FAIL .*; trace: commit=3 latched=3 lines=9; trace failure: trace: commit=3 expected 5 |$' "$T/rep.md"
 
+# A re-run of the same row in one log (summary and result.txt interleaved):
+# the later run replaces the row and carries none of the first run's lines.
+cat > "$T/rerun.log" <<'LOG'
+A2 steady-state FAIL host_start=2026-11-28T17:00:00Z host_end=2026-11-28T17:00:10Z host_seconds=10
+A2 steady-state trace failure: trace: commit=3 expected 5
+SCENARIO steady-state FAIL
+host_start=2026-11-28T17:00:00Z
+trace: commit=3 latched=3 lines=9
+trace failure: trace: commit=3 expected 5
+A2 steady-state PASS host_start=2026-11-28T17:01:00Z host_end=2026-11-28T17:01:10Z host_seconds=10
+SCENARIO steady-state PASS
+host_start=2026-11-28T17:01:00Z
+trace: commit=5 latched=5 lines=14
+LOG
+python3 -I "$rep" --board x "$T/rerun.log" > "$T/rerun.md" 2>/dev/null
+t "re-run of a row: later run's trace only, no earlier failure" grep -q '^| A2 | PASS | 2026-11-28T17:01:00Z | observed | steady-state; host_start=.*host_seconds=10; trace: commit=5 latched=5 lines=14 |$' "$T/rerun.md"
+
 # Usage errors.
 python3 -I "$rep" "$T/full.log" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "no --board" || bad "no --board"
