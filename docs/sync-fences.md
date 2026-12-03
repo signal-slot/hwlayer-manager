@@ -3,8 +3,8 @@
 Status: **design note, partly implemented**. Sections 1 and 2 describe the
 code as it was before the fence work. Of sections 3 to 7, the core readiness
 token (§3.1), the DRM acquire-fence plumbing (§3.2, first half) and the C ABI
-(§3.4) are implemented and host-tested; the OUT_FENCE_PTR request, the Zephyr
-backend (§3.3) and the remaining items are not. Each section carries its own
+(§3.4) are implemented and host-tested; the OUT_FENCE_PTR request (host) is
+implemented too; the Zephyr backend (§3.3) and the remaining items are not. Each section carries its own
 status line. Evidence tags: **host** (a `cargo test` or C test on a
 development machine), **vkms** (a test in the throwaway vkms VM; vkms is a
 virtual driver), **read from source** (read from a file, not run). Nothing in
@@ -62,7 +62,8 @@ baseline and compatibility tests listed in
 
 *Update (read from source, `crates/composition-drm/src/fence.rs`):* the
 backend now looks up `IN_FENCE_FD` and `OUT_FENCE_PTR` by name and sets
-`IN_FENCE_FD` for a fenced buffer; `OUT_FENCE_PTR` is still never requested.
+`IN_FENCE_FD` for a fenced buffer; `OUT_FENCE_PTR` is now requested on
+real commits where the CRTC lists it (host).
 See §3.2. The text below is the pre-fence reading.
 
 - `crates/composition-drm/src/lib.rs` builds the atomic request in
@@ -231,10 +232,13 @@ the VM"; no date, kernel or output is recorded for that run, and the syncobj
 fence source can make a test print `SKIP`, so no vkms run date is claimed
 here. The vkms source read says vkms does not wait on a non-blocking commit
 ([`fences/vkms-source.md`](fences/vkms-source.md), read from source), so no
-test asserts that a flip waits for its fence. Not implemented: requesting
-`OUT_FENCE_PTR` (owning the returned descriptor needs `unsafe`, which the
-crate forbids; design in [`fences/out-fence-request.md`](fences/out-fence-request.md)),
-behaviour with an unsignalled or errored fence in a kernel (not run), any
+test asserts that a flip waits for its fence. Implemented (host):
+`OUT_FENCE_PTR` is requested on real commits, never on `TEST_ONLY`, where the
+CRTC lists it; `DrmBackend::require_out_fence` makes a CRTC without it
+`Rejected`; at most one out-fence is kept per output and closed at the latch or
+taken (`crates/composition-drm/src/outfence.rs`, `tests/fence_out_request.rs`;
+design in [`fences/out-fence-request.md`](fences/out-fence-request.md)). Not
+implemented: behaviour with an unsignalled or errored fence in a kernel (not run), any
 suspension of `LatchTimeout`. Property presence in the recorded probes:
 [`fences/property-presence.md`](fences/property-presence.md) (recorded probe,
 not a kernel-wide claim).
@@ -339,7 +343,7 @@ Status: **partly implemented (host)**.
 
 The "later" items 1 and 3 are
 implemented (host); item 2 is partly done (host request building; vkms tests
-exist, no dated run); item 4 (release fds, `OUT_FENCE_PTR`) and item 5
+exist, no dated run); item 4 (`OUT_FENCE_PTR` request done, host; release fds for a producer not) and item 5
 (Zephyr) are not. The M1 text below is a plan and is not a result. Nothing
 here supports a milestone claim.
 
