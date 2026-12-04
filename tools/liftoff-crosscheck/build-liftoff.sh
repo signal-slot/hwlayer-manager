@@ -191,7 +191,7 @@ if [ ! -f "$liftoff_build/build.ninja" ]; then
 	meson setup "$liftoff_build" "$src" --buildtype=debugoptimized \
 		-Ddefault_library=static -Dwerror=false >&2
 fi
-ninja -C "$liftoff_build" >&2
+ninja -C "$liftoff_build" libliftoff.a >&2
 liftoff_lib="$(find "$liftoff_build" -maxdepth 1 -name 'libliftoff.a' -print -quit)"
 [ -n "$liftoff_lib" ] || die "libliftoff.a not found in $liftoff_build"
 
