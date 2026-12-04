@@ -114,12 +114,12 @@ flagged.
   - `scripts/liftoff-report-lint-README.md`: explains that a four-part
     version string looks like an IPv4 address.
   Per-file, per-text FIXTURES entries (the same text elsewhere is reported;
-  `scripts/check-no-farm-ids.test.sh` may carry the placeholder login
-  `root@board.t""s.net`, spelled split in the test)
+  `scripts/check-no-farm-ids.test.sh` may carry its placeholder tailnet
+  login, the literal board name under the tailnet suffix)
   are listed with their reasons in the script. A `commit:<sha>` entry (such
   as `commit:4ae432f`, whose message names the ttyS device family, not a
-  device path, and `commit:561e91b`, whose message quotes the prose
-  fragment `words to 'user@h'`) is a sha prefix matched against the full sha, so it holds in
+  device path, and `commit:561e91b`, whose message quotes a prose
+  fragment that looks like a truncated login) is a sha prefix matched against the full sha, so it holds in
   any clone whatever abbreviation length git uses.
   The cost: a real secret added to one of these files is not caught here.
 
