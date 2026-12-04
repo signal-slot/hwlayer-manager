@@ -85,7 +85,7 @@ chmod*) ;;
 for*) echo "mode card1-HDMI-A-1 1920x1080" ;;
 *driver_real*) echo "liftoff frame m1" > /dev/null; exit "${FAKE_DRV_RC:-0}" ;;
 *liftoff-crosscheck*) exit "${FAKE_X_RC:-0}" ;;
-'cat '*/result.txt) echo "result from secretuser at secrethost 192.0.2.7" ;;
+'cat '*/result.txt) echo "result from secretuser at secrethost $FAKE_ADDR" ;;
 'cat '*/liftoff.out) echo "frame m1 plane 31" ;;
 'cat '*) echo "log secrethost" ;;
 'rm -rf'*) touch "$FAKE_GONE" ;;
@@ -95,6 +95,7 @@ FAKE
 chmod +x "$work/ssh"
 export SSH_BIN=$work/ssh FAKE_LOG=$work/log FAKE_GONE=$work/gone FAKE_STOPPED=$work/stopped
 export FAKE_STARTED=$work/started FAKE_STATE=$work/state LIFTOFF_BOARD_WAIT=0
+FAKE_ADDR=$(printf "%s.%s.%s.%s" 192 0 2 7); export FAKE_ADDR
 at=@
 export BOARD_SSH="-o BatchMode=yes secretuser${at}secrethost"
 reset() { rm -f "$work/gone" "$work/stopped" "$work/started" "$work/log"; }
@@ -113,7 +114,7 @@ has "$out" 'UNIT weston.service: active again' "unit active again"
 has "$out" 'CLEANUP: board work directory removed' "cleanup reported"
 if [ -e "$work/stopped" ] && [ -e "$work/started" ]; then ok "unit stopped and started"; else bad "unit stop/start"; fi
 if [ -s "$o/result.txt" ] && [ -s "$o/liftoff.out" ]; then ok "outputs fetched"; else bad "outputs fetched"; fi
-if grep -rq -e secretuser -e secrethost -e 192.0.2.7 "$o" || grep -q -e secretuser -e secrethost <<<"$out"; then
+if grep -rq -e secretuser -e secrethost -e "$FAKE_ADDR" "$o" || grep -q -e secretuser -e secrethost -e "$FAKE_ADDR" <<<"$out"; then
 	bad "login or address found in outputs"
 else ok "no login or address in outputs"; fi
 if grep -q 'mode card1' "$o/summary.txt"; then ok "display mode recorded"; else bad "mode recorded"; fi
