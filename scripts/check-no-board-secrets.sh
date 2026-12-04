@@ -74,8 +74,11 @@
 #     and the same shapes with a unit: "WxH@HZHz", "WxH@N.NNNHz", "<digits>x<digits>@<digits>[.<digits>]Hz"
 #     (1920x1080@60, 1280x720@59.94). Only a user part that is a mode spec and
 #     a host part that is a rate match; "root@board7" is still flagged.
-#   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
-#     @example.org, @example.net, @example.invalid address.
+#   - Literal placeholders: "user@host" and the same login truncated at a word
+#     boundary ("user@h", as scan reports and prose quoting one spell it; the
+#     boundary rules keep "user@hostile" and a dotted domain flagged),
+#     "repo@commit", "repo@pin", "a@b.c", and any @example.com, @example.org,
+#     @example.net, @example.invalid address.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
 #     device-tree unit addresses ("port@0/1", "phy@c"), the "@N" and "@NN" placeholders and
 #     systemd instance names (getty, serial-getty, modprobe). These rules are
@@ -381,7 +384,7 @@ done
 # only at the end of a sentence (so a hex-looking host with a domain is still a host).
 B='(\.?$|\.?[^A-Za-z0-9_.-])'
 safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
-s#(^|[^A-Za-z0-9_])(user@host|repo@commit|repo@pin)'"$B"'# #g;
+s#(^|[^A-Za-z0-9_])(user@host|user@h|repo@commit|repo@pin)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
