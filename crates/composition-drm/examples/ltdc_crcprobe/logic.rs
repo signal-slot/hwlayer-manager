@@ -583,11 +583,13 @@ pub fn parse_crc_line(line: &str) -> Option<CrcEntry> {
 
 /// Splits complete lines off `pending` (the bytes read so far) and parses
 /// them; an unparsable line is an error. A trailing partial line stays.
+/// The driver ends each entry with a newline and a NUL byte, so both
+/// separate entries; empty fragments are ignored.
 pub fn take_crc_lines(pending: &mut String) -> Result<Vec<CrcEntry>, String> {
     let mut out = Vec::new();
-    while let Some(end) = pending.find('\n') {
+    while let Some(end) = pending.find(['\n', '\0']) {
         let line: String = pending.drain(..=end).collect();
-        let line = line.trim();
+        let line = line.trim_matches(|c: char| c.is_whitespace() || c == '\0');
         if line.is_empty() {
             continue;
         }

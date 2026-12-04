@@ -334,6 +334,34 @@ fn parses_crc_data_lines() {
 }
 
 #[test]
+fn nul_bytes_after_entries_are_separators() {
+    let mut pending = String::from("0x1 0x2\n\x000x3 0x4\n\0");
+    let lines = take_crc_lines(&mut pending).unwrap();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        (lines[0].frame, lines[0].values.clone()),
+        (Some(1), vec![2])
+    );
+    assert_eq!(
+        (lines[1].frame, lines[1].values.clone()),
+        (Some(3), vec![4])
+    );
+    assert!(pending.is_empty());
+}
+
+#[test]
+fn nul_input_ending_partway_through_an_entry_keeps_the_tail() {
+    let mut pending = String::from("0x1 0x2\n\x000x3 0x");
+    let lines = take_crc_lines(&mut pending).unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(pending, "0x3 0x");
+    pending.push_str("4\n\0");
+    let lines = take_crc_lines(&mut pending).unwrap();
+    assert_eq!(lines[0].values, [4]);
+    assert!(pending.is_empty());
+}
+
+#[test]
 fn takes_complete_crc_lines() {
     let mut pending = String::from("0x00000001 0x000003b2\n0x00000002 0x0000");
     let lines = take_crc_lines(&mut pending).unwrap();
