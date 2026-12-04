@@ -8,8 +8,8 @@ data=$here/testdata/liftoff-report-lint
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # The private-data sample is written at run time so no address literal is stored.
 ip=$(printf "%s.%s.%s.%s" 192 168 1 20)
-kind=USB; tty=/dev/tty${kind}0; at=@
-printf '%s\n' "# Board run report 2026-11-29" "" "Connected to $ip over $tty." "Login root${at}board.ts.net and pi${at}raspberrypi.local." > "$tmp/fail-private.md"
+kind=USB; tty=/dev/tty${kind}0; at=@; tsnet=".ts"".net"
+printf '%s\n' "# Board run report 2026-11-29" "" "Connected to $ip over $tty." "Login root${at}board${tsnet} and pi${at}raspberrypi.local." > "$tmp/fail-private.md"
 fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=1; }
