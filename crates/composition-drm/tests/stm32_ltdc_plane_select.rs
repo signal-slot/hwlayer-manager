@@ -3,7 +3,7 @@
 //! picks for single layers once `DriverProfile::Stm32Ltdc` is applied.
 //!
 //! Every case here is a *profile claim, not measured*: the planes' formats
-//! are the ones `docs/observed/stm32mp257.md` lists (NV12 only on plane 42),
+//! are the ones `docs/platform-capabilities.md` (STM32MP257 section) lists (NV12 only on plane 42),
 //! the scaling and blend claims come from the profile, and no picture or
 //! board run backs the selection. Selection only; the per-plane claims
 //! themselves are pinned in the other `stm32_ltdc_*` test files.

@@ -16,7 +16,7 @@ Tags as in [`platform-capabilities.md`](platform-capabilities.md): **observed** 
 
 | Item | Value | Tag |
 | --- | --- | --- |
-| Date | 2026-11-28 (build host's local date; in UTC the run was late on 2026-11-27). The board's clock is behind the host, as already noted in `docs/observed/stm32mp257.md`, so its file times say nothing about when the run happened | observed 2026-11-28 |
+| Date | 2026-11-28 (build host's local date; in UTC the run was late on 2026-11-27). The board's clock is behind the host, as already noted in `docs/platform-capabilities.md` (STM32MP257 section), so its file times say nothing about when the run happened | observed 2026-11-28 |
 | Kernel | `uname -r` printed `6.6.129` | observed 2026-11-28 |
 | Image | ST OpenSTLinux Starter Package v26.06.10, Weston image (unchanged since the earlier runs) | observed 2026-11-28 |
 | DRM | `/dev/dri/card0`, driver `stm`; one connector, selected output 1920x1080 at 60 Hz (148500 kHz); planes 34 (primary), 42 and 49 (overlays), zpos 0..2, no scaling | observed 2026-11-28 |

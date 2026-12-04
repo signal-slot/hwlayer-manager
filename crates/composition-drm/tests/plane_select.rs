@@ -7,7 +7,7 @@
 //! first: the BCM2712 HVS (Raspberry Pi 5) exposes 56 planes for one
 //! connected output, and cutting the raw list left the output with planes of
 //! unconnected CRTCs while dropping usable overlays of the connected one.
-//! See `docs/observed/bcm2712.md`, finding 1.
+//! See `docs/platform-capabilities.md` (BCM2712 section), finding 1.
 
 use composition_core::limits::MAX_PLANES;
 use composition_core::PlaneKind;

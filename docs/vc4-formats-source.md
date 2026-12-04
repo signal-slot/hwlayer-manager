@@ -2,7 +2,7 @@
 
 Dated 2026-11-28. Source evidence for the format and modifier claims of `crates/composition-drm/src/profile/vc4.rs` (module doc, "Modifiers" bullet) and for `docs/hvs-backend-design.md` (formats and modifiers, section 4 and section 5). Nothing here was measured by this document. It adds three things to the existing read in `docs/vc4-hvs-format-source.md`: a count of every format/modifier pair per generation, the effect of `MAX_FORMATS` on those counts, and a pair-by-pair comparison with the recorded blobs and the profile.
 
-Tags: **read from source** = read in the named tree, with file:line where a line is known; **observed 2026-11-27 / 2026-11-28** = copied from `docs/observed/` or `crates/composition-drm/tests/data/` (read only); **inferred** = counted or concluded here.
+Tags: **read from source** = read in the named tree, with file:line where a line is known; **observed 2026-11-27 / 2026-11-28** = copied from `docs/platform-capabilities.md` or `crates/composition-drm/tests/data/` (read only); **inferred** = counted or concluded here.
 
 ## 1. Provenance
 
@@ -105,7 +105,7 @@ Findings (inferred; none is changed here):
 
 ### 5.1 BCM2711, `6.12.47+rpt-rpi-v8`, observed 2026-11-27
 
-Recorded blob: 35 formats, five modifier rows (`crates/composition-drm/tests/data/bcm2711/props-2026-11-27.txt`; `docs/observed/bcm2711-cm4-topology.md`, 2026-11-28, lists the 32 probe-visible formats). observed 2026-11-27
+Recorded blob: 35 formats, five modifier rows (`crates/composition-drm/tests/data/bcm2711/props-2026-11-27.txt`; `docs/platform-capabilities.md` (BCM2711 section), 2026-11-28, lists the 32 probe-visible formats). observed 2026-11-27
 
 | Quantity | Pinned source, gen 5 | Recorded | Match |
 | --- | --- | --- | --- |
@@ -115,13 +115,13 @@ Recorded blob: 35 formats, five modifier rows (`crates/composition-drm/tests/dat
 | SAND64 / SAND128 / SAND256 | NV12 NV21 / NV12 NV21 P030 / NV12 NV21 | the same | yes |
 | All pairs | 53 | 49 | 4 fewer |
 
-The probe output of the same board (`docs/observed/bcm2711-cm4-topology.md`, 2026-11-28) shows exactly 32 formats with no RX24 RA24 BX24 BA24, equal to the recorded linear list cut at 32 (XR24 .. BA12; RX12 RA12 are the two cut). observed 2026-11-28 (list), inferred (the cut)
+The probe output of the same board (`docs/platform-capabilities.md` (BCM2711 section), 2026-11-28) shows exactly 32 formats with no RX24 RA24 BX24 BA24, equal to the recorded linear list cut at 32 (XR24 .. BA12; RX12 RA12 are the two cut). observed 2026-11-28 (list), inferred (the cut)
 
 The 6.12 tip table has the RGBX8888 family, so the running 6.12.47 kernel is older than the tip in this one respect (the cause is not read: inferred). The profile's claim "HVS5 keeps the KMS list, which matches the source" holds for the modifiers and for every format the board lists. It does not hold for the four missing linear formats, which the source offers and this board's kernel does not. observed 2026-11-27, read from source
 
 ### 5.2 BCM2712, `6.18.50+rpt-rpi-2712`, observed 2026-11-27 and 2026-11-28
 
-Recorded blob: 45 formats, five modifier rows, identical on all five planes (`docs/observed/bcm2712-topology.md`, section IN_FORMATS, observed 2026-11-28; `crates/composition-drm/tests/data/bcm2712/props-2026-11-27.txt`, observed 2026-11-27).
+Recorded blob: 45 formats, five modifier rows, identical on all five planes (`docs/platform-capabilities.md` (BCM2712 section), section IN_FORMATS, observed 2026-11-28; `crates/composition-drm/tests/data/bcm2712/props-2026-11-27.txt`, observed 2026-11-27).
 
 | Quantity | Pinned source, gen 6 | Recorded | Match |
 | --- | --- | --- | --- |
@@ -133,7 +133,7 @@ Recorded blob: 45 formats, five modifier rows, identical on all five planes (`do
 | SAND256 | NV12 NV21 | NV12 NV21 | yes |
 | All pairs | 49 | 59 | 10 more (8 + 2) |
 
-The recorded modifier code 3 is SAND64 and 4 is SAND128 (`docs/vc4-hvs-format-source.md` section 2 corrects the earlier reading in `docs/observed/bcm2712-topology.md`). The 6.12 tip hook, which has no gen-6 rule, would produce exactly the recorded 59 on a gen-6 plane: 45 formats, T_TILED on 8, SAND on NV12 NV21 and P030. inferred (comparison). So the recorded kernel behaves like a tree without rule 1; whether `6.18.50+rpt` predates it is not read. inferred
+The recorded modifier code 3 is SAND64 and 4 is SAND128 (`docs/vc4-hvs-format-source.md` section 2 corrects the earlier reading in `docs/platform-capabilities.md` (BCM2712 section)). The 6.12 tip hook, which has no gen-6 rule, would produce exactly the recorded 59 on a gen-6 plane: 45 formats, T_TILED on 8, SAND on NV12 NV21 and P030. inferred (comparison). So the recorded kernel behaves like a tree without rule 1; whether `6.18.50+rpt` predates it is not read. inferred
 
 ### 5.3 Against `profile.rs`
 

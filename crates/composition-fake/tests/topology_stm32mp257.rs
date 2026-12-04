@@ -2,8 +2,8 @@
 //! fake backend (SoW §6, §10).
 //!
 //! This is a MODEL of the observed topology, not a hardware result. The
-//! capabilities below are typed in from `docs/observed/stm32mp257-topology.md`
-//! and `docs/observed/stm32mp257.md` (observed 2026-11-27 and 2026-11-28 on
+//! capabilities below are typed in from `docs/platform-capabilities.md` (STM32MP257 section)
+//! and `docs/platform-capabilities.md` (STM32MP257 section) (observed 2026-11-27 and 2026-11-28 on
 //! the board's primary CRTC): what the planner and the fake engine accept or
 //! refuse here only shows that the shared engine reaches the verdicts the
 //! board's harness recorded. Each test names the observed row it models.

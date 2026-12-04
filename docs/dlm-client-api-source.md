@@ -89,7 +89,7 @@ Server loop, `main.c:126-173`; lease functions, `lease-manager.c:707-779`.
 - **Revoke effect on the client:** `drmModeRevokeLease` invalidates the client's lease fd; the README says DRM calls on it fail with `-ENOENT` afterwards, and that a client replaced by a transfer must handle this. The library gives the client **no notification**: the client learns of a revoke only from a failing DRM call. *Inferred:* the harness's `DeviceLost` path is the right shape for this.
 - **Daemon exit:** `lm_destroy` revokes and closes every lease (`lease-manager.c:675-696`) and `ls_destroy` unlinks the sockets (`lease-server.c:242-256`). `main` returns `EXIT_FAILURE` if the request loop ends (`main.c:178`). A daemon killed without that path leaves its socket file and the kernel drops the lease with the master fd; this was not read in detail and is *not measured*.
 - Client slots: at most two active connections per lease, one owner and one requester; others wait in the `listen` backlog, which is 0 (`lease-server.c:37-47`, `:204`). *Inferred:* a third simultaneous client may see `connect` fail or block; not tested.
-- Revoking is for the lease only: the daemon keeps DRM master on the real device, so a compositor on another connector of the same device needs the daemon not to lease that connector. Whether a compositor can run alongside is the WP5-07 question (`docs/observed/bcm2711-cm4-*`), not answered here.
+- Revoking is for the lease only: the daemon keeps DRM master on the real device, so a compositor on another connector of the same device needs the daemon not to lease that connector. Whether a compositor can run alongside is the WP5-07 question (`docs/platform-capabilities.md (BCM2711 section)*`), not answered here.
 
 ## 6. How this repository uses it
 

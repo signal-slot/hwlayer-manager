@@ -71,11 +71,11 @@ The distance column shows the margin. Base grey (32,32,32) and a blended top (16
 ## What a KVM capture can and cannot show
 
 - It shows the HDMI signal the display pipeline sent to the KVM, edge to edge, with no perspective, surround or room light (read from source, README). It is not a photograph of a panel.
-- It does not show a DSI or LVDS panel, its timing, backlight or colour response (read from source, README). On the reTerminal the NanoKVM captured HDMI-A-1 while DSI-1 was the other connected connector (observed 2026-11-28, `docs/observed/bcm2711-cm4-glass-2026-11-28.md`). So a picture says nothing about a DSI output (inferred).
+- It does not show a DSI or LVDS panel, its timing, backlight or colour response (read from source, README). On the reTerminal the NanoKVM captured HDMI-A-1 while DSI-1 was the other connected connector (observed 2026-11-28, `docs/platform-capabilities.md` (BCM2711 section)). So a picture says nothing about a DSI output (inferred).
 - With more than one connector, the log must say which connector `m2scene` drove; the picture does not (read from source, README).
 - It is not bit exact: scaling and compression make it a check of colour regions and layout. Limited-range conversion in the KVM is possible and unmeasured (read from source, README).
 - It cannot show that two hardware planes were used rather than one flattened buffer; the plane assignment in the log does. The picture is the visual half only, and a picture without its log, or a log without the picture, is not a pass (read from source, README).
-- It can fail to capture at all. The only KVM attempt on an STM32MP257F-DK recorded so far gave no picture because the KVM's MCP relay path failed, so no frame was checked (observed 2026-11-28, `docs/observed/stm32mp257-kvm.md`).
+- It can fail to capture at all. The only KVM attempt on an STM32MP257F-DK recorded so far gave no picture because the KVM's MCP relay path failed, so no frame was checked (observed 2026-11-28, `docs/platform-capabilities.md` (STM32MP257 section)).
 - A KVM may capture nothing at some low display modes. This was reported by an earlier recon of plan 475, whose date is not recorded on this page; it is not verified here. Do not rely on it; record the capture size, or the lack of a frame, in the session page.
 - The script has no crop option and does not report the frame size; a letterboxed capture would need explicit corners (read from source, README "Open points").
 - The scene is static: `m2scene` commits the same pixels every frame (read from source), so one frame shows the scene but says nothing about timing, dropped frames or latency (inferred). `m2scene` ends with an empty commit (read from source), so take the frame while it is running.

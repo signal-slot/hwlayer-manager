@@ -2,7 +2,7 @@
 //!
 //! MODEL, NOT A HARDWARE RESULT, and partly INFERRED. The three planes (34
 //! Primary, 42 and 49 Overlay) are typed in as in `topology_stm32mp257.rs`
-//! (`docs/observed/stm32mp257-topology.md`). The board reports plane 49 as an
+//! (`docs/platform-capabilities.md` (STM32MP257 section)). The board reports plane 49 as an
 //! Overlay with no size limit observed; nothing recorded says it is a cursor
 //! plane. Here plane 49 is therefore modelled as `PlaneKind::Cursor` with a
 //! hypothetical 64x64 `max_source` and no scaling, to test how the shared

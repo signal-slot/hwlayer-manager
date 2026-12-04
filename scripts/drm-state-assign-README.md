@@ -27,12 +27,12 @@ The format of `drm_atomic_plane_print_state`, `drm_atomic_crtc_print_state` and
 printed as `W.FFFFFFxH.FFFFFF+X.FFFFFF+Y.FFFFFF`), `rotation=`,
 `normalized-zpos=`; and the `crtc[N]` and `connector[N]` blocks. The compact
 form with several `key=value` pairs on a line, as quoted in
-[docs/observed/bcm2711-cm4-topology.md](../docs/observed/bcm2711-cm4-topology.md),
+[docs/platform-capabilities.md (BCM2711 section)](../docs/platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal),
 is read too. Unknown keys are kept and ignored. Lines under `layers:` (per-plane
 `size[N]=`, `pitch[N]=`, and the GEM `obj[N]:` lines with `size=<bytes>`,
 `name=`, `refcount=`) are skipped, so they do not overwrite the framebuffer's
 own `size=WxH`. The parser was checked against the observed dump
-`docs/observed/bcm2711-cm4-metrics-2026-11-28/drm-state.txt`.
+`docs/platform-capabilities.md` (BCM2711 section).
 
 A plane is active when its `crtc` is not `(null)` and its `fb` is not 0.
 
@@ -66,8 +66,8 @@ Samples are in `scripts/testdata/drm-state-assign/`:
 | `two-planes-a.state` | Synthetic, built from the print functions of the kernel source: two active planes on one CRTC (zpos 0 and 1), one idle plane, two CRTCs, two connectors. Ids follow the i.MX95 numbering, names and sizes are invented. |
 | `two-planes-b.state` | The same scene with new fb ids and refcounts (agrees with a). |
 | `two-planes-c.state` | zpos of both planes swapped and plane 51 moved by 20 px (disagrees with a). |
-| `cm4-excerpt.state` | Excerpt of the CM4 snapshot in `docs/observed/bcm2711-cm4-topology.md`, in compact form. |
-| `cm4-full-run.state` | Scrubbed excerpt of `docs/observed/bcm2711-cm4-metrics-2026-11-28/drm-state.txt`, section "during run B", in the full kernel format (with `layers:` and `obj[0]:`). Observed on a CM4, 2026-11-28. |
+| `cm4-excerpt.state` | Excerpt of the CM4 snapshot in `docs/platform-capabilities.md` (BCM2711 section), in compact form. |
+| `cm4-full-run.state` | Scrubbed excerpt of `docs/platform-capabilities.md` (BCM2711 section), section "during run B", in the full kernel format (with `layers:` and `obj[0]:`). Observed on a CM4, 2026-11-28. |
 | `cm4-full-restored.state` | The same file's section "after the session (restored)"; plane 127 is idle there. |
 
 The synthetic samples are not an observation from a board.

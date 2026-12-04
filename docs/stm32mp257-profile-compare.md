@@ -19,11 +19,11 @@ profile**: that SoC is only a source study
 Each STM32 cell ends in one tag:
 
 - **observed 2026-11-27 or 2026-11-28**: seen on the STM32MP257F-DK, through KMS or `TEST_ONLY`, in
-  [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md) (observed
+  [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (observed
   2026-11-28) or
-  [`observed/stm32mp257.md`](observed/stm32mp257.md) (observed 2026-11-27).
+  [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (observed 2026-11-27).
 - **read from source** (notes read 2026-11-29): stated by the ST kernel source, summarised in
-  [`observed/stm32mp257-source.md`](observed/stm32mp257-source.md) and
+  [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) and
   [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md); not run.
 - **inferred**: concluded, neither seen nor stated.
 
@@ -38,7 +38,7 @@ profile *adds or keeps*, not the full hardware.
 
 | Row | Stm32Ltdc (STM32MP257) | Imx95Dpu | Rk3588Vop2 | Vc4Hvs5 / Vc4Hvs6 |
 |---|---|---|---|---|
-| Plane count | 3 on one CRTC: observed 2026-11-28 ([topology](observed/stm32mp257-topology.md)); count read from `LTDC_LCR`: read from source | 6 per output (7 planes, 2 CRTCs): observed 2026-11-28 ([platform-capabilities](platform-capabilities.md)) | 8, 7 reach the connected CRTC: observed 2026-11-28 ([topology](observed/rk3588-topology.md)) | 60 in the kernel, 16 shared overlays plus primary per CRTC; probe shows a cut view of 16: observed 2026-11-28 ([BCM2711](observed/bcm2711-cm4-topology.md)); BCM2712 in [its topology](observed/bcm2712-topology.md) |
+| Plane count | 3 on one CRTC: observed 2026-11-28 ([topology](platform-capabilities.md#stm32mp257-ltdc)); count read from `LTDC_LCR`: read from source | 6 per output (7 planes, 2 CRTCs): observed 2026-11-28 ([platform-capabilities](platform-capabilities.md)) | 8, 7 reach the connected CRTC: observed 2026-11-28 ([topology](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6)) | 60 in the kernel, 16 shared overlays plus primary per CRTC; probe shows a cut view of 16: observed 2026-11-28 ([BCM2711](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); BCM2712 in [its topology](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) |
 | Plane types | Primary (34), Overlay (42), Overlay (49), no cursor: observed 2026-11-28 | Primary plus overlays, no cursor plane on the board: observed 2026-11-28 | 2 Primary, 6 Overlay (4 Cluster, 4 Esmart windows): observed 2026-11-28 | Primary per CRTC, shared overlays, cursor inferred: observed 2026-11-28 (probe view) |
 | Scaling planes | Planes 34 and 42 scale, plane 49 takes only 1.0: observed 2026-11-27 (`TEST_ONLY`). Profile marks primary plus first overlay by order; layers 0 and 1 only from the one board: inferred. That scaling is a per-layer hardware ability: read from source | All non-cursor planes, but through shared scalers (1 H, 1 V): source, not visible in KMS | All 8 windows, own scaler each: observed 2026-11-27 and source | Every non-cursor plane: observed 2026-11-27 |
 | Scale limits | Up to 1080x (`1080 << 16`, the largest factor tried), down 1.0 only. Down refused: observed 2026-11-27; "downscaling not supported": read from source. No hardware cap found: inferred | Up to 2048x, no downscale: source | Up 8x and down 8x: source; observed 2026-11-27 up to 8x and down to 0.5 only | Up 32x, down 2x: observed 2026-11-27 up to the tool's ladder ends; source maxima |

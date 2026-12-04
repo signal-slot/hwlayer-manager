@@ -5,7 +5,7 @@ LTDC, open questions Q1 (pixel colours) and Q6 (transforms), plus the NV12
 colours on plane 42 and the scaling of plane 34 that sessions A and B did not
 probe. Background: [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md)
 (how sessions A and B ran), [`stm32mp257-ltdc-board.md`](stm32mp257-ltdc-board.md),
-[`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) and
+[`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) and
 [`design/stm32mp257-backend.md`](design/stm32mp257-backend.md) §7.
 
 The aim is a short KVM lease: everything that does not need the picture
@@ -285,7 +285,7 @@ pass) and are inferred from the Q2 CRC measurements. Read them as follows:
 
 `twoplane --blend coverage` cannot test the straight-alpha profile: the
 generic profile refuses it on this board (`NoPlane ... BLEND`, committed=0; see
-[the KVM note](./observed/stm32mp257-kvm.md)), and twoplane's `--profile` takes only generic
+[the KVM note](platform-capabilities.md#stm32mp257-ltdc)), and twoplane's `--profile` takes only generic
 or imx95.
 
 ## 4. Part 2, Q6: plane_commit transforms, NV12, scaling

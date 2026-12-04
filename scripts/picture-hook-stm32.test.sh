@@ -3,7 +3,7 @@
 # a stand-in for the KVM capture (X-05 host baseline). No KVM, no board.
 # Run: sh scripts/picture-hook-stm32.test.sh
 #
-# Frame size 1920x1080: the active HDMI mode in docs/observed/stm32mp257.md.
+# Frame size 1920x1080: the active HDMI mode in docs/platform-capabilities.md (STM32MP257 section)
 # The hook takes a frame only through PICTURE_CAPTURE ("$PICTURE_CAPTURE OUT"),
 # so the capture command here copies a prepared file to OUT.
 # Frames are binary PPM (camera-check.py reads P6 by content, whatever the

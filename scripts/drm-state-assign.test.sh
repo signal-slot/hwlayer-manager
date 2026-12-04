@@ -23,7 +23,7 @@ grep -qF '| 51 | plane-2 | 39 (crtc-0) | 256x128 | AR24 | 256x128+0+0 | 256x128+
     && ok "row plane 51" || bad "row plane 51"
 grep -q '| 42 |' "$root/t.md" && bad "idle plane 42 must be absent" || ok "idle plane absent"
 
-# compact form from docs/observed/bcm2711-cm4-topology.md
+# compact form from docs/platform-capabilities.md (BCM2711 section)
 py "$data/cm4-excerpt.state" > "$root/cm4.md"
 grep -qF '| 79 | plane-2 | 90 (pixelvalve-1) | 720x1280 | RG16 | 720x1280+0+0 | 720x1280+0+0 | 0 |' "$root/cm4.md" \
     && ok "compact form" || bad "compact form"

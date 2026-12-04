@@ -14,7 +14,7 @@ board fact copied from an existing doc.
 ## Result: grepped; no patch changes the VOP2 plane or commit path (2026-11-30)
 
 The board's kernel is `6.18.55-current-rockchip64 #1 SMP PREEMPT` (Armbian,
-aarch64), observed 2026-11-28 (`docs/observed/rk3588-topology.md`).
+aarch64), observed 2026-11-28 (`docs/platform-capabilities.md` (RK3588 section)).
 
 Read on 2026-11-30 (host UTC): `armbian/build` `main` at
 `95e9c374c47b6ddfc1485ef6f71c3f29a0a756dd` (committed 2026-11-29), shallow

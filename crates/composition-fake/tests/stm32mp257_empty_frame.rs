@@ -2,7 +2,7 @@
 //! (LTDC) topology, on the fake backend.
 //!
 //! INFERRED HOST EVIDENCE, NOT A HARDWARE RESULT. The topology is typed in
-//! from `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! from `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC; NV12 on plane 42 only; no scaling) and the
 //! helpers are copied from `stm32mp257_trace.rs`. The tests pin what the
 //! engine and the fake backend do for an empty frame: it is accepted, the

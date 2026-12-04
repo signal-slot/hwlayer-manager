@@ -30,7 +30,7 @@ Example:
 
     scripts/metrics-page-skeleton.sh --soc bcm2712 --date 2026-11-28 \
         --board "Raspberry Pi 5" --drm-info drm-info.txt \
-        > docs/observed/bcm2712-metrics-2026-11-28.md
+        > docs/platform-capabilities.md (BCM2712 section)
 
 Test: `sh scripts/metrics-page-skeleton.test.sh` (synthetic inputs only).
 The test does not run `check-no-board-secrets.sh`, which scans git diffs

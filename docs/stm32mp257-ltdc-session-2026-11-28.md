@@ -22,7 +22,7 @@ M2 nor M3.
   `DATE 2026-11-27T12:41:05Z` in a run started at host 22:34:28Z).
 - **read from source**: read from kernel source. This session read no new
   source; such rows cite
-  [`observed/stm32mp257-source.md`](observed/stm32mp257-source.md).
+  [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc).
 - **inferred**: a conclusion of this document, neither seen nor stated.
 
 The board was reached over ssh only. There was no serial console, no reset,
@@ -68,7 +68,7 @@ Linux version 6.6.129 (oe-user at oe-host) (aarch64-ostl-linux-gcc (GCC) 13.4.0,
 | Distribution | `ST OpenSTLinux - Weston - (A Yocto Project Based Distro) 5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10 (scarthgap)` (`/etc/os-release`) | observed 2026-11-27 |
 | Kernel recipe | `PREFERRED_PROVIDER_virtual/kernel = linux-stm32mp`; layer `meta-st-stm32mp = v6.2.xml:438ec1ef66b8fca71afe6af869f234353c36127d`; manifest `ostl-v26-05-22-v2-0-g558ff9873069bad011534b410fe865d46e3017ff`; `/etc/version` `20260611072011` (`/etc/build`) | observed 2026-11-27 |
 | Kernel git hash | **not in the version string**: `/proc/version` carries no ST tag or git hash. The kernel source revision has to be taken from the `linux-stm32mp` recipe of that `meta-st-stm32mp` revision (for the Q10 diff) | observed 2026-11-27; the recipe route is inferred |
-| DRM | driver `stm` 1.0.0 (20170330), `/dev/dri/card0`, connector 32 `HDMI-A-1`, CRTC 41, mode 1920x1080@60.000 Hz, planes 34 (primary), 42, 49 (overlays), the same format lists as `observed/stm32mp257.md` | observed 2026-11-27 (`probe`) |
+| DRM | driver `stm` 1.0.0 (20170330), `/dev/dri/card0`, connector 32 `HDMI-A-1`, CRTC 41, mode 1920x1080@60.000 Hz, planes 34 (primary), 42, 49 (overlays), the same format lists as `docs/platform-capabilities.md` (STM32MP257 section) | observed 2026-11-27 (`probe`) |
 | CMA | `CmaTotal: 131072 kB` (128 MiB), `CmaFree: 121264 kB` with Weston running | observed 2026-11-27 |
 | LTDC counters | in `/sys/kernel/debug/dri/0/state`, CRTC section: `transfer_error`, `fifo_underrun_error`, `fifo_underrun_warning`, `fifo_underrun_rotation`, `fifo_underrun_threshold=128` | observed 2026-11-27 |
 
@@ -217,7 +217,7 @@ alpha / 255, truncated.
   areas come out too dark (Q1 table).
 - Inferred: plane 34 and plane 49 were not tested. That they blend the same
   way is an assumption of this note.
-- Read from source (`observed/stm32mp257-source.md`, ST v6.18): no blend-mode
+- Read from source (`docs/platform-capabilities.md` (STM32MP257 section), ST v6.18): no blend-mode
   property is created. Which blending factors the driver programs was not
   re-read for this note; ltdc-src-diff (Q10) should quote them from ST's
   6.6 source.
@@ -308,7 +308,7 @@ apart (Q2).
   returned at the frame rate. The cause was not determined.
 - Inferred: the warning counts FIFO-below-threshold events (threshold 128),
   not lost pixels. The source names the error counter "fifo underrun" and
-  logs only errors (`observed/stm32mp257-source.md`, read from source). With
+  logs only errors (`docs/platform-capabilities.md` (STM32MP257 section), read from source). With
   no error, no picture loss is expected, but none could be looked at.
 
 ## Q7: underrun under load

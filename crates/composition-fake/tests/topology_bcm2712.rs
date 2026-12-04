@@ -2,8 +2,8 @@
 //! VC4/HVS "vc6") display topology.
 //!
 //! This is a MODEL of the observed topology built from the recorded probe and
-//! two-plane harness output (`docs/observed/bcm2712-topology.md` and
-//! `docs/observed/bcm2712.md`, observed 2026-11-28, kernel
+//! two-plane harness output (`docs/platform-capabilities.md` (BCM2712 section) and
+//! `docs/platform-capabilities.md` (BCM2712 section), observed 2026-11-28, kernel
 //! 6.18.50+rpt-rpi-2712). It is not a hardware result: the fake backend has no
 //! scanout, timing or driver, and its check accepts whatever the planner
 //! produced. What is verified is that the planner accepts the layouts the

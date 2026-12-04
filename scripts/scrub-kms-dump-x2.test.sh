@@ -1,7 +1,7 @@
 #!/bin/sh
 # Self-test of scrub-kms-dump.py for Armadillo-X2 dumps. Run:
 #   sh scripts/scrub-kms-dump-x2.test.sh
-# (a) every text file of every docs/observed/imx8mp-x2-*/ directory passes
+# (a) every text file of every docs/platform-capabilities.md (i.MX8M Plus section)*/ directory passes
 #     the scrubber unchanged (scrubbing is idempotent, nothing left to scrub)
 #     and passes check-no-board-secrets.sh;
 # (b) synthetic identifiers an X2 dump can carry are scrubbed. All values are

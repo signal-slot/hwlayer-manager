@@ -4,7 +4,7 @@
 #
 # Each case builds a throwaway git repository under $TMPDIR with copies of
 # scripts/check-no-board-secrets.sh and scripts/check-no-farm-ids.sh and one
-# small doc fixture shaped like docs/observed/stm32mp257-kvm.md or a session
+# small doc fixture shaped like docs/platform-capabilities.md (STM32MP257 section) or a session
 # file. Both checks run on it. It never touches the real repository.
 #
 # Expectation per check: "pass" (exit 0), "fail" (exit 1) or "gap". "gap"

@@ -10,14 +10,14 @@ not replaced by this one.
 Every hardware statement carries one of three tags.
 
 - **observed YYYY-MM-DD**: measured on a board and recorded in
-  [`../observed/bcm2712-topology.md`](../observed/bcm2712-topology.md),
-  [`../observed/bcm2712.md`](../observed/bcm2712.md),
-  [`../observed/bcm2711-cm4-topology.md`](../observed/bcm2711-cm4-topology.md) or
-  [`../observed/bcm2711-cm4.md`](../observed/bcm2711-cm4.md). This file re-measured nothing; the
+  [`docs/platform-capabilities.md` (BCM2712 section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5),
+  [`docs/platform-capabilities.md` (BCM2712 section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5),
+  [`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) or
+  [`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal). This file re-measured nothing; the
   date is the one those files give.
 - **source**: read from the Raspberry Pi kernel driver (`drivers/gpu/drm/vc4`, branch `rpi-6.18.y`,
   commit `16ae2649dcfa`, read 2026-11-28), as recorded in
-  [`../observed/vc4-hvs-source.md`](../observed/vc4-hvs-source.md). The boards run other builds
+  [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5). The boards run other builds
   (Pi 5: `6.18.50+rpt-rpi-2712`; CM4: `6.12.47+rpt-rpi-v8`, both observed 2026-11-28), so a source
   row is not an observation of that board.
 - **inferred**: a conclusion of this note, from observed or source rows. Statements about the
@@ -176,7 +176,7 @@ Design consequences, all inferred:
 
 - **Z-order.** Pi 5, observed 2026-11-28 with the KVM: the overlay hides the green block below it
   and blends over the background. CM4, observed 2026-11-28 through the
-  KVM on HDMI-A-1 ([glass](../observed/bcm2711-cm4-glass-2026-11-28.md)): two overlays (planes 127
+  KVM on HDMI-A-1 ([glass](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)): two overlays (planes 127
   and 138) at zpos 2/3 showed 138 on top in the overlap, and at zpos 3/2 showed 127; the dlist lists
   the planes in increasing zpos and the capture shows the last entry on top. camera-check passed both
   (tolerance 40), and the swapped capture fails the unswapped expectation on the overlap only. The
@@ -188,7 +188,7 @@ Design consequences, all inferred:
   0x8000, matched the expected blend within the capture's colour error (up to 34 per channel on
   unblended points, up to 13 on blended ones, which the file attributes to the capture chain) —
   observed 2026-11-28. CM4, observed 2026-11-28 on HDMI-A-1 through the KVM
-  ([glass](../observed/bcm2711-cm4-glass-2026-11-28.md)): premultiplied with 0xffff and coverage with
+  ([glass](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)): premultiplied with 0xffff and coverage with
   0x8000 passed camera-check (8 of 8 regions); blend none showed an opaque overlay (pixel alpha ignored)
   and failed at tolerance 40 by 0.2 (distance 40.2), passing at 50. The capture's limited-range RGB
   (full scale reads about 221 to 235) is the likely cause (inferred). The DSI panel itself still has no
@@ -281,25 +281,25 @@ render node on both boards is not a display path. — source; observed 2026-11-2
 1. **Scaling limits.** `TEST_ONLY` with growing ratios up and down per generation, to find where
    LBM, TPZ or the ratio field refuse; then commit a scaled frame and look at it (the Pi 5 KVM
    works; the CM4's HDMI-A-1 can be captured through a KVM, observed 2026-11-28, see
-   [coexistence](../observed/bcm2711-cm4-coexistence-2026-11-28.md) and
-   [glass](../observed/bcm2711-cm4-glass-2026-11-28.md); the DSI panel itself still has no capture).
+   [coexistence](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) and
+   [glass](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal); the DSI panel itself still has no capture).
 2. **Bandwidth and underrun.** Load the HVS with many large and scaled layers and read
    `hvs_underrun`; find where frames drop while `TEST_ONLY` still passes. No threshold is known;
    both boards read 0 under two planes only. **Status: answered for one output** (observed 2026-11-30 CM4, 2026-11-28 Pi 5). CM4: `hvs_underrun` stays 0
    while flips are late, `TEST_ONLY` is not sufficient; safe bound 4 full-screen 2x-downscaled XRGB8888
-   layers at 1920x1080@60 and 6 at 720x1280@60 ([`../observed/bcm2711-cm4-load-2026-11-30.md`](../observed/bcm2711-cm4-load-2026-11-30.md),
-   [`../observed/bcm2711-cm4-load-2026-11-28.md`](../observed/bcm2711-cm4-load-2026-11-28.md)). Pi 5: no threshold
+   layers at 1920x1080@60 and 6 at 720x1280@60 ([`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal),
+   [`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)). Pi 5: no threshold
    reached at 1920x1080@60, one output, XRGB8888; `TEST_ONLY` sufficient for every state tried; the first
-   limit is LBM/UPM `-ENOSPC`, never the load tracker ([`../observed/bcm2712-load-2026-11-28.md`](../observed/bcm2712-load-2026-11-28.md)).
+   limit is LBM/UPM `-ENOSPC`, never the load tracker ([`docs/platform-capabilities.md` (BCM2712 section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).
    Not measured: two outputs loaded, 4K or 120 Hz, YUV and modifiers, concurrent CPU or GPU memory load;
-   summary in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
+   summary in [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 3. **Modifier set per generation.** Dump the raw `IN_FORMATS` on the CM4 (not done), check the
    modifier numbering against `drm_fourcc.h`, `TEST_ONLY` a T-tiled and a SAND64 buffer on the Pi 5
    to settle the blob-versus-source disagreement (§5), then commit a real SAND NV12 buffer on both.
    **Status: partly answered.** CM4 done 2026-11-28: 49 pairs per plane on all 60 planes, above the cut
    of 32, linear last, no AFBC, numbering matches `drm_fourcc.h`
-   ([`../observed/bcm2711-cm4-in-formats-2026-11-28.md`](../observed/bcm2711-cm4-in-formats-2026-11-28.md));
-   the Pi 5 `TEST_ONLY` and real SAND commits are still open; summary in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
+   ([`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal));
+   the Pi 5 `TEST_ONLY` and real SAND commits are still open; summary in [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 4. **Plane count after the enumeration fix.** Re-run probe on both boards with the fix; record how
    many planes each output gets; decide cursor handling and whether `MAX_PLANES` 16 is enough.
 5. **Two overlays, primary off.** `TEST_ONLY` a CRTC with its primary disabled and two overlays
@@ -310,10 +310,10 @@ render node on both boards is not a display path. — source; observed 2026-11-2
    HDMI-A-2) and check overlay sharing, channel pinning (Pi 5: HDMI1 against `moplet`) and the
    dlist budget. **Status: partly answered.** CM4 done 2026-11-28: both outputs driven at once, an overlay
    serves one CRTC at a time, at most 107 of 4064 dlist words, underrun 0
-   ([`../observed/bcm2711-cm4-two-outputs-2026-11-28.md`](../observed/bcm2711-cm4-two-outputs-2026-11-28.md)).
+   ([`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)).
    Pi 5 not answerable with one sink (one-output baseline only,
-   [`../observed/bcm2712-two-outputs-2026-11-28.md`](../observed/bcm2712-two-outputs-2026-11-28.md)); summary
-   in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
+   [`docs/platform-capabilities.md` (BCM2712 section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)); summary
+   in [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 8. **Pi 5 plane arithmetic.** The recorded 4 primaries, 34, 16 and 3 add up to 57, not 56; read the
    device tree and `state` side by side and type the extra planes (cursor or not).
 9. **Rotation.** Program rotate-180 and reflect on both generations once composition-drm does, and
@@ -323,8 +323,8 @@ render node on both boards is not a display path. — source; observed 2026-11-2
 11. **CM4 display check.** The panel has no capture; z-order and alpha there stay unverified until
     something looks at the glass. **Status: answered for HDMI-A-1** (2026-11-28): z-order and alpha seen on
     glass through the KVM, DSI-1 not looked at
-    ([`../observed/bcm2711-cm4-glass-2026-11-28.md`](../observed/bcm2711-cm4-glass-2026-11-28.md)); summary
-    in [`../observed/vc4-hvs-board-questions-2026-11-29.md`](../observed/vc4-hvs-board-questions-2026-11-29.md).
+    ([`docs/platform-capabilities.md` (BCM2711 section)](../platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); summary
+    in [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](../platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 12. **Detection key.** Whether an HVS profile is keyed on the GPU compatible string, the modifier
     set, or an explicit option.
 

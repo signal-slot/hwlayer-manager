@@ -10,12 +10,12 @@ The tags of the source documents are kept on every row that is taken from them:
 
 - **observed** (with its date; 2026-11-27 and 2026-11-28 on the files below): measured on a board,
   as recorded in
-  [`observed/bcm2711-cm4-topology.md`](observed/bcm2711-cm4-topology.md),
-  [`observed/bcm2711-cm4.md`](observed/bcm2711-cm4.md),
-  [`observed/bcm2712-topology.md`](observed/bcm2712-topology.md) and
-  [`observed/bcm2712.md`](observed/bcm2712.md).
+  [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal),
+  [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal),
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) and
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 - **source**: read from the Raspberry Pi kernel driver, as recorded in
-  [`observed/vc4-hvs-source.md`](observed/vc4-hvs-source.md) (tree `raspberrypi/linux`,
+  [`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (tree `raspberrypi/linux`,
   branch `rpi-6.18.y`, commit `16ae2649dcfadf9d81445b1177a3191efa3cb82e`, read 2026-11-28). This
   file did not re-read that source.
 - **inferred**: a conclusion of this design. **Everything that is new here is inferred**, whether
@@ -25,7 +25,7 @@ The tags of the source documents are kept on every row that is taken from them:
 
 Where the plan text points at `docs/platform-capabilities.md` for the BCM2711 and BCM2712
 topology, that file in this snapshot has no such section; the topology is in the
-`docs/observed/` files above, which is where this design reads it. See also
+`docs/platform-capabilities.md` files above, which is where this design reads it. See also
 [`platform-capabilities.md`](platform-capabilities.md) for the tag definitions.
 
 ## 1. What the HVS is, in the terms the engine uses
@@ -126,7 +126,7 @@ limits are far below the HVS's 56 to 60 planes and 45 formats.
 ## 5. Differences between the vc4 HVS4/5 and HVS6 variants, as recorded
 
 HVS4 (BCM2835 to 2837) is out of scope in the source study read 2026-11-28,
-[`observed/vc4-hvs-source.md`](observed/vc4-hvs-source.md).
+[`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 
 | Item | BCM2711, HVS5 | BCM2712, HVS6 | Tag |
 | --- | --- | --- | --- |
@@ -153,8 +153,8 @@ All of these are host tests. None needs a board and none says anything about har
 
 1. **Fixtures.** Build `Capabilities` from the recorded probe outputs (observed 2026-11-28): the
    raw probe block in
-   [`observed/bcm2712-topology.md`](observed/bcm2712-topology.md) and the DSI-1 probe block in
-   [`observed/bcm2711-cm4-topology.md`](observed/bcm2711-cm4-topology.md), and from the fuller
+   [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) and the DSI-1 probe block in
+   [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal), and from the fuller
    plane lists those files hold. The fixtures are data copied from the files, with the date.
 2. **Profile application.** Apply the proposed HVS5 and HVS6 tables to those fixtures with the
    fake backend (`crates/composition-fake`) and check: groups are present once and not
@@ -172,8 +172,8 @@ All of these are host tests. None needs a board and none says anything about har
 5. **Cross-check against libliftoff.** The method in
    [`libliftoff-crosscheck.md`](libliftoff-crosscheck.md) applies to these fixtures unchanged.
 6. **Not testable on the host:** underrun and bandwidth. The recorded
-   `TEST_ONLY` results in [`observed/bcm2711-cm4.md`](observed/bcm2711-cm4.md) and
-   [`observed/bcm2712.md`](observed/bcm2712.md) are the only evidence of what the kernel
+   `TEST_ONLY` results in [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) and
+   [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) are the only evidence of what the kernel
    accepts, and they cover two-plane use only. A board run per generation is needed before any
    table value is called measured.
 
@@ -254,7 +254,7 @@ All of these are host tests. None needs a board and none says anything about har
    `check` must have the last word, as the contract says. (inferred) *Status (2026-11-29):
    still open — the two-output Pi 5 session could not run: HDMI-A-2 has no sink
    (observed 2026-11-28,
-   [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).*
+   [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).*
 10. **HDMI limits** on BCM2712 (600 MHz) are unverified in the source record. *Status
     (2026-11-29): still open. The `mode_test` run (`TEST_ONLY | ALLOW_MODESET`, observed
     2026-11-28, [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md);
@@ -263,7 +263,7 @@ All of these are host tests. None needs a board and none says anything about har
     unproven (inferred): the 600 MHz / 4K limit, because the sink's EDID stops at 1920x1080@60 (148.5
     MHz) and no 4K or out-of-EDID mode was requested; HDMI-A-2 has no sink. The writeback's
     4096x2160 bound is the writeback, not HDMI (observed 2026-11-28,
-    [`observed/bcm2712-two-outputs-2026-11-28.md`](observed/bcm2712-two-outputs-2026-11-28.md)).
+    [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).
     Closing it needs a `mode_test` run with a 4K-capable sink.* *Update 2026-11-28
     ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md)): unchanged, still open; the
     600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too.*

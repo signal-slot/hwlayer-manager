@@ -7,7 +7,7 @@ each board's device tree and driver sources lead one to expect, and which output
 (open issue X-04).
 
 **Nothing here is observed.** No device was used, no mode was read from a board, and no KVM picture was taken.
-Statements about what the boards actually expose belong to the session pages under `docs/observed/`.
+Statements about what the boards actually expose belong to the session pages under `docs/platform-capabilities.md`.
 
 ## Tags
 

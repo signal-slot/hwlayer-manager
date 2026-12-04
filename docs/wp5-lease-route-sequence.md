@@ -17,7 +17,7 @@ Sources and pins:
 | weston | upstream Weston `12.0.5` and `16.0.2` | `3d2cd9978c68c6338e902e9369266dbe8c4766c3`, `530ae6c769d2fd55ea5157542654810be81a3193` (`docs/weston-release-read.md`) |
 | agl-patches | `meta-agl-drm-lease` Weston patches | `meta-agl` tag `unagi_20.92.0` = `8611917335f6d1f5b29ea495c8f4c2c914183e8a` (`docs/weston-imx-lease.md` §4) |
 | harness | this repository's `tools/drm-harness`, `crates/composition-drm` | `6e88233` |
-| cm4 | the coexistence trial | `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md` |
+| cm4 | the coexistence trial | `docs/platform-capabilities.md` (BCM2711 section) |
 
 `docs/dlm-client-api-source.md` and `docs/weston-drm-lease-source-read.md` are **not on this tip** (checked
 2026-11-29), so nothing below cites them. Where a step would benefit from them it says so.

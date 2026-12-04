@@ -30,7 +30,7 @@ property names are listed under `other_props`.
 
 `scripts/modetest-planes-parse.test.sh` runs the parser on a hand-written
 fixture shaped like the STM32MP257 LTDC dump (planes 34, 42 and 49, from
-`docs/observed/stm32mp257-topology.md`; no addresses). Exit 0 means pass.
+`docs/platform-capabilities.md` (STM32MP257 section); no addresses). Exit 0 means pass.
 
 ## Limits
 

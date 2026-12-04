@@ -95,7 +95,7 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 ## 6. Coexistence
 
 - [`wp5-coexistence-survey.md`](wp5-coexistence-survey.md): read-only survey of three DRM boards; not the trial.
-- [`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md): the CM4 coexistence record (WP5-07); observed, dated in the page.
+- [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal): the CM4 coexistence record (WP5-07); observed, dated in the page.
 - [`wp5-coexistence-implications.md`](wp5-coexistence-implications.md): what that record shows and does not show for the lease route; desk work.
 - [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md): plan for a compositor trial on hardware; plan only.
 - [`wp5-trial-scenes-source.md`](wp5-trial-scenes-source.md): candidate Weston client scenes for the trial; read from source.

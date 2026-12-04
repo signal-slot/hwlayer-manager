@@ -18,7 +18,7 @@ Each statement is tagged **read from source** (file:symbol), observed
 | `rockchip_drm_fb.c` / `rockchip_drm_drv.c` (where `normalize_zpos` would be set) | **Not read.** |
 
 Observed data: the plan #457 handoff (2026-11-27, kernel `6.18.55-current-rockchip64`)
-and `docs/observed/rk3588-topology.md` (2026-11-28, same kernel).
+and `docs/platform-capabilities.md` (RK3588 section) (2026-11-28, same kernel).
 
 ## How possible_crtcs is built (read from source)
 
@@ -47,7 +47,7 @@ per-port restriction in the driver is the primary-plane choice.
 ## Window to plane to port table
 
 Plane ids and debugfs names are observed (2026-11-28,
-`docs/observed/rk3588-topology.md`); the table order is also the driver's
+`docs/platform-capabilities.md` (RK3588 section)); the table order is also the driver's
 window index (`win_id`, array order). Two used ports, `video_port0` = bit 0 and
 `video_port1` = bit 1 (observed 2026-11-28: two CRTCs, ids 81 and 82).
 

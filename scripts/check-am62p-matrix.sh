@@ -8,7 +8,7 @@
 # An "observed" cell must have a real calendar date that is not in the future.
 #
 # --require-observed (for the M3 acceptance): at least one AM62P cell is
-# observed, docs/observed/am62p.md exists, and it holds every observed date.
+# observed, docs/platform-capabilities.md (TI AM62P section) exists, and it holds every observed date.
 #
 # Usage: check-am62p-matrix.sh [--require-observed] [--matrix FILE] [--observed FILE]
 # TODAY=YYYY-MM-DD overrides the clock (tests). Exit 0 ok, 1 check failed, 2 usage.

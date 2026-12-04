@@ -2,7 +2,7 @@
 //! (LTDC) planes 34, 42 and 49.
 //!
 //! MODEL, NOT A HARDWARE RESULT. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (same shape as
+//! `docs/platform-capabilities.md` (STM32MP257 section) (same shape as
 //! `stm32mp257_formats.rs`). Nothing here ran on the board, nothing counts
 //! toward M1, M2 or M3, and no timing is claimed: the fake's `vsync()` is a
 //! manual flip event, not a clock.

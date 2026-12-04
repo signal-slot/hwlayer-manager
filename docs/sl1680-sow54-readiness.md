@@ -6,7 +6,7 @@ Written 2026-11-30, host only. **No board and no KVM was touched.** Nothing here
 (M1 and M3 are named so a reader can check). **No backend decision is made here** (see the last section).
 
 Inputs: [`sl1680-display-source.md`](sl1680-display-source.md) (desk source evaluation, "DS" below, cited by section)
-and [`observed/sl1680-kvm-first-contact-2026-11-29.md`](observed/sl1680-kvm-first-contact-2026-11-29.md) ("KVM page" below: screenshots only, no console).
+and [`docs/platform-capabilities.md` (SL1680 section)](platform-capabilities.md#synaptics-sl1680-luna) ("KVM page" below: screenshots only, no console).
 
 States used: **read from source** (DS section cited; vendor 6.12 tree, not mainline), **inferred**, **observed**
 and **open**. The only observed facts for this board are the screenshots on the KVM page, dated 2026-11-29: a

@@ -14,7 +14,7 @@
 //! - **profile claim, not measured**: that the input range 0..=2 is mutable
 //!   and that the order 34 < 42 < 49 is the stacking order on screen. The
 //!   range and the defaults 0, 1, 2 were *reported by KMS* on 2026-11-27
-//!   (`docs/observed/stm32mp257.md`, row "zpos"), but plan 464's session C
+//!   (`docs/platform-capabilities.md` (STM32MP257 section), row "zpos"), but plan 464's session C
 //!   swapped zpos (`--swap-z`) without any picture
 //!   (`docs/stm32mp257-ltdc-session-c-2026-11-28.md`, "not run"). No test
 //!   here is evidence that crossed zpos values stack as claimed on the
@@ -102,7 +102,7 @@ fn assign(caps: &Capabilities, count: u32) -> Result<Vec<(usize, u32, i32)>, Pla
 
 /// Read from source (`profile.rs`, `Stm32Ltdc` arm): the profile sets scaling
 /// and blend modes only and never writes `zpos`. The range 0..=2 itself is
-/// what KMS reported on 2026-11-27 (`docs/observed/stm32mp257.md`); that is
+/// what KMS reported on 2026-11-27 (`docs/platform-capabilities.md` (STM32MP257 section)); that is
 /// the input here, not a result.
 #[test]
 fn profile_keeps_the_zpos_range_on_all_three_planes() {
@@ -157,7 +157,7 @@ fn one_layer_takes_plane_34_at_zpos_0() {
 
 /// Default order, read from source (`planner.rs`): layers bottom to top take
 /// planes in plane order 34, 42, 49 with zpos 0, 1, 2, which equals the KMS
-/// defaults (`docs/observed/stm32mp257.md`, observed). Profile claim, not
+/// defaults (`docs/platform-capabilities.md` (STM32MP257 section), observed). Profile claim, not
 /// measured: that the on-screen stack matches (no picture,
 /// `docs/stm32mp257-ltdc-session-c-2026-11-28.md`).
 #[test]

@@ -34,7 +34,7 @@ cited document, which this file only points at.
 
 Short names: S = [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md)
 (sessions A and B, run 2026-11-27); SC = [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md);
-OBS = [`observed/stm32mp257.md`](observed/stm32mp257.md);
+OBS = [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc);
 BOARD = [`stm32mp257-ltdc-board.md`](stm32mp257-ltdc-board.md).
 
 ## Claims the profile makes

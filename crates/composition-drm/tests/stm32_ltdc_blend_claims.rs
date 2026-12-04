@@ -50,7 +50,7 @@ impl BufferLookup for Buffers {
     }
 }
 
-/// The KMS description of the board (`docs/observed/stm32mp257.md`): planes
+/// The KMS description of the board (`docs/platform-capabilities.md` (STM32MP257 section)): planes
 /// 34 primary, 42 and 49 overlays, alpha, blend "premultiplied" because the
 /// driver has no blend property.
 fn kms(plane_alpha: bool) -> Capabilities {

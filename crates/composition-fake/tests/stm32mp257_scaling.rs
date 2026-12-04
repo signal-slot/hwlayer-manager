@@ -2,7 +2,7 @@
 //! STM32MP257F-DK (LTDC) topology.
 //!
 //! HOST EVIDENCE ONLY, INFERRED, never observed. The plane set is typed in
-//! from `docs/observed/stm32mp257-topology.md` and copied from
+//! from `docs/platform-capabilities.md` (STM32MP257 section) and copied from
 //! `stm32mp257_advise.rs`: planes 34 (Primary), 42 and 49 (Overlay) on one
 //! CRTC. Whether plane 34 scales is still open: the session C Q4 answer
 //! (`docs/stm32mp257-ltdc-session-c-outputs-2026-11-28.md`) says the driver

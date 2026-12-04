@@ -10,14 +10,14 @@
 //!   zpos `0..=7` on all, plane alpha, three blend modes. Cluster planes list
 //!   AFBC pairs only (no linear), Esmart planes 21 linear formats. Scaling
 //!   not claimed, transforms none (as the engine reads them). Source:
-//!   `docs/observed/rk3588-topology.md` (observed 2026-11-28).
+//!   `docs/platform-capabilities.md` (RK3588 section) (observed 2026-11-28).
 //! - `bcm2711_hvs5`: the 16 planes the engine kept of 60 (6 primaries, 10
 //!   overlays), 720x1280 on the DSI CRTC, of which 11 reach the output (primary
 //!   plane 79 and the ten overlays; the other primaries show mask `0b0`).
-//!   Source: `docs/observed/bcm2711-cm4-topology.md` (observed 2026-11-28).
+//!   Source: `docs/platform-capabilities.md` (BCM2711 section) (observed 2026-11-28).
 //! - `bcm2712_hvs6`: the 16 planes kept of 56 (4 primaries, 12 overlays),
 //!   1920x1080 on the connected CRTC. Source:
-//!   `docs/observed/bcm2712-topology.md` (observed 2026-11-28).
+//!   `docs/platform-capabilities.md` (BCM2712 section) (observed 2026-11-28).
 //!
 //! OPEN OWNER DECISION: `MAX_PLANES` (16) and `MAX_FORMATS` (32) are smaller
 //! than the hardware. The models below contain only what fits: the HVS

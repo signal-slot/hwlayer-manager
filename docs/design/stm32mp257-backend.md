@@ -7,12 +7,12 @@ Status: design only. This note makes no measurement and changes no code.
 Every hardware statement carries one tag:
 
 - **observed DATE** (a YYYY-MM-DD date, e.g. 2026-11-28): seen on the STM32MP257F-DK in a session recorded in
-  [`../observed/stm32mp257-topology.md`](../observed/stm32mp257-topology.md)
-  (2026-11-28) or [`../observed/stm32mp257.md`](../observed/stm32mp257.md)
+  [`docs/platform-capabilities.md` (STM32MP257 section)](../platform-capabilities.md#stm32mp257-ltdc)
+  (2026-11-28) or [`docs/platform-capabilities.md` (STM32MP257 section)](../platform-capabilities.md#stm32mp257-ltdc)
   (2026-11-27, re-run 2026-11-28). Dates are the host clock's.
 - **source**: read from ST kernel source (`ltdc.c` and companions of
   `STMicroelectronics/linux`, branch `v6.18-stm32mp`, commit `3056405e`), per
-  [`../observed/stm32mp257-source.md`](../observed/stm32mp257-source.md),
+  [`docs/platform-capabilities.md` (STM32MP257 section)](../platform-capabilities.md#stm32mp257-ltdc),
   read 2026-11-28. The board runs ST's 6.6.129, not that tree; that the code
   is the same is inferred.
 - **inferred**: a conclusion of this note, neither seen nor stated.
@@ -61,7 +61,7 @@ harness have never been compared with a picture.
   TEST_ONLY sees them. The factor is 12 fractional bits masked to 16 bits
   with no numeric cap in the code. The horizontal and vertical phase
   registers look cross-assigned in `ltdc_plane_update`; unverified.
-- Observed 2026-11-27 (`../observed/stm32mp257.md`): TEST_ONLY accepted a
+- Observed 2026-11-27 (`docs/platform-capabilities.md` (STM32MP257 section)): TEST_ONLY accepted a
   **2x upscale** and rejected a **2x downscale** (6 candidates, all
   rejected). Only 2x was tried there, so **the upper limit is not measured
   by the two observed documents this note is based on**. The harness could
@@ -189,7 +189,7 @@ read over ssh). Each question below is **answered** or **open**.
    to take the pictures, but the KVM capture failed (HTTP 404 from the MCP
    relay, observed 2026-11-28); the newest rehearsal, 2026-11-29 05:58 UTC,
    gave the verdict "capture fails" (see its
-   [section](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-29-0558-utc-fifth)),
+   [section](../platform-capabilities.md#stm32mp257-ltdc)),
    and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) at 2026-11-30 03:07 host UTC, gave
    "capture fails" again (HTTP 404, observed 2026-11-30), so no case ran.
    The planned fallback without a picture is the CRC readout
@@ -198,7 +198,7 @@ read over ssh). Each question below is **answered** or **open**.
    `--swap-z` phases and with `--plane-alpha 32768`, compared with the
    `EXPECT` lines. See
    [session C](../stm32mp257-ltdc-session-c-2026-11-28.md#part-1-q1-pixel-colours--not-run)
-   and [the rehearsal](../observed/stm32mp257-kvm.md).
+   and [the rehearsal](../platform-capabilities.md#stm32mp257-ltdc).
 2. **Premultiplied or straight alpha.** Status: **answered**. Straight alpha
    on plane 42, pixel alpha times plane alpha, from the output CRC (observed
    2026-11-27; the formula is inferred). See
@@ -229,7 +229,7 @@ read over ssh). Each question below is **answered** or **open**.
    failure after a passing TEST_ONLY leaves the display stopped (none seen).
    Not run, no picture: session C took none (attempted 2026-11-28; the
    newest KVM rehearsal, 2026-11-29 05:58 UTC, verdict "capture fails", see
-   [the rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-29-0558-utc-fifth)),
+   [the rehearsal](../platform-capabilities.md#stm32mp257-ltdc)),
    and [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC) gave "capture fails" again
    (HTTP 404, observed 2026-11-30), so planes 34, 42 and 49 were not run
    and it stays open. The CRC readout
@@ -268,6 +268,6 @@ read over ssh). Each question below is **answered** or **open**.
 
 ## 8. Not done here
 
-No code, no change to `docs/platform-capabilities.md` or `docs/observed/`,
+No code, no change to `docs/platform-capabilities.md` or `docs/platform-capabilities.md`,
 no new measurement. No board address, host name, serial or credential is
 recorded here.

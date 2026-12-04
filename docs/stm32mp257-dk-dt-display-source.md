@@ -141,7 +141,7 @@ Read from source:
 - Mainline has only the `cmn` id (`access-controllers = <&rifsc 80>`, `stm32mp251.dtsi:1579`) and no `l1l2`/`l3`/`rot`
   children and no `ltdc-sec-*` reserved memory.
 
-## What it means for `docs/observed/stm32mp257-topology.md`
+## What it means for `docs/platform-capabilities.md` (STM32MP257 section)
 
 1. **The board image matches the ST 6.6 tree, not the ST 6.18 tree, on compatibles.** The topology file records
    `st,stm32mp25-ltdc`, `st,stm32mp25-dsi`, `st,stm32mp25-lvds` and an `st,syscon` property on the LTDC node

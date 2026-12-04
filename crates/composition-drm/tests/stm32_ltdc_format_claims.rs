@@ -6,7 +6,7 @@
 //! format list as KMS reported it ("profile claim, not measured": that
 //! absence of a claim is read from `crates/composition-drm/src/profile.rs`).
 //! The fixture lists follow the recorded `IN_FORMATS` (observed 2026-11-27,
-//! `docs/observed/stm32mp257.md`): plane 34 has RGB and packed YUV, plane 42
+//! `docs/platform-capabilities.md` (STM32MP257 section)): plane 34 has RGB and packed YUV, plane 42
 //! adds the semi-planar and planar YUV formats (NV12 among them), plane 49 is
 //! RGB only. Nothing here is a hardware measurement.
 //! `docs/stm32mp257-ltdc-formats-source.md` does not exist on main yet, so no
@@ -102,7 +102,7 @@ fn format_lists_pass_through_unchanged() {
 }
 
 /// NV12 only on plane 42: the lists are observed 2026-11-27
-/// (`docs/observed/stm32mp257.md`, "Formats, plane 42": NV12 NV21 YU12
+/// (`docs/platform-capabilities.md` (STM32MP257 section), "Formats, plane 42": NV12 NV21 YU12
 /// YV12); the profile keeps that and claims nothing more. That the driver
 /// handles NV12 on layer 1 is read from source
 /// (`docs/stm32mp257-ltdc-yuv-source.md`, "Format to mode": NV12 is
@@ -116,7 +116,7 @@ fn nv12_stays_on_plane_42_only() {
 }
 
 /// Plane 49 has no YUV format at all (observed 2026-11-27,
-/// `docs/observed/stm32mp257.md`, "Formats, plane 49": RGB only), so the
+/// `docs/platform-capabilities.md` (STM32MP257 section), "Formats, plane 49": RGB only), so the
 /// profile must not make one appear (profile claim, not measured).
 #[test]
 fn plane_49_has_no_yuv() {
@@ -127,7 +127,7 @@ fn plane_49_has_no_yuv() {
 }
 
 /// The RGB and ARGB formats are on all three planes and stay there
-/// (observed 2026-11-27, `docs/observed/stm32mp257.md`: AR24 XR24 AB24 XB24
+/// (observed 2026-11-27, `docs/platform-capabilities.md` (STM32MP257 section): AR24 XR24 AB24 XB24
 /// RG16 on every plane; the profile claims nothing about them).
 #[test]
 fn rgb_and_argb_on_every_plane() {
@@ -140,7 +140,7 @@ fn rgb_and_argb_on_every_plane() {
 }
 
 /// Packed YUV (YUYV, UYVY) is on planes 34 and 42 only (observed
-/// 2026-11-27, `docs/observed/stm32mp257.md`); the profile keeps it.
+/// 2026-11-27, `docs/platform-capabilities.md` (STM32MP257 section)); the profile keeps it.
 #[test]
 fn packed_yuv_on_34_and_42_only() {
     let caps = profiled();

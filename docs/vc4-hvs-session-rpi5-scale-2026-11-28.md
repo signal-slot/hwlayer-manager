@@ -74,7 +74,7 @@ is the position in the resource list (`possible_crtcs` bit n).
 
 | CRTC id | Index | State | Role |
 |---|---|---|---|
-| 59 | 0 | off | feeds a writeback connector ("mop") (observed 2026-11-28, same listing; the connector name is from [`observed/bcm2712-recheck.md`](observed/bcm2712-recheck.md)) |
+| 59 | 0 | off | feeds a writeback connector ("mop") (observed 2026-11-28, same listing; the connector name is from [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)) |
 | 78 | 1 | off | feeds a writeback connector ("moplet"), same source |
 | 94 | 2 | on, 1920x1080@60 | HDMI-A-1 (encoder possible_crtcs `0b100`) |
 | 106 | 3 | off | HDMI-A-2 (disconnected, encoder possible_crtcs `0b1000`) |
@@ -154,7 +154,7 @@ hdisplay/hfp/hsync/hbp and vdisplay/vfp/vsync/vbp.
   highest mode is 1920x1080@60, 148.5 MHz (observed 2026-11-28). It says nothing about the
   BCM2712 limit: **the sink cannot show a 4K or 4Kp60 mode, so the BCM2712 HDMI limit is not
   answered here** (inferred). The limit that the TXP writeback reports, 4096x2160@59.999, is from
-  [`observed/bcm2712-recheck.md`](observed/bcm2712-recheck.md) (observed 2026-11-28 there), and
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (observed 2026-11-28 there), and
   is the writeback, not HDMI.
 - Kernel: `6.18.50+rpt-rpi-2712` (observed 2026-11-28).
 

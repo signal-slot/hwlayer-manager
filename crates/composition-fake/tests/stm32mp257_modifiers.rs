@@ -1,7 +1,7 @@
 //! Linear-only modifiers on the modelled STM32MP257F-DK (LTDC) planes.
 //!
 //! MODEL, NOT A HARDWARE RESULT. Topology as in `stm32mp257_formats.rs`
-//! (typed in from `docs/observed/stm32mp257-topology.md`). Nothing here ran on
+//! (typed in from `docs/platform-capabilities.md` (STM32MP257 section)). Nothing here ran on
 //! the board and nothing counts toward M1, M2 or M3.
 //!
 //! inferred: LTDC accepts no tiled or compressed modifiers, so every modelled

@@ -1,6 +1,6 @@
 # vc4 plane alpha, zpos and formats on BCM2711 and BCM2712, read from source
 
-Date: 2026-11-29. Desk reading of kernel source for Raspberry Pi 4 / CM4 (BCM2711, HVS5) and Raspberry Pi 5 (BCM2712, HVS6). **This page says nothing about M1, M2 or M3, and it is not a board measurement**: nothing was run, no board was touched, and no figure here is observed. It predicts only whether the fixed two-layer scene of `crates/composition-drm/examples/m2scene.rs` should validate with `--profile generic`; the board sessions (`docs/observed/`) decide that. Flip-event timing is out of scope; see `docs/vc4-flip-event-timing-source.md`.
+Date: 2026-11-29. Desk reading of kernel source for Raspberry Pi 4 / CM4 (BCM2711, HVS5) and Raspberry Pi 5 (BCM2712, HVS6). **This page says nothing about M1, M2 or M3, and it is not a board measurement**: nothing was run, no board was touched, and no figure here is observed. It predicts only whether the fixed two-layer scene of `crates/composition-drm/examples/m2scene.rs` should validate with `--profile generic`; the board sessions (`docs/platform-capabilities.md`) decide that. Flip-event timing is out of scope; see `docs/vc4-flip-event-timing-source.md`.
 
 Tags as in `docs/platform-capabilities.md`: **read from source** (stated by the code at the pinned commit) and **inferred** (a conclusion drawn from the source, not stated by it).
 

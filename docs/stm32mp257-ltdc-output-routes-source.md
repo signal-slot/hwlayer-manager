@@ -2,7 +2,7 @@
 
 Date of reading: 2026-11-29. This is **portability evidence only**. It counts toward neither M1, M2 nor M3.
 **Nothing here is a board measurement and nothing is tagged observed.** Board facts appear only as pointers to
-[topology doc](./observed/stm32mp257-topology.md) (session C, Q8 rows), which is not edited and whose
+[topology doc](platform-capabilities.md#stm32mp257-ltdc) (session C, Q8 rows), which is not edited and whose
 rows are not re-checked here. This note is a SoC-and-driver view of the routes. The board device tree is a separate
 question (the dk-dt-display-source item).
 
@@ -56,7 +56,7 @@ How it was read, and what is weaker than usual:
 | 1 | The DT has one LTDC node, `display-controller@48010000`, `st,stm32mp251-ltdc` in `stm32mp251.dtsi`, `status = "disabled"` there. MP255 only overrides it (`compatible = "st,stm32mp255-ltdc"`, four clocks). I found no second LTDC node and no `ltdc2`. | read from source (the `ltdc` text of `stm32mp251.dtsi` is from a summary of a cut fetch; the `stm32mp255.dtsi` override is verbatim) | `stm32mp251.dtsi` `ltdc` node; `stm32mp255.dtsi` `&ltdc` |
 | 2 | The driver has `NB_CRTC 1` and `CRTC_MASK GENMASK(NB_CRTC - 1, 0)`. `ltdc_load` calls `drm_vblank_init(ddev, NB_CRTC)`. Every plane gets `possible_crtcs = CRTC_MASK` (0x1). | read from source | `ltdc.c:47-48`; `ltdc_load` (`drm_vblank_init` at `ltdc.c:2785` in v6.18); `ltdc_plane_create` |
 | 3 | Layers (planes): 1 to 4, read from `LTDC_LCR` at run time and clamped by `LTDC_MAX_LAYER` 4. The DT firewall children `l1l2`, `l3`, `rot` suggest 3 on MP25. This note does not go further; plane counts are in the other LTDC notes. | read from source (clamp); inferred (3 on MP25) | `ltdc.h:14`; `ltdc.c:2423`; see [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md) |
-| 4 | The topology doc records one CRTC, one encoder, one connector on the DK image. That matches rows 2 and 5 for a tree with one live endpoint. | inferred (consistency check only; the board rows are in the topology doc, not re-checked here) | [topology doc](./observed/stm32mp257-topology.md), Q8 |
+| 4 | The topology doc records one CRTC, one encoder, one connector on the DK image. That matches rows 2 and 5 for a tree with one live endpoint. | inferred (consistency check only; the board rows are in the topology doc, not re-checked here) | [topology doc](platform-capabilities.md#stm32mp257-ltdc), Q8 |
 
 ## Encoders and bridges the driver can drive
 
@@ -80,7 +80,7 @@ How it was read, and what is weaker than usual:
 | 15 | `pixel_clk` is the clock named `"ref"` (the `<&syscfg>` entry in the clock list, a clock provider and not a register write by this driver), `ltdc_clk` is `"lcd"` (`CK_KER_LTDC`), `lvds_clk` is `"lvds"` (`<&lvds>`). The LVDS clock is requested only on `st,stm32mp255-ltdc` and only if an `st,stm32mp25-lvds` node is available. | read from source | `ltdc_get_clk`; `stm32mp255.dtsi` `&ltdc` clocks `lcd`, `bus`, `ref`, `lvds` |
 | 16 | The LVDS driver registers a clock `clk_pix_lvds` with parent `ck_ker_lvdsphy` and offers it as a provider (`#clock-cells = <0>`). Its PHY PLL runs from the LVDS reference clock (`"ref"`, `CK_KER_LVDSPHY`). The only wrapper register written outside the PHY set-up in `lvds_pll_enable` is `LVDS_WCLKCR` (`WCLKCR_SECND_CLKPIX_SEL`), which is about the secondary link's pixel clock, not an input select. | read from source | `lvds.c`, `lvds_pixel_clk_register`, `lvds_pll_enable` |
 | 17 | The DSI node has clocks `pclk` (`CK_BUS_DSI`), `ref` (`CK_KER_DSIPHY`) and `px_clk` (`CK_KER_LTDC`). `px_clk` is the **same** clock the LTDC calls `lcd`. The DSI wrapper register `DSI_WCFGR` is written with `WCFGR_DSIM` (video mode) and `WCFGR_COLMUX` (colour coding) in `dw_mipi_dsi_get_lane_mbps` and `dw_mipi_dsi_phy_141_init`: format, not input selection. | read from source | `stm32mp255.dtsi` `dsi` node; `dw_mipi_dsi-stm.c` |
-| 18 | No `regmap`, `syscon`, `of_parse_phandle` or `st,` property is read in `lvds.c` or `dw_mipi_dsi-stm.c`. `ltdc.c` has no syscon or syscfg write either (carried from [`stm32mp257-two-output-source.md`](stm32mp257-two-output-source.md), row 16, whose `ltdc.c` part was a full read). The topology doc records an `st,syscon` property on the board's LTDC node; **no file read here consumes it** (the `ltdc`, `dsi` and `lvds` nodes of the two dtsi files have no `st,syscon` as far as read). | read from source (the three drivers); inferred (that the property is unused by the display path: other drivers or the 6.6 tree were not searched) | `lvds.c`; `dw_mipi_dsi-stm.c`; [topology doc](./observed/stm32mp257-topology.md) |
+| 18 | No `regmap`, `syscon`, `of_parse_phandle` or `st,` property is read in `lvds.c` or `dw_mipi_dsi-stm.c`. `ltdc.c` has no syscon or syscfg write either (carried from [`stm32mp257-two-output-source.md`](stm32mp257-two-output-source.md), row 16, whose `ltdc.c` part was a full read). The topology doc records an `st,syscon` property on the board's LTDC node; **no file read here consumes it** (the `ltdc`, `dsi` and `lvds` nodes of the two dtsi files have no `st,syscon` as far as read). | read from source (the three drivers); inferred (that the property is unused by the display path: other drivers or the 6.6 tree were not searched) | `lvds.c`; `dw_mipi_dsi-stm.c`; [topology doc](platform-capabilities.md#stm32mp257-ltdc) |
 | 19 | So the SoC-level mux is a **clock-parent choice plus the DT graph**: which endpoint of the LTDC port has an enabled remote decides which encoders exist; the single encoder bound to the CRTC decides the clock parent. Whether the silicon also has a hard mux in the LTDC output, DSI or LVDS block that firmware could set was not read (reference manual). | inferred | rows 5, 14, 17, 18 |
 
 ## Two outputs at once
@@ -97,7 +97,7 @@ How it was read, and what is weaker than usual:
 
 ## Cross-reference with the topology doc (not edited)
 
-[topology doc](./observed/stm32mp257-topology.md), Q8 rows, record for the DK image: one encoder with a
+[topology doc](platform-capabilities.md#stm32mp257-ltdc), Q8 rows, record for the DK image: one encoder with a
 DSI-host plus ADV7535 bridge chain, one connector; no LVDS, DSI or DPI connector besides it; the LTDC `port` has two
 endpoints (DSI input and LVDS input); the LVDS node, its panel and its backlight are disabled and no LVDS device is bound;
 the binding's "cannot be activated simultaneously" is quoted there too. Reading them against this note:

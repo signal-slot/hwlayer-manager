@@ -10,7 +10,7 @@ Dated 2026-11-28. Settles from source the conflict between the `IN_FORMATS` blob
 - DRM core (`drm_plane.c`) is **not** part of the rpi pin fetch. It was read from the mainline Linux 6.18 copy in the dependency cache (`drm_plane.c:243-257`, `drm_plane.c:916-940`). Statements about the core are therefore tagged inferred for the rpi tree. inferred
 - `drm_fourcc.h` was read from the libdrm copy in the dependency cache, not from the kernel tree. The Broadcom modifier numbers are the uapi values and do not change between trees. read from source
 - Names: gen 5 = `VC4_GEN_5` = BCM2711 = HVS5. Gen 6 = `VC4_GEN_6_C` and `VC4_GEN_6_D` = BCM2712 = HVS6 (`vc4_drv.h:85-88`, in that order, so `gen >= VC4_GEN_6_C` means both gen 6 variants). Gen 4 (BCM2835 to 2837) is shown only where a rule differs. read from source
-- Board data compared: `crates/composition-drm/tests/data/bcm2712/` (kernel `6.18.50+rpt-rpi-2712`, 2026-11-27) and `crates/composition-drm/tests/data/bcm2711/` (kernel `6.12.47+rpt-rpi-v8`, 2026-11-27), plus `docs/observed/bcm2712-topology.md` (2026-11-28). The recorded boards run Debian-style `+rpt` kernels, which are not the pin. observed 2026-11-27
+- Board data compared: `crates/composition-drm/tests/data/bcm2712/` (kernel `6.18.50+rpt-rpi-2712`, 2026-11-27) and `crates/composition-drm/tests/data/bcm2711/` (kernel `6.12.47+rpt-rpi-v8`, 2026-11-27), plus `docs/platform-capabilities.md` (BCM2712 section) (2026-11-28). The recorded boards run Debian-style `+rpt` kernels, which are not the pin. observed 2026-11-27
 
 ## 2. Modifier numbers
 
@@ -26,7 +26,7 @@ The `IN_FORMATS` blob and the dumps carry the Broadcom modifiers as numbers. The
 
 `fourcc_mod_broadcom_param(m)` is `(m >> 8) & (2^48 - 1)` and `fourcc_mod_broadcom_mod(m)` clears those bits, so the driver compares the base number and reads `v` as the column height in lines. read from source
 
-**Correction to an earlier reading.** `docs/observed/bcm2712-topology.md` reads code 3 as SAND128 and guesses "SAND30" for code 4. By the numbering above, code 3 is SAND64, code 4 is SAND128 and code 5 is SAND256. The Pi 5 blob therefore lists **SAND64** (3) on NV12/NV21 and **SAND128** (4) on NV12/NV21/P030. The file states that its decoding is from memory (inferred), and `docs/hvs-backend-design.md` §5 inherits it ("codes 1, 3, 4 and 5 ... T-tiled, SAND128 and others"). Both files are read-only for this item; `crates/composition-drm/tests/data/bcm2711/README.md` already decodes the numbers correctly. read from source
+**Correction to an earlier reading.** `docs/platform-capabilities.md` (BCM2712 section) reads code 3 as SAND128 and guesses "SAND30" for code 4. By the numbering above, code 3 is SAND64, code 4 is SAND128 and code 5 is SAND256. The Pi 5 blob therefore lists **SAND64** (3) on NV12/NV21 and **SAND128** (4) on NV12/NV21/P030. The file states that its decoding is from memory (inferred), and `docs/hvs-backend-design.md` §5 inherits it ("codes 1, 3, 4 and 5 ... T-tiled, SAND128 and others"). Both files are read-only for this item; `crates/composition-drm/tests/data/bcm2711/README.md` already decodes the numbers correctly. read from source
 
 ## 3. What the driver advertises and accepts
 

@@ -1,7 +1,7 @@
 //! NV12 and RGB placement on the modelled STM32MP257F-DK (LTDC) planes.
 //!
 //! MODEL, NOT A HARDWARE RESULT. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` and
+//! `docs/platform-capabilities.md` (STM32MP257 section) and
 //! `docs/stm32mp257-ltdc-yuv-source.md`: plane 34 Primary and 49 Overlay take
 //! RGB (plane 34 also packed YUV), plane 42 Overlay takes RGB, packed YUV and
 //! the planar/semi-planar YUV formats including NV12; zpos 0..=2; no scaling

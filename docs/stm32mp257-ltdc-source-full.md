@@ -3,7 +3,7 @@
 
 Date of reading: 2026-11-28. **Nothing here is a board measurement.** Every row is tagged **source** (stated by the code or file read) or **inferred** (a conclusion drawn from it). Behaviour of the board is not claimed anywhere; the board runs ST's 6.6 kernel and has not been touched for this document.
 
-This document completes [`docs/observed/stm32mp257-source.md`](observed/stm32mp257-source.md), which read only `ltdc.c` of ST v6.18-stm32mp and listed the files below as not read. Line numbers for `ltdc.c` in that document are still valid; they are re-used here.
+This document completes [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc), which read only `ltdc.c` of ST v6.18-stm32mp and listed the files below as not read. Line numbers for `ltdc.c` in that document are still valid; they are re-used here.
 
 ## How it was read, and what failed
 

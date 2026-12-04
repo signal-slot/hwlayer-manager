@@ -41,7 +41,7 @@ Stand-alone cost of one new-SoC update, any route: board access, a kernel source
 - **Who maintains:** the owner and any contributors of this repository. Whoever has the boards. This is the only route that needs nobody else's agreement (inferred, same reasoning as [`wp5-09-profile-options.md`](wp5-09-profile-options.md) §5).
 - **Review load:** the repository's own review; the existing checks (fmt, clippy, `cargo test --workspace`, the two `thumbv7em` builds, inferred 2026-11-29: the checks the project requires before merge) cover M1 and M2 on the host. No external reviewer's time.
 - **Update triggers:** all rows of section 2 reach the owner directly. A user outside the project has no channel except an issue here (inferred).
-- **Test evidence:** as section 2; the project's board access decides how fast it can be produced. The boards used so far: the Verdin iMX95, RK3588, STM32MP257, CM4 and Pi 5 (recorded in `docs/observed/`; not re-read here).
+- **Test evidence:** as section 2; the project's board access decides how fast it can be produced. The boards used so far: the Verdin iMX95, RK3588, STM32MP257, CM4 and Pi 5 (recorded in `docs/platform-capabilities.md`; not re-read here).
 - **Staying in step:** nothing to synchronise. Risk (inferred): the data goes stale when the one person with the board is unavailable, and a consumer outside the project never sees it.
 - **Licence effect:** none; Apache-2.0 stays ([`wp5-licence-options.md`](wp5-licence-options.md) §2.1).
 

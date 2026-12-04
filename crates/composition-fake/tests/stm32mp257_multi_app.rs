@@ -1,7 +1,7 @@
 //! Two apps sharing the three modelled STM32MP257F-DK (LTDC) planes.
 //!
 //! MODELLED / INFERRED, NOT A HARDWARE RESULT. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, one CRTC, zpos 0..=2, linear modifiers, NV12 on plane 42 only).
 //! Nothing here ran on the board and nothing counts toward M1, M2 or M3.
 //!

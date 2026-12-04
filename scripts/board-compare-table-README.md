@@ -7,7 +7,7 @@ nothing about M1, M2 or M3.
 
 ## Input (one file per board)
 
-Comment lines `# date: YYYY-MM-DD`, `# board: NAME`, `# page: docs/observed/F.md`
+Comment lines `# date: YYYY-MM-DD`, `# board: NAME`, `# page: docs/platform-capabilities.md`
 (all required; a missing or malformed one, or two different ones, is exit 2
 with a message), and `METRIC` lines in the style of
 `trace-to-metrics-README.md` carrying the median and spread of the repeated runs:

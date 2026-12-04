@@ -16,7 +16,7 @@ It answers two open questions from the backend designs:
 - **read from source**: read in the file and function named, at the commit named in "Sources".
   The line says what the code does, not what the hardware does.
 - **inferred**: a conclusion drawn from source lines, or a kernel file that was not read.
-- Hardware results, which would need a date: this document copies none from `docs/observed/`, so
+- Hardware results, which would need a date: this document copies none from `docs/platform-capabilities.md`, so
   no line below carries that tag.
 
 ## Sources

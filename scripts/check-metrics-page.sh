@@ -40,7 +40,7 @@ for page in "$@"; do
   has "$page" spread 'spread'
   has "$page" not-measured 'not measured|not available'
   has "$page" non-milestone 'non-milestone|say nothing about M1'
-  # (i) every figure row carries a tag (observed/inferred/not measured) and a
+  # (i) every figure row carries a tag (docs/platform-capabilities.md measured) and a
   # YYYY-MM-DD date, and the page says how N (the number of runs) was chosen.
   if [ -f "$page" ] && tagged "$page"; then res PASS "$page" "tag-date (i)"; else res FAIL "$page" "tag-date (i)"; fi
   has "$page" "n-choice (i)" '(how|why) (N|the number of (repeated )?runs|the runs)|(^|[^A-Za-z])N (was|is|were) (chosen|picked|fixed|set|decided)|number of (repeated )?runs (was|is|were) (chosen|picked|fixed|set|decided)|runs? (was|were) (chosen|picked)'

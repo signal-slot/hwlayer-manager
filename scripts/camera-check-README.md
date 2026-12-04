@@ -264,7 +264,7 @@ Take the two pictures with the same camera position and exposure.
 Status: this section is a procedure, not a result. As of this writing no KVM
 frame from the STM32MP257F-DK has been checked with `camera-check.py`; the
 capture there did not work and the script ran only its self-test
-(see [`docs/observed/stm32mp257-kvm.md`](../docs/observed/stm32mp257-kvm.md)).
+(see [`docs/platform-capabilities.md` (STM32MP257 section)](../docs/platform-capabilities.md#stm32mp257-ltdc)).
 Nothing below says a KVM frame passed or failed.
 
 On boards with a NanoKVM (HDMI capture) the picture of the physical output is a

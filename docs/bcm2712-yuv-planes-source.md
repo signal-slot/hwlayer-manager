@@ -3,10 +3,10 @@
 Source half of the question "which BCM2712 planes take NV12, and with what limits" for the WP0
 Video + UI scenario (`docs/wp0-later-scenarios.md`, planned). Nothing in this
 document is observed: no board was used. The recorded plane list is in
-[`observed/bcm2712-topology.md`](observed/bcm2712-topology.md) (observed on 2026-11-28 by that
+[`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (observed on 2026-11-28 by that
 page); this page only compares against it. Companion notes:
 [`bcm2712-plane-count-source.md`](bcm2712-plane-count-source.md),
-[`observed/vc4-hvs-source.md`](observed/vc4-hvs-source.md).
+[`docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 
 Source: raspberrypi/linux, branch `rpi-6.18.y`, commit
 `16ae2649dcfadf9d81445b1177a3191efa3cb82e`
@@ -90,12 +90,12 @@ Statements about the repository and its other docs are compared to the source ro
 
 | # | Repository statement | Compared with source | Tag |
 |---|---|---|---|
-| X1 | `docs/observed/bcm2712-topology.md`: the `IN_FORMATS` blob is identical on all five planes read, with NV12, NV21, NV16, NV61, YU12, YV12, YU16, YV16, YU24, YV24, P010, P012, P016, S010, S012, S016 in the linear list (their tag: observed 2026-11-28). It also lists P030 | Agrees with Y1 to Y6: one list for all plane types, P030 present on HVS6 as Y6 predicts | inferred (agreement) |
+| X1 | `docs/platform-capabilities.md` (BCM2712 section): the `IN_FORMATS` blob is identical on all five planes read, with NV12, NV21, NV16, NV61, YU12, YV12, YU16, YV16, YU24, YV24, P010, P012, P016, S010, S012, S016 in the linear list (their tag: observed 2026-11-28). It also lists P030 | Agrees with Y1 to Y6: one list for all plane types, P030 present on HVS6 as Y6 predicts | inferred (agreement) |
 | X2 | The same page lists NV12 and NV21 with Broadcom codes 3, 4 and 5, plus P030 under code 4 (observed 2026-11-28 by that page) | Source Y8 and Y9: NV12 SAND128 (code 3) and SAND256 (code 5?) are plausible; code 4 (SAND64 or the P030 variant) is the pair `profile/vc4.rs` removes. The code-to-name mapping in this note's source reading was not verified | inferred |
 | X3 | The same page shows `COLOR_ENCODING` BT.601/709/2020 default BT.709 and `COLOR_RANGE` limited/full default limited (their tag: observed 2026-11-28) | Matches C1 exactly | inferred (agreement) |
 | X4 | `crates/composition-drm/src/profile/vc4.rs`: NV12 at 1:1 needs LBM because chroma vertical filtering is forced to polyphase; HVS6 UPM costs one handle per colour plane; HVS6 removes T-tiled and SAND64 pairs | Matches S3, S4, S8, Y8 | inferred (agreement) |
 | X5 | `profile/vc4.rs` says the YUV trait covers NV12, NV21, NV16 and YUV420 only | Source offers also YVU420, YUV422/YVU422, YUV444/YVU444, P010-P016, S010-S016 (Y5, Y6); these would not get LBM/UPM accounting from the planner and are left to `TEST_ONLY` | inferred |
-| X6 | `docs/observed/bcm2712-topology.md`: probe lists 32 formats because `MAX_FORMATS` is 32; the dropped ones are the XB12... and P010..S016 tail | Not a driver fact. NV12 is within the first 32 (position 21) so the harness sees it | inferred |
+| X6 | `docs/platform-capabilities.md` (BCM2712 section): probe lists 32 formats because `MAX_FORMATS` is 32; the dropped ones are the XB12... and P010..S016 tail | Not a driver fact. NV12 is within the first 32 (position 21) so the harness sees it | inferred |
 
 ## 6. What this means for the Video + UI scenario
 

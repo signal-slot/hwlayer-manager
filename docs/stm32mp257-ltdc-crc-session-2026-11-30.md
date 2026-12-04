@@ -57,7 +57,7 @@ Sun Nov 29 21:14:05 UTC 2026
 | Check | Result | Tag |
 | --- | --- | --- |
 | uid 0 | yes | observed 2026-11-30 |
-| Kernel | `6.6.129`, the same as the CRC probe of 2026-11-28 ([observed/stm32mp257-crc-probe-2026-11-28.md](observed/stm32mp257-crc-probe-2026-11-28.md)) | observed 2026-11-30 |
+| Kernel | `6.6.129`, the same as the CRC probe of 2026-11-28 ([docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc)) | observed 2026-11-30 |
 | debugfs mounted | yes (1 mount line) | observed 2026-11-30 |
 | `dri/` entries | only `0`. The probe of 2026-11-28 also listed `HDMI-A-1` at this level; this session did not look into the difference | observed 2026-11-30 |
 | `crtc-0/crc/control` and `crtc-0/crc/data` | both present; `control` reads 0 bytes | observed 2026-11-30 |
@@ -101,6 +101,6 @@ This file makes no colour or picture claim (inferred, CRC note section 5).
 
 - [stm32mp257-ltdc-crc-runbook.md](stm32mp257-ltdc-crc-runbook.md)
 - [stm32mp257-ltdc-crc-source.md](stm32mp257-ltdc-crc-source.md)
-- [observed/stm32mp257-crc-probe-2026-11-28.md](observed/stm32mp257-crc-probe-2026-11-28.md)
+- [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc)
 - [stm32mp257-session-c-runbook.md](stm32mp257-session-c-runbook.md)
 - [stm32mp257-ltdc-session-d-2026-11-30.md](stm32mp257-ltdc-session-d-2026-11-30.md)

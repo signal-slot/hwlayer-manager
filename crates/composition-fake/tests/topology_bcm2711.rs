@@ -2,7 +2,7 @@
 //! reTerminal, vc4 / HVS5) topology.
 //!
 //! This is a MODEL of the topology recorded in
-//! `docs/observed/bcm2711-cm4-topology.md` and `docs/observed/bcm2711-cm4.md`
+//! `docs/platform-capabilities.md` (BCM2711 section) and `docs/platform-capabilities.md` (BCM2711 section)
 //! (observed 2026-11-28, kernel 6.12.47+rpt-rpi-v8). It is not a hardware
 //! result: the fake backend has no HVS, no kernel and no `TEST_ONLY`. What
 //! the tests show is that composition-core's planner and engine, given the

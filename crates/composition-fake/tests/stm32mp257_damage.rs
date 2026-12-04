@@ -2,7 +2,7 @@
 //! (LTDC) planes 34, 42 and 49.
 //!
 //! MODEL, NOT A HARDWARE RESULT. Topology helpers are copied from
-//! `stm32mp257_formats.rs` (typed from `docs/observed/stm32mp257-topology.md`).
+//! `stm32mp257_formats.rs` (typed from `docs/platform-capabilities.md` (STM32MP257 section)).
 //! Nothing here ran on the board and nothing counts toward M1, M2 or M3. The
 //! tests pin only what the engine does with the fake today.
 //!

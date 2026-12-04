@@ -45,7 +45,7 @@ repository mentions it only in the RK3588 notes; the engine's own model is
 `FormatModifier`. On the NanoPC-T6, Cluster planes list AFBC modifiers and
 Esmart planes list linear only (observed 2026-11-28); the source reading is in
 [rk3588-vop2-formats-source.md](rk3588-vop2-formats-source.md). First used:
-`docs/observed/rk3588-source.md`.
+`docs/platform-capabilities.md` (RK3588 section).
 
 **AM62P**: The TI SoC of the existing Zephyr/R5F demo and of milestone M3. The
 repository knows its display path from the SoW and the twoplane note only.
@@ -99,7 +99,7 @@ scaling. Read from source (2026-11-28) in
 [rk3588-backend-design.md](rk3588-backend-design.md) §5.
 
 **CM4**: The Raspberry Pi Compute Module 4 (BCM2711), not a Cortex-M4. First
-used: `README.md`; its probe is in `docs/observed/bcm2711-cm4.md`.
+used: `README.md`; its probe is in `docs/platform-capabilities.md` (BCM2711 section).
 
 **coexistence (WP5-07)**: The case where a compositor owns one connector while a
 leased output on another is driven by a separate client. It is open issue
@@ -248,7 +248,7 @@ hardware here. First used: `SoW.md` §5.2 ("single ownership of GO/commit");
 
 **HVS**: The Raspberry Pi (VC4) hardware video scaler. The repository has source
 notes and topology records for it, each with its own status. First used:
-`SoW.md`; `docs/observed/vc4-hvs-source.md`. See also `HVS4 / HVS5 / HVS6`.
+`SoW.md`; `docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section). See also `HVS4 / HVS5 / HVS6`.
 
 **HVS4 / HVS5 / HVS6**: The HVS generations: HVS4 is BCM2835 to 2837 and out of
 scope; HVS5 is the BCM2711 (reTerminal CM4); HVS6 is the BCM2712 (Raspberry Pi 5).
@@ -600,7 +600,7 @@ against it, not hardware. First used: `README.md`;
 **VOP2**: The Rockchip RK3588 display controller, in the topology notes: four
 video ports, four Cluster and four Esmart windows. Read from source
 (2026-11-28) in [rk3588-mainline-source.md](rk3588-mainline-source.md). First
-used: `SoW.md`; `docs/observed/rk3588-source.md`.
+used: `SoW.md`; `docs/platform-capabilities.md` (RK3588 section).
 
 **VSYNC**: The same refresh boundary as a signal; M2 wants the Zephyr driver to
 report it. First used: `SoW.md`; the gap is in `docs/open-issues.md`.

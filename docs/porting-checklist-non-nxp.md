@@ -42,7 +42,7 @@ document that holds it.
 | How | ssh only; stop the compositor and its seat daemon only for the run, restore them, and check `systemctl is-active` prints `active` twice; binaries to `/tmp` on the board and removed afterwards; record host UTC times because the board clock is not NTP-synchronised |
 | STM32MP257 answer | Done this way on every session. Weston (`weston-graphical-session`, `seatd-weston`) was stopped for the run and started again; `is-active` printed `active` twice, again 11 s later in the second scenario run. No reboot, flashing, boot-media, U-Boot, DRM, udev or seat change, no module load. The board clock was about 10 h behind the host |
 | Tag | observed 2026-11-28 (scenario run); observed 2026-11-27 (sessions A, B) |
-| Source | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`observed/stm32mp257.md`](observed/stm32mp257.md) ("How it was run"), [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) ("Tags, clock and conditions") |
+| Source | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) ("Tags, clock and conditions") |
 
 ## Step 1: build and run on the board
 
@@ -52,7 +52,7 @@ document that holds it.
 | How | Cross-build static musl binaries on the host: `scripts/cross-aarch64.sh` (see [`../scripts/cross-aarch64.sh`](../scripts/cross-aarch64.sh)), or `cargo build --release --target aarch64-unknown-linux-musl -p composition-drm --example ... --config 'target.aarch64-unknown-linux-musl.linker="rust-lld"'` with Rust's own linker and no C toolchain |
 | STM32MP257 answer | The `rust-lld` command line built `probe` and `twoplane`, which ran unchanged. The scenario run built the harness with `scripts/cross-aarch64.sh -p composition-drm-harness --bin drm-harness` and ran it unchanged |
 | Tag | observed 2026-11-27 (examples); observed 2026-11-28 (harness) |
-| Source | [`observed/stm32mp257.md`](observed/stm32mp257.md) ("How it was run"), [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) |
+| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) |
 
 ## Step 2: driver, kernel and mode
 
@@ -62,17 +62,17 @@ document that holds it.
 | How | The `probe` example (`crates/composition-drm/examples/probe.rs`) and `modetest -M <driver> -p`, both read-only, so they run with the compositor up |
 | STM32MP257 answer | `/dev/dri/card0`, driver `stm` (`STMicroelectronics SoC DRM`), kernel 6.6.129, ST OpenSTLinux Weston image; connector `HDMI-A-1`, 1920x1080@60.000 Hz at 148.5 MHz |
 | Tag | observed 2026-11-27 |
-| Source | [`observed/stm32mp257.md`](observed/stm32mp257.md) ("Kernel, driver, mode") |
+| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("Kernel, driver, mode") |
 
 ## Step 3: display topology (connectors, encoders, bridges, outputs)
 
 | Item | Content |
 | --- | --- |
 | Find out | Which connectors, encoders, CRTCs and bridges exist, which route is live, and which other routes exist but are off |
-| How | The topology dump of [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md): `/sys/class/drm`, the debugfs `state` and `bridge_chains`, and `/proc/device-tree`; read-only, Weston left running (read 2026-11-28) |
+| How | The topology dump of [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc): `/sys/class/drm`, the debugfs `state` and `bridge_chains`, and `/proc/device-tree`; read-only, Weston left running (read 2026-11-28) |
 | STM32MP257 answer | One connector `HDMI-A-1`, one encoder, one CRTC. The encoder's bridge chain is the DSI host and an ADV7535 on I2C. The LVDS node, its panel and backlight are `disabled` in the device tree, and no LVDS, DSI or DPI connector exists. The LTDC node's port has two endpoints (DSI input and LVDS input) |
 | Tag | observed 2026-11-28 (the encoder's `possible_crtcs` is inferred from the single CRTC and `encoder_mask=1`) |
-| Source | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) (Q8), [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md) |
+| Source | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) (Q8), [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) |
 
 ## Step 4: can a second output run at once (WP5-07)
 
@@ -102,7 +102,7 @@ document that holds it.
 | How | `probe` and `modetest -p` as in step 2; the example `props` and `kms_sweep` are further read-only dumps |
 | STM32MP257 answer | Three planes: 34 Primary, 42 and 49 Overlay, no cursor plane, all with `possible_crtcs` 0x1. Modifiers: `LINEAR` only. Formats: 21 on plane 34, 25 on plane 42 (adds NV12, NV21, YU12, YV12), 17 on plane 49 (RGB only). `COLOR_ENCODING` and `COLOR_RANGE` on planes 34 and 42 only. zpos mutable 0..=2 with defaults 0, 1, 2. `alpha` 0..65535 on all three. **No `pixel blend mode` property**, so composition-drm reports premultiplied only. Rotation: plane 34 rotate-0/90/180/270 and both reflections; planes 42 and 49 rotate-0 and both reflections. No writeback connector. No scaling property |
 | Tag | observed 2026-11-27 |
-| Source | [`observed/stm32mp257.md`](observed/stm32mp257.md) ("Topology"), [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md) |
+| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("Topology"), [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) |
 
 ## Step 7: scaling
 
@@ -132,7 +132,7 @@ document that holds it.
 | How | Compare the `PLAN` lines of `twoplane --swap-z` with the kernel's `normalized-zpos` in the debugfs `state`; run crossed zpos values with a probe such as `zpos_probe` |
 | STM32MP257 answer | Crossed zpos passes `TEST_ONLY` and commits, and the hardware follows it. The `--swap-z` run moved the layers between planes rather than writing crossed zpos, so it did not exercise the property |
 | Tag | observed 2026-11-27 (Q5 and the run); inferred (the swap method, from plan lines and `normalized-zpos`) |
-| Source | [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) (Q5), [`observed/stm32mp257.md`](observed/stm32mp257.md) (`--swap-z`) |
+| Source | [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) (Q5), [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (`--swap-z`) |
 
 ## Step 10: transforms
 
@@ -182,7 +182,7 @@ document that holds it.
 | How | `scripts/camera-check.py` on a saved frame: `--panel full --rotation 0` for a KVM frame, as in [`../scripts/camera-check-README.md`](../scripts/camera-check-README.md); `scripts/ltdc-picture-expect.py` ([`../scripts/ltdc-picture-expect-README.md`](../scripts/ltdc-picture-expect-README.md)) for the LTDC expectations; the session runbook [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md). Run the rehearsal first, read-only, and record a dated verdict. The fallback that needs no picture is the CRC readout |
 | STM32MP257 answer | **Capture fails.** Four rehearsals on 2026-11-28 (host UTC 01:03, 09:30, 09:55, 10:00) all gave the same verdict. No frame was ever judged by `camera-check.py`; only its self-test ran (31 checks, PASS). The picture items Q1, Q6, NV12 and plane-34 scaling are therefore "not run, no picture". The CRC readout was read from source and is not yet run on the board |
 | Tag | observed 2026-11-28 (rehearsals); read from source (CRC readout, [`stm32mp257-ltdc-crc-source.md`](stm32mp257-ltdc-crc-source.md)) |
-| Source | [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md), [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md) |
+| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc), [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md) |
 
 ## Step 15: scenarios A1-A6 with `--trace` (X-02, X-03)
 
@@ -207,7 +207,7 @@ document that holds it.
    relay at the start of each session; no screenshot tool was registered. An unauthenticated read of the KVM's front
    page answered HTTP 200 and its MJPEG stream endpoint HTTP 401, so the unit is up and a frame needs a credential
    that the worker did not have (observed 2026-11-28, third and fourth rehearsals). Do the read-only rehearsal first
-   and have a picture-free fallback (CRC) ready. See [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md).
+   and have a picture-free fallback (CRC) ready. See [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc).
 3. **A6 display recovery FAILed in both loss modes.** With `--loss master` and with `--loss disable`: the loss was made
    and reported (`reported=true`), a new run relatched 177 of 177 commits with the CRTC active at the end, but buffers
    5 and 6 stayed `Scanning` after the loss, so the check that the engine holds no buffer failed. With `--loss master`

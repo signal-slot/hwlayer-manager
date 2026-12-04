@@ -12,7 +12,7 @@ backend would do with each kernel answer.
   named. The line says what the code does, not what any kernel or board does.
 - **inferred**: a conclusion drawn from those lines, or a statement about kernel behaviour that
   this note did not read. A line without a tag is inferred.
-- No line here carries a hardware-run tag: this note copies nothing from `docs/observed/`.
+- No line here carries a hardware-run tag: this note copies nothing from `docs/platform-capabilities.md`.
 
 ## 1. The types involved
 

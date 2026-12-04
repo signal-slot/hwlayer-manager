@@ -29,7 +29,7 @@ Run details:
 
 ## Boards with no A6 record
 
-- not run: i.MX95 (the board `board-scenarios.md` was designed for). The scenario is designed there; no A6 result is recorded in the docs searched (`docs/*board-scenarios*.md`, `docs/observed/**`, `docs/platform-capabilities.md`, `docs/open-issues.md`).
+- not run: i.MX95 (the board `board-scenarios.md` was designed for). The scenario is designed there; no A6 result is recorded in the docs searched (`docs/*board-scenarios*.md`, `docs/platform-capabilities.md`, `docs/platform-capabilities.md`, `docs/open-issues.md`).
 - not run: AM62P. No A6 result is recorded in the same files.
 - not run: the STM32MP257 first run (`stm32mp257-board-scenarios.md`, A1-A5) had no A6 row; the second run above is the record.
 

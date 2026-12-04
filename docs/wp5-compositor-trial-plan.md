@@ -31,15 +31,15 @@ What the repository knows about that Weston (all from `docs/weston-imx-lease.md`
 
 Before the trial the owner or the run's agent must read the version the image reports (step 1.2 below). If it differs from 12.0.5, the plan holds, but the version is recorded and every statement about `state-propose.c` is re-read for that version.
 
-**Second compositor: none planned.** The CM4 image has no Weston (observed 2026-11-28, `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md`). Its only compositor is the Slint launcher, which does not expose a Weston-style plane planner. A Weston on the CM4 would need an image change, which §7 forbids.
+**Second compositor: none planned.** The CM4 image has no Weston (observed 2026-11-28, `docs/platform-capabilities.md` (BCM2711 section)). Its only compositor is the Slint launcher, which does not expose a Weston-style plane planner. A Weston on the CM4 would need an image change, which §7 forbids.
 
 ## 3. Which boards
 
 | Board | Role | State copied from docs | Tag |
 |---|---|---|---|
 | Verdin iMX95 | **Primary.** Weston is the image's compositor and owns the display by default | Image: Toradex Reference Multimedia Image 7.8.0, kernel 6.6.157-7.8.0; Weston holds DRM master; rules: write only under `/tmp`, restore Weston afterwards (`docs/imx95-board.md`, `docs/weston-imx-lease.md`). Board description given to the doc's author, no dated board observation in `docs/imx95-board.md` | inferred (`docs/imx95-board.md`); version read 2026-11-28 (`docs/weston-imx-lease.md`) |
-| iMX95 plane data | The topology the engine sees on this board is in the i.MX95 observed records | see `docs/m1-imx95-report.md` and `docs/observed/` for the dated rows. Not restated here | not re-checked |
-| reTerminal CM4 (BCM2711, vc4) | **Secondary, reduced.** No Weston. Used only for the DRM-state-dump half of the trial, with the harness as the "compositor stand-in" | Kernel `6.12.47+rpt-rpi-v8`; `card0` is vc4; `DSI-1` 720x1280 and `HDMI-A-1` (NanoKVM sink, 1920x1080) connected; no Weston, labwc, sway or other compositor installed; the Slint launcher is the only compositor; it cannot run beside drm-lease-manager because DRM master is exclusive; two lease clients on the two connectors worked. The DSI panel cannot be captured | observed 2026-11-28 (`docs/observed/bcm2711-cm4-coexistence-2026-11-28.md`) |
+| iMX95 plane data | The topology the engine sees on this board is in the i.MX95 observed records | see `docs/m1-imx95-report.md` and `docs/platform-capabilities.md` for the dated rows. Not restated here | not re-checked |
+| reTerminal CM4 (BCM2711, vc4) | **Secondary, reduced.** No Weston. Used only for the DRM-state-dump half of the trial, with the harness as the "compositor stand-in" | Kernel `6.12.47+rpt-rpi-v8`; `card0` is vc4; `DSI-1` 720x1280 and `HDMI-A-1` (NanoKVM sink, 1920x1080) connected; no Weston, labwc, sway or other compositor installed; the Slint launcher is the only compositor; it cannot run beside drm-lease-manager because DRM master is exclusive; two lease clients on the two connectors worked. The DSI panel cannot be captured | observed 2026-11-28 (`docs/platform-capabilities.md` (BCM2711 section)) |
 
 The CM4 cannot run a real compositor-versus-advise comparison today. The coexistence record states the harness on DSI-1 "stands in for a compositor. It is not a compositor." So the CM4 part of this plan is a **dry run of the evidence method** (state dump versus advise on a scene the harness itself commits). It says nothing about Weston. The record must say so.
 
@@ -89,13 +89,13 @@ Pre-conditions (proposal): the M1 runs of `docs/m1-imx95-test-plan.md` are close
 5. **Run `advise`** on the host (it is pure planning) with the recorded capability data and the scene metadata. Run the TEST_ONLY check **on the board** only through the documented lease route: the harness as lease client of `drm-lease-manager`, as in `docs/wp5-demo.md` §5. That needs the display, so Weston must give it up first (next step).
 6. **Hand over the display.** Stop Weston the way `docs/imx95-board.md` allows, run the harness through the lease, then restore Weston and confirm it is active. The TEST_ONLY checks do not light the display, but the lease still needs master, so Weston is stopped for the shortest time possible.
 7. **Restore and confirm.** Weston active again, no stray processes, `/tmp` copies removed, nothing else changed. Record the post-state as observed with the date.
-8. **Write the record** `docs/observed/imx95-compositor-trial-<date>.md` with the table of §4 per scene, the log, and a KVM or camera capture only if the display really showed the scene (otherwise say so).
+8. **Write the record** `docs/platform-capabilities.md (i.MX95 section)<date>.md` with the table of §4 per scene, the log, and a KVM or camera capture only if the display really showed the scene (otherwise say so).
 
 Whether the compositor's own scene can be reproduced through the lease with the harness is **not established**: the harness draws its own buffers, so the kernel-verdict column checks the *advice on the compositor's buffer metadata*, with harness buffers of the same size and format. State this in the record.
 
 ### 5.C reTerminal CM4 (secondary dry run)
 
-Pre-conditions (proposal): the board is idle, the lease is held only for the run, nothing is left from `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md` on the board.
+Pre-conditions (proposal): the board is idle, the lease is held only for the run, nothing is left from `docs/platform-capabilities.md` (BCM2711 section) on the board.
 
 1. **Look, read-only.** Kernel, `card0`, connectors, DRM master holder, `hvs_underrun` counter. Compare with the 2026-11-28 record and note differences with a new date.
 2. **Scene.** Use the harness `two-planes` scene on one lease, as the 2026-11-28 record did. The harness is the committer here, not a compositor.
@@ -103,7 +103,7 @@ Pre-conditions (proposal): the board is idle, the lease is held only for the run
 4. **Run `advise`** on the same scene and compare with the dump. Expected result: they agree, because the harness uses this repository's planner. That would show only that the dump reading method works, **not** anything about a real compositor (inferred).
 5. **Optionally** run the Slint launcher on one connector, as the 2026-11-28 record did, and dump its plane use. Only the connector it is pinned to is read. This is the one real compositor on the image, but it is not Weston, and the record must say it tells nothing about Weston.
 6. **Restore** as the 2026-11-28 record's "State after" lists: processes stopped, planes back on the fbcon framebuffer, services as found, `/tmp` directory removed.
-7. **Write the record** `docs/observed/bcm2711-cm4-compositor-trial-<date>.md`.
+7. **Write the record** `docs/platform-capabilities.md (BCM2711 section)<date>.md`.
 
 ### 5.D How the compositor's assignment is read
 
@@ -117,7 +117,7 @@ If none works without breaking §7, the iMX95 trial is recorded as **blocked by 
 
 ## 6. Evidence to capture
 
-Per run and per board, kept as one dated record under `docs/observed/` (naming above), with the log beside it as in `docs/observed/bcm2711-cm4-coexistence-2026-11-28/`:
+Per run and per board, kept as one dated record under `docs/platform-capabilities.md` (naming above), with the log beside it as in `docs/platform-capabilities.md` (BCM2711 section):
 
 - Commit of this repository; compositor name and version; kernel version; image version (each from the board, with the date).
 - The capability data used, and whether it equals the repository's data for that board.

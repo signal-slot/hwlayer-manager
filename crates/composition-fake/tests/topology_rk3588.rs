@@ -1,5 +1,5 @@
 //! Planner and fake-engine checks on a model of the RK3588 (Rockchip VOP2)
-//! topology recorded on a NanoPC-T6 in `docs/observed/rk3588-topology.md`
+//! topology recorded on a NanoPC-T6 in `docs/platform-capabilities.md` (RK3588 section)
 //! (kernel 6.18.55 `rockchip`, `/dev/dri/card0`, `video_port0`, 1920x1080 at
 //! 60 Hz, observed 2026-11-28).
 //!

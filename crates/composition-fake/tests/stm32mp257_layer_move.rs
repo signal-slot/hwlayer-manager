@@ -3,7 +3,7 @@
 //! and §10, portability).
 //!
 //! INFERRED HOST EVIDENCE, NOT A HARDWARE RESULT. The topology is typed in
-//! from `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! from `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC; NV12 on plane 42 only; no scaling and no
 //! transform claimed). Nothing here ran on the board and how the real LTDC
 //! driver handles a window leaving the screen is not claimed. These tests

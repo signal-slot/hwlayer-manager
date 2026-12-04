@@ -70,7 +70,7 @@ Inferred:
 
 - Plane count: 12 vendor table windows against 8 mainline. Whether the vendor
   tree registers all 12 as planes depends on the DT `support-multi-area` flag;
-  `docs/observed/rk3588-source.md` says sub windows get no plane without it.
+  `docs/platform-capabilities.md` (RK3588 section) says sub windows get no plane without it.
   This read did not re-verify that gate. The vendor default would be 8 planes,
   12 with the flag.
 - VP assignment: both tables give every window reach to every VP. The vendor
@@ -195,7 +195,7 @@ Inferred:
 ## 7. What explains "no plane scales" on the NanoPC-T6
 
 Observed (2026-11-27, kernel 6.18.55-current-rockchip64): the probe prints
-"scaling not claimed" for all 8 planes (`docs/observed/rk3588-topology.md`),
+"scaling not claimed" for all 8 planes (`docs/platform-capabilities.md` (RK3588 section)),
 and the plan #457 handoff records that no plane scales.
 
 Inferred (2026-11-28):
@@ -203,7 +203,7 @@ Inferred (2026-11-28):
 - The probe does not measure scaling. DRM has no scale property; scaling is a
   `SRC_*` versus `CRTC_*` rectangle difference. "Scaling not claimed" is most
   likely the probe printing what it does not test, not a hardware limit.
-  `docs/observed/rk3588-topology.md` says the same ("not reported by probe").
+  `docs/platform-capabilities.md` (RK3588 section) says the same ("not reported by probe").
 - Source gives no refusal. Mainline `vop2_plane_atomic_check` accepts 1/8..8
   on every window, as the vendor tree does, so a 2x scale would pass
   `TEST_ONLY` on a kernel based on either.

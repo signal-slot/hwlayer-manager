@@ -8,7 +8,7 @@
 #   C1 fmt, clippy -D warnings, test --workspace, two thumbv7em builds, board_scenes RESULT PASS
 #   C2 docs/m3-am62p-report.md: >=8 '^SCENE [1-8]' lines, 'RESULT ', relative links exist
 #   C3 report has a Torizon restore section that mentions ssh
-#   C4 docs/observed/am62p.md exists; matrix contains 'observed (2026-'
+#   C4 docs/platform-capabilities.md (TI AM62P section) exists; matrix contains 'observed (2026-'
 #   C5 traceability no longer says "no AM62P observation"; both docs name m3-am62p-report
 #   C6 check-no-board-secrets.sh, check-no-farm-ids.sh, check-doc-links.sh succeed
 # C6 runs the scripts from DIR/scripts when present (else this script's directory),

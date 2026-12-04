@@ -1,6 +1,6 @@
 # STM32MP257F-DK (LTDC): z-order and alpha through the KVM, and scaling bounds
 
-Companion to [`observed/stm32mp257.md`](observed/stm32mp257.md) (the earlier
+Companion to [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (the earlier
 two-plane run, whose z-order and alpha were never seen on screen). Dates are
 UTC from the host clock; the board's clock is not NTP-synchronised.
 
@@ -10,13 +10,13 @@ UTC from the host clock; the board's clock is not NTP-synchronised.
 
 - The NanoKVM's MCP server (`kvm_kvm-stm32mp257f-dk`) did not connect when
   this item started. The relay answered `HTTP 404` on the MCP endpoint (the
-  same failure `observed/stm32mp257.md` records for the earlier run). No
+  same failure `docs/platform-capabilities.md` (STM32MP257 section) records for the earlier run). No
   screenshot tool was available, so no picture of the board's HDMI output was
   taken.
 - No `twoplane` run was made in this session and no screenshot, `camera-check`
   verdict or `VERDICT` line exists for the normal phase, the swapped phase or
   the `--plane-alpha 32768` run. Running the harness without a picture would
-  only repeat the plan/RESULT lines already in `observed/stm32mp257.md`, so
+  only repeat the plan/RESULT lines already in `docs/platform-capabilities.md` (STM32MP257 section), so
   the board was left alone.
 - Board state: only read over ssh (`systemctl is-active
   weston-graphical-session seatd-weston` printed `active` twice at the start).
@@ -29,7 +29,7 @@ UTC from the host clock; the board's clock is not NTP-synchronised.
 | z-order, swapped phase | not seen on screen | KVM failed 2026-11-27 (HTTP 404) |
 | plane alpha 32768 | not seen on screen | KVM failed 2026-11-27 (HTTP 404) |
 
-The z-order and alpha behaviour recorded in `observed/stm32mp257.md` remains
+The z-order and alpha behaviour recorded in `docs/platform-capabilities.md` (STM32MP257 section) remains
 what the kernel accepted (plans, `RESULT`, `VERDICT` lines), not what was
 displayed. Re-run the procedure when the KVM relay works: stop
 `weston-graphical-session`, run `twoplane --swap-z` for 600 frames and take
@@ -75,7 +75,7 @@ at 1.0, source 960x540 to 960x540 (plane 49); downscale sources 1920x1080,
   on either axis or both.
 * Inferred: planes 34 and 42 scale (upscale only) and plane 49 has no
   scaler. The TEST_ONLY result alone shows the rejection, not its cause.
-  `observed/stm32mp257.md` saw 2x up accepted and 2x down rejected without
+  `docs/platform-capabilities.md` (STM32MP257 section) saw 2x up accepted and 2x down rejected without
   isolating planes; this run isolates them.
 * The rejection errno is EINVAL for every rejected test, so the downscale
   and plane-49 rejections were not distinguished from other EINVAL causes by

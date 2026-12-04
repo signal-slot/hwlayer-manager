@@ -1,6 +1,6 @@
 # STM32MP257: which blocks produce NV12 for LTDC plane 42, read from source
 
-Date of reading: 2026-11-28. **Nothing here is a board measurement.** No board was touched. Every row is tagged **read from source** (stated by the code or a public page) or **inferred** (a conclusion drawn from it). Plane 42 is the overlay with YUV 4:2:0 in [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md). What LTDC does with a YUV buffer (formats, `COLOR_ENCODING`, `COLOR_RANGE`, coefficients) is in [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) and is not repeated here. This note covers the other side: who writes the buffer.
+Date of reading: 2026-11-28. **Nothing here is a board measurement.** No board was touched. Every row is tagged **read from source** (stated by the code or a public page) or **inferred** (a conclusion drawn from it). Plane 42 is the overlay with YUV 4:2:0 in [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc). What LTDC does with a YUV buffer (formats, `COLOR_ENCODING`, `COLOR_RANGE`, coefficients) is in [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) and is not repeated here. This note covers the other side: who writes the buffer.
 
 ## What was read, and how good it is
 
@@ -77,7 +77,7 @@ The LTDC side (`ycbcr_input`, NV12 handling in `ltdc_set_ycbcr_config`, 16-bit-a
 
 | Question | Answer | Tag | Basis |
 | --- | --- | --- | --- |
-| Is the format accepted by plane 42? | Yes for NV12 (also NV21, YU12, YV12 for the three-plane DCMIPP formats). NV16 and NV61 are **not** in plane 42's recorded format list, so a VDEC NV16 stream or a DCMIPP NV16/NV61 capture cannot be scanned out directly. | inferred | [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md) (plane 42 formats, read 2026-11-28) against the tables above |
+| Is the format accepted by plane 42? | Yes for NV12 (also NV21, YU12, YV12 for the three-plane DCMIPP formats). NV16 and NV61 are **not** in plane 42's recorded format list, so a VDEC NV16 stream or a DCMIPP NV16/NV61 capture cannot be scanned out directly. | inferred | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (plane 42 formats, read 2026-11-28) against the tables above |
 | Is the memory importable by DRM? | Both producers use contiguous (`vb2_dma_contig`) memory and can export a dma-buf (`expbuf`, `VB2_DMABUF`). A CMA-backed dma-buf is what a GEM CMA driver such as LTDC expects. Whether the producer's dma-buf can be imported by the LTDC driver depends on its `prime` import path and the shared DMA mask, **not read** here. | inferred | `vb2_dma_contig_memops` rows above |
 | Layout match | The one-buffer layout (luma, then chroma at `pitch x height`, no padding) is what a `drm_framebuffer` with `offsets[1] = pitch * height` describes. A userspace importer has to pass the exported dma-buf twice (or once) with `offsets[1]` equal to the luma size, using the V4L2 pitch as the DRM pitch. | inferred | `frame_planes`, `hantro_try_fmt` rows |
 | Pitch limit | DCMIPP main-pipe pitch is a multiple of 16 bytes. Whether LTDC accepts every such pitch was not read; see [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) for what LTDC does with the format and the open plane-check note if present. | inferred | alignment rows above |
