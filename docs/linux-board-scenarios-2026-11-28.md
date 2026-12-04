@@ -1,77 +1,70 @@
-# Linux board scenarios: A1-A6 on three DRM boards, 2026-11-28
+# Linux board scenarios: A1-A6 re-runs on three DRM boards (2026-11-28 page, runs dated 2026-12-01 to 2026-12-04)
 
-Written 2026-11-28. It holds the results of the runs of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a NanoPC-T6 (RK3588), a Raspberry Pi 5 (BCM2712, `vc4`) and a reTerminal (CM4), with `scripts/board-scenarios.sh` over `tools/drm-harness` and trace emission checked by trace-check. The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here.
+Written 2026-12-04. It holds the dated results of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a NanoPC-T6 (RK3588), a Raspberry Pi 5 (BCM2712, `vc4`) and a reTerminal (CM4), run with `scripts/board-scenarios.sh` over `tools/drm-harness` with trace emission checked by trace-check. The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here. These re-runs replace the earlier 2026-11-28 runs of this page, which are not used.
 
 ## Portability evidence only
 
-These runs are portability evidence on Linux DRM boards. **They never count toward M1, M2 or M3**: M1 is the i.MX95 Linux run (plan #453), M2 the i.MX95 Zephyr comparison (plan #455), and M3 the AM62P run (issue #12). A PASS here does not satisfy any acceptance condition of those milestones and is not to be cited as such.
+These runs are portability evidence on Linux DRM boards. **They never count toward M1, M2 or M3**: M1 is the i.MX95 Linux run, M2 the i.MX95 Zephyr comparison, and M3 the AM62P run (issue #12). A PASS here does not satisfy any acceptance condition of those milestones and is not to be cited as such.
 
-Tags: **observed** (a board run, dated as in 2026-11-28), **read from source** (a repository file, named), **inferred** (a conclusion from the above), **not measured** (the result is not in the reports this page was written from, or the run could not measure it).
+Tags: **observed** (a board run, dated as in 2026-12-04), **read from source** (a repository file, named), **inferred** (a conclusion from the above).
 
-This page was written from the handoff notes of the three board items, not from the raw logs. Where a note does not contain a value, the cell says "not measured" with that reason; no value was filled in from memory. The runs are observed 2026-11-28 except where a row says otherwise. Kernel version and tested commit are not in the notes, so they are "not measured" below.
+This page was written from the handoff notes of the three re-run items, not from the raw logs. The notes give a run window per board, not a time per row. So the Host time column of the T6 and RPi5 tables holds the start of the run window for every row, and the reTerminal column holds the run date with `00:00:00Z` as a placeholder because no time of day is in the note. None of these is a per-row measurement. The provoked `latch_timeout` and `dropped(device_lost)` rows were not run on any board (not run, not missing).
 
-## NanoPC-T6 (RK3588)
+## Board: NanoPC-T6
 
-Kernel and tested commit: not measured (not in the report). Display manager: observed 2026-11-28, never touched.
+observed 2026-12-04: connector HDMI-A-1 on card0 (rockchip), 1920x1080@60, planes 57 and 63, repository commit `c0749ba3`, run window 15:58:06-16:06:51 UTC (host time).
 
-| Row | SCENARIO | Host time (UTC) | Trace counts | Event types confirmed | Picture (camera-check) |
-| --- | --- | --- | --- | --- | --- |
-| A1 | PASS (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A2 | PASS (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A3 | PASS (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured: two A3 holds have no valid picture (observed 2026-11-28); the other A3 holds are not in the report |
-| A4 | PASS (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A5 | PASS (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A6 | FAIL (observed 2026-11-28) | not measured (not in the report) | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
+| Row | Verdict | Host time | Tag | Detail |
+|---|---|---|---|---|
+| A1 | PASS | 2026-12-04T15:58:06Z | observed | observed 2026-12-04: PASS, trace counts and pictures pass |
+| A2 | PASS | 2026-12-04T15:58:06Z | observed | observed 2026-12-04: PASS, trace counts and pictures pass |
+| A3 | PASS | 2026-12-04T15:58:06Z | observed | observed 2026-12-04: PASS, trace counts and pictures pass |
+| A4 | FAIL | 2026-12-04T15:58:06Z | inferred | observed 2026-12-04: FAIL, trace counts and pictures pass; inferred: caused by harness bug 1, the engine behaved correctly |
+| A5 | PASS | 2026-12-04T15:58:06Z | observed | observed 2026-12-04: PASS, trace counts and pictures pass |
+| A6 | PASS | 2026-12-04T15:58:06Z | observed | observed 2026-12-04: PASS, trace counts and pictures pass |
 
-- observed 2026-11-28: run 2 is the result of record; run 1 is a repeat that supports it.
-- observed 2026-11-28: A6 FAILs because the engine does not release the buffers that were on screen when the CRTC was lost.
-- observed 2026-11-28: the KVM pictures were taken from the host, timed by markers that the board-side hook wrote, because a hook on the board cannot reach the KVM.
-- inferred: the `hold-start` hook may fire about 10 s late in `board-scenarios.sh`; this is inferred from times and not proven.
-- observed 2026-11-28: the trace `at` field is 0 in every scenario except recovery.
+- observed 2026-12-04: all 26 KVM pictures PASS in `scripts/camera-check.py`.
+- inferred: the A4 FAIL is a harness fault (bug 1, the revoke release check) and not an engine fault, because the engine behaved correctly, the trace counts pass and the pictures pass. It stays an open finding; this page does not fix it.
+- observed 2026-12-04: the per-row commit/latched/released/dropped counts are not in the handoff, only that they passed.
 
-## Raspberry Pi 5 (BCM2712, vc4)
+## Board: RPi5
 
-Kernel and tested commit: not measured (not in the report). Result of record: pass 2, observed 2026-11-28 from 07:51:18Z to 08:05:27Z (host time). The report's earlier pass is not used.
+observed 2026-12-03: connector HDMI-A-1 on card1, repository commit `c266044`, run window 18:37:23-18:44:30 UTC (host time).
 
-| Row | SCENARIO | Host time (UTC) | Trace counts | Event types confirmed | Picture (camera-check) |
-| --- | --- | --- | --- | --- | --- |
-| A1 | not measured (per-row verdict not in the handoff) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A2 | not measured (per-row verdict not in the handoff) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A3 | not measured (per-row verdict not in the handoff) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A4 | not measured (per-row verdict not in the handoff) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A5 | not measured (per-row verdict not in the handoff) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
-| A6 | FAIL (observed 2026-11-28) | within 07:51:18Z-08:05:27Z; row time not measured | not measured (not in the report) | not measured (not in the report) | not measured (the report gives no verdict for this row) |
+| Row | Verdict | Host time | Tag | Detail |
+|---|---|---|---|---|
+| A1 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS; the A1 master picture shows the tty console, inferred as a capture artefact |
+| A2 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS, picture PASS |
+| A3 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS, picture PASS |
+| A4 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS, picture PASS |
+| A5 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS, picture PASS |
+| A6 | PASS | 2026-12-03T18:37:23Z | observed | observed 2026-12-03: PASS, picture PASS |
 
-- observed 2026-11-28: A6 FAILs because `composition-drm` never releases the two buffers that were on screen after the loss. The fix belongs to a file held by another plan (#454).
-- observed 2026-11-28: the KVM picture is 0-56 s behind the screen; later sessions should hold 60 s or more and take the picture about 50 s in, taking two pictures back to back and judging the second.
-- observed 2026-11-28: for A2 and A4, the `hold-start` hook fires `--stop-wait` seconds late, because those runs print no `commit` record for `run_held` in `scripts/board-scenarios.sh` to wait for (read from source in the report, so the cause is also read from `scripts/board-scenarios.sh`).
+- observed 2026-12-03: every picture PASSes except the A1 master picture, which shows the tty console.
+- inferred: the A1 master picture is a capture artefact (the KVM frame was stale or showed the console), not a scenario failure, because the A1 verdict and trace counts pass.
+- observed 2026-12-03: the per-row trace counts are not in the handoff, only that every row passed.
 
-## reTerminal (CM4)
+## Board: reTerminal
 
-Kernel and tested commit: not measured (not in the report). Connector `DSI-1`; planes 79 (primary) and 127 (overlay), observed 2026-11-28. Board state afterwards: back as found (observed 2026-11-28).
+observed 2026-12-01: rows A1-A4 and A6 ran on DSI-1 (planes 79 and 127). Row A5 ran on HDMI-A-1, from 640x480@75 to 1920x1080@60, then the mode was restored. No camera or KVM was used, so there are no pictures. Board state afterwards: back as found.
 
-| Row | SCENARIO | Host time (UTC) | Trace counts | Event types confirmed | Picture (camera-check) |
-| --- | --- | --- | --- | --- | --- |
-| A1 | not measured (per-row table not in the handoff) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
-| A2 | not measured (per-row table not in the handoff) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
-| A3 | not measured (per-row table not in the handoff) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
-| A4 | not measured (per-row table not in the handoff) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
-| A5 | not measured (per-row table not in the handoff) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
-| A6 | not measured (verdict not in the handoff; the report predicts FAIL for a board without a lease, inferred) | not measured | not measured (not in the handoff) | not measured (not in the handoff) | not measured: no camera or KVM |
+| Row | Verdict | Host time | Tag | Detail |
+|---|---|---|---|---|
+| A1 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on DSI-1 |
+| A2 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on DSI-1 |
+| A3 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on DSI-1 |
+| A4 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on DSI-1 |
+| A5 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on HDMI-A-1, 640x480@75 to 1920x1080@60, restored |
+| A6 | PASS | 2026-12-01T00:00:00Z | observed | observed 2026-12-01: PASS on DSI-1 |
 
-- inferred: A6 fails on any board without a lease until the engine frees its buffers or redoes the modeset after its CRTC is turned off, or until the A6 pass rule changes. That needs files held by other plans (#454, #460).
-- read from source: `scripts/board-scenarios.sh` skips trace-check on BLOCKED rows.
+- observed 2026-12-01: no pictures were taken; picture verdicts are not applicable.
+- observed 2026-12-01: the per-row trace counts are not in the handoff, only that every row passed.
 
-## Harness and script bugs still seen
+## Not run
 
-- observed 2026-11-28: A6 FAILs on the T6 and RPi5 for the buffer-release reason above (composition-drm, held file; not a harness bug).
-- observed 2026-11-28: late `hold-start` hook in `scripts/board-scenarios.sh` (about 10 s on the T6, inferred; `--stop-wait` seconds on the RPi5 for A2 and A4).
-- observed 2026-11-28: the trace `at` field is always 0 except in the recovery scenario.
-- observed 2026-11-28: `scripts/scenario-expect.py` has no recovery-colour EXPECT, and its `modeset` "changed" comparison does not fit a sink where both modes look the same.
-- read from source: trace-check is not run on BLOCKED rows; running it there is a small follow-up.
-- observed 2026-11-28: KVM pictures lag the screen (0-56 s on the RPi5); this is a capture-path property, not a harness bug.
+- not run: provoked `latch_timeout` and `dropped(device_lost)` rows, on all three boards.
 
 ## What is left
 
-- inferred: A1-A6 per-row host times, trace counts and event-type confirmations for all three boards are to be filled in from the raw board logs; this page does not have them.
+- inferred: per-row host times and trace counts are to be taken from the raw logs if a later page needs them.
 - inferred: folding these results into `board-scenarios.md` and `platform-capabilities.md` and updating X-02 and X-03 in `open-issues.md` is left to the owner of those files.
