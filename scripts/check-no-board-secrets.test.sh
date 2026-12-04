@@ -172,6 +172,11 @@ run fixture-redact-test 0 scripts/redact-board-log.test.sh "board at $ip $mac $t
 run fixture-redact-other-name 1 scripts/redact-board-log2.test.sh "board at $ip"
 run fixture-hostname-readme 0 scripts/scrub-kms-dump-README.md "verdin-imx95-12345""678"
 run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
+# FIXTURES: the farm-id test's placeholder tailnet login (spelled split) is
+# allowed in that file only, and only that login.
+run fixture-farmids-tsnet 0 scripts/check-no-farm-ids.test.sh 'frun x 0 a.txt "Login root@board.t""s.net and more"'
+run fixture-farmids-tsnet-elsewhere 1 a.txt 'Login root@board.t""s.net and more'
+run fixture-farmids-tsnet-other-login 1 scripts/check-no-farm-ids.test.sh 'frun x 0 a.txt "Login root@verdinhost and more"'
 # FIXTURES also carries documented display-mode format strings; the same
 # format string in any other file is still a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
@@ -426,6 +431,19 @@ names /dev/tty""S devices" && abbrev_env 8 && sh "$script" "$fx^" >"$root/out" 2
     fi
 else
     echo "skip commit-fixture-*: commit $fx (or its parent) not in this clone"
+fi
+# The "commit:561e91b" entry covers that one message and nothing else.
+fx2=561e91bc326bf47dc52e7b2d644e13aff3f11084
+if [ -n "$top" ] && git -C "$top" cat-file -e "$fx2^{commit}" 2>/dev/null &&
+    git -C "$top" cat-file -e "$fx2^^{commit}" 2>/dev/null; then
+    clone2=$root/c2
+    git clone -q --shared --no-checkout "$top" "$clone2" &&
+        git -C "$clone2" checkout -q "$fx2"
+    (cd "$clone2" && sh "$script" "$fx2^" >"$root/out" 2>&1)
+    if [ $? -eq 0 ]; then echo "ok   commit-fixture-561e91b"; else
+        echo "FAIL commit-fixture-561e91b"; cat "$root/out"; fail=1; fi
+else
+    echo "skip commit-fixture-561e91b: commit not in this clone"
 fi
 # Output sha length does not follow core.abbrev.
 for ab in 7 40; do
