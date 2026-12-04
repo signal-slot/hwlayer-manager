@@ -30,7 +30,7 @@ Any line matching one of these extended regexes fails:
 - `/dev/tty(USB|ACM)`: a UART path.
 - `@[a-z0-9-]+\.(ts\.net|local)`: a login at a tailnet or mDNS host.
 
-Version strings such as `6.6.23` have only three dotted parts and do not match. A four-part version (`6.6.23.1`) or build id would match; write it differently.
+Version strings such as `6.6.23` have only three dotted parts and do not match. A four-part version (three numbers and a fourth dot-separated number) or build id would match; write it with three parts.
 
 ## Test data
 

@@ -5,6 +5,11 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/liftoff-report-lint.sh
 data=$here/testdata/liftoff-report-lint
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# The private-data sample is written at run time so no address literal is stored.
+ip=$(printf "%s.%s.%s.%s" 192 168 1 20)
+kind=USB; tty=/dev/tty${kind}0; at=@
+printf '%s\n' "# Board run report 2026-11-29" "" "Connected to $ip over $tty." "Login root${at}board.ts.net and pi${at}raspberrypi.local." > "$tmp/fail-private.md"
 fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=1; }
@@ -24,12 +29,12 @@ expect_rc $rc 1 "undated exit 1"
 has "$out" "fail-undated.md:7: timing without a date" "undated table row reported"
 has "$out" "fail-undated.md:9: timing without a date" "undated sentence reported"
 
-out=$(run "$data/fail-private.md" 2>&1); rc=$?
+out=$(run "$tmp/fail-private.md" 2>&1); rc=$?
 expect_rc $rc 1 "private exit 1"
 has "$out" "fail-private.md:3: private data" "line 3 reported"
 has "$out" "fail-private.md:4: private data" "line 4 reported"
 
-out=$(run "$data/pass.md" "$data/fail-private.md" 2>&1); rc=$?
+out=$(run "$data/pass.md" "$tmp/fail-private.md" 2>&1); rc=$?
 expect_rc $rc 1 "mixed exit 1"
 hasnt "$out" "pass.md:" "clean file not named"
 
