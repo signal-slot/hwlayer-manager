@@ -277,12 +277,12 @@ apart (Q2).
 
 | Case | Host time (UTC) | src → dst | Commit | Matching reference | `fifo_underrun_warning` while held (≈1.4 s) |
 |---|---|---|---|---|---|
-| h4-v4 | host time not recorded (within 22:46:00Z–22:47:24Z); re-run attempted at host 2026-11-29T02:55:21Z, no result (see "Re-run with ltdc_crcprobe") | 240x135 → 960x540 | ok, 801 ms | none | +279 |
-| h4-v2 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 240x270 → 960x540 | ok, 747 ms | none | +98 |
-| h2-v4 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 480x135 → 960x540 | ok, 748 ms | none | +310 |
-| h1.5-v1.5 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 640x360 → 960x540 | ok, 747 ms | none | +105 |
-| h3-v3 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 320x180 → 960x540 | ok, 748 ms | none | +192 |
-| h1-v1 | host time not recorded (same range); not repeated on 2026-11-29, see "Re-run with ltdc_crcprobe" | 960x540 → 960x540 | ok, 746 ms | all five (identical pictures) | +0 |
+| h4-v4 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:09Z → 08:46:11Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 240x135 → 960x540 | ok, 801 ms; re-run: ok, 67 ms | none | +279; re-run +495 |
+| h4-v2 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:11Z → 08:46:14Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 240x270 → 960x540 | ok, 747 ms; re-run: ok, 67 ms | none | +98; re-run +214 |
+| h2-v4 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:14Z → 08:46:17Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 480x135 → 960x540 | ok, 748 ms; re-run: ok, 67 ms | none | +310; re-run +638 |
+| h1.5-v1.5 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:17Z → 08:46:20Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 640x360 → 960x540 | ok, 747 ms; re-run: ok, 67 ms | none | +105; re-run +218 |
+| h3-v3 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:20Z → 08:46:22Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 320x180 → 960x540 | ok, 748 ms; re-run: ok, 67 ms | none | +192; re-run +358 |
+| h1-v1 | 2026-11-27 range 22:46:00Z–22:47:24Z (no per-case time); re-run 2026-12-04T08:46:22Z → 08:46:25Z (observed 2026-12 run, see "Re-run 2 with the fixed ltdc_crcprobe") | 960x540 → 960x540 | ok, 746 ms; re-run: ok, 67 ms | all five (identical pictures) | +0; re-run +0 |
 
 - Observed 2026-11-27: each scaled picture gave a stable CRC (the same
   about 0.5 s later, and the same in the repeat run). It **matched none of
@@ -974,3 +974,69 @@ These are recommendations for the ltdc-profile item, not changes made here.
 | Formats | NV12 (and by the format list NV21, YU12, YV12) on plane 42 only, unscaled only; interleaved YUV on planes 34 and 42; no YUV on plane 49 | Q9, Q3 |
 | C8 | Leave out (needs a CLUT the engine does not model) | Q9 |
 | Scaling | Upscale on plane 42, none on plane 49 (plane 34 was not probed in these sessions); no downscale. Expect underrun warnings while scaling | Q3 |
+
+## Re-run 2 with the fixed ltdc_crcprobe (2026-12-04)
+
+Observed 2026-12 run (host UTC date 2026-12-04), over ssh only. The six
+scaled-commit cases of the Q3 table, one case per invocation of
+[`ltdc_crcprobe`](../crates/composition-drm/examples/ltdc_crcprobe.rs) after
+the fix that drops the NUL byte after each `crc/data` entry, built on the host
+for `aarch64-unknown-linux-musl` (release) and copied to `/tmp` on the board.
+Command: `ltdc_crcprobe /dev/dri/card0 41 32 34 42 scale --modeset --case NAME
+--hold-ms 1200`, with `--crc-control auto` on the first run only. The host's
+`date -u` was taken right before and after each run; the `DATE` line of the
+program is the board clock (about 20 min behind the host) and is not a record.
+No console, reset, reboot, flashing or boot-chain step; DRM, udev and seat
+configuration unchanged.
+
+Services before: `systemctl is-active weston-graphical-session seatd-weston`
+printed `active`, `active`. Both stopped at host 2026-12-04T08:46:07Z (then
+`inactive`, `inactive`).
+
+| Host time before → after (UTC, 2026-12-04) | Case | src → dst | commit | `crc` (twice) | nearest / swapped / centre / bil-centre / bil-corner | match | `fifo_underrun_warning` delta | Tag |
+|---|---|---|---|---|---|---|---|---|
+| 08:46:09Z → 08:46:11Z (`--crc-control auto`) | h4-v4 | 240x135 → 960x540 | ok, 67 ms | `0x0000d103` | `6197` / `6197` / `6197` / `3461` / `36f9` | none | +495 | observed (dated 2026-12 run) |
+| 08:46:11Z → 08:46:14Z | h4-v2 | 240x270 → 960x540 | ok, 67 ms | `0x000059d2` | `e546` / `d9ef` / `e546` / `e619` / `e714` | none | +214 | observed (dated 2026-12 run) |
+| 08:46:14Z → 08:46:17Z | h2-v4 | 480x135 → 960x540 | ok, 67 ms | `0x0000e365` | `b1d8` / `b3f8` / `b1d8` / `3401` / `9000` | none | +638 | observed (dated 2026-12 run) |
+| 08:46:17Z → 08:46:20Z | h1.5-v1.5 | 640x360 → 960x540 | ok, 67 ms | `0x0000c888` | `a5ca` / `a5ca` / `cfc5` / `0be0` / `e540` | none | +218 | observed (dated 2026-12 run) |
+| 08:46:20Z → 08:46:22Z | h3-v3 | 320x180 → 960x540 | ok, 67 ms | `0x0000277e` | `2a80` / `2a80` / `2a80` / `9971` / `25d9` | none | +358 | observed (dated 2026-12 run) |
+| 08:46:22Z → 08:46:25Z | h1-v1 | 960x540 → 960x540 | ok, 67 ms | `0x0000408f` | all `408f` | all five | +0 | observed (dated 2026-12 run) |
+
+Every run printed `RESTORE ok`, `VERDICT ltdc_crcprobe: DONE` and exit 0; the
+CRC of each run was identical on its two reads (`again` equals `crc`). The
+transfer-error, fifo-underrun-error and fifo-underrun-rotation deltas were 0
+in all six. After the last run the debugfs `state` showed `transfer_error=0`,
+`fifo_underrun_error=0`, `fifo_underrun_warning=0`, `fifo_underrun_rotation=0`
+(the absolute warning counter reads 0 although deltas were positive: the
+counters are not cumulative across these modeset commits, so only the deltas
+printed by the tool are meaningful). `dmesg` had 694 lines before and after
+the six runs: no new line.
+
+- Observed (dated 2026-12 run): the scaled pictures again matched none of the
+  five references; the 1:1 case matched all five. This confirms the 2026-11-27
+  Q3 result for every case; the CRC values were not compared with the
+  2026-11-27 ones, which were not recorded in this file.
+- Observed (dated 2026-12 run): the warning counter grows only with a scaled
+  layer (+214 to +638 in about the 1.2 s hold), +0 at 1:1, as on 2026-11-27
+  (+98 to +310 over about 1.4 s). The sizes differ from that run; the h4-v4
+  and h2-v4 cases were higher by about 1.8x and 2x. Inferred: the counts are
+  not reproducible between runs, only the sign of the effect.
+- Observed (dated 2026-12 run): the commits returned in 67 ms, against 746
+  to 801 ms on 2026-11-27. Both carried `ALLOW_MODESET`; the cause of the
+  difference is not known (inferred: the earlier throwaway program differed
+  in how it waited, not a hardware effect).
+- Read from source: `ltdc_crcprobe` now splits `crc/data` on NUL as well as
+  newline (the fix of the crcprobe-nul-fix item), which is why the CRC read
+  that failed on 2026-11-29 works here.
+
+End state, host 2026-12-04T08:46:28Z to 08:46:40Z: the probe's `/tmp`
+directory removed, `seatd-weston` then `weston-graphical-session` started,
+CRTC `active=1`, and:
+
+```text
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+```
+
+These runs are portability evidence and never count toward M1, M2 or M3.
