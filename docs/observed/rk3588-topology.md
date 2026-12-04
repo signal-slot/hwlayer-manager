@@ -3,7 +3,7 @@
 Tag convention as in `docs/platform-capabilities.md`: every row here is
 **observed 2026-11-28** on the board unless it says otherwise. This is a topology
 session only: no frame was submitted, nothing was committed to the display.
-The two-plane harness run is a separate item.
+The two-plane harness run (2026-11-27) is in [`rk3588.md`](rk3588.md).
 
 ## System
 
