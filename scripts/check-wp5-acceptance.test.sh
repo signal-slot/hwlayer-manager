@@ -11,12 +11,12 @@ trap 'rm -rf "$tmp"' EXIT
 
 mk() { # dir: a fixture tree that passes c1-c6
     d=$1
-    mkdir -p "$d/docs/observed"
+    mkdir -p "$d/docs"
     printf '%s\n' libliftoff meta-agl-drm-lease ce_advise DriverProfile 'Not Measured' dco MIT >"$d/docs/wp5-proposal.md"
     printf '%s\n' 'drm-lease-manager read from source (2026-11-30)' >"$d/docs/third-party-licences.md"
     printf '%s\n' 'observed 2026-11-28' L8 >"$d/docs/weston-imx-lease.md"
     printf '%s\n' scripts/cross-aarch64.sh 'Walk-Through 2026-11-30' >"$d/docs/wp5-demo.md"
-    : >"$d/docs/observed/bcm2711-cm4-coexistence-2026-11-30.md"
+    printf '%s\n' '| Coexistence with a compositor | x | observed 2026-11-28 (record) |' >"$d/docs/platform-capabilities.md"
     printf '%s\n' wp5-proposal.md wp5-demo.md >"$d/README.md"
     printf '%s\n' wp5-proposal.md wp5-demo.md '| WP5 | Other | Done |' >"$d/docs/sow-traceability.md"
     printf '%s\n' wp5-demo.md >"$d/docs/open-issues.md"
@@ -41,7 +41,7 @@ failcase c1 "grep -v DriverProfile docs/wp5-proposal.md >x; mv x docs/wp5-propos
 failcase c2 "echo nothing >docs/third-party-licences.md"
 failcase c3 "grep -v L8 docs/weston-imx-lease.md >x; mv x docs/weston-imx-lease.md"
 failcase c4 "rm docs/wp5-demo.md"
-failcase c5 "rm docs/observed/bcm2711-cm4-coexistence-*.md"
+failcase c5 "rm docs/platform-capabilities.md"
 failcase c6 "echo '| WP5 | Reproducible demo | None |' >>docs/sow-traceability.md"
 
 mk "$tmp/c1msg"; rm "$tmp/c1msg/docs/wp5-proposal.md"
