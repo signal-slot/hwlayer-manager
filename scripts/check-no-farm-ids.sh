@@ -45,7 +45,15 @@ IPV4='(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}($|[^0-9])'
 TSNET='[A-Za-z0-9-]+\.ts\.net'
 # A name directly followed by <, $ or { (/dev/ttyUSB<n>, /dev/ttyACM$N) is a placeholder.
 SERIAL='/dev/(ttyUSB|ttyACM)([0-9]+|[^0-9<${]|$)|/dev/serial/by-(id|path)/'
-SSHTGT='ssh[[:space:]]+([^[:space:]@]+[[:space:]]+)*[a-z_][a-z0-9_-]*@[A-Za-z0-9]|(^|[^A-Za-z0-9_.@/-])[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}'
+# The first alternative is an ssh command line: 'ssh', then real ssh
+# arguments (options like -p 22 or -i key.pem, ports), then the login at the
+# target.  A middle word that ends in sentence punctuation
+# ('targets;', 'targets:') marks prose
+# naming shapes, not a command line, so "not ssh targets; real user@host
+# targets" is not a target.  A login directly after 'ssh ', and a bare login
+# at a dotted host anywhere (second alternative), are unchanged.
+MID='[^[:space:]@]*[^[:space:]@;,:!?]'
+SSHTGT='ssh[[:space:]]+('"$MID"'[[:space:]]+)*[a-z_][a-z0-9_-]*@[A-Za-z0-9]|(^|[^A-Za-z0-9_.@/-])[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}'
 MAC='(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}($|[^0-9A-Fa-f:])'
 # A credential is a name followed by a literal value.  password/passwd: any
 # opaque unquoted word or a quoted string.  token: a quoted string of 3+

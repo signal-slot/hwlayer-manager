@@ -119,6 +119,20 @@ frun systemd-getty-unit 0 a.txt 'getty@tty1.service is active'
 frun systemd-socket-unit 0 a.txt "systemctl status foo""@bar.socket foo""@bar.timer"
 frun systemd-unit-not-hiding 1 a.txt "getty""@tty1.service and ssh admin@""somehost" "== user@host ssh target =="
 frun admin-at-host-flagged 1 a.txt "ssh admin@""somehost" "== user@host ssh target =="
+# Prose naming ssh and a login shape is not an ssh command line: a middle
+# word ending in sentence punctuation ends the command.  A
+# real ssh command line stays flagged, also with an option and a key path.
+frun ssh-prose-semicolon 0 a.txt '# Display-mode strings are not ssh targets; real user@host targets still are.'
+frun ssh-prose-comma 0 a.txt 'ssh options, then the user@host shape in prose; no command here'
+frun ssh-command-option-still 1 a.txt "ssh -i ~/.ssh/id_ed25519.pub root@""board7" "== user@host ssh target =="
+frun ssh-command-port-forward 1 a.txt "ssh -L 8080:localhost:80 root@""board7" "== user@host ssh target =="
+frun ssh-command-quoted-option 1 a.txt "ssh -o 'ProxyJump=gw' root@""board7" "== user@host ssh target =="
+frun ssh-command-after-prose 1 a.txt "run ssh root@""board7 to reach the board" "== user@host ssh target =="
+# Templated unit names and an Option-typed token field are not an ssh target
+# and not a credential; a quoted literal assigned to token is one.
+frun getty-unit-two-instances 0 a.txt "systemctl restart getty@tty1.service getty@tty2.service"
+frun rust-token-option-generic 0 a.rs '    token: Option<Arc<RawFd>>,'
+frun token-quoted-literal 1 a.rs 'tok''en = "hunter2-passwd"' "== credential =="
 frun rust-token-option 0 a.rs '    token: Option<OwnedFd>,'
 frun rust-token-some 0 a.rs '        slot.token = Some(duplicate);'
 frun token-quoted-still-flagged 1 a.rs 'tok''en = "abc123"' "== credential =="
