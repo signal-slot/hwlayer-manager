@@ -19,6 +19,7 @@ tty="/dev/tty""USB0"
 byid="/dev/serial/by-""id/usb-x"
 uh="root@""board7"
 phuh="user@""host"
+phh="user@""h"
 hexuh="root@""dead"
 macdash="aa-bb-cc-dd-ee-""ff"
 key="-----BEGIN OPENSSH ""PRIVATE KEY-----"
@@ -94,6 +95,16 @@ run uses-prose-ref 0 a.txt "the job uses actions/checkout@v4 only"
 run run-line-flagged 1 w.yml "        run: ssh $uh true"
 run uses-text-in-run-flagged 1 w.yml "        run: echo uses: x/y@v1 && ssh $uh"
 run placeholder-user-host 0 a.txt "use ssh $phuh for the board"
+# The placeholder login truncated at a word boundary, exactly as a
+# scan-report quote spells it in prose, passes in file content and in a
+# commit message; a domain after the truncated form, and a longer host name
+# that merely starts with the placeholder spelling, stay flagged.
+run placeholder-truncated 0 a.txt "words to '$phh'.  A narrow allowlist entry blanks the bare"
+run msg-placeholder-truncated 0 a.txt ok "subject
+
+words to '$phh'.  A narrow allowlist entry blanks the bare"
+run placeholder-truncated-dotted 1 a.txt "ssh user@""h.internal"
+run placeholder-truncated-longer-host 1 a.txt "ssh user@""hostname.internal"
 run placeholder-example 0 a.txt "mail t@example.invalid"
 run commit-pin 0 a.txt "read from source (imx-sm@af1e3702)."
 run dt-unit-address 0 a.txt "node port@0/1 and phy@c and channel@N"

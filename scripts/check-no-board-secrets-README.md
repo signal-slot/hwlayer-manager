@@ -63,7 +63,9 @@ flagged.
 - `user@host`: the public git hosting clone user, `noreply` addresses and
   `Co-Authored-By` / `Signed-off-by` lines; GitHub Actions `uses:` step lines
   and the `actions/` version-tag shorthand; display modes, which are not ssh targets (`1920x1080@60Hz`, `WxH@60Hz`; a real host after `@`, dotted or not, is still reported) (width x height, `@`, refresh rate, with or without a trailing `Hz`, such as `WxH@N.NNNHz` or `WxH@HZHz`, or the `WxH` placeholder);
-  a few literal placeholder spellings and
+  a few literal placeholder spellings (`user@host`, and the same login
+  truncated to `user@h` as a scan-report quote spells it; the spelling must
+  end there, so a longer host name or a dotted domain keeps its flag) and
   the reserved example domains; name-at-commit pins (hex only), device-tree
   unit addresses, `@N` / `@NN`, and systemd instance names; exact public mailing-list
   and archive domains; kernel mailing-list archive URLs with an `@` in the
