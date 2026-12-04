@@ -32,6 +32,8 @@ driver; the last line printed is the driver's path (libliftoff is fetched into
 tools/liftoff-crosscheck/build-liftoff.sh
 ```
 
+Build prerequisites: a C compiler, `meson` and `ninja`, `git` or `curl`. Without meson/ninja on `PATH` the script makes a Python venv under `$CONNECTED_DEPS_DIR`; if `python3 -m venv` lacks `ensurepip`, create it with `--without-pip`, bootstrap pip with get-pip, and `pip install meson ninja` there (never system-wide).
+
 Then, from `tools/liftoff-crosscheck/`:
 
 ```sh
