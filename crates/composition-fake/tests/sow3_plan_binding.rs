@@ -28,9 +28,9 @@
 //!   assignments against the committing engine's own capabilities. Recorded
 //!   by the second ignored test.
 //! - The fingerprint ignores the buffer *contents* and buffer metadata: a
-//!   plan stays valid if a buffer id is re-registered with other metadata
-//!   between validate and commit (not tested here; see the buffer-metadata
-//!   item).
+//!   plan stays valid if a buffer id is re-registered with other metadata;
+//!   see sow3_metadata_immutable.rs (one test pins current behaviour, one
+//!   ignored test records the gap). Whether to invalidate is undecided (owner).
 
 use composition_core::{
     BlendMode, BufferId, BufferInfo, BufferState, Capabilities, DisplayEvent, Engine, Error,
