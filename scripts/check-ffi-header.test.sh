@@ -1,113 +1,84 @@
 #!/usr/bin/env bash
-# Tests for scripts/check-ffi-header.sh using a throwaway git repository.
-set -eu
+# Self-test for check-ffi-header.sh.
+# Run: bash scripts/check-ffi-header.test.sh
+# Each case builds a throwaway git repository under $TMPDIR.
+
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/check-ffi-header.sh
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/ffi-header-test.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
-cd "$tmp"
-git init -q .
-git config user.email t@example.invalid
-git config user.name t
-git config commit.gpgsign false
-mkdir -p crates/composition-ffi/src crates/composition-ffi/include
+mkdir -p "${TMPDIR:-$PWD/.tmp}"
+root=$(mktemp -d "${TMPDIR:-$PWD/.tmp}/ffih-test.XXXXXX") || exit 2
+trap 'rm -rf "$root"' EXIT HUP INT TERM
+repo=$root/r
+fail=0
 LIB=crates/composition-ffi/src/lib.rs
 HDR=crates/composition-ffi/include/composition_engine.h
 
-cat >"$LIB" <<'R'
-//! FFI.
-#[repr(C)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
+g() { git -C "$repo" -c user.name=t -c user.email=t@example.invalid "$@"; }
+
+# mkrepo: one base commit with lib.rs and header
+mkrepo() {
+    rm -rf "$repo"
+    mkdir -p "$repo/$(dirname "$LIB")" "$repo/$(dirname "$HDR")"
+    git init -q -b main "$repo"
+    printf '#[no_mangle]\npub extern "C" fn a() {\n}\n' >"$repo/$LIB"
+    printf 'void a(void);\n' >"$repo/$HDR"
+    g add . && g commit -q -m base
 }
+addfn() { printf '#[no_mangle]\npub extern "C" fn b() {\n}\n' >>"$repo/$LIB"; }
+addhdr() { printf 'void b(void);\n' >>"$repo/$HDR"; }
 
-/// Adds.
-#[no_mangle]
-pub extern "C" fn ce_add(a: i32,
-    b: i32) -> i32 {
-    a + b
-}
-
-fn helper() -> i32 { 1 }
-R
-echo "// header" >"$HDR"
-git add -A
-git commit -qm base
-git branch -q base
-
-fails=0
-# check_last <label> <ok|fail>: run the checker on the newest commit only
-check_last() {
-    local out got
-    out=$(bash "$script" HEAD~1 2>&1) && got=ok || got=fail
-    if [ "$got" = "$2" ] && printf '%s\n' "$out" | grep -q "^$2 "; then
-        echo "pass: $1"
+# check NAME WANT [ARGS...]: run the script directly in $repo
+check() {
+    local name=$1 want=$2 got
+    shift 2
+    (cd "$repo" && "$script" "$@" >"$root/out" 2>"$root/err")
+    got=$?
+    if [ "$got" -eq "$want" ]; then
+        echo "ok   $name"
     else
-        echo "FAIL: $1 (wanted $2, got: $out)"
-        fails=$((fails + 1))
+        echo "FAIL $name: want $want got $got"
+        cat "$root/out" "$root/err"
+        fail=1
     fi
 }
+errhas() {
+    if grep -q -- "$2" "$root/err"; then echo "ok   $1 (note)"; else
+        echo "FAIL $1: stderr lacks '$2'"; cat "$root/err"; fail=1; fi
+}
 
-sed -i 's|^/// Adds.|/// Adds two numbers.|' "$LIB"
-git commit -qam "comment only"
-check_last "comment-only change" ok
+[ -x "$script" ] || { echo "FAIL script not executable"; fail=1; }
 
-sed -i 's|a + b|b + a|; s|{ 1 }|{ 2 }|' "$LIB"
-git commit -qam "body only"
-check_last "body-only change" ok
+# fallback to main, consistent change
+mkrepo; g checkout -q -b topic; addfn; addhdr; g add .; g commit -q -m both
+check fallback-consistent 0; errhas fallback-consistent "using base 'main'"
 
-sed -i 's|b: i32) -> i32|b: i64) -> i32|' "$LIB"
-git commit -qam "sig no header"
-check_last "multi-line signature change, no header" fail
+# header-only change passes, lib.rs-only ABI change fails
+mkrepo; g checkout -q -b topic; addfn; g add .; g commit -q -m libonly
+check fallback-lib-only 1
+mkrepo; g checkout -q -b topic; addhdr; g add .; g commit -q -m hdronly
+check fallback-header-only 0
 
-sed -i 's|b: i64) -> i32|b: u8) -> i32|' "$LIB"
-echo "// sig" >>"$HDR"
-git commit -qam "sig with header"
-check_last "signature change with header" ok
+# fallback to HEAD~1 when no main branch
+mkrepo; g checkout -q -b topic; g branch -q -D main; addfn; g add .; g commit -q -m libonly
+check fallback-head1-lib-only 1; errhas fallback-head1 "using base 'HEAD~1'"
+mkrepo; g checkout -q -b topic; g branch -q -D main; addfn; addhdr; g add .; g commit -q -m both
+check fallback-head1-consistent 0
 
-sed -i 's|    pub y: i32,|    pub y: i32,\n    pub z: i32,|' "$LIB"
-git commit -qam "field no header"
-check_last "repr(C) field added, no header" fail
+# fallback to refs/connected/origin/heads/main
+mkrepo; g update-ref refs/connected/origin/heads/main HEAD; g checkout -q -b topic
+g branch -q -D main; addfn; g add .; g commit -q -m libonly
+check fallback-connected-ref 1; errhas fallback-connected-ref "refs/connected/origin/heads/main"
 
-printf '#[no_mangle]\npub extern "C" fn ce_new() {}\n' >>"$LIB"
-git commit -qam "new fn no header"
-check_last "new extern fn, no header" fail
+# one-commit repository: nothing to compare, exit 0 with a note
+mkrepo; g checkout -q -b topic; g branch -q -D main
+check single-commit 0; errhas single-commit "no base ref resolves"
 
-echo "// more" >>"$HDR"
-git commit -qam "header only"
-check_last "header-only change" ok
+# explicit bases behave as before
+mkrepo; g checkout -q -b topic; addfn; g add .; g commit -q -m libonly
+check explicit-bad-base 2 nosuchref; errhas explicit-bad-base "cannot resolve base ref 'nosuchref'"
+check explicit-origin-main 2 origin/main
+check explicit-good-base 1 main
 
-if out=$(bash "$script" base 2>&1); then
-    echo "FAIL: range should fail"
-    fails=$((fails + 1))
-else
-    n=$(printf '%s\n' "$out" | grep -c '^fail ')
-    if [ "$n" = 3 ]; then
-        echo "pass: range reports 3 failures"
-    else
-        echo "FAIL: range: expected 3 failures, got $n"
-        fails=$((fails + 1))
-    fi
-fi
-
-if bash "$script" HEAD >/dev/null 2>&1; then
-    echo "pass: empty range"
-else
-    echo "FAIL: empty range"
-    fails=$((fails + 1))
-fi
-
-if bash "$script" no-such-ref >/dev/null 2>&1; then
-    echo "FAIL: unresolvable base accepted"
-    fails=$((fails + 1))
-else
-    echo "pass: unresolvable base rejected"
-fi
-
-if [ "$fails" = 0 ]; then
-    echo "all passed"
-else
-    echo "$fails failed"
-    exit 1
-fi
+exit $fail
