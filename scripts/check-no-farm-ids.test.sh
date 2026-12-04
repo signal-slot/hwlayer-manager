@@ -298,6 +298,25 @@ printf '%s=%s\n' "pass""word" "hunter""2" >"$full/b.txt"
 fscan
 if [ $? -eq 1 ] && grep -q 'b.txt:1' "$root/out"; then echo "ok   fullscan-planted"; else echo "FAIL fullscan-planted"; cat "$root/out"; fail=1; fi
 
+# Commit messages are not this scanner's subject (unlike
+# check-no-board-secrets.sh, which scans them): a clean tree passes the
+# repo-wide scan even when a commit message names the ttyS device class in
+# prose, and the same device class carrying a number in a tracked file is
+# still reported.
+cm=$root/cmsg
+rm -rf "$cm"
+mkdir -p "$cm/scripts"
+cp "$script" "$cm/scripts/"
+(cd "$cm" && git init -q -b topic . && git config user.email t@example.invalid &&
+    git config user.name t && printf '%s\n' "nothing to see" >a.txt &&
+    git add . &&
+    git commit -q -m "now including /dev/tty""S devices, which the serial scan" </dev/null)
+(cd "$cm" && timeout 120 bash scripts/check-no-farm-ids.sh </dev/null >"$root/out" 2>&1)
+if [ $? -eq 0 ]; then echo "ok   msg-prose-not-scanned"; else echo "FAIL msg-prose-not-scanned"; cat "$root/out"; fail=1; fi
+printf '%s\n' "console /dev/tty""S2" >"$cm/b.txt"
+(cd "$cm" && git add b.txt && bash scripts/check-no-farm-ids.sh </dev/null >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q '== serial/UART path ==' "$root/out"; then echo "ok   msg-prose-file-still-flagged"; else echo "FAIL msg-prose-file-still-flagged"; cat "$root/out"; fail=1; fi
+
 # FILE... mode: scan only the named files.
 fa=$root/fa
 rm -rf "$fa"

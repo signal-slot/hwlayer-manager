@@ -86,6 +86,14 @@ board $ip"
 run msg-trailer 0 a.txt ok "subject
 
 Co-Authored-By: Name <noreply@anthropic.com>"
+# A concrete UART path in a commit message is reported even when the file
+# content is clean, and printed as tty: commit:<12 sha digits>:<line>:.
+run msg-ttyusb 1 a.txt "ok" "console $tty"
+if grep -Eq '^tty: commit:[0-9a-f]{12}:1: ' "$root/out"; then echo "ok   msg-ttyusb-reported"; else echo "FAIL msg-ttyusb-reported"; cat "$root/out"; fail=1; fi
+# The Rust ReadyToken allowance of the secret scan applies to commit messages
+# too: prose about the readiness type (as an old commit message of this
+# repository spells it) is not a credential there either.
+run msg-readytoken 0 a.txt "ok" "allow ReadyToken Rust code (token: ReadyToken, ReadyToken = ReadyToken(n), had_token = self)"
 
 # False-positive rules: each allowed shape passes, and the nearest real
 # pattern is still flagged. Hosts are placeholders (example.invalid).
@@ -288,6 +296,25 @@ nrun noarg-full-scan-hit 1 none "board at $ip" "ipv4: a.txt:1"
         sh "$script" >"$root/out" 2>&1
 )
 if [ $? -eq 1 ] && grep -q 'tty: old.txt:1' "$root/out"; then echo "ok   full-scan-old-line"; else echo "FAIL full-scan-old-line"; cat "$root/out"; fail=1; fi
+
+# A full scan with no base ref scans commit messages the same way: with a
+# clean tree, a concrete UART path in a commit message still fails.
+rm -rf "$repo"
+mkdir -p "$repo"
+(
+    cd "$repo" || exit 2
+    git init -q -b topic . &&
+        git config user.email t@example.invalid &&
+        git config user.name t &&
+        echo "nothing to see" >a.txt &&
+        git add . && git commit -q -m "console $tty" &&
+        timeout 120 sh "$script" >"$root/out" 2>&1 </dev/null
+)
+if [ $? -eq 1 ] && grep -Eq '^tty: commit:[0-9a-f]{12}:1: ' "$root/out"; then
+    echo "ok   fullscan-msg-ttyusb"
+else
+    echo "FAIL fullscan-msg-ttyusb"; cat "$root/out"; fail=1
+fi
 
 # --c7 mode: reproduces the plan's c7 grep over added lines of git diff BASE.
 c7run() {
