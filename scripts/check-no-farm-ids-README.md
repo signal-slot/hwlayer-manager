@@ -31,7 +31,7 @@ Each category is reported under its own heading, as `file:line:text`.
 | IPv4 address | four dot-separated numbers, not part of a longer dotted number |
 | `.ts.net` name | any host name ending in the tailnet suffix (case-insensitive) |
 | serial/UART path | a USB or ACM serial device node, or a path below the serial by-id or by-path directories |
-| user@host ssh target | an `ssh` command line naming a login at a host, or a bare login at a dotted host name |
+| user@host ssh target | an `ssh` command line naming a login at a host (between `ssh` and the login only ssh arguments -- options like `-p`/`-i` and their values, ports, key paths -- may stand), or a bare login at a dotted host name |
 | MAC address | six colon-separated hex pairs |
 | credential | `password`/`passwd` followed by `=` or `:` and an unquoted or quoted value; `token` followed by `=` or `:` and a quoted string, or an unquoted opaque literal that mixes letters and digits (`abc123secret`, `abc123.secret`, a JWT) or has letters followed by `+` or `/` (`AbC+/9xyz`). Case-insensitive |
 
@@ -51,6 +51,14 @@ IPs, documentation and noreply mail addresses, the commit-trailer address, a
 systemd unit instance name (only with a .service, .socket, .target or .timer suffix, optionally followed by a full stop; a longer dotted host after the suffix is still rejected; without the suffix an ordinary login at a host is still rejected), the public upstream mailing-list address, the
 public git remote login, Rust parameters typed as references, Rust Option-typed token fields and Some(identifier) assignments to a token field (a literal inside Some(...) still fails), two quoted non-secret examples in the `check-no-board-secrets` docs, and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
+A prose sentence that merely mentions `ssh` and a login shape is not an ssh
+command line either: a middle word between `ssh` and the login that carries
+sentence, quote or bracket punctuation (`;` `:` `,` `!` `?` `(` `)` `<` `>`
+`{` `}` or a quote) ends it, so the prose sentence "ssh targets; real
+user@host targets are different shapes" passes, while a login written
+directly after `ssh` and after real ssh arguments (options like `-p 22` or
+`-i` with a key path, and ports) is still rejected.
+
 Allowed text is blanked out of the line and the category is tested again on
 the rest, so an allowed string never hides another identifier on the same
 line.
