@@ -49,7 +49,7 @@ Not rejected, so no false alarms: loopback and unspecified addresses, the
 RFC 5737 documentation ranges, board kernel/BSP version numbers that look like
 IPs, documentation and noreply mail addresses, the commit-trailer address, a
 systemd unit instance name (only with a .service, .socket, .target or .timer suffix, optionally followed by a full stop; a longer dotted host after the suffix is still rejected; without the suffix an ordinary login at a host is still rejected), the public upstream mailing-list address, the
-public git remote login, Rust parameters typed as references, Rust Option-typed token fields and Some(identifier) assignments to a token field (a literal inside Some(...) still fails), two quoted non-secret examples in the `check-no-board-secrets` docs, and placeholder
+public git remote login, Rust parameters typed as references, Rust Option-typed token fields and Some(identifier) assignments to a token field (a literal inside Some(...) still fails), two quoted non-secret examples in the `check-no-board-secrets` docs, the documentation placeholder login `user@host` (only without a domain; a login at a dotted host is still rejected), and placeholder
 credential values (none, null, true, false, redacted, changeme and similar).
 A prose sentence that merely mentions `ssh` and a login shape is not an ssh
 command line either: a middle word between `ssh` and the login that ends in
