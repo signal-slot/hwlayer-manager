@@ -1,3 +1,6 @@
+// Fixture provenance: the topologies are tools/liftoff-crosscheck/topologies/*.xcheck,
+// hand-written from the probe text recorded in docs/platform-capabilities.md
+// (observed 2026-11-28); not hardware results and nothing is measured here.
 //! Host tests of `examples/trial_advise.rs` on the fake backend only: the
 //! example's reader and table, and its advice against `Engine::validate` on a
 //! `FakeBackend` built from the same capability text. Models, not hardware

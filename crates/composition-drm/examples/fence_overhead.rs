@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/, crates/composition-drm/tests/data/rk3588/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! Host measurement: the cost of assembling the fence part of an atomic
 //! commit on the recorded topologies (`docs/fences/drm-host-overhead.md`).
 //!

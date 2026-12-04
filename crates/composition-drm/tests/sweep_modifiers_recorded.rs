@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/, crates/composition-drm/tests/data/rk3588/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! Recorded `kms_sweep modifiers` runs (RK3588, BCM2711, BCM2712, observed
 //! 2026-11-27) against what the `Rk3588Vop2`, `Vc4Hvs5` and `Vc4Hvs6`
 //! profiles claim about formats and modifiers.

@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! The recorded `kms_sweep replace` runs of the two vc4 boards (HVS5 on the
 //! reTerminal CM4, HVS6 on the Raspberry Pi 5, both 2026-11-27) against the
 //! `replace_pending` claim of `DriverProfile::Vc4Hvs5` / `Vc4Hvs6`

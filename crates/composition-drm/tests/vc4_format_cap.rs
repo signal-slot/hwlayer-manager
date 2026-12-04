@@ -1,3 +1,6 @@
+// Fixture provenance: the format lists below are copied from the recorded props of
+// crates/composition-drm/tests/data/bcm2711/props-2026-11-27.txt and .../bcm2712/props-2026-11-27.txt
+// (observed 2026-11-27; see docs/platform-capabilities.md). Host test only; not a hardware result.
 //! Pins what the `MAX_FORMATS` cut does to the vc4 HVS5/HVS6 plane format
 //! lists, and that the HVS6 modifier filter of `DriverProfile::Vc4Hvs6`
 //! therefore never sees a T-tiled or SAND pair on a live backend

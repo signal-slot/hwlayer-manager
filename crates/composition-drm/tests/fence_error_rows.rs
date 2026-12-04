@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! Host tests for rows of `docs/fences/error-catalogue.md` that had no host
 //! test, on the recorded BCM2711 topology.
 //!
