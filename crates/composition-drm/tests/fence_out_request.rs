@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/, crates/composition-drm/tests/data/imx8mp-x2/, crates/composition-drm/tests/data/rk3588/,
+// observed 2026-11-27, 2026-11-28 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! `OUT_FENCE_PTR` requests per CRTC on the recorded topologies
 //! (`docs/sync-fences.md` §3.2, design (d) of
 //! `docs/fences/out-fence-request.md`, §6 tests 1 to 3 and the item's five

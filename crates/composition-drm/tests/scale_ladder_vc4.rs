@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! `Vc4Hvs5` / `Vc4Hvs6` `ScaleLimits` against the recorded 2026-11-27
 //! `scale_probe --max-factor` ladder and mode-size runs (HVS Q1).
 //!

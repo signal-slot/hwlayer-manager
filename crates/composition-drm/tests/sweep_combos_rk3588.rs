@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/rk3588/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! The recorded RK3588 `kms_sweep combos` TEST_ONLY runs (NanoPC-T6,
 //! 2026-11-27, observed) against `DriverProfile::Rk3588Vop2` (RK Q4).
 //!

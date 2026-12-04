@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! A buffer that carries both a readiness token and a per-buffer acquire
 //! fence on `FenceTable` (`docs/sync-fences.md` §3.2).
 //!

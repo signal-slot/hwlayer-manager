@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2712/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! `DriverProfile::Vc4Hvs6` `ScaleLimits` against the recorded Raspberry Pi 5
 //! (BCM2712, HVS6) `scale_probe` ladder and mode-size runs of 2026-11-27
 //! (HVS Q1). Evidence tag: *observed* (TEST_ONLY on the board).

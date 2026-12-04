@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/, crates/composition-drm/tests/data/bcm2712/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! HVS5 and HVS6 transform claims against the recorded `rotation` property.
 //!
 //! Fixture data, included from `tests/data` (nothing reads `docs/`):

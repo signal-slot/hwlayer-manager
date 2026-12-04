@@ -1,3 +1,6 @@
+// Fixture provenance: recorded board dumps included from crates/composition-drm/tests/data/bcm2711/,
+// observed 2026-11-27 (file names carry the date); see docs/platform-capabilities.md.
+// Host test only: no device is opened and nothing here is a hardware result.
 //! A readiness token and an acquire fence on one buffer are separate
 //! entries of `FenceTable`: clearing or failing the token keeps the acquire
 //! fence, so the plane still goes out with `IN_FENCE_FD` (SoW §7).
