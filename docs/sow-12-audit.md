@@ -87,7 +87,7 @@ Written 2026-11-30. These are proposals only. This audit edits none of `docs/sow
 
 | Deliverable | Evidence in the repository | Status |
 | --- | --- | --- |
-| SoW §12 Repository structure (proposal) | `docs/sow-12-audit.md`: 25 proposed paths against the tree (covered 14, partly 10, not covered 1: `composition-imx95`), 15 paths the proposal lacks, and the closing paragraph on naming, licensing and migration (N1, N2, L1, L2, M1, M2) | host only; no hardware claim. Naming, licensing and the crate split are open owner decisions |
+| SoW §12 Repository structure (proposal) | `docs/sow-12-audit.md`: 25 proposed paths against the tree (covered 14, partly 10, not covered 1: `composition-imx95`), 15 paths the proposal lacks, and the closing paragraph on naming, licensing and migration (N1, N2, L1, L2, M1, M2)  (host only; no hardware claim; naming, licensing and the crate split are open owner decisions) | partly |
 
 ### B. Items to add to `docs/open-issues.md`
 
