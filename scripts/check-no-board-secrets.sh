@@ -346,12 +346,14 @@ scripts/check-no-farm-ids.test.sh|1\.2\.3\.4|lockfile version that must not be f
 scripts/check-no-farm-ids.test.sh|password=changeme|placeholder credential sample
 scripts/check-no-farm-ids.test.sh|let token = abc123|credential sample that must stay flagged
 scripts/check-no-farm-ids.test.sh|dri-devel@lists|mailing-list address next to an ssh target sample
+scripts/check-no-farm-ids.test.sh|root@board\.t""s\.net|placeholder tailnet login the farm-id check must allow, spelled split
 scripts/scrub-kms-dump.test.sh|[Vv][Ee][Rr][Dd][Ii][Nn]-[Ii][Mm][Xx]95-12345678|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|colibri-imx8x-87654321|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump.test.sh|apalis-imx8-00000001|made-up Toradex host name the KMS-dump scrubber must replace
 scripts/scrub-kms-dump-README.md|verdin-imx95-12345678|made-up Toradex host name in the KMS-dump scrubber docs
 commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device family, not a device path
 commit:2bc997c|The fixture 10\.1\.2\.3 was one literal|old commit message quoting a fake documentation address, not a board address
+commit:561e91b|words to .user@h.|old commit message quoting a prose fragment, not an ssh target
 scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
