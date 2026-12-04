@@ -113,6 +113,19 @@ run msg-placeholder-truncated 0 a.txt ok "subject
 words to '$phh'.  A narrow allowlist entry blanks the bare"
 run placeholder-truncated-dotted 1 a.txt "ssh user@""h.internal"
 run placeholder-truncated-longer-host 1 a.txt "ssh user@""hostname.internal"
+run placeholder-host-word 0 a.txt 'ssh alice@'""'host'
+run placeholder-HOST-word 0 a.txt 'ssh root@'""'HOST'
+run placeholder-hostname-word 0 a.txt 'ssh alice@'""'hostname'
+run placeholder-HOSTNAME-word 0 a.txt 'scp f root@'""'HOSTNAME:/tmp'
+run placeholder-angle 0 a.txt 'ssh root@'""'<board-address>'
+run placeholder-brace 0 a.txt 'ssh root@'""'${BOARD}'
+run placeholder-var 0 a.txt 'ssh root@'""'$TARGET'
+run placeholder-not-real-verdin 1 a.txt 'ssh root@'""'verdin-imx95'
+run placeholder-not-real-myboard 1 a.txt 'ssh alice@'""'myboard'
+run placeholder-not-host1 1 a.txt 'ssh root@'""'host1'
+run placeholder-not-host-dotted 1 a.txt 'ssh root@'""'host.corp'
+run placeholder-not-myhost 1 a.txt 'ssh root@'""'myhost'
+run placeholder-not-hiding 1 a.txt "ssh alice@""host then ssh $uh"
 run placeholder-example 0 a.txt "mail t@example.invalid"
 run commit-pin 0 a.txt "read from source (imx-sm@af1e3702)."
 run dt-unit-address 0 a.txt "node port@0/1 and phy@c and channel@N"

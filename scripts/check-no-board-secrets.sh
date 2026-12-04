@@ -79,6 +79,11 @@
 #     boundary rules keep "user@hostile" and a dotted domain flagged),
 #     "repo@commit", "repo@pin", "a@b.c", and any @example.com, @example.org,
 #     @example.net, @example.invalid address.
+#   - Placeholder hosts: any user at the literal host word host, HOST, hostname or
+#     HOSTNAME, whole word only (a name that merely starts or ends with
+#     "host", or a dotted host, stays flagged). A host written <...>, ${...} or
+#     $VAR never matches the pattern, which needs a letter after the at sign.
+#     Real-looking values (a board name such as verdin-imx95) are flagged.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
 #     device-tree unit addresses ("port@0/1", "phy@c"), the "@N" and "@NN" placeholders and
 #     systemd instance names (getty, serial-getty, modprobe). These rules are
@@ -387,6 +392,7 @@ safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
 s#(^|[^A-Za-z0-9_])(user@host|user@h|repo@commit|repo@pin)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
+s#[A-Za-z0-9_.-]+@(host|HOST|hostname|HOSTNAME)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;
