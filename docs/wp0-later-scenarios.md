@@ -1,14 +1,16 @@
 # WP0 "Later" test scenarios: video + UI, priority hold, producer crash
 
-Written 2026-11-29. This page covers the three SoW WP0 test scenarios that
-[m1-imx95-test-plan.md](m1-imx95-test-plan.md) §10 marks **Later**. It gives the
-method, a results table and the open points. The BCM2712 results are filled in
-from dated observed pages, the i.MX95 ones from the session of 2026-12-03.
+Written 2026-11-29, updated 2026-12-04 with the BCM2712 rerun. This page covers
+the three SoW WP0 test scenarios that [m1-imx95-test-plan.md](m1-imx95-test-plan.md)
+§10 marks **Later**. It gives the method, a results table and the open points.
+The BCM2712 results are filled in from dated observed pages (a first run of
+2026-11-29 and a rerun of 2026-12-04 with the fixed harness and rewritten
+expectations), the i.MX95 ones from the session of 2026-12-03.
 
 SoW references (see [SoW.md](../SoW.md)): §7 (buffer, synchronization and
 failure semantics, including stale producers), §10 (test plan) and §11 (risks).
 
-These scenarios are outside the M1 conditions. The BCM2712 run is portability
+These scenarios are outside the M1 conditions. The BCM2712 runs are portability
 evidence that counts toward no milestone. The i.MX95 run does not change M1 and
 does not touch [m1-imx95-report.md](m1-imx95-report.md).
 
@@ -95,9 +97,12 @@ expectations written from the harness's own held-step colours.
 
 ### BCM2712 (Raspberry Pi 5, vc4), hardware
 
-Observed 2026-11-29, kernel `6.18.50+rpt-rpi-2712`, master source, no
-compositor. Page: [observed/bcm2712-wp0-later-2026-11-29.md](observed/bcm2712-wp0-later-2026-11-29.md).
-This is portability evidence and counts toward no milestone.
+Two runs on the same board, both on kernel `6.18.50+rpt-rpi-2712`, master
+source, no compositor. They are portability evidence and count toward no
+milestone.
+
+**Earlier run, observed 2026-11-29.** Page:
+[observed/bcm2712-wp0-later-2026-11-29.md](observed/bcm2712-wp0-later-2026-11-29.md).
 
 | Scenario | Date, kernel | Harness verdict | camera-check, repo expectations | camera-check, harness expectations |
 |---|---|---|---|---|
@@ -105,11 +110,42 @@ This is portability evidence and counts toward no milestone.
 | priority-hold | 2026-11-29, `6.18.50+rpt-rpi-2712` | PASS: priority layer kept on plane 118 over 120 frames and 119 application changes; the one frame that could not keep it was refused whole | FAIL (same reason) | PASS |
 | producer-crash | 2026-11-29, `6.18.50+rpt-rpi-2712` | FAIL: stale buffer released 0 times after the fallback, expected once. The stale picture, fallback and recovery were all shown | FAIL (same reason) | PASS (recovered picture only) |
 
-The page attributes the producer-crash FAIL to the harness losing the
-`Released` event in `Session::wait_presented` (inferred from source, not
-verified on the board). No unsafe release was seen. The "FAIL" cells for the
-repository expectations are a mismatch of the expectation files with the
-harness scenes, not a capture problem.
+The "FAIL" cells for the repository expectations are a mismatch of the
+expectation files with the harness scenes, not a capture problem; the
+expectations have since been rewritten (rerun below). What the page's
+producer-crash attribution became is in the note below the rerun.
+
+**Rerun, observed 2026-12-04, fixed harness and rewritten expectations.**
+This harness build keeps the events that follow `Presented` in the same drain
+batch of `Session::wait_presented` (the note below) and holds the NV12 buffer
+rules (the video is 960x536, not 960x540); the repository's
+`scenario-expect.py` expectations now describe the scenes the harness draws.
+Page:
+[observed/bcm2712-wp0-later-2026-12-03.md](observed/bcm2712-wp0-later-2026-12-03.md)
+(the file name carries the plan's date 2026-12-03; the board session ran
+2026-12-04 UTC).
+
+| Scenario | Date, kernel | Harness verdict | camera-check, repo expectations | camera-check, harness expectations |
+|---|---|---|---|---|
+| video-ui | 2026-12-04, `6.18.50+rpt-rpi-2712` | PASS: 121 NV12 frames on overlay plane 107 under the ARGB UI on plane 118, shown | PASS (red video 41.8, blue 21.6, white bar 34.6, dark grey bar 20.8, yellow square 29.2; tolerance 80) | not run separately; the repo expectations are the harness scene |
+| priority-hold | 2026-12-04, `6.18.50+rpt-rpi-2712` | PASS: priority layer kept on plane 118 over 120 frames and 119 application changes; the one frame that could not keep it was refused whole | FAIL (background: grey expected, blue shown; the expectation takes the grey background of the last of the 120 frames while the held step re-presents the blue one — an expectation fault, the scene is right) | PASS (same picture: blue 21.6, yellow box 29.2, red tell-tale 32.2) |
+| producer-crash | 2026-12-04, `6.18.50+rpt-rpi-2712` | FAIL, unchanged: stale buffer released 0 times after the fallback, expected once. The stale picture, the fallback and the recovery were shown; no unsafe release | PASS (recovered picture: blue 21.6, yellow rectangle 29.2) | not run separately |
+
+**Note: the producer-crash FAIL and the `wait_presented` fix.** The earlier
+run attributed this FAIL to `Session::wait_presented`
+(`tools/drm-harness/src/session.rs`) dropping the events that follow
+`Presented` in the same drain batch, which loses the stale buffer's
+`Released` event. That event loss is now fixed. The rerun shows the fix was
+real — the log now keeps a `Released` the old harness dropped
+(`released_not_passed_on=1`, 0 in the earlier run) — but the scenario still
+FAILs: the raw log holds no `Released` event for the stale buffer at all, so
+the dropped events were not the whole cause. The remaining possibility, read
+from the scenario source and not verified on the board, is that the harness's
+wait loop for the stale buffer ends before it drains a `Released` that
+follows the fallback latch, and whether the engine emits one at all is open.
+No unsafe release was seen in either run. The i.MX95 producer-crash result of
+2026-12-03 was taken before the fix, on the old harness, and has not been
+re-measured.
 
 ### i.MX95 (Verdin), hardware
 
@@ -132,8 +168,9 @@ exposure darkened the bright areas, no tolerance was raised afterwards, and
 `calibrate_camera` was not run. The camera also does not see the lower part of
 the panel. The pictures show each scene's expected hues at the expected places,
 but colour accuracy cannot be judged from them. The producer-crash FAIL is the
-same as on the BCM2712 (cause inferred from source in the `wait_presented` path,
-not verified on the board). No unsafe release was seen. The board was left with
+same as on the BCM2712 at the time. This run used the harness before the
+`wait_presented` fix and has not been re-measured since (see the note under the
+BCM2712 rerun). No unsafe release was seen. The board was left with
 `weston.service` active. On the i.MX95 model the NV12 limit is the 4
 YUV-capable units, not the plane format lists (every plane lists NV12; the
 board's planes on the output are the primary 31 and overlays 51, 59, 67, 75, 83).
@@ -164,7 +201,7 @@ The core has **no priority flag**. A priority layer is a layer the application
 keeps in every frame. The refusal is `NoPlane` (`planner.rs`, SoW §6.7). The
 planner assigns bottom-up, so "held on its plane" holds only while the layer
 count is stable: when the application's layer count changes, the priority band
-can move between planes. On the BCM2712 run the layer count was stable and the
+can move between planes. On both BCM2712 runs the layer count was stable and the
 band stayed on plane 118.
 
 ### Colour caveat
