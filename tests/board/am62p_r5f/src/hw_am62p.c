@@ -88,17 +88,28 @@ static uint32_t latched_count(const void *dev)
 	return am62p_dss_latched_count(dev);
 }
 
-/* The backend's callback, called from the driver's vsync interrupt. */
+/* The backend's callback, called from the driver's vsync interrupt. It is
+ * written once, by set_vsync_callback() from ce_twoplane_init(), before the
+ * driver is given the trampoline; there is no teardown call, so it never
+ * becomes stale. The guard keeps an interrupt that arrives while it is not
+ * set (or with no backend to call) from calling through NULL.
+ */
 static ce_twoplane_vsync_cb_t vsync_cb;
 
 static void vsync_trampoline(const struct device *dev, void *user)
 {
-	vsync_cb(dev, user);
+	ce_twoplane_vsync_cb_t cb = vsync_cb;
+
+	if (cb == NULL || user == NULL) {
+		return;
+	}
+	cb(dev, user);
 }
 
 static void set_vsync_callback(const void *dev, ce_twoplane_vsync_cb_t cb, void *user)
 {
 	vsync_cb = cb;
+	/* user is the caller's struct ce_twoplane (scenes.c: static storage). */
 	am62p_dss_set_vsync_callback(dev, vsync_trampoline, user);
 }
 

@@ -39,6 +39,14 @@ enum { RECORDS = 5 };
 #define PRESENT_TIMEOUT_MS 1000u
 #define POLL_MS            20u
 
+/* Ownership: everything below is static and owned by this file for the whole
+ * run. backend is initialised by setup() (ce_twoplane_init, which registers
+ * the vsync callback with &backend as its context) and engine is created over
+ * storage by ce_engine_init, which holds &backend. Neither is released: the
+ * firmware never deinitialises them, the image idles after scenes_run(). The
+ * buffers behind table[] belong to the driver (safety) or to the caller
+ * (app_mem, foreign_mem); the engine only borrows them by id.
+ */
 static struct ce_twoplane_record table[RECORDS];
 static struct ce_twoplane_port port;
 static struct ce_twoplane backend;
@@ -162,7 +170,12 @@ static struct outcome wait_presented(const struct scenes_env *env, uint64_t subm
 	return o;
 }
 
-/* Presents one scene, judges it, logs its line and holds it. */
+/* Presents one scene, judges it, logs its line and holds it. A refused
+ * ce_present leaves the engine and backend unchanged (nothing written, no
+ * submission, no events), so later scenes are unaffected. Buffers stay
+ * registered with the engine throughout; released events only hand ownership
+ * of a buffer back to the caller, they free nothing.
+ */
 static bool scene(const struct scenes_env *env, unsigned n, const char *name,
 		  const ce_layer *layers, size_t count, ce_status expect_status,
 		  uint32_t expect_commits, unsigned expect_released)
@@ -205,6 +218,13 @@ static bool scene(const struct scenes_env *env, unsigned n, const char *name,
 	return ok;
 }
 
+/* Error paths: a failing step logs and returns false, and scenes_run() then
+ * stops with RESULT FAIL (setup). Nothing is undone: a failed ce_twoplane_init
+ * leaves no callback registered; later failures leave backend initialised
+ * (callback live) and, after ce_engine_init, engine non-NULL with whatever
+ * buffers were registered. That is safe because nothing runs afterwards
+ * and the state is never reused.
+ */
 static bool setup(const struct scenes_env *env)
 {
 	const struct ce_twoplane_hw *hw = env->hw;
