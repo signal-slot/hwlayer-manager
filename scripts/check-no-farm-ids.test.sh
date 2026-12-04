@@ -153,6 +153,12 @@ frun allow-not-hiding-ssh 1 a.txt "dri-devel@lists.freedesktop.org $sshuh"
 frun prose-user-at-host 0 a.txt '# Display-mode strings are not ssh targets; real user@host targets still are.'
 frun user-at-host-bare 0 a.txt "connect with user@host and a password prompt"
 frun prose-user-at-host-not-hiding 1 a.txt "user@host targets, then ssh root@""board7.corp" "== user@host ssh target =="
+
+# Placeholder tailnet name: the literal board.ts.net is allowed; another
+# tailnet name on the same line, or a subdomain of it, stays flagged.
+frun tsnet-placeholder-literal 0 a.txt "Login root@board.t""s.net and more"
+frun tsnet-placeholder-not-hiding 1 a.txt "root@board.t""s.net and $tsnet" "== .ts.net name =="
+frun tsnet-subdomain-flagged 1 a.txt "host x.board.t""s.net" "== .ts.net name =="
 frun user-at-host-dotted-flagged 1 a.txt "mail user@""host.example.org" "== user@host ssh target =="
 frun planted-ssh-example-com 1 a.txt "ssh root@""board.example.com" "== user@host ssh target =="
 

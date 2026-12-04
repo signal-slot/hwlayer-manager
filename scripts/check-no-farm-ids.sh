@@ -102,6 +102,7 @@ ALLOW=$(cat <<'ALLOW_ENTRIES_EOF'
   'let[[:space:]]+token[[:space:]]*=[[:space:]]*size_of::<|quoted non-secret example in check-no-board-secrets docs (let token = size_of::<T>();)'
   'let[[:space:]]+mut[[:space:]]+token[[:space:]]*=[[:space:]]*0xDEAD_BEEF;|quoted non-secret example in check-no-board-secrets docs (let mut token = 0xDEAD_BEEF;)'
   '(^|[^A-Za-z0-9_.@/-])user@host($|[^A-Za-z0-9_.-])|documentation placeholder login user@host with no domain (prose naming ssh target shapes), not a target; a dotted host such as user@host.example.org stays flagged'
+  '(^|[^A-Za-z0-9_.-])board\.ts\.net($|[^A-Za-z0-9_.-])|literal placeholder name board.ts.net in a lint test fixture; any other tailnet name, also host.board.ts.net, stays flagged'
 ALLOW_ENTRIES_EOF
 )
 
