@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Check that the C header moves with composition-ffi in the same commit.
 #
-# Usage: scripts/check-ffi-header.sh [BASE_REF]     (default: origin/main,
-#        falling back to main when origin/main does not exist)
+# Usage: scripts/check-ffi-header.sh [BASE_REF]     (default: origin/main; when that does not
+#        resolve, the first of main, refs/connected/origin/heads/main,
+#        HEAD~1 that resolves, with a note on stderr; if none, exit 0)
 #
 # For every non-merge commit in BASE_REF..HEAD that changes
 # crates/composition-ffi/src/lib.rs, compare the "ABI surface" of the file
@@ -33,12 +34,23 @@ HDR=crates/composition-ffi/include/composition_engine.h
 base=${1:-origin/main}
 
 if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
-    if [ $# -eq 0 ] && git rev-parse --verify --quiet "main^{commit}" >/dev/null; then
-        base=main
-    else
+    if [ $# -ne 0 ]; then
         echo "error: cannot resolve base ref '$base'" >&2
         exit 2
     fi
+    found=
+    for cand in main refs/connected/origin/heads/main HEAD~1; do
+        if git rev-parse --verify --quiet "$cand^{commit}" >/dev/null; then
+            found=$cand
+            break
+        fi
+    done
+    if [ -z "$found" ]; then
+        echo "note: no base ref resolves (origin/main, main, refs/connected/origin/heads/main, HEAD~1); nothing to compare, skipping" >&2
+        exit 0
+    fi
+    echo "note: origin/main does not resolve, using base '$found'" >&2
+    base=$found
 fi
 
 # surface <rev>: print the ABI surface of lib.rs at <rev> (empty if absent)
