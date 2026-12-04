@@ -74,6 +74,11 @@
 #     and the same shapes with a unit: "WxH@HZHz", "WxH@N.NNNHz", "<digits>x<digits>@<digits>[.<digits>]Hz"
 #     (1920x1080@60, 1280x720@59.94). Only a user part that is a mode spec and
 #     a host part that is a rate match; "root@board7" is still flagged.
+#   - Placeholder hosts: any user at the literal host word host, HOST, hostname or
+#     HOSTNAME, whole word only (a name that merely starts or ends with
+#     "host", or a dotted host, stays flagged). A host written <...>, ${...} or
+#     $VAR never matches the pattern, which needs a letter after the at sign.
+#     Real-looking values (a board name such as verdin-imx95) are flagged.
 #   - Literal placeholders: "user@host", "repo@commit", "repo@pin", "a@b.c", and any @example.com,
 #     @example.org, @example.net, @example.invalid address.
 #   - "name@commit" pins: @ followed only by hex digits ("imx-sm@af1e3702"),
@@ -384,6 +389,7 @@ safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
 s#(^|[^A-Za-z0-9_])(user@host|repo@commit|repo@pin)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
+s#[A-Za-z0-9_.-]+@(host|HOST|hostname|HOSTNAME)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(user|root|host|board|target|example|your-board)@(user|root|host|board|target|example|your-board)'"$B"'#\1 #g;
 s#[A-Za-z0-9_.-]+@([A-Za-z0-9-]+\.)*(example|invalid|test)'"$B"'# #g;
 s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(Hz|R|[0-9]+(\.[0-9]+)?)'"$B"'#\1 #g;

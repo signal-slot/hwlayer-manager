@@ -94,6 +94,19 @@ run uses-prose-ref 0 a.txt "the job uses actions/checkout@v4 only"
 run run-line-flagged 1 w.yml "        run: ssh $uh true"
 run uses-text-in-run-flagged 1 w.yml "        run: echo uses: x/y@v1 && ssh $uh"
 run placeholder-user-host 0 a.txt "use ssh $phuh for the board"
+run placeholder-host-word 0 a.txt 'ssh alice@'""'host'
+run placeholder-HOST-word 0 a.txt 'ssh root@'""'HOST'
+run placeholder-hostname-word 0 a.txt 'ssh alice@'""'hostname'
+run placeholder-HOSTNAME-word 0 a.txt 'scp f root@'""'HOSTNAME:/tmp'
+run placeholder-angle 0 a.txt 'ssh root@'""'<board-address>'
+run placeholder-brace 0 a.txt 'ssh root@'""'${BOARD}'
+run placeholder-var 0 a.txt 'ssh root@'""'$TARGET'
+run placeholder-not-real-verdin 1 a.txt 'ssh root@'""'verdin-imx95'
+run placeholder-not-real-myboard 1 a.txt 'ssh alice@'""'myboard'
+run placeholder-not-host1 1 a.txt 'ssh root@'""'host1'
+run placeholder-not-host-dotted 1 a.txt 'ssh root@'""'host.corp'
+run placeholder-not-myhost 1 a.txt 'ssh root@'""'myhost'
+run placeholder-not-hiding 1 a.txt "ssh alice@""host then ssh $uh"
 run placeholder-example 0 a.txt "mail t@example.invalid"
 run commit-pin 0 a.txt "read from source (imx-sm@af1e3702)."
 run dt-unit-address 0 a.txt "node port@0/1 and phy@c and channel@N"
