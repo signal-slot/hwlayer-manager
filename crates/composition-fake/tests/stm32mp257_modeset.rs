@@ -2,7 +2,7 @@
 //! topology, on the fake backend (SoW §10, X-02).
 //!
 //! INFERRED MODEL, not a hardware result. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC, LINEAR only, no scaling claimed) and the
 //! helpers are copied from `topology_stm32mp257.rs` and
 //! `stm32mp257_scenarios.rs`, not imported. Nothing here ran on the board;

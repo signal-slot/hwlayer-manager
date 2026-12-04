@@ -50,15 +50,15 @@ pointers, so the engine is probably a little smaller there, while
 
 | SoC | Planes in total | CRTCs | Reach of the connected output | Tag |
 |---|---|---|---|---|
-| RK3588 VOP2 (NanoPC-T6) | 8, one window each; two Primary (Cluster0, Cluster1), six Overlay, no cursor | 2 registered (`video_port0` active, `video_port1` disabled) | All 8 planes can sit on the active port, including Cluster1 (see the open question below) | observed 2026-11-28 ([observed/rk3588-topology.md](observed/rk3588-topology.md)) |
-| BCM2711 HVS5 (reTerminal CM4) | 60 | 6 (a writeback CRTC plus 5 pixelvalves); one connected (DSI) | 18 = own primary + 16 shared overlays + own cursor | 60 planes, 6 CRTCs, one connected: observed 2026-11-28 ([observed/bcm2711-cm4-topology.md](observed/bcm2711-cm4-topology.md)); the 18 and the 6 + 16 + 32 + 6 split: read from source ([hvs-backend-design.md](hvs-backend-design.md)) |
-| BCM2712 HVS6 (Raspberry Pi 5) | 56 | 4 | Active CRTC: its primary, 16 shared overlays, one extra plane = 18 | 56 planes, 4 CRTCs, 16 shared overlays, one extra plane per CRTC 1 to 3: observed 2026-11-28 ([observed/bcm2712-topology.md](observed/bcm2712-topology.md)); the extra plane being a cursor: read from source ([bcm2712-plane-count-source.md](bcm2712-plane-count-source.md)), not typed on the board |
+| RK3588 VOP2 (NanoPC-T6) | 8, one window each; two Primary (Cluster0, Cluster1), six Overlay, no cursor | 2 registered (`video_port0` active, `video_port1` disabled) | All 8 planes can sit on the active port, including Cluster1 (see the open question below) | observed 2026-11-28 ([docs/platform-capabilities.md (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6)) |
+| BCM2711 HVS5 (reTerminal CM4) | 60 | 6 (a writeback CRTC plus 5 pixelvalves); one connected (DSI) | 18 = own primary + 16 shared overlays + own cursor | 60 planes, 6 CRTCs, one connected: observed 2026-11-28 ([docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); the 18 and the 6 + 16 + 32 + 6 split: read from source ([hvs-backend-design.md](hvs-backend-design.md)) |
+| BCM2712 HVS6 (Raspberry Pi 5) | 56 | 4 | Active CRTC: its primary, 16 shared overlays, one extra plane = 18 | 56 planes, 4 CRTCs, 16 shared overlays, one extra plane per CRTC 1 to 3: observed 2026-11-28 ([docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)); the extra plane being a cursor: read from source ([bcm2712-plane-count-source.md](bcm2712-plane-count-source.md)), not typed on the board |
 | BCM2712, CRTC 0 | 34 planes reach only this CRTC (32 writeback overlays, primary, cursor) | | Not a display CRTC for the connected output | observed 2026-11-28 for 34 planes on CRTC 0 only; the 32 + 1 + 1 split read from source (same doc) |
 
 RK3588 open point: the probe showed Cluster1 (plane 39) with an output mask of
 `0b0` only because the probe lists connected outputs alone; whether it can
 reach `video_port1` is stated as inferred in
-[observed/rk3588-topology.md](observed/rk3588-topology.md). The mainline
+[docs/platform-capabilities.md (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6). The mainline
 source read in [rk-hvs-caps-finding.md](rk-hvs-caps-finding.md) gives 7 usable
 planes per port (own Cluster primary plus the six movable planes). Either way
 RK3588 is below 16.

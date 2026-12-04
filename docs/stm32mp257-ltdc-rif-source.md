@@ -22,7 +22,7 @@ The board runs ST's 6.6.129 kernel. Whether its device tree and RIF setup match 
 | The Linux LTDC node carries `access-controllers = <&rifsc 80>` (`cmn`). It has child nodes `l1l2` (`<&rifsc 119>`), `l3` (`<&rifsc 120>`) and `rot` (`<&rifsc 121>`), each with only `access-controllers` and `access-controller-names` | read from source | Linux `arch/arm64/boot/dts/st/stm32mp251.dtsi:2148-2170`, per [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md) |
 | The OP-TEE `stm32mp251.dtsi` LTDC node has the same `cmn` access controller and the same `l1l2`, `l3` and `rot` subnodes, with `status = "disabled"` | read from source | OP-TEE `core/arch/arm/dts/stm32mp251.dtsi` |
 | Layers 1 and 2 share one RIF id, so they can only change owner together. Layer 3 has its own id. The rotator has its own id | read from source (ids), inferred (the "together" consequence) | the rows above |
-| The board has the same ids: `0x77`, `0x78`, `0x79` on the children and `0x50` on the node | observed 2026-11-28 | [observed/stm32mp257-topology.md](observed/stm32mp257-topology.md) |
+| The board has the same ids: `0x77`, `0x78`, `0x79` on the children and `0x50` on the node | observed 2026-11-28 | [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) |
 
 ## Who owns the layers by default (the DK RIF configuration)
 
@@ -57,7 +57,7 @@ The board runs ST's 6.6.129 kernel. Whether its device tree and RIF setup match 
 | Their RISAF regions are `RISAFPROT(RISAF_REG_ID(13), RIF_CID0_BF\|RIF_CID1_BF, RIF_CID0_BF\|RIF_CID1_BF, RIF_UNUSED, RIF_NSEC, RIF_ENC_DIS, RIF_BREN_EN)` and the same with region 14, both under `&risaf4` (DDR) | read from source | OP-TEE `stm32mp257f-dk-ca35tdcid-rif.dtsi`, `core/include/dt-bindings/firewall/stm32mp25-risaf.h` |
 | Despite their names, both regions are non-secure in this configuration. CID0 and CID1 can read and write them, and they are not encrypted | inferred from the `RISAFPROT` arguments | |
 | The Linux `&ltdc` node on the DK has no `memory-region`, no `rotation-memory` and no `access-controllers` override. Nothing in the Linux DK files points at the two regions | read from source | Linux `stm32mp257f-dk.dts:645-663`; [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md), "Checkout read" |
-| Both nodes exist on the board, and the LTDC node has no `rotation-memory` | observed 2026-11-28 | [observed/stm32mp257-topology.md](observed/stm32mp257-topology.md) |
+| Both nodes exist on the board, and the LTDC node has no `rotation-memory` | observed 2026-11-28 | [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) |
 
 ## What the Linux driver does when a resource is not accessible
 

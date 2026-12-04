@@ -14,8 +14,8 @@ no code was run.
   Line numbers below refer to that commit. Every source claim is tagged
   *read from source (v6.18)*.
 - The vendor (Rockchip BSP) tree was not read.
-- Board data comes from `docs/observed/rk3588-props.md` and
-  `docs/observed/rk3588-topology.md` (both observed 2026-11-28). No
+- Board data comes from `docs/platform-capabilities.md` (RK3588 section) and
+  `docs/platform-capabilities.md` (RK3588 section) (both observed 2026-11-28). No
   `docs/rk3588-vop2-session-*.md` exists yet on this tree.
 
 ## Q3: how does KMS tell a Cluster window from an Esmart window?
@@ -56,7 +56,7 @@ an Esmart window if `IN_FORMATS` lists only `LINEAR` and `rotation` offers at
 most `REFLECT_Y`. Inferred: the two tests agree on every window in the
 `rk3588_vop_win_data` table.
 
-**Board check (observed 2026-11-28):** `docs/observed/rk3588-props.md` records
+**Board check (observed 2026-11-28):** `docs/platform-capabilities.md` (RK3588 section) records
 Cluster0..3 with 14 formats under 9 AFBC modifiers and no `LINEAR`, and
 Esmart0..3 with 21 formats and `LINEAR` only. This matches the source. The
 board recorded the types Cluster0 Primary (CRTC 0 only), Cluster1 Primary
@@ -65,7 +65,7 @@ assignment loops above for two connected video ports.
 
 Not settled: the raw `rotation` bitmask on the board was recorded only as the
 current value (`1`), not the property's supported set
-(`docs/observed/rk3588-props.md`). See "Still open".
+(`docs/platform-capabilities.md` (RK3588 section)). See "Still open".
 
 ## Q8: do Cluster win1 and the Esmart multi-area sub-windows become KMS planes?
 
@@ -92,7 +92,7 @@ plane.**
 
 **Board check (observed 2026-11-28):** the board shows 8 planes, zpos range
 0..=7, names `Cluster0-win0`..`Esmart3-win0` in debugfs
-(`docs/observed/rk3588-topology.md`, `docs/observed/rk3588-props.md`). This
+(`docs/platform-capabilities.md` (RK3588 section), `docs/platform-capabilities.md` (RK3588 section)). This
 matches the source: no win1 or multi-area planes exist.
 
 ## Still open

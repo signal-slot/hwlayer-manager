@@ -1,7 +1,7 @@
 //! Layer opacity (plane alpha) through the C API on a modelled STM32MP257.
 //!
 //! MODELLED / INFERRED: no hardware claim. The topology and helpers are those
-//! of `stm32mp257_ffi.rs` (a model of `docs/observed/stm32mp257-topology.md`):
+//! of `stm32mp257_ffi.rs` (a model of `docs/platform-capabilities.md` (STM32MP257 section)):
 //! one 1920x1080 output, planes 34, 42 and 49, all declaring plane alpha, as
 //! the `Stm32Ltdc` profile claims (read from source, not seen in a picture:
 //! session C Q1 is "not run"). The C API exposes one opacity knob,

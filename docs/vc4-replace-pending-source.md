@@ -25,7 +25,7 @@ can a commit that has not latched be replaced, and what is reported).
     lineages).
 - **inferred**: a conclusion of this note. A line without a tag is inferred.
 - Board facts (the boards' kernel versions) are in
-  [`observed/bcm2712-topology.md`](observed/bcm2712-topology.md) and are not repeated here.
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) and are not repeated here.
   Whether the boards run these exact kernels is HVS question 7 and is not decided here.
 
 ## 1. How the engine models `replace_pending`

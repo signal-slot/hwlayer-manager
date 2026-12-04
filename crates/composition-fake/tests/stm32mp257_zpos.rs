@@ -1,7 +1,7 @@
 //! zpos order and swap-z on the modelled STM32MP257F-DK (LTDC) planes.
 //!
 //! MODEL, NOT A HARDWARE RESULT. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md`: planes 34 (Primary), 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section): planes 34 (Primary), 42 and 49
 //! (Overlay), each with a mutable zpos range 0..=2, all taking RGB. The
 //! expected behaviour is read from source, not observed:
 //! `docs/stm32mp257-ltdc-blend-source.md` section 1 (every plane has a

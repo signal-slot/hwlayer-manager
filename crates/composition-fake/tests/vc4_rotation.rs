@@ -4,14 +4,14 @@
 //! Today's mask. composition-drm neither reads nor programs the `rotation`
 //! property, and the `Vc4Hvs5`/`Vc4Hvs6` profiles add no transform claim, so
 //! every vc4 plane reaches the engine with `transforms == 0`
-//! (`docs/observed/bcm2711-cm4.md`, `docs/observed/bcm2712.md`, observed
+//! (`docs/platform-capabilities.md` (BCM2711 section), `docs/platform-capabilities.md` (BCM2712 section), observed
 //! 2026-11-28). Only `Normal` passes; every other transform is refused with
 //! `RejectReasons::TRANSFORM` and the engine has no fallback, it reports
 //! `NoPlane`.
 //!
 //! Recorded property. BCM2712 `rotation` offers rotate-0, rotate-180,
 //! reflect-x and reflect-y on every plane, no 90/270 (observed 2026-11-28,
-//! `docs/observed/bcm2712-topology.md`). BCM2711 has only the current value
+//! `docs/platform-capabilities.md` (BCM2712 section)). BCM2711 has only the current value
 //! (rotate-0) recorded; the source says 0/180/reflect-x/reflect-y for both
 //! generations (`docs/vc4-transform-source.md`, read from source, not run).
 //!

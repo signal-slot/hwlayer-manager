@@ -41,7 +41,7 @@ Verdict: capture fails (MCP relay HTTP 404, no screenshot tool registered;
 
 This is the same error as in sessions C (2026-11-28) and in every KVM
 rehearsal so far, the newest being the fifth, 2026-11-29 05:58 UTC
-([docs/observed/stm32mp257-kvm.md](observed/stm32mp257-kvm.md#kvm-rehearsal-2026-11-29-0558-utc-fifth)).
+([docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc)).
 The causes and options are discussed in
 [stm32mp257-kvm-404-analysis.md](stm32mp257-kvm-404-analysis.md).
 

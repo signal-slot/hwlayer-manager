@@ -2,7 +2,7 @@
 //!
 //! HYPOTHETICAL / INFERRED MODEL. Not board evidence, and not evidence for
 //! WP5-07 or for M1, M2 or M3. The recorded topology
-//! (`docs/observed/stm32mp257-topology.md`) has ONE CRTC with planes 34, 42
+//! (`docs/platform-capabilities.md` (STM32MP257 section)) has ONE CRTC with planes 34, 42
 //! and 49. This file mirrors `crates/composition-fake/tests/
 //! stm32mp257_two_output.rs`: an invented second output, with planes 34 and
 //! 42 on output 0 (DSI) and planes 49 and an invented plane 50 on output 1

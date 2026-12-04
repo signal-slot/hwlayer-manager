@@ -16,7 +16,7 @@ the source says; where the source does not settle a point it says so.
 - Because only those two directories were checked out, the generic atomic
   helper code (`drivers/gpu/drm/drm_atomic_helper.c`) was **not** read. Claims
   about it are tagged `inferred`, with the header text that supports them.
-- The NanoPC-T6 kernel recorded in `docs/observed/rk3588-*.md` is
+- The NanoPC-T6 kernel recorded in `docs/platform-capabilities.md (RK3588 section)*.md` is
   `6.18.55-current-rockchip64` (Armbian). That is a 6.18 stable tree, not the
   exact v6.18 tag; a difference in these functions between v6.18 and 6.18.55
   was not checked (inferred: stable releases rarely touch this path).

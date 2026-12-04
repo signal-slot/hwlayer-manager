@@ -52,7 +52,7 @@ All eight words equal the ones recorded for ST's 6.6 tree in [`stm32mp257-ltdc-y
 | Formats added | Per layer, from `LTDC_L1C1R` bits: `YIA` adds YUYV, YVYU, UYVY, VYUY; `YSPA` adds NV12, NV21; `YFPA` adds YUV420, YVU420 | read from source | `ltdc.c` 353-368 (lists), 1604-1619 |
 | Layers | One primary (layer index 0) and overlays created in a loop, each through the same `ltdc_plane_create`; the code has no per-index YUV rule, the capability is the layer's own hardware register value | read from source | `ltdc.c` 1657, 1693, 1605 |
 | Which index has the bits | Hardware register, not stated in the file | not read | |
-| On the board | Plane 42 (Overlay, layer 1) is the only plane with NV12, NV21, YU12, YV12; planes 34 and 42 carry COLOR_ENCODING/COLOR_RANGE, plane 49 has neither, per the topology note and the older YUV note | observed 2026-11-28 (not re-observed here) | [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md); [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) |
+| On the board | Plane 42 (Overlay, layer 1) is the only plane with NV12, NV21, YU12, YV12; planes 34 and 42 carry COLOR_ENCODING/COLOR_RANGE, plane 49 has neither, per the topology note and the older YUV note | observed 2026-11-28 (not re-observed here) | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc); [`stm32mp257-ltdc-yuv-source.md`](stm32mp257-ltdc-yuv-source.md) |
 
 ## Expected RGB of the NV12 test colours
 

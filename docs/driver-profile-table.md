@@ -21,11 +21,11 @@ Output of 2026-12-03 (rows regenerated; `Imx8mpLcdifv3` added, and the `Rotation
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Generic` | unchanged | P,O1,O2,C: none | P,O1,O2,C: none | none | unchanged | unchanged | unchanged | none (only what KMS reports) |
 | `Imx95Dpu` | unchanged | P,O1,O2: up 2048x, no down; C: none | P,O1,O2: 8192x8192; C: none | any x6 over all planes; scaled-h/scaled-v/yuv x4 over all planes; scaled-h x1 over all planes; scaled-v x1 over all planes | unchanged | unchanged | unchanged | [imx95-dpu-source-6.6.md](imx95-dpu-source-6.6.md), [platform-capabilities.md](platform-capabilities.md) |
-| `Stm32Ltdc` | unchanged | P,O1: up 1080x, no down; O2,C: none | P,O1,O2,C: none | none | P,O1,O2: coverage; C: opaque+premultiplied+coverage | unchanged | unchanged | [stm32mp257-ltdc-board.md](stm32mp257-ltdc-board.md), [observed/stm32mp257.md](observed/stm32mp257.md), [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md) |
+| `Stm32Ltdc` | unchanged | P,O1: up 1080x, no down; O2,C: none | P,O1,O2,C: none | none | P,O1,O2: coverage; C: opaque+premultiplied+coverage | unchanged | unchanged | [stm32mp257-ltdc-board.md](stm32mp257-ltdc-board.md), [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc), [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md) |
 | `Rk3588Vop2` | unchanged | P,O1,O2,C: up 8x, down 8x | P,O1,O2,C: 4096x4320 | any x4 over all planes | unchanged | changed | unchanged | [rk3588-vop2-limits-source.md](rk3588-vop2-limits-source.md), [rk3588-mainline-source.md](rk3588-mainline-source.md), [rk3588-dt-source.md](rk3588-dt-source.md) |
-| `Vc4Hvs5` | unchanged | P,O1,O2: up 32x, down 2x; C: none | P,O1,O2: 8191x7680; C: none | scaled-v/yuv x8 over all planes | unchanged | unchanged | unchanged | [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [observed/bcm2711-cm4.md](observed/bcm2711-cm4.md) |
-| `Vc4Hvs6` | unchanged | P,O1,O2: up 32x, down 2x; C: none | P,O1,O2: 8192x8192; C: none | scaled-v/yuv x4 over all planes; any x16 over all planes | unchanged | changed | 8 of 12 pairs removed | [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [observed/bcm2712.md](observed/bcm2712.md) |
-| `Imx8mpLcdifv3` | unchanged | P,O1,O2,C: none | P,O1,O2,C: none | none | unchanged | unchanged | unchanged | [imx8mp-x2-board.md](imx8mp-x2-board.md), [observed/imx8mp-x2-2026-11-28/](observed/imx8mp-x2-2026-11-28/README.md), [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) |
+| `Vc4Hvs5` | unchanged | P,O1,O2: up 32x, down 2x; C: none | P,O1,O2: 8191x7680; C: none | scaled-v/yuv x8 over all planes | unchanged | unchanged | unchanged | [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) |
+| `Vc4Hvs6` | unchanged | P,O1,O2: up 32x, down 2x; C: none | P,O1,O2: 8192x8192; C: none | scaled-v/yuv x4 over all planes; any x16 over all planes | unchanged | changed | 8 of 12 pairs removed | [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) |
+| `Imx8mpLcdifv3` | unchanged | P,O1,O2,C: none | P,O1,O2,C: none | none | unchanged | unchanged | unchanged | [imx8mp-x2-board.md](imx8mp-x2-board.md), [docs/platform-capabilities.md (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3), [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) |
 
 ## Basis of each profile's values
 
@@ -46,7 +46,7 @@ Code documentation: `DriverProfile::Imx95Dpu`. Evidence: [imx95-dpu-source-6.6.m
 
 ### Stm32Ltdc
 
-Code documentation as of 2026-11-28: `DriverProfile::Stm32Ltdc`. Evidence: [stm32mp257-ltdc-board.md](stm32mp257-ltdc-board.md), [observed/stm32mp257.md](observed/stm32mp257.md), [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md).
+Code documentation as of 2026-11-28: `DriverProfile::Stm32Ltdc`. Evidence: [stm32mp257-ltdc-board.md](stm32mp257-ltdc-board.md), [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc), [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md).
 
 - Upscale up to 1080x, no downscale: downscale refusal is read from source and observed 2026-11-27 (0.5, 0.75 and 0.9 refused on all three planes); 1080x is the largest factor observed accepted on every axis, observed 2026-11-27, so it is a floor of what was tried, not a hardware cap (any cap in the reference manual was not read).
 - Scaling on the primary plane and the first overlay only: observed 2026-11-27 on one board (the second overlay accepted only 1.0). That it is layers 0 and 1 in plane order is inferred.
@@ -65,13 +65,13 @@ Code documentation: the module documentation of `crates/composition-drm/src/prof
 
 ### Imx8mpLcdifv3
 
-Code documentation: the module documentation of `crates/composition-drm/src/profile/imx8mp.rs`. Evidence: [imx8mp-x2-board.md](imx8mp-x2-board.md), [observed/imx8mp-x2-2026-11-28/](observed/imx8mp-x2-2026-11-28/README.md), [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md).
+Code documentation: the module documentation of `crates/composition-drm/src/profile/imx8mp.rs`. Evidence: [imx8mp-x2-board.md](imx8mp-x2-board.md), [docs/platform-capabilities.md (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3), [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md).
 
 - No scaling on any non-cursor plane (the baseline's cursor has none either): read from source and observed 2026-11-28 (TEST_ONLY scaling refused with ERANGE on the Armadillo-X2). The profile also marks non-cursor planes full-output-only; that flag is not a column of this table, see the board note. No resource groups, blend or format claim (inferred: nothing observed calls for one). Single board, so not shown to hold elsewhere.
 
 ### Vc4Hvs5 and Vc4Hvs6
 
-Code documentation as of 2026-11-28: the module documentation of `crates/composition-drm/src/profile/vc4.rs`. Evidence: [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [observed/bcm2711-cm4.md](observed/bcm2711-cm4.md) (BCM2711, reTerminal CM4), [observed/bcm2712.md](observed/bcm2712.md) (BCM2712, Raspberry Pi 5).
+Code documentation as of 2026-11-28: the module documentation of `crates/composition-drm/src/profile/vc4.rs`. Evidence: [vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), [docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) (BCM2711, reTerminal CM4), [docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (BCM2712, Raspberry Pi 5).
 
 - Scaling up to 32x and down to 2x on every non-cursor plane: observed 2026-11-27 on both boards. These are the ends of the tested ladder, not rejections, so the real range is wider. The source maxima are read from source. Cursor planes are not scaled (inferred).
 - Largest source: HVS5 8191x7680 and HVS6 8192x8192. HVS5 width is read from source; the height is an inferred bound. The HVS6 value is inferred.

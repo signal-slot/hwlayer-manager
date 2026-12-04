@@ -50,7 +50,7 @@ There is no process. A profile is a function that adds limits that KMS does not 
 
 ### Q10. What was measured on hardware?
 
-On the Verdin iMX95, in runs of 2026-11-27 ([`m1-imx95-report.md`](m1-imx95-report.md), observed 2026-11-27): a `rotate` run of 3000 frames with 0 dropped frames and releases in order; 16 accepted and 4 refused frames in the planner with named reasons; `Engine::validate` with `TEST_ONLY` at a median of 135 to 142 µs; submit to latched at a median of about 11.2 ms. Planner cost alone, bandwidth, power, input-to-photon latency and the CPU and memory of `drm-lease-manager` are **not measured** (same report, "Condition 7 fields"). Other boards have observation files under `docs/observed/`; none is a compositor trial. Nothing was measured on any board for `advise` itself (**not measured**; host figures only, [`advise-host-metrics.md`](advise-host-metrics.md), observed on host 2026-11-28, not a hardware result).
+On the Verdin iMX95, in runs of 2026-11-27 ([`m1-imx95-report.md`](m1-imx95-report.md), observed 2026-11-27): a `rotate` run of 3000 frames with 0 dropped frames and releases in order; 16 accepted and 4 refused frames in the planner with named reasons; `Engine::validate` with `TEST_ONLY` at a median of 135 to 142 µs; submit to latched at a median of about 11.2 ms. Planner cost alone, bandwidth, power, input-to-photon latency and the CPU and memory of `drm-lease-manager` are **not measured** (same report, "Condition 7 fields"). Other boards have observation files under `docs/platform-capabilities.md`; none is a compositor trial. Nothing was measured on any board for `advise` itself (**not measured**; host figures only, [`advise-host-metrics.md`](advise-host-metrics.md), observed on host 2026-11-28, not a hardware result).
 
 ### Q11. Does the planner agree with libliftoff?
 
@@ -78,7 +78,7 @@ Not for the standalone leased output. On the Verdin iMX95 the engine ran on a le
 
 ### Q16. Does a compositor work next to `drm-lease-manager`?
 
-One observation on a reTerminal CM4, 2026-11-28 ([`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md)): a compositor and the lease manager cannot both hold DRM master of the same card, so side by side failed. Two lease clients on two connectors ran at the same time, but the second one was the test harness, not a compositor. The compositor on that image is not a lease client of `drm-lease-manager`, so the route that would work is a compositor that is itself a lease client (inferred in that file). No result exists for Weston or for the i.MX95 (**not measured**, open issue WP5-07 in [`open-issues.md`](open-issues.md)).
+One observation on a reTerminal CM4, 2026-11-28 ([`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)): a compositor and the lease manager cannot both hold DRM master of the same card, so side by side failed. Two lease clients on two connectors ran at the same time, but the second one was the test harness, not a compositor. The compositor on that image is not a lease client of `drm-lease-manager`, so the route that would work is a compositor that is itself a lease client (inferred in that file). No result exists for Weston or for the i.MX95 (**not measured**, open issue WP5-07 in [`open-issues.md`](open-issues.md)).
 
 ### Q17. Which Weston is on the target board?
 

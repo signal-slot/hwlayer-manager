@@ -2,7 +2,7 @@
 //! (LTDC) topology, on the fake backend (SoW §5.4 and §10, portability).
 //!
 //! INFERRED, NOT OBSERVED. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC; NV12 on plane 42 only; no scaling and no
 //! transform claimed). Nothing here ran on the board. How the real LTDC
 //! driver clips or refuses a window that leaves the screen is not tested and

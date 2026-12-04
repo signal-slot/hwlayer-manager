@@ -63,7 +63,7 @@ and `planner_props.rs` (conflicts, resources), `rotation.rs`, `event_order.rs`, 
 Host only: all of it. **Board run: none, by design**; these tests need no hardware. Per-platform
 capability tables also have host tests on recorded kernel data (`crates/composition-drm/tests/`,
 for example `profile_*.rs`, `*_recorded.rs`), and those recordings come from dated board sessions
-under `docs/observed/` (each file name carries its date, 2026-11-28 for the ones on main). The test itself still runs on the
+under `docs/platform-capabilities.md` (each file name carries its date, 2026-11-28 for the ones on main). The test itself still runs on the
 host only.
 
 ## 2. Fake-backend property and fuzz tests (malformed frames, adversarial event order)
@@ -158,8 +158,8 @@ page repeats nothing beyond which rows ran and when.
   [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
   That page records A6 (display recovery) as FAIL and A5 as PASS on that run; read it for the
   reason.
-- Other dated sessions are under [`observed/`](observed/) (for example
-  `observed/bcm2711-cm4-coexistence-2026-11-28.md`, `observed/bcm2712-two-outputs-2026-11-28.md`).
+- Other dated sessions are under [`platform-capabilities.md`](platform-capabilities.md) (for example
+  `docs/platform-capabilities.md` (BCM2711 section), `docs/platform-capabilities.md` (BCM2712 section)).
 
 Lease loss and display recovery against a lease manager on the target boards of the SoW, and
 the AM62P and Zephyr paths: not measured on this page; their plans and any results are in

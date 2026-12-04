@@ -3,16 +3,16 @@
 //!
 //! This is a MODEL, not a hardware result: the fake backend has no HVS, no
 //! kernel and no `TEST_ONLY`. The data is copied from
-//! `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md` ("Plane topology
+//! `docs/platform-capabilities.md` (BCM2711 section) ("Plane topology
 //! with two outputs", observed 2026-11-28, kernel 6.12.47+rpt-rpi-v8,
 //! `probe` example): output 0 = CRTC 102 (HDMI-A-1) with primary 91 and
 //! cursor 688; output 1 = CRTC 90 (DSI-1) with primary 79 and cursor 677;
 //! overlays 127 ... 292 reach both (mask `0b11`); the `MAX_PLANES` cap
 //! (16) drops overlays 259, 270, 281 and 292 from the listing. Cursor zpos
 //! 1..=17, primary fixed 0, overlays 1..=17, plane alpha, three blend modes:
-//! `docs/observed/bcm2711-cm4-writeback.md` (observed 2026-11-28).
+//! `docs/platform-capabilities.md` (BCM2711 section) (observed 2026-11-28).
 //! The source rows (one cursor per CRTC, overlays a pool shared by all
-//! non-TXP CRTCs) are in `docs/observed/vc4-hvs-source.md` (read from
+//! non-TXP CRTCs) are in `docs/platform-capabilities.md` (BCM2712/BCM2711 HVS section) (read from
 //! source).
 //!
 //! What the tests show: composition-core's planner looks at output reach,

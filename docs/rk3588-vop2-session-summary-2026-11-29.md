@@ -50,7 +50,7 @@ Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md
 
 Evidence tag: observed (2026-11-28, host UTC) for the property sets, modifiers and types; read from source for the table; inferred for the profile rule.
 
-Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) (section Q3), [`rk3588-window-class-source.md`](rk3588-window-class-source.md), [`observed/rk3588-props.md`](observed/rk3588-props.md).
+Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) (section Q3), [`rk3588-window-class-source.md`](rk3588-window-class-source.md), [`docs/platform-capabilities.md` (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6).
 
 ## Q4. Are eight simultaneous windows possible?
 
@@ -87,7 +87,7 @@ Support: [`rk3588-vop2-zpos-session-2026-11-28.md`](rk3588-vop2-zpos-session-202
 
 Evidence tag: observed (2026-11-28, host UTC) for the eight planes; read from source (`v6.18`) for the window table; inferred for the `MAX_PLANES` remark.
 
-Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) (section Q8), [`rk3588-window-class-source.md`](rk3588-window-class-source.md), [`observed/rk3588-topology.md`](observed/rk3588-topology.md).
+Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md) (section Q8), [`rk3588-window-class-source.md`](rk3588-window-class-source.md), [`docs/platform-capabilities.md` (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6).
 
 ## Q9. Overlay flip and Latched semantics
 

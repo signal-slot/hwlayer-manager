@@ -121,7 +121,7 @@ No timing criterion is set: nothing here is a performance test, and no number wo
 
 ## 7. What to record
 
-In a new file under `docs/observed/` (name chosen at run time, dated), with these tags:
+In a new file under `docs/platform-capabilities.md` (name chosen at run time, dated), with these tags:
 
 - observed (with date): manifest and layer revisions, `weston --version`, the Weston package version, whether
   `weston --help` shows `--drm-lease`, the kernel version, the drm-lease-manager revision and the ini used (plane

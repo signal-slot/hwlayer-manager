@@ -216,7 +216,7 @@ Two inferred consequences:
 
 Recorded 2026-11-27, kernel 6.18.55-current-rockchip64
 (`crates/composition-drm/tests/data/rk3588/props-2026-11-27.txt`, and
-`docs/observed/rk3588-topology.md`, 2026-11-28). The observed data are the
+`docs/platform-capabilities.md` (RK3588 section), 2026-11-28). The observed data are the
 reference for the board; the following compares them with the source text.
 
 | Item | Source (this doc) | Observed | Verdict |

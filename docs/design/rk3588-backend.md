@@ -7,10 +7,10 @@ questions a board session must answer.
 
 Tags, as in `docs/platform-capabilities.md`:
 
-- **observed 2026-11-28**: from `docs/observed/rk3588-topology.md` (one
+- **observed 2026-11-28**: from `docs/platform-capabilities.md` (RK3588 section) (one
   topology session, Armbian `6.18.55-current-rockchip64`, DRM driver
   `rockchip`, no frame submitted).
-- **read from source (file / pin)**: from `docs/observed/rk3588-source.md`
+- **read from source (file / pin)**: from `docs/platform-capabilities.md` (RK3588 section)
   (vendor `rockchip-linux/kernel` `develop-6.1` @ `77168c8d5ab8`, nothing run)
   or from this repository's code as written. Mainline was **not** read.
 - **inferred**: a conclusion from the above, neither seen nor stated.

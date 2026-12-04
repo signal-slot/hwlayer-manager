@@ -1,6 +1,6 @@
 #!/bin/bash
 # Test for modetest-planes-parse.py on a hand-written STM32MP257-shaped dump
-# (planes 34, 42, 49; from docs/observed/stm32mp257-topology.md; no addresses).
+# (planes 34, 42, 49; from docs/platform-capabilities.md (STM32MP257 section); no addresses).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 py="$here/modetest-planes-parse.py"

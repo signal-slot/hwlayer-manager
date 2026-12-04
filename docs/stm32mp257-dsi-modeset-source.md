@@ -8,7 +8,7 @@ One tree only: ST's public `STMicroelectronics/linux`, tag `v6.6-stm32mp-r3.1`, 
 <https://raw.githubusercontent.com/STMicroelectronics/linux/548f960c059bc4b9165cb69895fd67551f6061ca/drivers/gpu/drm/stm/dw_mipi_dsi-stm.c>
 and numbered as fetched. A second file, `drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi.c` at the same commit (fetched the same way), is cited as `core:LINE`. A bare `:LINE` refers to the glue file.
 
-Why this tag: `docs/observed/stm32mp257.md` names the board image as OpenSTLinux `5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10` (kernel 6.6.129), and `docs/stm32mp257-ltdc-source-diff-6.6.md` found `548f960c` to be the only ST 6.6 ref at sublevel 129. That the board kernel was built from that commit is **inferred**, as stated there.
+Why this tag: `docs/platform-capabilities.md` (STM32MP257 section) names the board image as OpenSTLinux `5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10` (kernel 6.6.129), and `docs/stm32mp257-ltdc-source-diff-6.6.md` found `548f960c` to be the only ST 6.6 ref at sublevel 129. That the board kernel was built from that commit is **inferred**, as stated there.
 
 ## Structure of the glue (read from source)
 

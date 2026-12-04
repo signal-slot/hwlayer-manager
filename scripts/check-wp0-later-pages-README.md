@@ -8,8 +8,8 @@ no dependencies. POSIX `awk`. Read-only.
 The default `ROOT` is the repository holding the script. A test may pass a
 fixture root instead. `ROOT/docs/observed` is read case-sensitively:
 
-- `docs/observed/bcm2712-wp0-later-*.md` (Raspberry Pi 5, BCM2712 vc4)
-- `docs/observed/imx95-wp0-later-*.md` (Verdin iMX95)
+- `docs/platform-capabilities.md (BCM2712 section)*.md` (Raspberry Pi 5, BCM2712 vc4)
+- `docs/platform-capabilities.md (i.MX95 section)*.md` (Verdin iMX95)
 
 It checks nothing else and touches no other file. **When no such page exists,
 it prints nothing and exits 0.** It does not decide whether any scenario
@@ -113,7 +113,7 @@ scripts explicitly, it does not discover them by glob).
 
 ## Skeletons
 
-BCM2712 page (`docs/observed/bcm2712-wp0-later-2026-11-29.md`, with a sibling
+BCM2712 page (`docs/platform-capabilities.md` (BCM2712 section), with a sibling
 directory `bcm2712-wp0-later-2026-11-29/` holding the raw logs):
 
 ```
@@ -132,7 +132,7 @@ These runs are portability evidence and count toward no milestone.
 | producer-crash | BLOCKED | the external producer binary was not cross-built for this run |
 ```
 
-i.MX95 page (`docs/observed/imx95-wp0-later-2026-11-29.md`, same rules, plus
+i.MX95 page (`docs/platform-capabilities.md` (i.MX95 section), same rules, plus
 a sibling log directory):
 
 ```

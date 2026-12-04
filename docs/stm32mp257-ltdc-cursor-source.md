@@ -34,7 +34,7 @@ Date of reading: 2026-11-29. **Nothing here is a board measurement and no board 
 
 | Item | Source says | Recorded / profile says | Match |
 | --- | --- | --- | --- |
-| Plane types | Layer 0 Primary, other layers Overlay, no Cursor | [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md): 34 Primary (layer 0), 42 Overlay (layer 1), 49 Overlay (layer 2) | yes |
+| Plane types | Layer 0 Primary, other layers Overlay, no Cursor | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc): 34 Primary (layer 0), 42 Overlay (layer 1), 49 Overlay (layer 2) | yes |
 | Cursor plane | none | the topology lists no cursor plane; `profile.rs` doc comment on `Stm32Ltdc` says "The board has no cursor plane (observed)" | yes |
 | zpos | mutable 0 to `nb_layers - 1`, defaults 0, 1, 2 | 0..2 on all three, defaults 0, 1, 2 | yes |
 | Rotation | 90/270 on the primary only (needs `crtc_rotation`); overlays 0 and reflections | 34: rotate-0/90/180/270, reflect-x/y; 42 and 49: rotate-0, reflect-x/y | yes |

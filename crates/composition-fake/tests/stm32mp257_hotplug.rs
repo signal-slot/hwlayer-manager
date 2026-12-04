@@ -2,7 +2,7 @@
 //! topology, on the fake backend (SoW §10, X-02; open-issues X-07).
 //!
 //! HOST EVIDENCE, TAGGED INFERRED. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC, connector HDMI-A-1 behind the ADV7535
 //! bridge; NV12 on plane 42 only; no scaling claimed). Nothing here ran on
 //! the board. These tests never count toward M1, M2 or M3. They show only

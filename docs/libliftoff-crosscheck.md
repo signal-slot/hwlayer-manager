@@ -9,7 +9,7 @@
 | libliftoff (`https://gitlab.freedesktop.org/emersion/libliftoff.git`, MIT, `meson.build` says version `0.6.0-dev`) | `c4226a79b7a52f59bb51789b1eda112658609125` (`c4226a7`), committed 2026-08-24, as pinned in `docs/wp5-gap-analysis.md` section "What was read" | **Read 2026-11-28** from the snapshot archive of that commit (`https://gitlab.freedesktop.org/emersion/libliftoff/-/archive/c4226a79b7a52f59bb51789b1eda112658609125/libliftoff-c4226a79b7a52f59bb51789b1eda112658609125.tar.gz`, unpacked in `$TMPDIR`; a `git clone` failed here with a credential-helper error, so the commit id is the one in the archive URL and was not checked against git objects). Files read in full in this session: `alloc.c`, `plane.c`, `layer.c`, `device.c`, `meson.build`, `test/meson.build`, `test/libdrm_mock.c`. Not read: `output.c`, `private.h`, `include/libliftoff.h` (read by the gap analysis, not again), `test/test_*.c`, `README.md`, `doc/`. Rows tagged **source (lo@c4226a7)** below name the file. Anything marked **recalled** was not in the files read. |
 | `crates/composition-core/src/{caps,planner,types}.rs` | this repository at `107c5c9` | read 2026-11-28 |
 | `crates/composition-drm/src/profile.rs` (`Imx95Dpu`) | same | read 2026-11-28 |
-| `docs/observed/*.md` | same | file list read 2026-11-28; the RK3588 topology (`rk3588-topology.md`) read in part. `docs/observed/` is owned by plan #454 and was not changed. |
+| the staging records of the former `docs/observed` directory (since folded into `docs/platform-capabilities.md`) | same | file list read 2026-11-28; the RK3588 topology (`rk3588-topology.md`) read in part. `docs/platform-capabilities.md` is owned by plan #454 and was not changed. |
 
 Tags: **source (this repo)**, **source (lo@c4226a7)** (via the gap analysis), **recalled** (prior knowledge, unchecked), **proposal**, **inferred**. A "dated observation" appears only for what the observed documents record, and they say so themselves.
 
@@ -47,7 +47,7 @@ Consequence (inferred): to run libliftoff without a GPU, the harness must presen
 
 ## 3. What the capability dumps contain
 
-`docs/observed/` holds topology documents for RK3588, BCM2711, BCM2712 and STM32MP257 (and source notes). **It holds no i.MX95 topology yet** (the M1 WP0 capture belongs to plan #453). The RK3588 document is the model: per-plane id, DRM type, `possible_crtcs` as the probe's `outputs` mask, zpos range, alpha flag, blend list, formats with modifiers, and the raw `probe` output. Facts that matter for the harness:
+`docs/platform-capabilities.md` holds topology documents for RK3588, BCM2711, BCM2712 and STM32MP257 (and source notes). **It holds no i.MX95 topology yet** (the M1 WP0 capture belongs to plan #453). The RK3588 document is the model: per-plane id, DRM type, `possible_crtcs` as the probe's `outputs` mask, zpos range, alpha flag, blend list, formats with modifiers, and the raw `probe` output. Facts that matter for the harness:
 
 - The `probe` prints at most 32 formats per plane, and `composition-core` stores at most `MAX_FORMATS = 32` per plane (source (this repo): `limits.rs`). Dumps of planes with more format/modifier pairs are **truncated** (observed, per `rk3588-topology.md`: the Cluster planes' lists end mid-modifier-group). Any cross-check over a truncated dump compares against a plane that accepts fewer formats than the real one.
 - The probe reports scaling as "not claimed" for DRM planes; KMS has no scaling-limit property. Scaling limits come only from a `DriverProfile`.

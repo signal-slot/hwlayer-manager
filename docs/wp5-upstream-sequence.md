@@ -107,7 +107,7 @@ Open facts that limit the AGL step:
 - The Weston on the Verdin image reported 12.0.4, observed 2026-11-27 ([`m1-imx95-report.md`](m1-imx95-report.md)).
 - Lease support in that image's Weston is open issue WP5-01.
 - AGL's patches are `Upstream-Status: Pending` and target Weston 13.0.x (recorded, [`weston-imx-lease.md`](weston-imx-lease.md)).
-- A Weston-owned output beside a leased one has a coexistence record in [`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md). Read its result there. It is not an i.MX95 result (inferred).
+- A Weston-owned output beside a leased one has a coexistence record in [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal). Read its result there. It is not an i.MX95 result (inferred).
 
 **Exit:** a patch exists only after a maintainer's request. If none comes, take the separate-library form, which needs no upstream step.
 

@@ -2,8 +2,8 @@
 //! output, past the number of planes the engine can use.
 //!
 //! A MODEL, not a hardware result. Topologies are copied from
-//! `docs/observed/bcm2712-topology.md`, `docs/observed/bcm2712.md` (RPi5, HVS6,
-//! kernel 6.18.50+rpt-rpi-2712) and `docs/observed/bcm2711-cm4.md` (reTerminal
+//! `docs/platform-capabilities.md` (BCM2712 section), `docs/platform-capabilities.md` (BCM2712 section) (RPi5, HVS6,
+//! kernel 6.18.50+rpt-rpi-2712) and `docs/platform-capabilities.md` (BCM2711 section) (reTerminal
 //! CM4, HVS5, kernel 6.12.47+rpt-rpi-v8), observed 2026-11-28. The cut applied
 //! to the kernel planes is a model of `keep_planes` in composition-drm
 //! (reachable first, primaries, cursors, then overlays, `MAX_PLANES`).

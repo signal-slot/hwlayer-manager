@@ -11,9 +11,9 @@
 //!
 //! * Planes, formats, zpos, blend modes, plane alpha, output size and
 //!   refresh: the KMS probe recorded on the Verdin iMX95,
-//!   `docs/observed/imx95-scenarios-2026-11-28/caps-2026-11-29-probe.txt`
+//!   `docs/platform-capabilities.md` (i.MX95 section)
 //!   (observed 2026-11-29, kernel `6.6.157-7.8.0`). Plane ids and the plane
-//!   list are also in `docs/observed/imx95-scenarios-2026-11-28.md` (DRM row).
+//!   list are also in `docs/platform-capabilities.md` (i.MX95 section) (DRM row).
 //! * Scaling limits, `max_source` and the shared fetch-unit / scaler
 //!   resource groups: `DriverProfile::Imx95Dpu` in
 //!   `crates/composition-drm/src/profile.rs` (read from the 6.6 driver

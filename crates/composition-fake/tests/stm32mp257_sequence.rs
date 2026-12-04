@@ -1,7 +1,7 @@
 //! Long deterministic frame sequence on the MODELLED STM32MP257F-DK (LTDC)
 //! topology (SoW §10). Model only, not a hardware result: the capabilities
 //! are copied from `topology_stm32mp257.rs` (typed in from
-//! `docs/observed/stm32mp257-topology.md`). A small inline LCG with a fixed
+//! `docs/platform-capabilities.md` (STM32MP257 section)). A small inline LCG with a fixed
 //! seed drives layer add/remove, z-order swaps, XRGB8888 <-> NV12 switches
 //! and moves; after every frame the invariants below are checked.
 

@@ -2,8 +2,8 @@
 //! fake backend.
 //!
 //! This is a MODEL, not a hardware result. The capabilities are built from the
-//! recorded probe (`docs/observed/bcm2712-topology.md` and
-//! `docs/observed/bcm2712.md`, observed 2026-11-28, kernel
+//! recorded probe (`docs/platform-capabilities.md` (BCM2712 section) and
+//! `docs/platform-capabilities.md` (BCM2712 section), observed 2026-11-28, kernel
 //! 6.18.50+rpt-rpi-2712). The fake backend has no scanout, timing or driver,
 //! so nothing here says what the Raspberry Pi 5 does with these frames.
 //!

@@ -2,7 +2,7 @@
 //! set of each twoplane case and the plane assignment the engine expects.
 //!
 //! MODELLED, NOT A HARDWARE RESULT. The topology is typed in from
-//! `docs/observed/stm32mp257-topology.md` (planes 34 Primary, 42 and 49
+//! `docs/platform-capabilities.md` (STM32MP257 section) (planes 34 Primary, 42 and 49
 //! Overlay, zpos 0..=2, one CRTC; no scaling claimed). The layer set repeats
 //! what `crates/composition-drm/examples/twoplane.rs` builds at 1920x1080:
 //! a full-screen XRGB8888 background (blend Opaque, z 0) and an ARGB8888

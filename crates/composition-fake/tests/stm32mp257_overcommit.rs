@@ -2,7 +2,7 @@
 //! layers than the three LTDC planes.
 //!
 //! MODELLED / INFERRED, not a hardware result. The capabilities are typed in
-//! from `docs/observed/stm32mp257-topology.md` and copied from
+//! from `docs/platform-capabilities.md` (STM32MP257 section) and copied from
 //! `topology_stm32mp257.rs`: planes 34 (Primary), 42 and 49 (Overlay) on one
 //! CRTC, LINEAR only, zpos 0..=2, premultiplied blend, plane alpha, no
 //! transforms or scaling claimed; NV12 and YUV 4:2:0 on plane 42 only. The

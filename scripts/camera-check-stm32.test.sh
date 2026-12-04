@@ -3,7 +3,7 @@
 # STM32MP257F-DK sized frames, since the KVM capture has never delivered one.
 # Run: sh scripts/camera-check-stm32.test.sh
 #
-# Frames are 1920x1080 (the active mode in docs/observed/stm32mp257-topology.md),
+# Frames are 1920x1080 (the active mode in docs/platform-capabilities.md (STM32MP257 section)),
 # binary PPM (P6), which camera-check.py reads without Pillow:
 #   quadrants  plane_commit's pattern=quadrants: tl red, tr green, bl blue, br white
 #   solid      one solid colour

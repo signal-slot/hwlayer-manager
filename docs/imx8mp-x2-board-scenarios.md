@@ -66,5 +66,5 @@ source (the expectation tool marks them unknown or not expressible).
 ## Session records (pending)
 
 Display state before and after, the cleanup of the board `/tmp`, and the
-scrubbed dumps in a dated `docs/observed/imx8mp-x2-<date>/` directory are
+scrubbed dumps in a dated `docs/platform-capabilities.md (i.MX8M Plus section)<date>/` directory are
 added by the board session.

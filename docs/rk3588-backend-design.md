@@ -13,10 +13,10 @@ as new. **No hardware result is claimed and no code was changed.** Tags follow
 
 Sources used:
 
-- [`docs/observed/rk3588-topology.md`](observed/rk3588-topology.md): one
+- [`docs/platform-capabilities.md` (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6): one
   session on a NanoPC-T6, Armbian `6.18.55-current-rockchip64`, observed
   2026-11-28. No frame was submitted.
-- [`docs/observed/rk3588-source.md`](observed/rk3588-source.md): vendor
+- [`docs/platform-capabilities.md` (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6): vendor
   `rockchip-linux/kernel` `develop-6.1` @
   `77168c8d5ab82399f65a80e9f807b50ba37cf483`, read 2026-11-28. Mainline was
   **not** read.

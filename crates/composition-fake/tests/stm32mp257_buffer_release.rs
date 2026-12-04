@@ -2,7 +2,7 @@
 //! (LTDC) planes 34, 42 and 49, including an NV12 layer on plane 42.
 //!
 //! MODEL, NOT A HARDWARE RESULT. The topology helpers are copied from
-//! `stm32mp257_formats.rs` (typed in from `docs/observed/stm32mp257-topology.md`).
+//! `stm32mp257_formats.rs` (typed in from `docs/platform-capabilities.md` (STM32MP257 section)).
 //! Nothing here ran on the board and nothing counts toward M1, M2 or M3. The
 //! tests pin what the engine does today with the fake backend: a buffer that
 //! a new frame replaces stays `Scanning` until that frame's flip is latched,

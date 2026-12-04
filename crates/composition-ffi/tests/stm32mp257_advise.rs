@@ -2,7 +2,7 @@
 //! topology, through the C API.
 //!
 //! MODELLED / INFERRED: no hardware claim. The topology is the one of
-//! `stm32mp257_ffi.rs` (a model of `docs/observed/stm32mp257-topology.md` and
+//! `stm32mp257_ffi.rs` (a model of `docs/platform-capabilities.md` (STM32MP257 section) and
 //! of the `Stm32Ltdc` profile claims): one 1920x1080@60 Hz output and three
 //! planes, 34 the primary with a scaler, 42 an overlay with NV12 and a
 //! scaler, 49 a cursor-class plane without a scaler. Linear modifiers only,

@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Pins the claims `DriverProfile::Stm32Ltdc` makes about the three planes of
 //! the STM32MP257F-DK (LTDC, kernel 6.6.129). The fixture is the KMS
-//! description as discovery reports it (`docs/observed/stm32mp257.md`,
+//! description as discovery reports it (`docs/platform-capabilities.md` (STM32MP257 section),
 //! observed 2026-11-27): planes 34 primary, 42 and 49 overlays, one CRTC,
 //! zpos mutable 0..=2, plane alpha, blend premultiplied, normal transform.
 //!
@@ -53,7 +53,7 @@ fn profiled() -> Capabilities {
     caps
 }
 
-/// Observed 2026-11-27 (`docs/observed/stm32mp257.md`): three planes. The
+/// Observed 2026-11-27 (`docs/platform-capabilities.md` (STM32MP257 section)): three planes. The
 /// profile keeps all of them and their order.
 #[test]
 fn keeps_three_planes_in_order() {
@@ -105,7 +105,7 @@ fn blend_is_coverage_only_on_every_plane() {
 }
 
 /// Plane alpha and zpos are not touched by the profile. As KMS reports them
-/// they are observed 2026-11-27 (`docs/observed/stm32mp257.md`: alpha
+/// they are observed 2026-11-27 (`docs/platform-capabilities.md` (STM32MP257 section): alpha
 /// 0..65535, zpos mutable 0..=2 on all three). That alpha and zpos *work* on
 /// screen is not observed: no picture exists
 /// (`docs/stm32mp257-ltdc-board.md`,
@@ -143,7 +143,7 @@ fn transforms_formats_and_source_size_unchanged() {
 }
 
 /// No resource groups are claimed: nothing in the sessions shows a shared
-/// fetch-unit budget (inferred; `docs/observed/stm32mp257.md`).
+/// fetch-unit budget (inferred; `docs/platform-capabilities.md` (STM32MP257 section)).
 #[test]
 fn no_resource_groups_and_outputs_unchanged() {
     let before = board();

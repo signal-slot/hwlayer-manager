@@ -154,7 +154,7 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 - [`docs/wp5-api-stability.md`](docs/wp5-api-stability.md): API/ABI stability statement for `advise` and `ce_advise` (draft).
 - [`docs/wp5-weston-discussion-draft.md`](docs/wp5-weston-discussion-draft.md): draft of a Weston issue on an advisory plane-assignment hook (unsent).
 - [`docs/wp5-compositor-trial-plan.md`](docs/wp5-compositor-trial-plan.md): plan for a compositor trial on hardware (plan only).
-- [`docs/observed/bcm2711-cm4-coexistence-2026-11-28.md`](docs/observed/bcm2711-cm4-coexistence-2026-11-28.md): reTerminal CM4 coexistence record (compositor and lease on separate connectors).
+- [`docs/platform-capabilities.md` (BCM2711 section)](docs/platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal): reTerminal CM4 coexistence record (compositor and lease on separate connectors).
 
 ### CI and scripts
 
@@ -162,7 +162,7 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 - [`docs/ci.md`](docs/ci.md): what CI runs and what a green run does and does not show.
 - [`docs/ci-vkms.md`](docs/ci-vkms.md): the `vkms` CI job (vkms tests in a QEMU VM, pinned Ubuntu kernel; a virtual device, never a hardware result).
 - [`docs/host-metrics.md`](docs/host-metrics.md): plane-assignment cost of the core on a development host (no board involved).
-- [`docs/board-metrics.md`](docs/board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/observed/` pages).
+- [`docs/board-metrics.md`](docs/board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/platform-capabilities.md` pages).
 - [`docs/dlm-aarch64.md`](docs/dlm-aarch64.md): pinned sources and build script for drm-lease-manager on aarch64.
 
 ### Board docs
@@ -172,12 +172,12 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 - [`docs/imx95-probe-2026-11-28.txt`](docs/imx95-probe-2026-11-28.txt): recorded probe output.
 - [`docs/m1-imx95-test-plan.md`](docs/m1-imx95-test-plan.md): WP0 test plan mapping each M1 acceptance condition to scenarios and evidence.
 - [`docs/board-scenarios.md`](docs/board-scenarios.md): SoW §10 board scenarios, design only.
-- Per-SoC topology notes in [`docs/observed/`](docs/observed/):
-  - [`bcm2711-cm4.md`](docs/observed/bcm2711-cm4.md), [`bcm2711-cm4-topology.md`](docs/observed/bcm2711-cm4-topology.md): BCM2711 (CM4 / reTerminal).
-  - [`bcm2712.md`](docs/observed/bcm2712.md), [`bcm2712-topology.md`](docs/observed/bcm2712-topology.md): BCM2712 (Raspberry Pi 5).
-  - [`vc4-hvs-source.md`](docs/observed/vc4-hvs-source.md): VC4 / HVS read from Raspberry Pi kernel source.
-  - [`rk3588-source.md`](docs/observed/rk3588-source.md), [`rk3588-topology.md`](docs/observed/rk3588-topology.md): RK3588 VOP2.
-  - [`stm32mp257.md`](docs/observed/stm32mp257.md), [`stm32mp257-source.md`](docs/observed/stm32mp257-source.md), [`stm32mp257-topology.md`](docs/observed/stm32mp257-topology.md): STM32MP257F-DK.
+- Per-SoC topology notes in [`docs/platform-capabilities.md`](docs/platform-capabilities.md):
+  - [BCM2711 section](docs/platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal), [BCM2711 section](docs/platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal): BCM2711 (CM4 / reTerminal).
+  - [BCM2712 section](docs/platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5), [BCM2712 section](docs/platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5): BCM2712 (Raspberry Pi 5).
+  - [BCM2712/BCM2711 HVS section](docs/platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5): VC4 / HVS read from Raspberry Pi kernel source.
+  - [RK3588 section](docs/platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6), [RK3588 section](docs/platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6): RK3588 VOP2.
+  - [STM32MP257 section](docs/platform-capabilities.md#stm32mp257-ltdc), [STM32MP257 section](docs/platform-capabilities.md#stm32mp257-ltdc), [STM32MP257 section](docs/platform-capabilities.md#stm32mp257-ltdc): STM32MP257F-DK.
 
 ### Index by topic
 
@@ -825,5 +825,5 @@ inferred means concluded from either.
 - **M2 (i.MX95 Zephyr):** in progress and blocked, as `docs/imx95-m2-blocker-report.md` and `docs/imx95-zephyr-feasibility.md` record. Both are drafts from source reading; the Toradex System Manager config was read from source, and its verdict (`docs/imx95-verdin-sm-config.md` §9.5) is that on the shipped SM Linux cannot start the M7 by remoteproc and the M7 cannot own the display. The M7 run was skipped on 2026-11-28, not failed. The repository holds source studies, designs, dated read-only Linux-side snapshots (observed 2026-11-27, `docs/imx95-zephyr/`) and host-built Zephyr apps (`tests/board/`, `zephyr-drivers/imx95_ldb/`) that have not run on hardware. No scanout, VSYNC or latch result from Zephyr exists, and nothing is measured on hardware (`docs/m2-status.md`, `docs/open-issues.md`).
 - **M3 (AM62P regression):** not met. The C two-plane backend, taken from the AM62P demo firmware, passes host tests against a fake driver; that its latch counter follows real hardware and the timing of latches are not tested (`docs/twoplane-backend.md`). No AM62P run is recorded here.
 - **WP1 (`no_std` core):** the core builds for `thumbv7em-none-eabihf` and has host tests in CI; host costs are in `docs/host-metrics.md`. These are host results only.
-- **WP2 / WP3 / WP4:** see M1, M2 and M3 above. Other SoCs have dated observations of their display topology (STM32MP257F-DK, RK3588, BCM2712, BCM2711 on 2026-11-28; the STM32MP257F-DK two-plane run on 2026-11-27, re-run 2026-11-28, in `docs/observed/`). These are not milestone results. The AM62P vs i.MX95 matrix is built from recorded docs only (`docs/am62p-imx95-matrix.md`).
+- **WP2 / WP3 / WP4:** see M1, M2 and M3 above. Other SoCs have dated observations of their display topology (STM32MP257F-DK, RK3588, BCM2712, BCM2711 on 2026-11-28; the STM32MP257F-DK two-plane run on 2026-11-27, re-run 2026-11-28, in `docs/platform-capabilities.md`). These are not milestone results. The AM62P vs i.MX95 matrix is built from recorded docs only (`docs/am62p-imx95-matrix.md`).
 - **WP5:** gap analysis, design notes, licence record, contribution and security documents exist; they are desk research and documentation. Demo and benchmark evidence are not produced (`docs/sow-traceability.md`).

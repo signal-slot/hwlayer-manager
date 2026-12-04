@@ -40,7 +40,7 @@ should settle those points from the core source.
 
 No recorded probe exists. `docs/fences/property-presence.md` states: "AM62P
 (tidss): no recorded file in `crates/composition-drm/tests/data/**`,
-`docs/observed/**` or `docs/*probe*` lists plane or CRTC properties of its DRM
+`docs/platform-capabilities.md` or `docs/*probe*` lists plane or CRTC properties of its DRM
 device. No claim." So whether the property table of an AM62P lists
 `IN_FENCE_FD` and `OUT_FENCE_PTR` was not observed.
 

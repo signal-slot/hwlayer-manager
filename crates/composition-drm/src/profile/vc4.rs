@@ -6,7 +6,7 @@
 //! BCM2711 = reTerminal (CM4), kernel `6.12.47+rpt-rpi-v8`; BCM2712 =
 //! Raspberry Pi 5, kernel `6.18.50+rpt-rpi-2712` (the dumps under
 //! `crates/composition-drm/tests/data/bcm2711/` and `.../bcm2712/`, and
-//! `docs/observed/bcm2712.md`); **source** = read from `raspberrypi/linux`
+//! `docs/platform-capabilities.md` (BCM2712 section)); **source** = read from `raspberrypi/linux`
 //! `rpi-6.18.y` at `16ae2649dcfadf9d81445b1177a3191efa3cb82e`
 //! (`docs/vc4-hvs-scaling-source.md`), not run; **inferred** = concluded,
 //! neither seen nor stated. Neither board runs the pinned kernel, so every
@@ -66,7 +66,7 @@
 //! - Transforms, HVS6 non-cursor planes only: rotate-0, rotate-180,
 //!   reflect-x and reflect-y are claimed, 90 and 270 are not. The BCM2712
 //!   `rotation` property offers exactly those four (observed 2026-11-28,
-//!   `docs/observed/bcm2712-topology.md`), and the source refuses nothing by
+//!   `docs/platform-capabilities.md` (BCM2712 section)), and the source refuses nothing by
 //!   modifier on gen 6 (source, `docs/vc4-transform-source.md`). The claim
 //!   is added to what KMS reported (OR, never clears a bit), because the
 //!   reader does not read `rotation` yet. Cursor planes: not measured, no

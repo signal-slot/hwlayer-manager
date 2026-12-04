@@ -166,7 +166,7 @@ BOARD_RUN_BUNDLE_UNAME=6.6.157-7.8.0 sh scripts/board-regression.sh bundle RUNDI
 - **Corners, derived once.** From the first A1 picture (two-planes: blue full
   screen, red top plane with yellow edge at screen 0.25..0.75, read from
   source `tools/drm-harness/src/scenarios.rs` as cited in
-  `docs/observed/imx95-scenarios-2026-11-28.md`): three corners of the top
+  `docs/platform-capabilities.md` (i.MX95 section)): three corners of the top
   plane and the two panel corners in view, a least-squares homography from
   screen to upright picture (largest misfit 5.9 px), evaluated at the unit
   square. TL, TR, BR, BL as fractions of the upright picture:
@@ -284,7 +284,7 @@ Known FAIL and BLOCKED in the baseline:
   helper [`camera/overlay-helper.py.txt`](board-regression/imx95-2026-12-03/camera/overlay-helper.py.txt)),
   so the A2 planes are in the expected places too; the red region also
   holds the moving white bar of the rotate scene. The same colour effect
-  was recorded on 2026-11-29 (`docs/observed/imx95-scenarios-2026-11-28.md`,
+  was recorded on 2026-11-29 (`docs/platform-capabilities.md` (i.MX95 section),
   "Pictures"). — observed 2026-12-03
   ([`camera/check/`](board-regression/imx95-2026-12-03/camera/check)).
 - **A6 log FAIL.** The harness says `VERDICT recovery PASS ... no buffer held
@@ -357,7 +357,7 @@ summary stays the baseline. — inferred.
 
 ## Comparison with the earlier iMX95 run
 
-The 2026-11-29 run (`docs/observed/imx95-scenarios-2026-11-28.md`, commit
+The 2026-11-29 run (`docs/platform-capabilities.md` (i.MX95 section), commit
 `c04d073`, a different commit, so no row was left out here) had no picture
 or trace verdict per row in the wrapper's sense. Log verdicts:
 

@@ -3,8 +3,8 @@
 # Usage: sh scripts/check-wp0-later-pages.sh [ROOT]
 #        ROOT is the repository root to read (default: the repository holding
 #        this script). Used with a fixture root by the self-test.
-# Checks every ROOT/docs/observed/bcm2712-wp0-later-*.md and
-# ROOT/docs/observed/imx95-wp0-later-*.md. No such pages: exit 0.
+# Checks every ROOT/docs/platform-capabilities.md (BCM2712 section)*.md and
+# ROOT/docs/platform-capabilities.md (i.MX95 section)*.md. No such pages: exit 0.
 # Layout and rules: scripts/check-wp0-later-pages-README.md.
 # Prints "file:line: reason" (or "file: reason" for name and directory
 # problems) per finding; exit 1 on findings, 0 when clean or no pages present,

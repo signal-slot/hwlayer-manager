@@ -2,7 +2,7 @@
 
 Date: 2026-11-28. Desk work. No board was touched for this page, nothing was run or measured for it, and the observed record was not edited.
 
-This page reads one record: [`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md), with its log [`observed/bcm2711-cm4-coexistence-2026-11-28/log.txt`](observed/bcm2711-cm4-coexistence-2026-11-28/log.txt). The record's own wording is the evidence. This page only restates it and marks what does not carry over. The lease route is described in [`weston-imx-lease.md`](weston-imx-lease.md), the proposal in [`wp5-proposal.md`](wp5-proposal.md), and the demo in [`wp5-demo.md`](wp5-demo.md).
+This page reads one record: [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal), with its log [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal). The record's own wording is the evidence. This page only restates it and marks what does not carry over. The lease route is described in [`weston-imx-lease.md`](weston-imx-lease.md), the proposal in [`wp5-proposal.md`](wp5-proposal.md), and the demo in [`wp5-demo.md`](wp5-demo.md).
 
 Tags: **observed 2026-11-28** (from the record, on the Raspberry Pi CM4 only), **read from source** (as the record or the linked page says), **inferred**, **not measured**.
 

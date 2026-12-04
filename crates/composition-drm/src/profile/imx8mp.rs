@@ -4,7 +4,7 @@
 //! Tags: **observed 2026-11-28** and **observed 2026-11-30** = through KMS,
 //! atomic `TEST_ONLY`, real commits or the HDMI picture on the KVM on the
 //! Armadillo-X2 (Atmark kernel `6.12.105-0-at`; `docs/imx8mp-x2-board.md`,
-//! dumps in `docs/observed/imx8mp-x2-2026-11-28/` and `-2026-11-30/`); **read from source** =
+//! dumps in `docs/platform-capabilities.md` (i.MX8M Plus section) and `-2026-11-30/`); **read from source** =
 //! read in NXP `linux-imx` `lf-6.6.52-2.2.2`, file
 //! `drivers/gpu/drm/imx/lcdifv3/lcdifv3-plane.c` only
 //! (`docs/imx8mp-lcdif-source.md` §9), not run; **inferred** = concluded,

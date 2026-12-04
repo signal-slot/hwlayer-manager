@@ -102,7 +102,7 @@ source, no compositor. They are portability evidence and count toward no
 milestone.
 
 **Earlier run, observed 2026-11-29.** Page:
-[observed/bcm2712-wp0-later-2026-11-29.md](observed/bcm2712-wp0-later-2026-11-29.md).
+[docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 
 | Scenario | Date, kernel | Harness verdict | camera-check, repo expectations | camera-check, harness expectations |
 |---|---|---|---|---|
@@ -121,7 +121,7 @@ batch of `Session::wait_presented` (the note below) and holds the NV12 buffer
 rules (the video is 960x536, not 960x540); the repository's
 `scenario-expect.py` expectations now describe the scenes the harness draws.
 Page:
-[observed/bcm2712-wp0-later-2026-12-03.md](observed/bcm2712-wp0-later-2026-12-03.md)
+[docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)
 (the file name carries the plan's date 2026-12-03; the board session ran
 2026-12-04 UTC).
 
@@ -151,7 +151,7 @@ re-measured.
 
 Observed 2026-12-03, kernel `6.6.157-7.8.0`, driver `imx95-dpu`, LVDS-1
 1280x800, master source, no compositor (display owner stopped for the runs and
-started again). Page: [observed/imx95-wp0-later-2026-12-03.md](observed/imx95-wp0-later-2026-12-03.md).
+started again). Page: [docs/platform-capabilities.md (i.MX95 section)](platform-capabilities.md).
 This is a WP0 scenario run beyond the M1 conditions. It counts toward no
 milestone and gives no M1 verdict.
 

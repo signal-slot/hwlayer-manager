@@ -71,7 +71,7 @@ Boards and kernels (observed 2026-11-28): HVS6 `6.18.50+rpt-rpi-2712`; HVS5 `6.1
   CRTC, 16 shared overlays, 32 TXP overlays and a cursor per CRTC (read from source,
   [`bcm2712-plane-count-source.md`](bcm2712-plane-count-source.md)).
 - **Link.** [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md),
-  [`observed/bcm2712-topology.md`](observed/bcm2712-topology.md).
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 - **Open.** The per-plane `type` of the 32 CRTC-0 overlays is only partly recorded; the plane
   count per frame is bounded by memory, not by the 17 planes: a 17-plane full-screen XR24 request
   gave `ENOSPC` while 16 were accepted (observed 2026-11-28, same session doc). The cause
@@ -157,7 +157,7 @@ Boards and kernels (observed 2026-11-28): HVS6 `6.18.50+rpt-rpi-2712`; HVS5 `6.1
 - **Link.** [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md),
   [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md),
   [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md),
-  [`observed/bcm2712-recheck.md`](observed/bcm2712-recheck.md).
+  [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5).
 
 ### HVS5 (CM4)
 

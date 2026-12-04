@@ -2,7 +2,7 @@
 //! topology.
 //!
 //! MODEL, not a hardware result. The capabilities are typed in from
-//! `docs/observed/stm32mp257-topology.md` (observed 2026-11-27 and
+//! `docs/platform-capabilities.md` (STM32MP257 section) (observed 2026-11-27 and
 //! 2026-11-28) and copied from `topology_stm32mp257.rs`: planes 34 (Primary),
 //! 42 and 49 (Overlay) on one CRTC, LINEAR only, zpos 0..=2, premultiplied
 //! blend, plane alpha, no transforms claimed. No TEST_ONLY or commit reached a

@@ -6,7 +6,7 @@
 //! connector and the leased planes of it; `AdviseOptions` has no plane
 //! filter, so a smaller `Capabilities` is the only way to say "this subset",
 //! and a lease client builds exactly that. What a board did with such a
-//! subset is recorded in `docs/observed/bcm2711-cm4-coexistence-2026-11-28.md`
+//! subset is recorded in `docs/platform-capabilities.md` (BCM2711 section)
 //! (WP5-07, observed 2026-11-28): on the `dsi` lease the harness's engine saw
 //! output 90 / DSI-1 and only the planes 79, 127 and 138, while the `hdmi`
 //! lease held 91, 237 and 248 for its own client.

@@ -23,7 +23,7 @@ The plan is board-independent: it holds no addresses, host names, users, credent
 | `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs` | branch |
 | `scripts/am62p-scenes.py` (EXPECT JSON per scene, parser of the `SCENE` and `RESULT` lines) | planned (`am62p-scene-tools`) |
 | `scripts/am62p-r5f-run.sh` (remoteproc run on the board) | planned (`am62p-run-script`); modelled on `scripts/imx95-m7-rproc.sh` (main) |
-| `docs/m3-am62p-report.md`, `docs/observed/am62p.md` | planned |
+| `docs/m3-am62p-report.md`, `docs/platform-capabilities.md` (TI AM62P section) | planned |
 | remoteproc route description `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md`, the DSS driver `$MCUI_SHOWCASE_DIR/include/mcui/am62p_dss.h` | showcase |
 
 ## 1. What the board run must show
@@ -176,7 +176,7 @@ The report holds no board address, user name, credential, serial path or serial 
 | Item | Status |
 | --- | --- |
 | **M3-03**: safety-layer and producer-failure behaviour under real R5F, DSS and producer concurrency (producer stop and restart, safety flip during commits, no visible intermediate state) | Not covered. The eight scenes flip the safety plane between commits, but only from one context and without a producer that stops or restarts. Host tests with a fake driver stay the only evidence for those, and the board design for them is a separate item. The report does not claim them. |
-| **M3-04**: the difference matrix versus the i.MX95 | Desk work after the run: `docs/observed/am62p.md` and `docs/am62p-imx95-matrix.md` (main) take the AM62P column from the report. |
+| **M3-04**: the difference matrix versus the i.MX95 | Desk work after the run: `docs/platform-capabilities.md` (TI AM62P section) and `docs/am62p-imx95-matrix.md` (main) take the AM62P column from the report. |
 | **M3-05**: the link in a real firmware build | Covered by the build of the image, if the image builds and links with the backend. A build that only compiles is not the link. |
 | **M3-06**: optional third target (i.MX RT1170 or RA8P1) | Not covered. Decided after M1; not required for M3. |
 | Linux DRM path on the AM62P (tidss, the Linux side of the display) | Not covered. M3 is the R5F and the DSS; the Linux path is a source study, not part of this run. |
@@ -190,5 +190,5 @@ The report holds no board address, user name, credential, serial path or serial 
 1. Bring `work/am62p-board-test` up to date with `main` (host: fmt, clippy, `cargo test --workspace`, the two `thumbv7em` builds of `docs/ci.md`).
 2. Build the image on a node that has `MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`.
 3. Board session: record (§4 step 2), run, photograph, judge, report, fix and repeat after a reboot, restore and confirm Torizon (§7).
-4. Desk: `docs/observed/am62p.md` and `docs/am62p-imx95-matrix.md`.
+4. Desk: `docs/platform-capabilities.md` (TI AM62P section) and `docs/am62p-imx95-matrix.md`.
 5. Last, a small change of the M3 rows of `docs/open-issues.md` and `docs/sow-traceability.md` by what the report showed.

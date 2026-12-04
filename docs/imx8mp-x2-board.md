@@ -5,7 +5,7 @@ only. It counts toward none of M1, M2 or M3.** This is a read-only probe of
 the Atmark Techno Armadillo-X2 over ssh, run on 2026-11-28 (UTC, host clock).
 No commit, `TEST_ONLY` or otherwise, was made. Nothing on the board was
 changed, and nothing was stopped. The raw scrubbed dumps are in
-[`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md).
+[`docs/platform-capabilities.md` (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3).
 
 Tags: **observed 2026-11-28** = read on the board in this session.
 **inferred** = reasoned from names or addresses, not read directly.
@@ -27,7 +27,7 @@ Tags: **observed 2026-11-28** = read on the board in this session.
 
 ## SoC identity, kernel and BSP
 
-All observed 2026-11-28 ([`soc.txt`](observed/imx8mp-x2-2026-11-28/soc.txt)):
+All observed 2026-11-28 ([`soc.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)):
 
 - `/proc/device-tree/compatible`: `atmark,yakushima-es1 fsl,imx8mp`.
   Model: `Atmark-Techno Armadillo-X2 Board`.
@@ -54,8 +54,8 @@ Observed 2026-11-28:
   not measured) has its own card,
   and that card is not a KMS device. `probe` and `props` on card0 both
   exit 1 with `Not supported (os error 95)`
-  ([`probe-card0.txt`](observed/imx8mp-x2-2026-11-28/probe-card0.txt),
-  [`props-card0.txt`](observed/imx8mp-x2-2026-11-28/props-card0.txt)): observed
+  ([`probe-card0.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3),
+  [`props-card0.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)): observed
   2026-11-28. Which ioctl returned `EOPNOTSUPP`: not measured.
 - card1 is the only display card. Its index changes if the GPU module loads
   later, so a tool should select it by driver name, or by the by-path link
@@ -96,8 +96,8 @@ Observed 2026-11-28:
 
 ## Connectors
 
-Observed 2026-11-28 ([`probe-card1.txt`](observed/imx8mp-x2-2026-11-28/probe-card1.txt),
-[`props-card1.txt`](observed/imx8mp-x2-2026-11-28/props-card1.txt)):
+Observed 2026-11-28 ([`probe-card1.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3),
+[`props-card1.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)):
 
 | Connector | Type | State | Current CRTC | Modes | Properties |
 | --- | --- | --- | --- | --- | --- |
@@ -315,19 +315,19 @@ One real commit was made, because the output could be driven safely: no
 display manager or DRM client was running, the CRTC was already running
 1920x1080 (so `plane_commit` made no modeset), and the KVM showed the HDMI
 output. Observed 2026-11-28
-([`sweep-plane-commit-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-plane-commit-crtc37.txt)):
+([`sweep-plane-commit-crtc37.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)):
 
 - `plane_commit --hold-ms 30000 --layer
   plane=35,format=XR24,src=1920x1080,dst=0,0,1920x1080,pattern=quadrants`:
   `TEST_ONLY ok`, `COMMIT ok`, `STATE plane=35 fb=47 zpos=0`, `CRTC
   active=1`, `RECOVER ok`, `RESTORE ok`, `VERDICT plane_commit: DONE`.
 - KVM picture during the hold
-  ([`sweep-picture-quadrants.jpg`](observed/imx8mp-x2-2026-11-28/sweep-picture-quadrants.jpg),
+  ([`sweep-picture-quadrants.jpg`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3),
   42 KB, metadata stripped): judged by `scripts/camera-check.py` against
-  [`sweep-picture-expect.json`](observed/imx8mp-x2-2026-11-28/sweep-picture-expect.json)
+  [`sweep-picture-expect.json`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)
   (`panel full`, rotation 0, tolerance 60): all four quadrants PASS
   (distances 30.8-37.2), `VERDICT: PASS`
-  ([`sweep-picture-verdict.txt`](observed/imx8mp-x2-2026-11-28/sweep-picture-verdict.txt)).
+  ([`sweep-picture-verdict.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
   This shows one primary plane on screen. It is not a composition test,
   since there is only one plane.
 - `scripts/picture-hook.sh x2-quadrants commit` judged the same picture
@@ -363,18 +363,18 @@ output. Observed 2026-11-28
 
 ### Files
 
-All in [`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md),
+All in [`docs/platform-capabilities.md` (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3),
 observed 2026-11-28:
 
 | File | What |
 | --- | --- |
-| [`sweep-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-crtc37.txt) | `kms_sweep combos` and `kms_sweep modifiers` on CRTC 37 |
-| [`sweep-crtc34.txt`](observed/imx8mp-x2-2026-11-28/sweep-crtc34.txt) | `kms_sweep combos --connector 39`: refused, no connected connector |
-| [`sweep-scale-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-scale-crtc37.txt) | `scale_probe`: default destination, `--dst 1920x1080`, `--plane 32` |
-| [`sweep-summary-crtc37.md`](observed/imx8mp-x2-2026-11-28/sweep-summary-crtc37.md) | `scripts/sweep-summary.py` output for the two files above, with reading notes |
-| [`sweep-plane-commit-testonly-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-plane-commit-testonly-crtc37.txt) | the `plane_commit --test-only-only` position, size, format and zpos cases |
-| [`sweep-plane-commit-crtc37.txt`](observed/imx8mp-x2-2026-11-28/sweep-plane-commit-crtc37.txt) | the one real commit |
-| [`sweep-picture-quadrants.jpg`](observed/imx8mp-x2-2026-11-28/sweep-picture-quadrants.jpg), [`sweep-picture-expect.json`](observed/imx8mp-x2-2026-11-28/sweep-picture-expect.json), [`sweep-picture-verdict.txt`](observed/imx8mp-x2-2026-11-28/sweep-picture-verdict.txt) | KVM picture, camera-check regions, verdict |
+| [`sweep-crtc37.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `kms_sweep combos` and `kms_sweep modifiers` on CRTC 37 |
+| [`sweep-crtc34.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `kms_sweep combos --connector 39`: refused, no connected connector |
+| [`sweep-scale-crtc37.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `scale_probe`: default destination, `--dst 1920x1080`, `--plane 32` |
+| [`sweep-summary-crtc37.md`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `scripts/sweep-summary.py` output for the two files above, with reading notes |
+| [`sweep-plane-commit-testonly-crtc37.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | the `plane_commit --test-only-only` position, size, format and zpos cases |
+| [`sweep-plane-commit-crtc37.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | the one real commit |
+| [`sweep-picture-quadrants.jpg`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3), [`sweep-picture-expect.json`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3), [`sweep-picture-verdict.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | KVM picture, camera-check regions, verdict |
 
 ## Pitch, formats and alpha picture (2026-11-30)
 
@@ -392,7 +392,7 @@ CRTC 37 (LCDIF3) and primary plane 35 in the running 1920x1080@60 mode
 was added with plain ADDFB2, without the modifier flag. Kernel
 `6.12.105-0-at`. The raw outputs, scrubbed with `scripts/scrub-kms-dump.py`
 (0 replacements in each), the KVM frames and the verdicts are in
-[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md).
+[`docs/platform-capabilities.md` (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3).
 
 Tags: **observed 2026-11-30** = printed on the board, or seen on the KVM, in
 this session. **inferred** = reasoned, not read. **not measured** = not
@@ -401,7 +401,7 @@ tried.
 ### Formats without the modifier flag
 
 Observed 2026-11-30
-([`lcdif-testonly-formats.txt`](observed/imx8mp-x2-2026-11-30/lcdif-testonly-formats.txt)).
+([`lcdif-testonly-formats.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
 Each is a full-screen buffer at (0,0) on plane 35, `TEST_ONLY |
 ALLOW_MODESET`:
 
@@ -432,7 +432,7 @@ VERDICT lcdif_probe: DONE
 ### Pitch change (proposal item 5)
 
 Observed 2026-11-30
-([`lcdif-pitch.txt`](observed/imx8mp-x2-2026-11-30/lcdif-pitch.txt)). Both
+([`lcdif-pitch.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)). Both
 buffers are XR24 at 1920x1080. The base buffer is solid blue with pitch 7680
 (the same as the console's buffer). The wide buffer is solid green on a dumb
 buffer 64 px wider, so its pitch is 7936:
@@ -465,7 +465,7 @@ VERDICT lcdif_probe: DONE
 ### Alpha channel and the picture
 
 Observed 2026-11-30
-([`lcdif-alpha-90s.txt`](observed/imx8mp-x2-2026-11-30/lcdif-alpha-90s.txt)).
+([`lcdif-alpha-90s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
 Three full-screen buffers were committed in turn without the modeset flag
 and held for 90 s each. Every one stores #ff8000 in all four quadrants, with
 alpha 0x00, 0x40, 0xc0 and 0xff (top left, top right, bottom left, bottom
@@ -484,9 +484,9 @@ VERDICT lcdif_probe: DONE
 One KVM frame per phase, taken about 45-65 s into each hold, was judged by
 `scripts/camera-check.py` (`panel full`, rotation 0, tolerance 60) against
 two hypotheses fixed before judging. One is
-[`alpha-ignored.json`](observed/imx8mp-x2-2026-11-30/alpha-ignored.json):
+[`alpha-ignored.json`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3):
 every quadrant #ff8000. The other is
-[`alpha-vs-black.json`](observed/imx8mp-x2-2026-11-30/alpha-vs-black.json):
+[`alpha-vs-black.json`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3):
 each quadrant alpha/255 × #ff8000, that is (0,0,0), (64,32,0), (192,96,0)
 and (255,128,0). This adapts the method of
 [`imx8mp-x2-alpha-check.md`](imx8mp-x2-alpha-check.md) to the probe's quadrant
@@ -494,9 +494,9 @@ pattern. Observed 2026-11-30:
 
 | Frame | `alpha-ignored.json` | `alpha-vs-black.json` | Measured, every quadrant |
 | --- | --- | --- | --- |
-| [`alpha-xr24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-xr24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
-| [`alpha-ar24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-ar24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
-| [`alpha-ab24.jpg`](observed/imx8mp-x2-2026-11-30/alpha-ab24.jpg) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+| [`alpha-xr24.jpg`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+| [`alpha-ar24.jpg`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
+| [`alpha-ab24.jpg`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3) | `VERDICT: PASS` (4 × distance 35.7) | `VERDICT: FAIL` (tl 258.1, tr 186.9) | (227,121,21) |
 
 - **The per-pixel alpha of AR24 and AB24 does not change the HDMI picture
   on the LCDIF3 primary.** Alpha 0x00 shows the stored colour just like 0xff,
@@ -510,7 +510,7 @@ pattern. Observed 2026-11-30:
 - KVM caveat: the screenshot tool returns the frame from the previous
   request. So two calls were made back to back in each hold, and the second
   frame was kept. The first run (`--seconds 40`,
-  [`lcdif-alpha-40s.txt`](observed/imx8mp-x2-2026-11-30/lcdif-alpha-40s.txt))
+  [`lcdif-alpha-40s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3))
   printed the same `RESULT` lines and also gave `VERDICT: PASS` for
   "ignored". Its "AB24" frame was a late AR24 frame, so its frames are not
   kept (observed 2026-11-30). After each run's `RESTORE ok` the KVM showed
@@ -575,7 +575,7 @@ the background has to be composed in software first.
 The variant is implemented (see Implementation below). It extends the
 sections above and does not replace them. Tags:
 **observed 2026-11-28** = a fact in this note's own dumps
-([`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md)).
+([`docs/platform-capabilities.md` (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
 **read from source** = read in a kernel tree, as recorded by
 [`imx8mp-lcdif-source.md`](imx8mp-lcdif-source.md). **inferred** = concluded,
 neither seen nor stated. The `TEST_ONLY` session of 2026-11-28 has merged, so
@@ -638,7 +638,7 @@ Atmark kernel's own source was not read.
 Rows 1-3 are settled by the `TEST_ONLY` sweep of 2026-11-28 (the sweep
 section above and its dumps, observed 2026-11-28). Rows 4 and 5 are
 settled by the session of 2026-11-30 (its section above and
-[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md)).
+[`docs/platform-capabilities.md` (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
 
 1. Settled, observed 2026-11-28: a second layer on a second plane is
    impossible, because no second plane exists. A primary-only commit is
@@ -680,7 +680,7 @@ The columns are that file's: ID, Issue, Evidence, What would close it.
 
 | ID | Issue | Evidence | What would close it |
 | --- | --- | --- | --- |
-| X-10 | The i.MX8M Plus (Armadillo-X2, SoW §5.3) has no `DriverProfile`. Its display driver `imx-drm` (vendor `imx-lcdifv3`) exposes one primary plane per CRTC, no overlay, no scaling, zpos fixed 0 (observed 2026-11-28), and `imx-drm` is also the i.MX6 IPU driver's name, so selection by name is ambiguous. `Generic` cannot express the primary's position limit, which is read from a nearby vendor tree (`lf-6.6.52-2.2.2`), not the board's 6.12 kernel. Not verified by any commit on the board | `docs/imx8mp-x2-board.md` ("Proposed DriverProfile"); `docs/observed/imx8mp-x2-2026-11-28/`; `docs/imx8mp-lcdif-source.md` | After `crates/composition-drm` is free (plans 457 and drm-plane-truncate): add `DriverProfile::Imx8mpLcdifv3` with a host test. Run `TEST_ONLY` on the X2 (item x2-testonly) for the position, pitch and scaling cases, and correct the profile where the board disagrees. Not closed: implementation has not started |
+| X-10 | The i.MX8M Plus (Armadillo-X2, SoW §5.3) has no `DriverProfile`. Its display driver `imx-drm` (vendor `imx-lcdifv3`) exposes one primary plane per CRTC, no overlay, no scaling, zpos fixed 0 (observed 2026-11-28), and `imx-drm` is also the i.MX6 IPU driver's name, so selection by name is ambiguous. `Generic` cannot express the primary's position limit, which is read from a nearby vendor tree (`lf-6.6.52-2.2.2`), not the board's 6.12 kernel. Not verified by any commit on the board | `docs/imx8mp-x2-board.md` ("Proposed DriverProfile"); `docs/platform-capabilities.md` (i.MX8M Plus section); `docs/imx8mp-lcdif-source.md` | After `crates/composition-drm` is free (plans 457 and drm-plane-truncate): add `DriverProfile::Imx8mpLcdifv3` with a host test. Run `TEST_ONLY` on the X2 (item x2-testonly) for the position, pitch and scaling cases, and correct the profile where the board disagrees. Not closed: implementation has not started |
 
 Implementation waits until `crates/composition-drm` is free. The row is a
 proposal, not a filed issue.

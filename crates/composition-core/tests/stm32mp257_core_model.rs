@@ -1,7 +1,7 @@
 //! A modelled STM32MP257 LTDC (three planes) through composition-core's
 //! planner. modelled/inferred, not observed.
 //!
-//! The plane list follows `docs/observed/stm32mp257-topology.md` (planes 34,
+//! The plane list follows `docs/platform-capabilities.md` (STM32MP257 section) (planes 34,
 //! 42 and 49: one primary and two overlays, no cursor plane). The ST driver
 //! creates no cursor plane at all and initialises the CRTC with a NULL
 //! cursor (`docs/stm32mp257-ltdc-cursor-source.md`, read from source). The

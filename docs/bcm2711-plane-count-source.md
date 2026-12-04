@@ -2,8 +2,8 @@
 
 HVS5 counterpart of [`bcm2712-plane-count-source.md`](bcm2712-plane-count-source.md). It reads how
 many planes the vc4 driver creates and of which types, and compares them with
-[`bcm2711-cm4-topology.md`](observed/bcm2711-cm4-topology.md) (observed 2026-11-28) and
-[`bcm2711-cm4.md`](observed/bcm2711-cm4.md) (observed 2026-11-28). No board was used for this document.
+[BCM2711 section](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) (observed 2026-11-28) and
+[BCM2711 section](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) (observed 2026-11-28). No board was used for this document.
 
 Source: raspberrypi/linux, branch `rpi-6.18.y`, commit
 `16ae2649dcfadf9d81445b1177a3191efa3cb82e`. Files are under `drivers/gpu/drm/vc4/`; a line number

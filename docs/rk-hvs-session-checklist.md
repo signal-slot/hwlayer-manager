@@ -49,7 +49,7 @@ scripts/cross-aarch64.sh --locked -p composition-drm --example rotation_probe
 scripts/cross-aarch64.sh --locked -p composition-drm --example downscale_probe
 ```
 
-The repository documents the `probe` line and the no-argument recipe (probe plus harness); the other `--example` lines apply the same documented "any cargo build args" form and are inferred, not documented one by one. The script prints each executable's path on stdout. The BCM2711 and BCM2712 boards are aarch64 too, so the same binaries serve all three boards (inferred; the board architecture is stated in `docs/observed/bcm2711-*.md` and `docs/observed/bcm2712*.md`).
+The repository documents the `probe` line and the no-argument recipe (probe plus harness); the other `--example` lines apply the same documented "any cargo build args" form and are inferred, not documented one by one. The script prints each executable's path on stdout. The BCM2711 and BCM2712 boards are aarch64 too, so the same binaries serve all three boards (inferred; the board architecture is stated in `docs/platform-capabilities.md (BCM2711 section)*.md` and `docs/platform-capabilities.md (BCM2712 section)*.md`).
 
 ## Hygiene for every session
 

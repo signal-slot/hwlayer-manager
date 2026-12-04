@@ -3,7 +3,7 @@
 //! backend: video under a UI, a priority layer over an application, and a
 //! producer that stops.
 //!
-//! This is a MODEL of the observed topology (`docs/observed/bcm2712-topology.md`,
+//! This is a MODEL of the observed topology (`docs/platform-capabilities.md` (BCM2712 section),
 //! observed 2026-11-28, kernel 6.18.50+rpt-rpi-2712), not a hardware result:
 //! the fake backend has no scanout or driver, and says nothing about whether
 //! the kernel accepts NV12 on these planes.

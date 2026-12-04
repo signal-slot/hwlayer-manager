@@ -230,7 +230,7 @@ LBM entry` and `Failed to allocate UPM entry`. All four are `drm_err`, so they
 are visible at default log level. The ioctl errno is the allocator's return
 (typically `-ENOSPC` from `drm_mm`; not confirmed by line here; the
 `Failed to allocate UPM entry: -28` lines recorded on the Pi 5 in
-[observed/bcm2712-load-2026-11-28.md](observed/bcm2712-load-2026-11-28.md)
+[docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)
 are `-ENOSPC`). The downscale ladder sessions should grep `LBM` and `UPM`
 together: a ladder that stops at a ratio while one of these appears was stopped by line-buffer memory,
 and one that stops with none of them was stopped by a check that logs nothing

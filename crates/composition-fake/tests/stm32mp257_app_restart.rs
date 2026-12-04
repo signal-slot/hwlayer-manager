@@ -1,7 +1,7 @@
 //! App stop and restart on the modelled STM32MP257F-DK (LTDC) topology.
 //!
 //! MODEL, NOT A HARDWARE RESULT. The planes are typed in from
-//! `docs/observed/stm32mp257-topology.md` (as in `topology_stm32mp257.rs`):
+//! `docs/platform-capabilities.md` (STM32MP257 section) (as in `topology_stm32mp257.rs`):
 //! 34 Primary, 42 Overlay (also NV12), 49 Overlay, all LINEAR, zpos 0..=2,
 //! one 1920x1080@60 Hz CRTC. Nothing here says anything about the board.
 //!

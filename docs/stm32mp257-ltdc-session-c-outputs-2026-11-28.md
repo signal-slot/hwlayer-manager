@@ -4,7 +4,7 @@ Q8 and Q4 of the open questions in
 [`design/stm32mp257-backend.md`](design/stm32mp257-backend.md) §7. The picture
 items of session C (Q1, Q6, NV12, plane 34 scaling) are in a separate file.
 Earlier sessions: [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md).
-Background reading: [`observed/stm32mp257-topology.md`](observed/stm32mp257-topology.md),
+Background reading: [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc),
 [`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md),
 [`stm32mp257-ltdc-source-diff-6.6.md`](stm32mp257-ltdc-source-diff-6.6.md).
 

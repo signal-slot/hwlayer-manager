@@ -82,7 +82,7 @@ pub enum DriverProfile {
     /// **inferred** = concluded, neither seen nor stated.
     ///
     /// - Three planes on one CRTC: primary, overlay, overlay (observed
-    ///   2026-11-27, `docs/observed/stm32mp257.md`). Layer count is read from
+    ///   2026-11-27, `docs/platform-capabilities.md` (STM32MP257 section)). Layer count is read from
     ///   `LTDC_LCR` at run time: source.
     /// - Upscaling only, `max_downscale` 1.0: source ("Downscaling is not
     ///   supported", `ltdc.c:1585-1600`); observed 2026-11-27: downscale

@@ -10,7 +10,7 @@
 //! - BCM2711 (HVS5, reTerminal CM4) and BCM2712 (HVS6, Pi 5) "recorded" lists
 //!   are the `IN_FORMATS` blobs of `crates/composition-drm/tests/data/
 //!   bcm2711/props-2026-11-27.txt` and `.../bcm2712/props-2026-11-27.txt`
-//!   (observed 2026-11-27; the same text is in docs/observed/bcm2712-topology.md).
+//!   (observed 2026-11-27; the same text is in docs/platform-capabilities.md (BCM2712 section)).
 //! - The "pinned source" HVS6 list is read from source: `vc4_plane.c` at
 //!   raspberrypi/linux rpi-6.18.y 16ae2649 as counted in
 //!   `docs/vc4-formats-source.md` section 3.2 (no T_TILED, no SAND64).

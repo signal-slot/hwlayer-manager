@@ -1,7 +1,7 @@
 //! `composition_core::advise` over a modelled TWO-output STM32MP257F-DK.
 //!
 //! INFERRED MODEL for WP5-07, not an observed board result. The recorded
-//! topology (`docs/observed/stm32mp257-topology.md`) has ONE CRTC with planes
+//! topology (`docs/platform-capabilities.md` (STM32MP257 section)) has ONE CRTC with planes
 //! 34 (Primary), 42 and 49 (Overlay). Nothing here was seen on a board with a
 //! second output. The two-output caps below are a hypothetical split (for
 //! example DSI plus LVDS): planes 34 and 42 belong to output 0, plane 49 and

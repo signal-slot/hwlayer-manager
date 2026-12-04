@@ -10,7 +10,7 @@ its own plan (`docs/m2-comparison-plan.md`).
 This page is the **method**, plus one comparison section ("Board figures
 (non-milestone)") that copies dated figures from the observed pages. Every claim is tagged **read from source** (code, scripts or docs of
 this repository) or **inferred**, as in `docs/platform-capabilities.md`. The
-per-board pages under `docs/observed/` carry the figures, each with its date.
+per-board pages under `docs/platform-capabilities.md` carry the figures, each with its date.
 The step-by-step session procedure is `docs/board-metrics-runbook.md`; what
 median and spread over three runs can say is in
 `docs/board-metrics-statistics.md`.
@@ -227,10 +227,10 @@ End-to-end latency: not measured.
 
 | Board | Page | Date | Scene |
 | --- | --- | --- | --- |
-| Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-11-29](observed/bcm2712-metrics-2026-11-29.md) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run) |
-| reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-11-28](observed/bcm2711-cm4-metrics-2026-11-28.md) | observed 2026-11-28 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI |
-| STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](observed/stm32mp257-metrics-2026-11-30.md) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
-| Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](observed/bcm2711-rpi4-metrics-2026-11-29.md) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
+| Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-11-29](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run) |
+| reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-11-28](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) | observed 2026-11-28 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI |
+| STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
+| Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
 
 ### Setup per board
 
@@ -246,8 +246,8 @@ End-to-end latency: not measured.
 
 Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 `VmHWM` high-water mark. Raspberry Pi 5 is runs 1 to 3 of 300 frames
-([page](observed/bcm2712-metrics-2026-11-29.md)); reTerminal is three runs of
-600 frames per output ([page](observed/bcm2711-cm4-metrics-2026-11-28.md)); Raspberry Pi 4 is three runs of 300 frames at 1080x1080@60.069, so it does not compare directly with the 1920x1080 and 640x480 columns ([page](observed/bcm2711-rpi4-metrics-2026-11-29.md)).
+([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)); reTerminal is three runs of
+600 frames per output ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); Raspberry Pi 4 is three runs of 300 frames at 1080x1080@60.069, so it does not compare directly with the 1920x1080 and 640x480 columns ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)).
 
 | Metric | Raspberry Pi 5 (observed 2026-11-29) | reTerminal HDMI (observed 2026-11-28) | reTerminal DSI (observed 2026-11-28) | Raspberry Pi 4 (observed 2026-11-29) | STM32MP257F-DK (observed 2026-11-30) |
 | --- | --- | --- | --- | --- | --- |
@@ -267,7 +267,7 @@ figures observed 2026-11-28.
 
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
-Measured, observed 2026-11-29 ([page](observed/bcm2711-rpi4-metrics-2026-11-29.md)):
+Measured, observed 2026-11-29 ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)):
 three runs of 300 frames, each `committed=301 latched=301 dropped=0
 timeouts=0`, no late frame. Commit to latched 16.801 ms against a 16.647 ms
 period (the vc4 pattern described below). The page has no picture (no KVM on

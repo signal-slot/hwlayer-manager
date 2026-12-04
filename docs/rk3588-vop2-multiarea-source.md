@@ -30,7 +30,7 @@ their line tables, it only restates the result:
   `crates/composition-drm/tests/data/rk3588/probe-raw-2026-11-27.txt` lists the
   planes of the board. Per `docs/rk3588-window-class-source.md` the board shows
   8 planes, zpos 0..=7, names `Cluster0-win0`..`Esmart3-win0` (observed
-  2026-11-28, `docs/observed/rk3588-topology.md`).
+  2026-11-28, `docs/platform-capabilities.md` (RK3588 section)).
 
 ## What this doc adds: the vendor gate
 
@@ -86,7 +86,7 @@ Inferred:
   an upper bound of 24, not a confirmed figure.
 - The board runs a mainline-based Armbian kernel
   (`6.18.55-current-rockchip64`, observed 2026-11-28,
-  `docs/observed/rk3588-topology.md`; see `docs/rk3588-kernel-compare.md`), not
+  `docs/platform-capabilities.md` (RK3588 section); see `docs/rk3588-kernel-compare.md`), not
   the vendor 6.1 tree, so the vendor gate does not apply to it.
 - A profile for this board should treat Cluster `win1` and Esmart multi-area
   as **not planes**; a vendor-kernel board would need a DT check, which KMS

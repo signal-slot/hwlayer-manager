@@ -3,8 +3,8 @@
 Answers the source half of question 5 of [`hvs-backend-design.md`](hvs-backend-design.md) §7:
 which CRTCs and how many planes the vc4 driver creates on BCM2712, and whether the extra
 per-CRTC planes are cursors. The measured counts are in
-[`observed/bcm2712-topology.md`](observed/bcm2712-topology.md) (observed 2026-11-28) and
-[`observed/bcm2712.md`](observed/bcm2712.md). No board was used for this document.
+[`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (observed 2026-11-28) and
+[`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5). No board was used for this document.
 
 Source: raspberrypi/linux, branch `rpi-6.18.y`, commit
 `16ae2649dcfadf9d81445b1177a3191efa3cb82e`
@@ -64,7 +64,7 @@ code was not run. — inferred
 
 ## 3. Reconciliation with the observed counts
 
-Observed values (2026-11-28, from `observed/bcm2712-topology.md`): 4 CRTCs (ids 59 "mop", 78
+Observed values (2026-11-28, from `docs/platform-capabilities.md` (BCM2712 section)): 4 CRTCs (ids 59 "mop", 78
 "moplet", 94, 106, names from debugfs `state`); 56 planes; 4 primaries (one per CRTC);
 16 shared overlays reachable from CRTC indices 1, 2, 3; 34 planes reachable from CRTC index 0
 only; one extra plane per CRTC 1, 2 and 3 (ids 646, 657, 668), not typed.

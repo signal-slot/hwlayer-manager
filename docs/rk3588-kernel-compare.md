@@ -26,9 +26,9 @@ at `V2C:386`).
 ## Which kernel is running
 
 - Version string: `6.18.55-current-rockchip64 #1 SMP PREEMPT`, aarch64
-  (observed 2026-11-28, `docs/observed/rk3588-topology.md`; also observed
+  (observed 2026-11-28, `docs/platform-capabilities.md` (RK3588 section); also observed
   2026-11-27 in `docs/linux-board-scenarios.md`).
-- The docs state it is an Armbian build (`docs/observed/rk3588-topology.md`,
+- The docs state it is an Armbian build (`docs/platform-capabilities.md` (RK3588 section),
   `docs/rk3588-vc4-profiles.md`). No doc states the tree it is built from.
 - Mapping (inferred): `6.18.55` is a stable release number of mainline
   Linux 6.18; Armbian's `current` branch for `rockchip64` follows mainline
@@ -46,7 +46,7 @@ at `V2C:386`).
     https://github.com/gregkh/linux/tree/v6.18.55/drivers/gpu/drm/rockchip
   - **cited vendor ref**: `rockchip-linux/kernel` `develop-6.1` at
     `77168c8d5ab82399f65a80e9f807b50ba37cf483`
-    (`docs/rk3588-vendor-vop2-source.md`, `docs/observed/rk3588-source.md`).
+    (`docs/rk3588-vendor-vop2-source.md`, `docs/platform-capabilities.md` (RK3588 section)).
 
 Files: `V2C` = `rockchip_drm_vop2.c`, `REG` = `rockchip_vop2_reg.c`,
 `HDR` = `rockchip_drm_vop2.h`, all under `drivers/gpu/drm/rockchip/`. Line

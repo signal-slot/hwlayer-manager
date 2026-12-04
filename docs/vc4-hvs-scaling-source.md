@@ -208,7 +208,7 @@ Result per generation (inferred from the rows):
 
 ### 4.3 Listed but rejected: explanations
 
-The 2026-11-28 observation recorded in `docs/observed/bcm2712-topology.md` lists the Broadcom T-tiled code for XR24 AR24 AB24 XB24 RG16 BG16 AR15 XR15 on the Pi 5, which the pin's `format_mod_supported` rejects on gen 6. Which explanation applies cannot be decided from source alone. Candidates (all inferred):
+The 2026-11-28 observation recorded in `docs/platform-capabilities.md` (BCM2712 section) lists the Broadcom T-tiled code for XR24 AR24 AB24 XB24 RG16 BG16 AR15 XR15 on the Pi 5, which the pin's `format_mod_supported` rejects on gen 6. Which explanation applies cannot be decided from source alone. Candidates (all inferred):
 
 1. **The Pi 5 kernel is not the pin.** The gen-6 early reject (`vc4_plane.c:2767-2771`) was added at some point; an older `rpi-6.x.y` kernel (or a distribution kernel) without it would list T-tiled and SAND64 in the blob. The check is cheap: `uname -r` and the distribution's kernel source. This is the likeliest.
 2. **The blob is built without the hook.** If the core only applies the hook in some paths, the blob would be the plain product of formats and modifiers. Then the blob would also list SAND on RGB formats and T-tiled on NV12, which the recorded blob does not (it lists T-tiled on exactly the RGB group of 4.1), so this explanation fits worse.

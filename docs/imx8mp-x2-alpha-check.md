@@ -1,6 +1,6 @@
 # Judging the AR24/AB24 alpha picture on the Armadillo-X2 KVM
 
-Criterion set before measuring, for the alpha case of the X2 board sessions (items x2-probe, x2-measure; SoW §5.3 evidence, counts toward no milestone). Nothing here is measured on a board. Tags: **observed 2026-11-28** = a fact recorded in [imx8mp-x2-board.md](imx8mp-x2-board.md) and its [observed dumps](observed/imx8mp-x2-2026-11-28/README.md); **read from source** = a kernel file recorded in [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md); **inferred** = reasoning or host arithmetic, including the synthetic dry run named below.
+Criterion set before measuring, for the alpha case of the X2 board sessions (items x2-probe, x2-measure; SoW §5.3 evidence, counts toward no milestone). Nothing here is measured on a board. Tags: **observed 2026-11-28** = a fact recorded in [imx8mp-x2-board.md](imx8mp-x2-board.md) and its [observed dumps](platform-capabilities.md#nxp-imx8m-plus-lcdifv3); **read from source** = a kernel file recorded in [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md); **inferred** = reasoning or host arithmetic, including the synthetic dry run named below.
 
 ## The question
 
@@ -65,7 +65,7 @@ Computed and dry-run on the host against synthetic band frames, not the board. W
 
 - Hold at least 20 s and capture during the hold, after checking that the frame shows the `red` band: the KVM picture lagged the board by several seconds, and a frame 8 s into a 30 s hold showed the pattern (observed 2026-11-28).
 - `panel full` and `rotation 0` are in the file (a KVM frame is upright and edge to edge); a JPEG frame needs Pillow or a PNG conversion; strip the saved frame's metadata with [check-photo-metadata.py](../scripts/check-photo-metadata.py), as the recorded capture was (observed 2026-11-28); keep regions away from band edges, per the KVM section of [camera-check-README.md](../scripts/camera-check-README.md).
-- The picture is one evidence half: keep the commit log lines (`TEST_ONLY`, `COMMIT`, `RECOVER`, `RESTORE`) beside the verdict lines; run text outputs through [scrub-kms-dump.py](../scripts/scrub-kms-dump.py) into the session's dated `observed/` directory. No addresses or host names go into files.
+- The picture is one evidence half: keep the commit log lines (`TEST_ONLY`, `COMMIT`, `RECOVER`, `RESTORE`) beside the verdict lines; run text outputs through [scrub-kms-dump.py](../scripts/scrub-kms-dump.py) into the session's record (a dated section of `docs/platform-capabilities.md`). No addresses or host names go into files.
 
 ## What stays unknown even after one clean verdict
 

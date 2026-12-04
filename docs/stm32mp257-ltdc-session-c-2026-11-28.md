@@ -16,7 +16,7 @@ run.
 
 ## Gate: KVM rehearsal — observed 2026-11-28
 
-The A1 rehearsal ([docs/observed/stm32mp257-kvm.md](observed/stm32mp257-kvm.md),
+The A1 rehearsal ([docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc),
 section "KVM rehearsal, 2026-11-28") gave the verdict **capture fails**. This
 item may only run if that rehearsal reported "capture works".
 
@@ -55,7 +55,7 @@ Retry: session D ([stm32mp257-ltdc-session-d-2026-11-30.md](stm32mp257-ltdc-sess
 untested on the picture: opaque regions should pass, and translucent regions
 should match straight alpha (α = pixel α × plane α), not premultiplied. The
 expected colours from the 2026-11-28 harness EXPECT lines are listed in
-[docs/observed/stm32mp257-kvm.md](observed/stm32mp257-kvm.md) and in the Q1
+[docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) and in the Q1
 section of the sessions A/B document.
 
 ## Part 2: Q6 transforms, NV12 colours, plane 34 scaling — not run

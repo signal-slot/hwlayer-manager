@@ -9,7 +9,7 @@ lists.
 ## Tags
 
 - **observed** (with its date, for example 2026-11-27): seen on a device on that date, in the linked doc or under
-  `docs/observed/`. The date is on the same line or in the section heading. A line with this tag
+  `docs/platform-capabilities.md`. The date is on the same line or in the section heading. A line with this tag
   repeats a record; it does not add one.
 - **read from source**: read in a source tree at the revision named in the linked doc. It says what
   the code does, not what a board does.
@@ -21,7 +21,7 @@ lists.
 
 Every step below carries one of these, or `desk only`. The dated records are in
 [`m1-imx95/lease-run.md`](m1-imx95/lease-run.md) and
-[`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md).
+[`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal).
 
 ## 0. How it fits together
 
@@ -96,7 +96,7 @@ What the sources say, none of it a board run on the i.MX95:
 7. **Coexistence trial on a CM4 (portability evidence only).** A compositor-owned connector and a
    drm-lease-manager lease on the other connector, on one vc4 card, with a second harness standing in
    for the compositor in one row. observed 2026-11-28 in
-   [`observed/bcm2711-cm4-coexistence-2026-11-28.md`](observed/bcm2711-cm4-coexistence-2026-11-28.md);
+   [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal);
    that file says it says nothing about the i.MX95 or Weston and counts toward no milestone. The
    trial plan is [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). The Weston-owned
    output mode (§4.2, mode 2) has no run. desk only.

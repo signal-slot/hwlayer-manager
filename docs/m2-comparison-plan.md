@@ -13,7 +13,7 @@ The plan holds no board addresses, host names, users or serial paths. `<board>` 
 | `SoW.md` §5.1, §6, §7, §9 (M2), §10 | requirements | main |
 | `docs/m1-imx95-test-plan.md` | Linux scenarios, camera procedure, evidence layout, verdict rules | main |
 | `docs/host-metrics.md` | plane-assignment (validate) time on a host, no hardware | main |
-| `docs/observed/**` | how a run on another SoC was recorded (STM32MP257F-DK: `RESULT`/`VERDICT` lines, latch interval, late count) | main; format reference only, no number transfers |
+| `docs/platform-capabilities.md` | how a run on another SoC was recorded (STM32MP257F-DK: `RESULT`/`VERDICT` lines, latch interval, late count) | main; format reference only, no number transfers |
 | `docs/imx95-zephyr-feasibility.md` | which core owns the DPU, clocks, power domains, display routes, interrupts and scanout memory; how the M7 is loaded | **written by another item; not yet read by this plan.** Called "the feasibility doc" below |
 | `tools/drm-harness`, `crates/composition-drm` `twoplane` example | Linux measurement tools | harness scenarios are *planned* in the M1 plan; check its `--help` |
 | Zephyr test applications for the i.MX95 M7 (`tests/board/imx95_m7/`) | Zephyr measurement tools | planned, another item |

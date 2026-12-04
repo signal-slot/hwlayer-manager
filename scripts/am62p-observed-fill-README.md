@@ -1,12 +1,12 @@
 # am62p-observed-fill
 
-Drafts `docs/observed/am62p.md` from an M3 AM62P session directory, for the
+Drafts `docs/platform-capabilities.md` (TI AM62P section) from an M3 AM62P session directory, for the
 desk step after the board session (item `am62p-observed-matrix`). Python 3,
 standard library only, run with `-I`.
 
-    python3 -I scripts/am62p-observed-fill.py SESSION_DIR YYYY-MM-DD [--template FILE] > docs/observed/am62p.md
+    python3 -I scripts/am62p-observed-fill.py SESSION_DIR YYYY-MM-DD [--template FILE] > docs/platform-capabilities.md (TI AM62P section)
 
-It prints the template `docs/observed/am62p-template.md` (or `--template`)
+It prints the template `docs/platform-capabilities.md` (TI AM62P section) (or `--template`)
 with every row filled from the session files. Exit 0 ok, 2 usage or input
 error. It never reads a board and never writes a file.
 

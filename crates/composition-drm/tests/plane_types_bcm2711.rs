@@ -3,8 +3,8 @@
 //! `composition_drm::keep_planes` (the `MAX_PLANES` cut) and
 //! `DriverProfile::Vc4Hvs5`.
 //!
-//! Source of the constants: `docs/observed/bcm2711-cm4-topology.md` and
-//! `docs/observed/bcm2711-cm4.md` (observed 2026-11-28), and the raw
+//! Source of the constants: `docs/platform-capabilities.md` (BCM2711 section) and
+//! `docs/platform-capabilities.md` (BCM2711 section) (observed 2026-11-28), and the raw
 //! recording `tests/data/bcm2711/probe-raw-2026-11-27.txt` (`probe --raw`,
 //! kernel 6.12.47+rpt-rpi-v8, recorded 2026-11-27): 60 planes, ids 48..710
 //! with stride 11, in the kernel's order. Types and possible_crtcs are the

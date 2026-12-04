@@ -2,7 +2,7 @@
 //! (LTDC) topology.
 //!
 //! MODEL, NOT A HARDWARE RESULT: this is inferred host evidence. The planes
-//! are typed in from `docs/observed/stm32mp257-topology.md` (as in
+//! are typed in from `docs/platform-capabilities.md` (STM32MP257 section) (as in
 //! `stm32mp257_app_restart.rs`): 34 Primary, 42 Overlay (also NV12), 49
 //! Overlay, all LINEAR, no scaling, zpos 0..=2, one 1920x1080@60 Hz CRTC.
 //! 1920x1080 is the only (hence largest) mode the model offers. Nothing here

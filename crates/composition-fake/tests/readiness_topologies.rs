@@ -1,7 +1,7 @@
 //! Readiness scenarios (docs/sync-fences.md §3.1) on the recorded topologies.
 //!
 //! Host tests only, on the fake backend: each topology is a MODEL of the
-//! planes recorded in `docs/observed/` (BCM2711 CM4, BCM2712 Pi 5, RK3588
+//! planes recorded in `docs/platform-capabilities.md` (BCM2711 CM4, BCM2712 Pi 5, RK3588
 //! NanoPC-T6, STM32MP257-DK), reduced to the planes and formats this scene
 //! uses. Nothing here ran on a board and no fence reached a kernel; the fake
 //! only stands in for a backend that waits on a token the way a kernel waits
@@ -65,7 +65,7 @@ fn topologies() -> Vec<Topo> {
     let full_blend =
         BlendMode::Opaque.mask() | BlendMode::Premultiplied.mask() | BlendMode::Coverage.mask();
     vec![
-        // docs/observed/bcm2711-cm4-topology.md: DSI, primary 79, overlays
+        // docs/platform-capabilities.md (BCM2711 section): DSI, primary 79, overlays
         // from 127, primary zpos immutable 0, overlays 1..=17.
         Topo {
             name: "bcm2711",

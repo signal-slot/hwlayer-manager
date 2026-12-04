@@ -2,7 +2,7 @@
 //!
 //! MODELLED / INFERRED: no hardware claim. The topology is typed in from
 //! `crates/composition-fake/tests/topology_stm32mp257.rs` (itself a model of
-//! `docs/observed/stm32mp257-topology.md`) and repeated here, as the other
+//! `docs/platform-capabilities.md` (STM32MP257 section)) and repeated here, as the other
 //! tests of this crate repeat their helpers: one 1920x1080@60 Hz output and
 //! three planes, with plane 34 the primary with a scaler, plane 42 an overlay
 //! with NV12 and a scaler, and plane 49 a cursor-class plane without a

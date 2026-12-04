@@ -16,7 +16,7 @@ Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed
 | Weston after | both units started; `is-active` printed `active` and `active`, and again `active` and `active` 11 s later | observed 2026-11-28 |
 | `/tmp` | the directory was removed; `/tmp` holds only what it held before (demo launcher lock and system entries) | observed 2026-11-28 |
 | Configuration | no reboot, flashing, boot-media, U-Boot, DRM, udev or seat change, no module load, no console or reset | observed 2026-11-28 |
-| KVM | the newest rehearsal in [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) (2026-11-28 10:00 UTC, fourth) says **capture fails**, and the KVM's MCP server again failed to connect at the start of this session. Hook: `logger -t bscen-hook` only | observed 2026-11-28 |
+| KVM | the newest rehearsal in [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (2026-11-28 10:00 UTC, fourth) says **capture fails**, and the KVM's MCP server again failed to connect at the start of this session. Hook: `logger -t bscen-hook` only | observed 2026-11-28 |
 
 Command line on the board (A2 hold 30 s = 1800 frames at the assumed 60 fps):
 

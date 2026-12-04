@@ -159,7 +159,7 @@ mode_test: tested=6 ok=6 highest_ok_clock=148500
   writing of this doc (observed 2026-11-28), so no source figure is cited. A source figure plus a
   refusal (or an acceptance) at or above it would close Q10; a `TEST_ONLY` run against a 4K-capable
   sink could supply the hardware half.
-- The 4096x2160@59.999 figure in [`observed/bcm2712-recheck.md`](observed/bcm2712-recheck.md) is
+- The 4096x2160@59.999 figure in [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) is
   the TXP writeback connector, not HDMI (observed 2026-11-28 there).
 
 ## Not done here
