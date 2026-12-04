@@ -189,12 +189,36 @@ def load(n):
     d = json.load(open(sys.argv[1] + "/" + n + ".json"))
     return d["tolerance"], {r["name"]: r["expect"] for r in d["regions"]}
 t, c = load("video-ui")
-assert t > 40 and sorted(c.values()) == [[255, 0, 0], [255, 255, 255]], c
+assert t > 40 and sorted(c.values()) == [[0, 32, 128], [32, 32, 32], [240, 224, 0], [255, 0, 0], [255, 255, 255]], c
 t, c = load("priority-hold")
-assert t == 40 and sorted(c.values()) == [[0, 0, 255], [0, 255, 0], [255, 255, 0]], c
+assert t == 40 and sorted(c.values()) == [[96, 96, 96], [96, 96, 96], [224, 16, 16], [240, 224, 0]], c
 t, c = load("producer-crash")
-assert t == 40 and sorted(c.values()) == [[0, 0, 255], [255, 0, 255]], c
+assert t == 40 and sorted(c.values()) == [[0, 32, 128], [240, 224, 0]], c
 ' "$root"; then ok "WP0 colours and tolerances"; else bad "WP0 colours and tolerances"; fi
+# Geometry at 1920x1080 against wp0_later.rs: every region lies inside the
+# rectangle it names (video 480,270 960x536 after the 7-row cut; box 480x270 at
+# the right edge, centred; tell-tale 384x180 at 1476,33), and --frames picks
+# the priority-hold background.
+py "$tool" --scenario video-ui --width 1920 --height 1080 > "$root/v.json"
+py "$tool" --scenario priority-hold --width 1920 --height 1080 > "$root/p.json"
+py "$tool" --scenario priority-hold --frames 90 > "$root/p60.json"
+if python3 -c '
+import json, sys
+d = sys.argv[1]
+def reg(n):
+    return {r["name"]: (r["rect"], r["expect"]) for r in json.load(open(d + "/" + n + ".json"))["regions"]}
+def inside(r, box):
+    u0, v0, u1, v1 = r
+    return all(abs(x) >= 0 for x in r) and u0 >= box[0] and v0 >= box[1] and u1 <= box[2] and v1 <= box[3]
+v = reg("v")
+vid = (480 / 1920, 270 / 1080, 1440 / 1920, 806 / 1080)
+assert inside(v["red video plane"][0], vid), v
+p = reg("p")
+assert inside(p["yellow application box"][0], (1440 / 1920, 405 / 1080, 1, 675 / 1080))
+assert inside(p["red priority tell-tale"][0], (1476 / 1920, 33 / 1080, 1860 / 1920, 213 / 1080))
+assert p["background"][1] == [96, 96, 96]
+assert reg("p60")["background"][1] == [0, 32, 128]
+' "$root"; then ok "WP0 geometry at 1920x1080"; else bad "WP0 geometry at 1920x1080"; fi
 py "$tool" --list | grep -qx producer-crash && ok "--list has the WP0 scenarios" || bad "--list WP0"
 
 # Compare entries: hold picture against a blank (stopped) picture is "changed",

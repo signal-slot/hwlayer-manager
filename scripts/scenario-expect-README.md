@@ -50,16 +50,17 @@ taken in each mode (judge both pictures with the same file, no `--compare`).
 
 ## WP0 'Later' scenarios
 
-`video-ui`, `priority-hold` and `producer-crash` are registered in
-`tools/drm-harness` by the WP0 'Later' work. Their pictures are fixed by that
-plan (W x H is the mode), not read from the harness source here. All have
-colour regions, no compare; `--tolerance` overrides.
+`video-ui`, `priority-hold` and `producer-crash` are read from
+`tools/drm-harness/src/wp0_later.rs`; the code lines are named in `wp0()` of the
+script (W x H is the mode). All have colour regions, no compare; `--tolerance`
+overrides. `--frames N` (priority-hold only, default 120) selects the frame the
+hold ends on, which decides the background.
 
-| `--scenario` | picture | regions |
+| `--scenario` | picture at capture | regions |
 |---|---|---|
-| `video-ui` | red full screen from an NV12 layer (Y=81 U=90 V=240, BT.601 limited, about RGB 255,0,0) under an opaque white rectangle at (W/4, H/4, W/2, H/2) | red corner, white centre; tolerance 80 (YUV conversion) |
-| `priority-hold` | blue (0,0,255) full screen, green (0,255,0) band at (0, 0, W, H/8), yellow (255,255,0) rectangle at (W/2, H/2, W/4, H/4) | band, blue area, yellow rectangle; tolerance 40 |
-| `producer-crash` | the picture after recovery: blue full screen, magenta (255,0,255) rectangle at (W/4, H/4, W/2, H/2) | blue corner, magenta centre; tolerance 40 |
+| `video-ui` | blue background; red NV12 video (Y=81 U=90 V=240) of about W/2 x H/2 (up to 7 rows less) at (W/4, H/4); ARGB UI: white bar on top (H/10), dark grey bar at the bottom, yellow square over the video's top left corner | red video, blue, white bar, grey bar, yellow square; tolerance 80 (YUV conversion) |
+| `priority-hold` | last frame: grey background (blue for 90 frames), yellow box W/4 x H/4 at the right edge, vertically centred, red tell-tale W/5 x H/6 in the upper right | background, yellow box, red tell-tale; tolerance 40 |
+| `producer-crash` | picture held after the restart: blue background, yellow rectangle at (W/4, H/4, W/2, H/2) | blue, yellow; tolerance 40 |
 
 ## Using it
 

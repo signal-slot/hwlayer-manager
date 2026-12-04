@@ -10,19 +10,23 @@
 
 Scenarios of tools/drm-harness today: combos, two-planes, zorder-alpha, move,
 rotate, revoke, modeset, recovery, and the WP0 'Later' scenarios video-ui,
-priority-hold and producer-crash (pictures fixed by the plan, not read from
-the harness source; see below). The stop phase has no drawing of its own (a
+priority-hold and producer-crash (read from tools/drm-harness/src/wp0_later.rs,
+the lines are named in wp0()). The stop phase has no drawing of its own (a
 'changed' compare against the hold picture, no colours). modeset draws the
 two-planes picture in both modes: by default a 'changed' compare against the
 picture before the switch, with --modeset-compare drawing the two-planes colours
 (for a sink that scales both modes to the full screen, so that the pictures look
 alike). recovery draws two-planes before the loss (--phase before) and a green
 and yellow picture after it (--phase after, the default). The JSON goes to
-stdout. video-ui is red (NV12 Y=81 U=90 V=240, BT.601 limited) under an opaque
-white rectangle (w/4, h/4, w/2, h/2), judged with a wider tolerance (80) for
-the YUV conversion. priority-hold is blue (0,0,255) with a green band (0, 0, w,
-h/8) and a yellow rectangle (w/2, h/2, w/4, h/4). producer-crash is the picture
-after recovery: blue with a magenta rectangle (w/4, h/4, w/2, h/2). Judge a
+stdout. video-ui is the picture of the hold: a red NV12 video (Y=81 U=90 V=240) of about
+w/2 x h/2 (up to 7 rows less) at (w/4, h/4) over a blue background, under an
+ARGB UI of a white bar on top (h/10), a dark grey bar at the bottom and a yellow
+square over the video's top left corner; judged with a wider tolerance (80).
+priority-hold is the last frame (--frames N, default 120, ends on a grey
+background; 90 ends on blue): background, yellow box (w/4 x h/4) at the right
+edge, vertically centred, and a red tell-tale (w/5 x h/6) in the upper right
+corner. producer-crash is the picture held at the end, after the restart: blue
+with a yellow rectangle (w/4, h/4, w/2, h/2). Judge a
 picture with
   camera-check.py PICTURE EXPECT.json [--compare PICTURE2]
 Exit status: 0 = ok, 2 = input error. Python 3, standard library only.
@@ -142,6 +146,7 @@ def bar_tolerance(w):
 COLOURED = ("two-planes", "zorder-alpha", "move", "rotate", "revoke")
 WP0 = ("video-ui", "priority-hold", "producer-crash")
 SCENARIOS = ("combos",) + COLOURED + ("stop", "modeset", "recovery") + WP0
+PRIORITY_FRAMES = 120   # wp0_later.rs PRIORITY_HOLD_FRAMES
 YUV_TOL = 80    # NV12 BT.601 limited conversion and the capture chain
 PHASES = ("before", "after")
 MODESET_COMPARES = ("changed", "drawing")
@@ -160,23 +165,47 @@ def pictures(name, step, w, h, phase="after"):
     return bars(w, h)
 
 
-def wp0(name):
-    # Pictures fixed by the WP0 'Later' plan (tools/drm-harness wp0_later).
-    # Regions stay clear of every rectangle edge; fractions of the mode.
-    # video-ui: NV12 Y=81 U=90 V=240 is RGB (255, 0, 0); white rect u,v .25..75.
-    # priority-hold: green band v 0..1/8; yellow rect u,v 0.5..0.75.
-    # producer-crash (after recovery): magenta rect u,v 0.25..0.75.
+def wp0(name, frames=PRIORITY_FRAMES):
+    # Pictures of the capture moment, read from tools/drm-harness/src/wp0_later.rs
+    # (the lines are named per scenario). Regions keep clear of every rectangle
+    # edge and of the 8 px frames; fractions of the mode.
     if name == "video-ui":
-        return [("red video plane", [0.04, 0.04, 0.20, 0.20], (255, 0, 0)),
-                ("white ui rectangle", [0.35, 0.35, 0.65, 0.65], WHITE)]
+        # video_ui() holds "video-ui-hold" (wp0_later.rs:669) after the video
+        # cycled and ended on the first colour, red (VIDEO_COLOURS, :114).
+        # Buffers: XRGB BLUE background with WHITE frame (:490); NV12 video of
+        # (w/2 & ~1, h/2 & ~7) at (w/4 & ~1, h/4 & ~1) (video_geometry,
+        # :445-455), up to 7 rows shorter than h/2; ARGB UI (ui_ops, :458-479):
+        # WHITE bar v 0..1/10 on top, 0x202020 bar v 9/10..1 at the bottom, and
+        # a YELLOW square of h/8 centred on the video's top left corner
+        # (u 0.215..0.285, v 0.19..0.31 at 1080p). Video bottom edge is at
+        # v 0.746 for 1080 rows, so the red region ends at v 0.70.
+        return [("red video plane", [0.35, 0.35, 0.65, 0.70], (255, 0, 0)),
+                ("blue background", [0.04, 0.40, 0.18, 0.80], BLUE),
+                ("white ui bar", [0.10, 0.03, 0.90, 0.07], WHITE),
+                ("dark grey ui bar", [0.10, 0.93, 0.90, 0.97],
+                 (0x20, 0x20, 0x20)),
+                ("yellow ui square", [0.235, 0.21, 0.265, 0.29], YELLOW)]
     if name == "priority-hold":
-        return [("green priority band", [0.04, 0.02, 0.96, 0.10], (0, 255, 0)),
-                ("blue application background", [0.04, 0.20, 0.40, 0.45],
-                 (0, 0, 255)),
-                ("yellow application rectangle", [0.55, 0.55, 0.70, 0.70],
-                 (255, 255, 0))]
-    return [("blue background", [0.04, 0.04, 0.20, 0.20], (0, 0, 255)),
-            ("magenta rectangle", [0.35, 0.35, 0.65, 0.65], (255, 0, 255))]
+        # priority_hold() holds "priority-kept" (wp0_later.rs:1025) on the last
+        # frame n = frames - 1 of priority_schedule (:711-715): background
+        # (n / 30) % 2 -> 0 BLUE, 1 GREY (:830-831; 120 frames end on GREY, 90
+        # on BLUE); the yellow box (w/4 x h/4, :833, YELLOW with BLACK frame
+        # :834) is at x = w - w/4 (right edge), y = (h - h/4) / 2 (:852).
+        # The red tell-tale (w/5 x h/6, RED with WHITE frame, :835-844) stays at
+        # (w - w/5 - w/32, h/32) (:845), z 100 above the application.
+        last = (frames - 1) // 30 % 2
+        bg = GREY if last else BLUE
+        return [("background", [0.04, 0.40, 0.60, 0.60], bg),
+                ("yellow application box", [0.78, 0.42, 0.95, 0.58], YELLOW),
+                ("red priority tell-tale", [0.78, 0.07, 0.95, 0.15], RED),
+                ("background lower", [0.04, 0.75, 0.90, 0.95], bg)]
+    # producer-crash: the capture moment is "producer-recovered", held at
+    # wp0_later.rs:1759 (the earlier holds are producer-stale :1617 and
+    # producer-fallback :1707, not the end state). Buffers: bg XRGB BLUE with
+    # WHITE frame (:1532), recovered buffer w/2 x h/2 at (w/4, h/4)
+    # (:1530-1531, :1743-1758), YELLOW with WHITE frame.
+    return [("blue background", [0.04, 0.04, 0.20, 0.20], BLUE),
+            ("yellow rectangle", [0.35, 0.35, 0.65, 0.65], YELLOW)]
 
 
 def probe_regions():
@@ -201,7 +230,7 @@ def build(args):
         exp["tolerance"] = tol if tol is not None else (
             YUV_TOL if name == "video-ui" else DEFAULT_TOL)
         exp["regions"] = [{"name": n, "rect": [round(v, 4) for v in r],
-                           "expect": list(c)} for n, r, c in wp0(name)]
+                           "expect": list(c)} for n, r, c in wp0(name, args["frames"])]
         return exp
     if name in COLOURED or name == "recovery":
         if tol is None:
@@ -241,14 +270,15 @@ def parse(argv):
     a = {"scenario": None, "step": None, "after": "two-planes", "width": 1920,
          "height": 1080, "rotation": 0, "tolerance": None, "threshold": None,
          "panel": "full", "corners": None, "phase": "after",
-         "modeset_compare": "changed"}
+         "modeset_compare": "changed", "frames": PRIORITY_FRAMES}
     keys = {"--scenario": ("scenario", str), "--step": ("step", str),
             "--after": ("after", str), "--width": ("width", int),
             "--height": ("height", int), "--rotation": ("rotation", int),
             "--tolerance": ("tolerance", float),
             "--threshold": ("threshold", float), "--panel": ("panel", str),
             "--corners": ("corners", str), "--phase": ("phase", str),
-            "--modeset-compare": ("modeset_compare", str)}
+            "--modeset-compare": ("modeset_compare", str),
+            "--frames": ("frames", int)}
     i = 0
     try:
         while i < len(argv):
@@ -273,10 +303,12 @@ def parse(argv):
                          "[--rotation N] [--tolerance N] [--threshold N] "
                          "[--panel full|auto|corners] [--corners x,y,...] "
                          "[--phase before|after] "
-                         "[--modeset-compare changed|drawing] | "
+                         "[--modeset-compare changed|drawing] [--frames N] | "
                          "--list; scenarios: " + " ".join(SCENARIOS))
     if a["step"] is not None and a["step"] not in STEPS:
         raise InputError("--step must be one of " + ", ".join(STEPS))
+    if a["frames"] < 2:
+        raise InputError("--frames must be at least 2")
     if a["phase"] not in PHASES:
         raise InputError("--phase must be before or after")
     if a["modeset_compare"] not in MODESET_COMPARES:
