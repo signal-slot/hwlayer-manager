@@ -50,7 +50,7 @@ fn evidence(profile: DriverProfile) -> &'static str {
         }
         DriverProfile::Stm32Ltdc => {
             "[stm32mp257-ltdc-board.md](stm32mp257-ltdc-board.md), \
-             [observed/stm32mp257.md](observed/stm32mp257.md), \
+             [docs/platform-capabilities.md (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc), \
              [stm32mp257-ltdc-source-full.md](stm32mp257-ltdc-source-full.md)"
         }
         DriverProfile::Rk3588Vop2 => {
@@ -61,16 +61,16 @@ fn evidence(profile: DriverProfile) -> &'static str {
         DriverProfile::Vc4Hvs5 => {
             "[vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), \
              [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), \
-             [observed/bcm2711-cm4.md](observed/bcm2711-cm4.md)"
+             [docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)"
         }
         DriverProfile::Vc4Hvs6 => {
             "[vc4-hvs-scaling-source.md](vc4-hvs-scaling-source.md), \
              [vc4-hvs-lbm-upm-source.md](vc4-hvs-lbm-upm-source.md), \
-             [observed/bcm2712.md](observed/bcm2712.md)"
+             [docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)"
         }
         DriverProfile::Imx8mpLcdifv3 => {
             "[imx8mp-x2-board.md](imx8mp-x2-board.md), \
-             [observed/imx8mp-x2-2026-11-28/](observed/imx8mp-x2-2026-11-28/README.md), \
+             [docs/platform-capabilities.md (i.MX8M Plus section)](platform-capabilities.md#nxp-imx8m-plus-lcdifv3), \
              [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md)"
         }
     }
