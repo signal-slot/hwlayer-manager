@@ -2,7 +2,7 @@
 
 `tests/board/am62p_r5f/` is a Zephyr application for the MCU Cortex-R5F of a Toradex Verdin AM62P. It drives the board's display through the engine's C API (`composition_engine.h`) and the two-plane backend (`backends/twoplane/ce_twoplane.c`, compiled from this repository). It uses no Slint and none of the demo's application code.
 
-**Status (2026-11-28): the image builds from this repository; not run on a board.** The binding of `struct ce_twoplane_hw` to the demo's DSS driver (`src/hw_am62p.c`) is written, and `prj.conf` is configured for the remoteproc route. The build was repeated from this repository on 2026-11-28 and exits 0 with `zephyr.elf` (see [What was checked (2026-11-28, image build)](#what-was-checked-2026-11-28-image-build)). Nothing has run on a board. The scene sequence, the backend and the engine run on the host behind a fake panel. See [What was checked](#what-was-checked-2026-11-27).
+**Status (2026-11-30): run on a Verdin AM62P through the remoteproc route; all eight scenes `ok`, `RESULT PASS (8 scenes, vsyncs 14156)`, in two runs of the same image.** The eight photographs pass `camera-check`, and the board was put back on Torizon. No file of this test or of the backend needed a fix. The record is [m3-am62p-report.md](m3-am62p-report.md); see also [What was checked (2026-11-30, board run)](#what-was-checked-2026-11-30-board-run). The image build of 2026-11-28 is under [What was checked (2026-11-28, image build)](#what-was-checked-2026-11-28-image-build), and the host run behind a fake panel under [What was checked](#what-was-checked-2026-11-27).
 
 ## Layout
 
@@ -67,11 +67,7 @@ Use `$MCUI_SHOWCASE_DIR/scripts/env.sh` and the demo's own build as the referenc
 
 CMake runs `cargo build --locked --release -p composition-ffi-staticlib --no-default-features --features panic-handler --target armv7r-none-eabihf` in this repository, with the target directory inside the build directory.
 
-None of this has been run. Before the first build:
-
-1. Write `src/hw_am62p.c` from `$MCUI_SHOWCASE_DIR/include/mcui/am62p_dss.h`.
-2. Compare `prj.conf` with `$MCUI_SHOWCASE_DIR/platform/fw/*.conf`: the display, the DSI bridge, the remoteproc resource table and the RAM console.
-3. Check that the R5F's addresses of `.bss` are the addresses the DSS reads. The test passes `app_mem`'s address as the plane's address.
+The three points that were open before the first build are closed: `src/hw_am62p.c` is written; `prj.conf` gives a display, the DSI bridge, the resource table and the RAM console that work on the board; and the board run showed that the R5F's addresses of `.bss` are the addresses the DSS reads (the application plane's base-address register held `app_mem`'s addresses).
 
 ## Run
 
@@ -80,6 +76,17 @@ Use the remoteproc route of `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md`. Ins
 ## The host run
 
 `cargo test --workspace` includes `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`, which is also part of CI. It compiles `src/scenes.c`, the backend and `host/fake_panel.c` with the host's C compiler and links them with the engine. Then it runs the sequence on a 96×48 fake panel. At every frame start the fake driver latches its shadow registers. At every hold the fake panel composes the active planes at a corner and at the middle of each rectangle position, and compares them with the "should show" column above. This checks the sequence and its own judgement. It cannot check the driver, the timing or the caches.
+
+## What was checked (2026-11-30, board run)
+
+Full record: [m3-am62p-report.md](m3-am62p-report.md).
+
+- **Board:** Toradex Verdin AM62P WB on a Dahlia carrier, Torizon OS 7.6.1+build.38, kernel 6.6.138-7.6.1, 7 inch DSI display (SN65DSI83 bridge, 1024x600).
+- **Image:** built as under [Build](#build) with `-DTEST_HOLD_MS=30000` from commit `0f4cca01cfed`; 1308480 bytes. A photograph takes about 15 s with the farm's camera, so the default hold of 5000 ms is too short for it.
+- **Route:** the firmware file in a directory under `/tmp`, `/sys/module/firmware_class/parameters/path` pointed at it, `20010000.i2c` unbound from `omap_i2c`, `echo start`. No display container was running, and `tidss` stayed bound. The console was read from `trace0`; the serial console was not used.
+- **Result:** the eight `SCENE` lines `ok` with commits and latched 1, 4, 5, 6, 7, 7, 7, 7, and `RESULT PASS (8 scenes, vsyncs 14156)`, the same in both runs and the same counts as the host run. The GO bit read clear in every hold. The photographs show what the table under [The scenes](#the-scenes) says, including the black background in scenes 5 to 8.
+- **Restore:** `echo stop` (the image has no mailbox handler: the driver times out after a few seconds and then stops the core), bind `20010000.i2c` again, reboot. Linux's display bridge comes back only with the reboot. The state snapshot after the reboot equals the one before.
+- **Not checked:** the default hold; the GO bit right after a commit; SYNC_LOST and underflow counts from the R5F's driver (the test does not print them); the serial console.
 
 ## What was checked (2026-11-28, image build)
 
