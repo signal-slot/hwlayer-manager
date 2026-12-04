@@ -133,6 +133,15 @@ frun quoted-example-not-widened 1 a.rs 'let token = abc123' "== credential =="
 frun allow-not-hiding-ip 1 a.txt "bind 127.0.0.1 then $ip"
 frun allow-not-hiding-ssh 1 a.txt "dri-devel@lists.freedesktop.org $sshuh"
 
+# Placeholder-login allowlist: prose naming the placeholder login user@host
+# (no domain) is not an ssh target, and a real login on the same line or a
+# dotted host is still caught.
+frun prose-user-at-host 0 a.txt '# Display-mode strings are not ssh targets; real user@host targets still are.'
+frun user-at-host-bare 0 a.txt "connect with user@host and a password prompt"
+frun prose-user-at-host-not-hiding 1 a.txt "user@host targets, then ssh root@""board7.corp" "== user@host ssh target =="
+frun user-at-host-dotted-flagged 1 a.txt "mail user@""host.example.org" "== user@host ssh target =="
+frun planted-ssh-example-com 1 a.txt "ssh root@""board.example.com" "== user@host ssh target =="
+
 # The 'secrets-ok' marker skips its own line only.
 frun marker-ip 0 a.txt "board at $ip # secrets-ok"
 frun marker-mac 0 a.txt "eth $mac # secrets-ok"
