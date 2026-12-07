@@ -83,6 +83,7 @@ ALLOW=$(cat <<'ALLOW_ENTRIES_EOF'
   'tty(USB|ACM)(<[A-Za-z_]+>|\$\{?[A-Za-z_]+\}?)|UART placeholder (ttyUSB<n>, ttyACM$N), as in check-no-board-secrets.sh'
   '(password|passwd|token)[[:space:]]*:[[:space:]]*&[[:space:]]*(mut[[:space:]]+)?[A-Za-z_]+|Rust parameter or field typed as a reference, not a credential value'
   '(password|passwd|token)[[:space:]]*[=:][[:space:]]*.?(none|null|true|false|xxx+|redacted|changeme)|placeholder value'
+  '(serial-)?getty@tty[0-9]+(\.service)?|systemd getty instance unit name (getty@tty1.service), not an ssh target'
   'token[[:space:]]*:[[:space:]]*ReadyToken([^A-Za-z0-9_]|$)|Rust parameter or field of the readiness type ReadyToken, not a credential'
   '[A-Za-z0-9_]*token[[:space:]]*:[[:space:]]*(Option|Result|Box|Arc|Rc|Vec|VecDeque|BTreeMap|HashMap)<|Rust field or parameter typed as a standard library generic (token: Option<OwnedFd>), not a credential; a value starting with these type names is a type, not a secret'
   'ReadyToken[[:space:]]*=[[:space:]]*ReadyToken\(|Rust const of type ReadyToken, not a credential'
@@ -111,6 +112,10 @@ ALLOW_ENTRIES_EOF
 # secret-scan tests and comments must contain on purpose.  Matching is per
 # file AND per string, so the same text anywhere else is still reported.
 FIXTURES=$(cat <<'FIXTURES_ENTRIES_EOF'
+  'crates/composition-drm/src/fence.rs|token: Option<OwnedFd>,|Rust struct field holding a fence fd, not a credential'
+  'crates/composition-drm/src/fence.rs|slot.token = Some(duplicate);|Rust assignment of a duplicated fd, not a credential'
+  'scripts/check-no-board-secrets-README.md|dc->tokens[i].token = token;|README example of C code the secret scan must not flag'
+  'scripts/check-no-board-secrets.sh|dc->tokens[i].token = token;|comment example of C code the secret scan must not flag'
   'scripts/check-no-board-secrets.sh|1.2.3.4|comment: example dependency version that looks like an IPv4 address'
   'scripts/check-no-board-secrets.test.sh|1.2.3.4|fixture: dependency version in Cargo.lock/vendor must not be flagged'
   'scripts/check-no-board-secrets.sh|/dev/ttyUSB0|FIXTURES table entry that names the serial sample to allow'
