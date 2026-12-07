@@ -93,9 +93,24 @@ Do the caps hide anything?
 
 Do the caps hide anything? Yes on both: 40 planes and at least 13 formats
 (more pairs, since the 44 linear formats already fill the 32 and every
-non-linear pair is past the cut; inferred). The modifier rows disagree
-between blob and source (T-tiled and SAND64 are listed by the blob but
-refused by the driver on gen 6), see
+non-linear pair is past the cut; inferred). The per-CRTC counts are
+measured (observed 2026-11-27 and 2026-11-28): CRTC index 0 reaches 34
+planes (primary, 32 writeback overlays, cursor) and each of indices 1 to 3
+reaches 18 (own primary, 16 shared overlays, own cursor), so CRTC 94 has 17
+non-cursor candidates plus its cursor. The cap of 16 keeps the primary 83,
+14 shared overlays and the cursor 657, and drops the shared overlays 261
+and 272 (observed 2026-11-27,
+`crates/composition-drm/tests/plane_types_bcm2712.rs`;
+[session](vc4-hvs-session-rpi5-scale-2026-11-28.md)). The four cursor
+planes are one per CRTC and the other 48 non-primary planes are overlays,
+so no extra per-CRTC plane is a second cursor (observed 2026-11-27). The
+17th full-screen XR24 plane on CRTC 94 was refused with ENOSPC in TEST_ONLY
+(observed 2026-11-28). Whether the planner ever uses a cursor plane is a
+model, not a measurement: it reads zpos, formats and limits and not the
+plane kind, so the recorded `Zpos::Fixed(0)` keeps it off the cursor
+(inferred; `crates/composition-fake/tests/bcm2712_cursor_use.rs`). The
+modifier rows disagree between blob and source (T-tiled and SAND64 are
+listed by the blob but refused by the driver on gen 6), see
 [vc4-hvs-format-source.md](vc4-hvs-format-source.md); that is a table
 matter, not a cap matter.
 
@@ -156,7 +171,13 @@ the producer's modifier list, which the repository does not have yet.
 - Which option to take, and what the memory budget on the Cortex-M and
   R5F targets allows: the owner's decision.
 - The facts that would settle the RK3588 side (are the hidden Cluster
-  pairs ever used) and the per-CRTC counts on BCM2712 are **not measured
-  yet**; they come from the running board sessions, and this brief must be
-  re-read when those land.
+  pairs ever used) are **not measured yet**; they come from the board
+  sessions of the RK3588 plan items, and this brief must be re-read when
+  those land.
+- The per-CRTC plane counts on BCM2712 are measured: 34 on CRTC index 0,
+  18 on each of indices 1 to 3, one cursor per CRTC (observed 2026-11-27
+  and 2026-11-28; [session](vc4-hvs-session-rpi5-scale-2026-11-28.md),
+  pinned by `crates/composition-drm/tests/plane_types_bcm2712.rs`). What
+  stays open there is the number of format/modifier pairs per plane (not
+  counted in the repository) and any session B result not merged yet.
 - `MAX_PLANES` and `MAX_FORMATS` stay as they are.
