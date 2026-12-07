@@ -52,6 +52,12 @@ Everything goes into `$BUILD_DIR/out`. `$BUILD_DIR` defaults to `$TMPDIR/dlm-aar
 
 The default meson `localstatedir` is relative to the prefix, so the compiled-in socket directory is a build-host path, not a board path. Always set `DLM_RUNTIME_PATH` at run time (below).
 
+### zig route flags (2026-12-07)
+
+The zig route of `scripts/build-dlm-aarch64.sh` now passes `-D_GNU_SOURCE -include string.h` to `zig cc -target aarch64-linux-musl`. Reason (observed 2026-12-03 in the demo walk, section 9 of `docs/wp5-demo.md`): zig's clang rejects implicit function declarations, and the pinned sources use `strerror` (`lease-server.c`) and, in libdrm under musl, `strdup` without the feature macros or `<string.h>`. Without the flags the route failed; `DLM_CC` set by hand with the same flags worked.
+
+Observed 2026-12-07: ran the fixed route on an x86-64 host with zig 0.13.0, meson 1.6.1 and ninja 1.12.1 (fetched into the dependency cache, no root) at the pinned commits (drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`). Exit 0; `drm-lease-manager` and `libdlmclient.a` were produced as static aarch64 ELF (checked with a stand-in `file`, since the host had none: it read the ELF header and the absence of an interpreter, not real `file` output). One harmless `'_GNU_SOURCE' macro redefined` warning in `lease-manager.c`. Not run: the binaries were not executed on a board. `sh -n` fails on dash (bash arrays in the script, shebang is bash, already so before this change); `bash -n` passes (observed 2026-12-07).
+
 ### Build record (2026-11-28)
 
 Run on the x86-64 development machine (Linux 6.18, Gentoo) with `scripts/build-dlm-aarch64.sh`, route 6 above. Nothing was installed and no root was used; sources went into `$CONNECTED_DEPS_DIR`, the build tree into `$TMPDIR`.
