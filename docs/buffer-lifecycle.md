@@ -102,22 +102,22 @@ All paths are relative to the repository root.
 
 Read only. Another plan is changing these files, so line numbers may move.
 
-- Read from source (`crates/composition-ffi/include/composition_engine.h:254-259`): buffer states
+- Read from source (`crates/composition-ffi/include/composition_engine.h`, the anonymous enum under the comment "Return values of ce_buffer_state"): buffer states
   `CE_BUFFER_UNKNOWN` (-1), `CE_BUFFER_WRITABLE`, `CE_BUFFER_READY`, `CE_BUFFER_SUBMITTED`,
   `CE_BUFFER_SCANNING`. `ce_buffer_state` (declared in `composition_engine.h`, implemented as `ce_buffer_state` in
   `crates/composition-ffi/src/lib.rs`) produces them.
-- Read from source (`composition_engine.h:261-272`): event kinds `CE_EVENT_PRESENTED` (0),
+- Read from source (`composition_engine.h`, the anonymous enum under the comment "Values of ce_event.kind"): event kinds `CE_EVENT_PRESENTED` (0),
   `CE_EVENT_DROPPED`, `CE_EVENT_RELEASED`, `CE_EVENT_DEVICE_LOST`, `CE_EVENT_CAPABILITIES_CHANGED`,
   `CE_EVENT_LATCH_TIMEOUT`. The mapping from `DisplayEvent` is in `ce_poll_event`
   (`ce_poll_event` in `crates/composition-ffi/src/lib.rs`, declared in `composition_engine.h`).
-- Read from source (`composition_engine.h:210-213`): backend-side events `CE_BACKEND_LATCHED` (0),
+- Read from source (`composition_engine.h`, `ce_backend_event` kinds): backend-side events `CE_BACKEND_LATCHED` (0),
   `CE_BACKEND_DEVICE_LOST`, `CE_BACKEND_CAPABILITIES_CHANGED`; the Rust adapter maps them at
   the `poll_event` method of the backend adapter in `crates/composition-ffi/src/lib.rs`
   (`ce_backend_event`, `ce_backend_ops.poll_event`). There is no backend-side release event.
-- Read from source (`composition_engine.h:237-246`): the header's contract for a backend commit:
+- Read from source (`composition_engine.h`, comment on `ce_backend_ops.commit`): the header's contract for a backend commit:
   success means accepted, not shown; a commit replaced before its latch must not be reported as
   latched (with the exception stated there).
-- Read from source (`composition_engine.h:74`, `:77`): `CE_ERR_UNEXPECTED_LATCH` and
+- Read from source (`composition_engine.h`, the `#define`s): `CE_ERR_UNEXPECTED_LATCH` and
   `CE_ERR_DEVICE_LOST`.
 
 ## 7. Latched is not released
@@ -129,7 +129,7 @@ Read only. Another plan is changing these files, so line numbers may move.
 - Read from source, what enforces the difference: `submit_with` (`presentation.rs:529`) releases
   nothing of the current submission; only `latched` and `reset` release old buffers; `release_unused`
   (`:731`) skips a buffer still in use; `begin_write` refuses a `Submitted` or `Scanning` buffer
-  (`:280`). A backend commit that succeeds is "accepted, not shown" (`composition_engine.h:237-239`,
+  (`:280`). A backend commit that succeeds is "accepted, not shown" (`composition_engine.h`, comment on `ce_backend_ops.commit`,
   `crates/composition-core/src/backend.rs` trait docs).
 - Read from source, host tests that pin it (host only, not board results):
   - `crates/composition-ffi/tests/events.rs`: `latch_reports_presented_once`,
