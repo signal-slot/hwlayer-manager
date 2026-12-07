@@ -155,10 +155,10 @@ mode_test: tested=6 ok=6 highest_ok_clock=148500
   mode, no mode beyond the EDID and no other output was tested (HDMI-A-2 is disconnected), so this
   run cannot show where the BCM2712 HDMI path stops, and the 600 MHz figure in section 7 stays
   unverified here (inferred).
-- The source-side limit study (`docs/bcm2712-hdmi-limits-source.md`) was not in the tree at the
-  writing of this doc (observed 2026-11-28), so no source figure is cited. A source figure plus a
-  refusal (or an acceptance) at or above it would close Q10; a `TEST_ONLY` run against a 4K-capable
-  sink could supply the hardware half.
+- The source-side limit study is [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md);
+  `crates/composition-drm/tests/hdmi_modes_bcm2712.rs` compares it with the modes recorded here. No
+  source figure is repeated in this doc. A refusal (or an acceptance) at or above the source figure
+  would close Q10; a `TEST_ONLY` run against a 4K-capable sink could supply the hardware half.
 - The 4096x2160@59.999 figure in [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) is
   the TXP writeback connector, not HDMI (observed 2026-11-28 there).
 
