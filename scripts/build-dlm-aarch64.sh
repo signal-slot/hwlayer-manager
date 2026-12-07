@@ -117,7 +117,11 @@ elif have aarch64-linux-musl-gcc; then
   AR=aarch64-linux-musl-ar; STRIP=aarch64-linux-musl-strip
 elif have zig; then
   ROUTE="zig cc -target aarch64-linux-musl (musl, -static)"
-  CC_CMD="zig cc -target aarch64-linux-musl"
+  # The pinned sources use GNU/POSIX functions (strdup, strerror, ...) without
+  # feature macros or <string.h>; zig's clang rejects the implicit
+  # declarations.  -D_GNU_SOURCE and -include string.h fix that
+  # (docs/dlm-aarch64.md, section "zig route flags").
+  CC_CMD="zig cc -target aarch64-linux-musl -D_GNU_SOURCE -include string.h"
   AR="zig ar"; STRIP=true
 elif have clang && [ -n "${DLM_SYSROOT:-}" ] && [ -d "$DLM_SYSROOT/usr/include" ]; then
   have ld.lld || die "clang route needs ld.lld to link for aarch64"
