@@ -24,7 +24,7 @@ trap 'rm -f "$out"' EXIT HUP INT TERM
 # Print "line<TAB>target" for each link outside fenced code blocks.
 extract_links() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    /^ ? ? ?(```|~~~)/ { fence = !fence; next }
     fence { next }
     {
         line = $0
@@ -48,7 +48,7 @@ extract_links() {
 # Print the GitHub-style anchor slug of every heading in file $1.
 slugs() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    /^ ? ? ?(```|~~~)/ { fence = !fence; next }
     fence { next }
     /^ {0,3}#{1,6}[ \t]/ {
         h = $0
