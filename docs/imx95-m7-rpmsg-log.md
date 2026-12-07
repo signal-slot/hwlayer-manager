@@ -26,7 +26,8 @@ Tags used for every finding:
   behaviour that I did **not** read. Linux statements about the mailbox
   (`tx`/`rx`/`rxdb`) and vring kick path are **read from source** in the
   pinned NXP tree of Section 4 (see Section 0); every other Linux-side
-  statement, and the Toradex 6.6.157-7.8.0 tree itself, stays inferred.
+  statement stays inferred, except that the mailbox and vring kick statements
+  are also **read from source** in the Toradex 6.6.157 tree (Section 0).
   Inferred items must be confirmed on the board before they are relied on.
 
 ## 0a. What exists in the repository (read from source, 2026-11-29)
@@ -95,16 +96,36 @@ vring kick path only, with Zephyr `v4.5.0` (commit
 `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`) for the M7 side. These statements
 are **read from source** at that pin, not for the Toradex tree.
 
-Not read (no network access from the writing node, 2026-11-28): the Toradex /
-NXP Linux 6.6.157-7.8.0 tree (`imx_rproc.c`, `remoteproc_core.c`,
-`drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`, the defconfig) and the Zephyr
-commit's presence on the upstream remote. Every Linux-side statement below
-that Section 4 does not mark **read from source** is therefore **inferred**
-and carries the standard-kernel behaviour I expect; a follow-up must pin the
-kernel tree (URL plus commit or tag) and re-tag them. That the 6.6.157-7.8.0
-tree behaves like the pinned 6.6.52 tree is also inferred. The Zephyr commit
-in the table is known only from the local checkout; whether it is an ancestor
-of upstream `main` was not verified.
+Toradex kernel pin (read 2026-12-07, item rpmsglog-k-pin): Toradex
+`linux-toradex`, `https://git.toradex.com/linux-toradex.git`, branch
+`toradex_6.6-2.2.x-imx`, commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`
+(committer date 2026-09-25; top `Makefile` gives 6.6.157). This is the
+`SRCREV_machine` of BSP 7.8.0 recorded in
+[imx95-m7-memory-map.md](imx95-m7-memory-map.md) (rows K, N and 4 of its
+pin table; no Toradex release tag exists, so the pin goes through the layer
+recipe, and that this commit is the running `6.6.157-7.8.0` kernel is
+**inferred** from the version string). Fetched with
+`git fetch --depth 1 --filter=blob:none` of that commit over HTTPS, then
+`git show`; cgit's `plain/` URLs answered with a bot-check page and the
+GitHub mirror paths returned 404. Blobs: `drivers/remoteproc/imx_rproc.c`
+`b08b495b11413aa14723a5fcf250257bfac9851c`, `drivers/mailbox/imx-mailbox.c`
+`f7e3eb5bfe48a0310bc07f85914cc5cc1d268e55`. Cited below as `file:line@TDX`.
+
+Difference from the NXP pin (both files diffed 2026-12-07 against
+`lf-6.6.52-2.2.2`): `imx-mailbox.c` differs only by a `skip_suspend_flag`
+in the suspend/resume path (`imx-mailbox.c:122,1089,1208,1232@TDX`), not in
+the tx/rx/rxdb handling. `imx_rproc.c` differs in the i.MX8QM/QXP TCM
+table, a NULL-table guard in `imx_rproc_elf_find_loaded_rsc_table` (`:707-710@TDX`),
+SCU-API attach logic and stop-on-remove for SCU API (all not the i.MX95 path).
+The kick, mailbox request and rx callback code, and the i.MX95 M7 table and
+SMC start, are identical.
+
+Not read: `remoteproc_core.c`, `drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`,
+the defconfig, and the Zephyr commit's presence on the upstream remote. Every
+Linux-side statement below that Section 4 does not mark **read from source**
+is therefore still **inferred**. The Zephyr commit in the table is known only
+from the local checkout; whether it is an ancestor of upstream `main` was not
+verified.
 
 ## 1. Why consider rpmsg / trace instead of the UART
 
@@ -231,8 +252,8 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   from source at the NXP tag `lf-6.6.52-2.2.2`, commit
   `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc`, Section 4); the DT mailbox
   indices (below) agree with `<&mu7 1>` on both Zephyr entries (see
-  [imx95-m7-mu.md](imx95-m7-mu.md)). That the Toradex 6.6.157
-  `imx_rproc.c` does the same is inferred, not read.
+  [imx95-m7-mu.md](imx95-m7-mu.md)). The Toradex 6.6.157 `imx_rproc.c` does
+  the same (**read from source**: `imx_rproc.c:661-663@TDX`, 2026-12-07).
 
 ## 4. Linux side
 
@@ -286,7 +307,19 @@ at `remoteproc0`), so select it by its `name` file, never by number.
   `samples/subsys/ipc/openamp_rsc_table`, which `drivers/mbox/mbox_nxp_imx_mu.c`
   turns into a TR1 write, not a GenInt doorbell. The `rxdb` entry
   (`&mu7 3 1`) is therefore unused by that pairing. That the Toradex
-  6.6.157-7.8.0 `imx_rproc.c` behaves the same is **inferred** (not read).
+  6.6.157 `imx_rproc.c` and `imx-mailbox.c` behave the same is **read from
+  source** at the Toradex pin (Section 0): `imx_rproc.c:906,911`
+  (`mbox_request_channel_byname` for `"tx"` and `"rx"` only), `:661-663`
+  (`mmsg = vqid << 16`, `mbox_send_message` on `tx_ch`), `:870-875`
+  (`imx_rproc_rx_callback` ignores the payload and queues the work that calls
+  `rproc_vq_interrupt` for every notify id, `:850-868`); `imx-mailbox.c:231-243`
+  (TX type writes the data word), `:274-283` (RX type reads RR and delivers it),
+  `:285-292` (RXDB type is a separate doorbell path), all `@TDX`, 2026-12-07.
+  Also read there: the i.MX95 M7 is started by SMC, not by MMIO
+  (`imx_rproc.c:389-393,418-424@TDX`, `compatible = "fsl,imx95-cm7"` at `:1353`),
+  with address table `:130-139` (TCM code `0x203C0000`, TCM sys `0x20400000`,
+  DDR `0x80000000`, 0x50000000). That the running 6.6.157-7.8.0 image was built
+  from this commit stays **inferred**.
 - Nothing in the Linux DT needs to change for either path if the table
   addresses fit the existing reserved regions; the whole recipe is
   therefore expected to be doable without a DT change (inferred; the
@@ -348,11 +381,16 @@ holds the board.
      on `rxdb`. The DT mailbox indices (1, 1, 1) and the overlay's
      `<&mu7 1>` agree. This replaces the earlier "inferred" reading that the
      M7 kick arrives on `rxdb`.
-   - **Inferred, not read**: that the Toradex 6.6.157-7.8.0 `imx_rproc.c` and
-     `imx-mailbox.c` behave as the NXP 6.6.52 pin (the Toradex kernel tree
-     is not pinned in Section 0); the Section 4 driver set and `trace0`
-     behaviour for that kernel. Pin the Toradex / NXP 6.6.157 tree and re-tag
-     them. No board run has confirmed any of this.
+   - **Read from source** (Toradex `linux-toradex` commit
+     `64f85d65c112c45ceb6c7e0566885afc62b1a551`, 6.6.157, Section 0; read
+     2026-12-07): `imx_rproc.c` and `imx-mailbox.c` behave as the NXP 6.6.52
+     pin for the tx/rx mailbox request, the `vqid << 16` kick and the rx
+     path (Section 4 has the lines). The only differences are listed in
+     Section 0 and none touch that path.
+   - **Inferred, not read**: that the running 6.6.157-7.8.0 image was built
+     from that commit; the Section 4 driver set (`remoteproc_core.c`,
+     rpmsg drivers, defconfig) and `trace0` behaviour for that kernel. No
+     board run has confirmed any of this.
 2. The Zephyr overlay is for the EVK memory map; the Verdin M7 memory map and
    which regions the `remoteproc-cm7` node lists must be matched in
    `verdin-m7-bsp` and `m7-app`. If the RAM-console region is not mapped by
