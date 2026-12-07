@@ -101,6 +101,9 @@
 #     mail-archive.com, lists.infradead.org, lists.linaro.org,
 #     lists.debian.org, lists.zephyrproject.org, lists.automotivelinux.org); not on ssh/scp/sftp/rsync
 #     lines, and only the user@host check is affected.
+#   - Source-citation tag "@TDX" (the pinned Toradex kernel, see the docs
+#     that define it): "file:line@TDX", "name.c:122,1089@TDX", ":707-710@TDX"
+#     or "<digits>@TDX", whole tag only. Any other @-suffix stays flagged.
 #   - A kernel mailing-list archive URL (lore.kernel.*) whose message id
 #     contains "@".
 # Placeholder allow-list (documentation values; applied per token, so a real
@@ -400,6 +403,7 @@ s#(^|[^A-Za-z0-9_.-])(WxH|[0-9]+x[0-9]+)@(HZ|N+(\.N+)?|[0-9]+(\.[0-9]+)?)Hz'"$B"
 s#(^|[^A-Za-z0-9_.-])NAME@HZ'"$B"'#\1 #g;
 s#(^|[^A-Za-z0-9_.-])[A-Za-z0-9_-]+@[A-Za-z0-9_:-]+\.(service|socket|target|timer)'"$B"'#\1 #g;
 s#@sha256:[A-Za-z0-9<>]+# #g;
+s#(^|[^A-Za-z0-9_])(file:line|[A-Za-z0-9_.-]+:[0-9][0-9,:-]*|:[0-9][0-9,-]*|[0-9])@TDX'"$B"'#\1 #g;
 s#https?://lore\.kernel\.[A-Za-z0-9./-]*/[^ ]*@[A-Za-z0-9.-]+# #g'
 # Public mailing-list and archive hosts (exact domains; a sub-domain or a
 # longer name does not match). Like shape_sed, not applied to ssh lines.

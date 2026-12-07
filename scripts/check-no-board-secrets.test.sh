@@ -55,6 +55,10 @@ run() {
 
 run clean 0 a.txt "nothing to see; version 1.2.3"
 run ipv4 1 a.txt "board at $ip"
+# Source-citation tag @TDX is not a login; a real login next to it still is.
+run tdx-citation 0 a.md 'read from source (`imx_rproc.c:661-663@TDX`, `:707-710@TDX`, file:line@TDX)'
+run tdx-not-hiding 1 a.md "imx_rproc.c:661@TDX and $uh" "== user@host =="
+run tdx-other-suffix 1 a.md "foo.c:12@TDXX"
 run ipv4-loopback 0 a.txt "bind 127.0.0.1 and 0.0.0.0"
 run ipv4-cargo-lock 0 Cargo.lock "version = \"1.2.3.4\""
 run ipv4-vendor 0 vendor/x/a.txt "v 1.2.3.4"
