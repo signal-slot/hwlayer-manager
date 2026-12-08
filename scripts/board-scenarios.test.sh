@@ -93,12 +93,26 @@ two-planes)
 			termexit1) trap 'exit 1' TERM ;;
 			esac
 			# Complete before the commit marker, and written atomically.
-			[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
+			# MOCK_KILLTRACE=short|more: the file holds one commit fewer or
+			# more than the log (a SIGTERM rewrites it to match).
+			wtrace() {
+				[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
+			}
+			wtrace
+			case ${MOCK_KILLTRACE:-} in
+			short) printf '%s\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf" ;;
+			more) printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\nCETRACE v=1 ev=commit seq=3 t=4 at=0 out=0 result=ok sub=2\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf" ;;
+			esac
 			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700" ;;
 		esac
 		case ${MOCK_HOLD:-ok} in
 		ignoreterm|termexit1) while :; do sleep 0.2; done ;;
-		*) exec sleep 600 ;;
+		*)
+			# SIGTERM: rewrite a tweaked trace, report the trace like the
+			# real harness (MOCK_HOLD=notracelines omits the record), exit 143.
+			sleep 600 & spid=$!
+			trap 'kill $spid 2>/dev/null; [ -z "$tf" ] || { wtrace; [ "${MOCK_HOLD:-}" = notracelines ] || echo "trace lines=$(grep -c "^CETRACE" "$tf") failed=0"; }; exit 143' TERM
+			wait $spid; wait $spid ;;
 		esac
 	fi
 	echo "assign step=two-planes layer=0 buffer=1 plane=50 kind=primary zpos=0"
@@ -320,6 +334,13 @@ E="MOCK_ROT=exit1"; t "A2 nonzero" A2 "SCENARIO steady-state FAIL" 1 --frames 12
 # ---- A3
 t "A3 pass" A3 "SCENARIO stop-restart PASS" 0
 has A3 "TERM: exit=143"
+# A SIGTERM-stopped run without the harness's `trace lines=` record fails.
+E="MOCK_HOLD=notracelines"; t "trace A3 TERM without trace lines" A3 "SCENARIO stop-restart FAIL" 1 --trace
+has A3 "trace: no \`trace lines=\` record in the log of the SIGTERM-stopped run"
+# KILL: the trace must hold at least the log's commits.
+E="MOCK_KILLTRACE=short"; t "trace A3 KILL shortfall" A3 "SCENARIO stop-restart FAIL" 1 --trace
+has A3 "trace: commit=0 below the log's 1 commit records after the SIGKILL"
+E="MOCK_KILLTRACE=more"; t "trace A3 KILL more commits than log" A3 "SCENARIO stop-restart PASS" 0 --trace
 has A3 "KILL: exit=137"
 E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
 has A3 "TERM: no commit before the signal (polled 3s)"
