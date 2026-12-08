@@ -19,6 +19,13 @@ named) and inferred (a prediction of this runbook). The tag for a real run is
 used only in the session document that records it; this runbook records no
 run.
 
+## Precondition (status 2026-12-08)
+
+Run this runbook only after a KVM rehearsal records **capture works**
+([observed/stm32mp257-kvm.md](observed/stm32mp257-kvm.md)). The newest verdict,
+the rehearsal of 2026-12-08 08:43 UTC, is **capture fails**, so the runbook
+has not been run since.
+
 ## 0. Device rules
 
 - ssh plus KVM only. The console and reset resources are away.
