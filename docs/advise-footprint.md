@@ -182,8 +182,8 @@ a code-size claim.
   (observed (host build, 2026-11-29)).
 - A C consumer of `ce_advise` additionally gets the `composition_ffi`
   members (about 47.4 kB `.text`, 6.9 kB `.rodata` in the archive). These
-  contain the whole C ABI, not only advise (observed (host build,
-  2026-11-29)).
+  contain the whole C ABI, not only advise (observed 2026-11-29,
+  host build).
 - Whether a given consumer's linked image grows by these amounts is not
   measured. Static data of `advise` (for example `DriverProfile` tables) was
   not separated from `.rodata` in the object sizes above and is not
