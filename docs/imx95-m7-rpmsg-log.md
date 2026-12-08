@@ -194,8 +194,10 @@ so the sample as shipped has no trace entry (read from source).
 
 ### What Linux then does (inferred)
 
-Linux `rproc_handle_trace()` (mainline `remoteproc_core.c`; not read in the
-7.8.0 tree) turns each `RSC_TRACE` entry into a debugfs file
+Linux `rproc_handle_trace()` (`remoteproc_core.c`, **read from source**
+2026-12-08 at the pinned Toradex commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`,
+equal byte-for-byte to mainline `v6.6`; recorded in
+[`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md), not re-read here) turns each `RSC_TRACE` entry into a debugfs file
 `/sys/kernel/debug/remoteproc/remoteproc<N>/trace<k>`; the first trace entry
 is `trace0`. It translates the entry's device address through the
 carveout/memory-region map (`rproc_da_to_va`); if the address is not inside a
@@ -402,10 +404,14 @@ holds the board.
      pin for the tx/rx mailbox request, the `vqid << 16` kick and the rx
      path (Section 4 has the lines). The only differences are listed in
      Section 0 and none touch that path.
+   - **Read from source** (2026-12-08, Toradex commit
+     `64f85d65c112c45ceb6c7e0566885afc62b1a551`; recorded in
+     [`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md)): `remoteproc_core.c`
+     and `remoteproc_debugfs.c` there, and the `trace0` creation path; the
+     core file equals mainline `v6.6`.
    - **Inferred, not read**: that the running 6.6.157-7.8.0 image was built
-     from that commit; the Section 4 driver set (`remoteproc_core.c`,
-     rpmsg drivers, defconfig) and `trace0` behaviour for that kernel. No
-     board run has confirmed any of this.
+     from that commit; the Section 4 rpmsg drivers and defconfig for that
+     kernel. No board run has confirmed any of this.
 2. The Zephyr overlay is for the EVK memory map; the Verdin M7 memory map and
    which regions the `remoteproc-cm7` node lists must be matched in
    `verdin-m7-bsp` and `m7-app`. If the RAM-console region is not mapped by
