@@ -320,7 +320,20 @@ done >"$raw"
 # The stream keys a message by its FULL sha (git rev-list output), so a
 # "commit:" FIXTURES entry never depends on how many digits git's abbreviation
 # uses in a given clone (core.abbrev, object count). report() prints 12 digits.
+# MSG_ALLOW: full 40-digit shas whose MESSAGE is not scanned. History is not
+# rewritten, so an old message that quotes a placeholder stays; only that one
+# message is skipped, every other commit and every file is still scanned.
+# One sha per line, each with the reason. Never add a real board identifier.
+MSG_ALLOW='
+# 5bfd5047: message cites "file:line@tag", the placeholder shape of a source
+# citation (like file:line@TDX); no login, host, address or credential.
+5bfd5047017574bbf5ba0710a84819cff92b2e25
+'
+msg_allowed() {
+    printf '%s\n' "$MSG_ALLOW" | grep -qx "$1"
+}
 [ "$filemode" -eq 1 ] || for c in $(git rev-list "$log_range"); do
+    msg_allowed "$c" && continue
     s=$c
     git log -1 --format=%B "$c" |
     {
