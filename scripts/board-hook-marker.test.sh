@@ -38,10 +38,20 @@ rc=$?
 [ $rc -eq 0 ] && ok "stops with 0" || bad "watch exit $rc"
 [ ! -e "$T/out/A9-stale.jpg" ] && [ ! -e "$T/out/A1-stale.jpg" ] && grep -q 'ignoring 2 stale' "$T/watch.out" && ok "stale lines ignored" || bad "stale: $(ls "$T/out")"
 [ -f "$T/out/A1-hold-start.jpg" ] && [ -f "$T/out/A4-pre-revoke-lab.jpg" ] && ok "named files" || bad "names: $(ls "$T/out")"
-[ "$(cat "$T/out/A1-hold-start.jpg")" = shot2 ] && ok "second shot kept" || bad "second shot"
-[ "$(wc -l < "$SNAPLOG")" -eq 4 ] && ok "two calls per line" || bad "snapshot calls"
+[ "$(cat "$T/out/A1-hold-start.jpg")" = shot3 ] && ok "last of three shots kept" || bad "last shot"
+[ "$(wc -l < "$SNAPLOG")" -eq 6 ] && ok "three calls per line (default)" || bad "snapshot calls"
 [ ! -e "$T/out/A6-hold-end.jpg" ] && [ ! -e "$T/out/A1-never.jpg" ] && ok "stopped at A6 end" || bad "A6 end"
 ls "$T/out" | grep -q tmp && bad "tmp left" || ok "no tmp files"
+
+# PICTURE_SHOTS override: five shots, last kept; invalid value is a usage error
+: > "$SNAPLOG"
+printf '%s\n' "t A2 shots -" "t A6 hold-end -" > "$B"
+PICTURE_SHOTS=5 HWL_MARKER_ALL=1 HWL_BOARD_CAT="cat $B" HWL_KVM_SNAPSHOT=$T/snap sh "$here/kvm-marker-watch.sh" -d 0 -p 1 "$T/outs" > /dev/null 2>&1
+[ "$(wc -l < "$SNAPLOG")" -eq 5 ] && ok "PICTURE_SHOTS=5 takes five shots" || bad "override count"
+[ "$(cat "$T/outs/A2-shots.jpg")" = shot5 ] && ok "override keeps last shot" || bad "override last"
+ls "$T/outs" | grep -q tmp && bad "tmp left (override)" || ok "no tmp files (override)"
+PICTURE_SHOTS=0 HWL_BOARD_CAT="cat $B" sh "$here/kvm-marker-watch.sh" "$T/outz" 2>/dev/null; [ $? -eq 2 ] && ok "PICTURE_SHOTS=0 rejected" || bad "shots 0"
+PICTURE_SHOTS=x HWL_BOARD_CAT="cat $B" sh "$here/kvm-marker-watch.sh" "$T/outz" 2>/dev/null; [ $? -eq 2 ] && ok "PICTURE_SHOTS=x rejected" || bad "shots x"
 
 # SIGTERM
 : > "$SNAPLOG"

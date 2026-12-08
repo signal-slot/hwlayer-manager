@@ -1,8 +1,9 @@
 #!/bin/sh
 # kvm-marker-watch.sh - host side of the marker-file picture hook.
 # Polls the marker file written by board-hook-marker.sh. For each new line
-# it waits a delay, then calls kvm-snapshot.sh twice and keeps the second
-# shot (the first KVM frame can be stale): OUTDIR/ROW-PHASE-LABEL.jpg.
+# it waits a delay, then calls kvm-snapshot.sh PICTURE_SHOTS times (default 3)
+# back to back and keeps the last shot (earlier KVM frames can be stale):
+# OUTDIR/ROW-PHASE-LABEL.jpg.
 # Lines already in the file at the first successful read are stale (an earlier
 # run) and are skipped; only lines appended afterwards count. Stops at an A6
 # line whose phase contains "end" (no picture for it unless
@@ -11,6 +12,8 @@
 # Usage: HWL_BOARD_CAT='<command that prints the marker file>' \
 #        sh scripts/kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR
 #   HWL_BOARD_CAT      required; run with sh -c, e.g. an ssh command
+#   PICTURE_SHOTS      snapshots per marker line, back to back; only the
+#                      last is kept (default 3; same variable as picture-hook.sh)
 #   HWL_MARKER_DELAY   seconds to wait per line (default 20)
 #   HWL_MARKER_POLL    seconds between polls (default 2)
 #   HWL_MARKER_MAX     give up after this many seconds (default: never)
@@ -25,6 +28,7 @@
 here=$(cd "$(dirname "$0")" && pwd)
 delay=${HWL_MARKER_DELAY:-20}
 poll=${HWL_MARKER_POLL:-2}
+shots=${PICTURE_SHOTS:-3}
 usage() { echo "kvm-marker-watch: usage: kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR" >&2; exit 2; }
 while getopts d:p: o; do
     case $o in
@@ -39,6 +43,7 @@ out=$1
 for v in "$delay" "$poll" "${HWL_MARKER_MAX:-0}"; do
     case $v in '' | *[!0-9]*) echo "kvm-marker-watch: numbers must be non-negative integers" >&2; exit 2 ;; esac
 done
+case $shots in '' | 0* | *[!0-9]*) echo "kvm-marker-watch: PICTURE_SHOTS must be a positive integer" >&2; exit 2 ;; esac
 [ -n "${HWL_BOARD_CAT:-}" ] || { echo "kvm-marker-watch: HWL_BOARD_CAT is not set" >&2; exit 2; }
 snap=${HWL_KVM_SNAPSHOT:-$here/kvm-snapshot.sh}
 mkdir -p "$out" || exit 2
@@ -55,12 +60,16 @@ nap() {
 }
 
 shoot() { # NAME
-    sh -c "$snap \"\$1\"" _ "$out/$1.first.tmp" >/dev/null 2>&1 || echo "kvm-marker-watch: $1: first shot failed" >&2
-    rm -f "$out/$1.first.tmp"
+    n=1
+    while [ "$n" -lt "$shots" ]; do
+        sh -c "$snap \"\$1\"" _ "$out/$1.shot.tmp" >/dev/null 2>&1 || echo "kvm-marker-watch: $1: shot $n failed" >&2
+        rm -f "$out/$1.shot.tmp"
+        n=$((n + 1))
+    done
     if sh -c "$snap \"\$1\"" _ "$out/$1.jpg" >/dev/null 2>&1; then
         echo "kvm-marker-watch: saved $out/$1.jpg"
     else
-        echo "kvm-marker-watch: $1: second shot failed" >&2
+        echo "kvm-marker-watch: $1: last shot ($shots) failed" >&2
     fi
 }
 
