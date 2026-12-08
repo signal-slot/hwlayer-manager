@@ -165,21 +165,56 @@ impl Counts {
 /// Parses `text` strictly: a line that starts with `CETRACE` must be a valid
 /// trace line, and there must be at least one. Other lines are ignored, so a
 /// whole harness log can be given.
+///
+/// Also checks (docs/trace-format.md 3.3, 3.5, 8): the first trace line is the
+/// only `hdr`, its `seq` is 0, and every later `seq` is the previous plus one.
+/// A trace that ends early still passes if the lines it has are consecutive.
+#[cfg(test)]
 pub fn count(text: &str) -> Result<Counts, String> {
+    count_bytes(text.as_bytes())
+}
+
+/// [`count`] on raw bytes: each line is decoded lossily, so non-UTF-8 noise
+/// on a non-trace line (a serial log) is ignored.
+pub fn count_bytes(bytes: &[u8]) -> Result<Counts, String> {
     let mut c = Counts::default();
-    for (index, line) in text.lines().enumerate() {
-        let record = match parse_line(line) {
+    let mut next_seq: u64 = 0;
+    for (index, raw) in bytes.split(|b| *b == b'\n').enumerate() {
+        let line = String::from_utf8_lossy(raw);
+        if !line.starts_with("CETRACE") {
+            continue;
+        }
+        let at = index + 1;
+        let record = match parse_line(&line) {
             Ok(None) => continue,
             Ok(Some(record)) => record,
             Err(e) => {
                 return Err(format!(
-                    "line {}: malformed trace line: {:?} at offset {}",
-                    index + 1,
-                    e.kind,
-                    e.offset
+                    "line {at}: malformed trace line: {:?} at offset {}",
+                    e.kind, e.offset
                 ))
             }
         };
+        let (seq, is_hdr) = match &record {
+            Record::Header { seq, .. } => (*seq, true),
+            Record::Event { stamp, .. } => (stamp.seq, false),
+        };
+        if c.lines == 0 && !is_hdr {
+            return Err(format!(
+                "line {at}: trace line before the hdr line (the first CETRACE line must be hdr)"
+            ));
+        }
+        if c.lines > 0 && is_hdr {
+            return Err(format!(
+                "line {at}: second hdr line (a trace has exactly one hdr, first)"
+            ));
+        }
+        if seq != next_seq {
+            return Err(format!(
+                "line {at}: seq gap: expected seq={next_seq}, found seq={seq}"
+            ));
+        }
+        next_seq = seq.wrapping_add(1);
         c.lines += 1;
         match record {
             Record::Header { .. } => c.hdr += 1,
@@ -215,14 +250,14 @@ pub fn count(text: &str) -> Result<Counts, String> {
 /// Exit 0 good, 1 malformed or empty, 2 unreadable.
 pub fn check_file(path: &Path) -> std::process::ExitCode {
     use std::process::ExitCode;
-    let text = match std::fs::read_to_string(path) {
+    let text = match std::fs::read(path) {
         Ok(text) => text,
         Err(e) => {
             eprintln!("drm-harness trace-check: cannot read the file: {e}");
             return ExitCode::from(2);
         }
     };
-    match count(&text) {
+    match count_bytes(&text) {
         Ok(counts) => {
             print!("{}", counts.lines_text());
             ExitCode::SUCCESS
@@ -310,6 +345,14 @@ mod tests {
         assert!(count(&text).is_err());
         let text = sample().replace("v=1", "v=2");
         assert!(count(&text).is_err());
+    }
+
+    #[test]
+    fn non_utf8_noise_on_other_lines_is_ignored() {
+        let mut bytes = b"noise \xff\xfe\n".to_vec();
+        bytes.extend_from_slice(sample().as_bytes());
+        bytes.extend_from_slice(b"\x80\x81 more noise\n");
+        assert_eq!(count_bytes(&bytes).unwrap().lines, 5);
     }
 
     #[test]
