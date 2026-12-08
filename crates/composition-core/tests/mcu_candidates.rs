@@ -62,8 +62,12 @@
 //!   at vertical blanking `VBR`). The model cannot say which of these a
 //!   backend uses, that two layers update atomically only if staged in the
 //!   same frame, or that Zephyr's `display_stm32_ltdc` takes `IMR` from the
-//!   line-0 interrupt. `replace_pending` is `false` for all four here; that
-//!   is the safe reading, not a statement from the docs.
+//!   line-0 interrupt. `replace_pending` follows the docs per candidate
+//!   (`inferred`): `true` for eLCDIF, LCDIFv2 and LTDC (shadowed or queued
+//!   registers, no refusal read: rt1170 doc lines 120-122, 132-133; stm32h7
+//!   doc lines 90-93, 98), `false` for GLCDC (refused while `PVEN` is set:
+//!   ra8p1 doc lines 109-111). The one bool is global, the GLCDC refusal is
+//!   per layer.
 //! - FINDING 2 (RA8P1, STM32H7): the background plane. Both have a background
 //!   colour below layer 1 (GLCDC `BG`, LTDC `BCCR`). The model has no
 //!   background colour, so "layer 1 may be a window and the rest is the
@@ -253,7 +257,11 @@ fn rt1170_elcdif() -> Candidate {
         OPAQUE,
     );
     p.full_output_only = true;
-    candidate(Size::new(720, 1280), &[p], &[], PixelFormat::XRGB8888)
+    let mut c = candidate(Size::new(720, 1280), &[p], &[], PixelFormat::XRGB8888);
+    // Inferred from rt1170 doc lines 132-133: one `NEXT_BUF` register, no
+    // refusal read, so a second write replaces the queued one.
+    c.caps.replace_pending = true;
+    c
 }
 
 /// LCDIFv2: 8 layers, rectangle windows, per-layer alpha and blend, packed
@@ -309,7 +317,12 @@ fn rt1170_lcdifv2() -> Candidate {
         planes: 0xFF,
         capacity: 2,
     };
-    candidate(Size::new(720, 1280), &planes, &[csc], PixelFormat::ARGB8888)
+    let mut c = candidate(Size::new(720, 1280), &planes, &[csc], PixelFormat::ARGB8888);
+    // Inferred from rt1170 doc lines 120-122: per-layer shadow registers, no
+    // refusal read, so a write before the shadow load replaces the pending
+    // value (per-layer scope is not expressible, FINDING 1).
+    c.caps.replace_pending = true;
+    c
 }
 
 /// GLCDC: two layers over a background, fixed order, per-pixel alpha only,
@@ -322,7 +335,8 @@ fn rt1170_lcdifv2() -> Candidate {
 /// GUESS: the format list follows doc line 82; `RGB888` 24-bit packed is not
 /// in the GLCDC input list and is left out.
 /// GUESS: `plane_alpha` is `false` because the only constant alpha is the
-/// fade ramp (FINDING 4; doc line 86, `inferred`, enums not re-verified); the
+/// fade ramp (FINDING 4; doc line 86: the enums are read from source and verified at
+/// `f3d847da`, "only constant-alpha path" is `inferred`); the
 /// doc does not say how the planner's bool should treat a ramp.
 /// GUESS: output size 1280x800 comes from the doc's memory arithmetic (line
 /// 137, `inferred`), not from a named panel (line 183 says the kit panel is
@@ -349,6 +363,9 @@ fn ra8p1_glcdc() -> Candidate {
         plane(1, PlaneKind::Primary, 0, &formats, false, blends),
         plane(2, PlaneKind::Overlay, 1, &formats, false, blends),
     ];
+    // `replace_pending` stays `false` (the default): inferred from ra8p1 doc
+    // lines 109-111, `BufferChange` and `LayerChange` are refused while the
+    // layer's `PVEN` bit is set, which is the model's "fails as busy".
     candidate(Size::new(1280, 800), &planes, &[], PixelFormat::XRGB8888)
 }
 
@@ -387,7 +404,11 @@ fn stm32h7_ltdc() -> Candidate {
         plane(1, PlaneKind::Primary, 0, &formats, true, blends),
         plane(2, PlaneKind::Overlay, 1, &formats, true, blends),
     ];
-    candidate(Size::new(480, 272), &planes, &[], PixelFormat::ARGB8888)
+    let mut c = candidate(Size::new(480, 272), &planes, &[], PixelFormat::ARGB8888);
+    // Inferred from stm32h7 doc lines 90-93, 98: shadowed block, a write
+    // before the reload replaces the staged value, no refusal read.
+    c.caps.replace_pending = true;
+    c
 }
 
 // GUESS: the layer sizes of the scenes below (a third or half of the output,
@@ -975,6 +996,16 @@ fn scene4_scaled_layer_past_the_edge_cannot_be_clipped() {
         }
     );
     assert_eq!(summary(&c, &s, false).compose_plane, None);
+}
+
+/// Inferred from the source docs (see FINDING 1): which candidates let a new
+/// commit replace one that has not latched.
+#[test]
+fn replace_pending_follows_the_latch_of_each_candidate() {
+    assert!(rt1170_elcdif().caps.replace_pending);
+    assert!(rt1170_lcdifv2().caps.replace_pending);
+    assert!(!ra8p1_glcdc().caps.replace_pending);
+    assert!(stm32h7_ltdc().caps.replace_pending);
 }
 
 // ---------------------------------------------------------------------------
