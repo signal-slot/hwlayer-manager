@@ -96,6 +96,20 @@ check colon-heading-date 0 '' "$root/colon-heading-date.md"
 check tag-misspelt 1 "no evidence tag" "$root/tag-typo.md"
 check bad-option 2 usage --bogus
 check missing-file 2 'not a file' "$root/absent.md"
+# Tagged vs untagged claim in one fixture.
+printf '%s\n' '# C' 'Clock is on (observed, 2026-11-28).' '# D' 'Pd is on (observed).' > "$root/claims.md"
+check claim-untagged-date 1 "claims.md:4: observed tag without" "$root/claims.md"
+absent claim-tagged-ok "claims.md:2" "$root/claims.md"
+# An awk that fails must make the checker exit non-zero, not pass.
+mkdir "$root/badawk"
+printf '#!/bin/sh\necho "awk: syntax error" >&2\nexit 2\n' > "$root/badawk/awk"
+chmod +x "$root/badawk/awk"
+got=$(PATH="$root/badawk:$PATH" sh "$script" "$root/good.md" 2>&1); rc=$?
+if [ "$rc" = 2 ] && printf '%s' "$got" | grep -q 'awk failed'; then
+    echo "ok   awk-error-nonzero"
+else
+    echo "FAIL awk-error-nonzero: exit $rc"; fail=1
+fi
 # Default file set: findings are allowed, a usage error is not.
 sh "$script" >/dev/null 2>&1
 rc=$?

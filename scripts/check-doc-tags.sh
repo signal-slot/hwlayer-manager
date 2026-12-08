@@ -13,7 +13,8 @@
 #      raw.githubusercontent.com has a 40-hex SHA or a tag-looking ref
 #      (v1.2, name-1.2, refs/tags/, /releases/tag/) on its line or within two
 #      lines either side.
-# Prints "file:line: reason" and exits 1 on findings, 2 on usage errors, else 0.
+# Prints "file:line: reason" and exits 1 on findings, 2 on usage errors or an
+# awk failure (non-zero status or stderr output), else 0. Uses POSIX awk only.
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
 
@@ -32,9 +33,13 @@ for f in "$@"; do
     [ -f "$f" ] || { echo "$0: not a file: $f" >&2; exit 2; }
 done
 
+tmp=$(mktemp "${TMPDIR:-/tmp}/doc-tags.XXXXXX") || exit 2
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
 rc=0
 for f in "$@"; do
-    out=$(awk -v F="$f" '
+    # awk errors (syntax, regex, missing awk) must not read as "no findings":
+    # the awk status is checked and any stderr is reported, exit 2.
+    awk -v F="$f" '
     function has_date(s) {
         return s ~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
     }
@@ -74,7 +79,16 @@ for f in "$@"; do
         }
         if (!tagged)
             printf "%s:1: no evidence tag (observed / read from source / inferred)\n", F
-    }' "$f")
+    }' "$f" > "$tmp" 2>"$tmp.err"
+    ars=$?
+    if [ "$ars" != 0 ] || [ -s "$tmp.err" ]; then
+        echo "$0: awk failed on $f (status $ars)" >&2
+        cat "$tmp.err" >&2
+        rm -f "$tmp.err"
+        exit 2
+    fi
+    rm -f "$tmp.err"
+    out=$(cat "$tmp")
     if [ -n "$out" ]; then
         printf '%s\n' "$out"
         rc=1
