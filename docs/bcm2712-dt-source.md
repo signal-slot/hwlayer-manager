@@ -120,7 +120,7 @@ Cross-check with the observed groups (bcm2712-topology.md, 2026-11-28):
 | "One extra plane per CRTC 1/2/3" (ids 646, 657, 668) | the cursor planes of CRTCs 1, 2, 3 | observed ids 2026-11-28; "are cursors" now read from source |
 | Total | 34 + 16 + 3 x (primary + cursor) = 34 + 16 + 6 = 56 | arithmetic |
 
-Object-id check: ids run in creation order with step 11 (observed: overlays 107, 118, ... 272). Continuing
+Object-id check: ids run in creation order with step 11 (observed 2026-11-28 (bcm2712-topology.md): overlays 107, 118, ... 272). Continuing
 the step, the 32 TXP overlays take 283 to 624, and the cursor loop then gives 635 (CRTC 0), 646, 657, 668
 (CRTCs 1, 2, 3). The observed extra planes 646, 657, 668 are exactly cursors 1 to 3 in that sequence. The
 CRTC 0 cursor (635) was not among the planes whose types or ids were listed. (inferred)
