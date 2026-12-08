@@ -5,7 +5,9 @@
 > shows only that the portable engine builds and behaves as its host tests
 > say, on the machine that ran it. Evidence tags follow
 > [CONTRIBUTING.md](../CONTRIBUTING.md): everything the script prints is
-> *observed* on that host on the printed date, and nothing else.
+> a host observation, dated by the date the script prints, and nothing else.
+> Evidence tag: [inferred] for the claim that the output generalises (it does not
+> beyond the printed host); hardware behaviour is [not measured].
 
 `scripts/host-demo.sh` (usage and options: [script README](../scripts/host-demo-README.md)) is the WP5 reproducible demo that needs no device
 (SoW.md, WP5). It uses only what already exists in the repository and changes

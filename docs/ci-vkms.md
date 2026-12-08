@@ -2,7 +2,7 @@
 
 `.github/workflows/vkms.yml` (workflow `vkms`, job `vkms`) runs `scripts/vkms-vm-test.sh` on `ubuntu-24.04` for every pull request to `main`, every push to `main` and on manual dispatch. It is separate from `ci.yml` (see [`docs/ci.md`](ci.md)).
 
-**vkms is a virtual device. A green run of this job is never a hardware result.** It says nothing about any SoC's planes, scanout, timing or tearing. No board or device is involved, and the job never loads a module on the runner: vkms is loaded only inside the VM.
+**vkms is a virtual device. A green run of this job is never a hardware result.** Evidence tags: the job steps and the pin are [read from source] (the workflow and scripts in this repository); the verdict counts in step 4 are [observed 2026-12-08] on a local rehearsal under TCG, not on a real pull request, and the behaviour of any SoC is [not measured]. It says nothing about any SoC's planes, scanout, timing or tearing. No board or device is involved, and the job never loads a module on the runner: vkms is loaded only inside the VM.
 
 ## What runs
 
