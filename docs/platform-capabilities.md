@@ -818,7 +818,7 @@ The source rows below were written before the board run. They agree with the obs
 
 ### i.MX8M Plus, observed 2026-11-30 (supersedes the pending rows above)
 
-Folded from the 2026-11-28 and 2026-11-30 dump directories of the former `` (record folded in and deleted) (deleted) and `docs/imx8mp-x2-board.md` ("Pitch, formats and alpha picture"). The four rows of the "pending" table above are answered here and stay as the text of 2026-11-28.
+Folded from the dump directories [`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md) and [`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md), and from [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md) ("Pitch, formats and alpha picture"). The four rows of the "pending" table above are answered here and stay as the text of 2026-11-28.
 
 | Item | Finding | Basis |
 | --- | --- | --- |
