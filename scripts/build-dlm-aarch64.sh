@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Cross-build AGL drm-lease-manager (and libdlmclient) for aarch64 Linux,
 # statically if possible, so the binaries can run from /tmp on a board
 # without installing anything into the image.  See docs/dlm-aarch64.md.
@@ -22,7 +22,9 @@
 # Every source is pinned by commit hash only, never by tag or branch name:
 # the hash is fetched directly (or, if the server refuses that, after a full
 # fetch of branches and tags), checked out detached and compared with HEAD.
-set -euo pipefail
+#
+# POSIX sh (runs under dash and bash); no bash features, no `local`.
+set -eu
 
 DLM_URL=${DLM_URL:-https://gerrit.automotivelinux.org/gerrit/src/drm-lease-manager}
 DLM_COMMIT=${DLM_COMMIT:-68c48758c46d93c8e83abb2fb1ec168fa13d1a53}  # master, 0.1.0
@@ -42,10 +44,17 @@ not_tmp() { # refuse /tmp and /var/tmp (memory-backed on some machines)
 }
 
 # ---- pins and directories (checked before anything else) -------------------
-for v in DLM_COMMIT LIBDRM_COMMIT TOML_COMMIT; do
-  [[ ${!v} =~ ^[0-9a-f]{40}$ ]] || die "$v must be a full 40-hex commit hash, got '${!v}'"
-done
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+check_pin() { # NAME VALUE: exactly 40 lowercase hex digits
+  case $2 in
+    *[!0-9a-f]*) ;;
+    *) [ ${#2} -eq 40 ] && return 0 ;;
+  esac
+  die "$1 must be a full 40-hex commit hash, got '$2'"
+}
+check_pin DLM_COMMIT "$DLM_COMMIT"
+check_pin LIBDRM_COMMIT "$LIBDRM_COMMIT"
+check_pin TOML_COMMIT "$TOML_COMMIT"
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEPS=${1:-${CONNECTED_DEPS_DIR:-}}
 [ -n "$DEPS" ] || die "no source directory: pass one as argument or set CONNECTED_DEPS_DIR"
 BUILD=${BUILD_DIR:-${TMPDIR:+$TMPDIR/dlm-aarch64-build}}
@@ -58,7 +67,7 @@ not_tmp "build directory" "$BUILD"
 # x86-64 aarch64-binutils into $1/host.  Idempotent; records versions in
 # $1/VERSIONS.
 bootstrap_toolchain() {
-  local tc=$1
+  tc=$1
   [ -x "$tc/host/usr/bin/aarch64-linux-gnu-ld" ] &&
     [ -e "$tc/host/usr/lib/x86_64-linux-gnu/libjansson.so.4" ] &&
     [ -f "$tc/sysroot/usr/lib/aarch64-linux-gnu/libc.a" ] && return 0
@@ -105,7 +114,28 @@ open(os.path.join(tc, "VERSIONS"), "w").write("\n".join(versions) + "\n")
 PY
 }
 
+# meson >= 1.6.0 is the first to recognise zig's linker (`zig ld 0.13.0` from
+# `zig cc -Wl,--version`, mesonbuild/linkers/detect.py); 1.3.2 to 1.5.0 stop
+# with "Unable to detect linker".  So the zig route is only taken with such a
+# meson; otherwise the next route is tried (docs/dlm-aarch64.md, section
+# "zig route and the host's libc6-dev").  No meson at all: let the host-tool
+# check below report it.
+zig_usable() {
+  have meson || return 0
+  mv=$(meson --version 2>/dev/null) || mv=unknown
+  mmaj=${mv%%.*}; mmin=${mv#*.}; mmin=${mmin%%.*}
+  case "$mmaj.$mmin" in
+    *[!0-9.]*|.*|*.) ;;
+    *) if [ "$mmaj" -gt 1 ] || { [ "$mmaj" -eq 1 ] && [ "$mmin" -ge 6 ]; }; then
+         return 0
+       fi ;;
+  esac
+  say "zig found, but meson $mv cannot drive zig cc (needs meson >= 1.6.0); trying the next route" >&2
+  return 1
+}
+
 # ---- cross toolchain detection (before any network access) -----------------
+CC_FLAGS=  # extra C flags for the cross file's c_args; never from the caller
 if [ -n "${DLM_CC:-}" ]; then
   ROUTE="DLM_CC ($DLM_CC)"; CC_CMD=$DLM_CC
   AR=${DLM_AR:-ar}; STRIP=${DLM_STRIP:-strip}
@@ -115,13 +145,19 @@ elif have aarch64-linux-gnu-gcc; then
 elif have aarch64-linux-musl-gcc; then
   ROUTE="aarch64-linux-musl-gcc (musl, -static)"; CC_CMD=aarch64-linux-musl-gcc
   AR=aarch64-linux-musl-ar; STRIP=aarch64-linux-musl-strip
-elif have zig; then
+elif have zig && zig_usable; then
   ROUTE="zig cc -target aarch64-linux-musl (musl, -static)"
   # The pinned sources use GNU/POSIX functions (strdup, strerror, ...) without
   # feature macros or <string.h>; zig's clang rejects the implicit
   # declarations.  -D_GNU_SOURCE and -include string.h fix that
-  # (docs/dlm-aarch64.md, section "zig route flags").
-  CC_CMD="zig cc -target aarch64-linux-musl -D_GNU_SOURCE -include string.h"
+  # (docs/dlm-aarch64.md, section "zig route flags").  They go into c_args,
+  # NOT into the compiler command: meson 1.3.2/1.4.0 probe the compiler with
+  # `<cc> -E -dM -` on stdin without `-x c`, and zig 0.13 then adds none
+  # of its bundled musl include paths, so `-include string.h` would resolve
+  # to the host's /usr/include/string.h (libc6-dev) and the probe fails
+  # (docs/dlm-aarch64.md, section "zig route and the host's libc6-dev").
+  CC_CMD="zig cc -target aarch64-linux-musl"
+  CC_FLAGS="-D_GNU_SOURCE -include string.h"
   AR="zig ar"; STRIP=true
 elif have clang && [ -n "${DLM_SYSROOT:-}" ] && [ -d "$DLM_SYSROOT/usr/include" ]; then
   have ld.lld || die "clang route needs ld.lld to link for aarch64"
@@ -150,7 +186,7 @@ build-dlm-aarch64: no usable aarch64 Linux cross toolchain on this machine.
   aarch64 targets do not ship C headers.
   Fix one of:
     - install an aarch64 cross gcc (glibc or musl) on PATH,
-    - put zig on PATH (it bundles musl for aarch64),
+    - put zig on PATH (it bundles musl for aarch64) with meson >= 1.6.0,
     - point DLM_SYSROOT at an aarch64 sysroot (e.g. from the Toradex SDK), or
     - set DLM_CC to a full compiler command.
   Nothing was fetched or built.  See docs/dlm-aarch64.md.
@@ -161,8 +197,8 @@ for t in git meson ninja pkg-config file; do have "$t" || die "missing host tool
 say "cross toolchain: $ROUTE"
 
 # ---- fetch pinned sources ---------------------------------------------------
-fetch() { # name url commit
-  local name=$1 url=$2 want=$3 dir=$DEPS/$1 head
+fetch() { # name url commit (no `local` in POSIX sh: plain variables)
+  name=$1 url=$2 want=$3 dir=$DEPS/$1
   if [ ! -d "$dir/.git" ]; then
     [ ! -e "$dir" ] || die "$dir exists and is not a git checkout"
     git init -q "$dir"
@@ -173,9 +209,10 @@ fetch() { # name url commit
     say "$name: fetching $want from $url"
     if ! git -C "$dir" fetch -q --depth 1 origin "$want"; then
       say "$name: fetch by hash refused; fetching all branches and tags"
-      local deepen=()
-      [ "$(git -C "$dir" rev-parse --is-shallow-repository)" = false ] || deepen=(--unshallow)
-      git -C "$dir" fetch -q "${deepen[@]}" origin \
+      deepen=
+      [ "$(git -C "$dir" rev-parse --is-shallow-repository)" = false ] || deepen=--unshallow
+      # shellcheck disable=SC2086 # $deepen is empty or one word
+      git -C "$dir" fetch -q $deepen origin \
         '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
     fi
     git -C "$dir" cat-file -e "$want^{commit}" 2>/dev/null ||
@@ -196,7 +233,9 @@ fetch tomlc99 "$TOML_URL" "$TOML_COMMIT"
 # ---- meson cross file -------------------------------------------------------
 OUT=$BUILD/out
 mkdir -p "$OUT/bin" "$OUT/include" "$OUT/lib/pkgconfig"
-to_arr() { local s="" w; for w in $1; do s="$s${s:+, }'$w'"; done; echo "[$s]"; }
+to_arr() { # words -> meson array literal (empty: [])
+  _s=; for _w in $1; do _s="$_s${_s:+, }'$_w'"; done; echo "[$_s]"
+}
 CROSS=$BUILD/aarch64.cross
 cat >"$CROSS" <<EOF
 [binaries]
@@ -210,6 +249,7 @@ needs_exe_wrapper = true
 pkg_config_libdir = ['$OUT/lib/pkgconfig']
 
 [built-in options]
+c_args = $(to_arr "${CC_FLAGS:-}")
 c_link_args = [${LINK_ARGS:-}'-static']
 
 [host_machine]
@@ -237,8 +277,8 @@ ninja -C "$BUILD/libdrm" install
 # meson.build has dependency('libtoml'), so provide libtoml.a and libtoml.pc.
 say "building tomlc99"
 mkdir -p "$BUILD/toml"
-# shellcheck disable=SC2086 # CC_CMD/AR may be multi-word commands
-$CC_CMD -std=c99 -O2 -DNDEBUG -c "$DEPS/tomlc99/toml.c" -o "$BUILD/toml/toml.o"
+# shellcheck disable=SC2086 # CC_CMD/CC_FLAGS/AR may be multi-word
+$CC_CMD ${CC_FLAGS:-} -std=c99 -O2 -DNDEBUG -c "$DEPS/tomlc99/toml.c" -o "$BUILD/toml/toml.o"
 rm -f "$OUT/lib/libtoml.a"
 # shellcheck disable=SC2086
 $AR rcs "$OUT/lib/libtoml.a" "$BUILD/toml/toml.o"

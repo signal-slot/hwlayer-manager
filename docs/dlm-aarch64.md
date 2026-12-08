@@ -36,7 +36,7 @@ Host tools: `git`, `meson`, `ninja`, `pkg-config`, `file`. The script picks the 
 1. `DLM_CC`: a full compiler command, e.g. `zig cc -target aarch64-linux-musl`. Set `DLM_AR`/`DLM_STRIP` with it.
 2. `aarch64-linux-gnu-gcc`: glibc, `-static`.
 3. `aarch64-linux-musl-gcc`: musl, `-static`.
-4. `zig cc -target aarch64-linux-musl`: musl, `-static`. zig bundles musl and its headers, so it needs nothing else.
+4. `zig cc -target aarch64-linux-musl`: musl, `-static`. zig bundles musl and its headers, so it needs no sysroot, but it needs **meson 1.6.0 or newer**: older meson does not recognise zig's linker. With an older meson the script prints `zig found, but meson <version> cannot drive zig cc (needs meson >= 1.6.0); trying the next route` and goes on to routes 5 and 6 (section "zig route and the host's libc6-dev" below).
 5. `clang --target=aarch64-linux-gnu --sysroot=$DLM_SYSROOT -fuse-ld=lld`: needs `ld.lld` and a sysroot that has `usr/include`.
 6. Self-bootstrapped (used on the development machine): `clang`, `python3`, `ar` and `zstd` on the host and nothing else. The script downloads Debian stable (trixie) packages over https, checks each SHA256 against the `Packages.xz` index, and unpacks them (no root, nothing installed) into `$DEPS/aarch64-toolchain`: an arm64 glibc sysroot (`libc6-dev`, `libc6`, `linux-libc-dev`, `libgcc-14-dev`, `libgcc-s1`, `libcrypt-dev`, `libcrypt1`) and the x86-64 build of aarch64 GNU binutils (`binutils-aarch64-linux-gnu` and its libraries `binutils-common`, `libjansson4`, `libsframe1`) as the linker/ar/strip. clang does the code generation, with `--ld-path` given at link time only. Versions used are written to `$DEPS/aarch64-toolchain/VERSIONS`.
 
@@ -54,9 +54,11 @@ The default meson `localstatedir` is relative to the prefix, so the compiled-in 
 
 ### zig route flags (2026-12-07)
 
-The zig route of `scripts/build-dlm-aarch64.sh` now passes `-D_GNU_SOURCE -include string.h` to `zig cc -target aarch64-linux-musl`. Reason (observed 2026-12-03 in the demo walk, section 9 of `docs/wp5-demo.md`): zig's clang rejects implicit function declarations, and the pinned sources use `strerror` (`lease-server.c`) and, in libdrm under musl, `strdup` without the feature macros or `<string.h>`. Without the flags the route failed; `DLM_CC` set by hand with the same flags worked.
+The zig route of `scripts/build-dlm-aarch64.sh` now passes `-D_GNU_SOURCE -include string.h` to `zig cc -target aarch64-linux-musl`. Since 2026-12-08 these flags are in the meson cross file's `c_args` (and on the hand-compiled tomlc99 line), no longer in the compiler command itself; see "zig route and the host's libc6-dev" below. Reason (observed 2026-12-03 in the demo walk, section 9 of `docs/wp5-demo.md`): zig's clang rejects implicit function declarations, and the pinned sources use `strerror` (`lease-server.c`) and, in libdrm under musl, `strdup` without the feature macros or `<string.h>`. Without the flags the route failed; `DLM_CC` set by hand with the same flags worked.
 
-Observed 2026-12-07: ran the fixed route on an x86-64 host with zig 0.13.0, meson 1.6.1 and ninja 1.12.1 (fetched into the dependency cache, no root) at the pinned commits (drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`). Exit 0; `drm-lease-manager` and `libdlmclient.a` were produced as static aarch64 ELF (checked with a stand-in `file`, since the host had none: it read the ELF header and the absence of an interpreter, not real `file` output). One harmless `'_GNU_SOURCE' macro redefined` warning in `lease-manager.c`. Not run: the binaries were not executed on a board. `sh -n` fails on dash (bash arrays in the script, shebang is bash, already so before this change); `bash -n` passes (observed 2026-12-07).
+Observed 2026-12-07: ran the fixed route on an x86-64 host with zig 0.13.0, meson 1.6.1 and ninja 1.12.1 (fetched into the dependency cache, no root) at the pinned commits (drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`). Exit 0; `drm-lease-manager` and `libdlmclient.a` were produced as static aarch64 ELF (checked with a stand-in `file`, since the host had none: it read the ELF header and the absence of an interpreter, not real `file` output). One harmless `'_GNU_SOURCE' macro redefined` warning in `lease-manager.c`. Not run: the binaries were not executed on a board. `sh -n` fails on dash (bash arrays in the script, shebang is bash, already so before this change); `bash -n` passes (observed 2026-12-07). Superseded 2026-12-08: the script is POSIX sh now and `sh -n` passes under dash.
+
+Host conditions of this record (added 2026-12-08, from the record itself): meson **1.6.1**, zig 0.13.0, ninja 1.12.1. Whether that host had glibc headers in `/usr/include` (`libc6-dev`) was **not recorded**. With meson 1.6.1 it does not matter (read from source and observed 2026-12-08, section below).
 
 ### zig route, plain run (observed 2026-12-08 (host build))
 
@@ -70,6 +72,38 @@ Result: exit 0. Artefacts under `<build dir>/out`, with real `file` output:
 - `include/libdlmclient/dlmclient.h`
 
 Notes: the zig route sets `STRIP=true`, so the binaries are not stripped (observed). One `'_GNU_SOURCE' macro redefined` warning (as on 2026-12-07) and a few upstream warnings (format, sign-compare, unused parameter) in the pinned sources; none stopped the build. The script is bash-only and was run with `bash`. The script was not changed and no script defect showed up in this run.
+
+Host conditions of this record (added 2026-12-08, from the record itself): meson **1.6.1** (PyPI wheel), zig 0.13.0, ninja 1.11.1. Whether that host had `libc6-dev` in `/usr/include` was **not recorded**. The bash-only note is superseded: the script is POSIX sh since 2026-12-08.
+
+### zig route and the host's libc6-dev (observed 2026-12-08)
+
+Background: the second host walk-through of 2026-12-08 in `docs/wp5-demo.md` (section 8) ran the plain zig route on an x86-64 Ubuntu 24.04 host with `libc6-dev` installed and meson **1.3.2**. It failed at the libdrm configure step with `Unable to get clang pre-processor defines` / `/usr/include/string.h:26:10: fatal error: 'bits/libc-header-start.h' file not found`.
+
+Cause. There are two causes, and both depend on the **meson version**. `libc6-dev` only decides which error text appears.
+
+1. Defines probe (observed 2026-12-08, and read from source in the meson wheels). meson 1.3.2 and 1.4.0 probe the compiler with `<cc> -E -dM -`, reading from stdin with no `-x c` (`mesonbuild/compilers/detect.py`, `_get_clang_compiler_defines`). meson 1.5.0, 1.6.0 and 1.6.1 try `-x c -E -dM -` first. zig 0.13.0's `cc` adds its bundled musl include directories for stdin input only when `-x c` is given (observed with `-v`). Without `-x c`, clang's default search list is `/usr/local/include` and `/usr/include`. The old compiler command contained `-include string.h`, so on a host with `libc6-dev` the glibc `string.h` was pulled in and failed. **Inferred, not measured**: on a host without `libc6-dev`, the same probe fails with `'string.h' file not found` instead (`/usr/include` could not be emptied here to check).
+2. Linker detection (observed 2026-12-08). After fix 1, meson 1.3.2 stops at the next step: `Unable to detect linker for compiler 'zig cc -target aarch64-linux-musl -Wl,--version -static'`, whose output is `zig ld 0.13.0`. The `zig ld` case of `mesonbuild/linkers/detect.py` is present in meson 1.6.0 and 1.6.1 and absent in 1.3.2, 1.4.0 and 1.5.0 (read from source in each wheel).
+
+So the passing records above ran meson 1.6.1, and the failing walk-through ran 1.3.2. This explains both without any difference in host headers. Nothing above was run on, or says anything about, a board.
+
+Fix in `scripts/build-dlm-aarch64.sh` (2026-12-08):
+
+- `-D_GNU_SOURCE -include string.h` moved from the zig compiler command to the cross file's `c_args = ['-D_GNU_SOURCE', '-include', 'string.h']` and to the tomlc99 compile line. meson does not pass `c_args` to the defines probe, so the probe no longer depends on `/usr/include`. The real compile steps use file inputs, which get zig's musl headers.
+- The zig route is taken only when `meson --version` is 1.6.0 or newer. Otherwise the script says so and tries the next route. No meson on `PATH` still selects zig, and the host-tool check then reports `missing host tool: meson`.
+- The script is now POSIX sh (`#!/bin/sh`, no arrays, `[[`, `${!v}`, `BASH_SOURCE`, `pipefail` or `local`). `sh -n` passes under dash, and `bash -n` passes too.
+
+Rebuild, observed 2026-12-08. x86-64 Linux host (Ubuntu 24.04) **with `libc6-dev` 2.39 installed** (glibc headers in `/usr/include`), no aarch64 gcc. On `PATH`: clang 18 and python3, plus tools fetched without root into the dependency cache: zig 0.13.0 (the `ziglang.org` x86-64 Linux tarball, SHA256 `d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea`), meson wheels from PyPI (each SHA256 checked against PyPI's JSON), ninja 1.11.1 (PyPI wheel), and `file` 5.45 and `zstd` 1.5.5 unpacked from the distribution's packages. The script was run as `sh scripts/build-dlm-aarch64.sh <deps dir>` (dash), with no `DLM_CC`, with a fresh build directory each time, at the three pins (drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`, fetched by hash from their servers on the first run of the day).
+
+| Script | meson | Result (observed 2026-12-08) |
+| --- | --- | --- |
+| before the fix (run with `bash`) | 1.3.2 | **fails**, exit 1: `Unable to get clang pre-processor defines` … `'bits/libc-header-start.h' file not found` (reproduces the walk-through) |
+| before the fix (run with `bash`) | 1.6.1 | **passes**, exit 0: zig route, static aarch64 binaries |
+| after the fix | 1.6.1 | **passes**, exit 0, 18 s: `cross toolchain: zig cc -target aarch64-linux-musl (musl, -static)`; `out/bin/drm-lease-manager` and `out/bin/dlm-client-test`: `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, with debug_info, not stripped`; `out/lib/libdlmclient.a`, `libdrm.a`, `libtoml.a`, `out/include/libdlmclient/dlmclient.h`; one `'_GNU_SOURCE' macro redefined` warning, as before |
+| after the fix | 1.6.0 | **passes**, exit 0, 19 s, same artefacts and `file` output |
+| after the fix | 1.5.0 | zig skipped (`zig found, but meson 1.5.0 cannot drive zig cc (needs meson >= 1.6.0); trying the next route`); with no `zstd` on `PATH`, no other route was usable, so exit 2 with the "no usable aarch64 Linux cross toolchain" message, before any fetch |
+| after the fix | 1.3.2 | same as 1.5.0 without `zstd` (exit 2). With `zstd` added to `PATH`: zig skipped, route 6 taken, **passes**, exit 0, 44 s, `ELF 64-bit LSB executable, ARM aarch64, version 1 (GNU/Linux), statically linked, for GNU/Linux 3.7.0, stripped` |
+
+Result: on a host with `libc6-dev`, the plain zig route **passes** with meson 1.6.0 or newer. With an older meson, the script now skips zig and uses another route instead of failing inside meson. `scripts/build-dlm-aarch64.test.sh` passes under bash, and also passes when it runs the script with dash (observed 2026-12-08). This is a host cross-build only: no binary was run, on a board or under emulation.
 
 This is a host cross-build only. Nothing was run on a board and nothing here says how the binaries behave there.
 
