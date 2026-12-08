@@ -40,8 +40,8 @@
 #                     rotate (A2): latched == presented, dropped == dropped,
 #                       released == releases, commit >= presented
 #                     A3 stop runs: TERM compares commit and latched with the
-#                       `commit` records; KILL only parses (what the process
-#                       had not written yet is lost with it)
+#                       `commit` records and needs the `trace lines=` record;
+#                       KILL (no such record): trace commit >= `commit` records
 #                   and, when the log has the harness's `trace lines= failed=`
 #                   record, lines == the file's line count and failed == 0.
 #                   A mismatch or a parse failure fails the row.
@@ -262,7 +262,9 @@ check_trace() {
 	if [ -n "$rl" ]; then
 		texpect lines "$(tget lines)" "$rl"
 		[ "$(fld "$tl" trace failed)" = 0 ] || fail "trace: the harness reports failed=$(fld "$tl" trace failed)"
-	elif [ "$tk" != stop-term ] && [ "$tk" != stop-kill ] && [ "$tk" != blocked ]; then
+	elif [ "$tk" = stop-term ]; then
+		fail "trace: no \`trace lines=\` record in the log of the SIGTERM-stopped run (the harness did not finish its trace)"
+	elif [ "$tk" != stop-kill ] && [ "$tk" != blocked ]; then
 		fail "trace: no trace record in the log"
 	fi
 	cm=$(count "$tl" commit)
@@ -273,6 +275,8 @@ check_trace() {
 		texpect commit "$tc" "$cm"; texpect latched "$tla" "$lt"; texpect dropped "$tdr" 0 ;;
 	stop-term | modeset | blocked)
 		texpect commit "$tc" "$cm"; texpect latched "$tla" "$lt" ;;
+	stop-kill)
+		[ "$tc" -ge "$cm" ] || fail "trace: commit=$tc below the log's $cm commit records after the SIGKILL" ;;
 	recovery)
 		[ "$tc" -ge "$cm" ] || fail "trace: commit=$tc below the harness's $cm commit records"
 		texpect latched "$tla" "$lt" ;;
