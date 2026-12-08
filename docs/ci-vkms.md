@@ -26,3 +26,15 @@ The workflow is checked with actionlint v1.7.12 (release tarball sha256 `8aca8db
 ## Status
 
 The job counts as a check only after a green run on a real pull request. A local rehearsal of the same path is not that.
+
+## X-01 status
+
+Row X-01 of `docs/open-issues.md` still says that a vkms job stays open. The text below replaces it. It is applied to `docs/open-issues.md` by whoever owns that file; this page does not edit it.
+
+The job counts towards closing X-01 only after a green run on a real pull request to main. Until then the row stays open. A local rehearsal is not such a run. A vkms result is a virtual device result, never a hardware result.
+
+Replacement row (same columns as the current row: id, finding, evidence, status):
+
+```markdown
+| X-01 | CI was host-only. The vkms tests are `#[ignore]` and now run in CI by the job `vkms` (`.github/workflows/vkms.yml`): it runs `scripts/vkms-vm-test.sh` (composition-drm tests `vkms` and `vkms_fence`, plus the bounded `twoplane` example, which must print `VERDICT twoplane: PASS`) inside QEMU on every pull request to main, with the pinned Ubuntu kernel prepared by `scripts/ci-vkms-kernel.sh`. The minimum Rust version has a CI job `msrv` (Rust 1.83.0, the floor measured in `docs/msrv.md`), not yet run on a pull request | `docs/ci.md`, `docs/ci-vkms.md`, `docs/msrv.md` | The `vkms` job counts only after a green run on a real pull request to main; until then X-01 stays open. A vkms result is a virtual device, never a hardware result. The MSRV job also needs a green run on a PR to count. (The Arm compile and link job is `arm-backend`, see M3-05.) |
+```
