@@ -35,7 +35,7 @@ is measured.** Claims in this status are **read from source**.
   revisit both. The parser itself still does not check continuity (D10).
 
 Format decisions the implementation made, each **read from source**; the
-owner may revisit every one (the full list is D1-D11 in section 10):
+owner may revisit every one (the full list is D1-D12 in section 10):
 
 - Field order: `v=` and `ev=` come first, then the fields in the order of
   section 6, and the parser checks the version before anything else (D9).
@@ -54,12 +54,12 @@ owner may revisit every one (the full list is D1-D11 in section 10):
   undefined `reasons=` bits are errors (D2, D6). The owner may revisit
   this.
 
-Decisions D1-D11 of section 10, by number and title only (each one the
+Decisions D1-D12 of section 10, by number and title only (each one the
 owner may revisit): D1 foreign-line rule, D2 strict parser, D3 number
 spelling and ranges, D4 empty assignment list, D5 error extras, D6
 undefined `reasons=` bits, D7 header values and quoting, D8 where `tev=`
 and `dur=` are allowed, D9 field order and version check, D10 `LineTrace`
-sequence numbers and write failures, D11 the harness `build=` value.
+sequence numbers and write failures, D11 the harness `build=` value, D12 `at` order per engine, not per file.
 
 The example lines in
 section 6 are invented to show the grammar; their numbers are not results
@@ -601,6 +601,32 @@ implementer's (2026-11-28), recorded so the owner may revisit it:
 | D10 | `LineTrace` advances `seq` for every line it is handed, also when the writer fails, so a lost line shows as a `seq` gap; it counts failures (`failed()`) (`LineTrace::header`, `LineTrace::record`). A writer failing mid-line may leave a partial line, which the parser refuses. The sink does not check that the header comes first, and the parser does not check `seq` continuity (section 3.3). |
 
 | D11 | The harness `hdr` carries `build=` set to `CARGO_PKG_VERSION` (`tools/drm-harness/src/trace.rs` lines 62-70), the package version, not a source revision as section 3.5 describes, and `board="linux-drm"`. The parser accepts any quoted text there. The owner may revisit this: keep the version, or stamp a revision at build time. |
+| D12 | `at` is non-decreasing per engine instance, not per file; a consumer must not assume file-wide ordering of `at` (nor use it to order lines: `seq` is the order, and `t` the clock). The parser and `trace-check` do not check `at` order, and a backwards step is valid. The owner may revisit this: for example by having a second engine start at the previous `at`, or by a format rule that `at` never decreases in a file. |
+
+### 10.1 Order of `at` within one trace
+
+- **Read from source:** one engine never reports a smaller `at` than before:
+  `advance_time` takes non-decreasing time (`engine.rs:168-173`) and the
+  core's `at` is the time last given to it, 0 before the first call
+  (`trace.rs:115-116`). The harness gives it milliseconds since the session
+  start plus a skew that only grows (`session.rs:579-583`, `provoke.rs:75-79`).
+- **Read from source:** every engine the harness builds writes through
+  `SharedTrace` into the one process-wide sink, and the sink stamps `seq` and
+  `t` but passes `at` through unchanged (`trace.rs:109-117`). Nothing
+  carries an engine's last `at` over to the next one.
+- **Read from source:** a second engine is built by `Session::reopen`
+  (`session.rs:482-512`, `Engine::new` at `:499`), called by the modeset
+  scenario (`scenarios.rs:1790`). Its `at` is 0 until the session's next
+  `tick` (`session.rs:579-583`), so lines it writes before that carry a
+  smaller `at` than the old engine's last line, though `seq` and `t` go on.
+- **Inferred:** the same holds for any trace holding records of more than
+  one engine, such as the latch-timeout run in which the provoke-results-doc
+  item saw `at` go backwards. A single `--provoke latch-timeout` session
+  builds one engine only (`session.rs:315`), so the source does not show
+  that second engine; this was not checked on a board.
+- **Read from source:** the parser reads `at` as a `u64` and compares it to
+  nothing (`parse.rs:409`), and `trace-check` checks `seq` continuity only
+  (`trace.rs:214`). Neither contradicts the rule.
 
 ## 11. Proposed extensions (M2, i.MX95 M7)
 
