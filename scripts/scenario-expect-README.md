@@ -33,6 +33,28 @@ and `scenarios.rs`; the comments in the script name the function for each.
 | `modeset` | `modeset()`: `modeset-before` and `modeset-after` both draw the two-planes picture, on the original and on the new mode | `--modeset-compare changed` (default): as `stop`, `compare` **changed** against the picture before the switch, no colours. `drawing`: the `two-planes` colours, no compare |
 | `recovery` | `recovery()`: `recovery-before` draws the two-planes picture (`TWO_PLANES`); the new run after the loss draws `RECOVERED`: GREEN full screen, YELLOW rectangle with BLUE frame, same layout. `--phase before` or `after` (default) picks the picture | colour regions: blue/red (before) or green/yellow (after) |
 
+### `pending-loss`
+
+`revoke --provoke pending-loss` (row A4's provoked run in `board-scenarios.sh`)
+gets a grey-only EXPECT: five grey (0x606060) regions, no compare, default
+tolerance 40; `--panel`, `--tolerance` etc. as for the other scenarios.
+
+- *Read from source* (`scenarios.rs` `revoke()`, `pending_pair`): before the
+  loss the sweep frames are drawn; then one more frame is committed with both
+  planes filled `colour::GREY` over their whole size (the top plane too, so it
+  is GREY on GREY), and the lease is revoked before any event is read.
+- *Not fixed by the source*: what the screen shows after the revoke. If the
+  pending flip latched, the last scanned-out frame is the grey one: uniform
+  grey. If it was dropped (`dropped(device_lost)`) the screen may keep the last
+  sweep frame, or whatever the kernel or fbcon puts there; the harness's
+  `pending_outcome` reason says which of the two happened. The EXPECT states
+  only the grey case, so a different picture is a fail to be read against that
+  reason, not necessarily a bug.
+- *Observed* (not by this change): the RPi5 picture about 24 s after the
+  revoke on 2026-12-08 was a uniform grey screen, which agrees with the
+  latched case. This is an inference from one picture; no verdict is claimed
+  here.
+
 `move`, `rotate` and `revoke` have no `--seconds` hold: the picture is taken
 during the run, so give them a `--frames` large enough to last (the bar and the
 rectangle move, so only static areas are judged; the tolerance for the bar
