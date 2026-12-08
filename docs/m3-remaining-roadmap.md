@@ -86,7 +86,7 @@ Row wording: CI compiles the C backend for the two Arm targets and links it into
 
 ## (c) The AM62P section of docs/platform-capabilities.md
 
-Row wording: the AM62P section of [platform-capabilities.md](platform-capabilities.md) says "Not researched yet" (open-issues M3-04). **Plan 462 is changing that file (i.MX8M Plus). This section is written only after plan 462 has landed.** This page does not edit it.
+Row wording: the AM62P section of [platform-capabilities.md](platform-capabilities.md) was "Not researched yet" (open-issues M3-04). It has since been written and replaced that paragraph; plan 462 is closed. This page does not edit it.
 
 **Inputs (merged, on this tip)**
 
@@ -105,15 +105,15 @@ Row wording: the AM62P section of [platform-capabilities.md](platform-capabiliti
 
 **Preconditions and ordering**
 
-1. Plan 462 has landed in main; rebase on it before editing.
-2. For observed rows: the first session report is merged. Without it, the section is source-tagged only, as in the draft.
+1. Plan 462 landed in main before the section was written.
+2. For observed rows: the first session report is merged. Without it, the section is source-tagged apart from its observed (M3 board run) subsection.
 3. Tags follow the existing file's convention; no row is upgraded to "observed" without a cited dated report.
 
 **Done criteria a later plan could adopt**
 
-- The "Not researched yet" paragraph is replaced by the section; every cell carries a tag and a source link that exists.
+- The "Not researched yet" paragraph was replaced by the section; every cell carries a tag and a source link that exists.
 - Cells from the board run cite the dated report; the rest say "not measured".
-- The staging draft is removed in the same change and [sow-traceability.md](sow-traceability.md) and [open-issues.md](open-issues.md) M3-04 are updated in the traceability item, not here.
+- The staging draft was removed in the same change; [sow-traceability.md](sow-traceability.md) and [open-issues.md](open-issues.md) M3-04 are updated in the traceability item, not here.
 - `sh scripts/check-doc-links.sh` passes.
 
 ## (d) M3-06: the optional third target, decided after M1
