@@ -199,9 +199,14 @@ Linux `rproc_handle_trace()` (`remoteproc_core.c`, **read from source**
 equal byte-for-byte to mainline `v6.6`; recorded in
 [`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md), not re-read here) turns each `RSC_TRACE` entry into a debugfs file
 `/sys/kernel/debug/remoteproc/remoteproc<N>/trace<k>`; the first trace entry
-is `trace0`. It translates the entry's device address through the
-carveout/memory-region map (`rproc_da_to_va`); if the address is not inside a
-region the driver can map, the entry is rejected and no `trace0` appears.
+is `trace0`. It does not translate or reject the address at boot: it stores
+`da` and `len` and creates the file; translation happens per read through
+`rproc_da_to_va`, and an untranslatable address makes the read report "not
+available" rather than removing `trace0` (**read from source**, 2026-12-08,
+pinned Toradex commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, as recorded
+in [`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md)). Only a truncated entry
+or non-zero reserved bytes is rejected (`-EINVAL`); a table-less ELF simply
+has no `trace0`.
 The read is a plain copy of `len` bytes from the buffer, with no read pointer:
 a wrapped Zephyr RAM console shows its raw ring, start in the middle. The
 index `<N>` is dynamic: the snapshot has the M7 as `imx-rproc`
