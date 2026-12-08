@@ -338,6 +338,19 @@ echo "6.1 bad" > "$root/kern/kernel"
 bundle_run bbad "$root/kern"
 if [ $brc -eq 2 ]; then ok "bundle: a bad RUNDIR/kernel is a usage error"; else bad "bundle bad kernel file (exit $brc)"; fi
 
+# bundle --soc bcm2711 is accepted; an unknown soc is refused.
+mkdir "$root/b2711" "$root/bunk"
+BOARD_RUN_BUNDLE_DATE=2026-01-01 BOARD_RUN_BUNDLE_UNAME=0.0-test \
+	sh "$tool" bundle "$root/good" --soc bcm2711 --out "$root/b2711" > /dev/null 2> "$root/b2711.err"; rc=$?
+bf=$root/b2711/scenarios-2026-01-01-regression-bcm2711.txt
+if [ $rc -eq 0 ] && [ -f "$bf" ] && grep -q '^SCENARIO display-recovery PASS$' "$bf"; then
+	ok "bundle: --soc bcm2711 is accepted"
+else bad "bundle bcm2711 (exit $rc)"; cat "$root/b2711.err"; fi
+sh "$tool" bundle "$root/good" --soc bcm9999 --out "$root/bunk" > /dev/null 2> "$root/bunk.err"; rc=$?
+if [ $rc -ne 0 ] && grep -q -- '--soc must be' "$root/bunk.err" && [ -z "$(ls "$root/bunk")" ]; then
+	ok "bundle: an unknown soc is refused"
+else bad "bundle unknown soc (exit $rc)"; fi
+
 # A6 lookup follows the hold phases: two holds of two pictures each.
 a6set() { # NAME KIND...: a copy of good whose A6 pictures are KIND...
 	cp -R "$root/good" "$root/$1"
