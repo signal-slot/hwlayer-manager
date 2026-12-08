@@ -14,6 +14,7 @@ use composition_core::{
 use crate::draw::{colour, Op};
 use crate::provoke::Provoke;
 use crate::record::{list, Record};
+use crate::revoke_drain::drain_then_revoke;
 use crate::session::{describe, planes_of, rect, Options, Session, Shown, LATCH_TIMEOUT};
 use crate::stats::{micros, missed_vblanks, period_us, summary_fields, Usage};
 
@@ -1228,40 +1229,46 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
             first_plan = Some(planes_of(&shown.plan));
         }
     }
-    let on_screen: Vec<BufferId> = all
-        .iter()
-        .copied()
-        .filter(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning))
-        .collect();
-    Record::new("before_revoke")
-        .field("frames", frames)
-        .field("releases", releases_before)
-        .field("on_screen", list(on_screen.iter().map(|b| b.0)))
-        .emit();
-    if on_screen.len() != 2 {
-        failures.push(format!(
-            "{} buffers on screen before the revocation, expected 2",
-            on_screen.len()
-        ));
-    }
-
-    // `--provoke pending-loss`: commit one more frame and read no event, so
-    // that the revocation finds it pending.
-    let pending: Vec<BufferId> = match pending_pair {
-        Some(pair) => {
-            let submission = offer(&mut s, pair)
-                .map_err(|e| format!("pending-loss: could not commit the pending frame: {e}"))?;
-            Record::new("pending_commit")
-                .field("submission", submission.0)
-                .emit();
-            pair.to_vec()
+    // The lessor revokes between two frames. First take what earlier
+    // frames left queued: `wait_presented` keeps the events that followed
+    // the awaited `Presented` (such as the replaced buffer's `Released`),
+    // and the window after the revocation must hold only what the
+    // revocation caused. The next frame is then prepared as usual and must
+    // fail with the loss of the device.
+    let (on_screen, pending) = drain_then_revoke(&mut s, |s, drained| {
+        releases_before += drained;
+        let on_screen: Vec<BufferId> = all
+            .iter()
+            .copied()
+            .filter(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning))
+            .collect();
+        Record::new("before_revoke")
+            .field("frames", frames)
+            .field("releases", releases_before)
+            .field("on_screen", list(on_screen.iter().map(|b| b.0)))
+            .emit();
+        if on_screen.len() != 2 {
+            failures.push(format!(
+                "{} buffers on screen before the revocation, expected 2",
+                on_screen.len()
+            ));
         }
-        None => Vec::new(),
-    };
-
-    // The lessor revokes between two frames; the next frame is prepared
-    // as usual and must fail with the loss of the device.
-    s.revoke()?;
+        // `--provoke pending-loss`: commit one more frame and read no
+        // event, so that the revocation finds it pending.
+        let pending: Vec<BufferId> = match pending_pair {
+            Some(pair) => {
+                let submission = offer(s, pair).map_err(|e| {
+                    format!("pending-loss: could not commit the pending frame: {e}")
+                })?;
+                Record::new("pending_commit")
+                    .field("submission", submission.0)
+                    .emit();
+                pair.to_vec()
+            }
+            None => Vec::new(),
+        };
+        Ok((on_screen, pending))
+    })?;
     let revoked_at = Instant::now();
     prepare(&mut s, frames, &mut releases_before)?;
     let layers = layers_for(frames);

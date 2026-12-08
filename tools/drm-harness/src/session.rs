@@ -921,7 +921,7 @@ impl Session {
 /// Splits a drained batch at the event that ends a wait for `submission`
 /// (its `Presented`, its `Dropped`, or `DeviceLost`). Returns the events up
 /// to and including it, the events after it, and the outcome if it was met.
-fn split_at_end(
+pub(crate) fn split_at_end(
     batch: Vec<DisplayEvent>,
     submission: SubmissionId,
 ) -> (

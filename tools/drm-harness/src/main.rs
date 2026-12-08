@@ -18,6 +18,7 @@ mod producer;
 mod provoke;
 mod record;
 mod recovery;
+mod revoke_drain;
 mod scenarios;
 mod session;
 mod source;
