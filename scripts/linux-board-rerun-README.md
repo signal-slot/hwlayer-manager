@@ -48,8 +48,11 @@ them into any file):
   only if the pictures are judged on the board; the usual place is the host
   (step 6), so they need not be copied.
 
-All scripts are POSIX `sh`. Run them with `sh`, as root: the card nodes are
-`root:video`, and the harness opens `/dev/dri/cardN` as DRM master. The
+All scripts are POSIX `sh`. Run them with `sh`. Root is not required: the
+card nodes are `root:video`, and on the RPi5 `drm-harness` ran as the board's
+normal user, without sudo, through the `video` group (observed 2026-12-08).
+If the user is in `video`, run as that user; use root only if it is not. The
+harness opens `/dev/dri/cardN` as DRM master. The
 harness has no `--list` option; `drm-harness --help` lists scenarios, options
 and `trace-check`, and the preflight (step 3) shows the connectors.
 
@@ -156,6 +159,28 @@ from the A4 and A6 loss cases only when a frame is pending at the loss
 as an opt-in extra run per selected row A4 and A6, but it is off by default and
 **the re-runs do not pass it**, so they do not produce these events. In
 the report list those two as "not producible on a board", not as missing.
+
+## Lessons from the 2026-12-08 post-fix runs
+
+These are what the runs observed (observed 2026-12-08 on the RPi5 and the
+farm hosts); they are not part of the scripts.
+
+- **Waiting for the end of a run.** Do not poll with `pgrep -f
+  board-scenarios.sh` over ssh: the pattern also matches the command line of
+  the ssh shell that runs `pgrep`, so it never ends. Poll `run.log` for the A6
+  summary line (`ROW A6 ...`) instead.
+- **Stale first KVM frame.** The first snapshot of a hold can be stale. Take
+  two shots and keep the second (`PICTURE_SHOTS` defaults to 2 in
+  [picture-hook.sh](picture-hook.sh); do the same by hand).
+- **Time for pictures.** For pictures at least 20 s into a hold, run with
+  `--seconds 45 --hold 45 --pause 45`: `--seconds` covers A1, A3, A4, A5 and
+  A6, `--hold` A2 and `--pause` the A3 screen hold.
+- **A4 hold-start picture.** In A4 the hold-start picture is taken after the
+  revoke and shows the console, not the planes. That is not a scenario
+  failure; say so in the report.
+- **JPEG verdicts.** `camera-check.py` needs Pillow to read JPEG KVM frames,
+  and the farm hosts lack it. Record such a verdict as "not measured", never
+  as pass or fail ([camera-check-README.md](camera-check-README.md)).
 
 ## 6. Pictures from the KVM
 
