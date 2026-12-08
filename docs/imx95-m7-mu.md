@@ -30,6 +30,7 @@ Facts already recorded elsewhere are linked, not repeated:
 | NXP imx-sm, <https://github.com/nxp-imx/imx-sm> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` (tag `rel_imx_sm_2025q3` = `lf-6.6.52-2.2.2`, the pin of [imx95-sm-display-lm.md](imx95-sm-display-lm.md)) | `configs/mx95evk.cfg`, `sm/rpc/mb_mu/mb_mu.c`, `sm/rpc/mb_mu/mb_mu_config.h`, `devices/MIMX95/MIMX95_MU.h`, `devices/MIMX95/MIMX95_COMMON.h`, `devices/MIMX95/sm/dev_sm_handlers.c` |
 | NXP kernel, <https://github.com/nxp-imx/linux-imx> | commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` (tag `lf-6.6.52-2.2.2`) | `arch/arm64/boot/dts/freescale/imx95.dtsi`, `drivers/remoteproc/imx_rproc.c`, `drivers/mailbox/imx-mailbox.c` |
 | Toradex kernel, <https://git.toradex.com/linux-toradex.git> | commit `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df` (branch `toradex_6.6-2.2.x-imx`), as pinned by [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) | `imx95-verdin.dtsi` facts quoted from that note only. `imx95.dtsi` of this tree was **not read** (see section 6) |
+| Toradex kernel (second pin), <https://git.toradex.com/linux-toradex.git> | commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` (branch `toradex_6.6-2.2.x-imx`, 6.6.157; read 2026-12-07, recorded in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0) | `drivers/remoteproc/imx_rproc.c`, `drivers/mailbox/imx-mailbox.c` only; that it is the running 6.6.157-7.8.0 kernel is inferred |
 | Zephyr, <https://github.com/zephyrproject-rtos/zephyr> | tag `v4.5.0` = commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the `ZEPHYR_TAG` that `scripts/prepare-zephyr.sh` fetches (checked in the local workspace checkout: its `HEAD` is that commit and `VERSION` has `PATCHLEVEL = 0`) | `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `drivers/mbox/mbox_nxp_imx_mu.c`, `drivers/ipm/ipm_mbox.c`, `drivers/ipm/ipm_imx.c`, `drivers/firmware/scmi/mailbox.c`, `samples/subsys/ipc/openamp_rsc_table/**`, `dts/bindings/mbox/nxp,mbox-imx-mu.yaml` |
 
 Limits that apply to every statement:
@@ -45,8 +46,10 @@ Limits that apply to every statement:
 - The imx-sm fetch gave no line numbers for the long headers; `.cfg` lines are
   quoted by text. The fetched `.cfg` was counted twice by hand and the two
   counts differ by one line, so `.cfg` line numbers are not given.
-- imx-sm, `imx95.dtsi` and `imx_rproc.c`/`imx-mailbox.c` were read through a
-  web fetch. For `imx95.dtsi` only the first part (up to the `lpspi8` node,
+- imx-sm, `imx95.dtsi` and `imx_rproc.c`/`imx-mailbox.c` (NXP pin) were read
+  through a web fetch. The Toradex `imx_rproc.c` and `imx-mailbox.c` were
+  read later (2026-12-07, pin `64f85d65`, recorded in
+  [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0). For `imx95.dtsi` only the first part (up to the `lpspi8` node,
   which includes the `sram0`, `firmware/scmi`, `mu7` and `mu8` nodes) came
   back verbatim; the `mu1`..`mu6` entries in section 3 come from a model
   summary of the remainder and are marked.
@@ -197,7 +200,11 @@ The four instances the SM config gives the M7 LM are `MU5_A`, `MU7_B`,
     `rxdb` doorbell is "what a vring kick from the M7 arrives on (inferred)";
     this note's reading of the two drivers contradicts that for the
     NXP-pin `imx_rproc` and the 4.5.0 sample (**inferred** from source only;
-    the Toradex 6.6.157 `imx_rproc.c` was not read and could request `rxdb`).
+    the Toradex 6.6.157 `imx_rproc.c` at pin `64f85d65` (read 2026-12-07, see
+    [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0) also requests
+    only `tx` and `rx` (`imx_rproc.c:906,911@TDX`), so the contradiction holds
+    for it too; **read from source** there, while that the running kernel is
+    that commit stays **inferred**).
 - **M7-side facts that do not depend on the Linux kernel**: Zephyr's MU
   driver allows 4 channels (`MU_MAX_CHANNELS`, `:22`), enables all four
   GenInt and all four Rx-full interrupts at once on `set_enabled`
@@ -271,7 +278,7 @@ and [imx95-sm-linux-interfaces.md](imx95-sm-linux-interfaces.md).
 | Gap | Effect | Closing it |
 |---|---|---|
 | Toradex `imx95.dtsi` at the Toradex pin (`git.toradex.com` refused an automated fetch; the GitHub path 404ed) | The `mu2`, `mu7`, `sram0` and `scmi` nodes are NXP's; the Toradex ones are inferred equal | a `git clone` of `https://git.toradex.com/linux-toradex.git` at `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df`, then `git show` of the file |
-| Toradex 6.6.157 `imx_rproc.c` and `imx-mailbox.c` | Whether it requests `rxdb`, and the exact kick, are inferred from the NXP 6.6.52 tree | same clone |
+| Toradex 6.6.157 `imx_rproc.c` and `imx-mailbox.c` | Closed (read 2026-12-07 at commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, recorded in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0): `tx` and `rx` only, same kick. Open only: that the running kernel is that commit (**inferred**) | none needed for the source question |
 | Verdin SM `.cfg` | MU assignment for the M7 and AP-NS LMs inferred from `mx95evk.cfg` | [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) |
 | SM reply code and the M7's `p2a` notification handling | The reply doorbell number is inferred from the ring code only | read `sm/rpc/smt` and `sm/rpc/scmi` at the pin |
 | `imx95.dtsi` tail (`mu1`..`mu6`) | Only a model summary seen; re-read to confirm `mu2` address and SPI | re-fetch the file and `grep -n 'mu2:'` |
@@ -285,6 +292,8 @@ and [imx95-sm-linux-interfaces.md](imx95-sm-linux-interfaces.md).
   `CONFIG_IPM`/`CONFIG_MBOX`, with the resource-table mailbox layout of
   [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md). Using `<&mu7 1>` for both
   directions matches Linux's index-1 `tx`/`rx` entries.
-- The NXP-pin kick contradiction in section 3.3 should be settled by reading
-  the Toradex `imx_rproc.c` before relying on `rxdb` anywhere; the Zephyr
-  sample works with data messages only.
+- The kick contradiction in section 3.3 is settled for the source: the
+  Toradex `imx_rproc.c` at `64f85d65` (read 2026-12-07) does not request
+  `rxdb` either. Do not rely on `rxdb` anywhere; the Zephyr sample works with
+  data messages only. That the running image is built from that commit is
+  **inferred**.
