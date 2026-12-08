@@ -1,5 +1,15 @@
 # Requesting `OUT_FENCE_PTR` without unsafe code in composition-drm
 
+> **Resolved (host).** Design (d), the small separate crate with one
+> reasoned unsafe exception, was chosen and merged. It is implemented in
+> `crates/composition-drm/src/outfence.rs`, on top of
+> `composition_fd::OutFenceSlot` (crate `composition-fd`); `composition-drm`
+> itself stays `#![forbid(unsafe_code)]`. The owner-approval question below
+> (a second crate with unsafe) is closed by that merge. The analysis below is
+> the original and is kept unchanged; its "open" and "if (d) is approved"
+> wording is historical. Claim level: host (host tests); nothing here is
+> claimed on hardware.
+
 Status: design note, host and source read only, written 2026-11-29. No code
 change, no run on a device or on vkms. It feeds a later code item. It edits no
 other document.
