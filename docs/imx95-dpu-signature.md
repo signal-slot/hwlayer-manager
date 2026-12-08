@@ -53,9 +53,16 @@ dependency cache, with real line numbers. Paths below: `P` =
 
 About the MCUX pin: [imx95-mcux-display.md](imx95-mcux-display.md) pins
 `nxp-mcuxpresso/mcuxsdk-core` at `19b4cd9c4151edd6165306c82e750b06a9a4c54b`.
-That tree was not re-read here; `hal_nxp` at the commit above is what a Zephyr
-build at our pin compiles, so it is the one that matters for M2. Whether the
-two `dpu_1` copies differ in the Sig parts is not known.
+`hal_nxp` at the commit above is what a Zephyr build at our pin compiles, so it
+is the one that matters for M2. Checked 2026-12-08 (*read from source*): both
+files were fetched over HTTPS from raw.githubusercontent.com,
+`zephyrproject-rtos/hal_nxp` at `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`
+(`mcux/mcux-sdk-ng/drivers/dpu_1/`) and `nxp-mcuxpresso/mcuxsdk-core` at
+`19b4cd9c4151edd6165306c82e750b06a9a4c54b` (`drivers/dpu_1/`, the pin in
+[imx95-source-pins.md](imx95-source-pins.md)). `fsl_dpu.h` (1715 lines) and
+`fsl_dpu.c` (4918 lines) are **identical** in the two copies (`diff` reports no
+difference), so the Sig, IdHash0 and Sig1 enumerators, registers and functions
+do not differ between them.
 
 Which `fsl_dpu.h` variant applies: the header has two offset/interrupt
 layouts selected by `FSL_FEATURE_DISPLAY_SEERIS_MDR7`. The i.MX95 M7 device
