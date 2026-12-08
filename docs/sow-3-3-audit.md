@@ -7,7 +7,7 @@ Not audited here: §3.1 and §3.2 (the other audit item of plan #483, `docs/sow-
 ## Method and evidence rules
 
 - Status is exactly one of: **covered**, **partly**, **not covered**, **out of reach of this farm**.
-- Tag: **observed** (a dated record on hardware already in `docs/`), **read from source** (I read the code or header and cite file:line), **inferred** (reasoned from the code, not run and not seen on a board). A test row is a host result: it is tagged *read from source* (I read the test, I did not run it in this item) and **never counts as milestone evidence**. Host, CI and vkms results are not hardware evidence.
+- Tag (this audit: written 2026-11-29, refreshed 2026-11-30): **observed** (a dated record on hardware already in `docs/`), **read from source** (I read the code or header and cite file:line), **inferred** (reasoned from the code, not run and not seen on a board). A test row is a host result: it is tagged *read from source* (I read the test, I did not run it in this item) and **never counts as milestone evidence**. Host, CI and vkms results are not hardware evidence.
 - Hardware claims used (all 2026-11-27, i.MX95 Linux DRM route): `docs/m1-imx95/lease-run.md` lines 47-48 and `docs/m1-imx95-report.md` lines 23-24 (Errors, Frame loss) and 52-57 (Condition 5): "Kernel-lease revocation: `DeviceLost` once, buffers released once" on the i.MX95 Linux DRM route. Nothing else in this file is a hardware claim. Status cells hold only the four values; where a row needs an owner decision that is said in its own column, never in the Status cell.
 - Paths are relative to the repository root. `composition-drm` and `composition-ffi` sources were read, not edited.
 
@@ -217,7 +217,7 @@ Under a new "SoW §3.3 backend contract" heading (one line each, all open, all h
 1. **No explicit cancel of a pending submission.** Replace-only versus a `cancel(SubmissionId)` call (Rust and C). Ignored test `sow3_timeout.rs:573`; behaviour pinned in `sow3_timeout_cancel.rs`.
 2. **Readiness form: `ReadyToken` versus a file descriptor.** The SoW does not name the form; the header describes the token as opaque, "a sync_file fd number on Linux, an index into a flag table on an MCU". The DRM `IN_FENCE_FD` mapping is plan #474's (`docs/sync-fences.md`); decide there. The earlier question whether the token and timeout enter the C ABI is settled: they did.
 3. **No metadata-change API.** Immutability holds by absence; a resize or reformat means unregister and register while idle (`sow3_buffer_metadata.rs` header). Decide whether that is the definition, and whether a re-registration should invalidate plans (2c, 8e).
-4. **No engine identity in `Plan`.** A same-generation plan from another engine is accepted (observed in `sow3_plan_binding.rs:275`; ignored test `:265`). API shape.
+4. **No engine identity in `Plan`.** A same-generation plan from another engine is accepted (read from source in `sow3_plan_binding.rs:275`; ignored test `:265`). API shape.
 5. **`commit` does not check the plan's output against the engine's own capabilities.** An engine with one output accepted a plan for output 1 (ignored test `sow3_plan_binding.rs:234`). API shape.
 6. **`CapabilitiesChanged` carries no detail** (which output, plane or mode), and the engine does not drop a submission pending on a removed output (`sow3_reconfiguration.rs:169`). Decide whether the engine drops it, and whether a reconfiguration event or a client-initiated call (7b) is needed.
 7. **Plan has no explicit mode field** (8d) and **no common buffer-import trait** (1b).

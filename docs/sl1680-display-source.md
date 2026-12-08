@@ -47,8 +47,8 @@ commit `09447a3` unless it names another repo.
 | The machine config lists panel overlays `dolphin-haier-panel-overlay`, `dolphin-ws-panel-overlay`, `dolphin-ws-1080p-panel-overlay`, `dolphin-ws-10p1in-v2-panel-overlay` and CSI overlays. | RFS: same file |
 | `sl1680spi.conf` and `sl1680usb.conf` exist in `conf/machine/`; their contents were not opened. | RFS (names) / not read |
 | The display DRM driver is **vendor-tree only**: `MOD/drm/`, selected by `CONFIG_SYNA_DRM` (`obj-$(CONFIG_SYNA_DRM) += syna_drm.o` in `drm/Makefile`), `MODULE_LICENSE("Dual MIT/GPL")` in `drm_syna_drv.c`. Source is public. | RFS: `MOD/drm/Makefile`, `MOD/drm/drm_syna_drv.c` |
-| Mainline `drivers/gpu/drm` has no `synaptics` or `berlin` directory. | RFS: https://github.com/torvalds/linux/tree/master/drivers/gpu/drm @ `4f069ab1` |
-| Mainline `arch/arm64/boot/dts/synaptics` holds only `Makefile`, `berlin4ct-dmp.dts`, `berlin4ct-stb.dts`, `berlin4ct.dtsi`: no dolphin dts. | RFS: https://github.com/torvalds/linux/tree/master/arch/arm64/boot/dts/synaptics @ `4f069ab1` |
+| Mainline `drivers/gpu/drm` has no `synaptics` or `berlin` directory. | RFS: https://github.com/torvalds/linux/tree/master/drivers/gpu/drm @ `4f069ab1ec243e6b60dc438772905855c60774e8` |
+| Mainline `arch/arm64/boot/dts/synaptics` holds only `Makefile`, `berlin4ct-dmp.dts`, `berlin4ct-stb.dts`, `berlin4ct.dtsi`: no dolphin dts. | RFS: https://github.com/torvalds/linux/tree/master/arch/arm64/boot/dts/synaptics @ `4f069ab1ec243e6b60dc438772905855c60774e8` |
 | Neither the display driver nor the SoC dts for SL1680 is upstream. | inferred from the three rows above |
 | Binary-only / unread parts: the GPU kernel side (`MOD/rogue`, `MOD/rogue_ws`) and the VPP firmware interface (`MOD/avio/fw_inc/dolphin`, `MOD/avio/vpp/…`, `MOD/vpp_mem`, `MOD/msgQ`, `MOD/shm`) were **not read**. The blending, scaling and scanout are done below `MV_VPP_*` calls whose bodies were not read. Whether any of it is a prebuilt blob is **not determined**. | not read |
 | `vpp_defines.h` (home of `MAX_NUM_PLANES`, `MAX_NUM_CPCBS`, `MAX_NUM_CPCB_ZORDERS`) was searched for in `MOD/vpp/include`, `MOD/avio/include`, `MOD/drm` and not found; it is likely under `MOD/avio/…` which was not browsed. The numeric values are **not read**. | RFS: `MOD/drm/syna_vpp.c` ~L22-26 comment "MAX_NUM_PLANES is defined in vpp_defines.h"; file itself not read |
@@ -167,7 +167,7 @@ All plane facts are for the vsxxx variant (Dolphin builds with `USE_DOLPHIN`).
 | mmap via `remap_pfn_range`; GEM funcs `.free .get_sg_table .mmap .vmap .vunmap`. | RFS: `DRM/drm_syna_gem.c` |
 | CPU access: `SYNA_GEM_CPU_PREP/FINI` flags only (see §4). | RFS: `DRM/drm_syna_gem.c` |
 | IOMMU: no DRM-level IOMMU use seen. The VPP MMU flag above is a vendor feature; its page-table setup was **not read**. | not read |
-| Weston note in the docs summary (unverified model summary of the unread part): `export WESTON_DISABLE_GBM_MODIFIERS=true`; and removing `/etc/modprobe.d/syna_drm.conf` stops it forcing the UI resolution. | RFS (summary only, not verbatim): https://raw.githubusercontent.com/synaptics-astra/doc/main/linux/index.rst |
+| Weston note in the docs summary (unverified model summary of the unread part): `export WESTON_DISABLE_GBM_MODIFIERS=true`; and removing `/etc/modprobe.d/syna_drm.conf` stops it forcing the UI resolution. | RFS (summary only, not verbatim): https://raw.githubusercontent.com/synaptics-astra/doc/main/linux/index.rst (not pinned: `main`, no `refs/tags/` ref, commit not captured; read 2026-11-30) |
 
 ## 11. Not read
 
