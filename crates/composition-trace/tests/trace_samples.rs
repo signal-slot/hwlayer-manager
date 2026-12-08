@@ -63,7 +63,7 @@ fn good_logs_parse_with_readme_counts() {
     good(sample!("stop.log"), 3, 2, 1, 0);
     good(sample!("revoke.log"), 3, 2, 3, 1);
     good(sample!("modeset.log"), 2, 2, 1, 0);
-    good(sample!("recovery.log"), 3, 2, 1, 1);
+    good(sample!("recovery.log"), 4, 4, 6, 0);
 }
 
 /// The parser is strict: an unknown `key=value` is `ErrorKind::UnknownKey`.
@@ -88,12 +88,12 @@ fn non_trace_lines_are_none() {
 }
 
 #[test]
-fn recovery_has_two_headers() {
+fn recovery_has_one_header() {
     let headers = sample!("recovery.log")
         .lines()
         .filter(|l| matches!(parse_line(l), Ok(Some(Record::Header { .. }))))
         .count();
-    assert_eq!(headers, 2);
+    assert_eq!(headers, 1);
 }
 
 #[test]

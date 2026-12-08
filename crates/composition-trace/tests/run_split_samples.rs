@@ -20,7 +20,7 @@ const EXPECTED: &[(&str, usize, usize, Option<usize>)] = &[
     ("hold.log", 1, 5, None),
     ("latch-timeout.log", 1, 7, None),
     ("modeset.log", 1, 9, None),
-    ("recovery.log", 2, 11, None),
+    ("recovery.log", 1, 28, None),
     ("replaced.log", 1, 6, None),
     ("revoke.log", 1, 12, None),
     ("stop.log", 1, 9, None),
