@@ -175,12 +175,32 @@ farm hosts); they are not part of the scripts.
 - **Time for pictures.** For pictures at least 20 s into a hold, run with
   `--seconds 45 --hold 45 --pause 45`: `--seconds` covers A1, A3, A4, A5 and
   A6, `--hold` A2 and `--pause` the A3 screen hold.
-- **A4 hold-start picture.** In A4 the hold-start picture is taken after the
-  revoke and shows the console, not the planes. That is not a scenario
-  failure; say so in the report.
-- **JPEG verdicts.** `camera-check.py` needs Pillow to read JPEG KVM frames,
-  and the farm hosts lack it. Record such a verdict as "not measured", never
-  as pass or fail ([camera-check-README.md](camera-check-README.md)).
+- **A4 pictures.** A4 calls the hook with `before-revoke`, `hold-start` and
+  `hold-end`, in that order. `before-revoke` fires when the harness prints its
+  `before_revoke` record: both planes are on screen and the revoke follows at
+  once, so the hook must take that picture immediately, with no 20 s delay
+  (a delay lands after the revoke). `hold-start` fires after the revoke and
+  shows the screen the revoke left, normally the console, not the planes. That
+  is not a scenario failure; say so in the report. A picture 20 s into a
+  pre-revoke hold is not possible: the harness has no hold before the revoke
+  ([board-scenarios-README.md](board-scenarios-README.md)).
+- **JPEG verdicts.** Without Pillow, `camera-check.py` judges 8-bit PNG,
+  binary PPM and baseline JPEG (through `jpeg_decode.py`), so a baseline JPEG
+  KVM frame gets a real verdict. A progressive, arithmetic, CMYK or 12-bit
+  JPEG, or any other format, stops with an error (exit 2): convert it to PNG
+  or use a host with Pillow. Record a verdict that could not be produced as
+  "not measured", never as pass or fail. The pure-Python decoder can be slow on
+  a full-resolution frame
+  ([camera-check-README.md](camera-check-README.md)).
+- **Marker-file picture hook.** When the hook cannot reach the KVM from the
+  board, use `board-scenarios.sh --hook "sh scripts/board-hook-marker.sh"`
+  with `HWL_MARKER_FILE` set on the board: it appends one line per hook call.
+  On the host, [kvm-marker-watch.sh](kvm-marker-watch.sh) polls that file
+  (`HWL_BOARD_CAT`), waits `HWL_MARKER_DELAY` (default 20 s), takes two shots
+  and keeps the second. Delete the marker file before each run, because the
+  watcher reads every line. Its delay is also applied to `before-revoke`, so
+  the A4 pre-revoke shot is late; and it takes no camera-check step. See
+  [board-hook-marker-README.md](board-hook-marker-README.md).
 
 ## 6. Pictures from the KVM
 
