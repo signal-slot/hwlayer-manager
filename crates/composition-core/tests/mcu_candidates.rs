@@ -25,8 +25,9 @@
 //! - `ra8p1_glcdc`: two layers, per-pixel alpha only, no YUV input format
 //!   (ra8p1 doc line 84), no scaler (`inferred`, line 74), 1280x800.
 //! - `stm32h7_ltdc`: two layers, constant and per-pixel alpha, no YUV in the
-//!   LTDC layer (stm32h7 doc lines 69 and 72; the absence on H7 parts other
-//!   than the H743 is `inferred` and not confirmed, lines 69 and 73; DMA2D can
+//!   LTDC layer (stm32h7 doc lines 69 and 72; the macro absence is read from
+//!   source in all 21 LTDC headers, that the silicon matches is `inferred`,
+//!   lines 69 and 73; DMA2D can
 //!   read YCbCr but writes RGB, line 109), no scaler (`inferred`, line 77),
 //!   480x272.
 //!
@@ -287,7 +288,7 @@ fn rt1170_elcdif() -> Candidate {
 /// (lines 83-85), no scaler (line 87 read from source; the conclusion at line
 /// 88 is `inferred`), shadow load per layer at the next VSYNC (lines 120-122;
 /// per-layer scope `inferred`, cross-layer atomicity open at line 131; not
-/// modelled, FINDING 1). Zephyr drives layer 0 only (lines 159, 161). No
+/// modelled, FINDING 1). Zephyr drives layer 0 only (lines 159-161). No
 /// premultiplied blend: FINDING 13.
 fn rt1170_lcdifv2() -> Candidate {
     let formats = [
@@ -386,8 +387,8 @@ fn ra8p1_glcdc() -> Candidate {
 ///
 /// Inferred from `docs/stm32h7-ltdc-source.md`: two layers (line 67), fixed
 /// order (line 80, `inferred`), formats (line 71; L8, AL44 and AL88 are CLUT,
-/// FINDING 3), no YUV (lines 69, 72-73; confirmed in the H743 header only, the
-/// other H7 parts are `inferred`), window equals source so no scaling (line
+/// FINDING 3), no YUV (lines 69, 72-73; the macro absence is read from source
+/// in all 21 LTDC headers, that the silicon matches is `inferred`), window equals source so no scaling (line
 /// 77, `inferred`), a global reload `IMR` or `VBR` over both layers (lines
 /// 90, 98, 100; the shadow model and the both-layers atomicity are
 /// `inferred`; not modelled, FINDING 1).
