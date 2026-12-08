@@ -1,5 +1,7 @@
 # Linux board scenarios: A1-A6 re-runs on three DRM boards (2026-11-28 page, runs dated 2026-12-03 to 2026-12-08)
 
+A4 re-run rows are listed beside their A4 row, not in time order.
+
 Written in the period 2026-12-03 to 2026-12-08; the latest runs it holds are dated 2026-12-08. It holds the dated results of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a NanoPC-T6 (RK3588), a Raspberry Pi 5 (BCM2712, `vc4`) and a reTerminal (CM4), run with `scripts/board-scenarios.sh` over `tools/drm-harness` with trace emission checked by trace-check. The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here. These re-runs replace the earlier 2026-11-28 runs of this page, which are not used.
 
 ## Portability evidence only
@@ -25,6 +27,7 @@ observed 2026-12-07: connector HDMI-A-1 on card0, 1920x1080@60, planes 57 (botto
 | A6 | PASS | 2026-12-07T15:11:58Z | observed | observed 2026-12-07: run 15:11:58Z-15:12:59Z UTC (start is Host time); trace hdr 1, commit 3603, latched 3602, released 7200, dropped 0, check 3604, validate 3604, commit_ok 3602, commit_err 1; master loss reported after 0 ms, a new run latched 1801 commits; picture before PASS, after FAIL (old picture still shown) |
 
 - observed 2026-12-07: no `dropped`, `latch_timeout` or `caps_changed` event appeared, as expected without `--provoke`. The provoked events of the current-tip run below were observed on 2026-12-08.
+- inferred (from the counts): the released-count rule. Per engine run, released = 2 x latched - 2 (two planes; the last frame's buffers stay on screen). A5 and A6 are two such runs, so released = 2 x latched - 4. A4 and the pending-loss run release every buffer at the revoke, so released = 2 x commit.
 - observed 2026-12-07: A4 FAILs again on the revoke release check, with `device_lost` 1 and `dropped` 0. The earlier run (2026-12-04, commit `c0749ba3`) was inferred to be a harness fault; the root cause is still not established, so this page does not call it an engine fault. It stays an open finding.
 - observed 2026-12-07: the A6 after-picture still showed the old picture although the new run reported 1801 latched commits; the A1 master and both A3 restart pictures showed the kernel console. These are open findings, not explained here.
 - inferred: the picture hook was not run as designed, so these picture verdicts show what the screen displayed, not that the hook works.
@@ -44,7 +47,7 @@ observed 2026-12-08: repository commit `d89dc3ce` (tip of `main` at the run), ha
 | provoke-pending-loss | PASS | 2026-12-08T14:56:20Z | observed | observed 2026-12-08: run 14:56:20Z-14:56:51Z UTC; commit 61, latched 60, released 122, dropped 1 (reason device_lost), device_lost 1; `VERDICT provoke-pending-loss PASS dropped_device_lost=1` on the first attempt; no picture (the provoked runs call no hook) |
 | provoke-latch-timeout | PASS | 2026-12-08T14:56:51Z | observed | observed 2026-12-08: run 14:56:51Z-14:57:51Z UTC; commit 3603, latched 3602, released 7200, dropped 0, commit_err 1, latch_timeout 2; `VERDICT provoke-latch-timeout PASS latch_timeout=2`; no picture |
 
-- observed 2026-12-08: all 12 trace files parsed as one stream held `hdr` 12, `commit` 10695, `latched` 10692, `released` 21360, `dropped` 1 (`device_lost` 1, `replaced` 0), `latch_timeout` 2, `device_lost` 2, `caps_changed` 0, `commit_err` 2. The provoked `dropped(device_lost)` and `latch_timeout` events are now confirmed in a board log. `dropped(replaced)` and `caps_changed` were not produced; the report says a board run cannot produce them (not run).
+- observed 2026-12-08: all 12 trace files parsed as one stream held `hdr` 12, `commit` 10695, `latched` 10692, `released` 21360, `dropped` 1 (`device_lost` 1, `replaced` 0), `latch_timeout` 2, `device_lost` 2, `caps_changed` 0, `commit_err` 2. The provoked `dropped(device_lost)` and `latch_timeout` events are now confirmed in a board log. `dropped(replaced)` and `caps_changed` were not produced; not produced. A DRM-originated `caps_changed` or `dropped(replaced)` cannot come from these board runs (read from source). A harness-injected route through a `DisplayBackend` wrapper is possible but not implemented at the time of writing (inferred).
 - observed 2026-12-08: A6 reports the master loss as an EACCES `commit_err`, not as a `device_lost` trace event, so the A6 trace has `device_lost` 0. This differs from A4. Whether X-03 expects `device_lost` from A6 is not known here.
 - observed 2026-12-08: the A4 revoke check that FAILed on 2026-12-07 PASSes on this tip, with the same setup. inferred: this agrees with the revoke-drain fix `70eb9fd8` being the cure; the unfixed binary was not re-run on this tip.
 - observed 2026-12-08: the earlier open findings of the 2026-12-07 run, the A1 master console picture, the A3 restart console pictures and the A6 after picture still showing the old frame, did not recur in this run's judged pictures (all PASS). inferred: those earlier pictures were probably stale KVM frames, since this KVM returned two stale frames before each third shot; this is not proven, because the earlier run's pictures were taken by a different method. For pictures whose expected screen matches the previous hold (A1 kernel-lease, A5, A6 before) a stale frame cannot be fully ruled out (inferred).
@@ -69,7 +72,7 @@ observed 2026-12-08: connector HDMI-A-1 on card1 (20 modes), kernel 6.18.50, har
 - observed 2026-12-08: VERDICT details. A1: two-planes PASS, 2 buffers on planes 83,107 (bottom, top), printed twice (master, kernel-lease). A2: rotate PASS, 2700 frames, 3 buffers per plane, 5398 releases in order, 0 dropped, 0 missed vblanks. A3: two-planes PASS printed three times; the TERM run's line ends with "stopped by SIGTERM or SIGINT during the hold, buffers released"; the KILL run exited 137 as expected. A4: revoke PASS, 60 frames on planes 83,107, DeviceLost once, buffers 3,6 released; device_lost_events=1, outputs_after=0, planes_after=0, 0 commit-like records after before_revoke. A5: modeset PASS, 1920x1080@60 to 1920x1080@50, 61 commits before and 2251 after, 1920x1080@60 restored. A6: recovery PASS, master loss reported as error:validate:Backend(Platform(13)) after 0 ms, no buffer held beyond the last latched frame (5,6), reported=true, relatched=2701, crtc_active_end=true.
 - inferred: at A1 kernel-lease the second shot showed the blue and red planes with a yellow frame (the by-eye judgement; no camera-check verdict).
 - not measured (in this run; history): the `camera-check.py` verdicts of every RPi5 row, because Pillow is missing on the host and the board. The current-tip run below has camera-check verdicts for every row A1-A6 (observed 2026-12-08), judged through the pure-Python JPEG fallback. Pictures were taken 24-26 s into each hold; the first shot is sometimes stale, so two shots were taken and the second kept.
-- history: `latch_timeout` and `dropped(device_lost)` read 0 in this run because they are not produced without `--provoke`; they were produced in the 2026-12-08 current-tip run below. not run: `dropped(replaced)` and `caps_changed`, which a board run cannot produce; they are not missing.
+- history: `latch_timeout` and `dropped(device_lost)` read 0 in this run because they are not produced without `--provoke`; they were produced in the 2026-12-08 current-tip run below. not run: `dropped(replaced)` and `caps_changed`, not produced by these runs; not missing. A DRM-originated `caps_changed` or `dropped(replaced)` cannot come from these board runs (read from source). A harness-injected route through a `DisplayBackend` wrapper is possible but not implemented at the time of writing (inferred).
 - observed 2026-12-08: no `dropped`, `latch_timeout` or `caps_changed` event appeared in the run above, as expected without `--provoke`; the current-tip run below produced the provoked ones.
 - inferred: the A1 master picture is unreliable, since a first KVM shot can be stale (at A1 kernel-lease the first shot showed the console and the second the scene) and the master picture is a single shot. The A3 restart-after-TERM console picture showed in both shots, so it probably reflects the screen.
 - history (the per-row table above comes from the later 2026-12-08 post-fix RPi5 run, so no row of that table lacks a host time): observed 2026-12-08: an earlier RPi5 re-run the same morning (trace on, nothing stopped) ended at 08:06:03Z UTC with exit 1: A1, A2, A3, A5, A6 PASS and A4 FAIL; its per-row times and counts were not recorded. inferred: that A4 FAIL is the same harness regression as on the T6 and reTerminal, as it shows the same verdict pattern.
@@ -89,17 +92,17 @@ observed 2026-12-08: repository commit `d89dc3ce` (tip of `main`), harness cross
 | A5 | PASS | 2026-12-08T14:53:51Z | observed | observed 2026-12-08: run 14:53:51Z-14:54:37Z UTC (46 s); commit 2312, latched 2312, released 4620, dropped 0; 61 commits latched before and 2251 after the switch (1920x1080@60 to @50, restored); picture PASS (25 s, `--modeset-compare drawing`) |
 | A6 | PASS | 2026-12-08T14:54:37Z | observed | observed 2026-12-08: run 14:54:37Z-14:56:08Z UTC (91 s); commit 5403, latched 5402, released 10800, dropped 0, commit_err 1; master loss reported after 0 ms as error:validate:Backend(Platform(13)), a new run latched 2701 commits; pictures: before PASS (25 s), after PASS (24 s) |
 | provoke-pending-loss | PASS | 2026-12-08T14:56:08Z | observed | observed 2026-12-08: run 14:56:08Z-14:56:54Z UTC (46 s); commit 61, latched 60, released 122, dropped 1 (reason device_lost), device_lost 1; `VERDICT provoke-pending-loss PASS dropped_device_lost=1` on the first attempt; picture taken by hand about 24 s after the revoke: a uniform grey screen, not judged (no EXPECT exists; the grey is inferred to be the pending-loss frame) |
-| provoke-latch-timeout | PASS | 2026-12-08T14:56:54Z | observed | observed 2026-12-08: run 14:56:54Z-14:58:24Z UTC (90 s); commit 5403, latched 5402, released 10800, dropped 0, commit_err 1, latch_timeout 2; `VERDICT provoke-latch-timeout PASS latch_timeout=2`; pictures taken by hand: before about 27 s PASS, after about 26 s PASS |
+| provoke-latch-timeout | PASS | 2026-12-08T14:56:54Z | observed | observed 2026-12-08: run 14:56:54Z-14:58:24Z UTC (90 s); commit 5403, latched 5402, released 10800, dropped 0, commit_err 1, latch_timeout 2; `VERDICT provoke-latch-timeout PASS latch_timeout=2`; pictures taken by hand: before about 27 s, after about 26 s, each PASS (the run report gives PASS; which EXPECT judged them is not recorded here) |
 
 - observed 2026-12-08: every picture of rows A1-A6 has a `camera-check.py` PASS verdict. This answers the earlier 'not measured' bullet above (every verdict there was by eye and is kept as history). The A1 master console picture of the earlier runs did not recur: here the master picture, taken at 36 s from the third shot, passed. inferred: the earlier console pictures were probably stale first shots.
-- observed 2026-12-08: the provoked `dropped(device_lost)` (1) and `latch_timeout` (2) events are now in a board trace; the pending-loss run wrote the `dropped` line on the first attempt. Event types seen at least once: `hdr`, `check`, `validate`, `commit`, `commit_ok`, `commit_err`, `latched`, `released`, `dropped` (device_lost), `latch_timeout`, `device_lost`. `dropped(replaced)` and `caps_changed` read 0 everywhere; the report says a board run cannot produce them (not run).
+- observed 2026-12-08: the provoked `dropped(device_lost)` (1) and `latch_timeout` (2) events are now in a board trace; the pending-loss run wrote the `dropped` line on the first attempt. Event types seen at least once: `hdr`, `check`, `validate`, `commit`, `commit_ok`, `commit_err`, `latched`, `released`, `dropped` (device_lost), `latch_timeout`, `device_lost`. `dropped(replaced)` and `caps_changed` read 0 everywhere; not produced. A DRM-originated `caps_changed` or `dropped(replaced)` cannot come from these board runs (read from source). A harness-injected route through a `DisplayBackend` wrapper is possible but not implemented at the time of writing (inferred).
 - observed 2026-12-08: the provoked runs call no picture hook in `board-scenarios.sh`, so those pictures are by hand and the pending-loss frame has no verdict.
 - inferred: a real pre-revoke A4 picture cannot work on this board with the 60-frame default, because the revoke follows the marker within about 1 s; it needs a harness hold before the revoke (not done, a new item).
 - observed 2026-12-08: A4 PASSes on this tip as it did in the post-fix run above.
 
 ## Board: reTerminal
 
-observed 2026-12-08: repository commit `77cb017d`, card0. Rows A1-A4 and A6 ran on DSI-1 (720x1280@60, planes 79 and 127). Row A5 ran in a separate invocation on HDMI-A-1 (1920x1080@60 to 1920x1080@50, then restored; planes 91 and 127). `--trace` was on everywhere. Holds were 5 s. No camera or KVM was used, so there are no pictures. No display stack was active before or after; nothing was stopped.
+observed 2026-12-08: repository commit `77cb017d`, card0. Rows A1-A4 and A6 ran on DSI-1 (720x1280@60, planes 79 and 127). Row A5 ran in a separate invocation, after A6, so its host time (05:48:04Z) is later than A6's although the rows are listed A1-A6, on HDMI-A-1 (1920x1080@60 to 1920x1080@50, then restored; planes 91 and 127). `--trace` was on everywhere. Holds were 5 s. No camera or KVM was used, so there are no pictures. No display stack was active before or after; nothing was stopped.
 
 | Row | Verdict | Host time | Tag | Detail |
 |---|---|---|---|---|
@@ -127,18 +130,18 @@ observed 2026-12-08: repository commit `d89dc3ce`, harness cross-built with `scr
 | A4 | PASS | 2026-12-08T14:58:10Z | observed | observed 2026-12-08: run 14:58:10Z-14:58:21Z UTC; commit 60, latched 60, released 120, dropped 0, device_lost 1; no picture |
 | A5 | PASS | 2026-12-08T14:59:20Z | observed | observed 2026-12-08: second invocation on HDMI-A-1, run 14:59:20Z-14:59:32Z UTC; commit 562, latched 562, released 1120, dropped 0; 61 commits latched before and 501 after the switch (1920x1080@60 to @50, restored); no picture |
 | A6 | PASS | 2026-12-08T14:58:21Z | observed | observed 2026-12-08: run 14:58:21Z-14:58:42Z UTC; commit 1198, latched 1197, released 2390, dropped 0, commit_err 1; master loss reported after 0 ms as error:validate:Backend(Platform(13)), a new run latched 599 commits; no picture |
-| provoke-pending-loss | PASS | 2026-12-08T14:58:42Z | observed | observed 2026-12-08: run 14:58:42Z-14:58:53Z UTC; commit 61, latched 60, released 122, dropped 1 (reason device_lost), latch_timeout 0; `VERDICT provoke-pending-loss PASS dropped_device_lost=1` on the first attempt; no picture |
+| provoke-pending-loss | PASS | 2026-12-08T14:58:42Z | observed | observed 2026-12-08: run 14:58:42Z-14:58:53Z UTC; commit 61, latched 60, released 122, dropped 1 (reason device_lost), latch_timeout 0 (the device_lost count is not recorded in this doc); `VERDICT provoke-pending-loss PASS dropped_device_lost=1` on the first attempt; no picture |
 | provoke-latch-timeout | PASS | 2026-12-08T14:58:53Z | observed | observed 2026-12-08: run 14:58:53Z-14:59:14Z UTC; commit 1198, latched 1197, released 2390, dropped 0, commit_err 1, latch_timeout 2; `VERDICT provoke-latch-timeout PASS latch_timeout=2`; no picture |
 
-- observed 2026-12-08: the provoked `dropped(device_lost)` (1) and `latch_timeout` (2) events are in the board traces, the pending-loss run on the first attempt. Event types seen at least once: `hdr`, `check`, `validate`, `commit`, `commit_ok`, `commit_err`, `latched`, `released`, `device_lost`, `dropped` (device_lost) and `latch_timeout`. `dropped(replaced)` and `caps_changed` were not seen; the report says no board scenario produces them (not run).
+- observed 2026-12-08: the provoked `dropped(device_lost)` (1) and `latch_timeout` (2) events are in the board traces, the pending-loss run on the first attempt. Event types seen at least once: `hdr`, `check`, `validate`, `commit`, `commit_ok`, `commit_err`, `latched`, `released`, `device_lost`, `dropped` (device_lost) and `latch_timeout`. `dropped(replaced)` and `caps_changed` were not seen; not seen. A DRM-originated `caps_changed` or `dropped(replaced)` cannot come from these board runs (read from source). A harness-injected route through a `DisplayBackend` wrapper is possible but not implemented at the time of writing (inferred).
 - observed 2026-12-08: A4 PASSes on this tip on DSI-1; the earlier A4 FAIL on this board stays in the table above as history.
 - observed 2026-12-08: A5 PASSed on HDMI-A-1, connected with 20 modes. The earlier A5 run above also used HDMI-A-1 (observed 2026-12-08); the report calls the earlier A5 on this board BLOCKED, which this page's own earlier row does not show, so this page does not claim a first PASS.
 
 ## Not run
 
 - observed 2026-12-08: the provoked `latch_timeout` and `dropped(device_lost)` rows were run on all three boards at commit `d89dc3ce` and passed (see each board's current-tip table). They are no longer not run.
-- not run: `dropped(replaced)` and `caps_changed` events; the reports say a board run cannot produce them. Not missing.
-- not run: pictures of the provoked runs on the NanoPC-T6 and reTerminal (the provoked runs call no hook, and the reTerminal has no camera); on the RPi5 the pending-loss picture exists but has no EXPECT and no verdict.
+- not run: `dropped(replaced)` and `caps_changed` events; not produced by these runs. Not missing. A DRM-originated `caps_changed` or `dropped(replaced)` cannot come from these board runs (read from source). A harness-injected route through a `DisplayBackend` wrapper is possible but not implemented at the time of writing (inferred).
+- not run: pictures of the provoked runs on the NanoPC-T6 and reTerminal (the provoked runs call no hook, and the reTerminal has no camera); on the RPi5 the latch-timeout pictures were taken by hand (see the row), and the pending-loss picture exists but has no EXPECT and no verdict.
 - not run: any KVM picture on the reTerminal, by design.
 - not run: a real A4 picture before the revoke on the RPi5 (the revoke follows the marker within about 1 s).
 - not run: the current-tip runs did not include the earlier A4 FAIL binary, so the cure of the A4 regression stays inferred.
@@ -149,3 +152,33 @@ observed 2026-12-08: repository commit `d89dc3ce`, harness cross-built with `scr
 - read from git: the fix `70eb9fd8` (committed 10:22:56Z) is an ancestor of `a500ebca` (committed 10:27:58Z), which is on main; the reTerminal re-run (10:34Z) and T6 re-run (10:40Z) were built from commits that contain it. The RPi5 run built the local commit `10799612`, which is not in this repository.
 - read from source: audit of `tools/drm-harness/src/scenarios.rs`, `modeset.rs`, `recovery.rs` and `session.rs`: the A5 and A6 verdicts, the A5 before/after commit counts, the A6 relatch count and the A6 trace counts are not affected by events queued before the mode switch or the loss, so the 2026-12-08 PASS rows stand. Two hardening changes have since merged: recovery drains before the loss, and `Session::reopen` discards queued events. Their effect on a board: observed 2026-12-08, the current-tip runs at `d89dc3ce` contain both (`0c6bcd6b` and `81db6667` are ancestors of it, read from git), and A5 and A6 PASS on all three boards with the counts in the current-tip tables; the earlier unhardened A5/A6 PASS rows are consistent with them. inferred: the hardening did not change the A5 and A6 outcomes; no unhardened binary was run on the same boot.
 - inferred: folding these results into `board-scenarios.md` and `platform-capabilities.md` and updating X-02 and X-03 in `open-issues.md` is left to the owner of those files.
+
+## NanoPC-T6, 2026-12-08: A4 pre-revoke hold (observed)
+
+These runs are portability evidence on a Linux DRM board. They never count toward M1, M2 or M3.
+
+observed 2026-12-08: build is `main` at `13efc1ac`, `drm-harness` cross-built with `scripts/cross-aarch64.sh`. It ran on connector HDMI-A-1, 1920x1080@60, planes 57 and 63, with hook `board-hook-marker.sh`. KVM pictures were taken by hand, three shots back to back, keeping the third, and judged with `camera-check.py --panel full` against `scenario-expect.py --scenario revoke --panel full`. No display-manager or compositor unit was active before or after; nothing was stopped.
+
+### Run 1: A4 only
+
+observed 2026-12-08: `--trace --rows A4 --seconds 25`, host UTC 19:25:49Z-19:26:19Z. `VERDICT revoke PASS`. Records: `before_revoke` frames=60, `pre_revoke_hold` ms=3000 frames=181. Trace: commit=241 latched=241 released=482 dropped=0 device_lost=1 lines=1451; latched 241 = 60 + 181. The before-revoke picture (shot at 19:25:53Z, inside the 3 s hold) got a camera-check PASS; the hold-start picture, about 22 s in, got PASS. Negative control: the console frames from before the run FAIL.
+
+### Run 2: A1-A6
+
+observed 2026-12-08: `--trace --seconds 25 --hold 25 --pause 25 --modeset-compare drawing`, host UTC 19:27:43Z-19:33:19Z. All rows PASS. Columns are commit/latched/released/dropped/device_lost. The A6 commit figure quoted in the table is the harness `trace:` record (3002); trace-check counts 3003, the extra one being the rejected commit after the loss.
+
+| Row | Host time (UTC) | commit/latched/released/dropped/device_lost | Detail |
+|---|---|---|---|
+| A1 | 19:27:44Z-19:28:35Z | master 1/1/0/0/0, kernel-lease 1/1/0/0/0 | no picture |
+| A2 | 19:28:35Z-19:29:00Z | 1500/1500/2998/0/0 | no picture |
+| A3 | 19:29:00Z-19:31:31Z | TERM, KILL and both restarts each 1/1/0/0/0 | no picture |
+| A4 | 19:31:31Z-19:32:01Z | 241/241/482/0/1 | before-revoke PASS, hold-start PASS |
+| A5 | 19:32:01Z-19:32:27Z | 1312/1312/2620/0/0 | 1920x1080@60 to @50, 61 latched before and 1251 after, mode restored; no picture |
+| A6 | 19:32:27Z-19:33:18Z | 3003/3002/6000/0/0 (harness record: commit 3002) | no picture |
+
+observed 2026-12-08: pictures were taken only for A4 in run 2.
+
+### Caveats
+
+- observed: the KVM returned frames minutes old after about 1.5 min idle, so a PASS counts only when the kept shot is live.
+- observed: the revoke EXPECT also passes on A3's two-planes frame, so camera-check confirms colours, not which scene is shown.
