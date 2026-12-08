@@ -61,12 +61,25 @@ returned as is.
 
 ## Table B: readiness tokens in `composition-core`
 
-`DrmBackend` does not override `DisplayBackend::waits_for_readiness`
-(`backend.rs`, default `false`), so for it every row that depends on a waiting
-backend does not apply; the engine refuses a pending buffer itself. Nothing in
-the merged code turns a `ReadyToken` into an acquire fence (see the scope
-note); a caller that needs the fence sets it with
-`DrmBackend::set_acquire_fence`.
+`DrmBackend` overrides `DisplayBackend::waits_for_readiness`
+(`crates/composition-drm/src/lib.rs:1413`; the default in `composition-core`
+is `false`). It returns `FenceTable::waits_for_readiness`
+(`crates/composition-drm/src/fence.rs:332`), which is true when some plane
+lists `IN_FENCE_FD`. On a topology with that property the backend waits and
+the waiting-backend rows (B3, B5) apply; on one without it the engine refuses
+a pending buffer itself and the non-waiting rows (B1, B2, B4) apply. A
+`ReadyToken` becomes an acquire fence through `DrmBackend::import_fence`
+(`fence.rs:338`), which takes a `sync_file` and returns the token, and through
+`set_readiness` (`lib.rs:1417`), which attaches a duplicate of the token's
+fence to the buffer so that the next check and commit set `IN_FENCE_FD` on the
+plane it lands on. `clear_readiness` (`lib.rs:1427`) and `readiness_failed`
+(`lib.rs:1431`) close what was kept (module doc "Readiness tokens",
+`fence.rs:44`). An unknown token, or a fenced buffer on a plane without
+`IN_FENCE_FD`, is `BackendError::Rejected`. `DrmBackend::set_acquire_fence`
+remains for a caller that fences a buffer without a token. Tag: host (read
+from the merged code; `crates/composition-drm/tests/fence_recorded.rs` asserts
+`waits_for_readiness` true or false per recorded topology). No vkms or
+hardware claim.
 
 | # | Failure | Error type or event | Frame | Previous frame | Source and tag |
 |---|---|---|---|---|---|
