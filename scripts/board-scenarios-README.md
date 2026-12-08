@@ -79,7 +79,7 @@ line fails the row) whose `commit`, `latched`, `dropped`, `released` and
 `device_lost` counts are compared with the harness's own records of the same
 run. The comparison per scenario (A1/A3 restart: commit and latched against
 the `commit` records, no drops; A2: latched == presented, dropped, released;
-A4: latched == frames before revoke, `device_lost` == `device_lost_events`;
+A4: latched == frames before revoke (plus the `pre_revoke_hold frames=` record's frames when the hold ran), `device_lost` == `device_lost_events`;
 A5: commit and latched; A6: commit >= records, latched == records with
 `latency_us`; A3 TERM compares commit and latched and fails without the
 `trace lines=` record; A3 KILL parses and needs the trace's commit count to be
