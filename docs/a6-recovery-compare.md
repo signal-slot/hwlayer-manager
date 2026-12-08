@@ -1,6 +1,6 @@
-# A6 display recovery across the farm's boards (X-03, written 2026-11-29)
+# A6 display recovery across the farm's boards (X-03, written 2026-11-29, refreshed 2026-12-08)
 
-Host-only comparison of every recorded A6 (display recovery) result of [`board-scenarios.md`](board-scenarios.md). No board was touched. Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed YYYY-MM-DD** (a board run, dated), **read from source** (a repository file or commit, named), **inferred**, **not run** (no result is recorded).
+Host-only comparison of every recorded A6 (display recovery) result of [`board-scenarios.md`](board-scenarios.md). No board was touched. Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed YYYY-MM-DD** (a board run, dated), **read from source** (a repository file or commit, named), **inferred**, **not run** (no result is recorded). Written 2026-11-29; refreshed 2026-12-08 with the STM32MP257 re-run on current main (A6 PASS, from [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). Still open: the A6 re-runs of the NanoPC-T6, the Raspberry Pi 5 and the reTerminal on current main (not run), and the Q-07 decision.
 
 The STM32MP257 analysis is in [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md). [`linux-board-scenarios.md`](linux-board-scenarios.md) (held by another plan, only read here) says "A6 is not covered"; that page predates the A6 row. The A6 results of the other boards are in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md).
 
