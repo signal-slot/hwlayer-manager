@@ -164,6 +164,7 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 - [`docs/host-metrics.md`](docs/host-metrics.md): plane-assignment cost of the core on a development host (no board involved).
 - [`docs/board-metrics.md`](docs/board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/platform-capabilities.md` pages).
 - [`docs/dlm-aarch64.md`](docs/dlm-aarch64.md): pinned sources and build script for drm-lease-manager on aarch64.
+- [`docs/vc4-hvs-session-summary-2026-12-08.md`](docs/vc4-hvs-session-summary-2026-12-08.md): vc4 HVS session summary (2026-12-08): HVS6 Q1, Q5, Q6, Q10 and HVS5 Q1, Q6, collected from the merged session docs; no new measurement.
 
 ### Board docs
 
