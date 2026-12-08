@@ -32,6 +32,20 @@ check serial 'Serial		: 10000000abcdef01' 'Serial		: <serial>'
 check serial-number 'Serial Number: 12345678' 'Serial Number: <serial>'
 check host-uname 'Linux myboard 6.1.0 #1 SMP aarch64' 'Linux <host> 6.1.0 #1 SMP aarch64'
 check host-prompt 'root@myboard:~# ls' 'root@<host>:~# ls'
+check prompt-pi 'pi@myboard:~$ ls' 'pi@<host>:~$ ls'
+check prompt-root-space 'root@myname # id' 'root@<host> # id'
+check userhost-space 'login alice@myboard now' 'login alice@<host> now'
+check userhost-eol 'ssh alice@myboard' 'ssh alice@<host>'
+check unit-getty 'Started getty@tty1.service' 'Started getty@tty1.service'
+check unit-getty-bare 'systemctl status getty@tty1' 'systemctl status getty@tty1'
+check unit-other 'a foo@bar1.socket b x@y.timer' 'a foo@bar1.socket b x@y.timer'
+check unit-slice 'Created slice system-getty.slice user@1000.service' \
+    'Created slice system-getty.slice user@1000.service'
+check unit-serial-getty 'Started serial-getty@ttyAMA0.service.' \
+    'Started serial-getty@<tty>.service.'
+check unit-serial-getty-bare 'serial-getty@ttyS1 up' 'serial-getty@<tty> up'
+check unit-then-host 'getty@tty1.service by root@myboard:~#' \
+    'getty@tty1.service by root@<host>:~#'
 check plain-text 'ok: 3 frames presented at 60 Hz, mode 1920x1080' \
     'ok: 3 frames presented at 60 Hz, mode 1920x1080'
 
