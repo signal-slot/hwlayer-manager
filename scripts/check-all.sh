@@ -223,6 +223,14 @@ else
     step "lint check-wp5-demo-pins" sh "$f"
 fi
 
+# Plan 470's WP5 acceptance criteria c1-c6 (exit 1 if any criterion fails).
+f=scripts/check-wp5-acceptance.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-wp5-acceptance: $f does not exist"
+else
+    step "lint check-wp5-acceptance" sh "$f"
+fi
+
 # composition-core must declare no dependencies.
 f=scripts/check-core-no-deps.sh
 if [ ! -f "$f" ]; then
