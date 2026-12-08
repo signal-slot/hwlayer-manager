@@ -103,7 +103,7 @@ The compositor trial (`docs/wp5-compositor-trial-plan.md`) runs Weston as it is,
 
 ## 5. Report template
 
-One report per board per date. File name proposal: `docs/liftoff-bench-<soc>-<YYYY-MM-DD>.md`. It carries no board address, host name, user, serial path or credential. Every timing cell is `value unit (observed YYYY-MM-DD)` or `not measured`.
+One report per board per date. File name proposal: `docs/liftoff-bench-<soc>-<YYYY-MM-DD>.md`. It carries no board address, host name, user, serial path or credential. Every timing cell is `value unit (tag observed, date YYYY-MM-DD)` or `not measured`.
 
 ```
 # <board>: planner timing report, <YYYY-MM-DD>
@@ -117,12 +117,12 @@ specification or a claim about another board or the host.
 | frame files commit | | |
 | libliftoff pin | c4226a7 / v0.5.0 | |
 | libdrm version | | |
-| kernel (uname -r) | | observed DATE |
-| DRM driver / card index / display unit | | observed DATE |
+| kernel (uname -r) | | tag observed, with DATE |
+| DRM driver / card index / display unit | | tag observed, with DATE |
 | topology origin | | |
 | build | cross or native, compiler, release profile | |
 
-## Conditions (observed DATE)
+## Conditions (tag observed, with DATE)
 - state as found (compositor or console), left as found: yes/no, how confirmed
 - cpufreq governor and frequency, before / after, per run; or not available
 - nproc, load average before / after
@@ -135,7 +135,7 @@ specification or a claim about another board or the host.
 ## Frames: assignment and verdict (one table per variant)
 | frame | `liftoff_placed` / `liftoff_composed` | `advise_placed` / `advise_composed` | `engine_planes` / `engine_refusals` | `liftoff=`, `advise=`, `engine=` verdicts | `class` |
 
-## Frames: timing (observed DATE; one table per variant)
+## Frames: timing (tag observed, with DATE; one table per variant)
 | frame | planner | ioctls | median | p99 | min | max | outliers | stable assignment |
 Source of each cell (§1.2): ioctls = `advise_checks` (advise only; the
 others "not in the harness yet"); median and p99 = `*_median_ns` and
@@ -162,7 +162,7 @@ Cells with no measurement read `not measured`; they are not left empty, not zero
 
 ## 6. Wording limits for any report built on this method
 
-Allowed: "on frame F, planner P took M (observed DATE) with N ioctls, in variant V". Not allowed: "faster", "better", "lighter", any ratio across boards or against the host, any statement on other kernels or scenes, any upstream-acceptance claim (not measured, as in `docs/wp5-04-crosscheck-plan.md` §7).
+Allowed: "on frame F, planner P took M (tag observed, with DATE) with N ioctls, in variant V". Not allowed: "faster", "better", "lighter", any ratio across boards or against the host, any statement on other kernels or scenes, any upstream-acceptance claim (not measured, as in `docs/wp5-04-crosscheck-plan.md` §7).
 
 ## 7. Open points of the proposal
 

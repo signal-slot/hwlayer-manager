@@ -31,7 +31,7 @@ Every run of every board uses the same recipe. None of its parts exist as one ru
 | Layout of Zephyr test apps | Lint before use | `scripts/check-zephyr-apps.sh` |
 | Result file | First line `SCENARIO <name> PASS\|FAIL\|BLOCKED\|NOT-RUN`, then the evidence lines (convention from `docs/board-scenarios.md`; no script writes it yet) | none (missing) |
 | Dated record | One issue per run through `.github/ISSUE_TEMPLATE/board-result.md`: board and carrier, image and kernel, date `YYYY-MM-DD`, repository commit, test program, exact command with addresses removed, verbatim verdict lines, tag, what was restored | the template |
-| Tag | Each recorded statement is exactly one of *observed* (with its date), *read from source* (with a pinned URL or file and commit), *inferred*. Anything not measured says "not measured" | `docs/platform-capabilities.md` convention, `CONTRIBUTING.md` |
+| Tag | Each recorded statement is exactly one of the tag observed (with its date), *read from source* (with a pinned URL or file and commit), *inferred*. Anything not measured says "not measured" | `docs/platform-capabilities.md` convention, `CONTRIBUTING.md` |
 
 A run is **reproducible** when someone else can take the recorded commit, the recorded inputs and the command line of the issue, and obtain the same verdict lines or a different dated result with the same recipe. Repeat runs are separate dated issues; an earlier one is never edited into a later one.
 
@@ -39,7 +39,7 @@ Statistics proposal: each benchmark is run `N` times (N set at the first run, th
 
 ## 3. Metrics that count as benchmark evidence
 
-SoW §10 lists the performance metrics. They are the same on every board, with the definitions of `docs/m2-comparison-plan.md` §3 (M-1 frame interval, M-2a submit-to-latch, M-2b latch-to-light, M-3 missed frames, M-4 CPU load, M-5 plane assignment, M-6 event-order violations, M-7 memory). Tag on each: **observed** only when the board printed it on the stated date, otherwise *not measured*.
+SoW §10 lists the performance metrics. They are the same on every board, with the definitions of `docs/m2-comparison-plan.md` §3 (M-1 frame interval, M-2a submit-to-latch, M-2b latch-to-light, M-3 missed frames, M-4 CPU load, M-5 plane assignment, M-6 event-order violations, M-7 memory). Tag on each: the tag observed only when the board printed it on the stated date, otherwise *not measured*.
 
 | Metric (SoW §10) | Counts as evidence when | Today |
 | --- | --- | --- |
