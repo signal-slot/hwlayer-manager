@@ -120,7 +120,22 @@ SCU-API attach logic and stop-on-remove for SCU API (all not the i.MX95 path).
 The kick, mailbox request and rx callback code, and the i.MX95 M7 table and
 SMC start, are identical.
 
-Not read: `remoteproc_core.c`, `drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`,
+Read since (recorded in [`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md),
+not re-read for this note): `drivers/remoteproc/remoteproc_core.c` and
+`remoteproc_debugfs.c` at the same pinned Toradex commit
+`64f85d65c112c45ceb6c7e0566885afc62b1a551`
+(`https://git.toradex.com/linux-toradex.git`), blobs
+`1e4bae2786dbe264b7fffda0a98edd2df679d3ae` and
+`b86c1d09c70c0f46a809419c989297c4d2d31e9b`, **read from source**, 2026-12-08;
+see the trace-path paragraph around lines 218-245 of that note (`trace0`
+creation, per-read `rproc_da_to_va()`, debugfs mode). The firmware search
+path (`firmware_class.path`) lives in
+`drivers/base/firmware_loader/main.c`, not in `remoteproc_core.c`: that note's
+Sources row L2 and the table around lines 156-157 record it, **read from
+source** at mainline `v6.6` (`ffc253263a1375a65fa6c9f62a893e9767fbebfa`), not
+at the Toradex commit.
+
+Not read: `drivers/rpmsg/*`, `drivers/tty/rpmsg_tty.c`,
 the defconfig, and the Zephyr commit's presence on the upstream remote. Every
 Linux-side statement below that Section 4 does not mark **read from source**
 is therefore still **inferred**. The Zephyr commit in the table is known only
