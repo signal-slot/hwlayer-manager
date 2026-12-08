@@ -76,6 +76,13 @@ provoke-<name>` block. A later provoked run of one name replaces the earlier
 one. Logs without these lines give exactly the output as before. Test:
 `sh scripts/scenario-report-provoke.test.sh`.
 
+A4 pre-revoke hold: a line `pre_revoke_hold ms=<N> frames=<n>` (the record
+`drm-harness revoke --pre-revoke-ms` prints after `before_revoke`) inside a
+row's `SCENARIO` block (or just before it) adds `pre_revoke_hold ms=<N>
+frames=<n>` to that row's detail, after the reasons and before the `trace:`
+lines. Without the record the output is unchanged. Test:
+`sh scripts/scenario-report-prehold.test.sh`.
+
 `NAME` is a plain label (letters, digits, `_`, `+`, `-`): no address or host
 name.
 

@@ -39,6 +39,8 @@ RE_PROVOKE = re.compile(
     r"\s+host_seconds=(?P<hsec>\d+))?\s*$")
 RE_PVERDICT = re.compile(
     r"^VERDICT\s+provoke-(?P<name>[\w-]+)\s+(?P<res>PASS|FAIL)\b\s*(?P<r>.*)$")
+# A4's `pre_revoke_hold ms=<N> frames=<n>` record (harness --pre-revoke-ms).
+RE_PREHOLD = re.compile(r"^pre_revoke_hold\s+ms=(?P<ms>\d+)\s+frames=(?P<fr>\d+)\s*$")
 RE_REASON = re.compile(r"^(?:BLOCKED|failed):\s*(?P<r>.+)$")
 
 FILE_EXT = {"log", "txt", "json", "png", "md", "sh", "py", "rs", "toml", "c",
@@ -84,6 +86,8 @@ def parse_log(path, rows, prov=None):
     traces = {}    # run -> `trace:` lines, verbatim
     tfails = {}    # run -> `trace failure:` lines, verbatim, no repeats
     hostkv = {}    # run -> host_start/end/seconds from result.txt
+    holds = {}     # run -> `pre_revoke_hold ms=.. frames=..` text
+    pend_hold = None  # a record seen outside any block: next block's
     found = []
     pfound = {}    # provoke name -> dict, later runs replace earlier ones
     with open(path, errors="replace") as fh:
@@ -110,12 +114,24 @@ def parse_log(path, rows, prov=None):
                 d["res"] = m.group("res")
                 d["reason"] = m.group("r").strip()
                 continue
+            m = RE_PREHOLD.match(line.strip())
+            if m:
+                text = "pre_revoke_hold ms=%s frames=%s" % (m.group("ms"),
+                                                            m.group("fr"))
+                if block:
+                    holds[block] = text
+                else:
+                    pend_hold = text
+                continue
             m = RE_SCENARIO.match(line)
             if m:
                 n = nblocks.get(m.group(1), 0)
                 nblocks[m.group(1)] = n + 1
                 block = (m.group(1), n)
                 scen.setdefault(block, [])
+                if pend_hold:
+                    holds[block] = pend_hold
+                    pend_hold = None
                 continue
             m = RE_HOSTKV.match(line)
             if m and block:
@@ -155,6 +171,7 @@ def parse_log(path, rows, prov=None):
         r["reasons"] = scen.get(run, [])
         r["traces"] = traces.get(run, [])
         r["tfails"] = tfails.get(run, [])
+        r["hold"] = holds.get(run)
         kv = hostkv.get(run, {})
         r["hs"] = r["hs"] or kv.get("start")
         r["he"] = r["he"] or kv.get("end")
@@ -208,6 +225,8 @@ def render(board, rows, pics, disclaimer, prov=None):
                 parts.append("host_start=%s host_end=%s host_seconds=%s"
                              % (r["hs"], r["he"], r["hsec"]))
             parts += r["reasons"]
+            if r.get("hold"):
+                parts.append(r["hold"])
             parts += r.get("traces", [])
             parts += r.get("tfails", [])
             detail = "; ".join(sanitize(p) for p in parts)
