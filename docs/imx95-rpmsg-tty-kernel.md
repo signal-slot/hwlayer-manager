@@ -128,8 +128,8 @@ Searched on 2026-11-29: `docs/imx95-zephyr/**`, `docs/imx95-probe-*.txt`,
   [`imx95-m7-rpmsg-log.md`](imx95-m7-rpmsg-log.md) record the same open
   question and the Linux-side driver names; they hold no board result.
 
-So there is no observed evidence either way. *observed* (absence of evidence
-in the files searched, 2026-11-29).
+So there is no observed evidence either way. *observed 2026-11-29* (absence of
+evidence in the files searched).
 
 ## 5. Fallback if the channel is absent
 
