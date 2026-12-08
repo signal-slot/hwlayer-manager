@@ -93,6 +93,21 @@ d = json.load(open(sys.argv[1]))
 c = {r["name"]: r["expect"] for r in d["regions"]}
 assert c == {"green bottom plane": [16, 192, 16], "yellow top plane": [240, 224, 0]}, c' "$root/recovery-after.json"; then ok "recovery after colours (green, yellow)"; else bad "recovery after colours"; fi
 
+# pending-loss: grey regions only (the pending frame of revoke --provoke pending-loss).
+py "$tool" --scenario pending-loss > "$root/pending-loss.json" || bad "pending-loss exit"
+if py "$root/chk.py" "$root/pending-loss.json" 0 colours && python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert "compare" not in d and d["rotation"] == 0, d
+assert all(r["expect"] == [96, 96, 96] for r in d["regions"]) and len(d["regions"]) == 5, d["regions"]
+' "$root/pending-loss.json"; then ok "pending-loss json (five grey regions, no compare)"; else bad "pending-loss json"; fi
+py "$tool" pending-loss > "$root/pl2.json" && cmp -s "$root/pending-loss.json" "$root/pl2.json" && ok "bare pending-loss name" || bad "bare pending-loss"
+py "$tool" --list | grep -qx pending-loss && ok "--list names pending-loss" || bad "--list pending-loss"
+py "$tool" --scenario pending-loss --panel full --tolerance 25 > "$root/pl3.json" \
+    && grep -q '"tolerance": 25' "$root/pl3.json" && ok "pending-loss honours --tolerance" || bad "pending-loss options"
+py "$tool" --scenario pending-lost > /dev/null 2>&1
+[ $? -eq 2 ] && ok "near-miss scenario name is exit 2" || bad "near-miss scenario name"
+
 # modeset: --modeset-compare changed (default) or drawing.
 py "$tool" --scenario modeset --modeset-compare changed > "$root/modeset-changed.json" || bad "modeset changed exit"
 py "$tool" --scenario modeset --modeset-compare drawing > "$root/modeset-drawing.json" || bad "modeset drawing exit"
@@ -163,7 +178,7 @@ done
 
 # Round trip: camera-check accepts every coloured scenario's file, passes a
 # matching picture and fails one with a wrong colour.
-for s in two-planes zorder-alpha move rotate revoke recovery recovery-before modeset-drawing $(for st in $steps; do echo "z-$st"; done); do
+for s in two-planes zorder-alpha move rotate revoke recovery recovery-before modeset-drawing pending-loss $(for st in $steps; do echo "z-$st"; done); do
     py "$root/mk.py" "$root/$s.json" "$root/$s-good.ppm" good
     py "$root/mk.py" "$root/$s.json" "$root/$s-wrong.ppm" wrong
     py "$cam" "$root/$s-good.ppm" "$root/$s.json" > "$root/g.log" 2>&1

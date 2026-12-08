@@ -8,6 +8,9 @@
                      [--corners x,y,...]
   scenario-expect.py --list
 
+pending-loss is the picture of `revoke --provoke pending-loss`: uniform grey
+(the extra pending frame), see the README for what is not fixed by the source.
+
 Scenarios of tools/drm-harness today: combos, two-planes, zorder-alpha, move,
 rotate, revoke, modeset, recovery, and the WP0 'Later' scenarios video-ui,
 priority-hold and producer-crash (read from tools/drm-harness/src/wp0_later.rs,
@@ -145,7 +148,8 @@ def bar_tolerance(w):
 
 COLOURED = ("two-planes", "zorder-alpha", "move", "rotate", "revoke")
 WP0 = ("video-ui", "priority-hold", "producer-crash")
-SCENARIOS = ("combos",) + COLOURED + ("stop", "modeset", "recovery") + WP0
+SCENARIOS = ("combos",) + COLOURED + ("stop", "modeset", "recovery",
+                                      "pending-loss") + WP0
 PRIORITY_FRAMES = 120   # wp0_later.rs PRIORITY_HOLD_FRAMES
 YUV_TOL = 80    # NV12 BT.601 limited conversion and the capture chain
 PHASES = ("before", "after")
@@ -208,6 +212,20 @@ def wp0(name, frames=PRIORITY_FRAMES):
             ("yellow rectangle", [0.35, 0.35, 0.65, 0.65], YELLOW)]
 
 
+def pending_loss(w, h):
+    """Picture of `revoke --provoke pending-loss`, once the flip has landed.
+
+    scenarios.rs revoke(): with the provoke it commits ONE more frame, both
+    planes filled GREY over their whole size (pending_pair, the top plane too,
+    so GREY on GREY), and revokes the lease before reading any event. The
+    frame is either latched (the picture is uniform GREY) or dropped
+    (device_lost, the screen keeps the last sweep frame, which no one fixes:
+    the kernel and the lessor decide). Only the GREY case is stated; probe
+    areas are kept clear of every edge.
+    """
+    return [(n, r, GREY) for n, r in probe_regions()]
+
+
 def probe_regions():
     """Measure-only regions for compares without a drawing: centre and corners."""
     return [("centre", [0.45, 0.45, 0.55, 0.55]),
@@ -226,6 +244,11 @@ def build(args):
     # and on the new mode; 'drawing' judges those colours instead of a change.
     if name == "modeset" and args["modeset_compare"] == "drawing":
         name = "two-planes"
+    if name == "pending-loss":
+        exp["tolerance"] = tol if tol is not None else DEFAULT_TOL
+        exp["regions"] = [{"name": "grey " + n, "rect": [round(v, 4) for v in r],
+                           "expect": list(c)} for n, r, c in pending_loss(w, h)]
+        return exp
     if name in WP0:
         exp["tolerance"] = tol if tol is not None else (
             YUV_TOL if name == "video-ui" else DEFAULT_TOL)
