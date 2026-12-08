@@ -106,8 +106,14 @@ A4 also has `before-revoke`, called when the harness prints its
 follows at once, so the hook should take its picture without a delay (a
 20 s delay lands after the revoke). A4's `hold-start` now comes with the
 harness's `hold` record, after the revoke, so it shows the screen the revoke
-left; `before-revoke` always comes first. A picture 20 s into a pre-revoke
-hold would need a harness hold before the revoke, which does not exist.
+left; `before-revoke` always comes first. To give a slow
+KVM time, with `--hook` set A4's revoke run gets `--pre-revoke-ms N`, a harness
+hold after `before_revoke` and before the revoke. `N` is the environment
+variable `A4_PRE_REVOKE_MS`, default 3000; a non-number is a usage error (exit
+2). Without `--hook` the option is not passed. 3000 ms is a default chosen from
+the KVM lag seen on the NanoPC-T6 and the RPi5, not a measured requirement. The
+hold adds `N` ms to A4's wall time (before the `--seconds` hold) and, with
+`--trace`, extra commit, latched and released events.
 
 ## Where it writes
 
