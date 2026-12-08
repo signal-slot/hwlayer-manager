@@ -26,8 +26,9 @@ HWL_KVM_URL=... sh scripts/kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR
 `HWL_BOARD_CAT` is run with `sh -c` (for example an ssh command that cats
 the file; keep the address in your environment, never in a file). For each
 new complete line the watcher waits `HWL_MARKER_DELAY` seconds (default 20,
-`-d`), calls `kvm-snapshot.sh` twice and keeps the second shot, since the
-first KVM frame can be stale. Files: `OUTDIR/ROW-PHASE[-LABEL].jpg`. Lines
+`-d`), calls `kvm-snapshot.sh` `PICTURE_SHOTS` times (default 3, the same variable
+as `picture-hook.sh`) back to back and keeps the last shot, since earlier
+KVM frames can be stale (the NanoPC-T6 and RPi5 NanoKVMs lag). Files: `OUTDIR/ROW-PHASE[-LABEL].jpg`. Lines
 are handled in order, so a long delay can make later pictures late.
 
 Stale lines: lines already in the file at the watcher's first successful
