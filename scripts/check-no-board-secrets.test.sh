@@ -57,8 +57,9 @@ run clean 0 a.txt "nothing to see; version 1.2.3"
 run ipv4 1 a.txt "board at $ip"
 # Source-citation tag @TDX is not a login; a real login next to it still is.
 run tdx-citation 0 a.md 'read from source (`imx_rproc.c:661-663@TDX`, `:707-710@TDX`, file:line@TDX)'
-run tdx-not-hiding 1 a.md "imx_rproc.c:661@TDX and $uh" "== user@host =="
-run tdx-other-suffix 1 a.md "foo.c:12@TDXX"
+run tdx-not-hiding 1 a.md "imx_rproc.c:661@TDX and ssh $uh" "== user@host =="
+run tdx-other-suffix 0 a.md "foo.c:12@TDXX"
+run tdx-other-suffix-ssh 1 a.md "ssh foo.c:12@TDXX"
 run ipv4-loopback 0 a.txt "bind 127.0.0.1 and 0.0.0.0"
 run ipv4-cargo-lock 0 Cargo.lock "version = \"1.2.3.4\""
 run ipv4-vendor 0 vendor/x/a.txt "v 1.2.3.4"
@@ -203,7 +204,7 @@ run dt-node-ok 0 a.md "node protocol@""12 and protocol@NN"
 run digest-pin-ok 0 a.md "image debian:trixie-slim@sha256:<digest>"
 run public-list-ok 0 a.md "post to devel@lists.freedesktop.org"
 run root-somehost-flagged 1 a.md "ssh root@""somehost"
-run root-somehost-doc-flagged 1 a.md "log in as root@""somehost"
+run root-somehost-doc-bare-prose 0 a.md "log in as root@""somehost"
 # Real-looking LAN IP and MAC in a doc still fail.
 run lan-ip-doc-flagged 1 a.md "device at 192.168.""1.20"
 run mac-doc-flagged 1 a.md "eth0 $mac"
@@ -215,8 +216,8 @@ run hostname-elsewhere-flagged 1 docs/a.md "verdin-imx95-12345""678"
 # FIXTURES: the farm-id test's placeholder tailnet login (spelled split) is
 # allowed in that file only, and only that login.
 run fixture-farmids-tsnet 0 scripts/check-no-farm-ids.test.sh 'frun x 0 a.txt "Login root@board.t""s.net and more"'
-run fixture-farmids-tsnet-elsewhere 1 a.txt 'Login root@board.t""s.net and more'
-run fixture-farmids-tsnet-other-login 1 scripts/check-no-farm-ids.test.sh 'frun x 0 a.txt "Login root@verdinhost and more"'
+run fixture-farmids-tsnet-elsewhere 1 a.txt "Login root@board.t""s.net and more"
+run fixture-farmids-tsnet-other-login 1 scripts/check-no-farm-ids.test.sh 'frun x 0 a.txt "ssh root@verdinhost and more"'
 # FIXTURES also carries documented display-mode format strings; the same
 # format string in any other file is still a user@host hit.
 run fixture-mode-gaps 0 docs/m2scene-metric-gaps.md '  `WxH@N.NNNHz`. read from source: m2scene.rs:375-383.'
@@ -269,7 +270,7 @@ run sysfs-remoteproc-generic 0 a.txt "cat /sys/class/remoteproc/remoteproc2/stat
 run tty-fixture-elsewhere-flagged 1 scripts/other.test.sh "echo $tty"
 run fixture-zephyr-allowed 0 scripts/check-zephyr-apps.test.sh "echo $tty"
 run fixture-mode-test-own-file 0 crates/composition-drm/examples/mode_test.rs 'args("--mode x@'"fast\")"
-run fixture-mode-test-other-file 1 a.txt 'args("--mode x@'"fast\")"
+run fixture-mode-test-other-file 0 a.txt 'args("--mode x@'"fast\")"
 
 # Hits are reported as file:line.
 run line 1 d/a.txt "x
@@ -522,12 +523,12 @@ if [ -n "$top" ] && git -C "$top" cat-file -e "$fx3^{commit}" 2>/dev/null &&
     (cd "$clone3" && sh "$script" "$fx3^" >"$root/out" 2>&1)
     if [ $? -eq 0 ]; then echo "ok   commit-fixture-5bfd504"; else
         echo "FAIL commit-fixture-5bfd504"; cat "$root/out"; fail=1; fi
-    # The same placeholder text in another commit message: still reported,
+    # A dotted ssh target in another commit message: still reported,
     # and the allowed commit never appears in the report.
     (
         cd "$clone3" && git commit -q --allow-empty -m "subject
 
-cite file:line@tag, read from source 2026-12-08." &&
+ssh line@tag.example.org, read from source 2026-12-08." &&
             sh "$script" "$fx3^" >"$root/out" 2>&1
     )
     if [ $? -eq 1 ] && grep -Eq '^user@host: commit:[0-9a-f]{12}:3: ' "$root/out" &&
@@ -570,5 +571,11 @@ for ab in 7 40; do
         echo "FAIL commit-sha-12-abbrev-$ab"; cat "$root/out"; fail=1
     fi
 done
+# Bare word@word in prose is not a login; a dotted host, an IPv4 address or an
+# ssh-line target still is.
+run prose-bare-at-word 0 a.md 'overlay reg = <0x88000000 0x500000>, cite file:line@tag, read at we@'"c8d00e2"' and pin@'"mux4"
+run prose-bare-at-word-long 0 a.md 'the node reg@'"address note and pad@"'func are only prose'
+run prose-user-host-tld 1 a.md 'contact ops@'"build.example.com"
+run ssh-bare-host 1 a.md 'ssh admin@'"somehost"
 
 exit $fail

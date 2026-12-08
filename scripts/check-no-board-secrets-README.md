@@ -44,7 +44,7 @@ abbreviation setting). Kinds:
 | `ipv4` | a dotted quad of four numbers |
 | `tty` | a serial device path under the tty device-node prefix, or a path under the serial by-id directory |
 | `mac` | six pairs of hex digits joined by `:` or by `-` (one separator throughout) |
-| `user@host` | a user name, an `@`, then a host name that starts with a letter |
+| `user@host` | on a line with `ssh`, `scp`, `sftp` or `rsync`: a user name, an `@`, then a host name that starts with a letter; on any other line only a dotted host with a TLD (`ops@build.example.com`) or an IPv4 address, so bare prose such as `we@c8d00e2` or `reg@addr` is not reported |
 | `ssh-key` | a PEM `BEGIN ... PRIVATE KEY` header line |
 | `secret` | one of five credential words (see the script header; any case), then `=`, then a literal value (see "What it allows") |
 
