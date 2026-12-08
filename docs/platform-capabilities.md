@@ -811,7 +811,7 @@ Not measured, pending later board sessions (the board note has no result for any
 | Framebuffer pitch change, committed with and without `ALLOW_MODESET` | not measured | pending |
 | `TEST_ONLY` of RG16, XB24, AB24, AR15 and XR15 without the modifier flag (only XR24 and AR24 were tried that way) | not measured | pending |
 | Whether AR24 / AB24 alpha changes the KVM picture | not measured | pending |
-| SoW §10 scenarios A1-A6 on this single-plane target | not measured | pending |
+| SoW §10 scenarios A1-A6 on this single-plane target | first run 2026-12-08, no row reached a commit; see "i.MX8M Plus, observed 2026-12-08" below | observed 2026-12-08 |
 
 The source rows below were written before the board run. They agree with the observed rows on one primary, no overlay, no scaling, immutable zpos 0 and no alpha property. The mainline format row (no alpha-channel format) does not describe this kernel, which lists AR24, AB24 and AR15 as the vendor plane file does.
 
@@ -829,6 +829,22 @@ Folded from the 2026-11-28 and 2026-11-30 dump directories of the former `` (rec
 | Other cards, first session | `card0` = GPU (`galcore`, DRM name `vivante`): `probe` and `props` fail with `Not supported (os error 95)`; `card1` = `imx-drm`. CRTC 34 (LCDIF2, LVDS-1) cannot be swept: `kms_sweep` needs a connected connector with modes and LVDS-1 is forced off. The current FB_ID, MODE_ID, CRTC_ID values at capture are the fbdev console's state | observed 2026-11-28 |
 | Sweep detail | `scale_probe` default destination 960x540: even factor 1 refused (`EINVAL`), no limit measurable; with `--dst 1920x1080` only factor 1 accepted, every up and down scale refused (`ERANGE`); accepted combination maximum k = 1 (one candidate plane, the primary 35) | observed 2026-11-28 |
 | Host profile check | The row "Host driver profile" says the profile matches the recorded results; the 2026-11-30 pitch result is not in the profile (a pitch change needs `ALLOW_MODESET`) | inferred |
+
+### i.MX8M Plus, observed 2026-12-08 (A1-A6, Q1, vkms)
+
+First run of the SoW §10 scenarios A1-A6 on the Armadillo-X2, from [`docs/imx8mp-x2-board-scenarios.md`](imx8mp-x2-board-scenarios.md) (dumps in `observed/imx8mp-x2-scenarios-2026-12-08/`). SoW §5.3 work, outside M1-M3; **no milestone is claimed**. The board had no HDMI sink that day (HDMI-A-1 disconnected, empty EDID, no modes), so the harness stopped every row before its first commit and the KVM returned no frame. No A1-A6 row has a commit result or a picture verdict. The host predictions (composed fallback onto the one primary) are neither confirmed nor contradicted.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| A1 startup | not runnable on 2026-12-08: no connected output (`VERDICT two-planes FAIL no connected output`). The two-plane form is not expressible anyway: one primary, no overlay; the composed fallback is a host prediction only | observed 2026-12-08 (reason); inferred from host tests (fallback) |
+| A2 steady state | not runnable on 2026-12-08: no connected output, no `rotate_result`. The two-plane release formula is not expressible on one primary | observed 2026-12-08 (reason); inferred from host tests (fallback) |
+| A3 stop / restart | not runnable on 2026-12-08: no commit before either signal; both restarts failed with no connected output | observed 2026-12-08 (reason); inferred from host tests (fallback) |
+| A4 lease loss | not runnable on 2026-12-08: no connected output, no lease made. The harness `revoke` wants two buffers scanning, which composition on one primary does not give; whether a lease works on `imx-drm` is unmeasured | observed 2026-12-08 (reason); read from source (harness form) |
+| A5 modeset | not runnable on 2026-12-08: no connected output, no mode list read. The LVDS-1 half stays not runnable: enabling it needs a kernel command-line change, out of scope | observed 2026-12-08 (reason); inferred (LVDS) |
+| A6 display recovery | not runnable on 2026-12-08: no connected output, no loss induced. The "compositor takes the display back" variant is not expressible: no display manager on the board | observed 2026-12-08 (reason); observed 2026-11-28 (no display manager) |
+| KVM pictures | none: the screenshot tool returned no frame on all four calls, which fits a board that drives no HDMI signal; no `camera-check.py` verdict. A rerun needs an HDMI sink detected at boot or by hotplug, holds of 25 s or more, and two back-to-back screenshots per picture | observed 2026-12-08; inferred (cause) |
+| Route 3 open question Q1 | not answered. No checkout of the private showcase reference was available on any farm node (`MCUI_SHOWCASE_DIR` named no existing directory), so §3 and §4 of `docs/imx8mp-route3-precomposition.md` are not corrected; its Route 3 claims remain "not from the private reference" (`inferred`). A node with a full checkout can run Q1 later | observed 2026-12-08 (no checkout) |
+| vkms test | no farm node could run `scripts/vkms-vm-test.sh`: none had `qemu-system-x86_64`, a kernel with `CONFIG_DRM_VKMS=m` and its modules, and the musl target. So no vkms result exists for the `Imx8mpLcdifv3` profile; the host tests on recorded dumps are the only automated check | observed 2026-12-08 (nodes lacked the tools) |
 
 ### i.MX8M Plus, read from source
 
