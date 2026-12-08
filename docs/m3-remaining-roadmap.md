@@ -113,7 +113,7 @@ Row wording: the AM62P section of [platform-capabilities.md](platform-capabiliti
 
 - The "Not researched yet" paragraph is replaced by the section; every cell carries a tag and a source link that exists.
 - Cells from the board run cite the dated report; the rest say "not measured".
-- The staging draft is removed in the same change and [sow-traceability.md](sow-traceability.md) and [open-issues.md](open-issues.md) M3-04 are updated in the traceability item, not here.
+- The AM62P section is in [platform-capabilities.md](platform-capabilities.md#ti-am62p-dss-toradex-verdin-am62p) and the staging draft is removed. [sow-traceability.md](sow-traceability.md) and [open-issues.md](open-issues.md) M3-04 are updated in the traceability item, not here.
 - `sh scripts/check-doc-links.sh` passes.
 
 ## (d) M3-06: the optional third target, decided after M1
