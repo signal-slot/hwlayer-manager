@@ -41,10 +41,13 @@ on 2026-11-28. The BSP 7.8.0 kernel recipe pins `SRCREV_machine`
 [imx95-m7-memory-map.md](imx95-m7-memory-map.md) (pins K and T) read the DT and
 `drivers/remoteproc/imx_rproc.c` at both commits and found them identical
 (read from source, 2026-11-28). The Toradex `imx_rproc.c` has therefore been
-read, but it was not diffed against NXP's 6.6.52 copy; the driver statements
-below come from NXP's 6.6.52 tree
-([imx95-m7-rproc-load.md](imx95-m7-rproc-load.md) §a) or from the mainline patch
-named in each row, and that the Toradex driver equals NXP's is *inferred*. The imx-sm and Zephyr facts were read through a
+read and diffed against NXP's 6.6.52 copy (read from source, 2026-12-07,
+pin `64f85d65` in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) Section 0 and
+[imx95-m7-rproc-load.md](imx95-m7-rproc-load.md) §a): it differs only in the
+i.MX8QM/QXP TCM table, a NULL-table guard and SCU-API attach/remove logic; the
+i.MX95 M7 table and the SMC start are identical. The driver statements below
+therefore hold for the Toradex driver too (read from source). That the running
+image was built from that commit stays *inferred* from the version string. The imx-sm and Zephyr facts were read through a
 page-fetching helper; the imx-sm ones are EVK facts, not Verdin facts (the
 Verdin SM configuration is still unread:
 [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)).
@@ -98,8 +101,10 @@ SCMI code: it starts and stops the M7 with the SiP call `0xC2000005` to TF-A
 [imx95-sm-linux-interfaces.md](imx95-sm-linux-interfaces.md) §2 (read from
 source, NXP `lf-6.6.52-2.2.2`). The board's S2 snapshot shows no SCMI LMM or
 CPU driver and no "Using CPU/LMM Protocol OPS" line (observed 2026-11-27), which
-fits the SMC reading; whether the Toradex `imx_rproc.c` (read at the pins above, not diffed against
-NXP's) uses the SMC path is **not established** here.
+fits the SMC reading; the Toradex `imx_rproc.c` (pin `64f85d65`) also starts
+the M7 by SMC, with no SCMI LMM method (read from source, 2026-12-07,
+[imx95-m7-rproc-load.md](imx95-m7-rproc-load.md) §a and
+[imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) Section 0).
 
 | M7 view | System address | Size | Meaning | Tag |
 |---|---|---|---|---|
@@ -274,7 +279,7 @@ Toradex's own statements (developer.toradex.com and community, read
 |---|---|---|
 | Console | LPUART3 (`serial@42570000`) | probably LPUART3 (inferred); Toradex says the alt-core console is `ttyUSB2` of the USB debug port; pins **not found** |
 | M7 SM config | `mx95evk.cfg` LM1 | Toradex SM config **not found**; no Verdin entry in NXP imx-sm |
-| Boot of M7 | NXP EVK flow (U-Boot `bootaux`/imx-mkimage) | Toradex documents U-Boot `bootaux` (copy to 0x203c0000) and Linux remoteproc (ELF, on by default). Linux start/stop is an SMC to TF-A in NXP 6.6.52 (read from source for NXP's copy; the Toradex copy was read but not diffed, **not established**). The board's M7 is `remoteproc1`, `offline`, no M7 image in `/lib/firmware` (observed 2026-11-27) |
+| Boot of M7 | NXP EVK flow (U-Boot `bootaux`/imx-mkimage) | Toradex documents U-Boot `bootaux` (copy to 0x203c0000) and Linux remoteproc (ELF, on by default). Linux start/stop is an SMC to TF-A in NXP 6.6.52 and in the Toradex `64f85d65` copy (read from source, 2026-12-07, [rproc-load](imx95-m7-rproc-load.md) §a). The board's M7 is `remoteproc1`, `offline`, no M7 image in `/lib/firmware` (observed 2026-11-27) |
 | Resource table | optional in Zephyr v4.5.0 (`CONFIG_OPENAMP_RSC_TABLE`, off by default; sample overlay at 0x88220000) | `rsc-table@88220000` carveout, 4 KiB, in the Verdin dtsi and on the board (read from source; observed 2026-11-27) |
 | Memory | ITCM 0 / DTCM 0x20000000 (256 KiB each), optional DDR at 0x80000000 | same M7-side map expected; Linux loads via 0x203C0000/0x20400000; `m7_reserved` 16 MiB at 0x80000000 |
 | Board support | `boards/nxp/imx95_evk` | none upstream |
@@ -325,12 +330,13 @@ All *inferred* from sections 1-4; nothing was built or tried.
   pinned tag; Toradex builds `verdin-imx95` in its own imx-sm fork, and that
   file was not fetched ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)
   §1 and §6).
-- A diff of the Toradex `imx_rproc.c` (read at `64f85d65` and `8ad2b7ff`,
-  identical there) against NXP's 6.6.52 copy: not made, so the start path
-  (SMC or SCMI LMM) on the Toradex driver is **not established**. The Toradex
-  kernel DT and the 7.8.0 `SRCREV_machine` were read
+- The Toradex `imx_rproc.c` (pin `64f85d65`) was read and diffed against
+  NXP's 6.6.52 copy; the start path is SMC (read from source, 2026-12-07,
+  [imx95-m7-rproc-load.md](imx95-m7-rproc-load.md) §a). The Toradex kernel DT
+  and the 7.8.0 `SRCREV_machine` were read
   ([imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3,
-  [imx95-m7-memory-map.md](imx95-m7-memory-map.md)).
+  [imx95-m7-memory-map.md](imx95-m7-memory-map.md)). The Toradex `mu7` node
+  has no recorded read and stays not read.
 - Toradex U-Boot tree and any MCUXpresso SDK `verdin_imx95` board: GitHub 404
   for the repos tried; no evidence for or against an SDK board. The Toradex
   i.MX95 Zephyr blog
