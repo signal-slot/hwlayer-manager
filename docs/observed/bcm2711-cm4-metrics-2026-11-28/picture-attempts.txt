@@ -1,0 +1,36 @@
+# Picture attempts on HDMI-A-1 (non-CETRACE lines of the two long runs)
+## run A: 4500 frames at the found mode, screenshots at about 20 s and 45 s failed
+# date: 2026-11-28
+RUN date=2026-11-28 side=linux stage=B tool=m2scene-0.1.0 time=2026-11-28T22:16:19Z frames=4500 mode=device
+DEVICE /dev/dri/card0
+KERNEL 6.12.47+rpt-rpi-v8
+DRIVER vc4 profile Generic
+MODE 640x480@75.000Hz output 0 (crtc 102)
+SCENE layer=base buffer=1,3 format=AR24 src=0,0,640x480 dst=0,0,640x480 zorder=0 blend=premultiplied alpha=0xffff
+SCENE layer=top buffer=2,4 format=AR24 src=0,0,213x160 dst=250,180,213x160 zorder=1 blend=premultiplied alpha=0x8000
+RESULT frames=4500 committed=4501 latched=4501 dropped=0 timeouts=0
+VERDICT m2scene: DONE
+## run B: kmstest 1920x1080@60 first, a non-master fd held open, then 3600 frames
+### kmstest output
+Connector 0/@33: HDMI-A-1
+  Crtc 3/@102: 1920x1080@60.00 148.500 1920/88/44/148/+ 1080/4/5/36/+ 60 (60.00) P|D 
+  Plane 3/@91: 0,0-1920x1080
+    Fb 725 1920x1080-XR24
+press enter to exit
+### CRTC 102 between kmstest exit and m2scene start (debugfs)
+	enable=1
+	active=1
+	self_refresh_active=0
+	mode_changed=1
+### m2scene
+# date: 2026-11-28
+RUN date=2026-11-28 side=linux stage=B tool=m2scene-0.1.0 time=2026-11-28T22:21:25Z frames=3600 mode=device
+DEVICE /dev/dri/card0
+KERNEL 6.12.47+rpt-rpi-v8
+DRIVER vc4 profile Generic
+MODE 640x480@75.000Hz output 0 (crtc 102)
+SCENE layer=base buffer=1,3 format=AR24 src=0,0,640x480 dst=0,0,640x480 zorder=0 blend=premultiplied alpha=0xffff
+SCENE layer=top buffer=2,4 format=AR24 src=0,0,213x160 dst=250,180,213x160 zorder=1 blend=premultiplied alpha=0x8000
+RESULT frames=3600 committed=3601 latched=3601 dropped=0 timeouts=0
+VERDICT m2scene: DONE
+exit=0
