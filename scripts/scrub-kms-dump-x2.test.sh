@@ -86,6 +86,11 @@ scrubbed hostname-armadillo-login 'armadillo login:' 'armadillo login'
 scrubbed soc-uid 'soc_uid: 0123456789ABCDEF' '0123456789ABCDEF' # secrets-ok
 scrubbed soc-id-unique 'soc_id: 0123456789ABCDEF' '0123456789ABCDEF' # secrets-ok
 
+# fixture pair: scripts/testdata/scrub-x2/soc-uid.{input,expected}
+scrub "$here/testdata/scrub-x2/soc-uid.input" >"$work/fx"
+if cmp -s "$work/fx" "$here/testdata/scrub-x2/soc-uid.expected"; then ok "soc_uid fixture matches expected"; else bad "soc_uid fixture differs from expected"; fi
+if grep -qE '0123456789abcdef|00aa11bb22cc33dd' "$work/fx"; then bad "soc_uid fixture leaks"; fi
+
 # Non-identifiers of the same shape stay (false positives would hurt the dumps).
 printf '%s\n' 'soc_id: i.MX8MP' 'SoC family: i.MX8M Plus' 'Atmark Armadillo-X2' 'uid=0(root)' >"$work/keep"
 if scrub "$work/keep" | cmp -s - "$work/keep"; then ok "soc_id: i.MX8MP kept"; else bad "soc_id family name changed"; fi
