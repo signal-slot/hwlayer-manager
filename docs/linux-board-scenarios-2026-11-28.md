@@ -1,12 +1,12 @@
-# Linux board scenarios: A1-A6 re-runs on three DRM boards (2026-11-28 page, runs dated 2026-12-01 to 2026-12-04)
+# Linux board scenarios: A1-A6 re-runs on three DRM boards (2026-11-28 page, runs dated 2026-12-03 to 2026-12-08)
 
-Written 2026-12-04. It holds the dated results of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a NanoPC-T6 (RK3588), a Raspberry Pi 5 (BCM2712, `vc4`) and a reTerminal (CM4), run with `scripts/board-scenarios.sh` over `tools/drm-harness` with trace emission checked by trace-check. The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here. These re-runs replace the earlier 2026-11-28 runs of this page, which are not used.
+Written in the period 2026-12-03 to 2026-12-08; the latest runs it holds are dated 2026-12-08. It holds the dated results of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a NanoPC-T6 (RK3588), a Raspberry Pi 5 (BCM2712, `vc4`) and a reTerminal (CM4), run with `scripts/board-scenarios.sh` over `tools/drm-harness` with trace emission checked by trace-check. The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here. These re-runs replace the earlier 2026-11-28 runs of this page, which are not used.
 
 ## Portability evidence only
 
 These runs are portability evidence on Linux DRM boards. **They never count toward M1, M2 or M3**: M1 is the i.MX95 Linux run, M2 the i.MX95 Zephyr comparison, and M3 the AM62P run (issue #12). A PASS here does not satisfy any acceptance condition of those milestones and is not to be cited as such.
 
-Tags: **observed** (a board run, dated as in 2026-12-04), **read from source** (a repository file, named), **inferred** (a conclusion from the above).
+Tags: **observed** (a board run, dated 2026-12-03 to 2026-12-08, as given on each line or row), **read from source** (a repository file, named), **inferred** (a conclusion from the above).
 
 This page was written from the handoff notes of the per-row re-run items (NanoPC-T6 run 2026-12-07, reTerminal and RPi5 runs 2026-12-08), not from the raw logs. For those two boards the Host time column holds each row's start-end UTC time from the run's own host-time record, and the Detail column holds the per-row trace counts as parsed by trace-check (hdr/commit/latched/released/dropped, then any other event types). For the RPi5 the table is the 2026-12-08 post-fix run's per-row record (host start-end times and trace counts from the run report). The provoked `latch_timeout` and `dropped(device_lost)` rows were not run on any board (not run, not missing).
 
@@ -50,8 +50,8 @@ observed 2026-12-08: connector HDMI-A-1 on card1 (20 modes), kernel 6.18.50, har
 - not run: `latch_timeout`, `dropped(device_lost)`, `dropped(replaced)` and `caps_changed` read 0 because they are not produced without `--provoke` or cannot be produced on a board; they are not missing.
 - observed 2026-12-08: no `dropped`, `latch_timeout` or `caps_changed` event appeared, as expected without `--provoke`.
 - inferred: the A1 master picture is unreliable, since a first KVM shot can be stale (at A1 kernel-lease the first shot showed the console and the second the scene) and the master picture is a single shot. The A3 restart-after-TERM console picture showed in both shots, so it probably reflects the screen.
-- observed 2026-12-08: an earlier RPi5 re-run the same morning (trace on, nothing stopped) ended at 08:06:03Z UTC with exit 1: A1, A2, A3, A5, A6 PASS and A4 FAIL; its per-row times and counts were not recorded. inferred: that A4 FAIL is the same harness regression as on the T6 and reTerminal, as it shows the same verdict pattern.
-- observed 2026-12-03: the first RPi5 run passed A1-A6 with every picture PASS except the A1 master picture (tty console, inferred as a capture artefact); no per-row times or counts were recorded.
+- history (the per-row table above comes from the later 2026-12-08 post-fix RPi5 run, so no row of that table lacks a host time): observed 2026-12-08: an earlier RPi5 re-run the same morning (trace on, nothing stopped) ended at 08:06:03Z UTC with exit 1: A1, A2, A3, A5, A6 PASS and A4 FAIL; its per-row times and counts were not recorded. inferred: that A4 FAIL is the same harness regression as on the T6 and reTerminal, as it shows the same verdict pattern.
+- history (same: not the source of the table above): observed 2026-12-03: the first RPi5 run passed A1-A6 with every picture PASS except the A1 master picture (tty console, inferred as a capture artefact); no per-row times or counts were recorded.
 - read from source: the A4 FAIL on the T6 and reTerminal is a harness regression, not an engine behaviour. In `tools/drm-harness/src/session.rs` (`wait_presented`, `drain`), commit `eec36c9f` puts the events after the awaited one into the `pending` queue that `drain()` returns first; `revoke` in `tools/drm-harness/src/scenarios.rs` had no drain between the last `present()` and the revoke, so the previous pair's Released events failed the "not on screen" release check. The fix `70eb9fd8` drains first. The fix and the re-runs are the A4 re-run rows; the observed A4 FAIL rows stay as they are.
 
 ## Board: reTerminal
@@ -80,5 +80,5 @@ observed 2026-12-08: repository commit `77cb017d`, card0. Rows A1-A4 and A6 ran 
 
 - observed 2026-12-08: the A4 re-runs after the revoke-drain fix are in the tables (T6, reTerminal, RPi5), all PASS.
 - read from git: the fix `70eb9fd8` (committed 10:22:56Z) is an ancestor of `a500ebca` (committed 10:27:58Z), which is on main; the reTerminal re-run (10:34Z) and T6 re-run (10:40Z) were built from commits that contain it. The RPi5 run built the local commit `10799612`, which is not in this repository.
-- inferred: A5 and A6 were not re-run on the T6 and reTerminal and may share the queued-event problem; this was not audited.
+- read from source: audit of `tools/drm-harness/src/scenarios.rs`, `modeset.rs`, `recovery.rs` and `session.rs`: the A5 and A6 verdicts, the A5 before/after commit counts, the A6 relatch count and the A6 trace counts are not affected by events queued before the mode switch or the loss, so the 2026-12-08 PASS rows stand. Two hardening changes have since merged: recovery drains before the loss, and `Session::reopen` discards queued events. Their effect on a board is not measured.
 - inferred: folding these results into `board-scenarios.md` and `platform-capabilities.md` and updating X-02 and X-03 in `open-issues.md` is left to the owner of those files.
