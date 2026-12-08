@@ -30,6 +30,15 @@ RE_TRACE = re.compile(r"^trace:\s.*$")
 # stream prefixed `A1 startup `.
 RE_TFAIL = re.compile(r"^(?:A[1-6]\s+(?P<name>[\w-]+)\s+)?trace failure:\s.*$")
 RE_TFPFX = re.compile(r"^A[1-6]\s+[\w-]+\s+")
+# `PROVOKE name PASS|FAIL host_start=.. host_end=.. host_seconds=..` and
+# `VERDICT provoke-name PASS|FAIL reason`, printed by `board-scenarios.sh
+# --provoke` after the rows.
+RE_PROVOKE = re.compile(
+    r"^PROVOKE\s+(?P<name>[\w-]+)\s+(?P<res>PASS|FAIL)"
+    r"(?:\s+host_start=(?P<hs>" + ISO + r")\s+host_end=(?P<he>" + ISO + r")"
+    r"\s+host_seconds=(?P<hsec>\d+))?\s*$")
+RE_PVERDICT = re.compile(
+    r"^VERDICT\s+provoke-(?P<name>[\w-]+)\s+(?P<res>PASS|FAIL)\b\s*(?P<r>.*)$")
 RE_REASON = re.compile(r"^(?:BLOCKED|failed):\s*(?P<r>.+)$")
 
 FILE_EXT = {"log", "txt", "json", "png", "md", "sh", "py", "rs", "toml", "c",
@@ -61,7 +70,7 @@ def sanitize(text):
     return text.replace("|", "/").replace("\n", " ").strip()
 
 
-def parse_log(path, rows):
+def parse_log(path, rows, prov=None):
     """Fill rows[row] = dict(res, name, ts, reasons) from one log."""
     cur_ts = None
     # A run is (scenario name, n): the n-th SCENARIO block and the n-th
@@ -76,12 +85,30 @@ def parse_log(path, rows):
     tfails = {}    # run -> `trace failure:` lines, verbatim, no repeats
     hostkv = {}    # run -> host_start/end/seconds from result.txt
     found = []
+    pfound = {}    # provoke name -> dict, later runs replace earlier ones
     with open(path, errors="replace") as fh:
         for line in fh:
             line = line.rstrip("\n")
             m = RE_TIMELINE.match(line.strip())
             if m:
                 cur_ts = m.group("ts")
+                continue
+            m = RE_PROVOKE.match(line.strip())
+            if m:
+                block = None
+                pfound[m.group("name")] = {
+                    "res": m.group("res"), "hs": m.group("hs"),
+                    "he": m.group("he"), "hsec": m.group("hsec"),
+                    "reason": "", "traces": [], "reasons": []}
+                continue
+            m = RE_PVERDICT.match(line.strip())
+            if m:
+                block = None
+                d = pfound.setdefault(m.group("name"), {
+                    "res": m.group("res"), "hs": None, "he": None,
+                    "hsec": None, "traces": [], "reasons": []})
+                d["res"] = m.group("res")
+                d["reason"] = m.group("r").strip()
                 continue
             m = RE_SCENARIO.match(line)
             if m:
@@ -134,6 +161,16 @@ def parse_log(path, rows):
         r["hsec"] = r["hsec"] or kv.get("seconds")
         r["ts"] = r["ts"] or r["hs"]
         rows[row] = r
+    if prov is not None:
+        for nm, d in pfound.items():
+            run = ("provoke-" + nm, nblocks.get("provoke-" + nm, 1) - 1)
+            d["traces"] = traces.get(run, [])
+            d["reasons"] = scen.get(run, [])
+            kv = hostkv.get(run, {})
+            d["hs"] = d["hs"] or kv.get("start")
+            d["he"] = d["he"] or kv.get("end")
+            d["hsec"] = d["hsec"] or kv.get("seconds")
+            prov[nm] = d
 
 
 def parse_pictures(path):
@@ -148,7 +185,7 @@ def parse_pictures(path):
     return pics
 
 
-def render(board, rows, pics, disclaimer):
+def render(board, rows, pics, disclaimer, prov=None):
     out = []
     if disclaimer:
         out += ["These runs are portability evidence and never count toward "
@@ -180,6 +217,20 @@ def render(board, rows, pics, disclaimer):
             no_time.append(row)
             detail += "; host time missing from log"
         out.append("| %s | %s | %s | observed | %s |" % (row, verdict, ts, detail))
+    for nm in sorted(prov or {}):
+        d = prov[nm]
+        parts = ["provoke-" + nm]
+        if d["hs"] and d["he"] and d["hsec"]:
+            parts.append("host_start=%s host_end=%s host_seconds=%s"
+                         % (d["hs"], d["he"], d["hsec"]))
+        if d["reason"]:
+            parts.append(d["reason"])
+        for x in d["reasons"] + d["traces"]:
+            if x not in parts:
+                parts.append(x)
+        out.append("| provoke-%s | %s | %s | observed | %s |"
+                   % (nm, d["res"], d["hs"] or "",
+                      "; ".join(sanitize(p) for p in parts)))
     return "\n".join(out) + "\n", no_time
 
 
@@ -200,10 +251,11 @@ def main(argv):
             print("scenario-report: not a file: %s" % p, file=sys.stderr)
             return 2
     rows = {}
+    prov = {}
     for p in a.logs:
-        parse_log(p, rows)
+        parse_log(p, rows, prov)
     pics = parse_pictures(a.pictures) if a.pictures else {}
-    text, no_time = render(a.board, rows, pics, a.disclaimer)
+    text, no_time = render(a.board, rows, pics, a.disclaimer, prov)
     sys.stdout.write(text)
     if no_time:
         print("scenario-report: no host time for %s (left empty)"

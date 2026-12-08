@@ -66,6 +66,16 @@ line of that name. A log that repeats a scenario gives each row its own
 replaces that row, and the shown row carries only the later run's lines.
 Logs with each scenario once are unchanged.
 
+Provoked runs (`board-scenarios.sh --provoke`): the lines `PROVOKE <name>
+PASS|FAIL host_start=.. host_end=.. host_seconds=..` and `VERDICT
+provoke-<name> PASS|FAIL reason` (names `pending-loss`, `latch-timeout`) add
+one row each after A6, called `provoke-<name>`: verdict, host start as the
+host time, then host start/end/seconds, the VERDICT reason (the trace count
+on PASS, the failure text on FAIL) and any `trace:` lines of a `SCENARIO
+provoke-<name>` block. A later provoked run of one name replaces the earlier
+one. Logs without these lines give exactly the output as before. Test:
+`sh scripts/scenario-report-provoke.test.sh`.
+
 `NAME` is a plain label (letters, digits, `_`, `+`, `-`): no address or host
 name.
 
