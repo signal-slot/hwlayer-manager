@@ -169,14 +169,12 @@ farm hosts); they are not part of the scripts.
   board-scenarios.sh` over ssh: the pattern also matches the command line of
   the ssh shell that runs `pgrep`, so it never ends. Poll `run.log` for the A6
   summary line (`ROW A6 ...`) instead.
-- **Stale first KVM frame.** The first snapshot of a hold can be stale. Take
-  two shots and keep the second (`PICTURE_SHOTS` defaults to 2 in
-  [picture-hook.sh](picture-hook.sh); do the same by hand).
-- **KVM lag: take three shots, keep the third.** Observed 2026-12-08 on the
-  NanoPC-T6 and RPi5 KVMs: the first, and sometimes the second, snapshot after
-  a scene change showed a stale frame, so two shots can still be judged on an
-  old frame. Three shots, keeping the third, gave a current frame every time.
-  Until `picture-hook.sh`'s default changes, run with `PICTURE_SHOTS=3`. This
+- **Stale first KVM frame / KVM lag.** The first, and sometimes the second,
+  snapshot after a scene change can be stale. Observed 2026-12-08 on the
+  NanoPC-T6 and RPi5 KVMs: three shots back to back, keeping the last, gave a
+  current frame every time. `PICTURE_SHOTS` defaults to 3 (keep the last) in
+  [picture-hook.sh](picture-hook.sh), so nothing needs setting; phases with an
+  immediate picture, such as A4's `before-revoke`, also take three shots. This
   was observed only on those two KVMs; do not assume it for another one.
 - **reTerminal (CM4): A5 is a second invocation.** Observed 2026-12-08: A1-A4
   and A6 run on `DSI-1` and A5 on `HDMI-A-1`, so one invocation cannot cover
@@ -209,8 +207,11 @@ farm hosts); they are not part of the scripts.
   with `HWL_MARKER_FILE` set on the board: it appends one line per hook call.
   On the host, [kvm-marker-watch.sh](kvm-marker-watch.sh) polls that file
   (`HWL_BOARD_CAT`), waits `HWL_MARKER_DELAY` (default 20 s), takes two shots
-  and keeps the second. Delete the marker file before each run, because the
-  watcher reads every line. Its delay is also applied to `before-revoke`, so
+  and keeps the second. Clear the marker file and start the watcher before
+  the board run: the watcher skips marker lines already in the file when it
+  starts. Set `HWL_MARKER_ALL=1` only for a watcher started late (after the
+  run began), so it handles every line. The A6 hold-end picture is off by
+  default; set `HWL_MARKER_A6_END_SHOT=1` to get it. Its delay is also applied to `before-revoke`, so
   the A4 pre-revoke shot is late; and it takes no camera-check step. See
   [board-hook-marker-README.md](board-hook-marker-README.md).
 
@@ -252,8 +253,8 @@ the board.
    --hook`. It needs `PICTURE_CAPTURE` (a command called as `$PICTURE_CAPTURE
    OUTFILE`; the lease supplies it), `PICTURE_DIR`, and optionally
    `PICTURE_EXPECT_DIR`; `PICTURE_DELAY` defaults to 20 s, so run with
-   `--seconds 25` or more. Each picture takes `PICTURE_SHOTS` (default 2;
-   use 3, see the lessons above) captures back to back and keeps and judges
+   `--seconds 25` or more. Each picture takes `PICTURE_SHOTS` (default 3;
+   see the lessons above) captures back to back and keeps and judges
    the last, because a KVM can
    return a stale first frame. `hold-end` logs `picture missed` if the hold
    was shorter than the delay. Results go to `PICTURE_DIR/pictures.log`
