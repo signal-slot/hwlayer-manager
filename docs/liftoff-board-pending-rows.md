@@ -13,7 +13,7 @@ The files below are being changed by other plans (455, 470, 474, 475, 484), so t
 | `pending: board-comparison` | a value that combines both boards and the host rerun | item `board-comparison` |
 | `not measured` | every timing in this file, until a dated report gives it | the three report items |
 
-Evidence tags keep the repository's wording: `observed <date>` (a board run, with the date of the report that records it), `observed host` (development host, never a hardware result), `read from source`, `inferred`, `not measured`, `host only`. Once filled, a board timing carries `observed <date>` and the report name; a timing a run did not take stays `not measured`. A figure from one board is never used for the other, and a host figure is never compared with a board figure without saying so.
+Evidence tags (dated 2026-11-29) keep the repository's wording: `observed <date>` (a board run, with the date of the report that records it), `observed host` (development host, never a hardware result), `read from source`, `inferred`, `not measured`, `host only`. Once filled, a board timing carries `observed <date>` and the report name; a timing a run did not take stays `not measured`. A figure from one board is never used for the other, and a host figure is never compared with a board figure without saying so.
 
 ## Source items and report paths
 
@@ -141,7 +141,7 @@ Current row (§6.4 table):
 Draft, once the reports exist: replace with two rows. Until then the proposal stays unchanged.
 
 ```markdown
-| libliftoff `TEST_ONLY` allocation wall time per frame, Raspberry Pi 5 | pending: board-rpi5 (not measured until then) | observed `<date>` (board-rpi5) or **not measured** | [`liftoff-board-rpi5-*.md`](liftoff-board-rpi5-*.md) |
+| libliftoff `TEST_ONLY` allocation wall time per frame, Raspberry Pi 5 | pending: board-rpi5 (not measured until then) | observed `<date>` (board-rpi5) or **not measured** | [`liftoff-board-rpi5-*.md`](liftoff-board-rpi5-*.md) | (draft 2026-11-29)
 | libliftoff `TEST_ONLY` allocation wall time per frame, Verdin iMX95 | pending: board-imx95 (not measured until then) | observed `<date>` (board-imx95) or **not measured** | [`liftoff-board-imx95-*.md`](liftoff-board-imx95-*.md) |
 ```
 
@@ -177,7 +177,7 @@ Add to "Sources" only if a source note of another item is cited here (`liftoff-b
 
 ## docs/sow-traceability.md
 
-Format: table `| WP | Deliverable | Evidence files | Status |`; status values listed at the top: `observed <date>`, `host only`, `planned`, `not started`.
+Format (2026-11-29): table `| WP | Deliverable | Evidence files | Status |`; status values listed at the top: `observed <date>`, `host only`, `planned`, `not started`.
 
 Current row (WP5 Upstreaming proposal) ends: `… `docs/liftoff-crosscheck-report.md` (the dated sweep report of 2026-11-28 and its replayable findings under `tools/liftoff-crosscheck/findings/`), `docs/weston-imx-lease.md` (desk, nothing run on a board); `docs/wp5-evidence-plan.md` … | not started (proposal); host only (design notes, advisory planner, cross-check sweep) |`.
 
@@ -191,7 +191,7 @@ No change to the M1, M2, M3 or WP4 rows.
 
 These gates are changed by other plans; this item changes none. The rows below are what the cross-check would need, if the owner wants a gate.
 
-- `scripts/check-wp5-docs.sh`: it checks `docs/wp5-proposal.md` and `docs/wp5-demo.md` for a date in the first 10 lines and an evidence tag (`observed[^0-9]{0,4}<date>|read from source|inferred|not measured|host only`). Current line: `for f in docs/wp5-proposal.md docs/wp5-demo.md; do`. The proposal rows above keep it passing as long as each added board value carries `observed <date>` or `not measured`. No change drafted.
+- `scripts/check-wp5-docs.sh`: it checks `docs/wp5-proposal.md` and `docs/wp5-demo.md` for a date in the first 10 lines and an evidence tag (`observed[^0-9]{0,4}<date>|read from source|inferred|not measured|host only`). Current line: `for f in docs/wp5-proposal.md docs/wp5-demo.md; do`. The proposal rows above keep it passing as long as each added board value carries `observed <date>` (2026-11-29 draft) or `not measured`. No change drafted.
 - `scripts/check-wp5-dates.sh`: its default is `docs/wp5-*.md`, so it does not reach the `docs/liftoff-board-*.md` reports. Current line: `for f in "$root"/docs/wp5-*.md; do`. Draft (optional): add `"$root"/docs/liftoff-board-*.md` to the default list. Not needed if the report-lint script of this plan (item `report-lint`, `scripts/liftoff-report-lint.sh`, deliberately outside `check-*.sh`) is used.
 - `scripts/check-wp5-claims.sh`: its default list ends `"$docs/liftoff-crosscheck-report.md"`, and `--sources` adds `libliftoff-api-mapping … advise-host-metrics`. Draft: add `liftoff-board-expect-bcm2712-source` and `liftoff-board-expect-imx95-source` to the `--sources` list (`for n in …`), and the three `liftoff-board-*` reports to the default list, so advantage and acceptance claims in them are linted. Applies after those files exist; the script skips a missing source with a message, but fails on a missing default file.
 - `scripts/check-all.sh`: the table line `check-ffi-header:git check-liftoff-crosscheck:cargo,git \` already covers the harness. Draft: no change for the real mode, which needs no board in the host test (the fake backend). A new gate would be a line `check-liftoff-board:` only if the owner asks for one; none is drafted.

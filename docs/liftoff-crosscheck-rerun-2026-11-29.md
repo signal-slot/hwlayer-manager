@@ -68,7 +68,7 @@ Frames per outcome class from this run's sweep output. "Report" is the figure in
 | imx95-observed (step (f)) | structural | 70 | 207 | 156 | 17 | 450 | agrees |
 | imx95-observed (step (f)) | full | 80 | 193 | 177 | 0 | 450 | agrees |
 
-By family, the differences sit where the report puts them (**observed (host)**):
+By family, the differences sit where the report puts them (**observed (host) 2026-11-29**):
 
 - `rand` and `scale` only, for the five inputs of the first table: imx95-synthetic liftoff-only 60 / 12 (rand / scale), rk3588-probe 28 / 12, stm32mp257-probe 46 / 12, rk3588 hand-written 3 / 4, stm32mp257 hand-written 16 / 6. Core-only: imx95-synthetic 0 rand and 1 `file` (`full` only), rk3588-probe 1, stm32mp257-probe 1, rk3588 hand-written 8, stm32mp257 hand-written 11. All as in the report.
 - `fill`, `zperm`, `fmt`, `tie` and `alpha0` agree everywhere for those five inputs.
@@ -138,7 +138,7 @@ The 25 files under `findings/` replayed with the classes the report cites for th
 
 ## What this does and does not support
 
-- **Supports (observed (host)):** on the recorded and synthetic inputs of the harness, the planner on the tip `6e88233` and libliftoff `c4226a7` still agree and disagree on exactly the frames the report triages. The report's triage (S7-3, S7-10, S7-12, S7-2, S7-7 and lead L-1) therefore still describes today's `composition_core` on these inputs. No new class of difference appeared.
+- **Supports (observed (host) 2026-11-29):** on the recorded and synthetic inputs of the harness, the planner on the tip `6e88233` and libliftoff `c4226a7` still agree and disagree on exactly the frames the report triages. The report's triage (S7-3, S7-10, S7-12, S7-2, S7-7 and lead L-1) therefore still describes today's `composition_core` on these inputs. No new class of difference appeared.
 - **Does not support:** any statement about a board, a kernel or a driver; any statement about speed, memory or code size of either planner; any statement that the planner is better than libliftoff on real scenes. Whether a real `TEST_ONLY` commit would agree with the harness's model is **not measured**.
 - The triage verdicts in the report (including its **inferred** ones, such as the restacking cause of the core-only frames on the i.MX95 plane set) were not re-derived here.
 

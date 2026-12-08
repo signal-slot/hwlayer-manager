@@ -72,7 +72,7 @@ Fake kernel: `Model::check` (`src/model.rs`), rule numbers R1-R14 of `notes/mode
 | Rule | Model | Source | Verdict |
 | --- | --- | --- | --- |
 | R1 plane and output exist | unknown id refused, `EINVAL` | DRM core refuses unknown object ids | same (inferred, core) |
-| R2 possible CRTCs | output bit in `outputs` mask | primaries tied to one CRTC, overlays to both | same, provided the topology file carries the probe masks (observed) |
+| R2 possible CRTCs | output bit in `outputs` mask | primaries tied to one CRTC, overlays to both | same, provided the topology file carries the probe masks (observed 2026-11-28) |
 | R3 plane type | cursor planes refused (guard); no primary rule | no cursor plane exists; no primary rule in the driver | same for the cursor guard (no cursor planes); the model's "no primary rule" is same, and the profile's overlay-only refusal in the planner is **not** a kernel rule (see imx95-dpu-source-6.6.md, row 13) |
 | R4 buffer exists | unknown fb refused | DRM core | same |
 | R5 format and modifier | pair must be in the plane's list; 13 formats linear | one list of 13, linear only | same; but the model does not know the fetch-unit capability needs of R13-class (see R13) |
