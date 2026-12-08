@@ -10,7 +10,7 @@ clone (`git clone --depth 1`) of the pinned commit on that date.
 
 | Project | URL | Commit read | Files read |
 | --- | --- | --- | --- |
-| Weston | `https://gitlab.freedesktop.org/wayland/weston.git`, branch `main` | `c8d00e2a1dbc98f4a8fb6473a4b485ffce409f3a` | `CONTRIBUTING.md` (whole, searched for sign-off, LLM and licence text), `LLM-USAGE.md` (whole), `AGENTS.md` (whole), `DCO-1.1.txt` (title lines), `COPYING` (named only, see `docs/third-party-licences.md` §3.5); `README.md`, `RELEASING.md` and `doc/` searched for LLM/AI terms |
+| Weston | `https://gitlab.freedesktop.org/wayland/weston.git`, branch `main` | `c8d00e2a1dbc98f4a8fb6473a4b485ffce409f3a` | `CONTRIBUTING.md` (whole, searched for sign-off, LLM and licence text), `LLM-USAGE.md` (whole), `AGENTS.md` (whole), `DCO-1.1.txt` (title lines only in this 2026-11-28 read; the body of `DCO-1.1.txt` was read later, in full, at tag `16.0.2` commit `530ae6c`, not at this `main` commit: see the section "Weston tag 16.0.2 and main tip" (2026-11-29, body row read 2026-12-08)), `COPYING` (named only, see `docs/third-party-licences.md` §3.5); `README.md`, `RELEASING.md` and `doc/` searched for LLM/AI terms |
 | libliftoff | `https://gitlab.freedesktop.org/emersion/libliftoff.git`, branch `master` | `c4226a79b7a52f59bb51789b1eda112658609125` | `README.md` (searched for contributing, sign-off and licence lines), `LICENSE` (first lines), `doc/` searched for LLM/AI terms |
 | AGL docs | `https://docs.automotivelinux.org/` (home page and `/en/master/`) | no commit: web pages, fetched 2026-11-28 | home page text only |
 
