@@ -161,7 +161,7 @@ if [ "$lint" -eq 1 ]; then
                 echo "SKIP  lint $l: origin/main does not resolve"
                 continue
             fi
-            step "lint $l" "$f" origin/main
+            step "lint $l" sh "$f" origin/main
             ;;
         *)
             step "lint $l" "$f"
