@@ -230,7 +230,7 @@ End-to-end latency: not measured.
 | Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-11-29](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run) |
 | reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-11-28](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) | observed 2026-11-28 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI |
 | STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
-| Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
+| Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
 
 ### Setup per board
 
@@ -247,13 +247,13 @@ End-to-end latency: not measured.
 Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 `VmHWM` high-water mark. Raspberry Pi 5 is runs 1 to 3 of 300 frames
 ([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)); reTerminal is three runs of
-600 frames per output ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); Raspberry Pi 4 is three runs of 300 frames at 1080x1080@60.069, so it does not compare directly with the 1920x1080 and 640x480 columns ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)).
+600 frames per output ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); Raspberry Pi 4 is three runs of 300 frames at 1080x1080@60.069, so it does not compare directly with the 1920x1080 and 640x480 columns ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)).
 
 | Metric | Raspberry Pi 5 (observed 2026-11-29) | reTerminal HDMI (observed 2026-11-28) | reTerminal DSI (observed 2026-11-28) | Raspberry Pi 4 (observed 2026-11-29) | STM32MP257F-DK (observed 2026-11-30) |
 | --- | --- | --- | --- | --- | --- |
 | Scene | default | default | default | default | not run (exit 2) |
 | Commit to latched, M-2a median | 17.171 (0.004) | 13.511 (0.012) | 17.108 (0.047) | 16.801 (0.174) | not measured |
-| Latched to released, X-1 | 16.046 (0.001), tev-based | -0.445 (0.001), tev-based | -0.655 (0.011), tev-based | 16.256 (0.039), tev-based | not measured |
+| Latched to released, X-1 | 16.668 (0.001), release `t` minus latched `t`, recomputed 2026-11-30 | -0.445 (0.001), tev-based | -0.655 (0.011), tev-based | 16.256 (0.039), tev-based | not measured |
 | Late frames | 0 (0) | 0 (0) | 0 (0) | 0 (0) | not measured |
 | Dropped / timeouts | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | not measured: DRM master held by seatd (for Weston) |
 | CPU time, ms | 40 (10) | 270 (10) | 280 (50) | 110 (60) | not measured |
@@ -261,13 +261,15 @@ Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 | Bandwidth | not available | not available | not available | not available | not available |
 | Power | not available | not available | not available | not available | not available |
 
+Note on the Latched to released row: the Raspberry Pi 5 figure is the current one from `platform-capabilities.md` (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30): the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub`. The earlier 16.046 ms was a different, superseded definition. The other columns still carry the superseded flip-event (`tev`) definition and are not comparable with the Pi 5 cell until they are recomputed; this fix did not change them.
+
 The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
 17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from
 figures observed 2026-11-28.
 
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
-Measured, observed 2026-11-29 ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)):
+Measured, observed 2026-11-29 ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)):
 three runs of 300 frames, each `committed=301 latched=301 dropped=0
 timeouts=0`, no late frame. Commit to latched 16.801 ms against a 16.647 ms
 period (the vc4 pattern described below). The page has no picture (no KVM on
