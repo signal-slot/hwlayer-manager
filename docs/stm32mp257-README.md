@@ -26,6 +26,7 @@ Each row is an observed record with its date.
 | [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) | observed 2026-11-28 | Scenario rows A1-A5 on the board. |
 | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) | observed 2026-11-28 | Scenario rows A1-A6 with `--trace`, second run. |
 | [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md) | observed 2026-11-30 (host UTC) | Scenario rows A1-A6 with `--trace`, third run, re-check of the A6 FAIL. |
+| [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) | observed 2026-12-08 | Scenario rows A1-A6 with `--trace`, fourth run: A5 modeset PASS (connector `HDMI-A-1`), A6 recovery PASS in the script row, `trace-check` counts per row (X-03), A4 lease-loss check FAIL reported to plan 461; no picture verdicts. |
 | [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) | observed 2026-11-28 to 2026-12-08 | The KVM capture rehearsals; every one failed (newest 2026-12-08 08:43 UTC). |
 | [`observed/stm32mp257-crc-probe-2026-11-28.md`](observed/stm32mp257-crc-probe-2026-11-28.md) | observed 2026-11-28 | Read-only probe of the debugfs CRC files. |
 | [`observed/stm32mp257-metrics-2026-11-30.md`](observed/stm32mp257-metrics-2026-11-30.md) | observed 2026-11-30 | m2scene board figures: not measured, DRM master held by seatd. |
