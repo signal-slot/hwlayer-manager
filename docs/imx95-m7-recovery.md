@@ -7,7 +7,7 @@ nothing here is a hardware result.
 
 Tags: **read from source** (a pinned file and function, with a line number
 where this note could count one) and **inferred** (my deduction; no source
-states it). Nothing is **observed** except the two board facts quoted from
+states it). Nothing is **observed** except the two board facts (observed 2026-11-27) quoted from
 [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md) in section 2.
 
 ## 1. Sources and their limits
