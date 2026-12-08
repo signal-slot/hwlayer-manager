@@ -48,10 +48,13 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`weston-lease-version-matrix.md`](weston-lease-version-matrix.md): Weston version and lease support across the images; assembled from merged reads, nothing run.
 - [`weston-imx-lease.md`](weston-imx-lease.md): Weston on the Verdin iMX95 image and leases (WP5-01); source reads and board observations, each dated in the page.
 - [`weston-imx-nxp-read.md`](weston-imx-nxp-read.md): NXP weston-imx 12.0.5 against upstream 12.0.5; read from source.
+- [`weston-imx-12.0.4-source.md`](weston-imx-12.0.4-source.md): NXP weston-imx 12.0.4 (the board's version) lease, plane and master code; read from source, no board result.
 - [`weston-release-read.md`](weston-release-read.md): released Weston's DRM plane assignment; read from source.
 - [`weston-plane-debug-source.md`](weston-plane-debug-source.md): how Weston 12.0.5 reports its plane assignment; read from source.
+- [`weston-kms-modes-release-read.md`](weston-kms-modes-release-read.md): upstream Weston 12.0.5 `kms.c` and `modes.c` for plane and lease relevance (WP5-02 remainder); read from source.
 - [`agl-drm-lease-patches-source.md`](agl-drm-lease-patches-source.md): the meta-agl-drm-lease Weston patches read in full; read from source.
 - [`agl-weston-version-source.md`](agl-weston-version-source.md): which Weston AGL ships and how lease is configured; read from source.
+- [`agl-compositor-lease-source.md`](agl-compositor-lease-source.md): agl-compositor's DRM lease support at a pinned tag; read from source, nothing built or run.
 - [`wp5-agl-lease-test-plan.md`](wp5-agl-lease-test-plan.md): test plan for the route on an AGL image; plan only.
 - [`wp5-yocto-recipe-sketch.md`](wp5-yocto-recipe-sketch.md): design sketch for shipping the engine and lease client in a Yocto/AGL image; bitbake not run.
 
@@ -59,6 +62,8 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 
 - [`advisory-planner-design.md`](advisory-planner-design.md): design note for `advise` / `ce_advise` (WP5-03); stateless forms implemented, read from source, no timing claimed.
 - [`engine-advise-stateful-design.md`](engine-advise-stateful-design.md): design note for a stateful `Engine::advise`; design only.
+- [`advice-to-plan-design.md`](advice-to-plan-design.md): options for converting an `Advice` into a binding `Plan` (WP5-03 open item); proposal for the owner, nothing decided.
+- [`ce-engine-advise-sketch.md`](ce-engine-advise-sketch.md): C sketch of a stateful `ce_engine_advise`; design only, unimplemented and undecided.
 - [`wp5-api-stability.md`](wp5-api-stability.md): API and ABI stability statement; draft for the owner, promises no stability.
 - [`wp5-offer-packaging.md`](wp5-offer-packaging.md): packaging forms for upstream consumers; desk work.
 - [`wp5-maintenance-model.md`](wp5-maintenance-model.md): maintenance model options; decides nothing.
@@ -89,6 +94,7 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 
 - [`wp5-demo.md`](wp5-demo.md): clean checkout to the M1 demo on the Verdin iMX95 (WP5-08); read the page for its status and what was run.
 - [`wp5-demo-troubleshooting.md`](wp5-demo-troubleshooting.md): failure points of the demo path, each with its source tag.
+- [`wp5-demo-board-checklist.md`](wp5-demo-board-checklist.md): operator checklist for the demo on the Verdin iMX95 (leave the board as found); plan only, adds no observation.
 - [`wp5-repro-host.md`](wp5-repro-host.md): reproducibility of the Rust aarch64 cross-build; observed on the host only.
 - [`wp5-evidence-plan.md`](wp5-evidence-plan.md): plan for the demo and benchmark evidence; plan.
 
@@ -111,4 +117,4 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 
 ## Not yet merged
 
-Documents still in review on other items when this page was written, named without links: `wp5-demo-board-checklist.md` and `agl-compositor-lease-source.md`. A walk-through record of `wp5-demo.md` may also change that page.
+No WP5 document is known to be unmerged as of this page. A walk-through record of `wp5-demo.md` may still change that page.
