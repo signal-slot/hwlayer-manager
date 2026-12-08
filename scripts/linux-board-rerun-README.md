@@ -172,6 +172,18 @@ farm hosts); they are not part of the scripts.
 - **Stale first KVM frame.** The first snapshot of a hold can be stale. Take
   two shots and keep the second (`PICTURE_SHOTS` defaults to 2 in
   [picture-hook.sh](picture-hook.sh); do the same by hand).
+- **KVM lag: take three shots, keep the third.** Observed 2026-12-08 on the
+  NanoPC-T6 and RPi5 KVMs: the first, and sometimes the second, snapshot after
+  a scene change showed a stale frame, so two shots can still be judged on an
+  old frame. Three shots, keeping the third, gave a current frame every time.
+  Until `picture-hook.sh`'s default changes, run with `PICTURE_SHOTS=3`. This
+  was observed only on those two KVMs; do not assume it for another one.
+- **reTerminal (CM4): A5 is a second invocation.** Observed 2026-12-08: A1-A4
+  and A6 run on `DSI-1` and A5 on `HDMI-A-1`, so one invocation cannot cover
+  all rows. Run the main invocation with `--connector DSI-1` for the other
+  rows, then a second one with `--rows A5 --connector HDMI-A-1`. The
+  `--provoke` runs belong to the main invocation, because they ride on A4 and
+  A6.
 - **Time for pictures.** For pictures at least 20 s into a hold, run with
   `--seconds 45 --hold 45 --pause 45`: `--seconds` covers A1, A3, A4, A5 and
   A6, `--hold` A2 and `--pause` the A3 screen hold.
@@ -240,8 +252,9 @@ the board.
    --hook`. It needs `PICTURE_CAPTURE` (a command called as `$PICTURE_CAPTURE
    OUTFILE`; the lease supplies it), `PICTURE_DIR`, and optionally
    `PICTURE_EXPECT_DIR`; `PICTURE_DELAY` defaults to 20 s, so run with
-   `--seconds 25` or more. Each picture takes `PICTURE_SHOTS` (default 2)
-   captures back to back and keeps and judges the last, because a KVM can
+   `--seconds 25` or more. Each picture takes `PICTURE_SHOTS` (default 2;
+   use 3, see the lessons above) captures back to back and keeps and judges
+   the last, because a KVM can
    return a stale first frame. `hold-end` logs `picture missed` if the hold
    was shorter than the delay. Results go to `PICTURE_DIR/pictures.log`
    (`ROW PHASE UTC-TIME FILE VERDICT`) with a `*.check.txt` per picture. A
