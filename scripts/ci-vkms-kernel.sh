@@ -186,8 +186,11 @@ pins | grep '^deb ' | while read -r _ name path sum; do
     if [ -n "$deb_dir" ]; then
         [ -f "$deb_dir/$name" ] ||
             fail1 "offline mode: $name not found in CI_VKMS_DEB_DIR ($deb_dir)"
-        cp "$deb_dir/$name" "$debs/$name.part" && mv "$debs/$name.part" "$debs/$name" ||
+        if cp "$deb_dir/$name" "$debs/$name.part"; then
+            mv "$debs/$name.part" "$debs/$name" || fail1 "cannot copy $name"
+        else
             fail1 "cannot copy $name"
+        fi
         say "offline: using $deb_dir/$name"
         continue
     fi
