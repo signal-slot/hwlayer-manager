@@ -92,7 +92,8 @@ The picture and CRC tests use synthetic frames and captures. They show the judge
 
 ## Gaps and owners
 
-- A6 FAIL needs an owner: a `composition-drm` engine question (release on-screen buffers on `NotMaster` / `Refused`?) or a too-strict scenario check. The scenario files are held by plan 461 (inferred; source not read here).
+- A6 status: the script row FAILed on 2026-11-28 and 2026-11-29 (observed, hardware) and PASSed on 2026-12-08 on main `eee299cb` (observed, hardware; [rerun](stm32mp257-board-scenarios-2026-12-08.md), [A6 analysis](a6-recovery-compare.md)). The open engine question stays: buffers 7,8 (the last latched frame) stay `Scanning` after the loss, and whether `composition-drm` should release on-screen buffers on `NotMaster` / `Refused` is undecided (inferred; source not read here).
+- A4 lease loss FAIL, observed 2026-12-08 and open: `VERDICT revoke FAIL buffer 2 released after the revocation but was not on screen` (the `released` set is not a subset of `on_screen` plus `pending`). Deterministic over four runs; A4 PASSed on 2026-11-28 and 2026-11-29. The defect belongs to the harness/scenario owner and is not fixed here ([rerun](stm32mp257-board-scenarios-2026-12-08.md)).
 - No picture for any row until the KVM capture works; no CRC session on main.
 - A2 is a 30 s hold, not a long run.
 - A5 changed the refresh rate only.
