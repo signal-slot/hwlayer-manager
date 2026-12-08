@@ -37,6 +37,10 @@ jobs:
       - name: Guard the workflow file
         run: sh scripts/check-vkms-workflow.sh
 
+      # Pinned actionlint (v1.7.12, sha256-checked); see scripts/run-actionlint-README.md.
+      - name: Lint the workflow (pinned actionlint)
+        run: sh scripts/run-actionlint.sh "$RUNNER_TEMP/actionlint" .github/workflows/vkms.yml
+
       # The script builds vm-init, the composition-drm `vkms` and `vkms_fence`
       # test binaries and the `twoplane` example for this target. The crates
       # have no build script and rustc links musl self-contained, so the
