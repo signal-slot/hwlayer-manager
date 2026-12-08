@@ -32,10 +32,11 @@ self-test). All dates are the dates in the cited files.
 | STM32MP257F-DK, rehearsal 3 | 2026-11-28 09:55 UTC | fails | HTTP 404 from the MCP relay. One unauthenticated host probe: the KVM's front page answered 200, its MJPEG stream endpoint 401 | no (self-test only) | `docs/platform-capabilities.md` (STM32MP257 section) (2026-11-28) |
 | STM32MP257F-DK, rehearsal 4 | 2026-11-28 10:00 UTC | fails | same as rehearsal 3: HTTP 404, front page 200, stream 401 | no (self-test only) | `docs/platform-capabilities.md` (STM32MP257 section) (2026-11-28) |
 | STM32MP257F-DK, rehearsal 5 | 2026-11-29 05:58 UTC (host UTC 05:57 to 06:00) | fails | HTTP 404 from the MCP relay; no tool registered. One unauthenticated host probe: front page 200, MJPEG stream endpoint 401; the stream needs a credential the worker does not have and did not request | no (self-test only: 31 checks, PASS) | `docs/platform-capabilities.md` (STM32MP257 section) (2026-11-29) |
+| STM32MP257F-DK, session D gate (sixth failure, same status) | 2026-11-30 03:07 UTC host time | fails | HTTP 404 from the MCP relay at connect time; no screenshot tool registered; observed 2026-11-30. Relay address and ids left out | no: every picture case not run, no picture | `docs/stm32mp257-ltdc-session-d-2026-11-30.md` (gate section, observed 2026-11-30) |
 | STM32MP257F-DK, A1-A6 scenario run | 2026-11-28 | not observed for every row | KVM MCP server again failed to connect; hook only logged | no | `docs/stm32mp257-board-scenarios.md` and `docs/stm32mp257-board-scenarios-2026-11-28-trace.md` (2026-11-28) |
 
 Not in the table: boards with no KVM recorded at all (AM62P, i.MX95, Zephyr targets) are outside this comparison.
-`docs/platform-capabilities.md` (STM32MP257 section) records five rehearsals at this tip; the newest is the fifth (2026-11-29 05:58 UTC). Nothing newer is in the repository.
+`docs/platform-capabilities.md` (STM32MP257 section) records five rehearsals at this tip; the newest is the fifth (2026-11-29 05:58 UTC). Session D (2026-11-30 03:07 UTC) is a sixth STM32MP257 failure with the same HTTP 404 status (observed 2026-11-30; `docs/stm32mp257-ltdc-session-d-2026-11-30.md`).
 
 What `scripts/camera-check-README.md` says (read from source): its "Using a KVM capture instead of a camera" section
 is "a procedure, not a result"; it records that no KVM frame from the STM32MP257F-DK has been checked, and the capture
