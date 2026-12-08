@@ -1,0 +1,90 @@
+#!/bin/sh
+# kvm-marker-watch.sh - host side of the marker-file picture hook.
+# Polls the marker file written by board-hook-marker.sh. For each new line
+# it waits a delay, then calls kvm-snapshot.sh twice and keeps the second
+# shot (the first KVM frame can be stale): OUTDIR/ROW-PHASE-LABEL.jpg.
+# Stops at an A6 line whose phase ends in "end" (no picture for it), at
+# SIGTERM/SIGINT, or after HWL_MARKER_MAX seconds if set.
+# Usage: HWL_BOARD_CAT='<command that prints the marker file>' \
+#        sh scripts/kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR
+#   HWL_BOARD_CAT      required; run with sh -c, e.g. an ssh command
+#   HWL_MARKER_DELAY   seconds to wait per line (default 20)
+#   HWL_MARKER_POLL    seconds between polls (default 2)
+#   HWL_MARKER_MAX     give up after this many seconds (default: never)
+#   HWL_KVM_SNAPSHOT   snapshot command (default: kvm-snapshot.sh beside
+#                      this script); gets OUT.jpg as its only argument
+# Exit: 0 stopped (A6 end, signal or max), 2 usage. Pictures are named by
+# the marker fields; judge them later with camera-check.py.
+here=$(cd "$(dirname "$0")" && pwd)
+delay=${HWL_MARKER_DELAY:-20}
+poll=${HWL_MARKER_POLL:-2}
+usage() { echo "kvm-marker-watch: usage: kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR" >&2; exit 2; }
+while getopts d:p: o; do
+    case $o in
+    d) delay=$OPTARG ;;
+    p) poll=$OPTARG ;;
+    *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 1 ] || usage
+out=$1
+for v in "$delay" "$poll" "${HWL_MARKER_MAX:-0}"; do
+    case $v in '' | *[!0-9]*) echo "kvm-marker-watch: numbers must be non-negative integers" >&2; exit 2 ;; esac
+done
+[ -n "${HWL_BOARD_CAT:-}" ] || { echo "kvm-marker-watch: HWL_BOARD_CAT is not set" >&2; exit 2; }
+snap=${HWL_KVM_SNAPSHOT:-$here/kvm-snapshot.sh}
+mkdir -p "$out" || exit 2
+tmp=$(mktemp "${TMPDIR:-/tmp}/kvm-marker.XXXXXX") || exit 1
+stop=0
+trap 'rm -f "$tmp"' EXIT
+trap 'stop=1' TERM INT
+
+# nap SECS: sleep that a signal interrupts.
+nap() {
+    [ "$1" -gt 0 ] || return 0
+    sleep "$1" &
+    wait $!
+}
+
+shoot() { # NAME
+    sh -c "$snap \"\$1\"" _ "$out/$1.first.tmp" >/dev/null 2>&1 || echo "kvm-marker-watch: $1: first shot failed" >&2
+    rm -f "$out/$1.first.tmp"
+    if sh -c "$snap \"\$1\"" _ "$out/$1.jpg" >/dev/null 2>&1; then
+        echo "kvm-marker-watch: saved $out/$1.jpg"
+    else
+        echo "kvm-marker-watch: $1: second shot failed" >&2
+    fi
+}
+
+done_n=0
+started=$(date +%s)
+while [ "$stop" -eq 0 ]; do
+    if [ "${HWL_MARKER_MAX:-0}" -gt 0 ] && [ $(($(date +%s) - started)) -ge "$HWL_MARKER_MAX" ]; then
+        echo "kvm-marker-watch: HWL_MARKER_MAX reached" >&2
+        break
+    fi
+    if sh -c "$HWL_BOARD_CAT" > "$tmp" 2>/dev/null; then
+        # only complete lines count: drop a trailing partial one
+        total=$(grep -c '' "$tmp")
+        [ -z "$(tail -c 1 "$tmp")" ] || total=$((total - 1))
+        while [ "$stop" -eq 0 ] && [ "$done_n" -lt "$total" ]; do
+            done_n=$((done_n + 1))
+            line=$(sed -n "${done_n}p" "$tmp")
+            set -- $line
+            [ $# -eq 4 ] || { echo "kvm-marker-watch: skipping malformed line $done_n" >&2; continue; }
+            row=$2 phase=$3 label=$4
+            case $row:$phase in
+            A6:*end*) echo "kvm-marker-watch: A6 end seen, stopping"; stop=1; break ;;
+            esac
+            nap "$delay"
+            [ "$stop" -eq 0 ] || break
+            name=$row-$phase
+            [ "$label" = - ] || name=$name-$label
+            shoot "$name"
+        done
+    fi
+    [ "$stop" -eq 0 ] || break
+    nap "$poll"
+done
+exit 0
