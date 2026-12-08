@@ -1,0 +1,60 @@
+# pending_probe, NanoPC-T6 (RK3588 VOP2), kernel 6.18.55-current-rockchip64, observed 2026-11-30 host UTC.
+# Quoted verbatim from docs/rk3588-vop2-session-commit-2026-11-30.md: --flips 60 (FLIP lines 5 to 59
+# shortened in the doc to the six slow ones), --replace (sample 1) and --replace-blocking.
+# RUN flips
+DATE 2026-11-30T01:14:43Z
+KERNEL 6.18.55-current-rockchip64
+DEVICE /dev/dri/card0
+DRIVER rockchip version 1.0.0
+MODE 1920x1080@60Hz connector 84 crtc 81 (running mode, no modeset)
+START crtc_active=1 overlay=57 primary=33 primary_fb=90 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+SETUP commit=ok
+SETUP events=1
+FLIP n=1 fb=95 commit=ok seq=28595790 ts_us=478252589025 vblank_before=28595789 vblank_after=28595790 submit_to_event_us=16595 errno=0 return_us=36
+FLIP n=2 fb=96 commit=ok seq=28595791 ts_us=478252605690 vblank_before=28595790 vblank_after=28595791 submit_to_event_us=16620 errno=0 return_us=37
+FLIP n=3 fb=94 commit=ok seq=28595793 ts_us=478252639021 vblank_before=28595791 vblank_after=28595793 submit_to_event_us=33276 errno=0 return_us=16675
+FLIP n=4 fb=95 commit=ok seq=28595794 ts_us=478252655686 vblank_before=28595793 vblank_after=28595794 submit_to_event_us=16622 errno=0 return_us=35
+...
+FLIP n=15 fb=94 commit=ok seq=28595806 ts_us=478252855678 vblank_before=28595804 vblank_after=28595806 submit_to_event_us=33269 errno=0 return_us=16677
+FLIP n=26 fb=96 commit=ok seq=28595818 ts_us=478253055670 vblank_before=28595816 vblank_after=28595818 submit_to_event_us=33262 errno=0 return_us=16684
+FLIP n=37 fb=95 commit=ok seq=28595830 ts_us=478253255662 vblank_before=28595828 vblank_after=28595830 submit_to_event_us=33269 errno=0 return_us=16678
+FLIP n=48 fb=94 commit=ok seq=28595842 ts_us=478253455654 vblank_before=28595840 vblank_after=28595842 submit_to_event_us=33265 errno=0 return_us=16677
+FLIP n=60 fb=94 commit=ok seq=28595855 ts_us=478253672312 vblank_before=28595853 vblank_after=28595855 submit_to_event_us=33267 errno=0 return_us=16676
+SUMMARY flips: submitted=60 events=60 missed=0 mean_interval_us=18360 seq_gaps=6
+RESTORE ok
+VERDICT pending_probe: DONE
+# RUN replace
+DATE 2026-11-30T01:15:27Z
+KERNEL 6.18.55-current-rockchip64
+DEVICE /dev/dri/card0
+DRIVER rockchip version 1.0.0
+MODE 1920x1080@60Hz connector 84 crtc 81 (running mode, no modeset)
+START crtc_active=1 overlay=57 primary=33 primary_fb=90 fresh_primary=0
+OVERLAY size=960x540 dst=480,270 buffers=3
+SETUP commit=ok
+SETUP events=1
+A commit=ok fb=95 errno=0 return_us=45
+B_TEST_ONLY commit=ok fb=96 errno=0 return_us=23
+B commit=EBUSY fb=96 errno=16 return_us=19
+EVENT n=1 seq=28598442 ts_us=478296787220
+VBLANK before=28598441 after=28598448
+EVENTS arrived=1 expected=1 a_event=yes b_event=n/a
+COUNTS a_events=1 b_events=n/a c_events=n/a extra_events=0
+PLANE_FB plane=57 fb=95 shows=A
+VERDICT replace_pending: refused errno=EBUSY
+RESTORE ok
+VERDICT pending_probe: DONE
+# RUN replace-blocking
+DATE 2026-11-30T01:15:28Z
+A commit=ok fb=94 errno=0 return_us=47
+B commit=ok fb=95 errno=0 return_us=33196
+EVENT n=1 seq=28598477 ts_us=478297370530
+EVENT n=2 seq=28598478 ts_us=478297387196
+VBLANK before=28598476 after=28598484
+EVENTS arrived=2 expected=2 a_event=yes b_event=yes
+COUNTS a_events=1 b_events=1 c_events=n/a extra_events=0
+PLANE_FB plane=57 fb=95 shows=B
+VERDICT replace_pending_blocking: accepted
+RESTORE ok
+VERDICT pending_probe: DONE
