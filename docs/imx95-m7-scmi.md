@@ -145,8 +145,14 @@ quoted from the notes that read it on 2026-11-28
 [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §3-§4,
 [imx95-sm-display-lm.md](imx95-sm-display-lm.md)); they were not re-checked
 here. Everything from `mx95evk` is NXP's reference configuration, **not** the
-Verdin's: Toradex builds `configs/verdin-imx95.cfg` from its own fork, which
-nobody has read (see [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §1).
+Verdin's: Toradex builds `configs/verdin-imx95.cfg` from its own fork. That
+file was read on 2026-11-29 at Toradex `imx-sm-toradex` commit
+`9e5555333eb27c75dc670945443a13dfc2760f16` (read from source;
+[imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.1). Its diff against
+`mx95evk.cfg` in the same tree touches no display, `CPU_M7P`, `M7P` or `LMM_*`
+line (§9.2), so the `mx95evk` rights below hold for the Verdin file too, with
+the Verdin line numbers in §9.3-§9.4 of that doc. Whether that SM build is the
+one in the board's BSP 7.8.0 image is not shown (inferred, §9.1).
 
 The fork's SCMI-ID headers (`dev_sm_clock.h`, `dev_sm_power.h`, `dev_sm_perf.h`)
 are not unread: they were read on 2026-11-30 at Toradex `imx-sm-toradex` commit
@@ -158,7 +164,7 @@ from NXP's `mx95evk` and are not the Verdin's.
 
 | Statement | Value | Source | Tag |
 |---|---|---|---|
-| Agents in `mx95evk` | LM1 `M7` has `SCMI_AGENT0 "M7"`; LM2 has `SCMI_AGENT1 "AP-S"` (secure, TF-A) and `SCMI_AGENT2 "AP-NS"` (Linux) | imx-sm `configs/mx95evk.cfg` @ `af1e370` l. 358, 483, 552 (via imx95-verdin-sm-config.md §3) | read from source (NXP reference); inferred for Verdin |
+| Agents in `mx95evk` | LM1 `M7` has `SCMI_AGENT0 "M7"`; LM2 has `SCMI_AGENT1 "AP-S"` (secure, TF-A) and `SCMI_AGENT2 "AP-NS"` (Linux) | imx-sm `configs/mx95evk.cfg` @ `af1e370` l. 358, 483, 552 (via imx95-verdin-sm-config.md §3) | read from source (NXP reference); same agents in `verdin-imx95.cfg` @ `9e55553` l. 334, 432, 556 (imx95-verdin-sm-config.md §9.3), read from source |
 | Per-agent SCMI permission tables | agent 0 "M7" `config_scmi.h:57-63`, agent 1 "AP-S" `:150-156`, agent 2 "AP-NS" `:220-226` | imx-sm `configs/mx95evk/config_scmi.h` @ `af1e370` (via imx95-dpu-scmi-ids.md §2.3) | read from source |
 | M7 agent's channel | the M7 LM owns `MU5_A` (and `MU7_B`, `MU8_B`), consistent with this file's MU5 channel 0 | imx-sm `configs/mx95evk.cfg` @ `af1e370` l. 397-399 (via imx95-sm-display-lm.md) | read from source (NXP reference); the shmem window `0x44611000` is Zephyr's EVK value and is in no SM source read, so it stays inferred |
 | Display clock rights, M7 agent | none: no clock permission for any display clock | `config_scmi.h:57-63` region (via imx95-dpu-scmi-ids.md §2.3) | read from source (NXP reference) |
@@ -166,7 +172,7 @@ from NXP's `mx95evk` and are not the Verdin's.
 | `DISPAPB`/`DISPAXI`/`DISPOCRAM` rights | no `clkPerms` entry for any agent | `config_scmi.h` @ `af1e370`, re-read 2026-11-28 by imx95-dpu-scmi-ids.md §2.3 | read from source (NXP reference) |
 | Power-domain rights, DISPLAY (13) and CAMERA (3) | AP-NS `SM_SCMI_PERM_ALL` (`config_scmi.h:452-453`); M7 agent none | `config_scmi.h` @ `af1e370` (via imx95-dpu-scmi-ids.md §3) | read from source (NXP reference) |
 | Linux's own SCMI view | protocol v2.1 vendor `NXP:IMX`, SM firmware version `0x23e`; the Linux SCMI node lists protocols `0x11`, `0x12`, `0x13`, `0x14`, `0x15`, `0x19`, `0x81`, `0x84`, and no `0x82` (CPU) or `0x80` (LMM) node | `docs/imx95-zephyr/observed-2026-11-28.txt` section (d), and `docs/imx95-zephyr/observed-2026-11-27.txt` (`/proc/device-tree/firmware/scmi`) | observed 2026-11-27 |
-| Which agent holds `CPU_M7P` rights | **open.** Candidate A: nobody but LM1 itself, as in `mx95evk` (the only `CPU_M7P` lines are LM1's own, `mx95evk.cfg` 342-354; no line in the AP-S or AP-NS blocks; AP-NS has only `LMM_1 NOTIFY`, l. 587). Candidate B: AP-S or AP-NS, as NXP's `configs/other/mx95evkrpmsg.cfg` grants. The Toradex `verdin-imx95.cfg` would decide and was not read; no pinned source settles it | imx95-verdin-sm-config.md §3-§5 (candidate A at `af1e370`; candidate B named there, file not read) | open |
+| Which agent holds `CPU_M7P` rights | Nobody but LM1 itself (candidate A). In `verdin-imx95.cfg` @ `9e55553` the only `CPU_M7P` lines are LM1's own (l. 347, 354, 359); AP-S and AP-NS have none; AP-NS has only `LMM_1 NOTIFY` (l. 585). Candidate B (AP-S or AP-NS granted, as NXP's `configs/other/mx95evkrpmsg.cfg` does) is not what the Toradex file says. The SM's `CpuStart`/`CpuStop` need `EXCLUSIVE` and `LmmBoot`/`LmmShutdown` need `PRIV` (`rpc_scmi_cpu.c`, `rpc_scmi_lmm.c`). That the generated `cpuPerms` of the agents are `NONE`, and that the board runs this SM build, are not settled: the configtool mapping was not read and the 7.8.0 pin of the SM is not shown | imx95-verdin-sm-config.md §9.4-§9.5 (`mx95evk.cfg` @ `af1e370` l. 342-354, 587 gives the same shape) | read from source (cfg lines and checks); inferred (generated `cpuPerms`, same SM as the board). Nothing was run on a board, so no denial is observed |
 
 The observed absence of the vendor CPU/LMM protocols in Linux's SCMI node does
 not settle `CPU_M7P`: it only says Linux does not bind those protocols
@@ -215,7 +221,11 @@ speaks, it is noted; the Verdin configuration is unread.
    `-EACCES`; for clock enable the Zephyr helper then silently returns 0, see
    above).
 
-Items 1 to 6 remain hypotheses for the Verdin until `verdin-imx95.cfg` is read.
+`verdin-imx95.cfg` has been read (imx95-verdin-sm-config.md §9, 2026-11-29,
+read from source): the M7 LM holds no display, DPU, LDB or display-clock line,
+and AP-NS owns them (§9.4). So items 5 and 6 are met by the file in the
+negative: the display is Linux's under the shipped config. Items 1 to 4 and the
+shmem window stay hypotheses (inferred); no board run exercised them.
 
 ## Gaps and risks for the Verdin iMX95 (inferred)
 
@@ -232,8 +242,12 @@ Items 1 to 6 remain hypotheses for the Verdin until `verdin-imx95.cfg` is read.
 ## Not done
 
 - No board access. The Toradex SM configuration (`verdin-imx95.cfg`) was not
-  read. The imx-sm facts in the reconciliation table are quoted from the other
-  notes' reads at the pin, not re-fetched here.
+  re-read here; its content is quoted from
+  [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9 (read from source,
+  2026-11-29, fork commit `9e5555333eb27c75dc670945443a13dfc2760f16`). The
+  imx-sm facts in the reconciliation table are quoted from the other notes'
+  reads at the pin, not re-fetched here. Open: whether that fork commit is the
+  SM in the BSP 7.8.0 image, and the generated `cpuPerms`.
 - Nothing built or run; the SCMI calls were not exercised.
 - Linux-side SCMI use of the same clock and power IDs was not compared here;
   see [imx95-dpu-scmi-ids.md](imx95-dpu-scmi-ids.md).
