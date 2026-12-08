@@ -818,6 +818,27 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`scripts/x2-scenarios-expect-README.md`](scripts/x2-scenarios-expect-README.md)
 - [`scripts/zpos-probe-expect-README.md`](scripts/zpos-probe-expect-README.md)
 
+
+#### Further docs and evidence directories
+
+- [`docs/sow-6-7-final-report.md`](docs/sow-6-7-final-report.md): final report of the SoW §6/§7 coverage audit.
+- [`docs/wp5-demo-board-checklist.md`](docs/wp5-demo-board-checklist.md): operator checklist for the WP5 demo on the Verdin iMX95 (plan only).
+- [`docs/wp5-doc-map.md`](docs/wp5-doc-map.md): WP5 document map, a reading order with each document's own evidence kind (index only).
+- [`docs/agl-compositor-lease-source.md`](docs/agl-compositor-lease-source.md): agl-compositor DRM lease support at a pinned tag (read from source).
+- [`docs/am62p-r5f-reload-source.md`](docs/am62p-r5f-reload-source.md): why a second image on the AM62P MCU R5F needs a reboot (source study).
+- [`docs/board-regression-imx95-2026-12-03.md`](docs/board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.
+- [`docs/imx8mp-x2-measure-runbook.md`](docs/imx8mp-x2-measure-runbook.md): Armadillo-X2 pitch, format and alpha session runbook (procedure, no result claimed).
+- [`docs/imx95-board-records.md`](docs/imx95-board-records.md): i.MX95 staging records moved from `docs/observed`.
+- [`docs/observed/`](docs/observed/): dated board observation records (X2 scenarios run of 2026-12-08).
+- [`docs/liftoff-board-comparison-2026-12-03.md`](docs/liftoff-board-comparison-2026-12-03.md): libliftoff cross-check, two boards against the host rerun.
+- [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): libliftoff cross-check on the Verdin iMX95 (evidence in `docs/liftoff-board-imx95-2026-12-03/`).
+- [`docs/liftoff-board-rpi5-rerun-2026-12-03.md`](docs/liftoff-board-rpi5-rerun-2026-12-03.md): libliftoff cross-check rerun on the Raspberry Pi 5 (evidence in `docs/liftoff-board-rpi5-rerun-2026-12-03/`).
+- [`docs/linux-board-scenarios-rpi4-2026-12-03.md`](docs/linux-board-scenarios-rpi4-2026-12-03.md): board scenarios A1-A6 on a Raspberry Pi 4 (evidence in `docs/linux-board-scenarios-rpi4-2026-12-03/`).
+- [`docs/rk3588-vop2-session-commit-2026-11-30.md`](docs/rk3588-vop2-session-commit-2026-11-30.md): RK3588 VOP2 overlay commit session on the NanoPC-T6.
+- [`docs/rk3588-vop2-session-downscale-2026-12-07.md`](docs/rk3588-vop2-session-downscale-2026-12-07.md): RK3588 VOP2 downscale ladder, NanoPC-T6.
+- [`docs/rk3588-vop2-session-summary-2026-12-08.md`](docs/rk3588-vop2-session-summary-2026-12-08.md): RK3588 VOP2 board questions, session summary (repeats merged docs only).
+- [`docs/sl1680-sow54-readiness-r2.md`](docs/sl1680-sow54-readiness-r2.md): SL1680 readiness against SoW §5.4, revision 2 (host only).
+- [`docs/vc4-hvs-session-cm4-downscale-2026-11-30.md`](docs/vc4-hvs-session-cm4-downscale-2026-11-30.md): reTerminal (CM4, HVS5) downscale ladder, session B.
 ## Status
 
 Taken from the documents above; nothing is claimed beyond them. Tags: observed
