@@ -19,9 +19,12 @@ Each row is an observed record with its date.
 | [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) | observed 2026-11-28 | Sessions A and B: pixel colours, alpha, scaling, underrun, NV12, zpos writes, transforms. |
 | [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md) | observed 2026-11-28 | Session C picture items; the "not run" rows live here. |
 | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) | observed 2026-11-28 | Session C Q8 (other outputs) and Q4 (scaler layers per variant). |
+| [`stm32mp257-ltdc-session-d-2026-11-30.md`](stm32mp257-ltdc-session-d-2026-11-30.md) | observed 2026-11-30 | Picture session D, the retry of the session C pictures: the KVM capture fails. |
+| [`stm32mp257-ltdc-crc-session-2026-11-30.md`](stm32mp257-ltdc-crc-session-2026-11-30.md) | observed 2026-11-30 | CRC session: the debugfs CRC files exist on kernel 6.6.129; every case not run because the O1 approval (one write to `crc/control`) is absent. |
 | [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) | observed 2026-11-28 | Scenario rows A1-A5 on the board. |
 | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) | observed 2026-11-28 | Scenario rows A1-A6 with `--trace`, second run. |
 | [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md) | read from source and inferred, 2026-11-28 | Host-only analysis of the recorded A6 FAIL (the FAIL itself is observed 2026-11-28 in the linked record). |
+| [`a6-recovery-compare.md`](a6-recovery-compare.md) | observed, read from source and inferred | A6 recovery results across the farm's boards, with the STM32MP257 A5/A6 rerun. |
 | [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md) | inferred, 2026-11-29 | Host-only analysis of why the KVM capture failed (HTTP 404) and the options left. |
 | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-28 | Read-only probe of the debugfs CRC files and the display kernel log. |
 | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-29 | Direct probe of the NanoKVM's own HTTP endpoints, without the MCP relay. |
