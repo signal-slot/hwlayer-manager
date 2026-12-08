@@ -79,6 +79,24 @@
 #                   `hold` record, after the loss; latch-timeout: the first
 #                   commit), hold-end at the exit, then for pending-loss
 #                   `after`. A hook failure is only noted (result.txt).
+#   --provoke-replaced, --provoke-caps-changed
+#                   opt in, off by default, independent of --provoke: when row
+#                   A1 is selected, one more run each of `--source master
+#                   --trace F --provoke replaced two-planes` or `--provoke
+#                   caps-changed two-planes` (the harness's wrapper-injected
+#                   triggers). Same reporting as --provoke (PROVOKE / VERDICT
+#                   provoke-replaced|provoke-caps-changed, OUT/PROVOKE-name/).
+#                     replaced: the harness's `provoke trigger=replaced
+#                       outcome=` word decides. dropped_replaced needs a
+#                       `dropped` line with reason replaced in the trace;
+#                       commit_err_busy (a board refusing the second commit)
+#                       is PASS, noted as observed, and needs a commit_err
+#                       line; any other outcome without a dropped_replaced
+#                       line FAILs.
+#                     caps-changed: must write at least one `caps_changed`.
+#                   With --hook the ROW is provoke-replaced or
+#                   provoke-caps-changed: hold-start at the first commit,
+#                   hold-end at the exit.
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --hook CMD      command called as `CMD ROW PHASE [LABEL]` around each
@@ -190,6 +208,8 @@ seconds_given=
 pause=
 loss=
 provoke=
+prov_replaced=
+prov_caps=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -206,6 +226,8 @@ while [ $# -gt 0 ]; do
 	--modeset-compare) shift; modeset_compare=${1:-} ;;
 	--trace) trace=1 ;;
 	--provoke) provoke=1 ;;
+	--provoke-replaced) prov_replaced=1 ;;
+	--provoke-caps-changed) prov_caps=1 ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
@@ -807,7 +829,16 @@ provoked_run() {
 			pbad="$pbad trace-check exit $ptc: $(sed -n 1p "$pd/$ps.trace-check.err");"
 		else
 			pn_got=$(awk -v n="$pw" '$1 == "TRACE" && $2 == n { print $3 }' "$pd/$ps.trace-check")
-			case $pn_got in ''|0) pbad="$pbad no $pw line in the trace (${pn_got:-no count});" ;; esac
+			case $pn_got in ''|0)
+				pbusy=
+				if [ "$pn" = replaced ] && grep -q '^provoke trigger=replaced outcome=commit_err_busy' "$pl"; then
+					pn_got=$(awk '$1 == "TRACE" && $2 == "commit_err" { print $3 }' "$pd/$ps.trace-check")
+					case $pn_got in ''|0) ;; *) pbusy=1; pw=commit_err
+						pnotes="${pnotes}observed: commit_err Busy instead of dropped(replaced)
+" ;; esac
+				fi
+				[ -n "$pbusy" ] || pbad="$pbad no $pw line in the trace (${pn_got:-no count});" ;;
+			esac
 		fi
 	fi
 	host_now
@@ -840,4 +871,16 @@ if [ -n "$provoke" ]; then
 			--provoke latch-timeout ;;
 	esac
 fi
+case $sel in
+*,A1,*)
+	if [ -n "$prov_replaced" ]; then
+		# shellcheck disable=SC2086
+		provoked_run replaced two-planes dropped_replaced \
+			--source master --seconds "$seconds" --provoke replaced
+	fi
+	if [ -n "$prov_caps" ]; then
+		provoked_run caps-changed two-planes caps_changed \
+			--source master --seconds "$seconds" --provoke caps-changed
+	fi ;;
+esac
 exit "$overall"

@@ -39,12 +39,16 @@ if [ "$1" = trace-check ]; then
 	awk '/^CETRACE/ { l++ }
 		/ ev=commit / && / result=ok/ { c++ }
 		/ ev=latched / { la++ } / ev=released / { r++ } / ev=dropped / { d++ }
+		/ ev=dropped / && / reason=replaced/ { drp++ } / ev=commit / && !/ result=ok/ { ce++ }
+		/ ev=caps_changed/ { cc++ }
 		/ ev=device_lost/ { dl++ } / ev=latch_timeout/ { lt++ }
 		/ ev=dropped / && / reason=device_lost/ { ddl++ }
 		END { print "TRACE lines " l + 0; print "TRACE commit_ok " c + 0
 			print "TRACE latched " la + 0; print "TRACE released " r + 0
 			print "TRACE dropped " d + 0; print "TRACE device_lost " dl + 0
-			print "TRACE dropped_device_lost " ddl + 0; print "TRACE latch_timeout " lt + 0 }' "$2"
+			print "TRACE dropped_device_lost " ddl + 0; print "TRACE latch_timeout " lt + 0
+			print "TRACE dropped_replaced " drp + 0; print "TRACE commit_err " ce + 0
+			print "TRACE caps_changed " cc + 0 }' "$2"
 	exit 0
 fi
 for a; do scen=$a; done
@@ -148,6 +152,16 @@ two-planes)
 	exit1) echo "error scenario=two-planes message=\"not DRM master\""; verdict two-planes FAIL "not DRM master"; exit 1 ;;
 	esac
 	echo "hold step=two-planes seconds=$secs"
+	# MOCK_REPL=dropped|busy|none, MOCK_CAPS=ok|none: the wrapper provokes.
+	case $prov in
+	replaced) echo "commit step=two-planes submission=2 validate_us=1 commit_us=1 latency_us=1"
+		case ${MOCK_REPL:-dropped} in
+		dropped) echo "provoke trigger=replaced outcome=dropped_replaced claim=harness-injected first=1 second=2 second_error=- wait_error=-" ;;
+		busy) echo "provoke trigger=replaced outcome=commit_err_busy claim=harness-injected first=1 second=- second_error=Busy wait_error=-" ;;
+		none) echo "provoke trigger=replaced outcome=dropped_replaced claim=harness-injected first=1 second=2 second_error=- wait_error=-" ;;
+		esac ;;
+	caps-changed) echo "provoke trigger=caps-changed outcome=caps_changed_seen origin=harness-injected sent=yes seen=1 relatched=yes present_error=-" ;;
+	esac
 	verdict two-planes PASS "2 buffers on planes 50,51 (bottom,top)"
 	;;
 rotate)
@@ -299,6 +313,10 @@ if [ "$tm" != nofile ]; then
 			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
 		$1 == "before_revoke" && prov == "pending-loss" && ENVIRON["MOCK_PROV"] != "none" { ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=device_lost") }
 		$1 == "before_loss" && prov == "latch-timeout" && ENVIRON["MOCK_PROV"] != "none" { ev("latch_timeout seq=" n " t=1 at=0 out=0 sub=1") }
+		$1 == "provoke" && kv($0, "trigger") == "replaced" && ENVIRON["MOCK_REPL"] != "none" {
+			if (kv($0, "outcome") == "commit_err_busy") ev("commit seq=" n " t=1 at=0 out=0 result=backend.busy")
+			else ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=replaced") }
+		$1 == "provoke" && kv($0, "trigger") == "caps-changed" && ENVIRON["MOCK_CAPS"] != "none" { ev("caps_changed seq=" n " t=1 at=0") }
 		$1 == "revoke_result" && kv($0, "device_lost_events") == 1 { ev("device_lost seq=" n " t=1 at=0") }
 		' "$tf.mock"
 		case $tm in
@@ -888,6 +906,48 @@ grep -q 'note: hook provoke-latch-timeout hold-start  failed' "$T/out/PROVOKE-la
 rm -rf "$T/out" "$T/hookp.log"
 sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
 [ ! -e "$T/hookp.log" ] && ! grep -q note: "$T"/out/PROVOKE-*/result.txt && ok || bad "provoke without hook: notes or calls"
+
+# ---- --provoke-replaced / --provoke-caps-changed: wrapper-injected triggers
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A1 --seconds 0 --provoke-replaced --provoke-caps-changed "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || { bad "wrapper provoke: rc=$rc"; cat "$T/stdout" >&2; }
+grep -q -- '--source master .*--provoke replaced --trace .* two-planes$' "$T/args.log" && ok || bad "replaced: arguments"
+grep -q -- '--source master .*--provoke caps-changed --trace .* two-planes$' "$T/args.log" && ok || bad "caps-changed: arguments"
+grep -q '^VERDICT provoke-replaced PASS dropped_replaced=1$' "$T/stdout" && ok || bad "replaced produced: verdict"
+grep -q '^VERDICT provoke-caps-changed PASS caps_changed=1$' "$T/stdout" && ok || bad "caps_changed produced: verdict"
+grep -q '^PROVOKE replaced PASS host_start=' "$T/stdout" && grep -q '^PROVOKE caps-changed PASS host_start=' "$T/stdout" && ok || bad "wrapper provoke: summaries"
+has PROVOKE-replaced "SCENARIO provoke-replaced PASS"
+# only one switch: only that run; --provoke alone adds neither
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A1,A4,A6 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
+grep -q 'provoke replaced\|provoke caps-changed' "$T/args.log" && bad "--provoke alone ran a wrapper provoke" || ok
+rm -rf "$T/out"
+sh "$script" --out "$T/out" --rows A4 --seconds 0 --provoke-replaced "$T/harness" > "$T/stdout" 2>&1
+grep -q '^PROVOKE replaced' "$T/stdout" && bad "wrapper provoke without A1" || ok
+
+# Busy instead of dropped(replaced): observed, not a FAIL
+rm -rf "$T/out"
+MOCK_REPL=busy sh "$script" --out "$T/out" --rows A1 --seconds 0 --provoke-replaced "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && grep -q '^VERDICT provoke-replaced PASS commit_err=1$' "$T/stdout" && ok || { bad "replaced busy: rc=$rc"; cat "$T/stdout" >&2; }
+grep -q 'note: observed: commit_err Busy instead of dropped(replaced)' "$T/out/PROVOKE-replaced/result.txt" && ok || bad "replaced busy: not noted as observed"
+
+# trace count mismatch: the trace lacks the event -> FAIL
+rm -rf "$T/out"
+MOCK_REPL=none MOCK_CAPS=none sh "$script" --out "$T/out" --rows A1 --seconds 0 --provoke-replaced --provoke-caps-changed "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 1 ] && ok || bad "provoke count mismatch: rc=$rc"
+grep -q '^VERDICT provoke-replaced FAIL .*no dropped_replaced line' "$T/stdout" && grep -q '^VERDICT provoke-caps-changed FAIL .*no caps_changed line' "$T/stdout" && ok || bad "provoke count mismatch: reason"
+
+# with --hook: hold-start and hold-end, no `after`
+rm -f "$T/hookp.log"; rm -rf "$T/out"
+sh "$script" --out "$T/out" --rows A1 --seconds 0 --provoke-replaced --provoke-caps-changed --hook "$T/hookp" "$T/harness" > "$T/stdout" 2>&1
+grep '^provoke-' "$T/hookp.log" > "$T/hookp.prov"
+[ "$(cat "$T/hookp.prov")" = "provoke-replaced hold-start -
+provoke-replaced hold-end -
+provoke-caps-changed hold-start -
+provoke-caps-changed hold-end -" ] && ok || { bad "wrapper provoke hook calls"; cat "$T/hookp.prov" >&2; }
 
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"
