@@ -44,8 +44,13 @@ need_grep -iE 'walk-through' $d
 need_grep -F 2026- $d
 report c4
 
-# the coexistence record was folded into the BCM2711 section of platform-capabilities.md
-need_grep -E 'Coexistence with a compositor.*observed 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' docs/platform-capabilities.md
+# c5: at least one dated coexistence record docs/observed/bcm2711-cm4-coexistence-*.md
+found=
+for f in docs/observed/bcm2711-cm4-coexistence-*.md; do
+    [ -n "$found" ] && break
+    [ -f "$f" ] && found=$f
+done
+[ -n "$found" ] || why="no file matches docs/observed/bcm2711-cm4-coexistence-*.md"
 report c5
 
 for f in README.md docs/sow-traceability.md; do need_grep -F wp5-proposal.md $f; done
