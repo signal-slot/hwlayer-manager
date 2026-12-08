@@ -31,6 +31,7 @@ check bad-anchor 1 'bad-anchor/a.md:4: missing anchor b.md#nope' bad-anchor
 check bad-anchor-self 1 'bad-anchor/a.md:5: missing anchor #zzz' bad-anchor
 check code-fence-ignored 0 '' code-fence
 check external-ignored 0 '' external
+check indented-fence-and-headings 0 "" indent-fence
 check dup-heading 1 'dup-heading/a.md:3: missing anchor #rep-2' dup-heading
 check unknown-option 2 "usage: $script [PATH...]" --bogus
 check missing-path 2 '' no-such-dir
