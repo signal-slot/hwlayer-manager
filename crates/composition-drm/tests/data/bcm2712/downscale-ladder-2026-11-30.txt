@@ -1,0 +1,51 @@
+# Verbatim from docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md (RPi5 BCM2712 HVS6, observed 2026-11-30, host UTC).
+# Only these excerpts exist in the doc; the full run logs are not recorded. Runs 3+4 RESULT lines, run 4 steps (plane 107 axis h), runs 5+6 lines (plane 107).
+RESULT plane=83 kind=Primary format=XR24 max_ratio_h=64.0000+ max_ratio_v=64.0000+ max_ratio_both=64.0000+
+RESULT plane=107 kind=Overlay format=XR24 max_ratio_h=64.0000+ max_ratio_v=64.0000+ max_ratio_both=64.0000+
+RESULT plane=272 kind=Overlay format=XR24 max_ratio_h=64.0000+ max_ratio_v=64.0000+ max_ratio_both=64.0000+
+VERDICT downscale_probe: OK 17 plane(s) probed at src 1920x1080, resolution 256/65536
+RESULT plane=83 kind=Primary format=XR24 max_ratio_h=1920.0000+ max_ratio_v=1080.0000+ max_ratio_both=1080.0000+
+RESULT plane=107 kind=Overlay format=XR24 max_ratio_h=1920.0000+ max_ratio_v=1080.0000+ max_ratio_both=1080.0000+
+RESULT plane=272 kind=Overlay format=XR24 max_ratio_h=1920.0000+ max_ratio_v=1080.0000+ max_ratio_both=1080.0000+
+VERDICT downscale_probe: OK 17 plane(s) probed at src 1920x1080, resolution 256/65536
+SHRINK plane=107 axis=h src=1920x1080 dst=960x1080 ratio=2.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=640x1080 ratio=3.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=480x1080 ratio=4.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=320x1080 ratio=6.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=240x1080 ratio=8.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=160x1080 ratio=12.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=120x1080 ratio=16.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=60x1080 ratio=32.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=30x1080 ratio=64.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=15x1080 ratio=128.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=8x1080 ratio=240.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=4x1080 ratio=480.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=2x1080 ratio=960.0000 test_only=accepted errno=0
+SHRINK plane=107 axis=h src=1920x1080 dst=1x1080 ratio=1920.0000 test_only=accepted errno=0
+NOTE plane=107 axis=h no rejection up to 1920.0000
+NOTE plane=107 axis=v no rejection up to 1080.0000
+NOTE plane=107 axis=both no rejection up to 1080.0000
+DOWNSCALE plane=107 axis=base ratio=1/1 src=64x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/2 src=128x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/4 src=256x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/8 src=512x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/16 src=1024x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/24 src=1536x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/31 src=1984x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/32 src=2048x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/33 src=2112x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/40 src=2560x64 dst=64x64 test_only=accepted errno=0
+RESULT plane=107 axis=w format=XR24 max_accepted=1/40 min_rejected=none
+DOWNSCALE plane=107 axis=h ratio=1/31 src=64x1984 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=h ratio=1/32 src=64x2048 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=h ratio=1/33 src=64x2112 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=h ratio=1/40 src=64x2560 dst=64x64 test_only=accepted errno=0
+RESULT plane=107 axis=h format=XR24 max_accepted=1/40 min_rejected=none
+VERDICT downscale_ladder: OK 16 plane(s) probed at dst 64x64
+DOWNSCALE plane=107 axis=w ratio=1/64 src=4096x64 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=w ratio=1/128 src=8192x64 dst=64x64 test_only=accepted errno=0
+RESULT plane=107 axis=w format=XR24 max_accepted=1/128 min_rejected=none
+DOWNSCALE plane=107 axis=h ratio=1/64 src=64x4096 dst=64x64 test_only=accepted errno=0
+DOWNSCALE plane=107 axis=h ratio=1/128 src=64x8192 dst=64x64 test_only=accepted errno=0
+RESULT plane=107 axis=h format=XR24 max_accepted=1/128 min_rejected=none
+VERDICT downscale_ladder: OK 16 plane(s) probed at dst 64x64
