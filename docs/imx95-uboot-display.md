@@ -41,7 +41,7 @@ The U-Boot recipe of the layer branch `scarthgap-7.x.y` was read on 2026-11-29 (
   host were not permitted in this session. So the recipe, its `SRCREV`, its
   defconfig and its device trees stay unread (**open**).
 - **Partial read, 2026-11-29 (later):** a plain `curl` of the cgit tree page
-  `https://git.toradex.com/cgit/meta-toradex-nxp.git/tree/recipes-bsp/u-boot?h=scarthgap-7.x.y`
+  `https://git.toradex.com/cgit/meta-toradex-nxp.git/tree/recipes-bsp/u-boot?h=scarthgap-7.x.y` (branch head; `scarthgap-7.x.y` = `b0b9f0fd9d3e4854e3d764bcd2b383b337318f3a` on git.toradex.com per `docs/imx95-source-pins.md` section 3, read 2026-11-28; the commit that BSP 7.8.0 pins is `e0f9a9c3a84fe7f26538092f272db56c3e4770c1`)
   was served (cgit page, not the challenge). It lists one U-Boot recipe,
   `u-boot-toradex_2024.04.bb`, and a `files` directory (**read from source**,
   branch head only, not the 7.8.0 commit). The version `2024.04` in the name is
