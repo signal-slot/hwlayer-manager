@@ -58,6 +58,21 @@ The zig route of `scripts/build-dlm-aarch64.sh` now passes `-D_GNU_SOURCE -inclu
 
 Observed 2026-12-07: ran the fixed route on an x86-64 host with zig 0.13.0, meson 1.6.1 and ninja 1.12.1 (fetched into the dependency cache, no root) at the pinned commits (drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`). Exit 0; `drm-lease-manager` and `libdlmclient.a` were produced as static aarch64 ELF (checked with a stand-in `file`, since the host had none: it read the ELF header and the absence of an interpreter, not real `file` output). One harmless `'_GNU_SOURCE' macro redefined` warning in `lease-manager.c`. Not run: the binaries were not executed on a board. `sh -n` fails on dash (bash arrays in the script, shebang is bash, already so before this change); `bash -n` passes (observed 2026-12-07).
 
+### zig route, plain run (observed 2026-12-08 (host build))
+
+Observed 2026-12-08 (host build): ran `bash scripts/build-dlm-aarch64.sh <deps dir>` with no `DLM_CC`, `DLM_AR` or `DLM_STRIP` set and no aarch64 gcc on `PATH`, so the script printed `cross toolchain: zig cc -target aarch64-linux-musl (musl, -static)`. Host tools were fetched without root into the dependency cache, nothing system-wide: zig 0.13.0 (the `ziglang.org` x86-64 Linux tarball), meson 1.6.1 and ninja 1.11.1 (PyPI wheels, unpacked), and `file` 5.45 (Ubuntu package unpacked, because the host had none). Pins used: drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2` (the script's own check that `HEAD` equals each pin passed).
+
+Result: exit 0. Artefacts under `<build dir>/out`, with real `file` output:
+
+- `bin/drm-lease-manager`: `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, with debug_info, not stripped`
+- `bin/dlm-client-test`: `ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, with debug_info, not stripped`
+- `lib/libdlmclient.a`: `current ar archive`
+- `include/libdlmclient/dlmclient.h`
+
+Notes: the zig route sets `STRIP=true`, so the binaries are not stripped (observed). One `'_GNU_SOURCE' macro redefined` warning (as on 2026-12-07) and a few upstream warnings (format, sign-compare, unused parameter) in the pinned sources; none stopped the build. The script is bash-only and was run with `bash`. The script was not changed and no script defect showed up in this run.
+
+This is a host cross-build only. Nothing was run on a board and nothing here says how the binaries behave there.
+
 ### Build record (2026-11-28)
 
 Run on the x86-64 development machine (Linux 6.18, Gentoo) with `scripts/build-dlm-aarch64.sh`, route 6 above. Nothing was installed and no root was used; sources went into `$CONNECTED_DEPS_DIR`, the build tree into `$TMPDIR`.
