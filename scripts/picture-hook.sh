@@ -20,6 +20,8 @@
 #   PICTURE_WAIT       seconds hold-end waits for a running capture
 #                       (default 120)
 #
+# before-revoke takes its picture at once, before the hook returns.
+#
 # Exit status: 0 hold-start started, or the picture was taken and judged PASS
 # or not judged; 1 picture missed, capture failed or verdict FAIL/error;
 # 2 usage or environment error.
@@ -125,6 +127,12 @@ hold-start)
 	) >/dev/null 2>&1 </dev/null &
 	echo $! > "$state.pid"
 	exit 0 ;;
+before-revoke)
+	# Row A4: one picture at once, no delay and no background job, so it is
+	# taken before the hook returns and so before the revoke. It leaves the
+	# hold-start/hold-end state alone.
+	shoot "$row" "$phase" "$(next_name "$row" "$phase")"
+	exit $? ;;
 hold-end)
 	if [ ! -f "$state.pid" ]; then
 		log "$row" "$phase" - "picture missed (no hold-start)"
