@@ -222,9 +222,18 @@ or LDB support, so an LVDS M7 driver needs new code in any case
    snapshots, but no one looked for one specifically (observed 2026-11-27).
 4. Does the generated `config_scmi.h` for the Verdin config match `mx95evk`'s? The cfg line to permission mapping was
    not read for the fork (§4.2).
-5. The Toradex kernel pin K2 and the overlays T1 were not re-read for this note.
-   The Mallow-specific DT was not found in the overlays; the board's DT says
-   Development Board (§1).
+5. Toradex kernel pin K2: K2 is the same commit that [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) (Section 0, read
+   2026-12-07) pins for the Toradex 6.6.157 tree, `64f85d65c112c45ceb6c7e0566885afc62b1a551` (branch
+   `toradex_6.6-2.2.x-imx`, BSP 7.8.0 `SRCREV_machine`); the commits do not differ. That this commit is the running
+   `6.6.157-7.8.0` kernel stays **inferred** from the version string. Re-read 2026-12-08 at that commit (fetched over
+   HTTPS from the K2 URL, `git fetch --depth 1 --filter=blob:none`, then `git show`; **read from source**), only the
+   lines this note relies on: `imx95.dtsi:345-352` (`ldb_pll_div7`, `IMX95_CLK_LDBPLL`, `clock-div = <7>`) matches K1;
+   `imx95.dtsi:2401-2408` (`dispmix_csr` `assigned-clocks` DISPAXI, DISPOCRAM, DISPAPB; rates 400000000, 400000000,
+   133333333; parents SYSPLL1_PFD1, SYSPLL1_PFD1, SYSPLL1_PFD1_DIV2) confirms the 400 MHz `dispaxi` request cited in §2;
+   `imx95-19x19-verdin-panel-cap-touch-10inch-lvds.dts:43-45` (`&ldb` `assigned-clocks` LDBPLL_VCO and LDBPLL, rates
+   2986200000 and 497700000). The K2 row of the pin table still says "not re-read"; it is outside this item. The
+   overlays T1 (`e9a3ca6f...`) were **not** re-read and stay open. The Mallow-specific DT was not found in the overlays;
+   the board's DT says Development Board (§1).
 6. The fractional-PLL limits for pixel clocks other than 71.1 MHz are not
    checked (§3.2).
 7. Zephyr at a pin newer than `v4.5.0` was not read.
