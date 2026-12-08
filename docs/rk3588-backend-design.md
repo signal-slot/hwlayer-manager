@@ -44,8 +44,9 @@ Read from source (this repository):
   connectors only; the `outputs` mask of a plane covers those outputs only;
   formats come from `IN_FORMATS` with linear pairs sorted first and cut at
   32; scaling is a single global `DrmOptions::scaling` applied to every
-  non-cursor plane; `transforms` is never filled, so any non-`Normal`
-  transform is rejected by the planner; zpos is taken from the property when
+  non-cursor plane; `transforms` is never filled by `Generic`, so any
+  non-`Normal` transform is rejected by the planner there (the `Rk3588Vop2`
+  profile now fills it per window class, see section 4); zpos is taken from the property when
   mutable. `DriverProfile` adds per-driver scaling and resource groups
   (only `Generic` and `Imx95Dpu` exist).
 
@@ -87,7 +88,7 @@ good and its refusals explainable.** The reasoning, constraint by constraint:
 | Alpha, blend modes | From `alpha` and `pixel blend mode` | Correct on all planes. |
 | Formats and modifiers | `IN_FORMATS`, linear first, cut at 32 | **Risk.** Cluster planes have more than 32 pairs (observed 2026-11-27: the probe truncated at 32 inside the AFBC group). Pairs past the cut are invisible to the planner, so a valid AFBC format may be refused as `FORMAT`. This is a capacity limit (`MAX_FORMATS`), not a table matter; see question Q1. |
 | Scaling | One global `DrmOptions::scaling` for every plane, or none | **Gap.** Without options every plane is "cannot scale", so scaled layers are refused though Esmart (8x) and Cluster (4x) can scale. With one global value the planner would send an 8x layer to a Cluster plane the hardware (or the check) may refuse. Per window-type limits need a table. |
-| Transforms | Never filled, so every rotation is refused | **Gap.** Cluster+AFBC can rotate 90/270 and reflect, Esmart reflects in Y. The mask depends on the window type and on the buffer's modifier, so a plain per-plane mask is not enough; see section 5. |
+| Transforms | `Generic`: never filled, so every rotation is refused. `Rk3588Vop2` (`crates/composition-drm/src/profile/rk3588.rs`, read from source 2026-12-08): per window class, the measured set | **Closed for the measured set.** Cluster: rotate-0, rotate-90, rotate-270, reflect-x, reflect-y (rotate-180 refused with `EINVAL`); Esmart: rotate-0 and reflect-y (observed 2026-11-28, `TEST_ONLY`, [session](rk3588-vop2-session-rotation-2026-11-28.md)). The profile does not model that a Cluster rotation needs an AFBC buffer; see section 5. |
 | `max_source` | Not read | Gap, minor: 4096x7680 (Cluster sub 2048x7680) is not stated to the planner. |
 | Cluster main/sub pairing (shared AFBC decoder, same modifier) | Not representable | Only matters if `support-multi-area` is set (12 planes); the default 8-plane case has no sub planes. |
 | Simultaneous-window and bandwidth limits | Not representable | 7 mixers / 8 layers, AXI split: no rejection path was found in the vendor source. The `TEST_ONLY` check is the arbiter, as for every other backend. |
@@ -111,7 +112,7 @@ profile can recognise (Q3):
 |---|---|---|---|
 | `scaling` | up 4x, down 4x (hardware); the kernel check lets 1/8..8 through | up 8x, down 8x | read from source; the tighter Cluster figure is the safe choice (inferred) |
 | `max_source` | 4096 x 7680 (splice doubles width) | 4096 x 7680 | read from source |
-| `transforms` | rotate 90/270 and reflect X/Y **only for AFBC buffers**; none for linear and none for tiled | reflect Y only | read from source; the buffer dependence is the point of section 5 |
+| `transforms` | rotate 90/270 and reflect X/Y **only for AFBC buffers**; none for linear and none for tiled | reflect Y only | read from source; the buffer dependence is the point of section 5. Measured (observed 2026-11-28, `TEST_ONLY`): Cluster accepts rotate-0/90/270 and reflect-x/y and refuses rotate-180; Esmart accepts rotate-0 and reflect-y only. The profile uses the measured set |
 | Format/modifier set | AFBC combinations + linear (no linear YUV, no linear 10-bit RGB) | linear only (no 10-bit RGB) | read from source; and observed 2026-11-28 for the AFBC list |
 | Sub-window pairing | follows main, same modifier, 2048 width (only with `support-multi-area`) | none | read from source |
 | Scaling resource | each window has its own scaler registers | same | read from source; no shared scaler was found, so inferred: no scaler `ResourceGroup` is needed |
@@ -233,7 +234,10 @@ from the session and comparison files linked in them.
   (`TEST_ONLY` still accepts linear on Cluster). Raising `MAX_FORMATS` is a
   composition-core decision: recorded in
   [`rk3588-format-cap-finding.md`](rk3588-format-cap-finding.md) and
-  [`rk-hvs-caps-finding.md`](rk-hvs-caps-finding.md), not changed here.*
+  [`rk-hvs-caps-finding.md`](rk-hvs-caps-finding.md), not changed here.
+  The mainline format and modifier tables agree (read from source,
+  [`rk3588-vop2-formats-source.md`](rk3588-vop2-formats-source.md)). Evidence
+  index: [`rk3588-q-evidence-index.md`](rk3588-q-evidence-index.md).*
 - **Q2.** Which kernel does the target run: vendor 6.1 or a 6.18-based
   kernel (the recorded board)? Rotation, `support-multi-area`, the Primary
   window choice and the Cluster modifier list differ or are unverified for
@@ -243,7 +247,10 @@ from the session and comparison files linked in them.
   — the target runs the mainline-based `6.18.55-current-rockchip64`, not the
   vendor 6.1 kernel; and [`rk3588-kernel-compare.md`](rk3588-kernel-compare.md)
   diffs the cited `v6.18` rows against `v6.18.55`: five differing hunks,
-  everything else byte-identical). The vendor figures of §2 stay tagged to
+  everything else byte-identical; the Armbian `rockchip64-6.18` patch
+  directory has no VOP2 patch, read from source,
+  [`rk3588-armbian-vop2-patches.md`](rk3588-armbian-vop2-patches.md); see also
+  [`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md)). The vendor figures of §2 stay tagged to
   the vendor kernel and are not used for this one, as
   `crates/composition-drm/src/profile/rk3588.rs` (read 2026-11-29) does.*
 - **Q3.** How does a profile identify a window class? KMS exposes no window
@@ -267,7 +274,9 @@ from the session and comparison files linked in them.
   CRTC reachable), so its set is inferred from its Cluster siblings. The
   mapping of plane ids to Cluster0..3 and Esmart0..3 is a weak hint (inferred).
   The `rotation` property shows only the current value, so the supported
-  bits show only through a `TEST_ONLY` probe.*
+  bits show only through a `TEST_ONLY` probe. Source side:
+  [`rk3588-window-class-source.md`](rk3588-window-class-source.md). The
+  visible effect of a rotation was not measured (no real rotated commit).*
 - **Q4.** Is eight simultaneous windows achievable? Not determined in the
   source document; needs a `TEST_ONLY` sweep on a board.
   *Status (2026-11-29): answered for this board and device tree: no
@@ -298,17 +307,21 @@ from the session and comparison files linked in them.
   composition-core question (§4), outside this note.*
 - **Q6.** Is zpos a global 0..=7 across CRTCs or per CRTC, and what does the
   kernel do when two planes on one CRTC share a value?
-  *Status (2026-11-29): still open for the two decisive cases. Measured
-  (observed 2026-11-28,
-  [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md)
-  Q6): `zpos` is a mutable plane property with range 0..=7 on every plane
-  including the CRTC-1-only one, and the five-plane refusal is not a zpos
-  refusal. Equal zpos on one CRTC was not tried (the sweep only uses distinct
-  values; `crates/composition-drm/examples/zpos_probe.rs`, read from source,
-  covers exactly this case), and the cross-CRTC case cannot be made on this
-  board (HDMIA-2 disconnected, observed 2026-11-28). *Update 2026-11-28: a further session
-  could not reach the board, so it stays open; see
-  [`rk3588-vop2-session-2026-11-28b.md`](rk3588-vop2-session-2026-11-28b.md).*
+  *Status (2026-12-08): equal zpos answered, global versus per CRTC still
+  open on hardware. Range: `zpos` is mutable, 0..=7 on every plane, the same
+  on both CRTCs (observed 2026-11-28 12:30Z,
+  [`rk3588-vop2-zpos-session-2026-11-28.md`](rk3588-vop2-zpos-session-2026-11-28.md)).
+  Equal zpos on one CRTC (planes 33 and 45, values 0,0) was accepted by
+  `TEST_ONLY`, as 0,1 was (same session). On a real commit, primary 33 and
+  overlay 57 both at zpos 0 were accepted and the overlay showed above the
+  primary, the order the plane ids give (observed 2026-11-30 01:17Z,
+  [`rk3588-vop2-session-commit-2026-11-30.md`](rk3588-vop2-session-commit-2026-11-30.md)
+  section 4.2; that it follows the id rule is inferred from one pair). The
+  cross-CRTC case cannot be made: HDMI-A-2 is disconnected (observed
+  2026-11-28 and 2026-11-30). Missing: a second connected display. Source
+  side: the core normalises zpos per CRTC and breaks ties by plane object id,
+  lowest at the bottom, so the ordering is per CRTC (read from source,
+  [`rk3588-vop2-zpos-source.md`](rk3588-vop2-zpos-source.md)).*
 - **Q7.** Does a second output work through two leases on this board? The
   recorded board has no second connected output.
   *Status (2026-11-29): still open — the board still has one connected output
@@ -335,25 +348,31 @@ from the session and comparison files linked in them.
 - **Q9.** Overlay-plane flip behaviour and latch reporting: nothing was
   committed in the recording, so the `Latched` event semantics (page-flip
   event per CRTC) are not evidenced for this driver.
-  *Status (2026-11-29): still open as a board measurement, and blocked by
-  the tool: `twoplane` refuses to start on this board because no primary
-  lists a linear 32-bit RGB format
-  (`crates/composition-drm/tests/data/rk3588/verify-twoplane-2026-11-28.txt`,
-  observed 2026-11-28), so no flip/latch counts and no KVM picture exist and
-  `camera-check` was not run (`verify-camera-2026-11-28.txt`). The driver
-  offers no async flip (`async page flip: 0`, observed 2026-11-27 in the
-  probe record). The intended semantics are read from source
-  ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md)).
-  *Update 2026-11-28: still open; a further session could not reach the board
-  ([`rk3588-vop2-session-2026-11-28b.md`](rk3588-vop2-session-2026-11-28b.md)),
-  which lists the commands for the next one.*
+  *Status (2026-12-08): answered for one overlay on one active CRTC
+  (observed 2026-11-30,
+  [`rk3588-vop2-session-commit-2026-11-30.md`](rk3588-vop2-session-commit-2026-11-30.md)).
+  `pending_probe --flips 60` on overlay plane 57: 60 commits, 60 flip events,
+  0 missed, so one `Latched` per accepted commit (01:14Z; mapping read from
+  source, [`composition-drm-latch-path.md`](composition-drm-latch-path.md)).
+  The event came one frame after the commit, two frames on about every
+  200 ms flip (cause open, inferred fbcon cursor blink). A second nonblocking
+  commit before the flip event returned `EBUSY` in about 20 us, three of
+  three samples, and the first commit kept its event (01:15Z), which supports
+  `replace_pending = false`; this matches the source read
+  ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), read from
+  source). No Cursor plane exists, so the cursor case did not run. The
+  driver offers no async flip (`async page flip: 0`, observed 2026-11-27).
+  Still open: behaviour with a second CRTC active, and the cause of the
+  periodic extra frame. The earlier tool blocker (`twoplane` refusing the
+  board, observed 2026-11-28) was avoided by `pending_probe`.*
 
 ## 8. Proposed items
 
 Inferred, not scheduled by this note:
 
 1. Board: full `IN_FORMATS`, rotation and scaling property dump, and kernel
-   version for a Rockchip board (answers Q1, Q2, Q3, Q6).
+   version for a Rockchip board (answers Q1, Q2, Q3, Q6). Done, see
+   section 7.
 2. Board: `TEST_ONLY` sweep of plane combinations (Q4).
 3. Code: `DriverProfile::Rk3588Vop2` with the table of section 4 and the
    tests of section 6.
