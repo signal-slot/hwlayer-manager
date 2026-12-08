@@ -18,8 +18,11 @@ Weston's human sign-off rules apply to any real contribution
   [`advisory-planner-design.md`](advisory-planner-design.md) (§5, §6; read from
   source in that note, 2026-11-28).
 - Everything else is **inferred**. Benefits are **not measured**.
-- `docs/weston-licence-headers-source.md` does not exist yet; licence of a
-  Weston patch: MIT, see [`wp5-proposal.md`](wp5-proposal.md).
+- Licence headers: [`weston-licence-headers-source.md`](weston-licence-headers-source.md)
+  found all 15 `.c`/`.h` files of `libweston/backend-drm` at 16.0.2 carry the
+  MIT permission text and none another licence (read from source, 2026-11-29;
+  no legal conclusion drawn there). Licence of a Weston patch: MIT, see
+  [`wp5-proposal.md`](wp5-proposal.md).
 
 ## 1. What Weston 16.0.2 does (recorded, read from source 2026-11-28)
 
