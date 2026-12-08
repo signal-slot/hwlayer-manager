@@ -50,7 +50,7 @@ They have no row above and the check does not require one.
   (observed 2026-11-28 (recorded probe)): the summary form of `probe` (plane
   type, zpos, formats), without the `--raw` property sections. The properties
   of those boards are in the 2026-11-27 rows above.
-- `docs/platform-capabilities.md` (i.MX8M Plus section) and `props-card0.txt`
+- `docs/observed/imx8mp-x2-2026-11-28/props-card0.txt`
   (observed 2026-11-28 (recorded probe)): `card0` of the Armadillo-X2 answered
   "Not supported (os error 95)" to the probe and to `props`, so no plane or
   CRTC of `card0` was listed.
