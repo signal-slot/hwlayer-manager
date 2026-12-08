@@ -81,8 +81,10 @@ run. The comparison per scenario (A1/A3 restart: commit and latched against
 the `commit` records, no drops; A2: latched == presented, dropped, released;
 A4: latched == frames before revoke, `device_lost` == `device_lost_events`;
 A5: commit and latched; A6: commit >= records, latched == records with
-`latency_us`; A3 TERM compares, A3 KILL only parses) is in the script
-header. When the log has the harness's `trace lines= failed=` record, lines
+`latency_us`; A3 TERM compares commit and latched and fails without the
+`trace lines=` record; A3 KILL parses and needs the trace's commit count to be
+at least the log's `commit` records, because the killed harness writes no
+`trace lines=` record) is in the script header. When the log has the harness's `trace lines= failed=` record, lines
 must equal the file's line count and failed must be 0. The format is in
 [`docs/trace-format.md`](../docs/trace-format.md). BLOCKED rows are checked
 too.
