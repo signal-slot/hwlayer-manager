@@ -1,6 +1,6 @@
 # Buffer and frame lifecycle: states and events as the code implements them
 
-Status: source read, written 2026-11-29 from the tree at commit `35b7b40`. **No hardware result is
+Status: source read, written 2026-11-29 from the tree at commit `c6160871`. **No hardware result is
 claimed.** Nothing was run on a board and nothing was measured. This note assembles what is already
 on `main` and links to it. It covers `SoW.md` §7 ("Buffer, synchronization, and failure semantics")
 and the §11 risk "Presentation events are mistaken for buffer release". It creates no new evidence.
@@ -20,39 +20,39 @@ All paths are relative to the repository root.
 
 - Read from source (`crates/composition-core/src/presentation.rs:53`, `enum BufferState`): four
   states, `Writable`, `Ready`, `Submitted`, `Scanning`.
-- Read from source (`presentation.rs:3-34`): the module's own diagrams of the transitions:
+- Read from source (`presentation.rs:3-36`): the module's own diagrams of the transitions:
   `Writable` to `Ready` on `finish_write`, `Ready` to `Submitted` on `submit`, `Submitted` to
   `Scanning` on latch, and back after the release.
 - Read from source (`presentation.rs:280`, `begin_write`): refuses a buffer that is submitted or on
   screen (`PresentError::BufferInUse`). `finish_write` is at `:293` and refuses a buffer that is
   not writable (`BufferNotWritable`).
-- Read from source (`crates/composition-core/src/readiness.rs:45`, `enum ReadinessState`): a buffer
+- Read from source (`crates/composition-core/src/readiness.rs:209`, `enum ReadinessState`): a buffer
   finished with a client-owned token is `Pending`, `Failed` or `TimedOut`. The entry point is
   `Presentation::finish_write_pending` (`presentation.rs:312`); the signals are
   `readiness_signalled` (`:342`) and `readiness_failed` (`:357`).
-- Read from source (`crates/composition-core/src/engine.rs:325`, `Engine::buffer_state`): the
+- Read from source (`crates/composition-core/src/engine.rs:344`, `Engine::buffer_state`): the
   engine's accessor for the state.
 
 ## 2. Events: what moves a buffer
 
 - Read from source (`presentation.rs:66`, `enum DisplayEvent`): `Presented`, `Dropped`,
   `Released`, `DeviceLost`, `CapabilitiesChanged`, `LatchTimeout`. The client polls them with
-  `Engine::poll_event` (`engine.rs:548`).
-- Read from source (`presentation.rs:529`, `submit_with`): a submission is stored as the pending
+  `Engine::poll_event` (`engine.rs:567`).
+- Read from source (`presentation.rs:537`, `submit_with`): a submission is stored as the pending
   one of its output. If it replaced an older pending one, `Dropped` is emitted for the old one
-  (`presentation.rs:560`) and its buffers that nothing else uses are released.
-- Read from source (`presentation.rs:577`, `Presentation::latched`): a latch moves pending to
+  (`presentation.rs:568`) and its buffers that nothing else uses are released.
+- Read from source (`presentation.rs:585`, `Presentation::latched`): a latch moves pending to
   current, emits `Presented`, then `Released` for each buffer of the previous current submission
   that no output still uses. A latch that matches no pending submission is
-  `PresentError::UnexpectedLatch` (`:106`).
-- Read from source (`presentation.rs:731`, `release_unused`): `Released` is emitted only for a
+  `PresentError::UnexpectedLatch` (`:128`).
+- Read from source (`presentation.rs:793`, `release_unused`): `Released` is emitted only for a
   buffer for which `in_use` (`:231`) is false.
-- Read from source (`presentation.rs:619`, `Presentation::reset`): after a device loss, `Dropped`
+- Read from source (`presentation.rs:627`, `Presentation::reset`): after a device loss, `Dropped`
   for pending submissions and one `Released` per buffer that was in use, each buffer once.
-- Read from source (`presentation.rs:665`, `report_overdue`): `LatchTimeout` is reported once per
+- Read from source (`presentation.rs:727`, `report_overdue`): `LatchTimeout` is reported once per
   submission; the submission stays pending and its buffers stay in use.
-- Read from source (`engine.rs:411` `Engine::commit`, `:530` `Engine::present`, `:571`
-  `collect_backend_events`, `:583` `apply_backend_event`, `:661` `device_lost`): the engine commits
+- Read from source (`engine.rs:430` `Engine::commit`, `:549` `Engine::present`, `:596`
+  `collect_backend_events`, `:637` `apply_backend_event`, `:725` `device_lost`): the engine commits
   to the backend, then drains `BackendEvent`s (`crates/composition-core/src/backend.rs:33`:
   `Latched`, `DeviceLost`, `CapabilitiesChanged`) into the `Presentation`. The backend never
   reports a release; the core derives it.
@@ -64,7 +64,7 @@ All paths are relative to the repository root.
   `LatchTimeout` (`:93`), `DeviceLost` (`:100`), `CapabilitiesChanged` (`:102`).
 - Read from source (`trace.rs:26`, `enum DropReason`): `Replaced` (`:28`, a newer submission
   replaced it before the latch) and `DeviceLost` (`:30`).
-- Read from source (`engine.rs:619`, `trace_events`; mapping at `:631-650`): `Presented` is traced
+- Read from source (`engine.rs:683`, `trace_events`; mapping at `:693-715`): `Presented` is traced
   as `Latched`; `Released` carries the submission whose end freed the buffer (the one taken off
   screen by a latch, or the replaced one), and `None` after a device loss (`trace.rs:74-82`).
 - Read from source (`trace.rs:1-16`): lifecycle events are traced when the engine records them, not
@@ -124,11 +124,11 @@ Read only. Another plan is changing these files, so line numbers may move.
 
 - Latched means the display took the new buffers (`Presented`, trace `Latched`). Released means
   the display no longer references an old buffer and the producer may write it (`Released`). They
-  are separate events. Read from source: `presentation.rs:577-613` emits `Presented` first and the
+  are separate events. Read from source: `presentation.rs:585-621` emits `Presented` first and the
   releases of the previous frame after it, never at commit time.
-- Read from source, what enforces the difference: `submit_with` (`presentation.rs:529`) releases
+- Read from source, what enforces the difference: `submit_with` (`presentation.rs:537`) releases
   nothing of the current submission; only `latched` and `reset` release old buffers; `release_unused`
-  (`:731`) skips a buffer still in use; `begin_write` refuses a `Submitted` or `Scanning` buffer
+  (`:793`) skips a buffer still in use; `begin_write` refuses a `Submitted` or `Scanning` buffer
   (`:280`). A backend commit that succeeds is "accepted, not shown" (`composition_engine.h`, comment on `ce_backend_ops.commit`,
   `crates/composition-core/src/backend.rs` trait docs).
 - Read from source, host tests that pin it (host only, not board results):
@@ -141,8 +141,8 @@ Read only. Another plan is changing these files, so line numbers may move.
     `latch_of_a_replaced_submission_is_not_the_new_one`.
   - `crates/composition-fake/tests/sow7_unready_scanout.rs`:
     `seeded_sequences_never_scan_out_an_unready_buffer`.
-  - `crates/composition-core/src/presentation.rs`, unit tests at `:882`
-    (`buffer_kept_across_frames_is_not_released`) and `:899`
+  - `crates/composition-core/src/presentation.rs`, unit tests at `:944`
+    (`buffer_kept_across_frames_is_not_released`) and `:961`
     (`buffer_shared_between_outputs_is_released_once_free_everywhere`).
   - `backends/twoplane/tests/latch_props.rs`: `latch_accounting_seed_1` and its sibling seeds.
 - The full list per §7 bullet is in [`sow-6-7-coverage.md`](sow-6-7-coverage.md); not repeated.
@@ -174,7 +174,7 @@ submission, per output (pending / current slots)
   latch timeout: LatchTimeout once; nothing else changes; the submission stays pending.
 ```
 
-Read from source: the diagram condenses sections 1 to 3; `presentation.rs:3-34` has the original.
+Read from source: the diagram condenses sections 1 to 3; `presentation.rs:3-36` has the original.
 
 ## 9. Sync fences
 
