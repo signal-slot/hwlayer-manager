@@ -18,9 +18,24 @@ is measured.** Claims in this status are **read from source**.
 - Consumer: [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
   runs the harness's `trace-check` (the strict parser) on the trace and
   checks the commit/latched/released/dropped counts.
+- Not filled by the harness: harness logs never contain `tev` or `dur`,
+  because `LineTrace` cannot fill them (`crates/composition-trace/src/sink.rs`
+  lines 23 and 86-87: the core's entries carry neither). Filling them needs
+  a `composition-core` change, which is out of scope here (**read from
+  source**).
+- `drm-harness trace-check` (`tools/drm-harness/src/trace.rs`, `count_bytes`)
+  checks, **read from source**: every line starting with `CETRACE` parses
+  strictly (a bare `CETRACE` is skipped); the first trace line is `hdr`, and
+  there is exactly one `hdr`, so a log of several runs is rejected at the
+  second `hdr`; the `hdr` has `seq=0` and every later `seq` is the previous
+  plus one; at least one trace line exists. Other lines are ignored and
+  non-UTF-8 bytes on them are tolerated (read lossily). It does not check the
+  per-output equation of section 7; the code has no such check. Requiring
+  `seq=0` and rejecting multi-run logs are **decided** here; the owner may
+  revisit both. The parser itself still does not check continuity (D10).
 
 Format decisions the implementation made, each **read from source**; the
-owner may revisit every one (the full list is D1-D10 in section 10):
+owner may revisit every one (the full list is D1-D11 in section 10):
 
 - Field order: `v=` and `ev=` come first, then the fields in the order of
   section 6, and the parser checks the version before anything else (D9).
@@ -39,12 +54,12 @@ owner may revisit every one (the full list is D1-D10 in section 10):
   undefined `reasons=` bits are errors (D2, D6). The owner may revisit
   this.
 
-Decisions D1-D10 of section 10, by number and title only (each one the
+Decisions D1-D11 of section 10, by number and title only (each one the
 owner may revisit): D1 foreign-line rule, D2 strict parser, D3 number
 spelling and ranges, D4 empty assignment list, D5 error extras, D6
 undefined `reasons=` bits, D7 header values and quoting, D8 where `tev=`
 and `dur=` are allowed, D9 field order and version check, D10 `LineTrace`
-sequence numbers and write failures.
+sequence numbers and write failures, D11 the harness `build=` value.
 
 The example lines in
 section 6 are invented to show the grammar; their numbers are not results
@@ -173,7 +188,7 @@ This format is `v=1`. The parser checks the version before any other
 field, so a line of another version is refused for its version alone
 (`UnknownVersion(n)`), even if the rest of it is malformed. `v=` must be
 the first field and `ev=` the second; if either is absent, quoted or in
-another place, the parser reports the field missing.
+another place, the parser reports the field missing (`MissingField`) only when the first field is a known key. An unknown first key is `UnknownKey` (`parse.rs:614`), and a malformed first field is `Syntax` or `BadValue` (**read from source**).
 
 The proposal said a parser must ignore unknown `key=value` fields in a
 known version. The implemented parser does not (**decided**, D2): it is
@@ -188,7 +203,7 @@ defines but not on this kind of line (or not with this `result=`) is
 ### 3.2 Grammar (EBNF)
 
 ```
-line      = "CETRACE" SP "v=" uint SP "ev=" name { SP field } [ CR ] [ LF ] ;
+line      = "CETRACE" SP "v=" uint SP "ev=" name { SP field } [ CR LF | LF ] ;
 name      = "hdr" | "check" | "validate" | "commit" | "latched" | "released"
           | "dropped" | "latch_timeout" | "device_lost" | "caps_changed" ;
 field     = key "=" value ;
@@ -201,7 +216,7 @@ SP        = %x20 ;
 ALPHA     = %x41-5A | %x61-7A ;
 ```
 
-`[ CR ] [ LF ]` is `\r\n`, `\n` or nothing, never a `\r` alone. A `word`
+`[ CR LF | LF ]` is `\r\n`, `\n` or nothing, never a `\r` alone. A `word`
 may contain `;` and `,` so the `assign=` list (3.6) is one value. Every
 field follows exactly one space: two spaces in a row, a trailing space, a
 tab or any other white space in place of the space is refused (a syntax
@@ -274,7 +289,7 @@ read. Every event except `hdr` carries `seq`, `t` and `at`. Fields after
 | --- | --- | --- |
 | `hdr` | not a `TraceEvent`; written once at start by the platform | see 3.5; carries `seq`, but not `t`, `at`, `tev` or `dur` (the parser refuses them) |
 | `check` | `Check` | `out`, `n`, `assign=` (3.6), `result=ok` or `result=<code>` with a code of `BackendError` (3.7); no `dur` |
-| `validate` | `Validate` | `out`, `layers`, then `result=ok` with `n` and `assign=`, or `result=<code>` and the code's extra fields (no `n` or `assign` then); optional `dur` |
+| `validate` | `Validate` | `out`, `layers`, then `n` and `assign=` followed by `result=ok`, or `result=<code>` and the code's extra fields (no `n` or `assign` then); optional `dur` |
 | `commit` | `Commit` | `out`, then `result=ok` with `sub=<id>`, or `result=<code>` and extras (no `sub` then); optional `dur` |
 | `latched` | `Latched` | `out`, `sub`; optional `tev` |
 | `released` | `Released` | `buf`, `sub` (`-` for device loss) |
@@ -301,7 +316,7 @@ required:
 | `freq_hz` | u64, not 0 (`BadValue`): ticks per second of that clock, **read from the running system** (Zephyr `sys_clock_hw_cycles_per_sec()` or `CONFIG_SYS_CLOCK_TICKS_PER_SEC`; `1000000000` for `monotonic_ns`), never assumed |
 | `t0` | u64: the clock value at the time of the header, the run's zero |
 | `at_unit` | one `word`: `same` if `at` and `t` share the clock, otherwise a unit such as `ms`; the parser accepts any word |
-| `build` | quoted string naming the source revision of the producer |
+| `build` | quoted string naming the build of the producer. The format says a source revision; the harness writes the package version (decision D11, section 10) |
 | `board` | quoted, free text such as the SoC name; no address, host name, user or serial path |
 
 ### 3.6 Resource assignments: `assign=`
@@ -585,6 +600,8 @@ implementer's (2026-11-28), recorded so the owner may revisit it:
 | D9 | `v=` and `ev=` must be the first two fields; otherwise `MissingField("v")` or `MissingField("ev")`. The version is checked right after `v=` is read, before `ev=` and the other fields, so a line of a later version is refused only for its version (`UnknownVersion`; `parse_line`). Only the foreign-line and stray `\r`/`\n` checks (D1) come before it. |
 | D10 | `LineTrace` advances `seq` for every line it is handed, also when the writer fails, so a lost line shows as a `seq` gap; it counts failures (`failed()`) (`LineTrace::header`, `LineTrace::record`). A writer failing mid-line may leave a partial line, which the parser refuses. The sink does not check that the header comes first, and the parser does not check `seq` continuity (section 3.3). |
 
+| D11 | The harness `hdr` carries `build=` set to `CARGO_PKG_VERSION` (`tools/drm-harness/src/trace.rs` lines 62-70), the package version, not a source revision as section 3.5 describes, and `board="linux-drm"`. The parser accepts any quoted text there. The owner may revisit this: keep the version, or stamp a revision at build time. |
+
 ## 11. Proposed extensions (M2, i.MX95 M7)
 
 **Non-normative.** Nothing in this section is part of format version 1.
@@ -606,6 +623,23 @@ anything else (section 3.1, D2). `vseq` and `vbl_ns` are not in `KEYS`
 commit that reads `CETRACE` lines (`scripts/trace-to-metrics.py`,
 `scripts/m2-compare-traces.py` through it, `scripts/check-trace-log.sh`,
 `scripts/trace-events.sh`) and the `trace-check` mode of the DRM harness.
+
+### 11.0 Other writers of `CETRACE` lines (read from source)
+
+Besides the crate's formatter, these write lines:
+
+- `crates/composition-drm/examples/m2scene.rs`: adds `vseq` and `vbl_ns`
+  (11.1, 11.2).
+- `tests/board/imx95_m7_latch/src/main.c` (lines 350-365): `buf=` on
+  `commit` and `latched`, and `dwt=` on `released` and the other events
+  (some also `fgts`, `fi`, `line`, `st`).
+- `tests/board/imx95_m7_scene/src/trace.c` (lines 108 and 185): the fields
+  read are the section 3 keys (`seq t at out layers n assign result dur`,
+  the `hdr` keys, error extras); no extra key was seen there.
+
+The strict parser rejects the extra keys above (`UnknownKey`, D2). Whether
+the C apps or the format should change is the owner's decision; this
+document changes neither.
 
 ### 11.1 `vseq=<n>` on `latched` (proposed)
 
