@@ -1,0 +1,575 @@
+xcheck 1
+origin observed 2026-12-03 docs/linux-board-scenarios-rpi4-2026-12-03.md and its raw logs; constraints read from hvs-backend-design.md, bcm2711-plane-count-source.md, bcm2711-dlist-limits-source.md
+# Hand-written topology, not produced by the converter. No hardware claim.
+# Source: the raw harness records of the 2026-12-03 Raspberry Pi 4 run: the plane, format and
+# output lines from docs/linux-board-scenarios-rpi4-2026-12-03/A1/master.log, the lease numbers
+# from A1/kernel-lease.log, the board facts from docs/linux-board-scenarios-rpi4-2026-12-03.md.
+# Constraint lines are read from docs/hvs-backend-design.md, docs/bcm2711-plane-count-source.md
+# and docs/bcm2711-dlist-limits-source.md; nothing was run for this file.
+# No frames in this file.
+# Planes are the 16 the probe recorded on CRTC 100 (A1/master.log), not the kernel's full set.
+# The observed page's Board facts says "17 planes" but its own enumeration (primary 89,
+# overlays 125-268, cursor 686) and the raw record give 16; the 17 is the kernel lease count
+# (A1/kernel-lease.log: 17 planes leased, 89 plus overlays 125-290, leased_not_seen=290).
+# MAX_PLANES = 16 holds the 16 recorded planes exactly, so no plane is dropped here. Had the
+# 17-plane lease list been used, the dropped plane would be overlay 290, the one the lease
+# never saw. Overlay 279 is on the device too (the lease log records it) but the probe's cut
+# view keeps primaries and the cursor before overlays, so 279 and 290 are not in the recorded
+# view and get no plane line here.
+# Output: the one connected CRTC (HDMI-A-1, 1080x1080, one mode). Every listed plane has
+# on_output=yes in the record, so the mask is 0x1; the run had one output (the lease record's
+# outputs=1).
+# Cursor plane 686: listed as recorded (the harness typed it kind=cursor). cross-check v1 does
+# not exercise cursor planes (design section 4, as noted in topologies/bcm2711.xcheck); the
+# frames in frames/board/rpi4-bcm2711.xcheck place no layer on it.
+# transforms: rotate-0/180 and reflect-x/y, no 90/270 (bcm2711-plane-count-source.md S2, read
+# from source; hvs-backend-design.md section 3). The raw record prints no rotation mask.
+# scaling=none on every plane: the raw record prints scaling=false on every plane; KMS has no
+# scaling property and the design's profile values belong to the backend profile, not to this
+# recorded topology (hvs-backend-design.md sections 3 and 5, open question 1 in section 7);
+# not invented here.
+# max_source=8191x7680: width 8191 and height from the 7680 mode limit (hvs-backend-design.md
+# sections 3, 4 and 5; HVS5, tag source).
+# full_output=0: neither the design nor the record states a full-output requirement.
+# No group lines: the design names the HVS5 LBM limits (60K words, 64 handles, vertical
+# scaling only; hvs-backend-design.md section 5, bcm2711-dlist-limits-source.md section 4) but
+# gives no capacity to adopt; check (TEST_ONLY) stays authoritative there.
+# alpha=1 and the three blend modes as recorded: alpha=true and blend_mask=7 on every plane
+# (the properties exist with all three modes; bcm2711-plane-count-source.md S2).
+# zpos_now: the raw record prints the range but no current value. Overlays take their
+# creation-time initial zpos, i + 1 in creation order (125 -> 1 ... 268 -> 14;
+# bcm2711-plane-count-source.md S7, read from source), and the cursor its initial 17 (S9); no
+# compositor ran on the board (observed page, Display state), so these are the values the board
+# booted with. A source reading, not a board reading of the current property.
+# formats: the 32 pairs as the record printed them, in record order. The record reports no
+# modifiers (bare fourccs), so 0x0 (linear) is a placeholder, not an observation.
+profile generic
+output 100 1080 1080 60069
+plane 89 kind=primary outputs=0x1 zpos=fixed:0 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 125 kind=overlay outputs=0x1 zpos=1..17 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 136 kind=overlay outputs=0x1 zpos=1..17 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 147 kind=overlay outputs=0x1 zpos=1..17 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 158 kind=overlay outputs=0x1 zpos=1..17 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 169 kind=overlay outputs=0x1 zpos=1..17 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 180 kind=overlay outputs=0x1 zpos=1..17 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 191 kind=overlay outputs=0x1 zpos=1..17 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 202 kind=overlay outputs=0x1 zpos=1..17 zpos_now=8 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 213 kind=overlay outputs=0x1 zpos=1..17 zpos_now=9 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 224 kind=overlay outputs=0x1 zpos=1..17 zpos_now=10 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 235 kind=overlay outputs=0x1 zpos=1..17 zpos_now=11 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 246 kind=overlay outputs=0x1 zpos=1..17 zpos_now=12 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 257 kind=overlay outputs=0x1 zpos=1..17 zpos_now=13 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 268 kind=overlay outputs=0x1 zpos=1..17 zpos_now=14 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 686 kind=cursor outputs=0x1 zpos=1..17 zpos_now=17 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
