@@ -101,3 +101,5 @@ Results of the A-row runner on boards. They are portability evidence and do not 
 
 - STM32MP257F-DK, A1-A5, observed 2026-11-28: [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md).
 - STM32MP257F-DK, A1-A6 with `--trace`, observed 2026-11-28 (A5 PASS, A6 FAIL): [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
+- STM32MP257F-DK, A6 re-run with `--trace`, host UTC 2026-11-30 (the script row A6 FAILs while the harness verdict is recovery PASS): [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md).
+- STM32MP257F-DK, A1-A6 with `--trace` on main `eee299cb`, observed 2026-12-08 (A1-A3, A5 and A6 PASS, A4 lease-loss FAIL): [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md).
