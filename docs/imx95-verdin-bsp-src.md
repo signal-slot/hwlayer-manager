@@ -124,7 +124,7 @@ Which core would take the DPU interrupts (an NVIC mapping for the
 | URL or command | Outcome |
 |---|---|
 | `git ls-remote --heads https://git.toradex.com/linux-toradex.git` | read: branch list; source of the SHA in section 1 |
-| `https://git.toradex.com/cgit/linux-toradex.git/tree/...` through a web fetcher | HTTP 200 but an anti-bot ("Anubis") page, no listing; not used |
+| `https://git.toradex.com/cgit/linux-toradex.git/tree/...` through a web fetcher | HTTP 200 but an anti-bot ("Anubis") page, no listing; not used (the tree this doc cites is `toradex_6.6-2.2.x-imx` at commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, see `docs/imx95-m7-rpmsg-log.md` section 0) |
 | `git clone --filter=blob:none --depth 1 --no-checkout --branch toradex_6.6-2.2.x-imx https://git.toradex.com/linux-toradex.git` | first attempt refused by the tool sandbox before running; second attempt (after approval) succeeded; HEAD = `8ad2b7ff` |
 | `git ls-remote https://github.com/toradex/linux-toradex.git` | "Repository not found" (a GitHub copy under that name is **inferred** absent; a rename or privacy change would look the same) |
 | `raw.githubusercontent.com/torvalds/linux/v6.18/.../imx95-verdin.dtsi`, `imx95-toradex-smarc.dtsi` | HTTP 404 at that tag; not used |
