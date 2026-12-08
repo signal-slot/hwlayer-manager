@@ -4,6 +4,8 @@ Second board session on the STM32MP257F-DK (ST LTDC, `stm` DRM driver, HDMI sink
 
 Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed** (this session), **read from source**, **inferred**.
 
+> **Superseded by the 2026-12-08 rerun (note added 2026-12-08).** The 'A6 display-recovery FAIL' recorded below is not the current state. The rerun on main `eee299cb` (after the A6 `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (observed 2026-12-08), see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md). Whether the engine should release buffers that stay `Scanning` after the refused commit is not decided here: it stays open as in that file and in [`a6-recovery-compare.md`](a6-recovery-compare.md). The text below is the record of its date and is not rewritten.
+
 ## Session
 
 | Item | Value | Tag |
