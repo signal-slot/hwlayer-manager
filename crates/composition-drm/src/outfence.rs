@@ -21,11 +21,16 @@
 //! - **Ownership.** The value is the address of a boxed
 //!   [`composition_fd::OutFenceSlot`], alive across the ioctl. After a
 //!   successful commit the descriptor the kernel installed is taken into an
-//!   [`OwnedFd`] at once and kept per output until the commit latches (the
-//!   page-flip event), when it is closed, or until the caller takes it with
-//!   [`DrmBackend::take_out_fence`]. After a failed commit the kernel
-//!   installs nothing and the slot is discarded. So at most one descriptor
-//!   per output is open at any time; none leaks per commit.
+//!   [`OwnedFd`] at once and kept per output until the next successful
+//!   commit on that output replaces and closes it, until the caller takes it
+//!   with [`DrmBackend::take_out_fence`], or until the backend is dropped.
+//!   The latch (the page-flip event) does not close it: an output's first
+//!   commit is a blocking modeset whose page-flip event is already readable
+//!   when the ioctl returns, so a fence closed at the latch could be gone
+//!   before the caller had a chance to take it. A signalled `sync_file`
+//!   stays valid to poll. After a failed commit the kernel installs nothing,
+//!   the slot is discarded and the fence kept before stays. So at most one
+//!   descriptor per output is open at any time; none leaks per commit.
 //! - **Errors.** No new [`BackendError`] variant. A refused commit goes
 //!   through the backend's usual mapping.
 //!
@@ -86,8 +91,8 @@ impl OutFenceRequest {
     }
 }
 
-/// Which outputs need an out-fence, and the out-fences of commits not yet
-/// latched. Kept by [`DrmBackend`]; public so that the request building
+/// Which outputs need an out-fence, and the out-fence of the last commit on
+/// each output, if not taken. Kept by [`DrmBackend`]; public so that the request building
 /// can be tested on recorded topologies without a device.
 #[derive(Debug, Default)]
 pub struct OutFences {
@@ -162,14 +167,15 @@ impl OutFences {
         }
     }
 
-    /// The commit on `output` latched: its out-fence has signalled and is
-    /// closed unless the caller took it.
-    pub fn latched(&mut self, output: OutputId) {
-        self.held.retain(|(o, _)| *o != output);
-    }
+    /// The commit on `output` latched. Does nothing: the out-fence has
+    /// signalled but stays kept, and takeable, until the next successful
+    /// commit on the output replaces it. (It used to be closed here, which
+    /// lost the fence of a blocking modeset commit: that commit's page-flip
+    /// event is dispatched before the caller can take anything.) Kept so
+    /// that existing callers still compile; the backend no longer calls it.
+    pub fn latched(&mut self, _output: OutputId) {}
 
-    /// The out-fence of the last commit on `output`, if not yet latched or
-    /// taken.
+    /// The out-fence of the last commit on `output`, if not taken.
     pub fn out_fence(&self, output: OutputId) -> Option<BorrowedFd<'_>> {
         self.held
             .iter()
@@ -197,21 +203,24 @@ impl DrmBackend {
     /// It does not switch the out-fence on. On a real commit
     /// (`Purpose::Commit`) the out-fence is requested wherever the CRTC lists
     /// `OUT_FENCE_PTR`, whether or not this was called, and never on a
-    /// `Purpose::Check`. The backend keeps at most one out-fence per output
-    /// and closes it at the latch unless it was taken.
+    /// `Purpose::Check`. The backend keeps at most one out-fence per output,
+    /// until the next successful commit on the output replaces and closes it
+    /// or it is taken.
     pub fn require_out_fence(&mut self, output: OutputId, required: bool) {
         self.out_fences.set_required(output, required);
     }
 
     /// The out-fence (`sync_file`) of the last commit on `output`, kept
-    /// until that commit latches.
+    /// until the next successful commit on the output replaces it or it is
+    /// taken. It may have signalled already.
     pub fn out_fence(&self, output: OutputId) -> Option<BorrowedFd<'_>> {
         self.out_fences.out_fence(output)
     }
 
     /// Takes the out-fence of the last commit on `output`, for example to
-    /// pass it to a producer as a release fence. Take it before the latch
-    /// is dispatched; after that it is closed.
+    /// pass it to a producer as a release fence. It can be taken before or
+    /// after the latch is dispatched, until the next successful commit on
+    /// the output; after the latch it has signalled.
     pub fn take_out_fence(&mut self, output: OutputId) -> Option<OwnedFd> {
         self.out_fences.take(output)
     }

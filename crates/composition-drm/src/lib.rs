@@ -1052,7 +1052,6 @@ impl DrmBackend {
                     timestamp: flip.duration,
                 };
                 output.last_latch = Some(info);
-                self.out_fences.latched(info.output);
                 if self.latches.len() == LOG_LENGTH {
                     self.latches.pop_front();
                 }

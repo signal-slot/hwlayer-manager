@@ -5,7 +5,10 @@
 //! The rules under test: at most one out-fence is kept per output; a newer
 //! commit's fence replaces and closes the older one; `take` hands ownership
 //! to the caller and leaves the output with none; the latch (page-flip
-//! event) closes a fence nobody took; outputs do not affect each other.
+//! event) closes nothing, so a fence stays takeable after it (the first
+//! commit on an output is a blocking modeset whose latch is dispatched
+//! before the caller can take anything); outputs do not affect each other;
+//! dropping the bookkeeping closes what is kept.
 //!
 //! Host tests only: no DRM device, not a hardware or vkms result. A
 //! `DrmBackend` needs a kernel, so the tests drive the public
@@ -168,19 +171,57 @@ fn take_hands_over_ownership_and_leaves_none() {
 }
 
 #[test]
-fn the_latch_closes_an_untaken_fence() {
+fn the_latch_keeps_an_untaken_fence_open() {
     let t = table();
     let mut outs = OutFences::new();
     let (fd, mut watch) = fence();
     commit(&mut outs, &t, A, fd);
     outs.latched(A);
-    assert!(!watch.is_open());
-    assert_eq!(outs.held(), 0);
-    assert!(outs.out_fence(A).is_none());
-    assert!(outs.take(A).is_none());
-    // A second latch with nothing kept changes nothing.
+    assert!(watch.is_open());
+    assert_eq!(outs.held(), 1);
+    assert!(outs.out_fence(A).is_some());
+    // A second latch changes nothing either.
     outs.latched(A);
+    assert!(watch.is_open());
+    assert_eq!(outs.held(), 1);
+}
+
+/// The blocking-modeset case: the latch is dispatched before the caller can
+/// take the out-fence, and the take still gets it.
+#[test]
+fn a_latch_before_take_keeps_the_fence_takeable() {
+    let t = table();
+    let mut outs = OutFences::new();
+    let (fd, mut watch) = fence();
+    commit(&mut outs, &t, A, fd);
+    outs.latched(A);
+    let taken = outs.take(A).expect("the out-fence survives the latch");
+    assert!(watch.is_open());
     assert_eq!(outs.held(), 0);
+    assert!(outs.take(A).is_none());
+    drop(taken);
+    assert!(!watch.is_open());
+}
+
+/// A fence nobody took does not pile up: the next successful commit on the
+/// output closes it, latched or not.
+#[test]
+fn the_next_commit_closes_a_latched_untaken_fence() {
+    let t = table();
+    let mut outs = OutFences::new();
+    let mut watches = Vec::new();
+    for _ in 0..4 {
+        let (fd, watch) = fence();
+        commit(&mut outs, &t, A, fd);
+        outs.latched(A);
+        watches.push(watch);
+        assert_eq!(outs.held(), 1);
+    }
+    let (last, older) = watches.split_last_mut().unwrap();
+    assert!(last.is_open());
+    for w in older {
+        assert!(!w.is_open(), "a latched out-fence stayed open");
+    }
 }
 
 #[test]
@@ -200,18 +241,20 @@ fn outputs_are_independent() {
     assert!(wb.is_open());
     assert_eq!(outs.held(), 2);
 
-    // The latch of B closes B's fence only.
+    // The latch of B closes nothing, on B or on A.
     outs.latched(B);
-    assert!(!wb.is_open());
+    assert!(wb.is_open());
     assert!(wa2.is_open());
     assert!(outs.out_fence(A).is_some());
-    assert!(outs.out_fence(B).is_none());
+    assert!(outs.out_fence(B).is_some());
 
-    // Taking A leaves B as it was, and a commit on B leaves A's taken
-    // fence alone.
+    // Taking A leaves B as it was, and a commit on B closes B's old fence
+    // and leaves A's taken fence alone.
     let taken = outs.take(A).unwrap();
+    assert!(wb.is_open());
     let (fb2, mut wb2) = fence();
     commit(&mut outs, &t, B, fb2);
+    assert!(!wb.is_open());
     assert_eq!(outs.held(), 1);
     assert!(outs.out_fence(A).is_none());
     assert!(wa2.is_open());
