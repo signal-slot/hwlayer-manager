@@ -101,6 +101,18 @@ words "Host tests". Every one of them is **host test, not measured**.
 - A second simultaneous output: read from source only; WP5-07 is blocked by
   hardware and driver on the DK (R1).
 - A6 display recovery: FAIL on the board in the recorded run (R4).
+- Pointer, newer than the lines above (observed 2026-12-08): the newest
+  `## KVM rehearsal` section of
+  [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) (2026-12-08
+  08:43 UTC) gives the verdict "capture fails", so the picture items stay
+  not run. The A1-A6 `--trace` rerun in
+  [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)
+  (observed 2026-12-08) has A5 PASS and A6 PASS; A4 FAILs
+  ("buffer 2 released after the revocation but was not on screen"), a
+  harness defect reported there and owned by plan 461 (`tools/drm-harness/**`),
+  not fixed here. That file's `host_start=` lines read 2026-12-05 because
+  the board clock is not NTP-synchronised; the host times are in the file.
+  The A6 FAIL above is the earlier record, superseded by this A6 PASS.
 
 ## History of this file
 
