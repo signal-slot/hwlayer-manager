@@ -31,13 +31,10 @@ for f in hold.log modeset.log revoke.log stop.log; do
     met "$f" 0 "$tmp/$f"
     grep -q '^RUN date=2026-11-28 side=linux ' "$tmp/out" || ko "trace-to-metrics $f: no RUN line"
 done
-# recovery.log holds two runs, each starting with its own ev=hdr (seq=0).
-# check-trace-log.sh accepts it; trace-to-metrics.py rejects a second hdr
-# ("second hdr line", exit 2): READER DISAGREEMENT, it converts one run per log.
+# recovery.log has one ev=hdr, as the harness writes it (two sessions, seq goes on).
 dated recovery.log
 chk recovery 0 "$tmp/recovery.log"
-met "recovery (two hdr lines)" 2 "$tmp/recovery.log"
-grep -q 'second hdr' "$tmp/err" || ko "trace-to-metrics recovery: expected 'second hdr' message"
+met recovery 0 "$tmp/recovery.log"
 # Bad samples. Only unknown-version and malformed-line break a rule that a
 # tool documents; the others (R1, R2, R3 event names) are relations of the
 # strict Rust parser and neither shell nor Python tool claims to check them.

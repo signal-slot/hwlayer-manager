@@ -1,21 +1,44 @@
 # SYNTHETIC - hand-written sample, NOT a measurement. Never quote as board evidence.
-# recovery (A6, CRTC lost, then a new run): run 1 loses the CRTC (dropped device_lost, released
-# sub=-, device_lost, refused commit); a second hdr starts run 2, which latches.
-# Counts per run: run1 commit=2 latched=1 released=1 dropped=1; run2 commit=1 latched=1
-# released=0 dropped=0. Whole file: commit=3 latched=2 released=1 dropped=1. ACCEPT.
-harness version=0.1.0 scenario=recovery args="--source master --trace recovery"
-CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=same build="sample" board="sample"
-CETRACE v=1 ev=commit seq=1 t=1000300000 at=0 out=0 result=ok sub=1
-CETRACE v=1 ev=latched seq=2 t=1016900000 at=0 out=0 sub=1
-CETRACE v=1 ev=commit seq=3 t=1017000000 at=0 out=0 result=ok sub=2
-recovery: CRTC disabled by another client
-CETRACE v=1 ev=dropped seq=4 t=1040000000 at=0 out=0 sub=2 reason=device_lost
-CETRACE v=1 ev=released seq=5 t=1040000000 at=0 buf=1 sub=-
-CETRACE v=1 ev=device_lost seq=6 t=1040000000 at=0
-CETRACE v=1 ev=commit seq=7 t=1040100000 at=0 out=0 result=backend.device_lost
-VERDICT recovery PASS loss reported, buffers released
-recovery: second run
-CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=2000000000 at_unit=same build="sample" board="sample"
-CETRACE v=1 ev=commit seq=1 t=2000300000 at=0 out=0 result=ok sub=1
-CETRACE v=1 ev=latched seq=2 t=2016900000 at=0 out=0 sub=1
-VERDICT recovery-rerun PASS latched
+# recovery (A6, display lost with DRM master, then a new run), shaped as `drm-harness --trace`
+# writes it today: ONE hdr for the whole process (at_unit=ms, board="linux-drm", build = the
+# harness version), `seq` counting on across both engines, `at` restarting at 0 with the new
+# session. The hold is shortened to two frames per run. Run 1 drains before the loss (no pending
+# frame, so no `dropped`); the loss releases the two buffers on screen (`sub=-`) and emits
+# `device_lost`; the frames offered after it are refused by check/validate (no `commit` line).
+# Run 2 is a fresh engine (submission ids restart at 1) and latches.
+# Counts: commit=4 latched=4 released=6 dropped=0. ACCEPT.
+harness version=0.1.0 scenario=recovery args="--source master --loss master --seconds 1 --trace FILE recovery"
+CETRACE v=1 ev=hdr seq=0 src=linux clock=monotonic_ns freq_hz=1000000000 t0=1000000000 at_unit=ms build="0.1.0" board="linux-drm"
+hold step=recovery-before seconds=1
+CETRACE v=1 ev=check seq=1 t=1000200000 at=0 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=validate seq=2 t=1000210000 at=0 out=0 layers=2 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=commit seq=3 t=1000300000 at=0 out=0 result=ok sub=1
+CETRACE v=1 ev=latched seq=4 t=1016900000 at=16 out=0 sub=1
+CETRACE v=1 ev=check seq=5 t=1017000000 at=17 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=validate seq=6 t=1017010000 at=17 out=0 layers=2 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=commit seq=7 t=1017100000 at=17 out=0 result=ok sub=2
+CETRACE v=1 ev=latched seq=8 t=1033700000 at=33 out=0 sub=2
+CETRACE v=1 ev=released seq=9 t=1033700000 at=33 buf=5 sub=1
+CETRACE v=1 ev=released seq=10 t=1033700000 at=33 buf=6 sub=1
+before_loss commits=2 latched=2 on_screen=7,8
+loss method=master crtc=33 result=ok crtc_active=false
+CETRACE v=1 ev=released seq=11 t=1040000000 at=40 buf=7 sub=-
+CETRACE v=1 ev=released seq=12 t=1040000000 at=40 buf=8 sub=-
+CETRACE v=1 ev=device_lost seq=13 t=1040000000 at=40
+CETRACE v=1 ev=check seq=14 t=1040100000 at=40 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=device_lost
+CETRACE v=1 ev=validate seq=15 t=1040110000 at=40 out=0 layers=2 result=backend.device_lost
+CETRACE v=1 ev=check seq=16 t=1090000000 at=90 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=device_lost
+CETRACE v=1 ev=validate seq=17 t=1090010000 at=90 out=0 layers=2 result=backend.device_lost
+recovery: new run
+hold step=recovery-after seconds=1
+CETRACE v=1 ev=check seq=18 t=2000200000 at=0 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=validate seq=19 t=2000210000 at=0 out=0 layers=2 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=commit seq=20 t=2000300000 at=0 out=0 result=ok sub=1
+CETRACE v=1 ev=latched seq=21 t=2016900000 at=16 out=0 sub=1
+CETRACE v=1 ev=check seq=22 t=2017000000 at=17 out=0 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=validate seq=23 t=2017010000 at=17 out=0 layers=2 n=2 assign=0:31:0:0:0,0,1920,1200:0,0,1920,1200;1:35:2:1:0,0,960,600:480,300,960,600 result=ok
+CETRACE v=1 ev=commit seq=24 t=2017100000 at=17 out=0 result=ok sub=2
+CETRACE v=1 ev=latched seq=25 t=2033700000 at=33 out=0 sub=2
+CETRACE v=1 ev=released seq=26 t=2033700000 at=33 buf=1 sub=1
+CETRACE v=1 ev=released seq=27 t=2033700000 at=33 buf=2 sub=1
+VERDICT recovery PASS master loss reported as DeviceLost after 1 ms; no buffer held beyond the last latched frame (7,8); a new run latched 2 commits
