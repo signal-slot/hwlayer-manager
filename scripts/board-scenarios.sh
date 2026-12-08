@@ -82,7 +82,13 @@
 #                         process has exited; the screen is held --pause
 #                         restart-start/restart-end [TERM | KILL]: the
 #                         restarted run, held --seconds
-#                     A4  hold-start/hold-end: the revoke run
+#                     A4  before-revoke: fired at the harness's
+#                         `before_revoke` record, with both planes on
+#                         screen (they stay up only until the revoke, which
+#                         follows at once, so the hook should take its
+#                         picture at once)
+#                         hold-start/hold-end: the screen after the revoke
+#                         (from the `hold` record to the exit)
 #                     A5  hold-start/hold-end: the modeset run; hold-start
 #                         comes with its first commit on the original mode,
 #                         about 1 s before the switch, so a picture taken
@@ -319,6 +325,20 @@ run_held() {
 	: > "$hlog"
 	"$@" > "$hlog" 2>&1 &
 	hpid=$!
+	# A4: the planes are on screen only until the revoke, so the hook
+	# $hpre PHASE fires at the `before_revoke` record (hmarkpre), before
+	# the hold-start wait below.
+	if [ -n "${hpre:-}" ]; then
+		t=0
+		while ! grep -Eq "$hmarkpre" "$hlog" && kill -0 "$hpid" 2>/dev/null \
+			&& ! grep -q '^VERDICT ' "$hlog" \
+			&& [ "$t" -lt $((start_wait * 10)) ]; do
+			sleep 0.1; t=$((t + 1))
+		done
+		[ "$t" -lt $((start_wait * 10)) ] || note "$hrow: no before_revoke record in ${start_wait}s, hook $hpre fired on the timeout"
+		runhook "$hrow" "$hpre" "$hlab"
+		hpre=
+	fi
 	t=0
 	while ! grep -Eq "${hmark:-^commit }" "$hlog" && kill -0 "$hpid" 2>/dev/null \
 		&& ! grep -q '^VERDICT ' "$hlog" \
@@ -489,7 +509,11 @@ row_a3() {
 
 row_a4() {
 	d=$out/A4; mkdir -p "$d"; f=$d/revoke.log
-	hmark='^step '
+	# before-revoke at the `before_revoke` record (planes on screen);
+	# hold-start at the `hold` record the harness prints once the revoke
+	# is done.
+	hpre=before-revoke hmarkpre='^before_revoke '
+	hmark='^hold '
 	# shellcheck disable=SC2086
 	run_held A4 "" hold-start hold-end "$f" \
 		"$harness" $common --source kernel-lease --frames 60 --buffers 3 \
