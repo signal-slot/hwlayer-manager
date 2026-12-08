@@ -8,9 +8,9 @@
 //! scripts/vkms-vm-test.sh
 //! ```
 //!
-//! That script runs the ignored tests of the `vkms` and `vkms_fence` binaries
-//! only; this binary needs its own build step and command line in it. Do not
-//! load vkms on a desktop machine. vkms is virtual: a pass says nothing about
+//! That script builds this binary, copies it into the VM and runs its ignored
+//! tests after those of `vkms` and `vkms_fence`. Do not load vkms on a desktop
+//! machine. vkms is virtual: a pass says nothing about
 //! any SoC's fence handling or timing.
 
 use std::os::fd::AsFd;
@@ -127,7 +127,9 @@ fn a_commit_with_an_out_fence_signals_after_the_flip() {
             layers: &layers,
         })
         .unwrap();
-    // Take it before the latch is dispatched; after that the backend closes it.
+    // The first commit on an output is a blocking modeset: its page-flip
+    // event was already dispatched inside `present`. The backend keeps the
+    // out-fence across the latch, until the next commit or this take.
     let fence = engine
         .backend_mut()
         .take_out_fence(out)
@@ -144,5 +146,5 @@ fn a_commit_with_an_out_fence_signals_after_the_flip() {
     let ready = poll(&mut fds, Some(&timeout)).unwrap();
     assert_eq!(ready, 1, "out-fence did not signal within 2 s of the flip");
     assert!(fds[0].revents().contains(PollFlags::IN));
-    println!("VERDICT vkms_outfence: PASS (out-fence signalled after the flip) vkms 2026-11-30");
+    println!("VERDICT vkms_outfence: PASS (out-fence signalled after the flip)");
 }
