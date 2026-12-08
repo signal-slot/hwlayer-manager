@@ -72,7 +72,10 @@ echo "toolchain: $kind ($nm)"
 
 rc=0
 for entry in "${targets[@]}"; do
-	IFS='|' read -r name rt flags <<<"$entry"
+	name=${entry%%|*}
+	rest=${entry#*|}
+	rt=${rest%%|*}
+	flags=${rest#*|}
 	d=$out/$name
 	mkdir -p "$d"
 	echo "== $name ($rt)"
