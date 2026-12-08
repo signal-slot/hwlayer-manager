@@ -6,20 +6,22 @@
 #
 # Run (needs only git, grep and a POSIX sh):
 #   scripts/check-no-board-secrets.sh [BASE_REF]      # see "Base" below
-#   scripts/check-no-board-secrets.sh FILE...         # path form, see below
-#   scripts/check-no-board-secrets.sh -- FILE...      # path form, forced
+#   scripts/check-no-board-secrets.sh FILE_OR_DIR...  # path form, see below
+#   scripts/check-no-board-secrets.sh -- FILE_OR_DIR...  # path form, forced
 #   scripts/check-no-board-secrets.test.sh            # self-test
 #
 # Scans the ADDED lines of `git diff BASE_REF...HEAD` and every line of the
 # commit messages of `git log BASE_REF..HEAD`. Existing content is not scanned.
 #
-# Path form: when every argument is an existing regular file, or the
-# arguments follow a leading "--", EVERY line of each file is scanned with the
-# same patterns, allowlist, exclusions and FIXTURES (matched on the path as
-# given, a leading ./ removed). No commit message is scanned and no base ref
-# is needed. Hits print as "kind: file:line: text". Exit 0 clean, 1 hits, 2
-# if an argument after "--" is not a file, or if a non-file argument is mixed
-# with others. One argument that is not a file is a BASE_REF as below.
+# Path form: when every argument is an existing regular file or directory,
+# or the arguments follow a leading "--", EVERY line of each file is scanned
+# with the same patterns, allowlist, exclusions and FIXTURES (matched on the
+# path as given, a leading ./ removed). A directory argument expands to every
+# regular file under it, recursively and sorted; an empty directory scans
+# nothing and exits 0. No commit message is scanned and no base ref is
+# needed. Hits print as "kind: file:line: text". Exit 0 clean, 1 hits, 2 if an
+# argument after "--" is neither file nor directory, or if such an argument is
+# mixed with others. One argument that is neither is a BASE_REF as below.
 #
 # Base: an explicit BASE_REF is used as given and exit 2 if it does not exist.
 # With no argument the first of origin/main, main, refs/remotes/origin/HEAD
@@ -174,28 +176,52 @@ if [ "${1:-}" = "--c7" ]; then
     echo ok
     exit 0
 fi
-# Path form: every argument is an existing regular file, or the arguments
-# follow a leading "--". Whole files are scanned; no commit messages.
+# Path form: every argument is an existing regular file or directory, or the
+# arguments follow a leading "--". Whole files are scanned; no commit
+# messages. A directory expands to every regular file under it (recursive,
+# sorted).
 filemode=0
+dashdash=0
 if [ "${1:-}" = "--" ]; then
     shift
     filemode=1
+    dashdash=1
     if [ "$#" -eq 0 ]; then
-        echo "usage: $0 -- FILE..." >&2
+        echo "usage: $0 -- FILE_OR_DIR..." >&2
         exit 2
     fi
     for a in "$@"; do
-        [ -f "$a" ] || {
-            echo "check-no-board-secrets: not a file: $a" >&2
+        [ -f "$a" ] || [ -d "$a" ] || {
+            echo "check-no-board-secrets: not a file or directory: $a" >&2
             exit 2
         }
     done
 elif [ "$#" -ge 1 ]; then
-    allfiles=1
+    allpaths=1
     for a in "$@"; do
-        [ -f "$a" ] || allfiles=0
+        [ -f "$a" ] || [ -d "$a" ] || allpaths=0
     done
-    [ "$allfiles" -eq 1 ] && filemode=1
+    [ "$allpaths" -eq 1 ] && filemode=1
+fi
+if [ "$filemode" -eq 1 ]; then
+    argsfile=$(mktemp "${TMPDIR:-/tmp}/nbs-args.XXXXXX") || exit 2
+    for a in "$@"; do
+        if [ -d "$a" ]; then
+            find "$a" -type f | LC_ALL=C sort >>"$argsfile"
+        else
+            printf '%s\n' "$a" >>"$argsfile"
+        fi
+    done
+    set --
+    while IFS= read -r a; do
+        set -- "$@" "$a"
+    done <"$argsfile"
+    rm -f "$argsfile"
+    if [ "$#" -eq 0 ]; then
+        echo "check-no-board-secrets: no files to scan" >&2
+        echo ok
+        exit 0
+    fi
 fi
 if [ "$filemode" -eq 0 ] && [ "$#" -gt 1 ]; then
     echo "usage: $0 [BASE_REF] | FILE... | -- FILE..." >&2

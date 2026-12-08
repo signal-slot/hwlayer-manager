@@ -51,6 +51,22 @@ check two-files 1 "ipv4: hit.txt:2:" hit.txt hit2.txt
 grep -q "ipv4: hit2.txt:1:" "$root/out" || { echo "FAIL two-files: hit2 missing"; fail=1; }
 check dotslash 1 "ipv4: hit.txt:2:" ./hit.txt
 
+# Directory arguments.
+mkdir -p cleandir hitdir/sub/deep emptydir
+printf 'fine\n' >cleandir/a.txt
+printf 'ok\n' >hitdir/ok.txt
+printf 'board at %s\n' "$ip" >hitdir/sub/deep/h.txt
+check dir-clean 0 "" cleandir
+check dir-clean-slash 0 "" cleandir/
+check dir-hit 1 "ipv4: hitdir/sub/deep/h.txt:1:" hitdir
+check dir-dashdash 1 "ipv4: hitdir/sub/deep/h.txt:1:" -- hitdir
+check dir-mixed 1 "ipv4: hit.txt:2:" cleandir hit.txt
+check dir-mixed-clean 0 "" cleandir clean.txt
+check dir-two 1 "ipv4: hitdir/sub/deep/h.txt:1:" cleandir hitdir
+check dir-empty 0 "" emptydir
+check dir-missing-mixed 2 "" cleandir nosuchname
+check single-nonexistent 2 "unknown base ref" nosuchname
+
 # BASE_REF form unchanged: unknown ref exit 2; topic commit with hit exit 1.
 check unknown-ref 2 "unknown base ref" nosuchref
 git checkout -q -b topic
