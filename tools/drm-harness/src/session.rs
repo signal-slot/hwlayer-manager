@@ -464,7 +464,14 @@ impl Session {
     /// they are now: after a mode change, the new size. Buffers of the old
     /// engine are forgotten; their memory goes with the descriptor. Buffer
     /// ids keep counting, so producers never see one twice.
+    ///
+    /// Events queued by `wait_presented` are never carried over: a new
+    /// engine numbers its submissions from 1 again, so an old Presented,
+    /// Dropped or DeviceLost could be taken for the new engine's own. A
+    /// queued Released is discarded silently (buffer ids do not clash); any
+    /// other queued event is an error, and the queue is empty either way.
     pub fn reopen(&mut self) -> Result<(), String> {
+        discard_pending(&mut self.pending)?;
         let fd = self
             .engine
             .backend()
@@ -921,6 +928,22 @@ impl Session {
 /// Splits a drained batch at the event that ends a wait for `submission`
 /// (its `Presented`, its `Dropped`, or `DeviceLost`). Returns the events up
 /// to and including it, the events after it, and the outcome if it was met.
+/// Empties the queue ahead of an engine swap. Released events go silently;
+/// any other event is reported, since it belongs to the old engine.
+pub(crate) fn discard_pending(pending: &mut VecDeque<DisplayEvent>) -> Result<(), String> {
+    let stale: Vec<DisplayEvent> = pending
+        .drain(..)
+        .filter(|e| !matches!(e, DisplayEvent::Released { .. }))
+        .collect();
+    if stale.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "reopen: events of the old engine were still queued: {stale:?}"
+        ))
+    }
+}
+
 pub(crate) fn split_at_end(
     batch: Vec<DisplayEvent>,
     submission: SubmissionId,
@@ -1111,6 +1134,34 @@ mod split_tests {
         DisplayEvent::Released {
             buffer: BufferId(n),
         }
+    }
+
+    #[test]
+    fn discard_pending_drops_released_silently() {
+        let mut q: VecDeque<DisplayEvent> = [released(1), released(2)].into();
+        assert!(discard_pending(&mut q).is_ok());
+        assert!(q.is_empty());
+    }
+
+    #[test]
+    fn discard_pending_never_carries_an_old_end_event() {
+        // What wait_presented leaves behind: [Presented{1}, Released].
+        // Events after the awaited end are queued: [Presented{0}, Released].
+        let (_, rest, end) = split_at_end(
+            vec![presented(1), presented(0), released(3)],
+            SubmissionId(1),
+        );
+        assert!(matches!(end, Some(Ok(()))));
+        let mut q: VecDeque<DisplayEvent> = rest.into();
+        let err = discard_pending(&mut q).unwrap_err();
+        assert!(err.contains("Presented"), "{err}");
+        assert!(q.is_empty());
+        // The new engine's own event is what ends the wait for submission 1.
+        let (_, _, end) = split_at_end(vec![presented(1)], SubmissionId(1));
+        assert!(matches!(end, Some(Ok(()))));
+        let mut q: VecDeque<DisplayEvent> = [released(1), DisplayEvent::DeviceLost].into();
+        assert!(discard_pending(&mut q).is_err());
+        assert!(q.is_empty());
     }
 
     #[test]
