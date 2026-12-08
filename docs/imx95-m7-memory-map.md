@@ -284,9 +284,11 @@ What that needs (all **inferred**; none of it was tried or built):
   2026-11-27 snapshot also has a 4 KiB `rsc-table`, so there is no known
   mismatch for that region. No document or board app states a 1 MiB
   `rsc-table` as its own figure any more: `imx95-m7-fb-memory.md` gives
-  4 KiB; `imx95-m7-rproc-load.md` and `imx95-m2-blocker-report.md` only
-  quote an older 1 MiB statement (read from source: `grep -rn '1 MiB'
-  docs/ tests/board/`, 2026-11-30).
+  4 KiB; `imx95-m7-rproc-load.md` records that the earlier 1 MiB statement
+  was corrected, and row D1 of `imx95-m2-blocker-report.md` now reports
+  the 4 KiB figure and calls the 1 MiB figure stale (read from source:
+  that row as of 2026-12-08; the earlier `grep -rn '1 MiB' docs/
+  tests/board/` was run 2026-11-30).
 - Whether the DPU may bus-master into `m7_reserved` under the Verdin SM
   configuration, and whether it can reach any M7MIX address (**not found**).
 - Any figure from the i.MX95 reference manual itself (not public here).
