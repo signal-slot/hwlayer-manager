@@ -142,6 +142,7 @@ revoke)
 	echo "step label=revoke frames_before=60 buffers_per_plane=3"
 	echo "progress frame=60 presented=60 dropped=0 releases=118 violations=0"
 	echo "before_revoke frames=60 releases=118 on_screen=3,6"
+	[ -z "$MOCK_HOLD" ] || echo "pre_revoke_hold ms=3000 frames=$MOCK_HOLD"
 	[ "$mode" = commitafter ] && echo "commit step=revoke submission=61 validate_us=1 commit_us=1 latency_us=1"
 	fa="Err(Backend(DeviceLost))"; lost=1; busy=-
 	[ "$mode" = nolost ] && { fa="Ok(())"; lost=0; }
@@ -267,6 +268,8 @@ if [ "$tm" != nofile ]; then
 			for (i = 0; i < dr; i++) ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=replaced")
 			for (i = 0; i < rel; i++) ev("released seq=" n " t=1 at=0 buf=1 sub=1") }
 		$1 == "before_revoke" { f = kv($0, "frames") + 0
+			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
+		$1 == "pre_revoke_hold" { f = kv($0, "frames") + ENVIRON["MOCK_HOLD_SKEW"]
 			for (i = 0; i < f; i++) { ev("commit seq=" n " t=1 at=0 out=0 result=ok sub=1"); ev("latched seq=" n " t=1 at=0 out=0 sub=1") } }
 		$1 == "before_revoke" && prov == "pending-loss" && ENVIRON["MOCK_PROV"] != "none" { ev("dropped seq=" n " t=1 at=0 out=0 sub=1 reason=device_lost") }
 		$1 == "before_loss" && prov == "latch-timeout" && ENVIRON["MOCK_PROV"] != "none" { ev("latch_timeout seq=" n " t=1 at=0 out=0 sub=1") }
@@ -719,6 +722,14 @@ print(int((f(sys.argv[2])-f(sys.argv[1])).total_seconds()))' "$hs" "$he" 2>/dev/
 done
 grep -q '^A5 modeset BLOCKED ' "$T/stdout" && ok || bad "host-time case: A5 not BLOCKED"
 grep -q '^A1 startup FAIL ' "$T/stdout" && ok || bad "host-time case: A1 not FAIL"
+
+# ---- A4 trace count with a pre_revoke_hold record: latched = frames + hold frames
+E="MOCK_HOLD=7"; t "A4 hold: matching trace count" A4 "SCENARIO lease-loss PASS" 0 --trace
+E="MOCK_HOLD=7 MOCK_HOLD_SKEW=1"; t "A4 hold: off by one (more)" A4 "SCENARIO lease-loss FAIL" 1 --trace
+has A4 "trace: latched=68 but the harness's records say 67"
+E="MOCK_HOLD=7 MOCK_HOLD_SKEW=-1"; t "A4 hold: off by one (fewer)" A4 "SCENARIO lease-loss FAIL" 1 --trace
+has A4 "trace: latched=66 but the harness's records say 67"
+E=""; t "A4 without hold record unchanged" A4 "SCENARIO lease-loss PASS" 0 --trace
 
 # ---- A4_PRE_REVOKE_MS: --pre-revoke-ms only with a hook
 printf '#!/bin/sh\nexit 0\n' > "$T/hookpre"; chmod +x "$T/hookpre"

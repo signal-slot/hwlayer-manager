@@ -44,7 +44,9 @@
 #                     modeset (A5): the same for commit and latched
 #                     recovery (A6): commit >= records, latched == records
 #                       with latency_us
-#                     revoke (A4): latched == before_revoke frames,
+#                     revoke (A4): latched == before_revoke frames, plus
+#                       the `pre_revoke_hold frames=` record's frames when
+#                       the hold ran (--hook sets --pre-revoke-ms),
 #                       device_lost == device_lost_events
 #                     rotate (A2): latched == presented, dropped == dropped,
 #                       released == releases, commit >= presented
@@ -298,7 +300,11 @@ check_trace() {
 		texpect released "$tre" "$(fld "$tl" rotate_result releases)"
 		[ "$tc" -ge "${p:-0}" ] 2>/dev/null || fail "trace: commit=$tc below presented=$p" ;;
 	revoke)
-		texpect latched "$tla" "$(fld "$tl" before_revoke frames)"
+		# `pre_revoke_hold frames=H` (A4 with --hook): the harness's
+		# `present` waits for each held frame's `Presented`, so all H
+		# latch before the revoke. Expected latched = frames + H, exact.
+		hf=$(fld "$tl" pre_revoke_hold frames)
+		texpect latched "$tla" $(( $(fld "$tl" before_revoke frames) + ${hf:-0} ))
 		texpect device_lost "$tdl" "$(fld "$tl" revoke_result device_lost_events)" ;;
 	esac
 }
