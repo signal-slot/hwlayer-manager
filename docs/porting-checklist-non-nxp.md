@@ -190,9 +190,9 @@ document that holds it.
 | --- | --- |
 | Find out | Whether the SoW §10 hardware scenarios pass on the new driver, and whether every trace event parses and agrees with the harness's own records |
 | How | `scripts/board-scenarios.sh --trace --hook CMD HARNESS` over the harness (`tools/drm-harness`); rows A1-A6 are described in [`board-scenarios.md`](board-scenarios.md) and [`../scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md). With `--trace` the script runs the harness's `trace-check` on each trace file (strict parse) and compares its counts with the harness's records. `--hook` is called as `CMD ROW PHASE [LABEL]` for a picture. The format of trace files is [`trace-format.md`](trace-format.md); header rules of a saved trace log are checked by `scripts/check-trace-log.sh` ([`../scripts/check-trace-log-README.md`](../scripts/check-trace-log-README.md)) |
-| STM32MP257 answer | Second run, current main at that time: A1 startup, A2 steady state, A3 stop/restart, A4 lease loss and A5 modeset PASS; A6 display recovery FAIL (exit status 1). Every trace file parsed (`failed=0`) and the cross-check raised no mismatch. For example A2: 1800 commits, 1800 latched, 3598 released, 0 dropped; A4: 60 commits, 120 released, `device_lost` 1; A5: 111 commits, 111 latched, 218 released. The A3 KILL trace holds the header only, because a SIGKILLed process did not flush. Pictures: not observed for every row |
-| Tag | observed 2026-11-28 |
-| Source | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) |
+| STM32MP257 answer | Third run, main `eee299cb`: A1 startup, A2 steady state, A3 stop/restart, A5 modeset and A6 display recovery PASS; A4 lease loss FAILs (exit status 1; `VERDICT revoke FAIL buffer 2 released after the revocation but was not on screen`, the same in three A4-only reruns). Every trace file parsed (`failed=0`) and the cross-check raised no mismatch. For example A2: 1800 commits, 1800 latched, 3598 released, 0 dropped; A4: 60 commits, 120 released, `device_lost` 1; A5: 111 commits, 111 latched, 218 released; A6: 358 commits (357 ok, 1 error), 357 latched, 710 released. The A3 KILL trace holds the header only, because a SIGKILLed process did not flush. Pictures: not observed (KVM capture failed). History: the second run (2026-11-28) had A1-A5 PASS and A6 FAIL, with A4 PASS and the same A2, A4 and A5 counts |
+| Tag | observed 2026-12-08 (third run); observed 2026-11-28 (second run) |
+| Source | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md), [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) |
 
 ## Pitfalls seen on the STM32MP257
 
@@ -206,14 +206,14 @@ document that holds it.
 2. **KVM capture failed in every session.** The NanoKVM's MCP server failed to connect with an HTTP 404 from its
    relay at the start of each session; no screenshot tool was registered. An unauthenticated read of the KVM's front
    page answered HTTP 200 and its MJPEG stream endpoint HTTP 401, so the unit is up and a frame needs a credential
-   that the worker did not have (observed 2026-11-28, third and fourth rehearsals). Do the read-only rehearsal first
+   that the worker did not have (observed 2026-11-28, third and fourth rehearsals). The newest attempt, the seventh rehearsal (2026-12-08), failed the same way: the MCP server did not connect (HTTP 404), no KVM tool was registered, no frame was taken, and its verdict is "capture fails" (observed 2026-12-08, [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md)). Do the read-only rehearsal first
    and have a picture-free fallback (CRC) ready. See [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc).
-3. **A6 display recovery FAILed in both loss modes.** With `--loss master` and with `--loss disable`: the loss was made
+3. **A6 display recovery FAILed in both loss modes on 2026-11-28 and PASSed on 2026-12-08.** With `--loss master` and with `--loss disable`: the loss was made
    and reported (`reported=true`), a new run relatched 177 of 177 commits with the CRTC active at the end, but buffers
    5 and 6 stayed `Scanning` after the loss, so the check that the engine holds no buffer failed. With `--loss master`
    the first attempt failed at `validate` (errno 13) and the second at `commit` (errno 22). Whether the engine or the
    check is wrong is **not decided** in that document, and whether it is specific to LTDC is not known (observed
-   2026-11-28). Run A6 early on a new SoC; do not read a PASS of A1-A5 as proof of recovery. See
+   2026-11-28). The 2026-12-08 rerun (main `eee299cb`) PASSed A6 after the scenario check change (`still_busy` no longer fails the row); the engine side is as before, with buffers 7 and 8 staying `Scanning`, and whether the engine should release them stays open. The same rerun FAILs A4 (lease loss), which PASSed on 2026-11-28 and 2026-11-29; the harness/scenario work owns that defect and it is not fixed here (observed 2026-12-08, [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). Run A6 early on a new SoC; do not read a PASS of A1-A5 as proof of recovery. See
    [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) ("A6 recovery").
 4. **A3 SIGTERM exit code changed between runs.** 143 in the first run (no handler); 0 in the second, where the
    harness handles SIGTERM (observed 2026-11-28). Judge the row by the script's definition, not by the exit code alone.
