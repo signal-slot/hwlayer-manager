@@ -7,7 +7,7 @@ of M1, M2 or M3. No relay address, id or board address is written here; the reco
 
 Sources: the KVM rows of `docs/platform-capabilities.md` (STM32MP257 section; the file `stm32mp257-kvm.md` was folded into it), the other board pages (formerly `docs/observed`) that mention a
 KVM, `scripts/camera-check-README.md`, `docs/open-issues.md` X-05. [`stm32mp257-kvm-404-analysis.md`](stm32mp257-kvm-404-analysis.md)
-(written 2026-11-29, host-only) covers the STM32MP257 rows below up to the fourth rehearsal (it counts seven attempts; with the fifth rehearsal below, `docs/platform-capabilities.md` (STM32MP257 section) holds five `## KVM rehearsal` sections), no frame ever, the cause is
+(written 2026-11-29, host-only) covers the STM32MP257 rows below up to session D (2026-11-30 03:07 UTC): it counts ten attempts with the MCP server, all failing with HTTP 404 and no tool, plus the two unauthenticated 2026-11-29 web probes (`stm32mp257-kvm-alt-capture-2026-11-29.md` and `stm32mp257-kvm-mjpeg-2026-11-29.md`, both deleted from the working tree and readable with `git show 7a876efb^:docs/observed/<name>`), and five `## KVM rehearsal` sections of the old `stm32mp257-kvm.md` (the earlier version of that analysis counted seven attempts, before the 02:03 retry, the fifth rehearsal and session D); no frame ever, the cause is
 **inferred** (the relay has no route for the MCP path, a wrong id or path, or a stopped MCP agent; the records cannot
 choose), and the board, the checker and the unit's web server are excluded as causes.
 
@@ -36,7 +36,7 @@ self-test). All dates are the dates in the cited files.
 | STM32MP257F-DK, A1-A6 scenario run | 2026-11-28 | not observed for every row | KVM MCP server again failed to connect; hook only logged | no | `docs/stm32mp257-board-scenarios.md` and `docs/stm32mp257-board-scenarios-2026-11-28-trace.md` (2026-11-28) |
 
 Not in the table: boards with no KVM recorded at all (AM62P, i.MX95, Zephyr targets) are outside this comparison.
-`docs/platform-capabilities.md` (STM32MP257 section) records five rehearsals at this tip; the newest is the fifth (2026-11-29 05:58 UTC). Session D (2026-11-30 03:07 UTC) is a sixth STM32MP257 failure with the same HTTP 404 status (observed 2026-11-30; `docs/stm32mp257-ltdc-session-d-2026-11-30.md`).
+`docs/platform-capabilities.md` (STM32MP257 section) records five rehearsals; the newest of them is the fifth (2026-11-29 05:58 UTC). Session D (2026-11-30 03:07 UTC) is a sixth STM32MP257 failure with the same HTTP 404 status (observed 2026-11-30; `docs/stm32mp257-ltdc-session-d-2026-11-30.md`). In the analysis's row count (ten MCP attempts) it is row 11 of the analysis table (the "sixth" here counts the failure rows of the table above, not the analysis rows). Newer records (`docs/observed/stm32mp257-kvm.md`, rehearsal of 2026-12-08) are not counted in the analysis.
 
 What `scripts/camera-check-README.md` says (read from source): its "Using a KVM capture instead of a camera" section
 is "a procedure, not a result"; it records that no KVM frame from the STM32MP257F-DK has been checked, and the capture
