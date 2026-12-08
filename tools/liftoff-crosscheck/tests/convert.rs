@@ -1,7 +1,9 @@
 //! Converts every probe fixture and checks the result against the fixture text.
 //! Reads only files inside this crate.
 
-use liftoff_crosscheck::probe::{convert, convert_with, Converted, ErrorKind};
+use liftoff_crosscheck::probe::{
+    convert, convert_opts, convert_with, Converted, ErrorKind, FormatSource, Options,
+};
 use liftoff_crosscheck::xcheck::{self, OriginKind, PlaneKind, ZposDef};
 
 fn fixture(name: &str) -> String {
@@ -220,4 +222,160 @@ fn synthetic_imx95_stream_matches_the_committed_xcheck() {
         c.xcheck.outputs[0].refresh_mhz,
         committed.outputs[0].refresh_mhz
     );
+}
+
+fn topology(name: &str) -> xcheck::XCheck {
+    let p = format!("{}/topologies/{name}", env!("CARGO_MANIFEST_DIR"));
+    xcheck::read(&std::fs::read_to_string(&p).unwrap()).unwrap()
+}
+
+/// `--formats-from`: the BCM dumps get the format lists of the planes with
+/// the same id and kind in the named topology, and say so in their origin.
+#[test]
+fn bcm_dumps_take_formats_only_from_a_named_topology() {
+    for (dump, topo) in [
+        ("bcm2711-cm4.probe.txt", "bcm2711.xcheck"),
+        ("bcm2712.probe.txt", "bcm2712.xcheck"),
+    ] {
+        let from = topology(topo);
+        let opts = Options {
+            allow_missing_formats: false,
+            formats_from: Some(FormatSource {
+                name: topo,
+                topology: &from,
+            }),
+        };
+        let c = convert_opts(&fixture(dump), &opts).unwrap();
+        check_planes(dump, &c);
+        assert!(!c.formats_incomplete, "{dump}");
+        assert!(c.planes_without_formats.is_empty());
+        assert_eq!(c.formats_copied.len(), 16, "{dump}");
+        for p in &c.xcheck.planes {
+            let q = from.planes.iter().find(|q| q.id == p.id).unwrap();
+            assert_eq!(p.formats, q.formats, "{dump}: plane {}", p.id);
+            assert!(!p.formats.is_empty());
+        }
+        let origin = &c.xcheck.origin.text;
+        assert!(
+            origin.contains(&format!("copied from {topo} (observed ")),
+            "{origin}"
+        );
+        assert!(origin.contains("not printed in this dump"), "{origin}");
+        assert!(!origin.contains("formats incomplete"), "{origin}");
+        round_trip(&c);
+    }
+}
+
+#[test]
+fn formats_from_never_fills_planes_the_file_lacks_or_of_another_kind() {
+    // A source topology with only plane 67's formats (a primary, as in the
+    // dump): the other 15 stay without formats and are refused, unless
+    // allowed, then flagged.
+    let mut from = topology("bcm2711.xcheck");
+    from.planes.retain(|p| p.id == 67);
+    let src = FormatSource {
+        name: "one-plane.xcheck",
+        topology: &from,
+    };
+    let text = fixture("bcm2711-cm4.probe.txt");
+    let refuse = Options {
+        allow_missing_formats: false,
+        formats_from: Some(src),
+    };
+    match convert_opts(&text, &refuse).unwrap_err().kind {
+        ErrorKind::FormatsMissing { planes } => {
+            assert_eq!(planes.len(), 15);
+            assert!(!planes.contains(&67));
+        }
+        k => panic!("{k:?}"),
+    }
+    let allow = Options {
+        allow_missing_formats: true,
+        formats_from: Some(src),
+    };
+    let c = convert_opts(&text, &allow).unwrap();
+    assert_eq!(c.formats_copied, [67]);
+    assert!(c.formats_incomplete);
+    assert_eq!(c.planes_without_formats.len(), 15);
+    assert!(c
+        .xcheck
+        .origin
+        .text
+        .contains("copied from one-plane.xcheck"));
+    assert!(c.xcheck.origin.text.contains("formats incomplete"));
+    // Another kind for the same id is refused, not copied.
+    from.planes[0].kind = PlaneKind::Overlay;
+    let e = convert_opts(
+        &text,
+        &Options {
+            allow_missing_formats: true,
+            formats_from: Some(FormatSource {
+                name: "wrong-kind.xcheck",
+                topology: &from,
+            }),
+        },
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("not copying its formats"), "{e}");
+    // A format list the dump prints is never replaced.
+    let full = topology("bcm2711.xcheck");
+    let text = text.replacen("plane 67", "  formats (1): XR24\nplane 67", 1);
+    let c = convert_opts(
+        &text,
+        &Options {
+            allow_missing_formats: false,
+            formats_from: Some(FormatSource {
+                name: "bcm2711.xcheck",
+                topology: &full,
+            }),
+        },
+    )
+    .unwrap();
+    assert_eq!(c.xcheck.planes[0].formats.len(), 1);
+    assert!(!c.formats_copied.contains(&c.xcheck.planes[0].id));
+    assert_eq!(c.formats_copied.len(), 15);
+}
+
+#[test]
+fn convert_command_line_opts_in_and_names_the_source() {
+    let bin = env!("CARGO_BIN_EXE_liftoff-crosscheck");
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let dump = format!("{dir}/fixtures/bcm2711-cm4.probe.txt");
+    // Refused without an opt-in.
+    let out = std::process::Command::new(bin)
+        .args(["convert", &dump])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not inventing one"));
+    // --formats-from: complete, the file named in a comment and the origin.
+    let out = std::process::Command::new(bin)
+        .args(["convert", &dump, "--formats-from"])
+        .arg(format!("{dir}/topologies/bcm2711.xcheck"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("# formats copied from bcm2711.xcheck: planes ["));
+    assert!(!text.contains("formats incomplete"));
+    // Only the file name of the source, no directory, is written.
+    for l in text.lines().filter(|l| l.contains("copied from")) {
+        assert!(!l.contains("topologies/"), "{l}");
+    }
+    let x = xcheck::read(&text).unwrap();
+    assert!(x.origin.text.contains("copied from bcm2711.xcheck"));
+    assert!(x.planes.iter().all(|p| !p.formats.is_empty()));
+    // --allow-missing-formats alone: flagged, and the comment says that run
+    // and sweep refuse it.
+    let out = std::process::Command::new(bin)
+        .args(["convert", &dump, "--allow-missing-formats"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("# formats incomplete: planes without formats"));
+    assert!(text.contains("run and sweep refuse this topology"));
 }

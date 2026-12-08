@@ -20,7 +20,18 @@
 //!   [`ErrorKind::FormatsMissing`]; [`convert_with`] with
 //!   `allow_missing_formats` produces the topology with empty format lists and
 //!   flags it: [`Converted::formats_incomplete`] and the words
-//!   `formats incomplete` in the origin text.
+//!   `formats incomplete` in the origin text. `run` and `sweep` refuse such a
+//!   topology (`compare::planes_without_formats`); it is for reading, not for
+//!   comparing.
+//! * [`convert_opts`] with [`Options::formats_from`] takes the format lists of
+//!   format-less planes from a **named** xcheck topology instead (the
+//!   command line's `--formats-from FILE`): each such plane gets the list of
+//!   the plane with the same id and kind in that file. The planes and the
+//!   file (name, origin kind and date) are written into the origin text
+//!   (`formats of planes [..] copied from <name> (<kind> <date>), not printed
+//!   in this dump`) and listed in [`Converted::formats_copied`]. A plane the
+//!   file lacks, or has with no formats, stays without formats; a plane the
+//!   file has with another kind is refused. Nothing is invented.
 //! * The probe prints at most [`MAX_FORMATS`] formats per plane. A list of
 //!   exactly that length may be cut, so it is marked: the plane id is in
 //!   [`Converted::truncated_planes`] and the origin text says
@@ -62,6 +73,28 @@ pub struct Converted {
     pub planes_without_formats: Vec<u32>,
     /// Planes whose format list has the probe's cut length and may be cut.
     pub truncated_planes: Vec<u32>,
+    /// Planes whose format list was copied from [`Options::formats_from`].
+    pub formats_copied: Vec<u32>,
+}
+
+/// A named topology whose plane format lists fill planes the dump prints
+/// without formats.
+#[derive(Clone, Copy, Debug)]
+pub struct FormatSource<'a> {
+    /// Name written into the origin text (a file name, no directory).
+    pub name: &'a str,
+    /// The topology; only its planes' `id`, `kind` and `formats` are read.
+    pub topology: &'a XCheck,
+}
+
+/// Options of [`convert_opts`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Options<'a> {
+    /// Keep planes that still have no formats (flagged `formats incomplete`)
+    /// instead of refusing the dump.
+    pub allow_missing_formats: bool,
+    /// Take missing format lists from this topology (module docs).
+    pub formats_from: Option<FormatSource<'a>>,
 }
 
 /// Why a probe text was refused.
@@ -121,6 +154,20 @@ pub fn convert(text: &str) -> Result<Converted, Error> {
 /// Convert; with `allow_missing_formats`, planes without formats get an empty
 /// list and the result is flagged `formats incomplete` instead of refused.
 pub fn convert_with(text: &str, allow_missing_formats: bool) -> Result<Converted, Error> {
+    convert_opts(
+        text,
+        &Options {
+            allow_missing_formats,
+            formats_from: None,
+        },
+    )
+}
+
+/// Convert with [`Options`]: format lists of planes the dump prints without
+/// formats may be copied from a named topology; planes still without formats
+/// are refused unless `allow_missing_formats`.
+pub fn convert_opts(text: &str, opts: &Options<'_>) -> Result<Converted, Error> {
+    let allow_missing_formats = opts.allow_missing_formats;
     let mut header: Vec<(&str, &str)> = Vec::new();
     let mut outputs: Vec<Output> = Vec::new();
     let mut planes: Vec<Plane> = Vec::new();
@@ -212,6 +259,32 @@ pub fn convert_with(text: &str, allow_missing_formats: bool) -> Result<Converted
             kind: ErrorKind::NoOutput,
         });
     }
+    let mut copied: Vec<u32> = Vec::new();
+    if let Some(src) = &opts.formats_from {
+        for (p, has) in planes.iter_mut().zip(has_formats.iter_mut()) {
+            if *has {
+                continue;
+            }
+            let Some(q) = src.topology.planes.iter().find(|q| q.id == p.id) else {
+                continue;
+            };
+            if q.kind != p.kind {
+                return bad(
+                    0,
+                    format!(
+                        "plane {} is {:?} in the dump but {:?} in {}; not copying its formats",
+                        p.id, p.kind, q.kind, src.name
+                    ),
+                );
+            }
+            if q.formats.is_empty() {
+                continue;
+            }
+            p.formats = q.formats.clone();
+            *has = true;
+            copied.push(p.id);
+        }
+    }
     let without: Vec<u32> = planes
         .iter()
         .zip(&has_formats)
@@ -234,6 +307,14 @@ pub fn convert_with(text: &str, allow_missing_formats: bool) -> Result<Converted
         OriginKind::Synthetic => ", synthetic, no hardware claim",
         OriginKind::Source => ", from source, no hardware claim",
     });
+    if let (Some(src), false) = (&opts.formats_from, copied.is_empty()) {
+        text.push_str(&format!(
+            "; formats of planes {copied:?} copied from {} ({} {}), not printed in this dump",
+            src.name,
+            crate::compare::origin_word(src.topology.origin.kind),
+            src.topology.origin.date
+        ));
+    }
     if !without.is_empty() {
         text.push_str("; formats incomplete: no per-plane format lists, none invented");
     }
@@ -267,6 +348,7 @@ pub fn convert_with(text: &str, allow_missing_formats: bool) -> Result<Converted
         formats_incomplete: !without.is_empty(),
         planes_without_formats: without,
         truncated_planes: truncated,
+        formats_copied: copied,
     })
 }
 

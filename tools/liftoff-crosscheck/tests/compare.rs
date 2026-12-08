@@ -3,7 +3,7 @@
 
 use composition_core::planner::PlanError;
 use liftoff_crosscheck::compare::{
-    classify, compare, compare_both, Class, CoreResult, LiftoffSource, ModelCommit, Side,
+    classify, compare, compare_both, Class, CoreResult, LiftoffSource, ModelCommit, Side, TimedOut,
 };
 use liftoff_crosscheck::model::{Model, Setting};
 use liftoff_crosscheck::pipe::{
@@ -256,7 +256,8 @@ fn unstable_skipped_and_deadline() {
         [
             Class::Unstable,
             Class::Skipped("liftoff:unknown-buffer".into()),
-            Class::Skipped("deadline".into()),
+            // A libliftoff deadline is a timeout of that side, never compared.
+            Class::Timeout(TimedOut::Liftoff),
             Class::Skipped("InvalidSource".into()),
         ]
     );

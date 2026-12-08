@@ -41,15 +41,63 @@ Then, from `tools/liftoff-crosscheck/`:
 # format lists are flagged in comments, or refused):
 cargo run -- convert fixtures/rk3588.probe.txt
 
+# A dump without per-plane format lists (the BCM dumps) is refused. Two
+# explicit opt-ins: take the lists from a named topology file (planes with the
+# same id and kind; the file is named in the origin), or keep them empty
+# (flagged `formats incomplete`; run and sweep refuse such a topology):
+cargo run -- convert fixtures/bcm2711-cm4.probe.txt --formats-from topologies/bcm2711.xcheck
+cargo run -- convert fixtures/bcm2711-cm4.probe.txt --allow-missing-formats
+
 # Compare the frames of one file, both model settings, every frame listed;
 # --trace adds each TEST_ONLY request with the model's answer and reason:
-cargo run -- run fixtures/imx95-synthetic.xcheck --driver <driver> [--trace]
+cargo run -- run fixtures/imx95-synthetic.xcheck --driver <driver> [--trace] \
+    [--frame-budget-ms MS]
 
 # Generate frames for the file's topology (its first output) and compare them;
 # the file's own frames are compared too, as family `file`:
 cargo run -- sweep fixtures/imx95-synthetic.xcheck --driver <driver> \
-    [--out DIR] [--samples N] [--seed N]
+    [--out DIR] [--samples N] [--seed N] [--frame-budget-ms MS]
 ```
+
+`--formats-from FILE`: each plane the dump prints without formats gets the
+format list of the plane with the same id in `FILE`; a plane `FILE` lacks (or
+lists without formats) stays without, and a plane of another kind there is
+refused. The output says which planes were filled from which file (comment
+and origin text: `formats of planes [..] copied from <file name> (<origin
+kind> <date>), not printed in this dump`). Nothing is invented: what is copied
+carries the source file's own origin, not the dump's.
+
+`run` and `sweep` refuse a topology in which a plane that reaches an output
+has no format list, with a message naming the planes: core could place no
+layer there while libliftoff would see no `IN_FORMATS` blob, so the result
+would compare a gap, not the planners.
+
+`--frame-budget-ms MS`: the same wall-clock budget per frame for each side
+(design plan section 4, fairness). libliftoff gets it as its own `timeout_ns`
+(the driver's `--timeout-ns`; the model's answers over the pipe count against
+it); core runs with a check that gives up once the budget is spent, and its
+whole call is timed (the model check included). A frame on which a side used
+its whole budget is `not-compared(timeout:<core|liftoff|both>)`, never an
+agreement or a disagreement, and is kept as a finding file for replay. The
+budget is printed in the report header. Default: no budget, which changes
+nothing against earlier runs (core's `SearchLimits`, the driver's 60 s
+default timeout); a libliftoff deadline then still counts as
+`not-compared(timeout:liftoff)`. A time bound depends on the host: a frame
+near the budget may fall on either side of it in another run, which is why a
+timeout is never compared.
+
+Where the time goes without a budget (measured 2026-12-08 on an x86_64 host,
+`topologies/bcm2711.xcheck`, no hardware claim): libliftoff's exhaustive
+search on the `zperm` frames with disjoint layers. In the driver's own
+accept-all mode it made 147 518 test commits for an 8-layer frame (about
+2.7 s) and 537 973 for a 9-layer frame (about 10 s), several times more per
+added layer; in a sweep every commit is a pipe round trip to the model (about
+30 000 per second). With `--frame-budget-ms 1000`, the first `zperm` file
+(250 frames, 2 to 11 layers) ran in 5.4 minutes; 70 (structural) and 71
+(full) frames, all disjoint ones with 7 or more layers, were
+`not-compared(timeout:liftoff)`, the rest both-accept.
+`tests/sweep_bounds.rs` reproduces the growth on 4 to 6 layers and the bound
+on a 10-layer frame (with the built driver; skipped without it).
 
 `sweep` writes into `DIR/<topology>/` (default `$TMPDIR/liftoff-crosscheck-sweep`;
 keep it outside the repository): one xcheck file per generated family and chunk
@@ -80,7 +128,10 @@ count). Each side's assignment is replayed through the model (validity, not
 equality). Classes: `both-accept`, `both-reject`, `core-only`, `liftoff-only`,
 `invalid-assignment(core|liftoff)`, `core-error(<PlanError>)` (any error other
 than `NoPlane`), `skipped(<reason>)` (core's not-well-formed refusals, the
-driver's `skipped:`, `deadline`), `unstable`. Frames with alpha-0 layers are
+driver's `skipped:`), `not-compared(timeout:<core|liftoff|both>)` (a side
+used its per-frame budget, or libliftoff reached its deadline, in either run;
+classed before `unstable`; this replaces the former `skipped(deadline)`),
+`unstable`. Frames with alpha-0 layers are
 their own class (`alpha0` on the line): core plans them without those layers,
 as libliftoff drops them.
 
@@ -93,6 +144,14 @@ An output with id 0 is given a fresh id in the file handed to the driver only
 families `fill`, `zperm`, `fmt`, `scale`, `tie`, `alpha0`, `rand`
 (`notes/frame-generator.md`), every layer inside the output, SplitMix64 with a
 per-case seed, `GEN_VERSION` bumped by any change that alters frames.
+
+No family but `rand` keeps more than `FAMILY_CAP` (500) frames. A larger one
+is thinned deterministically instead of stopping the sweep (`zperm` from 13
+planes on the output, for example `topologies/bcm2712.xcheck`: 504 frames):
+evenly spaced groups are kept (`zperm` keeps the disjoint and overlapping
+frame of an order together), every kept frame keeps its name and index of the
+whole family, and the report prints a `thinned:` line. Families at or below
+the cap are unchanged, so `GEN_VERSION` stays 1.
 
 ## Real device
 

@@ -481,7 +481,23 @@ pub fn run_driver(
     mode: Mode,
     model: &dyn TestCommit,
 ) -> Result<Run, PipeError> {
+    run_driver_with(driver, file, mode, model, None)
+}
+
+/// [`run_driver`] with libliftoff's `timeout_ns` per frame (the driver's
+/// `--timeout-ns`; `None` keeps the driver's default, 60 s). A frame that
+/// reaches it comes back with `deadline=1`.
+pub fn run_driver_with(
+    driver: &Path,
+    file: &Path,
+    mode: Mode,
+    model: &dyn TestCommit,
+    timeout_ns: Option<i64>,
+) -> Result<Run, PipeError> {
     let mut cmd = Command::new(driver);
+    if let Some(t) = timeout_ns {
+        cmd.arg("--timeout-ns").arg(t.to_string());
+    }
     match mode {
         Mode::Pipe => {}
         Mode::DriverAcceptAll => {
