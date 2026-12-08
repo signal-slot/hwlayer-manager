@@ -9,8 +9,7 @@
 //!   complete line is just a shorter log) is not detectable, see the last
 //!   test of the group.
 //! * (b) an unknown `ev=`: exit 1, malformed line named.
-//! * (c) events without an `hdr` line: ACCEPTED today (exit 0, `TRACE hdr 0`).
-//!   The intended behaviour is `#[ignore]`d.
+//! * (c) events without an `hdr` line: exit 1 (see trace_check_strict.rs).
 //! * (d) `trace-check` takes no expected counts; it only prints them, and the
 //!   scripts compare. So a count that is off by one cannot make it exit
 //!   non-zero. The tests pin that the printed counts differ from an off-by-one
@@ -148,22 +147,10 @@ fn an_unknown_event_type_is_rejected() {
 // (c) no hdr
 
 #[test]
-fn events_without_a_hdr_line_are_accepted_today() {
-    // Current behaviour: no hdr is required; the count is just `hdr 0`.
+fn events_without_a_hdr_line_are_rejected() {
     let log = [COMMIT1, LATCHED1].join("\n") + "\n";
     let out = trace_check("nohdr", &log);
-    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    let s = text(&out.stdout);
-    assert_eq!(printed(&s, "hdr"), 0);
-    assert_eq!(printed(&s, "commit"), 1);
-}
-
-#[test]
-#[ignore = "trace-check does not require a hdr line: it exits 0 on events without one"]
-fn events_without_a_hdr_line_are_reported() {
-    let log = [COMMIT1, LATCHED1].join("\n") + "\n";
-    let out = trace_check("nohdr-intended", &log);
-    assert_ne!(out.status.code(), Some(0), "log without hdr accepted");
+    assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("hdr"), "{}", text(&out.stderr));
 }
 

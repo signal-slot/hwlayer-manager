@@ -1,13 +1,7 @@
 //! `drm-harness trace-check` on a log that holds two runs (two `hdr` lines).
 //!
-//! Pinned behaviour, read from `src/trace.rs` `count`: it parses the log line
-//! by line with `parse_line` and never looks at `seq`, so a second `hdr`
-//! is just one more `hdr` count, `seq` may restart (or not restart) without
-//! complaint, and every event count is the SUM across all runs. The
-//! subcommand does not split runs (`composition_trace::runs` is not used),
-//! so it cannot report per-run counts, and it cannot notice that `seq` of a
-//! second run failed to restart. If per-run checking is wanted, that is a
-//! change to `src`, which this test deliberately does not make.
+//! Pinned behaviour: `trace-check` expects exactly one run, so a second `hdr`
+//! is an error (exit 1). It does not split runs.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -63,65 +57,29 @@ fn printed(stdout: &str, name: &str) -> u64 {
         .unwrap_or_else(|| panic!("no TRACE {name} line in {stdout:?}"))
 }
 
-fn assert_summed(stdout: &str) {
-    for (name, want) in [
-        ("lines", 12),
-        ("hdr", 2),
-        ("commit", 4),
-        ("commit_ok", 4),
-        ("commit_err", 0),
-        ("latched", 4),
-        ("released", 2),
-        ("dropped", 0),
-        ("check", 0),
-        ("validate", 0),
+#[test]
+fn two_runs_in_one_log_are_rejected_at_the_second_hdr() {
+    // A log holds exactly one run: a second hdr fails, whether or not its
+    // seq restarts. (Split a multi-run log before checking it.)
+    for (name, second) in [
+        ("restart.log", run_lines(0, 1)),
+        ("continuing.log", run_lines(6, 7)),
     ] {
-        assert_eq!(printed(stdout, name), want, "{name} in {stdout}");
+        let log = format!("{}harness: second run\n{second}", run_lines(0, 1));
+        let (out, stdout) = trace_check(name, &log);
+        assert_eq!(out.status.code(), Some(1), "{name}");
+        assert!(stdout.is_empty(), "no counts: {stdout}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("line 8: second hdr"), "{err}");
     }
 }
 
 #[test]
-fn two_runs_with_seq_restarting_sum_their_counts() {
-    let log = format!(
-        "{}harness: second run\n{}",
-        run_lines(0, 1),
-        run_lines(0, 1)
-    );
-    let (out, stdout) = trace_check("restart.log", &log);
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_summed(&stdout);
-}
-
-#[test]
-fn two_runs_where_seq_does_not_restart_are_accepted_and_summed() {
-    // Current behaviour: seq is not checked across or within runs by
-    // trace-check, so a second run that continues the first run's numbering
-    // (hdr seq=6, events 7..) passes. Arguably wrong: a missing restart
-    // would be a sign of two sinks sharing a counter or a damaged log.
-    let log = format!("{}{}", run_lines(0, 1), run_lines(6, 7));
-    let (out, stdout) = trace_check("continuing.log", &log);
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_summed(&stdout);
-}
-
-#[test]
-fn a_second_run_with_a_malformed_line_fails_the_whole_log() {
-    let mut log = run_lines(0, 1);
-    log.push_str(&run_lines(0, 1));
-    log.push_str("CETRACE v=1 ev=commit seq=99 broken\n");
-    let (out, stdout) = trace_check("bad.log", &log);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(stdout.is_empty(), "no counts on a malformed log: {stdout}");
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("line 13: malformed trace line"), "{err}");
+fn one_run_is_counted() {
+    let (out, stdout) = trace_check("one.log", &run_lines(0, 1));
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(printed(&stdout, "hdr"), 1);
+    assert_eq!(printed(&stdout, "commit"), 2);
+    assert_eq!(printed(&stdout, "latched"), 2);
+    assert_eq!(printed(&stdout, "released"), 1);
 }

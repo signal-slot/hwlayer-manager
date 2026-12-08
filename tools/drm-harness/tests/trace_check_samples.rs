@@ -13,13 +13,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// (file, commit_ok, latched, released, dropped), from the README table.
-const SAMPLES: [(&str, u64, u64, u64, u64); 5] = [
+const SAMPLES: [(&str, u64, u64, u64, u64); 4] = [
     ("hold.log", 1, 1, 0, 0),
     ("stop.log", 3, 2, 1, 0),
     ("revoke.log", 3, 2, 3, 1),
     ("modeset.log", 2, 2, 1, 0),
-    ("recovery.log", 3, 2, 1, 1),
 ];
+
+// recovery.log is a hand-written two-run fixture (a second `hdr`). trace-check
+// expects one run per log, so it is rejected; the real harness writes one hdr.
 
 const COUNTERS: [&str; 4] = ["commit_ok", "latched", "released", "dropped"];
 
@@ -95,6 +97,17 @@ fn every_sample_exits_zero_with_the_expected_counts() {
         let r = matches(&sample(row.0), &expectation(row));
         assert!(r.is_ok(), "{}: {:?}", row.0, r);
     }
+}
+
+#[test]
+fn the_two_run_recovery_sample_is_rejected_at_its_second_hdr() {
+    let out = harness(&["trace-check", sample("recovery.log").to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out.stderr).contains("line 18: second hdr"),
+        "{}",
+        text(&out.stderr)
+    );
 }
 
 #[test]
