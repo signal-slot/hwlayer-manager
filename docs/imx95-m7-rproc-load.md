@@ -215,7 +215,38 @@ above). A table-less hello therefore needs no rpmsg, no vrings and no
    translates through the ATT. Costs: the `open-amp`/`libmetal` modules in the
    workspace, and on this board Linux copies the table to `rsc-table@88220000`
    at start (harmless for a trace-only table, inferred). The rproc trace path
-   in `remoteproc_core.c` was not read for this note.
+   in `remoteproc_core.c` was **read from source** on 2026-12-08 in the
+   pinned Toradex tree (`https://git.toradex.com/linux-toradex.git`, commit
+   `64f85d65c112c45ceb6c7e0566885afc62b1a551`; blobs `1e4bae2786dbe264b7fffda0a98edd2df679d3ae`
+   for `remoteproc_core.c` and `b86c1d09c70c0f46a809419c989297c4d2d31e9b`
+   for `remoteproc_debugfs.c`, fetched by the rpmsg-log Section 0 method),
+   which confirms the `trace0` and ATT claims above. `rproc_handle_trace()`
+   only rejects a truncated entry or non-zero reserved bytes (`-EINVAL`,
+   `:553-562@TDX`), stores `da`/`len` by value without translating or
+   allocating (`:569-570@TDX`) and creates the debugfs file named `"trace%d"`
+   from `rproc->num_traces` — the first entry is `trace0` (`:576@TDX`) —
+   during `rproc_fw_boot()`'s `rproc_handle_resources()` (`:1011-1016`,
+   `:1414@TDX`), which is skipped entirely for a table-less ELF
+   (`:1062-1063@TDX`); the file is removed when the core stops
+   (`rproc_resource_cleanup`, `:1223-1226@TDX`). Translation is per read, not
+   at boot: each read of `trace0` calls `rproc_da_to_va()`, which tries the
+   driver `.da_to_va` — imx_rproc's ATT lookup, section (a) — before the
+   carveout list (`:193-225@TDX`; `remoteproc_debugfs.c:135@TDX`); an
+   untranslated `da` is not an error (the file reads "not available",
+   `remoteproc_debugfs.c:137-140@TDX`), a translated read stops at the first
+   NUL (`strnlen`, `:142@TDX`), and the file is mode `0400` under
+   `/sys/kernel/debug/remoteproc/remoteprocN/`
+   (`remoteproc_debugfs.c:389,405,424`; `remoteproc_core.c:2497@TDX`). The
+   "copies the table" sentence above is `memcpy(loaded_table,
+   rproc->cached_table, rproc->table_sz)` in `rproc_start()`
+   (`:1282-1286@TDX`); the trace record is taken from the ELF-parsed table
+   before that copy, so an M7 that later overwrites `0x88220000` cannot
+   change what `trace0` reads (inferred from these lines). Caveat for line
+   numbers: at `@TDX` the file equals mainline `v6.6` (L2) byte-for-byte
+   through line 1017 — the trace handler included — and differs after it
+   (first difference: the resource-table loop, `:1018@TDX`), so this note's
+   L2 line numbers past 1017 do not transfer to this tree (example:
+   `request_firmware()` in `rproc_boot()`, L2 `:1947` = `:1955@TDX`).
 4. **Not needed for loading, but needed for the image to run correctly on a
    Verdin** (inferred, outside this note): the EVK DTS enables peripherals
    (ENETC, FlexCAN, …) and SoC init issues SCMI calls; whether the Verdin SM
