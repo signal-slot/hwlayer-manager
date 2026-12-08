@@ -228,7 +228,7 @@ All *read from source* (`dpu95-crtc.c`):
   §2.3 (MDR5), bit 19 is DisEngCFG frame complete (vblank), bit 3 is ExtDst0
   shadow load (latch), 18 and 15 are the DisEngCFG and DomainBlend0 shadow
   loads. The frame-complete and shadow-load counts being within about 2 % of
-  each other is *observed*; reading it as one latch per frame is *inferred*.
+  each other is *observed 2026-11-27* (same single read); reading it as one latch per frame is *inferred*.
   No rate, latency or phase between the two is measured (**not measured**).
 
 ### 2.3 What the NXP SDK / Zephyr driver uses
