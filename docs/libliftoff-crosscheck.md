@@ -49,7 +49,7 @@ Consequence (inferred): to run libliftoff without a GPU, the harness must presen
 
 `docs/platform-capabilities.md` holds topology documents for RK3588, BCM2711, BCM2712 and STM32MP257 (and source notes). **It holds no i.MX95 topology yet** (the M1 WP0 capture belongs to plan #453). The RK3588 document is the model: per-plane id, DRM type, `possible_crtcs` as the probe's `outputs` mask, zpos range, alpha flag, blend list, formats with modifiers, and the raw `probe` output. Facts that matter for the harness:
 
-- The `probe` prints at most 32 formats per plane, and `composition-core` stores at most `MAX_FORMATS = 32` per plane (source (this repo): `limits.rs`). Dumps of planes with more format/modifier pairs are **truncated** (observed, per `rk3588-topology.md`: the Cluster planes' lists end mid-modifier-group). Any cross-check over a truncated dump compares against a plane that accepts fewer formats than the real one.
+- The `probe` prints at most 32 formats per plane, and `composition-core` stores at most `MAX_FORMATS = 32` per plane (source (this repo): `limits.rs`). Dumps of planes with more format/modifier pairs are **truncated** (observed 2026-11-28, per `rk3588-topology.md`: the Cluster planes' lists end mid-modifier-group). Any cross-check over a truncated dump compares against a plane that accepts fewer formats than the real one.
 - The probe reports scaling as "not claimed" for DRM planes; KMS has no scaling-limit property. Scaling limits come only from a `DriverProfile`.
 - Rotation: the dump says the rotation bitmask itself was not read for RK3588. The core capability `transforms` is therefore absent from some dumps.
 - Until a real i.MX95 dump exists, the i.MX95 input is **synthetic**: the six-plane stream of the `profile.rs` unit test (ids 40..45, primary plus five overlays, zpos 0..=5, ARGB8888 and NV12 linear) plus `DriverProfile::Imx95Dpu`. Synthetic input must be labelled so (section 5), and a finding on it is a finding about that description, not about the board.
@@ -113,7 +113,7 @@ end
 
 Rules:
 
-- `origin` is mandatory. An `observed` file names the observed document it was derived from and that document's date; a `synthetic` file says what it imitates. The harness copies `origin` to every report line, so a result cannot lose its basis.
+- `origin` is mandatory. An `observed` file (observed 2026-11-28 per the doc's own date) names the observed document it was derived from and that document's date; a `synthetic` file says what it imitates. The harness copies `origin` to every report line, so a result cannot lose its basis.
 - A plane with a `N..M` zpos must carry `zpos_now=`; the default for the converter is the reset order recorded in the dump (the plane index for RK3588, from `rk3588-topology.md`), or the file is refused. Without it libliftoff's plane order, and so its result, would be invented.
 - Groups name planes by id; the core side converts them to index masks. The Rust reader refuses a file the engine's limits cannot hold (more than `MAX_PLANES`, `MAX_FORMATS`, `MAX_LAYERS` ...) instead of truncating silently.
 - `profile imx95dpu` means: the core side calls `DriverProfile::Imx95Dpu.apply`. The file may also carry explicit `scaling`, `max_source` and `group` lines; the harness refuses a file that does both, so the constraints have one origin.
