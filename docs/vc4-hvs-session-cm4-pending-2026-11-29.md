@@ -131,8 +131,10 @@ Three runs of `--replace` agree; one `--flips`, one blocking and one cursor run 
 case 0 --flips 10:            PENDING commits=10 flips=10 latched=10 missed=0 / EXPECT ok (--expect-flips 10)
 case 1,2,3 --replace:         PENDING replace result=ebusy / EXPECT ok (--expect-replace ebusy), each run
 case 4 --replace-blocking:    PENDING replace result=accepted / PENDING truncated=yes (no VERDICT line), exit 1
-case 5 --cursor-move:         no output (the script has no cursor-case rule)
+case 5 --cursor-move:         CURSOR result=ebusy a_events=1 c_events=n/a / CURSOR PASS (--expect-cursor ebusy)
 ```
+
+The case-5 line is *read from the recorded run*: `scripts/pending-probe-expect.py crates/composition-drm/tests/data/bcm2711/pending-2026-11-29.txt --expect-cursor ebusy` was run on the host on 2026-12-08 (UTC) and exited 0; the doc has no new board observation.
 
 The `truncated=yes` on case 4 is an artefact of this document: the closing `VERDICT pending_probe: DONE` line of the replace cases was dropped from the condensed log above (the run itself printed it, observed 2026-11-29 03:02Z), so the script saw an unfinished log. Its `result=accepted` line agrees with the probe's own `VERDICT replace_pending_blocking: accepted`. Verdict lines for the contract case: `PENDING replace result=ebusy` and `EXPECT ok` (script), `VERDICT replace_pending: refused errno=EBUSY` (probe), three runs.
 
