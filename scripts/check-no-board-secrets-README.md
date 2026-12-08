@@ -124,6 +124,10 @@ flagged.
   device path, and `commit:561e91b`, whose message quotes a prose
   fragment that looks like a truncated login) is a sha prefix matched against the full sha, so it holds in
   any clone whatever abbreviation length git uses.
+  `commit:5bfd504` is one more entry: its message quotes the source-citation
+  placeholder (`file:line`, an at sign, `tag`) as prose; the `user@host`
+  rule reads it as a login. The same text in another commit message or in
+  any file is still reported.
   The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
