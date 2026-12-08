@@ -216,7 +216,11 @@ document that holds it.
    2026-11-28). The 2026-12-08 rerun (main `eee299cb`) PASSed A6 after the scenario check change (`still_busy` no longer fails the row); the engine side is as before, with buffers 7 and 8 staying `Scanning`, and whether the engine should release them stays open. The same rerun FAILs A4 (lease loss), which PASSed on 2026-11-28 and 2026-11-29; the harness/scenario work owns that defect and it is not fixed here (observed 2026-12-08, [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). Run A6 early on a new SoC; do not read a PASS of A1-A5 as proof of recovery. See
    [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) ("A6 recovery").
 4. **A3 SIGTERM exit code changed between runs.** 143 in the first run (no handler); 0 in the second, where the
-   harness handles SIGTERM (observed 2026-11-28). Judge the row by the script's definition, not by the exit code alone.
+   harness handles SIGTERM (both observed 2026-11-28, [first](stm32mp257-board-scenarios.md), [second](stm32mp257-board-scenarios-2026-11-28-trace.md)).
+   The 2026-12-08 rerun again recorded TERM exit 0 and KILL exit 137 (observed 2026-12-08, [record](stm32mp257-board-scenarios-2026-12-08.md); the
+   file's `host_start=` lines show 2026-12-05 because the board clock is not NTP-synchronised). The 2026-11-29 A6 record
+   ([`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md)) shows A3 PASS but gives no exit code.
+   Judge the row by the script's definition, not by the exit code alone.
 5. **A PASS can hide a number the script does not judge.** A2 passed with one missed vblank, which the script does not
    check (observed 2026-11-28).
 6. **Synthetic-looking facts must say what they are.** The `--swap-z` run did not write crossed zpos, and the default
