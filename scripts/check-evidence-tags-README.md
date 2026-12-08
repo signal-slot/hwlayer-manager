@@ -21,7 +21,10 @@ Each finding is `file:line: reason`.
 
 "Nearest preceding heading" means the last heading line only; a new heading
 replaces it. Lines inside fenced code blocks are not checked as tags or
-headings. A table row is one line. The word *observed* in ordinary prose is
+headings. A legend line is not a finding: a line that names all three tags
+(*observed*, *read from source*, *inferred*) only defines the vocabulary, so
+it is exempt. The exemption applies per line; table cells and prose tags that
+name fewer than three tags are still checked. A table row is one line. The word *observed* in ordinary prose is
 not a tag.
 
 ## Fixing a finding honestly
@@ -42,5 +45,5 @@ the line *inferred* or write *not measured*. This script does not fix docs.
     bash scripts/check-evidence-tags.test.sh
 
 Uses the fixtures in `scripts/testdata/check-evidence-tags/` (pass, missing
-tag, undated observation, date in heading). Synthetic text, not board data.
+tag, undated observation, date in heading, legend line). Synthetic text, not board data.
 Not wired into `check-all.sh` or CI.

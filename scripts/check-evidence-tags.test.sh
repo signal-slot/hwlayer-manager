@@ -24,4 +24,8 @@ check multi 1 "missing-tag.md:1" "$d/pass.md" "$d/missing-tag.md"
 check bad-path 2 "" "$d/nope.md"
 check bad-option 2 "" --bogus
 check help 2 "" -h
+# legend line (all three tags) passes; an undated observed cell in the same file still fails
+check legend-line 1 "legend.md:7:" "$d/legend.md"
+out=$(bash "$s" "$d/legend.md" 2>&1)
+if grep -Eq 'legend.md:[35]:' <<<"$out"; then echo "FAIL legend-clean: legend flagged"; fail=1; else echo "ok   legend-clean"; fi
 exit $fail

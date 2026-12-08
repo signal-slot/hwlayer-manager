@@ -44,7 +44,9 @@ for f in "${files[@]}"; do
         tag = (line ~ /(\[|\(|\*\*|\*|_|`)observed(\]|\)|\*\*|\*|_|`|[ ,;:])/ \
             || line ~ /\|[ \t]*observed[ \t]*(\||,|;)/ \
             || line ~ /^[ \t>*-]*observed[ \t]*:/)
-        if (tag && line !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !hd) {
+        # a legend line names all three tags: it defines the vocabulary
+        legend = (line ~ /observed/ && line ~ /read from source/ && line ~ /inferred/)
+        if (tag && !legend && line !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !hd) {
             printf "%s:%d: observed tag without a YYYY-MM-DD date (line, table row or nearest heading)\n", file, NR
             bad = 1
         }
