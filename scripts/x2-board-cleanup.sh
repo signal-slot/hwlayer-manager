@@ -10,6 +10,7 @@
 # exit:  0 ok (missing files are not an error), 1 a path was refused
 #        (nothing is removed), 2 usage, 3 board command failed.
 set -u
+set -f  # no pathname expansion: a glob argument must reach check() literally
 
 root=${X2_CLEANUP_ROOT:-/tmp}
 if [ -n "${X2_SSH:-}" ] && [ -n "${X2_CLEANUP_ROOT:-}" ]; then
