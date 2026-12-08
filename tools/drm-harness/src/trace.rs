@@ -4,10 +4,11 @@
 //!
 //! One process-wide sink serves every engine of the run (a scenario may
 //! reopen its backend, and `all` runs several sessions), so `seq` counts
-//! across them. Lines are collected in memory and appended to the file when
-//! the buffer is large, after each scenario and at exit, so the file is
-//! complete after SIGTERM too (a stop ends the scenarios normally, see
-//! `stop.rs`). Without `--trace` the sink reports itself disabled and the
+//! across them. Every line is appended to the file as soon as it is recorded
+//! (one `write` per line, the `File` has no user-space buffer), so a run
+//! killed by SIGKILL keeps every event the engine produced before the kill,
+//! and the file is complete after SIGTERM too (a stop ends the scenarios
+//! normally, see `stop.rs`). Without `--trace` the sink reports itself disabled and the
 //! engine prepares no entry.
 
 use std::fs::File;
@@ -18,9 +19,6 @@ use std::sync::Mutex;
 
 use composition_core::{DropReason, Trace, TraceEvent};
 use composition_trace::{parse_line, Clock, Event, Header, LineTrace, Record, Source};
-
-/// Buffered text that triggers a write to the file.
-const FLUSH_AT: usize = 64 * 1024;
 
 type Line = LineTrace<String, fn() -> u64>;
 
@@ -115,9 +113,7 @@ impl Trace for SharedTrace {
         let mut guard = SINK.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(sink) = guard.as_mut() {
             sink.line.record(at, event);
-            if sink.line.writer().len() >= FLUSH_AT {
-                sink.flush();
-            }
+            sink.flush();
         }
     }
 }
