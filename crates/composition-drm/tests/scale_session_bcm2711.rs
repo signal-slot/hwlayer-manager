@@ -123,15 +123,16 @@ fn profile_downscale_claim_is_within_what_was_accepted() {
     }
 }
 
-/// The profile claims exactly the 32x / 2x the session's `--max-factor 32`
-/// run reached; the session accepted more upscale (960x) and tried no
-/// downscale beyond 2x. Pinned so a change shows up here.
+/// The profile claims 64x up (the 2026-11-27 `--max-factor 64` ladder end,
+/// `scale_ladder_bcm2711.rs`) and 2x down; this session accepted more
+/// upscale (960x) and tried no downscale beyond 2x. Pinned so a change shows
+/// up here.
 #[test]
 fn profile_claims_the_measured_ladder_ends() {
     assert_eq!(
         profile_limits(),
         ScaleLimits {
-            max_upscale: 32 << 16,
+            max_upscale: 64 << 16,
             max_downscale: 2 << 16,
         }
     );
@@ -141,7 +142,7 @@ fn profile_claims_the_measured_ladder_ends() {
 /// profile claiming only 32x is conservative, not wrong. Ignored until
 /// profile-tighten decides whether to raise the claim.
 #[test]
-#[ignore = "profile-tighten: HVS5 upscale claim 32x is below the 960x accepted; raise only with a decision"]
+#[ignore = "HVS5 upscale claim 64x (ladder end) is below the 960x accepted; raise only with a decision"]
 fn profile_upscale_claim_equals_the_session_maximum() {
     let max = parse(SESSION).values().map(|a| a.up).max().unwrap();
     assert_eq!(u64::from(profile_limits().max_upscale), max);

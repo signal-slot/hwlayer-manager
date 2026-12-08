@@ -210,11 +210,11 @@ fn hvs6_downscale_claim_reaches_largest_accepted() {
 
 #[test]
 fn claims_today() {
-    for soc in [&BCM2711, &BCM2712] {
+    for (soc, up) in [(&BCM2711, 64), (&BCM2712, 32)] {
         assert_eq!(
             limits(soc),
             ScaleLimits {
-                max_upscale: 32 << 16,
+                max_upscale: up << 16,
                 max_downscale: 2 << 16
             },
             "{}",
@@ -224,7 +224,6 @@ fn claims_today() {
 }
 
 #[test]
-#[ignore = "profile-tighten: HVS5 upscale claim 32x is below the 64x the ladder accepted (no refusal seen)"]
 fn hvs5_upscale_claim_reaches_largest_accepted() {
     claim_reaches_largest_accepted(&BCM2711, true);
 }

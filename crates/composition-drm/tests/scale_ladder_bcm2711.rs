@@ -101,12 +101,10 @@ fn profile_claims_lie_within_the_accepted_ratios() {
 /// Every ladder line classified against the claim: inside means the ratio
 /// (upscale F, or downscale 1/F) is at or below the claimed maximum.
 ///
-/// FINDING (for profile-tighten): the recording and the claim disagree at
-/// the upscale end. The claim is 32x up / 2x down, but the 2026-11-27 ladder
-/// accepted 64x up on both planes (79 and 127, h, v and both), so the 64x
-/// rungs lie outside the claim although the kernel accepted them. No factor
-/// was refused, and downscale stops at 0.5 (2x), exactly the claim. This test
-/// pins the recorded fact; the claim in `src/profile/vc4.rs` is unchanged.
+/// The claim is 64x up / 2x down, the ends of the 2026-11-27 ladder: 64x up
+/// was accepted on both planes (79 and 127, h, v and both) and is where the
+/// ladder stopped, and downscale stops at 0.5 (2x). No factor was refused,
+/// so no accepted rung lies outside the claim.
 #[test]
 fn ladder_factors_against_the_claim() {
     let l = profile_limits();
@@ -133,20 +131,10 @@ fn ladder_factors_against_the_claim() {
             );
         }
     }
-    // Recorded fact: nothing refused, and only the 64x upscale rungs
-    // (h, v, both on each plane) were accepted outside the 32x claim.
+    // Recorded fact: nothing refused, nothing accepted outside the claim.
     assert_eq!(refused, 0);
-    assert_eq!(
-        accepted_outside,
-        [
-            (79, 64.0),
-            (79, 64.0),
-            (79, 64.0),
-            (127, 64.0),
-            (127, 64.0),
-            (127, 64.0)
-        ]
-    );
+    assert_eq!(accepted_outside, []);
+    assert_eq!(l.max_upscale, 64 << 16);
 }
 
 #[test]
