@@ -13,13 +13,13 @@ The fold of plan #387 did the following in [platform-capabilities.md](platform-c
 - deleted both staging drafts (`rk-hvs-caps-fold-draft.md`, `am62p-platform-capabilities-draft.md`) and repointed the links to them;
 - ran row-by-row rechecks against the cited docs by agents that did not see the first agent's text, and applied their fixes (per-row verdicts, commit-pinned cites for rows whose records were deleted, a newer RPi5 2026-12-08 row).
 
-Rows without a measurement say "not measured". Portability rows do not count toward M1-M3. `docs/open-issues.md` and `docs/sow-traceability.md` were not edited by the fold; section (B) lists the rows the owner should update.
+Rows without a measurement say "not measured". Portability rows do not count toward M1-M3. `docs/open-issues.md` and `docs/sow-traceability.md` were not edited by any commit that can be tied to a plan #387 item. Commit `7a876efb` does edit them and cannot be attributed from git (see (A)). Section (B) lists the rows the owner should update.
 
 Source of the data: refs, dates, commit subjects and diffs come from git. Git holds no plan numbers, so a statement about which plan a commit belongs to cannot come from git alone (see (A)).
 
 ## (A) Commits touching `docs/open-issues.md` and `docs/sow-traceability.md`
 
-Output of `git log c28df58..HEAD -- docs/open-issues.md docs/sow-traceability.md` (26 commits, newest first). All are by the same author; dates are author dates.
+Output of `git log c28df58..HEAD -- docs/open-issues.md docs/sow-traceability.md` (25 commits, newest first). All are by the same author; dates are author dates.
 
 | Commit | Date | Subject |
 |---|---|---|
@@ -54,11 +54,11 @@ Output of `git log c28df58..HEAD -- docs/open-issues.md docs/sow-traceability.md
 **Cannot tell from git.** Facts git does give:
 
 - `7a876efb` ("docs: RK3588 section completed, rechecks folded, docs/observed deleted, references repointed") was authored 2026-12-04 15:55 UTC. The commit message names no plan, and the repository holds no plan number.
-- It is an ancestor of `main` at `8e25a1de` and of 55 of the saved connected branches, so it was merged before this plan's work began (all of plan #387's fold commits in (C) are dated 2026-12-08).
-- Its changes to the two files are link repointing: `docs/observed/...` references become `docs/platform-capabilities.md` references (X-07, X-09, M3-01, M3-02, M3-04, WP0, WP4 rows, the "Other SoCs" line). It also deleted `docs/observed/`; `833d86d1` (2026-12-08) later restored the X2 2026-11-30 dumps it removed.
-- The earlier fold into platform-capabilities.md (`8f5347bf`, `c6bcdaef`, 2026-11-30) and the draft deletion (`4ff4e698`, 2026-12-03) also predate 2026-12-08.
+- It is an ancestor of `main` at `8e25a1de` and of every saved branch created after it. It was authored 2026-12-04 15:55 UTC and merged the same day, during plan #387's lifetime (plan #387's items began 2026-11-29: the folds `8f5347bf` and `c6bcdaef` are dated 2026-11-30, the caps-fix and caps-tag-fixes commits in (C) and the draft deletion `4ff4e698` 2026-12-03). Its scope matches no plan #387 item.
+- Its changes to the two files are link repointing: `docs/observed/...` references become `docs/platform-capabilities.md` references. In `docs/open-issues.md` the word diff touches WP5-07, X-04, X-07, X-08, X-09, M3-01, M3-02 and M3-04; in `docs/sow-traceability.md` it touches the "Other SoCs" line, the AM62P observation paragraph, the WP0 Platform capability matrix and WP0 Test scenarios rows, the WP4 rows, M3-e and §5.3. It also deleted `docs/observed/`; `833d86d1` (2026-12-08) later restored the X2 2026-11-30 dumps it removed.
+- From the plan's item list, not from git: the nearest plan items in time are farm-ids-fix (a script fix, started 2026-12-04 01:26) and recheck-fix (2026-12-07). `7a876efb` deleted `docs/observed/` records that this plan re-checks rows against, and later plan items (ghost-fix, ghost-fix-a, and `833d86d1`) repaired the citations it broke. So it is probably not plan #387's commit, but git cannot prove that either way.
 
-So it is neither "#387" nor "#386" as far as the repository shows. Mapping a commit to a plan needs the plan's own records (the item list and agent IDs), which are not in git. The commits other than 7a876efb are not assigned to a plan either: git cannot do that for any of them. The only grouping git supports is by date and subject: the 2026-12-08 commits that add evidence rows (X-04, X-05, X-07, WP5-xx, §5.3, W5-08) are evidence updates from other work, not fold edits, because the fold did not touch these two files.
+So it is neither "#387" nor "#386" as far as the repository shows. Mapping a commit to a plan needs the plan's own records (the item list and agent IDs), which are not in git. The commits other than 7a876efb are not assigned to a plan either: git cannot do that for any of them. The only grouping git supports is by date and subject: the 2026-12-08 commits that add evidence rows (X-04, X-05, X-07, WP5-xx, §5.3, W5-08) are evidence updates from other work, not fold edits, and none of the plan #387 commits listed in (C) touches these two files (checked with `git show --stat`).
 
 ## (B) Rows to update after the fold (the owner applies these)
 
@@ -67,14 +67,14 @@ The owner applies these changes. Other open plans are editing both files, so reb
 **`docs/open-issues.md`**
 
 1. Row M3-04 (line 55). The row ends its first cell with: `The AM62P section of `docs/platform-capabilities.md` still says "Not researched yet" (another plan)`. This is stale: the AM62P section now exists in [platform-capabilities.md](platform-capabilities.md#ti-am62p-dss-toradex-verdin-am62p) and the "Not researched yet" paragraph is gone. Delete that sentence. The last column ("The cells listed as not observed; the `docs/platform-capabilities.md` AM62P section") should keep only the unobserved cells, or name the rows of the section that say "not measured".
-2. Row X-07 (line 87). The row starts: "only the STM32MP257 and BCM2711 (CM4) notes record a two-plane run". Platform-capabilities.md now also has a two-plane harness section for RK3588 ("RK3588, two-plane harness (observed 2026-11-27)") and BCM2712 / BCM2711 board records. Reword the sentence to match those sections. Also name the new RK3588 and AM62P sections where the row says capability data is "in `docs/platform-capabilities.md`", and keep the row's "not required for M1-M3" text.
+2. Row X-07 (line 87). The row starts: "only the STM32MP257 and BCM2711 (CM4) notes record a two-plane run". Platform-capabilities.md now also records the BCM2712 twoplane PASS runs (observed 2026-11-28, BCM2712 section) and the RK3588 two-plane harness run (observed 2026-11-27, made with a patched local copy of `twoplane.rs`; section "RK3588, two-plane harness"). Reword the sentence to name them. Do not add AM62P: it is the M3 board and belongs under M3-01 / M3-04, not under this portability row. Also name the new RK3588 section where the row says capability data is "in `docs/platform-capabilities.md`", and keep the row's "not required for M1-M3" text.
 
 **`docs/sow-traceability.md`**
 
-3. Row WP0 "Platform capability matrix" (line 27): `AM62P "Not researched yet"` in the first cell is stale; point to the TI AM62P section. The status cell says "i.MX95, i.MX8M Plus and AM62P: host only (source)". AM62P has observed rows (2026-11-30), and platform-capabilities.md has observed i.MX8M Plus rows dated 2026-11-30 and 2026-12-08, so that cell is stale as well (outside X-07 / M3-04, listed for the owner).
+3. Row WP0 "Platform capability matrix" (line 27): `AM62P "Not researched yet"` in the first cell is stale; point to the TI AM62P section. The status cell says "i.MX95, i.MX8M Plus and AM62P: host only (source)". AM62P has observed rows (2026-11-30), and platform-capabilities.md has observed i.MX8M Plus rows dated 2026-11-30 and 2026-12-08, so that cell is stale as well (outside X-07 / M3-04, listed for the owner). The same cell's "observed 2026-11-27 (STM32MP257 two-plane run)" also leaves out the RK3588 and BCM2712 two-plane runs.
 4. Row M3-e (line 106): `docs/platform-capabilities.md` "TI AM62P" ("Not researched yet") is stale; drop the quoted phrase.
 
-**Other docs with the same stale phrase** (not part of the X-07 / M3-04 request; listed for the owner): `docs/m3-evidence-map.md:32`, `docs/m3-roadmap.md:54`, `docs/am62p-imx95-matrix.md:26` and `:105`, `docs/wp4-difference-matrix.md:62`.
+**Other docs with the same stale phrase** (not part of the X-07 / M3-04 request; listed for the owner): `docs/m3-evidence-map.md:32`, `docs/m3-roadmap.md:54`, `docs/am62p-imx95-matrix.md:26` and `:105`, `docs/wp4-difference-matrix.md:18` and `:62`, and `docs/liftoff-board-pending-rows.md:174`.
 
 ## (C) Main commits of the fold to `docs/platform-capabilities.md`
 
@@ -82,11 +82,16 @@ Grouped by subject; git does not name the plan, so the grouping is by subject an
 
 | Commit | Date | Subject |
 |---|---|---|
+| `5dab63b7` | 2026-12-03 | docs: platform-capabilities: RK3588 rows re-checked against merged records |
+| `c7222eb0` | 2026-12-03 | docs: platform-capabilities: BCM2712 recheck fixes (newer 2026-11-29/30 records, tags, Sources) |
+| `5c641182` | 2026-12-03 | docs: platform-capabilities: BCM2711 KVM subsection rewritten from the merged glass record, 2026-11-30 load repeat |
+| `b69055e3` | 2026-12-03 | docs: platform-capabilities: apply AM62P recheck fixes; README: fix audit link |
+| `d88c77b9` | 2026-12-03 | docs: platform-capabilities: fix tag-check findings (vkms date, pin Zephyr links to v4.5.0) |
 | `d4c4a124` | 2026-12-08 | docs: platform-capabilities: row-by-row recheck of the RK3588, HVS and AM62P rows |
 | `9473ec58` | 2026-12-08 | docs: platform-capabilities: per-row recheck fixes for AM62P, BCM2712, BCM2711, RK3588 |
 | `d2d13fc3` | 2026-12-08 | docs: platform-capabilities: pin BCM2712 and RK3588 rows to the commit holding their observed records |
 | `3abf2a6c` | 2026-12-08 | docs: platform-capabilities: pin BCM2711 rows to the commit holding their observed records |
-| `1d7f7ab1` | 2026-12-08 | Point platform-capabilities at the restored X2 2026-11-28 dump directory instead of calling it deleted |
+| `1d7f7ab1` | 2026-12-08 | (about the X2 / i.MX8M Plus dumps; probably another plan's commit) Point platform-capabilities at the restored X2 2026-11-28 dump directory instead of calling it deleted |
 | `5ac8cc7c` | 2026-12-08 | docs: platform-capabilities: fix the rows the c6 check flagged |
 | `0b4129d5` | 2026-12-08 | docs: platform-capabilities: apply the unanchored per-row c6 fixes |
 | `ba103635` | 2026-12-08 | docs: platform-capabilities: newer RPi5 post-fix record and cites for uncited rows |
@@ -94,3 +99,5 @@ Grouped by subject; git does not name the plan, so the grouping is by subject an
 | `b4904206` | 2026-12-08 | docs: platform-capabilities: fixes from the final c6 row check |
 
 The draft files were removed by `4ff4e698` (2026-12-03, "docs: delete the folded RK/HVS and AM62P staging drafts").
+
+None of the commits in this table touches `docs/open-issues.md` or `docs/sow-traceability.md` (`git show --stat` lists only `docs/platform-capabilities.md` for each). The 2026-12-03 rows are the caps-fix and caps-tag-fixes items.
