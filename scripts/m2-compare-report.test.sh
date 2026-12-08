@@ -7,7 +7,7 @@ fail=0
 ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 out=$(python3 -I m2-compare-report.py $D/linux.txt $D/zephyr.txt) || bad "exit code"
-has() { grep -qF -- "$1" <<<"$out" && ok "$2" || bad "$2"; }
+has() { printf '%s\n' "$out" | grep -qF -- "$1" && ok "$2" || bad "$2"; }
 has "(measured on Linux 2026-01-02, Zephyr 2026-01-03)" "date header"
 has "| M-1.median frame interval median | 16.67 ms | 16.70 ms | +0.03 ms |" "numeric diff"
 has "| M-1.max frame interval max | 17.5 ms | 17500 us | units differ |" "unit mismatch"
