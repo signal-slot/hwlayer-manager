@@ -15,13 +15,13 @@ measured the engine crates alone and noted that the Zephyr app
 | Item | Value | Tag |
 |---|---|---|
 | Date | 2026-11-29 | observed |
-| App | `tests/board/imx95_m7_engine` at repository commit `0c8a8bf` (unchanged) | observed |
-| Board target | `imx95_evk/mimx9596/m7` (the first `west build -b` of the app's README) | observed |
-| Zephyr | tag `v4.5.0`; the workspace's `zephyr` checkout is commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the commit the tag `v4.5.0` points to (read from the checkout's `packed-refs`) | observed |
-| Zephyr SDK | 1.0.1, `arm-zephyr-eabi` GNU toolchain, `ZEPHYR_TOOLCHAIN_VARIANT=zephyr` | observed |
-| west | from a Python venv in the dependency cache (not re-pinned here) | observed |
-| Rust | `rustc 1.99.0 (b940084d7 2026-09-28)`, `cargo 1.99.0 (5f94df478 2026-08-27)`, target `thumbv7em-none-eabihf`; CMake runs `cargo build -p composition-ffi-staticlib --release` and links `libcomposition_engine.a` | observed |
-| Modules present | `hal_nxp`, `cmsis`, `cmsis_6`, `open-amp`, `libmetal` from the same workspace | observed |
+| App | `tests/board/imx95_m7_engine` at repository commit `0c8a8bf` (unchanged) | observed 2026-11-29 |
+| Board target | `imx95_evk/mimx9596/m7` (the first `west build -b` of the app's README) | observed 2026-11-29 |
+| Zephyr | tag `v4.5.0`; the workspace's `zephyr` checkout is commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the commit the tag `v4.5.0` points to (read from the checkout's `packed-refs`) | observed 2026-11-29 |
+| Zephyr SDK | 1.0.1, `arm-zephyr-eabi` GNU toolchain, `ZEPHYR_TOOLCHAIN_VARIANT=zephyr` | observed 2026-11-29 |
+| west | from a Python venv in the dependency cache (not re-pinned here) | observed 2026-11-29 |
+| Rust | `rustc 1.99.0 (b940084d7 2026-09-28)`, `cargo 1.99.0 (5f94df478 2026-08-27)`, target `thumbv7em-none-eabihf`; CMake runs `cargo build -p composition-ffi-staticlib --release` and links `libcomposition_engine.a` | observed 2026-11-29 |
+| Modules present | `hal_nxp`, `cmsis`, `cmsis_6`, `open-amp`, `libmetal` from the same workspace | observed 2026-11-29 |
 
 The workspace and SDK were reused from the project's dependency cache, which
 was prepared earlier the way [`zephyr-workspace.md`](zephyr-workspace.md) and
