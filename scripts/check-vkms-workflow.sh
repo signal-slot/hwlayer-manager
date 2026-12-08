@@ -56,7 +56,7 @@ b=$(awk '
 
 # (c) VKMS_KERNEL and VKMS_MODULES are set or exported.
 for v in VKMS_KERNEL VKMS_MODULES; do
-    grep -Eq "(^|[^A-Za-z0-9_])$v[[:space:]]*[:=]|export[[:space:]]+$v" "$tmp" ||
+    grep -Eq "(^|[^A-Za-z0-9_])${v}[[:space:]]*[:=]|export[[:space:]]+$v" "$tmp" ||
         fail c "$v is neither set nor exported"
 done
 
