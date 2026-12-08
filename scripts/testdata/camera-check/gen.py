@@ -1,7 +1,7 @@
 """Synthetic pictures for scripts/camera-check.test.sh (stdlib only).
-usage: gen.py OUT.(ppm|png) LAYOUT   LAYOUT = b-top | a-top | b-moved | black | all-red
+usage: gen.py OUT.(ppm|png|jpg) LAYOUT [progressive]  LAYOUT = b-top | a-top | b-moved | black | all-red
 200x100, panel = whole picture (use rotation 0, panel full). Not a camera capture."""
-import struct, sys, zlib
+import os, struct, sys, zlib
 RED, BLUE = (220, 20, 20), (20, 20, 220)
 A = (0.10, 0.30, 0.60, 0.90, RED)
 B = (0.40, 0.10, 0.90, 0.70, BLUE)
@@ -26,6 +26,15 @@ if out.endswith(".png"):
     raw = b"".join(b"\0" + r for r in rows)
     data = (b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
             + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b""))
+elif out.endswith(".jpg"):
+    # baseline 4:4:4 q100 via the jpeg-decode test encoder; "progressive" writes
+    # only a SOF2 header (an input the decoder must refuse)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jpeg-decode"))
+    import encode
+    encode.pattern_rgb = lambda pat, ww, hh: [[tuple(px) for px in
+        (r[i:i + 3] for i in range(0, len(r), 3))] for r in rows]
+    prog = len(sys.argv) > 3 and sys.argv[3] == "progressive"
+    data = encode.encode("x", w, h, sof=2 if prog else None)
 else:
     data = b"P6\n%d %d\n255\n" % (w, h) + b"".join(rows)
 open(out, "wb").write(data)
