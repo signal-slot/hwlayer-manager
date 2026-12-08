@@ -1,0 +1,19 @@
+# One-off check kept next to the logs (not a repository tool).
+# For each run log: tev - t of every `latched` line, in ms.
+# Usage: python3 -I tev-check.py.txt run-1.log run-2.log run-3.log
+import re
+import statistics
+import sys
+
+for path in sys.argv[1:]:
+    d = []
+    with open(path) as f:
+        for line in f:
+            if " ev=latched " not in line:
+                continue
+            t = int(re.search(r" t=(\d+)", line).group(1))
+            e = int(re.search(r" tev=(\d+)", line).group(1))
+            d.append((e - t) / 1e6)
+    print(f"{path.rsplit('/', 1)[-1]}: latched lines={len(d)} "
+          f"tev-t median_ms={statistics.median(d):.3f} "
+          f"min_ms={min(d):.3f} max_ms={max(d):.3f}")
