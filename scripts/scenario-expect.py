@@ -140,6 +140,21 @@ def bars(w, h):
             ("red top plane", [0.30, 0.30, 0.70, 0.70], RED)]
 
 
+def revoke_edges(w, h):
+    # Only revoke(): telling its frame from A3's two-planes frame, which has the
+    # same BLUE / RED fills. two_planes() frames the bottom plane with WHITE and
+    # the top plane with YELLOW (8 px, framed()); revoke() draws no frame, only
+    # the full-height white bar, which covers at most BAND px of a long strip.
+    # So a thin strip just inside the top edge of each plane is BLUE / RED on
+    # revoke and WHITE / YELLOW on two-planes. The strips are 8 px minus a
+    # margin high (fractions of a 1080 row mode) and span most of the edge.
+    t = BORDER / h
+    return [("no white frame, bottom plane top edge",
+             [0.02, 0.1 * t, 0.98, 0.8 * t], BLUE),
+            ("no yellow frame, top plane top edge",
+             [0.30, 0.25 + 0.1 * t, 0.70, 0.25 + 0.8 * t], RED)]
+
+
 def bar_tolerance(w):
     """Worst case: a bar inside the narrowest region (0.22 of the width)."""
     # distance BLUE -> WHITE is sqrt(255^2 + 223^2 + 127^2), about 363.
@@ -261,7 +276,8 @@ def build(args):
         exp["tolerance"] = tol
         exp["regions"] = [{"name": n, "rect": [round(v, 4) for v in r],
                            "expect": list(c)}
-                          for n, r, c in pictures(name, args["step"], w, h, args["phase"])]
+                          for n, r, c in pictures(name, args["step"], w, h, args["phase"])
+                          + (revoke_edges(w, h) if name == "revoke" else [])]
         return exp
     if tol is not None:
         exp["tolerance"] = tol

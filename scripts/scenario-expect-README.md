@@ -27,7 +27,7 @@ and `scenarios.rs`; the comments in the script name the function for each.
 | `zorder-alpha` | `zorder_alpha()`, four held steps, picked with `--step` (default `a-over-b`): `a-over-b`, `b-over-a`, `plane-alpha-50`, `pixel-alpha-premultiplied` | a only, b only, overlap, black outside |
 | `move` | `move_top()`: GREY/BLACK checkerboard, yellow rectangle moving across the middle band | the checker above and below the band (mean grey 48) |
 | `rotate` | `rotate()`: BLUE background, RED rectangle, a 32 px white bar sweeping | wide blue and red regions |
-| `revoke` | `revoke()`: as `rotate`, frozen at the last frame after the revoke | same as `rotate` |
+| `revoke` | `revoke()`: as `rotate`, frozen at the last frame after the revoke | same as `rotate`, plus two thin edge strips: the top edge of the bottom plane must be BLUE (not the white frame) and the top edge of the red plane RED (not the yellow frame), so A3's two-planes frame FAILs (the colours alone also PASSed it, seen on a NanoPC-T6 on 2026-12-08) |
 | `combos` | `combos()`: only TEST_ONLY, nothing is committed | `compare` **same** against the picture before the run |
 | `stop` | after the harness stopped: no pattern | regions of `--after` (default `two-planes`), `compare` **changed** against the hold picture |
 | `modeset` | `modeset()`: `modeset-before` and `modeset-after` both draw the two-planes picture, on the original and on the new mode | `--modeset-compare changed` (default): as `stop`, `compare` **changed** against the picture before the switch, no colours. `drawing`: the `two-planes` colours, no compare |
