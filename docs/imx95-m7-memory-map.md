@@ -142,6 +142,33 @@ Further facts:
 | Linux `imx_rproc` loads ELF segments only into addresses it can map: the TCM windows, and memory-regions whose node name does not start with `vdev` (`m7_reserved`, `rsc_table`). A DDR address outside those fails with "bad phdr da" | read from source ([`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md): L `imx_rproc.c:765-844`; `drivers/remoteproc/imx_rproc.c` is identical at T and K, 2026-11-28); Toradex user report of `bad phdr da 0x90000000` is consistent (inferred) |
 | The `rsc-table` region is 4 KiB (`0x1000`) in K, the 7.8.0 source. The board snapshot of 2026-11-27 recorded `reg` `00000000 88220000 00000000 00001000`, also 4 KiB ([`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md#notes-for-other-documents)). [`imx95-m7-fb-memory.md`](imx95-m7-fb-memory.md#7-interaction-with-linuxs-reserved-memory) also gives 4 KiB for this region, so the three sources agree. The region (4 KiB) and the table section (88 bytes in the repository's default M7 build; `0x100` reserved in the app's EVK overlay) are different sizes | read from source (K size, app README, overlay); observed 2026-11-27 (snapshot `reg`, as recorded in the rproc-load doc); no board re-check here |
 
+Overlay `shmem` and `rsc_table` against the carve-outs (2026-12-08). The
+overlay values are from
+[`imx95-m7-rproc-load.md`](imx95-m7-rproc-load.md#b-zephyr-v450-m7-layout-z1-exact-lines)
+(table row on upstream's i.MX95 OpenAMP overlay, Zephyr `v4.5.0`,
+`samples/subsys/ipc/openamp_rsc_table/boards/imx95_evk_mimx9596_m7.overlay:17-25`):
+`shmem` `0x88000000` + `0x500000` = `0x88000000-0x884FFFFF` (5 MiB) and a
+`0x100`-byte `rsc_table` node at `0x88220000-0x882200FF`, inside `shmem`.
+Against the K regions in the table above (**read from source**, address
+arithmetic only):
+
+| Overlay range | Relation to the Verdin DT | Tag |
+|---|---|---|
+| `rsc_table` node `0x88220000-0x882200FF` | Same base as the DT's `rsc_table` (`0x88220000-0x88220FFF`); lies inside it. No conflict: the two nodes are the same table, 0x100 of 0x1000 bytes | read from source |
+| `shmem` `0x88000000-0x8811FFFF` (1.125 MiB) | Exactly the four vrings (`0x88000000-0x8801FFFF`) and `vdevbuffer` (`0x88020000-0x8811FFFF`), all `no-map`. It overlaps them by design, not as a conflict | read from source |
+| `shmem` `0x88120000-0x8821FFFF` and `0x88221000-0x884FFFFF` (about 3.9 MiB in total) | Not carved out in K; inside `linux_cma`'s range (`0x80000000-0xFEFFFFFF`). It is also outside `m7_reserved` (`0x80000000-0x80FFFFFF`). This is an overlap with Linux-allocatable memory | read from source |
+| `shmem` against `m7_reserved` | No overlap (`m7_reserved` ends below `0x88000000`) | read from source |
+
+Consequence (**inferred**, not observed): the `rsc_table` node does not
+conflict with the DT. The 5 MiB `shmem` does conflict with `linux_cma` for the
+unreserved parts: nothing in K stops Linux from handing those pages to a
+driver, so an M7 that used them (the overlay places no data there, only the
+vring and buffer parts are what the DT carves out) would be unprotected. The
+conflict is avoided if the M7 touches only `0x88000000-0x8811FFFF` plus the
+table, or if the DT is changed to carve the rest out. This study does not
+read the sample's use of the range beyond `0x88120000`, and nothing was run
+on the board.
+
 Reading (**inferred**): the only DDR the Verdin DT gives the M7 for code and
 data is the 16 MiB `m7_reserved` at `0x80000000`, plus the vdev carveouts at
 `0x88000000-0x8811FFFF` and the `rsc_table` at `0x88220000-0x88220FFF`, which
