@@ -1,0 +1,858 @@
+xcheck 1
+origin observed 2026-12-03 docs/linux-board-scenarios-rpi4-2026-12-03.md and its raw logs; constraints read from hvs-backend-design.md, bcm2711-plane-count-source.md, bcm2711-dlist-limits-source.md
+# Board frames for the real-device cross-check on BCM2711 / HVS5, Raspberry Pi 4 (plan
+# docs/wp5-04-crosscheck-plan.md 3.3).
+# Topology: copied from topologies/bcm2711-rpi4.xcheck (observed 2026-12-03 recorded topology;
+# constraints from the source-tagged hvs-backend-design.md and the bcm2711 source docs; see that
+# file's comments for what is and is not known).
+# Frames: SHAPES ADAPTED FROM i.MX95 M1 via frames/board/rpi5-bcm2712.xcheck (synthetic shape,
+# observed topology). Each frame is the rpi5 frame of the same name with its rectangles taken by
+# the same fractions of the output (1080x1080 instead of 1920x1080), by the formulas of
+# tools/drm-harness/src/scenarios.rs. No frame of this board was run for these files; every frame
+# is labelled synthetic shape, except that two-planes and rotate carry the rectangles this board's
+# own A1 run assigned (A1/master.log lines 21-22, observed 2026-12-03).
+# The M1 combos list stops at 6 layers because the i.MX95 output has 6 planes; this board's output
+# reaches 16 recorded planes, of which 15 are usable for layers in cross-check v1 (1 primary + 14
+# overlays; the cursor is recorded but not exercised, design section 4), so the 7-layers case is an
+# accepted case here and the 16-layer frame combo-16-layers-beyond-planes is the beyond-planes
+# case: one layer more than those 15. A 17-layer frame cannot be written at all (the format
+# refuses a 17th layer, MAX_LAYERS = 16), and the harness builds its own beyond-planes combo only
+# when plane_count < MAX_LAYERS (scenarios.rs), which a 16-plane output never is.
+# The topology has scaling=none on every plane and no rotation 90/270: downscale, upscale-2x and
+# rotate-90 are expected planner refusals and a test of the recorded constraints, not of the
+# kernel.
+# Square output: the fractions make several rectangles square (small = 135x135, top = 270x270, so
+# rotate-90's turned size equals the source) and the move span 810 does not divide by 4: its
+# quarter points take the harness's integer quotient, truncated.
+profile generic
+output 100 1080 1080 60069
+plane 89 kind=primary outputs=0x1 zpos=fixed:0 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 125 kind=overlay outputs=0x1 zpos=1..17 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 136 kind=overlay outputs=0x1 zpos=1..17 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 147 kind=overlay outputs=0x1 zpos=1..17 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 158 kind=overlay outputs=0x1 zpos=1..17 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 169 kind=overlay outputs=0x1 zpos=1..17 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 180 kind=overlay outputs=0x1 zpos=1..17 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 191 kind=overlay outputs=0x1 zpos=1..17 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 202 kind=overlay outputs=0x1 zpos=1..17 zpos_now=8 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 213 kind=overlay outputs=0x1 zpos=1..17 zpos_now=9 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 224 kind=overlay outputs=0x1 zpos=1..17 zpos_now=10 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 235 kind=overlay outputs=0x1 zpos=1..17 zpos_now=11 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 246 kind=overlay outputs=0x1 zpos=1..17 zpos_now=12 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 257 kind=overlay outputs=0x1 zpos=1..17 zpos_now=13 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 268 kind=overlay outputs=0x1 zpos=1..17 zpos_now=14 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+plane 686 kind=cursor outputs=0x1 zpos=1..17 zpos_now=17 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0000000000000000
+  format AR24 0x0000000000000000
+  format AB24 0x0000000000000000
+  format XB24 0x0000000000000000
+  format RG16 0x0000000000000000
+  format BG16 0x0000000000000000
+  format AR15 0x0000000000000000
+  format XR15 0x0000000000000000
+  format RG24 0x0000000000000000
+  format BG24 0x0000000000000000
+  format YU16 0x0000000000000000
+  format YV16 0x0000000000000000
+  format YU24 0x0000000000000000
+  format YV24 0x0000000000000000
+  format YU12 0x0000000000000000
+  format YV12 0x0000000000000000
+  format NV12 0x0000000000000000
+  format NV21 0x0000000000000000
+  format NV16 0x0000000000000000
+  format NV61 0x0000000000000000
+  format XR30 0x0000000000000000
+  format AR30 0x0000000000000000
+  format AB30 0x0000000000000000
+  format XB30 0x0000000000000000
+  format RGB8 0x0000000000000000
+  format BGR8 0x0000000000000000
+  format XR12 0x0000000000000000
+  format AR12 0x0000000000000000
+  format XB12 0x0000000000000000
+  format AB12 0x0000000000000000
+  format BX12 0x0000000000000000
+  format BA12 0x0000000000000000
+buffer 1 1080 1080 XR24 0x0
+buffer 2 540 540 XR24 0x0
+buffer 3 540 540 XR24 0x0
+buffer 4 540 540 AR24 0x0
+buffer 5 270 270 XR24 0x0
+buffer 6 135 135 XR24 0x0
+buffer 7 135 135 XR24 0x0
+buffer 8 135 135 XR24 0x0
+buffer 9 135 135 XR24 0x0
+buffer 10 135 135 XR24 0x0
+buffer 11 135 135 XR24 0x0
+buffer 12 135 135 AR24 0x0
+buffer 13 270 270 NV12 0x0
+buffer 14 135 135 HWLX 0x0
+# synthetic shape adapted from i.MX95 M1: two-planes.log lines 18-19; the same
+# rectangles this board's A1 run assigned (A1/master.log lines 21-22, observed
+# 2026-12-03): plane 89 full screen, plane 125 540x540 at 270,270.
+frame two-planes output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,540,540 dst=270,270,540,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: rotate-b3.log lines 18-19 (buffer
+# rotation, no transform); the same rectangles as two-planes, which this board's
+# A1 run recorded (A1/master.log lines 21-22, observed 2026-12-03).
+frame rotate output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,540,540 dst=270,270,540,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=0 (quarter
+# point of the span; top is w/4 x h/4 centred in y); the span 810 does not
+# divide by 4 on a square output, so x takes the harness's integer quotient
+# span * n / (frames - 1) truncated (frames=3600); topology observed, shape
+# synthetic.
+frame move-0 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,270,270 dst=0,405,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=900 (quarter
+# point of the span; top is w/4 x h/4 centred in y); the span 810 does not
+# divide by 4 on a square output, so x takes the harness's integer quotient
+# span * n / (frames - 1) truncated (frames=3600); topology observed, shape
+# synthetic.
+frame move-900 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,270,270 dst=202,405,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=1800 (quarter
+# point of the span; top is w/4 x h/4 centred in y); the span 810 does not
+# divide by 4 on a square output, so x takes the harness's integer quotient
+# span * n / (frames - 1) truncated (frames=3600); topology observed, shape
+# synthetic.
+frame move-1800 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,270,270 dst=405,405,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=2700 (quarter
+# point of the span; top is w/4 x h/4 centred in y); the span 810 does not
+# divide by 4 on a square output, so x takes the harness's integer quotient
+# span * n / (frames - 1) truncated (frames=3600); topology observed, shape
+# synthetic.
+frame move-2700 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,270,270 dst=607,405,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step a-over-b;
+# topology observed, shape synthetic.
+frame a-over-b output=100
+  layer buffer=2 src=0,0,540,540 dst=135,135,540,540 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,540,540 dst=405,405,540,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step b-over-a;
+# topology observed, shape synthetic.
+frame b-over-a output=100
+  layer buffer=2 src=0,0,540,540 dst=135,135,540,540 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,540,540 dst=405,405,540,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step plane-alpha-50;
+# topology observed, shape synthetic.
+frame alpha-plane output=100
+  layer buffer=2 src=0,0,540,540 dst=135,135,540,540 z=1 alpha=32768 blend=opaque transform=normal
+  layer buffer=3 src=0,0,540,540 dst=405,405,540,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step
+# pixel-alpha-premultiplied; topology observed, shape synthetic.
+frame alpha-pixel output=100
+  layer buffer=4 src=0,0,540,540 dst=135,135,540,540 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,540,540 dst=405,405,540,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=1-layer-full; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-1-layer-full output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=2-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-2-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=360,360,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=3-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-3-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=540,540,135,135 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=4-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-4-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=216,216,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=432,432,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=648,648,135,135 z=3 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=5-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-5-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=180,180,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=360,360,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=540,540,135,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,135,135 dst=720,720,135,135 z=4 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=6-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-6-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=154,154,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=308,308,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=462,462,135,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,135,135 dst=616,616,135,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,135,135 dst=770,770,135,135 z=5 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=7-layers; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-7-layers output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=135,135,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=270,270,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=405,405,135,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,135,135 dst=540,540,135,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,135,135 dst=675,675,135,135 z=5 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,135,135 dst=810,810,135,135 z=6 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=1-layer-partial; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-1-layer-partial output=100
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=plane-alpha-50; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-plane-alpha-50 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=32768 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=argb-opaque; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-argb-opaque output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=blend-premultiplied; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-blend-premultiplied output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=blend-coverage; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-blend-coverage output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=coverage transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=upscale-2x; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-upscale-2x output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=downscale-2x; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-downscale-2x output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,67,67 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=rotate-90; topology observed, shape synthetic, not observed on this
+# board. The small buffer is square on this output, so the turned size equals
+# the source size.
+frame combo-rotate-90 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=opaque transform=rot90
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=off-screen; topology observed, shape synthetic, not observed on this
+# board.
+frame combo-off-screen output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=1096,0,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=partly-off-screen; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-partly-off-screen output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=1013,540,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12;
+# topology observed, shape synthetic, not observed on this board.
+frame combo-nv12 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,270,270 dst=540,540,270,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=nv12-upscale-2x; topology observed, shape synthetic, not observed on
+# this board.
+frame combo-nv12-upscale-2x output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,270,270 dst=270,270,540,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo
+# name=unsupported-format-HWLX; topology observed, shape synthetic, not
+# observed on this board.
+frame combo-unsupported-format-HWLX output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=14 src=0,0,135,135 dst=270,270,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z, ascending
+# (overlay range 1..17; the primary plane has fixed zpos 0).
+# Primary plane has zpos fixed:0, overlays and the cursor 1..17 (topology).
+frame zpos-distinct-3 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=540,540,135,135 z=3 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with z descending in layer
+# order: the bottom layer must sit on the primary plane (fixed zpos 0), so the
+# order needs overlay zpos writes.
+# Primary plane has zpos fixed:0, overlays and the cursor 1..17 (topology).
+frame zpos-inverted-3 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=540,540,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z spread over
+# the overlay range 1..17.
+# Primary plane has zpos fixed:0, overlays and the cursor 1..17 (topology).
+frame zpos-sparse-3 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=270,270,135,135 z=9 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=540,540,135,135 z=17 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): full-screen layer z=2 above a small layer
+# z=1 (the small one is hidden).
+# Primary plane has zpos fixed:0, overlays and the cursor 1..17 (topology).
+frame zpos-bg-on-top-2 output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=360,360,135,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: the M1 combo 7-layers-beyond-planes
+# (background plus one small layer per plane) rebuilt for this topology: the
+# output reaches 16 recorded planes (primary 89, overlays 125-268, cursor 686)
+# but cross-check v1 exercises 15 of them for layers (the cursor is not
+# exercised, design section 4), so this frame's 16 layers are one more than
+# those 15. A 17-layer frame cannot be written: the format refuses a 17th
+# layer (MAX_LAYERS = 16), and the harness builds its own beyond-planes combo
+# only when plane_count < MAX_LAYERS (scenarios.rs), which a 16-plane output
+# never is. buffers 6..11 reused cyclically (synthetic: no need for 15
+# distinct buffers); positions step w / 17 = 63 truncated (the harness formula
+# w / (count + 2) with count = 15).
+frame combo-16-layers-beyond-planes output=100
+  layer buffer=1 src=0,0,1080,1080 dst=0,0,1080,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=63,63,135,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=126,126,135,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=189,189,135,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,135,135 dst=252,252,135,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,135,135 dst=315,315,135,135 z=5 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,135,135 dst=378,378,135,135 z=6 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=441,441,135,135 z=7 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=504,504,135,135 z=8 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=567,567,135,135 z=9 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,135,135 dst=630,630,135,135 z=10 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,135,135 dst=693,693,135,135 z=11 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,135,135 dst=756,756,135,135 z=12 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,135,135 dst=819,819,135,135 z=13 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,135,135 dst=882,882,135,135 z=14 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,135,135 dst=945,945,135,135 z=15 alpha=65535 blend=opaque transform=normal
+end

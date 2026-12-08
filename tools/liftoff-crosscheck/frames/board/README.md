@@ -5,7 +5,7 @@ section 3.3, section 5 item 2). They are `xcheck 1` files like
 `frames/section7/*`: topology, buffers, frames. No frame was taken on a board
 for these files; each frame carries a comment naming where its numbers come
 from. They give no hardware claim. `tests/input_files.rs` walks `frames/`
-recursively, so both files are parsed and round-tripped by `cargo test`.
+recursively, so every file is parsed and round-tripped by `cargo test`.
 
 Replay with the fake driver (from `tools/liftoff-crosscheck/`, after
 `build-liftoff.sh`):
@@ -13,6 +13,7 @@ Replay with the fake driver (from `tools/liftoff-crosscheck/`, after
 ```sh
 cargo run -- run frames/board/imx95-m1.xcheck --driver <driver>
 cargo run -- run frames/board/rpi5-bcm2712.xcheck --driver <driver>
+cargo run -- run frames/board/rpi4-bcm2711.xcheck --driver <driver>
 ```
 
 Labels used in the frame comments:
@@ -55,6 +56,40 @@ Every frame is **synthetic shape adapted from i.MX95 M1, observed topology**
 `combo-7-layers` is an accepted case here (13 planes on the output), and
 `combo-14-layers-beyond-planes` replaces the plane-count refusal. zpos frames
 use overlay values 1..17 (primary zpos is fixed 0).
+
+## rpi4-bcm2711.xcheck (35 frames)
+
+Topology of `topologies/bcm2711-rpi4.xcheck` (observed 2026-12-03 recorded
+topology from `docs/linux-board-scenarios-rpi4-2026-12-03.md` and its `A1/`
+raw logs; constraints source-tagged), 1080x1080, same fractions of the output.
+16 planes reach the output (primary 89, overlays 125-268, cursor 686) — the
+probe's cut view, which `MAX_PLANES` = 16 holds exactly, so no plane is dropped.
+Every frame is **synthetic shape adapted from i.MX95 M1 via
+`rpi5-bcm2712.xcheck`, observed topology** (comment names the M1 frame), except
+`two-planes` and `rotate`, which also carry the rectangles this board's own A1
+run assigned (`A1/master.log` lines 21-22, observed 2026-12-03). Same frame
+names as above, with differences: `combo-7-layers` is an accepted case here
+(16 planes on the output), and `combo-16-layers-beyond-planes` replaces
+`combo-14-layers-beyond-planes` as the plane-count case — 16 layers is one more
+than the 15 planes usable for layers once the cursor is set aside (cross-check
+v1 exercises no cursor plane); a 17-layer frame cannot be written (the format
+refuses a 17th layer, `MAX_LAYERS` = 16) and the harness builds its own
+beyond-planes combo only when `plane_count < MAX_LAYERS`, which a 16-plane
+output never is. zpos frames use overlay values 1..17 (primary zpos is fixed 0).
+The square output makes several rectangles square (small = 135x135, top =
+270x270, so `combo-rotate-90`'s turned size equals its source), and the move
+span 810 does not divide by 4, so the quarter points take the harness's
+truncated integer quotient (top_x 0/202/405/607).
+
+Fake-driver replay, 2026-12-08: after `build-liftoff.sh`,
+`cargo run -- run frames/board/rpi4-bcm2711.xcheck --driver <driver>` ran to
+completion. All 35 frames parsed and got a result line under both model
+settings (`model=structural` and `model=full`) — 70 result lines; 7 model /
+libliftoff divergences printed. Per the Notes below these are not a finding of
+this item; they only show that every frame parses and gets a result line. The
+expected per-frame verdicts on real BCM2711 hardware are predicted, from source,
+in `docs/liftoff-board-expect-bcm2711-source.md`; the replay is host evidence
+and is not compared to that prediction as a hardware result.
 
 ## Notes
 
