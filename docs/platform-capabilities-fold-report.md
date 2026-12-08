@@ -10,7 +10,7 @@ The fold of plan #387 did the following in [platform-capabilities.md](platform-c
 - replaced the TI AM62P "Not researched yet" paragraph with the AM62P section (source, observed and inferred parts kept apart);
 - merged the HVS rows into the existing BCM2712 and BCM2711 sections without duplicating them;
 - updated the Sources list;
-- deleted both staging drafts (`rk-hvs-caps-fold-draft.md`, `am62p-platform-capabilities-draft.md`) and repointed the links to them;
+- deleted both staging drafts (the RK3588 / Raspberry Pi HVS staging draft and the TI AM62P staging draft; both still readable in git history) and repointed the links to them;
 - ran row-by-row rechecks against the cited docs by agents that did not see the first agent's text, and applied their fixes (per-row verdicts, commit-pinned cites for rows whose records were deleted, a newer RPi5 2026-12-08 row).
 
 Rows without a measurement say "not measured". Portability rows do not count toward M1-M3. `docs/open-issues.md` and `docs/sow-traceability.md` were not edited by any commit that can be tied to a plan #387 item. Commit `7a876efb` does edit them and cannot be attributed from git (see (A)). Section (B) lists the rows the owner should update.
@@ -98,6 +98,6 @@ Grouped by subject; git does not name the plan, so the grouping is by subject an
 | `25e5b58c` | 2026-12-08 | docs: platform-capabilities: fix the rows the c6 re-check flagged |
 | `b4904206` | 2026-12-08 | docs: platform-capabilities: fixes from the final c6 row check |
 
-`docs/rk-hvs-caps-fold-draft.md` was removed by `4ff4e698` (2026-12-03, "docs: delete the folded RK/HVS and AM62P staging drafts"); `docs/am62p-platform-capabilities-draft.md` was removed by `c6bcdaef` (2026-11-30).
+The RK3588 / Raspberry Pi HVS staging draft was removed by `4ff4e698` (2026-12-03, "docs: delete the folded RK/HVS and AM62P staging drafts"); the TI AM62P staging draft was removed by `c6bcdaef` (2026-11-30).
 
 None of the commits above touches `docs/open-issues.md` or `docs/sow-traceability.md`. The 2026-12-03 rows are the caps-fix and caps-tag-fixes items (from the plan's item list, not git).
