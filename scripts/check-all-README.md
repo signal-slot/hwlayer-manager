@@ -40,7 +40,9 @@ Then, in order:
 5. build `composition-ffi-staticlib` for `thumbv7em-none-eabihf` without default features, with `panic-handler`, in release
 6. the script self-tests and the provenance lint that run on every invocation: the `scripts/*.test.sh` tests named in the first loop of the script, and `scripts/check-fixture-provenance.sh`. A script that is not on the tree is skipped with a `SKIP` line.
 
-Also on every invocation, after the lints and before the M3 host checks, the step `lint check-wp5-demo-pins` runs `scripts/check-wp5-demo-pins.sh`. It checks that the commits pinned in `docs/wp5-demo.md` exist. It prints `ok` per found SHA and `warn` for a SHA it cannot find; the step fails only when the script exits 1 (a missing commit of this repository) or 2 (usage error). `check-wp5-acceptance.sh` is not run here.
+Also on every invocation, after the lints and before the M3 host checks, the step `lint check-wp5-demo-pins` runs `scripts/check-wp5-demo-pins.sh`. It checks that the commits pinned in `docs/wp5-demo.md` exist. It prints `ok` per found SHA and `warn` for a SHA it cannot find; the step fails only when the script exits 1 (a missing commit of this repository) or 2 (usage error).
+
+The step `lint check-wp5-acceptance` runs `scripts/check-wp5-acceptance.sh` right after it. That script checks plan 470's WP5 criteria c1 to c6 and prints `cN PASS` or `cN FAIL: <check>`; the step fails if any criterion fails.
 
 Steps 1 to 5 are the steps of `ci.yml`. Step 6 is not in CI (see below). A few tests and lints are deliberately left out of step 6; the comment in the script says why for each.
 
