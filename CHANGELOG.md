@@ -33,13 +33,17 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - composition-core: a commit the backend accepted is no longer failed by a spurious latch (2026-11-28).
 - composition-core: the latch a backend already reported before the replacing frame is recorded, and the latch of the submission being committed is held back until it is recorded (2026-11-21).
 - composition-core: tests: planner soundness and completeness properties, fixed-point properties, capability description edge cases, model-based tests of the presentation state machine (2026-11-28).
+- composition-core: readiness token for asynchronously written buffers: a buffer with a pending readiness refuses submit, a signalled one allows it, and a timeout or error becomes an observable `Dropped` event or a refusal; callers that do not use tokens see no change (host tests).
 - composition-fake: fake backend, with SoW §10 lifecycle scenario tests, adversarial event-order tests, seeded fuzz tests for malformed frame descriptions, and planner table tests (2026-11-21 to 2026-11-28).
 - composition-fake: `plan_time` example that measures plane assignment time on the host (2026-11-28; host figures only, `docs/host-metrics.md`).
 - composition-drm: DRM/KMS backend and `DriverProfile`, with edge-case tests of `DriverProfile::apply` (2026-11-21, 2026-11-28).
 - composition-drm: `probe` example, with `--raw` to dump the raw KMS view and the prefer-shadow and atomic async page flip capabilities (2026-11-28).
 - composition-drm: `twoplane` producer harness example; it reports TEST_ONLY rejections that ran into the search limit (2026-11-28).
+- composition-drm: `IN_FENCE_FD` is set on planes that list it for a buffer with an acquire fence (a plane without it refuses with `Rejected`); `OUT_FENCE_PTR` is requested on real commits where the CRTC lists it, never on test-only checks, and `require_out_fence` makes a CRTC without it refuse frames (host and vkms tests).
+- composition-fd: `OutFenceSlot`, the safe owner of the out-fence descriptor the kernel writes (host tests).
 - composition-drm-harness (`tools/drm-harness`): two-plane producer harness on a DRM master fd, with kernel lease, drm-lease-manager client and external producer modes (2026-11-28).
 - composition-ffi: C ABI over the engine, with malformed-input tests (seeded generator) and an adversarial event-ordering test (2026-11-21, 2026-11-28).
+- composition-ffi: readiness tokens for asynchronously written buffers in the C ABI, declared in `crates/composition-ffi/include/composition_engine.h` (host tests).
 - composition-ffi-staticlib: static library for C programs, split out of `composition-ffi`, which is now an rlib (2026-11-21).
 - backends/twoplane: the two-plane C backend taken from the AM62P demo firmware, free of Zephyr (port table instead), host-tested, with adversarial event-ordering host tests (2026-11-26, 2026-11-28).
 - scripts: `cross-aarch64.sh`, a static aarch64 Linux cross-build of the DRM backend, probe and harness (2026-11-28).
