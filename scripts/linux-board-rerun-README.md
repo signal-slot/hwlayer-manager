@@ -187,13 +187,20 @@ farm hosts); they are not part of the scripts.
   A6, `--hold` A2 and `--pause` the A3 screen hold.
 - **A4 pictures.** A4 calls the hook with `before-revoke`, `hold-start` and
   `hold-end`, in that order. `before-revoke` fires when the harness prints its
-  `before_revoke` record: both planes are on screen and the revoke follows at
-  once, so the hook must take that picture immediately, with no 20 s delay
-  (a delay lands after the revoke). `hold-start` fires after the revoke and
-  shows the screen the revoke left, normally the console, not the planes. That
-  is not a scenario failure; say so in the report. A picture 20 s into a
-  pre-revoke hold is not possible: the harness has no hold before the revoke
-  ([board-scenarios-README.md](board-scenarios-README.md)).
+  `before_revoke` record: both planes are on screen. When `--hook` is set,
+  `board-scenarios.sh` passes `--pre-revoke-ms $A4_PRE_REVOKE_MS` (default
+  3000) to A4, and the harness keeps both planes on screen for that long
+  before the revoke. The hook must take the picture at once, with no 20 s
+  delay (a delay lands after the revoke); it then falls inside the hold and
+  can get a camera-check verdict. Raise `A4_PRE_REVOKE_MS` when the KVM is
+  slow to return a fresh frame (for example `A4_PRE_REVOKE_MS=8000`). The hold
+  adds trace events (the frames committed during it) and that much wall time
+  to the A4 row. 3000 ms is a chosen default, not a measured requirement: no
+  run has measured the shortest hold that a given KVM needs. A picture 20 s
+  into the pre-revoke hold needs `A4_PRE_REVOKE_MS` of about 25000 or more.
+  `hold-start` fires after the revoke and shows the screen the revoke left,
+  normally the console, not the planes. That is not a scenario failure; say so
+  in the report. See [board-scenarios-README.md](board-scenarios-README.md).
 - **JPEG verdicts.** Without Pillow, `camera-check.py` judges 8-bit PNG,
   binary PPM and baseline JPEG (through `jpeg_decode.py`), so a baseline JPEG
   KVM frame gets a real verdict. A progressive, arithmetic, CMYK or 12-bit
@@ -212,7 +219,9 @@ farm hosts); they are not part of the scripts.
   starts. Set `HWL_MARKER_ALL=1` only for a watcher started late (after the
   run began), so it handles every line. The A6 hold-end picture is off by
   default; set `HWL_MARKER_A6_END_SHOT=1` to get it. Its delay is also applied to `before-revoke`, so
-  the A4 pre-revoke shot is late; and it takes no camera-check step. See
+  the A4 before-revoke shot is taken after the `A4_PRE_REVOKE_MS` hold unless
+  that variable is raised above `HWL_MARKER_DELAY` (3000 ms is a chosen
+  default, not measured); and it takes no camera-check step. See
   [board-hook-marker-README.md](board-hook-marker-README.md).
 
 ## 6. Pictures from the KVM
