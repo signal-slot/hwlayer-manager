@@ -49,15 +49,28 @@ Already covered elsewhere, linked rather than repeated:
 | Z2 | Zephyr west modules `open-amp` / `libmetal` | revisions `01032a8a7bdfdd541686f5dfa3671e602b9fcbff` / `77237e9748212796a8f93a33689ce935fb9c81c2` (Z1 `west.yml:361-363` / `west.yml:305-307`) | pins only; module code not read |
 
 **Which kernel.** The board runs Toradex's `toradex_6.6-2.2.x-imx` tree. This
-note's line numbers are from L1, not from that tree. The Toradex tree itself
-was read later (2026-11-28): the 7.8.0 `SRCREV_machine` commit `64f85d65c112`
-and the branch head `8ad2b7ff6b56` have an identical
-`drivers/remoteproc/imx_rproc.c`
-([`imx95-m7-memory-map.md`](imx95-m7-memory-map.md), pins K and T). This note
-did not diff that file against L1, so that the BSP driver equals L1 stays
-**inferred**. L1 is the newest NXP `lf-6.6` release tag; it is the same
+note's line numbers are from L1, not from that tree. The Toradex tree was read
+later: `drivers/remoteproc/imx_rproc.c` at `linux-toradex`
+(`https://git.toradex.com/linux-toradex.git`, branch `toradex_6.6-2.2.x-imx`)
+commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` (BSP 7.8.0
+`SRCREV_machine`, top `Makefile` 6.6.157; pin and fetch method in
+[`imx95-m7-rpmsg-log.md`](imx95-m7-rpmsg-log.md) Section 0, read 2026-12-07,
+blob `b08b495b11413aa14723a5fcf250257bfac9851c`), and the branch head
+`8ad2b7ff6b56` has an identical file
+([`imx95-m7-memory-map.md`](imx95-m7-memory-map.md), pins K and T). The diff of
+that file against L1 is recorded there (rpmsg-log Section 0): it differs only
+in the i.MX8QM/QXP TCM table, a NULL-table guard in
+`imx_rproc_elf_find_loaded_rsc_table` (`:707-710@TDX`), and SCU-API attach and
+remove logic; the i.MX95 M7 table and the SMC start are identical (**read from
+source**). So the Toradex tree starts the M7 by **SMC**
+(`imx_rproc.c:389-393,418-424@TDX`, `compatible = "fsl,imx95-cm7"` at `:1353`,
+rpmsg-log Section 4), not by an SCMI LMM/CPU call from Linux; this note's L1
+rows therefore apply to it. That the running `6.6.157-7.8.0` image was built
+from that commit stays **inferred** from the version string, and the rows below
+whose line numbers are L1's are not re-numbered for the Toradex file.
+L1 is the newest NXP `lf-6.6` release tag; it is the same
 revision as S6 of the feasibility doc. I found no NXP tag named after 6.6.157
-or 7.8.0. The inference it is consistent with two observed facts: the
+or 7.8.0. That the running kernel is the pinned tree is consistent with two observed facts: the
 remoteproc is called `imx-rproc` (L1 passes that fixed name to `rproc_alloc`;
 L3 uses the DT node name, which would be `remoteproc-cm7`) and dmesg shows no
 "Using CPU/LMM Protocol OPS" line (L3 prints one at probe; observed
@@ -216,11 +229,13 @@ checklist on 2026-11-28 (`m7-run`, `m7-run2`) stopped at gate check (c) and
 wrote nothing; the gate decision and both run records are in the
 [feasibility gate section](imx95-zephyr-feasibility.md#8-gate-can-an-m7-image-be-started-from-linux-remoteproc-with-files-only-under-tmp).
 
-1. **The kernel driver is L1's SMC variant.** dmesg has
+1. **The kernel driver is L1's SMC variant** (read from source for the pinned
+   Toradex tree above; that the board runs it is inferred). dmesg has
    `imx-rproc is available` and no "Using CPU/LMM Protocol OPS" line. If an
    LMM line appears, the BSP driver is L3-like: the boot address becomes
    `e_entry & 0xFFFF0000` and start/stop go through SCMI LMM/CPU from Linux;
-   re-read this note's boot-address and resource-table rows before going on.
+   re-read this note's boot-address and resource-table rows before going on
+   (the pinned tree shows no such path, so an LMM line would contradict the pin).
 2. **State is `offline`** in `/sys/class/remoteproc/remoteproc*/state` for the
    one whose `name` is `imx-rproc` (do not assume the index: `remoteproc0` is
    `neutron-rproc`, the NPU core, inferred from its name, and was `offline`
