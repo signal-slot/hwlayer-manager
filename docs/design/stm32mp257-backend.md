@@ -187,7 +187,7 @@ read over ssh). Each question below is **answered** or **open**.
 
 1. **Pixel colours.** Status: **open**, not run, no picture. Session C was
    to take the pictures, but the KVM capture failed (HTTP 404 from the MCP
-   relay, observed 2026-11-28); the newest rehearsal, 2026-11-29 05:58 UTC,
+   relay, observed 2026-11-28); an earlier rehearsal, 2026-11-29 05:58 UTC,
    gave the verdict "capture fails" (see its
    [section](../platform-capabilities.md#stm32mp257-ltdc)),
    and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) at 2026-11-30 03:07 host UTC, gave
@@ -227,10 +227,10 @@ read over ssh). Each question below is **answered** or **open**.
    reflect-x/180 and overlay reflect-x+reflect-y give an unstable CRC.
    Missing: the effect in a picture, plane 49 (not tested), and whether a
    failure after a passing TEST_ONLY leaves the display stopped (none seen).
-   Not run, no picture: session C took none (attempted 2026-11-28; the
-   newest KVM rehearsal, 2026-11-29 05:58 UTC, verdict "capture fails", see
+   Not run, no picture: session C took none (attempted 2026-11-28; an
+   earlier KVM rehearsal, 2026-11-29 05:58 UTC, verdict "capture fails", see
    [the rehearsal](../platform-capabilities.md#stm32mp257-ltdc)),
-   and [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC) gave "capture fails" again
+   and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC), gave "capture fails" again
    (HTTP 404, observed 2026-11-30), so planes 34, 42 and 49 were not run
    and it stays open. The CRC readout
    ([`stm32mp257-ltdc-crc-source.md`](../stm32mp257-ltdc-crc-source.md),
