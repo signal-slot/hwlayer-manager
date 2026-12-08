@@ -4,6 +4,8 @@ Host-only reading of the recorded A6 FAIL. No board, KVM or console access, no c
 
 It adds to [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md) (same record, earlier note) in three ways: it lists every candidate path, it uses the trace counts to rule one out, and it sets the fake-backend test beside the board record.
 
+> **Superseded by the 2026-12-08 rerun (note added 2026-12-08).** The A6 FAIL analysed below no longer stands as the current state; D1's re-run is done. The rerun on main `eee299cb` (after the A6 `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (observed 2026-12-08), see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md). Whether the engine should release buffers that stay `Scanning` after the refused commit is not decided here: it stays open as in that file and in [`a6-recovery-compare.md`](a6-recovery-compare.md). The text below is the record of its date and is not rewritten.
+
 ## What the board run showed
 
 From [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), `--loss master`, harness built from `e4fc84a` (observed 2026-11-28):
@@ -74,7 +76,7 @@ The old record cannot decide between P1 and an engine defect by itself: `before_
 
 ## Defect notes
 
-- **D1 (suspected, already fixed on main): the A6 check was too strict in the build run on the board.** Evidence: P1. Fix options: (a) re-run on current main and record the result (nothing to change); (b) none else, `kept` is the fix. The recorded FAIL is then a scenario defect, not an engine one. It does not stand for the c2 and c3 acceptance until the re-run is recorded (inferred).
+- **D1 (suspected, already fixed on main): the A6 check was too strict in the build run on the board.** Evidence: P1. Fix options: (a) re-run on current main and record the result (nothing to change) (**done**: the 2026-12-08 re-run PASSed, see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)); (b) none else, `kept` is the fix. The recorded FAIL is then a scenario defect, not an engine one. It does not stand for the c2 and c3 acceptance until the re-run is recorded (inferred).
 - **D2 (suspected, design question, not shown to be a defect): after the CRTC is turned off by someone else, the backend never does another modeset, so every later commit on that engine is refused.** Read from source: `modeset_done` is set once (`lib.rs:1396`) and never cleared, and `check` refuses a frame that works only with a modeset (`lib.rs:1327-1338`, `NeedsModeset` logged). The second attempt in the `master` run fails this way (`Rejected`; the kernel errno is inferred). The harness recovers with a new engine, whose first commit is a modeset, which the record shows working (`relatched=177`). Fix options: (a) keep it, and document that recovery is a new engine run (this is what A6 tests); (b) clear `modeset_done` when a refused commit follows a CRTC found inactive, so the same engine recovers; (c) report `DeviceLost` when the CRTC is found off after a refusal, so the engine releases its buffers and the application restarts. Choosing between them is a design decision for the owner of `composition-drm`; no option is applied here.
 - **D3 (gap, not a defect): the fake cannot inject `Platform(13)` at check or `Rejected` at commit** (`stm32mp257_recovery_a6.rs:12-17`). The host test therefore shows the engine's rules, not the exact board sequence.
 

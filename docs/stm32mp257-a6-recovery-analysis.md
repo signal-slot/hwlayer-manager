@@ -2,6 +2,8 @@
 
 Host-only reading of the recorded A6 FAIL. No board access and no new hardware result. Portability evidence only; it never counts toward M1, M2 or M3. Tags: **observed** (from the board record, dated), **read from source** (code on the tip, 2026-11-28), **inferred**.
 
+> **Superseded by the 2026-12-08 rerun (note added 2026-12-08).** The FAIL analysed below no longer stands as the current state. The rerun on main `eee299cb` (after the A6 `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (observed 2026-12-08), see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md). Whether the engine should release buffers that stay `Scanning` after the refused commit is not decided here: it stays open as in that file and in [`a6-recovery-compare.md`](a6-recovery-compare.md). The text below is the record of its date and is not rewritten.
+
 ## Short answer
 
 - The FAIL most likely came from a scenario check that was too strict, and the harness has already been fixed. The board binary was built from `e4fc84a`; commit `21cd12a` ("drm-harness: recovery: hold only the last latched frame against the engine") is a descendant of `e4fc84a` and changes exactly that check (read from source, `git merge-base --is-ancestor`, 2026-11-28).
