@@ -5,7 +5,7 @@
 #   MOCK_TP       two-planes: ok | nolatch | exit1 | nocommit  (all sources)
 #   MOCK_TP_LEASE the same, for --source kernel-lease only
 #   MOCK_HOLD     the long two-planes (--seconds 600): ok | nocommit |
-#                 ignoreterm | termexit1
+#                 ignoreterm | termexit1 | termok | termfailverdict
 #   MOCK_ROT      rotate: ok | drop | norelease | noresult | exit1
 #   MOCK_REV      revoke: ok | commitafter | nolost | busy | exit1
 #   MOCK_MS       modeset: ok | blocked | blockedexit0 | switchfail | nolatch |
@@ -83,7 +83,34 @@ two-planes)
 	[ "$src" = kernel-lease ] && mode=${MOCK_TP_LEASE:-$mode}
 	if [ "$secs" = 600 ]; then
 		[ -z "$MOCK_PIDFILE" ] || echo $$ > "$MOCK_PIDFILE"
+		# Complete before the commit marker, and written atomically.
+		wtrace() {
+			[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
+		}
 		case ${MOCK_HOLD:-ok} in
+		termok|termfailverdict)
+			# A harness that handles SIGTERM: it releases its buffers, prints
+			# `resources` and a `VERDICT two-planes` and exits 0, never 143.
+			# termok prints the PASS a stopped hold reports;
+			# termfailverdict prints the FAIL of a stop that cut the checks
+			# off, which a script judging only the exit status lets through.
+			# The handler goes in BEFORE the commit record the script waits
+			# for, so the signal always finds it, and the trace is written
+			# before that record as elsewhere: a SIGKILL leg of the same row
+			# then still leaves a trace file to parse.
+			case $MOCK_HOLD in
+			termok) rv='PASS 2 buffers on planes 50,51; stopped by SIGTERM or SIGINT during the hold, buffers released' ;;
+			*) rv='FAIL stopped by SIGTERM or SIGINT before the checks were made' ;;
+			esac
+			sleep 600 & spid=$!
+			wtrace
+			trap 'kill $spid 2>/dev/null
+				[ -z "$tf" ] || { wtrace; echo "trace lines=$(grep -c "^CETRACE" "$tf") failed=0"; }
+				echo "resources scenario=two-planes wall_ms=120 cpu_user_ms=0 cpu_sys_ms=10 cpu_pct=1.0 rss_kib=900 peak_rss_kib=900"
+				echo "VERDICT two-planes $rv"
+				exit 0' TERM
+			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700"
+			wait $spid; wait $spid ;;
 		nocommit) exec sleep 30 ;;
 		*)
 			# Signal handlers first: the commit line is the marker that
@@ -92,12 +119,8 @@ two-planes)
 			ignoreterm) trap '' TERM ;;
 			termexit1) trap 'exit 1' TERM ;;
 			esac
-			# Complete before the commit marker, and written atomically.
 			# MOCK_KILLTRACE=short|more: the file holds one commit fewer or
 			# more than the log (a SIGTERM rewrites it to match).
-			wtrace() {
-				[ -z "$tf" ] || { printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf"; }
-			}
 			wtrace
 			case ${MOCK_KILLTRACE:-} in
 			short) printf '%s\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf" ;;
@@ -109,6 +132,7 @@ two-planes)
 		esac
 		case ${MOCK_HOLD:-ok} in
 		ignoreterm|termexit1) while :; do sleep 0.2; done ;;
+		termok|termfailverdict) : ;; # handled above, with its own handler
 		*)
 			# SIGTERM: rewrite a tweaked trace, report the trace like the
 			# real harness (MOCK_HOLD=notracelines omits the record), exit 143.
@@ -318,6 +342,9 @@ has() {
 # ---- A1
 t "A1 pass" A1 "SCENARIO startup PASS" 0
 has A1 "commits=1 latched=1"
+# A1 (bug 9): the kernel-lease run's `lease` record is evidence of the row,
+# not only a check: result.txt carries the line the harness printed.
+has A1 "kernel-lease: lease route=kernel device=/dev/dri/card0 lessee=1"
 E="MOCK_TP=nolatch"; t "A1 no latch" A1 "SCENARIO startup FAIL" 1
 E="MOCK_TP_LEASE=nolatch"; t "A1 lease no latch" A1 "SCENARIO startup FAIL" 1
 has A1 "latched=0 differs from commits=1"
@@ -362,6 +389,20 @@ E="MOCK_HOLD=ignoreterm BOARD_SCENARIOS_START_WAIT=${SW:-30}"; t "A3 term ignore
 has A3 "TERM: still running after 3s"
 E="MOCK_HOLD=termexit1"; t "A3 term exit 1" A3 "SCENARIO stop-restart FAIL" 1
 has A3 "unexpected exit status 1"
+# A3 (bug 8): the exit status is not the whole story of a stopped run. A
+# harness that handles SIGTERM exits 0 and prints a VERDICT, and that VERDICT
+# is judged like every other row's: a FAIL there fails the row.
+E="MOCK_HOLD=termfailverdict"; t "A3 TERM failing verdict" A3 "SCENARIO stop-restart FAIL" 1
+has A3 "two-planes: VERDICT two-planes FAIL stopped by SIGTERM or SIGINT before the checks were made"
+# the same run reporting the PASS a stopped hold reports stays a PASS; the
+# `stopped by SIGTERM` tail is what tells it from the restart's own PASS line
+E="MOCK_HOLD=termok"; t "A3 TERM passing verdict" A3 "SCENARIO stop-restart PASS" 0
+has A3 "VERDICT two-planes PASS 2 buffers on planes 50,51; stopped by SIGTERM or SIGINT during the hold"
+# An exit of 143 with no VERDICT at all is accepted: it comes from a harness
+# with no SIGTERM handler, whose kernel-default disposition left it nothing to
+# print. The row says so instead of failing.
+t "A3 TERM exit 143 without a verdict" A3 "SCENARIO stop-restart PASS" 0
+has A3 "TERM: no VERDICT line, exit 143: the harness has no SIGTERM handler"
 E="MOCK_TP=nolatch"; t "A3 restart without latch" A3 "SCENARIO stop-restart FAIL" 1
 
 # ---- A4
@@ -699,6 +740,27 @@ grep -q '^A1 startup PASS host_start=' "$T/stdout" && grep -q '^A4 lease-loss PA
 	grep -q '^A2 steady-state NOT-RUN host_start=' "$T/stdout" &&
 	grep -q '^A6 display-recovery NOT-RUN host_start=' "$T/stdout" && ok || bad "summary lines"
 [ "$(sed -n 1p "$T/out/A2/result.txt")" = "SCENARIO steady-state NOT-RUN" ] && ok || bad "A2 NOT-RUN file"
+
+# ---- no --rows at all: every row A1-A6 runs, and nothing provoked
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || bad "no --rows: rc=$rc"
+for r in A1 A2 A3 A4 A5 A6; do
+	first=$(sed -n 1p "$T/out/$r/result.txt" 2>/dev/null)
+	case $first in
+	'') bad "no --rows: no result.txt for $r" ;;
+	*" NOT-RUN") bad "no --rows: $r is NOT-RUN" ;;
+	"SCENARIO "*) ok ;;
+	*) bad "no --rows: $r first line is '$first'" ;;
+	esac
+done
+[ ! -e "$T/out/PROVOKE-pending-loss" ] && [ ! -e "$T/out/PROVOKE-latch-timeout" ] &&
+	ok || bad "no --rows: a provoked run ran"
+grep -q -- '--provoke' "$T/args.log" 2>/dev/null && bad "no --rows: --provoke reached the harness" || ok
+# every row ran once: A1 (2), A2, A3 (2 signals and their restarts), A4, A5, A6
+grep -c . "$T/args.log" | grep -q '^10$' && ok || bad "no --rows: harness runs are not A1-A6 (see $T/args.log)"
+rm -f "$T/args.log"
 
 printf '#!/bin/sh\necho "$1 $2" >> "%s/hook.log"\n' "$T" > "$T/hook"
 chmod +x "$T/hook"

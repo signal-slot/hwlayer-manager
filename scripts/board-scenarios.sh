@@ -114,13 +114,21 @@
 # OUT/ROW/*.log with the raw harness records):
 #   A1 startup       two-planes --source master, then --source kernel-lease:
 #                    exit 0, VERDICT PASS, every `commit` record has a
-#                    latency_us (latched), at least one commit.
+#                    latency_us (latched), at least one commit, and a
+#                    `lease` record of the kernel-lease run, whose first line
+#                    is kept as evidence.
 #   A2 steady state  rotate: VERDICT PASS, presented == frames, dropped <=
 #                    --allow-drops, releases == 2*(presented-1)+2*dropped
 #                    (the harness's own count, > 0), no order violations.
 #   A3 stop/restart  two-planes held long, SIGTERM once the first commit is
 #                    seen; separately SIGKILL; each must exit within
 #                    --stop-wait, then A1's master check must pass again.
+#                    The TERM run's own log is judged too: a harness that
+#                    handles SIGTERM prints `VERDICT two-planes PASS ...`
+#                    and exits 0, which must be that PASS. A harness with no
+#                    SIGTERM handler exits 143 having printed no VERDICT;
+#                    that stays accepted and is noted. A SIGKILL run prints
+#                    no VERDICT and is judged by its status alone.
 #   A4 lease loss    revoke --source kernel-lease: VERDICT PASS,
 #                    revoke_result with DeviceLost on the first attempt,
 #                    device_lost_events=1, nothing busy, no outputs/planes
@@ -448,8 +456,13 @@ row_a1() {
 	d=$out/A1; mkdir -p "$d"
 	run_two_planes "$d/master.log" master
 	run_two_planes "$d/kernel-lease.log" kernel-lease
-	if ! grep -q '^lease ' "$d/kernel-lease.log"; then
+	# The lease record is the row's evidence that a lease was made: keep the
+	# first one, so result.txt shows which lessee and CRTC the run got.
+	lease=$(grep '^lease ' "$d/kernel-lease.log" | sed -n 1p)
+	if [ -z "$lease" ]; then
 		fail "kernel-lease: no lease record"
+	else
+		note "kernel-lease: $lease"
 	fi
 }
 
@@ -523,6 +536,26 @@ stop_run() {
 	TERM:0|TERM:143|KILL:137) ;;
 	*) fail "$sig: unexpected exit status $rc" ;;
 	esac
+	# The exit status alone says nothing about what the stopped run reported,
+	# so the TERM run's log goes through check_verdict too, the check A1, A2
+	# and A4-A6 use: a harness that handles SIGTERM releases its buffers,
+	# prints `resources` and a `VERDICT two-planes` and exits 0, and that
+	# VERDICT must be a PASS. A 143 with no VERDICT at all comes from a
+	# harness without a SIGTERM handler, whose kernel-default disposition
+	# left it nothing to print: there the status is all there is, and it is
+	# noted as such rather than failed. A SIGKILL run is killed by the kernel
+	# and writes neither record, so its path is unchanged.
+	if [ "$sig" = TERM ]; then
+		case $rc in
+		0) check_verdict "$log" two-planes "$rc" ;;
+		143)
+			if grep -q '^VERDICT two-planes ' "$log"; then
+				check_verdict "$log" two-planes "$rc"
+			else
+				note "TERM: no VERDICT line, exit 143: the harness has no SIGTERM handler"
+			fi ;;
+		esac
+	fi
 }
 
 row_a3() {
