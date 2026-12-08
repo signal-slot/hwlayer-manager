@@ -14,12 +14,15 @@
 //! attaches a fence to the buffer of every frame but the first with
 //! `DrmBackend::set_acquire_fence`.
 //!
-//! # Out-fence: opt-in, taken from the backend
+//! # Out-fence: requested where listed, taken from the backend
 //!
 //! The chain is "the `OUT_FENCE_PTR` fd of frame N is the acquire fence of
-//! frame N+1". The out-fence is opt-in per output: where the CRTC lists
-//! `OUT_FENCE_PTR` the example calls `DrmBackend::require_out_fence`, and
-//! after each `present` it takes the fence of that commit with
+//! frame N+1". On a real commit the backend requests the out-fence
+//! wherever the CRTC lists `OUT_FENCE_PTR` (never on a test-only check), with
+//! no call from the example. The example still calls
+//! `DrmBackend::require_out_fence` there; that adds only a refusal
+//! (`BackendError::Rejected`) if the property were missing, so the chain
+//! never runs with a silently absent fence. After each `present` it takes the fence of that commit with
 //! `DrmBackend::take_out_fence` (before the latch, which closes it) and
 //! attaches it to the next frame's buffer with `set_acquire_fence`. The
 //! example owns no descriptor it did not get from the backend. Where the
@@ -112,10 +115,11 @@ fn run(device: &str, frames: u32) -> Result<(), String> {
     if out_fence {
         engine.backend_mut().require_out_fence(output, true);
         println!(
-            "OUT_FENCE_PTR required for output {output:?}: frame N's out-fence feeds frame N+1"
+            "OUT_FENCE_PTR is requested on commits for output {output:?} (required: a missing \
+             property would be refused): frame N's out-fence feeds frame N+1"
         );
     } else {
-        println!("OUT_FENCE_PTR not listed: no out-fence is requested");
+        println!("OUT_FENCE_PTR not listed: no out-fence is requested for this CRTC");
     }
     if in_fence == 0 {
         println!("fence_chain: the driver lists no IN_FENCE_FD; nothing to chain, exiting");
