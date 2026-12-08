@@ -94,6 +94,16 @@ impl Report {
 
 /// What the events seen after `submission` was accepted say, the first
 /// decisive one in order; `None` while none is.
+/// Takes the events that the frames before the loss left queued (the
+/// `Released` of the last replaced buffer, kept back by `wait_presented`),
+/// so that the window after the loss holds only what the loss caused.
+/// Returns them.
+pub fn drain_before_loss<S: crate::revoke_drain::Revocable>(
+    s: &mut S,
+) -> Result<Vec<DisplayEvent>, String> {
+    s.drain()
+}
+
 pub fn report_of(submission: SubmissionId, events: &[DisplayEvent]) -> Option<Report> {
     events.iter().find_map(|event| match *event {
         DisplayEvent::DeviceLost => Some(Report::Event("DeviceLost")),
@@ -882,5 +892,34 @@ mod tests {
             result_text(&Err(io::Error::other("Permission denied"))),
             "Permission_denied"
         );
+    }
+
+    /// A fake engine rotates two buffers and loses the device: with the
+    /// drain before the loss, the loss window holds no `Released` for a
+    /// buffer that was not on screen.
+    #[test]
+    fn loss_window_holds_no_release_from_before_the_loss() {
+        use crate::revoke_drain::tests::Fake;
+        use crate::revoke_drain::Revocable;
+        let mut fake = Fake::new();
+        for n in 0..4u32 {
+            fake.show(1 + n % 2);
+        }
+        assert!(fake.pending.contains(&DisplayEvent::Released {
+            buffer: BufferId(1)
+        }));
+        let on_screen = [BufferId(2)];
+        let before = drain_before_loss(&mut fake).unwrap();
+        assert!(before.contains(&DisplayEvent::Released {
+            buffer: BufferId(1)
+        }));
+        fake.engine.backend_mut().lose_device();
+        let window = Revocable::drain(&mut fake).unwrap();
+        for e in &window {
+            if let DisplayEvent::Released { buffer } = e {
+                assert!(on_screen.contains(buffer), "window: {window:?}");
+            }
+        }
+        assert!(window.contains(&DisplayEvent::DeviceLost), "{window:?}");
     }
 }

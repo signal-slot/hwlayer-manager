@@ -1897,6 +1897,9 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
     if before.latched == 0 && failures.is_empty() {
         failures.push("no latch before the loss".into());
     }
+    // Events the frames before the loss left queued are not the loss's:
+    // take them now so `loss_attempt` lists only post-loss events.
+    let _ = crate::recovery::drain_before_loss(&mut s);
     let on_screen: Vec<BufferId> = s
         .buffer_ids()
         .into_iter()

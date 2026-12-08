@@ -55,7 +55,7 @@ pub fn drain_then_revoke<S: Revocable, T>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::VecDeque;
 
     use super::*;
@@ -73,9 +73,9 @@ mod tests {
     /// A fake engine whose queue behaves as [`Session`]'s: `drain` returns
     /// the kept events first, and `wait_presented` keeps what follows the
     /// awaited `Presented` (both through [`split_at_end`], as the session).
-    struct Fake {
-        engine: Engine<FakeBackend>,
-        pending: VecDeque<DisplayEvent>,
+    pub(crate) struct Fake {
+        pub(crate) engine: Engine<FakeBackend>,
+        pub(crate) pending: VecDeque<DisplayEvent>,
     }
 
     impl Revocable for Fake {
@@ -94,7 +94,7 @@ mod tests {
     }
 
     impl Fake {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             let mut caps = Capabilities::default();
             caps.outputs
                 .push(OutputCaps {
@@ -138,7 +138,7 @@ mod tests {
 
         /// One frame of `buffer`, latched at the next vblank, read as
         /// `Session::present` reads it (through `wait_presented`).
-        fn show(&mut self, buffer: u32) -> Vec<DisplayEvent> {
+        pub(crate) fn show(&mut self, buffer: u32) -> Vec<DisplayEvent> {
             let id = BufferId(buffer);
             // The scenario's `prepare`: the buffer must be idle again.
             assert_eq!(
