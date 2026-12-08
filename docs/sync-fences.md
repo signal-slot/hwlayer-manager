@@ -144,7 +144,7 @@ Given as design reading, not as a measurement:
 |---|---|---|
 | No scanout of a partially rendered buffer (§7) | Producer promise (`finish_write`); the core refuses writable buffers | Asynchronous producers cannot hand over "will be complete at time T"; the engine cannot enforce it |
 | Separate submitted / latched / released (§7) | Present (`DisplayEvent`) | None for the CPU-written case; release is tied to the replacing latch only |
-| Fences where supported (§4.1) | None: no `IN_FENCE_FD`, no `OUT_FENCE_PTR`, no fence in `Layer` or in the C ABI | Whole feature |
+| Fences where supported (§4.1) | Pre-fence reading (now implemented, host): `OUT_FENCE_PTR` is requested on real commits wherever the CRTC lists it, never on `TEST_ONLY` (see §3.2) | Whole feature |
 | Zephyr / MCU | No readiness mechanism beyond `finish_write` | A flag or callback is not defined |
 
 ## 3. Design and status
