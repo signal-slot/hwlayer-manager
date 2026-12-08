@@ -270,3 +270,30 @@ Because the gate failed, no picture case was run and Weston was not stopped:
 Q1, Q6, NV12 colours and plane-34 scaling stay "not run, no picture".
 
 Verdict: **capture fails.**
+
+## KVM rehearsal 2026-12-08 08:43 UTC (seventh)
+
+Host UTC time of the attempts: 2026-12-08 08:42 to 08:44 (`date -u` on the
+host; the board clock is not NTP-synchronised and is not used).
+
+Access path tried: the NanoKVM's MCP server, leased for this item. It failed
+to connect when the session started, with the same error as in every earlier
+session:
+
+```
+HTTP 404 dialing http://<kvm relay>/p2p/v1/<id>/kvm/<id>/mcp
+```
+
+(The relay address and ids are left out.) A tool search for a screenshot tool
+found no match ("configured MCP servers failed to connect"): no KVM tool was
+registered, so no frame could be requested. The KVM's API key is not on this
+host and the KVM's own web endpoints are not among the hosts this lease
+allows, so they were not tried. No screenshot was taken, no picture was
+saved, and `scripts/camera-check.py` was not run on a frame (no frame
+exists). No keyboard input was sent; the board was not touched (no ssh, no
+console, no reset) and Weston was not stopped. This is the seventh failure of
+the KVM path.
+
+Q1, Q6, NV12 colours and plane-34 scaling stay "not run, no picture".
+
+Verdict: **capture fails.**
