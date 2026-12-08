@@ -158,7 +158,7 @@ Numbered for the tracker; none are filed (filing is outside this item).
 | W5-05 | Cross-check the planner against libliftoff on shared capability dumps (dev-only), with the observed i.MX95 topology after WP0 | Cheapest evidence for or against duplication |
 | W5-06 | Review the planner's `Z_ORDER` rule against libliftoff's intersection-aware zpos, and decide whether the stricter order refuses frames the hardware can show | A possible planner improvement; arises from section 4 |
 | W5-07 | Licensing and contribution set: decide Apache-2.0 versus MIT for any upstream offer, add `NOTICE`, contribution guidelines and a sign-off policy that fits Weston's DCO and AI rules; record the licences of `drm-lease-manager` and `libdlmclient` | WP5 deliverable (SoW §8) |
-| W5-08 | Write the SoW §4.1 justification for not reusing libliftoff into the upstreaming proposal, using the contract difference and memory model (section 4) | SoW §4.1 requires it |
+| W5-08 | SoW §4.1 justification for not reusing libliftoff: drafted 2026-11-28 in [`wp5-why-not-liftoff.md`](wp5-why-not-liftoff.md) and summarised in [`wp5-proposal.md`](wp5-proposal.md) §6, from the contract difference and memory model (section 4). It is a desk and host argument; every advantage without a record is marked not measured | SoW §4.1 requires it |
 | W5-09 | Decide how `DriverProfile::Imx95Dpu` could reach upstream, if at all: a per-driver table has no counterpart in generic KMS, so it may stay project-local | Avoids promising an upstream path that does not exist |
 | W5-10 | Coexistence evidence: leased output while Weston owns another connector, if the board can show two outputs. The Verdin iMX95 setup in this plan has one panel; may be blocked by hardware (inferred) | WP5 and SoW §4.2 evidence |
 | W5-11 | Reproducible demo and benchmark evidence for the proposal; depends on `docs/m1-imx95-report.md`, which does not exist yet | WP5 deliverable |
@@ -192,7 +192,7 @@ Updated 2026-11-28. A gap is marked closed only where a file at HEAD answers it;
 Still open, with no file at HEAD closing them:
 
 - **W5-02 / WP5-02 and W5-03: what the released-tag read left out.** The source read is in `docs/weston-release-read.md`. Still open: the NXP `weston-imx-12.0.5` patches, the files that read skipped, and any board evidence of how the shipped Weston places planes.
-- **W5-06 / WP5-06 and W5-08: the SoW §4.1 justification for not reusing libliftoff.** Still a desk argument; `docs/libliftoff-crosscheck.md` only proposes the cross-check.
+- **W5-06 / WP5-06 and W5-08: the SoW §4.1 justification for not reusing libliftoff.** The justification is drafted (desk and host argument, 2026-11-28) in [`wp5-why-not-liftoff.md`](wp5-why-not-liftoff.md) and summarised in [`wp5-proposal.md`](wp5-proposal.md) §6. Still open and not measured: the libliftoff cross-check on board data (WP5-04/06) and the benchmarks; `docs/libliftoff-crosscheck.md` holds the host cross-check method only.
 - **W5-07: the copyright holder.** `LICENSE` names none, and `NOTICE` uses the placeholder "The hwlayer-manager contributors" until the owner decides (`docs/third-party-licences.md`, section 1). The choice of Apache-2.0 or MIT for any upstream offer is not recorded as decided either.
 - **W5-07: the sign-off policy.**
 - **W5-09: the upstream path of `DriverProfile::Imx95Dpu`.**
