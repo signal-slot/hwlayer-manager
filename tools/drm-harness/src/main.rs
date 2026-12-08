@@ -162,6 +162,9 @@ fn usage() -> String {
          \x20                         master   the engine's descriptor drops DRM master; a second\n\
          \x20                                  descriptor takes it and turns the CRTC off (ACTIVE=0)\n\
          \x20                         disable  the CRTC is turned off on the engine's descriptor\n\
+         \x20 --pre-revoke-ms <N>  revoke only: after the before_revoke record, keep committing\n\
+         \x20                       frames for N ms, then revoke, so a slow camera sees the planes\n\
+         \x20                       [default: 0, no hold; at most 86400000]\n\
          \x20 --trace <FILE>        write the engine's trace to FILE, one `CETRACE` line per entry\n\
          \x20                       (docs/trace-format.md), flushed at exit, also after SIGTERM;\n\
          \x20                       a `trace lines=N failed=M` record ends the output\n\
@@ -259,6 +262,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut producers = "local".to_string();
     let mut loss = Loss::default();
     let mut provoke = Provoke::default();
+    let mut pre_revoke_ms = 0;
     let mut once = false;
     let mut trace = None;
     let mut check_file = None;
@@ -300,6 +304,15 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--source" => source = value(key)?,
             "--producers" => producers = value(key)?,
             "--loss" => loss = Loss::parse(&value(key)?)?,
+            "--pre-revoke-ms" => {
+                pre_revoke_ms = number(key, value(key)?)?;
+                if pre_revoke_ms > stop::MAX_SECONDS * 1000 {
+                    return Err(format!(
+                        "--pre-revoke-ms: at most {}",
+                        stop::MAX_SECONDS * 1000
+                    ));
+                }
+            }
             "--provoke" => provoke = Provoke::parse(&value(key)?)?,
             "--profile" => {
                 profile = match value(key)?.as_str() {
@@ -416,6 +429,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             producers,
             loss,
             provoke,
+            pre_revoke_ms,
         }),
         scenario,
         trace,

@@ -54,6 +54,29 @@ pub fn drain_then_revoke<S: Revocable, T>(
     Ok(value)
 }
 
+/// `--pre-revoke-ms`: calls `step` (one more committed frame) until `ms`
+/// milliseconds have passed, and returns how many times it ran. `ms` 0 does
+/// nothing, so the default run is unchanged. `stop` is asked before each
+/// step: `Err` from it (a SIGTERM) ends the hold at once and is returned,
+/// as it is anywhere else in the run.
+pub fn hold_committing(
+    ms: u64,
+    stop: impl Fn() -> Result<(), String>,
+    mut step: impl FnMut() -> Result<(), String>,
+) -> Result<u32, String> {
+    let mut steps = 0u32;
+    if ms == 0 {
+        return Ok(steps);
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < deadline {
+        stop()?;
+        step()?;
+        steps = steps.saturating_add(1);
+    }
+    Ok(steps)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use std::collections::VecDeque;
@@ -243,5 +266,56 @@ pub(crate) mod tests {
         ];
         assert_eq!(releases(&events), 2);
         assert_eq!(releases(&[]), 0);
+    }
+
+    #[test]
+    fn zero_ms_runs_no_step_and_asks_no_stop() {
+        let steps = hold_committing(0, || Err("stop".into()), || Err("step".into()));
+        assert_eq!(steps, Ok(0));
+    }
+
+    #[test]
+    fn the_hold_steps_until_its_time_is_up() {
+        let started = std::time::Instant::now();
+        let steps = hold_committing(
+            50,
+            || Ok(()),
+            || {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(steps >= 2, "{steps}");
+        assert!(started.elapsed() >= std::time::Duration::from_millis(50));
+    }
+
+    #[test]
+    fn a_stop_ends_the_hold_with_its_error() {
+        let n = std::cell::Cell::new(0);
+        let started = std::time::Instant::now();
+        let ended = hold_committing(
+            3_600_000,
+            || {
+                if n.get() >= 3 {
+                    Err("stopped".into())
+                } else {
+                    Ok(())
+                }
+            },
+            || {
+                n.set(n.get() + 1);
+                Ok(())
+            },
+        );
+        assert_eq!(ended, Err("stopped".to_string()));
+        assert_eq!(n.get(), 3);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_failing_step_ends_the_hold() {
+        let ended = hold_committing(3_600_000, || Ok(()), || Err("commit".into()));
+        assert_eq!(ended, Err("commit".to_string()));
     }
 }

@@ -50,6 +50,9 @@ pub struct Options {
     pub loss: Loss,
     /// A trace event to provoke (`--provoke`).
     pub provoke: Provoke,
+    /// `revoke`: milliseconds of further commits between the `before_revoke`
+    /// record and the revocation (`--pre-revoke-ms`, default 0).
+    pub pre_revoke_ms: u64,
 }
 
 /// Who allocates and draws the buffers.

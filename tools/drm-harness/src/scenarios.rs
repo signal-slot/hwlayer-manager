@@ -14,7 +14,7 @@ use composition_core::{
 use crate::draw::{colour, Op};
 use crate::provoke::Provoke;
 use crate::record::{list, Record};
-use crate::revoke_drain::drain_then_revoke;
+use crate::revoke_drain::{drain_then_revoke, hold_committing, releases};
 use crate::session::{describe, planes_of, rect, Options, Session, Shown, LATCH_TIMEOUT};
 use crate::stats::{micros, missed_vblanks, period_us, summary_fields, Usage};
 
@@ -1235,6 +1235,7 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
     // and the window after the revocation must hold only what the
     // revocation caused. The next frame is then prepared as usual and must
     // fail with the loss of the device.
+    let mut next_frame = frames;
     let (on_screen, pending) = drain_then_revoke(&mut s, |s, drained| {
         releases_before += drained;
         let on_screen: Vec<BufferId> = all
@@ -1253,6 +1254,28 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
                 on_screen.len()
             ));
         }
+        // `--pre-revoke-ms`: keep committing, so a slow camera still sees
+        // the planes. A stop ends it through `present`, as anywhere else.
+        let mut on_screen = on_screen;
+        if o.pre_revoke_ms > 0 {
+            let held = hold_committing(o.pre_revoke_ms, crate::stop::check, || {
+                prepare(s, next_frame, &mut releases_before)?;
+                s.present(&layers_for(next_frame))?;
+                next_frame += 1;
+                Ok(())
+            })?;
+            Record::new("pre_revoke_hold")
+                .field("ms", o.pre_revoke_ms)
+                .field("frames", held)
+                .emit();
+            // Take what the hold left queued, as `drain_then_revoke` did.
+            releases_before += releases(&s.drain()?);
+            on_screen = all
+                .iter()
+                .copied()
+                .filter(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning))
+                .collect();
+        }
         // `--provoke pending-loss`: commit one more frame and read no
         // event, so that the revocation finds it pending.
         let pending: Vec<BufferId> = match pending_pair {
@@ -1270,8 +1293,8 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
         Ok((on_screen, pending))
     })?;
     let revoked_at = Instant::now();
-    prepare(&mut s, frames, &mut releases_before)?;
-    let layers = layers_for(frames);
+    prepare(&mut s, next_frame, &mut releases_before)?;
+    let layers = layers_for(next_frame);
     s.tick();
     let first = s.engine.validate(&s.frame(&layers)).map(|_| ());
     let first_us = micros(revoked_at.elapsed());
