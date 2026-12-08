@@ -3,14 +3,21 @@
 # Polls the marker file written by board-hook-marker.sh. For each new line
 # it waits a delay, then calls kvm-snapshot.sh twice and keeps the second
 # shot (the first KVM frame can be stale): OUTDIR/ROW-PHASE-LABEL.jpg.
-# Stops at an A6 line whose phase ends in "end" (no picture for it), at
-# SIGTERM/SIGINT, or after HWL_MARKER_MAX seconds if set.
+# Lines already in the file at the first successful read are stale (an earlier
+# run) and are skipped; only lines appended afterwards count. Stops at an A6
+# line whose phase contains "end" (no picture for it unless
+# HWL_MARKER_A6_END_SHOT=1), at SIGTERM/SIGINT, or after HWL_MARKER_MAX
+# seconds if set.
 # Usage: HWL_BOARD_CAT='<command that prints the marker file>' \
 #        sh scripts/kvm-marker-watch.sh [-d DELAY] [-p POLL] OUTDIR
 #   HWL_BOARD_CAT      required; run with sh -c, e.g. an ssh command
 #   HWL_MARKER_DELAY   seconds to wait per line (default 20)
 #   HWL_MARKER_POLL    seconds between polls (default 2)
 #   HWL_MARKER_MAX     give up after this many seconds (default: never)
+#   HWL_MARKER_ALL     1: do not skip lines present at start (watcher
+#                      started after the run began)
+#   HWL_MARKER_A6_END_SHOT  1: take a picture (after the delay) for the A6
+#                      end line before stopping (default: no picture)
 #   HWL_KVM_SNAPSHOT   snapshot command (default: kvm-snapshot.sh beside
 #                      this script); gets OUT.jpg as its only argument
 # Exit: 0 stopped (A6 end, signal or max), 2 usage. Pictures are named by
@@ -58,6 +65,8 @@ shoot() { # NAME
 }
 
 done_n=0
+based=0
+[ "${HWL_MARKER_ALL:-0}" != 1 ] || based=1
 started=$(date +%s)
 while [ "$stop" -eq 0 ]; do
     if [ "${HWL_MARKER_MAX:-0}" -gt 0 ] && [ $(($(date +%s) - started)) -ge "$HWL_MARKER_MAX" ]; then
@@ -68,6 +77,14 @@ while [ "$stop" -eq 0 ]; do
         # only complete lines count: drop a trailing partial one
         total=$(grep -c '' "$tmp")
         [ -z "$(tail -c 1 "$tmp")" ] || total=$((total - 1))
+        if [ "$based" -eq 0 ]; then
+            # lines left from an earlier run: skip them
+            based=1
+            done_n=$total
+            [ "$total" -eq 0 ] || echo "kvm-marker-watch: ignoring $total stale line(s) present at start" >&2
+        fi
+        # file truncated or recreated (new run): read it from the top
+        [ "$total" -ge "$done_n" ] || done_n=0
         while [ "$stop" -eq 0 ] && [ "$done_n" -lt "$total" ]; do
             done_n=$((done_n + 1))
             line=$(sed -n "${done_n}p" "$tmp")
@@ -83,13 +100,16 @@ while [ "$stop" -eq 0 ]; do
             done
             [ "$bad" -eq 0 ] || { echo "kvm-marker-watch: skipping unsafe line $done_n" >&2; continue; }
             case $row:$phase in
-            A6:*end*) echo "kvm-marker-watch: A6 end seen, stopping"; stop=1; break ;;
+            A6:*end*) [ "${HWL_MARKER_A6_END_SHOT:-0}" = 1 ] || { echo "kvm-marker-watch: A6 end seen, stopping"; stop=1; break; } ;;
             esac
             nap "$delay"
             [ "$stop" -eq 0 ] || break
             name=$row-$phase
             [ "$label" = - ] || name=$name-$label
             shoot "$name"
+            case $row:$phase in
+            A6:*end*) echo "kvm-marker-watch: A6 end seen, stopping"; stop=1; break ;;
+            esac
         done
     fi
     [ "$stop" -eq 0 ] || break
