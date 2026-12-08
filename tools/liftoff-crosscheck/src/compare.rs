@@ -26,9 +26,25 @@
 //!
 //! Every [`FrameReport`] carries the input's origin and the model setting; a
 //! recorded or synthetic topology gives no hardware claim.
+//!
+//! **Per-frame budget** ([`compare_with`]): one wall-clock budget per frame
+//! and side, the same value for both (design plan section 4, fairness). The
+//! libliftoff side gets it as libliftoff's own `timeout_ns` (the C driver's
+//! `--timeout-ns`; the time the model takes to answer over the pipe counts
+//! against it). The core side runs with a check that answers
+//! [`Verdict::GiveUp`] once the budget is spent, and its whole call is timed
+//! (core's own search between two checks cannot be interrupted; it is bounded
+//! by `SearchLimits`). A frame on which a side used its whole budget is
+//! [`Class::Timeout`], printed `not-compared(timeout:<side>)`: never an
+//! agreement or a disagreement. Without a budget nothing changes: core runs
+//! as before and the driver keeps its own default timeout (60 s); a
+//! libliftoff deadline is then still `not-compared(timeout:liftoff)`.
+//! A time bound depends on the host: frames near the budget may fall on
+//! either side of it on another host or run.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use composition_core::planner::{PlanError, Verdict};
 
@@ -67,6 +83,41 @@ pub enum Class {
     Skipped(String),
     /// libliftoff gave different outcomes in two runs.
     Unstable,
+    /// A side used its whole per-frame budget (or libliftoff reached its
+    /// deadline): not compared.
+    Timeout(TimedOut),
+}
+
+/// Which side used up its budget on a [`Class::Timeout`] frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TimedOut {
+    /// composition-core only.
+    Core,
+    /// libliftoff only (in either of its two runs).
+    Liftoff,
+    /// Both sides.
+    Both,
+}
+
+impl TimedOut {
+    /// The side word: `core`, `liftoff` or `both`; `None` when neither.
+    pub fn from_sides(core: bool, liftoff: bool) -> Option<Self> {
+        match (core, liftoff) {
+            (true, true) => Some(TimedOut::Both),
+            (true, false) => Some(TimedOut::Core),
+            (false, true) => Some(TimedOut::Liftoff),
+            (false, false) => None,
+        }
+    }
+
+    /// The side as printed.
+    pub fn word(self) -> &'static str {
+        match self {
+            TimedOut::Core => "core",
+            TimedOut::Liftoff => "liftoff",
+            TimedOut::Both => "both",
+        }
+    }
 }
 
 impl Class {
@@ -82,10 +133,13 @@ impl Class {
             Class::CoreError(e) => format!("core-error({e})"),
             Class::Skipped(r) => format!("skipped({r})"),
             Class::Unstable => "unstable".into(),
+            Class::Timeout(side) => format!("not-compared(timeout:{})", side.word()),
         }
     }
 
-    /// Whether the class is a finding (anything but agreement).
+    /// Whether the class is a finding (anything but agreement). A timeout is
+    /// one: it is neither agreement nor disagreement, and its frame is kept
+    /// for replay.
     pub fn is_finding(&self) -> bool {
         !matches!(self, Class::BothAccept | Class::BothReject)
     }
@@ -274,6 +328,14 @@ impl std::error::Error for CompareError {}
 pub trait LiftoffSource {
     /// Run `file`; `attempt` is 0 for the first run, 1 for the repeat.
     fn run(&mut self, file: &XCheck, model: &ModelCommit<'_>, attempt: u32) -> Result<Run, String>;
+
+    /// The per-frame budget of the following runs ([`compare_with`] sets
+    /// it before every run, so both sides get the same value). A frame on
+    /// which libliftoff used it up comes back with `deadline` set. The
+    /// default ignores it (test stubs).
+    fn set_budget(&mut self, budget: Option<Duration>) {
+        let _ = budget;
+    }
 }
 
 /// Answers `TEST_ONLY` commits from a [`Model`] for one output.
@@ -308,6 +370,8 @@ pub struct DriverSource {
     /// One line per test commit: frame, sequence, answer and the model's
     /// reason for a refusal, then the plane states.
     pub trace: Vec<String>,
+    /// libliftoff's `timeout_ns` per frame (`None`: the driver's default).
+    pub timeout: Option<Duration>,
     count: u32,
 }
 
@@ -320,6 +384,7 @@ impl DriverSource {
             scratch: scratch.to_path_buf(),
             tracing: false,
             trace: Vec::new(),
+            timeout: None,
             count: 0,
         }
     }
@@ -333,7 +398,10 @@ impl LiftoffSource for DriverSource {
         let path = self.scratch.join(format!("run-{:05}.xcheck", self.count));
         let text = xcheck::write(file).map_err(|e| format!("cannot write xcheck: {e}"))?;
         std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let run = pipe::run_driver(&self.driver, &path, Mode::Pipe, model)
+        let timeout_ns = self
+            .timeout
+            .map(|t| i64::try_from(t.as_nanos()).unwrap_or(i64::MAX).max(1));
+        let run = pipe::run_driver_with(&self.driver, &path, Mode::Pipe, model, timeout_ns)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         // Keep the file only while it is needed: findings are written by the
         // caller as their own files.
@@ -367,6 +435,10 @@ impl LiftoffSource for DriverSource {
             }
         }
         Ok(run)
+    }
+
+    fn set_budget(&mut self, budget: Option<Duration>) {
+        self.timeout = budget;
     }
 }
 
@@ -419,30 +491,44 @@ pub fn visible_frame(frame: &xcheck::Frame) -> (xcheck::Frame, bool) {
     (f, had)
 }
 
-/// Runs core on one frame for `setting`.
+/// Runs core on one frame for `setting`; the flag says whether the call
+/// used its whole `budget` (the check gives up once it is spent).
 fn core_result(
     side: &CoreSide,
     frame: &xcheck::Frame,
     setting: Setting,
     model: &Model<'_>,
-) -> CoreResult {
+    budget: Option<Duration>,
+) -> (CoreResult, bool) {
+    let started = Instant::now();
+    let spent = || budget.is_some_and(|b| started.elapsed() >= b);
     let outcome = match setting {
-        Setting::Structural => side.run_frame(frame, &mut accept_all),
+        Setting::Structural => side.run_frame(frame, &mut |states: &[PlaneState]| {
+            if spent() {
+                Verdict::GiveUp
+            } else {
+                accept_all(states)
+            }
+        }),
         Setting::Full => side.run_frame(frame, &mut |states: &[PlaneState]| {
-            if model.check(frame.output, states).is_ok() {
+            if spent() {
+                Verdict::GiveUp
+            } else if model.check(frame.output, states).is_ok() {
                 Verdict::Accept
             } else {
                 Verdict::TryNext
             }
         }),
     };
-    match outcome {
+    let timed_out = spent();
+    let result = match outcome {
         Outcome::Planned(states) => CoreResult::Accept(states),
         Outcome::Skipped(e) => CoreResult::Skipped(e),
         Outcome::Error(e @ PlanError::UnknownOutput(_)) => CoreResult::Skipped(e),
         Outcome::Error(e @ PlanError::NoPlane { .. }) => CoreResult::Reject(e),
         Outcome::Error(e) => CoreResult::Error(e),
-    }
+    };
+    (result, timed_out)
 }
 
 /// The zpos libliftoff leaves on a plane: the fixed value or `zpos_now`.
@@ -547,12 +633,32 @@ fn differs(a: &FrameResult, b: &FrameResult) -> bool {
 /// run (its requests rebuild libliftoff's assignment). Public so that the
 /// branches [`compare`] reaches only when core and the model drift apart (a
 /// core error from the backend check, a core plan the model refuses) can be
-/// tested on made-up results.
+/// tested on made-up results. The core side did not run out of budget; see
+/// [`classify_bounded`].
 pub fn classify(
     x: &XCheck,
     model: &Model<'_>,
     frame: &xcheck::Frame,
     core: &CoreResult,
+    first: Option<&FrameResult>,
+    second: Option<&FrameResult>,
+    run: &Run,
+) -> (Class, Option<String>) {
+    classify_bounded(x, model, frame, core, false, first, second, run)
+}
+
+/// [`classify`] with `core_timed_out`: core's call used its whole budget.
+/// Order: core's not-well-formed refusal and a missing or skipped libliftoff
+/// result first (no search ran), then a timeout of either side (libliftoff:
+/// `deadline` in either run) as [`Class::Timeout`], before `unstable` and
+/// every comparison.
+#[allow(clippy::too_many_arguments)]
+pub fn classify_bounded(
+    x: &XCheck,
+    model: &Model<'_>,
+    frame: &xcheck::Frame,
+    core: &CoreResult,
+    core_timed_out: bool,
     first: Option<&FrameResult>,
     second: Option<&FrameResult>,
     run: &Run,
@@ -566,11 +672,12 @@ pub fn classify(
     if let Apply::Skipped(w) = &first.apply {
         return (Class::Skipped(format!("liftoff:{w}")), None);
     }
+    let liftoff_timed_out = first.deadline || second.is_some_and(|s| s.deadline);
+    if let Some(side) = TimedOut::from_sides(core_timed_out, liftoff_timed_out) {
+        return (Class::Timeout(side), None);
+    }
     if second.is_some_and(|s| differs(first, s)) {
         return (Class::Unstable, None);
-    }
-    if first.deadline || second.is_some_and(|s| s.deadline) {
-        return (Class::Skipped("deadline".into()), None);
     }
     if let CoreResult::Error(e) = core {
         return (Class::CoreError(error_name(e)), None);
@@ -607,12 +714,25 @@ pub fn classify(
     (class, None)
 }
 
-/// Compares every frame of `x` under `setting`.
+/// Compares every frame of `x` under `setting`, with no per-frame budget.
 pub fn compare(
     x: &XCheck,
     setting: Setting,
     liftoff: &mut dyn LiftoffSource,
 ) -> Result<Vec<FrameReport>, CompareError> {
+    compare_with(x, setting, liftoff, None)
+}
+
+/// [`compare`] with a per-frame wall-clock `budget` for each side (module
+/// docs): the same value goes to libliftoff ([`LiftoffSource::set_budget`])
+/// and to core.
+pub fn compare_with(
+    x: &XCheck,
+    setting: Setting,
+    liftoff: &mut dyn LiftoffSource,
+    budget: Option<Duration>,
+) -> Result<Vec<FrameReport>, CompareError> {
+    liftoff.set_budget(budget);
     let core_file = match setting {
         Setting::Structural => structural_file(x),
         Setting::Full => x.clone(),
@@ -660,8 +780,17 @@ pub fn compare(
             let a = pick(&first)?;
             let b = pick(&second)?;
             let (visible, alpha0) = visible_frame(frame);
-            let core = core_result(&side, &visible, setting, &model);
-            let (class, detail) = classify(x, &model, frame, &core, a.as_ref(), b.as_ref(), &first);
+            let (core, core_timed_out) = core_result(&side, &visible, setting, &model, budget);
+            let (class, detail) = classify_bounded(
+                x,
+                &model,
+                frame,
+                &core,
+                core_timed_out,
+                a.as_ref(),
+                b.as_ref(),
+                &first,
+            );
             reports[i] = Some(FrameReport {
                 frame: frame.name.clone(),
                 output: frame.output,
@@ -683,7 +812,29 @@ pub fn compare_both(
     x: &XCheck,
     liftoff: &mut dyn LiftoffSource,
 ) -> Result<Vec<FrameReport>, CompareError> {
-    let mut all = compare(x, Setting::Structural, liftoff)?;
-    all.extend(compare(x, Setting::Full, liftoff)?);
+    compare_both_with(x, liftoff, None)
+}
+
+/// [`compare_with`] under both settings, structural first.
+pub fn compare_both_with(
+    x: &XCheck,
+    liftoff: &mut dyn LiftoffSource,
+    budget: Option<Duration>,
+) -> Result<Vec<FrameReport>, CompareError> {
+    let mut all = compare_with(x, Setting::Structural, liftoff, budget)?;
+    all.extend(compare_with(x, Setting::Full, liftoff, budget)?);
     Ok(all)
+}
+
+/// Planes reaching an output of `x` that have no format list, in file
+/// order. Such a topology is incomplete (a converted dump whose formats were
+/// not printed, `formats incomplete`): core could put no layer on those
+/// planes while the driver would give libliftoff no `IN_FORMATS` blob, so
+/// `run` and `sweep` refuse it rather than compare it as if it were whole.
+pub fn planes_without_formats(x: &XCheck) -> Vec<u32> {
+    x.planes
+        .iter()
+        .filter(|p| p.outputs != 0 && p.formats.is_empty())
+        .map(|p| p.id)
+        .collect()
 }

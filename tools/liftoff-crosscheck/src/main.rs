@@ -1,15 +1,23 @@
 //! Command line of the cross-check.
 //!
 //! ```text
-//! liftoff-crosscheck convert <probe.txt> [--allow-missing-formats]
-//! liftoff-crosscheck run <file.xcheck> --driver <path> [--trace]
+//! liftoff-crosscheck convert <probe.txt> [--allow-missing-formats] [--formats-from FILE.xcheck]
+//! liftoff-crosscheck run <file.xcheck> --driver <path> [--trace] [--frame-budget-ms MS]
 //! liftoff-crosscheck sweep <file.xcheck> --driver <path> [--out DIR] [--samples N] [--seed N]
+//!                          [--frame-budget-ms MS]
 //! liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN [--liftoff FILE]
 //!                         [--iterations N] --out FILE
 //! ```
 //!
 //! `real` is the only command that opens a DRM device; it sends `TEST_ONLY`
 //! checks and commits nothing (`real.rs`).
+//!
+//! `--frame-budget-ms` gives each side the same wall-clock budget per frame
+//! (`compare::compare_with`); a frame that uses it up is
+//! `not-compared(timeout:<side>)`. `run` and `sweep` refuse a topology with
+//! planes that have no format list (`convert --allow-missing-formats`
+//! output); `convert --formats-from` fills those lists from a named topology
+//! file instead.
 //!
 //! Not in CI; recorded or synthetic topologies give no hardware claim, and
 //! every result line carries the origin of its input.
@@ -19,6 +27,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use liftoff_crosscheck::compare::{
     self, origin_word, setting_word, DriverSource, FrameReport, LiftoffSource,
@@ -30,14 +39,19 @@ use liftoff_crosscheck::sweep::{self, Bounds, GEN_VERSION};
 use liftoff_crosscheck::xcheck::{self, OriginKind, Profile, XCheck};
 
 const USAGE: &str = "\
-usage: liftoff-crosscheck convert <probe.txt> [--allow-missing-formats]
-       liftoff-crosscheck run <file.xcheck> --driver <path> [--trace]
+usage: liftoff-crosscheck convert <probe.txt> [--allow-missing-formats] [--formats-from FILE.xcheck]
+       liftoff-crosscheck run <file.xcheck> --driver <path> [--trace] [--frame-budget-ms MS]
        liftoff-crosscheck sweep <file.xcheck> --driver <path> [--out DIR] [--samples N] [--seed N]
+                                [--frame-budget-ms MS]
        liftoff-crosscheck real <frames.xcheck> --device /dev/dri/cardN [--liftoff FILE]
                                [--iterations N] --out FILE
 
 real runs advise and the engine on a DRM device with TEST_ONLY checks (nothing
 is committed) and joins the output file of the real-device C driver.
+--frame-budget-ms: the same wall-clock budget per frame for core and libliftoff;
+a frame that uses it up is not-compared(timeout:<side>). Default: none.
+--formats-from: copy the format lists of planes the dump prints without formats
+from the planes with the same id in that topology (named in the origin).
 The driver is the last line printed by tools/liftoff-crosscheck/build-liftoff.sh.
 Not in CI. No hardware claim: results describe the planners on the input topology.";
 
@@ -65,6 +79,8 @@ struct Opts {
     liftoff: Option<PathBuf>,
     iterations: Option<u32>,
     allow_missing: bool,
+    formats_from: Option<PathBuf>,
+    budget: Option<Duration>,
     trace: bool,
 }
 
@@ -79,6 +95,8 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         liftoff: None,
         iterations: None,
         allow_missing: false,
+        formats_from: None,
+        budget: None,
         trace: false,
     };
     let mut it = args.iter();
@@ -115,6 +133,16 @@ fn parse(args: &[String]) -> Result<Opts, String> {
                 o.seed = Some(n.map_err(|_| format!("bad --seed {v:?}"))?);
             }
             "--allow-missing-formats" => o.allow_missing = true,
+            "--formats-from" => o.formats_from = Some(value("--formats-from")?.into()),
+            "--frame-budget-ms" => {
+                let v = value("--frame-budget-ms")?;
+                let ms: u64 = v
+                    .parse()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| format!("bad --frame-budget-ms {v:?}"))?;
+                o.budget = Some(Duration::from_millis(ms));
+            }
             "--trace" => o.trace = true,
             "-h" | "--help" => return Err(USAGE.into()),
             s if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
@@ -134,10 +162,10 @@ fn real_main(args: &[String]) -> Result<(), String> {
     };
     let input = Path::new(input);
     match cmd.as_str() {
-        "convert" => convert(input, o.allow_missing),
+        "convert" => convert(input, o.allow_missing, o.formats_from.as_deref()),
         "run" => {
             let driver = o.driver.ok_or("run needs --driver <path>")?;
-            run(input, &driver, o.trace)
+            run(input, &driver, o.trace, o.budget)
         }
         "sweep" => {
             let driver = o.driver.ok_or("sweep needs --driver <path>")?;
@@ -151,7 +179,7 @@ fn real_main(args: &[String]) -> Result<(), String> {
                     .map(|t| PathBuf::from(t).join("liftoff-crosscheck-sweep"))
                     .ok_or("sweep needs --out DIR (TMPDIR is not set)")?,
             };
-            sweep_cmd(input, &driver, &out, bounds)
+            sweep_cmd(input, &driver, &out, bounds, o.budget)
         }
         "real" => {
             let device = o.device.ok_or("real needs --device /dev/dri/cardN")?;
@@ -223,6 +251,34 @@ fn read_file(path: &Path) -> Result<XCheck, String> {
     xcheck::read(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// [`read_file`] for `run` and `sweep`: a topology with format-less planes
+/// is refused, never compared as if it were complete.
+fn read_complete(path: &Path) -> Result<XCheck, String> {
+    let x = read_file(path)?;
+    let missing = compare::planes_without_formats(&x);
+    if missing.is_empty() {
+        return Ok(x);
+    }
+    Err(format!(
+        "{}: planes {missing:?} have no format list (formats incomplete); not compared. \
+         Convert the dump with --formats-from <topology.xcheck> or add format lines",
+        path.display()
+    ))
+}
+
+fn budget_line(budget: Option<Duration>) -> String {
+    match budget {
+        Some(b) => format!(
+            "frame budget: {} ms per frame and side, wall clock on this host (libliftoff: its timeout_ns, \
+             the pipe answers included; core: the whole call, the model check included); \
+             a frame that uses it up is not-compared(timeout:<side>)",
+            b.as_millis()
+        ),
+        None => "frame budget: none (core: SearchLimits default; libliftoff: the driver's default timeout)"
+            .into(),
+    }
+}
+
 fn stem(path: &Path) -> String {
     path.file_name()
         .and_then(|n| n.to_str())
@@ -230,18 +286,38 @@ fn stem(path: &Path) -> String {
         .unwrap_or_else(|| "input".into())
 }
 
-fn convert(input: &Path, allow_missing: bool) -> Result<(), String> {
+fn convert(input: &Path, allow_missing: bool, formats_from: Option<&Path>) -> Result<(), String> {
     let text = std::fs::read_to_string(input).map_err(|e| format!("{}: {e}", input.display()))?;
-    let c = probe::convert_with(&text, allow_missing)
-        .map_err(|e| format!("{}: {e}", input.display()))?;
+    let from = formats_from.map(read_file).transpose()?;
+    let from_name = formats_from.map(|p| {
+        p.file_name().map_or_else(
+            || "formats-file".into(),
+            |n| n.to_string_lossy().into_owned(),
+        )
+    });
+    let opts = probe::Options {
+        allow_missing_formats: allow_missing,
+        formats_from: match (&from, &from_name) {
+            (Some(topology), Some(name)) => Some(probe::FormatSource { name, topology }),
+            _ => None,
+        },
+    };
+    let c = probe::convert_opts(&text, &opts).map_err(|e| format!("{}: {e}", input.display()))?;
     let body = xcheck::write(&c.xcheck).map_err(|e| format!("cannot write xcheck: {e}"))?;
     println!(
         "# converted from {} by liftoff-crosscheck convert",
         input.display()
     );
+    if !c.formats_copied.is_empty() {
+        println!(
+            "# formats copied from {}: planes {:?} (not printed in the dump)",
+            from_name.as_deref().unwrap_or("-"),
+            c.formats_copied
+        );
+    }
     if c.formats_incomplete {
         println!(
-            "# formats incomplete: planes without formats {:?}",
+            "# formats incomplete: planes without formats {:?}; run and sweep refuse this topology",
             c.planes_without_formats
         );
     }
@@ -381,14 +457,14 @@ fn scratch_dir(base: Option<&Path>) -> PathBuf {
     }
 }
 
-fn run(input: &Path, driver: &Path, trace: bool) -> Result<(), String> {
-    let x = read_file(input)?;
+fn run(input: &Path, driver: &Path, trace: bool, budget: Option<Duration>) -> Result<(), String> {
+    let x = read_complete(input)?;
     let topology = stem(input);
     let label = format!("[{}:{topology}]", origin_word(x.origin.kind));
     let scratch = scratch_dir(None);
     let mut src = DriverSource::new(driver, &scratch);
     src.tracing = trace;
-    let reports = compare::compare_both(&x, &mut src).map_err(|e| e.to_string());
+    let reports = compare::compare_both_with(&x, &mut src, budget).map_err(|e| e.to_string());
     let _ = std::fs::remove_dir_all(&scratch);
     let entries: Vec<Entry> = reports?
         .into_iter()
@@ -400,6 +476,7 @@ fn run(input: &Path, driver: &Path, trace: bool) -> Result<(), String> {
         .collect();
     let mut out = String::new();
     header(&mut out, "run", input, &x, driver);
+    let _ = writeln!(out, "{}", budget_line(budget));
     summary(&mut out, &x, &entries);
     let _ = writeln!(out, "\n== all frames ==");
     for e in &entries {
@@ -463,8 +540,14 @@ fn write_finding(
     Ok(path)
 }
 
-fn sweep_cmd(input: &Path, driver: &Path, out_dir: &Path, bounds: Bounds) -> Result<(), String> {
-    let x = read_file(input)?;
+fn sweep_cmd(
+    input: &Path,
+    driver: &Path,
+    out_dir: &Path,
+    bounds: Bounds,
+    budget: Option<Duration>,
+) -> Result<(), String> {
+    let x = read_complete(input)?;
     let topology = stem(input);
     let label = format!("[{}:{topology}]", origin_word(x.origin.kind));
     let dir = out_dir.join(&topology);
@@ -477,7 +560,7 @@ fn sweep_cmd(input: &Path, driver: &Path, out_dir: &Path, bounds: Bounds) -> Res
     if !x.frames.is_empty() {
         sets.push(("file".into(), input.to_path_buf(), x.clone()));
     }
-    let generated = sweep::generate(&x, &topology, bounds);
+    let (generated, thinned) = sweep::generate_with_notes(&x, &topology, bounds);
     for set in &generated {
         let path = dir.join(set.file_name(&topology));
         std::fs::write(&path, &set.text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -487,7 +570,7 @@ fn sweep_cmd(input: &Path, driver: &Path, out_dir: &Path, bounds: Bounds) -> Res
     let started = std::time::Instant::now();
     let mut entries = Vec::new();
     for (family, path, set) in &sets {
-        let reports = compare::compare_both(set, &mut src as &mut dyn LiftoffSource)
+        let reports = compare::compare_both_with(set, &mut src as &mut dyn LiftoffSource, budget)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         for report in reports {
             let file = if report.class.is_finding() && family != "file" {
@@ -511,6 +594,17 @@ fn sweep_cmd(input: &Path, driver: &Path, out_dir: &Path, bounds: Bounds) -> Res
         "generator: GEN_VERSION={GEN_VERSION} seed=0x{:016x} samples={} edge=off (all layers inside the output)",
         bounds.seed, bounds.samples
     );
+    for t in &thinned {
+        let _ = writeln!(
+            out,
+            "thinned: family {} kept {} of {} frames (cap {}, evenly spaced, deterministic)",
+            t.family,
+            t.kept,
+            t.generated,
+            sweep::FAMILY_CAP
+        );
+    }
+    let _ = writeln!(out, "{}", budget_line(budget));
     let _ = writeln!(out, "frame files: {} ({} sets)", dir.display(), sets.len());
     let _ = writeln!(out, "elapsed: {:.1} s", started.elapsed().as_secs_f64());
     summary(&mut out, &x, &entries);

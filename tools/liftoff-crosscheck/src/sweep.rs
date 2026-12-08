@@ -26,6 +26,19 @@
 //! (family << 32) ^ index)`, so one family's frames do not change when another
 //! family or the sample count changes. [`GEN_VERSION`] is bumped by any change
 //! that alters produced frames.
+//!
+//! **Family cap.** No family other than `rand` keeps more than
+//! [`FAMILY_CAP`] frames. Above it the family is thinned deterministically
+//! (it used to panic): its frames are cut into groups (`zperm`: the disjoint
+//! and the overlapping frame of one z order form a pair and stay together;
+//! every other family: single frames), and of `g` groups the `k = cap / size`
+//! groups at positions `floor(i * g / k)`, `i = 0 .. k`, are kept. So the
+//! first group stays, every layer count keeps frames, and each kept frame
+//! keeps the index (and name) it has in the whole family. A family at or
+//! below the cap is unchanged, so this alters no frame that was produced
+//! before (`zperm` exceeds the cap from 13 planes on the output, which
+//! panicked; [`GEN_VERSION`] stays). [`generate_with_notes`] reports each
+//! thinned family as a [`Thinned`] note, and `sweep` prints it.
 
 use std::fmt::Write as _;
 
@@ -44,7 +57,8 @@ pub const DEFAULT_SEED: u64 = 0x5eed_11f7_0ffc_4226;
 /// Default number of sampled (`rand`) frames.
 pub const DEFAULT_SAMPLES: u32 = 200;
 
-/// No family produces more frames than this.
+/// No family other than `rand` keeps more frames than this; a larger family
+/// is thinned (module docs).
 pub const FAMILY_CAP: usize = 500;
 
 /// Frames per written file at most.
@@ -596,13 +610,43 @@ fn permute(v: &mut Vec<i32>, k: usize, out: &mut Vec<Vec<i32>>) {
     }
 }
 
+/// A family that had more than [`FAMILY_CAP`] frames and was thinned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Thinned {
+    /// Family name.
+    pub family: &'static str,
+    /// Frames the family produced.
+    pub generated: usize,
+    /// Frames kept.
+    pub kept: usize,
+}
+
+/// Indices of the frames kept of a family of `len` frames: all when
+/// `len <= cap`; else evenly spaced groups of `group` consecutive frames
+/// (module docs). Deterministic in its arguments.
+pub fn kept_indices(len: usize, cap: usize, group: usize) -> Vec<usize> {
+    if len <= cap {
+        return (0..len).collect();
+    }
+    let group = group.clamp(1, cap.max(1));
+    let groups = len.div_ceil(group);
+    let keep = (cap / group).max(1);
+    (0..keep)
+        .flat_map(|i| {
+            let g = i * groups / keep;
+            (g * group..((g + 1) * group).min(len)).collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 /// Generates the frames of every family for `x` (its first output), named
 /// after `topology` (the file stem) for the case seeds.
-fn frames(x: &XCheck, topology: &str, bounds: Bounds) -> Vec<GenFrame> {
+fn frames(x: &XCheck, topology: &str, bounds: Bounds) -> (Vec<GenFrame>, Vec<Thinned>) {
     let Some(t) = topo(x) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let mut out = Vec::new();
+    let mut notes = Vec::new();
     for (family, name) in FAMILIES.iter().enumerate() {
         let sets = match *name {
             "fill" => t.fill(),
@@ -615,11 +659,26 @@ fn frames(x: &XCheck, topology: &str, bounds: Bounds) -> Vec<GenFrame> {
                 .map(|i| t.sample(&mut Rng(case_seed(bounds.seed, topology, family, i))))
                 .collect(),
         };
-        assert!(
-            sets.len() <= FAMILY_CAP || *name == "rand",
-            "family {name} above {FAMILY_CAP} frames"
-        );
-        for (index, layers) in sets.into_iter().enumerate() {
+        let keep = if *name == "rand" {
+            (0..sets.len()).collect()
+        } else {
+            // zperm pushes the disjoint and the overlapping frame of each
+            // order one after the other.
+            let group = if *name == "zperm" { 2 } else { 1 };
+            kept_indices(sets.len(), FAMILY_CAP, group)
+        };
+        if keep.len() < sets.len() {
+            notes.push(Thinned {
+                family: name,
+                generated: sets.len(),
+                kept: keep.len(),
+            });
+        }
+        let mut sets: Vec<Option<Vec<GenLayer>>> = sets.into_iter().map(Some).collect();
+        for index in keep {
+            let Some(layers) = sets[index].take() else {
+                continue;
+            };
             if !layers.is_empty() {
                 out.push(GenFrame {
                     family,
@@ -629,7 +688,7 @@ fn frames(x: &XCheck, topology: &str, bounds: Bounds) -> Vec<GenFrame> {
             }
         }
     }
-    out
+    (out, notes)
 }
 
 /// Packs frames of one family into files.
@@ -749,7 +808,16 @@ impl Packer<'_> {
 /// at most 250 frames and [`MAX_BUFFERS`] buffers each. Deterministic in
 /// `(x, topology, bounds)`.
 pub fn generate(x: &XCheck, topology: &str, bounds: Bounds) -> Vec<FrameSet> {
-    let all = frames(x, topology, bounds);
+    generate_with_notes(x, topology, bounds).0
+}
+
+/// [`generate`], with a note for every family thinned to [`FAMILY_CAP`].
+pub fn generate_with_notes(
+    x: &XCheck,
+    topology: &str,
+    bounds: Bounds,
+) -> (Vec<FrameSet>, Vec<Thinned>) {
+    let (all, notes) = frames(x, topology, bounds);
     let mut sets = Vec::new();
     for family in 0..FAMILIES.len() {
         let mut p = Packer {
@@ -768,7 +836,7 @@ pub fn generate(x: &XCheck, topology: &str, bounds: Bounds) -> Vec<FrameSet> {
         p.flush();
         sets.extend(p.out);
     }
-    sets
+    (sets, notes)
 }
 
 /// A file holding only `frame` of `x` and the buffers it uses (ids kept),
