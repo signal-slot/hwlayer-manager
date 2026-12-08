@@ -22,11 +22,18 @@ Already covered elsewhere, linked rather than repeated:
   [`imx95-zephyr-feasibility.md`](imx95-zephyr-feasibility.md#2-how-m7-firmware-is-loaded-on-this-board)
   and its [gate section](imx95-zephyr-feasibility.md#8-gate-can-an-m7-image-be-started-from-linux-remoteproc-with-files-only-under-tmp).
 - What the board's System Manager image is: Toradex builds its own fork
-  `imx-sm-toradex` with a `verdin-imx95` config that could not be read, so
-  the LM and rights tables in these docs come from NXP's `mx95evk.cfg` at
-  `af1e3702` (`rel_imx_sm_2025q3`; [`imx95-verdin-bsp-src.md`](imx95-verdin-bsp-src.md)
-  pins `rel_imx_sm_2026q3` instead, and neither is shown to match the board's
-  SM) and every Verdin statement from them is **inferred for Verdin**: [`imx95-verdin-sm-config.md`](imx95-verdin-sm-config.md#5-verdict).
+  `imx-sm-toradex`. Its `configs/verdin-imx95.cfg` has been read at
+  `9e5555333eb27c75dc670945443a13dfc2760f16` (committed 2026-02-10, the
+  recipe's `SRCREV`; read from source 2026-11-29, recorded in
+  [`imx95-verdin-sm-config.md`](imx95-verdin-sm-config.md#9-the-verdin-sm-config-read-2026-11-29)
+  section 9 and [`imx95-m7-scmi.md`](imx95-m7-scmi.md)). What that cfg says
+  about the LM and rights tables is **read from source**. That the SM
+  running on the board was built from that commit is **inferred** and still
+  open (nothing on the board shows the SM build); NXP's `mx95evk.cfg` at
+  `af1e3702` (`rel_imx_sm_2025q3`) remains only the reference the cfg was
+  diffed against, and [`imx95-verdin-bsp-src.md`](imx95-verdin-bsp-src.md)
+  pins `rel_imx_sm_2026q3` instead. Verdict:
+  [`imx95-verdin-sm-config.md`](imx95-verdin-sm-config.md#5-verdict).
 - The Verdin reserved-memory map, the `remoteproc-cm7` node, Toradex's own
   remoteproc instructions and user reports:
   [`imx95-m7-verdin-bsp.md`](imx95-m7-verdin-bsp.md) sections 2 and 3.
