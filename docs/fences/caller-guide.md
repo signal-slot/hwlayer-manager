@@ -205,9 +205,13 @@ What the backend does with it:
   applies to that commit only; a later frame showing the buffer is not fenced
   unless you attach a new fence. After a failed commit the descriptor is kept,
   so a retry is fenced too.
-- `OUT_FENCE_PTR` is discovered (`output_out_fence_supported`) but not
-  requested, because owning the returned descriptor needs `unsafe` and the
-  crate forbids it. Page-flip events remain the latch.
+- `OUT_FENCE_PTR` is requested on every real commit (`Purpose::Commit`)
+  for an output whose CRTC lists it (`output_out_fence_supported`), and
+  never on a test-only `Check` (host). `require_out_fence` does not switch
+  it on; it only turns a CRTC without the property into a refusal
+  (`BackendError::Rejected`) (host). The backend keeps at most one out-fence
+  per output and closes it at that commit's page-flip unless you take it
+  with `take_out_fence` first (host). Page-flip events remain the latch.
 
 ### Where the driver lacks `IN_FENCE_FD`
 
