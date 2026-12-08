@@ -792,7 +792,7 @@ SoW §5.3, "a contrasting design". This is §5.3 work, outside M1-M3, and it cla
 
 ### i.MX8M Plus, observed
 
-Atmark Armadillo-X2, read and swept over ssh on 2026-11-28. Record: [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md); raw dumps in `imx8mp-x2-2026-11-28/` (record deleted). SoW §5.3 work, outside M1-M3; **no milestone is claimed**. Only results dated 2026-11-28 in the board note appear here.
+Atmark Armadillo-X2, read and swept over ssh on 2026-11-28. Record: [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md); raw dumps in [`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md). SoW §5.3 work, outside M1-M3; **no milestone is claimed**. Only results dated 2026-11-28 in the board note appear here.
 
 | Item | Finding | Basis |
 | --- | --- | --- |
