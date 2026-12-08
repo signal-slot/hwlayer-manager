@@ -29,7 +29,7 @@ SERIAL = re.compile(
     r"(?i)(serial(?:[ _-]?(?:number|no\.?|num))?[ \t]*[:=]?[ \t]*)([^\s,;:=][^\s,;]*)"
 )
 SOC_UID = re.compile(
-    r"(?i)\b((?:soc[_-]?uid|unique[_-]?id)[ \t]*[:=]?[ \t]*)([^\s,;:=][^\s,;]*)"
+    r"(?i)\b((?:soc[_-]?uid|unique[_-]?id)[ \t]*[:=]?[ \t]*)(?!`(?:[\s,;]|$))([^\s,;:=][^\s,;]*)"
 )
 SOC_ID_HEX = re.compile(r"(?i)\b(soc[_-]?id[ \t]*[:=][ \t]*)([0-9a-f]{8,})\b")
 # Atmark default host names: 'armadillo-<4+ hex>' / 'armadillo-x2-<4+ hex>', and
