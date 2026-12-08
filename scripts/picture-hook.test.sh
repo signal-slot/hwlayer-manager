@@ -77,8 +77,8 @@ if [ "$rc" -eq 0 ] && grep -q '^PASSROW bar .* PASS$' "$root/phase/pictures.log"
 sh "$hook" PASSROW other
 [ "$(wc -l < "$root/phase/pictures.log")" -eq 1 ] && ok "unlisted phase ignored" || bad "unlisted phase logged"
 
-# PICTURE_SHOTS: a counting capture. Its first image is red, later ones are
-# blue; judged against blue, so only a later shot passes.
+# PICTURE_SHOTS: a counting capture. Its first two images are red, later ones
+# are blue; judged against blue, so only a third or later shot passes.
 cat > "$root/count.sh" <<M
 #!/bin/sh
 n=0
@@ -88,7 +88,7 @@ echo "\$n" > "$root/calls"
 printf 'P6\n8 8\n255\n' > "\$1"
 i=0
 while [ \$i -lt 64 ]; do
-	if [ "\$n" -eq 1 ]; then printf '\310\024\024'; else printf '\024\024\310'; fi >> "\$1"
+	if [ "\$n" -lt 3 ]; then printf '\310\024\024'; else printf '\024\024\310'; fi >> "\$1"
 	i=\$((i + 1))
 done
 M
@@ -96,11 +96,11 @@ mk_exp BLUEROW "20, 20, 200"
 calls() { read -r c < "$root/calls"; echo "$c"; }
 rm -f "$root/calls"
 run_hold shots BLUEROW 1 "sh $root/count.sh"; rc=$?
-[ "$(calls)" -eq 2 ] && ok "default 2 calls" || bad "default calls $(calls)"
+[ "$(calls)" -eq 3 ] && ok "default 3 calls" || bad "default calls $(calls)"
 if [ "$rc" -eq 0 ]; then
-	case $(last shots) in *" PASS") ok "second image judged" ;; *) bad "default line: $(last shots)" ;; esac
+	case $(last shots) in *" PASS") ok "third image judged" ;; *) bad "default line: $(last shots)" ;; esac
 else bad "default exit $rc"; fi
-[ "$(wc -l < "$root/shots/pictures.log")" -eq 1 ] && ok "one log line for 2 shots" || bad "log lines"
+[ "$(wc -l < "$root/shots/pictures.log")" -eq 1 ] && ok "one log line for 3 shots" || bad "log lines"
 
 rm -f "$root/calls"
 PICTURE_SHOTS=1 run_hold one BLUEROW 1 "sh $root/count.sh"; rc=$?
@@ -108,6 +108,10 @@ PICTURE_SHOTS=1 run_hold one BLUEROW 1 "sh $root/count.sh"; rc=$?
 if [ "$rc" -eq 1 ]; then
 	case $(last one) in *" FAIL") ok "single first image judged" ;; *) bad "SHOTS=1 line: $(last one)" ;; esac
 else bad "SHOTS=1 exit $rc"; fi
+
+rm -f "$root/calls"
+PICTURE_SHOTS=2 run_hold two BLUEROW 1 "sh $root/count.sh"; rc=$?
+[ "$(calls)" -eq 2 ] && [ "$rc" -eq 1 ] && ok "PICTURE_SHOTS=2 override, second image judged" || bad "SHOTS=2 calls $(calls) exit $rc"
 
 for v in 0 -1 x 1.5 2x; do
 	PICTURE_SHOTS=$v PICTURE_DIR=$root/badshots PICTURE_CAPTURE="sh $root/capture.sh" \

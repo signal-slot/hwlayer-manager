@@ -20,7 +20,7 @@ PICTURE_DIR=out/pictures PICTURE_EXPECT_DIR=out/expect \
 | `PICTURE_DELAY` | seconds into a hold before the picture (default 20) |
 | `PICTURE_EXPECT_DIR` | optional; `ROW.json` there is the camera-check EXPECT file for ROW |
 | `PICTURE_ON_PHASES` | optional; other phases (space or comma separated) that get an immediate picture |
-| `PICTURE_SHOTS` | capture runs per picture, back to back (default 2); only the last image is kept and judged. `1` takes one shot. Not a positive integer: exit 2 |
+| `PICTURE_SHOTS` | capture runs per picture, back to back (default 3); only the last image is kept and judged. `1` takes one shot. Not a positive integer: exit 2 |
 | `PICTURE_MODESET_COMPARE` | optional, row A5 only: `changed` or `drawing`. The hook writes the EXPECT file itself with `scenario-expect.py --scenario modeset --modeset-compare VALUE --panel full` (kept as `*.expect.json` next to the picture) and judges with it instead of `A5.json`. Other rows ignore it. Any other value: exit 2 |
 | `PICTURE_WAIT` | seconds `hold-end` waits for a running capture (default 120) |
 
@@ -52,9 +52,12 @@ scenario-expect's default (1920x1080), which only moves the margins.
 - Phases in `PICTURE_ON_PHASES`: immediate picture, `ROW-PHASE-<n>.png`.
 - Any other phase: nothing.
 
-A KVM can return a stale first frame after a pause, while a second shot taken
-at once is live. That is why each picture runs the capture command twice by
-default. If a shot fails, the picture fails (`capture failed`) and the loop
+A KVM can return stale frames after a pause. On 2026-12-08 the NanoPC-T6 and
+RPi5 KVMs showed stale frames in the first two shots of a picture; the third
+shot, kept and judged, was live every time. That is why each picture runs the
+capture command three times by default (it was two before). Set
+`PICTURE_SHOTS` to override. The `before-revoke` picture takes its shots at
+once like the others, with no delay. If a shot fails, the picture fails (`capture failed`) and the loop
 stops. The shot count is not logged: the `pictures.log` format stays as it is
 for `scenario-report.py`.
 

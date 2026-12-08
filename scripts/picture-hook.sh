@@ -12,8 +12,8 @@
 #   PICTURE_ON_PHASES   other phases (space or comma separated) that get an
 #                       immediate picture (optional)
 #   PICTURE_SHOTS       capture runs per picture, back to back; only the last
-#                       image is kept and judged (default 2; a KVM can return
-#                       a stale first frame). A positive integer.
+#                       image is kept and judged (default 3; a KVM can return
+#                       stale frames in the first shots). A positive integer.
 #   PICTURE_MODESET_COMPARE  changed | drawing; row A5 only: the EXPECT file is
 #                       written by scenario-expect.py --scenario modeset
 #                       --modeset-compare VALUE (instead of A5.json)
@@ -45,7 +45,7 @@ fi
 delay=${PICTURE_DELAY:-20}
 wait_max=${PICTURE_WAIT:-120}
 expdir=${PICTURE_EXPECT_DIR:-}
-shots=${PICTURE_SHOTS:-2}
+shots=${PICTURE_SHOTS:-3}
 case $shots in ''|*[!0-9]*|0*)
 	echo "picture-hook: PICTURE_SHOTS must be a positive integer" >&2
 	exit 2 ;;
