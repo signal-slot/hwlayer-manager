@@ -25,9 +25,9 @@ All observed 2026-11-28 in `stm32mp257-board-scenarios-2026-11-28-trace.md` (sec
 
 - `--loss master`: `reported=true`, first frame `error:validate:Backend(Platform(13))`, second `error:commit:Backend(Rejected)`, `master_back=ok`, `relatched=177`, `crtc_active_end=true`, `still_busy=5,6`. Verdict line: `buffers 5,6 still submitted or scanning after the loss was reported: the engine did not release them`.
 - `--loss disable` (extra run): first `error:commit:Backend(Rejected)`, `reported=true`, `still_busy=5,6`, `relatched=177`, `crtc_active_end=true`, same verdict.
-- Every other A6 condition passed in both runs. The only failing condition was the busy-buffer one (observed).
+- Every other A6 condition passed in both runs. The only failing condition was the busy-buffer one (observed 2026-11-28, [trace record](stm32mp257-board-scenarios-2026-11-28-trace.md), second run).
 - The two busy buffers are the two on-screen buffers of the pre-loss two-planes frame (the record says they are "the two buffers on screen", in state `Scanning`). The record does not print the harness's `last_shown` field, because the binary predates it (inferred: the pre-loss frame used two layers, and 5,6 are two buffers).
-- The trace counts for A6 (359 commits, 358 ok, 1 error; 0 `device_lost`) agree with `DeviceLost` never being emitted (observed).
+- The trace counts for A6 (359 commits, 358 ok, 1 error; 0 `device_lost`) agree with `DeviceLost` never being emitted (observed 2026-11-28, [trace record](stm32mp257-board-scenarios-2026-11-28-trace.md), second run).
 
 ## Candidate causes
 
