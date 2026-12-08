@@ -165,9 +165,28 @@ unreserved parts: nothing in K stops Linux from handing those pages to a
 driver, so an M7 that used them (the overlay places no data there, only the
 vring and buffer parts are what the DT carves out) would be unprotected. The
 conflict is avoided if the M7 touches only `0x88000000-0x8811FFFF` plus the
-table, or if the DT is changed to carve the rest out. This study does not
-read the sample's use of the range beyond `0x88120000`, and nothing was run
-on the board.
+table, or if the DT is changed to carve the rest out.
+
+Sample's own use of the range beyond `0x88120000` (2026-12-08, **read from
+source**, re-read at Zephyr `v4.5.0`,
+<https://github.com/zephyrproject-rtos/zephyr>, tag `v4.5.0`; files
+`https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/v4.5.0/<path>`).
+Verdict: **no**. The `openamp_rsc_table` sample places no vring or buffer
+itself; the Linux host picks their addresses through the resource table, so
+the sample needs only what the host assigns. Evidence:
+
+| File at `v4.5.0` | Lines | What it shows |
+|---|---|---|
+| `subsys/ipc/open-amp/resource_table.h` | `26-28`, `74-79` | `VRING_RX_ADDRESS`, `VRING_TX_ADDRESS` and `VRING_BUFF_ADDRESS` are `-1`, commented "allocated by Master processor"; the vring entries are initialised with that `-1` device address, so the table carries no fixed shared-memory address |
+| `subsys/ipc/open-amp/resource_table.c` | `32-36`, `44-53` | The table is linked in `.resource_table`; with `CONFIG_OPENAMP_COPY_RSC_TABLE` it is copied to the `zephyr,ipc_rsc_table` node (size-checked against that node), otherwise used in place. No other shared memory is touched |
+| `samples/subsys/ipc/openamp_rsc_table/boards/imx95_evk_mimx9596_m7.overlay` | `12-13`, `17-25` | `zephyr,ipc_shm` is the 5 MiB `shmem` at `0x88000000`; `rsc_table` is `0x100` bytes at `0x88220000`. These only declare the window; they allocate nothing inside it |
+| `samples/subsys/ipc/openamp_rsc_table/src/main_remote.c` | `42-44`, `160-169`, `217-235` | `SHM_START_ADDR`/`SHM_SIZE` come from `zephyr,ipc_shm` and are registered as a libmetal I/O region. The vrings are initialised from the table's `vring->da` (filled in by the host); the rpmsg vdev is initialised on that I/O region. The sample has no other access to `0x88120000` and above |
+
+The `linux_cma` overlap of the 5 MiB `shmem` window above stands as address
+arithmetic; this sample does not itself use that range. Which addresses the
+host assigns is **inferred** (the Linux side was not re-read here), and
+nothing was run on the board. The re-read agrees with the earlier
+`rscsample-read` verdict.
 
 Reading (**inferred**): the only DDR the Verdin DT gives the M7 for code and
 data is the 16 MiB `m7_reserved` at `0x80000000`, plus the vdev carveouts at
