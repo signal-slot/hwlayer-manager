@@ -32,6 +32,8 @@ A5 modeset PASS host_start=2026-12-05T08:36:32Z host_end=2026-12-05T08:36:34Z ho
 A6 display-recovery PASS host_start=2026-12-05T08:36:34Z host_end=2026-12-05T08:36:41Z host_seconds=7
 ```
 
+Note on the dates (added 2026-12-08, recorded lines unchanged): the `host_start=` and `host_end=` values above read 2026-12-05T08:35:32Z to 08:36:41Z, while the title and the host UTC times in the first table (build 09:46:26 to second `is-active` check 09:49:58) belong to 2026-12-08. The first table already says these lines come from the board clock, not NTP-synchronised, and three days behind the host. This file records no other source for the difference; the 2026-12-05 date is the board clock's, not the day of the run.
+
 The two `systemctl is-active` outputs after the run (verbatim):
 
 ```
@@ -89,7 +91,7 @@ Every trace file parsed strictly (`trace lines=N failed=0` in each log, `trace-c
 
 ## Comparison
 
-- Against [2026-11-28](stm32mp257-board-scenarios-2026-11-28-trace.md): A1, A2, A3 and A4 trace counts are identical, A5 is identical (111 commits, 663 lines; the 2026-11-29 run had 112 and 669), A6 differs in size by run timing only (357 instead of 358 latched, 2144 instead of 2150 lines) and now PASSes in the script. The A5 modeset latched 60 before and 51 after the switch (61 and 50 on 2026-11-28).
+- Against [2026-11-28](stm32mp257-board-scenarios-2026-11-28-trace.md): A1, A2, A3 and A4 trace counts are identical, A5 is identical (111 commits, 663 lines; the 2026-11-29 run had 112 and 669), A6 differs in size by run timing only (this run: 358 commits, 357 latched, 2144 lines, as in the table; 2026-11-28: 359 commits, 358 latched, 2150 lines) and now PASSes in the script. The A5 modeset latched 60 before and 51 after the switch (61 and 50 on 2026-11-28).
 - Against [2026-11-29](stm32mp257-board-scenarios-2026-11-29-a6.md): A5 PASS and the `HDMI-A-1` connector are unchanged; A6 moved from script FAIL (`failed: buffers still held after the loss: 5,6`) to PASS with the harness verdict unchanged (`VERDICT recovery PASS`); the `still_busy` buffers are 7,8 this time, the last latched frame as before. A4 moved from PASS to FAIL.
 - Kernel (`6.6.129`) and image are unchanged, so the A4 change comes from the repository (harness or engine), not the board. No bisect was done.
 
