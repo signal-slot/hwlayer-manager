@@ -5,7 +5,7 @@ This directory holds evidence for SoW milestone M2 (Zephyr on the i.MX95 M7).
 - `observed-2026-11-27.txt`: a dated, sanitised, read-only snapshot of the
   Verdin iMX95 (Mallow carrier, LVDS panel, Toradex Reference Multimedia Image
   7.8.0, kernel 6.6.157-7.8.0) taken over ssh. The date is the board's UTC
-  date. Everything in it is tagged **observed**. It covers:
+  date. Everything in it is tagged **observed** (2026-11-27). It covers:
   - (a) remoteproc devices, their state and firmware names, and the
     `firmware_class` search path;
   - (b) device-tree nodes for the display pipeline (DPU, pixel link, LDB,
@@ -51,7 +51,7 @@ reading and is in the feasibility document, not here.
 ## Summaries
 
 - [`summary-2026-11-27.md`](summary-2026-11-27.md): ownership table of the
-  first snapshot, what Linux holds of the display pipeline (observed and
+  first snapshot (observed 2026-11-27), what Linux holds of the display pipeline (observed and
   inferred, from that file only).
 - [`summary-2026-11-28.md`](summary-2026-11-28.md): the same kind of summary
   for the second snapshot (interrupts, panel timing, SoC and SM facts).
