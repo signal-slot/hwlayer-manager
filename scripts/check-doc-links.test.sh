@@ -87,6 +87,17 @@ git rm -q -f docs/bad.md
 check all-good 0 ''
 check all-good-anchors 0 '' --anchors
 
+# Fences indented by 0 to 3 spaces hide dead links (any awk); a dead link
+# outside a fence still fails.
+printf '# Ind\n```\n[a](dead0.md)\n```\n ~~~\n[b](dead1.md)\n ~~~\n  ```\n[c](dead2.md)\n  ```\n   ~~~\n[d](dead3.md)\n   ~~~\n' > docs/indent.md
+git add . >/dev/null 2>&1
+check indented-fences-ignored 0 ''
+absent indented-fence-dead-unreported 'dead'
+printf '[out](deadout.md)\n' >> docs/indent.md
+git add . >/dev/null 2>&1
+check unfenced-dead-after-fences 1 'docs/indent.md:14: missing target deadout.md'
+git rm -q -f docs/indent.md
+
 # A link to a new dated doc from another doc: it fails while the file is
 # absent and passes once it exists.  The checker walks git-tracked *.md files
 # in the repository it runs in, so the fixture repo stands in for docs/.
