@@ -28,12 +28,26 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 wrapper=$here/ci-vkms-kernel.sh
 
-for tool in cc depmod modinfo sha256sum ar tar zstd xz; do
+for tool in cc depmod modinfo sha256sum ar tar xz gzip; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "SKIP ci-vkms-kernel.test.sh: $tool not installed"
         exit 0
     fi
 done
+
+# zstd is optional. Without it the fixtures use gzip for the .ko files and xz
+# for data.tar, every case that does not need zstd still runs, and one SKIP
+# line names the zst subcases (.ko.zst and data.tar.zst) that were not run.
+if command -v zstd >/dev/null 2>&1; then
+    have_zstd=1
+    kozext=zst
+    datext=zst
+else
+    have_zstd=0
+    kozext=gz
+    datext=xz
+    echo "SKIP zst subcases: zstd not installed"
+fi
 
 : "${TMPDIR:?TMPDIR must be set (this test never uses /tmp)}"
 t=$(mktemp -d "$TMPDIR/ci-vkms-kernel-test.XXXXXX")
@@ -68,6 +82,11 @@ for m in helper vkms other; do
     cc -c -O0 -fno-pic -o "$t/src/$m.o" "$t/src/$m.c"
 done
 
+# compress_ko <file>: replace file.ko by file.ko.zst (or .gz without zstd)
+compress_ko() {
+    if [ "$have_zstd" -eq 1 ]; then zstd -q --rm "$1"; else gzip -q "$1"; fi
+}
+
 # build_debs <out dir> <with vkms: 1|0> [full modules.dep: 1|0]
 build_debs() {
     out=$1
@@ -87,7 +106,7 @@ build_debs() {
                 d=$r/lib/modules/$ver
                 mkdir -p "$d/kernel/drivers/gpu/drm/helper" "$d/kernel/lib"
                 cp "$t/src/helper.o" "$d/kernel/drivers/gpu/drm/helper/fake_helper.ko"
-                zstd -q --rm "$d/kernel/drivers/gpu/drm/helper/fake_helper.ko"
+                compress_ko "$d/kernel/drivers/gpu/drm/helper/fake_helper.ko"
                 cp "$t/src/other.o" "$d/kernel/lib/other.ko"
                 xz -q "$d/kernel/lib/other.ko"
                 printf 'kernel/drivers/gpu/drm/drm.ko\n' > "$d/modules.builtin"
@@ -98,8 +117,8 @@ build_debs() {
                     # What a depmod-less host must rewrite: compressed paths
                     # everywhere and a binary index that names them.
                     {
-                        echo 'kernel/drivers/gpu/drm/helper/fake_helper.ko.zst:'
-                        echo 'kernel/drivers/gpu/drm/vkms/vkms.ko.zst: kernel/drivers/gpu/drm/helper/fake_helper.ko.zst'
+                        echo "kernel/drivers/gpu/drm/helper/fake_helper.ko.$kozext:"
+                        echo "kernel/drivers/gpu/drm/vkms/vkms.ko.$kozext: kernel/drivers/gpu/drm/helper/fake_helper.ko.$kozext"
                         echo 'kernel/lib/other.ko.xz:'
                     } > "$d/modules.dep"
                     printf 'stale\n' > "$d/modules.dep.bin"
@@ -110,7 +129,7 @@ build_debs() {
                 mkdir -p "$d/kernel/drivers/gpu/drm/vkms"
                 if [ "$with_vkms" -eq 1 ]; then
                     cp "$t/src/vkms.o" "$d/kernel/drivers/gpu/drm/vkms/vkms.ko"
-                    zstd -q --rm "$d/kernel/drivers/gpu/drm/vkms/vkms.ko"
+                    compress_ko "$d/kernel/drivers/gpu/drm/vkms/vkms.ko"
                 else
                     cp "$t/src/other.o" "$d/kernel/drivers/gpu/drm/vkms/notvkms.ko"
                 fi
@@ -122,9 +141,13 @@ build_debs() {
         printf 'Package: fake-%s\nVersion: 1\nArchitecture: amd64\n' "$pkg" > "$w/control/control"
         printf '2.0\n' > "$w/debian-binary"
         (cd "$w/control" && tar -czf "$w/control.tar.gz" .)
-        (cd "$r" && tar -cf - .) | zstd -q -o "$w/data.tar.zst"
+        if [ "$have_zstd" -eq 1 ]; then
+            (cd "$r" && tar -cf - .) | zstd -q -o "$w/data.tar.zst"
+        else
+            (cd "$r" && tar -cf - .) | xz -c > "$w/data.tar.xz"
+        fi
         rm -f "$out/fake-$pkg.deb"
-        (cd "$w" && ar rc "$out/fake-$pkg.deb" debian-binary control.tar.gz data.tar.zst)
+        (cd "$w" && ar rc "$out/fake-$pkg.deb" debian-binary control.tar.gz data.tar.$datext)
     done
 }
 

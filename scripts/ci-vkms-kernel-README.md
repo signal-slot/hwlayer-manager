@@ -151,7 +151,7 @@ too old.
 ## Self-test
 
 `sh scripts/ci-vkms-kernel.test.sh` runs offline. It builds three tiny fake
-.debs with `ar` and `tar` (data.tar.zst) in a `mktemp -d` directory under
+.debs with `ar` and `tar` (data.tar.zst, or data.tar.xz without zstd) in a `mktemp -d` directory under
 `$TMPDIR`, and removes that directory on exit. The fake modules are small ELF
 objects compiled with `cc`, so `depmod` and `modinfo` can read their symbols
 and `.modinfo` sections. `vkms.ko` uses a symbol exported by a zstd-compressed
@@ -172,5 +172,15 @@ and `.modinfo` sections. `vkms.ko` uses a symbol exported by a zstd-compressed
 - with `depmod` left off `PATH`, a packaged `modules.dep` with compressed
   paths is rewritten to `.ko` names and the `modules.*.bin` index is removed.
 
-When `cc`, `depmod`, `modinfo`, `ar`, `tar`, `zstd`, `xz` or `sha256sum` is
+When `cc`, `depmod`, `modinfo`, `ar`, `tar`, `xz`, `gzip` or `sha256sum` is
 missing, the test prints `SKIP` and exits 0.
+
+`zstd` is optional. Without it the test still runs every case that does not
+need it: the fixture `data.tar` is built with `xz` (`data.tar.xz`), `vkms.ko`
+and `fake_helper.ko` are compressed with `gzip` (`.ko.gz`) and `other.ko`
+with `xz` as before. The sha256 tamper check, the `.ko.xz`/`.ko.gz`
+decompression, the absence of any compressed `.ko` afterwards and the
+`modules.dep` rewrite are therefore really checked. The test prints one line
+`SKIP zst subcases: zstd not installed` for the `.ko.zst` and `data.tar.zst`
+parts, and ends with `all passed` only if the remaining cases pass. With
+`zstd` present the full behaviour is unchanged.
