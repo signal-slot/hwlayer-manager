@@ -186,16 +186,148 @@ pub fn two_planes(o: &Options) -> Result<Outcome, String> {
     let shown = s.present(&layers)?;
     s.print_plan("two-planes", &layers, &shown.plan);
     print_commit("two-planes", &shown);
-    let failures = check_distinct_and_order("two-planes", &layers, &shown);
+    let mut failures = check_distinct_and_order("two-planes", &layers, &shown);
     s.hold("two-planes", o.seconds)?;
+    // `--provoke replaced` / `caps-changed`: after the hold, so that the
+    // held picture is the one the checks and a camera look at.
+    let provoked = match o.provoke {
+        Provoke::Replaced => Some(provoke_replaced(&mut s)?),
+        Provoke::CapsChanged => Some(provoke_caps_changed(&mut s, &layers)?),
+        _ => None,
+    };
     print_resources("two-planes", &usage);
-    Ok(Outcome::new(
-        &failures,
-        format!(
-            "2 buffers on planes {} (bottom,top)",
-            list(planes_of(&shown.plan))
-        ),
-    ))
+    let mut ok = format!(
+        "2 buffers on planes {} (bottom,top)",
+        list(planes_of(&shown.plan))
+    );
+    if let Some((accepted, sentence)) = provoked {
+        let text = format!("provoke {}: {sentence}", provoke_name(o.provoke));
+        if accepted {
+            ok = format!("{ok}; {text}");
+        } else {
+            failures.push(text);
+        }
+    }
+    Ok(Outcome::new(&failures, ok))
+}
+
+fn provoke_name(provoke: Provoke) -> &'static str {
+    match provoke {
+        Provoke::Replaced => "replaced",
+        Provoke::CapsChanged => "caps-changed",
+        Provoke::LatchTimeout => "latch-timeout",
+        Provoke::PendingLoss => "pending-loss",
+        Provoke::Off => "off",
+    }
+}
+
+/// `--provoke replaced`: two full-screen frames committed back to back with
+/// the wrapper's replace claim on. Prints `provoke trigger=replaced ..` and
+/// returns whether the outcome is one the scenario accepts, and why.
+fn provoke_replaced(s: &mut Session) -> Result<(bool, String), String> {
+    use crate::provoked_backend::{classify, commit_back_to_back};
+    let size = s.size;
+    let first = framed(s, 0, size, XRGB, colour::GREEN, colour::WHITE)?;
+    let second = framed(s, 0, size, XRGB, colour::GREY, colour::YELLOW)?;
+    let layers_a = [Layer::new(first, whole(size), whole(size), 0)];
+    let layers_b = [Layer::new(second, whole(size), whole(size), 0)];
+    Record::new("step")
+        .field("label", "provoke-replaced")
+        .field(
+            "expect",
+            "green full screen with white edge, or grey with yellow edge if the second frame was taken",
+        )
+        .emit();
+    crate::stop::check()?;
+    s.tick();
+    let (frame_a, frame_b) = (s.frame(&layers_a), s.frame(&layers_b));
+    let attempt = commit_back_to_back(&mut s.engine, &frame_a, &frame_b)
+        .map_err(|e| format!("provoke replaced: {}", describe(&e)))?;
+    // Wait for whichever submission the backend holds last.
+    let last = *attempt.second.as_ref().unwrap_or(&attempt.first);
+    let (events, wait_error) = match s.wait_presented(last, LATCH_TIMEOUT) {
+        Ok((_, events)) => (events, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let mut outcome = classify(&attempt, &events);
+    if let (Some(error), crate::provoked_backend::ReplaceOutcome::Other(_)) =
+        (&wait_error, &outcome)
+    {
+        outcome = crate::provoked_backend::ReplaceOutcome::Other(format!("wait: {error}"));
+    }
+    Record::new("provoke")
+        .field("trigger", "replaced")
+        .field("outcome", outcome.word())
+        .field("claim", "harness-injected")
+        .field("first", attempt.first.0)
+        .field(
+            "second",
+            match &attempt.second {
+                Ok(sub) => sub.0.to_string(),
+                Err(_) => "-".into(),
+            },
+        )
+        .field(
+            "second_error",
+            match &attempt.second {
+                Ok(_) => "-".into(),
+                Err(e) => describe(e),
+            },
+        )
+        .field("wait_error", wait_error.as_deref().unwrap_or("-"))
+        .emit();
+    let mut reason = outcome.reason();
+    if let Some(error) = wait_error {
+        if outcome.accepted() {
+            reason = format!("{reason} (then: {error})");
+        }
+    }
+    Ok((outcome.accepted(), reason))
+}
+
+/// `--provoke caps-changed`: the wrapper reports one capability change,
+/// then the frame is planned and committed again. Prints `provoke
+/// trigger=caps-changed origin=harness-injected ..` and returns whether one
+/// change was seen and the frame latched, and why.
+fn provoke_caps_changed(s: &mut Session, layers: &[Layer]) -> Result<(bool, String), String> {
+    use crate::provoked_backend::CapsOutcome;
+    crate::stop::check()?;
+    let armed = s.engine.backend_mut().arm_caps_change();
+    Record::new("provoke_inject")
+        .field("trigger", "caps-changed")
+        .field("origin", "harness-injected")
+        .field("armed", if armed { "yes" } else { "no" })
+        .emit();
+    let events = s.drain()?;
+    let (relatched, present_error) = match s.present(layers) {
+        Ok(shown) => {
+            print_commit("provoke-caps-changed", &shown);
+            (true, None)
+        }
+        Err(error) => (false, Some(error)),
+    };
+    let outcome = CapsOutcome::new(&events, relatched);
+    Record::new("provoke")
+        .field("trigger", "caps-changed")
+        .field("outcome", outcome.word())
+        .field("origin", "harness-injected")
+        .field(
+            "sent",
+            if s.engine.backend().caps_change_sent() {
+                "yes"
+            } else {
+                "no"
+            },
+        )
+        .field("seen", outcome.seen)
+        .field("relatched", if relatched { "yes" } else { "no" })
+        .field("present_error", present_error.as_deref().unwrap_or("-"))
+        .emit();
+    let mut reason = outcome.reason();
+    if let Some(error) = present_error {
+        reason = format!("{reason} ({error})");
+    }
+    Ok((outcome.accepted(), reason))
 }
 
 /// `zorder-alpha`: swap the stacking, then plane alpha, then pixel alpha.

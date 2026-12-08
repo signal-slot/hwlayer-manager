@@ -14,6 +14,14 @@
 //!   reset finds a pending submission and reports `Dropped(device_lost)`.
 //!   If the flip wins the race the submission latches instead; the
 //!   scenario's reason says which happened ([`pending_outcome`]).
+//! * `replaced`: `two-planes`, after its hold, commits two frames back to
+//!   back through the harness's backend wrapper with its replace claim on
+//!   ([`crate::provoked_backend`]), and reports what the backend gave:
+//!   `dropped(replaced)`, a `commit_err` busy, or the first frame latching
+//!   first.
+//! * `caps-changed`: `two-planes`, after its hold, has the wrapper report
+//!   one capability change (harness-injected, not from DRM), then plans and
+//!   commits its frame again.
 
 use composition_core::{DisplayBackend, DisplayEvent, Engine, SubmissionId, Trace};
 
@@ -27,6 +35,11 @@ pub enum Provoke {
     LatchTimeout,
     /// A frame still pending when `recovery` loses the display.
     PendingLoss,
+    /// A second frame committed while the first may still be pending
+    /// (`two-planes`).
+    Replaced,
+    /// One harness-injected capability change (`two-planes`).
+    CapsChanged,
 }
 
 impl Provoke {
@@ -35,8 +48,11 @@ impl Provoke {
         match text {
             "latch-timeout" => Ok(Provoke::LatchTimeout),
             "pending-loss" => Ok(Provoke::PendingLoss),
+            "replaced" => Ok(Provoke::Replaced),
+            "caps-changed" => Ok(Provoke::CapsChanged),
             other => Err(format!(
-                "--provoke: unknown trigger {other} (latch-timeout or pending-loss)"
+                "--provoke: unknown trigger {other} \
+                 (latch-timeout, pending-loss, replaced or caps-changed)"
             )),
         }
     }
@@ -188,7 +204,10 @@ mod tests {
     fn parses_its_values() {
         assert_eq!(Provoke::parse("latch-timeout"), Ok(Provoke::LatchTimeout));
         assert_eq!(Provoke::parse("pending-loss"), Ok(Provoke::PendingLoss));
-        assert!(Provoke::parse("caps-changed").is_err());
+        assert_eq!(Provoke::parse("replaced"), Ok(Provoke::Replaced));
+        assert_eq!(Provoke::parse("caps-changed"), Ok(Provoke::CapsChanged));
+        assert!(Provoke::parse("caps_changed").is_err());
+        assert!(Provoke::parse("").is_err());
         assert_eq!(Provoke::default(), Provoke::Off);
     }
 
