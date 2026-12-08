@@ -18,6 +18,12 @@
 # any other branch name) or a source-file URL (/blob/, /tree/, ?h=) with no
 # ref at all.
 #
+# Version-tag refs are also pinned (case 3): a ?h= / ?id= value that, once
+# URL-decoded, contains a dotted version number (09%2E01%2E00%2E008); a GitHub
+# /releases/download/<tag>/ path whose tag has vN.N; and a /tree/ or /blob/
+# ref containing vN.N(.N) or -vNN.NN.NN (openstlinux-...-v26.06.10). Refs such
+# as master, main, scarthgap or any ref without a version number stay unpinned.
+#
 # Skipped: issue trackers and review links (/issues/, /pull/, /pulls/,
 # /discussions/, /merge_requests/), docs sites (docs.zephyrproject.org,
 # developer.toradex.com, nxp.com, ...), this repository's own links
@@ -34,7 +40,7 @@ command -v python3 >/dev/null 2>&1 || { echo "$0: python3 not found" >&2; exit 2
 
 exec python3 -I - "$root" "$@" <<'PY'
 import glob, os, re, sys
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, unquote
 
 root, files = sys.argv[1], sys.argv[2:]
 if not files:
@@ -62,6 +68,16 @@ def ref_ok(ref):
     return bool(re.fullmatch(r"[0-9a-fA-F]{7,40}", ref) or TAG.fullmatch(ref))
 
 
+def version_ref(ref, kind):
+    """Version-tag refs: kind 'query' (?h=/?id=) needs a dotted version after
+    URL-decoding; 'path' (/tree/, /blob/, /releases/download/) needs vN.N or
+    -vNN.NN.NN style."""
+    ref = unquote(ref)
+    if kind == "query":
+        return bool(re.search(r"\d+\.\d+", ref))
+    return bool(re.search(r"(?:^|[^0-9A-Za-z])[vV]\d+\.\d+", ref))
+
+
 def classify(url):
     """Return 'skip', 'pinned' (case 1) or 'unpinned' (ref moving or absent)."""
     u = urlsplit(url)
@@ -84,12 +100,14 @@ def classify(url):
     elif m:
         ref = m.group(1)
     else:
-        t = re.search(r"/(?:releases/tag|archive|tar\.gz|zip)/([^/]+)", path)
+        t = re.search(r"/(?:releases/tag|releases/download|archive|tar\.gz|zip)/([^/]+)", path)
         if t:
             ref = re.sub(r"\.(tar\.gz|tar\.xz|zip)$", "", t.group(1))
         elif not marker and len(segs) <= 2 and not u.query:
             return "skip"  # repository home page
     if ref is not None and ref_ok(ref):
+        return "pinned"
+    if ref is not None and version_ref(ref, "query" if ("id" in q or "h" in q) else "path"):
         return "pinned"
     if ref is None and not marker and not srchost:
         return "skip"
