@@ -110,6 +110,16 @@ pub fn blocked_reason(current: ModeKey, modes: &[ModeKey]) -> Option<String> {
     })
 }
 
+/// Takes the events that the frames before the switch left queued (the
+/// `Released` of the last replaced buffer, kept back by `wait_presented`),
+/// so that nothing queued before the switch can be read as a result of it.
+/// Returns them; they belong to the phase before the switch.
+pub fn drain_before_switch<S: crate::revoke_drain::Revocable>(
+    s: &mut S,
+) -> Result<Vec<composition_core::DisplayEvent>, String> {
+    s.drain()
+}
+
 fn other(message: String) -> io::Error {
     io::Error::other(message)
 }
@@ -510,5 +520,28 @@ mod tests {
         let mut i = key(1920, 1080, 60);
         i.interlaced = true;
         assert_eq!(i.text(), "1920x1080i@60");
+    }
+
+    /// An event queued before the switch is counted as before: the drain
+    /// returns it, and the window after the switch no longer holds it.
+    #[test]
+    fn an_event_queued_before_the_switch_counts_as_before() {
+        use crate::revoke_drain::tests::Fake;
+        use composition_core::{BufferId, DisplayEvent};
+
+        let mut fake = Fake::new();
+        for n in 0..4u32 {
+            fake.show(1 + n % 2);
+        }
+        // The last frame replaced buffer 1; its release was kept back.
+        assert!(fake.pending.contains(&DisplayEvent::Released {
+            buffer: BufferId(1)
+        }));
+        let before = drain_before_switch(&mut fake).unwrap();
+        assert!(before.contains(&DisplayEvent::Released {
+            buffer: BufferId(1)
+        }));
+        let after = crate::revoke_drain::Revocable::drain(&mut fake).unwrap();
+        assert!(after.is_empty(), "after the drain: {after:?}");
     }
 }

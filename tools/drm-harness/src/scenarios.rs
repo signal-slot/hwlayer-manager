@@ -1619,6 +1619,10 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
     let mut switch_us = None;
     let mut after = Phase::default();
     if failures.is_empty() && !before.stopped {
+        // Events the frames before left queued belong to the before phase.
+        if let Err(e) = crate::modeset::drain_before_switch(&mut s) {
+            failures.push(format!("draining before the switch: {e}"));
+        }
         let blank = [fill(whole(mode_size(&target)), colour::BLACK)];
         match switcher.switch(s.engine.backend().card(), "switch", &target, &blank) {
             Ok(us) => switch_us = Some(us),
