@@ -195,6 +195,20 @@ All of these are host tests. None needs a board and none says anything about har
    one-pixel destination on either generation, but from a ratio of 32:1 the driver writes a
    `vc4_write_tpz` kernel warning, because the TPZ field is 21 bits of a 16.16 ratio (read from
    source). Answered: accepted is safe only below 32:1.*
+   **Marking (2026-12-08): Q1 answered, by measurement.** `TEST_ONLY` refused no downscale ratio
+   on either generation: on the Pi 5 (BCM2712 HVS6, `6.18.50+rpt-rpi-2712`) up to 1/1920
+   horizontal and 1/1080 vertical on the primary and all 16 overlays of the HDMI CRTC, and on the
+   reTerminal (BCM2711 HVS5, `6.12.47+rpt-rpi-v8`) 1/33 to 1/128 on both axes
+   ([`vc4-hvs-session-rpi5-downscale-2026-11-30.md`](vc4-hvs-session-rpi5-downscale-2026-11-30.md),
+   [`vc4-hvs-session-cm4-downscale-2026-11-30.md`](vc4-hvs-session-cm4-downscale-2026-11-30.md);
+   observed 2026-11-30, host UTC). Upscale and 0.5/0.75/0.9 downscale: the two 2026-11-28 scale
+   sessions linked above. The source read ([`vc4-scale-limits-source.md`](vc4-scale-limits-source.md))
+   predicted a `-EINVAL` refusal above 31.99998x at the 6.18 pin and none at 6.12; the boards
+   refuted the pin-based prediction for the Pi 5: its 6.18.50 build accepts and only logs a
+   `vc4_write_tpz` warning from ratio 32 (taint `W`), consistent with the build predating the
+   check ([`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md) row R1). The reTerminal
+   matches the 6.12 prediction. Missing: how the picture looks past 32x (nothing was committed,
+   no camera on the reTerminal), cursor planes (excluded by the tools), and bandwidth (Q2).
 2. **Bandwidth.** The engine cannot see a limit that neither `TEST_ONLY` nor the driver
    enforces. Options: a backend-side estimate in `check` using the source's own load formula
    (`vc4_plane_calc_load`) against a threshold measured on a board; or document the limit as
@@ -224,6 +238,16 @@ All of these are host tests. None needs a board and none says anything about har
    and the 57-vs-56 doubt resolves to 4 + 16 + 32 + 4 = 56.* The
    CRTC roles came out of KMS itself (encoder `possible_crtcs`, connector names), not the device
    tree, and the cursor question is closed. (observed 2026-11-28; inferred)
+   **Marking (2026-12-08): Q5 answered, by measurement and source.** The extra plane per CRTC
+   is a cursor: the 2026-11-30 session read `type` on it (4 primary, 48 overlay, 4 cursor; each
+   cursor reaches only its CRTC, zpos 17 in 1..17;
+   [`vc4-hvs-session-rpi5-downscale-2026-11-30.md`](vc4-hvs-session-rpi5-downscale-2026-11-30.md),
+   observed 2026-11-30, host UTC), as the source arithmetic
+   ([`bcm2712-plane-count-source.md`](bcm2712-plane-count-source.md), read from source) and the
+   predictions ([`bcm2712-session-b-predictions.md`](bcm2712-session-b-predictions.md)) said. One
+   part is still open: how many planes one frame can actually use (dlist and LBM limits,
+   [`bcm2712-dlist-limits-source.md`](bcm2712-dlist-limits-source.md)) was not measured, and
+   which of pv0/pv1 is CRTC 94 is unexplained.
 6. **`replace_pending`.** *Status (2026-11-29): answered on both generations (observed 2026-11-27,
    one `kms_sweep replace` run each, recorded as `sweep-replace-2026-11-27.txt` under
    `crates/composition-drm/tests/data/bcm2711/` and `.../bcm2712/`): the second commit before the
@@ -253,6 +277,14 @@ All of these are host tests. None needs a board and none says anything about har
    read from source). Still open: the cursor case was only tried through the atomic ioctl, not
    the legacy cursor ioctl, and the reTerminal session did not run the blocking and cursor
    cases. (observed 2026-11-28 and 2026-11-29; read from source; inferred)*
+   **Marking (2026-12-08): Q6 answered, by measurement.** The reTerminal's own blocking and
+   cursor cases were run afterwards: B returned `EBUSY` in 24 us on a cursor-plane-only commit, a
+   blocking B waited and was accepted with two events
+   ([`vc4-hvs-session-cm4-pending-2026-11-29.md`](vc4-hvs-session-cm4-pending-2026-11-29.md),
+   observed 2026-11-29), so that gap is closed. Evidence: those two sessions and
+   [`vc4-hvs-session-cm4-pending-basic-2026-11-28.md`](vc4-hvs-session-cm4-pending-basic-2026-11-28.md);
+   source prediction held ([`vc4-replace-pending-source.md`](vc4-replace-pending-source.md)).
+   Still unmeasured: the legacy `DRM_IOCTL_MODE_CURSOR` path.
 7. **Which kernel.** *Status (2026-11-29): answered, with a negative result — the row-by-row
    comparison against the boards' running kernels is on the tip and finds the rows do **not**
    match the running kernels where later commits touch them
@@ -274,6 +306,11 @@ All of these are host tests. None needs a board and none says anything about har
    (observed 2026-11-28). Not done: each Debian package's exact commit is inferred from its
    date, and a `vc4_plane.c` diff between the package tag and the pin would turn the remaining
    rows into facts. (read from source; observed 2026-11-28; inferred)*
+   **Marking (2026-12-08): Q7 answered (negative), by source read plus board records.** Evidence:
+   [`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md). The rows do not all match the running
+   kernels; R15 and C7 differ (observed 2026-11-28), and the board downscale sessions confirm R1
+   (the Pi 5 build lacks the 6.18 pin's TPZ refusal; observed 2026-11-30). Remainder: the other
+   rows are compared by commit subject only.
 8. **Firmware KMS** (`vc4-fkms-v3d`) is out of scope; the design assumes full KMS. *Status
    (2026-11-29): unchanged; not a measurement question.*
 9. **Shared resources across outputs.** `ResourceGroup` describes one output's frame. The HVS
@@ -294,6 +331,13 @@ All of these are host tests. None needs a board and none says anything about har
     Closing it needs a `mode_test` run with a 4K-capable sink.* *Update 2026-11-28
     ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md)): unchanged, still open; the
     600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too.*
+    **Marking (2026-12-08): Q10 still open.** Source read settles the limit's origin, not the
+    board behaviour: both BCM2712 variants carry `.max_pixel_clock = 600000000`, and 4K60 depends on
+    the firmware core clock ([`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md),
+    read from source). The only measurement, 20 sink-listed modes up to 148.5 MHz all accepted
+    ([`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md),
+    observed 2026-11-28), never reaches the limit. Missing: a `mode_test` run on a 4K-capable sink
+    (or out-of-EDID modes above 340 MHz) and the firmware core-clock maximum.
 
 No board was used for the design text above. The 2026-11-29 status notes in §7 only point at
 dated board sessions recorded in the linked files; nothing was re-measured here.
