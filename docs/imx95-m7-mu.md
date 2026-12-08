@@ -29,7 +29,7 @@ Facts already recorded elsewhere are linked, not repeated:
 |---|---|---|
 | NXP imx-sm, <https://github.com/nxp-imx/imx-sm> | commit `af1e37026c6ba19cdca98fd6e91494efd3e7b5ec` (tag `rel_imx_sm_2025q3` = `lf-6.6.52-2.2.2`, the pin of [imx95-sm-display-lm.md](imx95-sm-display-lm.md)) | `configs/mx95evk.cfg`, `sm/rpc/mb_mu/mb_mu.c`, `sm/rpc/mb_mu/mb_mu_config.h`, `devices/MIMX95/MIMX95_MU.h`, `devices/MIMX95/MIMX95_COMMON.h`, `devices/MIMX95/sm/dev_sm_handlers.c` |
 | NXP kernel, <https://github.com/nxp-imx/linux-imx> | commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` (tag `lf-6.6.52-2.2.2`) | `arch/arm64/boot/dts/freescale/imx95.dtsi`, `drivers/remoteproc/imx_rproc.c`, `drivers/mailbox/imx-mailbox.c` |
-| Toradex kernel, <https://git.toradex.com/linux-toradex.git> | commit `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df` (branch `toradex_6.6-2.2.x-imx`), as pinned by [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) | `imx95-verdin.dtsi` facts quoted from that note only. `imx95.dtsi` of this tree was **not read** (see section 6) |
+| Toradex kernel, <https://git.toradex.com/linux-toradex.git> | commit `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df` (branch `toradex_6.6-2.2.x-imx`), as pinned by [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) | `imx95-verdin.dtsi` facts quoted from that note only. `imx95.dtsi` of the 7.8.0 kernel tree (`64f85d65`, section 3.3) was read for `mu7` on 2026-12-08, **read from source**; the tree named in this row is a different commit |
 | Toradex kernel (second pin), <https://git.toradex.com/linux-toradex.git> | commit `64f85d65c112c45ceb6c7e0566885afc62b1a551` (branch `toradex_6.6-2.2.x-imx`, 6.6.157; read 2026-12-07, recorded in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0) | `drivers/remoteproc/imx_rproc.c`, `drivers/mailbox/imx-mailbox.c` only; that it is the running 6.6.157-7.8.0 kernel is inferred |
 | Zephyr, <https://github.com/zephyrproject-rtos/zephyr> | tag `v4.5.0` = commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the `ZEPHYR_TAG` that `scripts/prepare-zephyr.sh` fetches (checked in the local workspace checkout: its `HEAD` is that commit and `VERSION` has `PATCHLEVEL = 0`) | `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `drivers/mbox/mbox_nxp_imx_mu.c`, `drivers/ipm/ipm_mbox.c`, `drivers/ipm/ipm_imx.c`, `drivers/firmware/scmi/mailbox.c`, `samples/subsys/ipc/openamp_rsc_table/**`, `dts/bindings/mbox/nxp,mbox-imx-mu.yaml` |
 
@@ -150,13 +150,25 @@ The four instances the SM config gives the M7 LM are `MU5_A`, `MU7_B`,
   `imx95-verdin.dtsi:44-53`): `cm7: remoteproc-cm7`,
   `compatible = "fsl,imx95-cm7"`, `mbox-names = "tx", "rx", "rxdb"`,
   `mboxes = <&mu7 0 1 &mu7 1 1 &mu7 3 1>`; `&mu7` is `status = "okay"`.
-  The `mu7` node itself (`mailbox@42430000`, `compatible = "fsl,imx95-mu",
-  "fsl,imx8ulp-mu"`, `#mbox-cells = <2>`, `status = "disabled"` in the NXP
-  `imx95.dtsi`, GIC SPI 234) is read in the **NXP** tree (verbatim fetch);
-  the Toradex `imx95.dtsi` was not read, so that the Toradex `mu7` node is
-  identical is **inferred**. `0x42430000` is `MU7_A` and SPI 234 is the number
-  the SM header gives `MU7_A_IRQn`, so Linux holds the A side; the node has no
-  `fsl,mu-side-b` property.
+  The `mu7` node itself is **read from source** in the Toradex tree
+  (`git.toradex.com/linux-toradex.git` at
+  `64f85d65c112c45ceb6c7e0566885afc62b1a551`, `@TDX` as in
+  [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0; read 2026-12-08):
+  `arch/arm64/boot/dts/freescale/imx95.dtsi:973-980` is `mu7: mailbox@42430000`
+  with `compatible = "fsl,imx95-mu", "fsl,imx8ulp-mu"`,
+  `reg = <0x42430000 0x10000>`, `interrupts = <GIC_SPI 234
+  IRQ_TYPE_LEVEL_HIGH>`, `clocks = <&scmi_clk IMX95_CLK_BUSWAKEUP>`,
+  `#mbox-cells = <2>` and `status = "disabled"`. It has **no `power-domains`
+  property** and no `fsl,mu-side-b`. The Verdin file
+  `imx95-verdin.dtsi:569-571` enables it (`&mu7 { status = "okay"; };`), and
+  the `cm7: remoteproc-cm7` node at `imx95-verdin.dtsi:44-53`
+  (`compatible = "fsl,imx95-cm7"`, `power-domains = <&scmi_devpd IMX95_PD_M7>`,
+  `mbox-names = "tx", "rx", "rxdb"`, `mboxes = <&mu7 0 1 &mu7 1 1 &mu7 3 1>`)
+  references it. So the Toradex node equals the NXP one in every property
+  listed above (no longer inferred). `0x42430000` is `MU7_A` and SPI 234 is
+  the number the SM header gives `MU7_A_IRQn`, so Linux holds the A side.
+  Whether the running kernel was built from `64f85d65` is **inferred** and
+  not claimed here.
 - **What the three cells mean, read from source** (`imx-mailbox.c`, NXP pin,
   not numbered): `<&muN type idx>`, channel slot `type * 4 + idx`; `type`
   0 = TX, 1 = RX, 2 = TXDB, 3 = RXDB, 4 = RST, 5 = TXDB_V2. So Linux's three
@@ -277,7 +289,7 @@ and [imx95-sm-linux-interfaces.md](imx95-sm-linux-interfaces.md).
 
 | Gap | Effect | Closing it |
 |---|---|---|
-| Toradex `imx95.dtsi` at the Toradex pin (`git.toradex.com` refused an automated fetch; the GitHub path 404ed) | The `mu2`, `mu7`, `sram0` and `scmi` nodes are NXP's; the Toradex ones are inferred equal | a `git clone` of `https://git.toradex.com/linux-toradex.git` at `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df`, then `git show` of the file |
+| Toradex `imx95.dtsi`, `mu7` node | Closed (read 2026-12-08 at `64f85d65c112c45ceb6c7e0566885afc62b1a551`, section 3.3). Still not read there: the `mu2`, `sram0` and `scmi` nodes, which remain NXP's with the Toradex ones inferred equal | none needed for `mu7`; `git show` of the file for the others |
 | Toradex 6.6.157 `imx_rproc.c` and `imx-mailbox.c` | Closed (read 2026-12-07 at commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`, recorded in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) section 0): `tx` and `rx` only, same kick. Open only: that the running kernel is that commit (**inferred**) | none needed for the source question |
 | Verdin SM `.cfg` | MU assignment for the M7 and AP-NS LMs inferred from `mx95evk.cfg` | [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) |
 | SM reply code and the M7's `p2a` notification handling | The reply doorbell number is inferred from the ring code only | read `sm/rpc/smt` and `sm/rpc/scmi` at the pin |
