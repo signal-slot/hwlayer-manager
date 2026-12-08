@@ -28,4 +28,8 @@ check help 2 "" -h
 check legend-line 1 "legend.md:7:" "$d/legend.md"
 out=$(bash "$s" "$d/legend.md" 2>&1)
 if grep -Eq 'legend.md:([35]|10):' <<<"$out"; then echo "FAIL legend-clean: legend flagged"; fail=1; else echo "ok   legend-clean"; fi
+# negations, tag-definition bullets and "with its date" are not findings
+check negation-clean 0 "" "$d/negation.md"
+# real undated claims are still findings (lines 3, 4, 5 and 6)
+for n in 3 4 5 6; do check "real-claim-$n" 1 "real-claims.md:$n: observed tag without" "$d/real-claims.md"; done
 exit $fail

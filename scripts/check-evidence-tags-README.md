@@ -29,6 +29,21 @@ legend are still checked. A table row is one line. The word *observed* in
 ordinary prose is
 not a tag.
 
+### Narrow exemptions
+
+Not findings, because they do not claim an observation:
+
+- a negation: `nothing`, `no` or `never` followed by at most four words and
+  then the tag in emphasis or backticks (`Nothing here is **observed**`,
+  `never \`observed\``). The words before may sit on the previous line (a
+  wrapped sentence), but not across a sentence end. A parenthesised tag
+  after a claim (`no flicker (observed)`) is still a finding;
+- `observed:` at line start followed by `not used`;
+- a bullet defining the tag: `- **observed (date)**` or `- **observed**:`
+  followed by `only`, `means`, `a measurement`, `a dated` or `measured`.
+  `- **observed**: the panel lit` is a finding;
+- a line saying rows are tagged observed `with its date` or `with their date`.
+
 ## Fixing a finding honestly
 
 Never invent a date. Use the date of the snapshot or log. If unknown, re-tag
@@ -47,6 +62,6 @@ the line *inferred* or write *not measured*. This script does not fix docs.
     bash scripts/check-evidence-tags.test.sh
 
 Uses the fixtures in `scripts/testdata/check-evidence-tags/` (pass, missing
-tag, undated observation, date in heading, legend line, wrapped legend).
+tag, undated observation, date in heading, legend line, wrapped legend, negations, real undated claims).
 Synthetic text, not board data.
 Not wired into `check-all.sh` or CI.

@@ -50,7 +50,16 @@ for f in "${files[@]}"; do
         win = line " " L[FNR + 1] " " L[FNR + 2]
         all3 = (win ~ /observed/ && win ~ /read from source/ && win ~ /inferred/)
         legend = (line !~ /^[ \t]*\|/ && all3 && (tolower(line) ~ /tags/ || (line ~ /read from source/ && line ~ /inferred/)))
-        if (tag && !legend && line !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !hd) {
+        # narrow exemptions: negations, tag-definition bullets, "with its date"
+        tail = tolower(prev); sub(/^.*[.;:!?|]/, "", tail)
+        win2 = tail " " tolower(line)
+        neg = (win2 ~ /(^|[^a-z])(nothing|no|never)( [^ .;:!?|()\[\]]+)?( [^ .;:!?|()\[\]]+)?( [^ .;:!?|()\[\]]+)?( [^ .;:!?|()\[\]]+)? (\*\*|\*|_|`)observed/)
+        notused = (tolower(line) ~ /^[ \t>*-]*(\*\*|\*)observed(\*\*|\*)?[ \t]*:[ \t]*not used/)
+        defn = (tolower(line) ~ /^[ \t]*[-*][ \t]+(\*\*|\*)observed[ \t]*\(date\)/ \
+            || tolower(line) ~ /^[ \t]*[-*][ \t]+(\*\*|\*)observed(\*\*|\*)[ \t]*:[ \t]*(only |means |a measurement|a dated|measured)/)
+        withdate = (tolower(line) ~ /with (its|their) date/)
+        prev = line
+        if (tag && !legend && !neg && !notused && !defn && !withdate && line !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !hd) {
             printf "%s:%d: observed tag without a YYYY-MM-DD date (line, table row or nearest heading)\n", file, FNR
             bad = 1
         }
