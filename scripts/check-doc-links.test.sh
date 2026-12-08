@@ -167,5 +167,24 @@ else
     echo "skip mawk tests: mawk not installed"
 fi
 
+# FILE mode: only the given files are checked, relative to the cwd.
+cd "$repo" || exit 2
+echo '[gone](nope.md)' > docs/other.md
+printf 'x\n[gone](missing.md)\n[b](target.md#nope)\n' > docs/fbad.md
+git add . >/dev/null 2>&1
+check file-good 0 '' README.md
+check file-broken 1 'docs/fbad.md:2: missing target missing.md' docs/fbad.md
+got=$(sh "$script" docs/fbad.md 2>&1)
+case $got in *docs/other.md*|*sub\ dir/c.md*) echo "FAIL file-only-given"; fail=1 ;; *) echo "ok   file-only-given" ;; esac
+check file-two 1 'docs/other.md:1: missing target nope.md' README.md docs/other.md
+check file-anchors 1 'missing anchor target.md#nope' --anchors docs/fbad.md
+check file-missing-arg 2 'no such file' docs/absent.md
+check file-bad-option 2 'usage' --bogus
+check noarg-unchanged 1 'docs/other.md:1: missing target nope.md'
+cd docs || exit 2
+check file-from-subdir 1 'docs/fbad.md:2: missing target missing.md' fbad.md
+check file-from-subdir-rel 0 '' ../README.md
+cd "$repo" || exit 2
+
 [ "$fail" = 0 ] && echo "all tests passed"
 exit "$fail"

@@ -5,13 +5,20 @@ does not exist. POSIX `sh`, needs `git`, `awk`, `sed`, `grep`.
 
     scripts/check-doc-links.sh             # missing files only
     scripts/check-doc-links.sh --anchors   # also check #fragments
+    scripts/check-doc-links.sh [--anchors] FILE...   # only these files
 
-It takes no file argument. It always scans every tracked `*.md` file of the
+With no `FILE` it scans every tracked `*.md` file of the
 whole repository (`git ls-files '*.md'`), and can be run from any
 subdirectory of the work tree. Untracked files are not scanned. Markdown under
 any `testdata/` directory (for example `scripts/testdata/**`) is skipped: those
 files are fixtures for other scripts' tests and may contain broken links on
 purpose.
+
+With one or more `FILE` arguments (paths relative to the current directory)
+only those Markdown files are checked, even untracked ones or ones under
+`testdata/`; each link is still resolved relative to its file's own directory.
+A `FILE` that does not exist, or lies outside the work tree, is a usage error
+(exit 2).
 
 ## What counts as a link
 
@@ -51,7 +58,7 @@ Each problem prints one line, `file:line: missing target <target>` or
 |---|---|
 | 0 | no problems |
 | 1 | at least one missing target or anchor (all are listed) |
-| 2 | bad option, or not run inside a git work tree |
+| 2 | bad option, missing or outside `FILE`, or not run inside a git work tree |
 
 ## Self-test
 
@@ -60,5 +67,7 @@ Each problem prints one line, `file:line: missing target <target>` or
 skipping, `<…>` and `%20` targets, the anchor rules (punctuation, duplicate
 headings, self links), exit 2 on a bad option, and running from a
 subdirectory, and that a broken link under a `testdata/` directory is ignored
-while one in `docs/` still fails. It never touches the real repository and prints
+while one in `docs/` still fails. It also covers `FILE` mode: only the named
+files are scanned, relative paths work from a subdirectory, and a missing
+`FILE` exits 2. It never touches the real repository and prints
 `all tests passed` on success.
