@@ -294,9 +294,10 @@ fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError> {
 /// else, including a lone trailing `\r` with no `\n` after it, is rejected as
 /// [`ErrorKind::Syntax`] at the `\r` and never skipped; a caller that splits
 /// lines some other way strips the `\r` first. A line that does
-/// not start with `CETRACE` followed by a space or the end of the line is
-/// not a trace line and gives `Ok(None)`, so a parser can run over a whole
-/// console log. Every trace line must follow `docs/trace-format.md` version
+/// not start with `CETRACE ` (with the space) is not a trace line and gives
+/// `Ok(None)`, so a parser can run over a whole console log. A bare
+/// `CETRACE` with nothing after it is the exception: it is a trace line
+/// with no version and gives [`ErrorKind::MissingField`]`("v")`. Every trace line must follow `docs/trace-format.md` version
 /// 1 exactly, except for the order of the fields after `ev=`; anything else
 /// is a [`ParseError`].
 pub fn parse_line(line: &str) -> Result<Option<Record<'_>>, ParseError> {
