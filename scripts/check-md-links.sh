@@ -33,7 +33,7 @@ trap 'rm -f "$out" "$list"' EXIT HUP INT TERM
 
 extract_links() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    /^ ? ? ?(```|~~~)/ { fence = !fence; next }
     fence { next }
     {
         line = $0
@@ -51,11 +51,11 @@ extract_links() {
 
 slugs() {
     awk '
-    /^ {0,3}(```|~~~)/ { fence = !fence; next }
+    /^ ? ? ?(```|~~~)/ { fence = !fence; next }
     fence { next }
-    /^ {0,3}#{1,6}[ \t]/ {
+    /^ ? ? ?(#|##|###|####|#####|######)[ \t]/ {
         h = $0
-        sub(/^ {0,3}#+[ \t]+/, "", h)
+        sub(/^ ? ? ?#+[ \t]+/, "", h)
         sub(/[ \t]+#+[ \t]*$/, "", h)
         gsub(/`/, "", h)
         gsub(/\]\([^)]*\)/, "", h)
