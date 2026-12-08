@@ -25,6 +25,15 @@
 #                   and, unless BOARD_SCENARIOS_START_WAIT is set, for a
 #                   run's first record (A3's first commit, the hold-start
 #                   record, A6's first commit)
+#   A4_PRE_REVOKE_MS  environment, default 3000: with --hook, A4's revoke
+#                   run gets `--pre-revoke-ms N`, a hold after the
+#                   before_revoke record and before the revoke, so a slow
+#                   KVM picture still sees both planes; without --hook the
+#                   option is not passed. 3000 is a default chosen from the
+#                   KVM lag seen on the NanoPC-T6 and the RPi5, not a
+#                   measured requirement. The hold adds N ms to A4's wall
+#                   time and, with --trace, extra commit/latched/released
+#                   events. Not a number is a usage error.
 #   --trace         pass `--trace FILE` (FILE next to the run's log, .trace for
 #                   .log) to every harness run, run the harness's
 #                   `trace-check FILE` on it (strict parse; a malformed line
@@ -208,6 +217,8 @@ case $loss in ''|master|disable) ;; *) echo "unknown loss: $loss" >&2; exit 2 ;;
 # from --stop-wait (e.g. a short exit wait on a loaded host).
 start_wait=${BOARD_SCENARIOS_START_WAIT:-$stop_wait}
 case $start_wait in ''|*[!0-9]*) echo "not a number: BOARD_SCENARIOS_START_WAIT=$start_wait" >&2; exit 2 ;; esac
+a4_pre=${A4_PRE_REVOKE_MS:-3000}
+case $a4_pre in ''|*[!0-9]*) echo "not a number: A4_PRE_REVOKE_MS=$a4_pre" >&2; exit 2 ;; esac
 mkdir -p "$out" || exit 2
 
 # fld FILE KIND KEY: value of KEY on the last KIND record (quotes dropped).
@@ -518,10 +529,12 @@ row_a4() {
 	# is done.
 	hpre=before-revoke hmarkpre='^before_revoke '
 	hmark='^hold '
+	pre=
+	[ -z "$hook" ] || pre="--pre-revoke-ms $a4_pre"
 	# shellcheck disable=SC2086
 	run_held A4 "" hold-start hold-end "$f" \
 		"$harness" $common --source kernel-lease --frames 60 --buffers 3 \
-		--seconds "$seconds" $(targ "$f") revoke
+		--seconds "$seconds" $pre $(targ "$f") revoke
 	check_verdict "$f" revoke "$rc"
 	check_trace "$f" revoke
 	fa=$(fld "$f" revoke_result first_attempt)

@@ -720,6 +720,21 @@ done
 grep -q '^A5 modeset BLOCKED ' "$T/stdout" && ok || bad "host-time case: A5 not BLOCKED"
 grep -q '^A1 startup FAIL ' "$T/stdout" && ok || bad "host-time case: A1 not FAIL"
 
+# ---- A4_PRE_REVOKE_MS: --pre-revoke-ms only with a hook
+printf '#!/bin/sh\nexit 0\n' > "$T/hookpre"; chmod +x "$T/hookpre"
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A4 --seconds 0 --hook "$T/hookpre" "$T/harness" > "$T/stdout" 2>&1
+grep -q -- ' --pre-revoke-ms 3000 .*revoke$' "$T/args.log" && ok || bad "pre-revoke: hook set, default 3000"
+rm -rf "$T/out" "$T/args.log"
+A4_PRE_REVOKE_MS=500 MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A4 --seconds 0 --hook "$T/hookpre" "$T/harness" > "$T/stdout" 2>&1
+grep -q -- ' --pre-revoke-ms 500 .*revoke$' "$T/args.log" && ok || bad "pre-revoke: A4_PRE_REVOKE_MS=500"
+rm -rf "$T/out" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A4 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+grep -q -- 'revoke$' "$T/args.log" && ! grep -q -- 'pre-revoke' "$T/args.log" && ok || bad "pre-revoke: option passed without a hook"
+rm -rf "$T/out"
+A4_PRE_REVOKE_MS=soon sh "$script" --out "$T/out" --rows A4 --seconds 0 --hook "$T/hookpre" "$T/harness" > "$T/stdout" 2>&1
+[ $? -eq 2 ] && grep -q 'A4_PRE_REVOKE_MS' "$T/stdout" && ok || bad "pre-revoke: non-numeric accepted"
+
 # ---- --provoke: opt-in extra runs
 rm -rf "$T/out" "$T/args.log"
 MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A1,A4,A6 --seconds 0 "$T/harness" > "$T/stdout" 2>&1
