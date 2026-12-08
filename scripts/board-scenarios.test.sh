@@ -608,6 +608,19 @@ A5 hold-end -" ] && ok || { bad "A5 blocked hook calls"; cat "$T/hook3.log" >&2;
 printf '#!/bin/sh\nexit 1\n' > "$T/hookfail"; chmod +x "$T/hookfail"
 t "failing hook" A1 "SCENARIO startup PASS" 0 --hook "$T/hookfail"
 has A1 "hook A1 hold-start master failed"
+# A4 before-revoke: a failing hook is handled like one at hold-end (noted in
+# result.txt as `hook ROW PHASE LABEL failed`, row verdict unchanged); a hook
+# that exits 0 leaves no note.
+printf '#!/bin/sh\n[ "$2" = before-revoke ] && exit 1\nexit 0\n' > "$T/hookbr1"; chmod +x "$T/hookbr1"
+t "A4 before-revoke hook exit 1" A4 "SCENARIO lease-loss PASS" 0 --hook "$T/hookbr1"
+has A4 "hook A4 before-revoke  failed"
+! grep -q "hook A4 hold-start" "$T/out/A4/result.txt" && ! grep -q "hook A4 hold-end" "$T/out/A4/result.txt" && ok || bad "A4 other phases noted as failed"
+printf '#!/bin/sh\n[ "$2" = hold-end ] && exit 1\nexit 0\n' > "$T/hookhe1"; chmod +x "$T/hookhe1"
+t "A4 hold-end hook exit 1" A4 "SCENARIO lease-loss PASS" 0 --hook "$T/hookhe1"
+has A4 "hook A4 hold-end  failed"
+printf '#!/bin/sh\nexit 0\n' > "$T/hookbr0"; chmod +x "$T/hookbr0"
+t "A4 before-revoke hook exit 0" A4 "SCENARIO lease-loss PASS" 0 --hook "$T/hookbr0"
+! grep -q "hook A4 .* failed" "$T/out/A4/result.txt" && ok || bad "A4 hook exit 0 noted as failed"
 # hold-start runs while the run is under way: its log already has a commit.
 printf '#!/bin/sh\n[ "$2" = hold-start ] && grep -c "^commit" "%s/out/$1/modeset.log" >> "%s/hook4.log"\nexit 0\n' "$T" "$T" > "$T/hook4"
 chmod +x "$T/hook4"; rm -f "$T/hook4.log"
