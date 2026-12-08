@@ -549,6 +549,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/stm32mp257-adv7535-bridge-source.md`](docs/stm32mp257-adv7535-bridge-source.md): ADV7535 bridge (adv7511 driver): modeset, hotplug detect and connector naming, read from one pinned source.
 - [`docs/stm32mp257-adv7535-edid-source.md`](docs/stm32mp257-adv7535-edid-source.md): ADV7535 bridge: EDID read, mode list and mode filtering, read from source.
 - [`docs/stm32mp257-board-scenarios-2026-11-29-a6.md`](docs/stm32mp257-board-scenarios-2026-11-29-a6.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, re-run on current main.
+- [`docs/stm32mp257-board-scenarios-2026-12-08.md`](docs/stm32mp257-board-scenarios-2026-12-08.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, third run, 2026-12-08.
 - [`docs/stm32mp257-display-clock-source.md`](docs/stm32mp257-display-clock-source.md): STM32MP257 display clock tree: LTDC pixel clock, DSI and LVDS PHY clocks, read from source.
 - [`docs/stm32mp257-dk-dt-display-source.md`](docs/stm32mp257-dk-dt-display-source.md): STM32MP257F-DK device tree: LTDC, DSI, ADV7535 and LVDS, read from source
 - [`docs/stm32mp257-dsi-host-source.md`](docs/stm32mp257-dsi-host-source.md): STM32MP257 DSI host (dw-mipi-dsi-stm): enable path, lane and mode handling, hand-off to the ADV7535.
