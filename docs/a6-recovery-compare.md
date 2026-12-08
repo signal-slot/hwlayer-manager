@@ -43,4 +43,14 @@ Run details:
 
 ## What would settle it
 
-- Re-run A6 on current main with `--trace` on the STM32MP257 and on at least one of the T6 and RPi5, and record buffer ids, states and trace counts in the same table. Nothing was run for this page.
+Updated 2026-12-08, host only; nothing was run on a board for this edit. State of the question:
+
+- observed 2026-11-30 (host UTC): the STM32MP257 re-run shows the harness passing (`VERDICT recovery PASS`, `not_released=-`) while the row failed with `failed: buffers still held after the loss: 5,6`. The re-run record names the row check at `scripts/board-scenarios.sh` line 577 (the `52dbfb7` script), which failed the row whenever `still_busy` was not `-`.
+- read from source (`scripts/board-scenarios.sh` on the tip of 2026-12-08): the A6 row now sets `busy` from `not_released` and fails with `buffers still held after the loss: $busy` (near line 618); the line number of the re-run record no longer matches. That script has not been run against the 2026-11-29 output, so it is inferred that the row would pass, not observed.
+- read from source (`crates/composition-drm/tests/a6_refused_commit_state.rs`, tip of 2026-12-08): a host test drives the real `Engine` over a small local backend that refuses like the board's kernel (validate errno 13, commit `Rejected`). It pins that the last latched buffer pair stays `Scanning` after a refused commit and no `Released` or `DeviceLost` appears (the documented `Engine::commit` contract). It cannot pin the buffer state of the real DRM backend: the crate has no mock DRM card, and `tests/lost_master.rs` needs root and vkms. Whether the DRM backend can leave buffers in another state is therefore still open.
+
+Remaining steps to settle it, in order:
+
+1. Owner decision on the `scripts/board-scenarios.sh` A6 row check (the `still_busy` / `not_released` test; plan 461 holds the file) and on whether `Scanning` buffers after a refused commit are a defect or the contract. This is Q-07 in [`stm32mp257-open-questions.md`](stm32mp257-open-questions.md). Not decided here, and the script is not edited by this page.
+2. Optional: a test seam in `crates/composition-drm/src` (or an `#[ignore]` vkms test run by `scripts/vkms-vm-test.sh`) so a host test can reach the DRM backend's buffer state after a refused commit. Without one the host reproduction stays limited to the engine contract above.
+3. Re-run A6 with `--trace` on current main on the STM32MP257 with the changed script, and on the NanoPC-T6 and the Raspberry Pi 5 (and the reTerminal, if available), then record buffer ids, states and `trace-check` counts in the table above with their dates. Until then the T6 and RPi5 rows stay observed 2026-11-28 on pre-`21cd12a` harnesses, and nothing is confirmed for them.
