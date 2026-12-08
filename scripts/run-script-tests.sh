@@ -40,6 +40,13 @@
 # is unset); never under a hard-coded /tmp.  Each run gets a fresh scratch
 # directory, removed on exit.
 #
+# A test whose first line is a bash shebang (#!/bin/bash, #!/usr/bin/env
+# bash, with or without arguments) runs as `bash FILE`; if bash is not
+# installed that test FAILs with a message.  All others run under sh.
+#
+# Environment: RUN_SCRIPT_TESTS_DIR (relative to the repository root or
+# absolute) replaces the default scripts directory to scan; for testing.
+#
 # See scripts/run-script-tests-README.md.
 
 set -u
@@ -90,8 +97,9 @@ mkdir "$scratch/tmp" || die "cannot create the scratch test directory"
 # The list, in the order the runner uses.  LC_ALL=C keeps it stable.
 (
     cd "$root" || exit 1
-    [ -d scripts ] || exit 0
-    find scripts -type f -name '*.test.sh' -print
+    d=${RUN_SCRIPT_TESTS_DIR:-scripts}
+    [ -d "$d" ] || exit 0
+    find "$d" -type f -name '*.test.sh' -print
 ) | LC_ALL=C sort >"$list" || die "cannot list the tests under scripts/"
 
 if [ "$list_only" -eq 1 ]; then
@@ -112,7 +120,18 @@ passed=0
 failed=0
 while IFS= read -r t; do
     total=$((total + 1))
-    if sh "$t" >"$out" 2>&1; then
+    # Honor the shebang: a first line naming bash runs under bash, anything
+    # else under sh.  A needed but missing bash is a FAIL, never a skip.
+    interp=sh
+    first=
+    IFS= read -r first <"$t" || :
+    case $first in
+        '#!'*bash | '#!'*bash\ * | '#!'*bash'	'*) interp=bash ;;
+    esac
+    if [ "$interp" = bash ] && ! command -v bash >/dev/null 2>&1; then
+        printf 'run-script-tests: bash is required by %s but is not installed\n' "$t" >"$out"
+        false
+    elif "$interp" "$t" >"$out" 2>&1; then
         printf 'PASS %s\n' "$t"
         passed=$((passed + 1))
     else
