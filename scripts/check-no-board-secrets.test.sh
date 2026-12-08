@@ -504,6 +504,56 @@ if [ -n "$top" ] && git -C "$top" cat-file -e "$fx2^{commit}" 2>/dev/null &&
 else
     echo "skip commit-fixture-561e91b: commit not in this clone"
 fi
+# The "commit:5bfd504" entry allows exactly one old commit message that
+# quotes the source-citation placeholder (file:line, an at sign, the word
+# tag) as prose, which the ssh-target rule reads as a login. The entry
+# passes on that message; the same placeholder text in another commit
+# message is still reported, and a real-looking ssh target in a commit
+# message (placeholder host spelling, as in root-somehost-flagged) is
+# never hidden while the allowed message passes.
+fx3=5bfd5047017574bbf5ba0710a84819cff92b2e25
+if [ -n "$top" ] && git -C "$top" cat-file -e "$fx3^{commit}" 2>/dev/null &&
+    git -C "$top" cat-file -e "$fx3^^{commit}" 2>/dev/null; then
+    clone3=$root/c3
+    git clone -q --shared --no-checkout "$top" "$clone3" &&
+        git -C "$clone3" checkout -q "$fx3" &&
+        git -C "$clone3" config user.email t@example.invalid &&
+        git -C "$clone3" config user.name t
+    (cd "$clone3" && sh "$script" "$fx3^" >"$root/out" 2>&1)
+    if [ $? -eq 0 ]; then echo "ok   commit-fixture-5bfd504"; else
+        echo "FAIL commit-fixture-5bfd504"; cat "$root/out"; fail=1; fi
+    # The same placeholder text in another commit message: still reported,
+    # and the allowed commit never appears in the report.
+    (
+        cd "$clone3" && git commit -q --allow-empty -m "subject
+
+cite file:line@tag, read from source 2026-12-08." &&
+            sh "$script" "$fx3^" >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -Eq '^user@host: commit:[0-9a-f]{12}:3: ' "$root/out" &&
+        ! grep -q 'commit:5bfd50470175' "$root/out"; then
+        echo "ok   commit-fixture-5bfd504-other-flagged"
+    else
+        echo "FAIL commit-fixture-5bfd504-other-flagged"; cat "$root/out"; fail=1
+    fi
+    # A real-looking login in a commit message is flagged while the
+    # placeholder message passes.
+    (
+        cd "$clone3" && git reset -q --hard "$fx3" &&
+            git commit -q --allow-empty -m "subject
+
+ssh root@""somehost now" &&
+            sh "$script" "$fx3^" >"$root/out" 2>&1
+    )
+    if [ $? -eq 1 ] && grep -q "ssh root@""somehost now" "$root/out" &&
+        ! grep -q 'commit:5bfd50470175' "$root/out"; then
+        echo "ok   commit-fixture-5bfd504-real-login-flagged"
+    else
+        echo "FAIL commit-fixture-5bfd504-real-login-flagged"; cat "$root/out"; fail=1
+    fi
+else
+    echo "skip commit-fixture-5bfd504: commit not in this clone"
+fi
 # Output sha length does not follow core.abbrev.
 for ab in 7 40; do
     rm -rf "$repo"
