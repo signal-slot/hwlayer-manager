@@ -190,8 +190,10 @@ read over ssh). Each question below is **answered** or **open**.
    relay, observed 2026-11-28); an earlier rehearsal, 2026-11-29 05:58 UTC,
    gave the verdict "capture fails" (see its
    [section](../platform-capabilities.md#stm32mp257-ltdc)),
-   and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) at 2026-11-30 03:07 host UTC, gave
-   "capture fails" again (HTTP 404, observed 2026-11-30), so no case ran.
+   [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) at 2026-11-30 03:07 host UTC gave
+   "capture fails" again (HTTP 404, observed 2026-11-30), and the newest
+   attempt, the [2026-12-08 08:43 UTC rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-12-08-0843-utc-seventh),
+   gave the verdict "capture fails" (observed 2026-12-08), so no case ran.
    The planned fallback without a picture is the CRC readout
    ([`stm32mp257-ltdc-crc-source.md`](../stm32mp257-ltdc-crc-source.md),
    read from source; not yet run on the board). Wanted: screenshots in both
@@ -230,9 +232,11 @@ read over ssh). Each question below is **answered** or **open**.
    Not run, no picture: session C took none (attempted 2026-11-28; an
    earlier KVM rehearsal, 2026-11-29 05:58 UTC, verdict "capture fails", see
    [the rehearsal](../platform-capabilities.md#stm32mp257-ltdc)),
-   and the newest attempt, [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC), gave "capture fails" again
-   (HTTP 404, observed 2026-11-30), so planes 34, 42 and 49 were not run
-   and it stays open. The CRC readout
+   [session D](../stm32mp257-ltdc-session-d-2026-11-30.md) (2026-11-30 03:07 host UTC) gave "capture fails" again
+   (HTTP 404, observed 2026-11-30), and the newest attempt, the
+   [2026-12-08 08:43 UTC rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-12-08-0843-utc-seventh),
+   gave the verdict "capture fails" (observed 2026-12-08), so planes 34, 42
+   and 49 were not run and it stays open. The CRC readout
    ([`stm32mp257-ltdc-crc-source.md`](../stm32mp257-ltdc-crc-source.md),
    read from source) is the planned fallback that needs no picture; see
    [session C, part 2](../stm32mp257-ltdc-session-c-2026-11-28.md#part-2-q6-transforms-nv12-colours-plane-34-scaling--not-run).
