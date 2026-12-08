@@ -10,15 +10,15 @@ repository and changes nothing.
 ## Usage
 
     scripts/check-no-board-secrets.sh [BASE_REF]
-    scripts/check-no-board-secrets.sh FILE...
-    scripts/check-no-board-secrets.sh -- FILE...
+    scripts/check-no-board-secrets.sh FILE_OR_DIR...
+    scripts/check-no-board-secrets.sh -- FILE_OR_DIR...
     scripts/check-no-board-secrets.sh --c7 BASE_REF [PATH...]
 
 | Form | Meaning |
 |---|---|
 | (no argument) | Base is the first of `origin/main`, `main`, `refs/remotes/origin/HEAD` that resolves to a commit; the choice is printed to stderr. If none resolves, a **full scan** of `HEAD` runs: every line of every tracked file counts as added and every commit of `git rev-list HEAD` is scanned. |
 | `BASE_REF` | Use this ref as given. A ref that does not resolve is exit 2. Any second argument is a usage error (exit 2). |
-| `FILE...` or `-- FILE...` | Path form. If every argument is an existing regular file, or the arguments follow a leading `--`, **every line** of each file is scanned with the same patterns, allowlist, exclusions and FIXTURES (matched on the path as given, without a leading `./`). No commit message is scanned. Hits print as `kind: file:line: text`. Exit 0 clean, 1 hits, 2 if an argument after `--` is not a file, or if a non-file argument is mixed with others. A single argument that is not a file is a `BASE_REF`. |
+| `FILE_OR_DIR...` or `-- FILE_OR_DIR...` | Path form. If every argument is an existing regular file or directory, or the arguments follow a leading `--`, **every line** of each file is scanned with the same patterns, allowlist, exclusions and FIXTURES (matched on the path as given, without a leading `./`). A directory argument expands to every regular file under it, recursively and sorted (an empty directory scans nothing and exits 0). No commit message is scanned. Hits print as `kind: file:line: text`. Exit 0 clean, 1 hits, 2 if an argument after `--` is neither file nor directory, or if such an argument is mixed with others. A single argument that is neither is a `BASE_REF`. |
 | `--c7 BASE_REF [PATH...]` | Opt-in mode that reproduces acceptance check c7 (below). `BASE_REF` is required (missing is exit 2, unknown ref is exit 2). Default `PATH`s: `README.md`, `CONTRIBUTING.md`, `docs/imx95-zephyr-feasibility.md`, `docs/imx95-zephyr`, `tests/board`. |
 
 These are all the options the script parses; there are no environment
@@ -145,7 +145,7 @@ flagged.
     scripts/check-no-board-secrets-filearg.test.sh
 
 Covers the path form (clean, hit, allowlisted line, `-- missing`, two files,
-mixed arguments, and the unchanged BASE_REF form).
+mixed arguments, directories (clean, hit, nested, mixed with a file, empty), and the unchanged BASE_REF form).
 
 Main test:
 
