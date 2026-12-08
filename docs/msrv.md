@@ -2,7 +2,7 @@
 
 Date of measurement: 2026-11-28. Commit measured: `3fc4ee6` (tip of the integration branch when the bisect item started). An earlier measurement the same day, at `4812c86`, covered only 1.79.0, 1.88.0 and stable; this document replaces it.
 
-This is a **host measurement** (observed). Host: Linux x86_64. It says nothing about a board, an Arm target at run time, or hardware. The `thumbv7em-none-eabihf` rows only show that the code compiles for that target; nothing was run on it.
+This is a **host measurement** (observed 2026-11-28). Host: Linux x86_64. It says nothing about a board, an Arm target at run time, or hardware. The `thumbv7em-none-eabihf` rows only show that the code compiles for that target; nothing was run on it.
 
 Toolchains were installed with `rustup toolchain install <version> --profile minimal --target thumbv7em-none-eabihf` into a separate `RUSTUP_HOME`/`CARGO_HOME`, and each toolchain used its own `CARGO_TARGET_DIR`.
 
