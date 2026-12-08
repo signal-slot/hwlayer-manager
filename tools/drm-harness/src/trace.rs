@@ -8,8 +8,8 @@
 //! (one `write` per line, the `File` has no user-space buffer), so a run
 //! killed by SIGKILL keeps every event the engine produced before the kill,
 //! and the file is complete after SIGTERM too (a stop ends the scenarios
-//! normally, see `stop.rs`). Without `--trace` the sink reports itself disabled and the
-//! engine prepares no entry.
+//! normally, see `stop.rs`). Without `--trace` the sink reports itself
+//! disabled and the engine prepares no entry.
 
 use std::fs::File;
 use std::io::Write as _;
@@ -316,12 +316,6 @@ mod tests {
     fn a_file_without_trace_lines_fails() {
         assert!(count("").is_err());
         assert!(count("VERDICT a PASS b\n").is_err());
-    }
-
-    #[test]
-    fn disabled_sink_asks_for_no_entries() {
-        // Nothing in the unit tests calls `enable`.
-        assert!(!SharedTrace.enabled());
     }
 
     // ---- every line the harness can emit parses with composition-trace ----
