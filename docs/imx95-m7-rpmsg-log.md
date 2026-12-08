@@ -420,8 +420,9 @@ holds the board.
 2. The Zephyr overlay is for the EVK memory map; the Verdin M7 memory map and
    which regions the `remoteproc-cm7` node lists must be matched in
    `verdin-m7-bsp` and `m7-app`. If the RAM-console region is not mapped by
-   `imx_rproc`, `trace0` will not appear (Section 2), but the core itself
-   can still start.
+   `imx_rproc`, `trace0` is still created but its read reports "not
+   available" (Section 2); `trace0` is absent only when the firmware has no
+   trace entry, and the core itself can still start.
 3. A first run should use the trace-only table (vdev entries off) to
    separate "core boots" from "MU and vrings work", and only then enable
    rpmsg.
