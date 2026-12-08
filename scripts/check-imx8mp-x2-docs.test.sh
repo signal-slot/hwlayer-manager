@@ -99,7 +99,22 @@ expect version-not-ip 0 '^ok$' "$tmp/e3.md"
 # argument handling and the default tree
 expect missing-arg 2 'not a file' "$tmp/nope.md"
 expect bad-flag 2 'usage' --nope
-expect default-tree-skips 0 'skip docs/imx8mp-x2-board-scenarios.md: not written yet'
+# The scenarios doc is written now; before it was, the default run printed a skip line.
+expect default-tree 0 '^(ok|skip docs/imx8mp-x2-board-scenarios.md: not written yet)$'
+
+# sh and bash agree on status and output, for a pass, a finding and an error
+for case_args in "$board" "$tmp/a.md" "$tmp/nope.md" --nope ""; do
+    # shellcheck disable=SC2086
+    sh_out=$(sh "$script" $case_args 2>&1); sh_rc=$?
+    # shellcheck disable=SC2086
+    bash_out=$(bash "$script" $case_args 2>&1); bash_rc=$?
+    if [ "$sh_rc" -ne "$bash_rc" ] || [ "$sh_out" != "$bash_out" ] || [ "$sh_rc" -eq 127 ]; then
+        echo "FAIL sh-vs-bash '$case_args' (sh=$sh_rc bash=$bash_rc)"
+        fails=$((fails + 1))
+    else
+        echo "pass sh-vs-bash '$case_args' (rc=$sh_rc)"
+    fi
+done
 
 if [ "$fails" -ne 0 ]; then
     echo "$fails failed"
