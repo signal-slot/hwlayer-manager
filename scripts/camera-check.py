@@ -183,7 +183,14 @@ def load_image(path):
         return decode_png(raw)
     if raw[:2] == b"P6":
         return decode_ppm(raw)
-    raise CheckError("%s: Pillow is not installed and the file is not PNG/PPM; "
+    if raw[:2] == b"\xff\xd8":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import jpeg_decode
+        try:
+            return Img(*jpeg_decode.decode_jpeg(raw))
+        except ValueError as e:
+            raise CheckError("%s: cannot decode JPEG without Pillow: %s" % (path, e))
+    raise CheckError("%s: Pillow is not installed and the file is not PNG/PPM/JPEG; "
                      "install Pillow (python3 -m pip install pillow) or convert "
                      "the picture to PNG" % path)
 

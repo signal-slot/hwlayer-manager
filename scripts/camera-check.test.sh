@@ -91,5 +91,17 @@ if ! python3 -I -c 'import PIL' 2>/dev/null; then
     expect "unsupported format without Pillow" 2 "$root/x.gif" "$z"
 fi
 
+# JPEG without Pillow goes through jpeg_decode.py (baseline only)
+if ! python3 -I -c 'import PIL' 2>/dev/null; then
+    gen "$root/btop.jpg" b-top
+    gen "$root/prog.jpg" b-top progressive
+    expect "pass: B on top (JPEG, no Pillow)" 0 "$root/btop.jpg" "$z"
+    grep -q 'VERDICT: PASS' "$root/out" && ok "jpeg pass verdict line" || bad "jpeg pass verdict line"
+    gen "$root/atop.jpg" a-top
+    expect "fail: swapped z-order (JPEG, no Pillow)" 1 "$root/atop.jpg" "$z"
+    expect "progressive JPEG is a clear error" 2 "$root/prog.jpg" "$z"
+    grep -q 'progressive' "$root/err" && ok "progressive error names the type" || bad "progressive error names the type"
+fi
+
 [ $fail -eq 0 ] && echo "all ok"
 exit $fail

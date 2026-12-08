@@ -3,8 +3,9 @@
 Host checker for camera pictures of a panel showing the two-plane test patterns
 (SoW M1 condition 3: two hardware planes visible at once, z-order, alpha).
 Python 3, standard library only. Pillow is used to decode if installed (any
-format); without it only 8-bit PNG and binary PPM (P6) load, and anything else
-stops with an error telling you to install Pillow or convert to PNG. No network.
+format); without it 8-bit PNG, binary PPM (P6) and baseline JPEG (through
+`jpeg_decode.py` in this directory) load, and anything else stops with an error
+telling you to install Pillow or convert to PNG. No network.
 
 ```
 python3 scripts/camera-check.py PICTURE EXPECT.json [--compare PICTURE2] [--rotation N] [--json]
@@ -72,8 +73,9 @@ An unknown `-option` is an input error.
 ## Input image
 
 Any picture of the screen: a camera photo of a panel, or a KVM frame. With
-Pillow installed any format loads; without it only 8-bit PNG and binary PPM
-(P6). The image is converted to 8-bit RGB. The script does not record the
+Pillow installed any format loads; without it 8-bit PNG, binary PPM (P6) and
+baseline JPEG (`jpeg_decode.py`; progressive, arithmetic, CMYK and 12-bit JPEG
+are refused with exit 2 and a message naming the type). The image is converted to 8-bit RGB. The script does not record the
 picture's size or colour range.
 
 ## EXPECT JSON
@@ -274,8 +276,8 @@ is scaled to the KVM's capture size and may carry compression artifacts.
 
 **Passing a frame.** Save the frame as a file and pass it like a camera picture:
 `python3 scripts/camera-check.py frame.png expect.json --panel full --rotation 0`.
-PNG and PPM load without Pillow. A JPEG frame (the usual KVM stream format)
-needs Pillow, or convert it to PNG first. If the KVM serves only a stream, save
+PNG, PPM and baseline JPEG load without Pillow (Pillow is used first when
+installed). A progressive JPEG needs Pillow, or convert it to PNG first. If the KVM serves only a stream, save
 one frame per phase; the file names go into the report with the verdict. Take
 the frame while the harness holds the pattern, and note the host UTC time.
 
