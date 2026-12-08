@@ -1818,6 +1818,7 @@ mod tests {
             producers,
             loss: Loss::default(),
             provoke: crate::provoke::Provoke::default(),
+            pre_revoke_ms: 0,
         }
     }
 
