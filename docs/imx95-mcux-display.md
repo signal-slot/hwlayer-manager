@@ -179,7 +179,7 @@ run or built). Line numbers refer to the raw file at the pin. The earlier
 | `DPU_DI_LVDS 0`, `DPU_DI_MIPI 1`, panel ids, default `DPU_EXAMPLE_DI`/`DEMO_PANEL`; display index 1 for LVDS else 0; `APP_DPU_BLIT` `0x4B430000`, `APP_DPU_DC` `0x4B780000` (index 0) / `0x4B7A0000` (index 1), `APP_DPU` = `DISPLAY_SEERIS_BASE` (lines 45-53) | `B/display_support.h` | 12-17, 21, 25; 37-42; 47-53 | read from source |
 | Stream interrupt macros (ExtDst0/1/4/5, Display0/1, Store9 shadow load and frame complete) | `B/display_support.h` | 161-192 | read from source |
 | `DPU_Init` decl 838; `DPU_EnableInterrupts` 880; `DPU_TriggerPipelineShadowLoad` 952; `DPU_GetInterruptsPendingFlags` 1415; `DPU_ClearInterruptsPendingFlags` 1435; `DPU_InitDisplayTiming` 1464; `DPU_TriggerDisplayShadowLoad` 1527 | `CORE/drivers/dpu_1/fsl_dpu.h` | as listed | read from source |
-| Interrupt enums: Store9 frame complete 326, ExtDst0 shadow load 328, DomainBlend0 shadow load/frame complete 340-341, DiSengcfg shadow load0 `kDPU_Group0DiSengcfgShadowLoad0Interrupt` 413 (bit 18 of group 0), FrameGen0 `kDPU_Group0FrameGen0Int0Interrupt`..`Int3` 416-419 (bits 21-24 of group 0), PrimSyncOn `kDPU_Group1FrameGen0PrimSyncOnInterrupt` 453 (bit 26 of group 1); these are the non-MDR7 `#else` branch (`#if MDR7` at 342, `#else` at 411), which applies to the i.MX95 M7. The MDR7 branch has the same names at 343 (bit 17), 346-349 (bits 20-23) and 383 (bit 25), not used here. Store9 frame complete, ExtDst0 shadow load and DomainBlend0 lines are in the common part before 342 (re-read 2026-11-30, CORE pin `19b4cd9c`) | `CORE/drivers/dpu_1/fsl_dpu.h` | as listed | read from source |
+| Interrupt enums: Store9 frame complete 326, ExtDst0 shadow load 328, DomainBlend0 shadow load/frame complete 340-341, DiSengcfg shadow load0 `kDPU_Group0DiSengcfgShadowLoad0Interrupt` 413 (bit 18 of group 0), FrameGen0 `kDPU_Group0FrameGen0Int0Interrupt`..`Int3` 416-419 (bits 21-24 of group 0), PrimSyncOn `kDPU_Group1FrameGen0PrimSyncOnInterrupt` 453 (bit 26 of group 1); these are the non-MDR7 `#else` branch (`#if MDR7` at 342, `#else` at 411), which applies to the i.MX95 M7. The MDR7 branch has the same names at 343 (bit 17), 346-349 (bits 20-23) and 383 (bit 25), not used here. Store9 frame complete, ExtDst0 shadow load and DomainBlend0 lines are in the common part before 342 (re-read 2026-11-30, CORE pin `19b4cd9c4151edd6165306c82e750b06a9a4c54b`; the `hal_nxp` `dpu_1` copy has an identical `fsl_dpu.h`, *read from source* 2026-12-08, see [imx95-dpu-signature.md](imx95-dpu-signature.md)) | `CORE/drivers/dpu_1/fsl_dpu.h` | as listed | read from source |
 | `DPU_Init` definition | `CORE/drivers/dpu_1/fsl_dpu.c` (4918 lines) | 1074 | read from source (only definition lines grepped; body not read) |
 | No `DPU_IRQHandler` definition in `fsl_dpu.c`; it is the example's own function (`dpu_fetch_decode.c:641`) | `CORE/drivers/dpu_1/fsl_dpu.c` | none found | read from source (absence) |
 | Verdin `prj.conf` driver list (`dpu_1` line 16, `ldb_1` 10, `mipi_dsi_imx` 4) | `B/driver_examples/dpu/prj.conf` | 1-17 | read from source |
@@ -241,7 +241,12 @@ built or run, no board was accessed, no MCUX code was copied here.
 2. **`dpu_1` build variant.** The unit list is the union of the MDR7 and
    non-MDR7 tables; the earlier "cross-checked against the verbatim enum"
    hid that. The MIMX9596 selection (non-MDR7/MDR5) is the sibling doc's
-   reading of `hal_nxp`, not established at the MCUX pin.
+   reading of `hal_nxp`; the `hal_nxp` and CORE `19b4cd9c4151edd6165306c82e750b06a9a4c54b`
+   `dpu_1/fsl_dpu.h` and `fsl_dpu.c` are identical as whole files (comparison in
+   [imx95-dpu-signature.md](imx95-dpu-signature.md), *read from source*,
+   2026-12-08, `hal_nxp` `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`), so the
+   `dpu_1` reading carries over to the MCUX pin. The device-header selection
+   still rests on the DEV pin.
 3. **IRQSTEER channel labels.** "CHN_MASK[13] display 0, [9] display 1" was
    not supported: both writes are index-conditional. Withdrawn.
 4. **Interrupt names per display index** are now listed (index 0 versus the
