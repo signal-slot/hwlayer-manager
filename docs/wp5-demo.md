@@ -107,7 +107,7 @@ ssh "$IMX95_SSH" 'chmod +x /tmp/drm-lease-manager /tmp/dlm-client-test; file /tm
 
 The daemon's `--help` prints `-c, --config` and lists `-u` without an argument; the parser does otherwise (`docs/dlm-aarch64.md`, "Option parsing", read from source). Follow the command line in section 5, not the help text.
 
-Before the run, record the state to restore: `scripts/imx95-session.sh display-owner status` (Weston unit and whether it is active). Expect `weston.service`, `weston.socket` and `wayland-app-launch.service` active on the Reference Multimedia Image (observed 2026-11-27).
+Before the run, record the state to restore: `scripts/imx95-session.sh display-owner status` (Weston unit and whether it is active). Expect `weston.service`, `weston.socket` and `wayland-app-launch.service` active on the Reference Multimedia Image (observed 2026-11-27). Also run `systemctl is-active weston.service weston.socket wayland-app-launch.service` over ssh and write the three answers down: section 6 restores exactly the units that were `active` here. `display-owner start` does not start `wayland-app-launch.service` (the 2026-12-03 walk-through had to start it by hand, section 9).
 
 ## 5. Run: the lease route
 
@@ -156,7 +156,11 @@ ssh "$IMX95_SSH" 'rm -rf /tmp/lease-dlm /tmp/dlm.toml /tmp/dlm-daemon.log /tmp/d
 $S display-owner start                 # starts Weston only if it was active; waits for "active"
 $S cleanup                             # removes /tmp/probe, /tmp/drm-harness and the session records
 ssh "$IMX95_SSH" 'systemctl is-active weston.service weston.socket wayland-app-launch.service; ls -la /tmp'
+# if wayland-app-launch.service was active before the run and is not now, start it and check it again:
+ssh "$IMX95_SSH" 'systemctl start wayland-app-launch.service; systemctl is-active wayland-app-launch.service'
 ```
+
+Do this check last, and repeat it if other work may touch the board: on 2026-12-03 the unit was inactive after a walk-through and again later, after other work had restarted Weston without it (section 9). Leave a unit inactive only if it was inactive in the record taken before the run.
 
 The daemon must be gone **before** `display-owner start`: while it runs it holds DRM master, and Weston's start fails (`Job for weston.service failed because the control process exited with error code`, observed 2026-11-28 with the old `pkill` line). If that happened, stop the daemon, then `systemctl reset-failed weston.service` and run `display-owner start` again.
 
