@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Check the i.MX8M Plus Armadillo-X2 result docs for dates, A1-A6 rows,
 # milestone claims, leftover "Not started" and board addresses.
 # Usage: check-imx8mp-x2-docs.sh [--after-profile] [FILE...]
@@ -7,6 +7,9 @@
 # "skip <file>: not written yet" and is not a failure. A missing file given on
 # the command line is an error (exit 2). Findings print as "file:line: reason"
 # and exit 1; otherwise "ok" and exit 0.
+# The script uses arrays and process substitution; under sh (dash) run it
+# again under bash so both give the same status and output.
+[ -z "${BASH_VERSION:-}" ] && exec bash "$0" "$@"
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
