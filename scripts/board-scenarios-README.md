@@ -99,6 +99,14 @@ before the switch, so a picture taken 20 s in shows the second mode only if
 twice, before the loss and after the recovery. The header of the script lists
 every phase by row.
 
+A4 also has `before-revoke`, called when the harness prints its
+`before_revoke` record: both planes are on screen then, and the revoke
+follows at once, so the hook should take its picture without a delay (a
+20 s delay lands after the revoke). A4's `hold-start` now comes with the
+harness's `hold` record, after the revoke, so it shows the screen the revoke
+left; `before-revoke` always comes first. A picture 20 s into a pre-revoke
+hold would need a harness hold before the revoke, which does not exist.
+
 ## Where it writes
 
 Only below `--out` (default `/tmp/board-scenarios`, on the board when run

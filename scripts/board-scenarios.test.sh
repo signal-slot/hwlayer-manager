@@ -72,7 +72,7 @@ linger() {
 	[ -n "$MOCK_LINGER" ] || return 0
 	if [ -z "$MOCK_ORDER" ]; then sleep "$MOCK_LINGER"; return 0; fi
 	i=0
-	while ! grep -q '^hook ' "$MOCK_ORDER" 2>/dev/null && [ "$i" -lt $((MOCK_LINGER * 10)) ]; do
+	while ! grep -q '^hook .* hold-start' "$MOCK_ORDER" 2>/dev/null && [ "$i" -lt $((MOCK_LINGER * 10)) ]; do
 		sleep 0.1; i=$((i + 1))
 	done
 	echo harness-done >> "$MOCK_ORDER"
@@ -126,7 +126,6 @@ rotate)
 revoke)
 	mode=${MOCK_REV:-ok}
 	echo "step label=revoke frames_before=60 buffers_per_plane=3"
-	linger
 	echo "progress frame=60 presented=60 dropped=0 releases=118 violations=0"
 	echo "before_revoke frames=60 releases=118 on_screen=3,6"
 	[ "$mode" = commitafter ] && echo "commit step=revoke submission=61 validate_us=1 commit_us=1 latency_us=1"
@@ -136,6 +135,8 @@ revoke)
 	echo "lease_revoked lessee=1"
 	echo "revoke_result first_attempt=$fa first_attempt_us=90 second_attempt=Err(Plan(UnknownOutput)) device_lost_events=$lost released=3,6 still_busy=$busy outputs_after=0 planes_after=0 events=DeviceLost"
 	[ "$mode" = exit1 ] && { verdict revoke FAIL "x"; exit 1; }
+	echo "hold step=revoke seconds=1"
+	linger
 	verdict revoke PASS "60 frames, then revoked"
 	;;
 modeset)
@@ -511,7 +512,8 @@ A3 post-stop-end KILL
 A3 restart-start KILL
 A3 restart-end KILL" ] && ok || { bad "A3 hook calls"; cat "$T/hook3.log" >&2; }
 hookrun A4 lease-loss
-[ "$(cat "$T/hook3.log")" = "A4 hold-start -
+[ "$(cat "$T/hook3.log")" = "A4 before-revoke -
+A4 hold-start -
 A4 hold-end -" ] && ok || { bad "A4 hook calls"; cat "$T/hook3.log" >&2; }
 hookrun A5 modeset
 [ "$(cat "$T/hook3.log")" = "A5 hold-start -
@@ -525,9 +527,20 @@ for r in "A2 steady-state" "A4 lease-loss"; do
 	rm -f "$T/order.log"
 	E="MOCK_LINGER=${SW:-30} MOCK_ORDER=$T/order.log"
 	t "hook order $1" "$1" "SCENARIO $2 PASS" 0 --hook "$T/hookord"
-	[ "$(sed -n 1p "$T/order.log")" = "hook $1 hold-start" ] && [ "$(sed -n 2p "$T/order.log")" = "harness-done" ] \
+	grep -v 'before-revoke' "$T/order.log" > "$T/order2.log"
+	[ "$(sed -n 1p "$T/order2.log")" = "hook $1 hold-start" ] && [ "$(sed -n 2p "$T/order2.log")" = "harness-done" ] \
 		&& ok || { bad "$1 hold-start hook fired after the harness ended"; cat "$T/order.log" >&2; }
 done
+# A4: the before-revoke hook fires before hold-start, and only on A4.
+rm -f "$T/order.log"
+E="MOCK_LINGER=${SW:-30} MOCK_ORDER=$T/order.log"
+t "A4 before-revoke order" A4 "SCENARIO lease-loss PASS" 0 --hook "$T/hookord"
+[ "$(sed -n 1p "$T/order.log")" = "hook A4 before-revoke" ] && [ "$(sed -n 2p "$T/order.log")" = "hook A4 hold-start" ] \
+	&& ok || { bad "A4 before-revoke not first"; cat "$T/order.log" >&2; }
+rm -f "$T/order.log"
+E="MOCK_LINGER=${SW:-30} MOCK_ORDER=$T/order.log"
+t "A2 has no before-revoke" A2 "SCENARIO steady-state PASS" 0 --hook "$T/hookord"
+grep -q before-revoke "$T/order.log" && bad "A2 got before-revoke" || ok
 # --modeset-compare: only row A5's hook calls get PICTURE_MODESET_COMPARE.
 printf '#!/bin/sh\necho "$1 $2 [${PICTURE_MODESET_COMPARE:-}]" >> "%s/mc.log"\n' "$T" > "$T/hookmc"
 chmod +x "$T/hookmc"
