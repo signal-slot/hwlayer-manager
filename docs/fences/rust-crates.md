@@ -164,7 +164,7 @@ The kernel writes an `s32` fd at the user address given as the property value.
 | `SYNC_IOC_MERGE` | none | no (needs `unsafe`) |
 | `SYNC_IOC_FILE_INFO` | none | no (needs `unsafe`) |
 | Request `OUT_FENCE_PTR` | `add_raw_property` with a `u64` | request: yes; reading the result soundly: no (inferred) |
-| `OUT_FENCE_PTR` fd to `OwnedFd` | none | no (`from_raw_fd` is `unsafe`) |
+| `OUT_FENCE_PTR` fd to `OwnedFd` | none in the locked crates | yes, through `composition_fd::OutFenceSlot` (the `unsafe` lives in that crate; host) |
 | `IN_FENCE_FD` value | `add_property` / `add_raw_property`, `AsRawFd` | yes |
 | Export a syncobj as a sync_file `OwnedFd` | `Device::syncobj_to_fd` | yes (producer side only) |
 

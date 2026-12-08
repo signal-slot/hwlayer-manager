@@ -81,12 +81,13 @@ From `crates/composition-drm/src/fence.rs` at this commit:
 | Value type | `uint64_t` | `u64` | same |
 | `-1` | not used | not used | same |
 | Order | fence property added before the planes, after the mode | fence properties are added to an already built request; no ordering rule | no ordering requirement is visible in modetest either, since it sets one property per object once |
-| Returned fd | polled with `POLLIN`, not closed in the lines read | none returned | if we later request an out-fence, polling for `POLLIN` is the pattern modetest shows; closing it is on us |
+| Returned fd | polled with `POLLIN`, not closed in the lines read | none returned | the backend now requests an out-fence on every real commit where the CRTC lists `OUT_FENCE_PTR`, and `composition_fd::OutFenceSlot` owns the descriptor (host); polling for `POLLIN` is the pattern modetest shows |
 
 The modetest pointer-to-member is a plain C `int32_t` the kernel writes
 during the ioctl. That pattern needs no ownership, which is exactly where
 the Rust side differs (section 3): getting an `OwnedFd` from the number is
-the `unsafe` step.
+an `unsafe` step, held in `composition_fd::OutFenceSlot` outside
+composition-drm (host).
 
 ## 5. Not claimed
 

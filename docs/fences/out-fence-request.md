@@ -40,8 +40,11 @@ an `s32`, after every successful commit or check that carried the request. The
 backend's own acquire-fence code (`fence.rs`) never needs this: it passes
 descriptors it owns.
 
-**Read from source** (`fence.rs:68-90`): the backend finds the property but
-never requests it, because turning the number into an `OwnedFd` needs
+**Read from source** (`fence.rs:68-90`, when this note was written; superseded:
+the backend now requests it on every real commit where the CRTC lists the
+property, never on `TEST_ONLY`, and `composition_fd::OutFenceSlot` is the safe
+owner; `require_out_fence` only makes a missing property a refusal; host): the
+backend found the property but did not request it, because turning the number into an `OwnedFd` needs
 `OwnedFd::from_raw_fd`, which is `unsafe`, and `composition-drm` is
 `#![forbid(unsafe_code)]` (`crates/composition-drm/src/lib.rs:27`).
 **Read from source** (`CONTRIBUTING.md:72-76`): only `composition-ffi` may use
