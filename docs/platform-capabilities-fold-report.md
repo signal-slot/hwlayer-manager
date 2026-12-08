@@ -54,7 +54,7 @@ Output of `git log c28df58..HEAD -- docs/open-issues.md docs/sow-traceability.md
 **Cannot tell from git.** Facts git does give:
 
 - `7a876efb` ("docs: RK3588 section completed, rechecks folded, docs/observed deleted, references repointed") was authored 2026-12-04 15:55 UTC. The commit message names no plan, and the repository holds no plan number.
-- It is an ancestor of `main` at `8e25a1de` and of every saved branch created after it. It was authored 2026-12-04 15:55 UTC and merged the same day, during plan #387's lifetime (plan #387's items began 2026-11-29: the folds `8f5347bf` and `c6bcdaef` are dated 2026-11-30, the caps-fix and caps-tag-fixes commits in (C) and the draft deletion `4ff4e698` 2026-12-03). Its scope matches no plan #387 item.
+- It is an ancestor of `main` at `8e25a1de`. It was authored 2026-12-04 15:55 UTC, during plan #387's lifetime (from the item list, not git: plan #387's items began 2026-11-29; the earliest fold commits `8f5347bf` and `c6bcdaef` are dated 2026-11-30, the caps-fix and caps-tag-fixes commits in (C) and the draft deletion `4ff4e698` 2026-12-03). Its scope matches no plan #387 item (from the plan's item list, not git).
 - Its changes to the two files are link repointing: `docs/observed/...` references become `docs/platform-capabilities.md` references. In `docs/open-issues.md` the word diff touches WP5-07, X-04, X-07, X-08, X-09, M3-01, M3-02 and M3-04; in `docs/sow-traceability.md` it touches the "Other SoCs" line, the AM62P observation paragraph, the WP0 Platform capability matrix and WP0 Test scenarios rows, the WP4 rows, M3-e and §5.3. It also deleted `docs/observed/`; `833d86d1` (2026-12-08) later restored the X2 2026-11-30 dumps it removed.
 - From the plan's item list, not from git: the nearest plan items in time are farm-ids-fix (a script fix, started 2026-12-04 01:26) and recheck-fix (2026-12-07). `7a876efb` deleted `docs/observed/` records that this plan re-checks rows against, and later plan items (ghost-fix, ghost-fix-a, and `833d86d1`) repaired the citations it broke. So it is probably not plan #387's commit, but git cannot prove that either way.
 
@@ -98,6 +98,6 @@ Grouped by subject; git does not name the plan, so the grouping is by subject an
 | `25e5b58c` | 2026-12-08 | docs: platform-capabilities: fix the rows the c6 re-check flagged |
 | `b4904206` | 2026-12-08 | docs: platform-capabilities: fixes from the final c6 row check |
 
-The draft files were removed by `4ff4e698` (2026-12-03, "docs: delete the folded RK/HVS and AM62P staging drafts").
+`docs/rk-hvs-caps-fold-draft.md` was removed by `4ff4e698` (2026-12-03, "docs: delete the folded RK/HVS and AM62P staging drafts"); `docs/am62p-platform-capabilities-draft.md` was removed by `c6bcdaef` (2026-11-30).
 
-None of the commits in this table touches `docs/open-issues.md` or `docs/sow-traceability.md` (`git show --stat` lists only `docs/platform-capabilities.md` for each). The 2026-12-03 rows are the caps-fix and caps-tag-fixes items.
+None of the commits above touches `docs/open-issues.md` or `docs/sow-traceability.md`. The 2026-12-03 rows are the caps-fix and caps-tag-fixes items (from the plan's item list, not git).
