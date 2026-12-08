@@ -297,6 +297,37 @@ in the table are the page's own.
   seatd for Weston, and a session must not stop other processes
   (observed 2026-11-30).
 
+### Proposed X-04 row text
+
+These are proposals to apply by hand: this plan deliberately does not edit
+`docs/open-issues.md` or `docs/sow-traceability.md`, because many open plans
+edit them. Every figure and date below is copied from the Board figures table
+above.
+
+Current X-04 row of `docs/open-issues.md`:
+
+```text
+| X-04 | Performance metrics are host-only: plane assignment time is measured by `plan_time` on a development host. Time from ready buffer to latch, end-to-end latency, dropped/late frames, CPU, memory, bandwidth and power are not measured anywhere in the committed docs; M1 produces the first board figures. The first board-side figures for BCM2712 ([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5), [runs](observed/bcm2712-metrics-2026-11-29.md)) and BCM2711 CM4 ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal), [runs](observed/bcm2711-cm4-metrics-2026-11-28.md)) are outside M1-M3; the rest of X-04 is unchanged (i.MX95 M1 figures, M2 comparison, AM62P M3 regression) | `docs/host-metrics.md` ("Nothing here is a hardware result"); SoW §10 | Board measurements in `docs/m1-imx95-report.md`; bandwidth and power only if an instrument exists (record "not available" otherwise) |
+```
+
+Proposed replacement:
+
+```text
+| X-04 | Performance metrics: plane assignment time is measured by `plan_time` on a development host (`docs/host-metrics.md`, host only). First board-side figures were observed on idle non-NXP Linux boards with the fixed `m2scene` scene, `--profile generic`, median over three runs (observed 2026-11-29 for BCM2712, 2026-11-28 for BCM2711 CM4, 2026-11-29 for BCM2711 Pi 4): commit to latched 17.171 ms on BCM2712 (observed 2026-11-29), 13.511 ms on CM4 HDMI and 17.108 ms on CM4 DSI (observed 2026-11-28), 16.801 ms on Pi 4 (observed 2026-11-29); late frames 0, dropped 0 and timeouts 0 on the three boards run; CPU time 40, 270, 280 and 110 ms and RSS 8944, 736, 736 and 732 kB (observed on the same dates). The STM32MP257F-DK was not run (`m2scene` exit 2, not DRM master, observed 2026-11-30). Still not measured: end-to-end latency (ready buffer to light); bandwidth and power are not available (no instrument on the farm). These figures sit outside the milestones and say nothing about M1, M2 or M3; the i.MX95 M1 figures come later, then the M2 comparison and the AM62P M3 regression | `docs/host-metrics.md` ("Nothing here is a hardware result"); SoW §10; board figures: `docs/board-metrics.md#board-figures-non-milestone`, `docs/observed/bcm2712-metrics-2026-11-29.md`, `docs/observed/bcm2711-cm4-metrics-2026-11-28.md`, `docs/observed/bcm2711-rpi4-metrics-2026-11-29.md`, `docs/observed/stm32mp257-metrics-2026-11-30.md` (not run) | Board measurements in `docs/m1-imx95-report.md`; bandwidth and power only if an instrument exists (record "not available" otherwise) |
+```
+
+Current WP5 Benchmark evidence row of `docs/sow-traceability.md`:
+
+```text
+| WP5 | Benchmark evidence | `docs/host-metrics.md`, `crates/composition-fake/examples/plan_time.rs`, `plan_bench.rs` (host plane-assignment time, 2026-11-28); board figures of the Linux harness runs are in `docs/m1-imx95-report.md` (condition 7 fields, 2026-11-27); `docs/wp5-evidence-plan.md` (plan only); `docs/wp5-evidence.md` (checklist of what each milestone still needs); `scripts/trace-to-metrics.py` and `scripts/m2-compare-report.py` (METRIC lines and a comparison table from trace logs; host-tested, no board run recorded yet); no benchmark package from a clean checkout exists (`docs/open-issues.md` X-04, WP5-06) | host only (host metrics); observed 2026-11-27 (harness figures in the M1 report, not a benchmark package) |
+```
+
+Proposed replacement:
+
+```text
+| WP5 | Benchmark evidence | `docs/host-metrics.md`, `crates/composition-fake/examples/plan_time.rs`, `plan_bench.rs` (host plane-assignment time, 2026-11-28); board figures of the Linux harness runs are in `docs/m1-imx95-report.md` (condition 7 fields, 2026-11-27); `docs/wp5-evidence-plan.md` (plan only); `docs/wp5-evidence.md` (checklist of what each milestone still needs); `scripts/trace-to-metrics.py` and `scripts/m2-compare-report.py` (METRIC lines and a comparison table from trace logs; host-tested, no board run recorded yet); no benchmark package from a clean checkout exists (`docs/open-issues.md` X-04, WP5-06) Non-milestone board figures of `m2scene --profile generic` (commit to latched, late, dropped, timeouts, CPU, RSS; median of three runs) are in `docs/board-metrics.md#board-figures-non-milestone` with `docs/observed/bcm2712-metrics-2026-11-29.md` (observed 2026-11-29), `docs/observed/bcm2711-cm4-metrics-2026-11-28.md` (observed 2026-11-28), `docs/observed/bcm2711-rpi4-metrics-2026-11-29.md` (observed 2026-11-29) and `docs/observed/stm32mp257-metrics-2026-11-30.md` (not run, exit 2, not DRM master, observed 2026-11-30); end-to-end latency is not measured, bandwidth and power are not available; these say nothing about M1, M2 or M3, and the i.MX95 M1 figures come later | host only (host metrics); observed 2026-11-27 (harness figures in the M1 report, not a benchmark package); observed 2026-11-28 to 2026-11-30 (board figures, non-milestone) |
+```
+
 ## Not covered
 
 Latency to light, bandwidth, power, anything on the NXP boards, any Zephyr
