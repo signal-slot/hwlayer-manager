@@ -43,6 +43,12 @@ scenario-expect's default (1920x1080), which only moves the margins.
 - `hold-end`: if the job has not begun its capture, the hold was shorter than
   the delay: the job is cancelled (it can never fire later), `picture missed`
   is logged, exit 1. Otherwise it waits for the job and returns its status.
+- `before-revoke` (row A4): captures and judges at once, in the foreground: no
+  `PICTURE_DELAY`, no background job. The picture is taken before the hook
+  returns, so before `board-scenarios.sh` revokes. With `PICTURE_SHOTS` > 1 the
+  extra shots add to that time before the revoke. Exit status is the verdict
+  (1 on FAIL or capture failure). It does not touch the hold-start/hold-end
+  state, so the later A4 hold pictures work as before.
 - Phases in `PICTURE_ON_PHASES`: immediate picture, `ROW-PHASE-<n>.png`.
 - Any other phase: nothing.
 

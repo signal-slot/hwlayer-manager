@@ -139,6 +139,39 @@ PICTURE_MODESET_COMPARE=bogus PICTURE_DIR=$root/a5bad PICTURE_CAPTURE="sh $root/
 	sh "$hook" A5 hold-start 2>/dev/null; rc=$?
 [ "$rc" -eq 2 ] && ok "bad A5 compare value exit 2" || bad "bad A5 compare value exit $rc"
 
+# before-revoke: one picture at once, judged and logged, no waiting, and a
+# later hold-start/hold-end on the same row still works.
+cat > "$root/count2.sh" <<M
+#!/bin/sh
+echo x >> "$root/calls2"
+sh $root/capture.sh "\$1"
+M
+export PICTURE_DIR=$root/br PICTURE_CAPTURE="sh $root/count2.sh" PICTURE_DELAY=5 PICTURE_SHOTS=1
+t0=$(date +%s)
+sh "$hook" PASSROW before-revoke; rc=$?
+t1=$(date +%s)
+[ "$rc" -eq 0 ] && ok "before-revoke exit 0" || bad "before-revoke exit $rc"
+[ $((t1 - t0)) -lt 3 ] && ok "before-revoke does not wait" || bad "before-revoke waited"
+[ "$(wc -l < "$root/calls2")" -eq 1 ] && ok "before-revoke one capture" || bad "before-revoke captures"
+case $(last br) in
+"PASSROW before-revoke "[0-9]*Z" $root/br/PASSROW-before-revoke-1.png PASS") ok "before-revoke logged and judged" ;;
+*) bad "before-revoke line: $(last br)" ;;
+esac
+[ -s "$root/br/PASSROW-before-revoke-1.png" ] && ok "before-revoke picture kept" || bad "before-revoke no picture"
+sleep 1
+[ "$(wc -l < "$root/calls2")" -eq 1 ] && ok "before-revoke leaves no job" || bad "before-revoke job"
+PICTURE_DELAY=0.3 sh "$hook" PASSROW hold-start
+sleep 1
+sh "$hook" PASSROW hold-end; rc=$?
+[ "$rc" -eq 0 ] && ok "hold after before-revoke exit 0" || bad "hold after before-revoke exit $rc"
+[ "$(wc -l < "$root/br/pictures.log")" -eq 2 ] && [ "$(wc -l < "$root/calls2")" -eq 2 ] &&
+	grep -q '^PASSROW hold-start .* PASS$' "$root/br/pictures.log" &&
+	ok "later hold-start unaffected" || bad "hold after before-revoke log"
+PICTURE_DIR=$root/brf PICTURE_CAPTURE="sh $root/capture-fail.sh" sh "$hook" PASSROW before-revoke; rc=$?
+[ "$rc" -eq 1 ] && ok "before-revoke capture failure exit 1" || bad "before-revoke failure exit $rc"
+unset PICTURE_SHOTS
+export PICTURE_DELAY=0.3
+
 # Environment errors.
 PICTURE_CAPTURE= sh "$hook" A1 hold-start 2>/dev/null; rc=$?
 [ "$rc" -eq 2 ] && ok "missing capture exit 2" || bad "missing capture exit $rc"
