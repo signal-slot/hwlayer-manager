@@ -34,7 +34,9 @@ The Toradex SHA `8ad2b7ff` is the branch head on the resolution date
 [imx95-m7-memory-map.md](imx95-m7-memory-map.md) section "How K is tied to
 BSP 7.8.0", row 4, pins K and N). The Verdin/Mallow DT files and
 `drivers/remoteproc/imx_rproc.c` are identical at `64f85d65` and `8ad2b7ff`
-(**read from source**, `git diff` empty, 2026-11-28; same document, pin T), so
+(**read from source**, `git diff` empty, 2026-11-28; same document, pin T; the
+`64f85d65` commit is also the Toradex kernel pin of
+[imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) Section 0, same URL), so
 the statements below that rest on `8ad2b7ff` hold for the 7.8.0 tree for those
 files. That this tree is the running `6.6.157-7.8.0` kernel is **inferred**
 (version string plus release tag; same document).
@@ -129,12 +131,17 @@ Which core would take the DPU interrupts (an NVIC mapping for the
 
 Settled since this note was first written (2026-11-28): the
 `meta-toradex-nxp` recipe and SRCREV for BSP 7.8.0 (section 1 above).
-Still unread: a comparison of the Toradex `imx_rproc.c` (identical at
-`64f85d65` and `8ad2b7ff`, per [imx95-m7-memory-map.md](imx95-m7-memory-map.md)
-pin T) against NXP's 6.6.52 copy, so whether the board's driver starts the M7
-by SMC or SCMI LMM is **not established** from the Toradex source
-([imx95-m7-verdin-bsp.md](imx95-m7-verdin-bsp.md), the open-points list; the
-board shows no LMM or CPU SCMI driver, observed 2026-11-27, S2); the carrier dts of the "Verdin
+Settled since (2026-12-07): the Toradex `imx_rproc.c` at the 7.8.0 kernel
+commit `64f85d65c112c45ceb6c7e0566885afc62b1a551`
+(<https://git.toradex.com/linux-toradex.git>, branch `toradex_6.6-2.2.x-imx`;
+blob `b08b495b11413aa14723a5fcf250257bfac9851c`) was diffed against NXP
+`lf-6.6.52-2.2.2`; the i.MX95 M7 table and SMC start are identical (**read from
+source**, recorded in [imx95-m7-rpmsg-log.md](imx95-m7-rpmsg-log.md) Section 0,
+which pins the same commit; that commit is the running `6.6.157-7.8.0` kernel
+is still **inferred** from the version string). So the board's driver starts the
+M7 by SMC, not SCMI LMM, in the source read; the board shows no LMM or CPU SCMI
+driver (observed 2026-11-27, S2). Still unread: `remoteproc_core.c`, the
+defconfig and the SM side of that SMC; the carrier dts of the "Verdin
 Development Board" model; any Toradex-shipped SM config for the Verdin
 (`verdin-imx95`, [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)); imx-mkimage; the display overlay for
 the 10.1" LVDS panel (it is not in the files above).
