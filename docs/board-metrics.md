@@ -253,7 +253,7 @@ Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 | --- | --- | --- | --- | --- | --- |
 | Scene | default | default | default | default | not run (exit 2) |
 | Commit to latched, M-2a median | 17.171 (0.004) | 13.511 (0.012) | 17.108 (0.047) | 16.801 (0.174) | not measured |
-| Latched to released, X-1 | 16.668 (0.001), release `t` minus latched `t`, recomputed 2026-11-30 | -0.445 (0.001), tev-based | -0.655 (0.011), tev-based | 16.256 (0.039), tev-based | not measured |
+| Latched to released, X-1 | 16.668 (0.001), release `t` minus latched `t`, recomputed 2026-11-30 | 13.347 (0.001), release `t` minus latched `t`, observed 2026-11-28, recomputed 2026-12-08 | 16.747 (0.007), release `t` minus latched `t`, observed 2026-11-28, recomputed 2026-12-08 | 16.256 (0.039), tev-based, not comparable with the other boards, observed 2026-11-29 | not measured |
 | Late frames | 0 (0) | 0 (0) | 0 (0) | 0 (0) | not measured |
 | Dropped / timeouts | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | not measured: DRM master held by seatd (for Weston) |
 | CPU time, ms | 40 (10) | 270 (10) | 280 (50) | 110 (60) | not measured |
@@ -261,7 +261,7 @@ Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 | Bandwidth | not available | not available | not available | not available | not available |
 | Power | not available | not available | not available | not available | not available |
 
-Note on the Latched to released row: the Raspberry Pi 5 figure is the current one from `platform-capabilities.md` (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30): the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub`. The earlier 16.046 ms was a different, superseded definition. The other columns still carry the superseded flip-event (`tev`) definition and are not comparable with the Pi 5 cell until they are recomputed; this fix did not change them.
+Note on the Latched to released row: two definitions occur, and each cell says which it uses. The current definition is the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub` (see (b) above and `trace-format.md`). The Raspberry Pi 5 (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30) and the reTerminal HDMI and DSI cells (observed 2026-11-28, recomputed 2026-12-08, medians and ranges as `platform-capabilities.md` states them: 13.346 to 13.347 and 16.741 to 16.748 ms) use it. The earlier Pi 5 figure 16.046 ms and the earlier reTerminal figures -0.445 and -0.655 ms were different, superseded definitions. The Raspberry Pi 4 cell (16.256 ms, observed 2026-11-29) is still the older flip-event (`tev`) based figure: `platform-capabilities.md` gives no current-definition figure for it, so it is not comparable with the other boards and was not recomputed here. These figures say nothing about M1, M2 or M3.
 
 The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
 17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from
