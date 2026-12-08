@@ -5,7 +5,7 @@
 //! hardware claim is made (never counts toward M1, M2 or M3). The topology is
 //! the recorded one of `topology_rk3588.rs` / `rk3588_scenarios.rs` (eight
 //! planes, output 0 = `video_port0`, linear XR24, zpos 0..=7, no scaling,
-//! transform mask as recorded: none). It then passes through
+//! transform mask 0 as recorded; the profile replaces it). It then passes through
 //! `DriverProfile::Rk3588Vop2.apply`, and the tests present one layer that asks
 //! for each transform and assert what the engine does.
 //!
@@ -28,9 +28,10 @@
 //!   combination tested is `Rotate180`, which is reflect-x plus reflect-y;
 //!   rotate90 plus a reflect has no `Transform` value and is not expressible.
 //!
-//! A hypothetical mask (what a future recorded `rotation` bitmask might give)
-//! is set on the caps by hand, not by the profile, to show the engine follows
-//! the mask plane by plane. It is a model, not a measurement.
+//! A hypothetical mask (rotate 90/180/270 and both reflects) is set on three
+//! planes' caps by hand before the profile runs, to show the profile replaces
+//! whatever KMS reported with the class set, so no unmeasured bit survives
+//! (here the Esmart set on every plane). It is a model, not a measurement.
 
 #![forbid(unsafe_code)]
 
