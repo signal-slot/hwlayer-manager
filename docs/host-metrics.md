@@ -3,7 +3,9 @@
 SoW §10 asks for performance metrics, the first being **plane assignment
 time**. This file records what the portable core costs on a development
 host. Nothing here is a hardware result: no board, DRM device or display
-driver is involved.
+driver is involved. Evidence tags: the table below is [observed 2026-11-28]
+on a host (dated in "One run"); the "Reading the table" notes are [inferred]
+from that one run.
 
 ## What is measured
 
