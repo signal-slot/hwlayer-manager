@@ -35,7 +35,7 @@ Date of reading: 2026-11-29. **Nothing here is a board measurement and no board 
 | Item | Source says | Recorded / profile says | Match |
 | --- | --- | --- | --- |
 | Plane types | Layer 0 Primary, other layers Overlay, no Cursor | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc): 34 Primary (layer 0), 42 Overlay (layer 1), 49 Overlay (layer 2) | yes |
-| Cursor plane | none | the topology lists no cursor plane; `profile.rs` doc comment on `Stm32Ltdc` says "The board has no cursor plane (observed)" | yes |
+| Cursor plane | none | the topology lists no cursor plane; `profile.rs` doc comment on `Stm32Ltdc` says "The board has no cursor plane (observed)" (quoted from `profile.rs`; the topology of three planes 34, 42, 49 was observed 2026-11-27, see [`stm32mp257-profile-evidence.md`](stm32mp257-profile-evidence.md) row 1; that doc tags the no-cursor fact itself as inferred / read from source, row 6) | yes |
 | zpos | mutable 0 to `nb_layers - 1`, defaults 0, 1, 2 | 0..2 on all three, defaults 0, 1, 2 | yes |
 | Rotation | 90/270 on the primary only (needs `crtc_rotation`); overlays 0 and reflections | 34: rotate-0/90/180/270, reflect-x/y; 42 and 49: rotate-0, reflect-x/y | yes |
 | YUV 4:2:0 only on a layer with `index != 0` | layer 0 has no NV12 | 34 has packed YUV only; 42 has NV12/NV21/YU12/YV12; 49 has no YUV | yes (49 follows from a register bit the source does not state) |

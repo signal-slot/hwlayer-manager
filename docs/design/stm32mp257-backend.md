@@ -157,7 +157,7 @@ stayed 0; no DRM or LTDC messages in `dmesg` after boot.
 
 The swap was done by moving layers between planes, not by writing crossed
 zpos values (inferred from plan lines and `normalized-zpos`). A backend may
-rely on plane order following zpos defaults 0, 1, 2 (observed), but the
+rely on plane order following zpos defaults 0, 1, 2 (observed 2026-11-27; date from [`stm32mp257-profile-evidence.md`](../stm32mp257-profile-evidence.md) row 20, and the 2026-11-28 `STATE` lines in [`stm32mp257-ltdc-session-2026-11-28.md`](../stm32mp257-ltdc-session-2026-11-28.md) show zpos 0 and 1), but the
 property being writable was not exercised by a commit.
 
 Observed 2026-11-28 (second board run, rows A1-A6 of
