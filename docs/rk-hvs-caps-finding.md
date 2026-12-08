@@ -4,8 +4,9 @@ Written 2026-11-28 (host UTC) for the owner. Nothing here changes code, and
 no board was used. Every row is built from what the repository already
 records. Tags: **observed** (with the date of the recording),
 **read from source** (with the file and tree), **inferred**. Values that
-board sessions still in progress will measure are marked **not measured
-yet** and are not guessed.
+no board session has measured are marked **not measured** with the reason,
+and are not guessed. Refreshed 2026-12-08 (host UTC) from the merged
+session docs; no board was used for the refresh.
 
 ## 1. The caps as they stand
 
@@ -36,6 +37,8 @@ dropped AFBC pair shows up as a `FORMAT` refusal and a dropped plane as a
 | Rotation and reflection | Cluster (33, 45, 51): rotate-0/90/270, reflect-x, reflect-y accepted, rotate-180 refused; Esmart (57, 63, 69, 75): rotate-0 and reflect-y only; plane 39 skipped (no reachable active CRTC) | observed 2026-11-28 | [rk3588-vop2-session-rotation-2026-11-28.md](rk3588-vop2-session-rotation-2026-11-28.md) |
 | Pairs per Cluster plane | 126 = 14 formats x 9 AFBC modifiers, no linear pair | observed 2026-11-27 (raw blob); read from source (mainline 6.18, `rockchip_vop2_reg.c`) | [rk3588-vop2-formats-source.md](rk3588-vop2-formats-source.md) |
 | Pairs per Esmart plane | 21 (21 formats, linear only) | observed 2026-11-27 and 2026-11-28 | [rk3588-vop2-formats-source.md](rk3588-vop2-formats-source.md), [docs/platform-capabilities.md (RK3588 section)](platform-capabilities.md#rockchip-rk3588-vop2-nanopc-t6) |
+| Downscale (TEST_ONLY, 1920x1080 source, plane 33 Cluster and plane 57 Esmart) | accepted on both classes on h, v and both axes from 1/2 to 1/8; refused from 1/8.03 on (checked at 1/8.03 to 1/9, 1/10 and 1/12; not tried past 1/12) | observed 2026-12-07 13:52Z (host UTC) | [rk3588-vop2-session-downscale-2026-12-07.md](rk3588-vop2-session-downscale-2026-12-07.md) |
+| Replace before the flip event, overlay flip and latch (real commit, plane 57) | 60 commits gave 60 flip events, none missed; a second nonblocking commit before the event got `EBUSY` in about 20 us (3 of 3) | observed 2026-11-30 01:14Z and 01:15Z (host UTC) | [rk3588-vop2-session-commit-2026-11-30.md](rk3588-vop2-session-commit-2026-11-30.md) |
 | Vendor 6.1 variant | 4 video ports; 8 planes, or 12 with DT `support-multi-area` | read from source (`rockchip-linux/kernel` `develop-6.1` @ `77168c8d`) | [rk3588-backend-design.md §3](rk3588-backend-design.md) |
 
 Do the caps hide anything?
@@ -50,9 +53,14 @@ Do the caps hide anything?
   order (inferred). The recorded probe line starts with 14 pairs of the
   first AFBC modifier (observed 2026-11-28), so the survivors are probably
   three or fewer of the nine modifiers (inferred). Esmart (21) is intact.
-- Whether the hidden pairs are usable (the producer may only ever hand out
-  one or two modifiers): **not measured yet**, a question of the
-  `t6-topology-session` item (Q1).
+- Whether the kernel accepts the hidden pairs: the 108 listed AFBC pairs
+  that the tool could build all passed `TEST_ONLY` on a Cluster plane
+  (observed 2026-11-28, host UTC;
+  [rk3588-vop2-session-2026-11-28.md](rk3588-vop2-session-2026-11-28.md),
+  Q1), and the same kernel also accepted linear on a Cluster plane for ten
+  formats although none is listed. Whether a producer ever hands out one
+  of the 94 hidden pairs: **not measured**; it needs a real producer's
+  modifier list, which no session had.
 
 ### vc4 HVS5 (BCM2711, reTerminal CM4, 2026-11-28)
 
@@ -62,8 +70,8 @@ Do the caps hide anything?
 | CRTCs | 6: `txp` (writeback) plus 5 pixelvalves | observed 2026-11-28 | [docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) |
 | Planes per display CRTC | 18 = own primary + 16 shared overlays + own cursor; the 32 writeback overlays reach `txp` only | read from source (same file) | [bcm2712-dt-source.md](bcm2712-dt-source.md) |
 | Formats per plane | 35 formats, 5 modifiers in the blob; 34 of the formats are linear | observed 2026-11-27 (blob) | [vc4-hvs-format-source.md](vc4-hvs-format-source.md) |
-| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and all 16 overlays; downscale: 0.5 accepted (also 0.75, 0.9), nothing below 0.5 tried, so the smallest accepted downscale is not found | observed 2026-11-28 | [vc4-hvs-session-cm4-scale-2026-11-28.md](vc4-hvs-session-cm4-scale-2026-11-28.md) |
-| Pairs per plane (total) | not counted in the repository | **not measured yet** | |
+| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and all 16 overlays; downscale: 0.5 accepted (also 0.75, 0.9), nothing below 0.5 tried on 2026-11-28; the 2026-11-30 ladder on kernel 6.12 refused no downscale up to 1/128 on the primary and the 16 overlays (the 6.18 source refuses above 31.99998x, so that kernel would differ); the 1/32 bound is therefore not a measured refusal | observed 2026-11-28 and 2026-11-30 (host UTC); the 6.18 difference is read from source | [vc4-hvs-session-cm4-scale-2026-11-28.md](vc4-hvs-session-cm4-scale-2026-11-28.md), [vc4-hvs-session-cm4-downscale-2026-11-30.md](vc4-hvs-session-cm4-downscale-2026-11-30.md) |
+| Pairs per plane (total) | **not measured**: the blob (35 formats, 5 modifiers) was recorded but no session or doc counted its pairs; a count from the recorded blob would settle it | not measured | |
 | What the engine saw | 16 planes, 32 formats per plane | observed 2026-11-28 | [docs/platform-capabilities.md (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) |
 
 Do the caps hide anything?
@@ -85,10 +93,10 @@ Do the caps hide anything?
 | CRTCs | 4 (ids by index 0..3); only index 2 active | observed 2026-11-28 | [docs/platform-capabilities.md (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) |
 | Planes per display CRTC | 18 = own primary + 16 shared overlays + own cursor; on CRTC 94 (HDMI-A-1) 17 non-cursor candidates plus 1 cursor; the 32 CRTC-0 overlays cannot drive it, and the four cursor planes are one per CRTC | observed 2026-11-28 (split first read from source) | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md), [bcm2712-dt-source.md](bcm2712-dt-source.md) |
 | Simultaneous planes (TEST_ONLY, full-screen XR24 at 1:1) | 16 accepted, the 17th refused with ENOSPC | observed 2026-11-28 | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md) |
-| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and overlays; downscale: 0.5 accepted, nothing below 0.5 tried | observed 2026-11-28 | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md) |
+| Scale limits (TEST_ONLY) | upscale: no rejection up to a one-pixel source on primary and overlays; downscale: 0.5 accepted on 2026-11-28; the 2026-11-30 ladder refused no ratio on the primary or the 16 overlays, up to 1/1920 horizontal and 1/1080 vertical, but the kernel logs a `WARNING` per check from ratio 32 on, so acceptance past about 1/31 is not a usable range (the "not usable" reading is inferred) | observed 2026-11-28 and 2026-11-30 (host UTC) | [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md), [vc4-hvs-session-rpi5-downscale-2026-11-30.md](vc4-hvs-session-rpi5-downscale-2026-11-30.md) |
 | HDMI-A-1 listed modes | 20 listed modes tested, 20 accepted by TEST_ONLY modeset, highest accepted clock 148500 kHz; says nothing about modes the EDID does not list | observed 2026-11-28 | [vc4-hvs-session-rpi5-modes-2026-11-28.md](vc4-hvs-session-rpi5-modes-2026-11-28.md) |
 | Formats per plane | 45 formats, 5 modifiers; 44 formats linear (P030 has no linear pair) | observed 2026-11-27 (blob); read from source (45-entry table, 6.18 pin) | [vc4-hvs-format-source.md](vc4-hvs-format-source.md) |
-| Pairs per plane (total) | not counted in the repository | **not measured yet** | |
+| Pairs per plane (total) | 59 = 44 linear + 8 T-tiled + 2 + 3 + 2 on the other modifier codes, counted from the recorded blob | observed 2026-11-28 (blob), count in the kernel-compare doc | [vc4-rk-kernel-compare.md](vc4-rk-kernel-compare.md) (row R15), [vc4-hvs-session-rpi5-scale-2026-11-28.md](vc4-hvs-session-rpi5-scale-2026-11-28.md) |
 | What the engine saw | 16 of 56 planes (40 dropped), 32 of 45 linear formats (13 dropped) | observed 2026-11-28 | [hvs-backend-design.md §4](hvs-backend-design.md) |
 
 Do the caps hide anything? Yes on both: 40 planes and at least 13 formats
@@ -170,14 +178,18 @@ the producer's modifier list, which the repository does not have yet.
 
 - Which option to take, and what the memory budget on the Cortex-M and
   R5F targets allows: the owner's decision.
-- The facts that would settle the RK3588 side (are the hidden Cluster
-  pairs ever used) are **not measured yet**; they come from the board
-  sessions of the RK3588 plan items, and this brief must be re-read when
-  those land.
+- The one fact that would settle the RK3588 side is whether a real
+  producer ever hands out one of the hidden Cluster pairs. It is **not
+  measured**: no session had a producer's modifier list (see the Q1 bullet
+  of section 2). The kernel-side facts are in
+  [rk3588-vop2-session-summary-2026-12-08.md](rk3588-vop2-session-summary-2026-12-08.md).
+  The HVS counterpart is
+  [vc4-hvs-session-summary-2026-12-08.md](vc4-hvs-session-summary-2026-12-08.md).
 - The per-CRTC plane counts on BCM2712 are measured: 34 on CRTC index 0,
   18 on each of indices 1 to 3, one cursor per CRTC (observed 2026-11-27
   and 2026-11-28; [session](vc4-hvs-session-rpi5-scale-2026-11-28.md),
-  pinned by `crates/composition-drm/tests/plane_types_bcm2712.rs`). What
-  stays open there is the number of format/modifier pairs per plane (not
-  counted in the repository) and any session B result not merged yet.
+  pinned by `crates/composition-drm/tests/plane_types_bcm2712.rs`). The
+  pair count there is 59 (row above). What stays open on the HVS side is
+  the BCM2711 pair count (not counted) and which modifier pairs a producer
+  uses (not measured, no producer list).
 - `MAX_PLANES` and `MAX_FORMATS` stay as they are.
