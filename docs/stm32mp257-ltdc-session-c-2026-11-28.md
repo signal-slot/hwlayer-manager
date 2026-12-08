@@ -6,6 +6,13 @@ answered their questions from logs and the debugfs CRC only. This session has
 **no pictures**. The KVM capture still fails, so the session stops before any
 run.
 
+## Status note, 2026-12-08
+
+As of the KVM rehearsal of 2026-12-08 08:43 UTC (verdict **capture fails**,
+see [observed/stm32mp257-kvm.md](observed/stm32mp257-kvm.md)), the Q1, Q6,
+NV12 (plane 42) and plane-34 scaling tables below stay **not run, no
+picture**. Nothing in them has changed.
+
 ## Tags, clock and conditions
 
 - Tags: `observed 2026-11-28` means read in this session. `inferred` means
