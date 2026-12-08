@@ -27,6 +27,8 @@ The workflow is checked with actionlint v1.7.12 (release tarball sha256 `8aca8db
 
 The job counts as a check only after a green run on a real pull request. A local rehearsal of the same path is not that.
 
+Evidence of the local rehearsal (CI path, wrapper test, actionlint; QEMU only, a virtual device, never a hardware result): [`docs/observed/vkms-ci-evidence-2026-12-08.md`](observed/vkms-ci-evidence-2026-12-08.md).
+
 ## X-01 status
 
 Row X-01 of `docs/open-issues.md` still says that a vkms job stays open. The text below replaces it. It is applied to `docs/open-issues.md` by whoever owns that file; this page does not edit it.
