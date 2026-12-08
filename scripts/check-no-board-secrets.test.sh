@@ -517,4 +517,38 @@ for ab in 7 40; do
     fi
 done
 
+# commit-message allowlist (MSG_ALLOW): a copy of the script with a throwaway
+# repo's commit shas swapped in for the real entry. The placeholder text is
+# built at runtime.
+ph="file:line""@tag"
+al=$root/al
+rm -rf "$al"; mkdir -p "$al"
+(
+    cd "$al" && git init -q -b main . &&
+        git config user.email t@example.invalid && git config user.name t &&
+        echo base >README && git add README && git commit -q -m base &&
+        git checkout -q -b topic &&
+        git commit -q --allow-empty -m "cite $ph one" &&
+        git commit -q --allow-empty -m "cite $ph two"
+)
+sha1=$(git -C "$al" rev-parse HEAD~1)
+sha2=$(git -C "$al" rev-parse HEAD)
+real=5bfd5047017574bbf5ba0710a84819cff92b2e25
+# Nothing allowlisted: both placeholder messages are flagged.
+(cd "$al" && sh "$script" main >"$root/out" 2>&1)
+if [ $? -eq 1 ] && [ "$(grep -c 'user@host: commit:' "$root/out")" -eq 2 ]; then echo "ok   msg-allow-none-flagged"; else echo "FAIL msg-allow-none-flagged"; cat "$root/out"; fail=1; fi
+# Allowlisted commit skipped; the other commit with the same text still fails.
+sed "s/^$real\$/$sha1/" "$script" >"$root/s.sh"
+(cd "$al" && sh "$root/s.sh" main >"$root/out" 2>&1)
+if [ $? -eq 1 ] && [ "$(grep -c 'user@host: commit:' "$root/out")" -eq 1 ] &&
+    grep -q "commit:$(printf %s "$sha2" | cut -c1-12)" "$root/out"; then
+    echo "ok   msg-allow-skips-listed-only"
+else echo "FAIL msg-allow-skips-listed-only"; cat "$root/out"; fail=1; fi
+# Allowlisting both passes; a file content hit still fails.
+sed "s/^$real\$/$sha1\n$sha2/" "$script" >"$root/s.sh"
+(cd "$al" && sh "$root/s.sh" main >"$root/out" 2>&1)
+if [ $? -eq 0 ]; then echo "ok   msg-allow-both-clean"; else echo "FAIL msg-allow-both-clean"; cat "$root/out"; fail=1; fi
+(cd "$al" && echo "board at $ip" >g.txt && git add g.txt && git commit -q -m "add g" && sh "$root/s.sh" main >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q "^ipv4: g.txt:1:" "$root/out"; then echo "ok   msg-allow-file-hit-still-fails"; else echo "FAIL msg-allow-file-hit-still-fails"; cat "$root/out"; fail=1; fi
+
 exit $fail
