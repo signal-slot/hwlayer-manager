@@ -1,0 +1,67 @@
+# date: 2026-11-30
+# Read over ssh before the runs. The board clock said 2026-11-29T11:26Z; the
+# build host's UTC clock said 2026-11-29T21:53Z (2026-11-30 local), so the
+# board is about 10.5 h behind. Addresses, host names and serials removed.
+
+$ uname -r
+6.6.129
+$ ls /dev/dri
+by-path
+card0
+$ basename $(readlink /sys/class/drm/card0/device/driver)
+stm32-display
+$ cat /sys/class/drm/card0-HDMI-A-1/{status,enabled,dpms}; head -1 .../modes
+connected
+enabled
+On
+1920x1080
+$ grep -E '^crtc\[|mode:' /sys/kernel/debug/dri/0/state
+crtc[41]: crtc-0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+$ ps -eo pid,args | grep -E 'seatd|weston|demo|launcher'
+  61985 /usr/bin/seatd -u weston -g video
+  62030 /bin/systemctl --wait --user start weston.service
+  62035 /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+  62039 /bin/sh /usr/local/weston-start-at-startup/start_up_demo_launcher.sh
+  62042 /usr/libexec/weston-keyboard
+  62043 /usr/libexec/weston-desktop-shell
+  62052 /bin/sh /usr/local/demo/launch-demo-gtk.sh
+  62062 /usr/bin/python3 /usr/local/demo/demo_launcher.py
+$ cat /sys/kernel/debug/dri/0/clients
+             command  tgid dev master a   uid      magic
+               seatd 61985   0   y    y     0          0
+$ command -v getconf
+(none)
+$ uptime
+ 11:26:23 up 1 day, 14:43,  2 users,  load average: 0.00, 0.05, 0.05
+
+# Copied to /tmp: m2scene and scripts/proc-sample.sh. Nothing installed.
+# Run, from /tmp on the board, for n = 1 2 3:
+#   { echo "# date: 2026-11-30"
+#     /tmp/m2scene --device /dev/dri/card0 --profile generic --frames 300 > /tmp/m2-$n.out 2>&1 &
+#     p=$!
+#     sh /tmp/proc-sample.sh -p $p -i 0.5 -l m2scene-run$n > /tmp/cpu-$n.txt 2>&1
+#     echo "# proc-sample exit: $?" >> /tmp/cpu-$n.txt
+#     wait $p; e=$?; cat /tmp/m2-$n.out; echo "# exit: $e"; } > /tmp/run-$n.log
+# The second "# date:" line and the RUN line's date= and time= come from
+# m2scene and the board clock (2026-11-29).
+
+# After the runs:
+$ rm -f /tmp/m2scene /tmp/proc-sample.sh /tmp/run-[123].log /tmp/cpu-[123].txt /tmp/m2-[123].out
+$ systemctl is-active weston-graphical-session seatd-weston
+active
+active
+$ ps -eo pid,args | grep -E 'weston|seatd'
+  61985 /usr/bin/seatd -u weston -g video
+  62035 /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+  62042 /usr/libexec/weston-keyboard
+  62043 /usr/libexec/weston-desktop-shell
+$ cat /sys/kernel/debug/dri/0/clients
+             command  tgid dev master a   uid      magic
+               seatd 61985   0   y    y     0          0
+$ cat /sys/class/drm/card0-HDMI-A-1/enabled /sys/class/drm/card0-HDMI-A-1/dpms
+enabled
+On
