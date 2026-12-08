@@ -8,7 +8,7 @@ These runs are portability evidence on Linux DRM boards. **They never count towa
 
 Tags: **observed** (a board run, dated as in 2026-12-04), **read from source** (a repository file, named), **inferred** (a conclusion from the above).
 
-This page was written from the handoff notes of the per-row re-run items (NanoPC-T6 run 2026-12-07, reTerminal run 2026-12-08), not from the raw logs. For those two boards the Host time column holds each row's start-end UTC time from the run's own host-time record, and the Detail column holds the per-row trace counts as parsed by trace-check (hdr/commit/latched/released/dropped, then any other event types). For the RPi5 no per-row handoff was received, so its rows are the earlier ones and its per-row times and trace counts were not recorded. The provoked `latch_timeout` and `dropped(device_lost)` rows were not run on any board (not run, not missing).
+This page was written from the handoff notes of the per-row re-run items (NanoPC-T6 run 2026-12-07, reTerminal run 2026-12-08), not from the raw logs. For those two boards the Host time column holds each row's start-end UTC time from the run's own host-time record, and the Detail column holds the per-row trace counts as parsed by trace-check (hdr/commit/latched/released/dropped, then any other event types). For the RPi5 the per-row handoff of the 2026-12-08 re-run was not available when this page was updated, so its table keeps the earlier 2026-12-03 rows and the per-row start times and trace counts of the re-run are marked not measured. The provoked `latch_timeout` and `dropped(device_lost)` rows were not run on any board (not run, not missing).
 
 ## Board: NanoPC-T6
 
@@ -43,8 +43,10 @@ observed 2026-12-03: connector HDMI-A-1 on card1, repository commit `c266044`, r
 
 - observed 2026-12-03: every picture PASSes except the A1 master picture, which shows the tty console.
 - inferred: the A1 master picture is a capture artefact (the KVM frame was stale or showed the console), not a scenario failure, because the A1 verdict and trace counts pass.
-- observed 2026-12-03: the per-row trace counts are not in the handoff, only that every row passed.
-- not recorded: the 2026-12-07/08 per-row re-run of this board gave no per-row handoff, so these are the earlier rows and their per-row host times and trace counts were not recorded.
+- not measured: per-row host times and per-row trace counts of the 2026-12-08 re-run. Its per-row handoff was not available to this page's author; only the summary was (below). The Host time column above is the 2026-12-03 run's window start, not a re-run time, and the 2026-12-03 per-row trace counts were not recorded either.
+- observed 2026-12-08: the RPi5 re-run (trace emission on, no display unit active before or after, nothing stopped) ended at 08:06:03Z UTC with exit 1. A1, A2, A3, A5 and A6 PASS; A4 FAIL. The A4 detail (counts, message) of the re-run was not available; the table keeps the 2026-12-03 rows.
+- inferred: the RPi5 A4 FAIL is the same one seen on the T6 and the reTerminal, because it shows the same verdict pattern (only A4 fails, the other rows pass); no A4 counts or message from the RPi5 re-run exist to confirm it.
+- read from source: the A4 diagnosis for the NanoPC-T6 and reTerminal FAILs (this supersedes the "not established" remarks above) points to a harness regression, not an engine behaviour. In `tools/drm-harness/src/session.rs` (`wait_presented`, `drain`), commit `eec36c9f` puts the events after the awaited one into the `pending` queue that `drain()` returns first. In `tools/drm-harness/src/scenarios.rs` (`revoke`, the revoke at about line 1264) there is no drain between the last `present()` and the revoke, so the loop after the revoke collects the previous pair's Released events and the "not on screen" release check (about line 1353) fails. A fix with a regression test and re-runs follow; the observed A4 FAIL rows on the T6 and the reTerminal stay as they are.
 
 ## Board: reTerminal
 
@@ -69,5 +71,6 @@ observed 2026-12-08: repository commit `77cb017d`, card0. Rows A1-A4 and A6 ran 
 
 ## What is left
 
-- not recorded: per-row host times and trace counts of the RPi5 re-run, which a later run has to take.
+- not measured: per-row host times and trace counts of the RPi5 2026-12-08 re-run, whose per-row handoff was not available; a later item has to take them from the run's own record.
+- inferred: the A4 re-runs after the harness revoke-drain fix are still to be added beside the FAIL rows.
 - inferred: folding these results into `board-scenarios.md` and `platform-capabilities.md` and updating X-02 and X-03 in `open-issues.md` is left to the owner of those files.
