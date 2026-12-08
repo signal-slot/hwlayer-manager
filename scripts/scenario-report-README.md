@@ -26,6 +26,10 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   verbatim into that row's Detail, after the host-time fields and the
   `failed:` / `BLOCKED:` reasons, in log order. Rows without such lines get
   nothing added. Only lines starting `trace: ` count here.
+  The counts are not parsed or checked: a malformed record (for example
+  `latched=sixty`) is copied as written, so it stays visible in the report.
+  A line that does not start `trace: ` is not a trace record and is ignored.
+  Test: `sh scripts/scenario-report-trace.test.sh`.
 - **Trace failures.** A `trace failure: ...` line (in a row's `result.txt`
   block, or on the summary stream as `A1 startup trace failure: ...`) is
   copied verbatim into that row's Detail after its `trace:` lines, so a row
