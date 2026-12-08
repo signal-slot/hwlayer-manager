@@ -141,4 +141,11 @@ carry per-layer state; an overlay (a second layer) would add units to steps
 8. **Frame-boundary interrupt.** Only the ExtDst0 shadow-load flag is
    enabled. Enabling ExtDst0 or DomainBlend0 frame-complete or FrameGen
    interrupts is not part of the driver's sequence (flags in
-   `HAL.h:329`, `346`, `416`); see `docs/imx95-m7-dpu-irq.md`.
+   `HAL.h:329` ExtDst0 frame complete, `341` DomainBlend0 frame complete,
+   `416` `kDPU_Group0FrameGen0Int0Interrupt`; read from source at `hal_nxp`
+   `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`, 2026-12-08). Lines 329 and
+   341 are in the part common to both variants; 416 is in the non-MDR7
+   `#else` branch (`#if MDR7` at 342, `#else` at 411), the branch that
+   applies here (MDR5 layout, item 7). An earlier text cited `346`, which
+   is the MDR7-branch FrameGen0 line and not DomainBlend0 (that is 341);
+   see `docs/imx95-m7-dpu-irq.md`.
