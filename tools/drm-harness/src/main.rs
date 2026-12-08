@@ -16,6 +16,7 @@ mod lessor;
 mod modeset;
 mod producer;
 mod provoke;
+mod provoked_backend;
 mod record;
 mod recovery;
 mod revoke_drain;
@@ -182,6 +183,21 @@ fn usage() -> String {
          \x20                                        so the engine can report dropped(device_lost);\n\
          \x20                                        if the flip wins it reports latched, and the\n\
          \x20                                        reason says which happened\n\
+         \x20                         replaced       two-planes only (also within all): after the\n\
+         \x20                                        hold, two frames are committed back to back\n\
+         \x20                                        through the harness's backend wrapper, which\n\
+         \x20                                        claims replace_pending (harness-injected);\n\
+         \x20                                        the record `provoke trigger=replaced\n\
+         \x20                                        outcome=..` and the reason say what the\n\
+         \x20                                        backend gave: dropped_replaced,\n\
+         \x20                                        commit_err_busy (EBUSY) or first_latched;\n\
+         \x20                                        any of these passes\n\
+         \x20                         caps-changed   two-planes only (also within all): after the\n\
+         \x20                                        hold, the wrapper reports one capability\n\
+         \x20                                        change (harness-injected, not from DRM; the\n\
+         \x20                                        capabilities stay the same), so the trace has\n\
+         \x20                                        a caps_changed; the frame is then planned and\n\
+         \x20                                        committed again\n\
          \x20 -h, --help            print this help\n\
          \n\
          Trace check: drm-harness trace-check <FILE>\n\
@@ -239,6 +255,12 @@ fn plane_list(text: &str) -> Result<Vec<u32>, String> {
 /// Scenarios that can apply `--provoke pending-loss`.
 fn pending_loss_scenario(scenario: &str) -> bool {
     matches!(scenario, "recovery" | "revoke" | "all")
+}
+
+/// Scenarios that can apply `--provoke replaced` and `--provoke
+/// caps-changed` (`all` applies them in `two-planes`).
+fn wrapper_provoke_scenario(scenario: &str) -> bool {
+    matches!(scenario, "two-planes" | "all")
 }
 
 fn parse(args: &[String]) -> Result<Command, String> {
@@ -416,6 +438,18 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if provoke == Provoke::PendingLoss && !pending_loss_scenario(&scenario) {
         return Err(format!(
             "--provoke pending-loss is for the recovery and revoke scenarios, not {scenario}"
+        ));
+    }
+    if matches!(provoke, Provoke::Replaced | Provoke::CapsChanged)
+        && !wrapper_provoke_scenario(&scenario)
+    {
+        let name = if provoke == Provoke::Replaced {
+            "replaced"
+        } else {
+            "caps-changed"
+        };
+        return Err(format!(
+            "--provoke {name} is for the two-planes scenario, not {scenario}"
         ));
     }
     Ok(Command::Run(
@@ -864,8 +898,16 @@ mod tests {
         assert_eq!(o.provoke, Provoke::PendingLoss);
         let (o, _) = options("--provoke pending-loss all");
         assert_eq!(o.provoke, Provoke::PendingLoss);
+        let (o, _) = options("--provoke replaced two-planes");
+        assert_eq!(o.provoke, Provoke::Replaced);
+        let (o, _) = options("--provoke=caps-changed two-planes");
+        assert_eq!(o.provoke, Provoke::CapsChanged);
+        let (o, _) = options("--provoke caps-changed all");
+        assert_eq!(o.provoke, Provoke::CapsChanged);
         for bad in [
             "--provoke caps-changed recovery",
+            "--provoke replaced revoke",
+            "--provoke replaced modeset",
             "--provoke recovery",
             "--provoke pending-loss two-planes",
         ] {
@@ -878,6 +920,7 @@ mod tests {
         let text = usage();
         assert!(text.contains("--provoke <TRIGGER>"));
         assert!(text.contains("latch-timeout") && text.contains("pending-loss"));
+        assert!(text.contains("replaced") && text.contains("caps-changed"));
     }
 
     #[test]
