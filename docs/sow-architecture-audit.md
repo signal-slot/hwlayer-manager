@@ -23,7 +23,7 @@ Status:
 
 Evidence tags (as in `platform-capabilities.md`):
 
-- **observed**: seen by running something, on a stated date.
+- **observed**: seen by running something, on a stated date (this audit: 2026-11-29 to 2026-12-03).
 - **read from source**: read from this repository's files at this commit; not run for this row.
 - **inferred**: a conclusion drawn from what was read, not stated by it.
 
@@ -168,7 +168,7 @@ Two structural facts explain most rows:
 | `scripts/` | board, check and measurement scripts with `*.test.sh` | CI gates: `check-all.sh`, `check-core-no-deps.sh`, `core-size.sh`. |
 | `tests/board`, `tests/qemu`, `tests/zephyr` | Zephyr applications for boards and QEMU | See the examples and tests rows. |
 | `examples/c` | C example for the advise API | Only content of top-level `examples/`. |
-| `docs/` subdirs `design`, `fences`, `imx95-zephyr`, `m1-imx95`, `observed`, `sow-linux-quality-audit`, `sow-risks` | design notes, source readings, dated observations | `docs/` also holds many per-SoC and WP files. |
+| `docs/` subdirs `design`, `fences`, `imx95-zephyr`, `m1-imx95`, `observed`, `sow-linux-quality-audit`, `sow-risks` | design notes, source readings, dated observations | `docs/` also holds many per-SoC and WP files (listing as of the 2026-12-03 revision of this audit). |
 | `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `LICENSE`, `SoW.md` | project files | None is proposed in §12. |
 
 `crates/composition-fake/tests/sow_section12_tree.rs::crates_extra_beyond_proposal` pins the exact `crates/` listing (seven crates) and the presence of `backends/twoplane`; `::proposed_examples_absent` also pins that `examples/c` exists, and `::proposed_tests_dirs_absent` pins the top-level `tests/` listing as `board`, `qemu`, `zephyr`.
