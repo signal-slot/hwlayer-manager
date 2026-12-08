@@ -85,6 +85,62 @@ mkapp "$d/tests/board/r"
 echo 'open /dev/ttyRPMSG0 and /dev/ttyRPMSG1' >> "$d/tests/board/r/README.md"
 expect rpmsg-allowed 0 '^ok ' "$d"
 
+# A Zephyr BOARD_ROOT is not an application. tests/board/boards/ holds
+# board.yml, board.cmake, a device tree and a README without a west build
+# line, and no CMakeLists.txt, prj.conf or src/: it used to be reported as
+# "fail .../boards: missing CMakeLists.txt; missing prj.conf; missing src/".
+mkboardroot() { # dir
+    mkdir -p "$1/tests/board/boards/toradex/verdin_imx95"
+    b=$1/tests/board/boards/toradex/verdin_imx95
+    echo 'board:' > "$b/board.yml"
+    echo '# no west flash runner' > "$b/board.cmake"
+    echo '&soc {};' > "$b/verdin_imx95_mimx9596_m7.dts"
+    echo '# Out-of-tree Zephyr boards. Not an application.' \
+        > "$1/tests/board/boards/README.md"
+}
+d=$tmp/boardroot
+mkapp "$d/tests/board/imx95_m7"
+mkboardroot "$d"
+expect board-root-not-an-app 0 '^ok .*/boards$' "$d"
+
+# The layout checks do not apply to it, but the content checks still do: a
+# UART path in a board file is reported, and so is an app next to it.
+d=$tmp/boardroot-secret
+mkapp "$d/tests/board/imx95_m7"
+mkboardroot "$d"
+echo 'console = <&lpuart3>;' >> \
+    "$d/tests/board/boards/toradex/verdin_imx95/verdin_imx95_mimx9596_m7.dts"
+echo '/dev/ttyUSB0' >> "$d/tests/board/boards/toradex/verdin_imx95/verdin_imx95_mimx9596_m7.dts"
+expect board-root-secret 1 'fail .*/boards: contains /dev/tty' "$d"
+
+# The false positive and a real failure in one tree: the board root passes,
+# the app that lost prj.conf still fails.
+d=$tmp/boardroot-plus-bad-app
+mkapp "$d/tests/board/imx95_m7"
+rm "$d/tests/board/imx95_m7/prj.conf"
+mkboardroot "$d"
+out=$(sh "$script" "$d")
+rc=$?
+if [ "$rc" -eq 1 ] && echo "$out" | grep -q '^ok .*/boards$' &&
+    echo "$out" | grep -q 'fail .*/imx95_m7: missing prj.conf$'; then
+    echo "pass board-root-plus-bad-app"
+else
+    echo "FAIL board-root-plus-bad-app (rc=$rc): $out"
+    fails=$((fails + 1))
+fi
+
+# Only a directory with none of CMakeLists.txt, prj.conf and src/ loses the
+# layout checks: an app missing just one of them is still reported.
+for keep in CMakeLists.txt prj.conf src; do
+    d=$tmp/only-$keep
+    mkapp "$d/tests/board/x"
+    case $keep in
+    src) rm -r "$d/tests/board/x/src" ;;
+    *) rm "$d/tests/board/x/$keep" ;;
+    esac
+    expect "keeps-$keep" 1 "fail .*/x: missing" "$d"
+done
+
 if command -v shellcheck > /dev/null 2>&1; then
     shellcheck "$script" "$0" || fails=$((fails + 1))
 fi
