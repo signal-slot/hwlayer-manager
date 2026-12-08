@@ -12,8 +12,11 @@
 //! `IN_FENCE_FD`, and each frame is checked against a model:
 //!
 //! - `IN_FENCE_FD` appears exactly on the planes that show a fenced buffer;
-//! - the table never adds a property for an `OUT_FENCE_PTR` (the backend
-//!   discovers it per CRTC, only where listed, and does not request it);
+//! - the table never adds a property for an `OUT_FENCE_PTR`: the backend
+//!   adds it itself, on a real commit (`Purpose::Commit`) and only on a CRTC
+//!   that lists it (never on a check; `DrmBackend::require_out_fence` only
+//!   adds a refusal where it is missing; see `src/outfence.rs`), so these
+//!   tests exercise the table's side only and assert that it adds none;
 //! - a fenced buffer on a plane without the property is refused with
 //!   `BackendError::Rejected`, for checks and commits alike;
 //! - unfenced planes get nothing, and the fences stay held after a refusal.
