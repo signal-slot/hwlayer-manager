@@ -175,6 +175,11 @@ page repeats nothing beyond which rows ran and when.
   [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
   That page records A6 (display recovery) as FAIL and A5 as PASS on that run; read it for the
   reason.
+- observed 2026-12-08: A1 to A6 with `--trace` on an STM32MP257F-DK at main `eee299cb`, in
+  [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md).
+  That page records A1 to A3, A5 and A6 as PASS and A4 (lease loss) as FAIL on that run; read it
+  for the reason. It follows an A5/A6 re-run on that board (host UTC 2026-11-30) in
+  [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md).
 - Other dated sessions are recorded per SoC in
   [`platform-capabilities.md`](platform-capabilities.md) (for example its BCM2711 and BCM2712
   sections).
