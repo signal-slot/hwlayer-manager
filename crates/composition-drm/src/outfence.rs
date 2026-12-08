@@ -11,12 +11,13 @@
 //! - **Never on `TEST_ONLY`.** A successful check would install a
 //!   descriptor as well (`drm_atomic_uapi.c`, read from source in the note),
 //!   so `check` never carries the property.
-//! - **Required but missing.** A caller that needs the out-fence of an
-//!   output says so with [`DrmBackend::require_out_fence`]. A frame for that
-//!   output on a CRTC without `OUT_FENCE_PTR` is then refused with
+//! - **Required but missing.** The out-fence is not opt-in: it is requested
+//!   wherever the CRTC lists the property, with or without a call to
+//!   [`DrmBackend::require_out_fence`]. That call only adds a refusal: a
+//!   frame for that output on a CRTC without `OUT_FENCE_PTR` is refused with
 //!   [`BackendError::Rejected`] by `check` and `commit`, before the kernel is
-//!   asked; the fence is never silently missing. Without that call nothing
-//!   is refused.
+//!   asked; the fence is never silently missing. Without the call such a
+//!   frame goes through with no out-fence.
 //! - **Ownership.** The value is the address of a boxed
 //!   [`composition_fd::OutFenceSlot`], alive across the ioctl. After a
 //!   successful commit the descriptor the kernel installed is taken into an
@@ -189,10 +190,15 @@ impl OutFences {
 }
 
 impl DrmBackend {
-    /// Requires an out-fence on every frame for `output`: a frame on a CRTC
-    /// without `OUT_FENCE_PTR` is then refused with
-    /// [`BackendError::Rejected`]. Off by default; where the CRTC lists the
-    /// property the out-fence is requested either way.
+    /// Makes a CRTC without `OUT_FENCE_PTR` refuse frames for `output`: a
+    /// frame (`check` or `commit`) on such a CRTC fails with
+    /// [`BackendError::Rejected`]. This is the only effect.
+    ///
+    /// It does not switch the out-fence on. On a real commit
+    /// (`Purpose::Commit`) the out-fence is requested wherever the CRTC lists
+    /// `OUT_FENCE_PTR`, whether or not this was called, and never on a
+    /// `Purpose::Check`. The backend keeps at most one out-fence per output
+    /// and closes it at the latch unless it was taken.
     pub fn require_out_fence(&mut self, output: OutputId, required: bool) {
         self.out_fences.set_required(output, required);
     }
