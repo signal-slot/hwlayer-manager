@@ -176,6 +176,50 @@ for o in "--phase middle" "--phase" "--modeset-compare same" "--modeset-compare"
     [ $? -eq 2 ] && ok "bad option '$o' is exit 2" || bad "bad option '$o'"
 done
 
+# revoke vs two-planes: synthetic 400x225 frames with the same BLUE / RED fills.
+# A revoke-like frame (no frames, one 32 px white bar in each plane) PASSes the
+# revoke EXPECT; a two-planes-like frame (WHITE frame on the bottom plane, YELLOW
+# frame on the top plane, no bar) FAILs it.
+cat > "$root/mk2.py" <<'P'
+import sys
+kind, out = sys.argv[1], sys.argv[2]
+w, h = 400, 225
+BLUE, RED, WHITE, YELLOW = (0, 32, 128), (224, 16, 16), (255, 255, 255), (240, 224, 0)
+px = [[BLUE] * w for _ in range(h)]
+x0, y0, x1, y1 = w // 4, h // 4, w // 4 + w // 2, h // 4 + h // 2
+for y in range(y0, y1):
+    for x in range(x0, x1):
+        px[y][x] = RED
+def frame(ax, ay, bx, by, t, c):
+    for y in range(ay, by):
+        for x in range(ax, bx):
+            if x < ax + t or x >= bx - t or y < ay + t or y >= by - t:
+                px[y][x] = c
+if kind == "revoke":
+    for y in range(h):          # bottom plane bar, then top plane bar
+        for x in range(300, 306):
+            px[y][x] = WHITE
+    for y in range(y0, y1):
+        for x in range(x0 + 20, x0 + 26):
+            px[y][x] = WHITE
+else:
+    frame(0, 0, w, h, 3, WHITE)
+    frame(x0, y0, x1, y1, 3, YELLOW)
+with open(out, "wb") as f:
+    f.write(b"P6\n%d %d\n255\n" % (w, h))
+    for row in px:
+        for p in row:
+            f.write(bytes(p))
+P
+py "$root/mk2.py" revoke "$root/rv-like.ppm"
+py "$root/mk2.py" two-planes "$root/tp-like.ppm"
+py "$cam" "$root/rv-like.ppm" "$root/revoke.json" > "$root/g.log" 2>&1
+if grep -q 'VERDICT: PASS' "$root/g.log"; then ok "revoke EXPECT: revoke-like frame PASSes"; else bad "revoke EXPECT: revoke-like frame"; cat "$root/g.log"; fi
+py "$cam" "$root/tp-like.ppm" "$root/revoke.json" > "$root/w.log" 2>&1
+if grep -q 'VERDICT: FAIL' "$root/w.log"; then ok "revoke EXPECT: two-planes-like frame FAILs"; else bad "revoke EXPECT: two-planes-like frame"; cat "$root/w.log"; fi
+# rotate keeps colours only: its EXPECT has no edge regions and the two-planes-like frame is not judged by them.
+grep -q 'frame' "$root/rotate.json" && bad "rotate has edge regions" || ok "rotate EXPECT unchanged (no edge regions)"
+
 # Round trip: camera-check accepts every coloured scenario's file, passes a
 # matching picture and fails one with a wrong colour.
 for s in two-planes zorder-alpha move rotate revoke recovery recovery-before modeset-drawing pending-loss $(for st in $steps; do echo "z-$st"; done); do
