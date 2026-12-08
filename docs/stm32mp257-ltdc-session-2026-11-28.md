@@ -835,7 +835,11 @@ Observed 2026-11-28 by reading this file: every run entry carries a host time
 except the following, which carried only a range in the original session:
 the six scaled-commit cases (two runs, 22:46:00Z and 22:47:02Z, no per-case
 time) and the three `scale_probe` commands (only the range 22:43:58Z to
-22:44:09Z).
+22:44:09Z). *(note added 2026-12-08: both groups have since been re-run with
+per-run host times — the `scale_probe` commands on 2026-11-28 (below), the
+six scaled-commit cases on 2026-12-04 ("Re-run 2 with the fixed
+ltdc_crcprobe (2026-12-04)", and the per-case times in the Q3 table). The
+range-only original runs are superseded history)*
 
 Status after the re-run of 2026-11-28 (observed 2026-11-28):
 
@@ -844,9 +848,9 @@ Status after the re-run of 2026-11-28 (observed 2026-11-28):
 | `scale_probe` plane 42 | re-run, host 2026-11-28T07:48:35Z |
 | `scale_probe` plane 49 | re-run, host 2026-11-28T07:48:37Z |
 | `scale_probe` plane 42 `--dst 1920x1080` | re-run, host 2026-11-28T07:48:37Z |
-| six scaled-commit cases (h4-v4, h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1) | **not re-run: the `crcprobe` tool is not in the repository.** Original range kept: 22:46:00Z to 22:47:24Z on 2026-11-27 |
+| six scaled-commit cases (h4-v4, h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1) | **not re-run: the `crcprobe` tool is not in the repository.** Original range kept: 22:46:00Z to 22:47:24Z on 2026-11-27. *(note added 2026-12-08: superseded — the six cases were re-run on 2026-12-04 with the fixed `ltdc_crcprobe`, each with its own host time; see "Re-run 2 with the fixed ltdc_crcprobe (2026-12-04)" and the per-case times in the Q3 table. The original range is kept as superseded history; no result in this doc rests on it alone)* |
 | scaled-commit case h4-v4, 2026-11-29 | re-run attempted with `ltdc_crcprobe`, host 2026-11-29T02:55:21Z to 02:55:23Z: **no result**, the tool stopped at its first CRC read (see "Re-run with ltdc_crcprobe"). Original values kept |
-| scaled-commit cases h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1, 2026-11-29 | **not repeated**: the same CRC read fails the same way in every scale case, so these runs could not give a result. Original range kept |
+| scaled-commit cases h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1, 2026-11-29 | **not repeated**: the same CRC read fails the same way in every scale case, so these runs could not give a result. Original range kept. *(note added 2026-12-08: the 2026-11-29 repeat is superseded history — the cases were re-run on 2026-12-04 with per-case host times, see "Re-run 2 with the fixed ltdc_crcprobe (2026-12-04)")* |
 
 None of the nine runs left the display stopped in the original session.
 
@@ -869,7 +873,11 @@ changed.
 
 Not re-run (inferred reason: the CRC probe was a throwaway program that was
 never committed, so "exactly as the doc describes" cannot be met): the six
-scaled-commit cases. They keep their original range.
+scaled-commit cases. They keep their original range. *(note added 2026-12-08:
+superseded — the six cases were re-run on 2026-12-04 with the committed
+`ltdc_crcprobe`, each with its own host time; see "Re-run 2 with the fixed
+ltdc_crcprobe (2026-12-04)". The original range 2026-11-27T22:46:00Z to
+22:47:24Z is kept as superseded history)*
 
 End state, host 2026-11-28T07:48:49Z, on the board:
 
@@ -892,7 +900,11 @@ The six scaled-commit cases stay not re-run, with the original range
 2026-11-27T22:46:00Z to 22:47:24Z. Observed 2026-11-28: `crcprobe` is not in
 `/tmp` or anywhere on the board, and no file or commit of this repository
 contains it (`git log --all -S crcprobe` finds only this note). Writing a new
-probe would be a new experiment, which this re-run does not do.
+probe would be a new experiment, which this re-run does not do. *(note added
+2026-12-08: no longer true — the six cases were re-run on 2026-12-04 with the
+fixed `ltdc_crcprobe`, each with its own host time; see "Re-run 2 with the
+fixed ltdc_crcprobe (2026-12-04)". The original range stays as superseded
+history)*
 
 ## Re-run with ltdc_crcprobe (2026-11-29)
 
@@ -917,7 +929,7 @@ wrote `auto` to `crtc-0/crc/control`, as the 2026-11-27 runs did (Q2). The
 | 2026-11-29T02:55:09Z → 02:55:10Z | h4-v4, `ltdc_crcprobe /dev/dri/card0 32 41 34 42 scale --modeset --case h4-v4 --hold-ms 1200 --crc-control auto` | `VERDICT ltdc_crcprobe: FAIL no CRTC 32`, exit 2, before any commit or debugfs write. The tool takes `<crtc> <connector>`, and on this board the CRTC is 41 and the connector 32 (debugfs `state`: `crtc[41]: crtc-0`, `connector[32]: HDMI-A-1`). The `32 41` order of the 2026-11-27 command line does not fit the new tool. Counters unchanged, no new dmesg line | observed 2026-11-29 |
 | 2026-11-29T02:55:21Z → 02:55:23Z | h4-v4, the same with `41 32` | `MODE 1920x1080@60Hz period_us=16666 connector 32 crtc 41 crtc_index 0`, `CRC_CONTROL auto`, `RESTORE ok`, then `VERDICT ltdc_crcprobe: FAIL bad crc/data line "\00x00410993 0x0000d103"`, exit 2. No `SCALE` line was printed, so this run has no commit time, CRC, reference match or counter delta. After it: `transfer_error=0 fifo_underrun_error=0 fifo_underrun_warning=0`, no new dmesg line | observed 2026-11-29 |
 | 2026-11-29T02:55:41Z → 02:55:41Z | Read-only look | CRTC 41 `enable=1 active=0` with Weston stopped; `crc/data` could not be read (`Input/output error`), so the raw bytes of an entry were not seen | observed 2026-11-29 |
-| not run | h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1 | **Not repeated.** All six cases share the CRC read that failed, so each would stop the same way without a result. The display was not left stopped: the services came back (below) | inferred (same code path) |
+| not run | h4-v2, h2-v4, h1.5-v1.5, h3-v3, h1-v1 | **Not repeated.** All six cases share the CRC read that failed, so each would stop the same way without a result. The display was not left stopped: the services came back (below). *(note added 2026-12-08: this 2026-11-29 session alone is superseded history — the cases were re-run on 2026-12-04, see "Re-run 2 with the fixed ltdc_crcprobe (2026-12-04)")* | inferred (same code path) |
 | 2026-11-29T02:55:53Z → 02:56:06Z | Restore | No new dmesg line since the pre-check; the probe's `/tmp` directory removed (`ls` reports it absent); `systemctl start seatd-weston`, `systemctl start weston-graphical-session`; plane 34 `allocated by = weston`, CRTC `active=1`, `transfer_error=0 fifo_underrun_error=0 fifo_underrun_warning=0` | observed 2026-11-29 |
 
 - Inferred: the kernel's `crc/data` read hands each entry over with a
@@ -932,7 +944,11 @@ wrote `auto` to `crtc-0/crc/control`, as the 2026-11-27 runs did (Q2). The
 - So the 2026-11-27 results of the six cases (the Q3 table) are neither
   confirmed nor contradicted. They keep their original range,
   2026-11-27T22:46:00Z to 22:47:24Z, and stay without a per-case host time
-  until the CRC read is fixed and the cases are run again.
+  until the CRC read is fixed and the cases are run again. *(note added
+  2026-12-08: the CRC read was fixed and the cases were re-run on 2026-12-04,
+  each with its own host time; see "Re-run 2 with the fixed ltdc_crcprobe
+  (2026-12-04)". The 2026-11-27 results are confirmed there for every case,
+  and the range-only original runs are superseded history)*
 - Observed 2026-11-29: the counters stayed at `fifo_underrun_warning=0` after
   the h4-v4 attempt, which showed the scaled picture for a short time. The
   delta on 2026-11-27 was +279 over about 1.4 s. Inferred: this neither agrees
