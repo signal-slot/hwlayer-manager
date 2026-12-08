@@ -48,9 +48,12 @@ i.MX8QM/QXP TCM table, a NULL-table guard and SCU-API attach/remove logic; the
 i.MX95 M7 table and the SMC start are identical. The driver statements below
 therefore hold for the Toradex driver too (read from source). That the running
 image was built from that commit stays *inferred* from the version string. The imx-sm and Zephyr facts were read through a
-page-fetching helper; the imx-sm ones are EVK facts, not Verdin facts (the
-Verdin SM configuration is still unread:
-[imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)).
+page-fetching helper; the imx-sm ones below are EVK facts unless a row cites the Verdin read. The
+Verdin SM configuration has since been read (Toradex `imx-sm-toradex` at
+`9e5555333eb27c75dc670945443a13dfc2760f16`, `configs/verdin-imx95.cfg`, read
+from source 2026-11-29): [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)
+§9 and [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md) §1. This file's
+EVK-column tables were not re-derived from it.
 
 ## 1. Console UART of the M7
 
@@ -65,7 +68,7 @@ Verdin SM configuration is still unread:
 | The EVK config's M7 pads GPIO_IO14/GPIO_IO15 are not among the pads Linux uses for UART_1/UART_2 (GPIO_IO08..13). | inferred |
 | Toradex's "How to load and run firmware on alternative cores (NXP)" page (updated 2026-11-11) says the alternative-core serial console is on the `ttyUSB2` port of the USB debug connector and U-Boot on `ttyUSB3`. The text is shared by the i.MX 95/93/8MP/8MM tabs; the i.MX 95 tab's pinout/connection details did not survive extraction. It names no LPUART and no Mallow header. | read from source |
 | Therefore the M7 console is **not** one of Verdin `UART_1..UART_4` (LPUART 7, 8, 1, 2) if the Verdin SM config keeps the NXP EVK default. | inferred |
-| Which Verdin or Mallow header/pins the M7 console reaches (SODIMM numbers, Mallow X-number): **not found**. Whether Toradex's SM config gives GPIO_IO14/15 to the M7 as the EVK config does, and whether those pads reach any SODIMM pin or Mallow header, is not in any source I could read. | not found |
+| Which Verdin or Mallow header/pins the M7 console reaches (SODIMM numbers, Mallow X-number): **not found**. Toradex's SM config was read after this row was written (read from source 2026-11-29, `imx-sm-toradex` `9e5555333eb27c75dc670945443a13dfc2760f16`): it gives the M7 `LPUART3` as OWNER and Linux shared ACCESS ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.4); whether those pads reach any SODIMM pin or Mallow header is still not in any source read. | not found (pins) |
 | The Verdin EVK datasheet (Toradex) is quoted in a search excerpt as connecting an FTDI port to "SoC UART3 (Cortex-M7 console)". That is the Verdin Evaluation Kit, not Mallow. | read from source (excerpt) |
 | One forum answer lists "UART_3: X1 pins 147, 149; UART_4: X1 pins 151, 153". It concerns the Ivy carrier and looks AI-generated; not used as evidence. | not relied on |
 
@@ -142,13 +145,16 @@ From `configs/mx95evk.cfg` (`rel_imx_sm_2026q3`), M7 LM:
 - `DDR EXEC, begin=0x080000000, end=0x089FFFFFF` (160 MiB)
 
 The DDR window overlaps the AP-NS DDR entry `0x088000000..0x089FFFFFF`. All
-*read from source*, EVK only. The Verdin SM configuration is **not found**:
-NXP imx-sm `configs/` lists mx95alt, mx95evk, mx95frdm, mx952alt, mx952evk,
+*read from source*, EVK only. The Verdin SM configuration is a separate read
+(see below). NXP imx-sm `configs/` lists mx95alt, mx95evk, mx95frdm, mx952alt, mx952evk,
 mx937alt, mx937frdm, mx94alt, mx94evk, other, simu, with no Verdin or Toradex
 entry. Toradex builds its own fork with `SYSTEM_MANAGER_CONFIG =
-"verdin-imx95"`, whose `configs/verdin-imx95.cfg` could not be fetched
-([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §1 and §6, read from
-source 2026-11-28). Whether its M7 grants equal the EVK ones is unknown. The
+"verdin-imx95"`, whose `configs/verdin-imx95.cfg` was later read at
+`9e5555333eb27c75dc670945443a13dfc2760f16` (read from source 2026-11-29,
+[imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9 and
+[imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md)); the earlier
+"could not be fetched" (§1 and §6 of that doc, 2026-11-28) is superseded. Its
+differences from the EVK touch no display resource and no M7-start right. The
 board's SM reports firmware version 0x23e, MISC 1.1 and BBM 1.0 (observed
 2026-11-27, S2), which does not identify the cfg.
 
@@ -278,17 +284,17 @@ Toradex's own statements (developer.toradex.com and community, read
 | Aspect | Zephyr/NXP EVK | Verdin iMX95 (this study) |
 |---|---|---|
 | Console | LPUART3 (`serial@42570000`) | probably LPUART3 (inferred); Toradex says the alt-core console is `ttyUSB2` of the USB debug port; pins **not found** |
-| M7 SM config | `mx95evk.cfg` LM1 | Toradex SM config **not found**; no Verdin entry in NXP imx-sm |
+| M7 SM config | `mx95evk.cfg` LM1 | Toradex `verdin-imx95.cfg` read (read from source 2026-11-29, `imx-sm-toradex` `9e5555333eb27c75dc670945443a13dfc2760f16`; [sm-config](imx95-verdin-sm-config.md) §9, [sm-owners](imx95-verdin-sm-owners.md)); no Verdin entry in NXP imx-sm |
 | Boot of M7 | NXP EVK flow (U-Boot `bootaux`/imx-mkimage) | Toradex documents U-Boot `bootaux` (copy to 0x203c0000) and Linux remoteproc (ELF, on by default). Linux start/stop is an SMC to TF-A in NXP 6.6.52 and in the Toradex `64f85d65` copy (read from source, 2026-12-07, [rproc-load](imx95-m7-rproc-load.md) §a). The board's M7 is `remoteproc1`, `offline`, no M7 image in `/lib/firmware` (observed 2026-11-27) |
 | Resource table | optional in Zephyr v4.5.0 (`CONFIG_OPENAMP_RSC_TABLE`, off by default; sample overlay at 0x88220000) | `rsc-table@88220000` carveout, 4 KiB, in the Verdin dtsi and on the board (read from source; observed 2026-11-27) |
 | Memory | ITCM 0 / DTCM 0x20000000 (256 KiB each), optional DDR at 0x80000000 | same M7-side map expected; Linux loads via 0x203C0000/0x20400000; `m7_reserved` 16 MiB at 0x80000000 |
 | Board support | `boards/nxp/imx95_evk` | none upstream |
-| Display | `dpu`/`mipi_dsi` labels exist but are disabled, M7-only | EVK SM config gives DC, LVDS, DSI and DISPLAYMIX to AP-NS, not the M7. On the board Linux claims the DPU (`4b400000`), LDB, pixel link and `panel-lvds-native` (observed 2026-11-27, S1/S2). The Toradex Verdin and Mallow dtsi files enable none of them, so they come from an overlay not read ([imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3.1). The Verdin SM config is unread |
+| Display | `dpu`/`mipi_dsi` labels exist but are disabled, M7-only | EVK SM config gives DC, LVDS, DSI and DISPLAYMIX to AP-NS, not the M7. On the board Linux claims the DPU (`4b400000`), LDB, pixel link and `panel-lvds-native` (observed 2026-11-27, S1/S2). The Toradex Verdin and Mallow dtsi files enable none of them, so they come from an overlay ([imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3.1). The Toradex 10.1" LVDS overlays were read (read from source 2026-11-28, `device-tree-overlays` branch `toradex_6.6-2.2.x-imx` commit `e9a3ca6fbd6bd5fab7f00cdb87360be44373cf69`, [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) §1-§4); which overlay the board applies is inferred there, not read; no Mallow overlay exists at that pin. The Verdin SM config was read (read from source 2026-11-29, `imx-sm-toradex` `9e5555333eb27c75dc670945443a13dfc2760f16`): Linux owns the display pipeline, no display row for the M7 ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9, [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md)) |
 
 Tags: the EVK column is *read from source* (Zephyr v4.5.0, imx-sm EVK
 config). The Verdin column is *read from source* (Toradex tree, patches),
-*observed 2026-11-27* where a row says so, or *inferred*; the SM-config and
-console-pin cells are *not found*.
+*observed 2026-11-27* where a row says so, or *inferred*; the console-pin cells are *not found*; the Verdin SM-config cells cite
+the recorded read of 2026-11-29.
 
 ## 5. What an out-of-tree Zephyr board or overlay for Verdin would need
 
@@ -314,9 +320,12 @@ All *inferred* from sections 1-4; nothing was built or tried.
    `ddr` node. Toradex user reports of ELFs at 0x80000000/0x90000000 failing
    (section 3) are a warning, not a diagnosis.
 5. Confirmation from the Verdin SM configuration actually shipped in the image
-   (`verdin-imx95`, unread: [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md))
-   that LM1 (M7) has CPU_M7P and PD_M7 start/stop rights and which peripherals
-   it owns. If the display controller is to be used from the M7 the same
+   (`verdin-imx95`, read from source 2026-11-29 at
+   `9e5555333eb27c75dc670945443a13dfc2760f16`: [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9,
+   [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md)): LM1 (M7) has
+   CPU_M7P and PD_M7 start/stop rights; no A55 agent may start or stop the M7
+   (so the Linux remoteproc SMC start is a separate question, see
+   [imx95-m7-rproc-load.md](imx95-m7-rproc-load.md)). If the display controller is to be used from the M7 the same
    configuration would have to grant `DC`, `LVDS`, `BLK_CTRL_DISPLAYMIX` and
    their clocks to the M7 (the EVK config gives them to AP-NS); that belongs
    to the display feasibility work.
@@ -327,9 +336,11 @@ All *inferred* from sections 1-4; nothing was built or tried.
 ## What was not found
 
 - Verdin iMX95 SM (imx-sm) configuration: not in NXP imx-sm `configs/` at the
-  pinned tag; Toradex builds `verdin-imx95` in its own imx-sm fork, and that
-  file was not fetched ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)
-  §1 and §6).
+  pinned tag; Toradex builds `verdin-imx95` in its own imx-sm fork. It was
+  first not fetched, then read (read from source 2026-11-29,
+  `9e5555333eb27c75dc670945443a13dfc2760f16`;
+  [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9,
+  [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md)). Not a gap any more.
 - The Toradex `imx_rproc.c` (pin `64f85d65`) was read and diffed against
   NXP's 6.6.52 copy; the start path is SMC (read from source, 2026-12-07,
   [imx95-m7-rproc-load.md](imx95-m7-rproc-load.md) §a). The Toradex kernel DT
