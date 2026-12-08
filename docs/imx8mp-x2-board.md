@@ -131,7 +131,8 @@ That means:
 - **Overlay planes: none on either CRTC.** Each CRTC has one primary
   plane, and nothing else (observed 2026-11-28). Whether the LCDIFv3 can
   scan out a second layer that the driver does not expose: not measured.
-  Item x2-testonly checks what `TEST_ONLY` accepts.
+  Item x2-testonly checks what `TEST_ONLY` accepts (answered in ## TEST_ONLY
+  results, observed 2026-11-28).
 - **Cursor plane: none**, even though `DRM_CAP_CURSOR_WIDTH/HEIGHT` reports
   64: observed 2026-11-28. That 64 is the DRM core's fallback when a driver
   sets no cursor size, not a cursor plane (inferred).
@@ -145,7 +146,8 @@ That means:
 - **Scaling:** no `SCALING_FILTER`, no `FB_DAMAGE_CLIPS` and no scaler
   property (observed 2026-11-28). `probe` prints `scaling not claimed`.
   Whether the kernel accepts `SRC_W/H` ≠ `CRTC_W/H`: not measured
-  (x2-testonly, `scale_probe`).
+  (x2-testonly, `scale_probe`; answered in ## TEST_ONLY results, observed
+  2026-11-28: no scaling, `ERANGE`).
 - **Color encoding / range (`COLOR_ENCODING`, `COLOR_RANGE`):** absent, and
   no YUV format is listed (observed 2026-11-28).
 - The CRTCs expose only `ACTIVE`, `MODE_ID`, `OUT_FENCE_PTR` and
@@ -177,7 +179,8 @@ no connector.
 
 - Anything that needs a commit: `TEST_ONLY` plane acceptance, overlay use,
   scaling, and format/modifier acceptance at commit time. These belong to
-  item x2-testonly.
+  item x2-testonly (answered in ## TEST_ONLY results, observed 2026-11-28,
+  and in ## Pitch, formats and alpha picture (2026-11-30)).
 - The screen picture: no KVM was leased for this item.
 - The EDID contents (only its size, 256 bytes, was read).
 - Which ioctl fails on card0, and the GPU's render-node capabilities.
@@ -680,7 +683,7 @@ The columns are that file's: ID, Issue, Evidence, What would close it.
 
 | ID | Issue | Evidence | What would close it |
 | --- | --- | --- | --- |
-| X-10 | The i.MX8M Plus (Armadillo-X2, SoW §5.3) has no `DriverProfile`. Its display driver `imx-drm` (vendor `imx-lcdifv3`) exposes one primary plane per CRTC, no overlay, no scaling, zpos fixed 0 (observed 2026-11-28), and `imx-drm` is also the i.MX6 IPU driver's name, so selection by name is ambiguous. `Generic` cannot express the primary's position limit, which is read from a nearby vendor tree (`lf-6.6.52-2.2.2`), not the board's 6.12 kernel. Not verified by any commit on the board | `docs/imx8mp-x2-board.md` ("Proposed DriverProfile"); `docs/platform-capabilities.md` (i.MX8M Plus section); `docs/imx8mp-lcdif-source.md` | After `crates/composition-drm` is free (plans 457 and drm-plane-truncate): add `DriverProfile::Imx8mpLcdifv3` with a host test. Run `TEST_ONLY` on the X2 (item x2-testonly) for the position, pitch and scaling cases, and correct the profile where the board disagrees. Not closed: implementation has not started |
+| X-10 | The i.MX8M Plus (Armadillo-X2, SoW §5.3) is covered by `DriverProfile::Imx8mpLcdifv3` (`crates/composition-drm/src/profile/imx8mp.rs`) with a host test, `crates/composition-drm/tests/profile_imx8mp.rs`, against the recorded 2026-11-28 probe; that is a host result, not a board result. `TEST_ONLY` on the X2 settled (observed 2026-11-28): one primary per CRTC, no overlay, no scaling (`ERANGE`), primary accepted only full-screen at (0,0), zpos immutable, `ADDFB2_MODIFIERS=0`. Observed 2026-11-30: a framebuffer pitch change is refused (`EINVAL`) without `ALLOW_MODESET` and accepted with it, both under `TEST_ONLY` and in a real commit; all seven listed formats are accepted by ADDFB2 and `TEST_ONLY` without the modifier flag; the per-pixel alpha of AR24 and AB24 does not change the HDMI picture on the LCDIF3 primary. Still open: the A1-A6 scenarios are not runnable because HDMI-A-1 had no sink (`docs/imx8mp-x2-board-scenarios.md`, observed 2026-12-08), and Q1 of `docs/imx8mp-route3-precomposition.md` is unanswered because no private checkout was available | `docs/imx8mp-x2-board.md` ("TEST_ONLY results", "Pitch, formats and alpha picture (2026-11-30)", "Implementation"); `docs/imx8mp-x2-board-scenarios.md`; `docs/imx8mp-route3-precomposition.md`; `docs/platform-capabilities.md` (i.MX8M Plus section) | Run the A1-A6 scenarios on the X2 with an HDMI sink connected, and record them in `docs/imx8mp-x2-board-scenarios.md`. Answer Q1 of `docs/imx8mp-route3-precomposition.md` from the private reference on a node where its checkout exists. Not closed until both are done |
 
-Implementation waits until `crates/composition-drm` is free. The row is a
-proposal, not a filed issue.
+The profile and its host test are in the repository. The row is a proposal,
+not a filed issue.
