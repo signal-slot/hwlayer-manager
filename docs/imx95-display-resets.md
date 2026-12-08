@@ -27,9 +27,12 @@ domains, Linux runtime PM),
 [imx95-m7-scmi.md](imx95-m7-scmi.md) (Zephyr SCMI and `soc_init`),
 [imx95-display-handover.md](imx95-display-handover.md),
 [imx95-m7-recovery.md](imx95-m7-recovery.md). The planned
-`imx95-display-genpd.md`, `imx95-m7-bringup-ldb.md` and
-`imx95-display-scmi-ids.md` were **not merged** when this was written; link them
-when they are.
+`imx95-display-genpd.md` and `imx95-m7-bringup-ldb.md` were **not merged** when
+this was written; link them when they are. The SCMI IDs doc
+[imx95-display-scmi-ids.md](imx95-display-scmi-ids.md) is merged; its
+[§3.1](imx95-display-scmi-ids.md#31-the-same-ids-in-the-toradex-sm-fork-read-from-source-2026-11-30)
+records a read of the Toradex `imx-sm-toradex` fork headers (read from source,
+2026-11-30); whether the shipped SM equals that commit is not settled there.
 
 ## 1. Pins (indexed in [imx95-source-pins.md](imx95-source-pins.md))
 
