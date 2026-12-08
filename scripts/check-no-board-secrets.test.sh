@@ -117,6 +117,10 @@ run msg-placeholder-truncated 0 a.txt ok "subject
 words to '$phh'.  A narrow allowlist entry blanks the bare"
 run placeholder-truncated-dotted 1 a.txt "ssh user@""h.internal"
 run placeholder-truncated-longer-host 1 a.txt "ssh user@""hostname.internal"
+run placeholder-line-at-tag 0 a.md "cite file:line@""tag, read from source"
+run placeholder-line-at-tag-dotted 1 a.md "ssh line@""tag.example.org"
+run placeholder-line-at-tag-longer 1 a.md "ssh line@""tagged"
+run placeholder-realish-admin-board 1 a.md "ssh admin@""board7"
 run placeholder-host-word 0 a.txt 'ssh alice@'""'host'
 run placeholder-HOST-word 0 a.txt 'ssh root@'""'HOST'
 run placeholder-hostname-word 0 a.txt 'ssh alice@'""'hostname'

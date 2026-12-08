@@ -77,7 +77,7 @@
 #   - Literal placeholders: "user@host" and the same login truncated at a word
 #     boundary ("user@h", as scan reports and prose quoting one spell it; the
 #     boundary rules keep "user@hostile" and a dotted domain flagged),
-#     "repo@commit", "repo@pin", "a@b.c", and any @example.com, @example.org,
+#     "repo@commit", "repo@pin", "line@tag" (the citation form file:line@tag), "a@b.c", and any @example.com, @example.org,
 #     @example.net, @example.invalid address.
 #   - Placeholder hosts: any user at the literal host word host, HOST, hostname or
 #     HOSTNAME, whole word only (a name that merely starts or ends with
@@ -392,7 +392,7 @@ done
 # only at the end of a sentence (so a hex-looking host with a domain is still a host).
 B='(\.?$|\.?[^A-Za-z0-9_.-])'
 safe_sed='s#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
-s#(^|[^A-Za-z0-9_])(user@host|user@h|repo@commit|repo@pin)'"$B"'# #g;
+s#(^|[^A-Za-z0-9_])(user@host|user@h|repo@commit|repo@pin|line@tag)'"$B"'# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[A-Za-z0-9_.-]+@b\.c# #g;
 s#[A-Za-z0-9_.-]+@(host|HOST|hostname|HOSTNAME)'"$B"'# #g;
