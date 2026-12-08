@@ -98,10 +98,10 @@ register that Linux uses was **not read**.
 | MMIO to the CSRs and DPU is gated by TRDC; `DC`, `LVDS` and `BLK_CTRL_DISPLAYMIX` are assigned to the AP-NS LM in `mx95evk.cfg`, with TRDC entries such as `LVDS MBC_D0=0.12,1.12,0.16,1.16` | SM `configs/mx95evk.cfg:599,616-632`; `devices/MIMX95/configtool/displaymix.cfg:39-41,49,50-51,64-65` | sm-display-lm §2 | read from source (for `mx95evk`) |
 | On every power-up of `PD_DISPLAY` the SM reloads TRDC D, an optional board config list and the LDB PLL context; it saves/restores no DPU or BLK_CTRL state. The `mx95evk` list is empty; `SM_DISPLAY_CONFIG_FUNC` is defined nowhere in the tree | SM `devices/MIMX95/sm/dev_sm_config.c:212-248,786-803`; `configs/mx95evk/config_user.h:92-95` | display-power §3 | read from source |
 | The SM has **no hard-coded write** to `BLK_CTRL_DISPLAYMIX` | SM `dev_sm_config.c`, `dev_sm_power.c` | display-power §3 | read from source |
-| The Toradex `verdin-imx95` config: its assignment of the display resources, `rstPerms` and TRDC | [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md), [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md) | n/a | **NOT READ here**; follow those docs. The sm-owners doc (read from source, run 2026-11-29, §4 updated 2026-11-30) settles the display-resource and TRDC part for Toradex: every display row belongs to LM2's AP-NS agent and LM1 (M7) has no display row, the same as the `mx95evk` rows above, with no script-level diff against NXP's `mx95evk.cfg` at `af1e3702`. The `rstPerms` position in the Toradex `config_scmi.h` is not its subject and is **NOT READ** there |
+| The Toradex `verdin-imx95` config: its assignment of the display resources, `rstPerms` and TRDC | [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md), [imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md) | n/a | **NOT READ here**; follow those docs. The sm-owners doc (read from source, run 2026-11-29, §4 updated 2026-11-30) settles the display-resource and TRDC part for Toradex: every display row belongs to LM2's AP-NS agent and LM1 (M7) has no display row, the same as the `mx95evk` rows above, with no script-level diff against NXP's `mx95evk.cfg` at `af1e3702`. The `rstPerms` position in the Toradex `config_scmi.h` is not its subject; settled in §4.1 (read from source, 2026-12-08) |
 
-Answer, inferred from the rows (for `mx95evk`; the Verdin differences are
-whatever the two Verdin docs above say):
+Answer, inferred from the rows (for `mx95evk`; §4.1 read the Toradex `rstPerms`
+position on 2026-12-08 and found no difference for it):
 
 - **The SM** toggles the reset lines only inside power-up and power-down of
   `PD_DISPLAY` (`SRC_MixSoftPowerUp/Down`, `fsl_src.c:615-692`, per
@@ -112,6 +112,58 @@ whatever the two Verdin docs above say):
 - **The M7** has no SCMI reset or power right for the display and, under
   `mx95evk`, no TRDC access. Its Zephyr startup would write the pixel-link CSR,
   which needs the access the SM does not give it there.
+
+### 4.1 Toradex `verdin-imx95` `rstPerms` for the display resets (read from source, 2026-12-08)
+
+Route: `git clone --filter=blob:none` of
+<https://git.toradex.com/imx-sm-toradex.git> into a scratch directory, then
+`git show 9e5555333eb27c75dc670945443a13dfc2760f16:configs/verdin-imx95/config_scmi.h`
+(698 lines) — the config named by `SYSTEM_MANAGER_CONFIG = "verdin-imx95"`, at
+the `SRCREV` pin recorded in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md)
+§2 P3/P4 and §9. The file names three SCMI agents — `M7` (l. 57-63), `AP-S`
+(l. 147-153), `AP-NS` (l. 219-225), `SM_SCMI_NUM_AGNT 3U` (l. 655) — and
+contains **no `rstPerms` line** in any agent block; its only include,
+`config_user.h`, sets no reset permission either. **read from source,
+2026-12-08**
+
+Per reset domain of §2 (LM mapping: `AP-NS` = LM2 Linux, `M7` = LM1, recorded
+in [imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9):
+
+| Reset domain (id) | `rstPerms` entry in `configs/verdin-imx95/config_scmi.h` at `9e5555333eb27c75dc670945443a13dfc2760f16` | Who may assert or de-assert it over SCMI | Tag |
+|---|---|---|---|
+| `DEV_SM_RST_DISP0_RESETN` (20) | none | no agent: neither `AP-NS` (LM2, Linux) nor `M7` (LM1) | read from source, 2026-12-08 |
+| `DEV_SM_RST_DISP1_RESETN` (21) | none | no agent (same) | read from source, 2026-12-08 |
+| `DEV_SM_RST_LVDS_RESETN` (22) | none | no agent (same) | read from source, 2026-12-08 |
+| `DEV_SM_RST_CAMERAMIX` (34) | none | no agent (same) | read from source, 2026-12-08 |
+| `DEV_SM_RST_DISPLAYMIX` (45) | none | no agent (same) | read from source, 2026-12-08 |
+
+Supporting reads, all at the same pin, **read from source, 2026-12-08**:
+
+- The domain ids match the ones §2 records from the NXP pin:
+  `devices/MIMX95/sm/dev_sm_reset.h:84-86,98,109` give 20, 21, 22, 34, 45.
+- A missing entry means no right: `RESET` returns `SM_ERR_DENIED` when
+  `g_scmiAgentConfig[caller->agentId].rstPerms[in->domainId] <
+  SM_SCMI_PERM_EXCLUSIVE` (`sm/rpc/scmi/rpc_scmi_reset.c:543-544,546`), and
+  the omitted designated initializer is 0 = `SM_SCMI_PERM_NONE`
+  (`sm/rpc/scmi/rpc_scmi_config.h:83`; field `rstPerms[SM_NUM_RESET]` `:126`).
+- The only `rstPerms` lines anywhere at this pin are other SoCs':
+  `configs/mx94alt/config_scmi.h:682,1345,1999,2653,3307,3961` and
+  `configs/mx94evk/config_scmi.h:957` (all `DEV_SM_RST_ECAT_IP_RESETN`), and
+  `configs/simu/config_scmi.h:153,198` (generic), by
+  `git grep -n rstPerms 9e5555333eb27c75dc670945443a13dfc2760f16 -- configs/`.
+  No i.MX95 config sets any.
+- The configtool input `configs/verdin-imx95.cfg` assigns no display reset
+  either; its only `reset` lines are `FAULT_*` reactions (e.g. l. 422-426).
+- Comparison with `mx95evk`: NXP's
+  <https://raw.githubusercontent.com/nxp-imx/imx-sm/af1e37026c6ba19cdca98fd6e91494efd3e7b5ec/configs/mx95evk/config_scmi.h>
+  (690 lines, fetched 2026-12-08) has no `rstPerms` line, confirming the
+  `mx95evk` row in §4. The Toradex `verdin-imx95` answer is the same.
+
+So the §4 answer holds for the shipped Toradex config, not only for
+`mx95evk`: the SM itself is the only actor that toggles the display reset
+lines (inside `PD_DISPLAY` power sequencing), Linux (AP-NS, LM2) has no SCMI
+reset right for them, and the M7 (LM1) has none either. **inferred** from the
+rows above.
 
 ## 5. Concurrent use: what happens to a running DPU
 
@@ -151,8 +203,11 @@ board.
    carry `resets`? A `grep -n resets` on a checkout would settle it (**NOT READ**).
 2. Does `imx95-blk-ctrl.c` register a reset controller, and does the DPU have a
    software-reset register that `dpu95` writes (**NOT READ**)?
-3. Does the Toradex `verdin-imx95` config give any agent `rstPerms` for DISP0/1,
-   LVDS or DISPLAYMIX, and what TRDC rights has the M7 on the CSRs?
+3. ~~Does the Toradex `verdin-imx95` config give any agent `rstPerms` for
+   DISP0/1, LVDS or DISPLAYMIX, and what TRDC rights has the M7 on the CSRs?~~
+   **settled 2026-12-08**: no agent has `rstPerms` for these domains in
+   `configs/verdin-imx95/config_scmi.h` (§4.1), and LM1 (M7) has no display
+   TRDC row ([imx95-verdin-sm-owners.md](imx95-verdin-sm-owners.md) §4).
 4. Does Zephyr `soc_init()` run for a Verdin M7 target and write
    `PIXEL_LINK_CTRL` without the DSI option? (ZY rows are at a development
    commit; re-check at `v4.5.0`.)
