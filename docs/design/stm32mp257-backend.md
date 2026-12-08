@@ -174,6 +174,15 @@ defect or a check that is too strict is not decided. No picture was judged
 (KVM capture fails). This is portability evidence and does not count toward
 M1, M2 or M3.
 
+Observed 2026-12-08 (newest results): the
+[KVM rehearsal](../observed/stm32mp257-kvm.md#kvm-rehearsal-2026-12-08-0843-utc-seventh)
+gave the verdict "capture fails", so still no picture was judged. The A1-A6
+rerun with `--trace` is in
+[`../stm32mp257-board-scenarios-2026-12-08.md`](../stm32mp257-board-scenarios-2026-12-08.md):
+A6 PASS and A4 FAIL (A4 is owned by plan 461, since `tools/drm-harness` is
+held there). This is portability evidence and does not count toward M1, M2 or
+M3.
+
 ## 7. Open questions for a board session
 
 The console and reset are away: a session is ssh only and must not reboot,
