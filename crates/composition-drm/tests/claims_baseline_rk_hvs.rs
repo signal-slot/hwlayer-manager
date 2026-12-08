@@ -10,7 +10,7 @@
 //!   `replace_pending` unchanged; the measured transform mask per class
 //!   and the planner honouring it (`rotation_session_rk3588.rs` pins the
 //!   masks against the recorded rotation session too).
-//! - `profile_vc4.rs`: scaling 32x up / 2x down and the per-generation
+//! - `profile_vc4.rs`: scaling (HVS5 64x, HVS6 32x up, 2x down) and the per-generation
 //!   `max_source` (8191x7680, 8192x8192) on the non-cursor planes of both
 //!   recorded boards, cursor planes left alone; LBM (8 / 4) and UPM (16)
 //!   groups; on substituted recorded planes, bare T-tiled and bare SAND64

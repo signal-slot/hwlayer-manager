@@ -189,6 +189,15 @@ fn window(buffer: BufferId, i: usize, src: (u32, u32)) -> Layer {
     )
 }
 
+/// Upscale factor the profile claims for the board's generation: 64x on
+/// HVS5 (BCM2711 ladder, observed 2026-11-27), 32x on HVS6.
+fn max_upscale(board: &Board) -> u32 {
+    match board.profile {
+        DriverProfile::Vc4Hvs5 => 64,
+        _ => 32,
+    }
+}
+
 fn unscaled(buffer: BufferId, i: usize) -> Layer {
     window(buffer, i, (64, 64))
 }
@@ -261,12 +270,13 @@ fn scaling_and_max_source_only_on_non_cursor_planes() {
                 assert_eq!(plane.scaling, None, "{}", board.name);
                 assert_eq!(plane.max_source, None, "{}", board.name);
             } else {
-                // Observed 2026-11-27: 32x up and 0.5 down accepted on every
-                // tested primary and overlay of both boards.
+                // Observed 2026-11-27: 0.5 down accepted on every tested
+                // primary and overlay of both boards; 32x up there, and 64x
+                // up on the BCM2711 ladder (planes 79 and 127).
                 assert_eq!(
                     plane.scaling,
                     Some(ScaleLimits {
-                        max_upscale: 32 << 16,
+                        max_upscale: max_upscale(board) << 16,
                         max_downscale: 2 << 16,
                     }),
                     "{}",
@@ -308,16 +318,20 @@ fn n_unscaled_overlays_up_to_max_layers() {
 fn scaling_inside_the_limits_is_accepted_and_outside_refused() {
     for board in BOARDS {
         let caps = board.caps();
-        // 32x up (2x2 into 64x64) and 2x down (128x128 into 64x64).
-        for src in [(2, 2), (128, 128)] {
+        let up = max_upscale(board);
+        // The claimed upscale (64 / up square into 64x64: 32x or 64x) and 2x
+        // down (128x128 into 64x64).
+        let side = 64 / up;
+        for src in [(side, side), (128, 128)] {
             assert!(run(&caps, &[window(RGB, 0, src)]).is_ok(), "{}", board.name);
         }
         // One step beyond either way: refused for scaling on every plane but
-        // the cursor, which has no scaler at all.
-        for src in [(1, 64), (130, 64)] {
-            let Err(PlanError::NoPlane { layer: 0, reasons }) = run(&caps, &[window(RGB, 0, src)])
-            else {
-                panic!("{}: {src:?} must be refused", board.name);
+        // the cursor, which has no scaler at all. Upscale: one source column
+        // into up + 1 columns.
+        let beyond_up = Layer::new(RGB, Rect::new(0, 0, 1, 64), Rect::new(0, 0, up + 1, 64), 0);
+        for layer in [beyond_up, window(RGB, 0, (130, 64))] {
+            let Err(PlanError::NoPlane { layer: 0, reasons }) = run(&caps, &[layer]) else {
+                panic!("{}: {layer:?} must be refused", board.name);
             };
             assert_eq!(reasons, RejectReasons::SCALING, "{}", board.name);
         }

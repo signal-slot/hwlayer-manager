@@ -147,7 +147,10 @@ fn hvs5_and_hvs6_are_told_apart_by_the_name_not_by_the_data() {
             }
             assert_eq!(a.max_source, Some(Size::new(8191, 7680)));
             assert_eq!(b.max_source, Some(Size::new(8192, 8192)));
-            assert_eq!(a.scaling, b.scaling);
+            // Same downscale; HVS5 claims 64x up, HVS6 32x.
+            let (sa, sb) = (a.scaling.unwrap(), b.scaling.unwrap());
+            assert_eq!(sa.max_downscale, sb.max_downscale);
+            assert_eq!((sa.max_upscale, sb.max_upscale), (64 << 16, 32 << 16));
             // No T-tiled or SAND64 pair is listed, so HVS6 drops nothing.
             assert_eq!(a.formats.as_slice(), b.formats.as_slice());
         }

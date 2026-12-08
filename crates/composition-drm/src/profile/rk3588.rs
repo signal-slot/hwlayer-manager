@@ -32,8 +32,12 @@
 //!   refused 8.0039 with ERANGE) and source (`max_scale = 8`, `V2C:1004-1005`,
 //!   one bound for every window). `max_upscale` = `8 << 16`.
 //! - Downscaling up to 8x per axis (`max_downscale` = `8 << 16`): source
-//!   (`min_scale = 1/8`, `V2C:1004-1005`). Observed 2026-11-27 only down to
-//!   0.5 (2x), accepted on every probed plane; below 0.5 was not measured.
+//!   (`min_scale = 1/8`, `V2C:1004-1005`) and observed 2026-12-07
+//!   (`downscale_probe`, `TEST_ONLY`,
+//!   `docs/rk3588-vop2-session-downscale-2026-12-07.md`): Cluster plane 33
+//!   and Esmart plane 57 accepted 8.0 on h, v and both (240x135 from
+//!   1920x1080) and refused every ratio above it with ERANGE (239 wide or 134
+//!   high), the two classes identical. The claim equals the measured edge.
 //! - The per-window table factors (Cluster 4, Esmart 8, `REG:1136-1137`,
 //!   `REG:1212-1213`) are read by no code (source), so the kernel accepts up
 //!   to 8x on Cluster too, and so did the board (observed 2026-11-27). Picture
