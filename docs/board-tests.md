@@ -33,7 +33,7 @@ The README of an app should say, in this order: what the app proves, what
 board it is meant for, the exact `west build` command, how to run it, and the
 status. Until the app has been run on the board the status says "not run on
 hardware" and every timing or scanout claim says "not measured". Use the
-evidence tags `observed` / `read from source` / `inferred` with a date, as in
+evidence tags `observed` / `read from source` / `inferred` with a date such as 2026-11-28, as in
 the other hardware docs.
 
 An app at HEAD that shows the layout: `tests/board/imx95_m7_scanout/`
@@ -161,7 +161,7 @@ Open an issue from the template `.github/ISSUE_TEMPLATE/board-result.md`
   `tools`;
 - the exact command with board addresses and paths removed, and the verdict
   lines copied verbatim;
-- the tag: `observed`, `read from source` or `inferred`. Anything not measured
+- the tag, with its date (for example 2026-11-28): `observed`, `read from source` or `inferred`. Anything not measured
   is written "not measured";
 - what was changed on the board and how it was restored and confirmed.
 

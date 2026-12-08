@@ -18,7 +18,7 @@ The plan holds no board addresses, host names, users or serial paths. `<board>` 
 | `tools/drm-harness`, `crates/composition-drm` `twoplane` example | Linux measurement tools | harness scenarios are *planned* in the M1 plan; check its `--help` |
 | Zephyr test applications for the i.MX95 M7 (`tests/board/imx95_m7/`) | Zephyr measurement tools | planned, another item |
 
-Tags used in the result tables of the eventual report, as everywhere in this repository: **observed** (dated measurement), **read from source**, **inferred**. Until a run exists, every result cell is *not measured*.
+Tags used in the result tables of the eventual report, as everywhere in this repository: **observed** (dated measurement, e.g. 2026-12-04), **read from source**, **inferred**. Until a run exists, every result cell is *not measured*.
 
 ## 1. Ground rules
 
