@@ -80,6 +80,38 @@ X2_SSH=true runS "$R/m3" >/dev/null 2>&1; [ $? -eq 2 ] && ok override-with-ssh-r
 ( unset X2_CLEANUP_ROOT; runS "$R/m3" >/dev/null 2>&1; [ $? -eq 1 ] ) && ok default-root-tmp || ng default-root-tmp
 ( unset X2_CLEANUP_ROOT; runS /tmp >/dev/null 2>&1; [ $? -eq 1 ] ) && ok tmp-itself || ng tmp-itself
 
+# yakogl keeps /tmp/yakogl-kexec on the shared X2: a manifest of deployed
+# binaries must leave a sibling alone (stand-in under the fake root).
+mkdir -p "$R/yakogl-kexec"; touch "$R/yakogl-kexec/kernel" "$R/dep1" "$R/dep2"
+printf '%s\n%s\n' "$R/dep1" "$R/dep2" > "$base/depman"
+runS -f "$base/depman" >/dev/null 2>&1; st=$?
+if [ "$st" -eq 0 ] && [ ! -e "$R/dep1" ] && [ ! -e "$R/dep2" ] && [ -e "$R/yakogl-kexec/kernel" ]; then
+    ok manifest-keeps-yakogl; else ng manifest-keeps-yakogl; fi
+for a in "$R/yakogl-kexec" "$R/yakogl-*" "$R/*" "$R/yakogl-kexec/"; do
+    touch "$R/dep3"
+    runS "$R/dep3" "$a" >/dev/null 2>&1; st=$?
+    if [ "$st" -eq 1 ] && [ -e "$R/yakogl-kexec/kernel" ] && [ -e "$R/dep3" ]; then
+        ok "refuse-yakogl-sibling $a"; else ng "refuse-yakogl-sibling $a"; fi
+done
+
+# '/tmp' and '/tmp/' themselves and globs, with the real root, over a fake
+# ssh that records use: refused lexically, so the board is never contacted.
+cat > "$base/fakessh2" <<'EOS'
+#!/bin/sh
+echo used >> "$FAKESSH_LOG2"
+exec "$@"
+EOS
+chmod +x "$base/fakessh2"
+for a in /tmp /tmp/ '/tmp/*' '/tmp/yakogl-*' /tmp/yakogl-kexec/ /tmp/../tmp; do
+    rm -f "$base/log2"
+    out=$(unset X2_CLEANUP_ROOT; FAKESSH_LOG2=$base/log2 X2_SSH="$base/fakessh2" runS "$a" 2>&1); st=$?
+    if [ "$st" -eq 1 ] && [ ! -e "$base/log2" ]; then ok "ssh-refuse $a"; else ng "ssh-refuse $a (exit $st: $out)"; fi
+done
+# a manifest naming /tmp is refused as a whole
+printf '%s\n/tmp\n' "$R/dep1" > "$base/man3"; touch "$R/dep1"
+( unset X2_CLEANUP_ROOT; runS -f "$base/man3" >/dev/null 2>&1; [ $? -eq 1 ] ) && [ -e "$R/dep1" ] \
+    && ok manifest-tmp-refused || ng manifest-tmp-refused
+
 # X2_SSH prefix is used (a stand-in that just runs the command). The real
 # /tmp is needed here, so use a uniquely named directory and remove it.
 cat > "$base/fakessh" <<'EOS'

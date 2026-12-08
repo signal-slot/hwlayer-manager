@@ -29,5 +29,12 @@ One line per path: `REMOVED`, `MISSING` or `WOULD-REMOVE`, then a
 `removed N, missing M` summary. Missing files are not an error.
 Exit: 0 ok, 1 refused, 2 usage, 3 board command failed.
 
+The script runs with `set -f`: its path lists are split unquoted, and
+without that a glob such as `/tmp/*` was expanded to real files before the
+check, so each match passed it. Now a glob reaches the check literally and
+is refused. `/tmp/yakogl-kexec` (kept by yakogl on the shared board) is
+never touched unless named; the test pins that for manifests, `/tmp`,
+`/tmp/` and globs.
+
 No addresses or host names are stored; pass the destination only through
 `X2_SSH` in the environment. Test: `scripts/x2-board-cleanup.test.sh`.
