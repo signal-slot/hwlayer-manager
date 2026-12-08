@@ -273,7 +273,14 @@ check_trace() {
 	note "trace: commit=$tc latched=$tla released=$tre dropped=$tdr device_lost=$tdl lines=$(tget lines)"
 	rl=$(fld "$tl" trace lines)
 	if [ -n "$rl" ]; then
-		texpect lines "$(tget lines)" "$rl"
+		# SIGKILL: the sink flushes each line and the harness writes the
+		# record only after its last line, so the file holds at least the
+		# record's lines: a prefix is fine, fewer lines than recorded is not.
+		if [ "$tk" = stop-kill ]; then
+			[ "$(tget lines)" -ge "$rl" ] || fail "trace: lines=$(tget lines) below the log's trace lines=$rl after the SIGKILL"
+		else
+			texpect lines "$(tget lines)" "$rl"
+		fi
 		[ "$(fld "$tl" trace failed)" = 0 ] || fail "trace: the harness reports failed=$(fld "$tl" trace failed)"
 	elif [ "$tk" = stop-term ]; then
 		fail "trace: no \`trace lines=\` record in the log of the SIGTERM-stopped run (the harness did not finish its trace)"

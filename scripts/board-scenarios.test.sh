@@ -103,7 +103,9 @@ two-planes)
 			short) printf '%s\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf" ;;
 			more) printf '%s\nCETRACE v=1 ev=commit seq=1 t=2 at=0 out=0 result=ok sub=1\nCETRACE v=1 ev=latched seq=2 t=3 at=0 out=0 sub=1\nCETRACE v=1 ev=commit seq=3 t=4 at=0 out=0 result=ok sub=2\n' "$hdrline" > "$tf.tmp" && mv "$tf.tmp" "$tf" ;;
 			esac
-			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700" ;;
+			echo "commit step=two-planes submission=1 validate_us=100 commit_us=200 latency_us=16700"
+			# MOCK_KILLREC=N: a `trace lines=N` record in the run's log.
+			[ -z "${MOCK_KILLREC:-}" ] || echo "trace lines=$MOCK_KILLREC failed=0" ;;
 		esac
 		case ${MOCK_HOLD:-ok} in
 		ignoreterm|termexit1) while :; do sleep 0.2; done ;;
@@ -345,6 +347,11 @@ E="MOCK_KILLTRACE=short"; t "trace A3 KILL shortfall" A3 "SCENARIO stop-restart 
 has A3 "trace: commit=0 below the log's 1 commit records after the SIGKILL"
 E="MOCK_KILLTRACE=more"; t "trace A3 KILL more commits than log" A3 "SCENARIO stop-restart PASS" 0 --trace
 has A3 "KILL: exit=137"
+# A present `trace lines=` record: at most the parsed count (3 lines here).
+E="MOCK_KILLREC=3"; t "trace A3 KILL record equal" A3 "SCENARIO stop-restart PASS" 0 --trace
+E="MOCK_KILLREC=2"; t "trace A3 KILL record below parsed" A3 "SCENARIO stop-restart PASS" 0 --trace
+E="MOCK_KILLREC=9"; t "trace A3 KILL record above parsed" A3 "SCENARIO stop-restart FAIL" 1 --trace
+has A3 "trace: lines=3 below the log's trace lines=9 after the SIGKILL"
 E="MOCK_HOLD=nocommit"; t "A3 no commit before signal" A3 "SCENARIO stop-restart FAIL" 1 --stop-wait 3
 has A3 "TERM: no commit before the signal (polled 3s)"
 E="MOCK_HOLD=nocommit BOARD_SCENARIOS_START_WAIT=1"; t "A3 start wait from the environment" A3 "SCENARIO stop-restart FAIL" 1
