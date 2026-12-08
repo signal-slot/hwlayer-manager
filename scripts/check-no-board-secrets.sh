@@ -429,6 +429,9 @@ s#(serial-getty|getty|modprobe)@[A-Za-z0-9]+# #g;
 s#[A-Za-z0-9_.-]+@('"$ml_hosts"')'"$B"'# #g'
 uh_re='[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z][A-Za-z0-9-]*'
 uh_yaml_uses='^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[A-Za-z0-9_./-]+[[:space:]]*(#.*)?$'
+# Without ssh/scp/sftp/rsync on the line a user@host needs a dotted host with a
+# TLD or an IPv4 address, so prose such as "we@c8d00e2" or "reg@addr" is not a hit.
+uh_host_re='[A-Za-z0-9_][A-Za-z0-9._-]*@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}|[A-Za-z0-9_][A-Za-z0-9._-]*@([0-9]{1,3}\.){3}[0-9]{1,3}'
 remote_cmd='(^|[^A-Za-z])(ssh|scp|sftp|rsync)([^A-Za-z]|$)'
 
 # Reads stream lines that matched uh_re; prints those still matching after
@@ -438,10 +441,13 @@ uh_filter() {
         t=${l#*"$tab"}
         if printf '%s\n' "$t" | grep -Eq "$uh_yaml_uses"; then continue; fi
         r=$(printf '%s\n' "$t" | sed -E "$safe_sed; $safe_sed")
-        if ! printf '%s\n' "$r" | grep -Eq "$remote_cmd"; then
+        if printf '%s\n' "$r" | grep -Eq "$remote_cmd"; then
+            pat=$uh_re
+        else
             r=$(printf '%s\n' "$r" | sed -E "$shape_sed; $shape_sed")
+            pat=$uh_host_re
         fi
-        if printf '%s\n' "$r" | grep -Eq "$uh_re"; then printf '%s\n' "$l"; fi
+        if printf '%s\n' "$r" | grep -Eq "$pat"; then printf '%s\n' "$l"; fi
     done
 }
 

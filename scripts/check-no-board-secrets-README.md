@@ -44,9 +44,11 @@ abbreviation setting). Kinds:
 | `ipv4` | a dotted quad of four numbers |
 | `tty` | a serial device path under the tty device-node prefix, or a path under the serial by-id directory |
 | `mac` | six pairs of hex digits joined by `:` or by `-` (one separator throughout) |
-| `user@host` | a user name, an `@`, then a host name that starts with a letter |
+| `user@host` | a user name, an `@`, then a host name; a dotted host with a TLD or an IPv4 address is reported on any line, a bare host name only on a remote-command line (see "Bare prose" below) |
 | `ssh-key` | a PEM `BEGIN ... PRIVATE KEY` header line |
 | `secret` | one of five credential words (see the script header; any case), then `=`, then a literal value (see "What it allows") |
+
+Bare prose: a bare `word@word` on a line without a remote-command word (the four named in the script header) is not reported. A bare host name counts only on a remote-command line.
 
 `--c7` mode uses one case-insensitive pattern: a dotted quad, the tty device-node prefix,
 a credential word, or an `@` followed by a name and a dot. It prints
