@@ -310,6 +310,98 @@ fn engine_presents_a_buffer_pending_on_an_imported_in_fence() {
     println!("VERDICT vkms_fence engine token: PASS (pending buffer committed with IN_FENCE_FD)");
 }
 
+/// The in-fence of frame 3 is the `OUT_FENCE_PTR` sync_file of frame 2 (a
+/// non-blocking flip), handed to the engine as a readiness token. This is
+/// the one sync_file source here that needs no syncobj support. The
+/// out-fence is taken right after `present`, before any event is polled:
+/// the backend closes an out-fence at the latch unless it was taken. The
+/// modeset's out-fence (frame 1) is not used, so the test does not depend
+/// on whether a blocking commit's out-fence survives until it is taken.
+#[test]
+#[ignore = "needs root and vkms"]
+fn a_frame_whose_in_fence_is_an_earlier_flips_out_fence_is_presented() {
+    let vkms = vkms();
+    let mut engine = vkms.engine();
+    assert_in_fence_listed(&engine);
+    let (out, size) = output(&engine);
+    if !engine.backend().output_out_fence_supported(out) {
+        println!(
+            "VERDICT vkms_fence chained in-fence: SKIP the CRTC of {out:?} lists no \
+             OUT_FENCE_PTR; nothing claimed"
+        );
+        return;
+    }
+    let first = solid(&mut engine, 1, size, 0xFF00_8000);
+    let second = solid(&mut engine, 2, size, 0xFF80_0000);
+    let third = solid(&mut engine, 3, size, 0xFF00_0080);
+    fn frame_of(out: OutputId, layers: &[Layer; 1]) -> Frame<'_> {
+        Frame {
+            output: out,
+            layers,
+        }
+    }
+
+    // Frame 1: the modeset, without a fence.
+    let layers = [background(first, size)];
+    let submission = engine.present(&frame_of(out, &layers)).unwrap();
+    wait_presented(&mut engine, submission);
+
+    // Frame 2: a page flip; its out-fence is taken before the latch.
+    let layers = [background(second, size)];
+    let submission = engine.present(&frame_of(out, &layers)).unwrap();
+    let Some(out_fence) = engine.backend_mut().take_out_fence(out) else {
+        wait_presented(&mut engine, submission);
+        println!(
+            "VERDICT vkms_fence chained in-fence: SKIP the flip on {out:?} left no out-fence \
+             to take; nothing claimed"
+        );
+        return;
+    };
+    wait_presented(&mut engine, submission);
+
+    // Frame 3: the buffer is pending on frame 2's out-fence.
+    engine.begin_write(third).unwrap();
+    let token = engine.backend_mut().import_fence(out_fence);
+    engine.finish_write_pending(third, token).unwrap();
+    let layers = [background(third, size)];
+    let submission = engine
+        .present(&frame_of(out, &layers))
+        .expect("frame pending on the earlier out-fence");
+    // Committed while still pending in the core: the backend waits for it.
+    assert_eq!(
+        engine.readiness(third),
+        Some(composition_core::ReadinessState::Pending(token))
+    );
+    wait_presented(&mut engine, submission);
+    // The latch proves the fence signalled; the core forgot the token there.
+    assert_eq!(engine.readiness(third), None);
+    assert_eq!(engine.readiness_signalled(token), 0);
+
+    println!(
+        "VERDICT vkms_fence chained in-fence: PASS {} (frame 3 committed with IN_FENCE_FD = \
+         frame 2's OUT_FENCE_PTR sync_file and presented; vkms, not hardware)",
+        utc_date()
+    );
+}
+
+/// Today's date (UTC) as `YYYY-MM-DD`, from the system clock.
+fn utc_date() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    // Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
+    let z = (secs / 86_400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 /// A signalled `sync_file` from a syncobj on the device.
 fn card_fence(engine: &Engine<DrmBackend>) -> OwnedFd {
     let card = engine.backend().card();
