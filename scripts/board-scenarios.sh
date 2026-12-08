@@ -73,7 +73,12 @@
 #                   host_seconds=..` and `VERDICT provoke-name PASS|FAIL
 #                   reason`, writes OUT/PROVOKE-name/result.txt and
 #                   .log/.trace/.trace-check, and a FAIL makes the exit
-#                   status 1. Without the flag nothing changes.
+#                   status 1. Without the flag nothing changes. With --hook
+#                   the runs call it with ROW provoke-pending-loss or
+#                   provoke-latch-timeout: hold-start (pending-loss: the
+#                   `hold` record, after the loss; latch-timeout: the first
+#                   commit), hold-end at the exit, then for pending-loss
+#                   `after`. A hook failure is only noted (result.txt).
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
 #   --hook CMD      command called as `CMD ROW PHASE [LABEL]` around each
@@ -722,11 +727,38 @@ provoked_run() {
 	pd=$out/PROVOKE-$pn
 	mkdir -p "$pd"
 	pl=$pd/$ps.log ptf=$pd/$ps.trace
-	pbad=
+	pbad= pnotes=
 	host_now; ps_iso=$h_iso; ps_epoch=$h_epoch
 	# shellcheck disable=SC2086
-	"$harness" $common "$@" --trace "$ptf" "$ps" > "$pl" 2>&1
-	prc=$?
+	if [ -z "$hook" ]; then
+		"$harness" $common "$@" --trace "$ptf" "$ps" > "$pl" 2>&1
+		prc=$?
+	else
+		# With --hook: the hook START is called once the hold is under way
+		# (pending-loss: the `hold` record, after the loss; latch-timeout:
+		# the first commit), hold-end follows the run, and pending-loss gets
+		# an `after` call last. Failures are only noted, as in rows A1-A6;
+		# the notes go to result.txt, not to a row's evidence.
+		: > "$pl"
+		"$harness" $common "$@" --trace "$ptf" "$ps" > "$pl" 2>&1 &
+		ppid=$!
+		pmark='^commit '
+		[ "$pn" != pending-loss ] || pmark='^hold '
+		pt=0
+		while ! grep -Eq "$pmark" "$pl" && kill -0 "$ppid" 2>/dev/null \
+			&& ! grep -q '^VERDICT ' "$pl" \
+			&& [ "$pt" -lt $((start_wait * 10)) ]; do
+			sleep 0.1; pt=$((pt + 1))
+		done
+		pev=$ev ev=
+		[ "$pt" -lt $((start_wait * 10)) ] || note "provoke-$pn: no start record in ${start_wait}s, hook hold-start fired on the timeout"
+		runhook "provoke-$pn" hold-start
+		wait "$ppid"
+		prc=$?
+		runhook "provoke-$pn" hold-end
+		[ "$pn" != pending-loss ] || runhook "provoke-$pn" after
+		pnotes=$ev ev=$pev
+	fi
 	[ "$prc" -eq 0 ] || pbad="$pbad exit status $prc;"
 	pv=$(grep "^VERDICT $ps " "$pl" | tail -n 1)
 	case $pv in
@@ -753,6 +785,7 @@ provoked_run() {
 	  echo "host_start=$ps_iso"; echo "host_end=$h_iso"
 	  echo "host_seconds=$pe_secs"
 	  echo "trace: $pw=${pn_got:-?}"
+	  [ -z "${pnotes:-}" ] || printf '%s' "$pnotes" | sed 's/^/note: /'
 	  [ -z "$pbad" ] || echo "failed:$pbad"; } > "$pd/result.txt"
 	echo "PROVOKE $pn $pst host_start=$ps_iso host_end=$h_iso host_seconds=$pe_secs"
 	if [ -z "$pbad" ]; then echo "VERDICT provoke-$pn PASS $pw=$pn_got"

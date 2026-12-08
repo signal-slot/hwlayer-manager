@@ -795,6 +795,38 @@ rm -rf "$T/out"
 sh "$script" --out "$T/out" --rows A4 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
 grep -q '^PROVOKE pending-loss ' "$T/stdout" && ! grep -q '^PROVOKE latch-timeout ' "$T/stdout" && ok || bad "provoke: A4 only"
 
+# ---- --provoke with --hook: hold phases, `after` for pending-loss
+printf '#!/bin/sh\necho "$1 $2 ${3:--}" >> "%s/hookp.log"\n' "$T" > "$T/hookp"
+chmod +x "$T/hookp"
+rm -rf "$T/out" "$T/hookp.log" "$T/args.log"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke --hook "$T/hookp" "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || bad "provoke hook: rc=$rc"
+grep '^provoke-' "$T/hookp.log" > "$T/hookp.prov"
+[ "$(cat "$T/hookp.prov")" = "provoke-pending-loss hold-start -
+provoke-pending-loss hold-end -
+provoke-pending-loss after -
+provoke-latch-timeout hold-start -
+provoke-latch-timeout hold-end -" ] && ok || { bad "provoke hook calls"; cat "$T/hookp.prov" >&2; }
+grep -q '^VERDICT provoke-pending-loss PASS ' "$T/stdout" && grep -q '^VERDICT provoke-latch-timeout PASS ' "$T/stdout" && ok || bad "provoke hook: verdicts"
+grep -q 'note:' "$T/out/PROVOKE-pending-loss/result.txt" && bad "provoke hook: spurious note" || ok
+# only rows selected: A6 alone calls no pending-loss phases
+rm -rf "$T/out" "$T/hookp.log"
+sh "$script" --out "$T/out" --rows A6 --seconds 0 --provoke --hook "$T/hookp" "$T/harness" > "$T/stdout" 2>&1
+grep -q '^provoke-pending-loss' "$T/hookp.log" && bad "provoke hook: pending-loss phases without A4" || ok
+# a failing hook is only noted: PASS stays, note lands in result.txt
+printf '#!/bin/sh\nexit 1\n' > "$T/hookfail2"; chmod +x "$T/hookfail2"
+rm -rf "$T/out"
+sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke --hook "$T/hookfail2" "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+grep -q '^PROVOKE pending-loss PASS ' "$T/stdout" && grep -q '^PROVOKE latch-timeout PASS ' "$T/stdout" && ok || bad "provoke hook failing: not PASS"
+grep -q 'note: hook provoke-pending-loss after  failed' "$T/out/PROVOKE-pending-loss/result.txt" && ok || { bad "provoke hook failing: no note"; cat "$T/out/PROVOKE-pending-loss/result.txt" >&2; }
+grep -q 'note: hook provoke-latch-timeout hold-start  failed' "$T/out/PROVOKE-latch-timeout/result.txt" && ok || bad "provoke hook failing: no recovery note"
+# no hook: the provoked runs call nothing and result.txt has no notes
+rm -rf "$T/out" "$T/hookp.log"
+sh "$script" --out "$T/out" --rows A4,A6 --seconds 0 --provoke "$T/harness" > "$T/stdout" 2>&1
+[ ! -e "$T/hookp.log" ] && ! grep -q note: "$T"/out/PROVOKE-*/result.txt && ok || bad "provoke without hook: notes or calls"
+
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"
 	exit 0

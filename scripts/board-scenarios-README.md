@@ -36,7 +36,7 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--stop-wait N` | Seconds to wait for a signalled run (and for a first commit) before giving up. Default 10. The environment variable `BOARD_SCENARIOS_START_WAIT=N` sets the wait for a first record (A3's first commit, the hold-start record, A6's first commit) apart from it; all waits poll the run's log every 0.1 s, none is a fixed sleep. |
 | `--trace` | Pass `--trace FILE` to every harness run, run the harness's `trace-check FILE` on it (strict parse) and compare its counts with the harness's own records. A mismatch or parse failure fails the row. The per-row comparisons are listed in the script header. |
 | `--modeset-compare changed\|drawing` | Row A5 only: the hook is called with `PICTURE_MODESET_COMPARE` set to this value, so a hook that judges pictures (see [`picture-hook-README.md`](picture-hook-README.md)) compares the A5 picture that way. No other row sets it. The script itself judges nothing from it. |
-| `--provoke` | Opt-in, off by default. After the rows, one extra run per selected row A4 and A6 with `--trace --provoke`: A4 `revoke --provoke pending-loss` must trace a `dropped` line with reason `device_lost`; A6 `recovery --provoke latch-timeout` must trace a `latch_timeout` line. Each must exit 0 with `VERDICT PASS` and a trace that `trace-check` parses. Prints `PROVOKE NAME RESULT host_start=.. host_end=.. host_seconds=..`, writes `OUT/PROVOKE-NAME/`, and a FAIL makes the exit status 1. |
+| `--provoke` | Opt-in, off by default. After the rows, one extra run per selected row A4 and A6 with `--trace --provoke`: A4 `revoke --provoke pending-loss` must trace a `dropped` line with reason `device_lost`; A6 `recovery --provoke latch-timeout` must trace a `latch_timeout` line. Each must exit 0 with `VERDICT PASS` and a trace that `trace-check` parses. Prints `PROVOKE NAME RESULT host_start=.. host_end=.. host_seconds=..`, writes `OUT/PROVOKE-NAME/`, and a FAIL makes the exit status 1. With `--hook` the provoked runs also call it, with ROW `provoke-pending-loss` or `provoke-latch-timeout` (see Hook phases). |
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
 | `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
@@ -157,3 +157,16 @@ DRM device and never runs the script on hardware.
   scenarios and how each row would be run.
 - [`docs/linux-board-scenarios.md`](../docs/linux-board-scenarios.md): the
   runner on other Linux boards, method and dated results.
+
+### Hook phases in the provoked runs
+
+With `--provoke --hook CMD`, each provoked run calls `CMD ROW PHASE` (no
+LABEL) with ROW `provoke-pending-loss` (row A4's run) or
+`provoke-latch-timeout` (row A6's run): `hold-start` once the hold is under
+way (pending-loss: the harness's `hold` record, after the loss, so the
+screen shows what the pending frame left; latch-timeout: the first
+`commit` record), `hold-end` after the run exits, and for pending-loss one
+`after` call last. A failing hook is only noted (a `note:` line in
+`OUT/PROVOKE-NAME/result.txt`) and never fails the run, as in rows A1-A6.
+Without `--hook` the runs are unchanged. For judging the pending-loss
+picture, `scenario-expect.py` has a `pending-loss` scene.
