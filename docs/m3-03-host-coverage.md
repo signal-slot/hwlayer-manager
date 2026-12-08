@@ -1,6 +1,6 @@
 # M3-03: which board scenes the host simulations already cover
 
-Status, 2026-11-29: **host simulation only. Nothing in this note is a hardware result.** No board, DSS, R5F or Linux kernel ran any test named here, and no timing is claimed. The tests were read on the integration tip, not re-run for this note. Every claim cites `file:line` on that tip.
+Status, 2026-11-29: **host simulation only. Nothing in this note is a hardware result.** No board, DSS, R5F or Linux kernel ran any test named here, and no timing is claimed. The tests were read on the integration tip, not re-run for this note. Every claim cites `file:line` on that tip. Evidence tags: every `file:line` cite is **read from source** (2026-11-29, on the tip); the test results are not re-run here (not measured); nothing is **observed** on a board (none; host simulation only).
 
 M3-03 (`docs/open-issues.md`) is the safety-layer and producer-failure behaviour under real MCU R5F/DSS concurrency on the AM62P. Both M3-03 docs exist on the tip: `docs/m3-03-board-test-design.md` (scenes 9 to 12 at `:40`, `:58`, `:78`, `:96`) and `docs/m3-03-test-plan.md` (tests T9 to T12 at `:39-46`, parts named in its §5 to §8). The plan's own status table calls the host simulation "planned" (`docs/m3-03-test-plan.md:24`); that line predates the tests below.
 

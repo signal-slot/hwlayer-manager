@@ -86,7 +86,7 @@ Then compare against `DriverProfile::Imx95Dpu` in `crates/composition-drm`. Each
 
 **Fail.** Missing output, or output that may have been edited; a profile field left unmarked after a disagreement; any "observed" tag without raw output behind it.
 
-**Evidence.** Raw probe output file, kernel version (`uname -r`), module and carrier revision and the model string as read from the board (never serial numbers), the diff table (observed vs profile).
+**Evidence.** Raw probe output file, kernel version (`uname -r`), module and carrier revision and the model string as read from the board (never serial numbers), the diff table (observed vs profile, dated e.g. 2026-11-28).
 
 ## 5. Condition 3: two hardware planes, z-order, alpha
 
@@ -271,7 +271,7 @@ Two small producer processes each allocate their own DMA-BUF and hand it over a 
 | Lease manager version | the library/daemon version or commit, or "kernel lease, no lease manager" or the blocking issue |
 | Resolution and refresh | the probe's chosen mode, and the measured refresh from page-flip timestamps (median interval over the `rotate` run) |
 | Plane assignments | the `commit` log table: layer, plane id, plane type, format, modifier, `zpos` |
-| Observed errors | every non-zero errno in all logs, with the command; dmesg DRM lines from before and after each session (diff) |
+| Observed errors (dated, e.g. 2026-11-28) | every non-zero errno in all logs, with the command; dmesg DRM lines from before and after each session (diff) |
 | Frame loss | `dropped` count and `submitted`/`latched` counts from `rotate`; late frames (interval above 1.5 refresh periods) |
 | Latency | harness's `commit` to `latched` time (median, p95, max), over at least 1000 frames, and a plane-assignment time (validate duration); end-to-end latency to light is not measured unless the camera can (it cannot at its frame rate; say so) |
 | CPU | harness process CPU time over wall time during `rotate` (from `/proc/<pid>/stat`, or `getrusage`), and the board's load average, with the harness's own frame-generation cost reported separately |
