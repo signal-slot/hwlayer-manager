@@ -116,7 +116,7 @@ VERDICT recovery FAIL buffers 5,6 still submitted or scanning after the loss was
 
 Findings:
 
-- The loss is made, reported (`reported=true`) and recovered from: a new run relatched 177 of 177 commits with the CRTC active at the end. Only the check that the engine holds no buffer fails: `buffers_after_loss` shows buffers 5 and 6 in state `Scanning` (the two buffers on screen) after the loss, in both loss modes (observed).
+- The loss is made, reported (`reported=true`) and recovered from: a new run relatched 177 of 177 commits with the CRTC active at the end. Only the check that the engine holds no buffer fails: `buffers_after_loss` shows buffers 5 and 6 in state `Scanning` (the two buffers on screen) after the loss, in both loss modes (observed 2026-11-28).
 - With `--loss master` the first attempt after the loss failed at `validate` with errno 13 (`NotMaster`), the second at `commit` with errno 22 (`Refused`) after the master was returned.
 - Defect or too strict a check is not decided here: the engine keeps the on-screen buffers as `Scanning` when a commit is refused while the CRTC is off. Whether the engine should release them on `NotMaster` / `Refused`, or the scenario should accept them, needs a read of `crates/composition-drm` (inferred; not read). Whether this is specific to LTDC is not known: there is no A6 run on another board in this record.
 - Not fixed: `tools/drm-harness/**`, `scripts/board-scenarios*.sh` and `crates/composition-drm/**` are held by other items.
