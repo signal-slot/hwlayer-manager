@@ -20,6 +20,7 @@ H=270
 # layout (scenarios.rs two_planes(): bottom plane full screen with a white
 # 8 px frame, top plane w/2 x h/2 in the middle with an 8 px frame).
 # KIND two-planes: blue / red (also the rotate and revoke colours);
+# revoke: the same colours without any frame (revoke() draws none);
 # recovered: green / yellow. 'camera' puts the screen in a dark surround
 # and turns the picture upside down, like the board camera.
 cat > "$root/draw.py" <<'P'
@@ -31,10 +32,11 @@ BLUE, RED = (0x00, 0x20, 0x80), (0xE0, 0x10, 0x10)
 GREEN, YELLOW = (0x10, 0xC0, 0x10), (0xF0, 0xE0, 0x00)
 WHITE = (0xFF, 0xFF, 0xFF)
 bottom, top, topframe = {"two-planes": (BLUE, RED, YELLOW),
+                         "revoke": (BLUE, RED, RED),
                          "recovered": (GREEN, YELLOW, BLUE)}[kind]
 B = 8
 def screen(x, y):
-    if x < B or y < B or x >= w - B or y >= h - B:
+    if kind != "revoke" and (x < B or y < B or x >= w - B or y >= h - B):
         return WHITE
     tx, ty = w // 4, h // 4
     if tx <= x < tx + w // 2 and ty <= y < ty + h // 2:
@@ -60,8 +62,10 @@ CORNERS=0.1,0.125,0.9,0.125,0.9,0.875,0.1,0.875
 
 py "$root/draw.py" two-planes "$root/two-planes.ppm"
 py "$root/draw.py" recovered "$root/recovered.ppm"
+py "$root/draw.py" revoke "$root/revoke.ppm"
 py "$root/draw.py" two-planes "$root/two-planes-cam.ppm" camera
 py "$root/draw.py" recovered "$root/recovered-cam.ppm" camera
+py "$root/draw.py" revoke "$root/revoke-cam.ppm" camera
 
 # trace FILE KIND...: a CETRACE file as the harness writes it (hdr first,
 # no '# date:' line), one line per event kind.
@@ -117,7 +121,7 @@ make_run() {
 	pic A3 restart-start two-planes
 	pic A3 hold-start two-planes
 	pic A3 restart-start two-planes
-	pic A4 hold-start two-planes
+	pic A4 hold-start revoke
 	pic A5 hold-start two-planes
 	pic A6 hold-start two-planes
 	pic A6 hold-start recovered
