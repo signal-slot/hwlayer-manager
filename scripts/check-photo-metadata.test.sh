@@ -38,7 +38,11 @@ exif = seg(0xE1, b"Exif\0\0SerialNumber=ABC123")
 xmp = seg(0xE1, b"http://ns.adobe.com/xap/1.0/\0<x:xmpmeta owner='someone'/>")
 iptc = seg(0xED, b"Photoshop 3.0\0" + b"8BIM")
 icc = seg(0xE2, b"ICC_PROFILE\0\x01\x01profile")
+trail = jpeg(icc) + jpeg(exif)
 files = {
+    "trailer.jpg": trail,
+    "app9-tiny.jpg": jpeg(icc + seg(0xE9, b"\x011")),
+    "app9-big.jpg": jpeg(icc + seg(0xE9, b"owner=someone")),
     "clean.jpg": jpeg(icc),
     "exif.jpg": jpeg(exif + icc),
     "xmp-iptc-com.jpg": jpeg(xmp + iptc + seg(0xFE, b"host=lab-pc")),
@@ -72,6 +76,15 @@ for w in tEXt iTXt zTXt eXIf; do
     case $out in *"text.png: $w "*) ok "reports $w";; *) no "missing $w in: $out";; esac
 done
 
+# trailer after EOI (secondary image with its own EXIF) and unknown APPn
+out=$(run check "$work/trailer.jpg"); rc=$?
+[ $rc -eq 1 ] && ok "trailing JPEG exits 1" || no "trailing JPEG exits $rc"
+case $out in *"trailer"*) ok "reports trailer";; *) no "missing trailer in: $out";; esac
+out=$(run check "$work/app9-big.jpg"); rc=$?
+[ $rc -eq 1 ] && ok "APP9 with text exits 1" || no "APP9 big exits $rc"
+run check "$work/app9-tiny.jpg" >/dev/null; rc=$?
+[ $rc -eq 0 ] && ok "2-byte APP9 accepted" || no "tiny APP9 exits $rc"
+
 # check clean
 out=$(run check "$work/clean.jpg" "$work/clean.png"); rc=$?
 if [ $rc -eq 0 ] && [ -z "$out" ]; then ok "clean fixtures exit 0, no output"; else no "clean: rc=$rc out=$out"; fi
@@ -87,7 +100,7 @@ run check "$work/missing.png" >/dev/null 2>&1; rc=$?
 [ $rc -eq 2 ] && ok "missing file exits 2" || no "missing exits $rc"
 
 # strip, then check clean
-for f in exif.jpg xmp-iptc-com.jpg text.png clean.jpg; do
+for f in exif.jpg xmp-iptc-com.jpg text.png clean.jpg trailer.jpg app9-big.jpg; do
     if run strip "$work/$f" "$work/out-$f" && run check "$work/out-$f" >/dev/null; then
         ok "strip $f then check clean"
     else
@@ -115,6 +128,7 @@ for n in ("exif.jpg", "xmp-iptc-com.jpg", "clean.jpg"):
 assert png_idat(rd("text.png")) == png_idat(rd("out-text.png"))
 assert rd("clean.jpg") == rd("out-clean.jpg")  # nothing to strip: identical bytes
 assert b"SerialNumber" not in rd("out-exif.jpg")
+assert b"SerialNumber" not in rd("out-trailer.jpg") and rd("out-trailer.jpg").count(b"\xff\xd9") == 1
 assert b"someone" not in rd("out-text.png")
 PY
 then ok "pixel data unchanged, metadata bytes gone"; else no "pixel data or metadata bytes"; fi
