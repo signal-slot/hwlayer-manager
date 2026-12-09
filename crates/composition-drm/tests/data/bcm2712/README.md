@@ -225,3 +225,5 @@ header.
 | File | Content |
 | --- | --- |
 | `scale-session-2026-11-28.txt` | `scale_probe` RESULT lines of the BCM2712 scale session (TEST_ONLY, XR24; destination 960x540 and 1920x1080 runs) |
+| `downscale-ladder-2026-11-30.txt` | downscale-ladder excerpts of the RPi5 session (runs 3 to 6; the full run logs are not recorded) |
+| `pending-basic-2026-11-29.txt` | `pending_probe` run on the RPi5 (`--flips 8`, `--replace`), quoted from the session note |

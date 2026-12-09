@@ -214,3 +214,5 @@ has a `#` header (date, kernel, what was read, scrub note).
 | File | Content |
 | --- | --- |
 | `zpos-probe-2026-11-28.txt` | `zpos_probe` run on the NanoPC-T6: ZPOS cases (distinct and equal zpos on planes 33 and 45) and their results |
+| `pending-commit-2026-11-30.txt` | `pending_probe` run on the NanoPC-T6 (`--flips 60`), quoted from the session note |
+| `rotation-session-2026-11-28.txt` | `rotation_probe` TEST_ONLY lines of the NanoPC-T6 (nothing committed), copied from the session note |
