@@ -78,6 +78,13 @@ run $args $text >full.md 2>full.err
 rc=$?
 [ "$rc" = 0 ] || { cat full.err >&2; die "full run exit $rc, want 0"; }
 grep -q '<[^<>]*>' full.md && die "placeholders remain in the full report"
+# the template's own image links (m3-am62p/sceneN.png) must resolve next to the report
+mkdir m3-am62p
+n=1
+while [ "$n" -le 8 ]; do
+    printf 'PNG' >"m3-am62p/scene$n.png"
+    n=$((n + 1))
+done
 sh "$here/check-m3-report.sh" full.md >chk.out 2>&1 || { cat chk.out >&2; die "check-m3-report rejects the filled report"; }
 echo "ok: full run, check-m3-report accepts"
 
@@ -93,7 +100,9 @@ has '| 4 | 6 | 6 | yes |'
 has 'Latched equals commits in every scene.'
 has '- Scene 8 (refused-foreign-safety): status -16, expected'
 has '- Scene 2: released 1 (expected 1)'
-has '[photo-scene3.png](photos/photo-scene3.png)'
+# The template has no '- Photo N:' lines any more (it carries image links
+# m3-am62p/sceneN.png itself), so the filler has no photo line to fill.
+has '![scene 3](m3-am62p/scene3.png)'
 has 'camera-check PASS 1 of 1 checks pass'
 has 'camera-check FAIL 1 of 2 checks pass; failed: left'
 has 'camera-check BLOCKED no camera frame'
@@ -110,7 +119,6 @@ rc=$?
 [ "$rc" = 1 ] || die "partial run exit $rc, want 1"
 grep -q 'no usable camera-check verdict for scene 3' part.err || die "scene 3 verdict not reported"
 grep -q 'no photograph for scene 7' part.err || die "scene 7 photo not reported"
-grep -q 'unfilled .*<photo-scene7.png>' part.err || die "photo placeholder not listed"
 grep -q 'unfilled .*Image:\|unfilled .*file name, size' part.err || die "image placeholder not listed"
 grep -F -q 'Scene 3: camera-check <PASS|FAIL|SKIP|BLOCKED> <detail>' part.md || die "scene 3 placeholder not kept"
 echo "ok: partial run exit 1, placeholders listed"
