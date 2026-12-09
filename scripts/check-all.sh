@@ -29,7 +29,11 @@
 #                 the WP0 Later tests (check-wp0-later-pages, wp0-later-run,
 #                 wp0-later-summary, wp0-later-synthetic),
 #                 m2-pipeline.test.sh and m2scene-trace.test.sh (the last two
-#                 are skipped when python3 or cargo is missing).
+#                 are skipped when python3 or cargo is missing),
+#                 the M3-03 host tests (GO-bit sampler, params, console
+#                 compare, trace-extract, r5f-run, report check, map-symbol,
+#                 photo manifest, scenes, params-check, sanitize; python3 or
+#                 cc needed, no device, no Zephyr SDK).
 #                 The three that take a base ref get origin/main and are
 #                 skipped with a message when it does not resolve.
 #                 These are not CI steps; without --lint nothing changes.
@@ -194,7 +198,13 @@ if [ "$lint" -eq 1 ]; then
         twoplane-expect:python3 check-readme-docs: \
         check-wp5-claims: check-wp5-docs: imx95-m7-uart-capture: \
         check-wp0-later-pages: wp0-later-run: \
-        wp0-later-summary:python3 wp0-later-synthetic:python3; do
+        wp0-later-summary:python3 wp0-later-synthetic:python3 \
+        am62p-gobit-sample:python3 am62p-m3-03-params:python3 \
+        am62p-m3-03-console-compare:python3 am62p-trace-extract-m3-03:python3 \
+        am62p-r5f-run-m3-03:python3 check-m3-03-report: \
+        map-symbol-provider:python3 am62p-photo-manifest:python3 \
+        am62p-scenes-m3-03:python3 check-am62p-m3-03-params:cc \
+        check-am62p-m3-03-sanitize:cc; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
