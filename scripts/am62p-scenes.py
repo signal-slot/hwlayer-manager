@@ -156,6 +156,25 @@ HOLD = re.compile(r"\bHOLD (\d+) ([a-z0-9-]+): expect app ([a-z]+), "
                   r"safety rect (left|right|full)(?:; (.*?))?\s*$")
 
 
+def hold_absent(line):
+    """Colour that must NOT appear for this HOLD line, or None.
+
+    Only 12 cache-flush has one (m3_03_scenes.c scene12 12a): the buffer was
+    drawn with the cache clean over a buffer whose previous app colour is
+    the other one of blue/green (a_colour = the one that is not on the panel
+    now), so a missed clean would leave bands of that stale colour. The
+    check is made in every region that positively expects the app colour.
+    12 cache-no-flush gets none on purpose: without the clean the source
+    study (docs/m3-03-cache-coherency-source.md, scene 12b) allows white (an
+    uncached buffer), the old colour or black bands (a cached buffer); the
+    photograph decides, so no colour is illegitimate there.
+    """
+    m = HOLD.search(line)
+    if m and int(m.group(1)) == 12 and m.group(2) == "cache-flush":
+        return {"blue": GREEN, "green": BLUE}.get(m.group(3))
+    return None
+
+
 def hold_scene(line):
     """(app colour or None, safety side) of a HOLD line of scenes 9 to 12.
 
@@ -225,6 +244,11 @@ def cmd_expect(argv):
     which = (hold_scene(opts["--hold"]) if opts["--hold"] is not None
              else scene_number(opts["--scene"]))
     d = expect(which, tol, rot, opts["--panel"], corners)
+    if opts["--hold"] is not None:
+        stale = hold_absent(opts["--hold"])
+        if stale is not None:
+            d["absent"] = [{"colour": stale, "region": r["name"]}
+                           for r in d["regions"] if r["expect"] == which[0]]
     json.dump(d, sys.stdout, indent=1)
     sys.stdout.write("\n")
     return 0

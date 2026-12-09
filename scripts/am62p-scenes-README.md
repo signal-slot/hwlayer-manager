@@ -102,6 +102,17 @@ colour that shows only for a moment between two photographs is not seen. Scene
 others: what the camera shows there is judged against the console, not
 against this EXPECT alone.
 
+One exception: for `HOLD 12 cache-flush` (12a, cache cleaned) the EXPECT
+also has an `absent` list (see `camera-check-README.md`): the other one of
+blue and green, the colour the buffer showed before, must stay below the
+default threshold in every region that expects the new colour (the same
+regions as the positive check). A missed clean would leave bands of it. For
+12b (`cache-no-flush`) no `absent` entry is emitted on purpose: without the
+clean the source study (`docs/m3-03-cache-coherency-source.md`) allows white
+(uncached buffer), bands of the old colour or black (cached buffer), so no
+colour is illegitimate there. All other HOLD lines give the same JSON as
+before.
+
 **A photograph is judged together with the console and the register log,
 never alone.** A passing picture does not make a scene pass, and a failing
 one is read with the firmware's own `SCENE` lines and the registers before
@@ -144,6 +155,8 @@ lines, a failed scene, a missing scene, malformed lines and so on.
 `scripts/check-am62p-m3-03-c.sh` (`testdata/am62p-scenes/m3-03-holds.log`; at
 least one for each of scenes 9 to 12), makes the EXPECT of each, and checks
 with `camera-check.py` that a synthetic picture of its colour and side passes
-and that the other side and a magenta application plane fail. It also covers
+and that the other side and a magenta application plane fail. It also checks
+the scene 12 `absent` entries: a stale-colour band on a cache-flush picture
+fails, a clean picture passes, and cache-no-flush and other holds have none. It also covers
 yellow, magenta (refused) and white, `--hold` against `--scene` for the same
 colour and side, and malformed lines (exit 2).
