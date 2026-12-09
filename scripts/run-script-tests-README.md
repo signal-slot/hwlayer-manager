@@ -1,7 +1,8 @@
 # run-script-tests
 
 `run-script-tests.sh` is a plain host-test runner: it finds every
-`scripts/*.test.sh` and `scripts/**/*.test.sh`, runs each with `sh` from the
+`scripts/*.test.sh` and `scripts/**/*.test.sh`, runs each with the interpreter its
+shebang names (`bash` for a bash shebang, `sh` otherwise) from the
 repository root, prints one result line per test and a summary, and exits
 non-zero if any test failed. POSIX sh; no dependencies beyond `sh`, `find`,
 `sort`, `mktemp` and `sed`.
@@ -21,11 +22,16 @@ tools are missing, see `scripts/check-all.sh`.
 - **Discovery.** Every file named `*.test.sh` under `scripts/`, any depth,
   in `LC_ALL=C` name order. Nothing is skipped and nothing is hard-coded;
   the list is exactly what `--list` prints.
-- **Execution.** Each test runs as `sh scripts/<name>.test.sh` from the
-  repository root (from any depth: `scripts/sub/x.test.sh` runs as
-  `sh scripts/sub/x.test.sh`). The executable bit is irrelevant; the runner
-  invokes `sh` itself.
-- **Verdict.** A test passes when `sh` exits 0 and fails on any other exit
+- **Execution.** Each test runs as `<interp> scripts/<name>.test.sh` from
+  the repository root (from any depth), where `<interp>` is `bash` when the
+  first line is a bash shebang (`#!/bin/bash`, `#!/usr/bin/env bash`, with
+  or without arguments) and `sh` otherwise. A bash test FAILs with a message
+  if bash is not installed. The executable bit is irrelevant; the runner
+  invokes the interpreter itself. A test with an `sh` shebang must pass under
+  a POSIX sh such as dash (no `[[ ]]`, arrays, `local -a`, `$'..'`, `<<<`,
+  `pipefail`, `echo -e`, `set -m` without a tty); use a bash shebang only when
+  the test needs bash and the script under test is bash.
+- **Verdict.** A test passes when its interpreter exits 0 and fails on any other exit
   status (non-zero, a signal, a missing file). The test's standard output
   and standard error are captured: a pass prints only its `PASS` line; a
   fail prints its `FAIL` line followed by the exit status and the captured
