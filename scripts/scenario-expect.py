@@ -233,10 +233,16 @@ def pending_loss(w, h):
     scenarios.rs revoke(): with the provoke it commits ONE more frame, both
     planes filled GREY over their whole size (pending_pair, the top plane too,
     so GREY on GREY), and revokes the lease before reading any event. The
-    frame is either latched (the picture is uniform GREY) or dropped
-    (device_lost, the screen keeps the last sweep frame, which no one fixes:
-    the kernel and the lessor decide). Only the GREY case is stated; probe
-    areas are kept clear of every edge.
+    pending-loss picture is that uniform GREY extra pending frame, whatever
+    the engine reports about it. On the boards (RPi5 2026-12-08, NanoPC-T6
+    2026-12-09) the pending flip was reported dropped (device_lost) in the
+    trace, yet the picture about 22 s into the hold was uniform grey and
+    camera-check judged it PASS: dropped(device_lost) is counted in the
+    trace, not seen in the picture, and grey does not mean the flip was
+    reported latched. What the source does not fix is what the screen shows;
+    a different picture (the last sweep frame, or what the kernel or fbcon
+    puts there) is a fail to be read against the harness's pending_outcome
+    reason, not necessarily a bug. Probe areas are kept clear of every edge.
     """
     return [(n, r, GREY) for n, r in probe_regions()]
 
