@@ -139,8 +139,12 @@ check "failing command: weston active again" state_is u.weston active
 for sg in TERM INT; do
 	reset
 	echo active > "$MOCK_DIR/u.weston"
-	set -m # job control: a background job otherwise has SIGINT ignored
-	sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
+	# A background job of a non-interactive sh has SIGINT ignored, and `set -m`
+	# (job control) needs a tty, which dash refuses without one. So exec the
+	# guard from python3 with SIGINT back at its default.
+	python3 -I -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
 	gp=$!
 	i=0
 	while [ ! -s "$T/sf" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
@@ -149,7 +153,6 @@ for sg in TERM INT; do
 	kill -$sg $gp
 	wait $gp
 	rc=$?
-	set +m
 	check "SIG$sg: weston active again" state_is u.weston active
 	if [ $sg = TERM ]; then want=143; else want=130; fi
 	check "SIG$sg: exit status 128+signal" eq $rc $want
@@ -240,8 +243,9 @@ cat > "$T/slowbin/systemctl" << EOF
 exec "$T/bin/systemctl" "\$@"
 EOF
 chmod +x "$T/slowbin/systemctl"
-set -m
-PATH=$T/slowbin:$PATH sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
+PATH=$T/slowbin:$PATH python3 -I -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' sh "$script" run --drm-master "$T/sf" -- sleep 30 > "$T/out" 2>&1 &
 gp=$!
 wait_for grep -qsx 'stop weston.service' "$MOCK_DIR/log"
 sleep 0.3
@@ -251,7 +255,6 @@ kill -TERM $gp 2> /dev/null
 kill -INT $gp 2> /dev/null
 wait $gp
 rc=$?
-set +m
 check "repeat signals: exit status 143 from the first TERM" eq $rc 143
 check "repeat signals: weston started exactly once" eq "$(starts weston.service)" 1
 check "repeat signals: gdm started exactly once" eq "$(starts gdm.service)" 1
