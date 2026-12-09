@@ -60,6 +60,53 @@ The background of scenes 1 and 5 to 8 is expected black. If the controller's
 background is not black, the board shows it: change the colour in the JSON and
 record it in the report.
 
+## expect --hold: the M3-03 HOLD states
+
+The M3-03 app (`tests/board/am62p_r5f_m3_03`, scenes 9 to 12) prints a line
+before each photographed state (`hold()` in `src/m3_03_scenes.c`):
+
+```
+HOLD 9 producer-stop-c: expect app yellow, safety rect left
+HOLD 9 producer-stop-a: expect app blue, safety rect left; the magenta half-drawn frame must not appear
+```
+
+```
+python3 scripts/am62p-scenes.py expect --hold "HOLD 9 producer-stop-c: expect app yellow, safety rect left" \
+        --width 1280 --height 800 > expect-9c.json
+python3 scripts/camera-check.py hold-9c.jpg expect-9c.json
+```
+
+`--hold` replaces `--scene` (exactly one of them); the other options are the
+same. Text before `HOLD` (a trace prefix) and CR are ignored; the `; note` is
+read and dropped. The EXPECT has the same regions as scenes 2 to 5: the red
+rectangle on its side and the application colour in the opposite rectangle
+position and above and below (`full` and `off` are accepted too). Colours
+(`m3_03.h`, RGB565 full channels expanded to 255): yellow `(255,255,0)`,
+white `(255,255,255)`, plus blue and green as above; magenta `(255,0,255)` is
+a constant of the script only.
+
+Exit 2 for a line that is not a HOLD line, a scene outside 9..12, a colour
+that is not blue, green, yellow, white or off (so also `other`), a side that is
+not left, right or full, or **a line that expects magenta**: magenta is
+scene 9a's half-drawn frame and must never be expected on the panel.
+
+**What this checks.** `camera-check.py` has no "must not appear" colour, so
+the EXPECT is a positive expectation of the frame that stays on the panel
+(the last frame): the notes "the magenta frame must not appear", "the yellow
+frame must not appear", "the other application colour must not stay on" are
+not in the JSON. A forbidden colour on the panel still fails, because the
+regions that must show the expected colour then differ from it by more than the
+tolerance (the tests check a magenta picture against every HOLD line). A
+colour that shows only for a moment between two photographs is not seen. Scene
+12b (`cache-no-flush`, the negative control) is only a hold line like the
+others: what the camera shows there is judged against the console, not
+against this EXPECT alone.
+
+**A photograph is judged together with the console and the register log,
+never alone.** A passing picture does not make a scene pass, and a failing
+one is read with the firmware's own `SCENE` lines and the registers before
+anything is concluded.
+
 ## summary
 
 Reads a console capture (the remoteproc trace buffer, or the UART; `-` for
@@ -83,6 +130,7 @@ a missing `RESULT` line. Exit 1 for a table with a `FAIL` row or `RESULT FAIL`.
 
 ```
 sh scripts/am62p-scenes.test.sh
+sh scripts/am62p-scenes-m3-03.test.sh
 ```
 
 Draws a synthetic picture of each scene from the firmware's integer geometry
@@ -91,3 +139,11 @@ Draws a synthetic picture of each scene from the firmware's integer geometry
 runs `summary` on `testdata/am62p-scenes/host-run.log` (the host run's console
 of the board test doc, on a 96×48 fake panel) and on variants of it: prefixed
 lines, a failed scene, a missing scene, malformed lines and so on.
+
+`am62p-scenes-m3-03.test.sh` takes the nine HOLD lines of the host run of
+`scripts/check-am62p-m3-03-c.sh` (`testdata/am62p-scenes/m3-03-holds.log`; at
+least one for each of scenes 9 to 12), makes the EXPECT of each, and checks
+with `camera-check.py` that a synthetic picture of its colour and side passes
+and that the other side and a magenta application plane fail. It also covers
+yellow, magenta (refused) and white, `--hold` against `--scene` for the same
+colour and side, and malformed lines (exit 2).
