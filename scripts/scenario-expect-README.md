@@ -43,17 +43,18 @@ tolerance 40; `--panel`, `--tolerance` etc. as for the other scenarios.
   loss the sweep frames are drawn; then one more frame is committed with both
   planes filled `colour::GREY` over their whole size (the top plane too, so it
   is GREY on GREY), and the lease is revoked before any event is read.
-- *Not fixed by the source*: what the screen shows after the revoke. If the
-  pending flip latched, the last scanned-out frame is the grey one: uniform
-  grey. If it was dropped (`dropped(device_lost)`) the screen may keep the last
-  sweep frame, or whatever the kernel or fbcon puts there; the harness's
-  `pending_outcome` reason says which of the two happened. The EXPECT states
-  only the grey case, so a different picture is a fail to be read against that
-  reason, not necessarily a bug.
-- *Observed* (not by this change): the RPi5 picture about 24 s after the
-  revoke on 2026-12-08 was a uniform grey screen, which agrees with the
-  latched case. This is an inference from one picture; no verdict is claimed
-  here.
+- *Not fixed by the source*: what the screen shows after the revoke. The
+  harness's `pending_outcome` reason and the picture can disagree: a flip the
+  engine reports as `dropped(device_lost)` may still have been scanned out. A
+  different picture (the last sweep frame, or what the kernel or fbcon puts
+  there) is a fail to be read against that reason, not necessarily a bug.
+- *Observed* (not by this change): on the RPi5 on 2026-12-08 the run gave
+  `dropped(device_lost)` for the pending flip and the picture about 22 s into
+  the hold was a uniform grey screen, which camera-check judged PASS against
+  this EXPECT. So grey does not mean the flip was reported latched. This is
+  inferred from that one board: the kernel probably scanned the grey frame out
+  while the engine reported it dropped, because the lease was revoked before
+  the event was read.
 
 `move`, `rotate` and `revoke` have no `--seconds` hold: the picture is taken
 during the run, so give them a `--frames` large enough to last (the bar and the

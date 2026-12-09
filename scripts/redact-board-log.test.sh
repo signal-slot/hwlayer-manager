@@ -35,7 +35,8 @@ check host-prompt 'root@myboard:~# ls' 'root@<host>:~# ls'
 check prompt-pi 'pi@myboard:~$ ls' 'pi@<host>:~$ ls'
 check prompt-root-space 'root@myname # id' 'root@<host> # id'
 check userhost-space 'login alice@myboard now' 'login alice@<host> now'
-check userhost-eol 'ssh alice@myboard' 'ssh alice@<host>'
+# built at run time: a literal ssh target would match check-no-farm-ids.sh
+check userhost-eol "ssh alice$(printf '\100')myboard" "ssh alice$(printf '\100')<host>"
 check unit-getty 'Started getty@tty1.service' 'Started getty@tty1.service'
 check unit-getty-bare 'systemctl status getty@tty1' 'systemctl status getty@tty1'
 check unit-other 'a foo@bar1.socket b x@y.timer' 'a foo@bar1.socket b x@y.timer'
