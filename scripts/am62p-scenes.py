@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The AM62P R5F board test's eight scenes: camera-check EXPECT and console summary.
 
-  am62p-scenes.py expect --scene N|NAME --width W --height H [--tolerance N]
+  am62p-scenes.py expect --scene N|NAME|--hold "HOLD line" --width W --height H [--tolerance N]
                   [--rotation N] [--panel full|corners] [--corners x,y,...]
   am62p-scenes.py summary CONSOLE|-
 
@@ -27,6 +27,13 @@ RED = [255, 0, 0]
 # 5 or 6 bit channel, expanded to 8 bits, is 255 (the camera shows about 248).
 BLUE = [0, 0, 255]
 GREEN = [0, 255, 0]
+# m3_03.h M3_APP_YELLOW 0xFFE0, M3_APP_MAGENTA 0xF81F, M3_APP_WHITE 0xFFFF
+# (RGB565): full channels expand to 255 as above. Magenta is the half-drawn
+# frame of scene 9a and must never be expected on the panel: a HOLD line that
+# expects it is refused (see hold_scene()).
+YELLOW = [255, 255, 0]
+MAGENTA = [255, 0, 255]
+WHITE = [255, 255, 255]
 # The controller's background: black expected (docs/board-test-am62p-r5f.md).
 BLACK = [0, 0, 0]
 
@@ -84,6 +91,10 @@ def shrink(r, f=0.25):
 
 def regions(scene):
     name, app, safety = SCENES[scene]
+    return regions_for(app, safety)
+
+
+def regions_for(app, safety):
     under = app if app is not None else BLACK
     out = []
     if safety == "full":
@@ -102,6 +113,13 @@ def regions(scene):
 
 
 def expect(scene, tolerance, rotation, mode, corners):
+    if isinstance(scene, tuple):
+        return expect_for(scene[0], scene[1], tolerance, rotation, mode, corners)
+    return expect_for(SCENES[scene][1], SCENES[scene][2], tolerance, rotation,
+                      mode, corners)
+
+
+def expect_for(app, safety, tolerance, rotation, mode, corners):
     if mode == "full":
         panel = {"corners": [[0, 0], [1, 0], [1, 1], [0, 1]], "unit": "frac"}
     else:
@@ -113,7 +131,7 @@ def expect(scene, tolerance, rotation, mode, corners):
                  "unit": "frac"}
     return {"rotation": rotation, "panel": panel, "tolerance": tolerance,
             "regions": [{"name": n, "rect": r, "expect": c}
-                        for n, r, c in regions(scene)]}
+                        for n, r, c in regions_for(app, safety)]}
 
 
 def scene_number(s):
@@ -129,8 +147,41 @@ def scene_number(s):
     return n
 
 
+# m3_03_scenes.c hold(): "HOLD <n> <name>: expect app <colour>, safety rect
+# <side>[; <note>]". colour_name() prints blue, green, yellow, magenta, white
+# or "other"; the side is left or right (full and off are accepted too).
+HOLD_COLOURS = {"blue": BLUE, "green": GREEN, "yellow": YELLOW, "white": WHITE,
+                "off": None}
+HOLD = re.compile(r"\bHOLD (\d+) ([a-z0-9-]+): expect app ([a-z]+), "
+                  r"safety rect (left|right|full)(?:; (.*?))?\s*$")
+
+
+def hold_scene(line):
+    """(app colour or None, safety side) of a HOLD line of scenes 9 to 12.
+
+    The EXPECT is a positive expectation of the frame that stays on the panel:
+    the colours a note says must not appear (magenta in 9a, yellow in 9b, the
+    other colour in 11) are not in the JSON, and camera-check.py has no
+    negative expectation. The regions that must show the expected colour
+    already fail if another one is on the panel; the console and register log
+    still have to be read with the picture.
+    """
+    m = HOLD.search(line)
+    if not m:
+        raise InputError("malformed HOLD line: %s" % line.strip())
+    n, colour, side = int(m.group(1)), m.group(3), m.group(4)
+    if not 9 <= n <= 12:
+        raise InputError("HOLD scene %d is not one of 9..12: %s" % (n, line.strip()))
+    if colour == "magenta":
+        raise InputError("a HOLD line must not expect magenta (the half-drawn "
+                         "frame never stays on the panel): %s" % line.strip())
+    if colour not in HOLD_COLOURS:
+        raise InputError("unknown application colour %r in HOLD line" % colour)
+    return HOLD_COLOURS[colour], side
+
+
 def cmd_expect(argv):
-    opts = {"--scene": None, "--width": None, "--height": None,
+    opts = {"--scene": None, "--hold": None, "--width": None, "--height": None,
             "--tolerance": "60", "--rotation": "180", "--panel": "full",
             "--corners": None}
     i = 0
@@ -143,9 +194,11 @@ def cmd_expect(argv):
             raise InputError("missing value for " + a)
         opts[a] = argv[i]
         i += 1
-    for k in ("--scene", "--width", "--height"):
+    if (opts["--scene"] is None) == (opts["--hold"] is None):
+        raise InputError("give exactly one of --scene and --hold")
+    for k in ("--width", "--height"):
         if opts[k] is None:
-            raise InputError("usage: am62p-scenes.py expect --scene N|NAME "
+            raise InputError("usage: am62p-scenes.py expect --scene N|NAME|--hold LINE "
                              "--width W --height H [--tolerance N] "
                              "[--rotation N] [--panel full|corners] [--corners x,y,...]")
     try:
@@ -169,7 +222,9 @@ def cmd_expect(argv):
     # The firmware's rectangle (scenes.c scenes_rect) must fit the panel.
     if w < 12 or h < 4:
         raise InputError("panel too small for the scenes")
-    d = expect(scene_number(opts["--scene"]), tol, rot, opts["--panel"], corners)
+    which = (hold_scene(opts["--hold"]) if opts["--hold"] is not None
+             else scene_number(opts["--scene"]))
+    d = expect(which, tol, rot, opts["--panel"], corners)
     json.dump(d, sys.stdout, indent=1)
     sys.stdout.write("\n")
     return 0
