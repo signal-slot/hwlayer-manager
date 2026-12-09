@@ -88,5 +88,41 @@ py "$tool" --photos "$root/p2" >/dev/null 2>&1
 py "$tool" --photos "$root/p2" --verdicts "$root/v2" --link-prefix /abs >/dev/null 2>&1
 [ $? = 2 ] && ok "absolute prefix refused" || bad "absolute prefix accepted"
 
+# 7. M3-03: --scenes 9-12 with several HOLDs per scene
+m=$root/m3
+mkdir "$m" "$m/p" "$m/v"
+for f in scene9-producer-stop-a scene9-producer-stop-a-restart scene9-producer-stop-b \
+         scene10-flip-sweep scene11-burst scene11-burst-long scene12-cache-flush \
+         scene12-cache-no-flush; do
+    echo "photo $f" > "$m/p/$f.jpg"
+    printf 'x\nVERDICT: PASS\n' > "$m/v/$f.txt"
+done
+echo '{"pass": false}' > "$m/v/scene11-burst-long.json"
+rm "$m/v/scene11-burst-long.txt"
+py "$tool" --photos "$m/p" --verdicts "$m/v" --link-prefix p --scenes 9-12 > "$m/o" 2> "$m/e" &&
+    ok "M3-03 manifest exits 0" || bad "M3-03 manifest failed: $(cat "$m/e")"
+[ "$(grep -c '^- Scene [0-9]* (hold ' "$m/o")" = 8 ] && ok "8 hold lines" || bad "not 8 hold lines"
+want=$(sha256sum "$m/p/scene9-producer-stop-a.jpg" | cut -d' ' -f1)
+grep -q "^- Scene 9 (hold producer-stop-a): camera-check PASS - \[scene9-producer-stop-a.jpg\](p/scene9-producer-stop-a.jpg) sha256 $want\$" "$m/o" &&
+    ok "hold line has link, sha256" || bad "hold line wrong"
+grep -q '^- Scene 11 (hold burst-long): camera-check FAIL' "$m/o" &&
+    ok "FAIL hold carried over (json)" || bad "FAIL hold missing"
+grep -q 'producer-stop-a-restart)' "$m/o" && ok "prefix-named holds kept apart" || bad "restart hold lost"
+py "$tool" --photos "$m/p" --verdicts "$m/v" --link-prefix p --scenes 9-12 --require-pass >"$m/o" 2>"$m/e"
+[ $? = 1 ] && [ ! -s "$m/o" ] && grep -q 'burst-long is FAIL' "$m/e" &&
+    ok "--require-pass rejects FAIL hold" || bad "--require-pass FAIL hold"
+rm "$m/v/scene12-cache-flush.txt"
+py "$tool" --photos "$m/p" --verdicts "$m/v" --link-prefix p --scenes 9-12 >"$m/o" 2>"$m/e"
+[ $? = 1 ] && [ ! -s "$m/o" ] && grep -q 'no camera-check output (scene12-cache-flush' "$m/e" &&
+    ok "missing hold verdict: exit 1" || bad "missing hold verdict"
+rm "$m/p/scene10-flip-sweep.jpg"
+py "$tool" --photos "$m/p" --verdicts "$m/v" --link-prefix p --scenes 9-12 >"$m/o" 2>"$m/e"
+grep -q 'scene 10: no photograph' "$m/e" && ok "scene without photo: reported" || bad "missing scene 10"
+py "$tool" --photos "$m/p" --verdicts "$m/v" --scenes 9-x >/dev/null 2>&1
+[ $? = 2 ] && ok "bad --scenes: exit 2" || bad "bad --scenes accepted"
+# default (no --scenes) ignores hold-named files and stays 1..8
+py "$tool" --photos "$m/p" --verdicts "$m/v" --link-prefix p >/dev/null 2>&1
+[ $? = 1 ] && ok "default still wants scenes 1..8" || bad "default changed"
+
 [ "$fail" = 0 ] && echo "am62p-photo-manifest.test: all ok"
 exit "$fail"
