@@ -24,7 +24,9 @@ t "counts: A4 differs from A1" grep -q '^| A4 | PASS | .*; trace: commit=30 latc
 t "counts: blocked row shows trace: none" grep -q '^| A3 | .*; trace: none (blocked) |$' "$T/counts.md"
 t "counts: one trace per row" test "$(grep -c 'trace: ' "$T/counts.md")" -eq 4
 t "none: no trace text" test "$(grep -c 'trace' "$T/none.md")" -eq 0
-t "malformed: bad record shown verbatim" grep -q '^| A1 | .*; trace: commit=60 latched=sixty released=59 dropped=0 |$' "$T/malformed.md"
+t "malformed: bad record shown verbatim" grep -q '^| A1 | .*; trace: commit=60 latched=sixty released=59 dropped=0; trace invalid: 1 malformed |$' "$T/malformed.md"
+t "malformed: valid row not flagged" test "$(grep -c 'invalid' "$T/malformed.md")" -eq 1
+t "counts: no invalid flag" test "$(grep -c 'invalid' "$T/counts.md")" -eq 0
 t "malformed: valid row still shown" grep -q '^| A2 | .*; trace: commit=120 latched=120 ' "$T/malformed.md"
 
 [ $fail -eq 0 ] && echo "all ok"
