@@ -114,6 +114,56 @@ py "$tool" expect --scene 3 --width $W --height $H > "$root/s3.json"
 py "$tool" expect --hold "HOLD 9 x: expect app green, safety rect left" --width $W --height $H > "$root/h3.json"
 cmp -s "$root/s3.json" "$root/h3.json" && ok "hold JSON equals the scene JSON" || bad "hold vs scene JSON"
 
+# Scene 12 cache-flush: the previous frame's colour (the other of blue/green) must
+# be absent in every region that expects the new colour; cache-no-flush gets no absent entry.
+cat > "$root/band.py" <<'P'
+import sys
+# band.py IN OUT R G B: paints a band across the bottom 8% of the (upside-down)
+# picture, the width from 5% to 95%, in the given colour.
+src, out = sys.argv[1], sys.argv[2]
+c = bytes(int(v) for v in sys.argv[3:6])
+d = open(src, "rb").read()
+hdr, body = d.split(b"255\n", 1)
+hdr += b"255\n"
+w, h = (int(v) for v in hdr.split()[1:3])
+b = bytearray(body)
+for y in range(h):
+    if y < int(h * 0.08):  # top rows of the stored file = bottom of the panel
+        for x in range(int(w * 0.05), int(w * 0.95)):
+            b[(y * w + x) * 3:(y * w + x) * 3 + 3] = c
+open(out, "wb").write(hdr + bytes(b))
+P
+cat > "$root/absent.py" <<'P'
+import json, sys
+d = json.load(open(sys.argv[1]))
+a = d.get("absent")
+if sys.argv[2] == "none":
+    assert a is None, a
+else:
+    want = json.loads(sys.argv[2])
+    under = {r["name"] for r in d["regions"] if r["expect"] == json.loads(sys.argv[3])}
+    assert a and under and {e["region"] for e in a} == under, (a, under)
+    assert all(e["colour"] == want for e in a), a
+P
+for pair in "green blue" "blue green"; do
+    set -- $pair
+    line="HOLD 12 cache-flush: expect app $1, safety rect left"
+    py "$tool" expect --hold "$line" --width $W --height $H > "$root/f.json"
+    exp=$(py -c "print({'blue':[0,0,255],'green':[0,255,0]}['$1'])" | tr -d ' ')
+    old=$(py -c "print({'blue':[0,0,255],'green':[0,255,0]}['$2'])" | tr -d ' ')
+    py "$root/absent.py" "$root/f.json" "$old" "$exp" && ok "12 cache-flush $1: absent $2 in the app regions" || bad "absent entry for $1"
+    # shellcheck disable=SC2046
+    py "$root/render.py" $(rgb "$1") left $W $H "$root/f1.ppm"
+    py "$cam" "$root/f1.ppm" "$root/f.json" > /dev/null && ok "clean $1 picture passes with absent" || bad "clean $1 picture"
+    # shellcheck disable=SC2046
+    py "$root/band.py" "$root/f1.ppm" "$root/f2.ppm" $(rgb "$2")
+    py "$cam" "$root/f2.ppm" "$root/f.json" > /dev/null && bad "old-frame $2 band passes" || ok "old-frame $2 band fails"
+done
+py "$tool" expect --hold "HOLD 12 cache-no-flush: expect app white, safety rect right; photograph decides" --width $W --height $H > "$root/nf.json"
+py "$root/absent.py" "$root/nf.json" none && ok "12 cache-no-flush has no absent entry" || bad "cache-no-flush has absent"
+py "$tool" expect --hold "HOLD 9 producer-stop-a: expect app blue, safety rect left" --width $W --height $H > "$root/o.json"
+py "$root/absent.py" "$root/o.json" none && ok "other holds have no absent entry" || bad "other hold has absent"
+
 # Rejected input: exit 2.
 while IFS= read -r args; do
     eval "py \"\$tool\" expect --width $W --height $H $args" > /dev/null 2> "$root/rej.err"

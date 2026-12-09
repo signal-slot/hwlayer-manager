@@ -156,6 +156,27 @@ HOLD = re.compile(r"\bHOLD (\d+) ([a-z0-9-]+): expect app ([a-z]+), "
                   r"safety rect (left|right|full)(?:; (.*?))?\s*$")
 
 
+def hold_absent(line):
+    """Colour that must NOT appear for this HOLD line, or None.
+
+    Only 12 cache-flush has one (m3_03_scenes.c scene12 12a). The colour is
+    the other one of blue/green, i.e. the app colour of the frame that was
+    on the panel before 12a: it must not stay in the app regions (a missed
+    flip or latch would show it). It is NOT a cache-miss detector: the
+    stale memory in 12a is the old content of the buffer drawn, which
+    scene 11 already filled with the new colour, so a missed clean cannot
+    show there. The check is made in every region that positively expects
+    the app colour. 12 cache-no-flush gets none on purpose: without the
+    clean the source study (docs/m3-03-cache-coherency-source.md, scene 12b)
+    allows white (an uncached buffer), bands of the old colour or black (a
+    cached buffer); the photograph decides, so no colour is illegitimate.
+    """
+    m = HOLD.search(line)
+    if m and int(m.group(1)) == 12 and m.group(2) == "cache-flush":
+        return {"blue": GREEN, "green": BLUE}.get(m.group(3))
+    return None
+
+
 def hold_scene(line):
     """(app colour or None, safety side) of a HOLD line of scenes 9 to 12.
 
@@ -225,6 +246,11 @@ def cmd_expect(argv):
     which = (hold_scene(opts["--hold"]) if opts["--hold"] is not None
              else scene_number(opts["--scene"]))
     d = expect(which, tol, rot, opts["--panel"], corners)
+    if opts["--hold"] is not None:
+        old = hold_absent(opts["--hold"])
+        if old is not None:
+            d["absent"] = [{"colour": old, "region": r["name"]}
+                           for r in d["regions"] if r["expect"] == which[0]]
     json.dump(d, sys.stdout, indent=1)
     sys.stdout.write("\n")
     return 0
