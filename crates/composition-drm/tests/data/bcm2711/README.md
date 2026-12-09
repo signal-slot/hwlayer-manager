@@ -207,3 +207,5 @@ board, debugfs already mounted, read-only, scrubbed with
 | --- | --- |
 | `pending-basic-2026-11-28.txt` | `pending_probe` run (`--flips 30`, then `--replace`), quoted from the session note: FLIP lines with vblank counters and submit-to-event times |
 | `scale-session-2026-11-28.txt` | `scale_probe` RESULT/SCALE lines of the CM4 scale session (TEST_ONLY, XR24 linear, destination 960x540), copied from the session note |
+| `downscale-ladder-2026-11-30.txt` | downscale-ladder session of the reTerminal CM4 (BCM2711 HVS5), three runs in the session doc's order; the doc elides the PLANE format lists |
+| `pending-2026-11-29.txt` | `pending_probe` runs on the CM4 (`--flips 10`, three `--replace` runs, `--replace-blocking`, `--cursor-move`), quoted from the session note |
