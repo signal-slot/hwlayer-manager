@@ -39,7 +39,7 @@ case $variant in ''|plane-alpha) ;; *) echo "unknown --variant: $variant" >&2; e
 [ -n "$board" ] || board=TODO
 
 # Drop any value that looks like an address, host name, serial or UART path.
-scrub='([0-9]+[.]){3}[0-9]+|/dev/tty|/dev/serial|[0-9a-fA-F][0-9a-fA-F]([:-][0-9a-fA-F][0-9a-fA-F]){5}|[A-Za-z0-9_.-]+@[A-Za-z]|[Ss]erial|[A-Za-z]+-[a-z0-9]+-[0-9]{8}'
+scrub='[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+|/dev/tty|/dev/serial|[0-9a-fA-F][0-9a-fA-F][:-][0-9a-fA-F][0-9a-fA-F][:-][0-9a-fA-F][0-9a-fA-F][:-][0-9a-fA-F][0-9a-fA-F][:-][0-9a-fA-F][0-9a-fA-F][:-][0-9a-fA-F][0-9a-fA-F]|[A-Za-z0-9_.-]+@[A-Za-z]|[Ss]erial|[A-Za-z]+-[a-z0-9]+-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
 board=$(printf '%s\n' "$board" | awk -v re="$scrub" '{ print ($0 ~ re) ? "TODO" : $0 }')
 
 field() { # key -> value of the first key=value line, or TODO
