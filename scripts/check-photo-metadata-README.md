@@ -9,6 +9,7 @@ names, host names or GPS. Python 3, standard library only, no network.
 ```
 python3 -I scripts/check-photo-metadata.py check [PATH...]
 python3 -I scripts/check-photo-metadata.py strip IN OUT
+sh scripts/check-photo-metadata.sh [PATH...]   # default: pictures under docs/
 sh scripts/check-photo-metadata.test.sh
 ```
 

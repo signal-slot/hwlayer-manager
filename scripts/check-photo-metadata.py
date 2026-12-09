@@ -102,6 +102,8 @@ def jpeg_meta(data, seg):
         return None
     if m == 0xEE and body.startswith(b"Adobe"):
         return None  # colour transform flag, needed to decode CMYK/YCCK
+    if m not in (0xE0, 0xE1, 0xE2, 0xED, 0xEE) and len(body) <= 4:
+        return None  # too short to hold a name, serial or position (KVM encoders write 2 bytes)
     if body.startswith(b"Exif\0"):
         why = "EXIF"
     elif body.startswith(b"http://ns.adobe.com/xap/1.0/"):
