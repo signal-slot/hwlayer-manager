@@ -60,13 +60,20 @@ else
     fail "d: check-m3-session-dir: $(tail -n 3 "$tmp/dir.out")"
 fi
 
-# (e) report fill + check, only when both tools exist
-if [ -f "$here/m3-report-fill.py" ] && [ -f "$here/check-m3-report.sh" ]; then
-    if python3 -I "$here/m3-report-fill.py" "$s" >"$tmp/report.md" 2>"$tmp/fill.err" &&
-        sh "$here/check-m3-report.sh" "$tmp/report.md" >"$tmp/rep.out" 2>&1; then
-        pass "e: m3-report-fill + check-m3-report"
+# (e) report fill, only when the tool exists. This session holds only
+# placeholder photographs and a placeholder board-info, so placeholders
+# remain: the filler must run (exit 0, or 1 = placeholders listed; 2 is an
+# input error) and write a report. check-m3-report.sh needs real photographs
+# and values; scripts/m3-report-fill.test.sh runs it on a fully filled report.
+if [ -f "$here/m3-report-fill.py" ]; then
+    python3 -I "$here/m3-report-fill.py" --date 2026-01-01 --console "$tmp/board.txt" \
+        --board-info "$s/board-info.md" --photos "$s/photos" --verdicts "$s/verdicts" \
+        >"$tmp/report.md" 2>"$tmp/fill.err"
+    frc=$?
+    if [ "$frc" -le 1 ] && [ -s "$tmp/report.md" ]; then
+        pass "e: m3-report-fill (exit $frc)"
     else
-        fail "e: report: $(cat "$tmp/fill.err"; tail -n 3 "$tmp/rep.out" 2>/dev/null)"
+        fail "e: report: exit $frc: $(tail -n 3 "$tmp/fill.err")"
     fi
 else
     skip "e: m3-report-fill.py not on this tip"
