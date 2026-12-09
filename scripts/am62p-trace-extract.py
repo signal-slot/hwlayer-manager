@@ -11,11 +11,17 @@ import re
 import sys
 
 SCENES = 8
-BANNER = re.compile(r"\bBEGIN hwlayer-manager board test am62p_r5f\b")
+BANNER = re.compile(r"\bBEGIN hwlayer-manager board test am62p_r5f(_m3_03)?\b")
+M3_BANNER = re.compile(r"\bBEGIN hwlayer-manager board test am62p_r5f_m3_03\b")
+# M3-03 console (tests/board/am62p_r5f_m3_03): scenes 9 to 12, which print the
+# scene number several times and not always with "status".
+M3_SCENE = re.compile(r"\bSCENE (\d+) \S")
+M3_SCENE9 = re.compile(r"\bSCENE 9 producer-stop-start:")
+M3_FIRST, M3_LAST = 9, 12
 SCENE = re.compile(r"\bSCENE (\d+) [a-z0-9-]+: status ")
 SCENE1 = re.compile(r"\bSCENE 1 [a-z0-9-]+:")
 SCENE_DONE = re.compile(r": (ok|FAIL)$")
-BANNER_LOOSE = re.compile(r"BEGIN hwlayer-manager board test am62p_r5f\b")
+BANNER_LOOSE = re.compile(r"BEGIN hwlayer-manager board test am62p_r5f(_m3_03)?\b")
 NUL_INSIDE = re.compile(rb"[^\0\n]\0+[^\0\n]")
 RESULT = re.compile(r"\bRESULT (PASS|FAIL)\b")
 
@@ -61,9 +67,14 @@ def main(argv):
     if not starts:
         starts = [i for i, l in enumerate(lines) if SCENE1.search(l)]
     if not starts:
+        starts = [i for i, l in enumerate(lines) if M3_SCENE9.search(l)]
+    if not starts:
         print("no run found: no banner and no SCENE 1 line", file=sys.stderr)
         return 1
     run = lines[starts[-1]:]
+    m3 = bool(M3_BANNER.search(run[0]) or M3_SCENE9.search(run[0]))
+    scene_re = M3_SCENE if m3 else SCENE
+    first, last = (M3_FIRST, M3_LAST) if m3 else (1, SCENES)
     end = next((i for i, l in enumerate(run) if RESULT.search(l)), None)
     body = run if end is None else run[:end + 1]
     if end is not None and len(run) > end + 1:
@@ -74,29 +85,32 @@ def main(argv):
     # point, so lines after the run's RESULT are the older run's tail and are
     # only dropped (warning). Without a cut start, a trailing SCENE sequence
     # that does not restart at 1 is a newer run mixed with this older one.
-    cut_start = not re.match(r"(BEGIN |SCENE \d|RESULT |board test:)", lines[0])
+    cut_start = not re.match(r"(BEGIN |SETUP|SCENE \d|RESULT |board test:)", lines[0])
     if end is not None and not cut_start:
-        nums = [int(m.group(1)) for m in map(SCENE.search, run[end + 1:]) if m]
-        if nums and (nums[0] != 1 or any(b <= a for a, b in zip(nums, nums[1:]))):
+        nums = [int(m.group(1)) for m in map(scene_re.search, run[end + 1:]) if m]
+        # M3-03 prints a scene number repeatedly, so only a fall counts there
+        if nums and (nums[0] != first or any(
+                (b < a) if m3 else (b <= a) for a, b in zip(nums, nums[1:]))):
             stale = nums
     truncated = None
-    if end is None and SCENE.search(body[-1]) and not SCENE_DONE.search(body[-1]):
+    if end is None and scene_re.search(body[-1]) and not SCENE_DONE.search(body[-1]) \
+            and not (m3 and re.search(r"\bSCENE \d+ skipped\b", body[-1])):
         truncated = body[-1]
         body = body[:-1]
     have = set()
     for l in body:
-        m = SCENE.search(l)
+        m = scene_re.search(l)
         if m:
             have.add(int(m.group(1)))
     problems = []
     if end is None:
         problems.append("no RESULT line")
-    missing = [n for n in range(1, SCENES + 1) if n not in have]
+    missing = [n for n in range(first, last + 1) if n not in have]
     if missing:
         problems.append("missing SCENE " + ", ".join(map(str, missing)))
     if truncated is not None:
         problems.append("SCENE %s line truncated: %r"
-                        % (SCENE.search(truncated).group(1), truncated))
+                        % (scene_re.search(truncated).group(1), truncated))
     for w in warn:
         print("WARNING: " + w, file=sys.stderr)
     if stale is not None:
