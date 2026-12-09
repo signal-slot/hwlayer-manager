@@ -79,6 +79,10 @@
 #                   `hold` record, after the loss; latch-timeout: the first
 #                   commit), hold-end at the exit, then for pending-loss
 #                   `after`. A hook failure is only noted (result.txt).
+#   --provoke-only  skip every row A1-A6 (no ROW lines, --rows ignored) and
+#                   run only the provoked runs asked for with --provoke,
+#                   --provoke-replaced and --provoke-caps-changed, each as if
+#                   its row were selected. Exit 2 if none of them is given.
 #   --provoke-replaced, --provoke-caps-changed
 #                   opt in, off by default, independent of --provoke: when row
 #                   A1 is selected, one more run each of `--source master
@@ -210,6 +214,7 @@ loss=
 provoke=
 prov_replaced=
 prov_caps=
+prov_only=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -228,6 +233,7 @@ while [ $# -gt 0 ]; do
 	--provoke) provoke=1 ;;
 	--provoke-replaced) prov_replaced=1 ;;
 	--provoke-caps-changed) prov_caps=1 ;;
+	--provoke-only) prov_only=1 ;;
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
@@ -240,6 +246,10 @@ done
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 [ $# -eq 1 ] || usage
 harness=$1
+if [ -n "$prov_only" ] && [ -z "$provoke$prov_replaced$prov_caps" ]; then
+	echo "--provoke-only needs a provoked run: --provoke, --provoke-replaced or --provoke-caps-changed" >&2
+	exit 2
+fi
 [ -x "$harness" ] || { echo "harness not executable: $harness" >&2; exit 2; }
 for n in "$hold" "$fps" "$seconds" $pause "$allow_drops" "$stop_wait" $frames; do
 	case $n in ''|*[!0-9]*) echo "not a number: $n" >&2; exit 2 ;; esac
@@ -747,8 +757,12 @@ row_a6() {
 }
 
 sel=",$rows,"
+# --provoke-only: no A row runs or is reported; every provoked run asked for
+# is selected as if its row were.
+if [ -n "$prov_only" ]; then sel=",A1,A2,A3,A4,A5,A6,"; fi
 overall=0
 for r in A1 A2 A3 A4 A5 A6; do
+	[ -z "$prov_only" ] || continue
 	case $r in
 	A1) name=startup ;; A2) name=steady-state ;; A3) name=stop-restart ;;
 	A4) name=lease-loss ;; A5) name=modeset ;; A6) name=display-recovery ;;

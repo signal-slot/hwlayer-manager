@@ -949,6 +949,38 @@ provoke-replaced hold-end -
 provoke-caps-changed hold-start -
 provoke-caps-changed hold-end -" ] && ok || { bad "wrapper provoke hook calls"; cat "$T/hookp.prov" >&2; }
 
+# ---- --provoke-only: provoked runs without rows A1-A6
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --provoke-only --provoke --provoke-replaced --provoke-caps-changed --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok || { bad "provoke-only: rc=$rc"; cat "$T/stdout" >&2; }
+grep -q '^A[1-6] \|^ROW ' "$T/stdout" && bad "provoke-only: a row was reported" || ok
+{ [ -d "$T/out/A1" ] || [ -d "$T/out/A4" ]; } && bad "provoke-only: a row directory exists" || ok
+grep -c -- '--provoke' "$T/args.log" | grep -q '^4$' && ok || bad "provoke-only: not exactly four provoked runs"
+grep -v -- '--provoke' "$T/args.log" | grep -q . && bad "provoke-only: a non-provoked harness run" || ok
+for pn in pending-loss latch-timeout replaced caps-changed; do
+	grep -q "^PROVOKE $pn PASS " "$T/stdout" && ok || bad "provoke-only: $pn did not run"
+done
+
+# only the asked-for runs
+rm -f "$T/args.log"; rm -rf "$T/out"
+sh "$script" --out "$T/out" --provoke-only --provoke-replaced --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && grep -q '^PROVOKE replaced PASS ' "$T/stdout" && ! grep -q '^PROVOKE \(pending-loss\|latch-timeout\|caps-changed\) ' "$T/stdout" && ok || bad "provoke-only: only replaced: rc=$rc"
+
+# a failing provoked run still fails the exit status
+rm -rf "$T/out"
+MOCK_REPL=none sh "$script" --out "$T/out" --provoke-only --provoke-replaced --seconds 0 "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 1 ] && ok || bad "provoke-only: failing run: rc=$rc"
+
+# no provoked run selected: usage error, nothing runs
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --provoke-only "$T/harness" > "$T/stdout" 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && grep -q 'provoke-only needs a provoked run' "$T/stdout" && ok || bad "provoke-only alone: rc=$rc"
+[ -s "$T/args.log" ] && bad "provoke-only alone: the harness ran" || ok
+
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"
 	exit 0
