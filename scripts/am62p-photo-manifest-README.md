@@ -9,8 +9,29 @@ picture metadata (it only hashes the file bytes).
 
 ```
 python3 -I scripts/am62p-photo-manifest.py --photos DIR --verdicts DIR
-        [--link-prefix PREFIX] [--require-pass]
+        [--link-prefix PREFIX] [--require-pass] [--scenes SPEC]
 ```
+
+`--scenes` takes a range or list (`9-12`, `9,11`); default is `1-8` with the
+output described below. Without it, nothing below changes.
+
+## M3-03 scenes (HOLD states)
+
+With `--scenes`, a scene may have several HOLD states, one photograph each:
+`sceneN-<hold>.jpg|jpeg|png` with `sceneN-<hold>.txt|json`, where `<hold>` is
+the name passed to `hold()` in `tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c`
+(e.g. `scene9-producer-stop-b`, `scene11-burst-long`, `scene12-cache-no-flush`).
+A plain `sceneN.*` pair counts as one HOLD too. Every photograph needs a
+verdict (a missing one is an error); a scene without any photograph is an
+error. Lines (plain: as below):
+
+```
+- Scene 9 (hold producer-stop-b): camera-check PASS - [scene9-producer-stop-b.jpg](photos/scene9-producer-stop-b.jpg) sha256 <64 hex>
+```
+
+Plain scenes first, then holds sorted by file stem. The tool does not know
+which HOLDs a run produced: completeness against the scene source is for the
+report check. `check-m3-report.sh` only knows the `Scene 1..8` form.
 
 ## Input naming
 
