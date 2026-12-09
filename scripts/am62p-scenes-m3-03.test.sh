@@ -1,0 +1,135 @@
+#!/bin/sh
+# Self-test for am62p-scenes.py expect --hold (the M3-03 HOLD states), with a
+# camera-check.py round trip on synthetic pictures.
+# Run: sh scripts/am62p-scenes-m3-03.test.sh
+# Builds its pictures under a mktemp directory inside $TMPDIR.
+
+here=$(cd "$(dirname "$0")" && pwd)
+tool=$here/am62p-scenes.py
+cam=$here/camera-check.py
+holds=$here/testdata/am62p-scenes/m3-03-holds.log
+root=$(mktemp -d "${TMPDIR:-.}/am62p-scenes-m3-03-test.XXXXXX") || exit 2
+trap 'rm -rf "$root"' EXIT HUP INT TERM
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+py() { python3 -I "$@"; }
+
+# render.py APP_R APP_G APP_B SIDE W H OUT: the firmware's integer geometry,
+# turned upside down like the board camera's picture, with a little colour error.
+cat > "$root/render.py" <<'P'
+import sys
+r, g, b = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+side, w, h, out = sys.argv[4], int(sys.argv[5]), int(sys.argv[6]), sys.argv[7]
+rw, rh, ry = w // 3, h // 2, h // 4
+rx = w // 12 if side == "left" else w - w // 12 - rw
+red = (250, 5, 5)
+pix = []
+for y in range(h):
+    for x in range(w):
+        inside = side == "full" or (rx <= x < rx + rw and ry <= y < ry + rh)
+        pix.append(red if inside else (r, g, b))
+pix.reverse()
+with open(out, "wb") as f:
+    f.write(b"P6\n%d %d\n255\n" % (w, h))
+    f.write(bytes(c for p in pix for c in p))
+P
+
+W=240
+H=150
+# colour name -> picture colour (camera-like, a little below full)
+rgb() {
+    case $1 in
+    blue) echo "0 0 248" ;; green) echo "0 252 0" ;; yellow) echo "252 250 0" ;;
+    magenta) echo "250 0 250" ;; white) echo "250 250 250" ;;
+    esac
+}
+
+# One real HOLD line (host run of check-am62p-m3-03-c.sh) per scene 9 to 12,
+# and all of them: the picture of the line's own colour and side passes.
+if [ "$(wc -l < "$holds")" -ge 9 ]; then ok "nine HOLD lines from the host run"; else bad "HOLD lines"; fi
+for s in 9 10 11 12; do
+    grep -q "^HOLD $s " "$holds" && ok "a HOLD line of scene $s in the data" || bad "no HOLD line of scene $s"
+done
+i=0
+while IFS= read -r line; do
+    i=$((i + 1))
+    colour=$(echo "$line" | sed 's/.*expect app \([a-z]*\),.*/\1/')
+    side=$(echo "$line" | sed 's/.*safety rect \([a-z]*\).*/\1/')
+    py "$tool" expect --hold "$line" --width $W --height $H > "$root/e$i.json" || { bad "expect --hold: $line"; continue; }
+    # shellcheck disable=SC2046
+    py "$root/render.py" $(rgb "$colour") "$side" $W $H "$root/p$i.ppm"
+    if py "$cam" "$root/p$i.ppm" "$root/e$i.json" > "$root/c$i.log"; then
+        ok "picture passes: ${line%%:*} ($colour, $side)"
+    else
+        bad "picture against: $line"; cat "$root/c$i.log"
+    fi
+    # The same hold with the other safety side must fail.
+    other=left; [ "$side" = left ] && other=right
+    # shellcheck disable=SC2046
+    py "$root/render.py" $(rgb "$colour") "$other" $W $H "$root/q$i.ppm"
+    if py "$cam" "$root/q$i.ppm" "$root/e$i.json" > /dev/null; then bad "wrong side passes: $line"; else ok "wrong side fails: ${line%%:*}"; fi
+    # A magenta application plane (the half-drawn frame) must fail.
+    # shellcheck disable=SC2046
+    py "$root/render.py" $(rgb magenta) "$side" $W $H "$root/m$i.ppm"
+    if py "$cam" "$root/m$i.ppm" "$root/e$i.json" > /dev/null; then bad "magenta passes: $line"; else ok "magenta picture fails: ${line%%:*}"; fi
+done < "$holds"
+
+# Yellow, magenta and white: the JSON colours.
+cat > "$root/chk.py" <<'P'
+import json, sys
+d = json.load(open(sys.argv[1]))
+want = json.loads(sys.argv[2])
+under = [r["expect"] for r in d["regions"] if r["expect"] != [255, 0, 0]]
+assert under and all(c == want for c in under), (under, want)
+P
+py "$tool" expect --hold "HOLD 9 producer-stop-c: expect app yellow, safety rect left" --width $W --height $H > "$root/y.json"
+py "$root/chk.py" "$root/y.json" "[255, 255, 0]" && ok "yellow expects 255,255,0" || bad "yellow colour"
+py "$tool" expect --hold "HOLD 12 cache-white: expect app white, safety rect right" --width $W --height $H > "$root/w.json"
+py "$root/chk.py" "$root/w.json" "[255, 255, 255]" && ok "white expects 255,255,255" || bad "white colour"
+# shellcheck disable=SC2046
+py "$root/render.py" $(rgb white) right $W $H "$root/pw.ppm"
+py "$cam" "$root/pw.ppm" "$root/w.json" > /dev/null && ok "white picture passes" || bad "white picture"
+# shellcheck disable=SC2046
+py "$root/render.py" $(rgb yellow) right $W $H "$root/py.ppm"
+py "$cam" "$root/py.ppm" "$root/w.json" > /dev/null && bad "yellow passes as white" || ok "yellow picture fails against white"
+# Magenta is the constant (255,0,255), never expected on the panel: refused.
+py -c "
+import importlib.util as u
+s = u.spec_from_file_location('s', '$tool'); m = u.module_from_spec(s); s.loader.exec_module(m)
+assert m.MAGENTA == [255, 0, 255] and m.YELLOW == [255, 255, 0] and m.WHITE == [255, 255, 255]
+" && ok "MAGENTA, YELLOW, WHITE constants" || bad "constants"
+py "$tool" expect --hold "HOLD 9 producer-stop-a: expect app magenta, safety rect left" --width $W --height $H > /dev/null 2> "$root/mag.err"
+if [ $? -eq 2 ] && grep -q magenta "$root/mag.err"; then ok "a HOLD expecting magenta is refused (exit 2)"; else bad "magenta hold accepted"; fi
+
+# Trace-buffer prefix and CR LF around the line; full side; off.
+py "$tool" expect --hold "$(printf '[trace] HOLD 10 flip-sweep: expect app blue, safety rect right\r')" --width $W --height $H > /dev/null \
+    && ok "prefixed line with CR" || bad "prefixed line"
+py "$tool" expect --hold "HOLD 11 x: expect app off, safety rect full" --width $W --height $H > /dev/null \
+    && ok "off and full" || bad "off and full"
+
+# Scenes 1..8 are unchanged: --scene still works, and --hold equals --scene's
+# JSON for the same colour and side (scene 3: green, left).
+py "$tool" expect --scene 3 --width $W --height $H > "$root/s3.json"
+py "$tool" expect --hold "HOLD 9 x: expect app green, safety rect left" --width $W --height $H > "$root/h3.json"
+cmp -s "$root/s3.json" "$root/h3.json" && ok "hold JSON equals the scene JSON" || bad "hold vs scene JSON"
+
+# Rejected input: exit 2.
+while IFS= read -r args; do
+    eval "py \"\$tool\" expect --width $W --height $H $args" > /dev/null 2> "$root/rej.err"
+    if [ $? -eq 2 ] && [ -s "$root/rej.err" ]; then ok "rejects: $args"; else bad "accepted: $args"; fi
+done <<'A'
+--hold garbage
+--hold "HOLD 9 name: expect app blue"
+--hold "HOLD 9 name: expect app other, safety rect left"
+--hold "HOLD 9 name: expect app purple, safety rect left"
+--hold "HOLD 9 name: expect app blue, safety rect middle"
+--hold "HOLD 8 name: expect app blue, safety rect left"
+--hold "HOLD 13 name: expect app blue, safety rect left"
+--hold "HOLD x name: expect app blue, safety rect left"
+--hold
+--scene 3 --hold "HOLD 9 n: expect app blue, safety rect left"
+A
+
+if [ $fail -eq 0 ]; then echo "all passed"; else echo "FAILED"; fi
+exit $fail
