@@ -920,7 +920,7 @@ static bool burst(const struct m3_env *env, unsigned rep, bool *crossed_out)
 	uint32_t v0 = vsyncs();
 
 	for (unsigned k = 0; k < M3_BURST_N; k++) {
-		safety[k] = k >= M3_BURST_FLIP_AT ? other_safety(s) : s;
+		safety[k] = k + 1u > M3_BURST_FLIP_AT ? other_safety(s) : s;
 		app[k] = k % 2u == 0 ? x : y;
 		if (present(env, safety[k], app[k], &sub[k], &retries) == CE_OK) {
 			accepted++;

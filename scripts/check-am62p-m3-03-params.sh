@@ -25,11 +25,11 @@ command -v "$cc" >/dev/null 2>&1 || { echo "skipped: no C compiler ($cc)"; exit 
 command -v cargo >/dev/null 2>&1 || { echo "skipped: cargo is not on PATH"; exit 0; }
 
 # name|flags. Defaults in m3_03_scenes.c: LATCH_TIMEOUT_MS 200, STOP_C_MS 1000,
-# (BURST_FLIP_AT=0 is left out: it trips -Werror=type-limits at m3_03_scenes.c:923.)
 # BURST_N 3, BURST_FLIP_AT 1, SWEEP_COARSE_STEPS 8, FINE_WINDOW_US 200, STEP 10.
 sets='default|
 sweep-short|-DM3_SWEEP_FINE_WINDOW_US=40u -DM3_SWEEP_FINE_STEP_US=20u -DM3_SWEEP_COARSE_STEPS=2u
 sweep-long|-DM3_SWEEP_FINE_WINDOW_US=2000u -DM3_SWEEP_FINE_STEP_US=5u -DM3_SWEEP_COARSE_STEPS=32u
+burst-2-flip0|-DM3_BURST_N=2u -DM3_BURST_FLIP_AT=0u
 burst-2-flip1|-DM3_BURST_N=2u -DM3_BURST_FLIP_AT=1u
 burst-3-flip2|-DM3_BURST_N=3u -DM3_BURST_FLIP_AT=2u
 burst-8-flip7|-DM3_BURST_N=8u -DM3_BURST_FLIP_AT=7u
