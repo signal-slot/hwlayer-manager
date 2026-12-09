@@ -10,6 +10,12 @@ otherwise only 8-bit PNG and binary PPM (P6) can be read. No network access.
 
 Exit status: 0 = VERDICT PASS, 1 = VERDICT FAIL, 2 = usage or input error.
 See scripts/camera-check-README.md.
+
+Optional "absent" list in the EXPECT file: colours that must NOT appear. Entry:
+{"colour": [r,g,b], "region": NAME | "rect": [u0,v0,u1,v1], "threshold": 0.02,
+"tolerance": <top-level tolerance>, "picture": "a"|"b"}. The share of a 32x32
+sample grid of the region within RGB distance `tolerance` of `colour` must be
+below `threshold`. Files without the key behave as before.
 """
 import copy
 import json
@@ -21,6 +27,8 @@ import sys
 import zlib
 
 SAMPLES = 16  # sample grid per region side
+ABSENT_SAMPLES = 32  # finer grid for absent-colour checks
+ABSENT_THRESHOLD = 0.02  # default maximum matching fraction
 
 
 class CheckError(Exception):
@@ -271,6 +279,26 @@ def mean_colour(img, corners, rect):
     return tuple(a / n for a in acc)
 
 
+def colour_fraction(img, corners, rect, colour, tol):
+    """Fraction of a 32x32 sample grid in rect within RGB distance tol of colour."""
+    u0, v0, u1, v1 = rect
+    if not (0 <= u0 < u1 <= 1 and 0 <= v0 < v1 <= 1):
+        raise CheckError("region rect must satisfy 0<=u0<u1<=1, 0<=v0<v1<=1: %r" % (rect,))
+    n = hit = 0
+    for j in range(ABSENT_SAMPLES):
+        v = v0 + (v1 - v0) * (j + 0.5) / ABSENT_SAMPLES
+        for i in range(ABSENT_SAMPLES):
+            u = u0 + (u1 - u0) * (i + 0.5) / ABSENT_SAMPLES
+            x, y = map_point(corners, u, v)
+            xi, yi = int(round(x)), int(round(y))
+            if not (0 <= xi < img.w and 0 <= yi < img.h):
+                raise CheckError("region lies outside the picture (check panel corners)")
+            n += 1
+            if dist(img.px(xi, yi), colour) <= tol:
+                hit += 1
+    return hit / n
+
+
 def dist(a, b):
     return math.sqrt(sum((p - q) ** 2 for p, q in zip(a, b)))
 
@@ -299,6 +327,26 @@ def check_regions(regions, means, default_tol):
     return rows
 
 
+def check_absent(entries, regions, img, corners, default_tol):
+    rects = {r["name"]: r["rect"] for r in regions}
+    rows = []
+    for e in entries:
+        if "colour" not in e or ("region" not in e) == ("rect" not in e):
+            raise CheckError("each absent entry needs colour and exactly one of region, rect")
+        if "region" in e:
+            if e["region"] not in rects:
+                raise CheckError("absent refers to unknown region %r" % e["region"])
+            rect, name = rects[e["region"]], e["region"]
+        else:
+            rect, name = e["rect"], e.get("name", "rect")
+        tol = float(e.get("tolerance", default_tol))
+        thr = float(e.get("threshold", ABSENT_THRESHOLD))
+        f = colour_fraction(img, corners, rect, e["colour"], tol)
+        rows.append(dict(name=name, colour=e["colour"], fraction=f,
+                         threshold=thr, tolerance=tol, ok=f < thr))
+    return rows
+
+
 def run(exp, img_a, img_b=None, rotation=None):
     regions = exp.get("regions", [])
     names = [r["name"] for r in regions]
@@ -308,6 +356,15 @@ def run(exp, img_a, img_b=None, rotation=None):
     a, ca = prepare(img_a, exp, rotation)
     ma = measure(a, ca, regions)
     results = {"regions": check_regions(regions, ma, tol)}
+    absent = exp.get("absent", [])
+    ab_a = [e for e in absent if e.get("picture", "a") == "a"]
+    ab_b = [e for e in absent if e.get("picture", "a") == "b"]
+    if len(ab_a) + len(ab_b) != len(absent):
+        raise CheckError("absent picture must be a or b")
+    if ab_b and img_b is None:
+        raise CheckError("absent entry for picture b but no second picture was given")
+    if ab_a:
+        results["absent"] = check_absent(ab_a, regions, a, ca, tol)
     if img_b is not None:
         b, _ = prepare(img_b, exp, rotation, corners=ca)
         cb = ca
@@ -330,9 +387,12 @@ def run(exp, img_a, img_b=None, rotation=None):
             cmp_rows.append(dict(name=nm, expect=want, distance=d,
                                  threshold=thr, ok=ok, a=ma[nm], b=mb[nm]))
         results["compare"] = cmp_rows
+        if ab_b:
+            results["absent_after"] = check_absent(ab_b, regions, b, cb, tol)
     elif exp.get("compare"):
         raise CheckError("expectation has \"compare\" but no second picture was given")
     rows = results["regions"] + results.get("regions_after", []) + results.get("compare", [])
+    rows += results.get("absent", []) + results.get("absent_after", [])
     if not rows:
         raise CheckError("expectation file defines nothing to check")
     results["pass"] = all(r["ok"] for r in rows)
@@ -354,6 +414,11 @@ def report(res):
         lines.append("%-5s compare %-16s want %-7s distance %6.1f threshold %5.1f  A %s B %s" % (
             "PASS" if r["ok"] else "FAIL", r["name"], r["expect"], r["distance"],
             r["threshold"], fmt(r["a"]), fmt(r["b"])))
+    for key in ("absent", "absent_after"):
+        for r in res.get(key, []):
+            lines.append("%-5s %sabsent %-16s colour %s fraction %5.3f threshold %5.3f tol %5.1f" % (
+                "PASS" if r["ok"] else "FAIL", "after:" if key == "absent_after" else "",
+                r["name"], fmt(r["colour"]), r["fraction"], r["threshold"], r["tolerance"]))
     lines.append("VERDICT: " + ("PASS" if res["pass"] else "FAIL"))
     return "\n".join(lines)
 

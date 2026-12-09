@@ -49,6 +49,24 @@ rotation) and prints `PASS`.
    measured with the corners found in the first (auto detection runs on the first
    picture only).
 
+### Absent colours
+
+An optional top-level `"absent"` list asserts that a colour must **not** appear
+(e.g. a stale frame's magenta after a cache flush). Entry fields:
+`colour` `[r,g,b]`; exactly one of `region` (name of a region above, whose
+`rect` is used) or `rect` `[u0,v0,u1,v1]` (with optional `name` for the report);
+`tolerance` (RGB distance counting a sample as that colour, default the top-level
+tolerance); `threshold` (maximum matching fraction of a 32x32 sample grid,
+default 0.02: PASS only if the fraction is below it); `picture` `"a"` (default)
+or `"b"` (second picture, needs `--compare`). A file with only `absent` entries
+is valid. Files without the key behave exactly as before. Report line:
+`PASS absent NAME colour (...) fraction 0.000 threshold 0.020 tol 40.0`.
+
+```
+{"absent": [{"colour": [255, 0, 255], "region": "last_frame"}]}
+```
+(Not one of the numbered examples; the self-test counts four JSON blocks.)
+
 Regions without `expect` are only measured, for use in `compare`. Keep regions
 inside one plane's area, away from edges (camera blur, rotation errors).
 Use colours measured from a calibration picture of the same camera if possible;
