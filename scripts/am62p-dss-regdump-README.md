@@ -38,22 +38,43 @@ tree the block bases come from. Not checked: the vendor tree's own copy of the
 header, and the AM62P feature-table bases rest on an earlier study
 (`tidss_dispc.c` was not re-read).
 
-| Register | Offset |
-|---|---|
-| `DISPC_VP_CONTROL` | `0x04` |
-| `DISPC_VP_SIZE_SCREEN` | `0x50` |
-| `DISPC_VID_ATTRIBUTES` | `0x20` |
-| `DISPC_VID_GLOBAL_ALPHA` | `0x1fc` |
-| `DISPC_VID_SIZE` | `0x220` |
-| `DISPC_VID_K2G_POSITION` (the `VID POSITION` line) | `0x214` |
-| `DISPC_OVR_ATTRIBUTES(n)` | `0x20` + 4 per layer `n` |
+Offset sources (**read from source**): Linux `torvalds/linux` tag `v6.6`
+(commit `ffc253263a1375a65fa6c9f62a893e9767fbebfa`) and tag `v6.12` (commit
+`adc218676eef25575469234709c2d87185ca223a`); `tidss_dispc_regs.h` is
+byte-identical in both. Paths are under `drivers/gpu/drm/tidss/`. All offsets
+below were checked on 2026-12-09 and match what the script had.
 
-**These values are read from source, not observed on a board.** Compare
-them with the TRM before relying on a value.
+| Register (script line) | Offset | Source (`tidss_dispc_regs.h`, same line at v6.6 and v6.12) |
+|---|---|---|
+| `DISPC_VP_CONTROL` (`VPn CONTROL`; GO = bit 5) | `0x04` | line 180; GO bit: `tidss_dispc.c:1155-1164` @ v6.12 (`VP_REG_GET(..., DISPC_VP_CONTROL, 5, 5)`) |
+| `DISPC_VP_SIZE_SCREEN` | `0x50` | line 192 |
+| `DISPC_VP_IRQSTATUS(n)` (`VPn IRQSTATUS`, new) | common region `0x7c` + 4 per VP | macro line 68 (`REG(DISPC_VP_IRQSTATUS) + n*4`); value `tidss_am65x_common_regs[DISPC_VP_IRQSTATUS_OFF] = 0x7c`, `tidss_dispc.c:124` @ v6.12 (the table `dispc_am625_feats` uses, `tidss_dispc.c:303`) |
+| `DISPC_VID_ATTRIBUTES` | `0x20` | line 104 |
+| `DISPC_VID_GLOBAL_ALPHA` | `0x1fc` | line 139 |
+| `DISPC_VID_SIZE` | `0x220` | line 148 |
+| `DISPC_VID_K2G_POSITION` (the `VID POSITION` line) | `0x214` | line 145 (marked K2G) |
+| `DISPC_OVR_ATTRIBUTES(n)` | `0x20` + 4 per layer `n` | line 175 |
+
+`VPn IRQSTATUS` is read at the **common** region (`DSS_BASE_COMMON`, default
+`0x30200000`), not the VP region, and is read only; the driver clears it by
+writing, the script never does. Its bit meanings are not decoded by
+`am62p-dss-regs.py` (it parses the line and ignores it).
+
+Region bases: `0x30200000` and the region offsets come from
+`docs/am62p-dss-source.md` line 37 (device tree, TDX tree). **Not verified
+here**: the Toradex tree itself (`9764efd3...`, 6.6.163) could not be fetched
+in this session, so that AM62P (`dispc_am62p51_feats`, absent from mainline
+v6.12) uses the same `tidss_am65x_common_regs` table as `dispc_am625_feats`
+is **inferred**, not read. The region bases and the cited line `tidss_dispc.c:276-286`
+(which in v6.12 is `dispc_am625_feats` scaling data, not a region table) were
+not re-derived from a device tree. Compare with the TRM before relying on a
+value.
+
+**These values are read from source, not observed on a board.**
 
 `VID POSITION`: `v6.6` has no AM62P `VID_POSITION`, only the K2G
 `DISPC_VID_K2G_POSITION` (`0x214`). The line is kept so the output keeps
-its 16 lines for the parser; its value is not meaningful on AM62P. The
+its 18 lines for the parser; its value is not meaningful on AM62P. The
 plane position is in the `OVR ATTRIBUTES` lines.
 
 The environment variables `DSS_BASE_*` and `DSS_OFF_*` override the bases
