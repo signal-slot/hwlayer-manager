@@ -28,6 +28,8 @@ RE_SCENARIO = re.compile(r"^SCENARIO\s+([\w-]+)\s+(PASS|FAIL|BLOCKED|NOT-RUN)\s*
 RE_TRACE = re.compile(r"^trace:\s.*$")
 # `trace failure: ...` in a result.txt block, or the same text on the summary
 # stream prefixed `A1 startup `.
+# A well-formed `trace:` record is `trace: none (...)` or key=<decimal> pairs.
+RE_TGOOD = re.compile(r"^trace:\s+(?:none\b.*|[a-z_]+=\d+(?:\s+[a-z_]+=\d+)*)$")
 RE_TFAIL = re.compile(r"^(?:A[1-6]\s+(?P<name>[\w-]+)\s+)?trace failure:\s.*$")
 RE_TFPFX = re.compile(r"^A[1-6]\s+[\w-]+\s+")
 # `PROVOKE name PASS|FAIL host_start=.. host_end=.. host_seconds=..` and
@@ -58,6 +60,12 @@ MASK = "<redacted>"
 def _dotted(m):
     last = m.group(0).rsplit(".", 1)[1].lower()
     return m.group(0) if last in FILE_EXT or last.isdigit() else MASK
+
+
+def trace_invalid(traces):
+    """Note for a row with malformed `trace:` records, else []."""
+    n = sum(1 for t in traces if not RE_TGOOD.match(t.strip()))
+    return ["trace invalid: %d malformed" % n] if n else []
 
 
 def sanitize(text):
@@ -228,6 +236,7 @@ def render(board, rows, pics, disclaimer, prov=None):
             if r.get("hold"):
                 parts.append(r["hold"])
             parts += r.get("traces", [])
+            parts += trace_invalid(r.get("traces", []))
             parts += r.get("tfails", [])
             detail = "; ".join(sanitize(p) for p in parts)
         if row in pics:
@@ -247,6 +256,7 @@ def render(board, rows, pics, disclaimer, prov=None):
         for x in d["reasons"] + d["traces"]:
             if x not in parts:
                 parts.append(x)
+        parts += trace_invalid(d["traces"])
         out.append("| provoke-%s | %s | %s | observed | %s |"
                    % (nm, d["res"], d["hs"] or "",
                       "; ".join(sanitize(p) for p in parts)))

@@ -113,7 +113,7 @@ A5 modeset BLOCKED host_start=2026-11-28T14:00:19Z host_end=2026-11-28T14:00:20Z
 SCENARIO startup PASS
 host_start=2026-11-28T14:00:00Z
 trace: commit=5 latched=5 released=4 dropped=0 device_lost=0 lines=14
-trace: second line
+trace: commit=6 latched=6
 SCENARIO steady-state PASS
 host_start=2026-11-28T14:00:09Z
 SCENARIO modeset BLOCKED
@@ -121,7 +121,7 @@ BLOCKED: no second mode
 trace: none (blocked)
 LOG
 python3 -I "$rep" --board x "$T/tr.log" > "$T/tr.md" 2>/dev/null
-t "A1 trace lines verbatim, in order, after host time" grep -q '^| A1 | PASS .*host_seconds=9; trace: commit=5 latched=5 released=4 dropped=0 device_lost=0 lines=14; trace: second line |' "$T/tr.md"
+t "A1 trace lines verbatim, in order, after host time" grep -q '^| A1 | PASS .*host_seconds=9; trace: commit=5 latched=5 released=4 dropped=0 device_lost=0 lines=14; trace: commit=6 latched=6 |' "$T/tr.md"
 if grep '^| A2 |' "$T/tr.md" | grep -q 'trace:'; then bad "A2 has no trace lines"; else ok "row without trace lines has none"; fi
 t "BLOCKED row: reason then trace: none" grep -q '^| A5 | BLOCKED .*; no second mode; trace: none (blocked) |' "$T/tr.md"
 

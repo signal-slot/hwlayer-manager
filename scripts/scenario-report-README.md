@@ -26,8 +26,11 @@ only. Self-test: `sh scripts/scenario-report.test.sh`.
   verbatim into that row's Detail, after the host-time fields and the
   `failed:` / `BLOCKED:` reasons, in log order. Rows without such lines get
   nothing added. Only lines starting `trace: ` count here.
-  The counts are not parsed or checked: a malformed record (for example
-  `latched=sixty`) is copied as written, so it stays visible in the report.
+  A record is well-formed if it is `trace: none ...` or only `key=<digits>`
+  pairs. A row with any other `trace:` record (for example `latched=sixty`)
+  is flagged invalid: the record is still copied as written, the well-formed
+  records keep their counts, and `trace invalid: N malformed` is added after
+  them (N = malformed records of that row). Other columns are unchanged.
   A line that does not start `trace: ` is not a trace record and is ignored.
   Test: `sh scripts/scenario-report-trace.test.sh`.
 - **Trace failures.** A `trace failure: ...` line (in a row's `result.txt`
