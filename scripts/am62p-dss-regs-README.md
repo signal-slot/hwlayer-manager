@@ -6,11 +6,15 @@ into a table per video port (VP) and per plane. It parses saved text only. It
 never reads `/dev/mem` or any device and writes nothing.
 
 ```
-python3 -I scripts/am62p-dss-regs.py [--json] [FILE]     # FILE or stdin
+python3 -I scripts/am62p-dss-regs.py [--json] [--irq] [FILE]   # FILE or stdin
 sh scripts/am62p-dss-regs.test.sh                        # self-test
 ```
 
-Output is a Markdown table (default) or JSON (`--json`). Exit status: 0 parsed,
+Output is a Markdown table (default) or JSON (`--json`). `--irq` adds the
+`VP IRQSTATUS` value and its decoded bit names to the Markdown video-port
+table; JSON always has `irqstatus_raw` and `irqstatus` (bit names, from
+`dispc_vp_irq_from_raw`; sources in `am62p-dss-regdump-README.md`, "VP
+IRQSTATUS bits"). Exit status: 0 parsed,
 2 unknown format or usage error (nothing on stdout).
 
 ## Input formats
@@ -37,7 +41,7 @@ VID<n> <REG> = 0x<value>           e.g. VID1 POSITION = 0x00320064
 OVR<n>.L<k> ATTRIBUTES = 0x<value> overlay layer k (= zorder k) of overlay n
 ```
 
-Registers read: `VP CONTROL`, `VP SIZE_SCREEN`; `VID ATTRIBUTES`, `POSITION`,
+Registers read: `VP CONTROL`, `VP SIZE_SCREEN`, `VP IRQSTATUS`; `VID ATTRIBUTES`, `POSITION`,
 `SIZE`, `GLOBAL_ALPHA`; `OVR ATTRIBUTES`. The output has the VP enable, GO bit
 and size, and per plane the enable, format code, size, position, zorder
 (layer index in the overlay), VP, layer enable and global alpha. The format
@@ -66,11 +70,12 @@ constants at the top):
 | `VID ATTRIBUTES` | FORMAT | 6:1 | read from source: `tidss_dispc.c` `dispc_plane_set_pixel_format` (matched) |
 | `VID GLOBAL_ALPHA` | alpha | 7:0 | read from source: `tidss_dispc.c` `dispc_plane_setup`, `0xFF & (state->alpha >> 8)` (matched) |
 | `VID POSITION` | x, y | 13:0, 29:16 | **not found in source for AM62P**: `tidss_dispc_regs.h` has no `DISPC_VID_POSITION`, only `DISPC_VID_K2G_POSITION`, written `x \| (y << 16)` with no masks (shift 16 agrees; widths are the script's own). Kept for regdump files that carry a `VID POSITION` line; on AM62P use the `OVR ATTRIBUTES` position |
-| `VID SIZE` (or `VID PICTURE_SIZE`) | width-1, height-1 | 13:0, 29:16 | read from source: `tidss_dispc.c` `dispc_plane_setup` writes `(w - 1) \| ((h - 1) << 16)`; shifts 0 and 16 matched, the top bits 13 and 29 are not found in source (the driver never masks) |
+| `VID SIZE` (or `VID PICTURE_SIZE`) | width-1, height-1 | 11:0, 27:16 | read from source: `tidss_dispc_regs.h` @ v7.3 `DISPC_VID_SIZE_SIZEX_MASK`/`SIZEY_MASK` (and `PICTURE_SIZE_MEMSIZEX/Y`); **fixed** 2026-12-09 from the script's own 13:0, 29:16. Linux writes `VID SIZE` only for non-lite planes, so not for VID0 (vidl1) |
 | `OVR ATTRIBUTES(layer)` | ENABLE | 0 | read from source: `tidss_dispc.c` `dispc_ovr_enable_layer` (matched) |
-| `OVR ATTRIBUTES(layer)` | plane id | 4:1 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane`, `dispc_j721e_ovr_set_plane`, hw_plane (matched) |
+| `OVR ATTRIBUTES(layer)` | plane id (CHANNELIN) | 4:1 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (matched). **Fixed** 2026-12-09: the value is the tidss plane id, 0 = `vid` = regdump `VID1`, 1 = `vidl1` = regdump `VID0` (`CHANNELIN_TO_VID`); the parser used to compare it with the VID number |
 | `OVR ATTRIBUTES(layer)` | position x | 17:6 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
 | `OVR ATTRIBUTES(layer)` | position y | 30:19 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
+| `VP IRQSTATUS` | FRAMEDONE, VSYNC_EVEN, VSYNC_ODD, SYNC_LOST | 0, 1, 2, 4 | read from source: `tidss_dispc.c` `dispc_vp_irq_from_raw`; other bits are shown as `bit<N>` (not named by the sources) |
 
 The script no longer decodes a video-port field in `OVR ATTRIBUTES`. The
 earlier decode of bits 13:10 was wrong: no such field is in the driver, and
@@ -107,6 +112,7 @@ from the formats above. None comes from a board. They contain no addresses,
 host names or serial numbers.
 
 - `regdump.txt`: VP0 enabled with GO set, VP1 disabled, three planes (the third
-  disabled), one overlay.
+  disabled, with no layer: AM62P has two planes), one overlay whose layer 0
+  holds CHANNELIN 1 (vidl1 = VID0) and layer 1 CHANNELIN 0 (vid = VID1).
 - `drm-state.txt`: three planes (the third without CRTC and framebuffer) and one CRTC.
 - `unknown.txt`: not a DSS dump; the script must exit 2.
