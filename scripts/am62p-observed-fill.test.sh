@@ -7,7 +7,7 @@ T=$(mktemp -d "${TMPDIR:-.}/am62p-fill.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 fail=0
 no() { echo "FAIL: $1"; fail=1; }
-run() { python3 -I "$here/am62p-observed-fill.py" "$@"; }
+run() { python3 -I "$here/am62p-observed-fill.py" "$@" --template "$here/testdata/am62p-observed-fill/template.md"; }
 DATE=2099-01-02
 
 cp -R "$here/testdata/am62p-observed-fill/session" "$T/s"
