@@ -66,9 +66,10 @@ run_ --matrix "$td/good.md" --require-observed --observed "$tmp/otherdate.md" &&
     bad "observed file with another date accepted"
 case $out in *"does not hold the observed date 2026-12-01"*) ;; *) bad "date mismatch message: $out" ;; esac
 
-# today's tree: passes without the flag, fails with it
+# today's tree passes without the flag. With --require-observed the answer
+# depends on whether the tree holds an observed AM62P cell, which changes as
+# the docs do, so it is not pinned here (the fixtures above pin both ways).
 run_ || bad "current tree rejected: $out"
-run_ --require-observed && bad "current tree accepted with --require-observed"
 
 if [ $rc -eq 0 ]; then
     echo "check-am62p-matrix.test: ok"
