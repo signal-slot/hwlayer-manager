@@ -9,7 +9,8 @@
 # at the board:
 #   (a) the GO-bit fixture of scripts/am62p-gobit-sample.test.sh (its test 11
 #       trace and commit file, read out of that file) -> am62p-gobit-stats.py
-#   (b) the stats numbers -> am62p-m3-03-params.py --flags-only
+#   (b) the stats numbers -> am62p-m3-03-params.py --flags-only, without and
+#       with a synthetic --latch-to-callback-us (the fine window must differ)
 #   (c) the M3-03 host scenes built with those flags, compiled like
 #       check-am62p-m3-03-params.sh does, and the default host reference of
 #       check-am62p-m3-03-c.sh (without cc or cargo: the captured console of
@@ -153,6 +154,35 @@ else
 fi
 gap b scripts/check-am62p-m3-03-params.sh "sets='default|" \
 	"the params tool prints one shell-quoted -DEXTRA_CFLAGS='...' argument for west; check-am62p-m3-03-params.sh takes no flags (fixed matrix) and the host build needs bare -D flags, so this test unwraps the quotes itself"
+# The D path, as a board session passes it: --latch-to-callback-us D (latch to
+# the firmware vsync callback). D is a synthetic fixture value here, not a
+# measurement. The fine window must differ from the placeholder run above.
+D_SYN=800
+rc=0
+dline=$(py "$here/am62p-m3-03-params.py" --frame-us "$FRAME_US" --go-set-max-us "$Gi" \
+	--commit-to-latch-us "$Li" --latch-to-callback-us "$D_SYN" --flags-only 2> "$T/params-d.err") || rc=$?
+if [ "$rc" -ne 0 ]; then
+	bad "(b) params tool with --latch-to-callback-us $D_SYN: exit $rc: $(cat "$T/params-d.err")"
+else
+	dflags=$(printf '%s\n' "$dline" | sed -n "s/^-DEXTRA_CFLAGS='\(.*\)'\$/\1/p")
+	flag_of() { printf '%s\n' "$2" | tr ' ' '\n' | sed -n "s/^-D$1=\([0-9]*\)u\$/\1/p"; }
+	w0=$(flag_of M3_SWEEP_FINE_WINDOW_US "$flags")
+	w1=$(flag_of M3_SWEEP_FINE_WINDOW_US "$dflags")
+	s0=$(flag_of M3_SWEEP_FINE_STEP_US "$flags")
+	s1=$(flag_of M3_SWEEP_FINE_STEP_US "$dflags")
+	if [ -n "$w0" ] && [ -n "$w1" ] && [ "$w0" != "$w1" ] && [ "$w1" -gt "$w0" ]; then
+		ok "(b) with D=$D_SYN us the fine window is $w1 us (step $s1 us), not the placeholder $w0 us (step $s0 us)"
+	else
+		bad "(b) fine window with D=$D_SYN is '$w1', placeholder '$w0': expected a different (larger) window"
+	fi
+	# Only the two fine-sweep parameters may change.
+	if [ "$(printf '%s\n' "$flags" | tr ' ' '\n' | grep -v 'M3_SWEEP_FINE_' | sort)" = \
+		"$(printf '%s\n' "$dflags" | tr ' ' '\n' | grep -v 'M3_SWEEP_FINE_' | sort)" ]; then
+		ok "(b) the D path changes only M3_SWEEP_FINE_STEP_US and M3_SWEEP_FINE_WINDOW_US"
+	else
+		bad "(b) the D path changed a parameter other than the fine step and window"
+	fi
+fi
 burst_n=$(printf '%s\n' "$flags" | tr ' ' '\n' | sed -n 's/^-DM3_BURST_N=\([0-9]*\)u$/\1/p')
 
 # -------------------------------------------------------- (c) host consoles
