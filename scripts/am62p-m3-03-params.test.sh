@@ -23,8 +23,9 @@ want M3_VSYNC_TIMEOUT_MS 67 60Hz
 want M3_LATCH_TIMEOUT_MS 200 60Hz
 want M3_STOP_C_MS 1000 60Hz
 want M3_STOP_FRAMES 60 60Hz
-want M3_SWEEP_FINE_STEP_US 20 60Hz
-want M3_SWEEP_FINE_WINDOW_US 400 60Hz
+want M3_SWEEP_FINE_STEP_US 10 60Hz
+want M3_SWEEP_FINE_WINDOW_US 200 60Hz
+grep -q '^latch-to-callback-us: not measured' "$root/out" && ok "absent D says not measured" || bad "not measured line"
 want M3_SWEEP_REPS 20 60Hz
 want M3_BURST_FLIP_AT 1 60Hz
 n=$(grep -c ' | .* | .*docs/m3-03' "$root/out")
@@ -45,15 +46,27 @@ run "30 Hz" 0 --frame-us 33333 --go-set-max-us 1500 --commit-to-latch-us 30000
 want M3_VSYNC_TIMEOUT_MS 134 30Hz
 want M3_LATCH_TIMEOUT_MS 400 30Hz
 want M3_STOP_C_MS 2000 30Hz
-want M3_SWEEP_FINE_STEP_US 150 30Hz
-want M3_SWEEP_FINE_WINDOW_US 3000 30Hz
+want M3_SWEEP_FINE_STEP_US 10 30Hz
+want M3_SWEEP_FINE_WINDOW_US 200 30Hz
 
 # 3. fast panel, tiny GO time: floors apply
-run "120 Hz" 0 --frame-us 8333 --go-set-max-us 20 --commit-to-latch-us 100
+run "120 Hz" 0 --frame-us 8333 --go-set-max-us 20 --commit-to-latch-us 100 --latch-to-callback-us 20
 want M3_SWEEP_FINE_STEP_US 10 120Hz
 want M3_SWEEP_FINE_WINDOW_US 200 120Hz
 want M3_PERIOD_FRAMES 13 120Hz
 want M3_LATCH_TIMEOUT_MS 200 120Hz
+
+# 3b. 2026-12-11 Torizon values: G spans a whole frame, D not measured
+run "torizon 2026-12-11" 0 --frame-us 16960 --go-set-max-us 16933 --commit-to-latch-us 16933
+want M3_SWEEP_FINE_STEP_US 10 torizon
+want M3_SWEEP_FINE_WINDOW_US 200 torizon
+grep -q '^go-set-max-us: recorded only' "$root/out" && ok "G recorded only" || bad "G line"
+# 3c. D sizes the fine window; G does not
+run "D given" 0 --frame-us 16667 --go-set-max-us 200 --commit-to-latch-us 8000 --latch-to-callback-us 1500
+want M3_SWEEP_FINE_STEP_US 150 D
+want M3_SWEEP_FINE_WINDOW_US 3000 D
+run "D given, other G" 0 --frame-us 16667 --go-set-max-us 16000 --commit-to-latch-us 8000 --latch-to-callback-us 1500
+want M3_SWEEP_FINE_WINDOW_US 3000 "D, G changed"
 
 # 4. overrides, with and without prefix and suffix
 run "override" 0 --frame-us 16667 --go-set-max-us 200 --commit-to-latch-us 8000 \
@@ -89,6 +102,10 @@ refuse "non-number" "unsigned 32-bit" $base --set M3_SWEEP_REPS=x
 refuse "too large" "unsigned 32-bit" $base --set M3_SWEEP_REPS=4294967296
 refuse "missing equals" "NAME=VALUE" $base --set M3_SWEEP_REPS
 refuse "huge latency" "not healthy" --frame-us 16667 --go-set-max-us 200 --commit-to-latch-us 2000000
+
+refuse "D too large" "frame period" $base --latch-to-callback-us 9000
+refuse "D not below T" "not below" $base --latch-to-callback-us 16667
+refuse "D zero" "must be positive" $base --latch-to-callback-us 0
 
 # 6. usage errors
 py --frame-us 16667 > /dev/null 2>&1; [ $? -eq 2 ] && ok "missing inputs exit 2" || bad "missing inputs"
