@@ -21,6 +21,12 @@ a board result. The image has never been built.
 Status (2026-12-11): the build was tried and stops in yakogl's `driver/`
 module ([Build](#build)).
 
+Status (2026-12-11, board session): the build stops in the same place on the
+session's machine, so scenes 9 to 12 were not run on the board and the
+parameters are still the host placeholders. The session measured the GO bit
+under Torizon instead (frame period, set duration, latch within one frame):
+[docs/m3-03-am62p-report-2026-12-11.md](../../../docs/m3-03-am62p-report-2026-12-11.md).
+
 ## Scenes
 
 | Scene | Steps | The firmware judges | The photograph shows |
