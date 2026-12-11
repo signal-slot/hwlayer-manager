@@ -1,0 +1,136 @@
+//! Fence-source decision rule on literal inputs. Host tests only: no device,
+//! /proc or debugfs is read.
+
+#[path = "../src/fence_source.rs"]
+#[allow(dead_code)]
+mod fence_source;
+
+use std::io;
+use std::os::fd::OwnedFd;
+
+use fence_source::{
+    choose, debugfs_mounted, source_line, writeback_line, Choice, FenceSource, NodeState, Requested,
+};
+
+const WITH_DEBUGFS: &str = "sysfs /sys sysfs rw,nosuid 0 0\n\
+debugfs /sys/kernel/debug debugfs rw,nosuid,nodev,noexec,relatime 0 0\n\
+tmpfs /run tmpfs rw 0 0\n";
+const WITHOUT_DEBUGFS: &str = "sysfs /sys sysfs rw,nosuid 0 0\n\
+proc /proc proc rw 0 0\n\
+tracefs /sys/kernel/tracing tracefs rw 0 0\n";
+const ELSEWHERE: &str = "debugfs /mnt/dbg debugfs rw 0 0\n\
+none /sys/kernel/debug tmpfs rw 0 0\n";
+
+#[test]
+fn parse_values() {
+    assert_eq!(Requested::parse("auto"), Ok(Requested::Auto));
+    assert_eq!(Requested::parse("sw_sync"), Ok(Requested::SwSync));
+    assert_eq!(Requested::parse("none"), Ok(Requested::None));
+    for bad in ["", "Auto", "swsync", "writeback"] {
+        assert!(Requested::parse(bad)
+            .unwrap_err()
+            .contains("--fence-source"));
+    }
+}
+
+#[test]
+fn mounts() {
+    assert!(debugfs_mounted(WITH_DEBUGFS));
+    assert!(!debugfs_mounted(WITHOUT_DEBUGFS));
+    assert!(!debugfs_mounted(ELSEWHERE));
+    assert!(!debugfs_mounted(""));
+}
+
+fn reason(c: Choice) -> String {
+    match c {
+        Choice::None { reason } => reason,
+        Choice::SwSync => panic!("expected none"),
+    }
+}
+
+#[test]
+fn choose_branches() {
+    for r in [Requested::Auto, Requested::SwSync] {
+        assert_eq!(choose(r, true, NodeState::Opened), Choice::SwSync);
+        assert_eq!(
+            reason(choose(r, false, NodeState::Opened)),
+            "debugfs-not-mounted"
+        );
+        assert_eq!(reason(choose(r, true, NodeState::Missing)), "node-missing");
+        assert_eq!(
+            reason(choose(
+                r,
+                true,
+                NodeState::OpenError(io::ErrorKind::NotFound)
+            )),
+            "node-missing"
+        );
+        assert_eq!(
+            reason(choose(
+                r,
+                true,
+                NodeState::OpenError(io::ErrorKind::PermissionDenied)
+            )),
+            "permission-denied"
+        );
+        assert_eq!(
+            reason(choose(
+                r,
+                true,
+                NodeState::OpenError(io::ErrorKind::InvalidInput)
+            )),
+            "open-failed-invalidinput"
+        );
+    }
+    for mounted in [true, false] {
+        assert_eq!(
+            reason(choose(Requested::None, mounted, NodeState::Opened)),
+            "not-requested"
+        );
+    }
+}
+
+#[test]
+fn lines() {
+    assert_eq!(
+        source_line(&Choice::SwSync),
+        "FENCE-SOURCE sw_sync reason=opened"
+    );
+    let c = choose(Requested::Auto, false, NodeState::Missing);
+    assert_eq!(
+        source_line(&c),
+        "FENCE-SOURCE none reason=debugfs-not-mounted"
+    );
+    assert_eq!(writeback_line(true), "FENCE-WRITEBACK present (not used)");
+    assert_eq!(writeback_line(false), "FENCE-WRITEBACK absent (not used)");
+}
+
+#[derive(Default)]
+struct Fake {
+    calls: Vec<String>,
+}
+
+impl FenceSource for Fake {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        self.calls.push(format!("create {point}"));
+        Ok(OwnedFd::from(std::fs::File::open("/dev/null")?))
+    }
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.calls.push(format!("signal_to {point}"));
+        Ok(())
+    }
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.calls.push("signal_all".into());
+        Ok(())
+    }
+}
+
+#[test]
+fn fake_records_calls() {
+    let mut f = Fake::default();
+    let src: &mut dyn FenceSource = &mut f;
+    src.create(1).unwrap();
+    src.signal_to(1).unwrap();
+    src.signal_all().unwrap();
+    assert_eq!(f.calls, ["create 1", "signal_to 1", "signal_all"]);
+}
