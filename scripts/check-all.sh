@@ -130,7 +130,7 @@ for t in format-cut-report decode-modifiers scrub-kms-dump \
 done
 # Board regression wrapper and its page checker (synthetic pictures and logs;
 # the wrapper calls python3).
-for t in board-regression check-board-regression-page; do
+for t in board-regression check-board-regression-page check-board-regression-all; do
     f=scripts/$t.test.sh
     if [ ! -f "$f" ]; then
         echo "SKIP  script test $t: $f does not exist"
@@ -150,6 +150,14 @@ for l in check-fixture-provenance check-test-data check-profile-tags; do
     fi
     step "lint $l" sh "$f"
 done
+# Committed board-regression pages and baselines (compare needs python3).
+if [ ! -f scripts/check-board-regression-all.sh ]; then
+    echo "SKIP  lint check-board-regression-all: scripts/check-board-regression-all.sh does not exist"
+elif ! command -v python3 >/dev/null 2>&1; then
+    echo "SKIP  lint check-board-regression-all: missing tool(s): python3"
+else
+    step "lint check-board-regression-all" sh scripts/check-board-regression-all.sh
+fi
 
 if [ "$lint" -eq 1 ]; then
     for l in check-doc-links check-zephyr-apps check-ffi-header check-doc-tags \
