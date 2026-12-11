@@ -45,7 +45,7 @@ const struct am62px_rsc_table Z_GENERIC_SECTION(.resource_table) am62px_resource
 		.type = RSC_TRACE,
 		.da = (uint32_t)ram_console_buf,
 		.len = CONFIG_RAM_CONSOLE_BUFFER_SIZE,
-		.name = "mcui_fw_log",
+		.name = "r5f_fw_log",
 	},
 #else
 	.num = 0,

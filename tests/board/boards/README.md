@@ -6,10 +6,14 @@ upstream Zephyr does not have. It is not an application.
 | Board target | Directory | What it is |
 |---|---|---|
 | `verdin_imx95/mimx9596/m7` | [toradex/verdin_imx95/](toradex/verdin_imx95/) | Cortex-M7 of the Toradex Verdin iMX95, running from TCM |
+| `verdin_am62p/am62p54/mcu_r5f0_0` | [toradex/verdin_am62p/](toradex/verdin_am62p/), with [../dts/arm/ti/](../dts/arm/ti/) and [../soc/](../soc/) | MCU Cortex-R5F of the Toradex Verdin AM62P, loaded by Linux remoteproc. An extension of yakogl's `verdin_am62p` board: see [`verdin_am62p`](#verdin_am62p-the-mcu-r5f-target) below |
 
-Status (2026-11-28): **host build only, not run on any board.** Nothing in
-this directory has been loaded on a Verdin iMX95. Every statement about run
-time below is read from source or inferred, not measured.
+Status of `verdin_imx95` (2026-11-28): **host build only, not run on any
+board.** Nothing of it has been loaded on a Verdin iMX95. Every statement
+about run time below is read from source or inferred, not measured.
+
+Status of `verdin_am62p/am62p54/mcu_r5f0_0` (2026-12-11): **host build only,
+not run on any board** in its present form. Its section is at the end.
 
 ## Use
 
@@ -138,3 +142,117 @@ For comparison, `tests/board/imx95_m7/README.md` records 27,180 B ITCM and
 - rpmsg for this board: `tests/board/imx95_m7` has no
   `boards/verdin_imx95_mimx9596_m7.{conf,overlay}` yet.
 - Nothing here has run on a board.
+
+## `verdin_am62p`: the MCU R5F target
+
+`verdin_am62p/am62p54/mcu_r5f0_0` is the MCU-domain Cortex-R5F of the Toradex
+Verdin AM62P (on a Dahlia carrier), started by Linux remoteproc while Linux
+runs. Unlike `verdin_imx95` it is not a whole board. The board
+`verdin_am62p`, its Cortex-A53 target and the AM62P54 SoC are yakogl's
+(public, <https://github.com/signal-slot/yakogl>, `driver/boards/toradex/verdin_am62p`
+and `driver/soc/ti/k3`), and the files here extend them (`board.yml`:
+`extend: verdin_am62p`; `soc.yml`: `extend: am62p54`). So a build needs three
+roots and yakogl's `driver/` Zephyr module:
+
+```sh
+cd "$ZEPHYR_WORKSPACE"
+west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d <build-dir> <repo>/tests/board/am62p_r5f_hello \
+    -- -DBOARD_ROOT=<repo>/tests/board -DSOC_ROOT=<repo>/tests/board -DDTS_ROOT=<repo>/tests/board \
+       -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+```
+
+`YAKOGL_DIR` is a checkout of yakogl's `main`, outside this repository. The
+board root is the same `tests/board` as for `verdin_imx95`; `SOC_ROOT` and
+`DTS_ROOT` are needed in addition because the R5F cluster's SoC files and its
+`ti/am62p54_mcu_r5.dtsi` are here too. yakogl's root module (`$YAKOGL_DIR`
+itself) is not needed.
+
+### Files and where they come from
+
+| Path under `tests/board` | What it is |
+|---|---|
+| `boards/toradex/verdin_am62p/` | the board extension: `board.yml`, `Kconfig.verdin_am62p`, the R5F target's `.dts`, `.yaml`, `_defconfig`, `doc/index.rst` |
+| `dts/arm/ti/am62p54_mcu_r5.dtsi` | the SoC's MCU R5F device tree, on top of Zephyr's `ti/j722s_mcu_r5.dtsi` |
+| `soc/CMakeLists.txt`, `soc/ti/k3/soc.yml` | the cluster `mcu_r5f0_0` added to yakogl's `am62p54` |
+| `soc/ti/k3/am62px/` | the R5F boot code: `boot_r5.S` (ATCM springboard that programs the MPU), `soc_r5.c`, `soc_r5_fixups.c` (VIM clean-up, timer set to non-posted mode), `rsc_table.c` (resource table with the RAM console as trace entry), `linker_r5.ld`, `arm_mpu_regions_r5.c` (the map as a table; documentation, not compiled), `boot_marker.h` |
+
+Provenance: all of them were copied from the showcase at `f4e80ed` by #6502,
+unchanged. Changed since, in this repository (2026-12-11):
+
+| File | Change | Why |
+|---|---|---|
+| `dts/arm/ti/am62p54_mcu_r5.dtsi` | `dss1` and `dsi0` name `yakogl,am62p-dss` and `yakogl,cdns-dsi-j721e` (they named `mcui,am62p-dss` and `mcui,cdns-dsi-j721e`); the node `tisci` (`mcui,tisci-poll`) is removed, its numbers kept in a comment | the `mcui,*` bindings and their drivers are the showcase's and are not here; yakogl has the first two bindings and no polling TISCI client |
+| `verdin_am62p_am62p54_mcu_r5f0_0.dts` | the bridge is `yakogl,sn65dsi8x` (was `mcui,sn65dsi83-lvds-panel`) with `video-source` and `lvds-termination-ohms = <100>` as in yakogl's A53 target of the same board, and is disabled; `dss1` and `dsi0` are no longer enabled and have no `tisci` phandle; `zephyr,display` is no longer chosen; the `&tisci` block (`power-on-devices = <35 244>`) and the disabled `demo_inputs` node are removed; comments no longer point at the showcase's documents | the plain board builds without a display driver; an application that drives the panel enables the three nodes and chooses the display in its overlay (`tests/board/am62p_r5f/boards/`) |
+| `doc/index.rst` | rewritten for this repository | it described the showcase |
+| `soc/ti/k3/am62px/rsc_table.c` | the trace entry's name is `r5f_fw_log` (was `mcui_fw_log`) | the name was the showcase's; Linux shows the entry as `trace0` whatever its name |
+
+### What differs from the `verdin_imx95` arrangement
+
+One way is kept: `-DBOARD_ROOT=<repo>/tests/board`. The AM62P target adds
+`-DSOC_ROOT` and `-DDTS_ROOT` with the same directory and one module, because
+upstream Zephyr has neither the AM62P54 SoC nor the board (yakogl has both).
+
+### Host build result (2026-12-11)
+
+Zephyr `v4.5.0` (`41d10b597304`, CMake prints `build: v4.5.0`), Zephyr SDK
+1.0.1 (`arm-zephyr-eabi`, GCC 14.3.0), yakogl `31531fb448ba`, x86_64 Linux.
+The command above, with the build directory `<repo>/target/zephyr-am62p-r5f-hello`:
+
+Result: builds (142 of 142 steps), no compiler warning. CMake reports
+`Board: verdin_am62p, qualifiers: am62p54/mcu_r5f0_0` and takes the dts from
+this directory. The device tree step prints three notes, `compatible
+'yakogl,...' has unknown vendor prefix 'yakogl'`, for the disabled display
+nodes. Memory report as printed by the link:
+
+```
+Memory region         Used Size  Region Size  %age Used
+           FLASH:           0 B          0 B
+             RAM:       28984 B        12 MB      0.23%
+            ATCM:         288 B        32 KB      0.88%
+            BTCM:           0 B        32 KB      0.00%
+       RSC_TABLE:          16 B        64 KB      0.02%
+     RAM_CONSOLE:           0 B        64 KB      0.00%
+            DRAM:           0 B        12 MB      0.00%
+        IDT_LIST:           0 B        32 KB      0.00%
+```
+
+`RAM` is the 12 MiB DDR carve-out at `0x9ba00000` that Linux reserves for the
+core; `ATCM` holds the springboard; `RSC_TABLE` is the resource table at
+`0x9b900000` (16 bytes: no entry without the RAM console). With
+`-DEXTRA_CONF_FILE=ram_console.conf` (the console in the remoteproc trace
+buffer) the same application builds too: RAM 27216 B, RSC_TABLE 68 B,
+RAM_CONSOLE 64 KB of 64 KB. Zephyr's `samples/hello_world` builds with the
+same arguments (RAM 28512 B). Details:
+[../am62p_r5f_hello/README.md](../am62p_r5f_hello/README.md).
+
+Built, not run: no image of this board root has been loaded on a board. The
+run of 2026-11-30 recorded in `docs/m3-am62p-report.md` used the showcase's
+board files and drivers, before they were changed as above.
+
+### Open points
+
+- **No TISCI client for this core, so nothing switches on `MCU_TIMER0`.** The
+  copied board file had `power-on-devices = <35 244>` on its TISCI node, with
+  the comment "35 = MCU_TIMER0 (Linux marks it reserved and leaves it off)",
+  and `soc_r5_fixups.c` says its timer fix-up runs "after the TISCI client
+  has powered the timer (device 35)". The client was the showcase's
+  (`mcui,tisci-poll`); yakogl has the API (`yakogl_drv/tisci_poll.h`) only on
+  Zephyr's interrupt-driven TISCI driver, which this core cannot use (its VIM
+  has no secure proxy RX line, by the same copied comment). Whether the
+  system timer (`systick_timer`, `ti,am654-timer` at `0x04800000`) ticks
+  without that request is **not measured**. If it does not, the kernel prints
+  its first lines and never returns from a sleep. Where a polling client goes
+  is the owner's decision; none is written here.
+- The display path does not build for this core: yakogl's DSS, DSI and bridge
+  drivers are built for the Cortex-A53 only
+  ([../am62p_r5f/README.md](../am62p_r5f/README.md), "What does not build").
+- Device 244 (the second power domain Linux lists for `dss1`) was in the same
+  power-on list. yakogl's DSS binding has `tisci-aux-device-ids` for it, which
+  needs a TISCI client as well.
+- `CONFIG_ARM_MPU=n` in the defconfig, with the MPU programmed once by the
+  springboard: read from the copied files, not measured here.
+- `main_gpio0_1`, `main_gpio1_0`, `main_i2c1` and the touch controller are
+  still enabled in the board file, as copied. Linux owns them on the
+  remoteproc route; no driver for them is built unless an application sets
+  `CONFIG_GPIO`, `CONFIG_I2C` or `CONFIG_INPUT`.
+

@@ -9,7 +9,9 @@
 # example the out-of-tree board root tests/board/boards/, which holds
 # board.yml, board.cmake and a device tree and has no prj.conf -- is not
 # reported as a broken app while its files stay scanned for board
-# addresses. See scripts/check-board-apps-index.sh for the same rule.
+# addresses. See scripts/check-board-apps-index.sh for the same rule. The
+# same holds for a SoC root (tests/board/soc: soc.yml under it, a
+# CMakeLists.txt, no prj.conf and no src/).
 # Prints "ok <dir>" or "fail <dir>: <reason>" per directory; exits 1 on any
 # failure.
 set -u
@@ -18,6 +20,12 @@ root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 status=0
 
 is_app() {
+    # A Zephyr SoC root (tests/board/soc: a CMakeLists.txt that Zephyr adds
+    # for an extended SoC, and soc.yml below it) is not an app.
+    if [ ! -f "$1/prj.conf" ] && [ ! -d "$1/src" ] &&
+        [ -n "$(find "$1" -name soc.yml -type f | head -n 1)" ]; then
+        return 1
+    fi
     [ -f "$1/CMakeLists.txt" ] || [ -f "$1/prj.conf" ] || [ -d "$1/src" ]
 }
 
