@@ -6,6 +6,8 @@ First use of [`scripts/am62p-r5f-run.sh`](../scripts/am62p-r5f-run.sh) ([README]
 
 **The image itself works.** A manual run on the same board, doing the script's sysfs writes in the script's order but skipping that one check, loaded the image through remoteproc. The trace buffer showed the hello line, ten ticks 1000 ms apart in R5F uptime, and `R5F: done` (observed 2026-12-11). The board was then rebooted into Torizon, and `scripts/am62p-torizon-check.sh` printed `TORIZON UP` with a new boot id (observed 2026-12-11).
 
+> **Update (2026-12-11, later the same day): the `trace0` bug below is fixed.** Item `run-trace0-fix` changed `scripts/am62p-r5f-run.sh` to wait for `trace0` after the start instead of requiring it before; the wait is `AM62P_TRACE_WAIT` seconds (see [am62p-r5f-run-README.md](../scripts/am62p-r5f-run-README.md)). The script then ran on the board: see [am62p-r5f-run-report-2026-12-11-b.md](am62p-r5f-run-report-2026-12-11-b.md). The text of this report is the historical record from before the fix and is unchanged; "open" and "still open" below describe that state.
+
 Tags: **observed** = seen in this session, 2026-12-11; **read from source** = stated in the linked file; **inferred** = follows from the two; **not measured** = not shown, with the reason. Placeholders: `<board>` is the board's ssh destination from the lease, `<repo>` this repository, `<build-dir>` the build directory. No network address, host name, serial number or UART path is in this file.
 
 ## What ran, in order (host clock, UTC, 2026-12-11)
