@@ -2,7 +2,7 @@
 """Derive the M3_* parameters of M3-03 scenes 9 to 12 from three timing inputs.
 
 Usage: python3 -I scripts/am62p-m3-03-params.py --frame-us T --go-set-max-us G
-           --commit-to-latch-us L [--set M3_NAME=VALUE ...]
+           --commit-to-latch-us L [--latch-to-callback-us D] [--set M3_NAME=VALUE ...]
 
 Prints a table (parameter, value, rule and doc section) and, as the last
 line, one -DEXTRA_CFLAGS=... argument for `west build -- ...`.  Every rule is
@@ -40,7 +40,7 @@ def ceil_ms(us):
     return ceil_div(us, 1000)
 
 
-def derive(T, G, L):
+def derive(T, G, L, D=None):
     """Returns {name: (value, rule text)} before overrides, in dependency order."""
     v = {}
 
@@ -71,13 +71,19 @@ def derive(T, G, L):
         "frames spanning the stop-c time (ceil(STOP_C_MS * 1000 / T)): same hold as 9c, %s s5 'Stop duration'" % TP)
     put("M3_SWEEP_COARSE_STEPS", 8,
         "8: seven fraction offsets plus one in the next frame, %s s4.2 (code spreads them evenly)" % TP)
-    step = max(10, ceil_div(ceil_div(G, 10), 10) * 10)
-    put("M3_SWEEP_FINE_STEP_US", step,
-        "max(10, G / 10 rounded up to 10 us): about ten steps across GO-set time; %s s4.2 (microsecond offsets)" % TP)
-    window = ceil_div(max(200, 2 * G), step) * step
-    put("M3_SWEEP_FINE_WINDOW_US", window,
-        "max(200, 2 * G) rounded up to a step: the second commit's writes may straddle the GO-set time on both "
-        "sides of T, %s s3.1 (latch before the callback), s4.2" % TP)
+    if D is None:
+        put("M3_SWEEP_FINE_STEP_US", 10,
+            "10: source default kept, latch-to-callback offset not measured (give --latch-to-callback-us); %s s4.2" % TP)
+        put("M3_SWEEP_FINE_WINDOW_US", 200,
+            "200: source default kept, latch-to-callback offset not measured (give --latch-to-callback-us); %s s3.1, s4.2" % TP)
+    else:
+        step = max(10, ceil_div(ceil_div(D, 10), 10) * 10)
+        put("M3_SWEEP_FINE_STEP_US", step,
+            "max(10, D / 10 rounded up to 10 us): about ten steps across the latch-to-callback offset D; %s s4.2" % TP)
+        window = ceil_div(max(200, 2 * D), step) * step
+        put("M3_SWEEP_FINE_WINDOW_US", window,
+            "max(200, 2 * D) rounded up to a step: D is the offset between the latch (GO clear) and the vsync callback, "
+            "the fine offsets T - window .. T + window straddle it; %s s3.1, s4.2" % TP)
     put("M3_SWEEP_REPS", 20, "20 per offset: rule of three, %s s4.1" % TP)
     put("M3_BURST_N", 3, "3: the design's example burst, %s s4.3; %s scene 11" % (TP, DES))
     put("M3_BURST_FLIP_AT", 1, "N // 2: the flip in the middle of the burst, %s s4.3 (N = 3 gives 1)" % TP)
@@ -87,7 +93,7 @@ def derive(T, G, L):
     return v
 
 
-def check(v, T, G, L):
+def check(v, T, G, L, D=None):
     """The _Static_asserts of the app, and the firmware's own preconditions."""
     x = {k: val[0] for k, val in v.items()}
     errs = []
@@ -139,8 +145,11 @@ def parse_override(s):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], add_help=True)
     ap.add_argument("--frame-us", type=int, required=True, help="frame period T in us (a measurement, supplied by the caller)")
-    ap.add_argument("--go-set-max-us", type=int, required=True, help="longest time the GO bit stays set, us")
+    ap.add_argument("--go-set-max-us", type=int, required=True, help="longest time the GO bit stays set, us (recorded only; a wait up to the next frame boundary, does not size the sweep)")
     ap.add_argument("--commit-to-latch-us", type=int, required=True, help="commit-to-latch latency, us (use the maximum seen)")
+    ap.add_argument("--latch-to-callback-us", type=int, default=None, metavar="D",
+                    help="offset between the latch (GO clear) and the firmware's vsync callback, us; sizes the fine sweep window "
+                         "(absent: placeholder kept, 'not measured')")
     ap.add_argument("--set", action="append", default=[], metavar="M3_NAME=VALUE", help="override one constant (repeatable)")
     ap.add_argument("--flags-only", action="store_true", help="print only the -DEXTRA_CFLAGS line")
     try:
@@ -148,7 +157,11 @@ def main(argv):
     except SystemExit as e:
         return 2 if e.code else 0
     try:
-        T, G, L = a.frame_us, a.go_set_max_us, a.commit_to_latch_us
+        T, G, L, D = a.frame_us, a.go_set_max_us, a.commit_to_latch_us, a.latch_to_callback_us
+        if D is not None and D <= 0:
+            raise Refuse("--latch-to-callback-us must be positive")
+        if D is not None and D >= T:
+            raise Refuse("--latch-to-callback-us %d is not below the frame period %d us" % (D, T))
         if T <= 0 or G <= 0 or L <= 0:
             raise Refuse("--frame-us, --go-set-max-us and --commit-to-latch-us must be positive")
         if T > 1000000:
@@ -157,7 +170,7 @@ def main(argv):
             raise Refuse("--go-set-max-us %d is not below the frame period %d us" % (G, T))
         if L > 1000000:
             raise Refuse("--commit-to-latch-us above one second: the board is not healthy, fix that first")
-        v = derive(T, G, L)
+        v = derive(T, G, L, D)
         over = {}
         for s in a.set:
             n, val = parse_override(s)
@@ -166,7 +179,7 @@ def main(argv):
         # followed by them: the caller owns the combination, and it is checked.
         for n, val in over.items():
             v[n] = (val, "override (--set)")
-        errs, trials, est_s = check(v, T, G, L)
+        errs, trials, est_s = check(v, T, G, L, D)
         if errs:
             raise Refuse("\n".join(errs))
     except Refuse as e:
@@ -177,6 +190,8 @@ def main(argv):
         print(flags)
         return 0
     print("m3-03 params: inputs frame-us=%d go-set-max-us=%d commit-to-latch-us=%d (supplied by the caller, not measured here)" % (T, G, L))
+    print("latch-to-callback-us: %s" % ("%d (supplied by the caller)" % D if D is not None else "not measured (fine sweep keeps the source placeholders)"))
+    print("go-set-max-us: recorded only, does not size any parameter")
     print("tag: every rule below is inferred from the docs; no value is a measurement")
     print("%-26s | %-8s | %s" % ("PARAM", "VALUE", "RULE"))
     for n in ORDER:

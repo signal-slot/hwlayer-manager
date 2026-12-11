@@ -15,7 +15,8 @@ python3 -I scripts/am62p-m3-03-params.py ... --flags-only
 The numbers above are examples to show the format, not measured values.
 
 - `--frame-us` T, the frame period.
-- `--go-set-max-us` G, the longest time the GO bit stays set after a commit (M3-01, still open).
+- `--go-set-max-us` G, the longest time the GO bit stays set after a commit (M3-01). It is the wait from the GO write to the next frame boundary and ranges over a whole frame (16933 us of 16960 us under Torizon on 2026-12-11), so it is **recorded only** and sizes no parameter.
+- `--latch-to-callback-us` D (optional), the offset between the latch (GO clear) and the firmware's vsync callback (TP section 4.2). It sizes the fine sweep. Without it the tool prints `not measured` and keeps the source placeholders (step 10 us, window 200 us).
 - `--commit-to-latch-us` L, the commit-to-latch latency, the largest seen (M3-01, still open).
 - `--set M3_NAME=VALUE` (repeatable; the `M3_` prefix and a `u` suffix are optional) overrides any constant. Derived values do not follow an override: the caller owns the combination, and it is checked.
 
@@ -37,8 +38,8 @@ Section numbers are those of `docs/m3-03-test-plan.md` (TP) and `docs/m3-03-boar
 | `M3_STOP_C_MS` | max(1000, 5 * latch timeout): a short hold is at least five latch timeouts | TP section 3.2 and section 5 |
 | `M3_STOP_FRAMES` | ceil(`M3_STOP_C_MS` * 1000 / T): the same hold in frames | TP section 5, "Stop duration" |
 | `M3_SWEEP_COARSE_STEPS` | 8: seven fraction offsets plus one in the next frame | TP section 4.2 |
-| `M3_SWEEP_FINE_STEP_US` | max(10, G / 10 rounded up to 10 us) | TP section 4.2 (microsecond offsets), G from M3-01 |
-| `M3_SWEEP_FINE_WINDOW_US` | max(200, 2 * G), rounded up to a whole step | TP sections 3.1 and 4.2 (the latch is a little before the callback) |
+| `M3_SWEEP_FINE_STEP_US` | max(10, D / 10 rounded up to 10 us); 10 without D | TP section 4.2 (microsecond offsets) |
+| `M3_SWEEP_FINE_WINDOW_US` | max(200, 2 * D), rounded up to a whole step; 200 without D | TP sections 3.1 and 4.2 (the latch is a little before the callback) |
 | `M3_SWEEP_REPS` | 20 | TP section 4.1 (rule of three) |
 | `M3_BUSY_RETRIES_MAX` | 8, the source default kept: the plan's 3 retries are one vsync apart, the draft's loop does not wait, so no count follows from the inputs | TP section 3.2 |
 | `M3_BURST_N` | 3 | TP section 4.3, DES scene 11 |
@@ -49,7 +50,7 @@ Section numbers are those of `docs/m3-03-test-plan.md` (TP) and `docs/m3-03-boar
 
 ## Refusals
 
-The tool refuses (exit 1) when the result would break one of the `_Static_assert`s of the source: `M3_STOP_C_MS` not above `M3_LATCH_TIMEOUT_MS`; `M3_BURST_N` below 2 or `M3_BURST_FLIP_AT` not below it; a zero coarse-step count or fine step; a zero `M3_PERIOD_FRAMES` or `M3_BURST_LONG_N`. It also refuses, as inferred preconditions of its own: a fine window not below T (scene 10 then reports no usable period) or below the fine step; a latch timeout above half the presented bound (TP section 3.2: well inside it) or under two times (L + T) (it would fire on a healthy GO bit); a vsync timeout under two frames; a cache line that is not a power of two; and a scene 10 estimated over the 300 s host watchdog (TP section 3.2; four frames per trial is this tool's guess). Inputs that are not positive, G not below T, or any value above 32 bits are refused too.
+The tool refuses (exit 1) when the result would break one of the `_Static_assert`s of the source: `M3_STOP_C_MS` not above `M3_LATCH_TIMEOUT_MS`; `M3_BURST_N` below 2 or `M3_BURST_FLIP_AT` not below it; a zero coarse-step count or fine step; a zero `M3_PERIOD_FRAMES` or `M3_BURST_LONG_N`. It also refuses, as inferred preconditions of its own: a fine window not below T (scene 10 then reports no usable period) or below the fine step; a latch timeout above half the presented bound (TP section 3.2: well inside it) or under two times (L + T) (it would fire on a healthy GO bit); a vsync timeout under two frames; a cache line that is not a power of two; and a scene 10 estimated over the 300 s host watchdog (TP section 3.2; four frames per trial is this tool's guess). Inputs that are not positive, G or D not below T (a D whose window reaches T is refused by the window rule), or any value above 32 bits are refused too.
 
 ## Not covered
 
