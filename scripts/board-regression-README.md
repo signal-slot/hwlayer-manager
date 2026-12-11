@@ -82,7 +82,7 @@ board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
     [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
 board-regression.sh compare SUMMARY BASELINE
 board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H] [--colours FILE]
-board-regression.sh bundle RUNDIR --soc bcm2711|bcm2712|imx95 --out DIR [--name NAME] [--hostname NAME]...
+board-regression.sh bundle RUNDIR --soc rk3588|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR [--name NAME] [--hostname NAME]...
 board-regression.sh results RUNDIR
 ```
 

@@ -4,7 +4,7 @@ Runs a board program and stores its output as dated, scrubbed board data in the
 format `scripts/check-test-data.sh` expects.
 
 ```
-scripts/board-run-bundle.sh --soc rk3588|bcm2711|bcm2712|imx95 \
+scripts/board-run-bundle.sh --soc rk3588|bcm2711|bcm2712|imx95|stm32mp257|imx8mp \
     --kind sweep|verify|caps|scenarios [--name NAME] [--hostname NAME]... --out DIR -- CMD...
 ```
 
