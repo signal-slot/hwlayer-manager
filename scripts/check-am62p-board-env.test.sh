@@ -20,17 +20,17 @@ cp "$tmp/bin/west" "$tmp/cm/west"
 : > "$tmp/sdkv/sdk_version"
 
 g=$tmp/good
-mkdir -p "$g/show/zephyr" "$g/ws/.west" "$g/ws/zephyr" "$g/sdk/cmake"
-: > "$g/show/zephyr/module.yml"
+mkdir -p "$g/yakogl/driver/zephyr" "$g/ws/.west" "$g/ws/zephyr" "$g/sdk/cmake"
+: > "$g/yakogl/driver/zephyr/module.yml"
 : > "$g/ws/zephyr/VERSION"
 P=$tmp/bin
 
-# run name want_rc pattern show ws sdk path   (empty value = variable unset)
+# run name want_rc pattern yakogl ws sdk path   (empty value = variable unset)
 run() {
     name=$1 want=$2 pat=$3 show=$4 ws=$5 sdk=$6 pth=$7
     out=$(
-        unset MCUI_SHOWCASE_DIR ZEPHYR_WORKSPACE ZEPHYR_SDK_INSTALL_DIR
-        [ -n "$show" ] && export MCUI_SHOWCASE_DIR="$show"
+        unset YAKOGL_DIR ZEPHYR_WORKSPACE ZEPHYR_SDK_INSTALL_DIR
+        [ -n "$show" ] && export YAKOGL_DIR="$show"
         [ -n "$ws" ] && export ZEPHYR_WORKSPACE="$ws"
         [ -n "$sdk" ] && export ZEPHYR_SDK_INSTALL_DIR="$sdk"
         PATH=$pth "$shbin" "$script"
@@ -52,25 +52,25 @@ run() {
     fi
 }
 
-run all-ok 0 '^BOARD-ENV OK$' "$g/show" "$g/ws" "$g/sdk" "$P"
-run sdk-version-file 0 '^ENV ZEPHYR_SDK_INSTALL_DIR ok$' "$g/show" "$g/ws" "$tmp/sdkv" "$P"
+run all-ok 0 '^BOARD-ENV OK$' "$g/yakogl" "$g/ws" "$g/sdk" "$P"
+run sdk-version-file 0 '^ENV ZEPHYR_SDK_INSTALL_DIR ok$' "$g/yakogl" "$g/ws" "$tmp/sdkv" "$P"
 
-run show-missing 1 '^ENV MCUI_SHOWCASE_DIR missing$' "" "$g/ws" "$g/sdk" "$P"
-run show-missing-verdict 1 '^BOARD-ENV MISSING MCUI_SHOWCASE_DIR$' "" "$g/ws" "$g/sdk" "$P"
-run ws-missing 1 '^BOARD-ENV MISSING ZEPHYR_WORKSPACE$' "$g/show" "" "$g/sdk" "$P"
-run sdk-missing 1 '^BOARD-ENV MISSING ZEPHYR_SDK_INSTALL_DIR$' "$g/show" "$g/ws" "" "$P"
-run all-missing 1 '^BOARD-ENV MISSING MCUI_SHOWCASE_DIR ZEPHYR_WORKSPACE ZEPHYR_SDK_INSTALL_DIR west cmake$' "" "" "" "$tmp/empty"
+run yakogl-missing 1 '^ENV YAKOGL_DIR missing$' "" "$g/ws" "$g/sdk" "$P"
+run yakogl-missing-verdict 1 '^BOARD-ENV MISSING YAKOGL_DIR$' "" "$g/ws" "$g/sdk" "$P"
+run ws-missing 1 '^BOARD-ENV MISSING ZEPHYR_WORKSPACE$' "$g/yakogl" "" "$g/sdk" "$P"
+run sdk-missing 1 '^BOARD-ENV MISSING ZEPHYR_SDK_INSTALL_DIR$' "$g/yakogl" "$g/ws" "" "$P"
+run all-missing 1 '^BOARD-ENV MISSING YAKOGL_DIR ZEPHYR_WORKSPACE ZEPHYR_SDK_INSTALL_DIR west cmake$' "" "" "" "$tmp/empty"
 
-run show-unusable 1 '^ENV MCUI_SHOWCASE_DIR unusable zephyr/module.yml$' "$tmp/empty" "$g/ws" "$g/sdk" "$P"
-run ws-unusable 1 '^ENV ZEPHYR_WORKSPACE unusable .west/; zephyr/VERSION$' "$g/show" "$tmp/empty" "$g/sdk" "$P"
-run sdk-unusable 1 '^ENV ZEPHYR_SDK_INSTALL_DIR unusable cmake.sdk_version$' "$g/show" "$g/ws" "$tmp/empty" "$P"
-run not-a-dir 1 '^ENV MCUI_SHOWCASE_DIR unusable not a directory$' "$g/show/zephyr/module.yml" "$g/ws" "$g/sdk" "$P"
-run west-missing 1 '^TOOL west missing$' "$g/show" "$g/ws" "$g/sdk" "$tmp/empty"
-run cmake-missing 1 '^BOARD-ENV MISSING cmake$' "$g/show" "$g/ws" "$g/sdk" "$tmp/cm"
+run yakogl-unusable 1 '^ENV YAKOGL_DIR unusable driver/zephyr/module.yml$' "$tmp/empty" "$g/ws" "$g/sdk" "$P"
+run ws-unusable 1 '^ENV ZEPHYR_WORKSPACE unusable .west/; zephyr/VERSION$' "$g/yakogl" "$tmp/empty" "$g/sdk" "$P"
+run sdk-unusable 1 '^ENV ZEPHYR_SDK_INSTALL_DIR unusable cmake.sdk_version$' "$g/yakogl" "$g/ws" "$tmp/empty" "$P"
+run not-a-dir 1 '^ENV YAKOGL_DIR unusable not a directory$' "$g/yakogl/driver/zephyr/module.yml" "$g/ws" "$g/sdk" "$P"
+run west-missing 1 '^TOOL west missing$' "$g/yakogl" "$g/ws" "$g/sdk" "$tmp/empty"
+run cmake-missing 1 '^BOARD-ENV MISSING cmake$' "$g/yakogl" "$g/ws" "$g/sdk" "$tmp/cm"
 
 # read-only: the fake tree is unchanged
 before=$(cd "$g" && find . | sort)
-run again 0 '^BOARD-ENV OK$' "$g/show" "$g/ws" "$g/sdk" "$P"
+run again 0 '^BOARD-ENV OK$' "$g/yakogl" "$g/ws" "$g/sdk" "$P"
 after=$(cd "$g" && find . | sort)
 if [ "$before" != "$after" ]; then
     echo "FAIL tree changed"

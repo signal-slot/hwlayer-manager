@@ -74,14 +74,13 @@ sh scripts/check-am62p-board-env.sh
 ```
 
 Pass: exit 0 and last line `BOARD-ENV OK`. The `ENV` lines name
-`MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`; `TOOL`
+`YAKOGL_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`; `TOOL`
 lines name `west` and `cmake`.
 
 Failure: exit 1 and `BOARD-ENV MISSING <names>`. The `ENV <NAME> unusable ...`
 line lists the marker files that are absent. **Stop.** The node cannot build
-the image; report `needs environment` and do not copy showcase files into
-the repository. The script prints no paths. Note that `YAKOGL_DIR` and the
-Rust target are not checked by it (see the next step).
+the image; report `needs environment`. The script prints no paths. Note
+that the Rust target is not checked by it (see step 3).
 
 ## 2. Read the board before touching it
 
@@ -120,11 +119,17 @@ not under Torizon, stop and do the recovery in step 11 first.
 
 ## 3. Build the image
 
+**As of 2026-12-11 this step cannot pass:** the image does not build,
+because yakogl's display drivers are built for the Cortex-A53 only
+(`tests/board/am62p_r5f/README.md`, "What does not build"). The steps after
+it wait for that.
+
 Follow [board-test-am62p-r5f.md](board-test-am62p-r5f.md) "Build" exactly:
 `west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 ...` from inside
-`$ZEPHYR_WORKSPACE`, with `ZEPHYR_TOOLCHAIN_VARIANT=zephyr`, the explicit
-`-DZEPHYR_MODULES=...` list, the build directory under `$TMPDIR`, and
-`YAKOGL_DIR` set (a checkout of yakogl `main` outside this repository).
+`$ZEPHYR_WORKSPACE`, with `-DBOARD_ROOT`, `-DSOC_ROOT` and `-DDTS_ROOT` set
+to `<repo>/tests/board`, `-DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver"`, the
+build directory under `$TMPDIR`, and `YAKOGL_DIR` set (a checkout of yakogl
+`main` outside this repository).
 `rustup target add armv7r-none-eabihf` is needed. Optional
 `-DTEST_HOLD_MS=<ms>` (default 5000, the time a scene is held for the
 photograph).
@@ -132,18 +137,20 @@ photograph).
 Pass: `west build` exits 0 and `<build>/zephyr/zephyr.elf` exists. Keep its
 checksum for the report.
 
-Failure: `Duplicated board qualifiers` means the module list was not passed
-explicitly. `SETUP: panel ... needs ...` at run time means the panel exceeds
+Failure: `SETUP: panel ... needs ...` at run time means the panel exceeds
 `TEST_APP_MAX_WIDTH` x `TEST_APP_MAX_HEIGHT` (default 1280x800). A build
 failure in `tests/board/am62p_r5f` is fixed there and the build repeated;
 that fix belongs to the board-run item.
 
 ## 4. Unit list and the image on the board
 
-The list of units to stop and bindings to unbind is in the showcase's
-`docs/remoteproc-bringup.md`. It is not in this repository and is not copied
-into it. Write the host-side file `<S>/stopfile` with the lines that document
-lists, in the script's format (`stop UNIT`, `unbind DRIVER DEVICE`, `#`
+The list of units to stop and bindings to unbind is not fixed in this
+repository. The session of 2026-11-30 recorded what it did
+([m3-am62p-report.md](m3-am62p-report.md), "Route": `20010000.i2c` unbound
+from `omap_i2c`, no display container running, `tidss` left bound); that
+image had other drivers than the present sources would, so the list is to be
+checked again on the board. Write the host-side file `<S>/stopfile` with the
+lines for this session, in the script's format (`stop UNIT`, `unbind DRIVER DEVICE`, `#`
 starts a comment). The script refuses a malformed file.
 
 Copy to `/tmp` on the board, one file at a time:

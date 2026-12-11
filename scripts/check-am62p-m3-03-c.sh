@@ -5,7 +5,7 @@
 #
 # Usage: scripts/check-am62p-m3-03-c.sh [OUT_DIR]   (default: target/am62p-m3-03-c)
 #
-# Host only: no Zephyr, no board, no showcase checkout. A host PASS checks
+# Host only: no Zephyr, no board, no yakogl checkout. A host PASS checks
 # the scenes' sequence and judgement against a fake driver; it is not a
 # board result. Not part of CI or check-all.sh.
 #

@@ -1,7 +1,13 @@
 # Upstream Zephyr support for the AM62P MCU R5F (source study)
 
 Date: 2026-11-28. No device was used and nothing was built. The showcase
-(`MCUI_SHOWCASE_DIR`) was not read.
+was not read.
+
+Note of 2026-12-11: section (c) describes the build as it was on the study's
+date, when the board test took its R5F board target and drivers from the
+showcase. This repository no longer refers to the showcase: the R5F target is
+under `tests/board`, the rest is yakogl's
+(`tests/board/boards/README.md`, `tests/board/am62p_r5f/README.md`).
 
 ## What was read
 
@@ -119,9 +125,9 @@ DSI hosts that exist upstream are for other vendors: `espressif,esp-mipi-dsi`,
 (for example `display_adv7535.c`, `display_waveshare_dsi2dpi.c`, `display_ili9881c_dsi.c`),
 but they need a MIPI-DSI host driver, and none exists for the AM62P. **source** (names), **inferred** (the dependency)
 
-## (c) What upstream lacks that the board test takes from `MCUI_SHOWCASE_DIR`
+## (c) What upstream lacks that the board test took from the showcase (2026-11-28)
 
-`docs/board-test-am62p-r5f.md` says `MCUI_SHOWCASE_DIR` provides the board target
+`docs/board-test-am62p-r5f.md` said, at that date, that the showcase provides the board target
 `verdin_am62p/am62p54/mcu_r5f0_0` and the DSS driver, and that yakogl provides the board
 `verdin_am62p` and the AM62P SoC; it also lists `modules/hal/ti` and
 `modules/hal/libmetal` and `lib/open-amp` as modules. `src/hw_am62p.c` includes

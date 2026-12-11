@@ -32,7 +32,7 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 **Needs (by kind)**
 
 - The Verdin AM62P and its camera.
-- Build environment: MCUI_SHOWCASE_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR.
+- Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR. As of 2026-12-11 the image does not build: yakogl's display drivers are built for the Cortex-A53 only (`tests/board/am62p_r5f/README.md`).
 - A way to read the R5F console (the remoteproc trace buffer; the serial console only as an optional extra when free).
 - A producer: only an R5F-internal second thread is in reach of this repository. A producer on the application cores is outside it and not designed.
 
@@ -68,9 +68,9 @@ Row wording: CI compiles the C backend for the two Arm targets and links it into
 
 **Needs (by kind)**
 
-- Build environment: MCUI_SHOWCASE_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR, plus the Rust targets for the Arm cores.
+- Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR, plus the Rust targets for the Arm cores.
 - For a run: the Verdin AM62P.
-- Showcase files are never copied into this repository.
+- This repository does not refer to the showcase (the owner, 2026-12-11). The R5F board files #6502 copied from it are under `tests/board`; nothing else of it is copied.
 
 **Preconditions and ordering**
 

@@ -11,7 +11,7 @@ The plan is board-independent: it holds no addresses, host names, users, credent
 - **main**: exists on `main` today. Linked.
 - **branch**: exists on the owner's branch `work/am62p-board-test` (tip `361e31f`), being brought up to date with `main` by another item of the plan. Written as a path in a code span, not a link, until it lands.
 - **planned**: assigned to an item that has not landed. The interface below is the intent and may change; the tool's own `--help` or README wins over this text.
-- **showcase**: a file of the demo checkout `$MCUI_SHOWCASE_DIR`, which is not part of this repository and is never copied into it.
+- **showcase**: a file of the private demo repository. This plan was written when the image was built with it; since 2026-12-11 this repository does not refer to it, and such rows are history.
 
 | Piece | Status |
 | --- | --- |
@@ -24,7 +24,7 @@ The plan is board-independent: it holds no addresses, host names, users, credent
 | `scripts/am62p-scenes.py` (EXPECT JSON per scene, parser of the `SCENE` and `RESULT` lines) | planned (`am62p-scene-tools`) |
 | `scripts/am62p-r5f-run.sh` (remoteproc run on the board) | planned (`am62p-run-script`); modelled on `scripts/imx95-m7-rproc.sh` (main) |
 | `docs/m3-am62p-report.md`, `docs/platform-capabilities.md` (TI AM62P section) | planned |
-| remoteproc route description `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md`, the DSS driver `$MCUI_SHOWCASE_DIR/include/mcui/am62p_dss.h` | showcase |
+| remoteproc route description and DSS driver of the image run on 2026-11-30 (`docs/remoteproc-bringup.md` and `include/mcui/am62p_dss.h` there) | showcase (history; the present sources use yakogl's `<yakogl_drv/am62p_dss.h>`) |
 
 ## 1. What the board run must show
 
@@ -105,9 +105,9 @@ SoW §9 and WP2 do not accept a flattened framebuffer as hardware composition. A
 
 ## 4. Procedure through the remoteproc route
 
-The route is the showcase's, `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md` (showcase). It leaves the boot chain alone: Linux (Torizon) runs, and the R5F is loaded by the kernel's remoteproc. The R5F code and its state is that of this repository's app; no showcase file is copied into the repository.
+The route is the remoteproc route, as the session of 2026-11-30 ran it (`docs/m3-am62p-report.md`, "Route"; it followed the showcase's description then). It leaves the boot chain alone: Linux (Torizon) runs, and the R5F is loaded by the kernel's remoteproc. The R5F code and its state is that of this repository's app.
 
-1. **Preconditions.** The board is up under Torizon and reachable over ssh. The camera is leased and framed (§6). The image is built (step 2 of the plan: `MCUI_SHOWCASE_DIR`, `YAKOGL_DIR`, `ZEPHYR_WORKSPACE`, `ZEPHYR_SDK_INSTALL_DIR`; the build is in `docs/board-test-am62p-r5f.md`, branch). A node without those values cannot do the build, and the item says so and stops.
+1. **Preconditions.** The board is up under Torizon and reachable over ssh. The camera is leased and framed (§6). The image is built (step 2 of the plan: `YAKOGL_DIR`, `ZEPHYR_WORKSPACE`, `ZEPHYR_SDK_INSTALL_DIR`; the build is in `docs/board-test-am62p-r5f.md`; as of 2026-12-11 it does not build, see `tests/board/am62p_r5f/README.md`). A node without those values cannot do the build, and the item says so and stops.
 2. **Record before changing anything.** The remote processor's current firmware name, path and state, the state of every service and driver that `remoteproc-bringup.md` lists as stopped or unbound, `uname -r`, `/etc/os-release`, the board model from the device tree (no serial numbers) and the DRM and DSS state, as found. Keep the output for the report and for the restore (§7).
 3. **Install the image.** Copy the image to `/tmp` on `<board>` (nothing is installed into the root file system), and set it as the R5F's firmware through the `firmware_class` search path, as `scripts/imx95-m7-rproc.sh` (main) does for the i.MX95 M7. The planned `scripts/am62p-r5f-run.sh` does this, the recording and the restore; until it exists, the same steps by hand with every command logged.
 4. **Stop or unbind** what `remoteproc-bringup.md` lists, so that Linux does not hold the display and the R5F takes it (for example the Linux display driver and anything that uses it). Each one is logged as it was stopped, for §7.
@@ -159,7 +159,7 @@ The camera lease and the serial console are released as the farm requires; no ch
 
 `docs/m3-am62p-report.md` (planned): one dated report, in the style of `docs/m1-imx95-report.md` if that has landed, with:
 
-1. **Header.** Date, the commit under test (the repository's and the image's), the build environment (the showcase's, yakogl's and the Zephyr workspace's commits and the SDK version, with the demo and yakogl pinned by commit), and what was and was not run.
+1. **Header.** Date, the commit under test (the repository's and the image's), the build environment (yakogl's and the Zephyr workspace's commits and the SDK version, with yakogl pinned by commit), and what was and was not run.
 2. **Board, BSP, kernel, panel.** Verdin AM62P module and carrier revision and the model string read from the board (no serial numbers), Torizon image version (`/etc/os-release`), `uname -r`, the R5F's remoteproc name, the panel and its mode, the camera and its limits.
 3. **The run.** The raw trace buffer (unedited) and its reading times; the serial capture if one was taken; the command lines exactly as run; the restore and the Torizon confirmation (§7).
 4. **A table of the eight scenes**: status (got and expected), commits and latched (cumulative and delta), the delta expected, presented and its time, releases (got and expected), the firmware's `ok` or `FAIL`, the three photographs, the checker's verdict for each, and the scene's overall result under the picture-and-log rule.
@@ -188,7 +188,7 @@ The report holds no board address, user name, credential, serial path or serial 
 ## 10. Order of work
 
 1. Bring `work/am62p-board-test` up to date with `main` (host: fmt, clippy, `cargo test --workspace`, the two `thumbv7em` builds of `docs/ci.md`).
-2. Build the image on a node that has `MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`.
+2. Build the image on a node that has `YAKOGL_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`.
 3. Board session: record (§4 step 2), run, photograph, judge, report, fix and repeat after a reboot, restore and confirm Torizon (§7).
 4. Desk: `docs/platform-capabilities.md` (TI AM62P section) and `docs/am62p-imx95-matrix.md`.
 5. Last, a small change of the M3 rows of `docs/open-issues.md` and `docs/sow-traceability.md` by what the report showed.

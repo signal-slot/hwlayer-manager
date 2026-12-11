@@ -73,19 +73,23 @@ values; set them in your shell.
 | --- | --- |
 | `ZEPHYR_WORKSPACE` | A west workspace (`<ws>/zephyr`, `<ws>/modules/...`). Upstream Zephyr only. |
 | `ZEPHYR_SDK_INSTALL_DIR` | A Zephyr SDK with the `arm-zephyr-eabi` toolchain. |
-| `MCUI_SHOWCASE_DIR` | Your checkout of the private showcase module that supplies the AM62P board support. |
+| `YAKOGL_DIR` | A checkout of yakogl's `main` (public, <https://github.com/signal-slot/yakogl>), for the AM62P apps only. Its `driver/` directory is the Zephyr module that holds the Verdin AM62P board and the AM62P54 SoC. |
 
 `scripts/prepare-zephyr.sh` builds the first two at a pinned Zephyr tag and
 prints the export lines; [`zephyr-workspace.md`](zephyr-workspace.md)
 describes what it fetches and how to build an app from the workspace. The
-i.MX95 apps use upstream Zephyr only and need no `MCUI_SHOWCASE_DIR`.
+i.MX95 apps use upstream Zephyr only and need no `YAKOGL_DIR`.
 
-`MCUI_SHOWCASE_DIR` matters only for AM62P apps. The AM62P board support
-(board definition, display driver, DSS register header) comes from a private
-module that is not part of this repository. Point the variable at your own
-checkout of it; never copy any of its files into this repository. If an app
-cannot build without it, the app's README says so and names the variable, and
-the app is not part of any CI.
+`YAKOGL_DIR` matters only for AM62P apps. Their R5F board target
+(`verdin_am62p/am62p54/mcu_r5f0_0`), its device tree and the R5F SoC boot
+code are in this repository, under the board root `tests/board`
+([`tests/board/boards/README.md`](../tests/board/boards/README.md)); they
+extend yakogl's Verdin AM62P board and AM62P54 SoC, and the display path uses
+yakogl's bindings and drivers. Clone yakogl outside this repository and pass
+`$YAKOGL_DIR/driver` in `-DZEPHYR_EXTRA_MODULES`, with `-DBOARD_ROOT`,
+`-DSOC_ROOT` and `-DDTS_ROOT` set to `<repo>/tests/board`; each app's README
+has the command. No other repository is needed. The AM62P apps are not part
+of any CI.
 
 A build looks like this (use the README of the app for the real board name and
 options):

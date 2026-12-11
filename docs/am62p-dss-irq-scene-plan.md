@@ -6,6 +6,8 @@ Citation forms: `file:line` is a line of the file on the tip this note was writt
 
 ## 1. What the board test does today about these registers
 
+Note of 2026-12-11: the paragraph below describes `hw_am62p.c` as it was when this plan was written, bound to the showcase's driver. It is now bound to yakogl's `<yakogl_drv/am62p_dss.h>` (`tests/board/am62p_r5f/README.md`), whose statistics (`am62p_dss_get_stats`) count SYNC_LOST and underflows; the line numbers below are the old file's.
+
 - The board test has no code that reads, enables or clears a DSS interrupt status or enable register: a search of `tests/board/` and of `backends/twoplane/ce_twoplane.[ch]` for `irqstatus`, `irqenable`, `sync_lost` and `underflow` finds nothing. The hardware binding only forwards to the demo module's driver calls (`tests/board/am62p_r5f/src/hw_am62p.c:36-89`) and installs the driver's vsync callback (`hw_am62p.c:91-103`). The driver (`<mcui/am62p_dss.h>`, `hw_am62p.c:13`) is in the showcase module, outside this repository, and was not read here. Whether its interrupt handler clears or enables SYNC_LOST or underflow is therefore **not known**; below, "not handled" means "not handled by any code in this repository".
 - The scene sequence never reads a status register: a scene judges the `ce_present` status, the commit and latched counts, the presented event and the releases only (`tests/board/am62p_r5f/src/scenes.c:14-17`, `scenes.c:166-206`).
 - Output is switched on once, before scene 1 (`tests/board/am62p_r5f/src/main.c:102`). Any status bit set by that start-up is already in the registers when scene 1 begins.

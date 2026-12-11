@@ -53,7 +53,7 @@ Filled by: `scripts/am62p-board-info.sh` (planned).
 
 - Image: <file name, size, build commit of hwlayer-manager>
 - Route: <remoteproc: firmware name, core, carve-out>
-- Build inputs: <showcase, Zephyr workspace and SDK versions>
+- Build inputs: <yakogl, Zephyr workspace and SDK versions>
 
 Filled by: `scripts/am62p-r5f-run.sh` (planned) and the image build log.
 

@@ -8,16 +8,17 @@ kept in the repository, one directory per app. See
 ## Apps
 
 Status is quoted from each app's own README. None of these READMEs records a
-run on hardware.
+run on hardware of the application as it is now.
 
 | Directory | Purpose | Milestone item | What its README says about hardware runs |
 |---|---|---|---|
 | [imx95_m7](imx95_m7/README.md) | Hello and optional read-only DPU register probe for the i.MX95 Cortex-M7; can announce an rpmsg endpoint. | M2 (WP3), the first board program | "built on the host only. Not run on any board." |
 | [imx95_m7_scanout](imx95_m7_scanout/README.md) | Framebuffer scanout through Zephyr's display API, with per-frame timing of `display_write`; the DPU stays untouched unless `CONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y`. | M2 first hardware step (SoW §5.1, WP3) | "nothing here has been run on hardware"; all timing and scanout results are not measured. |
 | [imx95_m7_engine](imx95_m7_engine/README.md) | Links the engine's C ABI static library and prints plans for five fixed scenes against a backend that describes the stock Zephyr DPU driver. It does not access the display. | M2, engine on the M7 toolchain and memory budget | "Not done: any run on hardware." An emulation run on a different core (`mps2/an386`) is recorded there, not a hardware run. |
-| [am62p_r5f](am62p_r5f/README.md) | Runs the engine's C API and `backends/twoplane` through eight scenes on the Verdin AM62P MCU R5F, printing one `SCENE` line per scene and a final `RESULT` line. Built as described in [docs/board-test-am62p-r5f.md](../../docs/board-test-am62p-r5f.md) with `MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`. Host checks: [scripts/check-am62p-r5f-c.sh](../../scripts/check-am62p-r5f-c.sh) and the host test `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`. | M3 (WP4), AM62P portability | No board result exists yet. The result will be in `docs/m3-am62p-report.md`. |
+| [am62p_r5f](am62p_r5f/README.md) | Runs the engine's C API and `backends/twoplane` through eight scenes on the Verdin AM62P MCU R5F, printing one `SCENE` line per scene and a final `RESULT` line. Built from this repository's board root `tests/board` and yakogl's `driver/` module (`YAKOGL_DIR`), as its README says. Host checks: [scripts/check-am62p-r5f-c.sh](../../scripts/check-am62p-r5f-c.sh) and the host test `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`. | M3 (WP4), AM62P portability | "the image does not build from this repository, upstream Zephyr and yakogl" (2026-12-11): yakogl's display drivers are built for the Cortex-A53 only. An earlier image, built with the showcase's drivers, ran on a board on 2026-11-30 (`docs/m3-am62p-report.md`). |
 | [imx95_m7_scmi_probe](imx95_m7_scmi_probe/README.md) | Read-only SCMI ownership probe: asks the System Manager from the M7's SCMI agent about the clocks and power domains of the display pipeline and prints one line per answer on the M7 console. Sends queries only. Target `imx95_evk/mimx9596/m7`. | M2 (WP3), which core owns the DPU, its clocks and power domains | "host build only. It has not run on any board."; no result in it is a measurement. |
-| [am62p_r5f_m3_03](am62p_r5f_m3_03/README.md) | Draft: scenes 9 to 12 of [docs/m3-03-board-test-design.md](../../docs/m3-03-board-test-design.md) (producer stop, flip sweep and the safety layer) on the Verdin AM62P MCU R5F, using the engine's C API and `backends/twoplane`; prints `SCENE` lines and one `RESULT` line. | M3-03 (WP4), AM62P safety layer and producer failure | "Not built for or run on a board; no hardware result." The host run behind a fake panel is a check of the scenes' logic, not a board result. |
+| [am62p_r5f_m3_03](am62p_r5f_m3_03/README.md) | Draft: scenes 9 to 12 of [docs/m3-03-board-test-design.md](../../docs/m3-03-board-test-design.md) (producer stop, flip sweep and the safety layer) on the Verdin AM62P MCU R5F, using the engine's C API and `backends/twoplane`; prints `SCENE` lines and one `RESULT` line. | M3-03 (WP4), AM62P safety layer and producer failure | "The image does not build"; "not run on a board; no hardware result." The host run behind a fake panel is a check of the scenes' logic, not a board result. |
+| [am62p_r5f_hello](am62p_r5f_hello/README.md) | Hello for the Verdin AM62P MCU R5F: one line at start, then one line a second with the uptime. Console, system timer and resource table of the board target `verdin_am62p/am62p54/mcu_r5f0_0`, no display. | M3 (WP4), the R5F board target without the display path | "host build only, not run on any board." (2026-12-11) |
 | [imx95_m7_latch](imx95_m7_latch/README.md) | Non-blocking DPU commit with a timeout, latches counted from the ExtDst0 shadow-load interrupt, FrameGen0 frame counter and cycle-counter timestamps on the i.MX95 Cortex-M7. DPU code is off unless `CONFIG_IMX95_M7_LATCH_ENABLE_DPU=y`. Target `imx95_evk/mimx9596/m7/ddr`. | M2-04 (WP3), latch reporting | "not run on any board; no latch time measured." Host builds recorded 2026-11-28. |
 | [imx95_m7_overlay](imx95_m7_overlay/README.md) | Primary plane plus an overlay plane on the i.MX95 DPU from the M7, both changed by one commit. DPU code is off unless `IMX95_M7_OVERLAY_ENABLE_DPU` is set. Target `imx95_evk/mimx9596/m7/ddr`. | M2 overlay step (SoW §5.1, WP3) | "not run on hardware"; every scanout, overlay, latch and timing result is not measured. Host builds recorded 2026-11-28. |
 | [imx95_m7_scene](imx95_m7_scene/README.md) | The WP3 comparison scene driven through the engine on the i.MX95 M7, writing `CETRACE v=1` event lines for the Linux vs Zephyr comparison. Target `imx95_evk/mimx9596/m7/ddr`. | M2 (WP3), Linux vs Zephyr comparison | "not run on hardware"; host builds and a QEMU run on a different core (`mps2/an386`), recorded 2026-11-28, are not hardware runs. |
@@ -28,8 +29,11 @@ run on hardware.
 
 [boards/](boards/README.md) is not an app. It is a Zephyr `BOARD_ROOT` that
 holds the board definition for the Cortex-M7 of the Toradex Verdin iMX95
-(`verdin_imx95/mimx9596/m7`), which upstream Zephyr does not have. Its README
-says: host build only, not run on any board.
+(`verdin_imx95/mimx9596/m7`), which upstream Zephyr does not have, and the
+MCU Cortex-R5F target of the Toradex Verdin AM62P
+(`verdin_am62p/am62p54/mcu_r5f0_0`), an extension of yakogl's board whose
+device tree and SoC boot code are in `dts/` and `soc/` beside it. Its README
+says of both: host build only, not run on any board.
 
 Apps added later get a row in this table, with a link to their README.
 

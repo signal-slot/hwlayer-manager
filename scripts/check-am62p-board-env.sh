@@ -1,10 +1,14 @@
 #!/bin/sh
-# Say whether this node can build the AM62P R5F board-test image.
+# Say whether this node has what the AM62P R5F board-test images are built
+# from (tests/board/am62p_r5f*/README.md): this repository, upstream Zephyr,
+# the Zephyr SDK and yakogl. It builds nothing and does not say whether the
+# build succeeds.
 #
 # Usage: check-am62p-board-env.sh
 #
 # Reads three environment variables (read-only; nothing is written or copied):
-#   MCUI_SHOWCASE_DIR       directory with zephyr/module.yml (a Zephyr module)
+#   YAKOGL_DIR              checkout of yakogl: driver/zephyr/module.yml (its
+#                           driver/ Zephyr module, the Verdin AM62P board and SoC)
 #   ZEPHYR_WORKSPACE        west workspace: .west/ and zephyr/VERSION
 #   ZEPHYR_SDK_INSTALL_DIR  Zephyr SDK: cmake/ or sdk_version
 # and looks for west and cmake on PATH. Layout: docs/zephyr-workspace.md.
@@ -73,7 +77,7 @@ check_tool() {
     fi
 }
 
-check_env MCUI_SHOWCASE_DIR "${MCUI_SHOWCASE_DIR-}" f:zephyr/module.yml
+check_env YAKOGL_DIR "${YAKOGL_DIR-}" f:driver/zephyr/module.yml
 check_env ZEPHYR_WORKSPACE "${ZEPHYR_WORKSPACE-}" d:.west f:zephyr/VERSION
 check_env ZEPHYR_SDK_INSTALL_DIR "${ZEPHYR_SDK_INSTALL_DIR-}" 'any:cmake|sdk_version'
 check_tool west
