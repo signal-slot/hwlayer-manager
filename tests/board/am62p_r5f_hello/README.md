@@ -7,8 +7,11 @@ with the uptime (`R5F: tick <n> uptime <ms> ms`, ten of them), then
 resource table of the board target `verdin_am62p/am62p54/mcu_r5f0_0`, and no
 display.
 
-Status (2026-12-11): **host build only, not run on any board.** Nothing below
-about run-time behaviour is a measurement.
+Status (2026-12-11): **built, and run once on a Verdin AM62P through
+remoteproc by hand** (with `ram_console.conf`): the trace buffer showed the
+hello line, ten ticks 1000 ms apart in R5F uptime, and `R5F: done`.
+`scripts/am62p-r5f-run.sh` itself did not start the run (exit 2, see "Board
+runs"). The host build section below is from the build record.
 
 ## What it is built from
 
@@ -57,10 +60,22 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
 `.config`: `CONFIG_TI_DM_TIMER=y`, `CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=25000000`,
 `CONFIG_SOC_AM62PX_RSC_TABLE=y`, `CONFIG_RAM_CONSOLE_BUFFER_SIZE=65536`.
 
+## Board runs
+
+- 2026-12-11, Verdin AM62P, Torizon OS 7.6.1 (observed 2026-12-11):
+  [docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+  `scripts/am62p-r5f-run.sh` refused with exit 2 (`trace buffer missing`):
+  it requires `trace0` before the start, but the kernel creates it only
+  when it boots the core. The same steps done by hand loaded this image and
+  showed all twelve app lines; the system timer runs. The board was
+  rebooted into Torizon afterwards (`TORIZON UP`).
+
 ## Not checked
 
-- Anything on a board: built, not run.
-- Whether the system timer runs. The board file this target was copied from
+- Anything on a board through `scripts/am62p-r5f-run.sh` (see "Board
+  runs").
+- The 2026-12-11 board run answered the timer question below: the timer
+  runs (ticks 1000 ms apart). The text is kept for the record. The board file this target was copied from
   asked the system firmware (TISCI) to switch on `MCU_TIMER0` at boot, through
   a client that is not in this repository or in yakogl; nothing asks now. See
   "Open points" in [../boards/README.md](../boards/README.md). If the timer is
