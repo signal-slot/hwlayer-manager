@@ -10,6 +10,8 @@
 # One line per set: "PARAMS <set>: PASS|FAIL", then "PARAMS PASS|FAIL".
 # A set named fail-* must NOT compile because of a violated _Static_assert;
 # it passes when the compiler rejects it with a static-assertion message.
+# The set d-sized builds with the flags the params tool derives from a
+# synthetic D (fixture, not a measurement).
 # Host only: not a board result. Without a C compiler or cargo it prints
 # "skipped" and exits 0. Exit status: 0 = PARAMS PASS (or skipped), 1 = else.
 set -eu
@@ -39,6 +41,20 @@ fail-stop-c-equal|-DM3_LATCH_TIMEOUT_MS=1000u -DM3_STOP_C_MS=1000u
 fail-flip-at-n|-DM3_BURST_N=3u -DM3_BURST_FLIP_AT=3u
 fail-burst-1|-DM3_BURST_N=1u -DM3_BURST_FLIP_AT=0u
 fail-sweep-step-0|-DM3_SWEEP_FINE_STEP_US=0u'
+
+# Set d-sized: flags from scripts/am62p-m3-03-params.py with a SYNTHETIC D.
+# The four timing values below are fixture values chosen to exercise a
+# D-sized fine sweep window (2 * D = 600 us, step 30 us); they are NOT
+# measurements and say nothing about the board.
+dflags=$(python3 "$root/scripts/am62p-m3-03-params.py" --frame-us 16667 \
+	--go-set-max-us 100 --commit-to-latch-us 8000 --latch-to-callback-us 300 \
+	--flags-only | sed -n "s/^-DEXTRA_CFLAGS='\(.*\)'\$/\1/p") || dflags=
+case $dflags in
+*-DM3_SWEEP_FINE_WINDOW_US=600u*) ;;
+*) echo "fail: params tool gave no D-sized flags: $dflags" >&2; exit 1 ;;
+esac
+sets="$sets
+d-sized|$dflags"
 
 mkdir -p "$out"
 (cd "$root" && cargo build --locked -p composition-ffi-staticlib \
