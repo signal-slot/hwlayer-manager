@@ -1,0 +1,135 @@
+harness version=0.1.0 scenario=modeset args="--source master --seconds 1 --trace /tmp/rg.BNDqg0/scen/A5/modeset.trace modeset"
+session scenario=modeset source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+connector_modes connector=HDMI-A-1 current=1920x1080@60 count=10 modes=1920x1080@60,1920x1080@60,1920x1080@60,1920x1080@50,1280x720@60,1280x720@60,1280x720@60,1280x720@50,800x600@75,720x400@70
+mode_candidate index=3 mode=1920x1080@50 name=1920x1080 test_only=ok
+step label=modeset-before width=1920 height=1080 seconds=1 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=modeset-before layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=modeset-before layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=modeset-before layers=2 assigned=2 planes=34,42
+commit step=modeset-before submission=1 validate_us=223 commit_us=10249 latency_us=10261
+commit step=modeset-before submission=2 validate_us=130 commit_us=116 latency_us=18079
+commit step=modeset-before submission=3 validate_us=162 commit_us=160 latency_us=14403
+commit step=modeset-before submission=4 validate_us=137 commit_us=128 latency_us=16093
+commit step=modeset-before submission=5 validate_us=137 commit_us=127 latency_us=16328
+commit step=modeset-before submission=6 validate_us=148 commit_us=128 latency_us=16065
+commit step=modeset-before submission=7 validate_us=132 commit_us=117 latency_us=16127
+commit step=modeset-before submission=8 validate_us=129 commit_us=121 latency_us=16244
+commit step=modeset-before submission=9 validate_us=136 commit_us=126 latency_us=17196
+commit step=modeset-before submission=10 validate_us=167 commit_us=156 latency_us=15443
+commit step=modeset-before submission=11 validate_us=148 commit_us=137 latency_us=15674
+commit step=modeset-before submission=12 validate_us=142 commit_us=137 latency_us=16166
+commit step=modeset-before submission=13 validate_us=147 commit_us=133 latency_us=16111
+commit step=modeset-before submission=14 validate_us=147 commit_us=147 latency_us=16159
+commit step=modeset-before submission=15 validate_us=133 commit_us=205 latency_us=16096
+commit step=modeset-before submission=16 validate_us=127 commit_us=119 latency_us=16255
+commit step=modeset-before submission=17 validate_us=158 commit_us=131 latency_us=16038
+commit step=modeset-before submission=18 validate_us=144 commit_us=134 latency_us=16095
+commit step=modeset-before submission=19 validate_us=146 commit_us=137 latency_us=16139
+commit step=modeset-before submission=20 validate_us=144 commit_us=266 latency_us=16114
+commit step=modeset-before submission=21 validate_us=147 commit_us=140 latency_us=16165
+commit step=modeset-before submission=22 validate_us=146 commit_us=136 latency_us=16113
+commit step=modeset-before submission=23 validate_us=156 commit_us=136 latency_us=16003
+commit step=modeset-before submission=24 validate_us=135 commit_us=125 latency_us=16078
+commit step=modeset-before submission=25 validate_us=110 commit_us=116 latency_us=16210
+commit step=modeset-before submission=26 validate_us=111 commit_us=179 latency_us=16220
+commit step=modeset-before submission=27 validate_us=125 commit_us=125 latency_us=16253
+commit step=modeset-before submission=28 validate_us=136 commit_us=148 latency_us=16108
+commit step=modeset-before submission=29 validate_us=124 commit_us=119 latency_us=16091
+commit step=modeset-before submission=30 validate_us=111 commit_us=114 latency_us=16232
+commit step=modeset-before submission=31 validate_us=124 commit_us=123 latency_us=16161
+commit step=modeset-before submission=32 validate_us=113 commit_us=187 latency_us=16213
+commit step=modeset-before submission=33 validate_us=112 commit_us=116 latency_us=16282
+commit step=modeset-before submission=34 validate_us=116 commit_us=120 latency_us=16146
+commit step=modeset-before submission=35 validate_us=146 commit_us=122 latency_us=16148
+commit step=modeset-before submission=36 validate_us=112 commit_us=114 latency_us=16354
+commit step=modeset-before submission=37 validate_us=135 commit_us=234 latency_us=16003
+commit step=modeset-before submission=38 validate_us=113 commit_us=112 latency_us=16224
+commit step=modeset-before submission=39 validate_us=113 commit_us=115 latency_us=16207
+commit step=modeset-before submission=40 validate_us=114 commit_us=118 latency_us=16214
+commit step=modeset-before submission=41 validate_us=126 commit_us=120 latency_us=16160
+commit step=modeset-before submission=42 validate_us=143 commit_us=116 latency_us=16172
+commit step=modeset-before submission=43 validate_us=113 commit_us=118 latency_us=16207
+commit step=modeset-before submission=44 validate_us=114 commit_us=118 latency_us=16200
+commit step=modeset-before submission=45 validate_us=113 commit_us=112 latency_us=16224
+commit step=modeset-before submission=46 validate_us=116 commit_us=115 latency_us=16223
+commit step=modeset-before submission=47 validate_us=122 commit_us=118 latency_us=16149
+commit step=modeset-before submission=48 validate_us=114 commit_us=117 latency_us=16216
+commit step=modeset-before submission=49 validate_us=116 commit_us=116 latency_us=16205
+commit step=modeset-before submission=50 validate_us=115 commit_us=114 latency_us=16195
+commit step=modeset-before submission=51 validate_us=114 commit_us=113 latency_us=16196
+commit step=modeset-before submission=52 validate_us=113 commit_us=115 latency_us=16257
+commit step=modeset-before submission=53 validate_us=120 commit_us=117 latency_us=16174
+commit step=modeset-before submission=54 validate_us=133 commit_us=128 latency_us=16079
+commit step=modeset-before submission=55 validate_us=109 commit_us=114 latency_us=16253
+commit step=modeset-before submission=56 validate_us=110 commit_us=112 latency_us=16182
+commit step=modeset-before submission=57 validate_us=108 commit_us=109 latency_us=16229
+commit step=modeset-before submission=58 validate_us=115 commit_us=116 latency_us=16199
+commit step=modeset-before submission=59 validate_us=116 commit_us=113 latency_us=16215
+commit step=modeset-before submission=60 validate_us=119 commit_us=115 latency_us=16163
+commit step=modeset-before submission=61 validate_us=109 commit_us=111 latency_us=16235
+modeset step=switch mode=1920x1080@50 mode_name=1920x1080 commit_us=61905 result=ok crtc_mode=1920x1080@50
+replan width=1920 height=1080 refresh_mhz=50000
+step label=modeset-after width=1920 height=1080 seconds=1 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=modeset-after layer=0 buffer=5 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=modeset-after layer=1 buffer=6 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=modeset-after layers=2 assigned=2 planes=34,42
+commit step=modeset-after submission=1 validate_us=193 commit_us=18871 latency_us=18883
+commit step=modeset-after submission=2 validate_us=114 commit_us=184 latency_us=19814
+commit step=modeset-after submission=3 validate_us=157 commit_us=159 latency_us=19393
+commit step=modeset-after submission=4 validate_us=116 commit_us=116 latency_us=19640
+commit step=modeset-after submission=5 validate_us=143 commit_us=199 latency_us=19407
+commit step=modeset-after submission=6 validate_us=126 commit_us=121 latency_us=19479
+commit step=modeset-after submission=7 validate_us=114 commit_us=114 latency_us=19518
+commit step=modeset-after submission=8 validate_us=116 commit_us=135 latency_us=19542
+commit step=modeset-after submission=9 validate_us=118 commit_us=117 latency_us=19535
+commit step=modeset-after submission=10 validate_us=113 commit_us=112 latency_us=19541
+commit step=modeset-after submission=11 validate_us=111 commit_us=115 latency_us=19975
+commit step=modeset-after submission=12 validate_us=247 commit_us=125 latency_us=18857
+commit step=modeset-after submission=13 validate_us=96 commit_us=100 latency_us=19730
+commit step=modeset-after submission=14 validate_us=137 commit_us=175 latency_us=19406
+commit step=modeset-after submission=15 validate_us=178 commit_us=407 latency_us=19410
+commit step=modeset-after submission=16 validate_us=140 commit_us=201 latency_us=19901
+commit step=modeset-after submission=17 validate_us=170 commit_us=141 latency_us=18904
+commit step=modeset-after submission=18 validate_us=156 commit_us=300 latency_us=19412
+commit step=modeset-after submission=19 validate_us=153 commit_us=216 latency_us=19489
+commit step=modeset-after submission=20 validate_us=158 commit_us=218 latency_us=19416
+commit step=modeset-after submission=21 validate_us=142 commit_us=130 latency_us=19500
+commit step=modeset-after submission=22 validate_us=171 commit_us=283 latency_us=19801
+commit step=modeset-after submission=23 validate_us=156 commit_us=148 latency_us=19594
+commit step=modeset-after submission=24 validate_us=151 commit_us=834 latency_us=18635
+commit step=modeset-after submission=25 validate_us=135 commit_us=124 latency_us=20110
+commit step=modeset-after submission=26 validate_us=150 commit_us=142 latency_us=19282
+commit step=modeset-after submission=27 validate_us=133 commit_us=122 latency_us=18876
+commit step=modeset-after submission=28 validate_us=129 commit_us=130 latency_us=20117
+commit step=modeset-after submission=29 validate_us=124 commit_us=124 latency_us=18842
+commit step=modeset-after submission=30 validate_us=135 commit_us=129 latency_us=20123
+commit step=modeset-after submission=31 validate_us=146 commit_us=132 latency_us=18761
+commit step=modeset-after submission=32 validate_us=135 commit_us=136 latency_us=20100
+commit step=modeset-after submission=33 validate_us=136 commit_us=125 latency_us=19517
+commit step=modeset-after submission=34 validate_us=136 commit_us=122 latency_us=18788
+commit step=modeset-after submission=35 validate_us=130 commit_us=156 latency_us=20091
+commit step=modeset-after submission=36 validate_us=124 commit_us=119 latency_us=18868
+commit step=modeset-after submission=37 validate_us=135 commit_us=128 latency_us=20058
+commit step=modeset-after submission=38 validate_us=120 commit_us=112 latency_us=18933
+commit step=modeset-after submission=39 validate_us=157 commit_us=196 latency_us=19972
+commit step=modeset-after submission=40 validate_us=123 commit_us=119 latency_us=18841
+commit step=modeset-after submission=41 validate_us=131 commit_us=129 latency_us=20068
+commit step=modeset-after submission=42 validate_us=140 commit_us=120 latency_us=18873
+commit step=modeset-after submission=43 validate_us=130 commit_us=133 latency_us=20142
+commit step=modeset-after submission=44 validate_us=141 commit_us=124 latency_us=18795
+commit step=modeset-after submission=45 validate_us=142 commit_us=138 latency_us=20030
+commit step=modeset-after submission=46 validate_us=116 commit_us=113 latency_us=18869
+commit step=modeset-after submission=47 validate_us=131 commit_us=132 latency_us=20060
+commit step=modeset-after submission=48 validate_us=114 commit_us=110 latency_us=18930
+commit step=modeset-after submission=49 validate_us=165 commit_us=131 latency_us=20033
+commit step=modeset-after submission=50 validate_us=118 commit_us=114 latency_us=18875
+commit step=modeset-after submission=51 validate_us=136 commit_us=130 latency_us=20065
+modeset step=restore mode=1920x1080@60 mode_name=1920x1080 commit_us=68594 result=ok crtc_mode=1920x1080@60
+modeset_result from=1920x1080@60 to=1920x1080@50 refused=- before_commits=61 before_latched=61 switch_us=61905 after_commits=51 after_latched=51 restored=1920x1080@60
+resources scenario=modeset wall_ms=2239 cpu_user_ms=20 cpu_sys_ms=140 cpu_pct=7.1 rss_kib=1148 peak_rss_kib=1148
+VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 61 commits latched before, 51 after the switch; 1920x1080@60 restored
+trace lines=669 failed=0
