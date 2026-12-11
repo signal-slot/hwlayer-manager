@@ -74,7 +74,12 @@ sim() {
 		s=$(cat "$RP/state" 2>/dev/null)
 		if [ "$s" = start ]; then
 			echo running > "$RP/state"
+			: > "$TR"
 			echo 0 > "$T/pos"
+		fi
+		if [ "$s" = stop ]; then
+			echo offline > "$RP/state"
+			rm -f "$TR"
 		fi
 		k=$((k + 1))
 		if [ $((k % 3)) -eq 0 ]; then
@@ -101,8 +106,7 @@ reset_all() {
 	printf 'orig-fw\n' > "$RP/firmware"
 	printf '/lib/firmware\n' > "$PARAM"
 	printf 'active\n' > "$T/units/weston"
-	: > "$TR"
-	rm -f "$T/pos"
+	rm -f "$TR" "$T/pos"
 	: > "$DRV/display-dev"
 	: > "$DRV/unbind"
 	: > "$DRV/bind"

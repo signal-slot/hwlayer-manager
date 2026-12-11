@@ -53,6 +53,7 @@ DMESG=${DMESG:-dmesg}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 STATE_DIR=${AM62P_STATE_DIR:-$FW_ROOT/am62p-r5f-run}
 TRACEFS=${AM62P_TRACEFS:-$ROOT/sys/kernel/debug/remoteproc}
+TRACE_WAIT=${AM62P_TRACE_WAIT:-5}	# seconds to wait for trace0 after the start
 FWPARAM=$ROOT/sys/module/firmware_class/parameters/path
 
 rd() { cat "$1" 2>/dev/null; }
@@ -280,7 +281,6 @@ if ! [ -f "$rp/state" ] || ! [ -f "$rp/firmware" ]; then
 fi
 [ -f "$FWPARAM" ] || { echo "firmware_class path parameter missing" >&2; exit 2; }
 trace0=$TRACEFS/${rp##*/}/trace0
-[ -f "$trace0" ] || { echo "trace buffer missing: $trace0" >&2; exit 2; }
 
 orig_state=$(rd "$rp/state")
 orig_fw=$(rd "$rp/firmware")
@@ -433,6 +433,17 @@ if ! wait_state "$rp" running; then
 	exit 1
 fi
 echo "running"
+# the kernel creates trace0 only while it boots the core (and removes it at
+# stop), so it is waited for here, not required before the start
+_n=$((TRACE_WAIT * PPS))
+until [ -f "$trace0" ]; do
+	if [ "$_n" -le 0 ]; then
+		echo "trace buffer missing: $trace0" >&2
+		exit 1
+	fi
+	_n=$((_n - 1))
+	sleep "$POLL"
+done
 
 polls_want=$(( (runsecs + interval - 1) / interval ))
 polls=${AM62P_TRACE_POLLS:-$polls_want}
