@@ -12,21 +12,36 @@
 //! a descriptor known only by number. Without ownership every successful
 //! commit would leak one descriptor.
 //!
-//! This crate holds that one `unsafe` call so that `composition-drm` stays
+//! This crate holds that `unsafe` call so that `composition-drm` stays
 //! `#![forbid(unsafe_code)]`. It has no dependencies (std only). The cell
 //! the kernel writes to is private to [`OutFenceSlot`]; safe code can only
 //! read its address, so the only writer of a value other than `-1` is the
 //! kernel, through the pointer handed over in an atomic request.
 //!
+//! On Linux it also holds the [`sw_sync`] module, a kernel `sw_sync`
+//! timeline that in-fence tests (`tools/drm-harness`) use as a fence source
+//! they control, so that they need no `unsafe` of their own.
+//!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
-//! `CONTRIBUTING.md`): this crate adopts the descriptor the kernel installs
-//! for `OUT_FENCE_PTR` (one `from_raw_fd` call).
+//! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
+//!
+//! - [`OutFenceSlot::take_after_ok_commit`]: one `from_raw_fd` adopting the
+//!   descriptor the kernel installs for `OUT_FENCE_PTR`;
+//! - `sw_sync` (Linux only): an `extern "C"` declaration of the C library's
+//!   `ioctl`, two `ioctl` calls (`SW_SYNC_IOC_CREATE_FENCE`,
+//!   `SW_SYNC_IOC_INC`) and one `from_raw_fd` adopting the `sync_file`
+//!   descriptor `SW_SYNC_IOC_CREATE_FENCE` installs; its test module adds a
+//!   `poll` declaration and call for the ignored kernel round trip.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
-//! tests; the kernel is simulated by a test-only writer.
+//! tests; the kernel is simulated by a test-only writer, and the `sw_sync`
+//! round trip is an `#[ignore]`d test.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
+
+#[cfg(target_os = "linux")]
+pub mod sw_sync;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
