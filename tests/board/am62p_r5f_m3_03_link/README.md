@@ -128,6 +128,10 @@ sections. `memcpy` and `memset` are kept, as `W` (weak).
 `__aeabi_memclr`, `memset` and `memcpy`, and reports `__aeabi_memset4` and `bzero` as not in the map. It finds no
 duplicate supplier for any of these symbols.
 
+## Board runs
+
+- 2026-12-11, stub hardware layer, not an M3-03 result (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT FAIL` from the four scene 11 burst checks under the stub.
+
 ## Limits
 
 - Inferred: the M3-03 image adds `hw_am62p.c` and yakogl's display drivers. Those add objects and possibly

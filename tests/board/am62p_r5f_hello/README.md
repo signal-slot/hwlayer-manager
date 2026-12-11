@@ -69,6 +69,7 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
   when it boots the core. The same steps done by hand loaded this image and
   showed all twelve app lines; the system timer runs. The board was
   rebooted into Torizon afterwards (`TORIZON UP`).
+- 2026-12-11 (b), after the `trace0` fix (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh --run-secs 15` exit 0 with all twelve app lines.
 
 ## Not checked
 
