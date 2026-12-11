@@ -1,16 +1,22 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * Toradex Verdin AM62P on Dahlia — MCU-domain Cortex-R5F, host of the
- * Platform Firmware.  Console on Verdin UART_4 (mcu_uart0).
+ * Toradex Verdin AM62P on Dahlia — MCU-domain Cortex-R5F.  Console on
+ * Verdin UART_4 (mcu_uart0).
+ *
+ * Copied from the showcase at f4e80ed by #6502. Changed since, so that it
+ * stands in this repository (tests/board/boards/README.md): the display
+ * path names yakogl's bindings and is disabled here (an application that
+ * drives the panel enables it in its overlay, as tests/board/am62p_r5f
+ * does), the TISCI node and the showcase's demo inputs are gone.
  *
  * DDR carve-out = the Linux reserved regions of mcu_r5fss0_core0 (Verdin
- * AM62P device tree, docs/porting.md):
+ * AM62P device tree):
  *   0x9b800000  1 MiB  vrings (mcu_r5fss0_core0_dma_memory_region)
  *   0x9b900000 64 KiB  resource table (must start the firmware region)
  *   0x9b910000 64 KiB  RAM console (remoteproc trace0)
  *   0x9ba00000 12 MiB  Zephyr R5F image
- *   0x9c600000  2 MiB  platform link shared memory (same address on the A53)
+ *   0x9c600000  2 MiB  link shared memory (same address on the A53)
  * Mailbox: cluster 1 (0x29010000); this core receives only user 2 (VIM 241),
  * the A53 uses user 0 (GIC SPI 77).  Console mcu_uart0 = Verdin UART_4
  * (SODIMM 151/153), VIM 217.
@@ -22,7 +28,6 @@
 #include <freq.h>
 #include <zephyr/dt-bindings/gpio/gpio.h>
 #include <zephyr/dt-bindings/pinctrl/ti-k3-pinctrl.h>
-#include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
 
 / {
@@ -31,7 +36,6 @@
 
 	chosen {
 		zephyr,sram = &ddr1;
-		zephyr,display = &dss1;
 		zephyr,touch = &touch;
 		zephyr,console = &mcu_uart0;
 		zephyr,shell-uart = &mcu_uart0;
@@ -86,37 +90,6 @@
 		mboxes = <&mbox1 0>, <&mbox1 1>;
 		mbox-names = "tx", "rx";
 	};
-
-	/* Demo input devices on Dahlia GPIO (see docs/demo-hardware.md) */
-	/* Not wired on this Dahlia yet: the floating pins toggled at random, each toggle
-	 * bumped input_gen and made the Supervisor retry crashed apps immediately.
-	 */
-	demo_inputs {
-		compatible = "gpio-keys";
-		status = "disabled";
-		polling-mode; /* the TI GPIO driver has no pin interrupts on this core */
-		debounce-interval-ms = <30>;
-		nozzle: nozzle {
-			zephyr,code = <INPUT_KEY_0>;
-			gpios = <&mcu_gpio0 4 GPIO_ACTIVE_LOW>;
-			label = "fuel nozzle inserted";
-		};
-		lead0: lead0 {
-			zephyr,code = <INPUT_KEY_1>;
-			gpios = <&mcu_gpio0 5 GPIO_ACTIVE_LOW>;
-			label = "electrode RA";
-		};
-		lead1: lead1 {
-			zephyr,code = <INPUT_KEY_2>;
-			gpios = <&mcu_gpio0 6 GPIO_ACTIVE_LOW>;
-			label = "electrode LA";
-		};
-		lead2: lead2 {
-			zephyr,code = <INPUT_KEY_3>;
-			gpios = <&mcu_gpio0 7 GPIO_ACTIVE_LOW>;
-			label = "electrode LL";
-		};
-	};
 };
 
 /* Verdin AM62P + Dahlia + DSI Display Adapter + 7" DSI display (RVT70HSDNWCA0).
@@ -161,14 +134,22 @@
 	status = "okay";
 };
 
-&tisci {
-	status = "okay";
-	/* 35 = MCU_TIMER0 (Linux marks it reserved and leaves it off);
-	 * 244 = second power domain Linux lists for dss1 (tidss power-domains 232, 244)
-	 */
-	power-on-devices = <35 244>;
-};
+/* No TISCI client on this core (dts/arm/ti/am62p54_mcu_r5.dtsi): nothing
+ * here asks the system firmware for power or clocks. The copied file's
+ * TISCI node switched on devices 35 (MCU_TIMER0, the system timer; its
+ * comment: "Linux marks it reserved and leaves it off") and 244 (the second
+ * power domain Linux lists for dss1: tidss power-domains 232, 244). Whether
+ * the timer runs without that request is not measured
+ * (tests/board/boards/README.md, "Open points").
+ */
 
+/* The display path: DSS1 VP2 -> dsi0 -> SN65DSI83 -> 7" LVDS panel, with
+ * yakogl's bindings (yakogl,am62p-dss, yakogl,cdns-dsi-j721e,
+ * yakogl,sn65dsi8x). dss1 and dsi0 stay disabled (the SoC dtsi) and so does
+ * the bridge: the plain board builds without a display driver. No tisci
+ * phandle: yakogl's drivers then take the DSS and the DSI as already powered
+ * and clocked.
+ */
 &dss1 {
 	width = <1024>;
 	height = <600>;
@@ -181,14 +162,10 @@
 	vsync-len = <10>;
 	hsync-active-low;
 	vsync-active-low;
-	tisci = <&tisci>;
-	status = "okay";
 };
 
 &dsi0 {
-	tisci = <&tisci>;
 	pixel-clock-hz = <51200000>;
-	status = "okay";
 };
 
 &main_i2c1 {
@@ -200,10 +177,17 @@
 	pinctrl-names = "default";
 	status = "okay";
 
+	/* As yakogl's Cortex-A53 target of this board has the same bridge
+	 * (driver/boards/toradex/verdin_am62p/verdin_am62p_am62p54_a53.dts):
+	 * it starts itself behind the DSI host and the DSS, 100 ohm LVDS
+	 * termination.
+	 */
 	panel: sn65dsi83@2c {
-		compatible = "mcui,sn65dsi83-lvds-panel";
+		compatible = "yakogl,sn65dsi8x";
 		reg = <0x2c>;
 		dsi-host = <&dsi0>;
+		video-source = <&dss1>;
+		lvds-termination-ohms = <100>;
 		enable-gpios = <&main_gpio0 39 GPIO_ACTIVE_HIGH>;    /* GPIO_10_DSI = display PWR_DN# */
 		reset-gpios = <&main_gpio0 35 GPIO_ACTIVE_LOW>;      /* I2S_2_BCLK = display global reset */
 		backlight-gpios = <&main_gpio1 16 GPIO_ACTIVE_HIGH>; /* PWM_3_DSI held high */
@@ -220,6 +204,7 @@
 		vsync-len = <10>;
 		hsync-active-low;
 		vsync-active-low;
+		status = "disabled";
 	};
 
 	touch: ili2132a@41 {

@@ -103,6 +103,18 @@ mkapp "$d/tests/board/imx95_m7"
 mkboardroot "$d"
 expect board-root-not-an-app 0 '^ok .*/boards$' "$d"
 
+# A Zephyr SoC root is not an application either: tests/board/soc/ holds a
+# CMakeLists.txt (Zephyr adds it for an extended SoC) and soc.yml below it,
+# no prj.conf and no src/. Its files stay scanned.
+d=$tmp/socroot
+mkapp "$d/tests/board/imx95_m7"
+mkdir -p "$d/tests/board/soc/ti/k3"
+echo 'add_subdirectory_ifdef(CONFIG_X ti/k3/x)' > "$d/tests/board/soc/CMakeLists.txt"
+echo 'socs:' > "$d/tests/board/soc/ti/k3/soc.yml"
+expect soc-root-not-an-app 0 '^ok .*/soc$' "$d"
+echo '/dev/ttyUSB0' >> "$d/tests/board/soc/ti/k3/soc.yml"
+expect soc-root-secret 1 'fail .*/soc: contains /dev/tty' "$d"
+
 # The layout checks do not apply to it, but the content checks still do: a
 # UART path in a board file is reported, and so is an app next to it.
 d=$tmp/boardroot-secret

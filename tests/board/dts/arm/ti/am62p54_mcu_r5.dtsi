@@ -3,6 +3,9 @@
  *
  * TI AM62P54 MCU-domain Cortex-R5F.  Same MCU/main domain layout as J722S,
  * so Zephyr's j722s_mcu_r5.dtsi is reused and AM62P specifics are added.
+ *
+ * Copied from the showcase at f4e80ed by #6502; changed since: the display
+ * nodes name yakogl's bindings, and the TISCI node is gone (below).
  */
 
 #include <ti/j722s_mcu_r5.dtsi>
@@ -18,19 +21,15 @@
 		ti,unlock-offsets = <0x1008 0x5008>;
 	};
 
-	/* TISCI over the MAIN secure proxy.  The MCU R5F VIM has no secure
-	 * proxy RX line (TI cslr_intr_mcu_r5fss0_core0.h), so the client polls.
-	 * Host MCU_0_R5_0 = 30, threads: response 18, low-priority request 19.
+	/* TISCI: no node. The MCU R5F VIM has no secure proxy RX line (TI
+	 * cslr_intr_mcu_r5fss0_core0.h), so Zephyr's interrupt-driven TISCI
+	 * driver (ti,k2g-sci over ti,secure-proxy) cannot serve this core, and
+	 * neither this repository nor yakogl has a polling client. What such a
+	 * client needs, as the copied file had it: the MAIN secure proxy at
+	 * target_data 0x4d000000, rt 0x4a600000, scfg 0x4a400000 (0x80000
+	 * each), host MCU_0_R5_0 = 30, threads: response 18, low-priority
+	 * request 19. See tests/board/boards/README.md, "Open points".
 	 */
-	tisci: tisci@4d000000 {
-		compatible = "mcui,tisci-poll";
-		reg = <0x4d000000 0x80000>, <0x4a600000 0x80000>, <0x4a400000 0x80000>;
-		reg-names = "target_data", "rt", "scfg";
-		ti,host-id = <30>;
-		tx-thread = <19>;
-		rx-thread = <18>;
-		status = "disabled";
-	};
 
 	/* Verdin I2C_2_DSI: bridge and touch controller of the DSI display */
 	main_i2c1: i2c@20010000 {
@@ -46,9 +45,12 @@
 
 	/* DSS1 drives the DSI output (VP1 -> dsi0).  Register bases from the
 	 * TI Linux 6.12 device tree; MCU R5F interrupt 92 (DSS1_DISPC_INTR_REQ_0).
+	 * The bindings of dss1 and dsi0 are yakogl's (driver/dts/bindings); its
+	 * drivers for them are built for the Cortex-A53 only
+	 * (tests/board/am62p_r5f/README.md).
 	 */
 	dss1: dss@30220000 {
-		compatible = "mcui,am62p-dss";
+		compatible = "yakogl,am62p-dss";
 		reg = <0x30220000 0x1000>, <0x30222000 0x1000>, <0x30226000 0x1000>,
 		      <0x30227000 0x1000>, <0x30228000 0x1000>, <0x3022a000 0x1000>,
 		      <0x3022b000 0x1000>, <0x30221000 0x1000>;
@@ -67,7 +69,7 @@
 	};
 
 	dsi0: dsi@30500000 {
-		compatible = "mcui,cdns-dsi-j721e";
+		compatible = "yakogl,cdns-dsi-j721e";
 		reg = <0x30500000 0x100000>, <0x30270000 0x100>, <0x301c0000 0x1000>;
 		reg-names = "dsi", "wrap", "dphy";
 		tisci-dsi-device-id = <231>;
