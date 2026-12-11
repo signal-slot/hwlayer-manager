@@ -87,7 +87,7 @@ west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d <build-dir> <repo>/te
 ```
 
 Result (2026-12-11; Zephyr `v4.5.0`, Zephyr SDK 1.0.1, yakogl
-`31531fb448ba`): **it does not build.** The configuration stops where the
+`cff840fa56bc`): **it does not build.** The configuration stops where the
 eight-scene app's stops, in yakogl's `driver/` module:
 
 ```
@@ -100,6 +100,16 @@ header lacks, are in that app's README ("What does not build", "What
 `src/hw_am62p.c` takes from yakogl's driver"). The same diagnostic was made
 for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
 no warning against yakogl's header; nothing was linked.
+
+The study of what yakogl lacks, with the lines it cites, is
+[../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
+it cites the same commit, `cff840fa56bc`. To recheck against a newer yakogl
+checkout, run `scripts/check-yakogl-r5f-ready.sh`.
+
+`CMakeLists.txt` has a build guard: while yakogl's
+`driver/zephyr/Kconfig.am62p` still has a `depends on ... ARM64` line, the
+configuration stops early with `needs environment: yakogl display drivers are
+64-bit only`, instead of failing deep inside yakogl's module.
 
 `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
 app's overlay, which enables the display path.
