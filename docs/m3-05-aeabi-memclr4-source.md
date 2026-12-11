@@ -163,7 +163,11 @@ change the link, so the probe result does not replace it.
 
 ## Limits
 
-- No Zephyr image was built and no `zephyr.map` or `.config` was read; the whole answer is a prediction.
+- The probe's link is **observed** from its map (section above): the link probe `tests/board/am62p_r5f_m3_03_link`
+  (stub hardware layer) names `libcomposition_engine.a(compiler_builtins-...)` as the provider of `__aeabi_memclr4`.
+  The map of the M3-03 image itself is still **not measured**: yakogl's display drivers do not build for the R5F
+  ([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)), so that image cannot link and no map exists. For it the answer
+  stays a prediction (the probe result makes it likelier, not measured). No `.config` of an M3-03 image was read.
 - The host `nm` was for `thumbv7em-none-eabihf` with rustc 1.100.1, not `armv7r-none-eabihf` with rustc 1.99.0 (that
   target was not installed on the host). Member names and numbers differ per build.
 - GNU binutils (archive scanning, weak resolution) and CMake (link-line ordering) were **not** read in source; the
