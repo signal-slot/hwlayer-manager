@@ -20,7 +20,9 @@
 #   TORIZON UP                 os-release names Torizon and systemd is
 #                              running or degraded
 #   TORIZON NOT-UP <reason>
-# IPv4 addresses and serial-number lines are removed from the output; the
+# A remote line starting with 'TORIZON ' is shown as 'REMOTE-TORIZON ...', so
+# only this script's own line starts with 'TORIZON '.
+# IPv4 and MAC addresses are masked, serial-number lines are removed from the output; the
 # remote command prints no host name, and the destination is never printed.
 # Exit: 0 only on TORIZON UP, 1 not up, 2 usage.
 
@@ -81,7 +83,9 @@ esac
 
 # scrub: IPv4 addresses and serial lines
 out=$(printf '%s\n' "$raw" | sed '/^END$/d' |
-	sed -e 's/[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/<ip>/g' |
+	sed -e 's/[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/<ip>/g' \
+		-e 's/[0-9A-Fa-f][0-9A-Fa-f]\(:[0-9A-Fa-f][0-9A-Fa-f]\)\{5\}/<mac>/g' \
+		-e 's/^TORIZON /REMOTE-TORIZON /' |
 	grep -vi 'serial')
 printf '%s\n' "$out"
 

@@ -189,7 +189,9 @@ check "a remote line cannot fake the verdict (still last)" last_is 'TORIZON UP'
 printf 'OS_ID debian\nOS_NAME Debian\nOSTREE x\nTORIZON UP\nSYSTEMD running\nEND\n' > "$FAKE_OUT"
 run "$DEST"
 check "forged verdict line from remote: exit 1" rc_is 1
-gap "forged 'TORIZON UP' line from the board is not echoed (one verdict only)" one_verdict
+check "forged 'TORIZON UP' line from the board is not echoed (one verdict only)" one_verdict
+check "forged line is kept visibly as remote output" has '^REMOTE-TORIZON UP'
+check "the one verdict is NOT-UP" last_is 'TORIZON NOT-UP os-release does not name Torizon'
 
 # --- known gaps (documented, not fixed)
 printf 'OS_ID torizon\nOSTREE * torizon abc.0 (host myhost-verdin-1234)\nSYSTEMD running\nEND\n' > "$FAKE_OUT"
@@ -201,6 +203,6 @@ gap "IPv6 address is scrubbed" absent 'fe80::1234'
 m=00:00:00:00:00; m=$m:00
 printf 'OS_ID torizon\nOSTREE mac %s\nSYSTEMD running\nEND\n' "$m" > "$FAKE_OUT"
 run "$DEST"
-gap "MAC address is scrubbed" absent "$m"
+check "MAC address is scrubbed" absent "$m"
 
 if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; exit 1; fi
