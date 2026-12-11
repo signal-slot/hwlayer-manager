@@ -7,7 +7,7 @@ mk() { # dir
   mkdir -p "$1/src" "$1/boards"
   printf 'CONFIG_RAM_CONSOLE=y\nCONFIG_PRINTK=y\nCONFIG_UART_CONSOLE=n\n' > "$1/prj.conf"
   printf 'CONFIG_OPENAMP_RSC_TABLE=y\n' > "$1/boards/fake.conf"
-  printf '#include <mcui/am62p_dss.h>\n' > "$1/src/hw_am62p.c"
+  printf '#include <yakogl_drv/am62p_dss.h>\n' > "$1/src/hw_am62p.c"
   printf 'target_sources(app PRIVATE\n  src/main.c\n  src/hw_am62p.c)\n' > "$1/CMakeLists.txt"
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }

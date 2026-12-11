@@ -1,6 +1,7 @@
 # AM62P MCU R5F board test: M3-03 scenes 9 to 12 (Zephyr, draft)
 
-Not built for or run on a board; no hardware result.
+The image does not build (see [Build](#build)); not run on a board; no
+hardware result.
 
 This is a Zephyr application for the MCU Cortex-R5F of a Verdin AM62P. It
 implements scenes 9 to 12 of
@@ -16,6 +17,9 @@ Status (2026-11-28): the sequence has run on the host behind the fake panel
 only, with `scripts/check-am62p-m3-03-c.sh`. The result was `RESULT PASS`,
 with scene 12b skipped on the host. That is a check of the scenes' logic, not
 a board result. The image has never been built.
+
+Status (2026-12-11): the build was tried and stops in yakogl's `driver/`
+module ([Build](#build)).
 
 ## Scenes
 
@@ -55,18 +59,35 @@ the board as well.
 - `CMakeLists.txt` uses `../am62p_r5f/src/hw_am62p.c` (the DSS driver
   binding) and `backends/twoplane/ce_twoplane.c` by path. Nothing is copied.
 
-## Build (not done yet)
+## Build
 
-The build and the run go as for the eight-scene app, described in
-[docs/board-test-am62p-r5f.md](../../../docs/board-test-am62p-r5f.md):
+The same command as the eight-scene app, with this directory
+([../am62p_r5f/README.md](../am62p_r5f/README.md)):
 
 ```sh
-west build -b verdin_am62p/am62p54/mcu_r5f0_0 tests/board/am62p_r5f_m3_03
+cd "$ZEPHYR_WORKSPACE"
+west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d <build-dir> <repo>/tests/board/am62p_r5f_m3_03 \
+    -- -DBOARD_ROOT=<repo>/tests/board -DSOC_ROOT=<repo>/tests/board -DDTS_ROOT=<repo>/tests/board \
+       -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
 ```
 
-It needs the demo module's DSS driver and the board definition from the
-paths that document names (`MCUI_SHOWCASE_DIR` and the others). None of that
-is in this repository.
+Result (2026-12-11; Zephyr `v4.5.0`, Zephyr SDK 1.0.1, yakogl
+`31531fb448ba`): **it does not build.** The configuration stops where the
+eight-scene app's stops, in yakogl's `driver/` module:
+
+```
+CMake Error at <yakogl>/driver/zephyr/CMakeLists.txt:185 (message):
+  yakogl-drivers: libyakogl_drivers.a is built for aarch64 only
+```
+
+The reasons, and what the driver binding does about the three calls yakogl's
+header lacks, are in that app's README ("What does not build", "What
+`src/hw_am62p.c` takes from yakogl's driver"). The same diagnostic was made
+for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
+no warning against yakogl's header; nothing was linked.
+
+`boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
+app's overlay, which enables the display path.
 
 ## What the host run cannot show
 

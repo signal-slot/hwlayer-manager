@@ -1,7 +1,7 @@
 #!/bin/sh
 # Host check: the AM62P R5F board test's configuration provides the remoteproc
 # route. Reads prj.conf, boards/*.conf and CMakeLists.txt of the app
-# directory; builds nothing and does not read the showcase.
+# directory; builds nothing.
 #
 # usage: check-am62p-image-config.sh [APP_DIR]   (default tests/board/am62p_r5f)
 #
@@ -18,9 +18,9 @@
 #       UART (docs/board-test-am62p-r5f.md:78; prj.conf header comment)
 #  DSS_SOURCE_BUILT            src/hw_am62p.c is in CMakeLists.txt's sources
 #       and exists (docs/board-test-am62p-r5f.md:13, :72)
-#  DSS_DRIVER_HEADER           src/hw_am62p.c includes mcui/am62p_dss.h, the
-#       demo's DSS driver header (docs/board-test-am62p-r5f.md:13, :72)
-# remoteproc-bringup.md is the showcase's file and is not read here.
+#  DSS_DRIVER_HEADER           src/hw_am62p.c includes yakogl_drv/am62p_dss.h,
+#       the header of yakogl's DSS driver (docs/board-test-am62p-r5f.md,
+#       "Layout")
 #
 # Output: "CONFIG PASS|FAIL <symbol>" per item, then a summary; exit 1 on FAIL.
 app=$1
@@ -69,7 +69,7 @@ if [ -f "$app/CMakeLists.txt" ] && [ -f "$src" ] &&
 res $ok DSS_SOURCE_BUILT
 ok=0
 if [ -f "$src" ] &&
-  grep -q '^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]mcui/am62p_dss\.h[>"]' "$src"; then ok=1; fi
+  grep -q '^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]yakogl_drv/am62p_dss\.h[>"]' "$src"; then ok=1; fi
 res $ok DSS_DRIVER_HEADER
 
 echo "SUMMARY pass=$pass fail=$fail"

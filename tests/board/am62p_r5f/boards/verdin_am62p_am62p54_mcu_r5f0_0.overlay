@@ -1,0 +1,31 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The display path of the Verdin AM62P for the R5F board tests: DSS1 VP2,
+ * the DSI host and the SN65DSI83 bridge, which the board leaves disabled.
+ * The nodes are the board's (tests/board/boards/toradex/verdin_am62p) and
+ * their bindings and drivers are yakogl's (yakogl,am62p-dss,
+ * yakogl,cdns-dsi-j721e, yakogl,sn65dsi8x). tests/board/am62p_r5f_m3_03
+ * includes this file.
+ *
+ * With these nodes enabled the image does not build today: yakogl builds
+ * these drivers for the Cortex-A53 only (README.md, "What does not build").
+ */
+
+/ {
+	chosen {
+		zephyr,display = &dss1;
+	};
+};
+
+&dss1 {
+	status = "okay";
+};
+
+&dsi0 {
+	status = "okay";
+};
+
+&panel {
+	status = "okay";
+};

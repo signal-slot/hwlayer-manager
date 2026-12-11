@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Board test of the composition engine on the Verdin AM62P's MCU R5F
-# (docs/board-test-am62p-r5f.md). The board verdin_am62p/am62p54/mcu_r5f0_0,
-# the SoC and the DSS driver come from yakogl and the demo module, passed in
-# ZEPHYR_MODULES; nothing of them is in this repository.
+# (docs/board-test-am62p-r5f.md). The R5F target of the board
+# verdin_am62p/am62p54/mcu_r5f0_0 is this repository's (tests/board, given as
+# BOARD_ROOT, SOC_ROOT and DTS_ROOT); the board it extends, the AM62P54 SoC
+# and the display drivers are yakogl's (its driver/ Zephyr module, in
+# ZEPHYR_EXTRA_MODULES). The image does not build today: README.md, "What
+# does not build".
 
 cmake_minimum_required(VERSION 3.20.0)
 

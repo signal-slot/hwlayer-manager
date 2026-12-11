@@ -3,7 +3,7 @@
  *
  * M3-03 board scenes 9 to 12 on the Verdin AM62P's MCU R5F: the sequence
  * (m3_03_scenes.c) on the two-plane backend (backends/twoplane), bound to
- * the demo module's DSS driver (../am62p_r5f/src/hw_am62p.c), with Zephyr
+ * yakogl's DSS driver (../am62p_r5f/src/hw_am62p.c), with Zephyr
  * as the port. The console is printk, as in tests/board/am62p_r5f.
  *
  * DRAFT: not built for or run on a board; no hardware result.
@@ -12,8 +12,7 @@
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
-#include <mcui/am62p_dss.h>
-#include <mcui/panel_sn65dsi83.h>
+#include <yakogl_drv/am62p_dss.h>
 
 #include "m3_03.h"
 
@@ -27,12 +26,10 @@
 #define TEST_HOLD_MS 5000
 #endif
 
-/* The demo module's DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
+/* yakogl's DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
 extern const struct ce_twoplane_hw ce_twoplane_hw_am62p;
 
 static const struct device *const display = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
-/* The panel whose backlight this core may switch, if the board has one. */
-static const struct device *const panel = DEVICE_DT_GET_ANY(mcui_sn65dsi83_lvds_panel);
 
 /* Given at every vsync (port wake), taken by the thread that polls the engine. */
 static K_SEM_DEFINE(vsync_sem, 0, 1);
@@ -113,16 +110,12 @@ int main(void)
 		.host_fake = false,
 	};
 
-	/* As tests/board/am62p_r5f: start the panel's timing, then the backlight
-	 * (a no-op where Linux holds it).
+	/* As tests/board/am62p_r5f: start the panel's timing if the bridge has
+	 * not.
 	 */
 	int rc = am62p_dss_output_enable(display, true);
 
 	printk("board test m3-03: output enable %d\n", rc);
-	if (panel != NULL && device_is_ready(panel)) {
-		rc = panel_sn65dsi83_backlight(panel, true);
-		printk("board test m3-03: backlight %d\n", rc);
-	}
 
 	(void)m3_03_run(&env);
 
