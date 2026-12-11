@@ -162,6 +162,7 @@ n1=192.168; n2=172.16; n3=10.0.0
 	echo "OSTREE SERIALNO=XYZ"
 	echo "BOOT_ID cccc"
 	echo "SYSTEMD running"
+	echo "END"
 } > "$FAKE_OUT"
 run "$DEST"
 check "several ips on a line: all scrubbed" absent '192\.168\|10\.0\.0\.7\|172\.16\|8\.8\.8\.8'
