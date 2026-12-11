@@ -12,6 +12,28 @@
 
 cmake_minimum_required(VERSION 3.20.0)
 
+# Build guard, cheap to remove once yakogl builds its display drivers for the
+# 32-bit R5F: stop here, not deep inside yakogl, while its AM62P display
+# Kconfig still depends on ARM64. YAKOGL_DIR is read from the cache or the
+# environment, else taken from ZEPHYR_EXTRA_MODULES (<yakogl>/driver).
+if(NOT DEFINED YAKOGL_DIR AND DEFINED ENV{YAKOGL_DIR})
+  set(YAKOGL_DIR $ENV{YAKOGL_DIR})
+endif()
+if(NOT DEFINED YAKOGL_DIR)
+  foreach(m IN LISTS ZEPHYR_EXTRA_MODULES)
+    if(EXISTS ${m}/zephyr/Kconfig.am62p)
+      set(YAKOGL_DIR ${m}/..)
+    endif()
+  endforeach()
+endif()
+if(DEFINED YAKOGL_DIR AND EXISTS ${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p)
+  file(STRINGS ${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p YAKOGL_ARM64_ONLY
+       REGEX "^[ \t]*depends on .*ARM64")
+  if(YAKOGL_ARM64_ONLY)
+    message(FATAL_ERROR "needs environment: yakogl display drivers are 64-bit only (see docs/am62p-r5f-yakogl-gap.md)")
+  endif()
+endif()
+
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(hwlayer_board_am62p_r5f_m3_03 C)
 
