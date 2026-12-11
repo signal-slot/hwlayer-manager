@@ -67,19 +67,28 @@ sim() {
 			case $(cat "$T/mode") in
 			ok)
 				echo running > "$RP/state"
+				: > "$TR"
 				echo "SCENE 1 two-plane" >> "$TR"
 				echo "RESULT scene=1 rc=0" >> "$TR"
 				echo "remoteproc1: r5f up" >> "$T/dmesg.txt"
 				;;
 			quiet)
 				echo running > "$RP/state"
+				: > "$TR"
 				echo "SCENE 1 two-plane" >> "$TR"
+				;;
+			notrace)
+				echo running > "$RP/state"
 				;;
 			crash)
 				echo crashed > "$RP/state"
 				echo "remoteproc1: crash detected" >> "$T/dmesg.txt"
 				;;
 			esac
+			;;
+		stop)
+			echo offline > "$RP/state"
+			rm -f "$TR"
 			;;
 		esac
 		sleep 0.02
@@ -100,7 +109,7 @@ reset_all() { # mode
 	printf '/lib/firmware\n' > "$PARAM"
 	printf 'active\n' > "$T/units/weston"
 	printf 'inactive\n' > "$T/units/other-unit"
-	: > "$TR"
+	rm -f "$TR"
 	printf '%s\n' "$1" > "$T/mode"
 	printf 'dmesg 1\ndmesg 2\n' > "$T/dmesg.txt"
 	: > "$DRV/display-dev"
@@ -114,7 +123,7 @@ printf 'orig-fw\n' > "$RP/firmware"
 printf '/lib/firmware\n' > "$PARAM"
 printf 'active\n' > "$T/units/weston"
 printf 'inactive\n' > "$T/units/other-unit"
-: > "$TR"
+rm -f "$TR"
 printf 'ok\n' > "$T/mode"
 : > "$DRV/display-dev"
 sim &
@@ -204,6 +213,18 @@ check "crash: dmesg shown" has 'dmesg: remoteproc1: crash detected'
 check "crash: path restored" sh -c "[ \"\$(cat '$PARAM')\" = /lib/firmware ]"
 check "crash: firmware kept (crashed)" has 'restored: firmware=kept firmware_class.path=restored'
 check "crash: state file kept for restore" test -f "$SD/state"
+
+# 5b. trace0 never appears after the start: exit 1, firmware_class path restored
+reset_all notrace
+ROOT=$ROOT RPROC_FW_ROOT=$T AM62P_STATE_DIR=$SD RPROC_POLL=0.05 \
+	RPROC_POLLS_PER_SEC=20 AM62P_TRACE_WAIT=1 \
+	SYSTEMCTL=$T/bin/systemctl DMESG=$T/bin/dmesg \
+	sh "$script" --timeout 1 --run-secs 60 --interval 1 "$img" 1 > "$T/out" 2>&1
+rcode=$?
+check "no trace0: exit 1" rc_is 1
+check "no trace0: message" has "trace buffer missing: $TR"
+check "no trace0: path restored" sh -c "[ \"\$(cat '$PARAM')\" = /lib/firmware ]"
+check "no trace0: restore line recorded" has 'restored: firmware=kept firmware_class.path=restored'
 
 # 6. refusals and bad usage change nothing
 reset_all ok

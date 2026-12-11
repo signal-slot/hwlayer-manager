@@ -26,6 +26,12 @@ am62p-r5f-run.sh restore STATEFILE
   file under `/tmp` (default `<state dir>/log`, overwritten per run).
   The capture ends early once a line starting with `RESULT` appears.
 
+The kernel creates the trace buffer only when it boots the core and removes
+it at stop, so the script does not require it before the start: after
+`running` it waits up to `AM62P_TRACE_WAIT` seconds (default 5) for it to
+appear. If it never does, it prints `trace buffer missing: <path>` to stderr
+and exits 1 (the firmware_class path is restored as usual).
+
 The start flow refuses an image outside `/tmp`, a malformed stop file, and a
 core that is not offline — it never stops the core. It records the active
 state of every listed unit and the bound state of every listed binding in a
@@ -51,7 +57,8 @@ addresses or credentials.
 
 Exit status: 0 ok (a capture that ran out of time without a `RESULT` line
 is a normal end and prints `note: no RESULT line ...`); 1 failure (a stop,
-unbind, start or trace failure; the core restore is still attempted);
+unbind, start or trace failure, including a trace buffer that does not
+appear after the start; the core restore is still attempted);
 2 usage or refused input; 3 refused, core not offline; 4 core restore
 failed (firmware name or firmware_class path could not be restored while
 the core was offline); 5 previous run not restored (run `restore` on the
@@ -60,7 +67,8 @@ state file first).
 Test hooks (environment): `ROOT` (sysfs and debugfs prefix),
 `RPROC_FW_ROOT` (allowed directory for image, log and state, default `/tmp`),
 `AM62P_STATE_DIR`, `AM62P_TRACEFS`, `RPROC_POLL` and `RPROC_POLLS_PER_SEC`
-(start-wait poll), `AM62P_TRACE_POLL` and `AM62P_TRACE_POLLS` (trace copy
+(start-wait poll), `AM62P_TRACE_WAIT` (seconds to wait for trace0 after the start),
+`AM62P_TRACE_POLL` and `AM62P_TRACE_POLLS` (trace copy
 interval and count), `SYSTEMCTL`, `DMESG`.
 
 Test: `sh scripts/am62p-r5f-run.test.sh` (fake sysfs/debugfs tree and fake
