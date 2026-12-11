@@ -2,11 +2,12 @@
 #
 # M3-03 board scenes 9 to 12 on the Verdin AM62P's MCU R5F
 # (docs/m3-03-board-test-design.md). A separate application next to
-# tests/board/am62p_r5f: it builds the same way, with the same board, SoC
-# and DSS driver from yakogl and the demo module passed in ZEPHYR_MODULES
-# (docs/board-test-am62p-r5f.md); nothing of them is in this repository.
+# tests/board/am62p_r5f: it builds the same way, with the same board root
+# (tests/board) and the same display drivers from yakogl's driver/ module
+# (docs/board-test-am62p-r5f.md), and stops where that app stops (README.md,
+# "Build").
 #
-# DRAFT: never built here. Not built for or run on a board; no hardware
+# DRAFT: the image has never been built. Not run on a board; no hardware
 # result. The host check is scripts/check-am62p-m3-03-c.sh.
 
 cmake_minimum_required(VERSION 3.20.0)
