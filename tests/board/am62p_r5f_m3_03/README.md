@@ -27,6 +27,15 @@ parameters are still the host placeholders. The session measured the GO bit
 under Torizon instead (frame period, set duration, latch within one frame):
 [docs/m3-03-am62p-report-2026-12-11.md](../../../docs/m3-03-am62p-report-2026-12-11.md).
 
+Status (2026-12-11, link probe and yakogl gap): the scenes, the two-plane
+backend and the engine link for the R5F in the link probe
+([../am62p_r5f_m3_03_link/README.md](../am62p_r5f_m3_03_link/README.md));
+observed, with a stub hardware layer, not run. The image itself is still
+blocked by yakogl's display drivers, as detailed in
+[docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md).
+`scripts/am62p-r5f-run.sh` had a trace0 bug, recorded in
+[docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+
 ## Scenes
 
 | Scene | Steps | The firmware judges | The photograph shows |
