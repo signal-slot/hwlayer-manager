@@ -1,0 +1,15 @@
+SCENARIO startup PASS
+host_start=2026-12-11T22:01:17Z
+host_end=2026-12-11T22:04:37Z
+host_seconds=200
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 57,63 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source kernel-lease
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 57,63 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+kernel-lease: lease route=kernel device=/dev/dri/card0 lessee=1 connector=84 connector_name=HDMI-A-1 crtc=81 primary=33 overlays=45,51,57,63,69,75 objects=9
