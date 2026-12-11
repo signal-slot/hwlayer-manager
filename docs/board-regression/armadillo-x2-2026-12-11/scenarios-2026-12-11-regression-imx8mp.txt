@@ -1,0 +1,106 @@
+# observed
+# date: 2026-12-11
+# kernel: 6.12.105-0-at
+# command: sh board-regression.sh results .
+== A1/result.txt
+SCENARIO startup FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL no connected output
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+-- two-planes --source kernel-lease
+exit=1
+VERDICT two-planes FAIL open /dev/dri/card1: no connected connector
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL no connected output
+failed: no commit record
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL open /dev/dri/card1: no connected connector
+failed: no commit record
+failed: kernel-lease: no lease record
+== A2/result.txt
+SCENARIO steady-state FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+hold=30s fps=60 (assumed) frames=1800 buffers=3 allow_drops=0
+exit=1
+VERDICT rotate FAIL no connected output
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+frames=1800 presented= dropped= releases= order_violations=
+failed: rotate: exit status 1
+failed: rotate: VERDICT rotate FAIL no connected output
+failed: trace: latched=0 but the harness's records say 
+failed: trace: dropped=0 but the harness's records say 
+failed: trace: released=0 but the harness's records say 
+failed: rotate_result missing or incomplete
+== A3/result.txt
+SCENARIO stop-restart FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL no connected output
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL no connected output
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+failed: TERM: no commit before the signal (polled 10s)
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL no connected output
+failed: no commit record
+failed: KILL: no commit before the signal (polled 10s)
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL no connected output
+failed: no commit record
+== A4/result.txt
+SCENARIO lease-loss FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+exit=1
+VERDICT revoke FAIL open /dev/dri/card1: no connected connector
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+lease_revoked=0 first_attempt= device_lost_events= still_busy= outputs_after= planes_after=
+failed: revoke: exit status 1
+failed: revoke: VERDICT revoke FAIL open /dev/dri/card1: no connected connector
+failed: trace: device_lost=0 but the harness's records say 
+failed: no revoke_result record
+== A5/result.txt
+SCENARIO modeset FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+exit=1
+connector= current= modes listed=
+VERDICT modeset FAIL no connected output
+from= to= restored=
+after the switch: commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+failed: modeset: VERDICT modeset FAIL no connected output
+failed: no latch after the switch
+failed: original mode ? not restored (restored=?)
+== A6/result.txt
+SCENARIO display-recovery FAIL
+host_start=2026-12-11T21:27:28Z
+host_end=2026-12-11T21:27:28Z
+host_seconds=0
+exit=1
+VERDICT recovery FAIL no connected output
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+loss= made= crtc_active_after_loss=
+first= first_ms= second= master_back=
+reported= still_busy= last_shown= not_released= relatched= crtc_active_end=
+failed: recovery: exit status 1
+failed: recovery: VERDICT recovery FAIL no connected output
+failed: no recovery_result record

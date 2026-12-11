@@ -1,0 +1,51 @@
+# board-regression summary v1
+# Baseline of the Armadillo-X2 (i.MX8M Plus, imx-drm / LCDIFv3) board regression run,
+# observed 2026-12-11 at commit 4961506, kernel 6.12.105-0-at, CAPTURE none.
+# Page: docs/board-regression-armadillo-x2-2026-12-11.md. Copied from the reviewed summary
+# of that run (docs/board-regression/armadillo-x2-2026-12-11/summary.txt).
+# Known not-PASS legs, kept on purpose (never edit them away; a changed run needs a new
+# dated baseline):
+# - A1-A6 log FAIL and trace FAIL: HDMI-A-1 was disconnected (empty EDID, no modes) and
+#   LVDS-1 is forced off (video=LVDS-1:d), so the harness found no connected output and
+#   stopped every run before its first commit ("VERDICT ... FAIL no connected output",
+#   kernel-lease and revoke: "open /dev/dri/card1: no connected connector"). The trace
+#   legs fail because each trace holds only its header (no validate/commit/latched) and
+#   the runner's count comparison has no harness record to match. Not a driver or engine
+#   result: nothing was committed. Same cause as the 2026-12-08 X2 scenario session.
+# - A1-A6 picture NOT-RUN: the leased NanoKVM returned "failed to capture screenshot" on
+#   all three calls (before, during and after the run); with no HDMI signal it has no
+#   frame (inferred). The run was judged with --capture none. The wrapper's WHY text says
+#   "no capture path on this board"; the KVM is attached but gave no frame.
+# - LCDIF plane limits (one primary per CRTC, no overlay, no scaling, full-screen at (0,0)
+#   only; docs/imx8mp-lcdif-source.md, docs/imx8mp-x2-board.md) would make the two-plane
+#   rows not expressible as two planes even with a sink; this run did not reach the point
+#   where that shows, so no row is BLOCKED for it here (not measured).
+DATE 2026-12-11
+COMMIT 4961506
+BOARD armadillo-x2
+CAPTURE none
+SOURCE board
+ROW A1 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A2 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A3 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A4 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A5 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A6 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+WHY A1 log two-planes: exit status 1
+WHY A1 picture no capture path on this board
+WHY A1 trace master.trace has no validate,commit,latched event
+WHY A2 log rotate: exit status 1
+WHY A2 picture no capture path on this board
+WHY A2 trace board-scenarios trace: latched=0 but the harness's records say 
+WHY A3 log TERM: no commit before the signal (polled 10s)
+WHY A3 picture no capture path on this board
+WHY A3 trace TERM.trace has no validate,commit,latched event
+WHY A4 log revoke: exit status 1
+WHY A4 picture no capture path on this board
+WHY A4 trace board-scenarios trace: device_lost=0 but the harness's records say 
+WHY A5 log modeset: VERDICT modeset FAIL no connected output
+WHY A5 picture no capture path on this board
+WHY A5 trace modeset.trace has no validate,commit,latched event
+WHY A6 log recovery: exit status 1
+WHY A6 picture no capture path on this board
+WHY A6 trace recovery.trace has no validate,commit,latched event
