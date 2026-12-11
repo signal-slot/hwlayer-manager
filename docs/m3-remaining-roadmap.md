@@ -34,7 +34,8 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 - The Verdin AM62P and its camera.
 - Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR. As of 2026-12-11 the image does not build: yakogl's display drivers are built for the Cortex-A53 only (`tests/board/am62p_r5f/README.md`).
 - A way to read the R5F console (the remoteproc trace buffer; the serial console only as an optional extra when free).
-- A producer: only an R5F-internal second thread is in reach of this repository. A producer on the application cores is outside it and not designed.
+- A producer: only an R5F-internal second thread is in reach of this repository.
+- A producer on the application cores: design draft in [m3-03-a53-producer-design.md](m3-03-a53-producer-design.md) (not implemented, not run).
 
 **Preconditions and ordering**
 
