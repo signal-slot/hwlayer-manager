@@ -32,7 +32,7 @@
 #                 are skipped when python3 or cargo is missing),
 #                 the M3-03 host tests (GO-bit sampler, params, console
 #                 compare, trace-extract, r5f-run, report check, map-symbol,
-#                 photo manifest, scenes, params-check, sanitize; python3 or
+#                 photo manifest, scenes, params-check, sanitize, report skeleton; python3 or
 #                 cc needed, no device, no Zephyr SDK).
 #                 The three that take a base ref get origin/main and are
 #                 skipped with a message when it does not resolve.
@@ -204,7 +204,7 @@ if [ "$lint" -eq 1 ]; then
         am62p-r5f-run-m3-03:python3 check-m3-03-report: \
         map-symbol-provider:python3 am62p-photo-manifest:python3 \
         am62p-scenes-m3-03:python3 check-am62p-m3-03-params:cc \
-        check-am62p-m3-03-sanitize:cc; do
+        check-am62p-m3-03-sanitize:cc am62p-m3-03-report-skeleton:python3; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
