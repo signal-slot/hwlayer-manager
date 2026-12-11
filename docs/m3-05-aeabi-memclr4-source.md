@@ -153,6 +153,14 @@ above; record it and do not adjust this prediction afterwards.
 Result: **not measured** (no map exists yet; the build items `build-m3-03-zephyr` and `build-m3-03-z` of the plan
 produce it).
 
+Confirmation (link probe, 2026-12-11): **observed**, for the link probe only. In the map of the probe link (stub
+hardware layer, not the M3-03 image), `__aeabi_memclr4` is supplied by
+`libcomposition_engine.a(compiler_builtins-...cgu.131.rcgu.o)`, referred to by the `composition_core` member of the
+same library. This agrees with the prediction above. The lines and the output-section entry are in
+[`tests/board/am62p_r5f_m3_03_link/README.md`](../tests/board/am62p_r5f_m3_03_link/README.md), section "Who supplies
+`__aeabi_memclr4`". The map of the M3-03 image itself is still **not measured**: yakogl's display driver objects may
+change the link, so the probe result does not replace it.
+
 ## Limits
 
 - No Zephyr image was built and no `zephyr.map` or `.config` was read; the whole answer is a prediction.
