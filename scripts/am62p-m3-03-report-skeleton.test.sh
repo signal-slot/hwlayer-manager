@@ -87,8 +87,25 @@ UPTIME 09:01:02 up 4 min
 SYSTEMD running
 REMOTEPROC 1000000.r5f name am62p-r5f-m3_03 state online firmware am62p_r5f_m3_03.bin
 BOARD 192.0.2.44 secrets-ok
+HOSTLINE verdin-test.example.local
+SERIALX abc
 END
 TORIZON UP
+EOT
+
+cat > "$t/run.txt" <<'EOT'
+before: state=offline firmware=am62p-mcu-r5f0_0-fw firmware_class.path=/lib/firmware
+stop: foo.service
+start: firmware=am62p_r5f_m3_03.elf dir=/var/tmp/fw
+running
+state-after-run: running
+dmesg: remoteproc remoteproc1: host-a.example.com
+note: connect to 192.0.2.77 failed
+restored: firmware=restored firmware_class.path=restored
+after: state=offline firmware=am62p-mcu-r5f0_0-fw firmware_class.path=/lib/firmware
+log: /home/user/run.log
+state: /home/user/state (restore units)
+result: RESULT line seen after 3 trace copies
 EOT
 
 # ------------------------------------------------------------------ case 1
@@ -100,7 +117,7 @@ python3 -I "$gen" --date "$date" \
 	--map-symbols "$t/map.txt" \
 	--photo-manifest "$t/manifest.txt" \
 	--camera-check "$t/camera-check.txt" \
-	--torizon-check "$t/torizon.txt" \
+	--torizon-check "$t/torizon.txt" --r5f-run "$t/run.txt" \
 	--host-time "image B=103" \
 	--host-time "repeat=2 min 10 s" \
 	>"$full" 2>"$t/full.err"
@@ -125,14 +142,29 @@ for want in 'GO bit set for at most 2000 us' \
 	else bad "all-inputs has: $want" "$(grep -c . "$full") lines"; fi
 done
 
-# Nothing of the fake address survives, and the redaction is not silent.
-if grep -q '192\.0\.2\.44' "$full"; then
-	bad "all-inputs scrubs the fixture address" "$(grep -n '192' "$full")"
-elif grep -q '\[redacted\]' "$full"; then
-	ok "all-inputs scrubs the fixture address"
+# Lines with an address, host name or serial in an input do not reach the
+# report; the drop is noted, not silent.
+if grep -q -e '192\.0\.2\.' -e 'example\.' -e 'verdin-test' -e 'SERIALX' -e 'host-a' -e '/home/user' -e '/var/tmp/fw' -e '/lib/firmware' "$full"; then
+	bad "all-inputs drops unsafe input lines" "$(grep -n -e '192\.0\.2\.' -e 'example\.' -e 'verdin-test' -e 'SERIALX' -e 'host-a' -e '/home/user' -e '/var/tmp/fw' -e '/lib/firmware' "$full")"
+elif grep -q 'was dropped from an input' "$full"; then
+	ok "all-inputs drops unsafe input lines"
 else
-	bad "all-inputs scrubs the fixture address" "no address and no redaction note"
+	bad "all-inputs drops unsafe input lines" "no address and no drop note"
 fi
+for want in 'observed 2026-12-09: BSP' 'observed 2026-12-09: kernel, uname -r: 6.6.138-7.6.1' \
+	    'firmware run, restored: firmware=restored' 'firmware run, start: firmware=am62p_r5f_m3_03.elf' \
+	    'firmware run, result: RESULT line seen' 'Board, BSP, kernel and firmware'; do
+	if grep -q "$want" "$full"; then ok "all-inputs has: $want"
+	else bad "all-inputs has: $want" "$(grep -n 'observed' "$full" | head -20)"; fi
+done
+if grep -q -e 'dmesg' -e 'log: ' "$full"; then
+	bad "run summary paths and dmesg stay out" "$(grep -n -e dmesg "$full")"
+else ok "run summary paths and dmesg stay out"; fi
+
+# Host name and IP only in the run summary: --r5f-run alone.
+python3 -I "$gen" --date "$date" --r5f-run "$t/run.txt" >"$t/runonly.md" 2>/dev/null
+if grep -q -e 'example' -e '192\.0' "$t/runonly.md"; then bad "r5f-run alone drops host/IP lines" "$(grep -n -e example -e 192 "$t/runonly.md")"
+else ok "r5f-run alone drops host/IP lines"; fi
 
 # ------------------------------------------------------------------ case 2
 bare="$t/empty/m3-03-am62p-report-$date.md"
@@ -168,7 +200,7 @@ else
 fi
 
 # ------------------------------------------------------- both drafts, hygiene
-for f in "$full" "$bare"; do
+for f in "$full" "$bare" "$t/runonly.md"; do
 	name=$(basename "$f")
 	if sh "$tags" "$f" >/dev/null 2>&1; then ok "check-doc-tags $name"
 	else bad "check-doc-tags $name" "$(sh "$tags" "$f" 2>&1)"; fi
@@ -192,7 +224,7 @@ if [ "$?" = 2 ]; then ok "a missing --date is a usage error"
 else bad "a missing --date is a usage error" "rc=$?"; fi
 
 # ------------------------------------------------------------- nothing in docs
-left=$(ls "$top"/docs/m3-03-am62p-report-*.md 2>/dev/null)
+left=$(ls "$top"/docs/m3-03-am62p-report-$date.md 2>/dev/null)
 if [ -z "$left" ]; then ok "no dated report was written"
 else bad "no dated report was written" "$left"; fi
 
