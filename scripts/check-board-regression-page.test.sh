@@ -87,6 +87,30 @@ run "$page"; check "no never-count" 1 'never count'
 newdir badname; mkpage "$d/notes.md"
 run "$d/notes.md"; check "bad file name" 1 'file name does not match'
 
+# Dashed, digit-bearing board names: the date is the last ten characters.
+newboard() { # board date [baseline-stem]
+    d=$work/nb-$1-$2-${3:-main}
+    mkdir -p "$d/board-regression"
+    : >"$d/board-regression/${3:-$1-$2}.baseline"
+    page=$d/board-regression-$1-$2.md
+}
+for b in nanopc-t6 stm32mp257f-dk armadillo-x2; do
+    newboard "$b" 2026-12-05; mkpage "$page"
+    run "$page"; check "dashed name $b" 0 '^ok$'
+done
+
+newboard nanopc-t6 2026-12-05 nanopc-2026-12-05; mkpage "$page"
+run "$page"; check "split baseline nanopc" 1 'baseline .*nanopc-t6-2026-12-05.baseline not found'
+newboard nanopc-t6 2026-12-05 t6-2026-12-05; mkpage "$page"
+run "$page"; check "split baseline t6" 1 'baseline .*nanopc-t6-2026-12-05.baseline not found'
+newboard nanopc-t6 2026-12-05 nanopc-baseline; mkpage "$page"
+run "$page"; check "split baseline nanopc-baseline" 1 'baseline .* not found'
+
+d=$work/baddate; mkdir -p "$d/board-regression"
+: >"$d/board-regression/nanopc-t6-2026-1-05.baseline"
+page=$d/board-regression-nanopc-t6-2026-1-05.md; mkpage "$page"
+run "$page"; check "invalid date part" 1 'file name does not match'
+
 run; check "usage: no args" 2 'usage'
 run a b; check "usage: two args" 2 'usage'
 run "$work/nonexistent.md"; check "usage: unreadable" 2 'cannot read'
