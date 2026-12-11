@@ -1,5 +1,5 @@
 // Fixture provenance: excerpts quoted verbatim in docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md,
-// observed 2026-11-30 (host UTC); see data/bcm2712/downscale-ladder-2026-11-30.txt.
+// observed 2026-11-30 (host UTC); see tests/data/bcm2712/downscale-ladder-2026-11-30.txt.
 // Host test only: no device is opened and nothing here is a hardware result.
 //! `DriverProfile::Vc4Hvs6` downscale claim against the recorded Raspberry Pi 5
 //! (BCM2712, HVS6) `downscale_probe` / `downscale_ladder` runs of 2026-11-30

@@ -1,5 +1,5 @@
 // Fixture provenance: quoted verbatim in docs/vc4-hvs-session-cm4-downscale-2026-11-30.md,
-// observed 2026-11-30 (host UTC); see data/bcm2711/downscale-ladder-2026-11-30.txt.
+// observed 2026-11-30 (host UTC); see tests/data/bcm2711/downscale-ladder-2026-11-30.txt.
 // Host test only: no device is opened and nothing here is a hardware result.
 //! `DriverProfile::Vc4Hvs5` downscale claim against the recorded reTerminal
 //! (CM4, BCM2711, HVS5, kernel 6.12.47+rpt-rpi-v8) `downscale_probe` and
