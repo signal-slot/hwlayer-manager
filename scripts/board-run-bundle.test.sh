@@ -90,6 +90,18 @@ g=$t/out/scenarios-2026-11-28-a1.txt
 if [ -f "$g" ] && ! grep -Eq '10\.9\.8\.7|ttyUSB|SERIALXYZ|aa:bb:cc:dd:ee:ff|boardhost' "$g"; then ok imx95-scrubbed; else bad imx95-scrubbed; fi
 grep -q 'suggested README line: - scenarios-2026-11-28-a1.txt: scenarios run on imx95' "$t/stdout6" && ok imx95-readme-suggestion || bad imx95-readme-suggestion
 
+# stm32mp257 and imx8mp: accepted, file named after the soc.
+for s in stm32mp257 imx8mp; do
+    sh "$here/board-run-bundle.sh" --soc $s --kind scenarios --out "$t/out" \
+        -- sh "$t/fake-cmd.sh" >"$t/stdout-$s" 2>/dev/null
+    rc=$?
+    g=$t/out/scenarios-2026-11-28-$s.txt
+    [ "$rc" = 0 ] && [ -f "$g" ] && ok $s-accepted || bad $s-accepted
+    grep -q "scenarios run on $s," "$t/stdout-$s" && ok $s-readme-suggestion || bad $s-readme-suggestion
+done
+sh "$here/board-run-bundle.sh" --soc imx8mq --kind caps --out "$t/out" -- true >/dev/null 2>&1
+[ $? = 2 ] && ok imx8mq-refused || bad imx8mq-refused
+
 # Usage errors.
 sh "$here/board-run-bundle.sh" --soc nosuchsoc --kind caps --out "$t/out" -- true >/dev/null 2>&1
 [ $? = 2 ] && ok bad-soc || bad bad-soc

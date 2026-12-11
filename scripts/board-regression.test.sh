@@ -342,7 +342,7 @@ echo "6.1 bad" > "$root/kern/kernel"
 bundle_run bbad "$root/kern"
 if [ $brc -eq 2 ]; then ok "bundle: a bad RUNDIR/kernel is a usage error"; else bad "bundle bad kernel file (exit $brc)"; fi
 
-# bundle --soc bcm2711 is accepted; an unknown soc is refused.
+# bundle --soc bcm2711, rk3588, stm32mp257 and imx8mp are accepted; an unknown soc is refused.
 mkdir "$root/b2711" "$root/bunk"
 BOARD_RUN_BUNDLE_DATE=2026-01-01 BOARD_RUN_BUNDLE_UNAME=0.0-test \
 	sh "$tool" bundle "$root/good" --soc bcm2711 --out "$root/b2711" > /dev/null 2> "$root/b2711.err"; rc=$?
@@ -350,6 +350,14 @@ bf=$root/b2711/scenarios-2026-01-01-regression-bcm2711.txt
 if [ $rc -eq 0 ] && [ -f "$bf" ] && grep -q '^SCENARIO display-recovery PASS$' "$bf"; then
 	ok "bundle: --soc bcm2711 is accepted"
 else bad "bundle bcm2711 (exit $rc)"; cat "$root/b2711.err"; fi
+for s in rk3588 stm32mp257 imx8mp; do
+	mkdir "$root/b$s"
+	BOARD_RUN_BUNDLE_DATE=2026-01-01 BOARD_RUN_BUNDLE_UNAME=0.0-test \
+		sh "$tool" bundle "$root/good" --soc $s --out "$root/b$s" > /dev/null 2> "$root/b$s.err"; rc=$?
+	if [ $rc -eq 0 ] && [ -f "$root/b$s/scenarios-2026-01-01-regression-$s.txt" ]; then
+		ok "bundle: --soc $s is accepted"
+	else bad "bundle $s (exit $rc)"; cat "$root/b$s.err"; fi
+done
 sh "$tool" bundle "$root/good" --soc bcm9999 --out "$root/bunk" > /dev/null 2> "$root/bunk.err"; rc=$?
 if [ $rc -ne 0 ] && grep -q -- '--soc must be' "$root/bunk.err" && [ -z "$(ls "$root/bunk")" ]; then
 	ok "bundle: an unknown soc is refused"
@@ -458,7 +466,7 @@ uerr "compare malformed baseline" compare "$root/good.sum" "$root/malformed.base
 sed 's/picture=PASS/picture=GOOD/' "$root/good.baseline" > "$root/badvalue.baseline"
 uerr "compare unknown verdict" compare "$root/good.sum" "$root/badvalue.baseline"
 uerr "expect bad capture" expect "$root/e" --capture none
-uerr "bundle bad soc" bundle "$root/good" --soc rk3588 --out "$root/bundle"
+uerr "bundle bad soc" bundle "$root/good" --soc imx8mq --out "$root/bundle"
 uerr "bundle option without value" bundle "$root/good" --soc
 
 if [ $fail -eq 0 ]; then echo "board-regression.test.sh: all passed"; else echo "FAILED"; fi

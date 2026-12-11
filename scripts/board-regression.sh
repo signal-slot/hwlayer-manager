@@ -12,7 +12,7 @@
 #   board-regression.sh compare SUMMARY BASELINE
 #   board-regression.sh expect DIR --capture kvm|camera [--corners ...]
 #       [--width W] [--height H] [--colours FILE]
-#   board-regression.sh bundle RUNDIR --soc bcm2711|bcm2712|imx95 --out DIR
+#   board-regression.sh bundle RUNDIR --soc rk3588|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR
 #       [--name NAME] [--hostname NAME]...
 #   board-regression.sh results RUNDIR
 #
@@ -600,7 +600,7 @@ cmd_bundle() {
 		esac
 	done
 	shift
-	case $soc in bcm2711 | bcm2712 | imx95) ;; *) die "--soc must be bcm2711, bcm2712 or imx95" ;; esac
+	case $soc in rk3588 | bcm2711 | bcm2712 | imx95 | stm32mp257 | imx8mp) ;; *) die "--soc must be rk3588, bcm2711, bcm2712, imx95, stm32mp257 or imx8mp" ;; esac
 	[ -n "$out" ] || die "--out DIR is required"
 	[ -d "$rundir/scenarios" ] || die "no scenarios directory: $rundir/scenarios"
 	# Host-neutral: the kernel is the board's, from RUNDIR/kernel (one
