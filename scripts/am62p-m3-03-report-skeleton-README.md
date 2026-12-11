@@ -27,7 +27,8 @@ Pass a flag line with `--params=` and an equals sign: the line starts with `-D`,
 | `--map-symbols FILE` | which object supplies `__aeabi_memclr4` (M3-05) | [map-symbol-provider.py](map-symbol-provider.py) |
 | `--photo-manifest FILE` | the photograph and camera-check lines, and the HOLD coverage against the console | [am62p-photo-manifest.py](am62p-photo-manifest.py) |
 | `--camera-check FILE` (repeatable) | a saved verdict, quoted with its failing regions | [camera-check.py](camera-check.py) |
-| `--torizon-check FILE` | the `TORIZON UP` verdict line, pasted as the tool printed it | [am62p-torizon-check.sh](am62p-torizon-check.sh) |
+| `--torizon-check FILE` | the `TORIZON UP` verdict line, pasted as the tool printed it; the BSP (`OS_PRETTY_NAME`, `OS_VERSION_ID`), kernel (`KERNEL`), `SYSTEMD` and remoteproc lines of the section `Board, BSP, kernel and firmware`, each tagged observed with the date | [am62p-torizon-check.sh](am62p-torizon-check.sh) |
+| `--r5f-run FILE` | the `before`, `start`, `running`, `state-after-run`, `restored`, `after`, `result` and `note` lines of the same section (firmware image and restore), tagged observed; the log, state and directory paths of the summary and the `dmesg:` lines are not kept | [am62p-r5f-run.sh](am62p-r5f-run.sh) |
 | `--host-time LABEL=TEXT` (repeatable) | one `host time per run` line per run; a bare number is read as seconds | the session's own clock |
 
 Exit status: 0 the report was printed (placeholders included), 2 a usage or read error. The count of fields left as placeholders goes to stderr, so a draft that cannot pass the checker is not mistaken for a finished one.
@@ -49,9 +50,10 @@ The other checks accept `not measured: <reason>`, so the structural lines (`SCEN
 - It does not write any file, and it does not create anything under `docs/`.
 - It does not read a board, run a tool or reach the network; the inputs are files the session already has.
 - It does not judge a scene. A `SCENE n` line counts the console lines behind it and says `not run on the board` for a scene the console says was skipped on the host; whether the HOLD is right is for the reader, with the photograph and the register log. A picture is judged together with the console, never alone ([docs/m3-03-session-procedure.md](../docs/m3-03-session-procedure.md)).
+- A line of `--torizon-check` or `--r5f-run` that holds an IP or MAC address, a host name, a serial number or a UART path is dropped whole, and the drop is listed in the scrubbing notes without the line. Boot id and uptime lines are never kept.
 - It does not scrub the caller's prose. Every line taken from an input goes through the same redaction as [m3-report-fill.py](m3-report-fill.py) applies, and a redaction is listed at the end of the report so it is never silent; text the session writes into the report itself is not covered.
-- It does not fill the sections the checker does not name but a report needs: board, BSP, kernel, panel, firmware image, fixes and repeat runs. Add them by hand, as in [docs/m3-am62p-report.md](../docs/m3-am62p-report.md).
+- It fills board, BSP, kernel and firmware only from `--torizon-check` and `--r5f-run`; the panel, the fixes and the repeat runs stay `not measured` lines for the session to write by hand, as in [docs/m3-am62p-report.md](../docs/m3-am62p-report.md).
 
 ## Test
 
-`sh scripts/am62p-m3-03-report-skeleton.test.sh`: with every fixture input the draft passes [check-m3-03-report.sh](check-m3-03-report.sh), and with no input it fails on `torizon-up`, `m3-params` and `host-time` only. The test also runs the evidence-tag and secret scans on both drafts, checks that a fake address in an input never reaches the report, and checks that no dated report is left in `docs/`. Every fixture and every draft is written into `$TMPDIR` and removed with the test.
+`sh scripts/am62p-m3-03-report-skeleton.test.sh`: with every fixture input the draft passes [check-m3-03-report.sh](check-m3-03-report.sh), and with no input it fails on `torizon-up`, `m3-params` and `host-time` only. The test also runs the evidence-tag and secret scans on both drafts, checks that lines with an address, host name or serial in an input never reach the report (the drop is noted), and checks that no dated report is left in `docs/`. Every fixture and every draft is written into `$TMPDIR` and removed with the test.

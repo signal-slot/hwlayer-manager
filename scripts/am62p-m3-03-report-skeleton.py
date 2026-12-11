@@ -8,7 +8,7 @@ Usage:
         [--params LINE | --params-file FILE]
         [--map-symbols FILE]
         [--photo-manifest FILE] [--camera-check FILE]...
-        [--torizon-check FILE]
+        [--torizon-check FILE] [--r5f-run FILE]
         [--host-time LABEL=TEXT]...
         > m3-03-am62p-report-DATE.md
 
@@ -28,6 +28,10 @@ Usage:
                    --scenes 9-12 (the camera-check verdicts come with it).
   --camera-check   a saved output of scripts/camera-check.py; repeatable.
   --torizon-check  the output of scripts/am62p-torizon-check.sh.
+  --r5f-run        the summary output of scripts/am62p-r5f-run.sh (its before,
+                   start, restored and after lines fill the firmware lines).
+                   A line of this input or of --torizon-check that names an
+                   address, host name, serial number or UART path is dropped.
   --host-time      LABEL=TEXT, the wall-clock time of one run; repeatable,
                    one field per run.  A bare number is read as seconds.
 
@@ -89,7 +93,29 @@ MANIFEST_RE = re.compile(r"^-\s*Scene\s+([0-9]+)(?:\s*\(hold\s+([^)]+)\))?:\s*(.
 # A KEY value line of am62p-torizon-check.sh output.
 TORIZON_KEY_RE = re.compile(r"^([A-Z][A-Z0-9_]*)\s+(.*)$")
 # The boot id is a board-identifying UUID; it buys nothing in a report.
-TORIZON_SKIP_KEYS = ("BOOT_ID",)
+TORIZON_SKIP_KEYS = ("BOOT_ID", "PROC_UPTIME", "UPTIME", "OSTREE")
+
+
+# A line of the two board-output inputs that names a host, a serial number or
+# a link is dropped whole, not redacted: nothing of it is worth keeping.
+HOST_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*"
+    r"\.(?:local|lan|home|internal|corp|localdomain|net|com|org|io|dev|de|jp|ch)(?![A-Za-z0-9_-])"
+    r"|(?:host ?name|serial|uart|ttyS|ttyUSB|ttyACM)", re.I)
+
+
+def unsafe(line):
+    return HOST_RE.search(line) is not None or any(rx.search(line) for _, rx in SECRET_RES)
+
+
+def drop_unsafe(lines, notes):
+    out = []
+    for line in lines:
+        if unsafe(line):
+            notes.append("a line naming an address, host name, serial number or UART path was dropped from an input")
+        else:
+            out.append(line)
+    return out
 
 
 def fail(msg):
@@ -249,7 +275,7 @@ def parse_camera_checks(paths, notes):
 
 def parse_torizon(path, notes):
     """The verdict and KEY lines of am62p-torizon-check.sh output."""
-    lines = read_lines(path, notes)
+    lines = drop_unsafe(read_lines(path, notes), notes)
     data = {"verdict": None, "keys": []}
     for raw in lines:
         if raw.startswith("TORIZON "):
@@ -259,6 +285,25 @@ def parse_torizon(path, notes):
         if m and m.group(1) not in TORIZON_SKIP_KEYS and m.group(2):
             data["keys"].append((m.group(1), clean(m.group(2), notes)))
     return data
+
+
+# Lines of the summary of am62p-r5f-run.sh worth a report line.  The log,
+# state-file and directory paths of the summary are never kept.
+RUN_PREFIXES = ("before:", "start:", "running", "state-after-run:", "restored:",
+                "after:", "result:", "note:")
+RUN_PATH_RE = re.compile(r"\s+(?:dir|firmware_class\.path|state|log)=\S*")
+
+
+def parse_r5f_run(path, notes):
+    """Firmware and restore lines of the am62p-r5f-run.sh summary."""
+    lines = drop_unsafe(read_lines(path, notes), notes)
+    out = []
+    for raw in lines:
+        if raw.startswith(RUN_PREFIXES):
+            if raw.startswith(("before:", "start:", "after:")):
+                raw = RUN_PATH_RE.sub("", raw)
+            out.append(clean(raw, notes))
+    return out
 
 
 def parse_host_times(specs, notes):
@@ -372,6 +417,35 @@ def build(date, args, notes):
         reason = ("the console file has no RESULT line"
                   if console else "the console file was not supplied")
         b.append("RESULT: %s" % rep.placeholder("result-line", reason))
+
+    # ---- Board, BSP, kernel and firmware ----------------------------------
+    b = rep.section("Board, BSP, kernel and firmware")
+    tz = parse_torizon(args.torizon_check, notes) if args.torizon_check else None
+    run = parse_r5f_run(args.r5f_run, notes) if args.r5f_run else None
+    if run is not None:
+        used.append("--r5f-run (the summary of scripts/am62p-r5f-run.sh)")
+    keys = dict(tz["keys"]) if tz else {}
+    remote = [v for k, v in (tz["keys"] if tz else []) if k == "REMOTEPROC"]
+    bsp = " ".join(keys[k] for k in ("OS_PRETTY_NAME", "OS_VERSION_ID") if keys.get(k))
+    b.append("Board: Verdin AM62P (as the plan names it; no board identifier is in this file).")
+    b.append("")
+    if bsp:
+        b.append("- observed %s: BSP, os-release as read by scripts/am62p-torizon-check.sh: %s" % (date, bsp))
+    else:
+        b.append("- BSP: %s" % rep.placeholder("bsp", "missing os-release line in a --torizon-check input"))
+    if keys.get("KERNEL"):
+        b.append("- observed %s: kernel, uname -r: %s" % (date, keys["KERNEL"]))
+    else:
+        b.append("- kernel: %s" % rep.placeholder("kernel", "missing KERNEL line in a --torizon-check input"))
+    for v in remote:
+        b.append("- observed %s: remoteproc, %s" % (date, re.sub(r"^\S+ ", "", v)))
+    if run:
+        for line in run:
+            b.append("- observed %s: firmware run, %s" % (date, line))
+    else:
+        b.append("- firmware image: %s" % rep.placeholder("firmware-image", "the --r5f-run summary was not supplied"))
+    b.append("- panel: %s" % rep.placeholder("panel", "the panel is not named in any tool output"))
+    b.append("- fixes: %s" % rep.placeholder("fixes", "fixes made during the session are for the session to list"))
 
     # ---- Scene results ---------------------------------------------------
     b = rep.section("Scene results")
@@ -581,7 +655,7 @@ def build(date, args, notes):
         if torizon["keys"]:
             b.append("")
         for key, value in torizon["keys"]:
-            b.append("- read from source: the check's own %s line, %s" % (key, value))
+            b.append("- observed %s: the check's own %s line, %s" % (date, key, value))
         if not torizon["verdict"].startswith("TORIZON UP"):
             b.append("")
             b.append("The board is not on the Torizon boot chain: put it back and"
@@ -649,6 +723,7 @@ def parse_args(argv):
     ap.add_argument("--camera-check", action="append", default=[],
                     help="a saved output of scripts/camera-check.py; repeatable")
     ap.add_argument("--torizon-check", help="the output of scripts/am62p-torizon-check.sh")
+    ap.add_argument("--r5f-run", help="the summary output of scripts/am62p-r5f-run.sh")
     ap.add_argument("--host-time", action="append", default=[], metavar="LABEL=TEXT",
                     help="the wall clock of one run; repeatable, a bare number is seconds")
     args = ap.parse_args(argv)
