@@ -7,11 +7,13 @@ with the uptime (`R5F: tick <n> uptime <ms> ms`, ten of them), then
 resource table of the board target `verdin_am62p/am62p54/mcu_r5f0_0`, and no
 display.
 
-Status (2026-12-11): **built, and run once on a Verdin AM62P through
-remoteproc by hand** (with `ram_console.conf`): the trace buffer showed the
-hello line, ten ticks 1000 ms apart in R5F uptime, and `R5F: done`.
-`scripts/am62p-r5f-run.sh` itself did not start the run (exit 2, see "Board
-runs"). The host build section below is from the build record.
+Status (2026-12-11): **built, and run on a Verdin AM62P through remoteproc**
+(with `ram_console.conf`), first by hand and then through
+`scripts/am62p-r5f-run.sh` (exit 0, `--run-secs 15`, all twelve app lines in
+the trace buffer: observed 2026-12-11; report
+[docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md)).
+The app uses no display. See "Board runs". The host build section below is
+from the build record.
 
 ## What it is built from
 
@@ -73,10 +75,12 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
 
 ## Not checked
 
-- Anything on a board through `scripts/am62p-r5f-run.sh` (see "Board
-  runs").
-- The 2026-12-11 board run answered the timer question below: the timer
-  runs (ticks 1000 ms apart). The text is kept for the record. The board file this target was copied from
+- The run script's stop path with a non-empty stop file: the 2026-12-11 (b)
+  run used an empty one.
+- The UART console: the board runs used the trace buffer only.
+- The timer question below was answered by the 2026-12-11 board run: the
+  timer runs (ticks 1000 ms apart). The text is kept for the record. The board
+  file this target was copied from
   asked the system firmware (TISCI) to switch on `MCU_TIMER0` at boot, through
   a client that is not in this repository or in yakogl; nothing asks now. See
   "Open points" in [../boards/README.md](../boards/README.md). If the timer is

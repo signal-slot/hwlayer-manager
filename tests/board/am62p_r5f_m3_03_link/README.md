@@ -1,6 +1,14 @@
 # AM62P MCU R5F: link probe for the M3-03 app (Zephyr)
 
-**This is not a board result. The image is never flashed and never run.**
+**This is not a display result.** The image has run on a Verdin AM62P MCU
+R5F, but its hardware layer is a stub that draws nothing on the panel.
+Status: built, and loaded, started and captured through the trace buffer by
+`scripts/am62p-r5f-run.sh` on 2026-12-11 (exit 0, observed 2026-12-11; report:
+[docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md)).
+That run shows that the code runs on the R5F, `__aeabi_memclr4` and the other
+helpers included. Its `RESULT FAIL` line (4 checks failed, among them scene 11's
+burst check) comes from the stub's fake timing and says nothing about the
+display. The M3-03 display behaviour is not measured.
 It is a link probe: the M3-03 scenes, the two-plane backend and the engine
 library are linked for the AM62P MCU R5F target with a stub hardware layer
 in place of the display driver. It answers one question from the link map:
