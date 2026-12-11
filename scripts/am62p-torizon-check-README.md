@@ -44,8 +44,12 @@ Output is `KEY value` lines (`DATE`, `OS_*`, `KERNEL`, `UPTIME`, `OSTREE`,
 - `TORIZON NOT-UP <reason>`: anything else (ssh failure, other OS, system
   still starting, incomplete answer). Exit status 1; 2 for a usage error.
 
-The remote commands print no host name; IPv4 addresses and lines mentioning
-a serial number are removed from the output.
+A remote line that starts with `TORIZON ` is shown as `REMOTE-TORIZON ...`,
+so only the script's own line starts with `TORIZON `. The remote commands
+print no host name; IPv4 and MAC addresses are masked and lines mentioning a
+serial number are removed from the output. Not scrubbed (known gaps, see
+`am62p-torizon-check-extra.test.sh`): IPv6 addresses and host names inside
+remote lines.
 
 ## Test
 
