@@ -20,8 +20,16 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 - Fault study: [m3-03-r5f-fault-source.md](m3-03-r5f-fault-source.md).
 - Hardware sources: [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), [am62p-dss-source.md](am62p-dss-source.md), [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md).
 - Draft board scenes 9 to 12, host-checked and not run: [tests/board/am62p_r5f_m3_03/](../tests/board/am62p_r5f_m3_03/README.md); script [check-am62p-m3-03-c.sh](../scripts/check-am62p-m3-03-c.sh).
+- Link probe: [tests/board/am62p_r5f_m3_03_link/](../tests/board/am62p_r5f_m3_03_link/README.md) links the scenes, the two-plane backend and the engine for the R5F without display drivers (host link only, nothing run). It also answers M3-05's `__aeabi_memclr4` question for the probe: the `compiler_builtins` member of `libcomposition_engine.a` supplies it.
 - Host simulation (not a board result): [m3_03_host.rs](../backends/twoplane/tests/m3_03_host.rs), [late_commit.rs](../backends/twoplane/tests/late_commit.rs), [twoplane-backend.md](twoplane-backend.md) ("What the host test cannot show").
 - Judging: [camera-check.py](../scripts/camera-check.py), [camera-check-README.md](../scripts/camera-check-README.md), [am62p-scenes.py](../scripts/am62p-scenes.py); run and restore tools [am62p-r5f-run.sh](../scripts/am62p-r5f-run.sh), [am62p-trace-extract.py](../scripts/am62p-trace-extract.py), [am62p-console-compare.py](../scripts/am62p-console-compare.py).
+
+**State on 2026-12-11**
+
+- Blocked (read from source): the M3-03 image does not build because yakogl's display drivers are 64-bit only; the blockers B1 to B7 are in [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md). B1 to B4 stop the build, B5 (TISCI) needs an owner decision, B6 and B7 can only be confirmed on the board.
+- The link probe links scenes, backend and engine for the R5F (observed on the host, 2026-12-11; see its README). Once yakogl links in, its archive also defines weak `__aeabi_memclr4` and other helpers, so the supplier may change (inferred).
+- The first board use of `am62p-r5f-run.sh` found the `trace0` bug: the script requires `trace0` while the core is offline, but the kernel creates it only at boot (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md)). A fix is in review; the script's first full run on the board is still open, so the open part of M3-02 stays open (inferred).
+- The GO bit was measured under Torizon with `tidss` as producer: set at the first sample after a commit, cleared at the next frame boundary, latch within one frame (about 16960 us) (observed 2026-12-11; [m3-03-am62p-report-2026-12-11.md](m3-03-am62p-report-2026-12-11.md)). The firmware's own GO-bit and latch-to-callback figures are not measured: no image.
 
 **Not measured on hardware**
 
@@ -32,15 +40,15 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 **Needs (by kind)**
 
 - The Verdin AM62P and its camera.
-- Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR. As of 2026-12-11 the image does not build: yakogl's display drivers are built for the Cortex-A53 only (`tests/board/am62p_r5f/README.md`).
+- Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR. As of 2026-12-11 the image does not build: yakogl's display drivers are built for the Cortex-A53 only (read from source: `tests/board/am62p_r5f/README.md`, [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md)).
 - A way to read the R5F console (the remoteproc trace buffer; the serial console only as an optional extra when free).
 - A producer: only an R5F-internal second thread is in reach of this repository.
 - A producer on the application cores: design draft in [m3-03-a53-producer-design.md](m3-03-a53-producer-design.md) (not implemented, not run).
 
 **Preconditions and ordering**
 
-1. The first session report exists and shows the eight base scenes run, with the latched count against commits.
-2. The GO-bit behaviour the report records is used to choose the timing parameters of scenes 9 to 12. Until then they are parameters, not results.
+1. The first session report exists (2026-11-30, [m3-am62p-report.md](m3-am62p-report.md)) and shows the eight base scenes run, with the latched count against commits (read from source).
+2. The GO-bit behaviour the reports record is used to choose the timing parameters of scenes 9 to 12. The `tidss` figures exist now (see above); the firmware's latch-to-callback offset does not. Until then they are parameters, not results.
 3. Each image needs a reboot to be replaced; the board is returned to its Torizon boot chain and checked over ssh before the session ends (owner rule).
 
 **Done criteria a later plan could adopt**
