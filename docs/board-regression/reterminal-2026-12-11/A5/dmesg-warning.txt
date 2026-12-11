@@ -1,0 +1,43 @@
+[ 1011.960447] ------------[ cut here ]------------
+[ 1011.960462] WARNING: CPU: 1 PID: 1945 at drivers/gpu/drm/vc4/vc4_hvs.c:1064 __vc4_hvs_stop_channel+0x158/0x180 [vc4]
+[ 1011.960525] Modules linked in: xt_connmark xt_conntrack xt_MASQUERADE xt_tcpudp xt_mark nft_compat nft_chain_nat nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 snd_seq_dummy snd_hrtimer snd_seq snd_seq_device tun nf_tables rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep binfmt_misc brcmfmac_wcc v3d hci_uart gpu_sched btbcm brcmfmac bluetooth brcmutil drm_shmem_helper raspberrypi_hwmon cfg80211 ecdh_generic rpi_hevc_dec bcm2835_codec(C) bcm2835_v4l2(C) bcm2835_isp(C) ecc bcm2835_mmal_vchiq(C) v4l2_mem2mem libaes als_ltr30x(O) vc_sm_cma(C) videobuf2_vmalloc videobuf2_dma_contig videobuf2_memops videobuf2_v4l2 rfkill lis331dlh_i2c(O) industrialio_triggered_buffer kfifo_buf industrialio i2c_brcmstb videodev snd_bcm2835(C) videobuf2_common mc raspberrypi_gpiomem gpio_keys joydev nvmem_rmem sch_fq_codel i2c_dev zram lz4_compress fuse nfnetlink ip_tables x_tables ipv6 vc4 snd_soc_hdmi_codec snd_soc_core snd_compress snd_pcm_dmaengine snd_pcm gpio_pca953x rtc_pcf8563 pinctrl_mcp23s08_i2c snd_timer
+[ 1011.960723]  pinctrl_mcp23s08 regmap_i2c snd mipi_dsi(O) drm_display_helper drm_dma_helper drm_kms_helper drm i2c_bcm2835 drm_panel_orientation_quirks backlight cec uio_pdrv_genirq uio
+[ 1011.960764] CPU: 1 UID: 1000 PID: 1945 Comm: drm-harness Tainted: G        WC O       6.12.47+rpt-rpi-v8 #1  Debian 1:6.12.47-1+rpt1
+[ 1011.960775] Tainted: [W]=WARN, [C]=CRAP, [O]=OOT_MODULE
+[ 1011.960779] Hardware name: Raspberry Pi Compute Module 4 Rev 1.0 (DT)
+[ 1011.960783] pstate: 80000005 (Nzcv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[ 1011.960790] pc : __vc4_hvs_stop_channel+0x158/0x180 [vc4]
+[ 1011.960825] lr : __vc4_hvs_stop_channel+0x50/0x180 [vc4]
+[ 1011.960857] sp : ffffffc080d03880
+[ 1011.960861] x29: ffffffc080d03890 x28: 0000000000000004 x27: ffffff8041c62508
+[ 1011.960873] x26: ffffffe1f8941bb8 x25: 000000eb9c057d10 x24: ffffff8040062000
+[ 1011.960884] x23: ffffff8040f0a600 x22: 0000000000000001 x21: ffffff8041c62508
+[ 1011.960894] x20: ffffff80425d0080 x19: 0000000000000001 x18: 0000000000000000
+[ 1011.960905] x17: ffffff8044273598 x16: ffffffe22af3fff0 x15: ffffffe1f8752776
+[ 1011.960915] x14: 0000000000000000 x13: 000000001dcd6500 x12: 0000000480000008
+[ 1011.960925] x11: 00000000000000c0 x10: 0000000000001a40 x9 : ffffffe1f86d2124
+[ 1011.960936] x8 : ffffff8046b33ba0 x7 : 0000000000000000 x6 : 0000000000000000
+[ 1011.960946] x5 : 00000000000091a2 x4 : 0000000000000000 x3 : 0000000040000000
+[ 1011.960956] x2 : 0000000000000000 x1 : 0000000010000000 x0 : 0000000000000000
+[ 1011.960966] Call trace:
+[ 1011.960969]  __vc4_hvs_stop_channel+0x158/0x180 [vc4]
+[ 1011.961002]  vc4_hvs_stop_channel+0x38/0x50 [vc4]
+[ 1011.961034]  vc4_crtc_disable+0x13c/0x1e8 [vc4]
+[ 1011.961066]  vc4_crtc_atomic_disable+0xa4/0xe0 [vc4]
+[ 1011.961096]  disable_outputs+0x22c/0x350 [drm_kms_helper]
+[ 1011.961155]  drm_atomic_helper_commit_modeset_disables+0x24/0x60 [drm_kms_helper]
+[ 1011.961193]  vc4_atomic_commit_tail+0xe4/0x958 [vc4]
+[ 1011.961225]  commit_tail+0xa8/0x1b0 [drm_kms_helper]
+[ 1011.961262]  drm_atomic_helper_commit+0x184/0x1c0 [drm_kms_helper]
+[ 1011.961299]  drm_atomic_commit+0xc0/0x110 [drm]
+[ 1011.961434]  drm_mode_atomic_ioctl+0xb00/0xe00 [drm]
+[ 1011.961522]  drm_ioctl_kernel+0xc8/0x140 [drm]
+[ 1011.961611]  drm_ioctl+0x370/0x4d8 [drm]
+[ 1011.961699]  __arm64_sys_ioctl+0xb4/0x100
+[ 1011.961707]  invoke_syscall+0x50/0x120
+[ 1011.961717]  el0_svc_common.constprop.0+0x48/0xf0
+[ 1011.961725]  do_el0_svc+0x24/0x38
+[ 1011.961731]  el0_svc+0x30/0xf8
+[ 1011.961738]  el0t_64_sync_handler+0x120/0x130
+[ 1011.961743]  el0t_64_sync+0x190/0x198
+[ 1011.961750] ---[ end trace 0000000000000000 ]---
