@@ -2,13 +2,13 @@
 
 Written 2026-11-29. This page lists what is left of SoW §9 M3 (WP4, "AM62P portability regression") once the first AM62P R5F board session is done. It is a plan. It claims nothing about hardware and marks no row done.
 
-The session report, `docs/m3-am62p-report.md`, is **pending**: it does not exist on this tip. Until a dated merged report exists, no repository document records an AM62P board observation, and every board statement below is "not measured". Where a later plan cites the report, it should cite its date.
+The session report, [m3-am62p-report.md](m3-am62p-report.md), exists: the eight base scenes passed on the Verdin AM62P on 2026-11-30 (read from source: that file). Later board sessions are in [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md), [am62p-r5f-run-report-2026-12-11-b.md](am62p-r5f-run-report-2026-12-11-b.md) and [m3-03-am62p-report-2026-12-11.md](m3-03-am62p-report-2026-12-11.md). What those reports do not show stays "not measured" below. Where a later plan cites a report, it should cite its date.
 
 The wording of the rows comes from [open-issues.md](open-issues.md) (M3-03, M3-05, M3-06, X-05), [sow-traceability.md](sow-traceability.md) (M3 rows) and [SoW.md](../SoW.md) §9. This page changes none of them. An earlier, shorter list is [m3-roadmap.md](m3-roadmap.md); this page adds inputs, needs and done criteria per piece.
 
 The M3 acceptance conditions (SoW §9): two-plane composition, correct VSYNC latch tracking, safe frame release, no visible intermediate-state regression, a recorded difference matrix versus i.MX95. The first session targets the base scenes ([board-test-am62p-r5f.md](board-test-am62p-r5f.md), [m3-am62p-test-plan.md](m3-am62p-test-plan.md)). Its risks are in [m3-am62p-risks.md](m3-am62p-risks.md).
 
-Suggested order: (a) and (b) can proceed in parallel after the first session; (c) waits for plan 462 and the report; (d) waits for M1.
+Suggested order: (a) and (b) can proceed in parallel after the first session; (c) has its section written (plan 462 is closed) and waits only for the dated reports for its observed rows; (d) waits for M1.
 
 ## (a) M3-03: safety layer and producer failure under real R5F/DSS concurrency
 
@@ -28,7 +28,7 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 
 - Blocked (read from source): the M3-03 image does not build because yakogl's display drivers are 64-bit only; the blockers B1 to B7 are in [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md). B1 to B4 stop the build, B5 (TISCI) needs an owner decision, B6 and B7 can only be confirmed on the board.
 - The link probe links scenes, backend and engine for the R5F (observed on the host, 2026-12-11; see its README). Once yakogl links in, its archive also defines weak `__aeabi_memclr4` and other helpers, so the supplier may change (inferred).
-- The first board use of `am62p-r5f-run.sh` found the `trace0` bug: the script requires `trace0` while the core is offline, but the kernel creates it only at boot (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md)). A fix is in review; the script's first full run on the board is still open, so the open part of M3-02 stays open (inferred).
+- The first board use of `am62p-r5f-run.sh` found the `trace0` bug: the script requires `trace0` while the core is offline, but the kernel creates it only at boot (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md)). The fix (`run-trace0-fix`) is merged: the script now waits for `trace0` after the start. Its first full runs on the board, with the hello app and the link probe, exited 0 (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11-b.md](am62p-r5f-run-report-2026-12-11-b.md)). Those runs used an empty stop file, so the stop path with a real stop file was not exercised and that part of M3-02 stays open (read from source: that report).
 - The GO bit was measured under Torizon with `tidss` as producer: set at the first sample after a commit, cleared at the next frame boundary, latch within one frame (about 16960 us) (observed 2026-12-11; [m3-03-am62p-report-2026-12-11.md](m3-03-am62p-report-2026-12-11.md)). The firmware's own GO-bit and latch-to-callback figures are not measured: no image.
 
 **Not measured on hardware**
@@ -95,7 +95,7 @@ Row wording: CI compiles the C backend for the two Arm targets and links it into
 
 ## (c) The AM62P section of docs/platform-capabilities.md
 
-Row wording: the AM62P section of [platform-capabilities.md](platform-capabilities.md) was "Not researched yet" (open-issues M3-04). It has since been written and replaced that paragraph; plan 462 is closed. This page does not edit it.
+Row wording: the AM62P section of [platform-capabilities.md](platform-capabilities.md) was "Not researched yet" (open-issues M3-04). It has since been written and replaced that paragraph (plan 462, closed). This page does not edit it.
 
 **Inputs (merged, on this tip)**
 
@@ -115,7 +115,7 @@ Row wording: the AM62P section of [platform-capabilities.md](platform-capabiliti
 **Preconditions and ordering**
 
 1. Plan 462 landed in main before the section was written.
-2. For observed rows: the first session report is merged. Without it, the section is source-tagged apart from its observed (M3 board run) subsection.
+2. For observed rows: the first session report is merged ([m3-am62p-report.md](m3-am62p-report.md), 2026-11-30). A row becomes observed only with a citation of a dated report; the rest stays source-tagged.
 3. Tags follow the existing file's convention; no row is upgraded to "observed" without a cited dated report.
 
 **Done criteria a later plan could adopt**
