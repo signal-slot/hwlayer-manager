@@ -2,7 +2,9 @@
 
 `tests/board/am62p_r5f/` is a Zephyr application for the MCU Cortex-R5F of a Toradex Verdin AM62P. It drives the board's display through the engine's C API (`composition_engine.h`) and the two-plane backend (`backends/twoplane/ce_twoplane.c`, compiled from this repository). It uses no Slint and none of the demo's application code.
 
-**Status (2026-11-30): run on a Verdin AM62P through the remoteproc route; all eight scenes `ok`, `RESULT PASS (8 scenes, vsyncs 14156)`, in two runs of the same image.** The eight photographs pass `camera-check`, and the board was put back on Torizon. No file of this test or of the backend needed a fix. The record is [m3-am62p-report.md](m3-am62p-report.md); see also [What was checked (2026-11-30, board run)](#what-was-checked-2026-11-30-board-run). The image build of 2026-11-28 is under [What was checked (2026-11-28, image build)](#what-was-checked-2026-11-28-image-build), and the host run behind a fake panel under [What was checked](#what-was-checked-2026-11-27).
+**Status (2026-12-11): the image does not build from the present sources.** The application now takes its R5F board target from this repository (`tests/board`) and the display path from yakogl's drivers, and yakogl builds those for the Cortex-A53 only; `tests/board/am62p_r5f/README.md` ("What does not build") has the evidence. `src/hw_am62p.c` was rewritten for yakogl's driver and has not run. The records below are of the image built before that change, with the showcase's board target and drivers.
+
+**Status (2026-11-30), of that earlier image: run on a Verdin AM62P through the remoteproc route; all eight scenes `ok`, `RESULT PASS (8 scenes, vsyncs 14156)`, in two runs of the same image.** The eight photographs pass `camera-check`, and the board was put back on Torizon. No file of this test or of the backend needed a fix. The record is [m3-am62p-report.md](m3-am62p-report.md); see also [What was checked (2026-11-30, board run)](#what-was-checked-2026-11-30-board-run). The image build of 2026-11-28 is under [What was checked (2026-11-28, image build)](#what-was-checked-2026-11-28-image-build), and the host run behind a fake panel under [What was checked](#what-was-checked-2026-11-27).
 
 ## Layout
 
@@ -10,7 +12,8 @@
 | --- | --- |
 | `src/scenes.c`, `src/scenes.h` | The test: the scene sequence and what the firmware judges by itself. Uses only `<stdbool.h>`, `<stddef.h>`, `<stdint.h>`, the engine and the backend. The system and the driver come through `struct scenes_env`. |
 | `src/main.c` | Zephyr: the port (`irq_lock`, `k_sem_give` at every vsync, `device_is_ready`), the display device (`DT_CHOSEN(zephyr_display)`), the two application buffers, `printk` as the console. After the sequence it idles with the last scene on the panel. |
-| `src/hw_am62p.c` | `struct ce_twoplane_hw` bound to the demo module's driver (`include/mcui/am62p_dss.h`). Written; see the status above. |
+| `src/hw_am62p.c` | `struct ce_twoplane_hw` bound to yakogl's DSS driver (`<yakogl_drv/am62p_dss.h>`). It counts commits itself and derives the latched count and the front buffer from what that header has (`tests/board/am62p_r5f/README.md`). Until 2026-12-11 it was bound to the showcase's driver, which is the binding that ran on the board. |
+| `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` | Enables the display path (DSS1, the DSI host, the bridge), which the board leaves disabled, and chooses the display. |
 | `CMakeLists.txt` | Builds the engine with Cargo and compiles the backend from `backends/twoplane`. |
 | `prj.conf` | Configuration for the remoteproc route. |
 | `host/fake_panel.c` | The same sequence on the host, behind a fake driver and a fake panel (see below). |
@@ -44,34 +47,37 @@ The sequence ends with `RESULT PASS (...)` or `RESULT FAIL (...)`. Only the phot
 
 ## Build
 
-It needs these environment values:
+**As of 2026-12-11 the command below stops at the CMake configuration**, in yakogl's `driver/` module (`yakogl-drivers: libyakogl_drivers.a is built for aarch64 only`). The reasons are in `tests/board/am62p_r5f/README.md`, "What does not build".
 
-- `MCUI_SHOWCASE_DIR`: the demo checkout, a Zephyr module. It provides the board target `verdin_am62p/am62p54/mcu_r5f0_0` and the DSS driver.
-- `YAKOGL_DIR`: yakogl, the board `verdin_am62p` and the AM62P SoC. If it is unset, clone yakogl's `main` outside this repository.
-- `ZEPHYR_WORKSPACE`: the west workspace at the Zephyr revision the demo pins.
+It needs:
+
+- `YAKOGL_DIR`: a checkout of yakogl's `main` (public, <https://github.com/signal-slot/yakogl>), outside this repository. Its `driver/` Zephyr module has the board `verdin_am62p`, the AM62P54 SoC and the display drivers.
+- `ZEPHYR_WORKSPACE`: the west workspace of `docs/zephyr-workspace.md` (Zephyr `v4.5.0`), with `hal_ti` among its modules.
 - `ZEPHYR_SDK_INSTALL_DIR`: the Zephyr SDK. `$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi` must exist.
 - Rust: `rustup target add armv7r-none-eabihf`.
 
-The workspace's own manifest repository also defines `verdin_am62p`, so west's automatic module list fails with "Duplicated board qualifiers detected". Pass the modules explicitly and leave out the manifest repository and `modules/lib/slint`:
+The R5F target `verdin_am62p/am62p54/mcu_r5f0_0`, its device tree and the R5F SoC boot code are in this repository, under the board root `tests/board` (`tests/board/boards/README.md`).
 
 ```sh
 cd "$ZEPHYR_WORKSPACE"   # west must run inside the workspace
-export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
-M=$ZEPHYR_WORKSPACE/modules
 west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 \
   -d <build directory> <this repository>/tests/board/am62p_r5f -- \
-  -DZEPHYR_MODULES="$M/hal/cmsis;$M/hal/cmsis_6;$M/hal/ti;$M/hal/libmetal;$M/lib/open-amp;$M/lib/picolibc;$YAKOGL_DIR/driver;$YAKOGL_DIR;$MCUI_SHOWCASE_DIR"
+  -DBOARD_ROOT=<this repository>/tests/board -DSOC_ROOT=<this repository>/tests/board \
+  -DDTS_ROOT=<this repository>/tests/board \
+  -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
 ```
 
-Use `$MCUI_SHOWCASE_DIR/scripts/env.sh` and the demo's own build as the reference for the module list and the order. Add `lib/zcbor` or `fs/fatfs` if the board or the driver needs them. Optional: `-DTEST_HOLD_MS=<ms>`, and `-DTEST_APP_MAX_WIDTH=<px> -DTEST_APP_MAX_HEIGHT=<px>`. The default of 1280×800 is the largest panel that the two application buffers in `.bss` fit, 2 MB each. A larger panel ends the run with `SETUP: panel ... needs ...` and `RESULT FAIL (setup)`.
+Optional: `-DTEST_HOLD_MS=<ms>`, and `-DTEST_APP_MAX_WIDTH=<px> -DTEST_APP_MAX_HEIGHT=<px>`. The default of 1280×800 is the largest panel that the two application buffers in `.bss` fit, 2 MB each. A larger panel ends the run with `SETUP: panel ... needs ...` and `RESULT FAIL (setup)`.
+
+The builds recorded further down (2026-11-28, 2026-11-30) used another command: an explicit `-DZEPHYR_MODULES` list that ended with yakogl's two modules and the showcase, which then provided the R5F board target and the drivers.
 
 CMake runs `cargo build --locked --release -p composition-ffi-staticlib --no-default-features --features panic-handler --target armv7r-none-eabihf` in this repository, with the target directory inside the build directory.
 
-The three points that were open before the first build are closed: `src/hw_am62p.c` is written; `prj.conf` gives a display, the DSI bridge, the resource table and the RAM console that work on the board; and the board run showed that the R5F's addresses of `.bss` are the addresses the DSS reads (the application plane's base-address register held `app_mem`'s addresses).
+For the earlier image, the three points that were open before the first build were closed: `src/hw_am62p.c` was written; `prj.conf` gave a display, the DSI bridge, the resource table and the RAM console that work on the board; and the board run showed that the R5F's addresses of `.bss` are the addresses the DSS reads (the application plane's base-address register held `app_mem`'s addresses).
 
 ## Run
 
-Use the remoteproc route of `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md`. Install the image as the R5F's firmware and stop or unbind what that document lists before the R5F takes the display. Start the remote processor and read the console from its trace buffer. Photograph each scene: the lines are printed when a scene starts, then the scene holds for `TEST_HOLD_MS`. Then restore what was stopped or unbound and reboot into Torizon. A second stop of the remote processor fails, so a second image needs a reboot. This route leaves the boot chain alone.
+Use the remoteproc route, as the session of 2026-11-30 ran it (below, and `docs/m3-am62p-report.md`). Install the image as the R5F's firmware and stop or unbind what the R5F's drivers need before it takes the display (that session unbound `20010000.i2c` from `omap_i2c`; with other drivers the list is to be checked again on the board). Start the remote processor and read the console from its trace buffer. Photograph each scene: the lines are printed when a scene starts, then the scene holds for `TEST_HOLD_MS`. Then restore what was stopped or unbound and reboot into Torizon. A second stop of the remote processor fails, so a second image needs a reboot. This route leaves the boot chain alone.
 
 ## The host run
 
@@ -82,7 +88,7 @@ Use the remoteproc route of `$MCUI_SHOWCASE_DIR/docs/remoteproc-bringup.md`. Ins
 Full record: [m3-am62p-report.md](m3-am62p-report.md).
 
 - **Board:** Toradex Verdin AM62P WB on a Dahlia carrier, Torizon OS 7.6.1+build.38, kernel 6.6.138-7.6.1, 7 inch DSI display (SN65DSI83 bridge, 1024x600).
-- **Image:** built as under [Build](#build) with `-DTEST_HOLD_MS=30000` from commit `0f4cca01cfed`; 1308480 bytes. A photograph takes about 15 s with the farm's camera, so the default hold of 5000 ms is too short for it.
+- **Image:** built with the command of that date (the note at the end of [Build](#build)) with `-DTEST_HOLD_MS=30000` from commit `0f4cca01cfed`; 1308480 bytes. A photograph takes about 15 s with the farm's camera, so the default hold of 5000 ms is too short for it.
 - **Route:** the firmware file in a directory under `/tmp`, `/sys/module/firmware_class/parameters/path` pointed at it, `20010000.i2c` unbound from `omap_i2c`, `echo start`. No display container was running, and `tidss` stayed bound. The console was read from `trace0`; the serial console was not used.
 - **Result:** the eight `SCENE` lines `ok` with commits and latched 1, 4, 5, 6, 7, 7, 7, 7, and `RESULT PASS (8 scenes, vsyncs 14156)`, the same in both runs and the same counts as the host run. The GO bit read clear in every hold. The photographs show what the table under [The scenes](#the-scenes) says, including the black background in scenes 5 to 8.
 - **Restore:** `echo stop` (the image has no mailbox handler: the driver times out after a few seconds and then stops the core), bind `20010000.i2c` again, reboot. Linux's display bridge comes back only with the reboot. The state snapshot after the reboot equals the one before.
@@ -90,7 +96,7 @@ Full record: [m3-am62p-report.md](m3-am62p-report.md).
 
 ## What was checked (2026-11-28, image build)
 
-- **Command:** the one under [Build](#build), run as written with `ZEPHYR_TOOLCHAIN_VARIANT=zephyr` from inside `$ZEPHYR_WORKSPACE`, a build directory under `$TMPDIR`, and the module list exactly as given. `YAKOGL_DIR` was a read-only checkout of yakogl `main` beside the demo (a new clone was not possible in that session). No file of the demo or of yakogl was written or copied.
+- **Command:** the one this section had on that date (the note at the end of [Build](#build)), run as written with `ZEPHYR_TOOLCHAIN_VARIANT=zephyr` from inside `$ZEPHYR_WORKSPACE`, a build directory under `$TMPDIR`, and the module list exactly as given. `YAKOGL_DIR` was a read-only checkout of yakogl `main` beside the demo (a new clone was not possible in that session). No file of the demo or of yakogl was written or copied.
 - **Result:** success. `west build` exited 0 (157 of 157 steps) and `zephyr/zephyr.elf` exists. No file of `tests/board/am62p_r5f` needed a fix.
 - **Versions:** Zephyr 4.5.0 (the workspace's `VERSION`; revision 41d10b597304), Zephyr SDK 1.0.1 with `gnu/arm-zephyr-eabi`, `ZEPHYR_TOOLCHAIN_VARIANT=zephyr`, stable rustc 1.99.0 (2026-09-28) with the `armv7r-none-eabihf` target, west in the workspace's Python virtual environment.
 - **Image size** (from the ELF section headers, in bytes; `arm-zephyr-eabi-size` itself was not run): text 80412 (code 0xeec8 + vector/boot + rodata + ISR tables, 0x376c of rodata), data 192, bss 4093336 + noinit 4936256 + RAM_CONSOLE 65536. The linker's own report: RAM 9142656 B of 12 MB (72.66%), ATCM 288 B of 32 KB, RSC_TABLE 68 B of 64 KB, RAM_CONSOLE 64 KB of 64 KB. The `.bss` is dominated by the two application buffers (2 MB each for the default 1280×800 limit) plus the `noinit` area.

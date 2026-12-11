@@ -23,7 +23,7 @@ Documents on `main` used for the refresh:
 - Source studies (read from source or inferred, never observed): [am62p-r5f-remoteproc-source.md](am62p-r5f-remoteproc-source.md), [am62p-torizon-boot-source.md](am62p-torizon-boot-source.md), [am62p-dss-gobit-source.md](am62p-dss-gobit-source.md), [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md), [am62p-dt-source.md](am62p-dt-source.md).
 - Plans: [m3-am62p-test-plan.md](m3-am62p-test-plan.md), [m3-03-test-plan.md](m3-03-test-plan.md), [m3-05-firmware-link-plan.md](m3-05-firmware-link-plan.md).
 - [board-scenarios.md](board-scenarios.md) and [twoplane-backend.md](twoplane-backend.md): the board rule and the backend.
-- The demo's own `remoteproc-bringup.md` (in `$MCUI_SHOWCASE_DIR`, outside this repository) was **not read** for this register. What it says to stop or unbind is taken from the board-test document and from the sharing study, section (c).
+- The demo's own `remoteproc-bringup.md` (in the showcase, outside this repository) was **not read** for this register. What it says to stop or unbind is taken from the board-test document and from the sharing study, section (c).
 
 Likelihood is low, medium or high for the M3 session as planned, and is a judgement. Fallback means what the agent does on the spot. The rule that wins over every fallback: the session ends with the board on its Torizon boot chain and confirmed over ssh (project rule, 2026-11-25; also [board-scenarios.md](board-scenarios.md), last section).
 

@@ -30,8 +30,8 @@ No board address, host name or credential appears here. The ssh destination come
 
 ## 1. What the run changes
 
-The run, as board-test "Run" describes it: install the image as the R5F firmware, stop or unbind what the showcase's
-`remoteproc-bringup.md` lists, start the remote processor, read the console from the trace buffer, restore, reboot (read from
+The run, as board-test "Run" describes it: install the image as the R5F firmware, stop or unbind what the route needs
+(the showcase's `remoteproc-bringup.md` listed it when this note was written), start the remote processor, read the console from the trace buffer, restore, reboot (read from
 source: board-test, "Run"). The showcase document is not among the five, so its list of things to stop or unbind is unknown
 here; rows 3 and 4 are classes, not names (inferred).
 

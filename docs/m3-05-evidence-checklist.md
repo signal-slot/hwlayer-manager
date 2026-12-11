@@ -5,7 +5,7 @@ Date: 2026-11-28. A checklist, not a result. Nothing here was built or run for t
 Marks:
 
 - **host-checkable**: needs only this repository, a Rust toolchain with `armv7r-none-eabihf`, and `arm-none-eabi-gcc` or `clang` plus `lld`.
-- **needs the Zephyr workspace**: needs the firmware's own build (`MCUI_SHOWCASE_DIR`, `ZEPHYR_WORKSPACE`, `ZEPHYR_SDK_INSTALL_DIR`; see `docs/board-test-am62p-r5f.md`). Rows that also need the board say **and the board**.
+- **needs the Zephyr workspace**: needs the firmware's own build (`YAKOGL_DIR`, `ZEPHYR_WORKSPACE`, `ZEPHYR_SDK_INSTALL_DIR`; see `docs/board-test-am62p-r5f.md`; as of 2026-12-11 the board test's image does not build, see `tests/board/am62p_r5f/README.md`). Rows that also need the board say **and the board**.
 
 ## Build products to collect
 
@@ -40,7 +40,7 @@ Binutils: with the Zephyr SDK they are `$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-e
 | C6 | `ce_abi_check(CE_ABI_CHECK())` is true at start-up | source: `grep -n 'ce_abi_check' tests/board/am62p_r5f/src/*.c`; ELF: `NM <b>/zephyr/zephyr.elf \| grep ce_abi_check` shows it linked; run: the trace-buffer line it prints | the call exists before the first scene and the log says it returned true. `CE_ABI_CHECK_ADVISE()` is a separate check, needed only if the firmware uses `ce_advise` | none for the run; a host Rust test of `ce_abi_check` is a separate item | needs the Zephyr workspace **and the board** (the source grep is host-checkable) |
 | C7 | Board SCENE/RESULT lines equal the host run's | host: `cargo test --workspace` (scene sequence behind the fake panel); board: the trace-buffer lines; compare status codes and counts | same status codes and counts | host side `cargo test --workspace`; `scripts/am62p-scenes.py` holds the expected counts | needs the Zephyr workspace **and the board** |
 | C8 | Size | `SIZE <b>/zephyr/zephyr.elf`; `SIZE -t <b>/cargo/armv7r-none-eabihf/release/libcomposition_engine.a`; `READELF -S <b>/zephyr/zephyr.elf` | the numbers are recorded; no limit is set (plan §4.3) | the host `.a` can be measured after S1b, but it differs from the firmware's | ELF needs the Zephyr workspace; the `.a` is host-checkable |
-| Pin | Header, library and `ce_twoplane.c` come from one commit (plan §6 item 6) | `git -C <checkout used by the build> rev-parse HEAD`; compare with the commit pinned in the showcase's `west.yml` | one commit, written into the report | none | needs the Zephyr workspace (the pin is in the showcase) |
+| Pin | Header, library and `ce_twoplane.c` come from one commit (plan §6 item 6) | `git -C <checkout used by the build> rev-parse HEAD`; compare with the commit the firmware build pins | one commit, written into the report | none | needs the Zephyr workspace (the pin belongs to the firmware's build, outside this repository) |
 
 ## Float ABI (plan §3, §6 item 1)
 

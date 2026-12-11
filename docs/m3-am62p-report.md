@@ -233,7 +233,7 @@ Date: 2026-11-30 (JST); on the board's clock 2026-11-29T21:41Z to 21:43Z (and 21
 
 ## Not done, not measured
 
-- A run with the scripts merged since the session (`scripts/am62p-r5f-run.sh`, `am62p-state-snapshot.sh` on a kept `BEFORE`, `am62p-dss-regdump.sh`, `check-am62p-fw-elf.sh`): not done. It needs a machine with the showcase checkout, the Zephyr workspace and the Zephyr SDK.
+- A run with the scripts merged since the session (`scripts/am62p-r5f-run.sh`, `am62p-state-snapshot.sh` on a kept `BEFORE`, `am62p-dss-regdump.sh`, `check-am62p-fw-elf.sh`): not done. It needs an image; as of 2026-12-11 the image is built from this repository, a Zephyr workspace, the Zephyr SDK and yakogl, and does not build yet (`tests/board/am62p_r5f/README.md`, "What does not build").
 
 - The serial console: not used (busy).
 - GO bit right after a commit and at VSYNC, commit-to-latch latency, SYNC_LOST and underflow counts from the R5F's own driver: not measured (the test prints none of them).
