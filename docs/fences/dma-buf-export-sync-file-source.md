@@ -57,10 +57,27 @@ Details of `dma_buf_export_sync_file`:
 - It picks `usage = dma_resv_usage_rw(arg.flags & DMA_BUF_SYNC_WRITE)` and
   calls `dma_resv_get_singleton(dmabuf->resv, usage, &fence)`. (read from
   source (v6.6))
-- `dma_resv_usage_rw(write)` returns the write usage for true and the read
-  usage for false, so READ-only selects the writers' fences and WRITE selects
-  writers and readers. `dma-resv.h` was not read. (inferred, matches the
-  header comment)
+- `dma_resv_usage_rw(write)` is `return write ? DMA_RESV_USAGE_READ :
+  DMA_RESV_USAGE_WRITE;` (`include/linux/dma-resv.h:135`, identical text at
+  `v6.6` and `v6.12`; the comment at 128-133 says a new write waits for
+  existing reads and writes, a new read only for existing writes). So export
+  with `WRITE` collects at `READ` usage and gets writers and readers; export
+  with `READ` only collects at `WRITE` usage and gets writers (and kernel
+  fences). The table above is therefore unchanged. (read from source (v6.6
+  and v6.12, `dma-resv.h:126-135`); that a collect at usage U sees fences
+  stored with usage `<= U` is in `dma-resv.c`, not read at v6.6, see
+  [implicit-sync-prepare-fb-source.md](implicit-sync-prepare-fb-source.md)
+  for v6.12, `dma-resv.c:402, 507`)
+- Correction, 2026-12-12: this page first said `dma_resv_usage_rw` "returns
+  the write usage for true and the read usage for false" and marked it
+  inferred, because `dma-resv.h` was not read. That was wrong: it is the
+  reverse (write=true gives the READ usage, a writer waits for readers too).
+  The header was read at `v6.6` and `v6.12` on 2026-12-12 (fetched into
+  `$TMPDIR`; `v6.12` is tag object `06090c9b622a`, commit
+  `adc218676eef`). The conclusions drawn from it hold, by the ordering
+  `KERNEL < WRITE < READ < BOOKKEEP`: `READ` flag selects writers, `WRITE`
+  flag selects writers and readers. (read from source (v6.12,
+  `dma-resv.h:135`))
 - `DMA_RESV_USAGE_KERNEL` and `DMA_RESV_USAGE_BOOKKEEP` are not named in
   either function. (read from source (v6.6))
 - If the reservation object has no matching fence, the function wraps
@@ -80,6 +97,15 @@ Import: same flag checks. The `fd` must be a `sync_file`
 fences with write usage, otherwise read usage. A `sync_file` with no fences
 makes the ioctl a successful no-op. (read from source (v6.6),
 `dma_buf_import_sync_file`)
+
+What import adds, given the above: the `WRITE` flag stores the fence with
+`DMA_RESV_USAGE_WRITE`, so a later export with either flag, and an implicit
+wait by a reader, sees it. The `READ` flag stores it with `DMA_RESV_USAGE_READ`;
+an export with `READ` only (collect at `WRITE` usage) does not see it, only an
+export with `WRITE` does. Import's usage choice is the inverse of
+`dma_resv_usage_rw`. (read from source (v6.6 `dma-buf.c`; v6.12 in
+implicit-sync-prepare-fb-source.md, `dma-buf.c:431-432`); the iterator rule is
+read from source (v6.12, `dma-resv.c:507`), not at v6.6)
 
 ## 3. Which kernel introduced them
 
