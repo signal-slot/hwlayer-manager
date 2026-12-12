@@ -436,6 +436,10 @@ cleanup() {
 	rm -rf "$work"
 	if { [ "$fwok" = FAILED ] || [ "$pathok" = FAILED ]; } && [ "$rc" -eq 0 ]; then
 		rc=4
+		_what=
+		[ "$fwok" != FAILED ] || _what="firmware name"
+		[ "$pathok" != FAILED ] || _what="${_what:+$_what, }firmware_class.path"
+		echo "restore failed: $_what" >&2
 	fi
 	exit "$rc"
 }
@@ -450,8 +454,11 @@ wr "$rp/firmware" "$fwname" || { echo "cannot set firmware name" >&2; exit 1; }
 
 before=$($DMESG 2>/dev/null | wc -l)
 echo "start: firmware=$fwname dir=$fwdir"
-if ! wr "$rp/state" start; then
+if ! wr "$rp/state" start 2>/dev/null; then
+	# the shell's own "printf: write error" is dropped; the kernel's reason
+	# is in dmesg
 	echo "start: write failed" >&2
+	$DMESG 2>/dev/null | tail -n +"$((before + 1))" | sed 's/^/dmesg: /'
 	exit 1
 fi
 if ! wait_state "$rp" running; then
