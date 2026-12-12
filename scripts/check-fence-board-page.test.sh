@@ -63,6 +63,61 @@ mkpage "$work/other.md"
 run "$work/other.md"; check "bad file name" 1 'file name does not match'
 run --bad; check "usage error" 2 ''
 run "$work/missing.md"; check "unreadable" 2 ''
-run; check "default on tip" 0 ''
+# default mode runs on a private tree so repository pages do not matter
+mkdir -p "$work/tree/scripts" "$work/tree/docs/fences"
+cp "$chk" "$work/tree/scripts/"
+dchk=$work/tree/scripts/check-fence-board-page.sh
+out=$(sh "$dchk" 2>&1); rc=$?; check "default, no pages" 0 'nothing to check'
+mkpage "$work/tree/docs/fences/in-fence-b1-2026-12-11.md"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default, in-fence page" 0 '^ok$'
+
+# ---- out-fence pages ----
+OS=out-fence-b1-2026-12-11
+O=$work/$OS.md
+mkout() {
+    rm -rf "$work/$OS"; mkdir -p "$work/$OS"
+    : >"$work/$OS/fence-caps.txt"; : >"$work/$OS/out-fence-timing.txt"
+    {
+        echo '# Out-fence run, test board'
+        echo 'Run observed 2026-12-11; portability evidence only.'
+        echo "Raw output: [$OS/]($OS/)"
+        echo 'VERDICT out-fence-timing PASS 5 of 5 commits signalled'
+        echo 'VERDICT fence-chain PASS example ran to the end'
+    } >"$O"
+}
+mkout; run "$O"; check "out good page" 0 '^ok$'
+mkout; sed -i 's/(\(out-fence[^)]*\))/(`\1`)/;s/\[[^]]*\]//;s/(`/`/;s/`)/`/' "$O"
+run "$O"; check "out link in backticks" 0 '^ok$'
+mkout; sed -i '/out-fence-timing PASS/d' "$O"
+run "$O"; check "out missing timing verdict" 1 'no VERDICT out-fence-timing'
+mkout; echo 'VERDICT out-fence-timing FAIL again' >>"$O"
+run "$O"; check "out duplicate timing verdict" 1 'duplicate VERDICT out-fence-timing'
+mkout; sed -i 's/out-fence-timing PASS .*/out-fence-timing PASS/' "$O"
+run "$O"; check "out empty reason" 1 'empty reason'
+mkout; sed -i 's/out-fence-timing PASS/out-fence-timing MAYBE/' "$O"
+run "$O"; check "out bad status" 1 'no PASS, FAIL or BLOCKED'
+mkout; sed -i '/fence-chain/d' "$O"
+run "$O"; check "out missing chain verdict" 1 'no VERDICT fence-chain'
+mkout; sed -i 's/portability evidence only/evidence/' "$O"
+run "$O"; check "out no portability phrase" 1 'portability evidence only'
+mkout; sed -i 's/observed 2026-12-11/observed 2026-12-10/' "$O"
+run "$O"; check "out wrong date" 1 'does not appear as "observed 2026-12-11"'
+mkout; echo 'M3 passed on this board.' >>"$O"
+run "$O"; check "out milestone claim" 1 'milestone claimed as reached'
+mkout; sed -i '/Raw output/d' "$O"
+run "$O"; check "out missing link" 1 'no link to the raw output directory'
+mkout; rm -rf "$work/$OS"
+run "$O"; check "out missing directory" 1 'does not exist'
+mkout; rm "$work/$OS/fence-caps.txt"
+run "$O"; check "out missing fence-caps.txt" 1 'fence-caps.txt is missing'
+mkout; rm "$work/$OS/out-fence-timing.txt"
+run "$O"; check "out missing out-fence-timing.txt" 1 'out-fence-timing.txt is missing'
+mkout; run "$P" "$O"; check "in and out together" 0 '^ok$'
+mkout; sed -i '/out-fence-timing PASS/d' "$O"; run "$P" "$O"; check "in ok, out fails" 1 'no VERDICT out-fence-timing'
+rm -rf "$work/$OS" "$O"
+mkout; mv "$O" "$work/tree/docs/fences/"; mv "$work/$OS" "$work/tree/docs/fences/"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default checks out-fence pages" 0 '^ok$'
+sed -i '/fence-chain/d' "$work/tree/docs/fences/$OS.md"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad out-fence page" 1 'no VERDICT fence-chain'
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
