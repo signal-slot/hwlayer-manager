@@ -57,6 +57,16 @@ Every member is required (`ce_twoplane.h:85-108`). The port members are declared
 - That a driver's `latched_count` really follows its hardware (the GO bit on the AM62P, ExtDst0's sync busy bit on the i.MX 95), and the timing of latches.
 - Memory ordering and caches between the R5F/M7, the display controller and the producer.
 
+## Readiness
+
+Host-tested (`backends/twoplane/tests/twoplane_readiness.rs`: `ready`, `never_ready`, `failed`, `token_reused_after_release`, `failed_after_flag_set`; fake driver); one QEMU run on 2026-12-12 (Cortex-M4, [`fences/qemu-twoplane-readiness-2026-12-12.md`](fences/qemu-twoplane-readiness-2026-12-12.md); a QEMU result, not hardware). Not measured: any board, interrupt latency, real DMA-done interrupts, any timing.
+
+- **Hooks.** `ce_twoplane_readiness_ops` (`set_readiness`, `clear_readiness`, `readiness_failed`) is installed with `CE_SET_READINESS_OPS(engine, &ce_twoplane_readiness_ops)` after `ce_engine_init`. A frame is queued with `ce_finish_write_ready(engine, buf, token)`.
+- **Flag table.** A token is an index from 1 to `CE_TWOPLANE_READY_SLOTS - 1` into `b->ready`. A flag is cleared when a frame showing it latches, on `clear_readiness` and on `readiness_failed`, so a token can be used again. `CE_TWOPLANE_READY_SLOTS` and `CE_TWOPLANE_READY_BUFFERS` can be overridden and must be defined the same in every file.
+- **Interrupt-safe set call.** `ce_twoplane_token_ready(b, token)` sets the flag and calls `port->wake`; it writes no register, so the producer or its DMA-done interrupt may call it. It returns `-CE_TWOPLANE_EINVAL` for a token outside the table.
+- **Who writes.** Only the engine thread, in `commit` or `poll_event`: a frame waiting on an unset flag is held by `commit` without a driver call, and `poll_event` writes it once the flags are set. There is still one owner of the GO bit and of commits. The integrator must call `ce_poll_event` after the wake-up. A held frame is dropped unwritten by `readiness_failed` or the engine's readiness timeout.
+- **Not shown.** The Cortex-M7 and R5F targets, and the QEMU versions of `token_reused_after_release` and `failed_after_flag_set`. Nothing here is claimed for M1, M2 or M3.
+
 ## Latch semantics and evidence
 
 What the sources say, **read from source** (no board was involved; details, line references and open points are in the studies):

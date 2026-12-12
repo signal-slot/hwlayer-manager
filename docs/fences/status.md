@@ -109,17 +109,21 @@ to it exist on the host; the board runs so far took no fence.
 
 ## 3.3 Zephyr / MCU
 
-Status: **not implemented**. No MCU backend on the tip implements
-`waits_for_readiness` or a flag or callback wait. The only model of a waiting
-backend is the fake one (`FakeBackend::set_waits_for_readiness` in
-`crates/composition-fake/src/lib.rs`, tested in
-`crates/composition-fake/tests/readiness.rs`, host), which says nothing about
-Zephyr or the two-plane MCU backend.
+Status: **host-implemented for the two-plane C backend; QEMU run once;
+board not measured**. `backends/twoplane/ce_twoplane.c` waits for readiness
+through a flag table and `ce_twoplane_readiness_ops` (see
+[`zephyr-readiness.md`](zephyr-readiness.md)). No Zephyr display driver
+implements it and nothing ran on hardware. The fake backend
+(`FakeBackend::set_waits_for_readiness`,
+`crates/composition-fake/tests/readiness.rs`, host) is a separate model.
 
 | Claim | Code | Test | Tag |
 |---|---|---|---|
-| Flag or callback readiness on an MCU backend | none | none | not implemented |
-| The token type is generic enough for an index into a flag table | `readiness.rs` module doc | | read from source |
+| Flag readiness on an MCU backend: a frame whose token flag is unset is held in `commit`, written by `poll_event` on the engine thread once the flag is set; one GO/commit owner | `backends/twoplane/ce_twoplane.c` (`twoplane_commit`, `twoplane_poll_event`, `ce_twoplane_token_ready`, `ce_twoplane_readiness_ops`) | `backends/twoplane/tests/twoplane_readiness.rs`: `ready`, `never_ready`, `failed`, `token_reused_after_release`, `failed_after_flag_set` | host (fake driver) |
+| `ce_readiness_ops` layout and constants match the header | `crates/composition-ffi/src/lib.rs`, `crates/composition-ffi/include/composition_engine.h` | `crates/composition-ffi/tests/abi_readiness.rs` | host |
+| The readiness hooks on an emulated Cortex-M4 (ready, failed, timeout) | `tests/zephyr/qemu_engine/src/twoplane_ready.c` | `qemu-twoplane-readiness-2026-12-12.md` | QEMU (2026-12-12, `mps2/an386`), not hardware; `token_reused_after_release` and `failed_after_flag_set` not run in QEMU |
+| Readiness on the board (AM62P R5F, i.MX 95 M7), interrupt latency, a real DMA-done interrupt, any timing | | | not measured |
+| The token type is generic enough for an index into a flag table | `readiness.rs` module doc; used by `ce_twoplane.c` | | read from source, host |
 
 ## 3.4 C ABI
 
@@ -143,7 +147,7 @@ Status: **partial**. Section 4 is a plan, so its items map to the rows above.
 | Later 2: DRM `IN_FENCE_FD` with vkms and on the board | partial: request building on recorded topologies; vkms (kernel 6.8.0-149-generic, QEMU/TCG, 2026-12-08): chained in-fence PASS, signalled SKIP, engine token PARTIAL; boards: first runs observed 2026-12-12 (NanoPC-T6-2, Raspberry Pi 4, portability evidence only) took no fence, F1 to F4 BLOCKED `no fence source`, F3b PASS on the Pi 4 and FAIL (`no connected output`) on the NanoPC-T6-2; OK3572-C (observed 2026-12-12, portability evidence only): F1, F2, F3b and F4 PASS with a `sw_sync` timeline on `HDMI-A-1`, F3a BLOCKED; i.MX95 not run | §3.2 table | host |
 | Later 3: C ABI additions | not implemented yet | §3.4 table | |
 | Later 4: release fds / `OUT_FENCE_PTR` for external producers | partial: `OUT_FENCE_PTR` is requested on real commits where the CRTC lists it and the descriptor is owned by the backend (`take_out_fence`); handing it to an external producer as a release fence, and any C ABI for it, are not done | §3.2 table | host, read from source |
-| Later 5: Zephyr flag or callback | not implemented | §3.3 | |
+| Later 5: Zephyr flag or callback | two-plane C backend: host-implemented, QEMU 2026-12-12; Zephyr drivers and board not measured | §3.3 | host, QEMU |
 
 ## 5. Compatibility and risk notes
 

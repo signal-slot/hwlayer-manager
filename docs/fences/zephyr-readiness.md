@@ -108,18 +108,36 @@ flag is set or polls it in `poll_event`.
 - **Calling `engine.readiness_signalled(token)`.** Inferred: from the
   thread that polls the engine, after it sees the flag, not from the ISR; the
   engine API is not documented as ISR-safe in the files read here.
-- **Backend side.** Read from source (`backends/twoplane/ce_twoplane.c`):
-  `twoplane_commit` writes the plane registers when called and records the
-  commit count; `twoplane_poll_event` only reports latches. It has no
-  readiness code: no `waits_for_readiness`, no token, no flag table. So today
-  the two-plane backend is a backend that does not wait, and the core refuses
-  not-ready frames before it (inferred from the absence of any readiness
-  symbol in that file; a text search was not made).
-- **Where the wait would go.** Inferred: a waiting two-plane backend would
-  check the flag in `twoplane_commit` before the plane writes, or refuse with
-  an existing backend error, and keep the single GO/commit owner (§3.3). The
-  Zephyr drivers above would not change: `display_write` is called only after
-  readiness holds.
+- **Backend side.** Host (`backends/twoplane/tests/twoplane_readiness.rs`,
+  C scenarios in `backends/twoplane/tests/c/twoplane_readiness_test.c`, fake
+  driver; read from source in `backends/twoplane/ce_twoplane.c`): the backend
+  registers `ce_twoplane_readiness_ops` (`set_readiness`, `clear_readiness`,
+  `readiness_failed`; installed with `CE_SET_READINESS_OPS` after
+  `ce_engine_init`). A token is an index (1 to `CE_TWOPLANE_READY_SLOTS - 1`)
+  into the flag table `b->ready`. `ce_twoplane_token_ready` sets the flag and
+  calls `port->wake`, nothing else, so a producer or its DMA-done interrupt
+  can call it. `twoplane_commit` validates a frame whose buffers wait on an
+  unset flag and holds it without any driver call; `twoplane_poll_event`, on
+  the engine's thread, writes the held frame once every flag it waits on is
+  set. So only `twoplane_commit` and `twoplane_poll_event` write the planes
+  (one GO/commit owner), and the integrator must call `ce_poll_event` after
+  the wake-up. Host tests: `ready`, `never_ready`, `failed`,
+  `token_reused_after_release`, `failed_after_flag_set`. FFI layout of
+  `ce_readiness_ops`: `crates/composition-ffi/tests/abi_readiness.rs` (host).
+- **QEMU.** QEMU result, 2026-12-12, not hardware
+  ([`qemu-twoplane-readiness-2026-12-12.md`](qemu-twoplane-readiness-2026-12-12.md)):
+  `tests/zephyr/qemu_engine` on `mps2/an386` (Cortex-M4) ran the ready,
+  failed and timeout cases with a timer standing in for the DMA-done
+  interrupt; `PASS`, no plane written from the interrupt. The cases
+  `token_reused_after_release` and `failed_after_flag_set` were not run in
+  QEMU.
+- **Not measured.** Any hardware, the Cortex-M7 and R5F targets, interrupt
+  latency, real DMA-done interrupts, any timing (QEMU `-icount` time is not
+  a measurement), cache maintenance for a producer's buffer.
+- **Where the wait is.** Read from source: in `twoplane_commit` (hold) and
+  `twoplane_poll_event` (the held write), as above. The Zephyr drivers above
+  do not change: `display_write` is called only after readiness holds
+  (inferred).
 - **Timeout and failure.** Inferred: a flag that never sets maps to
   `set_readiness_timeout` ticks of the engine's own clock; a failed 2D job maps
   to `readiness_failed(token)`. Zephyr has no error channel for it in the

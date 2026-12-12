@@ -4,7 +4,7 @@ Status: **design note, partly implemented**. Sections 1 and 2 describe the
 code as it was before the fence work. Of sections 3 to 7, the core readiness
 token (§3.1), the DRM acquire-fence plumbing (§3.2, first half) and the C ABI
 (§3.4) are implemented and host-tested; the OUT_FENCE_PTR request (host) is
-implemented too; the Zephyr backend (§3.3) and the remaining items are not. Each section carries its own
+implemented too; the two-plane C backend's flag readiness (§3.3) is host-tested; the remaining items are not. Each section carries its own
 status line. Evidence tags: **host** (a `cargo test` or C test on a
 development machine), **vkms** (a test in the throwaway vkms VM; vkms is a
 virtual driver), **read from source** (read from a file, not run). Nothing in
@@ -278,11 +278,12 @@ not a kernel-wide claim).
 
 ### 3.3 Zephyr / MCU
 
-Status: **not implemented**.
+Status: **implemented for the two-plane C backend (host-tested, one QEMU run
+on 2026-12-12); not measured on a board**.
 
-No MCU or Zephyr backend implements
-`waits_for_readiness`; only the fake backend models a waiting backend (host).
-The token is opaque, so a flag index would fit (read from source). Notes:
+The flag-table design below is what `backends/twoplane/ce_twoplane.c` does
+(`docs/twoplane-backend.md`, "Readiness"); no Zephyr display driver does.
+The token is an index into the flag table. Notes:
 [`fences/zephyr-readiness.md`](fences/zephyr-readiness.md) and
 [`fences/twoplane-readiness.md`](fences/twoplane-readiness.md).
 
