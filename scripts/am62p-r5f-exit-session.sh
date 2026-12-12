@@ -14,8 +14,9 @@
 #   --cases LIST   comma list of unbind-fail,bad-image,hup,int,term,exit4,
 #                  timeout, run in the order given. Default:
 #                  unbind-fail,bad-image,hup,int,term,exit4. unbind-fail is
-#                  skipped unless --fail-stopfile is given. timeout is opt-in
-#                  and host-covered (the note: not causable on the board).
+#                  skipped unless --fail-stopfile is given. timeout is opt-in;
+#                  it expects exit 0 (see README: not reachable with an
+#                  image that starts at once, covered by the host test).
 # Environment: SSH (default ssh) and SCP (default scp) may carry options,
 #   split on spaces. EXIT_SESSION_TRIES (default 40) and EXIT_SESSION_SLEEP
 #   (default 10) bound the wait for the board after a reboot.
@@ -185,7 +186,7 @@ CASE $c SKIPPED no --fail-stopfile"
 		img=$baddir/bad-image.elf
 		opts="--timeout 10 --run-secs 5"
 		;;
-	timeout) want=1 reb=1 label=" (host-covered)" opts="--timeout 1 --run-secs 5" ;;
+	timeout) want=0 reb=1 label=" (timeout not reachable with an image that starts at once)" opts="--timeout 1 --run-secs 5" ;;
 	*) echo "skip $c: unknown case"; continue ;;
 	esac
 	n=$((n + 1))

@@ -21,7 +21,15 @@ sh scripts/am62p-r5f-exit-session.sh --image ELF --remoteproc N \
 | `bad-image` | image is a text file made under a `mktemp` directory (never a file of the repository) | exit 1 and `start: write failed` in the output | core stays offline: `restore`, no reboot |
 | `hup`, `int`, `term` | a normal run (`--run-secs`, default 120), the signal sent to the script's `sh` by a second ssh after `--signal-after` seconds (default 15) | 129, 130, 143 | **reboot and Torizon check**, so one signal per boot |
 | `exit4` | during the run, after `--signal-after` seconds, a read-only bind mount of a small `/tmp` file over the `firmware_class` path attribute (the injection of the note) | 4 | reboot and Torizon check |
-| `timeout` (opt-in) | `--timeout 1`; **host-covered**: the note says the expiry is not causable on the board (a successful `start` returns after `running`), so a DIFF here is expected and is a finding | 1 | reboot and Torizon check |
+| `timeout` (opt-in) | `--timeout 1`; expects **0**, labelled `timeout not reachable with an image that starts at once`; the expiry itself is covered only by the host test `scripts/am62p-r5f-run-signals.test.sh` | 0 | reboot and Torizon check |
+
+Why `timeout` cannot expire: the run script waits for the remote core to read
+`running` after `start`, and `--timeout` bounds only that wait. A successful
+`start` write returns after `running`, so with an image that starts at once
+(the hello image) the core reads `running` on the first poll and the script
+ends 0. The exit-paths report of 2026-12-12 observed this on the board (exit
+1 was not seen). Only an image that never reaches `running` could expire it,
+and none is known that is safe. A non-zero exit here would be a DIFF.
 
 `exit4` is a fault injection, not a natural run. If the mount is refused the
 case prints `CASE exit4 EXIT <rc> NOT-CAUSED not caused: <reason>` and nothing
