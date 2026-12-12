@@ -36,6 +36,19 @@ blocked by yakogl's display drivers, as detailed in
 `scripts/am62p-r5f-run.sh` had a trace0 bug, recorded in
 [docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
 
+Status (2026-12-12): a scratch build with yakogl blockers B1 to B4 patched
+gets as far as B5 (TISCI), the only link blocker left (observed, scratch copy,
+not merged anywhere):
+[docs/am62p-r5f-yakogl-patch-trial.md](../../../docs/am62p-r5f-yakogl-patch-trial.md).
+The image stays unbuildable from yakogl main (observed; recheck section of
+[docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md)).
+Candidate parameters for the first board run are in
+[docs/m3-03-param-candidates-2026-12-12.md](../../../docs/m3-03-param-candidates-2026-12-12.md)
+(inferred from the 2026-12-11 Torizon figures; not chosen, not measured on
+the board). The run script's stop-file path is now observed on the board:
+[docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md).
+Scenes 9 to 12 have still not run on the board.
+
 ## Scenes
 
 | Scene | Steps | The firmware judges | The photograph shows |
@@ -60,6 +73,8 @@ overridden with `-D` (for example
 are placeholders that suit the host run. The M3 test plan sets the pass
 criteria. `prj.conf` sets a 16 KB console buffer; its size is to be chosen on
 the board as well.
+Candidate values for the first board run are in
+[docs/m3-03-param-candidates-2026-12-12.md](../../../docs/m3-03-param-candidates-2026-12-12.md).
 
 ## Files
 
