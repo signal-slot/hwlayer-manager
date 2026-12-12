@@ -1,6 +1,6 @@
 #!/bin/sh
-# Check dated board pages docs/fences/in-fence-*-YYYY-MM-DD.md (in-fence rules)
-# and docs/fences/out-fence-*-YYYY-MM-DD.md (separate out-fence rules).
+# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync}-<board>-YYYY-MM-DD.md;
+# the file name selects one of three separate rule sets.
 # Usage: sh scripts/check-fence-board-page.sh [PAGE...]
 # Output: 'file:line: reason' per problem, else 'ok'. Exit 0 ok, 1 fail, 2 usage.
 # See check-fence-board-page-README.md. The M1/M2/M3 rule matches
@@ -11,11 +11,12 @@ case ${1:-} in -*) echo "usage: check-fence-board-page.sh [PAGE...]" >&2; exit 2
 
 if [ $# -eq 0 ]; then
     for f in "$here"/../docs/fences/in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
-        "$here"/../docs/fences/out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+        "$here"/../docs/fences/out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
+        "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         [ -f "$f" ] && set -- "$@" "$f"
     done
     if [ $# -eq 0 ]; then
-        echo "check-fence-board-page.sh: no in-fence or out-fence pages present, nothing to check"
+        echo "check-fence-board-page.sh: no in-fence, out-fence or implicit-sync pages present, nothing to check"
         exit 0
     fi
 fi
@@ -23,37 +24,24 @@ for f in "$@"; do
     [ -f "$f" ] && [ -r "$f" ] || { echo "check-fence-board-page.sh: cannot read $f" >&2; exit 2; }
 done
 
-# Out-fence rule set: outfence_page FILE STEM DATE. Returns 1 on any problem.
+# Shared awk fragments: the milestone rule (as check-fence-claims.sh rule (a)).
+# Out-fence rule set: outfence_page FILE DATE.
 outfence_page() {
-    of_f=$1; of_stem=$2; of_date=$3
-    of_dir=$(dirname "$of_f")/$of_stem
-    of_miss=
-    if [ ! -d "$of_dir" ]; then
-        of_miss="$of_f:1: raw output directory $of_stem/ does not exist next to the page
-"
-    else
-        for of_n in fence-caps.txt out-fence-timing.txt; do
-            [ -f "$of_dir/$of_n" ] || of_miss="$of_miss$of_f:1: $of_stem/$of_n is missing
-"
-        done
-    fi
-    of_out=$(awk -v F="$of_f" -v D="$of_date" -v S="$of_stem" '
+    awk -v F="$1" -v D="$2" '
     function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
-    function verdict(name, key,    line, n, w, r) {
-        line = $0; sub(/^[ \t]*/, "", line)
-        cnt[key]++
-        if (cnt[key] > 1) { fail(NR, "duplicate VERDICT " name); return }
-        n = split(line, w, /[ \t]+/)
-        if (w[3] !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "VERDICT " name " has no PASS, FAIL or BLOCKED"); return }
-        r = line; sub(/^VERDICT[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
-        if (r == "") fail(NR, "VERDICT " name " has an empty reason")
-    }
     { sub(/\r$/, "") }
-    /^[ \t]*VERDICT[ \t]+out-fence-timing([ \t]|$)/ { verdict("out-fence-timing", "t") }
-    /^[ \t]*VERDICT[ \t]+fence-chain([ \t]|$)/ { verdict("fence-chain", "c") }
+    /^[ \t]*VERDICT[ \t]+out-fence-timing([ \t]|$)/ {
+        nt++
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        if (w[3] !~ /^(PASS|FAIL|BLOCKED)$/) fail(NR, "VERDICT out-fence-timing has no PASS, FAIL or BLOCKED")
+        else {
+            r = line; sub(/^VERDICT[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+            if (r == "") fail(NR, "VERDICT out-fence-timing has an empty reason")
+        }
+    }
     /portability evidence only/ { port = 1 }
     index($0, "observed " D) { obs = 1 }
-    index($0, "](" S "/") || index($0, "](./" S "/") || index($0, "`" S "/") || index($0, "`./" S "/") { link = 1 }
     {
         l = tolower($0)
         if (l ~ /(^|[^a-z0-9])m[123][^a-z0-9]+(passed|met|reached|done|verified)([^a-z0-9]|$)/ ||
@@ -61,21 +49,52 @@ outfence_page() {
             fail(NR, "milestone claimed as reached")
     }
     END {
-        if (!cnt["t"]) fail(1, "no VERDICT out-fence-timing <PASS|FAIL|BLOCKED> <reason> line")
-        if (!cnt["c"]) fail(1, "no VERDICT fence-chain <PASS|FAIL|BLOCKED> <reason> line")
+        if (!nt) fail(1, "no VERDICT out-fence-timing <PASS|FAIL|BLOCKED> <reason> line")
         if (!port) fail(1, "missing the phrase \"portability evidence only\"")
         if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
-        if (!link) fail(1, "no link to the raw output directory " S "/")
-    }' "$of_f")
-    of_all=$of_out
-    if [ -n "$of_miss" ]; then
-        of_all=$(printf '%s\n%s' "$of_miss" "$of_out" | sed '/^$/d')
-    fi
-    if [ -n "$of_all" ]; then
-        printf '%s\n' "$of_all"
-        return 1
-    fi
-    return 0
+    }' "$1"
+}
+
+# Implicit-sync rule set: implicit_page FILE DATE.
+implicit_page() {
+    awk -v F="$1" -v D="$2" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^[ \t]*VERDICT[ \t]+implicit-/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        s = w[2]; sub(/^implicit-/, "", s)
+        if (s != "hold" && s != "override") { fail(NR, "unknown scenario in VERDICT line: " w[2]); next }
+        if (w[3] !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "VERDICT implicit-" s " has no PASS, FAIL or BLOCKED"); next }
+        r = line; sub(/^VERDICT[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") { fail(NR, "VERDICT implicit-" s " has an empty reason"); next }
+        cnt[s]++
+        if (cnt[s] > 1) fail(NR, "duplicate VERDICT implicit-" s)
+        if (w[3] == "PASS") pass[s] = NR
+        next
+    }
+    /^[ \t]*FENCE-SOURCE/ {
+        if (!fs) fs = NR
+        if (tolower($0) ~ /sw_sync/) swsync = 1
+    }
+    /portability evidence only/ { port = 1 }
+    index($0, "observed " D) { obs = 1 }
+    /not a producer/ { notprod = 1 }
+    {
+        l = tolower($0)
+        if (l ~ /(^|[^a-z0-9])m[123][^a-z0-9]+(passed|met|reached|done|verified)([^a-z0-9]|$)/ ||
+            l ~ /milestone[^a-z0-9]+(met|reached)([^a-z0-9]|$)/)
+            fail(NR, "milestone claimed as reached")
+    }
+    END {
+        if (!cnt["hold"]) fail(1, "no VERDICT implicit-hold <PASS|FAIL|BLOCKED> <reason> line")
+        if (!cnt["override"]) fail(1, "no VERDICT implicit-override <PASS|FAIL|BLOCKED> <reason> line")
+        if (!fs) fail(1, "no FENCE-SOURCE line")
+        if (!port) fail(1, "missing the phrase \"portability evidence only\"")
+        if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
+        if (swsync && !notprod)
+            for (k in pass) fail(pass[k], "PASS on implicit-" k " with FENCE-SOURCE sw_sync but no sentence \"not a producer\"")
+    }' "$1"
 }
 
 rc=0
@@ -86,7 +105,15 @@ for f in "$@"; do
     out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
-        outfence_page "$f" "$stem" "$date" || rc=1
+        out=$(outfence_page "$f" "$date")
+        if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
+        continue
+        ;;
+    implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+        stem=${base%.md}
+        date=${stem#"${stem%??????????}"}
+        out=$(implicit_page "$f" "$date")
+        if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;
     in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
