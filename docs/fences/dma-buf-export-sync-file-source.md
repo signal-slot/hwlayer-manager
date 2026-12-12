@@ -139,6 +139,12 @@ Limits that the source shows:
 
 ## 5. Not verified
 
+Wrapped in code: `crates/composition-fd/src/dma_buf.rs` now wraps
+`DMA_BUF_IOCTL_IMPORT_SYNC_FILE` and `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`
+(`import_sync_file`, `export_sync_file`). Host-tested only (request numbers
+checked against the uapi header, struct layouts, error paths including an
+unchanged `ENOTTY`); not run on a board and not against a real dma-buf.
+
 - No run: no ioctl was called, on vkms or elsewhere. A vkms check would be
   tagged vkms, never hardware.
 - Errors: how a fence error on a merged export is reported was not read.
