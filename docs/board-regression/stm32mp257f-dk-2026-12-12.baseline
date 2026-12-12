@@ -1,0 +1,47 @@
+# board-regression summary v1
+# Baseline of the STM32MP257F-DK (STM32MP257, LTDC, stm DRM driver, HDMI-A-1, one CRTC)
+# board regression run, observed 2026-12-12 at commit 6c22fef, kernel 6.6.129, CAPTURE none.
+# Page: docs/board-regression-stm32mp257f-dk-2026-12-12.md. Copied from the reviewed summary of
+# that run (docs/board-regression/stm32mp257f-dk-2026-12-12/summary.txt). The previous
+# baseline (stm32mp257f-dk-2026-12-11.baseline, at 73af7b2) is unchanged; compare printed SAME.
+# Known not-PASS legs, kept on purpose:
+# - picture NOT-RUN on A1-A6: KVM capture failed (HTTP 404), see page. The KVM rehearsal
+#   of 2026-12-12 07:55 UTC was the tenth failed attempt of the KVM path (MCP server not
+#   connected: "Dynamic Client Registration rejected (HTTP 404)"); the run used
+#   --capture none, so the wrapper writes "no capture path on this board" as the reason.
+#   Under the pass rule a missing leg does not pass, so every row is NOT-RUN, not PASS.
+#   A working capture path changes these legs and needs a new baseline.
+# Known FAILs: none in this run. The A4 lease-loss FAIL of 2026-12-08 (reported to plan 461)
+# did not recur: A4 log PASS, released=3,6 = on_screen (one A4 run in this session).
+# If it recurs, the A4 log leg changes to FAIL and compare reports it.
+# - A6 log PASS by the not_released rule while still_busy=5,6 (the last latched frame stays
+#   Scanning after the master loss, as on 2026-12-11).
+DATE 2026-12-12
+COMMIT 6c22fef
+BOARD stm32mp257f-dk
+CAPTURE none
+SOURCE board
+ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A3 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A4 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A5 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+WHY A1 log scenario PASS
+WHY A1 picture no capture path on this board
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture no capture path on this board
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture no capture path on this board
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture no capture path on this board
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture no capture path on this board
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture no capture path on this board
+WHY A6 trace 1 trace files ok, required events seen

@@ -1,0 +1,32 @@
+harness version=0.1.0 scenario=rotate args="--source master --frames 1800 --buffers 3 --trace /tmp/rg.x2cX3p/scen/A2/rotate.trace rotate"
+session scenario=rotate source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+step label=rotate frames=1800 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+assign step=rotate layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=rotate layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=rotate layers=2 assigned=2 planes=34,42
+progress frames=100 presented=100 releases=198 violations=0
+progress frames=200 presented=200 releases=398 violations=0
+progress frames=300 presented=300 releases=598 violations=0
+progress frames=400 presented=400 releases=798 violations=0
+progress frames=500 presented=500 releases=998 violations=0
+progress frames=600 presented=600 releases=1198 violations=0
+progress frames=700 presented=700 releases=1398 violations=0
+progress frames=800 presented=800 releases=1598 violations=0
+progress frames=900 presented=900 releases=1798 violations=0
+progress frames=1000 presented=1000 releases=1998 violations=0
+progress frames=1100 presented=1100 releases=2198 violations=0
+progress frames=1200 presented=1200 releases=2398 violations=0
+progress frames=1300 presented=1300 releases=2598 violations=0
+progress frames=1400 presented=1400 releases=2798 violations=0
+progress frames=1500 presented=1500 releases=2998 violations=0
+progress frames=1600 presented=1600 releases=3198 violations=0
+progress frames=1700 presented=1700 releases=3398 violations=0
+progress frames=1800 presented=1800 releases=3598 violations=0
+rotate_result frames=1800 buffers_per_plane=3 presented=1800 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=3598 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=34,42 refresh_mhz=60000 period_us=16666 warmup_frames=1 latency_count=1799 latency_min_us=6691 latency_median_us=13096 latency_p99_us=13810 latency_max_us=18027 latency_mean_us=13097 interval_count=1798 interval_min_us=12055 interval_median_us=16644 interval_p99_us=17441 interval_max_us=21248 interval_mean_us=16665 validate_count=1800 validate_min_us=109 validate_median_us=136 validate_p99_us=238 validate_max_us=862 validate_mean_us=142 commit_count=1800 commit_min_us=105 commit_median_us=126 commit_p99_us=263 commit_max_us=6662 commit_mean_us=136
+resources scenario=rotate wall_ms=30027 cpu_user_ms=1210 cpu_sys_ms=5640 cpu_pct=22.8 rss_kib=1548 peak_rss_kib=1548
+VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks
+trace lines=10799 failed=0
