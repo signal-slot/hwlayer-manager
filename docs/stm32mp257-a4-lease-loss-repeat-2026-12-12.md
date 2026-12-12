@@ -174,11 +174,48 @@ None of the 25 failed, so `eee299cb` was not built or run in this session.
 
 ## Which commit could explain the change
 
-Placeholder. The source reading of the `tools/drm-harness` revoke path across
-`eee299cb..73af7b2`, with each claim tagged, is in
-`docs/stm32mp257-a4-revoke-path-source.md` (not linked yet: the file does not exist on this branch) (written
-by a parallel item of plan #414) and will be joined in here. Nothing on this page
-reads the harness source for a cause.
+Source reading (host only, no board): [`docs/stm32mp257-a4-revoke-path-source.md`](stm32mp257-a4-revoke-path-source.md)
+reads the `tools/drm-harness` revoke path across `eee299cb..73af7b2`. Of 280 commits, 27
+touch the harness, the engine crates or the A4 runner; it tags every claim itself.
+
+**Candidate: `70eb9fd8`** ("drain before revoke so A4's window holds only its own
+events"). — read from source: the commit adds `revoke_drain::drain_then_revoke`, which
+drains the session before `s.revoke()` and counts the drained `Released` events into
+`releases_before`; at `eee299cb` there is no drain between the frame loop and `s.revoke()`,
+and the commit message names this FAIL text. — read from source: `eec36c9f` (an ancestor of
+`eee299cb`) made `Session::wait_presented` keep the events that follow the awaited
+`Presented` in `Session::pending`, so a `Released` can stay queued after the frame loop
+and appear in the post-revoke window. — Inferred: that this is the cause on the
+STM32MP257F-DK. `70eb9fd8` is dated before `eee299cb` but is not in its history (ancestry
+is the authority). Weaker candidates, all inferred: `513e1770` (trace flush per line,
+timing only) and `2abbe1f0` (`--pre-revoke-ms`, only if A4 is run with a hook). The
+other 24 commits are tests, scripts or other rows.
+
+**Comparison with the board runs** (inferred, except where the run data are quoted):
+
+- Releases before the revoke: 116 at `eee299cb` (2026-12-08) and 118 at `355baf17`
+  (25 of 25) — observed. The source predicts a difference of exactly the number of
+  stale `Released` events moved out of the post-revoke window by the new drain: two.
+  118 − 116 = 2 matches — inferred (the counts are observed, the mechanism is not).
+- Released sets: `2,5,3,6` at `eee299cb` against `3,6` at main, with `on_screen=3,6`
+  in both. The two extra buffers 2 and 5 are the ones the mechanism says were already
+  queued; they never appear after the revoke at main, in 25 of 25 runs — inferred.
+  Consistency check, observed: trace `released` is 120 at main (118 + 2); the same
+  total at `eee299cb` would be 116 + 4 = 120, so no event is lost, only moved — inferred
+  (the `eee299cb` trace total is not in any record read here).
+- No `--pre-revoke-ms` hook was set in these runs (method above), so `2abbe1f0` does
+  not apply at main — read from source. Whether the 2026-12-11 run set one was not
+  checked, so `2abbe1f0` is not excluded for that single run — inferred.
+- It contradicts an earlier inference: the 2026-12-08 page took buffers 2 and 5 to be
+  "the commit still in flight when the lease was revoked (engine-side pending)". The
+  source points to stale queued `Released` events in the harness instead. — read from
+  source (source page); which is right on the board is **not measured**.
+- Not decided by the board: the 25 runs at main pass under either explanation (code
+  fix or a change in timing or board state). Only runs of `eee299cb` and `70eb9fd8^`
+  (predicted: fail every run) against `70eb9fd8` (predicted: pass every run) would
+  separate them; none was done. The two `first_attempt_us` clusters (about 6.4 ms
+  and 7.9 ms) did not change the released set, so they give no support for a timing cause
+  at main — observed for the sets, inferred for the conclusion.
 
 ## KVM
 
