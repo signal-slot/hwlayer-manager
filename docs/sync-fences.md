@@ -275,7 +275,7 @@ not a kernel-wide claim).
   release export in Rust, `DrmBackend::take_release_fence(buffer)`, giving
   the out-fence of the commit that replaced the buffer (shared by every
   buffer that commit releases); `None` means the buffer is free at its
-  `Released` event as without fences (read from source and host-tested; run on three boards, observed 2026-12-12, see §3.4: [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md), [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md)).
+  `Released` event as without fences (read from source and host-tested; run on three boards, observed 2026-12-12, see §3.4: [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md), [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md); and on the OK3572-C, observed 2026-12-12, portability evidence only: [OK3572-C](fences/out-fence-ok3572-c-2026-12-12.md), where the kernel's signal time was not measured, and how `SYNC_IOC_FILE_INFO` reports it is read in [`fences/sync-file-info-timestamp-source.md`](fences/sync-file-info-timestamp-source.md)).
 - **Failure behaviour:** a fence that signals with an error must lead to the
   frame being refused or the buffer not shown; not displaying is preferable
   to displaying garbage. This is DRM atomic behaviour for the commit and is
@@ -349,7 +349,7 @@ All of this would extend `crates/composition-ffi/include/composition_engine.h`
   the out-fence of the commit that took the buffer off screen, one per CRTC
   per commit and shared by the buffers that commit releases, at most once per
   release; see [`fences/out-fence-request.md`](fences/out-fence-request.md)
-  §7 (host-tested; board runs observed 2026-12-12 on the [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md) and [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md): every replaced buffer got a release fd, portability evidence only).
+  §7 (host-tested; board runs observed 2026-12-12 on the [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md) and [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md); the [OK3572-C](fences/out-fence-ok3572-c-2026-12-12.md) run, observed 2026-12-12, is §3.2's evidence too: every replaced buffer got a release fd, portability evidence only).
 - The Rust FFI wrapper must reject a negative or invalid descriptor with a
   defined status, and return `CE_ERR_*` rather than ignore a fence the
   backend cannot honour (§3.1).
@@ -400,7 +400,7 @@ stays event-based. Open: whether the i.MX95 kernel lists `IN_FENCE_FD` (no
 probe of it is tabulated in [`fences/property-presence.md`](fences/property-presence.md);
 a source reading is in [`fences/imx95-dpu-source.md`](fences/imx95-dpu-source.md)),
 and implicit dma-buf sync on imported buffers (read from source:
-[`fences/implicit-sync.md`](fences/implicit-sync.md); not tested). In the
+[`fences/implicit-sync.md`](fences/implicit-sync.md), [`fences/implicit-sync-prepare-fb-source.md`](fences/implicit-sync-prepare-fb-source.md); tested since with a `sw_sync` write fence, a software timeline and not a producer, portability evidence only: on the OK3572-C an unsignalled implicit write fence held a commit without `IN_FENCE_FD` and an explicit `IN_FENCE_FD` overrode it, observed 2026-12-12, n=1 each, [board page](fences/implicit-sync-ok3572-c-2026-12-12.md); in the vkms VM hold and override PASS, a VM result, [VM page](fences/vkms-vm-test-2026-12-12-implicit.md)). In the
 drivers read, an explicit in-fence turns off the implicit write fence, so a
 caller should not expect both.
 

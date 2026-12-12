@@ -315,4 +315,4 @@ BLOCKED reasons:
 What a PASS covers: how this kernel and this driver treat a dma-buf's write
 fences and their precedence against `IN_FENCE_FD`. It says nothing about a
 GPU or another producer, because a software timeline is not one. Per-driver
-use of the helper is not covered by this note. The board run is pending.
+use of the helper is not covered by this note. The board run is done: OK3572-C, `implicit-hold` PASS and `implicit-override` PASS, observed 2026-12-12, one sample each, portability evidence only ([`implicit-sync-ok3572-c-2026-12-12.md`](implicit-sync-ok3572-c-2026-12-12.md)); the vkms VM run, hold PASS and override PASS, a VM result, is on [`vkms-vm-test-2026-12-12-implicit.md`](vkms-vm-test-2026-12-12-implicit.md). The source reading for the OK3572-C path is [`implicit-sync-prepare-fb-source.md`](implicit-sync-prepare-fb-source.md).
