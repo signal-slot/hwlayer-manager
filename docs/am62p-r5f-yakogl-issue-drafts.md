@@ -63,18 +63,22 @@ the library is aarch64 only. This only helps once B2 to B4 hold, so it can be
 one change set with them or land after them (inferred).
 
 **Note on this repository's build guard (read from source; the earlier
-regex note is superseded):** the guard in
-`tests/board/am62p_r5f_m3_03/CMakeLists.txt:29-51` no longer matches the word
-`ARM64` anywhere on a `depends on` line. It reads
-`driver/zephyr/Kconfig.am62p`, looks only inside the `config` blocks of
-`YAKOGL_DRV_DSS_AM62P` and `YAKOGL_DRV_DSI_CDNS_J721E`, and stops the build
-only on a line that is exactly `depends on ARM64` (regex
-`^[ \t]*depends on ARM64[ \t]*$`), that is, an arm64-only dependency. This
-is the same rule as B1 of `scripts/check-yakogl-r5f-ready.sh`. An upstream
-fix of the form `depends on ARM64 || CPU_CORTEX_R5` therefore passes the
-guard. The guard is this repository's concern and not part of the upstream
-issue. (The guard reads one `depends on` line; whether a multi-line or `if`
-form is handled is not part of this note.)
+regex notes are superseded):** the guard in
+`tests/board/am62p_r5f_m3_03/CMakeLists.txt` calls
+`yakogl_kconfig_arm64_only()` from
+`tests/board/am62p_r5f_m3_03/cmake/yakogl_kconfig_guard.cmake`. It reads
+`driver/zephyr/Kconfig.am62p` and looks only at the `config` blocks of
+`YAKOGL_DRV_DSS_AM62P` and `YAKOGL_DRV_DSI_CDNS_J721E`. It joins backslash
+continuation lines first. It stops the build when a `depends on` expression
+in such a block names `ARM64` as a whole word and has no `||`, or when the
+config sits inside an enclosing `if <expr>` block whose expression does
+the same. This is the same rule as B1 of `scripts/check-yakogl-r5f-ready.sh`,
+and `scripts/check-yakogl-r5f-ready-guard.test.sh` checks that the two stay in
+step. An upstream fix of the form `depends on ARM64 || CPU_CORTEX_R5`
+therefore passes the guard, on one line or over several, and so does an
+`if ARM64 || CPU_CORTEX_R5` block. The guard is this repository's concern and
+not part of the upstream issue. (Helper symbols are not followed: a
+`depends on` of another symbol that itself depends on `ARM64` is not seen.)
 
 ## Draft B2: CMake stops for non-ARM64 images and defaults the Rust target to aarch64
 
