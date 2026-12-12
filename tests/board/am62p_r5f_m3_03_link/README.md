@@ -65,6 +65,7 @@ built on an x86_64 Linux host with west from the Zephyr virtual environment and 
 - Zephyr SDK 1.0.1 (`arm-zephyr-eabi-gcc` 14.3.0)
 - rustc 1.100.1
 - yakogl `main` at `1258e7c79a2c`, which is newer than the `31531fb448ba` that the M3-03 app's README used
+  Read from source, 2026-12-12: yakogl `main` is now `c5df3a1ad`, and `git diff 1258e7c79a2c..c5df3a1ad` shows that the files the probe takes from `driver/` (`zephyr/module.yml`, `zephyr/Kconfig`, `boards/`, `soc/`, `dts/`) did not change. Only `zephyr/CMakeLists.txt` changed, in an STM32MP2 branch that the probe's configuration does not enable. The probe was not rebuilt against `c5df3a1ad`.
 - picolibc from the toolchain (`CONFIG_PICOLIBC=y`, `CONFIG_PICOLIBC_USE_TOOLCHAIN=y`)
 
 **The link succeeds**, with no compiler or linker warning. The device-tree step prints the three
