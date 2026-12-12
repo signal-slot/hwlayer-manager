@@ -1,10 +1,10 @@
-# Draft upstream issues for yakogl blockers B1 to B4
+# Draft upstream issues for yakogl blockers B1 to B5
 
 **These drafts are unfiled. Only the owner files them.** Nothing here was
 opened, pushed or sent anywhere.
 
 Draft texts for [signal-slot/yakogl](https://github.com/signal-slot/yakogl/tree/cff840fa56bc67393457931325f37719f2044849),
-one per blocker B1 to B4 of
+one per blocker B1 to B5 of
 [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md) (the gap study, 2026-12-11).
 Every yakogl path and line is at commit `cff840fa56bc` (full hash
 `cff840fa56bc67393457931325f37719f2044849`).
@@ -15,13 +15,15 @@ conclusion drawn from that. Error texts and the 31-assertion count are
 quoted from the gap study, which records them as run on 2026-12-11; they
 were not rerun for this file.
 
-Why the R5F needs these changes (the same for all four): this repository's
+Why the R5F needs these changes (the same for all five): this repository's
 display image for the AM62P MCU Cortex-R5F
 ([tests/board/am62p_r5f_m3_03/README.md](../tests/board/am62p_r5f_m3_03/README.md))
 must use yakogl's DSS, DSI and bridge drivers, and the owner has ruled that
 no driver code is written here (gap study, header). B1 to B4 are the four
-blockers that stop that build; B5 to B7 are not part of these drafts.
-The four are independent in the files they touch, but a build only gets past
+blockers that stop the build at configuration, compile and header level; B5
+is the one that remains at link time once they hold (draft B5 below). B6 and
+B7 are not part of these drafts.
+The first four are independent in the files they touch, but a build only gets past
 one when the earlier ones hold (inferred from the gap study's B1 note that
 the bridge's request for the Rust library reaches B2).
 
@@ -59,6 +61,16 @@ target as well as on ARM64, for example `depends on ARM64 || CPU_CORTEX_R5`,
 and update the help of `YAKOGL_DRV_DISPLAY_RUST` so that it no longer says
 the library is aarch64 only. This only helps once B2 to B4 hold, so it can be
 one change set with them or land after them (inferred).
+
+**Note on this repository's build guard (read from source):** the guard in
+`tests/board/am62p_r5f_m3_03/CMakeLists.txt:30-31` reads
+`driver/zephyr/Kconfig.am62p` with the regex `^[ \t]*depends on .*ARM64`
+and stops the build when a line matches. It matches the word `ARM64`
+anywhere on a `depends on` line. An upstream fix should therefore either drop
+the dependency or use a form such as `depends on ARM64 || CPU_CORTEX_R`;
+the second form still contains the word `ARM64` and would still match the
+guard as it stands. Whether and how the guard changes is a separate item of
+this repository and not part of the upstream issue.
 
 ## Draft B2: CMake stops for non-ARM64 images and defaults the Rust target to aarch64
 
@@ -215,11 +227,76 @@ SoCs' structures (i.MX 8M Plus HDMI and PWM, RK3588, PowerVR, i.MX 95).
 - Keep the C and Rust numbers equal for each pointer width; that is the
   purpose of the pins.
 
+## Draft B5: `tisci_poll.h` has no implementation, and the calls are not compiled away without a `tisci` phandle
+
+**Title:** `yakogl_drv_tisci_*` stay undefined on the Cortex-R5F: offer a polling client or an explicit "no TISCI" option
+
+**yakogl commit:** `cff840fa56bc`
+
+**Location (read from source):**
+
+- `driver/include/yakogl_drv/tisci_poll.h:21-35`: declares the nine
+  `yakogl_drv_tisci_*` functions; the header (lines 1-13) describes a
+  polling client for the MCU R5F, which has no secure-proxy RX interrupt.
+- `driver/lib/tisci_zephyr/tisci_zephyr.c`: the only implementation, on
+  Zephyr's interrupt-driven TISCI driver; built only with
+  `CONFIG_YAKOGL_DRV_TISCI_ZEPHYR` (`driver/zephyr/CMakeLists.txt:378-382`),
+  which `driver/zephyr/Kconfig.am62p:30-37` gates with `depends on TISCI`.
+- `driver/drivers/display/display_am62p_dss_rust.c:284-287`: with no
+  `tisci` phandle the function logs "no TISCI" and returns 0; the calls at
+  `:291`, `:297`, `:305`, `:313`, `:323`, `:324`, `:327` follow.
+- `driver/drivers/mipi_dsi/dsi_cdns_rust.c:57-60` does the same; the calls
+  are at `:64`, `:69`, `:75`, `:77`, `:79` to `:82`, `:96`.
+
+**Symptom (observed 2026-12-12 in the scratch build of
+[am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md), where it
+is called B8):** with B1 to B4 patched, the link of the M3-03 image stops with
+16 `undefined reference` errors, all to functions of `tisci_poll.h`
+(`yakogl_drv_tisci_device_ensure_on`, `_clock_set_freq`, `_clock_get_freq`,
+`_clock_set_state`, `_clock_set_parent`). The first one, as printed:
+
+```
+display_am62p_dss_rust.c:291:(.text.dss_init+0xbe): undefined reference to `yakogl_drv_tisci_device_ensure_on'
+```
+
+The device-tree nodes of this image have no `tisci` phandle, yet the calls
+stay in `dss_init`, `cdns_init` and `cdns_attach`. Inferred: the NULL check
+reads `cfg->tisci` through `dev->config` at run time, so the compiler cannot
+prove the calls dead. The patch trial found no further link error after a
+stub of all nine functions (each returning `-ENOTSUP`) was added in the
+scratch copy, so B5 is the only link blocker left after B1 to B4.
+
+**Why the R5F needs it:** see the common paragraph above and
+[the gap study, B5](am62p-r5f-yakogl-gap.md). Whether the DSS, DSI and D-PHY
+are powered and clocked when the R5F starts is not measured; the options and
+what each needs are in
+[am62p-r5f-tisci-options-source.md](am62p-r5f-tisci-options-source.md).
+
+**Proposed change (prose), one of:**
+
+1. Implement the polling client that `tisci_poll.h` and the Kconfig help
+   already announce (secure-proxy polling, same messages as Zephyr's
+   driver), so the nine symbols exist for a core without the RX interrupt.
+   The R5F then needs its TISCI host ID and secure-proxy thread pair, which
+   the options study lists as open.
+2. Add an explicit "no TISCI" option: a Kconfig symbol that, when the node
+   has no `tisci` phandle, either builds the shims without the calls
+   (preprocessor or `IS_ENABLED` constant condition) or links a small
+   library that defines the nine functions as failing stubs. The calls then
+   do not depend on the compiler seeing through `dev->config`.
+
+The stub used in the scratch trial only satisfied the linker and is not
+offered as the fix.
+
 ## Notes for the owner
 
 - Inferred: B1 to B4 are small enough for one pull request each, but the R5F
-  build only gets past all four together. The gap study did not try a patch
-  in a build of the M3-03 image; that is the work of another plan item.
-- Not in these drafts: B5 (TISCI client for the R5F), B6 (barriers on
-  Armv7-R) and B7 (buffer addresses), which are runtime or owner-decision
+  build only gets past all four together. The patch trial
+  ([am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md)) tried
+  B1 to B4 in a scratch copy and the M3-03 image built once the B5 stub was
+  added.
+- B5 is now included (draft B5). It is the only link blocker the patch
+  trial found after B1 to B4. B6 (barriers on Armv7-R) and B7 (buffer
+  addresses) are not in these drafts; they are runtime or owner-decision
   questions in the gap study.
+- These drafts are unfiled; only the owner files them.
