@@ -27,6 +27,42 @@ The first four are independent in the files they touch, but a build only gets pa
 one when the earlier ones hold (inferred from the gap study's B1 note that
 the bridge's request for the Rust library reaches B2).
 
+## Lines rechecked (2026-12-12, yakogl 686abdc82)
+
+Full hash `686abdc82c3d466482f9967b96ca2a3e1ad8cba1` (yakogl `main`, 80 commits
+after `cff840fa56bc`). Read from source: each path cited in drafts B1 to B7
+was checked with `git log cff840fa56bc..HEAD -- <path>`, and the one path
+with commits was compared line by line against the old and new text. The
+drafts below are not rewritten and still quote `cff840fa56bc`; read a line
+number below against this section first. Paths in the drafts that are not
+yakogl's (Zephyr's `cache.c`, `core_cr.h`, `sys_io.h`, and this repository's
+`tests/board/am62p_r5f_m3_03/prj.conf`) were not part of this recheck.
+Nothing was filed.
+
+Only `driver/zephyr/CMakeLists.txt` changed among the cited paths: commit
+`3143b1387` inserts six lines after the old line 270 (an `stm32mp2-bootstate`
+crate feature for the STM32MP2 probe, unrelated to the AM62P). Text before old
+line 270 and after the insertion is byte-identical.
+
+| Draft | Cited lines at `cff840fa56bc` | At `686abdc82` |
+| --- | --- | --- |
+| B1 | `Kconfig.am62p:58`, `:81`, `Kconfig:659-663`, `:563-571` | unchanged |
+| B2 | `CMakeLists.txt:170-177`, `:181-186`, `:188` | unchanged |
+| B2 | `CMakeLists.txt:192-276, 284` | `CMakeLists.txt:192-282, 290`: same text, moved down 6 lines past the insertion (the crate-feature block now also has the `stm32mp2-bootstate` lines at 271-276) |
+| B3 | `env.rs:150-160`, `ffi/am62p.rs:46-66`, `:218-220`, `:258-262`, `ffi/board.rs:164-178`, `ffi.rs:43`, `soc/am62p/dss.rs:106-111` | unchanged |
+| B4 | `display_am62p_dss_rust.c:338-354` and `:28`, `yd_zephyr.c:14`, `bridge_sn65dsi8x.c:25`, `dsi_cdns_rust.c:25` | unchanged |
+| B5 | `tisci_poll.h:21-35`, `Kconfig.am62p:30-37`, `display_am62p_dss_rust.c:284-287`, `dsi_cdns_rust.c:57-60` | unchanged |
+| B5 | `CMakeLists.txt:378-382` | `CMakeLists.txt:384-388`: same text, moved down 6 lines |
+| B6 | `mmio.rs:58-115`, `:118-141`, `:154-184`, `:186-198`, `display_am62p_dss_rust.c:236-237`, `:358-363`, `ti_dss7.rs:297-303`, `:353-363`, `soc/am62p/dss.rs:253-281` | unchanged |
+| B7 | `display_am62p_dss_rust.c:73-74`, `:350-353`, `:364-365`, `soc/am62p/dss.rs:112`, `:189-194`, `ti_dss7.rs:298-302` | unchanged |
+
+The B5 claim that `tisci_poll.h` has no implementation still holds by
+inference: the symbol `yakogl_drv_tisci_device_ensure_on` is still named only
+in the header, the two shims, `tisci_zephyr.c` and `tisci_power_on.c`, and
+neither of the last two has a commit since `cff840fa56bc`. Rechecking that the
+error texts and the 31-assertion count still reproduce needs a build and is
+not part of this recheck (see the patch-trial documents).
+
 ## Draft B1: AM62P DSS and Cadence DSI Kconfig symbols `depends on ARM64`
 
 **Title:** `YAKOGL_DRV_DSS_AM62P` and `YAKOGL_DRV_DSI_CDNS_J721E` cannot be enabled on 32-bit Cortex-R5F
