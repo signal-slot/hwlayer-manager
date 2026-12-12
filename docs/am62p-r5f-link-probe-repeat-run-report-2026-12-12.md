@@ -60,6 +60,8 @@ In this session (observed 2026-12-12):
 
 The same table from [`am62p-sweep-summary.py --boundary --cross-run`](../scripts/am62p-sweep-summary-README.md) on the six `run-<i>.log` files (exit 0) gave the same totals and offsets (observed 2026-12-12). Its `RESULT` column showed `line seen after 54 trace copies` for every log, not the probe's `RESULT PASS` line. The run script's own `result: RESULT line seen ...` line comes after the probe's line in the log, and the tool keeps the last line that contains `RESULT` (inferred from the output; a finding for that tool, not changed here). The `RESULT` lines above are copied from the logs.
 
+Note added afterwards (2026-12-12, host-side, not a board observation): the `RESULT` parsing in that tool was fixed after this report was written; see the [sweep summary README](../scripts/am62p-sweep-summary-README.md). The observed figures in this report are unchanged.
+
 ## Checks against the scene 10 note
 
 These are the items of "What would contradict the explanation" in the [scene 10 source note](am62p-r5f-scene10-mid-write-source.md), checked against the six runs. The per-run result is observed 2026-12-12; the meaning is inferred.
