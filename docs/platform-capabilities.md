@@ -1053,6 +1053,49 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 - Downscale on planes other than 33 and 57 (the 2026-12-07 ladder probed those two only), and downscale with formats other than XR24; rotation on plane 39; the visible effect of any rotation: not measured.
 - `m2scene`: memory bandwidth and power (no instrument on the farm), latch-to-light (needs a light sensor), kernel-side CPU work, system-wide load, `--plane-alpha` variant (scene accepted at the default 0x8000, no `plan.no_plane`). F2: m2scene prints no `getrusage` figure; F3: `trace-to-metrics.py` emits no `dur` statistics. not measured.
 
+## Rockchip RK3572 (VOP2, Forlinx OK3572-C)
+
+Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) and [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md). Board addresses and credentials are not recorded.
+
+### RK3572, observed (2026-12-12)
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| OS, kernel | Buildroot 2025.02.7, kernel `6.12.58` (Forlinx vendor kernel); `/dev/dri/card0` driver `rockchip` and `renderD128`, no second card; no systemd | observed 2026-12-12 (`docs/observed/ok3572-c-2026-12-12.md`) |
+| Kernel config | `/proc/config.gz`: `CONFIG_SW_SYNC=y`, `CONFIG_DEBUG_FS=y`, `CONFIG_SYNC_FILE=y`; debugfs already mounted and `/sys/kernel/debug/sync/sw_sync` present | observed 2026-12-12 (`docs/observed/ok3572-c-2026-12-12.md`, `docs/fences/in-fence-ok3572-c-2026-12-12.md`) |
+| Outputs | 2 CRTCs (94, 141), 2 connectors plus `Writeback-1`. First session: `DSI-1` connected (1024x600, one mode), `HDMI-A-1` disconnected. Later the same day `HDMI-A-1` was connected (a sink was attached; what it is was not seen) and the regression and fence runs used it at 1920x1080@60 | observed 2026-12-12 |
+| Planes | 8 planes: 2 Primary (59, 106), 2 Cursor (77, 124), 4 Overlay (149, 167, 184, 203); 30 formats on Primary, 14 on Cursor, 32 or 25 on Overlay; `zpos` mutable, range 0..=9 as reported; overlays 149 and 167 can reach both CRTCs | observed 2026-12-12 (`docs/observed/ok3572-c-2026-12-12.md`) |
+| Fence properties | `IN_FENCE_FD` on 8 of 8 planes, `OUT_FENCE_PTR` on both CRTCs (`drm-harness fence-caps`, exit 0) | observed 2026-12-12 |
+| Vendor properties | planes and connectors also carry properties beyond mainline (for example `ASYNC_COMMIT`, `SHARE_ID`, `EOTF`, `COLOR_ENCODING`) | observed 2026-12-12 |
+| Writeback | sysfs lists `Writeback-1` as `connected`; the probe example does not set the writeback client capability, so it did not list it. Use of writeback not tested | observed 2026-12-12 |
+| In-fence | F1, F2, F3b and F4 PASS on `HDMI-A-1`; F3a BLOCKED (`sw_sync` cannot signal an error). F2 signal to presented 16.0 to 16.2 ms; master loss is reported at commit, not at validate. The fence source is a `sw_sync` software timeline, not a producer. The first in-fence taken on any board | observed 2026-12-12 (`docs/fences/in-fence-ok3572-c-2026-12-12.md`) |
+| Regression | A1-A6 log PASS and trace PASS, picture NOT-RUN (capture none: no KVM or camera on this board), so every row is NOT-RUN | observed 2026-12-12 (`docs/board-regression-ok3572-c-2026-12-12.md`) |
+| Display client | weston is started by a SysV init script (`S49weston`), so `scripts/display-guard.sh`, which manages systemd units only, cannot stop or restore it; the runs stopped and restarted it by hand | observed 2026-12-12 |
+
+### RK3572, read from source
+
+Source: the Rockchip `develop-6.12` vendor tree, not the Forlinx tree. The Forlinx BSP is not public and its defconfig (`OK3572-C-Linux_defconfig`) is unknown (`docs/rk3572-display-source.md` Q2).
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| Controller | `rockchip,rk3572-vop` is bound by the VOP2 driver (`rockchip_drm_vop2.c`, `rockchip_vop2_reg.c`), a VOP3-class variant reusing RK3576 tables; 2 video ports (VP0 up to 4096x4096, VP1 up to 2048x2048). A second block `rk3572-vop-lit` is bound by the older VOP1 driver | read from source (`docs/rk3572-display-source.md` Q1) |
+| Windows | 10 window entries: Esmart0 and Esmart1 (Primary, one per VP), Cluster0 and Cluster1 (two windows each, Overlay, both VPs), Msmart0 and Msmart1 (Overlay), Cursor0 and Cursor1; Cluster0 and Cluster1 share one AFBC decoder | read from source (`docs/rk3572-display-source.md` Q1) |
+| Formats, modifiers | Esmart 30, Cluster 27, Msmart 25, Cursor 14 entries; 2101010 and 1555 variants present; AFBC 32x8, RFBC and Rockchip tiled plus linear on Cluster. The RK3588 rule "AFBC and no linear means Cluster" does not carry over | read from source (`docs/rk3572-display-source.md` Q1) |
+| zpos | mutable per plane, range `0 .. registered_num_wins - 1` | read from source (`docs/rk3572-display-source.md` Q1) |
+| Writeback | one writeback window, formats `BGR888 ARGB8888 RGB565 NV12`, up to 1920x1080, source `CRTC`, `Msmart0` or `Msmart1`; YUV-to-RGB conversion refused | read from source (`docs/rk3572-display-source.md` Q1) |
+| Kernel and config | Forlinx ships 6.12.58 (`OK3572-C-Linux_defconfig`, sources not public); the stand-in `rockchip_linux_defconfig` has `CONFIG_SW_SYNC=y`, while `rk3572_robot.config` has it off | read from source (`docs/rk3572-display-source.md` Q2, Q3) |
+
+### RK3572, inferred
+
+- The Rockchip tree is a stand-in for the Forlinx kernel; the observed config (2026-12-12) agrees with its `SW_SYNC=y`, which supports that choice for this one symbol only. inferred
+- The source reading predicted at most 7 planes per CRTC and 10 windows; the board registered 8 planes (2 Cursor, 2 Primary, 4 Overlay) with a `zpos` range of 0..=9. The registered set depends on the board device tree, which was not read. inferred
+- The RK3588 plane-class rules (Cluster by modifier, no cursor planes) should not be reused for this SoC: cursor planes exist and count as planes. inferred
+- An in-fence PASS on a software timeline says how this VOP2 driver treats `IN_FENCE_FD`; it does not say a GPU, decoder or camera fence works. inferred
+
+### RK3572, not measured
+
+Pictures (no capture path), writeback use, AFBC and YUV scanout, scaling, the Cluster AFBC quirk, F3a, and the Forlinx defconfig. not measured
+
 ## Synaptics SL1680 (Luna)
 
 SL1680 (Synaptics) on a board running Torizon OS, reached over ssh and, in two sessions, through its NanoKVM. Records, folded into this section from the staging pages that are now deleted: KVM first contact (2026-11-29), board first contact (session A, 2026-11-30, read only) and the DRM probe and scenario run (session B, 2026-12-01). The SL1680 is **not listed in SoW §5.4**. Nothing here counts toward M1, M2 or M3, ticks a porting-checklist item or decides a backend. Host names, addresses, user names, tokens and the board's temporary directory are left out. Dates are host UTC. Related readiness docs: `docs/sl1680-sow54-readiness.md`, `docs/sl1680-sow54-readiness-r2.md`.
