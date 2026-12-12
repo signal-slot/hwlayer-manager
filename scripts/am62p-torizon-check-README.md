@@ -45,16 +45,23 @@ Output is `KEY value` lines (`DATE`, `OS_*`, `KERNEL`, `UPTIME`, `OSTREE`,
   still starting, incomplete answer). Exit status 1; 2 for a usage error.
 
 A remote line that starts with `TORIZON ` is shown as `REMOTE-TORIZON ...`,
-so only the script's own line starts with `TORIZON `. The remote commands
-print no host name; IPv4 and MAC addresses are masked and lines mentioning a
-serial number are removed from the output. Not scrubbed (known gaps, see
-`am62p-torizon-check-extra.test.sh`): IPv6 addresses and host names inside
-remote lines.
+so only the script's own line starts with `TORIZON `. IPv4, IPv6 and MAC
+addresses in remote lines are replaced by `<ip>`, `<ip6>` and `<mac>`, and host
+names by `<redacted>`. Host names are recognised by shape: the word after
+`host`/`hostname`, `user@host`, dotted names with an alphabetic last label,
+and names ending in a dash and four or more digits. The `DATE`, `KERNEL`,
+`BOOT_ID` and `PROC_UPTIME` lines are exempt from the host-name rules (the
+boot id must stay comparable). Lines mentioning a serial number are removed.
+A bare host name with no such shape (for example `box7` without a `host`
+word before it) cannot be recognised and is not redacted; the remote
+commands themselves print no host name.
 
 ## Test
 
 ```sh
 sh scripts/am62p-torizon-check.test.sh
+sh scripts/am62p-torizon-check-fake-ssh.test.sh
+sh scripts/am62p-torizon-check-extra.test.sh
 ```
 
 The test uses a fake ssh and covers the UP and degraded cases, a non-Torizon

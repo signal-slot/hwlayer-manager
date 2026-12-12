@@ -1,7 +1,7 @@
 #!/bin/sh
 # Extra host tests for am62p-torizon-check.sh with a fake ssh. No board, no
 # network. Cases the existing am62p-torizon-check.test.sh lacks. Known gaps
-# of the script are reported as "gap" lines and do not fail the test.
+# of the script, if any, are reported as "gap" lines and do not fail the test.
 
 here=$(cd "$(dirname "$0")" && pwd)
 script=$here/am62p-torizon-check.sh
@@ -193,13 +193,30 @@ check "forged 'TORIZON UP' line from the board is not echoed (one verdict only)"
 check "forged line is kept visibly as remote output" has '^REMOTE-TORIZON UP'
 check "the one verdict is NOT-UP" last_is 'TORIZON NOT-UP os-release does not name Torizon'
 
-# --- known gaps (documented, not fixed)
+# --- scrubbing of echoed remote lines (formerly known gaps)
 printf 'OS_ID torizon\nOSTREE * torizon abc.0 (host myhost-verdin-1234)\nSYSTEMD running\nEND\n' > "$FAKE_OUT"
 run "$DEST"
-gap "host name in a remote line is scrubbed" absent 'myhost-verdin-1234'
+check "host name in a remote line is scrubbed" absent 'myhost-verdin-1234'
+check "host name replaced by <redacted>" has '(host <redacted>)'
 printf 'OS_ID torizon\nOSTREE addr fe80::1234:abcd:5678:9abc\nSYSTEMD running\nEND\n' > "$FAKE_OUT"
 run "$DEST"
-gap "IPv6 address is scrubbed" absent 'fe80::1234'
+check "IPv6 address is scrubbed" absent 'fe80::1234'
+check "IPv6 address: still UP" rc_is 0
+v4=10.1.2; v4=$v4.3
+printf 'OS_ID torizon\nOSTREE full 2001:db8:0:0:0:0:0:1 and ::1 and ::ffff:%s\nSYSTEMD running\nEND\n' "$v4" > "$FAKE_OUT"
+run "$DEST"
+check "full-form IPv6 scrubbed" absent '2001:db8'
+check "loopback IPv6 scrubbed" absent '::1'
+check "IPv4-mapped IPv6 scrubbed" absent "$v4"
+ua=user; ua=${ua}@build.example.com
+printf 'OS_ID torizon\nOSTREE one line host box7 fe80::1 %s name-12345678 hostname=other\nSYSTEMD running\nEND\n' "$ua" > "$FAKE_OUT"
+run "$DEST"
+check "IPv6 and host names on one line: nothing leaks" absent 'box7\|fe80\|build\|example\|12345678\|other'
+check "one line scrubbed: still one verdict" one_verdict
+printf 'DATE 2026-12-12T10:11:12Z\nOS_ID torizon\nKERNEL 6.6.1-rt\nBOOT_ID 1a2b3c4d-1234-5678-9abc-def012345678\nREMOTEPROC remoteproc0 name am62-mcu-r5f0_0 state running firmware am62-mcu-r5f0_0-fw\nSYSTEMD running\nEND\n' > "$FAKE_OUT"
+run "$DEST"
+check "date, kernel, boot id, remoteproc lines are not over-redacted" absent '<redacted>\|<ip6>'
+check "remoteproc firmware name kept" has 'firmware am62-mcu-r5f0_0-fw'
 m=00:00:00:00:00; m=$m:00
 printf 'OS_ID torizon\nOSTREE mac %s\nSYSTEMD running\nEND\n' "$m" > "$FAKE_OUT"
 run "$DEST"
