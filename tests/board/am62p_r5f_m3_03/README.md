@@ -146,7 +146,9 @@ as history.
 
 The study of what yakogl lacks, with the lines it cites, is
 [../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
-it cites the same commit, `cff840fa56bc`. To recheck against a newer yakogl
+its base is `cff840fa56bc`, and its latest recheck is
+[Recheck 3 (2026-12-12)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12)
+at `8e808cf7ffaa`. To recheck against a newer yakogl
 checkout, run `scripts/check-yakogl-r5f-ready.sh`.
 
 `CMakeLists.txt` has a build guard: while yakogl's
