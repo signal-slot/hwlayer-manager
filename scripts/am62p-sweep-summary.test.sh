@@ -49,6 +49,24 @@ chk synthetic-fail.log "CONTRADICTS item 4"
 python3 -I "$tool" --boundary "$data/pass-one-midwrite.log" "$data/truncated.log" >/dev/null 2>&1; [ $? -eq 1 ] && ok "boundary truncated exit 1" || bad "boundary truncated exit"
 python3 -I "$tool" --boundary >/dev/null 2>&1; [ $? -eq 2 ] && ok "boundary no logs exit 2" || bad "boundary no logs exit"
 
+# --cross-run (item 6): same hit offset in every run contradicts; default and --boundary output stay unchanged
+x() { python3 -I "$tool" --cross-run "$@" > "$root/x.md" 2>&1; echo $?; }
+[ "$(x "$data/report-2026-12-12.log" "$data/synthetic-crossrun-shifted.log")" = 0 ] && ok "crossrun differing exit 0" || bad "crossrun differing exit"
+has "$root/x.md" "CROSSRUN CONSISTENT (hit offsets us: report-2026-12-12.log: 15950; synthetic-crossrun-shifted.log: 15940; distinct 2 of 2 runs)" "differing offsets -> CONSISTENT"
+[ "$(x "$data/report-2026-12-12.log" "$data/pass-one-midwrite.log")" = 0 ] && ok "crossrun same exit 0" || bad "crossrun same exit"
+has "$root/x.md" "CROSSRUN CONTRADICTS item 6 (hit offsets us: report-2026-12-12.log: 15950; pass-one-midwrite.log: 15950; distinct 1 of 2 runs)" "same offset -> CONTRADICTS item 6"
+[ "$(x "$data/report-2026-12-12.log" "$data/pass-none.log")" = 0 ] && ok "crossrun one mid exit 0" || bad "crossrun one mid exit"
+has "$root/x.md" "CROSSRUN INSUFFICIENT 1" "one mid-write -> INSUFFICIENT 1"
+[ "$(x "$data/pass-none.log")" = 0 ] && ok "crossrun none exit 0" || bad "crossrun none exit"
+has "$root/x.md" "CROSSRUN INSUFFICIENT 0" "no mid-write -> INSUFFICIENT 0"
+[ "$(x "$data/report-2026-12-12.log" "$data/truncated.log")" = 1 ] && ok "crossrun truncated exit 1" || bad "crossrun truncated exit"
+python3 -I "$tool" --boundary --cross-run "$data/report-2026-12-12.log" "$data/pass-one-midwrite.log" > "$root/bx.md" 2>&1
+has "$root/bx.md" "CROSSRUN CONTRADICTS item 6" "boundary + cross-run"
+has "$root/bx.md" "report-2026-12-12.log: CONSISTENT" "boundary lines kept with cross-run"
+python3 -I "$tool" --boundary "$data/report-2026-12-12.log" "$data/pass-one-midwrite.log" 2>&1 | grep -q CROSSRUN && bad "boundary prints CROSSRUN" || ok "no CROSSRUN without flag"
+python3 -I "$tool" "$data/report-2026-12-12.log" "$data/pass-one-midwrite.log" 2>&1 | grep -q CROSSRUN && bad "default prints CROSSRUN" || ok "no CROSSRUN in default"
+python3 -I "$tool" --cross-run >/dev/null 2>&1; [ $? -eq 2 ] && ok "cross-run no logs exit 2" || bad "cross-run no logs exit"
+
 python3 -I "$tool" "$root/nonexistent" >/dev/null 2>&1; [ $? -eq 2 ] && ok "unreadable exit 2" || bad "unreadable exit"
 python3 -I "$tool" >/dev/null 2>&1; [ $? -eq 2 ] && ok "no args exit 2" || bad "no args exit"
 [ $fail -eq 0 ] && echo "all passed"

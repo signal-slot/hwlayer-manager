@@ -48,6 +48,21 @@ output is unchanged (the test compares it with stored goldens).
 
 Exit codes are unchanged; a CONTRADICTS line does not change them.
 
+## `--cross-run` (opt-in)
+
+Combinable with `--boundary`. Appends one line after everything else, for
+item 6 of the note (the same hit offset in every run). A run's hit offsets are
+its sorted mid-write offsets; runs with a mid-write are compared as sets:
+
+- `CROSSRUN CONSISTENT (hit offsets us: LOG: OFF[,OFF]; ...; distinct N of M runs)`: the runs' offset sets are not all equal.
+- `CROSSRUN CONTRADICTS item 6 (...)`: two or more runs have a mid-write and all share the same offsets (`distinct 1`).
+- `CROSSRUN INSUFFICIENT n`: fewer than two logs have a mid-write (n of them do). Not an error.
+
+The note calls item 6 weak (a fixed offset is allowed if jitter is below
+10 us), so CONTRADICTS item 6 is a flag to look, not a refutation. Without the
+flag the output is unchanged; exit codes are unchanged. Fixture
+`synthetic-crossrun-shifted.log` is synthetic.
+
 ## Exit status
 
 - 0: every log has a `RESULT` line and a `SCENE 10` line.
