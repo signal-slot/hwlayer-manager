@@ -77,6 +77,39 @@ check "restore: gdm active again" state_is u.gdm active
 check "restore: weston confirmed with is-active weston" logged "is-active weston"
 check "no enable/disable/mask or other verb used" test ! -f "$MOCK_DIR/bad"
 
+# 2b. weston-graphical-session and seatd-weston: detected, compositor session
+# stopped before the seat daemon, restored in reverse (seat daemon first)
+reset
+echo active > "$MOCK_DIR/u.weston-graphical-session"
+echo active > "$MOCK_DIR/u.seatd-weston"
+echo active > "$MOCK_DIR/u.weston"
+out=$(sh "$script" detect)
+check "detect: lists weston-graphical-session" has "$out" weston-graphical-session.service
+check "detect: lists seatd-weston" has "$out" seatd-weston.service
+out=$(sh "$script" stop "$T/sf")
+rc=$?
+check "units: stop exit 0" eq $rc 0
+check "units: stopped lines" has "$out" "DISPLAY-GUARD stopped seatd-weston.service"
+check "units: session inactive" state_is u.weston-graphical-session inactive
+check "units: seatd inactive" state_is u.seatd-weston inactive
+check "units: stop order session, weston, seatd" eq "$(tr '\n' ' ' < "$T/sf")" "weston-graphical-session.service weston.service seatd-weston.service "
+check "units: log stops session before seatd" eq "$(grep '^stop ' "$MOCK_DIR/log" | tr '\n' ' ')" "stop weston-graphical-session.service stop weston.service stop seatd-weston.service "
+rm -f "$MOCK_DIR/log"
+out=$(sh "$script" restore "$T/sf")
+rc=$?
+check "units: restore exit 0" eq $rc 0
+check "units: restore session line" has "$out" "DISPLAY-GUARD restored weston-graphical-session.service active"
+check "units: restore seatd line" has "$out" "DISPLAY-GUARD restored seatd-weston.service active"
+check "units: restore start order is reversed" eq "$(grep '^start ' "$MOCK_DIR/log" | tr '\n' ' ')" "start seatd-weston.service start weston.service start weston-graphical-session.service "
+check "units: weston still confirmed with is-active weston" logged "is-active weston"
+# only what was active: seatd alone active leaves the session alone
+reset
+echo active > "$MOCK_DIR/u.seatd-weston"
+sh "$script" stop "$T/sf" > /dev/null
+sh "$script" restore "$T/sf" > /dev/null
+check "units: inactive session never started" not_logged "start weston-graphical-session.service"
+check "units: seatd restored" state_is u.seatd-weston active
+
 # 3. a restore that never comes back
 reset
 echo active > "$MOCK_DIR/u.lightdm"
