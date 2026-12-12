@@ -187,3 +187,71 @@ What follows for the plan (observations of this study, not changes made):
 
 The remaining answers come from a build with a map file (the address of `app_mem` and the MPU settings), a read of the
 core's MPU registers from the firmware, and the photographs of scene 12.
+
+## Addendum 2026-12-12: the B6 barrier study and yakogl's DSS cache flush
+
+Source read, written 2026-12-12. **Nothing here is observed.** No board was used, nothing was built or run, and the
+board behaviour is **not measured**. Tags as above; **not measured** marks what only the board can show. This section
+adds to the 2026-11-29 text and leaves it unchanged. It rests on
+[`am62p-r5f-mmio-barriers-source.md`](am62p-r5f-mmio-barriers-source.md) (the B6 study, sections 1, 4, 5 and 6) and on a
+second reading of yakogl's DSS driver.
+
+**Pin.** yakogl (<https://github.com/signal-slot/yakogl>) was cloned read-only on 2026-12-12; `main` was commit
+`75ef5572142897439eb213d013543b1b9831567b`. The B6 study cites `cff840fa56bc67393457931325f37719f2044849`. In
+`driver/drivers/display/display_am62p_dss_rust.c` and `driver/rust/src/mmio.rs` the two commits do not differ
+(`git diff` between them was empty), so the lines below hold at both. The flushes are at lines **237**, **362** and
+**363**, not at 360-361 as the item text had it. read from source
+
+### What yakogl's flush is
+
+| Finding | Where (yakogl `75ef5572`) | Tag |
+|---|---|---|
+| `display_write` copies the pixels into the safety front buffer with `memcpy`, then calls `sys_cache_data_flush_range(fb, sizeof(safety_fb0))` on the whole buffer and returns 0. The return value is dropped. | `driver/drivers/display/display_am62p_dss_rust.c:236-238` | read from source |
+| At init, both safety buffers are zeroed with `memset` and cleaned (`sys_cache_data_flush_range` at `:362` and `:363`). The source comment says the zeroes must leave the CPU cache, "or whatever the previous OS left at these addresses shows". The return values are dropped. The buffer addresses go into `safety_buf[]` after that. | `display_am62p_dss_rust.c:358-365` | read from source |
+| That clean runs before `dss_power_and_clocks()` and `yd_am62p_dss_init()`. No barrier follows it in the driver (`grep` for `barrier` and `dsb` in the file: no hit). | `display_am62p_dss_rust.c:362-371` | read from source |
+| The flush is on the **safety layer** buffers. The application plane's buffer belongs to the producer; yakogl does not clean it, the C caller must (as the M3-03 app's scene 12a does). | `display_am62p_dss_rust.c:237`; B6 study section 5 | read from source |
+| Without a MMU, a register base is the physical address and no mapping attribute is chosen by yakogl. | `display_am62p_dss_rust.c:345-352` | read from source |
+| Non-aarch64 register access is `read_volatile` / `write_volatile` with no barrier. The aarch64 `Hw` has `dmb sy` around every access. | `driver/rust/src/mmio.rs:9`, `:55-110` (aarch64), B6 study section 1 | read from source |
+| `sys_cache_data_flush_range` ends, on Cortex-R, in a loop of `DCCMVAC` + `DMB` per line, with no `DSB` after the loop (the earlier part of this document, (b)). So yakogl's flush is a clean that has not been waited for when it returns. | `arch/arm/core/cortex_a_r/cache.c:105-121`, `core_cr.h:951-954` (Zephyr `v4.5.0`) | read from source (earlier sections and B6 study) |
+
+### What it means for scene 12
+
+All **inferred**; the Arm manual and TRMs were not read.
+
+1. **The flush answers the question of the earlier section (b), "does the demo module's DSS driver clean?", for the
+   safety layer only.** It does clean, once per `display_write` and at init. The driver this document could not read in
+   2026-11 now has a read answer, but only for the safety buffers. For the application buffers (the ones scene 12 draws
+   over) nothing in yakogl cleans.
+2. **Scene 12 as designed tests the producer's clean, not yakogl's.** 12a (clean, then present) and 12b (skip the clean)
+   act on the application buffer; yakogl's flush does not touch it. So yakogl's flush does not change the 12a/12b
+   expectation: 12b still shows the new colour above and the old colour in a bottom band if the region is cacheable
+   (section (e)), and 12a shows the new colour.
+3. **The safety layer is the one place where yakogl's flush can matter to a scene 12 photograph.** If the scene's
+   safety buffer is written through `display_write`, the clean is yakogl's. A stale band there would point at the
+   missing `DSB` (next point), not at a missing clean.
+4. **A clean that is not waited for.** With the `DMB`-only ending, the DSS may be told to scan before the clean has
+   completed, in the window between the clean and the GO write (B6 study section 5). Expected: usually invisible, since a
+   register write takes time; if it shows, it is a band at the bottom for one frame that the next frame corrects (section
+   (e), third row). It would not repeat on demand, and it cannot be separated from 12b by the picture alone. Judge with the
+   console and register log, as the procedure requires.
+5. **Where the barriers sit decides the 12a expectation.** If yakogl's R5F build gets the `dmb`-based 32-bit `Hw` (B6
+   study section 6, item 1), every register write is preceded by `DMB`. `DMB` orders the clean's effects against later
+   accesses as seen by observers but, as written in (c), is not documented to wait for completion. So item 1 of the B6
+   fix does not by itself close the gap; the `DSB` after the flush (item 2) does. Scene 12a passes either way on the
+   expectation "new colour", so a pass of 12a cannot tell the two builds apart. Only a repeated run with and without the
+   `DSB` could, and then only if the window is wide enough to show.
+6. **The ignored return value.** yakogl drops `-ENOTSUP` from `sys_cache_data_flush_range` at all three sites. If the
+   image has no `CONFIG_CACHE_MANAGEMENT`, its own safety flush is a no-op, and the M3-03 app's `FLUSH` line (which prints
+   the return value) is the only place it would show. Check that line first when a scene 12 photograph has a stale band.
+7. **Init-time clean.** The zero fill is cleaned before the DSS is powered; the same missing `DSB` applies, but the
+   effect would be a stale first frame of the safety layer, not a scene 12 result.
+
+### Not measured
+
+- Whether the Verdin image enables `CONFIG_CACHE_MANAGEMENT` and `CONFIG_DCACHE`, so whether either flush does anything.
+- Whether the application and safety buffers are cacheable on the R5F (the MPU map of the B6 study, section 3, is read
+  from source, not read back from the board).
+- Whether a missing `DSB` between the clean and GO changes any photograph, and the width of that window.
+- The bottom-band size of 12b on the panel, and the line size the core reports.
+
+Nothing in this addendum changes the scene 12 pass criteria; it names what a failure of 12a would point at.
