@@ -210,15 +210,19 @@ it (`src/hw_stub.c:106-110`). A commit now latches at the next vsync, as the DSS
 next frame start. The scenes, the backend and the engine are unchanged. After the fix,
 `scripts/check-am62p-m3-03-link.sh` prints `LINK PASS` (observed 2026-12-12).
 
-Remaining differences from the host check, under the fixed stub (observed 2026-12-12, host reproducer): the stub's
-writes take no time, so scene 10's sweep never sees a frame start between two writes (`mid-write 0`; the host check
-has 5). Its 64 x 40 panel changes the cache-clean size in scene 12. Scene 12b runs, because `host_fake` is false,
-but nothing can see a cache. On the board, the `k_timer` interrupt can fall between two writes of a commit
-(inferred). On the board, the fixed stub ran once through `scripts/am62p-r5f-run.sh` (observed 2026-12-12; report
+Remaining differences from the host check, under the fixed stub: on the host reproducer the stub's writes take no
+time, so scene 10's sweep never sees a frame start between two writes (`mid-write 0`; the host check has 5)
+(observed 2026-12-12). Its 64 x 40 panel changes the cache-clean size in scene 12. Scene 12b runs, because
+`host_fake` is false, but nothing can see a cache (read from source). The fixed stub ran once on the board through
+`scripts/am62p-r5f-run.sh` (report
 [docs/am62p-r5f-link-probe-run-report-2026-12-12.md](../../../docs/am62p-r5f-link-probe-run-report-2026-12-12.md)):
 `RESULT PASS (scenes 9-12, flush errors 0, vsyncs 3349)`, and all four `BURST 11` lines end `ok` with
-`released 3 (expected 3)`. Scene 10 showed one `mid-write 1`, at offset 15950 us (observed 2026-12-12). One run only;
-this is not a display result.
+`released 3 (expected 3)` (observed 2026-12-12). There scene 10 did see a frame start between two writes, once in
+48 offsets: offset 15950 us printed `before 0 mid-write 1 dropped 0`, and the summary reads `before 24 mid-write 1
+dropped 23` (observed 2026-12-12). So the board differs from the host reproducer in scene 10, as the `k_timer`
+interrupt can fall between two writes of a commit (inferred from that one line). Whether it repeats at the same
+offset in other runs: not measured, one run only. Scene 12 on the board: no cache is visible to the stub (read from
+source). This is not a display result.
 
 ## Limits
 
