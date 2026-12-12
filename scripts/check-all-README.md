@@ -58,6 +58,9 @@ Runs after everything else, as additional steps:
 - the script host tests listed in the script (`scripts/*.test.sh`), run with `sh`;
 - the script host tests written for bash, run with `bash`; a test that needs `python3` or `cargo` is skipped with a message when the tool is missing.
 
+- the AM62P R5F tests (`am62p-r5f-run`, `-run-signals`, `-exit-session`, `-repeat-runs`, `-linkprobe-session-dryrun`, `-pmu-calib`, `-board-report-skeleton`, `am62p-sweep-summary`) and the tests of the report checks, also in the bash list. The glob `scripts/*.test.sh` is not used; every test is named in the script, so a new test needs an entry there;
+- the report checks of plan 420, each skipped with a `SKIP` line when its script or its report does not exist: `lint check-torizon-final` (on the readiness, exit-paths and link-probe repeat reports that exist), `lint check-am62p-r5f-readiness-report` (one step per `docs/fences/am62p-r5f-readiness-*.md`), `lint check-am62p-r5f-exit-paths-report`, `lint check-am62p-r5f-linkprobe-repeat-report` and `lint check-x10-am62p-citations` (without `--require`).
+
 Three of the lints take a base ref and are given `origin/main`; they are skipped with a message when `origin/main` does not resolve in the clone. A lint or test script that does not exist on the tree is skipped with a `SKIP` line, not failed. The exact lists are in the script; read them there, since they change as scripts are added.
 
 ## Output

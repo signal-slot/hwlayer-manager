@@ -35,6 +35,13 @@
 #                 photo manifest, scenes, params-check, sanitize, report skeleton, link probe; python3 or
 #                 cc needed, no device; the link-probe check itself prints
 #                 SKIP without the Zephyr environment).
+#                 the AM62P R5F run-script, driver and summary tests
+#                 (am62p-r5f-run*, exit-session, repeat-runs, sweep-summary,
+#                 pmu-calib, board-report-skeleton, linkprobe-session-dryrun),
+#                 the report checks for the readiness, exit-paths and
+#                 link-probe repeat reports and check-torizon-final on the
+#                 reports that exist, and check-x10-am62p-citations without
+#                 --require; each is skipped with a message when missing.
 #                 The three that take a base ref get origin/main and are
 #                 skipped with a message when it does not resolve.
 #                 These are not CI steps; without --lint nothing changes.
@@ -215,7 +222,14 @@ if [ "$lint" -eq 1 ]; then
         map-symbol-provider:python3 am62p-photo-manifest:python3 \
         am62p-scenes-m3-03:python3 check-am62p-m3-03-params:cc \
         check-am62p-m3-03-sanitize:cc am62p-m3-03-report-skeleton:python3 \
-        check-am62p-m3-03-link:python3; do
+        check-am62p-m3-03-link:python3 \
+        am62p-r5f-run: am62p-r5f-run-signals: am62p-r5f-exit-session: \
+        am62p-r5f-repeat-runs: am62p-sweep-summary:python3 \
+        am62p-r5f-linkprobe-session-dryrun: am62p-r5f-pmu-calib:python3 \
+        am62p-r5f-board-report-skeleton:python3 \
+        check-am62p-r5f-readiness-report: check-am62p-r5f-exit-paths-report: \
+        check-am62p-r5f-linkprobe-repeat-report: check-torizon-final: \
+        check-x10-am62p-citations:; do
         t=${tt%%:*}
         tools=${tt#*:}
         f=scripts/$t.test.sh
@@ -241,6 +255,47 @@ if [ "$lint" -eq 1 ]; then
         echo "SKIP  script check-am62p-m3-03-link: $f does not exist"
     else
         step "script check-am62p-m3-03-link (prints SKIP without the Zephyr environment)" sh "$f"
+    fi
+    # Report checks of the AM62P R5F board sessions (plan 420). Each runs on
+    # the reports that exist and is skipped with a SKIP line when its script
+    # or every report is missing. The citation check runs without --require.
+    f=scripts/check-torizon-final.sh
+    reps=$(ls docs/fences/am62p-r5f-readiness-*.md \
+        docs/am62p-r5f-exit-paths-run-report-*.md \
+        docs/am62p-r5f-link-probe-repeat-run-report-*.md 2>/dev/null || true)
+    if [ ! -f "$f" ]; then
+        echo "SKIP  lint check-torizon-final: $f does not exist"
+    elif [ -z "$reps" ]; then
+        echo "SKIP  lint check-torizon-final: no AM62P R5F board report exists"
+    else
+        # shellcheck disable=SC2086
+        step "lint check-torizon-final" sh "$f" $reps
+    fi
+    f=scripts/check-am62p-r5f-readiness-report.sh
+    if [ ! -f "$f" ]; then
+        echo "SKIP  lint check-am62p-r5f-readiness-report: $f does not exist"
+    else
+        found=0
+        for r in docs/fences/am62p-r5f-readiness-*.md; do
+            [ -f "$r" ] || continue
+            found=1
+            step "lint check-am62p-r5f-readiness-report $r" sh "$f" "$r"
+        done
+        [ "$found" -eq 1 ] || echo "SKIP  lint check-am62p-r5f-readiness-report: no docs/fences/am62p-r5f-readiness-*.md"
+    fi
+    for l in check-am62p-r5f-exit-paths-report check-am62p-r5f-linkprobe-repeat-report; do
+        f=scripts/$l.sh
+        if [ ! -f "$f" ]; then
+            echo "SKIP  lint $l: $f does not exist"
+            continue
+        fi
+        step "lint $l" sh "$f"
+    done
+    f=scripts/check-x10-am62p-citations.sh
+    if [ ! -f "$f" ]; then
+        echo "SKIP  lint check-x10-am62p-citations: $f does not exist"
+    else
+        step "lint check-x10-am62p-citations" sh "$f"
     fi
 fi
 
