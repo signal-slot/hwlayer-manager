@@ -17,7 +17,8 @@
 #            "DISPLAY-GUARD none" (and writes an empty STATEFILE) when
 #            nothing was active. Exit 1 if a stop command failed; every unit
 #            is recorded before it is stopped, so restore still covers it.
-#   restore  `systemctl start` every recorded unit, then wait up to N seconds
+#   restore  `systemctl start` every recorded unit, in the reverse of the
+#            recorded (stop) order, then wait up to N seconds
 #            (--wait, default 15) for each to be active. Prints
 #            "DISPLAY-GUARD restored <unit> active" or
 #            "DISPLAY-GUARD restore-failed <unit> <state>" per unit; exit 0
@@ -51,9 +52,16 @@
 # were already active. It never enables, disables, masks or edits units, and
 # never touches DRM, udev or seat configuration.
 
+# Order matters: stop walks this list top to bottom, restore walks the
+# recorded units bottom to top. Display managers and compositor sessions come
+# first (weston-graphical-session before weston itself), the seat daemon
+# seatd-weston last, so it is stopped after, and started before, the
+# compositor that uses it.
 CANDIDATES="display-manager.service gdm.service gdm3.service lightdm.service
-sddm.service lxdm.service xdm.service greetd.service weston.service
-cage.service cog.service sway.service plasma-kiosk.service kiosk.service"
+sddm.service lxdm.service xdm.service greetd.service
+weston-graphical-session.service weston.service
+cage.service cog.service sway.service plasma-kiosk.service kiosk.service
+seatd-weston.service"
 
 wait_s=15
 
@@ -77,6 +85,12 @@ restore_units() {
 	have_systemd || { echo "$NOSYSTEMD"; return 0; }
 	units=$(cat "$1")
 	[ -n "$units" ] || { echo "DISPLAY-GUARD none"; return 0; }
+	# Reverse the recorded (stop) order: seat daemon first, compositor last.
+	rev=
+	for u in $units; do
+		rev="$u $rev"
+	done
+	units=$rev
 	for u in $units; do
 		systemctl start "$u" || :
 	done

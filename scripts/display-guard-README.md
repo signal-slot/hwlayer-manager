@@ -17,15 +17,18 @@ board; POSIX sh, needs `systemctl`.
   command; a missing or non-numeric value is a usage error (exit 2).
 - `detect`: print each active display unit, one per line. Candidates are a
   fixed list: display-manager, gdm, gdm3, lightdm, sddm, lxdm, xdm, greetd,
-  weston, cage, cog, sway, plasma-kiosk and kiosk (all `.service`). A unit
+  weston-graphical-session, weston, cage, cog, sway, plasma-kiosk, kiosk and
+  seatd-weston (all `.service`). A unit
   counts when `systemctl is-active` says `active`.
 - `stop STATEFILE`: stop each active unit. STATEFILE is named by the caller
   (under `/tmp` on the board). Each unit is written to STATEFILE before it is
   stopped, so a half-failed stop is still restored. Prints
   `DISPLAY-GUARD stopped <unit>` or `DISPLAY-GUARD stop-failed <unit>` per
   unit, or `DISPLAY-GUARD none` (with an empty STATEFILE) when nothing was
-  active.
-- `restore STATEFILE`: `systemctl start` every recorded unit, then wait up to
+  active. Units are stopped in list order, so `weston-graphical-session` and
+  `weston` go before the seat daemon `seatd-weston`.
+- `restore STATEFILE`: `systemctl start` every recorded unit, in the reverse
+  of the stop order (`seatd-weston` before the compositor), then wait up to
   `--wait` seconds for each to be active. Prints
   `DISPLAY-GUARD restored <unit> active` or
   `DISPLAY-GUARD restore-failed <unit> <state>` per unit. An empty STATEFILE
