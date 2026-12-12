@@ -1,0 +1,24 @@
+# SYNTHETIC fixture: made-up console of the readiness app for the host rehearsal scripts/am62p-r5f-readiness-session-dryrun.test.sh; not a board log, no figure here was observed
+*** Booting Zephyr OS build v4.5.0 ***
+readiness: two-plane readiness wait on the AM62P MCU R5F, stub hardware layer, no display, not a display result
+READINESS reps 32 vsync_ms 16 set_delay_ms 20..26 ready_timeout_ms 50 latch_timeout_ms 200
+CLOCK assumed_hz 800000000 measured_hz 800000000 window_ms 100 system_timer_hz 25000000
+SCENE 1 start: cycle counter counts, engine with readiness ops, out-of-table tokens refused, first frame presented: ok
+TIME 2 ready-isr set-to-wake: count 32 cycles min 1037 max 1937 mean 1337 ns min 1296 max 2421 mean 1671
+TIME 2 ready-isr set-to-write: count 32 cycles min 3037 max 3937 mean 3337 ns min 3796 max 4921 mean 4171
+SCENE 2 ready-isr: flag set from a k_timer interrupt, reps 32, presented 32, plane writes in the signaller 0, flag cleared at latch: ok
+TIME 3 ready-thread set-to-wake: count 32 cycles min 937 max 1537 mean 1137 ns min 1171 max 1921 mean 1421
+TIME 3 ready-thread set-to-write: count 32 cycles min 2937 max 3537 mean 3137 ns min 3671 max 4421 mean 3921
+SCENE 3 ready-thread: flag set from a second thread, reps 32, presented 32, plane writes in the signaller 0, flag cleared at latch: ok
+TIME 4 failed-isr set-to-wake: count 32 cycles min 1037 max 1837 mean 1287 ns min 1296 max 2296 mean 1608
+TIME 4 failed-isr set-to-dropped: count 32 cycles min 20037 max 21037 mean 20537 ns min 25046 max 26296 mean 25671
+SCENE 4 failed-isr: failure reported from a k_timer interrupt, reps 32, dropped 32, no plane written: ok
+TIME 5 failed-thread set-to-wake: count 32 cycles min 937 max 1437 mean 1087 ns min 1171 max 1796 mean 1358
+TIME 5 failed-thread set-to-dropped: count 32 cycles min 19037 max 20037 mean 19537 ns min 23796 max 25046 mean 24421
+SCENE 5 failed-thread: failure reported from a second thread, reps 32, dropped 32, no plane written: ok
+TIME 6 timeout present-to-dropped: count 32 cycles min 40000037 max 40900037 mean 40300037 ns min 50000046 max 51125046 mean 50375046
+SCENE 6 timeout: no signal, readiness timeout 50 ms, reps 32, dropped 32, not before the timeout, at most 10 ms after it, no plane written: ok
+SCENE 7 after: frame without a token written by the commit, presented: ok
+STACK main unused 9544 of 16384
+SUMMARY writes 67 isr_writes 0 vsyncs 403
+RESULT PASS (scenes 1-7, reps 32, checks failed 0)
