@@ -168,6 +168,44 @@ follow the instruction count, so its cycle and ns figures mean nothing. Its
 output, as a fixture of the log check, is
 [host/fixtures/pass.log](host/fixtures/pass.log).
 
+## PMU lines (counter read-backs and calibration)
+
+Added after the `docs/am62p-r5f-cycle-counter-source.md` handoff. The cycle
+counter source note's open points (a) to (e) were **not** in the app before
+(read from `src/`, 2026-12-12: `ccnt_enable` printed nothing; no `k_cycle_get_32`
+beside any PMU delta; no `PMOVSR` read; no overhead line; only the CLOCK line's
+100 ms window as a clock check). They are now, on new `PMU` lines. The
+`READINESS`, `CLOCK`, `SCENE`, `TIME`, `STACK`, `SUMMARY` and `RESULT` lines
+are unchanged. Nothing printed here has been run on a board; the figures in the
+examples are placeholders.
+
+| Handoff point | Line | Where |
+| --- | --- | --- |
+| (a) PMCR and PMCNTENSET read-back | `PMU enable pmcr 0x<hex> pmcntenset 0x<hex> pmovsr 0x<hex>`, once, after `READINESS`. PMCNTENSET bit 31 clear means the enable was refused | `src/main.c` `main`, `src/ccnt.c` |
+| (b) 25 MHz delta next to each PMU delta | `PMU span <n> <name> <metric>: count <c> pmu_cycles_mean <m> ticks25 min <a> max <b> mean <t> tb_count <c> pmovsr 0x<hex>`, one after each `TIME` line, over the same repetitions and the same spans (`k_cycle_get_32()`, 25 MHz, ticks of 40 ns). The 25 MHz stamp is taken before the PMU stamp at the signal (and after it at the wake, the write and the drop), so a ticks25 span holds one extra counter read at each end that the PMU span does not. Aggregates, not per-repetition pairs, to keep the 16 KB console buffer | `src/main.c` `stat_add_tb`, `stat_print_tb`; `src/hw_stub.c` |
+| (c) PMOVSR overflow bit | the `pmovsr` field of every `PMU span` and `PMU calib` line; read, then bit 31 cleared, so it says "wrapped since the previous PMU line". One per timed scene, not per repetition | `ccnt_pmovsr_take` |
+| (d) read overhead | `PMU overhead pmccntr: pairs 1024 min <c> median <c> unit pmu_cycles` and the same for `k_cycle_get_32` (`unit ticks25`): back-to-back read pairs, interrupts not locked, median from a 256-bin histogram. Printed, never subtracted | `src/main.c` `overhead_line`, in scene 1 |
+| (e) f_core calibration | `PMU calib <i>: busy_wait_us 10000 ticks25 <t> pmu_cycles <p> f_core_hz <hz> pmovsr 0x<hex>`, three spans of `k_busy_wait(10000)`, both counters read around it; `f_core_hz = pmu_cycles * 25000000 / ticks25` (the 25 MHz is `system_timer_hz` of the CLOCK line). Independent of the CLOCK line's 100 ms window | `src/main.c` `calib_lines`, in scene 1 |
+
+`PMU enable`, `overhead` and `calib` lines come before the first `SCENE`
+line (they run in scene 1's body, after the `CLOCK` line, before `SCENE 1`).
+
+The host check accepts these lines (see [Host check](#host-check)); a log
+without them still passes with a note.
+
+**Mapping to `scripts/am62p-r5f-pmu-calib.py`** (plan item `pmu-calib`; it
+had not merged when this was written, so this follows its input fields
+`kind`, `name`, `pmu_delta`, `ref_delta`, `overflow`, `overhead` as the
+script's header lists them in the review branch; check against its README
+once merged): a `PMU calib` line is `kind=cal`, `pmu_delta=<pmu_cycles>`,
+`ref_delta=<ticks25>`, `overflow=` bit 31 of `pmovsr` (0 or 1); a `PMU span`
+line is `kind=span`, `name=<name>/<metric>`, `pmu_delta=<pmu_cycles_mean>`,
+`ref_delta=<ticks25 mean>`, `overflow=` bit 31 of `pmovsr` (these are means
+over `count` repetitions, not single spans); a `PMU overhead pmccntr` line is
+`kind=overhead`, `pmu_delta=<min>` (or `<median>`; say which). The `PMU`
+lines are `key value` pairs separated by spaces, so a short awk or sed turns
+them into its `key=value` form.
+
 ## Output
 
 One line each, in this order (the figures are placeholders):
@@ -176,6 +214,7 @@ One line each, in this order (the figures are placeholders):
 readiness: two-plane readiness wait on the AM62P MCU R5F, stub hardware layer, no display, not a display result
 READINESS reps 32 vsync_ms 16 set_delay_ms 20..26 ready_timeout_ms 50 latch_timeout_ms 200
 CLOCK assumed_hz 800000000 measured_hz <hz> window_ms 100 system_timer_hz 25000000
+(PMU enable / PMU overhead / PMU calib lines, see "PMU lines"; PMU span lines follow each TIME line)
 SCENE 1 start: cycle counter counts, engine with readiness ops, out-of-table tokens refused, first frame presented: ok
 TIME 2 ready-isr set-to-wake: count 32 cycles min <c> max <c> mean <c> ns min <ns> max <ns> mean <ns>
 TIME 2 ready-isr set-to-write: count 32 cycles min ... 
@@ -216,7 +255,7 @@ ssh before a session ends ([docs/am62p-torizon-recovery.md](../../../docs/am62p-
 ## Host check
 
 [host/check-readiness-log.sh](host/check-readiness-log.sh) (POSIX `sh` and
-`awk`) takes a captured log and checks the `READINESS` and `CLOCK` lines,
+`awk`) takes a captured log and checks the `READINESS` and `CLOCK` lines, the `PMU` lines if present (format; calib deltas non-zero; overhead min <= median; span count equal to its `TIME` line's; ticks25 min <= mean <= max; a refused enable is a note),
 the seven `SCENE` lines (order, names, `ok`/`FAIL`), the `TIME` lines each
 scene that ran owes (format, min <= mean <= max, ns matching cycles at
 `assumed_hz` within 1 ns, count equal to the repetitions for a scene that
@@ -230,7 +269,7 @@ sh tests/board/am62p_r5f_readiness/host/check-readiness-log.test.sh
 ```
 
 runs it on the fixtures in `host/fixtures/` (`pass.log` from the QEMU smoke
-run; `fail.log`, synthetic; `truncated.log` and `missing-result.log`, cut
+run, without PMU lines; `pass-pmu.log`, synthetic: `pass.log` plus made-up PMU lines, not a run; `fail.log`, synthetic; `truncated.log` and `missing-result.log`, cut
 from `pass.log`) and on variants it makes from `pass.log` (CRLF, a partial
 line, a short `RESULT`, contradictions, a wrong count, ns that do not match
 the cycles, a missing `CLOCK` or `TIME` line, scenes out of order or

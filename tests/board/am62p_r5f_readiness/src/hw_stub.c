@@ -54,6 +54,7 @@ static int stub_set_app_buffer(const void *dev, const struct ce_twoplane_buf *bu
 	unsigned int key = irq_lock();
 
 	hw_stub.last_app_write_ccnt = ccnt_read();
+	hw_stub.last_app_write_tb = k_cycle_get_32();
 	hw_stub.shadow.app = *buf;
 	wrote();
 	irq_unlock(key);

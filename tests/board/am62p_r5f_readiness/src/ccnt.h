@@ -19,6 +19,16 @@
  */
 void ccnt_enable(void);
 
+/* Read-backs of PMCR, PMCNTENSET (bit 31 = the cycle counter is enabled) and
+ * PMOVSR (bit 31 = it wrapped), for the "PMU enable" line.
+ */
+uint32_t ccnt_pmcr(void);
+uint32_t ccnt_pmcntenset(void);
+uint32_t ccnt_pmovsr(void);
+
+/* PMOVSR, then clears its cycle-counter bit (write-one-to-clear). */
+uint32_t ccnt_pmovsr_take(void);
+
 /* PMCCNTR. 32 bits: wraps after 2^32 cycles (5.4 s at 800 MHz); the app
  * times intervals far shorter than that, as unsigned differences.
  */

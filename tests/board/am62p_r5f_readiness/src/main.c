@@ -141,6 +141,7 @@ static struct {
 	uint32_t kind;
 	uint32_t token;
 	volatile uint32_t t_set;      /* PMCCNTR just before the signal */
+	volatile uint32_t tb_set;     /* k_cycle_get_32 (25 MHz) just before t_set */
 	volatile bool set_done;       /* t_set is valid */
 	volatile uint32_t failed_req; /* SIG_FAILED: the token, for the engine thread */
 	volatile int rc;              /* ce_twoplane_token_ready's return */
@@ -149,6 +150,7 @@ static struct {
 	volatile uint32_t writes_after;
 	volatile uint32_t fired;
 	volatile uint32_t t_wake;     /* PMCCNTR as the engine thread's wait returned */
+	volatile uint32_t tb_wake;    /* k_cycle_get_32 just after t_wake */
 	volatile bool wake_seen;
 } sig;
 
@@ -162,6 +164,7 @@ static void signal_now(void)
 {
 	sig.writes_before = hw_stub.writes;
 	sig.in_isr = k_is_in_isr();
+	sig.tb_set = k_cycle_get_32();
 	sig.t_set = ccnt_read();
 	if (sig.kind == SIG_FAILED) {
 		sig.failed_req = sig.token;
@@ -240,9 +243,11 @@ static void wake_wait(int32_t ms)
 
 	compiler_barrier();
 	uint32_t now = ccnt_read();
+	uint32_t tb_now = k_cycle_get_32();
 
 	if (post && !sig.wake_seen) {
 		sig.t_wake = now;
+		sig.tb_wake = tb_now;
 		sig.wake_seen = true;
 	}
 }
@@ -254,6 +259,11 @@ struct stat {
 	uint32_t min;
 	uint32_t max;
 	uint64_t sum;
+	/* the same spans on the 25 MHz system timer (k_cycle_get_32), in ticks */
+	uint32_t tb_count;
+	uint32_t tb_min;
+	uint32_t tb_max;
+	uint64_t tb_sum;
 };
 
 static void stat_add(struct stat *s, uint32_t cycles)
@@ -268,6 +278,18 @@ static void stat_add(struct stat *s, uint32_t cycles)
 	s->count++;
 }
 
+static void stat_add_tb(struct stat *s, uint32_t ticks)
+{
+	if (s->tb_count == 0 || ticks < s->tb_min) {
+		s->tb_min = ticks;
+	}
+	if (s->tb_count == 0 || ticks > s->tb_max) {
+		s->tb_max = ticks;
+	}
+	s->tb_sum += ticks;
+	s->tb_count++;
+}
+
 static void stat_print(unsigned int scene, const char *name, const char *metric,
 		       const struct stat *s)
 {
@@ -277,6 +299,22 @@ static void stat_print(unsigned int scene, const char *name, const char *metric,
 	       scene, name, metric, s->count, s->min, s->max, mean,
 	       (uint32_t)ccnt_to_ns(s->min), (uint32_t)ccnt_to_ns(s->max),
 	       (uint32_t)ccnt_to_ns(mean));
+}
+
+/* "PMU span": the 25 MHz delta of the same spans as the TIME line before it,
+ * the mean PMU delta (cycles) of those spans, and PMOVSR (read, then cleared:
+ * the bit says the PMU cycle counter wrapped since the previous PMU line).
+ */
+static void stat_print_tb(unsigned int scene, const char *name, const char *metric,
+			  const struct stat *s)
+{
+	uint32_t pmean = s->count == 0 ? 0 : (uint32_t)(s->sum / s->count);
+	uint32_t tmean = s->tb_count == 0 ? 0 : (uint32_t)(s->tb_sum / s->tb_count);
+
+	printk("PMU span %u %s %s: count %u pmu_cycles_mean %u ticks25 min %u max %u mean %u "
+	       "tb_count %u pmovsr 0x%08x\n",
+	       scene, name, metric, s->count, pmean, s->tb_min, s->tb_max, tmean, s->tb_count,
+	       ccnt_pmovsr_take());
 }
 
 /* ---- The engine ----------------------------------------------------- */
@@ -404,6 +442,73 @@ static void measure_clock(void)
 	       (unsigned int)sys_clock_hw_cycles_per_sec());
 }
 
+/* "PMU overhead": back-to-back read pairs (end - start, nothing between), for
+ * PMCCNTR and for k_cycle_get_32, interrupts not locked: the minimum and the
+ * median of OVERHEAD_PAIRS pairs (a histogram, differences above
+ * OVERHEAD_BINS - 1 land in the last bin). The timed spans are not corrected
+ * with it.
+ */
+enum { OVERHEAD_PAIRS = 1024, OVERHEAD_BINS = 256 };
+
+static void overhead_line(const char *which, bool pmu)
+{
+	static uint16_t hist[OVERHEAD_BINS];
+	uint32_t min = UINT32_MAX;
+
+	for (unsigned int i = 0; i < OVERHEAD_BINS; i++) {
+		hist[i] = 0;
+	}
+	for (unsigned int i = 0; i < OVERHEAD_PAIRS; i++) {
+		uint32_t a = pmu ? ccnt_read() : k_cycle_get_32();
+		uint32_t b = pmu ? ccnt_read() : k_cycle_get_32();
+		uint32_t d = b - a;
+
+		if (d < min) {
+			min = d;
+		}
+		hist[d < OVERHEAD_BINS ? d : OVERHEAD_BINS - 1]++;
+	}
+	uint32_t seen = 0;
+	uint32_t median = 0;
+
+	for (unsigned int i = 0; i < OVERHEAD_BINS; i++) {
+		seen += hist[i];
+		if (seen * 2 >= OVERHEAD_PAIRS) {
+			median = i;
+			break;
+		}
+	}
+	printk("PMU overhead %s: pairs %u min %u median %u unit %s\n", which,
+	       (unsigned int)OVERHEAD_PAIRS, min, median, pmu ? "pmu_cycles" : "ticks25");
+}
+
+/* "PMU calib": k_busy_wait(CALIB_US) timed with both counters; f_core_hz =
+ * pmu_cycles * system_timer_hz / ticks25 (integer, rounded down). The
+ * span includes one read of each counter. Not the CLOCK line's window.
+ */
+enum { CALIB_US = 10000, CALIB_SPANS = 3 };
+
+static void calib_lines(void)
+{
+	for (unsigned int i = 0; i < CALIB_SPANS; i++) {
+		uint32_t b0 = k_cycle_get_32();
+		uint32_t p0 = ccnt_read();
+
+		k_busy_wait(CALIB_US);
+
+		uint32_t p1 = ccnt_read();
+		uint32_t b1 = k_cycle_get_32();
+		uint32_t ticks = b1 - b0;
+		uint32_t cycles = p1 - p0;
+		uint32_t hz = ticks == 0 ? 0
+			: (uint32_t)((uint64_t)cycles * sys_clock_hw_cycles_per_sec() / ticks);
+
+		printk("PMU calib %u: busy_wait_us %u ticks25 %u pmu_cycles %u f_core_hz %u "
+		       "pmovsr 0x%08x\n",
+		       i + 1, (unsigned int)CALIB_US, ticks, cycles, hz, ccnt_pmovsr_take());
+	}
+}
+
 static bool scene_start(ce_engine **out)
 {
 	static const struct {
@@ -423,6 +528,9 @@ static bool scene_start(ce_engine **out)
 	k_busy_wait(10);
 	CHECK(ccnt_read() != p0);
 	measure_clock();
+	overhead_line("pmccntr", true);
+	overhead_line("k_cycle_get_32", false);
+	calib_lines();
 	CHECK(clock_measured_hz != 0);
 
 	CHECK(CE_ABI_CHECK());
@@ -497,6 +605,8 @@ static bool ready_rep(ce_engine *engine, bool from_isr, unsigned int rep, struct
 
 	const uint32_t d_wake = sig.t_wake - sig.t_set;
 	const uint32_t d_write = hw_stub.last_app_write_ccnt - sig.t_set;
+	const uint32_t tb_wake = sig.tb_wake - sig.tb_set;
+	const uint32_t tb_write = hw_stub.last_app_write_tb - sig.tb_set;
 
 	CHECK((int32_t)d_wake >= 0 && (int32_t)d_write > 0);
 	CHECK(on_screen(next, 0));
@@ -507,6 +617,8 @@ static bool ready_rep(ce_engine *engine, bool from_isr, unsigned int rep, struct
 	CHECK(hw_stub.isr_writes == 0);
 	stat_add(to_wake, d_wake);
 	stat_add(to_write, d_write);
+	stat_add_tb(to_wake, tb_wake);
+	stat_add_tb(to_write, tb_write);
 	cur_app = next;
 	return true;
 }
@@ -555,6 +667,7 @@ static bool failed_rep(ce_engine *engine, bool from_isr, unsigned int rep, struc
 	CHECK(wait_event(engine, &e, k_uptime_get() + EVENT_WAIT_MS) == 1);
 
 	const uint32_t t_drop = ccnt_read();
+	const uint32_t tb_drop = k_cycle_get_32();
 
 	CHECK(e.kind == CE_EVENT_DROPPED && e.submission == s);
 
@@ -580,10 +693,14 @@ static bool failed_rep(ce_engine *engine, bool from_isr, unsigned int rep, struc
 
 	const uint32_t d_wake = sig.t_wake - sig.t_set;
 	const uint32_t d_drop = t_drop - sig.t_set;
+	const uint32_t tb_wake = sig.tb_wake - sig.tb_set;
+	const uint32_t tb_dropd = tb_drop - sig.tb_set;
 
 	CHECK((int32_t)d_wake >= 0 && (int32_t)d_drop > 0);
 	stat_add(to_wake, d_wake);
 	stat_add(to_drop, d_drop);
+	stat_add_tb(to_wake, tb_wake);
+	stat_add_tb(to_drop, tb_dropd);
 	return true;
 }
 
@@ -607,12 +724,14 @@ static bool timeout_rep(ce_engine *engine, struct stat *to_drop, int64_t *late_m
 
 	const uint32_t writes = hw_stub.writes;
 	const uint32_t c0 = ccnt_read();
+	const uint32_t b0 = k_cycle_get_32();
 
 	CHECK(present2(engine, next, SAFETY_0, &s) == CE_OK);
 	CHECK(backend.held && hw_stub.writes == writes);
 	CHECK(wait_event(engine, &e, k_uptime_get() + EVENT_WAIT_MS) == 1);
 
 	const uint32_t c1 = ccnt_read();
+	const uint32_t b1 = k_cycle_get_32();
 	const int64_t t1 = k_uptime_get();
 
 	CHECK(e.kind == CE_EVENT_DROPPED && e.submission == s);
@@ -628,6 +747,7 @@ static bool timeout_rep(ce_engine *engine, struct stat *to_drop, int64_t *late_m
 		*late_max_ms = t1 - t0 - READY_TIMEOUT_MS;
 	}
 	stat_add(to_drop, c1 - c0);
+	stat_add_tb(to_drop, b1 - b0);
 	return true;
 }
 
@@ -680,7 +800,9 @@ static void run_ready(ce_engine *engine, unsigned int n, bool from_isr)
 		ok = ready_rep(engine, from_isr, rep, &to_wake, &to_write);
 	}
 	stat_print(n, scene_names[n], "set-to-wake", &to_wake);
+	stat_print_tb(n, scene_names[n], "set-to-wake", &to_wake);
 	stat_print(n, scene_names[n], "set-to-write", &to_write);
+	stat_print_tb(n, scene_names[n], "set-to-write", &to_write);
 	printk("SCENE %u %s: flag set from %s, reps %u, presented %u, plane writes in the "
 	       "signaller 0, flag cleared at latch: %s\n",
 	       n, scene_names[n], from_isr ? "a k_timer interrupt" : "a second thread",
@@ -701,7 +823,9 @@ static void run_failed(ce_engine *engine, unsigned int n, bool from_isr)
 		ok = failed_rep(engine, from_isr, rep, &to_wake, &to_drop);
 	}
 	stat_print(n, scene_names[n], "set-to-wake", &to_wake);
+	stat_print_tb(n, scene_names[n], "set-to-wake", &to_wake);
 	stat_print(n, scene_names[n], "set-to-dropped", &to_drop);
+	stat_print_tb(n, scene_names[n], "set-to-dropped", &to_drop);
 	printk("SCENE %u %s: failure reported from %s, reps %u, dropped %u, no plane written: "
 	       "%s\n",
 	       n, scene_names[n], from_isr ? "a k_timer interrupt" : "a second thread",
@@ -731,6 +855,7 @@ static void run_timeout(ce_engine *engine, unsigned int n)
 		ok = false;
 	}
 	stat_print(n, scene_names[n], "present-to-dropped", &to_drop);
+	stat_print_tb(n, scene_names[n], "present-to-dropped", &to_drop);
 	printk("SCENE %u %s: no signal, readiness timeout %u ms, reps %u, dropped %u, not before "
 	       "the timeout, at most %u ms after it, no plane written: %s\n",
 	       n, scene_names[n], (unsigned int)READY_TIMEOUT_MS, (unsigned int)TEST_REPS,
@@ -753,6 +878,8 @@ int main(void)
 	       (unsigned int)TEST_REPS, (unsigned int)VSYNC_MS, (unsigned int)SET_DELAY_MS,
 	       (unsigned int)(SET_DELAY_MS + SET_DELAY_SPREAD - 1), (unsigned int)READY_TIMEOUT_MS,
 	       (unsigned int)LATCH_TIMEOUT_MS);
+	printk("PMU enable pmcr 0x%08x pmcntenset 0x%08x pmovsr 0x%08x\n", ccnt_pmcr(),
+	       ccnt_pmcntenset(), ccnt_pmovsr());
 
 	scene_line(1, scene_start(&engine),
 		   "cycle counter counts, engine with readiness ops, out-of-table tokens "

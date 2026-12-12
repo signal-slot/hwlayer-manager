@@ -101,6 +101,30 @@ BEGIN {
 	}
 	next
 }
+/^PMU / {
+	# PMU lines (README.md "PMU lines"): optional, checked when present.
+	if ($0 ~ /^PMU enable pmcr 0x[0-9a-f]{8} pmcntenset 0x[0-9a-f]{8} pmovsr 0x[0-9a-f]{8}$/) {
+		pmu_enable++
+		pmu_en_set = substr($6, 3, 1)
+		if (index("89abcdef", pmu_en_set) == 0) pmu_refused = 1
+	} else if ($0 ~ /^PMU overhead [A-Za-z0-9_]+: pairs [0-9]+ min [0-9]+ median [0-9]+ unit [a-z0-9_]+$/) {
+		pmu_overhead++
+		if ($7 + 0 > $9 + 0) { print "fail PMU overhead min above median: " $0; bad++ }
+	} else if ($0 ~ /^PMU calib [0-9]+: busy_wait_us [0-9]+ ticks25 [0-9]+ pmu_cycles [0-9]+ f_core_hz [0-9]+ pmovsr 0x[0-9a-f]{8}$/) {
+		pmu_calib++
+		if ($7 + 0 == 0 || $9 + 0 == 0) { print "fail PMU calib with a zero delta: " $0; bad++ }
+	} else if ($0 ~ /^PMU span [0-9]+ [a-z-]+ [a-z-]+: count [0-9]+ pmu_cycles_mean [0-9]+ ticks25 min [0-9]+ max [0-9]+ mean [0-9]+ tb_count [0-9]+ pmovsr 0x[0-9a-f]{8}$/) {
+		pmu_span++
+		m = $5; sub(/:$/, "", m)
+		k = ($3 + 0) " " m
+		if (k in tl && ($7 + 0) != tc[k]) { print "fail PMU span " k ": count differs from its TIME line"; bad++ }
+		if (($18 + 0) != ($7 + 0)) { print "fail PMU span " k ": tb_count differs from count"; bad++ }
+		if (($12 + 0) > ($16 + 0) || ($16 + 0) > ($14 + 0)) { print "fail PMU span " k ": ticks25 min/mean/max order"; bad++ }
+	} else {
+		print "note: malformed PMU line ignored: " $0
+	}
+	next
+}
 /^FAIL / { fails++; next }
 /^RESULT/ {
 	if ($0 ~ /^RESULT (PASS|FAIL)( \(.*\))?$/) {
@@ -182,6 +206,12 @@ END {
 		} else {
 			print "ok time " n " " name[n] " " kp[2] ": count " tc[k] " cycles min " cmin[k] " max " cmax[k]
 		}
+	}
+	if (pmu_enable > 0) {
+		print "ok PMU enable line, overhead " pmu_overhead ", calib " pmu_calib ", spans " pmu_span
+		if (pmu_refused) print "note: PMU enable read-back shows PMCNTENSET bit 31 clear (the enable was refused)"
+	} else {
+		print "note: no PMU lines (an older image)"
 	}
 	if (result == "") {
 		if (missing != "") {
