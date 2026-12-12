@@ -332,6 +332,14 @@ compiler did not drop the calls after the NULL check (this settles the
 "not checked" point above for that build). Which option to take is the
 owner's decision.
 
+Board facts (2026-12-12): read from source, in
+[am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md):
+the MCU R5F's TISCI host ID is 30 (`MCU_0_R5_0`), and its secure-proxy
+threads are 18 (receive) and 19 (send) on `DMASS0_SEC_PROXY_0`. The same
+document reports an open disagreement: TI's TISCI guide names the interrupt
+`MCU_R5FSS0_CORE0/CPU0_INTR_79` for thread 18, while `tisci_poll.h` says the
+R5F has no secure-proxy line in its VIM; it is not measured which is right.
+
 ## B6. Register access on Armv7-R
 
 Read from source, `driver/rust/src/mmio.rs`:
