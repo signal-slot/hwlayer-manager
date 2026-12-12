@@ -22,8 +22,10 @@
 #   TORIZON NOT-UP <reason>
 # A remote line starting with 'TORIZON ' is shown as 'REMOTE-TORIZON ...', so
 # only this script's own line starts with 'TORIZON '.
-# IPv4 and MAC addresses are masked, serial-number lines are removed from the output; the
-# remote command prints no host name, and the destination is never printed.
+# IPv4, IPv6 and MAC addresses and host names in remote lines (a word after
+# 'host'/'hostname', user@host, dotted names, <name>-<digits> device names)
+# are replaced by <redacted>, <ip> or <mac>; serial-number lines are removed.
+# The destination is never printed.
 # Exit: 0 only on TORIZON UP, 1 not up, 2 usage.
 
 before=
@@ -81,12 +83,21 @@ END") ;;
 *) nu "incomplete answer" ;;
 esac
 
-# scrub: IPv4 addresses and serial lines
-out=$(printf '%s\n' "$raw" | sed '/^END$/d' |
-	sed -e 's/[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/<ip>/g' \
-		-e 's/[0-9A-Fa-f][0-9A-Fa-f]\(:[0-9A-Fa-f][0-9A-Fa-f]\)\{5\}/<mac>/g' \
+# scrub: serial lines, IPv4/IPv6/MAC addresses, host names. Host names are
+# found by shape: the word after host/hostname, user@host, names with a dot
+# and an alphabetic last label, and names ending in -<4+ digits>.
+out=$(printf '%s\n' "$raw" | sed '/^END$/d' | grep -vi 'serial' |
+	sed -E -e 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' \
+		-e 's/[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}/<mac>/g' \
+		-e 's/([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}/<ip6>/g' \
+		-e 's/[0-9A-Fa-f:]*[0-9A-Fa-f]*::[0-9A-Fa-f:]*/<ip6>/g' \
 		-e 's/^TORIZON /REMOTE-TORIZON /' |
-	grep -vi 'serial')
+	sed -E -e '/^(BOOT_ID|DATE|PROC_UPTIME|KERNEL) /!{' \
+		-e 's/(^|[^A-Za-z0-9_-])([Hh]ost(name)?[ =:]+)[A-Za-z0-9_.-]+/\1\2<redacted>/g' \
+		-e 's/[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+/<redacted>/g' \
+		-e 's/[A-Za-z0-9_-]*[A-Za-z_-][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*\.[A-Za-z]{2,}([^A-Za-z0-9_.-]|$)/<redacted>\2/g' \
+		-e 's/[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*-[0-9]{4,}/<redacted>/g' \
+		-e '}')
 printf '%s\n' "$out"
 
 os=$(printf '%s\n' "$out" | grep -E '^OS_(ID|NAME|PRETTY_NAME) ' | tr 'A-Z' 'a-z')
