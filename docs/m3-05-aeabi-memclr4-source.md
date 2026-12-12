@@ -1,8 +1,11 @@
 # Which object supplies `__aeabi_memclr4` in the Zephyr R5F image (source study for M3-05)
 
 Status: source read, written 2026-12-09. **This document claims nothing about the board or the real firmware link.** No
-Zephyr image was built, no map file was read, no board was used. The answer below is a prediction from public sources.
-It stays **not measured** until a `zephyr.map` from a west build of `tests/board/am62p_r5f` or
+Zephyr image was built and no board was used. The prediction below comes from public sources. Since 2026-12-11 one map
+has been read: that of the link probe `tests/board/am62p_r5f_m3_03_link`, re-read by `scripts/check-am62p-m3-03-link.sh`.
+It confirms the prediction for the probe link (**observed**, see the Result line below). For the M3-03 image itself the
+answer stays **not measured**, because yakogl's display drivers do not build for the 32-bit R5F
+([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). It stays so until a `zephyr.map` from a west build of `tests/board/am62p_r5f` or
 `tests/board/am62p_r5f_m3_03` has been read with the command in [Confirmation](#confirmation-on-the-board-session).
 
 It serves the open part of M3-05 in [`open-issues.md`](open-issues.md) ("which object supplied `__aeabi_memclr4`
@@ -150,8 +153,9 @@ Expected if this study is right (not measured):
 A different provider (picolibc's `bzero.c` member) would mean the link order or the CMake placement is not what is read
 above; record it and do not adjust this prediction afterwards.
 
-Result: **not measured** (no map exists yet; the build items `build-m3-03-zephyr` and `build-m3-03-z` of the plan
-produce it).
+Result: **not measured** for the M3-03 image (no map of it exists; its display drivers do not build for the R5F, see
+[`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). The link probe's map was read and confirms the provider,
+**observed** (next paragraph).
 
 Confirmation (link probe, 2026-12-11): **observed**, for the link probe only. In the map of the probe link (stub
 hardware layer, not the M3-03 image), `__aeabi_memclr4` is supplied by
