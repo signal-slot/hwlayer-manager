@@ -391,6 +391,25 @@ in the VM on 2026-12-12 (exit 0, QEMU/TCG, Ubuntu 6.8.0-147 kernel):
 [`vkms-vm-test-2026-12-12-outfence.md`](vkms-vm-test-2026-12-12-outfence.md).
 A vkms run says nothing about any SoC.
 
+**Record format and the kernel timestamp (host-tested; not measured on a
+board).** The `out_fence_timing` record keeps its fields and their order
+(`frame` to `t_release_readable_ns`). Two fields are appended at the end:
+`t_fence_kernel_ns`, the kernel's own signal time of the out-fence
+(`SYNC_IOC_FILE_INFO` `timestamp_ns`, `CLOCK_MONOTONIC` nanoseconds, read
+with `composition_fd::sync_file::signal_time_ns` once the fence is
+readable), and `kernel_fence_minus_flip_ns`, `t_fence_kernel_ns` minus
+`t_flip_kernel_ns` (signed; the event timestamp is also kernel time, so
+this difference is not affected by wakeup latency, unlike
+`fence_minus_flip_ns`). Both print `none` when a value is missing. If the
+ioctl fails (for example `ENOTTY`) the run goes on and prints one
+`out_fence_kernel_ts unavailable errno=<n>` line, once. The summary line
+gets `kernel_fence_minus_flip_ns_min`, `_median` and `_max` after its
+existing fields when at least one frame has the difference. Whether the
+event timestamp and the fence timestamp are taken from the same clock
+reading on a given driver is **not measured**; this is **host test** only
+(`tools/drm-harness/src/outfence_timing.rs` unit tests) until a board run
+cites it.
+
 **Not measured:** whether the out-fence signals before, with or after the
 page-flip event becomes readable on any board, and by how much; whether a
 producer gains time by waiting on the fence instead of the event.
