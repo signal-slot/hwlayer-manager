@@ -465,3 +465,41 @@ a later source study or board item.
    cold start), which only (b) and (c) can serve.
 
 No decision is taken here.
+
+## Recheck (2026-12-12, yakogl c5df3a1ad61996a9bce0d0a86a11d20bb71950ff)
+
+The yakogl lines cited above were checked again at the head of yakogl `main`,
+`c5df3a1ad61996a9bce0d0a86a11d20bb71950ff` (81 commits after
+`cff840fa56bc`). Earlier text is not rewritten; line numbers above stay as
+they were at `cff840fa56bc`.
+
+**read from source** (`git log cff840fa56bc..HEAD` and `git diff` on each path):
+
+- Unchanged, no commit touches them, so every line cited for them still
+  holds:
+  - `driver/include/yakogl_drv/tisci_poll.h` (`:1-8`, `:21-35`, `:24`);
+  - `driver/lib/tisci_zephyr/tisci_zephyr.c` (`:8`, `:46-54` and the call
+    table);
+  - `driver/drivers/firmware/tisci_power_on.c` (`:5-15`, `:41`);
+  - `driver/zephyr/Kconfig.am62p` (`:14-28`, `:30-37`, `:43`);
+  - `driver/drivers/display/display_am62p_dss_rust.c` and
+    `driver/drivers/mipi_dsi/dsi_cdns_rust.c`;
+  - `driver/dts/bindings/firmware/yakogl,tisci-power-on.yaml`.
+- Changed: `driver/zephyr/CMakeLists.txt`, one commit (`3143b1387`,
+  2026-12-11, an STM32MP2 probe feature list). It adds six lines before the
+  TISCI block, so the cited `:378-382` is now `:384-388`. The block's text is
+  the same (`if(CONFIG_YAKOGL_DRV_TISCI_ZEPHYR)` with `tisci_zephyr.c` and,
+  under `CONFIG_YAKOGL_DRV_TISCI_POWER_ON`, `tisci_power_on.c`).
+- `driver/drivers/firmware/` still holds only `tisci_power_on.c`; there is
+  still no `tisci_poll.c`, and no Kconfig symbol for a polling client or a
+  "no TISCI" build exists in `driver/zephyr/Kconfig.am62p`.
+- The Zephyr and hal_ti lines cited in sections 1, 2 and 4
+  (`mbox_ti_secproxy.c`, `tisci.c`, `drivers/firmware/tisci/Kconfig`,
+  `ti,secure-proxy.yaml`) are not in yakogl; they were read at Zephyr v4.5.0
+  and are not part of this recheck.
+
+**inferred**: no option is provided upstream. Option (c), a polling client,
+is still only named in comments (`tisci_poll.h`, `tisci_zephyr.c:8`); the
+files that would carry option (a) or (b) are unchanged. The open facts of
+section 6 are neither answered nor made easier by these 81 commits. No
+option is chosen here.
