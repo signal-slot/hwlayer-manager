@@ -40,6 +40,9 @@ sets the firmware name and firmware_class path, starts the core, copies new
 trace-buffer lines into the log every `--interval` seconds (also printing
 them as `trace: ...`, and new kernel lines as `dmesg: ...`), then restores
 the firmware_class path and — when the core is offline — the firmware name.
+At the end it makes the log mode 0644 and, when the log is in the state
+directory, that directory 0755 (the state file stays 0600), so the ssh login
+user can read a log written by a privileged run.
 The core is left running on purpose: a second stop fails on this board and
 a second image needs a reboot, so when the core is still running the
 firmware name is reported as `kept` instead of restored.
