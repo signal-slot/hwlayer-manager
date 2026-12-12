@@ -244,7 +244,7 @@ out-fence, handed to the producer per buffer by
 `DrmBackend::take_release_fence` from the replacing commit on, at most once
 per release (`crates/composition-drm/src/releasefence.rs`,
 `tests/release_fence.rs`; `tools/drm-harness` passes it with the producer's
-`Released` message; [`fences/out-fence-request.md`](fences/out-fence-request.md) §7).
+`Released` message; [`fences/out-fence-request.md`](fences/out-fence-request.md) §7). Board runs of `drm-harness out-fence-timing` (120 frames), `fence-caps` and the `fence_chain` example, observed 2026-12-12, portability evidence only, no claim about M1 to M3: Raspberry Pi 5 ([`fences/out-fence-rpi5-2026-12-12.md`](fences/out-fence-rpi5-2026-12-12.md)), Raspberry Pi 4 ([`fences/out-fence-rpi4-2026-12-12.md`](fences/out-fence-rpi4-2026-12-12.md)) and STM32MP257F-DK ([`fences/out-fence-stm32mp257f-dk-2026-12-12.md`](fences/out-fence-stm32mp257f-dk-2026-12-12.md)). On each, VERDICT out-fence-timing and fence-chain PASS; 119 of 120 frames had the out-fence and flip event in one poll wakeup (so the kernel's order is not visible) and 119 replaced buffers got a release fd. Not measured there: the kernel's signal time, the external-producer path, an unsignalled in-fence.
 Not implemented: behaviour with an unsignalled or errored fence in a kernel (not run), any
 suspension of `LatchTimeout`. Property presence in the recorded probes:
 [`fences/property-presence.md`](fences/property-presence.md) (recorded probe,
@@ -275,7 +275,7 @@ not a kernel-wide claim).
   release export in Rust, `DrmBackend::take_release_fence(buffer)`, giving
   the out-fence of the commit that replaced the buffer (shared by every
   buffer that commit releases); `None` means the buffer is free at its
-  `Released` event as without fences (read from source; not measured).
+  `Released` event as without fences (read from source and host-tested; run on three boards, observed 2026-12-12, see §3.4: [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md), [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md)).
 - **Failure behaviour:** a fence that signals with an error must lead to the
   frame being refused or the buffer not shown; not displaying is preferable
   to displaying garbage. This is DRM atomic behaviour for the commit and is
@@ -349,7 +349,7 @@ All of this would extend `crates/composition-ffi/include/composition_engine.h`
   the out-fence of the commit that took the buffer off screen, one per CRTC
   per commit and shared by the buffers that commit releases, at most once per
   release; see [`fences/out-fence-request.md`](fences/out-fence-request.md)
-  §7 (host-tested, not measured on a device).
+  §7 (host-tested; board runs observed 2026-12-12 on the [RPi5](fences/out-fence-rpi5-2026-12-12.md), [RPi4](fences/out-fence-rpi4-2026-12-12.md) and [STM32MP257F-DK](fences/out-fence-stm32mp257f-dk-2026-12-12.md): every replaced buffer got a release fd, portability evidence only).
 - The Rust FFI wrapper must reject a negative or invalid descriptor with a
   defined status, and return `CE_ERR_*` rather than ignore a fence the
   backend cannot honour (§3.1).
