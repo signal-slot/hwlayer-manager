@@ -113,12 +113,29 @@ gap study cites it).
 
 **Proposed change (prose):** accept `CONFIG_ARM` with a Cortex-R CPU in the
 check, and choose the default Rust target per architecture. For the R5F the
-choice is a question for upstream: `armv7r-none-eabihf` matches an image with
-`CONFIG_FPU=y`; `armv7r-none-eabi` keeps the "no FP registers in ISRs" rule.
+target is `armv7r-none-eabihf`, per [the float-ABI study](am62p-r5f-float-abi-source.md):
+
+- The image is hard-float: `-mfloat-abi=hard`, `CONFIG_FPU=y`,
+  `CONFIG_FP_HARDABI=y` (observed 2026-12-12 in a configure-only run of the
+  sibling link probe, which has the same three FP lines in `prj.conf`; the
+  M3-03 image's own configure stops in its build guard, so the same result is
+  inferred for it).
+- A staticlib built for `armv7r-none-eabi` (soft float) cannot be linked into
+  such an image: GNU ld refuses it (observed 2026-12-12). The rule behind the
+  message is inferred; binutils source was not read.
+- `armv7r-none-eabihf` links (observed 2026-12-12). So `armv7r-none-eabi` would
+  need `CONFIG_FPU=n` for the whole image, engine included (inferred, per the
+  study).
+- Caveat: the image is configured for a single-precision FPU (`+nofp.dp`),
+  while the Rust `eabihf` target emits double-precision VFP instructions
+  (observed in a disassembly, 2026-12-12). Whether the AM62P MCU R5F has
+  double-precision hardware was not read from any source (not measured). The
+  drivers should therefore stay free of `f64`; the link does not catch it.
+
 The gap study observed (2026-12-11) that the yakogl objects of an
-`armv7r-none-eabihf` archive contain no VFP instruction, which makes either
-choice workable but does not decide it. Keeping `YAKOGL_DRIVERS_RUST_TARGET`
-a cache variable lets an image override it.
+`armv7r-none-eabihf` archive contain no VFP instruction, which fits that
+advice. Keeping `YAKOGL_DRIVERS_RUST_TARGET` a cache variable lets an image
+override it.
 
 ## Draft B3: the Rust crate fails 31 layout assertions on `armv7r-none-eabihf`
 
