@@ -170,3 +170,33 @@ the correctness fix. That is **inferred** only.
 - The map of the Zephyr tree was read at the v4.5.0 files named above; the AM62P R5F is supported through this
   repository's own SoC files, not by a Zephyr board.
 - Nothing about the board, the DSS or the timing is observed or measured.
+
+## Recheck (2026-12-12, yakogl 686abdc)
+
+Rechecked against yakogl main, full commit `686abdc82c3d466482f9967b96ca2a3e1ad8cba1` (80 commits after
+`cff840fa56bc`, committed 2026-12-12). The earlier text above is not rewritten; it still names `cff840fa56bc`.
+
+**Unchanged (read from source).** `git log cff840fa56bc..686abdc82c3d -- <path>` printed nothing for each of the four
+yakogl files this study cites, and the git blob of each is identical at both commits, so every line number cited above
+is still valid:
+
+| File | Cited lines | Blob (same at both commits) |
+|---|---|---|
+| `driver/rust/src/mmio.rs` | `:3-11`, `:26-29`, `:42-141`, `:55-115`, `:118-141`, `:154-198` | `5aaa2e3704e3` |
+| `driver/drivers/display/display_am62p_dss_rust.c` | `:236-237`, `:345-352`, `:358-371` | `62b50508a8a2` |
+| `driver/rust/src/ip/ti_dss7.rs` | `:297-319`, `:353-363` | `6fd0750fff44` |
+| `driver/rust/src/soc/am62p/dss.rs` | `:46`, `:112-119`, `:253-303`, `:423-430`, `:466-484` | `e62b97de31a9` |
+
+**Moved or changed:** none of the cited lines. New lines: none needed.
+
+**Also looked at (read from source).** In `driver/rust/src` at that commit there is still no `target_arch = "arm"`
+implementation (grep, no hit), so the 32-bit `Hw` is still the barrier-free volatile fallback. The 80 new commits
+touch other SoCs (STM32MP2 display and power, GPU files) and tooling, not the AM62P DSS path.
+
+**Not rechecked:** the Zephyr v4.5.0 and CMSIS lines and this repository's `tests/board` lines in this document; they
+do not depend on yakogl and were not re-read here.
+
+**Does the B6 conclusion still hold? (inferred)** Yes. The facts it rests on (no barrier in the non-aarch64 `Hw`, the
+cache clean ending in `DMB` with its return value ignored, no `DSB` before `BA_*` or GO) are in files that did not
+change, so the smallest change described in section 6 is still the one needed. This rests only on the unchanged source;
+it is no new evidence about the board, and nothing was built or measured.
