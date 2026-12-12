@@ -782,6 +782,43 @@ impl DrmBackend {
         })
     }
 
+    /// Exports the dumb buffer `buffer` as a PRIME dma-buf.
+    ///
+    /// The returned descriptor shares the buffer's memory with the engine's
+    /// framebuffer: it is the same pixels, not a copy, and it is what a
+    /// `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` call needs in order to attach an
+    /// implicit-sync fence to what the display scans out. It is opened
+    /// `O_CLOEXEC | O_RDWR`.
+    ///
+    /// The caller owns the descriptor and closes it by dropping it. It keeps
+    /// the memory alive on its own, so it may outlive
+    /// [`DrmBackend::remove_buffer`]; it does not keep the engine's
+    /// framebuffer alive.
+    ///
+    /// Only buffers made by [`DrmBackend::create_dumb_buffer`] can be
+    /// exported. A buffer from [`DrmBackend::import_dmabuf`] gives
+    /// [`io::ErrorKind::Unsupported`]: its GEM handles are closed right after
+    /// the framebuffer is made (the framebuffer holds the memory), and its
+    /// owner already has the dma-buf it came from. An unknown `buffer` gives
+    /// [`io::ErrorKind::NotFound`].
+    pub fn export_dmabuf(&self, buffer: BufferId) -> io::Result<OwnedFd> {
+        /// `DRM_CLOEXEC` is `O_CLOEXEC`, `DRM_RDWR` is `O_RDWR`.
+        const FLAGS: u32 = 0o2_000_000 | 0o2;
+        let entry = self
+            .buffers
+            .iter()
+            .find(|b| b.id == buffer)
+            .ok_or_else(|| missing("buffer"))?;
+        let dumb = entry.dumb.as_ref().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::Unsupported,
+                "imported buffers cannot be exported",
+            )
+        })?;
+        self.card
+            .buffer_to_prime_fd(drm::buffer::Buffer::handle(dumb), FLAGS)
+    }
+
     /// Gives `draw` the pixels of a dumb buffer and its pitch in bytes.
     pub fn draw_dumb_buffer<R>(
         &mut self,
