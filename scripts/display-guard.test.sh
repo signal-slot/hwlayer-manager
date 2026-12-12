@@ -267,6 +267,33 @@ echo active > "$MOCK_DIR/u.weston"
 sh "$script" run --drm-master "$T/sf" -- true > /dev/null
 check "success path: weston started exactly once" eq "$(starts weston.service)" 1
 
+# 16. no systemctl on PATH: an explicit no-systemd record, never "none"
+reset
+mkdir -p "$T/nobin"
+for c in cat sleep; do ln -sf "$(command -v $c)" "$T/nobin/$c"; done
+nosys="PATH=$T/nobin"
+NS="DISPLAY-GUARD no-systemd: units not managed"
+out=$(env "$nosys" /bin/sh "$script" stop "$T/sf" 2>&1)
+rc=$?
+check "no-systemd: stop prints the explicit line" eq "$out" "$NS"
+check "no-systemd: stop exit 0" eq $rc 0
+check "no-systemd: stop writes an empty state file" is_empty "$T/sf"
+check "no-systemd: stop is not the none form" lacks "$out" "DISPLAY-GUARD none"
+out=$(env "$nosys" /bin/sh "$script" restore "$T/sf" 2>&1)
+rc=$?
+check "no-systemd: restore prints the explicit line" eq "$out" "$NS"
+check "no-systemd: restore exit 0" eq $rc 0
+check "no-systemd: restore is not the none form" lacks "$out" "DISPLAY-GUARD none"
+check "no-systemd: restore is not restore-failed" test -z "$(printf '%s\n' "$out" | grep restore-failed)"
+out=$(env "$nosys" /bin/sh "$script" restore "$T/nonexistent" 2>&1)
+check "no-systemd: restore without state file still explicit" eq "$out" "$NS"
+out=$(env "$nosys" /bin/sh "$script" detect 2>&1)
+check "no-systemd: detect prints nothing" eq "$out" ""
+out=$(env "$nosys" /bin/sh "$script" run --drm-master "$T/sf" -- true 2>&1)
+rc=$?
+check "no-systemd: run --drm-master passes the command status" eq $rc 0
+check "no-systemd: run reports the explicit line" has "$out" "$NS"
+
 # 12. only is-active/stop/start were used; the script has no forbidden command
 check "no other systemctl verb in any run" test ! -f "$MOCK_DIR/bad"
 check "script has no forbidden commands or hosts" test -z "$(grep -vE '^[[:space:]]*#' "$script" | grep -E 'fw_setenv|saveenv|mmcblk|apt-get|dpkg|opkg|ssh|@[a-z]')"

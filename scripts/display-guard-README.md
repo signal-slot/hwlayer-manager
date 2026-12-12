@@ -32,6 +32,19 @@ board; POSIX sh, needs `systemctl`.
   prints `DISPLAY-GUARD none`. A missing STATEFILE prints
   `DISPLAY-GUARD no-state-file`.
 
+## Without systemd
+
+If `systemctl` is not on `PATH` (a board without systemd), nothing can be
+stopped or restored. `stop` and `restore` then print
+`DISPLAY-GUARD no-systemd: units not managed` instead of
+`DISPLAY-GUARD none`, because `none` means "looked, nothing was active". The
+exit status is 0, so `board-scenarios.sh` and `board-run-bundle.sh` carry on;
+`stop` still writes an empty STATEFILE, and `restore` prints the line before
+looking at STATEFILE. `restore-failed` is printed only when a unit really
+failed to come back. `detect` prints nothing. Read the line as "display state
+not managed", not as "display confirmed active". Other init systems are not
+supported.
+
 ## Exit codes
 
 | Code | Meaning |

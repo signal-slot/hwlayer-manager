@@ -37,6 +37,13 @@
 #            "display-guard: FAILED: ..." on stderr and exits 70, whatever
 #            CMD returned.
 #
+# Without a usable systemctl (not on PATH: a board without systemd) nothing
+# can be stopped or restored. stop and restore then print
+# "DISPLAY-GUARD no-systemd: units not managed" (never the "none" form, which
+# means "looked and found nothing active"), exit 0 so the callers carry on,
+# and a stop still writes an empty STATEFILE. detect prints nothing. run
+# --drm-master prints the same line from its stop and its restore step.
+#
 # STATEFILE must be an absolute path under /tmp without "..": the helper
 # writes nothing anywhere else.
 #
@@ -49,6 +56,9 @@ sddm.service lxdm.service xdm.service greetd.service weston.service
 cage.service cog.service sway.service plasma-kiosk.service kiosk.service"
 
 wait_s=15
+
+NOSYSTEMD="DISPLAY-GUARD no-systemd: units not managed"
+have_systemd() { command -v systemctl > /dev/null 2>&1; }
 
 die() { echo "display-guard: $*" >&2; exit 2; }
 
@@ -64,6 +74,7 @@ check_state_path() {
 # restore_units STATEFILE: start every recorded unit, wait, print the verdict.
 # Returns 0 only if every unit is confirmed active.
 restore_units() {
+	have_systemd || { echo "$NOSYSTEMD"; return 0; }
 	units=$(cat "$1")
 	[ -n "$units" ] || { echo "DISPLAY-GUARD none"; return 0; }
 	for u in $units; do
@@ -96,8 +107,9 @@ restore_units() {
 
 # stop_units STATEFILE: record, then stop, each active unit.
 stop_units() {
-	units=$(detect)
 	: > "$1" || die "cannot write $1"
+	have_systemd || { echo "$NOSYSTEMD"; return 0; }
+	units=$(detect)
 	if [ -z "$units" ]; then
 		echo "DISPLAY-GUARD none"
 		return 0
@@ -157,6 +169,10 @@ restore)
 	state=${2:-}
 	[ -n "$state" ] || die "restore needs a STATEFILE"
 	check_state_path "$state"
+	if ! have_systemd; then
+		echo "$NOSYSTEMD"
+		exit 0
+	fi
 	if [ ! -f "$state" ]; then
 		echo "DISPLAY-GUARD no-state-file"
 		exit 2
