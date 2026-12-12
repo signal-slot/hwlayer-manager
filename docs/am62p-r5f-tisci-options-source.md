@@ -425,12 +425,18 @@ nothing was run. No option is chosen here.
 - (a): not affected.
 - (b): easier, because its node's host ID and thread pair now have a source,
   with the AM64x R5F files as the shape. Not easier for the RX interrupt:
-  the TISCI document names an interrupt (`CPU0_INTR_79`), so the objection
-  may fall, but that conflicts with yakogl's header and is unresolved. A Zephyr
-  AM62P devicetree is still missing.
+  the TISCI document names an interrupt (`CPU0_INTR_79`), and per the
+  [secure-proxy interrupt study](am62p-r5f-secproxy-irq-source.md) (**read from
+  source**) it found no TI text saying the line is absent, so yakogl's "no
+  SEC_PROXY line in its VIM" is wrong as worded (**inferred**) and (b) loses
+  its stated objection. What remains is a missing Zephyr AM62P devicetree node.
+  That the interrupt fires and that the firmware enables it for host 30 are
+  **not measured**.
 - (c): easier, because the thread numbers and the secure proxy region bases
-  Linux uses are known. If the interrupt exists, polling is a choice rather
-  than a need.
+  Linux uses are known. The interrupt line exists for RX thread 18 (see the
+  correction in the header; **inferred**), so polling is a choice rather than a
+  need; TI marks the virtual interrupt "Reserved by System Firmware" and TX
+  thread 19 has none.
 - (b) and (c) alike: the open question moves to permissions. The firmware
   shares the DSS with Linux (host 12), and no configuration file read says
   whether host 30 may switch or clock the DSS devices; only a board query can
@@ -445,9 +451,13 @@ a later source study or board item.
 1. What host 30 (threads 18 and 19, [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md); **read from source**) may
    request (device power, clock set, clock enable) for the DSS, DSI and
    D-PHY devices.
-2. Whether the MCU R5F has any route to a secure proxy RX interrupt (the
-   header says it has none in its VIM; the TISCI User Guide names
-   `CPU0_INTR_79`; unreconciled, **not measured**).
+2. Whether the secure proxy RX interrupt works on the board. The
+   [secure-proxy interrupt study](am62p-r5f-secproxy-irq-source.md) settled
+   that TI names `CPU0_INTR_79` for RX thread 18 and found no text saying the
+   line is absent (**read from source**; yakogl's header is wrong as worded,
+   **inferred**). Still **not measured**: the TRM's VIM trigger type for input
+   79 (TRM not read), that the interrupt fires on the board, and that the
+   firmware has it enabled for host 30.
 3. What the DSS, DSI, D-PHY and I2C devices' power state and clock rates are
    while Linux runs the display (a read of the firmware's device state, for
    example through a TISCI query from Linux, was not done).
