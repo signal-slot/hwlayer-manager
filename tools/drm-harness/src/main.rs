@@ -10,7 +10,11 @@
 
 mod conn_names;
 mod draw;
+mod fence_badfd;
 mod fence_caps;
+mod fence_judge;
+mod fence_source;
+mod fences;
 mod lease;
 mod lessor;
 mod modeset;
@@ -124,8 +128,20 @@ fn usage() -> String {
     }
     text.push_str(&format!(
         "  {:<14}all of the above but modeset and recovery, in this order (revoke\n\
-         \x20               only with --source kernel-lease)\n\
-         \n\
+         \x20               only with --source kernel-lease)\n",
+        "all"
+    ));
+    // After `all`, which does not run them.
+    for (name, help) in fences::SCENARIOS.iter() {
+        text.push_str(&format!("  {name:<16}{help}\n"));
+    }
+    text.push_str(&format!(
+        "  {:<16}the five fence scenarios above, in this order, then SUMMARY;\n\
+         \x20                 not run by all\n",
+        fences::GROUP
+    ));
+    text.push_str(&format!(
+        "\n\
          Options:\n\
          \x20 --source <SOURCE>     where the DRM descriptor comes from [default: master]:\n\
          \x20                         master        the device node, as DRM master\n\
@@ -198,6 +214,19 @@ fn usage() -> String {
          \x20                                        capabilities stay the same), so the trace has\n\
          \x20                                        a caps_changed; the frame is then planned and\n\
          \x20                                        committed again\n\
+         \x20 --fence-source <SRC>  fence scenarios: where fences come from [default: auto]:\n\
+         \x20                         auto     sw_sync if its debugfs node already exists and\n\
+         \x20                                  opens (nothing is mounted or loaded), else none\n\
+         \x20                         sw_sync  the same rule, asked for by name\n\
+         \x20                         none     no source: fence-hold, fence-signal, fence-error\n\
+         \x20                                  and fence-timeout are BLOCKED\n\
+         \x20                       a writeback connector is reported (FENCE-WRITEBACK), never used\n\
+         \x20 --hold-ms <N>         fence-hold, fence-timeout: how long the fence stays\n\
+         \x20                       unsignalled [default: 5000]\n\
+         \x20 --repeats <N>         fence-signal: repetitions [default: 20, at most 1000]\n\
+         \x20 --latch-timeout-ms <BELOW>[,<ABOVE>]\n\
+         \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
+         \x20                       below and above --hold-ms [default: hold/2, hold*2]\n\
          \x20 -h, --help            print this help\n\
          \n\
          Trace check: drm-harness trace-check <FILE>\n\
@@ -225,7 +254,6 @@ fn usage() -> String {
          `VERDICT <scenario> PASS|FAIL|BLOCKED <reason>`. The exit status is 0 only if\n\
          every scenario run passed, 1 if one failed, 3 if none failed but one was\n\
          BLOCKED (it could not run here, such as modeset on a sink with one mode).\n",
-        "all",
         wire::DLM_DEFAULT_RUNTIME_PATH,
     ));
     text
@@ -235,10 +263,21 @@ fn usage() -> String {
 enum Command {
     Help,
     Run(Box<Options>, String, Option<PathBuf>),
+    /// A fence scenario or the `fences` group, with the device to probe.
+    Fences(
+        Box<Options>,
+        fences::FenceOptions,
+        PathBuf,
+        String,
+        Option<PathBuf>,
+    ),
     TraceCheck(PathBuf),
     FenceCaps(PathBuf),
     Lessor(lessor::LessorOptions),
-    Producer { device: PathBuf, layer: u32 },
+    Producer {
+        device: PathBuf,
+        layer: u32,
+    },
 }
 
 fn plane_list(text: &str) -> Result<Vec<u32>, String> {
@@ -290,6 +329,10 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut check_file = None;
     let mut layer = None;
     let mut scenario = None;
+    let mut fence_source = None;
+    let mut hold_ms = None;
+    let mut repeats = None;
+    let mut latch = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (key, inline) = match arg.split_once('=') {
@@ -336,6 +379,17 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 }
             }
             "--provoke" => provoke = Provoke::parse(&value(key)?)?,
+            "--fence-source" if mode == "run" => {
+                fence_source = Some(fence_source::Requested::parse(&value(key)?)?)
+            }
+            "--hold-ms" if mode == "run" => hold_ms = Some(number(key, value(key)?)?),
+            "--repeats" if mode == "run" => {
+                let n = number(key, value(key)?)?;
+                repeats = Some(u32::try_from(n).unwrap_or(u32::MAX));
+            }
+            "--latch-timeout-ms" if mode == "run" => {
+                latch = Some(fences::parse_latch(&value(key)?)?)
+            }
             "--profile" => {
                 profile = match value(key)?.as_str() {
                     "generic" => DriverProfile::Generic,
@@ -420,6 +474,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if planes.is_some() && !matches!(source, Source::KernelLease(_)) {
         return Err("--planes is for --source kernel-lease".into());
     }
+    let fence_device = match &source {
+        Source::Master { device } => device.clone(),
+        Source::KernelLease(request) => request.device.clone(),
+        Source::Dlm { .. } => device.clone(),
+    };
     let producers = match producers.as_str() {
         "local" => ProducerMode::Local,
         "external" => ProducerMode::External { device },
@@ -432,8 +491,34 @@ fn parse(args: &[String]) -> Result<Command, String> {
         .chain(MODE_SCENARIOS.iter())
         .chain(wp0_later::SCENARIOS.iter())
         .any(|(name, _, _)| *name == scenario);
-    if scenario != "all" && !known {
+    let fenced = fences::is_fence_scenario(&scenario);
+    if scenario != "all" && !known && !fenced {
         return Err(format!("unknown scenario {scenario}"));
+    }
+    if !fenced {
+        for (given, option) in [
+            (fence_source.is_some(), "--fence-source"),
+            (hold_ms.is_some(), "--hold-ms"),
+            (repeats.is_some(), "--repeats"),
+            (latch.is_some(), "--latch-timeout-ms"),
+        ] {
+            if given {
+                return Err(format!(
+                    "{option} is for the fence scenarios, not {scenario}"
+                ));
+            }
+        }
+    } else {
+        if provoke != Provoke::Off {
+            return Err(format!(
+                "--provoke is not for the fence scenarios ({scenario})"
+            ));
+        }
+        if matches!(producers, ProducerMode::External { .. }) {
+            return Err(format!(
+                "--producers external is not for the fence scenarios ({scenario})"
+            ));
+        }
     }
     if provoke == Provoke::PendingLoss && !pending_loss_scenario(&scenario) {
         return Err(format!(
@@ -452,22 +537,34 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--provoke {name} is for the two-planes scenario, not {scenario}"
         ));
     }
-    Ok(Command::Run(
-        Box::new(Options {
-            source,
-            connector,
-            profile,
-            seconds,
-            frames,
-            buffers,
-            producers,
-            loss,
-            provoke,
-            pre_revoke_ms,
-        }),
-        scenario,
-        trace,
-    ))
+    let options = Box::new(Options {
+        source,
+        connector,
+        profile,
+        seconds,
+        frames,
+        buffers,
+        producers,
+        loss,
+        provoke,
+        pre_revoke_ms,
+    });
+    if fenced {
+        let fence_options = fences::FenceOptions::new(
+            fence_source.unwrap_or(fence_source::Requested::Auto),
+            hold_ms.unwrap_or(fences::HOLD_MS),
+            repeats.unwrap_or(fences::REPEATS),
+            latch.unwrap_or((None, None)),
+        )?;
+        return Ok(Command::Fences(
+            options,
+            fence_options,
+            fence_device,
+            scenario,
+            trace,
+        ));
+    }
+    Ok(Command::Run(options, scenario, trace))
 }
 
 /// What a stop (SIGTERM, SIGINT) adds to the reason of a scenario that had
@@ -613,6 +710,16 @@ fn exit_status(failed: u32, blocked: u32) -> ExitCode {
     }
 }
 
+/// Ends the trace and prints its `trace` record, if `--trace` was given.
+fn finish_trace() {
+    if let Some((lines, failed)) = trace::finish() {
+        Record::new("trace")
+            .field("lines", lines)
+            .field("failed", failed)
+            .emit();
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = match parse(&args) {
@@ -639,13 +746,36 @@ fn main() -> ExitCode {
                 }
             }
             let status = run(&options, &scenario, &args);
-            if let Some((lines, failed)) = trace::finish() {
-                Record::new("trace")
-                    .field("lines", lines)
+            finish_trace();
+            status
+        }
+        Command::Fences(options, fence_options, device, scenario, trace_file) => {
+            if let Err(error) = stop::install() {
+                eprintln!("drm-harness: cannot handle SIGTERM: {error}");
+            }
+            if let Some(path) = &trace_file {
+                if let Err(error) = trace::enable(path) {
+                    eprintln!("drm-harness: {error}");
+                    return ExitCode::from(2);
+                }
+            }
+            Record::new("harness")
+                .field("version", env!("CARGO_PKG_VERSION"))
+                .field("scenario", &scenario)
+                .field("args", args.join(" "))
+                .emit();
+            let (passed, failed, blocked) =
+                fences::run(&options, &fence_options, &device, &scenario);
+            trace::flush();
+            if scenario == fences::GROUP {
+                Record::new("SUMMARY")
+                    .field("passed", passed)
                     .field("failed", failed)
+                    .field("blocked", blocked)
                     .emit();
             }
-            status
+            finish_trace();
+            exit_status(failed, blocked)
         }
         Command::TraceCheck(path) => trace::check_file(&path),
         Command::FenceCaps(device) => match fence_caps::probe(&device) {
@@ -921,6 +1051,44 @@ mod tests {
         assert!(text.contains("--provoke <TRIGGER>"));
         assert!(text.contains("latch-timeout") && text.contains("pending-loss"));
         assert!(text.contains("replaced") && text.contains("caps-changed"));
+    }
+
+    #[test]
+    fn all_never_runs_a_fence_scenario() {
+        for (fence, _) in fences::SCENARIOS {
+            assert!(!SCENARIOS
+                .iter()
+                .chain(LEASE_SCENARIOS.iter())
+                .chain(MODE_SCENARIOS.iter())
+                .chain(wp0_later::SCENARIOS.iter())
+                .any(|(name, _, _)| *name == fence));
+        }
+        assert!(matches!(parse(&args("all")).unwrap(), Command::Run(..)));
+    }
+
+    #[test]
+    fn fence_scenarios_parse_with_their_options() {
+        match parse(&args(
+            "--fence-source none --hold-ms 2000 --repeats 3 --latch-timeout-ms 500,4500 fences",
+        ))
+        .unwrap()
+        {
+            Command::Fences(_, fo, device, scenario, _) => {
+                assert_eq!(scenario, "fences");
+                assert_eq!(device, PathBuf::from("/dev/dri/card0"));
+                assert_eq!(fo.requested, fence_source::Requested::None);
+                assert_eq!((fo.hold_ms, fo.repeats), (2000, 3));
+                assert_eq!((fo.latch_below_ms, fo.latch_above_ms), (500, 4500));
+            }
+            _ => panic!("not a fence run"),
+        }
+        match parse(&args("--device /dev/dri/card1 fence-badfd")).unwrap() {
+            Command::Fences(_, fo, device, _, _) => {
+                assert_eq!(fo, fences::FenceOptions::default());
+                assert_eq!(device, PathBuf::from("/dev/dri/card1"));
+            }
+            _ => panic!("not a fence run"),
+        }
     }
 
     #[test]

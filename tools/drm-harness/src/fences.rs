@@ -1,0 +1,1324 @@
+//! The in-fence scenarios F1-F4 of `docs/fences/imx95-board-check-design.md`
+//! §4: `fence-hold`, `fence-signal`, `fence-error`, `fence-badfd`,
+//! `fence-timeout`, and the group `fences` that runs them in that order.
+//!
+//! The pieces come from the pure modules: the fence-source decision rule
+//! ([`crate::fence_source`]), the verdicts and statistics
+//! ([`crate::fence_judge`]), the bad-descriptor cases
+//! ([`crate::fence_badfd`]) and the presence lines ([`crate::fence_caps`]).
+//! This module does the I/O and drives the engine.
+//!
+//! The fence source is a `sw_sync` timeline, and only when its node already
+//! exists and opens (debugfs already mounted). Nothing is mounted, loaded or
+//! configured. Otherwise the source is `none`, and the scenarios that need a
+//! fence are BLOCKED `no fence source`. A writeback connector is reported
+//! (`FENCE-WRITEBACK`), never used. `sw_sync` cannot signal a fence with an
+//! error, so `fence-error` (F3a) is BLOCKED with it too. `fence-badfd`
+//! (F3b) needs no source.
+//!
+//! All scenarios of one run share one engine session, so that submission
+//! ids never repeat within a log (`scripts/check-fence-order.sh`). Every
+//! fence created is signalled before that session is closed, on every
+//! path: [`run_one`] signals the timeline up to its last point after each
+//! scenario (also after an error or a stop by SIGTERM or SIGINT) and waits
+//! for a commit still pending to latch, [`run`] does it again at the end,
+//! and [`FenceGuard`] signals again when dropped. A software timeline is not a producer: a pass says how the
+//! kernel treats `IN_FENCE_FD`, nothing about a GPU, decoder or camera.
+
+use std::fs::OpenOptions;
+use std::io;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use composition_core::{
+    BackendError, BufferId, BufferState, DisplayEvent, Error, Layer, Plan, PlaneId, ReadyToken,
+    Rect, Size, SubmissionId,
+};
+use composition_drm::{Card, DrmFailure};
+use drm::control::{connector, Device as ControlDevice};
+use drm::{ClientCapability, Device as BasicDevice};
+
+use crate::draw::{colour, Op};
+use crate::fence_badfd;
+use crate::fence_caps;
+use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
+use crate::fence_source::{self, Choice, FenceSource, NodeState, Requested};
+use crate::record::{list, Record};
+use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
+use crate::trace::now_ns;
+
+/// The fence scenarios in the order `fences` runs them, with their help.
+pub const SCENARIOS: [(&str, &str); 5] = [
+    (
+        "fence-hold",
+        "F1: frame A, then frame B with an unsignalled fence held --hold-ms;\n\
+         \x20                 B must not latch and A's buffers must stay",
+    ),
+    (
+        "fence-signal",
+        "F2: --repeats times frame A, fenced frame B, signal; order and\n\
+         \x20                 signal-to-presented latency",
+    ),
+    (
+        "fence-error",
+        "F3a: a fence that signals an error; BLOCKED with sw_sync, which\n\
+         \x20                 cannot signal one",
+    ),
+    (
+        "fence-badfd",
+        "F3b: negative, closed and not-sync_file IN_FENCE_FD must be refused;\n\
+         \x20                 needs no fence source",
+    ),
+    (
+        "fence-timeout",
+        "F4: F1 and F2 with the engine's latch timeout below, then above\n\
+         \x20                 --hold-ms",
+    ),
+];
+
+/// The group that runs every fence scenario.
+pub const GROUP: &str = "fences";
+
+/// Default `--hold-ms`.
+pub const HOLD_MS: u64 = 5000;
+/// Default `--repeats`.
+pub const REPEATS: u32 = 20;
+/// Largest `--repeats`.
+pub const MAX_REPEATS: u32 = 1000;
+/// How long `fence-signal` leaves frame B pending before the signal.
+pub const PRE_SIGNAL_MS: u64 = 100;
+/// Name of the fences in the kernel's sync debug output.
+const FENCE_NAME: &str = "drm-harness";
+
+/// Whether `name` is a fence scenario or the group.
+pub fn is_fence_scenario(name: &str) -> bool {
+    name == GROUP || SCENARIOS.iter().any(|(n, _)| *n == name)
+}
+
+/// The scenarios `name` runs, in order.
+pub fn selected(name: &str) -> Vec<&'static str> {
+    SCENARIOS
+        .iter()
+        .map(|(n, _)| *n)
+        .filter(|n| name == GROUP || *n == name)
+        .collect()
+}
+
+/// The fence options of the command line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FenceOptions {
+    /// `--fence-source`.
+    pub requested: Requested,
+    /// `--hold-ms`: how long F1 and F4 keep the fence unsignalled.
+    pub hold_ms: u64,
+    /// `--repeats`: F2 repetitions.
+    pub repeats: u32,
+    /// `--latch-timeout-ms`, first value: the engine's latch timeout of F4's
+    /// first run, below the hold.
+    pub latch_below_ms: u64,
+    /// `--latch-timeout-ms`, second value: that of F4's second run, above it.
+    pub latch_above_ms: u64,
+}
+
+impl FenceOptions {
+    /// Checks and completes the options; `latch` is the parsed
+    /// `--latch-timeout-ms BELOW[,ABOVE]` (defaults hold/2 and hold*2).
+    pub fn new(
+        requested: Requested,
+        hold_ms: u64,
+        repeats: u32,
+        latch: (Option<u64>, Option<u64>),
+    ) -> Result<Self, String> {
+        let max_ms = crate::stop::MAX_SECONDS * 1000;
+        if hold_ms == 0 || hold_ms > max_ms {
+            return Err(format!("--hold-ms: must be between 1 and {max_ms}"));
+        }
+        if repeats == 0 || repeats > MAX_REPEATS {
+            return Err(format!("--repeats: must be between 1 and {MAX_REPEATS}"));
+        }
+        let below = latch.0.unwrap_or(hold_ms / 2);
+        let above = latch.1.unwrap_or(hold_ms.saturating_mul(2));
+        if below == 0 || below >= hold_ms {
+            return Err(format!(
+                "--latch-timeout-ms: the first value ({below}) must be between 1 and \
+                 --hold-ms ({hold_ms}), exclusive"
+            ));
+        }
+        if above <= hold_ms || above > max_ms.saturating_mul(2) {
+            return Err(format!(
+                "--latch-timeout-ms: the second value ({above}) must be above --hold-ms \
+                 ({hold_ms})"
+            ));
+        }
+        Ok(Self {
+            requested,
+            hold_ms,
+            repeats,
+            latch_below_ms: below,
+            latch_above_ms: above,
+        })
+    }
+}
+
+impl Default for FenceOptions {
+    fn default() -> Self {
+        Self::new(Requested::Auto, HOLD_MS, REPEATS, (None, None)).expect("defaults are valid")
+    }
+}
+
+/// Parses `--latch-timeout-ms BELOW[,ABOVE]`; an empty part keeps its
+/// default (`,12000` sets only the second).
+pub fn parse_latch(text: &str) -> Result<(Option<u64>, Option<u64>), String> {
+    let number = |part: &str| -> Result<Option<u64>, String> {
+        if part.is_empty() {
+            return Ok(None);
+        }
+        part.parse::<u64>()
+            .map(Some)
+            .map_err(|_| format!("--latch-timeout-ms: not a number: {part}"))
+    };
+    match text.split_once(',') {
+        Some((below, above)) if !above.contains(',') => Ok((number(below)?, number(above)?)),
+        Some(_) => Err("--latch-timeout-ms: give BELOW or BELOW,ABOVE".into()),
+        None => Ok((number(text)?, None)),
+    }
+}
+
+/// A `sw_sync` timeline as a [`FenceSource`]: remembers the point it is at
+/// and the highest point a fence was created for, which
+/// `composition_fd::sw_sync::Timeline` does not.
+pub struct SwSync {
+    timeline: composition_fd::sw_sync::Timeline,
+    at: u32,
+    created: u32,
+}
+
+impl SwSync {
+    /// Opens a new timeline on the existing node. Never creates, mounts or
+    /// loads anything (see `composition_fd::sw_sync::Timeline::open`).
+    pub fn open() -> io::Result<Self> {
+        let timeline = composition_fd::sw_sync::Timeline::open(Path::new(
+            composition_fd::sw_sync::SW_SYNC_PATH,
+        ))?;
+        Ok(Self {
+            timeline,
+            at: 0,
+            created: 0,
+        })
+    }
+}
+
+impl FenceSource for SwSync {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        let fd = self.timeline.create_fence(point, FENCE_NAME)?;
+        self.created = self.created.max(point);
+        Ok(fd)
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        if point > self.at {
+            self.timeline.inc(point - self.at)?;
+            self.at = point;
+        }
+        Ok(())
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.signal_to(self.created)
+    }
+}
+
+/// The run's fence source. Hands out fences at increasing points, and
+/// signals every fence it created when [`FenceGuard::finish`] is called and
+/// again when it is dropped (also on unwinding).
+pub struct FenceGuard {
+    source: Box<dyn FenceSource>,
+    next: u32,
+}
+
+impl FenceGuard {
+    /// Takes the source.
+    pub fn new(source: Box<dyn FenceSource>) -> Self {
+        Self { source, next: 0 }
+    }
+
+    /// A new unsignalled fence and the point that signals it.
+    pub fn fence(&mut self) -> io::Result<(u32, OwnedFd)> {
+        let point = self
+            .next
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("timeline points exhausted"))?;
+        let fd = self.source.create(point)?;
+        self.next = point;
+        Ok((point, fd))
+    }
+
+    /// Signals the fence of `point` (and every earlier one).
+    pub fn signal(&mut self, point: u32) -> io::Result<()> {
+        self.source.signal_to(point)
+    }
+
+    /// Signals every fence created so far. Repeatable.
+    pub fn finish(&mut self) -> io::Result<()> {
+        self.source.signal_all()
+    }
+
+    /// The highest point handed out.
+    pub fn last_point(&self) -> u32 {
+        self.next
+    }
+}
+
+impl Drop for FenceGuard {
+    fn drop(&mut self) {
+        let _ = self.source.signal_all();
+    }
+}
+
+/// Applies the decision rule: tries `open` only if a source was asked for
+/// and debugfs is already mounted (`proc_mounts` is the text of
+/// `/proc/mounts`). Returns the choice and, for `sw_sync`, the source.
+pub fn pick<S>(
+    requested: Requested,
+    proc_mounts: &str,
+    open: impl FnOnce() -> io::Result<S>,
+) -> (Choice, Option<S>) {
+    let mounted = fence_source::debugfs_mounted(proc_mounts);
+    if requested == Requested::None || !mounted {
+        return (
+            fence_source::choose(requested, mounted, NodeState::Missing),
+            None,
+        );
+    }
+    match open() {
+        Ok(source) => (
+            fence_source::choose(requested, mounted, NodeState::Opened),
+            Some(source),
+        ),
+        Err(error) => {
+            let node = if error.kind() == io::ErrorKind::NotFound {
+                NodeState::Missing
+            } else {
+                NodeState::OpenError(error.kind())
+            };
+            (fence_source::choose(requested, mounted, node), None)
+        }
+    }
+}
+
+/// The verdict of a scenario that cannot run with this source, if any:
+/// every scenario but `fence-badfd` needs a source, and `fence-error` one
+/// that can signal an error, which `sw_sync` cannot.
+pub fn blocked_by_source(scenario: &str, have_source: bool) -> Option<Verdict> {
+    match scenario {
+        "fence-badfd" => None,
+        "fence-error" if have_source => Some(fence_judge::blocked_no_error_source()),
+        _ if !have_source => Some(fence_judge::blocked_no_source()),
+        _ => None,
+    }
+}
+
+/// The `FENCE-SIGNAL` line printed just before each timeline signal
+/// (`scripts/check-fence-order-README.md`).
+pub fn signal_line(scenario: &str, rep: u32, submission: SubmissionId, t_ns: u64) -> String {
+    Record::new("FENCE-SIGNAL")
+        .field("scenario", scenario)
+        .field("rep", rep)
+        .field("submission", submission.0)
+        .field("t_ns", t_ns)
+        .to_string()
+}
+
+/// Whether the device lists a writeback connector (asked for with the
+/// per-descriptor client capability; nothing is changed).
+fn writeback_present(device: &Path) -> io::Result<bool> {
+    let file = OpenOptions::new().read(true).write(true).open(device)?;
+    let card = Card::from_fd(OwnedFd::from(file));
+    card.set_client_capability(ClientCapability::Atomic, true)?;
+    if card
+        .set_client_capability(ClientCapability::WritebackConnectors, true)
+        .is_err()
+    {
+        return Ok(false);
+    }
+    for handle in card.resource_handles()?.connectors() {
+        if card.get_connector(*handle, false)?.interface() == connector::Interface::Writeback {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// What one fence scenario ended with.
+pub struct FenceEnd {
+    /// The verdict.
+    pub verdict: Verdict,
+    /// A stop cut the scenario off before its checks were made.
+    pub cut_off: bool,
+}
+
+/// Runs the fence scenarios `scenario` selects and prints their verdicts.
+/// Returns `(passed, failed, blocked)`.
+pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) -> (u32, u32, u32) {
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let (choice, source) = pick(fo.requested, &mounts, SwSync::open);
+    println!("{}", fence_source::source_line(&choice));
+    match fence_caps::probe(device) {
+        Ok(topology) => {
+            match writeback_present(device) {
+                Ok(present) => println!("{}", fence_source::writeback_line(present)),
+                Err(error) => Record::new("fence_probe")
+                    .field("writeback", "unknown")
+                    .field("error", error)
+                    .emit(),
+            }
+            for line in fence_caps::lines(&fence_caps::caps(&topology)) {
+                println!("{line}");
+            }
+        }
+        Err(error) => Record::new("fence_probe")
+            .field("device", device.display())
+            .field("error", error)
+            .emit(),
+    }
+    let mut guard = source.map(|s| FenceGuard::new(Box::new(s)));
+    // One engine session for the whole run, opened by the first scenario
+    // that needs the device: submission ids then never repeat within one
+    // log, as `scripts/check-fence-order.sh` requires.
+    let mut session = None;
+    let (mut passed, mut failed, mut blocked) = (0, 0, 0);
+    for name in selected(scenario) {
+        let end = match blocked_by_source(name, guard.is_some()) {
+            Some(verdict) => FenceEnd {
+                verdict,
+                cut_off: false,
+            },
+            None => end_of(
+                name,
+                run_one(name, options, fo, &mut session, scenario, guard.as_mut()),
+            ),
+        };
+        println!("{}", fence_judge::verdict_line(name, &end.verdict));
+        match end.verdict {
+            Verdict::Pass(_) => passed += 1,
+            Verdict::Fail(_) => failed += 1,
+            Verdict::Blocked(_) => blocked += 1,
+        }
+        if end.cut_off || crate::stop::requested() {
+            break;
+        }
+    }
+    if let Some(guard) = guard.as_mut() {
+        let result = guard.finish();
+        if let Some(s) = session.as_mut() {
+            settle(s);
+        }
+        Record::new("fence_cleanup")
+            .field("signalled_to", guard.last_point())
+            .field(
+                "result",
+                result.map_or_else(|e| e.to_string(), |()| "ok".to_string()),
+            )
+            .emit();
+    }
+    // The session closes here, before the guard: every fence is signalled.
+    drop(session);
+    (passed, failed, blocked)
+}
+
+/// Runs one scenario on the run's session (opened here if it is not yet),
+/// then signals every fence created so far and lets a commit still waiting
+/// on one latch. This runs after an error and a stop as well.
+fn run_one(
+    name: &str,
+    options: &Options,
+    fo: &FenceOptions,
+    session: &mut Option<Session>,
+    label: &str,
+    mut guard: Option<&mut FenceGuard>,
+) -> Result<Verdict, String> {
+    if session.is_none() {
+        *session = Some(Session::open(options, label)?);
+    }
+    let Some(s) = session.as_mut() else {
+        return Err("no session".into());
+    };
+    let g = guard.as_deref_mut();
+    let result = match (name, g) {
+        ("fence-badfd", _) => badfd(s),
+        ("fence-hold", Some(g)) => hold(s, g, fo),
+        ("fence-signal", Some(g)) => signal(s, g, fo),
+        ("fence-timeout", Some(g)) => timeout(s, g, fo),
+        _ => Ok(fence_judge::blocked_no_source()),
+    };
+    let cleanup = guard.map(|g| g.finish());
+    settle(s);
+    match (result, cleanup) {
+        (Ok(_), Some(Err(error))) => Err(format!("signal the timeline at the end: {error}")),
+        (result, _) => result,
+    }
+}
+
+/// The verdict of a scenario's result; a stop before the checks is a cut-off.
+fn end_of(name: &str, result: Result<Verdict, String>) -> FenceEnd {
+    match result {
+        Ok(verdict) => FenceEnd {
+            verdict,
+            cut_off: false,
+        },
+        Err(error) if error == crate::stop::STOPPED => FenceEnd {
+            verdict: Verdict::Fail(
+                "stopped by SIGTERM or SIGINT before the checks were made; every fence signalled"
+                    .into(),
+            ),
+            cut_off: true,
+        },
+        Err(error) => {
+            Record::new("error")
+                .field("scenario", name)
+                .field("message", &error)
+                .emit();
+            FenceEnd {
+                verdict: Verdict::Fail(error),
+                cut_off: false,
+            }
+        }
+    }
+}
+
+/// Waits up to [`LATCH_TIMEOUT`] for the output to have no commit pending,
+/// taking the events. Errors are ignored: this is cleanup.
+fn settle(s: &mut Session) {
+    let deadline = Instant::now() + LATCH_TIMEOUT;
+    while s.engine.backend().pending_latch(s.output).is_some() && Instant::now() < deadline {
+        let _ = s
+            .engine
+            .backend()
+            .wait_for_events(Some(Duration::from_millis(20)));
+        let _ = s.drain();
+    }
+    let _ = s.drain();
+}
+
+/// Frames A (unfenced, red over green) and B (blue over yellow) on the
+/// `two-planes` geometry, A presented.
+struct Pictures {
+    a_layers: [Layer; 2],
+    b_layers: [Layer; 2],
+    a_buffers: [BufferId; 2],
+    b_buffers: [BufferId; 2],
+    a_plan: Plan,
+    submitted: u64,
+}
+
+const A_EXPECT: &str = "frame A: red rectangle over green full screen";
+const B_EXPECT: &str = "frame B: blue rectangle over yellow full screen";
+
+fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferId, String> {
+    s.dumb(
+        layer,
+        size,
+        composition_core::PixelFormat::XRGB8888,
+        &[Op::Fill {
+            rect: Rect::new(0, 0, size.width, size.height),
+            colour: fill,
+        }],
+    )
+}
+
+fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
+    let size = s.size;
+    let (w, h) = (size.width, size.height);
+    let top = Size::new(w / 2, h / 2);
+    let whole = Rect::new(0, 0, w, h);
+    let middle = Rect::new((w / 4) as i32, (h / 4) as i32, top.width, top.height);
+    let top_src = Rect::new(0, 0, top.width, top.height);
+    let a_bottom = solid(s, 0, size, colour::GREEN)?;
+    let a_top = solid(s, 1, top, colour::RED)?;
+    let b_bottom = solid(s, 0, size, colour::YELLOW)?;
+    let b_top = solid(s, 1, top, colour::BLUE)?;
+    let a_layers = [
+        Layer::new(a_bottom, whole, whole, 0),
+        Layer::new(a_top, top_src, middle, 1),
+    ];
+    let b_layers = [
+        Layer::new(b_bottom, whole, whole, 0),
+        Layer::new(b_top, top_src, middle, 1),
+    ];
+    Record::new("step")
+        .field("label", format!("{name}-a"))
+        .field("expect", A_EXPECT)
+        .field("t_ns", now_ns())
+        .emit();
+    let shown = s.present(&a_layers)?;
+    s.print_plan(&format!("{name}-a"), &a_layers, &shown.plan);
+    Ok(Pictures {
+        a_layers,
+        b_layers,
+        a_buffers: [a_bottom, a_top],
+        b_buffers: [b_bottom, b_top],
+        a_plan: shown.plan,
+        submitted: 1,
+    })
+}
+
+/// The first plane of `plan` without `IN_FENCE_FD`.
+fn missing_in_fence(s: &Session, plan: &Plan) -> Option<u32> {
+    planes_of(plan)
+        .into_iter()
+        .find(|id| !s.engine.backend().plane_in_fence_supported(PlaneId(*id)))
+}
+
+/// Frame B, committed with `fence` through the readiness API.
+enum Fenced {
+    Committed {
+        submission: SubmissionId,
+        token: ReadyToken,
+    },
+    MissingPlane(u32),
+}
+
+fn commit_fenced(
+    s: &mut Session,
+    p: &mut Pictures,
+    name: &str,
+    fence: OwnedFd,
+) -> Result<Fenced, String> {
+    let token = s.engine.backend_mut().import_fence(fence);
+    let result = commit_with_token(s, p, name, token);
+    if !matches!(result, Ok(Fenced::Committed { .. })) {
+        // Nothing waits on the token: let the backend close its descriptors.
+        let _ = s.engine.readiness_failed(token);
+    }
+    result
+}
+
+fn commit_with_token(
+    s: &mut Session,
+    p: &mut Pictures,
+    name: &str,
+    token: ReadyToken,
+) -> Result<Fenced, String> {
+    for b in p.b_buffers {
+        s.engine
+            .begin_write(b)
+            .map_err(|e| format!("begin_write B: {}", describe(&e)))?;
+        s.engine
+            .finish_write_pending(b, token)
+            .map_err(|e| format!("finish_write_pending B: {}", describe(&e)))?;
+    }
+    s.tick();
+    let frame = s.frame(&p.b_layers);
+    let plan = s
+        .engine
+        .validate(&frame)
+        .map_err(|e| format!("validate B: {}", describe(&e)))?;
+    s.print_plan(&format!("{name}-b"), &p.b_layers, &plan);
+    if let Some(id) = missing_in_fence(s, &plan) {
+        return Ok(Fenced::MissingPlane(id));
+    }
+    let submission = s
+        .engine
+        .commit(&frame, &plan)
+        .map_err(|e| format!("commit B: {}", describe(&e)))?;
+    p.submitted += 1;
+    Record::new("commit")
+        .field("step", format!("{name}-b"))
+        .field("submission", submission.0)
+        .field("fenced", "yes")
+        .field("planes", list(planes_of(&plan)))
+        .emit();
+    Ok(Fenced::Committed { submission, token })
+}
+
+/// Events with the monotonic time they were taken, in nanoseconds.
+type Timed = Vec<(u64, DisplayEvent)>;
+
+/// Collects events for `ms` or until `done` says so. A stop ends it with
+/// [`crate::stop::STOPPED`].
+fn collect(
+    s: &mut Session,
+    ms: u64,
+    mut done: impl FnMut(&Timed) -> bool,
+) -> Result<Timed, String> {
+    let deadline = Instant::now() + Duration::from_millis(ms);
+    let mut events = Timed::new();
+    loop {
+        crate::stop::check()?;
+        let batch = s.drain()?;
+        let t = now_ns();
+        events.extend(batch.into_iter().map(|e| (t, e)));
+        if done(&events) {
+            return Ok(events);
+        }
+        let now = Instant::now();
+        if now >= deadline {
+            return Ok(events);
+        }
+        s.wait((deadline - now).min(Duration::from_millis(20)))?;
+    }
+}
+
+fn presented(events: &Timed, submission: SubmissionId) -> Option<u64> {
+    events.iter().find_map(|(t, e)| match e {
+        DisplayEvent::Presented { submission: s, .. } if *s == submission => Some(*t),
+        _ => None,
+    })
+}
+
+fn dropped(events: &Timed, submission: SubmissionId) -> bool {
+    events
+        .iter()
+        .any(|(_, e)| matches!(e, DisplayEvent::Dropped { submission: s, .. } if *s == submission))
+}
+
+fn timed_out(events: &Timed, submission: SubmissionId) -> bool {
+    events.iter().any(
+        |(_, e)| matches!(e, DisplayEvent::LatchTimeout { submission: s, .. } if *s == submission),
+    )
+}
+
+/// When the last of `buffers` was released, if all were.
+fn released(events: &Timed, buffers: &[BufferId]) -> Option<u64> {
+    buffers
+        .iter()
+        .map(|b| {
+            events.iter().find_map(|(t, e)| match e {
+                DisplayEvent::Released { buffer } if buffer == b => Some(*t),
+                _ => None,
+            })
+        })
+        .try_fold(0u64, |latest, t| t.map(|t| latest.max(t)))
+}
+
+fn any_released(events: &Timed, buffers: &[BufferId]) -> bool {
+    events
+        .iter()
+        .any(|(_, e)| matches!(e, DisplayEvent::Released { buffer } if buffers.contains(buffer)))
+}
+
+/// The page-flip time of `submission` on the kernel's monotonic clock, if
+/// the backend logged it as the output's last latch.
+fn flip_ns(s: &Session, submission: SubmissionId) -> Option<u64> {
+    let latch = s.engine.backend().last_latch(s.output)?;
+    (latch.submission == submission)
+        .then(|| u64::try_from(latch.timestamp.as_nanos()).unwrap_or(u64::MAX))
+}
+
+fn step(label: &str, expect: &str) {
+    Record::new("step")
+        .field("label", label)
+        .field("expect", expect)
+        .field("t_ns", now_ns())
+        .emit();
+}
+
+/// Prints the `FENCE-SIGNAL` line, then signals.
+fn signal_now(
+    g: &mut FenceGuard,
+    name: &str,
+    rep: u32,
+    submission: SubmissionId,
+    point: u32,
+) -> Result<u64, String> {
+    let t = now_ns();
+    println!("{}", signal_line(name, rep, submission, t));
+    g.signal(point)
+        .map_err(|e| format!("signal the timeline: {e}"))?;
+    Ok(t)
+}
+
+fn new_fence(g: &mut FenceGuard) -> Result<(u32, OwnedFd), String> {
+    g.fence().map_err(|e| format!("create a fence: {e}"))
+}
+
+/// F1: an unsignalled fence holds the previous frame.
+fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
+    const NAME: &str = "fence-hold";
+    let mut p = setup(s, NAME)?;
+    if let Some(id) = missing_in_fence(s, &p.a_plan) {
+        return Ok(fence_judge::blocked_missing_plane(id));
+    }
+    let (point, fence) = new_fence(g)?;
+    let (submission, token) = match commit_fenced(s, &mut p, NAME, fence)? {
+        Fenced::Committed { submission, token } => (submission, token),
+        Fenced::MissingPlane(id) => return Ok(fence_judge::blocked_missing_plane(id)),
+    };
+    step(&format!("{NAME}-start"), A_EXPECT);
+    let held = collect(s, fo.hold_ms, |_| false)?;
+    step(&format!("{NAME}-end"), A_EXPECT);
+    let b = presented(&held, submission).is_some();
+    let obs = HoldObservation {
+        b_latched: b,
+        b_presented: b,
+        a_released: any_released(&held, &p.a_buffers),
+    };
+    let was_dropped = dropped(&held, submission);
+    signal_now(g, NAME, 1, submission, point)?;
+    step(&format!("{NAME}-signalled"), B_EXPECT);
+    let after = collect(s, LATCH_TIMEOUT.as_millis() as u64, |e| {
+        presented(e, submission).is_some() || dropped(e, submission)
+    })?;
+    s.engine.readiness_signalled(token);
+    Record::new("fence_hold")
+        .field("hold_ms", fo.hold_ms)
+        .field("b_latched_in_hold", b)
+        .field("a_released_in_hold", obs.a_released)
+        .field("b_dropped", was_dropped || dropped(&after, submission))
+        .field(
+            "b_presented_after_signal",
+            presented(&after, submission).is_some(),
+        )
+        .emit();
+    let verdict = fence_judge::judge_hold(fo.hold_ms, obs);
+    Ok(match verdict {
+        Verdict::Pass(_) if was_dropped => {
+            Verdict::Fail("frame B dropped while the fence was unsignalled".into())
+        }
+        v => v,
+    })
+}
+
+/// F2: the signal releases the flip; latency from the signal to the flip.
+fn signal(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
+    const NAME: &str = "fence-signal";
+    let mut p = setup(s, NAME)?;
+    if let Some(id) = missing_in_fence(s, &p.a_plan) {
+        return Ok(fence_judge::blocked_missing_plane(id));
+    }
+    let mut samples = Vec::new();
+    let (mut latched, mut dropped_n, mut violations) = (1u64, 0u64, 0u64);
+    let mut problem = None;
+    for rep in 1..=fo.repeats {
+        if rep > 1 {
+            s.present(&p.a_layers)?;
+            p.submitted += 1;
+            latched += 1;
+        }
+        let (point, fence) = new_fence(g)?;
+        let (submission, token) = match commit_fenced(s, &mut p, NAME, fence)? {
+            Fenced::Committed { submission, token } => (submission, token),
+            Fenced::MissingPlane(id) => return Ok(fence_judge::blocked_missing_plane(id)),
+        };
+        let before = collect(s, PRE_SIGNAL_MS, |_| false)?;
+        let early = presented(&before, submission).is_some();
+        if early {
+            violations += 1;
+        }
+        let t_signal = signal_now(g, NAME, rep, submission, point)?;
+        let mut after = before;
+        after.extend(collect(s, LATCH_TIMEOUT.as_millis() as u64, |e| {
+            dropped(e, submission)
+                || (presented(e, submission).is_some() && released(e, &p.a_buffers).is_some())
+        })?);
+        s.engine.readiness_signalled(token);
+        if dropped(&after, submission) {
+            dropped_n += 1;
+            problem = Some(format!("rep {rep}: submission {} dropped", submission.0));
+            break;
+        }
+        let Some(seen) = presented(&after, submission) else {
+            problem = Some(format!(
+                "rep {rep}: submission {} not presented within {} ms of the signal",
+                submission.0,
+                LATCH_TIMEOUT.as_millis()
+            ));
+            break;
+        };
+        latched += 1;
+        let flip = flip_ns(s, submission).unwrap_or(seen);
+        let a_released = released(&after, &p.a_buffers).unwrap_or(u64::MAX);
+        let sample = SignalSample {
+            t_signal_ns: t_signal,
+            latched_ns: flip,
+            presented_ns: flip,
+            a_released_ns: a_released,
+        };
+        Record::new("fence_signal")
+            .field("rep", rep)
+            .field("submission", submission.0)
+            .field("early", early)
+            .field(
+                "signal_to_presented_ms",
+                format!("{:.3}", flip.saturating_sub(t_signal) as f64 / 1e6),
+            )
+            .field("flip_from", if flip == seen { "event" } else { "vblank" })
+            .emit();
+        samples.push(sample);
+    }
+    let report = fence_judge::judge_signal(&samples, p.submitted, latched, dropped_n, violations);
+    if let Some(latency) = &report.latency {
+        println!("{}", fence_judge::summary_line(latency));
+    }
+    Ok(match (problem, report.verdict) {
+        (Some(problem), Verdict::Fail(reason)) => Verdict::Fail(format!("{problem}; {reason}")),
+        (Some(problem), _) => Verdict::Fail(problem),
+        (None, verdict) => verdict,
+    })
+}
+
+/// One run of F4 with the engine's latch timeout at `latch_ms`.
+fn timeout_run(
+    s: &mut Session,
+    g: &mut FenceGuard,
+    p: &mut Pictures,
+    fo: &FenceOptions,
+    rep: u32,
+    latch_ms: u64,
+) -> Result<Verdict, String> {
+    const NAME: &str = "fence-timeout";
+    if rep > 1 {
+        s.present(&p.a_layers)?;
+        p.submitted += 1;
+    }
+    s.engine.set_latch_timeout(Some(latch_ms));
+    let (point, fence) = new_fence(g)?;
+    let committed = commit_fenced(s, p, NAME, fence);
+    let (submission, token) = match committed {
+        Ok(Fenced::Committed { submission, token }) => (submission, token),
+        Ok(Fenced::MissingPlane(id)) => {
+            s.engine.set_latch_timeout(None);
+            return Ok(fence_judge::blocked_missing_plane(id));
+        }
+        Err(e) => {
+            s.engine.set_latch_timeout(None);
+            return Err(e);
+        }
+    };
+    step(&format!("{NAME}-{rep}-start"), A_EXPECT);
+    let held = collect(s, fo.hold_ms, |_| false);
+    step(&format!("{NAME}-{rep}-end"), A_EXPECT);
+    let held = held.inspect_err(|_| s.engine.set_latch_timeout(None))?;
+    signal_now(g, NAME, rep, submission, point)?;
+    let after = collect(s, LATCH_TIMEOUT.as_millis() as u64, |e| {
+        presented(e, submission).is_some() || dropped(e, submission)
+    });
+    s.engine.set_latch_timeout(None);
+    let after = after?;
+    s.engine.readiness_signalled(token);
+    let early = presented(&held, submission).is_some();
+    let obs = TimeoutObservation {
+        timeout_reported: timed_out(&held, submission),
+        stayed_pending: !dropped(&held, submission),
+        latched_after_signal: presented(&after, submission).is_some(),
+        second_timeout: timed_out(&after, submission),
+    };
+    Record::new("fence_timeout")
+        .field("rep", rep)
+        .field("latch_timeout_ms", latch_ms)
+        .field("hold_ms", fo.hold_ms)
+        .field("timeout_reported", obs.timeout_reported)
+        .field("stayed_pending", obs.stayed_pending)
+        .field("b_latched_in_hold", early)
+        .field("latched_after_signal", obs.latched_after_signal)
+        .field("second_timeout", obs.second_timeout)
+        .emit();
+    if early {
+        return Ok(Verdict::Fail(
+            "frame B latched while the fence was unsignalled".into(),
+        ));
+    }
+    Ok(fence_judge::judge_timeout(obs))
+}
+
+/// F4: waiting on a fence versus the engine's latch timeout, below and then
+/// above the hold.
+fn timeout(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
+    let mut p = setup(s, "fence-timeout")?;
+    if let Some(id) = missing_in_fence(s, &p.a_plan) {
+        return Ok(fence_judge::blocked_missing_plane(id));
+    }
+    let mut parts = Vec::new();
+    let mut failed = false;
+    for (rep, (label, latch_ms)) in [("below", fo.latch_below_ms), ("above", fo.latch_above_ms)]
+        .into_iter()
+        .enumerate()
+    {
+        let verdict = timeout_run(s, g, &mut p, fo, rep as u32 + 1, latch_ms)?;
+        match verdict {
+            Verdict::Pass(reason) => parts.push(format!("{label} L={latch_ms}ms: {reason}")),
+            Verdict::Fail(reason) => {
+                failed = true;
+                parts.push(format!("{label} L={latch_ms}ms: {reason}"));
+            }
+            blocked @ Verdict::Blocked(_) => return Ok(blocked),
+        }
+    }
+    let reason = parts.join("; ");
+    Ok(if failed {
+        Verdict::Fail(reason)
+    } else {
+        Verdict::Pass(reason)
+    })
+}
+
+/// The errno of a refused engine validation: the kernel's, as the backend
+/// logged it, else the backend error's own.
+fn refusal_errno(s: &Session, error: &Error) -> i32 {
+    match error {
+        Error::Backend(BackendError::Platform(errno)) => *errno,
+        _ => match s.engine.backend().last_failure() {
+            Some(DrmFailure::Refused { errno, .. }) => errno,
+            _ => 0,
+        },
+    }
+}
+
+fn judge_outcome(outcome: fence_badfd::Outcome) -> fence_judge::Outcome {
+    match outcome {
+        fence_badfd::Outcome::Refused(errno) => fence_judge::Outcome::Refused(errno),
+        fence_badfd::Outcome::Accepted => fence_judge::Outcome::Accepted,
+    }
+}
+
+fn badfd_record(case: &fence_badfd::BadFdCase, path: &str, outcome: fence_badfd::Outcome) {
+    Record::new("fence_badfd")
+        .field("case", case.label)
+        .field("value", case.raw_value)
+        .field("path", path)
+        .field("refused", outcome.is_refused())
+        .field("result", outcome.name())
+        .emit();
+}
+
+/// F3b: bad descriptors. `not-sync-file` goes through the engine (readiness
+/// token, validation); `negative` and `closed` through an atomic
+/// `TEST_ONLY` request that sets only `IN_FENCE_FD` on a plane frame A
+/// shows. Nothing is committed with a bad descriptor.
+fn badfd(s: &mut Session) -> Result<Verdict, String> {
+    const NAME: &str = "fence-badfd";
+    let p = setup(s, NAME)?;
+    if let Some(id) = missing_in_fence(s, &p.a_plan) {
+        return Ok(fence_judge::blocked_missing_plane(id));
+    }
+    let mut outcomes: Vec<(&'static str, fence_judge::Outcome)> = Vec::new();
+    let not_fence = fence_badfd::not_sync_file_fd().map_err(|e| format!("memfd: {e}"))?;
+    // A descriptor number that is closed: a memfd opened and closed again
+    // (after `not_fence`, so that one does not take the number back).
+    let closed_fd = {
+        let fd = fence_badfd::not_sync_file_fd().map_err(|e| format!("memfd: {e}"))?;
+        fd.as_raw_fd()
+    };
+    for case in fence_badfd::cases(closed_fd) {
+        if case.label == "not-sync-file" {
+            // The engine path: frame B's buffers with a token whose
+            // descriptor is a memfd.
+            let dup = not_fence
+                .try_clone()
+                .map_err(|e| format!("duplicate the memfd: {e}"))?;
+            let case = case.with_value(i64::from(dup.as_raw_fd()));
+            let token = s.engine.backend_mut().import_fence(dup);
+            let outcome = match badfd_validate(s, &p, token) {
+                Ok(()) => fence_badfd::Outcome::Accepted,
+                Err(Ok(errno)) => fence_badfd::Outcome::Refused(errno),
+                Err(Err(message)) => {
+                    let _ = s.engine.readiness_failed(token);
+                    return Err(message);
+                }
+            };
+            let _ = s.engine.readiness_failed(token);
+            badfd_record(&case, "engine", outcome);
+            outcomes.push((case.label, judge_outcome(outcome)));
+            continue;
+        }
+        let Some(plane) = p.a_plan.assignments().first().map(|a| a.plane) else {
+            return Err("frame A has no plane".into());
+        };
+        let Some(prop) = s.engine.backend().fence_table().plane_in_fence(plane) else {
+            return Ok(fence_judge::blocked_missing_plane(plane.0));
+        };
+        let request = fence_badfd::test_only_request(plane.0, prop, case.raw_value, &[]);
+        let outcome = fence_badfd::classify(fence_badfd::test_only_check(
+            s.engine.backend().card(),
+            request,
+            false,
+        ));
+        badfd_record(&case, "test-only", outcome);
+        outcomes.push((case.label, judge_outcome(outcome)));
+    }
+    drop(not_fence);
+    // Frame A must still be what is shown.
+    let events = collect(s, 50, |_| false)?;
+    let a_stayed = !any_released(&events, &p.a_buffers)
+        && p.a_buffers
+            .iter()
+            .all(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning));
+    // Frame B's buffers stay usable: written again, shown unfenced.
+    let mut b_usable = Ok(());
+    for b in p.b_buffers {
+        if b_usable.is_ok() {
+            b_usable = s
+                .engine
+                .begin_write(b)
+                .and_then(|()| s.engine.finish_write(b))
+                .map_err(|e| describe(&e));
+        }
+    }
+    let b_usable = b_usable.and_then(|()| {
+        step(&format!("{NAME}-b-unfenced"), B_EXPECT);
+        s.present(&p.b_layers).map(|_| ())
+    });
+    Record::new("fence_badfd_result")
+        .field("a_stayed", a_stayed)
+        .field(
+            "b_usable",
+            b_usable
+                .as_ref()
+                .map_or_else(|e| e.clone(), |()| "yes".to_string()),
+        )
+        .emit();
+    let labelled: Vec<(&str, fence_judge::Outcome)> = outcomes.to_vec();
+    Ok(
+        match (fence_judge::judge_badfd(&labelled, a_stayed), b_usable) {
+            (Verdict::Pass(_), Err(e)) => {
+                Verdict::Fail(format!("frame B unusable after the refusal: {e}"))
+            }
+            (verdict, _) => verdict,
+        },
+    )
+}
+
+/// Validates frame B with its buffers pending on `token`. `Ok` if the
+/// engine accepted it, `Err(Ok(errno))` if it was refused, `Err(Err(..))`
+/// if the buffers could not be prepared.
+fn badfd_validate(
+    s: &mut Session,
+    p: &Pictures,
+    token: ReadyToken,
+) -> Result<(), Result<i32, String>> {
+    for b in p.b_buffers {
+        s.engine
+            .begin_write(b)
+            .and_then(|()| s.engine.finish_write_pending(b, token))
+            .map_err(|e| Err(format!("prepare B: {}", describe(&e))))?;
+    }
+    s.tick();
+    let frame = s.frame(&p.b_layers);
+    match s.engine.validate(&frame) {
+        Ok(_) => Ok(()),
+        Err(error) => {
+            Record::new("fence_badfd_engine")
+                .field("error", describe(&error))
+                .emit();
+            Err(Ok(refusal_errno(s, &error)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// What a fake source was asked to do.
+    #[derive(Default, Debug)]
+    struct Log {
+        created: Vec<u32>,
+        signalled_to: u32,
+        signal_all: u32,
+    }
+
+    struct Fake(Rc<RefCell<Log>>);
+
+    impl FenceSource for Fake {
+        fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+            self.0.borrow_mut().created.push(point);
+            fence_badfd::not_sync_file_fd()
+        }
+        fn signal_to(&mut self, point: u32) -> io::Result<()> {
+            let mut log = self.0.borrow_mut();
+            log.signalled_to = log.signalled_to.max(point);
+            Ok(())
+        }
+        fn signal_all(&mut self) -> io::Result<()> {
+            let mut log = self.0.borrow_mut();
+            log.signal_all += 1;
+            log.signalled_to = log
+                .created
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or(0)
+                .max(log.signalled_to);
+            Ok(())
+        }
+    }
+
+    const MOUNTED: &str = "debugfs /sys/kernel/debug debugfs rw 0 0\n";
+
+    #[test]
+    fn the_group_runs_the_five_in_order() {
+        assert_eq!(
+            selected(GROUP),
+            [
+                "fence-hold",
+                "fence-signal",
+                "fence-error",
+                "fence-badfd",
+                "fence-timeout"
+            ]
+        );
+        assert_eq!(selected("fence-badfd"), ["fence-badfd"]);
+        assert!(is_fence_scenario("fences") && is_fence_scenario("fence-timeout"));
+        assert!(!is_fence_scenario("all") && !is_fence_scenario("two-planes"));
+    }
+
+    #[test]
+    fn the_source_is_opened_only_when_asked_and_mounted() {
+        let opened = RefCell::new(0);
+        let open = || {
+            *opened.borrow_mut() += 1;
+            Ok(())
+        };
+        let (choice, source) = pick(Requested::None, MOUNTED, open);
+        assert!(matches!(choice, Choice::None { .. }) && source.is_none());
+        let (choice, source) = pick(Requested::Auto, "proc /proc proc rw 0 0\n", || {
+            *opened.borrow_mut() += 1;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=debugfs-not-mounted"
+        );
+        assert!(source.is_none());
+        assert_eq!(*opened.borrow(), 0, "nothing opened without a mount");
+        let (choice, source) = pick(Requested::SwSync, MOUNTED, || Ok(()));
+        assert_eq!(choice, Choice::SwSync);
+        assert!(source.is_some());
+    }
+
+    #[test]
+    fn an_open_error_is_no_source_with_its_reason() {
+        for (kind, reason) in [
+            (io::ErrorKind::NotFound, "node-missing"),
+            (io::ErrorKind::PermissionDenied, "permission-denied"),
+        ] {
+            let (choice, source) =
+                pick::<()>(Requested::Auto, MOUNTED, || Err(io::Error::from(kind)));
+            assert!(source.is_none());
+            assert_eq!(
+                fence_source::source_line(&choice),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+    }
+
+    #[test]
+    fn scenarios_without_a_source_are_blocked_but_badfd_runs() {
+        for name in ["fence-hold", "fence-signal", "fence-error", "fence-timeout"] {
+            assert_eq!(
+                blocked_by_source(name, false),
+                Some(Verdict::Blocked("no fence source".into())),
+                "{name}"
+            );
+        }
+        assert_eq!(blocked_by_source("fence-badfd", false), None);
+        assert_eq!(blocked_by_source("fence-badfd", true), None);
+        assert_eq!(
+            blocked_by_source("fence-error", true),
+            Some(Verdict::Blocked(
+                "no fence source that can signal an error".into()
+            ))
+        );
+        for name in ["fence-hold", "fence-signal", "fence-timeout"] {
+            assert_eq!(blocked_by_source(name, true), None, "{name}");
+        }
+        assert_eq!(
+            fence_judge::verdict_line(
+                "fence-hold",
+                &blocked_by_source("fence-hold", false).unwrap()
+            ),
+            "VERDICT fence-hold BLOCKED no fence source"
+        );
+    }
+
+    #[test]
+    fn the_guard_signals_every_fence_also_when_dropped() {
+        let log = Rc::new(RefCell::new(Log::default()));
+        {
+            let mut guard = FenceGuard::new(Box::new(Fake(Rc::clone(&log))));
+            let (p1, _f1) = guard.fence().unwrap();
+            let (p2, _f2) = guard.fence().unwrap();
+            assert_eq!((p1, p2), (1, 2));
+            guard.signal(p1).unwrap();
+            assert_eq!(log.borrow().signalled_to, 1);
+            // Dropped with fence 2 unsignalled, as after an error.
+        }
+        let log = log.borrow();
+        assert_eq!(log.created, [1, 2]);
+        assert_eq!(log.signalled_to, 2);
+        assert_eq!(log.signal_all, 1);
+    }
+
+    #[test]
+    fn finish_is_repeatable_and_points_keep_rising() {
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut guard = FenceGuard::new(Box::new(Fake(Rc::clone(&log))));
+        guard.fence().unwrap();
+        guard.finish().unwrap();
+        let (p, _) = guard.fence().unwrap();
+        assert_eq!(p, 2);
+        guard.finish().unwrap();
+        assert_eq!(guard.last_point(), 2);
+        assert_eq!(log.borrow().signalled_to, 2);
+    }
+
+    #[test]
+    fn the_signal_line_has_the_checker_format() {
+        assert_eq!(
+            signal_line("fence-signal", 3, SubmissionId(17), 123_456_789),
+            "FENCE-SIGNAL scenario=fence-signal rep=3 submission=17 t_ns=123456789"
+        );
+    }
+
+    #[test]
+    fn fence_options_default_and_bounds() {
+        let o = FenceOptions::default();
+        assert_eq!((o.hold_ms, o.repeats), (5000, 20));
+        assert_eq!((o.latch_below_ms, o.latch_above_ms), (2500, 10000));
+        let o = FenceOptions::new(Requested::None, 800, 3, (None, Some(900))).unwrap();
+        assert_eq!((o.latch_below_ms, o.latch_above_ms), (400, 900));
+        for (hold, repeats, latch) in [
+            (0, 1, (None, None)),
+            (1000, 0, (None, None)),
+            (1000, MAX_REPEATS + 1, (None, None)),
+            (1000, 1, (Some(1000), None)),
+            (1000, 1, (Some(0), None)),
+            (1000, 1, (None, Some(1000))),
+            (1, 1, (None, None)),
+        ] {
+            assert!(
+                FenceOptions::new(Requested::Auto, hold, repeats, latch).is_err(),
+                "{hold} {repeats} {latch:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn latch_values_parse() {
+        assert_eq!(parse_latch("100"), Ok((Some(100), None)));
+        assert_eq!(parse_latch("100,9000"), Ok((Some(100), Some(9000))));
+        assert_eq!(parse_latch(",9000"), Ok((None, Some(9000))));
+        assert!(parse_latch("1,2,3").is_err());
+        assert!(parse_latch("x").is_err());
+    }
+
+    #[test]
+    fn released_needs_every_buffer() {
+        let r = |n, t| {
+            (
+                t,
+                DisplayEvent::Released {
+                    buffer: BufferId(n),
+                },
+            )
+        };
+        let events = vec![r(1, 10), r(2, 30)];
+        assert_eq!(released(&events, &[BufferId(1), BufferId(2)]), Some(30));
+        assert_eq!(released(&events, &[BufferId(1), BufferId(3)]), None);
+        assert!(any_released(&events, &[BufferId(3), BufferId(2)]));
+        assert!(!any_released(&events, &[BufferId(3)]));
+    }
+}
