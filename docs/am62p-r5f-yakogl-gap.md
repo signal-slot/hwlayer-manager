@@ -26,6 +26,36 @@ Tags:
   linked into a Zephyr image, and nothing ran on a board.
 - **inferred**: a conclusion drawn from the above.
 
+## Recheck (2026-12-12)
+
+The study above is not stale: yakogl `main` still has B1 to B5.
+`sh scripts/check-yakogl-r5f-ready.sh` was run on 2026-12-12 on a fresh
+clone of <https://github.com/signal-slot/yakogl> at `main`, commit
+`92196679aba08095d03f8cdbcc810733d6acbf47` (committed 2026-12-12). A check
+of the same script at `6fe487a461839d30317d30eb48ab79c920c003fd` was reported
+with the same verdicts; it was not rerun here. That commit is an ancestor of
+the one above, with two commits between them (stm32mp2 display, mp2 U-Boot
+self-test).
+
+- B1 `kconfig-arm64`: BLOCKER at `driver/zephyr/Kconfig.am62p:58` (observed,
+  2026-12-12).
+- B2 `cmake-aarch64-only`: BLOCKER at `driver/zephyr/CMakeLists.txt:185`
+  (observed, 2026-12-12).
+- B3 `rust-layout-asserts`: BLOCKER at `driver/rust/src/env.rs:152` (observed,
+  2026-12-12).
+- B4 `header-lp64`: BLOCKER at `driver/rust/include/yakogl_drivers.h:3059`
+  (observed, 2026-12-12).
+- B5 `tisci-poll-client`: BLOCKER at `driver/include/yakogl_drv/tisci_poll.h:21`
+  (observed, 2026-12-12). The check ends with `YAKOGL R5F NOT READY (5
+  blockers)` (observed, 2026-12-12).
+- B6 and B7 are runtime questions and the check does not cover them.
+
+None of the files cited in this study changed since `cff840fa56bc` (read from
+source: `git log cff840fa56bc..92196679aba0` on `driver/drivers`,
+`driver/include`, `driver/lib/tisci_zephyr`, `driver/rust` and `driver/zephyr`
+is empty). So the line numbers below still hold (inferred). yakogl was not
+changed.
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
