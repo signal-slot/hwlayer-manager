@@ -2,7 +2,7 @@
 
 Status, 2026-12-03: **the plan is written and the draft exists, but nothing has run on a board.** The host-checked firmware draft `tests/board/am62p_r5f_m3_03/`, `scripts/am62p-r5f-run.sh` and the host simulations of the safety flip and producer failure on two-plane are on `main` (status rows, §0); the gaps of the simulations, scene 12 among them, are listed in [`m3-03-host-coverage.md`](m3-03-host-coverage.md). Scenes 9 to 12 have not run on the board and `scripts/am62p-scenes.py` does not yet know them. No board, camera or panel was used for this document, and it makes no hardware claim. Every number below is a parameter the firmware and the board session will use, not a result: where it comes from a file the row says `read from source`, otherwise `inferred`. No value is `measured`: the report of the board run (`docs/m3-am62p-report.md`) is the only place where one can become that.
 
-Update 2026-12-12: §13 states, per scene, the draft's actual `SCENE`/`HOLD`/`RESULT` lines and which measured quantity sets each constant, against the candidate parameters of [`m3-03-param-candidates-2026-12-12.md`](m3-03-param-candidates-2026-12-12.md). Those candidates are inferred from Torizon figures ([`m3-03-am62p-report-2026-12-11.md`](m3-03-am62p-report-2026-12-11.md)); the firmware has not run on the board, so every firmware quantity there is `not measured`. §3 to §12 are unchanged and keep the placeholder values they were written with.
+Update 2026-12-12: §13.1 states which measured quantity sets each constant, against the candidate parameters of [`m3-03-param-candidates-2026-12-12.md`](m3-03-param-candidates-2026-12-12.md). Those candidates are inferred from Torizon figures ([`m3-03-am62p-report-2026-12-11.md`](m3-03-am62p-report-2026-12-11.md)); the firmware has not run on the board, so every firmware quantity there is `not measured`. §5 to §8 were rewritten on 2026-12-12 to the draft's real lines; §13 now only holds the candidate parameters. The other sections keep the placeholder values they were written with.
 
 This plan settles what [`m3-03-board-test-design.md`](m3-03-board-test-design.md) left open: pass criteria, repetitions, offsets, timeouts and burst sizes. The design says what each scene is and what it can and cannot show. This plan does not repeat that and does not change it. The format follows [`m3-am62p-test-plan.md`](m3-am62p-test-plan.md): status marks, console lines, per-test pass criteria, a picture-and-log rule, order of work. The open issue is M3-03 in `docs/open-issues.md`.
 
@@ -85,8 +85,8 @@ The firmware places a call at **phase** `p` (permille of `T`, 0 to 999) by waiti
 
 Four kinds of line, all `printk`-like (`%s %d %u %x` only, as `scenes_env.log`):
 
-1. `SCENE <n> <name>: ... : ok|FAIL`, **one per part**, in the family of the existing line, so `scripts/am62p-scenes.py summary` can read it (once extended, §10). The parts are named `producer-stop-a`, `producer-stop-b`, `producer-stop-c` (scene 9), `flip-during-commit` (10), `burst` (11, one line per burst size and class), `cache-flushed` and `cache-unflushed` (12).
-2. The draft prints per-trial detail as `SWEEP 10 offset <us> us rep <r>: ...` (one per trial) and `SWEEP 10 offset <us> us: before ... mid-write ... dropped ...` (one per offset), `BURST 11 rep <r>: ...`, `HOLD <n> <name>: ...`, `FLUSH 12 <name>: ...`, `DRAW <n>: ...`, `PANEL <n> <name>: ...` (host program) and `SETUP: ...`. The names `STEP` and `HIST` that earlier versions of this plan used are **not printed by the draft**; wherever §5 to §8 below show a `HIST` or `STEP` line, read it as the intended content of the draft's `SWEEP 10` and `BURST 11` lines. The trace budget limit on such lines is **not implemented** in the draft (it prints every trial).
+1. `SCENE <n> <name>: ... : ok|FAIL`, **one per part**, in the family of the existing line, so `scripts/am62p-scenes.py summary` can read it (once extended, §10). The parts are named `producer-stop-start`, `producer-stop-a`, `producer-stop-a-restart`, `producer-stop-b`, `producer-stop-c`, `producer-stop-c-restart` (scene 9), `flip-sweep` (10), `burst` and `burst-long` (11), `cache-flush` and `cache-no-flush` (12), as the draft prints them (§5 to §8).
+2. The draft prints per-trial detail as `SWEEP 10 offset <us> us rep <r>: ...` (one per trial) and `SWEEP 10 offset <us> us: before ... mid-write ... dropped ...` (one per offset), `BURST 11 rep <r>: ...`, `HOLD <n> <name>: ...`, `FLUSH 12 <name>: ...`, `DRAW <n>: ...`, `PANEL <n> <name>: ...` (host program) and `SETUP: ...`. Earlier versions of this plan used `STEP` and `HIST` lines; the draft does not print them and §5 to §8 now show the draft's lines. The trace budget limit on such lines is **not implemented** in the draft (it prints every trial).
 3. `RESULT PASS (scenes 9-12, flush errors <n>, vsyncs <n>)` or `RESULT FAIL (<n> checks failed, flush errors <n>, vsyncs <n>)` or `RESULT FAIL (setup)`, printed once, after the last part. There is no `RESULT M3-03` line and no INCONCLUSIVE value in the draft's final line: an INCONCLUSIVE verdict is the report's, from the `SCENE` lines.
 
 Trace budget: at most 60 lines and about 6 KiB for T9 to T12 together on a healthy run (`inferred`; the buffer's size is not read, and the report states it once read from the image's resource table). A line that would exceed the budget is dropped and counted, and the final line would then say `trace_dropped <k>`; a non-zero count makes the run INCONCLUSIVE at best. The draft has no such counter (see item 2).
@@ -144,125 +144,143 @@ Reasons: N=2 is the smallest merge; N=3 is the design's example (application buf
 
 ## 5. T9: producer stops mid-sequence and restarts
 
-*Scenario.* Three sub-tests (design scene 9). Stop points: **9a** after `ce_begin_write` of an application buffer, half drawn (the first half of the buffer is painted with a marker colour, magenta `0xF81F` in RGB565, `inferred`), before `ce_finish_write`; **9b** after `ce_finish_write`, no `ce_present`; **9c** after a `ce_present` that was presented, no further call. Restart: finish the write if open, then `ce_present` a frame with a new application colour (yellow, `0xFFE0`, `inferred`: a third colour, so stale and new differ).
+*Status of this section.* Rewritten on 2026-12-12 to the draft's real output (`tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c`, `scene9`, read from source; the lines below were also read from a host run of `scripts/check-am62p-m3-03-c.sh`, observed 2026-12-12, host, fake panel, not a board result). Earlier versions of this section described three repetitions per sub-test at three phases, a `<common>` block with `vsyncs +<V> (min <M>)`, and a magenta/yellow restart. The draft does none of that. Nothing here ran on the board; every board quantity is `not measured`.
 
-*Repetitions.* 3 per sub-test, at stop phases 100, 500 and 900 permille (`inferred`: three phases of the frame, deterministic path). The first repetition holds 5000 ms and is photographed; repetitions 2 and 3 hold 1000 ms and are not.
+*Scenario (read from source).* Scene 9 runs **one stop per sub-test**, in this order, from B0 (safety rectangle left, application blue on `APP_1`):
 
-*Stop duration.* The stop lasts the hold (5000 ms or 1000 ms), which is at least five latch timeouts. During the stop the firmware does nothing but wait; the vsync interrupt keeps running.
+- **start**: `producer-stop-start` presents `{A, APP_1}`: two commits (the buffer and the plane's enable), nothing released.
+- **9a**: `ce_begin_write(APP_2)`, its first half painted magenta (`M3_APP_MAGENTA`), then `ce_present` of the half-drawn buffer, which must be refused before the driver is touched; then the producer is stopped for `M3_STOP_FRAMES` vsyncs, with `ce_poll_event` only. Restart: the write is completed in green, `ce_finish_write`, one present.
+- **9b**: `APP_1` drawn yellow and finished, never presented; stopped for `M3_STOP_FRAMES` vsyncs.
+- **9c**: `ce_set_latch_timeout(M3_LATCH_TIMEOUT_MS)`, `APP_1` presented and latched, then nothing for `M3_STOP_C_MS` ms (a static assert keeps this above the latch timeout). Restart: safety rectangle flipped to the right and `APP_2` drawn blue, one present with two commits.
 
-*Expected console lines*, one per sub-test, after its three repetitions (`R` is the repetitions run, `V` the vsyncs counted):
+The draft has no repetitions, no phase placement and no `<common>`/`vsyncs +<V> (min <M>)` fields. The placeholder constants are `M3_STOP_FRAMES` 10, `M3_LATCH_TIMEOUT_MS` 200 and `M3_STOP_C_MS` 1000; the candidates of §13 are 61, 204 and 1020 (inferred).
+
+*Expected console lines*, in order (read from source; the numbers are the draft's expectations on the host with the placeholder constants, not board results):
 
 ```
-SCENE 9 producer-stop-a: <common>, state writable (expected writable), vsyncs +<V> (min <M>), restart status 0 (expected 0), restart commits +1 (expected +1), presented yes, released 1 (expected 1), reps 3: ok
-SCENE 9 producer-stop-b: <common>, vsyncs +<V> (min <M>), restart status 0 (expected 0), restart commits +1 (expected +1), presented yes, released 1 (expected 1), reps 3: ok
-SCENE 9 producer-stop-c: <common>, vsyncs +<V> (min <M>), reps 3: ok
+SCENE 9 producer-stop-start: status 0 (expected 0), commits 2 latched 2 (+2, expected +2), presented yes, released 0 (expected 0), busy retries 0: ok
+SCENE 9 producer-stop-a: status -33 (expected -33), commits 2 (+0, expected +0): ok
+SCENE 9 producer-stop-a: stopped for 10 vsyncs, commits 2 latched 2 (+0, expected +0), events 0 (expected 0), buffer 2 state 0 (expected 0): ok
+HOLD 9 producer-stop-a: expect app blue, safety rect left; the magenta half-drawn frame must not appear
+SCENE 9 producer-stop-a-restart: status 0 (expected 0), commits 3 latched 3 (+1, expected +1), presented yes, released 1 (expected 1), busy retries 0: ok
+HOLD 9 producer-stop-a-restart: expect app green, safety rect left
+SCENE 9 producer-stop-b: stopped for 10 vsyncs, commits 3 latched 3 (+0, expected +0), events 0 (expected 0), buffer 1 state 1 (expected 1): ok
+HOLD 9 producer-stop-b: expect app green, safety rect left; the yellow frame must not appear
+SCENE 9 producer-stop-c: status 0 (expected 0), commits 4 latched 4 (+1, expected +1), presented yes, released 1 (expected 1), busy retries 0: ok
+SCENE 9 producer-stop-c: stopped for 63 vsyncs, commits 4 latched 4 (+0, expected +0), events 0 (expected 0), buffer 1 state 3 (expected 3): ok
+HOLD 9 producer-stop-c: expect app yellow, safety rect left
+SCENE 9 producer-stop-c-restart: status 0 (expected 0), commits 6 latched 6 (+2, expected +2), presented yes, released 2 (expected 2), busy retries 0: ok
+HOLD 9 producer-stop-c-restart: expect app blue, safety rect right
 ```
 
-In 9a the `<common>` block is the **stop**: `status -33 (expected -33)` (`CE_ERR_BUFFER_NOT_READY`, read from source: `composition_engine.h`), `+0 (expected +0)` commits, `events 0`. In 9b and 9c the stop has no engine call, so `status` is `0 (expected 0)` for the last call before the stop and `+0` commits during it. `M` is `0.9 * hold_ms / T`, rounded down (`inferred`: 10% allowance for the measurement of `T` and the phase of the first and last frame; its purpose is to show the interrupt kept running, not to measure `T`).
+`status -33` is `CE_ERR_BUFFER_NOT_READY` (read from source: `composition_engine.h`); buffer states are the engine's `ce_buffer_state` values (0 writable, 1 ready, 3 scanning). `PANEL` lines in the host run come from the fake panel and do not exist on the board. The `63 vsyncs` of 9c is the host's count for `M3_STOP_C_MS` ms and depends on the host's clock; on the board it is a figure to record, not a criterion (the draft does not judge it).
 
-*Pass rule.* A sub-test passes when, in all 3 repetitions:
+*Pass rule (what the draft judges, read from source).* A line ends `ok` or `FAIL`; the scene passes when every line is `ok`, every `HOLD` was printed and the commit count did not change while it was held (otherwise `SCENE 9 <name>: commits changed while held: <a> -> <b>: FAIL`).
 
-1. 9a: `ce_present` of the half-drawn buffer returns `CE_ERR_BUFFER_NOT_READY`, `commit_count` is unchanged, `ce_buffer_state` is `WRITABLE`, no event is reported.
-2. 9b and 9c: `commit_count` and `latched_count` are unchanged during the stop, no event is reported during the stop (in particular `latch_timeouts 0`).
-3. `V >= M`: the vsync interrupt ran during the stop.
-4. After restart (9a, 9b): status `CE_OK`, exactly one commit (+1: the application buffer; the plane is already on), `latched == commits`, exactly one `PRESENTED`, no `DROPPED`, the previous application buffer released once, and only after the `PRESENTED`.
-5. The photographs below pass.
+1. 9a refusal: `status -33` and no commit.
+2. Each stop line: every vsync wait succeeded (`wait_vsync` within `M3_VSYNC_TIMEOUT_MS`), `commits` unchanged during the stop, `latched == commits`, no event at all (`events 0`, in particular no latch timeout) and the watched buffer in the expected state (9a writable, 9b ready, 9c scanning). The stop line does **not** compare the printed vsync count with a minimum; the count is there to be read.
+3. Each restart and the `start` and 9c-present steps: `status 0`, the stated commits, `latched == commits`, exactly one `PRESENTED` and no `DROPPED`, the stated number of releases, both buffers of the frame `SCANNING`, and no event of another kind. 9a restart expects +1 and one release; 9c restart expects +2 and two releases.
+4. A `SCENE 9 ... stray events before the step: FAIL` line means events were left over from an earlier step.
 
-Any single violation is FAIL. A missing `SCENE 9` line is FAIL of that sub-test and of the sub-tests after it (as in `docs/m3-am62p-test-plan.md` §2.1). 9c's `CE_EVENT_LATCH_TIMEOUT` is **not** tested on the board: the design says there is no way to withhold the GO bit, so it stays a host-only check (`adv_latch_timeout_cycle`). The report says so.
+Any `FAIL` line is FAIL of T9; a missing line is FAIL of that sub-test and the ones after it. T9 has no INCONCLUSIVE outcome in the draft. 9c's `CE_EVENT_LATCH_TIMEOUT` is **not** tested on the board (the design says there is no way to withhold the GO bit); a latched frame must raise no event, which is what the 9c stop line shows. The report says so.
 
-*Photograph.* Per sub-test, repetition 1 only, three pictures of each state, judged with `scripts/camera-check.py` (median verdict, as `docs/m3-am62p-test-plan.md` §5):
-
-- **During the stop:** EXPECT = B0 (blue, red rectangle on the left), and `--compare` against the B0 picture taken just before the test, every region `"same"`. In 9a the marker colour (magenta) must be absent from every region; a pixel set of that colour is FAIL.
-- **After the restart:** EXPECT = yellow application plane, red rectangle on the left.
-
-Pass rule for the photographs: `VERDICT: PASS` for all six states of the three sub-tests (during, after), and `"same"` for the three comparisons. A photograph that fails is FAIL of the sub-test, and the picture-and-log rule applies: both must hold.
+*Photograph.* One state per `HOLD` line (read from source): the line names the application colour and the rectangle side, so the EXPECT is that line's. Five states: 9a (blue, left; magenta absent), 9a-restart (green, left), 9b (green, left; yellow absent), 9c (yellow, left), 9c-restart (blue, right). The `start` frame is not held. The hold is `env->hold_ms` (the existing 5000 ms; `inferred`: three pictures fit). `scripts/camera-check.py` judges them with the EXPECT from `scripts/am62p-scenes.py`, always together with the console and register log, never alone. A photograph showing magenta in 9a, or yellow in 9b, is FAIL. The colours in a `HOLD` line are what the host run printed; on the board the line is what decides, since it is printed from the firmware's own state.
 
 ## 6. T10: safety flip during an in-flight application commit
 
-*Scenario.* Per trial, from B0 or its mirror: present 1 changes the application buffer (blue to green); present 2, at the offset of §4.2, changes the application colour as well and flips the safety rectangle (left to right). The trial alternates direction (green to blue, right to left) so that B0 comes back every second trial; the firmware makes the number of trials per offset even and ends with an explicit present of the end frame (green, rectangle on the right) before the hold. Present 2 may report `CE_ERR_BACKEND_BUSY`; the firmware waits one vsync and retries (§3.2) and counts the retries.
+*Status of this section.* Rewritten on 2026-12-12 to the draft's real output (`scene10`, `sweep_run`, read from source; host run observed 2026-12-12). The draft prints no `HIST` line and no `STEP` line, no per-offset `reps`/`late`/`skipped` fields, and its second present does not change the application colour. Nothing here ran on the board.
 
-*Repetitions and offsets.* 14 offsets times 20 trials (§4.2, §4.1). 
+*Scenario (read from source).* Per trial, from the state the previous trial left (the first trial from the end of scene 9: rectangle right, application blue): present 1 is `{S, X}`, the application buffer only (the other application buffer, `X`); then at `offset_us` after the vsync, present 2 is `{S', X}`, the safety flip only. The state alternates, so the buffers swap roles each trial. A refusal with `CE_ERR_BACKEND_BUSY` is retried after a poll, at most `M3_BUSY_RETRIES_MAX` (8) times per trial; the retries are counted. The offsets are measured from the vsync the trial waited for, minus the time present 1 took; an offset shorter than that time is not delayed (the second present follows at once).
 
-*Per-trial invariants* (from the design's firmware check; each is a test of the firmware's own reading of the engine):
+*Offsets and repetitions (read from source).* The firmware measures the frame period over `M3_PERIOD_FRAMES` (8) vsyncs and prints it in the `SCENE 10` line. The offsets are `M3_SWEEP_COARSE_STEPS` (8) coarse offsets `period / 8 * i` and `2 * M3_SWEEP_FINE_WINDOW_US / M3_SWEEP_FINE_STEP_US` fine offsets from `period - window` in steps of the step, so with the placeholders (200 us, 10 us) 8 + 40 = 48 offsets; each runs `M3_SWEEP_REPS` times (placeholder 1; candidates 20). The 14 offsets and 20 trials of §4.2 are the plan's intent and are **not** what the draft prints; the draft's spacing replaces §4.2's list for the board session. The fine window and step are sized from `D` (§13.1; `D` is not measured, the inferred range 320 to 620 us is a source reading).
 
-- **I1** every `ce_present` returns `CE_OK` or `CE_ERR_BACKEND_BUSY`; a retry loop ends within 3 retries.
-- **I2** each submission ends with exactly one `PRESENTED` or `DROPPED`, within 1000 ms, never both, never neither.
-- **I3** `PRESENTED + DROPPED` equals the number of successful presents.
-- **I4** `latched_count` reaches `commit_count` within 1000 ms and never exceeds it.
-- **I5** a buffer is released once, and only after the `PRESENTED` of the submission that replaced it, or at the `DROPPED` of a submission that never latched; no buffer is `SCANNING` and released.
-- **I6** after the trial, the buffers of the last submission are `SCANNING`.
-- **I7** `CE_EVENT_LATCH_TIMEOUT` is not reported.
-- **I8** the last submission of the trial ends `PRESENTED`, never `DROPPED` (nothing replaces it).
+*Per-trial judgement (read from source).* A trial is ok when both presents return `CE_OK`, each adds exactly one commit, `latched == commits` after the second ends, the first submission ends once (`PRESENTED` or `DROPPED`), the second ends `PRESENTED` and never `DROPPED`, no event of another kind, exactly two releases (one of each replaced buffer), the safety buffer released only after the second's `PRESENTED`, and the final buffers `SCANNING`, the replaced ones `READY`. A failing trial prints `SWEEP 10 offset <us> us rep <r>: status <a>/<b>, commits +<x>/+<y>, first presented <p> dropped <d>, second presented <p> dropped <d>, released <n> (expected 2), commits <c> latched <l>: FAIL`.
 
-*Outcome classes* (counted per offset, from the events and `backend.pending`; read from the design): `before` (first presented, second an ordinary commit), `dropped` (first dropped, second carries both), `mid` (the latch landed while the second present's writes were in flight: first presented, second pending). Which class a trial lands in is a **result**, not a requirement, except for coverage (pass rule 3).
+*Outcome classes (read from source).* Counted per trial: `dropped` (the first submission was dropped), `before` (the first was latched before the second was called: `latched_count` had reached the first's commits), `mid-write` (otherwise: the first was presented but not yet latched when the second began). Which class occurs is a **result**; the draft requires none of them.
 
-*Expected console lines:*
+*Expected console lines* (read from source; the figures are the host's, with period 16000 us and the placeholder constants):
 
 ```
-HIST 10 flip-during-commit: offset <k> phase_pm <p> reps 20 before <b> dropped <d> mid <m> busy_retries <r> late <l> skipped <s>
-SCENE 10 flip-during-commit: <common>, trials <n>, violations <v>, classes before <b> dropped <d> mid <m>, busy_retries <r>: ok
+SWEEP 10 offset 0 us: before 0 mid-write 0 dropped 1, busy retries 0: ok
+...                                                     (one line per offset, 48 with the placeholders)
+SWEEP 10 offset 15940 us: before 0 mid-write 0 dropped 1, busy retries 0: ok
+SWEEP 10 offset 15950 us: before 0 mid-write 1 dropped 0, busy retries 0: ok
+SWEEP 10 offset 16000 us: before 1 mid-write 0 dropped 0, busy retries 0: ok
+SCENE 10 flip-sweep: period 16000 us, offsets 48 x 1, before 20 mid-write 5 dropped 23, busy retries 0, commits 102 latched 102, failed runs 0: ok
+HOLD 10 flip-sweep: expect app blue, safety rect right
 ```
 
-One `HIST` line per offset (14 lines). `<common>` here is the sum over all trials: `status 0 (expected 0)` is the last present's; `commits ... (+<d>, expected +<d>)` is the sum of the trials' writes against the expected sum; `events <e>` is the total, expected `2 * trials` terminal events plus releases. A violating trial adds a `STEP 10 flip-during-commit: trial <i> offset <k> invariant <Ik>` line.
+The host class boundaries (dropped below 15950 us, mid-write 15950 to 15990 us, before from 16000 us) are the fake panel's latch model, not a board property. If the clock cannot give a usable period the line is `SCENE 10 flip-sweep: no usable frame period (vsyncs <seen|missing>, <n> us): FAIL`.
 
-*Pass rule.* **PASS** when all of these hold:
+*Pass rule (what the draft judges, read from source).* **PASS** when `failed runs 0` (every `SWEEP` line `ok`), `commits == latched` in the `SCENE 10` line and the hold's commit count did not change. **FAIL** otherwise. The draft has no INCONCLUSIVE value and does not require a `dropped` or `before` count. As a plan rule (`inferred`, the report's, not the firmware's): a sweep with `before 0` or `dropped 0` in total did not reach the case it exists for and is reported INCONCLUSIVE, with the `SWEEP` lines. A non-zero `mid-write` is **recorded** with its offsets and is not a failure (the engine's contract is about the reported latch).
 
-1. `violations 0`: no trial broke I1 to I8, and `commits` equals the expected sum.
-2. `latch_timeouts 0`.
-3. Coverage: at least one trial in class `dropped` and at least one in class `before`. (The class `mid` is not required.)
-4. `skipped` is at most 2 of the 14 offsets (only offsets 12 and 13 may be skipped for the tick limit, §3.1) and `late` is at most 10% of trials.
-5. The end-state photographs pass (below).
-
-**FAIL** if rule 1, 2 or 5 is not met. **INCONCLUSIVE** if only rule 3 or 4 is not met (the sweep did not reach the case; the report names which and gives the `HIST` lines). A `mid` count above zero is **recorded** in the report with its offsets and is not a failure: the engine's contract is about the reported latch (design, scene 10).
-
-*Photograph.* The held end frame (green, red rectangle on the right), three pictures, EXPECT from the extended `am62p-scenes.py` (§10): the application plane green and the rectangle on the right. The end state is one of the two defined states, never one plane new and one old; a picture showing green with the rectangle on the left, or blue with it on the right, is FAIL (that end state means the last frame did not reach one plane). Mixed-state burst scan (design): **only if** the camera probe has shown that the AM62P camera resolves single panel frames (frame rate and exposure measured, not known today). In that case a burst of at least `4 * T` around trial offset 12 and 13 is scanned for any frame whose safety rectangle and application colour disagree with both B0 and the end state; one such frame is recorded as **atomicity not shown** and makes the claim "no visible intermediate state" FAIL, but not the firmware part. Without the capability the report says: "the end state was judged; intermediate states were not."
+*Photograph.* The held end state (host: blue, rectangle right; the `HOLD` line decides), three pictures, EXPECT from `scripts/am62p-scenes.py`. The end state is one of the two defined states; the application colour with the rectangle on the wrong side is FAIL. Mixed-state burst scan: only if the camera probe has shown that the camera resolves single panel frames (not known today); without it the report says: "the end state was judged; intermediate states were not."
 
 ## 7. T11: back-to-back commits within one frame
 
-*Scenario.* A burst of `N` presents with no wait between them, each a different frame (application buffers 1, 2, 1, ..., with a flip in the middle; the colours of the intermediate frames differ from the last: blue, green, then yellow). The burst's start phase is given in §4.3. The firmware counts the vsyncs before the first and after the last present, and classes the burst **within** (`vsyncs delta 0`) or **split** (`delta >= 1`) by that count, not by the intended class.
+*Status of this section.* Rewritten on 2026-12-12 to the draft's real output (`burst`, `burst_long`, `scene11`, read from source; host run observed 2026-12-12). The draft has no `HIST 11` line, no burst-size table, no start phases and no split-burst rows: it runs `M3_BURST_REPS` bursts of one size `M3_BURST_N`, then one long burst. Nothing here ran on the board.
 
-*Expected console lines:*
+*Scenario (read from source).* `scene11` draws the application buffer not on the panel in a colour the panel does not show, then runs `M3_BURST_REPS` bursts. A burst waits for a vsync, then makes `M3_BURST_N` presents with no wait between them: the safety buffer flips after frame `M3_BURST_FLIP_AT`, and the application buffer alternates. The firmware compares the vsync count before and after: `crossed a frame start yes` or `no`; the class is counted, not chosen. Placeholders: `M3_BURST_N` 3, `M3_BURST_FLIP_AT` 1, `M3_BURST_REPS` 4 (candidates 30), `M3_BURST_LONG_N` 64. The long burst makes `M3_BURST_LONG_N` presents, polling only when refused and every 16 presents, counting `CE_ERR_BACKEND_BUSY` and `CE_ERR_EVENT_QUEUE_FULL` without retry. Burst sizes 2 and 8, start phases and the split rows of §4.3 are the plan's intent and are not in the draft.
+
+*Expected console lines* (read from source; the figures are the host's):
 
 ```
-HIST 11 burst: n <N> class within|split start_pm <p> reps <R> within <w> split <s> dropped_sum <d> presented_sum <p> busy <b> queue_full <q>
-SCENE 11 burst: n <N> class within, <common>, bursts <R>, dropped <N-1 per burst>, presented 1 per burst, releases <r> (expected <r>), violations <v>: ok
-SCENE 11 burst: n <N> class split, <common>, bursts <R>, presented <k> (max <delta+1>), violations <v>: ok
+BURST 11 rep 0: presents 3, crossed a frame start no, dropped 2 presented 1, released 3 (expected 3), commits +4 (expected +4), busy retries 0: ok
+...                                                     (one line per repetition, 4 with the placeholders)
+SCENE 11 burst: 4 bursts of 3, 0 crossed a frame start: ok
+HOLD 11 burst: expect app blue, safety rect right; the other application colour must not stay on
+SCENE 11 burst-long: presents 64, accepted 64, busy 0, queue full 0, other 0 (expected 0), commits 203 latched 203: ok
+HOLD 11 burst-long: expect app blue, safety rect left
 ```
 
-One `SCENE 11 burst` line per row of §4.3 with `Required` yes (five lines: N=2, 3 and 8 within-frame, N=3 and 8 split), and one `HIST` per row (seven). The large bursts print a `HIST` line and a `SCENE` line whose ending is `recorded`, not `ok`/`FAIL`: `SCENE 11 burst: n 64 ... queue_full <q>: recorded`.
+When a burst crossed a frame start, `released <n> (expected <n>)` prints the observed value twice (that count is not judged).
 
-*Pass rule per required row.* All bursts of the row satisfy:
+*Pass rule (what the draft judges, read from source).*
 
-1. **Within-frame bursts** (vsync delta 0): exactly `N - 1` `DROPPED`, exactly one `PRESENTED`, and it is for the last submission; `commit_count` rose by the writes of the `N` frames; after the next frame start `latched_count == commit_count` (the jump of `latched_count` equals the number of commits of the burst); every buffer of a dropped frame that is not carried into the last frame is released once, after its `DROPPED`; a buffer carried into the last frame is not released; no `CE_ERR_BACKEND_BUSY` (if it happens it is counted and polled and retried as in §3.2, and the row's `busy` count is reported, but a burst that needed a retry is moved out of the row's strict count and checked as split).
-2. **Split bursts** (vsync delta `k >= 1`): `PRESENTED + DROPPED == N`; `1 <= PRESENTED <= k + 1`; the last submission ends `PRESENTED`; the releases follow I5 of §6; `latched_count == commit_count` after settle.
-3. `latch_timeouts 0` and no `CE_ERR_EVENT_QUEUE_FULL` for `N <= 32` (queue limit 148, §4.3). A `CE_ERR_EVENT_QUEUE_FULL` at `N <= 32` is FAIL (the queue size or the polling is wrong).
-4. A row with fewer than 20 bursts of its intended class after reclassification (a "within" row where more than a third of bursts split, or a "split" row whose burst never crossed) is **INCONCLUSIVE** for that row. The report says how many of each class ran.
+1. Every burst: all presents accepted, the last submission `PRESENTED`, every submission ended exactly once (`PRESENTED` or `DROPPED`), `commits == latched` after settle, the commit rise equal to the writes the frames imply, the last frame's buffers `SCANNING`, no event of another kind.
+2. A burst that did **not** cross a frame start also needs: exactly `M3_BURST_N - 1` `DROPPED`, exactly one `PRESENTED`, and every release equal to the count the frame sequence owes, buffer by buffer. A burst that crossed a frame start is judged by rule 1 only, which is why the `SCENE 11 burst` line counts how many crossed.
+3. Long burst: `other 0` (every status one the caller can act on), at least one presented, the last accepted `PRESENTED`, `commits == latched`. `busy` and `queue full` are **recorded, not required**.
 
-**PASS** of T11 when every required row passes (rules 1 to 3) and the photographs pass. **FAIL** when any burst of any required row violates a rule. **INCONCLUSIVE** when every violation count is zero but a row fell under rule 4. The `recorded` rows (N=32 and N=64) never decide the verdict; a `CE_ERR_EVENT_QUEUE_FULL` at N=64 is reported with the count.
+Any `FAIL` line is FAIL of T11. The draft has no INCONCLUSIVE value. As a plan rule (`inferred`, the report's): if every burst crossed a frame start, or none did on a board run whose purpose was the split case, the report says which class did not run; the row-count rule of §4.3 (20 bursts per class) is not enforced by the firmware. A link-probe run printed `released 4 (expected 3)` in a burst line; that is under review in another item and is not judged here.
 
-*Photograph.* Two held end states: the last burst of N=3 and of N=8 (within-frame, start phase 100 permille). Three pictures each, EXPECT from §10: the last frame (yellow application plane, rectangle on its final side). The intermediate colours (blue, green) are absent: a photograph that shows blue or green where yellow is expected is FAIL (the panel stayed on a dropped frame). If the burst-capable camera is available, a burst photographed during the stress is scanned for a dropped frame's colour appearing for one panel frame; one such frame is recorded as "the driver took a commit the engine reported as dropped" and makes the T11 verdict FAIL. Without the capability: "only the held end state was judged."
+*Photograph.* Two held end states (read from source): `HOLD 11 burst` (host: blue, rectangle right; the other application colour must not stay on) and `HOLD 11 burst-long` (host: blue, rectangle left). EXPECT from `scripts/am62p-scenes.py`; the `HOLD` line decides the colour. A photograph showing the stale application colour is FAIL (the panel stayed on a dropped frame). Intermediate frames during the burst are not photographed: "only the held end states were judged."
 
 ## 8. T12: cache maintenance for buffers the DSS reads
 
-*Scenario.* **12a**: draw the application buffer, `env->flush(base, height * stride)`, present (the existing behaviour). **12b**: draw a new colour into the buffer **without** the flush and present. The design explains why 12b is a control, and that "no difference" is an answer. 12c is not in this plan (it is M3-05's).
+*Status of this section.* Rewritten on 2026-12-12 to the draft's real output (`scene12`, read from source; host run observed 2026-12-12). The draft has one flushed run and one unflushed run, not five trials of 12b; the line names are `cache-flush` and `cache-no-flush`, not `cache-flushed` and `cache-unflushed`; and it prints no `cacheable` field and no flush-base field. Nothing here ran on the board.
 
-*Repetitions.* 12a: 1 run with the 5000 ms hold and three pictures. 12b: 5 trials, each with a different pair of colours (blue to yellow, yellow to green, green to blue, blue to green, green to yellow; `inferred`: the cache state at the draw differs from trial to trial, because lines can be evicted at any time, so a single run would not show whether the outcome is stable), 2000 ms hold each (`inferred`: shorter than `TEST_HOLD_MS` because only one picture per trial is taken, but longer than the camera's settling), one picture each, plus three pictures of trial 1.
+*Scenario (read from source).* **12a `cache-flush`**: draw the application buffer not on the panel in blue or green (the one the panel does not show), clean the data cache for it (`env->flush`, recorded as `last_flush_rc`), present. **12b `cache-no-flush`** (board only): draw a **white** frame (`M3_APP_WHITE`) into the next application buffer **without** the cache clean, present, and hold; after the photograph the firmware cleans the buffer so the panel is left clean. On the host (`env->host_fake`) 12b is not run, because the fake panel reads the buffers directly. 12c is not in this plan (M3-05's).
 
-*Expected console lines:*
+*Expected console lines* (read from source; host figures):
 
 ```
-SCENE 12 cache-flushed: <common>, flush calls <k> (expected <k>), flush base <x> len <u> (expected len <u>), line aligned yes, region cacheable <0|1|unknown>: ok
-SCENE 12 cache-unflushed: <common>, trials 5, flush calls 0 (expected 0), region cacheable <0|1|unknown>: recorded
+FLUSH 12 cache-flush: 9216 bytes, start aligned yes, length aligned yes (line 32 bytes), returned 0: ok
+SCENE 12 cache-flush: status 0 (expected 0), commits 204 latched 204 (+1, expected +1), presented yes, released 1 (expected 1), busy retries 0: ok
+HOLD 12 cache-flush: expect app green, safety rect left
 ```
 
-`cacheable` is what the firmware reads from its own MPU configuration (§10); `unknown` is allowed until that code exists and is reported as such. `<common>` of 12b shows `status 0 (expected 0)`, `+1 (expected +1)` commits per trial, presented yes. The counts say nothing about caches (design); they are there to show the scene ran.
+then, on the host only:
 
-*Pass rule.*
+```
+SCENE 12 skipped (host): cache-no-flush: the fake panel reads the buffers directly, so a missing cache clean cannot show
+```
 
-- **12a PASS** when: `status 0`, one commit per present, `latched == commits`, presented within 1000 ms, the flush was called once per fill with `base` equal to the buffer's base and `len` equal to `height * stride`, both aligned to the cache line size the firmware reports (`inferred`: the line size is read from the core; not read here), and the three photographs `VERDICT: PASS` (flat colour, the exact colour of the new frame). **FAIL** otherwise.
-- **12b is an observation, not a test of the firmware.** It is **PASS** when the trials ran, each trial's counts are consistent, and each picture was judged with the same EXPECT as 12a's new colour and classified `same` (full new colour) or `differs` (a mixture of old and new, a band or a pattern; `camera-check.py` fails a flat-colour test when old and new mix and does not describe the pattern). The classification of all five trials and the region's `cacheable` value go into the report side by side. **FAIL** only if a count rule of the common line is broken. **INCONCLUSIVE** if `differs` is seen and `cacheable` is `0` or `unknown`, or if the trials disagree with each other (some `same`, some `differs`) and the report cannot state a rule. These are findings to investigate, not results to hide.
+and on the board instead (the line formats are read from source; none of these ran):
 
-*Photograph.* 12a paints the new application colour (yellow) over B0 (blue, red rectangle on the left), so EXPECT is a yellow application plane with the rectangle still on the left. 12b: the same EXPECT for the colour of that trial's frame.
+```
+SCENE 12 cache-no-flush: status 0 (expected 0), commits <c> latched <l> (+1, expected +1), presented yes, released 1 (expected 1), busy retries <b>: ok
+HOLD 12 cache-no-flush: expect app white, safety rect <side>; photograph decides: all white = no difference from 12a; the old colour or bands of it = the buffer is cached and the clean is needed
+FLUSH 12 cache-no-flush: cleaned after the photograph, returned <rc>
+```
+
+`bytes` is `height * stride` of the panel the firmware set up (9216 on the 96x48 host panel); `line 32 bytes` is `M3_CACHE_LINE_BYTES`, a placeholder read from no register (not measured). The firmware does not print the buffer's base, and it does not print whether the region is cacheable; the report takes the region's attribute from the image's configuration separately, or says `unknown`.
+
+*Pass rule (what the draft judges, read from source).*
+
+- **12a** is ok when the cache clean returned 0, the buffer's start and length are multiples of the line size, and the present step passes (`status 0`, `+1` commit, `latched == commits`, `presented yes`, one release, `SCANNING`). A `FAIL` on either line is FAIL of T12; a non-zero `flush errors` shows in the `RESULT` line.
+- **12b is an observation, not a test of the firmware.** Its `SCENE` line passing means only that the scene ran with consistent counts (the counts say nothing about caches, design). The result is the photograph judged together with the console: all white means no visible difference from 12a; the old colour or bands of it means the buffer is cached and the clean is needed. The plan's classification (`same` or `differs`, reported side by side with the region's cacheable value; INCONCLUSIVE when `differs` is seen and the attribute is `0` or unknown) is the report's, not the firmware's (`inferred`). One run only: whether the outcome is stable across runs is not shown.
+
+*Photograph.* 12a: the `HOLD` line's colour (host: green, rectangle left), three pictures. 12b: white application plane; EXPECT from `scripts/am62p-scenes.py`; three pictures, and `camera-check.py` fails a flat-colour test when old and new mix without describing the pattern.
 
 ## 9. Verdict, restore and evidence
 
@@ -287,7 +305,7 @@ Nothing here exists, and this plan does not change the firmware. For whoever wri
 7. **A record of flush calls** in the host fake (`host/fake_panel.c`): every call's base and length, compared with what each scene drew (design, scene 12); and the same check in the firmware for the line size alignment.
 8. **The region's MPU attribute** printed as `cacheable <0|1|unknown>`: read from the Zephyr configuration or the core's registers (not read yet; design scene 12).
 9. **Host checks first**, none of them duplicated here: the offset sweep, the three stop points, the burst of N at and across a frame start, and flush recording, on `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`. The host simulation of M3-03 now on main (`backends/twoplane/tests/m3_03_host.rs` and the `*_min.rs` tests; coverage and gaps in `m3-03-host-coverage.md`, scene 12 has no host test; they are not board results) covers the same ground; these plan numbers are the parameters (14 offsets, 20 trials; the burst rows of §4.3; 3 repetitions of T9) so the host and the board run the same trials.
-10. **Scripts:** `scripts/am62p-scenes.py` needs the scenes 9 to 12 (names `producer-stop-a/b/c`, `flip-during-commit`, `burst`, `cache-flushed`, `cache-unflushed`; EXPECT from B0 and the third colour), a `summary` that reads `SCENE`, `SWEEP`, `BURST` and `RESULT`, and accepts a name with a dash and a letter. `scripts/check-m3-report.sh` may need an M3-03 section check once the report has one. Until then the EXPECT files are written by hand from §5 to §8 and kept in the evidence directory.
+10. **Scripts:** `scripts/am62p-scenes.py` needs the scenes 9 to 12 (the draft's names: see §3.3; EXPECT from B0 and the third colour), a `summary` that reads `SCENE`, `SWEEP`, `BURST` and `RESULT`, and accepts a name with a dash and a letter. `scripts/check-m3-report.sh` may need an M3-03 section check once the report has one. Until then the EXPECT files are written by hand from §5 to §8 and kept in the evidence directory.
 11. **A second producer thread** with its mutex (design, "what concurrent can mean") and the A53 producer are not in this plan; they are listed in §11.
 
 If the final `scenes.c` changes a name or a count of the eight scenes, the file wins and this plan follows.
@@ -317,7 +335,7 @@ If the final `scenes.c` changes a name or a count of the eight scenes, the file 
 
 Status: **candidates, not chosen, not measured on the board (inferred).** The source of the figures is [`m3-03-param-candidates-2026-12-12.md`](m3-03-param-candidates-2026-12-12.md); the constants live in `tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c` and are unchanged by this section (read from source). §3 to §12 above are the plan as written on 2026-12-03; where the draft's lines differ from §5 to §8, the draft wins (§3.3 says so for `HIST` and `STEP`), and this section lists the draft's lines.
 
-### 13.1 The three measured quantities and what each sets
+### 13.1 The measured quantities and what each sets
 
 | Quantity | Meaning | Value | Tag | Sets |
 | --- | --- | --- | --- | --- |
@@ -328,84 +346,6 @@ Status: **candidates, not chosen, not measured on the board (inferred).** The so
 
 The candidate flag set differs from the placeholders in `M3_VSYNC_TIMEOUT_MS` 68, `M3_POLL_MS` 16, `M3_LATCH_TIMEOUT_MS` 204, `M3_STOP_C_MS` 1020, `M3_STOP_FRAMES` 61 and `M3_SWEEP_REPS` 20, `M3_BURST_REPS` 30 (inferred; read from source: the candidates file). The burst sizes (`M3_BURST_N` 3, `M3_BURST_LONG_N` 64, flip at 1) and `M3_CACHE_LINE_BYTES` 32 are the placeholders kept; the line size is to be read on the board (not measured).
 
-### 13.2 Scene 9 (producer stop)
+### 13.2 Note: the sections follow the draft
 
-Constants: `M3_STOP_FRAMES` 61 (from `T`) for 9a and 9b, `M3_STOP_C_MS` 1020 and `M3_LATCH_TIMEOUT_MS` 204 (from `L` and `T`) for 9c (inferred). The scene needs `M3_STOP_C_MS` above the latch timeout (static assert, read from source).
-
-Expected lines, from the draft (read from source); the figures after `+` are the draft's expectations, not results:
-
-```
-SCENE 9 producer-stop-a: stopped for <n> vsyncs, commits <c> latched <l> (+0, expected +0), events 0 (expected 0), buffer <id> state <WRITABLE> (expected <WRITABLE>): ok
-HOLD 9 producer-stop-a: expect app <colour>, safety rect <side>; the magenta half-drawn frame must not appear
-HOLD 9 producer-stop-a-restart: expect app <colour>, safety rect <side>
-SCENE 9 producer-stop-b: stopped for <n> vsyncs, ..., (expected READY): ok
-HOLD 9 producer-stop-b: expect app <colour>, safety rect <side>; the yellow frame must not appear
-SCENE 9 producer-stop-c: stopped for <n> vsyncs, ... (expected SCANNING): ok
-HOLD 9 producer-stop-c: ...
-HOLD 9 producer-stop-c-restart: ...
-```
-
-The colour names in the `HOLD` lines come from the firmware's colour table; the line is what `scripts/am62p-scenes.py` reads, and the colour in it is the EXPECT, judged only together with the console and register log. `n` must be at least the frames the stop spans, `61` under the candidates (`T` observed, firmware `T` not measured). `latch_timeouts 0` and `events 0` are required (§5). The old `3 repetitions at 3 phases` of §5 is not in the draft: it runs one stop per sub-test (read from source); the plan's repetition rule stays the intent (inferred).
-
-Board figures: vsync count during the stop, the 9c latch behaviour: not measured.
-
-### 13.3 Scene 10 (flip sweep)
-
-Constants: `T` sets the coarse offsets (8 of them, `T / 8 * i`); `L` and `D` set the fine window (`period - window` to `period + window - step`, `2 * window / step` offsets); `M3_SWEEP_REPS` 20. With the placeholders 200 us and 10 us the sweep has 8 + 40 = 48 offsets, 960 trials, about 65 s at four frames per trial (inferred; the candidates file). `L` observed to be bounded by one frame says the latch can fall anywhere in the frame for a producer not synchronised to it; it does not place the latch relative to the callback, so the window is not moved until `D` is measured (inferred). Not measured: the offset at which the latch falls, `D`, the firmware's `T`.
-
-Expected lines (read from source):
-
-```
-SWEEP 10 offset <us> us: before <b> mid-write <m> dropped <d> busy retries <r>: ok      (48 lines)
-SCENE 10 flip-sweep: period <us> us, offsets 48 x 20, before <b> mid-write <m> dropped <d>, busy retries <r>, commits <c> latched <l>, failed runs 0: ok
-HOLD 10 flip-sweep: expect app <colour>, safety rect <side>
-```
-
-Pass: `failed runs 0`, `commits == latched`, no `FAIL` line, the end-state photograph passes together with the console. `period` must be near 16960 us if the firmware's mode equals Linux's; a different value is a finding, not a failure (inferred). Which of `before`, `mid-write`, `dropped` occur is a result (§6); a sweep with `dropped 0` or `before 0` is INCONCLUSIVE by §6 rule 3.
-
-### 13.4 Scene 11 (burst)
-
-Constants: `M3_BURST_N` 3, `M3_BURST_FLIP_AT` 1, `M3_BURST_REPS` 30 and `M3_BURST_LONG_N` 64 are placeholders kept by the candidates; none follows from `T`, `L` or `D` (inferred). Whether a burst crosses a frame start depends on the duration of `ce_present` on the R5F: not measured. The class (within or split) is counted by the firmware from the vsyncs, not set by a constant.
-
-Expected lines (read from source):
-
-```
-BURST 11 rep <r>: presents 3, crossed a frame start <yes|no>, dropped <d> presented <p>, released <n> (expected <n>), commits +<c> (expected +<c>), busy retries <b>: ok   (30 lines)
-SCENE 11 burst: 30 bursts of 3, <x> crossed a frame start: ok
-HOLD 11 burst: expect app <colour>, safety rect <side>; the other application colour must not stay on
-SCENE 11 burst-long: presents 64, accepted <a>, busy <b>, queue full <q>, other 0 (expected 0), commits <c> latched <l>: ok
-HOLD 11 burst-long: ...
-```
-
-`released 4 (expected 3)` seen in a link-probe run is under review in another item and is not judged here. Pass: no `FAIL`, `other 0`, `commits == latched` after settle. `queue full` for 64 presents is recorded, not required (design). Not measured: the burst classes, the event-queue behaviour.
-
-### 13.5 Scene 12 (cache)
-
-Constants: `M3_CACHE_LINE_BYTES` 32 is the placeholder (Cortex-R5 line, to be read on the board); no measured quantity sets it, and none of `T`, `L`, `D` does (inferred). The scene has no timing constants beyond the hold.
-
-Expected lines (read from source):
-
-```
-FLUSH 12 cache-flush: <bytes> bytes, start aligned yes, length aligned yes (line 32 bytes), returned 0: ok
-SCENE 12 cache-flush: ...: ok
-HOLD 12 cache-flush: expect app <colour>, safety rect <side>
-SCENE 12 cache-no-flush: ...
-HOLD 12 cache-no-flush: expect app white, ...; photograph decides: all white = no difference from 12a; the old colour or bands of it = the buffer is cached and the clean is needed
-FLUSH 12 cache-no-flush: cleaned after the photograph, returned 0
-```
-
-On the host the draft prints `SCENE 12 skipped (host): cache-no-flush: ...` instead; that line is host only. 12b is an observation (§8): the verdict is the photograph together with the console, never the photograph alone. Not measured: whether the region is cached, and the result of 12b.
-
-### 13.6 The final line
-
-```
-RESULT PASS (scenes 9-12, flush errors <n>, vsyncs <n>)
-```
-
-or `RESULT FAIL (<n> checks failed, flush errors <n>, vsyncs <n>)` or `RESULT FAIL (setup)` (read from source). The host reference prints `RESULT PASS (scenes 9-12, 12b skipped on the host, flush errors 0, vsyncs 277)` (observed 2026-12-11, host, not a board result). On the board no `RESULT` line exists yet: not measured.
-
-### 13.7 What this section does not show
-
-- Nothing here ran on the MCU R5F. Every value is a candidate (inferred) or a quotation of the draft's source (read from source).
-- `D`, the firmware's `T`, `L`, GO bit after a commit, burst classes and cache behaviour: not measured.
-- `docs/m3-03-session-procedure.md` and the other documents remain as they are.
+§5 to §8 now show the draft's real `SCENE`, `SWEEP`, `BURST`, `FLUSH` and `HOLD` lines and the pass rules the firmware applies (read from source and from a host run of `scripts/check-am62p-m3-03-c.sh`, 2026-12-12). Where the plan's earlier intent differs from the draft (repetitions, offsets, burst rows, 12b trials), §5 to §8 say so. The final lines are `RESULT PASS (scenes 9-12, flush errors <n>, vsyncs <n>)`, `RESULT FAIL (<n> checks failed, flush errors <n>, vsyncs <n>)` or `RESULT FAIL (setup)`; on the host a skipped 12b adds `, 12b skipped on the host`. Nothing ran on the MCU R5F: `D`, the firmware's `T`, `L`, the GO bit after a commit, burst classes and cache behaviour are not measured.
