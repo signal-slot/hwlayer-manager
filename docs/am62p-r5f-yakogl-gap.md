@@ -141,6 +141,10 @@ the archive built in B3 has no VFP instruction in its yakogl objects
 `armv7r-none-eabihf` matches the image, and `armv7r-none-eabi` keeps the
 "no FP registers" rule.
 
+Study (2026-12-12): inferred, from the link probe's configuration,
+[docs/am62p-r5f-float-abi-source.md](am62p-r5f-float-abi-source.md)
+concludes `armv7r-none-eabihf` for the MCU R5F image.
+
 ## B3. Rust crate: 31 layout assertions for `armv7r-none-eabihf`
 
 Observed, 2026-12-11, in yakogl's checkout at `cff840fa56bc`:
