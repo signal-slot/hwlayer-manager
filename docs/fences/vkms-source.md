@@ -127,7 +127,8 @@ How the VM provides the rest, from this repository:
   rejects compressed modules.
 - So `SW_SYNC` is a property of the kernel that `VKMS_KERNEL` names. Whether
   the node's kernel has it has to be read from that kernel's config; this
-  note did not read it. If it is missing, a fence test can still use the
+  note did not read it. The 2026-12-12 `--fences` run below (VM evidence
+  only) opened `sw_sync` inside the VM, so that kernel has it. If it is missing, a fence test can still use the
   CRTC out-fence and writeback sources and has to skip the "stays pending"
   cases, or run against a kernel built with `CONFIG_SW_SYNC=y`.
 - In v7.3 `vkms_drv.c` also has `create_default_dev` and
@@ -154,9 +155,22 @@ How the VM provides the rest, from this repository:
    i.MX95 DPU, which is a different driver; see the warning in
    sync-fences §7 and never cite vkms timing for hardware.
 
+## 7a. Observed F1 result, 2026-12-12 (VM evidence only)
+
+| Item | Result | Basis |
+| --- | --- | --- |
+| F1 (fence-hold, an unsignalled in-fence holds the previous frame) on vkms | PASS | `sh scripts/vkms-harness-test.sh --fences` in the QEMU VM, 2026-12-12 (`vkms-fences-trace` run), vkms in QEMU, `sw_sync` available in the VM kernel and opened inside the VM |
+
+This is VM evidence only: a virtual device in QEMU, never hardware and never
+M1, M2 or M3. It says nothing about any SoC's planes, scanout or timing. Any
+earlier note that F1 fails on vkms is out of date: the result for F1 is the
+dated PASS above.
+
 ## 8. Not covered
 
-- Whether the host kernel behind `VKMS_KERNEL` has `CONFIG_SW_SYNC` (not read).
+- Whether the host kernel behind `VKMS_KERNEL` has `CONFIG_SW_SYNC` (not read
+  from its config; see section 7a for the 2026-12-12 VM run, where `sw_sync`
+  opened).
 - vkms behaviour when the in-fence signals with an error (`dma_fence_wait`
   returns the fence error in `drm_atomic_helper_wait_for_fences`, so a
   blocking commit would fail; not traced to the ioctl return value).
