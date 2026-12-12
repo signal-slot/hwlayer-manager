@@ -1,0 +1,20 @@
+# date -u
+2026-12-12T01:17:46Z
+# uname -r
+6.18.65-current-rockchip64
+# grep debugfs /proc/mounts
+debugfs /sys/kernel/debug debugfs rw,nosuid,nodev,noexec,relatime 0 0
+# test -e /sys/kernel/debug/sync/sw_sync (as root)
+absent
+# grep /boot/config-$(uname -r) (/proc/config.gz also present, see below)
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
+# DRM cards (driver)
+card0 rockchip-drm
+card1 panthor
+# connector status
+card0-HDMI-A-1 disconnected
+card0-HDMI-A-2 disconnected
+# zcat /proc/config.gz | grep -E CONFIG_SW_SYNC|CONFIG_SYNC_FILE
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
