@@ -31,7 +31,11 @@
 //!   `ioctl`, two `ioctl` calls (`SW_SYNC_IOC_CREATE_FENCE`,
 //!   `SW_SYNC_IOC_INC`) and one `from_raw_fd` adopting the `sync_file`
 //!   descriptor `SW_SYNC_IOC_CREATE_FENCE` installs; its test module adds a
-//!   `poll` declaration and call for the ignored kernel round trip.
+//!   `poll` declaration and call for the ignored kernel round trip;
+//! - `dma_buf` (Linux only): the same `ioctl` declaration, one call each for
+//!   `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` and `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`,
+//!   and one `from_raw_fd` adopting the `sync_file` descriptor the export
+//!   installs.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`
@@ -42,6 +46,9 @@
 
 #[cfg(target_os = "linux")]
 pub mod sw_sync;
+
+#[cfg(target_os = "linux")]
+pub mod dma_buf;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
