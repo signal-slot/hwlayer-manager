@@ -1,0 +1,48 @@
+# board-regression summary v1
+# Baseline of the RPi5 (BCM2712, vc4) board regression run, observed 2026-12-12
+# at commit 47a3064, kernel 6.18.50+rpt-rpi-2712, HDMI captured by the NanoKVM (CAPTURE kvm).
+# Page: docs/board-regression-rpi5-2026-12-12.md. Copied from the reviewed summary of
+# that run (docs/board-regression/rpi5-2026-12-12/summary.txt). Replaces nothing: the
+# 2026-11-29 and 2026-12-11 baselines stay as the records of their runs.
+# Compared with rpi5-2026-12-11.baseline: SAME (no changed leg).
+# Known not-PASS legs: none. Every leg of A1-A6 passed in this run.
+# Kept on purpose as notes (they do not change a verdict):
+# - A6 log PASS by the not_released rule (5c8ccd6) while still_busy=5,6: the two
+#   on-screen buffers stay Scanning after the master loss, the behaviour plan #454 is
+#   about. Unchanged since 2026-11-29.
+# - A2 picture PASS depends on where the moving bar of the rotate scene is when the
+#   picture is taken. On 2026-12-12 a bar lay inside the blue sample region and the blue
+#   distance was 39.0 against tolerance 48.0 (2026-12-11: 21.1; 2026-11-29: 54.0, FAIL).
+#   A later run may FAIL this leg for that reason alone; compare shows it.
+# - Picture PASS of A1, A3, A5 and A6-before is weak evidence: those scenes share the
+#   blue/red colours of the scene drawn before them, so a stale KVM frame could pass.
+#   (A4's revoke EXPECT has edge strips that reject the two-planes frame.)
+DATE 2026-12-12
+COMMIT 47a3064
+BOARD rpi5
+CAPTURE kvm
+SOURCE board
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=PASS picture=PASS trace=PASS row=PASS
+ROW A6 log=PASS picture=PASS trace=PASS row=PASS
+WHY A1 log scenario PASS
+WHY A1 picture 2 pictures PASS
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture 1 pictures PASS
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture 4 pictures PASS
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture 1 pictures PASS
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture 1 pictures PASS
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture 2 pictures PASS
+WHY A6 trace 1 trace files ok, required events seen
