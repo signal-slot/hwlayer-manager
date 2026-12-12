@@ -146,10 +146,11 @@ duplicate supplier for any of these symbols.
 
 ## Burst release count
 
-On the board, both runs of this probe failed the four bursts of scene 11 with
+This section covers the two stub runs with the unfixed stub only: 2026-12-11 and the 2026-12-12 stop run. On the board, both of those runs failed the four bursts of scene 11 with
 `released 4 (expected 3)` (observed 2026-12-11 and 2026-12-12; reports
 [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md)
 and [docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md)).
+Runs after the stub fix are not covered here: the [2026-12-12 link-probe report](../../../docs/am62p-r5f-link-probe-run-report-2026-12-12.md) has all four `BURST 11` lines `ok` (observed 2026-12-12), and the [2026-12-12 repeat addendum](../../../docs/am62p-r5f-link-probe-repeat-run-report-2026-12-12.md) has `SCENE 11 burst: 4 bursts of 3, 0 crossed a frame start: ok` in its six runs (observed 2026-12-12).
 The 2026-12-11 report quotes the lines; each of the four reads like rep 0:
 
 ```
