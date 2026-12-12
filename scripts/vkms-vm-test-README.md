@@ -32,6 +32,11 @@ The two must belong to the same kernel build.
    order:
    - `/opt/vkms --ignored --test-threads=1`: the ignored tests of
      `crates/composition-drm/tests/vkms.rs`;
+   - `/opt/vkms_implicit_sync --ignored --test-threads=1 --nocapture`: an
+     unsignalled `sw_sync` write fence on an exported dumb buffer
+     (implicit sync), then an explicit `IN_FENCE_FD` override. Prints
+     `BLOCKED` when `sw_sync` (debugfs) or the ioctl is missing, and
+     `NOT HELD` when vkms does not hold the flip; neither fails the run;
    - `/opt/twoplane /dev/dri/card0 --frames 60 --unsupported`: the
      `twoplane` example for 60 frames with its unsupported-combination list.
 4. Prints the test section of the console log (`--- command:` to
