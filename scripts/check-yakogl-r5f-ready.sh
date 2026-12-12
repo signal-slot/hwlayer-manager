@@ -28,10 +28,40 @@ clear_() { echo "CLEAR $1"; }
 # first "file:line" where grep -n finds ERE $1 in file $2 (empty if none)
 first() { grep -nE -- "$1" "$2" 2>/dev/null | head -n 1 | sed -n "s|^\([0-9]*\):.*|$2:\1|p"; }
 
-# B1: 'depends on ARM64' alone (no '||') inside the DSS or DSI config block.
+# B1: a dependency of the DSS or DSI config that names ARM64 and has no '||':
+# 'depends on' on one line or over several (backslash), or an enclosing
+# 'if <expr>' block.  Same rule as the build guard in
+# tests/board/am62p_r5f_m3_03/cmake/yakogl_kconfig_guard.cmake.
 b1=$(awk '
-	/^config /   { cur = ($2 == "YAKOGL_DRV_DSS_AM62P" || $2 == "YAKOGL_DRV_DSI_CDNS_J721E") }
-	cur && /^[ \t]*depends on ARM64[ \t]*$/ { print FILENAME ":" FNR; exit }
+	function armonly(e) { return e !~ /\|\|/ && e ~ /(^|[^A-Za-z0-9_])ARM64($|[^A-Za-z0-9_])/ }
+	function logical(line, n) {
+		if (line ~ /\\[ \t]*$/) {
+			sub(/\\[ \t]*$/, " ", line)
+			buf = buf line; if (!start) start = n
+			return 0
+		}
+		if (!start) start = n
+		cur_line = buf line; buf = ""; cur_n = start; start = 0
+		return 1
+	}
+	{ if (!logical($0, FNR)) next }
+	{
+		l = cur_line; sub(/[ \t]*#.*$/, "", l)
+		if (match(l, /^[ \t]*if[ \t]+/)) {
+			e = substr(l, RLENGTH + 1); sub(/[ \t]+$/, "", e)
+			top++; st[top] = armonly(e); if (st[top]) { arm++; if (!first_if) first_if = cur_n }
+		} else if (l ~ /^[ \t]*endif[ \t]*$/) {
+			if (top > 0) { if (st[top]) arm--; top-- }
+			if (arm == 0) first_if = 0
+		} else if (l ~ /^(menu)?config[ \t]/) {
+			split(l, w, /[ \t]+/); nm = (w[1] == "") ? w[3] : w[2]
+			cur = (nm == "YAKOGL_DRV_DSS_AM62P" || nm == "YAKOGL_DRV_DSI_CDNS_J721E")
+			if (cur && arm > 0) { print FILENAME ":" first_if; exit }
+		} else if (cur && match(l, /^[ \t]*depends on[ \t]+/)) {
+			e = substr(l, RLENGTH + 1); sub(/[ \t]+$/, "", e)
+			if (armonly(e)) { print FILENAME ":" cur_n; exit }
+		}
+	}
 ' driver/zephyr/Kconfig.am62p 2>/dev/null || true)
 if [ -n "$b1" ]; then blocker kconfig-arm64 "$b1"; else clear_ kconfig-arm64; fi
 
