@@ -1,0 +1,56 @@
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=implicit args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --trace /tmp/impl.YMeXwj/trace.log --hold-ms 5000 implicit"
+FENCE-SOURCE sw_sync reason=opened
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+session scenario=implicit source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=implicit-hold-a expect="frame A: red rectangle over green full screen" t_ns=10282424576559
+assign step=implicit-hold-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=implicit-hold-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=implicit-hold-a layers=2 assigned=2 planes=59,149
+implicit_fence scenario=implicit-hold point=1 access=write dmabufs=2 t_ns=10282431040101
+assign step=implicit-hold-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=implicit-hold-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=implicit-hold-b layers=2 assigned=2 planes=59,149
+commit step=implicit-hold-b submission=2 fenced=no implicit=write planes=59,149
+step label=implicit-hold-start expect="frame A: red rectangle over green full screen" t_ns=10282431319728
+step label=implicit-hold-end expect="frame A: red rectangle over green full screen" t_ns=10287431425187
+FENCE-SIGNAL scenario=implicit-hold rep=1 submission=2 t_ns=10287431462604
+step label=implicit-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=10287431535396
+implicit_hold hold_ms=5000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false signal_to_latch_ms=15.937
+VERDICT implicit-hold PASS no latch for 5000 ms with an unsignalled implicit write fence, frame A kept on its planes; B latched 15.937 ms after the signal
+step label=implicit-override-a expect="frame A: red rectangle over green full screen" t_ns=10287473691087
+assign step=implicit-override-a layer=0 buffer=5 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=implicit-override-a layer=1 buffer=6 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=implicit-override-a layers=2 assigned=2 planes=59,149
+implicit_explicit_fence scenario=implicit-override point=2 signalled=yes t_ns=10287481020219
+implicit_fence scenario=implicit-override point=3 access=write dmabufs=2 t_ns=10287481048344
+assign step=implicit-override-b layer=0 buffer=7 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=implicit-override-b layer=1 buffer=8 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=implicit-override-b layers=2 assigned=2 planes=59,149
+commit step=implicit-override-b submission=4 fenced=yes planes=59,149
+step label=implicit-override-start expect="frame B: blue rectangle over yellow full screen" t_ns=10287481361638
+implicit_override hold_ms=5000 commit_to_latch_ms=16.344 a_released_before_latch=true b_dropped=false signal_to_latch_ms=none
+VERDICT implicit-override PASS frame B latched 16.344 ms after the commit with a signalled IN_FENCE_FD while the implicit write fence was unsignalled: the explicit fence overrides it
+fence_cleanup signalled_to=3 result=ok
+SUMMARY passed=2 failed=0 blocked=0
+trace lines=23 failed=0
+DISPLAY-GUARD no-systemd: units not managed

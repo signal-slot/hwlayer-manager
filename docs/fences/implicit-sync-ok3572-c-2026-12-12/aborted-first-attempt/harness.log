@@ -1,0 +1,23 @@
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=implicit args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --trace /tmp/impl.YMeXwj/trace.log --hold-ms 5000 implicit"
+FENCE-SOURCE sw_sync reason=opened
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+session scenario=implicit source=master device=/dev/dri/card0 driver=rockchip master=no profile=generic producers=local
+error scenario=implicit-hold message="not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source"
+VERDICT implicit-hold FAIL not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source
+session scenario=implicit source=master device=/dev/dri/card0 driver=rockchip master=no profile=generic producers=local
+error scenario=implicit-override message="not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source"
+VERDICT implicit-override FAIL not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source
+fence_cleanup signalled_to=0 result=ok
+SUMMARY passed=0 failed=2 blocked=0
+trace lines=1 failed=0
+DISPLAY-GUARD no-systemd: units not managed
