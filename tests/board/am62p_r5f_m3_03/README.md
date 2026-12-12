@@ -137,10 +137,12 @@ header lacks, are in that app's README ("What does not build", "What
 for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
 no warning against yakogl's header; nothing was linked.
 
-Recheck (2026-12-12): the image still does not build. yakogl `main` at
-`92196679aba0` still has the blockers B1 to B5; see "Recheck (2026-12-12)" in
-[../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md).
-The 2026-12-11 result above is kept as history.
+Recheck 3 (2026-12-12): the image still does not build. yakogl `main` at
+`8e808cf7ffaa` still has the blockers B1 to B5, with unchanged line numbers
+(observed); see
+[Recheck 3 (2026-12-12)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12)
+in the gap study. The earlier results (`92196679aba0`, `cff840fa56bc`) are kept
+as history.
 
 The study of what yakogl lacks, with the lines it cites, is
 [../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
