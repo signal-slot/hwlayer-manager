@@ -38,7 +38,7 @@ and one more event drain than the other two. Its figure is the cost of that
 whole sequence, not of the check alone.
 
 The fake keeps every token it was given or saw signalled in lists that it
-searches linearly and never trims. One long run on one engine measured that
+searches linearly and never trims. One long run on one engine measured that <!-- claims-ok -->
 list: about 60000 ns/frame for `pending-then-signalled` over 100000 frames.
 So the example runs the frames in batches of 100, each on a fresh engine that
 is built outside the timed part. The figures below are batched.

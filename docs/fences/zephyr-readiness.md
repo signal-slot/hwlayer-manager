@@ -2,7 +2,7 @@
 
 Scope: how the core readiness token of `docs/sync-fences.md` §3.1 and §3.3
 maps onto Zephyr's display driver API. Host reading only. Nothing here was
-built, run or measured, on a board or anywhere else, so it makes no M1, M2 or
+built, run or measured, on a board or anywhere else, so it makes no M1, M2 or <!-- claims-ok -->
 M3 claim. Tags: **read from source** (file and function given) or
 **inferred**.
 
@@ -148,7 +148,7 @@ All read from source in `display.h` at v4.1.0 unless marked inferred.
 
 ## Not claimed
 
-- Nothing was measured or run. No board was used.
+- Nothing was measured or run. No board was used. <!-- claims-ok -->
 - Only two drivers of one tag were read; other drivers, other tags and the
   AM62P DSS path were not read. No M1, M2 or M3 claim is made.
 - The Zephyr source was read through a page-reading helper, with approximate

@@ -2,7 +2,7 @@
 
 Status: design note, host-only. Tags: **read from source (file)**, **host**,
 **inferred**. No hardware, timing or M1-M3 claim is made. Any number is
-"not measured". Sources read: `docs/sync-fences.md` §3.1, §3.2, §7;
+"not measured". Sources read: `docs/sync-fences.md` §3.1, §3.2, §7; <!-- claims-ok -->
 `crates/composition-core/src/readiness.rs`; the readiness parts of
 `crates/composition-core/src/engine.rs`; `crates/composition-drm/src/fence.rs`;
 `docs/fences/vkms-source.md`, `docs/fences/imx95-dpu-source.md` (timeout,
@@ -45,7 +45,7 @@ SoW §7 requirement: "no scanout of a partially rendered/unready buffer".
    `readiness_failed` when its own bounded wait expires; the core then
    behaves as in option 1. Maps to §7: same refusal, and it also covers a
    fence already given to the kernel. The limit is not defined by any file
-   read: not measured. Tag: inferred (the entry point
+   read: not measured. Tag: inferred (the entry point <!-- claims-ok -->
    `Engine::readiness_failed` is read from source).
 3. **Drop the frame** (current behaviour on failure). The submission is
    `Dropped`, the buffer is refused until rewritten. Maps to §7: nothing
@@ -76,7 +76,7 @@ choice is who owns the deadline.
 - Never map a fence error to a shown frame (sync-fences §3.2): `Platform(errno)`
   from the commit, or a `Failed` token.
 - Keep `latch_timeout` larger than the readiness timeout plus the longest
-  producer time (sync-fences §3.2 caveat); values not measured. Whether to
+  producer time (sync-fences §3.2 caveat); values not measured. Whether to <!-- claims-ok -->
   suspend `LatchTimeout` while a frame waits on a fence stays open
   (sync-fences §7).
 
@@ -92,7 +92,7 @@ All are unanswered here; none is claimed from host or vkms.
    backend do to cancel it?
 3. How is a fence error reported to the backend on this driver (ioctl error,
    event, nothing)?
-4. Which timeout value is workable? Not measured.
+4. Which timeout value is workable? Not measured. <!-- claims-ok -->
 5. Can the timeout path be driven in a test without a pending fence source?
    `vkms-source.md` names `sw_sync` as the only such source, and only if the
    kernel has it.

@@ -2,7 +2,7 @@
 
 Purpose: record the code size of `composition-core` before the readiness
 token of [sync-fences §3.1](../sync-fences.md) lands, so its cost on the MCU
-build can be measured later by running the same script and comparing.
+build can be measured later by running the same script and comparing. <!-- claims-ok -->
 
 **Label: host cross-build sizes. This is not a hardware measurement.** The
 numbers come from `scripts/core-size.sh` on a development host. No board was

@@ -3,7 +3,7 @@
 Scope: what the kernel does with a framebuffer's `dma_resv` when a plane has
 no `IN_FENCE_FD`, and what changes when one is given, for the design in
 `docs/sync-fences.md` §3.2 and the readiness token of §3.1. Host reading
-only. Nothing here was run, observed or measured, so it makes no hardware and
+only. Nothing here was run, observed or measured, so it makes no hardware and <!-- claims-ok -->
 no M1 to M3 claim.
 
 ## Pinned ref

@@ -1,8 +1,12 @@
 # Fence implementation status per sync-fences section
 
 State of [`../sync-fences.md`](../sync-fences.md) sections 3 to 7 on the
-integration tip (commit 451ad0357d913c578221173696e1936b8992cce2,
-2026-11-29). `sync-fences.md` still says "not implemented" for the whole of
+integration tip (commit 4cea7760121a277f5b050b0d024658167c21fecc,
+2026-12-12). The board rows added on that date cite the first in-fence board
+runs: [NanoPC-T6-2](in-fence-nanopc-t6-2-2026-12-12.md) and
+[Raspberry Pi 4](in-fence-rpi4-2026-12-12.md). Both are observed 2026-12-12,
+portability evidence only; neither took a fence (no `sw_sync` on either
+kernel), and the earlier rows keep their own dates. `sync-fences.md` still says "not implemented" for the whole of
 §3; this note says which parts have since landed. It changes no other
 document.
 
@@ -17,7 +21,7 @@ Evidence tags:
   the commit above, or about kernel source as read in
   [`vkms-source.md`](vkms-source.md).
 
-Nothing here is observed on a board, and nothing here claims milestone M1,
+The only board observations here are the two 2026-12-12 portability runs named above; they are never M1, M2 or M3 evidence, and nothing here claims milestone M1,
 M2 or M3. Host evidence never stands in for a board: each board's display
 driver, kernel and fence behaviour are separate questions (the board check
 still to be run is designed in
@@ -61,13 +65,13 @@ Status: **implemented**, in the per-buffer form that §3.1 prefers.
 
 ## 3.2 Linux DRM backend
 
-Status: **partial**. The property plumbing exists; the link from the core
-token to it does not yet.
+Status: **partial**. The property plumbing and the link from the core token
+to it exist on the host; the board runs so far took no fence.
 
 | Claim | Code | Test | Tag |
 |---|---|---|---|
 | `IN_FENCE_FD` (plane) and `OUT_FENCE_PTR` (CRTC) are discovered by name as optional properties; presence is reported per plane and per output, not in `Capabilities` | `crates/composition-drm/src/fence.rs` | `crates/composition-drm/tests/fence_recorded.rs` (`every_recorded_plane_lists_in_fence_fd_and_every_crtc_out_fence_ptr`, `out_fence_ptr_is_reported_only_where_listed_and_never_requested`; the second name is historical, see the request row below) | host |
-| Presence in each recorded topology as in [`property-presence.md`](property-presence.md) | `crates/composition-drm/tests/data` | `scripts/check-fence-presence.sh` | host (recorded probe files; no fence was attached in those runs) |
+| Presence in each recorded topology as in [`property-presence.md`](property-presence.md) | `crates/composition-drm/tests/data` | `scripts/check-fence-presence.sh` | host (recorded probe files; no fence was attached in those runs). Fresh `fence-caps` on two boards: NanoPC-T6-2 8/8 planes and 2/2 CRTCs, kernel 6.18.65-current-rockchip64 ([page](in-fence-nanopc-t6-2-2026-12-12.md)); Raspberry Pi 4 60/60 planes and 6/6 CRTCs, kernel 6.12.62+rpt-rpi-v8 ([page](in-fence-rpi4-2026-12-12.md)): observed 2026-12-12, portability evidence only |
 | `DrmBackend::set_acquire_fence` attaches a `sync_file` to an imported buffer; at commit the plane's `IN_FENCE_FD` is set | `fence.rs` | `a_fenced_buffer_sets_in_fence_fd_on_its_plane_at_commit`, `a_buffer_shown_twice_is_fenced_on_both_planes`, `replacing_and_clearing_a_fence` | host |
 | `check` passes a duplicate of the descriptor (`TEST_ONLY`); the commit keeps the real one | `fence.rs` | `the_check_passes_a_duplicate_and_the_commit_keeps_the_fence` | host |
 | A fenced buffer on a plane without `IN_FENCE_FD` is `BackendError::Rejected` | `fence.rs` | `a_fenced_buffer_on_a_plane_without_in_fence_fd_is_rejected` | host |
@@ -75,10 +79,10 @@ token to it does not yet.
 | A kernel refusal that goes away without the fences is `BackendError::Platform` with the errno; no new `BackendError` variant | `fence.rs` | request building only on the host | read from source |
 | Commit with a signalled `sync_file`, and with a descriptor that is not a `sync_file` | | `crates/composition-drm/tests/vkms_fence.rs` (`#[ignore]`) | vkms (kernel 6.8.0-149-generic, QEMU/TCG, 2026-12-08): not-a-sync-file PASS; signalled SKIP (syncobj not supported); engine token PARTIAL; chained in-fence (an earlier flip's out-fence as `IN_FENCE_FD`) PASS. Not hardware |
 | `OUT_FENCE_PTR` is requested on real commits (`Purpose::Commit`) for an output whose CRTC lists it, with one entry on that CRTC; a CRTC without the property gets none and its request is unchanged. `check` (`TEST_ONLY`) never carries it. The kernel's descriptor is adopted into an `OwnedFd` by `composition_fd::OutFenceSlot` (the only `unsafe`; the DRM crate stays `forbid(unsafe_code)`), kept per output until the next successful commit on that output replaces and closes it or `take_out_fence` hands it to the caller (the page-flip latch does not close it); a failed commit discards the slot. `require_out_fence(output, true)` is the per-output opt-in to make the out-fence mandatory: a frame on a CRTC without the property is then `BackendError::Rejected` (off by default; where the CRTC lists the property it is requested either way) | `crates/composition-drm/src/outfence.rs` (`DrmBackend::require_out_fence`, `out_fence`, `take_out_fence`, `out_fences`), `fence.rs` module doc, `crates/composition-fd/src/lib.rs` (`OutFenceSlot`) | `crates/composition-drm/tests/fence_out_request.rs` (`a_real_commit_requests_out_fence_ptr_on_every_crtc_that_lists_it`, `a_check_never_requests_out_fence_ptr`, `a_crtc_without_out_fence_ptr_gets_no_request`, `a_required_out_fence_on_a_crtc_without_the_property_is_rejected`, `at_most_one_out_fence_entry_per_crtc_per_commit`, `each_commit_has_its_own_cell_and_keeps_nothing_the_kernel_did_not_write`), `fence_test_only.rs` (`a_test_only_request_never_requests_out_fence_ptr`), `fence_recorded.rs` (`every_recorded_plane_lists_in_fence_fd_and_every_crtc_out_fence_ptr`) | host, read from source (request building on recorded topologies; vkms (kernel 6.8.0-149-generic, QEMU/TCG, 2026-12-08): `vkms_outfence` FAIL before the out-fence lifetime fix, PASS after it; not hardware) |
-| `DrmBackend` honours core readiness tokens (`waits_for_readiness`, `set_readiness`) | none on the tip | none | not implemented yet (in progress) |
-| A fence that signals with an error leads to a refused frame or an unshown buffer | | | not implemented as tested behaviour; kernel behaviour not run |
-| `NONBLOCK` with an unsignalled in-fence defers the commit inside the kernel (vkms does not wait on a non-blocking commit) | | | read from source ([`vkms-source.md`](vkms-source.md) §1); not run |
-| `LatchTimeout` interaction with a frame waiting on a fence | | | not implemented |
+| `DrmBackend` honours core readiness tokens (`waits_for_readiness`, `set_readiness`, `clear_readiness`, `readiness_failed`) | `crates/composition-drm/src/lib.rs` (`impl DisplayBackend`), `fence.rs` | `crates/composition-drm/tests/fence_readiness_acquire.rs`, `fence_token_lifetime.rs`, `fence_slot_split.rs` | host (request building; no kernel wait observed). Board: not exercised, the F1 hold needs a fence source and both boards had none (observed 2026-12-12, NanoPC-T6-2 and Raspberry Pi 4, portability evidence only) |
+| A fence that signals with an error leads to a refused frame or an unshown buffer | | | not implemented as tested behaviour; kernel behaviour not run. F3a (errored fence) BLOCKED `no fence source` on both boards, observed 2026-12-12, portability evidence only (`sw_sync` cannot signal an error in any case, [`in-fence-board-sources.md`](in-fence-board-sources.md)). F3b (bad descriptors) is a different case: PASS on Raspberry Pi 4 (vc4 refused negative, closed and non-`sync_file` descriptors with `EINVAL`, observed 2026-12-12), FAIL on NanoPC-T6-2 (`no connected output`, a setup gap, no request made) |
+| `NONBLOCK` with an unsignalled in-fence defers the commit inside the kernel (vkms does not wait on a non-blocking commit) | | | read from source ([`vkms-source.md`](vkms-source.md) §1); not run. Board: F1 and F4 BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4, so no board deferral was observed (2026-12-12, portability evidence only) |
+| `LatchTimeout` interaction with a frame waiting on a fence | | | not implemented. F4 (fence wait versus `latch_timeout`) BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4, observed 2026-12-12, portability evidence only |
 
 ## 3.3 Zephyr / MCU
 
@@ -113,7 +117,7 @@ Status: **partial**. Section 4 is a plan, so its items map to the rows above.
 | M1 item 1: three-event model with CPU-finished buffers | implemented before the fence work | `crates/composition-core` | read from source |
 | M1 item 2: written statement that fences are not implemented | no report is written by this work; the statement must now say that `IN_FENCE_FD` request building exists on the host only | | read from source |
 | Later 1: core token, refusal of an unsupported token, fake backend, adversarial orders (never signals, late, error) | implemented | §3.1 table | host |
-| Later 2: DRM `IN_FENCE_FD` with vkms and on the board | partial: request building on recorded topologies; vkms (kernel 6.8.0-149-generic, QEMU/TCG, 2026-12-08): chained in-fence PASS, signalled SKIP, engine token PARTIAL; board not run | §3.2 table | host |
+| Later 2: DRM `IN_FENCE_FD` with vkms and on the board | partial: request building on recorded topologies; vkms (kernel 6.8.0-149-generic, QEMU/TCG, 2026-12-08): chained in-fence PASS, signalled SKIP, engine token PARTIAL; boards: first runs observed 2026-12-12 (NanoPC-T6-2, Raspberry Pi 4, portability evidence only) took no fence, F1 to F4 BLOCKED `no fence source`, F3b PASS on the Pi 4 and FAIL (`no connected output`) on the NanoPC-T6-2; i.MX95 not run | §3.2 table | host |
 | Later 3: C ABI additions | not implemented yet | §3.4 table | |
 | Later 4: release fds / `OUT_FENCE_PTR` for external producers | partial: `OUT_FENCE_PTR` is requested on real commits where the CRTC lists it and the descriptor is owned by the backend (`take_out_fence`); handing it to an external producer as a release fence, and any C ABI for it, are not done | §3.2 table | host, read from source |
 | Later 5: Zephyr flag or callback | not implemented | §3.3 | |
@@ -140,9 +144,9 @@ supported".
 
 | Clause §6 requires for a later run | Status | Tag |
 |---|---|---|
-| Property presence in the probe output of the board | recorded probes of other boards only | read from source |
-| A test that held a fence unsignalled and showed the previous frame stayed | engine level only: `readiness_token_that_never_signals_keeps_the_old_frame` (fake backend, not a kernel) | host |
-| Kernel behaviour for an errored fence | not tested | not implemented |
+| Property presence in the probe output of the board | recorded probes of other boards, plus fresh `fence-caps` on NanoPC-T6-2 (8/8 planes, 2/2 CRTCs) and Raspberry Pi 4 (60/60, 6/6), observed 2026-12-12, portability evidence only; the i.MX95 is not probed | read from source, observed 2026-12-12 |
+| A test that held a fence unsignalled and showed the previous frame stayed | engine level only: `readiness_token_that_never_signals_keeps_the_old_frame` (fake backend, not a kernel). Board F1: BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4, observed 2026-12-12, portability evidence only | host |
+| Kernel behaviour for an errored fence | not tested; F3a BLOCKED `no fence source` on both boards, observed 2026-12-12, portability evidence only | not implemented |
 
 ## 7. Open questions
 
@@ -150,7 +154,7 @@ Status: **partial**.
 
 | Question | Answer on the tip | Tag |
 |---|---|---|
-| Does the board's display driver list `IN_FENCE_FD`? | Not answered for the project's boards here. [`property-presence.md`](property-presence.md) tabulates other recorded probes, which are not the board in question. | read from source |
-| Do vkms and the board kernel honour `IN_FENCE_FD` with `NONBLOCK` and `PAGE_FLIP_EVENT`, and when is the flip event delivered? | vkms: the kernel source says it does not wait on a non-blocking commit ([`vkms-source.md`](vkms-source.md) §1). Not run on vkms: no test observes flip event timing against a fence signal. The board is not run. | read from source |
+| Does the board's display driver list `IN_FENCE_FD`? | Answered for two portability boards only: NanoPC-T6-2 (8/8 planes) and Raspberry Pi 4 (60/60 planes) list it, observed 2026-12-12, portability evidence only ([NanoPC-T6-2](in-fence-nanopc-t6-2-2026-12-12.md), [Raspberry Pi 4](in-fence-rpi4-2026-12-12.md)). Not answered for the i.MX95; [`property-presence.md`](property-presence.md) tabulates the other recorded probes. | read from source, observed 2026-12-12 |
+| Do vkms and the board kernel honour `IN_FENCE_FD` with `NONBLOCK` and `PAGE_FLIP_EVENT`, and when is the flip event delivered? | vkms: the kernel source says it does not wait on a non-blocking commit ([`vkms-source.md`](vkms-source.md) §1). Not run on vkms: no test observes flip event timing against a fence signal. No board observed it: F1 and F4 BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4 (2026-12-12, portability evidence only). | read from source |
 | Token or per-layer fence (§3.1)? | Per-buffer token (`finish_write_pending`); `Layer` unchanged. The C ABI is not frozen with it yet (§3.4 not implemented). | read from source, host |
-| Suspend `LatchTimeout` while a frame waits on an acquire fence? | Not decided on the tip: `set_latch_timeout` and `set_readiness_timeout` are separate settings, and the DRM backend does not yet wait for core tokens. | read from source |
+| Suspend `LatchTimeout` while a frame waits on an acquire fence? | Not decided on the tip: `set_latch_timeout` and `set_readiness_timeout` are separate settings. The DRM backend implements `waits_for_readiness`/`set_readiness` (§3.2); the F4 board scenario was BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4 (observed 2026-12-12, portability evidence only), so no board has shown how the two interact. | read from source |

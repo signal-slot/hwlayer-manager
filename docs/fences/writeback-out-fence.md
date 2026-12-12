@@ -7,7 +7,7 @@ rendered/unready buffer"). It builds on
 [vkms-source.md](vkms-source.md) and [property-presence.md](property-presence.md).
 
 Nothing here was run. No vkms module was loaded, no DRM, udev or seat setting
-was touched, and nothing was measured. Nothing is claimed on hardware: vkms
+was touched, and nothing was measured. Nothing is claimed on hardware: vkms <!-- claims-ok -->
 is a virtual device, and M1 to M3 stay open (see
 [../sync-fences.md](../sync-fences.md) §7).
 

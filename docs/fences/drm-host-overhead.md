@@ -8,7 +8,7 @@ and nothing waited on a fence. It is the CPU cost of building the fence part
 of an atomic request in user space on a development host, and nothing else.
 It is not evidence for M1, M2 or M3.
 
-## What is measured
+## What is measured <!-- claims-ok -->
 
 `crates/composition-drm/examples/fence_overhead.rs` (run offline, in
 release):

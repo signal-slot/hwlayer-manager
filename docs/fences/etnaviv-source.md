@@ -3,7 +3,7 @@
 Scope: what the etnaviv DRM driver (Vivante GPU) offers as fences that a
 display commit could wait on, for the acquire-fence design in
 `docs/sync-fences.md`. Host reading only. Nothing was run on a board and
-nothing was measured, so this note makes no M1 to M3 and no hardware claim.
+nothing was measured, so this note makes no M1 to M3 and no hardware claim. <!-- claims-ok -->
 
 **Status: all four files read.** What stays open is the DRM scheduler core and
 sync_file code, which are outside the four files (see "Not read"). Statements

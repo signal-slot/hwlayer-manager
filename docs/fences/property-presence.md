@@ -12,10 +12,20 @@ The `Planes` column reads `N/M: ids`: N of the M plane sections in the file
 list `IN_FENCE_FD`, and `ids` are those plane ids. The `CRTCs` column reads the
 same for `OUT_FENCE_PTR`. A property listed here means the property exists on
 the object; the recorded value is the default (`-1` for `IN_FENCE_FD`, `0` for
-`OUT_FENCE_PTR`) and no fence was ever attached or signalled in any of these
-runs, so nothing here says the driver honours a fence.
+`OUT_FENCE_PTR`). In the rows dated before 2026-12-12 no fence was ever attached
+or signalled, so they say nothing about whether the driver honours a fence.
+The two rows dated 2026-12-12 come from the `fence-caps` output of the first
+in-fence board runs ([`in-fence-nanopc-t6-2-2026-12-12.md`](in-fence-nanopc-t6-2-2026-12-12.md),
+[`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md)). Those runs also
+took no fence in an atomic commit: both kernels lack `sw_sync`
+(`# CONFIG_SW_SYNC is not set`), so F1, F2, F3a and F4 were BLOCKED
+`no fence source`. The only `IN_FENCE_FD` use is the Pi 4 F3b run, where a
+negative, a closed and a non-`sync_file` descriptor were each set as
+`IN_FENCE_FD` and refused with `EINVAL` (observed 2026-12-12, portability
+evidence only). Whether either driver honours a valid fence is still not
+observed on a board.
 
-`scripts/check-fence-presence.sh` reads the files named in the table and fails
+`scripts/check-fence-presence.sh` (it also scans `docs/fences/in-fence-*/fence-caps.txt`, whose lines read `plane ID: IN_FENCE_FD yes|no`) reads the files named in the table and fails
 if a row's counts, ids or date disagree with the data, or if a recorded file
 that lists planes or CRTCs has no row. Run it as
 `sh scripts/check-fence-presence.sh`; its self-test is
@@ -38,6 +48,9 @@ that lists planes or CRTCs has no row. Run it as
 | i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `docs/observed/imx8mp-x2-2026-11-28/props-card1.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
 | i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `crates/composition-drm/tests/data/imx8mp-x2/probe-raw-2026-11-28.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
 | i.MX8M Plus (imx-drm, LCDIF) | Armadillo-X2, kernel 6.12.105-0-at, card1 | `crates/composition-drm/tests/data/imx8mp-x2/props-2026-11-28.txt` | 2026-11-28 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-11-28 (recorded probe) |
+| RK3588 (rockchip VOP2) | NanoPC-T6-2 (second NanoPC-T6), kernel 6.18.65-current-rockchip64, card0 | `docs/fences/in-fence-nanopc-t6-2-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 33 39 45 51 57 63 69 75 | 2/2: 81 82 | observed 2026-12-12 (`fence-caps`; a fence was not attached: no fence source on this kernel; portability evidence only) |
+| BCM2711 (vc4, HVS5) | Raspberry Pi 4 Model B Rev 1.4, kernel 6.12.62+rpt-rpi-v8, card1 | `docs/fences/in-fence-rpi4-2026-12-12/fence-caps.txt` | 2026-12-12 | 60/60: 46 65 77 89 101 113 125 136 147 158 169 180 191 202 213 224 235 246 257 268 279 290 301 312 323 334 345 356 367 378 389 400 411 422 433 444 455 466 477 488 499 510 521 532 543 554 565 576 587 598 609 620 631 642 653 664 675 686 697 708 | 6/6: 57 76 88 100 112 124 | observed 2026-12-12 (`fence-caps`; no valid fence attached: no fence source on this kernel; F3b set bad descriptors, refused `EINVAL`; portability evidence only) |
+
 
 ## Recorded files that list no plane or CRTC properties
 

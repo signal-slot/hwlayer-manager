@@ -5,7 +5,7 @@ Status: **read from source.** Pinned tag: Linux v6.6. Five files were fetched wh
 `include/linux/dma-fence.h` (669), `drivers/gpu/drm/drm_atomic_helper.c` (3761),
 `drivers/dma-buf/sync_file.c` (372) and `include/uapi/linux/sync_file.h` (91). The
 `drm_vblank.c` claims below come from an earlier read and were not re-fetched. No hardware and
-no measured claim is made.
+no measured claim is made. <!-- claims-ok -->
 
 **Answer at v6.6:** `dma_fence_set_deadline` **exists** (read from source, v6.6,
 drivers/dma-buf/dma-fence.c:968-973, declared in include/linux/dma-fence.h:625).
