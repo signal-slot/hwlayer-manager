@@ -50,8 +50,9 @@ the same SKIP and PARTIAL as in the out-fence page, no syncobj),
 first modeset showing buffer A, dumb buffer B was exported as a dma-buf, an
 unsignalled `sw_sync` fence (point 1, timeline at 0) was attached to it as a
 write fence with `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`, and B was committed with
-no `IN_FENCE_FD`. The commit call returned after 9.1 ms without blocking.
-For the next 500 ms B was not presented and A was not released. After the
+no `IN_FENCE_FD`. The commit call returned after 9.1 ms without blocking (observed (2026-12-12)).
+For the next 500 ms (observed (2026-12-12)) B was not presented and A was
+not released. After the
 timeline was advanced B was presented within 3 s. Then buffer C got an
 unsignalled write fence (point 2) and an explicit, already signalled
 `IN_FENCE_FD`; C was presented within 2 s while the implicit fence was still
