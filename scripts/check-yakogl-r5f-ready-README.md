@@ -32,7 +32,8 @@ a `CLEAR` is to be confirmed with the west build.
 Test: `sh scripts/check-yakogl-r5f-ready.test.sh` (two fake trees).
 
 Recheck (2026-12-12): the script was rerun on yakogl `main` at
-`8e808cf7ffaab31b5f25fbccad939118bf9a369f` and its patterns still matched
-that layout, reporting all five blockers at the unchanged lines with none
-missing because of a layout change, see
+`1eb103fbfef9b561758322355005dfa40487141e` and its patterns still matched
+that layout. It printed `YAKOGL R5F NOT READY (5 blockers)`: all five
+blockers (B1 to B5) are still reported, none missing because of a layout
+change. See
 [Recheck 3 (2026-12-12)](../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12).
