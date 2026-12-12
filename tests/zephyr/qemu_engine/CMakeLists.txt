@@ -47,5 +47,12 @@ if(TARGET composition_engine_cargo)
   add_dependencies(composition_engine composition_engine_cargo)
 endif()
 
-target_sources(app PRIVATE src/main.c)
+# The readiness scenario (src/twoplane_ready.c) runs the two-plane backend
+# of backends/twoplane, compiled as it is, behind a fake driver.
+target_sources(app PRIVATE
+  src/main.c
+  src/twoplane_ready.c
+  ${REPO_ROOT}/backends/twoplane/ce_twoplane.c
+)
+target_include_directories(app PRIVATE ${REPO_ROOT}/backends/twoplane)
 target_link_libraries(app PRIVATE composition_engine)

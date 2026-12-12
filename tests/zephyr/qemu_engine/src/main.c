@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "composition_engine.h"
+#include "twoplane_ready.h"
 
 enum { OUT = 0, PLANE_PRIMARY = 10, PLANE_OVERLAY = 11 };
 enum { BUF_BG_A = 1, BUF_BG_B = 2, BUF_OSD = 3 };
@@ -323,7 +324,8 @@ static bool run(void)
 	CHECK(CE_ABI_CHECK());
 	printk("ce: abi_check ok engine_size=%u\n", (unsigned int)CE_ENGINE_SIZE);
 
-	ce_engine *engine = ce_engine_init(engine_storage, sizeof(engine_storage), &ops, NULL);
+	/* ctx must not be NULL; the fake keeps its state in dc. */
+	ce_engine *engine = ce_engine_init(engine_storage, sizeof(engine_storage), &ops, &dc);
 
 	CHECK(engine != NULL);
 	CHECK(ce_set_latch_timeout(engine, LATCH_TIMEOUT_MS) == CE_OK);
@@ -370,6 +372,11 @@ int main(void)
 {
 	printk("ce: start board=%s\n", CONFIG_BOARD_TARGET);
 	bool pass = run();
+
+	/* The readiness scenario: the two-plane backend with its hooks. */
+	if (pass) {
+		pass = twoplane_ready_run();
+	}
 
 	size_t unused = 0;
 
