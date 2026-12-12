@@ -1,0 +1,50 @@
+# board-regression summary v1
+# Baseline of the NanoPC-T6 (RK3588, rockchip VOP2) board regression run,
+# observed 2026-12-12 at commit bc39696, kernel 6.18.55-current-rockchip64, CAPTURE kvm
+# (NanoKVM on HDMI-A-1, 1920x1080, two shots about 50-53 s into each 100 s hold, second judged).
+# Page: docs/board-regression-nanopc-t6-2026-12-12.md. Copied from the reviewed summary of
+# that run (docs/board-regression/nanopc-t6-2026-12-12/summary.txt). Its compare against
+# docs/board-regression/nanopc-t6-2026-12-11.baseline printed SAME.
+# Known not-PASS legs: none. Every leg of A1-A6 passed (observed 2026-12-12).
+# Notes kept on purpose (none changes a verdict; never edit them away, a changed run
+# needs a new dated baseline):
+# - A6 log passes with still_busy=5,6 last_shown=5,6 not_released=-: the row judges
+#   release by not_released (scripts/board-scenarios.sh); the two on-screen buffers are
+#   still reported busy after the master loss, the behaviour plan #454 is about.
+# - Weak picture evidence for A1, A3, A5 and A6-before: these scenes share the blue
+#   bottom / red top colours, and their judged screenshots are byte-identical
+#   (same sha256), so a PASS says the colours were right, not that the frame was this
+#   row's own. A2 (rotate bars), A4 (frozen revoke frame, bar at the left edge) and
+#   A6-after (green/yellow) show scenes of their own row.
+# - A6-after picture: green bottom plane distance 33.5 against tolerance 40 (KVM shows
+#   green brighter than the EXPECT); the closest margin of the run.
+# - A2 picture depends on where the moving bars are when the shot is taken.
+DATE 2026-12-12
+COMMIT bc39696
+BOARD nanopc-t6
+CAPTURE kvm
+SOURCE board
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=PASS picture=PASS trace=PASS row=PASS
+ROW A6 log=PASS picture=PASS trace=PASS row=PASS
+WHY A1 log scenario PASS
+WHY A1 picture 2 pictures PASS
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture 1 pictures PASS
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture 4 pictures PASS
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture 1 pictures PASS
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture 1 pictures PASS
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture 2 pictures PASS
+WHY A6 trace 1 trace files ok, required events seen
