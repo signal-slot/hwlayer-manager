@@ -110,10 +110,10 @@ to it exist on the host; the board runs so far took no fence.
 ## 3.3 Zephyr / MCU
 
 Status: **host-implemented for the two-plane C backend; QEMU run once;
-board not measured**. `backends/twoplane/ce_twoplane.c` waits for readiness
+AM62P R5F board run display-less, observed 2026-12-12; real DMA-done interrupts and display not measured**. `backends/twoplane/ce_twoplane.c` waits for readiness
 through a flag table and `ce_twoplane_readiness_ops` (see
 [`zephyr-readiness.md`](zephyr-readiness.md)). No Zephyr display driver
-implements it and nothing ran on hardware. The fake backend
+implements it; the only hardware run is the display-less AM62P R5F one below. The fake backend
 (`FakeBackend::set_waits_for_readiness`,
 `crates/composition-fake/tests/readiness.rs`, host) is a separate model.
 
@@ -122,7 +122,8 @@ implements it and nothing ran on hardware. The fake backend
 | Flag readiness on an MCU backend: a frame whose token flag is unset is held in `commit`, written by `poll_event` on the engine thread once the flag is set; one GO/commit owner | `backends/twoplane/ce_twoplane.c` (`twoplane_commit`, `twoplane_poll_event`, `ce_twoplane_token_ready`, `ce_twoplane_readiness_ops`) | `backends/twoplane/tests/twoplane_readiness.rs`: `ready`, `never_ready`, `failed`, `token_reused_after_release`, `failed_after_flag_set` | host (fake driver) |
 | `ce_readiness_ops` layout and constants match the header | `crates/composition-ffi/src/lib.rs`, `crates/composition-ffi/include/composition_engine.h` | `crates/composition-ffi/tests/abi_readiness.rs` | host |
 | The readiness hooks on an emulated Cortex-M4 (ready, failed, timeout) | `tests/zephyr/qemu_engine/src/twoplane_ready.c` | `qemu-twoplane-readiness-2026-12-12.md` | QEMU (2026-12-12, `mps2/an386`), not hardware; `token_reused_after_release` and `failed_after_flag_set` not run in QEMU |
-| Readiness on the board (AM62P R5F, i.MX 95 M7), interrupt latency, a real DMA-done interrupt, any timing | | | not measured |
+| Readiness wait on the AM62P R5F, display-less (timer interrupt or second thread sets the flag): 4 runs, all `RESULT PASS`; `set-to-wake` 1184 to 3026 cycles (1.5 to 3.8 µs) over 512 repetitions | `tests/board/am62p_r5f_readiness/` | [`am62p-r5f-readiness-2026-12-12.md`](am62p-r5f-readiness-2026-12-12.md) | board (Verdin AM62P MCU R5F), observed 2026-12-12; portability evidence only, nothing toward M3 |
+| Readiness on the i.MX 95 M7, a real DMA-done interrupt, the display, a Zephyr display driver wait, anything toward M3 | | | not measured |
 | The token type is generic enough for an index into a flag table | `readiness.rs` module doc; used by `ce_twoplane.c` | | read from source, host |
 
 ## 3.4 C ABI
