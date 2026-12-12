@@ -1,6 +1,6 @@
 # M3-03 board session procedure (Verdin AM62P)
 
-Status, 2026-12-11: **a desk procedure. It is not a report and has no results.** Nothing here was run on a board: scenes 9 to 12 have not run on the board (observed 2026-12-11). A west build of the M3-03 app was attempted on 2026-12-11 with yakogl `ef9ea6ad0` and `31531fb448ba`, and it stopped because yakogl's display drivers support only 64-bit Arm (64-bit pointers), so no R5F image could be linked (observed 2026-12-11). The AM62P R5F device tree under `tests/board` already uses yakogl's bindings (read from source: [`tests/board/boards/README.md`](../tests/board/boards/README.md)). The build stays blocked until yakogl's drivers build for the R5F (inferred from the observed failure). Every timing is either cited to the file that gives it or marked *not measured*. The app itself is described in [`tests/board/am62p_r5f_m3_03/README.md`](../tests/board/am62p_r5f_m3_03/README.md).
+Status, 2026-12-11: **a desk procedure. It is not a report and has no results.** Nothing here was run on a board: scenes 9 to 12 have not run on the board (observed 2026-12-11). A west build of the M3-03 app was attempted on 2026-12-11 with yakogl `ef9ea6ad0` and `31531fb448ba`, and it stopped because yakogl's display drivers support only 64-bit Arm (64-bit pointers), so no R5F image could be linked (observed 2026-12-11). The AM62P R5F device tree under `tests/board` already uses yakogl's bindings (read from source: [`tests/board/boards/README.md`](../tests/board/boards/README.md)). The build stays blocked until yakogl's drivers build for the R5F (inferred from the observed failure); the image does not build today, and the steps below that need an image are for the session after yakogl supports the 32-bit R5F. A scratch-copy trial with B1 to B4 patched got as far as a link with the B5 calls stubbed (observed 2026-12-12, host; [`am62p-r5f-yakogl-patch-trial.md`](am62p-r5f-yakogl-patch-trial.md)); no patch is in this repository. Every timing is either cited to the file that gives it or marked *not measured*. The app itself is described in [`tests/board/am62p_r5f_m3_03/README.md`](../tests/board/am62p_r5f_m3_03/README.md).
 
 It is for the future session of [`open-issues.md`](open-issues.md) M3-03 (safety layer and producer failure under real R5F and DSS concurrency; [`m3-roadmap.md`](m3-roadmap.md)). What the scenes are: [`m3-03-board-test-design.md`](m3-03-board-test-design.md). Pass criteria and parameters: [`m3-03-test-plan.md`](m3-03-test-plan.md). How an R5F producer fails and what Linux sees: [`m3-03-r5f-fault-source.md`](m3-03-r5f-fault-source.md). The route and the restore are those of the first session: [`board-test-am62p-r5f.md`](board-test-am62p-r5f.md), [`m3-am62p-test-plan.md`](m3-am62p-test-plan.md) section 7, [`am62p-r5f-remoteproc-source.md`](am62p-r5f-remoteproc-source.md).
 
@@ -133,3 +133,31 @@ The report skeleton is run after the manifest and the Torizon check, and then [`
 Order inferred from the data flow: the sampling and its statistics feed the parameters, the parameters feed the build, and the run feeds the comparison and the manifest. The sampler itself does not change the boot chain, so by itself it does not trigger the restore rule of section 6 (source: its README); the run of image B does.
 
 The Torizon check, the register dump and the sampler need the board's ssh destination from the lease. None of these tools may print an address, host name or serial path into a file that goes into the repository.
+
+## 9. Session steps updated for the parameter candidates and the build state (2026-12-12)
+
+This section restates four steps of the session in the light of what landed after sections 1 to 8 were written. It adds no measurement. Where it disagrees with an older line above, this section is the newer one.
+
+### 9.1 Parameters (before the build of image B)
+
+Start from the candidates in [`m3-03-param-candidates-2026-12-12.md`](m3-03-param-candidates-2026-12-12.md). They were derived by `am62p-m3-03-params.py` from figures observed under Torizon with Linux `tidss` as the producer, not the R5F firmware (inferred; not chosen). The board has to confirm three inputs before any value is used:
+
+| Input | Candidate used | What the board must show |
+|---|---|---|
+| GO bit right after a commit (M3-01) | not an input of the tool; the 2026-12-11 sample has `tidss` as the producer | The firmware's own GO-bit behaviour after its commit, with [`am62p-gobit-sample.sh`](../scripts/am62p-gobit-sample-README.md) and the stats parser. *Not measured* for the firmware |
+| Commit-to-latch latency L | 16933 us, an upper bound for `tidss`, which is not synchronised to the frame | L with the firmware as the producer. The firmware may differ, and the mode the R5F image programs is not known |
+| Latch-to-callback offset D | left out; the fine sweep keeps the placeholders (step 10 us, window 200 us) | D from the firmware's own vsync callback (`--latch-to-callback-us`). Until it is measured the fine window is a placeholder and its size is open |
+
+The frame period T (16960 us) is from the same Torizon run; the firmware measures its own T in scene 10, so compare the two. Only the values that follow from T or L (vsync timeout, poll, latch timeout, stop-c time and frames) move with a new measurement; the sweep, burst and cache-line values are rules or defaults, not measurements. Rerun the tool with the board's figures, record the full `-DEXTRA_CFLAGS` line it prints in the report, and say in `m3-params` which values are the candidates unchanged and which the board changed.
+
+### 9.2 Build
+
+The M3-03 image does not build until yakogl supports the 32-bit R5F. The blockers B1 to B4 stop the build; B5 to B7 do not stop it but each needs an answer before a run means anything. See [`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md) for B1 to B5 (and B6, B7), and [`am62p-r5f-yakogl-patch-trial.md`](am62p-r5f-yakogl-patch-trial.md) for the host trial that patched B1 to B4 in a scratch copy. The B5 options are in [`am62p-r5f-tisci-options-source.md`](am62p-r5f-tisci-options-source.md), the B7 question in [`am62p-r5f-dss-address-source.md`](am62p-r5f-dss-address-source.md). The build guard in the app stops early and says so when a yakogl dependency is arm64-only. A session does not start the board until an image links; if no yakogl with R5F support exists, the session ends without a board run and the report says *not measured: no image*. Then run `map-symbol-provider.py` on the map (section 8).
+
+### 9.3 Camera
+
+Every HOLD is photographed and judged with [`camera-check.py`](../scripts/camera-check-README.md) against an EXPECT taken from `am62p-scenes.py expect --hold` for that HOLD line ([README](../scripts/am62p-scenes-README.md)). The verdict is never taken from the picture alone: put each result next to the console `HOLD <n> <name>` line and the register log taken while that HOLD was on the display. A HOLD whose picture, console and registers disagree is recorded as a disagreement, not as a pass. The photographs go through the metadata check and the manifest of section 8.
+
+### 9.4 Last step: restore Torizon
+
+The last step of every session is the restore of section 6, ending with `AM62P_SSH_DEST=<board> sh scripts/am62p-torizon-check.sh` ([README](../scripts/am62p-torizon-check-README.md)) until its last line is `TORIZON UP`. The destination comes from the lease and is never written to a file. A session is not finished on `TORIZON NOT-UP`.
