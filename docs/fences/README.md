@@ -29,7 +29,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [compositor-practice.md](compositor-practice.md) | `IN_FENCE_FD` / `OUT_FENCE_PTR` in Weston, wlroots and libliftoff, read around their fence code. | read from source |
 | [rust-crates.md](rust-crates.md) | `sync_file` and fence support in the Rust crates `composition-drm` uses. | read from source |
 | [producer-fences.md](producer-fences.md) | How producers export acquire fences (EGL and Vulkan sync-fd); desk note. | read from source |
-| [vkms-fence-sources.md](vkms-fence-sources.md) | Producing test fences inside the vkms VM; docs only, nothing run. | read from source |
+| [vkms-fence-sources.md](vkms-fence-sources.md) | Producing test fences inside the vkms VM; docs only, nothing run here. The vkms harness `--fences` run of 2026-12-12 had F1 PASS with `sw_sync` opened inside the VM (VM evidence only, not hardware, never M1/M2/M3). | read from source |
 | [errored-fence.md](errored-fence.md) | Cross-reference of errored acquire fences across the driver notes. | read from source, inferred |
 | [in-fence-board-sources.md](in-fence-board-sources.md) | Whether the NanoPC-T6 (Armbian 6.18) and Raspberry Pi 4 (6.12) kernels enable `sw_sync`, debugfs permissions, per-board F1 predictions, and whether `sw_sync` can signal an error. | read from source, inferred |
 

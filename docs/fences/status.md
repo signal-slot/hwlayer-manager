@@ -17,7 +17,11 @@ Evidence tags:
 - **host**: a `cargo test` on the development host, with no kernel DRM device
   and no board. A test is cited only if it exists on the tip.
 - **vkms**: a reported run of `scripts/vkms-vm-test.sh` inside a QEMU/TCG VM. The
-  runs recorded here are dated 2026-12-08 on kernel 6.8.0-149-generic. A vkms
+  runs recorded here are dated 2026-12-08 on kernel 6.8.0-149-generic. One more
+  VM result: on 2026-12-12 `sh scripts/vkms-harness-test.sh --fences` (the
+  `vkms-fences-trace` run) had F1 (fence-hold) PASS with `sw_sync` opened inside
+  the VM; VM evidence only, never hardware and never M1, M2 or M3. An older
+  claim that vkms F1 fails for lack of a fence source is superseded by it. A vkms
   row without a date is a test that exists, not a result.
 - **read from source**: a statement about code or a doc in this repository at
   the commit above, or about kernel source as read in
@@ -147,7 +151,7 @@ supported".
 | Clause §6 requires for a later run | Status | Tag |
 |---|---|---|
 | Property presence in the probe output of the board | recorded probes of other boards, plus fresh `fence-caps` on NanoPC-T6-2 (8/8 planes, 2/2 CRTCs) and Raspberry Pi 4 (60/60, 6/6), observed 2026-12-12, portability evidence only; the i.MX95 is not probed | read from source, observed 2026-12-12 |
-| A test that held a fence unsignalled and showed the previous frame stayed | engine level only: `readiness_token_that_never_signals_keeps_the_old_frame` (fake backend, not a kernel). Board F1: BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4, observed 2026-12-12, portability evidence only | host |
+| A test that held a fence unsignalled and showed the previous frame stayed | engine level only: `readiness_token_that_never_signals_keeps_the_old_frame` (fake backend, not a kernel). vkms F1: PASS in the QEMU VM on 2026-12-12 (`--fences`, `sw_sync` opened inside the VM; VM evidence only, not hardware, never M1/M2/M3). Board F1: BLOCKED `no fence source` on NanoPC-T6-2 and Raspberry Pi 4, observed 2026-12-12, portability evidence only | host |
 | Kernel behaviour for an errored fence | not tested; F3a BLOCKED `no fence source` on both boards, observed 2026-12-12, portability evidence only | not implemented |
 
 ## 7. Open questions
