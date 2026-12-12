@@ -68,8 +68,28 @@ changed.
 | B6 | Register access on a non-aarch64 target has no barriers and is marked "never run against hardware" | `driver/rust/src/mmio.rs:118-141`, `:186-198` | runtime (not a build error) |
 | B7 | The safety buffers' CPU address is used as the DSS bus address ("the A53 maps DDR 1:1") | `driver/drivers/display/display_am62p_dss_rust.c:364-365`, `driver/rust/src/soc/am62p/dss.rs:112` | runtime (to check) |
 
+Patch trial: observed (2026-12-12), with B1 to B4 patched in a scratch copy
+of yakogl, the image links once the B5 calls are stubbed; nothing was run
+([am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md)).
+
 B1 to B4 stop the build. B5 to B7 do not stop it, but each needs an answer
 before a display result on the R5F means anything.
+
+Studies since (read from source, 2026-12-12): B5 options in
+[am62p-r5f-tisci-options-source.md](am62p-r5f-tisci-options-source.md), B6
+in [am62p-r5f-mmio-barriers-source.md](am62p-r5f-mmio-barriers-source.md),
+B7 in [am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md).
+Draft issues for B1 to B4 (unfiled):
+[am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
+
+Patch trial: observed (2026-12-12), with B1 to B4 patched in a scratch copy
+of yakogl `main` `6fe487a461839d30317d30eb48ab79c920c003fd`, the M3-03
+image compiled and B5 was the only link blocker (16 undefined references to
+`tisci_poll.h` functions); with a stub for them `zephyr.elf` linked. The
+image was not run, so B6 and B7 are untouched. See
+[am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md). Draft
+upstream issues for B1 to B4 (unfiled) are in
+[am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
 
 ## B1. Kconfig: `depends on ARM64`
 
@@ -310,6 +330,17 @@ What a 32-bit-safe change needs, one of:
   without those calls, together with a statement of who powers the display
   blocks.
 
+Study (2026-12-12): read from source, in
+[am62p-r5f-tisci-options-source.md](am62p-r5f-tisci-options-source.md): the
+DSS and DSI shims use the nine `tisci_poll.h` calls (the bridge uses none),
+and the study lists three options for answering them, without ranking them.
+The patch trial
+([am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md)) shows
+the missing implementation as 16 link errors, observed (2026-12-12); the
+compiler did not drop the calls after the NULL check (this settles the
+"not checked" point above for that build). Which option to take is the
+owner's decision.
+
 ## B6. Register access on Armv7-R
 
 Read from source, `driver/rust/src/mmio.rs`:
@@ -330,6 +361,15 @@ What a 32-bit-safe change needs: an Armv7-R `Mmio`/`Mmio16` implementation
 with the barriers of Zephyr's Arm (Cortex-R) `sys_read32`/`sys_write32`, or
 a statement that plain volatile access is correct for device memory on the
 R5F. Zephyr's Arm `sys_io` was not read for this study.
+
+Study (2026-12-12): read from source, in
+[am62p-r5f-mmio-barriers-source.md](am62p-r5f-mmio-barriers-source.md):
+Zephyr's own 32-bit `sys_read32`/`sys_write32` use `ldr`/`str` with a `DMB`.
+Inferred there: with the springboard's strongly-ordered region 0 for the
+registers, the barrier that matters is a `DSB` between the last cache clean
+and the first register write that publishes a buffer, not a `DMB` per
+access. Whether it shows on the board is not measured; scene 12 of M3-03
+is built to show it.
 
 ## B7. Buffer addresses and size on the R5F
 
@@ -359,6 +399,14 @@ The memory limits are in
 What a change needs: a CPU-to-bus address translation hook in the shim, or a
 statement that the R5F's DDR addresses are bus addresses on this SoC. The
 B7 questions are answered on the board, not in yakogl's source.
+
+Study (2026-12-12): inferred, in
+[am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md): for a
+buffer in the DDR carve-out the R5F's address is the DSS bus address, so B7
+is not a problem for the images built here. It would be one for a buffer in
+an R5F-local memory or with a programmed address translator. The open
+check is that the buffers of the new driver build land in the carve-out
+(not measured).
 
 ## What this repository needs after the change
 
