@@ -99,3 +99,36 @@ Each of these, if seen in the repeats, speaks against the account above (all inf
 - Not measured: the length of the window, the wake-up latency, the tick rate, and the engine's `ce_present` time. All are inferred bounds from one run on a 10 us grid.
 - Not measured: repeatability (one run); the repeat sessions are separate board items.
 - Not measured: the display, real DMA-done or vsync interrupts, and anything that would count toward M3.
+
+## Board evidence 2026-12-12: six repeat runs
+
+Added after the repeat runs. Everything above this section is unchanged and still reads as written (read from source or inferred, on one run). The figures below are quoted from the [link-probe repeat report](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md), not re-measured for this note. The probe's hardware layer is a stub: none of this is a display result and none of it counts toward M3.
+
+What the six runs showed (observed 2026-12-12): all six printed `RESULT PASS`; scene 10 had a mid-write in 6 of 6 runs; the mid-write counts per run were 1, 3, 3, 2, 2 and 3, 14 frames in total, all in the fine range at offsets 15930, 15940 and 15950 us (15930 us in 3 runs, 15940 us in 6 runs, 15950 us in 5 runs). Runs 2, 3 and 6 had three adjacent hit offsets (15930 to 15950 us); their boundary (first `before`) was 15960 us. Runs 4 and 5 had two (15940 and 15950 us), run 1 had one (15940 us, boundary 15950 us). Every mid-write `SWEEP` line ended `ok` (observed 2026-12-12).
+
+Against the "What would contradict the explanation" list:
+
+| Item | Result | Tag |
+| --- | --- | --- |
+| 1. Hit far from the boundary (more than about 20 us) | **Contradicted.** No coarse hit, but in runs 2, 3 and 6 the lowest hit (15930 us) is 30 us below the boundary (15960 us). Runs 1, 4 and 5 are within 20 us | observed 2026-12-12 |
+| 2. More than two hits in a run, or non-adjacent hits | **Contradicted** on the first condition: runs 2, 3 and 6 have three hits. They are adjacent, so the second condition is not met | observed 2026-12-12 |
+| 3. Order not `dropped`, `mid-write`, `before`, or no change | **Supported:** every run reads in that order by rising offset | observed 2026-12-12 |
+| 4. A hit with a `FAIL` | **Supported:** all 14 hit `SWEEP` lines end `ok` | observed 2026-12-12 |
+| 5. Hit with `irq_lock` held across the window | Not tested: it needs a probe change | not measured: no such probe was run |
+| 6. Same hit offset in every run | Not seen as a set (three distinct sets in six runs). 15940 us is a hit in all six runs and 15950 us in five. This is the one item the cross-run check flags to look at, and the note already calls it weak | observed 2026-12-12 |
+
+What this means: the contradiction of items 1 and 2 is the window bound. The note's "W is at most about 20 us" and "about zero, one or two `mid-write` offsets" came from one run and do not hold: three runs have three hit offsets. The cause is **not explained yet**. The report states that these runs cannot separate a window wider than 20 us on the 10 us grid from a vsync phase that moves between steps within a run (observed 2026-12-12, in the report). The ordering of the three outcomes and the position of the hits just below the boundary are consistent with the note (items 3 and 4 supported).
+
+### Source-read and inferred claims to revisit
+
+These claims are kept above as written. They need revisiting against the six runs; none is re-read from source for this section.
+
+- "W is at most about 20 us, and more than 0" and "`T_v` lies in (15950, 15960] us after `t0`" (section "Which offsets near 16000 us make it likelier"): the first is contradicted by runs 2, 3 and 6. The second holds for the 2026-12-12 run; the boundary was 15950 us in run 1 and 15960 us in runs 2 to 6 (observed 2026-12-12).
+- "A run has about zero, one or two `mid-write` offsets": runs 2, 3 and 6 have three.
+- "`mid-write` sits on exactly one 10 us step" (section "The observation"): true of the 2026-12-12 run only, not of the repeats.
+- "The window is as wide as W only" and "within about 20 us of the boundary" (contradiction items 1 and 2, and "What five or more repeat runs would tell"): the bound of 20 us needs replacing by the observed spread, or by a measurement of W.
+- "A jittery wake-up moves `T_v` from run to run and moves the offset of the hit with it": still open. The hit sets differ between runs (observed 2026-12-12), but a window wider than the grid would also explain that. Not explained yet.
+- "How much the boundary moves": the repeat gives a direct reading of 15950 or 15960 us across seven runs including the first (observed 2026-12-12). What produces the 10 us spread: not explained yet.
+- The segment a and b account of the window (steps 1 to 6 and "The window"): not contradicted by these runs, and not tested by them either. Whether segments a and b can add up to more than 20 us is not measured: nothing timed `ce_present` or the stub write.
+
+Still not measured: the length of W in microseconds (it needs the cycle counter read inside the window), the wake-up latency and timer jitter, a per-offset probability, the display, real DMA-done or vsync interrupts, and anything that would count toward M3.
