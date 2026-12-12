@@ -7,6 +7,15 @@ option.** It lists what yakogl's display drivers ask the TI system firmware
 for, and what each way of answering costs. No board was used, no file in
 yakogl or Zephyr was changed, and nothing was built.
 
+**Update 2026-12-12 (board-facts study).** [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md) now records the MCU R5F's
+TISCI host ID and secure-proxy threads, which this file first listed as not
+recorded. Per that study (**read from source**, TISCI User Guide AM62PX): host
+ID 30 (`MCU_0_R5_0`), RX thread 18 and TX thread 19 of `DMASS0_SEC_PROXY_0`,
+and the RX thread's interrupt named `MCU_R5FSS0_CORE0/CPU0_INTR_79`. The
+sentences below that said these were unknown now cite it; the text of the
+options is otherwise unchanged. What the facts make easier or harder is in
+section 5a (**inferred**). This file still chooses no option.
+
 ## Tags and pins (2026-12-12)
 
 - **read from source**: read in the file and line named. For yakogl the commit
@@ -264,16 +273,20 @@ Needs:
 
 - An AM62P MCU R5F devicetree with the `ti,k2g-sci` node, the secure proxy
   node, the thread numbers and the host ID. Zephyr has none for the AM62P
-  (section 2). The TISCI host ID and the thread pair for the MCU R5F are not
-  recorded in any file this study read (**not measured**; the sharing study
-  also found no host IDs). They come from the TI board configuration (the
-  firmware's resource and security configuration), which is outside both
-  repositories.
+  (section 2). The TISCI host ID and the thread pair for the MCU R5F are
+  now recorded in [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md) (section 1): host 30, RX thread 18, TX thread 19
+  (**read from source**, TISCI User Guide; this file's first version, and the
+  sharing study, had found none). What the firmware allows host 30 to request
+  for the DSS, DSI and D-PHY devices is **not found** in the board
+  configuration files that study read.
 - An RX interrupt for the thread. Zephyr's driver needs one:
   `mbox_ti_secproxy.c:327-330`, `ti,secure-proxy.yaml:14-18`, the semaphore
   wait at `tisci.c:133` (read from source). yakogl's header says the AM62P
   MCU R5F has none in its VIM (`tisci_poll.h:5-6`; not checked against the
-  TRM). So this option needs one of: an interrupt route to the R5F that the
+  TRM). The board-facts study found the TISCI User Guide naming
+  `MCU_R5FSS0_CORE0/CPU0_INTR_79` as the RX thread 18 interrupt (**read from
+  source**); it does not agree with the header, and the TRM's interrupt table
+  was not read, so which is right is **not measured**. So this option needs one of: an interrupt route to the R5F that the
   header's author did not find (**not measured**), or a change to Zephyr's
   driver to poll. A change to Zephyr is an upstream change, not an
   application setting (**inferred**).
@@ -324,8 +337,9 @@ secure-proxy interrupt. This is what the header says the design is
 
 Needs:
 
-- A secure proxy thread pair and a TISCI host ID for the MCU R5F: the same
-  firmware configuration as in (b). `tisci_poll.h:7-8` says the client uses
+- A secure proxy thread pair and a TISCI host ID for the MCU R5F: host 30,
+  threads 18 and 19 ([am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md), section 1; **read from
+  source**), the same as in (b). `tisci_poll.h:7-8` says the client uses
   "the main secure proxy threads assigned to the host in the TI board
   configuration", and the polling client built in `power-on-devices`
   (`tisci_power_on.c:6-8`: "The polling TISCI client has this built in
@@ -377,24 +391,46 @@ Risks:
   does not remove them.
 - With (a) alone the existing board nodes need no TISCI parts; (b) and (c)
   add a TISCI node, a host ID and a thread assignment to the board
-  description. Where those numbers come from is **not measured**.
+  description. The numbers are now known (host 30, threads 18 and 19:
+  [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md), section 1, **read from source**); whether the
+  firmware on the board matches the public configuration is **not measured**.
 - Linux keeps the DSS in the 2026-11-30 layout (observed 2026-11-30). Any
   option that powers or clocks a block from the R5F is a second owner of that
   block, and the sharing study found no TI-documented MCU R5F owner of the
   display (section 3).
 - The bridge needs no TISCI in any option (section 1).
 
+## 5a. What the board facts change (inferred)
+
+All **inferred** from [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md) (its sections 1 and 4);
+nothing was run. No option is chosen here.
+
+- (a): not affected.
+- (b): easier, because its node's host ID and thread pair now have a source,
+  with the AM64x R5F files as the shape. Not easier for the RX interrupt:
+  the TISCI document names an interrupt (`CPU0_INTR_79`), so the objection
+  may fall, but that conflicts with yakogl's header and is unresolved. A Zephyr
+  AM62P devicetree is still missing.
+- (c): easier, because the thread numbers and the secure proxy region bases
+  Linux uses are known. If the interrupt exists, polling is a choice rather
+  than a need.
+- (b) and (c) alike: the open question moves to permissions. The firmware
+  shares the DSS with Linux (host 12), and no configuration file read says
+  whether host 30 may switch or clock the DSS devices; only a board query can
+  show it. Whether the R5F sees the secure proxy regions at Linux's addresses
+  is **not measured**.
+
 ## 6. Open facts that would settle the choice
 
 None of these is measured or read here; each is a question for the owner or
 a later source study or board item.
 
-1. Which TISCI host ID and which secure proxy threads the firmware
-   configuration gives the MCU R5F on the Verdin AM62P, and what that host may
+1. What host 30 (threads 18 and 19, [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md); **read from source**) may
    request (device power, clock set, clock enable) for the DSS, DSI and
    D-PHY devices.
 2. Whether the MCU R5F has any route to a secure proxy RX interrupt (the
-   header says it has none in its VIM).
+   header says it has none in its VIM; the TISCI User Guide names
+   `CPU0_INTR_79`; unreconciled, **not measured**).
 3. What the DSS, DSI, D-PHY and I2C devices' power state and clock rates are
    while Linux runs the display (a read of the firmware's device state, for
    example through a TISCI query from Linux, was not done).
