@@ -38,7 +38,10 @@ The four `composition-drm` test groups that the script runs reported
   earlier flip's out-fence as `IN_FENCE_FD`) is presented.
 - The signalled-fence and engine-token cases stay SKIP and PARTIAL because
   vkms has no `sync_file` source here. The `fences` scenario group of
-  `tools/drm-harness` is not run by this script.
+  `tools/drm-harness` is not run by this script. It was run separately on
+  2026-12-12 with `sh scripts/vkms-harness-test.sh --fences`: F1 PASS with
+  `sw_sync` opened inside the VM (VM evidence only, never hardware and never
+  M1, M2 or M3; see `vkms-source.md` section 7a).
 - Nothing here says anything about any SoC's planes, scanout or timing. The
   board results are on their own pages:
   [NanoPC-T6-2](in-fence-nanopc-t6-2-2026-12-12.md) and
