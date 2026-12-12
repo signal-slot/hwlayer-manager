@@ -18,6 +18,7 @@ mod fences;
 mod lease;
 mod lessor;
 mod modeset;
+mod outfence_timing;
 mod producer;
 mod provoke;
 mod provoked_backend;
@@ -239,6 +240,13 @@ fn usage() -> String {
          \x20 Prints `plane <id>: IN_FENCE_FD yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for\n\
          \x20 every plane and CRTC. Reads only; needs no DRM master. Exit 1 if the device fails.\n\
          \n\
+         Out-fence timing: drm-harness out-fence-timing [--device <PATH>] [--frames <N>]\n\
+         \x20 Presents N frames (default 120) on the first output, one at a time; per frame\n\
+         \x20 prints an `out_fence_timing` record with the CLOCK_MONOTONIC times at which the\n\
+         \x20 page-flip event and the commit's OUT_FENCE_PTR sync_file became readable, and\n\
+         \x20 whether the replaced buffer got its release fence. Needs DRM master. Exit 0 if\n\
+         \x20 every frame was complete, 1 if not, 3 (BLOCKED) if the CRTC lists no OUT_FENCE_PTR.\n\
+         \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
          \x20 A small leaser: opens the device as DRM master and serves <DIR>/<NAME> with\n\
@@ -273,6 +281,7 @@ enum Command {
     ),
     TraceCheck(PathBuf),
     FenceCaps(PathBuf),
+    OutFenceTiming(PathBuf, u32),
     Lessor(lessor::LessorOptions),
     Producer {
         device: PathBuf,
@@ -308,6 +317,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         Some("producer") => ("producer", &args[1..]),
         Some("trace-check") => ("trace-check", &args[1..]),
         Some("fence-caps") => ("fence-caps", &args[1..]),
+        Some("out-fence-timing") => ("out-fence-timing", &args[1..]),
         _ => ("run", args),
     };
     let mut device = PathBuf::from("/dev/dri/card0");
@@ -443,6 +453,16 @@ fn parse(args: &[String]) -> Result<Command, String> {
             return Ok(Command::TraceCheck(file));
         }
         "fence-caps" => return Ok(Command::FenceCaps(device)),
+        "out-fence-timing" => {
+            let frames = frames.unwrap_or(outfence_timing::DEFAULT_FRAMES);
+            if !(1..=outfence_timing::MAX_FRAMES).contains(&frames) {
+                return Err(format!(
+                    "out-fence-timing: --frames must be between 1 and {}",
+                    outfence_timing::MAX_FRAMES
+                ));
+            }
+            return Ok(Command::OutFenceTiming(device, frames));
+        }
         "producer" => {
             let layer = layer.ok_or("producer: --layer is required")?;
             return Ok(Command::Producer { device, layer });
@@ -790,6 +810,24 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Command::OutFenceTiming(device, frames) => {
+            if let Err(error) = stop::install() {
+                eprintln!("drm-harness out-fence-timing: signal handler: {error}");
+                return ExitCode::FAILURE;
+            }
+            match outfence_timing::run(&device, frames) {
+                Ok(outfence_timing::Outcome::Pass) => ExitCode::SUCCESS,
+                Ok(outfence_timing::Outcome::Fail) => ExitCode::FAILURE,
+                Ok(outfence_timing::Outcome::Blocked) => ExitCode::from(3),
+                Err(error) => {
+                    eprintln!(
+                        "drm-harness out-fence-timing: {}: {error}",
+                        device.display()
+                    );
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Lessor(options) => match lessor::run_lessor(&options) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -820,6 +858,29 @@ mod tests {
             Command::Run(options, scenario, _) => (*options, scenario),
             _ => panic!("not a run: {text}"),
         }
+    }
+
+    #[test]
+    fn out_fence_timing_parses_device_and_frames() {
+        match parse(&args(
+            "out-fence-timing --device /dev/dri/card1 --frames 30",
+        ))
+        .unwrap()
+        {
+            Command::OutFenceTiming(device, frames) => {
+                assert_eq!(device, PathBuf::from("/dev/dri/card1"));
+                assert_eq!(frames, 30);
+            }
+            _ => panic!("not out-fence-timing"),
+        }
+        match parse(&args("out-fence-timing")).unwrap() {
+            Command::OutFenceTiming(_, frames) => {
+                assert_eq!(frames, outfence_timing::DEFAULT_FRAMES)
+            }
+            _ => panic!("not out-fence-timing"),
+        }
+        assert!(parse(&args("out-fence-timing --frames 0")).is_err());
+        assert!(parse(&args("out-fence-timing extra")).is_err());
     }
 
     #[test]

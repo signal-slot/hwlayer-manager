@@ -861,7 +861,20 @@ impl Session {
                 (event, self.producers.as_mut())
             {
                 if producers.owns(buffer) {
-                    producers.released(buffer)?;
+                    // The release fence of the commit that took the buffer
+                    // off screen (signalled by now: the latch has passed);
+                    // a producer waits on it before it draws again.
+                    let fence = match self.engine.backend_mut().take_release_fence(buffer) {
+                        Ok(fence) => fence,
+                        Err(e) => {
+                            Record::new("release_fence_error")
+                                .field("buffer", buffer.0)
+                                .field("error", e)
+                                .emit();
+                            None
+                        }
+                    };
+                    producers.released(buffer, fence)?;
                 }
             }
             events.push(event);
