@@ -16,7 +16,7 @@ Line formats are those of the
 - `SCENE 10 flip-sweep: ... before <a> mid-write <b> dropped <c> ...`
 - `RESULT ...`
 
-Lines may carry a prefix. The last `SCENE 10` and `RESULT` line of a log win.
+Lines may carry a prefix. The last `SCENE 10` line wins. For RESULT the last `RESULT PASS|FAIL ...` line wins; a line like the run script's `result: RESULT line seen ...` is used only if there is no PASS/FAIL line.
 
 ## Output (stdout)
 
