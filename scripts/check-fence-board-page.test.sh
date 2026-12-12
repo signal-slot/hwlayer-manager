@@ -71,53 +71,75 @@ out=$(sh "$dchk" 2>&1); rc=$?; check "default, no pages" 0 'nothing to check'
 mkpage "$work/tree/docs/fences/in-fence-b1-2026-12-11.md"
 out=$(sh "$dchk" 2>&1); rc=$?; check "default, in-fence page" 0 '^ok$'
 
-# ---- out-fence pages ----
-OS=out-fence-b1-2026-12-11
-O=$work/$OS.md
-mkout() {
-    rm -rf "$work/$OS"; mkdir -p "$work/$OS"
-    : >"$work/$OS/fence-caps.txt"; : >"$work/$OS/out-fence-timing.txt"
-    {
-        echo '# Out-fence run, test board'
-        echo 'Run observed 2026-12-11; portability evidence only.'
-        echo "Raw output: [$OS/]($OS/)"
-        echo 'VERDICT out-fence-timing PASS 5 of 5 commits signalled'
-        echo 'VERDICT fence-chain PASS example ran to the end'
-    } >"$O"
-}
+# ---- out-fence pages (fixtures under scripts/testdata/check-fence-board-page/) ----
+fx=$here/testdata/check-fence-board-page
+O=$work/out-fence-b1-2026-12-11.md
+mkout() { cp "$fx/good/out-fence-b1-2026-12-11.md" "$O"; }
 mkout; run "$O"; check "out good page" 0 '^ok$'
-mkout; sed -i 's/(\(out-fence[^)]*\))/(`\1`)/;s/\[[^]]*\]//;s/(`/`/;s/`)/`/' "$O"
-run "$O"; check "out link in backticks" 0 '^ok$'
+run "$fx/good/out-fence-b1-2026-12-11.md"; check "out good fixture" 0 '^ok$'
+mkout; echo 'VERDICT out-fence-timing FAIL second series' >>"$O"
+run "$O"; check "out several timing verdicts ok" 0 '^ok$'
 mkout; sed -i '/out-fence-timing PASS/d' "$O"
 run "$O"; check "out missing timing verdict" 1 'no VERDICT out-fence-timing'
-mkout; echo 'VERDICT out-fence-timing FAIL again' >>"$O"
-run "$O"; check "out duplicate timing verdict" 1 'duplicate VERDICT out-fence-timing'
 mkout; sed -i 's/out-fence-timing PASS .*/out-fence-timing PASS/' "$O"
 run "$O"; check "out empty reason" 1 'empty reason'
 mkout; sed -i 's/out-fence-timing PASS/out-fence-timing MAYBE/' "$O"
 run "$O"; check "out bad status" 1 'no PASS, FAIL or BLOCKED'
-mkout; sed -i '/fence-chain/d' "$O"
-run "$O"; check "out missing chain verdict" 1 'no VERDICT fence-chain'
+mkout; echo 'VERDICT out-fence-timing PASS' >>"$O"
+run "$O"; check "out malformed second verdict" 1 'empty reason'
 mkout; sed -i 's/portability evidence only/evidence/' "$O"
 run "$O"; check "out no portability phrase" 1 'portability evidence only'
 mkout; sed -i 's/observed 2026-12-11/observed 2026-12-10/' "$O"
 run "$O"; check "out wrong date" 1 'does not appear as "observed 2026-12-11"'
 mkout; echo 'M3 passed on this board.' >>"$O"
 run "$O"; check "out milestone claim" 1 'milestone claimed as reached'
-mkout; sed -i '/Raw output/d' "$O"
-run "$O"; check "out missing link" 1 'no link to the raw output directory'
-mkout; rm -rf "$work/$OS"
-run "$O"; check "out missing directory" 1 'does not exist'
-mkout; rm "$work/$OS/fence-caps.txt"
-run "$O"; check "out missing fence-caps.txt" 1 'fence-caps.txt is missing'
-mkout; rm "$work/$OS/out-fence-timing.txt"
-run "$O"; check "out missing out-fence-timing.txt" 1 'out-fence-timing.txt is missing'
+for k in no-verdict bad-status no-portability wrong-date milestone; do
+    run "$fx/bad/out-fence-$k-2026-12-11.md"; check "out fixture bad/$k" 1 ''
+done
 mkout; run "$P" "$O"; check "in and out together" 0 '^ok$'
 mkout; sed -i '/out-fence-timing PASS/d' "$O"; run "$P" "$O"; check "in ok, out fails" 1 'no VERDICT out-fence-timing'
-rm -rf "$work/$OS" "$O"
-mkout; mv "$O" "$work/tree/docs/fences/"; mv "$work/$OS" "$work/tree/docs/fences/"
-out=$(sh "$dchk" 2>&1); rc=$?; check "default checks out-fence pages" 0 '^ok$'
-sed -i '/fence-chain/d' "$work/tree/docs/fences/$OS.md"
-out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad out-fence page" 1 'no VERDICT fence-chain'
+
+# ---- implicit-sync pages ----
+I=$work/implicit-sync-b1-2026-12-11.md
+mkimp() { cp "$fx/good/implicit-sync-b1-2026-12-11.md" "$I"; }
+mkimp; run "$I"; check "implicit good page" 0 '^ok$'
+run "$fx/good/implicit-sync-tester-2026-12-11.md"; check "implicit good, non-sw_sync" 0 '^ok$'
+mkimp; sed -i '/implicit-hold/d' "$I"
+run "$I"; check "implicit missing hold" 1 'no VERDICT implicit-hold'
+mkimp; sed -i '/implicit-override/d' "$I"
+run "$I"; check "implicit missing override" 1 'no VERDICT implicit-override'
+mkimp; echo 'VERDICT implicit-hold FAIL again' >>"$I"
+run "$I"; check "implicit duplicate" 1 'duplicate VERDICT implicit-hold'
+mkimp; sed -i 's/implicit-override PASS .*/implicit-override PASS/' "$I"
+run "$I"; check "implicit empty reason" 1 'empty reason'
+mkimp; sed -i 's/implicit-hold PASS/implicit-hold MAYBE/' "$I"
+run "$I"; check "implicit bad status" 1 'no PASS, FAIL or BLOCKED'
+mkimp; echo 'VERDICT implicit-other PASS x' >>"$I"
+run "$I"; check "implicit unknown scenario" 1 'unknown scenario'
+mkimp; sed -i '/FENCE-SOURCE/d' "$I"
+run "$I"; check "implicit no FENCE-SOURCE" 1 'no FENCE-SOURCE'
+mkimp; sed -i 's/portability evidence only/evidence/' "$I"
+run "$I"; check "implicit no portability phrase" 1 'portability evidence only'
+mkimp; sed -i 's/observed 2026-12-11/observed 2026-12-10/' "$I"
+run "$I"; check "implicit wrong date" 1 'does not appear as "observed 2026-12-11"'
+mkimp; echo 'M1 met.' >>"$I"
+run "$I"; check "implicit milestone claim" 1 'milestone claimed as reached'
+mkimp; sed -i '/not a producer/d' "$I"
+run "$I"; check "implicit sw_sync PASS without sentence" 1 'not a producer'
+mkimp; sed -i '/not a producer/d;s/implicit-hold PASS/implicit-hold BLOCKED/;s/implicit-override PASS/implicit-override FAIL/' "$I"
+run "$I"; check "implicit sw_sync no PASS needs no sentence" 0 '^ok$'
+for k in no-source no-sentence bad-status no-portability wrong-date milestone; do
+    run "$fx/bad/implicit-sync-$k-2026-12-11.md"; check "implicit fixture bad/$k" 1 ''
+done
+
+# default mode on the private tree with all three kinds
+mkdir -p "$work/tree/docs/fences"
+mkpage "$work/tree/docs/fences/in-fence-b1-2026-12-11.md"; mkout; mkimp
+cp "$O" "$I" "$work/tree/docs/fences/"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default checks all three kinds" 0 '^ok$'
+sed -i '/implicit-hold/d' "$work/tree/docs/fences/implicit-sync-b1-2026-12-11.md"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad implicit page" 1 'no VERDICT implicit-hold'
+sed -i '/out-fence-timing/d' "$work/tree/docs/fences/out-fence-b1-2026-12-11.md"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad out-fence page" 1 'no VERDICT out-fence-timing'
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
