@@ -26,6 +26,28 @@ line had mid-write above 0. Then a total row (runs, runs with any mid-write,
 total mid-write frames) and a histogram: mid-write frames per offset over all
 logs.
 
+## `--boundary` (opt-in)
+
+`python3 -I scripts/am62p-sweep-summary.py --boundary LOG [LOG ...]` adds two
+columns, then one line per run after the histogram. Without the flag the
+output is unchanged (the test compares it with stored goldens).
+
+- boundary (us): the lowest `SWEEP 10` offset whose line reads `before`
+  (`-` if none); the point where `dropped` turns into `before`.
+- mid-write distance: each mid-write offset minus the boundary, e.g. `-10`.
+- check line `NAME: CONSISTENT` or `NAME: CONTRADICTS item N[, M]`, with N the
+  number in the "What would contradict the explanation" list of
+  [the scene 10 note](../docs/am62p-r5f-scene10-mid-write-source.md):
+  1 a mid-write at a coarse offset (<= 14000 us) or more than 20 us below the
+  boundary; 2 more than two mid-write offsets or not adjacent (10 us step);
+  3 no `dropped` or no boundary, or offsets not ordered dropped, mid-write,
+  before; 4 a mid-write `SWEEP` line whose status is not `ok`. Items 5 and 6
+  are not checked (5 is a code change; 6 is weak and needs several runs). A
+  run without mid-write is CONSISTENT. The check is a screen against the
+  note's inferred explanation, not a proof.
+
+Exit codes are unchanged; a CONTRADICTS line does not change them.
+
 ## Exit status
 
 - 0: every log has a `RESULT` line and a `SCENE 10` line.
@@ -40,5 +62,8 @@ logs.
 SWEEP, SCENE 10 and RESULT lines copied from the 2026-12-12 report (totals
 `before 24 mid-write 1 dropped 23`, mid-write at 15950 us);
 `pass-one-midwrite.log` is a copy of it; `pass-none.log` and `truncated.log`
-are edited copies (synthetic, not board runs). The summary says nothing about
+are edited copies (synthetic, not board runs). The `synthetic-*.log` fixtures (coarse, three-mid, no-boundary, order, fail,
+two-adjacent) are **synthetic**, edited from the report fixture for the
+boundary test; they are not board results and must not be cited as such.
+`default-*.golden` are the default outputs. The summary says nothing about
 how often mid-write happens beyond the logs it is given.
