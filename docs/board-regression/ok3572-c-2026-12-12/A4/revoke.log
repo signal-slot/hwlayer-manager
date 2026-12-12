@@ -1,0 +1,20 @@
+harness version=0.1.0 scenario=revoke args="--device /dev/dri/card0 --connector HDMI-A-1 --source kernel-lease --frames 60 --buffers 3 --seconds 25 --trace /tmp/fence.2DxgaK/scen/A4/revoke.trace revoke"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=230 connector_name=HDMI-A-1 crtc=94 primary=59 overlays=149,167,184 objects=6
+session scenario=revoke source=kernel-lease device=/dev/dri/card0 driver=rockchip profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+lease_check leased_planes=59,149,167,184 engine_planes=59,149,167,184 not_leased=- leased_not_seen=- outputs=1
+step label=revoke frames_before=60 buffers_per_plane=3 expect="white bars sweep, then the lease is revoked and the picture stops changing"
+assign step=revoke layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=revoke layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=revoke layers=2 assigned=2 planes=59,149
+before_revoke frames=60 releases=118 on_screen=3,6
+lease_revoked lessee=1
+revoke_result first_attempt=Err(Backend(DeviceLost)) first_attempt_us=5506 second_attempt=Err(Plan(UnknownOutput(OutputId(94)))) device_lost_events=1 released=3,6 still_busy=- outputs_after=0 planes_after=0 events=Released{buffer:BufferId(3)},Released{buffer:BufferId(6)},DeviceLost
+hold step=revoke seconds=25
+resources scenario=revoke wall_ms=26025 cpu_user_ms=140 cpu_sys_ms=270 cpu_pct=1.6 rss_kib=1264 peak_rss_kib=9260
+VERDICT revoke PASS 60 frames on planes 59,149, then revoked: DeviceLost once, buffers 3,6 released
+trace lines=365 failed=0

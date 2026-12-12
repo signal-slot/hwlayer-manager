@@ -24,6 +24,11 @@ negative, a closed and a non-`sync_file` descriptor were each set as
 `IN_FENCE_FD` and refused with `EINVAL` (observed 2026-12-12, portability
 evidence only). Whether either driver honours a valid fence is still not
 observed on a board.
+The OK3572-C (RK3572) row from
+[`in-fence-ok3572-c-2026-12-12.md`](in-fence-ok3572-c-2026-12-12.md) is the
+first where a fence was attached: its vendor kernel has `sw_sync`, and F1, F2,
+F3b and F4 PASSED (observed 2026-12-12; a software timeline, not a producer;
+portability evidence only).
 
 `scripts/check-fence-presence.sh` (it also scans `docs/fences/in-fence-*/fence-caps.txt`, whose lines read `plane ID: IN_FENCE_FD yes|no`) reads the files named in the table and fails
 if a row's counts, ids or date disagree with the data, or if a recorded file
@@ -51,6 +56,7 @@ that lists planes or CRTCs has no row. Run it as
 | RK3588 (rockchip VOP2) | NanoPC-T6-2 (second NanoPC-T6), kernel 6.18.65-current-rockchip64, card0 | `docs/fences/in-fence-nanopc-t6-2-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 33 39 45 51 57 63 69 75 | 2/2: 81 82 | observed 2026-12-12 (`fence-caps`; a fence was not attached: no fence source on this kernel; portability evidence only) |
 | BCM2711 (vc4, HVS5) | Raspberry Pi 4 Model B Rev 1.4, kernel 6.12.62+rpt-rpi-v8, card1 | `docs/fences/in-fence-rpi4-2026-12-12/fence-caps.txt` | 2026-12-12 | 60/60: 46 65 77 89 101 113 125 136 147 158 169 180 191 202 213 224 235 246 257 268 279 290 301 312 323 334 345 356 367 378 389 400 411 422 433 444 455 466 477 488 499 510 521 532 543 554 565 576 587 598 609 620 631 642 653 664 675 686 697 708 | 6/6: 57 76 88 100 112 124 | observed 2026-12-12 (`fence-caps`; no valid fence attached: no fence source on this kernel; F3b set bad descriptors, refused `EINVAL`; portability evidence only) |
 | RK3572 (rockchip VOP2) | Forlinx OK3572-C, vendor kernel 6.12.58, card0 | `docs/observed/ok3572-c-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 59 77 106 124 149 167 184 203 | 2/2: 94 141 | observed 2026-12-12 (`fence-caps`, exit 0; first session, read-only: no fence attached; `sw_sync` is present on this kernel; portability evidence only) |
+| RK3572 (rockchip VOP2) | Forlinx OK3572-C, vendor kernel 6.12.58, card0 | `docs/fences/in-fence-ok3572-c-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 59 77 106 124 149 167 184 203 | 2/2: 94 141 | observed 2026-12-12 (`fence-caps`, exit 0; in-fence run with `sw_sync`: F1, F2, F3b and F4 PASS, a fence was attached and honoured; software timeline, not a producer; portability evidence only) |
 
 
 ## Recorded files that list no plane or CRTC properties

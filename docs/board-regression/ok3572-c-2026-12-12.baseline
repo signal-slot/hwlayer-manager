@@ -1,0 +1,45 @@
+# board-regression summary v1
+# Baseline of the Forlinx OK3572-C (Rockchip RK3572, VOP2, rockchip-drm) board regression run,
+# observed 2026-12-12 at commit 2764c8a, kernel 6.12.58 (Forlinx factory Buildroot image), card0,
+# connector HDMI-A-1 at 1920x1080@60, capture none (CAPTURE none).
+# Page: docs/board-regression-ok3572-c-2026-12-12.md. Copied from the reviewed summary of
+# that run (docs/board-regression/ok3572-c-2026-12-12/summary.txt).
+# Known not-PASS legs, kept on purpose:
+# - picture NOT-RUN on A1-A6: no KVM or camera is attached to this board, so the run used
+#   --capture none. Under the pass rule a missing leg does not pass, so every row is NOT-RUN,
+#   not PASS. A run with a capture path changes these legs and needs a new baseline.
+# - No FAIL in this run.
+# - A6 log PASS by the not_released rule while still_busy=5,6 (the on-screen buffers stay
+#   Scanning after the master loss, the behaviour plan #454 is about). Here the master loss
+#   shows at the commit (error:commit:Backend(Rejected), twice), not at validate as on vc4.
+# - The board has no systemd: weston was stopped and started by hand with its init script
+#   (/etc/init.d/S49weston), and display-guard.sh printed "no-systemd: units not managed".
+DATE 2026-12-12
+COMMIT 2764c8a
+BOARD ok3572-c
+CAPTURE none
+SOURCE board
+ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A3 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A4 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A5 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+WHY A1 log scenario PASS
+WHY A1 picture no capture path on this board
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture no capture path on this board
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture no capture path on this board
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture no capture path on this board
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture no capture path on this board
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture no capture path on this board
+WHY A6 trace 1 trace files ok, required events seen
