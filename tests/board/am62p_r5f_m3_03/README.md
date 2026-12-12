@@ -1,7 +1,7 @@
 # AM62P MCU R5F board test: M3-03 scenes 9 to 12 (Zephyr, draft)
 
-The image does not build (see [Build](#build)); not run on a board; no
-hardware result.
+The image does not build from yakogl main (see [Build](#build)); not run on a
+board; no hardware result.
 
 This is a Zephyr application for the MCU Cortex-R5F of a Verdin AM62P. It
 implements scenes 9 to 12 of
@@ -16,7 +16,7 @@ line.
 Status (2026-11-28): the sequence has run on the host behind the fake panel
 only, with `scripts/check-am62p-m3-03-c.sh`. The result was `RESULT PASS`,
 with scene 12b skipped on the host. That is a check of the scenes' logic, not
-a board result. The image has never been built.
+a board result. (At that date the image had never been built.)
 
 Status (2026-12-11): the build was tried and stops in yakogl's `driver/`
 module ([Build](#build)).
@@ -36,12 +36,25 @@ blocked by yakogl's display drivers, as detailed in
 `scripts/am62p-r5f-run.sh` had a trace0 bug, recorded in
 [docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
 
-Status (2026-12-12): a scratch build with yakogl blockers B1 to B4 patched
-gets as far as B5 (TISCI), the only link blocker left (observed, scratch copy,
-not merged anywhere):
-[docs/am62p-r5f-yakogl-patch-trial.md](../../../docs/am62p-r5f-yakogl-patch-trial.md).
-The image stays unbuildable from yakogl main (observed; recheck section of
-[docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md)).
+Status (2026-12-12): the image stays unbuildable from yakogl main (observed;
+recheck section of
+[docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md)). The
+blockers, in short:
+
+- B1 is the build guard (see [Build](#build)); it is multi-line aware.
+- B2 (float ABI) is closed on `armv7r-none-eabihf`
+  ([docs/am62p-r5f-float-abi-source.md](../../../docs/am62p-r5f-float-abi-source.md)).
+- B5 is the TISCI blocker. A scratch build with B1 to B5 patched in a copy of
+  yakogl links (observed, host, scratch copy, not for the board; the B5 patch
+  is a link-only stub that answers nothing about B5; section 9.2 of
+  [docs/m3-03-session-procedure.md](../../../docs/m3-03-session-procedure.md)).
+  Earlier trial with B1 to B4 patched, which stopped at B5:
+  [docs/am62p-r5f-yakogl-patch-trial.md](../../../docs/am62p-r5f-yakogl-patch-trial.md).
+- B6 (MMIO barriers) and B7 (the buffer address against the DSS bus address)
+  do not stop the build, but each needs an answer before a run means
+  anything; they are described in
+  [docs/am62p-r5f-yakogl-issue-drafts.md](../../../docs/am62p-r5f-yakogl-issue-drafts.md).
+
 Candidate parameters for the first board run are in
 [docs/m3-03-param-candidates-2026-12-12.md](../../../docs/m3-03-param-candidates-2026-12-12.md)
 (inferred from the 2026-12-11 Torizon figures; not chosen, not measured on
@@ -146,6 +159,7 @@ symbols are not followed. A fix such as `ARM64 || CPU_CORTEX_R5` passes. The
 rule is in `cmake/yakogl_kconfig_guard.cmake` and is the same as B1 in
 `scripts/check-yakogl-r5f-ready.sh`; the two must stay in step, and
 `scripts/check-yakogl-r5f-ready-guard.test.sh` checks both.
+`scripts/check-all.sh` runs that test; it needs `cmake`.
 
 `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
 app's overlay, which enables the display path.
