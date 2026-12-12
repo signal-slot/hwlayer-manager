@@ -27,24 +27,12 @@ if(NOT DEFINED YAKOGL_DIR)
   endforeach()
 endif()
 if(DEFINED YAKOGL_DIR AND EXISTS ${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p)
-  # Same rule as scripts/check-yakogl-r5f-ready.sh (B1): only a lone
-  # 'depends on ARM64' (no '||') inside the DSS or DSI config block stops the
-  # build, so an upstream 'ARM64 || CPU_CORTEX_R5' passes.
-  file(STRINGS ${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p YAKOGL_KCONFIG_LINES)
-  set(YAKOGL_ARM64_ONLY FALSE)
-  set(YAKOGL_IN_DISPLAY FALSE)
-  foreach(l IN LISTS YAKOGL_KCONFIG_LINES)
-    if(l MATCHES "^config +([A-Za-z0-9_]+)")
-      if(CMAKE_MATCH_1 STREQUAL "YAKOGL_DRV_DSS_AM62P" OR
-         CMAKE_MATCH_1 STREQUAL "YAKOGL_DRV_DSI_CDNS_J721E")
-        set(YAKOGL_IN_DISPLAY TRUE)
-      else()
-        set(YAKOGL_IN_DISPLAY FALSE)
-      endif()
-    elseif(YAKOGL_IN_DISPLAY AND l MATCHES "^[ \t]*depends on ARM64[ \t]*$")
-      set(YAKOGL_ARM64_ONLY TRUE)
-    endif()
-  endforeach()
+  # Same rule as scripts/check-yakogl-r5f-ready.sh (B1), in cmake/: a
+  # dependency that names ARM64 without '||' (one line, backslash
+  # continuation or enclosing 'if' block) stops the build, so an upstream
+  # 'ARM64 || CPU_CORTEX_R5' passes.
+  include(${CMAKE_CURRENT_LIST_DIR}/cmake/yakogl_kconfig_guard.cmake)
+  yakogl_kconfig_arm64_only(${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p YAKOGL_ARM64_ONLY)
   if(YAKOGL_ARM64_ONLY)
     message(FATAL_ERROR "needs environment: yakogl display drivers are 64-bit only (see docs/am62p-r5f-yakogl-gap.md)")
   endif()
