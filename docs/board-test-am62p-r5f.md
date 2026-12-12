@@ -79,6 +79,16 @@ For the earlier image, the three points that were open before the first build we
 
 Use the remoteproc route, as the session of 2026-11-30 ran it (below, and `docs/m3-am62p-report.md`). Install the image as the R5F's firmware and stop or unbind what the R5F's drivers need before it takes the display (that session unbound `20010000.i2c` from `omap_i2c`; with other drivers the list is to be checked again on the board). Start the remote processor and read the console from its trace buffer. Photograph each scene: the lines are printed when a scene starts, then the scene holds for `TEST_HOLD_MS`. Then restore what was stopped or unbound and reboot into Torizon. A second stop of the remote processor fails, so a second image needs a reboot. This route leaves the boot chain alone.
 
+## Display-less board sessions (2026-12-12)
+
+Three board sessions of 2026-12-12 ran display-less images on the MCU R5F through `scripts/am62p-r5f-run.sh`. **None of them is a display result, and none counts toward M3.** The images use a stub hardware layer that touches no display register and draws nothing. Every board session ends with the board back on its Torizon boot chain and `TORIZON UP` confirmed over ssh, as [am62p-torizon-recovery.md](am62p-torizon-recovery.md) describes.
+
+| Date | Report | Observed result (copied from the report) | Runbook |
+| --- | --- | --- | --- |
+| 2026-12-12 | [Readiness app runs](fences/am62p-r5f-readiness-2026-12-12.md) | Two-plane readiness wait on the R5F, flag set from a timer interrupt or a second thread: four runs, each on a fresh boot, all `RESULT PASS`. | [am62p-r5f-readiness-runbook.md](am62p-r5f-readiness-runbook.md) |
+| 2026-12-12 | [Exit paths of `am62p-r5f-run.sh`](am62p-r5f-exit-paths-run-report-2026-12-12.md) | Statuses 129, 130 and 143 caused by signals; a failing unbind gave status 1; status 4 only through an injected read-only bind mount; a `--timeout` expiry was not caused. One script bug found and fixed. The board ended with `TORIZON UP`. | [am62p-r5f-exit-paths-runbook.md](am62p-r5f-exit-paths-runbook.md) |
+| 2026-12-12 | [M3-03 link probe, repeat addendum](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md) | Six more runs, all `RESULT PASS`; all six had a scene 10 mid-write: 14 mid-write frames in total, at offsets 15930 to 15950 us. | [am62p-r5f-linkprobe-repeat-runbook.md](am62p-r5f-linkprobe-repeat-runbook.md) |
+
 ## The host run
 
 `cargo test --workspace` includes `board_scenes_behind_a_fake_panel` in `backends/twoplane/tests/twoplane.rs`, which is also part of CI. It compiles `src/scenes.c`, the backend and `host/fake_panel.c` with the host's C compiler and links them with the engine. Then it runs the sequence on a 96×48 fake panel. At every frame start the fake driver latches its shadow registers. At every hold the fake panel composes the active planes at a corner and at the middle of each rectangle position, and compares them with the "should show" column above. This checks the sequence and its own judgement. It cannot check the driver, the timing or the caches.
