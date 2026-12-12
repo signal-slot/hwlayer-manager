@@ -37,6 +37,57 @@ A latch timeout of 200 ms is set with `ce_set_latch_timeout`, and
 `k_uptime_get()` is fed to `ce_advance_time`, so a missing vertical blank
 would show up as `latch_timeout`, not as a hang.
 
+`ce_engine_init` is given the fake controller's state as `ctx`: the engine
+refuses a NULL `ctx` (`composition_engine.h`), and with NULL this step failed
+(`FAIL ... engine != NULL`) until 2026-12-12.
+
+## Readiness scenario
+
+Runs after the steps above, on a second engine, from `src/twoplane_ready.c`.
+It compiles the two-plane backend `backends/twoplane/ce_twoplane.c` into the
+app as it is and puts a fake two-plane driver behind it: an application
+plane and a safety plane with shadow registers, every call that writes the
+planes counted as one commit. A `k_timer` every 16 ms is the vsync: in its
+interrupt it latches the shadow registers when a commit waits and calls the
+backend's vsync callback. A second, one-shot `k_timer` stands in for a
+producer's DMA-done interrupt and calls `ce_twoplane_token_ready`, the
+backend's interrupt-safe call (it sets the token's flag and gives the
+wake-up semaphore, nothing else). The engine thread waits on that semaphore,
+feeds `k_uptime_get()` to `ce_advance_time` and calls `ce_poll_event`; the
+backend writes a held frame there, on the engine's thread. The readiness
+hooks are registered with `CE_SET_READINESS_OPS(engine,
+&ce_twoplane_readiness_ops)` right after `ce_engine_init`.
+
+1. Start: buffers APP_A and APP_B (800x480 XRGB8888) and the driver's two
+   safety buffers, APP_A with safety buffer 0 presented. Tokens outside the
+   flag table (16 and 0) are refused.
+2. `ready`: APP_B finished with `ce_finish_write_ready` (token 3), presented:
+   the backend holds the frame, nothing is written, three vsyncs go by with
+   nothing reported and APP_A still on screen. The DMA-done timer sets the
+   flag 20 ms later (no plane written from the interrupt); the next poll
+   writes APP_B, the next vsync latches it: `presented`, then `released`
+   APP_A. The token's flag is clear again and APP_B's readiness is NONE.
+3. `failed`: APP_A finished with token 5 and presented with safety buffer 1:
+   held. `ce_readiness_failed(engine, 5)` returns 1: `dropped`, `released`
+   APP_A and safety buffer 1, no plane written (no flip either), APP_B still
+   on screen, readiness FAILED.
+4. `timeout`: `ce_set_readiness_timeout(engine, 50)`, APP_A finished with
+   token 7 that is never set: held, and once 50 ms of `k_uptime_get()` have
+   gone by the engine reports `dropped` and `released` APP_A. No plane
+   written, readiness TIMED_OUT.
+5. A frame without a token (APP_A): written by the commit, `presented`,
+   `released` APP_B.
+
+Every case also checks that no plane was written from an interrupt
+(`isr_writes=0`).
+
+Its lines start with `ce: readiness`: `start`, `write` (a call of the fake
+driver that wrote the planes), `event`, `case=<name> ...` with a
+`verdict=presented` or `verdict=dropped` line per case, `after` and
+`summary`. A failed check prints `FAIL <line> <condition>` (the line is in
+`src/twoplane_ready.c`) and the run ends in `FAIL`. The readiness scenario
+runs only if the steps above passed.
+
 ## Output
 
 One line per step:
@@ -190,3 +241,23 @@ which is what v4.5.0's `zephyr/SDK_VERSION` names) and
 apart from the banner (`*** Booting Zephyr OS build v4.5.0 ***`), the
 `uptime_ms` values (40, 60, 80) and `unused=26352`, and ended in `PASS`.
 `west build -t run` returned 0. Image size: 60452 B flash, 67136 B RAM.
+
+QEMU run with the readiness scenario, not a hardware result. 2026-12-12.
+Repository at `9e7270f` plus the readiness scenario. Zephyr v4.5.0
+(`41d10b5`), Zephyr SDK 1.0.1 (`arm-zephyr-eabi`, QEMU 10.0.2 from its host
+tools), board `mps2/an386`, `rustc 1.100.1 (20ddd0171 2026-11-25)`. The
+lines of the steps above were the same as in the first log apart from the
+banner, the `uptime_ms` values (40, 60, 80) and `unused=26080`. Then:
+
+```
+ce: readiness case=ready present submission=2 token=3 held=1 writes=0
+ce: readiness case=ready verdict=presented on_screen=B flag_cleared=1
+ce: readiness case=failed verdict=dropped writes=0 on_screen=B
+ce: readiness case=timeout verdict=dropped writes=0 on_screen=B
+ce: readiness after verdict=presented on_screen=A
+ce: readiness summary writes=4 isr_writes=0 vsyncs=20 dma_done=1
+PASS
+```
+
+`west build -t run` returned 0. Image size: 89400 B flash, 96856 B RAM. The
+full output is in `docs/fences/qemu-twoplane-readiness-2026-12-12.md`.
