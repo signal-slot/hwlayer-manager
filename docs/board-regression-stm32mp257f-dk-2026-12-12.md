@@ -174,14 +174,16 @@ Verdicts are from the wrapper's
 
 | Row | log | picture | trace | row |
 | --- | --- | --- | --- | --- |
-| A1 startup | PASS: master and kernel-lease each `VERDICT two-planes PASS 2 buffers on planes 34,42 (bottom,top)`, 1 commit / 1 latched | NOT-RUN: KVM capture failed (HTTP 404), see page | PASS: 2 trace files ok, 5 lines each | NOT-RUN |
-| A2 steady-state | PASS: 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks | NOT-RUN: as A1 | PASS: 1 trace file, 10799 lines, commit 1800 latched 1800 released 3598 | NOT-RUN |
-| A3 stop-restart | PASS: TERM exit 0 (`stopped by SIGTERM or SIGINT during the hold, buffers released`), KILL exit 137, each after 1 commit; both restarts `VERDICT two-planes PASS` | NOT-RUN: as A1 | PASS: 4 trace files ok, all 5 lines, commit 1 latched 1 (KILL's too) | NOT-RUN |
-| A4 lease-loss | PASS: `VERDICT revoke PASS 60 frames on planes 34,42, then revoked: DeviceLost once, buffers 3,6 released`; `before_revoke ... releases=118 on_screen=3,6`, `released=3,6`, first attempt `DeviceLost` after 6610 us, `still_busy=-` | NOT-RUN: as A1 | PASS: 1 trace file, 365 lines, commit 60 latched 60 released 120 device_lost 1 | NOT-RUN |
-| A5 modeset | PASS: `1920x1080@60 -> 1920x1080@50: 61 commits latched before, 51 after the switch; 1920x1080@60 restored` | NOT-RUN: as A1 | PASS: 1 trace file, 669 lines, commit 112 latched 112 released 220 | NOT-RUN |
-| A6 display-recovery | PASS: master loss reported as `error:validate:Backend(Platform(13))` after 0 ms, second attempt `error:commit:Backend(Rejected)`; `still_busy=5,6 last_shown=5,6 not_released=-`; new run `relatched=177`, `crtc_active_end=true` | NOT-RUN: as A1 | PASS: 1 trace file, 2150 lines, commit 359 (ok 358, err 1), latched 358, released 712 | NOT-RUN |
+| A1 startup | PASS: master and kernel-lease each `VERDICT two-planes PASS 2 buffers on planes 34,42 (bottom,top)`, 1 commit / 1 latched, observed 2026-12-12 | NOT-RUN: KVM capture failed (HTTP 404), see page, not measured | PASS: 2 trace files ok, 5 lines each, observed 2026-12-12 | NOT-RUN |
+| A2 steady-state | PASS: 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks, observed 2026-12-12 | NOT-RUN: as A1, not measured | PASS: 1 trace file, 10799 lines, commit 1800 latched 1800 released 3598, observed 2026-12-12 | NOT-RUN |
+| A3 stop-restart | PASS: TERM exit 0 (`stopped by SIGTERM or SIGINT during the hold, buffers released`), KILL exit 137, each after 1 commit; both restarts `VERDICT two-planes PASS`, observed 2026-12-12 | NOT-RUN: as A1, not measured | PASS: 4 trace files ok, all 5 lines, commit 1 latched 1 (KILL's too), observed 2026-12-12 | NOT-RUN |
+| A4 lease-loss | PASS: `VERDICT revoke PASS 60 frames on planes 34,42, then revoked: DeviceLost once, buffers 3,6 released`; `before_revoke ... releases=118 on_screen=3,6`, `released=3,6`, first attempt `DeviceLost` after 6610 us, `still_busy=-`, observed 2026-12-12 | NOT-RUN: as A1, not measured | PASS: 1 trace file, 365 lines, commit 60 latched 60 released 120 device_lost 1, observed 2026-12-12 | NOT-RUN |
+| A5 modeset | PASS: `1920x1080@60 -> 1920x1080@50: 61 commits latched before, 51 after the switch; 1920x1080@60 restored`, observed 2026-12-12 | NOT-RUN: as A1, not measured | PASS: 1 trace file, 669 lines, commit 112 latched 112 released 220, observed 2026-12-12 | NOT-RUN |
+| A6 display-recovery | PASS: master loss reported as `error:validate:Backend(Platform(13))` after 0 ms, second attempt `error:commit:Backend(Rejected)`; `still_busy=5,6 last_shown=5,6 not_released=-`; new run `relatched=177`, `crtc_active_end=true`, observed 2026-12-12 | NOT-RUN: as A1, not measured | PASS: 1 trace file, 2150 lines, commit 359 (ok 358, err 1), latched 358, released 712, observed 2026-12-12 | NOT-RUN |
 
 Every cell is observed 2026-12-12.
+
+These runs never count toward M1, M2 or M3 (portability evidence only).
 
 The wrapper's per-row verdicts, verbatim (stdout of `judge`,
 [`judge.txt`](board-regression/stm32mp257f-dk-2026-12-12/judge.txt)), observed
