@@ -34,7 +34,9 @@
 # firmware_class path) and the units it was told to stop. It never touches
 # the U-Boot environment, the eMMC boot areas or packages.
 # Exit: 0 ok, 1 failure, 2 usage, 3 refused (core not offline), 4 core
-# restore failed, 5 previous run not restored (run "restore" first).
+# restore failed, 5 previous run not restored (run "restore" first),
+# 129/130/143 HUP/INT/TERM after the state file was written (the restore
+# hint is printed; after the start the core restore runs first).
 #
 # Test hooks (environment): ROOT (sysfs and debugfs prefix, default empty),
 # RPROC_FW_ROOT (the only allowed directory of IMAGE, log and state,
@@ -309,6 +311,21 @@ if [ -L "$log" ] || { [ -e "$log" ] && { [ ! -f "$log" ] || ! own_ok "$log"; }; 
 	echo "refused: log $log is a symlink or not our regular file" >&2
 	exit 1
 fi
+
+# From here on units may be stopped and devices unbound. A signal before the
+# start traps below would otherwise kill the shell silently (no restore hint;
+# through sudo and ssh the caller saw status 255 on the board): say how to
+# undo it and exit 128+n. The start traps replace these.
+# invoked indirectly through the traps below
+# shellcheck disable=SC2317
+early_signal() { # status
+	trap '' INT TERM HUP
+	echo "interrupted before the start; core untouched; run: $0 restore $STATE_DIR/state" >&2
+	exit "$1"
+}
+trap 'early_signal 130' INT
+trap 'early_signal 143' TERM
+trap 'early_signal 129' HUP
 
 # record every listed unit and binding before anything is changed
 {

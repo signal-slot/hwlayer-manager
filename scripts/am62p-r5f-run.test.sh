@@ -293,6 +293,46 @@ sub restore "$SD/state"
 check "failing stop: exit 0" rc_is 0
 check "failing stop: restore restarts weston" sh -c "[ \"\$(cat '$T/units/weston')\" = active ]"
 
+# 7b. a signal while the stop file is applied (before the start traps): exit
+# 128+n with the restore hint, core untouched, state file kept. Regression for
+# the board run of 2026-12-12 (docs/am62p-r5f-exit-paths-run-report-2026-12-12.md),
+# where a HUP in this phase killed the shell with no hint (ssh status 255).
+# A slow fake "stop" gives the window. INT is not tested here: a background
+# job of a non-interactive shell starts with SIGINT ignored.
+cat > "$T/bin/systemctl-slow" <<EOF
+#!/bin/sh
+case \$1 in
+stop) [ "\$2" = slow ] && { : > "$T/slow-stopping"; sleep 1; } ;;
+esac
+exec "$T/bin/systemctl" "\$@"
+EOF
+chmod +x "$T/bin/systemctl-slow"
+printf 'stop weston\nstop slow\n' > "$T/slow.list"
+for spec in HUP:129 TERM:143; do
+	sig=${spec%:*}
+	want=${spec#*:}
+	reset_all ok
+	rm -f "$T/slow-stopping"
+	ROOT=$ROOT RPROC_FW_ROOT=$T AM62P_STATE_DIR=$SD RPROC_POLL=0.05 \
+		RPROC_POLLS_PER_SEC=20 SYSTEMCTL=$T/bin/systemctl-slow DMESG=$T/bin/dmesg \
+		sh "$script" "$img" 1 "$T/slow.list" > "$T/out" 2> "$T/err" < /dev/null &
+	pid=$!
+	_i=0
+	while [ ! -e "$T/slow-stopping" ] && [ "$_i" -lt 200 ]; do _i=$((_i + 1)); sleep 0.05; done
+	kill -"$sig" "$pid"
+	wait "$pid"
+	rcode=$?
+	p="$sig while the stop file is applied"
+	check "$p: exit $want" rc_is "$want"
+	check "$p: restore hint on stderr" grep -q "^interrupted before the start; core untouched; run: .* restore $SD/state\$" "$T/err"
+	check "$p: core never started" hasnt '^start:'
+	check "$p: core untouched" sh -c "[ \"\$(cat '$RP/state')\" = offline ] && [ \"\$(cat '$RP/firmware')\" = orig-fw ] && [ \"\$(cat '$PARAM')\" = /lib/firmware ] && [ ! -e '$T/seen' ]"
+	check "$p: state file kept" grep -q '^unit weston active$' "$SD/state"
+	sub restore "$SD/state"
+	check "$p: restore exit 0" rc_is 0
+	check "$p: restore restarts weston" sh -c "[ \"\$(cat '$T/units/weston')\" = active ]"
+done
+
 # 8. restore argument validation
 reset_all ok
 sub restore "$SD/nothing"
