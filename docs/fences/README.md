@@ -15,6 +15,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [imx8mp-lcdif-source.md](imx8mp-lcdif-source.md) | The i.MX8MP LCDIF fence path, read from source; companion to `docs/imx8mp-lcdif-source.md`. | read from source, inferred |
 | [rk3588-vop2-source.md](rk3588-vop2-source.md) | How the Rockchip VOP2 driver treats plane in-fences, implicit sync, the vblank event and `OUT_FENCE_PTR`. | read from source |
 | [stm32mp257-ltdc-source.md](stm32mp257-ltdc-source.md) | How the upstream STM32 LTDC driver treats `IN_FENCE_FD`, `OUT_FENCE_PTR` and implicit dma-buf sync. | read from source |
+| [release-fence-board-sources.md](release-fence-board-sources.md) | When vc4 (BCM2711) and STM32 LTDC signal the `OUT_FENCE_PTR` release fence, whether a no-plane-change commit signals, and why no buffer gets two fences. | read from source |
 | [v3d-source.md](v3d-source.md) | How the v3d driver (BCM2711, BCM2712 GPU) produces the job-completion fences a display commit could wait on as `IN_FENCE_FD`. | read from source |
 | [am62p-tidss-source.md](am62p-tidss-source.md) | How the TI `tidss` driver (AM62P display controller) treats `IN_FENCE_FD`, implicit dma-buf fences, the flip event and `OUT_FENCE_PTR`. | read from source |
 | [powervr-source.md](powervr-source.md) | How the mainline `imagination` driver (PowerVR, AM62P GPU family) produces job-completion fences. | read from source |
