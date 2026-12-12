@@ -53,6 +53,12 @@ drm-harness [OPTIONS] <SCENARIO>
 | `modeset`      | Commits the `two-planes` picture on the connector's current mode for 1 s, then switches to the first other mode of the connector's list (differing in size or refresh, progressive, each size and refresh once) that atomic `TEST_ONLY` accepts. The switch is the harness's own blocking `ALLOW_MODESET` commit on the same descriptor: the new mode, a black buffer of the new size on the primary plane, the CRTC's other planes off. A new engine on that descriptor then finds the new size, plans for it and commits for `--seconds`. Then the same kind of commit puts the original mode back, and the CRTC's mode is read to check it. BLOCKED when the connector offers only one mode (no other progressive one). Not run by `all`. |
 | `recovery`     | Display recovery without a lease (row A6). Commits the `two-planes` picture for `--seconds`, then loses the display while the engine commits (`--loss`). `master` (default): the engine's descriptor drops DRM master, and a second descriptor on the same node takes master and turns the CRTC off (`ACTIVE=0`), as a compositor taking the display would. `disable`: the CRTC is turned off with a commit on the engine's own descriptor, which stays master. Then one frame is offered; the engine must report the loss within 2 s: an error from `validate` or `commit`, or a `DeviceLost`, `LatchTimeout` (the engine's latch timeout is set to 500 ms and the harness passes the time with `advance_time`) or `Dropped` event. A latch, or nothing, fails. With `master`, the second descriptor is closed, master is taken back and a second frame is offered on the same engine (the CRTC is still off); only a silent stall fails there. No buffer of the old engine may then be `Submitted` or `Scanning`, except, when the loss was reported as an error or a `LatchTimeout` (by the engine's contract a failed `validate` or `commit` changes no buffer state), the buffers of the last frame that latched, which stay on the planes while the CRTC is off and go with the engine; after `DeviceLost` none may stay busy. The old engine and its descriptor are dropped, a new engine run opens the device again (its first commit is a modeset, which turns the CRTC on) and commits a different picture (green, yellow rectangle) for `--seconds`; at least one commit must latch, and the CRTC must be on at the end (if it is not, the harness turns it back on with the original mode). `--loss master` needs `--source master`. Not run by `all`. |
 | `all`          | All of the above but `modeset` and `recovery`, in that order; `revoke` only with `--source kernel-lease`. |
+| `fence-hold`   | F1 of `docs/fences/imx95-board-check-design.md` §4. Frame A (red rectangle over green, unfenced) is presented, then frame B (blue over yellow) is handed with an unsignalled fence through the readiness API (`Engine::finish_write_pending` with the token of `DrmBackend::import_fence`) and committed. The fence stays unsignalled for `--hold-ms`; `step` records with `t_ns` mark the start and end of the hold for the camera. B must not latch and A's buffers must not be released meanwhile. Then the fence is signalled. Not run by `all`. See [In-fence scenarios](#in-fence-scenarios). |
+| `fence-signal` | F2. `--repeats` times: frame A, fenced frame B, 100 ms pending, signal. Each B must latch after its signal, then A's buffers be released; `latched + dropped = submitted`. Prints the signal-to-presented latency per repetition and its minimum, median and maximum (reported, not judged). Not run by `all`. |
+| `fence-error`  | F3a, a fence that signals with an error. `sw_sync` cannot signal one, so it is always BLOCKED: `no fence source that can signal an error` with `sw_sync`, `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
+| `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
+| `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
+| `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
 
 | Option | Default | |
 |--------|---------|---|
@@ -69,6 +75,10 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
+| `--fence-source auto\|sw_sync\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
+| `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
+| `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
+| `--latch-timeout-ms <BELOW>[,<ABOVE>]` | hold/2, hold*2 | `fence-timeout`: the engine's latch timeout of its first run (below `--hold-ms`) and second run (above it); `,<ABOVE>` alone sets only the second |
 
 Example for a camera run on the LVDS panel:
 
@@ -329,3 +339,86 @@ yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for every plane and CRTC. It
 reads only and needs no DRM master. Host-tested on the recorded probes of
 `crates/composition-drm/tests/data`; not measured on hardware. Presence of
 a property does not say the driver honours a fence.
+
+## In-fence scenarios
+
+`fence-hold`, `fence-signal`, `fence-error`, `fence-badfd`,
+`fence-timeout` and the group `fences` implement F1 to F4 of
+`docs/fences/imx95-board-check-design.md` §4 on the `two-planes` geometry.
+`all` does not run them. The fence options are refused with any other
+scenario, and the fence scenarios refuse `--provoke` and
+`--producers external`.
+
+**Fence source** (`--fence-source`, the design's §3 rule narrowed by plan
+#413): `sw_sync` is used only if debugfs is **already** mounted at
+`/sys/kernel/debug` (read from `/proc/mounts`) and
+`/sys/kernel/debug/sync/sw_sync` opens. Nothing is mounted, no module is
+loaded, nothing is configured. Otherwise the source is `none`, and
+`fence-hold`, `fence-signal`, `fence-error` and `fence-timeout` print
+`VERDICT fence-<x> BLOCKED no fence source` without opening the device.
+`sw_sync` asks for the same rule by name; `none` skips the attempt. A
+writeback connector is reported (`FENCE-WRITEBACK present|absent (not
+used)`) and never used as a source (the design's rule step 2 is dropped).
+`sw_sync` cannot signal an error, so `fence-error` is
+`BLOCKED no fence source that can signal an error` with it. `fence-badfd`
+needs no source. Opening the `sw_sync` node usually needs root.
+
+Before the scenarios a run prints, in this order:
+
+    FENCE-SOURCE sw_sync reason=opened          (or: none reason=<why>)
+    FENCE-WRITEBACK present|absent (not used)
+    plane <id>: IN_FENCE_FD yes|no              (one per plane, as fence-caps)
+    crtc <id>: OUT_FENCE_PTR yes|no
+
+`<why>` is `not-requested`, `debugfs-not-mounted`, `node-missing`,
+`permission-denied` or `open-failed-<kind>`. If the device cannot be read,
+a `fence_probe error=..` record replaces the last three.
+
+A plane that frame A or B uses without `IN_FENCE_FD` makes the scenario
+`BLOCKED IN_FENCE_FD missing on plane <id>`.
+
+Just before each timeline signal the harness prints
+
+    FENCE-SIGNAL scenario=<name> rep=<n> submission=<id> t_ns=<CLOCK_MONOTONIC ns>
+
+the line `scripts/check-fence-order.sh` reads (with the `--trace` file:
+`clock=monotonic_ns`, the same clock). All scenarios of one run share one
+engine session, so submission ids do not repeat within a log.
+
+Other records: `step` (with `t_ns`) for frame A, the hold start and end
+(`fence-hold-start`, `fence-hold-end`, `fence-timeout-<n>-start|end`) and
+the signal; `commit ... fenced=yes`; `fence_hold`, `fence_signal` (per
+repetition: `signal_to_presented_ms`, `early`, `flip_from=vblank|event`),
+`fence-signal n=.. min_ms=.. median_ms=.. max_ms=..`, `fence_timeout` (per
+run), `fence_badfd` (per case: `path=engine|test-only`, `result=EINVAL|EBADF|errno N|accepted`),
+`fence_badfd_result`, and `fence_cleanup signalled_to=<point> result=ok`.
+
+Verdict lines:
+
+    VERDICT fence-hold PASS no latch for <hold> ms, frame A kept on its planes
+    VERDICT fence-hold FAIL frame B latched while the fence was unsignalled
+    VERDICT fence-signal PASS presented after signal n=<n> median_ms=<x> max_ms=<y> violations=0
+    VERDICT fence-signal FAIL <reason>
+    VERDICT fence-error BLOCKED no fence source that can signal an error
+    VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno <e>; closed=errno <e>; not-sync-file=errno <e>
+    VERDICT fence-badfd FAIL accepted: <cases>
+    VERDICT fence-timeout PASS below L=<ms>ms: timeout_reported=<yes|no> latched_after_signal=yes second_timeout=no; above L=<ms>ms: ...
+    VERDICT fence-<x> BLOCKED no fence source | IN_FENCE_FD missing on plane <id>
+
+The harness cannot see the screen: "frame A kept" means the engine reported
+no latch of B and no release of A; the camera decides what was on the
+panel (design §5). The latency uses the page-flip vblank timestamp of the
+backend's last latch when it belongs to B (`flip_from=vblank`), else the
+time the harness saw `Presented`. A software timeline is not a producer: a
+pass says how the kernel treats `IN_FENCE_FD`, nothing about a GPU,
+decoder or camera.
+
+Leaving the device as found: every fence created is signalled before the
+DRM descriptor closes, on every path. After each scenario, also after an
+error or SIGTERM/SIGINT, the timeline is advanced to its last point and a
+commit still pending is given up to 1 s to latch; the run does it again at
+the end (`fence_cleanup`), and the source signals once more when dropped.
+A stop before a scenario's checks is `FAIL stopped by SIGTERM or SIGINT
+before the checks were made; every fence signalled`, and no further
+scenario runs. Host-tested only (`tests/fence_scenarios.rs`, the unit tests
+of `src/fences.rs`); no board or vkms run has taken a fence yet.

@@ -293,6 +293,22 @@ document.
    the timeline, creates and signals fences and records `t_signal`; one
    presence line per plane; a way to set the latch timeout; README table rows.
    Every fence is signalled before exit.
+   **Landed (plan #413, host-tested only, no board or vkms run yet):**
+   `drm-harness` has the five scenarios and a group `fences` (not run by
+   `all`), `--fence-source auto|sw_sync|none`, `--hold-ms`, `--repeats` and
+   `--latch-timeout-ms <BELOW>[,<ABOVE>]`, and prints `FENCE-SIGNAL` before
+   each signal (`tools/drm-harness/README.md`, "In-fence scenarios").
+   Where it differs from this design: the decision rule has no step 2, so a
+   writeback connector is reported (`FENCE-WRITEBACK`) but never used, and
+   without `sw_sync` F2 is BLOCKED as well. `sw_sync` cannot signal an error,
+   so F3a is BLOCKED with it too. The F1 PASS wording is `frame A kept on its
+   planes`, not `on screen`, because the harness cannot see the panel. F4 runs
+   on frame B of F1's setup, not on a separate run of F1 and F2, and has one
+   verdict line covering both latch timeouts. F3b sends the negative and
+   closed descriptors through a `TEST_ONLY` request only, and the
+   not-a-`sync_file` descriptor through the engine. All scenarios of a run
+   share one engine session. The latency uses the vblank timestamp of the
+   backend's last latch.
 5. **Trace and checks:** a `signal_to_presented_ms` value in the existing
    summary lines (not a new trace event variant) and a checker for the order
    signal, latched, presented, released, modelled on `scripts/check-trace-log.sh`.
