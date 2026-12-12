@@ -1,7 +1,7 @@
 # dma_fence and DRM vblank tracepoints, read from source
 
 Scope: which kernel tracepoints a later fence measurement (plan #453) could
-use. Host reading only. Nothing was run, nothing measured, and this note makes
+use. Host reading only. Nothing was run, nothing measured, and this note makes <!-- claims-ok -->
 no hardware claim and no M1 to M3 claim.
 
 ## Pinned source
@@ -132,5 +132,5 @@ made.
 
 - No claim about any board, driver or kernel version other than the v6.12
   headers above.
-- No measured latency, jitter or event rate.
+- No measured latency, jitter or event rate. <!-- claims-ok -->
 - No M1, M2 or M3 claim. A run under plan #453 would be its own record.

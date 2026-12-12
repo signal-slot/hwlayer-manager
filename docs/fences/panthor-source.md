@@ -3,7 +3,7 @@
 Source reading, 2026-11-30, for the fence design in [`docs/sync-fences.md`](../sync-fences.md) and the M1 board check (plan #453), where the i.MX95's Mali GPU would be the producer.
 It answers one question: how does the completion of a panthor GPU job reach a KMS commit?
 
-**Nothing here was run, measured or seen on a board.**
+**Nothing here was run, measured or seen on a board.** <!-- claims-ok -->
 Every claim is tagged `read from source (v6.12)` or `inferred`.
 There are no host, vkms or hardware claims in this file, and M1 is not claimed from it.
 

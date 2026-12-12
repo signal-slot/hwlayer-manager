@@ -77,6 +77,8 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 
 | Note | Summary | Evidence kind |
 | --- | --- | --- |
+| [in-fence-nanopc-t6-2-2026-12-12.md](in-fence-nanopc-t6-2-2026-12-12.md) | First in-fence board run on the NanoPC-T6-2 (RK3588, VOP2): no `sw_sync`, F1/F2/F3a/F4 BLOCKED `no fence source`, F3b FAIL (`no connected output`); portability evidence only. | observed 2026-12-12 |
+| [in-fence-rpi4-2026-12-12.md](in-fence-rpi4-2026-12-12.md) | First in-fence board run on the Raspberry Pi 4 (vc4): no `sw_sync`, F1/F2/F3a/F4 BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); portability evidence only. | observed 2026-12-12 |
 | [imx95-board-check-design.md](imx95-board-check-design.md) | Design of the in-fence check on the Verdin iMX95 for plan #453 to run later; no board was touched. | design/proposal |
 
 ## Planned

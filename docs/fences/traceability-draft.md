@@ -50,7 +50,7 @@ No entry mentions fences today. X-03 (traces) and X-04 (performance) name `latch
 | --- | --- | --- |
 | New **X-08** (next free cross-cutting id; check the table before copying, plans 461 and 470 may take it) | **add** | `Fences are host and vkms tested only. The core readiness token and the DRM IN_FENCE_FD / OUT_FENCE_PTR properties are merged and host tested on recorded topologies (host); the vkms in-fence tests are #[ignore] and their run result is not recorded here (vkms). Not done: an out-fence event or C function, a vkms test with OUT_FENCE_PTR, a Zephyr/MCU readiness source. DRM waiting on core tokens and the C token are merged and host tested. No board has run an in-fence; M1, M2 and M3 are not claimed. The i.MX95 in-fence check is plan 453.` Evidence: `docs/fences/traceability-draft.md` §1. Closes when plan 453 records an in-fence commit on the board. |
 | **X-03** | **narrow** (append one sentence) | `With fences: OUT_FENCE_PTR is requested and the descriptor reaches the Rust caller, but no engine event or trace record is fence-based yet; see X-08.` |
-| **X-04** | **narrow** (append one sentence) | `The cost of the readiness check and of fence waits is not measured on any board; see X-08.` |
+| **X-04** | **narrow** (append one sentence) | `The cost of the readiness check and of fence waits is not measured on any board; see X-08.` | <!-- claims-ok -->
 | M2-04 | **leave** | Its gap is the Zephyr VSYNC/latch signal, not fences. |
 | WP5-06 | **leave** | libliftoff justification, unrelated. |
 

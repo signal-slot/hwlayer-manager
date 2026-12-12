@@ -5,7 +5,7 @@ backends emit today, including the `OUT_FENCE_PTR` request that
 `composition-drm` now makes (docs/sync-fences.md §3.2). Citations were
 refreshed against main at commit 5c8ccd6. This note ran no test. No board was
 used and no vkms run is recorded in the repository for the out-fence. Nothing
-is claimed for M1 to M3. Any timing is *not measured*.
+is claimed for M1 to M3. Any timing is *not measured*. <!-- claims-ok -->
 
 Tags on every statement:
 
@@ -110,7 +110,7 @@ Inferred unless a line is cited.
 - `crates/composition-drm/src/fence.rs:79` to `fence.rs:80` and
   `crates/composition-drm/src/outfence.rs:31` say the out-fence "signals at
   the same point" as the page-flip event (§3.2). No host test shows it, and
-  no vkms run is recorded. It is *not measured* and is an open question
+  no vkms run is recorded. It is *not measured* and is an open question <!-- claims-ok -->
   below.
 
 ## (d) Open questions
@@ -119,7 +119,7 @@ For plan #453 (i.MX95 in-fence check; this note says nothing about that
 board):
 
 1. Is the page-flip event delivered before, with or after the out-fence
-   signal on that board? *Not measured* (docs/sync-fences.md §7 asks it).
+   signal on that board? *Not measured* (docs/sync-fences.md §7 asks it). <!-- claims-ok -->
 2. Should the check record submitted, latched and fence signal as three
    separate timestamps? A trace entry exists for commit (`engine.rs:414`)
    but none for a fence signal (inferred).

@@ -124,5 +124,5 @@ All inferred unless a line above says read from source.
    avoid setting both.
 3. The out-fence signals at the vblank event after config-done, matching a
    "latched" event only.
-4. Nothing here is a hardware or measured result. A check that the wait really
+4. Nothing here is a hardware or measured result. A check that the wait really <!-- claims-ok -->
    happens belongs to a board plan.

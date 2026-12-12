@@ -5,13 +5,13 @@ landed in `3e945e7`; the baseline is its parent `8c7c052`.
 Host target triple: `x86_64-unknown-linux-gnu` (64-bit, stable rustc, debug
 profile; `size_of` does not depend on the profile).
 
-Every number is tagged **host** (measured by running a test on the host
-target) or **source** (read from the source, not measured). Nothing here is
+Every number is tagged **host** (measured by running a test on the host <!-- claims-ok -->
+target) or **source** (read from the source, not measured). Nothing here is <!-- claims-ok -->
 hardware evidence, and nothing here is an M1 to M3 claim.
 
 The test is `crates/composition-core/tests/readiness_footprint.rs`; run it
 with `cargo test -p composition-core --test readiness_footprint -- --nocapture`.
-`Engine` is measured as `Engine<NullBackend>`, a backend with no fields, so a
+`Engine` is measured as `Engine<NullBackend>`, a backend with no fields, so a <!-- claims-ok -->
 real backend's own state comes on top.
 
 ## Numbers
@@ -46,7 +46,7 @@ name them; their sizes come from `src/readiness.rs` (`MAX_BUFFERS` = 64 from
 
 ## thumbv7em-none-eabihf
 
-Measured by the host compiler (a type-size query during a build for this
+Measured by the host compiler (a type-size query during a build for this <!-- claims-ok -->
 target; no code runs on a device; tag **host build**), commit `0de8822`,
 rustc 1.102.0-nightly (c7d5ba59d 2026-11-20), command
 `cargo +nightly rustc -Zbuild-std=core --target thumbv7em-none-eabihf -p composition-core --lib -- -Zprint-type-sizes`:
@@ -60,5 +60,5 @@ rustc 1.102.0-nightly (c7d5ba59d 2026-11-20), command
 
 Entry and table equal the host values: the 8-byte alignment of the `u64`
 fields dominates. `Engine<B>` is generic and the library does not instantiate
-it, so its size on this target is not measured; neither is the baseline
+it, so its size on this target is not measured; neither is the baseline <!-- claims-ok -->
 before the token.

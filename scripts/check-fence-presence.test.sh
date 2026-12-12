@@ -50,6 +50,12 @@ expect nonexistent-file 1 "$tmp/nofile.md"
 { cat "$doc"; echo '| X | Y | `docs/observed/imx8mp-x2-2026-11-28/probe-card0.txt` | 2026-11-28 | 0/0 | 0/0 | t |'; } > "$tmp/nolist.md"
 expect row-without-listing 1 "$tmp/nolist.md"
 
+# The fence-caps evidence of the in-fence board runs is scanned and needs a row.
+grep -v 'in-fence-rpi4-2026-12-12/fence-caps.txt' "$doc" > "$tmp/nocaps.md"
+expect missing-fence-caps-row 1 "$tmp/nocaps.md"
+sed 's#| 8/8: 33 39 45 51 57 63 69 75 | 2/2: 81 82 | observed 2026-12-12#| 8/8: 33 39 45 51 57 63 69 74 | 2/2: 81 82 | observed 2026-12-12#' "$doc" > "$tmp/capsid.md"
+expect wrong-fence-caps-id 1 "$tmp/capsid.md"
+
 expect missing-doc 2 "$tmp/absent.md"
 
 [ $fail -eq 0 ] && echo "all passed"

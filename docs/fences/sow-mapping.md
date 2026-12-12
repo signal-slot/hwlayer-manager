@@ -18,7 +18,7 @@ Evidence tags used in the last column:
   this file.
 - **read from source**: the claim comes from reading the named file
   (source of this repository, revision 451ad03), not from running anything.
-- **not implemented** / **not measured**: no code or no number exists.
+- **not implemented** / **not measured**: no code or no number exists. <!-- claims-ok -->
 
 ## Table
 
@@ -38,14 +38,14 @@ Evidence tags used in the last column:
 | §7, same, content that completes later | [§3.1](../sync-fences.md) readiness token | `crates/composition-core/src/readiness.rs` (`ReadyToken`, `ReadinessState`, one entry per buffer); `Engine::finish_write_pending`, `readiness_signalled`, `readiness_failed`, `set_readiness_timeout` | `readiness.rs` (fake): a pending token refuses submit on a backend that does not wait; a signalled token allows it; a waiting backend receives the token and latches after the signal; a shared token covers every buffer. Unit tests in the core `readiness.rs`: pending until signalled, shared token, one entry per buffer | host |
 | §7, same, a fence or wait that fails | §3.1 "defined refusal", §3.2 "failure behaviour" | `Engine::readiness_failed` and the readiness timeout; the buffer is refused until written again; a submission a waiting backend still holds is reported as `DisplayEvent::Dropped` | `readiness.rs` (fake): failed refuses a new frame until rewritten; failed or timed out on a waiting backend drops the submission; timed out on a non-waiting backend is refused; timeout is off by default; a late signal after failure changes nothing (core unit test) | host |
 | §7, same, a backend that cannot wait | §3.1 "never silently ignore" | a pending token is refused with `BufferNotReady` unless `DisplayBackend::waits_for_readiness` | `readiness.rs` (fake), the non-waiting cases above | host |
-| §7, the kernel holds scanout until the fence signals | §3.2 | `IN_FENCE_FD` semantics of the kernel | vkms source read in [`vkms-source.md`](vkms-source.md); `vkms_fence.rs` presents a frame with a signalled fence | read from source for the kernel behaviour; vkms (ignored, not run for this table) for the commit; behaviour with an unsignalled fence **not measured** |
+| §7, the kernel holds scanout until the fence signals | §3.2 | `IN_FENCE_FD` semantics of the kernel | vkms source read in [`vkms-source.md`](vkms-source.md); `vkms_fence.rs` presents a frame with a signalled fence | read from source for the kernel behaviour; vkms (ignored, not run for this table) for the commit; behaviour with an unsignalled fence **not measured** | <!-- claims-ok -->
 | §7, core tokens turned into acquire fences by the DRM backend | §3.1 with §3.2 | `DrmBackend` implements the core hooks `waits_for_readiness`, `set_readiness`, `clear_readiness` and `readiness_failed` (`crates/composition-drm/src/lib.rs`), backed by `FenceTable::import_fence` and `set_readiness` in `fence.rs`: a token's descriptor becomes the buffer's `IN_FENCE_FD` | `crates/composition-drm/tests/fence_readiness_acquire.rs` (`both_routes_on_one_buffer_last_writer_wins_token_first`, `clearing_readiness_keeps_a_per_buffer_fence_set_after_it`, `committed_clears_both_routes_and_nothing_carries_over`) and `fence_token_lifetime.rs` (`signalled_closes_the_token`, `failed_closes_the_token_and_every_buffer_fence`); `vkms_fence.rs` `engine_presents_a_buffer_pending_on_an_imported_in_fence` exists as an ignored vkms test | host for the table; vkms test exists, run not recorded here |
 | §7: "No reuse of a displayed or pending buffer before the backend reports it safe", with tokens | [§3.1](../sync-fences.md) release rule | the engine releases a buffer at the replacing latch | `readiness.rs` (fake): never releases twice | host (fake backend only) |
 | §7: separate submitted / latched / released events | [§1](../sync-fences.md), gaps row in §2 | `DisplayEvent` in `composition-core`; release is tied to the replacing latch | `crates/composition-fake/tests/readiness.rs` checks the event lists (presented, dropped) for readiness cases | host for the CPU-written and token cases on the fake backend; DRM events: read from source only |
 | §7, same, `released` from the out-fence | §3.1 `Released` variant, §3.2 | `DisplayEvent::Released` stays event-based: the engine emits it at the replacing latch, not from a fence. The DRM backend exposes the out-fence only as a descriptor to the caller (`out_fence`, `take_out_fence`); it is not turned into an engine event, and the C ABI has no accessor. The out-fence signals at the same point as the page-flip event (`outfence.rs` module doc), so it is a second way to learn the latch, not an earlier release | `crates/composition-fake/tests/readiness_buffer_reuse.rs` (`events_arrive_in_order_for_each_cycle_of_a_reused_buffer`) for the event order on the fake backend | host (fake backend) for events; read from source for the DRM out-fence; an earlier or fence-driven release event is **not implemented** |
 | §7: dropped or overwritten frames observable | §3.1 failure rule | `DisplayEvent::Dropped` for a submission whose readiness failed or timed out | `readiness.rs` (fake), failed and timed-out cases | host |
-| §6 (planner) as it applies | [§3.2](../sync-fences.md) "`check` returns `Rejected`" so the planner can try a plane that has the property | `Rejected` from `check` when the plane lacks `IN_FENCE_FD` | `fence_recorded.rs` rejection test | host; whether a planner then picks another plane with the property: **not measured** |
-| SoW §10 metric "time from ready buffer to latch" | none yet | none | none | **not measured** |
+| §6 (planner) as it applies | [§3.2](../sync-fences.md) "`check` returns `Rejected`" so the planner can try a plane that has the property | `Rejected` from `check` when the plane lacks `IN_FENCE_FD` | `fence_recorded.rs` rejection test | host; whether a planner then picks another plane with the property: **not measured** | <!-- claims-ok -->
+| SoW §10 metric "time from ready buffer to latch" | none yet | none | none | **not measured** | <!-- claims-ok -->
 
 ## What this table does not claim
 
@@ -53,6 +53,6 @@ Evidence tags used in the last column:
   an in-fence check on a board belongs to a later board plan.
 - Fence timing under load, latch timing with an unsignalled fence and the
   `latch_timeout` interaction of [§3.2](../sync-fences.md) "non-blocking" are
-  **not measured**.
+  **not measured**. <!-- claims-ok -->
 - The vkms rows are written from the test files and the source read. They
   stay unverified until `scripts/vkms-vm-test.sh` has run in a throwaway VM.

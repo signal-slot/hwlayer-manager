@@ -1,7 +1,7 @@
 # Test design: in-fence board check on the Verdin iMX95
 
 Status: **design only, written for the M1 plan (#453) to run later.** No board
-was touched, leased or measured for this document, and no harness code was
+was touched, leased or measured for this document, and no harness code was <!-- claims-ok -->
 changed. Tags used below: **read from source** (the repository file named, or a
 kernel reading already in `docs/`) and **inferred** (a conclusion the source
 does not state). Nothing here is a measurement; the board result this design

@@ -4,7 +4,7 @@ Citations refer to commit `2887490` (short hash; `git show 2887490:<path>`).
 
 Status: design proposal, host-only. Nothing here is implemented. Tags:
 **read from source (file:line)** and **inferred**. No hardware, vkms or M1-M3
-claim is made; no number is measured. Sources read: `SoW.md` §7;
+claim is made; no number is measured. Sources read: `SoW.md` §7; <!-- claims-ok -->
 `docs/sync-fences.md`; `docs/fences/event-model.md`;
 `docs/trace-format.md`; `crates/composition-core/src/{trace,engine,presentation,readiness}.rs`;
 `crates/composition-trace/src/{lib,format,parse}.rs` and tests;

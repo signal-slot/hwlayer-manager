@@ -1,7 +1,7 @@
 # Android HWC fence model compared with this engine
 
 Status: **design note**. Written 2026-11-29. No claim here rests on a
-hardware run; nothing is measured. Claims carry a tag: **read from source**
+hardware run; nothing is measured. Claims carry a tag: **read from source** <!-- claims-ok -->
 (a file of this repository was read) or **inferred** (reasoned, or recalled
 from public Android documentation that could not be fetched while writing).
 

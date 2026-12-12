@@ -2,7 +2,7 @@
 
 Scope: how the TI `tidss` DRM driver (the AM62P display controller) treats
 `IN_FENCE_FD`, implicit dma-buf fences, the flip event and `OUT_FENCE_PTR`, for
-the design in `docs/sync-fences.md`. Host reading only. **Nothing was measured
+the design in `docs/sync-fences.md`. Host reading only. **Nothing was measured <!-- claims-ok -->
 and nothing was run on a board**, so this note makes no hardware, timing or M3
 claim. It does not touch the AM62P board work.
 
