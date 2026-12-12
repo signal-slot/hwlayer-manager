@@ -1,0 +1,12 @@
+# SYNTHETIC fixture for scripts/release-producer-summary.test.sh. Not a board log.
+producer_spawned layer=0 pid=100
+producer_spawned layer=1 pid=101
+release_fence buffer=3 signalled_on_receipt=yes
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=0
+release_fence_wait buffer=4 signalled=yes wait_us=250
+release_fence buffer=3 signalled_on_receipt=yes
+producer_exit layer=0 pid=100 allocs=3 draws=5 releases=3 refused=0 status=ok
+producer_exit layer=1 pid=101 allocs=3 draws=5 releases=2 refused=0 status=ok
+producers releases_passed_on=5 release_fences_passed_on=3 returned_unshown=0 problems=0
+VERDICT rotate FAIL release order wrong
