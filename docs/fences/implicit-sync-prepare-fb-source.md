@@ -48,7 +48,7 @@ Correction to an earlier note: `dma-buf-export-sync-file-source.md` §2 says
 the READ usage for true (dma-resv.h:138). The conclusion there (READ flag
 selects the writers, WRITE flag selects writers and readers) is unchanged,
 because the iterator rule above makes `READ` usage include `WRITE` fences.
-That page was not edited. (read from source (v6.12, dma-resv.h:126-139))
+The §2 of [`dma-buf-export-sync-file-source.md`](dma-buf-export-sync-file-source.md) was corrected on 2026-12-12 and now agrees with this page. (read from source (v6.12, dma-resv.h:126-139))
 
 Consequence for a harness that wants the display to wait: the fence must be
 imported with `DMA_BUF_SYNC_WRITE`. A fence imported with `DMA_BUF_SYNC_READ`
