@@ -116,6 +116,11 @@ header lacks, are in that app's README ("What does not build", "What
 for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
 no warning against yakogl's header; nothing was linked.
 
+Recheck (2026-12-12): the image still does not build. yakogl `main` at
+`92196679aba0` still has the blockers B1 to B5; see "Recheck (2026-12-12)" in
+[../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md).
+The 2026-12-11 result above is kept as history.
+
 The study of what yakogl lacks, with the lines it cites, is
 [../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
 it cites the same commit, `cff840fa56bc`. To recheck against a newer yakogl
@@ -124,7 +129,11 @@ checkout, run `scripts/check-yakogl-r5f-ready.sh`.
 `CMakeLists.txt` has a build guard: while yakogl's
 `driver/zephyr/Kconfig.am62p` still has a `depends on ... ARM64` line, the
 configuration stops early with `needs environment: yakogl display drivers are
-64-bit only`, instead of failing deep inside yakogl's module.
+64-bit only`, instead of failing deep inside yakogl's module. The guard stops
+only when a dependency is arm64-only: a lone `depends on ARM64` (no `||`) in
+the `YAKOGL_DRV_DSS_AM62P` or `YAKOGL_DRV_DSI_CDNS_J721E` config block. This
+is the same rule as `scripts/check-yakogl-r5f-ready.sh` B1, so a fix such as
+`ARM64 || CPU_CORTEX_R5` passes.
 
 `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
 app's overlay, which enables the display path.
