@@ -1,0 +1,43 @@
+# board-regression summary v1
+# Baseline of the Raspberry Pi 4 (BCM2711, vc4) board regression rerun, observed 2026-12-12
+# at commit 4d102c6, kernel 6.12.62+rpt-rpi-v8, no capture (CAPTURE none).
+# Page: docs/board-regression-rpi4-2026-12-12.md. Copied from the reviewed summary of
+# that run (docs/board-regression/rpi4-2026-12-12/summary.txt). The previous baseline,
+# docs/board-regression/rpi4-2026-12-08.baseline, is unchanged; compare against it: SAME.
+# Known not-PASS legs, kept on purpose (unchanged since 2026-12-08):
+# - picture NOT-RUN on A1-A4 and A6: not available (no camera or KVM attached). Under the
+#   pass rule a missing leg does not pass, so these rows are NOT-RUN, not PASS. A capture
+#   path added later changes these legs and needs a new baseline.
+# - A5 BLOCKED (log, and so picture and trace): the HDMI sink offers one mode
+#   (1080x1080@60, 1 listed).
+# - A6 log PASS by the not_released rule (5c8ccd6) while still_busy=5,6 (the on-screen
+#   buffers stay Scanning after the master loss, the behaviour plan #454 is about).
+DATE 2026-12-12
+COMMIT 4d102c6
+BOARD rpi4
+CAPTURE none
+SOURCE board
+ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A3 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A4 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+WHY A1 log scenario PASS
+WHY A1 picture no capture path on this board
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture no capture path on this board
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture no capture path on this board
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture no capture path on this board
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario BLOCKED: the connector offers only one mode (1080x1080@60, 1 listed)
+WHY A5 picture row BLOCKED
+WHY A5 trace row BLOCKED
+WHY A6 log scenario PASS
+WHY A6 picture no capture path on this board
+WHY A6 trace 1 trace files ok, required events seen
