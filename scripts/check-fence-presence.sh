@@ -12,7 +12,9 @@
 # its first 20 lines or its directory's README.md; every recorded file that
 # lists planes or CRTCs has a row.
 # Recorded files: crates/composition-drm/tests/data/*/*.txt,
-# docs/imx95-probe-*.txt, docs/observed/*/*.txt.
+# docs/imx95-probe-*.txt, docs/observed/*/*.txt, and the `fence-caps` output
+# of the in-fence board runs, docs/fences/in-fence-*/fence-caps.txt (lines
+# "plane ID: IN_FENCE_FD yes|no", "crtc ID: OUT_FENCE_PTR yes|no").
 # Prints "doc:line: reason" and exits 1 on findings, 2 on usage errors.
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
@@ -26,6 +28,18 @@ cd "$root" || exit 2
 
 # cells FILE -> "N/M: ids|N/M: ids" (planes, CRTCs); empty if no listing.
 cells() {
+    case $1 in
+    */fence-caps.txt)
+        awk '
+        /^plane [0-9]+: IN_FENCE_FD / { np++; if ($4 == "yes") { ip++; pi = pi " " $2 } }
+        /^crtc [0-9]+: OUT_FENCE_PTR / { nc++; if ($4 == "yes") { ic++; co = co " " $2 } }
+        END {
+            if (np + nc == 0) exit
+            gsub(/:/, "", pi); gsub(/:/, "", co)
+            printf "%d/%d%s|%d/%d%s\n", ip, np, (ip ? ":" pi : ""), ic, nc, (ic ? ":" co : "")
+        }' "$1"
+        return ;;
+    esac
     awk '
     /^(plane [0-9]+( type |:)|crtc [0-9]+ (\(index|active|inactive))/ {
         id = $2; sub(/:$/, "", id)
@@ -42,7 +56,7 @@ cells() {
 }
 
 files=$(ls crates/composition-drm/tests/data/*/*.txt docs/imx95-probe-*.txt \
-    docs/observed/*/*.txt 2>/dev/null)
+    docs/observed/*/*.txt docs/fences/in-fence-*/fence-caps.txt 2>/dev/null)
 
 if [ $rows -eq 1 ]; then
     for f in $files; do
