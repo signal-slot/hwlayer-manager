@@ -1,0 +1,21 @@
+# observed 2026-12-12; work directory name replaced by <dir>
+## display-guard detect
+(no output)
+detect-exit=0
+## display-guard stop <dir>/g.state
+DISPLAY-GUARD no-systemd: units not managed
+stop-exit=0
+## ... harness runs: harness.log, implicit.log, out-fence-timing.txt, fence-chain.txt ...
+## display-guard restore <dir>/g.state
+DISPLAY-GUARD no-systemd: units not managed
+restore-exit=0
+## display-guard run --drm-master <dir>/g2.state -- drm-harness fence-caps (form check)
+  DISPLAY-GUARD no-systemd: units not managed
+  plane 32: IN_FENCE_FD yes
+  plane 35: IN_FENCE_FD yes
+  crtc 34: OUT_FENCE_PTR yes
+  crtc 37: OUT_FENCE_PTR yes
+  DISPLAY-GUARD no-systemd: units not managed
+  run-exit=0
+## after: card1-HDMI-A-1 disconnected (as before), no drm-harness process, /tmp as before (board-tmp-*.txt)
+## host: see out-fence-timing-summary.txt (exit 1: no out_fence_timing records)

@@ -1,0 +1,19 @@
+# read-only facts, Armadillo-X2, observed 2026-12-12 (board date -u 19:47Z)
+model: Atmark-Techno Armadillo-X2 Board
+kernel (uname -r): 6.12.105-0-at
+init system: OpenRC (BusyBox 1.37.0); no systemctl
+debugfs mounted: no (0 debugfs lines in /proc/mounts); /sys/kernel/debug does not exist
+/sys/kernel/debug/sync/sw_sync: does not exist
+/proc/config.gz: present
+  CONFIG_SYNC_FILE=y
+  # CONFIG_DEBUG_FS is not set
+  CONFIG_SW_SYNC: no line at all (it depends on DEBUG_FS)
+/boot/config-*: none
+DRM cards: card0 driver galcore (Vivante GPU, render node renderD128); card1 driver imx-drm
+connectors (sysfs): card1-HDMI-A-1 disconnected (enabled: disabled), card1-LVDS-1 disconnected
+kernel log at boot: "imx-drm display-subsystem: [drm] Cannot find any crtc or sizes" (x3)
+display services (OpenRC, read-only: rc-status, /etc/init.d, /etc/runlevels, ps): none.
+  Default runlevel: abos-web armadillo-twin-agentd avahi-daemon buttond chronyd
+  local podman-atmark reset_bootcount sshd zramswap; no weston, cage, X, or
+  other display manager in /etc/init.d, no such process running.
+Nothing mounted, no module loaded, no configuration changed.
