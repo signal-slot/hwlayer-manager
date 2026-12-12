@@ -22,6 +22,17 @@ line or its `RESULT` is cut short (`INCOMPLETE`); 2 usage or unreadable file. It
   that do not match are ignored or noted, never guessed.
 - Optional `CAL ... pmu_delta=N ref_delta=M [overflow=K]` (k_busy_wait calibration) and `OVERHEAD ... pmu_delta=N`
   (back-to-back read pair), also assumed key=value forms.
+- The app's `PMU` lines (`tests/board/am62p_r5f_readiness/src/{main,ccnt}.c`), `key value` fields, as quoted in
+  `docs/fences/am62p-r5f-readiness-2026-12-12.md`:
+  `PMU enable pmcr 0x.. pmcntenset 0x.. pmovsr 0x..` (flag `PMCNTENSET-BIT31-CLEAR` if bit 31 of `pmcntenset` is
+  clear, i.e. the cycle counter's enable did not take; `NO-PMU-ENABLE-LINE` if absent);
+  `PMU calib n: busy_wait_us .. ticks25 .. pmu_cycles .. f_core_hz N pmovsr 0x..` (the per-run min/max/median `f_core_hz` is
+  printed next to the `CLOCK` `measured_hz`);
+  `PMU overhead <pmccntr|k_cycle_get_32>: pairs .. min a median b unit u` (printed per run, and the `pmccntr` median as
+  column `ovh med` beside the cycle figures; **never subtracted** from them);
+  `PMU span ...` (counted; its `pmovsr` joins the others, any non-zero value flags `PMOVSR-NONZERO`; its `ticks25`
+  fields are not used). Other `PMU` lines are noted as `unparsed PMU line`. The per-run block is headed `PMU lines per run`.
+  These are read from the log, not measured. The microsecond figures still use `CAL`/`CLOCK` only, not `PMU calib`.
 
 ## Output
 
@@ -29,7 +40,7 @@ Per case/scene/metric across runs: number of runs with the line; cycles as min o
 means, max of the runs' maxes; the same for ticks where printed; microseconds likewise. Flags: `MISSING-IN-n-RUN(S)`
 (a run lacks the line; a scene with no line at all prints `MISSING-LINES`), `OVERFLOW` (`ovf` set), `NO-OVF-INFO`,
 `NO-TICKS`, `NON-PASS-RUN`, `NO-US` (no calibration), `CAL-<flag>` (flag from pmu-calib, e.g. `CAL-DISAGREE`),
-`MISSING-RESULT` (per run).
+`MISSING-RESULT` (per run), `PMCNTENSET-BIT31-CLEAR`, `NO-PMU-ENABLE-LINE`, `PMOVSR-NONZERO` (per run, in the PMU block).
 
 ## Microseconds
 
@@ -41,5 +52,5 @@ is the app's own calibration over 100 ms of `k_cycle_get_32`; the assumed 800 MH
 `docs/am62p-r5f-cycle-counter-source.md`: PMCR.D must be 0 (the app sets it so); the reference ticks every 40 ns, so a
 `CAL-DISAGREE` on a span of a few microseconds is quantisation, only millisecond spans (timeout) cross-check meaningfully.
 
-Fixtures in `scripts/testdata/am62p-r5f-readiness-summary/` are synthetic, not board data. Test:
+Fixtures in `scripts/testdata/am62p-r5f-readiness-summary/` are synthetic, not board data (`pmu-pass.log` is a copy of the app's QEMU fixture, `pmu-bit31-clear.log` a synthetic variant). Test:
 `sh scripts/am62p-r5f-readiness-summary.test.sh`.

@@ -27,6 +27,14 @@ check partial 1 'INCOMPLETE' "$D/partial.log"
 check partial-note 1 'RESULT line cut short' "$D/partial.log"
 check mixed 1 'INCOMPLETE: 1 log' "$D/run1.log" "$D/noresult.log"
 check fail-result 0 'RESULT per run' "$D/run1.log"
+check pmu-enable 0 'run1 enable: pmcr 0x41002011 pmcntenset 0x80000000' "$D/pmu-pass.log"
+check pmu-fcore 0 'run1 f_core_hz \(PMU calib, 3 line\(s\)\): min 800009600 max 800009600 median 800009600; CLOCK measured_hz 37594193' "$D/pmu-pass.log"
+check pmu-overhead 0 'run1 overhead pmccntr: min 2 median 2 pmu_cycles \(not subtracted\)' "$D/pmu-pass.log"
+check pmu-ovh-col 0 'ready-isr +set-to-wake +1 +4776 +6558 +6888 +2 ' "$D/pmu-pass.log"
+check pmu-span 0 'PMU span lines: 9;' "$D/pmu-pass.log"
+check pmu-ok-noflag 0 '^  run1 PMU span' "$D/pmu-pass.log"
+check pmu-bit31 0 'run1 FLAG PMCNTENSET-BIT31-CLEAR' "$D/pmu-bit31-clear.log"
 check usage 2 'usage' 
 check badfile 2 'error:' "$D/nonexistent.log"
+if python3 -I "$S" "$D/pmu-pass.log" | grep -q 'FLAG'; then echo "FAIL pmu-pass: unexpected FLAG"; fail=1; else echo "ok pmu-pass-noflag"; fi
 [ $fail = 0 ] && echo PASS || { echo FAILED; exit 1; }

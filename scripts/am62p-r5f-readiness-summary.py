@@ -21,14 +21,65 @@ TIME_RE = re.compile(r"^TIME (\d+) (\S+) (\S+): count (\d+) cycles min (\d+) max
 TICKS_RE = re.compile(r"\b(?:ticks|ref) min (\d+) max (\d+) mean (\d+)")
 OVF_RE = re.compile(r"\b(?:ovf|overflow|pmovsr)[ =](\w+)")
 KV_RE = re.compile(r"(\w+)=(\d+)")
+PMU_ENABLE_RE = re.compile(r"^PMU enable pmcr (0x[0-9a-fA-F]+) pmcntenset (0x[0-9a-fA-F]+)(?: pmovsr (0x[0-9a-fA-F]+))?")
+PMU_CALIB_RE = re.compile(r"^PMU calib (\d+):.*\bticks25 (\d+) pmu_cycles (\d+) f_core_hz (\d+)(?: pmovsr (0x[0-9a-fA-F]+))?")
+PMU_OVH_RE = re.compile(r"^PMU overhead (\S+):.*\bmin (\d+) median (\d+) unit (\S+)")
+PMU_SPAN_RE = re.compile(r"^PMU span (\d+) (\S+) (\S+):.*?(?: pmovsr (0x[0-9a-fA-F]+))?\s*$")
 SCENE_RE = re.compile(r"^SCENE (\d+) (\S+?):.*: (ok|FAIL)\s*$")
+
+
+def parse_pmu(r, line):
+    """The app's `PMU enable|calib|overhead|span` lines (tests/board/am62p_r5f_readiness/src/ccnt.c, main.c)."""
+    m = PMU_ENABLE_RE.match(line)
+    if m:
+        r["pmu_enable"].append((int(m.group(1), 16), int(m.group(2), 16)))
+        if m.group(3):
+            r["pmovsr"].append(int(m.group(3), 16))
+        return
+    m = PMU_CALIB_RE.match(line)
+    if m:
+        r["pmu_calib"].append({"ticks25": int(m.group(2)), "pmu_cycles": int(m.group(3)), "f_core_hz": int(m.group(4))})
+        if m.group(5):
+            r["pmovsr"].append(int(m.group(5), 16))
+        return
+    m = PMU_OVH_RE.match(line)
+    if m:
+        r["pmu_ovh"].append({"what": m.group(1), "min": int(m.group(2)), "median": int(m.group(3)), "unit": m.group(4)})
+        return
+    m = PMU_SPAN_RE.match(line)
+    if m:
+        r["pmu_spans"] += 1
+        if m.group(4):
+            r["pmovsr"].append(int(m.group(4), 16))
+        return
+    r["notes"].append("unparsed PMU line: " + line[:40])
+
+
+def pmu_flags(r):
+    f = []
+    for _, en in r["pmu_enable"]:
+        if not en & 0x80000000:
+            f.append("PMCNTENSET-BIT31-CLEAR")
+            break
+    if not r["pmu_enable"]:
+        f.append("NO-PMU-ENABLE-LINE")
+    if any(r["pmovsr"]):
+        f.append("PMOVSR-NONZERO")
+    return f
+
+
+def ovh_cycles(r):
+    """pmccntr overhead median in PMU cycles; shown beside the cycle figures, never subtracted."""
+    v = [o["median"] for o in r["pmu_ovh"] if o["what"] == "pmccntr"]
+    return v[0] if v else None
 
 
 def parse_log(path):
     with open(path, errors="replace") as fh:
         text = fh.read()
     r = {"path": path, "result": None, "times": {}, "cal": [], "overhead": [], "clock": None,
-         "scene_fail": [], "notes": []}
+         "scene_fail": [], "notes": [], "pmu_enable": [], "pmu_calib": [],
+         "pmu_ovh": [], "pmu_spans": 0, "pmovsr": []}
     for line in text.splitlines():
         line = line.rstrip("\r")
         if line.startswith("RESULT"):
@@ -36,6 +87,8 @@ def parse_log(path):
                 r["result"] = line.split()[1]
             else:
                 r["notes"].append("RESULT line cut short")
+        elif line.startswith("PMU "):
+            parse_pmu(r, line)
         elif line.startswith("CLOCK "):
             m = re.search(r"measured_hz (\d+)", line)
             if m:
@@ -146,7 +199,7 @@ def main(argv):
         else:
             print("  run%d: microseconds via am62p-r5f-pmu-calib.py, calibration from %s" % (i, src))
     print()
-    hdr = ("case", "scene", "metric", "runs", "cyc min", "cyc median-mean", "cyc max", "ticks min/med/max",
+    hdr = ("case", "scene", "metric", "runs", "cyc min", "cyc median-mean", "cyc max", "ovh med", "ticks min/med/max",
            "us min", "us median-mean", "us max", "flags")
     rows = []
     for case, scenes in CASES:
@@ -154,7 +207,7 @@ def main(argv):
         for scene in scenes:
             metrics = sorted({m for r in runs for (s, m) in r["times"] if s == scene})
             if not metrics:
-                rows.append((case, scene, "-", "0", "-", "-", "-", "-", "-", "-", "-", "MISSING-LINES"))
+                rows.append((case, scene, "-", "0", "-", "-", "-", "-", "-", "-", "-", "-", "MISSING-LINES"))
                 continue
             seen = True
             for metric in metrics:
@@ -195,13 +248,33 @@ def main(argv):
                 else:
                     u = ("-", "-", "-")
                     flags.append("NO-US")
-                rows.append((case, scene, metric, str(len(have)), str(cmin), fmt(cmed), str(cmax), tks,
+                ov = [ovh_cycles(runs[i]) for i, _ in have if ovh_cycles(runs[i]) is not None]
+                ovs = fmt(statistics.median(ov)) if ov else "-"
+                rows.append((case, scene, metric, str(len(have)), str(cmin), fmt(cmed), str(cmax), ovs, tks,
                              u[0], u[1], u[2], ",".join(flags) or "ok"))
         if not seen:
             pass
     w = [max(len(h), *(len(x[i]) for x in rows)) for i, h in enumerate(hdr)]
     for row in [hdr] + rows:
         print("  ".join(c.ljust(w[i]) for i, c in enumerate(row)).rstrip())
+    print()
+    print("ovh med = median over runs of the app's `PMU overhead pmccntr` median (PMU cycles), printed beside the cycle figures; not subtracted.")
+    print("PMU lines per run")
+    for i, r in enumerate(runs, 1):
+        en = "; ".join("pmcr 0x%08x pmcntenset 0x%08x" % e for e in r["pmu_enable"]) or "no PMU enable line"
+        print("  run%d enable: %s" % (i, en))
+        fc = [c["f_core_hz"] for c in r["pmu_calib"]]
+        if fc:
+            print("  run%d f_core_hz (PMU calib, %d line(s)): min %d max %d median %s; CLOCK measured_hz %s" %
+                  (i, len(fc), min(fc), max(fc), fmt(statistics.median(fc)), r["clock"] if r["clock"] else "-"))
+        else:
+            print("  run%d f_core_hz: no PMU calib line; CLOCK measured_hz %s" % (i, r["clock"] if r["clock"] else "-"))
+        for o in r["pmu_ovh"]:
+            print("  run%d overhead %s: min %d median %d %s (not subtracted)" % (i, o["what"], o["min"], o["median"], o["unit"]))
+        print("  run%d PMU span lines: %d; pmovsr values seen: %s" % (i, r["pmu_spans"],
+              ",".join(sorted({"0x%08x" % v for v in r["pmovsr"]})) or "-"))
+        for f in pmu_flags(r):
+            print("  run%d FLAG %s" % (i, f))
     print()
     for i, r in enumerate(runs, 1):
         for n in sorted(set(r["notes"])):

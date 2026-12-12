@@ -2,3 +2,4 @@ All logs here are **synthetic**: invented numbers in the app's console format, w
 They are not board results and must not be cited as such.
 `run1`-`run3`: three-run set (run3 lacks ready-thread). `ticks1`: with `CAL`, `OVERHEAD`, `ticks`, `ovf`.
 `ovf`: overflow, FAIL result, no CLOCK. `noresult`, `partial`: no or cut-short `RESULT`.
+`pmu-pass`: copy of the app's QEMU fixture `pass-pmu.log` (synthetic, not a board log) with `PMU` lines. `pmu-bit31-clear`: the same with `pmcntenset` bit 31 cleared, synthetic.
