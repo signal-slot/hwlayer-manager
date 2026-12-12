@@ -82,15 +82,6 @@ B7 in [am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md).
 Draft issues for B1 to B4 (unfiled):
 [am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
 
-Patch trial: observed (2026-12-12), with B1 to B4 patched in a scratch copy
-of yakogl `main` `6fe487a461839d30317d30eb48ab79c920c003fd`, the M3-03
-image compiled and B5 was the only link blocker (16 undefined references to
-`tisci_poll.h` functions); with a stub for them `zephyr.elf` linked. The
-image was not run, so B6 and B7 are untouched. See
-[am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md). Draft
-upstream issues for B1 to B4 (unfiled) are in
-[am62p-r5f-yakogl-issue-drafts.md](am62p-r5f-yakogl-issue-drafts.md).
-
 ## B1. Kconfig: `depends on ARM64`
 
 Read from source:
