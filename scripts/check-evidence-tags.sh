@@ -1,11 +1,11 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Lint evidence tags in Markdown docs.
 #   scripts/check-evidence-tags.sh [FILE.md ...]
 # With no arguments: docs/imx95-*.md, docs/m2-*.md, docs/imx95-zephyr/*.md.
 # Findings are printed as file:line: reason. Exit 0 clean, 1 findings, 2 usage.
 set -u
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 me=$(basename "$0")
 
 usage() { echo "usage: $me [FILE.md ...]" >&2; }
@@ -14,24 +14,23 @@ case "${1:-}" in
     -*) usage; exit 2 ;;
 esac
 
-files=()
 if [ $# -gt 0 ]; then
     for f in "$@"; do
         [ -f "$f" ] || { echo "$me: not a file: $f" >&2; exit 2; }
-        files+=("$f")
     done
 else
-    shopt -s nullglob
-    files=("$root"/docs/imx95-*.md "$root"/docs/m2-*.md "$root"/docs/imx95-zephyr/*.md)
-    shopt -u nullglob
-    if [ ${#files[@]} -eq 0 ]; then
+    # an unmatched glob stays literal; keep only what exists
+    for f in "$root"/docs/imx95-*.md "$root"/docs/m2-*.md "$root"/docs/imx95-zephyr/*.md; do
+        [ -f "$f" ] && set -- "$@" "$f"
+    done
+    if [ $# -eq 0 ]; then
         echo "$me: no default files found" >&2
         exit 2
     fi
 fi
 
 status=0
-for f in "${files[@]}"; do
+for f in "$@"; do
     awk -v file="$f" '
     BEGIN { IGNORECASE = 1; any = 0; hd = 0; bad = 0; fence = 0 }
     NR == FNR { L[FNR] = $0; next }
