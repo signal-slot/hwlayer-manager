@@ -1,0 +1,22 @@
+# fixture: synthetic; the app's output if scene 4 failed at repetition 6 (as main.c prints it); not a board log
+*** Booting Zephyr OS build v4.5.0 ***
+readiness: two-plane readiness wait on the AM62P MCU R5F, stub hardware layer, no display, not a display result
+READINESS reps 32 vsync_ms 16 set_delay_ms 20..26 ready_timeout_ms 50 latch_timeout_ms 200
+CLOCK assumed_hz 800000000 measured_hz 37594193 window_ms 100 system_timer_hz 5000000
+SCENE 1 start: cycle counter counts, engine with readiness ops, out-of-table tokens refused, first frame presented: ok
+TIME 2 ready-isr set-to-wake: count 32 cycles min 4776 max 6888 mean 6558 ns min 5970 max 8610 mean 8197
+TIME 2 ready-isr set-to-write: count 32 cycles min 7808 max 9920 mean 9590 ns min 9760 max 12400 mean 11987
+SCENE 2 ready-isr: flag set from a k_timer interrupt, reps 32, presented 32, plane writes in the signaller 0, flag cleared at latch: ok
+TIME 3 ready-thread set-to-wake: count 32 cycles min 4488 max 5280 mean 4611 ns min 5610 max 6600 mean 5763
+TIME 3 ready-thread set-to-write: count 32 cycles min 7520 max 8312 mean 7643 ns min 9400 max 10390 mean 9553
+SCENE 3 ready-thread: flag set from a second thread, reps 32, presented 32, plane writes in the signaller 0, flag cleared at latch: ok
+FAIL 528 n == 1
+TIME 4 failed-isr set-to-wake: count 5 cycles min 4664 max 6776 mean 5588 ns min 5830 max 8470 mean 6985
+TIME 4 failed-isr set-to-dropped: count 5 cycles min 26744 max 28856 mean 27668 ns min 33430 max 36070 mean 34585
+SCENE 4 failed-isr: failure reported from a k_timer interrupt, reps 32, dropped 5, no plane written: FAIL
+SCENE 5 failed-thread: not run, an earlier scene failed: FAIL
+SCENE 6 timeout: not run, an earlier scene failed: FAIL
+SCENE 7 after: not run, an earlier scene failed: FAIL
+STACK main unused 9544 of 16384
+SUMMARY writes 66 isr_writes 0 vsyncs 200
+RESULT FAIL (scenes failed 4, checks failed 1)
