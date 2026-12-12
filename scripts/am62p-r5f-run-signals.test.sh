@@ -33,8 +33,8 @@
 #    "start: not running after Ns (state=X)", exit 1; cleanup runs (path
 #    restored; name restored only if the core reads offline).
 #  - Exit 4: cleanup turns rc 0 into 4 when the name (core offline) or the
-#    path could not be restored. It prints no stderr message; the only
-#    text is "restored: firmware=FAILED|... firmware_class.path=FAILED|..."
+#    path could not be restored. It prints "restore failed: WHAT" on
+#    stderr and "restored: firmware=FAILED|... firmware_class.path=FAILED|..."
 #    on stdout. A signal or exit 1 keeps its own rc even if the restore
 #    failed (rc is only replaced when it is 0).
 # Cases that contradict the script's header or README are skipped with a
@@ -331,13 +331,13 @@ exit4 path
 check "exit 4 (path): exit 4" rc_is 4
 check "exit 4 (path): report on stdout" has 'restored: firmware=kept firmware_class.path=FAILED'
 check "exit 4 (path): the run itself had ended on RESULT" has '^result: RESULT line seen'
-check "exit 4 (path): no stderr message (as read from source)" noerr
+check "exit 4 (path): stderr names what failed" ehas 'restore failed: firmware_class.path'
 rm -rf "$PARAM"
 exit4 name
 check "exit 4 (name): exit 4" rc_is 4
 check "exit 4 (name): report on stdout" has 'restored: firmware=FAILED firmware_class.path=restored'
 check "exit 4 (name): the run itself had ended on RESULT" has '^result: RESULT line seen'
-check "exit 4 (name): no stderr message (as read from source)" noerr
+check "exit 4 (name): stderr names what failed" ehas 'restore failed: firmware name'
 rm -rf "$RP/firmware"
 
 if [ "$fails" -eq 0 ]; then
