@@ -139,6 +139,7 @@ duplicate supplier for any of these symbols.
 
 ## Board runs
 
+- 2026-12-12, fixed stub, not an M3-03 display result (observed 2026-12-12): [docs/am62p-r5f-link-probe-run-report-2026-12-12.md](../../../docs/am62p-r5f-link-probe-run-report-2026-12-12.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT PASS (scenes 9-12, flush errors 0, vsyncs 3349)`, all four `BURST 11` lines `ok`; one run.
 - 2026-12-11, stub hardware layer, not an M3-03 result (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT FAIL` from the four scene 11 burst checks under the stub.
 
 ## Burst release count
@@ -213,7 +214,11 @@ Remaining differences from the host check, under the fixed stub (observed 2026-1
 writes take no time, so scene 10's sweep never sees a frame start between two writes (`mid-write 0`; the host check
 has 5). Its 64 x 40 panel changes the cache-clean size in scene 12. Scene 12b runs, because `host_fake` is false,
 but nothing can see a cache. On the board, the `k_timer` interrupt can fall between two writes of a commit
-(inferred). The fixed stub has not run on the board: not measured.
+(inferred). On the board, the fixed stub ran once through `scripts/am62p-r5f-run.sh` (observed 2026-12-12; report
+[docs/am62p-r5f-link-probe-run-report-2026-12-12.md](../../../docs/am62p-r5f-link-probe-run-report-2026-12-12.md)):
+`RESULT PASS (scenes 9-12, flush errors 0, vsyncs 3349)`, and all four `BURST 11` lines end `ok` with
+`released 3 (expected 3)`. Scene 10 showed one `mid-write 1`, at offset 15950 us (observed 2026-12-12). One run only;
+this is not a display result.
 
 ## Limits
 
