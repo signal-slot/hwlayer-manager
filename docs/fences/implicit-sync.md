@@ -251,3 +251,68 @@ All of the following is inferred from the reads above and from
   some; none was re-read here).
 - `DMA_BUF_IOCTL_SYNC` begin/end access and `dma_buf_poll` (`dma-buf.c`
   was read for the sync-file ioctls only).
+
+## Scenarios in drm-harness
+
+Status: host-tested; board run pending. The scenarios below are in
+`tools/drm-harness/src/implicit_sync.rs`. Their host tests are
+`tools/drm-harness/tests/implicit_sync.rs` and the unit tests of that module
+and of `main.rs`. The host tests cover the help text, the scenario selection,
+the group order, BLOCKED without a fence source, and the verdict logic on
+synthetic observations. No DRM device and no dma-buf took part, so nothing
+here is a hardware result and nothing was measured.
+
+Both scenarios show frame A (red over green, the `two-planes` geometry of
+the in-fence scenarios). Frame B (blue over yellow) is drawn into dumb
+buffers. Each of B's buffers is exported as a dma-buf
+(`DrmBackend::export_dmabuf`). One unsignalled `sw_sync` fence is then
+attached to each of them as a write fence with
+`DMA_BUF_IOCTL_IMPORT_SYNC_FILE` (`composition_fd::dma_buf::import_sync_file`,
+`SyncAccess::Write`; see `docs/fences/dma-buf-export-sync-file-source.md`).
+They take the in-fence options: `--fence-source`, `--hold-ms`, and the same
+`FENCE-SOURCE ...` line first. Every fence created is signalled before the
+engine session closes, on every path, as in the `fences` mode.
+
+- `implicit-hold` commits B with no `IN_FENCE_FD` and holds for `--hold-ms`.
+  It checks three things during the hold: B does not latch, frame A stays,
+  and A's buffers get no `Released`. It then signals the fence
+  (`FENCE-SIGNAL` line) and checks that B latches within the harness's latch
+  wait (1 s). The record `implicit_hold` gives `signal_to_latch_ms`, from
+  just before the signal to B's page flip. This is section 1 above: the
+  helper's `prepare_fb` takes the write fences into `plane_state->fence` and
+  `commit_tail` waits on them.
+- `implicit-override` first creates an explicit fence and signals it at
+  once. It then attaches a later, unsignalled point of the same timeline to
+  B's dma-bufs as the implicit write fence, and commits B with the signalled
+  fence as `IN_FENCE_FD`. Section 2 above says the explicit fence replaces
+  the write fences (`DMA_RESV_USAGE_KERNEL` only). So B must latch within
+  `--hold-ms` of the commit without the implicit fence being signalled. The
+  record `implicit_override` gives `commit_to_latch_ms`. If B does not latch
+  in that time, the scenario signals the implicit fence and reports what
+  happened in the FAIL reason (`signal_to_latch_ms`). It never turns a
+  wait into a pass. Without `IN_FENCE_FD` on a plane of frame A or B it is
+  BLOCKED `IN_FENCE_FD missing on plane <id>`.
+
+The group `implicit` runs `implicit-hold`, then `implicit-override`, and ends
+with `SUMMARY passed=.. failed=.. blocked=..`. `all` and `fences` do not run
+them.
+
+Verdict lines (pinned):
+
+    VERDICT implicit-hold <PASS|FAIL|BLOCKED> <reason>
+    VERDICT implicit-override <PASS|FAIL|BLOCKED> <reason>
+
+BLOCKED reasons:
+
+- `no fence source`: no `sw_sync` (`--fence-source none`, debugfs not
+  mounted, or the node missing). This is decided before any device is opened.
+- `no DMA_BUF_IOCTL_IMPORT_SYNC_FILE`: the import returned `ENOTTY`. That is a
+  kernel before 6.0 or without `CONFIG_SYNC_FILE`. Any other errno is a
+  FAIL with the error.
+- `dma-buf export failed: <error>`: B's buffer could not be exported, for
+  example because the driver has no PRIME export of dumb buffers.
+
+What a PASS covers: how this kernel and this driver treat a dma-buf's write
+fences and their precedence against `IN_FENCE_FD`. It says nothing about a
+GPU or another producer, because a software timeline is not one. Per-driver
+use of the helper is not covered by this note. The board run is pending.
