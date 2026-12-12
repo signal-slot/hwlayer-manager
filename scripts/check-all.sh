@@ -197,7 +197,8 @@ if [ "$lint" -eq 1 ]; then
         imx95-observe-summary:python3 imx95-m7-log: host-demo: \
         prepare-zephyr: imx95-session: check-doc-links:git \
         trace-to-metrics:python3 alpha-mode-expect:python3 \
-        am62p-dss-regs:python3 am62p-scenes:python3 am62p-torizon-check: \
+        am62p-dss-regs:python3 am62p-scenes:python3 am62p-torizon-check: am62p-torizon-check-fake-ssh: \
+        am62p-torizon-check-extra: \
         board-scenarios: build-zephyr-apps: check-am62p-board-env: \
         check-board-results: check-commit-subjects:git check-doc-tags: \
         check-ffi-header:git check-liftoff-crosscheck:cargo,git \
