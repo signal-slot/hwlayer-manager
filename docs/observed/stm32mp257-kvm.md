@@ -297,3 +297,48 @@ the KVM path.
 Q1, Q6, NV12 colours and plane-34 scaling stay "not run, no picture".
 
 Verdict: **capture fails.**
+
+## KVM rehearsal 2026-12-12 03:44 UTC (ninth overall)
+
+Numbering: this file has seven rehearsal sections before this one (2026-11-28 four
+times, 2026-11-29, 2026-11-30 session D, 2026-12-08). The failed attempt of
+2026-12-11 20:48 UTC is recorded only on
+[`../board-regression-stm32mp257f-dk-2026-12-11.md`](../board-regression-stm32mp257f-dk-2026-12-11.md)
+("KVM attempt (eighth failure)"). So this is the eighth section in this file and the
+ninth attempt overall.
+
+Host UTC time of the attempt: 2026-12-12 03:44:16 to 03:44:17 (`date -u` on the
+host just before and after; the board clock is not NTP-synchronised and is not
+used). It was made during the A4 repeat session of
+[`../stm32mp257-a4-lease-loss-repeat-2026-12-12.md`](../stm32mp257-a4-lease-loss-repeat-2026-12-12.md),
+while Weston was stopped, after the 25 A4 runs.
+
+Access path tried: the NanoKVM's MCP server, leased for this item
+(`target:stm32mp257f-dk-display`), with the method of the 2026-12-08 section: a tool
+search for the KVM's screenshot tool. The server failed to connect when the session
+started. Error text, verbatim (it names no host):
+
+```
+Dynamic Client Registration rejected (HTTP 404): not an MCP server of this turn's leases
+```
+
+The tool search (for `screenshot` and `cube_screenshot` of the KVM server) returned
+"No matching deferred tools found" and named the same connection failure. No KVM
+tool was registered, so no frame could be requested. The KVM's API key is not on
+this host and its web endpoints are not among the hosts this lease allows, so they
+were not tried. No screenshot was taken, no picture was saved, and
+`scripts/camera-check.py` was not run (no frame exists). No keyboard input was sent.
+The error is the same as on 2026-12-11; the 2026-12-08 attempt and earlier ones
+reported `HTTP 404 dialing` the relay instead.
+
+Picture cases (from `docs/stm32mp257-ltdc-session-c-2026-11-28.md`), observed
+2026-12-12:
+
+| Case | Observed | Expected | Verdict |
+| --- | --- | --- | --- |
+| Q1 pixel colours | not run, no picture (2026-12-12) | the harness EXPECT colours (see "Expected colours" above) | not run |
+| Q6 transforms | not run, no picture (2026-12-12) | as in session C | not run |
+| NV12 colours on plane 42 | not run, no picture (2026-12-12) | as in session C | not run |
+| plane-34 scaling | not run, no picture (2026-12-12) | as in session C | not run |
+
+Verdict: **capture fails** (ninth attempt overall).
