@@ -1,0 +1,25 @@
+guard-exit=1
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=fences args="--profile generic --trace /tmp/fence.AB1tqU/trace.log --hold-ms 10000 fences"
+FENCE-SOURCE none reason=node-missing
+FENCE-WRITEBACK absent (not used)
+plane 33: IN_FENCE_FD yes
+plane 39: IN_FENCE_FD yes
+plane 45: IN_FENCE_FD yes
+plane 51: IN_FENCE_FD yes
+plane 57: IN_FENCE_FD yes
+plane 63: IN_FENCE_FD yes
+plane 69: IN_FENCE_FD yes
+plane 75: IN_FENCE_FD yes
+crtc 81: OUT_FENCE_PTR yes
+crtc 82: OUT_FENCE_PTR yes
+VERDICT fence-hold BLOCKED no fence source
+VERDICT fence-signal BLOCKED no fence source
+VERDICT fence-error BLOCKED no fence source
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-badfd message="no connected output"
+VERDICT fence-badfd FAIL no connected output
+VERDICT fence-timeout BLOCKED no fence source
+SUMMARY passed=0 failed=1 blocked=4
+trace lines=1 failed=0
+DISPLAY-GUARD none
