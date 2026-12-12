@@ -1,0 +1,18 @@
+harness version=0.1.0 scenario=two-planes args="--device /dev/dri/card0 --connector HDMI-A-1 --source master --seconds 600 --trace /tmp/fence.2DxgaK/scen/A3/KILL.trace two-planes"
+session scenario=two-planes source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=two-planes layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=two-planes layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=two-planes layers=2 assigned=2 planes=59,149
+commit step=two-planes submission=1 validate_us=207 commit_us=8237 latency_us=8247
+hold step=two-planes seconds=600

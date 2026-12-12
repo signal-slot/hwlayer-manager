@@ -1,0 +1,27 @@
+$ date -u
+Sat Dec 12 05:09:47 UTC 2026
+$ uname -r
+6.12.58
+$ grep debugfs /proc/mounts
+debugfs /sys/kernel/debug debugfs rw
+$ ls -la /sys/kernel/debug/sync/
+total 0
+drwxr-xr-x  2 root root 0 Dec 12 12:02 .
+drwx------ 58 root root 0 Jan  1  1970 ..
+-r--r--r--  1 root root 0 Dec 12 12:02 info
+-rw-r--r--  1 root root 0 Dec 12 12:02 sw_sync
+$ zcat /proc/config.gz | grep -E SW_SYNC|SYNC_FILE|DEBUG_FS=
+CONFIG_SYNC_FILE=y
+CONFIG_SW_SYNC=y
+CONFIG_DEBUG_FS=y
+$ lsmod
+Module                  Size  Used by    Not tainted
+hci_uart               61440  1 
+btrtl                  28672  1 hci_uart
+btbcm                  20480  1 hci_uart
+moal                  876544  0 
+mlan                  585728  1 moal
+$ cat /sys/class/drm/card0-*/status
+card0-DSI-1 connected
+card0-HDMI-A-1 connected
+card0-Writeback-1 connected
