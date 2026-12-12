@@ -7,11 +7,23 @@ behind a stub hardware layer that touches no register and draws nothing. The
 readiness signal comes from a `k_timer` interrupt or a second thread, not
 from a real DMA-done interrupt. Nothing here counts toward M3.
 
-Status (2026-12-12): **built on the host, not run on any board.** The build
+Status (2026-12-12, when the app was added): **built on the host, not run on any board.** The build
 is recorded in [Build result](#build-result-2026-12-12). A run in QEMU on a
 different Cortex-R5 machine is recorded in
 [QEMU smoke run](#qemu-smoke-run-2026-12-12); it is not a hardware result.
 The board run is a separate item (`readiness-run` of plan #420).
+
+Board runs (2026-12-12): **run four times on the Verdin AM62P MCU R5F**, each
+on a fresh boot, through `scripts/am62p-r5f-repeat-runs.sh` and
+`scripts/am62p-r5f-run.sh`; every run printed
+`RESULT PASS (scenes 1-7, reps 32, checks failed 0)` and the host check gave
+`VERDICT PASS` (observed 2026-12-12). The `CLOCK` and `PMU calib` lines put
+the core clock at 800 MHz (observed 2026-12-12). The timeout scene's cycle
+figures under-count, because `PMCCNTR` stops while the core idles
+(inferred from the runs of 2026-12-12); use its ticks25 column. Figures, method and the final
+Torizon check are in
+[docs/fences/am62p-r5f-readiness-2026-12-12.md](../../../docs/fences/am62p-r5f-readiness-2026-12-12.md).
+Still not a display result and not toward M3.
 
 ## What it is
 
@@ -278,9 +290,14 @@ misnamed). On 2026-12-12 it passed under `sh`, `dash` and `busybox sh`
 
 ## Not measured
 
-- Anything on the board: the app has not run on a Verdin AM62P yet.
+- On the board, since the runs of 2026-12-12 (not measured there)
+  ([report](../../../docs/fences/am62p-r5f-readiness-2026-12-12.md)): the
+  time from the timer's match to the interrupt's entry, and the timeout
+  scene's duration in cycles (the cycle counter stops in idle, inferred from
+  the runs of 2026-12-12; its ticks25 column holds the duration).
 - A real DMA-done interrupt: the signal is a `k_timer` expiry or a thread.
 - The display: the stub draws nothing; no panel, no DSS, no latch of a real
   controller. Nothing here counts toward M3.
-- The R5F core clock (see [Clock](#clock)): inferred until a board run's
-  `CLOCK` line shows `measured_hz`.
+- The R5F core clock (see [Clock](#clock)): no longer only inferred; on
+  2026-12-12 the board runs' `CLOCK` lines showed `measured_hz` 799999600 to
+  800000559 (observed 2026-12-12).
