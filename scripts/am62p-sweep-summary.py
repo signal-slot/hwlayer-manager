@@ -16,10 +16,13 @@ SWEEP = re.compile(r"SWEEP 10 offset (\d+) us: before (\d+) mid-write (\d+) drop
 SCENE = re.compile(r"SCENE 10 flip-sweep:.*?before (\d+) mid-write (\d+) dropped (\d+)")
 STATUS = re.compile(r"busy retries \d+: (\S.*?)\s*$")
 RESULT = re.compile(r"RESULT (.*\S)")
+# the probe's verdict line; the run script's own "result: RESULT line seen ..." must not replace it
+VERDICT = re.compile(r"RESULT ((?:PASS|FAIL)\b.*\S|(?:PASS|FAIL))")
 
 
 def parse(path):
     r = {"result": None, "scene": None, "mid": {}, "sweep": []}
+    strong = False
     with open(path, errors="replace") as f:
         for line in f:
             m = SCENE.search(line)
@@ -34,8 +37,13 @@ def parse(path):
                 if mid:
                     r["mid"][off] = r["mid"].get(off, 0) + mid
                 continue
-            m = RESULT.search(line)
+            m = VERDICT.search(line)
             if m:
+                r["result"] = m.group(1)
+                strong = True
+                continue
+            m = RESULT.search(line)
+            if m and not strong:
                 r["result"] = m.group(1)
     return r
 

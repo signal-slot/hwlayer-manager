@@ -69,5 +69,10 @@ python3 -I "$tool" --cross-run >/dev/null 2>&1; [ $? -eq 2 ] && ok "cross-run no
 
 python3 -I "$tool" "$root/nonexistent" >/dev/null 2>&1; [ $? -eq 2 ] && ok "unreadable exit 2" || bad "unreadable exit"
 python3 -I "$tool" >/dev/null 2>&1; [ $? -eq 2 ] && ok "no args exit 2" || bad "no args exit"
+# the run script's trailing "result: RESULT line seen ..." line must not replace the probe's RESULT PASS line
+python3 -I "$tool" "$data/synthetic-runscript-result.log" > "$root/rs.md" 2>&1; rc=$?
+[ $rc -eq 0 ] && ok "runscript result exit 0" || bad "runscript result exit $rc"
+has "$root/rs.md" "| synthetic-runscript-result.log | PASS (scenes 9-12, flush errors 0, vsyncs 3349) |" "probe RESULT kept over run-script line"
+
 [ $fail -eq 0 ] && echo "all passed"
 exit $fail
