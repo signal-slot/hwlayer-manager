@@ -34,6 +34,12 @@ check pmu-ovh-col 0 'ready-isr +set-to-wake +1 +4776 +6558 +6888 +2 ' "$D/pmu-pa
 check pmu-span 0 'PMU span lines: 9;' "$D/pmu-pass.log"
 check pmu-ok-noflag 0 '^  run1 PMU span' "$D/pmu-pass.log"
 check pmu-bit31 0 'run1 FLAG PMCNTENSET-BIT31-CLEAR' "$D/pmu-bit31-clear.log"
+check span-ticks 0 'timeout +timeout +present-to-dropped .*1245492/1262038/1288458 +49\.8197 +50\.4815 +51\.5383' "$D/pmu-span-board.log"
+check span-ticks-ready 0 'ready-isr +set-to-wake .*84/86/96 +0\.0034' "$D/pmu-span-board.log"
+check span-header 0 'ticks25 min/med/max +ms min' "$D/pmu-span-board.log"
+check span-no-flag 0 'ready-isr +set-to-wake .*NO-OVF-INFO' "$D/pmu-span-board.log"
+if python3 -I "$S" "$D/pmu-span-board.log" | grep -q 'NO-TICKS'; then echo "FAIL span-ticks: NO-TICKS present"; fail=1; else echo "ok span-no-no-ticks"; fi
+if python3 -I "$S" "$D/run1.log" | grep -q 'ticks25 min/med/max'; then echo "FAIL run1: new columns without span lines"; fail=1; else echo "ok no-span-no-columns"; fi
 check usage 2 'usage' 
 check badfile 2 'error:' "$D/nonexistent.log"
 if python3 -I "$S" "$D/pmu-pass.log" | grep -q 'FLAG'; then echo "FAIL pmu-pass: unexpected FLAG"; fail=1; else echo "ok pmu-pass-noflag"; fi

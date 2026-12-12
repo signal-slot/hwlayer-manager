@@ -1,0 +1,35 @@
+# Rebuilt from docs/fences/am62p-r5f-readiness-2026-12-12.md run 1: header and PMU lines are copied, TIME and PMU span
+# lines are written in the app's format (main.c) from that run's table figures. Not a raw board log.
+READINESS reps 32 vsync_ms 16 set_delay_ms 20..26 ready_timeout_ms 50 latch_timeout_ms 200
+CLOCK assumed_hz 800000000 measured_hz 800000000 window_ms 100 system_timer_hz 25000000
+PMU enable pmcr 0x41151801 pmcntenset 0x80000000 pmovsr 0x00000000
+PMU overhead pmccntr: pairs 1024 min 6 median 6 unit pmu_cycles
+PMU overhead k_cycle_get_32: pairs 1024 min 6 median 6 unit ticks25
+PMU calib 1: busy_wait_us 10000 ticks25 250029 pmu_cycles 8000676 f_core_hz 799974802 pmovsr 0x00000000
+PMU calib 2: busy_wait_us 10000 ticks25 250023 pmu_cycles 8000539 f_core_hz 799980301 pmovsr 0x00000000
+PMU calib 3: busy_wait_us 10000 ticks25 250023 pmu_cycles 8000507 f_core_hz 799977102 pmovsr 0x00000000
+SCENE 1 start: cycle counter counts: ok
+SCENE 2 ready-isr: flag set, reps 32: ok
+TIME 2 ready-isr set-to-wake: count 32 cycles min 2515 max 2681 mean 2528 ns min 3143 max 3351 mean 3160
+PMU span 2 ready-isr set-to-wake: count 32 pmu_cycles_mean 2528 ticks25 min 84 max 96 mean 86 tb_count 32 pmovsr 0x00000000
+TIME 2 ready-isr set-to-write: count 32 cycles min 3939 max 4852 mean 4346 ns min 4923 max 6065 mean 5432
+PMU span 2 ready-isr set-to-write: count 32 pmu_cycles_mean 4346 ticks25 min 129 max 165 mean 143 tb_count 32 pmovsr 0x00000000
+SCENE 3 ready-thread: flag set, reps 32: ok
+TIME 3 ready-thread set-to-wake: count 32 cycles min 1554 max 2472 mean 2299 ns min 1942 max 3090 mean 2873
+PMU span 3 ready-thread set-to-wake: count 32 pmu_cycles_mean 2299 ticks25 min 57 max 84 mean 80 tb_count 32 pmovsr 0x00000000
+TIME 3 ready-thread set-to-write: count 32 cycles min 3447 max 4853 mean 4023 ns min 4308 max 6066 mean 5028
+PMU span 3 ready-thread set-to-write: count 32 pmu_cycles_mean 4023 ticks25 min 114 max 159 mean 133 tb_count 32 pmovsr 0x00000000
+SCENE 4 failed-isr: flag set, reps 32: ok
+TIME 4 failed-isr set-to-wake: count 32 cycles min 1930 max 2674 mean 2469 ns min 2412 max 3342 mean 3086
+PMU span 4 failed-isr set-to-wake: count 32 pmu_cycles_mean 2469 ticks25 min 69 max 93 mean 85 tb_count 32 pmovsr 0x00000000
+TIME 4 failed-isr set-to-dropped: count 32 cycles min 13221 max 33087 mean 15657 ns min 16526 max 41358 mean 19571
+PMU span 4 failed-isr set-to-dropped: count 32 pmu_cycles_mean 15657 ticks25 min 423 max 1047 mean 497 tb_count 32 pmovsr 0x00000000
+SCENE 5 failed-thread: flag set, reps 32: ok
+TIME 5 failed-thread set-to-wake: count 32 cycles min 1383 max 2688 mean 2289 ns min 1728 max 3360 mean 2861
+PMU span 5 failed-thread set-to-wake: count 32 pmu_cycles_mean 2289 ticks25 min 51 max 90 mean 78 tb_count 32 pmovsr 0x00000000
+TIME 5 failed-thread set-to-dropped: count 32 cycles min 11882 max 25773 mean 14924 ns min 14852 max 32216 mean 18655
+PMU span 5 failed-thread set-to-dropped: count 32 pmu_cycles_mean 14924 ticks25 min 378 max 813 mean 473 tb_count 32 pmovsr 0x00000000
+TIME 6 timeout present-to-dropped: count 32 cycles min 188675 max 205576 mean 195380 ns min 235843 max 256970 mean 244225
+PMU span 6 timeout present-to-dropped: count 32 pmu_cycles_mean 195380 ticks25 min 1245492 max 1288458 mean 1262038 tb_count 32 pmovsr 0x00000000
+SCENE 7 after: frame without a token written by the commit, presented: ok
+RESULT PASS (scenes 1-7, reps 32, checks failed 0)
