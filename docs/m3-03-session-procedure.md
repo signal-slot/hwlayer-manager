@@ -160,6 +160,8 @@ The forecast that the image links with B5 stubbed is now a host result: [`am62p-
 
 **The scratch-patched image is not for the board.** It was only built and linked, never run, and it is not the display path the owner approved. A session starts the board only with an image built from an approved yakogl. If none exists, the session ends without a board run and the report says *not measured: no image*.
 
+As of 2026-12-12, B1 to B5 are all still present at yakogl `main` commit `8e808cf7ffaa`, with unchanged line numbers, as [Recheck 3 (2026-12-12)](am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12) states (observed, 2026-12-12, host).
+
 ### 9.3 Camera
 
 Every HOLD is photographed and judged with [`camera-check.py`](../scripts/camera-check-README.md) against an EXPECT taken from `am62p-scenes.py expect --hold` for that HOLD line ([README](../scripts/am62p-scenes-README.md)). The verdict is never taken from the picture alone: put each result next to the console `HOLD <n> <name>` line and the register log taken while that HOLD was on the display. A HOLD whose picture, console and registers disagree is recorded as a disagreement, not as a pass. The photographs go through the metadata check and the manifest of section 8.
