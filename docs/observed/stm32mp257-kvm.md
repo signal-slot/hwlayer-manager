@@ -342,3 +342,50 @@ Picture cases (from `docs/stm32mp257-ltdc-session-c-2026-11-28.md`), observed
 | plane-34 scaling | not run, no picture (2026-12-12) | as in session C | not run |
 
 Verdict: **capture fails** (ninth attempt overall).
+
+## KVM rehearsal (2026-12-12) 07:55 UTC (tenth overall)
+
+Numbering: this file has eight rehearsal sections before this one (the newest is
+"KVM rehearsal 2026-12-12 03:44 UTC (ninth overall)"), and the failed attempt of
+2026-12-11 20:48 UTC is recorded only on
+[`../board-regression-stm32mp257f-dk-2026-12-11.md`](../board-regression-stm32mp257f-dk-2026-12-11.md).
+So this is the ninth section in this file and the **tenth** attempt overall. The task
+that asked for it called it the eighth failure; that count predates the 2026-12-11
+and 2026-12-12 03:44 attempts. — read from this file and that page.
+
+Host UTC time of the attempt: 2026-12-12 07:55:52 to 07:55:53 (`date -u` on the
+host just before and after; the board clock is not NTP-synchronised and is not
+used: it printed `Wed Dec  9 03:27:54 UTC 2026` at about the same time). It was
+made at the start of the X-05 regression rerun of
+[`../board-regression-stm32mp257f-dk-2026-12-12.md`](../board-regression-stm32mp257f-dk-2026-12-12.md),
+before Weston was stopped (Weston was running and owned the HDMI output).
+
+Access path tried: the NanoKVM's MCP server, leased for this item
+(`target:stm32mp257f-dk-display`), with the method of the 2026-12-08 section: a tool
+search for the KVM's screenshot tool (`screenshot`, then `+kvm cube_screenshot`).
+The server failed to connect when the session started. Error text, verbatim (it
+names no host):
+
+```
+Dynamic Client Registration rejected (HTTP 404): not an MCP server of this turn's leases
+```
+
+Both tool searches returned "No matching deferred tools found" and named the same
+connection failure. No KVM tool was registered, so no frame could be requested. The
+KVM's API key is not on this host and its web endpoints are not among the hosts this
+lease allows, so they were not tried. No screenshot was taken, no picture was saved,
+and `scripts/camera-check.py` was not run (no frame exists). No keyboard input was
+sent. The error is the same as on 2026-12-11 and 2026-12-12 03:44. — observed
+2026-12-12.
+
+Picture cases (from `docs/stm32mp257-ltdc-session-c-2026-11-28.md`), observed
+2026-12-12:
+
+| Case | Observed | Expected | Verdict |
+| --- | --- | --- | --- |
+| Q1 pixel colours | not run, no picture (2026-12-12 07:55) | the harness EXPECT colours (see "Expected colours" above) | not run |
+| Q6 transforms | not run, no picture (2026-12-12 07:55) | as in session C | not run |
+| NV12 colours on plane 42 | not run, no picture (2026-12-12 07:55) | as in session C | not run |
+| plane-34 scaling | not run, no picture (2026-12-12 07:55) | as in session C | not run |
+
+Verdict: **capture fails** (tenth attempt overall).

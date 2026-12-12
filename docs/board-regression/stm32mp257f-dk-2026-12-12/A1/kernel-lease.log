@@ -1,0 +1,17 @@
+harness version=0.1.0 scenario=two-planes args="--source kernel-lease --seconds 3 --trace /tmp/rg.x2cX3p/scen/A1/kernel-lease.trace two-planes"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=32 connector_name=HDMI-A-1 crtc=41 primary=34 overlays=42,49 objects=5
+session scenario=two-planes source=kernel-lease device=/dev/dri/card0 driver=stm profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+lease_check leased_planes=34,42,49 engine_planes=34,42,49 not_leased=- leased_not_seen=- outputs=1
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=two-planes layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=two-planes layer=1 buffer=2 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=two-planes layers=2 assigned=2 planes=34,42
+commit step=two-planes submission=1 validate_us=217 commit_us=9835 latency_us=9879
+hold step=two-planes seconds=3
+resources scenario=two-planes wall_ms=3023 cpu_user_ms=0 cpu_sys_ms=10 cpu_pct=0.3 rss_kib=1196 peak_rss_kib=1196
+VERDICT two-planes PASS 2 buffers on planes 34,42 (bottom,top)
+trace lines=5 failed=0
