@@ -63,6 +63,26 @@ neither of the last two has a commit since `cff840fa56bc`. Rechecking that the
 error texts and the 31-assertion count still reproduce needs a build and is
 not part of this recheck (see the patch-trial documents).
 
+## Recheck 4 (2026-12-12, yakogl 7ddd4ba9b)
+
+Head of a fresh clone of yakogl `main`, full hash
+`1eb103fbfef9b561758322355005dfa40487141e` (`7ddd4ba9b` is the
+newest commit with source changes; the head after it adds only a dtsi). It is 12 commits after `686abdc82c3d466482f9967b96ca2a3e1ad8cba1`.
+Read from source: `git log` and `git diff` of every cited path between
+`686abdc82c3d` and that head show no change under `driver/zephyr`,
+`driver/drivers`, `driver/include`, `driver/rust/include`, `env.rs`, `ffi`,
+`ffi.rs`, `mmio.rs`, `ti_dss7.rs` or `soc/am62p`. The only edits are new
+`soc::rk3572` files and one STM32MP2 dtsi, unrelated to the AM62P. So every
+line number in the table above for `686abdc82` holds unchanged at this head.
+Spot checks by reading the lines: `CMakeLists.txt:188` (aarch64 target default),
+`:290` (`TARGET`), `:384-388` (TISCI block), `Kconfig.am62p:58` and `:81`
+(`depends on ARM64`), `yakogl_drivers.h:3059` (`#error`, line 3058-3060 block).
+`scripts/check-yakogl-r5f-ready.sh` on this clone still reports five blockers
+(B1 `Kconfig.am62p:58`, B2 `CMakeLists.txt:185`, B3 `env.rs:152`, B4
+`yakogl_drivers.h:3059`, B5 `tisci_poll.h:21`): NOT READY. No blocker is gone;
+B1 to B7 all stand. The text of the drafts still quotes `cff840fa56bc`. B6 and
+B7 are runtime questions and were not rebuilt. Nothing was filed.
+
 ## Draft B1: AM62P DSS and Cadence DSI Kconfig symbols `depends on ARM64`
 
 **Title:** `YAKOGL_DRV_DSS_AM62P` and `YAKOGL_DRV_DSI_CDNS_J721E` cannot be enabled on 32-bit Cortex-R5F
