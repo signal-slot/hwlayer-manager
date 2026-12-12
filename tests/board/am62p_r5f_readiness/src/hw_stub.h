@@ -35,6 +35,8 @@ struct hw_stub {
 	volatile uint32_t isr_writes;
 	/* PMCCNTR at the last set_app_buffer. */
 	volatile uint32_t last_app_write_ccnt;
+	/* k_cycle_get_32 (25 MHz) just after it. */
+	volatile uint32_t last_app_write_tb;
 	ce_twoplane_vsync_cb_t cb;
 	void *cb_user;
 };

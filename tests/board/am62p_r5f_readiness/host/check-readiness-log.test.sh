@@ -75,6 +75,20 @@ expect out-of-order 1 '^fail SCENE lines out of order$' "$work/order.log"
 sed 's/^SCENE 7 after:/SCENE 7 later:/' "$data/pass.log" > "$work/name.log"
 expect wrong-name 1 'fail scene line with unknown number or name' "$work/name.log"
 
+# PMU lines (synthetic fixture pass-pmu.log: the QEMU log plus made-up PMU lines).
+expect pmu-pass 0 '^ok PMU enable line, overhead 2, calib 3, spans 9$' "$data/pass-pmu.log"
+expect pmu-absent-note 0 '^note: no PMU lines' "$data/pass.log"
+sed 's/pmcntenset 0x80000000/pmcntenset 0x00000000/' "$data/pass-pmu.log" > "$work/refused.log"
+expect pmu-refused 0 'PMCNTENSET bit 31 clear' "$work/refused.log"
+sed 's/^\(PMU span 2 ready-isr set-to-wake: count\) 32/\1 31/' "$data/pass-pmu.log" > "$work/pcount.log"
+expect pmu-span-count 1 'fail PMU span 2 set-to-wake: count differs' "$work/pcount.log"
+sed 's/^\(PMU overhead pmccntr: pairs 1024 min\) 2/\1 9/' "$data/pass-pmu.log" > "$work/ovh.log"
+expect pmu-overhead-order 1 'fail PMU overhead min above median' "$work/ovh.log"
+sed 's/^\(PMU calib 2: busy_wait_us 10000 ticks25\) 250001/\1 0/' "$data/pass-pmu.log" > "$work/cal.log"
+expect pmu-calib-zero 1 'fail PMU calib with a zero delta' "$work/cal.log"
+sed 's/^PMU enable pmcr .*/PMU enable pmcr 0x4/' "$data/pass-pmu.log" > "$work/mal.log"
+expect pmu-malformed 0 '^note: malformed PMU line ignored' "$work/mal.log"
+
 # Usage and an unreadable log.
 out=$(sh "$script" 2>&1)
 rc=$?

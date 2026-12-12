@@ -26,3 +26,36 @@ void ccnt_enable(void)
 	__asm__ volatile("mcr p15, 0, %0, c9, c12, 1" ::"r"(PMU_CCNT));
 	__asm__ volatile("isb" ::: "memory");
 }
+
+uint32_t ccnt_pmcr(void)
+{
+	uint32_t v;
+
+	__asm__ volatile("mrc p15, 0, %0, c9, c12, 0" : "=r"(v));
+	return v;
+}
+
+uint32_t ccnt_pmcntenset(void)
+{
+	uint32_t v;
+
+	__asm__ volatile("mrc p15, 0, %0, c9, c12, 1" : "=r"(v));
+	return v;
+}
+
+uint32_t ccnt_pmovsr(void)
+{
+	uint32_t v;
+
+	__asm__ volatile("mrc p15, 0, %0, c9, c12, 3" : "=r"(v));
+	return v;
+}
+
+uint32_t ccnt_pmovsr_take(void)
+{
+	uint32_t v = ccnt_pmovsr();
+
+	__asm__ volatile("mcr p15, 0, %0, c9, c12, 3" ::"r"(PMU_CCNT));
+	__asm__ volatile("isb" ::: "memory");
+	return v;
+}
