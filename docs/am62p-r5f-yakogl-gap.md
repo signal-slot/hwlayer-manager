@@ -92,6 +92,40 @@ an STM32MP2 feature, below the aarch64 check at line 185. `Kconfig.am62p`,
 Conclusion: B1 to B5 are all still present, so the M3-03 image is still not
 buildable from unpatched yakogl `main` (inferred from the blockers).
 
+## Recheck 3, line numbers at the newest main (2026-12-12)
+
+Read from source on 2026-12-12 in a fresh clone of
+<https://github.com/signal-slot/yakogl> at `main`, commit
+`eb54d86912f69051a3e9afe32ae7a79d47e4569d`. Correction to Recheck 3: the six
+lines added to `driver/zephyr/CMakeLists.txt` (commit `3143b1387`, in the
+crate-feature block, an STM32MP2 `stm32mp2-bootstate` feature) are already
+present at `8e808cf7ffaa`, so the line numbers of B2 and B5 had already moved
+there; "the line numbers still hold" in Recheck 3 is true only for lines
+before the added block. `8e808cf7ffaa` and `eb54d869` have the same
+`driver/zephyr/CMakeLists.txt` (empty `git diff`, read from source). The
+earlier sections are not rewritten; this table gives the numbers that hold at
+the head. Every CMakeLists citation of this document:
+
+| Citation | Where in the document | Old (`cff840fa56bc`) | New (`eb54d869`) |
+|---|---|---|---|
+| `185` (FATAL_ERROR `if(NOT CONFIG_ARM64)`) | B2, Recheck 3 | 185 | 185 (same) |
+| `184-186`, `181-186`, `181-183` | B2, Summary | as cited | same |
+| `188` (`YAKOGL_DRIVERS_RUST_TARGET` default) | B2, Summary | 188 | 188 (same) |
+| `170-177` (FP/SIMD reason) | B2 | as cited | same |
+| `192-276` (features chosen from Kconfig) | B2 | 192-276 | 192-282 |
+| `284` (`TARGET` passed to `yakogl_add_rust_archive`) | B2 | 284 | 290 |
+| `378-382` (`CONFIG_YAKOGL_DRV_TISCI_ZEPHYR` block) | B5 | 378-382 | 384-388 |
+| "6 added lines at line 269" | Recheck 3 | n/a | the block sits at about 269-274 |
+
+The blockers' content is unchanged (read from source): the
+`if(NOT CONFIG_ARM64)` stop at line 185, the aarch64 target default at line 188
+and the TISCI block (now 384-388) read as described. `git log
+8e808cf7ffaa..eb54d869 --` over `driver/zephyr/Kconfig.am62p`,
+`driver/rust/src/env.rs`, `driver/rust/include/yakogl_drivers.h`,
+`driver/include/yakogl_drv/tisci_poll.h` and `driver/lib/tisci_zephyr` lists
+no commit (read from source), so the other citations are the same. No build was
+tried.
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
