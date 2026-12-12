@@ -31,7 +31,7 @@ case $cmd in
 *"exec sh"*)
 	echo "run: line from board"
 	case $cmd in
-	*"--timeout 1 "*) exit 1 ;;
+	*"--timeout 1 "*) exit 0 ;;
 	*bad-image*) echo "start: write failed"; exit 1 ;;
 	*fail.txt*) exit 1 ;;
 	*)
@@ -121,10 +121,11 @@ sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases exit4 --signal-after 1 -
 grep -q '^CASE exit4 EXIT 0 NOT-CAUSED not caused: ' "$tmp/out1b" && ok "exit4 not caused reported" || bad "exit4 not caused"
 [ "$(tail -n 1 "$tmp/out1b")" = "TORIZON UP" ] && ok "not-caused run ends TORIZON UP" || bad "not-caused last line"
 
-# 1c. timeout opt-in, labelled host-covered
+# 1c. timeout opt-in: ends 0 (the core reads running at once), labelled
 reset
 sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases timeout --out "$tmp/res1c" fakeboard >"$tmp/out1c" 2>&1
-grep -q '^CASE timeout EXIT 1 MATCH (host-covered)' "$tmp/out1c" && ok "timeout host-covered label" || bad "timeout label"
+grep -q '^CASE timeout EXIT 0 MATCH (timeout not reachable with an image that starts at once)' "$tmp/out1c" && ok "timeout expects 0, labelled not reachable" || bad "timeout label"
+grep -q DIFF "$tmp/out1c" && bad "timeout DIFF" || ok "timeout no false DIFF"
 
 # 1d. a wrong exit code is DIFF
 reset
