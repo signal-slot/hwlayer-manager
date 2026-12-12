@@ -16,6 +16,23 @@ sentences below that said these were unknown now cite it; the text of the
 options is otherwise unchanged. What the facts make easier or harder is in
 section 5a (**inferred**). This file still chooses no option.
 
+**Correction 2026-12-12 (secure-proxy interrupt study).**
+[am62p-r5f-secproxy-irq-source.md](am62p-r5f-secproxy-irq-source.md) read TI's
+TISCI guide against yakogl's `tisci_poll.h:5-6` and found (**read from
+source**) that the guide names a secure-proxy interrupt for the MCU R5F's RX
+thread 18, reaching R5F interrupt input 79 (`CPU0_INTR_79`). It found no TI
+text saying the line is absent. So the statement quoted in section 1 and in
+option (b), "no SEC_PROXY line in its VIM", is wrong as worded (**inferred**,
+per that study's section 3). Still **not measured**: that the interrupt fires on
+the board, that the firmware has it enabled for host 30, and the TRM's VIM
+table (not read). What this affects (**inferred**; no option is chosen): (b)
+loses its stated objection, so interrupt-driven operation through Zephyr's
+driver is not ruled out by hardware, and what remains is a missing AM62P
+devicetree node; (c) is not required by the missing line, so polling becomes a
+choice, since TI marks the virtual interrupt "Reserved by System Firmware" and
+the TX thread 19 has none; (a) is not affected. Where the text below says the
+objection is unresolved, read this correction with it.
+
 ## Tags and pins (2026-12-12)
 
 - **read from source**: read in the file and line named. For yakogl the commit
