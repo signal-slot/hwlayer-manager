@@ -4,7 +4,9 @@ State of [`../sync-fences.md`](../sync-fences.md) sections 3 to 7 on the
 integration tip (commit 4cea7760121a277f5b050b0d024658167c21fecc,
 2026-12-12). The board rows added on that date cite the first in-fence board
 runs: [NanoPC-T6-2](in-fence-nanopc-t6-2-2026-12-12.md) and
-[Raspberry Pi 4](in-fence-rpi4-2026-12-12.md). Both are observed 2026-12-12,
+[Raspberry Pi 4](in-fence-rpi4-2026-12-12.md). The vkms VM run of
+`scripts/vkms-vm-test.sh` for the same change (exit 0, a VM result, not
+hardware) is on [`vkms-vm-test-2026-12-12.md`](vkms-vm-test-2026-12-12.md). Both boards are observed 2026-12-12,
 portability evidence only; neither took a fence (no `sw_sync` on either
 kernel), and the earlier rows keep their own dates. `sync-fences.md` still says "not implemented" for the whole of
 §3; this note says which parts have since landed. It changes no other
