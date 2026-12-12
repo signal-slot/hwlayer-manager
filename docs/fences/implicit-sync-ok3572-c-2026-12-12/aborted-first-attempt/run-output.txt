@@ -1,0 +1,317 @@
+UTC-start 2026-12-12T16:16:28Z
+== fence-caps
+fence-caps exit 2
+stoping weston... done.
+S49weston stop exit 0
+pidof weston after stop: [1849]
+drm-harness: unknown scenario fence-caps
+
+drm-harness: drive composition-drm on a DRM output with two hardware planes
+
+Usage: drm-harness [OPTIONS] <SCENARIO>
+       drm-harness lessor [LESSOR OPTIONS]
+       drm-harness producer --device <PATH> --layer <N>
+
+Scenarios:
+  combos        layer combinations the planner and TEST_ONLY accept or refuse; nothing is shown
+  two-planes    two separately allocated buffers on two hardware planes, held --seconds
+  zorder-alpha  swap the z-order, then plane alpha, then premultiplied pixel alpha, each held
+  move          move the top plane for --frames frames over an untouched bottom buffer
+  rotate        rotate --buffers buffers per plane for --frames frames; check release order, measure
+  revoke        kernel-lease only: rotate, then the lessor revokes the lease mid-rotation;
+                the engine must report DeviceLost once and release what was shown
+  modeset       commit on the current mode, switch to the first other mode the sink offers,
+                re-plan and commit for --seconds, restore the mode; BLOCKED with one mode
+  recovery      commit for --seconds, lose the display (--loss); the engine must report it and
+                hold no buffer; then a new run must latch, for --seconds
+  video-ui        NV12 video layer on a YCbCr plane under an ARGB UI layer, committed for
+                  --frames frames and held; BLOCKED if no plane takes NV12
+  priority-hold   priority layer on top kept on its plane for --frames frames while the
+                  application layers change; frames that cannot keep it refused
+  producer-crash  SIGKILL the producer of a shown buffer: stale picture, fallback, release,
+                  then a new producer shown again (--frames before and after)
+  all           all of the above but modeset and recovery, in this order (revoke
+                only with --source kernel-lease)
+  fence-hold      F1: frame A, then frame B with an unsignalled fence held --hold-ms;
+                  B must not latch and A's buffers must stay
+  fence-signal    F2: --repeats times frame A, fenced frame B, signal; order and
+                  signal-to-presented latency
+  fence-error     F3a: a fence that signals an error; BLOCKED with sw_sync, which
+                  cannot signal one
+  fence-badfd     F3b: negative, closed and not-sync_file IN_FENCE_FD must be refused;
+                  needs no fence source
+  fence-timeout   F4: F1 and F2 with the engine's latch timeout below, then above
+                  --hold-ms
+  fences          the five fence scenarios above, in this order, then SUMMARY;
+                  not run by all
+  implicit-hold     frame A, then frame B without IN_FENCE_FD and an unsignalled
+                    write fence on B's exported dma-buf, held --hold-ms; B must
+                    not latch and A's buffers must stay; then the signal latches B
+  implicit-override the same, but B committed with an already signalled IN_FENCE_FD;
+                    B must latch without waiting for the implicit fence
+  implicit          the two implicit-sync scenarios above, in this order, then
+                    SUMMARY; not run by all
+
+Options:
+  --source <SOURCE>     where the DRM descriptor comes from [default: master]:
+                          master        the device node, as DRM master
+                          kernel-lease  this process opens the device as master and
+                                        leases one output (DRM_IOCTL_MODE_CREATE_LEASE);
+                                        the engine gets the lease descriptor only
+                          dlm           a lease from AGL drm-lease-manager's socket
+                                        (or from `drm-harness lessor`), see --lease
+  --device <PATH>       DRM device node [default: /dev/dri/card0]; the lessor's with
+                        kernel-lease, the producers' with --producers external
+  --connector <NAME>    connector to drive, name or prefix such as LVDS or HDMI-A-1
+                        [default: the first connected one]; with kernel-lease, the
+                        connector to lease
+  --planes <IDS>        kernel-lease: overlay plane ids to lease, comma-separated
+                        [default: every overlay usable on the connector's CRTC]
+  --lease <NAME>        dlm: lease name, the socket <dir>/<NAME>
+  --dlm-dir <DIR>       dlm: socket directory [default: $DLM_RUNTIME_PATH, else
+                        /var/run/drm-lease-manager]
+  --producers <MODE>    who allocates the buffers [default: local]:
+                          local     the harness, dumb buffers on its own descriptor
+                          external  one producer process per layer (this binary,
+                                    `producer`): opens --device without DRM master,
+                                    allocates and draws its own buffers, passes them as
+                                    DMA-BUF descriptors; redraws only after the harness
+                                    has passed on the engine's release
+  --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]
+  --seconds <N>         how long to hold each picture for a camera, and the screen after the
+                        revocation in revoke, the commits after the switch in modeset, and
+                        the commits before the loss and after it in recovery
+                        [default: 5, at most 86400]
+  --frames <N>          frames for move [default: 240], rotate [default: 600]
+                        and revoke, before the revocation [default: 60]
+  --buffers <K>         buffers per plane in rotate and revoke, at least 3 [default: 3]
+  --loss <LOSS>         how recovery loses the display [default: master]:
+                          master   the engine's descriptor drops DRM master; a second
+                                   descriptor takes it and turns the CRTC off (ACTIVE=0)
+                          disable  the CRTC is turned off on the engine's descriptor
+  --pre-revoke-ms <N>  revoke only: after the before_revoke record, keep committing
+                        frames for N ms, then revoke, so a slow camera sees the planes
+                        [default: 0, no hold; at most 86400000]
+  --trace <FILE>        write the engine's trace to FILE, one `CETRACE` line per entry
+                        (docs/trace-format.md), flushed at exit, also after SIGTERM;
+                        a `trace lines=N failed=M` record ends the output
+  --provoke <TRIGGER>  make a trace event a normal run does not produce (default: none):
+                          latch-timeout  any scenario: the engine's latch timeout is set
+                                         to 100 ms and its clock moves past it once,
+                                         right after the first commit still
+                                         pending (not a modeset commit that latched
+                                         inside commit), so the trace has a
+                                         latch_timeout, then the normal latched; a
+                                         one-commit scenario (two-planes) has none
+                          pending-loss   recovery and revoke only: one more frame is
+                                         committed and the display lost (the master
+                                         revoked, in revoke) before any event is read,
+                                         so the engine can report dropped(device_lost);
+                                         if the flip wins it reports latched, and the
+                                         reason says which happened
+                          replaced       two-planes only (also within all): after the
+                                         hold, two frames are committed back to back
+                                         through the harness's backend wrapper, which
+                                         claims replace_pending (harness-injected);
+                                         the record `provoke trigger=replaced
+                                         outcome=..` and the reason say what the
+                                         backend gave: dropped_replaced,
+                                         commit_err_busy (EBUSY) or first_latched;
+                                         any of these passes
+                          caps-changed   two-planes only (also within all): after the
+                                         hold, the wrapper reports one capability
+                                         change (harness-injected, not from DRM; the
+                                         capabilities stay the same), so the trace has
+                                         a caps_changed; the frame is then planned and
+                                         committed again
+  --fence-source <SRC>  fence scenarios: where fences come from [default: auto]:
+                          auto     sw_sync if its debugfs node already exists and
+                                   opens (nothing is mounted or loaded), else none
+                          sw_sync  the same rule, asked for by name
+                          none     no source: fence-hold, fence-signal, fence-error,
+                                   fence-timeout, implicit-hold and implicit-override
+                                   are BLOCKED
+                        a writeback connector is reported (FENCE-WRITEBACK), never used
+  --hold-ms <N>         fence-hold, fence-timeout, implicit-hold: how long the fence
+                        stays unsignalled; implicit-override: how long B may take
+                        to latch [default: 5000]
+  --repeats <N>         fence-signal: repetitions [default: 20, at most 1000]
+  --latch-timeout-ms <BELOW>[,<ABOVE>]
+                        fence-timeout: the engine's latch timeout of its two runs,
+                        below and above --hold-ms [default: hold/2, hold*2]
+  -h, --help            print this help
+
+Trace check: drm-harness trace-check <FILE>
+  Parses FILE (a trace, or a log holding trace lines) strictly; prints
+  `TRACE <type> <count>` lines (lines hdr check validate commit commit_ok commit_err
+  latched released dropped dropped_replaced dropped_device_lost latch_timeout
+  device_lost caps_changed). Exit 1 on a malformed line or no trace line, 2 if unreadable.
+
+Fence caps: drm-harness fence-caps [--device <PATH>]
+  Prints `plane <id>: IN_FENCE_FD yes|no` and `crtc <id>: OUT_FENCE_PTR yes|no` for
+  every plane and CRTC. Reads only; needs no DRM master. Exit 1 if the device fails.
+
+Out-fence timing: drm-harness out-fence-timing [--device <PATH>] [--frames <N>]
+  Presents N frames (default 120) on the first output, one at a time; per frame
+  prints an `out_fence_timing` record with the CLOCK_MONOTONIC times at which the
+  page-flip event and the commit's OUT_FENCE_PTR sync_file became readable, and
+  whether the replaced buffer got its release fence. Needs DRM master. Exit 0 if
+  every frame was complete, 1 if not, 3 (BLOCKED) if the CRTC lists no OUT_FENCE_PTR.
+
+Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]
+        [--connector <NAME>] [--planes <IDS>] [--once]
+  A small leaser: opens the device as DRM master and serves <DIR>/<NAME> with
+  drm-lease-manager's client protocol. Each client that asks gets a fresh kernel
+  lease of the connector's output (descriptor passed with SCM_RIGHTS); the lease
+  is revoked when the client releases it or disconnects. --once: exit after the
+  first client. Use it with --source dlm --lease <NAME> --dlm-dir <DIR>.
+
+Producer: started by the harness with --producers external, one per layer, its
+socket on standard input; not meant to be run by hand.
+
+Output: one record per line, `kind key=value ...`; each scenario ends with
+`VERDICT <scenario> PASS|FAIL|BLOCKED <reason>`. The exit status is 0 only if
+every scenario run passed, 1 if one failed, 3 if none failed but one was
+BLOCKED (it could not run here, such as modeset on a sink with one mode).
+dmesg-lines-before 1667
+harness exit 1
+starting weston... done.
+S49weston start exit 0
+Date: 2026-12-13 CST
+[00:16:28.936] weston 14.0.2
+               https://wayland.freedesktop.org
+               Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+               Build: 14.0.2
+[00:16:28.937] Command line: /usr/bin/weston
+[00:16:28.937] OS: Linux, 6.12.58, #1 SMP Wed Jun  3 17:53:48 CST 2026, aarch64
+[00:16:28.937] Flight recorder: enabled
+[00:16:28.937] Using config file '/etc/xdg/weston/weston.ini'
+[00:16:28.938] Output repaint window is -1 ms maximum.
+[00:16:28.938] Loading module '/usr/lib/libweston-14/drm-backend.so'
+[00:16:28.940] initializing drm backend
+[00:16:28.940] Entering mirror mode.
+[00:16:28.940] Trying direct launcher...
+[00:16:28.941] using /dev/dri/card0
+[00:16:28.941] DRM: does not support atomic modesetting
+[00:16:28.941] DRM: does not support GBM modifiers
+[00:16:28.941] DRM: supports Atomic async page flip
+[00:16:28.941] DRM: supports picture aspect ratio
+[00:16:28.942] Loading module '/usr/lib/libweston-14/gl-renderer.so'
+[00:16:28.947] EGL version: 1.5 Valhall-"g29p1-11eac1"
+[00:16:28.947] EGL vendor: ARM
+[00:16:28.947] EGL client APIs: OpenGL_ES
+[00:16:28.947] warning: Disabling render GPU timeline and explicit synchronization due to missing EGL_ANDROID_native_fence_sync extension
+[00:16:28.947] EGL features:
+               EGL Wayland extension: yes
+               context priority: yes
+               buffer age: no
+               partial update: no
+               swap buffers with damage: no
+               configless context: yes
+               surfaceless context: yes
+               dmabuf support: modifiers
+[00:16:28.961] GL version: OpenGL ES 3.2 v1.g29p1-11eac1.35124d6cb2c48a18e7cb3af82d26db76
+[00:16:28.961] GLSL version: OpenGL ES GLSL ES 3.20
+[00:16:28.961] GL vendor: ARM
+[00:16:28.961] GL renderer: Mali-G310
+[00:16:28.962] GL ES 3.2 - renderer features:
+               read-back format: ARGB8888
+               glReadPixels supports y-flip: no
+               glReadPixels supports PBO: yes
+               wl_shm 10 bpc formats: yes
+               wl_shm 16 bpc formats: yes
+               wl_shm half-float formats: yes
+               internal R and RG formats: yes
+               OES_EGL_image_external: yes
+               wl_shm sub-image to texture: yes
+[00:16:28.962] Using GL renderer
+[00:16:28.967] event4  - adc-keys: is tagged by udev as: Keyboard
+[00:16:28.967] event4  - adc-keys: device is a keyboard
+[00:16:28.968] event1  - rockchip-hdmi rockchip-hdmi: is tagged by udev as: Switch
+[00:16:28.969] event1  - not using input device '/dev/input/event1'
+[00:16:28.970] event2  - rockchip-nau8822 Headset: is tagged by udev as: Switch
+[00:16:28.970] event2  - not using input device '/dev/input/event2'
+[00:16:28.971] event0  - rk805 pwrkey: is tagged by udev as: Keyboard
+[00:16:28.971] event0  - rk805 pwrkey: device is a keyboard
+[00:16:28.972] event3  - bt-powerkey: is tagged by udev as: Keyboard
+[00:16:28.972] event3  - bt-powerkey: device is a keyboard
+[00:16:28.982] libinput: configuring device "adc-keys".
+[00:16:28.982] libinput: configuring device "rk805 pwrkey".
+[00:16:28.982] libinput: configuring device "bt-powerkey".
+[00:16:28.982] Registered plugin API 'weston_drm_output_api_v1' of size 40
+[00:16:28.982] Color manager: no-op
+                 protocol support: no
+[00:16:28.983] DRM: head 'HDMI-A-1' found, connector 230 is connected, EDID make 'PNP(SPD)', model 'NanoKVM', serial 'NanoKVM'
+               Supported EOTF modes: SDR
+               Supported colorimetry modes: default
+[00:16:28.984] DRM: head 'DSI-1' found, connector 257 is connected, EDID make 'unknown', model 'unknown', serial ''
+               Supported EOTF modes: SDR
+               Supported colorimetry modes: default
+[00:16:28.984] HDMI-A-1 using at least 2 buffers
+[00:16:28.984] Output 'HDMI-A-1' attempts EOTF mode SDR and colorimetry mode default.
+[00:16:28.984] Output 'HDMI-A-1' using color profile: stock sRGB color profile
+[00:16:28.984] Chosen EGL config details: id:   1 rgba: 8 8 8 0 buf: 24 dep:  0 stcl: 0 int: 0-0 type: win|pbf|swap_preserved vis_id: XRGB8888 (0x34325258)
+[00:16:28.984] Output HDMI-A-1 (crtc 94) video modes:
+               1920x1080@60.0, preferred, current, 148.5 MHz
+               1920x1080@60.0 16:9, 148.5 MHz
+               1920x1080@59.9 16:9, 148.4 MHz
+               1920x1080@50.0 16:9, 148.5 MHz
+               1920x1080i@50.0 16:9, 74.2 MHz
+               1280x1024@75.0, 135.0 MHz
+               1280x1024@60.0, 108.0 MHz
+               1280x720@60.0, 74.2 MHz
+               1280x720@60.0 16:9, 74.2 MHz
+               1280x720@59.9 16:9, 74.2 MHz
+               1280x720@50.0 16:9, 74.2 MHz
+               1024x768@75.0, 78.8 MHz
+               1024x768@60.0, 65.0 MHz
+               800x600@75.0, 49.5 MHz
+               800x600@60.3, 40.0 MHz
+               640x480@75.0, 31.5 MHz
+               640x480@60.0 4:3, 25.2 MHz
+               640x480@59.9, 25.2 MHz
+               640x480@59.9 4:3, 25.2 MHz
+               720x400@70.1, 28.3 MHz
+[00:16:28.984] associating input device event4 with output HDMI-A-1 (none by udev)
+[00:16:28.984] associating input device event0 with output HDMI-A-1 (none by udev)
+[00:16:28.984] associating input device event3 with output HDMI-A-1 (none by udev)
+[00:16:28.984] Output HDMI-A-1 changed to mirror output
+[00:16:28.985] Output 'HDMI-A-1' enabled with head(s) HDMI-A-1
+[00:16:28.985] DSI-1 using at least 2 buffers
+[00:16:28.985] Output 'DSI-1' attempts EOTF mode SDR and colorimetry mode default.
+[00:16:28.985] Output 'DSI-1' using color profile: stock sRGB color profile
+[00:16:28.985] Chosen EGL config details: id:   1 rgba: 8 8 8 0 buf: 24 dep:  0 stcl: 0 int: 0-0 type: win|pbf|swap_preserved vis_id: XRGB8888 (0x34325258)
+[00:16:28.985] Output DSI-1 (crtc 141) video modes:
+               1024x600@56.1, preferred, current, 45.0 MHz
+[00:16:28.985] associating input device event4 with output DSI-1 (none by udev)
+[00:16:28.985] associating input device event0 with output DSI-1 (none by udev)
+[00:16:28.985] associating input device event3 with output DSI-1 (none by udev)
+[00:16:28.985] Output 'DSI-1' enabled with head(s) DSI-1
+[00:16:28.985] Compositor capabilities:
+               arbitrary surface rotation: yes
+               screen capture uses y-flip: yes
+               cursor planes: yes
+               arbitrary resolutions: no
+               view mask clipping: yes
+               explicit sync: no
+               color operations: yes
+               presentation clock: CLOCK_MONOTONIC, id 1
+               presentation clock resolution: 0.000000001 s
+[00:16:28.985] Loading module '/usr/lib/weston/desktop-shell.so'
+[00:16:28.986] launching '/usr/libexec/weston-keyboard'
+[00:16:28.987] launching '/usr/libexec/weston-desktop-shell'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
+after: weston running
+card0-DSI-1 connected
+card0-HDMI-A-1 connected
+card0-Writeback-1 connected
+UTC-end 2026-12-12T16:16:33Z
