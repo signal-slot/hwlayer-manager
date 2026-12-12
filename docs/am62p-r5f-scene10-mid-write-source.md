@@ -4,6 +4,8 @@ Read-from-source analysis of the one scene 10 mid-write frame start that the M3-
 
 Tags: **read from source** = stated by the cited file and line; **inferred** = follows from the cited lines and the observation, and is not shown by a run; **observed 2026-12-12** = quoted from [the 2026-12-12 link-probe report](am62p-r5f-link-probe-run-report-2026-12-12.md); **not measured: <reason>** = not shown. Line numbers are those of `main` at the time of writing.
 
+**Superseded claims.** The 20 us bound on W ("W is at most about 20 us", "about zero, one or two `mid-write` offsets", "exactly one 10 us step", "within about 20 us of the boundary") was inferred from one run. Six repeat runs observed 2026-12-12 contradict it. Each place where it appears below is marked **[superseded]** and points to [Board evidence 2026-12-12](#board-evidence-2026-12-12-six-repeat-runs). The original reasoning is kept. The window length W stays open: not measured.
+
 ## The observation
 
 Quoted from the report (observed 2026-12-12), one run:
@@ -15,7 +17,7 @@ SWEEP 10 offset 15960 us: before 1 mid-write 0 dropped 0, busy retries 0: ok
 SCENE 10 flip-sweep: period 16000 us, offsets 48 x 1, before 24 mid-write 1 dropped 23, busy retries 0, commits 102 latched 102, failed runs 0: ok
 ```
 
-Offsets 0 to 15940 us (coarse 0 to 14000, then fine 15800 to 15940) all read `dropped 1`; 15950 us reads `mid-write 1`; 15960 us to 16190 us read `before 1` (observed 2026-12-12). So the three outcomes are ordered by offset, and `mid-write` sits on exactly one 10 us step between the dropped run and the before run (observed 2026-12-12). Whether it repeats, and at which offset: not measured: one run only.
+Offsets 0 to 15940 us (coarse 0 to 14000, then fine 15800 to 15940) all read `dropped 1`; 15950 us reads `mid-write 1`; 15960 us to 16190 us read `before 1` (observed 2026-12-12). So the three outcomes are ordered by offset, and in this one run `mid-write` sat on exactly one 10 us step between the dropped run and the before run (observed 2026-12-12). **[superseded]** as a general claim: the repeat runs observed 2026-12-12 had one to three hit offsets per run; see the Board evidence section. Whether it repeats, and at which offset: not measured: one run only.
 
 ## What one sweep run does
 
@@ -62,18 +64,18 @@ Only offsets from just under one frame period onward can reach the window, becau
 Where the boundary falls (inferred from the observation and the lines above):
 
 - The vsync is at `T_v` after `t0`. Offsets below `T_v` minus the window length put the F2 commit before the vsync: `dropped`. Offsets above `T_v` put the `l0` read after the vsync: `before`. `mid-write` is possible only for offsets in the window `[T_v - W, T_v)`, where W is the time from the `l0` read to L (the length of segments a and b together).
-- The report shows the boundary between `dropped` (15940 us) and `mid-write` (15950 us) and between `mid-write` and `before` (15960 us) (observed 2026-12-12). So `T_v` lies in (15950, 15960] us after `t0`, and W is at most about 20 us, and more than 0 (inferred: 15940 dropped means the L point at 15940 + W is still before `T_v`; with `T_v` at most 15960, W < 20 us). The exact figures are not measured: the sweep only has a 10 us grid.
+- The report shows the boundary between `dropped` (15940 us) and `mid-write` (15950 us) and between `mid-write` and `before` (15960 us) (observed 2026-12-12). So `T_v` lies in (15950, 15960] us after `t0`, and W is at most about 20 us, and more than 0 (inferred: 15940 dropped means the L point at 15940 + W is still before `T_v`; with `T_v` at most 15960, W < 20 us). **[superseded]** The W < 20 us bound was predicted (read from source, inferred from one run) and is contradicted by the runs observed 2026-12-12 (runs 2, 3 and 6 hit at 15930 us with the boundary at 15960 us); see the Board evidence section. W is not known. The exact figures are not measured: the sweep only has a 10 us grid.
 - `T_v` is not 16000 us after `t0` but about 40 to 50 us less (inferred: `t0` is taken after `wait_vsync()` wakes the thread, `m3_03_scenes.c:471-483`, and after the settle). The period itself is the measured mean of eight frames (`m3_03_scenes.c:838-843`; the report prints 16000 us, observed 2026-12-12), so the mean says nothing about jitter in the interrupt or the wake-up.
 - So the likeliest offsets are those a little below the printed period: the last few steps before `period` (15900 to 15990 us in the fine range, of which 15950 us was the hit). Offsets of 16000 us and above are `before` whenever the wake-up latency is the same or smaller (inferred). The coarse offsets 0 to 14000 us (`m3_03_scenes.c:850-851`) can never reach the window (inferred: they are 2000 us or more from `T_v`).
 - A wider window (a slower `ce_present`, a cache-cold first path) would make the `mid-write` offset range wider; a jittery wake-up moves `T_v` from run to run and moves the offset of the hit with it (inferred). Neither effect is measured.
-- Resolution: with a 10 us step and W of at most about 20 us, a run has about zero, one or two `mid-write` offsets (inferred). The `now_us()` clock is `k_uptime_ticks()` (`src/main.c:75-78`); the tick rate of this image is not read for this note, so whether `t0` is quantized more coarsely than 10 us is not shown. `k_busy_wait` is a separate path, so the delay itself is not quantized by the tick (read from source: `src/main.c:80-83`; the busy-wait granularity is not read).
+- Resolution: with a 10 us step and W of at most about 20 us (superseded, see above), a run has about zero, one or two `mid-write` offsets (inferred). **[superseded]** Contradicted by the runs observed 2026-12-12: three runs had three hit offsets; see the Board evidence section. The `now_us()` clock is `k_uptime_ticks()` (`src/main.c:75-78`); the tick rate of this image is not read for this note, so whether `t0` is quantized more coarsely than 10 us is not shown. `k_busy_wait` is a separate path, so the delay itself is not quantized by the tick (read from source: `src/main.c:80-83`; the busy-wait granularity is not read).
 
 ## What five or more repeat runs would and would not tell
 
 Would tell (inferred, if the explanation holds):
 
 - Whether `mid-write` recurs at all, that is, how often a run has a `mid-write` count above 0, out of the repeats. The total count over the runs of 48 offsets each gives a rate per offset.
-- Where it sits: the explanation predicts the hit lies in the fine range, among the offsets within about 20 us below the point where `before` starts, and that the `before`-to-`dropped` change is always bracketed by it, or by no hit, never the other way round. (inferred)
+- Where it sits: the explanation predicts the hit lies in the fine range, among the offsets within about 20 us below the point where `before` starts (**[superseded]** the 20 us figure: the runs observed 2026-12-12 hit up to 30 us below it; see the Board evidence section), and that the `before`-to-`dropped` change is always bracketed by it, or by no hit, never the other way round. (inferred)
 - How much the boundary moves: the offset where `dropped` turns to `before` per run is a direct reading of the wake-up jitter plus the timer's (inferred).
 
 Would not tell:
@@ -87,8 +89,8 @@ Would not tell:
 
 Each of these, if seen in the repeats, speaks against the account above (all inferred):
 
-1. A `mid-write 1` at a coarse offset (0 to 14000 us), or anywhere that is not within about 20 us of the `dropped`/`before` boundary of the same run. The window is as wide as W only; a hit far from the boundary needs another cause. (inferred)
-2. More than two `mid-write` offsets in one run, or two that are not adjacent steps, with the 10 us grid. (inferred)
+1. A `mid-write 1` at a coarse offset (0 to 14000 us), or anywhere that is not within about 20 us of the `dropped`/`before` boundary of the same run. The window is as wide as W only; a hit far from the boundary needs another cause. (inferred) **[superseded]** The 20 us reading of "far" was contradicted by the runs observed 2026-12-12 (30 us in runs 2, 3 and 6); whether this needs another cause or a wider W is not explained yet. See the Board evidence section.
+2. More than two `mid-write` offsets in one run, or two that are not adjacent steps, with the 10 us grid. (inferred) **[superseded]** The first condition was met by the runs observed 2026-12-12 (three hits in runs 2, 3 and 6); see the Board evidence section.
 3. `mid-write` in a run whose offsets contain no `dropped`-to-`before` change, or whose order is not `dropped`, then `mid-write`, then `before` in rising offset. The explanation orders them by the position of the vsync.
 4. A `mid-write` hit with a `FAIL` on the `ok` condition for it (for example `c2 - c1 != 1`, or a different release count), since the explanation says the run is judged as valid.
 5. A hit when `irq_lock` is held across the `l0` read to the pending record, if the probe were changed that way (a change outside this note); the explanation says the window would close.
@@ -102,7 +104,7 @@ Each of these, if seen in the repeats, speaks against the account above (all inf
 
 ## Board evidence 2026-12-12: six repeat runs
 
-Added after the repeat runs. Everything above this section is unchanged and still reads as written (read from source or inferred, on one run). The figures below are quoted from the [link-probe repeat report](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md), not re-measured for this note. The probe's hardware layer is a stub: none of this is a display result and none of it counts toward M3.
+Added after the repeat runs. The text above keeps its original reasoning (read from source or inferred, on one run); the superseded 20 us claims there are marked **[superseded]** and point here. The figures below are quoted from the [link-probe repeat report](am62p-r5f-link-probe-repeat-run-report-2026-12-12.md), not re-measured for this note. The probe's hardware layer is a stub: none of this is a display result and none of it counts toward M3.
 
 What the six runs showed (observed 2026-12-12): all six printed `RESULT PASS`; scene 10 had a mid-write in 6 of 6 runs; the mid-write counts per run were 1, 3, 3, 2, 2 and 3, 14 frames in total, all in the fine range at offsets 15930, 15940 and 15950 us (15930 us in 3 runs, 15940 us in 6 runs, 15950 us in 5 runs). Runs 2, 3 and 6 had three adjacent hit offsets (15930 to 15950 us); their boundary (first `before`) was 15960 us. Runs 4 and 5 had two (15940 and 15950 us), run 1 had one (15940 us, boundary 15950 us). Every mid-write `SWEEP` line ended `ok` (observed 2026-12-12).
 
