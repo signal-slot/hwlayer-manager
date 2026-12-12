@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Summarise scene 10 of captured M3-03 link-probe logs as a markdown table.
 
-Run: python3 -I scripts/am62p-sweep-summary.py LOG [LOG ...]
+Run: python3 -I scripts/am62p-sweep-summary.py [--boundary] LOG [LOG ...]
+--boundary (opt-in) adds boundary and distance columns and one check line per run.
 One row per log, then a total row and an offset histogram. Exit 0 if every
 log has a RESULT line and a SCENE 10 line, else 1 with `missing ...` lines
 on stderr. Exit 2 on usage errors or unreadable files. Standard library only.
@@ -12,11 +13,12 @@ import sys
 
 SWEEP = re.compile(r"SWEEP 10 offset (\d+) us: before (\d+) mid-write (\d+) dropped (\d+)")
 SCENE = re.compile(r"SCENE 10 flip-sweep:.*?before (\d+) mid-write (\d+) dropped (\d+)")
+STATUS = re.compile(r"busy retries \d+: (\S.*?)\s*$")
 RESULT = re.compile(r"RESULT (.*\S)")
 
 
 def parse(path):
-    r = {"result": None, "scene": None, "mid": {}}
+    r = {"result": None, "scene": None, "mid": {}, "sweep": []}
     with open(path, errors="replace") as f:
         for line in f:
             m = SCENE.search(line)
@@ -26,6 +28,8 @@ def parse(path):
             m = SWEEP.search(line)
             if m:
                 off, _b, mid, _d = (int(x) for x in m.groups())
+                st = STATUS.search(line)
+                r["sweep"].append((off, _b, mid, _d, st.group(1) if st else None))
                 if mid:
                     r["mid"][off] = r["mid"].get(off, 0) + mid
                 continue
@@ -35,8 +39,47 @@ def parse(path):
     return r
 
 
+COARSE_MAX = 14000   # offsets up to here are the coarse sweep range
+WINDOW = 20          # us below the boundary a mid-write may sit (note: W <= ~20)
+STEP = 10            # fine sweep step (us)
+RANK = {"dropped": 0, "mid": 1, "before": 2}
+
+
+def boundary_info(r):
+    """Return (boundary, {mid offset: distance}, verdict) for one parsed log."""
+    cls = {}
+    for off, b, mid, d, _st in r["sweep"]:
+        cls[off] = "mid" if mid else "before" if b else "dropped"
+    before = [o for o, c in cls.items() if c == "before"]
+    bnd = min(before) if before else None
+    mids = sorted(o for o, c in cls.items() if c == "mid")
+    dist = {o: o - bnd for o in mids} if bnd is not None else {}
+    if not mids:
+        return bnd, dist, "CONSISTENT"
+    # item numbers refer to the 'would contradict' list in
+    # docs/am62p-r5f-scene10-mid-write-source.md
+    items = []
+    if any(o <= COARSE_MAX for o in mids) or \
+            any(d < -WINDOW for d in dist.values()):
+        items.append(1)
+    if len(mids) > 2 or any(b - a != STEP for a, b in zip(mids, mids[1:])):
+        items.append(2)
+    ranks = [RANK[cls[o]] for o in sorted(cls)]
+    if bnd is None or "dropped" not in cls.values() or \
+            any(b < a for a, b in zip(ranks, ranks[1:])):
+        items.append(3)
+    if any(st is not None and st != "ok"
+           for off, _b, mid, _d, st in r["sweep"] if mid):
+        items.append(4)
+    if items:
+        return bnd, dist, "CONTRADICTS item " + ", ".join(map(str, items))
+    return bnd, dist, "CONSISTENT"
+
+
 def main(argv):
     paths = argv[1:]
+    boundary = "--boundary" in paths
+    paths = [p for p in paths if p != "--boundary"]
     if not paths or paths[0] in ("-h", "--help"):
         print(__doc__.strip().splitlines()[1], file=sys.stderr)
         return 2
@@ -47,8 +90,9 @@ def main(argv):
         except OSError as e:
             print("cannot read %s: %s" % (p, e.strerror), file=sys.stderr)
             return 2
-    print("| log | RESULT | before | mid-write | dropped | offsets with mid-write (us) |")
-    print("|---|---|---|---|---|---|")
+    print("| log | RESULT | before | mid-write | dropped | offsets with mid-write (us) |"
+          + (" boundary (us) | mid-write distance from boundary (us) |" if boundary else ""))
+    print("|---|---|---|---|---|---|" + ("---|---|" if boundary else ""))
     runs_mid = frames = 0
     hist = {}
     for name, r in rows:
@@ -58,8 +102,14 @@ def main(argv):
             missing.append("missing SCENE 10 line in %s" % name)
         b, m, d = r["scene"] if r["scene"] else ("-", "-", "-")
         offs = ", ".join(str(o) for o in sorted(r["mid"])) or "-"
-        print("| %s | %s | %s | %s | %s | %s |" %
-              (name, r["result"] or "-", b, m, d, offs))
+        extra = ""
+        if boundary:
+            bnd, dist, _v = boundary_info(r)
+            extra = " %s | %s |" % (
+                "-" if bnd is None else bnd,
+                ", ".join("%+d" % dist[o] for o in sorted(dist)) or "-")
+        print("| %s | %s | %s | %s | %s | %s |%s" %
+              (name, r["result"] or "-", b, m, d, offs, extra))
         mid = r["scene"][1] if r["scene"] else sum(r["mid"].values())
         if mid:
             runs_mid += 1
@@ -67,7 +117,7 @@ def main(argv):
         for o, n in r["mid"].items():
             hist[o] = hist.get(o, 0) + n
     print("| **total** | runs %d | | mid-write frames %d | | runs with mid-write %d |"
-          % (len(rows), frames, runs_mid))
+          % (len(rows), frames, runs_mid) + (" | |" if boundary else ""))
     print()
     print("Offset histogram (mid-write frames per offset, all logs):")
     print()
@@ -78,6 +128,12 @@ def main(argv):
             print("| %d | %d |" % (o, hist[o]))
     else:
         print("none")
+    if boundary:
+        print()
+        print("Boundary check (items of docs/am62p-r5f-scene10-mid-write-source.md):")
+        print()
+        for name, r in rows:
+            print("%s: %s" % (name, boundary_info(r)[2]))
     for line in missing:
         print(line, file=sys.stderr)
     return 1 if missing else 0
