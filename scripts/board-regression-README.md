@@ -302,6 +302,18 @@ scenarios --name regression-S` on that output, so the stored file is dated,
 scrubbed and checked for board secrets. Pass every plain host name with
 `--hostname`, as that script's README says.
 
+`--out DIR` must already exist: `board-run-bundle.sh` does not create it, and
+`bundle` exits 2 with `board-run-bundle: no output directory` otherwise.
+`RUNDIR/kernel` is what supplies the `# kernel:` line: put the board's kernel
+version there as one word before bundling. A kernel file with other
+characters is refused (`not a kernel version`).
+
+```
+mkdir -p OUT
+echo KERNEL_VERSION > RUNDIR/kernel
+sh scripts/board-regression.sh bundle RUNDIR --soc rk3588 --out OUT
+```
+
 ## Test
 
 ```
