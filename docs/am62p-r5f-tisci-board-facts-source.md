@@ -158,20 +158,25 @@ section 4. No choice is made here.
   rx 18, tx 19 following Linux's `rx`, `tx` order), so the first "Needs" item
   of (b) has a source, with the AM64x R5F files as the pattern for the node.
   The second item (an RX interrupt) is **not ruled out**: the TISCI document
-  names an R5F interrupt for thread 18 (`CPU0_INTR_79`), which does not agree
-  with yakogl's statement that the R5F has "no SEC_PROXY line in its VIM"
-  (`tisci_poll.h:5-6`). The two statements are not reconciled: the TRM's
-  interrupt table was not read (**not found** above), so which is right is
-  **not measured**. If the interrupt exists, (b) also needs a Zephyr AM62P
-  devicetree (none exists in v4.5.0) and the tail-byte fix in the options
+  names an R5F interrupt for thread 18 (`CPU0_INTR_79`). 2026-12-12:
+  [am62p-r5f-secproxy-irq-source.md](am62p-r5f-secproxy-irq-source.md) found
+  that yakogl's statement that the R5F has "no SEC_PROXY line in its VIM"
+  (`tisci_poll.h:5-6`) is contradicted by TISCI and TI sources, and that one
+  line is marked 'Reserved by System Firmware' (**inferred**, tags are kept in
+  that study). The TRM VIM table's trigger type for input 79 and whether the
+  interrupt fires on the board are **not measured**. If the interrupt is
+  used, (b) also needs a Zephyr AM62P devicetree (none exists in v4.5.0) and
+  the tail-byte fix in the options
   study. It is not ruled out and not shown to work.
 - **(c) yakogl's own polling client.** The thread numbers it needs are now
   known, and the proxy region bases are public (section 1). It is **allowed**
   in the sense that no fact found makes it impossible. Open: whether the
   R5F sees those regions at the same addresses as Linux (not read), and
   whether firmware grants host 30 the DSS devices (below). The header's
-  reason for polling (no interrupt) is under question, as above; if an
-  interrupt exists, polling is a choice and no longer a need.
+  reason for polling (no interrupt) is contradicted by the
+  [secure-proxy interrupt study](am62p-r5f-secproxy-irq-source.md) (line
+  found in TISCI and TI sources; not measured on the board); polling is then
+  a choice and no longer a need.
 - **For (b) and (c) alike: a gap remains.** Nothing read says whether host 30
   may switch DSS1 (232), DSS_DSI0 (231), DPHY_TX0 (238) or OLDI1_VD (244) on,
   or set their clocks. The board configuration files have no such list; the
@@ -188,8 +193,9 @@ section 4. No choice is made here.
 
 ## 5. Not found / not measured, in one list
 
-1. The AM62P TRM interrupt table: what VIM input 79 is, and whether the MCU
-   R5F core takes it as a secure proxy interrupt.
+1. The AM62P TRM VIM table's trigger type for input 79, and whether the
+   interrupt fires on the board (the line itself was found in TISCI and TI
+   sources: [am62p-r5f-secproxy-irq-source.md](am62p-r5f-secproxy-irq-source.md)).
 2. The R5F's address map for the secure proxy regions (same bus address as
    Linux, or another).
 3. Per-host permission to switch the DSS, DSI, D-PHY and OLDI devices, and to
@@ -198,5 +204,7 @@ section 4. No choice is made here.
 5. The BSP recipe that links the Toradex YAML files to the firmware image on
    the board, the firmware image's own version, and the configuration the
    board actually runs.
-6. Whether yakogl's header claim ("no SEC_PROXY line in its VIM") has a basis
-   the TISCI document does not show.
+6. yakogl's header claim ("no SEC_PROXY line in its VIM"): settled as far as
+   sources go, 2026-12-12: contradicted by TISCI and TI sources, see
+   [am62p-r5f-secproxy-irq-source.md](am62p-r5f-secproxy-irq-source.md). Its
+   board behaviour stays not measured (item 1).
