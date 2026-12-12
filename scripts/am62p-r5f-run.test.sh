@@ -172,6 +172,8 @@ check "normal: state file records weston" grep -q '^unit weston active$' "$SD/st
 check "normal: state file records other-unit" grep -q '^unit other-unit inactive$' "$SD/state"
 check "normal: state file records binding" grep -q "^bind $DRV display-dev bound\$" "$SD/state"
 check "normal: state file records originals" sh -c "grep -q '^orig_path=/lib/firmware\$' '$SD/state' && grep -q '^orig_fw=orig-fw\$' '$SD/state'"
+check "normal: log readable by other users" sh -c "[ \"\$(stat -c %a '$logf')\" = 644 ] && [ \"\$(stat -c %a '$SD')\" = 755 ]"
+check "normal: state file stays private" sh -c "[ \"\$(stat -c %a '$SD/state')\" = 600 ]"
 check "normal: state path printed" has "state: $SD/state"
 check "normal: log path printed" has "log: $logf"
 

@@ -402,6 +402,16 @@ cleanup() {
 			pathok=FAILED
 		fi
 	fi
+	# the run is usually root's: hand the log back to the login user by
+	# making it (and, when it lives there, the state directory) readable;
+	# the state file stays private
+	if [ -f "$log" ] && own_ok "$log"; then
+		chmod 644 "$log" 2>/dev/null
+		if [ "${log%/*}" = "$STATE_DIR" ] && own_ok "$STATE_DIR"; then
+			[ ! -f "$STATE_DIR/state" ] || chmod 600 "$STATE_DIR/state" 2>/dev/null
+			chmod 755 "$STATE_DIR" 2>/dev/null
+		fi
+	fi
 	echo "restored: firmware=$fwok firmware_class.path=$pathok"
 	echo "after: state=$(rd "$rp/state") firmware=$(rd "$rp/firmware") firmware_class.path=$(rd "$FWPARAM")"
 	echo "log: $log"
