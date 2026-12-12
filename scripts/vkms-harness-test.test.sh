@@ -15,6 +15,12 @@ trap 'exit 1' INT TERM
 
 mkdir -p "$T/bin" "$T/root/scripts" "$T/mod/kernel/drivers/gpu/drm/vkms" "$T/out"
 cp "$here/vkms-harness-test.sh" "$T/root/scripts/"
+# The checker is mocked: it records its argument and the log it was given.
+cat > "$T/root/scripts/check-fence-order.sh" <<'MOCK'
+echo "$*" >> "$MOCK_OUT/order.log"
+cp "$1" "$MOCK_OUT/order.input"
+exit "${MOCK_ORDER:-0}"
+MOCK
 : > "$T/kernel"
 printf '%s\n' \
 	'kernel/drivers/gpu/drm/vkms/vkms.ko: kernel/drivers/gpu/drm/dep.ko' \
@@ -50,6 +56,8 @@ cp "$d/commands.list" "$MOCK_OUT/commands.list"
 cp "$d/modules.list" "$MOCK_OUT/modules.list"
 echo "boot noise"
 echo "--- command: mocked"
+[ -z "$MOCK_VERDICT" ] || echo "$MOCK_VERDICT"
+echo "--- exit ${MOCK_EXIT:-0}: mocked"
 echo "VM_TEST_RESULT=$MOCK_RESULT"
 MOCK
 chmod +x "$T/bin/cargo" "$T/bin/timeout" "$T/bin/qemu-system-x86_64"
@@ -81,7 +89,7 @@ reset() {
 	mkdir "$T/out"
 	MOCK_RESULT=0
 	export MOCK_RESULT
-	unset VKMS_TIMEOUT
+	unset VKMS_TIMEOUT MOCK_VERDICT MOCK_EXIT MOCK_ORDER
 }
 has() { grep -q -- "$1" "$T/out/commands.list"; }
 
@@ -124,6 +132,37 @@ mkdir "$T/emptymod"
 check "no modules.dep exits 2" env VKMS_MODULES="$T/emptymod" sh -c "sh '$S' >/dev/null 2>&1; [ \$? -eq 2 ]"
 : > "$T/emptymod/modules.dep"
 check "no vkms module exits 2" env VKMS_MODULES="$T/emptymod" sh -c "sh '$S' >/dev/null 2>&1; [ \$? -eq 2 ]"
+
+# --fences: only the in-fence group, verdicts are the result.
+reset
+MOCK_RESULT=1
+MOCK_EXIT=1
+MOCK_VERDICT='VERDICT fence-hold FAIL'
+export MOCK_RESULT MOCK_EXIT MOCK_VERDICT
+check "--fences: a FAIL verdict is a result, exit 0" run --fences
+check "--fences: list is the fences group only" sh -c "[ \$(wc -l < '$T/out/commands.list') -eq 1 ]"
+check "--fences: auto source" has 'drm-harness --fence-source auto .*fences$'
+check "--fences: trace is requested" has -- '--trace /dev/console'
+check "--fences: verdict line is printed" grep -q 'VERDICT fence-hold FAIL' "$T/stdout"
+check "--fences: tagged as vkms VM, not a board" grep -q 'vkms VM.*not a board' "$T/stdout"
+check "--fences: check-fence-order.sh is run" test -s "$T/out/order.log"
+check "--fences: checker gets the command output" grep -q 'VERDICT fence-hold' "$T/out/order.input"
+MOCK_ORDER=1
+export MOCK_ORDER
+check "--fences: an order violation fails the run" status 1 sh "$S" --fences
+reset
+MOCK_RESULT=1
+export MOCK_RESULT
+check "--fences: no VERDICT line fails the run" status 1 sh "$S" --fences
+reset
+printf '%s\n' '/bin/drm-harness fences' > "$T/cmds"
+MOCK_VERDICT='VERDICT fence-hold PASS'
+export MOCK_VERDICT
+run --fences "$T/cmds"
+check "--fences with COMMANDS-FILE uses the file" grep -qx '/bin/drm-harness fences' "$T/out/commands.list"
+reset
+run
+check "default list has no fences line without --fences" sh -c "! grep -q 'fences' '$T/out/commands.list'"
 
 if [ "$fails" -ne 0 ]; then echo "$fails check(s) failed"; exit 1; fi
 echo "all checks passed"
