@@ -1,0 +1,61 @@
+#!/bin/bash
+# Test for release-producer-page-skeleton.py. Usage: bash scripts/release-producer-page-skeleton.test.sh
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+gen="$here/release-producer-page-skeleton.py"
+tmp=$(mktemp -d "${TMPDIR:-$here}/rpps.XXXXXX") || exit 2
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=1; }
+
+cat >"$tmp/pass.txt" <<'X'
+producers releases_passed_on=12 release_fences_passed_on=12 problems=0
+fences_sent=12
+fences_received=12
+fences_signalled_before_redraw=12
+buffers_with_two_fences=0
+verdict PASS fences sent 12, received 12, all signalled before the redraw
+X
+cat >"$tmp/blocked.txt" <<'X'
+verdict BLOCKED no OUT_FENCE_PTR on this CRTC
+fences_sent=0
+X
+printf '%s\n' '```' 'stray fence line' 'verdict FAIL tricky' 'fences_sent=1' >"$tmp/fence.txt"
+
+check_page() { # name file date
+    local n=$1 f=$2 d=$3 rc=0
+    grep -q "$d" "$f" || { bad "$n: date missing"; rc=1; }
+    grep -q 'portability evidence only' "$f" || { bad "$n: sentence missing"; rc=1; }
+    for c in check-fence-claims.sh check-timing-claims.sh check-no-board-secrets.sh check-no-farm-ids.sh; do
+        if ! (cd "$here/.." && sh "scripts/$c" "$f") >"$tmp/chk.out" 2>&1; then
+            bad "$n: $c"; sed 's/^/     /' "$tmp/chk.out"; rc=1
+        fi
+    done
+    [ $rc -eq 0 ] && ok "$n"
+}
+
+gen_page() { # name date [extra args]
+    local n=$1 d=$2; shift 2
+    python3 -I "$gen" --board rpi4 --soc-label 'BCM2711, vc4' --date "$d" \
+        --raw-dir release-producer-rpi4-"$d" "$@" >"$tmp/$n.md" || { bad "$n: generator failed"; return 1; }
+    check_page "$n" "$tmp/$n.md" "$d"
+}
+
+gen_page nosummary 2026-12-13
+gen_page withsummary 2026-12-14 --summary "$tmp/pass.txt"
+gen_page blocked 2026-12-15 --summary "$tmp/blocked.txt"
+gen_page fenced 2026-12-16 --summary "$tmp/fence.txt"
+grep -q 'fences_received' "$tmp/withsummary.md" && grep -q 'verdict PASS' "$tmp/withsummary.md" && ok "summary pasted" || bad "summary not pasted"
+grep -q 'BLOCKED' "$tmp/blocked.md" && ok "blocked noted" || bad "blocked not noted"
+
+for d in 2026-13-01 20261212 2026-02-30 "" x; do
+    if python3 -I "$gen" --board rpi4 --soc-label s --date "$d" --raw-dir r >/dev/null 2>&1; then
+        bad "malformed date accepted: '$d'"
+    else ok "malformed date rejected: '$d'"; fi
+done
+python3 -I "$gen" --board 'Bad Board' --soc-label s --date 2026-12-12 --raw-dir r >/dev/null 2>&1 \
+    && bad "bad board accepted" || ok "bad board rejected"
+
+[ $fail -eq 0 ] && echo "all passed" || echo "FAILED"
+exit $fail
