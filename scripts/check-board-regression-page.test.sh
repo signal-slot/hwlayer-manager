@@ -74,6 +74,18 @@ newdir uh; mkpage "$page"
 printf 'ssh %s\n' "root""@verdinhost" >>"$page"
 run "$page"; check "user@host" 1 'user@host found'
 
+newdir unit; mkpage "$page"
+printf '%s\n%s\n' "getty""@tty1 active" "serial-getty""@ttyS0 active" >>"$page"
+run "$page"; check "systemd getty unit instance" 0 'ok'
+
+newdir unitlogin; mkpage "$page"
+printf 'ssh %s\n' "root""@board" >>"$page"
+run "$page"; check "login not exempted" 1 'user@host found'
+
+newdir unitfake; mkpage "$page"
+printf 'ssh %s\n' "root""@tty1" >>"$page"
+run "$page"; check "login on tty-like host not exempted" 1 'user@host found'
+
 newdir tty; mkpage "$page"
 printf 'UART %s\n' "/dev/tty""USB0" >>"$page"
 run "$page"; check "tty path" 1 'serial/tty path found'

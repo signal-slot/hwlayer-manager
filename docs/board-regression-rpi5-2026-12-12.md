@@ -19,7 +19,7 @@ wrapper: [`scripts/board-regression-README.md`](../scripts/board-regression-READ
 
 This run is portability evidence (SoW §5.4: the HVS backend is a portability target;
 SoW §10: hardware integration scenarios, structured traces and camera verification).
-It counts toward none of M1, M2 or M3. M1 is the i.MX95 Linux run, M2 the i.MX95
+These runs never count toward M1, M2 or M3. M1 is the i.MX95 Linux run, M2 the i.MX95
 Zephyr comparison and M3 the AM62P run. No row of this page satisfies an acceptance
 condition of those milestones.
 
@@ -254,12 +254,12 @@ grew from 1640960 to 1743624 bytes, which is the new fence code. — read from s
 
 | Item | 2026-12-11 at `a36eab4` (observed 2026-12-11) | 2026-12-12 at `47a3064` (observed 2026-12-12) | Note |
 | --- | --- | --- | --- |
-| A2 picture | bar near x 0.46, blue distance 21.1, red 36.3 | a bar inside the blue sample region (near x 0.14-0.16), blue distance 39.0, red 37.0; tolerance 48.0 on both dates | same leg verdict (PASS); the margin was 9.0 this time. The bar position depends on when the picture is taken (as the 2026-12-11 baseline header says); a run that catches the bar more fully in that region can FAIL this leg, as on 2026-11-29 (54.0). Inferred: a capture-timing effect, not a change of the engine, since the A2 log and trace legs are the same |
-| A4 judged picture | sha256 `5898d93c...`, 47819 bytes | the same sha256 and size | the frozen revoke frame is byte-identical on both dates |
-| A6 after-recovery picture | sha256 `4f6e3a2c...`, 49951 bytes | the same sha256 and size | byte-identical |
-| A1, A3, A5, A6-before pictures | all `3e47760d...`, 49632 bytes | all `3e47760d...`, 49632 bytes | the same two-planes frame (see the weak-evidence note) |
-| A5 runner time | 102 s | 101 s | — |
-| A6 runner time | 200 s | 201 s | — |
+| Picture of A2 | bar near x 0.46, blue distance 21.1, red 36.3 | a bar inside the blue sample region (near x 0.14-0.16), blue distance 39.0, red 37.0; tolerance 48.0 on both dates | same leg verdict (PASS); the margin was 9.0 this time. The bar position depends on when the picture is taken (as the 2026-12-11 baseline header says); a run that catches the bar more fully in that region can FAIL this leg, as on 2026-11-29 (54.0). Inferred: a capture-timing effect, not a change of the engine, since the A2 log and trace legs are the same |
+| Judged picture of A4 | sha256 `5898d93c...`, 47819 bytes | the same sha256 and size | the frozen revoke frame is byte-identical on both dates |
+| After-recovery picture of A6 | sha256 `4f6e3a2c...`, 49951 bytes | the same sha256 and size | byte-identical |
+| Pictures of A1, A3, A5 and A6-before | all `3e47760d...`, 49632 bytes | all `3e47760d...`, 49632 bytes | the same two-planes frame (see the weak-evidence note) |
+| Runner time of A5 | 102 s | 101 s | — |
+| Runner time of A6 | 200 s | 201 s | — |
 | First shot of each pair | — | the first A1 shot still showed the tty1 console (the run had started 50 s before); every other first shot already showed the scene of its row (in A2 the bars had moved between the two shots). First and second shots differ in bytes also because of the two JPEG qualities (51, 52) | the KVM lag was again below 50 s for the second shot (observed 2026-12-12); not measured further |
 
 ## Notes

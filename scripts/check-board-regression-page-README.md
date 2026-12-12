@@ -26,6 +26,9 @@ Same style as `scripts/check-trace-log.sh`. POSIX sh plus awk and grep.
 5. No line holds an IPv4 address (0.0.0.0 and 127.0.0.1 allowed), a MAC
    address, `user@host`, `/dev/tty*` or `/dev/serial/*`. The patterns are
    copied from `scripts/check-no-board-secrets.sh`, which is not changed.
+   One narrow exception: a systemd unit instance of `getty@`, `serial-getty@`
+   or `autovt@` followed by a tty name (for example `getty@tty1 active`) is
+   not a login and is not reported as `user@host`.
 
 The baseline file's content is not checked here; the wrapper's baseline diff
 does that.

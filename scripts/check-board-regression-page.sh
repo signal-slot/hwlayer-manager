@@ -95,6 +95,7 @@ scan "MAC address" '(^|[^0-9A-Fa-f:-])(([0-9A-Fa-f]{2}:){5}|([0-9A-Fa-f]{2}-){5}
 scan "serial/tty path" "$tty_re" '/dev/ttyRPMSG'
 sed -E 's#actions/[A-Za-z0-9_.-]+@v[0-9][A-Za-z0-9.]*# #g;
 s#(^|[^A-Za-z0-9_])(user@host|repo@commit)([^A-Za-z0-9_.-]|$)# #g;
+s#(^|[^A-Za-z0-9_.-])(getty|serial-getty|autovt)@tty[A-Za-z0-9_]*([^A-Za-z0-9_.-]|$)# #g;
 s#[A-Za-z0-9_.-]+@example\.(com|org|net|invalid)# #g;
 s#[0-9]+x[0-9]+@[0-9]+(\.[0-9]+)?# #g;
 s#@[0-9a-f]{7,40}([^A-Za-z0-9_.-]|$)# #g' "$f" |
