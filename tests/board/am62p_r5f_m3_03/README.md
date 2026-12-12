@@ -48,6 +48,14 @@ Candidate parameters for the first board run are in
 the board). The run script's stop-file path is now observed on the board:
 [docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md).
 Scenes 9 to 12 have still not run on the board.
+Further source studies (read from source or inferred, not measured on the
+board): the latch-to-callback time D, as an inferred range, in
+[docs/m3-03-latch-callback-source.md](../../../docs/m3-03-latch-callback-source.md);
+the link of the image with the blockers patched in a scratch yakogl copy (not
+for the board) in
+[docs/am62p-r5f-patch-trial-link-2026-12-12.md](../../../docs/am62p-r5f-patch-trial-link-2026-12-12.md);
+and the float ABI for yakogl's Rust drivers in
+[docs/am62p-r5f-float-abi-source.md](../../../docs/am62p-r5f-float-abi-source.md).
 
 ## Scenes
 
@@ -130,10 +138,14 @@ checkout, run `scripts/check-yakogl-r5f-ready.sh`.
 `driver/zephyr/Kconfig.am62p` still has a `depends on ... ARM64` line, the
 configuration stops early with `needs environment: yakogl display drivers are
 64-bit only`, instead of failing deep inside yakogl's module. The guard stops
-only when a dependency is arm64-only: a lone `depends on ARM64` (no `||`) in
-the `YAKOGL_DRV_DSS_AM62P` or `YAKOGL_DRV_DSI_CDNS_J721E` config block. This
-is the same rule as `scripts/check-yakogl-r5f-ready.sh` B1, so a fix such as
-`ARM64 || CPU_CORTEX_R5` passes.
+only when a dependency of the `YAKOGL_DRV_DSS_AM62P` or
+`YAKOGL_DRV_DSI_CDNS_J721E` config names `ARM64` and has no `||`. A
+dependency is a `depends on` line, written on one line or over several with a
+trailing backslash, or an enclosing `if <expr>` ... `endif` block. Helper
+symbols are not followed. A fix such as `ARM64 || CPU_CORTEX_R5` passes. The
+rule is in `cmake/yakogl_kconfig_guard.cmake` and is the same as B1 in
+`scripts/check-yakogl-r5f-ready.sh`; the two must stay in step, and
+`scripts/check-yakogl-r5f-ready-guard.test.sh` checks both.
 
 `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
 app's overlay, which enables the display path.
