@@ -35,7 +35,10 @@
 //! - `dma_buf` (Linux only): the same `ioctl` declaration, one call each for
 //!   `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` and `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`,
 //!   and one `from_raw_fd` adopting the `sync_file` descriptor the export
-//!   installs.
+//!   installs;
+//! - `sync_file` (Linux only): the same `ioctl` declaration and one call
+//!   site for `SYNC_IOC_FILE_INFO`, used for the count and again for the
+//!   fence array (a `Vec` this crate owns).
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`
@@ -46,6 +49,9 @@
 
 #[cfg(target_os = "linux")]
 pub mod sw_sync;
+
+#[cfg(target_os = "linux")]
+pub mod sync_file;
 
 #[cfg(target_os = "linux")]
 pub mod dma_buf;
