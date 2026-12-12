@@ -1,7 +1,7 @@
 # check-evidence-tags.sh
 
 Checks that the i.MX95 and M2 docs use the evidence tags and that observations
-carry a date. Bash and awk only. It is a text check: it cannot tell whether a
+carry a date. POSIX sh and awk only. It is a text check: it cannot tell whether a
 claim is true. The rule is in `CONTRIBUTING.md`, "Measurements and hardware
 claims": the tags *observed*, *read from source* and *inferred* stay honest.
 
@@ -59,7 +59,7 @@ the line *inferred* or write *not measured*. This script does not fix docs.
 
 ## Self-test
 
-    bash scripts/check-evidence-tags.test.sh
+    sh scripts/check-evidence-tags.test.sh
 
 Uses the fixtures in `scripts/testdata/check-evidence-tags/` (pass, missing
 tag, undated observation, date in heading, legend line, wrapped legend, negations, real undated claims).
