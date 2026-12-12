@@ -73,7 +73,7 @@ HDMI-A-1 connected
 DISPLAY-GUARD none
 restore exit 0
 after: display-manager inactive    (and the other 13 units: inactive)
-getty@tty1 active
+(tty1 getty unit) active
 HDMI-A-1 connected
 harness processes: 0
 dmesg lines: 589
