@@ -4,7 +4,11 @@
  * Link probe (README.md): a stub struct ce_twoplane_hw in place of the DSS
  * driver binding (tests/board/am62p_r5f/src/hw_am62p.c). It touches no
  * register: the application plane only remembers its buffer, the safety
- * layer is two buffers in RAM, and every commit counts as latched at once.
+ * layer is two buffers in RAM, and the commits written so far count as
+ * latched at the next vsync (hw_stub_vsync), as the DSS latches its shadow
+ * registers at the next frame start. Until 2026-12-12 every commit counted
+ * as latched at once, which made scene 11's burst fail (README.md, "Burst
+ * release count").
  * It exists so that the scenes, the backend and the engine link for the R5F
  * without yakogl's display drivers. Never flashed; not a board result.
  */
@@ -36,6 +40,7 @@ static struct {
 	unsigned int back; /* index of the buffer safety_buffer() hands out */
 	bool premultiplied;
 	uint32_t commits;
+	uint32_t latched; /* commits taken at the last vsync */
 	ce_twoplane_vsync_cb_t cb;
 	void *cb_user;
 } stub;
@@ -101,7 +106,7 @@ static uint32_t stub_commit_count(const void *dev)
 static uint32_t stub_latched_count(const void *dev)
 {
 	(void)dev;
-	return stub.commits;
+	return stub.latched;
 }
 
 static void stub_set_vsync_callback(const void *dev, ce_twoplane_vsync_cb_t cb, void *user)
@@ -111,8 +116,13 @@ static void stub_set_vsync_callback(const void *dev, ce_twoplane_vsync_cb_t cb, 
 	stub.cb_user = user;
 }
 
+/* The frame start, in the vsync timer's interrupt: everything committed so
+ * far is latched, then the backend's callback runs (as the DSS's GO bit
+ * clears at the frame start before the driver's VP interrupt).
+ */
 void hw_stub_vsync(const void *dev)
 {
+	stub.latched = stub.commits;
 	if (stub.cb != NULL) {
 		stub.cb(dev, stub.cb_user);
 	}
