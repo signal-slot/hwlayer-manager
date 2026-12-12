@@ -259,6 +259,28 @@ check "previous run not restored refused (5)" rc_is 5
 check "stale state file kept" sh -c "[ \"\$(cat '$SD/state')\" = 'stale=1' ]"
 rm -rf "$SD"
 
+# 6b. option parsing and usage exits change nothing
+reset_all ok
+run
+check "no arguments: usage (2)" rc_is 2
+run "$img"
+check "one argument: usage (2)" rc_is 2
+run "$img" 1 "$stopfile" extra
+check "four arguments: usage (2)" rc_is 2
+run --bogus "$img" 1
+check "unknown option (2)" rc_is 2
+run --timeout abc "$img" 1
+check "non-numeric --timeout (2)" rc_is 2
+run --run-secs -1 "$img" 1
+check "negative --run-secs (2)" rc_is 2
+run --interval "" "$img" 1
+check "empty --interval (2)" rc_is 2
+run --log
+check "--log without value (2)" rc_is 2
+run "$img" 1 "$T/no-such-stop.list"
+check "missing stop file (2)" rc_is 2
+check "usage errors: nothing changed" untouched
+
 # 7. a failing stop keeps the core untouched and the state file for restore
 reset_all ok
 printf 'stop weston\nstop missing\n' > "$T/partial.list"
