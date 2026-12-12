@@ -216,6 +216,37 @@ check "crash: path restored" sh -c "[ \"\$(cat '$PARAM')\" = /lib/firmware ]"
 check "crash: firmware kept (crashed)" has 'restored: firmware=kept firmware_class.path=restored'
 check "crash: state file kept for restore" test -f "$SD/state"
 
+# 5a. the kernel refuses the start write. The fake dmesg is the hook: its
+# first call (the line count just before the start) turns the state file
+# read-only, so the write fails (as non-root); later calls show the kernel's reason.
+cat > "$T/bin/dmesg" <<EOF
+#!/bin/sh
+cat "$T/dmesg.txt"
+if [ -f "$T/refuse" ]; then
+	if [ -f "$T/refuse.seen" ]; then
+		echo "remoteproc1: Image is too small"
+	else
+		: > "$T/refuse.seen"
+		chmod 444 "$RP/state"
+	fi
+fi
+EOF
+reset_all ok
+: > "$T/refuse"
+rm -f "$T/refuse.seen"
+run "$img" 1
+check "refused start: exit 1" rc_is 1
+check "refused start: write failed kept" has 'start: write failed'
+check "refused start: no raw printf error" hasnt 'write error'
+check "refused start: kernel reason printed" has 'dmesg: remoteproc1: Image is too small'
+check "refused start: old dmesg lines not repeated" hasnt 'dmesg: dmesg 1'
+check "refused start: path restored" sh -c "[ \"\$(cat '$PARAM')\" = /lib/firmware ]"
+rm -f "$T/refuse" "$T/refuse.seen"
+chmod 644 "$RP/state"
+printf 'offline\n' > "$RP/state"
+
+# (exit 4 stderr line: covered in am62p-r5f-run-signals.test.sh)
+
 # 5b. trace0 never appears after the start: exit 1, firmware_class path restored
 reset_all notrace
 ROOT=$ROOT RPROC_FW_ROOT=$T AM62P_STATE_DIR=$SD RPROC_POLL=0.05 \

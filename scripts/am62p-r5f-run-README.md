@@ -60,12 +60,16 @@ addresses or credentials.
 
 Exit status: 0 ok (a capture that ran out of time without a `RESULT` line
 is a normal end and prints `note: no RESULT line ...`); 1 failure (a stop,
-unbind, start or trace failure, including a trace buffer that does not
+unbind, start or trace failure (a start the kernel refuses prints `start:
+write failed` on stderr and the `dmesg:` lines with the kernel's reason,
+without the shell's own `printf: write error`), including a trace buffer that does not
 appear after the start; the core restore is still attempted);
 2 usage or refused input; 3 refused, core not offline; 4 core restore
 failed after an otherwise good run (the firmware_class path, or, with the
-core offline, the firmware name could not be restored; a failed or
-signalled run keeps its own status); 5 previous run not restored (run
+core offline, the firmware name could not be restored; stderr gets one
+line, `restore failed: firmware_class.path` or `restore failed: firmware
+name` (both, comma separated, if both failed), besides the `restored:`
+line on stdout; a failed or signalled run keeps its own status); 5 previous run not restored (run
 `restore` on the state file first); 129, 130, 143 HUP, INT, TERM once the
 state file is being written. A signal while the stop file is applied
 prints `interrupted before the start; core untouched; run: ... restore
