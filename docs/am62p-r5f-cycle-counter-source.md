@@ -50,9 +50,12 @@ Things the manual excerpt cannot settle from here, each to be checked on the fir
 - Whether the Cortex-R5 integration lets the PMU count at all when the debug-enable inputs are tied off (`DBGEN`,
   `NIDEN`): inferred, not read.
 - Whether `PMCCNTR` keeps counting while the core sits in `WFI` (the idle thread does: `arch/arm/core/cortex_a_r/cpu_idle.c:55`
-  `SLEEP_IF_ALLOWED(__WFI)`). If the core clock is gated in `WFI`, the cycle counter stops and a measured span that
-  includes an idle period is **short** by the idle time. Inferred; this matters for the timeout and second-thread cases,
-  where the waiter sleeps. Cross-check below.
+  `SLEEP_IF_ALLOWED(__WFI)`). **Answered for this setup: it does not** (inferred, from figures observed 2026-12-12; see the
+  [readiness report](fences/am62p-r5f-readiness-2026-12-12.md)). Over the 50 ms timeout scene, `PMCCNTR` advanced only
+  185316 to 210034 cycles (observed 2026-12-12), while the 25 MHz counter showed about 50.5 ms over the same spans
+  (ticks25 1245492 to 1288458, means near 1262100, observed 2026-12-12). The scene is the only one whose span holds idle
+  time, so the counter stops in `WFI` in the idle thread (inferred). A span that includes idle time is therefore short by the
+  idle time; use the report's ticks25 column as the duration for such spans. The cycle column counts only cycles the core ran.
 - Whether `PMCR.D` is writable on this core: inferred. The app does not need it.
 
 ## 2. Width and wrap time
@@ -190,7 +193,8 @@ conversion does not lose precision at integer MHz. Report both the raw cycle del
 | The board definition sets no core clock; no TISCI client; no `clksel` | read from source |
 | TI ceiling of 800 MHz for the MCU R5F | secondary: a web-search snippet of the datasheet, the page not opened; treat as inferred |
 | `PMCR`, `PMCNTENSET`, `PMCCNTR`, `PMOVSR`, `PMUSERENR` encodings and bits; 32-bit width; divide-by-64 | inferred (ARM manuals not in the workspace) |
-| PMU works with this integration; counts through `WFI`; `D` writable | inferred, to be tested on the first run |
+| PMU works with this integration; `D` writable | inferred, to be tested on the first run |
+| `PMCCNTR` stops in `WFI` (idle thread); ticks25 is the duration for spans with idle time | inferred from figures observed 2026-12-12, [readiness report](fences/am62p-r5f-readiness-2026-12-12.md) |
 | Operating core clock on the Verdin | **not measured**; to be obtained by calibration against `TCRR` or from Linux |
 | Reading overhead in cycles; interrupt latency; scheduler cost; any ns figure | **not measured** |
 
