@@ -19,12 +19,14 @@ vkms runs only inside a QEMU VM, on nodes that can boot their own kernel image. 
 ```sh
 scripts/vkms-harness-test.sh                 # the built-in command list
 scripts/vkms-harness-test.sh COMMANDS-FILE   # your own command list
+scripts/vkms-harness-test.sh --fences        # only the in-fence scenarios F1-F4
 ```
 
-The script takes one optional positional argument and parses no flags:
+The script takes the optional flag `--fences` (first) and one optional positional argument:
 
 | Argument | Meaning |
 | --- | --- |
+| `--fences` | Run `drm-harness --fence-source auto --trace /dev/console fences` as the only command (a `COMMANDS-FILE`, if also given, replaces that line). See below. |
 | `COMMANDS-FILE` | Lines for vm-init's `/commands.list`, copied into the VM as is. Must be readable, else exit 2. Default: the list the script writes itself. |
 
 Environment variables:
@@ -52,6 +54,10 @@ All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`
 
 `video-ui` ends with `VERDICT video-ui BLOCKED` (exit 3: the engine refused the frame whole and the UI is shown without the video) when no vkms plane lists NV12. vm-init counts only exit 0 as a pass, so the script accepts a run whose only non-zero exit is `video-ui` with exit 3 and a `VERDICT video-ui BLOCKED` line; any other non-zero exit, `--- timeout` or `vm-init:` line still fails it. This is a vkms profile result, not a hardware one.
 
+### `--fences`
+
+Runs the in-fence group (F1-F4 of `docs/fences/imx95-board-check-design.md`) in the VM, with the engine trace written to the console. The verdicts are the result: the script prints a header tagging the run as a vkms VM with the kernel image and date, then runs `scripts/check-fence-order.sh` on the group's output (trace lines included); the `FENCE-SOURCE` and `VERDICT` lines are also kept in `target/vkms-harness/verdicts.txt`. Exit 0 if the group printed VERDICT lines and the checker found no violation, whatever the verdicts say; exit 1 on no VERDICT line, `--- timeout`, a `vm-init:` line or an order violation. Expected on vkms (`docs/fences/vkms-source.md`): F1 FAIL (vkms does not wait on a non-blocking commit); F3a BLOCKED (sw_sync cannot signal an error). `sw_sync` exists only if the VM kernel has `CONFIG_SW_SYNC` and vm-init mounted debugfs; otherwise the scenarios are BLOCKED `no fence source`. Record the result with kernel and date, tagged vkms; it never stands for hardware.
+
 ## Output
 
 - Commands' output (from the first `--- command:` line to `VM_TEST_RESULT=`) is printed to stdout.
@@ -68,7 +74,7 @@ All with `--seconds 1`: `two-planes`, `zorder-alpha`, `move`, `combos`, `rotate`
 
 ## Test
 
-`sh scripts/vkms-harness-test.test.sh` checks the script with cargo, timeout and qemu mocked on PATH. It needs no VM, no vkms and no root. It checks that every scenario of the built-in list is passed to the VM, that a failing VM run fails the script, that `VKMS_TIMEOUT` reaches `timeout`, and the exit-2 input errors.
+`sh scripts/vkms-harness-test.test.sh` checks the script with cargo, timeout and qemu mocked on PATH. It needs no VM, no vkms and no root. It checks that every scenario of the built-in list is passed to the VM, that a failing VM run fails the script, that `VKMS_TIMEOUT` reaches `timeout`, the exit-2 input errors, and `--fences` (list, tag, checker call, exit status).
 
 ## Relation to `scripts/vkms-vm-test.sh`
 

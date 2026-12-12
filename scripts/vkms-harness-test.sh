@@ -11,8 +11,18 @@
 # primary, eight overlay and one cursor plane, so some refusals are expected
 # and are the profile's, not the harness's.
 #
-# Usage: scripts/vkms-harness-test.sh [COMMANDS-FILE]
+# Usage: scripts/vkms-harness-test.sh [--fences] [COMMANDS-FILE]
 #   COMMANDS-FILE  lines for vm-init's /commands.list [default: the list below]
+#   --fences       run only the in-fence scenarios (docs/fences/imx95-board-check-design.md
+#                  F1-F4): `drm-harness --fence-source auto --trace /dev/console
+#                  fences`. Without COMMANDS-FILE this is the whole list. The
+#                  VERDICT lines are printed and the exit status is 0 if the
+#                  group ran and printed VERDICT lines, whatever they say: a
+#                  FAIL (F1 is expected to FAIL on vkms, which does not wait
+#                  on a non-blocking commit) or BLOCKED is the result, not a
+#                  script error. The trace goes to the console and
+#                  scripts/check-fence-order.sh runs on it afterwards.
+#                  vkms-VM result only, never a board result.
 #
 # Environment:
 #   VKMS_KERNEL   kernel image       (default: /usr/src/linux/arch/x86/boot/bzImage)
@@ -31,6 +41,8 @@ modules=${VKMS_MODULES:-/lib/modules/$(uname -r)}
 vm_timeout=${VKMS_TIMEOUT:-900}
 target=x86_64-unknown-linux-musl
 work=$root/target/vkms-harness
+fences=
+if [ "${1:-}" = --fences ]; then fences=1; shift; fi
 commands=${1:-}
 
 [ -r "$kernel" ] || { echo "kernel image not readable: $kernel" >&2; exit 2; }
@@ -48,6 +60,11 @@ cp "target/$target/release/drm-harness" "$work/root/bin/drm-harness"
 
 if [ -n "$commands" ]; then
     cp "$commands" "$work/root/commands.list"
+elif [ -n "$fences" ]; then
+    # sw_sync is there only if the VM kernel has CONFIG_SW_SYNC (vm-init
+    # mounts debugfs); otherwise the verdicts are BLOCKED no fence source.
+    echo "/bin/drm-harness --fence-source auto --trace /dev/console fences" \
+        > "$work/root/commands.list"
 else
     h="/bin/drm-harness --seconds 1"
     cat > "$work/root/commands.list" <<EOF
@@ -124,6 +141,21 @@ timeout "$vm_timeout" qemu-system-x86_64 $accel -smp 2 -m 1024 -nographic -vga n
 # Show the commands' output only; the full console is kept in console.log.
 # Not anchored: the first line follows the firmware's escape sequences.
 sed -n '/--- command: /,/^VM_TEST_RESULT=/p' "$work/console.log" | sed 's/^.*--- command: /--- command: /'
+if [ -n "$fences" ]; then
+    # The group's own verdicts are the result; its exit code (1 on a FAIL,
+    # 3 on BLOCKED) is not a failure of the run. Only a VM that broke is.
+    if grep -q '^--- timeout\|^vm-init:' "$work/console.log"; then exit 1; fi
+    echo "--- vkms VM, kernel image $kernel, $(date +%Y-%m-%d): not a board"
+    grep '^VERDICT \|^FENCE-SOURCE ' "$work/console.log" > "$work/verdicts.txt" || true
+    [ -s "$work/verdicts.txt" ] || { echo "no VERDICT line from the fences group" >&2; exit 1; }
+    if [ -f "$root/scripts/check-fence-order.sh" ]; then
+        sed -n '/--- command: /,/^--- exit /p' "$work/console.log" > "$work/fences.log"
+        sh "$root/scripts/check-fence-order.sh" "$work/fences.log" || exit 1
+    else
+        echo "scripts/check-fence-order.sh not found: order not checked"
+    fi
+    exit 0
+fi
 grep -q '^VM_TEST_RESULT=0' "$work/console.log" && exit 0
 # vm-init passes only commands that exit 0, but video-ui exits 3 with
 # VERDICT video-ui BLOCKED where no vkms plane lists NV12 (a vkms result,
