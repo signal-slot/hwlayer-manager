@@ -72,11 +72,16 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
   showed all twelve app lines; the system timer runs. The board was
   rebooted into Torizon afterwards (`TORIZON UP`).
 - 2026-12-11 (b), after the `trace0` fix (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh --run-secs 15` exit 0 with all twelve app lines.
+- 2026-12-12 (observed 2026-12-12): [docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md), `scripts/am62p-r5f-run.sh --run-secs 15` with this image and a stop file of two `stop` lines, exit 0, all twelve app lines; `restore` exit 0.
 
 ## Not checked
 
 - The run script's stop path with a non-empty stop file: the 2026-12-11 (b)
-  run used an empty one.
+  run used an empty one. Now observed 2026-12-12 ([docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md)):
+  a stop file with two `stop` lines, both units stopped, this image run with
+  exit 0, and `restore` started both units again (`active`). The `unbind`
+  lines were not measured: no device was found that is safe to unbind and
+  unrelated to the R5F.
 - The UART console: the board runs used the trace buffer only.
 - The timer question below was answered by the 2026-12-11 board run: the
   timer runs (ticks 1000 ms apart). The text is kept for the record. The board
