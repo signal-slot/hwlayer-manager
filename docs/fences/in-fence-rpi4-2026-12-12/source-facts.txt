@@ -1,0 +1,49 @@
+# Read-only fence-source facts, Raspberry Pi 4, observed 2026-12-12 (board date -u 01:42:01 UTC).
+# Commands run as the ordinary lease user; sudo -n used only for ls of the
+# sw_sync node and for dmesg (read-only). Nothing mounted, no module loaded,
+# no kernel/DRM/udev/seat configuration changed.
+# Lines below are verbatim command output; '$ ' lines are the commands.
+$ uname -r
+6.12.62+rpt-rpi-v8
+$ cat /proc/device-tree/model
+Raspberry Pi 4 Model B Rev 1.4
+$ grep debugfs /proc/mounts
+debugfs /sys/kernel/debug debugfs rw,nosuid,nodev,noexec,relatime 0 0
+$ ls -ld /sys/kernel/debug
+drwxr-x--- 44 root sudo 0 Jan  1  1970 /sys/kernel/debug
+$ ls -l /sys/kernel/debug/sync/sw_sync
+ls: cannot access '/sys/kernel/debug/sync/sw_sync': No such file or directory
+(exit 2)
+$ sudo -n ls -l /sys/kernel/debug/sync/sw_sync
+ls: cannot access '/sys/kernel/debug/sync/sw_sync': No such file or directory
+(exit 2)
+$ sudo -n ls /sys/kernel/debug/sync/
+ls: cannot access '/sys/kernel/debug/sync/': No such file or directory
+$ ls -l /proc/config.gz
+ls: cannot access '/proc/config.gz': No such file or directory
+$ grep -E 'CONFIG_(SW_SYNC|SYNC_FILE|DEBUG_FS)[= ]' /boot/config-6.12.62+rpt-rpi-v8
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
+CONFIG_DEBUG_FS=y
+# The same three lines are in every other /boot/config-* on the board
+# (6.12.47+rpt-rpi-v8, 6.12.47+rpt-rpi-2712, 6.12.62+rpt-rpi-2712,
+# 6.6.31+rpt-rpi-v8, 6.6.31+rpt-rpi-2712).
+$ ls /sys/class/drm
+card0
+card1
+card1-HDMI-A-1
+card1-HDMI-A-2
+card1-Writeback-1
+renderD128
+version
+$ cat /sys/class/drm/card1-HDMI-A-1/status
+connected
+$ cat /sys/class/drm/card1-HDMI-A-2/status
+disconnected
+$ systemctl is-active display-manager lightdm gdm sddm greetd weston  (one by one)
+display-manager inactive
+lightdm inactive
+gdm inactive
+sddm inactive
+greetd inactive
+weston inactive

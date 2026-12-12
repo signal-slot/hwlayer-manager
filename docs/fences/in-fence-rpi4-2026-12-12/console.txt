@@ -1,0 +1,20 @@
+# Kernel messages during the run, observed 2026-12-12.
+#
+# Serial console (serial-pi4): leased but not usable in this session. The
+# connected serial service reported, at 01:41Z and again after the run,
+#   "unavailable: the adapter closed the connection" and then
+#   "unavailable: the adapter ... is busy (busy: another client is connected);
+#    someone else is connected to this console outside the farm".
+# No byte was read from or written to the console.
+#
+# Substitute, over ssh: `sudo -n dmesg | wc -l` was saved just before
+# display-guard started (509 lines, last line at 19.80 s uptime, docker
+# bridge messages from boot), and `sudo -n dmesg | tail -n +510` was
+# printed right after the harness ended (see run-output.txt, between "---"
+# and "dmesg-end"). It printed nothing:
+#
+# --- new dmesg lines during the run ---
+# (none)
+# --- end ---
+#
+# ssh did not drop at any point, so no recovery through the console was needed.
