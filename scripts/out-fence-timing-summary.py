@@ -5,12 +5,16 @@
   python3 -I out-fence-timing-summary.py LOG [LOG...]
 
 See out-fence-timing-summary-README.md. Fields are read by name; unknown
-fields are ignored. Exit 0 ok, 1 no records or a malformed record, 2 usage.
+fields are ignored. Numbers only: it judges nothing (the order inside the
+kernel is not visible from user space). Exit 0 ok, 1 no records or a
+malformed record, 2 usage.
 """
 import sys
 
 YESNO = ("yes", "no")
-INTS = ("frame", "fence_minus_flip_ns")
+# Fields the harness prints in every record (Sample::record).
+REQUIRED = ("frame", "out_fence", "fence_at_commit", "same_wakeup", "release_fence")
+INTS = ("frame", "fence_minus_flip_ns", "t_flip_readable_ns", "t_flip_kernel_ns")
 
 
 class Malformed(Exception):
@@ -24,7 +28,7 @@ def parse(line):
         if not eq or not key:
             raise Malformed("bad field %r" % tok)
         rec[key] = val
-    for key in ("frame", "same_wakeup", "release_fence"):
+    for key in REQUIRED:
         if key not in rec:
             raise Malformed("missing field %s" % key)
     for key in INTS:
@@ -33,12 +37,14 @@ def parse(line):
     k = rec.get("kernel_fence_minus_flip_ns")
     if k is not None and k != "none":
         rec["kernel_fence_minus_flip_ns"] = to_int("kernel_fence_minus_flip_ns", k)
-    if rec["same_wakeup"] not in YESNO:
-        raise Malformed("same_wakeup must be yes or no: %r" % rec["same_wakeup"])
+    for key in ("out_fence", "fence_at_commit", "same_wakeup"):
+        if rec[key] not in YESNO:
+            raise Malformed("%s must be yes or no: %r" % (key, rec[key]))
     if rec["release_fence"] not in ("yes", "no", "none"):
         raise Malformed("release_fence must be yes, no or none: %r" % rec["release_fence"])
-    if rec.get("out_fence", "yes") == "yes" and "fence_minus_flip_ns" not in rec:
-        raise Malformed("missing field fence_minus_flip_ns")
+    # The harness leaves fence_minus_flip_ns (and the times it is made of)
+    # out when the flip or the fence was not seen within its timeout, so a
+    # missing value is a valid record of a FAIL run, not a malformed one.
     return rec
 
 
@@ -77,7 +83,7 @@ def summarise(path):
            "frames %d (excluding frame 0, the modeset)" % len(fr),
            "same_wakeup yes=%d" % sum(1 for r in fr if r["same_wakeup"] == "yes"),
            stats("fence_minus_flip_ns", [r["fence_minus_flip_ns"] for r in fr
-                                         if r.get("out_fence", "yes") == "yes"]),
+                                         if r["out_fence"] == "yes" and "fence_minus_flip_ns" in r]),
            "release_missing %d" % sum(1 for r in fr if r["release_fence"] != "yes")]
     if any("kernel_fence_minus_flip_ns" in r for r in fr):
         vals = [r["kernel_fence_minus_flip_ns"] for r in fr
@@ -86,8 +92,32 @@ def summarise(path):
         out.append("kernel_fence_minus_flip_ns frames_with_value %d" % len(vals))
     else:
         out.append("kernel timestamp: not measured")
+    out.extend(all_records(recs))
     out.append(verdict if verdict is not None else "VERDICT none")
     return out
+
+
+def all_records(recs):
+    """Lines over every record, frame 0 included."""
+    def count(key, val):
+        return sum(1 for r in recs if r[key] == val)
+
+    fenced = [r for r in recs if r["out_fence"] == "yes" and "fence_minus_flip_ns" in r]
+    return [
+        "records %d (all frames, frame 0 included)" % len(recs),
+        "out_fence yes=%d no=%d" % (count("out_fence", "yes"), count("out_fence", "no")),
+        "fence_at_commit yes=%d" % count("fence_at_commit", "yes"),
+        "same_wakeup_all yes=%d no=%d" % (count("same_wakeup", "yes"), count("same_wakeup", "no")),
+        "release_fence yes=%d no=%d none=%d" % (count("release_fence", "yes"),
+                                               count("release_fence", "no"),
+                                               count("release_fence", "none")),
+        stats("fence_minus_flip_ns_all", [r["fence_minus_flip_ns"] for r in fenced]),
+        stats("fence_minus_flip_ns_not_at_commit", [r["fence_minus_flip_ns"] for r in fenced
+                                                    if r["fence_at_commit"] != "yes"]),
+        stats("flip_readable_minus_kernel_ns",
+              [r["t_flip_readable_ns"] - r["t_flip_kernel_ns"] for r in recs
+               if "t_flip_readable_ns" in r and "t_flip_kernel_ns" in r]),
+    ]
 
 
 def main(argv):
