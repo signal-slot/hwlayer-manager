@@ -248,6 +248,7 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/rk3588-vendor-vop2-source.md`](docs/rk3588-vendor-vop2-source.md): Rockchip vendor kernel 6.1 compared with mainline 6.18.
 - [`docs/rk3588-vop2-formats-source.md`](docs/rk3588-vop2-formats-source.md): per-window-class formats, modifiers and transforms.
 - [`docs/rk3588-vop2-limits-source.md`](docs/rk3588-vop2-limits-source.md): input, line-buffer and scaling limits.
+- [`docs/rk3572-display-source.md`](docs/rk3572-display-source.md): RK3572 (Forlinx OK3572-C) display path, kernel and fence config, read from source.
 - [`docs/rk3588-vop2-scale-source.md`](docs/rk3588-vop2-scale-source.md): scaling per window class.
 - [`docs/rk3588-vc4-profiles.md`](docs/rk3588-vc4-profiles.md): `DriverProfile` variants for RK3588 and Raspberry Pi.
 - [`docs/rk3588-vc4-board-procedure.md`](docs/rk3588-vc4-board-procedure.md): board session procedure for NanoPC-T6, Raspberry Pi 5 and reTerminal.
