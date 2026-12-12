@@ -298,3 +298,73 @@ SYMBOL __aeabi_memclr4: libcomposition_engine.a(compiler_builtins-<hash>.compile
   scratch copy (not measured).
 - The B1 to B4 changes are the smallest that build. They are not checked
   against yakogl's own tests or CI (not measured).
+
+## Rerun at yakogl `686abdc8` (2026-12-12)
+
+Host rerun, scratch copy only. The same rules as at the top of this file
+hold: the patched yakogl is not `main`, the image was built and linked on the
+host only, it **was not run and is not for the board**, and no patch or build
+output is kept in this repository. This section is the only change.
+
+Inputs, observed (2026-12-12, host):
+
+- yakogl `main` at `686abdc82c3d466482f9967b96ca2a3e1ad8cba1` (committed
+  2026-12-12), cloned into the machine's dependency cache and left unchanged;
+  the scratch copy is a second clone of it in the task's temporary
+  directory. Earlier trials used `6fe487a4` and `75ef5572142`.
+- `git diff --stat 6fe487a46183 686abdc82c3d -- driver` is not empty
+  (28 files, mostly STM32MP2 and i.MX 95 additions). Within the files the
+  patches touch, `driver/zephyr/CMakeLists.txt` gained 6 lines and
+  `driver/rust` gained STM32MP2 sources and a `Cargo.toml` entry; the
+  anchors the patches use were unaffected (below).
+- Same toolchain as the earlier trials: Zephyr `v4.5.0`, Zephyr SDK 1.0.1,
+  `armv7r-none-eabihf` Rust target. The build command is the one in the app
+  README, run from the Zephyr workspace with `YAKOGL_DIR` set to the scratch
+  copy and the build directory in the task's temporary directory.
+
+Patch results, observed (2026-12-12, scratch copy). The earlier trials kept
+no patch file, so each patch was rewritten from the prose above (the patch
+was reapplied by a script that requires its anchor text to occur exactly
+once; none failed):
+
+| Patch | Applied unchanged? | Observed |
+|---|---|---|
+| B1 Kconfig | yes | both `depends on ARM64` lines (DSS, DSI) in `Kconfig.am62p` found and deleted |
+| B2 CMake | yes | the `if(NOT CONFIG_ARM64)` block and the `YAKOGL_DRIVERS_RUST_TARGET` default matched at `:184` as before; replaced as described |
+| B3 Rust asserts | yes | `lp()` added to `lib.rs`; every LP64 number of `YdEnv`, `DssData`, `YdCdnsDsiData` and `GmListScene` found once and given its 32-bit value; `cargo check --locked -p yakogl-drivers --features am62p --target armv7r-none-eabihf` passes |
+| B4 header | yes | the i.MX 95 pins at `:1292-1293` and `:1358-1359` and the `#error` at `:3058-3059` are at the lines of the first trial; the header compiles with `arm-zephyr-eabi-gcc -mcpu=cortex-r5 -mfloat-abi=hard -mfpu=vfpv3-d16 -std=c11 -fsyntax-only` and with the host `gcc`, no diagnostic |
+| B5 stub | yes | `tisci_none.c` with the nine `tisci_poll.h` functions returning `-ENOTSUP`, and the `yakogl_drv_tisci_none` library after the `CONFIG_YAKOGL_DRV_TISCI_ZEPHYR` block |
+
+"Unchanged" means the same change in the same place. The 52 B4 pins were
+picked from the LP64 block by structure name and halved or lowered by the
+B3 numbers, not typed in again (inferred: equal to the first trial's, not
+compared byte for byte).
+
+Build and link, observed (2026-12-12, host): host time 18 s, exit status 0,
+159 build steps, `zephyr.elf` links, no warning in the log, no undefined
+reference. There is no new blocker.
+
+- `zephyr.elf` 1783940 bytes, sha256 starts with `374c69377a56f1c1` (a hash
+  of this scratch build only; it changes with any input).
+- `arm-zephyr-eabi-size`: text 126668, data 132, bss 9084187, dec 9210987.
+  The same numbers as the 2026-12-12 `75ef5572142` link (inferred: the
+  sections did not move).
+- Memory report: RAM 9194304 B of 12 MB (73.07 %), ATCM 288 B of 32 KB,
+  RSC_TABLE 68 B, RAM_CONSOLE 16 KB of 64 KB.
+- The map has 24 lines naming `tisci_none` (the stub's sections).
+
+`__aeabi_memclr4`, observed (2026-12-12), `python3 -I
+scripts/map-symbol-provider.py zephyr/zephyr.map __aeabi_memclr4`:
+
+```
+SYMBOL __aeabi_memclr4: libcomposition_engine.a(compiler_builtins-<hash>.compiler_builtins.<hash>-cgu.131.rcgu.o) section .text.__aeabi_memclr4
+  pulled in by libcomposition_engine.a(composition_core-<hash>.composition_core.<hash>-cgu.0.rcgu.o) (__aeabi_memclr4)
+```
+
+The supplier is the `compiler_builtins` member of the engine's
+`libcomposition_engine.a`, as in the earlier trials. Inferred: yakogl's
+weak copy in `libyakogl_drivers.a` is still not the supplier, and a changed
+link order could change that, so the map is read on every image.
+
+Not measured: a run of the image, the aarch64 build, the B6 and B7 runtime
+questions, whether B5's stub is what the owner wants.
