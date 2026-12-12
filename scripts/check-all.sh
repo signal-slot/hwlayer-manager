@@ -227,6 +227,7 @@ if [ "$lint" -eq 1 ]; then
         am62p-r5f-repeat-runs: am62p-sweep-summary:python3 \
         am62p-r5f-linkprobe-session-dryrun: am62p-r5f-pmu-calib:python3 \
         am62p-r5f-board-report-skeleton:python3 \
+        am62p-r5f-readiness-session-dryrun: am62p-r5f-readiness-summary:python3 \
         check-am62p-r5f-readiness-report: check-am62p-r5f-exit-paths-report: \
         check-am62p-r5f-linkprobe-repeat-report: check-torizon-final: \
         check-x10-am62p-citations:; do
@@ -247,6 +248,14 @@ if [ "$lint" -eq 1 ]; then
         fi
         step "script test $t" bash "$f"
     done
+    # The readiness board app's own host test lives next to the app (it honours
+    # TMPDIR through mktemp, like the tests above).
+    f=tests/board/am62p_r5f_readiness/host/check-readiness-log.test.sh
+    if [ ! -f "$f" ]; then
+        echo "SKIP  script test check-readiness-log: $f does not exist"
+    else
+        step "script test check-readiness-log" sh "$f"
+    fi
     # The link-probe check needs the Zephyr environment (ZEPHYR_WORKSPACE,
     # ZEPHYR_SDK_INSTALL_DIR, YAKOGL_DIR); without it the script prints a
     # "SKIP: <reason>" line and exits 0, which is a skip, not a pass.
