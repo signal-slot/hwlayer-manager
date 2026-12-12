@@ -82,3 +82,14 @@ If step 1 shows the addresses equal the symbols and the picture is correct, B7 i
 - It did not build the image or read the new image's map; no link of the pinned yakogl driver exists. [not measured]
 - It did not read the TI technical reference for the RAT or the MCU R5F's boot state. [not measured]
 - It did not read Zephyr's `arm_mpu` regions for the `DRAM` region (the cached or non-cached attribute). [not measured]
+
+## Recheck (2026-12-12, yakogl 686abdc82c3d466482f9967b96ca2a3e1ad8cba1)
+
+Question: do the yakogl lines cited in section 1 still say the same at yakogl `main`? The head read is `686abdc82c3d466482f9967b96ca2a3e1ad8cba1` (2026-12-11), 80 commits after the pinned `cff840fa56bc67393457931325f37719f2044849`. The earlier text above is not rewritten.
+
+- None of the three cited files changed between the two commits: `git log` and `git diff --stat` over `driver/drivers/display/display_am62p_dss_rust.c`, `driver/rust/src/soc/am62p/dss.rs` and `driver/rust/src/ip/ti_dss7.rs` are empty for the range. [read from source]
+- Lines that match at the new head as cited: `display_am62p_dss_rust.c:73-74` (the two `static uint32_t` buffers with `__noinit __aligned(64)`; the `__noinit` comment at 67), `:364-365` (CPU address widened to `uint64_t` and stored as `safety_buf`), `:350-353` (`CONFIG_MMU` or `*base[i] = phys`), `dss.rs:112` (the comment "bus addresses; the A53 maps DDR 1:1"). [read from source]
+- Cited lines that were slightly off already at the pinned commit, and are the same at the new head: the cache flush of both buffers after the clear is at `display_am62p_dss_rust.c:362-363`, not 360-361 as section 1 says (the `memset` calls are at 358-359); `safety_back` and `safety_front_addr` are at `dss.rs:188-191` and `193-196`, not 189-194; `plane_set_address` with the `BA_0`/`BA_EXT_0` writes (`addr as u32`, `addr >> 32`) is at `ti_dss7.rs:297-303`, not 298-302. The statements in section 1 are right; only these line numbers are off by one to two. [read from source]
+- No line moved or changed its content because of the 80 commits. Nothing in these three files was moved, renamed or edited. [read from source]
+- Does the B7 conclusion still hold? Yes: the driver still stores the CPU address of each buffer as the DSS bus address with no translation, so on the 32-bit R5F the extended word is 0, and whether that equals the real bus address still depends on the R5F's DDR view, which this recheck did not read. The conclusion of the study, and the board observation of section 6 that settles it, are unchanged. [inferred]
+- Not measured: whether any other file of the 80 commits adds a translation hook outside the three cited files (only the cited paths were checked); the R5F side (section 2) was not re-read. [not measured]
