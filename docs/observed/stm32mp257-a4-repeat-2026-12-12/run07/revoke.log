@@ -1,0 +1,19 @@
+harness version=0.1.0 scenario=revoke args="--source kernel-lease --frames 60 --buffers 3 --seconds 3 --trace /tmp/a4.oppVsD/main/run07/A4/revoke.trace revoke"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=32 connector_name=HDMI-A-1 crtc=41 primary=34 overlays=42,49 objects=5
+session scenario=revoke source=kernel-lease device=/dev/dri/card0 driver=stm profile=generic producers=local
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+lease_check leased_planes=34,42,49 engine_planes=34,42,49 not_leased=- leased_not_seen=- outputs=1
+step label=revoke frames_before=60 buffers_per_plane=3 expect="white bars sweep, then the lease is revoked and the picture stops changing"
+assign step=revoke layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=revoke layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=revoke layers=2 assigned=2 planes=34,42
+before_revoke frames=60 releases=118 on_screen=3,6
+lease_revoked lessee=1
+revoke_result first_attempt=Err(Backend(DeviceLost)) first_attempt_us=7858 second_attempt=Err(Plan(UnknownOutput(OutputId(41)))) device_lost_events=1 released=3,6 still_busy=- outputs_after=0 planes_after=0 events=Released{buffer:BufferId(3)},Released{buffer:BufferId(6)},DeviceLost
+hold step=revoke seconds=3
+resources scenario=revoke wall_ms=4040 cpu_user_ms=190 cpu_sys_ms=300 cpu_pct=12.1 rss_kib=1260 peak_rss_kib=1260
+VERDICT revoke PASS 60 frames on planes 34,42, then revoked: DeviceLost once, buffers 3,6 released
+trace lines=365 failed=0
