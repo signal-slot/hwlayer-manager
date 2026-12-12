@@ -164,6 +164,24 @@ py "$root/absent.py" "$root/nf.json" none && ok "12 cache-no-flush has no absent
 py "$tool" expect --hold "HOLD 9 producer-stop-a: expect app blue, safety rect left" --width $W --height $H > "$root/o.json"
 py "$root/absent.py" "$root/o.json" none && ok "other holds have no absent entry" || bad "other hold has absent"
 
+# Colour matrix: an EXPECT for each application colour against a picture of
+# each colour (blue, green, yellow, white, magenta): passes only on the diagonal,
+# so a broken yellow, white or magenta classification fails here. Magenta has
+# no EXPECT (refused above), only a picture: it must fail against every one.
+for ec in blue green yellow white; do
+    py "$tool" expect --hold "HOLD 10 matrix: expect app $ec, safety rect left" --width $W --height $H > "$root/mx.json"
+    for pc in blue green yellow white magenta; do
+        # shellcheck disable=SC2046
+        py "$root/render.py" $(rgb "$pc") left $W $H "$root/mx.ppm"
+        py "$cam" "$root/mx.ppm" "$root/mx.json" > /dev/null; rc=$?
+        if [ "$ec" = "$pc" ]; then
+            [ $rc -eq 0 ] && ok "matrix: $pc picture passes expect $ec" || bad "matrix: $pc picture fails expect $ec"
+        else
+            [ $rc -ne 0 ] && ok "matrix: $pc picture fails expect $ec" || bad "matrix: $pc picture passes expect $ec"
+        fi
+    done
+done
+
 # Rejected input: exit 2.
 while IFS= read -r args; do
     eval "py \"\$tool\" expect --width $W --height $H $args" > /dev/null 2> "$root/rej.err"
