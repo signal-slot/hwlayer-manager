@@ -342,7 +342,7 @@ echo "6.1 bad" > "$root/kern/kernel"
 bundle_run bbad "$root/kern"
 if [ $brc -eq 2 ]; then ok "bundle: a bad RUNDIR/kernel is a usage error"; else bad "bundle bad kernel file (exit $brc)"; fi
 
-# bundle --soc bcm2711, rk3588, stm32mp257 and imx8mp are accepted; an unknown soc is refused.
+# bundle --soc bcm2711, rk3588, rk3572, stm32mp257 and imx8mp are accepted; an unknown soc is refused.
 mkdir "$root/b2711" "$root/bunk"
 BOARD_RUN_BUNDLE_DATE=2026-01-01 BOARD_RUN_BUNDLE_UNAME=0.0-test \
 	sh "$tool" bundle "$root/good" --soc bcm2711 --out "$root/b2711" > /dev/null 2> "$root/b2711.err"; rc=$?
@@ -350,7 +350,7 @@ bf=$root/b2711/scenarios-2026-01-01-regression-bcm2711.txt
 if [ $rc -eq 0 ] && [ -f "$bf" ] && grep -q '^SCENARIO display-recovery PASS$' "$bf"; then
 	ok "bundle: --soc bcm2711 is accepted"
 else bad "bundle bcm2711 (exit $rc)"; cat "$root/b2711.err"; fi
-for s in rk3588 stm32mp257 imx8mp; do
+for s in rk3588 rk3572 stm32mp257 imx8mp; do
 	mkdir "$root/b$s"
 	BOARD_RUN_BUNDLE_DATE=2026-01-01 BOARD_RUN_BUNDLE_UNAME=0.0-test \
 		sh "$tool" bundle "$root/good" --soc $s --out "$root/b$s" > /dev/null 2> "$root/b$s.err"; rc=$?

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mark refused-commit, flip-timeout and underrun lines in a VOP2/vc4 dmesg.
 
-  drm-dmesg-scan.py [DMESG|-] --soc rk3588|bcm2711|bcm2712
+  drm-dmesg-scan.py [DMESG|-] --soc rk3588|rk3572|bcm2711|bcm2712
 
 Reads a dmesg text capture (file or stdin) and prints one line per matching
 kernel line:
@@ -22,8 +22,10 @@ and revision, in drm-dmesg-scan-README.md. Python 3, standard library only.
 import re
 import sys
 
-GENERIC = ("rk3588", "bcm2711", "bcm2712")
-RK = ("rk3588",)
+# rk3572 is treated like rk3588: both use the Rockchip VOP2 DRM driver
+# (`rockchip`), and the patterns below are per driver, not per board.
+GENERIC = ("rk3588", "rk3572", "bcm2711", "bcm2712")
+RK = ("rk3588", "rk3572")
 VC4 = ("bcm2711", "bcm2712")
 
 # (category, regex, socs). First match per line wins; order matters.
@@ -71,7 +73,7 @@ SOCS = GENERIC
 def usage(msg):
     sys.stderr.write("drm-dmesg-scan.py: %s\n" % msg)
     sys.stderr.write(
-        "usage: drm-dmesg-scan.py [DMESG|-] --soc rk3588|bcm2711|bcm2712\n")
+        "usage: drm-dmesg-scan.py [DMESG|-] --soc rk3588|rk3572|bcm2711|bcm2712\n")
     return 2
 
 
