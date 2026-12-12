@@ -56,6 +56,42 @@ source: `git log cff840fa56bc..92196679aba0` on `driver/drivers`,
 is empty). So the line numbers below still hold (inferred). yakogl was not
 changed.
 
+## Recheck 3 (2026-12-12)
+
+yakogl `main` still has B1 to B5. `sh scripts/check-yakogl-r5f-ready.sh` was
+run on 2026-12-12 on a fresh clone of <https://github.com/signal-slot/yakogl>
+at `main`, commit `8e808cf7ffaab31b5f25fbccad939118bf9a369f` (committed
+2026-12-12), 63 commits after `92196679aba0`. The script exited 1 and printed
+(observed, 2026-12-12):
+
+```
+BLOCKER kconfig-arm64: driver/zephyr/Kconfig.am62p:58
+BLOCKER cmake-aarch64-only: driver/zephyr/CMakeLists.txt:185
+BLOCKER rust-layout-asserts: driver/rust/src/env.rs:152
+BLOCKER header-lp64: driver/rust/include/yakogl_drivers.h:3059
+BLOCKER tisci-poll-client: driver/include/yakogl_drv/tisci_poll.h:21
+YAKOGL R5F NOT READY (5 blockers)
+```
+
+The file and line of every verdict equal those of the section above. B6 and B7
+are runtime questions and the check does not cover them.
+
+`git log cff840fa56bc..8e808cf7ffaa -- driver/drivers driver/include
+driver/lib/tisci_zephyr driver/rust driver/zephyr` is not empty any more: it
+lists four commits dated 2026-12-11 and 2026-12-12 (read from source). All four
+touch the STM32MP2 display, GPU power and LTDC code (`driver/rust/src/soc/stm32mp2`,
+`driver/rust/src/model_mp25_display*`, `driver/rust/src/ip/stm32_ltdc.rs`,
+`driver/include/yakogl_drv/stm32_ltdc.h`, `driver/zephyr/lib/board/stm32mp2`)
+plus `driver/rust/Cargo.toml`. Of the files that carry B1 to B5, only
+`driver/zephyr/CMakeLists.txt` changed: a block of 6 added lines at line 269 for
+an STM32MP2 feature, below the aarch64 check at line 185. `Kconfig.am62p`,
+`env.rs`, `yakogl_drivers.h` and `tisci_poll.h` have no commit since
+`cff840fa56bc` (read from source). So the line numbers of the study still hold
+(inferred). yakogl was not changed and no west build was tried.
+
+Conclusion: B1 to B5 are all still present, so the M3-03 image is still not
+buildable from unpatched yakogl `main` (inferred from the blockers).
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
