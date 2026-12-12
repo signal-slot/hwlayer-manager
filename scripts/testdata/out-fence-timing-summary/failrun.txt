@@ -1,0 +1,12 @@
+# SYNTHETIC fixture: hand-written for out-fence-timing-summary.test.sh, not board data.
+# A FAIL run: frame 2 has no out-fence and its flip was never seen, so the
+# harness leaves out t_flip_readable_ns, t_flip_kernel_ns, sequence,
+# t_fence_readable_ns and fence_minus_flip_ns; frame 3 got no release fence.
+display-guard: stopped (synthetic)
+out_fence_timing frame=0 submission=1 t_commit_ns=1000 t_flip_readable_ns=1000 t_flip_kernel_ns=900 sequence=10 out_fence=yes t_fence_readable_ns=1500 fence_at_commit=yes fence_minus_flip_ns=500 same_wakeup=no release_fence=none t_fence_kernel_ns=none kernel_fence_minus_flip_ns=none
+out_fence_timing frame=1 submission=2 t_commit_ns=2000 t_flip_readable_ns=3000 t_flip_kernel_ns=2950 sequence=11 out_fence=yes t_fence_readable_ns=3000 fence_at_commit=no fence_minus_flip_ns=0 same_wakeup=yes release_fence=yes t_release_readable_ns=3000 t_fence_kernel_ns=none kernel_fence_minus_flip_ns=none
+out_fence_timing frame=2 submission=3 t_commit_ns=4000 out_fence=no fence_at_commit=no same_wakeup=no release_fence=yes t_release_readable_ns=4200 t_fence_kernel_ns=none kernel_fence_minus_flip_ns=none
+out_fence_timing frame=3 submission=4 t_commit_ns=6000 t_flip_readable_ns=7000 t_flip_kernel_ns=7040 sequence=13 out_fence=yes t_fence_readable_ns=6990 fence_at_commit=no fence_minus_flip_ns=-10 same_wakeup=no release_fence=no t_fence_kernel_ns=none kernel_fence_minus_flip_ns=none
+out_fence_timing_summary frames=4 flips=3 fences=3
+exit=1
+VERDICT out-fence-timing FAIL frame 2: no out-fence (synthetic)

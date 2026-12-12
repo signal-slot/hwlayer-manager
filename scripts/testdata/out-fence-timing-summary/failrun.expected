@@ -1,0 +1,16 @@
+log failrun.txt
+frames 3 (excluding frame 0, the modeset)
+same_wakeup yes=1
+fence_minus_flip_ns n=2 min=-10 median=0 p99=0 max=0
+release_missing 1
+kernel_fence_minus_flip_ns n=0 min=none median=none p99=none max=none
+kernel_fence_minus_flip_ns frames_with_value 0
+records 4 (all frames, frame 0 included)
+out_fence yes=3 no=1
+fence_at_commit yes=1
+same_wakeup_all yes=1 no=3
+release_fence yes=2 no=1 none=1
+fence_minus_flip_ns_all n=3 min=-10 median=0 p99=500 max=500
+fence_minus_flip_ns_not_at_commit n=2 min=-10 median=0 p99=0 max=0
+flip_readable_minus_kernel_ns n=3 min=-40 median=50 p99=100 max=100
+VERDICT out-fence-timing FAIL frame 2: no out-fence (synthetic)
