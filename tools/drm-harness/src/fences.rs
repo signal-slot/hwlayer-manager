@@ -461,7 +461,7 @@ fn run_one(
 }
 
 /// The verdict of a scenario's result; a stop before the checks is a cut-off.
-fn end_of(name: &str, result: Result<Verdict, String>) -> FenceEnd {
+pub(crate) fn end_of(name: &str, result: Result<Verdict, String>) -> FenceEnd {
     match result {
         Ok(verdict) => FenceEnd {
             verdict,
@@ -489,7 +489,7 @@ fn end_of(name: &str, result: Result<Verdict, String>) -> FenceEnd {
 
 /// Waits up to [`LATCH_TIMEOUT`] for the output to have no commit pending,
 /// taking the events. Errors are ignored: this is cleanup.
-fn settle(s: &mut Session) {
+pub(crate) fn settle(s: &mut Session) {
     let deadline = Instant::now() + LATCH_TIMEOUT;
     while s.engine.backend().pending_latch(s.output).is_some() && Instant::now() < deadline {
         let _ = s
@@ -503,17 +503,17 @@ fn settle(s: &mut Session) {
 
 /// Frames A (unfenced, red over green) and B (blue over yellow) on the
 /// `two-planes` geometry, A presented.
-struct Pictures {
-    a_layers: [Layer; 2],
-    b_layers: [Layer; 2],
-    a_buffers: [BufferId; 2],
-    b_buffers: [BufferId; 2],
-    a_plan: Plan,
-    submitted: u64,
+pub(crate) struct Pictures {
+    pub(crate) a_layers: [Layer; 2],
+    pub(crate) b_layers: [Layer; 2],
+    pub(crate) a_buffers: [BufferId; 2],
+    pub(crate) b_buffers: [BufferId; 2],
+    pub(crate) a_plan: Plan,
+    pub(crate) submitted: u64,
 }
 
-const A_EXPECT: &str = "frame A: red rectangle over green full screen";
-const B_EXPECT: &str = "frame B: blue rectangle over yellow full screen";
+pub(crate) const A_EXPECT: &str = "frame A: red rectangle over green full screen";
+pub(crate) const B_EXPECT: &str = "frame B: blue rectangle over yellow full screen";
 
 fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferId, String> {
     s.dumb(
@@ -527,7 +527,7 @@ fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferI
     )
 }
 
-fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
+pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let top = Size::new(w / 2, h / 2);
@@ -564,14 +564,14 @@ fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
 }
 
 /// The first plane of `plan` without `IN_FENCE_FD`.
-fn missing_in_fence(s: &Session, plan: &Plan) -> Option<u32> {
+pub(crate) fn missing_in_fence(s: &Session, plan: &Plan) -> Option<u32> {
     planes_of(plan)
         .into_iter()
         .find(|id| !s.engine.backend().plane_in_fence_supported(PlaneId(*id)))
 }
 
 /// Frame B, committed with `fence` through the readiness API.
-enum Fenced {
+pub(crate) enum Fenced {
     Committed {
         submission: SubmissionId,
         token: ReadyToken,
@@ -579,7 +579,7 @@ enum Fenced {
     MissingPlane(u32),
 }
 
-fn commit_fenced(
+pub(crate) fn commit_fenced(
     s: &mut Session,
     p: &mut Pictures,
     name: &str,
@@ -633,11 +633,11 @@ fn commit_with_token(
 }
 
 /// Events with the monotonic time they were taken, in nanoseconds.
-type Timed = Vec<(u64, DisplayEvent)>;
+pub(crate) type Timed = Vec<(u64, DisplayEvent)>;
 
 /// Collects events for `ms` or until `done` says so. A stop ends it with
 /// [`crate::stop::STOPPED`].
-fn collect(
+pub(crate) fn collect(
     s: &mut Session,
     ms: u64,
     mut done: impl FnMut(&Timed) -> bool,
@@ -660,14 +660,14 @@ fn collect(
     }
 }
 
-fn presented(events: &Timed, submission: SubmissionId) -> Option<u64> {
+pub(crate) fn presented(events: &Timed, submission: SubmissionId) -> Option<u64> {
     events.iter().find_map(|(t, e)| match e {
         DisplayEvent::Presented { submission: s, .. } if *s == submission => Some(*t),
         _ => None,
     })
 }
 
-fn dropped(events: &Timed, submission: SubmissionId) -> bool {
+pub(crate) fn dropped(events: &Timed, submission: SubmissionId) -> bool {
     events
         .iter()
         .any(|(_, e)| matches!(e, DisplayEvent::Dropped { submission: s, .. } if *s == submission))
@@ -692,7 +692,7 @@ fn released(events: &Timed, buffers: &[BufferId]) -> Option<u64> {
         .try_fold(0u64, |latest, t| t.map(|t| latest.max(t)))
 }
 
-fn any_released(events: &Timed, buffers: &[BufferId]) -> bool {
+pub(crate) fn any_released(events: &Timed, buffers: &[BufferId]) -> bool {
     events
         .iter()
         .any(|(_, e)| matches!(e, DisplayEvent::Released { buffer } if buffers.contains(buffer)))
@@ -700,13 +700,13 @@ fn any_released(events: &Timed, buffers: &[BufferId]) -> bool {
 
 /// The page-flip time of `submission` on the kernel's monotonic clock, if
 /// the backend logged it as the output's last latch.
-fn flip_ns(s: &Session, submission: SubmissionId) -> Option<u64> {
+pub(crate) fn flip_ns(s: &Session, submission: SubmissionId) -> Option<u64> {
     let latch = s.engine.backend().last_latch(s.output)?;
     (latch.submission == submission)
         .then(|| u64::try_from(latch.timestamp.as_nanos()).unwrap_or(u64::MAX))
 }
 
-fn step(label: &str, expect: &str) {
+pub(crate) fn step(label: &str, expect: &str) {
     Record::new("step")
         .field("label", label)
         .field("expect", expect)
@@ -715,7 +715,7 @@ fn step(label: &str, expect: &str) {
 }
 
 /// Prints the `FENCE-SIGNAL` line, then signals.
-fn signal_now(
+pub(crate) fn signal_now(
     g: &mut FenceGuard,
     name: &str,
     rep: u32,
@@ -729,7 +729,7 @@ fn signal_now(
     Ok(t)
 }
 
-fn new_fence(g: &mut FenceGuard) -> Result<(u32, OwnedFd), String> {
+pub(crate) fn new_fence(g: &mut FenceGuard) -> Result<(u32, OwnedFd), String> {
     g.fence().map_err(|e| format!("create a fence: {e}"))
 }
 

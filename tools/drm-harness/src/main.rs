@@ -15,6 +15,7 @@ mod fence_caps;
 mod fence_judge;
 mod fence_source;
 mod fences;
+mod implicit_sync;
 mod lease;
 mod lessor;
 mod modeset;
@@ -141,6 +142,14 @@ fn usage() -> String {
          \x20                 not run by all\n",
         fences::GROUP
     ));
+    for (name, help) in implicit_sync::SCENARIOS.iter() {
+        text.push_str(&format!("  {name:<18}{help}\n"));
+    }
+    text.push_str(&format!(
+        "  {:<18}the two implicit-sync scenarios above, in this order, then\n\
+         \x20                   SUMMARY; not run by all\n",
+        implicit_sync::GROUP
+    ));
     text.push_str(&format!(
         "\n\
          Options:\n\
@@ -219,11 +228,13 @@ fn usage() -> String {
          \x20                         auto     sw_sync if its debugfs node already exists and\n\
          \x20                                  opens (nothing is mounted or loaded), else none\n\
          \x20                         sw_sync  the same rule, asked for by name\n\
-         \x20                         none     no source: fence-hold, fence-signal, fence-error\n\
-         \x20                                  and fence-timeout are BLOCKED\n\
+         \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
+         \x20                                  fence-timeout, implicit-hold and implicit-override\n\
+         \x20                                  are BLOCKED\n\
          \x20                       a writeback connector is reported (FENCE-WRITEBACK), never used\n\
-         \x20 --hold-ms <N>         fence-hold, fence-timeout: how long the fence stays\n\
-         \x20                       unsignalled [default: 5000]\n\
+         \x20 --hold-ms <N>         fence-hold, fence-timeout, implicit-hold: how long the fence\n\
+         \x20                       stays unsignalled; implicit-override: how long B may take\n\
+         \x20                       to latch [default: 5000]\n\
          \x20 --repeats <N>         fence-signal: repetitions [default: 20, at most 1000]\n\
          \x20 --latch-timeout-ms <BELOW>[,<ABOVE>]\n\
          \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
@@ -271,7 +282,8 @@ fn usage() -> String {
 enum Command {
     Help,
     Run(Box<Options>, String, Option<PathBuf>),
-    /// A fence scenario or the `fences` group, with the device to probe.
+    /// A fence scenario, an implicit-sync scenario or their groups
+    /// (`fences`, `implicit`), with the device to probe.
     Fences(
         Box<Options>,
         fences::FenceOptions,
@@ -511,7 +523,8 @@ fn parse(args: &[String]) -> Result<Command, String> {
         .chain(MODE_SCENARIOS.iter())
         .chain(wp0_later::SCENARIOS.iter())
         .any(|(name, _, _)| *name == scenario);
-    let fenced = fences::is_fence_scenario(&scenario);
+    let fenced =
+        fences::is_fence_scenario(&scenario) || implicit_sync::is_implicit_scenario(&scenario);
     if scenario != "all" && !known && !fenced {
         return Err(format!("unknown scenario {scenario}"));
     }
@@ -784,10 +797,13 @@ fn main() -> ExitCode {
                 .field("scenario", &scenario)
                 .field("args", args.join(" "))
                 .emit();
-            let (passed, failed, blocked) =
-                fences::run(&options, &fence_options, &device, &scenario);
+            let (passed, failed, blocked) = if implicit_sync::is_implicit_scenario(&scenario) {
+                implicit_sync::run(&options, &fence_options, &device, &scenario)
+            } else {
+                fences::run(&options, &fence_options, &device, &scenario)
+            };
             trace::flush();
-            if scenario == fences::GROUP {
+            if scenario == fences::GROUP || scenario == implicit_sync::GROUP {
                 Record::new("SUMMARY")
                     .field("passed", passed)
                     .field("failed", failed)
@@ -1125,6 +1141,34 @@ mod tests {
                 .any(|(name, _, _)| *name == fence));
         }
         assert!(matches!(parse(&args("all")).unwrap(), Command::Run(..)));
+    }
+
+    #[test]
+    fn implicit_scenarios_parse_as_a_fence_run() {
+        for name in ["implicit-hold", "implicit-override", "implicit"] {
+            match parse(&args(&format!(
+                "--device /dev/dri/card1 --fence-source none --hold-ms 800 {name}"
+            )))
+            .unwrap()
+            {
+                Command::Fences(_, fo, device, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(device, PathBuf::from("/dev/dri/card1"));
+                    assert_eq!(fo.requested, fence_source::Requested::None);
+                    assert_eq!(fo.hold_ms, 800);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        for (name, _) in implicit_sync::SCENARIOS {
+            assert!(!SCENARIOS
+                .iter()
+                .chain(LEASE_SCENARIOS.iter())
+                .chain(MODE_SCENARIOS.iter())
+                .chain(wp0_later::SCENARIOS.iter())
+                .any(|(n, _, _)| *n == name));
+        }
+        assert!(parse(&args("--provoke latch-timeout implicit-hold")).is_err());
     }
 
     #[test]

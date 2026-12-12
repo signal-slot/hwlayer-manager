@@ -274,3 +274,95 @@ pub fn judge_badfd(cases: &[(&str, Outcome)], a_stayed: bool) -> Verdict {
     reason.pop();
     Verdict::Pass(reason)
 }
+
+/// The dma-buf has no `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` (`ENOTTY`): a kernel
+/// before 6.0 or without `CONFIG_SYNC_FILE`.
+pub fn blocked_no_import_sync_file() -> Verdict {
+    Verdict::Blocked("no DMA_BUF_IOCTL_IMPORT_SYNC_FILE".to_string())
+}
+
+/// Frame B's scanout buffer could not be exported as a dma-buf.
+pub fn blocked_export(error: &str) -> Verdict {
+    Verdict::Blocked(format!("dma-buf export failed: {error}"))
+}
+
+/// What `implicit-hold` saw: an unsignalled write fence on frame B's
+/// dma-buf, B committed without `IN_FENCE_FD`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ImplicitHoldObservation {
+    /// During the hold, as in F1.
+    pub hold: HoldObservation,
+    /// Frame B was dropped, in the hold or after the signal.
+    pub b_dropped: bool,
+    /// Milliseconds from the signal to B's flip, if B latched after it.
+    pub signal_to_latch_ms: Option<f64>,
+}
+
+/// `implicit-hold`: the implicit write fence holds the flip, frame A stays
+/// with its buffers, and the signal lets B latch. `latch_ms` is how long
+/// the harness waited for B after the signal.
+pub fn judge_implicit_hold(hold_ms: u64, latch_ms: u64, obs: ImplicitHoldObservation) -> Verdict {
+    let h = obs.hold;
+    if h.b_latched || h.b_presented {
+        Verdict::Fail(format!(
+            "frame B latched while the implicit write fence was unsignalled \
+             (no wait on the dma-buf's fences within {hold_ms} ms)"
+        ))
+    } else if h.a_released {
+        Verdict::Fail(
+            "frame A's buffers released while the implicit write fence was unsignalled".to_string(),
+        )
+    } else if obs.b_dropped {
+        Verdict::Fail("frame B dropped, not latched after the signal".to_string())
+    } else {
+        match obs.signal_to_latch_ms {
+            Some(ms) => Verdict::Pass(format!(
+                "no latch for {hold_ms} ms with an unsignalled implicit write fence, \
+                 frame A kept on its planes; B latched {ms:.3} ms after the signal"
+            )),
+            None => Verdict::Fail(format!(
+                "frame B held as expected for {hold_ms} ms but not latched within \
+                 {latch_ms} ms of the signal"
+            )),
+        }
+    }
+}
+
+/// What `implicit-override` saw: frame B committed with an already
+/// signalled `IN_FENCE_FD` while an unsignalled write fence sits on its
+/// dma-buf.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OverrideObservation {
+    /// Milliseconds from the commit to B's flip, if B latched before the
+    /// implicit fence was signalled.
+    pub commit_to_latch_ms: Option<f64>,
+    /// Frame B was dropped.
+    pub b_dropped: bool,
+    /// Milliseconds from the implicit fence's signal to B's flip, if B only
+    /// latched after it.
+    pub signal_to_latch_ms: Option<f64>,
+}
+
+/// `implicit-override`: the explicit fence replaces the implicit write
+/// fence (`docs/fences/implicit-sync.md` §2), so B latches without waiting
+/// for it. A kernel that waits fails, and the reason says what was seen.
+pub fn judge_implicit_override(hold_ms: u64, latch_ms: u64, obs: OverrideObservation) -> Verdict {
+    if obs.b_dropped {
+        return Verdict::Fail("frame B dropped".to_string());
+    }
+    match (obs.commit_to_latch_ms, obs.signal_to_latch_ms) {
+        (Some(ms), _) => Verdict::Pass(format!(
+            "frame B latched {ms:.3} ms after the commit with a signalled IN_FENCE_FD \
+             while the implicit write fence was unsignalled: the explicit fence overrides it"
+        )),
+        (None, Some(ms)) => Verdict::Fail(format!(
+            "frame B did not latch within {hold_ms} ms with a signalled IN_FENCE_FD; it \
+             latched {ms:.3} ms after the implicit write fence was signalled: the kernel \
+             waited for the implicit fence"
+        )),
+        (None, None) => Verdict::Fail(format!(
+            "frame B latched neither within {hold_ms} ms with a signalled IN_FENCE_FD nor \
+             within {latch_ms} ms of the implicit write fence's signal"
+        )),
+    }
+}
