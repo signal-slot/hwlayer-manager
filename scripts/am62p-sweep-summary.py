@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Summarise scene 10 of captured M3-03 link-probe logs as a markdown table.
 
-Run: python3 -I scripts/am62p-sweep-summary.py [--boundary] LOG [LOG ...]
+Run: python3 -I scripts/am62p-sweep-summary.py [--boundary] [--cross-run] LOG [LOG ...]
 --boundary (opt-in) adds boundary and distance columns and one check line per run.
+--cross-run (opt-in) appends one CROSSRUN line (item 6 of the note).
 One row per log, then a total row and an offset histogram. Exit 0 if every
 log has a RESULT line and a SCENE 10 line, else 1 with `missing ...` lines
 on stderr. Exit 2 on usage errors or unreadable files. Standard library only.
@@ -76,10 +77,27 @@ def boundary_info(r):
     return bnd, dist, "CONSISTENT"
 
 
+def crossrun_line(rows):
+    """Item 6 of the note: the same hit offset in every run contradicts it.
+
+    A run's hit offsets are its sorted mid-write offsets; runs are compared as
+    sets. Only runs with a mid-write count; fewer than two give INSUFFICIENT.
+    """
+    hits = [(n, tuple(sorted(r["mid"]))) for n, r in rows if r["mid"]]
+    if len(hits) < 2:
+        return "CROSSRUN INSUFFICIENT %d" % len(hits)
+    distinct = len(set(h for _n, h in hits))
+    per = "; ".join("%s: %s" % (n, ",".join(map(str, h))) for n, h in hits)
+    return "%s (hit offsets us: %s; distinct %d of %d runs)" % (
+        "CROSSRUN CONSISTENT" if distinct > 1 else "CROSSRUN CONTRADICTS item 6",
+        per, distinct, len(hits))
+
+
 def main(argv):
     paths = argv[1:]
     boundary = "--boundary" in paths
-    paths = [p for p in paths if p != "--boundary"]
+    cross = "--cross-run" in paths
+    paths = [p for p in paths if p not in ("--boundary", "--cross-run")]
     if not paths or paths[0] in ("-h", "--help"):
         print(__doc__.strip().splitlines()[1], file=sys.stderr)
         return 2
@@ -134,6 +152,9 @@ def main(argv):
         print()
         for name, r in rows:
             print("%s: %s" % (name, boundary_info(r)[2]))
+    if cross:
+        print()
+        print(crossrun_line(rows))
     for line in missing:
         print(line, file=sys.stderr)
     return 1 if missing else 0
