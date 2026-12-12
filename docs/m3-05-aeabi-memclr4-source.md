@@ -180,6 +180,16 @@ linked. Caveats: the image was built with B1 to B5 patched in a scratch copy of 
 links), so it is not the approved display path; a build with the approved yakogl may differ, for example in link order.
 It was not run on a board. The M3-03 image with an unpatched yakogl is still **not measured**.
 
+Confirmation at a newer yakogl (2026-12-12): **observed**, on the host, in a scratch copy of yakogl `main` at
+`686abdc82c3d466482f9967b96ca2a3e1ad8cba1` with B1 to B5 patched, as recorded in the section "Rerun at yakogl
+`686abdc8` (2026-12-12)" of [`am62p-r5f-yakogl-patch-trial.md`](am62p-r5f-yakogl-patch-trial.md). The image linked
+(exit status 0, no undefined reference), and `scripts/map-symbol-provider.py` on its `zephyr/zephyr.map` names the
+`compiler_builtins` member of `libcomposition_engine.a` as the supplier of `__aeabi_memclr4`, pulled in by the
+`composition_core` member (`cgu.0`) of the same library. This **matches** the earlier scratch-patched link above. The
+rerun records the symbol, supplier and puller (member hashes elided there); it does not say whether a `DUPLICATE` line
+is absent, so that is **not measured** for this rerun. Same caveats: scratch copy, B5 only stubbed, not run, not for
+the board. The unpatched or approved M3-03 build is still **not measured**.
+
 ## Limits
 
 - The probe's link is **observed** from its map (section above): the link probe `tests/board/am62p_r5f_m3_03_link`
