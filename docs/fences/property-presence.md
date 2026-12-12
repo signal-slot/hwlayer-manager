@@ -58,6 +58,8 @@ that lists planes or CRTCs has no row. Run it as
 | RK3572 (rockchip VOP2) | Forlinx OK3572-C, vendor kernel 6.12.58, card0 | `docs/observed/ok3572-c-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 59 77 106 124 149 167 184 203 | 2/2: 94 141 | observed 2026-12-12 (`fence-caps`, exit 0; first session, read-only: no fence attached; `sw_sync` is present on this kernel; portability evidence only) |
 | RK3572 (rockchip VOP2) | Forlinx OK3572-C, vendor kernel 6.12.58, card0 | `docs/fences/in-fence-ok3572-c-2026-12-12/fence-caps.txt` | 2026-12-12 | 8/8: 59 77 106 124 149 167 184 203 | 2/2: 94 141 | observed 2026-12-12 (`fence-caps`, exit 0; in-fence run with `sw_sync`: F1, F2, F3b and F4 PASS, a fence was attached and honoured; software timeline, not a producer; portability evidence only) |
 | STM32MP257 (stm LTDC) | STM32MP257F-DK Discovery Board, kernel 6.6.129, card0 | `docs/fences/out-fence-stm32mp257f-dk-2026-12-12/fence-caps.txt` | 2026-12-12 | 3/3: 34 42 49 | 1/1: 41 | observed 2026-12-12 (`fence-caps`, exit 0; the `out-fence-timing` and `fence_chain` runs PASSed on this board; portability evidence only) |
+| BCM2711 (vc4, HVS5) | Raspberry Pi CM4 on Seeed reTerminal, kernel 6.12.47+rpt-rpi-v8, card0 | `docs/fences/in-fence-reterminal-2026-12-12/fence-caps.txt` | 2026-12-12 | 60/60: 48 67 79 91 103 115 127 138 149 160 171 182 193 204 215 226 237 248 259 270 281 292 303 314 325 336 347 358 369 380 391 402 413 424 435 446 457 468 479 490 501 512 523 534 545 556 567 578 589 600 611 622 633 644 655 666 677 688 699 710 | 6/6: 59 78 90 102 114 126 | observed 2026-12-12 (`fence-caps`; no fence attached: no `sw_sync` on this kernel; portability evidence only) |
+| BCM2712 (vc4, HVS6) | Raspberry Pi 5 Model B Rev 1.1, kernel 6.18.50+rpt-rpi-2712, card0 | `docs/fences/in-fence-rpi5-2026-12-12/fence-caps.txt` | 2026-12-12 | 56/56: 48 67 83 95 107 118 129 140 151 162 173 184 195 206 217 228 239 250 261 272 283 294 305 316 327 338 349 360 371 382 393 404 415 426 437 448 459 470 481 492 503 514 525 536 547 558 569 580 591 602 613 624 635 646 657 668 | 4/4: 59 78 94 106 | observed 2026-12-12 (`fence-caps`; no fence attached: no `sw_sync` on this kernel; portability evidence only) |
 
 
 ## Recorded files that list no plane or CRTC properties
@@ -78,13 +80,6 @@ They have no row above and the check does not require one.
 
 ## SoCs with no recorded probe of the fence properties
 
-- STM32MP257 (LTDC, `stm`): the recorded dump in
-  `docs/platform-capabilities.md` (STM32MP257 section) is a condensed `modetest -p` excerpt,
-  observed 2026-11-27 (recorded probe). It lists `COLOR_ENCODING`, `COLOR_RANGE`,
-  `alpha`, `zpos` and `rotation` on planes 34, 42 and 49 and `VRR_ENABLED`,
-  `GAMMA_LUT` and `GAMMA_LUT_SIZE` on CRTC 41, and omits the generic atomic
-  properties. It therefore neither lists nor excludes `IN_FENCE_FD` and
-  `OUT_FENCE_PTR`; this document makes no claim for the STM32MP257.
 - AM62P (tidss): no recorded file in `crates/composition-drm/tests/data/**`,
   `docs/platform-capabilities.md` or `docs/*probe*` lists plane or CRTC properties of its
   DRM device. No claim.
