@@ -16,6 +16,7 @@ CALIB = os.path.join(HERE, "am62p-r5f-pmu-calib.py")
 CASES = (("ready", ("ready-isr", "ready-thread")),
          ("failed", ("failed-isr", "failed-thread")),
          ("timeout", ("timeout",)))
+MS_PER_TICK = 40e-6  # 25 MHz tick = 40 ns
 SCENE_CASE = {s: c for c, ss in CASES for s in ss}
 TIME_RE = re.compile(r"^TIME (\d+) (\S+) (\S+): count (\d+) cycles min (\d+) max (\d+) mean (\d+)(.*)$")
 TICKS_RE = re.compile(r"\b(?:ticks|ref) min (\d+) max (\d+) mean (\d+)")
@@ -49,6 +50,9 @@ def parse_pmu(r, line):
     m = PMU_SPAN_RE.match(line)
     if m:
         r["pmu_spans"] += 1
+        tk = re.search(r"\bticks25 min (\d+) max (\d+) mean (\d+)", line)
+        if tk:
+            r["span_ticks"][(m.group(2), m.group(3))] = (int(tk.group(1)), int(tk.group(3)), int(tk.group(2)))
         if m.group(4):
             r["pmovsr"].append(int(m.group(4), 16))
         return
@@ -79,7 +83,7 @@ def parse_log(path):
         text = fh.read()
     r = {"path": path, "result": None, "times": {}, "cal": [], "overhead": [], "clock": None,
          "scene_fail": [], "notes": [], "pmu_enable": [], "pmu_calib": [],
-         "pmu_ovh": [], "pmu_spans": 0, "pmovsr": []}
+         "pmu_ovh": [], "pmu_spans": 0, "span_ticks": {}, "pmovsr": []}
     for line in text.splitlines():
         line = line.rstrip("\r")
         if line.startswith("RESULT"):
@@ -207,7 +211,7 @@ def main(argv):
         for scene in scenes:
             metrics = sorted({m for r in runs for (s, m) in r["times"] if s == scene})
             if not metrics:
-                rows.append((case, scene, "-", "0", "-", "-", "-", "-", "-", "-", "-", "-", "MISSING-LINES"))
+                rows.append((case, scene, "-", "0", "-", "-", "-", "-", "-", "-", "-", "-", "MISSING-LINES", "-", "-", "-", "-"))
                 continue
             seen = True
             for metric in metrics:
@@ -220,7 +224,7 @@ def main(argv):
                     flags.append("OVERFLOW")
                 if any(t["ovf"] is None for _, t in have):
                     flags.append("NO-OVF-INFO")
-                if any(t["ticks"] is None for _, t in have):
+                if any(t["ticks"] is None and (scene, metric) not in runs[i]["span_ticks"] for i, t in have):
                     flags.append("NO-TICKS")
                 if any(r["result"] != "PASS" for r in runs):
                     flags.append("NON-PASS-RUN")
@@ -250,10 +254,24 @@ def main(argv):
                     flags.append("NO-US")
                 ov = [ovh_cycles(runs[i]) for i, _ in have if ovh_cycles(runs[i]) is not None]
                 ovs = fmt(statistics.median(ov)) if ov else "-"
+                sp = [runs[i]["span_ticks"][(scene, metric)] for i, _ in have if (scene, metric) in runs[i]["span_ticks"]]
+                if sp:
+                    t25 = "%d/%s/%d" % (min(x[0] for x in sp), fmt(statistics.median(x[1] for x in sp)), max(x[2] for x in sp))
+                    ms = tuple(fmt(v * MS_PER_TICK, 4) for v in
+                               (min(x[0] for x in sp), statistics.median(x[1] for x in sp), max(x[2] for x in sp)))
+                else:
+                    t25, ms = "-", ("-", "-", "-")
                 rows.append((case, scene, metric, str(len(have)), str(cmin), fmt(cmed), str(cmax), ovs, tks,
-                             u[0], u[1], u[2], ",".join(flags) or "ok"))
+                             u[0], u[1], u[2], ",".join(flags) or "ok") + (t25,) + ms)
         if not seen:
             pass
+    extra = ("ticks25 min/med/max", "ms min", "ms median-mean", "ms max")
+    if any(r["span_ticks"] for r in runs):
+        # span-ticks columns follow the flags column, only when some log has `PMU span ... ticks25` lines
+        hdr = hdr + extra
+    else:
+        pass
+        rows = [x[:13] for x in rows]
     w = [max(len(h), *(len(x[i]) for x in rows)) for i, h in enumerate(hdr)]
     for row in [hdr] + rows:
         print("  ".join(c.ljust(w[i]) for i, c in enumerate(row)).rstrip())

@@ -30,8 +30,9 @@ line or its `RESULT` is cut short (`INCOMPLETE`); 2 usage or unreadable file. It
   printed next to the `CLOCK` `measured_hz`);
   `PMU overhead <pmccntr|k_cycle_get_32>: pairs .. min a median b unit u` (printed per run, and the `pmccntr` median as
   column `ovh med` beside the cycle figures; **never subtracted** from them);
-  `PMU span ...` (counted; its `pmovsr` joins the others, any non-zero value flags `PMOVSR-NONZERO`; its `ticks25`
-  fields are not used). Other `PMU` lines are noted as `unparsed PMU line`. The per-run block is headed `PMU lines per run`.
+  `PMU span <n> <scene> <metric>: count .. pmu_cycles_mean .. ticks25 min a max b mean c tb_count .. pmovsr 0x..` (counted;
+  its `pmovsr` joins the others, any non-zero value flags `PMOVSR-NONZERO`; its `ticks25` min/mean/max are read, matched to
+  the `TIME` line by scene and metric, see Output). Other `PMU` lines are noted as `unparsed PMU line`. The per-run block is headed `PMU lines per run`.
   These are read from the log, not measured. The microsecond figures still use `CAL`/`CLOCK` only, not `PMU calib`.
 
 ## Output
@@ -41,6 +42,12 @@ means, max of the runs' maxes; the same for ticks where printed; microseconds li
 (a run lacks the line; a scene with no line at all prints `MISSING-LINES`), `OVERFLOW` (`ovf` set), `NO-OVF-INFO`,
 `NO-TICKS`, `NON-PASS-RUN`, `NO-US` (no calibration), `CAL-<flag>` (flag from pmu-calib, e.g. `CAL-DISAGREE`),
 `MISSING-RESULT` (per run), `PMCNTENSET-BIT31-CLEAR`, `NO-PMU-ENABLE-LINE`, `PMOVSR-NONZERO` (per run, in the PMU block).
+
+When any log has `PMU span` lines with `ticks25`, four columns follow `flags`: `ticks25 min/med/max` (min of the runs' mins,
+median of the means, max of the maxes) and `ms min`, `ms median-mean`, `ms max` (25 MHz ticks at 40 ns, i.e. ticks x 0.00004 ms).
+They are the duration to use for the timeout scene, whose `PMCCNTR` cycles under-count (the counter stops in WFI). A `TIME`
+line's own `ticks` still fills `ticks min/med/max`; `NO-TICKS` is raised only when a run has neither source. The `us` columns
+are unchanged (CAL/CLOCK only, the span ticks are not fed to pmu-calib). Logs without such lines print exactly the old table.
 
 ## Microseconds
 
