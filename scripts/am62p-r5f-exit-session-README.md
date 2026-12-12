@@ -1,16 +1,34 @@
 # am62p-r5f-exit-session.sh
 
 Host-side driver for the board cases that trigger the exits of
-`scripts/am62p-r5f-run.sh` not yet seen on the Verdin AM62P: HUP (exit 129),
-INT (130) and TERM (143) during a run, a stop file whose unbind fails, and a
-short `--timeout`. It is POSIX sh. It was only run against a fake ssh
-(`scripts/am62p-r5f-exit-session.test.sh`); no board run exists.
+`scripts/am62p-r5f-run.sh` not yet seen on the Verdin AM62P. The case order
+is the safe order of `docs/am62p-r5f-exit-paths-source.md`. It is POSIX sh. It
+was only run against a fake ssh (`scripts/am62p-r5f-exit-session.test.sh`); no
+board run exists.
 
 ```
 sh scripts/am62p-r5f-exit-session.sh --image ELF --remoteproc N \
     [--fail-stopfile FILE] [--stopfile FILE] [--signal-after SECS] \
-    [--run-secs SECS] [--out DIR] [--cases hup,int,term,unbind-fail,timeout] [DEST]
+    [--run-secs SECS] [--out DIR] \
+    [--cases unbind-fail,bad-image,hup,int,term,exit4] [DEST]
 ```
+
+## Cases, in the default order
+
+| Case | What it does | Expected | After it |
+|---|---|---|---|
+| `unbind-fail` | run with `--fail-stopfile` (a stop file you chose whose `unbind` fails, e.g. `unbind <driver> uevent`; the driver invents none). Skipped without it | exit non-zero (1 or 4) | core stays offline: the run script's `restore`, no reboot |
+| `bad-image` | image is a text file made under a `mktemp` directory (never a file of the repository) | exit 1 and `start: write failed` in the output | core stays offline: `restore`, no reboot |
+| `hup`, `int`, `term` | a normal run (`--run-secs`, default 120), the signal sent to the script's `sh` by a second ssh after `--signal-after` seconds (default 15) | 129, 130, 143 | **reboot and Torizon check**, so one signal per boot |
+| `exit4` | during the run, after `--signal-after` seconds, a read-only bind mount of a small `/tmp` file over the `firmware_class` path attribute (the injection of the note) | 4 | reboot and Torizon check |
+| `timeout` (opt-in) | `--timeout 1`; **host-covered**: the note says the expiry is not causable on the board (a successful `start` returns after `running`), so a DIFF here is expected and is a finding | 1 | reboot and Torizon check |
+
+`exit4` is a fault injection, not a natural run. If the mount is refused the
+case prints `CASE exit4 EXIT <rc> NOT-CAUSED not caused: <reason>` and nothing
+is claimed. Cases run in the order given in `--cases`; per case the summary
+line is `MATCH` or `DIFF want ...` (a DIFF is a finding, not a driver error).
+
+## Rules
 
 - The board address is the `DEST` argument or `AM62P_SSH_DEST`. It is never
   printed and never written to a file.
@@ -18,18 +36,12 @@ sh scripts/am62p-r5f-exit-session.sh --image ELF --remoteproc N \
   the driver polls `scripts/am62p-torizon-check.sh` (`EXIT_SESSION_TRIES`,
   default 40, every `EXIT_SESSION_SLEEP` seconds, default 10) with
   `--boot-id-before`, so only a new boot counts.
-- Per case: reboot (not before the first case), scp of the run script, image
-  and stop file to the board's `/tmp/am62p-exit-session`, the run started as
-  `ssh DEST -- sudo -n sh -c '... exec sh am62p-r5f-run.sh ...'`, the signal
-  sent by a second ssh after `--signal-after` seconds (default 15; the run
-  uses `--run-secs` 120 so it is still going), then `CASE.rc` (exit code of
-  the run) and `CASE.out` (its output lines) in the results directory below
-  `$TMPDIR`.
-- `unbind-fail` runs only with `--fail-stopfile`, a stop file you chose so
-  that its `unbind` is expected to fail (this driver does not invent one).
-  The `timeout` case uses `--timeout 1`. Exit codes that differ from the
-  expected one are printed as `DIFF`; they are findings, not driver errors.
-- The driver always ends with a reboot and `am62p-torizon-check.sh`; its last
-  line is that verdict, also when a case failed or the driver got a signal.
-  Exit 0 only on `TORIZON UP`, 1 otherwise, 2 usage. This is the owner rule
-  for board sessions (see `docs/am62p-torizon-recovery.md`).
+- Per case: scp of the run script, image and stop file to the board's
+  `/tmp/am62p-exit-session`, the run started as
+  `ssh DEST -- sudo -n sh -c '... exec sh am62p-r5f-run.sh ...'`, then
+  `CASE.rc` and `CASE.out` in the results directory below `$TMPDIR`.
+- The driver always ends with `am62p-torizon-check.sh` (after a reboot if the
+  core may still be running); its last line is that verdict, `TORIZON UP`
+  when the board is on Torizon, also when a case failed or the driver got a
+  signal. Exit 0 only on `TORIZON UP`, 1 otherwise, 2 usage. This is the owner
+  rule for board sessions (see `docs/am62p-torizon-recovery.md`).

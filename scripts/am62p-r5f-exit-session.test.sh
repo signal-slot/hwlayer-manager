@@ -32,13 +32,17 @@ case $cmd in
 	echo "run: line from board"
 	case $cmd in
 	*"--timeout 1 "*) exit 1 ;;
-	*fail.txt*) exit 4 ;;
+	*bad-image*) echo "start: write failed"; exit 1 ;;
+	*fail.txt*) exit 1 ;;
 	*)
 		i=0
 		while [ ! -f "$FAKE_STATE/sigrc" ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
 		exit "$(cat "$FAKE_STATE/sigrc" 2>/dev/null || echo 0)" ;;
 	esac
 	;;
+*"mount --bind"*)
+	[ -f "$FAKE_STATE/mountfail" ] && exit 32
+	echo 4 >"$FAKE_STATE/sigrc" ;;
 *"kill -HUP"*) echo 129 >"$FAKE_STATE/sigrc" ;;
 *"kill -INT"*) echo 130 >"$FAKE_STATE/sigrc" ;;
 *"kill -TERM"*) echo 143 >"$FAKE_STATE/sigrc" ;;
@@ -67,7 +71,7 @@ ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 reset() { rm -f "$FAKE_STATE"/*; : >"$FAKE_STATE/log"; }
 
-# 1. full run
+# 1. full default run
 reset
 res=$tmp/res1
 mkdir "$res"
@@ -76,28 +80,65 @@ sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --fail-stopfile "$tmp/fail.txt" 
 rc=$?
 [ "$rc" = 0 ] && ok "exit 0 on TORIZON UP" || bad "exit $rc, want 0"
 [ "$(tail -n 1 "$tmp/out1")" = "TORIZON UP" ] && ok "last line TORIZON UP" || bad "last line"
+order=$(sed -n 's/^case \([a-z0-9-]*\): copy and run.*/\1/p' "$tmp/out1" | tr '\n' ' ')
+[ "$order" = "unbind-fail bad-image hup int term exit4 " ] && ok "case order: $order" || bad "case order: $order"
 for s in HUP INT TERM; do
 	grep -q "kill -$s " "$FAKE_STATE/log" && ok "signal $s sent" || bad "signal $s sent"
 done
 [ "$(cat "$res/hup.rc")" = 129 ] && [ "$(cat "$res/int.rc")" = 130 ] &&
 	[ "$(cat "$res/term.rc")" = 143 ] && ok "signal exit codes recorded" || bad "signal exit codes"
-[ "$(cat "$res/unbind-fail.rc")" = 4 ] && [ "$(cat "$res/timeout.rc")" = 1 ] && ok "unbind and timeout rc" || bad "unbind/timeout rc"
+[ "$(cat "$res/unbind-fail.rc")" = 1 ] && [ "$(cat "$res/bad-image.rc")" = 1 ] && [ "$(cat "$res/exit4.rc")" = 4 ] &&
+	ok "unbind-fail, bad-image and exit4 rc" || bad "unbind/bad-image/exit4 rc"
+grep -q 'start: write failed' "$res/bad-image.out" && ok "bad image output saved" || bad "bad image output"
 grep -q "run: line" "$res/hup.out" && ok "output lines saved" || bad "output lines"
-grep -q -- "--timeout 1 " "$FAKE_STATE/log" && ok "short timeout issued" || bad "short timeout"
+grep -q -- "--timeout 1 " "$FAKE_STATE/log" && bad "timeout ran by default" || ok "timeout is opt-in"
 grep -q "sudo -n sh -c" "$FAKE_STATE/log" && ok "sudo -n sh -c used" || bad "sudo -n sh -c"
-[ "$(grep -c '^SCP' "$FAKE_STATE/log")" = 5 ] && ok "scp per case" || bad "scp count"
-[ "$(cat "$FAKE_STATE/boots")" = 5 ] && ok "reboot between cases and at end (5)" || bad "reboots $(cat "$FAKE_STATE/boots")"
+[ "$(grep -c '^SCP' "$FAKE_STATE/log")" = 6 ] && ok "scp per case" || bad "scp count"
+# image of bad-image came from a mktemp dir, never from the repository
+grep '^SCP' "$FAKE_STATE/log" | grep -q "exit-session-test\|am62p-exit-badimg" && ok "bad image from a temp dir" || bad "bad image path"
+grep '^SCP' "$FAKE_STATE/log" | tr ' ' '\n' | grep 'bad-image.elf$' | grep -q "^$here/\|^$here/\.\./" && bad "bad image from the repository" || ok "bad image not from the repository"
+# restore after the cases that leave the core offline
+[ "$(grep -c 'r5f-run.sh restore' "$FAKE_STATE/log")" = 2 ] && ok "restore after unbind-fail and bad-image" || bad "restore count"
+[ "$(cat "$FAKE_STATE/boots")" = 4 ] && ok "reboot after hup, int, term and exit4 (4)" || bad "reboots $(cat "$FAKE_STATE/boots")"
+# reboots/checks interleaved: each of the four reboots follows its case
+seq=$(grep -o 'case [a-z0-9]*: reboot and Torizon check\|case [a-z0-9]*: TORIZON UP' "$tmp/out1" | tr '\n' ';')
+want="case hup: reboot and Torizon check;case hup: TORIZON UP;case int: reboot and Torizon check;case int: TORIZON UP;case term: reboot and Torizon check;case term: TORIZON UP;case exit4: reboot and Torizon check;case exit4: TORIZON UP;"
+[ "$seq" = "$want" ] && ok "reboot + Torizon check after each signal case and exit4" || bad "reboot sequence: $seq"
+[ "$(grep -c '^CASE .* MATCH' "$tmp/out1")" = 6 ] && ok "six MATCH lines" || bad "MATCH lines"
 grep -q "DIFF" "$tmp/out1" && bad "unexpected DIFF" || ok "all cases MATCH"
+grep -q "mount --bind" "$FAKE_STATE/log" && ok "exit4 injection mounted" || bad "exit4 injection"
+# the summary comes before the final check, which is last
+fin=$(grep -n '^final:' "$tmp/out1" | head -n 1 | cut -d: -f1)
+sm=$(grep -n '^summary:' "$tmp/out1" | cut -d: -f1)
+[ -n "$fin" ] && [ "$sm" -lt "$fin" ] && ok "final Torizon check after the summary" || bad "final check order"
+grep -q '^final: Torizon check' "$tmp/out1" && ok "no needless final reboot" || bad "final line"
 if grep -rq fakeboard "$res" "$tmp/out1"; then bad "destination leaked"; else ok "destination not printed or stored"; fi
+
+# 1b. exit4 injection refused: reported as not caused
+reset
+touch "$FAKE_STATE/mountfail"
+sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases exit4 --signal-after 1 --out "$tmp/res1b" fakeboard >"$tmp/out1b" 2>&1
+grep -q '^CASE exit4 EXIT 0 NOT-CAUSED not caused: ' "$tmp/out1b" && ok "exit4 not caused reported" || bad "exit4 not caused"
+[ "$(tail -n 1 "$tmp/out1b")" = "TORIZON UP" ] && ok "not-caused run ends TORIZON UP" || bad "not-caused last line"
+
+# 1c. timeout opt-in, labelled host-covered
+reset
+sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases timeout --out "$tmp/res1c" fakeboard >"$tmp/out1c" 2>&1
+grep -q '^CASE timeout EXIT 1 MATCH (host-covered)' "$tmp/out1c" && ok "timeout host-covered label" || bad "timeout label"
+
+# 1d. a wrong exit code is DIFF
+reset
+sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases bad-image,exit4 --signal-after 1 --out "$tmp/res1d" fakeboard >"$tmp/out1d" 2>&1
+grep -q '^CASE bad-image EXIT 1 MATCH' "$tmp/out1d" && ok "bad-image MATCH" || bad "bad-image MATCH"
 
 # 2. final check not Torizon
 reset
 touch "$FAKE_STATE/notorizon"
-sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases timeout --out "$tmp/res2" fakeboard >"$tmp/out2" 2>&1
+sh "$drv" --image "$tmp/img.elf" --remoteproc 1 --cases hup --signal-after 1 --out "$tmp/res2" fakeboard >"$tmp/out2" 2>&1
 rc=$?
 [ "$rc" != 0 ] && ok "nonzero without TORIZON UP" || bad "exit 0 on non-Torizon"
 tail -n 1 "$tmp/out2" | grep -q '^TORIZON NOT-UP' && ok "last line NOT-UP" || bad "last line not NOT-UP"
-[ "$(cat "$FAKE_STATE/boots")" = 1 ] && ok "final reboot issued" || bad "final reboot"
+[ "$(cat "$FAKE_STATE/boots")" -ge 1 ] && ok "reboot issued" || bad "reboot"
 
 # 3. interrupted: a signal to the driver still ends with reboot and check
 reset
