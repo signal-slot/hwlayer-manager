@@ -40,6 +40,10 @@ check "fence binary is in commands.list with --ignored" has '^/opt/vkms_fence --
 check "out-fence test target is built" has '--test vkms_outfence'
 check "out-fence binary is copied into the initramfs" has 'opt/vkms_outfence'
 check "out-fence binary is in commands.list with --ignored" has '^/opt/vkms_outfence --ignored'
+check "implicit-sync test source is #[ignore]" grep -q '#\[ignore' "$root/crates/composition-drm/tests/vkms_implicit_sync.rs"
+check "implicit-sync test target is built" has '--test vkms_implicit_sync'
+check "implicit-sync binary is copied into the initramfs" has 'opt/vkms_implicit_sync'
+check "implicit-sync binary is in commands.list with --ignored" has '^/opt/vkms_implicit_sync --ignored'
 check "kernel overridable" has 'VKMS_KERNEL'
 check "modules overridable" has 'VKMS_MODULES'
 check "vkms parameters are set only inside the VM" has 'enable_overlay=1'
