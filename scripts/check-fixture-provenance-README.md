@@ -15,7 +15,7 @@ Two checks, applied to each file:
   mentions `docs/platform-capabilities.md` or the retired notes directory under
   `docs/`. Comment lines are ignored. Fix: copy the data into the test, with
   source and date.
-- **provenance.** A file that mentions a recorded board (`nanopc`, `rk3588`,
+- **provenance.** A file that mentions a recorded board (`nanopc`, `rk3588`, `rk3572`, `ok3572`,
   `bcm2711`, `bcm2712`, `cm4`, `rpi5`, case-insensitive) and embeds data (a raw
   string literal, a `const`/`static` of type `&str` or `&[..]`, or an
   `include_str!`/`include_bytes!`) needs one comment block (consecutive `//`

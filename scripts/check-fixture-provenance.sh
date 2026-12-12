@@ -8,7 +8,7 @@
 #                 fs::read whose argument (this line or the next two)
 #                 mentions docs/platform-capabilities.md or the retired
 #                 notes directory under docs/. Comment lines are ignored.
-#   provenance    a file that mentions a recorded board (nanopc, rk3588,
+#   provenance    a file that mentions a recorded board (nanopc, rk3588, rk3572, ok3572,
 #                 bcm2711, bcm2712, cm4, rpi5; case-insensitive) and embeds
 #                 data (a raw string literal, a const/static &str or &[..]
 #                 item, or an include_str!/include_bytes!) needs one comment
@@ -66,7 +66,7 @@ for f in "$@"; do
                 if (s ~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) bdate = 1
             }
             else flush_block()
-            if (tolower(s) ~ /nanopc|rk3588|bcm2711|bcm2712|cm4|rpi5/) board = 1
+            if (tolower(s) ~ /nanopc|rk3588|rk3572|ok3572|bcm2711|bcm2712|cm4|rpi5/) board = 1
             if (s ~ /^[ \t]*\/\//) continue
             if (s ~ /(^|[^A-Za-z0-9_])r#*"/ || s ~ /(const|static)[ \t]+[A-Za-z0-9_]+[ \t]*:[ \t]*&(\[|str)/ || s ~ /include_(str|bytes)!/) embeds = 1
             if (s ~ /(include_str!|include_bytes!|read_to_string|File::open|fs::read)/) {

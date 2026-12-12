@@ -90,8 +90,8 @@ g=$t/out/scenarios-2026-11-28-a1.txt
 if [ -f "$g" ] && ! grep -Eq '10\.9\.8\.7|ttyUSB|SERIALXYZ|aa:bb:cc:dd:ee:ff|boardhost' "$g"; then ok imx95-scrubbed; else bad imx95-scrubbed; fi
 grep -q 'suggested README line: - scenarios-2026-11-28-a1.txt: scenarios run on imx95' "$t/stdout6" && ok imx95-readme-suggestion || bad imx95-readme-suggestion
 
-# stm32mp257 and imx8mp: accepted, file named after the soc.
-for s in stm32mp257 imx8mp; do
+# rk3572, stm32mp257 and imx8mp: accepted, file named after the soc.
+for s in rk3572 stm32mp257 imx8mp; do
     sh "$here/board-run-bundle.sh" --soc $s --kind scenarios --out "$t/out" \
         -- sh "$t/fake-cmd.sh" >"$t/stdout-$s" 2>/dev/null
     rc=$?
