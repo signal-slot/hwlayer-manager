@@ -305,6 +305,20 @@ then asks the producer to redraw it; a producer refuses to draw into a lent
 buffer, and a scenario fails if any producer refused a request or did not
 exit cleanly (`producer_exit`, `producers` records). A buffer that was drawn
 but never shown is handed back before it is redrawn (`returned_unshown`).
+
+`Released` carries the buffer's release fence (`SCM_RIGHTS`) when the
+backend has one: `DrmBackend::take_release_fence`, the `OUT_FENCE_PTR`
+`sync_file` of the commit that took the buffer off screen
+(`docs/fences/out-fence-request.md` §7). The producer prints a
+`release_fence buffer=<id> signalled_on_receipt=yes|no` line, keeps the
+fence and, before it next draws into the buffer, waits until it is readable
+(at most 1 s, `release_fence_wait buffer=<id> signalled=yes|no wait_us=<N>`);
+a fence still unsignalled then is a refusal and fails the scenario. Taken at
+`Released` the fence has signalled already, so this checks the handoff and
+costs no time. The `producers` record counts them as
+`release_fences_passed_on`. Without `OUT_FENCE_PTR` on the CRTC no fence is
+sent and nothing changes. Host-tested (`producer.rs` tests); not run on a
+device.
 The bottom buffer of `move` is checksummed by its producer. NV12 and
 non-32-bit buffers of `combos` stay with the harness. The wire format is in
 the module documentation of `src/producer.rs`.
@@ -331,6 +345,43 @@ only) and no scaling or rotation, so the planner refuses `plane-alpha-50`
 of `zorder-alpha`, and the alpha, coverage, scaling and rotation combos:
 `zorder-alpha` fails there, which is a property of vkms, not of the
 harness. A vkms run says nothing about any hardware.
+
+## out-fence-timing
+
+`drm-harness out-fence-timing [--device <PATH>] [--frames <N>]` (default 120
+frames, at most 100000) measures, per commit, when the page-flip event and
+the commit's `OUT_FENCE_PTR` `sync_file` become readable. It needs DRM
+master, takes the first output and presents full-output dumb buffers in a
+rotation of three, one frame at a time. After each commit it duplicates the
+commit's out-fence, takes the release fence of the buffer the commit
+replaced (at the commit, before `Released`), and polls the device and both
+fences until the flip was presented and both fences were readable, or 2 s
+passed. Every poll wakeup is stamped with `CLOCK_MONOTONIC`.
+
+One record per frame:
+
+```text
+out_fence_timing frame=<n> submission=<id> t_commit_ns=<ns> t_flip_readable_ns=<ns>
+  t_flip_kernel_ns=<ns> sequence=<n> out_fence=yes|no t_fence_readable_ns=<ns>
+  fence_at_commit=yes|no fence_minus_flip_ns=<signed ns> same_wakeup=yes|no
+  release_fence=yes|no|none t_release_readable_ns=<ns>
+```
+
+(one line). `t_flip_kernel_ns` is the event's own timestamp (the kernel's
+vertical blank time); the `*_readable_ns` times are when this process saw
+the descriptor readable. `same_wakeup=yes` means one poll return saw both,
+which is the resolution limit of the method: the order inside the kernel is
+not visible from user space. `fence_at_commit=yes` means the fence had
+signalled when the commit returned (a blocking modeset commit, frame 0).
+`release_fence=none` on frame 0, which replaced nothing. Then
+`out_fence_timing_summary` (counts, `fence_after_flip`, `fence_before_flip`,
+`same_wakeup`, and the minimum, median and maximum of
+`fence_minus_flip_ns`) and `VERDICT out-fence-timing PASS|FAIL|BLOCKED
+<reason>`. PASS: every frame was presented and its out-fence and the
+replaced buffer's release fence became readable within 2 s; times are
+reported, not judged. BLOCKED (exit 3): the CRTC lists no `OUT_FENCE_PTR`.
+Exit 1 on an incomplete frame or an error. The records and the summary are
+host-tested; the command was not run on a device when it was added.
 
 ## fence-caps
 

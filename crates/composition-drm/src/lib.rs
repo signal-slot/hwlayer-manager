@@ -29,6 +29,7 @@
 pub mod fence;
 pub mod outfence;
 pub mod profile;
+pub mod releasefence;
 
 pub use profile::DriverProfile;
 
@@ -296,6 +297,7 @@ pub struct DrmBackend {
     latch_timeout: Option<Duration>,
     fences: fence::FenceTable,
     out_fences: outfence::OutFences,
+    release_fences: releasefence::ReleaseFences,
 }
 
 fn invalid(message: &'static str) -> io::Error {
@@ -421,6 +423,7 @@ impl DrmBackend {
             latch_timeout: Some(DEFAULT_LATCH_TIMEOUT),
             fences: fence::FenceTable::new(),
             out_fences: outfence::OutFences::new(),
+            release_fences: releasefence::ReleaseFences::new(),
         };
         backend.discover()?;
         backend.discover_fences()?;
@@ -811,6 +814,7 @@ impl DrmBackend {
             .ok_or_else(|| missing("buffer"))?;
         let entry = self.buffers.swap_remove(index);
         self.fences.clear_readiness(buffer);
+        self.release_fences.forget_buffer(buffer);
         self.card.destroy_framebuffer(entry.framebuffer)?;
         if let Some(dumb) = entry.dumb {
             self.card.destroy_dumb_buffer(dumb)?;
@@ -964,6 +968,7 @@ impl DrmBackend {
         self.log_failure(failure);
         if !self.lost {
             self.lost = true;
+            self.release_fences.clear();
             for output in &mut self.outputs {
                 output.pending = None;
                 output.pending_since = None;
@@ -1052,6 +1057,7 @@ impl DrmBackend {
                     timestamp: flip.duration,
                 };
                 output.last_latch = Some(info);
+                self.release_fences.latched(info.output);
                 if self.latches.len() == LOG_LENGTH {
                     self.latches.pop_front();
                 }
@@ -1385,7 +1391,27 @@ impl DisplayBackend for DrmBackend {
             return Err(self.fail(Operation::Commit, error, primary_used));
         }
         self.fences.committed(&fences);
+        let requested = out_fence.is_some();
         self.out_fences.committed(out_fence);
+        // The release fences of the buffers this commit takes off screen: a
+        // duplicate of its out-fence, shared by them (`releasefence`). Only
+        // this commit's own fence: without a request, `out_fence` would
+        // still hold an earlier commit's. A failed duplicate gives no
+        // release fence; the buffers are then free at `Released`, as
+        // without fences.
+        let release = if requested {
+            self.out_fences
+                .out_fence(frame.output)
+                .and_then(|fd| fd.try_clone_to_owned().ok())
+        } else {
+            None
+        };
+        let shown: Vec<BufferId> = plan
+            .assignments()
+            .iter()
+            .filter_map(|a| frame.layers.get(a.layer).map(|l| l.buffer))
+            .collect();
+        self.release_fences.committed(frame.output, &shown, release);
 
         let crtc = self
             .outputs

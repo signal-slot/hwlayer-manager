@@ -12,6 +12,17 @@
 //! sent `Released` for it, which the harness does when the engine reports
 //! the buffer released (after a later frame has latched).
 //!
+//! **Release fence.** `Released` carries the buffer's release fence as
+//! `SCM_RIGHTS` when the backend has one
+//! (`DrmBackend::take_release_fence`: the `OUT_FENCE_PTR` `sync_file` of the
+//! commit that took the buffer off screen, see
+//! `composition_drm::releasefence`). The producer keeps it and, before it
+//! next draws into the buffer, waits until the fence is readable (signalled),
+//! at most [`RELEASE_FENCE_WAIT`]; a fence still unsignalled then makes the
+//! draw a refusal. Each such fence is reported as a `release_fence` record.
+//! Without a fence `Released` is sent as before and the buffer is free at
+//! once.
+//!
 //! # Wire format
 //!
 //! One message per packet, little-endian, first byte the message type.
@@ -21,7 +32,7 @@
 //! |------|---------|--------|
 //! | 0x01 | `Alloc` | buffer u32, width u32, height u32, format u32, ops |
 //! | 0x02 | `Draw` | buffer u32, ops |
-//! | 0x03 | `Released` | buffer u32 |
+//! | 0x03 | `Released` (+ release fence, if any) | buffer u32 |
 //! | 0x04 | `Checksum` | buffer u32 |
 //! | 0x05 | `Quit` | |
 //! | 0x81 | `Buffer` (+ DMA-BUF fd) | buffer u32, width u32, height u32, format u32, modifier u64, offset u32, pitch u32 |
@@ -58,6 +69,8 @@ use crate::wire;
 
 /// Largest message on the wire.
 pub const MAX_MESSAGE: usize = 4096;
+/// How long a producer waits for a buffer's release fence before drawing.
+pub const RELEASE_FENCE_WAIT: Duration = Duration::from_secs(1);
 /// Most drawing steps in one message.
 pub const MAX_OPS: usize = 128;
 /// How long the harness waits for a producer's reply.
@@ -89,7 +102,8 @@ pub enum Message {
         /// What to draw.
         ops: Vec<Op>,
     },
-    /// Harness → producer: the display no longer reads `buffer`.
+    /// Harness → producer: the display no longer reads `buffer`, or will
+    /// not once the release fence attached (if any) has signalled.
     Released {
         /// Buffer id.
         buffer: u32,
@@ -427,6 +441,38 @@ impl Message {
     }
 }
 
+/// Waits at most `timeout` until `fd` is readable; a `sync_file` is
+/// readable once its fence has signalled. Interrupted waits are retried with
+/// the time left.
+fn wait_readable(fd: BorrowedFd<'_>, timeout: Duration) -> io::Result<bool> {
+    use rustix::event::{poll, PollFd, PollFlags, Timespec};
+    let deadline = Instant::now() + timeout;
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+        let spec = Timespec {
+            tv_sec: left.as_secs() as i64,
+            tv_nsec: i64::from(left.subsec_nanos()),
+        };
+        match poll(&mut fds, Some(&spec)) {
+            Ok(_) => {
+                let revents = fds[0].revents();
+                if revents.intersects(PollFlags::ERR | PollFlags::NVAL) {
+                    return Err(bad(format!("release fence: poll revents {revents:?}")));
+                }
+                if revents.contains(PollFlags::IN) {
+                    return Ok(true);
+                }
+                if left.is_zero() {
+                    return Ok(false);
+                }
+            }
+            Err(rustix::io::Errno::INTR) => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
 fn check_ops(ops: &[Op]) -> io::Result<()> {
     if ops.len() > MAX_OPS {
         return Err(bad(format!(
@@ -525,6 +571,8 @@ impl Lending {
 struct Ledger {
     lent: HashSet<BufferId>,
     releases_sent: u32,
+    /// Releases that carried a release fence.
+    release_fences_sent: u32,
     returned_unshown: u32,
 }
 
@@ -571,6 +619,8 @@ struct Producer {
     buffers: HashMap<u32, Owned>,
     lending: Lending,
     counters: Counters,
+    /// Release fences received with `Released`, until the next draw.
+    release_fences: HashMap<u32, OwnedFd>,
 }
 
 impl Producer {
@@ -634,6 +684,22 @@ impl Producer {
             }
             Err(_) => return Err(bad(format!("no buffer {buffer}"))),
         }
+        if let Some(fence) = self.release_fences.remove(&buffer) {
+            let start = Instant::now();
+            let signalled = wait_readable(fence.as_fd(), RELEASE_FENCE_WAIT)?;
+            Record::new("release_fence_wait")
+                .field("buffer", buffer)
+                .field("signalled", if signalled { "yes" } else { "no" })
+                .field("wait_us", micros(start.elapsed()))
+                .emit();
+            if !signalled {
+                self.counters.refused += 1;
+                return Err(bad(format!(
+                    "buffer {buffer}: release fence unsignalled after {} ms, not drawing",
+                    RELEASE_FENCE_WAIT.as_millis()
+                )));
+            }
+        }
         let owned = self
             .buffers
             .get_mut(&buffer)
@@ -651,7 +717,7 @@ impl Producer {
         })
     }
 
-    fn released(&mut self, buffer: u32) -> io::Result<Message> {
+    fn released(&mut self, buffer: u32, fence: Option<OwnedFd>) -> io::Result<Message> {
         match self.lending.release(buffer) {
             Ok(()) => {}
             Err(LendError::NotLent) => {
@@ -659,6 +725,14 @@ impl Producer {
                 return Err(bad(format!("buffer {buffer} released twice")));
             }
             Err(_) => return Err(bad(format!("no buffer {buffer}"))),
+        }
+        if let Some(fence) = fence {
+            let signalled = wait_readable(fence.as_fd(), Duration::ZERO)?;
+            Record::new("release_fence")
+                .field("buffer", buffer)
+                .field("signalled_on_receipt", if signalled { "yes" } else { "no" })
+                .emit();
+            self.release_fences.insert(buffer, fence);
         }
         self.counters.releases += 1;
         Ok(Message::Ack { buffer })
@@ -706,9 +780,10 @@ pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
         buffers: HashMap::new(),
         lending: Lending::default(),
         counters: Counters::default(),
+        release_fences: HashMap::new(),
     };
     loop {
-        let Some((message, _fds)) = recv(socket.as_fd()).map_err(|e| format!("receive: {e}"))?
+        let Some((message, fds)) = recv(socket.as_fd()).map_err(|e| format!("receive: {e}"))?
         else {
             break;
         };
@@ -730,7 +805,7 @@ pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
             ),
             Message::Released { buffer } => (
                 producer
-                    .released(buffer)
+                    .released(buffer, fds.into_iter().next())
                     .unwrap_or_else(|e| Message::Failed(format!("release: {e}"))),
                 None,
             ),
@@ -837,10 +912,19 @@ impl Producers {
     }
 
     fn ask(&self, index: usize, message: &Message) -> Result<(Message, Vec<OwnedFd>), String> {
+        self.ask_with(index, message, None)
+    }
+
+    /// [`Producers::ask`] with `fd` attached to the request.
+    fn ask_with(
+        &self,
+        index: usize,
+        message: &Message,
+        fd: Option<BorrowedFd<'_>>,
+    ) -> Result<(Message, Vec<OwnedFd>), String> {
         let process = &self.processes[index];
         let socket = process.socket.as_fd();
-        send(socket, message, None)
-            .map_err(|e| format!("producer {}: send: {e}", process.layer))?;
+        send(socket, message, fd).map_err(|e| format!("producer {}: send: {e}", process.layer))?;
         match recv(socket) {
             Ok(Some((Message::Failed(text), _))) => {
                 Err(format!("producer {}: {text}", process.layer))
@@ -938,7 +1022,7 @@ impl Producers {
     pub fn draw(&mut self, buffer: BufferId, ops: &[Op]) -> Result<u32, String> {
         let index = self.index_of(buffer)?;
         if self.ledger.needs_return(buffer) {
-            self.released(buffer)?;
+            self.released(buffer, None)?;
             self.ledger.returned();
         }
         let drawn = match self.ask(
@@ -955,12 +1039,22 @@ impl Producers {
         Ok(drawn)
     }
 
-    /// Tells the producer that `buffer` is no longer read by the display.
-    pub fn released(&mut self, buffer: BufferId) -> Result<(), String> {
+    /// Tells the producer that `buffer` is no longer read by the display,
+    /// handing it the buffer's release fence if there is one
+    /// (`DrmBackend::take_release_fence`).
+    pub fn released(&mut self, buffer: BufferId, fence: Option<OwnedFd>) -> Result<(), String> {
         let index = self.index_of(buffer)?;
-        match self.ask(index, &Message::Released { buffer: buffer.0 })? {
+        let fenced = fence.is_some();
+        match self.ask_with(
+            index,
+            &Message::Released { buffer: buffer.0 },
+            fence.as_ref().map(|f| f.as_fd()),
+        )? {
             (Message::Ack { buffer: b }, _) if b == buffer.0 => {
                 self.ledger.released(buffer);
+                if fenced {
+                    self.ledger.release_fences_sent += 1;
+                }
                 Ok(())
             }
             (other, _) => Err(format!("unexpected reply to release: {other:?}")),
@@ -1025,6 +1119,7 @@ impl Producers {
         }
         Record::new("producers")
             .field("releases_passed_on", self.ledger.releases_sent)
+            .field("release_fences_passed_on", self.ledger.release_fences_sent)
             .field("returned_unshown", self.ledger.returned_unshown)
             .field("problems", problems)
             .emit();
@@ -1197,6 +1292,32 @@ mod tests {
         assert_eq!(fds.len(), 1);
         drop(producer);
         assert!(recv(harness.as_fd()).unwrap().is_none());
+    }
+
+    /// `Released` carries the release fence as `SCM_RIGHTS`, and the
+    /// producer's wait sees it signal. A socket stands in for the
+    /// `sync_file` (readable = signalled); host only, no kernel fence.
+    #[test]
+    fn a_release_carries_its_fence_and_the_wait_sees_it_signal() {
+        let (harness, producer) = wire::seqpacket_pair().unwrap();
+        let (fence, signal) = std::os::unix::net::UnixStream::pair().unwrap();
+        let fence = OwnedFd::from(fence);
+        let released = Message::Released { buffer: 5 };
+        send(harness.as_fd(), &released, Some(fence.as_fd())).unwrap();
+        drop(fence);
+        let (got, mut fds) = recv(producer.as_fd()).unwrap().unwrap();
+        assert_eq!(got, released);
+        assert_eq!(fds.len(), 1);
+        let received = fds.remove(0);
+        assert!(!wait_readable(received.as_fd(), Duration::ZERO).unwrap());
+        assert!(!wait_readable(received.as_fd(), Duration::from_millis(20)).unwrap());
+        use std::io::Write;
+        (&signal).write_all(b"s").unwrap();
+        assert!(wait_readable(received.as_fd(), Duration::from_secs(1)).unwrap());
+        // Without a fence the message travels as before.
+        send(harness.as_fd(), &released, None).unwrap();
+        let (_, fds) = recv(producer.as_fd()).unwrap().unwrap();
+        assert!(fds.is_empty());
     }
 
     #[test]

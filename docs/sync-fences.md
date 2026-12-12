@@ -237,8 +237,15 @@ test asserts that a flip waits for its fence. Implemented (host):
 CRTC lists it; `DrmBackend::require_out_fence` makes a CRTC without it
 `Rejected`; at most one out-fence is kept per output and closed at the latch or
 taken (`crates/composition-drm/src/outfence.rs`, `tests/fence_out_request.rs`;
-design in [`fences/out-fence-request.md`](fences/out-fence-request.md)). Not
-implemented: behaviour with an unsignalled or errored fence in a kernel (not run), any
+design in [`fences/out-fence-request.md`](fences/out-fence-request.md)).
+Implemented (host, read from source and host-tested; not measured): the
+release fence of each buffer a commit takes off screen is that commit's
+out-fence, handed to the producer per buffer by
+`DrmBackend::take_release_fence` from the replacing commit on, at most once
+per release (`crates/composition-drm/src/releasefence.rs`,
+`tests/release_fence.rs`; `tools/drm-harness` passes it with the producer's
+`Released` message; [`fences/out-fence-request.md`](fences/out-fence-request.md) §7).
+Not implemented: behaviour with an unsignalled or errored fence in a kernel (not run), any
 suspension of `LatchTimeout`. Property presence in the recorded probes:
 [`fences/property-presence.md`](fences/property-presence.md) (recorded probe,
 not a kernel-wide claim).
@@ -264,7 +271,11 @@ not a kernel-wide claim).
   CRTC this is a per-commit fence, not a per-buffer one. The first use is as a second completion source next to the page-flip
   event, which is redundant for scanout; it matters for exporting a release
   fd to an external producer (§3.4). Page-flip events remain the primary
-  latch; `OUT_FENCE_PTR` is not needed for M1.
+  latch; `OUT_FENCE_PTR` is not needed for M1. Implemented (host): the
+  release export in Rust, `DrmBackend::take_release_fence(buffer)`, giving
+  the out-fence of the commit that replaced the buffer (shared by every
+  buffer that commit releases); `None` means the buffer is free at its
+  `Released` event as without fences (read from source; not measured).
 - **Failure behaviour:** a fence that signals with an error must lead to the
   frame being refused or the buffer not shown; not displaying is preferable
   to displaying garbage. This is DRM atomic behaviour for the commit and is
@@ -333,7 +344,12 @@ All of this would extend `crates/composition-ffi/include/composition_engine.h`
   caller on failure. Stated in the header comment when implemented.
 - **Release export:** an optional `ce_buffer_release_fd(engine, buffer, int *fd)`
   returning a `sync_file` that signals at release, for external producers;
-  not for M1.
+  not for M1. Not in the C API (read from source, 2026-12-12). The Linux
+  DRM backend has it in Rust: `DrmBackend::take_release_fence(buffer)` returns
+  the out-fence of the commit that took the buffer off screen, one per CRTC
+  per commit and shared by the buffers that commit releases, at most once per
+  release; see [`fences/out-fence-request.md`](fences/out-fence-request.md)
+  §7 (host-tested, not measured on a device).
 - The Rust FFI wrapper must reject a negative or invalid descriptor with a
   defined status, and return `CE_ERR_*` rather than ignore a fence the
   backend cannot honour (§3.1).
@@ -344,7 +360,7 @@ Status: **partly implemented (host)**.
 
 The "later" items 1 and 3 are
 implemented (host); item 2 is partly done (host request building; vkms tests
-exist, no dated run); item 4 (`OUT_FENCE_PTR` request done, host; release fds for a producer not) and item 5
+exist, no dated run); item 4 (`OUT_FENCE_PTR` request done, host; release fds for a producer done in the Rust DRM backend, host-tested and not measured, not in the C API) and item 5
 (Zephyr) are not. The M1 text below is a plan and is not a result. Nothing
 here supports a milestone claim.
 
