@@ -1,10 +1,10 @@
-# Draft upstream issues for yakogl blockers B1 to B5
+# Draft upstream issues for yakogl blockers B1 to B7
 
 **These drafts are unfiled. Only the owner files them.** Nothing here was
 opened, pushed or sent anywhere.
 
 Draft texts for [signal-slot/yakogl](https://github.com/signal-slot/yakogl/tree/cff840fa56bc67393457931325f37719f2044849),
-one per blocker B1 to B5 of
+one per blocker B1 to B7 of
 [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md) (the gap study, 2026-12-11).
 Every yakogl path and line is at commit `cff840fa56bc` (full hash
 `cff840fa56bc67393457931325f37719f2044849`).
@@ -15,14 +15,14 @@ conclusion drawn from that. Error texts and the 31-assertion count are
 quoted from the gap study, which records them as run on 2026-12-11; they
 were not rerun for this file.
 
-Why the R5F needs these changes (the same for all five): this repository's
+Why the R5F needs these changes (the same for all seven): this repository's
 display image for the AM62P MCU Cortex-R5F
 ([tests/board/am62p_r5f_m3_03/README.md](../tests/board/am62p_r5f_m3_03/README.md))
 must use yakogl's DSS, DSI and bridge drivers, and the owner has ruled that
 no driver code is written here (gap study, header). B1 to B4 are the four
 blockers that stop the build at configuration, compile and header level; B5
 is the one that remains at link time once they hold (draft B5 below). B6 and
-B7 are not part of these drafts.
+B7 are runtime questions, not build errors (drafts B6 and B7 below).
 The first four are independent in the files they touch, but a build only gets past
 one when the earlier ones hold (inferred from the gap study's B1 note that
 the bridge's request for the Rust library reaches B2).
@@ -62,15 +62,19 @@ and update the help of `YAKOGL_DRV_DISPLAY_RUST` so that it no longer says
 the library is aarch64 only. This only helps once B2 to B4 hold, so it can be
 one change set with them or land after them (inferred).
 
-**Note on this repository's build guard (read from source):** the guard in
-`tests/board/am62p_r5f_m3_03/CMakeLists.txt:30-31` reads
-`driver/zephyr/Kconfig.am62p` with the regex `^[ \t]*depends on .*ARM64`
-and stops the build when a line matches. It matches the word `ARM64`
-anywhere on a `depends on` line. An upstream fix should therefore either drop
-the dependency or use a form such as `depends on ARM64 || CPU_CORTEX_R`;
-the second form still contains the word `ARM64` and would still match the
-guard as it stands. Whether and how the guard changes is a separate item of
-this repository and not part of the upstream issue.
+**Note on this repository's build guard (read from source; the earlier
+regex note is superseded):** the guard in
+`tests/board/am62p_r5f_m3_03/CMakeLists.txt:29-51` no longer matches the word
+`ARM64` anywhere on a `depends on` line. It reads
+`driver/zephyr/Kconfig.am62p`, looks only inside the `config` blocks of
+`YAKOGL_DRV_DSS_AM62P` and `YAKOGL_DRV_DSI_CDNS_J721E`, and stops the build
+only on a line that is exactly `depends on ARM64` (regex
+`^[ \t]*depends on ARM64[ \t]*$`), that is, an arm64-only dependency. This
+is the same rule as B1 of `scripts/check-yakogl-r5f-ready.sh`. An upstream
+fix of the form `depends on ARM64 || CPU_CORTEX_R5` therefore passes the
+guard. The guard is this repository's concern and not part of the upstream
+issue. (The guard reads one `depends on` line; whether a multi-line or `if`
+form is handled is not part of this note.)
 
 ## Draft B2: CMake stops for non-ARM64 images and defaults the Rust target to aarch64
 
@@ -288,6 +292,130 @@ what each needs are in
 The stub used in the scratch trial only satisfied the linker and is not
 offered as the fix.
 
+## Draft B6: the non-aarch64 `Hw` has no barriers and says "never run against hardware"
+
+**Title:** `driver/rust/src/mmio.rs`: 32-bit ARM falls back to plain volatile access without `dmb`; no `dsb` after the cache clean that publishes a buffer
+
+**yakogl commit:** `cff840fa56bc`
+
+**Location (read from source):**
+
+- `driver/rust/src/mmio.rs:58-115`, `:154-184`: the aarch64 `Hw` does `ldr`
+  then `dmb sy` for a read and `dmb sy` then `str` for a write, at 8, 16 and
+  32 bits, `#[inline(always)]`.
+- `driver/rust/src/mmio.rs:118-141`, `:186-198`: for every other
+  architecture `Hw` uses `read_volatile` / `write_volatile`, no barrier, no
+  `#[inline(always)]`; the doc comments say "never run against hardware".
+- `driver/drivers/display/display_am62p_dss_rust.c:236-237` and `:358-363`:
+  `sys_cache_data_flush_range` after the pixel `memcpy` and after the
+  boot-time clear; the return value is dropped.
+- `driver/rust/src/ip/ti_dss7.rs:297-303`, `:353-363` and
+  `driver/rust/src/soc/am62p/dss.rs:253-281`: the `BA_*` writes and the GO
+  set that follow.
+
+**Symptom:** none observed. No build and no board run is behind this draft;
+the study is
+[am62p-r5f-mmio-barriers-source.md](am62p-r5f-mmio-barriers-source.md)
+(2026-12-12), and every statement about what the Cortex-R5 or the
+interconnect guarantees is inferred there from general Arm knowledge; the
+Arm architecture manual and the Cortex-R5 TRM were not read. Inferred:
+
+- On the R5F image of this repository the register blocks are mapped
+  Strongly-ordered by the boot MPU table, so register-to-register order
+  (plane registers, then GO) holds without a `dmb`.
+- The pixel buffer is Normal write-back cached. On Cortex-R, Zephyr's clean
+  ends each line in `DCCMVAC` plus `DMB`, with no `DSB` after the loop
+  (`arch/arm/core/cortex_a_r/cache.c:105-121`, `core_cr.h:951-954`, Zephyr
+  v4.5.0). A `DMB` does not wait for the clean to complete, so a later
+  `BA_*` or GO write could in principle reach the DSS before the data is in
+  DDR. Whether that shows on the board is not measured; scene 12 of the
+  M3-03 test is built to show it
+  ([m3-03-cache-coherency-source.md](m3-03-cache-coherency-source.md)).
+
+**Why the R5F needs it:** see the common paragraph above and
+[the gap study, B6](am62p-r5f-yakogl-gap.md). Zephyr's own 32-bit
+`sys_read32` / `sys_write32` already do `ldr` + `DMB` and `DMB` + `str`
+(`include/zephyr/arch/arm/cortex_a_r/sys_io.h:59-73`), but `Hw` does not call
+them, so a 32-bit `Hw` has to be added in `mmio.rs`.
+
+**Proposed change (prose):**
+
+1. In `mmio.rs`, replace the non-aarch64 fallback for `target_arch = "arm"`
+   with an implementation that mirrors the aarch64 one with Zephyr's 32-bit
+   shape (`ldr` then `dmb`, `dmb` then `str`, 8/16/32 bits,
+   `#[inline(always)]`), keeping the volatile fallback for host builds.
+   Roughly 40 lines; the aarch64 file stays unchanged.
+2. In `display_am62p_dss_rust.c`, add a `DSB` (for example
+   `barrier_dsync_fence_full()`) after each `sys_cache_data_flush_range` that
+   publishes a buffer, and check the return value. The same effect from one
+   `dsb` at the start of `write_and_go` would also cover the application
+   plane.
+3. Remove or reword "never run against hardware" once a board run exists.
+
+Which of 1 and 2 is needed is open: with Strongly-ordered registers, 1 is
+insurance and 2 is the correctness fix (inferred). A host test cannot show
+the effect; the proof is a board run with and without the `DSB`
+(not measured).
+
+## Draft B7: the safety buffers' CPU address is stored as the DSS bus address
+
+**Title:** `dss.rs:112` and `display_am62p_dss_rust.c:364-365` assume CPU address equals bus address; state the condition, or add a translation hook
+
+**yakogl commit:** `cff840fa56bc`
+
+**Location (read from source):**
+
+- `driver/drivers/display/display_am62p_dss_rust.c:73-74`: the two safety
+  buffers are `static uint32_t` arrays, `__noinit`, `__aligned(64)`; no
+  section attribute names a memory.
+- `driver/drivers/display/display_am62p_dss_rust.c:364-365`: the CPU address
+  of each array, widened to 64 bits, is stored as the buffer's bus address.
+- `driver/rust/src/soc/am62p/dss.rs:112`: the field is described as "bus
+  addresses; the A53 maps DDR 1:1".
+- `driver/rust/src/ip/ti_dss7.rs:298-302`: the address is split into `BA`
+  (low 32 bits) and `BA_EXT` (bits 47:32); `dss.rs:189-194` does no
+  translation.
+- `display_am62p_dss_rust.c:350-353`: without `CONFIG_MMU` the register bases
+  are the devicetree's physical addresses, the same identity assumption.
+
+**Symptom:** none for the R5F in this repository's setup. This is a request
+to make an assumption explicit, not a bug report. The study is
+[am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md)
+(2026-12-12, source reading only; no build and no board run behind it):
+
+- Inferred: for a buffer in the DDR carve-out the MCU R5F's address is the
+  DSS bus address. The Linux `k3-r5` driver treats the device address as the
+  bus address for DDR regions and does not support the region address
+  translator (RAT), and this repository's R5F device tree and linker script
+  place `.bss` and `__noinit` in that carve-out. Observed 2026-11-30
+  ([m3-am62p-report.md](m3-am62p-report.md), "Two-plane composition"): the
+  addresses in the DSS register dump were the ones of the image's symbols,
+  and the safety rectangle drawn by the R5F was shown. That image was built
+  with other drivers (yakogl `7468578be43b`), so for the driver at
+  `cff840fa56bc` the buffers landing in the carve-out is not observed.
+- Inferred: the identity would break for a buffer in R5F-local memory (the
+  TCM is at a different address on the bus) or for a core with a programmed
+  RAT window, and the driver would not notice. On a 32-bit core `BA_EXT`
+  is 0.
+
+**Why the R5F needs it:** see the common paragraph above and
+[the gap study, B7](am62p-r5f-yakogl-gap.md).
+
+**Proposed change (prose), one of or both:**
+
+1. Document the condition next to `dss.rs:112` and at the store at
+   `:364-365`: the CPU address is used as the bus address, so the buffers
+   must be in memory the DSS sees at the same address (DDR on a core without
+   translation).
+2. Add a CPU-to-bus hook (a function or devicetree property, default
+   identity) applied where the address is stored, so a core with an address
+   offset can supply it. The A53 and R5F paths would then differ in one
+   place only.
+
+The check on this repository's side is a board read of `BA_0`/`BA_EXT_0`
+against the new image's map once it links: every `BA_0` equals a map symbol
+and every `BA_EXT_0` is 0 (criterion inferred; not measured).
+
 ## Notes for the owner
 
 - Inferred: B1 to B4 are small enough for one pull request each, but the R5F
@@ -297,6 +425,6 @@ offered as the fix.
   added.
 - B5 is now included (draft B5). It is the only link blocker the patch
   trial found after B1 to B4. B6 (barriers on Armv7-R) and B7 (buffer
-  addresses) are not in these drafts; they are runtime or owner-decision
-  questions in the gap study.
+  addresses) are runtime questions, not build errors; their drafts rest on
+  source studies only and nothing about them is measured.
 - These drafts are unfiled; only the owner files them.
