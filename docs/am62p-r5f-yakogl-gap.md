@@ -126,6 +126,47 @@ and the TISCI block (now 384-388) read as described. `git log
 no commit (read from source), so the other citations are the same. No build was
 tried.
 
+## Recheck 4 (2026-12-12)
+
+yakogl `main` still has B1 to B5. `sh scripts/check-yakogl-r5f-ready.sh` was
+run on 2026-12-12 with `YAKOGL_DIR` set to a fresh clone of
+<https://github.com/signal-slot/yakogl> at `main`, commit
+`1eb103fbfef9b561758322355005dfa40487141e` (committed 2026-12-12), 9 commits
+after `eb54d86912f69051a3e9afe32ae7a79d47e4569d`. The script exited 1 and
+printed (observed, 2026-12-12):
+
+```
+BLOCKER kconfig-arm64: driver/zephyr/Kconfig.am62p:58
+BLOCKER cmake-aarch64-only: driver/zephyr/CMakeLists.txt:185
+BLOCKER rust-layout-asserts: driver/rust/src/env.rs:152
+BLOCKER header-lp64: driver/rust/include/yakogl_drivers.h:3059
+BLOCKER tisci-poll-client: driver/include/yakogl_drv/tisci_poll.h:21
+YAKOGL R5F NOT READY (5 blockers)
+```
+
+Per blocker at `1eb103fbfef9` (read from source, each line opened in the
+clone):
+
+| Blocker | Present | File:line | Line reads |
+|---|---|---|---|
+| B1 Kconfig | yes | `driver/zephyr/Kconfig.am62p:58` | `depends on ARM64` |
+| B2 CMake | yes | `driver/zephyr/CMakeLists.txt:185` | `FATAL_ERROR` "built for aarch64 only" |
+| B3 Rust layout | yes | `driver/rust/src/env.rs:152` | `assert!(size_of::<YdEnv>() == 56);` |
+| B4 C header | yes | `driver/rust/include/yakogl_drivers.h:3059` | `#error "yakogl_drivers.h: LP64 targets only"` |
+| B5 TISCI client | yes | `driver/include/yakogl_drv/tisci_poll.h:21` | `yakogl_drv_tisci_version(...)` (the only TISCI client is a Linux-style poll header; the Zephyr block is `driver/zephyr/CMakeLists.txt:384`, `if(CONFIG_YAKOGL_DRV_TISCI_ZEPHYR)`) |
+
+The five lines equal those of Recheck 3 and of the line-number correction
+above. `git diff eb54d869 1eb103fb --` over `driver/zephyr/Kconfig.am62p`,
+`driver/zephyr/CMakeLists.txt`, `driver/rust/src/env.rs`,
+`driver/rust/include/yakogl_drivers.h`, `driver/include/yakogl_drv/tisci_poll.h`
+and `driver/lib/tisci_zephyr` is empty (read from source), so the CMakeLists
+numbers of the table above (192-282, 290, 384-388) also hold. B6 and B7 are
+runtime questions and the check does not cover them. yakogl was not changed
+and no west build was tried.
+
+Conclusion: B1 to B5 are all still present, so the M3-03 image is still not
+buildable from unpatched yakogl `main` (inferred from the blockers).
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
