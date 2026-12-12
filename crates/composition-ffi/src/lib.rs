@@ -125,6 +125,116 @@ pub const CE_READINESS_FAILED: i32 = 2;
 /// timeout.
 pub const CE_READINESS_TIMED_OUT: i32 = 3;
 
+// Constants the header defines with `#define` or in an anonymous enum. They
+// are repeated here so scripts/check-ffi-header-sync.sh can compare each name
+// and value; tests/abi_constants.rs asserts every value.
+/// Header `CE_MAX_OUTPUTS`: outputs one engine serves.
+pub const CE_MAX_OUTPUTS: usize = 4;
+/// Header `CE_MAX_PLANES`: planes per output set.
+pub const CE_MAX_PLANES: usize = 16;
+/// Header `CE_MAX_LAYERS`: layers in one frame.
+pub const CE_MAX_LAYERS: usize = 16;
+/// Header `CE_MAX_FORMATS`: formats per plane.
+pub const CE_MAX_FORMATS: usize = 32;
+/// Header `CE_MAX_BUFFERS`: registered buffers.
+pub const CE_MAX_BUFFERS: usize = 64;
+/// Header `CE_MAX_RESOURCE_GROUPS`: shared-resource groups.
+pub const CE_MAX_RESOURCE_GROUPS: usize = 8;
+/// FourCC `RG16`.
+pub const CE_FORMAT_RGB565: u32 = 0x36314752;
+/// FourCC `XR24`.
+pub const CE_FORMAT_XRGB8888: u32 = 0x34325258;
+/// FourCC `AR24`.
+pub const CE_FORMAT_ARGB8888: u32 = 0x34325241;
+/// FourCC `NV12`.
+pub const CE_FORMAT_NV12: u32 = 0x3231564e;
+/// Plain raster layout modifier.
+pub const CE_MODIFIER_LINEAR: u64 = 0;
+/// `ce_layer.alpha` for no plane alpha.
+pub const CE_ALPHA_OPAQUE: u16 = 0xFFFF;
+/// `ce_error_info.reasons` bit 0.
+pub const CE_REJECT_OUTPUT: u32 = 1 << 0;
+/// `ce_error_info.reasons` bit 1.
+pub const CE_REJECT_FORMAT: u32 = 1 << 1;
+/// `ce_error_info.reasons` bit 2.
+pub const CE_REJECT_SCALING: u32 = 1 << 2;
+/// `ce_error_info.reasons` bit 3.
+pub const CE_REJECT_SOURCE_SIZE: u32 = 1 << 3;
+/// `ce_error_info.reasons` bit 4.
+pub const CE_REJECT_ALPHA: u32 = 1 << 4;
+/// `ce_error_info.reasons` bit 5.
+pub const CE_REJECT_BLEND: u32 = 1 << 5;
+/// `ce_error_info.reasons` bit 6.
+pub const CE_REJECT_TRANSFORM: u32 = 1 << 6;
+/// `ce_error_info.reasons` bit 7.
+pub const CE_REJECT_FULL_OUTPUT: u32 = 1 << 7;
+/// `ce_error_info.reasons` bit 8.
+pub const CE_REJECT_Z_ORDER: u32 = 1 << 8;
+/// `ce_error_info.reasons` bit 9.
+pub const CE_REJECT_RESOURCE: u32 = 1 << 9;
+/// `ce_error_info.reasons` bit 10.
+pub const CE_REJECT_IN_USE: u32 = 1 << 10;
+/// `ce_layer.blend` value.
+pub const CE_BLEND_OPAQUE: u8 = 0;
+/// `ce_layer.blend` value.
+pub const CE_BLEND_PREMULTIPLIED: u8 = 1;
+/// `ce_layer.blend` value.
+pub const CE_BLEND_COVERAGE: u8 = 2;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_NORMAL: u8 = 0;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_ROTATE_90: u8 = 1;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_ROTATE_180: u8 = 2;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_ROTATE_270: u8 = 3;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_FLIP_H: u8 = 4;
+/// `ce_layer.transform` value.
+pub const CE_TRANSFORM_FLIP_V: u8 = 5;
+/// `ce_plane_caps.kind` value.
+pub const CE_PLANE_PRIMARY: u8 = 0;
+/// `ce_plane_caps.kind` value.
+pub const CE_PLANE_OVERLAY: u8 = 1;
+/// `ce_plane_caps.kind` value.
+pub const CE_PLANE_CURSOR: u8 = 2;
+/// Layer trait bit in `ce_resource_group.consumers`.
+pub const CE_TRAIT_ANY: u32 = 1 << 0;
+/// Layer trait bit in `ce_resource_group.consumers`.
+pub const CE_TRAIT_SCALED_H: u32 = 1 << 1;
+/// Layer trait bit in `ce_resource_group.consumers`.
+pub const CE_TRAIT_SCALED_V: u32 = 1 << 2;
+/// Layer trait bit in `ce_resource_group.consumers`.
+pub const CE_TRAIT_YUV: u32 = 1 << 3;
+/// `ce_backend_event.kind` value.
+pub const CE_BACKEND_LATCHED: u8 = 0;
+/// `ce_backend_event.kind` value.
+pub const CE_BACKEND_DEVICE_LOST: u8 = 1;
+/// `ce_backend_event.kind` value.
+pub const CE_BACKEND_CAPABILITIES_CHANGED: u8 = 2;
+/// `ce_buffer_state` value.
+pub const CE_BUFFER_UNKNOWN: i32 = -1;
+/// `ce_buffer_state` value.
+pub const CE_BUFFER_WRITABLE: i32 = 0;
+/// `ce_buffer_state` value.
+pub const CE_BUFFER_READY: i32 = 1;
+/// `ce_buffer_state` value.
+pub const CE_BUFFER_SUBMITTED: i32 = 2;
+/// `ce_buffer_state` value.
+pub const CE_BUFFER_SCANNING: i32 = 3;
+/// `ce_event.kind` value.
+pub const CE_EVENT_PRESENTED: u8 = 0;
+/// `ce_event.kind` value.
+pub const CE_EVENT_DROPPED: u8 = 1;
+/// `ce_event.kind` value.
+pub const CE_EVENT_RELEASED: u8 = 2;
+/// `ce_event.kind` value.
+pub const CE_EVENT_DEVICE_LOST: u8 = 3;
+/// `ce_event.kind` value.
+pub const CE_EVENT_CAPABILITIES_CHANGED: u8 = 4;
+/// `ce_event.kind` value.
+pub const CE_EVENT_LATCH_TIMEOUT: u8 = 5;
+
 const _: () = assert!(size_of::<Engine<CBackend>>() <= CE_ENGINE_SIZE);
 const _: () = assert!(align_of::<Engine<CBackend>>() <= CE_ENGINE_ALIGN);
 
