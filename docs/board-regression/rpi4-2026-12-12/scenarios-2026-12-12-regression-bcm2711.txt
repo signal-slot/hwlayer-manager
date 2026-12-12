@@ -1,0 +1,86 @@
+# observed
+# date: 2026-12-12
+# kernel: 6.12.62+rpt-rpi-v8
+# command: sh board-regression.sh results .
+== A1/result.txt
+SCENARIO startup PASS
+host_start=2026-12-12T08:51:16Z
+host_end=2026-12-12T08:52:06Z
+host_seconds=50
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 89,125 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source kernel-lease
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 89,125 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+kernel-lease: lease route=kernel device=/dev/dri/card1 lessee=1 connector=33 connector_name=HDMI-A-1 crtc=100 primary=89 overlays=125,136,147,158,169,180,191,202,213,224,235,246,257,268,279,290 objects=19
+== A2/result.txt
+SCENARIO steady-state PASS
+host_start=2026-12-12T08:52:06Z
+host_end=2026-12-12T08:52:36Z
+host_seconds=30
+hold=30s fps=60 (assumed) frames=1800 buffers=3 allow_drops=0
+exit=0
+VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks
+trace: commit=1800 latched=1800 released=3598 dropped=0 device_lost=0 lines=10799
+frames=1800 presented=1800 dropped=0 releases=3598 order_violations=0
+== A3/result.txt
+SCENARIO stop-restart PASS
+host_start=2026-12-12T08:52:36Z
+host_end=2026-12-12T08:55:07Z
+host_seconds=151
+TERM: exit=0 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 89,125 (bottom,top); stopped by SIGTERM or SIGINT during the hold, buffers released
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 89,125 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+KILL: exit=137 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 89,125 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+== A4/result.txt
+SCENARIO lease-loss PASS
+host_start=2026-12-12T08:55:07Z
+host_end=2026-12-12T08:55:34Z
+host_seconds=27
+exit=0
+VERDICT revoke PASS 60 frames on planes 89,125, then revoked: DeviceLost once, buffers 3,6 released
+trace: commit=60 latched=60 released=120 dropped=0 device_lost=1 lines=365
+lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0
+commit-like records after before_revoke=0
+== A5/result.txt
+SCENARIO modeset BLOCKED
+host_start=2026-12-12T08:55:34Z
+host_end=2026-12-12T08:55:34Z
+host_seconds=0
+exit=3
+modes=1 1080x1080@60
+connector=HDMI-A-1 current=1080x1080@60 modes listed=1
+VERDICT modeset BLOCKED the connector offers only one mode (1080x1080@60, 1 listed)
+reason=the connector offers only one mode (1080x1080@60, 1 listed)
+BLOCKED: the connector offers only one mode (1080x1080@60, 1 listed)
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+== A6/result.txt
+SCENARIO display-recovery PASS
+host_start=2026-12-12T08:55:34Z
+host_end=2026-12-12T08:56:24Z
+host_seconds=50
+exit=0
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 1502 commits
+trace: commit=3005 latched=3005 released=6006 dropped=0 device_lost=0 lines=18032
+loss=master made=ok crtc_active_after_loss=false
+first=error:validate:Backend(Platform(13)) first_ms=0 second=error:commit:Backend(Rejected) master_back=ok
+reported=true still_busy=5,6 last_shown=5,6 not_released=- relatched=1502 crtc_active_end=true
+recovery-before: commits=1503 latched=1503
+recovery-after: commits=1502 latched=1502
