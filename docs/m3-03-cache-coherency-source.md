@@ -255,3 +255,23 @@ All **inferred**; the Arm manual and TRMs were not read.
 - The bottom-band size of 12b on the panel, and the line size the core reports.
 
 Nothing in this addendum changes the scene 12 pass criteria; it names what a failure of 12a would point at.
+
+## Recheck (2026-12-12, yakogl 686abdc82c3d466482f9967b96ca2a3e1ad8cba1)
+
+Source read, 2026-12-12. **Nothing here is observed**; no board was used and nothing was built. The addendum above and the
+earlier text are unchanged. yakogl `main` (<https://github.com/signal-slot/yakogl>) was cloned read-only; its head is the
+commit named in the heading. It is 30 commits after `75ef5572`.
+
+**Unchanged.** `git diff` of `driver/drivers/display/display_am62p_dss_rust.c` and `driver/rust/src/mmio.rs` between
+this head and each of `75ef5572` and `cff840fa56bc` is empty, so every yakogl line cited in the addendum holds as cited:
+the `display_write` flush at `:237`, the init-time cleans at `:362` and `:363` with the zeroing and the comment at
+`:358-365`, the order before `dss_power_and_clocks()` and `yd_am62p_dss_init()` at `:362-371`, the register-base lines
+near `:345-352`, and the no-barrier non-aarch64 / `dmb sy` aarch64 access in `mmio.rs` (`:9`, `:55-110`). The file still
+has no `barrier` or `dsb` text. The return values are still dropped at the three sites. read from source
+
+**Changed.** None of the cited yakogl lines. The Zephyr lines in the addendum (`cache.c`, `core_cr.h`, `v4.5.0`) were
+not rechecked; they are not yakogl. read from source
+
+**Scene 12.** The conclusion of the addendum still holds: yakogl's flush cleans only the safety buffers, scene 12a and
+12b act on the application buffer, so the 12a/12b expectation is unchanged, and the missing `DSB` after the flush remains
+the open point. inferred. Whether either flush does anything on the board is still **not measured**.
