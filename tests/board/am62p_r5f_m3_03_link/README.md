@@ -141,6 +141,7 @@ duplicate supplier for any of these symbols.
 ## Board runs
 
 - 2026-12-12, fixed stub, not an M3-03 display result (observed 2026-12-12): [docs/am62p-r5f-link-probe-run-report-2026-12-12.md](../../../docs/am62p-r5f-link-probe-run-report-2026-12-12.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT PASS (scenes 9-12, flush errors 0, vsyncs 3349)`, all four `BURST 11` lines `ok`; one run.
+- 2026-12-12, six more runs, not an M3-03 display result (observed 2026-12-12): [docs/am62p-r5f-link-probe-repeat-run-report-2026-12-12.md](../../../docs/am62p-r5f-link-probe-repeat-run-report-2026-12-12.md), all six `RESULT PASS`, scene 10 mid-write in 6 of 6 runs (14 mid-write frames in total, at offsets 15930 to 15950 us).
 - 2026-12-11, stub hardware layer, not an M3-03 result (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT FAIL` from the four scene 11 burst checks under the stub.
 
 ## Burst release count
