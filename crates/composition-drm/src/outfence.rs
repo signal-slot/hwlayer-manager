@@ -35,7 +35,11 @@
 //!   through the backend's usual mapping.
 //!
 //! The page-flip event stays the latch; the out-fence signals at the same
-//! point and is for exporting to a producer (§3.2).
+//! point and is for exporting to a producer (§3.2). That export is
+//! [`crate::releasefence`]: each successful commit's out-fence is duplicated
+//! once and becomes the release fence of every buffer the commit takes off
+//! screen ([`DrmBackend::take_release_fence`]); what is kept here is not
+//! affected by it.
 //!
 //! The one `unsafe` call (adopting the kernel's descriptor number) is in
 //! `composition-fd`; this crate stays `#![forbid(unsafe_code)]`. Host tests

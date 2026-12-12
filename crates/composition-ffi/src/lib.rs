@@ -235,6 +235,36 @@ pub const CE_EVENT_CAPABILITIES_CHANGED: u8 = 4;
 /// `ce_event.kind` value.
 pub const CE_EVENT_LATCH_TIMEOUT: u8 = 5;
 
+const _: () = {
+    assert!(CE_MAX_OUTPUTS == MAX_OUTPUTS);
+    assert!(CE_MAX_PLANES == MAX_PLANES);
+    assert!(CE_MAX_LAYERS == MAX_LAYERS);
+    assert!(CE_MAX_FORMATS == MAX_FORMATS);
+    assert!(CE_MAX_BUFFERS == composition_core::limits::MAX_BUFFERS);
+    assert!(CE_MAX_RESOURCE_GROUPS == MAX_RESOURCE_GROUPS);
+    assert!(CE_FORMAT_RGB565 == PixelFormat::RGB565.0);
+    assert!(CE_FORMAT_XRGB8888 == PixelFormat::XRGB8888.0);
+    assert!(CE_FORMAT_ARGB8888 == PixelFormat::ARGB8888.0);
+    assert!(CE_FORMAT_NV12 == PixelFormat::NV12.0);
+    assert!(CE_MODIFIER_LINEAR == Modifier::LINEAR.0);
+    assert!(CE_ALPHA_OPAQUE == composition_core::ALPHA_OPAQUE);
+    assert!(CE_REJECT_OUTPUT == RejectReasons::OUTPUT.bits());
+    assert!(CE_REJECT_FORMAT == RejectReasons::FORMAT.bits());
+    assert!(CE_REJECT_SCALING == RejectReasons::SCALING.bits());
+    assert!(CE_REJECT_SOURCE_SIZE == RejectReasons::SOURCE_SIZE.bits());
+    assert!(CE_REJECT_ALPHA == RejectReasons::ALPHA.bits());
+    assert!(CE_REJECT_BLEND == RejectReasons::BLEND.bits());
+    assert!(CE_REJECT_TRANSFORM == RejectReasons::TRANSFORM.bits());
+    assert!(CE_REJECT_FULL_OUTPUT == RejectReasons::FULL_OUTPUT.bits());
+    assert!(CE_REJECT_Z_ORDER == RejectReasons::Z_ORDER.bits());
+    assert!(CE_REJECT_RESOURCE == RejectReasons::RESOURCE.bits());
+    assert!(CE_REJECT_IN_USE == RejectReasons::IN_USE.bits());
+    assert!(CE_TRAIT_ANY == LayerTraits::ANY.0 as u32);
+    assert!(CE_TRAIT_SCALED_H == LayerTraits::SCALED_H.0 as u32);
+    assert!(CE_TRAIT_SCALED_V == LayerTraits::SCALED_V.0 as u32);
+    assert!(CE_TRAIT_YUV == LayerTraits::YUV.0 as u32);
+};
+
 const _: () = assert!(size_of::<Engine<CBackend>>() <= CE_ENGINE_SIZE);
 const _: () = assert!(align_of::<Engine<CBackend>>() <= CE_ENGINE_ALIGN);
 

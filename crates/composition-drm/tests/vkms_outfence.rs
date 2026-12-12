@@ -148,3 +148,98 @@ fn a_commit_with_an_out_fence_signals_after_the_flip() {
     assert!(fds[0].revents().contains(PollFlags::IN));
     println!("VERDICT vkms_outfence: PASS (out-fence signalled after the flip)");
 }
+
+/// Whether `fd` becomes readable (a `sync_file` has signalled) within 2 s.
+fn signals(fd: std::os::fd::BorrowedFd<'_>) -> bool {
+    let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+    let timeout = Timespec {
+        tv_sec: 2,
+        tv_nsec: 0,
+    };
+    poll(&mut fds, Some(&timeout)).unwrap() == 1 && fds[0].revents().contains(PollFlags::IN)
+}
+
+/// The release fence of a replaced buffer is handed out at the replacing
+/// commit, signals with that commit's flip, is handed out once, and 100
+/// rotations leave no descriptor behind (`releasefence`).
+#[test]
+#[ignore = "needs root and vkms"]
+fn a_replaced_buffer_gets_a_release_fence_that_signals_with_the_flip() {
+    let vkms = vkms();
+    let mut engine = vkms.engine();
+    let (out, size) = output(&engine);
+    if !engine.backend().output_out_fence_supported(out) {
+        println!("VERDICT vkms_release_fence: SKIP CRTC lists no OUT_FENCE_PTR; nothing claimed");
+        return;
+    }
+    let a = solid(&mut engine, 1, size, 0xFF80_2020);
+    let b = solid(&mut engine, 2, size, 0xFF20_8020);
+    let first = [background(a, size)];
+    let s = engine
+        .present(&Frame {
+            output: out,
+            layers: &first,
+        })
+        .unwrap();
+    wait_presented(&mut engine, s);
+    assert!(engine
+        .backend_mut()
+        .take_release_fence(a)
+        .unwrap()
+        .is_none());
+
+    let second = [background(b, size)];
+    let s = engine
+        .present(&Frame {
+            output: out,
+            layers: &second,
+        })
+        .unwrap();
+    // At the replacing commit, before the Released event.
+    let fence = engine
+        .backend_mut()
+        .take_release_fence(a)
+        .unwrap()
+        .expect("A's release fence at the commit that replaced it");
+    assert!(engine
+        .backend_mut()
+        .take_release_fence(a)
+        .unwrap()
+        .is_none());
+    wait_presented(&mut engine, s);
+    assert!(signals(fence.as_fd()), "release fence did not signal");
+    drop(fence);
+
+    // Rotate; take every other release fence, leave the rest to be closed.
+    let count = || {
+        std::fs::read_dir("/proc/self/fd")
+            .map(|d| d.count())
+            .unwrap_or(0)
+    };
+    let before = count();
+    let mut shown = b;
+    for n in 0..100 {
+        let next = if shown == a { b } else { a };
+        let layers = [background(next, size)];
+        let s = engine
+            .present(&Frame {
+                output: out,
+                layers: &layers,
+            })
+            .unwrap();
+        if n % 2 == 0 {
+            let fence = engine.backend_mut().take_release_fence(shown).unwrap();
+            assert!(fence.is_some(), "rotation {n}: no release fence");
+        }
+        wait_presented(&mut engine, s);
+        shown = next;
+    }
+    let after = count();
+    // At most the out-fence kept for the output, its duplicate for the
+    // pending/last release, and one untaken release fence.
+    assert!(
+        after <= before + 2,
+        "descriptors grew from {before} to {after} over 100 commits"
+    );
+    println!("VERDICT vkms_release_fence: PASS (release fence at the commit, signalled with the flip, fd count {before} -> {after})");
+}

@@ -9,6 +9,11 @@
 > the original and is kept unchanged; its "open" and "if (d) is approved"
 > wording is historical. Claim level: host (host tests); nothing here is
 > claimed on hardware.
+>
+> **Release fence handoff (host), 2026-12-12.** The kept descriptor now also
+> reaches the producer as a per-buffer release fence; see
+> [§7](#7-release-fence-handoff-implemented-host) at the end. Sections 1 to 6
+> are not changed by it.
 
 Status: design note, host and source read only, written 2026-11-29. No code
 change, no run on a device or on vkms. It feeds a later code item. It edits no
@@ -302,3 +307,90 @@ no kernel):
 Gates: `forbid(unsafe_code)` grep of `CONTRIBUTING.md` lists exactly
 `composition-ffi` and `composition-fd`; `scripts/check-core-no-deps.sh`
 passes unchanged (composition-core untouched).
+
+## 7. Release fence handoff (implemented, host)
+
+Added 2026-12-12. Evidence tags: **read from source** (this repository at
+the commit that adds it), **host test** (run on the host, no kernel),
+**not measured** (no device, no timing). Nothing in this section was run on
+hardware.
+
+**Read from source.** The engine releases a buffer at the latch of the
+submission that replaced it, once no output shows it or is about to show
+it (`crates/composition-core/src/presentation.rs`, `Presentation::latched`
+and `release_unused`). The out-fence of that replacing commit signals at the
+same latch (§3.2 of [`../sync-fences.md`](../sync-fences.md), from the kernel
+documentation; **not measured** here). So the release fence of every buffer
+commit N takes off screen is commit N's out-fence: one per CRTC per commit,
+shared, not one per buffer (§3.4).
+
+**What is implemented** (`crates/composition-drm/src/releasefence.rs`,
+**read from source**):
+
+- `DrmBackend::commit`, after a successful ioctl that carried an
+  `OUT_FENCE_PTR` request, duplicates the out-fence it keeps
+  (`OwnedFd::try_clone`, safe) once and records, per output, the buffers of
+  the plan's assignments (the same buffers the engine records for the
+  submission). Each buffer the output showed or was about to show that the
+  new frame does not show, and that no other output shows or is about to
+  show, gets a shared reference (`Arc<OwnedFd>`) to that duplicate.
+- A buffer still used by another output at that commit gets its fence at
+  the page-flip event that finally takes it off every output (the backend's
+  page-flip handler calls `ReleaseFences::latched`); that fence has
+  signalled by then.
+- `DrmBackend::take_release_fence(buffer) -> io::Result<Option<OwnedFd>>`
+  hands the fence out: the descriptor itself if nothing else shares it,
+  otherwise a duplicate. It can be called from the replacing commit on,
+  before the engine reports `DisplayEvent::Released`, or at that event. A
+  release hands out its fence **at most once**; showing the buffer again
+  closes a fence nobody took.
+- `None` means no fence, never "free now": the CRTC lacks `OUT_FENCE_PTR`,
+  the kernel returned no descriptor, the duplicate failed, the buffer is
+  not released yet, or it was released by a dropped submission, a vanished
+  output or a lost device. The buffer is then free at its `Released` event,
+  as before.
+- No descriptor leaks: a failed commit changes nothing (the kernel installed
+  none, §1); device loss (`mark_lost`), `remove_buffer` and dropping the
+  backend close every fence still held. At most one duplicate per pending
+  commit plus one per untaken release is open.
+- The page-flip event stays the latch: nothing here changes when the engine
+  reports a buffer released. composition-core is unchanged (no fd types);
+  composition-drm stays `#![forbid(unsafe_code)]` (`Arc`, `try_clone` and
+  `try_clone_to_owned` are safe). The C API is unchanged:
+  `ce_buffer_release_fd` (§3.4) is not added.
+
+**Producer (read from source).** `tools/drm-harness`, with
+`--producers external`, takes the release fence when the engine reports a
+producer's buffer `Released` and sends it with the `Released` message as
+`SCM_RIGHTS`. The producer keeps it and polls it readable (at most 1 s)
+before it next draws into that buffer; it records `release_fence` and
+`release_fence_wait` lines. Taken at `Released`, the fence has signalled
+already (the latch passed), so in the harness it is a check, not a gain in
+time; a producer that wants the time gain takes the fence right after the
+replacing commit.
+
+**Measurement mode (read from source, not measured).**
+`drm-harness out-fence-timing [--device <PATH>] [--frames <N>]` prints, per
+commit, the `CLOCK_MONOTONIC` time at which the page-flip event and the
+out-fence became readable, the event's own timestamp, and whether the
+replaced buffer got its release fence (README, "out-fence-timing"). Not run
+in this item; the board check uses it.
+
+**Host tests** (**host test**, recorded topologies of BCM2711, BCM2712,
+RK3588 and i.MX8MP under `crates/composition-drm/tests/data`):
+`crates/composition-drm/tests/release_fence.rs`, 12 tests: the mapping to
+the replacing commit's fence (identified by writing through the taken
+descriptor), one shared descriptor per commit, the multi-output case
+resolved at the freeing latch, one handoff per release, a recommit closing
+an untaken fence, no leak on failure, device loss, buffer removal or drop,
+and no fence on a CRTC without `OUT_FENCE_PTR`. The kernel is simulated as
+in `tests/outfence_lifetime.rs`. The ignored vkms case
+`a_replaced_buffer_gets_a_release_fence_that_signals_with_the_flip`
+(`tests/vkms_outfence.rs`) runs in `scripts/vkms-vm-test.sh`; it passed
+in the VM on 2026-12-12 (exit 0, QEMU/TCG, Ubuntu 6.8.0-147 kernel):
+[`vkms-vm-test-2026-12-12-outfence.md`](vkms-vm-test-2026-12-12-outfence.md).
+A vkms run says nothing about any SoC.
+
+**Not measured:** whether the out-fence signals before, with or after the
+page-flip event becomes readable on any board, and by how much; whether a
+producer gains time by waiting on the fence instead of the event.
