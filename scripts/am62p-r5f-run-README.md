@@ -63,9 +63,17 @@ is a normal end and prints `note: no RESULT line ...`); 1 failure (a stop,
 unbind, start or trace failure, including a trace buffer that does not
 appear after the start; the core restore is still attempted);
 2 usage or refused input; 3 refused, core not offline; 4 core restore
-failed (firmware name or firmware_class path could not be restored while
-the core was offline); 5 previous run not restored (run `restore` on the
-state file first).
+failed after an otherwise good run (the firmware_class path, or, with the
+core offline, the firmware name could not be restored; a failed or
+signalled run keeps its own status); 5 previous run not restored (run
+`restore` on the state file first); 129, 130, 143 HUP, INT, TERM once the
+state file is being written. A signal while the stop file is applied
+prints `interrupted before the start; core untouched; run: ... restore
+STATEFILE` to stderr; a signal after the start runs the core restore and
+prints its `restored:` and `state:` lines, as a normal end does. Through
+`sudo -n` and ssh the caller sees the same status. A signal before the
+state file is written takes the shell's default action (nothing was
+changed yet).
 
 Test hooks (environment): `ROOT` (sysfs and debugfs prefix),
 `RPROC_FW_ROOT` (allowed directory for image, log and state, default `/tmp`),
