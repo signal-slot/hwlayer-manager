@@ -131,6 +131,10 @@
 #     ; or ,), "had_token = self.", "let token = if ",
 #     and a "_token = " integer literal with a Rust suffix ("next_token = 100u64").
 #     Any other credential on the same line is still reported.
+#   - secret: "token=<digits>" on a "ce: readiness case=<name> ..." console
+#     log line (the integer ReadyToken counter of the two-plane readiness
+#     scenario) is blanked; other credentials on that line, and token=<digits>
+#     anywhere else, are still reported.
 #   - FIXTURES below: sample values another script's self-test writes on
 #     purpose and documented format strings that look like a pattern, allowed
 #     per file and per text only. An entry "commit:<sha>" (7+ hex digits)
@@ -532,7 +536,17 @@ grep -E -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY' "$stream" | report ssh-key
 sq=$(printf '\047')
 kw='(password|passwd|token|secret|api_key)'
 secret_re="${kw}=[\"${sq}]?[A-Za-z0-9+/_.-]|${kw} *= *[\"${sq}][^\"${sq} \$<{][^\"${sq}]{3,}[\"${sq}]|(^|[^A-Za-z0-9])(password|passwd) += +[A-Za-z0-9+/_.-]+ *\$"
+# QEMU/board console log lines of the readiness scenario ("ce: readiness
+# case=... token=3 ...") carry the integer ReadyToken counter, not a
+# credential. Only "token=<digits>" on such a line is blanked; any other
+# credential on the same line is still reported.
+ce_log='/^[^A-Za-z0-9]*ce: readiness case=[a-z_]+ /s/ token=[0-9]+([^A-Za-z0-9_]|$)/ \1/g'
 grep -iE "$secret_re" "$stream" |
+    while IFS= read -r l; do
+        t=${l#*"$tab"}
+        r=$(printf '%s\n' "$t" | sed -E "$ce_log; $ce_log")
+        if printf '%s\n' "$r" | grep -iEq "$secret_re"; then printf '%s\n' "$l"; fi
+    done |
     report secret
 
 if [ -s "$hits" ]; then
