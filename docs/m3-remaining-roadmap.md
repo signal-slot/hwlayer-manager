@@ -31,6 +31,15 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 - The first board use of `am62p-r5f-run.sh` found the `trace0` bug: the script requires `trace0` while the core is offline, but the kernel creates it only at boot (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11.md](am62p-r5f-run-report-2026-12-11.md)). The fix (`run-trace0-fix`) is merged: the script now waits for `trace0` after the start. Its first full runs on the board, with the hello app and the link probe, exited 0 (observed 2026-12-11; [am62p-r5f-run-report-2026-12-11-b.md](am62p-r5f-run-report-2026-12-11-b.md)). Those runs used an empty stop file, so the stop path with a real stop file was not exercised then (read from source: that report). A third board session ran it with a stop file of two `stop` lines: the script stopped both units, started the core, captured the trace buffer and exited 0, and `restore` started both units again and both were `active` afterwards (observed 2026-12-12; [am62p-r5f-stop-run-report-2026-12-12.md](am62p-r5f-stop-run-report-2026-12-12.md)). The stop-file part of M3-02 is closed. Still open: the `unbind` path (not measured: no safe unrelated device was found to unbind) and the script's non-zero exits (read from source: that report).
 - The GO bit was measured under Torizon with `tidss` as producer: set at the first sample after a commit, cleared at the next frame boundary, latch within one frame (about 16960 us) (observed 2026-12-11; [m3-03-am62p-report-2026-12-11.md](m3-03-am62p-report-2026-12-11.md)). The firmware's own GO-bit and latch-to-callback figures are not measured: no image.
 
+**State on 2026-12-12**
+
+- Patch trial (observed 2026-12-12, host only, not run): with B1 to B4 patched in a scratch copy of yakogl `main` (not an upstream change; this repository holds no yakogl patch), the M3-03 image reached the link, and B5 (no implementation of the TISCI poll interface) was the only link blocker; a stub satisfied the linker and `zephyr.elf` linked ([am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md)). What the stub does at run time is not measured.
+- B5 (TISCI) options for the MCU R5F display path are listed as input for the owner's decision; the study chooses none (read from source: [am62p-r5f-tisci-options-source.md](am62p-r5f-tisci-options-source.md)).
+- B6 (MMIO ordering): yakogl's 32-bit register access has no barriers; what the R5F needs is concluded from Arm knowledge that was not re-read, and all of it is open on the board (inferred; not measured: [am62p-r5f-mmio-barriers-source.md](am62p-r5f-mmio-barriers-source.md)).
+- B7 (buffer address against the DSS bus address): for the DDR carve-out the R5F address equals the bus address, so B7 is not a problem there; a buffer in TCM or behind an address translator would be (inferred: [am62p-r5f-dss-address-source.md](am62p-r5f-dss-address-source.md)).
+- Scene parameter candidates come from the 2026-12-11 Torizon GO-bit figures (`tidss` as producer, not the firmware). They are candidates, not chosen; D, the firmware's latch-to-callback offset, is not measured, so the fine sweep keeps the source placeholders (inferred; not measured: [m3-03-param-candidates-2026-12-12.md](m3-03-param-candidates-2026-12-12.md)).
+- The image is still not built from yakogl `main` and no scene 9 to 12 has run on the board (not measured).
+
 **Not measured on hardware**
 
 - Anything about the safety-layer flip during commits, producer stop and restart, caches and memory ordering between the R5F, the DSS and a producer, and the real GO-bit timing under that load.
@@ -48,7 +57,7 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 **Preconditions and ordering**
 
 1. The first session report exists (2026-11-30, [m3-am62p-report.md](m3-am62p-report.md)) and shows the eight base scenes run, with the latched count against commits (read from source).
-2. The GO-bit behaviour the reports record is used to choose the timing parameters of scenes 9 to 12. The `tidss` figures exist now (see above); the firmware's latch-to-callback offset does not. Until then they are parameters, not results.
+2. The GO-bit behaviour the reports record is used to choose the timing parameters of scenes 9 to 12. The `tidss` figures exist now (see above); the firmware's latch-to-callback offset does not. Candidate values from the `tidss` figures are in [m3-03-param-candidates-2026-12-12.md](m3-03-param-candidates-2026-12-12.md) (inferred, not chosen). Until then they are parameters, not results.
 3. Each image needs a reboot to be replaced; the board is returned to its Torizon boot chain and checked over ssh before the session ends (owner rule).
 
 **Done criteria a later plan could adopt**
