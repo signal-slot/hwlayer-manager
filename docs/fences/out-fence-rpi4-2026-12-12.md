@@ -55,6 +55,10 @@ active. `stop` printed `DISPLAY-GUARD none` (exit 0) and, after the runs,
 `restore` printed `DISPLAY-GUARD none` (exit 0). Nothing was stopped, so
 nothing had to be restored.
 
+On 2026-12-12 the trailing NUL byte that `/proc/device-tree/model` leaves on
+the model line was removed from `run-output.txt` so the file reads as text;
+nothing else in the raw output changed.
+
 ## out-fence-timing
 
 Command (on the board, in a fresh directory under `/tmp`): `./drm-harness
