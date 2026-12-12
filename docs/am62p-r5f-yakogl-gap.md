@@ -289,7 +289,11 @@ Read from source:
 
 - `driver/include/yakogl_drv/tisci_poll.h:1-13` describes a "minimal
   polling TISCI client for cores without a secure-proxy RX interrupt (the
-  AM62P MCU R5F: no SEC_PROXY line in its VIM)". It declares nine functions
+  AM62P MCU R5F: no SEC_PROXY line in its VIM)". That claim is wrong as
+  worded: the [secure-proxy interrupt study](am62p-r5f-secproxy-irq-source.md)
+  (inferred, from TI's TISCI guide) finds a line for thread 18, VIM input 79
+  of the MCU R5F core, fed by the interrupt aggregator's virtual interrupt
+  183. The header still declares nine functions
   (`yakogl_drv_tisci_version`, `_device_on`, `_device_ensure_on`,
   `_device_off`, `_device_is_on`, `_clock_set_state`, `_clock_set_parent`,
   `_clock_set_freq`, `_clock_get_freq`).
@@ -339,10 +343,15 @@ owner's decision.
 Board facts (2026-12-12): read from source, in
 [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md):
 the MCU R5F's TISCI host ID is 30 (`MCU_0_R5_0`), and its secure-proxy
-threads are 18 (receive) and 19 (send) on `DMASS0_SEC_PROXY_0`. The same
-document reports an open disagreement: TI's TISCI guide names the interrupt
-`MCU_R5FSS0_CORE0/CPU0_INTR_79` for thread 18, while `tisci_poll.h` says the
-R5F has no secure-proxy line in its VIM; it is not measured which is right.
+threads are 18 (receive) and 19 (send) on `DMASS0_SEC_PROXY_0`. The
+disagreement that document records (TI's TISCI guide names
+`MCU_R5FSS0_CORE0/CPU0_INTR_79` for thread 18, `tisci_poll.h` says there is
+no secure-proxy line in the VIM) is settled on paper by the
+[secure-proxy interrupt study](am62p-r5f-secproxy-irq-source.md): inferred,
+the line exists, so yakogl's wording is wrong; polling can still be right
+because the aggregator interrupt is reserved by the system firmware. Not
+measured on a device: whether the interrupt fires, and whether the firmware
+enables it for host 30.
 
 ## B6. Register access on Armv7-R
 
