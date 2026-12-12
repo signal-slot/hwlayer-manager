@@ -87,6 +87,9 @@ pub struct Sample {
     pub release_fence: Option<bool>,
     /// Wakeup that found the release fence readable.
     pub t_release_readable_ns: Option<u64>,
+    /// The kernel's own signal time of the out-fence (`SYNC_IOC_FILE_INFO`
+    /// `timestamp_ns`, `CLOCK_MONOTONIC`); `None` when not read.
+    pub t_fence_kernel_ns: Option<u64>,
 }
 
 impl Sample {
@@ -94,6 +97,13 @@ impl Sample {
     pub fn fence_minus_flip_ns(&self) -> Option<i64> {
         let fence = i64::try_from(self.t_fence_readable_ns?).ok()?;
         let flip = i64::try_from(self.t_flip_readable_ns?).ok()?;
+        Some(fence - flip)
+    }
+
+    /// `t_fence_kernel_ns - t_flip_kernel_ns` (both `CLOCK_MONOTONIC`).
+    pub fn kernel_fence_minus_flip_ns(&self) -> Option<i64> {
+        let fence = i64::try_from(self.t_fence_kernel_ns?).ok()?;
+        let flip = i64::try_from(self.t_flip_kernel_ns?).ok()?;
         Some(fence - flip)
     }
 
@@ -132,7 +142,24 @@ impl Sample {
                 },
             )
             .field_opt("t_release_readable_ns", self.t_release_readable_ns)
+            .field("t_fence_kernel_ns", or_none(self.t_fence_kernel_ns))
+            .field(
+                "kernel_fence_minus_flip_ns",
+                or_none(self.kernel_fence_minus_flip_ns()),
+            )
     }
+}
+
+/// The once-per-run record for a failed `SYNC_IOC_FILE_INFO`.
+fn kernel_ts_unavailable(e: &std::io::Error) -> String {
+    format!(
+        "out_fence_kernel_ts unavailable errno={}",
+        e.raw_os_error().unwrap_or(-1)
+    )
+}
+
+fn or_none<T: std::fmt::Display>(v: Option<T>) -> String {
+    v.map_or_else(|| "none".to_string(), |v| v.to_string())
 }
 
 /// The `out_fence_timing_summary` record of `samples`.
@@ -165,13 +192,29 @@ pub fn summary(samples: &[Sample]) -> Record {
             "release_missing",
             count(&|s| s.release_fence == Some(false)),
         );
-    if deltas.is_empty() {
+    let record = if deltas.is_empty() {
+        record
+    } else {
+        record
+            .field("fence_minus_flip_ns_min", deltas[0])
+            .field("fence_minus_flip_ns_median", deltas[deltas.len() / 2])
+            .field("fence_minus_flip_ns_max", deltas[deltas.len() - 1])
+    };
+    let mut kernel: Vec<i64> = samples
+        .iter()
+        .filter_map(Sample::kernel_fence_minus_flip_ns)
+        .collect();
+    kernel.sort_unstable();
+    if kernel.is_empty() {
         return record;
     }
     record
-        .field("fence_minus_flip_ns_min", deltas[0])
-        .field("fence_minus_flip_ns_median", deltas[deltas.len() / 2])
-        .field("fence_minus_flip_ns_max", deltas[deltas.len() - 1])
+        .field("kernel_fence_minus_flip_ns_min", kernel[0])
+        .field(
+            "kernel_fence_minus_flip_ns_median",
+            kernel[kernel.len() / 2],
+        )
+        .field("kernel_fence_minus_flip_ns_max", kernel[kernel.len() - 1])
 }
 
 /// The verdict line for `samples`, `frames` asked for.
@@ -267,6 +310,7 @@ pub fn run(device: &Path, frames: u32) -> Result<Outcome, String> {
     }
 
     let mut samples = Vec::new();
+    let mut kernel_ts_reported = false;
     for n in 0..frames {
         if crate::stop::check().is_err() {
             break;
@@ -396,6 +440,19 @@ pub fn run(device: &Path, frames: u32) -> Result<Outcome, String> {
             .map_err(|e| format!("events: {e:?}"))?
             .is_some()
         {}
+        if sample.t_fence_readable_ns.is_some() {
+            if let Some(fd) = &out {
+                match composition_fd::sync_file::signal_time_ns(fd.as_fd()) {
+                    Ok(t) => sample.t_fence_kernel_ns = t,
+                    Err(e) => {
+                        if !kernel_ts_reported {
+                            kernel_ts_reported = true;
+                            println!("{}", kernel_ts_unavailable(&e));
+                        }
+                    }
+                }
+            }
+        }
         sample.record().emit();
         samples.push(sample);
     }
@@ -433,6 +490,7 @@ mod tests {
             out_fence: true,
             release_fence: (frame > 0).then_some(true),
             t_release_readable_ns: (frame > 0).then_some(fence),
+            t_fence_kernel_ns: Some(flip.saturating_sub(50) + 10 * u64::from(frame)),
         }
     }
 
@@ -444,7 +502,7 @@ mod tests {
             "out_fence_timing frame=1 submission=2 t_commit_ns=100 t_flip_readable_ns=1000 \
              t_flip_kernel_ns=950 sequence=8 out_fence=yes t_fence_readable_ns=900 \
              fence_at_commit=no fence_minus_flip_ns=-100 same_wakeup=no release_fence=yes \
-             t_release_readable_ns=900"
+             t_release_readable_ns=900 t_fence_kernel_ns=960 kernel_fence_minus_flip_ns=10"
         );
         let first = full(0, 1_000, 1_000).record().to_string();
         assert!(
@@ -459,7 +517,7 @@ mod tests {
         s.t_fence_readable_ns = None;
         assert!(!s.complete());
         assert!(!s.record().to_string().contains("t_fence_readable_ns"));
-        assert!(!s.record().to_string().contains("fence_minus_flip_ns"));
+        assert!(!s.record().to_string().contains(" fence_minus_flip_ns"));
         let mut s = full(2, 1_000, 1_000);
         s.release_fence = Some(false);
         assert!(!s.complete(), "a replaced buffer without a release fence");
@@ -486,11 +544,50 @@ mod tests {
         assert!(
             line.ends_with(
                 "fence_minus_flip_ns_min=-100 fence_minus_flip_ns_median=0 \
-                 fence_minus_flip_ns_max=300"
+                 fence_minus_flip_ns_max=300 kernel_fence_minus_flip_ns_min=0 \
+                 kernel_fence_minus_flip_ns_median=10 kernel_fence_minus_flip_ns_max=20"
             ),
             "{line}"
         );
         assert!(!summary(&[]).to_string().contains("_min"));
+    }
+
+    #[test]
+    fn an_unread_kernel_time_prints_none_and_leaves_the_summary_alone() {
+        let mut s = full(1, 1_000, 900);
+        s.t_fence_kernel_ns = None;
+        assert!(
+            s.record().to_string().ends_with(
+                " t_release_readable_ns=900 t_fence_kernel_ns=none kernel_fence_minus_flip_ns=none"
+            ),
+            "{}",
+            s.record()
+        );
+        let mut s2 = full(2, 2_000, 2_000);
+        s2.t_flip_kernel_ns = None;
+        assert!(s2
+            .record()
+            .to_string()
+            .ends_with("kernel_fence_minus_flip_ns=none"));
+        assert!(s.complete(), "the kernel time is not needed for a pass");
+        let line = summary(&[s]).to_string();
+        assert!(!line.contains("kernel_"), "{line}");
+        assert!(line.ends_with("fence_minus_flip_ns_max=-100"), "{line}");
+        let neg = Sample {
+            t_fence_kernel_ns: Some(10),
+            t_flip_kernel_ns: Some(30),
+            ..full(1, 1, 1)
+        };
+        assert_eq!(neg.kernel_fence_minus_flip_ns(), Some(-20));
+    }
+
+    #[test]
+    fn the_unavailable_record_names_the_errno() {
+        let e = std::io::Error::from_raw_os_error(25);
+        assert_eq!(
+            kernel_ts_unavailable(&e),
+            "out_fence_kernel_ts unavailable errno=25"
+        );
     }
 
     #[test]
