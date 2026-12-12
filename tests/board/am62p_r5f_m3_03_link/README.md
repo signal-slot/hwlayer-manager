@@ -6,9 +6,10 @@ Status: built, and loaded, started and captured through the trace buffer by
 `scripts/am62p-r5f-run.sh` on 2026-12-11 (exit 0, observed 2026-12-11; report:
 [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md)).
 That run shows that the code runs on the R5F, `__aeabi_memclr4` and the other
-helpers included. Its `RESULT FAIL` line (4 checks failed, among them scene 11's
-burst check) comes from the stub's fake timing and says nothing about the
-display. The M3-03 display behaviour is not measured.
+helpers included. Its `RESULT FAIL` line (4 checks failed, all four scene 11
+burst checks) came from the stub latching every commit at once, not from the
+scenes or the backend; the stub is fixed (see [Burst release count](#burst-release-count)).
+It says nothing about the display. The M3-03 display behaviour is not measured.
 It is a link probe: the M3-03 scenes, the two-plane backend and the engine
 library are linked for the AM62P MCU R5F target with a stub hardware layer
 in place of the display driver. It answers one question from the link map:
@@ -28,7 +29,7 @@ app's README, "Build"). This probe links everything except those two:
 | the scene headers | `../am62p_r5f_m3_03/src/m3_03.h` and `../am62p_r5f/src/scenes.h`, by path |
 | the two-plane backend | `backends/twoplane/ce_twoplane.c`, by path |
 | the engine | `libcomposition_engine.a`, built exactly as `../am62p_r5f_m3_03/CMakeLists.txt` builds it (`composition-ffi-staticlib`, `--no-default-features --features panic-handler`, `--target armv7r-none-eabihf`) |
-| the hardware layer | `src/hw_stub.c` (this directory): a `struct ce_twoplane_hw` that touches no register, with a 64 x 40 stub panel |
+| the hardware layer | `src/hw_stub.c` (this directory): a `struct ce_twoplane_hw` that touches no register, with a 64 x 40 stub panel; commits latch at the next vsync |
 | the Zephyr port | `src/main.c` (this directory): the M3-03 app's port without yakogl, with a `k_timer` as the vsync; it calls `m3_03_run` once |
 
 Nothing is copied from those directories, and nothing in them is changed.
@@ -140,13 +141,87 @@ duplicate supplier for any of these symbols.
 
 - 2026-12-11, stub hardware layer, not an M3-03 result (observed 2026-12-11): [docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md), `scripts/am62p-r5f-run.sh` exit 0, `RESULT FAIL` from the four scene 11 burst checks under the stub.
 
+## Burst release count
+
+On the board, both runs of this probe failed the four bursts of scene 11 with
+`released 4 (expected 3)` (observed 2026-12-11 and 2026-12-12; reports
+[docs/am62p-r5f-run-report-2026-12-11-b.md](../../../docs/am62p-r5f-run-report-2026-12-11-b.md)
+and [docs/am62p-r5f-stop-run-report-2026-12-12.md](../../../docs/am62p-r5f-stop-run-report-2026-12-12.md)).
+The 2026-12-11 report quotes the lines; each of the four reads like rep 0:
+
+```
+BURST 11 rep 0: presents 3, crossed a frame start no, dropped 0 presented 3, released 4 (expected 3), commits +4 (expected +4), busy retries 0: FAIL
+```
+
+**Cause: the probe's stub, not the scene logic and not the backend.** Read from source (this repository at
+`d7f8b15768fc`, before the fix):
+
+- `src/hw_stub.c:101-105`: `stub_latched_count()` returned `stub.commits`, so every commit counted as latched the
+  moment it was written, with no frame start in between. `hw_stub_vsync()` (`src/hw_stub.c:114-119`) only ran the
+  backend's callback.
+- `backends/twoplane/ce_twoplane.c:225`: each `twoplane_commit()` calls `note_latch()` before it replaces the pending
+  submission. With the stub's count, `note_latch()` (`ce_twoplane.c:40-48`) finds the pending submission already
+  latched and reports it. It is never replaced, so it is never dropped: the engine presents all three submissions
+  of the burst.
+- `tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c:929`: `burst()` decides "crossed a frame start" from the vsync
+  count only. The burst takes microseconds, so it reports `no`. Then `m3_03_scenes.c:932-949` computes what the
+  engine owes for a burst within one frame (two drops, one latch), and `m3_03_scenes.c:973-977` asks for
+  `dropped == M3_BURST_N - 1`, `presented == 1` and those releases. The printed line shows only the release count
+  against what is expected. The drop count also fails (0, against 2).
+
+The 4 and the 3, with `M3_BURST_N` 3 and `M3_BURST_FLIP_AT` 1 (inferred from the release rule in the comment of
+`burst()`, `m3_03_scenes.c:900-907`). On the panel before the burst: safety `S`, application `Y`. The burst presents
+`{S, X}`, `{S', Y}`, `{S', X}`.
+
+- Expected, one frame: dropping `{S, X}` releases `X`, dropping `{S', Y}` releases nothing, and latching `{S', X}`
+  releases `S` and `Y`. That is 3.
+- With the stub, every frame latches: `{S, X}` releases `Y`, `{S', Y}` releases `S` and `X`, and `{S', X}` releases
+  `Y`. That is 4.
+
+The scene's accounting is right for hardware that latches only at a frame start, as the DSS does with its GO bit
+and as the host fake panel does. The host check (`scripts/check-am62p-m3-03-c.sh`) passes the same scene with the
+same constants.
+
+**Reproducer (observed 2026-12-12, x86_64 Linux host, not a board result).** `host/probe_host.c` runs scenes 9 to
+12 on the backend with this probe's `src/hw_stub.c` (included) and a fake clock: a frame start every 16000 us that
+calls `hw_stub_vsync()`, as the probe's `k_timer` does. From the repository root, after
+`sh scripts/check-am62p-m3-03-c.sh` has built the engine into `target/debug`:
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -pedantic \
+    -Icrates/composition-ffi/include -Ibackends/twoplane -Itests/board/am62p_r5f/src \
+    -Itests/board/am62p_r5f_m3_03/src -Itests/board/am62p_r5f_m3_03_link/src \
+    tests/board/am62p_r5f_m3_03_link/host/probe_host.c tests/board/am62p_r5f_m3_03/src/m3_03_scenes.c \
+    backends/twoplane/ce_twoplane.c target/debug/libcomposition_engine.a -lpthread -ldl -lm \
+    -o "$TMPDIR/probe_host"
+"$TMPDIR/probe_host"
+```
+
+- With the old stub, this prints the four lines of the 2026-12-11 board run word for word (`dropped 0 presented 3, released 4 (expected
+  3)`). It ends with `RESULT FAIL (4 checks failed, flush errors 0, vsyncs 225)` and exits 1 (observed 2026-12-12).
+- With the fixed stub, the four lines read `dropped 2 presented 1, released 3 (expected 3), ...: ok`. They are the
+  same as the `BURST 11` lines of the host check. The run ends with `RESULT PASS (scenes 9-12, flush errors 0,
+  vsyncs 284)` and exits 0 (observed 2026-12-12).
+
+**Fix** (this directory only): the stub keeps `stub.latched` (`src/hw_stub.c:43`). `hw_stub_vsync()` sets it to
+`stub.commits` before it runs the backend's callback (`src/hw_stub.c:123-129`), and `stub_latched_count()` returns
+it (`src/hw_stub.c:106-110`). A commit now latches at the next vsync, as the DSS latches its shadow registers at the
+next frame start. The scenes, the backend and the engine are unchanged. After the fix,
+`scripts/check-am62p-m3-03-link.sh` prints `LINK PASS` (observed 2026-12-12).
+
+Remaining differences from the host check, under the fixed stub (observed 2026-12-12, host reproducer): the stub's
+writes take no time, so scene 10's sweep never sees a frame start between two writes (`mid-write 0`; the host check
+has 5). Its 64 x 40 panel changes the cache-clean size in scene 12. Scene 12b runs, because `host_fake` is false,
+but nothing can see a cache. On the board, the `k_timer` interrupt can fall between two writes of a commit
+(inferred). The fixed stub has not run on the board: not measured.
+
 ## Limits
 
 - Inferred: the M3-03 image adds `hw_am62p.c` and yakogl's display drivers. Those add objects and possibly
   libraries (yakogl's post-processed `libyakogl_drivers.a`), so they can change the link order and which member is
   pulled in first. This map answers the question for this probe only. The M3-03 image's own map is still
   **not measured**.
-- Not measured: anything at run time. The stub reports every commit as latched at once and draws nothing, so the
-  sequence's output would say nothing about the scenes on the panel.
+- Not measured: anything about the display. The stub latches commits at its `k_timer` vsync and draws nothing, so
+  the sequence's output says nothing about the scenes on the panel.
 - The archive member names (the hashes and `cgu` numbers) depend on the rustc version and the build. They are not
   stable identifiers.
