@@ -293,7 +293,7 @@ document.
    the timeline, creates and signals fences and records `t_signal`; one
    presence line per plane; a way to set the latch timeout; README table rows.
    Every fence is signalled before exit.
-   **Landed (plan #413, host-tested only, no board or vkms run yet):**
+   **Landed (plan #413, host-tested, no board run yet):**
    `drm-harness` has the five scenarios and a group `fences` (not run by
    `all`), `--fence-source auto|sw_sync|none`, `--hold-ms`, `--repeats` and
    `--latch-timeout-ms <BELOW>[,<ABOVE>]`, and prints `FENCE-SIGNAL` before

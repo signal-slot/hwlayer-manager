@@ -420,5 +420,6 @@ commit still pending is given up to 1 s to latch; the run does it again at
 the end (`fence_cleanup`), and the source signals once more when dropped.
 A stop before a scenario's checks is `FAIL stopped by SIGTERM or SIGINT
 before the checks were made; every fence signalled`, and no further
-scenario runs. Host-tested only (`tests/fence_scenarios.rs`, the unit tests
-of `src/fences.rs`); no board or vkms run has taken a fence yet.
+scenario runs. Host tests: `tests/fence_scenarios.rs` and the unit tests of
+`src/fences.rs`. No board run has taken a fence yet; a vkms run is
+virtual-device evidence only.
