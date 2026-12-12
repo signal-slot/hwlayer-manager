@@ -15,6 +15,26 @@
  * reported, as composition_engine.h asks, and is never counted as dropped
  * while it is on the panel.
  *
+ * Readiness (ce_twoplane_readiness_ops, docs/sync-fences.md §3.3). The
+ * engine gives each pending buffer's token with set_readiness; a token is
+ * an index into b->ready, which ce_twoplane_token_ready sets from the
+ * producer's context or its DMA-done interrupt (a flag and port->wake,
+ * nothing else). A commit whose buffers wait on an unset flag is validated
+ * as any other and then held: what its writes need is copied, no driver
+ * call is made. poll_event, on the engine's thread, writes a held frame
+ * once every flag it waits on is set or its token was cleared, exactly as
+ * commit writes a ready one, and records the pending latch. So only commit
+ * and poll_event write the planes, and nothing is written from an
+ * interrupt. A newer commit replaces a held frame. readiness_failed drops a
+ * held frame waiting on the token unwritten. A frame with tokens is never
+ * written over an unlatched one (CE_ERR_BACKEND_BUSY), so that the planes
+ * before its writes are what the engine has on screen: should the engine
+ * still withdraw it after its writes (its token failed or timed out while
+ * poll_event was writing it), its latch is never reported and poll_event
+ * writes those planes back. A token's flag is cleared when a frame showing
+ * it latches, on clear_readiness (unless another buffer still waits on the
+ * token) and on readiness_failed, so that a token used again starts unset.
+ *
  * Uses nothing beyond <stdbool.h>, <stddef.h> and <stdint.h>: the system
  * comes through b->port (ce_twoplane.h).
  */
@@ -39,10 +59,18 @@ static bool reached(uint32_t latched, uint32_t count)
  */
 static void note_latch(struct ce_twoplane *b)
 {
-	if (!b->latched && b->pending &&
-	    reached(b->hw->latched_count(b->dev), b->pending_count)) {
+	if (!b->pending || !reached(b->hw->latched_count(b->dev), b->pending_count)) {
+		return;
+	}
+	if (b->pending_silent) {
+		/* writes of no submission: nothing to report */
+		b->pending = false;
+		b->pending_silent = false;
+	} else if (!b->latched) {
 		b->latched = true;
 		b->latched_sub = b->pending_sub;
+		b->latched_wait[0] = b->pending_wait[0];
+		b->latched_wait[1] = b->pending_wait[1];
 		b->pending = false;
 	}
 }
@@ -151,6 +179,316 @@ static ce_status twoplane_check(void *ctx, const ce_frame *frame, const ce_assig
 	return CE_OK;
 }
 
+/* ---- Readiness: the flag table and the tokens the engine gave ---- */
+
+/* The flag of a token in the table, shared with any context. */
+static volatile uint8_t *flag(struct ce_twoplane *b, uint64_t token)
+{
+	return (volatile uint8_t *)&b->ready[token];
+}
+
+static bool token_in_table(uint64_t token)
+{
+	return token != 0 && token < CE_TWOPLANE_READY_SLOTS;
+}
+
+/* The token set_readiness gave for buffer, or 0. */
+static uint64_t token_of(const struct ce_twoplane *b, uint32_t buffer)
+{
+	for (size_t i = 0; i < CE_TWOPLANE_READY_BUFFERS; i++) {
+		if (b->attached[i].token != 0 && b->attached[i].buffer == buffer) {
+			return b->attached[i].token;
+		}
+	}
+	return 0;
+}
+
+static bool token_attached(const struct ce_twoplane *b, uint64_t token)
+{
+	for (size_t i = 0; i < CE_TWOPLANE_READY_BUFFERS; i++) {
+		if (b->attached[i].token == token) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Engine thread. The flag starts unset for the token's next use. */
+static void clear_flag(struct ce_twoplane *b, uint64_t token)
+{
+	if (!token_in_table(token)) {
+		return;
+	}
+	unsigned int key = b->port->irq_lock();
+
+	*flag(b, token) = 0;
+	b->port->irq_unlock(key);
+}
+
+static bool waits_on(const struct ce_twoplane_wait w[2], uint64_t token)
+{
+	return w[0].token == token || w[1].token == token;
+}
+
+/* Every token of w has its flag set, or is 0 (none, or cleared). */
+static bool flags_set(struct ce_twoplane *b, const struct ce_twoplane_wait w[2])
+{
+	for (size_t i = 0; i < 2; i++) {
+		if (w[i].token != 0 && !(token_in_table(w[i].token) && *flag(b, w[i].token) != 0)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/* Engine thread: a frame showing the buffers of w latched, so they no
+ * longer wait on their tokens (the engine ends their pending state).
+ */
+static void release_waits(struct ce_twoplane *b, const struct ce_twoplane_wait w[2])
+{
+	for (size_t i = 0; i < 2; i++) {
+		if (w[i].token == 0) {
+			continue;
+		}
+		for (size_t j = 0; j < CE_TWOPLANE_READY_BUFFERS; j++) {
+			if (b->attached[j].token == w[i].token && b->attached[j].buffer == w[i].buffer) {
+				b->attached[j].token = 0;
+			}
+		}
+		if (!token_attached(b, w[i].token)) {
+			clear_flag(b, w[i].token);
+		}
+	}
+}
+
+static ce_status twoplane_set_readiness(void *ctx, uint32_t buffer, uint64_t token)
+{
+	struct ce_twoplane *b = ctx;
+	struct ce_twoplane_wait *free_slot = NULL;
+
+	/* A token the table cannot hold is refused, never ignored. */
+	if (!token_in_table(token)) {
+		return CE_ERR_BACKEND_REJECTED;
+	}
+	for (size_t i = 0; i < CE_TWOPLANE_READY_BUFFERS; i++) {
+		struct ce_twoplane_wait *w = &b->attached[i];
+
+		if (w->token != 0 && w->buffer == buffer) {
+			w->token = token;
+			return CE_OK;
+		}
+		if (w->token == 0 && free_slot == NULL) {
+			free_slot = w;
+		}
+	}
+	if (free_slot == NULL) {
+		return CE_ERR_BACKEND_REJECTED;
+	}
+	*free_slot = (struct ce_twoplane_wait){.buffer = buffer, .token = token};
+	return CE_OK;
+}
+
+static void forget_buffer(struct ce_twoplane_wait w[2], uint32_t buffer)
+{
+	for (size_t i = 0; i < 2; i++) {
+		if (w[i].token != 0 && w[i].buffer == buffer) {
+			w[i].token = 0;
+		}
+	}
+}
+
+static void twoplane_clear_readiness(void *ctx, uint32_t buffer)
+{
+	struct ce_twoplane *b = ctx;
+	uint64_t token = token_of(b, buffer);
+
+	for (size_t i = 0; i < CE_TWOPLANE_READY_BUFFERS; i++) {
+		if (b->attached[i].token != 0 && b->attached[i].buffer == buffer) {
+			b->attached[i].token = 0;
+		}
+	}
+	/* The buffer no longer waits: a held frame may be written now. */
+	forget_buffer(b->held_wait, buffer);
+	unsigned int key = b->port->irq_lock();
+
+	forget_buffer(b->pending_wait, buffer);
+	forget_buffer(b->latched_wait, buffer);
+	b->port->irq_unlock(key);
+	if (token != 0 && !token_attached(b, token)) {
+		clear_flag(b, token);
+	}
+}
+
+static void twoplane_readiness_failed(void *ctx, uint64_t token)
+{
+	struct ce_twoplane *b = ctx;
+
+	/* Never written: dropped as it is. */
+	if (b->held && waits_on(b->held_wait, token)) {
+		b->held = false;
+	}
+	/* Written already (its flags were set), and the engine drops it: its
+	 * latch is never reported, and the planes go back to what the engine
+	 * has on screen.
+	 */
+	unsigned int key = b->port->irq_lock();
+
+	if (b->pending && !b->pending_silent && waits_on(b->pending_wait, token)) {
+		b->pending_silent = true;
+		b->restore = true;
+	}
+	if (b->latched && waits_on(b->latched_wait, token)) {
+		b->latched = false;
+		b->restore = true;
+	}
+	b->port->irq_unlock(key);
+	for (size_t i = 0; i < CE_TWOPLANE_READY_BUFFERS; i++) {
+		if (b->attached[i].token == token) {
+			b->attached[i].token = 0;
+		}
+	}
+	clear_flag(b, token);
+}
+
+const ce_readiness_ops ce_twoplane_readiness_ops = {
+	.set_readiness = twoplane_set_readiness,
+	.clear_readiness = twoplane_clear_readiness,
+	.readiness_failed = twoplane_readiness_failed,
+};
+
+int ce_twoplane_token_ready(struct ce_twoplane *b, uint64_t token)
+{
+	if (!token_in_table(token)) {
+		return -CE_TWOPLANE_EINVAL;
+	}
+	*flag(b, token) = 1;
+	b->port->wake(b->port->wake_arg);
+	return 0;
+}
+
+/* ---- Writing the planes ---- */
+
+/* What a checked frame writes, and the tokens its buffers wait on. */
+static void frame_planes(const struct ce_twoplane *b, const ce_frame *frame,
+			 const ce_assignment *a, size_t n, struct ce_twoplane_planes *want,
+			 struct ce_twoplane_wait wait[2])
+{
+	const ce_layer *app = layer_on(frame, a, n, CE_TWOPLANE_PLANE_APP);
+	const ce_layer *safety = layer_on(frame, a, n, CE_TWOPLANE_PLANE_SAFETY);
+
+	/* Member by member: no aggregate the compiler would clear with a call
+	 * the firmware may not have (scripts/check-am62p-r5f-c.sh).
+	 */
+	want->app_on = app != NULL;
+	want->app_id = 0;
+	want->app.seq = 0;
+	want->app.pa = 0;
+	want->app.width = 0;
+	want->app.height = 0;
+	want->app.stride_bytes = 0;
+	want->app.format = 0;
+	wait[0].buffer = 0;
+	wait[0].token = 0;
+	if (app != NULL) {
+		const struct ce_twoplane_record *f = record(b, app->buffer);
+
+		want->app_id = f->id;
+		want->app.seq = f->seq;
+		want->app.pa = f->pa;
+		want->app.width = f->width;
+		want->app.height = f->height;
+		want->app.stride_bytes = f->stride_bytes;
+		want->app.format = f->format;
+		wait[0].buffer = app->buffer;
+		wait[0].token = token_of(b, app->buffer);
+	}
+	want->safety_pa = record(b, safety->buffer)->pa;
+	wait[1].buffer = safety->buffer;
+	wait[1].token = token_of(b, safety->buffer);
+}
+
+/* Engine thread. Writes what differs between want and the planes. */
+static ce_status write_planes(struct ce_twoplane *b, const struct ce_twoplane_planes *want)
+{
+	if (want->app_on) {
+		/* A new application frame is committed, a buffer drawn again
+		 * included: its frame number is what the A53 learns back. A frame
+		 * that only redraws the safety layer leaves the plane alone, as
+		 * before. One commit per change: the plane is enabled only when off.
+		 */
+		if (!b->app_on || want->app_id != b->app_id || want->app.seq != b->app_seq) {
+			if (b->hw->set_app_buffer(b->dev, &want->app) != 0) {
+				return CE_ERR_BACKEND_REJECTED; /* refused before any write */
+			}
+			b->app_id = want->app_id;
+			b->app_seq = want->app.seq;
+			b->app_buf = want->app;
+		}
+		if (!b->app_on) {
+			if (b->hw->enable_app_plane(b->dev, true) != 0) {
+				return CE_ERR_BACKEND_REJECTED; /* stays off: a later frame retries */
+			}
+			b->app_on = true;
+		}
+	} else if (b->app_on) {
+		if (b->hw->enable_app_plane(b->dev, false) != 0) {
+			return CE_ERR_BACKEND_REJECTED; /* stays on: a later frame retries */
+		}
+		b->app_on = false;
+	}
+	if (want->safety_pa != b->safety_pa) {
+		if (b->hw->safety_flip(b->dev) != 0) {
+			return CE_ERR_BACKEND_REJECTED; /* the plane keeps its buffer */
+		}
+		b->safety_pa = want->safety_pa;
+	}
+	return CE_OK;
+}
+
+static void current_planes(const struct ce_twoplane *b, struct ce_twoplane_planes *out)
+{
+	*out = (struct ce_twoplane_planes){.app_on = b->app_on,
+					   .app_id = b->app_id,
+					   .app = b->app_buf,
+					   .safety_pa = b->safety_pa};
+	out->app.seq = b->app_seq;
+}
+
+/* Writes want for submission and records its pending latch. */
+static ce_status write_frame(struct ce_twoplane *b, uint64_t submission, bool silent,
+			     const struct ce_twoplane_planes *want,
+			     const struct ce_twoplane_wait wait[2])
+{
+	/* What the engine has on screen, should it withdraw this frame after
+	 * its writes. A restore still to be written keeps the one it has.
+	 */
+	if ((wait[0].token != 0 || wait[1].token != 0) && !b->restore) {
+		current_planes(b, &b->before);
+	}
+	ce_status rc = write_planes(b, want);
+
+	if (rc != CE_OK) {
+		return rc;
+	}
+	if (!silent) {
+		b->restore = false; /* these writes replace what it would write */
+	}
+	unsigned int key = b->port->irq_lock();
+
+	/* The pending submission, if the hardware took it before these writes
+	 * were complete, was on the panel: report it rather than replace it.
+	 */
+	note_latch(b);
+	b->pending = true;
+	b->pending_silent = silent;
+	b->pending_sub = submission;
+	b->pending_count = b->hw->commit_count(b->dev);
+	b->pending_wait[0] = wait[0];
+	b->pending_wait[1] = wait[1];
+	b->port->irq_unlock(key);
+	return CE_OK;
+}
+
 static ce_status twoplane_commit(void *ctx, uint64_t submission, const ce_frame *frame,
 				 const ce_assignment *a, size_t n)
 {
@@ -166,88 +504,104 @@ static ce_status twoplane_commit(void *ctx, uint64_t submission, const ce_frame 
 	 */
 	unsigned int key = b->port->irq_lock();
 	bool slot_full = b->latched;
+	bool written = b->pending && !b->pending_silent;
 
 	b->port->irq_unlock(key);
 	if (slot_full) {
 		return CE_ERR_BACKEND_BUSY;
 	}
-	const ce_layer *app = layer_on(frame, a, n, CE_TWOPLANE_PLANE_APP);
-	const ce_layer *safety = layer_on(frame, a, n, CE_TWOPLANE_PLANE_SAFETY);
+	struct ce_twoplane_planes want;
+	struct ce_twoplane_wait wait[2];
 
-	if (app != NULL) {
-		const struct ce_twoplane_record *f = record(b, app->buffer);
-		const struct ce_twoplane_buf buf = {
-			.seq = f->seq,
-			.pa = f->pa,
-			.width = f->width,
-			.height = f->height,
-			.stride_bytes = f->stride_bytes,
-			.format = f->format,
-		};
-
-		/* A new application frame is committed, a buffer drawn again
-		 * included: its frame number is what the A53 learns back. A frame
-		 * that only redraws the safety layer leaves the plane alone, as
-		 * before. One commit per change: the plane is enabled only when off.
-		 */
-		if (!b->app_on || f->id != b->app_id || f->seq != b->app_seq) {
-			if (b->hw->set_app_buffer(b->dev, &buf) != 0) {
-				return CE_ERR_BACKEND_REJECTED; /* refused before any write */
-			}
-			b->app_id = f->id;
-			b->app_seq = f->seq;
-		}
-		if (!b->app_on) {
-			if (b->hw->enable_app_plane(b->dev, true) != 0) {
-				return CE_ERR_BACKEND_REJECTED; /* stays off: a later frame retries */
-			}
-			b->app_on = true;
-		}
-	} else if (b->app_on) {
-		if (b->hw->enable_app_plane(b->dev, false) != 0) {
-			return CE_ERR_BACKEND_REJECTED; /* stays on: a later frame retries */
-		}
-		b->app_on = false;
-	}
-	const struct ce_twoplane_record *s = record(b, safety->buffer);
-
-	if (s->pa != b->safety_pa) {
-		if (b->hw->safety_flip(b->dev) != 0) {
-			return CE_ERR_BACKEND_REJECTED; /* the plane keeps its buffer */
-		}
-		b->safety_pa = s->pa;
-	}
-	key = b->port->irq_lock();
-
-	/* The pending submission, if the hardware took it before these writes
-	 * were complete, was on the panel: report it rather than replace it.
+	frame_planes(b, frame, a, n, &want, wait);
+	/* A frame with tokens does not ride on an unlatched one, so that what
+	 * is on the planes before it is what the engine has on screen.
 	 */
-	note_latch(b);
-	b->pending = true;
-	b->pending_sub = submission;
-	b->pending_count = b->hw->commit_count(b->dev);
+	if ((wait[0].token != 0 || wait[1].token != 0) && written) {
+		return CE_ERR_BACKEND_BUSY;
+	}
+	if (!flags_set(b, wait)) {
+		/* Held: poll_event writes it once its flags are set. It replaces
+		 * a frame held before.
+		 */
+		b->held = true;
+		b->held_sub = submission;
+		b->held_planes = want;
+		b->held_wait[0] = wait[0];
+		b->held_wait[1] = wait[1];
+		return CE_OK;
+	}
+	rc = write_frame(b, submission, false, &want, wait);
+	if (rc == CE_OK) {
+		b->held = false; /* replaced */
+	}
+	return rc;
+}
+
+/* Engine thread, no latch unreported: writes the planes back (restore) or
+ * the held frame whose flags are set. A write the driver refuses is tried
+ * again at the next poll_event (the engine's latch timeout reports a frame
+ * that never gets through).
+ */
+static void write_waiting(struct ce_twoplane *b)
+{
+	unsigned int key = b->port->irq_lock();
+	bool written = b->pending && !b->pending_silent;
+
 	b->port->irq_unlock(key);
-	return CE_OK;
+	if (written) {
+		return;
+	}
+	if (b->restore) {
+		static const struct ce_twoplane_wait none[2];
+
+		if (write_frame(b, 0, true, &b->before, none) != CE_OK) {
+			return;
+		}
+		b->restore = false;
+	}
+	if (b->held && flags_set(b, b->held_wait)) {
+		if (write_frame(b, b->held_sub, false, &b->held_planes, b->held_wait) == CE_OK) {
+			b->held = false;
+		}
+	}
 }
 
 static bool twoplane_poll_event(void *ctx, ce_backend_event *out)
 {
 	struct ce_twoplane *b = ctx;
-	bool have;
-	unsigned int key = b->port->irq_lock();
 
-	/* the latch already noted first: it is the older one */
-	note_latch(b);
-	have = b->latched;
-	if (have) {
-		*out = (ce_backend_event){
-			.submission = b->latched_sub, .output = 0, .kind = CE_BACKEND_LATCHED};
-		b->latched = false;
-		/* the pending submission may have latched behind it */
+	for (int pass = 0; pass < 2; pass++) {
+		struct ce_twoplane_wait done[2];
+		unsigned int key = b->port->irq_lock();
+
+		/* the latch already noted first: it is the older one */
 		note_latch(b);
+		bool have = b->latched;
+
+		if (have) {
+			*out = (ce_backend_event){
+				.submission = b->latched_sub, .output = 0, .kind = CE_BACKEND_LATCHED};
+			b->latched = false;
+			done[0] = b->latched_wait[0];
+			done[1] = b->latched_wait[1];
+			/* the pending submission may have latched behind it */
+			note_latch(b);
+		}
+		b->port->irq_unlock(key);
+		if (have) {
+			release_waits(b, done);
+			return true;
+		}
+		if (pass == 0 && (b->held || b->restore)) {
+			/* nothing to report: a frame that waited may go now, and
+			 * may even have latched during its writes */
+			write_waiting(b);
+			continue;
+		}
+		break;
 	}
-	b->port->irq_unlock(key);
-	return have;
+	return false;
 }
 
 const ce_backend_ops ce_twoplane_ops = {
