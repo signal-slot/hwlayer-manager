@@ -3,10 +3,14 @@
 Status: source read, written 2026-12-09. **This document claims nothing about the board or the real firmware link.** No
 Zephyr image was built and no board was used. The prediction below comes from public sources. Since 2026-12-11 one map
 has been read: that of the link probe `tests/board/am62p_r5f_m3_03_link`, re-read by `scripts/check-am62p-m3-03-link.sh`.
-It confirms the prediction for the probe link (**observed**, see the Result line below). For the M3-03 image itself the
-answer stays **not measured**, because yakogl's display drivers do not build for the 32-bit R5F
-([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). It stays so until a `zephyr.map` from a west build of `tests/board/am62p_r5f` or
-`tests/board/am62p_r5f_m3_03` has been read with the command in [Confirmation](#confirmation-on-the-board-session).
+It confirms the prediction for the probe link (**observed**, see the Result line below). A second map has been read on
+2026-12-12: that of the M3-03 image linked with B1 to B5 patched in a **scratch** yakogl copy
+([`am62p-r5f-patch-trial-link-2026-12-12.md`](am62p-r5f-patch-trial-link-2026-12-12.md)); it gives the same supplier
+(**observed**, on the host). That image is not the approved display path and was never run. For the M3-03 image built
+with an unpatched yakogl the answer stays **not measured**, because yakogl's display drivers do not build for the
+32-bit R5F ([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). It stays so until a `zephyr.map` from a west build of
+`tests/board/am62p_r5f` or an approved `tests/board/am62p_r5f_m3_03` has been read with the command in
+[Confirmation](#confirmation-on-the-board-session).
 
 It serves the open part of M3-05 in [`open-issues.md`](open-issues.md) ("which object supplied `__aeabi_memclr4`
 (the map file was not inspected)"), item C3 of [`m3-05-evidence-checklist.md`](m3-05-evidence-checklist.md) and the
@@ -153,9 +157,9 @@ Expected if this study is right (not measured):
 A different provider (picolibc's `bzero.c` member) would mean the link order or the CMake placement is not what is read
 above; record it and do not adjust this prediction afterwards.
 
-Result: **not measured** for the M3-03 image (no map of it exists; its display drivers do not build for the R5F, see
-[`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). The link probe's map was read and confirms the provider,
-**observed** (next paragraph).
+Result: **not measured** for the M3-03 image with an unpatched yakogl (its display drivers do not build for the R5F, see
+[`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)). The link probe's map and the map of the scratch-patched M3-03
+image were read and both confirm the provider, **observed** (next two paragraphs).
 
 Confirmation (link probe, 2026-12-11): **observed**, for the link probe only. In the map of the probe link (stub
 hardware layer, not the M3-03 image), `__aeabi_memclr4` is supplied by
@@ -165,13 +169,25 @@ same library. This agrees with the prediction above. The lines and the output-se
 `__aeabi_memclr4`". The map of the M3-03 image itself is still **not measured**: yakogl's display driver objects may
 change the link, so the probe result does not replace it.
 
+Confirmation (M3-03 image, scratch-patched yakogl, 2026-12-12): **observed**, on the host, from that image's
+`zephyr/zephyr.map` as recorded in
+[`am62p-r5f-patch-trial-link-2026-12-12.md`](am62p-r5f-patch-trial-link-2026-12-12.md) (section "`__aeabi_memclr4`
+(M3-05)"). `scripts/map-symbol-provider.py` names `libcomposition_engine.a(compiler_builtins-...cgu.131.rcgu.o)` as the
+supplier, pulled in by the `composition_core` member (`cgu.0`) of the same library, with no `DUPLICATE` line. This
+**matches** the link probe's supplier and the prediction. `libyakogl_drivers.a` also carries a weak `compiler_builtins`
+copy, but it comes after the engine library in the map's `LOAD` order and none of its `compiler_builtins` members is
+linked. Caveats: the image was built with B1 to B5 patched in a scratch copy of yakogl (B5 only stubbed so that it
+links), so it is not the approved display path; a build with the approved yakogl may differ, for example in link order.
+It was not run on a board. The M3-03 image with an unpatched yakogl is still **not measured**.
+
 ## Limits
 
 - The probe's link is **observed** from its map (section above): the link probe `tests/board/am62p_r5f_m3_03_link`
   (stub hardware layer) names `libcomposition_engine.a(compiler_builtins-...)` as the provider of `__aeabi_memclr4`.
-  The map of the M3-03 image itself is still **not measured**: yakogl's display drivers do not build for the R5F
-  ([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)), so that image cannot link and no map exists. For it the answer
-  stays a prediction (the probe result makes it likelier, not measured). No `.config` of an M3-03 image was read.
+  The map of the scratch-patched M3-03 image (2026-12-12, host) gives the same supplier (**observed**), but that image
+  used a scratch-patched yakogl and is not the approved build. With an unpatched yakogl the M3-03 image cannot link
+  ([`am62p-r5f-yakogl-gap.md`](am62p-r5f-yakogl-gap.md)) and no map exists, so for the approved build the answer stays a
+  prediction (two maps make it likelier, not measured). No `.config` of an M3-03 image was read.
 - The host `nm` was for `thumbv7em-none-eabihf` with rustc 1.100.1, not `armv7r-none-eabihf` with rustc 1.99.0 (that
   target was not installed on the host). Member names and numbers differ per build.
 - GNU binutils (archive scanning, weak resolution) and CMake (link-line ordering) were **not** read in source; the
