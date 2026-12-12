@@ -145,7 +145,7 @@ Wrapped in code: `crates/composition-fd/src/dma_buf.rs` now wraps
 checked against the uapi header, struct layouts, error paths including an
 unchanged `ENOTTY`); not run on a board and not against a real dma-buf.
 
-- No run: no ioctl was called, on vkms or elsewhere. A vkms check would be
-  tagged vkms, never hardware.
+- Run since (update, observed 2026-12-12; the line before this one in the original read "No run"): `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` was called on the OK3572-C ([`implicit-sync-ok3572-c-2026-12-12.md`](implicit-sync-ok3572-c-2026-12-12.md), portability evidence only, n=1) and in the vkms VM ([`vkms-vm-test-2026-12-12-implicit.md`](vkms-vm-test-2026-12-12-implicit.md), a VM result, not hardware). Both used a `sw_sync` fence, not a producer. The export direction was not run.
+- Original text: no ioctl was called, on vkms or elsewhere.
 - Errors: how a fence error on a merged export is reported was not read.
 - Introduction release: §3, unverified.
