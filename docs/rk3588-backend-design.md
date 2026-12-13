@@ -356,7 +356,7 @@ from the session and comparison files linked in them.
   source, [`composition-drm-latch-path.md`](composition-drm-latch-path.md)).
   The event came one frame after the commit, two frames on about every
   200 ms flip (cause open, inferred fbcon cursor blink). A second nonblocking
-  commit before the flip event returned `EBUSY` in about 20 us, three of
+  commit before the flip event returned `EBUSY` in about 20 us, (observed 2026-11-30) three of
   three samples, and the first commit kept its event (01:15Z), which supports
   `replace_pending = false`; this matches the source read
   ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), read from
