@@ -5,7 +5,9 @@ of [`docs/board-scenarios.md`](../docs/board-scenarios.md) on the Linux DRM
 path. For each row it records three verdicts: **log**, **picture** and
 **trace**. It writes one summary file and compares that file with a
 committed baseline. POSIX `sh`; `python3 -I` only for the Python helpers it
-calls.
+calls. With `--path am62p-r5f` it judges one run of the AM62P R5F board test
+(`tests/board/am62p_r5f`, M3-01) instead, one row per scene S1-S8; see
+[The AM62P R5F path](#the-am62p-r5f-path---path-am62p-r5f).
 
 It only calls existing tools and changes none of them:
 
@@ -18,6 +20,8 @@ It only calls existing tools and changes none of them:
 | [`check-trace-log.sh`](check-trace-log-README.md) | checks the shape of every trace file |
 | [`trace-events.sh`](trace-events.sh) | checks that each run's trace has the event kinds it must have |
 | [`board-run-bundle.sh`](board-run-bundle-README.md) | stores a dated, scrubbed copy of the per-row results (`bundle`) |
+| [`am62p-scenes.py`](am62p-scenes-README.md) | `--path am62p-r5f`: `expect` writes the EXPECT of each scene, `summary` judges the console's `SCENE` and `RESULT` lines (log leg) |
+| [`am62p-trace-extract.py`](am62p-trace-extract-README.md) | `--path am62p-r5f`: finds one complete run in the raw remoteproc trace buffer (trace leg) |
 
 `twoplane-expect.py` is not used: rows A1-A6 do not run the `twoplane`
 example, so no `EXPECT phase=` lines exist for them.
@@ -80,6 +84,10 @@ board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
     [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
     [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
+board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA --date YYYY-MM-DD
+    --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y|full]
+    [--rotation N] [--width W] [--height H] [--console FILE] [--pictures DIR]
+    [--colours FILE] [--evidence DIR] --out SUMMARY
 board-regression.sh compare SUMMARY BASELINE
 board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H] [--colours FILE]
 board-regression.sh bundle RUNDIR --soc rk3588|rk3572|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR [--name NAME] [--hostname NAME]...
@@ -98,6 +106,13 @@ board-regression.sh results RUNDIR
 | `--colours FILE` | measured panel colours for camera judging; default `RUNDIR/colours` if present. See "Measured colours" |
 | `--evidence DIR` | keep the EXPECT files, camera-check output and dated trace copies here; default: a temporary directory under `$TMPDIR`, removed at exit |
 | `--out SUMMARY` | summary file to write |
+| `--path linux\|am62p-r5f` | `linux` (default): rows A1-A6 as below. `am62p-r5f`: the AM62P R5F board test, see its section |
+| `--console FILE` | `am62p-r5f` only: the raw trace buffer; default `RUNDIR/console` |
+| `--rotation N` | `am62p-r5f` only: 0, 90, 180 or 270, given to `am62p-scenes.py expect` |
+
+`--scenarios` and `--expect` belong to the Linux path, `--console` and
+`--rotation` to the AM62P R5F path; given to the other path they are a
+usage error (exit 2).
 
 The only environment variable read is `TMPDIR` (scratch files).
 `board-run-bundle.sh` reads its own (`BOARD_RUN_BUNDLE_DATE` and others,
@@ -242,6 +257,115 @@ drops by default and two-planes requires `dropped == 0`. A4's `device_lost`
 is not an X-03 kind of `trace-events.sh`; the runner's own comparison
 (`device_lost == device_lost_events`) covers it.
 
+## The AM62P R5F path (`--path am62p-r5f`)
+
+The AM62P R5F board test runs eight scenes on the Verdin AM62P's MCU R5F,
+started from Torizon through remoteproc
+([`docs/m3-am62p-test-plan.md`](../docs/m3-am62p-test-plan.md),
+[`docs/m3-am62p-report.md`](../docs/m3-am62p-report.md)). Its contract is
+[`docs/camera-check-boards.md`](../docs/camera-check-boards.md) §2. The
+wrapper judges a run directory fetched to the host:
+
+```
+RUNDIR/console      the raw remoteproc trace buffer (trace0) of the run, unedited
+RUNDIR/pictures/    sceneN.jpg, .jpeg, .png or .ppm, N = 1..8 (am62p-camera-batch.sh's names)
+RUNDIR/colours      optional measured colours and skipped regions (see below)
+```
+
+`--console FILE`, `--pictures DIR` and `--colours FILE` move each part. The
+pictures are only read, never copied or changed.
+
+One row per scene, `S1` to `S8`, with the same three legs and the same pass
+rule as rows A1-A6: **a scene is PASS only if log, picture and trace are all
+PASS**; legs and rows combine as above.
+
+### log
+
+`am62p-scenes.py summary` on the run's console lines (the output of
+`am62p-trace-extract.py`; the raw buffer if that found no complete run).
+
+- The scene's table row `ok`: `PASS`. Its verdict `FAIL` (the line's own
+  `FAIL`, status, latched, delta, presented or released not as expected, or
+  `commits changed while held`): `FAIL` with that verdict as the reason.
+- `RESULT` not `PASS`: every scene's log is `FAIL` (`RESULT FAIL (...)`),
+  except a scene with its own failure, which keeps its own reason.
+- `summary` exits 2 (a malformed line, a missing scene, no `RESULT`): every
+  scene's log is `FAIL` with its message.
+- No console file: every leg of every scene `NOT-RUN`.
+
+### trace
+
+The R5F image writes no X-03 `CETRACE` trace
+([`docs/trace-format.md`](../docs/trace-format.md): the Zephyr applications
+do not attach the sink). Its console is the remoteproc trace buffer, a ring
+(test plan §4, §2: a scene line lost from the buffer fails that scene). The
+trace leg judges that buffer with `am62p-trace-extract.py`, the same for every
+scene: exit 0 (one complete run, banner to `RESULT`, `SCENE` 1-8) is `PASS`,
+with the number of its warnings in the reason; exit 1 (no run, incomplete,
+stale run refused) or 2 is `FAIL` with its message.
+
+### picture
+
+- EXPECT: `am62p-scenes.py expect --scene N --width W --height H --rotation R`
+  with the panel of the capture path; scenes 6 to 8 use the EXPECT of scene 5
+  (they are refused and leave the panel as scene 5 left it).
+- `camera-check.py PICTURE EXPECT` per scene. For scenes 6 to 8, also
+  `camera-check.py scene5-PICTURE COMPARE --compare PICTURE`, where COMPARE has
+  scene 5's regions and asserts `same` for each (threshold 30): both must pass.
+- No pictures directory: `NOT-RUN`. A scene without a picture (or scene 5's
+  picture missing for 6 to 8), camera-check `FAIL` or error: `FAIL`.
+- `--capture none`: `NOT-RUN`.
+
+| `--capture` | `--rotation` default | panel |
+| --- | --- | --- |
+| `camera` | 180 (board camera, upside down); 0 for a picture already turned upright | `--corners` required: TL, TR, BR, BL as fractions of the rotated picture (`am62p-scenes.py --panel corners`); `--corners full` for an edge-to-edge picture. The scene backgrounds are black, so auto detection is not used (test plan §5) |
+| `kvm` | 0 | `full` unless `--corners` is given |
+| `none` | - | picture leg `NOT-RUN` |
+
+`--width` and `--height` default to 1024x600 (the Verdin AM62P's 7 inch
+panel) and are only checked by `am62p-scenes.py`: its regions are fractions.
+
+### Measured colours of this path
+
+The colours file of this path has its own lines, because the regions of
+`am62p-scenes.py` change colour from scene to scene:
+
+```
+# comment
+tolerance 60
+red 230 5 2
+green 125 231 3
+blue 4 60 232
+black 3 3 1
+skip below the rectangle
+```
+
+- `red|green|blue|black R G B`: every region that expects that colour of
+  `am62p-scenes.py` (255,0,0; 0,255,0; 0,0,255; 0,0,0) expects R G B instead,
+  in every scene. Take them from photographs of fills, as the 2026-11-30 run
+  did (report, "Reference photographs").
+- `tolerance N`: the tolerance of every EXPECT (`am62p-scenes.py`'s default
+  is 60).
+- `skip REGION NAME`: the region is taken out of every EXPECT, for a region
+  the picture does not show. The picture leg's reason then says how many
+  regions were skipped, so a skipped region is never silent.
+- A bad line, a value outside 0-255, an unknown colour name or a skip that
+  names no region: input error, exit 2.
+
+With `--evidence DIR` the EXPECTs (`expect/scene-N.json`,
+`expect/compare-N.json`), the camera-check output (`pictures/`), the
+extracted console (`console.txt`) and the `summary` table
+(`scenes-summary.md`) are kept.
+
+### Not covered
+
+- No board run is claimed by this path or its self-test. The R5F display
+  image does not build from yakogl `main` yet (blockers B1-B5), so no run has
+  been judged by it on the board.
+- The M3-03 scenes 9 to 12 (`HOLD` lines) are not part of this path.
+- One picture per scene; the median of three (test plan §6) is not taken.
+- `expect`, `results` and `bundle` have no AM62P R5F form.
+
 ## Summary and baseline format
 
 One file, line based. The first line is the format header.
@@ -264,13 +388,18 @@ WHY A1 trace 2 trace files ok, required events seen
 ```
 
 - `ROW` lines: always A1 to A6, the four fields in this order.
+- `--path am62p-r5f`: the header is `# board-regression am62p-r5f summary v1`
+  and the `ROW` lines are `S1` to `S8`, with the same four fields; the rest
+  is the same.
 - `WHY ROW LEG reason`: a short reason for each leg.
 - No address, host name or serial number is written.
 
 A baseline is a file in the same format with the expected verdicts.
 `compare SUMMARY BASELINE` ignores `#` lines, `DATE`, `COMMIT` and `WHY`. It
 compares `BOARD`, `CAPTURE`, `SOURCE` and every leg of every row, and prints
-one line per difference:
+one line per difference. A summary of one path against a baseline of the
+other also prints `CHANGED PATH: baseline=linux run=am62p-r5f` (and the rows
+of both as `missing` on the other side):
 
 ```
 CHANGED A6 row: baseline=FAIL run=PASS
@@ -329,3 +458,16 @@ fails the row, and the reverse; a changed baseline makes `compare` exit 1
 and name the row; the camera path with 180 degrees and corners; BLOCKED and
 NOT-RUN rows; A6 with two pictures per hold, and an odd count; a measured
 colours file; the host-neutral bundle; usage errors. None of it is a hardware result.
+
+The AM62P R5F part is a **host self-test built from the committed
+2026-11-30 run, not a hardware result**: the console is the fixture
+[`testdata/board-regression-am62p/console-2026-11-30.txt`](testdata/board-regression-am62p/README.md)
+(checked to equal the report's trace buffer block), the photographs are read
+in place from `docs/m3-am62p/`, with the fixture's colours file and corners.
+It checks: the good run gives PASS on S1-S8 and matches its baseline; the
+EXPECT is `am62p-scenes.py`'s with the colours put in; a failed `SCENE` line,
+wrong counts on an `ok` line, `RESULT FAIL` and a lost `SCENE` line give
+`FAIL` (also beside a passing picture); wrong photographs for scenes 2 and 7
+give `FAIL` beside a passing log; the pure colours, or no `skip` line, fail
+scene 2; a summary of this path against a Linux baseline differs; input
+errors exit 2.

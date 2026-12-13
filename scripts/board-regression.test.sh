@@ -1,7 +1,11 @@
 #!/bin/sh
 # Self-test for board-regression.sh. Run: sh scripts/board-regression.test.sh
-# Every run below is synthetic: pictures drawn here, result.txt, logs and
-# CETRACE traces written here. It tests the wrapper, never a board.
+# The Linux A1-A6 runs below are synthetic: pictures drawn here, result.txt,
+# logs and CETRACE traces written here. The AM62P R5F part judges the
+# committed 2026-11-30 run again (console fixture in
+# scripts/testdata/board-regression-am62p/, photographs read in place from
+# docs/m3-am62p/): a host self-test, not a hardware result. It tests the
+# wrapper, never a board.
 # Builds its files under a mktemp directory inside $TMPDIR (or .).
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -445,6 +449,163 @@ printf '300 0 0 blue bottom plane\n' > "$root/range.col"
 judge shift6 "$root/good" --capture kvm --width $W --height $H --colours "$root/range.col"
 [ $jrc -eq 2 ] && ok "colours: out-of-range value is an input error" || bad "colour range (exit $jrc)"
 
+# ------------------------------------------------------------------------
+# AM62P R5F path (--path am62p-r5f): HOST SELF-TEST built from the committed
+# 2026-11-30 run (docs/m3-am62p-report.md). Not a hardware result: nothing
+# runs on a board, the committed console and photographs are judged again.
+# Photographs are read in place (symbolic links in scratch directories pick
+# a subset or a wrong one); the console is the fixture, which must still
+# equal the report's block.
+repo=$(dirname "$here")
+fx=$here/testdata/board-regression-am62p
+photos=$repo/docs/m3-am62p
+R5CORNERS=$(cat "$fx/corners-2026-11-30")
+R5HDR="--path am62p-r5f --board verdin-am62p --commit 0f4cca01cfed --date 2026-11-30 --source host"
+R5PASS="log=PASS picture=PASS trace=PASS row=PASS"
+r5ok() { ok "am62p-r5f host self-test (2026-11-30 run, not a hardware result): $1"; }
+r5bad() { bad "am62p-r5f host self-test: $1"; }
+# r5judge NAME RUNDIR [ARGS...]: judge --path am62p-r5f into $root/NAME.sum.
+r5judge() {
+	jn=$1 jd=$2; shift 2
+	# shellcheck disable=SC2086
+	sh "$tool" judge "$jd" $R5HDR "$@" --out "$root/$jn.sum" > "$root/$jn.out" 2> "$root/$jn.err"
+	jrc=$?
+}
+# r5run NAME [CONSOLE-SED]: RUNDIR with the fixture console (edited by the
+# sed script if one is given) and the colours file.
+r5run() {
+	mkdir -p "$root/$1"
+	if [ -n "${2:-}" ]; then sed "$2" "$fx/console-2026-11-30.txt" > "$root/$1/console"
+	else cp "$fx/console-2026-11-30.txt" "$root/$1/console"; fi
+	cp "$fx/colours-2026-11-30" "$root/$1/colours"
+}
+# r5pics DIR N=FILE...: DIR/sceneN.jpg -> docs/m3-am62p/FILE.
+r5pics() {
+	pd=$1; shift
+	mkdir -p "$pd"
+	for sp in "$@"; do ln -s "$photos/${sp#*=}" "$pd/scene${sp%%=*}.jpg"; done
+}
+R5CAM="--capture camera --rotation 0 --corners $R5CORNERS"
+
+awk '/^## Console/ { f = 1; next } f && /^```$/ { if (b) exit; b = 1; next } b' \
+	"$repo/docs/m3-am62p-report.md" > "$root/report-console.txt"
+if [ -s "$root/report-console.txt" ] && cmp -s "$root/report-console.txt" "$fx/console-2026-11-30.txt"; then
+	r5ok "the console fixture equals the report's trace buffer block"
+else r5bad "console fixture differs from docs/m3-am62p-report.md"; fi
+
+# R1. The good run: console fixture, the eight photographs in place, the
+#     measured colours: every scene PASS, exit 0, and a matching baseline.
+r5run r5good
+r5judge r5good "$root/r5good" $R5CAM --pictures "$photos" --evidence "$root/r5good.ev"
+n=0
+for r in S1 S2 S3 S4 S5 S6 S7 S8; do has r5good "ROW $r $R5PASS" && n=$((n + 1)); done
+if [ $jrc -eq 0 ] && [ $n -eq 8 ]; then r5ok "good run: S1-S8 log, picture and trace PASS, exit 0"
+else r5bad "good run (exit $jrc, $n rows PASS)"; cat "$root/r5good.sum" "$root/r5good.err"; fi
+if has r5good "# board-regression am62p-r5f summary v1" && has r5good "# not a hardware result: host run" &&
+	has r5good "BOARD verdin-am62p" && has r5good "CAPTURE camera" && has r5good "SOURCE host" &&
+	has r5good "WHY S3 log SCENE 3 ok, RESULT PASS (8 scenes, vsyncs 14156)" &&
+	has r5good "WHY S7 picture camera-check PASS with scene 5's EXPECT, --compare with scene5: same (1 region(s) skipped by the colours file)" &&
+	has r5good "WHY S1 trace trace buffer holds one complete run (BEGIN to RESULT, scenes 1-8)"; then
+	r5ok "summary header and reasons"
+else r5bad "summary header and reasons"; cat "$root/r5good.sum"; fi
+# The EXPECTs are am62p-scenes.py's, with the measured colours put in.
+py "$here/am62p-scenes.py" expect --scene 4 --width 1024 --height 600 --rotation 0 \
+	--panel corners --corners "$R5CORNERS" > "$root/r5-e4.json"
+if py - "$root/r5-e4.json" "$root/r5good.ev/expect/scene-4.json" <<'P'
+import json, sys
+a, b = (json.load(open(f)) for f in sys.argv[1:])
+cols = {(255, 0, 0): [230, 5, 2], (0, 255, 0): [125, 231, 3]}
+want = [dict(r, expect=cols[tuple(r["expect"])]) for r in a["regions"]
+        if r["name"] != "below the rectangle"]
+sys.exit(not (b["regions"] == want and b["panel"] == a["panel"] and b["rotation"] == 0))
+P
+then r5ok "scene 4's EXPECT is am62p-scenes.py expect --scene 4 with the colours file applied"
+else r5bad "EXPECT of scene 4"; fi
+sed 's/^DATE .*/DATE 2026-01-01/; /^WHY /d' "$root/r5good.sum" > "$root/r5good.baseline"
+if sh "$tool" compare "$root/r5good.sum" "$root/r5good.baseline" > "$root/r5cmp1.out"; then
+	r5ok "compare against a matching baseline: SAME"
+else r5bad "compare against its baseline"; cat "$root/r5cmp1.out"; fi
+sh "$tool" compare "$root/r5good.sum" "$root/good.baseline" > "$root/r5cmp2.out"; rc=$?
+if [ $rc -eq 1 ] && grep -qx 'CHANGED PATH: baseline=linux run=am62p-r5f' "$root/r5cmp2.out" &&
+	grep -qx 'CHANGED S1 row: baseline=missing run=PASS' "$root/r5cmp2.out"; then
+	r5ok "compare against a Linux A1-A6 baseline: CHANGED PATH, exit 1"
+else r5bad "compare against a Linux baseline (exit $rc)"; cat "$root/r5cmp2.out"; fi
+
+# R2. Broken logs. A failed SCENE line (and its RESULT FAIL) fails that
+#     scene's log; with its photograph passing, the row still fails.
+r5run r5scene 's/^\(SCENE 3 .*\): ok$/\1: FAIL/; s/^RESULT PASS/RESULT FAIL/'
+r5pics "$root/r5scene/pictures" 3=scene3.jpg
+r5judge r5scene "$root/r5scene" $R5CAM
+if [ $jrc -eq 1 ] && has r5scene "ROW S3 log=FAIL picture=PASS trace=PASS row=FAIL" &&
+	has r5scene "WHY S3 log SCENE 3 FAIL" && has r5scene "WHY S1 log RESULT FAIL (8 scenes, vsyncs 14156)"; then
+	r5ok "SCENE 3 FAIL with RESULT FAIL: S3 log FAIL beside a passing picture, row FAIL, exit 1"
+else r5bad "failed SCENE line (exit $jrc)"; cat "$root/r5scene.sum"; fi
+# Counts that disagree (latched 4 of 5 commits) on a line that says ok:
+# am62p-scenes.py summary fails that scene alone.
+r5run r5count 's/^\(SCENE 3 .*\)latched 5 (+1/\1latched 4 (+1/'
+r5judge r5count "$root/r5count" --capture none
+if [ $jrc -eq 1 ] && has r5count "ROW S3 log=FAIL picture=NOT-RUN trace=PASS row=FAIL" &&
+	has r5count "ROW S2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN"; then
+	r5ok "latched != commits on scene 3: S3 log FAIL, the other scenes' logs PASS"
+else r5bad "scene 3 counts (exit $jrc)"; cat "$root/r5count.sum"; fi
+# RESULT FAIL with every SCENE line ok fails every scene's log.
+r5run r5result 's/^RESULT PASS/RESULT FAIL/'
+r5judge r5result "$root/r5result" --capture none
+n=0
+for r in S1 S2 S3 S4 S5 S6 S7 S8; do has r5result "ROW $r log=FAIL picture=NOT-RUN trace=PASS row=FAIL" && n=$((n + 1)); done
+if [ $jrc -eq 1 ] && [ $n -eq 8 ]; then r5ok "RESULT FAIL alone: every scene's log FAIL"
+else r5bad "RESULT FAIL alone (exit $jrc)"; cat "$root/r5result.sum"; fi
+# A lost SCENE 7 line: the trace buffer holds no complete run.
+r5run r5lost '/^SCENE 7 /d'
+r5judge r5lost "$root/r5lost" --capture none
+if [ $jrc -eq 1 ] && has r5lost "ROW S7 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL" &&
+	has r5lost "WHY S1 trace am62p-trace-extract: incomplete run: missing SCENE 7" &&
+	has r5lost "WHY S1 log am62p-scenes summary: missing scene 7"; then
+	r5ok "a lost SCENE line: trace and log FAIL"
+else r5bad "lost SCENE line (exit $jrc)"; cat "$root/r5lost.sum"; fi
+# No console: every leg NOT-RUN.
+mkdir "$root/r5none"
+r5judge r5none "$root/r5none" --capture none
+if [ $jrc -eq 3 ] && has r5none "ROW S5 log=NOT-RUN picture=NOT-RUN trace=NOT-RUN row=NOT-RUN"; then
+	r5ok "no console: NOT-RUN, exit 3"
+else r5bad "no console (exit $jrc)"; cat "$root/r5none.sum"; fi
+
+# R3. Wrong pictures: scene 4's photograph as scene 2 (rectangle on the
+#     wrong side, green instead of blue) and scene 3's as scene 7 (not what
+#     scene 5 left) fail with a passing log.
+r5run r5wrong
+r5pics "$root/r5wrong/pictures" 2=scene4.jpg 5=scene5.jpg 7=scene3.jpg
+r5judge r5wrong "$root/r5wrong" $R5CAM
+if [ $jrc -eq 1 ] && has r5wrong "ROW S2 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	has r5wrong "WHY S2 picture scene2: camera-check FAIL" &&
+	has r5wrong "ROW S5 $R5PASS" &&
+	has r5wrong "ROW S7 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	has r5wrong "WHY S1 picture no picture scene1"; then
+	r5ok "wrong photographs for scenes 2 and 7: picture FAIL with a passing log, exit 1"
+else r5bad "wrong pictures (exit $jrc)"; cat "$root/r5wrong.sum"; fi
+# Without the measured colours (am62p-scenes.py's pure colours) scene 2
+# fails on the camera's blue, and without the skip line the region below
+# the rectangle is outside the picture: camera-check error, FAIL.
+mkdir -p "$root/r5pure"
+cp "$fx/console-2026-11-30.txt" "$root/r5pure/console"
+r5pics "$root/r5pure/pictures" 2=scene2.jpg
+grep -v '^skip ' "$fx/colours-2026-11-30" > "$root/r5noskip.col"
+r5judge r5pure "$root/r5pure" $R5CAM
+r5judge r5noskip "$root/r5pure" $R5CAM --colours "$root/r5noskip.col"
+if has r5pure "ROW S2 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	has r5noskip "ROW S2 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	grep -q '^WHY S2 picture scene2: camera-check error: .*outside the picture' "$root/r5noskip.sum"; then
+	r5ok "pure colours or no skip line: scene 2 FAIL"
+else r5bad "pure colours / no skip"; cat "$root/r5pure.sum" "$root/r5noskip.sum"; fi
+
+# R4. Input errors of the path: exit 2.
+printf 'purple 1 2 3\n' > "$root/r5bad.col"
+r5judge r5badcol "$root/r5good" $R5CAM --pictures "$photos" --colours "$root/r5bad.col"
+[ $jrc -eq 2 ] && r5ok "unknown colour name in the colours file: exit 2" || r5bad "bad colours line (exit $jrc)"
+printf 'skip no such region\n' > "$root/r5skip.col"
+r5judge r5badskip "$root/r5good" $R5CAM --pictures "$photos" --colours "$root/r5skip.col"
+[ $jrc -eq 2 ] && r5ok "skip of an unknown region: exit 2" || r5bad "unknown skip (exit $jrc)"
+
 # Usage and input errors: exit 2.
 uerr() { # NAME ARGS...
 	un=$1; shift
@@ -460,6 +621,12 @@ uerr "judge camera without corners" judge "$root/good" $HDR --capture camera --o
 uerr "judge without --out" judge "$root/good" $HDR --capture kvm
 uerr "judge missing run directory" judge "$root/nonexistent" $HDR --capture kvm --out "$root/x.sum"
 uerr "judge option without value" judge "$root/good" $HDR --capture
+uerr "judge unknown --path" judge "$root/good" $HDR --path zephyr --capture kvm --out "$root/x.sum"
+uerr "judge --console on the Linux path" judge "$root/good" $HDR --capture kvm --console "$root/x" --out "$root/x.sum"
+uerr "judge --rotation on the Linux path" judge "$root/good" $HDR --capture kvm --rotation 0 --out "$root/x.sum"
+uerr "judge am62p-r5f with --scenarios" judge "$root/r5good" $R5HDR --capture none --scenarios "$root/good/scenarios" --out "$root/x.sum"
+uerr "judge am62p-r5f camera without corners" judge "$root/r5good" $R5HDR --capture camera --out "$root/x.sum"
+uerr "judge am62p-r5f bad rotation" judge "$root/r5good" $R5HDR --capture kvm --rotation 45 --out "$root/x.sum"
 uerr "compare with one file" compare "$root/good.sum"
 printf 'ROW A1 log=PASS\n' > "$root/malformed.baseline"
 uerr "compare malformed baseline" compare "$root/good.sum" "$root/malformed.baseline"
