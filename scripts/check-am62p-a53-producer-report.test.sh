@@ -75,7 +75,7 @@ mk has-ip 's/^Pixels intact:.*/Board at 192.0.2.7/'
 want has-ip 1 'contains an IPv4 address'
 mk has-tty 's/^Pixels intact:.*/Console on \/dev\/ttyUSB3/'
 want has-tty 1 'contains a /dev/tty* path'
-mk has-host 's/^Pixels intact:.*/ssh root@board-1/'  # secrets-check: allow (deliberate fake host for the has-host case)
+mk has-host 's/^Pixels intact:.*/ssh root@board-1/'  # secrets-check: allow secrets-ok (deliberate fake host for the has-host case)
 want has-host 1 'contains a hostname-like "@host"'
 
 sh "$chk" >/dev/null 2>&1 && echo "ok no-argument" || { echo "FAIL no-argument"; fails=1; }
