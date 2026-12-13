@@ -17,6 +17,12 @@ Boards in scope for the first sessions (inferred, from the plan): Raspberry
 Pi 5 (BCM2712, vc4), reTerminal (CM4, BCM2711, vc4), Raspberry Pi 4
 (BCM2711, vc4) and STM32MP257F-DK (LTDC). Not in scope: any NXP board, the
 Verdin AM62P, the NanoPC-T6 and the Armadillo X2.
+RK3588 (NanoPC-T6, 2026-11-29 and 2026-12-13) and RK3572 (OK3572-C,
+2026-12-13, exit 2: weston holds DRM master) have since had sessions under
+this runbook:
+[rk3588 2026-11-29](observed/rk3588-metrics-2026-11-29.md),
+[rk3588 2026-12-13](observed/rk3588-metrics-2026-12-13.md),
+[rk3572 2026-12-13](observed/rk3572-ok3572-c-metrics-2026-12-13.md).
 
 ## Hard rules (inferred: session rules of this plan)
 
@@ -131,24 +137,35 @@ of `m2scene`) and `summary.txt`, and stops after a run that exits 2
 by `trace-to-metrics.py` without editing (read from source: `main()` in
 [m2scene.rs](../crates/composition-drm/examples/m2scene.rs)).
 
-**Known mismatch (read from source, finding).** `board-metrics-run.sh` calls
-its sampler as `SAMPLER -p PID -o FILE -n N` and discards the sampler's
-stdout, but `proc-sample.sh` takes no `-o` option (its `getopts` string is
-`p:i:n:r:l:`), so given `proc-sample.sh` directly it exits 2 and no CPU or
-RSS figure is written. Until one of the two scripts changes, pass a
-two-line adapter in the session directory as the sampler. It is a file
-under `/tmp`, not an install:
+**Sampler call (read from source).** `board-metrics-run.sh` starts its
+sampler as `sh SAMPLER -p PID -i 1 -n TIMEOUT_S -l run-K`, with stdout
+redirected to `runs/run-K.proc` and stderr discarded; `PID` is the `m2scene`
+child of the `timeout` wrapper when `/proc/PID/task/PID/children` shows one,
+else the wrapper itself
+([scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), the
+`sh "$sampler"` line). `proc-sample.sh` accepts `-p -i -n -r -l` and `-o`
+([scripts/proc-sample.sh](../scripts/proc-sample.sh), its `getopts` string
+`p:i:n:r:l:o:`), so the default sampler works without an adapter, at one
+sample per second. For finer sampling and to be sure the `m2scene` process
+and not its wrapper is sampled, the 2026-12-13 sessions kept a small adapter
+in the session `/tmp` directory (a file there, not an install) and passed it
+with `-s`. It takes the same `-p -i -n -l` arguments, waits up to 2 s for
+the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s; copy
+the session's file rather than retyping it:
+[RK3588 adapter](observed/rk3588-metrics-2026-12-13/sampler.sh),
+[RK3572 adapter](observed/rk3572-ok3572-c-metrics-2026-12-13/sampler.sh).
+It also writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not
+read.
 
 ```sh
-cat > sampler.sh <<'EOF'
-#!/bin/sh
-while getopts p:o:n: o; do case $o in p) p=$OPTARG;; o) f=$OPTARG;; n) n=$OPTARG;; esac; done
-exec sh "$(dirname "$0")/proc-sample.sh" -p "$p" -n "$n" -l m2scene > "$f"
-EOF
+cp sampler.sh /tmp/SESSION_DIR/sampler.sh   # one of the two adapters above
 chmod +x sampler.sh
 sh board-metrics-run.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dri/cardN
 echo "exit=$?" >> runs/summary.txt
 ```
+
+The adapter writes into `runs/`, so create it (the runner does) before the
+first run. Omit `-s` to use `proc-sample.sh` directly.
 
 Each `runs/run-K.proc` then holds `proc-sample.sh` output (`cpu_total_ms`,
 `rss_max_kib`, per-sample lines;
