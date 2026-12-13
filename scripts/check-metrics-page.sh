@@ -44,5 +44,19 @@ for page in "$@"; do
   # YYYY-MM-DD date, and the page says how N (the number of runs) was chosen.
   if [ -f "$page" ] && tagged "$page"; then res PASS "$page" "tag-date (i)"; else res FAIL "$page" "tag-date (i)"; fi
   has "$page" "n-choice (i)" '(how|why) (N|the number of (repeated )?runs|the runs)|(^|[^A-Za-z])N (was|is|were) (chosen|picked|fixed|set|decided)|number of (repeated )?runs (was|is|were) (chosen|picked|fixed|set|decided)|runs? (was|were) (chosen|picked)'
+  # Guarded session (board-metrics-run.sh -g): the raw directory holds restore.log,
+  # so the page links it and carries a tagged restore statement.
+  # A restore.log without DISPLAY-GUARD lines (a hand-written restore check) is not a
+  # guarded session and gets no extra checks.
+  if [ -f "${page%.md}/restore.log" ] && grep -q '^DISPLAY-GUARD' "${page%.md}/restore.log"; then
+    has "$page" "restore-link" '\]\([^)]*restore\.log[^)]*\)'
+    if [ -f "$page" ] && grep -Ei -e 'active again|restore-failed|restore failed' "$page" |
+      grep -Ei -e '(observed|inferred|read from source|not measured)' |
+      grep -Eq -e '[0-9]{4}-[0-9]{2}-[0-9]{2}'; then
+      res PASS "$page" "restore-statement"
+    else
+      res FAIL "$page" "restore-statement"
+    fi
+  fi
 done
 exit $rc

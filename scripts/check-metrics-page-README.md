@@ -25,6 +25,19 @@ pass, 1 if any fails, 2 on missing arguments. Self-test:
   number of runs was chosen", "why the runs ..."). Check (i) follows
   `docs/board-metrics.md` (every figure dated and tagged; the page states how N
   was chosen).
+- Guarded sessions (only when the raw directory next to the page contains
+  a `restore.log` with `DISPLAY-GUARD` lines, written by `board-metrics-run.sh -g`;
+  pages without one, or with a hand-written `restore.log` that has no such
+  lines, get no extra checks):
+  - `restore-link`: the page links `restore.log` (a Markdown link whose target
+    contains `restore.log`).
+  - `restore-statement`: a line says the display units were active again
+    (`active again`) or that the restore failed (`restore-failed` or
+    `restore failed`), and that same line carries an evidence tag
+    (`observed`, `inferred`, `read from source`, `not measured`) and a
+    `YYYY-MM-DD` date, for example "Display units were active again
+    (observed 2026-12-14)". A failed restore is a finding, not a failure of
+    the check, as long as it is stated and tagged.
 
 ## Not judged
 
