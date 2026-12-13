@@ -29,6 +29,12 @@ The OK3572-C (RK3572) row from
 first where a fence was attached: its vendor kernel has `sw_sync`, and F1, F2,
 F3b and F4 PASSED (observed 2026-12-12; a software timeline, not a producer;
 portability evidence only).
+The Verdin AM62P row (`tidss`, Torizon, observed 2026-12-13) is not a run with
+an attached fence: its kernel has no `sw_sync`, so F1, F2, F3a and F4 were
+BLOCKED `no fence source`; only F3b (bad descriptors, refused `EINVAL`) was
+tried ([`in-fence-verdin-am62p-2026-12-13.md`](in-fence-verdin-am62p-2026-12-13.md)).
+The Armadillo X2 and STM32MP257F-DK rows of 2026-12-12 likewise record no
+attached fence.
 
 `scripts/check-fence-presence.sh` (it also scans `docs/fences/in-fence-*/fence-caps.txt`, whose lines read `plane ID: IN_FENCE_FD yes|no`) reads the files named in the table and fails
 if a row's counts, ids or date disagree with the data, or if a recorded file
@@ -60,6 +66,9 @@ that lists planes or CRTCs has no row. Run it as
 | STM32MP257 (stm LTDC) | STM32MP257F-DK Discovery Board, kernel 6.6.129, card0 | `docs/fences/out-fence-stm32mp257f-dk-2026-12-12/fence-caps.txt` | 2026-12-12 | 3/3: 34 42 49 | 1/1: 41 | observed 2026-12-12 (`fence-caps`, exit 0; the `out-fence-timing` and `fence_chain` runs PASSed on this board; portability evidence only) |
 | BCM2711 (vc4, HVS5) | Raspberry Pi CM4 on Seeed reTerminal, kernel 6.12.47+rpt-rpi-v8, card0 | `docs/fences/in-fence-reterminal-2026-12-12/fence-caps.txt` | 2026-12-12 | 60/60: 48 67 79 91 103 115 127 138 149 160 171 182 193 204 215 226 237 248 259 270 281 292 303 314 325 336 347 358 369 380 391 402 413 424 435 446 457 468 479 490 501 512 523 534 545 556 567 578 589 600 611 622 633 644 655 666 677 688 699 710 | 6/6: 59 78 90 102 114 126 | observed 2026-12-12 (`fence-caps`; no fence attached: no `sw_sync` on this kernel; portability evidence only) |
 | BCM2712 (vc4, HVS6) | Raspberry Pi 5 Model B Rev 1.1, kernel 6.18.50+rpt-rpi-2712, card0 | `docs/fences/in-fence-rpi5-2026-12-12/fence-caps.txt` | 2026-12-12 | 56/56: 48 67 83 95 107 118 129 140 151 162 173 184 195 206 217 228 239 250 261 272 283 294 305 316 327 338 349 360 371 382 393 404 415 426 437 448 459 470 481 492 503 514 525 536 547 558 569 580 591 602 613 624 635 646 657 668 | 4/4: 59 78 94 106 | observed 2026-12-12 (`fence-caps`; no fence attached: no `sw_sync` on this kernel; portability evidence only) |
+| i.MX8M Plus (imx-drm LCDIF) | Armadillo X2 (Armadillo Base OS), kernel 6.12.105-0-at, card1 | `docs/fences/in-fence-armadillo-x2-2026-12-12/fence-caps.txt` | 2026-12-12 | 2/2: 32 35 | 2/2: 34 37 | observed 2026-12-12 (`fence-caps`; no fence attached: no fence source on this kernel (debugfs not built); the F3b run had no connected output; portability evidence only) |
+| STM32MP257 (stm LTDC) | STM32MP257F-DK Discovery Board, kernel 6.6.129, card0 | `docs/fences/in-fence-stm32mp257f-dk-2026-12-12/fence-caps.txt` | 2026-12-12 | 3/3: 34 42 49 | 1/1: 41 | observed 2026-12-12 (`fence-caps`; no fence attached: no fence source on this kernel; F3b bad descriptors refused `EINVAL`; portability evidence only) |
+| AM62P (tidss) | Verdin AM62P (Torizon OS 7.6.1), kernel 6.6.138-7.6.1, card0 | `docs/fences/in-fence-verdin-am62p-2026-12-13/fence-caps.txt` | 2026-12-13 | 2/2: 31 41 | 1/1: 38 | observed 2026-12-13 (`fence-caps`; no valid fence attached: no fence source on this kernel (`CONFIG_SW_SYNC` not set); F3b set bad descriptors, refused `EINVAL`; portability evidence only) |
 
 
 ## Fence-caps observations in the release-producer runs
@@ -71,6 +80,9 @@ Each release-producer run of 2026-12-13 (plan #426) also ran `fence-caps`. The l
 - NanoPC-T6 (RK3588, VOP2), kernel 6.18.55-current-rockchip64, card0: `OUT_FENCE_PTR` on 2/2 CRTCs (81 82); `IN_FENCE_FD` on 8/8 planes (33 39 45 51 57 63 69 75). Observed 2026-12-13 ([`release-producer-nanopc-t6-2026-12-13.md`](release-producer-nanopc-t6-2026-12-13.md)).
 - OK3572-C (RK3572, VOP2), vendor kernel 6.12.58, card0: `OUT_FENCE_PTR` on 2/2 CRTCs (94 141); `IN_FENCE_FD` on 8/8 planes (59 77 106 124 149 167 184 203). Observed 2026-12-13 ([`release-producer-ok3572-c-2026-12-13.md`](release-producer-ok3572-c-2026-12-13.md)).
 - Verdin AM62P (TI `tidss`, A53 Linux under Torizon), Toradex vendor kernel 6.6.138-7.6.1, card0: `OUT_FENCE_PTR` on 1/1 CRTC (38); `IN_FENCE_FD` on 2/2 planes (31 41). Observed 2026-12-13 ([`release-producer-verdin-am62p-2026-12-13.md`](release-producer-verdin-am62p-2026-12-13.md)). This is the first recorded probe of `tidss` fence properties; before it, `tidss` was only read from source ([`am62p-tidss-source.md`](am62p-tidss-source.md)). Only the properties were listed: `IN_FENCE_FD` was not used on this board.
+- Armadillo X2 (i.MX8M Plus, imx-drm), kernel 6.12.105-0-at, card1: `OUT_FENCE_PTR` on 2/2 CRTCs (34 37); `IN_FENCE_FD` on 2/2 planes (32 35); raw file `docs/fences/release-producer-armadillo-x2-2026-12-13/fence-caps.txt`. No fence was attached: the run was blocked by no connected output. Observed 2026-12-13 ([`release-producer-armadillo-x2-2026-12-13.md`](release-producer-armadillo-x2-2026-12-13.md)).
+- NanoPC-T6-2 (RK3588, VOP2), kernel 6.18.65-current-rockchip64, card0: `OUT_FENCE_PTR` on 2/2 CRTCs (81 82); `IN_FENCE_FD` on 8/8 planes (33 39 45 51 57 63 69 75); raw files `docs/fences/release-producer-nanopc-t6-2-2026-12-13/fence-caps.txt` and `fence-caps-card0.txt`. No fence was attached: the run was blocked by no connected output. Observed 2026-12-13 ([`release-producer-nanopc-t6-2-2026-12-13.md`](release-producer-nanopc-t6-2-2026-12-13.md)).
+- Verdin AM62P `tidss`, card0: the in-fence run of the same day has its table row above (`docs/fences/in-fence-verdin-am62p-2026-12-13/fence-caps.txt`; the implicit-sync and out-fence runs list the same planes 31 41 and CRTC 38). Observed 2026-12-13.
 
 ## Recorded files that list no plane or CRTC properties
 
