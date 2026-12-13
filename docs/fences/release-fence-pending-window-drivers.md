@@ -322,8 +322,8 @@ the Forlinx `6.12.58` kernel carries the same text is **inferred** throughout
 ### Window, order of magnitude
 
 - Inferred: from the return of the commit to the next frame-start interrupt:
-  up to about one frame period (about 16.7 ms at 60 Hz, arithmetic,
-  inferred). The recorded mode is 1920x1080 at `refresh_mhz=60000`, observed
+  up to about one frame period (inferred; about 16.7 ms at 60 Hz, inferred
+  arithmetic). The recorded mode is 1920x1080 at `refresh_mhz=60000`, observed
   2026-12-13 (`release-producer-ok3572-c-2026-12-13.md`).
 - Inferred: because there is no config-done test, this window is not longer
   than the mainline reading for the NanoPC-T6 (up to about two frame
