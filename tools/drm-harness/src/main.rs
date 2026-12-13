@@ -243,6 +243,12 @@ fn usage() -> String {
          \x20 --hold-ms <N>         fence-hold, fence-timeout, implicit-hold: how long the fence\n\
          \x20                       stays unsignalled; implicit-override: how long B may take\n\
          \x20                       to latch [default: 5000]\n\
+         \x20 --hold-after-signal-ms <N>\n\
+         \x20                       fence-hold: after the signal, keep frame B on screen N ms\n\
+         \x20                       before tearing down [default: 0, off]. Prints step records\n\
+         \x20                       label=fence-hold-frame-b-shown (B latched) and\n\
+         \x20                       label=fence-hold-frame-b-hold-end (N ms later); with 0 neither\n\
+         \x20                       is printed\n\
          \x20 --repeats <N>         fence-signal: repetitions [default: 20, at most 1000]\n\
          \x20 --latch-timeout-ms <BELOW>[,<ABOVE>]\n\
          \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
@@ -363,6 +369,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut scenario = None;
     let mut fence_source = None;
     let mut hold_ms = None;
+    let mut hold_after = None;
     let mut repeats = None;
     let mut latch = None;
     let mut iter = args.iter();
@@ -421,6 +428,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 fence_source = Some(fence_source::Requested::parse(&value(key)?)?)
             }
             "--hold-ms" if mode == "run" => hold_ms = Some(number(key, value(key)?)?),
+            "--hold-after-signal-ms" if mode == "run" => {
+                hold_after = Some(number(key, value(key)?)?)
+            }
             "--repeats" if mode == "run" => {
                 let n = number(key, value(key)?)?;
                 repeats = Some(u32::try_from(n).unwrap_or(u32::MAX));
@@ -555,6 +565,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         for (given, option) in [
             (fence_source.is_some(), "--fence-source"),
             (hold_ms.is_some(), "--hold-ms"),
+            (hold_after.is_some(), "--hold-after-signal-ms"),
             (repeats.is_some(), "--repeats"),
             (latch.is_some(), "--latch-timeout-ms"),
         ] {
@@ -612,7 +623,8 @@ fn parse(args: &[String]) -> Result<Command, String> {
             hold_ms.unwrap_or(fences::HOLD_MS),
             repeats.unwrap_or(fences::REPEATS),
             latch.unwrap_or((None, None)),
-        )?;
+        )?
+        .with_hold_after_signal_ms(hold_after.unwrap_or(0))?;
         return Ok(Command::Fences(
             options,
             fence_options,
@@ -1254,6 +1266,24 @@ mod tests {
             }
             _ => panic!("not a fence run"),
         }
+    }
+
+    #[test]
+    fn hold_after_signal_option_parses() {
+        match parse(&args(
+            "--fence-source none --hold-after-signal-ms 3000 fence-hold",
+        ))
+        .unwrap()
+        {
+            Command::Fences(_, fo, _, scenario, _) => {
+                assert_eq!(scenario, "fence-hold");
+                assert_eq!(fo.hold_after_signal_ms, 3000);
+                assert_eq!(fo.hold_ms, fences::HOLD_MS);
+            }
+            _ => panic!("not a fence run"),
+        }
+        assert!(parse(&args("--hold-after-signal-ms 99999999999 fence-hold")).is_err());
+        assert!(parse(&args("--hold-after-signal-ms 5 all")).is_err());
     }
 
     #[test]

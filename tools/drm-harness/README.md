@@ -78,6 +78,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--fence-source auto\|sw_sync\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
+| `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
 | `--latch-timeout-ms <BELOW>[,<ABOVE>]` | hold/2, hold*2 | `fence-timeout`: the engine's latch timeout of its first run (below `--hold-ms`) and second run (above it); `,<ABOVE>` alone sets only the second |
 
 Example for a camera run on the LVDS panel:
