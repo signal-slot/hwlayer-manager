@@ -142,17 +142,17 @@ Boards and kernels (observed 2026-11-28): HVS6 `6.18.50+rpt-rpi-2712`; HVS5 `6.1
 ### HVS6 (RPi5)
 
 - **Answer (partial).** Every one of the 20 modes the attached sink lists was accepted by a
-  `TEST_ONLY | ALLOW_MODESET` request, up to 148.5 MHz, including the interlaced 1080i. This
+  `TEST_ONLY | ALLOW_MODESET` request, up to 148.5 MHz, including the interlaced 1080i. This (observed 2026-11-28)
   does not show where the HDMI path stops: the sink offers no 4K mode, and no mode beyond the
   sink's EDID was tried, so the 600 MHz figure is **not measured yet** (waits for a session with
   a 4K-capable sink or a custom mode).
-- **Source side.** Both BCM2712 HDMI variants carry `max_pixel_clock` = 600 MHz; clocks above
-  340 MHz and 4096x2160 at 50 Hz or more additionally depend on the firmware's maximum core
-  clock (at least 550 and 600 MHz). The value on a Pi 5 is not determined from source. The
+- **Source side.** Both BCM2712 HDMI variants carry `max_pixel_clock` = 600 MHz; clocks above (read from source)
+  340 MHz and 4096x2160 at 50 Hz or more additionally depend on the firmware's maximum core (read from source)
+  clock (at least 550 and 600 MHz, read from source). The value on a Pi 5 is not determined from source. The
   refusal form is `MODE_CLOCK_HIGH` (the mode drops from the list); a TEST_ONLY commit of such
   a mode is predicted `-EINVAL` (inferred).
 - **Tag.** observed (2026-11-28, host UTC) for the 20 accepted modes; read from source for the
-  600 MHz and firmware gating; the TXP writeback figure 4096x2160@59.999 is the writeback, not
+  600 MHz (read from source) and firmware gating; the TXP writeback figure 4096x2160@59.999 is the writeback, not
   HDMI.
 - **Link.** [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md),
   [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md),
@@ -172,7 +172,7 @@ Boards and kernels (observed 2026-11-28): HVS6 `6.18.50+rpt-rpi-2712`; HVS5 `6.1
 - Q1: the downscale ladder below 0.5 on both boards, YUV and tiled-modifier planes.
 - Q5: the `type` of the extra planes read directly on the board (the counts are measured).
 - Q6: all of it; only the source prediction exists.
-- Q10: the HDMI limit above 148.5 MHz.
+- Q10: the HDMI limit above 148.5 MHz. (not measured)
 - Q7: rows that need a source checkout (R7, R17, R21, R25, R26 to R28, C12).
 - The `MAX_PLANES` and `MAX_FORMATS` effect (45 formats on HVS6, 60 and 56 planes) is a
   composition-core decision and is only recorded here.

@@ -144,7 +144,7 @@ attached sink) and HDMI-A-2 is disconnected (observed 2026-11-28), so a 4K or 60
 limit cannot be shown with this sink. Source: the BCM2712 variants carry
 `max_pixel_clock = 600000000` at the pin, 6.18.50 and (for the HDMI 2.0 variants) 6.12.47
 (read from source, `vc4_hdmi.c`), and `vc4_hdmi_mode_valid` refuses a clock above it and above
-340 MHz when HDMI 2.0 is not enabled. Measuring it needs a `mode_test` run with a 4K-capable sink
+340 MHz when HDMI 2.0 is not enabled. Measuring it needs a `mode_test` run with a 4K-capable sink (read from source)
 or a synthetic mode; neither exists here.
 
 ## Not done here

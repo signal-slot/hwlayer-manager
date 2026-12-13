@@ -3,7 +3,7 @@
 Short board session answering the "TEST_ONLY modeset of each listed mode" part that
 [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md) left open for
 HVS question 10 of [`hvs-backend-design.md`](hvs-backend-design.md) section 7 ("HDMI limits on BCM2712
-(600 MHz) are unverified in the source record"). Everything here is portability evidence and never
+(600 MHz) are unverified in the source record", read from source). Everything here is portability evidence and never
 counts toward M1, M2 or M3. The page holds no address, host name or serial. Procedure:
 [`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md).
 
@@ -145,7 +145,7 @@ mode 1280x1024@60 clock=108000 test=ok
 mode_test: tested=6 ok=6 highest_ok_clock=148500
 ```
 
-## Q10 status: still open, with its "listed modes" half now settled
+## Q10 status: still open, with its "listed modes" half now settled, observed 2026-11-28
 
 - Settled by this session (observed 2026-11-28): the kernel accepts every mode the attached sink
   offers — all 20 on connector 35 / CRTC 94 — under a `TEST_ONLY | ALLOW_MODESET` request, up to

@@ -307,7 +307,7 @@ underrun IRQ path in the text read.
 Identical in both: load tracker enabled only for `VC4_GEN_4`
 (`vc4_kms_load`), so neither HVS5 nor HVS6 rejects on load; the core clock is
 computed everywhere but applied only for `VC4_GEN_5 && !firmware_kms`
-(`vc4_atomic_commit_tail`), clamped to 500 MHz minimum on a modeset; each
+(`vc4_atomic_commit_tail`), clamped to 500 MHz minimum on a modeset; each (read from source)
 channel waits on the old state's `pending_commit` with `drm_crtc_commit_wait`
 in `vc4_atomic_commit_tail` (the "Timed out waiting for commit" message).
 Those load and clock details are the subject of plan item vc4-load-source.

@@ -267,7 +267,7 @@ All of these are host tests. None needs a board and none says anything about har
    gave 30 commits and 30 events with no gap, and the real second commit B returned `EBUSY` with
    one event for A; the Pi 5 (BCM2712 HVS6, observed 2026-11-29,
    [`vc4-hvs-session-rpi5-pending-basic-2026-11-29.md`](vc4-hvs-session-rpi5-pending-basic-2026-11-29.md))
-   gave 8 commits and 8 events, `EBUSY` for B in three runs of three (5 to 8 us), a blocking B
+   gave 8 commits and 8 events, `EBUSY` for B in three runs of three (5 to 8 us, observed 2026-11-29), a blocking B
    accepted after about two vblank periods with both commits latched in order, and an atomic
    cursor-only commit refused the same way. So `replace_pending = false` holds on both, and a
    refused commit is a retry-later condition, not a `Latched` one. The HVS5 recording is pinned
@@ -278,7 +278,7 @@ All of these are host tests. None needs a board and none says anything about har
    the legacy cursor ioctl, and the reTerminal session did not run the blocking and cursor
    cases. (observed 2026-11-28 and 2026-11-29; read from source; inferred)*
    **Marking (2026-12-08): Q6 answered, by measurement.** The reTerminal's own blocking and
-   cursor cases were run afterwards: B returned `EBUSY` in 24 us on a cursor-plane-only commit, a
+   cursor cases were run afterwards: B returned `EBUSY` in 24 us (observed 2026-11-29) on a cursor-plane-only commit, a
    blocking B waited and was accepted with two events
    ([`vc4-hvs-session-cm4-pending-2026-11-29.md`](vc4-hvs-session-cm4-pending-2026-11-29.md),
    observed 2026-11-29), so that gap is closed. Evidence: those two sessions and
@@ -319,25 +319,25 @@ All of these are host tests. None needs a board and none says anything about har
    still open — the two-output Pi 5 session could not run: HDMI-A-2 has no sink
    (observed 2026-11-28,
    [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).*
-10. **HDMI limits** on BCM2712 (600 MHz) are unverified in the source record. *Status
+10. **HDMI limits** on BCM2712 (600 MHz) are unverified in the source record (read from source). *Status
     (2026-11-29): still open. The `mode_test` run (`TEST_ONLY | ALLOW_MODESET`, observed
     2026-11-28, [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md);
     rows pinned by `crates/composition-drm/tests/hdmi_modes_bcm2712.rs`) accepted all 20 modes the
-    sink lists on connector 35 / CRTC 94, none refused, up to 148500 kHz including 1080i@50. Still
+    sink lists on connector 35 / CRTC 94, none refused, up to 148500 kHz (observed 2026-11-28) including 1080i@50. Still
     unproven (inferred): the 600 MHz / 4K limit, because the sink's EDID stops at 1920x1080@60 (148.5
     MHz) and no 4K or out-of-EDID mode was requested; HDMI-A-2 has no sink. The writeback's
     4096x2160 bound is the writeback, not HDMI (observed 2026-11-28,
     [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)).
     Closing it needs a `mode_test` run with a 4K-capable sink.* *Update 2026-11-28
     ([`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md)): unchanged, still open; the
-    600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too.*
+    600 MHz `max_pixel_clock` row is now read from the 6.18.50 and 6.12.47 sources too (read from source).*
     **Marking (2026-12-08): Q10 still open.** Source read settles the limit's origin, not the
     board behaviour: both BCM2712 variants carry `.max_pixel_clock = 600000000`, and 4K60 depends on
     the firmware core clock ([`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md),
     read from source). The only measurement, 20 sink-listed modes up to 148.5 MHz all accepted
     ([`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md),
     observed 2026-11-28), never reaches the limit. Missing: a `mode_test` run on a 4K-capable sink
-    (or out-of-EDID modes above 340 MHz) and the firmware core-clock maximum.
+    (or out-of-EDID modes above 340 MHz) and the firmware core-clock maximum. (not measured)
 
 No board was used for the design text above. The 2026-11-29 status notes in §7 only point at
 dated board sessions recorded in the linked files; nothing was re-measured here.
