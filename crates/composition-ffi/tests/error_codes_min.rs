@@ -12,7 +12,8 @@
 //!   BACKEND_UNKNOWN_BUFFER;
 //! - `advise.rs`, `advise_edge_cases.rs`: CE_ERR_NO_COMPOSE_PLANE and
 //!   CE_ERR_SEARCH_LIMIT (`ce_advise`; `malformed.rs` also names
-//!   SEARCH_LIMIT).
+//!   SEARCH_LIMIT);
+//! - `release_fd.rs`: CE_ERR_NO_RELEASE_FENCE (`ce_buffer_release_fd`).
 //!
 //! No code is without a reachable path. `abi_check.rs` returns no status
 //! code (it checks a boolean). Nothing here depends on the `ce_engine_init`
@@ -54,6 +55,7 @@ const CODES: &[(&str, i32, i32)] = &[
     ("CE_ERR_TOO_MANY_BUFFERS", -37, CE_ERR_TOO_MANY_BUFFERS),
     ("CE_ERR_EVENT_QUEUE_FULL", -38, CE_ERR_EVENT_QUEUE_FULL),
     ("CE_ERR_UNEXPECTED_LATCH", -39, CE_ERR_UNEXPECTED_LATCH),
+    ("CE_ERR_NO_RELEASE_FENCE", -40, CE_ERR_NO_RELEASE_FENCE),
     ("CE_ERR_BACKEND_BUSY", -50, CE_ERR_BACKEND_BUSY),
     ("CE_ERR_DEVICE_LOST", -51, CE_ERR_DEVICE_LOST),
     ("CE_ERR_BACKEND_PLATFORM", -52, CE_ERR_BACKEND_PLATFORM),
