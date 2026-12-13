@@ -53,7 +53,7 @@ Overlay repository T1, branch `toradex_6.6-2.2.x-imx`, commit `e9a3ca6fbd6bd5fab
 
 No overlay file mentions Mallow (secondhand). Which of "standard" or "mezzanine" is Mallow's connector is not stated anywhere read; the assignment of the standard overlay to Mallow is **inferred** from the adapter footnotes and from Mallow having its own LVDS connector. The name of the overlay to put in `overlays.txt` was not found on M3, which only links to Toradex's overlay article. Which revision the board's panel is: the board's live panel node matches the original overlay, not V2 (**observed** 2026-11-27, via [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) section 3b, **secondhand**).
 
-What the standard overlays enable (**secondhand**, T1): `&dpu`, `&display_pixel_link`, `&displaymix_irqsteer`, `&pixel_interleaver` channel 0, `&ldb` channel 0 and `&ldb0_phy`; LDBPLL_VCO and LDBPLL rates 2 986 200 000 and 497 700 000 Hz (original) or 2 709 000 000 and 451 500 000 Hz (V2); `data-mapping = "vesa-24"`. Timings are in [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) section 3 and are not repeated.
+What the standard overlays enable (**secondhand**, T1): `&dpu`, `&display_pixel_link`, `&displaymix_irqsteer`, `&pixel_interleaver` channel 0, `&ldb` channel 0 and `&ldb0_phy`; LDBPLL_VCO and LDBPLL rates 2 986 200 000 and 497 700 000 Hz (original) or 2 709 000 000 and 451 500 000 Hz (V2); `data-mapping = "vesa-24"`. Timings are in [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) section 3 and are not repeated. (read from source)
 
 ## 5. Backlight and enable signals
 
@@ -61,7 +61,7 @@ From the overlays (**secondhand**, T1; Verdin signal names, not board addresses)
 
 | Item | Standard overlays |
 |---|---|
-| Backlight driver | `pwm-backlight` on `&tpm5` channel 0, period 6 666 667 ns; inverted in the original, normal in V2 |
+| Backlight driver | `pwm-backlight` on `&tpm5` channel 0, period 6 666 667 ns; inverted in the original, normal in V2 (read from source) |
 | PWM name | Verdin PWM_2 (SODIMM 16) |
 | Enable | `&gpio5` pin 4, active high, named I2S_2_D_OUT in the overlay |
 

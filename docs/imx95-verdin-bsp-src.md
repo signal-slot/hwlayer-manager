@@ -105,14 +105,14 @@ So at this branch head Linux's DPU, pixel link, LDB and DSI nodes are all
 `disabled` in the SoC dtsi and nothing in the Verdin/Mallow files read turns
 them on. The running board does have them enabled: it shows
 `display-controller@4b400000`, `ldb@4` with `channel@0`, the pixel-link
-`bridge@8` and `panel-lvds-native`, the LDB PLL pair (2986.2 / 497.7 MHz) and
+`bridge@8` and `panel-lvds-native`, the LDB PLL pair (2986.2 / 497.7 MHz) and (read from source)
 DPU interrupt lines on an irqsteer domain, while the model string reads
 "Toradex Verdin iMX95 WB on Verdin Development Board" (observed 2026-11-27,
 S1 and S2). So the enabling comes from something not in the files read here,
 most likely the panel overlay (inferred; the board's DT is the authority, see
 [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md)). The carrier file
 for the "Verdin Development Board" model was not among the files read in §3.1
-(not read). The board's `dispaxi` clock runs at 800 MHz and `dispocram` at
+(not read). The board's `dispaxi` clock runs at 800 MHz and `dispocram` at (observed 2026-11-27)
 400 MHz (observed 2026-11-27, S1 `clk_summary`), against the 400 MHz
 `assigned-clock-rates` for both in `dispmix_csr` above (read from source);
 that row is therefore a source default, not the running rate.

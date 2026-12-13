@@ -106,7 +106,7 @@ All rows read from source at LX, as recorded by
 | `imx95-blk-ctrl.c` (dispmix CSR, LVDS CSR) | runtime PM enabled only for the VPU data (`rpm_enabled`); for dispmix and LVDS CSR probe leaves the APB clock on and never puts | if attached, these devices pin the domain on (rpm disabled counts as not suspended). System sleep saves/restores register offset 0 |
 | `imx95-ldb.c` | reference taken in `mode_set`, dropped in `atomic_disable`; `runtime_resume` writes 0 to the LDB control register | LDB is a child of `lvds_csr`; its own genpd attachment: none (no `power-domains`) |
 | `phy-fsl-imx8mp-lvds.c` | `pm_runtime_enable` only, no callbacks, no get/put | if attached, pins the domain like the CSR nodes |
-| `irq-imx-irqsteer.c` | autosuspend 100 ms; saves/restores `CHANMASK`/`CHANCTRL` | releases its reference when no interrupt is in use; Linux-side only |
+| `irq-imx-irqsteer.c` | autosuspend 100 ms; saves/restores `CHANMASK`/`CHANCTRL` | releases its reference when no interrupt is in use; Linux-side only (read from source) |
 
 ## 5. What the board showed (observed 2026-11-27, S1, 18:49 UTC)
 

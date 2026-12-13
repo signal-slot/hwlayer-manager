@@ -30,7 +30,7 @@ and what could not be read.
     mailbox/MU controllers and the GPU. The LDB and the remoteproc have no
     interrupt line (**not observed**);
   - (b) the `panel-lvds-native` node with its min/typ/max `panel-timing`
-    (decoded in the file header: 1280x800, typ pixel clock 71100000 Hz) and
+    (decoded in the file header: 1280x800, typ pixel clock 71100000 Hz) and (read from source)
     the LDB, LVDS PHY, pixel-link and DPU nodes;
   - (c) `/sys/devices/soc0` (family, machine, revision 2.0, soc_id) and the
     dmesg SoC lines; the serial number is dropped;
