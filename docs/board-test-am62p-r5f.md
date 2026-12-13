@@ -24,7 +24,7 @@ The application links `libcomposition_engine.a` of `composition-ffi-staticlib`. 
 
 ## The scenes
 
-The colours are flat. The safety plane uses ARGB8888, premultiplied: red, or fully transparent. The application plane uses RGB565: blue or green. The rectangle is a third of the panel's width and half its height, centred vertically, at 1/12 of the width from the left or right edge. Each scene is held for `TEST_HOLD_MS` (5000 ms by default) after its line is printed.
+The colours are flat. The safety plane uses ARGB8888, premultiplied: red, or fully transparent. The application plane uses RGB565: blue or green. The rectangle is a third of the panel's width and half its height, centred vertically, at 1/12 of the width from the left or right edge. Each scene is held for `TEST_HOLD_MS` (5000 ms by default, read from source) after its line is printed.
 
 | # | Name | Frame | Firmware expects | The photograph should show |
 | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ The colours are flat. The safety plane uses ARGB8888, premultiplied: red, or ful
 | 7 | `refused-blank` | no layer | `CE_ERR_BACKEND_REJECTED`, 0 commits | unchanged from 5 |
 | 8 | `refused-foreign-safety` | an ARGB8888 buffer that is not one of the driver's two | `CE_ERR_BACKEND_REJECTED`, 0 commits | unchanged from 5 |
 
-Every scene also checks that the latched count equals the commit count after the frame was presented, and that the commit count did not change while the scene was held. A presented frame must be reported by `ce_poll_event` within 1000 ms. Each scene prints one line:
+Every scene also checks that the latched count equals the commit count after the frame was presented, and that the commit count did not change while the scene was held. A presented frame must be reported by `ce_poll_event` within 1000 ms (a target, not measured). Each scene prints one line:
 
 ```
 SCENE <n> <name>: status <s> (expected <s>), commits <c> latched <l> (+<d>, expected +<d>), presented yes|NO|-, released <r> (expected <r>): ok|FAIL

@@ -91,5 +91,5 @@ All from report §Not done, not measured, or never touched by the run:
 - Lease and Weston use on the AM62P (section 3 of the matrix).
 - Safety flip and producer failure under real concurrency of the R5F and Linux (M3-03); Linux and R5F drawing at the same time.
 - TI system firmware (TISCI) resource ownership and interrupt ownership; cache and DMA visibility.
-- The serial console; the default 5000 ms hold (built, not run); `scripts/am62p-r5f-run.sh`, `am62p-dss-regdump.sh` and `check-am62p-fw-elf.sh` on the board (merged after the session).
+- The serial console; the default 5000 ms hold (built, not run; not measured); `scripts/am62p-r5f-run.sh`, `am62p-dss-regdump.sh` and `check-am62p-fw-elf.sh` on the board (merged after the session).
 - Module, carrier and silicon revision.

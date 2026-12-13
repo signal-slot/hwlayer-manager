@@ -80,7 +80,7 @@ Every cell is `read from source` in the sense of this file (TDX `9764efd3fe8e`, 
 | Blending / alpha | Per-plane alpha (8 bits used); blend modes Pre-multiplied and Coverage, no None (source, `SRC`) |
 | Z-order | Mutable zpos 0..1 (source, `SRC`) |
 | Rotation | No property (source, `SRC`) |
-| Maximum size | Mode up to 4096x4096, no interlace, even width; DRM limit 8096x8096; pixel clock 165 MHz (DPI) or 300 MHz (internal). Per-plane size, pitch, alignment: not recorded (source, `SRC`) |
+| Maximum size | Mode up to 4096x4096, no interlace, even width; DRM limit 8096x8096; pixel clock 165 MHz (DPI) or 300 MHz (internal) (read from source). Per-plane size, pitch, alignment: not recorded (source, `SRC`) |
 | Commit / latch model (hardware) | Shadowed plane and overlay registers latched by one GO bit (`DISPC_VP_CONTROL` bit 5) per video port, taken at the front porch, GO clears itself; Linux drops a flush while GO is set (source, `GO`; the clear is AM67 TRM text, AM62P TRM not read) |
 | Constraints on a commit | A position or zpos change pulls all planes of the CRTC into the state; memory-bandwidth check if `max-memory-bandwidth` is set (source, `SRC`) |
 

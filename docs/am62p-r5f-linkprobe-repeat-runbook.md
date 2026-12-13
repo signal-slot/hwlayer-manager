@@ -59,8 +59,8 @@ Say what the table covers: the logs it was given, no more. It says nothing about
 The explanation to test is in the [scene 10 source note](am62p-r5f-scene10-mid-write-source.md). It is inferred from one run (observed 2026-12-12: offset 15950 us read `mid-write 1`, with `before 24 mid-write 1 dropped 23` for the 48 offsets). For each run, state whether the following holds (all inferred there):
 
 - The three outcomes are ordered by rising offset: `dropped`, then at most a `mid-write`, then `before`.
-- `mid-write` sits in the fine range (15800 to 15990 us), within about 20 us of where `before` starts, and not at a coarse offset (0 to 14000 us).
-- At most two `mid-write` offsets per run, adjacent on the 10 us grid.
+- `mid-write` sits in the fine range (15800 to 15990 us), within about 20 us of where `before` starts, and not at a coarse offset (0 to 14000 us). (inferred)
+- At most two `mid-write` offsets per run, adjacent on the 10 us grid. (inferred)
 - Every `mid-write` line ends `ok`.
 
 The source note lists what would contradict it: a hit at a coarse offset or far from the boundary; more than two or non-adjacent hits; a hit in a run with no `dropped`-to-`before` change or out of order; a hit with a `FAIL`; the same hit offset in every run (weak: it cannot tell the two causes apart). Report any of these as found, with the run and offset.
