@@ -182,7 +182,7 @@ KVM lease: both are short.
 | Q1a | `twoplane /dev/dri/card0 --frames 600 --swap-z` | about 2 s and about 7 s after the start | normal, swapped |
 | Q1b | `twoplane /dev/dri/card0 --frames 600 --plane-alpha 32768` | about 2 s (and about 7 s as a stability check) | normal |
 
-Timing: 600 frames at 60 Hz last about 10 s, and the swap happens at frame
+Timing: 600 frames at 60 Hz last about 10 s, and the swap happens at frame (inferred)
 300, about 5 s after the first commit (session A: `elapsed_s=10.053`,
 `swapped_at=300`). The first grab must come after the first commit, so aim at
 2 s after the command was started, and the second at 7 s, which is after the
@@ -206,7 +206,7 @@ tail -3 $D/twoplane.log                      # VERDICT twoplane: PASS ...
 
 Run Q1b the same way into `$OUT/q1b`, with
 `--frames 600 --plane-alpha 32768` and one or two grabs (`normal.png`,
-`normal-7s.png`). Between the runs wait for `wait` to finish, so that only one
+`normal-7s.png`). Between the runs wait for `wait` to finish, so that only one (not measured)
 program holds DRM master. If twoplane says another process holds the master,
 stop: do not stop other processes yourself.
 

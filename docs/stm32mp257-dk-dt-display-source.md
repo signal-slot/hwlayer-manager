@@ -32,7 +32,7 @@ Mainline does carry the SoC-level nodes (read from source):
   `CK_KER_LTDC` ("lcd") and `CK_BUS_LTDC` ("bus"), `access-controllers = <&rifsc 80>`, `status = "disabled"`. There are
   no `l1l2`, `l3` or `rot` children and no `st,syscon`.
 - `stm32mp255.dtsi:8-12`: `&ltdc` becomes `st,stm32mp255-ltdc` with clocks `<&clk_flexgen_27_fixed>`, `CK_BUS_LTDC`,
-  `<&syscfg>`, `<&lvds>` (names `lcd`, `bus`, `ref`, `lvds`). `clk_flexgen_27_fixed` is a 54000000 Hz `fixed-clock`
+  `<&syscfg>`, `<&lvds>` (names `lcd`, `bus`, `ref`, `lvds`). `clk_flexgen_27_fixed` is a 54000000 Hz `fixed-clock` (read from source)
   (`stm32mp251.dtsi:56-60`).
 - `stm32mp255.dtsi:15-25`: `lvds@48060000`, `st,stm32mp255-lvds`, `access-controllers = <&rifsc 84>`,
   `status = "disabled"`.
@@ -101,7 +101,7 @@ Read from source. DSI route: LTDC `endpoint@0`, DSI host, ADV7535, HDMI connecto
 | `&lvds` in DK | `:665-668`, `status = "okay"` | `:555-558`, `status = "okay"` |
 | `lvds_in` from `ltdc_ep1_out` | `:674-678` | `:566-567` |
 | `lvds_out0` to `lvds_panel_in` | `:681-685` | `:573-574` |
-| `panel_lvds` (`edt,etml0700z9ndha`, `panel-lvds`) | `:172-200`, `status = "okay"` (`:177`), 1024x600, 54 MHz (`:183-193`), `enable-gpios` gpioi 4 | `:147-152`, `status = "okay"` (`:152`) |
+| `panel_lvds` (`edt,etml0700z9ndha`, `panel-lvds`) | `:172-200`, `status = "okay"` (`:177`), 1024x600, 54 MHz (`:183-193`), `enable-gpios` gpioi 4 | `:147-152`, `status = "okay"` (`:152`) (read from source) |
 | `panel_lvds_backlight` (`pwm-backlight`, `pwm3` ch 1) | `:202-209`, `status = "okay"` (`:208`) | `:177-183`, `status = "okay"` (`:183`) |
 
 Read from source. **Both ST DK trees set `&lvds`, `panel_lvds` and `panel_lvds_backlight` to `okay`.** Line numbers
@@ -123,7 +123,7 @@ Read from source:
   RCC list is at `stm32mp255.dtsi:36-121`.
 - The DK `chosen/framebuffer` node lists `CK_BUS_LTDC`, `CK_KER_LTDC`, `CK_BUS_LVDS`, `CK_KER_LVDSPHY`, `CK_KER_TIM3`
   and is `status = "disabled"` (`stm32mp257f-dk.dts:36-42`, ST 6.18; same `:38` clock line in ST 6.6).
-- Mainline differs: the "lcd" clock of `st,stm32mp255-ltdc` is a fixed 54 MHz clock (`stm32mp255.dtsi:10`,
+- Mainline differs: the "lcd" clock of `st,stm32mp255-ltdc` is a fixed 54 MHz clock (`stm32mp255.dtsi:10`, (read from source)
   `stm32mp251.dtsi:56-60`).
 
 ### RIF and secure properties on the LTDC

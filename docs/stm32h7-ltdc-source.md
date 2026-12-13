@@ -219,7 +219,7 @@ Reading across for the hwlayer-manager model (inferred): H7 is the *small, old e
 
 | Document | Result |
 | --- | --- |
-| ST AN4861, "LCD-TFT display controller (LTDC) on STM32 MCUs" (PDF on `st.com`) | **Not reachable.** First attempt: "Permission to use WebFetch has been denied". After the `st.com` domain was allowed, two further attempts each ended with `timeout of 60000ms exceeded`; not retried with variants. Its section 4.6 is cited in Zephyr's Kconfig (`Kconfig.stm32_ltdc:88`), which is the only knowledge of it here. |
+| ST AN4861, "LCD-TFT display controller (LTDC) on STM32 MCUs" (PDF on `st.com`) | **Not reachable.** First attempt: "Permission to use WebFetch has been denied". After the `st.com` domain was allowed, two further attempts each ended with `timeout of 60000ms exceeded`; not retried with variants. Its section 4.6 is cited in Zephyr's Kconfig (`Kconfig.stm32_ltdc:88`), which is the only knowledge of it here. (observed 2026-11-28) |
 | ST RM0433 (STM32H742/H743/H753/H750 reference manual) | **Not reachable**, same denial and then the same timeouts (a very large PDF). The LTDC and DMA2D chapters are unread. |
 | ST product pages, data sheets | Not attempted. |
 

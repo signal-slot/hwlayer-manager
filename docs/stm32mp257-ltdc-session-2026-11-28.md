@@ -375,10 +375,10 @@ on planes 34 and 42. Values from 12 to 15 buffers per plane were not tried.
   plane and the AR24 top plane blending.
 - Observed 2026-11-27: `fifo_underrun_warning` appears with a scaled layer
   and only then. Three unscaled full-screen planes gave 0, idle or loaded. In
-  this run load did not raise the warning rate: 8269 in 600 frames idle,
-  10901 in 1800 frames loaded.
+  this run load did not raise the warning rate: 8269 in 600 frames idle, (observed 2026-11-27)
+  10901 in 1800 frames loaded. (observed 2026-11-27)
 - Inferred: the late frames under load (3 to 16 per 1800, the longest
-  interval 116.6 ms) come from the harness competing for the CPU, not from
+  interval 116.6 ms) come from the harness competing for the CPU, not from (observed 2026-11-27)
   the display. They happen with and without scaling, while the counters
   stay 0, and latch timeouts were 0.
 - Observed 2026-11-27: with 128 MiB of CMA, the buffer count is limited by
@@ -448,7 +448,7 @@ in the tables):
 Every committed run was `/tmp/plane_commit /dev/dri/card0 --hold-ms 4000
 --layer … [--layer …]`. The reference CRCs (observed 2026-11-27):
 
-| Host time (UTC) | Layers | CRC over 2 or 40 frames |
+| Host time (UTC) | Layers | CRC over 2 or 40 frames (observed 2026-11-27) |
 |---|---|---|
 | 23:02:23Z | `P` alone | `0x00002fab` (2 of 2) |
 | 23:02:44Z | `P` + `O` | `0x0000d38f` (2 of 2) |
@@ -619,7 +619,7 @@ writes a reflection alone as `rotate-0` plus the reflection (`0x11`, `0x21`).
 "Reference" is the expected picture (see the conditions): `0xd38f` for an
 unmirrored result.
 
-| Host time (UTC) | Plane, rotation (value) | TEST_ONLY | COMMIT | CRTC active | RECOVER | RESTORE | CRC per 40 frames (or 2) |
+| Host time (UTC) | Plane, rotation (value) | TEST_ONLY | COMMIT | CRTC active | RECOVER | RESTORE | CRC per 40 frames (or 2) (observed 2026-11-27) |
 |---|---|---|---|---|---|---|---|
 | 23:04:13Z–23:04:18Z | 42, `180` (0x4) | EINVAL | EINVAL | 0 | ok | ok | none (CRTC off) |
 | 23:04:26Z–23:04:31Z | 42, `reflect-x` (0x11) | ok | ok | 1 | ok | ok | `0x9a93` (2 of 2) |

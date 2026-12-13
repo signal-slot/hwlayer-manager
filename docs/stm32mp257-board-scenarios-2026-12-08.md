@@ -15,7 +15,7 @@ Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed
 | Weston after | the directory was removed (`/tmp` holds only what it held before, plus the demo launcher lock file); both units started; `systemctl is-active weston-graphical-session seatd-weston` printed `active` and `active` at 09:49:42, and again `active` and `active` at 09:49:58 | observed 2026-12-08 |
 | Configuration | no reboot, flashing, boot-media, U-Boot, DRM, udev or seat change, no module load, no console or reset | observed 2026-12-08 |
 
-Command line on the board (A2 hold 30 s = 1800 frames at the assumed 60 fps):
+Command line on the board (A2 hold 30 s = 1800 frames at the assumed 60 fps): (a chosen value; the 60 fps is assumed, not measured)
 
 ```
 sh ./board-scenarios.sh --out OUT --hold 30 --trace --hook "logger -t bscen-hook" ./drm-harness
@@ -48,11 +48,11 @@ Connector name the harness used: **`HDMI-A-1`** (`connector=HDMI-A-1 current=192
 | Row | Result line | Harness verdict line | Picture |
 | --- | --- | --- | --- |
 | A1 startup | `SCENARIO startup PASS` | `VERDICT two-planes PASS 2 buffers on planes 34,42 (bottom,top)` (master and kernel-lease) | not observed |
-| A2 steady state | `SCENARIO steady-state PASS` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` | not observed |
+| A2 steady state | `SCENARIO steady-state PASS` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` | not observed (observed 2026-12-08) |
 | A3 stop/restart | `SCENARIO stop-restart PASS` | TERM exit 0, KILL exit 137, both restarts `VERDICT two-planes PASS` | not observed |
 | A4 lease loss | `SCENARIO lease-loss FAIL` | `VERDICT revoke FAIL buffer 2 released after the revocation but was not on screen` | not observed |
 | A5 modeset | `SCENARIO modeset PASS` | `VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 60 commits latched before, 51 after the switch; 1920x1080@60 restored` | not observed |
-| A6 display recovery | `SCENARIO display-recovery PASS` | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 177 commits` | not observed |
+| A6 display recovery | `SCENARIO display-recovery PASS` | `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 177 commits` | not observed (observed 2026-12-08) |
 
 All rows observed 2026-12-08.
 
