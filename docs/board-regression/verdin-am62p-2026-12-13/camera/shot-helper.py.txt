@@ -1,0 +1,33 @@
+# Host helper: take_screenshot (and optionally calibrate_camera first) through the
+# camera unit's MCP server; saves the JPEG.  usage: python3 -I shot.py URL OUTFILE [calibrate]
+import sys, json, base64, urllib.request
+url, out = sys.argv[1], sys.argv[2]
+cal = len(sys.argv) > 3 and sys.argv[3] == "calibrate"
+ARGS = {"manual_corners": [[1400, 950], [4100, 950], [4100, 2591], [1400, 2591]],
+        "output_width": 1024, "output_height": 600, "quality": 92, "skip_frames": 3}
+sid = None
+def call(obj, notify=False):
+    global sid
+    h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    if sid: h["mcp-session-id"] = sid
+    r = urllib.request.urlopen(urllib.request.Request(url, json.dumps(obj).encode(), h), timeout=180)
+    sid = r.headers.get("mcp-session-id") or sid
+    body = r.read().decode()
+    if notify: return None
+    for line in body.splitlines():
+        if line.startswith("data:") and line[5:].strip():
+            m = json.loads(line[5:])
+            if m.get("id") == obj["id"]: return m
+call({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "client", "version": "1"}}})
+call({"jsonrpc": "2.0", "method": "notifications/initialized"}, notify=True)
+def texts(m): return " ".join(c.get("text", "") for c in m.get("result", {}).get("content", []) if c["type"] == "text").replace("\n", " ")
+if cal:
+    m = call({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "calibrate_camera", "arguments": {"lock": True}}})
+    print("CALIBRATE", texts(m) if m and "result" in m else json.dumps(m)[:300])
+m = call({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "take_screenshot", "arguments": ARGS}})
+if not m or "result" not in m or m["result"].get("isError"):
+    print("SHOT-FAIL", json.dumps(m)[:400]); sys.exit(1)
+img = [base64.b64decode(c["data"]) for c in m["result"]["content"] if c["type"] == "image"]
+if not img: print("SHOT-FAIL no image"); sys.exit(1)
+open(out, "wb").write(img[0])
+print("SHOT-OK", len(img[0]), texts(m))
