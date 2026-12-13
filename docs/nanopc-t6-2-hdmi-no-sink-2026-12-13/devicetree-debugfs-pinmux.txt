@@ -1,0 +1,99 @@
+== debugfs (already mounted; read only)
+1
+force HDMI-A-1: unspecified
+force HDMI-A-2: unspecified
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+	crtc=(null)
+crtc[81]: video_port0
+	enable=0
+	active=0
+	self_refresh_active=0
+crtc[82]: video_port1
+	enable=0
+	active=0
+	self_refresh_active=0
+connector[84]: HDMI-A-1
+	crtc=(null)
+connector[87]: HDMI-A-2
+	crtc=(null)
+== pinmux / gpio
+pin 37 (gpio1-5): fde80000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim0-tx0-hpd
+pin 38 (gpio1-6): fdea0000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim0-tx1-hpd
+pin 61 (gpio1-29): fdee0000.hdmi_receiver gpio1:61 function hdmirx group hdmirx-5v-detection
+pin 116 (gpio3-20): fdea0000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim2-tx1-cec
+pin 117 (gpio3-21): fdea0000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim1-tx1-sda
+pin 118 (gpio3-22): fdea0000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim1-tx1-scl
+pin 121 (gpio3-25): fdee0000.hdmi_receiver (GPIO UNCLAIMED) function hdmi group hdmim1-rx-cec
+pin 122 (gpio3-26): fdee0000.hdmi_receiver (GPIO UNCLAIMED) function hdmi group hdmim1-rx-scl
+pin 123 (gpio3-27): fdee0000.hdmi_receiver (GPIO UNCLAIMED) function hdmi group hdmim1-rx-sda
+pin 124 (gpio3-28): fdee0000.hdmi_receiver (GPIO UNCLAIMED) function hdmi group hdmim1-rx-hpdin
+pin 143 (gpio4-15): fde80000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim0-tx0-scl
+pin 144 (gpio4-16): fde80000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim0-tx0-sda
+pin 145 (gpio4-17): fde80000.hdmi (GPIO UNCLAIMED) function hdmi group hdmim0-tx0-cec
+ gpio-29  (                    |hpd                 ) in  hi IRQ ACTIVE LOW
+== devices_deferred (empty = none)
+== DT
+-- hdmi@fde80000
+compatible = rockchip,rk3588-dw-hdmi-qp 
+status = okay 
+pinctrl-names = default 
+interrupt-names = avp cec earc main hpd 
+phys =  00 00 00 75
+phandle =  00 00 00 1d
+ports:
+ports
+ports/port@0
+ports/port@0/endpoint
+ports/port@1
+ports/port@1/endpoint
+-- hdmi@fdea0000
+compatible = rockchip,rk3588-dw-hdmi-qp 
+status = okay 
+pinctrl-names = default 
+interrupt-names = avp cec earc main hpd 
+phys =  00 00 00 76
+phandle =  00 00 01 21
+ports:
+ports
+ports/port@0
+ports/port@0/endpoint
+ports/port@1
+ports/port@1/endpoint
+-- phy@fed60000
+compatible = rockchip,rk3588-hdptx-phy 
+status = okay 
+phandle =  00 00 00 75
+-- phy@fed70000
+compatible = rockchip,rk3588-hdptx-phy 
+status = okay 
+phandle =  00 00 00 76
+-- hdmi0-con
+compatible = hdmi-connector 
+type = a 
+port
+port/endpoint
+port/endpoint/remote-endpoint
+port/endpoint/phandle
+port/endpoint/name
+port/name
+-- hdmi1-con
+compatible = hdmi-connector 
+type = a 
+port
+port/endpoint
+port/endpoint/remote-endpoint
+port/endpoint/phandle
+port/endpoint/name
+port/name
+hpd-gpios/ddc properties anywhere under hdmi nodes:
+(end)
+-- grep phandle of phys targets
+phy@fed60000 phandle:  00 00 00 75
+phy@fed70000 phandle:  00 00 00 76
+-- regulators/pm hdmi
