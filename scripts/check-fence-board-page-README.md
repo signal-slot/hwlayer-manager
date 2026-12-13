@@ -75,6 +75,29 @@ No raw-directory, fence-chain or FENCE-SOURCE rule applies.
 are not checked (a release-producer page needs no out-fence-timing verdict).
 No other rule applies, so the set stays loose for new pages.
 
+## In-fence screen pages
+
+`docs/fences/in-fence-screen-<board>-YYYY-MM-DD.md` is an in-fence run that
+also took KVM stills; the raw directory is `in-fence-screen-<board>-YYYY-MM-DD/`
+next to the page. The file name matches the in-fence pattern (board part
+`screen-<board>`), so all in-fence rules apply unchanged. These rules come
+on top, only for names starting with `in-fence-screen-`. A page fails when:
+
+- (a) it lacks exactly one line starting with `SCREEN-HELD ` and exactly one
+  starting with `SCREEN-SIGNALLED `, each in the form
+  `SCREEN-<HELD|SIGNALLED> <FRAME-A|FRAME-B|NO-PICTURE|UNKNOWN|NOT-MEASURED> <reason>`
+  with a non-empty reason; duplicates or malformed lines fail. Optional
+  `SCREEN-F4-<label> <status> <reason>` lines may appear, any number, and are
+  only checked for form;
+- (b) a `SCREEN-` line contains neither `observed <file-name date>` nor
+  `not measured`;
+- (c) the page lacks the phrase `harness log` (the picture is judged
+  together with the log; a picture alone is not proof);
+- (d) it has no reference to a `.jpg` under its raw directory
+  (`in-fence-screen-<board>-<date>/<name>.jpg`, link or plain path), unless
+  SCREEN-HELD is NO-PICTURE or NOT-MEASURED. The file's existence is not
+  checked here (see `check-doc-links.sh`).
+
 Fixtures for the self-test are under `scripts/testdata/check-fence-board-page/`
 (`good/`, `bad/`).
 

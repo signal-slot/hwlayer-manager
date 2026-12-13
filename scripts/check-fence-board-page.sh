@@ -126,6 +126,52 @@ implicit_page() {
     }' "$1"
 }
 
+# Screen rules for in-fence-screen-* pages, on top of the in-fence rules:
+# screen_page FILE DATE STEM. STEM is the file name without .md; the raw
+# directory is STEM/.
+screen_page() {
+    awk -v F="$1" -v D="$2" -v STEM="$3" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^SCREEN-/ {
+        line = $0
+        n = split(line, w, /[ \t]+/)
+        tag = w[1]
+        kind = ""
+        if (tag == "SCREEN-HELD" || tag == "SCREEN-SIGNALLED") kind = tag
+        else if (tag ~ /^SCREEN-F4-[A-Za-z0-9._-]+$/) kind = "f4"
+        else { fail(NR, "unknown SCREEN- line: " tag); next }
+        if (w[2] !~ /^(FRAME-A|FRAME-B|NO-PICTURE|UNKNOWN|NOT-MEASURED)$/) {
+            fail(NR, tag " has no FRAME-A, FRAME-B, NO-PICTURE, UNKNOWN or NOT-MEASURED"); next
+        }
+        r = line; sub(/^SCREEN-[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") { fail(NR, tag " has an empty reason"); next }
+        if (index(line, "observed " D) == 0 && index(line, "not measured") == 0)
+            fail(NR, tag " line has neither \"observed " D "\" nor \"not measured\"")
+        if (kind != "f4") {
+            cnt[kind]++
+            if (cnt[kind] > 1) fail(NR, "duplicate " tag " line")
+            if (kind == "SCREEN-HELD") held = w[2]
+        }
+        next
+    }
+    index($0, "harness log") { hl = 1 }
+    index($0, STEM "/") {
+        t = $0
+        while ((i = index(t, STEM "/")) > 0) {
+            t = substr(t, i + length(STEM) + 1)
+            if (match(t, /^[A-Za-z0-9._\/-]*\.[jJ][pP][gG]/)) jpg = 1
+        }
+    }
+    END {
+        if (!cnt["SCREEN-HELD"]) fail(1, "no SCREEN-HELD <FRAME-A|FRAME-B|NO-PICTURE|UNKNOWN|NOT-MEASURED> <reason> line")
+        if (!cnt["SCREEN-SIGNALLED"]) fail(1, "no SCREEN-SIGNALLED <FRAME-A|FRAME-B|NO-PICTURE|UNKNOWN|NOT-MEASURED> <reason> line")
+        if (!hl) fail(1, "missing the phrase \"harness log\"")
+        if (!jpg && held != "NO-PICTURE" && held != "NOT-MEASURED")
+            fail(1, "no reference to a .jpg under " STEM "/ (needed unless SCREEN-HELD is NO-PICTURE or NOT-MEASURED)")
+    }' "$1"
+}
+
 rc=0
 for f in "$@"; do
     base=${f##*/}
@@ -203,6 +249,13 @@ for f in "$@"; do
         if (swsync && !notprod)
             for (k in pass) fail(pass[k], "PASS on fence-" k " with FENCE-SOURCE sw_sync but no sentence \"not a producer\"")
     }' "$f")
+    case $base in
+    in-fence-screen-*)
+        sout=$(screen_page "$f" "$date" "${base%.md}")
+        if [ -n "$sout" ]; then out=${out:+$out
+}$sout; fi
+        ;;
+    esac
     if [ -n "$out" ]; then
         printf '%s\n' "$out"
         rc=1
