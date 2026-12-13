@@ -4,7 +4,7 @@ First board run of the external-producer release-fence path (X-10 item (4)) on t
 
 Evidence directory: [`release-producer-rpi5-2026-12-13/`](release-producer-rpi5-2026-12-13/).
 
-RELEASE_PRODUCER_VERDICT PASS 1198 fences sent and received, 1194 waited signalled, 4 unwaited
+**Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`: 1198 fences sent and received, 1194 waited signalled, 4 unwaited. The full verdict line is in the summary block below.
 
 VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences seen (times reported, not judged)
 
