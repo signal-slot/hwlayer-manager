@@ -35,6 +35,22 @@ grep -v 'Refresh period' "$good" | sed 's/Kernel | 6.1 | observed 2026-01-02/Ker
 sed 's/| observed 2026-01-02 |/| observed |/' "$good" > "$nodate"
 grep -v '^N was chosen' "$good" > "$non"
 grep -v '^|' "$good" > "$notable"
+# guarded pages: restore.log in the raw directory
+mkg() { # name extra-lines-file-content -> page $d/name-metrics-2026-01-02.md with restore.log
+  g=$d/$1-metrics-2026-01-02.md
+  mkdir "$d/$1-metrics-2026-01-02"
+  echo "DISPLAY-GUARD restored weston.service active" > "$d/$1-metrics-2026-01-02/restore.log"
+  cp "$good" "$g"
+}
+mkg gok; gok=$g; printf '%s\n' "Raw: [restore.log](gok-metrics-2026-01-02/restore.log)." \
+  "Display units were active again after the run (observed 2026-01-02)." >> "$gok"
+mkg gnl; gnl=$g; echo "Display units were active again after the run (observed 2026-01-02)." >> "$gnl"
+mkg gnt; gnt=$g; printf '%s\n' "Raw: [restore.log](gnt-metrics-2026-01-02/restore.log)." \
+  "Display units were active again after the run." >> "$gnt"
+mkg gfl; gfl=$g; printf '%s\n' "Raw: [restore.log](gfl-metrics-2026-01-02/restore.log)." \
+  "Finding: restore-failed for weston.service, recovered over console (observed 2026-01-02)." >> "$gfl"
+# a hand-written restore.log (no DISPLAY-GUARD lines) is not a guarded session
+mkg hand; hand=$g; echo "restore checked by hand" > "$d/hand-metrics-2026-01-02/restore.log"
 fail=0
 sh "$here/check-metrics-page.sh" "$good" >"$d/g.out"; [ $? -eq 0 ] || { echo "good page failed"; cat "$d/g.out"; fail=1; }
 grep -q "^PASS .* tag-date (i)" "$d/g.out" || { echo "missing tag-date PASS"; fail=1; }
@@ -51,5 +67,14 @@ grep -q "^PASS .* tag-date (i)" "$d/v.out" || { echo "tag-date should pass witho
 sh "$here/check-metrics-page.sh" "$notable" >"$d/w.out"; [ $? -eq 1 ] || { echo "page without figure table not rejected"; fail=1; }
 grep -q "^FAIL .* tag-date (i)" "$d/w.out" || { echo "missing no-table FAIL (i)"; fail=1; }
 sh "$here/check-metrics-page.sh" "$d/nofile.md" >/dev/null; [ $? -eq 1 ] || { echo "bad name accepted"; fail=1; }
+sh "$here/check-metrics-page.sh" "$gok" >"$d/o.out"; [ $? -eq 0 ] || { echo "guarded page failed"; cat "$d/o.out"; fail=1; }
+grep -q "^PASS .* restore-statement" "$d/o.out" || { echo "missing restore-statement PASS"; fail=1; }
+sh "$here/check-metrics-page.sh" "$gnl" >"$d/o.out"; [ $? -eq 1 ] || { echo "missing link not rejected"; fail=1; }
+grep -q "^FAIL .* restore-link" "$d/o.out" || { echo "missing restore-link FAIL"; fail=1; }
+sh "$here/check-metrics-page.sh" "$gnt" >"$d/o.out"; [ $? -eq 1 ] || { echo "untagged statement not rejected"; fail=1; }
+grep -q "^FAIL .* restore-statement" "$d/o.out" || { echo "missing restore-statement FAIL"; fail=1; }
+sh "$here/check-metrics-page.sh" "$gfl" >"$d/o.out"; [ $? -eq 0 ] || { echo "restore-failed finding failed"; cat "$d/o.out"; fail=1; }
+grep -q "restore-link\|restore-statement" "$d/g.out" && { echo "page without restore.log got restore checks"; fail=1; }
+sh "$here/check-metrics-page.sh" "$hand" >"$d/o.out"; [ $? -eq 0 ] || { echo "hand-written restore.log page failed"; fail=1; }
 [ $fail -eq 0 ] && echo "check-metrics-page self-test OK"
 exit $fail
