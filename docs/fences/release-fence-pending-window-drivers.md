@@ -1,6 +1,6 @@
 # Release-fence pending window per board display driver, read from source
 
-Scope: for each display driver used by the five boards of plan #430 and, added later, the Forlinx OK3572-C, when the
+Scope: for each display driver used by the five boards of plan #430 and, added later, the Forlinx OK3572-C and the Atmark Armadillo X2, when the
 release fence signals relative to the return of the commit that took the
 buffer off screen, so whether the fence can still be pending when a
 non-blocking commit returns and how long. Host reading only. Nothing here ran
@@ -57,6 +57,7 @@ recorded observations of those runs, not results of this reading.
 | STM32MP257F-DK | stm LTDC | `6.6.129` ST OpenSTLinux (`release-producer-stm32mp257f-dk-2026-12-12.md`, observed 2026-12-12) | 1920x1080 at 60 Hz, observed 2026-12-12 |
 | NanoPC-T6 | rockchip VOP2 | `6.18.55-current-rockchip64` Armbian (`release-producer-nanopc-t6-2026-12-13.md`, observed 2026-12-13) | 1920x1080, `refresh_mhz=60000`, observed 2026-12-13 |
 | Forlinx OK3572-C | rockchip VOP2 (RK3572, vendor tree) | `6.12.58` Forlinx vendor kernel, no systemd (`release-producer-ok3572-c-2026-12-13.md`, observed 2026-12-13; the same kernel string is the base of `in-fence-ok3572-c-2026-12-12.md`) | `HDMI-A-1`, 1920x1080, `refresh_mhz=60000`, observed 2026-12-13 |
+| Atmark Armadillo X2 | imx-drm on `card1` (`card0` is `galcore`), `imx-lcdifv3-crtc` | `6.12.105-0-at` Atmark (`release-producer-armadillo-x2-2026-12-13.md`, `armadillo-x2-hdmi-no-sink-2026-12-13.md`, observed 2026-12-13) | none recorded: on 2026-12-13 `HDMI-A-1` and `LVDS-1` were `disconnected`, no connected sink, so no mode was recorded and the run stopped before any producer started (observed 2026-12-13) |
 
 Window unit used below: one frame period at the mode's refresh rate. At 60 Hz (inferred)
 that is about 16.7 ms (arithmetic, inferred); at the Pi 4 mode with
@@ -72,6 +73,7 @@ is stated per driver):
 | stm LTDC | mainline `v6.6.129` (`release-fence-board-sources.md`) and `v6.12` (`stm32mp257-ltdc-source.md`) | Running kernel is ST's vendor tree on 6.6.129; ST patches on top are not read (inferred: they could change the path) |
 | rockchip VOP2 | mainline `v6.12` (`rk3588-vop2-source.md`) | Running kernel is Armbian 6.18.55; not read. Statements about it are inferred from the v6.12 text |
 | rockchip VOP2, vendor (OK3572-C) | `rockchip-linux/kernel`, branch `develop-6.12` at `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2` (head on 2026-12-13; its `Makefile` reads 6.12.69); files `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c` and `rockchip_drm_fb.c`, fetched as single files over raw HTTP on 2026-12-13 | Running kernel is the Forlinx vendor build `6.12.58`. Its exact source was not found public and not read (inferred: it derives from the Rockchip BSP, so the Rockchip tree is the closest). The read tree is 6.12.69, 11 sublevels newer than the running kernel. The mainline `v6.12` reading above is a different file: the vendor `rockchip_drm_vop2.c` is about 20000 lines and names `VOP_VERSION_RK3572` (read from source), mainline does not |
+| i.MX8MP LCDIFv3 (Armadillo X2) | `atmark-techno/linux-6.12-at`, tag `6.12.105-r0` (annotated tag object `f407f2092fa6b493cbd5842b57317abd485df15d`, commit `c81457c34d65b452e985ff129784ba7b6ccc7d66`; its `Makefile` reads 6.12.105); files `drivers/gpu/drm/imx/lcdifv3/lcdifv3-crtc.c`, `lcdifv3-kms.c`, `lcdifv3-plane.c` and `drivers/gpu/imx/lcdifv3/lcdifv3-common.c`, `lcdifv3-regs.h`, fetched as single files over raw HTTP on 2026-12-13 | Same version as the recorded `6.12.105-0-at` (read from source, tag name and `Makefile`). That the board's kernel was built from exactly this tag is inferred: the `-0-at` suffix and build date come from the run page, the tag from the repository, and the binary was not compared. The board's own config line (`CONFIG_DRM_IMX_LCDIFV3=y`) is on `armadillo-x2-hdmi-no-sink-2026-12-13.md`, observed 2026-12-13. The DRM core files (`drm_atomic_helper.c`, `drm_vblank.c`, `drm_file.c`) were not read from this tree; core facts are taken from `release-fence-board-sources.md` sections (a) and (d) |
 
 Versions are linked to the fence pieces in [`kernel-versions.md`](kernel-versions.md):
 `OUT_FENCE_PTR` first appears in v4.10 (read from source, that page), so
@@ -342,6 +344,101 @@ the Forlinx `6.12.58` kernel carries the same text is **inferred** throughout
   a different quantity (fence time against flip event time), and is not
   compared with the window above.
 
+## i.MX8MP LCDIFv3, Atmark tree (Armadillo X2)
+
+Source read: `atmark-techno/linux-6.12-at`, tag `6.12.105-r0` (commit
+`c81457c3`, see the tree table). The tag has the same version as the
+recorded running kernel `6.12.105-0-at`. Files are cited as `file:function`;
+the fetch gave no line numbers. Whether the running binary is built from this
+tag is **inferred** throughout.
+
+Which driver this is: read from source (`lcdifv3-crtc.c`) the platform
+driver is `imx-lcdifv3-crtc` and it is the NXP downstream LCDIFv3 CRTC driver
+(`MODULE_DESCRIPTION("NXP i.MX LCDIFV3 DRM CRTC driver")`), under
+`drivers/gpu/drm/imx/lcdifv3`, not the mainline `drivers/gpu/drm/mxsfb/lcdif_kms.c`.
+Observed 2026-12-13 (`armadillo-x2-hdmi-no-sink-2026-12-13.md`): the boot log
+binds `imx-lcdifv3-crtc.0` and `.1` to `imx-drm` and the config has
+`CONFIG_DRM_IMX_LCDIFV3=y`. So the board's driver is this one. Inferred:
+[`imx8mp-lcdif-source.md`](imx8mp-lcdif-source.md) reads the mainline
+`lcdif_kms.c`, a different file, so its signal-point rows (event armed in
+`atomic_flush`, handler checks `SHADOW_LOAD_EN`) are not carried over here.
+
+### Signal point
+
+- Read from source (`lcdifv3-crtc.c:lcdifv3_crtc_atomic_begin`): the
+  `.atomic_begin` helper calls `drm_crtc_vblank_on`, then under `event_lock`,
+  if `crtc->state->event` is set, `drm_crtc_vblank_get` (wrapped in
+  `WARN_ON`), `drm_crtc_arm_vblank_event` and clears the state's pointer.
+  The event, and with it the out-fence, is armed here, before the plane's
+  `atomic_update` runs.
+- Read from source (`lcdifv3-crtc.c:lcdifv3_crtc_atomic_flush`): the flush
+  helper only calls `lcdifv3_en_shadow_load`, which sets
+  `CTRLDESCL0_5_SHADOW_LOAD_EN` (`lcdifv3-common.c:lcdifv3_en_shadow_load`).
+  It does not touch the event.
+- Read from source (`lcdifv3-plane.c:lcdifv3_plane_atomic_update`): the plane
+  update writes the pixel format and the framebuffer address
+  (`lcdifv3_set_pix_fmt`, `lcdifv3_set_fb_addr`).
+- Read from source (`lcdifv3-crtc.c:lcdifv3_crtc_vblank_irq_handler`): the
+  interrupt handler calls `drm_crtc_handle_vblank` and then
+  `lcdifv3_vblank_irq_clear`. It does not read `SHADOW_LOAD_EN` and does not
+  test whether the hardware took the update. The interrupt is `VS_BLANK`
+  (`INT_STATUS_D0_VS_BLANK`, `lcdifv3-common.c:lcdifv3_vblank_irq_enable`
+  and `lcdifv3-regs.h`). `drm_crtc_handle_vblank` sends an armed event
+  through the core (`release-fence-board-sources.md` section (a); the core
+  file was not read from this tree).
+- Read from source (`lcdifv3-crtc.c:lcdifv3_crtc_atomic_disable`): on CRTC
+  disable a pending event is sent at once with `drm_crtc_send_vblank_event`.
+  Not the steady-state path.
+- Read from source (`lcdifv3-kms.c:lcdifv3_drm_atomic_commit_tail`): the
+  driver's own `atomic_commit_tail` runs `commit_modeset_disables`,
+  `commit_modeset_enables`, `commit_planes` (`DRM_PLANE_COMMIT_ACTIVE_ONLY`),
+  `commit_hw_done`, `wait_for_vblanks`, `cleanup_planes`. It has no
+  `drm_atomic_helper_fake_vblank` call, and the driver never sends the event
+  in the flush. Inferred: so the only steady-state sender is the
+  `VS_BLANK` handler through `drm_crtc_handle_vblank`.
+- Read from source (`lcdifv3-kms.c`): `.atomic_commit =
+  drm_atomic_helper_commit`, `.fb_create = drm_gem_fb_create`; the plane
+  helper funcs (`lcdifv3-plane.c`) hold only `atomic_check`, `atomic_update`,
+  `atomic_disable`, so no `prepare_fb` and no `atomic_async_update`
+  (inferred: the core defaults apply, as in the mainline reading).
+
+### Pending on return of a non-blocking commit?
+
+- Inferred: yes, it can be. The event is armed in the commit tail and sent
+  from the `VS_BLANK` interrupt. A non-blocking commit returns before the
+  tail has waited for it, so the fence can still be pending on return.
+- Inferred, differs from the mainline LCDIF reading: because the event is
+  armed in `atomic_begin` and the handler does not test `SHADOW_LOAD_EN`, a
+  `VS_BLANK` interrupt that lands between `atomic_begin` and the shadow
+  load in `atomic_flush` would send the event, and so signal the fence, for
+  a frame that does not yet show the new buffer. Not read: whether the
+  hardware latches `VS_BLANK` relative to the shadow load in a way that
+  rules this out (hardware behaviour, no reference manual read). The
+  span between `atomic_begin` and `atomic_flush` is short compared with a
+  frame (inferred, no figure).
+- Inferred: the fence cannot signal before `atomic_begin` has run, which is
+  after the core's `wait_for_fences` in the worker; an unsignalled
+  `IN_FENCE_FD` therefore delays the arming of the event as well.
+
+### Window, order of magnitude
+
+- Inferred: from the return of the commit to the next `VS_BLANK` interrupt
+  after `atomic_begin`: up to about one frame period (inferred; about 16.7 ms
+  at 60 Hz, inferred arithmetic). The mode of the board is not known: no
+  connected sink on 2026-12-13, so no mode was recorded (observed
+  2026-12-13). Any figure in ms here is for a 60 Hz mode and is inferred.
+- Inferred: there is no config-done or shadow-load test before the event is
+  sent, so unlike the NanoPC-T6 reading no second frame period is added by a
+  late latch; instead the event can signal early (previous section).
+- Not determined from the source read: interrupt latency and scheduling.
+  No figure.
+- Inferred, not read: the exact Atmark build against the tag
+  `6.12.105-r0`. The tag name matches the recorded version; patches in
+  the binary that are not in the tag were not looked for.
+- Not run: no release fence was produced on this board
+  (`release-producer-armadillo-x2-2026-12-13.md`, observed 2026-12-13), so
+  there is no board figure to compare with.
+
 ## Summary
 
 All entries are read from source or inferred; none is observed. Window
@@ -353,6 +450,7 @@ unit: one frame period at the mode's refresh rate.
 | stm ltdc | STM32MP257F-DK | `drm_crtc_handle_vblank` from `ltdc_irq_thread` on `ISR_LIF`, event armed in `ltdc_crtc_atomic_flush` | yes, except when vblank cannot be taken and the event is sent inside the flush | up to about one frame period |
 | rockchip vop2 | NanoPC-T6 | `drm_crtc_send_vblank_event` from `vop2_isr` on `VP_INT_FS_FIELD`, after config-done is clear | yes | up to about one frame period; up to about two if config-done is taken late |
 | rockchip vop2, vendor tree | Forlinx OK3572-C | `drm_crtc_send_vblank_event` from `vop2_handle_vblank`, called from `vop2_isr` or `vop3_vp_isr` on `FS_FIELD_INTR`; `vp->event` set after `vop2_cfg_done`, no config-done test | yes | up to about one frame period (running kernel inferred from the tree) |
+| i.MX8MP LCDIFv3 (`imx-lcdifv3-crtc`, NXP downstream) | Armadillo X2 | `drm_crtc_handle_vblank` from the `VS_BLANK` handler `lcdifv3_crtc_vblank_irq_handler`; event armed in `lcdifv3_crtc_atomic_begin`, handler does not test `SHADOW_LOAD_EN` | yes | up to about one frame period; the event can also signal before the new buffer is latched (Atmark tag `6.12.105-r0`, running binary inferred from the tag) |
 
 What the board pages will have to show, as a comparison and not a test of
 this reading: for each board the count of fences pending on receipt and the
