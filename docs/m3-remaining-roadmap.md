@@ -50,6 +50,14 @@ Row wording: priority-layer transitions and producer restart have host tests wit
   - What stays: scenes 9 to 12 on the display path wait for yakogl B1 to B5 and the owner's B5 TISCI decision; the i.MX95 fence check (plan #453) waits for that board; M3-06 waits for M1.
 - Host recheck of yakogl `main` (observed 2026-12-12): it still has blockers B1 to B5, so the M3-03 image still does not link unpatched ([am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12), section "Recheck 3 (2026-12-12)", yakogl `main` at `8e808cf7ffaa`). The board session for scenes 9 to 12 therefore stays blocked on an approved or upstream yakogl (inferred). Nothing about scenes 9 to 12 on the board is measured.
 
+**State on 2026-12-13**
+
+- M3-03 with the producer on the A53, §10 steps 1 to 3 of [m3-03-a53-producer-design.md](m3-03-a53-producer-design.md), none a display result and none an M3 pass:
+  - Step 1, host only: the R5F side with a ring-driven producer and a separate producer process over a shared memory file, behind the fake panel, scenes 9d and 10-free ([tests/board/am62p_r5f_m3_03_a53/](../tests/board/am62p_r5f_m3_03_a53/README.md)); it shows the protocol and the scene logic, nothing about caches or timing (observed 2026-12-13, host).
+  - Step 2, read-only on the board: root can open `/dev/mem` and map the MCU R5F carve-out; the mapping is Device (`DEVMEM ALLOWED`, `MAPPING: Device`; observed 2026-12-13; [am62p-r5f-a53-producer-run-report-2026-12-13.md](am62p-r5f-a53-producer-run-report-2026-12-13.md), "Step 2").
+  - Step 3, on the board: the link probe's ring variant with a static aarch64 producer, one run. Ring phase complete, both 512000-byte buffers written by the A53 arrived with equal checksums, busy-poll round trip median 1.87 µs (A53 to R5F) and 1.81 µs (R5F to A53), vsync-drained one 16 ms tick; one-way inferred only; the probe touches no display register; board back on Torizon with `TORIZON UP` (observed 2026-12-13; same report, "Step 3").
+  - What stays: scenes 9 to 12 with the A53 producer on the real display path wait for yakogl B1 to B5 and the owner's B5 TISCI decision; rpmsg comes in only if `/dev/mem` is refused or the polled rings are too slow (neither seen on 2026-12-13); M3-06 waits for M1.
+
 **Not measured on hardware**
 
 - Anything about the safety-layer flip during commits, producer stop and restart, caches and memory ordering between the R5F, the DSS and a producer, and the real GO-bit timing under that load.
@@ -62,7 +70,7 @@ Row wording: priority-layer transitions and producer restart have host tests wit
 - Build environment: YAKOGL_DIR, ZEPHYR_WORKSPACE, ZEPHYR_SDK_INSTALL_DIR. As of 2026-12-12 the image does not build from yakogl `main`: its display drivers are built for the Cortex-A53 only (read from source: `tests/board/am62p_r5f/README.md`, [am62p-r5f-yakogl-gap.md](am62p-r5f-yakogl-gap.md)). With B1 to B4 fixed, B5 (no implementation of the TISCI poll interface) is the only link blocker, and it needs an owner decision (observed on the host in a scratch copy: [am62p-r5f-yakogl-patch-trial.md](am62p-r5f-yakogl-patch-trial.md); options in [am62p-r5f-tisci-options-source.md](am62p-r5f-tisci-options-source.md); board facts for B5 (host ID, secure-proxy threads) in [am62p-r5f-tisci-board-facts-source.md](am62p-r5f-tisci-board-facts-source.md), read from source). B6 (MMIO ordering) and B7 (buffer address against the DSS bus address) are correctness matters, not link blockers; they can only be confirmed on the board (inferred).
 - A way to read the R5F console (the remoteproc trace buffer; the serial console only as an optional extra when free).
 - A producer: only an R5F-internal second thread is in reach of this repository.
-- A producer on the application cores: design draft in [m3-03-a53-producer-design.md](m3-03-a53-producer-design.md) (not implemented, not run).
+- A producer on the application cores: design in [m3-03-a53-producer-design.md](m3-03-a53-producer-design.md); the ring transport and pixel path ran on the board without a display (observed 2026-12-13: [am62p-r5f-a53-producer-run-report-2026-12-13.md](am62p-r5f-a53-producer-run-report-2026-12-13.md)). On the real display path it waits for yakogl B1 to B5 and the owner's B5 TISCI decision.
 
 **Preconditions and ordering**
 
