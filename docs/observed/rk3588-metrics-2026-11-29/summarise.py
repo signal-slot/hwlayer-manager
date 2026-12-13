@@ -4,8 +4,8 @@ Usage (from the repository root):
     python3 -I docs/observed/rk3588-metrics-2026-11-29/summarise.py \
         docs/observed/rk3588-metrics-2026-11-29
 
-Reads runN.log.gz (m2scene stdout: RESULT and CETRACE lines), runN.metrics.txt
-(scripts/trace-to-metrics.py output) and runN.proc.gz (the /proc samples of
+Reads runN.log (m2scene stdout: RESULT and CETRACE lines), runN.metrics.txt
+(scripts/trace-to-metrics.py output) and runN.proc (the /proc samples of
 run.sh). Standard library only. Prints one line per run, then median and
 min..max over the 300-frame runs (run1..run3) and over all five runs.
 
@@ -16,7 +16,7 @@ sample before exit, in CLK_TCK ticks; it is a lower bound (the last <=100 ms
 of the process are not sampled) with 10 ms resolution.
 """
 
-import gzip
+
 import os
 import re
 import statistics
@@ -37,7 +37,7 @@ def kv(line):
 
 def one(d, r):
     out = {"run": r}
-    with gzip.open(os.path.join(d, r + ".log.gz"), "rt") as f:
+    with open(os.path.join(d, r + ".log"), "rt") as f:
         lines = f.read().splitlines()
     vdur, cdur = [], []
     for ln in lines:
@@ -67,7 +67,7 @@ def one(d, r):
             m = re.match(r"METRIC id=(\S+) .* value=(\S+)", ln)
             if m and m.group(1) in ("M-1.median", "M-1.max", "M-2a.median", "M-2a.p95", "M-2a.max", "M-6.violations"):
                 out[m.group(1)] = float(m.group(2))
-    with gzip.open(os.path.join(d, r + ".proc.gz"), "rt") as f:
+    with open(os.path.join(d, r + ".proc"), "rt") as f:
         plines = f.read().splitlines()
     tck = int(plines[0].split()[2])
     samples = [ln for ln in plines if ln.startswith("S ")]
