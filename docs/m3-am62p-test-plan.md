@@ -39,7 +39,7 @@ The run is of one Zephyr image that goes through eight scenes (§2). The firmwar
 
 ## 2. The eight scenes and their pass criteria
 
-Source: the table of scenes in `docs/board-test-am62p-r5f.md` (branch) and `tests/board/am62p_r5f/src/scenes.c` (branch). The colours are flat. The safety plane is red (or fully transparent). The application plane is blue or green. The rectangle is a third of the panel's width and half its height, centred vertically, at 1/12 of the width from the left or right edge. Each scene is held for `TEST_HOLD_MS` (5000 ms by default) after its line is printed.
+Source: the table of scenes in `docs/board-test-am62p-r5f.md` (branch) and `tests/board/am62p_r5f/src/scenes.c` (branch). The colours are flat. The safety plane is red (or fully transparent). The application plane is blue or green. The rectangle is a third of the panel's width and half its height, centred vertically, at 1/12 of the width from the left or right edge. Each scene is held for `TEST_HOLD_MS` (5000 ms by default, read from source) after its line is printed.
 
 If the final version of the branch differs from this table (a scene added, a count changed), the branch wins and this plan is updated in the same change as the report. The `expected` values the firmware prints in its own line win over the columns below.
 
@@ -81,7 +81,7 @@ The release count of scene 1 is 0 (line 322; nothing precedes the scene); it is 
 
 1. **Status** equals the expected status.
 2. **GO bit: latched against commits.** After the frame was presented, `latched` equals `commits`, and the delta of both over the scene equals the expected delta. The commit count does not change while the scene is held (no commit after the frame, no spurious flip). A `latched` below `commits` after the hold means a commit that the DSS never took, which is a failure, not a delay.
-3. **Presented** within 1000 ms: `ce_poll_event` reports the presented frame within 1000 ms of the submit. `NO` is a failure. Scenes 6 to 8 print `-`; a `presented` event there is a failure.
+3. **Presented** within 1000 ms: `ce_poll_event` reports the presented frame within 1000 ms of the submit. `NO` is a failure. Scenes 6 to 8 print `-`; a `presented` event there is a failure. (1000 ms is a pass bound, not measured)
 4. **Releases** equal the expected count. A buffer released before the flip that replaced it was latched is a failure (the count would run ahead of `latched`).
 5. **Refusals** (scenes 6 to 8): status `CE_ERR_BACKEND_REJECTED`, **0 commits** and 0 latches in the scene, 0 releases, and the panel is unchanged. A refusal that committed anything is a failure even if the status is right.
 6. **Photograph** judged by `scripts/camera-check.py` against the EXPECT JSON of the scene (§5): verdict `VERDICT: PASS`. Scenes 6 to 8 are judged with the same EXPECT as scene 5, and with `--compare` against the picture of scene 5 (`"same"`).
@@ -180,7 +180,7 @@ The report holds no board address, user name, credential, serial path or serial 
 | **M3-05**: the link in a real firmware build | Covered by the build of the image, if the image builds and links with the backend. A build that only compiles is not the link. |
 | **M3-06**: optional third target (i.MX RT1170 or RA8P1) | Not covered. Decided after M1; not required for M3. |
 | Linux DRM path on the AM62P (tidss, the Linux side of the display) | Not covered. M3 is the R5F and the DSS; the Linux path is a source study, not part of this run. |
-| Throughput, latency to light, CPU and memory measurements | Not covered. Only the 1000 ms presented bound and the vsync-latched counts are judged. |
+| Throughput, latency to light, CPU and memory measurements | Not covered. Only the 1000 ms presented bound and the vsync-latched counts are judged. | (1000 ms is a plan bound, not measured)
 | The AM62P section of `docs/platform-capabilities.md` | Later, after the other platform items have landed. |
 | Hotplug, modeset and display recovery | Not covered. |
 | Safety claims | None. The "safety plane" is a layer role of the test; nothing here is a safety argument (SoW §7). |

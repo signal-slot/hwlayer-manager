@@ -50,7 +50,7 @@ All in vsyncs. The healthy producer's present rate on the board and the panel's 
 | latch timeout (existing) | backend overdue | 200 ms in the test plan | inferred (test plan §3.2) | Unchanged. Shown for comparison: `S_fail` is **not** the latch timeout. |
 | `H_fail` (optional heartbeat) | heartbeat unchanged | equal to `S_fail` | inferred | Only if §2.2 is implemented. |
 
-In scene 9 the stop lasts the hold, 5000 ms or 1000 ms (test plan §5). With `S_fail` at about 500 ms the 5000 ms stops cross it and the 1000 ms stops cross it too; both are meant to, so the run shows detection at all three stop points. These ratios depend on the unmeasured `T` and must be recomputed from the board's `T_us` before the run's numbers are judged.
+In scene 9 the stop lasts the hold, 5000 ms or 1000 ms (test plan §5). With `S_fail` at about 500 ms the 5000 ms stops cross it and the 1000 ms stops cross it too; both are meant to, so the run shows detection at all three stop points. These ratios depend on the unmeasured `T` and must be recomputed from the board's `T_us` before the run's numbers are judged. (the 5000 ms, 1000 ms and 500 ms figures are plan values, not measured)
 
 ## 4. What the safety layer does on detection
 
@@ -93,5 +93,5 @@ Reading of the table: the staleness monitor is the **only new thing** the design
 ## 7. Not shown by this design
 
 - Anything about real R5F/DSS concurrency, interrupt latency, GO-bit timing or caches.
-- That 6 and 30 vsyncs are good thresholds: they are placeholders chosen against the unmeasured 60 Hz assumption.
+- That 6 and 30 vsyncs are good thresholds: they are placeholders chosen against the unmeasured 60 Hz assumption. (not measured)
 - What Linux observes when the R5F actually faults or hangs (`docs/m3-03-r5f-fault-source.md`, not merged when this was written).
