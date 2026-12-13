@@ -81,6 +81,25 @@ mk odd full && {
     count odd '192\.0\.2' 0 "address not copied"
 }
 
+# vgem source: the wording follows the FENCE-SOURCE line, not sw_sync
+mk vgem full && {
+    sed 's/^FENCE-SOURCE sw_sync/FENCE-SOURCE vgem/' "$fx/full/$N/run-output.txt" >"$tmp/vgem/$N/run-output.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/vgem/$N" -o "$tmp/vgem/$N.md"
+    has vgem '^FENCE-SOURCE vgem reason=opened$' "vgem source line"
+    has vgem 'a `vgem` fence (a vgem BO fence exported as a sync_file with `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`) was held' "vgem intro"
+    has vgem 'not a producer' "vgem: not a producer"
+    count vgem 'sw_sync' 0 "vgem page does not name sw_sync"
+    has vgem '^SCREEN-HELD FRAME-A ' "vgem: held frame-a"
+}
+
+# source none: no fence was held
+mk nosrc full && {
+    sed 's/^FENCE-SOURCE sw_sync.*/FENCE-SOURCE none reason=no source/' "$fx/full/$N/run-output.txt" >"$tmp/nosrc/$N/run-output.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/nosrc/$N" -o "$tmp/nosrc/$N.md"
+    has nosrc 'no fence source was available, so no fence was held' "none intro"
+    count nosrc 'sw_sync' 0 "none page does not name sw_sync"
+}
+
 # the fixtures hold no EXIF
 if grep -l 'Exif' "$fx"/*/"$N"/*.jpg >/dev/null 2>&1; then bad "fixture JPEG with EXIF"; else ok "fixtures: no EXIF"; fi
 

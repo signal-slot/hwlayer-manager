@@ -125,20 +125,40 @@ def decide(frames, want, date):
             % (frames.count(want), n, want), tag)
 
 
+def source_name(sline):
+    """Fence source named by a FENCE-SOURCE line: sw_sync, vgem, none, or None."""
+    parts = (sline or "").split()
+    if len(parts) < 2:
+        return None
+    name = parts[1].lower()
+    return name if name in ("sw_sync", "vgem", "none") else None
+
+
 def render(board, date, rawname, rawdir, run, judge_name, judge, stills):
     verdicts, source, steps = run
     present = {f for f in os.listdir(rawdir)}
     labels = [s[0] for s in steps]
     out = []
     w = out.append
+    sline = safe(source) if source else None
+    src = source_name(sline)
+    if src == "vgem":
+        held = ("a `vgem` fence (a vgem BO fence exported as a sync_file with "
+                "`DMA_BUF_IOCTL_EXPORT_SYNC_FILE`) was held")
+    elif src == "none":
+        held = "no fence source was available, so no fence was held"
+    elif src is None:
+        held = "a fence was held (the fence source is not in the run output)"
+    else:
+        held = "a `sw_sync` fence was held"
     w("# In-fence screen run on %s, observed %s" % (board, date))
     w("")
-    w("One `drm-harness fences` session with KVM stills taken while a "
-      "`sw_sync` fence was held and after it was signalled. All figures below "
+    w("One `drm-harness fences` session with KVM stills taken while "
+      "%s and after it was signalled. All figures below "
       "are observed %s unless tagged `not measured`. This is portability "
       "evidence only: it claims nothing about M1, M2 or M3. A picture alone "
       "is not proof: every screen line below is judged together with the "
-      "harness log (the `step` records and the VERDICT lines)." % date)
+      "harness log (the `step` records and the VERDICT lines)." % (held, date))
     w("")
     w("Evidence directory: [`%s/`](%s/)." % (rawname, rawname))
     w("")
@@ -164,17 +184,27 @@ def render(board, date, rawname, rawdir, run, judge_name, judge, stills):
         w("")
     w("## Fence source")
     w("")
-    sline = safe(source) if source else None
     if sline is None:
         sline = "FENCE-SOURCE unknown reason=not in run output"
     w("```")
     w(sline)
     w("```")
     w("")
-    if "sw_sync" in sline.lower():
+    if src == "sw_sync":
         w("The fence source is a software timeline, not a producer: these "
           "results say how this kernel's display driver treats `IN_FENCE_FD`, "
           "nothing about a GPU, decoder or camera.")
+        w("")
+    elif src == "vgem":
+        w("The fence source is a fence on a vgem buffer object, exported as a "
+          "sync_file with `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`, not a producer: "
+          "these results say how this kernel's display driver treats the "
+          "fence, nothing about a GPU, decoder or camera.")
+        w("")
+    elif src == "none":
+        w("No fence source was available on this kernel, so the fence "
+          "scenarios are BLOCKED: nothing here says how the display driver "
+          "treats a fence.")
         w("")
     w("## Harness steps")
     w("")
