@@ -49,12 +49,12 @@ Median ns per frame:
 ## Reading it
 
 - Without fences the fence step is a table lookup and an empty request,
-  about 50 to 60 ns.
-- The first fence adds roughly 280 to 350 ns; the second adds only a few
+  about 50 to 60 ns (observed 2026-11-29).
+- The first fence adds roughly 280 to 350 ns (observed 2026-11-29); the second adds only a few
   tens. Most of the first-fence cost is therefore a fixed cost on the first
   `add_raw_property` into the request (inferred from the shape of the
   numbers, not profiled), not a per-plane cost.
-- The check path costs about 1.4 to 1.7 us more because of two `dup`
+- The check path costs about 1.4 to 1.7 us (observed 2026-11-29) more because of two `dup`
   syscalls on the host.
 - All of this is under a few microseconds per frame on a host CPU. The
   numbers do not transfer to the board CPUs and say nothing about the

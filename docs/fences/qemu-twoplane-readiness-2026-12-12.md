@@ -43,7 +43,7 @@ The build compiles `backends/twoplane/ce_twoplane.c` unchanged into the app
 The readiness hooks of the two-plane backend (`ce_twoplane_readiness_ops`,
 registered with `CE_SET_READINESS_OPS` right after `ce_engine_init`), with
 the backend's state (its flag table included) as the engine's `ctx`. A
-`k_timer` every 16 ms is the vsync; it latches the fake driver's shadow
+`k_timer` every 16 ms (read from source) is the vsync; it latches the fake driver's shadow
 registers and calls the backend's vsync callback. A one-shot `k_timer`
 stands in for a producer's DMA-done interrupt and calls
 `ce_twoplane_token_ready`. The engine thread waits on the backend's wake-up
@@ -150,7 +150,7 @@ The change was reverted before the run above.
 - Any hardware: no board was used, no display controller, no real
   DMA-done interrupt. The fake driver latches every commit at the next
   timer tick.
-- Timing of any kind: `uptime_ms`, the vsync count and the 50 ms readiness
+- Timing of any kind: `uptime_ms`, the vsync count and the 50 ms (read from source) readiness
   timeout are QEMU's `-icount` time.
 - The cases `token_reused_after_release` and `failed_after_flag_set` of the
   host tests (`backends/twoplane/tests/twoplane_readiness.rs`); they were

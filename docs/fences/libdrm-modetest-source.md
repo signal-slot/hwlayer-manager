@@ -48,7 +48,7 @@ All **read from source (libdrm-2.4.123)**:
   `DRM_MODE_ATOMIC_ALLOW_MODESET` (line 2382). `set_mode` and
   `atomic_set_planes` bodies were not read.
 - **The returned fd.** After the commit, `poll_writeback_fence` polls it
-  with `POLLIN` for 1000 ms (lines 1759-1780, 2393): `POLLERR`/`POLLNVAL`
+  with `POLLIN` for 1000 ms (read from source; lines 1759-1780, 2393): `POLLERR`/`POLLNVAL`
   gives `-EINVAL`, timeout `-ETIMEDOUT`. Then `dump_output_fb` runs.
   `close` does not appear next to `writeback_fence_fd`, so the fd is not
   closed in the lines read (the `grep` for `close(` was not exhaustive over

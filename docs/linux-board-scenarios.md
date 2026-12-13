@@ -143,7 +143,7 @@ Observed on the NanoPC-T6 on 2026-11-27, kernel 6.18.55-current-rockchip64, harn
 
    Bugs 1-3 were fixed in the script afterwards, by 9a780bc (sysfs connector names, picture hooks in A1/A3/A4/A5) and 99f8748 (`--pause` for the A3 hold after the signal). They are kept here as observed at 195b458.
 4. **The harness has no SIGTERM handler.** It exits 143 without writing `resources` or `VERDICT`, so A3 does not test a clean shutdown.
-5. **`revoke` ignores the `--seconds` the script passes.** The run took 1063 ms with `--seconds 15`, so the screen after the revoke is never held.
+5. **`revoke` ignores the `--seconds` the script passes.** The run took 1063 ms (observed 2026-11-27) with `--seconds 15`, so the screen after the revoke is never held.
 
 Observed on the Raspberry Pi 5 on 2026-11-28, kernel 6.18.50+rpt-rpi-2712, harness and script at commit a49d6ae. None of them failed a row; they are for the owners of that code, and this page does not fix them.
 

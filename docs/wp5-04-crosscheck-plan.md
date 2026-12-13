@@ -33,7 +33,7 @@ Two things the table shows. First, the cross-check input from the board is a **t
 **Not covered:**
 
 1. **`advise` was never run through the harness.** The harness has no call to `composition_core::advise` (no match for `advise` in `tools/liftoff-crosscheck/src`). The design's test 13 ("libliftoff cross-check", `docs/advisory-planner-design.md` §5/§7) does not exist. The comparison it makes is `plan` (all layers on planes, or an error) against libliftoff's *all layers placed* reading; libliftoff's actual contract is a **partial allocation plus composition**, which is what `advise` answers (`docs/advisory-planner-design.md` §2). So the closest like-for-like comparison, accepted planes and composed layers, is untouched.
-2. **No frame from the board.** All 450 frames are generated or synthetic; the two-layer scene of M1 (bottom layer on plane 31, top layer on overlay 51) and the six-plane `combos` cases are not frames in any file.
+2. **No frame from the board.** All 450 frames (observed 2026-11-28) are generated or synthetic; the two-layer scene of M1 (bottom layer on plane 31, top layer on overlay 51) and the six-plane `combos` cases are not frames in any file.
 3. **Zpos state of the dump (observed 2026-11-28).** The `zpos_now` equal-at-1 state is Weston's at capture time. The report says whether the driver lets a client change `zpos` of these planes in one atomic commit is **not shown**; the 156 / 177 `core-only` frames hinge on it (**inferred**).
 4. **No hardware answer to `TEST_ONLY`.** The fake kernel is the Rust model. On the board, `combos` showed 16 accepted and 0 refused by `TEST_ONLY` (observed 2026-11-27), which agrees with no model rule being too loose on those 16 cases, but 16 cases do not validate the model.
 5. **Not in CI**, and `scripts/check-liftoff-crosscheck.sh` only checks fmt, clippy, tests and layout of the crate, not any cross-check result.
@@ -61,7 +61,7 @@ cd tools/liftoff-crosscheck
 cargo run --release -- sweep topologies/imx95-observed.xcheck --driver "$DRIVER" --out "$TMPDIR/sweep"
 ```
 
-Expected: 450 frames per setting and the counts in section 1. A different count is a finding about the harness or the pin, to be explained before going on.
+Expected: 450 frames per setting (observed 2026-11-28) and the counts in section 1. A different count is a finding about the harness or the pin, to be explained before going on.
 
 **3.3 Write the board frames** (proposal; new files, no code change)
 
@@ -102,7 +102,7 @@ cargo run --release -- run frames/imx95-m1.xcheck --driver "$DRIVER" --advise
 cargo run --release -- sweep topologies/imx95-observed.xcheck --driver "$DRIVER" --advise --out "$TMPDIR/sweep-advise"
 ```
 
-The sweep keeps `GEN_VERSION=1`, the same seed and file name, so the 450 frames are the ones of section 3.2 and the two reports line up frame by frame.
+The sweep keeps `GEN_VERSION=1`, the same seed and file name, so the 450 frames (observed 2026-11-28) are the ones of section 3.2 and the two reports line up frame by frame.
 
 **3.5 Host checks that must stay green when the item changes anything**
 
@@ -139,7 +139,7 @@ None of this needs doing for the host steps. Each item is a request for a later 
 
 1. **Zpos writability, one atomic commit.** Whether the driver accepts a different `zpos` on planes 31 and 51..83 in a `TEST_ONLY` commit, starting from Weston's equal-zpos state and from a clean state. Decides whether the 156 / 177 core-only frames are expected or a planner constraint gap (report, "For the planner owner"). Read-only ioctls are not enough; a `TEST_ONLY` commit on a master descriptor with Weston stopped (as in M1) is. **Not measured.**
 2. **Board frame list.** The exact layer rectangles, formats and buffer sizes of the 16 accepted and 4 refused `combos` cases, as machine-readable lines, so that section 3.3 does not rely on prose.
-3. **`TEST_ONLY` verdicts for the generated frames.** The same 450 frames (or the `core-only` and `liftoff-only` subset) submitted as `TEST_ONLY`, to compare the model with the kernel per frame. Only a kernel answer can turn a difference from "harness model" into "hardware"; today none exists. No commit, no display change.
+3. **`TEST_ONLY` verdicts for the generated frames.** The same 450 frames (observed 2026-11-28) (or the `core-only` and `liftoff-only` subset) submitted as `TEST_ONLY`, to compare the model with the kernel per frame. Only a kernel answer can turn a difference from "harness model" into "hardware"; today none exists. No commit, no display change.
 4. **Timing of a libliftoff run on the board** (WP5-06): libliftoff built for aarch64 (not done; `docs/dlm-aarch64.md` covers drm-lease-manager only) and run against the real device on the same frames with the same timeout, versus `advise` driven by the real `TEST_ONLY` check. **Not done, not measured.** It also needs a decision on whether a libliftoff build for the board may be made (MIT notice; the cross-check design keeps libliftoff out of the repository).
 5. **A second observed topology** with a different connector layout is not required; the CM4 and RK3588 dumps already give other inputs. The BCM2711 dumps are usable since `1eaa37d0` (formats from a named topology, or the new observed Pi 4 topology `topologies/bcm2711-rpi4.xcheck`) and were swept offline on 2026-12-08 ([`docs/liftoff-crosscheck-bcm2711-2026-12-08.md`](liftoff-crosscheck-bcm2711-2026-12-08.md)); BCM2712 has the same opt-in and `topologies/bcm2712.xcheck` sweeps with `zperm` thinned, but no BCM2712 sweep is reported yet.
 
@@ -147,7 +147,7 @@ All board work would follow the repository's board rules (`docs/imx95-board.md`)
 
 ## 6. Order of work and owners' decisions
 
-1. Host: section 3.2 reproduction, then 3.3 frames (docs and fixture files only).
+1. Host: section 3.2 reproduction, then the frames of 3.3 (docs and fixture files only).
 2. Host, small harness item: the `advise` side (3.4) and its report (3.6).
 3. Host: a timing example for `advise` (the plan has a separate item for `crates/composition-fake`) and, for libliftoff, a timing mode of the harness with the fairness rules of section 4.
 4. Board (later, only if the owner wants a hardware figure): items 1 to 4 of section 5.

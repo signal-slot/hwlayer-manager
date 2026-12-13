@@ -184,14 +184,14 @@ flush job after it.
 Read from source (v6.6, `v3d_sched.c:385-388, 390-429`): every queue (bin,
 render, TFU, and when the CSD exists, CSD and cache-clean) is created with
 `hw_jobs_limit = 1`, `job_hang_limit = 0` and a `hang_limit_ms` timeout of
-500 ms, so one job per queue is on the hardware and the scheduler's timeout
-fires 500 ms after it starts.
+500 ms (read from source), so one job per queue is on the hardware and the scheduler's timeout
+fires 500 ms (read from source) after it starts.
 
 Read from source (v6.6, `v3d_sched.c:290-306`, `v3d_cl_job_timedout`): for bin
 and render jobs the timeout first compares the control-list current and
 return address with the values seen at the last timeout. If either moved, it
 records them and returns `DRM_GPU_SCHED_STAT_NOMINAL` without a reset, so a
-slow but advancing job gets another 500 ms. Only a job that made no progress
+slow but advancing job gets another 500 ms (read from source). Only a job that made no progress
 is reset. The CSD handler does the same with the batch counter
 (`v3d_sched.c:334-350`). TFU and cache-clean jobs reset without a progress
 check (`v3d_generic_job_timedout`, lines 326-332).
@@ -214,7 +214,7 @@ What this means for a fence wait, inferred:
 - A fence from a hung job does signal. It is signalled either by the reset
   and resubmit path completing the job, or with an error by the scheduler
   when karma cancels it. A waiter on the `sync_file` is woken and sees an
-  error status, not a hang forever. The hang timer is 500 ms plus one extra
+  error status, not a hang forever. The hang timer is 500 ms (read from source) plus one extra
   period per progress check.
 - A display commit that waits on that fence is delayed by up to the GPU
   timeout, and possibly receives a fence with an error. The v3d code does not
@@ -227,7 +227,7 @@ What this means for a fence wait, inferred:
 Mapping to the engine design, inferred: a readiness token backed by a v3d
 syncobj/sync_file should treat "fence signalled with error" as a failed
 readiness (the `docs/sync-fences.md` refusal path), and should not rely on the
-GPU's own 500 ms limit as the engine's readiness timeout. Frame timing needs
+GPU's own 500 ms (read from source) limit as the engine's readiness timeout. Frame timing needs
 its own timeout.
 
 ## Open points for a vkms or board check

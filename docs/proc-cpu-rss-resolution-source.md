@@ -45,8 +45,8 @@ The sampler is `scripts/proc-sample.sh`; this page does not depend on it.
   and are printed through `nsec_to_clock_t()`, i.e. as clock ticks of
   USER_HZ. They are not gated by the ptrace `permitted` check.
 - **inferred:** USER_HZ is an ABI constant, normally 100, so one printed unit
-  is 10 ms. The printed value is truncated to whole ticks, so a single read
-  has 10 ms granularity regardless of the kernel's CONFIG_HZ.
+  is 10 ms (inferred). The printed value is truncated to whole ticks, so a single read
+  has 10 ms (inferred) granularity regardless of the kernel's CONFIG_HZ.
 - **inferred:** a run using 2% of one core for 5 s is 10 ticks; one tick of
   quantisation is 10% of that figure. CPU time of a few percent is therefore
   coarse for a 5 to 10 s window.
@@ -67,7 +67,7 @@ The sampler is `scripts/proc-sample.sh`; this page does not depend on it.
 - **inferred:** so the total (utime + stime) follows the scheduler's
   nanosecond runtime, while the split between user and system is only as good
   as the tick sampling. Report the sum; treat the user/system split as
-  approximate. The sum is still printed in 10 ms units.
+  approximate. The sum is still printed in 10 ms (inferred) units.
 - **read from source:** with the tick path, `account_process_tick` adds
   `TICK_NSEC` to the user or system counter of whatever was running at the
   timer tick. With `CONFIG_VIRT_CPU_ACCOUNTING_GEN` on a CPU where vtime is
@@ -118,13 +118,13 @@ The sampler is `scripts/proc-sample.sh`; this page does not depend on it.
 
 - **inferred:** a 5 to 10 s run gives 5 to 10 samples. CPU time is
   cumulative, so the run's CPU is the last minus the first sample, with error
-  of at most one tick (10 ms) at each end, plus sampling-phase jitter. Divided
+  of at most one tick (10 ms, inferred) at each end, plus sampling-phase jitter. Divided
   by wall time, a 5 s run resolves CPU share to about 0.2 to 0.4 percentage
   points of one core, and the usable precision is worse because of the
   tick-based split above.
 - **inferred:** per-second deltas are 0 to 100 ticks per core and quantised
   to 1 %; they show a gross trend (startup versus steady state) but not
-  per-frame cost. At 60 Hz one second holds 60 frames, so nothing below a
+  per-frame cost. At 60 Hz (inferred) one second holds 60 frames, so nothing below a
   second, and nothing per frame, can be resolved.
 - **inferred:** RSS sampled once per second can miss a peak shorter than the
   interval. `VmHWM` in the same file gives the peak at the end of the run and

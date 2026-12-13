@@ -103,9 +103,9 @@ out_fence_timing_summary frames=120 flips=120 fences=120 fence_at_commit=1 same_
 
 VERDICT lines (observed 2026-12-12):
 
-VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences seen (times reported, not judged)
+VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences seen (times reported, not judged) (observed 2026-12-12)
 
-VERDICT fence-chain PASS planes list IN_FENCE_FD, CRTC lists OUT_FENCE_PTR; 4 frames latched, frames 1 to 3 each held by the out-fence of the frame before (exit 0)
+VERDICT fence-chain PASS planes list IN_FENCE_FD, CRTC lists OUT_FENCE_PTR; 4 frames latched, frames 1 to 3 each held by the out-fence of the frame before (exit 0) (observed 2026-12-12)
 
 | Figure | Value | Tag |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ VERDICT fence-chain PASS planes list IN_FENCE_FD, CRTC lists OUT_FENCE_PTR; 4 fr
 | same_wakeup | 119 of 120 (the exception is frame 0) | observed 2026-12-12 |
 | fence_minus_flip_ns min / median / max | 0 / 0 / 15925 ns | observed 2026-12-12 |
 
-The 15925 ns maximum is frame 0, the blocking modeset: its commit returned
+The 15925 ns (observed 2026-12-12) maximum is frame 0, the blocking modeset: its commit returned
 after the flip, so the fence was already readable at commit
 (`fence_at_commit=yes`) and the harness stamps the flip time with the commit
 time. It is the time from the end of `present` to the first poll, not a

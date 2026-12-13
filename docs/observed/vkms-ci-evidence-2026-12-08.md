@@ -70,9 +70,9 @@ VM_TEST_RESULT=0
 
 | Binary | Summary line |
 |---|---|
-| `vkms` | `test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.48s` |
-| `vkms_fence` | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s` |
-| `latch_two_events` | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s` |
+| `vkms` (observed 2026-12-08) | `test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.48s` |
+| `vkms_fence` (observed 2026-12-08) | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s` |
+| `latch_two_events` (observed 2026-12-08) | `test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s` |
 
 SKIP and PARTIAL lines, with their reason, verbatim (observed 2026-12-08). They are expected on vkms, which has no `sync_file` source for those cases; the tests still exit 0 and claim nothing for them:
 

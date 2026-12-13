@@ -116,8 +116,8 @@ when they exist), not for this page.
   from a driver interrupt tied to the flip. The new state is programmed in the worker, after
   the ioctl has already returned, and takes effect at a vblank (or a driver-specific point).
   So the time from the ioctl return to the event is at least the time to the next vblank at
-  which the hardware takes the new state. For a 60 Hz mode that is anything from near 0 to
-  one refresh period (about 16.7 ms), depending on where in the frame the commit arrives and
+  which the hardware takes the new state. For a 60 Hz mode (inferred) that is anything from near 0 to
+  one refresh period (about 16.7 ms, inferred), depending on where in the frame the commit arrives and
   how long the worker takes; with the fence and dependency waits above it can be further out.
 - **inferred**: the usual consequence is that the figure sits between roughly zero and one
   to two refresh periods when nothing waits, and the part that is the driver's own work

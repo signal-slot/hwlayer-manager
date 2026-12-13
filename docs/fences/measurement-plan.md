@@ -52,19 +52,19 @@ series and discard them; keep the discarded count in the report.
   state. Report median, p99 and max, plus the refresh period in the same unit.
   With 20 frames p99 equals max; say so. Tag: inferred.
 - **Q2 and Q3.** `submit` time from `clock_gettime` at call entry; `latched`
-  time from the event. 200 frames per variant, interleaved A/B so drift hits
+  time from the event. 200 frames per variant (not measured), interleaved A/B so drift hits
   both. Report median, p99 and max of each, and the difference of the medians.
   Tag: inferred.
 - **Q4.** Poll the out-fence descriptor for readability and take
   `clock_gettime` on wake-up; the `latched` time is the kernel event stamp,
   so the host wake-up delay is part of the result and is reported as such.
-  200 frames. Report median, p99 and max of the signed difference. Run only
+  200 frames (not measured). Report median, p99 and max of the signed difference. Run only
   where the plane or CRTC lists `OUT_FENCE_PTR` in the run's own probe. Tag:
   inferred.
 - **Q5.** Time the submit call that returns the refusal with `clock_gettime`
   before and after, 1000 calls on a not-ready buffer, no commit issued. Report
   median, p99 and max. Tag: inferred.
-- **Q6.** Time the submit call for 1000 frames per variant, interleaved,
+- **Q6.** Time the submit call for 1000 frames per variant (not measured), interleaved,
   fences absent in both (one variant keeps the readiness check, the other is a
   caller that does not use fences). Report median, p99 and max of each.
   A difference below the clock resolution is reported as "below resolution",
@@ -75,7 +75,7 @@ runs them may raise them. Tag: inferred.
 
 ## 4. Pass and fail thresholds
 
-None are set. They are to be decided from the SoW §7 frame budget, by the
+None are set (not measured). They are to be decided from the SoW §7 frame budget, by the
 plan that runs the measurement, before the first run and written down with the
 refresh period of the panel. A first run reports values only; it does not
 pass or fail on them (as the F2 latency in the board check design,
