@@ -169,7 +169,7 @@ sh scripts/board-regression.sh judge RUNDIR --board verdin-am62p --commit 8b3833
   `marks.log` over ssh and took one picture per `SHOOT` line. After each picture was saved it
   wrote the `pictures.log` line in the hook format (`ROW PHASE UTC FILE taken`). — observed
   2026-12-13.
-- **Holds and timing.** Every hold was 30 s (A2 `--hold 30`, 1800 frames; A3 `--pause 5`). One
+- **Holds and timing.** Every hold was 30 s (A2 `--hold 30`, 1800 frames; A3 `--pause 5`). One (observed 2026-12-13)
   picture takes about 10 s through the camera unit. Each `pictures.log` time (the end of the
   picture) is 16-17 s after its hold's `MARK`. The exception is A6's first hold: its picture
   waited for the A5 picture and ended 26 s after the `MARK`, still inside that 30 s hold. Every
@@ -180,7 +180,7 @@ sh scripts/board-regression.sh judge RUNDIR --board verdin-am62p --commit 8b3833
   `A5-hold-start-1.jpg`, was taken during A6's first hold. The wrapper does not judge it (`A5
   picture row BLOCKED`). — observed 2026-12-13.
 - **A4 hook.** With `--hook` set, A4's revoke run got `--pre-revoke-ms 3000`, so its trace has
-  237 commits against the `VERDICT`'s 60 frames. The hook ignored `before-revoke`, so the judged
+  237 commits against the `VERDICT`'s 60 frames. The hook ignored `before-revoke`, so the judged (observed 2026-12-13)
   A4 picture is the `hold-start` one after the revoke. — read from source
   (`scripts/board-scenarios.sh`) and observed 2026-12-13.
 
@@ -196,7 +196,7 @@ sh scripts/board-regression.sh judge RUNDIR --board verdin-am62p --commit 8b3833
   scene shown for that purpose (`cal.sh`: `VERDICT two-planes PASS`, `harness exit 0`; container
   stopped only because it was running and started again, `running after: true`;
   [`camera/exposure-lock/`](board-regression/verdin-am62p-2026-12-13/camera/exposure-lock/)). The
-  reply was "camera locked: lens 2.31 dpt, shutter 66.6 ms, gain 4.00, awb r1.62 b3.43; lens
+  reply was "camera locked: lens 2.31 dpt, shutter 66.6 ms, gain 4.00, awb r1.62 b3.43; lens (observed 2026-12-13)
   measured and applied: λ 0.1450". The lock stayed for the run of record, and the camera was put
   back to automatic afterwards (`calibrate_camera lock=false`). The camera unit has no exposure
   setting. With the panel bright in a dark room, the locked exposure saturates the panel (see
@@ -329,7 +329,7 @@ judge exit 1
   `not_released` (read from source, `scripts/board-scenarios.sh`). The two buffers on screen
   are still reported busy after the master loss: this is the behaviour plan #454 is about, as on
   the NanoPC-T6 (`5,6`). — observed 2026-12-13.
-- **A2 frames counted at an assumed 60 Hz.** The panel runs at 58.843 Hz, so the 1800 frames
+- **A2 frames counted at an assumed 60 Hz.** The panel runs at 58.843 Hz, so the 1800 frames (observed 2026-12-13)
   took about 30.6 s. The runner assumes `--fps 60` and does not read the sink (read from source,
   `scripts/board-scenarios-README.md`). — observed 2026-12-13.
 - **Weak picture evidence for A1, A3 and A6-before.** These scenes share the blue/red colours,

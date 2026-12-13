@@ -55,7 +55,7 @@ Session times (board `date -u`, observed 2026-12-13): first read 11:14:43Z; prob
 
 | Data | Origin label |
 | --- | --- |
-| Frame shapes | **synthetic shape**, adapted from the i.MX95 M1 frames via `nanopc-t6-rk3588.xcheck` and `rpi5-bcm2712.xcheck` (same 1920x1080 rectangles, `output=94`); same 35 frame names as the NanoPC-T6 file |
+| Frame shapes | **synthetic shape**, adapted from the i.MX95 M1 frames via `nanopc-t6-rk3588.xcheck` and `rpi5-bcm2712.xcheck` (same 1920x1080 rectangles, `output=94`); same 35 frame names as the NanoPC-T6 file (read from source) |
 | Topology lines of the frame file | **observed 2026-12-13** (`topologies/rk3572-ok3572-c.xcheck`, from `fixtures/rk3572-ok3572-c-2026-12-13.probe.txt`); transforms, scaling and `max_source` **read from source** (`rk3572-display-source.md` Q1). `real` does not use the plane lines; its capabilities come from the device. Only the first `scaling=` (plane 59: 8x up, 8x down) and `profile` are taken from the file |
 | Assignments, verdicts, refusals and times in `result.txt` / `liftoff.out` | **observed 2026-12-13** |
 | Kernel log lines in `dmesg-added-by-run.txt` | **observed 2026-12-13** |

@@ -70,8 +70,8 @@ Every bound hit is on the libliftoff side: libliftoff reached its `timeout_ns` o
 
 | Input (2026-12-08) | Side | Budget | Structural frames | Full frames | Families |
 | --- | --- | --- | --- | --- | --- |
-| bcm2711 (CM4) | liftoff | 1000 ms | 315 | 296 | `zperm`, `rand` |
-| bcm2711-rpi4 | liftoff | 1000 ms | 618 | 601 | `zperm`, `rand`, `fill`, `alpha0` |
+| bcm2711 (CM4) | liftoff | 1000 ms | 315 | 296 | `zperm`, `rand` (observed 2026-12-08) |
+| bcm2711-rpi4 | liftoff | 1000 ms | 618 | 601 | `zperm`, `rand`, `fill`, `alpha0` (observed 2026-12-08) |
 
 Frames by layer count (both settings together; the layer count is the number of planes in core's plan, from the findings): CM4: 5 layers 4, 6: 29, 7: 53, 8: 45, 9: 73, 10: 62, 11: 106, 12: 123, 13: 116 frames. Pi 4: 5: 15, 6: 45, 7: 62, 8: 73, 9: 81, 10: 93, 11: 101, 12: 104, 13: 108, 14: 117, 15: 137, 16: 124, 17: 19, 18: 140 frames. Of the 611 CM4 and 1219 Pi 4 frames, 62 and 26 have libliftoff answering accept (it found a full assignment, then did not finish its search before the deadline; the planes differ from core's) and the others have a libliftoff reject marked `deadline` (it was still searching). **Inferred** reading: with 12 to 16 compatible overlay planes, libliftoff's exhaustive search grows faster than 1 s allows from about 5 layers; a larger budget would move frames from this class into the four comparable classes but was not tried (not measured). Because a time bound depends on the host, a frame near the budget may fall on either side in another run.
 

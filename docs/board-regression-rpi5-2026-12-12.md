@@ -143,7 +143,7 @@ BOARD_RUN_BUNDLE_DATE=2026-12-12 sh scripts/board-regression.sh bundle RUNDIR --
   (default of `A4_PRE_REVOKE_MS`); the hook ignored the `before-revoke` phase, so the
   judged A4 picture is the `hold-start` one after the revoke. — read from source
   (`scripts/board-scenarios.sh`) and observed 2026-12-12 (A4 trace commit count 240 =
-  60 frames plus the 180 of the hold).
+  60 frames plus the 180 of the hold). (observed 2026-12-12)
 - **One run.** The run was started once with `setsid -f`, so the host's ssh session
   returned at once (the 2026-12-11 run 1 problem did not recur). There is no run that
   is not of record. — observed 2026-12-12.
@@ -315,7 +315,7 @@ through `scripts/redact-board-log.sh` unchanged (as did the five omitted files),
 
 - **None new.** The 2026-12-11 defect "`board-regression.sh bundle` needs the `--out`
   directory to exist" did not show this time because the directory had been made first;
-  it was not retried. The A4 `VERDICT` (60 frames) against trace (240 commits) gap and
+  it was not retried. The A4 `VERDICT` (60 frames) against trace (240 commits) gap and (observed 2026-12-12)
   A6 passing with busy on-screen buffers are as described on the 2026-12-11 page. —
   observed 2026-12-12.
 

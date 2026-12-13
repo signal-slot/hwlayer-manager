@@ -167,7 +167,7 @@ sh scripts/board-regression.sh compare docs/board-regression/reterminal-2026-12-
     docs/board-regression/reterminal-2026-12-11.baseline
 ```
 
-- **Holds**: A2 `--hold 30` (1800 frames); every other hold `--seconds 25`, the
+- **Holds**: A2 `--hold 30` (1800 frames); every other hold `--seconds 25`, the (observed 2026-12-12)
   same as on 2026-12-11. With working KVM capture the method's timing note (two
   shots, judge the second, about 50 s into a hold of 60 s or more;
   [`board-regression.md`](board-regression.md) §3) would have asked for 60 s

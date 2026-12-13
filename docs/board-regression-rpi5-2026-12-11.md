@@ -127,7 +127,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/rpi5-20
   (default of `A4_PRE_REVOKE_MS`); the hook ignored the `before-revoke` phase, so the
   judged A4 picture is the `hold-start` one after the revoke. — read from source
   (`scripts/board-scenarios.sh`) and observed 2026-12-11 (A4 trace commit count 240 =
-  60 frames plus the 180 of the hold).
+  60 frames plus the 180 of the hold). (observed 2026-12-11)
 - **Run 1 (not of record).** A first run started 20:36:41Z with the same options. The
   host's ssh session that started it did not return (the background job kept the
   session open), so the A1, A2 and A3-TERM pictures were missed. The run was stopped
@@ -312,7 +312,7 @@ over the files of the directory printed clean. — observed 2026-12-11.
   directory it printed `board-run-bundle: no output directory` (exit 2); after
   `mkdir` it worked. The README says nothing about it. — observed 2026-12-11.
 - **A4 `VERDICT` and trace counts differ by the pre-revoke hold.** `VERDICT revoke PASS
-  60 frames ...` while the trace has 240 commits; the runner's comparison accounts for
+  60 frames ...` while the trace has 240 commits; the runner's comparison accounts for (observed 2026-12-11)
   the hold (read from source, `scripts/board-scenarios.sh` header), but a reader of
   `result.txt` alone may not. Not a fault; noted for the next reader. — observed
   2026-12-11.

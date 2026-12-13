@@ -150,10 +150,10 @@ it found it. The commands and their order are in
    and refresh (`scripts/drm-info.sh`), what held the display
    (`scripts/drm-holders.sh`) and a display-stack snapshot
    (`scripts/display-state.sh`).
-3. **Run** `m2scene --profile generic` with **at least 300 frames**, **three
+3. **Run** `m2scene --profile generic` with **at least 300 frames**, **three (read from source)
    repeats**, each with `proc-sample.sh` on its PID.
    `scripts/board-metrics-run.sh` does this with a bound per run (defaults: 3
-   repeats, 300 frames, 120 s) and writes `run-k.log` (with `# date:`) and
+   repeats, 300 frames, 120 s) and writes `run-k.log` (with `# date:`) and (read from source)
    `run-k.proc` per run (`scripts/board-metrics-run-README.md`). Every log
    needs a `# date:` line; `trace-to-metrics.py` refuses a log without one.
    `scripts/check-cetrace-log.sh` checks a log is complete enough.
@@ -246,8 +246,8 @@ End-to-end latency: not measured.
 
 ### Figures, median (spread)
 
-Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
-`VmHWM` high-water mark. Raspberry Pi 5 is runs 1 to 3 of 300 frames
+Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the (inferred)
+`VmHWM` high-water mark. Raspberry Pi 5 is runs 1 to 3 of 300 frames (observed 2026-11-29)
 ([page](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5)); reTerminal is three runs of
 600 frames per output ([page](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal)); Raspberry Pi 4 is three runs of 300 frames at 1080x1080@60.069, so it does not compare directly with the 1920x1080 and 640x480 columns ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)).
 
@@ -266,10 +266,10 @@ Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the
 Note on the Latched to released row: two definitions occur, and each cell says which it uses. The current definition is the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub` (see (b) above and `trace-format.md`). The Raspberry Pi 5 (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30) and the reTerminal HDMI and DSI cells (observed 2026-11-28, recomputed 2026-12-08, medians and ranges as `platform-capabilities.md` states them: 13.346 to 13.347 and 16.741 to 16.748 ms) use it. The earlier Pi 5 figure 16.046 ms and the earlier reTerminal figures -0.445 and -0.655 ms were different, superseded definitions. The Raspberry Pi 4 cell (16.256 ms, observed 2026-11-29) is still the older flip-event (`tev`) based figure: `platform-capabilities.md` gives no current-definition figure for it, so it is not comparable with the other boards and was not recomputed here. These figures say nothing about M1, M2 or M3.
 
 The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
-17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from
+17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from (observed 2026-11-28)
 figures observed 2026-11-28.
 
-NanoPC-T6 (RK3588, VOP2), three runs of 300 frames at 1920x1080@60.000, in its own table so the
+NanoPC-T6 (RK3588, VOP2), three runs of 300 frames at 1920x1080@60.000, in its own table so the (observed 2026-12-13)
 columns above stay as they are ([page](observed/rk3588-metrics-2026-12-13.md)). These figures say nothing about M1, M2 or M3.
 
 | Metric | NanoPC-T6 (observed 2026-12-13) |
@@ -287,8 +287,8 @@ columns above stay as they are ([page](observed/rk3588-metrics-2026-12-13.md)). 
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
 Measured, observed 2026-11-29 ([page](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03)):
-three runs of 300 frames, each `committed=301 latched=301 dropped=0
-timeouts=0`, no late frame. Commit to latched 16.801 ms against a 16.647 ms
+three runs of 300 frames, each `committed=301 latched=301 dropped=0 (observed 2026-11-29)
+timeouts=0`, no late frame. Commit to latched 16.801 ms against a 16.647 ms (observed 2026-11-29)
 period (the vc4 pattern described below). The page has no picture (no KVM on
 this board), so no claim is made that the scene was visible. It records one
 event-order violation per run (the first frame's `latched` line precedes its
@@ -298,12 +298,12 @@ in the table are the page's own.
 ### How to read the table (inferred)
 
 - **Latched to released is not comparable across the vc4 pages.** Both use
-  the `tev`-based figure of `trace-extra-metrics.py`, yet it reads 16 ms on
+  the `tev`-based figure of `trace-extra-metrics.py`, yet it reads 16 ms on (inferred)
   the Raspberry Pi 5 and is negative on the reTerminal. The reTerminal page
-  also gives 0.014 to 0.019 ms by the logging-time definition of (b),
+  also gives 0.014 to 0.019 ms by the logging-time definition of (b), (observed 2026-11-28)
   observed 2026-11-28. Do not rank boards by this row.
 - **vc4 commit to latched includes vertical blanking.** The event time `tev`
-  lies about 0.5 to 0.7 ms after the event is read, which fits the end of
+  lies about 0.5 to 0.7 ms after the event is read, which fits the end of (observed 2026-11-28)
   vertical blanking (reTerminal page, finding 2, observed 2026-11-28), so
   M-2a is above one refresh period there. No LTDC figure exists to compare.
 - M-2a is about one refresh period because `m2scene` commits right after the

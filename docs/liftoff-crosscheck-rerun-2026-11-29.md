@@ -43,7 +43,7 @@ for f in frames/section7/*.xcheck calibration/*.xcheck findings/*.xcheck; do
 done
 ```
 
-The converted files kept the names `rk3588-probe.xcheck` and `stm32mp257-probe.xcheck`, because the case seed depends on the file name. Defaults `--samples 200` and `--seed 0x5eed11f70ffc4226` were used. The run list was 6 sweeps and 45 frame files (12 under `frames/section7`, 8 under `calibration`, 25 under `findings`). The second `for` loop was run through a scratch wrapper (not committed) that printed each file's per-frame lines; the commands are the same.
+The converted files kept the names `rk3588-probe.xcheck` and `stm32mp257-probe.xcheck`, because the case seed depends on the file name. Defaults `--samples 200` and `--seed 0x5eed11f70ffc4226` were used. The run list was 6 sweeps and 45 frame files (12 under `frames/section7`, 8 under `calibration`, 25 under `findings`). The second `for` loop was run through a scratch wrapper (not committed) that printed each file's per-frame lines; the commands are the same. (observed 2026-11-29)
 
 ## Result in one line
 
@@ -133,7 +133,7 @@ The 25 files under `findings/` replayed with the classes the report cites for th
 
 - Repository commit: the report's runs were at `7d0481f` plus a harness fix, and step (f) at `ba1a840`; this run is at `6e88233`. The harness code and fixtures are unchanged between them for what the report cites, and all outcomes agree.
 - The converted probe files lived in a different scratch directory than the report's. The case seed uses the file name only, and the counts agree, so the random frames reproduced.
-- This run recorded the per-frame lines of all 45 frame files; the report tabulates only the differing frames. Agreement is therefore stated per file here, and per class (counts) for the sweeps. Per-frame outcome of each of the 2,776 sweep frames per setting was not compared line by line against the earlier run, because the earlier run's frame lines were not kept in the repository. The class counts per family agree, which is the strongest comparison the repository's records allow.
+- This run recorded the per-frame lines of all 45 frame files; the report tabulates only the differing frames. Agreement is therefore stated per file here, and per class (counts) for the sweeps. Per-frame outcome of each of the 2,776 sweep frames per setting was not compared line by line against the earlier run, because the earlier run's frame lines were not kept in the repository. The class counts per family agree, which is the strongest comparison the repository's records allow. (observed 2026-11-29)
 - The ninja version was not recorded, and the earlier report records neither meson nor ninja versions, so no comparison is possible.
 
 ## What this does and does not support

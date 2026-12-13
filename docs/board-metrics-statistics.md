@@ -28,10 +28,10 @@ README wins and this page needs a fix.
 
 ## Two levels of numbers
 
-Each board gets at least three runs, each of at least 300 frames.
+Each board gets at least three runs, each of at least 300 frames. (read from source)
 
 - **Per-run figures** describe one run: for example the median and the p99
-  of commit-to-latched over that run's frames. With 300 frames, p99 rests on
+  of commit-to-latched over that run's frames. With 300 frames, p99 rests on (inferred)
   the three slowest frames; it is a rough tail indicator, not a stable
   quantity.
 - **Summary across runs** is built from the per-run figures, not from the

@@ -129,7 +129,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/nanopc-
   [`board-regression.md`](board-regression.md) §3 asks (hold 60 s or more, picture about
   50 s in, two shots, judge the second). — observed 2026-12-11.
 - **A4 hook.** With `--hook` set, A4's revoke run got `--pre-revoke-ms 3000` (default of
-  `A4_PRE_REVOKE_MS`; the log has `pre_revoke_hold ms=3000 frames=181`). The hook ignored
+  `A4_PRE_REVOKE_MS`; the log has `pre_revoke_hold ms=3000 frames=181`). The hook ignored (observed 2026-12-11)
   the `before-revoke` phase, so the judged A4 picture is the `hold-start` one after the
   revoke. — read from source (`scripts/board-scenarios.sh`) and observed 2026-12-11.
 - **A first start, not of record.** The first start at 22:01Z failed at once because
@@ -207,7 +207,7 @@ re-run on 2026-12-08 at `70eb9fd8`.
 | Row | 2026-12-07 (observed 2026-12-07; A4 re-run observed 2026-12-08) | 2026-12-11 at `17c16d2` (observed 2026-12-11) | Difference |
 | --- | --- | --- | --- |
 | row A1 | PASS; master picture FAIL (kernel console shown), kernel-lease picture PASS | PASS / PASS / PASS | both pictures now show the two-planes frame. The shots were taken about 52 s in instead of 21 s. The KVM lag explains the old FAIL: inferred, not measured |
-| row A2 | PASS, 1800 frames, picture PASS | PASS, 6000 frames (longer hold), picture PASS | hold length only |
+| row A2 | PASS, 1800 frames, picture PASS | PASS, 6000 frames (longer hold), picture PASS | hold length only (observed 2026-12-07 and 2026-12-11) |
 | row A3 | PASS; restart pictures FAIL (console shown); KILL trace header only | PASS; all 4 pictures PASS; KILL trace 5 lines (commit 1, latched 1) | pictures as for A1. The KILL trace now holds the commit made before the kill, as on the RPi4 (2026-12-08) and RPi5 (2026-12-11); cause not measured |
 | row A4 | FAIL on 2026-12-07 (revoke release check); PASS on the 2026-12-08 re-run (60 commits, buffers 3 and 6 released, no picture verdict) | PASS; 241 commits including the 3000 ms pre-revoke hold; buffers 1 and 4 released; picture PASS | the 2026-12-08 page reads the 2026-12-07 FAIL as a harness regression fixed by `70eb9fd8`. Which buffer ids are released depends on the frame count at the revoke (inferred) |
 | row A5 | PASS, 1501 after the switch, picture PASS | PASS, 5001 after the switch, picture PASS | hold length only; same mode pair |

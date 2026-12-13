@@ -116,13 +116,13 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/nanopc-
   `restart-start`, a `SHOOT` line written by a background `sleep 50`
   ([`marks.log`](board-regression/nanopc-t6-2026-12-12/marks.log)). The host polled over
   ssh for each `SHOOT` line and then took the two screenshots. — observed 2026-12-12.
-- **Holds and KVM timing.** Every hold was 100 s (A2 `--hold 100`, 6000 frames; A3
+- **Holds and KVM timing.** Every hold was 100 s (A2 `--hold 100`, 6000 frames; A3 (observed 2026-12-12)
   `--pause 10`). The `pictures.log` times are 55-59 s after the matching `MARK` (the
   `SHOOT` line is at +50 s, then two screenshots and the copy), as
   [`board-regression.md`](board-regression.md) §3 asks (hold 60 s or more, picture about
   50 s in, two shots, judge the second). — observed 2026-12-12.
 - **A4 hook.** With `--hook` set, A4's revoke run got `--pre-revoke-ms 3000`
-  (`pre_revoke_hold ms=3000 frames=181`); the hook ignored `before-revoke`, so the judged
+  (`pre_revoke_hold ms=3000 frames=181`); the hook ignored `before-revoke`, so the judged (observed 2026-12-12)
   A4 picture is the `hold-start` one after the revoke, as on 2026-12-11. — read from
   source (`scripts/board-scenarios.sh`) and observed 2026-12-12.
 - **No failed start this time.** The run of record was the first start of this run, at
@@ -247,7 +247,7 @@ Everything else of A1-A6 (buffer ids, plane ids, A4 buffers 1 and 4, A6 `still_b
   buffers are still reported busy after the master loss, the behaviour plan #454 is
   about. — observed 2026-12-12.
 - **A4 `VERDICT` and trace counts differ by the pre-revoke hold:** `VERDICT revoke PASS
-  60 frames` against 241 commits (60 plus the 181 frames of the 3000 ms hold). — observed
+  60 frames` against 241 commits (60 plus the 181 frames of the 3000 ms hold). — observed (observed 2026-12-12)
   2026-12-12.
 - **dmesg.** The kernel log had 887 lines after the run; it was not counted before it, so
   no growth can be stated. — observed 2026-12-12 (after); before not measured.

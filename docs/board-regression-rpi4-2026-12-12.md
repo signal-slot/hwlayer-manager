@@ -173,7 +173,7 @@ BOARD_RUN_BUNDLE_DATE=2026-12-12 sh scripts/board-regression.sh bundle RUNDIR --
   made by hand. Since `3d54b7bc` the wrapper accepts it (read from source), and
   this time `board-regression.sh bundle --soc bcm2711` ran and exited 0 —
   observed 2026-12-12.
-- **Holds** (from the runner's output): A2 `--hold 30` (1800 frames); every other
+- **Holds** (from the runner's output): A2 `--hold 30` (1800 frames); every other (observed 2026-12-12)
   hold `--seconds 25`, the same as on 2026-12-08. — observed 2026-12-12.
 - **Picture leg.** `--capture none`, so the wrapper sets every picture leg to
   `NOT-RUN` with its fixed reason "no capture path on this board". On this page

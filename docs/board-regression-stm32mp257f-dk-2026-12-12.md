@@ -160,7 +160,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/stm32mp
 ```
 
 - **Holds** (from the runner's output, observed 2026-12-12): A2 `--hold 30` (1800
-  frames at the assumed 60 fps); every other hold the default `--seconds 3`.
+  frames at the assumed 60 fps); every other hold the default `--seconds 3`. (observed 2026-12-12)
 - **Picture leg.** `--capture none`, so the wrapper sets every picture leg to
   `NOT-RUN`. A row is PASS only if log, picture and trace all pass, and a missing leg
   does not pass, so rows A1-A6 are `NOT-RUN`, not `PASS`, although their log and
@@ -263,7 +263,7 @@ bfe6b44e drm-harness: fence-source decision rule
 Differences below the verdicts, against 2026-12-11 (observed 2026-12-12 compared with
 observed 2026-12-11):
 
-- **A4:** first attempt `DeviceLost` after 6610 us (6700 us then); everything else
+- **A4:** first attempt `DeviceLost` after 6610 us (6700 us then); everything else (observed 2026-12-12)
   is the same, `releases=118`, `released=3,6` = `on_screen=3,6`. This is the second
   A4 PASS in a row at the wrapper's runs; the 2026-12-08 FAIL did not recur. One run
   per session; the cause of the 2026-12-08 FAIL is still **not measured**.

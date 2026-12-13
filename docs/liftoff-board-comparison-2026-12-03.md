@@ -17,7 +17,7 @@ Classes compare `advise` with libliftoff. The three planners are libliftoff's ow
 
 | Item | RPi5 (observed (rpi5, 2026-11-29)) | i.MX95 (observed (verdin-imx95, 2026-12-03)) |
 | --- | --- | --- |
-| Frame file | `frames/board/rpi5-bcm2712.xcheck`, 35 frames | `frames/board/imx95-m1.xcheck`, 34 frames (M1 two-layer scene, `combos` up to 6 planes, 4 `zpos-*` frames) |
+| Frame file | `frames/board/rpi5-bcm2712.xcheck`, 35 frames | `frames/board/imx95-m1.xcheck`, 34 frames (M1 two-layer scene, `combos` up to 6 planes, 4 `zpos-*` frames) (read from source) |
 | `same-split` | 30 | 32 |
 | `liftoff-more-planes` | 4 (22, 23, 25, 28) | 1 (16) |
 | `not-compared(liftoff-skipped)` | 1 (29, HWLX, harness frame) | 1 (29, same) |
@@ -25,7 +25,7 @@ Classes compare `advise` with libliftoff. The three planners are libliftoff's ow
 | Final libliftoff verdict | `accept` on all 34 compared frames | `accept` on all 33 compared frames |
 | `*_stable` | 1 on every frame | 1 on every frame |
 | `advise` and `Engine::validate` same assignment | on every frame where both placed all layers | same |
-| Engine refuses statically (no `TEST_ONLY`) | 4 frames (22, 23, 24, 28) | 3 frames (16, 23, 24) |
+| Engine refuses statically (no `TEST_ONLY`) | 4 frames (22, 23, 24, 28) | 3 frames (16, 23, 24) (observed 2026-12-03) |
 
 What the classes come from:
 - RPi5 22, 23, 28: libliftoff put the scaled layer on cursor plane 657 and the kernel accepted it. The Rust planners never offered it, because `real` took `scaling=none` from the frame file (input constraint). Frame 25: libliftoff gave a plane to a fully off-screen layer (accounting).
@@ -54,7 +54,7 @@ One direction never occurred. Every request the fake accepted was also accepted 
 | **R6(c) zpos unique** (`model.rs:276`) | 13, 14, 15 (`combo-4/5/6-layers`) | i.MX95, 2026-12-03 | 3 of 34, observed (verdin-imx95, 2026-12-03) | Accepted libliftoff's requests with two to four overlays all at `zpos` 1 (`placed=n/n`). The fake refused them (`placed=2/n`). The kernel normalises equal `zpos`. |
 | **R6(c)** (`model.rs:276`) | 16 `combo-7-layers-beyond-planes` | i.MX95, 2026-12-03 | 1 of 34, observed (verdin-imx95, 2026-12-03) | libliftoff `placed=6/7` accepted where the fake gave `placed=2/7`. |
 
-Net: **R7 and R8 on vc4 (RPi5): 5 of 35 frames (22, 23, 25, 26, 28). R7 and R6(c) on the i.MX95 DPU: 5 of 34 frames (13, 14, 15, 16, 26).** All are M-ref/K-ok.
+Net: **R7 and R8 on vc4 (RPi5): 5 of 35 frames (22, 23, 25, 26, 28). R7 and R6(c) on the i.MX95 DPU: 5 of 34 frames (13, 14, 15, 16, 26).** All are M-ref/K-ok. (observed 2026-11-29 and 2026-12-03)
 
 Not contradicted, although the frames differ from the host in appearance:
 - RPi5 frame 34 `combo-14-layers-beyond-planes`: the fake rejected it with `NoPlane layer=13` and the kernel accepted 14 of 14. This is not a model rule. The 13-plane topology file is a cut view of 18 reachable planes (dump gap, R1/R3). R14 (count and bandwidth, not modelled) was not hit with 14 enabled planes at 1920x1080 (**observed (rpi5, 2026-11-29)**).
@@ -77,16 +77,16 @@ Only dated board measurements are quoted. All are single runs of one boot, wall 
 
 | Quantity | RPi5, observed (rpi5, 2026-11-29) | i.MX95, observed (verdin-imx95, 2026-12-03) |
 | --- | --- | --- |
-| `advise`, median, 1-7 layers | 11.8-29.1 µs | 32.3-121.2 µs (1 layer 32.3-33.2; 7 layers, frame 16 with composition, 121.2) |
-| `advise`, median, 14 layers | 57.8 µs | frame set has none |
-| `Engine::plan+validate`, median, 1-7 layers | 12.2-30.9 µs | 33.0-105.3 µs (1 layer 33.0-33.9; 5 layers 105.3; 6 layers 79.7) |
+| `advise`, median, 1-7 layers | 11.8-29.1 µs | 32.3-121.2 µs (1 layer 32.3-33.2; 7 layers, frame 16 with composition, 121.2) (observed 2026-11-29 and 2026-12-03) |
+| `advise`, median, 14 layers | 57.8 µs | frame set has none (observed 2026-11-29 and 2026-12-03) |
+| `Engine::plan+validate`, median, 1-7 layers | 12.2-30.9 µs | 33.0-105.3 µs (1 layer 33.0-33.9; 5 layers 105.3; 6 layers 79.7) (observed 2026-11-29 and 2026-12-03) |
 | `Engine::plan+validate`, median, 14 layers | 61.7 µs | not measured |
-| Static refusals (no `TEST_ONLY`) | 3.4-3.9 µs | 5.7-9.0 µs |
-| Highest p99 | 70.8 µs | 169.2 µs |
-| libliftoff `liftoff_output_apply`, one run, 1-2 layers | 30-144 µs | 59-305 µs (1 layer 59) |
-| libliftoff, 3 / 4 / 5 / 6 / 7 layers | 0.37-0.56 ms / 8.3 ms / 91.4 ms / 1.35 s / 18.87 s | 325-334 µs / 1.07 ms / 3.40 ms / 6.38 ms / 6.30 ms |
+| Static refusals (no `TEST_ONLY`) | 3.4-3.9 µs | 5.7-9.0 µs (observed 2026-11-29 and 2026-12-03) |
+| Highest p99 | 70.8 µs | 169.2 µs (observed 2026-11-29 and 2026-12-03) |
+| libliftoff `liftoff_output_apply`, one run, 1-2 layers | 30-144 µs | 59-305 µs (1 layer 59) (observed 2026-11-29 and 2026-12-03) |
+| libliftoff, 3 / 4 / 5 / 6 / 7 layers | 0.37-0.56 ms / 8.3 ms / 91.4 ms / 1.35 s / 18.87 s | 325-334 µs / 1.07 ms / 3.40 ms / 6.38 ms / 6.30 ms (observed 2026-11-29 and 2026-12-03) |
 | libliftoff, 14 layers | 4.00 s | not measured |
-| libliftoff, last `TEST_ONLY` alone | 17.8-44.5 µs | 26.4-80.2 µs |
+| libliftoff, last `TEST_ONLY` alone | 17.8-44.5 µs | 26.4-80.2 µs (observed 2026-11-29 and 2026-12-03) |
 
 How to read it:
 - Same-board comparison only (RPi5 2026-11-29, i.MX95 2026-12-03). Per frame, libliftoff's apply is much slower than the Rust planners from 4 layers up: on RPi5 8.3 ms against about 21 µs at 4 layers, and 1.35 s against about 26 µs at 6 layers; on the i.MX95 1.07 ms against about 60 µs at 4 layers, and 6.38 ms against 60-113 µs at 6 layers (medians of the same frame). These are timings of different quantities: libliftoff searches with many trial commits (`liftoff_output_apply`), the Rust planners place greedily and send few. The trial-commit counts differ by frame and are not tabulated in the reports.
@@ -103,8 +103,8 @@ How to read it:
 | Item | Status now |
 | --- | --- |
 | 1 Zpos writability (one atomic commit) | Answered for the i.MX95 `TEST_ONLY`: written and duplicate `zpos` accepted (observed (verdin-imx95, 2026-12-03)). Out of range not sent. On-screen order not observed. |
-| 2 Board frame list as machine-readable lines | **Done** as `frames/board/imx95-m1.xcheck` (34 frames) and `rpi5-bcm2712.xcheck` (35). Frame shapes are synthetic or adapted from the M1 logs, not log lines of a run. |
-| 3 `TEST_ONLY` verdicts for the generated frames | **Partly done.** Verdicts exist for these 69 board frames. The 450 generated sweep frames (and the core-only/liftoff-only subset) were not submitted; the plan's wording "the same 450 frames" is not met. |
+| 2 Board frame list as machine-readable lines | **Done** as `frames/board/imx95-m1.xcheck` (34 frames) and `rpi5-bcm2712.xcheck` (35). Frame shapes are synthetic or adapted from the M1 logs, not log lines of a run. (read from source) |
+| 3 `TEST_ONLY` verdicts for the generated frames | **Partly done.** Verdicts exist for these 69 board frames. The 450 generated sweep frames (and the core-only/liftoff-only subset) were not submitted; the plan's wording "the same 450 frames" is not met. (read from source) |
 | 4 libliftoff timing on a board (WP5-06) | **Partly done.** libliftoff built for aarch64 (pin `c4226a7`) and run on two boards against `advise` and `Engine`, dated single-run timings as in §4. Not done: repeated runs with a median, "the same timeout" fairness, the §4 fairness rules, and a composition layer in the driver for a like-for-like frame 16. |
 
 ## 6. Rows for files this plan did not edit

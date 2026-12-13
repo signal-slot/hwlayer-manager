@@ -117,7 +117,7 @@ BOARD_RUN_BUNDLE_DATE=2026-12-11 sh scripts/board-regression.sh bundle RUNDIR --
 sh scripts/board-regression.sh compare summary.txt docs/board-regression/armadillo-x2-2026-12-11.baseline
 ```
 
-- **Holds:** A2 `--hold 30` (1800 frames asked); every other hold `--seconds 25`. No
+- **Holds:** A2 `--hold 30` (1800 frames asked); every other hold `--seconds 25`. No (observed 2026-12-11)
   hold started: every run ended before its first commit. — observed 2026-12-11.
 - **Pictures.** The plan was to take the pictures through the KVM from the host at the
   board's markers, with the KVM timing of [`board-regression.md`](board-regression.md)
