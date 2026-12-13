@@ -8,8 +8,17 @@ am62p-a53-ring-summary.py RUNLOG PRODLOG
 ```
 
 - `RUNLOG`: the log of `am62p-r5f-run.sh` (lines `trace: ...`; the prefix is
-  optional) or the output of `am62p-trace-extract.py`. Only the text after the
-  last `BEGIN hwlayer-manager board test` line is read, when there is one.
+  optional) or the output of `am62p-trace-extract.py`. Which lines are read:
+  - `RESULT` (the scene part): only the text after the last `BEGIN
+    hwlayer-manager board test` line, when there is one, so earlier boots do
+    not mix in.
+  - `SHARED`, `LAT`, `PIXELS` (the ring phase): the ring variant prints them
+    *before* the `BEGIN` line (banner `m3-03 link probe, ring variant`, `RING
+    cal:`, `SHARED`, `RING waiting for HELLO`, `RING HELLO`, `LAT`, `PIXELS`,
+    `RING done`, then `BEGIN` and the scenes). They are read from the last
+    ring banner (or last `RING cal:` line, whichever is later) to the end of
+    the log, so a repeated ring phase counts only for the last boot. Without
+    such a line the scene-part rule above applies (older logs).
 - `PRODLOG`: the stdout of the A53 producer.
 
 Exit status: 0 when a `SHARED` line, `LAT` samples for all four direction/mode
