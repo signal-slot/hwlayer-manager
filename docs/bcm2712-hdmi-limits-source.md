@@ -48,26 +48,26 @@ with `grep -n` on the function or variant name. Not read: `vc4_hdmi.h` (the defi
 | G2 | `vc4_hvs_bind` returns `-EINVAL` without a firmware node and `-EPROBE_DEFER` while the firmware is not ready, so the gating depends on the firmware mailbox being present | `vc4_hvs.c`, `vc4_hvs_bind` | read from source |
 | G3 | `vc4_hdmi_connector_get_modes` warns "Please change your config.txt file to add hdmi_enable_4kp60" when `vc5_hdmi_enable_hdmi_20` is false and a mode needs scrambling. The code never reads a config.txt key itself | `vc4_hdmi.c`, `vc4_hdmi_connector_get_modes` | read from source |
 | G4 | Therefore clocks above 340 MHz on BCM2712 depend on the firmware's maximum core clock being at least 550 MHz, and 4096x2160 at 50 Hz or more on at least 600 MHz. That `hdmi_enable_4kp60` in config.txt raises that firmware maximum is not shown by this code | `vc4_hvs.c`, `vc4_hdmi.c` | inferred |
-| G5 | The source gives no value of the firmware core-clock maximum on a Pi 5, and says nothing about whether the stock firmware reports at least 600 MHz | — | not determined from source |
+| G5 | The source gives no value of the firmware core-clock maximum on a Pi 5, and says nothing about whether the stock firmware reports at least 600 MHz | — | not determined from source (read from source) |
 
 ## 4. What the RPi5 `mode_test` session should see
 
 Predictions only; none is a measurement.
 
 - **Boundary by the TMDS rate.** If the firmware reports a core-clock maximum of at least
-  600 MHz (G1), then modes up to 600 MHz at 8 bpc RGB are accepted on both HDMI0 and HDMI1,
-  including 3840x2160 at 60 Hz (594 MHz) and 4096x2160 at 60 Hz. Modes with a TMDS rate above
-  600 MHz are refused (H1, R1 case 1).
-- **If the firmware maximum is between 550 and 600 MHz:** 3840x2160 at 60 Hz is accepted, 4096x2160
-  at 50 Hz or more is refused (R1 case 3).
-- **If it is below 550 MHz:** every mode above 340 MHz is refused, so 3840x2160 at 60 Hz is out
-  and 3840x2160 at 30 Hz stays (R1 case 2). The HDMI0 and HDMI1 boundary is the same, unlike on
+  600 MHz (G1), then modes up to 600 MHz at 8 bpc RGB are accepted on both HDMI0 and HDMI1, (inferred)
+  including 3840x2160 at 60 Hz (594 MHz) and 4096x2160 at 60 Hz. Modes with a TMDS rate above (inferred)
+  600 MHz are refused (H1, R1 case 1). (inferred)
+- **If the firmware maximum is between 550 and 600 MHz:** 3840x2160 at 60 Hz is accepted, 4096x2160 (inferred)
+  at 50 Hz or more is refused (R1 case 3). (inferred)
+- **If it is below 550 MHz:** every mode above 340 MHz is refused, so 3840x2160 at 60 Hz is out (inferred)
+  and 3840x2160 at 30 Hz stays (R1 case 2). The HDMI0 and HDMI1 boundary is the same, unlike on (inferred)
   BCM2711 (H4).
 - **Refusal form.** The kernel status is `MODE_CLOCK_HIGH` (R1): the mode would be missing from the
   connector's list. A TEST_ONLY commit of such a mode by hand is predicted to fail with `-EINVAL`
   (R5, inferred).
 - **Interlaced modes with odd horizontal timings** are refused by the encoder `atomic_check` with
   `-EINVAL` (R3). Other modes are not refused by it.
-- **Check to run first:** note the largest accepted TMDS rate; if it is at most 340 MHz the
+- **Check to run first:** note the largest accepted TMDS rate; if it is at most 340 MHz the (inferred)
   firmware core-clock maximum (G1) is the cause, not the port. Record the core clock maximum next
   to it if the session can read it without changing configuration.

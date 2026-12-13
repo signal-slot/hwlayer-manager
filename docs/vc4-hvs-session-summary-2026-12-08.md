@@ -81,10 +81,10 @@ Boards and kernels: Raspberry Pi 5 (BCM2712, HVS6) `6.18.50+rpt-rpi-2712`; reTer
 
 - **Status.** Answered by measurement; one path unmeasured.
 - **Answer.** `replace_pending` is `false`. With overlay 107 on CRTC 94, a second nonblocking
-  commit B before commit A's flip event returned `EBUSY` at the ioctl in 5 to 8 us, three runs of
+  commit B before commit A's flip event returned `EBUSY` at the ioctl in 5 to 8 us, three runs of (observed 2026-11-29)
   three; `B_TEST_ONLY` passed. A's event arrived once, the plane kept A's framebuffer, B left no
   trace. (observed 2026-11-29)
-- **Blocking B.** Accepted after 33280 us (about two vblank periods); both commits latched in
+- **Blocking B.** Accepted after 33280 us (about two vblank periods); both commits latched in (observed 2026-11-29)
   order, one event each. (observed 2026-11-29)
 - **Cursor-only atomic commit** while A is pending: `EBUSY` as well. (observed 2026-11-29)
 - **Flip/latch counts.** 8 commits, 8 events, no missed event, sequence gaps 0, mean interval
@@ -102,15 +102,15 @@ Boards and kernels: Raspberry Pi 5 (BCM2712, HVS6) `6.18.50+rpt-rpi-2712`; reTer
 
 - **Status.** Partly answered. The SoC limit is **open**.
 - **Answer (listed modes).** All 20 modes of the attached sink on connector 35 / CRTC 94 were
-  accepted by `TEST_ONLY | ALLOW_MODESET`, highest 148500 kHz, including 1080i@50; a second run of
+  accepted by `TEST_ONLY | ALLOW_MODESET`, highest 148500 kHz, including 1080i@50; a second run of (observed 2026-11-28)
   the six modes at or above 100 MHz agreed. (observed 2026-11-28)
-- **Open.** Every tested mode comes from the sink's EDID and none exceeds 148.5 MHz: no 4K mode,
+- **Open.** Every tested mode comes from the sink's EDID and none exceeds 148.5 MHz: no 4K mode, (observed 2026-11-28)
   no mode beyond the EDID, HDMI-A-2 disconnected. Where the HDMI path stops was not measured
   (inferred, the session doc's own conclusion). Closing it needs a 4K-capable sink or a custom mode.
-- **Source side.** Both BCM2712 HDMI variants carry `max_pixel_clock` 600 MHz; clocks above
-  340 MHz depend on the firmware's maximum core clock, at least 550 MHz, and 4096x2160 at 50 Hz or
-  more on at least 600 MHz; the Pi 5's firmware value is not determined from source (read from
-  source, [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md)).
+- **Source side.** Both BCM2712 HDMI variants carry `max_pixel_clock` 600 MHz; clocks above (read from source)
+  340 MHz depend on the firmware's maximum core clock, at least 550 MHz, and 4096x2160 at 50 Hz or (read from source)
+  more on at least 600 MHz; the Pi 5's firmware value is not determined from source (read from source,
+  [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md)).
 - **Links.** [`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md),
   [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md).
 

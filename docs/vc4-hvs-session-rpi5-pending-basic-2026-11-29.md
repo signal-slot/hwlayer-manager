@@ -212,7 +212,7 @@ source). `pending-probe-expect.py` prints nothing for this log and exits 0 — i
 data to judge; the probe's own `VERDICT cursor_move_pending: refused errno=EBUSY` line is the
 verdict (observed 2026-11-29).
 
-## Q6 answer: `replace_pending` is `false` on BCM2712 HVS6
+## Q6 answer: `replace_pending` is `false` on BCM2712 HVS6, observed 2026-11-29
 
 Measured on the board (observed 2026-11-29, kernel `6.18.50+rpt-rpi-2712`, CRTC 94, overlay plane
 107):

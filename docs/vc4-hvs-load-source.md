@@ -84,7 +84,7 @@ Notes:
 - Then `if (!vc4->load_tracker_enabled) return 0;`
 - Otherwise it enforces two limits, both returning `-ENOSPC`:
   - `membus_load > SZ_1G + SZ_512M` (1.5 GiB/s; the comment says the absolute limit is 2 GB/s);
-  - `hvs_load > 240000000` (the comment says the HVS runs at 250 MHz, minus a margin).
+  - `hvs_load > 240000000` (the comment says the HVS runs at 250 MHz, minus a margin). (read from source)
 
 Where the tracker runs and when it enforces (read from source):
 
@@ -134,7 +134,7 @@ Applying it, `vc4_kms.c:vc4_atomic_commit_tail` (read from source):
 - Both clock requests are inside `if (vc4->gen == VC4_GEN_5 && !vc4->firmware_kms)`.
   Before the modeset:
   `core_rate = min(max(old.core_clock_rate, new.core_clock_rate), hvs->max_core_rate)`; if any CRTC
-  needs a modeset, `core_rate` is clamped up to at least 500 MHz (and at most `max_core_rate`).
+  needs a modeset, `core_rate` is clamped up to at least 500 MHz (and at most `max_core_rate`). (read from source)
   After the commit: `core_rate = min(max_core_rate, new.core_clock_rate)`.
 - `vc4_hvs_set_min_core_rate` skips the call when the value equals `hvs->core_clk_min_rate`, else
   calls `clk_set_min_rate` on both `hvs->core_clk` and `hvs->disp_clk`. It requests a minimum, so
@@ -145,7 +145,7 @@ Applying it, `vc4_kms.c:vc4_atomic_commit_tail` (read from source):
   the gen 6 clock is not visible in these files (unknown).
 - `hvs->max_core_rate` is set in `vc4_hvs.c:vc4_hvs_bind` for gen >= 5 from
   `rpi_firmware_clk_get_max_rate(RPI_FIRMWARE_CORE_CLK_ID)`; `core` and `disp` clocks are enabled
-  there. The same function derives `vc5_hdmi_enable_hdmi_20` (max rate >= 550 MHz) and
+  there. The same function derives `vc5_hdmi_enable_hdmi_20` (max rate >= 550 MHz) and (read from source)
   `vc5_hdmi_enable_4096by2160` (>= 600 MHz) (read from source).
 - With `0 &&` in front, a block in `vc4_atomic_commit_tail` that masks underrun for gen < 6 is dead
   code (read from source).
