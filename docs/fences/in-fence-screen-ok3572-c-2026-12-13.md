@@ -74,7 +74,7 @@ fence_hold hold_ms=30000 b_latched_in_hold=false a_released_in_hold=false b_drop
 ```
 
 and its F1 verdict, quoted here inside a sentence so it is not counted as a
-sixth verdict line: "fence-hold PASS no latch for 30000 ms, frame A kept on its
+sixth verdict line: "fence-hold PASS no latch for 30000 ms (observed 2026-12-13), frame A kept on its
 planes" (the full line is in `run-output-long-hold.txt`). Also
 `display-guard.sh` exit 0, `fence_cleanup signalled_to=1 result=ok`,
 `trace-check` `commit 2`, `latched 2`, `released 2`, `dropped 0`,
@@ -156,7 +156,7 @@ board UTC):
 | --- | --- | --- |
 | 12:27:36.2 | none: uniform dark `16,16,16` (stale, a picture from before run 2) | not kept |
 | 12:27:38.3 | A `bottom=39,209,32 top=196,10,31` | not kept |
-| 12:27:39.3 | A `bottom=39,209,32 top=196,10,31` | `fence-hold-start-20s.jpg` |
+| 2026-12-13 12:27:39.3 | A `bottom=39,209,32 top=196,10,31` | `fence-hold-start-20s.jpg` |
 
 Signalled series, starting 3 s after `fence-hold-signalled` was seen:
 
@@ -164,7 +164,7 @@ Signalled series, starting 3 s after `fence-hold-signalled` was seen:
 | --- | --- | --- |
 | 12:27:51.0 | A (stale: the harness had exited at 12:27:47) | not kept |
 | 12:27:54.9 | A (stale) | not kept |
-| 12:27:55.9 | none: uniform dark `16,16,16` | `fence-hold-signalled-8s.jpg` |
+| 2026-12-13 12:27:55.9 | none: uniform dark `16,16,16` | `fence-hold-signalled-8s.jpg` |
 
 The colour values for the stills that were not kept come from a judge run on
 the host copies before they were discarded (observed 2026-12-13). Only the two
@@ -173,7 +173,7 @@ kept stills are in `frame-judge.txt`.
 Other stills, viewed only and not kept, all uniform dark:
 
 - before any run, with weston not running;
-- two during run 1, whose place in its 5000 ms hold cannot be told because
+- two during run 1, whose place in its 5000 ms hold (observed 2026-12-13) cannot be told because
   of the stale-frame effect, so no screen claim is made for run 1;
 - two after weston had been started again.
 
@@ -212,7 +212,7 @@ Which one it was is not measured.
 
 **Held.** The still taken in the hold must be judged frame-a. It was:
 
-- KVM: `fence-hold-start-20s.jpg`, taken at about 12:27:39 UTC, judged
+- KVM: `fence-hold-start-20s.jpg`, taken at about 12:27:39 UTC on 2026-12-13, judged
   frame-a by the tool and by eye.
 - Harness log for the same window: frame B was committed with an unsignalled
   `IN_FENCE_FD` (`commit step=fence-hold-b submission=2 fenced=yes`) and did not
@@ -310,7 +310,7 @@ taken: not measured.
   apart. It does not say the picture is correct in any other way.
 - **Not measured: frame B on screen.** See "Screen verdicts".
 - **Not measured: run 1 on screen.** The run 1 stills cannot be placed in its
-  5000 ms hold.
+  5000 ms hold (not measured).
 - **Not measured: timing.** This covers when the flip appeared on screen
   relative to the signal, and any output other than `HDMI-A-1`.
 - **Not a producer.** The fence came from `sw_sync`, a software timeline.
