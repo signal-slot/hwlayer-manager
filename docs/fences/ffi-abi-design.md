@@ -86,8 +86,8 @@ ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, s
   Released since the last take, or no fence), `CE_ERR_BACKEND_PLATFORM` (hook
   returned `CE_OK` with an invalid fd) or the hook's own code. This is the
   one new status code. No C backend in this repository registers the hook yet,
-  and a C producer on a Linux board (SCM_RIGHTS to an external producer) has not
-  been measured. No claim about hardware or M1 to M3. Full text:
+  and a C producer on a Linux board (SCM_RIGHTS to an external producer)
+  has not been measured. No claim about hardware or M1 to M3. Full text:
   `docs/sync-fences.md` §3.4.
 
 ## 3. Constraints
