@@ -560,6 +560,28 @@ ssh root@""somehost now" &&
 else
     echo "skip commit-fixture-5bfd504: commit not in this clone"
 fi
+# The "commit:104b18a51006" entry (2026-12-13) allows the text root@board-1
+# in that one commit message. The sha cannot be forced, so the entry's sha is
+# swapped for a throwaway commit's sha in a copy of the script. Full scan: the
+# throwaway repository has no origin/main, main or origin/HEAD.
+fxr=$root/fx104
+rm -rf "$fxr"; mkdir -p "$fxr"
+(
+    cd "$fxr" && git init -q && git config user.email t@example.invalid &&
+        git config user.name t && echo x >a.txt && git add a.txt &&
+        git commit -q -m "subject
+
+The has-host fixture 'ssh root@""board-1' is replaced by a placeholder."
+)
+fxsha=$(git -C "$fxr" rev-parse HEAD)
+(cd "$fxr" && sh "$script" >"$root/out" 2>&1)
+if [ $? -eq 1 ] && grep -q "^user@host: commit:$(printf %s "$fxsha" | cut -c1-12):" "$root/out"; then
+    echo "ok   commit-fixture-104b18a-other-sha-flagged"
+else echo "FAIL commit-fixture-104b18a-other-sha-flagged"; cat "$root/out"; fail=1; fi
+sed "s/^commit:104b18a51006|/commit:$(printf %s "$fxsha" | cut -c1-12)|/" "$script" >"$root/s.sh"
+(cd "$fxr" && sh "$root/s.sh" >"$root/out" 2>&1)
+if [ $? -eq 0 ]; then echo "ok   commit-fixture-104b18a-exempt-full-scan"; else
+    echo "FAIL commit-fixture-104b18a-exempt-full-scan"; cat "$root/out"; fail=1; fi
 # Output sha length does not follow core.abbrev.
 for ab in 7 40; do
     rm -rf "$repo"

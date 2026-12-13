@@ -382,6 +382,8 @@ grep -v -e "secrets-ok" -e "secrets-check: allow" "$raw" >"$stream"
 # this file whose text matches the regex is dropped before every check. These
 # are sample secrets that the Zephyr-app check's self-test must contain to
 # prove that check rejects them. The same text in any other file is reported.
+# commit:104b18a51006 (2026-12-13): a placeholder login in another plan commit
+# message, which cannot be rewritten; only that text in that message is allowed.
 FIXTURES='scripts/check-zephyr-apps.test.sh|192\.168\.1\.5|private-range sample the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|/dev/ttyUSB0|serial path the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|Password=x|credential sample the Zephyr-app check must reject
@@ -409,6 +411,7 @@ commit:4ae432f|/dev/ttyS devices|old commit message naming the ttyS device famil
 commit:2bc997c|The fixture 10\.1\.2\.3 was one literal|old commit message quoting a fake documentation address, not a board address
 commit:561e91b|words to .user@h.|old commit message quoting a prose fragment, not an ssh target
 commit:5bfd504|file:line@tag|old commit message quoting the source-citation placeholder, not an ssh target
+commit:104b18a51006|root@board-1|placeholder login quoted in another plan commit message, not a board login
 scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
