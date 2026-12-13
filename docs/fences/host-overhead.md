@@ -39,14 +39,14 @@ whole sequence, not of the check alone.
 
 The fake keeps every token it was given or saw signalled in lists that it
 searches linearly and never trims. One long run on one engine measured that <!-- claims-ok -->
-list: about 60000 ns/frame for `pending-then-signalled` over 100000 frames.
+list: about 60000 ns/frame for `pending-then-signalled` over 100000 frames (observed 2026-11-29).
 So the example runs the frames in batches of 100, each on a fresh engine that
 is built outside the timed part. The figures below are batched.
 
 ## Numbers
 
 Observed 2026-11-29 on the integration tip `150ae77`. Host: x86_64, 16
-threads, Linux 6.18, rustc 1.99.0, release profile. 100000 frames per case.
+threads, Linux 6.18, rustc 1.99.0, release profile. 100000 frames per case (observed 2026-11-29).
 Three consecutive runs:
 
 | case | run 1 | run 2 | run 3 | vs `none` |
@@ -69,7 +69,7 @@ pending-then-signalled        768.1 ns/frame  (+203.9 ns vs none)
 - On this host, with tokens that are already signalled, a frame costs a few
   percent more than with no tokens. `none` callers do not touch the
   readiness table at all.
-- The waiting path costs about 200 ns more per frame on the fake. That
+- The waiting path costs about 200 ns more per frame (observed 2026-11-29) on the fake. That
   includes the extra vertical blank, the drain and the fake's own token
   bookkeeping, so it is an upper bound for the core's part.
 - These are host figures for a fake backend. A real backend adds fd handling

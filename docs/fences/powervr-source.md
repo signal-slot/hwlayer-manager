@@ -102,7 +102,7 @@ tag used for every line number below. Other kernels may differ.
 
 ## 4. Timeouts and errors
 
-- The queue's scheduler is created with a 500 ms value, `msecs_to_jiffies(500)`,
+- The queue's scheduler is created with a 500 ms value (read from source), `msecs_to_jiffies(500)`,
   at the timeout position of `drm_sched_init()`. Read from source (v6.12,
   pvr_queue.c:1285-1290). That it is the job timeout is inferred (argument
   order of `drm_sched_init()` not read).

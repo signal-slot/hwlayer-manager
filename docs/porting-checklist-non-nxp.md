@@ -60,7 +60,7 @@ document that holds it.
 | --- | --- |
 | Find out | Which DRM driver and kernel the board runs, and the live mode |
 | How | The `probe` example (`crates/composition-drm/examples/probe.rs`) and `modetest -M <driver> -p`, both read-only, so they run with the compositor up |
-| STM32MP257 answer | `/dev/dri/card0`, driver `stm` (`STMicroelectronics SoC DRM`), kernel 6.6.129, ST OpenSTLinux Weston image; connector `HDMI-A-1`, 1920x1080@60.000 Hz at 148.5 MHz |
+| STM32MP257 answer | `/dev/dri/card0`, driver `stm` (`STMicroelectronics SoC DRM`), kernel 6.6.129, ST OpenSTLinux Weston image; connector `HDMI-A-1`, 1920x1080@60.000 Hz at 148.5 MHz (observed 2026-11-27) |
 | Tag | observed 2026-11-27 |
 | Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("Kernel, driver, mode") |
 

@@ -149,8 +149,8 @@ max (16 planes, 8 groups)       16 mixed   LimitExceeded    47448    57981   100
 
 ## Reading the table
 
-- Found plans cost about 140 ns (1 layer, 2 planes) to about 770 ns (4 layers,
-  16 planes) at the median on this host, and 2.9 µs for 16 `plain` layers on
+- Found plans cost about 140 ns (observed 2026-11-28; 1 layer, 2 planes) to about 770 ns (4 layers,
+  16 planes) at the median on this host, and 2.9 µs (observed 2026-11-28) for 16 `plain` layers on
   16 planes; cost grows with layers and planes.
 - `NoPlane` rows are quick because the search fails early. With 2 planes only
   `plain` fits two layers: `scaled`, `yuv` and `alpha` have one usable
@@ -161,7 +161,7 @@ max (16 planes, 8 groups)       16 mixed   LimitExceeded    47448    57981   100
   ordinary desktop, not by the planner: single-sample maxima of tens of
   microseconds appear in every group. Compare medians.
 - 16 non-`plain` layers on the maximum capability set exhaust the default
-  search limit and return `LimitExceeded` after about 60 µs at the median.
+  search limit and return `LimitExceeded` after about 60 µs (observed 2026-11-28) at the median.
   This is the worst case the limits allow, and it is bounded.
 - The fake backend's check is trivial. A real backend's `TEST_ONLY` commit
   would add to this and is not measured here.

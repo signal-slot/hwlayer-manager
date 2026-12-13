@@ -47,7 +47,7 @@ All scenes are layer sets for one output at the output's recorded mode. Where a 
 | S1 M1 frames | `two-planes`, `rotate`/`move`, `alpha-plane`, `alpha-pixel` (imitating the M1 runs) | the scenes the M1 report already ran on the board |
 | S2 combos | the 16 accepted and 4 refused `combos` cases of M1, as far as `docs/m1-imx95/logs/combos.log` and the harness source give their rectangles | ties `advise` to cases where `TEST_ONLY` has an observed answer |
 | S3 size sweep | 1, 2, 4, 6, 8 layers (plane-count of the board and beyond), plain / scaled / NV12 / alpha mix, same style as `plan_time` | scaling of cost with layer count, the dimension the host record shows |
-| S4 generated frames | the 450 frames of the cross-check sweep (`GEN_VERSION=1`, same seed and file name) on the board's topology | the same frames libliftoff will see; makes the two reports line up frame by frame |
+| S4 generated frames | the 450 frames (observed 2026-11-28) of the cross-check sweep (`GEN_VERSION=1`, same seed and file name) on the board's topology | the same frames libliftoff will see; makes the two reports line up frame by frame |
 
 Each scene is run in both modes of `advise_bench`: `planes-only` (no composition target) and `compose-allowed` (one ARGB8888 composition target). The mode, the profile and the scene id are written on every result row.
 

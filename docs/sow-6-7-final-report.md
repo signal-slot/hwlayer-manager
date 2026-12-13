@@ -202,7 +202,7 @@ Hash, subject and whether the commit touched a forbidden path (range `57b27a01..
 | `4ff548d1` | engine: SoW §7 unready-scanout scenarios with readiness tokens on the fake backend | no |
 | `8b1b840a` | test(ffi-staticlib): SoW 7.1/7.8 readiness and producer-failure fallback through the C API | no |
 | `79706394` | test(ffi-staticlib): SoW 7.5 commit failure, missing latch and reset through the C API | no |
-| `8fda0a6c` | test: C ABI §6.1/§6.2/§6.4 frame input, direct scanout and full-hardware plans through the staticlib | no |
+| `8fda0a6c` | test: C ABI §6.1/§6.2/§6.4 frame input, direct scanout and full-hardware plans through the staticlib | no (no timing; not measured) |
 | `8ec79915` | fake: host tests pin SoW §3.3 behaviour | no |
 | `354a76dc` | drm: add DriverProfile::Imx8mpLcdifv3 (i.MX8M Plus LCDIFv3) | **yes** (5 files) |
 | `36198051` | test: pin the stateless advise baseline next to the fake Engine | no |

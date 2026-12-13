@@ -137,8 +137,8 @@ From `docs/m1-imx95/lease-run.md`, drm-lease-manager route (observed 2026-11-27 
   `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`.
   The `assign` records put layer 0 on plane 31 (primary, full screen, 1280x800) and layer 1 on plane 51 (overlay, 640x400 at 320,200). On the panel: a blue full-screen layer with a white edge and a red rectangle with a yellow edge on top in the middle (the harness's `expect` text). Through the camera, the red fill may look orange to yellow and the blue uneven: glare and viewing angle, not the buffer (observed 2026-11-28). Judge the geometry from a camera still, not the colours.
 - `rotate` (`--frames 1800`), last line:
-  `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks`.
-  Observed on that run: latch interval median 16 668 µs, submit-to-latch median 11 303 µs, `Engine::validate` median 140 µs.
+  `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` (observed 2026-11-27).
+  Observed on that run (2026-11-27): latch interval median 16 668 µs, submit-to-latch median 11 303 µs, `Engine::validate` median 140 µs.
 - A second harness started while the first holds the lease is refused: `VERDICT two-planes FAIL open ...: lease refused: the lease manager closed the connection` (expected: one client per lease without `-t`).
 - `scripts/imx95-session.sh run` exit status is 0 for a PASS; the harness exits 0 only if all scenarios passed.
 
@@ -250,7 +250,7 @@ Where this page was wrong or unclear (fixed above):
 | deploy ok | **yes**. `probe`, `drm-harness`, `drm-lease-manager`, `dlm-client-test` and `dlm.toml` (planes 31, 51) in `/tmp`; `file` on the board says the daemon is static aarch64; `--help` exit 0; `probe --raw` exit 0 with Weston running, planes 31 (primary) and 51 (overlay) on CRTC 39. |
 | lease granted | **yes**. `/tmp/lease-dlm` held `hwlayer` and `hwlayer.lock`; `dlm-client-test hwlayer` printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0. |
 | harness `two-planes` (`--seconds 30`) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, exit 0. `assign` layer 0 → plane 31 primary 1280x800 at 0,0; layer 1 → plane 51 overlay 640x400 at 320,200. `commit … validate_us=194 commit_us=17296`. |
-| harness `rotate` (`--frames 1800`) | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks`, exit 0. Latch interval median 16 667 µs (p99 16 882), submit-to-latch median 11 296 µs (p99 11 645), validate median 136 µs (p99 252). |
+| harness `rotate` (`--frames 1800`) | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` (observed 2026-11-28), exit 0. Latch interval median 16 667 µs (observed 2026-11-28; p99 16 882), submit-to-latch median 11 296 µs (p99 11 645), validate median 136 µs (p99 252). |
 | camera confirms picture | **yes**. During the `two-planes` hold the panel showed a full-screen blue layer with a white edge and a centred rectangle with a yellow edge, half the panel's width and height (`docs/wp5-demo/2026-11-28-dlmd-two-planes.jpg`). The rectangle's fill looks orange to yellow in the still; the harness fills it solid red (`tools/drm-harness/src/scenarios.rs`, read from source), so colour is not judged from this photo. Before and after the run the panel showed the image's Qt demo under Weston. |
 | Weston restored | **yes**, after a fix of section 6. `weston.service`, `weston.socket` and `wayland-app-launch.service` were all `active` before the run and all `active` at the end. |
 | /tmp cleaned | **yes**. At the end `/tmp` held only the entries it held before (`.ICE-unix`, `.X0-lock`, `.X11-unix`, `.XIM-unix`, `.automount-BOOT-mmcblk0p1`, `.font-unix`, four `systemd-private-*` directories); no `drm-lease-manager` or `drm-harness` process left. |

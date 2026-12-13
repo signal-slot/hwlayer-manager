@@ -75,7 +75,7 @@ out-fence-timing --device /dev/dri/card1 --frames 120`, exit 0. Figures from
 | `fence_after_flip` / `fence_before_flip` | 1 / 0 |
 | `fence_minus_flip_ns` min / median / max | 0 / 0 / 9537 |
 
-The 9537 ns maximum and the single `same_wakeup=no` are frame 0, whose fence
+The 9537 ns (observed 2026-12-12) maximum and the single `same_wakeup=no` are frame 0, whose fence
 had already signalled when the commit returned. For frames 1 to 119 the flip
 and the out-fence were readable in one poll return, so `fence_minus_flip_ns`
 is 0. That is the resolution limit of the method: the order inside the kernel
@@ -84,7 +84,7 @@ before or after the flip; they say user space saw both together.
 
 ## fence_chain
 
-`./fence_chain /dev/dri/card1` (default 4 frames), exit 0, observed
+`./fence_chain /dev/dri/card1` (default 4 frames, observed 2026-12-12), exit 0, observed
 2026-12-12. It printed `IN_FENCE_FD listed on 16 of 16 planes` and
 `OUT_FENCE_PTR listed on output OutputId(100): true`, requested the out-fence
 on every commit, then submitted frames 0 to 3: frame 0 with no in-fence,

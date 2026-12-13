@@ -116,7 +116,7 @@ them apart.
 
 Verdict lines (format of `tools/drm-harness/README.md`, Output):
 
-- `VERDICT fence-hold PASS no latch for 5000 ms, frame A on screen`
+- `VERDICT fence-hold PASS no latch for 5000 ms, frame A on screen` (design text, not measured)
 - `VERDICT fence-hold FAIL frame B latched while the fence was unsignalled`
 - `VERDICT fence-hold BLOCKED no fence source`, or
   `VERDICT fence-hold BLOCKED IN_FENCE_FD missing on plane <id>`
@@ -129,8 +129,8 @@ Verdict lines (format of `tools/drm-harness/README.md`, Output):
    later `Released` for A's buffers, in that order.
 3. Report `signal_to_presented_ms` = time of `Presented` minus `t_signal`.
    Repeat 20 times; report minimum, median and maximum. **Inferred** size:
-   one to two refresh periods (about 17 to 34 ms at the recorded
-   1280x800 @ 59.993 Hz), because the flip event comes from the frame-complete
+   one to two refresh periods (about 17 to 34 ms, inferred, at the recorded
+   1280x800 @ 59.993 Hz, inferred size), because the flip event comes from the frame-complete
    interrupt (`docs/imx95-dpu-source-6.6.md`, read from source). This is a
    guess to compare against, not a claim.
 4. The ordering checks of `docs/m1-imx95-test-plan.md` §7 apply:

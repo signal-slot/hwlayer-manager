@@ -129,7 +129,7 @@ stops the scheduler, then:
 2. If the GPU state is running and the completed fence or the front-end DMA
    address advanced (`change < 0 || change > 16`, lines 56-60), it updates the
    hangcheck values and bails out without recovery, which gives the job
-   another 500 ms.
+   another 500 ms (read from source).
 3. Otherwise it calls `drm_sched_increase_karma`, `etnaviv_core_dump`,
    `etnaviv_gpu_recover_hang`, `drm_sched_resubmit_jobs` and
    `drm_sched_start`. It returns `DRM_GPU_SCHED_STAT_NOMINAL`.

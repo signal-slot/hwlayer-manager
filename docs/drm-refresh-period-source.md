@@ -45,9 +45,9 @@ What rounding costs at 60 Hz (inferred: arithmetic on the formulas above):
 
 | Mode (clock kHz, htotal x vtotal) | Exact rate | `vrefresh` | Exact period | Period implied by `vrefresh` | Difference |
 | --- | --- | --- | --- | --- | --- |
-| 148500, 2200 x 1125 | 60.000 Hz | 60 | 16.6667 ms | 16.6667 ms | 0 |
-| 148352, 2200 x 1125 (the 59.94 Hz variant) | 59.940 Hz | 60 | 16.6833 ms | 16.6667 ms | 16.7 µs, 0.10 % |
-| a 59.993 Hz mode (see below) | 59.993 Hz | 60 | 16.6686 ms | 16.6667 ms | 1.9 µs, 0.01 % |
+| 148500, 2200 x 1125 | 60.000 Hz | 60 | 16.6667 ms | 16.6667 ms | 0 (inferred) |
+| 148352, 2200 x 1125 (the 59.94 Hz variant) | 59.940 Hz | 60 | 16.6833 ms | 16.6667 ms | 16.7 µs, 0.10 % (inferred) |
+| a 59.993 Hz mode (see below) | 59.993 Hz | 60 | 16.6686 ms | 16.6667 ms | 1.9 µs, 0.01 % (inferred) |
 
 The rounding can reach half a hertz, which is 0.83 % of 60 Hz, or about 0.14 ms of a 16.7 ms period (inferred: the rounding step of `DIV_ROUND_CLOSEST_ULL` is 0.5 Hz). Two consequences for the "late" rule:
 
@@ -85,7 +85,7 @@ Read only from `crates/composition-drm/examples/m2scene.rs` and `crates/composit
 
 1. **Frame period for the late rule:** `period_ns = htotal * vtotal * 1_000_000 / clock_kHz`, for a progressive mode without doublescan or vscan. For interlace use the field period (half of that), for doublescan or vscan multiply by the factor, and say so. This is the same quantity the kernel uses for its vblank timestamps.
 2. **From `m2scene` output alone:** `period_ns = 1_000_000_000_000 / refresh_mhz`, using the `MODE` line's `<Hz>.<mHz>` value, which is already exact for progressive modes. The error from truncation is below 0.002 %, which is smaller than any margin worth stating. Use it only after the mode is confirmed progressive (section 4 finding).
-3. **Do not** use the integer `vrefresh` (from `modetest`, `drm_mode_vrefresh` or the uapi struct) as the period: it is rounded to the nearest Hz, up to 0.83 % away at 60 Hz and 0.10 % at 59.94 Hz.
+3. **Do not** use the integer `vrefresh` (from `modetest`, `drm_mode_vrefresh` or the uapi struct) as the period: it is rounded to the nearest Hz, up to 0.83 % away at 60 Hz and 0.10 % at 59.94 Hz (inferred).
 4. State on the observed page which source the period came from, the value in nanoseconds, and the margin applied for "late".
 
 ## What this page does not hold

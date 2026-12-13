@@ -39,7 +39,7 @@ Tags used (as in `docs/drm-refresh-period-source.md`): **read from source** is w
 
 `vblank->time` is written by `drm_update_vblank_count` through `store_vblank`, from `drm_get_last_vbltimestamp` (read from source (Linux v6.6, drm_vblank.c:drm_update_vblank_count)). That one calls `drm_crtc_get_last_vbltimestamp` (read from source (Linux v6.6, drm_vblank.c:drm_get_last_vbltimestamp)), which (read from source (Linux v6.6, drm_vblank.c:drm_crtc_get_last_vbltimestamp)):
 
-- calls the driver's `crtc->funcs->get_vblank_timestamp` when the driver has one and `timestamp_precision_usec` is above 0 (default 20 µs);
+- calls the driver's `crtc->funcs->get_vblank_timestamp` when the driver has one and `timestamp_precision_usec` is above 0 (default 20 µs, read from source);
 - otherwise, or when that hook fails, uses `ktime_get()`, i.e. the time the vblank was **processed** (in the vblank interrupt, or whenever the count was updated). The source comment calls this the "best estimate".
 
 When the driver uses the core helper `drm_crtc_vblank_helper_get_vblank_timestamp`, the time is computed from the scanout position: it reads `vpos`/`hpos` with a raw time `etime`, converts the position to `delta_ns = (vpos * crtc_htotal + hpos) * 1000000 / crtc_clock`, and returns `etime - delta_ns`, which its comment calls the "final vblank_time timestamp for **end of vblank**" (read from source (Linux v6.6, drm_vblank.c:drm_crtc_vblank_helper_get_vblank_timestamp_internal)). So the precise timestamp is the start of scanout of the first active line (end of vblank), **not** the start of vblank. It can be later than the interrupt that computed it, because `delta_ns` "can be negative if start of scanout hasn't happened yet" (read from source, same function).
@@ -72,7 +72,7 @@ Which path a driver takes, whether it supplies `get_vblank_timestamp`, and so wh
 
 - Commit-to-latched is `commit t` (m2scene's clock when the commit was recorded, after the call returned) to `latched tev` (the kernel's vblank time). It does **not** include the time from the interrupt to m2scene reading the event (wake-up, `read`, parsing). That part is `latched t - latched tev` and is in the log, but no metric uses it today.
 - With a driver that supplies precise timestamps, `tev` is the computed end of vblank and can be a little after the interrupt. With the `ktime_get()` fallback, `tev` is when the vblank was processed, which adds interrupt latency to commit-to-latched and spreads it by that latency's jitter.
-- `tev` has 1 µs steps. Figures in nanoseconds that come from `tev` end in `000` (expected from section 4; not checked on a log here).
+- `tev` has 1 µs steps (read from source). Figures in nanoseconds that come from `tev` end in `000` (expected from section 4; not checked on a log here).
 - A missed vblank on the `drm_crtc_arm_vblank_event` path shows up as one extra refresh period in commit-to-latched, not as an error (inferred from its doc comment).
 - If `tev` were ever 0 (section 3 edge case), commit-to-latched would come out negative. A script should reject such lines (not settled whether it happens).
 
