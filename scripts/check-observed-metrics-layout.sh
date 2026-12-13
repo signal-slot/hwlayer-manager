@@ -16,9 +16,9 @@ for p in "$d"/*-metrics-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         fail=1
         continue
     fi
-    logs=$(find "$dir" -type f -name '*.log' | wc -l)
+    logs=$(find "$dir" -type f \( -name '*.log' -o -name '*.log.gz' \) | wc -l)
     if [ "$logs" -lt 3 ]; then
-        echo "FAIL $b: $stem/ holds $logs *.log files, need at least 3"
+        echo "FAIL $b: $stem/ holds $logs run log files (*.log or *.log.gz), need at least 3"
         fail=1
         continue
     fi
