@@ -138,8 +138,17 @@ rssh "chmod 755 $(q "$sdir/producer")" || exit 1
 echo "RUN-START"
 runcmd="sudo -n sh $(q "$rrun") --run-secs $runsecs --log $(q "$sdir/run.log") $(q "$sdir/$ibase") $(q "$rp")"
 [ -z "$sf" ] || runcmd="$runcmd $(q "$sf")"
-rssh "( $runcmd > $(q "$sdir/run.out") 2>&1; echo \$? > $(q "$sdir/run.exit") ) < /dev/null > /dev/null 2>&1 &" ||
-	{ echo "run start failed" >&2; exit 1; }
+# The ssh session stays open on the host side for the whole run: Torizon's
+# logind kills a session's processes when it closes (observed 2026-12-13), so
+# a remote '&' does not survive the ssh exit.
+rssh "( $runcmd > $(q "$sdir/run.out") 2>&1; echo \$? > $(q "$sdir/run.exit") ) < /dev/null > /dev/null 2>&1" </dev/null >/dev/null 2>&1 &
+runpid=$!
+i=0
+until rssh "[ -e $(q "$sdir/run.out") ]" >/dev/null 2>&1; do
+	i=$((i + 1))
+	[ "$i" -lt "$POLLS" ] || { echo "run start failed" >&2; kill "$runpid" 2>/dev/null; exit 1; }
+	sleep "$SLEEP"
+done
 
 sleep "$delay"
 echo "PRODUCER-START"
@@ -156,6 +165,7 @@ while [ "$i" -lt "$POLLS" ]; do
 	i=$((i + 1))
 	sleep "$SLEEP"
 done
+if [ "$done_run" = 1 ]; then wait "$runpid" 2>/dev/null; else kill "$runpid" 2>/dev/null; fi
 
 echo "COLLECT"
 for f in run.log run.out run.exit producer.out producer.exit; do

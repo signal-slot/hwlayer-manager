@@ -21,6 +21,7 @@ case $a in
 *"( sudo -n sh "*) lg; echo "RUNBG" >>"$S/events"; touch "$S/remote/run.exit"; exit 0 ;;
 *"/producer'"*"producer.exit"*) lg; echo "PRODUCER" >>"$S/events"; exit "${FAKE_PRC:-0}" ;;
 *"[ -f "*run.exit*) lg; [ -f "$S/remote/run.exit" ] && exit 0; exit 1 ;;
+*"[ -e "*run.out*) lg; [ -f "$S/remote/run.exit" ] && exit 0; exit 1 ;;
 *"rm -rf"*"restore"*|*"restore"*"rm -rf"*) lg; echo "CLEANUP" >>"$S/events"; exit 0 ;;
 *"mkdir -m 700"*) lg; echo "MKDIR" >>"$S/events"; exit 0 ;;
 *"chmod 755"*) lg; exit 0 ;;

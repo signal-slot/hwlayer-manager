@@ -27,6 +27,10 @@ file, printed or written. `SSH` and `SCP` override the commands (defaults
 3. Start `sudo -n sh .../am62p-r5f-run.sh --run-secs S --log .../run.log IMAGE N [STOPFILE]`
    in the background on the board (`--run-secs` default 60, `--remoteproc`
    default 0); its output goes to `run.out` and its exit status to `run.exit`.
+   The ssh that starts it stays open in the background on the host until the
+   run ends, because Torizon's logind kills a session's processes when the
+   session closes (observed 2026-12-13: a remote `&`, also under `setsid`,
+   did not survive). The script waits until `run.out` exists before step 4.
 4. Wait `--delay` seconds (default 5), then run `sudo -n .../producer` with
    everything after `--` passed verbatim (each argument quoted for the remote
    shell); stdout and stderr go to `producer.out`.
