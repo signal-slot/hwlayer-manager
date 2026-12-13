@@ -334,6 +334,30 @@ but it would not make the connector `connected`, give an EDID, or prove that
 anything receives the signal. Nothing reachable over ssh, the serial console
 or the NanoKVM tools can raise HPD.
 
+## Re-check, observed 2026-12-13
+
+A second, read-only look at the board, taken for the pending release-fence
+producer plan, at `date -u` 16:43:27 UTC on 2026-12-13, kernel `6.12.105-0-at`,
+`/proc/device-tree/model` `Atmark-Techno Armadillo-X2 Board`, uptime 10 min (the
+board had been rebooted since the session above; not by this session). Raw
+reads: [`recheck-2026-12-13.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/recheck-2026-12-13.txt).
+Status lines as printed, observed 2026-12-13:
+
+```
+/sys/class/drm/card1-HDMI-A-1/status: disconnected
+/sys/class/drm/card1-LVDS-1/status: disconnected
+```
+
+- Both connectors `enabled` = `disabled`, 0 modes, 0 EDID bytes; interrupt 209
+  (`32fd8000.hdmi`) at 0 on every CPU after 10 min of uptime; dmesg holds
+  three `Cannot find any crtc or sizes` lines from boot. — observed 2026-12-13.
+- Nothing was changed: no `detect`, no forcing, no rebind, no reboot, no
+  kernel command line change.
+- **No release-fence pending run was made**, because there is no connected
+  output (`procedure`: do not run). Fixing it still needs a person at the HDMI
+  cable / NanoKVM (inferred, as under "Cause"); the cause is not re-diagnosed
+  here. Portability evidence only; nothing about M1, M2 or M3.
+
 ## Files
 
 Raw records in
