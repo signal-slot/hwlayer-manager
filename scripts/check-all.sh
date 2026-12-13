@@ -137,7 +137,7 @@ for t in format-cut-report decode-modifiers scrub-kms-dump \
 done
 # Board regression wrapper and its page checker (synthetic pictures and logs;
 # the wrapper calls python3).
-for t in board-regression check-board-regression-page check-board-regression-all; do
+for t in board-regression board-regression-rpi5-compare check-board-regression-page check-board-regression-all; do
     f=scripts/$t.test.sh
     if [ ! -f "$f" ]; then
         echo "SKIP  script test $t: $f does not exist"
