@@ -191,7 +191,9 @@ Verdict per scene: PASS, FAIL or INCONCLUSIVE, as in the plan. The report also s
 ## 9. Open questions
 
 1. Does the Torizon kernel let root `mmap` a range of the R5F carve-out through `/dev/mem` (`CONFIG_DEVMEM`, `STRICT_DEVMEM`, `IO_STRICT_DEVMEM`)? If it does, with which memory attribute? Not read. This decides §5 and 12b.
+   **Answer, observed 2026-12-13:** yes. As root, `/dev/mem` opens (`O_RDONLY` and `O_RDWR|O_SYNC`) and one page of the carve-out maps with `PROT_READ` while no image runs. `CONFIG_DEVMEM=y`, `CONFIG_STRICT_DEVMEM=y`, `CONFIG_IO_STRICT_DEVMEM` not set. Attribute: see question 2. Details and commands: [`am62p-r5f-a53-producer-run-report-2026-12-13.md`](am62p-r5f-a53-producer-run-report-2026-12-13.md), "Step 2". A write mapping while the R5F runs is not tested (question 7).
 2. Is the A53's `/dev/mem` mapping Device or Normal non-cacheable? Unaligned stores (a `memcpy`) fault on Device memory. The producer must use aligned 32- or 64-bit stores until this is known. Not read.
+   **Answer, observed 2026-12-13:** Device. An unaligned 4-byte read and an unaligned 64-byte read through the read-only mapping got SIGBUS; aligned 32-bit and 64-byte reads worked. Aligned 32- or 64-bit accesses only. The Device sub-type (nGnRnE expected) is inferred, not observed. Report: [`am62p-r5f-a53-producer-run-report-2026-12-13.md`](am62p-r5f-a53-producer-run-report-2026-12-13.md).
 3. Which barrier on the A53 orders a non-cacheable store before a later one, as the R5F sees them (`DMB OSHST`, `DMB SY`, `DSB ST`)? The Arm manual was not read.
 4. Can the R5F's MPU on the Verdin image get a non-cacheable region over `.m3_shared`? With which Zephyr mechanism? The board definition comes from the showcase and was not read (`m3-03-cache-coherency-source.md`, "Not answered").
 5. Is the DSS `dma-coherent` on this kernel? Not found (same study).
