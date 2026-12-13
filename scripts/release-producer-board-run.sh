@@ -35,6 +35,7 @@ if [ "$dry" = 1 ]; then
 	step "4 $guard stop $state (restore on EXIT, INT, TERM)"
 	step "5 $harness $* | tee $out/run-output.txt; status to $out/exit-status.txt"
 	step "6 dmesg lines of the run > $out/dmesg.txt"
+	step "6b count release fences from $out/run-output.txt > $out/pending-counts.txt (also to stdout)"
 	step "7 $guard restore $state; ls /tmp > $out/board-tmp-after.txt"
 	exit 0
 fi
@@ -107,6 +108,30 @@ echo "$status" > "$out/exit-status.txt"
 
 # 6
 dmesg 2>/dev/null | tail -n +$((dmesg_before + 1)) > "$out/dmesg.txt"
+
+# 6b: counts from run-output.txt; a failure here never changes the exit status.
+awk '
+$1 == "release_fence" { rcv++; if ($0 ~ / signalled_on_receipt=no( |$)/) no++ }
+$1 == "release_fence_wait" {
+	w++
+	if ($0 ~ / was_pending=yes( |$)/) {
+		py++
+		for (i = 2; i <= NF; i++)
+			if (substr($i, 1, 8) == "wait_us=") {
+				v = substr($i, 9) + 0
+				if (!have || v > mx) mx = v
+				have = 1
+			}
+	}
+}
+END {
+	print "release_fences_received=" rcv + 0
+	print "signalled_on_receipt_no=" no + 0
+	print "waits=" w + 0
+	print "waits_was_pending_yes=" py + 0
+	print "pending_wait_us_max=" (have ? mx : "none")
+}' "$out/run-output.txt" > "$out/pending-counts.txt" 2>/dev/null
+cat "$out/pending-counts.txt"
 
 # 7 (the EXIT trap restores and lists /tmp)
 exit "$status"

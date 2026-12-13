@@ -9,16 +9,22 @@ fills in the `<placeholders>`; the layout follows
 python3 -I scripts/release-producer-page-skeleton.py \
     --board rpi4 --soc-label 'BCM2711, vc4' --date 2026-12-13 \
     --raw-dir release-producer-rpi4-2026-12-13 \
-    [--summary summary.txt] > docs/fences/release-producer-rpi4-2026-12-13.md
+    [--pending] [--summary summary.txt] > docs/fences/release-producer-rpi4-2026-12-13.md
 ```
 
 - `--board`: lowercase slug (`rpi4`, `stm32mp257f-dk`).
 - `--soc-label`: free text for the title.
 - `--date`: `YYYY-MM-DD`, a real calendar date; otherwise exit 2.
 - `--raw-dir`: raw directory, relative to `docs/fences` (no `..`, not absolute).
+- `--pending`: page of an `--early-release` run. Title reads `Pending
+  release-fence producer run on <board> ...`, the pinned command shows
+  `--early-release`, and rows for `received_pending_on_receipt`,
+  `waits_on_pending`, `pending_wait_us_max`, `pending_wait_us_median` are
+  added as placeholders unless the summary supplies them.
 - `--summary`: text output of `scripts/release-producer-summary.py`, treated as
-  opaque: the first line starting `verdict` is quoted in the Verdict section
-  (a `BLOCKED` verdict is flagged), `key=value` lines become table rows, and the
+  opaque: the first line starting `verdict` or `RELEASE_PRODUCER_VERDICT` is quoted in the Verdict section
+  (a `BLOCKED` verdict is flagged), lines that are only `key=value` (such as `pending-counts.txt`) and the
+  fields of a `release_producer_summary` line become table rows, and the
   whole text is pasted verbatim into a fenced block. Without it the figures and
   verdict are placeholders.
 
