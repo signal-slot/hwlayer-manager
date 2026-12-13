@@ -1,0 +1,118 @@
+== lsmod
+Module                  Size  Used by
+joydev                 28672  0
+cdc_mbim               16384  0
+cdc_wdm                24576  1 cdc_mbim
+cdc_ncm                36864  1 cdc_mbim
+rndis_host             20480  0
+cdc_ether              16384  2 cdc_ncm,rndis_host
+usbnet                 40960  4 cdc_mbim,cdc_ncm,rndis_host,cdc_ether
+ch341                  20480  0
+usbserial              49152  1 ch341
+cdc_acm                36864  0
+nft_masq               12288  1
+nft_nat                12288  2
+nft_fib_ipv4           12288  1
+nft_fib                12288  1 nft_fib_ipv4
+xt_connmark            12288  6
+xt_conntrack           12288  4
+xt_MASQUERADE          16384  2
+xt_tcpudp              16384  0
+xt_mark                12288  2
+nft_compat             16384  14
+nft_chain_nat          12288  5
+nf_nat                 45056  4 nft_nat,nft_masq,nft_chain_nat,xt_MASQUERADE
+nf_conntrack          126976  6 xt_conntrack,nf_nat,nft_nat,xt_connmark,nft_masq,xt_MASQUERADE
+nf_defrag_ipv6         20480  1 nf_conntrack
+nf_defrag_ipv4         12288  1 nf_conntrack
+tun                    57344  16
+nf_tables             258048  127 nft_compat,nft_nat,nft_fib_ipv4,nft_masq,nft_chain_nat,nft_fib
+zram                   45056  2
+842_decompress         16384  1 zram
+842_compress           20480  1 zram
+lz4hc_compress         20480  1 zram
+lz4_compress           24576  1 zram
+binfmt_misc            20480  1
+pwm_fan                20480  0
+snd_soc_simple_card    20480  0
+gpio_ir_recv           12288  0
+rtw88_8822ce           12288  0
+snd_soc_rt5616         57344  1
+snd_soc_simple_card_utils    24576  1 snd_soc_simple_card
+rc_core                49152  2 gpio_ir_recv
+snd_soc_rl6231         16384  1 snd_soc_rt5616
+rtw88_8822c           462848  1 rtw88_8822ce
+display_connector      16384  0
+rk805_pwrkey           12288  0
+btusb                  65536  0
+rtw88_pci              24576  1 rtw88_8822ce
+rockchip_rng           12288  0
+rng_core               20480  1 rockchip_rng
+rtw88_core            159744  2 rtw88_pci,rtw88_8822c
+btmtk                  28672  1 btusb
+rockchip_rga           20480  0
+btrtl                  28672  1 btusb
+snd_soc_rockchip_i2s_tdm    28672  6
+snd_soc_hdmi_codec     20480  2
+hantro_vpu            262144  0
+btbcm                  20480  1 btusb
+rockchip_vdec         114688  0
+synopsys_hdmirx        45056  0
+v4l2_jpeg              12288  1 hantro_vpu
+snd_soc_core          217088  5 snd_soc_rockchip_i2s_tdm,snd_soc_rt5616,snd_soc_hdmi_codec,snd_soc_simple_card_utils,snd_soc_simple_card
+videobuf2_dma_sg       16384  1 rockchip_rga
+v4l2_vp9               20480  2 rockchip_vdec,hantro_vpu
+v4l2_dv_timings        32768  1 synopsys_hdmirx
+snd_compress           24576  1 snd_soc_core
+v4l2_h264              16384  2 rockchip_vdec,hantro_vpu
+videobuf2_dma_contig    20480  3 rockchip_vdec,synopsys_hdmirx,hantro_vpu
+panthor               143360  0
+snd_pcm_dmaengine      12288  1 snd_soc_core
+v4l2_mem2mem           28672  3 rockchip_vdec,hantro_vpu,rockchip_rga
+rocket                 32768  0
+videobuf2_memops       16384  2 videobuf2_dma_contig,videobuf2_dma_sg
+drm_gpuvm              32768  1 panthor
+videobuf2_v4l2         20480  5 rockchip_vdec,synopsys_hdmirx,hantro_vpu,rockchip_rga,v4l2_mem2mem
+btintel                53248  1 btusb
+snd_pcm               122880  5 snd_soc_hdmi_codec,snd_compress,snd_soc_simple_card_utils,snd_soc_core,snd_pcm_dmaengine
+drm_exec               12288  2 drm_gpuvm,panthor
+mac80211              995328  2 rtw88_pci,rtw88_core
+videodev              253952  6 rockchip_vdec,synopsys_hdmirx,videobuf2_v4l2,hantro_vpu,rockchip_rga,v4l2_mem2mem
+snd_timer              40960  1 snd_pcm
+bluetooth             737280  6 btrtl,btmtk,btintel,btbcm,btusb
+snd                    86016  5 snd_soc_hdmi_codec,snd_timer,snd_compress,snd_soc_core,snd_pcm
+libarc4                12288  1 mac80211
+soundcore              12288  1 snd
+videobuf2_common       53248  9 rockchip_vdec,synopsys_hdmirx,videobuf2_dma_contig,videobuf2_v4l2,hantro_vpu,rockchip_rga,videobuf2_dma_sg,v4l2_mem2mem,videobuf2_memops
+gpu_sched              45056  2 rocket,panthor
+mc                     53248  6 rockchip_vdec,videodev,videobuf2_v4l2,hantro_vpu,videobuf2_common,v4l2_mem2mem
+drm_shmem_helper       24576  2 rocket,panthor
+cfg80211              913408  2 rtw88_core,mac80211
+rfkill                 28672  3 bluetooth,cfg80211
+sch_fq_codel           20480  11
+ledtrig_netdev         20480  0
+nfnetlink              16384  4 nft_compat,nf_tables
+ip_tables              28672  0
+x_tables               36864  7 xt_conntrack,nft_compat,xt_tcpudp,xt_connmark,ip_tables,xt_MASQUERADE,xt_mark
+autofs4                45056  2
+btrfs                1568768  0
+blake2b_generic        16384  0
+xor                    12288  1 btrfs
+xor_neon               16384  1 xor
+raid6_pq               94208  1 btrfs
+rtc_hym8563            16384  1
+phy_rockchip_snps_pcie3    16384  1
+phy_rockchip_samsung_hdptx    28672  6
+spi_rockchip_sfc       20480  0
+rockchipdrm           212992  0
+r8169                 110592  0
+dw_hdmi_qp             24576  1 rockchipdrm
+dw_hdmi                49152  1 rockchipdrm
+dw_dp                  24576  1 rockchipdrm
+dw_mipi_dsi            16384  1 rockchipdrm
+dw_mipi_dsi2           16384  1 rockchipdrm
+analogix_dp            45056  1 rockchipdrm
+drm_display_helper    143360  5 rockchipdrm,dw_hdmi,analogix_dp,dw_hdmi_qp,dw_dp
+cec                    49152  3 synopsys_hdmirx,drm_display_helper,dw_hdmi
+drm_dp_aux_bus         12288  1 rockchipdrm
+adc_keys               12288  0
