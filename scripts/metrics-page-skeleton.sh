@@ -1,18 +1,19 @@
 #!/bin/sh
 # metrics-page-skeleton.sh - print a dated skeleton of an observed board-metrics page.
 # Usage: metrics-page-skeleton.sh --soc SLUG --date YYYY-MM-DD --board NAME
-#          [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N]
+#          [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]
 # See scripts/metrics-page-skeleton-README.md. Prints markdown to stdout.
 # Exit: 0 ok, 2 usage error.
 set -eu
 
 usage() {
-    echo "usage: $0 --soc SLUG --date YYYY-MM-DD --board NAME [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N]" >&2
+    echo "usage: $0 --soc SLUG --date YYYY-MM-DD --board NAME [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]" >&2
     exit 2
 }
 
-soc= date= board= info= metrics= variant= runs=3
+soc= date= board= info= metrics= variant= runs=3 guarded=0
 while [ $# -gt 0 ]; do
+    if [ "$1" = --guarded ]; then guarded=1; shift; continue; fi
     [ $# -ge 2 ] || usage
     case $1 in
     --soc) soc=$2 ;;
@@ -124,6 +125,31 @@ and are not comparable with default-scene runs. $tag
 EOT
 else
     echo "none"
+fi
+
+if [ "$guarded" = 1 ]; then
+    cat <<EOT
+
+## Display guard
+
+This session ran under the display guard (\`scripts/display-guard.sh\`): the
+display units below were stopped for the runs and restored afterwards. A
+failed restore is a finding, not a footnote: record it here, with the
+console or reset recovery that brought the board back. Every row stays
+\`not measured\` until it is filled from the logs or from ssh.
+
+Units stopped (from the \`DISPLAY-GUARD stopped <unit>\` lines): TODO, not measured.
+
+Restore log: [\`$soc-metrics-$date/restore.log\`]($soc-metrics-$date/restore.log)
+
+| Unit | Restore result | Tag |
+|------|----------------|-----|
+| TODO (one row per stopped unit) | TODO (\`DISPLAY-GUARD restored <unit> active\` or \`restore-failed\`) | not measured |
+| Weston active again, confirmed over ssh (systemctl is-active) | TODO | not measured |
+
+Restore failure and recovery (console or reset): TODO, not measured (write
+\`none\` once the restore log shows every unit active again).
+EOT
 fi
 
 cat <<EOT
