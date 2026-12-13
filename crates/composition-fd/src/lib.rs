@@ -20,7 +20,10 @@
 //!
 //! On Linux it also holds the [`sw_sync`] module, a kernel `sw_sync`
 //! timeline that in-fence tests (`tools/drm-harness`) use as a fence source
-//! they control, so that they need no `unsafe` of their own.
+//! they control, so that they need no `unsafe` of their own, and the
+//! [`vgem`] module, the same for kernels without `CONFIG_SW_SYNC`: a fence
+//! attached to a `vgem` buffer and signalled on demand, exported as a
+//! `sync_file` through [`dma_buf`].
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -38,11 +41,20 @@
 //!   installs;
 //! - `sync_file` (Linux only): the same `ioctl` declaration and one call
 //!   site for `SYNC_IOC_FILE_INFO`, used for the count and again for the
-//!   fence array (a `Vec` this crate owns).
+//!   fence array (a `Vec` this crate owns);
+//! - `vgem` (Linux only): the same `ioctl` declaration, one call site in
+//!   `drm_ioctl` shared by `DRM_IOCTL_VERSION`, `DRM_IOCTL_MODE_CREATE_DUMB`,
+//!   `DRM_IOCTL_VGEM_FENCE_ATTACH`, `DRM_IOCTL_VGEM_FENCE_SIGNAL`,
+//!   `DRM_IOCTL_PRIME_HANDLE_TO_FD` and `DRM_IOCTL_GEM_CLOSE`, the private
+//!   `unsafe trait DrmArg` and its six `unsafe impl`s that tie each
+//!   argument struct to its request, and one `from_raw_fd` adopting the
+//!   dma-buf descriptor `DRM_IOCTL_PRIME_HANDLE_TO_FD` installs; its test
+//!   module adds a `poll` declaration and call for the ignored kernel round
+//!   trip.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`
-//! round trip is an `#[ignore]`d test.
+//! and `vgem` round trips are `#[ignore]`d tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -55,6 +67,9 @@ pub mod sync_file;
 
 #[cfg(target_os = "linux")]
 pub mod dma_buf;
+
+#[cfg(target_os = "linux")]
+pub mod vgem;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
