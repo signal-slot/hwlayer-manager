@@ -83,10 +83,10 @@ Board clock: `date -u` on the board read 2026-12-10, so the page date is the boa
 `pending-counts.txt` (`out/`, observed 2026-12-10): `release_fences_received=1198`, `signalled_on_receipt_no=1198`, `waits=1198`, `waits_was_pending_yes=1198`, `pending_wait_us_max=15073`.
 
 ## Verdict
-
+From the summary (the verdict line near the top of this page), observed 2026-12-10:
 From the summary, observed 2026-12-10:
 
-> `RELEASE_PRODUCER_VERDICT PASS 1198 fences sent and received, 1198 waited signalled, 0 unwaited`
+> The verdict is the `RELEASE_PRODUCER_VERDICT` line quoted above, PASS: 1198 fences sent and received, 1198 waited signalled, 0 unwaited.
 
 ## What this does not show
 
