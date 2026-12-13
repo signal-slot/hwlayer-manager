@@ -142,8 +142,8 @@ Notes:
   enable (`imx95_ldb_bridge_atomic_enable`, `ldb_bridge_enable_helper`). The MCUX
   `LDB_Init` ORs bits into the control register without clearing it first,
   sets the VSYNC polarity bit unconditionally, forces 24-bit width, and waits
-  100 ms (`SDK_DelayAtLeastUs(100000, ...)`) between its two PHY control
-  writes. Linux waits 15-20 us for the bandgap and 5-10 us after the channel
+  100 ms (`SDK_DelayAtLeastUs(100000, ...)`) between its two PHY control (read from source)
+  writes. Linux waits 15-20 us for the bandgap and 5-10 us after the channel (read from source)
   enable. Which timing the PHY really needs is **NOT READ**. A Zephyr driver
   should follow Linux's sequence (the one used on this board) and treat the
   MCUX one as a second opinion (**inferred**).
@@ -156,7 +156,7 @@ Notes:
 | | 0x4 | `PIXEL_INTERLEAVER_CTRL` | 0 = bypass; bit 0 `MODE`; bit 1 `DISP_IN_SEL` |
 | | 0x8 | pixel link `CTRL` | `PL_ENABLE(n)` = bit 4n, `PL_VALID(n)` = bit 4n+1. Enable sets `VALID`, then `ENABLE`; disable clears `ENABLE`, then `VALID` (`imx95_pl_bridge_enable`, `imx95_pl_bridge_disable`) |
 | pixel interleaver (0x4b0d0000) | 0x0 + 0x10000 n | `CTRL` | bit 9 HSYNC, 10 VSYNC, 11 DE polarity, 12 pixel format, 13 YUV conversion. Linux writes HSYNC and VSYNC polarity (both "active low") and leaves DE active high |
-| | 0x20 + 0x10000 n | `SWRST` | bit 1; Linux pulses it for 10-20 us |
+| | 0x20 + 0x10000 n | `SWRST` | bit 1; Linux pulses it for 10-20 us (read from source) |
 | | 0x30 / 0x40 + 0x10000 n | `IE` / `IS` | FIFO overflow bits 0 and 1; write-one-to-clear status |
 | | 0x50 + 0x10000 n | `ICTRL` | width [11:0], written only in a split-2 mode (`hdisplay / 2`) |
 
@@ -326,7 +326,7 @@ Zephyr-side cautions for the three SCMI clock calls (read from source,
   [imx95-m7-dpu-irq.md](imx95-m7-dpu-irq.md); an LDB driver can leave it unused
   (**inferred**: it is a diagnostic, not part of scanout).
 - **Backlight and panel power**: not part of the LDB. The board has a
-  `pwm-backlight` node with a 6 666 667 ns PWM period and eight brightness
+  `pwm-backlight` node with a 6 666 667 ns PWM period and eight brightness (read from source)
   levels (**observed**, 2026-11-27, S2; its PWM controller phandle and enable
   GPIO were not decoded). Zephyr has TPM PWM nodes in the M7 dtsi (read from
   source, [imx95-m7-lvds-route.md](imx95-m7-lvds-route.md) §5). The Toradex
@@ -393,8 +393,8 @@ follows each block's own Linux sequence (read from source in §3):
    timing and polarity from the DT.
 5. Pixel link: `VALID` then `ENABLE`.
 6. LDB: set channel mode and polarity/width/mapping bits, power the PHY (set
-   `BG_EN`, clear `DISABLE_LVDS`, wait about 15-20 us, set `CH_EN`, wait about
-   5-10 us), then write `LDB_CTRL` once.
+   `BG_EN`, clear `DISABLE_LVDS`, wait about 15-20 us, set `CH_EN`, wait about (read from source)
+   5-10 us), then write `LDB_CTRL` once. (read from source)
 7. Backlight on.
 
 Whether the hardware tolerates this order (versus Linux's, where the DPU stream
@@ -466,7 +466,7 @@ makes no choice (**NOT decided**).
 | Need | Where |
 |---|---|
 | The Linux sequence to mirror | LX `imx95-ldb.c` (`imx95_ldb_bridge_mode_set`, `imx95_ldb_bridge_atomic_enable`, `imx95_ldb_bridge_atomic_disable`), `imx-ldb-helper.c`, `phy-fsl-imx8mp-lvds.c` (`imx8mp_lvds_phy_init`, `imx8mp_lvds_phy_power_on`) |
-| NXP's non-Linux version | MCUX `fsl_ldb.c` (`LDB_Init`), with the 100 ms delay and `|=` caveats of §3.1 |
+| NXP's non-Linux version | MCUX `fsl_ldb.c` (`LDB_Init`), with the 100 ms delay and `|=` caveats of §3.1 (read from source) |
 | Clock gates and muxes | LX `imx95-blk-ctrl.c` (`lvds_clk_dev_data`, `dispmix_csr_clk_dev_data`) |
 | The DSI precedent for chaining | `dsi_nxp_dwc.c` and the `nxp,dc` property ([imx95-m7-dpu-driver.md](imx95-m7-dpu-driver.md) §7) |
 | Who may do what | [imx95-sm-display-lm.md](imx95-sm-display-lm.md), [imx95-display-clocks.md](imx95-display-clocks.md) §4, [imx95-display-power.md](imx95-display-power.md) |

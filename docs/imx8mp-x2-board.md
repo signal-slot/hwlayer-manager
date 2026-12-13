@@ -155,7 +155,7 @@ That means:
   background-colour property (observed 2026-11-28).
 
 What composition-drm derives (`probe` header, observed 2026-11-28): one
-output (CRTC 37, 1920x1080 @ 60.000 Hz), and two primary planes with zpos
+output (CRTC 37, 1920x1080 @ 60.000 Hz), and two primary planes with zpos (observed 2026-11-28)
 fixed 0, plane alpha false, blend [premultiplied], scaling not claimed and
 the same seven formats. Plane 32 has outputs `0b0`, because its CRTC drives
 no connector.
@@ -468,7 +468,7 @@ VERDICT lcdif_probe: DONE
 ### Alpha channel and the picture
 
 Observed 2026-11-30
-([`lcdif-alpha-90s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)).
+([`lcdif-alpha-90s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)). (observed 2026-11-30)
 Three full-screen buffers were committed in turn without the modeset flag
 and held for 90 s each. Every one stores #ff8000 in all four quadrants, with
 alpha 0x00, 0x40, 0xc0 and 0xff (top left, top right, bottom left, bottom
@@ -513,7 +513,7 @@ pattern. Observed 2026-11-30:
 - KVM caveat: the screenshot tool returns the frame from the previous
   request. So two calls were made back to back in each hold, and the second
   frame was kept. The first run (`--seconds 40`,
-  [`lcdif-alpha-40s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3))
+  [`lcdif-alpha-40s.txt`](platform-capabilities.md#nxp-imx8m-plus-lcdifv3)) (observed 2026-11-30)
   printed the same `RESULT` lines and also gave `VERDICT: PASS` for
   "ignored". Its "AB24" frame was a late AR24 frame, so its frames are not
   kept (observed 2026-11-30). After each run's `RESTORE ok` the KVM showed

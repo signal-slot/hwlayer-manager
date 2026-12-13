@@ -74,7 +74,7 @@ Error mapping: SM status `DENIED` becomes `-EACCES`, `NOT_FOUND` `-ENOENT`,
 | MU doorbell | channel to GenInt trigger mask | `drivers/mbox/mbox_nxp_imx_mu.c:34-39,60-70` |
 | NXP shmem vendor hook | optional CRC32 over the message (`res1[0]==3`) | `drivers/firmware/scmi/nxp/shmem.c:17-50` |
 | Init order | `CONFIG_MBOX_INIT_PRIORITY=0`; SCMI protocols at `PRE_KERNEL_1`; `soc_init` at `PRE_KERNEL_2` | `boards/nxp/imx95_evk/imx95_evk_mimx9596_m7_defconfig:11-16`, `drivers/firmware/scmi/mailbox.c:133`, `soc.c:500` |
-| Reply wait | semaphore timeout default 500 us (`ARM_SCMI_CHAN_SEM_TIMEOUT_USEC`), polling optional | `drivers/firmware/scmi/Kconfig` |
+| Reply wait | semaphore timeout default 500 us (`ARM_SCMI_CHAN_SEM_TIMEOUT_USEC`), polling optional | `drivers/firmware/scmi/Kconfig` (read from source) |
 
 One channel (MU5 ch 0, shmem `0x44611000`) serves all protocols; there are no
 per-protocol channels in this DT. The addresses are upstream's EVK defaults

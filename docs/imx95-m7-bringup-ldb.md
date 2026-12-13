@@ -69,7 +69,7 @@ Limits, stated plainly:
 
 Single LVDS link, channel 0, 24-bit SPWG, the 1280 x 800 panel of
 [imx95-verdin-lvds-panel.md](imx95-verdin-lvds-panel.md) (typical pixel clock
-71.1 MHz). Offsets are within the block named in the "Register / ID" column.
+71.1 MHz). Offsets are within the block named in the "Register / ID" column. (read from source)
 Block bases are `dispmix_csr` 0x4b010000, `lvds_csr` 0x4b0c0000, pixel
 interleaver 0x4b0d0000 (SoC addresses from the DT, not board addresses).
 
@@ -149,8 +149,8 @@ interleave with the DPU's own steps. The DPU note owns that interleaving.
 4. **Which DPU display stream feeds the LDB.** Linux sends stream 0 to LDB
    channel 0 (`CH0_MODE` = 1). The MCUX example picks display 1 for LVDS, and
    Zephyr's DPU driver hard-codes 0x4B780000. Unsettled (same note, §3.4).
-5. **Exact PLL pair for another pixel clock.** Only the 2986.2 / 497.7 MHz pair
-   for 71.1 MHz is on record. Whether `LDBPLL` can hit exactly 7 x an arbitrary
+5. **Exact PLL pair for another pixel clock.** Only the 2986.2 / 497.7 MHz pair (read from source)
+   for 71.1 MHz is on record. Whether `LDBPLL` can hit exactly 7 x an arbitrary (read from source)
    rate is the SM's fractional-PLL code, not read.
 6. **Is the interleaver reset required**, and can step 11 be skipped on one
    channel? Not read.

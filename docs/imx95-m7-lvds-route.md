@@ -70,14 +70,14 @@ All offsets are from the DT base of the named syscon.
 - `dispmix_csr` assigns `DISPAXI` and `DISPOCRAM` = 400 MHz (parent `SYSPLL1_PFD1`) and `DISPAPB` = 133.333 MHz (parent `SYSPLL1_PFD1_DIV2`) through `assigned-clocks` (read from source, NXP pin). On the board `dispocram` is 400 MHz and `dispapb` 133.333 MHz but **`dispaxi` is 800 MHz**, not 400 (**observed** 2026-11-27, `clk_summary` in [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt)); why differs is **NOT READ** (the Toradex tree or the SM may set it). Do not use 400 MHz for `DISPAXI` as a board fact.
 - `ldb_pll_div7` is a DT `fixed-factor-clock` (1/7) of `IMX95_CLK_LDBPLL`. It is the parent of `lvds_di0/1_gate`; `ldb_phy_div` is a 1-bit power-of-two divider of `ldbpll` and parents `lvds_ch0/1_gate`. All four gates set `CLK_SET_RATE_PARENT`.
 - The LDB driver (`imx95_ldb_bridge_mode_set`) does `clk_set_rate(ldb_di<N>, mode_clock*1000)`. Propagated up, this makes LDBPLL = 7 x pixel clock (the PLL is an SCMI-owned clock). `ldb_vco` is only enabled, never rate-set, in the files read.
-- `mode_valid`: clock > 330 MHz rejected; a single channel rejects > 165 MHz. `DPU95_FRAMEGEN_MAX_CLOCK` is **NOT READ**.
+- `mode_valid`: clock > 330 MHz rejected; a single channel rejects > 165 MHz. `DPU95_FRAMEGEN_MAX_CLOCK` is **NOT READ**. (read from source)
 - The PHY driver uses the `apb` clock (`DISPAPB`) around each register access. The pixel interleaver and the pixel link use `DISPAPB` too.
 - The DPU enables `ldb` (`ldb_pll_div7`) then `ldb_vco`, in that order read as `clk_prepare_enable(clk_ldb_vco)` then `clk_prepare_enable(clk_ldb)`; disable reverses.
 
 ### 3.3 Bring-up order for one LVDS channel (read from source; the sequence is the Linux one, not a hardware requirement)
 
 `mode_set`: resume the device (runtime-resume writes `LDB_CTRL` = 0), `phy_init` (writes PHY control = `CC_ADJ(2) | PRE_EMPH_EN | PRE_EMPH_ADJ(3)`), set the DI clock rate, build `ldb_ctrl` shadow (VSYNC_ADJ_EN, polarity, width/JEIDA, split).
-`atomic_enable`: enable the ch and di gates; set CH mode (to DI0 for channel 0; to DI1 for channel 1 when not split); `phy_power_on` (set `BG_EN`, clear `DISABLE_LVDS`, wait 15-20 us if the bandgap was off, then set `CH_EN`, wait 5-10 us); last, write the whole `LDB_CTRL` shadow.
+`atomic_enable`: enable the ch and di gates; set CH mode (to DI0 for channel 0; to DI1 for channel 1 when not split); `phy_power_on` (set `BG_EN`, clear `DISABLE_LVDS`, wait 15-20 us if the bandgap was off, then set `CH_EN`, wait 5-10 us); last, write the whole `LDB_CTRL` shadow. (read from source)
 Elsewhere in the chain: the pixel interleaver (reset, polarity, optional split) and the pixel link (`VALID`, then `ENABLE`; disable reverses) are enabled by the DRM bridge chain; the DPU frame generator sets `CLOCK_CTRL` and enables the clocks.
 Dual-link: split mode sets `LVDS_PHY_DIV2`, powers both PHYs; the even/odd pixel order is rejected.
 

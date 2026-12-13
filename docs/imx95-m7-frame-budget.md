@@ -23,7 +23,7 @@ in [imx95-m7-latch-measure.md](imx95-m7-latch-measure.md); the event grammar in
 From the panel's original timing set (read in the panel doc, section 3; the
 board's live node matches it, observed 2026-11-27 there), the typ values are
 1280 x 800 active, h porches 60 + 60, hsync 40, v porches 7 + 7, vsync 9, pixel
-clock 71.1 MHz.
+clock 71.1 MHz. (read from source)
 
 | Quantity | Value | Tag |
 |---|---|---|
@@ -42,7 +42,7 @@ depends on the pixel clock the M7 or Linux programs through SCMI, which the
 panel doc leaves open; it is **not measured**. All budget lines below are
 fractions of "one refresh period" so they carry over if the clock differs.
 
-The core clock is nominally 800 MHz (dtsi value, read in the latch note, section
+The core clock is nominally 800 MHz (dtsi value, read in the latch note, section (read from source)
 3.1), which would make one frame about 13.3 million core cycles (inferred). The
 real clock is not known (not measured); the run must read it from the running
 system.
@@ -80,7 +80,7 @@ take if the frame is to stay on time (inferred); it is not a target from the SoW
 | Line | Bound or expectation | Tag | Would be measured by | Trace events |
 |---|---|---|---|---|
 | P1 producer fill | outside the engine; reported separately from the M-4 engine cost (m2-comparison-plan.md M-4) | not measured | cycle counter around the fill in the application | none in the engine format; a platform line pair, as `commit` `dur=` is |
-| P2 planning, host | a host-only median of about 140 ns for 1 layer on 2 planes up to about 770 ns for 4 layers on 16 planes, with the fake backend's trivial `check` (host-metrics.md, desktop host, not M7) | host timing only | not applicable on the M7 | not applicable |
+| P2 planning, host | a host-only median of about 140 ns for 1 layer on 2 planes up to about 770 ns for 4 layers on 16 planes, with the fake backend's trivial `check` (host-metrics.md, desktop host, not M7) | host timing only | not applicable on the M7 | not applicable (read from source) |
 | P2 planning, M7 | stage A has one layer and stage B two; the planner search is bounded by the engine's limits. Expected to be a small fraction of the period; the M7 cost is unknown because the core, cache state and compiler differ from the host | not measured | cycle counter before and after the FFI validate call, written as `dur=` on the `validate` line | `validate` (`dur`, `result`, `n`, `assign`); `check` for the backend's per-candidate verdicts |
 | P3 backend commit | cache clean of the changed buffer range plus a handful of DPU register writes plus the shadow-load trigger; its cost scales with the buffer bytes cleaned (design in [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md)) | not measured | cycle counter after the clean to the return of the commit call, as `dur=`; the clean is stamped separately and the report says which | `commit` (`t`, `dur`, `sub`, `result`) |
 | P3 stock driver | `display_write` blocks on a semaphore until the shadow-load interrupt (latch note, section 2), so the stock driver folds P3 and P4 into one span | not measured | a patched driver copy that stamps the ISR (latch note, section 2, consequence 1) separates them | `commit`, `latched` with `tev` |
@@ -109,7 +109,7 @@ visible as a `dropped` or `latch_timeout`, never silent.
 
 Two accounting caveats (inferred):
 
-- The 32768 Hz LPTMR tick (about 30.5 µs) is too coarse for these lines; the
+- The 32768 Hz LPTMR tick (about 30.5 µs) is too coarse for these lines; the (inferred)
   budget needs the DWT cycle counter (latch note, sections 3.1, 3.2).
 - Logging in the measured path adds cycles to P3 and P4. The log is a RAM ring
   of raw counts written out after the run (latch note, section 5); if the
