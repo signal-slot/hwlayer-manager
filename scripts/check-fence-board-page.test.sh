@@ -175,4 +175,33 @@ out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad out-fence page" 1 'no VE
 mkrel; cp "$R" "$work/tree/docs/fences/"; sed -i '/^RELEASE_PRODUCER_VERDICT/d' "$work/tree/docs/fences/release-producer-b1-2026-12-11.md"
 out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad release-producer page" 1 'no RELEASE_PRODUCER_VERDICT'
 
+# ---- in-fence-screen pages ----
+SG=$fx/good/in-fence-screen-b1-2026-12-11.md
+S=$work/in-fence-screen-b1-2026-12-11.md
+mksc() { cp "$SG" "$S"; }
+run "$SG"; check "screen good fixture" 0 '^ok$'
+mksc; sed -i '/^SCREEN-SIGNALLED/d' "$S"
+run "$S"; check "screen (a) missing SCREEN-SIGNALLED" 1 'no SCREEN-SIGNALLED'
+mksc; sed -i '/^SCREEN-HELD/d' "$S"
+run "$S"; check "screen (a) missing SCREEN-HELD" 1 'no SCREEN-HELD'
+mksc; sed -i 's/^SCREEN-HELD FRAME-A.*/SCREEN-HELD NO-PICTURE observed 2026-12-11 KVM showed no picture/;/held.jpg/d' "$S"
+run "$S"; check "screen NO-PICTURE needs no jpg" 0 '^ok$'
+mksc; sed -i 's/^SCREEN-HELD FRAME-A.*/SCREEN-HELD NOT-MEASURED not measured/;/held.jpg/d' "$S"
+run "$S"; check "screen NOT-MEASURED needs no jpg" 0 '^ok$'
+for k in no-signalled duplicate-held malformed no-tag no-log no-jpg empty-reason bad-f4; do
+    run "$fx/bad/in-fence-screen-$k-b1-2026-12-11.md"; check "screen fixture bad/$k" 1 ''
+done
+run "$fx/bad/in-fence-screen-duplicate-held-b1-2026-12-11.md"; check "screen (a) duplicate" 1 'duplicate SCREEN-HELD'
+run "$fx/bad/in-fence-screen-malformed-b1-2026-12-11.md"; check "screen (a) malformed" 1 'has no FRAME-A'
+run "$fx/bad/in-fence-screen-empty-reason-b1-2026-12-11.md"; check "screen (a) empty reason" 1 'empty reason'
+run "$fx/bad/in-fence-screen-bad-f4-b1-2026-12-11.md"; check "screen (a) bad F4 form" 1 'SCREEN-F4-x has no FRAME-A'
+run "$fx/bad/in-fence-screen-no-tag-b1-2026-12-11.md"; check "screen (b) no observed tag" 1 'neither "observed 2026-12-11"'
+run "$fx/bad/in-fence-screen-no-log-b1-2026-12-11.md"; check "screen (c) no harness log" 1 'harness log'
+run "$fx/bad/in-fence-screen-no-jpg-b1-2026-12-11.md"; check "screen (d) no jpg" 1 'no reference to a .jpg'
+mksc; sed -i 's/held.jpg/held.png/' "$S"
+run "$S"; check "screen (d) png is not jpg" 1 'no reference to a .jpg'
+mksc; sed -i '/^VERDICT fence-hold/d' "$S"
+run "$S"; check "screen page also gets in-fence rules" 1 'no VERDICT fence-hold'
+mkpage "$P"; run "$P"; check "plain in-fence page unaffected by screen rules" 0 '^ok$'
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
