@@ -1,0 +1,30 @@
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=fences args="--device /dev/dri/card0 --connector LVDS-1 --profile generic --trace <dir>/trace.log fences"
+FENCE-SOURCE none reason=permission-denied
+FENCE-WRITEBACK absent (not used)
+plane 31: IN_FENCE_FD yes
+plane 41: IN_FENCE_FD yes
+crtc 38: OUT_FENCE_PTR yes
+VERDICT fence-hold BLOCKED no fence source
+VERDICT fence-signal BLOCKED no fence source
+VERDICT fence-error BLOCKED no fence source
+session scenario=fences source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=fixed:0 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=fixed:1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+step label=fence-badfd-a expect="frame A: red rectangle over green full screen" t_ns=404726071509
+assign step=fence-badfd-a layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=fence-badfd-a layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=fence-badfd-a layers=2 assigned=2 planes=31,41
+fence_badfd case=negative value=-2 path=test-only refused=true result=EINVAL
+fence_badfd case=closed value=7 path=test-only refused=true result=EINVAL
+fence_badfd_engine error=Backend(Platform(22))
+fence_badfd case=not-sync-file value=7 path=engine refused=true result=EINVAL
+step label=fence-badfd-b-unfenced expect="frame B: blue rectangle over yellow full screen" t_ns=404781262961
+fence_badfd_result a_stayed=true b_usable=yes
+VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22
+VERDICT fence-timeout BLOCKED no fence source
+SUMMARY passed=1 failed=0 blocked=4
+trace lines=13 failed=0
+DISPLAY-GUARD none
+exit=3
