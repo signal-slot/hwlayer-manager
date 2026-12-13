@@ -54,6 +54,10 @@ pub struct Options {
     /// `revoke`: milliseconds of further commits between the `before_revoke`
     /// record and the revocation (`--pre-revoke-ms`, default 0).
     pub pre_revoke_ms: u64,
+    /// `--early-release` (with `--producers external` only): release
+    /// fences are passed on right after the replacing commit, before its
+    /// latch (see `producer.rs`).
+    pub early_release: bool,
 }
 
 /// Who allocates and draws the buffers.
@@ -452,7 +456,9 @@ impl Session {
             profile: options.profile,
             producers: match &options.producers {
                 ProducerMode::Local => None,
-                ProducerMode::External { device } => Some(Producers::new(device.clone())),
+                ProducerMode::External { device } => {
+                    Some(Producers::new(device.clone()).with_early_release(options.early_release))
+                }
             },
             holder,
         })
@@ -821,6 +827,7 @@ impl Session {
             .commit(&frame, &plan)
             .map_err(|e| format!("commit: {}", describe(&e)))?;
         let commit_us = micros(submitted.elapsed());
+        self.release_early(layers)?;
         // `--provoke latch-timeout`: the time passes the timeout before the
         // first event is read, on the first commit that is still pending
         // once `commit` returns (a first, modeset commit may have latched
@@ -846,6 +853,21 @@ impl Session {
         })
     }
 
+    /// `--early-release`: call right after `Engine::commit` returned for a
+    /// frame of `layers`, before waiting for its latch. Passes every
+    /// producer buffer the commit takes off screen back to its producer now,
+    /// with its release fence (`DrmBackend::take_release_fence`, handed out
+    /// from the commit on); the engine's `Released` event for it later sends
+    /// nothing more. Does nothing without the option or without producers.
+    pub fn release_early(&mut self, layers: &[Layer]) -> Result<(), String> {
+        let Some(producers) = self.producers.as_mut() else {
+            return Ok(());
+        };
+        let shown: Vec<BufferId> = layers.iter().map(|l| l.buffer).collect();
+        let backend = self.engine.backend_mut();
+        producers.release_early(&shown, |buffer| backend.take_release_fence(buffer))
+    }
+
     /// Takes every display event available now. A release of a producer's
     /// buffer is passed on to the producer here, so that it may draw into
     /// the buffer again.
@@ -860,7 +882,7 @@ impl Session {
             if let (DisplayEvent::Released { buffer }, Some(producers)) =
                 (event, self.producers.as_mut())
             {
-                if producers.owns(buffer) {
+                if producers.owns(buffer) && producers.release_at_event(buffer) {
                     // The release fence of the commit that took the buffer
                     // off screen (signalled by now: the latch has passed);
                     // a producer waits on it before it draws again.

@@ -1819,6 +1819,7 @@ mod tests {
             loss: Loss::default(),
             provoke: crate::provoke::Provoke::default(),
             pre_revoke_ms: 0,
+            early_release: false,
         }
     }
 

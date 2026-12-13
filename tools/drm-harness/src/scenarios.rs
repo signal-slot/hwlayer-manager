@@ -1130,6 +1130,12 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             }
         };
         commit_us.push(micros(submitted.elapsed()));
+        // `--early-release`: pass the replaced buffers back now, before the
+        // latch, with their still-pending release fences.
+        if let Err(e) = s.release_early(&layers) {
+            error = Some(format!("frame {n}: early release: {e}"));
+            break;
+        }
         state
             .submissions
             .insert(submission.0, (submitted, n, current.to_vec()));

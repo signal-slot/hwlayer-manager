@@ -104,3 +104,23 @@ fn unknown_source() {
         "--source: unknown source nosuch",
     );
 }
+
+#[test]
+fn early_release_without_external_producers() {
+    refused(
+        &["--early-release", "rotate"],
+        "--early-release is for --producers external only",
+    );
+    refused(
+        &["--producers", "local", "--early-release", "rotate"],
+        "--early-release is for --producers external only",
+    );
+}
+
+#[test]
+fn early_release_takes_no_value() {
+    refused(
+        &["--producers", "external", "--early-release=yes", "rotate"],
+        "--early-release takes no value",
+    );
+}
