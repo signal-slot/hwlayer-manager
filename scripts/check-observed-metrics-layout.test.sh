@@ -26,6 +26,14 @@ expect() { # case status text
 }
 mk good 3 1
 expect good 0 "OK $S.md"
+mk gz3 0 1
+for i in 1 2 3; do : > "$t/gz3/$S/r$i.log.gz"; done
+echo "[logs]($S/r1.log.gz)" > "$t/gz3/$S.md"
+expect gz3 0 "OK $S.md"
+mk gz2 0 1
+for i in 1 2; do : > "$t/gz2/$S/r$i.log.gz"; done
+echo "[logs]($S/r1.log.gz)" > "$t/gz2/$S.md"
+expect gz2 1 "need at least 3"
 mk fewlogs 2 1
 expect fewlogs 1 "need at least 3"
 mk nolink 3 0
