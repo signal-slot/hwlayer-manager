@@ -1,6 +1,6 @@
 # Procedure: pending release-fence board sessions
 
-For the agents of the five board sessions that run the `drm-harness` external-producer release-fence scenario with `--early-release`, so that the producer waits on a release fence that has not signalled yet. The 2026-12-13 runs all reported "already signalled on receipt"; the blocking branch of the wait was not exercised (see the "What this does not show" section of `release-producer-rpi5-2026-12-13.md`). This page is procedure only. It contains no measurement; every figure on the session pages is tagged `observed <date>` or `not measured`. The sessions are portability evidence only: they claim nothing about M1, M2 or M3.
+For the agents of the eight board sessions that run the `drm-harness` external-producer release-fence scenario with `--early-release`, so that the producer waits on a release fence that has not signalled yet. The 2026-12-13 runs all reported "already signalled on receipt"; the blocking branch of the wait was not exercised (see the "What this does not show" section of `release-producer-rpi5-2026-12-13.md`). This page is procedure only. It contains no measurement; every figure on the session pages is tagged `observed <date>` or `not measured`. The sessions are portability evidence only: they claim nothing about M1, M2 or M3.
 
 ## Names
 
@@ -17,7 +17,7 @@ Before the session, on the host, check the tree you build from: `grep -rn "early
 
 ## Rules
 
-- One session per board, one dated page per session. The five boards are rpi5, reterminal (reTerminal CM4), stm32mp257f-dk, rpi4 (Raspberry Pi 4) and nanopc-t6. Not in this procedure: any other board.
+- One session per board, one dated page per session. The eight boards are rpi5, reterminal (reTerminal CM4), stm32mp257f-dk, rpi4 (Raspberry Pi 4), nanopc-t6, ok3572-c (Forlinx OK3572-C), nanopc-t6-2 (the second NanoPC-T6) and armadillo-x2 (Atmark Armadillo X2). Not in this procedure: any other board.
 - ssh only. No reboot, no boot-chain change, no display configuration change, no sudo unless the lease login is root. Nothing is mounted, loaded or installed on the board.
 - The display stack is stopped and restored only by `scripts/display-guard.sh`, called through `release-producer-board-run.sh` (`stop` and `restore` only), exactly as in the 2026-12-13 runs.
 - Every figure on the page is tagged `observed <YYYY-MM-DD>` (the board `date -u` day) or `not measured`.
@@ -32,7 +32,7 @@ Same build as the 2026-12-13 pages, from the tip of `main` that contains the `--
 bash scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness
 ```
 
-Target triple, as the existing pages record it: `aarch64-unknown-linux-musl`, a static binary, for every one of the five boards (rpi5, reTerminal, NanoPC-T6 in the 2026-12-13 pages; STM32MP257F-DK and rpi4 in the 2026-12-12 pages). Write down the commit, the byte size and the sha256 of the binary for the page (`git rev-parse HEAD`, `wc -c`, `sha256sum`). The 2026-12-13 binary had 1880776 bytes; the new one will differ, so state the new size only from your own build.
+Target triple, as the existing pages record it: `aarch64-unknown-linux-musl`, a static binary, for every one of the eight boards (rpi5, reTerminal, NanoPC-T6, OK3572-C, the second NanoPC-T6 and Armadillo X2 in the 2026-12-13 pages; STM32MP257F-DK and rpi4 in the 2026-12-12 pages). Write down the commit, the byte size and the sha256 of the binary for the page (`git rev-parse HEAD`, `wc -c`, `sha256sum`). The 2026-12-13 binary had 1880776 bytes; the new one will differ, so state the new size only from your own build.
 
 ## 2. Deploy over ssh
 
@@ -57,6 +57,13 @@ Do not copy the card from an older page without checking: run `./drm-harness fen
 | stm32mp257f-dk | `card0` | `stm32-display` (session line `driver=stm`) | none recorded |
 | rpi4 | `card1` | `vc4` | `card0` is `v3d` |
 | nanopc-t6 | `card0` | `rockchip-drm` | `card1` is `panthor` |
+| ok3572-c | `card0` | `rockchip` | none; the only card. Vendor kernel without systemd: the guard prints `DISPLAY-GUARD no-systemd: units not managed` |
+| nanopc-t6-2 | `card0` | `rockchip-drm` | `card1` is `panthor` |
+| armadillo-x2 | `card1` | `imx-drm` | `card0` is `galcore` |
+
+The three added rows are as recorded in `release-producer-ok3572-c-2026-12-13.md`, `release-producer-nanopc-t6-2-2026-12-13.md` and `release-producer-armadillo-x2-2026-12-13.md` (observed 2026-12-13, check again on the day).
+
+On 2026-12-13 nanopc-t6-2 and armadillo-x2 had all connectors `disconnected` (see their 2026-12-13 pages and `../armadillo-x2-hdmi-no-sink-2026-12-13.md`). On any board, never force a mode or a connector, and report the harness's "no connected output" as it is. Before an armadillo-x2 run, read `/sys/class/drm/card1-HDMI-A-1/status` over ssh. If it is not `connected`, add a dated observation to `../armadillo-x2-hdmi-no-sink-2026-12-13.md` and do not run.
 
 ## 4. Run
 
@@ -105,7 +112,7 @@ python3 -I scripts/release-producer-page-skeleton.py \
     > docs/fences/release-producer-pending-<board>-<YYYY-MM-DD>.md
 ```
 
-`<board>` is the lowercase slug (`rpi5`, `reterminal`, `stm32mp257f-dk`, `rpi4`, `nanopc-t6`). Fill in the placeholders using the 2026-12-13 pages as the model (`release-producer-rpi5-2026-12-13.md`, `release-producer-reterminal-2026-12-13.md`, `release-producer-nanopc-t6-2026-12-13.md`): what was run (exact command line with `--early-release`, commit, binary size and sha256, exit codes), environment table, observed figures table, verdict, what this does not show, leaving the board as found, raw files. Rules for the text:
+`<board>` is the lowercase slug (`rpi5`, `reterminal`, `stm32mp257f-dk`, `rpi4`, `nanopc-t6`, `ok3572-c`, `nanopc-t6-2`, `armadillo-x2`). Fill in the placeholders using the 2026-12-13 pages as the model (`release-producer-rpi5-2026-12-13.md`, `release-producer-reterminal-2026-12-13.md`, `release-producer-nanopc-t6-2026-12-13.md`): what was run (exact command line with `--early-release`, commit, binary size and sha256, exit codes), environment table, observed figures table, verdict, what this does not show, leaving the board as found, raw files. Rules for the text:
 
 - every figure row and every line with a timing number carries `observed <date>` (or `not measured`);
 - state the pending count first: how many of the received fences were pending on receipt, and the wait time of those waits; if none, say the producer again did not wait on a pending fence;
