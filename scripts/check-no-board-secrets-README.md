@@ -130,6 +130,10 @@ flagged.
   placeholder (`file:line`, an at sign, `tag`) as prose; the `user@host`
   rule reads it as a login. The same text in another commit message or in
   any file is still reported.
+  `commit:104b18a51006` (added 2026-12-13) allows the text `root@board-1`
+  in that one message, a placeholder login quoted by another plan's commit
+  whose message cannot be rewritten. The general placeholder rules are not
+  widened: other `board-<n>` hosts are still reported.
   The cost: a real secret added to one of these files is not caught here.
 
 ## Exit codes
