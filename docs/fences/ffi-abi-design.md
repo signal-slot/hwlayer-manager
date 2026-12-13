@@ -1,7 +1,8 @@
 # C ABI design note: readiness tokens
 
-Status: design note, host-level only. It changes no code and no header, and it
-makes no hardware claim. Tags: **read from source (this repository)** for what
+Status: design note, host-level only. It changes no code and no header (the
+release fd export described in part 2 has since landed, implemented (host)),
+and it makes no hardware claim. Tags: **read from source (this repository)** for what
 the files below say, **inferred** for reasoning drawn from them. Nothing was
 run to write this note.
 
@@ -68,7 +69,26 @@ ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, s
 - A failed or timed-out token refuses the buffer with
   `CE_ERR_BUFFER_NOT_READY` until it is written again. A submission a waiting
   backend holds is reported as `CE_EVENT_DROPPED`, its buffers as
-  `CE_EVENT_RELEASED`. No new status code and no new event kind exist.
+  `CE_EVENT_RELEASED`. No new status code and no new event kind exist for
+  readiness.
+- **Release fd export (`ce_buffer_release_fd`): implemented (host), read from
+  source and host-tested** (`crates/composition-ffi/tests/release_fd.rs`; the C
+  test `crates/composition-ffi-staticlib/tests/c/release_fd.c` is added in
+  parallel and cited by path). It follows the `ce_readiness_ops` pattern: a
+  separate struct `ce_release_fence_ops` (one hook, `take_release_fd`),
+  registered with the size-checked `ce_set_release_fence_ops` (wrong
+  `ops_size`, NULL engine or NULL hook: `CE_ERR_INVALID_ARGUMENT`, nothing
+  changed; NULL `ops` removes it). No struct layout changed, so
+  `ce_abi_check` still passes. `ce_buffer_release_fd(engine, buffer,
+  int32_t *fd_out)`: on `CE_OK` the caller owns the fd and must close it; at
+  most one take per `CE_EVENT_RELEASED`; errors `CE_ERR_INVALID_ARGUMENT`,
+  `CE_ERR_UNKNOWN_BUFFER`, `CE_ERR_NO_RELEASE_FENCE` (new, -40: no hook, no
+  Released since the last take, or no fence), `CE_ERR_BACKEND_PLATFORM` (hook
+  returned `CE_OK` with an invalid fd) or the hook's own code. This is the
+  one new status code. No C backend in this repository registers the hook yet,
+  and a C producer on a Linux board (SCM_RIGHTS to an external producer) has not
+  been measured. No claim about hardware or M1 to M3. Full text:
+  `docs/sync-fences.md` §3.4.
 
 ## 3. Constraints
 

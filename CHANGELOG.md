@@ -27,6 +27,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Added
 
+- composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
 - composition-core: structured traces of engine events (2026-11-28).
 - composition-core: a plan made stale by events queued before the commit is refused (2026-11-28).

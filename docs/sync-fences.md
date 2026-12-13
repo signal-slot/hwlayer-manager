@@ -322,11 +322,43 @@ and the `ce_readiness_ops` hooks (`ce_set_readiness_ops`) in
 `crates/composition-ffi/include/composition_engine.h`, kept in step with
 `crates/composition-ffi/src/lib.rs`. The design below differs: the call is
 `ce_finish_write_ready` with a `uint64_t` token (token 0 refused), no
-`ce_capabilities` flag was added and so no struct size changed, and no release
-fd export exists (not implemented). Host tests: Rust tests in
-`crates/composition-ffi` and the C tests `fence.c`, `fence_edges.c` and
-`fence_events.c` under `crates/composition-ffi-staticlib/tests/c`. No C
-backend in this repository (the two-plane backend) registers the hooks yet.
+`ce_capabilities` flag was added and so no struct size changed.
+The release fd export is **implemented (host)** too, as `ce_buffer_release_fd`
+(next paragraph). Host tests: Rust tests in
+`crates/composition-ffi` (`tests/release_fd.rs` for the export) and the C tests
+`fence.c`, `fence_edges.c` and `fence_events.c` under
+`crates/composition-ffi-staticlib/tests/c`, plus `release_fd.c` there for the
+export (added in parallel with this text; cited by path). No C
+backend in this repository (the two-plane backend) registers the readiness
+hooks or the release-fence hook yet.
+
+**`ce_buffer_release_fd`: implemented (host), read from source and host-tested,
+not measured on any board.** `ce_buffer_release_fd(engine, buffer, int32_t *fd_out)`
+hands the caller one release descriptor per `CE_EVENT_RELEASED`. The backend
+supplies it through a separate ops struct, `ce_release_fence_ops` (one hook,
+`take_release_fd(ctx, buffer, fd_out)`, called with the `ctx` of
+`ce_engine_init`), registered with
+`ce_set_release_fence_ops(engine, ops, ops_size)` or the macro
+`CE_SET_RELEASE_FENCE_OPS`. Like `ce_set_readiness_ops` it is size-checked: a
+NULL engine, an `ops_size` other than `sizeof(ce_release_fence_ops)` or a NULL
+hook gives `CE_ERR_INVALID_ARGUMENT` and changes nothing; NULL `ops` removes
+the hook; `*ops` is copied. No existing struct layout changed (`ce_backend_ops`,
+`ce_layer`, `ce_event`, `ce_capabilities`), so `ce_abi_check` is unaffected.
+Ownership: on `CE_OK` the caller owns the descriptor (>= 0; 0 is valid) and
+must close it; the library never opens, duplicates, waits on or closes one. On
+any error `*fd_out` is -1 and nothing is transferred. The engine records each
+`CE_EVENT_RELEASED` that `ce_poll_event` delivers; one take consumes the
+record, so there is at most one take per Released event (several releases
+without a take still give one; the next release re-arms it; unregistering the
+buffer drops the record). Errors, checked in this order: `CE_ERR_INVALID_ARGUMENT`
+(NULL engine or `fd_out`), `CE_ERR_UNKNOWN_BUFFER`, the new
+`CE_ERR_NO_RELEASE_FENCE` (-40: no hook registered or no Released delivered
+since the last take, the hook not being called; or the hook has no fence),
+`CE_ERR_BACKEND_PLATFORM` (the hook returned `CE_OK` with a negative or
+positive descriptor value), or the hook's own negative code unchanged. Not
+measured: a C producer on a Linux board using the export (passing the fd to an
+external producer over `SCM_RIGHTS`); no board has run it. Nothing here claims
+M1, M2 or M3.
 
 All of this would extend `crates/composition-ffi/include/composition_engine.h`
 (not changed by this note):
@@ -344,7 +376,10 @@ All of this would extend `crates/composition-ffi/include/composition_engine.h`
   caller on failure. Stated in the header comment when implemented.
 - **Release export:** an optional `ce_buffer_release_fd(engine, buffer, int *fd)`
   returning a `sync_file` that signals at release, for external producers;
-  not for M1. Not in the C API (read from source, 2026-12-12). The Linux
+  not for M1. **Implemented (host)** in the C API as
+  `ce_buffer_release_fd(engine, buffer, int32_t *fd_out)` with
+  `ce_release_fence_ops` (see the Status paragraph above; read from source and
+  host-tested, not measured on a board). The Linux
   DRM backend has it in Rust: `DrmBackend::take_release_fence(buffer)` returns
   the out-fence of the commit that took the buffer off screen, one per CRTC
   per commit and shared by the buffers that commit releases, at most once per
@@ -360,7 +395,7 @@ Status: **partly implemented (host)**.
 
 The "later" items 1 and 3 are
 implemented (host); item 2 is partly done (host request building; vkms tests
-exist, no dated run); item 4 (`OUT_FENCE_PTR` request done, host; release fds for a producer done in the Rust DRM backend, host-tested and not measured, not in the C API) and item 5
+exist, no dated run); item 4 (`OUT_FENCE_PTR` request done, host; release fds for a producer done in the Rust DRM backend and exported through the C API as `ce_buffer_release_fd`, both host-tested and not measured) and item 5
 (Zephyr) are not. The M1 text below is a plan and is not a result. Nothing
 here supports a milestone claim.
 
@@ -385,7 +420,7 @@ Later, in this order (each separable):
 2. DRM `IN_FENCE_FD` with vkms (if vkms implements it; unverified) and on the
    board. Needed for WP5 and for any GPU/camera/decoder producer; may be
    required earlier if M1 is later widened to dma-bufs written by hardware.
-3. C ABI additions (§3.4).
+3. C ABI additions (§3.4; the release fd export `ce_buffer_release_fd` is implemented (host)).
 4. Release fds / `OUT_FENCE_PTR` for external producers.
 5. Zephyr flag/callback with the M2 backend.
 
