@@ -7,7 +7,7 @@ lists bandwidth and power as `not available (no instrument on the farm)`.
 It claims no figure: unfilled fields are `TODO`.
 
     scripts/metrics-page-skeleton.sh --soc SLUG --date YYYY-MM-DD --board NAME
-        [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N]
+        [--drm-info FILE] [--metrics FILE] [--variant plane-alpha] [--runs N] [--guarded]
 
 | Option | Meaning |
 |---|---|
@@ -18,9 +18,21 @@ It claims no figure: unfilled fields are `TODO`.
 | `--metrics FILE` | `METRIC` lines (with optional `RUN` lines, as `trace-to-metrics.py` prints) become table rows; the run number counts `RUN` lines |
 | `--variant plane-alpha` | Variant section gets a `VARIANT: plane-alpha` placeholder instead of `none` |
 | `--runs N` | number of TODO rows when no `--metrics` (default 3) |
+| `--guarded` | opt-in, off by default: adds a `Display guard` section (see below) for sessions run under `display-guard.sh` |
 
 Section order: title, non-milestone statement, Setup, Commands, Per-run
 figures, Median and spread, Variant, Not measured, Raw logs.
+`--guarded` adds a `## Display guard` section between Variant and Not
+measured. It holds: the units stopped (taken from the
+`DISPLAY-GUARD stopped <unit>` lines), a link to `<soc>-metrics-<date>/restore.log`,
+a restore-result row per unit, and the row `Weston active again, confirmed
+over ssh (systemctl is-active)`. Every placeholder carries a `not measured`
+tag until filled, so the skeleton passes `scripts/check-doc-tags.sh`. The
+section says a failed restore is a finding and records the console or reset
+recovery. Without `--guarded` the output is byte-identical to the output
+before the option existed (the test checks a golden checksum and that
+removing the section from guarded output gives the default output).
+
 Evidence tags are written `[observed YYYY-MM-DD]`, the form
 `scripts/check-doc-tags.sh` accepts. Values that look like an address, host
 name, serial or UART path are replaced by `TODO`. Exit status 2 on usage
