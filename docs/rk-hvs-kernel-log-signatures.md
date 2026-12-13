@@ -85,7 +85,7 @@ Revision `v6.18` (mainline), `HELP` = `drm_atomic_helper.c`, `ATOM` =
 | `[PLANE:%d:%s] commit wait timed out` | `HELP:2589` | same, for the plane's previous commit | error | no |
 | `hw_done timed out` | `ATOM:78` (`drm_crtc_commit_wait`) | the previous commit's `hw_done` did not fire within 10 s; returns `-ETIMEDOUT` | error | no |
 | `flip_done timed out` (no CRTC prefix) | `ATOM:88` (`drm_crtc_commit_wait`) | the previous commit's `flip_done` did not fire within 10 s; returns `-ETIMEDOUT` | error | no |
-| `[CRTC:%d:%s] vblank wait timed out` | `HELP:1842` (`drm_atomic_helper_wait_for_vblanks`) | no vblank counted within 100 ms after the commit on a CRTC the helper waits on; printed with `WARN`, so a backtrace follows | warn | no |
+| `[CRTC:%d:%s] vblank wait timed out` | `HELP:1842` (`drm_atomic_helper_wait_for_vblanks`) | no vblank counted within 100 ms (read from source) after the commit on a CRTC the helper waits on; printed with `WARN`, so a backtrace follows | warn | no |
 | `[CRTC:%d:%s] busy with a previous commit` | `HELP:2315` (`stall_checks`) | a **nonblocking** commit arrived while the CRTC's previous commit had no `flip_done` yet; the ioctl returns `-EBUSY` | debug (ATOMIC) | yes (ATOMIC) |
 | `[PLANE:%d:%s] inflight previous commit preventing async commit` | `HELP:2086` (`drm_atomic_helper_async_check`) | an async (cursor-style) update arrived while the plane's previous commit had no `hw_done`; returns `-EBUSY` | debug (ATOMIC) | yes (ATOMIC) |
 | `Invalid scaling of plane` | `HELP:935` (`drm_atomic_helper_check_plane_state`) | the horizontal or vertical scale is outside the driver's min/max scale passed to the helper (`-ERANGE`); followed by two `src:`/`dst:` rect lines from `drm_rect_debug_print` | debug (KMS) | yes (KMS) |
@@ -139,8 +139,8 @@ section 2e). A refusal there is silent apart from the errno.
 
 | String | file:line (`v6.18.55` / `v6.18`) | Condition | Level | drm.debug |
 | --- | --- | --- | --- | --- |
-| `wait layer cfg done timeout: 0x%x--0x%x` | `REG:2129` / `REG:2094` (`rk3568_vop2_wait_for_layer_cfg_done`) | `OVL_LAYER_SEL` did not read back the expected `cfg` value within 50 ms (poll step 10 us at `v6.18.55`: `REG:2126-2127`). The two numbers are the register value read and the value waited for. See [rk3588-vop2-layer-wait-source.md](rk3588-vop2-layer-wait-source.md) for when the wait is entered | error | no |
-| `wait port_mux done timeout: 0x%x--0x%x` | `REG:2109` / `REG:2074` (`rk3568_vop2_wait_for_port_mux_done`) | `OVL_PORT_SEL` did not read back `old_port_sel` within 50 ms | error | no |
+| `wait layer cfg done timeout: 0x%x--0x%x` | `REG:2129` / `REG:2094` (`rk3568_vop2_wait_for_layer_cfg_done`) | `OVL_LAYER_SEL` did not read back the expected `cfg` value within 50 ms (read from source) (poll step 10 us at `v6.18.55`: `REG:2126-2127`). The two numbers are the register value read and the value waited for. See [rk3588-vop2-layer-wait-source.md](rk3588-vop2-layer-wait-source.md) for when the wait is entered | error | no |
+| `wait port_mux done timeout: 0x%x--0x%x` | `REG:2109` / `REG:2074` (`rk3568_vop2_wait_for_port_mux_done`) | `OVL_PORT_SEL` did not read back `old_port_sel` within 50 ms (read from source) | error | no |
 
 Inferred, per the layer-wait doc: on an idle second port the wait is not
 entered at `v6.18.55`, so these two strings are expected to be **absent** in
@@ -164,7 +164,7 @@ run therefore proves little unless the interrupt is known to be on.
 
 | String | file:line (`v6.18.55` / `v6.18`) | Condition | Level | drm.debug |
 | --- | --- | --- | --- | --- |
-| `wait for vp%d dsp_hold timeout` | `V2C:970` / `V2C:967` (`vop2_crtc_atomic_disable`'s standby wait) | after writing standby, the `DSP_HOLD_VALID` completion did not fire within 50 ms; the driver only logs and continues. Seen on CRTC disable, so at the end of a run or between modesets, not on a plane flip | info | no |
+| `wait for vp%d dsp_hold timeout` | `V2C:970` / `V2C:967` (`vop2_crtc_atomic_disable`'s standby wait) | after writing standby, the `DSP_HOLD_VALID` completion did not fire within 50 ms (read from source); the driver only logs and continues. Seen on CRTC disable, so at the end of a run or between modesets, not on a plane flip | info | no |
 | `failed to enable dclk for video port%d - %d` | `V2C:1643` / `V2C:1640` | `clk_prepare_enable` of the port's pixel clock failed in `atomic_enable` | error | no |
 | `Could not switch to HDMI0 PHY PLL: %d`, `Could not switch to HDMI1 PHY PLL: %d` | `V2C:1756`, `V2C:1770` / `V2C:1753`, `V2C:1767` | reparenting `dclk` to the HDMI PHY PLL failed during a modeset; the mode is still programmed using the old parent | warn | no |
 | `DP dclk_out_rate out of range, dclk_out_rate: %ld Hz`, `MIPI dclk out of range, dclk_out_rate: %ld Hz` | `REG:1621`, `REG:1638` / `REG:1602`, `REG:1619` | the DP or MIPI output rate computed from the mode is out of the allowed range | error | no |
@@ -275,7 +275,7 @@ cannot fire on a supported SoC.
 | --- | --- | --- | --- | --- |
 | `HVS underrun` | `HVS:1491` (`vc4_hvs_report_underrun`, `HVS:1486`; called at `HVS:1530` from `vc4_hvs_irq_handler`, `HVS:1494`) | a channel's `SCALER_DISPSTAT_EUFLOW` is set and the channel's `DSPEISLUR` underrun-interrupt enable is set in `DISPCTRL` (`HVS:1527-1528`). The handler masks the channel's underrun interrupt first (`HVS:1529`). `DRM_DEV_ERROR`, not rate-limited. Inferred: one line per underrun until the interrupt is unmasked again, so a count of lines undercounts; the debugfs `hvs_underrun` counter (`atomic_inc` at `HVS:1490`, file registered at `HVS:1602`) counts the same events | error | no |
 | `Timed out waiting for commit` | pin `vc4_kms.c:469` (`vc4_atomic_commit_tail`) | `drm_crtc_commit_wait` of an HVS channel's previous pending commit failed (10 s); preceded by the `hw_done timed out` or `flip_done timed out` of section 1. This is the vc4 form of "the earlier commit never latched" | error | no |
-| `Timeout waiting for !PV_VCONTROL_VIDEN` | pin `vc4_crtc.c:530` (`vc4_crtc_disable`'s `WARN_ONCE`) | the pixel valve's enable bit did not clear within 1 ms on disable; a `WARNING:` with backtrace, once | warn | no |
+| `Timeout waiting for !PV_VCONTROL_VIDEN` | pin `vc4_crtc.c:530` (`vc4_crtc_disable`'s `WARN_ONCE`) | the pixel valve's enable bit did not clear within 1 ms (read from source) on disable; a `WARNING:` with backtrace, once | warn | no |
 | `[CRTC:%d] Doublescan mode rejected.` | pin `vc4_crtc.c:721` (`vc4_crtc_mode_valid`) | mode has the doublescan flag; `MODE_NO_DBLESCAN`, so a mode listed but unusable | debug (KMS) | yes (KMS) |
 | `Unhandled encoder type for PV muxing %d` | pin `vc4_kms.c:375` (HVS5 output mux) | an encoder type with no mux rule for HVS channel 2 | error | no |
 | `Too many CTM configured` | pin `vc4_kms.c:675` | a colour matrix on a second FIFO in the same commit; `-EINVAL` | debug (DRIVER) | yes (DRIVER) |

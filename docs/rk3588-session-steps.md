@@ -100,7 +100,7 @@ python3 -I scripts/pending-probe-expect.py "$OUT/s1/NN-pending_probe.txt" --expe
 
 - Expected lines (read from `pending_probe.rs`): `FLIP n=1 fb=.. commit=ok seq=.. ts_us=.. vblank_before=.. vblank_after=.. submit_to_event_us=..` per flip; `SUMMARY flips: submitted=60 events=60 missed=0 mean_interval_us=.. seq_gaps=0`; `RESTORE ok`; `VERDICT pending_probe: DONE`. A `mean_interval_us` near one frame period (about 16667 at 60 Hz) is expected (inferred).
 - Expected judge lines (read from `pending-probe-expect-README.md`): `PENDING commits=60 flips=60 latched=60 missed=0` and `EXPECT ok`, exit 0.
-- Deviations: `missed>0` is a flip with no event within the 1000 ms default; `seq_gaps>0` is skipped sequence numbers; an errno on the first overlay commit means the plane cannot be committed (try one other Overlay plane, then stop).
+- Deviations: `missed>0` is a flip with no event within the 1000 ms default (read from source); `seq_gaps>0` is skipped sequence numbers; an errno on the first overlay commit means the plane cannot be committed (try one other Overlay plane, then stop).
 - Exit 2 or `VERDICT pending_probe: FAIL` means DRM master or usage: follow the stopping rules.
 
 ### Step 1.3: replace before the flip event

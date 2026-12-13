@@ -52,7 +52,7 @@ see Q2. Line numbers below are counted on the `develop-6.12` copies.
 - **Read from source**: it is a VOP3-class variant of the vendor VOP2 driver,
   not RK3588's. It reuses the RK3576 tables (`formats_for_rk3576_cluster`,
   `rk3576_esmart_lb_mode_map`, `RK3576`-style layer-mix registers, VREG 78 and
-  7460s) and adds RK3572-only logic in VV2 behind `VOP_VERSION_RK3572`
+  7460s) (read from source) and adds RK3572-only logic in VV2 behind `VOP_VERSION_RK3572`
   (version macro in `rockchip_drm_vop.h` line 56:
   `VOP2_VERSION(0x50, 0x20, 0x9372)`). **Inferred**: "RK3576-family VOP, trimmed
   to two ports, plus an Msmart window class".
@@ -148,7 +148,7 @@ see Q2. Line numbers below are counted on the `develop-6.12` copies.
 
 - **Read from source** (VREG 2277-2330): VP0 `dclk_max` 600 MHz, max output
   4096x4096, 10-bit output, hardware cursor, vivid HDR, ACM, sharp, CGC;
-  VP1 `dclk_max` 300 MHz, max output **2048x2048**, cursor only. So the
+  VP1 `dclk_max` 300 MHz, (read from source) max output **2048x2048**, cursor only. So the
   second CRTC is a small one (**inferred**: 1080p-class DSI only; a 4K HDMI
   mode needs VP0).
 - CRTC count: **inferred** two (one per enabled VP; `nr_vps = 2`), at most.

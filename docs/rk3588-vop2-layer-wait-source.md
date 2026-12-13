@@ -38,7 +38,7 @@ The function is `rk3568_vop2_wait_for_layer_cfg_done` (read from source,
 `RK3568_OVL_LAYER_SEL` (the `OVL_LAYER_SEL` register that is shared by all
 video ports, per the source comment at `REG:2241-2255`) with
 `readx_poll_timeout_atomic` until the register reads back equal to a given
-`cfg` value, with a 50 ms timeout; on timeout it only logs
+`cfg` value, with a 50 ms timeout; (read from source) on timeout it only logs
 `wait layer cfg done timeout` (`DRM_DEV_ERROR`) and returns, no error reaches
 the commit (read from source, same lines). It is a busy poll; it does not
 sleep. `rk3568_vop2_setup_layer_mixer` holds `vop2->ovl_lock` (a mutex) around
@@ -74,10 +74,10 @@ change and the hardware has not yet taken the value written last time"
 is `vop2->old_layer_sel`, which step 3 has already replaced with the new
 `layer_sel`, and the new value is written only in step 6, after the wait.
 Inferred: whenever the guard is true, the poll waits for the register to show a
-value that has not been written yet, so it can only end by the 50 ms timeout
+value that has not been written yet, so it can only end by the 50 ms timeout (read from source)
 and the error message, unless the hardware register already equals the new
 value. That makes the v6.18 wait, when entered, a fixed delay of up to
-50 ms before the commit's `CFG_DONE` write, with a log line. It is not entered
+50 ms before (read from source) the commit's `CFG_DONE` write, with a log line. It is not entered
 when the layer map is unchanged (`layer_sel == old_layer_sel`) or when the last
 write has already taken effect (`atv == old`). Whether the hardware readback
 is the active or the shadow value is a hardware fact the source does not
@@ -125,9 +125,9 @@ port's vsync.
   before this commit's `CFG_DONE` write (read from source: `V2C:1844` begin,
   `V2C:1860` flush, v6.18, order as in `drm_atomic_helper_commit_planes`).
   Inferred: when the wait is entered, it postpones this commit's `CFG_DONE` by
-  up to 50 ms, and so postpones its flip event by the same amount plus the
+  up to 50 ms, (read from source) and so postpones its flip event by the same amount plus the
   rest of the frame wait (a CFG_DONE written after the frame-start of frame
-  N is taken at frame N+1). At 60 Hz 50 ms is about three frames
+  N is taken at frame N+1). At 60 Hz 50 ms is about three frames (inferred)
   (inferred arithmetic).
 - It delays only the commit that enters it. A commit that does not change the
   layer map (same windows, same `zpos` values, only a new framebuffer or

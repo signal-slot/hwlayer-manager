@@ -84,11 +84,11 @@ Reading:
   So on this board one overlay commit maps to one `Latched` (inferred from the 60/60 counts).
 - The six slow flips are not missed flips. In each one the commit ioctl itself waited one frame,
   and then the event came one frame after that. A nonblocking atomic commit that waits a frame
-  inside the ioctl is not what the predictions expected (F9). The 200 ms period matches the
+  inside the ioctl is not what the predictions expected (F9). The 200 ms period (observed 2026-11-30) matches the
   default blink period of the fbcon text cursor. Primary 33 was showing the fbcon framebuffer, so
   a periodic fbdev or console update holding the CRTC or its locks is a plausible cause. This is
   **inferred only**: no trace was taken, and the cause is open. A backend would see a ~16.7 ms
-  stall inside `present()` about every 200 ms while fbcon owns the primary's framebuffer.
+  stall inside `present()` about every 200 ms (observed 2026-11-30) while fbcon owns the primary's framebuffer.
 
 ## 3. Replace before the flip event
 
@@ -139,7 +139,7 @@ EXPECT ok
 ```
 
 Result: a second nonblocking commit sent before the pending overlay commit has flipped is
-**refused with `EBUSY` (errno 16) within about 20 µs**. A is not replaced and still flips (one
+**refused with `EBUSY` (errno 16) within about 20 µs** (observed 2026-11-30). A is not replaced and still flips (one
 event, the plane keeps A's framebuffer), in all three samples (observed 2026-11-30 01:15Z). The
 `TEST_ONLY | NONBLOCK` check of the same B is **accepted** while A is pending. This settles the
 B_TEST_ONLY question that [`rk3588-commit-session-predictions.md`](rk3588-commit-session-predictions.md)
@@ -166,8 +166,8 @@ VERDICT pending_probe: DONE
 ```
 
 (The `KERNEL` to `SETUP events=1` lines are the same as in 3.1.) A blocking B is accepted, but it
-**blocks for 33196 µs (two frames)**. Then A's and B's events come one frame apart (`seq`
-28598477, 28598478; timestamps 16666 µs apart), so both commits were shown in order. This is a
+**blocks for 33196 µs (two frames)** (observed 2026-11-30). Then A's and B's events come one frame apart (`seq`
+28598477, 28598478; timestamps 16666 µs apart) (observed 2026-11-30), so both commits were shown in order. This is a
 wait, not a replacement (observed 2026-11-30 01:15Z).
 
 Judge on this log: `pending-probe-expect.py` does not parse the `replace_pending_blocking` verdict,

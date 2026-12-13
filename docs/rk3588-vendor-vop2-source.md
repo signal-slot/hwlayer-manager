@@ -171,9 +171,9 @@ Read from source (2026-11-28):
   (`RK3568_VOP2_GLB_CFG_DONE_EN | BIT(vp->id) | (BIT(vp->id) << 16)` on
   RK3588). `vop2_vp_done_bit_status` treats a cleared done bit as "current
   frame took effect"; `vop2_wait_for_fs_by_done_bit_status` polls with a
-  100 ms timeout; port mux and layer config waits are 50 ms.
+  100 ms timeout; (read from source) port mux and layer config waits are 50 ms.
 - Vendor `vop2_crtc_atomic_flush` calls `vop2_cfg_update`, `vop2_cfg_done`,
-  then `vop2_wait_for_irq_handler` (up to 10 ms) and stores `vp->event`
+  then `vop2_wait_for_irq_handler` (up to 10 ms) (read from source) and stores `vp->event`
   (summary, not verbatim). Vendor `vop2_handle_vblank` sends the event with
   `drm_crtc_send_vblank_event` (summary).
 - Mainline `MV2:vop2_crtc_atomic_flush` runs `vop2_post_config`,
@@ -190,7 +190,7 @@ Inferred:
   pending-commit handling, not by driver code; neither tree was seen to
   implement replacement. The core semantics are the subject of
   `docs/drm-pending-commit-source.md` (another item); a board run decides.
-- The vendor flush adds a bounded wait (up to 10 ms) that mainline lacks.
+- The vendor flush adds a bounded wait (up to 10 ms) (read from source) that mainline lacks.
 
 ## 7. What explains "no plane scales" on the NanoPC-T6
 
