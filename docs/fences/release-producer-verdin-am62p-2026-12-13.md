@@ -105,10 +105,6 @@ release_producer_summary releases_passed_on=1204 release_fences_passed_on=1198 f
 RELEASE_PRODUCER_VERDICT PASS 1198 fences sent and received, 1194 waited signalled, 4 unwaited
 ```
 
-The verdict line again, verbatim from `summary.txt` (observed 2026-12-13):
-
-RELEASE_PRODUCER_VERDICT PASS 1198 fences sent and received, 1194 waited signalled, 4 unwaited
-
 Harness verdict line, verbatim from `run-output.txt` (observed 2026-12-13):
 
 ```
