@@ -1,0 +1,12 @@
+harness version=0.1.0 scenario=fences args="--connector HDMI-A-1 fences"
+FENCE-SOURCE sw_sync reason=opened
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=1000000000
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=1020000000
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=6020100000
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=6020200000
+VERDICT fence-hold PASS no latch for 5000 ms, frame A kept on its planes
+VERDICT fence-signal PASS presented after signal n=20 median_ms=16.2 max_ms=16.2 violations=0
+VERDICT fence-error BLOCKED no fence source that can signal an error
+VERDICT fence-badfd PASS refused before commit, frame A stayed
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes
+SUMMARY passed=4 failed=0 blocked=1

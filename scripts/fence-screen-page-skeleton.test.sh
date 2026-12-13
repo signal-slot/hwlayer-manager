@@ -1,0 +1,93 @@
+#!/bin/sh
+# Test for fence-screen-page-skeleton.py. Usage: sh scripts/fence-screen-page-skeleton.test.sh
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+gen="$here/fence-screen-page-skeleton.py"
+fx="$here/testdata/fence-screen-skeleton"
+N=in-fence-screen-ok3572-c-2026-12-13
+# The page and its raw directory sit inside the work tree so that
+# check-doc-links.sh accepts the files and resolves the links.
+tmp=$(mktemp -d "$root/.fsps-test.XXXXXX") || exit 2
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; fail=1; }
+
+# mk NAME FIXTURE [extra generator args]: page at $tmp/NAME/in-fence-...md
+mk() {
+    n=$1; f=$2; shift 2
+    mkdir -p "$tmp/$n"
+    cp -R "$fx/$f/$N" "$tmp/$n/$N"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/$n/$N" "$@" \
+        -o "$tmp/$n/$N.md" || { bad "$n: generator failed"; return 1; }
+}
+lints() { # NAME
+    n=$1; p="$tmp/$n/$N.md"
+    if (cd "$root" && sh scripts/check-fence-board-page.sh "$p") >"$tmp/o" 2>&1; then ok "$n: check-fence-board-page"
+    else bad "$n: check-fence-board-page"; sed 's/^/     /' "$tmp/o"; fi
+    if (cd "$root" && sh scripts/check-doc-links.sh "$p") >"$tmp/o" 2>&1; then ok "$n: check-doc-links"
+    else bad "$n: check-doc-links"; sed 's/^/     /' "$tmp/o"; fi
+    for c in check-no-board-secrets.sh check-no-farm-ids.sh; do
+        if (cd "$root" && sh scripts/$c "$p") >"$tmp/o" 2>&1; then ok "$n: $c"
+        else bad "$n: $c"; sed 's/^/     /' "$tmp/o"; fi
+    done
+}
+has() { grep -q -- "$2" "$tmp/$1/$N.md" && ok "$1: $3" || bad "$1: $3 (missing: $2)"; }
+count() { c=$(grep -c -- "$2" "$tmp/$1/$N.md"); [ "$c" = "$3" ] && ok "$1: $4" || bad "$1: $4 (got $c)"; }
+
+mk full full && {
+    lints full
+    has full '^SCREEN-HELD FRAME-A .* (observed 2026-12-13)$' "held frame-a"
+    has full '^SCREEN-SIGNALLED FRAME-B .* (observed 2026-12-13)$' "signalled frame-b"
+    has full 'not a producer' "not a producer"
+    has full 'portability evidence only' "portability phrase"
+    has full 'harness log' "harness log phrase"
+    count full '^VERDICT fence-' 5 "five VERDICT lines"
+    has full '(in-fence-screen-ok3572-c-2026-12-13/fence-hold-end.jpg)' "jpeg link"
+}
+
+mk nostills nostills && {
+    lints nostills
+    has nostills '^SCREEN-HELD NOT-MEASURED .* (not measured)$' "no stills: held not measured"
+    has nostills '^SCREEN-SIGNALLED NOT-MEASURED .* (not measured)$' "no stills: signalled not measured"
+}
+
+# no picture: stills judged no-picture
+mk nopic full && {
+    printf 'fence-hold-start.jpg no-picture\nfence-hold-end.jpg no-picture\nfence-hold-signalled.jpg no-picture\n' \
+        >"$tmp/nopic/$N/frame-judge.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/nopic/$N" -o "$tmp/nopic/$N.md"
+    has nopic '^SCREEN-HELD NO-PICTURE ' "held no-picture"
+    has nopic '^SCREEN-SIGNALLED NO-PICTURE ' "signalled no-picture"
+    lints nopic
+}
+
+# frame B during the hold, and a missing judge line
+mk bad full && {
+    printf 'fence-hold-start.jpg frame-a\nfence-hold-end.jpg frame-b\n' >"$tmp/bad/$N/frame-judge.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/bad/$N" -o "$tmp/bad/$N.md"
+    has bad '^SCREEN-HELD FRAME-B ' "frame-b during hold reported"
+    has bad '^SCREEN-SIGNALLED UNKNOWN ' "unjudged still is unknown"
+}
+
+# missing, duplicate and risky VERDICT lines
+mk odd full && {
+    grep -v 'VERDICT fence-error' "$fx/full/$N/run-output.txt" >"$tmp/odd/$N/run-output.txt"
+    echo 'VERDICT fence-hold PASS second one on host 192.0.2.1' >>"$tmp/odd/$N/run-output.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/odd/$N" -o "$tmp/odd/$N.md"
+    has odd '^VERDICT fence-error BLOCKED not in run output$' "missing verdict becomes BLOCKED"
+    count odd '^VERDICT fence-hold ' 1 "one hold verdict"
+    count odd '192\.0\.2' 0 "address not copied"
+}
+
+# the fixtures hold no EXIF
+if grep -l 'Exif' "$fx"/*/"$N"/*.jpg >/dev/null 2>&1; then bad "fixture JPEG with EXIF"; else ok "fixtures: no EXIF"; fi
+
+# bad arguments
+python3 -I "$gen" --board ok3572-c --date 2026-02-30 --raw-dir "$fx/full/$N" >/dev/null 2>&1 && bad "bad date accepted" || ok "bad date rejected"
+python3 -I "$gen" --board 'Bad Board' --date 2026-12-13 --raw-dir "$fx/full/$N" >/dev/null 2>&1 && bad "bad board accepted" || ok "bad board rejected"
+python3 -I "$gen" --board ok3572-c --date 2026-12-14 --raw-dir "$fx/full/$N" >/dev/null 2>&1 && bad "dir/date mismatch accepted" || ok "dir/date mismatch rejected"
+
+[ $fail -eq 0 ] && echo "all passed" || echo "FAILED"
+exit $fail
