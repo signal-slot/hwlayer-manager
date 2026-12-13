@@ -19,7 +19,8 @@ Pi 5 (BCM2712, vc4), reTerminal (CM4, BCM2711, vc4), Raspberry Pi 4
 Verdin AM62P, the NanoPC-T6 and the Armadillo X2.
 RK3588 (NanoPC-T6, 2026-11-29 and 2026-12-13) and RK3572 (OK3572-C,
 2026-12-13, exit 2: weston holds DRM master) have since had sessions under
-this runbook:
+this runbook (the guarded rerun of the RK3572 with `-g`, see hard rule 1, is
+future work, not done as of 2026-12-13):
 [rk3588 2026-11-29](observed/rk3588-metrics-2026-11-29.md),
 [rk3588 2026-12-13](observed/rk3588-metrics-2026-12-13.md),
 [rk3572 2026-12-13](observed/rk3572-ok3572-c-metrics-2026-12-13.md).
@@ -29,14 +30,28 @@ this runbook:
 Keep these through every step. If a step would break one, skip the step and
 say so on the page.
 
-1. **Exit 2 means stop.** `m2scene` exits 2 when it cannot become DRM
-   master; it never stops other processes (read from source:
-   [m2scene.rs](../crates/composition-drm/examples/m2scene.rs), the
-   `DRM master unavailable` failure after `acquire_master_lock`). The session
-   must not stop, signal, restart or reconfigure another process to free the
-   master. Report the exit, the `VERDICT m2scene: FAIL DRM master unavailable
-   ...` line and, if known, the holder (step 2); then go to step 10 (restore
-   check) and step 12 (page). Do not retry with the holder stopped.
+1. **Exit 2 means stop; the one exception is the guarded mode** (inferred:
+   session rules of this plan, amended 2026-12-13). `m2scene` exits 2 when it
+   cannot become DRM master; it never stops other processes (read from
+   source: [m2scene.rs](../crates/composition-drm/examples/m2scene.rs), the
+   `DRM master unavailable` failure after `acquire_master_lock`). Without
+   `-g`, the session must not stop, signal, restart or reconfigure another
+   process to free the master: report the exit, the `VERDICT m2scene: FAIL
+   DRM master unavailable ...` line and, if known, the holder (step 2); then
+   go to step 10 (restore check) and step 12 (page).
+   The only allowed way to free DRM master is the guarded mode of
+   `board-metrics-run.sh` (`-g STATEFILE`, step 5). It stops only the display
+   units that `display-guard.sh` lists
+   ([scripts/display-guard-README.md](../scripts/display-guard-README.md);
+   `weston-graphical-session.service` and `seatd-weston.service` are in that
+   list), always restores them, and the session must confirm over ssh with
+   `systemctl is-active <unit>` that each is active again (step 10). Nothing
+   else may be stopped, signalled, restarted or reconfigured: no other
+   service, no manual `systemctl stop`, no `kill`. A guarded run that still
+   exits 2 means stop too: no further stopping and no retry. Precedent
+   (read from source): X-05 board regression stops and restores display
+   units with `display-guard.sh`
+   ([docs/board-regression.md](board-regression.md) §5).
 2. **Only `/tmp` on the board.** Every file you copy or create on the board
    goes into one session directory under `/tmp`, removed at the end.
 3. **No installs.** No package install, no `pip`, no new system files.
@@ -60,6 +75,7 @@ standard library only and run with `python3 -I`.
 |------|-------|--------|
 | build | host | [scripts/cross-aarch64.sh](../scripts/cross-aarch64.sh) |
 | display state | board | [scripts/display-state.sh](../scripts/display-state.sh), [scripts/drm-holders.sh](../scripts/drm-holders.sh), [scripts/drm-info.sh](../scripts/drm-info.sh) |
+| display guard (only with `-g`, hard rule 1) | board | [scripts/display-guard.sh](../scripts/display-guard.sh), run by `board-metrics-run.sh -g` |
 | run context | board | [scripts/cpu-clock-context.sh](../scripts/cpu-clock-context.sh) |
 | repeat runs, CPU and RSS | board | [scripts/board-metrics-run.sh](../scripts/board-metrics-run.sh), [scripts/proc-sample.sh](../scripts/proc-sample.sh) |
 | log check | host | [scripts/check-cetrace-log.sh](../scripts/check-cetrace-log.sh) |
@@ -105,6 +121,11 @@ sh drm-info.sh > drm-info.txt
   ([scripts/drm-info-README.md](../scripts/drm-info-README.md)). Never mount
   debugfs for it.
 - Note what the panel shows (text console, compositor picture, nothing).
+- Record whether a display unit holds the master: copy `display-guard.sh`
+  too and run `sh display-guard.sh detect` (it only lists active display
+  units; it stops nothing). Decide on `-g` (inferred): use it only if a
+  listed display unit is active and holds the master (an earlier exit 2, or
+  `holders-before.txt`); otherwise run unguarded.
 
 This snapshot is what step 10 compares against. If the board is not idle (a
 user session, a running demo), stop and report that instead of measuring
@@ -164,6 +185,27 @@ sh board-metrics-run.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dr
 echo "exit=$?" >> runs/summary.txt
 ```
 
+**Guarded mode (hard rule 1; inferred).** Only when step 2 found a display
+unit holding the master. Copy `display-guard.sh` into the session `/tmp`
+directory as well, choose an absolute STATEFILE in that directory, and add
+`-g STATEFILE` (`-d PATH` names `display-guard.sh`; the default is next to
+the runner):
+
+```sh
+sh board-metrics-run.sh -g /tmp/SESSION_DIR/guard.state -d ./display-guard.sh -b ./m2scene -o runs -s ./sampler.sh -- --device /dev/dri/cardN
+echo "exit=$?" >> runs/summary.txt
+```
+
+The runner calls `display-guard.sh stop STATEFILE` once before the repeats
+and `display-guard.sh restore STATEFILE` after them and on every exit path,
+so the display units go down once per session, not per run. It writes
+`runs/restore.log` (the `display-guard.sh` output and one
+`is-active <unit>: <state>` line per recorded unit), and `summary.txt` gets
+`display-guard: stopped <N> unit(s)` (or `none`, or `no-systemd`) and
+`display-guard: restore ok` (or `restore FAILED`). The session is on the
+board without its display until the restore ends; keep the ssh and console
+path open. The exit table below has the guarded rows.
+
 The adapter writes into `runs/`, so create it (the runner does) before the
 first run. Omit `-s` to use `proc-sample.sh` directly.
 
@@ -179,11 +221,12 @@ After each run read `summary.txt` and the `VERDICT` line of the log:
 | Exit | `VERDICT` | Meaning and next step |
 |------|-----------|-----------------------|
 | 0 | `DONE` | Good run. Continue. |
-| 2 | `FAIL DRM master unavailable ...` | Hard rule 1: report and stop measuring. |
+| 2 | `FAIL DRM master unavailable ...` | Hard rule 1: report and stop measuring. In guarded mode `summary.txt` says `run k: exit 2 (not DRM master; display units were stopped by -g)`: still stop, no retry, no more stopping; restore is done by the runner. |
 | 2 | `FAIL cannot open ...`, or a usage message | Wrong device or arguments. Fix the command, not the board. |
 | 1 | `FAIL ... no_plane layer=top reasons=0x10` | The board refuses the scene: step 6. |
 | 124 | none | The run hit the `-t` timeout. Report it; look at the last `CETRACE` lines. |
 | 1 | any other `FAIL` | Report it as the result, with the log. |
+| 70 | `display-guard: stop FAILED` or `restore FAILED` in `summary.txt`, or a unit not `active` in `restore.log` | Guarded mode only. A failed restore is a finding: recover the board over console or reset (without stopping anything else), confirm with `systemctl is-active` over ssh, and write it on the page. A failed stop: no runs were measured; check `restore.log`, restore, report. |
 
 (read from source: `main()` and the failure paths of
 [m2scene.rs](../crates/composition-drm/examples/m2scene.rs); exit 2 also
@@ -277,23 +320,32 @@ through.
 
 ### 10. Restore the board and check it (read from source, inferred)
 
-The session stopped nothing, so restoring means: no `m2scene` process is
-left, the display stack matches step 2, and the session directory under
-`/tmp` is removed.
+Without `-g` the session stopped nothing, so restoring means: no `m2scene`
+process is left, the display stack matches step 2, and the session directory
+under `/tmp` is removed. In guarded mode restoring also means that
+`runs/restore.log` shows every recorded unit restored and `is-active:
+active`, and that you confirm it yourself over ssh with
+`systemctl is-active <unit>` for each unit (for example
+`weston-graphical-session.service` and `seatd-weston.service`); the runner
+exit 70 means it did not work. Do the check before the `rm -rf` below, since
+the STATEFILE and `restore.log` live in the session directory (copy
+`restore.log` to the host first).
 
 - `pgrep m2scene` (or `ps`) shows nothing.
 - Take an "after" snapshot and compare:
   `sh display-state.sh snapshot > after.txt` then
   `sh display-state.sh compare before.txt after.txt` (exit 0: match; exit 1:
   a diff, which is a finding). Copy `after.txt` and the compare output to the
-  host.
+  host. In guarded mode the after snapshot is compared with before the same
+  way: the display units and holders must match.
 - `rm -rf` the session directory under `/tmp` (only that directory).
 - Look once more at the panel through the KVM: it shows what it showed
   before (text console or compositor picture).
 
 If anything differs, write it on the page as a finding and tell the
 planner. Do not "fix" it by restarting services that the session did not
-stop.
+stop. A failed restore of a unit the guard stopped is a finding too: recover
+the board over console or reset, record how, and do not hide it.
 
 ### 11. Figures to report (read from source)
 
@@ -338,7 +390,9 @@ and replace every `TODO`. The page holds, in this order:
 7. Not measured: at least end-to-end latency to light, bandwidth and power
    ("not available", no instrument on the farm), plus anything else that
    was skipped and why.
-8. Restore result of step 10.
+8. Restore result of step 10. In guarded mode also `restore.log` (kept next
+   to the raw logs) and which units were stopped; a failed restore and its
+   recovery are written as a finding.
 
 Tag every board statement with the session date, for example
 "observed 2026-11-28" with the real date, so that
