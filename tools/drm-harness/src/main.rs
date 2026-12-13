@@ -177,6 +177,14 @@ fn usage() -> String {
          \x20                                   allocates and draws its own buffers, passes them as\n\
          \x20                                   DMA-BUF descriptors; redraws only after the harness\n\
          \x20                                   has passed on the engine's release\n\
+         \x20 --early-release       with --producers external only: right after each commit returns,\n\
+         \x20                       before its latch, pass each producer buffer the commit takes\n\
+         \x20                       off screen back with its release fence (normally still\n\
+         \x20                       unsignalled) instead of at the engine's release after the flip;\n\
+         \x20                       the producer waits on the fence at once. Records: `producers\n\
+         \x20                       ... early_releases=N early_release=on`, `release_fence_wait ...\n\
+         \x20                       was_pending=yes|no`. A buffer without a fence then is passed\n\
+         \x20                       back at the engine's release, as without the option\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
          \x20 --seconds <N>         how long to hold each picture for a camera, and the screen after the\n\
          \x20                       revocation in revoke, the commits after the switch in modeset, and\n\
@@ -298,6 +306,7 @@ enum Command {
     Producer {
         device: PathBuf,
         layer: u32,
+        early_release: bool,
     },
 }
 
@@ -347,6 +356,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut provoke = Provoke::default();
     let mut pre_revoke_ms = 0;
     let mut once = false;
+    let mut early_release = false;
     let mut trace = None;
     let mut check_file = None;
     let mut layer = None;
@@ -383,6 +393,12 @@ fn parse(args: &[String]) -> Result<Command, String> {
             "--lease" => lease_name = Some(value(key)?),
             "--dlm-dir" => dlm_dir = Some(PathBuf::from(value(key)?)),
             "--once" if mode == "lessor" => once = true,
+            "--early-release" if mode == "run" || mode == "producer" => {
+                if inline.is_some() {
+                    return Err("--early-release takes no value".into());
+                }
+                early_release = true;
+            }
             "--layer" if mode == "producer" => {
                 let n = number(key, value(key)?)?;
                 layer = Some(u32::try_from(n).map_err(|_| "--layer: too large".to_string())?);
@@ -477,7 +493,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
         }
         "producer" => {
             let layer = layer.ok_or("producer: --layer is required")?;
-            return Ok(Command::Producer { device, layer });
+            return Ok(Command::Producer {
+                device,
+                layer,
+                early_release,
+            });
         }
         "lessor" => {
             let name = lease_name.ok_or("lessor: --lease is required")?;
@@ -516,6 +536,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
         "external" => ProducerMode::External { device },
         other => return Err(format!("--producers: unknown mode {other}")),
     };
+    if early_release && !matches!(producers, ProducerMode::External { .. }) {
+        return Err("--early-release is for --producers external only".into());
+    }
     let scenario = scenario.ok_or("no scenario given")?;
     let known = SCENARIOS
         .iter()
@@ -581,6 +604,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         loss,
         provoke,
         pre_revoke_ms,
+        early_release,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
@@ -851,7 +875,11 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Command::Producer { device, layer } => match producer::run_producer(&device, layer) {
+        Command::Producer {
+            device,
+            layer,
+            early_release,
+        } => match producer::run_producer(&device, layer, early_release) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("drm-harness producer {layer}: {error}");
@@ -995,6 +1023,38 @@ mod tests {
     fn absurd_seconds_are_refused_not_a_panic() {
         assert!(parse(&args("--seconds 18446744073709551615 revoke")).is_err());
         assert!(parse(&args("--seconds 86400 revoke")).is_ok());
+    }
+
+    #[test]
+    fn early_release_parses_with_external_producers_only() {
+        let (o, _) = options("--producers external rotate");
+        assert!(!o.early_release);
+        let (o, _) = options("--producers external --early-release rotate");
+        assert!(o.early_release);
+        let (o, _) = options("--early-release --producers=external --buffers 3 rotate");
+        assert!(o.early_release);
+        for bad in [
+            "--early-release rotate",
+            "--producers local --early-release rotate",
+            "--early-release fence-hold",
+            "--producers external --early-release fence-hold",
+            "--early-release=yes --producers external rotate",
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad}");
+        }
+        match parse(&args(
+            "producer --device /dev/dri/card0 --layer 1 --early-release",
+        ))
+        .unwrap()
+        {
+            Command::Producer { early_release, .. } => assert!(early_release),
+            _ => panic!("not a producer"),
+        }
+        match parse(&args("producer --device /dev/dri/card0 --layer 1")).unwrap() {
+            Command::Producer { early_release, .. } => assert!(!early_release),
+            _ => panic!("not a producer"),
+        }
+        assert!(usage().contains("--early-release"));
     }
 
     #[test]

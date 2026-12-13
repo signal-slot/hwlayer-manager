@@ -23,6 +23,34 @@
 //! Without a fence `Released` is sent as before and the buffer is free at
 //! once.
 //!
+//! **Why the fence has signalled on receipt by default.** The harness sends
+//! `Released` from `Session::drain`, when the engine reports
+//! `DisplayEvent::Released` for the buffer. The engine reports that at the
+//! latch (page flip) of the commit that replaced the buffer, and the
+//! replacing commit's `OUT_FENCE_PTR` fence, which is the release fence,
+//! signals at that same latch. So by the time `Released` is sent the fence
+//! has signalled: every `release_fence` record says
+//! `signalled_on_receipt=yes` and the producer's wait returns at once.
+//!
+//! **`--early-release`.** `DrmBackend::take_release_fence` hands the fence
+//! out from the moment the replacing commit succeeded. With
+//! `--producers external --early-release` the harness, right after
+//! `Engine::commit` returns and before it waits for the latch, takes the
+//! release fence of every lent producer buffer the commit takes off screen
+//! and sends `Released` with it at once ([`Producers::release_early`]). The
+//! engine's own `Released` event for such a buffer, later, sends nothing
+//! more: the ledger keeps one release per buffer per display cycle. A buffer
+//! without a fence then (`Ok(None)`: no `OUT_FENCE_PTR`, nothing assigned)
+//! is released at the event, as without the option. The producer, started
+//! with `--early-release` too, waits on such a fence as soon as it has
+//! acknowledged the release (a producer that renders into a buffer as soon
+//! as it gets it back), instead of at the next draw; the fence is normally
+//! still unsignalled then, so the wait is a real one. The
+//! `release_fence_wait` record says whether the fence was still pending when
+//! the wait started (`was_pending`, a zero-timeout poll just before it), and
+//! the `producers` record counts the early releases (`early_releases`) and
+//! names the mode (`early_release=on|off`).
+//!
 //! # Wire format
 //!
 //! One message per packet, little-endian, first byte the message type.
@@ -574,6 +602,11 @@ struct Ledger {
     /// Releases that carried a release fence.
     release_fences_sent: u32,
     returned_unshown: u32,
+    /// Buffers released early (before the latch) whose engine `Released`
+    /// event has not come yet: that event sends nothing more.
+    early: HashSet<BufferId>,
+    /// Releases sent before the latch (`--early-release`).
+    early_releases: u32,
 }
 
 impl Ledger {
@@ -598,9 +631,107 @@ impl Ledger {
         self.returned_unshown += 1;
     }
 
-    /// A draw was done: lent again.
+    /// A draw was done: lent again. A new display cycle starts, so an
+    /// early release still waiting for its event is forgotten.
     fn drawn(&mut self, buffer: BufferId) {
         self.lent.insert(buffer);
+        self.early.remove(&buffer);
+    }
+
+    /// Buffers a commit showing `shown` may take off screen: lent (supplied
+    /// or drawn, not released since) and not in the new frame. In id order.
+    fn early_candidates(&self, shown: &[BufferId]) -> Vec<BufferId> {
+        let mut candidates: Vec<BufferId> = self
+            .lent
+            .iter()
+            .copied()
+            .filter(|b| !shown.contains(b))
+            .collect();
+        candidates.sort_unstable_by_key(|b| b.0);
+        candidates
+    }
+
+    /// The release just acknowledged ([`Ledger::released`]) was sent before
+    /// the latch: the engine's event for it sends nothing more.
+    fn sent_early(&mut self, buffer: BufferId) {
+        self.early.insert(buffer);
+        self.early_releases += 1;
+    }
+
+    /// The engine reported `buffer` released: whether `Released` must be
+    /// sent now. False (once) if it was sent early already.
+    fn release_at_event(&mut self, buffer: BufferId) -> bool {
+        !self.early.remove(&buffer)
+    }
+}
+
+/// [`plan_early`]'s answer: buffers to release now with their fences, and
+/// fences that could not be taken.
+type EarlyPlan = (Vec<(BufferId, OwnedFd)>, Vec<(BufferId, io::Error)>);
+
+/// What the early-release path does after a commit showing `shown`: the
+/// buffers to release now with their fences, and the fences that could not
+/// be taken (`take` failed). A candidate without a fence (`Ok(None)`) is
+/// left for the engine's `Released` event.
+fn plan_early(
+    ledger: &Ledger,
+    shown: &[BufferId],
+    mut take: impl FnMut(BufferId) -> io::Result<Option<OwnedFd>>,
+) -> EarlyPlan {
+    let mut now = Vec::new();
+    let mut errors = Vec::new();
+    for buffer in ledger.early_candidates(shown) {
+        match take(buffer) {
+            Ok(Some(fence)) => now.push((buffer, fence)),
+            Ok(None) => {}
+            Err(e) => errors.push((buffer, e)),
+        }
+    }
+    (now, errors)
+}
+
+/// The harness's summary record.
+fn summary_record(ledger: &Ledger, problems: u32, early_release: bool) -> Record {
+    Record::new("producers")
+        .field("releases_passed_on", ledger.releases_sent)
+        .field("release_fences_passed_on", ledger.release_fences_sent)
+        .field("returned_unshown", ledger.returned_unshown)
+        .field("problems", problems)
+        .field("early_releases", ledger.early_releases)
+        .field("early_release", if early_release { "on" } else { "off" })
+}
+
+/// One wait of a producer on a release fence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FenceWait {
+    /// Unsignalled when the wait started (a zero-timeout poll just before).
+    was_pending: bool,
+    /// Signalled when the wait ended.
+    signalled: bool,
+    /// Time spent waiting.
+    wait_us: u64,
+}
+
+impl FenceWait {
+    /// Waits at most `timeout` for `fence` to signal.
+    fn wait(fence: BorrowedFd<'_>, timeout: Duration) -> io::Result<Self> {
+        let was_pending = !wait_readable(fence, Duration::ZERO)?;
+        let start = Instant::now();
+        let signalled = wait_readable(fence, timeout)?;
+        Ok(Self {
+            was_pending,
+            signalled,
+            wait_us: micros(start.elapsed()),
+        })
+    }
+
+    fn record(&self, buffer: u32) -> Record {
+        let yes_no = |b: bool| if b { "yes" } else { "no" };
+        Record::new("release_fence_wait")
+            .field("buffer", buffer)
+            .field("signalled", yes_no(self.signalled))
+            .field("wait_us", self.wait_us)
+            .field("was_pending", yes_no(self.was_pending))
     }
 }
 
@@ -621,6 +752,9 @@ struct Producer {
     counters: Counters,
     /// Release fences received with `Released`, until the next draw.
     release_fences: HashMap<u32, OwnedFd>,
+    /// `--early-release`: wait on a release fence as soon as the release is
+    /// acknowledged, not at the next draw.
+    early_release: bool,
 }
 
 impl Producer {
@@ -685,14 +819,9 @@ impl Producer {
             Err(_) => return Err(bad(format!("no buffer {buffer}"))),
         }
         if let Some(fence) = self.release_fences.remove(&buffer) {
-            let start = Instant::now();
-            let signalled = wait_readable(fence.as_fd(), RELEASE_FENCE_WAIT)?;
-            Record::new("release_fence_wait")
-                .field("buffer", buffer)
-                .field("signalled", if signalled { "yes" } else { "no" })
-                .field("wait_us", micros(start.elapsed()))
-                .emit();
-            if !signalled {
+            let wait = FenceWait::wait(fence.as_fd(), RELEASE_FENCE_WAIT)?;
+            wait.record(buffer).emit();
+            if !wait.signalled {
                 self.counters.refused += 1;
                 return Err(bad(format!(
                     "buffer {buffer}: release fence unsignalled after {} ms, not drawing",
@@ -718,6 +847,20 @@ impl Producer {
     }
 
     fn released(&mut self, buffer: u32, fence: Option<OwnedFd>) -> io::Result<Message> {
+        let (reply, record) = self.note_release(buffer, fence)?;
+        if let Some(record) = record {
+            record.emit();
+        }
+        Ok(reply)
+    }
+
+    /// [`Producer::released`], returning the `release_fence` record instead
+    /// of printing it.
+    fn note_release(
+        &mut self,
+        buffer: u32,
+        fence: Option<OwnedFd>,
+    ) -> io::Result<(Message, Option<Record>)> {
         match self.lending.release(buffer) {
             Ok(()) => {}
             Err(LendError::NotLent) => {
@@ -726,16 +869,40 @@ impl Producer {
             }
             Err(_) => return Err(bad(format!("no buffer {buffer}"))),
         }
+        let mut record = None;
         if let Some(fence) = fence {
             let signalled = wait_readable(fence.as_fd(), Duration::ZERO)?;
-            Record::new("release_fence")
-                .field("buffer", buffer)
-                .field("signalled_on_receipt", if signalled { "yes" } else { "no" })
-                .emit();
+            record = Some(
+                Record::new("release_fence")
+                    .field("buffer", buffer)
+                    .field("signalled_on_receipt", if signalled { "yes" } else { "no" }),
+            );
             self.release_fences.insert(buffer, fence);
         }
         self.counters.releases += 1;
-        Ok(Message::Ack { buffer })
+        Ok((Message::Ack { buffer }, record))
+    }
+
+    /// `--early-release`, once a release is acknowledged: waits on the
+    /// buffer's release fence now, as a producer that renders into the
+    /// buffer as soon as it gets it back would, and returns the wait's
+    /// record. A signalled fence is used up (the next draw does not wait);
+    /// one still unsignalled after [`RELEASE_FENCE_WAIT`] is a refusal and
+    /// stays, so that the next draw waits again. Nothing to do without a
+    /// fence or without the option.
+    fn settle_release_fence(&mut self, buffer: u32) -> io::Result<Option<Record>> {
+        if !self.early_release {
+            return Ok(None);
+        }
+        let Some(fence) = self.release_fences.remove(&buffer) else {
+            return Ok(None);
+        };
+        let wait = FenceWait::wait(fence.as_fd(), RELEASE_FENCE_WAIT)?;
+        if !wait.signalled {
+            self.counters.refused += 1;
+            self.release_fences.insert(buffer, fence);
+        }
+        Ok(Some(wait.record(buffer)))
     }
 
     fn checksum(&mut self, buffer: u32) -> io::Result<Message> {
@@ -752,7 +919,9 @@ impl Producer {
 }
 
 /// `drm-harness producer`: serves the harness on standard input.
-pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
+/// With `early_release` it waits on a release fence as soon as it has
+/// acknowledged the release (see the module doc).
+pub fn run_producer(device: &Path, layer: u32, early_release: bool) -> Result<(), String> {
     let socket = std::io::stdin()
         .as_fd()
         .try_clone_to_owned()
@@ -781,11 +950,16 @@ pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
         lending: Lending::default(),
         counters: Counters::default(),
         release_fences: HashMap::new(),
+        early_release,
     };
     loop {
         let Some((message, fds)) = recv(socket.as_fd()).map_err(|e| format!("receive: {e}"))?
         else {
             break;
+        };
+        let settle = match &message {
+            Message::Released { buffer } if early_release => Some(*buffer),
+            _ => None,
         };
         let (reply, fd) = match message {
             Message::Alloc {
@@ -818,8 +992,23 @@ pub fn run_producer(device: &Path, layer: u32) -> Result<(), String> {
             Message::Quit => break,
             other => (Message::Failed(format!("not a request: {other:?}")), None),
         };
+        let acked = matches!(reply, Message::Ack { .. });
         send(socket.as_fd(), &reply, fd.as_ref().map(|f| f.as_fd()))
             .map_err(|e| format!("send: {e}"))?;
+        if let (Some(buffer), true) = (settle, acked) {
+            // The harness goes on once it has the Ack; the wait is ours.
+            match producer.settle_release_fence(buffer) {
+                Ok(Some(record)) => record.emit(),
+                Ok(None) => {}
+                Err(e) => {
+                    producer.counters.refused += 1;
+                    Record::new("release_fence_wait_error")
+                        .field("buffer", buffer)
+                        .field("error", e)
+                        .emit();
+                }
+            }
+        }
     }
     let c = &producer.counters;
     let _ = send(
@@ -869,6 +1058,9 @@ pub struct Producers {
     /// Buffers the producers consider lent, and the release counts
     /// (notices sent; of those, buffers handed back never shown).
     ledger: Ledger,
+    /// `--early-release`: release fences are passed on right after the
+    /// replacing commit, before its latch.
+    early_release: bool,
 }
 
 impl Producers {
@@ -879,7 +1071,14 @@ impl Producers {
             processes: Vec::new(),
             owner: HashMap::new(),
             ledger: Ledger::default(),
+            early_release: false,
         }
+    }
+
+    /// `--early-release`: see the module doc.
+    pub fn with_early_release(mut self, on: bool) -> Self {
+        self.early_release = on;
+        self
     }
 
     fn process(&mut self, layer: usize) -> Result<&Process, String> {
@@ -896,6 +1095,7 @@ impl Producers {
             .arg(&self.device)
             .arg("--layer")
             .arg(layer.to_string())
+            .args(self.early_release.then_some("--early-release"))
             .stdin(Stdio::from(theirs))
             .spawn()
             .map_err(|e| format!("spawn producer: {e}"))?;
@@ -1043,6 +1243,46 @@ impl Producers {
     /// handing it the buffer's release fence if there is one
     /// (`DrmBackend::take_release_fence`).
     pub fn released(&mut self, buffer: BufferId, fence: Option<OwnedFd>) -> Result<(), String> {
+        self.pass_release(buffer, fence)
+    }
+
+    /// The engine reported `buffer` released. Whether `Released` must be
+    /// sent for it now: false if `--early-release` sent it already in this
+    /// display cycle (once; the next event sends again).
+    pub fn release_at_event(&mut self, buffer: BufferId) -> bool {
+        self.ledger.release_at_event(buffer)
+    }
+
+    /// `--early-release`, right after a commit showing `shown` returned and
+    /// before its latch: every lent buffer the commit takes off screen whose
+    /// release fence `take` hands out (`DrmBackend::take_release_fence`) is
+    /// released to its producer now, with the fence, which is normally still
+    /// unsignalled. A buffer without a fence is left for the engine's
+    /// `Released` event. Does nothing without the option.
+    pub fn release_early(
+        &mut self,
+        shown: &[BufferId],
+        take: impl FnMut(BufferId) -> io::Result<Option<OwnedFd>>,
+    ) -> Result<(), String> {
+        if !self.early_release {
+            return Ok(());
+        }
+        let (now, errors) = plan_early(&self.ledger, shown, take);
+        for (buffer, e) in errors {
+            // The fence counts as taken: the event releases it without one.
+            Record::new("release_fence_error")
+                .field("buffer", buffer.0)
+                .field("error", e)
+                .emit();
+        }
+        for (buffer, fence) in now {
+            self.pass_release(buffer, Some(fence))?;
+            self.ledger.sent_early(buffer);
+        }
+        Ok(())
+    }
+
+    fn pass_release(&mut self, buffer: BufferId, fence: Option<OwnedFd>) -> Result<(), String> {
         let index = self.index_of(buffer)?;
         let fenced = fence.is_some();
         match self.ask_with(
@@ -1117,12 +1357,7 @@ impl Producers {
             }
             record.emit();
         }
-        Record::new("producers")
-            .field("releases_passed_on", self.ledger.releases_sent)
-            .field("release_fences_passed_on", self.ledger.release_fences_sent)
-            .field("returned_unshown", self.ledger.returned_unshown)
-            .field("problems", problems)
-            .emit();
+        summary_record(&self.ledger, problems, self.early_release).emit();
         PROBLEMS.fetch_add(problems, Ordering::Relaxed);
         problems
     }
@@ -1397,5 +1632,250 @@ mod tests {
         h.released(BufferId(0));
         assert_eq!(3, h.releases_sent + h.lent.len() as u32);
         assert_eq!(p.lent_count(), h.lent.len());
+    }
+
+    /// A socket pair: the first end stands in for a `sync_file` (readable =
+    /// signalled), writing to the second end signals it.
+    fn fake_fence() -> (OwnedFd, std::os::unix::net::UnixStream) {
+        let (fence, signal) = std::os::unix::net::UnixStream::pair().unwrap();
+        (OwnedFd::from(fence), signal)
+    }
+
+    fn signal(end: &std::os::unix::net::UnixStream) {
+        use std::io::Write;
+        let mut end = end;
+        end.write_all(b"s").unwrap();
+    }
+
+    /// Rotating three buffers with `--early-release`: each commit releases
+    /// the buffer it takes off screen at once, with its fence; the engine's
+    /// later `Released` event for it sends nothing more. Exactly one release
+    /// per buffer per display cycle, and lends = releases + still lent.
+    #[test]
+    fn early_release_ledger_sends_one_release_per_buffer_per_cycle() {
+        let mut p = Lending::default();
+        let mut h = Ledger::default();
+        let ids: Vec<BufferId> = (1..=3).map(BufferId).collect();
+        let mut lends = 0u32;
+        for b in &ids {
+            assert!(p.add(b.0));
+            h.supplied(*b);
+            lends += 1;
+        }
+        // Buffers whose commit gave them a release fence (what
+        // `take_release_fence` would hand out), with their signalling ends.
+        let mut fences: HashMap<BufferId, OwnedFd> = HashMap::new();
+        let mut keep = Vec::new();
+        let mut on_screen: Option<BufferId> = None;
+        let mut early_sent = 0u32;
+        let mut event_sent = 0u32;
+        let mut per_buffer: HashMap<BufferId, u32> = HashMap::new();
+        for n in 0..30usize {
+            let b = ids[n % 3];
+            if n >= 3 {
+                // Redraw, as rotate does once the engine released it.
+                assert_eq!(p.check_drawable(b.0), Ok(()), "frame {n}");
+                assert!(!h.needs_return(b));
+                p.lend(b.0);
+                h.drawn(b);
+                lends += 1;
+                per_buffer.insert(b, 0);
+            }
+            // Commit frame n: the buffer on screen leaves and gets a fence.
+            if let Some(old) = on_screen.replace(b) {
+                let (fence, end) = fake_fence();
+                fences.insert(old, fence);
+                keep.push(end);
+            }
+            let (now, errors) = plan_early(&h, &[b], |x| Ok(fences.remove(&x)));
+            assert!(errors.is_empty());
+            assert!(now.len() <= 1, "frame {n}: {now:?}");
+            for (x, fence) in now {
+                p.release(x.0).unwrap();
+                drop(fence);
+                h.released(x);
+                h.sent_early(x);
+                early_sent += 1;
+                *per_buffer.entry(x).or_default() += 1;
+            }
+            // The latch: the engine reports the old buffer released.
+            if n >= 1 {
+                let old = ids[(n - 1) % 3];
+                if h.release_at_event(old) {
+                    p.release(old.0).unwrap();
+                    h.released(old);
+                    event_sent += 1;
+                    *per_buffer.entry(old).or_default() += 1;
+                }
+                assert_eq!(per_buffer[&old], 1, "frame {n}: buffer {}", old.0);
+            }
+        }
+        // Frame 0's commit takes nothing off screen; frames 1..30 one each.
+        // The never-shown buffers 2 and 3 got no fence: nothing early.
+        assert_eq!(early_sent, 29);
+        assert_eq!(event_sent, 0);
+        assert_eq!(h.early_releases, 29);
+        assert_eq!(h.releases_sent, 29);
+        assert!(h.early.is_empty());
+        let still_lent = h.lent.len() as u32;
+        assert_eq!(lends, h.releases_sent + still_lent);
+        assert_eq!(p.lent_count(), h.lent.len());
+    }
+
+    /// No fence early (`Ok(None)`: no `OUT_FENCE_PTR`, nothing assigned) or
+    /// a failed take: nothing is released before the latch, and the
+    /// engine's event releases the buffer, once, as without the option.
+    #[test]
+    fn early_release_falls_back_to_the_event_without_a_fence() {
+        let mut h = Ledger::default();
+        for b in 1..=3 {
+            h.supplied(BufferId(b));
+        }
+        let mut asked = Vec::new();
+        let (now, errors) = plan_early(&h, &[BufferId(2)], |b| {
+            asked.push(b);
+            Ok(None)
+        });
+        assert_eq!(asked, [BufferId(1), BufferId(3)]);
+        assert!(now.is_empty() && errors.is_empty());
+        let (now, errors) = plan_early(&h, &[BufferId(2)], |_| Err(io::Error::other("EMFILE")));
+        assert!(now.is_empty());
+        assert_eq!(errors.len(), 2);
+        // The event path sends the release.
+        assert!(h.release_at_event(BufferId(1)));
+        h.released(BufferId(1));
+        assert!(h.release_at_event(BufferId(1)));
+        assert_eq!(h.early_releases, 0);
+        assert_eq!(h.releases_sent, 1);
+        // An early release is skipped at its event once, not for ever.
+        h.drawn(BufferId(1));
+        h.released(BufferId(1));
+        h.sent_early(BufferId(1));
+        assert!(!h.release_at_event(BufferId(1)));
+        assert!(h.release_at_event(BufferId(1)));
+        // A redraw forgets an early release still waiting for its event.
+        h.sent_early(BufferId(3));
+        h.drawn(BufferId(3));
+        assert!(h.release_at_event(BufferId(3)));
+    }
+
+    fn test_producer(early_release: bool) -> Producer {
+        let null = std::fs::File::open("/dev/null").unwrap();
+        Producer {
+            card: Card::from_fd(OwnedFd::from(null)),
+            buffers: HashMap::new(),
+            lending: Lending::default(),
+            counters: Counters::default(),
+            release_fences: HashMap::new(),
+            early_release,
+        }
+    }
+
+    /// With `--early-release` a producer receives a fence that has not
+    /// signalled yet (`signalled_on_receipt=no`), then really waits on it
+    /// (`was_pending=yes`, a `wait_us` covering the time until it signals).
+    /// The fence travels as `SCM_RIGHTS`, as from the harness.
+    #[test]
+    fn early_release_producer_waits_on_a_pending_fence() {
+        let (harness, theirs) = wire::seqpacket_pair().unwrap();
+        let (fence, end) = fake_fence();
+        send(
+            harness.as_fd(),
+            &Message::Released { buffer: 5 },
+            Some(fence.as_fd()),
+        )
+        .unwrap();
+        drop(fence);
+        let (message, fds) = recv(theirs.as_fd()).unwrap().unwrap();
+        assert_eq!(message, Message::Released { buffer: 5 });
+        let mut producer = test_producer(true);
+        assert!(producer.lending.add(5));
+        let (reply, record) = producer.note_release(5, fds.into_iter().next()).unwrap();
+        assert_eq!(reply, Message::Ack { buffer: 5 });
+        assert_eq!(
+            record.unwrap().to_string(),
+            "release_fence buffer=5 signalled_on_receipt=no"
+        );
+        let signaller = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            signal(&end);
+            end
+        });
+        let record = producer.settle_release_fence(5).unwrap().unwrap();
+        let _end = signaller.join().unwrap();
+        let line = record.to_string();
+        assert!(
+            line.starts_with("release_fence_wait buffer=5 signalled=yes wait_us="),
+            "{line}"
+        );
+        assert!(line.ends_with(" was_pending=yes"), "{line}");
+        let wait_us: u64 = line
+            .split(" wait_us=")
+            .nth(1)
+            .and_then(|v| v.split(' ').next())
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(wait_us >= 20_000, "{line}");
+        // Used up: the next draw does not wait again; nothing refused.
+        assert!(producer.release_fences.is_empty());
+        assert_eq!(producer.counters.refused, 0);
+        assert_eq!(producer.counters.releases, 1);
+    }
+
+    /// A fence that signalled before the wait: `was_pending=no`.
+    #[test]
+    fn early_release_wait_on_a_signalled_fence_was_not_pending() {
+        let (fence, end) = fake_fence();
+        signal(&end);
+        let wait = FenceWait::wait(fence.as_fd(), Duration::from_secs(1)).unwrap();
+        assert!(!wait.was_pending && wait.signalled);
+        let (fence, _end) = fake_fence();
+        let wait = FenceWait::wait(fence.as_fd(), Duration::from_millis(10)).unwrap();
+        assert!(wait.was_pending && !wait.signalled);
+        assert!(wait
+            .record(3)
+            .to_string()
+            .starts_with("release_fence_wait buffer=3 signalled=no wait_us="));
+    }
+
+    /// Without the option nothing changes: the producer does not wait at
+    /// the release (the fence stays for the next draw), the harness sends
+    /// nothing early, and the records keep their fields, the new ones last.
+    #[test]
+    fn early_release_off_keeps_the_default_behaviour() {
+        let mut producer = test_producer(false);
+        producer.lending.add(5);
+        let (fence, _end) = fake_fence();
+        producer.note_release(5, Some(fence)).unwrap();
+        assert!(producer.settle_release_fence(5).unwrap().is_none());
+        assert!(producer.release_fences.contains_key(&5));
+
+        let mut producers = Producers::new(PathBuf::from("/nonexistent"));
+        producers.ledger.supplied(BufferId(1));
+        let mut asked = false;
+        producers
+            .release_early(&[], |_| {
+                asked = true;
+                Ok(None)
+            })
+            .unwrap();
+        assert!(!asked);
+        assert!(producers.release_at_event(BufferId(1)));
+
+        let mut h = Ledger {
+            releases_sent: 1194,
+            release_fences_sent: 1194,
+            ..Ledger::default()
+        };
+        assert_eq!(
+            summary_record(&h, 0, false).to_string(),
+            "producers releases_passed_on=1194 release_fences_passed_on=1194 \
+             returned_unshown=0 problems=0 early_releases=0 early_release=off"
+        );
+        h.early_releases = 1194;
+        assert!(summary_record(&h, 0, true)
+            .to_string()
+            .ends_with(" early_releases=1194 early_release=on"));
     }
 }
