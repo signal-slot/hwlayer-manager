@@ -1,0 +1,14 @@
+# source: fresh read-only probe of the STM32MP257F-DK (composition-drm example `probe`, static aarch64 build, /dev/dri/card0, driver stm, kernel 6.6.129, OpenSTLinux st-image-weston), run over ssh while Weston was active, no DRM master needed, no display unit stopped, no commit
+# commit: 57676de
+# observed: 2026-12-13
+# origin: observed
+# note: "C8??" is the probe's text for the C8 fourcc, kept as printed; no truncation (every list is below the probe's 32-format cap); the output is the probe's own text, redacted with scripts/redact-board-log.sh (no change was needed); same planes, ids, zpos ranges and format lists as fixtures/stm32mp257.probe.txt (2026-11-28) except that plane 49's formats line has no trailing space here
+# the probe text below is the board output with its last line removed (the converter does not read it): "KEPT output=0 crtc=41 primary=34 overlay=42,49 cursor=- dropped_reachable=-", i.e. 3 planes reach the output, none dropped for MAX_PLANES
+device /dev/dri/card0, driver stm
+output 0: crtc 41 1920x1080 @ 60.000 Hz
+plane 34 Primary: outputs 0b1, zpos 0..=2, plane alpha true, blend [premultiplied], scaling not claimed
+  formats (21): AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8?? YUYV YVYU UYVY VYUY
+plane 42 Overlay: outputs 0b1, zpos 0..=2, plane alpha true, blend [premultiplied], scaling not claimed
+  formats (25): AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8?? YUYV YVYU UYVY VYUY NV12 NV21 YU12 YV12
+plane 49 Overlay: outputs 0b1, zpos 0..=2, plane alpha true, blend [premultiplied], scaling not claimed
+  formats (17): AR24 XR24 AB24 XB24 RA24 RX24 BA24 BX24 RG16 BG16 RG24 BG24 AR15 XR15 AR12 XR12 C8??

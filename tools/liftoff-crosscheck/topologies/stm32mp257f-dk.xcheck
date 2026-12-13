@@ -1,0 +1,142 @@
+# xcheck v1 topology: STM32MP257F-DK (ST LTDC, driver stm), fresh probe.
+#
+# Source file : fixtures/stm32mp257f-dk-2026-12-13.probe.txt (fresh read-only
+#               probe of the board, kernel 6.6.129, driver stm on /dev/dri/card0;
+#               Weston active, no DRM master needed, no display unit stopped, no
+#               frame submitted, no commit made)
+# Observed    : 2026-12-13 (planes, outputs mask, zpos range, alpha, blend list,
+#               formats and modifiers, output 41 1920x1080 @ 60.000 Hz on the
+#               HDMI-A connector, the ADV7535 bridge behind the DSI host; the raw
+#               view of the same session also showed the current zpos 0/1/2)
+# Converted   : `cargo run -- convert` on that fixture, then edited by hand: the
+#               converter's profile-generic constraints (scaling=none,
+#               transforms=normal on every plane) are replaced by the values
+#               tagged below, and its 'C8??' format lines are dropped (see C8).
+# Constraints : scaling, the scaler-per-layer split and the rotation bitmask are
+#               NOT printed by the probe. They are the values of
+#               topologies/stm32mp257.xcheck, which read them from
+#               docs/stm32mp257-ltdc-source-full.md, docs/stm32mp257-ltdc-transform-source.md
+#               and docs/stm32mp257-ltdc-board.md, tagged "read from source",
+#               "inferred" or with their observation date there and here. They are
+#               not observed on this run.
+# This file gives no hardware claim beyond the recorded dump. Portability
+# evidence only; no M1 to M3 claim. topologies/stm32mp257.xcheck (observed
+# 2026-11-28) is unchanged; this dump agrees with it on ids, zpos ranges and
+# format lists.
+#
+# Plane order and ids: the probe printed 34 (primary), 42, 49 (overlays), all
+# with outputs=0b1, so all three reach output 41. The probe's own last line
+# (observed): KEPT output=0 crtc=41 primary=34 overlay=42,49 cursor=-
+# dropped_reachable=-  => 3 planes reach the output, MAX_PLANES = 16 so no plane
+# is dropped for MAX_PLANES. No cursor plane.
+#
+# zpos: writable range 0..2 on every plane, primary included (observed
+# 2026-12-13; read from source: docs/stm32mp257-ltdc-source-full.md 'zpos',
+# ltdc.c:2267, 2314, range 0..nb_layers-1, normalize_zpos = true in drv.c).
+# zpos_now = the raw view's current values 0/1/2 (observed 2026-12-13), equal to
+# the layer index (the reset value, read from source).
+# blend=premul: the planes have no 'pixel blend mode' property; the probe's
+# [premultiplied] is filled in by composition-drm (inferred, as in
+# topologies/stm32mp257.xcheck), not a kernel property.
+# max_source=none: STM_MAX_FB_WIDTH/HEIGHT 2048 (drv.c:35-36, read from source,
+# docs/stm32mp257-ltdc-source-full.md) bound the DRM framebuffer, not a plane's
+# source rectangle; that page lists it as consistent with leaving max_source
+# unset. full_output=0 on every plane (no source states a full-output rule).
+# group: none (no shared scaler or fetch unit in any source page read).
+# C8: the planes advertise C8 (palette); the probe prints 'C8??' and the
+# converter copies that text as a fourcc, which would not match the real C8
+# code. As in topologies/stm32mp257.xcheck it is not written as a format line,
+# so each plane's list is one entry shorter than the probe's count (21/25/17).
+xcheck 1
+origin observed 2026-12-13 fresh probe of the STM32MP257F-DK (fixtures/stm32mp257f-dk-2026-12-13.probe.txt) at commit 57676de; scaling/transforms read from stm32mp257-ltdc-source-full.md and stm32mp257-ltdc-transform-source.md
+profile generic
+
+# observed 2026-12-13: crtc 41, HDMI-A connector, 1920x1080 @ 60.000 Hz
+output 41 1920 1080 60000
+
+# Layer 0 (LTDC layer 1), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 0
+# (raw property 'zpos: mutable range 0..=2 value 0', observed 2026-12-13).
+# scaling: upscale only, no cap found, down:0x10000 (factor 1.0); read from source (docs/stm32mp257-ltdc-source-full.md,
+#   'Scaler limits' and 'Scaling checks', ltdc.c:1585-1602). That this layer has the scaler (LXCR_C1R_SCA) is a
+#   register value, not in source: observed 2026-11-27 (docs/stm32mp257-ltdc-board.md, 'Scaling bounds'), as in
+#   topologies/stm32mp257.xcheck; not observed on this run. up:0xffffffff = 'no cap found', not a measured limit.
+# transforms: the probe does not print the rotation bitmask (raw view prints 'rotation: mutable value 1' only).
+#   The list is that of topologies/stm32mp257.xcheck (property table, observed 2026-11-28), which matches source
+#   (docs/stm32mp257-ltdc-transform-source.md section 3, ltdc.c:2263-2276: the primary still offers 90/180/270).
+#   Caveat (read from source / inferred, docs/stm32mp257-plane34-rotation-defect.md): with no rotation-memory a
+#   COMMITTED 90/270 reaches a null dereference; TEST_ONLY only.
+plane 34 kind=primary outputs=0x1 zpos=0..2 zpos_now=0 alpha=1 blend=premul transforms=normal,rot90,rot180,rot270,flip_h,flip_v scaling=up:0xffffffff/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
+  format YUYV 0x0
+  format YVYU 0x0
+  format UYVY 0x0
+  format VYUY 0x0
+
+# Layer 1 (LTDC layer 2), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 1 (raw, observed).
+# The only plane with YUV 4:2:0 (NV12, NV21, YU12, YV12; observed 2026-12-13).
+# scaling: as plane 34 (read from source, ltdc.c:1585-1602; scaler present observed 2026-11-27, ltdc-board.md).
+# transforms: rot0 + reflect-x/y only (read from source, docs/stm32mp257-ltdc-transform-source.md, ltdc.c:2311-2314;
+#   observed 2026-11-28 property table); not printed by this probe.
+plane 42 kind=overlay outputs=0x1 zpos=0..2 zpos_now=1 alpha=1 blend=premul transforms=normal,flip_h,flip_v scaling=up:0xffffffff/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
+  format YUYV 0x0
+  format YVYU 0x0
+  format UYVY 0x0
+  format VYUY 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format YU12 0x0
+  format YV12 0x0
+
+# Layer 2 (LTDC layer 3), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 2 (raw, observed).
+# No YUV (observed 2026-12-13).
+# scaling=none: no scaler (inferred, ltdc-board.md: upscale above 1.0 rejected, observed 2026-11-27; without the
+#   ability any size mismatch is rejected, read from source, docs/stm32mp257-ltdc-source-full.md, ltdc.c:1585-1602).
+# transforms: as plane 42 (read from source, ltdc.c:2311-2314; observed 2026-11-28); not printed by this probe.
+plane 49 kind=overlay outputs=0x1 zpos=0..2 zpos_now=2 alpha=1 blend=premul transforms=normal,flip_h,flip_v scaling=none max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
