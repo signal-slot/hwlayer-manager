@@ -1,0 +1,25 @@
+# source: fresh read-only probe of the OK3572-C (composition-drm example `probe`, static aarch64 build, /dev/dri/card0, Forlinx vendor kernel 6.12.58), run over ssh as root, no DRM master taken, no commit
+# commit: a3f124f
+# observed: 2026-12-13
+# origin: observed
+# note: no truncation on the RGB/Esmart/Msmart/Cursor planes (30, 25 and 14 formats printed in full); the Cluster planes 149 and 167 print 32 pairs, the probe's cap, so their lists stop inside the AFBC 0x800000000000022 group (26 linear formats, then 6 AFBC pairs); the output is the probe's own text, redacted with scripts/redact-board-log.sh (no change was needed)
+# the probe text below is the board output with its last two lines removed (the converter does not read them): "KEPT output=0 crtc=94 primary=59 overlay=149,167,184 cursor=77 dropped_reachable=-" and "KEPT output=1 crtc=141 primary=106 overlay=149,167,203 cursor=124 dropped_reachable=-", i.e. 5 planes reach output 0 (HDMI-A-1, CRTC 94) and 5 reach output 1 (DSI-1, CRTC 141), none dropped for MAX_PLANES
+device /dev/dri/card0, driver rockchip
+output 0: crtc 94 1920x1080 @ 60.000 Hz
+output 1: crtc 141 1024x600 @ 56.059 Hz
+plane 59 Primary: outputs 0b1, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (30): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 AR15 AB15 XR15 XB15 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30 YVYU VYUY YUYV UYVY VU24
+plane 106 Primary: outputs 0b10, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (30): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 AR15 AB15 XR15 XB15 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30 YVYU VYUY YUYV UYVY VU24
+plane 149 Overlay: outputs 0b11, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (32): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30 YU08 YU10 YUYV VU24 VU30 XR30:0x800000000000022 AR30:0x800000000000022 XB30:0x800000000000022 AB30:0x800000000000022 XR24:0x800000000000022 AR24:0x800000000000022
+plane 167 Overlay: outputs 0b11, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (32): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30 YU08 YU10 YUYV VU24 VU30 XR30:0x800000000000022 AR30:0x800000000000022 XB30:0x800000000000022 AB30:0x800000000000022 XR24:0x800000000000022 AR24:0x800000000000022
+plane 184 Overlay: outputs 0b1, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (25): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 AR15 AB15 XR15 XB15 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30
+plane 203 Overlay: outputs 0b10, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (25): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG24 BG24 RG16 BG16 AR15 AB15 XR15 XB15 NV12 NV21 NV16 NV61 NV24 NV42 NV15 NV20 NV30
+plane 77 Cursor: outputs 0b1, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (14): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG16 BG16 AR15 AB15 XR15 XB15
+plane 124 Cursor: outputs 0b10, zpos 0..=9, plane alpha true, blend [none, premultiplied, coverage], scaling not claimed
+  formats (14): XR30 AR30 XB30 AB30 XR24 AR24 XB24 AB24 RG16 BG16 AR15 AB15 XR15 XB15
