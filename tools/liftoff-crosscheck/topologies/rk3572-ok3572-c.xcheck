@@ -1,0 +1,293 @@
+# Hand-written xcheck v1 topology: RK3572 (VOP2, VOP3-class vendor driver), Forlinx OK3572-C,
+# fresh probe.
+#
+# Source file : fixtures/rk3572-ok3572-c-2026-12-13.probe.txt (fresh read-only
+#               probe of the board, Forlinx vendor kernel 6.12.58, driver rockchip
+#               on /dev/dri/card0; no frame submitted, no commit made)
+# Observed    : 2026-12-13 (planes, outputs masks, zpos range 0..9, alpha, blend
+#               list, formats and modifiers, outputs 94 1920x1080 @ 60.000 Hz and
+#               141 1024x600 @ 56.059 Hz; the current zpos of each plane from the
+#               probe's --raw dump of the same session)
+# Converted   : `cargo run -- convert` on that fixture, then edited by hand: the
+#               converter's profile-generic constraints and its invented zpos_now
+#               are replaced by the values tagged below.
+# Constraints : transforms, scaling and max_source are NOT printed by the probe
+#               (the raw dump shows `rotation: mutable value 1` without the
+#               supported bit list). They are read from source in
+#               docs/rk3572-display-source.md Q1 (rockchip-linux/kernel
+#               develop-6.12, rk3572_vop_win_data), tagged "read from source";
+#               not observed on this run. The Forlinx kernel is 6.12.58 and its
+#               source is not public, so the fit is inferred.
+# zpos_now    : the plane's zpos value in the raw probe (observed 2026-12-13). On
+#               output 141 planes 106 and 149 both show 1, and 77 and 124 both 9
+#               (cursors on different outputs); on output 94 (planes 59, 149, 167,
+#               184, 77) the values 0, 1, 4, 6, 9 are distinct.
+# Window names: inferred from plane type, outputs mask and format list (Esmart
+#               30 formats, Cluster 27 + AFBC modifiers, Msmart 25, Cursor 14, as
+#               in the source's format tables); the NAME property bit is
+#               observed, its meaning is not read here.
+# Plane order and ids (observed): 59, 106, 149, 167, 184, 203, 77, 124, the
+#               probe's order. The probe's KEPT lines (observed): output 0 =
+#               crtc 94 primary 59 overlay 149,167,184 cursor 77; output 1 = crtc
+#               141 primary 106 overlay 149,167,203 cursor 124;
+#               dropped_reachable=- on both, so no plane is dropped for MAX_PLANES.
+#               5 planes reach each output; 149 and 167 reach both.
+# Cluster sub-windows (Cluster0-win1, Cluster1-win1 in the source table) are
+#               not registered as planes on this kernel (observed: 8 planes).
+# Truncation  : the probe prints at most 32 (format, modifier) pairs per plane;
+#               the Cluster planes 149 and 167 stop after 26 linear formats and 6
+#               AFBC 0x800000000000022 pairs, so their AFBC, RFBC and tiled lists
+#               are cut. Linear formats are complete on every plane (observed).
+# Not documented, so written as the 'none' value: full_output=0 on every plane,
+# no 'group' line.
+# This file gives no hardware claim beyond the recorded dump. Portability
+# evidence only; no M1 to M3 claim.
+xcheck 1
+origin observed 2026-12-13 fresh read-only probe of the OK3572-C (fixtures/rk3572-ok3572-c-2026-12-13.probe.txt) at commit a3f124f; zpos_now from the raw probe; transforms/scaling/max_source read from rk3572-display-source.md
+profile generic
+# observed 2026-12-13: video port 0 (PORT_ID 0), CRTC 94, driving HDMI-A-1 (connector 230, connected), 1920x1080 @ 60.000 Hz
+output 94 1920 1080 60000
+# observed 2026-12-13: video port 1 (PORT_ID 1), CRTC 141, driving DSI-1 (connector 257, connected), 1024x600 @ 56.059 Hz
+output 141 1024 600 56059
+
+# Esmart0-win0 (primary, VP0) (inferred from type, outputs and format list; NAME bit 1, observed 2026-12-13); probe (observed 2026-12-13): reaches output 94
+# zpos_now=0: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Esmart: up 8 / down 8, max input 4096x4096, rotation REFLECT_Y); not observed.
+plane 59 kind=primary outputs=0x1 zpos=0..9 zpos_now=0 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format VU24 0x0
+
+# Esmart1-win0 (primary, VP1) (inferred from type, outputs and format list; NAME bit 2, observed 2026-12-13); probe (observed 2026-12-13): reaches output 141
+# zpos_now=1: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Esmart: up 8 / down 8, max input 4096x4096 (max output 2048x4096 not modelled), rotation REFLECT_Y); not observed.
+plane 106 kind=primary outputs=0x2 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format VU24 0x0
+
+# Cluster0-win0 (inferred from type, outputs and format list; NAME bit 4, observed 2026-12-13); probe (observed 2026-12-13): reaches outputs 94 and 141
+# zpos_now=1: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cluster: up 8 / down 4, max input 4096x4096 (win0), rotation REFLECT_X and REFLECT_Y); not observed.
+plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+  format YU08 0x0
+  format YU10 0x0
+  format YUYV 0x0
+  format VU24 0x0
+  format VU30 0x0
+  format XR30 0x800000000000022
+  format AR30 0x800000000000022
+  format XB30 0x800000000000022
+  format AB30 0x800000000000022
+  format XR24 0x800000000000022
+  format AR24 0x800000000000022
+
+# Cluster1-win0 (inferred from type, outputs and format list; NAME bit 16, observed 2026-12-13); probe (observed 2026-12-13): reaches outputs 94 and 141
+# zpos_now=4: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cluster: up 8 / down 4, max input 4096x4096 (win0), rotation REFLECT_X and REFLECT_Y); not observed.
+plane 167 kind=overlay outputs=0x3 zpos=0..9 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+  format YU08 0x0
+  format YU10 0x0
+  format YUYV 0x0
+  format VU24 0x0
+  format VU30 0x0
+  format XR30 0x800000000000022
+  format AR30 0x800000000000022
+  format XB30 0x800000000000022
+  format AB30 0x800000000000022
+  format XR24 0x800000000000022
+  format AR24 0x800000000000022
+
+# Msmart0-win0 (VP0) (inferred from type, outputs and format list; NAME bit 256, observed 2026-12-13); probe (observed 2026-12-13): reaches output 94
+# zpos_now=6: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Msmart: up 8 / down 8, max input 4096x4096, rotation REFLECT_Y); not observed.
+plane 184 kind=overlay outputs=0x1 zpos=0..9 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+
+# Msmart1-win0 (VP1) (inferred from type, outputs and format list; NAME bit 512, observed 2026-12-13); probe (observed 2026-12-13): reaches output 141
+# zpos_now=7: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Msmart: up 8 / down 8, max input 2048x4096, rotation REFLECT_Y); not observed.
+plane 203 kind=overlay outputs=0x2 zpos=0..9 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=2048x4096 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV15 0x0
+  format NV20 0x0
+  format NV30 0x0
+
+# Cursor0 (VP0) (inferred from type, outputs and format list; NAME bit 64, observed 2026-12-13); probe (observed 2026-12-13): reaches output 94
+# zpos_now=9: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cursor: scale 1 / 1 (no scaling), max input 256x256, rotation REFLECT_Y); not observed.
+plane 77 kind=cursor outputs=0x1 zpos=0..9 zpos_now=9 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=none max_source=256x256 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
+
+# Cursor1 (VP1) (inferred from type, outputs and format list; NAME bit 128, observed 2026-12-13); probe (observed 2026-12-13): reaches output 141
+# zpos_now=9: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cursor: scale 1 / 1 (no scaling), max input 256x256, rotation REFLECT_Y); not observed.
+plane 124 kind=cursor outputs=0x2 zpos=0..9 zpos_now=9 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=none max_source=256x256 full_output=0
+  format XR30 0x0
+  format AR30 0x0
+  format XB30 0x0
+  format AB30 0x0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format XR15 0x0
+  format XB15 0x0
