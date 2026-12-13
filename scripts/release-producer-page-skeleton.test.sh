@@ -56,7 +56,22 @@ grep -q '^# Pending release-fence producer run on rpi4' "$tmp/pending.md" && gre
 gen_page pendingsum 2026-12-18 --pending --summary "$tmp/sum.txt"
 grep -q '^| `waits_on_pending` | `2` | observed 2026-12-18 |' "$tmp/pendingsum.md" \
     && grep -q '^| `pending_wait_us_median` | <count' "$tmp/pendingsum.md" \
-    && grep -q '^> `RELEASE_PRODUCER_VERDICT PASS' "$tmp/pendingsum.md" && ok "summary line becomes rows" || bad "summary line rows"
+    && grep -q '^> `verdict PASS' "$tmp/pendingsum.md" && ok "summary line becomes rows" || bad "summary line rows"
+cat >"$tmp/base.txt" <<'X'
+release_producer_summary releases_passed_on=5 fences_received=3 received_pending_on_receipt=0 early_release=off
+RELEASE_PRODUCER_VERDICT PASS 3 fences sent and received, baseline
+X
+gen_page baseline 2026-12-19 --pending --summary "$tmp/sum.txt" --baseline "$tmp/base.txt"
+n=$(grep -cE 'RELEASE_PRODUCER_VERDICT[[:space:]]+(PASS|FAIL|BLOCKED)[[:space:]]+[^[:space:]]' "$tmp/baseline.md")
+[ "$n" = 1 ] && ok "baseline: one RELEASE_PRODUCER_VERDICT line" || bad "baseline: $n RELEASE_PRODUCER_VERDICT lines"
+grep -q 'baseline verdict PASS 3 fences' "$tmp/baseline.md" && grep -q 'early_release=off' "$tmp/baseline.md" \
+    && ok "baseline verdict kept under its own label" || bad "baseline verdict lost"
+if (cd "$here/.." && bash scripts/check-fence-board-page.sh "$tmp/baseline.md") >"$tmp/chk.out" 2>&1; then
+    ok "baseline page: check-fence-board-page.sh"
+else
+    grep -q 'duplicate RELEASE_PRODUCER_VERDICT' "$tmp/chk.out" && { bad "baseline page: duplicate verdict"; sed 's/^/     /' "$tmp/chk.out"; } \
+        || ok "baseline page: no duplicate verdict (other linter findings are placeholders)"
+fi
 grep -q -- '--early-release' "$tmp/withsummary.md" && bad "plain page mentions --early-release" || ok "plain page unchanged"
 grep -q 'fences_received' "$tmp/withsummary.md" && grep -q 'verdict PASS' "$tmp/withsummary.md" && ok "summary pasted" || bad "summary not pasted"
 grep -q 'BLOCKED' "$tmp/blocked.md" && ok "blocked noted" || bad "blocked not noted"
