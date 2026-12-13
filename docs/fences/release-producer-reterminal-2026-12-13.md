@@ -17,8 +17,8 @@ DISPLAY_GUARD=<work-dir>/display-guard.sh sh ./release-producer-board-run.sh ./d
   --producers external --device /dev/dri/card0 rotate --frames 600 --buffers 3
 ```
 
-- Exit codes (observed 2026-12-13): `fence-caps` 0, `out-fence-timing` 0, the wrapper 0, the harness 0 (`out/exit-status.txt`).
-- `python3 -I scripts/release-producer-summary.py out/run-output.txt > summary.txt` on the host exited 0.
+- Exit codes (observed 2026-12-13): `fence-caps` 0, `out-fence-timing` 0, the wrapper 0, the harness 0 (`exit-status.txt`).
+- `python3 -I scripts/release-producer-summary.py run-output.txt > summary.txt` on the host exited 0.
 - A first attempt in the same session ran the wrapper before `display-guard.sh` had its execute bit (the copy dropped it): the wrapper printed `Permission denied`, refused to run the harness and exited 1. Nothing was run on the display in that attempt. The work directory was removed and the whole session was repeated with `chmod +x`; only the repeat is kept here.
 
 ## Environment
@@ -83,7 +83,7 @@ release_producer_summary releases_passed_on=1204 release_fences_passed_on=1198 f
 RELEASE_PRODUCER_VERDICT PASS 1198 fences sent and received, 1194 waited signalled, 4 unwaited
 ```
 
-Harness verdict line, verbatim from `out/run-output.txt` (observed 2026-12-13):
+Harness verdict line, verbatim from `run-output.txt` (observed 2026-12-13):
 
 ```
 VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks
@@ -117,7 +117,7 @@ Directory [`release-producer-reterminal-2026-12-13/`](release-producer-retermina
 | `out-fence-timing.txt` | the `out-fence-timing --frames 120` records, summary, VERDICT, exit code last line |
 | `out-fence-timing-summary.txt` | `scripts/out-fence-timing-summary.py` output (host) |
 | `board-run-wrapper.txt` | the wrapper's own lines (the two `DISPLAY-GUARD` lines) and its exit code |
-| `out/run-output.txt`, `out/exit-status.txt` | the harness run's stdout and stderr, and its exit status |
+| `run-output.txt`, `exit-status.txt` | the harness run's stdout and stderr, and its exit status |
 | `out/environment.txt`, `out/fence-caps.txt` | kernel, DRM driver names; the wrapper's `fence-caps` step (default card, vc4) |
 | `out/dmesg.txt`, `out/board-tmp-before.txt`, `out/board-tmp-after.txt`, `board-tmp-before.txt` | new kernel messages (none) and `/tmp` listings |
 | `units-after.txt`, `date.txt` | display unit states after the runs; board `date -u` |
