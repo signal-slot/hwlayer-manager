@@ -119,6 +119,18 @@ Read only. Another plan is changing these files, so line numbers may move.
   latched (with the exception stated there).
 - Read from source (`composition_engine.h`, the `#define`s): `CE_ERR_UNEXPECTED_LATCH` and
   `CE_ERR_DEVICE_LOST`.
+- Read from source (`composition_engine.h`, the `#define`s and the comment on `ce_buffer_release_fd`):
+  `CE_ERR_NO_RELEASE_FENCE` (-40) is returned only by `ce_buffer_release_fd`. It means there is no
+  release fence to hand over: no release-fence hook is registered (`ce_set_release_fence_ops`), or no
+  `CE_EVENT_RELEASED` was delivered for the buffer since its last take (a second take after one
+  release fails this way, and the hook is not called), or the hook itself has no fence for the
+  buffer. An unregistered buffer gives `CE_ERR_UNKNOWN_BUFFER`, not this code; a NULL `engine` or
+  `fd_out` gives `CE_ERR_INVALID_ARGUMENT`. A hook that returns `CE_OK` with a negative or positive
+  descriptor value gives `CE_ERR_BACKEND_PLATFORM`; other negative hook codes pass through unchanged.
+  On any error `*fd_out` is -1.
+- Read from source (`composition_engine.h`, comment on `ce_buffer_release_fd`): after
+  `CE_EVENT_RELEASED` the producer may take the release fd once with `ce_buffer_release_fd`; on
+  success (`CE_OK`) the caller owns the descriptor and must close it.
 
 ## 7. Latched is not released
 
