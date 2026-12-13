@@ -1,14 +1,19 @@
 #!/bin/sh
 # board-regression.sh - one Linux DRM board regression run, judged per row
-# A1-A6 by picture, log and trace, with a diff against a committed baseline.
-# It only calls existing tools and changes none of them. See
-# scripts/board-regression-README.md.
+# A1-A6 by picture, log and trace, with a diff against a committed baseline;
+# with --path am62p-r5f, one run of the AM62P R5F board test (M3-01), judged
+# per scene S1-S8. It only calls existing tools and changes none of them.
+# See scripts/board-regression-README.md.
 #
 # usage:
 #   board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
 #       --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
 #       [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
 #       [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
+#   board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA
+#       --date YYYY-MM-DD --source board|host --capture kvm|camera|none
+#       [--corners x,y,x,y,x,y,x,y|full] [--rotation N] [--width W] [--height H]
+#       [--console FILE] [--pictures DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
 #   board-regression.sh compare SUMMARY BASELINE
 #   board-regression.sh expect DIR --capture kvm|camera [--corners ...]
 #       [--width W] [--height H] [--colours FILE]
@@ -25,10 +30,15 @@
 #   RUNDIR/colours     optional: measured panel colours for camera judging
 #   RUNDIR/expect/     optional camera-check EXPECT JSONs; missing ones are
 #                      written by scenario-expect.py for the capture path
+# RUNDIR layout of --path am62p-r5f:
+#   RUNDIR/console     the raw remoteproc trace buffer (trace0) of the run
+#   RUNDIR/pictures/   sceneN.jpg|jpeg|png|ppm, N = 1..8
+#   RUNDIR/colours     optional: measured scene colours, skipped regions
 #
 # Exit status:
 #   judge:   0 every row PASS, 1 a row FAIL, 3 no FAIL but a row BLOCKED or
-#            NOT-RUN, 2 usage or input error
+#            NOT-RUN, 2 usage or input error (rows A1-A6, or the scenes
+#            S1-S8 with --path am62p-r5f)
 #   compare: 0 same, 1 different (one CHANGED line per row/leg), 2 usage or
 #            malformed file
 #   expect:  0 ok, 2 usage or scenario-expect.py error
@@ -43,7 +53,7 @@ LEGS="log picture trace row"
 HEADER="# board-regression summary v1"
 
 usage() {
-	sed -n '7,20s/^# \{0,1\}//p' "$0" >&2
+	sed -n '8,25s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 }
 die() { echo "board-regression: $*" >&2; exit 2; }
@@ -390,8 +400,9 @@ cmd_judge() {
 	[ $# -ge 1 ] || usage
 	rundir=$1; shift
 	case $rundir in -*) usage ;; esac
-	board= commit= date= source= capture= corners= width=1920 height=1080
+	board= commit= date= source= capture= corners= width= height=
 	scen= picdir= expdir= evidence= out= colours=
+	path=linux console= rotation=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
@@ -400,6 +411,7 @@ cmd_judge() {
 		--width) width=$2 ;; --height) height=$2 ;;
 		--scenarios) scen=$2 ;; --pictures) picdir=$2 ;; --expect) expdir=$2 ;; --colours) colours=$2 ;;
 		--evidence) evidence=$2 ;; --out) out=$2 ;;
+		--path) path=$2 ;; --console) console=$2 ;; --rotation) rotation=$2 ;;
 		*) usage ;;
 		esac
 		shift 2
@@ -410,6 +422,19 @@ cmd_judge() {
 	[ ${#commit} -ge 7 ] && [ ${#commit} -le 40 ] || die "--commit must be 7 to 40 hex digits"
 	echo "$date" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}' || die "--date must be YYYY-MM-DD"
 	case $source in board | host) ;; *) die "--source must be board or host" ;; esac
+	case $path in
+	linux)
+		[ -z "$console" ] && [ -z "$rotation" ] ||
+			die "--console and --rotation belong to --path am62p-r5f"
+		width=${width:-1920} height=${height:-1080} ;;
+	am62p-r5f)
+		[ -z "$scen" ] && [ -z "$expdir" ] ||
+			die "--scenarios and --expect do not apply to --path am62p-r5f"
+		width=${width:-1024} height=${height:-600}
+		judge_r5f
+		return ;;
+	*) die "--path must be linux or am62p-r5f" ;;
+	esac
 	case $capture in
 	kvm) camopts="--panel full --rotation 0" ;;
 	camera) camopts="--rotation 180" ;;
@@ -480,19 +505,296 @@ WHY $row trace $w_tr
 	case $worst in PASS) return 0 ;; FAIL) return 1 ;; *) return 3 ;; esac
 }
 
+# ---------------------------------------------------------------- am62p-r5f
+
+# The AM62P R5F board test (tests/board/am62p_r5f, M3-01): eight scenes, one
+# row each. EXPECT from am62p-scenes.py expect, the log from am62p-scenes.py
+# summary, the trace leg from am62p-trace-extract.py on the raw trace buffer
+# (the console of this path). docs/camera-check-boards.md §2.
+R5F_ROWS="S1 S2 S3 S4 S5 S6 S7 S8"
+R5F_HEADER="# board-regression am62p-r5f summary v1"
+
+# r5f_picture N: the picture of scene N in $picdir, or nothing.
+r5f_picture() {
+	for ext in jpg jpeg png ppm; do
+		[ -f "$picdir/scene$1.$ext" ] && { echo "$picdir/scene$1.$ext"; return; }
+	done
+}
+
+# r5f_expect DIR: scene-1.json to scene-5.json from am62p-scenes.py, the
+# colours file applied, compare-6..8.json (scene 5's regions, 'same') and
+# 'skipped' (N COUNT: regions the colours file took out of scene N).
+r5f_expect() {
+	ed=$1
+	mkdir -p "$ed" || return 2
+	case $corners in
+	full) set -- --panel full ;;
+	*) set -- --panel corners --corners "$corners" ;;
+	esac
+	for n in 1 2 3 4 5; do
+		py "$here/am62p-scenes.py" expect --scene "$n" --width "$width" \
+			--height "$height" --rotation "$rotation" "$@" > "$ed/scene-$n.json" ||
+			{ echo "board-regression: am62p-scenes.py expect failed for scene $n" >&2; return 2; }
+	done
+	py - "$ed" "$colours" <<'PYEOF'
+import json, os, sys
+d, src = sys.argv[1], sys.argv[2]
+# The pure colours am62p-scenes.py writes (its RED, GREEN, BLUE, BLACK).
+NAMES = {"red": [255, 0, 0], "green": [0, 255, 0], "blue": [0, 0, 255],
+         "black": [0, 0, 0]}
+PURE = {tuple(v): k for k, v in NAMES.items()}
+tol, cols, skip = None, {}, []
+if src:
+    try:
+        lines = open(src).read().splitlines()
+    except OSError as e:
+        sys.exit("board-regression: cannot read colours file: %s" % e)
+    for n, ln in enumerate(lines, 1):
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        w = ln.split()
+        try:
+            if w[0] == "tolerance" and len(w) == 2:
+                tol = float(w[1])
+                if not tol > 0:
+                    raise ValueError
+                tol = int(tol) if tol == int(tol) else tol
+            elif w[0] == "skip" and len(w) > 1:
+                skip.append(ln.split(None, 1)[1])
+            elif w[0] in NAMES and len(w) == 4:
+                rgb = [int(x) for x in w[1:]]
+                if not all(0 <= x <= 255 for x in rgb):
+                    raise ValueError
+                cols[w[0]] = rgb
+            else:
+                raise ValueError
+        except ValueError:
+            sys.exit("board-regression: colours file line %d: want 'red|green|blue|black R G B', "
+                     "'skip REGION NAME' or 'tolerance N'" % n)
+seen, counts = set(), {}
+for s in range(1, 6):
+    f = os.path.join(d, "scene-%d.json" % s)
+    with open(f) as i:
+        j = json.load(i)
+    keep = []
+    for r in j["regions"]:
+        if r["name"] in skip:
+            seen.add(r["name"])
+            continue
+        name = PURE.get(tuple(r["expect"]))
+        if name is None:
+            sys.exit("board-regression: scene %d region %r: %r is not a scene colour"
+                     % (s, r["name"], r["expect"]))
+        if name in cols:
+            r["expect"] = cols[name]
+        keep.append(r)
+    counts[s] = len(j["regions"]) - len(keep)
+    j["regions"] = keep
+    if tol is not None:
+        j["tolerance"] = tol
+    with open(f, "w") as o:
+        json.dump(j, o, indent=1)
+        o.write("\n")
+for name in skip:
+    if name not in seen:
+        sys.exit("board-regression: colours file skips no region: %s" % name)
+with open(os.path.join(d, "scene-5.json")) as i:
+    five = json.load(i)
+for s in (6, 7, 8):
+    # Scenes 6-8 are refused: the panel must stay as scene 5 left it.
+    c = dict(five)
+    c["regions"] = [{"name": r["name"], "rect": r["rect"]} for r in five["regions"]]
+    c["compare"] = [{"region": r["name"], "expect": "same"} for r in five["regions"]]
+    with open(os.path.join(d, "compare-%d.json" % s), "w") as o:
+        json.dump(c, o, indent=1)
+        o.write("\n")
+    counts[s] = counts[5]
+with open(os.path.join(d, "skipped"), "w") as o:
+    for s in sorted(counts):
+        o.write("%d %d\n" % (s, counts[s]))
+PYEOF
+}
+
+# r5f_trace_leg: am62p-trace-extract.py on the raw trace buffer. Writes the
+# run's console lines to $work/console.txt; sets tv, tw and trc.
+r5f_trace_leg() {
+	py "$here/am62p-trace-extract.py" "$console" > "$work/console.txt" 2> "$work/trace-extract.err"
+	trc=$?
+	nwarn=$(grep -c '^WARNING:' "$work/trace-extract.err")
+	msg=$(grep -v -e '^WARNING:' -e '^[[:space:]]*$' "$work/trace-extract.err" | head -n 1)
+	[ -n "$msg" ] || msg=$(head -n 1 "$work/trace-extract.err")
+	case $trc in
+	0)
+		tv=PASS tw="trace buffer holds one complete run (BEGIN to RESULT, scenes 1-8)"
+		[ "$nwarn" -eq 0 ] || tw="$tw, $nwarn am62p-trace-extract warning(s)" ;;
+	1) tv=FAIL tw="am62p-trace-extract: ${msg:-exit 1}" ;;
+	*) tv=FAIL tw="am62p-trace-extract error: ${msg:-exit $trc}" ;;
+	esac
+}
+
+# r5f_log_leg: am62p-scenes.py summary on the run's console lines (on the
+# raw buffer if am62p-trace-extract.py found no complete run). Writes
+# $work/log-N ('VERDICT reason') for N = 1..8.
+r5f_log_leg() {
+	lin=$work/console.txt
+	[ "$trc" -eq 0 ] || lin=$console
+	py "$here/am62p-scenes.py" summary "$lin" > "$work/scenes-summary.md" 2> "$work/scenes-summary.err"
+	src=$?
+	if [ "$src" -ne 0 ] && [ "$src" -ne 1 ]; then
+		emsg=$(sed -n '1s/^am62p-scenes: //p' "$work/scenes-summary.err")
+		for n in 1 2 3 4 5 6 7 8; do
+			echo "FAIL am62p-scenes summary: ${emsg:-exit $src}" > "$work/log-$n"
+		done
+		return
+	fi
+	res=$(sed -n 's/^RESULT //p' "$work/scenes-summary.md" | head -n 1)
+	# Table rows: '| N name | status | commits | latched | delta |
+	# presented | released | verdict |'. A failed RESULT fails every scene.
+	awk -F'|' -v W="$work" -v RES="$res" '
+	NF == 10 && $2 ~ /^ [1-8] [a-z0-9-]+ $/ {
+		split($2, a, " ")
+		v = $9
+		sub(/^ /, "", v); sub(/ $/, "", v)
+		if (v == "ok" && RES ~ /^PASS /) out = "PASS SCENE " a[1] " ok, RESULT " RES
+		else if (v == "ok") out = "FAIL RESULT " RES
+		else out = "FAIL SCENE " a[1] " " v
+		print out > (W "/log-" a[1])
+		n++
+	}
+	END { exit n != 8 }' "$work/scenes-summary.md" ||
+		for n in 1 2 3 4 5 6 7 8; do
+			echo "FAIL am62p-scenes summary output not understood" > "$work/log-$n"
+		done
+}
+
+# r5f_camera PICTURE EXPECT OUT [--compare PICTURE2]: camera-check; sets cv.
+r5f_camera() {
+	cp1=$1 ce=$2 co=$3; shift 3
+	py "$here/camera-check.py" "$cp1" "$ce" "$@" > "$co" 2>&1 < /dev/null
+	case $? in
+	0) cv=PASS ;;
+	1) cv=FAIL ;;
+	*) cv="error: $(sed -n 's/^error: //p' "$co" | head -n 1)" ;;
+	esac
+}
+
+# r5f_picture_leg N: sets lv, lw for the picture of scene N.
+r5f_picture_leg() {
+	if [ "$capture" = none ]; then set_leg NOT-RUN "no capture path on this board"; return; fi
+	if [ ! -d "$picdir" ]; then set_leg NOT-RUN "no pictures directory"; return; fi
+	pic=$(r5f_picture "$1")
+	if [ -z "$pic" ]; then set_leg FAIL "no picture scene$1"; return; fi
+	sk=$(awk -v N="$1" '$1 == N { print $2 }' "$work/expect/skipped")
+	note=
+	[ "${sk:-0}" -eq 0 ] || note=" ($sk region(s) skipped by the colours file)"
+	es=$1
+	[ "$1" -le 5 ] || es=5
+	r5f_camera "$pic" "$work/expect/scene-$es.json" "$work/pictures/scene$1.check.txt"
+	case $cv in
+	PASS) ;;
+	FAIL) set_leg FAIL "scene$1: camera-check FAIL"; return ;;
+	*) set_leg FAIL "scene$1: camera-check $cv"; return ;;
+	esac
+	if [ "$1" -le 5 ]; then set_leg PASS "camera-check PASS$note"; return; fi
+	p5=$(r5f_picture 5)
+	if [ -z "$p5" ]; then set_leg FAIL "no picture scene5 to compare with"; return; fi
+	r5f_camera "$p5" "$work/expect/compare-$1.json" "$work/pictures/scene$1.compare.txt" --compare "$pic"
+	case $cv in
+	PASS) set_leg PASS "camera-check PASS with scene 5's EXPECT, --compare with scene5: same$note" ;;
+	FAIL) set_leg FAIL "scene$1: not the same as scene5 (camera-check --compare FAIL)" ;;
+	*) set_leg FAIL "scene$1: camera-check --compare $cv" ;;
+	esac
+}
+
+judge_r5f() {
+	case $capture in
+	kvm) rotation=${rotation:-0} corners=${corners:-full} ;;
+	camera)
+		rotation=${rotation:-180}
+		[ -n "$corners" ] || die "--capture camera needs --corners (or --corners full)" ;;
+	none) rotation=${rotation:-180} ;;
+	*) die "--capture must be kvm, camera or none" ;;
+	esac
+	case $rotation in 0 | 90 | 180 | 270) ;; *) die "--rotation must be 0, 90, 180 or 270" ;; esac
+	is_num "$width" && is_num "$height" || die "--width and --height must be numbers"
+	[ -n "$out" ] || die "--out SUMMARY is required"
+	console=${console:-$rundir/console}
+	picdir=${picdir:-$rundir/pictures}
+	[ -n "$colours" ] || { [ -f "$rundir/colours" ] && colours=$rundir/colours; }
+	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
+
+	if [ -n "$evidence" ]; then
+		mkdir -p "$evidence" || die "cannot create $evidence"
+		work=$evidence
+	else
+		work=$(mktemp -d "${TMPDIR:-.}/board-regression.XXXXXX") || exit 2
+		trap 'rm -rf "$work"' EXIT HUP INT TERM
+	fi
+	mkdir -p "$work/pictures" || exit 2
+	if [ "$capture" != none ]; then
+		r5f_expect "$work/expect" || exit 2
+	fi
+	if [ -f "$console" ]; then
+		r5f_trace_leg
+		r5f_log_leg
+	fi
+
+	tmp=$out.tmp.$$
+	{
+		echo "$R5F_HEADER"
+		[ "$source" = board ] || echo "# not a hardware result: host run"
+		echo "DATE $date"
+		echo "COMMIT $commit"
+		echo "BOARD $board"
+		echo "CAPTURE $capture"
+		echo "SOURCE $source"
+	} > "$tmp" || die "cannot write $out"
+	why=
+	worst=PASS
+	for row in $R5F_ROWS; do
+		n=${row#S}
+		if [ -f "$console" ]; then
+			read -r v_log w_log < "$work/log-$n"
+			r5f_picture_leg "$n"; v_pic=$lv w_pic=$lw
+			v_tr=$tv w_tr=$tw
+		else
+			v_log=NOT-RUN w_log="no console (raw trace buffer)"
+			v_pic=NOT-RUN w_pic="row NOT-RUN" v_tr=NOT-RUN w_tr="row NOT-RUN"
+		fi
+		v_row=$(combine "$v_log" "$v_pic" "$v_tr")
+		worst=$(combine "$worst" "$v_row")
+		line="ROW $row log=$v_log picture=$v_pic trace=$v_tr row=$v_row"
+		echo "$line" >> "$tmp"
+		echo "$line"
+		why="${why}WHY $row log $w_log
+WHY $row picture $w_pic
+WHY $row trace $w_tr
+"
+	done
+	printf '%s' "$why" >> "$tmp"
+	mv "$tmp" "$out" || die "cannot write $out"
+	case $worst in PASS) return 0 ;; FAIL) return 1 ;; *) return 3 ;; esac
+}
+
 # ---------------------------------------------------------------- compare
 
 # norm FILE: 'KEY LEG VALUE' lines of the compared fields; exit 1 if the
 # file is not a summary in the format above.
 norm() {
-	awk -v H="$HEADER" '
+	awk -v H="$HEADER" -v HR="$R5F_HEADER" '
 	function leg(s, want,   a) {
 		if (split(s, a, "=") != 2 || a[1] != want) return ""
 		if (a[2] !~ /^(PASS|FAIL|BLOCKED|NOT-RUN)$/) return ""
 		return a[2]
 	}
 	{ sub(/\r$/, "") }
-	NR == 1 { if ($0 != H) bad = 1; next }
+	NR == 1 {
+		if ($0 == H) { kind = "linux"; re = "^A[1-6]$" }
+		else if ($0 == HR) { kind = "am62p-r5f"; re = "^S[1-8]$" }
+		else bad = 1
+		print "PATH", "-", kind; next
+	}
 	/^#/ || /^[ \t]*$/ { next }
 	$1 == "DATE" || $1 == "COMMIT" || $1 == "WHY" { next }
 	$1 == "BOARD" || $1 == "CAPTURE" || $1 == "SOURCE" {
@@ -500,7 +802,7 @@ norm() {
 		print $1, "-", $2; next
 	}
 	$1 == "ROW" {
-		if (NF != 6 || $2 !~ /^A[1-6]$/ || seen[$2]++) { bad = 1; next }
+		if (NF != 6 || re == "" || $2 !~ re || seen[$2]++) { bad = 1; next }
 		split("log picture trace row", L, " ")
 		for (i = 1; i <= 4; i++) {
 			v = leg($(i + 2), L[i])
@@ -522,8 +824,16 @@ cmd_compare() {
 	trap 'rm -rf "$work"' EXIT HUP INT TERM
 	norm "$1" > "$work/run" || die "not a board-regression summary: $1"
 	norm "$2" > "$work/base" || die "not a board-regression summary: $2"
-	keys="BOARD:- CAPTURE:- SOURCE:-"
-	for r in $ROWS; do for l in $LEGS; do keys="$keys $r:$l"; done; done
+	# PATH (linux or am62p-r5f, from the header) only shows when it differs.
+	keys="PATH:- BOARD:- CAPTURE:- SOURCE:-"
+	bk=$(awk '$1 == "PATH" { print $3 }' "$work/base")
+	rk=$(awk '$1 == "PATH" { print $3 }' "$work/run")
+	kinds=$bk
+	[ "$rk" = "$bk" ] || kinds="$bk $rk"
+	for k in $kinds; do
+		case $k in am62p-r5f) krows=$R5F_ROWS ;; *) krows=$ROWS ;; esac
+		for r in $krows; do for l in $LEGS; do keys="$keys $r:$l"; done; done
+	done
 	awk -v KEYS="$keys" '
 	FNR == NR { base[$1 ":" $2] = $3; next }
 	{ run[$1 ":" $2] = $3 }
