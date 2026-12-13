@@ -56,6 +56,153 @@ west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d <build-dir> <repo>/te
 Use a build directory outside `/tmp` and outside the tracked tree (for
 example `$TMPDIR`).
 
+## Ring variant (`-DM3_A53_RINGS=ON`)
+
+**Built on the host, not run on a board.** This is the opt-in image for §10
+step 3 of
+[docs/m3-03-a53-producer-design.md](../../../docs/m3-03-a53-producer-design.md),
+with the producer on the A53. The probe still touches no display register, so
+nothing it prints is a display result or an M3 pass. **The default build is
+unchanged.** Without the option, CMake adds no file, no overlay, no Kconfig
+fragment and no define, and `src/main.c`'s three `#ifdef M3_A53_RINGS` blocks
+compile to nothing (see "Default build unchanged" below).
+
+| File | Role in the ring variant only |
+|---|---|
+| `rings.overlay` | makes the board's `link_shm` node (`0x9c600000`, 2 MiB, the last 2 MiB of the firmware carve-out) a linker memory region `M3_SHARED`. The board files are not edited |
+| `rings.ld` | `.m3_shared (NOLOAD) : ALIGN(65536) { KEEP(*(.m3_shared)) } > M3_SHARED`, added with `zephyr_linker_sources(SECTIONS ...)` |
+| `rings.conf` | `CONFIG_RAM_CONSOLE_BUFFER_SIZE=32768`, because the RAM console wraps and the ring phase adds about 70 lines before the scenes |
+| `src/rings_main.c` | the object `m3_shared`, the only content of `.m3_shared` (header, control lines, both rings of `../am62p_r5f_m3_03_a53/m3_shared.h`, and APP_1/APP_2 at 640 x 400 RGB565, 1032192 bytes). It starts the Cortex-R5 PMU cycle counter and calibrates it against the 25 MHz system timer over a 100 ms busy wait (`RING cal` line). It reads the MPU region that covers the section back and prints `SHARED off=0x<offset from the resource table> size=<n> attr=<kind>,region=<n>,nreg=<n>,dracr=0x<n>`. Then it runs the ring phase |
+| `src/ring_probe.c`, `src/ring_probe.h` | the ring phase, plain C with hooks, so that the host test runs the same code: it waits for HELLO (default 45 s, `-DM3_RINGS_HELLO_MS=`), answers RESET, measures latency in mode busy and mode vsync, checksums APP_1 and APP_2 after DONE, and prints `LAT`, `PIXELS`, `BADCMD` and `RING` lines. It never prints `RESULT`. It clears `magic` at the end |
+| `host/ring_host.c` | HOST ONLY: the same ring phase over a shared memory file, used by `backends/twoplane/tests/m3_03_a53_producer.rs` |
+| `../am62p_r5f_m3_03_a53/m3_ring_probe.h` | what both sides share beyond `m3_shared.h`: the PING/PONG argument (mode, index, LAST), the sample count, the buffer size, the pattern and the checksum |
+
+`main.c` calls `m3_rings_phase()` after the vsync timer starts and before
+`m3_03_run()`. So the scenes still print the single final `RESULT` line,
+and the vsync timer interrupt also counts vsyncs for the ring phase.
+
+Choices, all from the merged studies (read from source there; the effect on
+the core is inferred until a board run):
+
+- **Non-cacheable on the R5F without an MPU change** (open question 4). The
+  springboard's MPU region 5 already maps `LINK_SHM` Normal non-cacheable
+  (`DRACR 0x0308`). Recipe A of
+  [docs/am62p-r5f-mpu-nocache-source.md](../../../docs/am62p-r5f-mpu-nocache-source.md)
+  puts the section there. No Kconfig change is made: `CONFIG_ARM_MPU` stays
+  unset. So the R5F does no cache maintenance on the section. The `SHARED`
+  line prints the attribute read back from the MPU registers. It shows the
+  configured attribute, not what the bus does.
+- **The scenes keep their own buffers.** Two 1280 x 800 RGB565 buffers do
+  not fit in the 2 MiB region, so APP_1/APP_2 in the section are 640 x 400
+  and serve only the pixel test. The scenes, the stub and the default
+  `app_mem` are unchanged.
+- **R5F barriers**
+  ([docs/am62p-a53-barrier-source.md](../../../docs/am62p-a53-barrier-source.md),
+  reader on the R5F): `M3_SHARED_BARRIER_CONSUME` = `dmb` (full system)
+  after reading head or tail. `M3_SHARED_BARRIER_PUBLISH` = `dsb` before
+  writing tail or head. A second `dsb` follows each event's head store.
+- **Latency** (open question 6). Every `LAT` sample is a round trip on the
+  R5F's PMU (`basis=rt`). It starts just after one of the R5F's entries is
+  published (head stored, then `dsb`) and ends at the cycle count read just
+  before the poll that found the A53's answer.
+  - `dir=a2r`: the A53 leads. The sample runs from the R5F's PONG i-1 to
+    the A53's PING i.
+  - `dir=r2a`: the R5F leads. The sample runs from the R5F's EVT_PING to
+    the A53's CMD_PONG.
+
+  Both are round trips: they differ in who starts the exchange, not in what
+  the round trip contains. One-way times are inferred at best.
+  - In `mode=busy` the R5F polls continuously.
+  - In `mode=vsync` it notes `cmd_head` at each new vsync and takes only
+    the entries published before that moment. It busy-waits on the vsync
+    count instead of sleeping, because the PMU may not count in `WFI`
+    (docs/am62p-r5f-cycle-counter-source.md).
+  - `us` comes from the calibrated cycles per ms.
+- **Pixels.** The A53 writes the seeded pattern with aligned 32-bit stores,
+  then `DSB ST`, then DONE with the checksum. The R5F checksums the 512000
+  bytes with 32-bit loads and prints
+  `PIXELS app=<n> a53=0x<sum> r5f=0x<sum> ok|FAIL`.
+
+The A53 side is
+[../am62p_r5f_m3_03_a53/producer/](../am62p_r5f_m3_03_a53/producer/README.md).
+The line formats are those of
+[scripts/am62p-a53-ring-summary-README.md](../../../scripts/am62p-a53-ring-summary-README.md).
+
+### Build (observed 2026-12-13, host only)
+
+```sh
+git clone https://github.com/signal-slot/yakogl "$CONNECTED_DEPS_DIR/yakogl"
+export YAKOGL_DIR="$CONNECTED_DEPS_DIR/yakogl"
+cd "$ZEPHYR_WORKSPACE"
+west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d "$TMPDIR/build-rings" <repo>/tests/board/am62p_r5f_m3_03_link \
+    -- -DM3_A53_RINGS=ON -DBOARD_ROOT=<repo>/tests/board -DSOC_ROOT=<repo>/tests/board -DDTS_ROOT=<repo>/tests/board \
+       -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+python3 -I <repo>/scripts/am62p-m3-shared-addr.py "$TMPDIR/build-rings/zephyr/zephyr.elf" --carveout 0x9b900000:0xf00000
+```
+
+Everything in this list is observed 2026-12-13, x86_64 Linux host, built
+but not run:
+
+- Setup: west v1.5.0, CMake 3.28.3, Zephyr `v4.5.0` (`41d10b597304`),
+  Zephyr SDK 1.0.1 (`arm-zephyr-eabi-gcc` 14.3.0), rustc 1.100.1, and
+  yakogl `main` at `837305c42bae` (cloned into the dependency cache).
+- The link succeeds, with no compiler or linker warning. The memory table
+  adds `M3_SHARED: 1008 KB of 2 MB (49.22%)`, and `RAM_CONSOLE` is
+  `32 KB of 64 KB`.
+- `scripts/am62p-m3-shared-addr.py` prints
+  `M3_SHARED addr 0x9c600000 size 1032192 section-align 65536` and exits 0,
+  with and without `--carveout 0x9b900000:0xf00000`.
+- `readelf`:
+  - `.m3_shared` is `NOBITS` at `0x9c600000`, size `0xfc000`, alignment
+    65536, flags `WA`.
+  - It has its own `PT_LOAD` segment, `FileSiz 0`, `MemSiz 0xfc000`, `RW`,
+    the same shape as the `RAM_CONSOLE` segment of the default image.
+  - `nm` lists `m3_shared` as `B` at `0x9c600000`.
+- `objdump`:
+  - the ring code has `dmb sy` and `dsb sy`;
+  - `m3_rings_phase` has the PMU (`c9, c12` / `c9, c13`) and MPU (`c6`,
+    `c0, c0, 4`) `mrc`/`mcr` instructions.
+
+Not known until a board run (all **not measured**):
+
+- whether the remoteproc loader accepts the zero-size `PT_LOAD` at
+  `0x9c600000` (inferred yes: the carve-out ends at `0x9c800000`, and the
+  `RAM_CONSOLE` segment has the same shape);
+- the attribute the `SHARED` line prints;
+- `MPUIR`;
+- the calibrated core clock;
+- every latency;
+- pixel integrity.
+
+### Default build unchanged (observed 2026-12-13, host only)
+
+The default image was built twice with the command of "Build", from the same
+path and the same build directory:
+
+- once from `main` before this change;
+- once with it.
+
+The two ELFs differ only in `.debug_line`, by 2 bytes (the new lines of
+`main.c`). After `objcopy --strip-debug` they are byte for byte the same
+(sha256 `356383f8b764…`), and so is `objcopy -O binary`. The host
+reproducer command of "Burst release count" exits 0 with
+`RESULT PASS (scenes 9-12, flush errors 0, vsyncs 284)`, and its output is
+byte for byte that of the run before the change.
+
+### Running it (for the board session; not done here)
+
+1. Copy `zephyr.elf` and the producer to the session.
+2. Take the producer's `ADDR` from `scripts/am62p-m3-shared-addr.py`.
+3. Run
+   `scripts/am62p-a53-producer-session.sh run --run-secs 150 IMAGE PRODUCER -- ADDR`.
+
+   The ring phase waits up to 45 s for HELLO. The scenes then take about a
+   minute (3349 vsyncs on 2026-12-12), so the run script's default 60 s is
+   too short.
+4. Summarise with `scripts/am62p-a53-ring-summary.py`.
+5. Restore Torizon with `am62p-a53-producer-session.sh restore` until
+   `TORIZON UP`.
+
 ## Link result (2026-12-11)
 
 Everything in this section is observed (link probe, stub hardware layer, not the M3-03 image), 2026-12-11. It was

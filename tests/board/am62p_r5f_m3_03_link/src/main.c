@@ -31,6 +31,12 @@
 extern const struct ce_twoplane_hw ce_twoplane_hw_stub;
 void hw_stub_vsync(const void *dev);
 
+#ifdef M3_A53_RINGS
+/* rings_main.c: the ring variant only (README.md, "Ring variant"). */
+void m3_rings_vsync(void);
+void m3_rings_phase(void);
+#endif
+
 /* The stub has no device: the backend only hands this pointer back. */
 static const int stub_dev;
 
@@ -43,6 +49,9 @@ static void vsync_tick(struct k_timer *t)
 {
 	(void)t;
 	hw_stub_vsync(&stub_dev);
+#ifdef M3_A53_RINGS
+	m3_rings_vsync();
+#endif
 }
 
 static K_TIMER_DEFINE(vsync_timer, vsync_tick, NULL);
@@ -118,6 +127,9 @@ int main(void)
 
 	printk("m3-03 link probe: stub hardware layer, not a board result\n");
 	k_timer_start(&vsync_timer, K_MSEC(16), K_MSEC(16));
+#ifdef M3_A53_RINGS
+	m3_rings_phase();
+#endif
 
 	(void)m3_03_run(&env);
 

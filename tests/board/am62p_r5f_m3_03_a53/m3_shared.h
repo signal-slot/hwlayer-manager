@@ -107,6 +107,11 @@ enum m3_shared_cmd {
 	M3_CMD_DONE = 3,    /* buf; arg: the colour drawn (RGB565 in bits 0-15) */
 	M3_CMD_SUBMIT = 4,  /* buf; arg: the producer's own clock, in ticks */
 	M3_CMD_BYE = 5,
+	/* The link probe's ring phase only (tests/board/am62p_r5f_m3_03_link,
+	 * ring variant; m3_ring_probe.h): latency samples, arg as there.
+	 */
+	M3_CMD_PING = 6, /* arg: mode and sample index; answered by M3_EVT_PONG */
+	M3_CMD_PONG = 7, /* arg: that of the M3_EVT_PING it answers */
 };
 
 /* Events, R5F -> A53. seq is the seq of the command they answer (0 for
@@ -120,6 +125,9 @@ enum m3_shared_evt {
 	M3_EVT_RELEASED = 0x85,      /* buf: the producer may ACQUIRE it again */
 	M3_EVT_RESET = 0x86,         /* seq: the HELLO's; arg: the new epoch */
 	M3_EVT_LATCH_TIMEOUT = 0x87, /* seq: the SUBMIT's */
+	/* The link probe's ring phase only, as M3_CMD_PING and M3_CMD_PONG. */
+	M3_EVT_PONG = 0x88, /* seq: the PING's; arg: that of the PING */
+	M3_EVT_PING = 0x89, /* seq: 0; arg: mode and sample index */
 };
 
 /* One ring entry: 16 bytes. */

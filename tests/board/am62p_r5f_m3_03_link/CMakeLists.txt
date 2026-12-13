@@ -14,6 +14,14 @@
 
 cmake_minimum_required(VERSION 3.20.0)
 
+# Ring variant (README.md, "Ring variant"), OFF by default: the default image
+# is the one that ran on the board on 2026-12-12 and must stay as it is.
+option(M3_A53_RINGS "Link .m3_shared and run the A53 ring phase before the scenes" OFF)
+if(M3_A53_RINGS)
+  list(APPEND EXTRA_DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/rings.overlay)
+  list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_LIST_DIR}/rings.conf)
+endif()
+
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(hwlayer_board_am62p_r5f_m3_03_link C)
 
@@ -67,3 +75,15 @@ target_compile_definitions(app PRIVATE
   TEST_HOLD_MS=${TEST_HOLD_MS})
 
 target_link_libraries(app PRIVATE composition_engine)
+
+if(M3_A53_RINGS)
+  set(M3_RINGS_SAMPLES 16 CACHE STRING "Latency samples per group (the producer's --samples)")
+  set(M3_RINGS_HELLO_MS 45000 CACHE STRING "How long the R5F waits for the producer's HELLO, ms")
+  target_sources(app PRIVATE src/rings_main.c src/ring_probe.c)
+  target_include_directories(app PRIVATE ${HWLAYER_ROOT}/tests/board/am62p_r5f_m3_03_a53)
+  target_compile_definitions(app PRIVATE
+    M3_A53_RINGS=1
+    M3_RP_SAMPLES=${M3_RINGS_SAMPLES}u
+    M3_RINGS_HELLO_MS=${M3_RINGS_HELLO_MS}u)
+  zephyr_linker_sources(SECTIONS rings.ld)
+endif()
