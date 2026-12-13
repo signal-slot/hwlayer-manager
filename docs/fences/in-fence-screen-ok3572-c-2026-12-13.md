@@ -248,8 +248,8 @@ SCREEN-SIGNALLED NO-PICTURE 1 of 1 kept stills (8 s after the signal of run 2) s
   planes 59 (primary) and 149 (overlay), as on 2026-12-12.
 - **Login.** root over ssh, the only login of the factory image.
 - **Start state.** Weston was not running when this session started (`pidof`
-  empty; nothing in this session stopped it). How it came to be stopped is not
-  measured. The KVM showed a uniform dark picture then.
+  empty; nothing in this session stopped it). How it came to be stopped was not measured
+  on 2026-12-13. The KVM showed a uniform dark picture then.
 
 ## Commands
 
