@@ -202,7 +202,7 @@ How to read the tables:
 - libliftoff's verdict is that of its last `TEST_ONLY` after `liftoff_output_apply`. Its times are the driver's own single measurement.
 - All values are observed (rpi5, 2026-11-29).
 
-#### Frame 0 `two-planes` (class `same-split`)
+#### Frame 0 `two-planes` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 25.4 µs / 26.5 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 143.6 µs, last test 32.0 µs |
 
-#### Frame 1 `rotate` (class `same-split`)
+#### Frame 1 `rotate` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -218,7 +218,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 25.1 µs / 26.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 134.4 µs, last test 30.3 µs |
 
-#### Frame 2 `move-0` (class `same-split`)
+#### Frame 2 `move-0` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 25.0 µs / 27.1 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 95.7 µs, last test 29.8 µs |
 
-#### Frame 3 `move-900` (class `same-split`)
+#### Frame 3 `move-900` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -234,7 +234,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 24.9 µs / 25.1 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 89.0 µs, last test 29.2 µs |
 
-#### Frame 4 `move-1800` (class `same-split`)
+#### Frame 4 `move-1800` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -242,7 +242,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 25.0 µs / 25.3 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 94.4 µs, last test 29.0 µs |
 
-#### Frame 5 `move-2700` (class `same-split`)
+#### Frame 5 `move-2700` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -250,7 +250,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 25.0 µs / 26.2 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 88.5 µs, last test 28.9 µs |
 
-#### Frame 6 `a-over-b` (class `same-split`)
+#### Frame 6 `a-over-b` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -258,7 +258,7 @@ How to read the tables:
 | Engine::plan+validate | `0:107, 1:83` (plan `accept`) | `accept`, refusals - | 24.7 µs / 25.5 µs |
 | libliftoff | `0:657, 1:83`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 87.9 µs, last test 28.4 µs |
 
-#### Frame 7 `b-over-a` (class `same-split`)
+#### Frame 7 `b-over-a` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -266,7 +266,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 24.7 µs / 24.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 83.8 µs, last test 28.2 µs |
 
-#### Frame 8 `alpha-plane` (class `same-split`)
+#### Frame 8 `alpha-plane` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -274,7 +274,7 @@ How to read the tables:
 | Engine::plan+validate | `0:107, 1:83` (plan `accept`) | `accept`, refusals - | 15.3 µs / 15.4 µs |
 | libliftoff | `0:657, 1:83`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 84.3 µs, last test 28.2 µs |
 
-#### Frame 9 `alpha-pixel` (class `same-split`)
+#### Frame 9 `alpha-pixel` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -282,7 +282,7 @@ How to read the tables:
 | Engine::plan+validate | `0:107, 1:83` (plan `accept`) | `accept`, refusals - | 15.3 µs / 16.0 µs |
 | libliftoff | `0:657, 1:83`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 83.1 µs, last test 28.0 µs |
 
-#### Frame 10 `combo-1-layer-full` (class `same-split`)
+#### Frame 10 `combo-1-layer-full` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -290,7 +290,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83` (plan `accept`) | `accept`, refusals - | 12.2 µs / 22.3 µs |
 | libliftoff | `0:83`, placed 1/1 | accept (last TEST_ONLY) | one run: apply 35.1 µs, last test 26.7 µs |
 
-#### Frame 11 `combo-2-layers` (class `same-split`)
+#### Frame 11 `combo-2-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -298,7 +298,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.7 µs / 15.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 85.9 µs, last test 28.4 µs |
 
-#### Frame 12 `combo-3-layers` (class `same-split`)
+#### Frame 12 `combo-3-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118` (plan `accept`) | `accept`, refusals - | 19.1 µs / 19.5 µs |
 | libliftoff | `0:83, 1:272, 2:657`, placed 3/3 | accept (last TEST_ONLY) | one run: apply 563.1 µs, last test 33.7 µs |
 
-#### Frame 13 `combo-4-layers` (class `same-split`)
+#### Frame 13 `combo-4-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118, 3:129` (plan `accept`) | `accept`, refusals - | 21.8 µs / 22.3 µs |
 | libliftoff | `0:83, 1:261, 2:272, 3:657`, placed 4/4 | accept (last TEST_ONLY) | one run: apply 8.3 ms, last test 37.4 µs |
 
-#### Frame 14 `combo-5-layers` (class `same-split`)
+#### Frame 14 `combo-5-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -322,7 +322,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118, 3:129, 4:140` (plan `accept`) | `accept`, refusals - | 25.0 µs / 26.1 µs |
 | libliftoff | `0:83, 1:250, 2:261, 3:272, 4:657`, placed 5/5 | accept (last TEST_ONLY) | one run: apply 91.4 ms, last test 26.4 µs |
 
-#### Frame 15 `combo-6-layers` (class `same-split`)
+#### Frame 15 `combo-6-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -330,7 +330,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118, 3:129, 4:140, 5:151` (plan `accept`) | `accept`, refusals - | 28.1 µs / 29.1 µs |
 | libliftoff | `0:83, 1:239, 2:250, 3:261, 4:272, 5:657`, placed 6/6 | accept (last TEST_ONLY) | one run: apply 1.35 s, last test 28.7 µs |
 
-#### Frame 16 `combo-7-layers` (class `same-split`)
+#### Frame 16 `combo-7-layers` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -338,7 +338,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118, 3:129, 4:140, 5:151, 6:162` (plan `accept`) | `accept`, refusals - | 30.9 µs / 32.2 µs |
 | libliftoff | `0:83, 1:228, 2:239, 3:250, 4:261, 5:272, 6:657`, placed 7/7 | accept (last TEST_ONLY) | one run: apply 18.87 s, last test 31.0 µs |
 
-#### Frame 17 `combo-1-layer-partial` (class `same-split`)
+#### Frame 17 `combo-1-layer-partial` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -346,7 +346,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83` (plan `accept`) | `accept`, refusals - | 12.2 µs / 12.4 µs |
 | libliftoff | `0:83`, placed 1/1 | accept (last TEST_ONLY) | one run: apply 30.3 µs, last test 18.5 µs |
 
-#### Frame 18 `combo-plane-alpha-50` (class `same-split`)
+#### Frame 18 `combo-plane-alpha-50` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -354,7 +354,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.6 µs / 15.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 71.9 µs, last test 19.6 µs |
 
-#### Frame 19 `combo-argb-opaque` (class `same-split`)
+#### Frame 19 `combo-argb-opaque` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -362,7 +362,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.7 µs / 16.4 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 62.7 µs, last test 19.6 µs |
 
-#### Frame 20 `combo-blend-premultiplied` (class `same-split`)
+#### Frame 20 `combo-blend-premultiplied` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -370,7 +370,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.7 µs / 16.4 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 59.8 µs, last test 19.1 µs |
 
-#### Frame 21 `combo-blend-coverage` (class `same-split`)
+#### Frame 21 `combo-blend-coverage` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -378,7 +378,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.7 µs / 15.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 58.4 µs, last test 19.2 µs |
 
-#### Frame 22 `combo-upscale-2x` (class `liftoff-more-planes`)
+#### Frame 22 `combo-upscale-2x` (class `liftoff-more-planes`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -386,7 +386,7 @@ How to read the tables:
 | Engine::plan+validate | - (plan `reject:NoPlane{layer:1;reasons:SCALING}`) | `reject:NoPlane{layer:1;reasons:SCALING}`, refusals - | 3.4 µs / 3.6 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 60.7 µs, last test 19.7 µs |
 
-#### Frame 23 `combo-downscale-2x` (class `liftoff-more-planes`)
+#### Frame 23 `combo-downscale-2x` (class `liftoff-more-planes`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -394,7 +394,7 @@ How to read the tables:
 | Engine::plan+validate | - (plan `reject:NoPlane{layer:1;reasons:SCALING}`) | `reject:NoPlane{layer:1;reasons:SCALING}`, refusals - | 3.4 µs / 3.4 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 61.4 µs, last test 19.7 µs |
 
-#### Frame 24 `combo-rotate-90` (class `same-split`)
+#### Frame 24 `combo-rotate-90` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -402,7 +402,7 @@ How to read the tables:
 | Engine::plan+validate | - (plan `reject:NoPlane{layer:1;reasons:TRANSFORM}`) | `reject:NoPlane{layer:1;reasons:TRANSFORM}`, refusals - | 3.4 µs / 3.5 µs |
 | libliftoff | `0:83, 1:-; composed 1`, placed 1/2 | accept (last TEST_ONLY) | one run: apply 38.5 µs, last test 17.8 µs |
 
-#### Frame 25 `combo-off-screen` (class `liftoff-more-planes`)
+#### Frame 25 `combo-off-screen` (class `liftoff-more-planes`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -410,7 +410,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83` (plan `accept`) | `accept`, refusals - | 12.6 µs / 13.0 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 57.0 µs, last test 18.5 µs |
 
-#### Frame 26 `combo-partly-off-screen` (class `same-split`)
+#### Frame 26 `combo-partly-off-screen` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -418,7 +418,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 15.8 µs / 16.4 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 57.1 µs, last test 19.2 µs |
 
-#### Frame 27 `combo-nv12` (class `same-split`)
+#### Frame 27 `combo-nv12` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -426,7 +426,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107` (plan `accept`) | `accept`, refusals - | 17.2 µs / 17.4 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 60.9 µs, last test 20.1 µs |
 
-#### Frame 28 `combo-nv12-upscale-2x` (class `liftoff-more-planes`)
+#### Frame 28 `combo-nv12-upscale-2x` (class `liftoff-more-planes`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -434,7 +434,7 @@ How to read the tables:
 | Engine::plan+validate | - (plan `reject:NoPlane{layer:1;reasons:SCALING}`) | `reject:NoPlane{layer:1;reasons:SCALING}`, refusals - | 3.9 µs / 3.9 µs |
 | libliftoff | `0:83, 1:657`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 59.8 µs, last test 20.0 µs |
 
-#### Frame 29 `combo-unsupported-format-HWLX` (class `not-compared(liftoff-skipped)`)
+#### Frame 29 `combo-unsupported-format-HWLX` (class `not-compared(liftoff-skipped)`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -442,7 +442,7 @@ How to read the tables:
 | Engine::plan+validate | not run (`skipped=buffer-14-not-made`) | not sent | not measured |
 | libliftoff | not run (`skipped:unsupported-format`) | not sent | not measured |
 
-#### Frame 30 `zpos-distinct-3` (class `same-split`)
+#### Frame 30 `zpos-distinct-3` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -450,7 +450,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118` (plan `accept`) | `accept`, refusals - | 18.8 µs / 20.1 µs |
 | libliftoff | `0:83, 1:272, 2:657`, placed 3/3 | accept (last TEST_ONLY) | one run: apply 374.6 µs, last test 22.1 µs |
 
-#### Frame 31 `zpos-inverted-3` (class `same-split`)
+#### Frame 31 `zpos-inverted-3` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -458,7 +458,7 @@ How to read the tables:
 | Engine::plan+validate | `0:118, 1:107, 2:83` (plan `accept`) | `accept`, refusals - | 18.9 µs / 19.5 µs |
 | libliftoff | `0:657, 1:272, 2:83`, placed 3/3 | accept (last TEST_ONLY) | one run: apply 372.8 µs, last test 21.9 µs |
 
-#### Frame 32 `zpos-sparse-3` (class `same-split`)
+#### Frame 32 `zpos-sparse-3` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -466,7 +466,7 @@ How to read the tables:
 | Engine::plan+validate | `0:83, 1:107, 2:118` (plan `accept`) | `accept`, refusals - | 18.8 µs / 19.5 µs |
 | libliftoff | `0:83, 1:272, 2:657`, placed 3/3 | accept (last TEST_ONLY) | one run: apply 373.0 µs, last test 21.7 µs |
 
-#### Frame 33 `zpos-bg-on-top-2` (class `same-split`)
+#### Frame 33 `zpos-bg-on-top-2` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
@@ -474,7 +474,7 @@ How to read the tables:
 | Engine::plan+validate | `0:107, 1:83` (plan `accept`) | `accept`, refusals - | 15.5 µs / 16.8 µs |
 | libliftoff | `0:657, 1:83`, placed 2/2 | accept (last TEST_ONLY) | one run: apply 66.9 µs, last test 19.0 µs |
 
-#### Frame 34 `combo-14-layers-beyond-planes` (class `same-split`)
+#### Frame 34 `combo-14-layers-beyond-planes` (class `same-split`) (observed 2026-11-29)
 
 | Planner | Assignment (layer:plane) | TEST_ONLY verdict | Wall time, median / p99, observed (rpi5, 2026-11-29) |
 | --- | --- | --- | --- |
