@@ -75,10 +75,21 @@ mk has-ip 's/^Pixels intact:.*/Board at 192.0.2.7/'
 want has-ip 1 'contains an IPv4 address'
 mk has-tty 's/^Pixels intact:.*/Console on \/dev\/ttyUSB3/'
 want has-tty 1 'contains a /dev/tty* path'
-mk has-host 's/^Pixels intact:.*/ssh root@board-1/'  # secrets-check: allow secrets-ok (deliberate fake host for the has-host case)
+mk has-host 's/^Pixels intact:.*/ssh root@example.invalid/'
 want has-host 1 'contains a hostname-like "@host"'
 
-sh "$chk" >/dev/null 2>&1 && echo "ok no-argument" || { echo "FAIL no-argument"; fails=1; }
+# No argument scans docs/ next to the script. Run a copy of the script in a
+# temp tree so the result does not depend on the real docs/ of the checkout.
+mkdir -p "$tmp/tree/scripts" "$tmp/tree/docs"
+cp "$chk" "$tmp/tree/scripts/"
+sh "$tmp/tree/scripts/check-am62p-a53-producer-report.sh" >/dev/null 2>&1
+[ $? = 0 ] && echo "ok no-argument" || { echo "FAIL no-argument"; fails=1; }
+good >"$tmp/tree/docs/am62p-r5f-a53-producer-run-report-2026-12-14.md"
+sh "$tmp/tree/scripts/check-am62p-a53-producer-report.sh" >/dev/null 2>&1
+[ $? = 0 ] && echo "ok no-argument-good" || { echo "FAIL no-argument-good"; fails=1; }
+sed 's/not an M3 pass/x/' "$tmp/tree/docs/am62p-r5f-a53-producer-run-report-2026-12-14.md" >"$tmp/tree/docs/am62p-r5f-a53-producer-run-report-2026-12-15.md"
+sh "$tmp/tree/scripts/check-am62p-a53-producer-report.sh" >/dev/null 2>&1
+[ $? = 1 ] && echo "ok no-argument-bad" || { echo "FAIL no-argument-bad"; fails=1; }
 sh "$chk" -h >/dev/null 2>&1; [ $? = 2 ] && echo "ok usage-flag" || { echo "FAIL usage-flag"; fails=1; }
 sh "$chk" /nonexistent.md >/dev/null 2>&1; [ $? = 1 ] && echo "ok unreadable" || { echo "FAIL unreadable"; fails=1; }
 exit $fails
