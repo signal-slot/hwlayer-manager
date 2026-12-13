@@ -1,0 +1,55 @@
+# board-regression summary v1
+# Baseline of the Forlinx OK3572-C (Rockchip RK3572, VOP2, rockchip-drm) board regression run,
+# observed 2026-12-13 at commit 57676de, kernel 6.12.58 (Forlinx factory Buildroot image), card0,
+# connector HDMI-A-1 at 1920x1080@60, CAPTURE kvm (the leased NanoKVM on HDMI-A-1, 1920x1080,
+# two screenshots back to back 50 s into each 120 s hold (pictures.log 57-67 s after the hold
+# began), the second judged).
+# Page: docs/board-regression-ok3572-c-2026-12-13.md. Copied from the reviewed summary of
+# that run (docs/board-regression/ok3572-c-2026-12-13/summary.txt). It replaces
+# docs/board-regression/ok3572-c-2026-12-12.baseline (capture none) for runs with a picture leg;
+# the compare against that baseline printed DIFFERENT with 13 changes, all CAPTURE none -> kvm
+# and picture/row NOT-RUN -> PASS on A1-A6 (explained row by row on the page).
+# Known not-PASS legs: none. Every leg of A1-A6 passed (observed 2026-12-13).
+# Notes kept on purpose (none changes a verdict; a changed run needs a new dated baseline):
+# - A6 log passes with still_busy=5,6 last_shown=5,6 not_released=-: the row judges release
+#   by not_released (scripts/board-scenarios.sh); the on-screen buffers stay busy after the
+#   master loss, the behaviour plan #454 is about. On this kernel the loss shows at the commit
+#   (error:commit:Backend(Rejected), twice), not at validate.
+# - Weak picture evidence for A1, A3, A5 and A6-before: these scenes share the blue bottom /
+#   red top colours, and several judged screenshots are byte-identical (A1-1 = A3-hold-1,
+#   A1-2 = A5), so a PASS there says the colours were right, not that the frame was this
+#   row's own. A2 (rotate bars), A4 (frozen revoke frame, bar near the left edge) and
+#   A6-after (green/yellow) show scenes of their own row.
+# - Closest margins: A6-after green bottom plane 32.4 against tolerance 40; A2 blue bottom
+#   plane 39.2 against 48.
+# - The board has no systemd: weston was stopped and started by hand with its init script
+#   (/etc/init.d/S49weston), and display-guard.sh printed "no-systemd: units not managed".
+DATE 2026-12-13
+COMMIT 57676de
+BOARD ok3572-c
+CAPTURE kvm
+SOURCE board
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=PASS picture=PASS trace=PASS row=PASS
+ROW A6 log=PASS picture=PASS trace=PASS row=PASS
+WHY A1 log scenario PASS
+WHY A1 picture 2 pictures PASS
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture 1 pictures PASS
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture 4 pictures PASS
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture 1 pictures PASS
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture 1 pictures PASS
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture 2 pictures PASS
+WHY A6 trace 1 trace files ok, required events seen
