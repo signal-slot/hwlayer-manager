@@ -2,18 +2,16 @@
 
 For the agents of the five board sessions that run the `drm-harness` external-producer release-fence scenario with `--early-release`, so that the producer waits on a release fence that has not signalled yet. The 2026-12-13 runs all reported "already signalled on receipt"; the blocking branch of the wait was not exercised (see the "What this does not show" section of `release-producer-rpi5-2026-12-13.md`). This page is procedure only. It contains no measurement; every figure on the session pages is tagged `observed <date>` or `not measured`. The sessions are portability evidence only: they claim nothing about M1, M2 or M3.
 
-## Contract status of the names
+## Names
 
-These names come from the host items of the plan. If a name is not in the tree you built, it is marked here as:
+These names are in `tools/drm-harness/src` and in the output of `scripts/release-producer-summary.py` on `main`. The summary names are as printed on `scripts/release-producer-summary-fixtures/pending.txt`.
 
-> contract, pending merge of the drm-harness early-release change
-
-| Name | Where | Status |
-| --- | --- | --- |
-| `--early-release` | `drm-harness` option: `Released` and its release fence are sent right after the replacing commit returns, before the latch | contract, pending merge of the drm-harness early-release change |
-| `was_pending=` | field on each `release_fence_wait` log line | contract, pending merge of the drm-harness early-release change |
-| `early_releases=`, `early_release=` | fields on the `producers` line | contract, pending merge of the drm-harness early-release change |
-| `received_pending_on_receipt=` and the wait time of waits on pending fences | `scripts/release-producer-summary.py` summary line | contract, pending merge of the drm-harness early-release change |
+| Name | Where |
+| --- | --- |
+| `--early-release` | `drm-harness` option: `Released` and its release fence are sent right after the replacing commit returns, before the latch |
+| `was_pending=` | field on each `release_fence_wait` log line |
+| `early_releases=`, `early_release=` | fields on the `producers` line |
+| `received_pending_on_receipt=` and the wait time of waits on pending fences | `scripts/release-producer-summary.py` summary line (also `waits_on_pending=`, `pending_wait_us_max=`, `pending_wait_us_median=`, `early_release=`, `early_releases=`) |
 
 Before the session, on the host, check the tree you build from: `grep -rn "early-release" tools/drm-harness` and `grep -n "received_pending_on_receipt" scripts/release-producer-summary.py`. If either is missing, stop: without them the run only repeats the 2026-12-13 result. Say so in the report and do not use the board.
 
@@ -66,7 +64,7 @@ The command line of the 2026-12-13 runs with `--early-release` added. The frame 
 
 ```sh
 DISPLAY_GUARD=<work-dir>/display-guard.sh sh ./release-producer-board-run.sh ./drm-harness ./out -- \
-  --producers external --device /dev/dri/cardN --early-release rotate --frames 600 --buffers 3
+  --producers external --early-release --device /dev/dri/cardN rotate --frames 600 --buffers 3
 ```
 
 `cardN` is the card from section 3. If the built harness takes `--early-release` only in another position, follow `drm-harness --help` and record the exact line on the page. Capture happens inside the wrapper: `out/run-output.txt` holds stdout and stderr. The wrapper writes the raw files named in section 8; `DRY_RUN=1` shows its seven steps without touching anything.
@@ -90,10 +88,10 @@ Its exit code is 0 PASS, 1 FAIL, 3 BLOCKED, 2 unreadable. Keep the summary even 
 
 What to read in `summary.txt` (the first line of the list is the point of the session):
 
-- `received_pending_on_receipt=`: fences that were not yet signalled when the producer received them. If it is 0, the producer still never waited on a pending fence: say exactly that, and do not claim the blocking branch was exercised. Contract, pending merge of the drm-harness early-release change.
-- the wait time of waits on pending fences (`was_pending=yes` on `release_fence_wait` lines; field names in the summary as printed by the script). It is a wait time seen by the producer, not a signal latency of the kernel or a figure for any milestone.
+- `received_pending_on_receipt=`: fences that were not yet signalled when the producer received them. If it is 0, the producer still never waited on a pending fence: say exactly that, and do not claim the blocking branch was exercised.
+- the wait time of waits on pending fences (`was_pending=yes` on `release_fence_wait` lines): `waits_on_pending=`, `pending_wait_us_max=`, `pending_wait_us_median=` in the summary. It is a wait time seen by the producer, not a signal latency of the kernel or a figure for any milestone.
 - the 2026-12-13 counts, for comparison: `release_fences_passed_on`, `fences_received`, `received_signalled_on_receipt`, `waits`, `waits_signalled`, `waits_unsignalled`, `unwaited`, `double_fence`, `double_release`, `problems`.
-- the `producers` line fields `early_releases=` and `early_release=`, to show that the option was on.
+- the `producers` line fields `early_releases=` and `early_release=` (also printed by the summary as `early_release=on` and `early_releases=<n>`), to show that the option was on.
 
 Copy the figures from the script output; do not compute or round them by hand.
 
