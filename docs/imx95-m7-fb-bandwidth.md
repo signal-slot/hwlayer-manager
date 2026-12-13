@@ -25,7 +25,7 @@ The memory docs ([imx95-m7-fb-memory.md](imx95-m7-fb-memory.md), [imx95-m7-memor
 |---|---|---|
 | Panel active size | 1280 x 800 = 1,024,000 pixels | read from source (P) |
 | Timing, original set (the set the board shows) | pixel clock 71.1 MHz typ; totals 1440 x 823 | read from source (P: clock, porches, sync lengths; the totals are the sum, inferred) |
-| Timing, V2 set (not on this board) | 64.5 MHz; totals 1322 x 813 | same |
+| Timing, V2 set (not on this board) | 64.5 MHz; totals 1322 x 813 | same (inferred) |
 | Formats the Zephyr driver offers | RGB565 (2 B), RGB888 (3 B), ARGB8888 (4 B); pitch = `ROUND_UP(width x B, 32)` | read from source ([imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) lines 37, 49-51, 59, Z45 `display_socionext_dpu.c:171-182`, `:21`) |
 | Engine reach of those formats | RGB565 and ARGB8888 are plannable; RGB888 has no engine constant and is not in Linux's format list, so a Linux-vs-Zephyr scene cannot use it; the RGB888 rows below are driver-only arithmetic | read from source ([imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) lines 49-51, 88) |
 | Stock driver buffer sizing | `CONFIG_DPU_FB_NUM` copies (default 2) at 4 B per pixel whatever the format | read from source (Z `:339-345`, via that doc) |
@@ -35,12 +35,12 @@ The memory docs ([imx95-m7-fb-memory.md](imx95-m7-fb-memory.md), [imx95-m7-memor
 
 Refresh rate = pixel clock / (htotal x vtotal).
 
-- Original: 71 100 000 / (1440 x 823) = 59.994 Hz.
-- V2: 64 500 000 / (1322 x 813) = 60.012 Hz.
+- Original: 71 100 000 / (1440 x 823) = 59.994 Hz. (inferred)
+- V2: 64 500 000 / (1322 x 813) = 60.012 Hz. (inferred)
 
 Two bandwidth figures per format. **Average** = 1280 x 800 x B x refresh, the data the layer needs per second over a whole frame. **Peak in active lines** = pixel clock x B. This is the rate while a line is being scanned; blanking carries no pixels. It assumes the DPU fetches at the pixel rate, with no fetch-ahead or burst smoothing. How the fetch unit really paces its reads was not found.
 
-Original timing (71.1 MHz, 59.994 Hz), one full-screen layer:
+Original timing (71.1 MHz, 59.994 Hz), one full-screen layer: (inferred)
 
 | Format | B | Pitch | One frame | Average | Peak in active lines |
 |---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Original timing (71.1 MHz, 59.994 Hz), one full-screen layer:
 
 (MB = 10^6 bytes. 1280 x 800 x 4 x 59.994 = 245.74 x 10^6.)
 
-V2 timing (64.5 MHz, 60.012 Hz): the average is 122.9 / 184.4 / 245.8 MB/s for 2 / 3 / 4 B. The peaks are 129.0 / 193.5 / 258.0 MB/s. The V2 set is not what this board shows.
+V2 timing (64.5 MHz, 60.012 Hz): the average is 122.9 / 184.4 / 245.8 MB/s for 2 / 3 / 4 B. The peaks are 129.0 / 193.5 / 258.0 MB/s. The V2 set is not what this board shows. (inferred)
 
 Pitches are all multiples of 32, so no padding is added (rule: [imx95-m7-dpu-formats.md](imx95-m7-dpu-formats.md) line 59).
 

@@ -71,7 +71,7 @@ doc and `Entry` code) and what [m2-comparison-plan.md](m2-comparison-plan.md)
 
 Header line (**proposed** values for the M7, inferred from
 trace-format.md §3.5): `src=zephyr`, `clock=cyc32` (or `cyc64`),
-`freq_hz` **read from the running system** (never the 800 MHz of the
+`freq_hz` **read from the running system** (never the 800 MHz of the (read from source)
 devicetree), `t0` the counter at the header, `at_unit=same` if the app
 passes the platform stamp to `advance_time`, `board=` free text without any
 address, host or device path. A real log also needs the `# date:` line of
@@ -123,8 +123,8 @@ measured.
   counter read at ISR entry, late by the interrupt latency (latch-measure §5).
   The Linux timestamp is closer to the hardware event than the M7 one by
   construction.
-- **Clock resolution and wrap.** `monotonic_ns` has 1 ns units; `cyc32`
-  wraps (about 5.4 s at the nominal 800 MHz, latch-measure §3.1, an
+- **Clock resolution and wrap.** `monotonic_ns` has 1 ns units; `cyc32` (inferred)
+  wraps (about 5.4 s at the nominal 800 MHz, latch-measure §3.1, an (inferred)
   arithmetic on a nominal figure); the host unwraps. The conversion is
   integer on the host for both (trace-format.md §5).
 - **`dur` of `validate`.** Linux measures it with `CLOCK_MONOTONIC` around the

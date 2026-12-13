@@ -156,12 +156,12 @@ Consequences for the design (**inferred**):
 | Dtsi M7 clock | `cpu0` `clock-frequency = <DT_FREQ_M(800)>` | 800 MHz nominal | read from source |
 
 Arithmetic from the nominal clock (**inferred**, plain division, not
-measured): at 800 MHz a 32-bit counter wraps every 2^32 / 800e6 ≈ 5.37 s, and
-one 60 Hz frame is about 13.3 million cycles. A 32-bit `CYCCNT` is therefore enough for one frame
+measured): at 800 MHz a 32-bit counter wraps every 2^32 / 800e6 ≈ 5.37 s, and (inferred)
+one 60 Hz frame is about 13.3 million cycles. A 32-bit `CYCCNT` is therefore enough for one frame (inferred)
 interval and for any single submit-to-latch span, provided the log stores raw
 32-bit values and the host unwraps them (consecutive differences, modulo 2^32).
-The 30.5 µs tick of the 32768 Hz timer is too coarse for jitter work on a
-16.7 ms frame; it is useful only as a coarse watchdog (section 5).
+The 30.5 µs tick of the 32768 Hz timer is too coarse for jitter work on a (inferred)
+16.7 ms frame; it is useful only as a coarse watchdog (section 5). (inferred)
 
 ### 3.2 Choice for the first run (proposed, **inferred**)
 
@@ -170,13 +170,13 @@ The 30.5 µs tick of the 32768 Hz timer is too coarse for jitter work on a
   used, enabling `DWT->CTRL.CYCCNTENA` and unlocking via the lock access
   register is the application's job; the timing API does it).
 - Secondary, for cross-check: `k_cycle_get_32()` read at the same points in
-  the same handler. On this SoC it runs on the 32768 Hz LPTMR (section 3.1), so
+  the same handler. On this SoC it runs on the 32768 Hz LPTMR (section 3.1), so (read from source)
   it only checks the clock ratio over many frames and cannot resolve ISR-level
   differences. Counters that disagree beyond their nominal ratio point at a
   wrong clock assumption.
 - The clock frequency is **read from the running system** (the SCMI clock
   rate the M7 observes, or `SystemCoreClock`, and the board's own report),
-  logged in the run header, and never taken from the 800 MHz dtsi figure. The
+  logged in the run header, and never taken from the 800 MHz dtsi figure. The (read from source)
   dtsi value is only a nominal default. Neither the real M7 clock on this
   board nor the SCMI rate is known yet: **not measured**.
 - Whether `CYCCNT` keeps counting while the core waits in `WFI` or is held by
@@ -269,7 +269,7 @@ All **inferred**; none is measured. Each has a way to bound it.
 | Temperature and PLL spread | small slow drift of the pixel clock | record the date and, if available, the board temperature; do not generalise |
 
 A watchdog is separate from the measurement: if no frame event arrives for one
-second, the run fails (m2-comparison-plan.md §M-3). The coarse 32768 Hz timer
+second, the run fails (m2-comparison-plan.md §M-3). The coarse 32768 Hz timer (read from source)
 or `k_uptime_get()` is enough for that.
 
 ## 6. Log format
@@ -285,7 +285,7 @@ cycle counter read in the DPU interrupt handler. A real log also needs the
 `# date:` line. The M7 binary ring below is only a staging form; what it
 dumps must be `CETRACE` lines, not the ad hoc text of 6.2.
 Note the clock choice: `cyc32` in that format means `k_cycle_get_32()`, which
-here is the 32768 Hz LPTMR (section 3.1); a DWT count needs `cyc64` or a
+here is the 32768 Hz LPTMR (section 3.1); a DWT count needs `cyc64` or a (read from source)
 documented extension, and the format's `hdr` keys do not yet say "DWT".
 That is a gap to settle with trace-format.md, not decided here.
 

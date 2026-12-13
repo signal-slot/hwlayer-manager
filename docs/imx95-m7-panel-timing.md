@@ -62,8 +62,8 @@ Totals and refresh, **computed, not measured** (inferred arithmetic):
 
 | Set | H total | V total | Pixel clock | Refresh |
 |---|---|---|---|---|
-| Original typ | 1280+60+40+60 = 1440 | 800+7+9+7 = 823 | 71.1 MHz | 71 100 000 / 1 185 120 ≈ 59.99 Hz |
-| V2 | 1280+20+2+20 = 1322 | 800+5+3+5 = 813 | 64.5 MHz | 64 500 000 / 1 074 786 ≈ 60.01 Hz |
+| Original typ | 1280+60+40+60 = 1440 | 800+7+9+7 = 823 | 71.1 MHz | 71 100 000 / 1 185 120 ≈ 59.99 Hz (inferred) |
+| V2 | 1280+20+2+20 = 1322 | 800+5+3+5 = 813 | 64.5 MHz | 64 500 000 / 1 074 786 ≈ 60.01 Hz (inferred) |
 
 ## 3. What the Zephyr path at v4.5.0 accepts (ZY, ZH)
 
@@ -128,7 +128,7 @@ Original typ values. "Expressible" means the v4.5.0 DPU driver programs it.
 | Sharing with Linux | if Linux keeps the display, `LDBPLL` is already at 497.7 MHz and an M7 write would retune Linux's running stream (last writer wins) | read from source (via imx95-display-clocks.md §4); consequence inferred there |
 
 Conclusion (inferred): the panel needs 71.1 MHz from `LDBPLL` / 7 with
-`LDBPLL` at 497.7 MHz; the rate matches Toradex's own Linux setting, so it is
+`LDBPLL` at 497.7 MHz; the rate matches Toradex's own Linux setting, so it is (read from source)
 not a PLL-range problem. The gap is that no Zephyr code at v4.5.0 requests the
 rate, selects `LVDS_PLL_7`, or opens the LDB gates, and that the shipped SM
 configuration gives the `LDB_PLL` rights to Linux's agent, not the M7's.
@@ -211,11 +211,11 @@ existing M7 overlays; they were not re-checked against ZY (inferred).
    §9.4: `LDB_PLL ALL` is granted to Linux's agent in the Verdin SM config and
    the M7's LM has no display clock entry (read from source there), so an M7
    rate request needs another SM image. Still open: whether the SM's PLL code
-   yields exactly 2 986 200 000 / 497 700 000 Hz without rounding; no rate was
+   yields exactly 2 986 200 000 / 497 700 000 Hz without rounding; no rate was (inferred)
    read back from a board for this note.
 4. Must `CLOCK_CTRL` (DPU frame-generator clock source) be written by the M7,
    and does its TRDC rule allow it?
-5. Does the board's display ever use V2 (64.5 MHz, `pixelclk-active` 0)? The
+5. Does the board's display ever use V2 (64.5 MHz, `pixelclk-active` 0)? The (read from source)
    live node recorded earlier is the original revision; the overlay choice was
    not read.
 6. Closed 2026-11-29: the full listings of `dts/bindings/display` and

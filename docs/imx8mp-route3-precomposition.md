@@ -16,7 +16,7 @@ Tags:
 
 ## 1. Reference material: absent on this node
 
-The SoW (§5.3) names three files in the private showcase repository: the firmware's frame-handling source file (`platform/fw_imx8mp/src/app_frame.c`) and two documents under `platform/fw_imx8mp/docs/` (`integration.md`, `step7-60fps.md`).
+The SoW (§5.3) names three files in the private showcase repository: the firmware's frame-handling source file (`platform/fw_imx8mp/src/app_frame.c`) and two documents under `platform/fw_imx8mp/docs/` (`integration.md`, `step7-60fps.md`). (read from source)
 
 The environment variable that points at the private showcase checkout was set on the node that wrote this note, but the directory it names did not exist there, so none of the three files could be opened. **No claim in this note is "from the private reference".** Everything about Route 3 below comes from the SoW's one sentence plus general design reasoning, and is tagged *inferred*. In particular the note says nothing about how the existing firmware really lays out its buffers, which synchronisation primitive it uses, or what it measured. Whoever has the checkout should compare §3 and §4 against it and correct them (open question Q1). Nothing was copied, and nothing from that repository is reproduced.
 

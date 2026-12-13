@@ -44,7 +44,7 @@ the Verdin or Mallow files turns them on:
 |---|---|---|
 | `dpu` (`display-controller@4b400000`, `nxp,imx95-dpu`) | `imx95.dtsi:2647-2768` | `IMX95_PD_DISPLAY`, clocks DISP1PIX / DISPAPB / DISPAXI / DISPOCRAM / ldb / ldb_vco, the DPU interrupts through `displaymix_irqsteer` |
 | `displaymix_irqsteer` | `:2469-2488` | GIC SPI 214-219 (and two reserved 303) |
-| `dispmix_csr` | `:2393-2407` | `assigned-clock-rates` DISPAXI / DISPOCRAM 400 MHz, DISPAPB 133.333 MHz; its own `status` was not recorded (**not read**) |
+| `dispmix_csr` | `:2393-2407` | `assigned-clock-rates` DISPAXI / DISPOCRAM 400 MHz, DISPAPB 133.333 MHz; its own `status` was not recorded (**not read**) (read from source) |
 | `display_pixel_link` | `:2409-2412` | pixel-link bridge to the interleavers, DSI and LDB |
 | `lvds_csr`, `ldb` (`ldb@4`, `fsl,imx95-ldb`) | `:2490-2509` | LDB channel; PLL rates set through SCMI clocks |
 | `mipi_dsi` | `:2183-2203` | `IMX95_PD_CAMERA`; not on the LVDS route |
@@ -57,7 +57,7 @@ revision) sets `status = "okay"` on `&dpu`, `&display_pixel_link`,
 `panel-lvds-native` and a `pwm-backlight` node on `&tpm5` channel 0, with the
 enable GPIO and the touch controller on `&lpi2c3`; it sets
 `assigned-clocks` `IMX95_CLK_LDBPLL_VCO` / `IMX95_CLK_LDBPLL` to 2 986 200 000
-/ 497 700 000 Hz. The board's live DT matches this original native overlay
+/ 497 700 000 Hz. The board's live DT matches this original native overlay (read from source)
 node for node (observed 2026-11-27, S2; that this exact file is what the boot
 applies is **inferred** from the equality).
 
