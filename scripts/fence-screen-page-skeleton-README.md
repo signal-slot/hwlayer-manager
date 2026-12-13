@@ -28,8 +28,13 @@ per still, `<file>.jpg <frame-a|frame-b|no-picture|unknown>`; blank lines and
 
 **Page content**: the five `VERDICT fence-<s>` lines copied from
 `run-output.txt` (the first if there are several; a missing one becomes
-`VERDICT fence-<s> BLOCKED not in run output`); the `FENCE-SOURCE` line and
-"not a producer" when it names `sw_sync`; the hold step records and hold
+`VERDICT fence-<s> BLOCKED not in run output`); the `FENCE-SOURCE` line, with
+wording that follows the source it names: `sw_sync` (a software timeline),
+`vgem` (a vgem BO fence exported as a sync_file with
+`DMA_BUF_IOCTL_EXPORT_SYNC_FILE`) or `none` (no fence source, scenarios
+BLOCKED). `sw_sync` and `vgem` pages carry "not a producer"; a log with no
+recognised `FENCE-SOURCE` line gets neutral wording. The `sw_sync` page is
+unchanged from before the source was read from the log; the hold step records and hold
 length; a table of stills (file, step, judged frame, expected frame from the
 step's `expect` field); "portability evidence only"; the phrase "harness log";
 links to every raw file and JPEG; and two lines
