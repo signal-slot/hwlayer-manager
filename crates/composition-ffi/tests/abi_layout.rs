@@ -403,6 +403,7 @@ fn status_codes_match_the_header() {
     assert_eq!(ffi::CE_ERR_TOO_MANY_BUFFERS, -37); // header line 72
     assert_eq!(ffi::CE_ERR_EVENT_QUEUE_FULL, -38); // header line 73
     assert_eq!(ffi::CE_ERR_UNEXPECTED_LATCH, -39); // header line 74
+    assert_eq!(ffi::CE_ERR_NO_RELEASE_FENCE, -40); // header line 75
     assert_eq!(ffi::CE_ERR_BACKEND_BUSY, -50); // header line 76
     assert_eq!(ffi::CE_ERR_DEVICE_LOST, -51); // header line 77
     assert_eq!(ffi::CE_ERR_BACKEND_PLATFORM, -52); // header line 78

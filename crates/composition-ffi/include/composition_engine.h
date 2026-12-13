@@ -72,6 +72,7 @@ typedef int32_t ce_status;
 #define CE_ERR_TOO_MANY_BUFFERS (-37)
 #define CE_ERR_EVENT_QUEUE_FULL (-38)
 #define CE_ERR_UNEXPECTED_LATCH (-39)
+#define CE_ERR_NO_RELEASE_FENCE (-40) /* ce_buffer_release_fd: no fence to hand over */
 /* The backend failed. */
 #define CE_ERR_BACKEND_BUSY (-50)
 #define CE_ERR_DEVICE_LOST (-51)
@@ -498,6 +499,67 @@ typedef struct ce_readiness_ops {
 ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, size_t ops_size);
 #define CE_SET_READINESS_OPS(engine, ops) \
 	ce_set_readiness_ops((engine), (ops), sizeof(ce_readiness_ops))
+
+/*
+ * Release fences, optional: for a backend that can hand the producer one
+ * descriptor per released buffer that signals once the display has really
+ * stopped reading it (on Linux a sync_file fd, as DrmBackend's
+ * take_release_fence gives it). The library never opens, duplicates, waits
+ * on or closes a descriptor; it only passes one int32_t from the backend to
+ * the caller, at most once per CE_EVENT_RELEASED. Callers and backends that
+ * do not use it see no change. Separate from ce_backend_ops, whose layout
+ * is unchanged.
+ */
+typedef struct ce_release_fence_ops {
+	/*
+	 * Required. Called with the ctx of ce_engine_init, from within
+	 * ce_buffer_release_fd only, at most once per CE_EVENT_RELEASED of
+	 * buffer. Return CE_OK with the descriptor in *fd_out (>= 0), whose
+	 * ownership passes to the caller of ce_buffer_release_fd, or
+	 * CE_ERR_NO_RELEASE_FENCE if the backend has none for buffer, or
+	 * another negative code as a backend error (passed on unchanged). On
+	 * an error the backend keeps ownership of anything it holds.
+	 */
+	ce_status (*take_release_fd)(void *ctx, uint32_t buffer, int32_t *fd_out);
+} ce_release_fence_ops;
+
+/*
+ * Registers the release-fence hook (*ops is copied), or removes it if ops is
+ * NULL. Returns CE_OK, or CE_ERR_INVALID_ARGUMENT, with nothing changed, if
+ * engine is NULL, if ops_size is not sizeof(ce_release_fence_ops) or if
+ * take_release_fd is NULL. Released events already delivered stay
+ * pending (see ce_buffer_release_fd) across a change of hooks.
+ */
+ce_status ce_set_release_fence_ops(ce_engine *engine, const ce_release_fence_ops *ops,
+				   size_t ops_size);
+#define CE_SET_RELEASE_FENCE_OPS(engine, ops) \
+	ce_set_release_fence_ops((engine), (ops), sizeof(ce_release_fence_ops))
+
+/*
+ * Takes the release fence of buffer. The engine records each
+ * CE_EVENT_RELEASED that ce_poll_event delivers for a buffer (with or
+ * without hooks registered); one take consumes that record, so a buffer
+ * gives at most one descriptor per release.
+ *
+ * Ownership: on CE_OK, *fd_out holds a descriptor >= 0 that the caller now
+ * owns and must close. On any error *fd_out is -1 (when fd_out is not
+ * NULL) and no descriptor is transferred.
+ *
+ * Returns:
+ *   CE_OK                    *fd_out holds the descriptor.
+ *   CE_ERR_INVALID_ARGUMENT  engine or fd_out is NULL.
+ *   CE_ERR_UNKNOWN_BUFFER    buffer is not registered.
+ *   CE_ERR_NO_RELEASE_FENCE  no hook is registered, or no CE_EVENT_RELEASED
+ *                            was delivered for buffer since its last take
+ *                            (a second take after one release), the hook
+ *                            not being called; or the hook has no fence.
+ *   CE_ERR_BACKEND_PLATFORM  the hook returned CE_OK with a negative
+ *                            descriptor, or a positive value.
+ *   other negative values    the hook's own error, unchanged.
+ * Whenever the hook is called the record is consumed, whatever it returns.
+ * Unregistering a buffer drops its record.
+ */
+ce_status ce_buffer_release_fd(ce_engine *engine, uint32_t buffer, int32_t *fd_out);
 
 /*
  * Advisory planning, stateless: which layers can go on planes, which the

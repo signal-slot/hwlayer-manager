@@ -96,9 +96,10 @@ check "missing archive: rc" 2 "$rc"
 sh "$script" --bogus >/dev/null 2>&1 && rc=0 || rc=$?
 check "usage: rc" 2 "$rc"
 
-# the real header declares the six known readiness functions
+# the real header declares the six known readiness functions and
+# ce_set_release_fence_ops (its name contains "fence")
 real=$here/../crates/composition-ffi/include/composition_engine.h
 got=$(NM="$tmp/nm" sh "$script" --header "$real" --archive "$tmp/dummy.a" | tail -n 1) || true
-check "real header: functions found" "readiness symbols: 6 declared, 3 missing" "$got"
+check "real header: functions found" "readiness symbols: 7 declared, 4 missing" "$got"
 
 exit $fail

@@ -18,7 +18,7 @@ use core::ffi::c_void;
 use core::mem::{align_of, size_of, MaybeUninit};
 
 use composition_core::limits::{
-    MAX_FORMATS, MAX_LAYERS, MAX_OUTPUTS, MAX_PLANES, MAX_RESOURCE_GROUPS,
+    MAX_BUFFERS, MAX_FORMATS, MAX_LAYERS, MAX_OUTPUTS, MAX_PLANES, MAX_RESOURCE_GROUPS,
 };
 use composition_core::{
     AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendMode, Blocker,
@@ -76,6 +76,9 @@ pub const CE_ERR_TOO_MANY_BUFFERS: ce_status = -37;
 pub const CE_ERR_EVENT_QUEUE_FULL: ce_status = -38;
 /// The backend reported a latch that matches no pending submission.
 pub const CE_ERR_UNEXPECTED_LATCH: ce_status = -39;
+/// `ce_buffer_release_fd`: no release fence to hand over (no hooks, no
+/// `CE_EVENT_RELEASED` since the last take, or the backend has none).
+pub const CE_ERR_NO_RELEASE_FENCE: ce_status = -40;
 /// The backend cannot take a commit yet.
 pub const CE_ERR_BACKEND_BUSY: ce_status = -50;
 /// The display resources are gone.
@@ -425,6 +428,16 @@ pub struct ce_readiness_ops {
     readiness_failed: Option<unsafe extern "C" fn(*mut c_void, u64)>,
 }
 
+/// See `ce_release_fence_ops` in the header. Registered separately from
+/// [`ce_backend_ops`] by [`ce_set_release_fence_ops`], like
+/// [`ce_readiness_ops`], so that no structure `ce_abi_check` verifies
+/// changes. The hook is called with the `ctx` of `ce_engine_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_release_fence_ops {
+    take_release_fd: Option<unsafe extern "C" fn(*mut c_void, u32, *mut i32) -> i32>,
+}
+
 /// An event from `ce_poll_event`; the fields a kind does not use are zero.
 /// `kind` 0 presented, 1 dropped, 2 released, 3 device lost, 4 capabilities
 /// changed, 5 latch timeout. `kind` 3 (device lost) comes last, after
@@ -520,6 +533,61 @@ pub struct CBackend {
     /// The readiness hooks, if the C backend registered them with a
     /// `set_readiness` function: it then waits for readiness tokens itself.
     readiness: Option<ce_readiness_ops>,
+    /// The release-fence hook, if registered with
+    /// `ce_set_release_fence_ops`.
+    release_fence: Option<ce_release_fence_ops>,
+    /// Buffers for which `ce_poll_event` delivered a `CE_EVENT_RELEASED`
+    /// that `ce_buffer_release_fd` has not consumed yet.
+    released: ReleaseMarks,
+}
+
+/// A set of buffer ids, at most one entry per registered buffer: an entry is
+/// added only for a Released event (of a registered buffer) and removed by a
+/// take or when the buffer is unregistered.
+struct ReleaseMarks {
+    ids: [u32; MAX_BUFFERS],
+    len: usize,
+}
+
+impl ReleaseMarks {
+    const fn new() -> Self {
+        Self {
+            ids: [0; MAX_BUFFERS],
+            len: 0,
+        }
+    }
+
+    fn position(&self, buffer: u32) -> Option<usize> {
+        self.ids[..self.len].iter().position(|&id| id == buffer)
+    }
+
+    fn contains(&self, buffer: u32) -> bool {
+        self.position(buffer).is_some()
+    }
+
+    /// Marks `buffer`. A Released buffer is registered (the engine refuses
+    /// to unregister a buffer in use) and unregistering clears its mark, so
+    /// the set never holds more than `MAX_BUFFERS` entries; were it full,
+    /// the mark would simply not be recorded.
+    fn insert(&mut self, buffer: u32) {
+        if self.contains(buffer) {
+            return;
+        }
+        if self.len < MAX_BUFFERS {
+            self.ids[self.len] = buffer;
+            self.len += 1;
+        }
+    }
+
+    /// Unmarks `buffer`; returns whether it was marked.
+    fn remove(&mut self, buffer: u32) -> bool {
+        let Some(at) = self.position(buffer) else {
+            return false;
+        };
+        self.len -= 1;
+        self.ids[at] = self.ids[self.len];
+        true
+    }
 }
 
 /// The engine as seen from C; opaque. Its storage is provided by the caller
@@ -675,6 +743,33 @@ fn backend_error(code: i32) -> BackendError {
 }
 
 impl CBackend {
+    /// Consumes the pending-release mark of `buffer` and asks the C backend
+    /// for its release fence: the fd, or the status `ce_buffer_release_fd`
+    /// returns. The hook is called only with hooks registered and a mark
+    /// set, and the mark is cleared whatever the hook returns.
+    fn take_release_fd(&mut self, buffer: u32) -> Result<i32, ce_status> {
+        let Some(take) = self.release_fence.and_then(|ops| ops.take_release_fd) else {
+            return Err(CE_ERR_NO_RELEASE_FENCE);
+        };
+        if !self.released.remove(buffer) {
+            return Err(CE_ERR_NO_RELEASE_FENCE);
+        }
+        let mut fd: i32 = -1;
+        // SAFETY: `fd` is a live local, valid for writes; the function and
+        // `ctx` were supplied through `ce_set_release_fence_ops` and
+        // `ce_engine_init`, whose callers vouch for them.
+        let code = unsafe { take(self.ctx, buffer, &mut fd) };
+        match code {
+            // CE_OK with no descriptor is a broken backend, not a fence; any
+            // descriptor it may hold is not taken over.
+            CE_OK if fd >= 0 => Ok(fd),
+            CE_OK => Err(CE_ERR_BACKEND_PLATFORM),
+            code if code < 0 => Err(code),
+            // A positive value is not a status.
+            _ => Err(CE_ERR_BACKEND_PLATFORM),
+        }
+    }
+
     /// Runs `call` with the frame and plan in their C form.
     fn with_c_frame(
         &mut self,
@@ -999,6 +1094,8 @@ pub unsafe extern "C" fn ce_engine_init(
             ctx,
             raw_caps,
             readiness: None,
+            release_fence: None,
+            released: ReleaseMarks::new(),
         };
         let placed = &raw mut (*engine).0;
         placed.write(Engine::new_unprobed(backend));
@@ -1041,7 +1138,15 @@ pub unsafe extern "C" fn ce_register_buffer(
 pub unsafe extern "C" fn ce_unregister_buffer(engine: *mut ce_engine, buffer: u32) -> ce_status {
     // SAFETY: per the contract.
     match unsafe { engine.as_mut() } {
-        Some(engine) => status(engine.0.unregister_buffer(BufferId(buffer))),
+        Some(engine) => {
+            let result = status(engine.0.unregister_buffer(BufferId(buffer)));
+            if result == CE_OK {
+                // A buffer registered again under this id must not inherit
+                // a release it never had.
+                engine.0.backend_mut().released.remove(buffer);
+            }
+            result
+        }
         None => CE_ERR_INVALID_ARGUMENT,
     }
 }
@@ -1206,6 +1311,9 @@ pub unsafe extern "C" fn ce_poll_event(engine: *mut ce_engine, event: *mut ce_ev
         DisplayEvent::Released { buffer } => {
             out.kind = 2;
             out.buffer = buffer.0;
+            // Delivered to the caller: one release fence may now be taken
+            // with `ce_buffer_release_fd`.
+            engine.0.backend_mut().released.insert(buffer.0);
         }
         DisplayEvent::DeviceLost => out.kind = 3,
         DisplayEvent::CapabilitiesChanged => out.kind = 4,
@@ -1397,6 +1505,86 @@ pub unsafe extern "C" fn ce_set_readiness_ops(
     };
     engine.0.backend_mut().readiness = readiness;
     CE_OK
+}
+
+/// Registers the release-fence hook of the C backend, or removes it when
+/// `ops` is null. `ops_size` must be `sizeof(ce_release_fence_ops)` of the
+/// caller; `take_release_fd` must not be null. A refused call changes
+/// nothing. Pending-release marks are kept either way.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`. `ops` must be valid or null,
+/// and its function safe to call with the engine's `ctx` for as long as the
+/// engine is used.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_release_fence_ops(
+    engine: *mut ce_engine,
+    ops: *const ce_release_fence_ops,
+    ops_size: usize,
+) -> ce_status {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    // The size first: a caller with a different layout must not be read.
+    if !ops.is_null() && ops_size != size_of::<ce_release_fence_ops>() {
+        return CE_ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: per the contract `ops` is valid when not null, and the
+    // caller's structure has this library's size.
+    let release_fence = match unsafe { ops.as_ref() } {
+        None => None,
+        Some(ops) if ops.take_release_fd.is_some() => Some(*ops),
+        Some(_) => return CE_ERR_INVALID_ARGUMENT,
+    };
+    engine.0.backend_mut().release_fence = release_fence;
+    CE_OK
+}
+
+/// Takes the release fence of `buffer`, at most once per `CE_EVENT_RELEASED`
+/// delivered by `ce_poll_event`. On `CE_OK` `*fd_out` holds a descriptor
+/// (>= 0) the caller now owns; on any error `*fd_out` (if not null) is -1
+/// and nothing is transferred.
+///
+/// Returns `CE_ERR_INVALID_ARGUMENT` for a null `engine` or `fd_out`,
+/// `CE_ERR_UNKNOWN_BUFFER` for an unregistered buffer, and
+/// `CE_ERR_NO_RELEASE_FENCE` without calling the hook when no hook is
+/// registered or no Released event is pending for the buffer. Otherwise the
+/// hook is called once and the pending mark is cleared whatever it returns:
+/// its `CE_ERR_NO_RELEASE_FENCE` or other negative status is returned as
+/// is; `CE_OK` with a negative descriptor, or a positive value, becomes
+/// `CE_ERR_BACKEND_PLATFORM`.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`; `fd_out` must be valid for
+/// writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_buffer_release_fd(
+    engine: *mut ce_engine,
+    buffer: u32,
+    fd_out: *mut i32,
+) -> ce_status {
+    // SAFETY: per the contract both are valid when not null.
+    let (engine, fd_out) = (unsafe { engine.as_mut() }, unsafe { fd_out.as_mut() });
+    let Some(fd_out) = fd_out else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    *fd_out = -1;
+    let Some(engine) = engine else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    if engine.0.buffer_state(BufferId(buffer)).is_none() {
+        return CE_ERR_UNKNOWN_BUFFER;
+    }
+    match engine.0.backend_mut().take_release_fd(buffer) {
+        Ok(fd) => {
+            *fd_out = fd;
+            CE_OK
+        }
+        Err(code) => code,
+    }
 }
 
 /// The caller's buffer table of `ce_advise`; the first entry of an id wins.
