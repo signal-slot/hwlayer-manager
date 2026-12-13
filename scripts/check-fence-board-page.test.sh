@@ -57,6 +57,14 @@ run "$P"; check "sw_sync PASS without sentence" 1 'not a producer'
 mkpage "$P" sw_sync "" BLOCKED; sed -i '/not a producer/d' "$P"
 sed -i 's/fence-signal PASS/fence-signal FAIL/' "$P"
 run "$P"; check "sw_sync no PASS needs no sentence" 0 '^ok$'
+mkpage "$P" vgem; sed -i '/not a producer/d' "$P"
+run "$P"; check "vgem PASS without sentence" 1 'FENCE-SOURCE vgem but no sentence "not a producer"'
+mkpage "$P" vgem; run "$P"; check "vgem PASS with sentence" 0 '^ok$'
+mkpage "$P" vgem "" BLOCKED; sed -i '/not a producer/d' "$P"
+sed -i 's/fence-signal PASS/fence-signal FAIL/' "$P"
+run "$P"; check "vgem no PASS needs no sentence" 0 '^ok$'
+mkpage "$P" "none"; sed -i '/not a producer/d' "$P"
+run "$P"; check "none PASS needs no sentence" 0 '^ok$'
 
 mkpage "$work/in-fence-b1-2026-12-11.md"
 mkpage "$work/other.md"
@@ -128,6 +136,10 @@ mkimp; sed -i '/not a producer/d' "$I"
 run "$I"; check "implicit sw_sync PASS without sentence" 1 'not a producer'
 mkimp; sed -i '/not a producer/d;s/implicit-hold PASS/implicit-hold BLOCKED/;s/implicit-override PASS/implicit-override FAIL/' "$I"
 run "$I"; check "implicit sw_sync no PASS needs no sentence" 0 '^ok$'
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE vgem/;/not a producer/d' "$I"
+run "$I"; check "implicit vgem PASS without sentence" 1 'FENCE-SOURCE vgem but no sentence'
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE vgem/' "$I"
+run "$I"; check "implicit vgem PASS with sentence" 0 '^ok$'
 for k in no-source no-sentence bad-status no-portability wrong-date milestone; do
     run "$fx/bad/implicit-sync-$k-2026-12-11.md"; check "implicit fixture bad/$k" 1 ''
 done

@@ -25,7 +25,7 @@ A page fails when:
 - a line claims M1, M2 or M3 as reached (same rule as
   `check-fence-claims.sh` rule (a); the `claims-ok` opt-out is not honoured);
 - a PASS on fence-hold or fence-signal appears while the `FENCE-SOURCE` line
-  names sw_sync and no line says `not a producer`.
+  names a harness-controlled source (sw_sync or vgem) and no line says `not a producer`.
 
 ## Out-fence pages
 
@@ -53,7 +53,7 @@ No raw-directory, fence-chain or FENCE-SOURCE rule applies.
 - it lacks `portability evidence only`, or the `observed <date>` of the file
   name, or claims M1, M2 or M3 as reached;
 - implicit-hold or implicit-override is PASS while the `FENCE-SOURCE` line
-  names sw_sync and no line says `not a producer`.
+  names a harness-controlled source (sw_sync or vgem) and no line says `not a producer`.
 
 ## Release-producer pages
 
