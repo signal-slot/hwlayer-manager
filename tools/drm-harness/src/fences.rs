@@ -80,6 +80,12 @@ pub const SCENARIOS: [(&str, &str); 5] = [
 /// The group that runs every fence scenario.
 pub const GROUP: &str = "fences";
 
+/// Step label printed by `fence-hold --hold-after-signal-ms` once frame B is
+/// on screen.
+pub const FRAME_B_SHOWN: &str = "fence-hold-frame-b-shown";
+/// Step label printed when that after-signal hold ends.
+pub const FRAME_B_HOLD_END: &str = "fence-hold-frame-b-hold-end";
+
 /// Default `--hold-ms`.
 pub const HOLD_MS: u64 = 5000;
 /// Default `--repeats`.
@@ -119,9 +125,25 @@ pub struct FenceOptions {
     pub latch_below_ms: u64,
     /// `--latch-timeout-ms`, second value: that of F4's second run, above it.
     pub latch_above_ms: u64,
+    /// `--hold-after-signal-ms`: how long `fence-hold` keeps frame B on
+    /// screen after it latched; 0 (the default) ends the scenario at once
+    /// and prints no extra step line.
+    pub hold_after_signal_ms: u64,
 }
 
 impl FenceOptions {
+    /// Sets `--hold-after-signal-ms` (0 to 86400000, checked).
+    pub fn with_hold_after_signal_ms(mut self, ms: u64) -> Result<Self, String> {
+        let max_ms = crate::stop::MAX_SECONDS * 1000;
+        if ms > max_ms {
+            return Err(format!(
+                "--hold-after-signal-ms: must be between 0 and {max_ms}"
+            ));
+        }
+        self.hold_after_signal_ms = ms;
+        Ok(self)
+    }
+
     /// Checks and completes the options; `latch` is the parsed
     /// `--latch-timeout-ms BELOW[,ABOVE]` (defaults hold/2 and hold*2).
     pub fn new(
@@ -157,6 +179,7 @@ impl FenceOptions {
             repeats,
             latch_below_ms: below,
             latch_above_ms: above,
+            hold_after_signal_ms: 0,
         })
     }
 }
@@ -733,6 +756,22 @@ pub(crate) fn new_fence(g: &mut FenceGuard) -> Result<(u32, OwnedFd), String> {
     g.fence().map_err(|e| format!("create a fence: {e}"))
 }
 
+/// The opt-in hold after the signal: nothing when `ms` is 0, else the
+/// `frame-b-shown` step, `wait`, then the `hold-end` step.
+fn after_signal_hold(
+    ms: u64,
+    mut emit: impl FnMut(&str, &str),
+    wait: impl FnOnce(u64) -> Result<(), String>,
+) -> Result<(), String> {
+    if ms == 0 {
+        return Ok(());
+    }
+    emit(FRAME_B_SHOWN, B_EXPECT);
+    wait(ms)?;
+    emit(FRAME_B_HOLD_END, B_EXPECT);
+    Ok(())
+}
+
 /// F1: an unsignalled fence holds the previous frame.
 fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
     const NAME: &str = "fence-hold";
@@ -771,6 +810,9 @@ fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdic
             presented(&after, submission).is_some(),
         )
         .emit();
+    after_signal_hold(fo.hold_after_signal_ms, step, |ms| {
+        collect(s, ms, |_| false).map(|_| ())
+    })?;
     let verdict = fence_judge::judge_hold(fo.hold_ms, obs);
     Ok(match verdict {
         Verdict::Pass(_) if was_dropped => {
@@ -1294,6 +1336,32 @@ mod tests {
                 "{hold} {repeats} {latch:?}"
             );
         }
+    }
+
+    #[test]
+    fn after_signal_hold_steps_in_order_and_off_by_default() {
+        let mut log = Vec::new();
+        let mut waited = None;
+        after_signal_hold(
+            250,
+            |l, e| log.push((l.to_string(), e.to_string())),
+            |ms| {
+                waited = Some(ms);
+                Ok(())
+            },
+        )
+        .unwrap();
+        let labels: Vec<_> = log.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, [FRAME_B_SHOWN, FRAME_B_HOLD_END]);
+        assert!(log.iter().all(|(_, e)| e == B_EXPECT));
+        assert_eq!(waited, Some(250));
+        let mut any = false;
+        after_signal_hold(0, |_, _| any = true, |_| panic!("no wait")).unwrap();
+        assert!(!any);
+        assert_eq!(FenceOptions::default().hold_after_signal_ms, 0);
+        assert!(FenceOptions::default()
+            .with_hold_after_signal_ms(86_400_001)
+            .is_err());
     }
 
     #[test]
