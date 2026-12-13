@@ -10,10 +10,10 @@ mk() { # case nlogs link
     mkdir -p "$c/$S"
     i=0
     while [ "$i" -lt "$2" ]; do
-        : > "$c/$S/r$i.log"
+        : > "$c/$S/run-$i.log"
         i=$((i + 1))
     done
-    if [ "$3" = 1 ]; then echo "[logs]($S/r0.log)" > "$c/$S.md"; else echo page > "$c/$S.md"; fi
+    if [ "$3" = 1 ]; then echo "[logs]($S/run-0.log)" > "$c/$S.md"; else echo page > "$c/$S.md"; fi
 }
 expect() { # case status text
     out=$(sh "$here/check-observed-metrics-layout.sh" "$t/$1")
@@ -27,15 +27,35 @@ expect() { # case status text
 mk good 3 1
 expect good 0 "OK $S.md"
 mk gz3 0 1
-for i in 1 2 3; do : > "$t/gz3/$S/r$i.log.gz"; done
-echo "[logs]($S/r1.log.gz)" > "$t/gz3/$S.md"
+for i in 1 2 3; do : > "$t/gz3/$S/run-$i.log.gz"; done
+echo "[logs]($S/run-1.log.gz)" > "$t/gz3/$S.md"
 expect gz3 0 "OK $S.md"
 mk gz2 0 1
-for i in 1 2; do : > "$t/gz2/$S/r$i.log.gz"; done
-echo "[logs]($S/r1.log.gz)" > "$t/gz2/$S.md"
+for i in 1 2; do : > "$t/gz2/$S/run-$i.log.gz"; done
+echo "[logs]($S/run-1.log.gz)" > "$t/gz2/$S.md"
 expect gz2 1 "need at least 3"
 mk fewlogs 2 1
 expect fewlogs 1 "need at least 3"
+mk rest2 2 1
+: > "$t/rest2/$S/restore.log"
+expect rest2 1 "need at least 3"
+mk rest3 3 1
+: > "$t/rest3/$S/restore.log"
+expect rest3 0 "restore.log present"
+mk gzrest 0 1
+for i in 1 2; do : > "$t/gzrest/$S/run-$i.log.gz"; done
+: > "$t/gzrest/$S/restore.log"
+expect gzrest 1 "need at least 3"
+mk gzrest3 0 1
+for i in 1 2 3; do : > "$t/gzrest3/$S/run-$i.log.gz"; done
+: > "$t/gzrest3/$S/restore.log"
+expect gzrest3 0 "restore.log present"
+mk names 0 1
+for n in run-dsi-1.log run2.log run-3.log.gz; do : > "$t/names/$S/$n"; done
+expect names 0 "OK $S.md"
+mk other 0 1
+for n in kernel-messages.log run-1.check-cetrace.log run-1.log run-2.log; do : > "$t/other/$S/$n"; done
+expect other 1 "holds 2 run log"
 mk nolink 3 0
 expect nolink 1 "does not link"
 mk nodir 3 1
