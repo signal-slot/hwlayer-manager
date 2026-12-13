@@ -3,7 +3,8 @@
 here=$(cd "$(dirname "$0")" && pwd)
 run=$here/board-metrics-run.sh
 t=$(mktemp -d) || exit 1
-trap 'rm -rf "$t"' EXIT
+sf=$(mktemp /tmp/bmr-test-state.XXXXXX) || exit 1
+trap 'rm -rf "$t" "$sf"' EXIT
 fail=0
 ck() { if eval "$1"; then :; else echo "FAIL: $2"; fail=1; fi; }
 
@@ -57,6 +58,87 @@ ck "grep -q 'run 1: exit 2 (not DRM master; nothing stopped)' $t/o2/summary.txt"
 STUB_SLEEP=20 timeout 30 sh "$run" -b "$t/stub" -o "$t/o3" -s "$t/sampler" -r 1 -t 1; rc=$?
 ck "[ $rc -eq 124 ]" "timeout rc=$rc"
 ck "grep -q 'run 1: exit 124' $t/o3/summary.txt" "timeout summary"
+
+# Stub systemctl first on PATH; unit state lives in files under $t/sc.
+# Files: u.<unit> holds the state, nostart.<unit> makes start a no-op.
+mkdir -p "$t/bin" "$t/sc"
+cat > "$t/bin/systemctl" <<'S'
+#!/bin/sh
+d=$SC_DIR
+echo "$*" >> "$d/log"
+op=$1; u=$2
+case $op in
+    is-active) st=$(cat "$d/u.$u" 2>/dev/null || echo inactive); echo "$st"
+               [ "$st" = active ] ;;
+    stop) echo inactive > "$d/u.$u" ;;
+    start) [ -e "$d/nostart.$u" ] || echo active > "$d/u.$u" ;;
+    *) exit 1 ;;
+esac
+S
+chmod +x "$t/bin/systemctl"
+PATH="$t/bin:$PATH"; export PATH
+SC_DIR=$t/sc; export SC_DIR
+guard=$here/display-guard.sh
+resetsc() {
+    rm -f "$t"/sc/*
+    echo active > "$t/sc/u.weston-graphical-session.service"
+    echo active > "$t/sc/u.seatd-weston.service"
+}
+
+# 4: default mode never calls systemctl
+resetsc
+STUB_EXIT=0 timeout 30 sh "$run" -b "$t/stub" -o "$t/o4" -s "$t/sampler" -r 1 -t 5; rc=$?
+ck "[ $rc -eq 0 ]" "default rc=$rc"
+ck "[ ! -e $t/sc/log ]" "default mode made no systemctl call"
+ck "[ ! -e $t/o4/restore.log ]" "default mode has no restore.log"
+ck "! grep -q display-guard $t/o4/summary.txt" "default summary has no display-guard line"
+
+# 5: guarded success stops and restores both units in order
+resetsc
+STUB_EXIT=0 timeout 60 sh "$run" -g "$sf" -d "$guard" -b "$t/stub" -o "$t/o5" -s "$t/sampler" -r 2 -t 5; rc=$?
+ck "[ $rc -eq 0 ]" "guarded rc=$rc"
+ck "[ \$(grep -c '^stop ' $t/sc/log) -eq 2 ]" "units stopped once each (whole set)"
+ck "[ \"\$(grep '^stop ' $t/sc/log | tr '\\n' ' ')\" = 'stop weston-graphical-session.service stop seatd-weston.service ' ]" "stop order"
+ck "[ \"\$(grep '^start ' $t/sc/log | tr '\\n' ' ')\" = 'start seatd-weston.service start weston-graphical-session.service ' ]" "restore order reversed"
+ck "grep -q '^is-active seatd-weston.service: active' $t/o5/restore.log" "is-active seatd line"
+ck "grep -q '^is-active weston-graphical-session.service: active' $t/o5/restore.log" "is-active session line"
+ck "grep -q 'DISPLAY-GUARD restored seatd-weston.service active' $t/o5/restore.log" "guard restore line logged"
+ck "sed -n 1p $t/o5/summary.txt | grep -qx 'display-guard: stopped 2 unit(s)'" "stopped summary first"
+ck "grep -qx 'display-guard: restore ok' $t/o5/summary.txt" "restore ok"
+ck "[ \$(grep -c '^run ' $t/o5/summary.txt) -eq 2 ]" "two runs"
+
+# 6: guarded, m2scene exit 2 still restores
+resetsc
+STUB_EXIT=2 timeout 60 sh "$run" -g "$sf" -d "$guard" -b "$t/stub" -o "$t/o6" -s "$t/sampler" -t 5; rc=$?
+ck "[ $rc -eq 2 ]" "guarded exit2 rc=$rc"
+ck "grep -q 'run 1: exit 2 (not DRM master; display units were stopped by -g)' $t/o6/summary.txt" "guarded exit2 text"
+ck "! grep -q 'nothing stopped' $t/o6/summary.txt" "no 'nothing stopped' when guarded"
+ck "[ ! -e $t/o6/run-2.log ]" "guarded exit2 skips run 2"
+ck "grep -qx 'display-guard: restore ok' $t/o6/summary.txt" "exit2 restore ok"
+ck "[ \"\$(cat $t/sc/u.seatd-weston.service)\" = active ]" "seatd active after exit2"
+
+# 7: a unit that stays inactive gives exit 70
+resetsc
+: > "$t/sc/nostart.seatd-weston.service"
+STUB_EXIT=0 timeout 90 sh "$run" -g "$sf" -d "$guard" -b "$t/stub" -o "$t/o7" -s "$t/sampler" -r 1 -t 5; rc=$?
+ck "[ $rc -eq 70 ]" "restore failure rc=$rc"
+ck "grep -qx 'display-guard: restore FAILED' $t/o7/summary.txt" "restore FAILED summary"
+ck "grep -q '^is-active seatd-weston.service: inactive' $t/o7/restore.log" "inactive logged"
+
+# 8: SIGTERM during a run still restores
+resetsc
+STUB_SLEEP=30 sh "$run" -g "$sf" -d "$guard" -b "$t/stub" -o "$t/o8" -s "$t/sampler" -r 1 -t 20 &
+bp=$!
+i=0
+while [ ! -s "$t/o8/run-1.log" ] && [ $i -lt 50 ]; do sleep 0.2 2>/dev/null || sleep 1; i=$((i + 1)); done
+sleep 1
+kill -TERM "$bp" 2>/dev/null
+wait "$bp"; rc=$?
+ck "[ $rc -ne 0 ] && [ $rc -ne 124 ]" "sigterm rc=$rc"
+ck "grep -qx 'display-guard: restore ok' $t/o8/summary.txt" "sigterm restore ok"
+ck "[ \"\$(cat $t/sc/u.seatd-weston.service)\" = active ]" "seatd active after SIGTERM"
+ck "[ \"\$(cat $t/sc/u.weston-graphical-session.service)\" = active ]" "session active after SIGTERM"
+
 
 [ $fail -eq 0 ] && echo "board-metrics-run.test.sh: ok"
 exit $fail

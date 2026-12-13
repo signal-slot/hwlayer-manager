@@ -7,11 +7,36 @@ milestones; they say nothing about M1, M2 or M3.
 ## Usage
 
     board-metrics-run.sh -b M2SCENE_BIN -o OUTDIR [-r REPEATS] [-f FRAMES]
-                         [-t TIMEOUT_S] [-s SAMPLER] [-- extra m2scene args]
+                         [-t TIMEOUT_S] [-s SAMPLER] [-g STATEFILE]
+                         [-d DISPLAY_GUARD] [-- extra m2scene args]
 
 Defaults: REPEATS 3, FRAMES 300, TIMEOUT_S 120, SAMPLER `proc-sample.sh`
 next to this script (used only if it is a readable file). Each run is
 `timeout TIMEOUT_S M2SCENE_BIN --profile generic --frames FRAMES <extra>`.
+
+### Guarded mode (`-g STATEFILE`, opt-in)
+
+Off by default: without `-g` the script stops nothing and its outputs are
+unchanged. `-g STATEFILE` (absolute path under `/tmp`, no `..`) turns on the
+display-guard around the whole set of repeats, once, not per run.
+`-d DISPLAY_GUARD` names `display-guard.sh` (default: next to this script).
+
+1. `sh DISPLAY_GUARD stop STATEFILE` stops the active display units
+   (e.g. `weston-graphical-session.service`, `seatd-weston.service`; the
+   list lives in `display-guard.sh`). Its output goes to `OUTDIR/restore.log`
+   and `summary.txt` gets `display-guard: stopped N unit(s)`,
+   `display-guard: none` or `display-guard: no-systemd`.
+2. All repeats run as usual.
+3. After the last run, and on every early exit (exit 2, stop failure,
+   SIGINT, SIGTERM, SIGHUP), `sh DISPLAY_GUARD restore STATEFILE` runs, then
+   `systemctl is-active` is checked for each unit in STATEFILE and appended
+   to `restore.log` as `is-active <unit>: <state>`. `summary.txt` gets
+   `display-guard: restore ok` or `display-guard: restore FAILED`.
+
+If stop fails, the runs are skipped, restore still runs, the summary says
+`display-guard: stop FAILED` and the exit code is 70. In guarded mode an
+m2scene exit 2 is recorded as
+`run k: exit 2 (not DRM master; display units were stopped by -g)`.
 
 The sampler is called as
 `sh SAMPLER -p PID -i 1 -n TIMEOUT_S -l run-k > OUTDIR/run-k.proc`, the
@@ -26,7 +51,10 @@ the `.proc` file.
 - `OUTDIR/run-k.log`: `# date:` (UTC), `# cmd:`, then stdout and stderr of
   m2scene (the `CETRACE v=1` lines and the RESULT line).
 - `OUTDIR/run-k.proc`: sampler stdout, if a sampler ran.
-- `OUTDIR/summary.txt`: one line per run, `run k: exit N ...`.
+- `OUTDIR/summary.txt`: one line per run, `run k: exit N ...`; in guarded
+  mode also the `display-guard: ...` lines.
+- `OUTDIR/restore.log`: guarded mode only: display-guard stop and restore
+  output and the `is-active <unit>: <state>` lines.
 
 ## Exit codes
 
@@ -36,14 +64,23 @@ the `.proc` file.
   skipped.
 - 124: a run timed out; recorded, later repeats still run.
 - other: the first non-zero m2scene code. 64: usage error.
+- 70 (guarded mode only): stop failed, restore failed or a unit is not
+  active again, whatever m2scene returned (the code `display-guard.sh run`
+  uses). After SIGINT/SIGTERM/SIGHUP the exit is 130/143/129, or 70 if the
+  restore failed.
 
 ## Safety
 
-The script never kills or stops any process except its own children. It
-does not stop a display server or any other DRM holder to become DRM
-master: if the device is held, m2scene exits 2 and that is the result. It
-never touches udev, seat or vkms and never uses sudo.
+Without `-g` the script never kills or stops any process except its own
+children and does not stop a display server or any other DRM holder: if the
+device is held, m2scene exits 2 and that is the result. With `-g` it stops
+only the units `display-guard.sh` found active and lists, only for the
+duration of the runs, and always restores them and checks with
+`systemctl is-active` (also on errors and signals); a unit that does not
+come back is exit 70. It never enables, disables or masks units, never
+touches udev, seat or vkms, and never uses sudo (run it as a user that may
+manage the units).
 
 ## Test
 
-`timeout 60 sh scripts/board-metrics-run.test.sh` uses stub binaries only.
+`timeout 60 sh scripts/board-metrics-run.test.sh` uses stub binaries and a stub `systemctl` only, including the guarded cases.
