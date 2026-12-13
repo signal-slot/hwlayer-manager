@@ -15,6 +15,14 @@
 # docs/imx95-probe-*.txt, docs/observed/*/*.txt, and the `fence-caps` output
 # of the in-fence board runs, docs/fences/in-fence-*/fence-caps.txt (lines
 # "plane ID: IN_FENCE_FD yes|no", "crtc ID: OUT_FENCE_PTR yes|no").
+# Pending list: docs/fences/property-presence-pending.txt (override with the
+# environment variable FENCE_PRESENCE_PENDING; a missing file at the default
+# path is an empty list, at an override path a usage error). Comment lines
+# start with '#'; a data line is "<recorded file> <reason>". A recorded file
+# with no row that is listed there prints "pending row: <path> (<reason>)"
+# and does not fail. Entries fail (exit 1) when the file does not exist,
+# when the file already has a row (remove the entry then) or when the reason
+# is missing.
 # Prints "doc:line: reason" and exits 1 on findings, 2 on usage errors.
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
@@ -25,6 +33,13 @@ if [ "$1" = --rows ]; then rows=1; shift; fi
 doc=$1
 [ -n "$doc" ] || doc=docs/fences/property-presence.md
 cd "$root" || exit 2
+pending=${FENCE_PRESENCE_PENDING:-}
+if [ -z "$pending" ]; then
+    pending=docs/fences/property-presence-pending.txt
+    [ -f "$pending" ] || pending=
+elif [ ! -f "$pending" ]; then
+    echo "$0: not a file: $pending" >&2; exit 2
+fi
 
 # cells FILE -> "N/M: ids|N/M: ids" (planes, CRTCs); empty if no listing.
 cells() {
@@ -104,8 +119,38 @@ while IFS= read -r line; do
     echo "$doc:$n: $path: date $date not found in the file or its README.md"; rc=1
 done < "$doc"
 
+plist=$seen.pending
+trap 'rm -f "$seen" "$plist"' EXIT HUP INT TERM
+: > "$plist"
+if [ -n "$pending" ]; then
+    n=0
+    while IFS= read -r line; do
+        n=$((n + 1))
+        case $line in ''|'#'*) continue ;; esac
+        set -f; set -- $line; set +f
+        ppath=$1; shift
+        reason=$*
+        if [ -z "$reason" ]; then
+            echo "$pending:$n: entry $ppath has no reason"; rc=1; continue
+        fi
+        if [ ! -f "$ppath" ]; then
+            echo "$pending:$n: no such recorded file: $ppath"; rc=1; continue
+        fi
+        if grep -qxF "$ppath" "$seen"; then
+            echo "$pending:$n: $ppath already has a row in $doc; remove the entry"; rc=1; continue
+        fi
+        printf '%s %s\n' "$ppath" "$reason" >> "$plist"
+    done < "$pending"
+fi
+
 for f in $files; do
     [ -n "$(cells "$f")" ] || continue
-    grep -qxF "$f" "$seen" || { echo "$doc: no row for recorded file $f"; rc=1; }
+    grep -qxF "$f" "$seen" && continue
+    r=$(awk -v f="$f" '$1 == f { sub(/^[^ ]+ /, ""); print; exit }' "$plist")
+    if [ -n "$r" ]; then
+        echo "pending row: $f ($r)"
+    else
+        echo "$doc: no row for recorded file $f"; rc=1
+    fi
 done
 exit $rc
