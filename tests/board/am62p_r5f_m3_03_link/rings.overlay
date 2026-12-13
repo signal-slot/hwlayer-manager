@@ -1,0 +1,14 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Ring variant only (-DM3_A53_RINGS=ON, README.md "Ring variant"): makes the
+ * board's LINK_SHM node (the last 2 MiB of the MCU R5F's DDR firmware
+ * carve-out, mapped Normal non-cacheable by the springboard's MPU region 5)
+ * a linker memory region named M3_SHARED, so that rings.ld can place
+ * .m3_shared there. docs/am62p-r5f-mpu-nocache-source.md, recipe A. The
+ * board files are not edited; the default build does not use this file.
+ */
+&link_shm {
+	compatible = "zephyr,memory-region", "mmio-sram";
+	zephyr,memory-region = "M3_SHARED";
+};
