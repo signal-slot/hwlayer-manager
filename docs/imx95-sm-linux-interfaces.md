@@ -38,7 +38,7 @@ All read from source (linux-imx@5a0a5e71).
 - `include/linux/scmi_nxp_protocol.h` defines two vendor protocol IDs only:
   `SCMI_PROTOCOL_IMX_BBM = 0x81` and `SCMI_PROTOCOL_IMX_MISC = 0x84`. There is
   **no** LMM (0x80) or CPU (0x82) protocol, **no** `imx-sm-lmm.c` or
-  `imx-sm-cpu.c`, and no `sm-lmm.c` or `sm-cpu.c` (404s under
+  `imx-sm-cpu.c`, and no `sm-lmm.c` or `sm-cpu.c` (404s under (read from source)
   `drivers/firmware/arm_scmi/`, `.../vendors/imx/` and `drivers/firmware/imx/`).
 - `drivers/firmware/arm_scmi/imx-sm-misc.c` implements only message IDs
   `MISC_CTRL_SET 0x3`, `MISC_CTRL_GET 0x4` and `MISC_CTRL_NOTIFY 0x8`

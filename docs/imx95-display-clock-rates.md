@@ -62,8 +62,8 @@ not in the LVDS path**. They matter only for MIPI-DSI (`VIDEOPLL1` →
 
 Board confirmation (observed 2026-11-27, [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt)
 clk_summary, as recorded in [imx95-display-clocks.md](imx95-display-clocks.md) §3.1-§3.2):
-`ldbpll_vco` 2986200000 Hz, `ldbpll` 497700000 Hz, `ldb_pll_div7` 71100000 Hz
-with the display controller as consumer; `disp1pix` sits at 24000000 Hz with
+`ldbpll_vco` 2986200000 Hz, `ldbpll` 497700000 Hz, `ldb_pll_div7` 71100000 Hz (observed 2026-11-27)
+with the display controller as consumer; `disp1pix` sits at 24000000 Hz with (observed 2026-11-27)
 enable count 0.
 
 ### 2.2 DPU bus clocks (not the pixel path, but needed for any DPU register access)
@@ -75,8 +75,8 @@ enable count 0.
 | `DISPOCRAM` | 78 | same as `DISPAXI` | read from source (S1) |
 
 Observed 2026-11-27: `dispapb` 133333333 Hz, `dispocram` 400000000 Hz, `dispaxi`
-800000000 Hz, all enabled with the display controller as consumer
-([imx95-display-clocks.md](imx95-display-clocks.md) §3.2). The DT asks 400 MHz for `dispaxi`
+800000000 Hz, all enabled with the display controller as consumer (observed 2026-11-27)
+([imx95-display-clocks.md](imx95-display-clocks.md) §3.2). The DT asks 400 MHz for `dispaxi` (read from source)
 (K1; the BSP DT agrees, [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3), so the
 asked rate did not take effect there. Why is open (§7).
 
@@ -110,8 +110,8 @@ a mode change (inferred from the table).
 | Required `LDBPLL` for 71.1 MHz | 7 x 71.1 MHz = 497.7 MHz (÷7 tap); the LVDS serial rate is 7 x pixel clock as well, 497.7 MHz | inferred (arithmetic; the 7x serial rate is standard single-link LVDS, not read from a file here) |
 | Required `LDBPLL_VCO` | 6 x 497.7 MHz = 2986.2 MHz, matching the overlay | inferred (arithmetic) |
 
-The pixel clock the panel needs is **71.1 MHz typical** (68.9 to 73.4 MHz
-allowed), reached as `LDBPLL` 497.7 MHz ÷ 7. An exact 71.1 MHz is reachable
+The pixel clock the panel needs is **71.1 MHz typical** (68.9 to 73.4 MHz (read from source)
+allowed), reached as `LDBPLL` 497.7 MHz ÷ 7. An exact 71.1 MHz is reachable (read from source)
 because the overlay chose the VCO rate for it. Whether the VCO of a different
 pixel clock is reachable depends on the fractional-PLL constraints of
 `FRACTPLL_SetRate` (floor rounding, "overclocking not supported", display-clocks §4.3),
@@ -172,14 +172,14 @@ All rows are read from source at Z1 (2026-11-29).
 | same file, `mipi-dsi@4acf0000` | `clocks = <&scmi_clk 0>` (ID 0, not a defined clock), no `clock-names`, `status = "disabled"` |
 | same file, LDB / LVDS | no node at all |
 | same file, SCMI | `scmi` with `scmi_clk` (`protocol@14`), `scmi_devpd` (`protocol@11`) and a `disp_mix` power-domain node (`reg = <0xd>`, 13); the display IRQ steer nodes are `disabled` |
-| `soc/nxp/imx/imx9/imx95/m7/soc.c`, `soc_init` | the display block (l. 223-361) is guarded by `CONFIG_MIPI_DSI_NXP_DWC`, not by DT status. It uses `scmi_clock_rate_set`, `scmi_clock_parent_set`, `scmi_clock_config_set` and `scmi_power_state_set`, not `clock_control_*`. Sequence: power `PD_DISPLAY` and `PD_CAMERA` on; `VIDEOPLL1_VCO` 4008000000 Hz and `VIDEOPLL1` 446333333 Hz, each enabled; `DISP1PIX` parent `VIDEOPLL1`, rate 148444444 Hz (no enable call); MIPI PHY clocks parent `VIDEOPLL1`, 446333333 Hz. Every call's error is returned, so a denied clock aborts `soc_init` |
+| `soc/nxp/imx/imx9/imx95/m7/soc.c`, `soc_init` | the display block (l. 223-361) is guarded by `CONFIG_MIPI_DSI_NXP_DWC`, not by DT status. It uses `scmi_clock_rate_set`, `scmi_clock_parent_set`, `scmi_clock_config_set` and `scmi_power_state_set`, not `clock_control_*`. Sequence: power `PD_DISPLAY` and `PD_CAMERA` on; `VIDEOPLL1_VCO` 4008000000 Hz and `VIDEOPLL1` 446333333 Hz, each enabled; `DISP1PIX` parent `VIDEOPLL1`, rate 148444444 Hz (no enable call); MIPI PHY clocks parent `VIDEOPLL1`, 446333333 Hz. Every call's error is returned, so a denied clock aborts `soc_init` (read from source) |
 | LDB clocks in Zephyr | none: no `LDBPLL` rate, parent or enable call anywhere in the files read |
 | `clock_control_arm_scmi.c` | `scmi_clock_set_rate` sends `ROUNDS_AUTO` with only `rate[0]` set, i.e. a 32-bit value (l. 98-117), and does no permission check. `scmi_clock_get_rate` (l. 80-96) also has none. `scmi_clock_on_off` (l. 32-68) queries clock attributes and, if the clock is restricted and state control is not allowed, **returns 0 without sending anything** (l. 50-60) |
 
 So Zephyr `v4.5.0` has, for the DSI case only, an SoC-init sequence that
 **sets** `VIDEOPLL1`/`DISP1PIX`, and it would be denied on this SM config for the
 M7 (inferred from §4). For LVDS the pixel path is not described in Zephyr's
-DT at all, and no LDB clock code exists. 497.7 MHz and 2986.2 MHz fit in 32 bits,
+DT at all, and no LDB clock code exists. 497.7 MHz and 2986.2 MHz fit in 32 bits, (inferred)
 so the truncating `rate[0]` encoding is not a limit for the LVDS values
 (arithmetic, inferred).
 
@@ -201,8 +201,8 @@ that was denied would look fine. Only a `CLOCK_RATE_GET` read-back or an
 | M7 as sole display owner (a rebuilt SM, drafted in [imx95-sm-display-lm.md](imx95-sm-display-lm.md)) | the M7 would need `LDB_PLL` (rate and enable), `PD_DISPLAY` and TRDC access to `dispmix_csr` and `lvds_csr`. Not applicable to the shared board, which forbids boot-partition writes | inferred (board rules in [imx95-board.md](imx95-board.md)) |
 
 Net for an M7 scanout on this board (inferred): rates **cannot be set from the
-M7**, so an M7 driver would have to **inherit** Linux's 497.7 MHz PLL setting
-(the panel's 71.1 MHz typical) and read it back over SCMI to check, or the SM
+M7**, so an M7 driver would have to **inherit** Linux's 497.7 MHz PLL setting (inferred)
+(the panel's 71.1 MHz typical) and read it back over SCMI to check, or the SM (inferred)
 config must change. Because the DPU, the LDB and its clock gates are also Linux's, scanout
 by the M7 is blocked first by the resource assignment
 ([imx95-verdin-sm-config.md](imx95-verdin-sm-config.md) §9.5), and the clock question only matters
@@ -217,7 +217,7 @@ or LDB support, so an LVDS M7 driver needs new code in any case
    a board-specific clock hook as `rel_imx_sm_2026q3` does? (§1, inferred)
 2. What do `CLOCK_GET_PERMISSIONS` and `CLOCK_RATE_GET` return for IDs 37, 38, 18, 19, 80, 75, 76 and 78 from the M7
    agent on the shipped SM? Needs the SCMI probe run; not observed.
-3. Why does `dispaxi` run at 800 MHz when the DT asks 400 MHz? Did the SM refuse
+3. Why does `dispaxi` run at 800 MHz when the DT asks 400 MHz? Did the SM refuse (observed 2026-11-27)
    the request or does the SM default win? No clock error was recorded in the
    snapshots, but no one looked for one specifically (observed 2026-11-27).
 4. Does the generated `config_scmi.h` for the Verdin config match `mx95evk`'s? The cfg line to permission mapping was
@@ -229,11 +229,11 @@ or LDB support, so an LVDS M7 driver needs new code in any case
    HTTPS from the K2 URL, `git fetch --depth 1 --filter=blob:none`, then `git show`; **read from source**), only the
    lines this note relies on: `imx95.dtsi:345-352` (`ldb_pll_div7`, `IMX95_CLK_LDBPLL`, `clock-div = <7>`) matches K1;
    `imx95.dtsi:2401-2408` (`dispmix_csr` `assigned-clocks` DISPAXI, DISPOCRAM, DISPAPB; rates 400000000, 400000000,
-   133333333; parents SYSPLL1_PFD1, SYSPLL1_PFD1, SYSPLL1_PFD1_DIV2) confirms the 400 MHz `dispaxi` request cited in §2;
+   133333333; parents SYSPLL1_PFD1, SYSPLL1_PFD1, SYSPLL1_PFD1_DIV2) confirms the 400 MHz `dispaxi` request cited in §2; (read from source)
    `imx95-19x19-verdin-panel-cap-touch-10inch-lvds.dts:43-45` (`&ldb` `assigned-clocks` LDBPLL_VCO and LDBPLL, rates
    2986200000 and 497700000). The K2 row of the pin table says the same. The
    overlays T1 (`e9a3ca6f...`) were **not** re-read and stay open. The Mallow-specific DT was not found in the overlays;
    the board's DT says Development Board (§1).
-6. The fractional-PLL limits for pixel clocks other than 71.1 MHz are not
+6. The fractional-PLL limits for pixel clocks other than 71.1 MHz are not (not measured)
    checked (§3.2).
 7. Zephyr at a pin newer than `v4.5.0` was not read.

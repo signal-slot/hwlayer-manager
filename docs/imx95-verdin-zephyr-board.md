@@ -102,7 +102,7 @@ NXP-EVK reading).
 1. **Route.** On Linux the display chain is DPU, pixel interleaver, display
    pixel link, LDB (LVDS display bridge) with one channel per LVDS PHY, panel.
    The Toradex panel is LVDS, not MIPI-DSI. The 10.1" overlay shape in NXP's
-   tree is one LDB channel, single link, 1280x800 at about 71.1 MHz.
+   tree is one LDB channel, single link, 1280x800 at about 71.1 MHz. (read from source)
    *read from source* (those notes); that the board's panel is that panel:
    *inferred* by those notes.
 2. **Zephyr has no LDB path.** The dtsi has `dpu` and `mipi_dsi`, the SoC init

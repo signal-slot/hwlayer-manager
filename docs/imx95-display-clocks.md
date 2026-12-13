@@ -166,7 +166,7 @@ are not in the path**. They matter only for MIPI-DSI.
 exact lines 43-46): on `&ldb`, `assigned-clocks = <&scmi_clk
 IMX95_CLK_LDBPLL_VCO>, <&scmi_clk IMX95_CLK_LDBPLL>; assigned-clock-rates =
 <2986200000>, <497700000>; status = "okay";` (read from source). 2986.2 MHz ÷
-6 = 497.7 MHz, and 497.7 MHz ÷ 7 = 71.1 MHz, the typical pixel clock of the
+6 = 497.7 MHz, and 497.7 MHz ÷ 7 = 71.1 MHz, the typical pixel clock of the (inferred)
 `logictechno,lt170410-2whc` panel (arithmetic, inferred). As the other notes
 say, this file is NXP's 19x19 EVK adaptation, not the Mallow overlay, so these
 rates are the expected shape and not proof of the board's values (inferred at
@@ -174,11 +174,11 @@ the time of the source study). Resolved 2026-11-28 from the board: the board's
 own DT assigns the same rates to `&ldb` — `assigned-clocks` cells `0x11 /
 0x25` and `0x11 / 0x26` (IDs 37 and 38) and `assigned-clock-rates` 2986200000
 and 497700000 Hz (observed 2026-11-27, [observed-2026-11-28.txt](imx95-zephyr/observed-2026-11-28.txt)
-`ldb@4` dump) — and `clk_summary` shows them live: `ldbpll_vco` 2986200000 Hz,
-`ldbpll` 497700000 Hz, `ldb_pll_div7` 71100000 Hz feeding
+`ldb@4` dump) — and `clk_summary` shows them live: `ldbpll_vco` 2986200000 Hz, (observed 2026-11-27)
+`ldbpll` 497700000 Hz, `ldb_pll_div7` 71100000 Hz feeding (observed 2026-11-27)
 `4b400000.display-controller` (observed 2026-11-27,
 [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt) clk_summary
-section). The panel node's typical `clock-frequency` is 71100000 Hz, exactly
+section). The panel node's typical `clock-frequency` is 71100000 Hz, exactly (read from source)
 `497700000 / 7` (observed 2026-11-27 for the property; the division is
 arithmetic). So on this board the expected shape is the value the board runs
 at (observed 2026-11-27).
@@ -206,25 +206,25 @@ clocks belong to LM0 and are "Modified via PERF protocol" (read from source,
 C1). The board snapshot of 2026-11-27 decides the live rates, and it
 contradicts the earlier "boot defaults equal the DT values" inference
 (observed 2026-11-27, [observed-2026-11-27.txt](imx95-zephyr/observed-2026-11-27.txt)
-clk_summary section): `dispapb` runs at 133333333 Hz and `dispocram` at
-400000000 Hz — both exactly the assigned values above — while `dispaxi` runs
-at **800000000 Hz**, double the assigned 400000000. All three are
+clk_summary section): `dispapb` runs at 133333333 Hz and `dispocram` at (observed 2026-11-27)
+400000000 Hz — both exactly the assigned values above — while `dispaxi` runs (observed 2026-11-27)
+at **800000000 Hz**, double the assigned 400000000. All three are (observed 2026-11-27)
 hardware-enabled with enable counts 5, 2 and 2, consumer
 `4b400000.display-controller` on each (observed 2026-11-27). The assigned
-400 / 400 / 133.333 MHz are also what the board's own kernel DT says at its
+400 / 400 / 133.333 MHz are also what the board's own kernel DT says at its (read from source)
 read pin (read from source 2026-11-28, linux-toradex branch head
 `8ad2b7ff6b5666b25b1b43819c83b9ae3930b8df`,
 [imx95-verdin-bsp-src.md](imx95-verdin-bsp-src.md) §3), so the running DT's
 `assigned-clocks` for `4b010000` were not dumped in the board snapshots (not
-observed), but both DT reads ask 400 MHz and the board shows 800 MHz: the
-asked rate did not take effect. A firmware-side 800 MHz default is the
+observed), but both DT reads ask 400 MHz and the board shows 800 MHz: the (observed 2026-11-27)
+asked rate did not take effect. A firmware-side 800 MHz default is the (read from source)
 likeliest source: the MCUXpresso SDK display examples ask `dispaxi` from
 SYSPLL1 DFS2 at 800 MHz (read from source 2026-11-28,
 [imx95-mcux-display.md](imx95-mcux-display.md), "Clocks, power, SM" table).
 That Linux runs with all three enabled shows its SM agent holds state control
 on them (inferred); whether it also holds rate rights was not observed, and
 the untouched 800 MHz is consistent with no `EXCLUSIVE` (inferred). A denied
-`CLOCK_RATE_SET` for 400 MHz would print a clock error, and neither snapshot
+`CLOCK_RATE_SET` for 400 MHz would print a clock error, and neither snapshot (not measured)
 captured one (not observed).
 
 ## 4. SM permission model for clocks (read from source, C1)
@@ -339,7 +339,7 @@ Every handler first returns `SM_ERR_NOT_FOUND` for `clockId >= SM_NUM_CLOCK`.
 
 ### What happens if both sides touch the PLL (inferred unless tagged)
 
-- **Rate.** Suppose Linux has set `LDBPLL` to 497.7 MHz for the 71.1 MHz
+- **Rate.** Suppose Linux has set `LDBPLL` to 497.7 MHz for the 71.1 MHz (inferred)
   panel and the M7, given `EXCLUSIVE`, writes another rate. The SM applies it
   with no check (read from source). An `LDBPLL` (ODIV) write changes the
   output live. An `LDBPLL_VCO` write either retunes MFN live or gates the
@@ -349,11 +349,11 @@ Every handler first returns `SM_ERR_NOT_FOUND` for `clockId >= SM_NUM_CLOCK`.
   stops for the relock time, or stays dark after a failed lock (inferred
   from that sequence). Linux does not notice: `ldb_pll_div7` does not forward rate requests, the LDB
   driver ignores `clk_set_rate`'s return, and `CLK_GET_RATE_NOCACHE` only
-  shows the new rate when someone reads it. Nothing restores 497.7 MHz until
+  shows the new rate when someone reads it. Nothing restores 497.7 MHz until (inferred)
   the next `ldb` probe.
 - **Video PLL.** The same holds for `VIDEOPLL1` under DSI. Zephyr's DSI
-  `soc_init()` writes `VIDEOPLL1` to 446.333 MHz and `DISP1PIX` to
-  148.444 MHz (see [imx95-m7-scmi.md](imx95-m7-scmi.md)). With rights it
+  `soc_init()` writes `VIDEOPLL1` to 446.333 MHz and `DISP1PIX` to (read from source)
+  148.444 MHz (see [imx95-m7-scmi.md](imx95-m7-scmi.md)). With rights it (read from source)
   would override whatever Linux set. Without rights it is denied. `DISP1PIX`
   is the only root that can use `VIDEOPLL1` (read from source), so a fight
   over `VIDEOPLL1` is a fight over the DSI pixel clock. The LVDS panel does
@@ -388,8 +388,8 @@ reads it, or the M7 owns the whole display (the "instead of Linux" design).
   but reading the pinned commit from it was not permitted on this node.
 - Resolved 2026-11-28 from the board snapshots: `ldbpll` 497700000 Hz and
   `ldbpll_vco` 2986200000 Hz (observed 2026-11-27); `disp1pix` is attached to
-  the DPU as `pix` but sits at 24000000 Hz with enable and prepare counts 0,
-  while the DPU's running pixel path is `ldb_pll_div7` at 71100000 Hz
+  the DPU as `pix` but sits at 24000000 Hz with enable and prepare counts 0, (observed 2026-11-27)
+  while the DPU's running pixel path is `ldb_pll_div7` at 71100000 Hz (observed 2026-11-27)
   (observed 2026-11-27) — matching the §2.2 and §3.2 inference that LVDS
   takes its pixel clock from `ldb_pll_div7`, not through `DISP1PIX`.
 - A Zephyr SCMI `CLOCK_RATE_GET` / `CLOCK_GET_PERMISSIONS` on IDs 37, 38, 18,

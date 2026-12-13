@@ -42,7 +42,7 @@ Two timing sets exist. Values are `min typ max` where three numbers are given, o
 |---|---|---|
 | Node / compatible | `panel-lvds-native`, `panel-lvds` (generic, no part number) | `panel-lvds-native`, `optologic,scx1001511ggc49` then `panel-lvds` |
 | Part number | none stated in the file | `scx1001511ggc49` (compatible string; vendor prefix `optologic`) |
-| `clock-frequency` | 68 900 000 / 71 100 000 / 73 400 000 Hz | 64 500 000 Hz |
+| `clock-frequency` | 68 900 000 / 71 100 000 / 73 400 000 Hz | 64 500 000 Hz (read from source) |
 | `hactive` / `vactive` | 1280 / 800 | 1280 / 800 |
 | `hfront-porch` | 23 / 60 / 71 | 20 |
 | `hback-porch` | 23 / 60 / 71 | 20 |
@@ -56,7 +56,7 @@ Two timing sets exist. Values are `min typ max` where three numbers are given, o
 | `data-mapping` | `vesa-24` | `vesa-24` |
 | `height-mm` / `width-mm` | 136 / 217 | 136 / 217 |
 
-The mezzanine variants carry the same timing blocks as the native ones with the same values (original: identical min/typ/max set at lines 41-55; V2: 64 500 000 Hz, 20/20/2 and 5/5/3, `pixelclk-active` 0).
+The mezzanine variants carry the same timing blocks as the native ones with the same values (original: identical min/typ/max set at lines 41-55; V2: 64 500 000 Hz, 20/20/2 and 5/5/3, `pixelclk-active` 0). (read from source)
 
 Derived, **inferred** arithmetic from the typ values (not stated in the files): original total 1280+60+40+60 = 1440 by 800+7+9+7 = 823 pixels, 71.1 MHz gives about 60.0 Hz; V2 total 1280+20+2+20 = 1322 by 800+5+3+5 = 813, 64.5 MHz gives about 60.0 Hz. The DT-bindings type of the compatible `scx1001511ggc49` and any datasheet were **NOT READ**.
 
@@ -83,8 +83,8 @@ LDB PLL via the SCMI clock provider (`assigned-clocks` `IMX95_CLK_LDBPLL_VCO` an
 
 | Overlay | `assigned-clock-rates` | Pixel clock they imply (**inferred**, rate / 7) |
 |---|---|---|
-| original (native and mezzanine) | 2 986 200 000 and 497 700 000 Hz | 71.1 MHz |
-| V2 (native and mezzanine) | 2 709 000 000 and 451 500 000 Hz | 64.5 MHz |
+| original (native and mezzanine) | 2 986 200 000 and 497 700 000 Hz | 71.1 MHz (read from source) |
+| V2 (native and mezzanine) | 2 709 000 000 and 451 500 000 Hz | 64.5 MHz (read from source) |
 
 Graph: DPU, `pixel_interleaver` channel 0, `display_pixel_link`, `ldb` channel 0, panel (the panel node has `port@0` in the original native overlay, a single `port` in the others). The DPU and pixel-link wiring inside the base dtsi is **NOT READ** here (see `docs/imx95-m7-lvds-route.md`, **secondhand**).
 
@@ -93,7 +93,7 @@ Graph: DPU, `pixel_interleaver` channel 0, `display_pixel_link`, `ldb` channel 0
 | Item | Original native | V2 native | Original / V2 mezzanine |
 |---|---|---|---|
 | Backlight | `pwm-backlight` | `pwm-backlight` | `pwm-backlight` |
-| PWM | `&tpm5` channel 0, period 6 666 667 ns, inverted | `&tpm5` channel 0, 6 666 667 ns, normal polarity | `&tpm5` channel 0, 6 666 667 ns; inverted (original), normal (V2) |
+| PWM | `&tpm5` channel 0, period 6 666 667 ns, inverted | `&tpm5` channel 0, 6 666 667 ns, normal polarity | `&tpm5` channel 0, 6 666 667 ns; inverted (original), normal (V2) (read from source) |
 | PWM label | Verdin PWM_2 (SODIMM 16) | Verdin PWM_2 (SODIMM 16) | Verdin PWM_2 |
 | Enable GPIO | `&gpio5` 4, active high (I2S_2_D_OUT) | `&gpio5` 4, active high | `&gpio5` 12 (GPIO_4), active high |
 | Brightness levels | 0 45 63 88 119 158 203 255, default level 4 | same | same |
