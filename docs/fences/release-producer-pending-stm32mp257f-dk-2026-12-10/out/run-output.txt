@@ -1,0 +1,2428 @@
+harness version=0.1.0 scenario=rotate args="--producers external --early-release --device /dev/dri/card0 rotate --frames 600 --buffers 3"
+session scenario=rotate source=master device=/dev/dri/card0 driver=stm master=yes profile=generic producers=external
+output index=0 id=41 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=34 kind=primary zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY
+plane id=42 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??,YUYV,YVYU,UYVY,VYUY,NV12,NV21,YU12,YV12
+plane id=49 kind=overlay zpos=0..2 on_output=yes alpha=true blend_mask=2 scaling=false formats=AR24,XR24,AB24,XB24,RA24,RX24,BA24,BX24,RG16,BG16,RG24,BG24,AR15,XR15,AR12,XR12,C8??
+producer layer=0 pid=2257 device=/dev/dri/card0 was_master=no
+producer_spawned layer=0 pid=2257
+supplied layer=0 pid=2257 buffer=1 width=1920 height=1080 pitch=7680 modifier=0x0
+supplied layer=0 pid=2257 buffer=2 width=1920 height=1080 pitch=7680 modifier=0x0
+supplied layer=0 pid=2257 buffer=3 width=1920 height=1080 pitch=7680 modifier=0x0
+producer_spawned layer=1 pid=2258
+producer layer=1 pid=2258 device=/dev/dri/card0 was_master=no
+supplied layer=1 pid=2258 buffer=4 width=960 height=540 pitch=3840 modifier=0x0
+supplied layer=1 pid=2258 buffer=5 width=960 height=540 pitch=3840 modifier=0x0
+supplied layer=1 pid=2258 buffer=6 width=960 height=540 pitch=3840 modifier=0x0
+step label=rotate frames=600 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+assign step=rotate layer=0 buffer=1 plane=34 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=rotate layer=1 buffer=4 plane=42 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=rotate layers=2 assigned=2 planes=34,42
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=11780 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=11769 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11991 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=11844 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12096 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=11915 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11816 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12594 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12408 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12257 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11950 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12732 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12474 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12330 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12004 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12372 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12363 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=14791 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12090 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12736 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12303 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=13916 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12154 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12611 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=11989 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12050 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11716 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12173 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12035 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=11870 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11499 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12291 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11946 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12146 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=8224 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=11817 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=10628 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=10330 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12856 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12812 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=10889 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=11826 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12885 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12719 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11930 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12283 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12386 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12266 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12344 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12853 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12292 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12506 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12137 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12904 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12420 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12287 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11852 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12601 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12260 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12156 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=11946 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12454 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11997 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12251 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11785 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12550 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12109 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12266 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12307 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12804 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12500 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12512 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12325 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12839 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12517 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12646 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12127 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12338 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12281 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=14642 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12067 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12562 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12228 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12388 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12112 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12875 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12530 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12401 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11618 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12396 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12114 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12405 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11698 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12542 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12346 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12456 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12251 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12765 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12367 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12461 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12187 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12899 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12598 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12829 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12408 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12744 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12566 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12525 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12333 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13055 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12740 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12777 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12234 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12987 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12563 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12679 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12208 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12686 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12481 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12396 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12001 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12728 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12489 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12629 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12384 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12664 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12309 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12400 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12121 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12836 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12486 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12410 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12178 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12924 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12611 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12723 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12491 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12964 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12317 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12455 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12457 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12992 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12109 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12263 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11994 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12807 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12547 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12660 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12362 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13062 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12484 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12651 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12110 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12837 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12181 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12314 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12251 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12759 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12426 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12578 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12143 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12871 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12262 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12392 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12339 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13051 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12583 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12490 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12347 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13052 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12680 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12537 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12412 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12786 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12517 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12460 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12445 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13156 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12604 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12522 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12355 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12987 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12608 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12732 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12101 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12803 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12502 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12400 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12255 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12737 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12217 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12381 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12102 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12907 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12405 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12541 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12241 was_pending=yes
+progress frames=100 presented=100 releases=198 violations=0
+release_fence_wait buffer=3 signalled=yes wait_us=12971 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12553 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12449 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12319 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13027 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12476 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12587 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12438 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12927 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12724 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12687 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12484 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12869 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12341 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12558 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12167 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12881 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12476 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12586 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12297 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12855 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12154 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12040 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12072 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12788 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12024 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12275 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12062 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12813 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12273 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12406 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12442 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13171 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12597 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12782 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12378 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12901 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12383 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12352 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12428 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13141 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12443 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12551 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12501 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=13027 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12530 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12632 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12364 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12895 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12101 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12280 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12080 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12546 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12248 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12406 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12143 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12862 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12375 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12476 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12220 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12754 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12082 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12212 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12221 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12939 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12517 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12639 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12271 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12995 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12582 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12622 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12313 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12840 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12391 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12350 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=13035 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12995 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12253 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12107 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12180 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12229 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12620 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12465 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12017 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12600 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12344 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12228 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11846 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12518 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12279 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12393 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12194 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12691 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12433 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12378 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12238 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12609 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12596 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12585 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12220 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12775 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12511 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12636 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12137 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12963 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12660 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12762 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12355 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12854 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12455 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12413 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12170 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12887 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12497 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12637 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12257 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12740 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12473 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=15073 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12188 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12805 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12185 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12326 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12163 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12871 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12185 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12294 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12468 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12983 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12595 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12750 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12236 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12741 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12490 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12465 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12159 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12844 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12469 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12629 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12316 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13090 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12637 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12769 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12261 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13014 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12379 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12533 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12184 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12894 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12437 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12398 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12064 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12789 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12509 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12640 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11833 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12610 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12472 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12367 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12295 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13008 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12513 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12428 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12305 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13030 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12442 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12674 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12200 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12879 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12559 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12444 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12357 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12877 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12495 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12469 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12231 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12968 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12626 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12764 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12267 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12647 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12232 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12270 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12203 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12673 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12307 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12270 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12145 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12823 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12316 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12494 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12106 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12555 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12335 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12502 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12301 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13051 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12415 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12322 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12057 was_pending=yes
+progress frames=200 presented=200 releases=398 violations=0
+release_fence_wait buffer=1 signalled=yes wait_us=12788 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12687 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12672 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12294 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13008 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12430 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12567 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12220 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12989 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12613 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12528 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11803 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12531 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12516 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12526 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11838 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12555 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12282 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12437 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12174 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12896 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12431 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12348 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12284 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13002 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12625 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12772 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12201 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12713 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12427 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12559 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12228 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12941 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12659 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12504 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12459 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=13004 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12571 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12540 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12435 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13124 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12685 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12682 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12048 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12775 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12361 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12467 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12241 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12730 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12427 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12582 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11950 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12682 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12217 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12391 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12296 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12592 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12534 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12499 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12121 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12908 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12571 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12668 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12310 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13017 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12613 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12578 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12422 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13137 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12548 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12677 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12108 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12792 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12747 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12711 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11838 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12549 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12346 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12588 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12009 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12429 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12261 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12386 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12329 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13019 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12063 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12603 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12349 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12863 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12253 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12420 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12323 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13010 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12462 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12584 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12263 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12993 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12602 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12741 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12294 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12714 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12220 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12356 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11903 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12330 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12119 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12281 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11785 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12503 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12510 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12377 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11714 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12453 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12403 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12522 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12325 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13006 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12650 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12776 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11446 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=11867 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12957 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13076 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12137 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12365 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12249 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12625 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12259 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12405 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=11774 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12402 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=11303 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=11730 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12373 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12534 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12284 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12659 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12259 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12353 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12215 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12716 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12143 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12307 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11976 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12709 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12630 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12752 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12256 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12718 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12076 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12209 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12299 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12626 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12495 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12464 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12283 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13012 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12695 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12633 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12462 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13173 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12317 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12463 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11853 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12614 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12188 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12329 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11811 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12539 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12426 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12668 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11746 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12466 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12204 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12340 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12227 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12742 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12483 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12603 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12288 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13001 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12595 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12574 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12270 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12962 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12536 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12496 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12453 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12973 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12470 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12586 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12244 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12964 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12651 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12788 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12196 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12692 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12248 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12213 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12290 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12768 was_pending=yes
+progress frames=300 presented=300 releases=598 violations=0
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12234 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12359 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12087 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12799 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12557 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12486 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12025 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12715 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=9387 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=9524 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12292 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12764 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12500 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12665 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12099 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12881 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12582 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12718 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12627 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12982 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12457 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12619 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12397 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12918 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12474 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12439 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12092 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12817 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12533 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12635 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12049 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12524 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12134 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12276 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12166 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12687 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12078 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12040 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12127 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12905 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12827 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12745 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12077 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12789 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12288 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12447 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12406 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13116 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12503 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12609 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12446 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12963 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12524 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12621 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12170 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12896 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12380 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12546 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12342 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12658 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12204 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12168 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12208 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12702 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12274 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12441 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=11929 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12447 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12273 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12184 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11994 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12685 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12379 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12547 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12439 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12898 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12523 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12427 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12371 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12866 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12381 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12342 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12294 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12995 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12624 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12540 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12364 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12803 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12390 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12545 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11765 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12500 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12268 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12366 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12271 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12791 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12174 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12295 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11807 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12528 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12458 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12597 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12069 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12785 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11413 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=11638 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12233 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12952 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12510 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12648 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12353 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13084 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12347 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12527 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12287 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13024 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12423 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12554 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12269 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12792 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12403 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12370 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12051 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12775 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12258 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12138 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12014 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12548 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11971 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12185 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12182 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12701 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12166 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12288 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12038 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12767 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12697 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12630 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12625 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13006 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12402 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12551 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12132 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12843 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12454 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12425 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12324 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13007 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12376 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12360 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12252 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12950 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12415 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12576 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12220 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12631 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12033 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12227 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11929 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12738 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12111 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=11656 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12433 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12967 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12198 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12270 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11886 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12577 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12221 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12382 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12295 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13035 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12568 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12772 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12751 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12984 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12508 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12748 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12215 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12920 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12627 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12543 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12470 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12992 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12663 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12607 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12020 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12365 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12298 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12254 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12226 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12752 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12079 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12201 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12082 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12802 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12471 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12476 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11901 was_pending=yes
+progress frames=400 presented=400 releases=798 violations=0
+release_fence_wait buffer=3 signalled=yes wait_us=12628 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12626 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12529 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12326 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12809 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12393 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12550 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12284 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13011 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12644 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12794 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12238 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12734 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12441 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12425 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12038 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12731 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12460 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12623 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12070 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12571 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12432 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12349 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11871 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12609 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12279 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12417 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12279 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12801 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12299 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12260 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11990 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12719 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12626 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12762 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12574 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12959 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12563 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=13347 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11996 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12527 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12486 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12450 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12245 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12969 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12607 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12740 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12369 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12880 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12438 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12401 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12118 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12825 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12349 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12461 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12145 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12634 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12280 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12501 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11767 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12494 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12309 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12448 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12405 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12753 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12198 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12345 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12208 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12928 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12610 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12591 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12394 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12932 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12374 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12337 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12346 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13031 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12468 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12616 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12311 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12831 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12495 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12588 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12006 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12719 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12388 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12359 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12054 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12741 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12190 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12367 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11841 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12578 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12509 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12432 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11861 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12555 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12683 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12652 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12463 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12924 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12439 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12404 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12280 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13009 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12706 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12677 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12053 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12789 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12515 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12648 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12312 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13020 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12552 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12648 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12167 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12613 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12455 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12389 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11959 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12668 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12279 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12242 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12083 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12788 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12357 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12465 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11986 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12715 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12731 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12795 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12186 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12709 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12427 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12394 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12381 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13090 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12621 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12534 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12203 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12896 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12628 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12588 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12344 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12835 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12550 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12463 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12157 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12820 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12311 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12466 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12106 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12839 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12651 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12792 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12261 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13069 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12487 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12657 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12253 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12961 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12495 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12457 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12320 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13038 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12684 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12782 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12506 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12959 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12379 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12537 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12097 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12819 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12354 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12458 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12157 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12895 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12531 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12549 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11900 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12637 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12268 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12414 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12265 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12785 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12363 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12490 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12307 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13016 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12673 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12700 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12308 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12841 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12454 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12413 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12395 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13059 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12568 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12805 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+progress frames=500 presented=500 releases=998 violations=0
+release_fence_wait buffer=1 signalled=yes wait_us=11882 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=11737 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12584 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12644 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12131 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12562 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12191 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12307 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11791 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=11987 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12195 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12324 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12057 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12803 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12364 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12488 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=11950 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12610 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12594 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12773 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12350 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13062 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12639 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12555 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12439 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12883 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12516 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12638 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12455 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13028 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12407 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12639 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11911 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12673 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12381 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12305 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11959 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12599 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12345 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12222 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12056 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12519 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12151 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12119 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12062 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12550 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12212 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12132 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=11814 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12540 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12595 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12677 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12614 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12784 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12542 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12416 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12348 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12837 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12460 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12538 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12085 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12854 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12421 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12286 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12126 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12939 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12519 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12384 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11952 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12712 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12252 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12401 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12167 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12665 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12460 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12340 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12064 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12537 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12305 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12383 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11919 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12677 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12463 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12433 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12300 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13030 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12360 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12525 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12241 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12898 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12444 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12408 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12159 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12629 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12309 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12471 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12290 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13014 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12650 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12781 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12097 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12826 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12194 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12333 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11990 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12707 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12274 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12444 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12295 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=13040 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12112 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=11914 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12036 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12624 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12177 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12288 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12380 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12901 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12263 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12215 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12349 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13105 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12656 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12662 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12300 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13016 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12419 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12559 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12389 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13090 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12639 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12552 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12156 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12589 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12534 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12688 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12218 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12587 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12179 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12318 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12110 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12799 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12356 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12483 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12095 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12817 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12614 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12755 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12345 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12847 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12455 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12417 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12459 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12980 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12457 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12580 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12402 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13185 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12482 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12608 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12362 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13023 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12589 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12586 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=12157 was_pending=yes
+release_fence_wait buffer=5 signalled=yes wait_us=12684 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12138 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12296 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12192 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=12971 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12420 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12559 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12140 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12606 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12320 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12319 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=12067 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=12790 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=12342 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=12296 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=9168 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=9300 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11753 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=11998 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=3 signalled=yes wait_us=11728 was_pending=yes
+release_fence_wait buffer=6 signalled=yes wait_us=11899 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=12291 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13012 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=11443 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=11764 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12940 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=13085 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=4 signalled=yes wait_us=13083 was_pending=yes
+release_fence_wait buffer=1 signalled=yes wait_us=13203 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=5 signalled=yes wait_us=13131 was_pending=yes
+release_fence_wait buffer=2 signalled=yes wait_us=13255 was_pending=yes
+release_fence buffer=3 signalled_on_receipt=no
+release_fence buffer=6 signalled_on_receipt=no
+release_fence_wait buffer=6 signalled=yes wait_us=12040 was_pending=yes
+release_fence_wait buffer=3 signalled=yes wait_us=12726 was_pending=yes
+release_fence buffer=1 signalled_on_receipt=no
+release_fence buffer=4 signalled_on_receipt=no
+release_fence_wait buffer=1 signalled=yes wait_us=12233 was_pending=yes
+release_fence_wait buffer=4 signalled=yes wait_us=12341 was_pending=yes
+release_fence buffer=2 signalled_on_receipt=no
+release_fence buffer=5 signalled_on_receipt=no
+release_fence_wait buffer=2 signalled=yes wait_us=11864 was_pending=yes
+progress frames=600 presented=600 releases=1198 violations=0
+release_fence_wait buffer=5 signalled=yes wait_us=12402 was_pending=yes
+rotate_result frames=600 buffers_per_plane=3 presented=600 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=1198 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=34,42 refresh_mhz=60000 period_us=16666 warmup_frames=1 latency_count=599 latency_min_us=9590 latency_median_us=12893 latency_p99_us=13475 latency_max_us=13565 latency_mean_us=12901 interval_count=598 interval_min_us=15928 interval_median_us=16658 interval_p99_us=17378 interval_max_us=17457 interval_mean_us=16665 validate_count=600 validate_min_us=87 validate_median_us=103 validate_p99_us=203 validate_max_us=624 validate_mean_us=106 commit_count=600 commit_min_us=115 commit_median_us=135 commit_p99_us=227 commit_max_us=68382 commit_mean_us=249
+resources scenario=rotate wall_ms=10090 cpu_user_ms=180 cpu_sys_ms=210 cpu_pct=3.9 rss_kib=1420 peak_rss_kib=1420
+producer_exit layer=0 pid=2257 allocs=3 draws=600 releases=602 refused=0 status=ok
+producer_exit layer=1 pid=2258 allocs=3 draws=600 releases=602 refused=0 status=ok
+producers releases_passed_on=1204 release_fences_passed_on=1198 returned_unshown=6 problems=0 early_releases=1198 early_release=on
+VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks
