@@ -1,0 +1,23 @@
+# Step 10 restore check, 2026-12-13 (board UTC). Commands as run over ssh <board>,
+# outputs as printed. <session> is the mktemp -d directory under /tmp.
+$ pgrep m2scene; echo pgrep=$?            # 18:13:52Z, before after.txt
+pgrep=1
+$ sh display-state.sh snapshot > after.txt
+$ sh display-state.sh compare before.txt after.txt; echo compare_exit=$?
+compare_exit=0
+$ sh drm-holders.sh > holders-after.txt   # first line:
+HOLDER date=2026-12-13T18:13:57Z node=card0 pid=15007 comm=weston
+$ cat /sys/class/drm/card0-*/status       # DSI-1, HDMI-A-1, Writeback-1
+connected
+connected
+connected
+$ rm -rf <session>; test -e <session> || echo removed
+removed
+$ ls /tmp | wc -l                         # 5 at step 2 with <session>, 4 after removal
+4
+$ pgrep m2scene; echo pgrep=$?            # 18:14:51Z
+pgrep=1
+$ ps -eo pid,comm | grep weston           # 18:14:51Z
+15007 weston
+15014 weston-keyboard
+15015 weston-desktop-
