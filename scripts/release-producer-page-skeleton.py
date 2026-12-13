@@ -34,7 +34,20 @@ def fence_for(text):
     return "`" * n
 
 
-def render(board, soc, date, raw_dir, summary, pending=False):
+def relabel_baseline(text):
+    # check-fence-board-page.sh counts every RELEASE_PRODUCER_VERDICT <status>
+    # <reason> line and rejects a page with more than one; the baseline
+    # verdict keeps its information under another label.
+    return re.sub(r"RELEASE_PRODUCER_VERDICT(?=\s+(?:PASS|FAIL|BLOCKED)\b)",
+                  "baseline verdict", text)
+
+
+def relabel_verdict(text):
+    return re.sub(r"RELEASE_PRODUCER_VERDICT(?=\s+(?:PASS|FAIL|BLOCKED)\b)",
+                  "verdict", text)
+
+
+def render(board, soc, date, raw_dir, summary, pending=False, baseline=None):
     raw = raw_dir.strip("/")
     out = []
     w = out.append
@@ -134,12 +147,26 @@ def render(board, soc, date, raw_dir, summary, pending=False):
         w(summary.rstrip("\n"))
         w(f)
         w("")
+    if baseline is not None:
+        b = relabel_baseline(baseline)
+        f = fence_for(b)
+        w("Baseline run without `--early-release`, same board, summary "
+          "verbatim (observed %s; its verdict line is relabelled `baseline "
+          "verdict` so that the page keeps one RELEASE_PRODUCER_VERDICT "
+          "line):" % date)
+        w("")
+        w(f)
+        w(b.rstrip("\n"))
+        w(f)
+        w("")
     w("## Verdict")
     w("")
     if verdict is not None:
         w("From the summary, observed %s:" % date)
         w("")
-        w("> `%s`" % verdict.replace("`", "'"))
+        # The verbatim block above already holds the one counted
+        # RELEASE_PRODUCER_VERDICT line; the quote uses the plain label.
+        w("> `%s`" % relabel_verdict(verdict.replace("`", "'")))
         if "BLOCKED" in verdict:
             w("")
             w("The run was BLOCKED: no verdict on the release-fence path "
@@ -184,6 +211,8 @@ def main():
     ap.add_argument("--pending", action="store_true",
                     help="page of an --early-release run (pending-on-receipt counts)")
     ap.add_argument("--summary", help="file with release-producer-summary.py output")
+    ap.add_argument("--baseline", help="summary of the baseline run (no --early-release); "
+                    "its RELEASE_PRODUCER_VERDICT line is shown as 'baseline verdict'")
     a = ap.parse_args()
     if not SLUG.match(a.board):
         die("--board must be a lowercase slug: %r" % a.board)
@@ -199,7 +228,15 @@ def main():
                 summary = fh.read()
         except OSError as e:
             die("cannot read --summary: %s" % e.strerror)
-    sys.stdout.write(render(a.board, a.soc_label.strip(), a.date, a.raw_dir, summary, a.pending))
+    baseline = None
+    if a.baseline:
+        try:
+            with open(a.baseline, encoding="utf-8", errors="replace") as fh:
+                baseline = fh.read()
+        except OSError as e:
+            die("cannot read --baseline: %s" % e.strerror)
+    sys.stdout.write(render(a.board, a.soc_label.strip(), a.date, a.raw_dir, summary,
+                            a.pending, baseline))
 
 
 if __name__ == "__main__":

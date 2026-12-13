@@ -28,6 +28,14 @@ python3 -I scripts/release-producer-page-skeleton.py \
   whole text is pasted verbatim into a fenced block. Without it the figures and
   verdict are placeholders.
 
+- `--baseline`: summary output of the default run without `--early-release`,
+  next to the `--early-release` run. It is pasted verbatim in its own fenced
+  block, but a `RELEASE_PRODUCER_VERDICT <status> <reason>` line in it is
+  relabelled `baseline verdict <status> <reason>`: `check-fence-board-page.sh`
+  rejects a page with more than one `RELEASE_PRODUCER_VERDICT` line, so the
+  page keeps exactly one (the verbatim main `--summary` block; the Verdict-section quote of it reads `verdict <status> ...`). The baseline's information
+  is unchanged; the raw `baseline/summary.txt` keeps the original line.
+
 Sections: what was run, environment, observed figures (every row tagged
 `observed <date>`), verdict, what this does not show (portability evidence
 only; nothing about M1, M2 or M3; one board, one run), raw files.
