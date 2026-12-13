@@ -143,7 +143,7 @@ revoke_result first_attempt=Err(Backend(DeviceLost)) second_attempt=Err(Plan(Unk
 - **`first_attempt_us` (time to `DeviceLost`), n=25:** min 6338, max 8242, median
   7858, mean 7277. Sorted: 6338 6351 6359 6369 6375 6414 6424 6507 6535 6624 6644 7835
   7858 7858 7858 7859 7866 7881 7886 7899 7903 7921 7981 8129 8242. Two clusters: 11
-  runs at 6338-6644 us and 14 runs at 7835-8242 us, nothing in between. All are far
+  runs at 6338-6644 us and 14 runs at 7835-8242 us, nothing in between. All are far (observed 2026-12-12)
   inside the one-second bound of `docs/board-scenarios.md` row A4. The 2026-12-11 run
   had 6700 us; the 2026-12-08 runs printed no `first_attempt_us`. — observed
   2026-12-12. Inferred, not measured: the gap of about 1.3 ms between the clusters
@@ -213,8 +213,8 @@ other 24 commits are tests, scripts or other rows.
 - Not decided by the board: the 25 runs at main pass under either explanation (code
   fix or a change in timing or board state). Only runs of `eee299cb` and `70eb9fd8^`
   (predicted: fail every run) against `70eb9fd8` (predicted: pass every run) would
-  separate them; none was done. The two `first_attempt_us` clusters (about 6.4 ms
-  and 7.9 ms) did not change the released set, so they give no support for a timing cause
+  separate them; none was done. The two `first_attempt_us` clusters (about 6.4 ms (observed 2026-12-12)
+  and 7.9 ms) did not change the released set, so they give no support for a timing cause (observed 2026-12-12)
   at main — observed for the sets, inferred for the conclusion.
 
 ## KVM

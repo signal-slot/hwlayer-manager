@@ -147,11 +147,11 @@ consequence is inferred). A first backend should therefore not program
 ## 6. What the backend has been shown to do
 
 Observed 2026-11-27: background XR24 1920x1080 on plane 34, AR24 384x540
-overlay at 960,270 on plane 42, plane 49 unused; 600 frames committed, 600
-latched, 1198 released, 0 dropped, 0 late; latch interval mean 16.667 ms,
-max 17.446 ms; every buffer use released once. `--swap-z` the same (max
+overlay at 960,270 on plane 42, plane 49 unused; 600 frames committed, 600 (observed 2026-11-27)
+latched, 1198 released, 0 dropped, 0 late; latch interval mean 16.667 ms, (observed 2026-11-27)
+max 17.446 ms; every buffer use released once. `--swap-z` the same (max (observed 2026-11-27)
 17.421 ms). Re-run 2026-11-28: same plans and verdicts, 0 dropped, 0 late,
-max 17.970 ms and 17.411 ms. The kernel's atomic state agreed with the plans;
+max 17.970 ms and 17.411 ms. The kernel's atomic state agreed with the plans; (observed 2026-11-28)
 LTDC `transfer_error`, `fifo_underrun_error` and `fifo_underrun_warning`
 stayed 0; no DRM or LTDC messages in `dmesg` after boot.
 

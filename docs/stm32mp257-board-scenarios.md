@@ -27,7 +27,7 @@ Tags as in [`platform-capabilities.md`](platform-capabilities.md): **observed** 
 | Weston after | `/tmp` files removed, both units started again; `systemctl is-active weston-graphical-session seatd-weston` printed `active` twice, and again ten seconds later; the demo launcher's lock file was back in `/tmp` | observed 2026-11-28 |
 | Configuration | no DRM, udev or seat configuration was changed; no serial console, reset, flashing or boot-chain change | observed 2026-11-28 |
 
-Command line on the board (A2 hold chosen: **30 seconds**, so 1800 frames at the script's assumed 60 fps; the sink's mode is 60 Hz):
+Command line on the board (A2 hold chosen: **30 seconds**, so 1800 frames at the script's assumed 60 fps; the sink's mode is 60 Hz): (a chosen value; the 60 fps is assumed, not measured)
 
 ```
 sh /tmp/board-scenarios.sh --out /tmp/board-scenarios --hold 30 --hook "logger -t bscen-hook" /tmp/drm-harness
@@ -86,7 +86,7 @@ VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 
 frames=1800 presented=1800 dropped=0 releases=3598 order_violations=0
 ```
 
-From `rotate_result`: latch latency median 13072 us, p99 13813 us, max 22501 us; latch interval median 16666 us, max 25713 us; `latch_timeouts=0`. The one missed vblank is not checked by the script (it only checks `dropped`).
+From `rotate_result`: latch latency median 13072 us, p99 13813 us, max 22501 us; latch interval median 16666 us, max 25713 us; `latch_timeouts=0`. The one missed vblank is not checked by the script (it only checks `dropped`). (observed 2026-11-28)
 
 A3 (observed 2026-11-28):
 
@@ -109,7 +109,7 @@ lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 stil
 commit-like records after before_revoke=0
 ```
 
-The first commit attempt after the revoke failed with `DeviceLost` after 7889 us; the second with `UnknownOutput` (the output was gone).
+The first commit attempt after the revoke failed with `DeviceLost` after 7889 us; the second with `UnknownOutput` (the output was gone). (observed 2026-11-28)
 
 A5 (observed 2026-11-28):
 
@@ -139,5 +139,5 @@ Found 2026-11-28 on kernel 6.6.129. Not fixed here: `scripts/board-scenarios.sh`
 
 - No picture judgement: every KVM verdict is not observed.
 - No mode change (A5), and no A6 (display recovery). The runner has no row for A6.
-- No `dlm` source. The design's one-second bound for reporting the loss in A4 was not checked as a bound: the loss came 7889 us after the revoke, but the script does not judge timing.
+- No `dlm` source. The design's one-second bound for reporting the loss in A4 was not checked as a bound: the loss came 7889 us after the revoke, but the script does not judge timing. (observed 2026-11-28)
 - A2 is a 30-second hold, not the design's long run; memory and CPU bounds are not checked.

@@ -20,7 +20,7 @@ Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed
 | Configuration | no reboot, flashing, boot-media, U-Boot, DRM, udev or seat change, no module load, no console or reset | observed 2026-11-28 |
 | KVM | the newest rehearsal in [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) (2026-11-28 10:00 UTC, fourth) says **capture fails**, and the KVM's MCP server again failed to connect at the start of this session. Hook: `logger -t bscen-hook` only | observed 2026-11-28 |
 
-Command line on the board (A2 hold 30 s = 1800 frames at the assumed 60 fps):
+Command line on the board (A2 hold 30 s = 1800 frames at the assumed 60 fps): (a chosen value; the 60 fps is assumed, not measured)
 
 ```
 sh ./board-scenarios.sh --out OUT --hold 30 --trace --hook "logger -t bscen-hook" ./drm-harness
@@ -90,7 +90,7 @@ VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 61 commits latched before, 50
 from=1920x1080@60 to=1920x1080@50 restored=1920x1080@60
 ```
 
-The switch took 61863 us, the restore 69340 us; `crtc_mode` read back each mode. The first other mode that passed TEST_ONLY was 1920x1080 at 50 Hz, not a different size. The sink was not looked at (no picture).
+The switch took 61863 us, the restore 69340 us; `crtc_mode` read back each mode. The first other mode that passed TEST_ONLY was 1920x1080 at 50 Hz, not a different size. The sink was not looked at (no picture). (observed 2026-11-28)
 
 ## A6 recovery: FAIL, a new defect
 

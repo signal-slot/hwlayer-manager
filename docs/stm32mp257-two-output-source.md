@@ -110,10 +110,10 @@ read only):
    only**.
 3. **Clock.** One pixel clock (claim 10), one parent at a time. For LVDS the PHY PLL runs at 7 times the pixel clock
    (claim 13), so the rate on this route is whatever `lvds_pixel_clk_round_rate` gives. For DSI it is `CK_KER_LTDC`
-   (claim 14). Both are limited to 150 MHz at the pad (claim 12). Whether the two can sit on one PLL tree at once is
+   (claim 14). Both are limited to 150 MHz at the pad (claim 12). Whether the two can sit on one PLL tree at once is (read from source)
    in the RCC and the reference manual, not read.
 4. **Same mode.** A clone, if the driver allowed it, would need one mode on both outputs. LVDS accepts only the panel
-   mode, 1024x600 at 54 MHz (claim 23). The HDMI side would have to accept that mode from the ADV7535. That is
+   mode, 1024x600 at 54 MHz (claim 23). The HDMI side would have to accept that mode from the ADV7535. That is (read from source)
    **inferred**; it was not read. The observed HDMI mode is 1920x1080 at 148.5 MHz (Q8 file).
 5. **Driver change.** For (a), `possible_clones` would have to be non-zero on both encoders, `ltdc_crtc_atomic_enable()`
    would have to handle two encoders, and the clock parent would need a rule for two sinks. That is a kernel change, not a

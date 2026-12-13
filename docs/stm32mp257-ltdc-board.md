@@ -32,7 +32,7 @@ UTC from the host clock; the board's clock is not NTP-synchronised.
 The z-order and alpha behaviour recorded in `docs/platform-capabilities.md` (STM32MP257 section) remains
 what the kernel accepted (plans, `RESULT`, `VERDICT` lines), not what was
 displayed. Re-run the procedure when the KVM relay works: stop
-`weston-graphical-session`, run `twoplane --swap-z` for 600 frames and take
+`weston-graphical-session`, run `twoplane --swap-z` for 600 frames and take (not measured)
 screenshots at about 2 s and 7 s, then `--plane-alpha 32768`; judge them with
 `scripts/camera-check.py --rotation 0` with full-frame corners (unit frac,
 0..1) against the `EXPECT` lines; restore Weston.
@@ -42,7 +42,7 @@ screenshots at about 2 s and 7 s, then `--plane-alpha 32768`; judge them with
 Run on 2026-11-27 (UTC, host clock; the board's clock is not NTP-synced and
 printed 2026-11-27T10:23Z) with `examples/scale_probe` from main (no change
 to the example was needed), over ssh, with `weston-graphical-session` stopped.
-Kernel `6.6.129`, driver `stm`, mode 1920x1080@60Hz, destination fixed at
+Kernel `6.6.129`, driver `stm`, mode 1920x1080@60Hz, destination fixed at (observed 2026-11-27)
 960x540 at (0,0), source buffer XR24, search resolution 256/65536. Every
 test is `ATOMIC_TEST_ONLY | ALLOW_MODESET`; no commit was made.
 
@@ -94,7 +94,7 @@ binary was removed from the board's /tmp.
 
 Run on 2026-11-27 (UTC, host clock; the board's clock printed
 2026-11-27T11:22Z), over ssh, kernel `6.6.129`, driver `stm`, mode
-1920x1080@60Hz, with `weston-graphical-session` stopped for the runs. The
+1920x1080@60Hz, with `weston-graphical-session` stopped for the runs. The (observed 2026-11-27)
 probe was `examples/scale_probe` with the new `--max-factor N` option
 (default 32, unchanged), built for `aarch64-unknown-linux-musl` on the host
 (rust-lld, own target directory) and copied to the board's `/tmp`. Every
