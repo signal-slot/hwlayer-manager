@@ -1,0 +1,16 @@
+# Find the lit panel's edges in a rectified 1024x600 picture (pure python).
+import sys
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+w, h, px = j.decode_jpeg(open(sys.argv[2], "rb").read())
+def lum(x, y):
+    i = (y * w + x) * 3
+    return max(px[i], px[i+1], px[i+2])
+T = 60
+# left/right edge per row, top/bottom edge per column
+for y in range(20, h, 60):
+    xs = [x for x in range(w) if lum(x, y) > T]
+    print("row", y, (xs[0], xs[-1]) if xs else None)
+for x in range(20, w, 80):
+    ys = [y for y in range(h) if lum(x, y) > T]
+    print("col", x, (ys[0], ys[-1]) if ys else None)

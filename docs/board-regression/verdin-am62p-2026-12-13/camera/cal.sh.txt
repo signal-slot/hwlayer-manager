@@ -1,0 +1,18 @@
+#!/bin/sh
+# exposure lock session: container stop (only if running), two-planes for 150 s, container start
+W=$(cd "$(dirname "$0")" && pwd)
+cd "$W" || exit 2
+C=slint-fx-demo
+was=$(docker inspect -f '{{.State.Running}}' $C 2>/dev/null)
+restore() {
+	{ date -u; echo "container $C was running: $was"
+	  if [ "$was" = true ]; then docker start $C; echo "docker start exit $?"; sleep 5
+	    echo "running after: $(docker inspect -f '{{.State.Running}}' $C)"; fi; } > cal-container-after.txt 2>&1
+}
+trap restore EXIT
+trap "exit 1" HUP INT TERM
+{ date -u; echo "container $C was running: $was"
+  if [ "$was" = true ]; then docker stop $C; echo "docker stop exit $?"; fi; } > cal-container-stop.txt 2>&1
+sleep 2
+./drm-harness --device /dev/dri/card0 --source master --seconds 150 two-planes > cal-harness.log 2>&1
+echo "harness exit $?" >> cal-harness.log

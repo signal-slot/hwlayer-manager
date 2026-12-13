@@ -1,0 +1,49 @@
+# board-regression summary v1
+# Baseline of the Verdin AM62P A53 Linux DRM path (tidss on Torizon OS 7.6.1, LVDS-1 1024x600),
+# board camera (the leased camera unit, locked exposure), observed 2026-12-13 at commit 8b3833a,
+# kernel 6.6.138-7.6.1. Page: docs/board-regression-verdin-am62p-2026-12-13.md. Copied from the
+# reviewed summary of that run (docs/board-regression/verdin-am62p-2026-12-13/summary.txt).
+# This is the A53 Linux path, not the R5F / M3 path; no M1, M2 or M3 claim follows from it.
+# Known not-PASS legs, with reasons:
+# - picture FAIL A1, A2, A3, A4, A6: camera-check with the harness colours fails on the camera's
+#   colour response only. The camera unit's exposure, locked once on the two-planes scene before
+#   the run, saturates the panel: blue is seen as about 3,13,246, red as about 248,208,225
+#   (pink-white), green as about 15,255,219 (cyan) and yellow as about 254,254,252 (white).
+#   Geometry is right (each plane where the EXPECT puts it). With colours measured in this session
+#   (camera/colours) A1, A2, A3 and A6 pass the picture leg; A4 still fails its "no yellow frame"
+#   edge region, which the colours file does not name (summary-calibrated.txt). Known, camera side.
+# - A5 BLOCKED: the LVDS connector offers one mode (1024x600@59).
+# Notes kept on purpose (none changes a verdict):
+# - A6 log passes with still_busy=7,8 last_shown=7,8 not_released=-: the row judges release by
+#   not_released (scripts/board-scenarios.sh); the behaviour plan #454 is about.
+# - Under this exposure the camera's red (248,208,225) and yellow (254,254,252) are about 54
+#   apart, so a calibrated picture PASS cannot tell a red plane from a yellow or white one.
+DATE 2026-12-13
+COMMIT 8b3833a
+BOARD verdin-am62p
+CAPTURE camera
+SOURCE board
+ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A2 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A3 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=PASS picture=FAIL trace=PASS row=FAIL
+WHY A1 log scenario PASS
+WHY A1 picture hold-start-1: camera-check FAIL
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture hold-start-1: camera-check FAIL
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture hold-start-1: camera-check FAIL
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture hold-start-1: camera-check FAIL
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario BLOCKED: the connector offers only one mode (1024x600@59, 1 listed)
+WHY A5 picture row BLOCKED
+WHY A5 trace row BLOCKED
+WHY A6 log scenario PASS
+WHY A6 picture hold-start-1: camera-check FAIL
+WHY A6 trace 1 trace files ok, required events seen

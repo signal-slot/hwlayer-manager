@@ -1,0 +1,10 @@
+#!/bin/sh
+# marker hook: MARK line per call; at hold-start/restart-start a SHOOT line 6 s later
+d=$(dirname "$0")
+echo "MARK $(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >> "$d/marks.log"
+case $2 in
+hold-start|restart-start)
+	( sleep 6; echo "SHOOT $(date -u +%Y-%m-%dT%H:%M:%SZ) $1 $2" >> "$d/marks.log" ) </dev/null >/dev/null 2>&1 &
+	;;
+esac
+exit 0

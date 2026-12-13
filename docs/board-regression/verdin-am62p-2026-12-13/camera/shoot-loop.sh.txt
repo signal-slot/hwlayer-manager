@@ -1,0 +1,23 @@
+#!/bin/sh
+# host: follow the board's marks.log over ssh; at each SHOOT take one camera picture.
+# The first picture of the run is preceded by calibrate_camera (lock), on the harness scene.
+# usage: shoot-loop.sh DEST BOARD_WORKDIR PICDIR
+dest=$1 w=$2 pd=$3
+url=${CAMERA_MCP_URL:?set CAMERA_MCP_URL to the camera unit MCP endpoint}
+mkdir -p "$pd"
+first=
+ssh "$dest" -- "tail -n +1 -F $w/marks.log 2>/dev/null" | while read -r kind t row phase rest; do
+	case $kind in
+	SHOOT)
+		k=$(grep -c "^$row $phase " "$pd/pictures.log" 2>/dev/null); k=$((${k:-0} + 1))
+		f=$row-$phase-$k.jpg
+		if python3 -I "$(dirname "$0")/shot.py" "$url" "$pd/$f" $first >> "$pd/shots.txt" 2>&1; then
+			echo "$row $phase $(date -u +%Y-%m-%dT%H:%M:%SZ) $f taken" >> "$pd/pictures.log"
+		else
+			echo "$row $phase $(date -u +%Y-%m-%dT%H:%M:%SZ) - capture-failed" >> "$pd/pictures.log"
+		fi
+		first=
+		echo "shot $row $phase $k (marker $t)" ;;
+	DONE) echo "board DONE"; break ;;
+	esac
+done

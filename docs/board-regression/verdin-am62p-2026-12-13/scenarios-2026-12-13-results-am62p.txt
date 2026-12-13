@@ -1,0 +1,85 @@
+# board-regression.sh results, Verdin AM62P (tidss, Torizon OS), observed 2026-12-13
+# kernel: 6.6.138-7.6.1
+# command: sh scripts/board-regression.sh results RUNDIR (bundle --soc has no AM62P value; see the page)
+== A1/result.txt
+SCENARIO startup PASS
+host_start=2026-12-13T15:45:49Z
+host_end=2026-12-13T15:46:49Z
+host_seconds=60
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source kernel-lease
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+kernel-lease: lease route=kernel device=/dev/dri/card0 lessee=1 connector=40 connector_name=LVDS-1 crtc=38 primary=31 overlays=41 objects=4
+== A2/result.txt
+SCENARIO steady-state PASS
+host_start=2026-12-13T15:46:49Z
+host_end=2026-12-13T15:47:20Z
+host_seconds=31
+hold=30s fps=60 (assumed) frames=1800 buffers=3 allow_drops=0
+exit=0
+VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks
+trace: commit=1800 latched=1800 released=3598 dropped=0 device_lost=0 lines=10799
+frames=1800 presented=1800 dropped=0 releases=3598 order_violations=0
+== A3/result.txt
+SCENARIO stop-restart PASS
+host_start=2026-12-13T15:47:20Z
+host_end=2026-12-13T15:49:32Z
+host_seconds=132
+TERM: exit=0 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top); stopped by SIGTERM or SIGINT during the hold, buffers released
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+KILL: exit=137 after commits=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+-- two-planes --source master
+exit=0
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top)
+commits=1 latched=1
+trace: commit=1 latched=1 released=0 dropped=0 device_lost=0 lines=5
+== A4/result.txt
+SCENARIO lease-loss PASS
+host_start=2026-12-13T15:49:32Z
+host_end=2026-12-13T15:50:06Z
+host_seconds=34
+exit=0
+VERDICT revoke PASS 60 frames on planes 31,41, then revoked: DeviceLost once, buffers 3,6 released
+trace: commit=237 latched=237 released=474 dropped=0 device_lost=1 lines=1427
+lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 still_busy=- outputs_after=0 planes_after=0
+commit-like records after before_revoke=0
+== A5/result.txt
+SCENARIO modeset BLOCKED
+host_start=2026-12-13T15:50:06Z
+host_end=2026-12-13T15:50:07Z
+host_seconds=1
+exit=3
+modes=1 1024x600@59
+connector=LVDS-1 current=1024x600@59 modes listed=1
+VERDICT modeset BLOCKED the connector offers only one mode (1024x600@59, 1 listed)
+reason=the connector offers only one mode (1024x600@59, 1 listed)
+BLOCKED: the connector offers only one mode (1024x600@59, 1 listed)
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=1
+== A6/result.txt
+SCENARIO display-recovery PASS
+host_start=2026-12-13T15:50:07Z
+host_end=2026-12-13T15:51:08Z
+host_seconds=61
+exit=0
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 1769 commits
+trace: commit=3539 latched=3539 released=7074 dropped=0 device_lost=0 lines=21236
+loss=master made=ok crtc_active_after_loss=false
+first=error:validate:Backend(Platform(13)) first_ms=0 second=error:commit:Backend(Rejected) master_back=ok
+reported=true still_busy=7,8 last_shown=7,8 not_released=- relatched=1769 crtc_active_end=true
+recovery-before: commits=1770 latched=1770
+recovery-after: commits=1769 latched=1769
