@@ -183,14 +183,29 @@ scene: `m2scene` adds `alpha=0xffff` to its `RUN` line,
 label it as a variant. Its figures are marked as variant wherever they
 appear and are never mixed with scene figures.
 
-### Not DRM master (exit 2)
+### Not DRM master (exit 2) (read from source)
 
 `m2scene` exits 2 when it cannot become DRM master (exit 2 also covers usage
-errors and an unopenable device; the `VERDICT` line says which). Not being
-master is the result: the page reports it with the log line and the holder
-if known. The session never stops, signals or restarts another process to
-become master, never loads `vkms`, and never touches udev or seat
-configuration.
+errors and an unopenable device; the `VERDICT` line says which). Without the
+guarded mode, not being master is the result: the page reports it with the
+log line and the holder if known, and the session never stops, signals or
+restarts another process to become master.
+
+The guarded mode is opt-in and off by default (flag `-g STATEFILE` of
+`scripts/board-metrics-run.sh`, read from source of the plan's interface;
+`docs/board-metrics-runbook.md` hard rule 1 allows it and nothing else).
+With it, the session stops only the display units listed in `CANDIDATES` of
+`scripts/display-guard.sh` (`scripts/display-guard-README.md`), runs `m2scene`
+for all repeats, restores the units and checks them with `systemctl
+is-active`. The result of each unit goes to `OUTDIR/restore.log`. A failed
+restore makes the runner exit 70. A failed restore is a finding, not a
+detail: the page records it, and records the recovery of the board over its
+console or reset.
+
+Even guarded, the session never kills or signals another process, never
+loads `vkms`, and never touches udev or seat configuration. No guarded
+session has been observed yet; this section describes script behaviour read
+from source only.
 
 ## What an observed page holds (read from source)
 
@@ -205,6 +220,9 @@ and `scripts/check-non-milestone.sh` check it mechanically. The page holds:
 - the session date, carried by the evidence tag of every figure;
 - board and SoC, kernel, DRM driver, connector, mode and refresh period used;
 - what held the display before the run, and how the stack was restored;
+- for a guarded session (exit 2 section above): `restore.log` in the log
+  directory, and the ssh confirmation, dated, that the display server is
+  active again after the session;
 - the commit of the build and the exact run and conversion commands;
 - per run: (a) to (f) above and the `RESULT` counts;
 - the median and spread over the runs for each figure;
