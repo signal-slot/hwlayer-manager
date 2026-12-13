@@ -210,7 +210,7 @@ SCENE 10 flip-sweep: period 16000 us, offsets 48 x 1, before 20 mid-write 5 drop
 HOLD 10 flip-sweep: expect app blue, safety rect right
 ```
 
-The host class boundaries (dropped below 15950 us, mid-write 15950 to 15990 us, before from 16000 us) are the fake panel's latch model, not a board property. If the clock cannot give a usable period the line is `SCENE 10 flip-sweep: no usable frame period (vsyncs <seen|missing>, <n> us): FAIL`.
+The host class boundaries (dropped below 15950 us, mid-write 15950 to 15990 us, before from 16000 us) are the fake panel's latch model, not a board property. If the clock cannot give a usable period the line is `SCENE 10 flip-sweep: no usable frame period (vsyncs <seen|missing>, <n> us): FAIL`. (not measured on a board)
 
 *Pass rule (what the draft judges, read from source).* **PASS** when `failed runs 0` (every `SWEEP` line `ok`), `commits == latched` in the `SCENE 10` line and the hold's commit count did not change. **FAIL** otherwise. The draft has no INCONCLUSIVE value and does not require a `dropped` or `before` count. As a plan rule (`inferred`, the report's, not the firmware's): a sweep with `before 0` or `dropped 0` in total did not reach the case it exists for and is reported INCONCLUSIVE, with the `SWEEP` lines. A non-zero `mid-write` is **recorded** with its offsets and is not a failure (the engine's contract is about the reported latch).
 
@@ -288,7 +288,7 @@ FLUSH 12 cache-no-flush: cleaned after the photograph, returned <rc>
 
 *What the report must hold for M3-03,* in addition to `docs/m3-am62p-test-plan.md` §8: the measured period of the `SCENE 10 flip-sweep` line; every `SWEEP 10` and `BURST 11` line; the final `RESULT` line; the photographs (used and discarded) with EXPECT, check output and the 12b classification; the trace buffer unedited with the read times; the count of dropped trace lines; and the open-issues text for M3-03 that follows from the verdicts. The report holds no board address, user, credential, serial path or serial number.
 
-*Restore.* Unchanged from `docs/m3-am62p-test-plan.md` §7: every session ends with the remote processor stopped (stop up to 5000 ms), what was stopped or unbound restored in reverse order, the board rebooted into its Torizon boot chain, and Torizon confirmed up over ssh. A second image of the board test needs a reboot (`docs/am62p-r5f-remoteproc-source.md` §2). This plan adds nothing to it.
+*Restore.* Unchanged from `docs/m3-am62p-test-plan.md` §7: every session ends with the remote processor stopped (stop up to 5000 ms), what was stopped or unbound restored in reverse order, the board rebooted into its Torizon boot chain, and Torizon confirmed up over ssh. A second image of the board test needs a reboot (`docs/am62p-r5f-remoteproc-source.md` §2). This plan adds nothing to it. (5000 ms is a plan value, not measured)
 
 *Run time (inferred, not measured).* With `T` = 16.7 ms and a trial settle of four frames (67 ms): T9 about 21 s (three photographed holds of 5 s, six of 1 s), T10 about 19 s plus a 5 s end hold, T11 about 21 s of trials plus two 5 s holds, T12 about 15 s. About 100 s in all, so the 300 s watchdog of §3.2 is three times the estimate. The estimate is replaced by the report's value once there is one.
 
@@ -299,7 +299,7 @@ Nothing here exists, and this plan does not change the firmware. For whoever wri
 1. **A `scenes_m3_03.c`** (or the same file) with the four tests, in the host-compilable style of `scenes.h`: only `struct scenes_env` as the world. Needed additions to `scenes_env`: a microsecond clock with its tick (`now_ticks`, `tick_ns`), a busy-wait, a read of `backend.vsyncs` with the vsync wake (`wait_wake` exists), and a call that returns the instant of the last vsync.
 2. **Phase placement** (§3.1): `wait_phase(permille)`, counting `late`, refusing offsets of less than two ticks.
 3. **Measurement of `T`** at the start of T9, printed in the `SCENE 10 flip-sweep: period <n> us` line (the draft has no `T_us` or `tick_ns` token).
-4. **Latch timeout wiring:** `ce_set_latch_timeout(200 ms)` and `ce_advance_time` from the timer, and the counter `latch_timeouts`.
+4. **Latch timeout wiring:** `ce_set_latch_timeout(200 ms)` and `ce_advance_time` from the timer, and the counter `latch_timeouts`. (200 ms is a plan value, not measured)
 5. **The console lines of §3.3 to §8**, the final `RESULT` line (the `STEP` limit, the trace budget counter and a `RESULT M3-03` line are not in the draft). All lines use `%s %d %u %x` only.
 6. **Colours:** a marker colour for the half-drawn buffer (magenta) and a third application colour (yellow), as `SCENES_*` constants next to the existing four.
 7. **A record of flush calls** in the host fake (`host/fake_panel.c`): every call's base and length, compared with what each scene drew (design, scene 12); and the same check in the firmware for the line size alignment.

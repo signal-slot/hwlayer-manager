@@ -51,7 +51,7 @@ All read-only. The raw files are in the session directory, outside the repositor
 
 ## Firmware image
 
-- Image: `zephyr.elf`, 1308480 bytes, sha256 `f7b4a20c69e19c25…`, built in this session from hwlayer-manager `0f4cca01cfed` with the command in [board-test-am62p-r5f.md](board-test-am62p-r5f.md) plus `-DTEST_HOLD_MS=30000` (the documented option; a photograph takes about 15 s with this camera). `west build` exited 0, 157 of 157 steps. The image with the default hold of 5000 ms was built too (1308440 bytes) and was not run.
+- Image: `zephyr.elf`, 1308480 bytes, sha256 `f7b4a20c69e19c25…`, built in this session from hwlayer-manager `0f4cca01cfed` with the command in [board-test-am62p-r5f.md](board-test-am62p-r5f.md) plus `-DTEST_HOLD_MS=30000` (the documented option; a photograph takes about 15 s with this camera). `west build` exited 0, 157 of 157 steps. The image with the default hold of 5000 ms was built too (1308440 bytes) and was not run. (observed 2026-11-30)
 - Build inputs: Zephyr `41d10b597304` (banner `v4.5.0`), Zephyr SDK 1.0.1 (`gnu/arm-zephyr-eabi`), showcase `5a1a1c941681`, yakogl `7468578be43b`, rustc 1.99.0 with `armv7r-none-eabihf`. No showcase file was copied.
 - ELF against the carve-outs (`readelf -l`): load segments at 0x00000000 (ATCM, 0x120 bytes), 0x9b900000 (resource table, 0x44), 0x9b910000 (RAM console, 64 KiB) and 0x9ba00000 (0x8b8180 bytes in memory, ending at 0x9c2b8180). All of the DDR part lies inside the 15 MiB region. `scripts/check-am62p-fw-elf.sh` was not merged on the session's commit, so it was not run; the ELF was not kept, so it could not be run on 2026-12-03 either.
 - Route: remoteproc, core `79000000.r5f` (`remoteproc0`), firmware name `am62p-mcu-r5f0_0-fw`. The file was put in a directory under `/tmp` on the board and `/sys/module/firmware_class/parameters/path` pointed at it; the root file system was not written. Once loaded, `resource_table` shows one entry: `trace`, device address 0x9b910000, length 0x10000, name `mcui_fw_log`. `carveout_memories` stayed empty.
@@ -237,6 +237,6 @@ Date: 2026-11-30 (JST); on the board's clock 2026-11-29T21:41Z to 21:43Z (and 21
 
 - The serial console: not used (busy).
 - GO bit right after a commit and at VSYNC, commit-to-latch latency, SYNC_LOST and underflow counts from the R5F's own driver: not measured (the test prints none of them).
-- The default 5000 ms hold: built, not run.
+- The default 5000 ms hold: built, not run. (session 2026-11-30)
 - `scripts/scenario-expect.py`: not used; it judges Linux KMS scenario logs, not this console.
 - Safety flip and producer failure under real concurrency (M3-03): not part of this run.

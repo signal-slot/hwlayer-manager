@@ -47,7 +47,7 @@ Not written here.
 - T10's 14 offsets with 20 trials each (`docs/m3-03-test-plan.md:107-126`): the host covers eight logical latch positions (`m3_03_host.rs:783-793`), with no repetition count.
 - T11's burst rows: N = 2, 3 and 8 in one frame, N = 3 and 8 split at 900, 950 and 980 permille (`docs/m3-03-test-plan.md:132-138`). The host runs one burst of four and one split burst of three (`m3_03_host.rs:905-961`); a parametrised host burst per plan row would match.
 - T9's restart check as its own case for 9b and 9c: the host asserts the restart once in a single sequence (`m3_03_host.rs:741-747`), not per sub-test.
-- The latch timeout at the plan's 200 ms driven from a board timer (`docs/m3-03-test-plan.md:73`): the host uses a timeout of 10 ticks (`m3_03_host.rs:1120`).
+- The latch timeout at the plan's 200 ms driven from a board timer (`docs/m3-03-test-plan.md:73`): the host uses a timeout of 10 ticks (`m3_03_host.rs:1120`). (200 ms is a plan figure, not measured)
 - The console lines `SCENE 9..12`, `HIST`, `STEP` and `RESULT M3-03` (`docs/m3-03-test-plan.md:82-89`): no host test on the tip that I read parses them. I did not search scripts for a parser.
 
 ## Limits of this note

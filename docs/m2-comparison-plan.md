@@ -78,7 +78,7 @@ Each frame carries its number in two forms, so that the camera, the log and the 
 - a header word and counter inside the buffer (as in M1 `rotate`), so a readback shows which frame each buffer holds;
 - a marker strip along one panel edge that encodes the low bits of the frame number as a row of saturated cells. Cells are at least one fifth of the panel width apart, in M1's sense, if used by the camera; the strip is for log correlation and is optional for the pictures.
 
-Run length: a number of frames large enough for p95 to mean something. The M1 plan uses at least 1000 frames for latency; this plan uses the same minimum, and the report records the actual count.
+Run length: a number of frames large enough for p95 to mean something. The M1 plan uses at least 1000 frames for latency; this plan uses the same minimum, and the report records the actual count. (the 1000 frames is a planned minimum, not measured)
 
 ## 3. Metrics
 

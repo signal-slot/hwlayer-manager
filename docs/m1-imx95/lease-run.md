@@ -36,7 +36,7 @@ Short result:
 
 Common options: `/tmp/drm-harness --connector LVDS --profile imx95`. The exact command is the second line of each log.
 
-### Kernel lease route
+### Kernel lease route (observed 2026-11-27)
 
 | Date (UTC) | Log | Options | VERDICT line, as printed |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ Common options: `/tmp/drm-harness --connector LVDS --profile imx95`. The exact c
 | 20:11:27–20:11:29 | [kl-ext-revoke.log](lease-logs/kl-ext-revoke.log) | `--source kernel-lease --producers external revoke` | `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released` |
 | 20:11:29–20:12:01 | [kl-p51-all.log](lease-logs/kl-p51-all.log) | `--source kernel-lease --planes 51 --seconds 3 all` (lease of primary 31 + overlay 51 only) | `VERDICT combos PASS 12 accepted, 4 refused by the planner, 0 refused by TEST_ONLY, nothing committed`, `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied`, `VERDICT move PASS 240 frames, bottom buffer 1 unchanged on plane 31, top on its own plane`, `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks`, `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released`, `SUMMARY passed=6 failed=0` |
 
-### drm-lease-manager route (the real daemon, second session)
+### drm-lease-manager route (the real daemon, second session) (observed 2026-11-27)
 
 Before the harness: `/tmp/drm-lease-manager --help` ran (exit 0, [dlm-daemon-help.log](lease-logs/dlm-daemon-help.log); the garbled first line is the upstream `usage()` bug noted in `docs/dlm-aarch64.md`). With Weston stopped the daemon became DRM master and created `/tmp/lease-dlm/hwlayer` and `hwlayer.lock`. Upstream's `dlm-client-test hwlayer` (with `DLM_RUNTIME_PATH=/tmp/lease-dlm`) received a lease and printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0 ([dlm-client-test.log](lease-logs/dlm-client-test.log)). It lists planes without the universal-planes capability, so it does not show the primary. The harness does, below. Client options: `--source dlm --lease hwlayer --dlm-dir /tmp/lease-dlm`.
 
@@ -63,7 +63,7 @@ Before the harness: `/tmp/drm-lease-manager --help` ran (exit 0, [dlm-daemon-hel
 
 The daemon's own output ([dlm-daemon.log](lease-logs/dlm-daemon.log)) is one line, `ERROR: Can't fulfill lease request: lease=hwlayer`, from the refused second client. Despite `-v`, nothing else was written to the redirected file, neither at startup nor for the granted leases. The likely reason is stdout buffering in a file that was never flushed, because the daemon was stopped by SIGTERM (inferred, not checked). The first holder was not disturbed by the refusal.
 
-### drm-lease-manager protocol against `drm-harness lessor` (first session)
+### drm-lease-manager protocol against `drm-harness lessor` (first session) (observed 2026-11-27)
 
 The server was `drm-harness lessor --lease lvds --dlm-dir /tmp/lease-dlm --connector LVDS --planes 51`, started at 20:12 UTC in its own session ([dlm-lessor.log](lease-logs/dlm-lessor.log)); it leased connector 41, CRTC 39, primary 31 and overlay 51 (`objects=4`), one fresh kernel lease per client. Client options: `--source dlm --lease lvds --dlm-dir /tmp/lease-dlm`. The harness labels this route `lease route=drm-lease-manager` because it speaks that protocol; the server was **not** drm-lease-manager.
 

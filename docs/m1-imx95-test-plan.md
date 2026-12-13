@@ -143,7 +143,7 @@ Plane A shows a large stationary rectangle (buffer filled once). Plane B shows a
 **Pass.**
 - The log shows A's plane id, framebuffer id and buffer id identical in every commit; B's plane id and framebuffer id identical, only its position property changing.
 - The harness's checksum of both buffers is the same at start and end.
-- Camera, two pictures at least 10 frames apart (the harness holds a different position on request, or the picture is taken while moving and the second at the hold): the stationary rectangle is at the same place and the same size in both pictures; the moving one is at different places; the overlap region follows the moving one with the expected top colour.
+- Camera, two pictures at least 10 frames apart (the harness holds a different position on request, or the picture is taken while moving and the second at the hold): the stationary rectangle is at the same place and the same size in both pictures; the moving one is at different places; the overlap region follows the moving one with the expected top colour. (the 10 frames is a plan figure, not measured)
 - A sampled block inside the part of A not covered by B has the same colour in both pictures.
 
 **Fail.** Any write to a buffer after the first fill; the stationary rectangle's region differs between pictures; a plane id changes for no reason; one of the two layers is missing.

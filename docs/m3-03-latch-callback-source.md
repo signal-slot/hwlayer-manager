@@ -58,8 +58,8 @@ Steps 4 to 8 are about 6 register accesses in the VIM path and the wrapper (3 VI
 
 | End | Rule | D |
 | --- | --- | --- |
-| low | A = 12 lines (316 us), B = 4 us | **320 us** |
-| high | A = 22 lines (580 us), B = 40 us | **620 us** |
+| low | A = 12 lines (316 us), B = 4 us | **320 us** (inferred) |
+| high | A = 22 lines (580 us), B = 40 us | **620 us** (inferred) |
 
 Both ends are inferred; D is **not measured**. The AM62P TRM's statement of where VSYNC rises and the board's firmware figure would replace this range. Both ends are well below T = 16960 us.
 
@@ -67,7 +67,7 @@ Both ends are inferred; D is **not measured**. The AM62P TRM's statement of wher
 
 Host only, `python3 -I scripts/am62p-m3-03-params.py --frame-us 16960 --go-set-max-us 16933 --commit-to-latch-us 16933 --latch-to-callback-us D` (observed 2026-12-12, host; exit 0 for both). The first three inputs are the 2026-12-11 Torizon figures of the candidates document; D is the inferred value. Tool unchanged. The rule column is cut off at 110 characters here.
 
-### D = 320 us (low end)
+### D = 320 us (low end) (inferred)
 
 ```
 m3-03 params: inputs frame-us=16960 go-set-max-us=16933 commit-to-latch-us=16933 (supplied by the caller, not 
@@ -97,7 +97,7 @@ note: scene 10 about 800 trials, about 54 s at 4 frames per trial (inferred)
 
 Flags: `-DM3_SWEEP_FINE_STEP_US=40u -DM3_SWEEP_FINE_WINDOW_US=640u`; the full `-DEXTRA_CFLAGS` line is the last line of the tool's output (other values as in the candidates document).
 
-### D = 620 us (high end)
+### D = 620 us (high end) (inferred)
 
 ```
 m3-03 params: inputs frame-us=16960 go-set-max-us=16933 commit-to-latch-us=16933 (supplied by the caller, not 
@@ -132,8 +132,8 @@ Flags: `-DM3_SWEEP_FINE_STEP_US=70u -DM3_SWEEP_FINE_WINDOW_US=1260u`.
 | D (inferred) | `M3_SWEEP_FINE_STEP_US` | `M3_SWEEP_FINE_WINDOW_US` | Scene 10 trials (tool note, inferred) |
 | --- | --- | --- | --- |
 | left out (candidates doc) | 10 | 200 | 960, about 65 s |
-| 320 us | 40 | 640 | 800, about 54 s |
-| 620 us | 70 | 1260 | 880, about 60 s |
+| 320 us | 40 | 640 | 800, about 54 s (inferred) |
+| 620 us | 70 | 1260 | 880, about 60 s (inferred) |
 
 All other parameters are identical for the three runs (read from the outputs). The placeholder window of 200 us is smaller than D at both ends of the range: it would not straddle the latch. A window of 640 to 1260 us does (inferred). Which end to use is a board decision; the larger window covers both ends (inferred).
 
