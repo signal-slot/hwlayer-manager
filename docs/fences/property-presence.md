@@ -62,6 +62,16 @@ that lists planes or CRTCs has no row. Run it as
 | BCM2712 (vc4, HVS6) | Raspberry Pi 5 Model B Rev 1.1, kernel 6.18.50+rpt-rpi-2712, card0 | `docs/fences/in-fence-rpi5-2026-12-12/fence-caps.txt` | 2026-12-12 | 56/56: 48 67 83 95 107 118 129 140 151 162 173 184 195 206 217 228 239 250 261 272 283 294 305 316 327 338 349 360 371 382 393 404 415 426 437 448 459 470 481 492 503 514 525 536 547 558 569 580 591 602 613 624 635 646 657 668 | 4/4: 59 78 94 106 | observed 2026-12-12 (`fence-caps`; no fence attached: no `sw_sync` on this kernel; portability evidence only) |
 
 
+## Fence-caps observations in the release-producer runs
+
+Each release-producer run of 2026-12-13 (plan #426) also ran `fence-caps`. The lines below are read from the `fence-caps` file in each raw directory. They are not table rows: `scripts/check-fence-presence.sh` reads only `in-fence-*/fence-caps.txt`. Observed 2026-12-13, portability evidence only; presence of a property says nothing about whether the driver honours a fence, and no M1, M2 or M3 claim is made.
+
+- Raspberry Pi 5 (BCM2712, vc4), kernel 6.18.50+rpt-rpi-2712, card1: `OUT_FENCE_PTR` on 4/4 CRTCs (59 78 94 106); `IN_FENCE_FD` on 56/56 planes. Observed 2026-12-13 ([`release-producer-rpi5-2026-12-13.md`](release-producer-rpi5-2026-12-13.md)).
+- Raspberry Pi CM4 on reTerminal (BCM2711, vc4), kernel 6.12.47+rpt-rpi-v8, card0: `OUT_FENCE_PTR` on 6/6 CRTCs (59 78 90 102 114 126); `IN_FENCE_FD` on 60/60 planes. Observed 2026-12-13 ([`release-producer-reterminal-2026-12-13.md`](release-producer-reterminal-2026-12-13.md)).
+- NanoPC-T6 (RK3588, VOP2), kernel 6.18.55-current-rockchip64, card0: `OUT_FENCE_PTR` on 2/2 CRTCs (81 82); `IN_FENCE_FD` on 8/8 planes (33 39 45 51 57 63 69 75). Observed 2026-12-13 ([`release-producer-nanopc-t6-2026-12-13.md`](release-producer-nanopc-t6-2026-12-13.md)).
+- OK3572-C (RK3572, VOP2), vendor kernel 6.12.58, card0: `OUT_FENCE_PTR` on 2/2 CRTCs (94 141); `IN_FENCE_FD` on 8/8 planes (59 77 106 124 149 167 184 203). Observed 2026-12-13 ([`release-producer-ok3572-c-2026-12-13.md`](release-producer-ok3572-c-2026-12-13.md)).
+- Verdin AM62P (TI `tidss`, A53 Linux under Torizon), Toradex vendor kernel 6.6.138-7.6.1, card0: `OUT_FENCE_PTR` on 1/1 CRTC (38); `IN_FENCE_FD` on 2/2 planes (31 41). Observed 2026-12-13 ([`release-producer-verdin-am62p-2026-12-13.md`](release-producer-verdin-am62p-2026-12-13.md)). This is the first recorded probe of `tidss` fence properties; before it, `tidss` was only read from source ([`am62p-tidss-source.md`](am62p-tidss-source.md)). Only the properties were listed: `IN_FENCE_FD` was not used on this board.
+
 ## Recorded files that list no plane or CRTC properties
 
 These files are recorded probes of the same boards but carry no per-plane or
@@ -80,9 +90,7 @@ They have no row above and the check does not require one.
 
 ## SoCs with no recorded probe of the fence properties
 
-- AM62P (tidss): no recorded file in `crates/composition-drm/tests/data/**`,
-  `docs/platform-capabilities.md` or `docs/*probe*` lists plane or CRTC properties of its
-  DRM device. No claim.
+- AM62P (tidss): none of the files tabulated above or under `crates/composition-drm/tests/data/**`, `docs/platform-capabilities.md` or `docs/*probe*` lists plane or CRTC properties of its DRM device. The only observation is the `fence-caps` run of 2026-12-13 in the section above (portability evidence only). No claim beyond it.
 - Every other SoC (RA8P1, RT1170, STM32H7 and any not named in the table):
   no recorded probe, no claim.
 - vkms and any QEMU or host DRM device: no file under the paths above
