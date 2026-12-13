@@ -77,7 +77,11 @@ rejected, what it does not cover.
   `vgem`); its crate docs in `src/lib.rs` list every `unsafe` use. Check with
   `grep -rL 'forbid(unsafe_code)' crates/*/src/lib.rs backends/*/src/lib.rs`
   (only `composition-ffi` and `composition-fd` may be listed). The workspace
-  default is `unsafe_code = "deny"`.
+  default is `unsafe_code = "deny"`. Outside `crates/`, the AM62P display
+  drivers' crate (`zephyr-drivers/am62p_display/rust`, a copy of yakogl's)
+  is also an exception: it writes device registers and is called from C.
+  It keeps yakogl's `#![deny(unsafe_op_in_unsafe_fn)]` and a `SAFETY:`
+  comment on each `unsafe` block, and does not use the workspace lints.
 - `composition-core` is `no_std` and has no dependencies; keep its
   `Cargo.toml` free of a `[dependencies]` section.
 - `crates/composition-ffi/include/composition_engine.h` is written by hand and

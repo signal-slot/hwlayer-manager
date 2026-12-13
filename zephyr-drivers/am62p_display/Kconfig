@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The AM62P display path for the MCU R5F, copied from yakogl's driver module
+# (its Kconfig.am62p and Kconfig at 9975f36e754c; README.md). Each driver
+# turns itself on from an enabled devicetree node. The register logic is the
+# am62p-display crate, linked through composition-ffi-staticlib's
+# `am62p-display` feature.
+
+config HWLAYER_AM62P_DISPLAY
+	bool
+	help
+	  Selected by the drivers below: the shared C glue (drivers/yd_zephyr.c)
+	  and the am62p-display crate's entry points are needed.
+
+config HWLAYER_AM62P_DISPLAY_TISCI
+	bool "Power and clock requests over Zephyr's TISCI driver"
+	default y
+	depends on HWLAYER_AM62P_DISPLAY
+	depends on TISCI
+	help
+	  drivers/tisci_zephyr.c: the hwlayer_am62p_tisci_* calls of the DSS and
+	  DSI drivers on Zephyr's TISCI driver (ti,k2g-sci). Without it, or for
+	  a node without a tisci phandle, the drivers take the hardware as
+	  already powered and clocked, as it is when Linux on the A53 cores
+	  has brought the display up before the R5F starts.
+
+if HWLAYER_AM62P_DISPLAY
+module = HWLAYER_AM62P_DISPLAY
+module-str = am62p_display
+source "subsys/logging/Kconfig.template.log_config"
+endif
+
+config HWLAYER_AM62P_DSS
+	bool "AM62P DSS driver (safety layer + application plane, VP -> DSI)"
+	default y
+	depends on DT_HAS_HWLAYER_AM62P_DSS_ENABLED
+	select HWLAYER_AM62P_DISPLAY
+	select DISPLAY
+	help
+	  drivers/display_am62p_dss.c: the binding, the hwlayer_am62p/am62p_dss.h
+	  API, the interrupt and the TISCI requests in C, every DSS register
+	  access in rust/src/soc/am62p/dss.rs and rust/src/ip/ti_dss7.rs.
+
+if HWLAYER_AM62P_DSS
+
+config HWLAYER_AM62P_DSS_INIT_PRIORITY
+	int "Init priority"
+	default 80
+
+module = HWLAYER_AM62P_DSS
+module-str = am62p_dss
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
+
+config HWLAYER_AM62P_DSI
+	bool "Cadence DSI host + D-PHY as found on TI K3 (J721E/AM62P)"
+	default y
+	depends on DT_HAS_HWLAYER_CDNS_DSI_J721E_ENABLED
+	select HWLAYER_AM62P_DISPLAY
+	select MIPI_DSI
+	help
+	  drivers/dsi_cdns.c: the binding, the mipi_dsi API and the TISCI
+	  requests in C, every register access in rust/src/ip/cdns_dsi.rs and
+	  rust/src/ip/cdns_dphy.rs.
+
+if HWLAYER_AM62P_DSI
+
+config HWLAYER_AM62P_DSI_INIT_PRIORITY
+	int "Init priority"
+	default 70
+
+module = HWLAYER_AM62P_DSI
+module-str = cdns_dsi
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
+
+config HWLAYER_AM62P_SN65DSI8X
+	bool "TI SN65DSI83/84 DSI-to-LVDS bridge (hwlayer,sn65dsi8x)"
+	default y
+	depends on DT_HAS_HWLAYER_SN65DSI8X_ENABLED
+	select HWLAYER_AM62P_DISPLAY
+	select I2C
+	select GPIO
+	help
+	  The bridge as a device on its I2C bus: drivers/bridge_sn65dsi8x.c
+	  registers it, rust/src/ip/sn65dsi8x.rs programs it (from TI SLLSEC2H /
+	  SLLSEC1I). A node with a dsi-host starts itself (the AM62P).
+
+if HWLAYER_AM62P_SN65DSI8X
+
+config HWLAYER_AM62P_SN65DSI8X_INIT_PRIORITY
+	int "Init priority of a bridge driven by its display controller"
+	default 75
+	help
+	  After I2C and GPIO, before the display controller that drives it.
+
+config HWLAYER_AM62P_SN65DSI8X_BACKLIGHT_DEFERRED
+	bool "SN65DSI8x self-start leaves the backlight off"
+	help
+	  The self-starting bridge lights the panel's backlight as soon as the
+	  link is up, about a second before an application's first frame: the
+	  panel shows a lit black screen meanwhile. With this option the
+	  backlight stays off until sn65dsi8x_backlight_set(dev, true), which
+	  the application calls at its first present.
+
+config HWLAYER_AM62P_SN65DSI8X_SELF_START_INIT_PRIORITY
+	int "Init priority of a bridge that starts itself (dsi-host)"
+	default 90
+	help
+	  After its DSI host and the video source (DSI 70, DSS 80): the whole
+	  bring-up runs here.
+
+module = HWLAYER_AM62P_SN65DSI8X
+module-str = sn65dsi8x
+source "subsys/logging/Kconfig.template.log_config"
+
+endif

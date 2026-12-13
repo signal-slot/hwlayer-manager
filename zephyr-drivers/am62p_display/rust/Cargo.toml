@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Signal Slot, Inc.
+#
+# The AM62P display path's register logic for the MCU R5F, copied from
+# yakogl's driver/rust (../README.md). An rlib: images link it through
+# composition-ffi-staticlib's `am62p-display` feature. The workspace lints are
+# not taken: the crate is MMIO and a C ABI, so it needs `unsafe`, and its
+# items are documented as yakogl documents them.
+[package]
+name = "am62p-display"
+description = "AM62P display path (DSS1, Cadence DSI and D-PHY, SN65DSI8x) for Zephyr, behind C shims"
+version.workspace = true
+edition.workspace = true
+# slice::as_chunks (1.88), as in yakogl-drivers
+rust-version = "1.88"
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "am62p_display"
+path = "src/lib.rs"
+doctest = false
+bench = false
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

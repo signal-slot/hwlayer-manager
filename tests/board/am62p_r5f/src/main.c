@@ -3,14 +3,15 @@
  *
  * Board test of the composition engine on the Verdin AM62P's MCU R5F: the
  * scene sequence (scenes.c) on the two-plane backend (backends/twoplane),
- * bound to yakogl's DSS driver (hw_am62p.c), with Zephyr as the port. The
+ * bound to the DSS driver of zephyr-drivers/am62p_display (hw_am62p.c), with
+ * Zephyr as the port. The
  * console is printk.
  */
 #include <zephyr/cache.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
-#include <yakogl_drv/am62p_dss.h>
+#include <hwlayer_am62p/am62p_dss.h>
 
 #include "scenes.h"
 
@@ -24,7 +25,7 @@
 #define TEST_HOLD_MS 5000
 #endif
 
-/* yakogl's DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
+/* The DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
 extern const struct ce_twoplane_hw ce_twoplane_hw_am62p;
 
 static const struct device *const display = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
@@ -92,7 +93,7 @@ int main(void)
 		.hold_ms = TEST_HOLD_MS,
 	};
 
-	/* Start the panel's timing if the bridge has not (yakogl's bridge node
+	/* Start the panel's timing if the bridge has not (the bridge node
 	 * starts the DSI link, the output and the backlight itself at init). The
 	 * safety plane scans the driver's front buffer, which is clear, until
 	 * the first scene.

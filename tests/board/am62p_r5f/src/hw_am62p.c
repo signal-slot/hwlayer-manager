@@ -1,14 +1,15 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * struct ce_twoplane_hw for yakogl's AM62P DSS driver
- * (<yakogl_drv/am62p_dss.h>, yakogl's driver/ Zephyr module). The backend's
+ * struct ce_twoplane_hw for the AM62P DSS driver of
+ * zephyr-drivers/am62p_display (<hwlayer_am62p/am62p_dss.h>, copied from
+ * yakogl's driver/ module). The backend's
  * device is an opaque pointer and the driver's calls take a const struct
  * device *, so each call goes through a function of the backend's type, and
  * the vsync callback through a trampoline, rather than through a cast of a
  * function pointer.
  *
- * Three things the backend asks for are not in yakogl's header; this file
+ * Three things the backend asks for are not in the driver's header; this file
  * gets them from what the header has:
  *
  *   commit_count   counted here: one per successful set_app_buffer,
@@ -35,12 +36,12 @@
  * The commits come from one thread (the engine's); the counts are also read
  * in the driver's interrupt, so they change with interrupts locked.
  *
- * Not built for the R5F yet and never run: README.md, "What does not build".
+ * Built for the R5F, never run: README.md, "Build record (2026-12-13)".
  */
 #include <errno.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
-#include <yakogl_drv/am62p_dss.h>
+#include <hwlayer_am62p/am62p_dss.h>
 
 #include "ce_twoplane.h"
 

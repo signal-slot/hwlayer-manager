@@ -3,40 +3,13 @@
 # M3-03 board scenes 9 to 12 on the Verdin AM62P's MCU R5F
 # (docs/m3-03-board-test-design.md). A separate application next to
 # tests/board/am62p_r5f: it builds the same way, with the same board root
-# (tests/board) and the same display drivers from yakogl's driver/ module
-# (docs/board-test-am62p-r5f.md), and stops where that app stops (README.md,
-# "Build").
+# (tests/board) and the same display drivers (zephyr-drivers/am62p_display),
+# README.md, "Build".
 #
 # DRAFT: the image has never been built. Not run on a board; no hardware
 # result. The host check is scripts/check-am62p-m3-03-c.sh.
 
 cmake_minimum_required(VERSION 3.20.0)
-
-# Build guard, cheap to remove once yakogl builds its display drivers for the
-# 32-bit R5F: stop here, not deep inside yakogl, while its AM62P display
-# Kconfig still depends on ARM64. YAKOGL_DIR is read from the cache or the
-# environment, else taken from ZEPHYR_EXTRA_MODULES (<yakogl>/driver).
-if(NOT DEFINED YAKOGL_DIR AND DEFINED ENV{YAKOGL_DIR})
-  set(YAKOGL_DIR $ENV{YAKOGL_DIR})
-endif()
-if(NOT DEFINED YAKOGL_DIR)
-  foreach(m IN LISTS ZEPHYR_EXTRA_MODULES)
-    if(EXISTS ${m}/zephyr/Kconfig.am62p)
-      set(YAKOGL_DIR ${m}/..)
-    endif()
-  endforeach()
-endif()
-if(DEFINED YAKOGL_DIR AND EXISTS ${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p)
-  # Same rule as scripts/check-yakogl-r5f-ready.sh (B1), in cmake/: a
-  # dependency that names ARM64 without '||' (one line, backslash
-  # continuation or enclosing 'if' block) stops the build, so an upstream
-  # 'ARM64 || CPU_CORTEX_R5' passes.
-  include(${CMAKE_CURRENT_LIST_DIR}/cmake/yakogl_kconfig_guard.cmake)
-  yakogl_kconfig_arm64_only(${YAKOGL_DIR}/driver/zephyr/Kconfig.am62p YAKOGL_ARM64_ONLY)
-  if(YAKOGL_ARM64_ONLY)
-    message(FATAL_ERROR "needs environment: yakogl display drivers are 64-bit only (see docs/am62p-r5f-yakogl-gap.md)")
-  endif()
-endif()
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(hwlayer_board_am62p_r5f_m3_03 C)
@@ -46,8 +19,10 @@ get_filename_component(HWLAYER_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOLUTE)
 # its scenes.h gives the colours and the rectangle.
 set(AM62P_R5F_APP ${HWLAYER_ROOT}/tests/board/am62p_r5f)
 
-# The engine, built as in tests/board/am62p_r5f/CMakeLists.txt: the static
-# library of composition-ffi-staticlib, no std, with its own panic handler,
+# The engine and the display drivers' register logic, built as in
+# tests/board/am62p_r5f/CMakeLists.txt: the static library of
+# composition-ffi-staticlib with the am62p-display feature, no std, with its
+# own panic handler,
 # for the R5F (Armv7-R, hard-float ABI: prj.conf sets CONFIG_FPU and
 # CONFIG_FP_HARDABI to match). Cargo decides whether it is up to date.
 set(CE_RUST_TARGET armv7r-none-eabihf)
@@ -56,7 +31,7 @@ set(CE_LIBRARY ${CE_CARGO_TARGET_DIR}/${CE_RUST_TARGET}/release/libcomposition_e
 
 add_custom_target(composition_engine_build
   COMMAND cargo build --locked --release
-          -p composition-ffi-staticlib --no-default-features --features panic-handler
+          -p composition-ffi-staticlib --no-default-features --features panic-handler,am62p-display
           --target ${CE_RUST_TARGET} --target-dir ${CE_CARGO_TARGET_DIR}
   WORKING_DIRECTORY ${HWLAYER_ROOT}
   BYPRODUCTS ${CE_LIBRARY}

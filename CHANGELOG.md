@@ -27,6 +27,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Added
 
+- zephyr-drivers/am62p_display, tests/board: yakogl's AM62P display drivers (DSS1, Cadence DSI and D-PHY, SN65DSI8x; yakogl `9975f36e754c`, Apache-2.0) are copied into this repository as an out-of-tree Zephyr module and made 32-bit for the MCU R5F: 32-bit layout assertions in Rust and C, Zephyr's Cortex-R barriered register access in place of plain volatile accesses, compatibles `hwlayer,*`, Kconfig `HWLAYER_AM62P_*`, header `<hwlayer_am62p/…>`. The Rust code is linked through `composition-ffi-staticlib`'s new `am62p-display` feature (one static library, one panic handler). `tests/board/am62p_r5f` and `am62p_r5f_m3_03` use it and build in a VM against Zephyr v4.5.0; not run on a board. The crate is a documented `unsafe` exception (`CONTRIBUTING.md`) (2026-12-13).
 - composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
 - composition-core: structured traces of engine events (2026-11-28).
