@@ -152,8 +152,8 @@ Then `frame 0: submitted SubmissionId(1), in-fence none`, and for frames 1 to
 The chain ran with tidss's real out-fence. Each in-fence was the out-fence of
 an earlier frame, which is already signalled or signals at the next vblank, so
 this is not a test of tidss holding a commit on a pending `IN_FENCE_FD` for a
-long time. It prints no timing, so how long each frame was held is not
-measured.
+long time. It prints no timing, so the hold time of each frame is not
+known from this run.
 
 ## Compared with am62p-tidss-source.md
 
