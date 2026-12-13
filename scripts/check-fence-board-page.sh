@@ -1,6 +1,6 @@
 #!/bin/sh
-# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync}-<board>-YYYY-MM-DD.md;
-# the file name selects one of three separate rule sets.
+# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer}-<board>-YYYY-MM-DD.md;
+# the file name selects one of four separate rule sets.
 # Usage: sh scripts/check-fence-board-page.sh [PAGE...]
 # Output: 'file:line: reason' per problem, else 'ok'. Exit 0 ok, 1 fail, 2 usage.
 # See check-fence-board-page-README.md. The M1/M2/M3 rule matches
@@ -12,11 +12,12 @@ case ${1:-} in -*) echo "usage: check-fence-board-page.sh [PAGE...]" >&2; exit 2
 if [ $# -eq 0 ]; then
     for f in "$here"/../docs/fences/in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
-        "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+        "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
+        "$here"/../docs/fences/release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         [ -f "$f" ] && set -- "$@" "$f"
     done
     if [ $# -eq 0 ]; then
-        echo "check-fence-board-page.sh: no in-fence, out-fence or implicit-sync pages present, nothing to check"
+        echo "check-fence-board-page.sh: no in-fence, out-fence, implicit-sync or release-producer pages present, nothing to check"
         exit 0
     fi
 fi
@@ -50,6 +51,34 @@ outfence_page() {
     }
     END {
         if (!nt) fail(1, "no VERDICT out-fence-timing <PASS|FAIL|BLOCKED> <reason> line")
+        if (!port) fail(1, "missing the phrase \"portability evidence only\"")
+        if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
+    }' "$1"
+}
+
+# Release-producer rule set: release_page FILE DATE. A verdict line holds
+# RELEASE_PRODUCER_VERDICT, whitespace, PASS|FAIL|BLOCKED, whitespace and a
+# reason; prose mentions such as `RELEASE_PRODUCER_VERDICT PASS`. (no reason
+# after the status) are not verdict lines. VERDICT out-fence-timing lines
+# are not looked at.
+release_page() {
+    awk -v F="$1" -v D="$2" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /RELEASE_PRODUCER_VERDICT[ \t]+(PASS|FAIL|BLOCKED)[ \t]+[^ \t]/ {
+        nv++
+        if (nv > 1) fail(NR, "duplicate RELEASE_PRODUCER_VERDICT line")
+    }
+    /portability evidence only/ { port = 1 }
+    index($0, "observed " D) { obs = 1 }
+    {
+        l = tolower($0)
+        if (l ~ /(^|[^a-z0-9])m[123][^a-z0-9]+(passed|met|reached|done|verified)([^a-z0-9]|$)/ ||
+            l ~ /milestone[^a-z0-9]+(met|reached)([^a-z0-9]|$)/)
+            fail(NR, "milestone claimed as reached")
+    }
+    END {
+        if (!nv) fail(1, "no RELEASE_PRODUCER_VERDICT <PASS|FAIL|BLOCKED> <reason> line")
         if (!port) fail(1, "missing the phrase \"portability evidence only\"")
         if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
     }' "$1"
@@ -106,6 +135,13 @@ for f in "$@"; do
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
         out=$(outfence_page "$f" "$date")
+        if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
+        continue
+        ;;
+    release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+        stem=${base%.md}
+        date=${stem#"${stem%??????????}"}
+        out=$(release_page "$f" "$date")
         if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;

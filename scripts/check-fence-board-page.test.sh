@@ -132,6 +132,37 @@ for k in no-source no-sentence bad-status no-portability wrong-date milestone; d
     run "$fx/bad/implicit-sync-$k-2026-12-11.md"; check "implicit fixture bad/$k" 1 ''
 done
 
+# release-producer rule set
+R=$work/release-producer-b1-2026-12-11.md
+mkrel() {
+    {
+        echo '# Release-fence producer run on b1, observed 2026-12-11'
+        echo 'Short result (observed 2026-12-11): `RELEASE_PRODUCER_VERDICT PASS`. This is portability evidence only.'
+        echo 'VERDICT out-fence-timing PASS 600 frames'
+        echo '```'
+        echo 'RELEASE_PRODUCER_VERDICT PASS 10 fences sent and received'
+        echo '```'
+    } >"$R"
+}
+mkrel; run "$R"; check "release good page" 0 '^ok$'
+run "$here/../docs/fences/release-producer-rpi4-2026-12-12.md" "$here/../docs/fences/release-producer-stm32mp257f-dk-2026-12-12.md"; check "release merged pages" 0 '^ok$'
+mkrel; sed -i '/^RELEASE_PRODUCER_VERDICT/d' "$R"
+run "$R"; check "release (a) no verdict line" 1 'no RELEASE_PRODUCER_VERDICT'
+mkrel; sed -i 's/^RELEASE_PRODUCER_VERDICT PASS .*/RELEASE_PRODUCER_VERDICT PASS/' "$R"
+run "$R"; check "release (a) empty reason" 1 'no RELEASE_PRODUCER_VERDICT'
+mkrel; sed -i 's/^RELEASE_PRODUCER_VERDICT PASS/RELEASE_PRODUCER_VERDICT MAYBE/' "$R"
+run "$R"; check "release (a) bad status" 1 'no RELEASE_PRODUCER_VERDICT'
+mkrel; echo 'RELEASE_PRODUCER_VERDICT FAIL again' >>"$R"
+run "$R"; check "release (a) duplicate verdict" 1 'duplicate RELEASE_PRODUCER_VERDICT'
+mkrel; sed -i 's/portability evidence only/evidence/' "$R"
+run "$R"; check "release (b) no portability phrase" 1 'portability evidence only'
+mkrel; sed -i 's/observed 2026-12-11/observed 2026-12-10/' "$R"
+run "$R"; check "release (c) wrong date" 1 'does not appear as "observed 2026-12-11"'
+mkrel; echo 'M2 reached.' >>"$R"
+run "$R"; check "release (d) milestone claim" 1 'milestone claimed as reached'
+mkrel; echo 'M3 passed. claims-ok' >>"$R"
+run "$R"; check "release (d) no claims-ok opt-out" 1 'milestone claimed as reached'
+
 # default mode on the private tree with all three kinds
 mkdir -p "$work/tree/docs/fences"
 mkpage "$work/tree/docs/fences/in-fence-b1-2026-12-11.md"; mkout; mkimp
@@ -141,5 +172,7 @@ sed -i '/implicit-hold/d' "$work/tree/docs/fences/implicit-sync-b1-2026-12-11.md
 out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad implicit page" 1 'no VERDICT implicit-hold'
 sed -i '/out-fence-timing/d' "$work/tree/docs/fences/out-fence-b1-2026-12-11.md"
 out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad out-fence page" 1 'no VERDICT out-fence-timing'
+mkrel; cp "$R" "$work/tree/docs/fences/"; sed -i '/^RELEASE_PRODUCER_VERDICT/d' "$work/tree/docs/fences/release-producer-b1-2026-12-11.md"
+out=$(sh "$dchk" 2>&1); rc=$?; check "default flags bad release-producer page" 1 'no RELEASE_PRODUCER_VERDICT'
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
