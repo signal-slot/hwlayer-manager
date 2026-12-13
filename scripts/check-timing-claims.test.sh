@@ -92,8 +92,32 @@ out=$(sh "$chk" "$tmp/dated_line.md" 2>&1)
 
 sh "$chk" "$tmp/nope.md" >/dev/null 2>&1
 [ $? -eq 2 ] || bad "missing file must exit 2"
-sh "$chk" >/dev/null 2>&1
-[ $? -eq 2 ] || bad "no args must exit 2"
+sh "$chk" --bogus >/dev/null 2>&1
+[ $? -eq 2 ] || bad "bad option alone must exit 2"
+
+# default set: copy of the script in a temporary tree, docs/fences under it
+tree=$tmp/tree
+mkdir -p "$tree/scripts" "$tree/docs/fences"
+cp "$chk" "$tree/scripts/"
+printf 'The frame took 16 ms (2026-11-01).\n' >"$tree/docs/fences/out-fence-x-2026-11-01.md"
+printf 'The frame took 16 ms.\n' >"$tree/docs/fences/notdated.md"
+for opt in "" --include-code; do
+    out=$(cd "$tree" && sh scripts/check-timing-claims.sh $opt 2>&1)
+    [ $? -eq 0 ] && [ "$out" = PASS ] || bad "default pass ($opt): $out"
+done
+printf 'It ran at 30 fps.\n' >"$tree/docs/fences/release-producer-y-2026-11-02.md"
+out=$(cd "$tree" && sh scripts/check-timing-claims.sh 2>&1)
+[ $? -eq 1 ] || bad "default fail must exit 1: $out"
+case $out in
+*"release-producer-y-2026-11-02.md:1:"*) ;;
+*) bad "default fail names no page: $out" ;;
+esac
+rm -f "$tree"/docs/fences/*
+out=$(cd "$tree" && sh scripts/check-timing-claims.sh 2>&1)
+[ $? -eq 0 ] || bad "default with no pages must exit 0: $out"
+rm -rf "$tree/docs"
+out=$(cd "$tree" && sh scripts/check-timing-claims.sh 2>&1)
+[ $? -eq 0 ] || bad "default with no docs dir must exit 0: $out"
 sh "$chk" --bogus "$tmp/dated_line.md" >/dev/null 2>&1
 [ $? -eq 2 ] || bad "bad option must exit 2"
 
