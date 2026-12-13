@@ -90,9 +90,9 @@ function is the whole TISCI use of the DSS driver.
 | `device_ensure_on(dsi_dev)` | `:64` | DSI host power domain (the devicetree default is 231, `ti_am62p54_a53.dtsi:147`) | returns the error |
 | `device_ensure_on(dphy_dev)` | `:69` | D-PHY power domain (238, `ti_am62p54_a53.dtsi:148`) | returns the error |
 | `clock_set_parent(dphy_dev, dphy_pllref, parent)` | `:75` | select the D-PHY PLL reference | ignored |
-| `clock_set_freq(dphy_dev, dphy_pllref, pll_ref_hz x3)` | `:77` | PLL reference exactly 25 MHz (`pll-ref-hz`, `ti_am62p54_a53.dtsi:149`) | ignored |
+| `clock_set_freq(dphy_dev, dphy_pllref, pll_ref_hz x3)` | `:77` | PLL reference exactly 25 MHz (read from source) (`pll-ref-hz`, `ti_am62p54_a53.dtsi:149`) | ignored |
 | `clock_set_state(.., true)` for `dphy_pllref`, `dphy_psm`, `dsi_pclk`, `dsi_sysclk` | `:79-82` | enable the four clocks | ignored |
-| `clock_get_freq(dphy_dev, dphy_psm)` | `:96` | read the PSM clock when the devicetree has no `psm-clk-hz`; else assume 25 MHz with a warning (`:100-101`) | falls back |
+| `clock_get_freq(dphy_dev, dphy_psm)` | `:96` | read the PSM clock when the devicetree has no `psm-clk-hz`; else assume 25 MHz (read from source) with a warning (`:100-101`) | falls back |
 
 - Without a `tisci` phandle `cdns_power()` returns 0 (`:57-60`, log line "no
   TISCI: assuming DSI/DPHY powered and clocked"). `psm_hz()` skips the call

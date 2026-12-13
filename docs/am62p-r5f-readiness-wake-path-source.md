@@ -67,7 +67,7 @@ adds the engine's poll, which this note does not cover.
    stamps (`kernel/sem.c:176-180`; `main.c:236-247`). That `ccnt_read()` is the end of the span.
 
 The first return after `set_done` is also what the app counts as the wake (`wake_seen`, `main.c:241-245`). A return
-caused by the 16 ms vsync give (`vsync_cb` -> `port->wake`, `ce_twoplane.c:77-86`) or by the 2 ms timeout before the
+caused by the 16 ms vsync give (`vsync_cb` -> `port->wake`, `ce_twoplane.c:77-86`, read from source) or by the 2 ms timeout before the
 signal does not count (`post` is false then); one after it does, whichever give caused it (inferred: a vsync wake just after
 the signal would stamp the same way, so the stamp cannot say which give woke the thread).
 

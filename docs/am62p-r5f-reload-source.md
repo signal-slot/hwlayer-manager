@@ -131,7 +131,7 @@ These requirements are **inferred** from the facts above.
   the core.
 - **A stop that halts the core.** On TDX with the patch, any firmware is halted after the fixed 5 s wait (section 2,
   step 1). On a kernel without the patch, the image must either never ack the shutdown, or ack it and reach WFI within
-  about 2 ms (row M3).
+  about 2 ms (row M3, read from source).
 - **The sequence `stop`, `firmware`, `start`,** never unbind and rebind (section 4, cause 3).
 - **Hand back what the image took.** The DSS and any other device the R5F image drives must be released or reset before
   the next image takes them, or before Linux's display stack takes them back. Neither the image's DSS teardown nor DM

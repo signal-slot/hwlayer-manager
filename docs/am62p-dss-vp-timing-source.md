@@ -63,41 +63,41 @@ Let f be the refresh rate in Hz and T_total the time between the callback being 
 
 ### 5.1 One hold
 
-| Refresh rate f | vsyncs in one 5000 ms hold | in eight holds (40 s) |
+| Refresh rate f | vsyncs in one 5000 ms hold | in eight holds (40 s) (inferred) |
 | --- | --- | --- |
-| 50 Hz | 250 | 2000 |
-| 58.1 Hz (68.9 MHz example above) | 290.5 | 2324 |
-| 59.94 Hz | 299.7 | 2397.6 |
-| 59.99 Hz (71.1 MHz example above) | 299.95 | 2399.6 |
-| 60 Hz | 300 | 2400 |
-| 61.9 Hz (73.4 MHz example above) | 309.5 | 2476 |
-| 75 Hz | 375 | 3000 |
+| 50 Hz | 250 | 2000 (inferred) |
+| 58.1 Hz (68.9 MHz example above) | 290.5 | 2324 (inferred) |
+| 59.94 Hz | 299.7 | 2397.6 (inferred) |
+| 59.99 Hz (71.1 MHz example above) | 299.95 | 2399.6 (inferred) |
+| 60 Hz | 300 | 2400 (inferred) |
+| 61.9 Hz (73.4 MHz example above) | 309.5 | 2476 (inferred) |
+| 75 Hz | 375 | 3000 (inferred) |
 
 All values **inferred**: 5 s times f, and 40 s times f.
 
-### 5.2 Per scene, at 60 Hz, for the total
+### 5.2 Per scene, at 60 Hz, for the total (inferred)
 
 The per-scene vsync count is not printed (section 1). The column "vsyncs in the scene" is what the scene adds to `vsyncs` if the counter were read before the scene's `ce_present` and after its hold. Draw time is before `ce_present` of the same scene and is counted in the previous scene's tail (the counter is read after the previous hold), so it is shown separately.
 
-| Scene | Name | Commits | Present wait, vsyncs | Hold | Vsyncs in the scene at 60 Hz (excl. draw) | Draw before it |
+| Scene | Name | Commits | Present wait, vsyncs | Hold | Vsyncs in the scene at 60 Hz (excl. draw) | Draw before it (inferred) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | safety-only | 1 | 1 to 2 | 5000 ms | 301 to 302 | one 4.1 MB fill (B) |
-| 2 | app-under-safety | 3 | 1 to 2 if merged, up to 3 to 4 if not | 5000 ms | 301 to 304 | two fills (A, 2.0 MB blue frame) |
-| 3 | app-replaced | 1 | 1 to 2 | 5000 ms | 301 to 302 | one RGB565 fill |
-| 4 | safety-flipped | 1 | 1 to 2 | 5000 ms | 301 to 302 | one ARGB8888 fill (B again) |
-| 5 | app-off | 1 | 1 to 2 | 5000 ms | 301 to 302 | none |
-| 6 | refused-no-safety | 0 | 0 (no wait) | 5000 ms | 300 | none |
-| 7 | refused-blank | 0 | 0 | 5000 ms | 300 | none |
-| 8 | refused-foreign-safety | 0 | 0 | 5000 ms | 300 | none |
+| 1 | safety-only | 1 | 1 to 2 | 5000 ms | 301 to 302 | one 4.1 MB fill (B) (inferred) |
+| 2 | app-under-safety | 3 | 1 to 2 if merged, up to 3 to 4 if not | 5000 ms | 301 to 304 | two fills (A, 2.0 MB blue frame) (inferred) |
+| 3 | app-replaced | 1 | 1 to 2 | 5000 ms | 301 to 302 | one RGB565 fill (inferred) |
+| 4 | safety-flipped | 1 | 1 to 2 | 5000 ms | 301 to 302 | one ARGB8888 fill (B again) (inferred) |
+| 5 | app-off | 1 | 1 to 2 | 5000 ms | 301 to 302 | none (inferred) |
+| 6 | refused-no-safety | 0 | 0 (no wait) | 5000 ms | 300 | none (inferred) |
+| 7 | refused-blank | 0 | 0 | 5000 ms | 300 | none (inferred) |
+| 8 | refused-foreign-safety | 0 | 0 | 5000 ms | 300 | none (inferred) |
 | | Sum | 7 | 5 to 11 | 40 s | 2405 to 2414 | 5 fills |
 
 All **inferred**. The sum adds 0 to 1 vsync of boundary uncertainty per scene that is not shown. At other rates multiply the hold column by f / 60 and keep the present-wait column (it is in frames, not seconds).
 
-Draw time adds f x t_draw: at 60 Hz, 0.06 vsync per millisecond. For example 5 fills of 10 ms each add 3 vsyncs; of 30 ms each, 9.
+Draw time adds f x t_draw: at 60 Hz, 0.06 vsync per millisecond. For example 5 fills of 10 ms each add 3 vsyncs; of 30 ms each, 9. (inferred)
 
 ### 5.3 The number the report compares
 
-| Quantity | Expected at 60 Hz, hold 5000 ms | Tag |
+| Quantity | Expected at 60 Hz, hold 5000 ms (inferred) | Tag |
 | --- | --- | --- |
 | `vsyncs N` in `RESULT` | 2405 to 2414 plus f x (total draw time) plus a few for setup after init; use 2400 to 2440 as the first window | **inferred** |
 | N / f | 40.0 s plus 0.1 to 0.7 s | **inferred** |
@@ -105,9 +105,9 @@ Draw time adds f x t_draw: at 60 Hz, 0.06 vsync per millisecond. For example 5 f
 | `commits` and `latched` after each scene | 1, 4, 5, 6, 7, 7, 7, 7 for both, equal | **read from source** (the board doc's host run) and **inferred** for the board |
 | vsyncs during a scene with no commit that is pending (scenes 6 to 8 holds, and every hold after its latch) | f x hold; `latched` does not change | **inferred** from `note_latch` (nothing pending, nothing to credit) |
 
-The window 2400 to 2440 is a proposal, not a pass criterion: the lower edge is 40 s at 60 Hz, the upper edge allows about 0.7 s of draw, setup and present waits. If f is not 60 Hz, scale both edges by f / 60. A result far outside the scaled window means one of the unknowns below, not a defect of the backend by itself.
+The window 2400 to 2440 (inferred) is a proposal, not a pass criterion: the lower edge is 40 s at 60 Hz, the upper edge allows about 0.7 s of draw, setup and present waits. If f is not 60 Hz, scale both edges by f / 60. A result far outside the scaled window means one of the unknowns below, not a defect of the backend by itself.
 
-The host run's `vsyncs 61` in `docs/board-test-am62p-r5f.md` comes from a fake panel that gives a frame start every 16 ms of a held scene with holds of 100 ms (`host/fake_panel` and `hold_ms = 100` in the host test) and is **not** comparable with the board's figure.
+The host run's `vsyncs 61` in `docs/board-test-am62p-r5f.md` comes from a fake panel that gives a frame start every 16 ms (read from source) of a held scene with holds of 100 ms (`host/fake_panel` and `hold_ms = 100` in the host test) and is **not** comparable with the board's figure.
 
 ## 6. Unknown until the board run
 
@@ -115,7 +115,7 @@ The host run's `vsyncs 61` in `docs/board-test-am62p-r5f.md` comes from a fake p
 2. Which interrupt the demo driver counts as a vsync, and whether it counts one per frame (section 1).
 3. Whether the DSS interrupt is already enabled when `ce_twoplane_init` registers the callback, and when the output is enabled relative to it: `main.c` calls `am62p_dss_output_enable` before `scenes_run`, so the first frames after the output starts may fall before or after `vsyncs` starts to count (a few vsyncs at most; the time between the two calls was not bounded).
 4. Draw and cache-flush time per fill (section 2).
-5. Whether the three commits of scene 2 merge (section 3), which moves scene 2's wait between 1 and 4 vsyncs and nothing else.
+5. Whether the three commits of scene 2 merge (section 3), which moves scene 2's wait between 1 and 4 vsyncs (inferred) and nothing else.
 6. Whether a layer disable in scene 5 raises `SYNC_LOST` (advisory i2097, in `docs/am62p-dss-gobit-source.md` c). **inferred**: a missing frame or a blank frame in scene 5 does not stop the vsync interrupt, so N would not change; this was not read anywhere and the board run is the test.
 7. The kernel tick rate of the image (rounding of `k_msleep`), and the R5F clock; the error of both is far below one vsync over 40 s and is listed only for completeness.
 8. The actual `TEST_HOLD_MS` of the built image, if the build passed another value. The table assumes the default.

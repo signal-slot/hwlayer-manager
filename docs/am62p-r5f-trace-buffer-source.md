@@ -87,7 +87,7 @@ re-initialised on load, which `rproc` does for loaded segments but not necessari
    showcase's SoC support or the chosen node, which this repository does not own: report it, do not copy showcase
    files into the repository);
    (b) poll `trace0` during the run, at an interval shorter than the time the buffer needs to fill (one scene is held
-   `TEST_HOLD_MS`, 5000 ms by default, and prints one line per scene, so a read per scene suffices), and join the dumps
+   `TEST_HOLD_MS`, 5000 ms by default (read from source), and prints one line per scene, so a read per scene suffices), and join the dumps
    by their SCENE numbers;
    (c) use the serial console as an extra (the UART is busy in this plan; the optional extra is studied separately);
    (d) the photographs of the panel still show each scene, so the scene judgement does not depend on the console,

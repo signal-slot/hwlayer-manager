@@ -95,7 +95,7 @@ log: /tmp/am62p-r5f-run/log
 state: /tmp/am62p-r5f-run/state (restore units and bindings with: /tmp/am62p-r5f-run.sh restore /tmp/am62p-r5f-run/state)
 ```
 
-One further `dmesg:` line, a Wi-Fi scan result, was in the output and is left out. All twelve app lines were captured (ten ticks, 1000 ms apart, tick 10 at 10001 ms).
+One further `dmesg:` line, a Wi-Fi scan result, was in the output and is left out. All twelve app lines were captured (ten ticks, 1000 ms apart, tick 10 at 10001 ms; observed 2026-12-12).
 
 Between run 17 and the restore: the `lm75` driver directory listed only the module's client, `/sys/class/hwmon` no longer had the `tmp75c` device, and the state file held (device name redacted) besides the `elf=`, `fwname=`, `orig_*`, `rproc=` and `log=` lines:
 

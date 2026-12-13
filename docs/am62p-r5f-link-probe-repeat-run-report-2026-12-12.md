@@ -54,9 +54,9 @@ Runs 1 to 6 are observed 2026-12-12 in this session. The last row is quoted from
 
 In this session (observed 2026-12-12):
 
-- Runs with a mid-write: 6 of 6. Mid-write frames: 14 over 6 x 48 = 288 sweep offsets, all at 15930 us (3 runs), 15940 us (6 runs) and 15950 us (5 runs).
+- Runs with a mid-write: 6 of 6. Mid-write frames: 14 over 6 x 48 = 288 sweep offsets, all at 15930 us (3 runs), 15940 us (6 runs) and 15950 us (5 runs) (observed 2026-12-12).
 - In every run, every `SCENE`, `SWEEP`, `BURST` and `FLUSH` line ended `ok`, except the informational `FLUSH 12 cache-no-flush: cleaned after the photograph, returned 0` line, which is the same as in the 2026-12-12 report. All four `BURST 11` lines read `released 3 (expected 3)` and end `ok`. Scene 10 read `commits 102 latched 102, failed runs 0` in every run.
-- `busy retries` was 0 in every scene 10 line except run 2: `SWEEP 10 offset 15930 us: before 0 mid-write 1 dropped 0, busy retries 1: ok`, and its `SCENE 10` total `busy retries 1`.
+- `busy retries` was 0 in every scene 10 line except run 2: `SWEEP 10 offset 15930 us: before 0 mid-write 1 dropped 0, busy retries 1: ok`, and its `SCENE 10` total `busy retries 1` (observed 2026-12-12).
 
 The same table from [`am62p-sweep-summary.py --boundary --cross-run`](../scripts/am62p-sweep-summary-README.md) on the six `run-<i>.log` files (exit 0) gave the same totals and offsets (observed 2026-12-12). Its `RESULT` column showed `line seen after 54 trace copies` for every log, not the probe's `RESULT PASS` line. The run script's own `result: RESULT line seen ...` line comes after the probe's line in the log, and the tool keeps the last line that contains `RESULT` (inferred from the output; a finding for that tool, not changed here). The `RESULT` lines above are copied from the logs.
 
