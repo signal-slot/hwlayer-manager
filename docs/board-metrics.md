@@ -231,6 +231,7 @@ End-to-end latency: not measured.
 | reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-11-28](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) | observed 2026-11-28 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI |
 | STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
 | Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
+| NanoPC-T6, RK3588, rockchip VOP2 | [rk3588-metrics-2026-12-13](observed/rk3588-metrics-2026-12-13.md) | observed 2026-12-13 | default scene (accepted; no `--plane-alpha` variant run); KVM stills of an unmeasured run camera-check PASS; re-run of 2026-11-29 with a comparison; portability evidence only |
 
 ### Setup per board
 
@@ -241,6 +242,7 @@ End-to-end latency: not measured.
 | reTerminal DSI | `6.12.47+rpt-rpi-v8` | `vc4` | DSI-1 720x1280@60.000 Hz, 16667 us used (measured latch interval 16.734 ms) | observed 2026-11-28 |
 | STM32MP257F-DK | `6.6.129` | `stm` | HDMI-A-1 1920x1080@60.000 Hz (period 16666.7 us) read from the kernel state; used by no run | observed 2026-11-30 |
 | Raspberry Pi 4 | `6.12.62+rpt-rpi-v8` | `vc4` | HDMI-A-1 1080x1080@60.069 Hz, period 16647 us (the fbcon mode of the attached sink, not a 1920x1080 or 640x480 mode) | observed 2026-11-29 |
+| NanoPC-T6 | `6.18.55-current-rockchip64` (build of 2026-10-03) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us | observed 2026-12-13 |
 
 ### Figures, median (spread)
 
@@ -266,6 +268,21 @@ Note on the Latched to released row: two definitions occur, and each cell says w
 The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
 17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from
 figures observed 2026-11-28.
+
+NanoPC-T6 (RK3588, VOP2), three runs of 300 frames at 1920x1080@60.000, in its own table so the
+columns above stay as they are ([page](observed/rk3588-metrics-2026-12-13.md)). These figures say nothing about M1, M2 or M3.
+
+| Metric | NanoPC-T6 (observed 2026-12-13) |
+| --- | --- |
+| Scene | default |
+| Commit to latched, M-2a median | 16.161 (0.281) |
+| Latched to released, X-1 | 16.681 (0.009), release `t` minus latched `t` |
+| Late frames | 0 (0) |
+| Dropped / timeouts | 0 / 0 (0) |
+| CPU time, ms | 150 (40) |
+| RSS max, kB | 8604 (0) |
+| Bandwidth | not available |
+| Power | not available |
 
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
