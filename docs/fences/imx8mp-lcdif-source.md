@@ -7,6 +7,13 @@ version; those rows are not repeated here. Input to `docs/sync-fences.md`
 run.** No device was used. Rows say what the code does, not what a running
 i.MX8M Plus does.
 
+**Scope.** This page reads mainline `lcdif_kms.c` and `lcdif_drv.c` at
+`v7.0`. The Armadillo X2's own kernel (Atmark 6.12) uses NXP's downstream
+`imx-lcdifv3-crtc` driver (imx-drm) instead, so the rows below describe
+mainline only and are not a description of the X2 board (`read from source`;
+see the section "i.MX8MP LCDIFv3, Atmark tree (Armadillo X2)" in
+[`release-fence-pending-window-drivers.md`](release-fence-pending-window-drivers.md)).
+
 Tags: `read from source` (the cited file and function say it) or `inferred`
 (a conclusion drawn from what was read).
 
