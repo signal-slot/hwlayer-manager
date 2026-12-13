@@ -1,0 +1,39 @@
+# one board session, Verdin AM62P (Torizon OS 7.6.1, tidss on card0), observed 2026-12-13 (board date -u)
+# work directory: one mktemp -d under /tmp, name replaced by <dir>; lease user (groups video, docker); sudo only to read /proc/*/fd for the card0 holders
+## host, 03:01:54Z: sh scripts/am62p-torizon-check.sh <lease destination>   -> torizon-check-before.txt (TORIZON UP, rc=0)
+## board: copy drm-harness, fence_chain, display-guard.sh, am62p-state-snapshot.sh to <dir>; sha256 identical to the host build
+## board: sh am62p-state-snapshot.sh snapshot <dir>/state-snapshot-before.txt   -> snap=0
+## board, 03:02:05Z: source-facts.txt, container-before.txt (docker ps, card0 holders, display-guard detect: no unit, exit 0), dmesg saved
+## board: trap 'docker start slint-fx-demo' EXIT  (also on failure or signal)
+## board, 03:02:11Z: docker stop slint-fx-demo   -> exit 0, card0 then held by nobody (container-stop.txt)
+## board: ./drm-harness fence-caps --device /dev/dri/card0   -> exit=0 (fence-caps.txt)
+## board, 03:02:27Z: sh ./display-guard.sh run --drm-master <dir>/g-fences.state -- \
+##     ./drm-harness --device /dev/dri/card0 --connector LVDS-1 --profile generic --trace <dir>/trace.log fences
+DISPLAY-GUARD none
+DISPLAY-GUARD none
+exit=3   (none failed, four BLOCKED; harness.log of the in-fence page)
+## board: ./drm-harness trace-check <dir>/trace.log   -> tc-exit=0
+## board, 03:02:27Z: sh ./display-guard.sh run --drm-master <dir>/g-implicit.state -- \
+##     ./drm-harness --device /dev/dri/card0 --connector LVDS-1 --profile generic --trace <dir>/trace-implicit.log --hold-ms 5000 implicit
+DISPLAY-GUARD none
+DISPLAY-GUARD none
+exit=3   (none failed, both BLOCKED; harness.log of the implicit-sync page)
+## board: ./drm-harness trace-check <dir>/trace-implicit.log   -> tc-exit=0
+## board, 03:02:28Z to 03:02:32Z: sh ./display-guard.sh run --drm-master <dir>/g-oft.state -- \
+##     ./drm-harness out-fence-timing --device /dev/dri/card0 --frames 120
+DISPLAY-GUARD none
+DISPLAY-GUARD none
+exit=0   (out-fence-timing.txt of the out-fence page)
+## board, 03:02:32Z to 03:02:33Z: sh ./display-guard.sh run --drm-master <dir>/g-chain.state -- ./fence_chain /dev/dri/card0 --frames 8
+DISPLAY-GUARD none
+DISPLAY-GUARD none
+exit=0   (fence-chain.txt of the out-fence page)
+## board: dmesg saved again (dmesg.txt: the new lines); pgrep -c drm-harness -> 0
+## board, 03:02:33Z, EXIT trap: docker start slint-fx-demo -> exit 0; after 5 s: Up 5 seconds, .State.Running true, shader-effects holds card0 (container-after.txt)
+## board: session script exit 0
+## board: sh am62p-state-snapshot.sh snapshot <dir>/state-snapshot-after.txt; compare before after -> SAME, cmp=0
+## board: rm -rf <dir>; ls -d <dir> -> No such file or directory; pgrep -c drm-harness -> 0; docker ps: slint-fx-demo Up 24 seconds
+## board: ls /tmp after removal equals ls /tmp before the work directory was made (board-tmp-before.txt, board-tmp-after.txt)
+## host, 03:03:00Z: sh scripts/am62p-torizon-check.sh <lease destination>   -> torizon-check-after.txt (TORIZON UP, rc=0, same BOOT_ID as before)
+## host: python3 -I scripts/out-fence-timing-summary.py out-fence-timing.txt -> exit 0 (out-fence-timing-summary.txt)
+## host: sh scripts/check-fence-order.sh harness.log trace.log -> exit 1, no FENCE-SIGNAL line (check-fence-order.txt; no fence was signalled)
