@@ -56,6 +56,28 @@ expect missing-fence-caps-row 1 "$tmp/nocaps.md"
 sed 's#| 8/8: 33 39 45 51 57 63 69 75 | 2/2: 81 82 | observed 2026-12-12#| 8/8: 33 39 45 51 57 63 69 74 | 2/2: 81 82 | observed 2026-12-12#' "$doc" > "$tmp/capsid.md"
 expect wrong-fence-caps-id 1 "$tmp/capsid.md"
 
+# Pending list (FENCE_PRESENCE_PENDING overrides its path).
+scr=docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt
+pexpect() { # name want-rc pending-content
+    printf '%s\n' "$3" > "$tmp/pending.txt"
+    FENCE_PRESENCE_PENDING=$tmp/pending.txt sh "$script" "$doc" > "$tmp/out" 2>&1
+    rc=$?
+    if [ "$rc" -ne "$2" ]; then
+        echo "FAIL $1: rc $rc, want $2"; cat "$tmp/out"; fail=1
+    else
+        echo "ok   $1"
+    fi
+}
+pexpect pending-entry-passes 0 "# c
+$scr row deferred"
+grep -q "^pending row: $scr (row deferred)" "$tmp/out" || { echo "FAIL pending-entry message"; fail=1; }
+pexpect pending-missing-file 1 "$scr row deferred
+docs/fences/in-fence-nope/fence-caps.txt gone"
+pexpect pending-entry-has-row 1 "$scr row deferred
+docs/fences/in-fence-rpi4-2026-12-12/fence-caps.txt row exists"
+pexpect pending-no-reason 1 "$scr"
+pexpect pending-empty-list 1 "# none"
+
 expect missing-doc 2 "$tmp/absent.md"
 
 [ $fail -eq 0 ] && echo "all passed"
