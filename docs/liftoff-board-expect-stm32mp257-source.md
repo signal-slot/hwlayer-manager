@@ -290,7 +290,7 @@ has no explicit `scaling=` (a probe conversion writes `scaling=none` everywhere)
 scaled layer. Which one holds is a property of the file the parallel item writes; **not known when this page
 was written**. Neither changes a libliftoff row: those layers are `opaque` (3.1).
 
-### Predicted tally (35 frames at P = 3, with the RK3588 frame list and `combo-4-layers-beyond-planes`)
+### Predicted tally (35 frames at P = 3, with the RK3588 frame list and `combo-4-layers-beyond-planes`) (inferred)
 
 The RK3588 list has `combo-4-layers` to `combo-7-layers`. A DK file may drop some of them; then subtract
 those rows.

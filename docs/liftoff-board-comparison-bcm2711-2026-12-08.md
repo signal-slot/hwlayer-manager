@@ -19,7 +19,7 @@ Tags on every row: **observed (board, date)**, **read from source**, **inferred*
 | Run date | 2026-12-08 | 2026-11-29, rerun 2026-12-03 | 2026-12-03 |
 | Kernel | `6.12.62+rpt-rpi-v8` | `6.18.50+rpt-rpi-2712` (same on the rerun) | `6.6.157-7.8.0` |
 | KMS driver, node | `vc4` 0.0.0, `/dev/dri/card1` | `vc4` 0.0.0, `/dev/dri/card1` | `imx95-dpu` 1.0.0, `/dev/dri/card0` |
-| Frame file | `rpi4-bcm2711.xcheck`, 35 frames | `rpi5-bcm2712.xcheck`, 35 frames | `imx95-m1.xcheck`, 34 frames |
+| Frame file | `rpi4-bcm2711.xcheck`, 35 frames | `rpi5-bcm2712.xcheck`, 35 frames | `imx95-m1.xcheck`, 34 frames (read from source) |
 | `real` options | `profile=Generic scaling=none` | `profile=Generic scaling=none` | not taken from this row (Imx95Dpu profile, see its report) |
 | Planes offered to `real` | 16 (`MAX_PLANES`): primary 89, overlays 125-268, cursor 686 | 16: primary 83, overlays 107-250, cursor 657 | 6 reach the output |
 | Planes libliftoff used beyond that | overlays 279 and 290 | overlays 261 and 272 | none |

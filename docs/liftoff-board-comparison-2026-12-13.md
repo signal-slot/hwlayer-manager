@@ -19,7 +19,7 @@ Tags on every figure: **observed (board, date)**, **read from source**, **inferr
 | Run date | 2026-12-13 | 2026-12-08 | 2026-11-29, rerun 2026-12-03 | 2026-12-03 |
 | Kernel | `6.18.55-current-rockchip64` | `6.12.62+rpt-rpi-v8` | `6.18.50+rpt-rpi-2712` (same on the rerun) | `6.6.157-7.8.0` |
 | KMS driver, node | `rockchip` 1.0.0, `/dev/dri/card0` | `vc4` 0.0.0, `/dev/dri/card1` | `vc4` 0.0.0, `/dev/dri/card1` | `imx95-dpu` 1.0.0, `/dev/dri/card0` |
-| Frame file | `nanopc-t6-rk3588.xcheck`, 35 frames | `rpi4-bcm2711.xcheck`, 35 frames | `rpi5-bcm2712.xcheck`, 35 frames | `imx95-m1.xcheck`, 34 frames |
+| Frame file | `nanopc-t6-rk3588.xcheck`, 35 frames | `rpi4-bcm2711.xcheck`, 35 frames | `rpi5-bcm2712.xcheck`, 35 frames | `imx95-m1.xcheck`, 34 frames (read from source) |
 | `real` options | `profile=Generic scaling=up:0x40000/down:0x40000` | `profile=Generic scaling=none` | `profile=Generic scaling=none` | `profile=Imx95Dpu scaling=none` |
 | Planes the device lists | 8 (33, 45, 51, 57, 63, 69, 75, 39); plane 39 reaches no output; 7 reach CRTC 81 | 16 offered (`MAX_PLANES`): primary 89, overlays 125-268, cursor 686 | 16 offered: primary 83, overlays 107-250, cursor 657 | 6 reach the output |
 | Planes libliftoff used beyond the Rust planners' view | none (only Esmart 57, 63, 69, 75 used by any planner) | overlays 279 and 290 | overlays 261 and 272 | none |
@@ -55,7 +55,7 @@ Reading, with tags:
 
 | Frame family | RK3588 (observed (nanopc-t6, 2026-12-13)) | BCM2711 (observed (rpi4, 2026-12-08)) | BCM2712 (observed (rpi5, 2026-11-29)) | i.MX95 (observed (verdin-imx95, 2026-12-03)) |
 | --- | --- | --- | --- | --- |
-| `advise` against `Engine` | Same assignment on every frame where both placed all layers (28 frames, plus frame 25 where both dropped the invisible layer). They differ on 14, 15, 16, 24, 34: `advise` accepts with composition, the engine rejects with `NoPlane` | Same on every frame where both placed all layers; differ on the scaling frames 22, 23, 28 (`advise` composes, engine `NoPlane{SCALING}`, input constraint `scaling=none`) | Same as Pi 4 | Same where both placed all layers; engine refuses 16, 23, 24 |
+| `advise` against `Engine` | Same assignment on every frame where both placed all layers (28 frames, plus frame 25 where both dropped the invisible layer). They differ on 14, 15, 16, 24, 34: `advise` accepts with composition, the engine rejects with `NoPlane` | Same on every frame where both placed all layers; differ on the scaling frames 22, 23, 28 (`advise` composes, engine `NoPlane{SCALING}`, input constraint `scaling=none`) | Same as Pi 4 | Same where both placed all layers; engine refuses 16, 23, 24 (observed 2026-12-13) |
 | `advise` against libliftoff | Differ on 14, 15, 16, 34 (libliftoff 4 placed, `advise` 3 direct plus target); 24 (`advise` 1 of 2, libliftoff 0 of 2); 25 (libliftoff placed a fully off-screen layer) | Differ on 22, 23, 25, 28 (libliftoff put the layer on cursor 686) | Differ on 22, 23, 25, 28 (cursor 657) | Differ on 16 (libliftoff 6 of 7, no composition layer in the driver) |
 | Engine against libliftoff | Engine rejects 14, 15, 16, 24, 34, libliftoff accepts a partial placement | Engine refuses 22, 23, 28 statically; libliftoff accepts | Engine refuses 22, 23, 24, 28 statically | Engine refuses 16, 23, 24 statically |
 | Kernel against a Rust planner | no refusal | no refusal | no refusal | no refusal |

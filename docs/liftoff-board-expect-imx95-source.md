@@ -94,7 +94,7 @@ Fake kernel: `Model::check` (`src/model.rs`), rule numbers R1-R14 of `notes/mode
 | R13 resource groups (full) | profile groups: `ANY` cap 6, `SCALED∪YUV` cap 4, `SCALED_H` cap 1, `SCALED_V` cap 1; counts planes | six lb, four FetchYUV, one HScaler, one VScaler (`P`dpu95.h:739-758, note); first-fit by capability | same on the counts for a single CRTC. **Looser** when the other CRTC (50) also holds planes, since the pool is shared by both CRTCs and the model groups cover one output's planes; **looser** on SoC rev 1.x (no VScaler4); stricter-or-same for the model's "SCALED_V" count of one, as source also allows one |
 | R14 per-CRTC count, bandwidth | none | no bandwidth check found; at most 6 planes by hardware | same |
 | (extra) Modeset-dependent refusals | none | units bound to the other stream are not migrated without a modeset | **looser**; a `TEST_ONLY` without `ALLOW_MODESET` on a CRTC with units held by the other stream may refuse what the model accepts |
-| (extra) Mode limits | none | `MODE_CLOCK_HIGH` over 350 MHz, LDB limits | not applicable at the recorded mode (1280x800) |
+| (extra) Mode limits | none | `MODE_CLOCK_HIGH` over 350 MHz, LDB limits | not applicable at the recorded mode (1280x800) (read from source) |
 
 Net, expected: the model is **stricter** in one place (R6c, duplicate zpos), **looser** in several narrow places (R7 alignment, R11 scaled-on-both-axes above 2048, R13 cross-CRTC sharing and rev 1.x VScaler, modeset-dependent migration), and **same** elsewhere. If the board's TEST_ONLY contradicts a "same" row, triage it as a source or kernel-tree difference first (inferred match of Toradex to NXP).
 

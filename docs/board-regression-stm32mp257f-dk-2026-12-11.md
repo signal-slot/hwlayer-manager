@@ -155,7 +155,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/stm32mp
 ```
 
 - **Holds** (from the runner's output, observed 2026-12-11): A2 `--hold 30` (1800
-  frames at the assumed 60 fps); every other hold the default `--seconds 3`.
+  frames at the assumed 60 fps); every other hold the default `--seconds 3`. (observed 2026-12-11)
 - **Picture leg.** `--capture none`, so the wrapper sets every picture leg to
   `NOT-RUN`. On this page that leg is recorded as **KVM capture failed (HTTP 404),
   see page**. Under the pass rule of [`board-regression.md`](board-regression.md), a

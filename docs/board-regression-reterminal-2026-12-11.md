@@ -233,7 +233,7 @@ ran every row on HDMI-A-1 (planes 91 and 127).
 | Row | Current-tip run at `d89dc3ce`, holds 10 s (observed 2026-12-08) | This run at `73af7b2`, holds 25 s / A2 30 s (observed 2026-12-11) | Difference |
 | --- | --- | --- | --- |
 | row A1 | PASS, DSI-1, master and kernel-lease commit 1 latched 1 | log/trace PASS, HDMI-A-1, the same counts | connector only |
-| row A2 | PASS, 600 frames, released 1198, 0 dropped | log/trace PASS, 1800 frames, released 3598, 0 dropped | frame count follows `--hold` (10 s vs 30 s) |
+| row A2 | PASS, 600 frames, released 1198, 0 dropped | log/trace PASS, 1800 frames, released 3598, 0 dropped | frame count follows `--hold` (10 s vs 30 s) (observed 2026-12-08 and 2026-12-11) |
 | row A3 | PASS, each run commit 1 latched 1 | log/trace PASS, the same | none |
 | row A4 | PASS, commit 60 latched 60 released 120 device_lost 1 | log/trace PASS, the same counts; DeviceLost after 6808 us | none in the counts; the 2026-12-08 page gives no DeviceLost time to compare |
 | row A5 | PASS on HDMI-A-1 in a second invocation, 1920x1080@60 to @50, 61 before / 501 after | log/trace PASS in the same invocation, 61 before / 1251 after, restored | after-switch count follows `--seconds`; first run of A5 in the same invocation as the other rows on this board |

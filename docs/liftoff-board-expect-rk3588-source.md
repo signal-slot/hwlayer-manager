@@ -243,7 +243,7 @@ reject instead, that is a lead for `advise`, not for the kernel.
 - **G2 Core cannot use Cluster planes for linear buffers.** B4 follows from the probe's cut format list and the
   exact match at `planner.rs:610`; the Cluster planes accept linear in `TEST_ONLY` (observed 2026-11-28). That is
   a planner capability gap on this board, worth a finding if the run shows it (4 usable planes against 7).
-- **G3 `real.rs` has no RK3588 profile.** The scaled frames and the rotate-90 frame are offered what the file
+- **G3 `real.rs` has no RK3588 profile.** The scaled frames and the rotate-90 frame are offered what the file (read from source)
   carries (SC-A / SC-B) and the probe's rotation set; the profile's per-class limits are not applied in real mode.
 - **G4 Layer z above 7.** `zpos-sparse-3` uses z up to 17; whether core ranks or writes it is open (row above).
 - **G5 Rotation buffer.** The 2026-11-28 rotation session does not state whether its accepted rotate-90 buffer was

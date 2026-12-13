@@ -130,7 +130,7 @@ These are context, not figures.
 ### 5. Run the scene: three runs, 300 frames each (read from source)
 
 `board-metrics-run.sh` runs `m2scene --profile generic` three times with
-300 frames each, writes `run-K.log` (a `# cmd:` line, then stdout and stderr
+300 frames each, writes `run-K.log` (a `# cmd:` line, then stdout and stderr (read from source)
 of `m2scene`) and `summary.txt`, and stops after a run that exits 2
 ([scripts/board-metrics-run-README.md](../scripts/board-metrics-run-README.md)).
 `m2scene` prints its own `# date: YYYY-MM-DD` line, so the log is accepted

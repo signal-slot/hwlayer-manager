@@ -185,15 +185,15 @@ sh scripts/board-regression.sh compare docs/board-regression/ok3572-c-2026-12-13
   over ssh for each `SHOOT` line and then took the two screenshots. The hook takes no
   picture itself, because a hook on the board cannot reach the KVM (read from source,
   `scripts/board-regression-README.md`). — observed 2026-12-13.
-- **Holds and KVM timing.** Every hold was 120 s (A2 `--hold 120`: 7200 frames at the
-  runner's assumed 60 fps; A3 `--pause 10`). This is longer than the 100 s of the
+- **Holds and KVM timing.** Every hold was 120 s (A2 `--hold 120`: 7200 frames at the (observed 2026-12-13)
+  runner's assumed 60 fps; A3 `--pause 10`). This is longer than the 100 s of the (observed 2026-12-13)
   NanoPC-T6 runs, so that the host had time to answer each marker. The `pictures.log`
   times are 57-67 s after the matching `MARK`: the `SHOOT` line comes at +50 s, then
   the poll, the two screenshots and the copy. [`board-regression.md`](board-regression.md)
   §3 asks for a hold of 60 s or more, the picture about 50 s in, two shots, and the
   second judged. — observed 2026-12-13.
 - **A4 hook.** With `--hook` set, A4's revoke run got `--pre-revoke-ms 3000`
-  (`pre_revoke_hold ms=3000 frames=180`). The hook ignored `before-revoke`, so the
+  (`pre_revoke_hold ms=3000 frames=180`). The hook ignored `before-revoke`, so the (observed 2026-12-13)
   judged A4 picture is the `hold-start` one after the revoke, as on the NanoPC-T6. —
   read from source (`scripts/board-scenarios.sh`) and observed 2026-12-13.
 - **A5 picture.** It was taken 63 s into the hold, after the switch to `1920x1080@50`

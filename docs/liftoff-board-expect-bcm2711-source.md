@@ -170,7 +170,7 @@ section-3 rules). Every row is **inferred** unless the basis names an observed r
 | `zpos-bg-on-top-2` | accept | accept | full-screen at z 2 over a small layer at z 1; distinct, in range. H2, H6. |
 | `combo-16-layers-beyond-planes` | accept | accept | 16 layers on the device's 16 planes (primary + 14 overlays + cursor); exactly full, not over. About 128 dlist words, no LBM, no UPM. The last layer uses the cursor, which the kernel does not refuse for an ordinary layer. **Not a refusal on BCM2711** (PC3); a 17th layer could not be written and would not be refused anyway. PC1, PC3, H7, H8. |
 
-Predicted summary: 30 of the 35 frames accepted (27 plain, plus `combo-nv12`, `combo-off-screen` and
+Predicted summary: 30 of the 35 frames accepted (27 plain, plus `combo-nv12`, `combo-off-screen` and (inferred)
 `combo-partly-off-screen`, which carry the L3 and H4 notes), 4 refused (`combo-upscale-2x`,
 `combo-downscale-2x`, `combo-nv12-upscale-2x` for SCALING; `combo-rotate-90` for TRANSFORM), and 1
 skipped (`combo-unsupported-format-HWLX`). No frame is expected to be refused for plane count, dlist
