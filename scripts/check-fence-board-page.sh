@@ -104,7 +104,8 @@ implicit_page() {
     }
     /^[ \t]*FENCE-SOURCE/ {
         if (!fs) fs = NR
-        if (tolower($0) ~ /sw_sync/) swsync = 1
+        if (tolower($0) ~ /sw_sync/) hsrc = hsrc ? hsrc : "sw_sync"
+        if (tolower($0) ~ /vgem/) hsrc = hsrc ? hsrc : "vgem"
     }
     /portability evidence only/ { port = 1 }
     index($0, "observed " D) { obs = 1 }
@@ -121,8 +122,8 @@ implicit_page() {
         if (!fs) fail(1, "no FENCE-SOURCE line")
         if (!port) fail(1, "missing the phrase \"portability evidence only\"")
         if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
-        if (swsync && !notprod)
-            for (k in pass) fail(pass[k], "PASS on implicit-" k " with FENCE-SOURCE sw_sync but no sentence \"not a producer\"")
+        if (hsrc && !notprod)
+            for (k in pass) fail(pass[k], "PASS on implicit-" k " with FENCE-SOURCE " hsrc " but no sentence \"not a producer\"")
     }' "$1"
 }
 
@@ -228,7 +229,8 @@ for f in "$@"; do
     /^[ \t]*FENCE-SOURCE/ {
         if (!fs) fs = NR
         l = tolower($0)
-        if (l ~ /sw_sync/) swsync = 1
+        if (l ~ /sw_sync/) hsrc = hsrc ? hsrc : "sw_sync"
+        if (l ~ /vgem/) hsrc = hsrc ? hsrc : "vgem"
     }
     /portability evidence only/ { port = 1 }
     index($0, "observed " D) && D != "" { obs = 1 }
@@ -246,8 +248,8 @@ for f in "$@"; do
         if (!port) fail(1, "missing the phrase \"portability evidence only\"")
         if (D == "") fail(1, "file name does not match in-fence-<board>-YYYY-MM-DD.md")
         else if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
-        if (swsync && !notprod)
-            for (k in pass) fail(pass[k], "PASS on fence-" k " with FENCE-SOURCE sw_sync but no sentence \"not a producer\"")
+        if (hsrc && !notprod)
+            for (k in pass) fail(pass[k], "PASS on fence-" k " with FENCE-SOURCE " hsrc " but no sentence \"not a producer\"")
     }' "$f")
     case $base in
     in-fence-screen-*)
