@@ -12,6 +12,7 @@ from (`git log -1 --format=%h -- <file>`), the observation date and the origin.
 | `bcm2712.probe.txt` | `docs/platform-capabilities.md`, probe block | 5d30922 | 2026-11-28 | observed |
 | `rk3588.probe.txt` | `tests/data/rk3588/topology-2026-11-28.md`, probe block | db71077 | 2026-11-28 | observed |
 | `stm32mp257.probe.txt` | `docs/platform-capabilities.md`, probe block | 20df182 | 2026-11-28 | observed |
+| `stm32mp257f-dk-2026-12-13.probe.txt` | fresh read-only probe of the STM32MP257F-DK (composition-drm example `probe`, static aarch64), redacted with `scripts/redact-board-log.sh` | 57676de | 2026-12-13 | observed |
 | `imx95-synthetic.xcheck` | `crates/composition-drm/src/profile.rs`, test `dpu95_stream` | 99d965d | 2026-11-28 | synthetic |
 
 The four `.probe.txt` files hold the text of the probe block byte for byte after the header
