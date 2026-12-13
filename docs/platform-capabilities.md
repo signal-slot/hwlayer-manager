@@ -1063,7 +1063,7 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 
 ## Rockchip RK3572 (VOP2, Forlinx OK3572-C)
 
-Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) and [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md). Board addresses and credentials are not recorded.
+Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md) and [`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`](observed/rk3572-ok3572-c-metrics-2026-12-13.md) (board metrics, first RK3572 session under the runbook). Board addresses and credentials are not recorded.
 
 ### RK3572, observed (2026-12-12)
 
@@ -1079,6 +1079,7 @@ Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: 
 | In-fence | F1, F2, F3b and F4 PASS on `HDMI-A-1`; F3a BLOCKED (`sw_sync` cannot signal an error). F2 signal to presented 16.0 to 16.2 ms; master loss is reported at commit, not at validate. The fence source is a `sw_sync` software timeline, not a producer. The first in-fence taken on any board | observed 2026-12-12 (`docs/fences/in-fence-ok3572-c-2026-12-12.md`) |
 | Regression | A1-A6 log PASS and trace PASS, picture NOT-RUN (capture none: no KVM or camera on this board), so every row is NOT-RUN | observed 2026-12-12 (`docs/board-regression-ok3572-c-2026-12-12.md`) |
 | Display client | weston is started by a SysV init script (`S49weston`), so `scripts/display-guard.sh`, which manages systemd units only, cannot stop or restore it; the runs stopped and restarted it by hand | observed 2026-12-12 |
+| Board metrics (X-04, m2scene) | First session 2026-12-13: run 1 exit 2, `VERDICT m2scene: FAIL DRM master unavailable on /dev/dri/card0`, because weston held DRM master on card0; runs 2 and 3 not run (stop after exit 2); weston not stopped. Commit to latched, latched to released, late frames, dropped, CPU and RSS (medians and spreads): not measured (no run produced a figure). The board was left as found (display state matches before). Nothing here counts toward M1, M2 or M3 | observed 2026-12-13 (`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`); figures not measured 2026-12-13 |
 
 ### RK3572, read from source
 
@@ -1102,7 +1103,7 @@ Source: the Rockchip `develop-6.12` vendor tree, not the Forlinx tree. The Forli
 
 ### RK3572, not measured
 
-Pictures (no capture path), writeback use, AFBC and YUV scanout, scaling, the Cluster AFBC quirk, F3a, and the Forlinx defconfig. not measured
+Board metrics (X-04, `m2scene`): every timing, CPU and RSS figure (commit to latched, latched to released, late frames, dropped, CPU, RSS), because the 2026-12-13 session exited 2 with weston holding DRM master on card0 and the rules forbid stopping it; a run with card0 free is not measured; the picture during the run (no KVM leased). Nothing here counts toward M1, M2 or M3. not measured 2026-12-13. Also: pictures (no capture path), writeback use, AFBC and YUV scanout, scaling, the Cluster AFBC quirk, F3a, and the Forlinx defconfig. not measured
 
 ## Synaptics SL1680 (Luna)
 
