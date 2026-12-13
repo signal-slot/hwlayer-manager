@@ -1,6 +1,6 @@
 # Release-fence pending window per board display driver, read from source
 
-Scope: for each display driver used by the five boards of plan #430, when the
+Scope: for each display driver used by the five boards of plan #430 and, added later, the Forlinx OK3572-C, when the
 release fence signals relative to the return of the commit that took the
 buffer off screen, so whether the fence can still be pending when a
 non-blocking commit returns and how long. Host reading only. Nothing here ran
@@ -56,6 +56,7 @@ recorded observations of those runs, not results of this reading.
 | Raspberry Pi 4 | vc4, HVS5 | `6.12.62+rpt-rpi-v8` (`release-producer-rpi4-2026-12-12.md`, observed 2026-12-12) | 1080x1080, `refresh_mhz=60069`, observed 2026-12-12 |
 | STM32MP257F-DK | stm LTDC | `6.6.129` ST OpenSTLinux (`release-producer-stm32mp257f-dk-2026-12-12.md`, observed 2026-12-12) | 1920x1080 at 60 Hz, observed 2026-12-12 |
 | NanoPC-T6 | rockchip VOP2 | `6.18.55-current-rockchip64` Armbian (`release-producer-nanopc-t6-2026-12-13.md`, observed 2026-12-13) | 1920x1080, `refresh_mhz=60000`, observed 2026-12-13 |
+| Forlinx OK3572-C | rockchip VOP2 (RK3572, vendor tree) | `6.12.58` Forlinx vendor kernel, no systemd (`release-producer-ok3572-c-2026-12-13.md`, observed 2026-12-13; the same kernel string is the base of `in-fence-ok3572-c-2026-12-12.md`) | `HDMI-A-1`, 1920x1080, `refresh_mhz=60000`, observed 2026-12-13 |
 
 Window unit used below: one frame period at the mode's refresh rate. At 60 Hz (inferred)
 that is about 16.7 ms (arithmetic, inferred); at the Pi 4 mode with
@@ -70,6 +71,7 @@ is stated per driver):
 | vc4 | raspberrypi/linux `rpi-6.18.y` at `16ae2649dcfadf9d81445b1177a3191efa3cb82e` (files `vc4_crtc.c`, `vc4_hvs.c` fetched again for this page on 2026-12-13; `vc4_kms.c` per `vc4-source.md`); `rpi-6.12.y` at `02212865b4a1d97d139e83643b9c740ff1784458` per `release-fence-board-sources.md` | Pi 5 recorded 6.18.50: same series as the read tree. Pi 4 and reTerminal recorded 6.12.x: the 6.12 tree was read by `release-fence-board-sources.md`; this page did not diff 6.12 against 6.18 |
 | stm LTDC | mainline `v6.6.129` (`release-fence-board-sources.md`) and `v6.12` (`stm32mp257-ltdc-source.md`) | Running kernel is ST's vendor tree on 6.6.129; ST patches on top are not read (inferred: they could change the path) |
 | rockchip VOP2 | mainline `v6.12` (`rk3588-vop2-source.md`) | Running kernel is Armbian 6.18.55; not read. Statements about it are inferred from the v6.12 text |
+| rockchip VOP2, vendor (OK3572-C) | `rockchip-linux/kernel`, branch `develop-6.12` at `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2` (head on 2026-12-13; its `Makefile` reads 6.12.69); files `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c` and `rockchip_drm_fb.c`, fetched as single files over raw HTTP on 2026-12-13 | Running kernel is the Forlinx vendor build `6.12.58`. Its exact source was not found public and not read (inferred: it derives from the Rockchip BSP, so the Rockchip tree is the closest). The read tree is 6.12.69, 11 sublevels newer than the running kernel. The mainline `v6.12` reading above is a different file: the vendor `rockchip_drm_vop2.c` is about 20000 lines and names `VOP_VERSION_RK3572` (read from source), mainline does not |
 
 Versions are linked to the fence pieces in [`kernel-versions.md`](kernel-versions.md):
 `OUT_FENCE_PTR` first appears in v4.10 (read from source, that page), so
@@ -254,6 +256,92 @@ every tree above carries it.
   The `vop2_isr` lines above may have moved; the structure is assumed to
   hold.
 
+## rockchip vop2, vendor tree (Forlinx OK3572-C)
+
+Source read: `rockchip-linux/kernel` `develop-6.12` at `470f9dcc` (see the tree
+table). Line numbers below are of that file as fetched on 2026-12-13. Whether
+the Forlinx `6.12.58` kernel carries the same text is **inferred** throughout
+(the Forlinx source was not found public; not read).
+
+### Signal point
+
+- Read from source (`rockchip_drm_vop2.c`, `vop2_crtc_atomic_flush`, lines
+  16692 to 16722): under `irq_lock` it calls `vop2_wb_commit` and
+  `vop2_cfg_done(crtc)` (16692), then `vop2_wait_for_irq_handler` (16706),
+  then under `event_lock`, if `crtc->state->event` is set, it takes
+  `drm_crtc_vblank_get` (16717), moves the event to `vp->event` (16719) and
+  clears the state's pointer. It does not call `drm_crtc_arm_vblank_event`
+  and does not send the event.
+- Read from source (same file, `vop2_handle_vblank`, lines 17249 to 17262):
+  under `event_lock`, if `vp->event` is set, it calls
+  `drm_crtc_send_vblank_event(crtc, vp->event)` (17257), then
+  `drm_crtc_vblank_put` and clears `vp->event`. That call signals the
+  out-fence (core step, see above).
+- Read from source (same file, `vop2_isr` line 17549, `vop3_vp_isr` line
+  17818): on `FS_FIELD_INTR` the handler calls `drm_crtc_handle_vblank` and
+  then `vop2_handle_vblank` (lines 17657 to 17658 and 17888 to 17889). In
+  `vop2_isr` this is skipped when `vp->skip_vsync` is set and
+  `vp->layer_sel_update` is true (line 17656; `skip_vsync` is set at line
+  14444, a port-mux change). Which of the two handlers the RK3572 uses is
+  chosen by `vop2->merge_irq` (lines 20126 to 20129); not determined here
+  from the file. Both end in the same `vop2_handle_vblank`.
+- Read from source (same file): unlike the mainline `v6.12` text read for the
+  NanoPC-T6, there is no test of the config-done bit before the event is
+  sent. The event is sent at the first frame-start interrupt that finds
+  `vp->event` set. The flush sets `vp->event` only after `vop2_cfg_done`
+  and after `vop2_wait_for_irq_handler`, whose comment (lines 16702 to
+  16705) says it keeps an interrupt that fired before `cfg_done` from
+  signalling the flip early.
+- Read from source (same file, line 6882): for a CRTC being disabled the
+  event is sent at once. Not the steady-state path.
+- Read from source (`rockchip_drm_fb.c`, lines 271 to 311):
+  `.atomic_commit_tail` is the driver's own
+  `rockchip_drm_atomic_helper_commit_tail_rpm`, which runs
+  `drm_atomic_helper_fake_vblank` (line 297),
+  `drm_atomic_helper_commit_hw_done` (line 301) and
+  `drm_atomic_helper_wait_for_vblanks` (line 303). Inferred: the tail
+  does not send the event of a CRTC with real vblank; and, as in the generic
+  case, a blocking commit waits for the event while a non-blocking commit
+  returns before the tail finishes.
+
+### Pending on return of a non-blocking commit?
+
+- Inferred: yes, it can be. The event is sent from the frame-start
+  interrupt, after the flush, and a non-blocking commit returns before the
+  commit tail has waited for it.
+- Inferred: the fence cannot signal before `vop2_cfg_done` was written and
+  the interrupt handler that was running at that moment had finished. It can
+  signal at the first frame start after that, even if the hardware has not
+  yet latched the register update (no config-done test in this file).
+  Whether the hardware has taken the update by then is hardware behaviour,
+  not read.
+- Inferred: the `VOP_PENDING_FB_UNREF` flip work (lines 16724 to 16737, run
+  from `vop2_handle_vblank`) is a driver-internal framebuffer reference and
+  is not the out-fence.
+
+### Window, order of magnitude
+
+- Inferred: from the return of the commit to the next frame-start interrupt:
+  up to about one frame period (about 16.7 ms at 60 Hz, arithmetic,
+  inferred). The recorded mode is 1920x1080 at `refresh_mhz=60000`, observed
+  2026-12-13 (`release-producer-ok3572-c-2026-12-13.md`).
+- Inferred: because there is no config-done test, this window is not longer
+  than the mainline reading for the NanoPC-T6 (up to about two frame
+  periods when config-done is taken late); a missed list switch does not
+  hold the event here. Not read: whether the hardware shows the new frame at
+  that interrupt.
+- Inferred: a `skip_vsync` frame after a port-mux change (`vop2_isr` path)
+  skips one `vop2_handle_vblank` call and so can add one frame period for
+  that commit. Not expected in a plain flip stream.
+- Not determined from the source read: interrupt latency and scheduling. No
+  figure.
+- Inferred, not read: Forlinx `6.12.58` against `develop-6.12` 6.12.69. The
+  lines above may have moved and Forlinx may patch the file; the structure
+  is assumed to hold. The recorded run page reports
+  `kernel_fence_minus_flip_ns` median 454 ns, observed 2026-12-13; it is
+  a different quantity (fence time against flip event time), and is not
+  compared with the window above.
+
 ## Summary
 
 All entries are read from source or inferred; none is observed. Window
@@ -264,6 +352,7 @@ unit: one frame period at the mode's refresh rate.
 | vc4 | Pi 5, Pi 4, reTerminal CM4 | `drm_crtc_send_vblank_event` from `vc4_crtc_handle_page_flip`, on `PV_INT_VFP_START`, once the active display list is the committed one | yes | up to about one frame period; up to about two if the list switch misses a frame |
 | stm ltdc | STM32MP257F-DK | `drm_crtc_handle_vblank` from `ltdc_irq_thread` on `ISR_LIF`, event armed in `ltdc_crtc_atomic_flush` | yes, except when vblank cannot be taken and the event is sent inside the flush | up to about one frame period |
 | rockchip vop2 | NanoPC-T6 | `drm_crtc_send_vblank_event` from `vop2_isr` on `VP_INT_FS_FIELD`, after config-done is clear | yes | up to about one frame period; up to about two if config-done is taken late |
+| rockchip vop2, vendor tree | Forlinx OK3572-C | `drm_crtc_send_vblank_event` from `vop2_handle_vblank`, called from `vop2_isr` or `vop3_vp_isr` on `FS_FIELD_INTR`; `vp->event` set after `vop2_cfg_done`, no config-done test | yes | up to about one frame period (running kernel inferred from the tree) |
 
 What the board pages will have to show, as a comparison and not a test of
 this reading: for each board the count of fences pending on receipt and the
