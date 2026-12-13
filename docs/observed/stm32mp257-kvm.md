@@ -389,3 +389,94 @@ Picture cases (from `docs/stm32mp257-ltdc-session-c-2026-11-28.md`), observed
 | plane-34 scaling | not run, no picture (2026-12-12 07:55) | as in session C | not run |
 
 Verdict: **capture fails** (tenth attempt overall).
+
+## KVM rehearsal 2026-12-13 13:50 UTC (eleventh overall)
+
+Numbering: ten attempts came before this one. This file has nine rehearsal sections
+before this one (the newest is "KVM rehearsal (2026-12-12) 07:55 UTC (tenth overall)"),
+and the failed attempt of 2026-12-11 20:48 UTC is recorded only on
+[`../board-regression-stm32mp257f-dk-2026-12-11.md`](../board-regression-stm32mp257f-dk-2026-12-11.md).
+So this is the tenth section in this file and the **eleventh** attempt overall. — read
+from this file and that page.
+
+Host UTC time of the attempt: 2026-12-13 13:50:39 to 13:50:42 (`date -u` on the host
+before and after; the board clock is not NTP-synchronised and is not used). It was made
+as the first step of a plan that would run the session-C runbook only if capture works.
+Weston was running and owned the HDMI output.
+
+Access path tried: the NanoKVM's MCP server, leased for this item
+(`target:stm32mp257f-dk-display`), with the method of the 2026-12-08 and 2026-12-12
+sections: a tool search for `screenshot`, then `+kvm cube_screenshot`. The KVM server
+failed to connect when the session started. Error text, verbatim (it names no host and
+no id):
+
+```
+Dynamic Client Registration rejected (HTTP 404): not an MCP server of this turn's leases
+```
+
+Both tool searches returned "No matching deferred tools found" and repeated that
+connection failure. A second configured server (`vnc`) also failed, with
+`Executable not found in $PATH: stdio` (a missing local executable; unrelated to the
+KVM). No KVM tool was registered, so no frame was requested: no screenshot, no picture
+saved, `scripts/camera-check.py` not run (no frame exists), no keyboard input sent. The
+KVM's API key is not on this host and its web endpoints are not among the hosts the
+lease allows, so they were not tried. Read-only ssh to the board:
+`weston-graphical-session` active, `seatd-weston` active, kernel 6.6.129; nothing was
+changed on the board. — observed 2026-12-13.
+
+Picture cases (from `docs/stm32mp257-ltdc-session-c-2026-11-28.md`), observed
+2026-12-13:
+
+| Case | Observed | Expected | Verdict |
+| --- | --- | --- | --- |
+| Q1 pixel colours | not run, no picture (2026-12-13 13:50) | the harness EXPECT colours (see "Expected colours" above) | not run |
+| Q6 transforms | not run, no picture (2026-12-13 13:50) | as in session C | not run |
+| NV12 colours on plane 42 | not run, no picture (2026-12-13 13:50) | as in session C | not run |
+| plane-34 scaling | not run, no picture (2026-12-13 13:50) | as in session C | not run |
+
+The cases themselves belong to the session run that follows this rehearsal; they were
+not attempted here.
+
+### Comparison with KVM leases that capture
+
+Sources read: `docs/board-regression-nanopc-t6-2026-12-11.md` and `-2026-12-12.md`,
+`docs/board-regression-rpi5-2026-12-11.md` and `-2026-12-12.md` (the 2026-12-12 pages
+re-read for this section; the 2026-12-11 pages were taken as summarised by
+`docs/kvm-capture-compare.md`), `docs/kvm-capture-compare.md`,
+`docs/stm32mp257-kvm-404-analysis.md`.
+
+| | NanoPC-T6 / RPi5 leases | this lease (STM32MP257F-DK) |
+| --- | --- | --- |
+| Access | the NanoKVM's MCP server, screenshots through its MCP tool, JPEG quality 51 then 52, 1920x1080; the harness ran `--source board --capture kvm` and the pictures were taken from the host at the board's `SHOOT` markers | the same kind of MCP server, leased the same way (`kvm-display` target) |
+| Result | a screenshot tool was registered and returned frames (the RPi5 page: a test frame `ok`, 1920x1080, before the run) | the server never registers: client-registration step answered HTTP 404 "not an MCP server of this turn's leases"; no tool at all |
+| Failure stage | none; a tool that answers even with `failed to capture screenshot` has connected | before any tool exists, at registration/connect |
+
+- The farm side is the common path of every lease: the same client, the same
+  tool-search method, the same kind of NanoKVM. The capturing leases pass registration;
+  this one is refused at registration by the farm's own message, which says the KVM
+  server is not among the MCP servers of the turn's leases. — observed 2026-12-13 (this
+  turn) and in the four regression pages (2026-12-12 read from source in this turn).
+- The earlier ten failures were `HTTP 404 dialing <relay>/p2p/v1/<id>/kvm/<id>/mcp`
+  and, from 2026-12-11, the registration message above; both are 404s from the relay
+  or the registration step, not tool errors and not a capture error of the unit. —
+  observed (this file, 2026-11-28 to 2026-12-13).
+- Whether the KVM server was offered to this turn: it is configured in the session
+  (it appears in the session's failed-server list under the name of the leased KVM) but
+  its tools are not registered. The session's own tool list holds only the farm's
+  `mcp__connected__*` tools and no `kvm_*` tool. — observed 2026-12-13. That the lease
+  lists it but the registration says it is not a server of the turn's leases is
+  contradictory on the farm side. — inferred.
+- This KVM unit's state is not measured: no frame or web answer from it was read this
+  turn (only unauthenticated 200/401 probes in 2026-11-28/29, from this file). The
+  NanoPC-T6 and RPi5 units are different units behind the same MCP mechanism. —
+  not measured.
+
+Conclusion: the evidence points at the relay / registration on the farm side (the route
+or registration of this one KVM server), not at the capture itself, and it does not
+exclude a fault of this unit's agent, which stays unmeasured. It cannot be told apart
+from here; the farm owner can check whether this unit's MCP endpoint is registered the
+way the NanoPC-T6 and RPi5 ones are. — inferred. Same conclusion as
+`docs/stm32mp257-kvm-404-analysis.md`, now with eleven failures against two boards
+whose KVM leases captured on 2026-12-11 and 2026-12-12 (read from source).
+
+Verdict: **capture fails** (eleventh attempt overall).
