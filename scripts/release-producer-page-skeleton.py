@@ -34,11 +34,15 @@ def fence_for(text):
     return "`" * n
 
 
-def render(board, soc, date, raw_dir, summary):
+def render(board, soc, date, raw_dir, summary, pending=False):
     raw = raw_dir.strip("/")
     out = []
     w = out.append
-    w("# Release-fence producer run on %s (%s), observed %s" % (board, soc, date))
+    if pending:
+        w("# Pending release-fence producer run on %s (%s), observed %s"
+          % (board, soc, date))
+    else:
+        w("# Release-fence producer run on %s (%s), observed %s" % (board, soc, date))
     w("")
     w("Run of the external-producer release-fence path (X-10 item (4)) on one "
       "board: `drm-harness --producers external` sends the `OUT_FENCE_PTR` "
@@ -55,9 +59,18 @@ def render(board, soc, date, raw_dir, summary):
       "code):" % date)
     w("")
     w("```sh")
-    w("./drm-harness --producers external <scenario and arguments>")
+    if pending:
+        w("./drm-harness --producers external --early-release <scenario and arguments>")
+    else:
+        w("./drm-harness --producers external <scenario and arguments>")
     w("```")
     w("")
+    if pending:
+        w("")
+        w("`--early-release` sends `Released` with its release fence right "
+          "after the replacing commit returns, before the latch, so the "
+          "producer may have to wait on a fence that has not signalled yet.")
+        w("")
     w("- Exit code: <exit code>")
     w("- Commit: <commit hash>, built with `scripts/cross-aarch64.sh` "
       "(<binary size> bytes)")
@@ -82,11 +95,17 @@ def render(board, soc, date, raw_dir, summary):
     verdict = None
     if summary is not None:
         for line in summary.splitlines():
-            if verdict is None and line.startswith("verdict"):
+            if verdict is None and (line.startswith("verdict")
+                                    or line.startswith("RELEASE_PRODUCER_VERDICT")):
                 verdict = line.rstrip()
             m = KV.match(line)
             if m:
                 kv.append((m.group(1), m.group(2)))
+            elif line.startswith("release_producer_summary "):
+                for tok in line.split()[1:]:
+                    k, sep, v = tok.partition("=")
+                    if sep and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", k):
+                        kv.append((k, v))
     w("Counts from the run summary, observed %s." % date)
     w("")
     w("| Figure | Value | Observed |")
@@ -98,6 +117,11 @@ def render(board, soc, date, raw_dir, summary):
         for k in ("fences_sent", "fences_received", "fences_signalled_before_redraw",
                   "buffers_with_two_fences"):
             w("| `%s` | <count> | observed %s |" % (k, date))
+    if pending:
+        for k in ("received_pending_on_receipt", "waits_on_pending",
+                  "pending_wait_us_max", "pending_wait_us_median"):
+            if not any(kk == k for kk, _ in kv):
+                w("| `%s` | <count, or not measured> | observed %s |" % (k, date))
     w("")
     w("Producer lines `release_fence` and `release_fence_wait`: <how many, "
       "any wait that ran to its limit>, observed %s." % date)
@@ -157,6 +181,8 @@ def main():
     ap.add_argument("--date", required=True, help="YYYY-MM-DD")
     ap.add_argument("--raw-dir", required=True,
                     help="raw directory, relative to docs/fences")
+    ap.add_argument("--pending", action="store_true",
+                    help="page of an --early-release run (pending-on-receipt counts)")
     ap.add_argument("--summary", help="file with release-producer-summary.py output")
     a = ap.parse_args()
     if not SLUG.match(a.board):
@@ -173,7 +199,7 @@ def main():
                 summary = fh.read()
         except OSError as e:
             die("cannot read --summary: %s" % e.strerror)
-    sys.stdout.write(render(a.board, a.soc_label.strip(), a.date, a.raw_dir, summary))
+    sys.stdout.write(render(a.board, a.soc_label.strip(), a.date, a.raw_dir, summary, a.pending))
 
 
 if __name__ == "__main__":

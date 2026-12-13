@@ -19,6 +19,8 @@ run doublerelease 1 FAIL
 run nofences 3 BLOCKED
 run blocked 3 BLOCKED
 run scenariofail 1 FAIL
+run pending 0 PASS
+run earlynone 0 PASS
 
 out=$($py "$d/pass.txt")
 echo "$out" | grep -q "release_fences_passed_on=3 fences_received=3 received_signalled_on_receipt=2 waits=2 waits_signalled=2 waits_unsignalled=0 wait_us_max=250 wait_us_median=250 unwaited=1 "
@@ -27,6 +29,21 @@ check "pass counts" $?
 $py "$d/unsignalled.txt" | grep -q "waits_unsignalled=1"; check "unsignalled counted" $?
 $py "$d/doublefence.txt" | grep -q "double_fence=1"; check "double fence counted" $?
 $py "$d/doublerelease.txt" | grep -q "double_release=1"; check "double release counted" $?
+
+out=$($py "$d/pending.txt")
+echo "$out" | grep -q " received_pending_on_receipt=2 waits_on_pending=2 pending_wait_us_max=1500 pending_wait_us_median=1500 early_release=on early_releases=5$"
+check "pending counts" $?
+echo "$out" | grep -q "^RELEASE_PRODUCER_VERDICT PASS [^;]*$"; check "pending reason has no suffix" $?
+out=$($py "$d/earlynone.txt")
+echo "$out" | grep -q "received_pending_on_receipt=0 waits_on_pending=0 pending_wait_us_max=none pending_wait_us_median=none "
+check "earlynone counts" $?
+echo "$out" | grep -q "^RELEASE_PRODUCER_VERDICT PASS .*; no fence pending on receipt$"; check "earlynone suffix" $?
+out=$($py "$d/pass.txt")
+echo "$out" | grep -q "received_pending_on_receipt=1 waits_on_pending=unknown pending_wait_us_max=none pending_wait_us_median=none early_release=unknown early_releases=unknown$"
+check "old log: unknown, not 0" $?
+echo "$out" | grep -q "^RELEASE_PRODUCER_VERDICT PASS .*unwaited$"; check "old log reason unchanged" $?
+$py "$d/pass.txt" | grep -q "fences_received=3 received_signalled_on_receipt=2 waits=2 .* scenario_verdicts=rotate:PASS received_pending_on_receipt"
+check "old fields keep their order" $?
 
 $py "$d/garbage.txt" >/dev/null 2>&1; [ $? = 2 ]; check "garbage exits 2" $?
 $py "$d/missing.txt" >/dev/null 2>&1; [ $? = 2 ]; check "unreadable exits 2" $?

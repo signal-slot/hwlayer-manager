@@ -7,14 +7,19 @@ external-producer release-fence run and collects the raw directory.
       release-producer-board-run.sh <harness-binary> <out-dir> -- <harness args...>
 
 `DISPLAY_GUARD` defaults to `display-guard.sh` next to the script. `DRY_RUN=1`
-prints the seven steps and touches nothing (no DRM, services or files).
+prints the steps (1 to 7 and 6b) and touches nothing (no DRM, services or files).
 
 Steps: (1) `environment.txt` (kernel, DRM driver names); (2) `<harness>
 fence-caps` into `fence-caps.txt`; (3) `board-tmp-before.txt`; (4) guard
 `stop` with the state file `/tmp/release-producer-guard.<pid>`; (5) harness
 with the given args, stdout+stderr teed into `run-output.txt`, status in
 `exit-status.txt`; (6) `dmesg.txt` (lines new since step 4); (7) guard
-`restore` and `board-tmp-after.txt`. Layout follows
+`restore` and `board-tmp-after.txt`. Step 6b (after 6, POSIX awk) writes
+`pending-counts.txt` from `run-output.txt` and prints the same lines to stdout:
+`release_fences_received`, `signalled_on_receipt_no`, `waits`,
+`waits_was_pending_yes`, `pending_wait_us_max` (over waits with
+`was_pending=yes`, `none` if none). Logs without `was_pending` give 0 / `none`
+(use `release-producer-summary.py` for `unknown`). It never changes the exit status. Layout follows
 `docs/fences/out-fence-rpi4-2026-12-12/`.
 
 Restore runs exactly once through a trap on EXIT, INT and TERM, whether the

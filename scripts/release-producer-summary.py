@@ -38,7 +38,8 @@ def summarize(text):
     s = dict(sent=None, passed_on=None, problems=None, received=0, on_receipt=0,
              waits=0, wait_yes=0, wait_no=0, waits_us=[], errors=0, double_fence=0,
              double_release=0, unwaited=0, orphan_wait=0, refused=0, exits=0,
-             verdicts=[], seen=False)
+             verdicts=[], seen=False, pending_on_receipt=0, was_pending_seen=0,
+             pending_waits=0, pending_us=[], early_release=None, early_releases=None)
     pending = set()  # buffers holding a fence no wait has consumed yet
     for raw in text.splitlines():
         line = raw.strip()
@@ -59,6 +60,9 @@ def summarize(text):
             s["passed_on"] = num(kv, "releases_passed_on")
             s["sent"] = num(kv, "release_fences_passed_on")
             s["problems"] = num(kv, "problems")
+            s["early_releases"] = num(kv, "early_releases")
+            if kv.get("early_release") in ("on", "off"):
+                s["early_release"] = kv["early_release"]
         elif kind == "producer_exit":
             s["exits"] += 1
             s["refused"] += num(kv, "refused") or 0
@@ -66,6 +70,8 @@ def summarize(text):
             s["received"] += 1
             if kv.get("signalled_on_receipt") == "yes":
                 s["on_receipt"] += 1
+            elif kv.get("signalled_on_receipt") == "no":
+                s["pending_on_receipt"] += 1
             b = kv.get("buffer")
             if b in pending:
                 s["double_fence"] += 1
@@ -79,6 +85,13 @@ def summarize(text):
             us = num(kv, "wait_us")
             if us is not None:
                 s["waits_us"].append(us)
+            wp = kv.get("was_pending")
+            if wp in ("yes", "no"):
+                s["was_pending_seen"] += 1
+            if wp == "yes":
+                s["pending_waits"] += 1
+                if us is not None:
+                    s["pending_us"].append(us)
             b = kv.get("buffer")
             if b in pending:
                 pending.discard(b)
@@ -118,8 +131,11 @@ def verdict(s):
             bad.append(f"scenario {name} {word}")
     if bad:
         return "FAIL", "; ".join(bad)
-    return "PASS", (f"{s['sent']} fences sent and received, {s['wait_yes']} waited "
-                    f"signalled, {s['unwaited']} unwaited")
+    why = (f"{s['sent']} fences sent and received, {s['wait_yes']} waited "
+           f"signalled, {s['unwaited']} unwaited")
+    if s["early_release"] == "on" and s["pending_on_receipt"] == 0:
+        why += "; no fence pending on receipt"  # reporting, not judging
+    return "PASS", why
 
 
 def main(argv):
@@ -142,6 +158,10 @@ def main(argv):
     w = sorted(s["waits_us"])
     mx = w[-1] if w else "none"
     med = w[len(w) // 2] if w else "none"
+    pw = sorted(s["pending_us"])
+    pmx = pw[-1] if pw else "none"
+    pmed = pw[len(pw) // 2] if pw else "none"
+    wop = s["pending_waits"] if s["was_pending_seen"] else "unknown"
     vs = ",".join(f"{n}:{wd}" for n, wd, _ in s["verdicts"]) or "none"
     f = lambda v: "unknown" if v is None else v
     print("release_producer_summary"
@@ -156,7 +176,12 @@ def main(argv):
           f" release_fence_error={s['errors']}"
           f" double_fence={s['double_fence']} double_release={s['double_release']}"
           f" producer_refused={s['refused']} problems={f(s['problems'])}"
-          f" scenario_verdicts={vs}")
+          f" scenario_verdicts={vs}"
+          f" received_pending_on_receipt={s['pending_on_receipt']}"
+          f" waits_on_pending={wop}"
+          f" pending_wait_us_max={pmx} pending_wait_us_median={pmed}"
+          f" early_release={s['early_release'] or 'unknown'}"
+          f" early_releases={f(s['early_releases'])}")
     word, why = verdict(s)
     print(f"RELEASE_PRODUCER_VERDICT {word} {why}")
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 3}[word]

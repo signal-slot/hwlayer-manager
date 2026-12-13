@@ -46,6 +46,18 @@ gen_page nosummary 2026-12-13
 gen_page withsummary 2026-12-14 --summary "$tmp/pass.txt"
 gen_page blocked 2026-12-15 --summary "$tmp/blocked.txt"
 gen_page fenced 2026-12-16 --summary "$tmp/fence.txt"
+cat >"$tmp/sum.txt" <<'X'
+release_producer_summary releases_passed_on=5 fences_received=3 received_pending_on_receipt=2 waits_on_pending=2 pending_wait_us_max=1500 early_release=on
+RELEASE_PRODUCER_VERDICT PASS 3 fences sent and received
+X
+gen_page pending 2026-12-17 --pending
+grep -q '^# Pending release-fence producer run on rpi4' "$tmp/pending.md" && grep -q -- '--early-release' "$tmp/pending.md" \
+    && grep -q 'received_pending_on_receipt' "$tmp/pending.md" && ok "pending placeholders" || bad "pending placeholders"
+gen_page pendingsum 2026-12-18 --pending --summary "$tmp/sum.txt"
+grep -q '^| `waits_on_pending` | `2` | observed 2026-12-18 |' "$tmp/pendingsum.md" \
+    && grep -q '^| `pending_wait_us_median` | <count' "$tmp/pendingsum.md" \
+    && grep -q '^> `RELEASE_PRODUCER_VERDICT PASS' "$tmp/pendingsum.md" && ok "summary line becomes rows" || bad "summary line rows"
+grep -q -- '--early-release' "$tmp/withsummary.md" && bad "plain page mentions --early-release" || ok "plain page unchanged"
 grep -q 'fences_received' "$tmp/withsummary.md" && grep -q 'verdict PASS' "$tmp/withsummary.md" && ok "summary pasted" || bad "summary not pasted"
 grep -q 'BLOCKED' "$tmp/blocked.md" && ok "blocked noted" || bad "blocked not noted"
 
