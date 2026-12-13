@@ -20,11 +20,25 @@ command's output is discarded, so no URL or credential is ever printed.
 - A record counts when it starts `step label=L` and `L` is in the label list.
   Default list (seconds of delay after the record is read):
   `fence-hold-start=1.5 fence-hold-signalled=1.5 fence-timeout-1-start=1.5
-  fence-timeout-2-start=1.5`. `fence-hold-start` is printed after the fenced
+  fence-timeout-2-start=1.5 implicit-hold-start=1.5
+  implicit-hold-signalled=1.5`. `fence-hold-start` is printed after the fenced
   frame B is committed, and the F1 hold lasts `--hold-ms` (5000 by default), so
   1.5 s lands well inside it. The `fence-timeout-*` labels are the two F4 hold
-  reps (`fence-timeout-<rep>-start`); F4 has no `-signalled` step. Change the
-  list with `-l` or `HWL_SNAP_LABELS`; the delays are per label.
+  reps (`fence-timeout-<rep>-start`); F4 has no `-signalled` step.
+  `implicit-hold-start` is printed after frame B is committed without
+  IN_FENCE_FD, its dma-buf carrying an implicit fence; the hold lasts
+  `--hold-ms` (5000 by default) and the screen should still show frame A, so
+  1.5 s lands inside it. `implicit-hold-signalled` is printed right after the
+  fence is signalled and the screen should show frame B (the frame stays up,
+  so 1.5 s is safe). `implicit-hold-end` (printed at the end of the hold) is
+  not in the default list and cannot be captured inside the hold: the signal
+  follows the record immediately, so even a delay of 0 shows frame B;
+  `implicit-hold-start` already covers frame A. `implicit-override-start` is
+  also not default: it expects frame B, but on a kernel that waits for the
+  implicit fence the screen shows A until the signal, so ask for it
+  explicitly, for example `-l 'implicit-override-start=1.5'`, and judge it
+  with the log. Change the list with `-l` or `HWL_SNAP_LABELS`; the delays are
+  per label.
 - A capture sleeps its delay, runs the snapshot command (`HWL_KVM_SNAPSHOT`,
   default `kvm-snapshot.sh` beside this script, called with `OUT.jpg` as its
   only argument) `SHOTS` times back to back (`-n` or `PICTURE_SHOTS`, default
