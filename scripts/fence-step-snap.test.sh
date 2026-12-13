@@ -63,6 +63,19 @@ HWL_SNAP_LABELS= sh "$tool" "$root/o3" </dev/null >/dev/null && ok "empty stream
 printf 'step label=fence-hold-start expect=x t_ns=1\n' | PICTURE_SHOTS=1 HWL_SNAP_LABELS='fence-hold-start=0' sh "$tool" "$root/o4" >/dev/null
 [ -s "$root/o4/001-fence-hold-start.jpg" ] && ok "env label list and PICTURE_SHOTS" || bad "env config"
 
+# implicit-hold: default labels capture start and signalled, not end
+cat >"$root/istream" <<'EOS'
+step label=implicit-hold-start expect="frame A" t_ns=10
+step label=implicit-hold-end expect="frame A" t_ns=20
+step label=implicit-hold-signalled expect="frame B" t_ns=30
+step label=implicit-override-start expect="frame B" t_ns=40
+EOS
+env -u HWL_SNAP_LABELS sh "$tool" -n 1 "$root/oi" <"$root/istream" >/dev/null
+[ -s "$root/oi/001-implicit-hold-start.jpg" ] && [ -s "$root/oi/002-implicit-hold-signalled.jpg" ] &&
+    [ "$(wc -l <"$root/oi/snaps.log")" -eq 2 ] && ok "implicit-hold default labels" || bad "implicit default: $(ls "$root/oi")"
+env -u HWL_SNAP_LABELS sh "$tool" -n 1 -l 'implicit-override-start=0' "$root/oj" <"$root/istream" >/dev/null
+[ -s "$root/oj/001-implicit-override-start.jpg" ] && [ "$(wc -l <"$root/oj/snaps.log")" -eq 1 ] && ok "implicit-override via -l" || bad "implicit override: $(ls "$root/oj")"
+
 # baseline
 printf 'x\n' | sh "$tool" --baseline before -n 1 "$root/o5" >/dev/null
 [ -s "$root/o5/000-before.jpg" ] && grep -q '^label=before t_ns=- ' "$root/o5/snaps.log" && ok "baseline picture" || bad "baseline"

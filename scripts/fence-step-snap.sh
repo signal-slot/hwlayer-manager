@@ -16,7 +16,7 @@
 # Exit: 0 normally, 2 usage. Never prints the KVM address or credentials: the
 # snapshot command's own output is discarded.
 here=$(cd "$(dirname "$0")" && pwd)
-default_labels="fence-hold-start=1.5 fence-hold-signalled=1.5 fence-timeout-1-start=1.5 fence-timeout-2-start=1.5"
+default_labels="fence-hold-start=1.5 fence-hold-signalled=1.5 fence-timeout-1-start=1.5 fence-timeout-2-start=1.5 implicit-hold-start=1.5 implicit-hold-signalled=1.5"
 labels=${HWL_SNAP_LABELS:-$default_labels}
 shots=${PICTURE_SHOTS:-2}
 baseline=
