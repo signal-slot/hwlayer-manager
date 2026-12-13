@@ -13,6 +13,9 @@ import sys
 DIRS = ("a2r", "r2a")
 MODES = ("busy", "vsync")
 BEGIN = re.compile(r"BEGIN hwlayer-manager board test\b")
+# First line of the ring phase of one boot (rings_main.c prints the banner,
+# then "RING cal:"); the ring phase runs before the scenes' BEGIN line.
+RING_START = re.compile(r"(m3-03 link probe, ring variant\b|RING cal:)")
 SHARED = re.compile(r"SHARED off=(0x[0-9a-fA-F]+) size=(\d+) attr=(\S+)$")
 LAT = re.compile(r"LAT dir=(a2r|r2a) mode=(busy|vsync) basis=(rt|ow) "
                  r"i=(\d+) cyc=(\d+) us=(\d+(?:\.\d+)?)$")
@@ -57,14 +60,17 @@ def main(argv):
         print("am62p-a53-ring-summary: %s" % e, file=sys.stderr)
         return 2
     begins = [i for i, t in enumerate(run) if BEGIN.search(t)]
-    if begins:
-        run = run[begins[-1]:]
+    starts = [i for i, t in enumerate(run) if RING_START.search(t)]
+    scene = run[begins[-1]:] if begins else run
+    # Ring phase: everything from the last ring banner (or "RING cal:" line),
+    # i.e. the last boot's ring phase, to the end; without one, the old rule.
+    ring = run[starts[-1]:] if starts else scene
     problems = []
     shared = None
     lat = {}
     pixels = []
     result = None
-    for t in run:
+    for t in ring:
         m = SHARED.match(t)
         if m and shared is None:
             shared = m.groups()
@@ -75,6 +81,7 @@ def main(argv):
         m = PIXELS.match(t)
         if m:
             pixels.append(m.groups())
+    for t in scene:
         m = RESULT.match(t)
         if m:
             result = t
