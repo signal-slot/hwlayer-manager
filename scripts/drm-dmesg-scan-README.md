@@ -48,9 +48,29 @@ from `docs/vc4-rk-kernel-compare.md` (`rpi-6.18.y` at
 | atomic check refusal | `Unsupported FB tiling flag 0x`; `SAND height too large`; `Doublescan mode rejected`; `Invalid crtc state` (`DRM_DEBUG_KMS`, debug output only) | `vc4_plane.c` 586, 1506, 1590; `vc4_crtc.c` 710; rpi-6.12.y `8f5f2e15` | bcm2711, bcm2712 |
 | other drm error | `Out of lbm_handles`; `Failed to allocate LBM/UPM entry`; `Failed to allocate DLIST entry` | `vc4_plane.c` 1077, 1094, 1182; `vc4_hvs.c` 623; rpi-6.12.y `8f5f2e15` | bcm2711, bcm2712 |
 | other drm error | `unsupported format[%08x]`; `display LUT RAM enable timeout`; `failed to enable dclk for video port%d` | `rockchip_drm_vop2.c`, `v6.18.55`, 215, 899, 1643 | rk3588, rk3572 |
+| Cluster AFBC quirk | `Cluster1 should not be enabled before Cluster0` (`DRM_WARN` at commit time in `vop2_plane_atomic_update`, RK3572 without `disable_afbc_mask`; TEST_ONLY cannot show it; not in mainline `v6.18.55`, grep of the file finds no `cluster_once_enabled`) | vendor `rockchip_drm_vop2.c`, `rockchip-linux/kernel` `develop-6.12` `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2`, 8766-8767 (flag at 1080-1088, 6211, 8770) | rk3572 only |
+| AFBC alignment warning | `actual_w[%d] should align as 4 pixel when enable afbc` (`DRM_WARN`, Cluster, rounds down); `stride[%d] must align as 64 pixel when enable xmirror/rotate_90/rotate_270` (`DRM_ERROR`, no return: the commit goes on). Mainline has the debug-only forms already listed above | vendor, same pin, 8420 and 8518 | rk3572 only |
+| atomic check refusal | `Unsupported linear rotation(%d) format at` (Cluster, no AFBC, with x-mirror or rotate); `Unsupported x/y mirror or rotation(%d) tiled format at`; `Can't rotate 90 and 270 at the same time`; `afbc and tiled format can't be enabled at same time`; `Can't support yuv format with afbc in two win mode` (all `DRM_ERROR` + `-EINVAL`) | vendor, same pin, 7788, 7797, 7675, 7753, 6930 | rk3572 only |
+| cursor refusal | `Cursor must at the top layer` (`DRM_ERROR` in the commit path, vendor `vop2_setup_layer_mixer`; a Cursor window that is not the top layer is skipped) | vendor, same pin, 14053 | rk3572 only |
 | other drm error | any line with `*ERROR*` (the `DRM_ERROR` prefix) | inferred from the dmesg format of the DRM error macros | all |
 
 ## Limits
+
+- The vendor rows are read in the `rockchip-linux/kernel` pin of
+  `docs/rk3572-vop2-session-2026-12-14.md`, a stand-in for the non-public
+  Forlinx 6.12.58 tree. Line numbers are of the copy fetched for this
+  change; the session page cites 8757-8771 for the quirk, the lines moved by
+  a few in that copy (8766-8767 here), the string is the same.
+- Not covered, because the source has no string: an AFBC offset refusal (the
+  vendor code zeroes the AFBC offset, 7817, and prints nothing), a cursor
+  size or scale refusal (a size error is the already listed
+  `Invalid source ... max input`; scale refusal comes silently from
+  `drm_atomic_helper_check_plane_state` as `-ERANGE`), and rotation with AFBC
+  (no refusal exists; only the stride warning above). Mainline `v6.18.55` has
+  no cursor plane and no rotation message. `Cluster window only supports
+  format with afbc` (mainline 399) fires on RK3568 only.
+- A `DRM_ERROR` line is also caught by the `*ERROR*` catch-all; the new rows
+  come first, so they give the finer category.
 
 - Most vc4 strings were read in the cached rpi-6.12.y files
   (`8f5f2e15840330091c7116b2ef9454108d4bc423`), not re-read at the
