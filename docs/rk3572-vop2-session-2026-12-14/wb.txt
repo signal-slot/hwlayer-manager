@@ -1,0 +1,25 @@
+KERNEL 6.12.58
+DEVICE /dev/dri/card0
+DRIVER rockchip
+WRITEBACK connector 227 Writeback-1 crtcs [94,141] formats [BG24,AR24,RG16,NV12]
+MODE 1920x1080@60.000Hz output 0 crtc 94 writeback Writeback-1
+PLANE id 59 Primary zpos Range { min: 0, max: 9 } plane-alpha true blend-mask 0x7
+PLANE id 149 Overlay zpos Range { min: 0, max: 9 } plane-alpha true blend-mask 0x7
+PLANE id 167 Overlay zpos Range { min: 0, max: 9 } plane-alpha true blend-mask 0x7
+PLANE id 184 Overlay zpos Range { min: 0, max: 9 } plane-alpha true blend-mask 0x7
+PLANE id 77 Cursor zpos Range { min: 0, max: 9 } plane-alpha true blend-mask 0x7
+FORMATS background XR24 overlay AR24 writeback AR24
+PLAN above: layer 0 -> plane 59 Primary zpos 0, layer 1 -> plane 149 Overlay zpos 1
+CHECK above.background: expected #306090 got #306090 maxdiff 0 tolerance 2 PASS
+CHECK above.overlay-upper: expected #e0c020 got #dfbf20 maxdiff 1 tolerance 2 PASS
+CHECK above.overlay-lower-pixel-alpha-0x80: expected #889058 got #878f57 maxdiff 1 tolerance 4 PASS
+PLAN swapped: layer 1 -> plane 59 Primary zpos 0, layer 0 -> plane 149 Overlay zpos 1
+NOTE swapped: swapped by programming zpos
+CHECK swapped.background: expected #306090 got #2f5f8f maxdiff 1 tolerance 2 PASS
+CHECK swapped.overlay-upper: expected #306090 got #2f5f8f maxdiff 1 tolerance 2 PASS
+CHECK swapped.overlay-lower-pixel-alpha-0x80: expected #306090 got #2f5f8f maxdiff 1 tolerance 4 PASS
+PLAN alpha: layer 0 -> plane 59 Primary zpos 0, layer 1 -> plane 149 Overlay zpos 1
+CHECK alpha.background: expected #306090 got #306090 maxdiff 0 tolerance 2 PASS
+CHECK alpha.overlay-upper: expected #889058 got #878f58 maxdiff 1 tolerance 4 PASS
+CHECK alpha.overlay-lower-pixel-alpha-0x80: expected #5c7874 got #5c7874 maxdiff 0 tolerance 4 PASS
+VERDICT writeback: PASS 9 samples, driver rockchip mode 1920x1080@60.000Hz via Writeback-1
