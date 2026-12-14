@@ -1096,7 +1096,7 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 
 ## Rockchip RK3572 (VOP2, Forlinx OK3572-C)
 
-Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md) and [`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`](observed/rk3572-ok3572-c-metrics-2026-12-13.md) (board metrics, first RK3572 session under the runbook). Board addresses and credentials are not recorded.
+Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md) and [`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`](observed/rk3572-ok3572-c-metrics-2026-12-13.md) (board metrics, first RK3572 session under the runbook), [`docs/rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md) (first VOP2 capability session with KVM pictures). Board addresses and credentials are not recorded.
 
 ### RK3572, observed (2026-12-12)
 
@@ -1113,6 +1113,21 @@ Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: 
 | Regression | A1-A6 log PASS and trace PASS, picture NOT-RUN (capture none: no KVM or camera on this board), so every row is NOT-RUN | observed 2026-12-12 (`docs/board-regression-ok3572-c-2026-12-12.md`) |
 | Display client | weston is started by a SysV init script (`S49weston`), so `scripts/display-guard.sh`, which manages systemd units only, cannot stop or restore it; the runs stopped and restarted it by hand | observed 2026-12-12 |
 | Board metrics (X-04, m2scene) | First session 2026-12-13: run 1 exit 2, `VERDICT m2scene: FAIL DRM master unavailable on /dev/dri/card0`, because weston held DRM master on card0; runs 2 and 3 not run (stop after exit 2); weston not stopped. Commit to latched, latched to released, late frames, dropped, CPU and RSS (medians and spreads): not measured (no run produced a figure). The board was left as found (display state matches before). Nothing here counts toward M1, M2 or M3 | observed 2026-12-13 (`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`); figures not measured 2026-12-13 |
+
+### RK3572, observed (2026-12-14)
+
+First VOP2 capability session with a KVM capture path; each picture case is judged by the KVM capture together with the harness log. Nothing here counts toward M1, M2 or M3.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| Plane to window name | 59 Esmart0, 106 Esmart1, 149 Cluster0-win0, 167 Cluster1-win0, 184 Msmart0, 203 Msmart1, 77 Cursor0, 124 Cursor1; Cluster0-win1 and Cluster1-win1 fail to register at boot | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| Scaling | Esmart, Cluster and Msmart: TEST_ONLY 1/8..8 on each axis; pictures PASS at 2x up (Msmart0, Esmart0 NV12), 2x down (Cluster0), 4x and 6x down (Cluster1, above its `SCALE_RATE` 4). Cursor: not measured, `SCALE_RATE 1..=1` | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| NV12 scanout | pictures PASS on Esmart0, Cluster0, Msmart0 (scaled up and down); TEST_ONLY ok on Cluster1; Msmart refuses NV12 width 16 | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| AFBC modifiers | Cluster: 16 AFBC 32x8 variants + 3 Rockchip modifiers + linear, all listed pairs pass ADDFB2 and TEST_ONLY with zero buffers; AFBC 16x16 refused at ADDFB2 on every plane; no AFBC picture | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| Writeback | `Writeback-1` formats BG24, AR24, RG16, NV12; AR24 1920x1080 capture of CRTC 94 matches the composition (9 of 9 samples) | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| zpos | order follows `zpos` (KVM, both orders, Cluster0 vs Msmart0); equal `zpos` accepted, higher plane id on top | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| Planes per CRTC | 5 layers including the cursor accepted by TEST_ONLY on CRTC 94 (`drm-harness combos`) | observed 2026-12-14 (`docs/rk3572-vop2-session-2026-12-14.md`) |
+| Cluster AFBC quirk | a commit-time `DRM_WARN`, not an atomic-check refusal; not measured on the board | read from source ([session](rk3572-vop2-session-2026-12-14.md) §2) |
 
 ### RK3572, read from source
 
@@ -1132,11 +1147,13 @@ Source: the Rockchip `develop-6.12` vendor tree, not the Forlinx tree. The Forli
 - The Rockchip tree is a stand-in for the Forlinx kernel; the observed config (2026-12-12) agrees with its `SW_SYNC=y`, which supports that choice for this one symbol only. inferred
 - The source reading predicted at most 7 planes per CRTC and 10 windows; the board registered 8 planes (2 Cursor, 2 Primary, 4 Overlay) with a `zpos` range of 0..=9. The registered set depends on the board device tree, which was not read. inferred
 - The RK3588 plane-class rules (Cluster by modifier, no cursor planes) should not be reused for this SoC: cursor planes exist and count as planes. inferred
+- The 2026-12-14 writeback format list (BG24, AR24, RG16, NV12) matches the source row's `BGR888 ARGB8888 RGB565 NV12`; the 2026-12-14 plane count and window names agree with the 8-plane registration of 2026-12-12. inferred
+- The 2026-12-14 session supersedes the 2026-12-12 rows "Writeback use not tested" and "capture none" for the cases it lists; the source row's "refused" wording for the Cluster AFBC quirk is not what the session page records (a commit-time warning, read from source). inferred
 - An in-fence PASS on a software timeline says how this VOP2 driver treats `IN_FENCE_FD`; it does not say a GPU, decoder or camera fence works. inferred
 
 ### RK3572, not measured
 
-Board metrics (X-04, `m2scene`): every timing, CPU and RSS figure (commit to latched, latched to released, late frames, dropped, CPU, RSS), because the 2026-12-13 session exited 2 with weston holding DRM master on card0 and the rules forbid stopping it; a run with card0 free is not measured; the picture during the run (no KVM leased). Nothing here counts toward M1, M2 or M3. not measured 2026-12-13. Also: pictures (no capture path), writeback use, AFBC and YUV scanout, scaling, the Cluster AFBC quirk, F3a, and the Forlinx defconfig. not measured
+Board metrics (X-04, `m2scene`): every timing, CPU and RSS figure (commit to latched, latched to released, late frames, dropped, CPU, RSS), because the 2026-12-13 session exited 2 with weston holding DRM master on card0 and the rules forbid stopping it; a run with card0 free is not measured; the picture during the run (no KVM leased). Nothing here counts toward M1, M2 or M3. not measured 2026-12-13. Also, still not measured after the 2026-12-14 session (`docs/rk3572-vop2-session-2026-12-14.md`): cursor scaling and cursor formats on screen (the tools leave cursor planes out or refuse them); a real AFBC (or RFBC or tiled) picture (the tools write only linear XR24, AR24 and NV12); two Clusters with AFBC in one request and the commit-time `Cluster1 should not be enabled before Cluster0` warning; writeback in formats other than AR24 and at sizes other than 1920x1080; the DSI CRTC (141), planes 106, 124 and 203 for scaling, and YUV formats other than NV12; F3a; and the Forlinx defconfig. not measured
 
 ## Synaptics SL1680 (Luna)
 
