@@ -9,6 +9,7 @@
 //!   --layer SPEC       one plane of the request; repeatable
 //!   --hold-ms N        how long to leave the commit on screen (default 3000)
 //!   --test-only-only   stop after the TEST_ONLY check; nothing is committed
+//!   --allow-cursor     let a layer name a cursor plane (opt-in; see below)
 //!
 //! SPEC: plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=P][,blend=B][,fbalpha=N]
 //!   plane      plane id (as `props` or `kms_sweep` print it)
@@ -57,6 +58,17 @@
 //! error before anything is sent, but a value the kernel refuses
 //! (immutable `zpos`, an unsupported rotation) is the answer and shows up as
 //! an errno. Planes that are not named are left as they are.
+//!
+//! A cursor plane is refused (usage error, before anything is sent) unless
+//! `--allow-cursor` is given. With the flag a layer may name a cursor plane;
+//! it goes through the same atomic path as every other layer (`FB_ID`,
+//! `CRTC_ID`, `SRC_*`, `CRTC_*`, optional `zpos` and `alpha`), with the usual
+//! XR24 or AR24 buffer. The plane's format list must contain the format, else
+//! it is a usage error before anything is sent; sizes, scaling (`src` unlike
+//! `dst`) and negative or edge positions are left to the kernel, whose
+//! TEST_ONLY answer is the measurement. The recovery and restore steps switch
+//! the cursor plane off or back to its saved state like the other layers, and
+//! its `LAYER` line gets `kind=cursor` appended.
 //!
 //! It then makes:
 //!
@@ -151,7 +163,7 @@ use drm::{ClientCapability, Device as BasicDevice};
 
 const USAGE: &str = "usage: plane_commit [--device PATH] [--connector ID] \
 --layer plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=bars|quadrants][,blend=premultiplied|coverage|none][,fbalpha=0..255] \
-[--layer ...] [--hold-ms N] [--test-only-only]";
+[--layer ...] [--hold-ms N] [--test-only-only] [--allow-cursor]";
 
 // DRM_MODE_ROTATE_* and DRM_MODE_REFLECT_* from include/uapi/drm/drm_mode.h
 // (read from source).
@@ -403,6 +415,7 @@ struct Options {
     layers: Vec<Layer>,
     hold_ms: u64,
     test_only_only: bool,
+    allow_cursor: bool,
 }
 
 /// Parses the arguments after the program name. An empty error asks for the
@@ -414,6 +427,7 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
         layers: Vec::new(),
         hold_ms: 3000,
         test_only_only: false,
+        allow_cursor: false,
     };
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
@@ -436,6 +450,7 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
                 options.hold_ms = text.parse().map_err(|_| format!("bad number {text}"))?;
             }
             "--test-only-only" => options.test_only_only = true,
+            "--allow-cursor" => options.allow_cursor = true,
             "-h" | "--help" => return Err(String::new()),
             other if other.starts_with('-') => return Err(format!("unknown option {other}")),
             other => options.device = other.to_string(),
@@ -718,7 +733,13 @@ fn result_line(name: &str, check: Check) -> String {
     format!("{name} {}", check_text(check))
 }
 
+#[cfg(test)]
 fn layer_line(layer: &Layer) -> String {
+    layer_line_kind(layer, false)
+}
+
+/// The `LAYER` line; `kind=cursor` is appended for a cursor plane.
+fn layer_line_kind(layer: &Layer, cursor: bool) -> String {
     let (x, y, w, h) = layer.dst;
     let opt = |v: Option<u64>, hex: bool| match v {
         Some(v) if hex => format!("{v:#x}"),
@@ -738,8 +759,9 @@ fn layer_line(layer: &Layer) -> String {
             layer.fbalpha.map_or("none".to_string(), |a| a.to_string())
         )
     };
+    let kind = if cursor { " kind=cursor" } else { "" };
     format!(
-        "LAYER plane={} format={} src={}x{} dst={x},{y},{w}x{h} zpos={} rotation={} alpha={}{pattern}{blend}",
+        "LAYER plane={} format={} src={}x{} dst={x},{y},{w}x{h} zpos={} rotation={} alpha={}{pattern}{blend}{kind}",
         layer.plane,
         layer.format.name(),
         layer.src.0,
@@ -838,6 +860,8 @@ struct PlaneInfo {
     handle: plane::Handle,
     kind: PlaneType,
     props: Props,
+    /// The plane's format list (fourcc codes).
+    formats: Vec<u32>,
 }
 
 impl PlaneInfo {
@@ -1192,6 +1216,7 @@ fn open(options: &Options) -> Result<(Ctx, bool, AtomicCommitFlags), String> {
                 handle,
                 kind,
                 props,
+                formats: pinfo.formats().to_vec(),
             });
         }
     }
@@ -1258,16 +1283,47 @@ fn blend_property_value(ctx: &Ctx, plane: &PlaneInfo, blend: Blend) -> Result<u6
     ))
 }
 
+/// The cursor rule: a cursor plane needs `--allow-cursor`, and then must list
+/// the layer's format. Other planes pass unchanged.
+fn check_cursor(
+    is_cursor: bool,
+    allow_cursor: bool,
+    layer: &Layer,
+    plane_formats: &[u32],
+) -> Result<(), String> {
+    if !is_cursor {
+        return Ok(());
+    }
+    if !allow_cursor {
+        return Err(format!(
+            "plane {} is a cursor plane (use --allow-cursor to drive it)",
+            layer.plane
+        ));
+    }
+    let code = layer.format.fourcc() as u32;
+    if !plane_formats.contains(&code) {
+        return Err(format!(
+            "cursor plane {} does not list format {}",
+            layer.plane,
+            layer.format.name()
+        ));
+    }
+    Ok(())
+}
+
 /// Checks every layer against the plane's properties before anything is
 /// sent.
-fn validate(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
+fn validate(ctx: &Ctx, layers: &[Layer], allow_cursor: bool) -> Result<(), String> {
     for layer in layers {
         let plane = ctx
             .plane(layer.plane)
             .ok_or(format!("plane {} is not a plane of the CRTC", layer.plane))?;
-        if plane.kind == PlaneType::Cursor {
-            return Err(format!("plane {} is a cursor plane", layer.plane));
-        }
+        check_cursor(
+            plane.kind == PlaneType::Cursor,
+            allow_cursor,
+            layer,
+            &plane.formats,
+        )?;
         for (name, wanted) in [
             ("zpos", layer.zpos.is_some()),
             ("rotation", layer.rotation.is_some()),
@@ -1357,11 +1413,18 @@ fn state_lines(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
     Ok(())
 }
 
-fn save(ctx: &Ctx, layers: &[Layer], was_active: bool) -> Saved {
+/// The planes whose state is saved and restored: every layer's plane (a
+/// cursor plane included) and the primary plane.
+fn saved_plane_ids(layers: &[Layer], primary: u32) -> Vec<u32> {
     let mut ids: Vec<u32> = layers.iter().map(|l| l.plane).collect();
-    ids.push(ctx.planes[ctx.primary].id());
+    ids.push(primary);
     ids.sort_unstable();
     ids.dedup();
+    ids
+}
+
+fn save(ctx: &Ctx, layers: &[Layer], was_active: bool) -> Saved {
+    let ids = saved_plane_ids(layers, ctx.planes[ctx.primary].id());
     let mut values = Vec::new();
     for id in ids {
         let Some(plane) = ctx.plane(id) else { continue };
@@ -1427,7 +1490,7 @@ fn session(
     flags: AtomicCommitFlags,
     buffers: &mut Vec<Fb>,
 ) -> Result<(), String> {
-    validate(ctx, &options.layers)?;
+    validate(ctx, &options.layers, options.allow_cursor)?;
     let primary = &ctx.planes[ctx.primary];
     println!(
         "START crtc_active={} primary={} primary_fb={}",
@@ -1438,7 +1501,10 @@ fn session(
     let saved = save(ctx, &options.layers, was_active);
     let mut fbs = Vec::new();
     for layer in &options.layers {
-        println!("{}", layer_line(layer));
+        let cursor = ctx
+            .plane(layer.plane)
+            .is_some_and(|p| p.kind == PlaneType::Cursor);
+        println!("{}", layer_line_kind(layer, cursor));
         let fb = make_fb(
             &ctx.card,
             layer.format,
@@ -1593,6 +1659,51 @@ mod tests {
         let o = args(&format!("--layer {NV12_LAYER}")).unwrap();
         assert_eq!((o.device.as_str(), o.hold_ms), ("/dev/dri/card0", 3000));
         assert!(!o.test_only_only);
+    }
+
+    #[test]
+    fn parses_allow_cursor() {
+        assert!(!args(&format!("--layer {NV12_LAYER}")).unwrap().allow_cursor);
+        let o = args(&format!("--allow-cursor --layer {NV12_LAYER}")).unwrap();
+        assert!(o.allow_cursor);
+        let o = args(&format!("--layer {NV12_LAYER} --allow-cursor")).unwrap();
+        assert!(o.allow_cursor);
+    }
+
+    #[test]
+    fn cursor_needs_the_flag_and_the_format() {
+        let xr = layer("plane=77,format=XR24,src=64x64,dst=-10,0,128x128");
+        let ar = layer("plane=77,format=AR24,src=64x64,dst=0,0,64x64");
+        let formats = [DrmFourcc::Argb8888 as u32];
+        let err = check_cursor(true, false, &ar, &formats).unwrap_err();
+        assert!(err.contains("cursor plane") && err.contains("--allow-cursor"));
+        assert_eq!(check_cursor(true, true, &ar, &formats), Ok(()));
+        // Scaling and a negative position are not refused here.
+        let both = [DrmFourcc::Argb8888 as u32, DrmFourcc::Xrgb8888 as u32];
+        assert_eq!(check_cursor(true, true, &xr, &both), Ok(()));
+        let err = check_cursor(true, true, &xr, &formats).unwrap_err();
+        assert!(err.contains("does not list") && err.contains("XR24"));
+        // Non-cursor planes are unaffected by the flag and the format list.
+        assert_eq!(check_cursor(false, false, &xr, &[]), Ok(()));
+        assert_eq!(check_cursor(false, true, &xr, &[]), Ok(()));
+    }
+
+    #[test]
+    fn restore_list_includes_the_cursor_plane() {
+        let ls = [
+            layer("plane=77,format=AR24,src=64x64,dst=0,0,64x64"),
+            layer("plane=31,format=XR24,src=64x64,dst=0,0,64x64"),
+        ];
+        assert_eq!(saved_plane_ids(&ls, 31), vec![31, 77]);
+        assert_eq!(saved_plane_ids(&ls[..1], 31), vec![31, 77]);
+    }
+
+    #[test]
+    fn cursor_layer_line_and_kind() {
+        let l = layer("plane=77,format=AR24,src=64x64,dst=0,0,64x64");
+        assert!(!layer_line(&l).contains("kind="));
+        assert_eq!(layer_line_kind(&l, false), layer_line(&l));
+        assert!(layer_line_kind(&l, true).ends_with(" kind=cursor"));
     }
 
     #[test]
