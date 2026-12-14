@@ -480,3 +480,43 @@ way the NanoPC-T6 and RPi5 ones are. — inferred. Same conclusion as
 whose KVM leases captured on 2026-12-11 and 2026-12-12 (read from source).
 
 Verdict: **capture fails** (eleventh attempt overall).
+
+## KVM rehearsal 2026-12-14 05:09 UTC (twelfth overall)
+
+Numbering: this is the eleventh section in this file and the **twelfth** attempt
+overall (the previous one is "KVM rehearsal 2026-12-13 13:50 UTC (eleventh overall)").
+
+Host UTC time of the attempt: 2026-12-14 05:09 (`date -u` on the host). It was made as
+the first step of the session-E plan, which would run the session-C runbook picture
+cases only if a KVM frame comes.
+
+Access path tried: the NanoKVM's MCP server leased for this item
+(`target:stm32mp257f-dk-display`), then a tool search for `kvm screenshot`. The server
+failed to connect when the session started, so no screenshot tool exists. Error text,
+verbatim (host name replaced by `<kvm-host>`):
+
+```
+kvm_<kvm-host>: "Dynamic Client Registration rejected (HTTP 404): not an MCP server of this turn's leases"
+```
+
+The tool search answered "No matching deferred tools found" for the same reason. No
+frame was taken. — observed 2026-12-14.
+
+Board state: nothing was run on the board except one read-only
+`scripts/drm-holders.sh` over ssh (script piped to `sh -s`, no copy to the board, no
+service stopped). Output, unchanged display state (Weston and seatd hold card0):
+
+```
+HOLDER date=2026-12-10T19:32:01Z node=card0 pid=5481 comm=seatd
+HOLDER date=2026-12-10T19:32:01Z node=card0 pid=5538 comm=weston
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=0                seatd  5481   0   y    y     0          0
+```
+
+— observed 2026-12-14. Session E (Q1, Q6, NV12 on plane 42, plane-34 scaling): not
+run. Step 0 host builds: not run (no use without a frame). Console and reset resources:
+not used; ssh worked throughout.
+
+This is portability evidence only and counts toward none of M1, M2 or M3.
+
+Verdict: **capture fails** (twelfth attempt overall). Board left unchanged.
