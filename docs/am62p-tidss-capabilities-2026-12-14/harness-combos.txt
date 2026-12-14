@@ -1,0 +1,25 @@
+harness version=0.1.0 scenario=combos args="--connector LVDS combos"
+session scenario=combos source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=fixed:0 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=fixed:1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+combo name=1-layer-full layers=1 expect=accept planner=accept planner_planes=31 validate_us=151 test_only=accept planes=31 assigned=1 layer0=plane:31,zpos:0,dst:0,0,1024x600 as_expected=true
+combo name=2-layers layers=2 expect=any planner=accept planner_planes=31,41 validate_us=75 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:341,200,128x75 as_expected=true
+combo name=3-layers-beyond-planes layers=3 expect=planner-refuse planner=refuse planner_reason="NoPlane { layer: 2, reasons: IN_USE }" test_only=not-run as_expected=true
+combo name=1-layer-partial layers=1 expect=any planner=accept planner_planes=31 validate_us=46 test_only=accept planes=31 assigned=1 layer0=plane:31,zpos:0,dst:256,150,128x75 as_expected=true
+combo name=plane-alpha-50 layers=2 expect=any planner=accept planner_planes=31,41 validate_us=57 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:256,150,128x75 as_expected=true
+combo name=argb-opaque layers=2 expect=any planner=refuse planner_reason="NoPlane { layer: 1, reasons: BLEND }" test_only=not-run as_expected=true
+combo name=blend-premultiplied layers=2 expect=any planner=accept planner_planes=31,41 validate_us=58 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:256,150,128x75 as_expected=true
+combo name=blend-coverage layers=2 expect=any planner=accept planner_planes=31,41 validate_us=57 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:256,150,128x75 as_expected=true
+combo name=upscale-2x layers=2 expect=any planner=refuse planner_reason="NoPlane { layer: 1, reasons: SCALING }" test_only=not-run as_expected=true
+combo name=downscale-2x layers=2 expect=any planner=refuse planner_reason="NoPlane { layer: 1, reasons: SCALING }" test_only=not-run as_expected=true
+combo name=rotate-90 layers=2 expect=any planner=refuse planner_reason="NoPlane { layer: 1, reasons: TRANSFORM }" test_only=not-run as_expected=true
+combo name=off-screen layers=2 expect=any planner=accept planner_planes=31 validate_us=44 test_only=accept planes=31 assigned=1 layer0=plane:31,zpos:0,dst:0,0,1024x600 as_expected=true
+combo name=partly-off-screen layers=2 expect=any planner=accept planner_planes=31,41 validate_us=57 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:960,300,64x75 as_expected=true
+combo name=nv12 layers=2 expect=any planner=accept planner_planes=31,41 validate_us=57 test_only=accept planes=31,41 assigned=2 layer0=plane:31,zpos:0,dst:0,0,1024x600 layer1=plane:41,zpos:1,dst:512,300,256x150 as_expected=true
+combo name=nv12-upscale-2x layers=2 expect=any planner=refuse planner_reason="NoPlane { layer: 1, reasons: SCALING }" test_only=not-run as_expected=true
+combo name=unsupported-format-HWLX layers=2 expect=planner-refuse planner=refuse planner_reason="NoPlane { layer: 1, reasons: FORMAT | BLEND }" test_only=not-run as_expected=true
+combos_result combos=16 accepted=9 planner_refused=7 test_only_refused=0 errors=0 planes_on_output=2
+resources scenario=combos wall_ms=6 cpu_user_ms=0 cpu_sys_ms=0 cpu_pct=0.0 rss_kib=1352 peak_rss_kib=1352
+VERDICT combos PASS 9 accepted, 7 refused by the planner, 0 refused by TEST_ONLY, nothing committed
+rc=0

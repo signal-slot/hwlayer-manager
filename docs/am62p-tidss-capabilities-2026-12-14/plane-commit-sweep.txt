@@ -1,0 +1,190 @@
+Mon Dec 14 05:45:55 UTC 2026
+CASE zpos-0-1
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=0 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=1 rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE zpos-1-0
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=1 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=0 rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE zpos-0-0
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=0 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=0 rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE zpos-1-1
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=1 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=1 rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE zpos-ovl-2
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=0 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=2 rotation=none alpha=none
+TEST_ONLY EINVAL
+VERDICT plane_commit: DONE
+CASE zpos-pri-2
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=2 rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=1 rotation=none alpha=none
+TEST_ONLY EINVAL
+VERDICT plane_commit: DONE
+CASE alpha-ovl-0
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=0
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE alpha-ovl-32768
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=32768
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE alpha-ovl-65535
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=AR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=65535
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE alpha-ovl-65536
+CASE alpha-pri-32768
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=32768
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE rot-ovl-180
+VERDICT plane_commit: FAIL plane 41 has no rotation property
+CASE ovl-xr24
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE ovl-nv12
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=NV12 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE pri-nv12
+LAYER plane=31 format=NV12 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE pri-ar24
+LAYER plane=31 format=AR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE pri-partial
+LAYER plane=31 format=XR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE ovl-alone
+LAYER plane=41 format=XR24 src=256x256 dst=100,100,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE ovl-offscreen-neg
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=256x256 dst=-100,-100,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE ovl-offscreen-right
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=256x256 dst=900,500,256x256 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-1
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=1x1 dst=10,10,1x1 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-2
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=2x2 dst=10,10,2x2 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-4
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=4x4 dst=10,10,4x4 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-8
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=8x8 dst=10,10,8x8 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-16
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=16x16 dst=10,10,16x16 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-32
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=32x32 dst=10,10,32x32 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-64
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x64 dst=10,10,64x64 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-pri-1
+LAYER plane=31 format=XR24 src=1x1 dst=10,10,1x1 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 31 XR24: ADDFB2: EINVAL
+CASE min-pri-2
+LAYER plane=31 format=XR24 src=2x2 dst=10,10,2x2 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 31 XR24: ADDFB2: EINVAL
+CASE min-pri-4
+LAYER plane=31 format=XR24 src=4x4 dst=10,10,4x4 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 31 XR24: ADDFB2: EINVAL
+CASE min-pri-8
+LAYER plane=31 format=XR24 src=8x8 dst=10,10,8x8 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-pri-16
+LAYER plane=31 format=XR24 src=16x16 dst=10,10,16x16 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-pri-32
+LAYER plane=31 format=XR24 src=32x32 dst=10,10,32x32 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-pri-64
+LAYER plane=31 format=XR24 src=64x64 dst=10,10,64x64 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-w1
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=1x64 dst=10,10,1x64 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-w2
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=2x64 dst=10,10,2x64 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-w4
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=4x64 dst=10,10,4x64 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-w8
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=8x64 dst=10,10,8x64 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-w16
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=16x64 dst=10,10,16x64 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-h1
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x1 dst=10,10,64x1 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-h2
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x2 dst=10,10,64x2 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-h4
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x4 dst=10,10,64x4 zpos=none rotation=none alpha=none
+VERDICT plane_commit: FAIL plane 41 XR24: ADDFB2: EINVAL
+CASE min-ovl-h8
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x8 dst=10,10,64x8 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
+CASE min-ovl-h16
+LAYER plane=31 format=XR24 src=1024x600 dst=0,0,1024x600 zpos=none rotation=none alpha=none
+LAYER plane=41 format=XR24 src=64x16 dst=10,10,64x16 zpos=none rotation=none alpha=none
+TEST_ONLY ok
+VERDICT plane_commit: DONE
