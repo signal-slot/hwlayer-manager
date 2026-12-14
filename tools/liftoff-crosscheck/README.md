@@ -138,6 +138,15 @@ as libliftoff drops them.
 An output with id 0 is given a fresh id in the file handed to the driver only
 (the driver uses the output id as CRTC id, and `CRTC_ID=0` means "no CRTC").
 
+Edge rule: `profile <name> edge=strict|clip|accept` sets what the model does
+with a destination that crosses or leaves the output. `strict` (the default,
+and the behaviour of every file without the field) refuses it; `clip` clips
+it to the output (the source by the same ratio) and refuses only what is
+empty after clipping; `accept` also takes a wholly off-screen destination as
+an invisible plane. The C drivers skip `profile` lines, so only the Rust
+model reads it. Details and the topologies that set it (with their cited
+board runs): `notes/model-rules.md`, R7a.
+
 ### Generator
 
 `sweep.rs`, a pure function of topology, name, seed and sample count:

@@ -102,6 +102,43 @@ fn imx95dpu_alone_is_fine() {
 }
 
 #[test]
+fn edge_field_of_the_profile_line() {
+    let out = "output 1 10 10 60000\n";
+    // Absent: strict, and the writer leaves it out.
+    let x = read(&format!("{BASE}{out}")).unwrap();
+    assert_eq!(x.edge, Edge::Strict);
+    assert!(write(&x).unwrap().contains("\nprofile generic\n"));
+    for (word, edge) in [
+        ("strict", Edge::Strict),
+        ("clip", Edge::Clip),
+        ("accept", Edge::Accept),
+    ] {
+        for profile in ["generic", "imx95dpu"] {
+            let t = format!("{BASE}profile {profile} edge={word}\n{out}");
+            let x = read(&t).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(x.edge, edge, "{t}");
+            let text = write(&x).unwrap();
+            assert_eq!(read(&text).unwrap(), x);
+            // Only a non-default rule is written.
+            assert_eq!(text.contains(" edge="), edge != Edge::Strict, "{text}");
+        }
+    }
+    for bad in [
+        "profile generic edge=",
+        "profile generic edge=wrap",
+        "profile generic clip",
+        "profile generic edge=clip edge=clip",
+        "profile edge=clip",
+    ] {
+        let t = format!("{BASE}{bad}\n{out}");
+        assert!(
+            matches!(kind_at(&t, 3), ErrorKind::Syntax(_)),
+            "{bad} was not refused"
+        );
+    }
+}
+
+#[test]
 fn refuses_missing_header() {
     assert_eq!(kind_at("", 0), ErrorKind::MissingHeader);
     assert_eq!(kind_at("# only\n", 0), ErrorKind::MissingHeader);
@@ -449,6 +486,7 @@ fn large() -> XCheck {
             text: "maximum size file for the unit test".into(),
         },
         profile: Profile::Generic,
+        edge: Edge::Strict,
         outputs,
         planes,
         groups,

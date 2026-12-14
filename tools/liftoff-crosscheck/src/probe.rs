@@ -43,7 +43,8 @@ use composition_core::limits::MAX_FORMATS;
 use crate::state::rotation;
 use crate::state::BlendMode;
 use crate::xcheck::{
-    BlendSet, FormatDef, Origin, OriginKind, Output, Plane, PlaneKind, Profile, XCheck, ZposDef,
+    BlendSet, Edge, FormatDef, Origin, OriginKind, Output, Plane, PlaneKind, Profile, XCheck,
+    ZposDef,
 };
 use std::fmt;
 
@@ -333,6 +334,7 @@ pub fn convert_opts(text: &str, opts: &Options<'_>) -> Result<Converted, Error> 
                 text,
             },
             profile: Profile::Generic,
+            edge: Edge::Strict,
             outputs,
             planes,
             groups: Vec::new(),

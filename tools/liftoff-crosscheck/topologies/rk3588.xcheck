@@ -28,7 +28,13 @@
 #   probe printed it (only the connected output is modelled).
 xcheck 1
 origin observed 2026-11-28 rk3588-topology.md at commit eab4162; constraints read from rk3588-backend-design.md
-profile generic
+# Edge rule: edge=accept, inferred for this recording from the NanoPC-T6 run
+#   observed 2026-12-13 (docs/liftoff-board-nanopc-t6-2026-12-13.md, frames 25
+#   combo-off-screen and 26 combo-partly-off-screen, prediction R9; same board
+#   and kernel series 6.18.55): VOP2 accepted the wholly off-screen layer and
+#   the partly off-screen one. Not observed on the 2026-11-28 recording.
+#   Model rule `edge=accept` (notes/model-rules.md, rule R7a).
+profile generic edge=accept
 
 # observed 2026-11-28: video_port0, crtc 81, 1920x1080 @ 60.000 Hz
 output 81 1920 1080 60000

@@ -69,11 +69,21 @@ Example notation: `src WxH -> dst x,y WxH z=N`; buffer `WxH fourcc/modifier`. Ex
 - **xcheck field:** layer `src=`, `dst=`; the buffer's size; the output's size.
 - **Reject (a):** `src` empty, negative, or not inside the buffer -> `Einval`, the first offending `SRC_X/Y/W/H`, the plane.
 - **Reject (b):** `dst` with zero width or height -> `Einval`, `CRTC_W` or `CRTC_H`.
-- **Reject (c):** `dst` not inside `0,0,out.w,out.h` -> `Einval`, the first offending `CRTC_X/Y/W/H`. **Open** whether to clip instead; recommended: refuse, so clipping frames stay `skipped` as §7 intends.
+- **Reject (c):** `dst` not inside `0,0,out.w,out.h` -> `Einval`, the first offending `CRTC_X/Y/W/H`. **Open** whether to clip instead; recommended: refuse, so clipping frames stay `skipped` as §7 intends. Since 2026-12-14 the topology chooses: see R7a; (c) is its default `edge=strict`.
 - **Accept:** buffer 1920x1080, `src 1920x1080 -> dst 0,0 1920x1080`.
 - **Reject:** (a) buffer 960x540, `src 1920x1080`; (b) `dst 0,0 0x100`; (c) `dst 100,100 1920x1080`. The last is the second layer of frame `scaled_small` in `fixtures/imx95-synthetic.xcheck` (synthetic); the frame author should know it falls outside the in-output restriction.
 - **Open:** alignment. The design names **no** source or destination alignment rule (even width for YUV, stride, 2-pixel steps) and xcheck has no field for one. The model applies none. A change would need a new field and a design edit; report it, do not invent it.
 - Sub-pixel source: xcheck `src` is whole pixels (§4), so the model never sees fractions.
+
+### R7a. Edge rule (`profile ... edge=`, added 2026-12-14)
+- **Source:** finding L-b of `docs/liftoff-board-ok3572-c-2026-12-13.md` (frames 25 `combo-off-screen` and 26 `combo-partly-off-screen`): the VOP2 kernel accepted a wholly off-screen destination and clipped a partly off-screen one, while the fake replay refused both (observed, ok3572-c, 2026-12-13). The same was observed on BCM2711 (`docs/liftoff-board-rpi4-2026-12-08.md`, H4, 2026-12-08), BCM2712 (`docs/liftoff-board-rpi5-2026-11-29.md`, R7 rows, 2026-11-29) and RK3588 (`docs/liftoff-board-nanopc-t6-2026-12-13.md`, R9, 2026-12-13).
+- **xcheck field:** optional second word of the `profile` line, `profile <name> edge=strict|clip|accept`; absent means `strict`. The writer emits it only when it is not `strict`, so files without it read and write as before. It is a field of the `profile` line, not a record of its own, because both C drivers (`c/driver.c`, `c/real/driver_real.c`) skip `profile` lines whole: no C change is needed, and the C fake (`c/fake_drm.c`) has no model of its own (the Rust model answers every `TEST_ONLY` over the pipe, `c/PROTOCOL.md`), so both sides of a fake replay agree by construction. `tests/driver.rs` (`driver_follows_the_edge_rule_of_the_model`) runs the three rules end to end through libliftoff.
+- **`strict`** (default): R7(c) as written. Every topology, calibration and finding file without the field keeps its verdicts.
+- **`clip`**: `dst` is clipped to `0,0,out.w,out.h` and `src` by the same ratio. Refuse only a `dst` with nothing left (wholly outside, touching an edge from outside included) -> `Einval`, reason `destination wholly outside`.
+- **`accept`**: as `clip`, but a `dst` with nothing left is accepted as an invisible plane, as VOP2 (logging `is invisible`) and vc4 did. The plane still passes R1-R6 and R8-R13.
+- **After clipping** (both `clip` and `accept`): R8 (scaling) and the scaled traits of R13 use the unclipped rectangles, because clipping keeps the ratio (the DRM helper also checks scaling before clipping); R11 (`max_source`) uses the clipped source, rounded up to whole pixels, with the source width following the destination height under a 90/270 rotation; R12 (`full_output`) uses the clipped destination, so an oversized `dst` clipped to exactly the output covers it and an invisible plane never does. An invisible plane still counts towards its R13 groups (inferred; not observed on any board).
+- **Accept / Reject:** on a 100x80 output, `dst -1,0 100x80`: `strict` reject, `clip` and `accept` accept; `dst 100,0 100x80`: `strict` and `clip` reject, `accept` accepts. Unit tests: `src/model.rs` (`edge_*`), `src/xcheck/tests.rs` (`edge_field_of_the_profile_line`).
+- **Set in:** `topologies/rk3572-ok3572-c.xcheck`, `rk3588-nanopc-t6.xcheck`, `rk3588.xcheck`, `bcm2711-rpi4.xcheck`, `bcm2711.xcheck`, `bcm2712.xcheck`, all `edge=accept`, each with its cited report and date (observed on that board, or inferred for a file recorded from the same SoC and driver). `imx95-observed`, `stm32mp257*` and `am62p-verdin` stay `strict` (not set: no observation used here).
 
 ### R8. Scaling limits (`full` only)
 - **Source:** §6 (`full` includes scaling), §4 (`scaling` row: does not map to KMS), §3 (scaling only from a `DriverProfile`).
@@ -141,6 +151,7 @@ Example notation: `src WxH -> dst x,y WxH z=N`; buffer `WxH fourcc/modifier`. Ex
 | R5 | format and modifier | both | `Einval` FB_ID | §6, §7 |
 | R6 | zpos fixed, range, unique | both | `Einval`/`Erange` zpos | §2, §5, §6 |
 | R7 | src/dst bounds | both | `Einval` SRC_*/CRTC_* | §4, §6, §7; alignment open |
+| R7a | edge rule `strict`/`clip`/`accept` | both | `Einval` CRTC_* (`strict`, `clip`) | finding L-b, 2026-12-14 |
 | R8 | scaling | full | `Erange` SRC_*/CRTC_* | §4, §6 |
 | R9 | alpha, blend, rotation | both | `Einval` alpha, pixel blend mode, rotation | §4, §6, §7 |
 | R10 | plane used once | both | `Einval` FB_ID | inferred §6.4 |
