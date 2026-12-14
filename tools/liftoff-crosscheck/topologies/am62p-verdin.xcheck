@@ -1,0 +1,125 @@
+# xcheck v1 topology: Toradex Verdin AM62P (TI AM62P DSS, driver tidss), fresh probe.
+#
+# Source file : fixtures/am62p-verdin-2026-12-14.probe.txt (fresh read-only probe of
+#               the board, kernel 6.6.138-7.6.1 (Toradex vendor kernel), Torizon OS
+#               7.6.1, driver tidss on /dev/dri/card0; the slint-fx-demo container
+#               held card0, no DRM master needed, nothing stopped, no frame
+#               submitted, no commit made)
+# Observed    : 2026-12-14 (planes, outputs mask, blend list, alpha, formats and
+#               modifiers, output 38 1024x600 @ 58.843 Hz on the LVDS-1 connector;
+#               the raw view of the same session showed zpos mutable with current
+#               values 0 and 1, no rotation property, and plane 41 detached)
+# Converted   : `cargo run -- convert` on that fixture, then edited by hand: the
+#               converter's profile-generic constraints (scaling=none,
+#               transforms=normal, zpos=fixed) are replaced by the values tagged
+#               below.
+# Constraints : scaling and the zpos range are NOT printed by the probe as they
+#               are. They are read from source, docs/am62p-dss-limits-source.md
+#               (sections 1, 2 and 5; Toradex vendor tree), tagged "read from
+#               source" or "inferred" below. Not observed on this run.
+# This file gives no hardware claim beyond the recorded dump. A53 portability
+# evidence only; no M1 to M3 claim (the AM62P M3 path is the R5F, not this one).
+#
+# Plane order and ids: the probe printed 31 (primary) and 41 (overlay), both with
+# outputs=0b1, so both reach output 38. The probe's own last line (observed):
+# KEPT output=0 crtc=38 primary=31 overlay=41 cursor=- dropped_reachable=-
+# => 2 planes reach the output, none dropped for MAX_PLANES. No cursor plane.
+# Which pipe is which (read from source, am62p-dss-limits-source.md section 1,
+# .vid_order = { 1, 0 }): the first plane created is hw id 1 (vidl1, the lite
+# pipe) and becomes the primary 31; the second is hw id 0 (vid, the full pipe)
+# and becomes the overlay 41. That 31 is vidl1 and 41 is vid is inferred from
+# that order and the ids; no register was read.
+#
+# zpos: tidss creates a mutable zpos 0..num_planes-1 = 0..1 on both planes,
+# primary included, normalize_zpos = true (read from source, section 5). The raw
+# view printed "zpos: mutable boolean value 0" (31) and "value 1" (41) (observed
+# 2026-12-14): the drm crate (drm-0.15.0 src/control/mod.rs:476-479) types any
+# range property 0..1 as Boolean. composition-drm reads only an UnsignedRange as
+# a writable range (crates/composition-drm/src/lib.rs:597-606), so the probe and
+# the Rust side of `real` see zpos FIXED 0 and 1, not 0..1. This file writes the
+# kernel's range 0..1 (zpos_now = the raw view's values); `real` does not read it.
+# blend=premul,coverage: the kernel's 'pixel blend mode' enum offers Pre-multiplied
+# and Coverage only, no None (observed 2026-12-14 raw view; read from source,
+# section 5). So no plane offers 'opaque'.
+# transforms=normal: no rotation property on either plane (observed 2026-12-14 raw
+# view; read from source, section 5: no rotation property in any tidss file).
+# max_source=none, full_output=0: no per-plane size limit is recorded (read from
+# source, section 4: not read). group: none (no shared scaler between the two
+# pipes in any source read).
+xcheck 1
+origin observed 2026-12-14 fresh probe of the Verdin AM62P (fixtures/am62p-verdin-2026-12-14.probe.txt) at commit a5dd97c; scaling and zpos range read from am62p-dss-limits-source.md
+profile generic
+
+# observed 2026-12-14: crtc 38, LVDS-1 connector (40), 1024x600 @ 58.843 Hz, one mode listed
+output 38 1024 600 58843
+
+# Plane 31 (primary; vidl1, the lite pipe, inferred from .vid_order), probe (observed 2026-12-14): reaches output 38.
+# zpos 0..1 mutable (read from source), current 0 (raw view, observed 2026-12-14).
+# scaling=none: the lite pipe refuses src size != crtc size with -EINVAL (read from source, section 2,
+#   tidss_dispc.c:2192-2199). Written first so that `real`'s "first explicit scaling=" rule picks plane 41's limits.
+plane 31 kind=primary outputs=0x1 zpos=0..1 zpos_now=0 alpha=1 blend=premul,coverage transforms=normal scaling=none max_source=none full_output=0
+  format AR12 0x0
+  format AB12 0x0
+  format RA12 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format RA24 0x0
+  format BA24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XR12 0x0
+  format XB12 0x0
+  format RX12 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format XR24 0x0
+  format XB24 0x0
+  format RX24 0x0
+  format BX24 0x0
+  format XR30 0x0
+  format XB30 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format NV12 0x0
+
+# Plane 41 (overlay; vid, the full pipe, inferred from .vid_order), probe (observed 2026-12-14): reaches output 38,
+# detached at probe time (raw view, observed 2026-12-14). zpos 0..1 mutable (read from source), current 1 (raw view).
+# scaling: upscale 16x = 0x100000, downscale 4x = 0x40000 in 16.16 (read from source, section 2: upscale_limit 16,
+#   downscale_limit_5tap 4; the 5-tap filter applies for an RGB input width up to 1280, which every frame here
+#   meets, inferred; a wider input would fall to 3-tap and 2x). The DRM-level check imposes no scale limit.
+plane 41 kind=overlay outputs=0x1 zpos=0..1 zpos_now=1 alpha=1 blend=premul,coverage transforms=normal scaling=up:0x100000/down:0x40000 max_source=none full_output=0
+  format AR12 0x0
+  format AB12 0x0
+  format RA12 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format RA24 0x0
+  format BA24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XR12 0x0
+  format XB12 0x0
+  format RX12 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format XR24 0x0
+  format XB24 0x0
+  format RX24 0x0
+  format BX24 0x0
+  format XR30 0x0
+  format XB30 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format NV12 0x0

@@ -1,0 +1,318 @@
+# Board frames for the real-device cross-check on the Toradex Verdin AM62P (TI AM62P DSS, driver tidss,
+# A53 Linux path, Torizon OS) (plan docs/wp5-04-crosscheck-plan.md 3.3).
+# A53 portability evidence only; never an M3 frame (M3 is the R5F path).
+# Topology: copied from topologies/am62p-verdin.xcheck (observed 2026-12-14, fresh probe of this board;
+# scaling and the zpos range read from source, see that file's comments).
+# Output 38 = the only CRTC, driving the LVDS-1 connector (observed 2026-12-14), 1024x600 @ 58.843 Hz.
+# Frames: SHAPES ADAPTED FROM i.MX95 M1 via frames/board/rpi5-bcm2712.xcheck and
+# frames/board/stm32mp257f-dk.xcheck (synthetic shape, observed topology). Each frame is the rpi5 / DK
+# frame of the same name with its rectangles rebuilt from the same fractions of the output, the rule of
+# frames/board/rpi4-bcm2711.xcheck: full = W x H, half = W/2 x H/2, top = W/4 x H/4, small = W/8 x H/8
+# (128x75), video = W/4 x H/4 rounded to even; positions are the same fractions of 1024x600, integer
+# quotients truncated (combo-N-layers: step = W/(N+1) and H/(N+1), position = i*step); off-screen at
+# W+16; partly-off-screen at W - small/2. No log line of this board exists for any frame; every frame is
+# labelled synthetic shape.
+# Planes: 2 planes reach output 38 (primary 31, overlay 41; observed 2026-12-14, the probe's KEPT line:
+# dropped_reachable=-). No cursor plane. 2 layers fill the 2 planes exactly, so combo-2-layers is the
+# largest accepted-shape combo here; combo-3-layers .. combo-7-layers keep their rpi5 names and are
+# plane-count cases on this board, and combo-3-layers-beyond-planes (background plus two small layers at
+# quarter steps, one layer more than the 2 planes) is the named plane-count refusal frame. Its rectangles
+# equal combo-3-layers'. Same frame names as the DK file, except that name.
+# zpos: the kernel's zpos is a writable range 0..1 on both planes (read from source); composition-drm reads
+# it as fixed 0 / 1 (drm crate types a 0..1 range as Boolean; see the topology). zpos-bg-on-top-2 uses z
+# 1/0, inside 0..1. The three-layer zpos-* frames keep three layers for the frame set: they are plane-count
+# cases on this board, and their third z value (2) is above the plane range 0..1; the frame exceeds the
+# plane count before the z range matters (as combo-4-layers-beyond-planes on the DK). zpos-sparse-3 equals
+# zpos-distinct-3 in z (no gap is possible), kept for the frame-set name.
+# The topology carries scaling only on plane 41 (vid: up 16x, down 4x; read from source); plane 31 (vidl1,
+# lite) refuses a size change (read from source). `real` applies the first explicit scaling= (plane 41's)
+# to every plane, so the kernel's TEST_ONLY is what refuses a scaled layer on 31. No rotation property:
+# combo-rotate-90 is a transform no plane offers. NV12 is listed on both planes (observed 2026-12-14).
+xcheck 1
+origin observed 2026-12-14 fresh probe of the Verdin AM62P (fixtures/am62p-verdin-2026-12-14.probe.txt); scaling and zpos range read from am62p-dss-limits-source.md; frame shapes synthetic
+profile generic
+
+# observed 2026-12-14: crtc 38, LVDS-1 connector (40), 1024x600 @ 58.843 Hz, one mode listed
+output 38 1024 600 58843
+
+# Plane 31 (primary; vidl1, the lite pipe, inferred from .vid_order), probe (observed 2026-12-14): reaches output 38.
+# zpos 0..1 mutable (read from source), current 0 (raw view, observed 2026-12-14).
+# scaling=none: the lite pipe refuses src size != crtc size with -EINVAL (read from source, section 2,
+#   tidss_dispc.c:2192-2199). Written first so that `real`'s "first explicit scaling=" rule picks plane 41's limits.
+plane 31 kind=primary outputs=0x1 zpos=0..1 zpos_now=0 alpha=1 blend=premul,coverage transforms=normal scaling=none max_source=none full_output=0
+  format AR12 0x0
+  format AB12 0x0
+  format RA12 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format RA24 0x0
+  format BA24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XR12 0x0
+  format XB12 0x0
+  format RX12 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format XR24 0x0
+  format XB24 0x0
+  format RX24 0x0
+  format BX24 0x0
+  format XR30 0x0
+  format XB30 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format NV12 0x0
+
+# Plane 41 (overlay; vid, the full pipe, inferred from .vid_order), probe (observed 2026-12-14): reaches output 38,
+# detached at probe time (raw view, observed 2026-12-14). zpos 0..1 mutable (read from source), current 1 (raw view).
+# scaling: upscale 16x = 0x100000, downscale 4x = 0x40000 in 16.16 (read from source, section 2: upscale_limit 16,
+#   downscale_limit_5tap 4; the 5-tap filter applies for an RGB input width up to 1280, which every frame here
+#   meets, inferred; a wider input would fall to 3-tap and 2x). The DRM-level check imposes no scale limit.
+plane 41 kind=overlay outputs=0x1 zpos=0..1 zpos_now=1 alpha=1 blend=premul,coverage transforms=normal scaling=up:0x100000/down:0x40000 max_source=none full_output=0
+  format AR12 0x0
+  format AB12 0x0
+  format RA12 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format AB15 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format RA24 0x0
+  format BA24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XR12 0x0
+  format XB12 0x0
+  format RX12 0x0
+  format XR15 0x0
+  format XB15 0x0
+  format XR24 0x0
+  format XB24 0x0
+  format RX24 0x0
+  format BX24 0x0
+  format XR30 0x0
+  format XB30 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+  format NV12 0x0
+
+buffer 1 1024 600 XR24 0x0
+buffer 2 512 300 XR24 0x0
+buffer 3 512 300 XR24 0x0
+buffer 4 512 300 AR24 0x0
+buffer 5 256 150 XR24 0x0
+buffer 6 128 75 XR24 0x0
+buffer 7 128 75 XR24 0x0
+buffer 8 128 75 XR24 0x0
+buffer 9 128 75 XR24 0x0
+buffer 10 128 75 XR24 0x0
+buffer 11 128 75 XR24 0x0
+buffer 12 128 75 AR24 0x0
+buffer 13 256 150 NV12 0x0
+buffer 14 128 75 HWLX 0x0
+# synthetic shape adapted from i.MX95 M1: two-planes.log lines 18-19; topology observed, shape synthetic.
+frame two-planes output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,512,300 dst=256,150,512,300 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: rotate-b3.log lines 18-19 (buffer rotation, no transform); topology observed, shape synthetic.
+frame rotate output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,512,300 dst=256,150,512,300 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=0 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-0 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,256,150 dst=0,225,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=900 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-900 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,256,150 dst=192,225,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=1800 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-1800 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,256,150 dst=384,225,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=2700 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-2700 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,256,150 dst=576,225,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step a-over-b; topology observed, shape synthetic.
+frame a-over-b output=38
+  layer buffer=2 src=0,0,512,300 dst=128,75,512,300 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,512,300 dst=384,225,512,300 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step b-over-a; topology observed, shape synthetic.
+frame b-over-a output=38
+  layer buffer=2 src=0,0,512,300 dst=128,75,512,300 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,512,300 dst=384,225,512,300 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step plane-alpha-50; topology observed, shape synthetic.
+frame alpha-plane output=38
+  layer buffer=2 src=0,0,512,300 dst=128,75,512,300 z=1 alpha=32768 blend=opaque transform=normal
+  layer buffer=3 src=0,0,512,300 dst=384,225,512,300 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step pixel-alpha-premultiplied; topology observed, shape synthetic.
+frame alpha-pixel output=38
+  layer buffer=4 src=0,0,512,300 dst=128,75,512,300 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,512,300 dst=384,225,512,300 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-full; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-full output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=2-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-2-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=341,200,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=3-layers (3 layers, more than the 2 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-3-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=512,300,128,75 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=4-layers (4 layers, more than the 2 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-4-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=204,120,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=408,240,128,75 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,128,75 dst=612,360,128,75 z=3 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=5-layers (5 layers, more than the 2 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-5-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=170,100,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=340,200,128,75 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,128,75 dst=510,300,128,75 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,128,75 dst=680,400,128,75 z=4 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=6-layers (6 layers, more than the 2 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-6-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=146,85,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=292,170,128,75 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,128,75 dst=438,255,128,75 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,128,75 dst=584,340,128,75 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,128,75 dst=730,425,128,75 z=5 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=7-layers (7 layers, more than the 2 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-7-layers output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=128,75,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=256,150,128,75 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,128,75 dst=384,225,128,75 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,128,75 dst=512,300,128,75 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,128,75 dst=640,375,128,75 z=5 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,128,75 dst=768,450,128,75 z=6 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-partial; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-partial output=38
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=plane-alpha-50; topology observed, shape synthetic, not observed on this board.
+frame combo-plane-alpha-50 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=32768 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=argb-opaque; topology observed, shape synthetic, not observed on this board.
+frame combo-argb-opaque output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-premultiplied; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-premultiplied output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-coverage; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-coverage output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=coverage transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-upscale-2x output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=downscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-downscale-2x output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,64,37 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=rotate-90; topology observed, shape synthetic, not observed on this board.
+frame combo-rotate-90 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,75,128 z=1 alpha=65535 blend=opaque transform=rot90
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-off-screen output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=1040,0,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=partly-off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-partly-off-screen output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=960,300,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,256,150 dst=512,300,256,150 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12-upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12-upscale-2x output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,256,150 dst=256,150,512,300 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=unsupported-format-HWLX; topology observed, shape synthetic, not observed on this board.
+frame combo-unsupported-format-HWLX output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=14 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z, ascending; a plane-count case on the 2 planes here, the third z (2) is above the plane range 0..1.
+# Both planes zpos 0..1 writable in the kernel (read from source, am62p-dss-limits-source.md section 5); composition-drm reads them as fixed 0 / 1 (observed 2026-12-14, probe).
+frame zpos-distinct-3 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=512,300,128,75 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with z descending in layer order: the bottom layer carries the highest z; a plane-count case on the 2 planes here, the z 2 is above the plane range 0..1.
+# Both planes zpos 0..1 writable in the kernel (read from source, am62p-dss-limits-source.md section 5); composition-drm reads them as fixed 0 / 1 (observed 2026-12-14, probe).
+frame zpos-inverted-3 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=512,300,128,75 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z, bottom at the range minimum; with three distinct values no gap is possible, so the z values equal zpos-distinct-3; kept for the frame-set name; a plane-count case here.
+# Both planes zpos 0..1 writable in the kernel (read from source, am62p-dss-limits-source.md section 5); composition-drm reads them as fixed 0 / 1 (observed 2026-12-14, probe).
+frame zpos-sparse-3 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=512,300,128,75 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): full-screen layer z=1 above a small layer z=0 (the small one is hidden); both z inside the plane range 0..1.
+# Both planes zpos 0..1 writable in the kernel (read from source, am62p-dss-limits-source.md section 5); composition-drm reads them as fixed 0 / 1 (observed 2026-12-14, probe).
+frame zpos-bg-on-top-2 output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=341,200,128,75 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: the i.MX95 combo 7-layers-beyond-planes (background plus one small layer per plane) with 2 planes on the output, so 3 layers are one more than the planes; small layers at quarter steps of the output (synthetic), the rectangles of combo-3-layers; z 0..2 (the layer z 2 is above the plane zpos range 0..1, the frame is a plane-count case either way); topology observed, shape synthetic.
+frame combo-3-layers-beyond-planes output=38
+  layer buffer=1 src=0,0,1024,600 dst=0,0,1024,600 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,128,75 dst=256,150,128,75 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,128,75 dst=512,300,128,75 z=2 alpha=65535 blend=opaque transform=normal
+end

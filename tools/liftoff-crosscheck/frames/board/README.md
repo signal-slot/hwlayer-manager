@@ -138,6 +138,51 @@ the lead `L1-opaque-blend-without-blend-property` of
 Host evidence only; the real-kernel verdicts are predicted in
 `docs/liftoff-board-expect-stm32mp257-source.md` and settled by the board run.
 
+## verdin-am62p.xcheck (35 frames)
+
+Topology of `topologies/am62p-verdin.xcheck` (observed 2026-12-14, fresh
+read-only probe of the Verdin AM62P, `fixtures/am62p-verdin-2026-12-14.probe.txt`,
+kernel 6.6.138-7.6.1, Torizon OS 7.6.1, driver `tidss`, `/dev/dri/card0`;
+scaling and the zpos range read from source, `docs/am62p-dss-limits-source.md`),
+output 38 (LVDS-1 panel), 1024x600 @ 58.843 Hz. This is the A53 Linux path of
+the AM62P; the frames are A53 portability inputs and never M3 frames (M3 is the
+R5F path). 2 planes reach the output (primary 31, the lite `vidl1` pipe, and
+overlay 41, the full `vid` pipe; which pipe is which is inferred from
+`.vid_order`); no cursor plane. Every frame is **synthetic shape adapted from
+i.MX95 M1 via `rpi5-bcm2712.xcheck` and `stm32mp257f-dk.xcheck`, observed
+topology** (comment names the M1 frame), with the rectangles rebuilt from the
+same fractions of the output as in `rpi4-bcm2711.xcheck` (full 1024x600, half
+512x300, top 256x150, small 128x75, NV12 video 256x150; integer quotients
+truncated; `combo-N-layers` at steps of W/(N+1), H/(N+1); off-screen at W+16;
+partly-off-screen at W minus half a small layer). Same frame names as the DK
+file, with differences: `combo-2-layers` is the largest accepted-shape combo
+here, `combo-3-layers` .. `combo-7-layers` are plane-count cases on this board,
+and `combo-3-layers-beyond-planes` (background plus two small layers, one layer
+more than the 2 planes; its rectangles equal `combo-3-layers`') replaces
+`combo-4-layers-beyond-planes` as the named plane-count case.
+
+zpos: tidss gives both planes a writable zpos 0..1 (read from source), but the
+`drm` crate types a 0..1 range as Boolean, so composition-drm (and the probe)
+read zpos as fixed 0 / 1 (observed 2026-12-14; see the topology's comments).
+`zpos-bg-on-top-2` uses z 1/0, inside 0..1. The three-layer `zpos-*` frames
+keep three layers for the frame set: on 2 planes they are plane-count cases,
+and their third z value (2) is above the plane range 0..1, as the layer z 3 of
+the DK's beyond-planes frame. `zpos-sparse-3` equals `zpos-distinct-3` in z.
+Plane 41 carries `scaling=up:0x100000/down:0x40000` (16x up, 4x down, read from
+source); plane 31 (lite) carries none. `real` applies the first explicit
+`scaling=` to every plane, so the kernel's `TEST_ONLY` is what refuses a scaled
+layer on 31. No rotation property, so `combo-rotate-90` asks a transform no
+plane offers. NV12 is listed on both planes (observed 2026-12-14). As in the
+other board files, every layer is `blend=opaque` except the premultiplied top
+layer of `alpha-pixel` and `combo-blend-premultiplied` and the coverage layer of
+`combo-blend-coverage`, while tidss offers no `None` blend mode (observed
+2026-12-14): see
+`docs/liftoff-board-verdin-am62p-2026-12-14.md` for what that does to
+libliftoff's side.
+
+Board run: `docs/liftoff-board-verdin-am62p-2026-12-14.md` (TEST_ONLY only,
+observed 2026-12-14). No fake-driver replay of this file was made.
+
 ## Notes
 
 - Fake-driver results (both model settings) are not a finding of this item;

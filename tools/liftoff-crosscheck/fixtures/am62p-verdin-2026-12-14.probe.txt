@@ -1,0 +1,12 @@
+# source: fresh read-only probe of the Verdin AM62P (composition-drm example `probe`, static aarch64 musl build, /dev/dri/card0, driver tidss 1.0.0, kernel 6.6.138-7.6.1, Torizon OS 7.6.1), run over ssh as the ordinary lease user while the slint-fx-demo container held card0 (CRTC 38 lit by it), no DRM master needed, nothing stopped, no commit
+# commit: a5dd97c
+# observed: 2026-12-14
+# origin: observed
+# note: zpos is printed "fixed" because the drm crate (drm-0.15.0, src/control/mod.rs:476-479) types a range property with min 0 and max 1 as Boolean, and composition-drm reads only an UnsignedRange as a writable range; the raw view of the same session printed "zpos: mutable boolean value 0" (plane 31) and "value 1" (plane 41), and tidss creates zpos as a mutable range 0..num_planes-1 = 0..1 (read from source, docs/am62p-dss-limits-source.md section 5); no truncation (29 formats per plane, below the probe's 32-format cap); redacted with scripts/redact-board-log.sh (no change was needed)
+# the probe text below is the board output with its last line removed (the converter does not read it): "KEPT output=0 crtc=38 primary=31 overlay=41 cursor=- dropped_reachable=-", i.e. 2 planes reach the output, none dropped for MAX_PLANES
+device /dev/dri/card0, driver tidss
+output 0: crtc 38 1024x600 @ 58.843 Hz
+plane 31 Primary: outputs 0b1, zpos fixed 0, plane alpha true, blend [premultiplied, coverage], scaling not claimed
+  formats (29): AR12 AB12 RA12 RG16 BG16 AR15 AB15 AR24 AB24 RA24 BA24 RG24 BG24 AR30 AB30 XR12 XB12 RX12 XR15 XB15 XR24 XB24 RX24 BX24 XR30 XB30 YUYV UYVY NV12
+plane 41 Overlay: outputs 0b1, zpos fixed 1, plane alpha true, blend [premultiplied, coverage], scaling not claimed
+  formats (29): AR12 AB12 RA12 RG16 BG16 AR15 AB15 AR24 AB24 RA24 BA24 RG24 BG24 AR30 AB30 XR12 XB12 RX12 XR15 XB15 XR24 XB24 RX24 BX24 XR30 XB30 YUYV UYVY NV12

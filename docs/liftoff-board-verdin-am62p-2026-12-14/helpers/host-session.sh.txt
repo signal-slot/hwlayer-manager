@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# host side: $1 repo, $2 out dir, $3 bin dir, $4 guard dir on the board (already created, helpers copied)
+set -u
+WORK=${WORK:?}
+REPO=$1; OUT=$2; BIN=$3; G=$4
+B=${BOARD:?}   # the ssh destination from the lease, never written to a file
+restore() {
+  ssh $B -- "sh $G/board-restore.sh $G" > "$WORK/restore-console.txt" 2>&1
+  echo "HOST-RESTORE exit $?" >> "$WORK/restore-console.txt"
+}
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+ssh $B -- "sh $G/board-stop.sh $G" > "$WORK/stop-console.txt" 2>&1
+echo "HOST-STOP exit $?" >> "$WORK/stop-console.txt"
+cd "$REPO"
+BOARD_SSH="$B" bash scripts/liftoff-board-run.sh --bin-dir "$BIN" \
+  --frames tools/liftoff-crosscheck/frames/board/verdin-am62p.xcheck \
+  --device /dev/dri/card0 --iterations 100 --out "$OUT" \
+  > "$WORK/script-stdout.txt" 2> "$WORK/script-stderr.txt"
+echo "RUNNER exit $?" > "$WORK/runner-exit.txt"
