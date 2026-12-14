@@ -234,7 +234,7 @@ SCREEN-HELD FRAME-A 1 of 1 kept stills (20 s into the 30 s hold of run 2) judged
 
 SCREEN-SIGNALLED FRAME-B 1 of 1 kept stills (8.6 s after the signal of run 2 of the second run, with frame B held 20 s after the signal) judged frame-b, matching the harness log (b_presented_after_signal=true, fence-hold-frame-b-shown); the first run's verdict for this line was NO-PICTURE, kept above as history (observed 2026-12-13)
 
-## Second run: frame B held after the signal
+## Second run: frame B held after the signal (observed 2026-12-13)
 
 Added 2026-12-14 board time; the page keeps its dated name and the
 `observed 2026-12-13` tag of plan #429. The board clock read 2026-12-14
