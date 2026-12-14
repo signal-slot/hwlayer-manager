@@ -12,6 +12,10 @@ change. The board stays as found. Earlier pages:
 This is portability evidence (SoW §5.4, §10). It counts toward none of
 M1, M2 or M3, and no row of this page satisfies an acceptance condition of them.
 
+This session never counts toward M1, M2 or M3.
+
+Commit this session was planned against: `7da5d14a`.
+
 Tags: **observed 2026-12-14** (seen in this session), **not run**.
 
 ## Session
@@ -40,12 +44,12 @@ size: none. observed 2026-12-14.
 
 | Row | Log | Picture | Trace | camera-check |
 | --- | --- | --- | --- | --- |
-| A1 | not run | not run | not run | not run |
-| A2 | not run | not run | not run | not run |
-| A3 | not run | not run | not run | not run |
-| A4 | not run | not run | not run | not run |
-| A5 | not run | not run | not run | not run |
-| A6 | not run | not run | not run | not run |
+| A1 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
+| A2 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
+| A3 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
+| A4 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
+| A5 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
+| A6 | not run (not measured) | not run (not measured) | not run (not measured) | not run |
 
 Every leg is not run; no figure was measured, so there is no comparison with
 2026-12-12. No baseline and no raw directory exist for this date.

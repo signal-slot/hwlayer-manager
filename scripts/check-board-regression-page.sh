@@ -15,6 +15,44 @@ out=$(mktemp "${TMPDIR:-.}/cbrp.XXXXXX") || exit 2
 trap 'rm -f "$out"' EXIT HUP INT TERM
 fail() { printf 'fail %s:%s: %s\n' "$f" "$1" "$2" >>"$out"; }
 
+# Exemption: a page whose six A1-A6 rows all have 'not run' in every Log, Picture
+# and Trace cell records a session where nothing ran, so there is nothing to
+# baseline. Such a page needs no .baseline; all other checks still apply.
+nothing_run=$(awk '
+function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+{ sub(/\r$/, "") }
+/^[ \t]*\|/ {
+    line = $0; sub(/^[ \t]*\|/, "", line); sub(/\|[ \t]*$/, "", line)
+    n = split(line, c, "|")
+    for (i = 1; i <= n; i++) c[i] = trim(c[i])
+    if (!hdr) {
+        lo = tolower(line)
+        if (lo ~ /log/ && lo ~ /picture/ && lo ~ /trace/) {
+            hdr = 1
+            for (i = 1; i <= n; i++) {
+                h = tolower(c[i])
+                if (h ~ /log/ && !lc) lc = i
+                else if (h ~ /picture/ && !pc) pc = i
+                else if (h ~ /trace/ && !tc) tc = i
+            }
+        }
+        next
+    }
+    if (c[1] ~ /^A[1-6]([^0-9A-Za-z]|$)/) {
+        r = substr(c[1], 1, 2)
+        if (r in seen) bad = 1
+        seen[r] = 1
+        if (!(lc && pc && tc)) bad = 1
+        split(lc " " pc " " tc, ix, " ")
+        for (k = 1; k <= 3; k++) if (!(ix[k] <= n) || tolower(c[ix[k]]) !~ /^not run([^A-Za-z]|$)/) bad = 1
+    }
+}
+END {
+    cnt = 0
+    for (i = 1; i <= 6; i++) if (("A" i) in seen) cnt++
+    print (hdr && !bad && cnt == 6) ? "yes" : "no"
+}' "$f")
+
 # (1) file name and baseline
 base=${f##*/}
 dir=${f%"$base"}
@@ -27,7 +65,7 @@ board-regression-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
     case $board in
     '' | *[!A-Za-z0-9_-]*) fail 1 "bad board name in file name" ;;
     *)
-        [ -f "${dir}board-regression/$board-$date.baseline" ] ||
+        [ "$nothing_run" = yes ] || [ -f "${dir}board-regression/$board-$date.baseline" ] ||
             fail 1 "baseline ${dir}board-regression/$board-$date.baseline not found"
         ;;
     esac
