@@ -9,13 +9,13 @@ use std::rc::Rc;
 
 use composition_core::{
     BackendError, BackendEvent, BufferId, BufferInfo, Capabilities, DisplayBackend, Frame, Plan,
-    ReadyToken, SubmissionId,
+    ReadyToken, ScaleLimits, SubmissionId,
 };
 use composition_fake::FakeBackend;
 use liftoff_crosscheck::core_side::CoreSide;
 use liftoff_crosscheck::real::{
-    civil_date, classify, errno_name, index_base, parse_liftoff, render, run, timing, AdviseResult,
-    Class, Device, Header, LiftoffFrame, Timing, Verdict,
+    civil_date, classify, drm_options, errno_name, index_base, options_word, parse_liftoff, render,
+    run, timing, AdviseResult, Class, Device, Header, LiftoffFrame, PerPlane, Timing, Verdict,
 };
 use liftoff_crosscheck::xcheck::{self, XCheck};
 
@@ -325,6 +325,9 @@ struct Stub {
     unmakeable: Vec<u32>,
     refuse: fn(&Plan) -> bool,
     refusals: Vec<String>,
+    /// Reported as the scaling of every plane, as `composition-drm` does
+    /// with its one `ScaleLimits`.
+    uniform: Option<ScaleLimits>,
     seen: Rc<RefCell<Seen>>,
 }
 
@@ -337,6 +340,7 @@ impl Stub {
             unmakeable: Vec::new(),
             refuse,
             refusals: Vec::new(),
+            uniform: None,
             seen: Rc::clone(&seen),
         };
         (stub, seen)
@@ -346,6 +350,11 @@ impl Stub {
 impl DisplayBackend for Stub {
     fn capabilities(&mut self, caps: &mut Capabilities) {
         self.fake.capabilities(caps);
+        if self.uniform.is_some() {
+            for plane in caps.planes.as_mut_slice() {
+                plane.scaling = self.uniform;
+            }
+        }
     }
 
     fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
@@ -684,4 +693,122 @@ fn reserved_buffer_ids_are_refused() {
     x.buffers[0].id = 0xFFFF_FF00;
     let (stub, _) = Stub::new(caps(&x), accept_all);
     assert!(run(stub, &x, 1).unwrap_err().contains("reserved"));
+}
+
+// ------------------------------------------------- per-plane scaling limits
+
+/// One 200x100 output. Plane 31 primary, no scaling. Plane 32 overlay that
+/// scales up to 2x, plane 33 overlay that scales up to 8x, plane 34 cursor
+/// without a `scaling=`. Layer 1 is 4x enlarged, layer 2 is 2x enlarged.
+const SCALING: &str = "\
+xcheck 1
+origin synthetic 2026-12-14 per-plane scaling host test, imitates no device
+profile generic
+output 40 200 100 60000
+plane 31 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=opaque,premul transforms=normal scaling=none max_source=none full_output=0
+  format XR24 0x0
+plane 32 kind=overlay outputs=0x1 zpos=fixed:1 alpha=1 blend=opaque,premul transforms=normal scaling=up:0x20000/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+plane 33 kind=overlay outputs=0x1 zpos=fixed:2 alpha=1 blend=opaque,premul transforms=normal scaling=up:0x80000/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+plane 34 kind=cursor outputs=0x1 zpos=fixed:3 alpha=1 blend=opaque,premul transforms=normal scaling=none max_source=none full_output=0
+  format AR24 0x0
+buffer 100 200 100 XR24 0x0
+buffer 101 16 16 AR24 0x0
+buffer 102 16 16 AR24 0x0
+frame four-times output=40
+  layer buffer=100 src=0,0,200,100 dst=0,0,200,100 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=101 src=0,0,16,16 dst=10,10,64,64 z=1 alpha=65535 blend=premul transform=normal
+end
+frame two-times output=40
+  layer buffer=100 src=0,0,200,100 dst=0,0,200,100 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=101 src=0,0,16,16 dst=10,10,32,32 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=102 src=0,0,16,16 dst=100,10,32,32 z=2 alpha=65535 blend=premul transform=normal
+end
+";
+
+fn planes_of(text: &str, name: &str) -> Vec<(usize, u32)> {
+    value(text, name, "engine_planes")
+        .unwrap_or("-")
+        .split(',')
+        .filter_map(|p| {
+            let (layer, plane) = p.split_once(':')?;
+            Some((layer.parse().ok()?, plane.parse().ok()?))
+        })
+        .collect()
+}
+
+fn run_scaling(text: &str, uniform: Option<ScaleLimits>) -> (String, XCheck) {
+    let x = xcheck::read(text).unwrap();
+    let (mut stub, _) = Stub::new(caps(&x), accept_all);
+    stub.uniform = uniform;
+    let result = run(stub, &x, 1).unwrap();
+    (render(&header(false), &x, &result, None).unwrap(), x)
+}
+
+/// The device reports 8x for every plane, as `composition-drm` with one
+/// limit does: the cursor plane must not be offered a scaled layer.
+const EIGHT: ScaleLimits = ScaleLimits {
+    max_upscale: 0x80000,
+    max_downscale: 0x10000,
+};
+
+#[test]
+fn a_cursor_plane_without_scaling_is_not_offered_a_scaled_layer() {
+    let (text, _) = run_scaling(SCALING, Some(EIGHT));
+    // Layer 1 (4x) goes to plane 33 (8x), never to 32 (2x) or the cursor 34.
+    assert_eq!(value(&text, "four-times", "engine"), Some("accept"));
+    assert_eq!(planes_of(&text, "four-times"), vec![(0, 31), (1, 33)]);
+
+    // Without the file's limit on plane 33 the cursor would be the only
+    // plane left that the device calls capable: take plane 33's away.
+    let without = SCALING.replace("scaling=up:0x80000/down:0x10000", "scaling=none");
+    let (text, _) = run_scaling(&without, Some(EIGHT));
+    let planes = planes_of(&text, "four-times");
+    assert!(
+        planes.iter().all(|&(layer, _)| layer != 1),
+        "scaled layer on {planes:?}"
+    );
+}
+
+#[test]
+fn planes_with_different_limits_get_their_own() {
+    let (text, x) = run_scaling(SCALING, Some(EIGHT));
+    // Both layers 2x: plane 32 (2x) and plane 33 (8x) each take one, the
+    // cursor none, though the device said 8x everywhere.
+    assert_eq!(value(&text, "two-times", "engine"), Some("accept"));
+    let planes = planes_of(&text, "two-times");
+    assert!(
+        planes.contains(&(1, 32)) || planes.contains(&(1, 33)),
+        "{planes:?}"
+    );
+    assert!(planes.iter().all(|&(_, plane)| plane != 34), "{planes:?}");
+    assert_eq!(planes.len(), 3, "{planes:?}");
+
+    // The capabilities the engine plans with carry each plane's own limits.
+    let mut wrapped = PerPlane::new(Stub::new(caps(&x), accept_all).0, &x);
+    let mut got = Capabilities::default();
+    wrapped.capabilities(&mut got);
+    let scaling = |id: u32| got.planes.iter().find(|p| p.id.0 == id).unwrap().scaling;
+    assert_eq!(scaling(31), None);
+    assert_eq!(
+        scaling(32),
+        Some(ScaleLimits {
+            max_upscale: 0x20000,
+            max_downscale: 0x10000
+        })
+    );
+    assert_eq!(scaling(33), Some(EIGHT));
+    assert_eq!(scaling(34), None);
+}
+
+#[test]
+fn the_header_lists_the_limits_per_plane() {
+    let x = xcheck::read(SCALING).unwrap();
+    let word = options_word(&drm_options(&x), &x);
+    assert_eq!(
+        word,
+        "profile=Generic scaling=31=none,32=up:0x20000/down:0x10000,33=up:0x80000/down:0x10000,34=none"
+    );
+    assert_eq!(drm_options(&x).scaling, None);
 }

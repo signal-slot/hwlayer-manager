@@ -188,11 +188,18 @@ What it does per frame of the file (`N` iterations each, default 100):
   `N`, the date and the build profile; a time is that dated measurement and
   nothing more.
 
-Inputs taken from the file: buffers, frames, the `profile` line and, as the
-scaling limits of all planes, the first explicit `scaling=` of its plane lines
-(KMS reports no limits; without them no plane is offered a scaled layer). The
-**capabilities are the device's**, not the file's plane lines, and a frame's
-`output=` must be a CRTC id of the device (else `skipped=unknown-output`).
+Inputs taken from the file: buffers, frames, the `profile` line and the
+scaling limits **per plane**: each plane line's own `scaling=` (a plane
+without one, the cursor included, gets none; KMS reports no limits, and
+without them a plane is offered no scaled layer). `composition-drm` takes one
+limit for all planes, so `real` leaves that option unset and wraps the device
+(`PerPlane`) so that the capabilities seen by `advise`, the static planner and
+`Engine` carry each file plane's limits, matched by plane id (planes not in
+the file keep the device's; under `profile imx95dpu` nothing is overridden).
+The header's `options` line lists them as `scaling=<plane-id>=<limits>,...`.
+The rest of the **capabilities are the device's**, not the file's plane lines,
+and a frame's `output=` must be a CRTC id of the device (else
+`skipped=unknown-output`).
 Each `buffer` line becomes a dumb buffer (XR24, AR24, XB24, AB24, RG16) or,
 for NV12, NV21, NV16 and NV61, one 8-bit dumb buffer imported again as a
 two-plane DMA-BUF; a buffer that cannot be made is a `# note:` line and its

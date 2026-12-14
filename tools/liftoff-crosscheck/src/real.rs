@@ -27,10 +27,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use composition_core::planner::{plan as static_plan, plan_with};
 use composition_core::{
-    advise, Advice, AdviceError, AdviseOptions, Assignment, BackendError, BlendMode, Blocker,
-    BufferId, BufferInfo, BufferLookup, Capabilities, ComposeTarget, DisplayBackend, Engine, Error,
-    Frame, Layer, Modifier, OutputId, PixelFormat, Placement, Plan, PlanError, ScaleLimits,
-    SearchLimits, Size, Transform, Verdict as CoreVerdict, ALPHA_OPAQUE,
+    advise, Advice, AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendMode,
+    Blocker, BufferId, BufferInfo, BufferLookup, Capabilities, ComposeTarget, DisplayBackend,
+    Engine, Error, Frame, Layer, Modifier, OutputId, PixelFormat, Placement, Plan, PlanError,
+    ReadyToken, ScaleLimits, SearchLimits, Size, SubmissionId, Transform, Verdict as CoreVerdict,
+    ALPHA_OPAQUE,
 };
 use composition_drm::{DmabufPlane, DriverProfile, DrmBackend, DrmFailure, DrmOptions};
 use drm::control::Device as _;
@@ -176,20 +177,13 @@ impl Device for DrmBackend {
     }
 }
 
-/// The backend options a frame file implies: its `profile`, and as the
-/// scaling limits of all planes the first explicit `scaling=` of its plane
-/// lines (KMS reports none, and without limits no plane is offered a scaled
-/// layer). The kernel's `TEST_ONLY` answer stays the final word.
+/// The backend options a frame file implies: its `profile`. The scaling
+/// limits are not here: `composition-drm` takes one limit for all planes,
+/// so `real` applies the file's per-plane `scaling=` itself ([`PerPlane`]).
+/// The kernel's `TEST_ONLY` answer stays the final word.
 pub fn drm_options(x: &XCheck) -> DrmOptions {
     DrmOptions {
-        scaling: x
-            .planes
-            .iter()
-            .find_map(|p| p.scaling)
-            .map(|s| ScaleLimits {
-                max_upscale: s.up,
-                max_downscale: s.down,
-            }),
+        scaling: None,
         profile: match x.profile {
             Profile::Generic => DriverProfile::Generic,
             Profile::Imx95Dpu => DriverProfile::Imx95Dpu,
@@ -197,12 +191,113 @@ pub fn drm_options(x: &XCheck) -> DrmOptions {
     }
 }
 
-/// The options of [`drm_options`] as printed in the header.
-pub fn options_word(options: &DrmOptions) -> String {
-    let scaling = options.scaling.map_or_else(
-        || "none".to_string(),
-        |s| format!("up:{:#x}/down:{:#x}", s.max_upscale, s.max_downscale),
-    );
+/// The scaling limits of one plane line: its own `scaling=`, or none (KMS
+/// reports no limits, and without them a plane is offered no scaled layer).
+fn plane_limits(plane: &xcheck::Plane) -> Option<ScaleLimits> {
+    plane.scaling.map(|s| ScaleLimits {
+        max_upscale: s.up,
+        max_downscale: s.down,
+    })
+}
+
+/// A device whose capabilities carry the scaling limits of the frame file's
+/// plane lines, matched by plane id, whatever the inner device reports.
+/// A plane that is not in the file keeps what the device says. Under the
+/// `imx95dpu` profile (no explicit scaling in the file) nothing is changed.
+/// Checks, commits and events are the inner device's.
+pub struct PerPlane<D> {
+    inner: D,
+    limits: Vec<(u32, Option<ScaleLimits>)>,
+}
+
+impl<D> PerPlane<D> {
+    /// Wraps `inner` with the plane lines of `x`.
+    pub fn new(inner: D, x: &XCheck) -> Self {
+        let limits = match x.profile {
+            Profile::Generic => x.planes.iter().map(|p| (p.id, plane_limits(p))).collect(),
+            Profile::Imx95Dpu => Vec::new(),
+        };
+        Self { inner, limits }
+    }
+}
+
+impl<D: DisplayBackend> DisplayBackend for PerPlane<D> {
+    fn capabilities(&mut self, caps: &mut Capabilities) {
+        self.inner.capabilities(caps);
+        for plane in caps.planes.as_mut_slice() {
+            if let Some((_, scaling)) = self.limits.iter().find(|(id, _)| *id == plane.id.0) {
+                plane.scaling = *scaling;
+            }
+        }
+    }
+
+    fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
+        self.inner.check(frame, plan)
+    }
+
+    fn commit(
+        &mut self,
+        submission: SubmissionId,
+        frame: &Frame<'_>,
+        plan: &Plan,
+    ) -> Result<(), BackendError> {
+        self.inner.commit(submission, frame, plan)
+    }
+
+    fn poll_event(&mut self) -> Option<BackendEvent> {
+        self.inner.poll_event()
+    }
+
+    fn waits_for_readiness(&self) -> bool {
+        self.inner.waits_for_readiness()
+    }
+
+    fn set_readiness(&mut self, buffer: BufferId, token: ReadyToken) -> Result<(), BackendError> {
+        self.inner.set_readiness(buffer, token)
+    }
+
+    fn clear_readiness(&mut self, buffer: BufferId) {
+        self.inner.clear_readiness(buffer);
+    }
+
+    fn readiness_failed(&mut self, token: ReadyToken) {
+        self.inner.readiness_failed(token);
+    }
+}
+
+impl<D: Device> Device for PerPlane<D> {
+    fn driver_name(&self) -> String {
+        self.inner.driver_name()
+    }
+
+    fn add_buffer(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), String> {
+        self.inner.add_buffer(buffer, info)
+    }
+
+    fn take_refusals(&mut self) -> Vec<String> {
+        self.inner.take_refusals()
+    }
+}
+
+/// The options of [`drm_options`] as printed in the header, with the scaling
+/// limits per plane (`plane<id>=up:<hex>/down:<hex>` or `none`).
+pub fn options_word(options: &DrmOptions, x: &XCheck) -> String {
+    let scaling = match x.profile {
+        Profile::Imx95Dpu => "profile".to_string(),
+        Profile::Generic if x.planes.is_empty() => "none".to_string(),
+        Profile::Generic => x
+            .planes
+            .iter()
+            .map(|p| {
+                let s = plane_limits(p).map_or_else(
+                    || "none".to_string(),
+                    |s| format!("up:{:#x}/down:{:#x}", s.max_upscale, s.max_downscale),
+                );
+                format!("{}={s}", p.id)
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+    };
     format!("profile={} scaling={scaling}", word(&options.profile))
 }
 
@@ -746,7 +841,9 @@ fn nanos(start: Instant) -> u64 {
 pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, String> {
     let iterations = iterations.max(1);
     let driver = device.driver_name();
-    let mut engine = Engine::new(device);
+    // Each plane gets its own limits from the file, for `advise`, the static
+    // planner and the engine alike (the engine reads them from the device).
+    let mut engine = Engine::new(PerPlane::new(device, x));
     let caps = *engine.capabilities();
     let mut notes = Vec::new();
 
