@@ -44,7 +44,16 @@
 # evidence only; no M1 to M3 claim.
 xcheck 1
 origin observed 2026-12-13 fresh read-only probe of the OK3572-C (fixtures/rk3572-ok3572-c-2026-12-13.probe.txt) at commit a3f124f; zpos_now from the raw probe; transforms/scaling/max_source read from rk3572-display-source.md
-profile generic
+# Edge rule   : edge=accept, observed 2026-12-13 on this board
+#   (docs/liftoff-board-ok3572-c-2026-12-13.md, frames 25 combo-off-screen and
+#   26 combo-partly-off-screen, §5.1 and §5.2, finding L-b): the VOP2 kernel
+#   accepted libliftoff's request with the wholly off-screen layer on cursor 77
+#   (logging `is invisible`) and accepted the partly off-screen layer, which
+#   the driver clips.
+#   Fully off-screen destination: accepted as an invisible plane; partly
+#   off-screen: clipped. Model rule `edge=accept` (tools/liftoff-crosscheck/
+#   notes/model-rules.md, rule R7a).
+profile generic edge=accept
 # observed 2026-12-13: video port 0 (PORT_ID 0), CRTC 94, driving HDMI-A-1 (connector 230, connected), 1920x1080 @ 60.000 Hz
 output 94 1920 1080 60000
 # observed 2026-12-13: video port 1 (PORT_ID 1), CRTC 141, driving DSI-1 (connector 257, connected), 1024x600 @ 56.059 Hz

@@ -41,7 +41,14 @@
 # no 'group' line (design section 4: no scaler group needed).
 xcheck 1
 origin observed 2026-12-13 fresh probe of the NanoPC-T6 (fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt) at commit 2629a62; scaling/max_source/zpos_now read from rk3588-backend-design.md
-profile generic
+# Edge rule   : edge=accept, observed 2026-12-13 on this board
+#   (docs/liftoff-board-nanopc-t6-2026-12-13.md, frames 25 combo-off-screen and
+#   26 combo-partly-off-screen, prediction R9): the VOP2 kernel accepted the
+#   wholly off-screen layer on plane 75 and the partly off-screen one.
+#   Fully off-screen destination: accepted as an invisible plane; partly
+#   off-screen: clipped. Model rule `edge=accept` (tools/liftoff-crosscheck/
+#   notes/model-rules.md, rule R7a).
+profile generic edge=accept
 
 # observed 2026-12-13: video_port0, crtc 81, 1920x1080 @ 60.000 Hz
 output 81 1920 1080 60000

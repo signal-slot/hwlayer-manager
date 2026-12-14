@@ -7,7 +7,8 @@
 //! a file the engine's limits cannot represent is an error, never truncated.
 //!
 //! Record order (each record may refer only to earlier ones):
-//! `xcheck 1`, `origin`, optional `profile`, `output`s, `plane`s (each followed
+//! `xcheck 1`, `origin`, optional `profile` (with an optional
+//! `edge=strict|clip|accept` field, [`Edge`]), `output`s, `plane`s (each followed
 //! by its `format` lines), `group`s, `buffer`s, `frame`s (each holding `layer`
 //! lines and closed by `end`). The writer emits exactly this order.
 //!
@@ -58,6 +59,22 @@ pub enum Profile {
     Generic,
     /// `DriverProfile::Imx95Dpu`.
     Imx95Dpu,
+}
+
+/// What the fake kernel does with a destination that crosses or leaves the
+/// output: the optional `edge=` field of the `profile` line (default
+/// `strict`). Only the model reads it; the C drivers ignore `profile` lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Edge {
+    /// Refuse any destination not wholly inside the output (`EINVAL`).
+    #[default]
+    Strict,
+    /// Clip the destination to the output, and the source by the same
+    /// ratio; refuse (`EINVAL`) only a destination with nothing left.
+    Clip,
+    /// As `Clip`, but a destination with nothing left is accepted as an
+    /// invisible plane, as the VOP2 and vc4 kernels did.
+    Accept,
 }
 
 /// An `output` line.
@@ -244,6 +261,8 @@ pub struct XCheck {
     pub origin: Origin,
     /// Driver profile (default `generic`).
     pub profile: Profile,
+    /// Edge rule of the model (`profile ... edge=`, default `strict`).
+    pub edge: Edge,
     /// Outputs; order is the core output index.
     pub outputs: Vec<Output>,
     /// Planes.
@@ -567,6 +586,7 @@ struct Reader {
     open_frame: Option<(usize, Frame)>,
     frame_names: HashSet<String>,
     profile: Option<(usize, Profile)>,
+    edge: Edge,
     first_explicit: Option<usize>,
 }
 
@@ -616,6 +636,7 @@ impl Reader {
         Ok(XCheck {
             origin,
             profile,
+            edge: self.edge,
             outputs: self.outputs,
             planes: self.planes,
             groups: self.groups,
@@ -657,10 +678,21 @@ impl Reader {
         if self.profile.is_some() {
             return err(line, ErrorKind::Duplicate("profile".into()));
         }
-        let p = match a {
-            ["generic"] => Profile::Generic,
-            ["imx95dpu"] => Profile::Imx95Dpu,
+        let (name, edge) = match a {
+            [name] => (*name, None),
+            [name, edge] => (*name, Some(*edge)),
+            _ => return syntax(line, "profile wants <name> [edge=strict|clip|accept]"),
+        };
+        let p = match name {
+            "generic" => Profile::Generic,
+            "imx95dpu" => Profile::Imx95Dpu,
             _ => return syntax(line, "bad profile (want generic or imx95dpu)"),
+        };
+        self.edge = match edge {
+            None | Some("edge=strict") => Edge::Strict,
+            Some("edge=clip") => Edge::Clip,
+            Some("edge=accept") => Edge::Accept,
+            Some(_) => return syntax(line, "bad edge (want edge=strict|clip|accept)"),
         };
         self.profile = Some((line, p));
         Ok(())
@@ -1030,7 +1062,12 @@ pub fn write(x: &XCheck) -> Result<String, Error> {
         Profile::Generic => "generic",
         Profile::Imx95Dpu => "imx95dpu",
     };
-    let _ = writeln!(s, "profile {profile}");
+    let edge = match x.edge {
+        Edge::Strict => "",
+        Edge::Clip => " edge=clip",
+        Edge::Accept => " edge=accept",
+    };
+    let _ = writeln!(s, "profile {profile}{edge}");
     for o in &x.outputs {
         let _ = writeln!(
             s,

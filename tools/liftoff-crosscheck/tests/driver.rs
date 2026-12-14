@@ -176,8 +176,14 @@ fn serve_in_driver_mode_writes_no_answers() {
     assert_eq!(run.requests[0].1, None);
 }
 
-/// Builds the driver, or says why not (then the test is skipped).
+/// Builds the driver once per test binary (tests run in parallel and share
+/// the build directory), or says why not (then the test is skipped).
 fn driver() -> Option<PathBuf> {
+    static BUILT: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    BUILT.get_or_init(build_driver).clone()
+}
+
+fn build_driver() -> Option<PathBuf> {
     for tool in ["gcc", "ninja", "meson"] {
         if Command::new(tool).arg("--version").output().is_err() {
             eprintln!("SKIP driver integration test: {tool} not found");
@@ -248,6 +254,54 @@ fn driver_on_minimal_file() {
                 (&a.planes, a.placed, &a.apply),
                 (&b.planes, b.placed, &b.apply)
             );
+        }
+    }
+}
+
+/// The edge rule (`profile generic edge=`) end to end: the C driver reads a
+/// file carrying it (it ignores `profile` lines), libliftoff asks, the Rust
+/// model answers by the rule. Off-screen layers go to a plane only where
+/// the rule lets the model accept them.
+#[test]
+fn driver_follows_the_edge_rule_of_the_model() {
+    use liftoff_crosscheck::compare::ModelCommit;
+    use liftoff_crosscheck::model::{Model, Setting};
+    let Some(driver) = driver() else { return };
+    let base = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("c/testdata/minimal.xcheck"),
+    )
+    .unwrap();
+    let frames = "\
+frame partly-off output=40
+  layer buffer=100 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=101 src=0,0,640,480 dst=1700,100,640,480 z=1 alpha=65535 blend=premul transform=normal
+end
+frame wholly-off output=40
+  layer buffer=100 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=101 src=0,0,640,480 dst=1920,100,640,480 z=1 alpha=65535 blend=premul transform=normal
+end
+";
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("edge-rule");
+    std::fs::create_dir_all(&dir).unwrap();
+    // (edge, layers placed in partly-off, in wholly-off)
+    for (edge, partly, wholly) in [("strict", 1, 1), ("clip", 2, 1), ("accept", 2, 2)] {
+        let text = base.replace(
+            "\nprofile generic\n",
+            &format!("\nprofile generic edge={edge}\n"),
+        );
+        let text = format!("{}{frames}", &text[..text.find("frame one-layer").unwrap()]);
+        let path = dir.join(format!("edge-{edge}.xcheck"));
+        std::fs::write(&path, &text).unwrap();
+        let file = liftoff_crosscheck::xcheck::read(&text).unwrap();
+        for setting in [Setting::Structural, Setting::Full] {
+            let model = Model::new(&file, setting).unwrap();
+            let answer = ModelCommit {
+                model: &model,
+                output: 40,
+            };
+            let run = run_driver(&driver, &path, Mode::Pipe, &answer).unwrap();
+            let placed: Vec<u32> = run.frames.iter().map(|f| f.placed).collect();
+            assert_eq!(placed, [partly, wholly], "edge={edge} {setting:?}");
         }
     }
 }

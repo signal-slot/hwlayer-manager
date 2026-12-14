@@ -43,7 +43,12 @@ origin observed 2026-12-03 docs/linux-board-scenarios-rpi4-2026-12-03.md and its
 # booted with. A source reading, not a board reading of the current property.
 # formats: the 32 pairs as the record printed them, in record order. The record reports no
 # modifiers (bare fourccs), so 0x0 (linear) is a placeholder, not an observation.
-profile generic
+# Edge rule: edge=accept, observed 2026-12-08 on the Raspberry Pi 4 (vc4, kernel
+# 6.12.62; docs/liftoff-board-rpi4-2026-12-08.md, frames 25 combo-off-screen and
+# 26 combo-partly-off-screen, prediction H4): vc4 accepted the wholly off-screen
+# layer on plane 686 and clipped the partly off-screen one, which the fake replay
+# had refused. Model rule `edge=accept` (notes/model-rules.md, rule R7a).
+profile generic edge=accept
 output 100 1080 1080 60069
 plane 89 kind=primary outputs=0x1 zpos=fixed:0 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
   format XR24 0x0000000000000000

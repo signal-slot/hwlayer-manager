@@ -6,7 +6,12 @@ origin observed 2026-11-28 docs/platform-capabilities.md at commit eab4162; cons
 # No frames in this file.
 # Planes are the 16 of probe's cut view (MAX_PLANES = 16), not the kernel's 56 (4 primaries, first 12 overlays by id).
 # Output: the one connected CRTC (HDMI, 1920x1080). Masks as recorded: 0x1 reaches it, 0x0 other CRTCs.
-profile generic
+# Edge rule: edge=accept, observed 2026-11-29 on the Raspberry Pi 5 (vc4;
+# docs/liftoff-board-rpi5-2026-11-29.md, frames 25 combo-off-screen and 26
+# combo-partly-off-screen, rule R7): vc4 accepted a destination wholly outside the
+# output (plane 657) and clipped a partly outside one, which the fake replay had
+# refused. Model rule `edge=accept` (notes/model-rules.md, rule R7a).
+profile generic edge=accept
 output 94 1920 1080 60000
 # Cursor planes: the recorded probe view lists none (hvs-backend-design.md section 3: the extra
 # per-CRTC planes were not typed). If one is added later keep it here; cross-check v1 does not

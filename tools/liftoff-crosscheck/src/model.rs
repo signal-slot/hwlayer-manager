@@ -17,7 +17,10 @@
 //!   in the plane's `outputs` mask; the framebuffer exists and its
 //!   format/modifier is in the plane's list; source and destination are not
 //!   empty; the destination lies inside the output (frames are restricted to
-//!   layers inside the output, design section 7); `zpos` equals the fixed
+//!   layers inside the output, design section 7), or, under the file's
+//!   [`Edge`] rule `clip`, keeps a visible part after clipping to the output,
+//!   or, under `accept`, may lie anywhere (see "Edge rule" below); `zpos`
+//!   equals the fixed
 //!   value or lies in the range, and enabled planes use distinct `zpos`;
 //!   `alpha` other than opaque needs the plane's alpha property; the blend
 //!   mode is listed (a plane that lists none accepts [`BlendMode::Opaque`],
@@ -29,6 +32,20 @@
 //!   holds.
 //!
 //! Disabled planes (`fb == None`) only have to exist and be unique.
+//!
+//! Edge rule (`profile <name> edge=strict|clip|accept`, default `strict`):
+//!
+//! * `strict`: a destination not wholly inside the output is refused
+//!   (`EINVAL`), as before the rule existed;
+//! * `clip`: the destination is clipped to the output and the source by the
+//!   same ratio; a destination with nothing left is refused (`EINVAL`);
+//! * `accept`: as `clip`, but a destination with nothing left is accepted as
+//!   an invisible plane (it still passes every other rule).
+//!
+//! After clipping, the source limit uses the clipped source (rounded up to
+//! whole pixels) and `full_output` the clipped destination; the scaling rule
+//! and the scaled traits of a layer use the unclipped rectangles (clipping
+//! keeps the ratio). An invisible plane still counts towards its groups.
 
 use std::collections::HashSet;
 
@@ -37,7 +54,7 @@ use composition_core::types::PlaneId;
 use composition_drm::DriverProfile;
 
 use crate::state::{rotation, BlendMode, PlaneState};
-use crate::xcheck::{Consumers, PlaneKind, Profile, ScaleDef, XCheck, ZposDef};
+use crate::xcheck::{Consumers, Edge, PlaneKind, Profile, ScaleDef, XCheck, ZposDef};
 
 /// Which rules the model enforces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,18 +257,28 @@ impl<'a> Model<'a> {
                 );
             }
             let c = st.crtc;
-            let inside = c.x >= 0
-                && c.y >= 0
-                && i64::from(c.x) + i64::from(c.w) <= i64::from(out.width)
-                && i64::from(c.y) + i64::from(c.h) <= i64::from(out.height);
-            if !inside {
-                return refuse(
-                    Errno::Einval,
-                    format!(
-                        "plane {id}: destination outside the {}x{} output",
-                        out.width, out.height
-                    ),
-                );
+            let vis = visible(c, out.width, out.height);
+            let inside = vis == Some((i64::from(c.x), i64::from(c.y), c.w, c.h));
+            match (file.edge, vis) {
+                (Edge::Strict, _) if !inside => {
+                    return refuse(
+                        Errno::Einval,
+                        format!(
+                            "plane {id}: destination outside the {}x{} output",
+                            out.width, out.height
+                        ),
+                    );
+                }
+                (Edge::Clip, None) => {
+                    return refuse(
+                        Errno::Einval,
+                        format!(
+                            "plane {id}: destination wholly outside the {}x{} output (edge=clip)",
+                            out.width, out.height
+                        ),
+                    );
+                }
+                _ => {}
             }
 
             // zpos.
@@ -329,9 +356,17 @@ impl<'a> Model<'a> {
                 );
             }
             if let Some((mw, mh)) = rule.max_source {
-                // Whole pixels, a fractional source rounds up.
-                let w = (u64::from(st.src.w) + 0xFFFF) >> 16;
-                let h = (u64::from(st.src.h) + 0xFFFF) >> 16;
+                // The visible source, clipped by the destination's ratio; on
+                // a 90/270 rotation the source width follows the
+                // destination height. Whole pixels, a fraction rounds up.
+                let (vw, vh) = vis.map_or((0, 0), |(_, _, w, h)| (w, h));
+                let (fw, fh) = if rot & (rotation::ROTATE_90 | rotation::ROTATE_270) != 0 {
+                    ((vh, c.h), (vw, c.w))
+                } else {
+                    ((vw, c.w), (vh, c.h))
+                };
+                let w = clipped_px(st.src.w, fw);
+                let h = clipped_px(st.src.h, fh);
                 if w > u64::from(mw) || h > u64::from(mh) {
                     return refuse(
                         Errno::Erange,
@@ -339,7 +374,7 @@ impl<'a> Model<'a> {
                     );
                 }
             }
-            if plane.full_output && (c.x, c.y, c.w, c.h) != (0, 0, out.width, out.height) {
+            if plane.full_output && vis != Some((0, 0, out.width, out.height)) {
                 return refuse(
                     Errno::Einval,
                     format!("plane {id}: must cover the whole output"),
@@ -375,6 +410,30 @@ impl<'a> Model<'a> {
         }
         Ok(())
     }
+}
+
+/// The visible part `(x, y, w, h)` of destination `c` on a `width` x
+/// `height` output, `None` when nothing is left.
+fn visible(c: crate::state::Rect, width: u32, height: u32) -> Option<(i64, i64, u32, u32)> {
+    let x0 = i64::from(c.x).max(0);
+    let y0 = i64::from(c.y).max(0);
+    let x1 = (i64::from(c.x) + i64::from(c.w)).min(i64::from(width));
+    let y1 = (i64::from(c.y) + i64::from(c.h)).min(i64::from(height));
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    // Both differences are at most the output size, a u32.
+    let w = u32::try_from(x1 - x0).ok()?;
+    let h = u32::try_from(y1 - y0).ok()?;
+    Some((x0, y0, w, h))
+}
+
+/// Whole pixels of the 16.16 source length `src16` after keeping `part` of
+/// `whole` destination pixels (`part <= whole`, `whole > 0`), rounded up.
+fn clipped_px(src16: u32, (part, whole): (u32, u32)) -> u64 {
+    let kept16 = (u128::from(src16) * u128::from(part)).div_ceil(u128::from(whole));
+    // kept16 <= src16, so it fits in a u64.
+    u64::try_from((kept16 + 0xFFFF) >> 16).unwrap_or(u64::MAX)
 }
 
 /// Whether scaling `src16` (16.16 source length) to `dst` pixels is outside
@@ -856,6 +915,179 @@ mod tests {
             full.check(1, &[sized(st(10, 1, 0), 50, 40, 100, 80)]),
             Ok(())
         );
+    }
+
+    /// `one_plane(rest)` with `profile generic edge=<edge>`.
+    fn edge_plane(edge: &str, rest: &str) -> XCheck {
+        let text = format!(
+            "xcheck 1\norigin synthetic 2026-12-14 edge rule unit test\n\
+             profile generic edge={edge}\noutput 1 100 80 60000\n{}\
+             buffer 1 100 80 AR24 0x0\nbuffer 4 100 80 AR24 0x1\n",
+            pl(10, "primary", rest)
+        );
+        read(&text).unwrap_or_else(|e| panic!("{e}\n{text}"))
+    }
+
+    /// Plane 10 with its destination moved to `(x, y)`, size unchanged.
+    fn at(x: i32, y: i32) -> PlaneState {
+        let mut s = st(10, 1, 0);
+        s.crtc.x = x;
+        s.crtc.y = y;
+        s
+    }
+
+    /// Partly outside on each edge, and wholly outside on each edge
+    /// (touching the edge from outside is wholly outside).
+    const PARTLY: [(i32, i32); 4] = [(-1, 0), (0, -1), (1, 0), (0, 1)];
+    const WHOLLY: [(i32, i32); 6] = [
+        (-100, 0),
+        (0, -80),
+        (100, 0),
+        (0, 80),
+        (500, 500),
+        (-1000, -1000),
+    ];
+
+    #[test]
+    fn edge_rule_defaults_to_strict() {
+        assert_eq!(one_plane(BASE).edge, Edge::Strict);
+        let f = edge_plane("strict", BASE);
+        assert_eq!(f.edge, Edge::Strict);
+        for m in both(&f) {
+            assert_eq!(m.check(1, &[st(10, 1, 0)]), Ok(()));
+            for (x, y) in PARTLY.iter().chain(&WHOLLY) {
+                let r = m.check(1, &[at(*x, *y)]).unwrap_err();
+                assert_eq!(r.errno, Errno::Einval, "{x},{y}");
+                assert!(r.reason.contains("destination outside"), "{}", r.reason);
+            }
+        }
+    }
+
+    #[test]
+    fn edge_clip_keeps_the_visible_part_and_refuses_nothing_left() {
+        let f = edge_plane("clip", BASE);
+        assert_eq!(f.edge, Edge::Clip);
+        for m in both(&f) {
+            assert_eq!(m.check(1, &[st(10, 1, 0)]), Ok(()));
+            for (x, y) in PARTLY {
+                // scaling=none: the clipped source keeps the 1:1 ratio.
+                assert_eq!(m.check(1, &[at(x, y)]), Ok(()), "{x},{y}");
+            }
+            // A destination larger than the output on every side.
+            let mut big = sized(st(10, 1, 0), 300, 240, 300, 240);
+            big.crtc.x = -100;
+            big.crtc.y = -80;
+            assert_eq!(m.check(1, &[big]), Ok(()));
+            for (x, y) in WHOLLY {
+                let r = m.check(1, &[at(x, y)]).unwrap_err();
+                assert_eq!(r.errno, Errno::Einval, "{x},{y}");
+                assert!(r.reason.contains("wholly outside"), "{}", r.reason);
+            }
+            // Empty rectangles are refused before any clipping.
+            let mut s = at(-1, 0);
+            s.crtc.w = 0;
+            assert_eq!(errno(m.check(1, &[s])), Errno::Einval);
+            let mut s = at(-1, 0);
+            s.src.h = 0;
+            assert_eq!(errno(m.check(1, &[s])), Errno::Einval);
+        }
+    }
+
+    #[test]
+    fn edge_accept_takes_invisible_planes_but_checks_the_rest() {
+        let f = edge_plane("accept", BASE);
+        assert_eq!(f.edge, Edge::Accept);
+        for m in both(&f) {
+            for (x, y) in PARTLY.iter().chain(&WHOLLY) {
+                assert_eq!(m.check(1, &[at(*x, *y)]), Ok(()), "{x},{y}");
+            }
+            // An invisible plane still passes every other rule.
+            let mut s = at(100, 0);
+            s.zpos = 1;
+            assert_eq!(errno(m.check(1, &[s])), Errno::Einval);
+            let mut s = at(100, 0);
+            s.fb = Some(4);
+            assert_eq!(errno(m.check(1, &[s])), Errno::Einval);
+            let mut s = at(100, 0);
+            s.crtc.w = 0;
+            assert_eq!(errno(m.check(1, &[s])), Errno::Einval);
+        }
+        // ... and the scaling rule in full, on the unclipped rectangles.
+        let full = Model::new(&f, FULL).unwrap();
+        let mut scaled = sized(st(10, 1, 0), 50, 40, 100, 80);
+        scaled.crtc.x = 200;
+        assert_eq!(errno(full.check(1, &[scaled])), Errno::Erange);
+    }
+
+    #[test]
+    fn edge_clip_scaling_uses_the_unclipped_ratio() {
+        // 2x up at most, 1x down at most.
+        let rest = "zpos=fixed:0 alpha=0 blend=- transforms=- scaling=up:0x20000/down:0x10000 max_source=none full_output=0";
+        for edge in ["clip", "accept"] {
+            let f = edge_plane(edge, rest);
+            let full = Model::new(&f, FULL).unwrap();
+            // 50x40 -> 100x80 is 2x up; clipped to 30x80 visible it would
+            // look like a different ratio per axis, but the ratio is kept.
+            let mut s = sized(st(10, 1, 0), 50, 40, 100, 80);
+            s.crtc.x = 70;
+            assert_eq!(full.check(1, &[s]), Ok(()), "{edge}");
+            // 20x40 -> 100x80 is 5x up in x: refused however much is visible.
+            let mut s = sized(st(10, 1, 0), 20, 40, 100, 80);
+            s.crtc.x = 70;
+            assert_eq!(errno(full.check(1, &[s])), Errno::Erange, "{edge}");
+        }
+    }
+
+    #[test]
+    fn edge_clip_source_limit_uses_the_clipped_source() {
+        let rest = "zpos=fixed:0 alpha=0 blend=- transforms=rot90 scaling=up:0x100000/down:0x100000 max_source=60x80 full_output=0";
+        let f = edge_plane("clip", rest);
+        let full = Model::new(&f, FULL).unwrap();
+        // 100 px source, 50 visible of 100: 50 px <= 60.
+        assert_eq!(full.check(1, &[at(-50, 0)]), Ok(()));
+        // 70 visible: 70 px > 60.
+        let r = full.check(1, &[at(-30, 0)]).unwrap_err();
+        assert_eq!(r.errno, Errno::Erange);
+        assert!(r.reason.contains("source 70x80"), "{}", r.reason);
+        // A fraction rounds up: 100 px source on a 99 px destination, 60
+        // visible, keeps 60.6 px, that is 61.
+        let mut s = at(-39, 0);
+        s.crtc.w = 99;
+        let r = full.check(1, &[s]).unwrap_err();
+        assert!(r.reason.contains("source 61x80"), "{}", r.reason);
+        // Rotated by 90 the source width follows the destination height:
+        // a 40x100 source on a 100x40 destination, half of it above the
+        // output, keeps 20x100 > 60x80 in height only.
+        let mut s = sized(st(10, 1, 0), 40, 100, 100, 40);
+        s.rotation = rotation::ROTATE_90;
+        s.crtc.y = -20;
+        let r = full.check(1, &[s]).unwrap_err();
+        assert!(r.reason.contains("source 20x100"), "{}", r.reason);
+        // Cut 30 of its 100 px of width on the right: 40x70 fits.
+        s.crtc.y = 0;
+        s.crtc.x = 30;
+        assert_eq!(full.check(1, &[s]), Ok(()));
+    }
+
+    #[test]
+    fn edge_rule_full_output_uses_the_clipped_destination() {
+        let rest = "zpos=fixed:0 alpha=0 blend=- transforms=- scaling=up:0x100000/down:0x100000 max_source=none full_output=1";
+        for edge in ["clip", "accept"] {
+            let f = edge_plane(edge, rest);
+            let full = Model::new(&f, FULL).unwrap();
+            // Larger than the output, clipped to exactly the output.
+            let mut s = sized(st(10, 1, 0), 120, 100, 120, 100);
+            s.crtc.x = -10;
+            s.crtc.y = -10;
+            assert_eq!(full.check(1, &[s]), Ok(()), "{edge}");
+            // Partly outside and not covering.
+            assert_eq!(errno(full.check(1, &[at(-1, 0)])), Errno::Einval, "{edge}");
+        }
+        // An invisible full-output plane covers nothing.
+        let f = edge_plane("accept", rest);
+        let full = Model::new(&f, FULL).unwrap();
+        let r = full.check(1, &[at(100, 0)]).unwrap_err();
+        assert!(r.reason.contains("whole output"), "{}", r.reason);
     }
 
     fn group_file(group_lines: &str) -> XCheck {

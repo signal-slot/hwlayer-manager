@@ -6,7 +6,12 @@ origin observed 2026-11-28 docs/platform-capabilities.md at commit eab4162; cons
 # No frames in this file.
 # Planes are the 16 of probe's cut view (MAX_PLANES = 16), not the kernel's 60.
 # Output: the one connected CRTC (DSI, portrait 720x1280). Masks as recorded: 0x1 reaches it, 0x0 other CRTCs.
-profile generic
+# Edge rule: edge=accept, inferred for this BCM2711 topology from the Raspberry Pi 4
+# run observed 2026-12-08 (vc4, docs/liftoff-board-rpi4-2026-12-08.md, frames 25 and
+# 26, prediction H4): vc4 accepted a wholly off-screen layer and clipped a partly
+# off-screen one. Not observed on the DSI output of this file.
+# Model rule `edge=accept` (notes/model-rules.md, rule R7a).
+profile generic edge=accept
 output 90 720 1280 60000
 # Cursor planes: the recorded probe view lists none (hvs-backend-design.md section 3: the extra
 # per-CRTC planes were not typed). If one is added later keep it here; cross-check v1 does not
