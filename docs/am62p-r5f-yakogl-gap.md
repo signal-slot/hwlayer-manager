@@ -167,6 +167,14 @@ and no west build was tried.
 Conclusion: B1 to B5 are all still present, so the M3-03 image is still not
 buildable from unpatched yakogl `main` (inferred from the blockers).
 
+## Recheck 5 (2026-12-14)
+
+yakogl `main` at `a7e36f79ccabb90450d47326662857ab79f763c2` (committed
+2026-12-14) still has B1 to B5 (`YAKOGL R5F NOT READY (5 blockers)`), and the
+unpatched M3-03 west build does not link: it stops at configuration on B1
+(observed, 2026-12-14). Details, per-blocker table and build output:
+[am62p-r5f-yakogl-recheck-5-2026-12-14.md](am62p-r5f-yakogl-recheck-5-2026-12-14.md).
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
