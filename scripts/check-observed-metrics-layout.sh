@@ -6,8 +6,10 @@
 # *.log files (kernel-messages.log, run-1.check-cetrace.log) do not.
 # Run log names: run-<N>.log, run-<label>-<N>.log, run<N>.log, each
 # optionally .gz.
-# Legacy: the rk3572 page below records a session that exited 2 after one
-# run, so it is judged by the old count of all log files.
+# Legacy stems judged by the old count of all log files. One entry per line:
+# rk3572-ok3572-c-metrics-2026-12-13: failed session kept as history, its
+# directory holds only 1 run log (run-1.log); the 2026-12-14 rerun meets the
+# rule and needs no exemption.
 legacy=" rk3572-ok3572-c-metrics-2026-12-13 "
 d=${1:-docs/observed}
 fail=0
