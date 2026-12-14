@@ -236,6 +236,12 @@ fn usage() -> String {
          \x20                         auto     sw_sync if its debugfs node already exists and\n\
          \x20                                  opens (nothing is mounted or loaded), else none\n\
          \x20                         sw_sync  the same rule, asked for by name\n\
+         \x20                         vgem     the vgem driver, if its card already exists\n\
+         \x20                                  and opens (the module is never loaded): one\n\
+         \x20                                  fence per vgem buffer, handed out as the\n\
+         \x20                                  sync_file of its dma-buf; the kernel signals\n\
+         \x20                                  a vgem fence itself after 10 s, so a --hold-ms\n\
+         \x20                                  above 9000 makes the holding scenarios BLOCKED\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -1266,6 +1272,22 @@ mod tests {
             }
             _ => panic!("not a fence run"),
         }
+    }
+
+    #[test]
+    fn vgem_fence_source_parses_for_fences_and_implicit() {
+        for name in ["fences", "fence-hold", "implicit-hold", "implicit"] {
+            match parse(&args(&format!("--fence-source vgem --hold-ms 8000 {name}"))).unwrap() {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::Vgem);
+                    assert_eq!(fo.hold_ms, 8000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        assert!(parse(&args("--fence-source vgem two-planes")).is_err());
+        assert!(parse(&args("--fence-source vgem0 fences")).is_err());
     }
 
     #[test]

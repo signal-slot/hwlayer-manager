@@ -9,12 +9,16 @@
 //! This module does the I/O and drives the engine.
 //!
 //! The fence source is a `sw_sync` timeline, and only when its node already
-//! exists and opens (debugfs already mounted). Nothing is mounted, loaded or
+//! exists and opens (debugfs already mounted), or, with `--fence-source
+//! vgem`, the `vgem` driver when its card already exists and opens
+//! ([`fence_source::VgemSource`]). Nothing is mounted, loaded or
 //! configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
-//! (`FENCE-WRITEBACK`), never used. `sw_sync` cannot signal a fence with an
-//! error, so `fence-error` (F3a) is BLOCKED with it too. `fence-badfd`
-//! (F3b) needs no source.
+//! (`FENCE-WRITEBACK`), never used. Neither source can signal a fence with
+//! an error, so `fence-error` (F3a) is BLOCKED with them too. `fence-badfd`
+//! (F3b) needs no source. A `vgem` fence signals itself 10 s after it was
+//! made, so a hold (`--hold-ms`) above [`fence_source::VGEM_HOLD_LIMIT_MS`]
+//! is BLOCKED as a limit of that source ([`blocked_by_hold_limit`]).
 //!
 //! All scenarios of one run share one engine session, so that submission
 //! ids never repeat within a log (`scripts/check-fence-order.sh`). Every
@@ -43,7 +47,7 @@ use crate::draw::{colour, Op};
 use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
-use crate::fence_source::{self, Choice, FenceSource, NodeState, Requested};
+use crate::fence_source::{self, Choice, FenceSource, NodeState, Requested, VgemSource};
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
 use crate::trace::now_ns;
@@ -62,8 +66,8 @@ pub const SCENARIOS: [(&str, &str); 5] = [
     ),
     (
         "fence-error",
-        "F3a: a fence that signals an error; BLOCKED with sw_sync, which\n\
-         \x20                 cannot signal one",
+        "F3a: a fence that signals an error; BLOCKED with sw_sync and vgem,\n\
+         \x20                 which cannot signal one",
     ),
     (
         "fence-badfd",
@@ -291,6 +295,11 @@ impl FenceGuard {
     pub fn last_point(&self) -> u32 {
         self.next
     }
+
+    /// The source's hold limit (see [`FenceSource::hold_limit_ms`]).
+    pub fn hold_limit_ms(&self) -> Option<u64> {
+        self.source.hold_limit_ms()
+    }
 }
 
 impl Drop for FenceGuard {
@@ -328,6 +337,59 @@ pub fn pick<S>(
             (fence_source::choose(requested, mounted, node), None)
         }
     }
+}
+
+/// Opens the source `requested` names: `vgem` through
+/// [`fence_source::open_vgem`] on the board's sysfs and `/dev/dri`, the
+/// others through [`pick`] on `proc_mounts`. Prints nothing.
+pub fn open_source(
+    requested: Requested,
+    proc_mounts: &str,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    use composition_fd::vgem;
+    if requested == Requested::Vgem {
+        let (choice, device) = fence_source::open_vgem(
+            || vgem::find_card_node(Path::new(vgem::SYS_CLASS_DRM), Path::new(vgem::DEV_DRI)),
+            vgem::Vgem::open,
+        );
+        return (
+            choice,
+            device.map(|d| Box::new(VgemSource::new(d)) as Box<dyn FenceSource>),
+        );
+    }
+    let (choice, source) = pick(requested, proc_mounts, SwSync::open);
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
+/// The name of a chosen source, as on the `FENCE-SOURCE` line.
+pub fn source_name(choice: &Choice) -> &'static str {
+    match choice {
+        Choice::SwSync => "sw_sync",
+        Choice::Vgem => "vgem",
+        Choice::None { .. } => "none",
+    }
+}
+
+/// The scenarios that keep a fence unsignalled for `--hold-ms`.
+const HOLDING: [&str; 4] = [
+    "fence-hold",
+    "fence-timeout",
+    "implicit-hold",
+    "implicit-override",
+];
+
+/// The verdict of a scenario whose hold the source cannot make: BLOCKED with
+/// the source's limit, never a pass.
+pub fn blocked_by_hold_limit(
+    scenario: &str,
+    source: &str,
+    hold_ms: u64,
+    limit_ms: Option<u64>,
+) -> Option<Verdict> {
+    if !HOLDING.contains(&scenario) {
+        return None;
+    }
+    fence_source::hold_over_limit(source, hold_ms, limit_ms).map(Verdict::Blocked)
 }
 
 /// The verdict of a scenario that cannot run with this source, if any:
@@ -373,6 +435,17 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
     Ok(false)
 }
 
+/// The `fence_source` record after the `FENCE-SOURCE` line: the source's
+/// hold limit, when it has one.
+pub(crate) fn source_record(choice: &Choice, source: Option<&dyn FenceSource>) {
+    if let Some(limit) = source.and_then(|s| s.hold_limit_ms()) {
+        Record::new("fence_source")
+            .field("source", source_name(choice))
+            .field("hold_limit_ms", limit)
+            .emit();
+    }
+}
+
 /// What one fence scenario ended with.
 pub struct FenceEnd {
     /// The verdict.
@@ -385,8 +458,9 @@ pub struct FenceEnd {
 /// Returns `(passed, failed, blocked)`.
 pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) -> (u32, u32, u32) {
     let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
-    let (choice, source) = pick(fo.requested, &mounts, SwSync::open);
+    let (choice, source) = open_source(fo.requested, &mounts);
     println!("{}", fence_source::source_line(&choice));
+    source_record(&choice, source.as_deref());
     match fence_caps::probe(device) {
         Ok(topology) => {
             match writeback_present(device) {
@@ -405,14 +479,17 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
             .field("error", error)
             .emit(),
     }
-    let mut guard = source.map(|s| FenceGuard::new(Box::new(s)));
+    let mut guard = source.map(FenceGuard::new);
+    let limit = guard.as_ref().and_then(FenceGuard::hold_limit_ms);
     // One engine session for the whole run, opened by the first scenario
     // that needs the device: submission ids then never repeat within one
     // log, as `scripts/check-fence-order.sh` requires.
     let mut session = None;
     let (mut passed, mut failed, mut blocked) = (0, 0, 0);
     for name in selected(scenario) {
-        let end = match blocked_by_source(name, guard.is_some()) {
+        let verdict = blocked_by_source(name, guard.is_some())
+            .or_else(|| blocked_by_hold_limit(name, source_name(&choice), fo.hold_ms, limit));
+        let end = match verdict {
             Some(verdict) => FenceEnd {
                 verdict,
                 cut_off: false,
@@ -1305,6 +1382,53 @@ mod tests {
         guard.finish().unwrap();
         assert_eq!(guard.last_point(), 2);
         assert_eq!(log.borrow().signalled_to, 2);
+    }
+
+    #[test]
+    fn hold_limits_block_only_the_holding_scenarios() {
+        let limit = Some(fence_source::VGEM_HOLD_LIMIT_MS);
+        for name in HOLDING {
+            assert_eq!(blocked_by_hold_limit(name, "vgem", 9000, limit), None);
+            let Some(Verdict::Blocked(why)) = blocked_by_hold_limit(name, "vgem", 12_000, limit)
+            else {
+                panic!("{name}: a hold over the limit must be BLOCKED");
+            };
+            assert!(
+                why.starts_with("fence source vgem cannot hold 12000 ms"),
+                "{why}"
+            );
+            assert_eq!(blocked_by_hold_limit(name, "sw_sync", 60_000, None), None);
+        }
+        for name in ["fence-signal", "fence-badfd", "fence-error"] {
+            assert_eq!(blocked_by_hold_limit(name, "vgem", 60_000, limit), None);
+        }
+        // The default hold fits.
+        assert_eq!(
+            blocked_by_hold_limit("fence-timeout", "vgem", HOLD_MS, limit),
+            None
+        );
+    }
+
+    #[test]
+    fn the_guard_passes_on_the_vgem_limit() {
+        let log = Rc::new(RefCell::new(Log::default()));
+        assert_eq!(
+            FenceGuard::new(Box::new(Fake(Rc::clone(&log)))).hold_limit_ms(),
+            None
+        );
+        assert_eq!(source_name(&Choice::Vgem), "vgem");
+        assert_eq!(source_name(&Choice::SwSync), "sw_sync");
+        assert_eq!(source_name(&Choice::None { reason: "x".into() }), "none");
+    }
+
+    #[test]
+    fn none_requested_opens_nothing() {
+        let (choice, source) = open_source(Requested::None, MOUNTED);
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=not-requested"
+        );
+        assert!(source.is_none());
     }
 
     #[test]
