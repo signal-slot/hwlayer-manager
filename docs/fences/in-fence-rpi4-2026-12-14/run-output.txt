@@ -1,0 +1,55 @@
+== module facts
+bridge display drm_dma_helper.ko.xz drm_kms_helper.ko.xz drm.ko.xz drm_mipi_dbi.ko.xz drm_panel_orientation_quirks.ko.xz drm_shmem_helper.ko.xz drm_ttm_helper.ko.xz drm_vram_helper.ko.xz gud panel rp1 scheduler solomon tiny ttm udl v3d vc4 
+0
+0
+# CONFIG_DRM_VGEM is not set
+# CONFIG_SW_SYNC is not set
+ls: cannot access '/sys/kernel/debug/sync': No such file or directory
+== caps
+exit=0
+plane 46: IN_FENCE_FD yes
+plane 65: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 89: IN_FENCE_FD yes
+plane 101: IN_FENCE_FD yes
+== fences
+guard-exit=3
+DISPLAY-GUARD none
+FENCE-SOURCE none reason=vgem-not-loaded
+VERDICT fence-hold BLOCKED no fence source
+VERDICT fence-signal BLOCKED no fence source
+VERDICT fence-error BLOCKED no fence source
+VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22
+VERDICT fence-timeout BLOCKED no fence source
+SUMMARY passed=1 failed=0 blocked=4
+DISPLAY-GUARD none
+== implicit
+guard-exit=3
+DISPLAY-GUARD none
+FENCE-SOURCE none reason=vgem-not-loaded
+VERDICT implicit-hold BLOCKED no fence source
+DISPLAY-GUARD none
+== trace-check
+TRACE lines 13
+TRACE hdr 1
+TRACE check 3
+TRACE validate 3
+TRACE commit 2
+TRACE commit_ok 2
+TRACE commit_err 0
+TRACE latched 2
+TRACE released 2
+TRACE dropped 0
+TRACE dropped_replaced 0
+TRACE dropped_device_lost 0
+TRACE latch_timeout 0
+TRACE device_lost 0
+TRACE caps_changed 0
+exit=0
+== restore
+VGEM-GUARD restored same-as-before=yes
+restore-exit=0
+lsmod-same
+dmesg-diff-done
+active
+connected
