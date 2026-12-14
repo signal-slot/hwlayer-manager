@@ -595,16 +595,13 @@ impl DrmBackend {
 
             let mut zpos_prop = None;
             caps.zpos = match find(&props, "zpos") {
-                Some((_, info, value)) => match info.value_type() {
-                    property::ValueType::UnsignedRange(min, max) if info.mutable() => {
+                Some((_, info, value)) => {
+                    let (zpos, writable) = classify_zpos(info.value_type(), info.mutable(), *value);
+                    if writable {
                         zpos_prop = Some(info.handle());
-                        Zpos::Range {
-                            min: *min as i32,
-                            max: *max as i32,
-                        }
                     }
-                    _ => Zpos::Fixed(*value as i32),
-                },
+                    zpos
+                }
                 // Conventional order, refined below once all planes are known.
                 None => Zpos::Fixed(match kind {
                     PlaneKind::Primary => 0,
@@ -1517,6 +1514,31 @@ enum ErrnoClass {
     Gone,
     /// Anything else.
     Other,
+}
+
+/// Reads a plane's `zpos` property: the [`Zpos`] it gives the core and
+/// whether the property is writable (the commit path then writes it).
+///
+/// A mutable `UnsignedRange(min, max)` is a writable range. The `drm` crate
+/// types any range with min 0 and max 1 as `ValueType::Boolean`, so a mutable
+/// `Boolean` is read as the range 0..=1 (tidss on a two-plane SoC, observed
+/// 2026-12-14: `zpos: mutable boolean value 0` / `value 1`). The raw value
+/// written is the same either way: `Value::UnsignedRange(z)` converts to the
+/// u64 `z`, which for 0 and 1 is what a `Boolean` property holds. Everything
+/// else, immutable or of another type, is fixed at its current value.
+#[doc(hidden)]
+pub fn classify_zpos(value_type: &property::ValueType, mutable: bool, value: u64) -> (Zpos, bool) {
+    match value_type {
+        property::ValueType::UnsignedRange(min, max) if mutable => (
+            Zpos::Range {
+                min: *min as i32,
+                max: *max as i32,
+            },
+            true,
+        ),
+        property::ValueType::Boolean if mutable => (Zpos::Range { min: 0, max: 1 }, true),
+        _ => (Zpos::Fixed(value as i32), false),
+    }
 }
 
 /// The backend's plane selection: order the planes, then drop those beyond
