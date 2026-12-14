@@ -37,16 +37,36 @@ board; POSIX sh, needs `systemctl`.
 
 ## Without systemd
 
-If `systemctl` is not on `PATH` (a board without systemd), nothing can be
+If `systemctl` is not on `PATH` (a board without systemd), the guard looks
+at a second fixed list of SysV init scripts in `/etc/init.d`, each with the
+process it starts. Today it holds one entry, `S49weston` (process `weston`),
+the Forlinx OK3572-C Buildroot image's compositor. An entry is active when
+the script is executable and `pidof weston` finds the process. It is
+recorded as `init.d/S49weston`, stopped with `S49weston stop` (then the guard
+waits up to `--wait` seconds for the process to end, else `stop-failed`) and
+restored with `S49weston start`, detached with `setsid` and its output sent to
+`/dev/null`; restore waits for the process, checks it again a second later,
+and prints the same `restored` / `restore-failed` lines as for units.
+
+Restore acts only on listed names. A STATEFILE line is started and checked
+only when it is exactly one of the systemd candidates or `init.d/<script>`
+with `<script>` in the init-script list; any other line (an unlisted unit, an
+unlisted script, a name with `/` or `..`) is skipped with
+`display-guard: ignoring unlisted entry ...` on stderr. A STATEFILE under
+`/tmp` can be written by any user, so its contents never choose what runs as
+root.
+
+If no listed init script is active either, nothing can be
 stopped or restored. `stop` and `restore` then print
 `DISPLAY-GUARD no-systemd: units not managed` instead of
 `DISPLAY-GUARD none`, because `none` means "looked, nothing was active". The
 exit status is 0, so `board-scenarios.sh` and `board-run-bundle.sh` carry on;
 `stop` still writes an empty STATEFILE, and `restore` prints the line before
-looking at STATEFILE. `restore-failed` is printed only when a unit really
+looking at STATEFILE (unless STATEFILE records an `init.d/` entry).
+`restore-failed` is printed only when a unit really
 failed to come back. `detect` prints nothing. Read the line as "display state
-not managed", not as "display confirmed active". Other init systems are not
-supported.
+not managed", not as "display confirmed active". Other init scripts and init
+systems are not supported.
 
 ## Exit codes
 
@@ -62,7 +82,8 @@ again.
 ## What it does and never does
 
 On the board it runs only `systemctl is-active`, `stop` and `start`, on units
-that were already active. It never enables, disables, masks or edits units,
+that were already active (without systemd: the listed init scripts' `stop` and
+`start`, and `pidof`). It never enables, disables, masks or edits units,
 and never touches DRM, udev or seat configuration. It does not decide that
 restoring is enough: the board task still confirms the display is active
 before it ends, and treats exit 1 or 2 from `restore` as a failure to report.
@@ -70,4 +91,6 @@ before it ends, and treats exit 1 or 2 from `restore` as a failure to report.
 ## Test
 
 `sh scripts/display-guard.test.sh` runs the script on the host against a mock
-`systemctl` on `PATH`. It needs no systemd and no board.
+`systemctl` on `PATH`, and for the init-script path against a stub
+`S49weston` and `pidof` (`DISPLAY_GUARD_INITDIR` points the guard at the stub
+directory; it is meant for the test only). It needs no systemd and no board.
