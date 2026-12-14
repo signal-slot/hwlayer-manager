@@ -998,6 +998,18 @@ Source: `docs/observed/rk3588-metrics-2026-11-29.md` at commit `46abe0c7` (summa
 | `m2scene` KVM picture | capture of HDMI-A-1 about 55 s into the 6000-frame run, second of two back-to-back captures; dark grey base, 640x360 teal rectangle at (750,405) at 50 % plane alpha. Expected top-over-base (16,112,144), measured (24,123,142), distance 13.7, base regions distance 0.0, tolerance 40. The picture shows what the VOP2 sends to HDMI; the plane assignment (57 and 63) is in the logs. A capture 3 s into the 1800-frame run still showed the console (KVM lag) | observed 2026-11-29 (expectation inferred from `m2scene.rs`) |
 | State after the m2scene session | scratch directory removed, no DRM holder, display manager inactive, KVM showed the fbcon console again, nothing stopped or started other than m2scene | observed 2026-11-29 |
 
+### RK3588, follow-up session (observed 2026-12-14)
+
+Rows copied from the end of [`rk3588-vop2-session-2026-12-14.md`](rk3588-vop2-session-2026-12-14.md). Kernel 6.18.55-current-rockchip64. Portability evidence only; nothing here counts toward M1, M2 or M3.
+
+| Capability | Value on NanoPC-T6 | Tag |
+|---|---|---|
+| Planes per active CRTC | at most 4 with two video ports exposed (one output connected); a fifth plane is refused by the CRTC atomic check (`[CRTC:81:video_port0] atomic driver check failed`, `-22`) for window sizes 1920x1080 down to 64x64 and formats XR24, AR24, NV12, Cluster or Esmart. Cause: `nlayers = 8 / 2` (source, v6.18.55) | observed 2026-12-14 ([session](rk3588-vop2-session-2026-12-14.md) §2) |
+| Plane to window name | 33 Cluster0, 39 Cluster1, 45 Cluster2, 51 Cluster3, 57 Esmart0, 63 Esmart1, 69 Esmart2, 75 Esmart3 (drm.debug names) | observed 2026-12-14 ([session](rk3588-vop2-session-2026-12-14.md) §1) |
+| Equal `zpos` on one CRTC | real commit accepted; the higher plane object id is on top (5 pairs, KVM picture verdicts) | observed 2026-12-14 ([session](rk3588-vop2-session-2026-12-14.md) §3) |
+| Overlay flip, picture | frame A and frame B after an overlay flip both `VERDICT: PASS` on the KVM; flip latched 13.9 ms after the commit | observed 2026-12-14 ([session](rk3588-vop2-session-2026-12-14.md) §4.3) |
+| KVM capture levels (picture checks) | full-scale red reads 210, blue 217, white 235 on this KVM; expectations at full scale and tolerance 40 fail on red. Repeated same-quality screenshots can return an old frame | observed 2026-12-14 ([session](rk3588-vop2-session-2026-12-14.md) §4.2) |
+
 ### RK3588, read from source, vendor kernel (`rockchip-linux/kernel`)
 
 Branch `develop-6.1`, commit `77168c8d5ab82399f65a80e9f807b50ba37cf483`, `drivers/gpu/drm/rockchip/` only, read 2026-11-28. The kernel version number was not read. **This is the vendor BSP tree, not the kernel the board runs (mainline-based 6.18.55); the rows are kept apart from the board rows above and several differ.** `V2` = `rockchip_drm_vop2.c`, `REG` = `rockchip_vop2_reg.c`. Rows from `crates/composition-drm/tests/data/rk3588/source-2026-11-28.md` and `docs/rk3588-vendor-vop2-source.md`. The mainline files were not fetched in that reading; the mainline rows below ("RK3588, read from source") come from the later reading of `docs/rk3588-vop2-formats-source.md` and its siblings.
