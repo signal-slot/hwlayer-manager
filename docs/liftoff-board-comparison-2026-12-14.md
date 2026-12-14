@@ -1,21 +1,22 @@
-# libliftoff cross-check: RK3572, STM32MP257F-DK and Verdin AM62P added to the 2026-12-13 comparison (pre-fix harness), note of 2026-12-14
+# libliftoff cross-check: RK3572, STM32MP257F-DK and Verdin AM62P added to the 2026-12-13 comparison (pre-fix harness), with the fixed-harness reruns of OK3572-C and NanoPC-T6 (§7), note of 2026-12-14
 
-Extends [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md) (RK3588, BCM2711, BCM2712, i.MX95) with three runs that were made after it, and with the NanoPC-T6 repeated-timing page where it updates the RK3588 timings. It adds no run and no measurement: every figure below is copied from a cited report (report and section given), with that report's board and date. Nothing here touched a board. The three older comparison notes ([`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md), [`liftoff-board-comparison-bcm2711-2026-12-08.md`](liftoff-board-comparison-bcm2711-2026-12-08.md), [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md)) are not changed.
+Extends [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md) (RK3588, BCM2711, BCM2712, i.MX95) with three runs that were made after it, and with the NanoPC-T6 repeated-timing page where it updates the RK3588 timings. It adds no run and no measurement; §1-§6 hold pre-fix harness runs only and §7 holds the fixed-harness reruns, kept apart: every figure below is copied from a cited report (report and section given), with that report's board and date. Nothing here touched a board. The three older comparison notes ([`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md), [`liftoff-board-comparison-bcm2711-2026-12-08.md`](liftoff-board-comparison-bcm2711-2026-12-08.md), [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md)) are not changed.
 
 Reports cited (all in this repository):
 - Forlinx OK3572-C (RK3572 / VOP2), run of 2026-12-13: [`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) (cited "OK3572-C §n").
 - STM32MP257F-DK (ST LTDC), run of 2026-12-13: [`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md) ("DK §n").
 - Verdin AM62P (TI tidss, A53 Linux path), run of 2026-12-14: [`liftoff-board-verdin-am62p-2026-12-14.md`](liftoff-board-verdin-am62p-2026-12-14.md) ("AM62P §n").
 - NanoPC-T6 (RK3588), lead L-a and repeated timings of 2026-12-14: [`liftoff-board-nanopc-t6-2026-12-14.md`](liftoff-board-nanopc-t6-2026-12-14.md) ("T6-b §n"); first run of 2026-12-13: [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md) (as cited by the 2026-12-13 comparison, "T6-a").
+- Fixed-harness reruns of 2026-12-14 (§7 only): OK3572-C [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) ("OK3572-C-b §n"); NanoPC-T6 [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) ("T6-c §n"; this is the second NanoPC-T6 page of that date, not "T6-b"); host fake replays with the edge rule [`liftoff-fake-replay-edge-rule-2026-12-14.md`](liftoff-fake-replay-edge-rule-2026-12-14.md) ("replay §n").
 - Older four boards: as cited by the 2026-12-13 comparison ("cmp-12-13 §n"): Pi 4 [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md), Pi 5 [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md) and [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md), Verdin iMX95 [`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md).
 
 **All results here are portability evidence outside milestones M1-M3. They are never claimed for a milestone, and no hardware milestone is claimed.** The Verdin AM62P run is the A53 Linux path only; it is not M3 evidence (the R5F path was not used, AM62P §intro). Each board run is `TEST_ONLY` only, on synthetic frame shapes, one board, one kernel, one boot. No advantage of either planner is claimed, and no cross-board speed statement is made.
 
 Tags on every figure: **observed (board, date)**, **read from source**, **inferred**, **not measured**. A figure keeps the tag, board and date of the report it comes from. A count or comparison derived on this page from cited cells is labelled **inferred** (derived here). The three planners are libliftoff's own allocation through `TEST_ONLY`, `composition_core::advise`, and `Engine::plan` + `validate`. Classes compare `advise` with libliftoff.
 
-## 0. The harness used for every run on this page
+## 0. The harness used for every run in §1-§6
 
-**Every run on this page used the harness as it was before the 2026-12-14 fixes.** Three gaps are known from the OK3572-C report (OK3572-C §5.4, leads L-a to L-c, each read from source in that report):
+**Every run in §1-§6 used the harness as it was before the 2026-12-14 fixes** (the fixed-harness reruns are in §7 only). Three gaps are known from the OK3572-C report (OK3572-C §5.4, leads L-a to L-c, each read from source in that report):
 
 - **No composition layer.** `driver_real` never calls `liftoff_output_set_composition_layer` (`c/real/PROTOCOL-real.md`). A frame with more layers than planes is a split for `advise` and a partial placement for libliftoff, and the two answers are not comparable pictures (OK3572-C §5.1; AM62P and the older reports say the same for their plane-count frames).
 - **Strict edge rule in the fake model.** The fake model refuses fully and partly off-screen destinations that the VOP2 driver accepts (frames 25 and 26; OK3572-C §5.2, fake replay of 2026-12-13, host).
@@ -23,7 +24,7 @@ Tags on every figure: **observed (board, date)**, **read from source**, **inferr
 
 Build commits as stated by the reports (read from source, the reports' version tables): OK3572-C `a3f124fea0ec` (OK3572-C §1), DK `82d7e0eb4a01` (DK §1), AM62P and NanoPC-T6 2026-12-14 `a5dd97cf72c1` (AM62P §1; T6-b §1, which also states no change in `tools/liftoff-crosscheck/src` or `c` against the 2026-12-13 build). That none of these builds contains the fixes follows from the fixes being dated 2026-12-14 after them; the older boards' builds are earlier still (**inferred**). The effect of each gap on each board is stated where it matters below; where it is not stated in a cited report it is **not measured**.
 
-The runs made with the fixed harness are not on this page yet: see §7.
+The runs made with the fixed harness are in §7, apart from the figures above.
 
 ## 1. Kernel and driver per board
 
@@ -170,13 +171,13 @@ Reading, with tags:
 
 ## 6. Open leads
 
-All leads are as the cited reports state them; none is done here. The first three are the harness gaps of §0, which plan #450 fixes; the fixed-harness runs are in §7 when they exist.
+All leads are as the cited reports state them; none is done here. The first three are the harness gaps of §0, which plan #450 fixes; the fixed-harness runs are in §7.
 
 | Lead | Source | State at this note |
 | --- | --- | --- |
-| Composition layer in `driver_real` (`liftoff_output_set_composition_layer`) | OK3572-C §5.4 L-a | open here (fix pending, §7); affects every frame with more layers than planes, on every board |
-| Edge rule for off-screen destinations in the fake model (frames 25, 26) | OK3572-C §5.4 L-b; §5.2 | open here (fix pending, §7) |
-| `real` applies the first plane's scaling to every plane, the cursor included | OK3572-C §5.4 L-c | open here (fix pending, §7); no verdict is stated to have changed on RK3572 (no scaled layer on cursor 77) |
+| Composition layer in `driver_real` (`liftoff_output_set_composition_layer`) | OK3572-C §5.4 L-a | **Fixed in the harness (§7); board effect observed on RK3588 only, not measured on RK3572.** Opt-in works on the board without error; with a linear composition buffer libliftoff placed nothing on frames 14, 15, 16, 34 of the RK3588 (T6-c §5.2); on the RK3572 libliftoff was skipped on 34 frames, so no effect was observed (OK3572-C-b §5). Still open: an AFBC composition buffer (T6-c §8) and a way to test an inactive CRTC (OK3572-C-b §6, L-e) |
+| Edge rule for off-screen destinations in the fake model (frames 25, 26) | OK3572-C §5.4 L-b; §5.2 | **Fixed in the fake model (§7).** With `edge=accept` frames 25 and 26 become `both-accept` on the four replayed topologies and nothing else moves; the committed board frame files still say `profile generic` (replay §4, §6) |
+| `real` applies the first plane's scaling to every plane, the cursor included | OK3572-C §5.4 L-c | **Fixed (per-plane `scaling=` header, §7).** No verdict changed on RK3572 or RK3588; libliftoff's cursor trials on the RK3572 are not measured (OK3572-C-b §5; T6-c §5.1) |
 | Cluster AFBC-decoder sharing needs AFBC buffers, which `real` does not make | OK3572-C §5.4 L-d | open; not measured |
 | DK: the libliftoff leg needs a lit CRTC (`driver_real` skipped 34 frames as `crtc-inactive`) | DK §5.3 L-a | open; needs a tool or rule change (a `TEST_ONLY \| ALLOW_MODESET` request, or a real modeset outside the `TEST_ONLY`-only rule); L-1 (the blend question) is not settled by the run |
 | DK: the Rust side always includes a modeset in real mode (`lib.rs:1217`) | DK §5.3 L-b | open |
@@ -188,14 +189,70 @@ All leads are as the cited reports state them; none is done here. The first thre
 | NanoPC-T6: allow LINEAR on RK3588 Cluster planes in core; AFBC buffers for a fifth plane | T6-b §6 (L-b, L-d) | open; a design question |
 | NanoPC-T6: instrument `advise` timing (2026-12-14) to explain the position-dependent 22-23 µs frames | T6-b §6 L-e | open; tooling change |
 
-## 7. Fixed-harness runs (pending)
+## 7. Fixed-harness runs (2026-12-14)
 
-**Pending. This section is empty on purpose.** A later item of plan #450 fills it, after the three harness fixes (composition layer, edge rule, per-plane scaling limits) have merged and the two RK boards have been run again. It is to hold, each tagged observed (board, date) or host, and each citing its own page or note:
+**Everything in this section was made with the fixed harness; nothing in §1-§6 was.** The fixed builds are repository commit `244c36078083` for both board runs (OK3572-C-b §1; T6-c §1, read from source in those tables); the host replays used the tip `3dcb3ceb` (replay §1). The fixes are L-a (opt-in `liftoff-composition-layer on`, giving a composition layer in `driver_real`), L-b (`edge=strict|clip|accept` in the fake model) and L-c (per-plane `scaling=` limits in `real`). Each run is `TEST_ONLY` only, on one board, one kernel, one boot, with a plain run (frame file unchanged) and a `comp` run (the same plus the opt-in). Tags: observed (board, date) for the board runs, **host (2026-12-14)** for the fake replays (no hardware claim), **read from source**, **inferred**, **not measured**. All figures are copied from the cited pages. No speed or quality advantage is claimed, and nothing here is evidence for M1, M2 or M3.
 
-- the new OK3572-C page (`liftoff-board-ok3572-c-<date>.md`) and the new NanoPC-T6 page (`liftoff-board-nanopc-t6-<date>.md`), each frame-by-frame against that board's earlier run, with and without the composition-layer opt-in;
-- the fake-replay note with the edge rule (RK3572, RK3588, BCM2711, BCM2712) and how each calibration file's verdict stayed or was explained.
+### 7.1 What each board run delivered
 
-Until then every figure above was made with the pre-fix harness (§0). Nothing in this section is measured.
+| Item | OK3572-C rerun (observed (ok3572-c, 2026-12-14); OK3572-C-b) | NanoPC-T6 rerun (observed (nanopc-t6, 2026-12-14); T6-c) |
+| --- | --- | --- |
+| Runner verdict lines (plain and comp) | `restore: ok`, `run: ok` in both (OK3572-C-b §3) | `restore: ok`, `run: ok` in both (T6-c §3) |
+| Board state | weston was running and holding DRM at the start; it was stopped with `display-guard.sh` and restored, which switched the CRTCs off while it was stopped (OK3572-C-b §2, §3). 2026-12-13: no compositor, CRTCs active | no compositor, no display unit active, CRTC 81 in use (T6-c §1, §3.1); the same state as 2026-12-13 |
+| libliftoff on the board | **skipped on 35 of 35 frames in both runs** (34 `skipped:crtc-inactive`, frame 29 `skipped:unsupported-format`): the C driver skips a frame whose CRTC is inactive (OK3572-C-b §2, read from source) | ran on 34 of 35 frames in both runs; frame 29 `skipped:unsupported-format` (T6-c §4) |
+| `real` header, `scaling=` | per plane: `59=up:0x80000/down:0x80000`, `149` and `167` `up:0x80000/down:0x40000`, cursor `77=none`, `124=none` (2026-12-13: one value for every plane) (OK3572-C-b §1) | per plane: Cluster 33, 39, 45, 51 `up:0x40000/down:0x40000`, Esmart 57, 63, 69, 75 `up:0x80000/down:0x80000` (2026-12-13: one value for every plane) (T6-c §1) |
+| Class counts, plain | `not-compared(liftoff-skipped)` 35; (2026-12-13: `same-split` 30, `liftoff-more-planes` 4 (15, 16, 25, 34), `not-compared` 1) | `same-split` 28, `liftoff-more-planes` 5 (14, 15, 16, 25, 34), `advise-more-planes` 1 (24), `not-compared` 1 (29): the same as 2026-12-13 (`liftoff-real-compare.py`: `same` 35, `changed` 0) |
+| Class counts, comp | `not-compared(liftoff-skipped)` 35 | `same-split` 28, `liftoff-more-planes` 1 (25), `advise-more-planes` 5 (14, 15, 16, 24, 34), `not-compared` 1 (29) |
+| Rust planners | every non-timing `advise` and engine field of all 35 frames equals 2026-12-13, in both runs; the Rust checks ran on an inactive CRTC inside a `TEST_ONLY` modeset (OK3572-C-b §2, §4) | every non-timing `advise` and engine field equals the plain run and 2026-12-13 (T6-c §4) |
+
+The OK3572-C rerun has **no libliftoff figure from the board**; the composition-layer and cursor effects on the RK3572 are **not measured** (OK3572-C-b §5, §10). The page's lead L-e (a `driver_real` option to test an inactive CRTC with a `TEST_ONLY` modeset) is open and is not done here.
+
+### 7.2 Per frame: what changed against each board's earlier run
+
+Pre-fix figures are the 2026-12-13 columns of §2-§3 and the cited earlier pages; fixed-harness figures are the 2026-12-14 columns below. Only frames where something is stated to change are listed; every other frame has the same class and the same Rust fields as on that board's earlier run (OK3572-C-b §4; T6-c §5, `change` column "none").
+
+| Frame | Fix | RK3588, pre-fix 2026-12-13 | RK3588, fixed plain / comp (observed (nanopc-t6, 2026-12-14), T6-c §5) | RK3572, pre-fix 2026-12-13 | RK3572, fixed plain / comp (observed (ok3572-c, 2026-12-14), OK3572-C-b §4) | Fake replay, edge strict, then `edge=accept` (host (2026-12-14), T6-c §6; OK3572-C-b §4) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 14 `combo-5-layers` | L-a | `liftoff-more-planes`, libliftoff 4/5 | plain: 4/5, `liftoff-more-planes`; comp: 0/5, `advise-more-planes`, `comp=-` | `same-split`, libliftoff accept 5/5 | `not-compared(liftoff-skipped)` / same | RK3588: `both-reject` / `both-reject`; RK3572: `both-accept` / `both-accept` |
+| 15 `combo-6-layers` | L-a | `liftoff-more-planes`, libliftoff 4/6 | plain: 4/6, `liftoff-more-planes`; comp: 0/6, `advise-more-planes`, `comp=-` | `liftoff-more-planes`, libliftoff 5/6 | `not-compared(liftoff-skipped)` / same: **not measured** with the composition layer | `both-reject` / `both-reject` on both boards (the replay never uses the composition layer) |
+| 16 `combo-7-layers` | L-a | `liftoff-more-planes`, libliftoff 4/7 | plain: 4/7, `liftoff-more-planes`; comp: 0/7, `advise-more-planes`, `comp=-` | `liftoff-more-planes`, libliftoff 5/7 | as frame 15: **not measured** | as frame 15 |
+| 34 `combo-8-layers-beyond-planes` | L-a | `liftoff-more-planes`, libliftoff 4/8 | plain: 4/8, `liftoff-more-planes`; comp: 0/8, `advise-more-planes`, `comp=-` | `liftoff-more-planes`, libliftoff 5/8 | as frame 15: **not measured** | as frame 15 |
+| 24 `combo-rotate-90` | none | `advise-more-planes` | `advise-more-planes` in plain and comp (libliftoff composed both layers in both) | `same-split` | `not-compared(liftoff-skipped)` / same | `both-reject` on both boards, unchanged by the edge rule |
+| 25 `combo-off-screen` | L-b | `liftoff-more-planes`, libliftoff 2/2 | unchanged on the board in both runs (the edge rule is a fake-model rule; `real` and `driver_real` do not read it) | `liftoff-more-planes`, libliftoff 2/2 on 59, 77 | `not-compared(liftoff-skipped)` / same; today's kernel answer **not measured** | RK3588: `core-only` then `both-accept` (libliftoff 2/2 on 69, 75); RK3572: `core-only` then `both-accept` (libliftoff 2/2 on 59, 77) |
+| 26 `combo-partly-off-screen` | L-b | `same-split`, libliftoff 2/2 | unchanged on the board in both runs | `same-split`, libliftoff 2/2 on 59, 77 | `not-compared(liftoff-skipped)` / same | as frame 25 |
+| 22, 23, 28 (scaled frames) | L-c | `same-split` | no verdict changed: all scaling is 2x on Esmart planes, inside both the old 4x and the new 8x limit; the 4x-to-8x range is not exercised by this frame file (not measured) (T6-c §5.1) | `same-split` | Rust answers unchanged; no frame put a scaled layer on cursor 77 on 2026-12-13 either (OK3572-C-b §5) | no change |
+| Cursor plane 77 (RK3572) | L-c | libliftoff's 13 refused trial commits at the cursor on 2026-12-13 (OK3572-C §4) | no cursor plane on this board's `device-planes` (T6-c §5.1) | cursor 77 was offered the first plane's 8x limit by `real` | header now `77=none`; whether libliftoff's cursor trials recur is **not measured** (libliftoff skipped) | n/a |
+| Every other frame (0-13, 17-21, 27, 29-33) | none | as in §3 | same class and same libliftoff placement in plain and comp, `comp=-` (T6-c §5.2) | as in §3 | `not-compared(liftoff-skipped)`; Rust fields equal 2026-12-13 | unchanged between strict and `edge=accept` (replay §3) |
+
+Reading, with tags:
+- **Composition layer (L-a), RK3588.** With the opt-in, libliftoff placed none of the layers on frames 14, 15, 16, 34 (`placed=0/n`, every layer composed, `comp=-` on all 35 frames), where without it it placed 4 of n; the class went from `liftoff-more-planes` to `advise-more-planes` on those four frames, and the `advise` and engine fields did not change (observed (nanopc-t6, 2026-12-14); T6-c §4, §5.2). The cause given there is **read from source** (libliftoff `c4226a7` `alloc.c` puts the composition layer only on a primary plane) and **inferred** (the only primary plane, Cluster 33, takes no linear XR24 buffer by its `IN_FORMATS`, and the harness's composition buffer is linear). It was not checked on the board with `--verbose`. What libliftoff would do with an AFBC composition buffer is **not measured**; `driver_real` makes only linear buffers (T6-c §5.2, §8). So the frames with more layers than planes are now comparable on the RK3588 in the sense that both planners may compose, but the result is not a like-for-like placement: the page's own verdict is "harness/model gap" for the comparison (T6-c §8).
+- **Composition layer (L-a), RK3572.** The driver accepted the directive and printed `comp=-` on 35 of 35 lines, and `real` read them (observed (ok3572-c, 2026-12-14); OK3572-C-b §5), but libliftoff was skipped, so frames 15, 16, 34 are **not measured** with the layer. The T6-c note that the same effect may appear on the RK3572 if its primary plane also lacks a linear XR24 format is not tested on any board here (**not measured**).
+- **Edge rule (L-b), host (2026-12-14).** Four replays, control (`strict`) against `edge=accept` (replay §2). Counts are both-accept / both-reject / core-only (BCM2711 and BCM2712 structural settings also have 3 liftoff-only):
+
+| Board file | strict, structural | strict, full | `edge=accept`, structural | `edge=accept`, full |
+| --- | --- | --- | --- | --- |
+| RK3572 (OK3572-C) | 28 / 5 / 2 | 28 / 5 / 2 | 30 / 5 / 0 | 30 / 5 / 0 |
+| RK3588 (NanoPC-T6) | 27 / 6 / 2 | 27 / 6 / 2 | 29 / 6 / 0 | 29 / 6 / 0 |
+| BCM2711 (Pi 4) | 28 / 2 / 2, 3 liftoff-only | 28 / 5 / 2 | 30 / 2 / 0, 3 liftoff-only | 30 / 5 / 0 |
+| BCM2712 (Pi 5) | 27 / 3 / 2, 3 liftoff-only | 27 / 6 / 2 | 29 / 3 / 0, 3 liftoff-only | 29 / 6 / 0 |
+
+  Exactly four result lines change per board (frames 25 and 26, both settings); the other 33 frames keep class, core planes and libliftoff planes (replay §3). The strict replays of RK3572 and BCM2712 are line-for-line the earlier replays (2026-12-13, 2026-11-29); for RK3588 the counts equal the earlier 27 / 6 / 2 with no line-level comparison possible; for BCM2711 the divergence total (7) equals 2026-12-08 with no per-frame comparison possible (replay §4). The replay confirms on the host that the rule is sufficient for frames 25 and 26; it confirms nothing about hardware beyond the earlier observations (replay §4). The committed `frames/board/*.xcheck` still read `profile generic` (replay §6; the board pages use `edge=accept` copies), and the DK, AM62P and iMX95 files were not replayed (**not measured**).
+- **Calibration files.** All eight files (24 frames) keep their verdicts under the edge rule (host (2026-12-14), replay §5); the `scaled-group` file's `liftoff-only` / `both-reject` pattern is identical to the 2026-11-29 rerun and is the already explained pattern from that report, not a change.
+- **Per-plane scaling (L-c).** The headers now carry a limit per plane (§7.1). No verdict changed on either board (OK3572-C-b §5; T6-c §5.1). That the 2026-12-13 rows stay comparable on the RK3588 is **inferred** in T6-c §5.1 from identical results.
+
+### 7.3 Pre-fix against fixed-harness: what may and may not be compared
+
+- The RK3588 column of §2 (pre-fix) and the plain run of the rerun are the same on all 35 frames; only the comp run differs, on four frames (T6-c §4). The pre-fix and comp figures are therefore two different harness settings of one board, not two boards.
+- The RK3572 pre-fix column of §2 (libliftoff on 34 frames) cannot be compared with the rerun's libliftoff side, which has no answer. Only the Rust side and the host replay are comparable, and both are unchanged apart from frames 25 and 26 in the replay.
+- Timings: the reruns have one sample per frame for libliftoff on one board and boot, and the RK3572 rerun's Rust times were taken with the CRTC off (OK3572-C-b §7, observed (ok3572-c, 2026-12-14)); the RK3588 rerun's libliftoff `apply` times on frames 14-16 lie outside the 2026-12-14 21-run range with an unchecked cause (T6-c §7, observed (nanopc-t6, 2026-12-14)). They are not merged into §5, and no timing here supports any claim about the composition layer's cost (T6-c §7).
+- Not copied or claimed from the reruns: any libliftoff figure for the RK3572, any cross-board speed statement, any picture check (nothing was displayed or committed in either run).
+
+### 7.4 Open after the reruns
+
+- RK3572 libliftoff leg: needs a board state with active CRTCs and no DRM master (the 2026-12-13 state), or a `driver_real` option that tests an inactive CRTC with a `TEST_ONLY` modeset (OK3572-C-b §6, L-e, L-f).
+- AFBC composition buffer on `driver_real` for the RK3588 composition-layer comparison (T6-c §8; the earlier page's lead L-d).
+- Whether the committed board frame files should carry `edge=accept` (replay §6): a decision for the owner of those files.
+- A `--verbose` run of the comp file to confirm the composition-layer reasoning (T6-c, not done).
 
 ## 8. What this note does not claim
 
