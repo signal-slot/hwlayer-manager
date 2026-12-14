@@ -1,0 +1,35 @@
+DATE 2026-12-14T19:28:51Z
+KERNEL 6.18.55-current-rockchip64
+DEVICE /dev/dri/card0
+DRIVER rockchip version 1.0.0 date 0 desc RockChip Soc DRM
+MODE 1920x1080@60Hz connector 84 crtc 81 (running mode, no modeset)
+PLANE id 33 Primary possible_on_crtc true zpos 0 cluster yes in_formats 126 formats XR30,XB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,YU08,YU10,YUYV,Y210
+PLANE id 39 Primary possible_on_crtc false zpos 1 cluster yes in_formats 126 formats XR30,XB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,YU08,YU10,YUYV,Y210
+PLANE id 45 Overlay possible_on_crtc true zpos 2 cluster yes in_formats 126 formats XR30,XB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,YU08,YU10,YUYV,Y210
+PLANE id 51 Overlay possible_on_crtc true zpos 3 cluster yes in_formats 126 formats XR30,XB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,YU08,YU10,YUYV,Y210
+PLANE id 57 Overlay possible_on_crtc true zpos 4 cluster no in_formats 21 formats XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV20,NV24,NV42,NV30,NV15,YVYU,VYUY,YUYV,UYVY
+PLANE id 63 Overlay possible_on_crtc true zpos 5 cluster no in_formats 21 formats XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV20,NV24,NV42,NV30,NV15,YVYU,VYUY,YUYV,UYVY
+PLANE id 69 Overlay possible_on_crtc true zpos 6 cluster no in_formats 21 formats XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV20,NV24,NV42,NV30,NV15,YVYU,VYUY,YUYV,UYVY
+PLANE id 75 Overlay possible_on_crtc true zpos 7 cluster no in_formats 21 formats XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV20,NV24,NV42,NV30,NV15,YVYU,VYUY,YUYV,UYVY
+START crtc_active=1 primary=33 primary_fb=90
+DMESG source=kmsg
+LAYER plane=45 format=XR24 modifier=0x0800000000000001 name=afbc-16x16 src=960x528 dst=240,136,960x528 zpos=1 pattern=quadrants
+LAYOUT plane=45 width=960 height=528 modifier=0x0800000000000001 block=16x16 sparse=false ytr=false cbr=false superblocks=60x33 aligned=960x528 pitch=3840 offset=0 header_bytes=31680 body_offset=31744 payload_stride=1024 size=2059264 kernel_min_size=2059200 dumb=960x537
+ADDFB2 plane=45 ok fb=94
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit "45-tl" x=480 y=264 fx=0.2500 fy=0.2444 rgb=#ff0000
+EXPECT phase=commit "45-tr" x=960 y=264 fx=0.5000 fy=0.2444 rgb=#00ff00
+EXPECT phase=commit "45-bl" x=480 y=528 fx=0.2500 fy=0.4889 rgb=#0000ff
+EXPECT phase=commit "45-br" x=960 y=528 fx=0.5000 fy=0.4889 rgb=#ffffff
+HOLD ms=30000
+STATE plane=45 fb=94 zpos=1 fb_modifier=0x0800000000000001
+CRTC active=1
+DMESG-NEW phase=hold count=0 matched=0
+QUIRK-WARN no phase=hold
+RECOVER ok
+RESTORE ok
+DMESG-NEW phase=restore count=0 matched=0
+QUIRK-WARN no phase=restore
+VERDICT afbc_probe: DONE
+AFBC-PROBE-EXIT=0
