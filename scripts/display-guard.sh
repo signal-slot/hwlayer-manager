@@ -38,8 +38,17 @@
 #            "display-guard: FAILED: ..." on stderr and exits 70, whatever
 #            CMD returned.
 #
-# Without a usable systemctl (not on PATH: a board without systemd) nothing
-# can be stopped or restored. stop and restore then print
+# Without a usable systemctl (not on PATH: a board without systemd) the
+# helper looks at a second fixed list, INIT_CANDIDATES: SysV init scripts in
+# /etc/init.d with the process each one starts (S49weston runs weston, as on
+# the Forlinx Buildroot image). An entry counts as active when the script is
+# executable and `pidof PROCESS` finds the process; it is recorded as
+# "init.d/<script>". stop runs "<script> stop" and waits up to N seconds for
+# the process to be gone; restore runs "<script> start" (detached with
+# setsid, output to /dev/null) and waits for the process to run, then checks
+# once more a second later. The output lines are the same as for units.
+# When no init candidate is active either, nothing can be stopped or
+# restored: stop and restore print
 # "DISPLAY-GUARD no-systemd: units not managed" (never the "none" form, which
 # means "looked and found nothing active"), exit 0 so the callers carry on,
 # and a stop still writes an empty STATEFILE. detect prints nothing. run
@@ -49,7 +58,8 @@
 # writes nothing anywhere else.
 #
 # The helper only runs systemctl is-active, stop and start, on units that
-# were already active. It never enables, disables, masks or edits units, and
+# were already active (without systemd: the listed init scripts' stop and
+# start, and pidof). It never enables, disables, masks or edits units, and
 # never touches DRM, udev or seat configuration.
 
 # Order matters: stop walks this list top to bottom, restore walks the
@@ -63,12 +73,77 @@ weston-graphical-session.service weston.service
 cage.service cog.service sway.service plasma-kiosk.service kiosk.service
 seatd-weston.service"
 
+# Without systemd only: "<init script>:<process>" pairs, stopped in list
+# order and restored in reverse. DISPLAY_GUARD_INITDIR replaces /etc/init.d
+# (for the host test only).
+INIT_CANDIDATES="S49weston:weston"
+initdir=${DISPLAY_GUARD_INITDIR:-/etc/init.d}
+
 wait_s=15
 
 NOSYSTEMD="DISPLAY-GUARD no-systemd: units not managed"
 have_systemd() { command -v systemctl > /dev/null 2>&1; }
 
 die() { echo "display-guard: $*" >&2; exit 2; }
+
+# init_proc NAME: the process of init script NAME, empty if it is not listed.
+init_proc() {
+	for e in $INIT_CANDIDATES; do
+		[ "${e%%:*}" = "$1" ] && { echo "${e#*:}"; return 0; }
+	done
+	return 0
+}
+proc_running() { pidof "$1" > /dev/null 2>&1; }
+
+# unit_state UNIT: "active" or another word, for systemd units and init.d/ entries.
+unit_state() {
+	case $1 in
+	init.d/*)
+		p=$(init_proc "${1#init.d/}")
+		if [ -n "$p" ] && proc_running "$p"; then echo active; else echo inactive; fi
+		;;
+	*) systemctl is-active "$1" 2>/dev/null ;;
+	esac
+}
+
+# unit_stop UNIT: stop it; for an init script wait for its process to end.
+unit_stop() {
+	case $1 in
+	init.d/*)
+		s=${1#init.d/}
+		p=$(init_proc "$s")
+		[ -n "$p" ] && [ -x "$initdir/$s" ] || return 1
+		"$initdir/$s" stop < /dev/null > /dev/null 2>&1
+		i=0
+		while proc_running "$p"; do
+			[ "$i" -ge "$wait_s" ] && return 1
+			sleep 1
+			i=$((i + 1))
+		done
+		return 0
+		;;
+	*) systemctl stop "$1" ;;
+	esac
+}
+
+# unit_start UNIT: start it, detached from the caller's terminal and files.
+unit_start() {
+	case $1 in
+	init.d/*)
+		s=${1#init.d/}
+		[ -x "$initdir/$s" ] || return 1
+		if command -v setsid > /dev/null 2>&1; then
+			setsid "$initdir/$s" start < /dev/null > /dev/null 2>&1
+		else
+			"$initdir/$s" start < /dev/null > /dev/null 2>&1
+		fi
+		;;
+	*) systemctl start "$1" ;;
+	esac
+}
+
+# has_init_units STATEFILE: does it record an init.d/ entry?
+has_init_units() { grep -q '^init\.d/' "$1" 2>/dev/null; }
 
 # Only /tmp may be written (board rule).
 check_state_path() {
@@ -82,7 +157,7 @@ check_state_path() {
 # restore_units STATEFILE: start every recorded unit, wait, print the verdict.
 # Returns 0 only if every unit is confirmed active.
 restore_units() {
-	have_systemd || { echo "$NOSYSTEMD"; return 0; }
+	have_systemd || has_init_units "$1" || { echo "$NOSYSTEMD"; return 0; }
 	units=$(cat "$1")
 	[ -n "$units" ] || { echo "DISPLAY-GUARD none"; return 0; }
 	# Reverse the recorded (stop) order: seat daemon first, compositor last.
@@ -92,13 +167,13 @@ restore_units() {
 	done
 	units=$rev
 	for u in $units; do
-		systemctl start "$u" || :
+		unit_start "$u" || :
 	done
 	rc=0
 	for u in $units; do
 		i=0
 		while :; do
-			st=$(systemctl is-active "$u" 2>/dev/null)
+			st=$(unit_state "$u")
 			[ "$st" = active ] && break
 			[ "$i" -ge "$wait_s" ] && break
 			sleep 1
@@ -109,6 +184,16 @@ restore_units() {
 		if [ "$st" = active ] && [ "$u" = weston.service ]; then
 			st=$(systemctl is-active weston 2>/dev/null)
 		fi
+		# An init script only forks its process: make sure it is still
+		# there a second later, not a compositor that died at start.
+		case $u in
+		init.d/*)
+			if [ "$st" = active ]; then
+				sleep 1
+				st=$(unit_state "$u")
+			fi
+			;;
+		esac
 		if [ "$st" = active ]; then
 			echo "DISPLAY-GUARD restored $u active"
 		else
@@ -122,8 +207,11 @@ restore_units() {
 # stop_units STATEFILE: record, then stop, each active unit.
 stop_units() {
 	: > "$1" || die "cannot write $1"
-	have_systemd || { echo "$NOSYSTEMD"; return 0; }
 	units=$(detect)
+	if [ -z "$units" ] && ! have_systemd; then
+		echo "$NOSYSTEMD"
+		return 0
+	fi
 	if [ -z "$units" ]; then
 		echo "DISPLAY-GUARD none"
 		return 0
@@ -132,7 +220,7 @@ stop_units() {
 	for u in $units; do
 		# Record first: a half-failed stop must still be restored.
 		echo "$u" >> "$1"
-		if systemctl stop "$u"; then
+		if unit_stop "$u"; then
 			echo "DISPLAY-GUARD stopped $u"
 		else
 			echo "DISPLAY-GUARD stop-failed $u"
@@ -143,6 +231,14 @@ stop_units() {
 }
 
 detect() {
+	if ! have_systemd; then
+		for e in $INIT_CANDIDATES; do
+			s=${e%%:*}
+			[ -x "$initdir/$s" ] || continue
+			proc_running "${e#*:}" && echo "init.d/$s"
+		done
+		return 0
+	fi
 	for u in $CANDIDATES; do
 		if [ "$(systemctl is-active "$u" 2>/dev/null)" = active ]; then
 			echo "$u"
@@ -183,7 +279,7 @@ restore)
 	state=${2:-}
 	[ -n "$state" ] || die "restore needs a STATEFILE"
 	check_state_path "$state"
-	if ! have_systemd; then
+	if ! have_systemd && ! has_init_units "$state"; then
 		echo "$NOSYSTEMD"
 		exit 0
 	fi
