@@ -1,0 +1,77 @@
+# In-fence screen run on rpi5, observed 2026-12-14
+
+One `drm-harness fences` session with KVM stills taken while no fence source was available, so no fence was held and after it was signalled. All figures below are observed 2026-12-14 unless tagged `not measured`. This is portability evidence only: it claims nothing about M1, M2 or M3. A picture alone is not proof: every screen line below is judged together with the harness log (the `step` records and the VERDICT lines).
+
+Evidence directory: [`in-fence-screen-rpi5-2026-12-14/`](in-fence-screen-rpi5-2026-12-14/).
+
+## Harness verdicts
+
+The five VERDICT lines, copied from `run-output.txt` (observed 2026-12-14):
+
+```
+VERDICT fence-hold BLOCKED no fence source
+VERDICT fence-signal BLOCKED no fence source
+VERDICT fence-error BLOCKED no fence source
+VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22
+VERDICT fence-timeout BLOCKED no fence source
+```
+
+## Fence source
+
+```
+FENCE-SOURCE none reason=vgem-not-loaded
+```
+
+No fence source was available on this kernel, so the fence scenarios are BLOCKED: nothing here says how the display driver treats a fence.
+
+## Harness steps
+
+Step records for the hold, from the harness log (observed 2026-12-14):
+
+| Step | Expect | t_ns |
+| --- | --- | --- |
+| `fence-hold-start` | - | not measured |
+| `fence-hold-end` | - | not measured |
+| `fence-hold-signalled` | - | not measured |
+
+Hold length: not measured (a hold step record is missing from the harness log).
+
+## Stills
+
+KVM stills, judged by the colour judge (observed 2026-12-14):
+
+| File | Follows step | Judged frame | Expected frame |
+| --- | --- | --- | --- |
+| [`000-baseline.jpg`](in-fence-screen-rpi5-2026-12-14/000-baseline.jpg) | no matching step | no-picture | - |
+| [`010-after-fences.jpg`](in-fence-screen-rpi5-2026-12-14/010-after-fences.jpg) | no matching step | no-picture | - |
+| [`020-after-implicit-hold.jpg`](in-fence-screen-rpi5-2026-12-14/020-after-implicit-hold.jpg) | no matching step | no-picture | - |
+
+## Screen verdicts
+
+Held: stills taken at `fence-hold-start` and `fence-hold-end` must all be judged frame-a. Signalled: stills taken at `fence-hold-signalled` must be judged frame-b. No still gives NOT-MEASURED, no picture gives NO-PICTURE; both are the finding.
+
+SCREEN-HELD NOT-MEASURED no still was taken in this window (not measured)
+
+SCREEN-SIGNALLED NOT-MEASURED no still was taken in this window (not measured)
+
+## What this does not show
+
+- This is portability evidence only. It claims nothing about M1, M2 or M3.
+- One board, one run; the colour judge tells two test frames apart, it does not say the picture is correct in any other way.
+- Not measured: scanout timing seen on screen, any output other than the one captured.
+
+## Raw files
+
+Directory [`in-fence-screen-rpi5-2026-12-14/`](in-fence-screen-rpi5-2026-12-14/):
+
+| File | What |
+| --- | --- |
+| [`run-output.txt`](in-fence-screen-rpi5-2026-12-14/run-output.txt) | the `fences` run: harness log with VERDICT and step lines |
+| [`exit-status.txt`](in-fence-screen-rpi5-2026-12-14/exit-status.txt) | exit status of the run |
+| [`fence-caps.txt`](in-fence-screen-rpi5-2026-12-14/fence-caps.txt) | `drm-harness fence-caps` output |
+| [`frame-judge.txt`](in-fence-screen-rpi5-2026-12-14/frame-judge.txt) | frame judge output, one line per still |
+| [`000-baseline.jpg`](in-fence-screen-rpi5-2026-12-14/000-baseline.jpg) | KVM still |
+| [`010-after-fences.jpg`](in-fence-screen-rpi5-2026-12-14/010-after-fences.jpg) | KVM still |
+| [`020-after-implicit-hold.jpg`](in-fence-screen-rpi5-2026-12-14/020-after-implicit-hold.jpg) | KVM still |
+
+Exit status of the run: 3 (observed 2026-12-14).
