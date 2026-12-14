@@ -328,9 +328,12 @@ in the table are the page's own.
   previous flip event; it is not a hardware latency.
 - CPU and RSS cover the `m2scene` process only, at tick resolution. The
   Raspberry Pi 5 RSS peak is short and seen only in `VmHWM`, per its page.
-- The STM32MP257F-DK has no figure: the stock image keeps DRM master with
-  seatd for Weston, and a session must not stop other processes
-  (observed 2026-11-30).
+- The first STM32MP257F-DK session had no figure: the stock image keeps DRM
+  master with seatd for Weston, and `m2scene` exited 2 without the guarded mode
+  (observed 2026-11-30). The guarded mode (`board-metrics-run.sh -g`) gave
+  figures on 2026-12-14 (observed 2026-12-14), with the display units restored
+  and active again: [stm32mp257-metrics-2026-12-14](observed/stm32mp257-metrics-2026-12-14.md).
+  The Board figures table above still shows the 2026-11-30 not-run column.
 
 ### Proposed X-04 row text
 
