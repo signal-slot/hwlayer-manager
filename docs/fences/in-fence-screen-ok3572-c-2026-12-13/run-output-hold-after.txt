@@ -1,0 +1,184 @@
+# Run 2 (stills run): fence-hold --hold-ms 20000 --hold-after-signal-ms 20000; observed 2026-12-13 (board clock read 2026-12-14)
+Mon Dec 14 04:19:05 UTC 2026
+board-utc fence-hold-start seen 04:19:05.838370858
+board-utc fence-hold-end seen 04:19:25.838324565
+board-utc fence-hold-signalled seen 04:19:25.841222615
+board-utc fence-hold-frame-b-shown seen 04:19:25.844193914
+board-utc fence-hold-frame-b-hold-end seen 04:19:45.832783308
+--- harness.log
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --hold-ms 20000 --hold-after-signal-ms 20000 --trace /tmp/fence.Jmj2Df/trace-r2.log fence-hold"
+FENCE-SOURCE sw_sync reason=opened
+FENCE-WRITEBACK present (not used)
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+session scenario=fence-hold source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=353178331579
+assign step=fence-hold-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-a layers=2 assigned=2 planes=59,149
+assign step=fence-hold-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-b layers=2 assigned=2 planes=59,149
+commit step=fence-hold-b submission=2 fenced=yes planes=59,149
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=353197420020
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=373197530643
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=373197567310
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=373197603269
+fence_hold hold_ms=20000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+step label=fence-hold-frame-b-shown expect="frame B: blue rectangle over yellow full screen" t_ns=373213759768
+step label=fence-hold-frame-b-hold-end expect="frame B: blue rectangle over yellow full screen" t_ns=393213858901
+VERDICT fence-hold PASS no latch for 20000 ms, frame A kept on its planes
+fence_cleanup signalled_to=1 result=ok
+trace lines=11 failed=0
+DISPLAY-GUARD no-systemd: units not managed
+display-guard exit 0
+Mon Dec 14 04:19:45 UTC 2026
+
+# Run 3 (spec run): fence-hold --hold-ms 5000 --hold-after-signal-ms 10000; no kept stills
+Mon Dec 14 04:20:13 UTC 2026
+board-utc fence-hold-start seen 04:20:13.710726065
+board-utc fence-hold-end seen 04:20:18.657905911
+board-utc fence-hold-signalled seen 04:20:18.660806085
+board-utc fence-hold-frame-b-shown seen 04:20:18.663734301
+board-utc fence-hold-frame-b-hold-end seen 04:20:28.751919498
+--- harness.log
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fence-hold args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --hold-ms 5000 --hold-after-signal-ms 10000 --trace /tmp/fence.Jmj2Df/trace-r3.log fence-hold"
+FENCE-SOURCE sw_sync reason=opened
+FENCE-WRITEBACK present (not used)
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+session scenario=fence-hold source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=421050406884
+assign step=fence-hold-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-a layers=2 assigned=2 planes=59,149
+assign step=fence-hold-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-hold-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-hold-b layers=2 assigned=2 planes=59,149
+commit step=fence-hold-b submission=2 fenced=yes planes=59,149
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=421064307087
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=426064418109
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=426064454860
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=426064492360
+fence_hold hold_ms=5000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+step label=fence-hold-frame-b-shown expect="frame B: blue rectangle over yellow full screen" t_ns=426080554234
+step label=fence-hold-frame-b-hold-end expect="frame B: blue rectangle over yellow full screen" t_ns=436080691628
+VERDICT fence-hold PASS no latch for 5000 ms, frame A kept on its planes
+fence_cleanup signalled_to=1 result=ok
+trace lines=11 failed=0
+DISPLAY-GUARD no-systemd: units not managed
+display-guard exit 0
+Mon Dec 14 04:20:28 UTC 2026
+
+# Run 4 (F4): fence-timeout --hold-ms 5000 --hold-after-signal-ms 0 (the option does not affect F4)
+Mon Dec 14 04:20:34 UTC 2026
+--- harness.log
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fence-timeout args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --hold-ms 5000 --hold-after-signal-ms 0 --trace /tmp/fence.Jmj2Df/trace-r4.log fence-timeout"
+FENCE-SOURCE sw_sync reason=opened
+FENCE-WRITEBACK present (not used)
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+session scenario=fence-timeout source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=441754984604
+assign step=fence-timeout-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-a layers=2 assigned=2 planes=59,149
+assign step=fence-timeout-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-b layers=2 assigned=2 planes=59,149
+commit step=fence-timeout-b submission=2 fenced=yes planes=59,149
+step label=fence-timeout-1-start expect="frame A: red rectangle over green full screen" t_ns=441764612683
+step label=fence-timeout-1-end expect="frame A: red rectangle over green full screen" t_ns=446764721016
+FENCE-SIGNAL scenario=fence-timeout rep=1 submission=2 t_ns=446764757016
+fence_timeout rep=1 latch_timeout_ms=2500 hold_ms=5000 timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+assign step=fence-timeout-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=fence-timeout-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=fence-timeout-b layers=2 assigned=2 planes=59,149
+commit step=fence-timeout-b submission=4 fenced=yes planes=59,149
+step label=fence-timeout-2-start expect="frame A: red rectangle over green full screen" t_ns=446797780209
+step label=fence-timeout-2-end expect="frame A: red rectangle over green full screen" t_ns=451797941667
+FENCE-SIGNAL scenario=fence-timeout rep=2 submission=4 t_ns=451797975501
+fence_timeout rep=2 latch_timeout_ms=10000 hold_ms=5000 timeout_reported=false stayed_pending=true b_latched_in_hold=false latched_after_signal=true second_timeout=false
+VERDICT fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no
+fence_cleanup signalled_to=2 result=ok
+trace lines=24 failed=0
+DISPLAY-GUARD no-systemd: units not managed
+display-guard exit 0
+Mon Dec 14 04:20:44 UTC 2026
+
+# on-board trace-check summaries (selected counters)
+==trace-check-r2
+TRACE lines 11
+TRACE latched 2
+TRACE released 2
+TRACE dropped 0
+TRACE latch_timeout 0
+==trace-check-r3
+TRACE lines 11
+TRACE latched 2
+TRACE released 2
+TRACE dropped 0
+TRACE latch_timeout 0
+==trace-check-r4
+TRACE lines 24
+TRACE latched 4
+TRACE released 6
+TRACE dropped 0
+TRACE latch_timeout 1
