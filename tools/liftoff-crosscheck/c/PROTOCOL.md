@@ -125,7 +125,8 @@ One line per frame, in file order, after all of its requests:
 
 ```
 result frame=<name> output=<id> layers=<n> apply=<ok|error:<errno>|skipped:<why>>
-       placed=<m> planes=<p1>,<p2>,... deadline=<0|1> tests=<t> origin=<origin text>
+       placed=<m> planes=<p1>,<p2>,...[ comp=<id|->] deadline=<0|1> tests=<t>
+       origin=<origin text>
 ```
 
 This is also one line, wrapped here for reading.
@@ -141,6 +142,10 @@ This is also one line, wrapped here for reading.
   that the frame names an output or buffer the file lacks. Such a frame is not
   run (no requests, `planes=-`, `tests=0`), the way core refuses it before
   planning.
+- `comp`: only with `liftoff-composition-layer on` (below). The plane id of
+  the composition layer, or `-` when it is on no plane (libliftoff did not
+  need it, could not place it, `apply` failed, or the frame was skipped).
+  Without the directive the field is absent and the line is unchanged.
 - `deadline=1` when libliftoff logged that its deadline passed, or when
   `liftoff_output_apply` ran for `timeout_ns` or longer.
 - `tests`: the number of request lines written for this frame.
@@ -171,12 +176,49 @@ This is also one line, wrapped here for reading.
   `CRTC_*`, `zpos`, `alpha`, `pixel blend mode` and `rotation`. The layer
   `zpos` is the rank of a stable sort by `z`, so equal `z` keeps frame order
   with the later layer on top, as composition-core stacks ties. No
-  composition layer is set. `liftoff_output_apply(output, req, 0, &opts)`
-  runs with the long timeout.
+  composition layer is set unless the file opts in (below).
+  `liftoff_output_apply(output, req, 0, &opts)` runs with the long timeout.
 - Layer defaults when a field is missing: `alpha=65535`, `blend=premul`,
   `transform=normal`. `buffer`, `src`, `dst` and `z` are required. A
   transform may join names with `+` (`rot90+flip_h`). A reflection alone
   means rotate-0 plus that reflection.
+
+## Composition-layer opt-in
+
+```
+liftoff-composition-layer <on|off>
+```
+
+A header directive of the C drivers: at most once, after `origin` and before
+the first `frame` (else exit 1). `off` is the default, and with `off` or
+without the line every line the driver prints is unchanged. With `on`:
+
+- Before the fake device is installed, the driver adds one framebuffer per
+  `output`, in output order: XR24 (`DRM_FORMAT_XRGB8888`), modifier 0
+  (linear), the output's width and height, with ids counting up from one above
+  the largest output, plane and buffer id of the file. The fake serves them
+  like `buffer` lines (`drmModeGetFB2`); frames cannot name them (a layer
+  naming such an id is still `skipped:unknown-buffer`). Request lines show
+  them as `fb=<id>`.
+- Per frame, after the frame's layers, the driver creates one more layer and
+  calls `liftoff_output_set_composition_layer(output, layer)`. It sets
+  `FB_ID` (that output's composition framebuffer), `SRC_*` = `0,0,w,h` << 16,
+  `CRTC_*` = `0,0,w,h` and `zpos` 0. `alpha`, `pixel blend mode` and
+  `rotation` stay unset (the planes' defaults); the format has no alpha
+  channel, so the layer is opaque. The frame's layers take `zpos` rank + 1,
+  so the composition layer is at the bottom, as in libliftoff's
+  `example/compositor.c` at the pin (`libliftoff.h` documents no position).
+- The `result` line gains `comp=` after `planes=`. `layers`, `placed` and
+  `planes` still describe the frame's layers only; `composition` in `planes`
+  means the layer is to be blended into the composition layer.
+
+The Rust reader (`src/xcheck.rs`) accepts and drops the directive, so
+`liftoff-crosscheck run` and `sweep`, which hand the driver a file written
+anew, run with it off. The Rust model has no record of the composition
+framebuffers and would answer `einval` (unknown framebuffer) for a plane that
+shows one, so the opt-in is meant for the built-in responders and for
+answering by hand (`selftest.sh`), and for the real driver
+(`real/PROTOCOL-real.md`).
 
 `profile` is read but has no effect on the C side. A file that the Rust reader
 refuses (for example one over the engine's limits) should not be given to the

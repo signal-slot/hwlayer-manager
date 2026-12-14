@@ -20,8 +20,8 @@ liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
                     [--timeout-ns N] [--verbose] FILE.xcheck
 ```
 
-- `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer` and
-  `end` records are used. `output`, `plane`, `format`, `profile` and `group`
+- `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`
+  and `liftoff-composition-layer` records are used. `output`, `plane`, `format`, `profile` and `group`
   records are parsed and ignored, because the CRTCs and planes come from the
   device.
 - `--device PATH`: the DRM card to open (`O_RDWR`).
@@ -84,8 +84,42 @@ and the `pixel blend mode` values in use. stdout carries only the lines below.
   property it lets an **opaque** layer through, where the real kernel and
   libliftoff let a **pre-multiplied** layer through.
 - No composition layer is set (`liftoff_output_set_composition_layer` is not
-  called), as in the fake driver. Layers that libliftoff cannot place are
-  reported as composed and are not in the request.
+  called), as in the fake driver, unless the file opts in (below). Layers that
+  libliftoff cannot place are reported as composed and are not in the
+  request.
+
+## Composition-layer opt-in
+
+```
+liftoff-composition-layer <on|off>
+```
+
+A header directive, shared with the fake driver (`../PROTOCOL.md`): at most
+once, after `origin` and before the first `frame` (else exit 1, no stdout).
+`off` is the default; with `off` or without the line every line is unchanged.
+It is the only way to switch the opt-in on, so that
+`scripts/liftoff-board-run.sh`, which passes the driver only the frame file,
+runs it unchanged. With `on`, per frame:
+
+- After the layers' framebuffers, one more dumb buffer and framebuffer:
+  XR24, linear (no modifier flag), the size of the CRTC's mode
+  (`hdisplay` × `vdisplay`). It is made and freed with the others, and a
+  failure is `skipped:dumb-<ERRNO>` or `skipped:addfb-<ERRNO>` as for them.
+- After the frame's layers, one more libliftoff layer, set with
+  `liftoff_output_set_composition_layer`: `FB_ID` that framebuffer,
+  `SRC_*` = `0,0,hdisplay,vdisplay` << 16, `CRTC_*` = `0,0,hdisplay,vdisplay`,
+  `zpos` 0. `alpha`, `pixel blend mode` and `rotation` stay unset, so a plane
+  without those properties can take it; XR24 has no alpha channel, so the
+  layer is opaque. The frame's layers take `zpos` rank + 1: the composition
+  layer is at the bottom, as in libliftoff's `example/compositor.c` at the pin
+  (`libliftoff.h` documents no position).
+- Every frame line, `skipped` ones included, ends with ` comp=<plane-id>` (the
+  plane libliftoff gave the composition layer) or ` comp=-` (none: not needed,
+  not placeable, or not run). `placed`, `planes` and `composed` still count the
+  frame's layers only.
+
+`liftoff-crosscheck real --liftoff` accepts the trailing `comp=` and does not
+carry it into its result file.
 
 Per frame, the driver does the following:
 
@@ -115,6 +149,9 @@ Fields are separated by one space.
 frame <index> <name> liftoff verdict=<verdict> placed=<m>/<n> planes=<planes> composed=<composed> apply_ns=<ns> test_ns=<ns>
 done frames=<count>
 ```
+
+With `liftoff-composition-layer on` (above), each frame line ends with
+` comp=<plane-id|->`.
 
 - `<index>`: the 0-based position of the frame in the file.
 - `<name>`: the frame name from the file.
@@ -180,6 +217,8 @@ Regular expression for a frame line (used by `selftest.sh`):
 ^frame [0-9]+ [^ ]+ liftoff verdict=(accept|reject:E[A-Z0-9]+|skipped:[a-z0-9-]+(-E[A-Z0-9]+)?) placed=[0-9]+/[0-9]+ planes=(-|[0-9]+:([0-9]+|-)(,[0-9]+:([0-9]+|-))*) composed=(-|[0-9]+(,[0-9]+)*) apply_ns=[0-9]+ test_ns=[0-9]+$
 ```
 
+With the composition-layer opt-in on, `$` is preceded by ` comp=([0-9]+|-)`.
+
 ## Build
 
 ```
@@ -209,8 +248,12 @@ board's libdrm and is not static.
 
 `selftest.sh` builds with `--host` and checks the following: the `--dry-run`
 lines word for word (including NV12, an empty frame and the device-free skip
-reasons), the line grammar, the usage errors (exit 2), and the fatal errors
-(exit 1, no stdout). For the fatal errors it uses a missing file, a missing
+reasons), the line grammar, the composition-layer opt-in on
+`../testdata/composition.xcheck` (`comp=-` lines with `on`, unchanged lines
+with `off` and without the line, refusal of a bad, repeated or late
+directive; where the composition layer goes needs a device and is checked
+with the fake driver in `../selftest.sh` only), the usage errors (exit 2),
+and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM
 device. `../../build-liftoff-aarch64.test.sh` checks the build script's
 argument handling. If a cross build exists, it also checks that `file` reports

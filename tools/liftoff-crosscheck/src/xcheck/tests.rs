@@ -502,3 +502,46 @@ fn large_valid_example_round_trips() {
     assert!(text.lines().count() > 1000);
     assert_eq!(read(&text).unwrap(), x);
 }
+
+#[test]
+fn composition_layer_directive_is_accepted_and_dropped() {
+    let o = format!("{BASE}{}", outputs(1));
+    let frame = "frame f output=0\nend\n";
+    let without = read(&format!("{o}{frame}")).unwrap();
+    for v in ["on", "off"] {
+        // Before the topology, between records, or right before the frames:
+        // same model as without the line.
+        let before = format!("{BASE}liftoff-composition-layer {v}\n{}{frame}", outputs(1));
+        assert_eq!(read(&before).unwrap(), without, "{v}");
+        let after = format!("{o}liftoff-composition-layer {v}   # opt-in\n{frame}");
+        assert_eq!(read(&after).unwrap(), without, "{v}");
+    }
+    // The writer does not emit it.
+    let with = read(&format!("{o}liftoff-composition-layer on\n{frame}")).unwrap();
+    assert!(!write(&with).unwrap().contains("liftoff-composition-layer"));
+    // The C drivers' test input reads.
+    let file = include_str!("../../c/testdata/composition.xcheck");
+    assert_eq!(read(file).unwrap().frames.len(), 2);
+}
+
+#[test]
+fn composition_layer_directive_refusals() {
+    let o = format!("{BASE}{}", outputs(1));
+    for bad in [
+        "liftoff-composition-layer",
+        "liftoff-composition-layer yes",
+        "liftoff-composition-layer on off",
+    ] {
+        assert_eq!(line_of(&format!("{o}{bad}\n")).line, 4, "{bad}");
+    }
+    let twice = format!("{o}liftoff-composition-layer on\nliftoff-composition-layer off\n");
+    assert_eq!(
+        kind_at(&twice, 5),
+        ErrorKind::Duplicate("liftoff-composition-layer".into())
+    );
+    // Only before the first frame, never inside one.
+    let after = format!("{o}frame f output=0\nend\nliftoff-composition-layer on\n");
+    assert_eq!(line_of(&after).line, 6);
+    let inside = format!("{o}frame f output=0\nliftoff-composition-layer on\nend\n");
+    assert_eq!(line_of(&inside).line, 5);
+}

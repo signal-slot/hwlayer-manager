@@ -18,6 +18,12 @@
 //! per plane, buffers, groups or layers per frame than the limits of
 //! [`composition_core::limits`]; duplicate ids; references to unknown ids.
 //!
+//! `liftoff-composition-layer on|off` (at most once, before the first frame)
+//! is an opt-in of the C drivers (`c/PROTOCOL.md`, `c/real/PROTOCOL-real.md`):
+//! it gives libliftoff a composition layer. The reader checks it and drops
+//! it, because the Rust planners have no composition layer; [`write`] does not
+//! emit it.
+//!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
 //! are not part of the model and are dropped.
@@ -588,6 +594,7 @@ struct Reader {
     profile: Option<(usize, Profile)>,
     edge: Edge,
     first_explicit: Option<usize>,
+    composition_layer: bool,
 }
 
 impl Reader {
@@ -670,6 +677,7 @@ impl Reader {
             "group" => self.group(line, &toks[1..]),
             "buffer" => self.buffer(line, &toks[1..]),
             "frame" => self.frame(line, &toks[1..]),
+            "liftoff-composition-layer" => self.composition_layer(line, &toks[1..]),
             other => syntax(line, format!("unknown record `{other}`")),
         }
     }
@@ -696,6 +704,26 @@ impl Reader {
         };
         self.profile = Some((line, p));
         Ok(())
+    }
+
+    /// The C drivers' opt-in (module docs): checked, then dropped.
+    fn composition_layer(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {
+        if self.composition_layer {
+            return err(
+                line,
+                ErrorKind::Duplicate("liftoff-composition-layer".into()),
+            );
+        }
+        if !self.frames.is_empty() {
+            return syntax(line, "liftoff-composition-layer after a frame");
+        }
+        match a {
+            ["on"] | ["off"] => {
+                self.composition_layer = true;
+                Ok(())
+            }
+            _ => syntax(line, "bad liftoff-composition-layer (want on or off)"),
+        }
     }
 
     fn output(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {

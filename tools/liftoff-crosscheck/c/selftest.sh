@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Self-test of the C side of the libliftoff cross-check: builds libliftoff,
 # the fake libdrm and the driver (build-liftoff.sh), then runs the driver on
-# testdata/minimal.xcheck with the built-in responders and over the pipe, and
-# compares the result lines. Arguments are passed to build-liftoff.sh.
+# testdata/minimal.xcheck with the built-in responders and over the pipe,
+# and testdata/composition.xcheck with the composition-layer opt-in on, off
+# and absent, and compares the result lines. Arguments are passed to build-liftoff.sh.
 # Needs a C compiler, meson and ninja (or CONNECTED_DEPS_DIR for a venv), and
 # network access the first time libliftoff is fetched. Not run in CI.
 set -euo pipefail
@@ -91,6 +92,55 @@ exec {from_driver}<&- {to_driver}>&-
 wait "$driver_pid"
 check "pipe answering ok" "$accept" "$(results <<<"$pipe_out")"
 check "pipe request grammar" "" "$bad"
+
+# 5. Composition-layer opt-in (PROTOCOL.md): testdata/composition.xcheck has
+# "liftoff-composition-layer on"; a frame with more layers than planes gets
+# the composition layer on a plane (comp=), and the line keeps its format
+# without the directive or with "off".
+comp_input="$here/testdata/composition.xcheck"
+comp_origin="synthetic 2026-12-14 self-test topology of the C drivers' composition-layer opt-in, imitates no device"
+comp_on="result frame=fits output=40 layers=2 apply=ok placed=2 planes=31,32 comp=- deadline=0 origin=$comp_origin
+result frame=beyond-planes output=40 layers=3 apply=ok placed=1 planes=composition,composition,32 comp=31 deadline=0 origin=$comp_origin"
+comp_off="result frame=fits output=40 layers=2 apply=ok placed=2 planes=31,32 deadline=0 origin=$comp_origin
+result frame=beyond-planes output=40 layers=3 apply=ok placed=2 planes=31,composition,32 deadline=0 origin=$comp_origin"
+comp_reject="result frame=fits output=40 layers=2 apply=ok placed=0 planes=composition,composition comp=- deadline=0 origin=$comp_origin
+result frame=beyond-planes output=40 layers=3 apply=ok placed=0 planes=composition,composition,composition comp=- deadline=0 origin=$comp_origin"
+
+out="$("$driver" --accept-all "$comp_input")"
+check "composition layer on: --accept-all" "$comp_on" "$(results <<<"$out")"
+out="$("$driver" --reject-all "$comp_input")"
+check "composition layer on: --reject-all" "$comp_reject" "$(results <<<"$out")"
+sed 's/^liftoff-composition-layer on$/liftoff-composition-layer off/' "$comp_input" >"$scratch/comp-off.xcheck"
+grep -q '^liftoff-composition-layer off$' "$scratch/comp-off.xcheck" ||
+	check "composition layer off: input" "an off line" "none"
+out="$("$driver" --accept-all "$scratch/comp-off.xcheck")"
+check "composition layer off: --accept-all" "$comp_off" "$(results <<<"$out")"
+grep -v '^liftoff-composition-layer' "$comp_input" >"$scratch/comp-absent.xcheck"
+out="$("$driver" --accept-all "$scratch/comp-absent.xcheck")"
+check "composition layer absent: --accept-all" "$comp_off" "$(results <<<"$out")"
+
+# The composition framebuffer is the output's size, XR24, on a plane that
+# takes XR24 (request lines with --accept-all).
+out="$("$driver" --accept-all "$comp_input")"
+grep -q '^test frame=beyond-planes .* plane=31 fb=103 crtc=40 src16=0,0,125829120,70778880 dst=0,0,1920,1080 ' <<<"$out" &&
+	comp_req=found || comp_req=missing
+check "composition layer on: request of the composition framebuffer" found "$comp_req"
+
+# Bad directives: exit 1 with the line, no result line.
+bad_directive() { # NAME STDERR-PATTERN SED-SCRIPT
+	local name="$1" pat="$2" rc=0 o
+	sed "$3" "$comp_input" >"$scratch/bad-comp.xcheck"
+	o="$("$driver" --accept-all "$scratch/bad-comp.xcheck" 2>"$scratch/err")" || rc=$?
+	if [ "$rc" -eq 1 ] && [ -z "$o" ] && grep -q -- "$pat" "$scratch/err"; then
+		check "composition layer refused: $name" ok ok
+	else
+		check "composition layer refused: $name" "rc=1, no stdout, stderr ~ $pat" \
+			"rc=$rc stdout=$o stderr=$(cat "$scratch/err")"
+	fi
+}
+bad_directive "bad value" "needs on or off" 's/^liftoff-composition-layer on$/liftoff-composition-layer yes/'
+bad_directive "twice" "second liftoff-composition-layer" 's/^liftoff-composition-layer on$/&\n&/'
+bad_directive "after a frame" "after a frame" '/^liftoff-composition-layer/d; $a liftoff-composition-layer on'
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"

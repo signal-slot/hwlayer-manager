@@ -5,7 +5,9 @@
  * Reads one xcheck v1 file, installs its topology into the fake libdrm and,
  * for every frame, runs liftoff_output_apply on a fresh device, output and
  * layer set. TEST_ONLY commits are answered over a pipe (PROTOCOL.md) or by a
- * built-in responder. One "result" line is printed per frame.
+ * built-in responder. One "result" line is printed per frame. A file with
+ * "liftoff-composition-layer on" also gets a composition layer per frame
+ * (PROTOCOL.md, "Composition-layer opt-in").
  *
  * Usage: liftoff-xcheck-driver [--accept-all | --reject-all]
  *            [--request-fd N] [--answer-fd N] [--timeout-ns N] [--verbose]
@@ -65,6 +67,12 @@ struct frame {
 struct file {
 	char *origin;
 	struct xc_topology topo;
+	/* Buffers of the file; topo.buffers holds them first, then (with the
+	 * composition directive) one composition framebuffer per output. */
+	size_t n_file_buffers;
+	/* "liftoff-composition-layer on" (PROTOCOL.md): an extra libliftoff
+	 * layer per frame, set as the output's composition layer. */
+	bool composition;
 	size_t n_frames;
 	struct frame *frames;
 };
@@ -329,7 +337,7 @@ static void parse_file(struct file *f, FILE *in)
 {
 	char *line = NULL;
 	size_t cap = 0;
-	bool header = false;
+	bool header = false, have_composition = false;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
 	lineno = 0;
@@ -420,6 +428,16 @@ static void parse_file(struct file *f, FILE *in)
 			b->modifier = parse_u64(tok[5], "modifier");
 			if (b->id == 0)
 				die("buffer id 0 means 'no framebuffer'");
+		} else if (!strcmp(tok[0], "liftoff-composition-layer")) {
+			/* Opt-in directive of the C drivers (PROTOCOL.md). */
+			if (n != 2 || (strcmp(tok[1], "on") && strcmp(tok[1], "off")))
+				die("liftoff-composition-layer needs on or off");
+			if (have_composition)
+				die("second liftoff-composition-layer line");
+			if (cur || f->n_frames)
+				die("liftoff-composition-layer after a frame");
+			have_composition = true;
+			f->composition = !strcmp(tok[1], "on");
 		} else if (!strcmp(tok[0], "frame")) {
 			if (n != 3 || strncmp(tok[2], "output=", 7))
 				die("frame needs <name> output=<id>");
@@ -443,6 +461,46 @@ static void parse_file(struct file *f, FILE *in)
 		die("empty file");
 	if (!f->origin)
 		die("no origin line");
+	f->n_file_buffers = f->topo.n_buffers;
+}
+
+/* With the composition directive: one framebuffer per output, XR24 linear,
+ * of the output's size, with ids above every object id of the file. They are
+ * appended to the topology, so the fake serves them with drmModeGetFB2, and
+ * no frame can name them (find_buffer looks at the file's buffers only). */
+static void add_composition_buffers(struct file *f)
+{
+	struct xc_topology *t = &f->topo;
+	uint32_t max_id = 0;
+	for (size_t i = 0; i < t->n_outputs; i++)
+		if (t->outputs[i].id > max_id)
+			max_id = t->outputs[i].id;
+	for (size_t i = 0; i < t->n_planes; i++)
+		if (t->planes[i].id > max_id)
+			max_id = t->planes[i].id;
+	for (size_t i = 0; i < t->n_buffers; i++)
+		if (t->buffers[i].id > max_id)
+			max_id = t->buffers[i].id;
+	for (size_t i = 0; i < t->n_outputs; i++) {
+		if (max_id >= UINT32_MAX / 2)
+			die("object ids too large for a composition framebuffer");
+		t->buffers = grow(t->buffers, t->n_buffers, sizeof(*t->buffers));
+		struct xc_buffer *b = &t->buffers[t->n_buffers++];
+		b->id = ++max_id;
+		b->width = t->outputs[i].width;
+		b->height = t->outputs[i].height;
+		b->fourcc = DRM_FORMAT_XRGB8888;
+		b->modifier = DRM_FORMAT_MOD_LINEAR;
+	}
+}
+
+/* The composition framebuffer of an output (add_composition_buffers). */
+static uint32_t composition_fb(const struct file *f, uint32_t output)
+{
+	for (size_t i = 0; i < f->topo.n_outputs; i++)
+		if (f->topo.outputs[i].id == output)
+			return f->topo.buffers[f->n_file_buffers + i].id;
+	return 0;
 }
 
 /* --- TEST_ONLY responder --------------------------------------------------- */
@@ -543,7 +601,7 @@ static int64_t now_ns(void)
 
 static const struct xc_buffer *find_buffer(const struct file *f, uint32_t id)
 {
-	for (size_t i = 0; i < f->topo.n_buffers; i++)
+	for (size_t i = 0; i < f->n_file_buffers; i++)
 		if (f->topo.buffers[i].id == id)
 			return &f->topo.buffers[i];
 	return NULL;
@@ -569,8 +627,8 @@ static void run_frame(const struct file *f, const struct frame *fr, struct respo
 			skip = "unknown-buffer";
 	if (skip) {
 		printf("result frame=%s output=%" PRIu32 " layers=%zu apply=skipped:%s placed=0"
-		       " planes=- deadline=0 tests=0 origin=%s\n",
-		       fr->name, fr->output, n, skip, f->origin);
+		       " planes=-%s deadline=0 tests=0 origin=%s\n",
+		       fr->name, fr->output, n, skip, f->composition ? " comp=-" : "", f->origin);
 		fflush(stdout);
 		return;
 	}
@@ -583,6 +641,9 @@ static void run_frame(const struct file *f, const struct frame *fr, struct respo
 			if (fr->layers[j].z < fr->layers[i].z ||
 			    (fr->layers[j].z == fr->layers[i].z && j < i))
 				rank[i]++;
+	/* With the composition layer at zpos 0 (below every frame layer, as in
+	 * libliftoff's example/compositor.c), the frame layers start at 1. */
+	size_t zbase = f->composition ? 1 : 0;
 
 	int fd = open("/dev/null", O_RDWR | O_CLOEXEC);
 	if (fd < 0)
@@ -614,12 +675,40 @@ static void run_frame(const struct file *f, const struct frame *fr, struct respo
 		ret |= liftoff_layer_set_property(ll, "CRTC_Y", (uint64_t)l->dst[1]);
 		ret |= liftoff_layer_set_property(ll, "CRTC_W", (uint64_t)l->dst[2]);
 		ret |= liftoff_layer_set_property(ll, "CRTC_H", (uint64_t)l->dst[3]);
-		ret |= liftoff_layer_set_property(ll, "zpos", rank[i]);
+		ret |= liftoff_layer_set_property(ll, "zpos", zbase + rank[i]);
 		ret |= liftoff_layer_set_property(ll, "alpha", l->alpha);
 		ret |= liftoff_layer_set_property(ll, "pixel blend mode", (uint64_t)l->blend);
 		ret |= liftoff_layer_set_property(ll, "rotation", l->rotation);
 		if (ret)
 			die("liftoff_layer_set_property failed");
+	}
+
+	/* The composition layer: the whole output from an XR24 framebuffer of
+	 * its size. alpha, blend mode and rotation stay unset (plane defaults);
+	 * the format has no alpha channel, so the layer is opaque. */
+	struct liftoff_layer *comp = NULL;
+	if (f->composition) {
+		const struct xc_output *o = NULL;
+		for (size_t i = 0; i < f->topo.n_outputs; i++)
+			if (f->topo.outputs[i].id == fr->output)
+				o = &f->topo.outputs[i];
+		comp = liftoff_layer_create(out);
+		if (!comp)
+			die("liftoff_layer_create failed");
+		int ret = 0;
+		ret |= liftoff_layer_set_property(comp, "FB_ID", composition_fb(f, fr->output));
+		ret |= liftoff_layer_set_property(comp, "SRC_X", 0);
+		ret |= liftoff_layer_set_property(comp, "SRC_Y", 0);
+		ret |= liftoff_layer_set_property(comp, "SRC_W", (uint64_t)o->width << 16);
+		ret |= liftoff_layer_set_property(comp, "SRC_H", (uint64_t)o->height << 16);
+		ret |= liftoff_layer_set_property(comp, "CRTC_X", 0);
+		ret |= liftoff_layer_set_property(comp, "CRTC_Y", 0);
+		ret |= liftoff_layer_set_property(comp, "CRTC_W", o->width);
+		ret |= liftoff_layer_set_property(comp, "CRTC_H", o->height);
+		ret |= liftoff_layer_set_property(comp, "zpos", 0);
+		if (ret)
+			die("liftoff_layer_set_property failed");
+		liftoff_output_set_composition_layer(out, comp);
 	}
 
 	drmModeAtomicReq *req = drmModeAtomicAlloc();
@@ -653,14 +742,23 @@ static void run_frame(const struct file *f, const struct frame *fr, struct respo
 		printf(" apply=ok");
 	else
 		printf(" apply=error:%d", ret < 0 ? -ret : ret);
-	printf(" placed=%zu planes=%s deadline=%d tests=%lu origin=%s\n", placed,
-	       n ? list : "-", deadline ? 1 : 0, r->seq, f->origin);
+	printf(" placed=%zu planes=%s", placed, n ? list : "-");
+	if (comp) {
+		struct liftoff_plane *cp = ret == 0 ? liftoff_layer_get_plane(comp) : NULL;
+		if (cp)
+			printf(" comp=%" PRIu32, liftoff_plane_get_id(cp));
+		else
+			printf(" comp=-");
+	}
+	printf(" deadline=%d tests=%lu origin=%s\n", deadline ? 1 : 0, r->seq, f->origin);
 	fflush(stdout);
 	free(list);
 
 	drmModeAtomicFree(req);
 	for (size_t i = 0; i < n; i++)
 		liftoff_layer_destroy(layers[i]);
+	if (comp)
+		liftoff_layer_destroy(comp);
 	free(layers);
 	free(rank);
 	liftoff_output_destroy(out);
@@ -728,6 +826,8 @@ int main(int argc, char **argv)
 	struct file f;
 	parse_file(&f, in);
 	fclose(in);
+	if (f.composition)
+		add_composition_buffers(&f);
 
 	if (request_fd == STDOUT_FILENO) {
 		r.requests = stdout;

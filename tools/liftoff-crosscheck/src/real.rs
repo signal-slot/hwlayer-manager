@@ -451,8 +451,17 @@ fn liftoff_frame(rest: &str) -> Result<LiftoffFrame, String> {
     frame.composed = layer_list(field(parts.next(), "composed")?)?;
     frame.apply_ns = number(field(parts.next(), "apply_ns")?, "apply_ns")?;
     frame.test_ns = number(field(parts.next(), "test_ns")?, "test_ns")?;
+    // With the frame file's `liftoff-composition-layer on`, the driver ends
+    // the line with `comp=<plane-id|->` (c/real/PROTOCOL-real.md). It is
+    // checked and not kept: the planners here have no composition layer.
+    if let Some(comp) = parts.next() {
+        let comp = field(Some(comp), "comp").map_err(|_| "text after test_ns".to_string())?;
+        if comp != "-" {
+            number::<u32>(comp, "comp plane id")?;
+        }
+    }
     if parts.next().is_some() {
-        return Err("text after test_ns".into());
+        return Err("text after comp".into());
     }
     Ok(frame)
 }

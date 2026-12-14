@@ -228,14 +228,55 @@ One line per frame and a final count; `#` lines and empty lines are skipped,
 anything else is an error, and so is a missing `done` line:
 
 ```
-frame <index> <name> liftoff verdict=<accept|reject:<errno-name>|skipped:<reason>> placed=<m>/<n> planes=<layer>:<plane-id|->,... composed=<layer>,...|- apply_ns=<n> test_ns=<n>
+frame <index> <name> liftoff verdict=<accept|reject:<errno-name>|skipped:<reason>> placed=<m>/<n> planes=<layer>:<plane-id|->,... composed=<layer>,...|- apply_ns=<n> test_ns=<n>[ comp=<plane-id|->]
 frame <index> <name> skipped:<reason>
 done frames=<n>
 ```
 
+The trailing `comp=` appears only when the frame file opts in to libliftoff's
+composition layer (below). `real` checks it and does not carry it into the
+result file; it is read from the driver's own output (`liftoff.out`).
+
 The join is by frame index, and every line's name must be the name of the
 file's frame at that index, counted from 0 or from 1 (whichever fits all
 lines); otherwise the output belongs to another frame file and is refused.
+
+### Composition-layer opt-in (C drivers)
+
+By default neither C driver calls `liftoff_output_set_composition_layer`, so
+libliftoff has no composition target, while `advise` has one: frames with more
+layers than planes are then not comparable
+(`docs/liftoff-board-ok3572-c-2026-12-13.md`, §L-a). A frame file opts in with
+one header line, after `origin` and before the first `frame`:
+
+```
+liftoff-composition-layer on        # or off (the default)
+```
+
+With `on`, both drivers add to every frame one extra libliftoff layer and set
+it with `liftoff_output_set_composition_layer`: the whole output (the fake
+driver: the `output` line's size; the real driver: the CRTC's mode) from an
+XR24, linear framebuffer of that size (the fake driver: a framebuffer of the
+fake device with an id above every id of the file; the real driver: a dumb
+buffer, made and freed per frame like the layers' buffers). It sets `FB_ID`,
+`SRC_*`, `CRTC_*` and `zpos` 0; `alpha`, `pixel blend mode` and `rotation`
+stay unset, so the planes' defaults apply, and the format has no alpha
+channel, so the layer is opaque. The frame's layers then take zpos 1 and up
+(their order is unchanged): the composition layer is at the bottom, as in
+libliftoff's `example/compositor.c` at the pin (libliftoff's header documents
+no position). The result line gains one field, `comp=<plane-id>` or `comp=-`
+(composition layer on no plane: libliftoff did not need it or could not place
+it); `layers`, `placed`, `planes` and `composed` still count the frame's layers
+only. With `off` or without the line, every output is byte-identical to the
+format without the opt-in. Details: `c/PROTOCOL.md`, `c/real/PROTOCOL-real.md`.
+
+The opt-in reaches `scripts/liftoff-board-run.sh` through the frame file
+alone. The Rust reader (`src/xcheck.rs`) accepts the line and drops it: the
+Rust planners do not use it, and `run` and `sweep`, which write the file anew
+for the fake driver, therefore always run the fake driver with it off. To run
+the fake driver with it on, call the driver on the file directly (as
+`c/selftest.sh` does). The Rust model has no record of the composition
+framebuffer and would refuse it as an unknown framebuffer.
 
 ### The result file (`--out`)
 
