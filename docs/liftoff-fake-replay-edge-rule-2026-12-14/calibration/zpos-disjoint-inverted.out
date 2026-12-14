@@ -1,0 +1,38 @@
+liftoff-crosscheck run (not in CI; no hardware claim)
+input: tools/liftoff-crosscheck/calibration/zpos-disjoint-inverted.xcheck
+origin: synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12
+profile: generic
+driver: <fake driver: build-liftoff.sh output>
+frame budget: none (core: SearchLimits default; libliftoff: the driver's default timeout)
+
+== model=structural (core: profile generic, accept-all check) ==
+class                            frames
+both-accept                           1
+both-reject                           1
+liftoff-only                          1
+total                                 3
+by family:
+  file     both-accept=1 both-reject=1 liftoff-only=1
+
+== model=full (core: profile generic, model check) ==
+class                            frames
+both-accept                           1
+both-reject                           1
+liftoff-only                          1
+total                                 3
+by family:
+  file     both-accept=1 both-reject=1 liftoff-only=1
+
+== all frames ==
+[synthetic:zpos-disjoint-inverted] model=structural frame=disjoint-inverted class=liftoff-only core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=3) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+[synthetic:zpos-disjoint-inverted] model=structural frame=overlap-inverted class=both-reject core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=reject(placed=1/2 apply=ok planes=comp,10 tests=1) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+[synthetic:zpos-disjoint-inverted] model=structural frame=disjoint-ordered class=both-accept core=accept(planes=10,12) liftoff=accept(placed=2/2 apply=ok planes=10,12 tests=2) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+[synthetic:zpos-disjoint-inverted] model=full frame=disjoint-inverted class=liftoff-only core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=3) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+[synthetic:zpos-disjoint-inverted] model=full frame=overlap-inverted class=both-reject core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=reject(placed=1/2 apply=ok planes=comp,10 tests=1) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+[synthetic:zpos-disjoint-inverted] model=full frame=disjoint-ordered class=both-accept core=accept(planes=10,12) liftoff=accept(placed=2/2 apply=ok planes=10,12 tests=2) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12"
+
+== findings (2) ==
+[synthetic:zpos-disjoint-inverted] model=structural frame=disjoint-inverted class=liftoff-only core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=3) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12" file=tools/liftoff-crosscheck/calibration/zpos-disjoint-inverted.xcheck
+[synthetic:zpos-disjoint-inverted] model=full frame=disjoint-inverted class=liftoff-only core=reject(NoPlane layer=1 FORMAT | Z_ORDER) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=3) origin="synthetic 2026-11-28 hand-made imitation of fixed-zpos planes where only the highest plane takes NV12" file=tools/liftoff-crosscheck/calibration/zpos-disjoint-inverted.xcheck
+
+no hardware claim: topology is synthetic (2026-11-28)
