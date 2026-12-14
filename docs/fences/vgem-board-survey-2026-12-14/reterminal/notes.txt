@@ -1,0 +1,9 @@
+Observed 2026-12-14 (UTC) in one session (board clock 10:32 UTC), read-only apart from a temp dir under /tmp.
+Userland: aarch64 kernel and /bin/sh is dash (64-bit userland); an aarch64 binary could run, but vgem is not shipped.
+config.txt: uname, date -u, /proc/config.gz missing (configs module not loaded, not loaded by us); /boot/config-<release> grep used instead.
+modules.txt: modinfo vgem (run with sbin on PATH, as non-root; plain PATH has no modinfo) says not found; find in /lib/modules finds nothing; no vgem in /proc/modules.
+guard.txt: vgem-module-guard.sh detect (copied to a temp dir), then the temp dir removed; final listing of /tmp.
+tmp-before.txt / tmp-after.txt: /tmp listing before copying the guard and after removal (the guard's temp dir was gone; only the display-manager dirs listed).
+Repository commit: f3380e6a (hwlayer-manager).
+Cross toolchain: none; not built, because vgem is not shipped and CONFIG_DRM_VGEM is not set.
+test-run.txt: not written; test not run, guard load not run, no module loaded, so no restore needed. Guard restore line not applicable: no state file.
