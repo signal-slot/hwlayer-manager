@@ -15,7 +15,11 @@ Same style as `scripts/check-trace-log.sh`. POSIX sh plus awk and grep.
 
 1. The file name is `board-regression-<board>-<YYYY-MM-DD>.md` and
    `board-regression/<board>-<same date>.baseline` exists next to it
-   (in `docs/`).
+   (in `docs/`). Exemption: if every Log, Picture and Trace cell of all six
+   rows A1-A6 starts with `not run`, the page records a session where
+   nothing ran, no baseline exists to compare, and none is required. All
+   other checks still apply. One run cell with any other content ends the
+   exemption.
 2. A markdown table with log, picture and trace columns has exactly one row
    for each of A1 to A6 (first cell starts with the row id).
 3. Each log, picture and trace cell of those rows carries a tag:

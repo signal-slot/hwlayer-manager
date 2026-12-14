@@ -56,6 +56,31 @@ run "$page"; check "good page" 0 '^ok$'
 newdir nobase; mkpage "$page"; rm "$d/board-regression/b1-2026-11-29.baseline"
 run "$page"; check "missing baseline" 1 'baseline .* not found'
 
+# every leg not run: no baseline needed, tags/commit/never-count still are
+mknr() { # file [never-line-yes|no] [row-with-bare-not-run]
+    {
+        echo '# Board regression, test board, nothing run'
+        echo
+        echo 'Tested commit: 07beeffbe1be. Kernel: 6.12.34.'
+        [ "$2" = no ] || echo 'These runs never count toward M1, M2 or M3.'
+        echo
+        echo '| Row | Log | Picture | Trace |'
+        echo '|---|---|---|---|'
+        for r in A1 A2 A3 A4 A5 A6; do
+            if [ "$r" = "$3" ]; then echo "| $r | not run | not run | not run |"
+            else echo "| $r | not run (not measured) | not run (not measured) | not run (not measured) |"; fi
+        done
+    } >"$1"
+}
+newdir nr; rm "$d/board-regression/b1-2026-11-29.baseline"; mknr "$page"
+run "$page"; check "nothing run needs no baseline" 0 '^ok$'
+newdir nrnever; rm "$d/board-regression/b1-2026-11-29.baseline"; mknr "$page" no
+run "$page"; check "nothing run still needs never-count" 1 'never count'
+newdir nrtag; rm "$d/board-regression/b1-2026-11-29.baseline"; mknr "$page" yes A3
+run "$page"; check "nothing run still needs tags" 1 'row A3 log cell has no tag'
+newdir nrmixed; rm "$d/board-regression/b1-2026-11-29.baseline"; mkpage "$page"
+run "$page"; check "ran pages still need baseline" 1 'baseline .* not found'
+
 newdir norow; mkpage "$page" A4
 run "$page"; check "missing row" 1 'no table row for A4'
 
