@@ -25,6 +25,7 @@ none /sys/kernel/debug tmpfs rw 0 0\n";
 fn parse_values() {
     assert_eq!(Requested::parse("auto"), Ok(Requested::Auto));
     assert_eq!(Requested::parse("sw_sync"), Ok(Requested::SwSync));
+    assert_eq!(Requested::parse("vgem"), Ok(Requested::Vgem));
     assert_eq!(Requested::parse("none"), Ok(Requested::None));
     for bad in ["", "Auto", "swsync", "writeback"] {
         assert!(Requested::parse(bad)
@@ -44,7 +45,7 @@ fn mounts() {
 fn reason(c: Choice) -> String {
     match c {
         Choice::None { reason } => reason,
-        Choice::SwSync => panic!("expected none"),
+        Choice::SwSync | Choice::Vgem => panic!("expected none"),
     }
 }
 

@@ -5,7 +5,8 @@
 //!
 //! Both show frame A, then export frame B's scanout buffers (dumb buffers)
 //! as dma-bufs with `DrmBackend::export_dmabuf` and attach an unsignalled
-//! `sw_sync` fence to each as a write fence with
+//! fence of the source (a `sw_sync` fence, or with `vgem` the `sync_file`
+//! a fenced vgem buffer's dma-buf exports) to each as a write fence with
 //! `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` (`composition_fd::dma_buf`).
 //!
 //! - `implicit-hold` commits B without `IN_FENCE_FD`: a driver that waits on
@@ -19,7 +20,8 @@
 //! The fence source, `--fence-source`, `--hold-ms`, the `FENCE-SOURCE` line,
 //! the verdict lines and the cleanup are those of the in-fence scenarios
 //! ([`crate::fences`]): every fence created is signalled before the session
-//! closes, on every path. A software timeline is not a producer: a pass says
+//! closes, on every path, and a hold the source cannot make (`vgem`: above
+//! [`crate::fence_source::VGEM_HOLD_LIMIT_MS`]) is BLOCKED as its limit. A software timeline is not a producer: a pass says
 //! how the kernel treats a dma-buf's write fences, nothing about a GPU.
 
 use std::io;
@@ -37,7 +39,7 @@ use crate::fence_source;
 use crate::fences::{
     any_released, collect, commit_fenced, dropped, end_of, flip_ns, missing_in_fence, new_fence,
     presented, settle, setup, signal_now, step, FenceEnd, FenceGuard, FenceOptions, Fenced,
-    Pictures, SwSync, A_EXPECT, B_EXPECT,
+    Pictures, A_EXPECT, B_EXPECT,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -96,8 +98,9 @@ pub fn import_failure(error: &io::Error) -> Result<Verdict, String> {
 /// Returns `(passed, failed, blocked)`.
 pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) -> (u32, u32, u32) {
     let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
-    let (choice, source) = crate::fences::pick(fo.requested, &mounts, SwSync::open);
+    let (choice, source) = crate::fences::open_source(fo.requested, &mounts);
     println!("{}", fence_source::source_line(&choice));
+    crate::fences::source_record(&choice, source.as_deref());
     match fence_caps::probe(device) {
         Ok(topology) => {
             for line in fence_caps::lines(&fence_caps::caps(&topology)) {
@@ -109,12 +112,21 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
             .field("error", error)
             .emit(),
     }
-    let mut guard = source.map(|s| FenceGuard::new(Box::new(s)));
+    let mut guard = source.map(FenceGuard::new);
+    let limit = guard.as_ref().and_then(FenceGuard::hold_limit_ms);
     // One engine session for the run, as in the fence scenarios.
     let mut session = None;
     let (mut passed, mut failed, mut blocked) = (0, 0, 0);
     for name in selected(scenario) {
-        let end = match blocked_by_source(guard.is_some()) {
+        let verdict = blocked_by_source(guard.is_some()).or_else(|| {
+            crate::fences::blocked_by_hold_limit(
+                name,
+                crate::fences::source_name(&choice),
+                fo.hold_ms,
+                limit,
+            )
+        });
+        let end = match verdict {
             Some(verdict) => FenceEnd {
                 verdict,
                 cut_off: false,
@@ -409,6 +421,21 @@ mod tests {
         );
         let einval = io::Error::from_raw_os_error(rustix::io::Errno::INVAL.raw_os_error());
         assert!(import_failure(&einval).is_err());
+    }
+
+    #[test]
+    fn a_vgem_hold_over_its_limit_is_blocked_for_both() {
+        let limit = Some(crate::fence_source::VGEM_HOLD_LIMIT_MS);
+        for (name, _) in SCENARIOS {
+            assert!(matches!(
+                crate::fences::blocked_by_hold_limit(name, "vgem", 10_000, limit),
+                Some(Verdict::Blocked(_))
+            ));
+            assert_eq!(
+                crate::fences::blocked_by_hold_limit(name, "vgem", 5000, limit),
+                None
+            );
+        }
     }
 
     #[test]
