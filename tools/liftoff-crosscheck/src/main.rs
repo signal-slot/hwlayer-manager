@@ -228,7 +228,7 @@ fn real_cmd(
             x.origin.date,
             x.origin.text
         ),
-        options: real::options_word(&options),
+        options: real::options_word(&options, &x),
         liftoff: lines.is_some(),
     };
     let text = real::render(&header, &x, &run, lines.as_deref())?;
