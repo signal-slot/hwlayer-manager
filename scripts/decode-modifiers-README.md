@@ -4,6 +4,7 @@ Names 64-bit DRM format modifiers. Python 3 standard library only.
 
 ```
 python3 -I scripts/decode-modifiers.py 0x0700000000000003 0x800000000000041 72057594037927935
+python3 -I scripts/decode-modifiers.py --vendor-rockchip 0x0b10000000000001
 python3 -I scripts/decode-modifiers.py < props-or-probe-dump.txt
 bash scripts/decode-modifiers.test.sh
 ```
@@ -52,3 +53,36 @@ SAND32 (2) and UIF (6) are absent. The conflict can be checked mechanically by
 feeding a recorded blob dump to the script and looking for
 `BROADCOM_VC4_T_TILED` and `BROADCOM_SAND64`. This script only names values; it
 does not decide which side is right (that needs a TEST_ONLY run on the board).
+
+## Vendor byte 0x0b: MTK (mainline) or Rockchip (vendor kernel)
+
+The same vendor byte means two things (both read from source):
+
+- Mainline Linux 6.18 `include/uapi/drm/drm_fourcc.h`:
+  `DRM_FORMAT_MOD_VENDOR_MTK 0x0b`. The script's default decoding follows it
+  and prints `MTK 0x<code>`; it is unchanged.
+- The Rockchip vendor kernel, `rockchip-linux/kernel` branch `develop-6.12`
+  (Makefile 6.12.69), commit `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2`, file
+  `include/uapi/drm/drm_fourcc.h` (fetched 2026-12-14; this is the tree "VV2" of
+  `docs/rk3572-display-source.md`): `DRM_FORMAT_MOD_VENDOR_ROCKCHIP 0x0b`
+  (line 424), with `DRM_FORMAT_MOD_ROCKCHIP_CODE(type, val)` =
+  `fourcc_mod_code(ROCKCHIP, type << 52 | val & 0xfffffffffffff)` (type in bits
+  55..52, lines 1612-1634). Type 0 is TILED with block size in bits 3..0: 1 =
+  8x8, 2 = 4x4_MODE0, 3 = 4x4_MODE1; type 1 is RFBC, block size 1 = 64x4.
+
+The RK3572 Forlinx kernel (6.12.58) lists `0x0b10000000000001`,
+`0x0b00000000000002` and `0x0b00000000000003` on its Cluster planes
+(`docs/rk3572-vop2-session-2026-12-14.md` §2). Those are not MTK modifiers. With
+the opt-in flag `--vendor-rockchip` they are named:
+
+| Value | Default (mainline) | `--vendor-rockchip` |
+| --- | --- | --- |
+| `0x0b10000000000001` | `MTK 0x10000000000001` | `ROCKCHIP_RFBC(64x4)` |
+| `0x0b00000000000002` | `MTK 0x2` | `ROCKCHIP_TILED(4x4_MODE0)` |
+| `0x0b00000000000003` | `MTK 0x3` | `ROCKCHIP_TILED(4x4_MODE1)` |
+| `0x0b00000000000001` | `MTK 0x1` | `ROCKCHIP_TILED(8x8)` |
+
+Other 0x0b codes become `ROCKCHIP 0x<code>`. The flag changes nothing for other
+vendors. The Forlinx tree itself was not read; the vendor-header reading is
+inferred to hold for it because it lists exactly these three values on a
+Rockchip VOP. Which of these a plane accepts at commit was not measured here.

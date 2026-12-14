@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Name 64-bit DRM format modifiers (AFBC flags, Broadcom SAND/T-tiled, ...).
 
-Run: python3 -I scripts/decode-modifiers.py [VALUE ...]
+Run: python3 -I scripts/decode-modifiers.py [--vendor-rockchip] [VALUE ...]
+--vendor-rockchip (opt-in) names vendor byte 0x0B after the Rockchip vendor
+kernel's drm_fourcc.h instead of mainline's MTK (see the README).
 Values are hex (0x...) or decimal arguments. Without arguments, stdin is
 scanned line by line for modifier-looking tokens (see the README).
 Output: one line per value, `MODIFIER 0x<hex> <name>`.
@@ -107,7 +109,28 @@ def decode_broadcom(code):
     return "BROADCOM_" + name
 
 
-def decode(m):
+# Rockchip vendor kernel (rockchip-linux/kernel develop-6.12, commit
+# 470f9dccbdc42e7b8a824d0a5c5640a10e9457d2, include/uapi/drm/drm_fourcc.h):
+# DRM_FORMAT_MOD_VENDOR_ROCKCHIP 0x0b; DRM_FORMAT_MOD_ROCKCHIP_CODE(type, val) =
+# fourcc_mod_code(ROCKCHIP, type << 52 | val & 0xfffffffffffff).
+RK_TYPE_SHIFT = 52
+RK_TYPE_MASK = 0xF
+RK_TYPE_TILED, RK_TYPE_RFBC = 0x0, 0x1
+RK_VAL_MASK = (1 << 52) - 1
+RK_TILED_BLOCKS = {1: "8x8", 2: "4x4_MODE0", 3: "4x4_MODE1"}
+RK_RFBC_BLOCKS = {1: "64x4"}
+
+
+def decode_rockchip(code):
+    typ, val = (code >> RK_TYPE_SHIFT) & RK_TYPE_MASK, code & RK_VAL_MASK
+    if typ == RK_TYPE_TILED and val in RK_TILED_BLOCKS:
+        return "ROCKCHIP_TILED(%s)" % RK_TILED_BLOCKS[val]
+    if typ == RK_TYPE_RFBC and val in RK_RFBC_BLOCKS:
+        return "ROCKCHIP_RFBC(%s)" % RK_RFBC_BLOCKS[val]
+    return "ROCKCHIP 0x%x" % code
+
+
+def decode(m, vendor_rockchip=False):
     """Return the name of a 64-bit modifier."""
     m &= MASK64
     if m == MOD_LINEAR:
@@ -119,6 +142,8 @@ def decode(m):
         return decode_arm(code)
     if vendor == V_BROADCOM:
         return decode_broadcom(code)
+    if vendor_rockchip and vendor == 0x0B:
+        return decode_rockchip(code)
     vname = VENDORS.get(vendor, "vendor-0x%02x" % vendor)
     return "%s 0x%x" % (vname, code)
 
@@ -142,6 +167,8 @@ def scan(text):
 
 
 def main(argv):
+    rk = "--vendor-rockchip" in argv
+    argv = [a for a in argv if a != "--vendor-rockchip"]
     if argv:
         try:
             vals = [parse_arg(a) for a in argv]
@@ -151,7 +178,7 @@ def main(argv):
     else:
         vals = list(scan(sys.stdin.read()))
     for v in vals:
-        print("MODIFIER 0x%016x %s" % (v & MASK64, decode(v)))
+        print("MODIFIER 0x%016x %s" % (v & MASK64, decode(v, rk)))
     return 0
 
 
