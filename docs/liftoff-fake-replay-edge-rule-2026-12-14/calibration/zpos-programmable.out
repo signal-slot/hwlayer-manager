@@ -1,0 +1,34 @@
+liftoff-crosscheck run (not in CI; no hardware claim)
+input: tools/liftoff-crosscheck/calibration/zpos-programmable.xcheck
+origin: synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed
+profile: generic
+driver: <fake driver: build-liftoff.sh output>
+frame budget: none (core: SearchLimits default; libliftoff: the driver's default timeout)
+
+== model=structural (core: profile generic, accept-all check) ==
+class                            frames
+both-accept                           1
+core-only                             1
+total                                 2
+by family:
+  file     both-accept=1 core-only=1
+
+== model=full (core: profile generic, model check) ==
+class                            frames
+both-accept                           1
+core-only                             1
+total                                 2
+by family:
+  file     both-accept=1 core-only=1
+
+== all frames ==
+[synthetic:zpos-programmable] model=structural frame=restack-needed class=core-only core=accept(planes=11,12) liftoff=reject(placed=1/2 apply=ok planes=comp,12 tests=1) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed"
+[synthetic:zpos-programmable] model=structural frame=restack-not-needed class=both-accept core=accept(planes=12,11) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=2) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed"
+[synthetic:zpos-programmable] model=full frame=restack-needed class=core-only core=accept(planes=11,12) liftoff=reject(placed=1/2 apply=ok planes=comp,12 tests=1) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed"
+[synthetic:zpos-programmable] model=full frame=restack-not-needed class=both-accept core=accept(planes=12,11) liftoff=accept(placed=2/2 apply=ok planes=12,11 tests=2) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed"
+
+== findings (2) ==
+[synthetic:zpos-programmable] model=structural frame=restack-needed class=core-only core=accept(planes=11,12) liftoff=reject(placed=1/2 apply=ok planes=comp,12 tests=1) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed" file=tools/liftoff-crosscheck/calibration/zpos-programmable.xcheck
+[synthetic:zpos-programmable] model=full frame=restack-needed class=core-only core=accept(planes=11,12) liftoff=reject(placed=1/2 apply=ok planes=comp,12 tests=1) origin="synthetic 2026-11-28 hand-made imitation of programmable-zpos overlays (range 1..3) whose reset order is reversed" file=tools/liftoff-crosscheck/calibration/zpos-programmable.xcheck
+
+no hardware claim: topology is synthetic (2026-11-28)

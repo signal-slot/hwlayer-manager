@@ -1,0 +1,36 @@
+liftoff-crosscheck run (not in CI; no hardware claim)
+input: tools/liftoff-crosscheck/calibration/scaled-group.xcheck
+origin: synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines
+profile: generic
+driver: <fake driver: build-liftoff.sh output>
+frame budget: none (core: SearchLimits default; libliftoff: the driver's default timeout)
+
+== model=structural (core: profile generic, accept-all check) ==
+class                            frames
+both-accept                           1
+liftoff-only                          2
+total                                 3
+by family:
+  file     both-accept=1 liftoff-only=2
+
+== model=full (core: profile generic, model check) ==
+class                            frames
+both-accept                           1
+both-reject                           2
+total                                 3
+by family:
+  file     both-accept=1 both-reject=2
+
+== all frames ==
+[synthetic:scaled-group] model=structural frame=one-scaled class=both-accept core=accept(planes=10,11) liftoff=accept(placed=2/2 apply=ok planes=10,13 tests=3) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+[synthetic:scaled-group] model=structural frame=two-scaled class=liftoff-only core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=accept(placed=2/2 apply=ok planes=10,13 tests=3) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+[synthetic:scaled-group] model=structural frame=three-scaled class=liftoff-only core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=accept(placed=3/3 apply=ok planes=10,12,13 tests=7) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+[synthetic:scaled-group] model=full frame=one-scaled class=both-accept core=accept(planes=10,11) liftoff=accept(placed=2/2 apply=ok planes=10,12 tests=4) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+[synthetic:scaled-group] model=full frame=two-scaled class=both-reject core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=reject(placed=1/2 apply=ok planes=comp,12 tests=5) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+[synthetic:scaled-group] model=full frame=three-scaled class=both-reject core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=reject(placed=1/3 apply=ok planes=comp,comp,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines"
+
+== findings (2) ==
+[synthetic:scaled-group] model=structural frame=two-scaled class=liftoff-only core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=accept(placed=2/2 apply=ok planes=10,13 tests=3) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines" file=tools/liftoff-crosscheck/calibration/scaled-group.xcheck
+[synthetic:scaled-group] model=structural frame=three-scaled class=liftoff-only core=reject(NoPlane layer=1 SCALING | Z_ORDER | RESOURCE | IN_USE) liftoff=accept(placed=3/3 apply=ok planes=10,12,13 tests=7) origin="synthetic 2026-11-28 hand-made imitation of a four-plane output whose two scaling planes share one scaler unit, explicit scaling and group lines" file=tools/liftoff-crosscheck/calibration/scaled-group.xcheck
+
+no hardware claim: topology is synthetic (2026-11-28)

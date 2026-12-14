@@ -1,0 +1,34 @@
+liftoff-crosscheck run (not in CI; no hardware claim)
+input: tools/liftoff-crosscheck/calibration/more-layers.xcheck
+origin: synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes
+profile: generic
+driver: <fake driver: build-liftoff.sh output>
+frame budget: none (core: SearchLimits default; libliftoff: the driver's default timeout)
+
+== model=structural (core: profile generic, accept-all check) ==
+class                            frames
+both-accept                           1
+both-reject                           2
+total                                 3
+by family:
+  file     both-accept=1 both-reject=2
+
+== model=full (core: profile generic, model check) ==
+class                            frames
+both-accept                           1
+both-reject                           2
+total                                 3
+by family:
+  file     both-accept=1 both-reject=2
+
+== all frames ==
+[synthetic:more-layers] model=structural frame=four-overlapping class=both-reject core=reject(NoPlane layer=3 IN_USE) liftoff=reject(placed=3/4 apply=ok planes=comp,10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+[synthetic:more-layers] model=structural frame=four-disjoint class=both-reject core=reject(NoPlane layer=3 IN_USE) liftoff=reject(placed=3/4 apply=ok planes=comp,10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+[synthetic:more-layers] model=structural frame=three-control class=both-accept core=accept(planes=10,11,12) liftoff=accept(placed=3/3 apply=ok planes=10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+[synthetic:more-layers] model=full frame=four-overlapping class=both-reject core=reject(NoPlane layer=3 IN_USE) liftoff=reject(placed=3/4 apply=ok planes=comp,10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+[synthetic:more-layers] model=full frame=four-disjoint class=both-reject core=reject(NoPlane layer=3 IN_USE) liftoff=reject(placed=3/4 apply=ok planes=comp,10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+[synthetic:more-layers] model=full frame=three-control class=both-accept core=accept(planes=10,11,12) liftoff=accept(placed=3/3 apply=ok planes=10,11,12 tests=6) origin="synthetic 2026-11-28 hand-made imitation of a three-plane output given more layers than planes"
+
+== findings (0) ==
+
+no hardware claim: topology is synthetic (2026-11-28)
