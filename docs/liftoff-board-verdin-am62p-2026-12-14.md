@@ -193,11 +193,11 @@ Class counts as printed: `advise-more-planes=34 not-compared(liftoff-skipped)=1`
 - No opaque layer was placed on any frame (§5.2).
 
 **Rust planners** (observed verdin-am62p, 2026-12-14, 34 frames; frame 29 `buffer-14-not-made`):
-- `advise` accepted all 34 frames. It placed every layer on 23 frames, and on `combo-off-screen` it placed the background and dropped the off-screen layer (1/1). On 10 frames it composed layers:
+- `advise` accepted all 34 frames. It placed every layer on 23 frames, and on `combo-off-screen` it placed the background and dropped the off-screen layer (1/1). On 11 frames it composed layers (frames 12-16, 19, 24, 30, 31, 32 and 34; observed 2026-12-14):
   - `combo-3-layers` to `combo-7-layers`, `combo-3-layers-beyond-planes`, `zpos-distinct-3`, `zpos-sparse-3`: the composition target on 31, the top layer on 41, the rest composed (`Combination`).
   - `zpos-inverted-3`: layer 0 (z 2, the full-screen background) on 41, the target on 31, layers 1 and 2 composed.
   - `combo-argb-opaque`: the AR24 `opaque` layer composed with `Static(BLEND)`.
-  - `combo-rotate-90`: `Static(TRANSFORM)`.
+  - `combo-rotate-90` (frame 24): the layer composed with `Static(TRANSFORM)`.
 - `Engine::validate` accepted 23 frames and refused 11:
   - `NoPlane{IN_USE}` on the 9 frames with three or more layers (the plane-count frames and the three-layer `zpos-*` frames);
   - `NoPlane{BLEND}` on frame 19;
