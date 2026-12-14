@@ -213,7 +213,7 @@ The count that matters is the number of planes that **reach the output's CRTC**,
 
 | Count reaching the CRTC | Expectation | Tag |
 |---|---|---|
-| **2** (the expected case: one CRTC on one DSS instance, `vid` + `vidl1`) | The plane-count frame is `combo-3-layers` and the file's `combo-<P+1>-layers-beyond-planes` is 3 layers (so its name would be `combo-3-layers-beyond-planes`; the 35-frame set here keeps the rk3588 / stm32mp257 name `combo-4-layers-beyond-planes` as the shape of 4 layers unless the file renames it). `combo-1-layer-full` and `combo-2-layers` are accepted-shape frames. Engine: reject `NoPlane` for 3 or more layers. advise: accept, 1 layer direct plus the composition target on the second plane, the rest composed. libliftoff: places at most 2. Zpos range 0..1 | inferred (T1, T2, T7; consequence (a)) |
+| **2** (the expected case: one CRTC on one DSS instance, `vid` + `vidl1`) | The plane-count frame is `combo-3-layers` and the file's `combo-<P+1>-layers-beyond-planes` is 3 layers (so its name is `combo-3-layers-beyond-planes`, the name the AM62P frame file uses, rectangles equal to `combo-3-layers`; the rk3588 / stm32mp257 name `combo-4-layers-beyond-planes` is the 4-layer shape and does not exist in the AM62P file). `combo-1-layer-full` and `combo-2-layers` are accepted-shape frames. Engine: reject `NoPlane` for 3 or more layers. advise: accept, 1 layer direct plus the composition target on the second plane, the rest composed. libliftoff: places at most 2. Zpos range 0..1 | inferred (T1, T2, T7; consequence (a)) |
 | **2 per CRTC, two CRTCs** (both video ports of the instance wired) | Both planes become primaries and no overlay exists (T1); both reach either CRTC (T2). A frame on one CRTC still has 2 planes, so the plane-count rows hold. Two CRTCs means two `output=` ids; the frame file's `output=` is a device CRTC id (the probe). The primary-is-lite rule changes: the second CRTC's plane is also a primary | read from source (SRC "Plane creation order": `tidss_kms.c:189-203`, `225-239`); the run's use of one CRTC inferred |
 | **1** (shared mode: the remote core owns one plane, Linux sees only the other) | One plane left to Linux (the SK shared-mode overlay of SRC gives the `vid` plane to the remote side; this is a TI evaluation-board overlay, **not** the Verdin tree). The count frame is `combo-2-layers`, `combo-1-layer-full` the only accepted-shape frame, and the beyond-planes frame is 2 layers. Not expected: that shared mode is enabled on the Torizon A53 path is **not read** | read from source (SRC row "Shared mode"; SHARE); whether it applies: inferred, **not measured** |
 | **more than 2** | Not expected: the feature tables list 2 planes per instance. If the probe shows more, section 3 and T1 do not hold as written | read from source (T1) |
@@ -261,7 +261,7 @@ observed on the planner path. Shapes are those of `stm32mp257f-dk.xcheck` / `nan
 | `zpos-inverted-3` (full-screen on top, z 2/1/0) | accept 0/3 | accept: 1 direct + target; the full-screen layer's plane at the higher zpos | **reject `NoPlane`** | no third plane | 4, 3.2. The S7-3 shape does not reach the kernel here, because core cannot hold 3 layers |
 | `zpos-sparse-3` (three layers, z spread) | accept 0/3 | accept: 1 direct + target | **reject `NoPlane`** | no third plane | 4: layer z is not written raw (3.2) |
 | `zpos-bg-on-top-2` (full-screen z above a small one) | accept 0/2 | accept 2/2 | accept (S7-3 case) | accepts | 3.2, T7 |
-| `combo-<P+1>-layers-beyond-planes` (P = planes reaching the CRTC; at P = 2, 3 layers; named `combo-4-layers-beyond-planes` in the 35-frame set) | accept 0/n | accept: 1 direct + target, rest composed | **reject `NoPlane`** | a plane P+1 does not exist | 4 |
+| `combo-<P+1>-layers-beyond-planes` (P = planes reaching the CRTC; at P = 2, 3 layers; named `combo-3-layers-beyond-planes` in the AM62P frame file; `combo-4-layers-beyond-planes` is the rk3588 / stm32mp257 name) | accept 0/n | accept: 1 direct + target, rest composed | **reject `NoPlane`** | a plane P+1 does not exist | 4 |
 
 **SC-A / SC-B.** SC-A: the frame file's first explicit `scaling=` allows at least 2x up and 2x down. SC-B: no explicit
 `scaling=` (a probe conversion cannot read tidss limits, section 1), so no plane is offered a scaled layer. Which holds
@@ -336,3 +336,12 @@ tags from **inferred** to **observed** only on a dated board result.
 - **`docs/open-issues.md`** (proposed): add "libliftoff cross-check: AM62P triage pending" until the run page cites this one.
 
 - No board address, host name, serial number or credential is in this file.
+
+## Change note
+
+2026-12-14 (inferred from the frame file, no board figure added): frame names aligned with the frames the run used
+(`tools/liftoff-crosscheck/frames/board/verdin-am62p.xcheck`, 35 frames). Mapping of predicted name to run name:
+`combo-4-layers-beyond-planes` (rk3588 / stm32mp257 shape, 4 layers) maps to `combo-3-layers-beyond-planes`
+(3 layers, the plane-count refusal frame at P = 2; read from source of the frame file). Every other frame name on
+this page is a frame of that file unchanged. The generic `combo-<P+1>-layers-beyond-planes` pattern stays as the
+rule behind the name.
