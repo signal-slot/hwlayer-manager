@@ -2,7 +2,7 @@
 
 What was observed on one Toradex Verdin AM62P by the first M3 board run, and nothing else. Every row cites [`docs/m3-am62p-report.md`](../m3-am62p-report.md) and the date of the run. A row the run did not measure says `not observed` and why. A source reading or an SoW statement is not carried over here; the matrix [`am62p-imx95-matrix.md`](../am62p-imx95-matrix.md) holds those, tagged as source.
 
-Tags: **observed (2026-11-30)** is a value read on the board in the session of 2026-11-30 JST (the board's clock is UTC: 2026-11-29T21:16Z to 21:43Z). **observed (2026-12-03)** is a read-only recheck of that date (Torizon up). **inferred** is a conclusion drawn from observed rows, not itself measured. **not observed** is a gap.
+Tags: **observed (2026-11-30)** is a value read on the board in the session of 2026-11-30 JST (the board's clock is UTC: 2026-11-29T21:16Z to 21:43Z). **observed (2026-12-03)** is a read-only recheck of that date (Torizon up). **inferred** is a conclusion drawn from observed rows, not itself measured. **observed (2026-12-14)** is a value read from Linux `tidss` on `/dev/dri/card0` in the later Linux capability session, cited to [`docs/am62p-tidss-capabilities-2026-12-14.md`](../am62p-tidss-capabilities-2026-12-14.md) (the page) and its section; it is not an R5F row and **nothing in it counts toward M3**. **not observed** is a gap.
 
 How it was run (report §Run, §Firmware image, observed 2026-11-30): the board test `tests/board/am62p_r5f` was built as a Zephyr image for the MCU R5F, installed through remoteproc (`remoteproc0`, core `79000000.r5f`), started from Torizon with I2C1 unbound, and its console was read from the remoteproc trace buffer over ssh. The same image ran twice (a second stop fails on this BSP, so each run needed a reboot). The serial console was not used. The photographs are of the second run.
 
@@ -41,8 +41,8 @@ Result (report §Console (trace buffer), observed 2026-11-30): `RESULT PASS (8 s
 | Formats | Application RGB565, whole panel (1280x800 test buffers); safety ARGB8888 with the premultiplied bit (28) set | observed (2026-11-30) | §Two-plane composition |
 | Composition | Photographs show the application colour everywhere except in the safety plane's rectangle, which is red: the safety plane is on top and its transparent pixels show the application plane. Scene 5, application plane off: black around the rectangle (`OVR1 DEFAULT_COLOR` 0x00000000) | observed (2026-11-30) | §Two-plane composition, §Photographs and camera-check |
 | Register dumps in each hold | Application plane enable and overlay layer set from scene 2, cleared in scene 5; the safety plane's address alternates between the driver's two buffers at each flip; the application plane's addresses are the test buffers' addresses, so the addresses the R5F sees are the ones the DSS reads | observed (2026-11-30) | §Two-plane composition |
-| Z-order | Safety plane above application plane in every composed scene. Whether the order can be changed: not observed (the test never tried) | observed (2026-11-30); rest not observed | §Two-plane composition |
-| Scaling, rotation, other formats | not observed (the scenes use full-output planes, normal orientation, two formats) | not observed | §Not done, not measured |
+| Z-order | Safety plane above application plane in every composed scene. Whether the order can be changed: not observed (the test never tried) | observed (2026-11-30); rest not observed (Linux: observed 2026-12-14, page §6) | §Two-plane composition |
+| Scaling, rotation, other formats | not observed (the scenes use full-output planes, normal orientation, two formats). Linux `tidss` answered on 2026-12-14: 29 formats, no rotation, scaling by `TEST_ONLY` (section "Linux `tidss` capabilities", page §4, §8) | not observed (R5F, 2026-11-30); observed (2026-12-14) for Linux | §Not done, not measured |
 | Panel colours | With exposure locked, red, green, blue and black fills shown from Linux measured (230, 5, 2), (125, 231, 3), (4, 60, 232), (3, 3, 1); the EXPECT files use these. The camera views the panel obliquely and the corners were pinned by eye, so panel-fraction expectations fail on scenes 2 to 8 | observed (2026-11-30) | §Photographs and camera-check |
 
 ## Latch (GO bit): commits against latched
@@ -83,11 +83,29 @@ All rows observed (2026-11-30), report §Commits vs latched (GO bit), §Releases
 
 Second run, camera-check verdicts (report §Photographs and camera-check, observed 2026-11-30; recomputed from the committed files on 2026-12-03, same verdicts): scenes 1 to 8 `PASS`; scenes 6, 7 and 8 compared with scene 5 `same`. The first run's photographs were blown out by automatic exposure and judge nothing. `scripts/scenario-expect.py` was not used (it judges Linux KMS logs).
 
+## Linux `tidss` capabilities (observed 2026-12-14)
+
+Added after the 2026-11-30 run. Source: [`docs/am62p-tidss-capabilities-2026-12-14.md`](../am62p-tidss-capabilities-2026-12-14.md), Verdin AM62P on Torizon (same kernel `6.6.138-7.6.1`), A53 Linux, `/dev/dri/card0`. The old `not observed` rows above stay as written for the 2026-11-30 run; this section answers them for Linux. Nothing here counts toward M3.
+
+| Item | AM62P | Tag | Page |
+|---|---|---|---|
+| Planes | 2 in total: plane 31 Primary, plane 41 Overlay; no cursor plane; one CRTC, one connector `LVDS-1` 1024x600 | observed (2026-12-14) | §3 |
+| Plane to CRTC | both planes `possible_crtcs 0b1` (the one CRTC); primary may be smaller than the CRTC; partly off-screen overlays accepted. A second CRTC: not observed | observed (2026-12-14); rest not observed | §5, §10 |
+| Formats | the same 29 formats on both planes (ARGB/XRGB/ABGR/XBGR/RGBA/RGBX/BGRA/BGRX in 4444, 1555, 8888, 2101010 forms, RGB565/BGR565, RGB888/BGR888, YUYV, UYVY, NV12) | observed (2026-12-14) | §4 |
+| Modifiers | linear only; all 58 pairs pass `ADDFB2` and `TEST_ONLY`; AFBC refused at `ADDFB2` | observed (2026-12-14) | §4 |
+| zpos | mutable 0..1 on both planes (2 refused); swapped and equal values accepted by `TEST_ONLY`; overlay at zpos 1 shown above the primary. Swapped order on screen: not observed | observed (2026-12-14); rest not observed | §6, §9, §10 |
+| Alpha and blend | `alpha` 0..65535 on both planes, 50 % on the overlay seen as a mix by the camera; `pixel blend mode` Pre-multiplied and Coverage, no None, both accepted by `TEST_ONLY`. Coverage on screen: not observed | observed (2026-12-14); rest not observed | §7, §9.2, §10 |
+| Scaling | primary 31 refuses every scale; overlay 41 accepted up to 16x upscale and 64x downscale with decimation (`TEST_ONLY` only); framebuffers below 8x8 refused. No scaled picture | observed (2026-12-14), `TEST_ONLY` | §8, §10 |
+| Rotation | no `rotation` property on either plane | observed (2026-12-14) | §4 |
+| Two planes on screen | opaque XR24 primary plus AR24 overlay, overlay above: camera-check and log `PASS`; with overlay alpha 50 %: `PASS` | observed (2026-12-14) | §9 |
+| Display client and restore | `slint-fx-demo` container holds the display, Weston inactive; Torizon up before and after (`am62p-torizon-check.sh`) | observed (2026-12-14) | §2 |
+| Still not observed | second CRTC or DSS instance, leases, commit-to-flip latency, vblank timing, underflow, `drm.debug`, GO bit under Linux | not observed | §10 |
+
 ## Not observed
 
 All from report §Not done, not measured, or never touched by the run:
 
-- Linux's own atomic commits on the AM62P DSS (the tidss side of GO and latching), plane to CRTC binding, Linux z-order and scaling limits, DSS clocks and power domains.
+- Linux's own atomic commits on the AM62P DSS (the tidss side of GO and latching), plane to CRTC binding, Linux z-order and scaling limits, DSS clocks and power domains. Update: Linux plane list, binding, zpos, scaling limits and two-plane commits were observed on 2026-12-14 (see the section above); the GO and latching side and DSS clocks and power remain not observed.
 - Lease and Weston use on the AM62P (section 3 of the matrix).
 - Safety flip and producer failure under real concurrency of the R5F and Linux (M3-03); Linux and R5F drawing at the same time.
 - TI system firmware (TISCI) resource ownership and interrupt ownership; cache and DMA visibility.
