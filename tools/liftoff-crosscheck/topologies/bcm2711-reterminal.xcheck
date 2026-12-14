@@ -1,0 +1,573 @@
+xcheck 1
+origin observed 2026-12-14 fresh read-only probe of the Seeed CM4 board, two active CRTCs (HDMI-A-1, DSI-1); transforms and max_source read from bcm2711-plane-count-source.md and hvs-backend-design.md
+# Hand-edited topology of the Seeed reTerminal (Compute Module 4, BCM2711 / HVS5, vc4,
+# kernel 6.12.47+rpt-rpi-v8). No hardware claim beyond this one board, kernel and boot.
+# Source: `liftoff-crosscheck convert` of the composition-drm `probe` text taken read-only on
+# the board on 2026-12-14 (observed (reterminal, 2026-12-14); raw text in
+# docs/liftoff-board-reterminal-2026-12-14/probe.txt and probe-raw.txt), then edited by hand
+# as below. Nothing was committed to the display to make it.
+# Why a new file and not topologies/bcm2711-rpi4.xcheck: on 2026-12-14 the board had TWO
+# active CRTCs (observed): 102 (pixelvalve-2, HDMI-A-1, 1920x1080) and 90 (pixelvalve-1,
+# DSI-1, the built-in 720x1280 panel). The probe's cut view (MAX_PLANES = 16 over all
+# outputs) therefore keeps two primaries and two cursors and only 12 overlays (127-248),
+# where the Pi 4's single-output view kept 14 overlays; the plane ids differ too. Its KEPT
+# lines (observed): output 102 primary 91, overlays 127-248, cursor 688,
+# dropped_reachable 259,270,281,292; output 90 primary 79, the same overlays, cursor 677.
+# The raw view (observed) shows CRTC 102 reaches 18 planes: primary 91, overlays 127-292
+# (16) and cursor 688; the four dropped overlays get no plane line here.
+# Outputs: both active CRTCs as probed (observed (reterminal, 2026-12-14)); refresh 60000 mHz
+# as the probe printed it. The frames of frames/board/reterminal-cm4.xcheck use 102 only.
+# zpos: primaries fixed 0, overlays and cursors a mutable range 1..17 (observed). zpos_now is
+# the value the raw view printed (observed (reterminal, 2026-12-14)): 127..248 -> 1..12,
+# cursors 677 and 688 -> 17. (The converter's own guesses were replaced.)
+# transforms: rotate-0/180 and reflect-x/y, no 90/270 (read from source:
+# bcm2711-plane-count-source.md S2, hvs-backend-design.md section 3). The probe prints
+# only the rotation property's current value (1), not its mask, so this is not observed.
+# scaling=none on every plane: the probe prints "scaling not claimed" (observed); KMS has no
+# scaling property. Kept as in topologies/bcm2711-rpi4.xcheck, so `real` gives the Rust
+# planners no scaling (the Pi 4 2026-12-08 page's lead L-a applies unchanged).
+# max_source=8191x7680: read from source (hvs-backend-design.md sections 3-5), as in the
+# Pi 4 file; the probe prints none.
+# alpha=1 and blend none/premultiplied/coverage on every plane (observed: "plane alpha true,
+# blend [none, premultiplied, coverage]"; the raw view's enum is None=2, Pre-multiplied=0,
+# Coverage=1).
+# formats: the 32 bare fourccs the probe printed per plane, in its order (observed); the probe
+# cuts at 32. The raw IN_FORMATS blob lists 49 pairs on overlay 127 (observed): the same
+# 32 linear ones, RX12 and RA12, and 15 pairs with Broadcom modifiers (SAND / UIF). 0x0
+# (linear) is what the raw view printed for these 32.
+# full_output=0: no full-output rule is known (inferred, as in the Pi 4 file).
+# No group lines: HVS5 LBM / dlist limits have no adopted capacity (TEST_ONLY decides).
+# No edge= option on the profile line: this file leaves the model's edge rule to
+# topologies/bcm2711-rpi4.xcheck and notes/model-rules.md.
+# No frames in this file.
+profile generic
+output 102 1920 1080 60000
+output 90 720 1280 60000
+plane 79 kind=primary outputs=0x2 zpos=fixed:0 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 91 kind=primary outputs=0x1 zpos=fixed:0 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 127 kind=overlay outputs=0x3 zpos=1..17 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 138 kind=overlay outputs=0x3 zpos=1..17 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 149 kind=overlay outputs=0x3 zpos=1..17 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 160 kind=overlay outputs=0x3 zpos=1..17 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 171 kind=overlay outputs=0x3 zpos=1..17 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 182 kind=overlay outputs=0x3 zpos=1..17 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 193 kind=overlay outputs=0x3 zpos=1..17 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 204 kind=overlay outputs=0x3 zpos=1..17 zpos_now=8 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 215 kind=overlay outputs=0x3 zpos=1..17 zpos_now=9 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 226 kind=overlay outputs=0x3 zpos=1..17 zpos_now=10 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 237 kind=overlay outputs=0x3 zpos=1..17 zpos_now=11 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 248 kind=overlay outputs=0x3 zpos=1..17 zpos_now=12 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 677 kind=cursor outputs=0x2 zpos=1..17 zpos_now=17 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
+plane 688 kind=cursor outputs=0x1 zpos=1..17 zpos_now=17 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180,flip_h,flip_v scaling=none max_source=8191x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format YU16 0x0
+  format YV16 0x0
+  format YU24 0x0
+  format YV24 0x0
+  format YU12 0x0
+  format YV12 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format XR30 0x0
+  format AR30 0x0
+  format AB30 0x0
+  format XB30 0x0
+  format RGB8 0x0
+  format BGR8 0x0
+  format XR12 0x0
+  format AR12 0x0
+  format XB12 0x0
+  format AB12 0x0
+  format BX12 0x0
+  format BA12 0x0
