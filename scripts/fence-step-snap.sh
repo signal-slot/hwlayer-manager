@@ -7,7 +7,9 @@
 # (earlier KVM frames can be stale). One line per picture goes to
 # OUTDIR/snaps.log. At EOF it waits for every capture still running.
 # Usage: ... | sh scripts/fence-step-snap.sh [--baseline LABEL] [-l LABELS]
-#            [-n SHOTS] OUTDIR
+#            [-n SHOTS] [-d STILLDIR [-m MANIFEST]] OUTDIR
+# Offline mode (-d): no snapshot command and no network; stills already
+# captured in STILLDIR are copied to the same OUTDIR layout. See the README.
 # See scripts/fence-step-snap-README.md.
 #   HWL_SNAP_LABELS    "label=delay_s ..." (default below); -l overrides
 #   PICTURE_SHOTS      shots per capture (default 2); -n overrides
@@ -20,8 +22,10 @@ default_labels="fence-hold-start=1.5 fence-hold-signalled=1.5 fence-timeout-1-st
 labels=${HWL_SNAP_LABELS:-$default_labels}
 shots=${PICTURE_SHOTS:-2}
 baseline=
+stilldir=
+manifest=
 usage() {
-    echo "fence-step-snap: usage: fence-step-snap.sh [--baseline LABEL] [-l 'LABEL=DELAY ...'] [-n SHOTS] OUTDIR" >&2
+    echo "fence-step-snap: usage: fence-step-snap.sh [--baseline LABEL] [-l 'LABEL=DELAY ...'] [-n SHOTS] [-d STILLDIR [-m MANIFEST]] OUTDIR" >&2
     exit 2
 }
 while [ $# -gt 0 ]; do
@@ -29,6 +33,8 @@ while [ $# -gt 0 ]; do
     --baseline) [ $# -ge 2 ] || usage; baseline=$2; shift 2 ;;
     -l) [ $# -ge 2 ] || usage; labels=$2; shift 2 ;;
     -n) [ $# -ge 2 ] || usage; shots=$2; shift 2 ;;
+    -d) [ $# -ge 2 ] || usage; stilldir=$2; shift 2 ;;
+    -m) [ $# -ge 2 ] || usage; manifest=$2; shift 2 ;;
     -h | --help) usage ;;
     --) shift; break ;;
     -*) usage ;;
@@ -45,6 +51,9 @@ for pair in $labels; do
     safe "${pair%%=*}" && num "${pair#*=}" && [ "${pair#*=}" != "$pair" ] ||
         { echo "fence-step-snap: bad label list entry (want LABEL=SECONDS)" >&2; exit 2; }
 done
+[ -z "$manifest" ] || [ -n "$stilldir" ] || { echo "fence-step-snap: -m needs -d" >&2; exit 2; }
+[ -z "$stilldir" ] || [ -d "$stilldir" ] || { echo "fence-step-snap: -d is not a directory" >&2; exit 2; }
+[ -z "$manifest" ] || [ -f "$manifest" ] || { echo "fence-step-snap: -m is not a file" >&2; exit 2; }
 snap=${HWL_KVM_SNAPSHOT:-$here/kvm-snapshot.sh}
 mkdir -p "$out" || { echo "fence-step-snap: cannot make $out" >&2; exit 2; }
 
@@ -52,6 +61,42 @@ now() {
     t=$(date +%s.%N 2>/dev/null)
     case $t in *[!0-9.]* | '') t=$(date +%s) ;; esac
     printf '%s' "$t"
+}
+
+# find_still LABEL: print the still for LABEL (path), or nothing. The manifest
+# (lines LABEL=FILE, FILE a plain name inside STILLDIR) wins; else
+# STILLDIR/LABEL.jpg or .jpeg (also .JPG/.JPEG).
+find_still() {
+    fl=$1 ff=
+    if [ -n "$manifest" ]; then
+        while IFS= read -r ml || [ -n "$ml" ]; do
+            case $ml in '' | '#'*) continue ;; esac
+            [ "${ml%%=*}" = "$fl" ] && [ "${ml#*=}" != "$ml" ] && ff=${ml#*=}
+        done <"$manifest"
+        if [ -n "$ff" ]; then
+            safe "$ff" && [ -f "$stilldir/$ff" ] && printf '%s' "$stilldir/$ff"
+            return 0
+        fi
+    fi
+    for ext in jpg jpeg JPG JPEG; do
+        [ -f "$stilldir/$fl.$ext" ] && { printf '%s' "$stilldir/$fl.$ext"; return 0; }
+    done
+    return 0
+}
+
+# offline_capture SEQ LABEL T_NS: copy the labelled still; same log line as capture
+offline_capture() {
+    oseq=$1 olabel=$2 ot=$3
+    src=$(find_still "$olabel")
+    name=$oseq-$olabel
+    t=$(now)
+    orc=0 file=$name.jpg
+    if [ -z "$src" ] || ! cp "$src" "$out/$name.jpg" 2>/dev/null; then
+        orc=1 file=-
+        rm -f "$out/$name.jpg"
+    fi
+    printf 'label=%s t_ns=%s start=%s end=%s status=%s file=%s\n' \
+        "$olabel" "$ot" "$t" "$t" "$orc" "$file" >>"$out/snaps.log"
 }
 
 # capture SEQ LABEL T_NS DELAY
@@ -80,7 +125,9 @@ capture() {
 : >"$out/snaps.log" || exit 2
 seq=0
 last=0
-if [ -n "$baseline" ]; then
+if [ -n "$baseline" ] && [ -n "$stilldir" ]; then
+    offline_capture 000 "$baseline" -
+elif [ -n "$baseline" ]; then
     capture 000 "$baseline" - 0
 fi
 while :; do
@@ -109,10 +156,23 @@ while :; do
             ;;
         esac
         seq=$((seq + 1))
-        capture "$(printf '%03d' "$seq")" "$l" "$tns" "$delay" &
+        if [ -n "$stilldir" ]; then
+            offline_capture "$(printf '%03d' "$seq")" "$l" "$tns"
+        else
+            capture "$(printf '%03d' "$seq")" "$l" "$tns" "$delay" &
+        fi
         ;;
     esac
     [ "$last" -eq 0 ] || break
 done
 wait
+# Offline with no step record on stdin: label the stills found, in list order.
+if [ -n "$stilldir" ] && [ "$seq" -eq 0 ]; then
+    for pair in $labels; do
+        l=${pair%%=*}
+        [ -n "$(find_still "$l")" ] || continue
+        seq=$((seq + 1))
+        offline_capture "$(printf '%03d' "$seq")" "$l" -
+    done
+fi
 exit 0

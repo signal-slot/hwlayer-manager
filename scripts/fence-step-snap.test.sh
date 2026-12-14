@@ -94,5 +94,33 @@ sh "$tool" -l 'bad label=1' "$root/o7" </dev/null >/dev/null 2>&1; [ $? -eq 2 ] 
 sh "$tool" -l 'a=x' "$root/o7" </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "bad delay exit 2" || bad "bad delay"
 sh "$tool" --bogus "$root/o7" </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "unknown option exit 2" || bad "unknown option"
 
+# offline mode: stills by label name and by manifest, no snapshot command
+rm -f "$root/count"
+mkdir "$root/st"
+cp "$root/frame.jpg" "$root/st/fence-hold-start.jpg"
+cp "$root/frame.jpg" "$root/st/implicit-hold-start.jpeg"
+cp "$root/frame.jpg" "$root/st/shot7.jpg"
+printf '# comment\nimplicit-hold-signalled=shot7.jpg\nfence-hold-signalled=../evil.jpg\n' >"$root/man"
+{ cat "$root/stream"; echo; cat "$root/istream"; } >"$root/ostream"
+env -u HWL_SNAP_LABELS HWL_KVM_SNAPSHOT=/nonexistent sh "$tool" -d "$root/st" -m "$root/man" --baseline fence-hold-start "$root/f1" <"$root/ostream" >"$root/out8"
+rc=$?
+[ $rc -eq 0 ] && [ ! -e "$root/count" ] && ok "offline: exit 0, snapshot command unused" || bad "offline rc=$rc"
+[ -s "$root/f1/000-fence-hold-start.jpg" ] && [ -s "$root/f1/002-fence-hold-signalled.jpg" -o ! -e "$root/f1/002-fence-hold-signalled.jpg" ] && ok "offline: baseline" || bad "offline baseline"
+[ -s "$root/f1/001-fence-hold-start.jpg" ] && [ -s "$root/f1/003-implicit-hold-start.jpg" ] && [ -s "$root/f1/004-implicit-hold-signalled.jpg" ] &&
+    cmp -s "$root/frame.jpg" "$root/f1/004-implicit-hold-signalled.jpg" && ok "offline: SEQ-LABEL.jpg names (label file, .jpeg, manifest)" || bad "offline names: $(ls "$root/f1")"
+grep -q '^label=fence-hold-signalled t_ns=400 start=[0-9.]* end=[0-9.]* status=1 file=-$' "$root/f1/snaps.log" &&
+    [ ! -e "$root/f1/002-fence-hold-signalled.jpg" ] && ok "offline: missing/unsafe manifest file logged status=1" || bad "offline missing: $(cat "$root/f1/snaps.log")"
+grep -q '^label=implicit-hold-start t_ns=10 .* status=0 file=003-implicit-hold-start.jpg$' "$root/f1/snaps.log" && ok "offline: snaps.log fields" || bad "offline log: $(cat "$root/f1/snaps.log")"
+cmp -s "$root/ostream" "$root/out8" && ok "offline: stream passed through" || bad "offline pass-through"
+# -l restricts labels; implicit-override via -l
+env -u HWL_SNAP_LABELS sh "$tool" -d "$root/st" -l 'implicit-hold-start=0' "$root/f2" <"$root/istream" >/dev/null
+[ "$(wc -l <"$root/f2/snaps.log")" -eq 1 ] && [ -s "$root/f2/001-implicit-hold-start.jpg" ] && ok "offline: -l filter" || bad "offline -l: $(ls "$root/f2")"
+# no stream: label the stills found, list order
+env -u HWL_SNAP_LABELS sh "$tool" -d "$root/st" -m "$root/man" "$root/f3" </dev/null >/dev/null
+[ "$(wc -l <"$root/f3/snaps.log")" -eq 3 ] && [ -s "$root/f3/001-fence-hold-start.jpg" ] && [ -s "$root/f3/002-implicit-hold-start.jpg" ] && [ -s "$root/f3/003-implicit-hold-signalled.jpg" ] &&
+    grep -q '^label=implicit-hold-signalled t_ns=- ' "$root/f3/snaps.log" && ok "offline: no stream, list order" || bad "offline no stream: $(cat "$root/f3/snaps.log")"
+sh "$tool" -d "$root/nodir" "$root/f4" </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "offline: bad -d exit 2" || bad "offline bad -d"
+sh "$tool" -m "$root/man" "$root/f4" </dev/null >/dev/null 2>&1; [ $? -eq 2 ] && ok "-m without -d exit 2" || bad "-m without -d"
+
 [ $fail -eq 0 ] && echo "all fence-step-snap tests passed"
 exit $fail
