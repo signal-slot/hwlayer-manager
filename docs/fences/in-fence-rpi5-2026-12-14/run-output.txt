@@ -1,0 +1,98 @@
+== date
+Mon 14 Dec 22:53:24 UTC 2026
+== source facts
+Raspberry Pi 5 Model B Rev 1.1
+6.18.50+rpt-rpi-2712
+# CONFIG_DRM_VGEM is not set
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
+CONFIG_DEBUG_FS=y
+CONFIG_DEBUG_FS_ALLOW_ALL=y
+bridge clients display drm_dma_helper.ko.xz drm_exec.ko.xz drm_kms_helper.ko.xz drm.ko.xz drm_mipi_dbi.ko.xz drm_panel_orientation_quirks.ko.xz drm_shmem_helper.ko.xz gud panel rp1 scheduler solomon tiny udl v3d vc4 
+vgem-files=0
+vgem-in-modules.dep=0
+ls: cannot access '/sys/kernel/debug/sync': No such file or directory
+card0 v3d
+card1 vc4-drm
+card1-HDMI-A-1 connected
+card1-HDMI-A-2 disconnected
+card1-Writeback-1 unknown
+card1-Writeback-2 unknown
+585
+== vgem detect
+VGEM-GUARD shipped=no loaded=no
+VGEM-GUARD node=none
+detect-exit=0
+== vgem load
+VGEM-GUARD not-shipped
+load-exit=3
+== display-guard detect
+detect-exit=0
+== caps
+exit=0
+56
+56
+4
+== fences (through fence-step-snap.sh)
+guard-exit=3
+DISPLAY-GUARD none
+FENCE-SOURCE none reason=vgem-not-loaded
+FENCE-WRITEBACK present (not used)
+VERDICT fence-hold BLOCKED no fence source
+VERDICT fence-signal BLOCKED no fence source
+VERDICT fence-error BLOCKED no fence source
+session scenario=fences source=master device=/dev/dri/card1 driver=vc4 master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+step label=fence-badfd-a expect="frame A: red rectangle over green full screen" t_ns=954797171483
+fence_badfd case=negative value=-2 path=test-only refused=true result=EINVAL
+fence_badfd case=closed value=7 path=test-only refused=true result=EINVAL
+fence_badfd_engine error=Backend(Platform(22))
+fence_badfd case=not-sync-file value=7 path=engine refused=true result=EINVAL
+step label=fence-badfd-b-unfenced expect="frame B: blue rectangle over yellow full screen" t_ns=954858928864
+fence_badfd_result a_stayed=true b_usable=yes
+VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22
+VERDICT fence-timeout BLOCKED no fence source
+SUMMARY passed=1 failed=0 blocked=4
+trace lines=13 failed=0
+DISPLAY-GUARD none
+== implicit-hold (through fence-step-snap.sh)
+guard-exit=3
+DISPLAY-GUARD none
+harness version=0.1.0 scenario=implicit-hold args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source vgem --trace <dir>/trace2.log implicit-hold"
+FENCE-SOURCE none reason=vgem-not-loaded
+VERDICT implicit-hold BLOCKED no fence source
+trace lines=1 failed=0
+DISPLAY-GUARD none
+== trace-check
+TRACE lines 13
+TRACE hdr 1
+TRACE check 3
+TRACE validate 3
+TRACE commit 2
+TRACE commit_ok 2
+TRACE commit_err 0
+TRACE latched 2
+TRACE released 2
+TRACE dropped 0
+TRACE dropped_replaced 0
+TRACE dropped_device_lost 0
+TRACE latch_timeout 0
+TRACE device_lost 0
+TRACE caps_changed 0
+exit=0
+== trace-check implicit
+TRACE lines 1
+TRACE hdr 1
+exit=0
+== restore
+VGEM-GUARD restored same-as-before=yes
+restore-exit=0
+lsmod-same
+585
+dmesg-diff-exit=0
+== display-guard detect after
+detect-exit=0
+active
+connected
+0
+Mon 14 Dec 22:53:44 UTC 2026
