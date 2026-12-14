@@ -1,0 +1,24 @@
+DATE 2026-12-14T05:46:54Z
+KERNEL 6.18.55-current-rockchip64
+DEVICE /dev/dri/card0
+DRIVER rockchip version 1.0.0 date 0 desc RockChip Soc DRM
+MODE 1920x1080@60Hz connector 84 crtc 81 (running mode, no modeset)
+START crtc_active=1 primary=33 primary_fb=90
+LAYER plane=33 format=XR24 src=1920x1080 dst=0,0,1920x1080 zpos=0 rotation=none alpha=none pattern=quadrants
+LAYER plane=57 format=AR24 src=640x360 dst=100,80,640x360 zpos=1 rotation=none alpha=none pattern=quadrants
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit "33-tr" x=1440 y=270 fx=0.7500 fy=0.2500 rgb=#00ff00
+EXPECT phase=commit "33-bl" x=480 y=810 fx=0.2500 fy=0.7500 rgb=#0000ff
+EXPECT phase=commit "33-br" x=1440 y=810 fx=0.7500 fy=0.7500 rgb=#ffffff
+EXPECT phase=commit "57-tl" x=260 y=170 fx=0.1354 fy=0.1574 rgb=#ff0000
+EXPECT phase=commit "57-tr" x=580 y=170 fx=0.3021 fy=0.1574 rgb=#00ff00
+EXPECT phase=commit "57-bl" x=260 y=350 fx=0.1354 fy=0.3241 rgb=#0000ff
+EXPECT phase=commit "57-br" x=580 y=350 fx=0.3021 fy=0.3241 rgb=#ffffff
+HOLD ms=20000
+STATE plane=33 fb=94 zpos=0 rotation=0x1 alpha=65535
+STATE plane=57 fb=95 zpos=1 rotation=0x1 alpha=65535
+CRTC active=1
+RECOVER ok
+RESTORE ok
+VERDICT plane_commit: DONE

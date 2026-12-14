@@ -1,0 +1,30 @@
+harness version=0.1.0 scenario=zorder-alpha args="--device /dev/dri/card0 --seconds 40 --trace /tmp/t6s.f9OfdC/zo.trace zorder-alpha"
+session scenario=zorder-alpha source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=81 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+step label=a-over-b expect="red (upper left) above green (lower right): overlap is red"
+assign step=a-over-b layer=0 buffer=1 plane=63 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=a-over-b layer=1 buffer=2 plane=57 kind=overlay zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=a-over-b layers=2 assigned=2 planes=63,57
+commit step=a-over-b submission=1 validate_us=151 commit_us=5831 latency_us=5839
+hold step=a-over-b seconds=40
+step label=b-over-a expect="green above red: overlap is green"
+assign step=b-over-a layer=0 buffer=1 plane=57 kind=overlay zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=b-over-a layer=1 buffer=2 plane=63 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=b-over-a layers=2 assigned=2 planes=57,63
+commit step=b-over-a submission=2 validate_us=307 commit_us=314 latency_us=14273
+hold step=b-over-a seconds=40
+step label=plane-alpha-50 expect="red at 50% plane alpha above green: overlap is a red/green mix, rest of red is dark red"
+assign step=plane-alpha-50 layer=0 buffer=1 plane=63 kind=overlay zpos=1 alpha=0x8000 blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=plane-alpha-50 layer=1 buffer=2 plane=57 kind=overlay zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=plane-alpha-50 layers=2 assigned=2 planes=63,57
+commit step=plane-alpha-50 submission=3 validate_us=151 commit_us=173 latency_us=13876
+hold step=plane-alpha-50 seconds=40
+step label=pixel-alpha-premultiplied expect="left half of red opaque, right half 50% pixel alpha over green and black"
+assign step=pixel-alpha-premultiplied layer=0 buffer=3 plane=63 kind=overlay zpos=1 alpha=0xffff blend=Premultiplied src=0,0,960x540 dst=240,135,960x540
+assign step=pixel-alpha-premultiplied layer=1 buffer=2 plane=57 kind=overlay zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=pixel-alpha-premultiplied layers=2 assigned=2 planes=63,57
+commit step=pixel-alpha-premultiplied submission=4 validate_us=156 commit_us=140 latency_us=14215
+hold step=pixel-alpha-premultiplied seconds=40
+resources scenario=zorder-alpha wall_ms=160063 cpu_user_ms=20 cpu_sys_ms=30 cpu_pct=0.0 rss_kib=1300 peak_rss_kib=3220
+VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied
+trace lines=18 failed=0
