@@ -1,0 +1,13 @@
+DRY-RUN: no ssh is run; outputs would go to docs/liftoff-board-verdin-am62p-2026-12-14
+ssh <board> mktemp -d /tmp/liftoff-board.XXXXXX
+tar driver_real liftoff-crosscheck frames.xcheck display-guard.sh | ssh <board> tar -C /tmp/liftoff-board.XXXXXX -xf -
+ssh <board> uname -r
+ssh <board> sh /tmp/liftoff-board.XXXXXX/display-guard.sh detect
+ssh <board> for f in /sys/class/drm/card*-*; do [ -r "$f/status" ] && [ "$(cat "$f/status")" = connected ] && echo "mode $(basename "$f") $(head -n 1 "$f/modes")"; done; true
+ssh <board> cd /tmp/liftoff-board.XXXXXX &&  ./driver_real --device /dev/dri/card0 frames.xcheck > liftoff.out 2> driver.err
+ssh <board> cd /tmp/liftoff-board.XXXXXX &&  ./liftoff-crosscheck real frames.xcheck --device /dev/dri/card0 --liftoff liftoff.out --iterations 100 --out result.txt 2> crosscheck.err
+ssh <board> cat /tmp/liftoff-board.XXXXXX/<result.txt|liftoff.out|driver.err|crosscheck.err>   # -> docs/liftoff-board-verdin-am62p-2026-12-14, redacted
+ssh <board> rm -rf /tmp/liftoff-board.XXXXXX
+ssh <board> ls -d /tmp/liftoff-board.XXXXXX   # must be gone
+restore: ok|FAILED
+run: ok|FAILED
