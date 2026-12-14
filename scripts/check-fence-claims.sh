@@ -7,7 +7,8 @@
 #       verified)" or "milestone (met|reached)" (case-insensitive); or
 #   (b) says "measured" or "observed on (hardware|board|target)" without a
 #       YYYY-MM-DD date on the same line. A negated "measured" (not/never
-#       measured, unmeasured, no/nothing ... measured) is not a claim.
+#       measured, not-measured (the skeleton's NOT-MEASURED token, any case),
+#       unmeasured, no/nothing ... measured) is not a claim.
 # A line opts out with the HTML comment <!-- claims-ok -->.
 # Prints "file:line: reason" and exits 1 on findings, 2 on usage errors, else 0.
 
@@ -40,7 +41,7 @@ for f in "$@"; do
         # Drop negated wording first: "not/never measured", "unmeasured",
         # "no/nothing/none ... measured" (same clause, no . ; : ! ?).
         m = l
-        gsub(/un-?measured/, " ", m)
+        gsub(/(un-?|not-)measured/, " ", m)
         gsub(/(^|[^a-z0-9])(not|never)[ ]+((was|is|were|are|been|be|yet|being|actually|directly|really)[ ]+)*measured/, " ", m)
         gsub(/(^|[^a-z0-9])(no|nothing|none)([^a-z0-9][^.;:!?]*)?measured/, " ", m)
         if ((m ~ /measured/ || l ~ /observed on (the )?(hardware|board|target)/) &&
