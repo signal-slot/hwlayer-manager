@@ -1,0 +1,50 @@
+BOARD-DATE 2026-12-14T19:31:32Z
+CMD ./afbc_probe --device /dev/dri/card0 --connector 230 --hold-ms 12000 --layer plane=149,format=XR24,modifier=afbc-32x8-sparse-ytr,src=640x352,dst=64,664,640x352,zpos=1
+DATE 2026-12-14T19:31:32Z
+KERNEL 6.12.58
+DEVICE /dev/dri/card0
+DRIVER rockchip version 4.0.0 date 0 desc RockChip Soc DRM
+MODE 1920x1080@60Hz connector 230 crtc 94
+PLANE id 59 Primary possible_on_crtc true zpos 0 cluster no in_formats 30 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+PLANE id 77 Cursor possible_on_crtc true zpos 9 cluster no in_formats 14 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+PLANE id 106 Primary possible_on_crtc false zpos 1 cluster no in_formats 30 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+PLANE id 124 Cursor possible_on_crtc false zpos 9 cluster no in_formats 14 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+PLANE id 149 Overlay possible_on_crtc true zpos 2 cluster yes in_formats 537 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,Y210,VU24,VU30
+PLANE id 167 Overlay possible_on_crtc true zpos 4 cluster yes in_formats 537 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,Y210,VU24,VU30
+PLANE id 184 Overlay possible_on_crtc true zpos 6 cluster no in_formats 25 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+PLANE id 203 Overlay possible_on_crtc false zpos 7 cluster no in_formats 25 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+START crtc_active=0 primary=59 primary_fb=0
+DMESG source=kmsg
+LAYER plane=149 format=XR24 modifier=0x0800000000000052 name=afbc-32x8-sparse-ytr src=640x352 dst=64,664,640x352 zpos=1 pattern=quadrants
+LAYOUT plane=149 width=640 height=352 modifier=0x0800000000000052 block=32x8 sparse=true ytr=true cbr=false superblocks=20x44 aligned=640x352 pitch=2560 offset=0 header_bytes=14080 body_offset=14080 payload_stride=1024 size=915200 kernel_min_size=915200 dumb=640x358
+ADDFB2 plane=149 ok fb=267
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit "149-tl" x=224 y=752 fx=0.1167 fy=0.6963 rgb=#ff0000
+EXPECT phase=commit "149-tr" x=544 y=752 fx=0.2833 fy=0.6963 rgb=#00ff00
+EXPECT phase=commit "149-bl" x=224 y=928 fx=0.1167 fy=0.8593 rgb=#0000ff
+EXPECT phase=commit "149-br" x=544 y=928 fx=0.2833 fy=0.8593 rgb=#ffffff
+HOLD ms=12000
+STATE plane=149 fb=267 zpos=1 fb_modifier=0x0800000000000052
+CRTC active=1
+DMESG-NEW phase=hold count=10 matched=10
+DMESG-LINE [ 1038.522115] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1920x1080p60, type: 11(if:HDMI0, flag:0x0) for vp0 dclk: 148500000
+DMESG-LINE [ 1038.522491] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx_ropll_cmn_config bus_width:16a8c8 rate:1485000
+DMESG-LINE [ 1038.522947] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy pll locked!
+DMESG-LINE [ 1038.522990] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp0 to 148500000, get 148500000
+DMESG-LINE [ 1038.523026] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+DMESG-LINE [ 1038.523061] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+DMESG-LINE [ 1038.523070] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+DMESG-LINE [ 1038.523079] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+DMESG-LINE [ 1038.523397] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+DMESG-LINE [ 1038.523443] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+QUIRK-WARN no phase=hold
+RECOVER ok
+RESTORE ok
+DMESG-NEW phase=restore count=2 matched=2
+DMESG-LINE [ 1050.623703] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+DMESG-LINE [ 1050.627177] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0
+QUIRK-WARN no phase=restore
+VERDICT afbc_probe: DONE
+EXIT 0
+BOARD-DATE 2026-12-14T19:31:44Z

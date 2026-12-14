@@ -1,0 +1,17 @@
+ssh: connect to host <ip> port 43849: Connection refused
+k6a: the first 256x256 cursor attempt was started during an outage of the ssh, KVM and serial forwarding of this task machine (about 19:35Z to 19:56Z).
+Its ssh returned 'Connection refused'; no output of plane_commit came back and no KVM still could be taken.
+The kernel log later shows one 10 s VP0 enable/disable at kernel time 1769-1779 s, after k5 (1224-1235 s) and before the session resumed;
+that is most likely this attempt run by a delayed ssh session (inferred). No error line in that window:
+[ 1769.450231] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1920x1080p60, type: 11(if:HDMI0, flag:0x0) for vp0 dclk: 148500000
+[ 1769.451067] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx_ropll_cmn_config bus_width:16a8c8 rate:1485000
+[ 1769.451540] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy pll locked!
+[ 1769.451585] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp0 to 148500000, get 148500000
+[ 1769.451634] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+[ 1769.451669] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+[ 1769.451678] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+[ 1769.451688] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+[ 1769.452006] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+[ 1769.452051] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+[ 1779.552298] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+[ 1779.555829] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0
