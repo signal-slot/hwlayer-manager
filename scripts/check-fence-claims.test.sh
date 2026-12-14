@@ -40,12 +40,14 @@ expect "opt-out works" 0 "$d/ok.md"
 
 for t in "Nothing was measured." "not measured" "*Not measured*" "**not measured**" \
     "no measured claim is made" "Nothing here was run, observed or measured" \
-    "read from the source, not measured" "values not measured" "unmeasured" "never measured"; do
+    "read from the source, not measured" "values not measured" "unmeasured" "never measured" "SCREEN-HELD NOT-MEASURED" "latency not-measured"; do
     printf 'x\n%s\n' "$t" >"$d/neg.md"
     expect "negated: $t" 0 "$d/neg.md"
 done
 printf 'Not measured before; latency measured on the board\n' >"$d/mix.md"
 expect "negation plus real undated claim fails" 1 "$d/mix.md"
+printf 'SCREEN-HELD NOT-MEASURED; latency measured on the board\n' >"$d/nmmix.md"
+expect "NOT-MEASURED plus undated measured fails" 1 "$d/nmmix.md"
 printf 'Latency measured on the board.\n' >"$d/real.md"
 expect "undated measured on the board fails" 1 "$d/real.md"
 printf 'Latency measured on the board 2026-12-12.\n' >"$d/reald.md"
