@@ -2,7 +2,8 @@
 # Self-test of the real-device driver (driver_real.c, PROTOCOL-real.md) that
 # never opens a DRM device: builds it with `build-liftoff-aarch64.sh --host`
 # (arguments are passed on), then checks argument handling, --dry-run output
-# lines word for word, the skip reasons that need no device, and that a
+# lines word for word, the skip reasons that need no device, the
+# composition-layer opt-in (lines with it on, off and absent), and that a
 # non-DRM node (/dev/null) is refused before any frame line.
 #
 # Set LIFTOFF_REAL_DRIVER to a built host driver to skip the build.
@@ -97,6 +98,8 @@ check "--dry-run lines" "$expected" "$out"
 
 # 3. Every frame line matches the grammar of PROTOCOL-real.md.
 re='^frame [0-9]+ [^ ]+ liftoff verdict=(accept|reject:E[A-Z0-9]+|skipped:[a-z0-9-]+(-E[A-Z0-9]+)?) placed=[0-9]+/[0-9]+ planes=(-|[0-9]+:([0-9]+|-)(,[0-9]+:([0-9]+|-))*) composed=(-|[0-9]+(,[0-9]+)*) apply_ns=[0-9]+ test_ns=[0-9]+$'
+# The same with the composition-layer opt-in on.
+re_comp="${re%\$} comp=([0-9]+|-)\$"
 bad=""
 while IFS= read -r line; do
 	case "$line" in
@@ -105,6 +108,42 @@ while IFS= read -r line; do
 	esac
 done <<<"$out"
 check "line grammar" "" "$bad"
+
+# 3b. Composition-layer opt-in (PROTOCOL-real.md), ../testdata/composition.xcheck:
+#     with "on" every frame line ends with comp=, with "off" or without the
+#     line the lines are those of the plain format. Without a device no frame
+#     runs, so where the composition layer goes is checked in ../selftest.sh
+#     (fake driver) only.
+comp_input="$here/../testdata/composition.xcheck"
+comp_off="frame 0 fits liftoff verdict=skipped:dry-run placed=0/2 planes=0:-,1:- composed=- apply_ns=0 test_ns=0
+frame 1 beyond-planes liftoff verdict=skipped:dry-run placed=0/3 planes=0:-,1:-,2:- composed=- apply_ns=0 test_ns=0
+done frames=2"
+comp_on="frame 0 fits liftoff verdict=skipped:dry-run placed=0/2 planes=0:-,1:- composed=- apply_ns=0 test_ns=0 comp=-
+frame 1 beyond-planes liftoff verdict=skipped:dry-run placed=0/3 planes=0:-,1:-,2:- composed=- apply_ns=0 test_ns=0 comp=-
+done frames=2"
+rc=0
+out="$("$driver" --dry-run "$comp_input" 2>"$scratch/err")" || rc=$?
+check "composition layer on: --dry-run lines" "0 $comp_on" "$rc $out"
+bad=""
+while IFS= read -r line; do
+	case "$line" in
+	"done "*) ;;
+	*) [[ "$line" =~ $re_comp ]] || bad="$line" ;;
+	esac
+done <<<"$out"
+check "composition layer on: line grammar" "" "$bad"
+sed 's/^liftoff-composition-layer on$/liftoff-composition-layer off/' "$comp_input" >"$scratch/comp-off.xcheck"
+out="$("$driver" --dry-run "$scratch/comp-off.xcheck" 2>"$scratch/err")" || true
+check "composition layer off: --dry-run lines" "$comp_off" "$out"
+grep -v '^liftoff-composition-layer' "$comp_input" >"$scratch/comp-absent.xcheck"
+out="$("$driver" --dry-run "$scratch/comp-absent.xcheck" 2>"$scratch/err")" || true
+check "composition layer absent: --dry-run lines" "$comp_off" "$out"
+# A skip that needs no device keeps comp= too.
+sed 's/buffer=102 /buffer=999 /' "$comp_input" >"$scratch/comp-missing.xcheck"
+out="$("$driver" --dry-run "$scratch/comp-missing.xcheck" 2>"$scratch/err")" || true
+check "composition layer on: unknown-buffer line" \
+	"frame 1 beyond-planes liftoff verdict=skipped:unknown-buffer placed=0/3 planes=0:-,1:-,2:- composed=- apply_ns=0 test_ns=0 comp=-" \
+	"$(grep '^frame 1 ' <<<"$out")"
 
 # 4. Argument handling: exit 2 and a usage line, nothing on stdout.
 usage_case() { # NAME args...
@@ -142,6 +181,12 @@ printf 'xcheck 2\n' >"$scratch/v2.xcheck"
 fatal_case "wrong header" "first line must be 'xcheck 1'" --dry-run "$scratch/v2.xcheck"
 printf 'xcheck 1\norigin synthetic x\nframe f output=1\n  layer buffer=1 z=0\nend\n' >"$scratch/bad.xcheck"
 fatal_case "layer without src/dst" "layer needs" --dry-run "$scratch/bad.xcheck"
+sed 's/^liftoff-composition-layer on$/liftoff-composition-layer yes/' "$comp_input" >"$scratch/bad-comp.xcheck"
+fatal_case "composition layer: bad value" "needs on or off" --dry-run "$scratch/bad-comp.xcheck"
+sed 's/^liftoff-composition-layer on$/&\n&/' "$comp_input" >"$scratch/bad-comp.xcheck"
+fatal_case "composition layer: twice" "second liftoff-composition-layer" --dry-run "$scratch/bad-comp.xcheck"
+sed '/^liftoff-composition-layer/d; $a liftoff-composition-layer on' "$comp_input" >"$scratch/bad-comp.xcheck"
+fatal_case "composition layer: after a frame" "after a frame" --dry-run "$scratch/bad-comp.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"

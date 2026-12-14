@@ -8,6 +8,8 @@
  * format, runs liftoff_output_apply (whose own TEST_ONLY commits go to the
  * kernel through real libdrm) and then one final TEST_ONLY commit of
  * libliftoff's request. One "frame" line is printed per frame, then "done".
+ * A file with "liftoff-composition-layer on" also gets a composition layer
+ * per frame (PROTOCOL-real.md, "Composition-layer opt-in").
  *
  * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
  * every buffer, framebuffer and libliftoff object at the end of each frame.
@@ -73,6 +75,9 @@ struct file {
 	struct buffer *buffers;
 	size_t n_frames;
 	struct frame *frames;
+	/* "liftoff-composition-layer on" (PROTOCOL-real.md): an extra
+	 * libliftoff layer per frame, set as the output's composition layer. */
+	bool composition;
 };
 
 static const char *path = "-";
@@ -262,7 +267,7 @@ static void parse_file(struct file *f, FILE *in)
 {
 	char *line = NULL;
 	size_t cap = 0;
-	bool header = false;
+	bool header = false, have_composition = false;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
 	lineno = 0;
@@ -336,6 +341,16 @@ static void parse_file(struct file *f, FILE *in)
 			for (size_t i = 0; i + 1 < f->n_buffers; i++)
 				if (f->buffers[i].id == b->id)
 					die("duplicate buffer %u", b->id);
+		} else if (!strcmp(tok[0], "liftoff-composition-layer")) {
+			/* Opt-in directive of the C drivers (PROTOCOL-real.md). */
+			if (n != 2 || (strcmp(tok[1], "on") && strcmp(tok[1], "off")))
+				die("liftoff-composition-layer needs on or off");
+			if (have_composition)
+				die("second liftoff-composition-layer line");
+			if (cur || f->n_frames)
+				die("liftoff-composition-layer after a frame");
+			have_composition = true;
+			f->composition = !strcmp(tok[1], "on");
 		} else if (!strcmp(tok[0], "frame")) {
 			if (n != 3 || strncmp(tok[2], "output=", 7))
 				die("frame needs <name> output=<id>");
@@ -612,12 +627,14 @@ enum reg_mode { REG_CRTC, REG_ALL };
 
 struct run {
 	const struct file *f;
+	/* f->composition: every frame line ends with " comp=<plane-id|->". */
 	struct device *dev; /* NULL in --dry-run */
 	enum reg_mode reg;
 	int64_t timeout_ns;
 };
 
-static void print_skipped(size_t index, const struct frame *fr, const char *reason)
+static void print_skipped(const struct run *r, size_t index, const struct frame *fr,
+			  const char *reason)
 {
 	printf("frame %zu %s liftoff verdict=skipped:%s placed=0/%zu planes=", index, fr->name,
 	       reason, fr->n_layers);
@@ -625,7 +642,7 @@ static void print_skipped(size_t index, const struct frame *fr, const char *reas
 		putchar('-');
 	for (size_t i = 0; i < fr->n_layers; i++)
 		printf("%s%zu:-", i ? "," : "", i);
-	printf(" composed=- apply_ns=0 test_ns=0\n");
+	printf(" composed=- apply_ns=0 test_ns=0%s\n", r->f->composition ? " comp=-" : "");
 	fflush(stdout);
 }
 
@@ -666,31 +683,34 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	for (size_t i = 0; i < n; i++) {
 		const struct buffer *b = find_buffer(r->f, fr->layers[i].buffer);
 		if (!b) {
-			print_skipped(index, fr, "unknown-buffer");
+			print_skipped(r, index, fr, "unknown-buffer");
 			return;
 		}
 		const char *why = buffer_unsupported(b);
 		if (why) {
-			print_skipped(index, fr, why);
+			print_skipped(r, index, fr, why);
 			return;
 		}
 	}
 	if (!r->dev) {
-		print_skipped(index, fr, "dry-run");
+		print_skipped(r, index, fr, "dry-run");
 		return;
 	}
 	struct device *d = r->dev;
 	int fd = d->fd;
 	int cidx = crtc_index(d, fr->output);
 	if (cidx < 0) {
-		print_skipped(index, fr, "unknown-output");
+		print_skipped(r, index, fr, "unknown-output");
 		return;
 	}
 	drmModeCrtc *crtc = drmModeGetCrtc(fd, fr->output);
 	bool active = crtc && crtc->mode_valid;
+	/* The composition layer covers the CRTC's mode. */
+	uint32_t mode_w = active ? crtc->mode.hdisplay : 0;
+	uint32_t mode_h = active ? crtc->mode.vdisplay : 0;
 	drmModeFreeCrtc(crtc);
 	if (!active) {
-		print_skipped(index, fr, "crtc-inactive");
+		print_skipped(r, index, fr, "crtc-inactive");
 		return;
 	}
 
@@ -714,12 +734,25 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		}
 		layer_fb[i] = fbs[k].fb_id;
 	}
+	/* The composition framebuffer: XR24, linear (dumb), of the mode's
+	 * size, made and freed like the layers' framebuffers. */
+	struct real_fb comp_fb = { 0 };
+	if (!skip && r->f->composition) {
+		const struct buffer cb = { .width = mode_w, .height = mode_h,
+					   .fourcc = DRM_FORMAT_XRGB8888,
+					   .modifier = DRM_FORMAT_MOD_LINEAR };
+		skip = create_fb(fd, &cb, &comp_fb, reason, sizeof(reason));
+	}
 
 	struct liftoff_device *ld = NULL;
 	struct liftoff_output *out = NULL;
 	struct liftoff_layer **layers = calloc(n ? n : 1, sizeof(*layers));
+	struct liftoff_layer *comp = NULL;
 	size_t *rank = calloc(n ? n : 1, sizeof(*rank));
 	drmModeAtomicReq *req = NULL;
+	/* With the composition layer at zpos 0 (below every frame layer, as in
+	 * libliftoff's example/compositor.c), the frame layers start at 1. */
+	size_t zbase = r->f->composition ? 1 : 0;
 
 	if (!skip) {
 		ld = liftoff_device_create(fd);
@@ -759,13 +792,38 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			ret |= liftoff_layer_set_property(ll, "CRTC_Y", (uint64_t)l->dst[1]);
 			ret |= liftoff_layer_set_property(ll, "CRTC_W", (uint64_t)l->dst[2]);
 			ret |= liftoff_layer_set_property(ll, "CRTC_H", (uint64_t)l->dst[3]);
-			ret |= liftoff_layer_set_property(ll, "zpos", rank[i]);
+			ret |= liftoff_layer_set_property(ll, "zpos", zbase + rank[i]);
 			ret |= liftoff_layer_set_property(ll, "alpha", l->alpha);
 			ret |= liftoff_layer_set_property(ll, "pixel blend mode",
 							  d->blend_value[l->blend]);
 			ret |= liftoff_layer_set_property(ll, "rotation", l->rotation);
 			if (ret)
 				skip = "liftoff-property";
+		}
+	}
+	if (!skip && r->f->composition) {
+		/* The whole mode from the composition framebuffer. alpha, blend
+		 * mode and rotation stay unset (plane defaults); XR24 has no
+		 * alpha channel, so the layer is opaque. */
+		comp = liftoff_layer_create(out);
+		if (!comp) {
+			skip = "liftoff-layer";
+		} else {
+			int ret = 0;
+			ret |= liftoff_layer_set_property(comp, "FB_ID", comp_fb.fb_id);
+			ret |= liftoff_layer_set_property(comp, "SRC_X", 0);
+			ret |= liftoff_layer_set_property(comp, "SRC_Y", 0);
+			ret |= liftoff_layer_set_property(comp, "SRC_W", (uint64_t)mode_w << 16);
+			ret |= liftoff_layer_set_property(comp, "SRC_H", (uint64_t)mode_h << 16);
+			ret |= liftoff_layer_set_property(comp, "CRTC_X", 0);
+			ret |= liftoff_layer_set_property(comp, "CRTC_Y", 0);
+			ret |= liftoff_layer_set_property(comp, "CRTC_W", mode_w);
+			ret |= liftoff_layer_set_property(comp, "CRTC_H", mode_h);
+			ret |= liftoff_layer_set_property(comp, "zpos", 0);
+			if (ret)
+				skip = "liftoff-property";
+			else
+				liftoff_output_set_composition_layer(out, comp);
 		}
 	}
 	if (!skip) {
@@ -775,7 +833,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	}
 
 	if (skip) {
-		print_skipped(index, fr, skip);
+		print_skipped(r, index, fr, skip);
 	} else {
 		struct liftoff_output_apply_options opts = { .timeout_ns = r->timeout_ns };
 		int64_t t0 = now_ns();
@@ -783,7 +841,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		int64_t apply_ns = now_ns() - t0;
 		if (ret != 0) {
 			snprintf(reason, sizeof(reason), "apply-%s", errno_name(ret < 0 ? -ret : ret));
-			print_skipped(index, fr, reason);
+			print_skipped(r, index, fr, reason);
 		} else {
 			int64_t t1 = now_ns();
 			int tret = drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
@@ -819,8 +877,16 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			else
 				printf("reject:%s", errno_name(terr));
 			printf(" placed=%zu/%zu planes=%s composed=%s apply_ns=%" PRId64
-			       " test_ns=%" PRId64 "\n",
+			       " test_ns=%" PRId64,
 			       placed, n, n ? pl : "-", any_composed ? co : "-", apply_ns, test_ns);
+			if (comp) {
+				struct liftoff_plane *cp = liftoff_layer_get_plane(comp);
+				if (cp)
+					printf(" comp=%" PRIu32, liftoff_plane_get_id(cp));
+				else
+					printf(" comp=-");
+			}
+			putchar('\n');
 			fflush(stdout);
 			free(pl);
 			free(co);
@@ -832,6 +898,8 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	for (size_t i = 0; i < n; i++)
 		if (layers[i])
 			liftoff_layer_destroy(layers[i]);
+	if (comp)
+		liftoff_layer_destroy(comp);
 	if (out)
 		liftoff_output_destroy(out);
 	if (ld)
@@ -839,6 +907,8 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	for (size_t k = 0; k < n; k++)
 		if (fbs[k].handle || fbs[k].fb_id)
 			destroy_fb(fd, &fbs[k]);
+	if (comp_fb.handle || comp_fb.fb_id)
+		destroy_fb(fd, &comp_fb);
 	free(rank);
 	free(layers);
 	free(layer_fb);
