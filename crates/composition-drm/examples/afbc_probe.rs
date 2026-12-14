@@ -35,6 +35,25 @@
 //!              left blue, bottom right white) or `solid` (magenta)
 //! ```
 //!
+//! `--dump-buffer DIR` is a host-only mode (no DRM device is opened, no
+//! DRM master needed; the dumb buffers are replaced by plain memory): for
+//! each `--layer SPEC` (only `format`, `modifier`, `src` and `pattern` are
+//! used; `plane`, `dst` must still be present to parse, and the modifier must
+//! be an AFBC one the encoder builds), or, when no `--layer` is given, for a
+//! built-in set (16x16 and 32x8; plain, SPARSE, SPARSE+YTR; quadrants and
+//! solid; one odd size that needs padding; XB24/AB24 channel orders), it
+//! writes `DIR/<case>.afbc` (the encoded buffer, `Layout::size` bytes, exactly
+//! what the DRM modes put in the dumb buffer) and `DIR/<case>.json`:
+//! `{"case","width","height","format","modifier","modifier_name","pitch",
+//! "offset","size","pattern"}` (`modifier` is `0x` + 16 hex digits). The case
+//! name of a `--layer` is `layer-<plane>-<modifier name>-<format>-<pattern>-<W>x<H>`.
+//! Each case prints `DUMP case=NAME file=NAME.afbc bytes=N`; the exit status
+//! is 0, 1 for an unwritable DIR or a modifier/size the encoder refuses, 2
+//! for a usage error (`--preset` is refused). `scripts/afbc-crosscheck.test.sh`
+//! decodes these files with `scripts/afbc-decode.py` and compares the
+//! pixels with the quadrant colours above (top left red, top right green,
+//! bottom left blue, bottom right white; solid is magenta).
+//!
 //! `layout` prints the encoder's `LAYOUT` line for a size and modifier and
 //! touches no device (exit 0, 1 for a refused modifier or size, 2 for a usage
 //! error); see `afbc::Layout::describe`.
@@ -192,7 +211,7 @@ use drm::{ClientCapability, Device as BasicDevice};
 const USAGE: &str = "usage: afbc_probe [--device PATH] [--connector ID] \
 (--preset one-cluster|two-clusters|five-planes | \
 --layer plane=ID,format=XR24|AR24|XB24|AB24,modifier=linear|afbc-16x16[-sparse][-ytr][-cbr]|afbc-32x8[...]|0xHEX,src=WxH,dst=X,Y,WxH[,zpos=N][,pattern=quadrants|solid] \
-[--layer ...]) [--hold-ms N] [--test-only-only]\n       afbc_probe layout WIDTH HEIGHT MODIFIER";
+[--layer ...]) [--hold-ms N] [--test-only-only]\n       afbc_probe layout WIDTH HEIGHT MODIFIER\n       afbc_probe --dump-buffer DIR [--layer SPEC...]";
 
 /// The RK3572 commit-time `DRM_WARN` of the Cluster AFBC quirk
 /// (`docs/rk3572-vop2-session-2026-12-14.md` §2).
@@ -467,6 +486,8 @@ struct Options {
     preset: Option<Preset>,
     hold_ms: u64,
     test_only_only: bool,
+    /// `--dump-buffer DIR`: host-only, write the encoded buffers there.
+    dump_dir: Option<String>,
 }
 
 /// Parses the arguments after the program name. An empty error asks for the
@@ -479,6 +500,7 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
         preset: None,
         hold_ms: 3000,
         test_only_only: false,
+        dump_dir: None,
     };
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
@@ -507,10 +529,17 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
                 options.hold_ms = text.parse().map_err(|_| format!("bad number {text}"))?;
             }
             "--test-only-only" => options.test_only_only = true,
+            "--dump-buffer" => options.dump_dir = Some(value("--dump-buffer")?),
             "-h" | "--help" => return Err(String::new()),
             other if other.starts_with('-') => return Err(format!("unknown option {other}")),
             other => options.device = other.to_string(),
         }
+    }
+    if options.dump_dir.is_some() {
+        if options.preset.is_some() {
+            return Err("--dump-buffer takes --layer, not --preset".into());
+        }
+        return Ok(options);
     }
     if options.layers.is_empty() && options.preset.is_none() {
         return Err("a --preset or at least one --layer is needed".into());
@@ -1972,6 +2001,234 @@ fn session(
     Ok(())
 }
 
+/// Built-in cases of `--dump-buffer`: (label, modifier name, format, size,
+/// pattern). Sizes are small; `50x38` and `70x21` need padding.
+/// (label, modifier name, format, size, pattern) of a built-in dump case.
+type DumpCase = (
+    &'static str,
+    &'static str,
+    &'static str,
+    (u32, u32),
+    &'static str,
+);
+
+const DUMP_CASES: [DumpCase; 13] = [
+    (
+        "16x16-plain-quadrants",
+        "afbc-16x16",
+        "XR24",
+        (64, 32),
+        "quadrants",
+    ),
+    (
+        "16x16-sparse-quadrants",
+        "afbc-16x16-sparse",
+        "XR24",
+        (64, 32),
+        "quadrants",
+    ),
+    (
+        "16x16-sparse-ytr-quadrants",
+        "afbc-16x16-sparse-ytr",
+        "XR24",
+        (64, 32),
+        "quadrants",
+    ),
+    (
+        "16x16-sparse-solid",
+        "afbc-16x16-sparse",
+        "XR24",
+        (48, 32),
+        "solid",
+    ),
+    ("16x16-plain-solid", "afbc-16x16", "XR24", (32, 16), "solid"),
+    (
+        "16x16-sparse-odd-quadrants",
+        "afbc-16x16-sparse",
+        "XR24",
+        (50, 38),
+        "quadrants",
+    ),
+    (
+        "16x16-sparse-xb24-quadrants",
+        "afbc-16x16-sparse",
+        "XB24",
+        (64, 32),
+        "quadrants",
+    ),
+    (
+        "32x8-plain-quadrants",
+        "afbc-32x8",
+        "XR24",
+        (96, 16),
+        "quadrants",
+    ),
+    (
+        "32x8-sparse-quadrants",
+        "afbc-32x8-sparse",
+        "XR24",
+        (96, 16),
+        "quadrants",
+    ),
+    (
+        "32x8-sparse-ytr-quadrants",
+        "afbc-32x8-sparse-ytr",
+        "XR24",
+        (96, 16),
+        "quadrants",
+    ),
+    (
+        "32x8-sparse-solid",
+        "afbc-32x8-sparse",
+        "XR24",
+        (64, 16),
+        "solid",
+    ),
+    (
+        "32x8-sparse-odd-quadrants",
+        "afbc-32x8-sparse",
+        "XR24",
+        (70, 21),
+        "quadrants",
+    ),
+    (
+        "32x8-sparse-ab24-quadrants",
+        "afbc-32x8-sparse",
+        "AB24",
+        (96, 16),
+        "quadrants",
+    ),
+];
+
+/// One dumped case: the encoded buffer and its JSON description.
+struct Dump {
+    name: String,
+    buffer: Vec<u8>,
+    json: String,
+}
+
+fn pattern_name(pattern: Pattern) -> &'static str {
+    match pattern {
+        Pattern::Quadrants => "quadrants",
+        Pattern::Solid => "solid",
+    }
+}
+
+/// Encodes one layer as the DRM modes would fill its dumb buffer.
+fn dump_case(name: &str, layer: &Layer) -> Result<Dump, String> {
+    if layer.modifier == 0 {
+        return Err(format!("{name}: --dump-buffer needs an AFBC modifier"));
+    }
+    let modifier = afbc::parse_modifier(layer.modifier).map_err(|e| format!("{name}: {e}"))?;
+    let (width, height) = layer.src;
+    let layout = afbc::Layout::new(width, height, modifier).map_err(|e| format!("{name}: {e}"))?;
+    let colours = QUADRANTS.map(|c| packed(layer.format, c));
+    let solid = packed(layer.format, SOLID);
+    let quadrants = afbc::quadrants(&layout, colours);
+    let pixel: &dyn Fn(u32, u32) -> u32 = match layer.pattern {
+        Pattern::Quadrants => &quadrants,
+        Pattern::Solid => &|_, _| solid,
+    };
+    let buffer = afbc::encode(
+        &layout,
+        &modifier.block.default_order(),
+        afbc::Content::Picture(pixel),
+    )
+    .map_err(|e| format!("{name}: encode: {e}"))?;
+    let json = format!(
+        "{{\"case\": \"{name}\", \"width\": {width}, \"height\": {height}, \"format\": \"{}\", \"modifier\": \"0x{:016x}\", \"modifier_name\": \"{}\", \"pitch\": {}, \"offset\": {}, \"size\": {}, \"pattern\": \"{}\"}}\n",
+        layer.format.name(),
+        layer.modifier,
+        modifier_name(layer.modifier),
+        layout.pitch,
+        layout.offset,
+        layout.size,
+        pattern_name(layer.pattern),
+    );
+    Ok(Dump {
+        name: name.to_string(),
+        buffer,
+        json,
+    })
+}
+
+/// The dumps of `--layer`s, or of the built-in set when there are none.
+fn dump_cases(layers: &[Layer]) -> Result<Vec<Dump>, String> {
+    let mut out = Vec::new();
+    if layers.is_empty() {
+        for (label, modifier, format, src, pattern) in DUMP_CASES {
+            let layer = Layer {
+                plane: 0,
+                format: parse_format(format)?,
+                modifier: parse_modifier_text(modifier)?,
+                src,
+                dst: (0, 0, src.0, src.1),
+                zpos: None,
+                pattern: parse_pattern(pattern)?,
+            };
+            out.push(dump_case(label, &layer)?);
+        }
+    } else {
+        for layer in layers {
+            let name = format!(
+                "layer-{}-{}-{}-{}-{}x{}",
+                layer.plane,
+                modifier_name(layer.modifier),
+                layer.format.name().to_ascii_lowercase(),
+                pattern_name(layer.pattern),
+                layer.src.0,
+                layer.src.1
+            );
+            out.push(dump_case(&name, layer)?);
+        }
+    }
+    Ok(out)
+}
+
+/// Writes the dumps into `dir` (created if missing); returns the DUMP lines.
+fn write_dumps(dir: &std::path::Path, dumps: &[Dump]) -> Result<Vec<String>, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut lines = Vec::new();
+    for d in dumps {
+        let afbc_path = dir.join(format!("{}.afbc", d.name));
+        let json_path = dir.join(format!("{}.json", d.name));
+        std::fs::write(&afbc_path, &d.buffer)
+            .map_err(|e| format!("{}: {e}", afbc_path.display()))?;
+        std::fs::write(&json_path, &d.json).map_err(|e| format!("{}: {e}", json_path.display()))?;
+        lines.push(format!(
+            "DUMP case={} file={}.afbc bytes={}",
+            d.name,
+            d.name,
+            d.buffer.len()
+        ));
+    }
+    Ok(lines)
+}
+
+/// The host-only `--dump-buffer` mode.
+fn dump_command(options: &Options, dir: &str) -> ExitCode {
+    let dumps = match dump_cases(&options.layers) {
+        Ok(dumps) => dumps,
+        Err(message) => {
+            println!("VERDICT afbc_probe: FAIL {message}");
+            return ExitCode::from(1);
+        }
+    };
+    match write_dumps(std::path::Path::new(dir), &dumps) {
+        Ok(lines) => {
+            for line in lines {
+                println!("{line}");
+            }
+            println!("VERDICT afbc_probe: DUMPED {}", dumps.len());
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            println!("VERDICT afbc_probe: FAIL {message}");
+            ExitCode::from(1)
+        }
+    }
+}
+
 /// The host-only `layout` command of the encoder change.
 fn layout_command(args: &[String]) -> ExitCode {
     let [w, h, m] = args else {
@@ -2017,6 +2274,9 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if let Some(dir) = &options.dump_dir {
+        return dump_command(&options, dir);
+    }
     match run(&options) {
         Ok(()) => {
             println!("VERDICT afbc_probe: DONE");
@@ -2744,5 +3004,90 @@ mod tests {
         // are off the 120x120 output; 11-solid is covered by plane 10, whose
         // zpos is not known to be lower.
         assert!(expect_lines(&[low, unknown], (120, 120)).is_empty());
+    }
+
+    #[test]
+    fn dump_builtin_set_names_and_json() {
+        let dumps = dump_cases(&[]).unwrap();
+        assert_eq!(dumps.len(), DUMP_CASES.len());
+        let d = dumps
+            .iter()
+            .find(|d| d.name == "16x16-sparse-quadrants")
+            .unwrap();
+        assert_eq!(
+            d.json,
+            format!(
+                "{{\"case\": \"16x16-sparse-quadrants\", \"width\": 64, \"height\": 32, \"format\": \"XR24\", \"modifier\": \"0x0800000000000041\", \"modifier_name\": \"afbc-16x16-sparse\", \"pitch\": 256, \"offset\": 0, \"size\": {}, \"pattern\": \"quadrants\"}}\n",
+                d.buffer.len()
+            )
+        );
+        // 8 superblocks: 128 header bytes, body at 128, 1024 each.
+        assert_eq!(d.buffer.len(), 128 + 8 * 1024);
+        let odd = dumps
+            .iter()
+            .find(|d| d.name == "16x16-sparse-odd-quadrants")
+            .unwrap();
+        assert!(odd.json.contains("\"width\": 50, \"height\": 38"));
+        assert!(odd.json.contains("\"pitch\": 256"));
+        let mut names: Vec<_> = dumps.iter().map(|d| d.name.clone()).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), DUMP_CASES.len());
+    }
+
+    #[test]
+    fn dump_layer_file_names_and_files() {
+        let options = args(&format!(
+            "--dump-buffer out --layer {SPEC} --layer plane=45,format=AB24,modifier=afbc-32x8-sparse-ytr,src=64x16,dst=0,0,64x16,pattern=solid"
+        ))
+        .unwrap();
+        assert_eq!(options.dump_dir.as_deref(), Some("out"));
+        let dumps = dump_cases(&options.layers).unwrap();
+        assert_eq!(
+            dumps[0].name,
+            "layer-33-afbc-16x16-sparse-xr24-quadrants-704x528"
+        );
+        assert_eq!(
+            dumps[1].name,
+            "layer-45-afbc-32x8-sparse-ytr-ab24-solid-64x16"
+        );
+        assert!(dumps[1]
+            .json
+            .contains("\"modifier\": \"0x0800000000000052\""));
+        let dir = std::env::temp_dir().join(format!("afbc_probe-dump-{}", std::process::id()));
+        let lines = write_dumps(&dir, &dumps).unwrap();
+        assert!(
+            lines[1].starts_with("DUMP case=layer-45-afbc-32x8-sparse-ytr-ab24-solid-64x16 file=")
+        );
+        let written =
+            std::fs::read(dir.join("layer-45-afbc-32x8-sparse-ytr-ab24-solid-64x16.afbc")).unwrap();
+        assert_eq!(written, dumps[1].buffer);
+        let json = std::fs::read_to_string(
+            dir.join("layer-45-afbc-32x8-sparse-ytr-ab24-solid-64x16.json"),
+        )
+        .unwrap();
+        assert_eq!(json, dumps[1].json);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dump_refuses_preset_linear_and_split() {
+        assert!(args("--dump-buffer out --preset one-cluster").is_err());
+        let linear = args(
+            "--dump-buffer out --layer plane=1,format=XR24,modifier=linear,src=64x16,dst=0,0,64x16",
+        )
+        .unwrap();
+        assert!(dump_cases(&linear.layers).is_err());
+        let split = args("--dump-buffer out --layer plane=1,format=XR24,modifier=afbc-16x16-split,src=64x16,dst=0,0,64x16").unwrap();
+        assert!(dump_cases(&split.layers).is_err());
+    }
+
+    #[test]
+    fn dump_buffer_matches_drm_fill() {
+        // The same bytes the DRM modes encode: header 0 points at the body.
+        let d = &dump_cases(&[]).unwrap()[1];
+        let (payload, sizes) = afbc::parse_header_block(d.buffer[..16].try_into().unwrap());
+        assert_eq!(payload, 128);
+        assert_eq!(sizes, [1; 16]);
     }
 }
