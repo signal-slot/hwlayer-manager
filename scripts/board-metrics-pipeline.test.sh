@@ -139,5 +139,90 @@ else
     bad "metrics-table"; cat "$t/err"
 fi
 
+# Stage 6: guarded session (board-metrics-run.sh -g) with stub systemctl and
+# m2scene, then the layout and page checks over a minimal page + raw dir.
+# board-metrics-run.sh accepts only /tmp/... state files, so the state file
+# is made there (removed on exit); everything else lives under $t.
+sf=$(mktemp /tmp/bmp-state.XXXXXX) || exit 1
+trap 'rm -rf "$t"; rm -f "$sf"' EXIT
+mkdir -p "$t/bin" "$t/sc" "$t/obs"
+cat > "$t/stub" <<'S'
+#!/bin/sh
+echo "CETRACE v=1 ev=latched t=3 at=3"
+echo "RESULT committed=1 latched=1 dropped=0 timeouts=0"
+exit 0
+S
+cat > "$t/sampler" <<'S'
+#!/bin/sh
+echo "# date: 2026-01-01T00:00:00Z"
+echo "RUN label=stub pid=1 interval_s=1 clk_tck=100"
+S
+cat > "$t/bin/systemctl" <<'S'
+#!/bin/sh
+d=$SC_DIR
+op=$1; u=$2
+case $op in
+    is-active) st=$(cat "$d/u.$u" 2>/dev/null || echo inactive); echo "$st"
+               [ "$st" = active ] ;;
+    stop) echo inactive > "$d/u.$u" ;;
+    start) [ -e "$d/nostart.$u" ] || echo active > "$d/u.$u" ;;
+    *) exit 1 ;;
+esac
+S
+chmod +x "$t/stub" "$t/sampler" "$t/bin/systemctl"
+SC_DIR=$t/sc; export SC_DIR
+oldpath=$PATH
+PATH="$t/bin:$PATH"; export PATH
+resetsc() {
+    rm -f "$t"/sc/*
+    echo active > "$t/sc/u.weston-graphical-session.service"
+    echo active > "$t/sc/u.seatd-weston.service"
+}
+
+# Good session: 3 runs, restore ok.
+resetsc
+stem=stub-metrics-2026-01-02
+timeout 90 sh "$here/board-metrics-run.sh" -g "$sf" -d "$here/display-guard.sh" \
+    -b "$t/stub" -o "$t/obs/$stem" -s "$t/sampler" -r 3 -t 5 > "$t/g.out" 2>&1
+rc=$?
+if [ "$rc" = 0 ]; then ok "guarded session exit 0"; else bad "guarded session rc=$rc"; cat "$t/g.out"; fi
+rl=$t/obs/$stem/restore.log
+for u in seatd-weston.service weston-graphical-session.service; do
+    if grep -qx "is-active $u: active" "$rl"; then ok "restore.log is-active $u"; else bad "restore.log lacks is-active $u"; fi
+done
+if grep -qx 'display-guard: restore ok' "$t/obs/$stem/summary.txt"; then ok "summary restore ok"; else bad "summary lacks restore ok"; fi
+if grep -q '^DISPLAY-GUARD' "$rl"; then ok "restore.log has DISPLAY-GUARD lines"; else bad "restore.log lacks DISPLAY-GUARD lines"; fi
+cat > "$t/obs/$stem.md" <<'T'
+Synthetic stub page, not a board result. Non-milestone figures; they say
+nothing about M1, M2 or M3.
+Kernel, driver, mode and refresh listed here. Median and spread below.
+Bandwidth and power: not available.
+N was chosen as 3 runs: enough to show the spread.
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Kernel | stub | observed 2026-01-02 |
+
+Raw: [restore.log](stub-metrics-2026-01-02/restore.log).
+Display units were active again after the run (observed 2026-01-02).
+T
+if sh "$here/check-observed-metrics-layout.sh" "$t/obs" > "$t/l.out" 2>&1; then ok "layout check, guarded dir"; else bad "layout check, guarded dir"; cat "$t/l.out"; fi
+if sh "$here/check-metrics-page.sh" "$t/obs/$stem.md" > "$t/p.out" 2>&1; then ok "page check, guarded page"; else bad "page check, guarded page"; cat "$t/p.out"; fi
+if grep -q 'restore-statement' "$t/p.out"; then ok "restore-statement was checked"; else bad "restore-statement not checked"; fi
+# restore.log must not count as a run log.
+rm -f "$t/obs/$stem"/run-3.log "$t/obs/$stem"/run-3.proc
+if sh "$here/check-observed-metrics-layout.sh" "$t/obs" > "$t/l.out" 2>&1; then bad "layout counted restore.log as a run log"; else ok "layout ignores restore.log in the count"; fi
+
+# Failed restore: seatd stays inactive -> exit 70, restore-failed recorded.
+resetsc
+: > "$t/sc/nostart.seatd-weston.service"
+timeout 120 sh "$here/board-metrics-run.sh" -g "$sf" -d "$here/display-guard.sh" \
+    -b "$t/stub" -o "$t/obs/failed" -s "$t/sampler" -r 1 -t 5 > "$t/f.out" 2>&1
+rc=$?
+if [ "$rc" = 70 ]; then ok "failed restore exit 70"; else bad "failed restore rc=$rc"; cat "$t/f.out"; fi
+if grep -q 'restore-failed' "$t/obs/failed/restore.log"; then ok "restore.log records restore-failed"; else bad "restore.log lacks restore-failed"; fi
+if grep -qx 'display-guard: restore FAILED' "$t/obs/failed/summary.txt"; then ok "summary restore FAILED"; else bad "summary lacks restore FAILED"; fi
+PATH=$oldpath
+
 if [ "$fail" = 0 ]; then echo "PASS board-metrics-pipeline (synthetic data)"; fi
 exit "$fail"
