@@ -33,6 +33,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [vkms-fence-sources.md](vkms-fence-sources.md) | Producing test fences inside the vkms VM; docs only, nothing run here. The vkms harness `--fences` run of 2026-12-12 had F1 PASS with `sw_sync` opened inside the VM (VM evidence only, not hardware, never M1/M2/M3). | read from source |
 | [errored-fence.md](errored-fence.md) | Cross-reference of errored acquire fences across the driver notes. | read from source, inferred |
 | [in-fence-board-sources.md](in-fence-board-sources.md) | Whether the NanoPC-T6 (Armbian 6.18) and Raspberry Pi 4 (6.12) kernels enable `sw_sync`, debugfs permissions, per-board F1 predictions, and whether `sw_sync` can signal an error. | read from source, inferred |
+| [fence-source-rpi-2026-12-14.md](fence-source-rpi-2026-12-14.md) | Fence sources on the stock RPi5 and RPi4 kernels: `CONFIG_SW_SYNC`, `CONFIG_DRM_VGEM`, vgem module and v3d per board (observed 2026-12-14), with a verdict per candidate; no source without a config change. | observed, read from source, inferred |
 
 ## Design and policy
 
