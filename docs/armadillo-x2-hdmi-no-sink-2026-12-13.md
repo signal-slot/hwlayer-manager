@@ -374,3 +374,20 @@ checked with `scripts/check-no-board-secrets.sh`:
 | [`config.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/config.txt), [`lsmod.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/lsmod.txt), [`cmdline.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/cmdline.txt) | kernel config excerpt, module list, command line |
 | [`date.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/date.txt) | board `date -u` at the end of collection |
 | [`kvm-observation.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/kvm-observation.txt) | NanoKVM and console observations |
+
+## Recheck, observed 2026-12-14
+
+Read-only ssh session, no change to the board (no `detect`, no forcing, no
+rebind, no reboot, no display-configuration or boot-chain change; no KVM and no
+serial console). Raw record:
+[`recheck-2026-12-14.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/recheck-2026-12-14.txt).
+
+- `card1-HDMI-A-1/status` and `card1-LVDS-1/status` both read `disconnected`;
+  both connectors `enabled` = `disabled`, 0 modes, 0 EDID bytes; interrupt 209
+  (`32fd8000.hdmi`) at 0 on every CPU; dmesg again holds three
+  `Cannot find any crtc or sizes` lines. Kernel `6.12.105-0-at`. — observed
+  2026-12-14.
+- HDMI-A-1 still reports disconnected, so **no release-fence pending run was
+  made** (procedure: do not run without a connected output). Fixing it still
+  needs a person to reseat the HDMI cable or power-cycle the NanoKVM (inferred,
+  as under "Cause"). Portability evidence only; nothing about M1, M2 or M3.
