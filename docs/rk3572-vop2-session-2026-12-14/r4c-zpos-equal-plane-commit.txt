@@ -1,0 +1,35 @@
+HOSTSTART 2026-12-14T06:55:58Z
+DATE 2026-12-14T06:55:58Z
+KERNEL 6.12.58
+DEVICE /dev/dri/card0
+DRIVER rockchip version 4.0.0 date 0 desc RockChip Soc DRM
+MODE 1920x1080@60Hz connector 230 crtc 94
+PLANE id 59 Primary possible_on_crtc true zpos 0 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+PLANE id 77 Cursor possible_on_crtc true zpos 9 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+PLANE id 106 Primary possible_on_crtc false zpos 1 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+PLANE id 124 Cursor possible_on_crtc false zpos 9 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+PLANE id 149 Overlay possible_on_crtc true zpos 1 rotation 1 alpha 32768 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,Y210,VU24,VU30
+PLANE id 167 Overlay possible_on_crtc true zpos 4 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,Y210,VU24,VU30
+PLANE id 184 Overlay possible_on_crtc true zpos 6 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+PLANE id 203 Overlay possible_on_crtc false zpos 7 rotation 1 alpha 65535 formats XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+START crtc_active=0 primary=59 primary_fb=0
+LAYER plane=59 format=XR24 src=1920x1080 dst=0,0,1920x1080 zpos=0 rotation=none alpha=none
+LAYER plane=149 format=AR24 src=640x360 dst=400,400,640x360 zpos=2 rotation=none alpha=65535 pattern=quadrants
+LAYER plane=184 format=AR24 src=640x360 dst=400,220,640x360 zpos=2 rotation=none alpha=65535 pattern=quadrants
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit skipped reason=bars-pattern plane=59
+EXPECT phase=commit "149-bl" x=560 y=670 fx=0.2917 fy=0.6204 rgb=#0000ff
+EXPECT phase=commit "149-br" x=880 y=670 fx=0.4583 fy=0.6204 rgb=#ffffff
+EXPECT phase=commit "184-tl" x=560 y=310 fx=0.2917 fy=0.2870 rgb=#ff0000
+EXPECT phase=commit "184-tr" x=880 y=310 fx=0.4583 fy=0.2870 rgb=#00ff00
+HOLD ms=45000
+STATE plane=59 fb=306 zpos=0 rotation=0x1 alpha=65535
+STATE plane=149 fb=307 zpos=2 rotation=0x1 alpha=65535
+STATE plane=184 fb=308 zpos=2 rotation=0x1 alpha=65535
+CRTC active=1
+RECOVER ok
+RESTORE ok
+VERDICT plane_commit: DONE
+EXIT 0
+HOSTEND 2026-12-14T06:56:43Z
