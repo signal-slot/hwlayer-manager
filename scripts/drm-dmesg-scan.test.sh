@@ -68,5 +68,43 @@ check bad-soc 2 "usage" "$data/clean.txt" --soc imx95
 check missing-file 2 "cannot read" "$data/none.txt" --soc rk3588
 check bad-option 2 "usage" "$data/clean.txt" --soc rk3588 --bogus
 
+# AFBC / cursor lines (synthetic, built from the vendor strings in the README;
+# written to a temp file, no board log).
+tmp=$(mktemp -d) || exit 2
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/quirk.txt" <<'EOF'
+[   10.000000] rockchip-drm display-subsystem: bound fdd90000.vop
+[   55.100000] ------------[ cut here ]------------
+[   55.100001] Cluster1 should not be enabled before Cluster0
+[   55.100002] [drm:vop2_plane_atomic_check] *ERROR* Unsupported linear rotation(2) format at Cluster0-win0
+[   55.100003] vp0 Cluster0-win0 actual_w[1919] should align as 4 pixel when enable afbc
+[   55.100004] [drm:vop2_plane_atomic_update] *ERROR* vp0 Cluster0-win0 stride[1000] must align as 64 pixel when enable xmirror/rotate_90/rotate_270[0x2]
+[   55.100005] [drm:vop2_plane_atomic_check] *ERROR* Cluster0-win0 afbc and tiled format can't be enabled at same time(modifier: 0x1)
+[   55.100006] [drm:vop2_crtc_atomic_flush] *ERROR* Cursor must at the top layer
+EOF
+want_q='3: Cluster AFBC quirk
+4: atomic check refusal
+5: AFBC alignment warning
+6: AFBC alignment warning
+7: atomic check refusal
+8: cursor refusal
+DMESG-SCAN: rk3572 6 findings'
+got_q=$(python3 -I "$tool" "$tmp/quirk.txt" --soc rk3572 2>&1 |
+    sed 's/^\([0-9]*: [^:]*\):.*/\1/')
+if [ "$got_q" = "$want_q" ]; then
+    echo "ok   rk3572-afbc-lines"
+else
+    echo "FAIL rk3572-afbc-lines: got"; printf '%s\n' "$got_q"; fail=1
+fi
+check rk3572-quirk 1 ": Cluster AFBC quirk: " "$tmp/quirk.txt" --soc rk3572
+# The quirk and the other new strings are vendor-tree only: rk3588 (mainline)
+# marks only the 4 generic *ERROR* lines, bcm2712 the same 4.
+check rk3588-no-quirk 1 "DMESG-SCAN: rk3588 4 findings" "$tmp/quirk.txt" --soc rk3588
+check vc4-no-quirk 1 "DMESG-SCAN: bcm2712 4 findings" "$tmp/quirk.txt" --soc bcm2712
+printf '%s\n' '[ 1.0] Cluster1 is fine' '[ 2.0] rockchip-drm: bound vop' \
+    '[ 3.0] Cluster0-win0 AFBC enabled' > "$tmp/clean-afbc.txt"
+check rk3572-clean-afbc 0 "DMESG-SCAN: rk3572 clean" "$tmp/clean-afbc.txt" --soc rk3572
+check rk3572-clean-file 0 "DMESG-SCAN: rk3572 clean" "$data/clean.txt" --soc rk3572
+
 [ "$fail" = 0 ] && echo "drm-dmesg-scan.test.sh: all passed"
 exit $fail

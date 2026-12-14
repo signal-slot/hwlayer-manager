@@ -10,7 +10,8 @@ kernel line:
 
 Categories: flip_done timeout, commit_done timeout, vblank wait timeout,
 VOP2 POST_BUF_EMPTY / underrun, vc4 underrun or FIFO, atomic check refusal,
-other drm error. Then one summary line:
+Cluster AFBC quirk (rk3572), AFBC alignment warning (rk3572), cursor refusal
+(rk3572), other drm error. Then one summary line:
 
   DMESG-SCAN: <soc> clean
   DMESG-SCAN: <soc> <N> findings
@@ -26,6 +27,9 @@ import sys
 # (`rockchip`), and the patterns below are per driver, not per board.
 GENERIC = ("rk3588", "rk3572", "bcm2711", "bcm2712")
 RK = ("rk3588", "rk3572")
+# Strings that exist only in the Rockchip vendor tree (develop-6.12 pin of the
+# RK3572 page), not in mainline v6.18.55: applied to rk3572 only.
+RK3572 = ("rk3572",)
 VC4 = ("bcm2711", "bcm2712")
 
 # (category, regex, socs). First match per line wins; order matters.
@@ -54,6 +58,23 @@ PATTERNS = [
      RK),
     ("atomic check refusal", r"vp\d+ \S+ stride\[\d+\] not 64 pixel aligned",
      RK),
+    ("Cluster AFBC quirk",
+     r"Cluster1 should not be enabled before Cluster0", RK3572),
+    ("AFBC alignment warning",
+     r"actual_w\[\d+\] should align as 4 pixel when enable afbc", RK3572),
+    ("AFBC alignment warning",
+     r"stride\[\d+\] must align as 64 pixel when enable xmirror", RK3572),
+    ("atomic check refusal",
+     r"Unsupported linear rotation\(\d+\) format at", RK3572),
+    ("atomic check refusal",
+     r"Unsupported x/y mirror or rotation\(\d+\) tiled format at", RK3572),
+    ("atomic check refusal", r"Can't rotate 90 and 270 at the same time",
+     RK3572),
+    ("atomic check refusal",
+     r"afbc and tiled format can't be enabled at same time", RK3572),
+    ("atomic check refusal",
+     r"Can't support yuv format with afbc in two win mode", RK3572),
+    ("cursor refusal", r"Cursor must at the top layer", RK3572),
     ("atomic check refusal", r"Unsupported FB tiling flag 0x", VC4),
     ("atomic check refusal", r"SAND height too large \(\d+\)", VC4),
     ("atomic check refusal", r"Doublescan mode rejected", VC4),
