@@ -10,7 +10,7 @@
 //!   --hold-ms N        how long to leave the commit on screen (default 3000)
 //!   --test-only-only   stop after the TEST_ONLY check; nothing is committed
 //!
-//! SPEC: plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=P]
+//! SPEC: plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=P][,blend=B][,fbalpha=N]
 //!   plane      plane id (as `props` or `kms_sweep` print it)
 //!   format     XR24 (XRGB8888), AR24 (ARGB8888) or NV12; NV12 needs even sizes
 //!   src        framebuffer size; the whole buffer is the source rectangle
@@ -25,6 +25,16 @@
 //!              green, bottom left blue, bottom right white; unlike bars,
 //!              every flip and turn gives a different picture, reflect-y
 //!              included)
+//!   blend      `premultiplied`, `coverage` or `none`: sets the plane's
+//!              `pixel blend mode` by enum name (`Pre-multiplied`, `Coverage`,
+//!              `None`, looked up in the property's enum list, not by number);
+//!              a plane without the property, or without that name, is a usage
+//!              error before anything is sent
+//!   fbalpha    0..=255, AR24 only: the alpha byte written into every pixel of
+//!              the buffer; the colour bytes stay as the pattern gives them,
+//!              so the buffer is deliberately not premultiplied. With alpha
+//!              0xff (the default) Coverage and Pre-multiplied look the same;
+//!              below it they differ
 //! ```
 //!
 //! The program opens the device, becomes DRM master (or exits with status 2
@@ -99,7 +109,14 @@
 //! `reason=plane-alpha` (then `plane=ID`) instead. `twoplane-expect.py` drops
 //! the whole `commit` phase when any such line is present, so use quadrant
 //! layers at full alpha alone for a picture check. A translucent look is not
-//! predicted.
+//! predicted. A layer with `fbalpha` below 255, or with `blend` set, gets
+//! `skipped reason=fb-alpha-or-blend plane=ID` the same way.
+//!
+//! The `LAYER` line has `blend=NAME fbalpha=N` appended (after `pattern=`) only
+//! when a SPEC gave `blend` or `fbalpha`; the one not given then reads
+//! `blend=none-set` or `fbalpha=none`. `STATE` gets `blend=VALUE` (the enum
+//! value the kernel reports) only for a plane whose SPEC set `blend`. The
+//! property is saved at start and restored at the end like the others.
 //!
 //! `TEST_ONLY`, `COMMIT`, `RECOVER` and `RESTORE` are `ok` or the errno
 //! (`EINVAL`, `ERANGE`, `ENOSPC`, `EBUSY`, ... or `errno<N>`). With
@@ -133,7 +150,7 @@ use drm::control::{
 use drm::{ClientCapability, Device as BasicDevice};
 
 const USAGE: &str = "usage: plane_commit [--device PATH] [--connector ID] \
---layer plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=bars|quadrants] \
+--layer plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=bars|quadrants][,blend=premultiplied|coverage|none][,fbalpha=0..255] \
 [--layer ...] [--hold-ms N] [--test-only-only]";
 
 // DRM_MODE_ROTATE_* and DRM_MODE_REFLECT_* from include/uapi/drm/drm_mode.h
@@ -232,6 +249,53 @@ fn parse_pattern(text: &str) -> Result<Pattern, String> {
     }
 }
 
+/// A `pixel blend mode` choice, looked up by the enum's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Blend {
+    Premultiplied,
+    Coverage,
+    None,
+}
+
+impl Blend {
+    /// The SPEC word.
+    fn word(self) -> &'static str {
+        match self {
+            Blend::Premultiplied => "premultiplied",
+            Blend::Coverage => "coverage",
+            Blend::None => "none",
+        }
+    }
+
+    /// The kernel's enum name.
+    fn enum_name(self) -> &'static str {
+        match self {
+            Blend::Premultiplied => "Pre-multiplied",
+            Blend::Coverage => "Coverage",
+            Blend::None => "None",
+        }
+    }
+}
+
+fn parse_blend(text: &str) -> Result<Blend, String> {
+    match text {
+        "premultiplied" => Ok(Blend::Premultiplied),
+        "coverage" => Ok(Blend::Coverage),
+        "none" => Ok(Blend::None),
+        _ => Err(format!(
+            "bad blend {text}: use premultiplied, coverage or none"
+        )),
+    }
+}
+
+/// The value of the enum entry called `blend.enum_name()`, if there is one.
+fn blend_value(entries: &[(String, u64)], blend: Blend) -> Option<u64> {
+    entries
+        .iter()
+        .find(|(name, _)| name == blend.enum_name())
+        .map(|(_, value)| *value)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Layer {
     plane: u32,
@@ -243,6 +307,9 @@ struct Layer {
     rotation: Option<u64>,
     alpha: Option<u64>,
     pattern: Pattern,
+    blend: Option<Blend>,
+    /// Alpha byte of every AR24 pixel (None: 0xff).
+    fbalpha: Option<u8>,
 }
 
 /// Splits a SPEC at commas. A piece without `=` continues the value before
@@ -269,6 +336,7 @@ fn parse_layer(spec: &str) -> Result<Layer, String> {
     let (mut plane, mut format, mut src, mut dst) = (None, None, None, None);
     let (mut zpos, mut rotation, mut alpha) = (None, None, None);
     let mut pattern = Pattern::Bars;
+    let (mut blend, mut fbalpha) = (None, None);
     for (key, value) in spec_pairs(spec)? {
         match key.as_str() {
             "plane" => plane = Some(u32::try_from(number(&value)?).map_err(|_| "bad plane id")?),
@@ -293,6 +361,11 @@ fn parse_layer(spec: &str) -> Result<Layer, String> {
                 alpha = Some(a);
             }
             "pattern" => pattern = parse_pattern(&value)?,
+            "blend" => blend = Some(parse_blend(&value)?),
+            "fbalpha" => {
+                let a = number(&value)?;
+                fbalpha = Some(u8::try_from(a).map_err(|_| format!("fbalpha {a} is above 255"))?);
+            }
             other => return Err(format!("unknown layer key {other}")),
         }
     }
@@ -305,7 +378,15 @@ fn parse_layer(spec: &str) -> Result<Layer, String> {
         rotation,
         alpha,
         pattern,
+        blend,
+        fbalpha,
     };
+    if layer.fbalpha.is_some() && layer.format != Format::Ar24 {
+        return Err(format!(
+            "fbalpha needs format=AR24, not {}",
+            layer.format.name()
+        ));
+    }
     if layer.format == Format::Nv12 && (layer.src.0 % 2 != 0 || layer.src.1 % 2 != 0) {
         return Err(format!(
             "NV12 needs an even src size, not {}x{}",
@@ -461,6 +542,16 @@ fn fill_rgb(buf: &mut [u8], pitch: usize, width: u32, height: u32) {
     }
 }
 
+/// Writes `alpha` as the alpha byte (byte 3) of every pixel of a 32-bit
+/// buffer, leaving the colour bytes alone.
+fn set_alpha(buf: &mut [u8], pitch: usize, width: u32, height: u32, alpha: u8) {
+    for row in 0..height as usize {
+        for x in 0..width as usize {
+            buf[row * pitch + x * 4 + 3] = alpha;
+        }
+    }
+}
+
 /// The quadrant colours as (R, G, B): top left, top right, bottom left,
 /// bottom right.
 const QUADRANTS: [[u8; 3]; 4] = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
@@ -552,6 +643,8 @@ fn expect_lines(layers: &[Layer], output: (u32, u32)) -> Vec<String> {
             Some("bars-pattern")
         } else if layer.alpha.is_some_and(|a| a < 0xffff) {
             Some("plane-alpha")
+        } else if layer.fbalpha.is_some_and(|a| a < 0xff) || layer.blend.is_some() {
+            Some("fb-alpha-or-blend")
         } else {
             None
         };
@@ -636,8 +729,17 @@ fn layer_line(layer: &Layer) -> String {
         Pattern::Bars => "",
         Pattern::Quadrants => " pattern=quadrants",
     };
+    let blend = if layer.blend.is_none() && layer.fbalpha.is_none() {
+        String::new()
+    } else {
+        format!(
+            " blend={} fbalpha={}",
+            layer.blend.map_or("none-set", Blend::word),
+            layer.fbalpha.map_or("none".to_string(), |a| a.to_string())
+        )
+    };
     format!(
-        "LAYER plane={} format={} src={}x{} dst={x},{y},{w}x{h} zpos={} rotation={} alpha={}{pattern}",
+        "LAYER plane={} format={} src={}x{} dst={x},{y},{w}x{h} zpos={} rotation={} alpha={}{pattern}{blend}",
         layer.plane,
         layer.format.name(),
         layer.src.0,
@@ -781,7 +883,13 @@ impl PlanarBuffer for Layout {
 
 /// A framebuffer of `format` and `size` filled with the colour bars. NV12 is
 /// one 32 bpp dumb buffer wide as the pitch and tall enough for both planes.
-fn make_fb(card: &Card, format: Format, size: (u32, u32), pattern: Pattern) -> Result<Fb, String> {
+fn make_fb(
+    card: &Card,
+    format: Format,
+    size: (u32, u32),
+    pattern: Pattern,
+    fbalpha: Option<u8>,
+) -> Result<Fb, String> {
     let (width, height) = size;
     let dumb_size = match format {
         Format::Nv12 => {
@@ -827,6 +935,9 @@ fn make_fb(card: &Card, format: Format, size: (u32, u32), pattern: Pattern) -> R
                 Pattern::Bars => fill_rgb(bytes, pitch as usize, width, height),
                 Pattern::Quadrants => fill_rgb_quadrants(bytes, pitch as usize, width, height),
             },
+        }
+        if let (Format::Ar24, Some(alpha)) = (format, fbalpha) {
+            set_alpha(bytes, pitch as usize, width, height, alpha);
         }
         Ok(())
     })();
@@ -1120,6 +1231,33 @@ fn open(options: &Options) -> Result<(Ctx, bool, AtomicCommitFlags), String> {
     ))
 }
 
+/// The raw value of `pixel blend mode` named `blend` on `plane`; a usage error
+/// if the plane lacks the property or the name.
+fn blend_property_value(ctx: &Ctx, plane: &PlaneInfo, blend: Blend) -> Result<u64, String> {
+    let id = plane.id();
+    let p = plane
+        .props
+        .get("pixel blend mode")
+        .ok_or(format!("plane {id} has no pixel blend mode property"))?;
+    let info = ctx
+        .card
+        .get_property(p.handle)
+        .map_err(fail("pixel blend mode"))?;
+    let entries: Vec<(String, u64)> = match info.value_type() {
+        property::ValueType::Enum(values) => values
+            .values()
+            .1
+            .iter()
+            .map(|e| (e.name().to_string_lossy().into_owned(), e.value()))
+            .collect(),
+        _ => Vec::new(),
+    };
+    blend_value(&entries, blend).ok_or(format!(
+        "plane {id} pixel blend mode has no value named {}",
+        blend.enum_name()
+    ))
+}
+
 /// Checks every layer against the plane's properties before anything is
 /// sent.
 fn validate(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
@@ -1138,6 +1276,9 @@ fn validate(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
             if wanted && !plane.props.contains_key(name) {
                 return Err(format!("plane {} has no {name} property", layer.plane));
             }
+        }
+        if let Some(blend) = layer.blend {
+            blend_property_value(ctx, plane, blend)?;
         }
         for name in PLACEMENT {
             prop(&plane.props, name).map_err(|_| format!("plane {} has no {name}", layer.plane))?;
@@ -1167,6 +1308,12 @@ fn layers_request(
             ("alpha", layer.alpha),
         ] {
             if let (Some(value), Some(p)) = (value, plane.props.get(name)) {
+                req.add_property(plane.handle, p.handle, raw(value));
+            }
+        }
+        if let Some(blend) = layer.blend {
+            let value = blend_property_value(ctx, plane, blend)?;
+            if let Some(p) = plane.props.get("pixel blend mode") {
                 req.add_property(plane.handle, p.handle, raw(value));
             }
         }
@@ -1200,6 +1347,11 @@ fn state_lines(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
                 }
             }
         }
+        if layer.blend.is_some() {
+            if let Some(p) = now.get("pixel blend mode") {
+                line.push_str(&format!(" blend={}", p.value));
+            }
+        }
         println!("{line}");
     }
     Ok(())
@@ -1213,7 +1365,10 @@ fn save(ctx: &Ctx, layers: &[Layer], was_active: bool) -> Saved {
     let mut values = Vec::new();
     for id in ids {
         let Some(plane) = ctx.plane(id) else { continue };
-        for name in PLACEMENT.into_iter().chain(["zpos", "rotation", "alpha"]) {
+        for name in PLACEMENT
+            .into_iter()
+            .chain(["zpos", "rotation", "alpha", "pixel blend mode"])
+        {
             if let Some(p) = plane.props.get(name).filter(|p| p.mutable) {
                 values.push((plane.handle, p.handle, p.value));
             }
@@ -1284,8 +1439,14 @@ fn session(
     let mut fbs = Vec::new();
     for layer in &options.layers {
         println!("{}", layer_line(layer));
-        let fb = make_fb(&ctx.card, layer.format, layer.src, layer.pattern)
-            .map_err(|e| format!("plane {} {}: {e}", layer.plane, layer.format.name()))?;
+        let fb = make_fb(
+            &ctx.card,
+            layer.format,
+            layer.src,
+            layer.pattern,
+            layer.fbalpha,
+        )
+        .map_err(|e| format!("plane {} {}: {e}", layer.plane, layer.format.name()))?;
         fbs.push(fb.fb);
         buffers.push(fb);
     }
@@ -1314,7 +1475,7 @@ fn session(
 
     // Primary alone at 1:1, the other layer planes off, rotation 0.
     let primary_format = Format::Xr24;
-    let recover = make_fb(&ctx.card, primary_format, ctx.output, Pattern::Bars)
+    let recover = make_fb(&ctx.card, primary_format, ctx.output, Pattern::Bars, None)
         .map_err(|e| format!("recovery buffer: {e}"))?;
     let recover_fb = recover.fb;
     buffers.push(recover);
@@ -1406,6 +1567,8 @@ mod tests {
                 rotation: Some(ROTATE_180 | REFLECT_X),
                 alpha: Some(32768),
                 pattern: Pattern::Bars,
+                blend: None,
+                fbalpha: None,
             }
         );
         let n = parse_layer(NV12_LAYER).unwrap();
@@ -1812,5 +1975,113 @@ mod tests {
         assert!(json.contains("\"42-tl\""), "{json}");
         assert!(json.contains("\"expect\""), "{json}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parses_blend_and_fbalpha() {
+        let base = "plane=1,format=AR24,src=8x8,dst=0,0,8x8";
+        assert_eq!(layer(base).blend, None);
+        assert_eq!(layer(base).fbalpha, None);
+        for (word, blend) in [
+            ("premultiplied", Blend::Premultiplied),
+            ("coverage", Blend::Coverage),
+            ("none", Blend::None),
+        ] {
+            assert_eq!(layer(&format!("{base},blend={word}")).blend, Some(blend));
+        }
+        let l = layer(&format!("{base},blend=coverage,fbalpha=128"));
+        assert_eq!((l.blend, l.fbalpha), (Some(Blend::Coverage), Some(128)));
+        assert_eq!(layer(&format!("{base},fbalpha=0")).fbalpha, Some(0));
+        assert_eq!(layer(&format!("{base},fbalpha=255")).fbalpha, Some(255));
+        // blend works with every format.
+        assert!(parse_layer("plane=1,format=XR24,src=8x8,dst=0,0,8x8,blend=none").is_ok());
+        assert!(parse_layer(&format!("{NV12_LAYER},blend=coverage")).is_ok());
+    }
+
+    #[test]
+    fn rejects_bad_blend_and_fbalpha() {
+        let base = "plane=1,format=AR24,src=8x8,dst=0,0,8x8";
+        for bad in [
+            "blend=Coverage",
+            "blend=",
+            "blend=alpha",
+            "fbalpha=256",
+            "fbalpha=-1",
+            "fbalpha=",
+            "fbalpha=x",
+        ] {
+            assert!(parse_layer(&format!("{base},{bad}")).is_err(), "{bad}");
+        }
+        assert!(parse_layer("plane=1,format=XR24,src=8x8,dst=0,0,8x8,fbalpha=128").is_err());
+        assert!(parse_layer(&format!("{NV12_LAYER},fbalpha=128")).is_err());
+    }
+
+    #[test]
+    fn blend_is_found_by_name() {
+        let tidss = [
+            ("Pre-multiplied".to_string(), 0),
+            ("Coverage".to_string(), 1),
+        ];
+        assert_eq!(blend_value(&tidss, Blend::Premultiplied), Some(0));
+        assert_eq!(blend_value(&tidss, Blend::Coverage), Some(1));
+        assert_eq!(blend_value(&tidss, Blend::None), None);
+        // Numbers differ on another driver; names decide.
+        let other = [
+            ("None".to_string(), 0),
+            ("Pre-multiplied".to_string(), 1),
+            ("Coverage".to_string(), 2),
+        ];
+        assert_eq!(blend_value(&other, Blend::None), Some(0));
+        assert_eq!(blend_value(&other, Blend::Coverage), Some(2));
+    }
+
+    #[test]
+    fn fbalpha_byte_is_written() {
+        let (w, h, pitch) = (8u32, 4u32, 40usize);
+        let mut buf = vec![0xaau8; pitch * h as usize];
+        fill_rgb_quadrants(&mut buf, pitch, w, h);
+        let colours = buf.clone();
+        set_alpha(&mut buf, pitch, w, h, 128);
+        for row in 0..h as usize {
+            for x in 0..w as usize {
+                let at = row * pitch + x * 4;
+                assert_eq!(buf[at + 3], 128);
+                // Colour bytes are left alone (not premultiplied).
+                assert_eq!(buf[at..at + 3], colours[at..at + 3]);
+            }
+            // Row padding is left alone.
+            assert!(buf[row * pitch + 32..(row + 1) * pitch]
+                .iter()
+                .all(|&b| b == 0xaa));
+        }
+        assert_eq!(buf[2], 255); // top left red stays full red
+    }
+
+    #[test]
+    fn layer_line_and_expect_with_blend() {
+        let base = "plane=1,format=AR24,src=8x8,dst=0,0,8x8,pattern=quadrants";
+        assert_eq!(
+            layer_line(&layer(&format!("{base},blend=coverage,fbalpha=128"))),
+            "LAYER plane=1 format=AR24 src=8x8 dst=0,0,8x8 zpos=none rotation=none alpha=none \
+             pattern=quadrants blend=coverage fbalpha=128"
+        );
+        assert!(
+            layer_line(&layer(&format!("{base},blend=none"))).ends_with("blend=none fbalpha=none")
+        );
+        assert!(
+            layer_line(&layer(&format!("{base},fbalpha=7"))).ends_with("blend=none-set fbalpha=7")
+        );
+        let skipped = "EXPECT phase=commit skipped reason=fb-alpha-or-blend plane=1";
+        for spec in [
+            format!("{base},fbalpha=254"),
+            format!("{base},blend=premultiplied"),
+        ] {
+            assert_eq!(expect_lines(&[layer(&spec)], (64, 64)), [skipped]);
+        }
+        // fbalpha 255 alone changes nothing about EXPECT.
+        assert_eq!(
+            expect_lines(&[layer(&format!("{base},fbalpha=255"))], (64, 64)).len(),
+            4
+        );
     }
 }
