@@ -15,6 +15,11 @@ chmod +x "$T/bin/systemctl"
 PATH=$T/bin:$PATH
 MOCK_DIR=$T/state
 export MOCK_DIR
+# Never look at the host's /etc/init.d: an empty directory unless a case
+# below fills it.
+mkdir "$T/initd"
+DISPLAY_GUARD_INITDIR=$T/initd
+export DISPLAY_GUARD_INITDIR
 
 fails=0
 # check DESCRIPTION CONDITION...: run the condition, count a failure.
@@ -326,6 +331,127 @@ out=$(env "$nosys" /bin/sh "$script" run --drm-master "$T/sf" -- true 2>&1)
 rc=$?
 check "no-systemd: run --drm-master passes the command status" eq $rc 0
 check "no-systemd: run reports the explicit line" has "$out" "$NS"
+
+# 17. no systemd, SysV init script S49weston (Forlinx Buildroot image):
+# detected through pidof, stopped with "S49weston stop", restored with
+# "S49weston start" and confirmed running.
+reset
+mkdir -p "$T/initbin"
+for c in cat sleep grep rm; do ln -sf "$(command -v $c)" "$T/initbin/$c"; done
+cat > "$T/initbin/pidof" << 'EOF2'
+#!/bin/sh
+# stub pidof: a process "runs" while $MOCK_DIR/p.NAME exists
+echo "pidof $*" >> "$MOCK_DIR/log"
+[ -f "$MOCK_DIR/p.$1" ] && echo 4242
+EOF2
+cat > "$T/initd/S49weston" << 'EOF2'
+#!/bin/sh
+# stub init script: logs its verb, starts or kills the mock weston
+echo "init $1" >> "$MOCK_DIR/log"
+case $1 in
+stop) [ "${MOCK_FAILSTOP:-}" = 1 ] || rm -f "$MOCK_DIR/p.weston" ;;
+start) case " $MOCK_NOSTART " in *" weston "*) ;; *) : > "$MOCK_DIR/p.weston" ;; esac ;;
+esac
+exit 0
+EOF2
+chmod +x "$T/initbin/pidof" "$T/initd/S49weston"
+initp="PATH=$T/initbin"
+: > "$MOCK_DIR/p.weston"
+out=$(env "$initp" /bin/sh "$script" detect 2>&1)
+check "init: detect lists init.d/S49weston" eq "$out" "init.d/S49weston"
+out=$(env "$initp" /bin/sh "$script" stop "$T/sf" 2>&1)
+rc=$?
+check "init: stop exit 0" eq $rc 0
+check "init: stopped line" eq "$out" "DISPLAY-GUARD stopped init.d/S49weston"
+check "init: state file records it" eq "$(cat "$T/sf")" "init.d/S49weston"
+check "init: weston gone after stop" test ! -e "$MOCK_DIR/p.weston"
+check "init: stop through the init script" logged "init stop"
+out=$(env "$initp" /bin/sh "$script" restore "$T/sf" 2>&1)
+rc=$?
+check "init: restore exit 0" eq $rc 0
+check "init: restored line" eq "$out" "DISPLAY-GUARD restored init.d/S49weston active"
+check "init: weston running again" test -e "$MOCK_DIR/p.weston"
+check "init: started exactly once" eq "$(grep -cx 'init start' "$MOCK_DIR/log")" 1
+# weston not running: nothing to stop, still the explicit no-systemd line
+reset
+out=$(env "$initp" /bin/sh "$script" stop "$T/sf" 2>&1)
+check "init: weston not running gives no-systemd" eq "$out" "$NS"
+check "init: and an empty state file" is_empty "$T/sf"
+check "init: init script never called" not_logged "init stop"
+# weston that does not come back
+reset
+: > "$MOCK_DIR/p.weston"
+env "$initp" /bin/sh "$script" stop "$T/sf" > /dev/null 2>&1
+out=$(env "$initp" MOCK_NOSTART=weston /bin/sh "$script" --wait 1 restore "$T/sf" 2>&1)
+rc=$?
+check "init: no restart is exit 1" eq $rc 1
+check "init: restore-failed line" eq "$out" "DISPLAY-GUARD restore-failed init.d/S49weston inactive"
+# weston that does not stop: stop-failed, still recorded for restore
+reset
+: > "$MOCK_DIR/p.weston"
+out=$(env "$initp" MOCK_FAILSTOP=1 /bin/sh "$script" --wait 1 stop "$T/sf" 2>&1)
+rc=$?
+check "init: stop failure is exit 1" eq $rc 1
+check "init: stop-failed line" eq "$out" "DISPLAY-GUARD stop-failed init.d/S49weston"
+check "init: failed stop still recorded" eq "$(cat "$T/sf")" "init.d/S49weston"
+# run --drm-master: weston down while the command runs, back afterwards
+reset
+: > "$MOCK_DIR/p.weston"
+out=$(env "$initp" /bin/sh "$script" run --drm-master "$T/sf" -- /bin/sh -c 'test -e "$MOCK_DIR/p.weston" && echo up || echo down > "$MOCK_DIR/during"' 2>&1)
+rc=$?
+check "init run: exit 0" eq $rc 0
+check "init run: weston down during the command" eq "$(cat "$MOCK_DIR/during" 2>/dev/null)" down
+check "init run: weston running afterwards" test -e "$MOCK_DIR/p.weston"
+check "init run: restored line" has "$out" "DISPLAY-GUARD restored init.d/S49weston active"
+# an executable init script that is not listed is never run
+reset
+cp "$T/initd/S49weston" "$T/initd/S50other"
+: > "$MOCK_DIR/p.other"
+out=$(env "$initp" /bin/sh "$script" detect 2>&1)
+check "init: unlisted init script not detected" eq "$out" ""
+rm -f "$T/initd/S50other"
+
+# 18. restore never runs what a state file names unless it is listed: a
+# state file under /tmp can be written by anyone, so an unlisted executable
+# init script, a name with "..", or an unlisted systemd unit is ignored.
+reset
+cat > "$T/evil" << 'EOF2'
+#!/bin/sh
+: > "$MOCK_DIR/evil-ran"
+EOF2
+chmod +x "$T/evil"
+cat > "$T/initd/S50other" << 'EOF2'
+#!/bin/sh
+: > "$MOCK_DIR/other-ran"
+EOF2
+chmod +x "$T/initd/S50other"
+printf '%s\n' init.d/S50other "init.d/../${T#/tmp/}/evil" "init.d/../../..$T/evil" > "$T/sf"
+out=$(env "$initp" /bin/sh "$script" --wait 1 restore "$T/sf" 2> "$T/err")
+rc=$?
+check "unlisted init: unlisted executable script not run" test ! -e "$MOCK_DIR/other-ran"
+check "unlisted init: path with .. not run" test ! -e "$MOCK_DIR/evil-ran"
+check "unlisted init: listed one not started either" not_logged "init start"
+check "unlisted init: nothing restored, none line" eq "$out" "DISPLAY-GUARD no-systemd: units not managed"
+check "unlisted init: exit 0" eq $rc 0
+# a listed entry beside unlisted ones: only the listed one is started
+reset
+printf '%s\n' init.d/S50other init.d/S49weston > "$T/sf"
+out=$(env "$initp" /bin/sh "$script" restore "$T/sf" 2> "$T/err")
+rc=$?
+check "mixed init: unlisted script not run" test ! -e "$MOCK_DIR/other-ran"
+check "mixed init: listed script restored" eq "$out" "DISPLAY-GUARD restored init.d/S49weston active"
+check "mixed init: exit 0" eq $rc 0
+check "mixed init: unlisted entry reported" has "$(cat "$T/err")" "display-guard: ignoring unlisted entry init.d/S50other"
+# with systemd: same rule, the init.d/ entry and an unlisted unit are skipped
+reset
+printf '%s\n' init.d/S50other evil.service weston.service > "$T/sf"
+out=$(sh "$script" restore "$T/sf" 2> "$T/err")
+rc=$?
+check "unlisted unit: unlisted unit never started" not_logged "start evil.service"
+check "unlisted unit: init script not run" test ! -e "$MOCK_DIR/other-ran"
+check "unlisted unit: listed unit restored" eq "$out" "DISPLAY-GUARD restored weston.service active"
+check "unlisted unit: exit 0" eq $rc 0
+rm -f "$T/initd/S50other" "$T/evil"
 
 # 12. only is-active/stop/start were used; the script has no forbidden command
 check "no other systemctl verb in any run" test ! -f "$MOCK_DIR/bad"
