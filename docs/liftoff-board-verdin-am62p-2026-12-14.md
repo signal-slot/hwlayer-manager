@@ -13,7 +13,7 @@ Only `TEST_ONLY` requests were sent, and nothing was committed to the display.
 The `slint-fx-demo` container was stopped for the run and started again; it was running afterwards (§3).
 The board stayed on its Torizon boot chain with one boot throughout (§3, `torizon-check.txt`).
 
-**Triage against the read-from-source predictions is pending.** `docs/liftoff-board-expect-am62p-source.md` (item `am62p-expect` of the same plan) did not exist on this branch's base (`a5dd97c`). §5 classifies the disagreements without a prediction column; the prediction triage is left for when that page lands.
+**Triage against the read-from-source predictions is in §5.0** (prediction page [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md)): the board matched Case X and SC-A, 0 of 35 frame verdicts differ from the prediction, and §5.5 lists the wrong mechanisms.
 
 **The main results** (observed verdin-am62p, 2026-12-14):
 - libliftoff ran on 34 frames (frame 29, the unknown format, was skipped). The CRTC stayed lit after the container stopped, unlike the STM32MP257F-DK run of 2026-12-13.
@@ -69,7 +69,7 @@ Every file went through `scripts/redact-board-log.sh`, which changed nothing.
 | Topology lines of the frame file | **observed 2026-12-14** (fresh probe, `topologies/am62p-verdin.xcheck`), with scaling and the zpos range **read from source**. `real` does not use them; its capabilities come from the device. Only the `scaling=` and `profile` lines are taken from the file. |
 | Assignments, verdicts, refusals and times in `result.txt` / `liftoff.out` | **observed (verdin-am62p, 2026-12-14)** |
 | Display state, container state, unit states, versions | **observed (verdin-am62p, 2026-12-14)**, read only (docker inspect, systemd, sysfs) |
-| Predictions | **pending**: no `liftoff-board-expect-am62p-source.md` on this base |
+| Predictions | **read from source / inferred**, from `liftoff-board-expect-am62p-source.md`; triage in §5.0 |
 | Source facts used in the triage | **read from source** (file and line named) or **inferred** |
 | Host fake-model answers | not measured (no fake-driver replay of this frame file was made) |
 
@@ -225,7 +225,68 @@ Timings, observed verdin-am62p, 2026-12-14. Conditions: governor `schedutil`, no
 
 Each row below is a frame where `advise`, `Engine::plan` + `validate` and libliftoff disagree with each other.
 Classes used: **expected model difference**, **hardware rule**, **harness artefact**, **lead**.
-**Prediction column: pending.** The read-from-source prediction page `docs/liftoff-board-expect-am62p-source.md` is not on this base, so no row says "predicted" or "not predicted". When that page lands, each row should be compared with it.
+**Prediction column: filled in §5.0** (triage against [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md)). Sections 5.1 to 5.4 keep their original classification.
+
+### 5.0 Triage against the read-from-source predictions (2026-12-14)
+
+Prediction source: [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md), called EXP below. Its cells are tagged **inferred** or **read from source** by that page, and it states that nothing on it is observed. Observed cells are from the run of 2026-12-14. Nothing new was measured for this triage: every observed figure was re-read from the raw files in [`liftoff-board-verdin-am62p-2026-12-14/`](liftoff-board-verdin-am62p-2026-12-14/). Verdicts: **matches**, **contradicts**, **cannot be compared** (with the reason).
+
+**Which cases the board matched** (observed 2026-12-14, and the file each was read from):
+
+| EXP choice | Board | Observed evidence | Verdict |
+| --- | --- | --- | --- |
+| §3.1 **Case X** (opaque value 2 is outside the enum) against Case Y | **Case X** | `driver.err` line 2: `pixel blend mode values from the device: opaque=2 premul=0 coverage=1`. `probe-raw.txt` lines 65 and 87: `pixel blend mode: mutable enum [Pre-multiplied=0, Coverage=1]` on both planes. So `opaque=2` is not an enum value, and the driver's own numbering (premul 0, coverage 1, none 2) is the kernel's. | matches |
+| §5 **SC-A** (the file's first `scaling=` allows 2x up and 2x down) against SC-B (none) | **SC-A** | `result.txt` line `# options: profile=Generic scaling=up:0x100000/down:0x40000` (16x up, 4x down, in 16.16). It comes from plane 41's line in the frame file, as the file's comment says. | matches |
+| §4 plane count **2, one CRTC** | **2 planes, one CRTC** | `result.txt`: `# device-outputs: 38`, `# device-planes: 31,41`. `probe-raw.txt` line 3 and 5: both planes `outputs 0b1`. | matches |
+| §0 kernel: board kernel equals TDX 6.6.163 | **differs** | `header.txt` and `torizon-check.txt`: `KERNEL 6.6.138-7.6.1`. EXP read the Toradex tree at commit `9764efd3fe8e` (Makefile 6.6.163). | contradicts the inferred equality (see 5.5, item 3) |
+
+**Row-by-row triage.** "EXP row" names the row of EXP §5 (or the EXP section) the prediction is read from. Observed cells are `result.txt` (Rust planners) and `liftoff.out` (libliftoff), frame numbers as in §9.
+
+| Frame(s) | EXP row, prediction (inferred) | Observed 2026-12-14 (raw file) | Verdict |
+| --- | --- | --- | --- |
+| 0 `two-planes`, 1 `rotate`, 2-5 `move-*` | EXP §5 rows `two-planes`, `rotate`, `move-*`: libliftoff accept 0/2; advise accept 2/2; engine accept | `liftoff.out`: `placed=0/2`, both layers composed. `result.txt`: `advise_placed=2/2`, `engine=accept`, planes `0:31,1:41` | matches (Case X) |
+| 6 `a-over-b`, 7 `b-over-a`, 33 `zpos-bg-on-top-2` | EXP rows `a-over-b`, `b-over-a`, `zpos-bg-on-top-2`: libliftoff 0/2; advise 2/2 "core writes zpos 0/1 on the planes it picks"; engine accept ("the S7-3 case on the kernel side") | `liftoff.out`: `placed=0/2`. `result.txt`: `advise_placed=2/2`, `engine=accept`, planes `0:41,1:31` (frames 6, 33) and `0:31,1:41` (frame 7) | verdicts **match**. The mechanism **contradicts**: core wrote no zpos, because it reads zpos as fixed (§5.3; `probe-raw.txt` lines 61 and 83 type it `boolean`). EXP §3.2 and these rows say core writes 0 and 1. The kernel was not asked to restack, so the S7-3 kernel check was not made (not measured) |
+| 8 `alpha-plane`, 18 `combo-plane-alpha-50` | EXP rows `alpha-plane`, `combo-plane-alpha-50`: libliftoff 0/2; advise 2/2; kernel accepts | `liftoff.out`: `placed=0/2`. `result.txt`: advise 2/2, engine accept. | matches. The `0x80` register value (EXP L4) cannot be compared: it is not visible through `TEST_ONLY` |
+| 9 `alpha-pixel` | EXP row `alpha-pixel`: libliftoff 1/2, the AR24 `premul` layer placed, the XR24 layer composed; advise 2/2 | `liftoff.out`: `placed=1/2 planes=0:31,1:- composed=1`. `result.txt`: `advise_placed=2/2`, planes `0:41,1:31` | matches. EXP did not predict which plane: libliftoff chose the primary 31 (observed). Cannot be compared on the plane |
+| 10 `combo-1-layer-full`, 17 `combo-1-layer-partial` | EXP rows: libliftoff 0/1; advise 1/1; engine accept | `liftoff.out`: `placed=0/1`. `result.txt`: advise 1/1 on plane 31, engine accept | matches. The kernel accepted a single layer on the primary. Uncovered pixels black (EXP T8): not measured |
+| 11 `combo-2-layers` | EXP row `combo-2-layers`: libliftoff 0/2; advise 2/2; engine accept | `liftoff.out`: `placed=0/2`. `result.txt`: 2/2 on `0:31,1:41` | matches |
+| 12-16 `combo-3-layers` … `combo-7-layers`, 34 `combo-3-layers-beyond-planes`, 30 `zpos-distinct-3`, 32 `zpos-sparse-3` | EXP rows: libliftoff accept 0/n; advise accept, 1 direct plus the target, the rest composed; engine **reject `NoPlane`** | `liftoff.out`: `placed=0/n`. `result.txt`: `advise_placed=1/n`, `advise_target=31`, top layer on 41, blockers `Combination`; `plan=reject:NoPlane{layer:2;reasons:IN_USE}` | matches. EXP §4 allowed a 4-layer name for the beyond-planes frame; the file renamed it to 3 layers (`combo-3-layers-beyond-planes`), the shape EXP §4 gives for P = 2 |
+| 31 `zpos-inverted-3` | EXP row: libliftoff 0/3; advise 1 direct plus target, "the full-screen layer's plane at the higher zpos"; engine reject `NoPlane` | `liftoff.out`: `placed=0/3`. `result.txt`: `advise_planes=0:41,1:-,2:-`, target 31, `plan=reject:NoPlane{layer:0;reasons:IN_USE}` | matches (the full-screen layer 0 went to 41) |
+| 19 `combo-argb-opaque` | EXP row: libliftoff 0/2; advise 1/2, AR24 layer composed (`BLEND`); engine **reject `NoPlane` `BLEND`** | `liftoff.out`: `placed=0/2`. `result.txt`: `advise_placed=1/2`, `advise_blockers=1:Static(BLEND)`, `plan=reject:NoPlane{layer:1;reasons:BLEND}` | matches. The kernel column ("accepts AR24 with whatever blend the plane holds") was not asked, so it cannot be compared |
+| 20 `combo-blend-premultiplied` | EXP row: libliftoff 1/2, AR24 placed, background composed; advise 2/2; engine accept | `liftoff.out`: `placed=1/2 planes=0:-,1:31 composed=0`. `result.txt`: 2/2 on `0:31,1:41`, engine accept | matches |
+| 21 `combo-blend-coverage` | EXP row: libliftoff 1/2 with the device's Coverage value; advise 2/2; engine accept "unlike LTDC" | `liftoff.out`: `placed=1/2 planes=0:-,1:31 composed=0`. `result.txt`: 2/2 on `0:31,1:41`, engine accept | matches. The kernel accepted a Coverage `TEST_ONLY` on both planes. Whether an XRGB background under Coverage is opaque: not measured, as EXP said |
+| 22 `combo-upscale-2x`, 23 `combo-downscale-2x` | EXP rows, SC-A: libliftoff 0/2; advise 2/2 (a lite-plane `EINVAL` try "may show"); engine accept; the scaled layer on the overlay | `liftoff.out`: `placed=0/2`. `result.txt`: 2/2 on `0:31,1:41`, `advise_refusals=-`, `advise_checks=1`, `engine_refusals=-` | matches. The possible `EINVAL` try on the lite plane did not occur (no refusal at all). The lite plane's refusal (EXP L1, T3) was not exercised, so the kernel column "`EINVAL` on `vidl1`" cannot be compared (not measured; lead L-c) |
+| 28 `combo-nv12-upscale-2x` | EXP row, SC-A: libliftoff 0/2; advise 2/2 with NV12 on the overlay; engine accept | `liftoff.out`: `placed=0/2`. `result.txt`: 2/2 on `0:31,1:41`, no refusal | matches. "`EINVAL` on `vidl1`" not asked: cannot be compared |
+| 27 `combo-nv12` | EXP row: libliftoff 0/2; advise 2/2; engine accept | `liftoff.out`: `placed=0/2`. `result.txt`: 2/2, engine accept | matches. Whether the lite pipe renders YUV (EXP T12, "unknown") stays unknown: not measured |
+| 24 `combo-rotate-90` | EXP row: libliftoff 0/2; advise 1/2 composed (`TRANSFORM`); engine **reject `TRANSFORM`** | `liftoff.out`: `placed=0/2`. `result.txt`: `advise_placed=1/2`, `advise_blockers=1:Static(TRANSFORM)`, `plan=reject:NoPlane{layer:1;reasons:TRANSFORM}` | matches. No rotation property on either plane (`probe-raw.txt`), as EXP T6 read from source |
+| 25 `combo-off-screen` | EXP row: libliftoff 0/2; advise 1/1, the invisible layer dropped; engine accept, background only | `liftoff.out`: `placed=0/2`. `result.txt`: `advise_placed=1/1`, plane `0:31`, `engine=accept` | matches |
+| 26 `combo-partly-off-screen` | EXP row: libliftoff 0/2; advise 2/2, clipped; engine accept | `liftoff.out`: `placed=0/2`. `result.txt`: 2/2 on `0:31,1:41`, engine accept | matches |
+| 29 `combo-unsupported-format-HWLX` | EXP row: skip in all three (`buffer-14-not-made`, `unsupported-format`) | `result.txt`: `skipped=buffer-14-not-made liftoff=skipped:unsupported-format class=not-compared(liftoff-skipped)` | matches |
+| Tally: libliftoff | EXP "Predicted tally": 34 accept, 1 skip; 31 place nothing; frames 9, 20, 21 place 1 of 2 | `liftoff.out`: 34 `accept`, 1 `skipped:unsupported-format`; `placed=0/n` on 31 frames; `placed=1/2` on frames 9, 20, 21 | matches |
+| Tally: advise, engine | EXP tally: advise 34 accept, 1 skip; engine SC-A 23 accept, 11 reject (9 `NoPlane`, 1 `BLEND`, 1 `TRANSFORM`), 1 skip | `result.txt`: `advise=accept` on 34, `engine=accept` on 23 and `engine=reject` on 11, the nine `NoPlane` frames being 12-16, 30, 31, 32, 34 | matches |
+| Tally: classes | EXP tally: `advise-more-planes` on almost every frame in Case X | `result.txt` last lines: `advise-more-planes=34 not-compared(liftoff-skipped)=1` | matches. As EXP §3.1 says, this is the encoding effect of Case X, not a planner weakness (§5.2) |
+| L8: a request that enables no plane on an active CRTC | EXP §3.1 settles item (3), and the tally: if the kernel refuses it, the 31 frames read `reject:EINVAL` | `liftoff.out`: `verdict=accept` on all 34 frames, none `reject` | cannot be compared: libliftoff's log was not captured, so whether any request with no plane was sent is not known (inferred). No `reject` appeared, which is what EXP predicted if L8 holds |
+| zpos range (EXP L3, T7, §3.2) | zpos mutable on both planes, 0..1 | `probe-raw.txt` lines 61, 83: `zpos: mutable boolean value 0` and `value 1`. The range 0..1 is only implied by the boolean type | matches for "mutable"; the range endpoint is not read from the probe (inferred from the type) |
+| Timings | EXP gives none (not measured) | §4 | cannot be compared |
+| Kernel column, libliftoff frames 9, 20, 21 | EXP: kernel accepts | `liftoff.out`: `verdict=accept` with a layer placed on plane 31 (the `TEST_ONLY` passed) | matches for those three frames. Every other kernel column: no libliftoff request reached the kernel for an opaque layer (§5.2), and the Rust requests were accepted wherever core placed a layer |
+
+### 5.5 Predictions that turned out wrong, and proposed corrections (not applied)
+
+The EXP page was not edited. These are proposals for its owner, each with the observed evidence (2026-12-14):
+
+1. **EXP §3.2 and rows `a-over-b`, `b-over-a`, `zpos-bg-on-top-2` ("core writes zpos 0/1").** Observed: core wrote none, because composition-drm reads a two-plane 0..1 zpos as fixed (§5.3; `probe-raw.txt` lines 61, 83; read from source for the cause). Proposed text: "composition-drm reads a mutable 0..1 zpos as fixed (the `drm` crate types it Boolean), so core writes no zpos on tidss; S7-3 is not exercised on the kernel side".
+2. **EXP §3.1 and G2 (numbering).** EXP's Case X rested on the driver comment; the repository's other note (`libliftoff-c4226a7.md`: None 0, premul 1, coverage 2) disagrees. Observed in `driver.err` and `probe-raw.txt`: premul 0, coverage 1, and `opaque=2` is outside the enum. So the driver comment is right for this kernel and the note is wrong here. Proposed: mark G2 settled for tidss, and correct or caveat the note (a proposal for a page this item does not touch).
+3. **EXP §0 kernel line.** The inferred equality with TDX 6.6.163 does not hold: the board reports `6.6.138-7.6.1` (`header.txt`, `torizon-check.txt`). Every "read from source" row is a reading of 6.6.163. Where it matches the observation it is consistent, but the two kernels were not compared, so the rows keep that caveat. Proposed: say "read at 6.6.163; the board runs 6.6.138-7.6.1".
+4. **EXP §3.3 (a lite-plane `EINVAL` try "may show" in the refusals).** Observed: none (`advise_refusals=-` on frames 22, 23, 28). Not wrong (EXP hedged), but its premise was a try on plane 31 first; in this run core placed the bottom layer on 31 and the scaled layer on 41 in one `TEST_ONLY`. Proposed: say the refusal path is not reached when the bottom layer is the unscaled one.
+5. **EXP §4 beyond-planes name.** EXP kept the possibility of `combo-4-layers-beyond-planes`; the file has `combo-3-layers-beyond-planes`. No correction beyond noting the name.
+
+No predicted verdict (accept, reject, class, tally) of EXP §5 was wrong: 0 of 35 frames disagree on the verdict. The corrections concern mechanism, numbering and the kernel version.
+
+Proposed edits to `docs/platform-capabilities.md` and `docs/open-issues.md` from this triage (proposals; the page §6 already holds the rest, and none of them is applied):
+- `docs/platform-capabilities.md`, AM62P Linux section, blend row: add "the prediction page's Case X held on the board: premul 0, coverage 1, no None (observed verdin-am62p, 2026-12-14); the kernel numbering of the driver comment is right for 6.6.138-7.6.1".
+- `docs/open-issues.md`, WP5-04: add "the AM62P prediction page matched on all 35 frames' verdicts (observed 2026-12-14, triage in `liftoff-board-verdin-am62p-2026-12-14.md` §5.0); wrong: the mechanism of core's zpos writes (item 1), the kernel version (item 3)".
+
+Not settled by this run, so a rerun is needed: the kernel's answer to a lite-plane scaled layer (EXP L1), to a request that enables no plane (L8), to NV12 on the lite plane (T12), and the libliftoff leg for `opaque` layers (lead L-a).
 
 ### 5.1 Disagreements between the Rust planners (2026-12-14)
 
