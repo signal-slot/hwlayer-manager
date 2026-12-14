@@ -69,7 +69,7 @@ Five facts decide most rows below. They are specific to this board.
 
 Consequences, all **inferred** from B1 to B5: (a) the **effective layer budget differs per planner**: the
 kernel allows 4 planes, core can reach only the 4 Esmart planes for linear buffers, libliftoff can use any of the
-7 within the 4-plane kernel cap; (b) any core plan for a frame with a full-screen layer puts it on an Esmart,
+7 within the 4-plane kernel cap (**refuted** for linear buffers: observed 2026-12-14, [run page](liftoff-board-nanopc-t6-2026-12-14.md) section 3, libliftoff took no Cluster plane, B4; the budget is the 4 Esmart planes for libliftoff too); (b) any core plan for a frame with a full-screen layer puts it on an Esmart,
 so **the CRTC state has no primary plane**; whether VOP2 accepts a CRTC with planes but no primary is not
 established by the pages (WA section 3 "Primary constraint": inferred accept, core check not read;
 **not measured**); this is the highest-risk assumption of the engine and advise columns (named NP below);
@@ -150,7 +150,7 @@ kernel-side figures come from earlier probes):
 |---|---|---|
 | Cluster vs Esmart scale limits | Same kernel bound, 1/8..8, both classes; table 4x and 8x unused (SC 1-2, ST 4; read from source). Probes: both classes accept 8.0 up and 8.0 down, refuse beyond (observed 2026-11-27, 2026-12-07). | Nothing new about the bound at 2x. It settles whether **the frame's planner** (file's scaling line) matches: if all three accept at 2x, the file's limit (4x or 8x) is not binding; the difference between 4x and 8x only shows at ratios this set does not use (2x). The 5x to 8x Cluster range is **not** exercised here. |
 | Downscale | `src_h >= 2*dst_h` sets GT2 on vertical; `120x67` from `240x135` is a ratio just above 2x in height; no refusal expected inside 8x (SC section 3, DS). | Whether the odd `dst_h` 67 (and, on Esmart, the odd-`dst_w` bump `V2C:598-606`) is accepted. Source says an adjustment, not a refusal (read from source). |
-| Rotate-90 | Cluster only (R5); no scale/format combination check; with rotation the source width and height swap (R11). | Whether libliftoff (which can put a linear layer on a Cluster plane) gets accept while core, with no linear-listed Cluster plane, gets refuse/compose. This settles the **format-list versus kernel** gap of B3/B4 for rotation, not the rotation itself (observed 2026-11-28, whose buffer format is not established by RO, **not measured** for linear XR24 on rot90). |
+| Rotate-90 | Cluster only (R5); no scale/format combination check; with rotation the source width and height swap (R11). | **Refuted** (predicted 2026-12-13, inferred: libliftoff can put a linear layer on a Cluster plane and gets accept while core gets refuse/compose). Observed 2026-12-14 ([run page](liftoff-board-nanopc-t6-2026-12-14.md) section 3, raw `runs/run-NN/liftoff.out`, 21 of 21 runs): libliftoff placed neither layer (`placed=0/2`, both composed), `advise` placed 1 of 2 and composed the rotated layer (blocker `Static(TRANSFORM)`), the engine rejected `NoPlane` with `OUTPUT\|FORMAT\|TRANSFORM`; no planner put the linear rotated layer on a Cluster plane. The format-list gap of B3/B4 applies to libliftoff as well, so this frame does not show a libliftoff-against-core gap. Still **not measured**: the kernel's `TEST_ONLY` answer for linear XR24 on rot90 on a Cluster plane (no planner sent that request; G5 stays open). |
 | NV12 | Esmart lists linear NV12; Cluster does not list it (R6); chroma scale registers exist for Esmart only (SC section 5). | Whether NV12 1:1 and NV12 at 2x both land on an Esmart and are accepted; nothing about NV12 on Cluster (the layer is never offered there by core; libliftoff checks the list for DMA-BUF buffers, B4). |
 
 Nothing about picture quality (Cluster beyond 4x, rotated planes) can be settled by `TEST_ONLY` (ST section 6;
@@ -188,13 +188,13 @@ Every cell is **inferred** from the basis cited and **not measured**; nothing he
 | `alpha-pixel` (AR24 premultiplied overlay) | accept | accept | accept | R6 (AR24 listed on both classes), R8. |
 | `combo-1-layer-full` (one full-screen XR24) | accept (primary 33 or any plane) | accept (Esmart) | accept (NP) | B2, B4, R1. Observed: the console fb scans out of Cluster0 with modifier 0x0 (FM, observed 2026-11-28). |
 | `combo-2-layers`, `combo-3-layers`, `combo-4-layers` | accept | accept | accept (NP): 2, 3, 4 layers; `combo-4-layers` takes all four Esmart planes | R1: 4 planes is the observed ceiling; accepted sets of 4 (SW). |
-| `combo-5-layers`, `combo-6-layers`, `combo-7-layers` | **reject**: placed 4 of n; a fifth plane is `EINVAL` (R1) | **accept** with 3 direct + composed rest (the target takes the 4th plane) | **reject** `NoPlane` (only 4 Esmart can take linear; kernel cap 4) | B2, B4, R1; the 4-plane cap is observed (SW), the composed split is inferred. A real lead if libliftoff places 5. |
+| `combo-5-layers`, `combo-6-layers`, `combo-7-layers` | placed 4 of n (counted reject); the stated cause, a fifth plane `EINVAL` (R1), is **refuted as the cause** (observed 2026-12-14, [run page](liftoff-board-nanopc-t6-2026-12-14.md) sections 3.3 and 4.2: 4 placed on Esmart 57, 63, 69, 75 in 21 of 21 runs; libliftoff skips the Cluster planes on the format list, B4, and no request with 5 planes was sent, so R1 stays not measured here) | **accept** with 3 direct + composed rest (the target takes the 4th plane); observed 2026-12-14 `advise_placed=3/n` on 63, 69, 75, target 57 (held) | **reject** `NoPlane` (only 4 Esmart can take linear; kernel cap 4); observed 2026-12-14 `reject:NoPlane` with `OUTPUT\|FORMAT\|IN_USE` (held; the cause is the format list, not the cap) | B2, B4, R1; the placement counts held (observed 2026-12-14); the 4-plane kernel cap is observed (SW, 2026-11-28) but not by these frames. |
 | `combo-1-layer-partial` (one 240x135 overlay inside the output) | accept | accept | accept | R3. |
 | `combo-plane-alpha-50` | accept | accept | accept (NP) | R8. |
 | `combo-argb-opaque`, `combo-blend-premultiplied`, `combo-blend-coverage` | accept | accept | accept (NP) | R6, R8: coverage is in the property's range on every plane. |
 | `combo-upscale-2x` (240x135 to 480x270) | accept: libliftoff has no scaling check and 2x is inside 1/8..8 (R2) | accept; on a plane if SC-A, composed if SC-B | accept if SC-A; reject `SCALING` if SC-B | R2, B5, SC-A / SC-B. |
 | `combo-downscale-2x` (240x135 to 120x67) | accept (R2, DS: 8x accepted both classes) | as above | as above | R2; the odd 67 is an adjustment, not a refusal (section 3.2). |
-| `combo-rotate-90` (240x135 to 135x240, `rot90`) | **accept** on a Cluster plane (rotate-90 accepted on 33, 45, 51 in `TEST_ONLY`, observed 2026-11-28 with a buffer not named by RO); libliftoff may place it as it skips the format list (B4) | accept with the layer composed (no Esmart rotates, no linear-listed Cluster for core) | **reject** `TRANSFORM` (or `FORMAT` first) | R5, B3, B4. A **likely disagreement**: libliftoff accept against core reject, rooted in the format-list gap, not the kernel's rotation set. |
+| `combo-rotate-90` (240x135 to 135x240, `rot90`) | **Refuted** (predicted 2026-12-13, inferred): the prediction was accept on a Cluster plane (rotate-90 accepted on 33, 45, 51 in `TEST_ONLY`, observed 2026-11-28 with a buffer not named by RO) because libliftoff skips the format list. Observed 2026-12-14 ([run page](liftoff-board-nanopc-t6-2026-12-14.md) section 3.3): `placed=0/2`, both layers composed, no Cluster plane used | accept with the layer composed (no Esmart rotates, no linear-listed Cluster for core); observed 2026-12-14 `advise_placed=1/2`, rotated layer composed, blocker `Static(TRANSFORM)` (held) | **reject** `TRANSFORM` (or `FORMAT` first); observed 2026-12-14 `NoPlane` with `OUTPUT\|FORMAT\|TRANSFORM` (held) | R5, B3, B4. Not a libliftoff-against-core disagreement on placement: both leave the rotated linear layer off every plane, rooted in the format-list gap (observed 2026-12-14), not the kernel's rotation set. |
 | `combo-off-screen` (240x135 at x = 1936, fully outside) | accept; the helper clips and the plane is invisible | accept | accept; core clips or drops the layer and returns a plan with the full-screen layer only (XR S7-12, host) | R9. XR S7-12 recorded this as core-only on the host with the model's restriction; real KMS accepts. |
 | `combo-partly-off-screen` (240x135 at x = 1800, y = 540: crosses the right edge) | accept | accept | accept | R9, as above. |
 | `combo-nv12` (480x270 NV12 at 960,540, 1:1) | accept: NV12 only on an Esmart; libliftoff checks the list for DMA-BUF buffers | accept | accept (NP) | R6, B4. The background XR24 and the NV12 layer sit on two Esmarts. |
@@ -216,19 +216,19 @@ reject instead, that is a lead for `advise`, not for the kernel.
 
 ### Predicted tally
 
-- **libliftoff**: 30 of 35 accept, counting `combo-rotate-90` and the three scaled frames; the four layer-count
+- **libliftoff** (as predicted 2026-12-13; the `combo-rotate-90` accept is refuted, observed 2026-12-14: placed 0 of 2): 30 of 35 accept, counting `combo-rotate-90` and the three scaled frames; the four layer-count
   frames (`combo-5`, `combo-6`, `combo-7-layers`, the beyond-planes frame) are reject (partial); `combo-unsupported-format-HWLX` is skipped.
 - **advise**: 34 accept (the four layer-count frames and `combo-rotate-90` by composition), 1 skip.
 - **engine**: with SC-A, 29 accept (5 reject: the four layer-count frames and `combo-rotate-90`) and 1 skip; with SC-B,
   26 accept (the three scaled frames reject on `SCALING`).
 - The disagreements to expect: the three layer-count frames and the beyond-planes frame (engine reject, advise
-  accept, libliftoff partial), and `combo-rotate-90` (libliftoff accept, engine reject).
+  accept, libliftoff partial), and `combo-rotate-90` (libliftoff accept, engine reject; **refuted**, observed 2026-12-14: libliftoff placed neither layer, so this is not a disagreement on placement).
 
 ## 6. How to use this page
 
 - A disagreement between a planner and the kernel is first compared with B2 (plane count), B3/B4 (format
-  list), then NP. The three planners disagreeing with each other on `combo-5-layers` to `combo-7-layers`, the
-  beyond-planes frame and `combo-rotate-90` is predicted here and is not a finding; a disagreement outside those is.
+  list), then NP. The three planners disagreeing with each other on `combo-5-layers` to `combo-7-layers` and the
+  beyond-planes frame is predicted here and is not a finding (the `combo-rotate-90` disagreement was predicted but not observed 2026-12-14, see its row); a disagreement outside those is.
 - The biggest single risk: NP. If the kernel refuses a CRTC state with planes and no primary, **every** engine and
   advise accept above that rests on all-Esmart placement becomes a reject, and the cause is a core planner
   that cannot reach the Cluster primary with linear buffers, not libliftoff.
@@ -242,12 +242,12 @@ reject instead, that is a lead for `advise`, not for the kernel.
   NP before the whole run is judged.
 - **G2 Core cannot use Cluster planes for linear buffers.** B4 follows from the probe's cut format list and the
   exact match at `planner.rs:610`; the Cluster planes accept linear in `TEST_ONLY` (observed 2026-11-28). That is
-  a planner capability gap on this board, worth a finding if the run shows it (4 usable planes against 7).
+  a planner capability gap on this board (4 usable planes against 7). **Updated, observed 2026-12-14** ([run page](liftoff-board-nanopc-t6-2026-12-14.md) section 3): the gap is not core's alone; libliftoff took no Cluster plane for a linear buffer either (the rows' libliftoff-uses-Cluster half is refuted), so both planners follow the advertised `IN_FORMATS`, while the kernel accepts linear on Cluster (observed 2026-11-28). Whether using the Cluster planes for linear would be valid in a real commit is not measured on the planner path (lead L-d, AFBC, is outside this page).
 - **G3 `real.rs` has no RK3588 profile.** The scaled frames and the rotate-90 frame are offered what the file (read from source)
   carries (SC-A / SC-B) and the probe's rotation set; the profile's per-class limits are not applied in real mode.
 - **G4 Layer z above 7.** `zpos-sparse-3` uses z up to 17; whether core ranks or writes it is open (row above).
 - **G5 Rotation buffer.** The 2026-11-28 rotation session does not state whether its accepted rotate-90 buffer was
-  linear; the `combo-rotate-90` row for libliftoff rests on that.
+  linear. The libliftoff half of the `combo-rotate-90` row that rested on it is refuted, observed 2026-12-14 (no Cluster plane was tried); whether the kernel accepts linear XR24 on rot90 stays not measured.
 - **G6 Frame file.** This page predicts by name and shape; the file's `output=` id, buffer sizes and `scaling=`
   line may change a row, and the report that triages the run must say so.
 - No address, host name, serial number or credential is in this file.
@@ -255,3 +255,13 @@ reject instead, that is a lead for `advise`, not for the kernel.
 ## Change note, 2026-12-14
 
 Row B4 consequence (a) was wrong and is corrected above. It said libliftoff skips the format list for dumb buffers and so may use the Cluster planes. The NanoPC-T6 run of 2026-12-14 (observed 2026-12-14, [run page](liftoff-board-nanopc-t6-2026-12-14.md) section 3, raw files `la-verbose/driver.err` and `la-verbose/liftoff.out`) shows no Cluster plane taken and no test for plane 33. The prediction's tag stays "read from source"; the refutation is observed 2026-12-14 and its cause is inferred. The same observation also refutes the rows that depend on (a), which are left unedited here: the `combo-rotate-90` row (libliftoff accept on a Cluster plane) and the `combo-5-layers` to `combo-7-layers` row (a fifth libliftoff placement). See run page section 3.3 for their corrected reading. G2 and the "likely disagreement" wording follow the same correction.
+
+Second pass, 2026-12-14: the rows named above as left unedited are now brought in line with the same observation (observed 2026-12-14, [run page](liftoff-board-nanopc-t6-2026-12-14.md) sections 3 and 4.2, raw files `la-verbose/` and `runs/run-NN/liftoff.out`, `result.txt`, 21 runs). What changed:
+
+- Section 1, consequences (a): the claim that libliftoff can use any of the 7 planes is marked refuted for linear buffers.
+- Section 3.2, rotate-90 row: marked refuted (libliftoff `placed=0/2`, no Cluster plane); `advise` and engine results recorded as held; the kernel's answer for linear XR24 on rot90 stays not measured.
+- Section 5, `combo-5-layers` to `combo-7-layers`: placement counts held (libliftoff 4 of n, `advise` 3 of n, engine `NoPlane`); the stated cause (a fifth plane `EINVAL`) is marked refuted as the cause, and R1 stays not measured because no 5-plane request was sent.
+- Section 5, `combo-rotate-90`: libliftoff accept on a Cluster plane marked refuted; the "likely disagreement" wording replaced; the predicted tally and section 6 note it.
+- G2 updated (libliftoff is subject to the same format-list gap); G5 updated.
+
+Not touched: the beyond-planes row and section 4 (their placement counts held in the run, the cause wording there still names the cap and is not corrected here), and the tags of the original predictions, which stay "read from source" or "inferred". No address, host name or serial number is added.
