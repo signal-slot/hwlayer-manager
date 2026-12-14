@@ -183,6 +183,36 @@ libliftoff's side.
 Board run: `docs/liftoff-board-verdin-am62p-2026-12-14.md` (TEST_ONLY only,
 observed 2026-12-14). No fake-driver replay of this file was made.
 
+## reterminal-cm4.xcheck (35 frames)
+
+Topology of `topologies/bcm2711-reterminal.xcheck` (observed 2026-12-14,
+fresh read-only probe of the Seeed reTerminal, CM4 / BCM2711 / HVS5, kernel
+6.12.47+rpt-rpi-v8, driver `vc4` on `/dev/dri/card0`; raw probe text in
+`docs/liftoff-board-reterminal-2026-12-14/probe.txt` and `probe-raw.txt`;
+transforms and `max_source` read from source as in `bcm2711-rpi4.xcheck`).
+The board had two active CRTCs: 102 (HDMI-A-1, 1920x1080) and 90 (DSI-1
+panel, 720x1280). Both are recorded; every frame uses `output=102`. Because
+the probe's `MAX_PLANES` = 16 cut runs over both outputs, it keeps primary 91,
+overlays 127-248 (12) and cursor 688 for output 102 (plus 79 and 677 for
+output 90), and drops the reachable overlays 259-292. CRTC 102 reaches 18
+planes in the raw view. That plane view differs from the Pi 4's, so this is a
+new topology file and `bcm2711-rpi4.xcheck` is unchanged. `zpos_now` is the
+raw view's current value (127..248 = 1..12, cursors 17).
+
+Frames: the 35 names of `rpi4-bcm2711.xcheck` in the same order, so
+`scripts/liftoff-real-compare.py` matches them frame by frame with the Pi 4
+result. Frames 0-33 carry the rectangles of `rpi5-bcm2712.xcheck` unchanged
+(same 1920x1080 output; **synthetic shape adapted from i.MX95 M1, observed
+topology**). Frame 34 `combo-16-layers-beyond-planes` is the Pi 4 frame
+rebuilt for 1920x1080 (steps 1920/17 = 112 and 1080/17 = 63, truncated;
+240x135 layers; synthetic). With 14 planes on output 102 in the cut view (13
+for layers), `combo-7-layers` is an accepted-shape case and the 16-layer frame
+is beyond the planes the Rust planners see. libliftoff sees all 18.
+
+Board run: `docs/liftoff-board-reterminal-2026-12-14.md` (TEST_ONLY only,
+plain mode, observed 2026-12-14). No fake-driver replay of this file was
+made.
+
 ## Notes
 
 - Fake-driver results (both model settings) are not a finding of this item;
