@@ -11,6 +11,10 @@ unsignalled fence and after the fence is signalled.
 HWL_KVM_URL=... sh scripts/fence-step-snap.sh [--baseline LABEL] [-l 'LABEL=DELAY ...'] [-n SHOTS] OUTDIR
 ```
 
+```sh
+... | sh scripts/fence-step-snap.sh -d STILLDIR [-m MANIFEST] [--baseline LABEL] [-l 'LABEL=DELAY ...'] OUTDIR
+```
+
 POSIX sh. Address and login are the `HWL_KVM_*` variables of
 `scripts/kvm-snapshot.sh`; they come only from the environment. The snapshot
 command's output is discarded, so no URL or credential is ever printed.
@@ -65,3 +69,37 @@ synchronised. A picture is placed against the hold by the delay and by the
 order of the records, not by comparing the two clocks. A picture alone is not
 proof: judge it together with the harness log
 (`scripts/fence-frame-colour.py` gives the colour match only).
+
+## Offline mode (`-d`)
+
+For machines with no HTTP access to the KVM: stills were already captured
+(for example by the leased display-observation tool) and are only labelled.
+`-d STILLDIR` replaces the snapshot command; nothing is run or fetched, and
+`-n`, `HWL_KVM_SNAPSHOT` and the delays in the label list are ignored (the
+label list still selects which labels count). Stills must be JPEG, because
+the readers want `.jpg` names.
+
+- Stdin is read as usual and passed through. For each `step label=L` record
+  with `L` in the list, the still for `L` is copied to
+  `OUTDIR/<seq>-L.jpg` (`<seq>` counts the listed records, as in HTTP mode),
+  so the output layout, `snaps.log` format and file names are the ones
+  `scripts/fence-frame-colour.py` and `scripts/fence-screen-page-skeleton.py`
+  read. `t_ns` is the harness time of the step; `start` and `end` are the
+  time of the copy, not of the capture.
+- The still for `L` is `STILLDIR/L.jpg` (or `.jpeg`, any case), so
+  `implicit-hold-start.jpg`, `implicit-hold-signalled.jpg` and any `-l` label
+  work. A manifest `-m FILE` can map labels to other file names inside
+  STILLDIR, one `LABEL=FILE` per line (`#` comments allowed); a manifest entry
+  wins over the name rule, and a file name that is not a plain name is
+  refused.
+- A listed record without a still gets a `snaps.log` line with `status=1
+  file=-` and no picture.
+- With no `step` record on stdin (for example `</dev/null`), the stills found
+  for the labels in the list are labelled in list order with `t_ns=-`; labels
+  without a still are skipped.
+- `--baseline LABEL` copies the still for `LABEL` as `000-LABEL.jpg`.
+- `-m` without `-d`, or a `-d` that is not a directory, is a usage error
+  (exit 2).
+
+The timing caveat above applies more strongly: which moment a still shows is
+decided by whoever captured it, not by this script.
