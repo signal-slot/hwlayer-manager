@@ -232,7 +232,123 @@ signal; the `fence-hold` scenario has no option for that (read from source,
 
 SCREEN-HELD FRAME-A 1 of 1 kept stills (20 s into the 30 s hold of run 2) judged frame-a, matching the harness log (B committed, not latched, A not released) (observed 2026-12-13)
 
-SCREEN-SIGNALLED NO-PICTURE 1 of 1 kept stills (8 s after the signal of run 2) shows a uniform dark picture; the harness exited under 0.25 s after the signal, so frame B was not on screen when the still was taken (observed 2026-12-13)
+SCREEN-SIGNALLED FRAME-B 1 of 1 kept stills (8.6 s after the signal of run 2 of the second run, with frame B held 20 s after the signal) judged frame-b, matching the harness log (b_presented_after_signal=true, fence-hold-frame-b-shown); the first run's verdict for this line was NO-PICTURE, kept above as history (observed 2026-12-13)
+
+## Second run: frame B held after the signal
+
+Added 2026-12-14 board time; the page keeps its dated name and the
+`observed 2026-12-13` tag of plan #429. The board clock read 2026-12-14
+04:18Z to 04:21Z. This section records a rerun of F1 with the new
+`--hold-after-signal-ms` option of `drm-harness` (item `harness-hold-after`),
+which keeps frame B on screen after the signal. Frame B was seen on the KVM.
+Portability evidence only: it claims nothing about M1, M2 or M3. A picture
+alone is not proof; each still below is judged with the harness log.
+
+The files of the first run are unchanged. New raw files carry `hold-after` in
+their names. Build: the same `scripts/cross-aarch64.sh` command as above from
+commit `a5dd97cf72c1b44e3deb10049a85ff37546a1902`, 1902312 bytes, sha256
+`55c308f1dffb4bd14d95598df452c9c77698220cd6014c0e79735a893af5125b` (the same sum on
+the board). Same board, kernel, output `HDMI-A-1` and `display-guard.sh`
+wrapper as the first run; weston was stopped for the runs.
+
+Three runs (observed 2026-12-13), all in `run-output-hold-after.txt`:
+
+| Run | Command line options | Verdict line |
+| --- | --- | --- |
+| 2 (stills) | `fence-hold --hold-ms 20000 --hold-after-signal-ms 20000` | `fence-hold PASS no latch for 20000 ms, frame A kept on its planes` |
+| 3 (spec) | `fence-hold --hold-ms 5000 --hold-after-signal-ms 10000` | `fence-hold PASS no latch for 5000 ms, frame A kept on its planes` |
+| 4 (F4) | `fence-timeout --hold-ms 5000 --hold-after-signal-ms 0` | `fence-timeout PASS below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no` |
+
+The "run 2" name continues the first run's numbering only inside this
+section. A 5000 ms hold (run 3) is too short for this KVM, so the stills come
+from the 20 s run, as the first run's page said it would have to.
+
+**Harness step lines of the stills run** (harness log, observed 2026-12-13;
+board UTC when each line was seen is in `run-output-hold-after.txt`):
+
+```
+step label=fence-hold-start expect="frame A: red rectangle over green full screen" t_ns=353197420020
+step label=fence-hold-end expect="frame A: red rectangle over green full screen" t_ns=373197530643
+FENCE-SIGNAL scenario=fence-hold rep=1 submission=2 t_ns=373197567310
+step label=fence-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=373197603269
+fence_hold hold_ms=20000 b_latched_in_hold=false a_released_in_hold=false b_dropped=false b_presented_after_signal=true
+step label=fence-hold-frame-b-shown expect="frame B: blue rectangle over yellow full screen" t_ns=373213759768
+step label=fence-hold-frame-b-hold-end expect="frame B: blue rectangle over yellow full screen" t_ns=393213858901
+```
+
+Hold 20000.1 ms; B latched 16.2 ms after the signal; B then stayed on the
+planes 20000.1 ms (observed 2026-12-13). Board UTC: hold start 04:19:05.84,
+signal 04:19:25.84, B-hold end 04:19:45.83. Run 3 gave the same step lines
+with a 5000 ms hold and a 10000 ms B hold (`t_ns` 421064307087 to
+436080691628), `fence_hold ... b_latched_in_hold=false a_released_in_hold=false
+b_dropped=false b_presented_after_signal=true`, and `trace-check` `latched 2`,
+`dropped 0`. Run 4 (F4) gave `latch_timeout 1`, `dropped 0`, exit 0, the same
+as in the first run.
+
+**How the stills were taken.** As in the first run: `HWL_KVM_URL` was not in
+the lease, so the KVM's MCP picture tool (`cube_screenshot`) was used, not
+`scripts/fence-step-snap.sh`. The host and the board clocks agreed to the
+second when compared once (host 04:19:14.07, board `date -u` 04:19:14). Times
+below are the host time of the call. The files were stripped with
+`scripts/strip-photo-meta.py` (one segment removed from each).
+
+| Host UTC | Seen in the log window | Colour judge | Kept as |
+| --- | --- | --- | --- |
+| 04:19:09 and 04:19:11 | hold 3.5 s and 5.7 s in | none, weston wallpaper (stale: a picture from before the run) | not kept |
+| 04:19:11.9 | hold, 6 s in of 20 s | A `bottom=39,209,32 top=196,10,31` | `hold-after-held-6s.jpg` |
+| 04:19:31.1 and 04:19:31.4 | 5.3 s after the signal | A (stale, see below) | `hold-after-signalled-5s-stale.jpg` (the second) |
+| 04:19:34.2 and 04:19:34.4 | 8.3 s and 8.6 s after the signal | B `bottom=220,221,21 top=19,41,126` (both) | `hold-after-frame-b-8s.jpg` (the second) |
+
+Judged by `scripts/fence-frame-colour.py`, output in
+`frame-judge-hold-after.txt` (observed 2026-12-13). Frame B against the
+reference: `bottom` yellow `220,221,21`, `top` blue `19,41,126`; it differs
+from frame A in every channel, so this KVM tells A from B (observed
+2026-12-13).
+
+| File | Follows step | Judged frame | Expected frame |
+| --- | --- | --- | --- |
+| [`hold-after-held-6s.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-held-6s.jpg) | `fence-hold-start` | frame-a | frame A |
+| [`hold-after-signalled-5s-stale.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-signalled-5s-stale.jpg) | `fence-hold-signalled` | frame-a | frame B (not matched: stale) |
+| [`hold-after-frame-b-8s.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-frame-b-8s.jpg) | `fence-hold-frame-b-shown` | frame-b | frame B |
+
+**Reading the pictures with the harness log.**
+
+- *Held.* The still at 6 s into the hold shows frame A. The harness log for
+  that window has frame B committed with an unsignalled `IN_FENCE_FD` and no
+  latch, A not released. Screen and log agree: the previous frame stayed
+  (observed 2026-12-13).
+- *After the signal.* The harness log has B latched 16.2 ms after the signal
+  and B held on the planes until 04:19:45.83. The still at 8.6 s after the
+  signal shows frame B, within that window. Screen and log agree: frame B was
+  on screen after the signal (observed 2026-12-13).
+- *The stale still.* A still taken 5.3 s after the signal, inside the same B
+  hold, still shows frame A. The log has B on the planes then, so this picture
+  is an older capture, not the screen at that moment. This is the same
+  stale-capture effect as in the first run. The KVM took more than 5.3 s and
+  less than 8.3 s to show the signal's effect here. How long its lag is, and
+  whether it varies, are not measured. It is the reason a 5000 ms hold
+  (run 3) is too short for this KVM and why a still is judged with the log
+  (observed 2026-12-13).
+- *Run 3 pictures, not kept.* Two stills taken 1.4 s and 1.8 s into run 3's
+  hold showed frame B, which was B of run 2 still held by the KVM, since run 3
+  had only just started (observed 2026-12-13). They say nothing about run 3,
+  and no screen claim is made for it.
+
+Not measured: whether the flip itself (the signal to the first B picture)
+appeared on screen within a frame time, the screen during run 3 and run 4,
+and any output other than `HDMI-A-1`. The fence source was `sw_sync`, not a
+producer. The board was left with weston running and the work directory
+removed, as in the first run (observed 2026-12-13); `weston` was running
+again and no `drm-harness` process was left, and `/tmp` listed the entries it
+had before.
+
+Raw files of this run, in
+[`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026-12-13/):
+`run-output-hold-after.txt` (runs 2 to 4, harness logs, step-watcher times,
+`trace-check` counters), `exit-status-hold-after.txt`,
+`frame-judge-hold-after.txt` and the three `hold-after-*.jpg` stills. No new
+`fence-caps` file: the plane and CRTC property lines are in the harness logs,
+unchanged from `fence-caps.txt`.
 
 ## Build and board
 
@@ -308,7 +424,7 @@ taken: not measured.
 - This is portability evidence only. It claims nothing about M1, M2 or M3.
 - **One board, one run of each kind.** The colour judge tells two test frames
   apart. It does not say the picture is correct in any other way.
-- **Not measured: frame B on screen.** See "Screen verdicts".
+- **Frame B on screen** was not seen in the first run (see "Screen verdicts"); the second run saw it, see "Second run".
 - **Not measured: run 1 on screen.** The run 1 stills cannot be placed in its
   5000 ms hold (not measured).
 - **Not measured: timing.** This covers when the flip appeared on screen
