@@ -9,8 +9,8 @@ change. The board stays as found. Earlier pages:
 
 ## Portability evidence only
 
-This is portability evidence (SoW §5.4, §10). It counts toward none of M1, M2
-or M3, and no row of this page satisfies an acceptance condition of them.
+This is portability evidence (SoW §5.4, §10). It counts toward none of
+M1, M2 or M3, and no row of this page satisfies an acceptance condition of them.
 
 Tags: **observed 2026-12-14** (seen in this session), **not run**.
 
