@@ -46,13 +46,50 @@ Kernel source: the Raspberry Pi kernel tree, branches `rpi-6.18.y` and
 - `CONFIG_SW_SYNC` is a `bool` that depends on `DEBUG_FS` and `SYNC_FILE`
   (`drivers/dma-buf/Kconfig`); it cannot be loaded as a module.
 
+## v3d job fence, read from source
+
+Question: can userspace on a stock kernel get a sync_file fence through v3d
+that it holds and then signals at a time it chooses, or one that never
+signals? Answer: **no**. Tree: `raspberrypi/linux` branch `rpi-6.18.y`, read
+from source on 2026-12-14.
+
+- Waits (read from source): `v3d_job_init()` in
+  `drivers/gpu/drm/v3d/v3d_submit.c` adds each `in_sync` (and each multisync
+  `in_syncs` entry) with `drm_sched_job_add_syncobj_dependency(..., 0)`. In
+  `drivers/gpu/drm/scheduler/sched_main.c` that calls
+  `drm_syncobj_find_fence(file, handle, point, 0, &fence)`: flags `0`, so
+  `DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT` is not set. In
+  `drivers/gpu/drm/drm_syncobj.c`, `drm_syncobj_find_fence()` on a syncobj with
+  no fence returns `-EINVAL` instead of waiting for a fence to appear. A
+  syncobj with no fence therefore cannot hold a job; `v3d_job_init()` only
+  tolerates `-ENOENT`, so the submit fails. The wait-for-submit path exists
+  only in the wait ioctls (`drm_syncobj_array_wait_timeout()`), not in v3d's
+  dependency path.
+- Export (read from source): `drm_syncobj_export_sync_file()` also calls
+  `drm_syncobj_find_fence(..., 0, ...)` and fails when the syncobj holds no
+  fence, so an empty syncobj yields no sync_file. `DRM_IOCTL_SYNCOBJ_SIGNAL`
+  (`drm_syncobj_signal_ioctl()`) only assigns an already signalled null fence
+  (`drm_syncobj_assign_null_handle()`), it never creates a pending one.
+- Signal (read from source): the only fence v3d puts in an `out_sync` syncobj
+  is the job's scheduler finished fence. `v3d_push_job()` takes
+  `job->base.s_fence->finished`, and
+  `v3d_attach_fences_and_unlock_reservation()` stores it with
+  `drm_syncobj_replace_fence()`. It signals when the GPU job completes (or the
+  scheduler fails it). No v3d ioctl signals it or delays it; its time follows
+  the GPU job, not the caller.
+- Together: a fence obtainable through v3d exists only after a real GPU job
+  was submitted, signals when that job ends, and cannot be held or kept
+  pending on request. It is not a userspace-controlled hold, so it is not a
+  fence source for F1, F2, F3a, F4 or the implicit hold. No hold or
+  signal time exists to report for this section (read from source only).
+
 ## Verdict per candidate
 
 | Candidate | Source says | Board fact | Usable without a config change? |
 | --- | --- | --- | --- |
 | `sw_sync` | needs `CONFIG_SW_SYNC=y`, a rebuild | not set on both boards, observed 2026-12-14 | **No** on both boards. |
 | vgem attach/signal + `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` | a userspace-held fence on a dma-buf, released at will; the export ioctl is compiled in | `CONFIG_DRM_VGEM` not set and no vgem module shipped on either board, observed 2026-12-14 | **No** on both boards. The source mechanism is sound (read from source), but there is no `vgem.ko` to load. |
-| v3d job fence | a job fence is the scheduler's finished fence; no ioctl signals it, CPU jobs return no fence, and the submit path takes waits only from syncobjs (inferred: no release-at-will hold) | v3d is present on both boards (observed 2026-12-12) | **No**: not a userspace-controlled hold, and needs a GPU command stack. |
+| v3d job fence | a job fence is the scheduler's finished fence; no ioctl signals it, CPU jobs return no fence, and the submit path takes waits only from syncobjs (read from source, see the v3d section below) | v3d is present on both boards (observed 2026-12-12) | **No**: not a userspace-controlled hold, and needs a GPU command stack. |
 | DRM syncobj to sync_file | export of an empty or unsubmitted syncobj point fails with `-EINVAL` (read from source) | not board-dependent | **No**: no unsignalled fence to start from. |
 
 ## Harness and guard
