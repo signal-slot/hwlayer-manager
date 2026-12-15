@@ -1,0 +1,17 @@
+# Written 2026-12-15 from the output of `run` on the host (libliftoff c4226a7, fake DRM model), after
+# checking each frame against the scaling rule in src/model.rs (scale_exceeds: dst/src <= up/2^16 and
+# src/dst <= down/2^16, per axis). Synthetic: no board, no hardware claim.
+# Calibrates: per-plane scaling= limits (L-c) in the 4x to 8x range. Plane 11 is a 4x plane
+# (up/down 0x40000, the RK3588 Cluster limit), planes 12 and 13 are 8x planes (0x80000, Esmart),
+# plane 10 cannot scale. Layer 0 is full-output and unscaled (plane 10); layer 1 is the 32x32
+# buffer scaled by the factor in the frame name, so the limit of each plane class is crossed at a known point.
+# x2: both plane classes can take it. x4: exactly the 4x limit, still accepted by plane 11.
+# x5: beyond 4x, only planes 12 or 13 fit (core picks 12). x8: exactly the 8x limit, accepted.
+# x9: beyond every plane. structural: the core side knows the file's scaling and rejects, libliftoff
+#   (structural model) does not check scaling and accepts: liftoff-only. full: both reject
+#   (libliftoff places 1 of 2 layers, the rest goes to composition).
+x2  structural=both-accept full=both-accept
+x4  structural=both-accept full=both-accept
+x5  structural=both-accept full=both-accept
+x8  structural=both-accept full=both-accept
+x9  structural=liftoff-only full=both-reject
