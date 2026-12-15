@@ -5,7 +5,7 @@ board (POSIX sh, busybox-compatible) from a directory holding the
 `drm-harness` binary; every output goes to the output directory.
 
     HOLD_MS=3000 DEVICE=/dev/dri/cardN \
-      sh panthor-board-run.sh ./drm-harness ./panthor-out
+      sh panthor-board-run.sh ./drm-harness /tmp/panthor-out
 
 `HOLD_MS` is the hold of the fence runs, default 3000. **Above 4000 (or not a
 whole number, or 0) it is refused with exit 2 before anything runs**: the
@@ -49,8 +49,8 @@ writes only to the output directory. The caller removes it.
    board.
 2. Copy `drm-harness`, `panthor-board-run.sh`, `display-guard.sh` and
    `check-fence-order.sh` into one directory on the board.
-3. On the board: `HOLD_MS=3000 sh panthor-board-run.sh ./drm-harness ./out`.
-4. Fetch `./out` to the host, then remove it on the board.
+3. On the board: `HOLD_MS=3000 sh panthor-board-run.sh ./drm-harness /tmp/panthor-out`.
+4. Fetch `/tmp/panthor-out` to the host, then remove it on the board.
 5. On the host: `scripts/panthor-run-summary.py` on the fetched directory;
    run `scripts/check-fence-order.sh` there if `fence-order.txt` says skipped.
 6. Confirm the display is active again (the restore line in the run output).

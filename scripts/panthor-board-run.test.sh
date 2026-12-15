@@ -32,7 +32,7 @@ harness panthor-probe
 guard stop
 harness fences --fence-source panthor --hold-ms 3000 --trace $t/o1/fences-trace.txt
 harness fences --fence-source panthor --hold-ms 5000
-harness implicit-sync --fence-source panthor --hold-ms 3000
+harness implicit --fence-source panthor --hold-ms 3000
 guard restore"
 check order "$(cat "$CALL_LOG")" "$want"
 for f in environment.txt fence-caps.txt panthor-probe.txt fences.txt fences-hold5000.txt implicit-sync.txt exit-status.txt fence-order.txt; do
