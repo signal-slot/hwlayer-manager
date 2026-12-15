@@ -32,6 +32,16 @@ Any line matching one of these extended regexes fails:
 
 Version strings such as `6.6.23` have only three dotted parts and do not match. A four-part version (three numbers and a fourth dot-separated number) or build id would match; write it with three parts.
 
+## Check (c): required claims on dated pages
+
+Applies only to files whose basename matches `liftoff-board-*-YYYY-MM-DD*.md` or `liftoff-board-comparison-*.md`. Findings:
+
+1. the file lacks the phrase `portability evidence` (any case), reported at line 1;
+2. a line mentions `M1`, `M2` or `M3` (word-bounded, upper case) together with a claiming verb (`meets`, `passes`, `satisfies`, `achieves`, `demonstrates`, `evidence for`, `claimed for`, any case) and has no negation word (`no`, `not`, `never`, `outside`, `without`, word-bounded). So `No M1, M2 or M3 claim is made` passes;
+3. the first markdown heading has no ISO date (or the file has no heading).
+
+The check is line-based: a claim split over two lines is not seen.
+
 ## Test data
 
-`scripts/testdata/liftoff-report-lint/`: `pass.md` (dated and `not measured` timings, a version string), `fail-undated.md` (a table row and a sentence without a date), `fail-private.md` (an address, a UART path, two logins). The address, path and hosts there are fake examples.
+`scripts/testdata/liftoff-report-lint/`: `pass.md` (dated and `not measured` timings, a version string), `fail-undated.md` (a table row and a sentence without a date), `fail-private.md` (an address, a UART path, two logins). Check (c) samples: `liftoff-board-test-2026-12-14.md` (passes), `liftoff-board-nophrase-...`, `liftoff-board-claim-...`, `liftoff-board-nodate-...` (each fails one rule). The address, path and hosts there are fake examples.
