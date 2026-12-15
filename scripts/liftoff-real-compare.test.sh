@@ -59,8 +59,19 @@ cp $D/comp-equal.result $T/a/result.txt; cp $D/comp-equal.result $T/b/result.txt
 sed -i 's/ liftoff_comp=[^ ]*//' $T/a/result.txt $T/b/result.txt
 printf 'frame 0 comp-moved liftoff verdict=accept comp=33\nframe 1 comp-equal liftoff verdict=accept comp=57\nframe 2 comp-absent liftoff verdict=accept comp=-\n' > $T/b/liftoff.out
 out=$(run $T/a/result.txt $T/b/result.txt) || bad "liftoff.out exit"
-has "| n/a/57 | 33/57 | changed |" "liftoff.out comp joined"
+has "| n/a/57 | 33/57 | comp-unknown |" "liftoff.out comp joined; missing side is comp-unknown, not changed"
 rm -rf "$T"
+
+# a run without comp= data on one side: comp-unknown, never changed or comp-split
+out=$(run $D/comp-na.result $D/comp-split.result) || bad "comp-na exit"
+has "| 0 | comp-moved | accept | 2/3 | 0 | accept | 2/3 | 0 | same-split | same-split | n/a/57 | 33/57 | comp-unknown |" "missing comp on old side is comp-unknown"
+has "| comp-unknown | 1 |" "count comp-unknown"
+has "| changed | 0 |" "comp-unknown is not counted as changed"
+has "| comp-split | 0 |" "comp-unknown is not counted as comp-split"
+out=$(run $D/comp-split.result $D/comp-na.result) || bad "comp-na rev exit"
+has "| 33/57 | n/a/57 | comp-unknown |" "missing comp on new side is comp-unknown"
+out=$(run $D/comp-na.result $D/comp-na.result) || bad "comp-na self exit"
+has "| comp-unknown | 0 |" "both sides unknown and equal is not comp-unknown"
 
 for f in $D/malformed.result /nonexistent; do
   run $D/old.result "$f" >/dev/null 2>&1

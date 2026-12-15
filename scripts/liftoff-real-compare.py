@@ -7,7 +7,7 @@ Usage:
 Markdown output: a header-key table (old vs new), one row per frame matched by
 frame index and name (libliftoff verdict / placed / composed, agreement class,
 comp plane libliftoff/advise per side,
-change = same | changed | comp-split | newly-compared | no-longer-compared | only-old | only-new), and counts per change kind.
+change = same | changed | comp-split | comp-unknown | newly-compared | no-longer-compared | only-old | only-new), and counts per change kind.
 Timings are left out. Result-line keys it does not know are ignored.
 Exit 0 ok, 2 input error. Python 3 standard library only.
 """
@@ -19,7 +19,7 @@ import sys
 DONE_RE = re.compile(r"^done frames=(\d+)$")
 
 
-CHANGES = ("same", "changed", "comp-split", "newly-compared", "no-longer-compared", "only-old", "only-new")
+CHANGES = ("same", "changed", "comp-split", "comp-unknown", "newly-compared", "no-longer-compared", "only-old", "only-new")
 
 
 class InputError(Exception):
@@ -166,7 +166,8 @@ def render(old, new, ol, nl):
                 ch = "changed"
             if ch == "same":
                 if comp_pair(o) != comp_pair(n):
-                    ch = "changed"  # the composition target moved to another plane
+                    # comp data missing on one side (n/a): not measured, so neither same nor changed
+                    ch = "comp-unknown" if "n/a" in comp_pair(o) + comp_pair(n) else "changed"  # the composition target moved to another plane
                 elif comp_split(comp_pair(o)) or comp_split(comp_pair(n)):
                     ch = "comp-split"  # unchanged, but libliftoff and advise differ in the run
         counts[ch] += 1

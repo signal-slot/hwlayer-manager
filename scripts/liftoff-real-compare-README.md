@@ -13,7 +13,7 @@ Output (markdown): a table of the header keys of both files (versions, date,
 origin); one row per frame, matched by frame index and name, with the
 libliftoff verdict, placed and composed of each side, the agreement class of
 each side, and `change`: `same` (verdict, placed, composed and class equal),
-`changed`, `comp-split` (see below), `newly-compared` (libliftoff skipped or not run before, a verdict now: the case of a `liftoff-modeset on` run against a pre-fix run with `skipped:crtc-inactive`; not an error), `no-longer-compared` (the reverse), `only-old`, `only-new`; then counts per change kind. A frame whose
+`changed`, `comp-split` and `comp-unknown` (see below), `newly-compared` (libliftoff skipped or not run before, a verdict now: the case of a `liftoff-modeset on` run against a pre-fix run with `skipped:crtc-inactive`; not an error), `no-longer-compared` (the reverse), `only-old`, `only-new`; then counts per change kind. A frame whose
 index or name differs between the files shows as one `only-old` and one
 `only-new` row.
 
@@ -25,7 +25,13 @@ plane (`liftoff_comp=`, or `comp=` in the C driver's `liftoff.out`) and advise's
 the file does not carry the value. The pair counts in the verdict:
 
 - a frame that is otherwise `same` but whose pair differs between old and new
-  (e.g. `33/57` against `45/57`) is `changed`;
+  (e.g. `33/57` against `45/57`, both known) is `changed`;
+- a frame otherwise `same` where the pair differs and either side has `n/a` in it
+  (an old run made before the `comp=` opt-in, or one without `liftoff.out`:
+  `n/a/57` against `33/57`) is `comp-unknown`. The composition plane was not
+  measured on one side, so this is neither `same` nor a split and never counts as
+  `changed` or `comp-split`; the summary has its own `comp-unknown` row. If both
+  sides carry the same `n/a`, the frame stays `same` (nothing to compare);
 - a frame otherwise `same` where, within one run, both values are known and
   differ (libliftoff `33`, advise `57`) is `comp-split`, a new change value with
   its own summary row, so `same-split` no longer hides it. `comp-split` is
