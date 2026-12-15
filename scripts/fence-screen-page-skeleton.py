@@ -16,6 +16,9 @@ VERDICT = re.compile(r"^\s*VERDICT\s+fence-(hold|signal|error|badfd|timeout)"
                      r"\s+(PASS|FAIL|BLOCKED)\s+\S")
 STEP = re.compile(r'^step\s+label=(\S+)\s+expect="([^"]*)"\s+t_ns=(\d+)\s*$')
 SOURCE = re.compile(r"^FENCE-SOURCE\s+[A-Za-z0-9_=. ,:()-]+$")
+PROBE_CHECKS = ("hold", "gpu-release", "cpu-release", "destroy-status", "timeout-hold")
+PROBE = re.compile(r"^\s*PANTHOR-PROBE\s+(hold|gpu-release|cpu-release|destroy-status|timeout-hold)"
+                   r"\s+(PASS|FAIL|BLOCKED)\s+\S")
 JPG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.jpg$", re.I)
 FRAMES = ("frame-a", "frame-b", "no-picture", "unknown")
 # Anything that looks like an address, login or host name is never copied.
@@ -57,8 +60,13 @@ def parse_run(text):
     verdicts = {s: [] for s in SCENARIOS}
     source = None
     steps = []  # (label, expect, t_ns) in file order
+    probes = {c: [] for c in PROBE_CHECKS}
     for line in text.splitlines():
         line = line.rstrip("\r")
+        m = PROBE.match(line)
+        if m:
+            probes[m.group(1)].append(line.strip())
+            continue
         m = VERDICT.match(line)
         if m:
             verdicts[m.group(1)].append(line.strip())
@@ -69,7 +77,7 @@ def parse_run(text):
         m = STEP.match(line.strip())
         if m:
             steps.append((m.group(1), m.group(2), int(m.group(3))))
-    return verdicts, source, steps
+    return verdicts, source, steps, probes
 
 
 def parse_judge(text):
@@ -131,11 +139,13 @@ def source_name(sline):
     if len(parts) < 2:
         return None
     name = parts[1].lower()
-    return name if name in ("sw_sync", "vgem", "none") else None
+    if name == "none" and re.search(r"\breason=panthor-", sline):
+        return "panthor-none"
+    return name if name in ("sw_sync", "vgem", "panthor", "none") else None
 
 
 def render(board, date, rawname, rawdir, run, judge_name, judge, stills):
-    verdicts, source, steps = run
+    verdicts, source, steps, probes = run
     present = {f for f in os.listdir(rawdir)}
     labels = [s[0] for s in steps]
     out = []
@@ -145,6 +155,11 @@ def render(board, date, rawname, rawdir, run, judge_name, judge, stills):
     if src == "vgem":
         held = ("a `vgem` fence (a vgem BO fence exported as a sync_file with "
                 "`DMA_BUF_IOCTL_EXPORT_SYNC_FILE`) was held")
+    elif src == "panthor":
+        held = ("a `panthor` fence (a GPU wait job on a panthor command stream "
+                "group, its syncobj exported as a sync_file) was held")
+    elif src == "panthor-none":
+        held = "no panthor fence source could be opened, so no fence was held"
     elif src == "none":
         held = "no fence source was available, so no fence was held"
     elif src is None:
@@ -201,11 +216,42 @@ def render(board, date, rawname, rawdir, run, judge_name, judge, stills):
           "these results say how this kernel's display driver treats the "
           "fence, nothing about a GPU, decoder or camera.")
         w("")
+    elif src == "panthor":
+        w("The fence source is a GPU wait job on a panthor command stream "
+          "group, a real producer fence; its release is a GPU job or a CPU "
+          "write, and `GROUP_DESTROY` ends it with an error. Holds are limited "
+          "to 4000 ms; a longer `--hold-ms` makes the hold scenarios BLOCKED "
+          "with that limit as the reason, never a pass.")
+        w("")
+    elif src == "panthor-none":
+        w("No panthor fence source could be opened (the reason is on the "
+          "line above), so the fence scenarios are BLOCKED: nothing here "
+          "says how the display driver treats a GPU fence.")
+        w("")
     elif src == "none":
         w("No fence source was available on this kernel, so the fence "
           "scenarios are BLOCKED: nothing here says how the display driver "
           "treats a fence.")
         w("")
+    if any(probes.values()):
+        w("## Panthor probe")
+        w("")
+        w("The `PANTHOR-PROBE` lines, copied from `run-output.txt` (observed %s):" % date)
+        w("")
+        w("```")
+        missing = []
+        for c in PROBE_CHECKS:
+            line = safe(probes[c][0]) if probes[c] else None
+            if line is None:
+                missing.append(c)
+            else:
+                w(line)
+        w("```")
+        w("")
+        if missing:
+            w("Not in the run output (not measured, or withheld): %s."
+              % ", ".join("`%s`" % c for c in missing))
+            w("")
     w("## Harness steps")
     w("")
     tmap = {}

@@ -31,8 +31,17 @@ per still, `<file>.jpg <frame-a|frame-b|no-picture|unknown>`; blank lines and
 `VERDICT fence-<s> BLOCKED not in run output`); the `FENCE-SOURCE` line, with
 wording that follows the source it names: `sw_sync` (a software timeline),
 `vgem` (a vgem BO fence exported as a sync_file with
-`DMA_BUF_IOCTL_EXPORT_SYNC_FILE`) or `none` (no fence source, scenarios
-BLOCKED). `sw_sync` and `vgem` pages carry "not a producer"; a log with no
+`DMA_BUF_IOCTL_EXPORT_SYNC_FILE`), `panthor` (a GPU wait job on a panthor
+group; a real producer, so no "not a producer", and the 4000 ms hold limit is
+named) or `none` (no fence source, scenarios BLOCKED; a
+`reason=panthor-...` such as `panthor-not-present` or
+`panthor-setup-failed-<step>` gets panthor wording). A hold-limit BLOCKED
+verdict is a normal VERDICT line and is copied as it is. If the log has
+`PANTHOR-PROBE <check> PASS|FAIL|BLOCKED <details>` lines (checks `hold`,
+`gpu-release`, `cpu-release`, `destroy-status`, `timeout-hold`) the page gets a
+"Panthor probe" section with the first line of each check, in that order; checks
+without a line are listed as not in the run output; no such lines, no section.
+`sw_sync` and `vgem` pages carry "not a producer"; a log with no
 recognised `FENCE-SOURCE` line gets neutral wording. The `sw_sync` page is
 unchanged from before the source was read from the log; the hold step records and hold
 length; a table of stills (file, step, judged frame, expected frame from the

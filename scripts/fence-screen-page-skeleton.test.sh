@@ -100,6 +100,38 @@ mk nosrc full && {
     count nosrc 'sw_sync' 0 "none page does not name sw_sync"
 }
 
+# panthor source: real producer wording, probe section, hold-limit BLOCKED
+mk panthor full && {
+    sed 's/^FENCE-SOURCE sw_sync/FENCE-SOURCE panthor/; s/^VERDICT fence-timeout .*/VERDICT fence-timeout BLOCKED hold limit 4000 ms of the panthor source (--hold-ms 5000)/' \
+        "$fx/full/$N/run-output.txt" >"$tmp/panthor/$N/run-output.txt"
+    cat >>"$tmp/panthor/$N/run-output.txt" <<'EOP'
+PANTHOR-PROBE hold PASS wait job pending for 3000 ms
+PANTHOR-PROBE gpu-release PASS released by a GPU job
+PANTHOR-PROBE destroy-status FAIL status 0 after GROUP_DESTROY at 192.0.2.1
+EOP
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/panthor/$N" -o "$tmp/panthor/$N.md"
+    lints panthor
+    has panthor '^FENCE-SOURCE panthor reason=opened$' "panthor source line"
+    has panthor 'a `panthor` fence (a GPU wait job' "panthor intro"
+    count panthor 'not a producer' 0 "panthor is a producer"
+    count panthor 'sw_sync' 0 "panthor page does not name sw_sync"
+    has panthor '^VERDICT fence-timeout BLOCKED hold limit 4000 ms' "hold-limit BLOCKED copied"
+    has panthor '^## Panthor probe$' "probe section"
+    has panthor '^PANTHOR-PROBE hold PASS ' "probe hold"
+    has panthor '^PANTHOR-PROBE gpu-release PASS ' "probe gpu-release"
+    count panthor '^PANTHOR-PROBE' 2 "risky probe line withheld"
+    has panthor '`cpu-release`, `destroy-status`, `timeout-hold`' "missing probes listed"
+}
+
+# panthor BLOCKED reason: none line, no panthor source opened
+mk pnone full && {
+    sed 's/^FENCE-SOURCE sw_sync.*/FENCE-SOURCE none reason=panthor-setup-failed-group-create/' "$fx/full/$N/run-output.txt" >"$tmp/pnone/$N/run-output.txt"
+    python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/pnone/$N" -o "$tmp/pnone/$N.md"
+    has pnone '^FENCE-SOURCE none reason=panthor-setup-failed-group-create$' "panthor-none line"
+    has pnone 'no panthor fence source could be opened' "panthor-none intro"
+    count pnone 'Panthor probe' 0 "no probe section without probe lines"
+}
+
 # the fixtures hold no EXIF
 if grep -l 'Exif' "$fx"/*/"$N"/*.jpg >/dev/null 2>&1; then bad "fixture JPEG with EXIF"; else ok "fixtures: no EXIF"; fi
 
