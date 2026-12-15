@@ -21,6 +21,7 @@ Small hand-made inputs in the `xcheck 1` format of `docs/libliftoff-crosscheck.m
 | `all-planes.xcheck` | Search effort (smallest case) | a frame that uses every plane; both accept |
 | `more-layers.xcheck` | Contract | more layers than planes: partial allocation counts as rejected |
 | `scaled-group.xcheck` | Knowledge gap, scaling/groups | explicit `scaling` and `group` lines under `profile generic` |
+| `scaled-range.xcheck` | Scaling limits per plane (L-c) | one 4x plane and two 8x planes; layers scaled 2x, 4x, 5x, 8x, 9x cross each plane class's limit at a known point; only 9x is rejected under `full` |
 
 ## Use
 
