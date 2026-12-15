@@ -45,7 +45,7 @@ fn mounts() {
 fn reason(c: Choice) -> String {
     match c {
         Choice::None { reason } => reason,
-        Choice::SwSync | Choice::Vgem => panic!("expected none"),
+        Choice::SwSync | Choice::Vgem | Choice::Panthor => panic!("expected none"),
     }
 }
 

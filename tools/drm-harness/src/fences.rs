@@ -14,11 +14,16 @@
 //! ([`fence_source::VgemSource`]). Nothing is mounted, loaded or
 //! configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
-//! (`FENCE-WRITEBACK`), never used. Neither source can signal a fence with
-//! an error, so `fence-error` (F3a) is BLOCKED with them too. `fence-badfd`
-//! (F3b) needs no source. A `vgem` fence signals itself 10 s after it was
-//! made, so a hold (`--hold-ms`) above [`fence_source::VGEM_HOLD_LIMIT_MS`]
-//! is BLOCKED as a limit of that source ([`blocked_by_hold_limit`]).
+//! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
+//! source whose [`FenceSource::fail`] can end a fence with an error (the
+//! `panthor` source, [`fence_source::PanthorSource`]); `sw_sync` and `vgem`
+//! cannot, so with them it is BLOCKED `no fence source that can signal an
+//! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
+//! fence signals itself 10 s after it was made, and a `panthor` fence ends
+//! with an error at the 5 s job timeout, so a hold (`--hold-ms`) above the
+//! source's limit ([`fence_source::VGEM_HOLD_LIMIT_MS`],
+//! [`fence_source::PANTHOR_HOLD_LIMIT_MS`]) is BLOCKED as a limit of that
+//! source ([`blocked_by_hold_limit`]).
 //!
 //! All scenarios of one run share one engine session, so that submission
 //! ids never repeat within a log (`scripts/check-fence-order.sh`). Every
@@ -66,8 +71,8 @@ pub const SCENARIOS: [(&str, &str); 5] = [
     ),
     (
         "fence-error",
-        "F3a: a fence that signals an error; BLOCKED with sw_sync and vgem,\n\
-         \x20                 which cannot signal one",
+        "F3a: frame B with a fence that ended with an error (panthor);\n\
+         \x20                 BLOCKED with sw_sync and vgem, which cannot signal one",
     ),
     (
         "fence-badfd",
@@ -270,15 +275,23 @@ impl FenceGuard {
         Self { source, next: 0 }
     }
 
-    /// A new unsignalled fence and the point that signals it.
+    /// A new unsignalled fence and the point that signals it. The point is
+    /// used up also when the source fails to make the fence, so that a
+    /// source that had to release it (`panthor`) is not asked for it again.
     pub fn fence(&mut self) -> io::Result<(u32, OwnedFd)> {
         let point = self
             .next
             .checked_add(1)
             .ok_or_else(|| io::Error::other("timeline points exhausted"))?;
-        let fd = self.source.create(point)?;
         self.next = point;
+        let fd = self.source.create(point)?;
         Ok((point, fd))
+    }
+
+    /// Ends the fence of `point` with an error, if the source can (see
+    /// [`FenceSource::fail`]).
+    pub fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
+        self.source.fail(point)
     }
 
     /// Signals the fence of `point` (and every earlier one).
@@ -317,7 +330,8 @@ pub fn pick<S>(
     open: impl FnOnce() -> io::Result<S>,
 ) -> (Choice, Option<S>) {
     let mounted = fence_source::debugfs_mounted(proc_mounts);
-    if requested == Requested::None || !mounted {
+    // Only `auto` and `sw_sync` open the sw_sync node.
+    if !matches!(requested, Requested::Auto | Requested::SwSync) || !mounted {
         return (
             fence_source::choose(requested, mounted, NodeState::Missing),
             None,
@@ -366,6 +380,7 @@ pub fn source_name(choice: &Choice) -> &'static str {
     match choice {
         Choice::SwSync => "sw_sync",
         Choice::Vgem => "vgem",
+        Choice::Panthor => "panthor",
         Choice::None { .. } => "none",
     }
 }
@@ -401,6 +416,101 @@ pub fn blocked_by_source(scenario: &str, have_source: bool) -> Option<Verdict> {
         "fence-error" if have_source => Some(fence_judge::blocked_no_error_source()),
         _ if !have_source => Some(fence_judge::blocked_no_source()),
         _ => None,
+    }
+}
+
+/// A fence the source has already ended with an error, for F3a.
+pub struct ErroredFence {
+    /// Its point.
+    pub point: u32,
+    /// The `sync_file`.
+    pub fd: OwnedFd,
+    /// The error it ended with, positive (`ECANCELED` is 125).
+    pub errno: i32,
+}
+
+/// F3a's first step, before a session is opened or anything committed: a
+/// new fence, ended with an error through [`FenceSource::fail`]. A source
+/// that cannot do that (`sw_sync`, `vgem`) gives `BLOCKED no fence source
+/// that can signal an error`, its fence signalled at once; a source that
+/// fails gives a FAIL.
+pub fn prepare_error(g: &mut FenceGuard) -> Result<ErroredFence, Verdict> {
+    let (point, fd) = g
+        .fence()
+        .map_err(|e| Verdict::Fail(format!("create a fence: {e}")))?;
+    match g.fail(point) {
+        Ok(Some(errno)) => Ok(ErroredFence { point, fd, errno }),
+        Ok(None) => {
+            drop(fd);
+            match g.signal(point) {
+                Ok(()) => Err(fence_judge::blocked_no_error_source()),
+                Err(e) => Err(Verdict::Fail(format!("signal the timeline: {e}"))),
+            }
+        }
+        Err(e) => {
+            let _ = g.signal(point);
+            Err(Verdict::Fail(format!("end a fence with an error: {e}")))
+        }
+    }
+}
+
+/// The verdict a scenario gets before it runs, if any, and for F3a the
+/// errored fence it then runs with: BLOCKED without a source, F3a as
+/// [`prepare_error`] says, BLOCKED over the source's hold limit.
+pub fn pre_verdict(
+    name: &str,
+    guard: Option<&mut FenceGuard>,
+    source: &str,
+    hold_ms: u64,
+    limit_ms: Option<u64>,
+) -> (Option<Verdict>, Option<ErroredFence>) {
+    match (name, guard) {
+        ("fence-error", Some(g)) => match prepare_error(g) {
+            Ok(errored) => (None, Some(errored)),
+            Err(verdict) => (Some(verdict), None),
+        },
+        (_, guard) => (
+            blocked_by_source(name, guard.is_some())
+                .or_else(|| blocked_by_hold_limit(name, source, hold_ms, limit_ms)),
+            None,
+        ),
+    }
+}
+
+/// What F3a saw after frame B was handed with an errored fence.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ErrorObservation {
+    /// Validation or the commit refused frame B.
+    pub refused: bool,
+    /// Frame B was presented.
+    pub b_presented: bool,
+    /// Frame B's submission was dropped.
+    pub b_dropped: bool,
+    /// Frame A's buffers were released.
+    pub a_released: bool,
+}
+
+/// F3a (`docs/fences/imx95-board-check-design.md` §4): frame B must not be
+/// shown after an errored fence, and frame A must stay.
+pub fn judge_error(errno: i32, obs: ErrorObservation) -> Verdict {
+    if obs.b_presented {
+        Verdict::Fail("frame B shown after an errored fence".into())
+    } else if obs.a_released {
+        Verdict::Fail("frame A's buffers released after an errored fence".into())
+    } else if obs.refused {
+        Verdict::Pass(format!(
+            "errored fence (errno {errno}): frame B refused, frame A kept on its planes"
+        ))
+    } else if obs.b_dropped {
+        Verdict::Pass(format!(
+            "errored fence (errno {errno}): frame B dropped, frame A kept on its planes"
+        ))
+    } else {
+        Verdict::Pass(format!(
+            "errored fence (errno {errno}): frame B not shown within {} ms, frame A kept on \
+             its planes",
+            LATCH_TIMEOUT.as_millis()
+        ))
     }
 }
 
@@ -487,8 +597,13 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
     let mut session = None;
     let (mut passed, mut failed, mut blocked) = (0, 0, 0);
     for name in selected(scenario) {
-        let verdict = blocked_by_source(name, guard.is_some())
-            .or_else(|| blocked_by_hold_limit(name, source_name(&choice), fo.hold_ms, limit));
+        let (verdict, errored) = pre_verdict(
+            name,
+            guard.as_mut(),
+            source_name(&choice),
+            fo.hold_ms,
+            limit,
+        );
         let end = match verdict {
             Some(verdict) => FenceEnd {
                 verdict,
@@ -496,7 +611,15 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
             },
             None => end_of(
                 name,
-                run_one(name, options, fo, &mut session, scenario, guard.as_mut()),
+                run_one(
+                    name,
+                    options,
+                    fo,
+                    &mut session,
+                    scenario,
+                    guard.as_mut(),
+                    errored,
+                ),
             ),
         };
         println!("{}", fence_judge::verdict_line(name, &end.verdict));
@@ -529,7 +652,8 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
 
 /// Runs one scenario on the run's session (opened here if it is not yet),
 /// then signals every fence created so far and lets a commit still waiting
-/// on one latch. This runs after an error and a stop as well.
+/// on one latch. This runs after an error and a stop as well. `errored` is
+/// F3a's fence ([`pre_verdict`]).
 fn run_one(
     name: &str,
     options: &Options,
@@ -537,6 +661,7 @@ fn run_one(
     session: &mut Option<Session>,
     label: &str,
     mut guard: Option<&mut FenceGuard>,
+    errored: Option<ErroredFence>,
 ) -> Result<Verdict, String> {
     if session.is_none() {
         *session = Some(Session::open(options, label)?);
@@ -550,6 +675,10 @@ fn run_one(
         ("fence-hold", Some(g)) => hold(s, g, fo),
         ("fence-signal", Some(g)) => signal(s, g, fo),
         ("fence-timeout", Some(g)) => timeout(s, g, fo),
+        ("fence-error", Some(_)) => match errored {
+            Some(errored) => error(s, errored),
+            None => Ok(fence_judge::blocked_no_error_source()),
+        },
         _ => Ok(fence_judge::blocked_no_source()),
     };
     let cleanup = guard.map(|g| g.finish());
@@ -1072,6 +1201,63 @@ fn timeout(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Ver
     })
 }
 
+/// F3a: frame A, then frame B handed with a fence the source has already
+/// ended with an error. The harness, as the producer, then reports the
+/// error to the engine (`readiness_failed`) and records what the engine and
+/// the kernel did with frame B.
+fn error(s: &mut Session, errored: ErroredFence) -> Result<Verdict, String> {
+    const NAME: &str = "fence-error";
+    let ErroredFence { point, fd, errno } = errored;
+    let status = composition_fd::sync_file::file_info(std::os::fd::AsFd::as_fd(&fd))
+        .map_or_else(|e| format!("unknown ({e})"), |i| i.status.to_string());
+    let mut p = setup(s, NAME)?;
+    if let Some(id) = missing_in_fence(s, &p.a_plan) {
+        return Ok(fence_judge::blocked_missing_plane(id));
+    }
+    Record::new("fence_error_fence")
+        .field("point", point)
+        .field("errno", errno)
+        .field("sync_file_status", status)
+        .emit();
+    let mut obs = ErrorObservation::default();
+    let events = match commit_fenced(s, &mut p, NAME, fd) {
+        Ok(Fenced::Committed { submission, token }) => {
+            let failed = s.engine.readiness_failed(token);
+            Record::new("fence_error_readiness_failed")
+                .field("submission", submission.0)
+                .field(
+                    "result",
+                    failed.map_or_else(|e| describe(&e), |n| format!("{n} buffers")),
+                )
+                .emit();
+            step(&format!("{NAME}-after"), A_EXPECT);
+            let events = collect(s, LATCH_TIMEOUT.as_millis() as u64, |e| {
+                presented(e, submission).is_some() || dropped(e, submission)
+            })?;
+            obs.b_presented = presented(&events, submission).is_some();
+            obs.b_dropped = dropped(&events, submission);
+            events
+        }
+        Ok(Fenced::MissingPlane(id)) => return Ok(fence_judge::blocked_missing_plane(id)),
+        Err(e) if e.starts_with("validate B") || e.starts_with("commit B") => {
+            obs.refused = true;
+            Record::new("fence_error_refused").field("error", &e).emit();
+            step(&format!("{NAME}-after"), A_EXPECT);
+            collect(s, 50, |_| false)?
+        }
+        Err(e) => return Err(e),
+    };
+    obs.a_released = any_released(&events, &p.a_buffers);
+    Record::new("fence_error")
+        .field("errno", errno)
+        .field("refused", obs.refused)
+        .field("b_presented", obs.b_presented)
+        .field("b_dropped", obs.b_dropped)
+        .field("a_released", obs.a_released)
+        .emit();
+    Ok(judge_error(errno, obs))
+}
+
 /// The errno of a refused engine validation: the kernel's, as the backend
 /// logged it, else the backend error's own.
 fn refusal_errno(s: &Session, error: &Error) -> i32 {
@@ -1237,6 +1423,9 @@ mod tests {
         created: Vec<u32>,
         signalled_to: u32,
         signal_all: u32,
+        /// What `fail` answers; `None` is the default of the trait.
+        fail_with: Option<i32>,
+        failed: Vec<u32>,
     }
 
     struct Fake(Rc<RefCell<Log>>);
@@ -1262,6 +1451,16 @@ mod tests {
                 .unwrap_or(0)
                 .max(log.signalled_to);
             Ok(())
+        }
+        fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
+            let mut log = self.0.borrow_mut();
+            match log.fail_with {
+                Some(errno) => {
+                    log.failed.push(point);
+                    Ok(Some(errno))
+                }
+                None => Ok(None),
+            }
         }
     }
 
@@ -1512,5 +1711,166 @@ mod tests {
         assert_eq!(released(&events, &[BufferId(1), BufferId(3)]), None);
         assert!(any_released(&events, &[BufferId(3), BufferId(2)]));
         assert!(!any_released(&events, &[BufferId(3)]));
+    }
+
+    /// A vgem device whose fences only count signals.
+    struct FakeVgem(Rc<RefCell<u32>>);
+    struct FakeVgemFence(Rc<RefCell<u32>>);
+    impl fence_source::VgemFence for FakeVgemFence {
+        fn sync_file(&self) -> io::Result<OwnedFd> {
+            fence_badfd::not_sync_file_fd()
+        }
+        fn signal(&self) -> io::Result<()> {
+            *self.0.borrow_mut() += 1;
+            Ok(())
+        }
+    }
+    impl fence_source::VgemDevice for FakeVgem {
+        type Fence = FakeVgemFence;
+        fn fenced_buffer(&self) -> io::Result<FakeVgemFence> {
+            Ok(FakeVgemFence(Rc::clone(&self.0)))
+        }
+    }
+
+    #[test]
+    fn f3a_runs_with_a_source_that_can_fail_a_fence() {
+        let log = Rc::new(RefCell::new(Log {
+            fail_with: Some(125),
+            ..Log::default()
+        }));
+        let mut guard = FenceGuard::new(Box::new(Fake(Rc::clone(&log))));
+        let (verdict, errored) = pre_verdict(
+            "fence-error",
+            Some(&mut guard),
+            "panthor",
+            HOLD_MS,
+            Some(4000),
+        );
+        assert_eq!(verdict, None, "F3a runs");
+        let errored = errored.expect("an errored fence to hand to frame B");
+        assert_eq!((errored.point, errored.errno), (1, 125));
+        assert_eq!(log.borrow().failed, [1]);
+        assert_eq!(
+            log.borrow().signalled_to,
+            0,
+            "an errored fence is not signalled"
+        );
+        // The other scenarios get no errored fence.
+        let (verdict, errored) =
+            pre_verdict("fence-hold", Some(&mut guard), "panthor", 4000, Some(4000));
+        assert!(verdict.is_none() && errored.is_none());
+    }
+
+    #[test]
+    fn f3a_stays_blocked_with_sw_sync_and_vgem() {
+        // sw_sync: the trait's default fail().
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut guard = FenceGuard::new(Box::new(Fake(Rc::clone(&log))));
+        let (verdict, errored) =
+            pre_verdict("fence-error", Some(&mut guard), "sw_sync", HOLD_MS, None);
+        assert_eq!(
+            fence_judge::verdict_line("fence-error", &verdict.unwrap()),
+            "VERDICT fence-error BLOCKED no fence source that can signal an error"
+        );
+        assert!(errored.is_none());
+        assert_eq!(
+            log.borrow().signalled_to,
+            1,
+            "the probe fence is signalled at once"
+        );
+        // vgem.
+        let signals = Rc::new(RefCell::new(0));
+        let mut guard = FenceGuard::new(Box::new(VgemSource::new(FakeVgem(Rc::clone(&signals)))));
+        let (verdict, errored) = pre_verdict(
+            "fence-error",
+            Some(&mut guard),
+            "vgem",
+            HOLD_MS,
+            Some(fence_source::VGEM_HOLD_LIMIT_MS),
+        );
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        assert_eq!(*signals.borrow(), 1, "the probe fence is signalled at once");
+        // No source at all.
+        let (verdict, errored) = pre_verdict("fence-error", None, "none", HOLD_MS, None);
+        assert_eq!(verdict, Some(fence_judge::blocked_no_source()));
+        assert!(errored.is_none());
+    }
+
+    #[test]
+    fn panthor_holds_over_4000_ms_are_blocked_with_the_limit() {
+        let limit = Some(fence_source::PANTHOR_HOLD_LIMIT_MS);
+        for name in HOLDING {
+            assert_eq!(blocked_by_hold_limit(name, "panthor", 4000, limit), None);
+            let Some(Verdict::Blocked(why)) = blocked_by_hold_limit(name, "panthor", 5000, limit)
+            else {
+                panic!("{name}: --hold-ms 5000 must be BLOCKED with panthor");
+            };
+            assert!(
+                why.starts_with("fence source panthor cannot hold 5000 ms")
+                    && why.contains("holds up to 4000 ms"),
+                "{why}"
+            );
+        }
+        // Through pre_verdict too, with the default --hold-ms.
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut guard = FenceGuard::new(Box::new(Fake(Rc::clone(&log))));
+        let (verdict, _) = pre_verdict("fence-hold", Some(&mut guard), "panthor", HOLD_MS, limit);
+        assert!(matches!(verdict, Some(Verdict::Blocked(_))));
+        assert_eq!(source_name(&Choice::Panthor), "panthor");
+    }
+
+    #[test]
+    fn f3a_verdicts() {
+        let pass = |o| matches!(judge_error(125, o), Verdict::Pass(r) if r.contains("errno 125"));
+        assert!(pass(ErrorObservation {
+            refused: true,
+            ..Default::default()
+        }));
+        assert!(pass(ErrorObservation {
+            b_dropped: true,
+            ..Default::default()
+        }));
+        assert!(pass(ErrorObservation::default()));
+        assert_eq!(
+            fence_judge::verdict_line(
+                "fence-error",
+                &judge_error(
+                    125,
+                    ErrorObservation {
+                        b_presented: true,
+                        a_released: true,
+                        ..Default::default()
+                    }
+                )
+            ),
+            "VERDICT fence-error FAIL frame B shown after an errored fence"
+        );
+        assert!(matches!(
+            judge_error(
+                125,
+                ErrorObservation {
+                    b_dropped: true,
+                    a_released: true,
+                    ..Default::default()
+                }
+            ),
+            Verdict::Fail(_)
+        ));
+    }
+
+    #[test]
+    fn panthor_requested_opens_no_sw_sync_node() {
+        let mut opened = 0;
+        let (choice, source) = pick(Requested::Panthor, MOUNTED, || {
+            opened += 1;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-not-tried"
+        );
+        assert!(source.is_none());
+        assert_eq!(opened, 0);
     }
 }
