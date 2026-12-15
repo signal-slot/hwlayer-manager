@@ -63,7 +63,22 @@ grep -qx 'liftoff-modeset on' "$work/pmm.xcheck" && [ "$(grep -c 'blend=premul '
 printf 'xcheck 1\norigin x\nframe f\n  layer buffer=1 src=0,0,1,1 dst=0,0,1,1 z=0 alpha=65535 blend=coverage transform=normal\n' >"$work/b.xcheck"
 "$tool" --blend premul "$work/b.xcheck" "$work/b2.xcheck"; grep -q 'blend=premul transform=normal' "$work/b2.xcheck" && ok "coverage -> premul" || bad "coverage rewrite"
 
+# 2c. --comp --comp-modifier writes both directives, composition layer first, then the modifier.
+"$tool" --comp --comp-modifier 0x0800000000000041 "$work/in.xcheck" "$work/cm.xcheck" || bad "--comp-modifier run"
+got=$(nocomment "$work/cm.xcheck" | sed 's/^origin .*/origin/')
+exp=$(printf 'xcheck 1\norigin\nliftoff-composition-layer on\nliftoff-composition-modifier 0x0800000000000041\nprofile generic\noutput 1 1920 1080 60000')
+[ "$got" = "$exp" ] && ok "--comp-modifier: both directives after origin" || { bad "--comp-modifier directives"; echo "$got"; }
+"$tool" --comp --modeset --comp-modifier 0x0 "$work/in.xcheck" "$work/cm2.xcheck" && grep -qx 'liftoff-composition-modifier 0x0' "$work/cm2.xcheck" && grep -qx 'liftoff-modeset on' "$work/cm2.xcheck" && ok "--comp-modifier with --modeset" || bad "--comp-modifier with --modeset"
+"$tool" --comp "$work/in.xcheck" "$work/c0.xcheck" && ! grep -q composition-modifier "$work/c0.xcheck" && ok "--comp alone has no modifier line" || bad "--comp alone"
+
 # 3. refusals
+refuses "comp-modifier without --comp" --modeset --comp-modifier 0x41 "$work/in.xcheck" "$work/x.xcheck"
+refuses "comp-modifier alone" --comp-modifier 0x41 "$work/in.xcheck" "$work/x.xcheck"
+refuses "comp-modifier no 0x" --comp --comp-modifier 41 "$work/in.xcheck" "$work/x.xcheck"
+refuses "comp-modifier non-hex" --comp --comp-modifier 0x1zz "$work/in.xcheck" "$work/x.xcheck"
+refuses "comp-modifier too long" --comp --comp-modifier 0x08000000000000041 "$work/in.xcheck" "$work/x.xcheck"
+refuses "comp-modifier missing value" --comp --comp-modifier
+refuses "already comp-modifier" --comp --comp-modifier 0x41 "$work/cm.xcheck" "$work/x.xcheck"
 printf 'xcheck 1\nprofile generic\n' >"$work/noorigin.xcheck"
 refuses "missing origin" --comp "$work/noorigin.xcheck" "$work/x.xcheck"
 refuses "already comp" --comp "$work/all.xcheck" "$work/x.xcheck"

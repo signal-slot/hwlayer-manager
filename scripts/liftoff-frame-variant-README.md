@@ -5,10 +5,11 @@ Writes an opt-in copy of a liftoff-crosscheck frame file (`.xcheck`), as the boa
 ## Usage
 
 ```sh
-scripts/liftoff-frame-variant.sh [--comp] [--modeset] [--edge strict|clip|accept] [--blend premul] IN.xcheck OUT.xcheck
+scripts/liftoff-frame-variant.sh [--comp [--comp-modifier 0xHEX]] [--modeset] [--edge strict|clip|accept] [--blend premul] IN.xcheck OUT.xcheck
 ```
 
 - `--comp`: inserts `liftoff-composition-layer on`.
+- `--comp-modifier 0xHEX`: with `--comp`, also inserts `liftoff-composition-modifier 0xHEX` (lead L-d, the opt-in AFBC composition buffer; syntax and allowed values in `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md` "Composition modifier"). `0x` and 1-16 hex digits; the value itself is checked by the driver, not here. It alone does not count as a variant and needs `--comp` (the driver refuses the modifier without the composition layer). Line order: `liftoff-composition-layer`, `liftoff-composition-modifier`, `liftoff-modeset`.
 - `--modeset`: inserts `liftoff-modeset on` (the TEST_ONLY modeset opt-in for an inactive CRTC; the Rust reader may not know it on every tip).
 - `--edge RULE`: rewrites the `edge=` field of the `profile` line (adds it if absent).
 - `--blend premul`: rewrites `blend=` to `blend=premul` on every `layer` line that has one (`opaque`, `coverage` or `premul`; the frame grammar writes `blend=` on every layer). The rule is the same for every pixel format: the format is not looked at, so layers in formats without alpha (XR24) become `premul` too. Reason: on a plane without a `pixel blend mode` property libliftoff only accepts a layer whose blend is the plane default (premultiplied), and without an alpha channel `premul` and `opaque` draw the same. The point is to lift that mask on such planes (LTDC on the STM32MP257F-DK). The variant is a different test input: do not compare its verdicts with the original as if the blend were unchanged. Only `premul` is accepted.
@@ -22,6 +23,7 @@ scripts/liftoff-frame-variant.sh [--comp] [--modeset] [--edge strict|clip|accept
 - IN already holds `liftoff-composition-layer` (with `--comp`) or `liftoff-modeset` (with `--modeset`).
 - `--blend` with a value other than premul, or with no `layer ... blend=` line in IN.
 - `--edge` with a value other than strict, clip, accept, or with no `profile` line in IN.
+- `--comp-modifier` without `--comp`, with a value that is not `0x` plus 1-16 hex digits, or with IN already holding `liftoff-composition-modifier`.
 - No variant asked for, unknown option, wrong argument count.
 
 ## Test

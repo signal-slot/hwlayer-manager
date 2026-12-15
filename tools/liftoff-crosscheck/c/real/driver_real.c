@@ -1244,7 +1244,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 
 /* --- main ------------------------------------------------------------------ */
 
-static void usage(void)
+static void __attribute__((noreturn)) usage(void)
 {
 	fprintf(stderr,
 		"usage: " PROG " (--device /dev/dri/cardN | --dry-run) [--register crtc|all]\n"

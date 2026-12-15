@@ -4,15 +4,21 @@
 set -u
 
 usage() {
-    echo "usage: ${0##*/} [--comp] [--modeset] [--edge strict|clip|accept] [--blend premul] IN.xcheck OUT.xcheck" >&2
+    echo "usage: ${0##*/} [--comp [--comp-modifier 0xHEX]] [--modeset] [--edge strict|clip|accept] [--blend premul] IN.xcheck OUT.xcheck" >&2
     exit 2
 }
 die() { echo "${0##*/}: $*" >&2; exit 2; }
 
-comp=0 modeset=0 edge= blend=
+comp=0 modeset=0 edge= blend= cmod=
 while [ $# -gt 0 ]; do
     case $1 in
     --comp) comp=1 ;;
+    --comp-modifier)
+        [ $# -ge 2 ] || usage
+        cmod=$2
+        [[ $cmod =~ ^0x[0-9a-fA-F]{1,16}$ ]] || die "bad --comp-modifier '$cmod' (want 0x and 1-16 hex digits)"
+        shift
+        ;;
     --modeset) modeset=1 ;;
     --edge)
         [ $# -ge 2 ] || usage
@@ -35,6 +41,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -eq 2 ] || usage
 in=$1 out=$2
+[ -z "$cmod" ] || [ "$comp" = 1 ] || die "--comp-modifier needs --comp"
 [ $((comp + modeset)) -gt 0 ] || [ -n "$edge" ] || [ -n "$blend" ] || die "no variant asked for (--comp, --modeset, --edge or --blend)"
 case $in in *.xcheck) ;; *) die "input must be a .xcheck file: $in" ;; esac
 case $out in *.xcheck) ;; *) die "output must be a .xcheck file: $out" ;; esac
@@ -45,6 +52,9 @@ if [ -e "$out" ] && [ "$in" -ef "$out" ]; then die "OUT is the same file as IN";
 grep -q '^origin\([[:space:]]\|$\)' "$in" || die "input has no origin line: $in"
 if [ "$comp" = 1 ] && grep -q '^liftoff-composition-layer\([[:space:]]\|$\)' "$in"; then
     die "input already has liftoff-composition-layer"
+fi
+if [ -n "$cmod" ] && grep -q '^liftoff-composition-modifier\([[:space:]]\|$\)' "$in"; then
+    die "input already has liftoff-composition-modifier"
 fi
 if [ "$modeset" = 1 ] && grep -q '^liftoff-modeset\([[:space:]]\|$\)' "$in"; then
     die "input already has liftoff-modeset"
@@ -59,17 +69,19 @@ fi
 
 variant=
 [ "$comp" = 1 ] && variant="$variant liftoff-composition-layer on;"
+[ -n "$cmod" ] && variant="$variant liftoff-composition-modifier $cmod;"
 [ "$modeset" = 1 ] && variant="$variant liftoff-modeset on;"
 [ -n "$edge" ] && variant="$variant profile edge=$edge;"
 [ -n "$blend" ] && variant="$variant layer blend=$blend on every layer;"
 variant=${variant%;}
 
 tmp=$(mktemp "${out}.XXXXXX") || die "cannot write $out"
-awk -v comp="$comp" -v modeset="$modeset" -v edge="$edge" -v blend="$blend" -v variant="$variant" '
+awk -v comp="$comp" -v modeset="$modeset" -v edge="$edge" -v blend="$blend" -v cmod="$cmod" -v variant="$variant" '
 /^origin([ \t]|$)/ && !done {
     print
     print "# Variant copy (liftoff-frame-variant.sh):" variant ". Frames and topology unchanged."
     if (comp) print "liftoff-composition-layer on"
+    if (cmod != "") print "liftoff-composition-modifier " cmod
     if (modeset) print "liftoff-modeset on"
     done = 1
     next
