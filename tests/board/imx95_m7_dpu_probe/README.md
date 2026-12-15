@@ -147,12 +147,40 @@ west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/
     -- -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
 ```
 
-Use a build directory outside the repository and outside `/tmp`. The
-artefact is `<build-dir>/zephyr/zephyr.elf`.
+To build for the Verdin iMX95 board definition
+(`tests/board/boards/toradex/verdin_imx95`, no overlay of this app needed):
+
+```sh
+cd "$ZEPHYR_WORKSPACE"
+west build -p always -b verdin_imx95/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_dpu_probe \
+    -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+```
+
+Use a build directory outside the repository's tracked tree and outside
+`/tmp` (for example `<repo>/target/`, which is ignored). The artefact is
+`<build-dir>/zephyr/zephyr.elf`.
 
 Host build result (2026-11-29, pinned versions above, x86_64 Linux host):
 builds with no compiler warning; `FLASH` (ITCM) 30 KB of 256 KB (`zephyr.bin`
 30,720 B), `RAM` (DTCM) 6,160 B of 256 KB. CI does not build this program.
+
+### Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only; **not run on any board** (no device was used). Workspace
+`/opt/zephyrproject` of the project image: Zephyr `v4.5.0-0-g41d10b59730`
+(`git describe --long`, VERSION 4.5.0), Zephyr SDK 1.0.1 (`arm-zephyr-eabi`),
+west from `/opt/zephyr-venv`. Both commands were run from the workspace root.
+This replaces the earlier 2026-11 builds only as a compatibility check; the
+records above stay as they were.
+
+| Target | Command | Result |
+|---|---|---|
+| `verdin_imx95/mimx9596/m7` | `west build -p always -b verdin_imx95/mimx9596/m7 -d <repo>/target/dpup-verdin <repo>/tests/board/imx95_m7_dpu_probe -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1` | exit 0, 181 steps, no warning; `FLASH` 30,704 B of 256 KB, `RAM` 6,160 B of 256 KB |
+| `imx95_evk/mimx9596/m7` (README EVK command) | `west build -p always -b imx95_evk/mimx9596/m7 -d <repo>/target/dpup-evk <repo>/tests/board/imx95_m7_dpu_probe -- -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1` | exit 0, 183 steps, no warning; `FLASH` 30 KB of 256 KB, `RAM` 6,160 B of 256 KB |
+
+No source, overlay or board change was needed. The app's
+`boards/imx95_evk_mimx9596_m7.overlay` is selected only for the EVK target;
+the Verdin build does not use it and links without an overlay of its own.
 
 ## Running it (not done here)
 
