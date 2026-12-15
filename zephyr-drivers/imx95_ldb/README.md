@@ -83,7 +83,7 @@ Host build only. Nothing was run on any board or emulator; no hardware result.
 | Item | Value |
 |---|---|
 | Zephyr | `git -C /opt/zephyrproject/zephyr describe --long`: `v4.5.0-0-g41d10b59730` (VERSION 4.5.0) |
-| Zephyr SDK | 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west` |
+| Zephyr SDK | Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west` |
 
 Verdin command (run from the workspace, `/opt/zephyrproject`; `<repo>` is the
 repository, `<build-dir>` a directory outside the tracked tree):
