@@ -1,0 +1,20 @@
+# Extra read-only reads after weston-boot-state.txt, same boot, 2026-12-15 (board clock UTC), before the display guard.
+# Not part of the section 4 block of docs/liftoff-ok3572-c-weston-boot-notes.md; added to look for boot-time weston lines in the syslog.
+$ grep -c "" /var/log/messages.0              # syslog file of this boot's start (mtime 03:21 board local time)
+1683
+$ grep -c -i weston /var/log/messages.0
+0
+$ grep -c -i weston /var/log/messages
+0
+$ cat /sys/module/drm/parameters/debug
+0
+$ head -3 /var/log/messages.0 (host name replaced by <host>)
+Dec 16 03:20:58.313 <host> syslog.info syslogd started: BusyBox v1.37.0
+Dec 16 03:20:58 <host> kern.notice kernel: klogd started: BusyBox v1.37.0 (2025-10-21 16:58:01 CST)
+Dec 16 03:20:58 <host> kern.info kernel: [    1.777588] Booting Linux on physical CPU 0x0000000000 [0x410fd034]
+# The board's local time is UTC+8 (weston.log "Date: 2026-12-16 CST"; 03:21 CST = 19:21Z on 2026-12-15).
+# Re-check before the session (host 2026-12-15 about 21:57Z), same boot:
+boot_id: bcbfdc8b-fe82-48b1-8879-b7af1d481190
+uptime-s: 9385.39
+pidof weston: 689
+/tmp/lg.* and /tmp/liftoff-board.*: none
