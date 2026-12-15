@@ -8,9 +8,13 @@ display controller (DPU) registers without writing any of them.
 It uses upstream Zephyr only. It contains no code from any private or
 showcase repository.
 
-Status (2026-11-28): **built on the host only. Not run on any board.**
-Everything below about run-time behaviour is from source reading, not from
-a measurement.
+Status (2026-12-15): **host build only, on Zephyr v4.5.0. Not run on any
+board.** It builds for `verdin_imx95/mimx9596/m7` (board definition in
+`tests/board/boards/toradex/verdin_imx95`) and for `imx95_evk/mimx9596/m7`;
+see "Host build 2026-12-15". Everything below about run-time behaviour is
+from source reading, not from a measurement. History: on 2026-11-28 the EVK
+target was built on the host against upstream main (VERSION 4.5.99); those
+results are kept below as dated history.
 
 ## What the program does
 
@@ -72,15 +76,21 @@ Limits (inferred, not measured):
 
 ## Board target
 
-There is **no Verdin iMX95 board in upstream Zephyr**. This application uses
-the NXP EVK target:
+There is **no Verdin iMX95 board in upstream Zephyr**. This repository
+carries its own board definition, `verdin_imx95/mimx9596/m7`, in
+`tests/board/boards/toradex/verdin_imx95` (pass
+`-DBOARD_ROOT=<repo>/tests/board`). It was host-built on 2026-12-15 on
+Zephyr v4.5.0 (see "Host build 2026-12-15"); it has not been run on any
+board. The NXP EVK target is also built:
 
 ```
-imx95_evk/mimx9596/m7
+verdin_imx95/mimx9596/m7     (this repository's board definition)
+imx95_evk/mimx9596/m7        (upstream)
 ```
 
-What this means (read from source at the pinned commit, not checked on a
-Verdin board):
+The details below are for the EVK target and the app's EVK files
+(`boards/imx95_evk_mimx9596_m7.*`). They were read from source (first at
+upstream main in 2026-11) and not checked on a Verdin board:
 
 - **Console UART:** `LPUART3` (`zephyr,console = &lpuart3`, 115200 baud),
   with the EVK pin mux applied through SCMI pinctrl. On another carrier the
@@ -131,9 +141,9 @@ Verdin board):
 
 The Zephyr revision and the SDK version come from `scripts/prepare-zephyr.sh`
 (Zephyr `v4.5.0`, SDK 1.0.1); run it as `docs/zephyr-workspace.md` describes
-and use the `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR` it prints. Any
-earlier build of this program on a different Zephyr checkout was not re-run at
-this pin.
+and use the `ZEPHYR_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR` it prints. The
+2026-11 build of this program on upstream main was repeated at this pin on
+2026-12-15 (see "Host build 2026-12-15").
 
 The Python packages come from `zephyr/scripts/requirements-base.txt`.
 Install them in a virtual environment, not system-wide.
@@ -153,7 +163,9 @@ build without rpmsg (UART only), add `-DCONFIG_HWLM_RPMSG=n`.
 
 The artefact for remoteproc is `<build-dir>/zephyr/zephyr.elf`.
 
-Host build results (2026-11-28, pinned versions above):
+Host build results, history (2026-11-28, `imx95_evk/mimx9596/m7`, against
+Zephyr upstream main `e53873cbd0ef`, VERSION 4.5.99, not the v4.5.0 pin above;
+superseded by "Host build 2026-12-15" below):
 
 | Configuration | Result | ITCM (code, rodata, data image) | DTCM (data, bss, stacks) |
 |---|---|---|---|
