@@ -54,7 +54,10 @@
 # Allowlist (deliberate, kept small):
 #   - IPv4: lines containing 0.0.0.0 or 127.0.0.1; any IPv4 in Cargo.lock or
 #     under a vendor/ directory (dependency versions such as 1.2.3.4 look
-#     like addresses).
+#     like addresses); any IPv4 under zephyr-drivers/am62p_display/ (the
+#     module copied from yakogl, whose comments and register notes cite TRM
+#     and datasheet sections such as 14.8.9.1). Only the ipv4 kind: every
+#     other pattern still applies there.
 #   - user@host: git@github.com, git@gitlab.com, noreply addresses
 #     (e.g. noreply@anthropic.com) and Co-Authored-By/Signed-off-by lines.
 #   - secret: values starting with $, < or { (placeholders).
@@ -503,6 +506,7 @@ mac_ok='s#(^|[^0-9A-Fa-f:-])(00:00:00:00:00:00|00-00-00-00-00-00)($|[^0-9A-Fa-f:
 # ipv4 (dependency files excluded, loopback/unspecified lines allowed)
 grep -E "$ip_pat" "$stream" |
     grep -vE '^(.*/)?(Cargo\.lock|vendor/)' |
+    grep -vE '^zephyr-drivers/am62p_display/' |
     grep -vE "${tab}(.*[^0-9.])?(0\.0\.0\.0|127\.0\.0\.1)([^0-9.].*)?\$" |
     tok_filter "$ip_ok" "$ip_pat" |
     report ipv4

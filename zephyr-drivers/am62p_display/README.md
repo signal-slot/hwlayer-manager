@@ -114,6 +114,10 @@ Added:
   `ip/cdns_dsi.rs`, `model.rs`, `model_am62p.rs`.
 - A line in each copied file's header comment naming its source and this
   README.
+- `docs/am62p-display-dump-linux.txt`: the host name in the comment that
+  records the kernel (`uname -a`) reads `verdin-am62p-<serial>` (yakogl's
+  copy has the serial zeroed), because this repository keeps no board host
+  names. Only a comment line changed; the golden test reads the same data.
 
 ## TISCI
 
