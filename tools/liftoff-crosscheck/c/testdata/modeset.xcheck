@@ -1,0 +1,26 @@
+xcheck 1
+origin synthetic 2026-12-15 self-test frames of driver_real's modeset opt-in, imitates no device
+profile generic
+# Opt-in of driver_real (real/PROTOCOL-real.md, "Modeset opt-in"): a frame
+# whose CRTC is off is tested with a TEST_ONLY modeset to a connector's
+# preferred mode instead of skipped:crtc-inactive. real/selftest.sh also runs
+# this file with "off" and without the line. The fake driver (driver.c) does
+# not read this directive: fake_drm has no CRTC mode state or connectors.
+liftoff-modeset on
+output 40 1920 1080 60000
+plane 31 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=- transforms=- scaling=none max_source=none full_output=0
+  format XR24 0x0
+  format AR24 0x0
+plane 32 kind=overlay outputs=0x1 zpos=0..3 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,rot180 scaling=none max_source=none full_output=0
+  format AR24 0x0
+buffer 100 1920 1080 XR24 0x0
+buffer 101 640 480 AR24 0x0
+# A plain two-layer frame: on a device with the CRTC off, tested with a modeset.
+frame two-layer output=40
+  layer buffer=100 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=101 src=0,0,640,480 dst=100,100,640,480 z=1 alpha=65535 blend=premul transform=normal
+end
+# One layer, the primary only.
+frame primary-only output=40
+  layer buffer=100 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+end

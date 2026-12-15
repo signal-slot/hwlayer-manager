@@ -278,6 +278,29 @@ the fake driver with it on, call the driver on the file directly (as
 `c/selftest.sh` does). The Rust model has no record of the composition
 framebuffer and would refuse it as an unknown framebuffer.
 
+### Modeset opt-in (real driver)
+
+The real driver skips a frame whose CRTC has no mode as
+`skipped:crtc-inactive` (`docs/liftoff-board-ok3572-c-2026-12-14.md`, lead
+L-e). A frame file opts in to testing such frames with one header line, after
+`origin` and before the first `frame`:
+
+```
+liftoff-modeset on                  # or off (the default)
+```
+
+With `on`, the real driver takes the first connected connector that can drive
+the CRTC, its preferred mode (else its first), and adds the connector's
+`CRTC_ID`, the CRTC's `MODE_ID` (a blob of that mode, destroyed after the
+frame) and `ACTIVE=1` to libliftoff's request; `liftoff_output_apply` and the
+final commit get `DRM_MODE_ATOMIC_ALLOW_MODESET`, and every commit stays
+`TEST_ONLY`, so the CRTC stays off. No connector or mode:
+`skipped:no-mode`. A CRTC that has a mode, `off`, or no line: unchanged output.
+The result line gains no field; which frames had a modeset is on the driver's
+stderr. The Rust reader accepts the line and drops it; the fake driver does
+not take it (the fake device has no CRTC mode state). Details:
+`c/real/PROTOCOL-real.md`, "Modeset opt-in".
+
 ### The result file (`--out`)
 
 `#` header lines (format version `liftoff-crosscheck real 1`, `date` in UTC,

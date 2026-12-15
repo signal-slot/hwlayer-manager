@@ -24,6 +24,12 @@
 //! it, because the Rust planners have no composition layer; [`write`] does not
 //! emit it.
 //!
+//! `liftoff-modeset on|off` (at most once, before the first frame) is an
+//! opt-in of the C real driver (`c/real/PROTOCOL-real.md`): a frame whose CRTC
+//! is off is tested with a `TEST_ONLY` modeset instead of skipped. The reader
+//! checks it and drops it like the composition-layer one (the model has no
+//! CRTC state); [`write`] does not emit it.
+//!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
 //! are not part of the model and are dropped.
@@ -595,6 +601,7 @@ struct Reader {
     edge: Edge,
     first_explicit: Option<usize>,
     composition_layer: bool,
+    modeset: bool,
 }
 
 impl Reader {
@@ -678,6 +685,7 @@ impl Reader {
             "buffer" => self.buffer(line, &toks[1..]),
             "frame" => self.frame(line, &toks[1..]),
             "liftoff-composition-layer" => self.composition_layer(line, &toks[1..]),
+            "liftoff-modeset" => self.modeset(line, &toks[1..]),
             other => syntax(line, format!("unknown record `{other}`")),
         }
     }
@@ -723,6 +731,23 @@ impl Reader {
                 Ok(())
             }
             _ => syntax(line, "bad liftoff-composition-layer (want on or off)"),
+        }
+    }
+
+    /// The C real driver's modeset opt-in (module docs): checked, then dropped.
+    fn modeset(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {
+        if self.modeset {
+            return err(line, ErrorKind::Duplicate("liftoff-modeset".into()));
+        }
+        if !self.frames.is_empty() {
+            return syntax(line, "liftoff-modeset after a frame");
+        }
+        match a {
+            ["on"] | ["off"] => {
+                self.modeset = true;
+                Ok(())
+            }
+            _ => syntax(line, "bad liftoff-modeset (want on or off)"),
         }
     }
 
