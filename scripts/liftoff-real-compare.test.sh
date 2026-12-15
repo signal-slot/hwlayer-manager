@@ -59,8 +59,30 @@ cp $D/comp-equal.result $T/a/result.txt; cp $D/comp-equal.result $T/b/result.txt
 sed -i 's/ liftoff_comp=[^ ]*//' $T/a/result.txt $T/b/result.txt
 printf 'frame 0 comp-moved liftoff verdict=accept comp=33\nframe 1 comp-equal liftoff verdict=accept comp=57\nframe 2 comp-absent liftoff verdict=accept comp=-\n' > $T/b/liftoff.out
 out=$(run $T/a/result.txt $T/b/result.txt) || bad "liftoff.out exit"
-has "| n/a/57 | 33/57 | changed |" "liftoff.out comp joined"
+has "| n/a/57 | 33/57 | comp-unknown |" "liftoff.out comp joined; missing side is comp-unknown, not changed"
 rm -rf "$T"
+
+# a run without comp= data on one side: comp-unknown, never changed or comp-split
+out=$(run $D/comp-na.result $D/comp-split.result) || bad "comp-na exit"
+has "| 0 | comp-moved | accept | 2/3 | 0 | accept | 2/3 | 0 | same-split | same-split | n/a/57 | 33/57 | comp-unknown |" "missing comp on old side is comp-unknown"
+has "| comp-unknown | 1 |" "count comp-unknown"
+has "| changed | 0 |" "comp-unknown is not counted as changed"
+has "| comp-split | 0 |" "comp-unknown is not counted as comp-split"
+# a value known in both runs that moved stays changed even when the other value is n/a
+T2=$(mktemp -d)
+sed 's/advise_target=57/advise_target=45/' $D/comp-na.result > $T2/na45.result
+out=$(run $D/comp-na.result $T2/na45.result) || bad "na/57 vs na/45 exit"
+has "| n/a/57 | n/a/45 | changed |" "n/a/57 against n/a/45 is changed"
+has "| comp-unknown | 0 |" "known-moved value is not comp-unknown"
+sed 's/advise_target=57 /liftoff_comp=33 /' $D/comp-na.result > $T2/a33.result
+sed 's/advise_target=57 /liftoff_comp=45 /' $D/comp-na.result > $T2/a45.result
+out=$(run $T2/a33.result $T2/a45.result) || bad "33/na vs 45/na exit"
+has "| 33/n/a | 45/n/a | changed |" "33/n/a against 45/n/a is changed"
+rm -rf "$T2"
+out=$(run $D/comp-split.result $D/comp-na.result) || bad "comp-na rev exit"
+has "| 33/57 | n/a/57 | comp-unknown |" "missing comp on new side is comp-unknown"
+out=$(run $D/comp-na.result $D/comp-na.result) || bad "comp-na self exit"
+has "| comp-unknown | 0 |" "both sides unknown and equal is not comp-unknown"
 
 for f in $D/malformed.result /nonexistent; do
   run $D/old.result "$f" >/dev/null 2>&1
