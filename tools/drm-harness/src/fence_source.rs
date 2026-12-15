@@ -12,6 +12,17 @@
 //! fence by itself [`composition_fd::vgem::VGEM_FENCE_TIMEOUT`] (10 s) after
 //! the attach, so a hold with it is capped ([`VGEM_HOLD_LIMIT_MS`]). Nothing
 //! is loaded: no `vgem` card means no source.
+//!
+//! A third source, asked for by name with `--fence-source panthor`, is the
+//! Mali GPU under `panthor` ([`PanthorSource`],
+//! `docs/fences/panthor-producer-nanopc-t6-2026-12-15.md` §5): each fence is
+//! the out-fence of a GPU job that waits for a 64-bit value in a buffer the
+//! harness owns, and is released by setting that value. Its fences end with
+//! an error by themselves when panthor's job timeout runs out, so its hold is
+//! capped too ([`PANTHOR_HOLD_LIMIT_MS`]), and it is the one source that can
+//! end a fence with an error on purpose ([`FenceSource::fail`]). This module
+//! holds only the safe half, against the [`PanthorDevice`] trait; the raw
+//! uAPI is in `composition_fd`.
 
 use std::io;
 use std::os::fd::OwnedFd;
@@ -22,6 +33,7 @@ pub enum Requested {
     Auto,
     SwSync,
     Vgem,
+    Panthor,
     None,
 }
 
@@ -32,9 +44,10 @@ impl Requested {
             "auto" => Ok(Self::Auto),
             "sw_sync" => Ok(Self::SwSync),
             "vgem" => Ok(Self::Vgem),
+            "panthor" => Ok(Self::Panthor),
             "none" => Ok(Self::None),
             other => Err(format!(
-                "--fence-source: expected auto, sw_sync, vgem or none, got '{other}'"
+                "--fence-source: expected auto, sw_sync, vgem, panthor or none, got '{other}'"
             )),
         }
     }
@@ -63,7 +76,11 @@ pub enum NodeState {
 pub enum Choice {
     SwSync,
     Vgem,
-    None { reason: String },
+    #[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+    Panthor,
+    None {
+        reason: String,
+    },
 }
 
 fn none(reason: impl Into<String>) -> Choice {
@@ -73,7 +90,7 @@ fn none(reason: impl Into<String>) -> Choice {
 }
 
 /// Picks the `sw_sync` source (for [`Requested::Vgem`] see
-/// [`choose_vgem`]). No mount or configuration change is ever implied: an
+/// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`]). No mount or configuration change is ever implied: an
 /// unavailable sw_sync gives `None` with the reason, also when explicitly
 /// requested.
 pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> Choice {
@@ -82,6 +99,9 @@ pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> C
     }
     if requested == Requested::Vgem {
         return none("vgem-not-tried");
+    }
+    if requested == Requested::Panthor {
+        return none("panthor-not-tried");
     }
     if !debugfs_mounted {
         return none("debugfs-not-mounted");
@@ -123,10 +143,93 @@ pub fn choose_vgem(state: VgemState) -> Choice {
     }
 }
 
+/// The setup step of a panthor device that failed
+/// (`panthor-setup-failed-<step>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub enum PanthorStep {
+    /// `DEV_QUERY` of the GPU info.
+    DevQuery,
+    /// `VM_CREATE`.
+    VmCreate,
+    /// `BO_CREATE` of the buffer with the wait value and command streams.
+    BoCreate,
+    /// The synchronous `VM_BIND` of that buffer.
+    VmBind,
+    /// `BO_MMAP_OFFSET` and `mmap` of that buffer.
+    Mmap,
+    /// `GROUP_CREATE` of the two-queue group.
+    GroupCreate,
+}
+
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+impl PanthorStep {
+    /// The step as it appears in the reason.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::DevQuery => "dev-query",
+            Self::VmCreate => "vm-create",
+            Self::BoCreate => "bo-create",
+            Self::VmBind => "vm-bind",
+            Self::Mmap => "mmap",
+            Self::GroupCreate => "group-create",
+        }
+    }
+}
+
+/// What looking for, opening and setting up the panthor render node gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub enum PanthorState {
+    /// No render node whose driver is `panthor`.
+    NotPresent,
+    /// Looking for the node failed (sysfs could not be read).
+    LookupError(io::ErrorKind),
+    /// Opening the node failed; `PermissionDenied` has its own reason.
+    OpenError(io::ErrorKind),
+    /// `DRM_CAP_SYNCOBJ` is 0.
+    NoSyncobj,
+    /// A setup step failed (for example the GPU firmware is not loaded).
+    SetupFailed(PanthorStep),
+    /// `GROUP_GET_STATE` reports the group timed out or fatal and a new
+    /// group cannot be made.
+    GroupUnusable,
+    /// The node opened and the device is set up.
+    Opened,
+}
+
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+impl PanthorState {
+    /// The state of an open that failed with `error`.
+    pub fn from_open_error(error: &io::Error) -> Self {
+        Self::OpenError(error.kind())
+    }
+}
+
+/// Picks the `panthor` source. Every state but [`PanthorState::Opened`] is
+/// no source, with the reason; nothing is loaded or configured to make one.
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub fn choose_panthor(state: PanthorState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        PanthorState::Opened => Choice::Panthor,
+        PanthorState::NotPresent => none("panthor-not-present"),
+        PanthorState::LookupError(k) => none(format!("panthor-lookup-failed-{}", kind(k))),
+        PanthorState::OpenError(io::ErrorKind::PermissionDenied) => {
+            none("panthor-permission-denied")
+        }
+        PanthorState::OpenError(k) => none(format!("panthor-open-failed-{}", kind(k))),
+        PanthorState::NoSyncobj => none("panthor-no-syncobj"),
+        PanthorState::SetupFailed(step) => none(format!("panthor-setup-failed-{}", step.name())),
+        PanthorState::GroupUnusable => none("panthor-group-unusable"),
+    }
+}
+
 pub fn source_line(choice: &Choice) -> String {
     match choice {
         Choice::SwSync => "FENCE-SOURCE sw_sync reason=opened".to_string(),
         Choice::Vgem => "FENCE-SOURCE vgem reason=opened".to_string(),
+        Choice::Panthor => "FENCE-SOURCE panthor reason=opened".to_string(),
         Choice::None { reason } => format!("FENCE-SOURCE none reason={reason}"),
     }
 }
@@ -150,6 +253,15 @@ pub trait FenceSource {
     fn hold_limit_ms(&self) -> Option<u64> {
         None
     }
+    /// Ends the unsignalled fence of `point` with an error. `Ok(None)` when
+    /// this source cannot signal an error (the default: `sw_sync` and
+    /// `vgem`); then nothing was done and the fence is still pending.
+    /// `Ok(Some(errno))` when the fence has ended with that error; `errno`
+    /// is positive (`ECANCELED` is 125), the negated `sync_file` status.
+    fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
+        let _ = point;
+        Ok(None)
+    }
 }
 
 /// How long before [`composition_fd::vgem::VGEM_FENCE_TIMEOUT`] a hold must
@@ -162,15 +274,48 @@ pub const VGEM_HOLD_MARGIN_MS: u64 = 1000;
 pub const VGEM_HOLD_LIMIT_MS: u64 =
     composition_fd::vgem::VGEM_FENCE_TIMEOUT.as_millis() as u64 - VGEM_HOLD_MARGIN_MS;
 
+/// panthor's `JOB_TIMEOUT_MS`: a job still waiting this long after it
+/// started is ended by the kernel with `-ETIMEDOUT` (read from source,
+/// v6.18.55, `panthor_sched.c`; the docs page §2.6).
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub const PANTHOR_JOB_TIMEOUT_MS: u64 = 5000;
+
+/// How long before [`PANTHOR_JOB_TIMEOUT_MS`] a hold must end: the job is
+/// submitted before frame B is planned and committed, and the timeout runs
+/// from when the job starts on the GPU, which the harness does not see.
+pub const PANTHOR_HOLD_MARGIN_MS: u64 = 1000;
+
+/// The longest hold a panthor fence allows: 5000 ms less
+/// [`PANTHOR_HOLD_MARGIN_MS`].
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub const PANTHOR_HOLD_LIMIT_MS: u64 = PANTHOR_JOB_TIMEOUT_MS - PANTHOR_HOLD_MARGIN_MS;
+
+/// How a source with a hold limit ends a fence by itself: the margin
+/// between its limit and that end, and the wording of the reason.
+fn hold_end(source: &str) -> (u64, &'static str) {
+    match source {
+        "panthor" => (
+            PANTHOR_HOLD_MARGIN_MS,
+            "the kernel ends a waiting GPU job with an error (ETIMEDOUT), not a signal, after",
+        ),
+        // vgem; the wording is that of the existing vgem pages.
+        _ => (
+            VGEM_HOLD_MARGIN_MS,
+            "the kernel signals its fences itself after",
+        ),
+    }
+}
+
 /// Why a hold of `hold_ms` cannot be made with a source whose limit is
-/// `limit_ms`, if it cannot: a limit of the source, never a pass.
+/// `limit_ms`, if it cannot: a limit of the source, never a pass. The
+/// margin and the wording are the source's ([`hold_end`]).
 pub fn hold_over_limit(source: &str, hold_ms: u64, limit_ms: Option<u64>) -> Option<String> {
     let limit = limit_ms?;
+    let (margin, how) = hold_end(source);
     (hold_ms > limit).then(|| {
         format!(
-            "fence source {source} cannot hold {hold_ms} ms (the kernel signals its fences \
-             itself after {} ms; holds up to {limit} ms)",
-            limit + VGEM_HOLD_MARGIN_MS
+            "fence source {source} cannot hold {hold_ms} ms ({how} {} ms; holds up to {limit} ms)",
+            limit + margin
         )
     })
 }
@@ -322,6 +467,240 @@ pub fn open_vgem<S>(
     (choose_vgem(state), None)
 }
 
+/// Looks for the panthor render node with `find` and opens and sets it up
+/// with `open`; never loads or configures anything. `open` gives the state
+/// it stopped at when it fails ([`PanthorState::OpenError`] for the open
+/// itself, see [`PanthorState::from_open_error`], or
+/// [`PanthorState::NoSyncobj`], [`PanthorState::SetupFailed`] or
+/// [`PanthorState::GroupUnusable`]). Returns the choice and, if it opened,
+/// the device.
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub fn open_panthor<S>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&std::path::Path) -> Result<S, PanthorState>,
+) -> (Choice, Option<S>) {
+    let state = match find() {
+        Ok(None) => PanthorState::NotPresent,
+        Err(e) => PanthorState::LookupError(e.kind()),
+        Ok(Some(path)) => match open(&path) {
+            Ok(device) => return (choose_panthor(PanthorState::Opened), Some(device)),
+            // An opener that says "opened" without a device is no source.
+            Err(PanthorState::Opened) => PanthorState::GroupUnusable,
+            Err(state) => state,
+        },
+    };
+    (choose_panthor(state), None)
+}
+
+/// How long [`PanthorSource::fail`] waits for a cancelled fence to end: the
+/// group is torn down by the kernel's scheduler after `GROUP_DESTROY`
+/// returns, so the error reaches the fence a little later.
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub const PANTHOR_CANCEL_WAIT: std::time::Duration = std::time::Duration::from_millis(1000);
+
+/// A panthor device set up for wait jobs: one VM, one buffer with the 64-bit
+/// wait value and the command streams, mapped for the CPU, and one group
+/// with queue 0 for wait jobs and queue 1 for release jobs
+/// (`docs/fences/panthor-producer-nanopc-t6-2026-12-15.md` §5). The real
+/// one is in `composition_fd`; the host tests use a fake.
+///
+/// Values are 64 bits: [`PanthorSource`] puts a point in the low 32 bits
+/// and an epoch, raised after each [`FenceSource::signal_all`], in the high
+/// bits, so the wait value only ever grows. They stay below 2^48 (the
+/// `MOVE48` immediate) for fewer than 65536 epochs.
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub trait PanthorDevice {
+    /// Submits on queue 0 a job that waits until the wait value is at least
+    /// `value` (`SYNC_WAIT64`, greater than `value - 1`), with a signal op
+    /// on a new syncobj, exports that syncobj as a `sync_file` and destroys
+    /// the handle. An error after the submit leaves the job waiting; the
+    /// caller then releases it.
+    fn wait_job(&mut self, value: u64) -> io::Result<OwnedFd>;
+    /// Sets the wait value to `value` (`SYNC_SET64` on queue 1, or a CPU
+    /// write), ending every job that waits for at most `value`.
+    fn release(&mut self, value: u64) -> io::Result<()>;
+    /// Ends every job still waiting with an error (`GROUP_DESTROY`: the
+    /// kernel ends their fences with `-ECANCELED`, read from source). The
+    /// group takes no jobs after this.
+    fn cancel(&mut self) -> io::Result<()>;
+    /// A new group on the same VM and buffer, after [`Self::cancel`].
+    fn recreate(&mut self) -> io::Result<()>;
+    /// The `sync_file` status of `fence` once it has ended, waiting up to
+    /// `wait` for it: 1 signalled, negative an error, 0 still pending after
+    /// `wait`. The default polls the fd and reads the status with
+    /// `composition_fd::sync_file::file_info`.
+    fn fence_status(
+        &self,
+        fence: std::os::fd::BorrowedFd<'_>,
+        wait: std::time::Duration,
+    ) -> io::Result<i32> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        Ok(composition_fd::sync_file::file_info(fence)?.status)
+    }
+}
+
+/// panthor wait jobs as a [`FenceSource`]. The wait value is the timeline:
+/// `create(p)` hands out the fence of a job that waits for the value to
+/// reach `p`, and `signal_to(p)` sets the value to `p`, which ends every
+/// such job up to `p` (jobs of one queue run in order, so points must be
+/// created in increasing order, as the scenarios do). `signal_all` sets the
+/// low 32 bits to `u32::MAX`; the next `create` then starts a new epoch in
+/// the high bits, so the guard can hand out fences after a cleanup.
+///
+/// The source keeps a duplicate of each pending fence's fd, so that
+/// [`FenceSource::fail`] can read the error the fence ended with (through
+/// [`PanthorDevice::fence_status`]) and return it as a positive errno.
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+pub struct PanthorSource<D: PanthorDevice> {
+    device: D,
+    /// Pending fences: the 64-bit value that ends each, its point and a
+    /// duplicate of the fd handed out.
+    pending: Vec<(u64, u32, OwnedFd)>,
+    /// The wait value as last set.
+    value: u64,
+    /// The high bits of the values of new points.
+    epoch: u64,
+}
+
+#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
+impl<D: PanthorDevice> PanthorSource<D> {
+    pub fn new(device: D) -> Self {
+        Self {
+            device,
+            pending: Vec::new(),
+            value: 0,
+            epoch: 0,
+        }
+    }
+
+    /// The 64-bit value of `point` in the current epoch.
+    fn value_of(&self, point: u32) -> u64 {
+        (self.epoch << 32) | u64::from(point)
+    }
+
+    /// Points whose fences are not released or cancelled yet.
+    #[cfg(test)]
+    pub fn pending_points(&self) -> Vec<u32> {
+        self.pending.iter().map(|(_, p, _)| *p).collect()
+    }
+
+    /// Sets the wait value to `value` if that raises it, and forgets the
+    /// fences it ends.
+    fn release_to(&mut self, value: u64) -> io::Result<()> {
+        if value <= self.value {
+            return Ok(());
+        }
+        self.device.release(value)?;
+        self.value = value;
+        self.pending.retain(|(v, _, _)| *v > value);
+        Ok(())
+    }
+}
+
+impl<D: PanthorDevice> FenceSource for PanthorSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        if self.value == self.value_of(u32::MAX) {
+            // The epoch was closed by `signal_all`: start the next one.
+            self.epoch += 1;
+        }
+        let value = self.value_of(point);
+        let newest = self.pending.last().map_or(self.value, |(v, _, _)| *v);
+        if value <= newest {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "panthor: point {point} is not after the last point created or released \
+                     (wait jobs of one queue run in order)"
+                ),
+            ));
+        }
+        let fd = self
+            .device
+            .wait_job(value)
+            .and_then(|fd| fd.try_clone().map(|dup| (fd, dup)));
+        match fd {
+            Ok((fd, dup)) => {
+                self.pending.push((value, point, dup));
+                Ok(fd)
+            }
+            Err(e) => {
+                // Not handed out: release the job (it may have been
+                // submitted) rather than leave it to the job timeout, which
+                // would make the group unusable. This also releases earlier
+                // pending points: the value is one timeline.
+                let _ = self.release_to(value);
+                Err(e)
+            }
+        }
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.release_to(self.value_of(point))
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        let all = self.value_of(u32::MAX);
+        let result = self.release_to(all);
+        if result.is_ok() {
+            self.pending.clear();
+        }
+        result
+    }
+
+    fn hold_limit_ms(&self) -> Option<u64> {
+        Some(PANTHOR_HOLD_LIMIT_MS)
+    }
+
+    /// Cancels the group while the fence of `point` waits, reads the error
+    /// that fence ended with, and makes a new group so that later points
+    /// work. Every other pending fence ends with the same error (the whole
+    /// group is destroyed) and is forgotten. An error if `point` is not
+    /// pending, if the fence did not end within [`PANTHOR_CANCEL_WAIT`], or
+    /// if it ended without an error.
+    fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
+        let Some(index) = self.pending.iter().position(|(_, p, _)| *p == point) else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("panthor: point {point} has no waiting fence"),
+            ));
+        };
+        self.device.cancel()?;
+        let (_, _, fence) = self.pending.swap_remove(index);
+        let others = std::mem::take(&mut self.pending);
+        let status = self
+            .device
+            .fence_status(std::os::fd::AsFd::as_fd(&fence), PANTHOR_CANCEL_WAIT);
+        drop(others);
+        let recreated = self.device.recreate();
+        let status = status?;
+        recreated.map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!("panthor: a new group after the cancel failed: {e}"),
+            )
+        })?;
+        match status {
+            s if s < 0 => Ok(Some(-s)),
+            0 => Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "panthor: the fence of point {point} had not ended {} ms after the cancel",
+                    PANTHOR_CANCEL_WAIT.as_millis()
+                ),
+            )),
+            _ => Err(io::Error::other(format!(
+                "panthor: the fence of point {point} signalled without an error after the cancel"
+            ))),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,7 +767,7 @@ mod tests {
         assert_eq!(Requested::parse("vgem"), Ok(Requested::Vgem));
         for bad in ["VGEM", "vgem0", "v3d"] {
             let e = Requested::parse(bad).unwrap_err();
-            assert!(e.contains("auto, sw_sync, vgem or none"), "{e}");
+            assert!(e.contains("auto, sw_sync, vgem, panthor or none"), "{e}");
         }
         // The sw_sync rule never picks vgem.
         assert!(matches!(
@@ -548,5 +927,378 @@ mod tests {
              after 10000 ms; holds up to 9000 ms)"
         );
         assert_eq!(hold_over_limit("sw_sync", 60_000, None), None);
+    }
+
+    // --- panthor (docs/fences/panthor-producer-nanopc-t6-2026-12-15.md §5) ---
+
+    /// A call the fake panthor device saw.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum Call {
+        WaitJob(u64),
+        Release(u64),
+        Cancel,
+        Recreate,
+        Status,
+    }
+
+    #[derive(Default)]
+    struct PanthorSeen {
+        calls: Vec<Call>,
+        /// The export of a wait job fails (after the submit).
+        export_fails: bool,
+        /// The status the cancelled fence reads with.
+        cancel_status: i32,
+    }
+
+    struct FakePanthor(Rc<RefCell<PanthorSeen>>);
+
+    impl PanthorDevice for FakePanthor {
+        fn wait_job(&mut self, value: u64) -> io::Result<OwnedFd> {
+            let mut seen = self.0.borrow_mut();
+            seen.calls.push(Call::WaitJob(value));
+            if seen.export_fails {
+                return Err(io::Error::from_raw_os_error(
+                    rustix::io::Errno::INVAL.raw_os_error(),
+                ));
+            }
+            Ok(OwnedFd::from(std::fs::File::open("/dev/null")?))
+        }
+        fn release(&mut self, value: u64) -> io::Result<()> {
+            self.0.borrow_mut().calls.push(Call::Release(value));
+            Ok(())
+        }
+        fn cancel(&mut self) -> io::Result<()> {
+            self.0.borrow_mut().calls.push(Call::Cancel);
+            Ok(())
+        }
+        fn recreate(&mut self) -> io::Result<()> {
+            self.0.borrow_mut().calls.push(Call::Recreate);
+            Ok(())
+        }
+        fn fence_status(
+            &self,
+            _fence: std::os::fd::BorrowedFd<'_>,
+            wait: std::time::Duration,
+        ) -> io::Result<i32> {
+            assert_eq!(wait, PANTHOR_CANCEL_WAIT);
+            let mut seen = self.0.borrow_mut();
+            seen.calls.push(Call::Status);
+            Ok(seen.cancel_status)
+        }
+    }
+
+    fn panthor() -> (PanthorSource<FakePanthor>, Rc<RefCell<PanthorSeen>>) {
+        let seen = Rc::new(RefCell::new(PanthorSeen {
+            cancel_status: -rustix::io::Errno::CANCELED.raw_os_error(),
+            ..PanthorSeen::default()
+        }));
+        (PanthorSource::new(FakePanthor(Rc::clone(&seen))), seen)
+    }
+
+    fn releases(seen: &Rc<RefCell<PanthorSeen>>) -> Vec<u64> {
+        seen.borrow()
+            .calls
+            .iter()
+            .filter_map(|c| match c {
+                Call::Release(v) => Some(*v),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn panthor_parses_by_name_only() {
+        assert_eq!(Requested::parse("panthor"), Ok(Requested::Panthor));
+        for bad in ["PANTHOR", "panthor0", "panfrost", "mali", "gpu"] {
+            let e = Requested::parse(bad).unwrap_err();
+            assert!(
+                e.contains("expected auto, sw_sync, vgem, panthor or none"),
+                "{e}"
+            );
+        }
+        // The sw_sync rule (and so `auto`) never picks panthor.
+        assert_eq!(
+            choose(Requested::Panthor, true, NodeState::Opened),
+            Choice::None {
+                reason: "panthor-not-tried".into()
+            }
+        );
+        assert_eq!(
+            choose(Requested::Auto, true, NodeState::Opened),
+            Choice::SwSync
+        );
+    }
+
+    #[test]
+    fn every_panthor_state_has_its_reason_line() {
+        assert_eq!(choose_panthor(PanthorState::Opened), Choice::Panthor);
+        assert_eq!(
+            source_line(&Choice::Panthor),
+            "FENCE-SOURCE panthor reason=opened"
+        );
+        let open_error = PanthorState::from_open_error(&io::Error::from(io::ErrorKind::NotFound));
+        assert_eq!(open_error, PanthorState::OpenError(io::ErrorKind::NotFound));
+        for (state, reason) in [
+            (PanthorState::NotPresent, "panthor-not-present"),
+            (
+                PanthorState::LookupError(io::ErrorKind::PermissionDenied),
+                "panthor-lookup-failed-permissiondenied",
+            ),
+            (
+                PanthorState::OpenError(io::ErrorKind::PermissionDenied),
+                "panthor-permission-denied",
+            ),
+            (open_error, "panthor-open-failed-notfound"),
+            (PanthorState::NoSyncobj, "panthor-no-syncobj"),
+            (
+                PanthorState::SetupFailed(PanthorStep::DevQuery),
+                "panthor-setup-failed-dev-query",
+            ),
+            (
+                PanthorState::SetupFailed(PanthorStep::VmCreate),
+                "panthor-setup-failed-vm-create",
+            ),
+            (
+                PanthorState::SetupFailed(PanthorStep::BoCreate),
+                "panthor-setup-failed-bo-create",
+            ),
+            (
+                PanthorState::SetupFailed(PanthorStep::VmBind),
+                "panthor-setup-failed-vm-bind",
+            ),
+            (
+                PanthorState::SetupFailed(PanthorStep::Mmap),
+                "panthor-setup-failed-mmap",
+            ),
+            (
+                PanthorState::SetupFailed(PanthorStep::GroupCreate),
+                "panthor-setup-failed-group-create",
+            ),
+            (PanthorState::GroupUnusable, "panthor-group-unusable"),
+        ] {
+            assert_eq!(
+                source_line(&choose_panthor(state)),
+                format!("FENCE-SOURCE none reason={reason}"),
+                "{state:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_panthor_node_is_no_source_and_nothing_is_opened() {
+        let mut opened = 0;
+        let (choice, device) = open_panthor(
+            || Ok(None),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-not-present"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0);
+        let (choice, device) = open_panthor(
+            || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-lookup-failed-permissiondenied"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0);
+    }
+
+    #[test]
+    fn a_failed_panthor_open_or_setup_is_no_source() {
+        let node = || Ok(Some(PathBuf::from("/dev/dri/renderD128")));
+        let (choice, device) = open_panthor::<()>(node, |p| {
+            assert_eq!(p, Path::new("/dev/dri/renderD128"));
+            Err(PanthorState::SetupFailed(PanthorStep::GroupCreate))
+        });
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-setup-failed-group-create"
+        );
+        assert!(device.is_none());
+        let (choice, device) = open_panthor::<()>(node, |_| {
+            Err(PanthorState::from_open_error(&io::Error::from(
+                io::ErrorKind::PermissionDenied,
+            )))
+        });
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-permission-denied"
+        );
+        assert!(device.is_none());
+        let (choice, device) = open_panthor::<()>(node, |_| Err(PanthorState::Opened));
+        assert!(matches!(choice, Choice::None { .. }) && device.is_none());
+        let (choice, device) = open_panthor(node, |_| Ok(5));
+        assert_eq!((choice, device), (Choice::Panthor, Some(5)));
+    }
+
+    #[test]
+    fn panthor_points_follow_the_wait_value_timeline() {
+        let (mut s, seen) = panthor();
+        for point in 1..=3 {
+            s.create(point).unwrap();
+        }
+        assert_eq!(
+            seen.borrow().calls,
+            [Call::WaitJob(1), Call::WaitJob(2), Call::WaitJob(3)]
+        );
+        s.signal_to(2).unwrap();
+        assert_eq!(releases(&seen), [2], "one release ends points 1 and 2");
+        assert_eq!(s.pending_points(), [3]);
+        // Repeated or lower calls do not release again.
+        s.signal_to(2).unwrap();
+        s.signal_to(1).unwrap();
+        assert_eq!(releases(&seen), [2]);
+        assert_eq!(s.pending_points(), [3]);
+        // Points must rise: a point already passed is refused, nothing submitted.
+        let e = s.create(2).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(seen.borrow().calls.len(), 4);
+    }
+
+    #[test]
+    fn panthor_signal_all_is_idempotent_and_new_points_still_work() {
+        let (mut s, seen) = panthor();
+        s.create(1).unwrap();
+        s.create(2).unwrap();
+        s.signal_all().unwrap();
+        s.signal_all().unwrap();
+        assert_eq!(releases(&seen), [u64::from(u32::MAX)]);
+        assert!(s.pending_points().is_empty());
+        // After a cleanup the guard goes on with point 3: a new epoch, so
+        // the job waits for more than the value u32::MAX already set.
+        s.create(3).unwrap();
+        assert_eq!(
+            seen.borrow().calls.last(),
+            Some(&Call::WaitJob((1 << 32) | 3))
+        );
+        s.signal_to(3).unwrap();
+        assert_eq!(releases(&seen), [u64::from(u32::MAX), (1 << 32) | 3]);
+        s.signal_all().unwrap();
+        s.signal_all().unwrap();
+        assert_eq!(
+            releases(&seen),
+            [
+                u64::from(u32::MAX),
+                (1 << 32) | 3,
+                (1 << 32) | u64::from(u32::MAX)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_failed_panthor_export_releases_and_keeps_nothing() {
+        let (mut s, seen) = panthor();
+        s.create(1).unwrap();
+        seen.borrow_mut().export_fails = true;
+        assert!(s.create(2).is_err());
+        assert_eq!(
+            releases(&seen),
+            [2],
+            "the job is released, not left to time out"
+        );
+        assert!(s.pending_points().is_empty());
+        // Nothing left to release.
+        s.signal_all().unwrap();
+        assert_eq!(releases(&seen), [2, u64::from(u32::MAX)]);
+        // The next point works.
+        seen.borrow_mut().export_fails = false;
+        s.create(3).unwrap();
+        assert_eq!(s.pending_points(), [3]);
+    }
+
+    #[test]
+    fn the_panthor_hold_is_capped_under_the_job_timeout() {
+        let (s, _) = panthor();
+        assert_eq!(s.hold_limit_ms(), Some(4000));
+        assert_eq!(PANTHOR_HOLD_LIMIT_MS, PANTHOR_JOB_TIMEOUT_MS - 1000);
+        assert_eq!(hold_over_limit("panthor", 4000, s.hold_limit_ms()), None);
+        let why = hold_over_limit("panthor", 5000, s.hold_limit_ms()).unwrap();
+        assert_eq!(
+            why,
+            "fence source panthor cannot hold 5000 ms (the kernel ends a waiting GPU job with \
+             an error (ETIMEDOUT), not a signal, after 5000 ms; holds up to 4000 ms)"
+        );
+    }
+
+    #[test]
+    fn panthor_fail_cancels_reports_the_errno_and_recreates() {
+        let (mut s, seen) = panthor();
+        s.create(1).unwrap();
+        s.create(2).unwrap();
+        seen.borrow_mut().calls.clear();
+        assert_eq!(
+            s.fail(2).unwrap(),
+            Some(rustix::io::Errno::CANCELED.raw_os_error())
+        );
+        assert_eq!(
+            seen.borrow().calls,
+            [Call::Cancel, Call::Status, Call::Recreate]
+        );
+        // The whole group was cancelled: nothing is pending, nothing released.
+        assert!(s.pending_points().is_empty());
+        assert!(releases(&seen).is_empty());
+        // The next create works on the new group.
+        s.create(3).unwrap();
+        assert_eq!(s.pending_points(), [3]);
+        assert_eq!(seen.borrow().calls.last(), Some(&Call::WaitJob(3)));
+        s.signal_to(3).unwrap();
+        assert_eq!(releases(&seen), [3]);
+    }
+
+    #[test]
+    fn panthor_fail_needs_a_waiting_point_and_an_error() {
+        let (mut s, seen) = panthor();
+        let e = s.fail(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        assert!(seen.borrow().calls.is_empty(), "nothing cancelled");
+        s.create(1).unwrap();
+        seen.borrow_mut().cancel_status = 0;
+        assert_eq!(s.fail(1).unwrap_err().kind(), io::ErrorKind::TimedOut);
+        s.create(2).unwrap();
+        seen.borrow_mut().cancel_status = 1;
+        assert!(s.fail(2).is_err(), "a signal without an error is no error");
+        // Recreated each time.
+        let recreated = seen
+            .borrow()
+            .calls
+            .iter()
+            .filter(|c| **c == Call::Recreate)
+            .count();
+        assert_eq!(recreated, 2);
+    }
+
+    #[test]
+    fn sw_sync_and_vgem_cannot_fail_a_fence() {
+        let (mut s, seen) = source();
+        s.create(1).unwrap();
+        assert_eq!(s.fail(1).unwrap(), None);
+        assert!(seen.borrow().signalled.is_empty(), "fail() did nothing");
+        assert_eq!(s.pending_points(), [1]);
+        // The default (sw_sync in fences.rs has no override).
+        struct Plain;
+        impl FenceSource for Plain {
+            fn create(&mut self, _: u32) -> io::Result<OwnedFd> {
+                Ok(OwnedFd::from(std::fs::File::open("/dev/null")?))
+            }
+            fn signal_to(&mut self, _: u32) -> io::Result<()> {
+                Ok(())
+            }
+            fn signal_all(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        assert_eq!(Plain.fail(1).unwrap(), None);
     }
 }
