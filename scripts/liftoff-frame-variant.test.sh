@@ -47,6 +47,22 @@ printf 'xcheck 1\norigin x\nprofile generic edge=clip\n' >"$work/e.xcheck"
 "$tool" --edge strict "$work/e.xcheck" "$work/e2.xcheck"
 grep -qx 'profile generic edge=strict' "$work/e2.xcheck" && ok "edge rewritten" || bad "edge rewrite"
 
+# 2b. --blend premul: every layer's blend becomes premul (also on non-alpha formats), nothing else changes.
+dk=$root/tools/liftoff-crosscheck/frames/board/stm32mp257f-dk.xcheck
+"$tool" --blend premul "$dk" "$work/pm.xcheck" || bad "--blend run"
+nl=$(grep -c '^[[:space:]]*layer .*blend=' "$dk")
+[ "$(grep -c '^[[:space:]]*layer .*blend=premul ' "$work/pm.xcheck")" = "$nl" ] && ! grep -q '^[[:space:]]*layer .*blend=\(opaque\|coverage\)' "$work/pm.xcheck" && ok "--blend premul on all $nl layers" || bad "--blend premul layers"
+if diff <(sed -E '/^[[:space:]]*layer /s/blend=[a-z]+/blend=X/' "$dk") <(grep -v '^# Variant copy' "$work/pm.xcheck" | sed -E '/^[[:space:]]*layer /s/blend=[a-z]+/blend=X/') >/dev/null; then
+    ok "--blend changes only blend words"
+else
+    bad "--blend changed more than blend words"
+fi
+grep -A1 '^origin' "$work/pm.xcheck" | tail -1 | grep -q '^# Variant copy (liftoff-frame-variant.sh): layer blend=premul' && ok "--blend variant comment after origin" || bad "--blend comment"
+"$tool" --modeset --blend premul "$dk" "$work/pmm.xcheck" || bad "--modeset --blend run"
+grep -qx 'liftoff-modeset on' "$work/pmm.xcheck" && [ "$(grep -c 'blend=premul ' "$work/pmm.xcheck")" -ge "$nl" ] && [ "$(grep -c '^# Variant copy' "$work/pmm.xcheck")" = 1 ] && grep -q '^# Variant copy.*liftoff-modeset on; layer blend=premul' "$work/pmm.xcheck" && ok "--modeset + --blend combined" || bad "combined case"
+printf 'xcheck 1\norigin x\nframe f\n  layer buffer=1 src=0,0,1,1 dst=0,0,1,1 z=0 alpha=65535 blend=coverage transform=normal\n' >"$work/b.xcheck"
+"$tool" --blend premul "$work/b.xcheck" "$work/b2.xcheck"; grep -q 'blend=premul transform=normal' "$work/b2.xcheck" && ok "coverage -> premul" || bad "coverage rewrite"
+
 # 3. refusals
 printf 'xcheck 1\nprofile generic\n' >"$work/noorigin.xcheck"
 refuses "missing origin" --comp "$work/noorigin.xcheck" "$work/x.xcheck"
@@ -60,6 +76,8 @@ refuses "non-xcheck input" --comp "$work/in.txt" "$work/x.xcheck"
 refuses "non-xcheck output" --comp "$work/in.xcheck" "$work/x.txt"
 refuses "bad edge" --edge wide "$work/in.xcheck" "$work/x.xcheck"
 refuses "no variant" "$work/in.xcheck" "$work/x.xcheck"
+refuses "bad blend" --blend opaque "$work/in.xcheck" "$work/x.xcheck"
+refuses "blend without layers" --blend premul "$work/in.xcheck" "$work/x.xcheck"
 refuses "unknown option" --foo "$work/in.xcheck" "$work/x.xcheck"
 refuses "edge without profile" --edge clip "$work/noorigin.xcheck" "$work/x.xcheck"
 [ ! -e "$work/x.xcheck" ] && ok "no output after refusals" || bad "output left after refusal"
