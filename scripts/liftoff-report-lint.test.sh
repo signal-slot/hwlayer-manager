@@ -38,6 +38,25 @@ out=$(run "$data/pass.md" "$tmp/fail-private.md" 2>&1); rc=$?
 expect_rc $rc 1 "mixed exit 1"
 hasnt "$out" "pass.md:" "clean file not named"
 
+out=$(run "$data/liftoff-board-test-2026-12-14.md" 2>&1); rc=$?
+expect_rc $rc 0 "(c) passing dated page exit 0"
+if [ -z "$out" ]; then ok "(c) passing page silent"; else bad "(c) passing page output: $out"; fi
+
+out=$(run "$data/liftoff-board-nophrase-2026-12-14.md" 2>&1); rc=$?
+expect_rc $rc 1 "(c) no phrase exit 1"
+has "$out" "nophrase-2026-12-14.md:1: missing the phrase" "(c) missing phrase reported"
+
+out=$(run "$data/liftoff-board-claim-2026-12-14.md" 2>&1); rc=$?
+expect_rc $rc 1 "(c) milestone claim exit 1"
+has "$out" "claim-2026-12-14.md:4: claims a hardware milestone" "(c) claim line reported"
+
+out=$(run "$data/liftoff-board-nodate-2026-12-14.md" 2>&1); rc=$?
+expect_rc $rc 1 "(c) undated heading exit 1"
+has "$out" "nodate-2026-12-14.md:1: first heading has no ISO date" "(c) heading reported"
+
+out=$(run "$data/fail-undated.md" 2>&1)
+hasnt "$out" "portability evidence" "(c) skipped for non-matching names"
+
 run >/dev/null 2>&1; expect_rc $? 2 "no args exit 2"
 run "$data/missing.md" >/dev/null 2>&1; expect_rc $? 2 "missing file exit 2"
 

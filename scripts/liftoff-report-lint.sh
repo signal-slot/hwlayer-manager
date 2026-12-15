@@ -1,6 +1,6 @@
 #!/bin/bash
 # liftoff-report-lint.sh: lint board cross-check reports (markdown) for
-# undated timings and private data. See scripts/liftoff-report-lint-README.md.
+# undated timings, private data and missing claims (dated pages). See scripts/liftoff-report-lint-README.md.
 #
 # Usage: liftoff-report-lint.sh FILE.md [FILE.md ...]
 # Exit 0: clean. Exit 1: findings (file:line: message on stderr). Exit 2: usage.
@@ -57,6 +57,34 @@ for f in "$@"; do
 		}
 	}
 	END { exit bad }' "$f" || note_fail
+	# (c) required claims, dated board pages and comparison notes only
+	case "$(basename "$f")" in
+	liftoff-board-comparison-*.md | liftoff-board-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.md)
+		awk -v file="$f" '
+		function wb(s, w) { return s ~ ("(^|[^a-z0-9_])(" w ")([^a-z0-9_]|$)") }
+		BEGIN { phrase = 0; first = 0; bad = 0 }
+		{
+			low = tolower($0)
+			if (low ~ /portability evidence/) phrase = 1
+			if (!first && $0 ~ /^#+[ \t]/) {
+				first = 1
+				if ($0 !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) {
+					printf "%s:%d: first heading has no ISO date (YYYY-MM-DD): %s\n", file, NR, $0 > "/dev/stderr"; bad = 1
+				}
+			}
+			if ($0 ~ /(^|[^A-Za-z0-9_])M[123]([^A-Za-z0-9_]|$)/ \
+			    && (wb(low, "meets|passes|satisfies|achieves|demonstrates") || low ~ /evidence for|claimed for/) \
+			    && !wb(low, "no|not|never|outside|without")) {
+				printf "%s:%d: claims a hardware milestone (M1/M2/M3): %s\n", file, NR, $0 > "/dev/stderr"; bad = 1
+			}
+		}
+		END {
+			if (!phrase) { printf "%s:1: missing the phrase '"'"'portability evidence'"'"'\n", file > "/dev/stderr"; bad = 1 }
+			if (!first) { printf "%s:1: no heading (first heading must carry an ISO date)\n", file > "/dev/stderr"; bad = 1 }
+			exit bad
+		}' "$f" || note_fail
+		;;
+	esac
 done
 
 exit $status
