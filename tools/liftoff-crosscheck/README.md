@@ -301,6 +301,32 @@ stderr. The Rust reader accepts the line and drops it; the fake driver does
 not take it (the fake device has no CRTC mode state). Details:
 `c/real/PROTOCOL-real.md`, "Modeset opt-in".
 
+### Composition modifier (C drivers)
+
+The composition framebuffer is linear by default. A plane that lists XR24
+with AFBC modifiers only (the RK3588 Cluster primary) cannot take it, which
+left the composition layer on no plane in the NanoPC-T6 comp run (lead L-d,
+`docs/liftoff-afbc-composition-buffer-design.md`). A frame file that already
+has `liftoff-composition-layer on` may add one header line, after `origin`
+and before the first `frame`:
+
+```
+liftoff-composition-modifier 0x0800000000000041   # Arm AFBC 16x16|SPARSE; 0x0 = linear (the default)
+```
+
+Allowed: `0x0`, or Arm AFBC with 16x16 or 32x8 blocks and no `TILED` bit
+(other flag bits pass through); anything else, a second or late line, or the
+line without `liftoff-composition-layer on` exits 1. The real driver then makes
+the composition buffer as one dumb buffer of the AFBC layout of the mode's
+size and adds it with `drmModeAddFB2WithModifiers`; a layout it cannot match
+is `skipped:comp-layout`, and composition-buffer failures also print a
+`composition-fb:` line on stderr. The fake driver gives its composition
+framebuffers that modifier, so libliftoff's `IN_FORMATS` check runs on it as
+on a device. It is independent of `liftoff-modeset`. The result line gains no
+field; the Rust reader checks the spelling and drops the line. `TEST_ONLY`
+only; not measured on a board. Details: `c/real/PROTOCOL-real.md`,
+"Composition modifier", and `c/PROTOCOL.md`.
+
 ### The result file (`--out`)
 
 `#` header lines (format version `liftoff-crosscheck real 1`, `date` in UTC,

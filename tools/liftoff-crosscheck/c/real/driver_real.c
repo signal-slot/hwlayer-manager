@@ -12,7 +12,10 @@
  * per frame (PROTOCOL-real.md, "Composition-layer opt-in"). A file with
  * "liftoff-modeset on" tests a frame whose CRTC is off with a TEST_ONLY
  * modeset to the preferred mode of a connector of that CRTC instead of
- * skipping it (PROTOCOL-real.md, "Modeset opt-in").
+ * skipping it (PROTOCOL-real.md, "Modeset opt-in"). A file with
+ * "liftoff-composition-modifier <hex>" (and the composition layer on) makes
+ * the composition framebuffer with that modifier, linear or Arm AFBC
+ * (PROTOCOL-real.md, "Composition modifier").
  *
  * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
  * every buffer, framebuffer, mode blob and libliftoff object at the end of
@@ -22,6 +25,7 @@
  *
  * Usage: liftoff-real-driver (--device /dev/dri/cardN | --dry-run)
  *            [--register crtc|all] [--timeout-ns N] [--verbose] FILE.xcheck
+ *        liftoff-real-driver --composition-layout WxH MODIFIER
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -85,6 +89,10 @@ struct file {
 	/* "liftoff-modeset on" (PROTOCOL-real.md): a frame whose CRTC is off
 	 * is tested with a TEST_ONLY modeset instead of skipped:crtc-inactive. */
 	bool modeset;
+	/* "liftoff-composition-modifier <hex>" (PROTOCOL-real.md): the
+	 * modifier of the composition framebuffer (0: linear, the default). */
+	uint64_t comp_modifier;
+	bool has_comp_modifier; /* the directive is in the file */
 };
 
 static const char *path = "-";
@@ -268,6 +276,85 @@ static void parse_layer(struct frame *fr, char **tok, int n)
 		die("layer needs buffer=, src=, dst= and z=");
 }
 
+/* --- composition modifier ------------------------------------------------- */
+
+#define AFBC_VENDOR_ARM 0x08u
+#define AFBC_TYPE_SHIFT 52
+#define AFBC_TYPE_MASK 0xfu
+#define AFBC_BLOCK_MASK 0xfu
+#define AFBC_TILED (1u << 8)
+
+/* "0x" and 1-16 hex digits; anything else is refused. */
+static bool parse_hex_modifier(const char *s, uint64_t *out)
+{
+	if (s[0] != '0' || s[1] != 'x')
+		return false;
+	size_t n = strlen(s + 2);
+	if (n < 1 || n > 16 || strspn(s + 2, "0123456789abcdefABCDEF") != n)
+		return false;
+	*out = strtoull(s + 2, NULL, 16);
+	return true;
+}
+
+/* Block width and height of an Arm AFBC modifier the driver can lay out
+ * (16x16 or 32x8, not TILED); false for any other modifier. Other flag bits
+ * are passed through (PROTOCOL-real.md, "Composition modifier"). */
+static bool afbc_block(uint64_t m, uint32_t *bw, uint32_t *bh)
+{
+	if ((m >> 56) != AFBC_VENDOR_ARM || ((m >> AFBC_TYPE_SHIFT) & AFBC_TYPE_MASK) != 0)
+		return false;
+	if (m & AFBC_TILED)
+		return false;
+	switch (m & AFBC_BLOCK_MASK) {
+	case 1:
+		*bw = 16, *bh = 16;
+		return true;
+	case 2:
+		*bw = 32, *bh = 8;
+		return true;
+	default:
+		return false;
+	}
+}
+
+/* Linear, or an Arm AFBC modifier afbc_block takes. */
+static bool comp_modifier_supported(uint64_t m)
+{
+	uint32_t bw, bh;
+	return m == DRM_FORMAT_MOD_LINEAR || afbc_block(m, &bw, &bh);
+}
+
+/* Layout of an XR24 AFBC buffer of W x H (design page
+ * docs/liftoff-afbc-composition-buffer-design.md section 6.2; the kernel's
+ * size rule, drm_gem_afbc_min_size in drm_gem_framebuffer_helper.c, with
+ * cpp 4): the header (16 bytes per
+ * superblock, 64-aligned), then one 1024-byte body per superblock. The dumb
+ * buffer is aligned_w wide, as many rows as hold afbc_size. */
+struct afbc_layout {
+	uint32_t aligned_w, aligned_h;
+	uint64_t n, afbc_size;
+	uint32_t pitch, dumb_w, dumb_h;
+};
+
+static bool afbc_layout(uint32_t w, uint32_t h, uint64_t m, struct afbc_layout *l)
+{
+	uint32_t bw, bh;
+	if (!afbc_block(m, &bw, &bh) || w == 0 || h == 0 || w > 65536 || h > 65536)
+		return false;
+	l->aligned_w = (w + bw - 1) / bw * bw;
+	l->aligned_h = (h + bh - 1) / bh * bh;
+	l->n = (uint64_t)l->aligned_w * l->aligned_h / 256;
+	uint64_t body = (32 * 256 / 8 + 127) / 128 * 128; /* 1024 */
+	l->afbc_size = (l->n * 16 + 63) / 64 * 64 + l->n * body;
+	l->pitch = l->aligned_w * 4;
+	l->dumb_w = l->aligned_w;
+	uint64_t rows = (l->afbc_size + l->pitch - 1) / l->pitch;
+	if (rows > UINT32_MAX)
+		return false;
+	l->dumb_h = (uint32_t)rows;
+	return true;
+}
+
 #define MAX_TOKENS 64
 
 static void parse_file(struct file *f, FILE *in)
@@ -275,6 +362,7 @@ static void parse_file(struct file *f, FILE *in)
 	char *line = NULL;
 	size_t cap = 0;
 	bool header = false, have_composition = false, have_modeset = false;
+	int comp_modifier_line = 0;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
 	lineno = 0;
@@ -368,6 +456,20 @@ static void parse_file(struct file *f, FILE *in)
 				die("liftoff-modeset after a frame");
 			have_modeset = true;
 			f->modeset = !strcmp(tok[1], "on");
+		} else if (!strcmp(tok[0], "liftoff-composition-modifier")) {
+			/* Opt-in directive of the C drivers (PROTOCOL-real.md). */
+			uint64_t m = 0;
+			if (n != 2 || !parse_hex_modifier(tok[1], &m))
+				die("liftoff-composition-modifier needs 0x and 1-16 hex digits");
+			if (f->has_comp_modifier)
+				die("second liftoff-composition-modifier line");
+			if (cur || f->n_frames)
+				die("liftoff-composition-modifier after a frame");
+			if (!comp_modifier_supported(m))
+				die("unsupported composition modifier 0x%016" PRIx64, m);
+			comp_modifier_line = lineno;
+			f->comp_modifier = m;
+			f->has_comp_modifier = true;
 		} else if (!strcmp(tok[0], "frame")) {
 			if (n != 3 || strncmp(tok[2], "output=", 7))
 				die("frame needs <name> output=<id>");
@@ -391,6 +493,10 @@ static void parse_file(struct file *f, FILE *in)
 		die("empty file");
 	if (!f->origin)
 		die("no origin line");
+	if (f->has_comp_modifier && !f->composition) {
+		lineno = comp_modifier_line;
+		die("liftoff-composition-modifier without liftoff-composition-layer on");
+	}
 }
 
 /* --- helpers --------------------------------------------------------------- */
@@ -627,6 +733,66 @@ static const char *create_fb(int fd, const struct buffer *b, struct real_fb *fb,
 	return NULL;
 }
 
+/* The composition framebuffer of W x H, XR24, with modifier M: linear as
+ * create_fb, or an AFBC layout (afbc_layout) in one dumb buffer with
+ * drmModeAddFB2WithModifiers. Never mapped or written: a dumb buffer is
+ * zero-filled and TEST_ONLY reads no pixel. Returns NULL, or a skip reason;
+ * an AFBC failure also writes one "composition-fb:" line on stderr. */
+static const char *create_comp_fb(int fd, uint32_t w, uint32_t h, uint64_t m, struct real_fb *fb,
+				  char *buf, size_t buflen)
+{
+	if (m == DRM_FORMAT_MOD_LINEAR) {
+		const struct buffer cb = { .width = w, .height = h,
+					   .fourcc = DRM_FORMAT_XRGB8888,
+					   .modifier = DRM_FORMAT_MOD_LINEAR };
+		return create_fb(fd, &cb, fb, buf, buflen);
+	}
+	struct afbc_layout l;
+	struct drm_mode_create_dumb cd = { 0 };
+	const char *step = NULL;
+	int err = 0;
+	if (!afbc_layout(w, h, m, &l)) {
+		memset(&l, 0, sizeof(l));
+		step = "comp-layout";
+	} else {
+		cd.width = l.dumb_w;
+		cd.height = l.dumb_h;
+		cd.bpp = 32;
+		if (drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &cd) != 0) {
+			err = errno;
+			step = "dumb";
+		} else {
+			fb->handle = cd.handle;
+			if (cd.pitch != l.pitch || cd.size < l.afbc_size) {
+				step = "comp-layout";
+			} else {
+				uint32_t handles[4] = { cd.handle }, pitches[4] = { cd.pitch };
+				uint32_t offsets[4] = { 0 };
+				uint64_t mods[4] = { m };
+				if (drmModeAddFB2WithModifiers(fd, w, h, DRM_FORMAT_XRGB8888, handles,
+							       pitches, offsets, mods, &fb->fb_id,
+							       DRM_MODE_FB_MODIFIERS) != 0) {
+					err = errno;
+					fb->fb_id = 0;
+					step = "addfb";
+				}
+			}
+		}
+	}
+	if (!step)
+		return NULL;
+	if (err)
+		snprintf(buf, buflen, "%s-%s", step, errno_name(err));
+	else
+		snprintf(buf, buflen, "%s", step);
+	fprintf(stderr, "composition-fb: modifier=0x%016" PRIx64 " fb=%" PRIu32 "x%" PRIu32
+		" dumb=%" PRIu32 "x%" PRIu32 " pitch=%" PRIu32 " size=%" PRIu64
+		" afbc_size=%" PRIu64 ": %s\n",
+		m, w, h, l.dumb_w, l.dumb_h, (uint32_t)cd.pitch, (uint64_t)cd.size, l.afbc_size, buf);
+	destroy_fb(fd, fb);
+	return buf;
+}
+
 /* --- modeset opt-in -------------------------------------------------------- */
 
 /* Id of the property NAME of object OBJ, or 0. */
@@ -856,15 +1022,14 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		}
 		layer_fb[i] = fbs[k].fb_id;
 	}
-	/* The composition framebuffer: XR24, linear (dumb), of the mode's
-	 * size, made and freed like the layers' framebuffers. */
+	/* The composition framebuffer: XR24 of the mode's size (mode_w x
+	 * mode_h, the one source of the composition size), linear or with the
+	 * file's composition modifier, made and freed like the layers'
+	 * framebuffers. */
 	struct real_fb comp_fb = { 0 };
-	if (!skip && r->f->composition) {
-		const struct buffer cb = { .width = mode_w, .height = mode_h,
-					   .fourcc = DRM_FORMAT_XRGB8888,
-					   .modifier = DRM_FORMAT_MOD_LINEAR };
-		skip = create_fb(fd, &cb, &comp_fb, reason, sizeof(reason));
-	}
+	if (!skip && r->f->composition)
+		skip = create_comp_fb(fd, mode_w, mode_h, r->f->comp_modifier, &comp_fb, reason,
+				      sizeof(reason));
 
 	struct liftoff_device *ld = NULL;
 	struct liftoff_output *out = NULL;
@@ -1052,7 +1217,8 @@ static void usage(void)
 {
 	fprintf(stderr,
 		"usage: " PROG " (--device /dev/dri/cardN | --dry-run) [--register crtc|all]\n"
-		"           [--timeout-ns N] [--verbose] FILE.xcheck\n");
+		"           [--timeout-ns N] [--verbose] FILE.xcheck\n"
+		"       " PROG " --composition-layout WxH MODIFIER\n");
 	exit(2);
 }
 
@@ -1061,6 +1227,23 @@ int main(int argc, char **argv)
 	const char *device = NULL, *file = NULL;
 	bool dry_run = false;
 	struct run r = { .reg = REG_CRTC, .timeout_ns = INT64_C(60000000000) };
+
+	/* The AFBC layout arithmetic alone, without a file or a device. */
+	if (argc >= 2 && !strcmp(argv[1], "--composition-layout")) {
+		unsigned w, h;
+		int used = 0;
+		uint64_t m;
+		struct afbc_layout l;
+		if (argc != 4 || sscanf(argv[2], "%ux%u%n", &w, &h, &used) != 2 ||
+		    argv[2][used] != '\0' || argv[2][0] == '-' || !parse_hex_modifier(argv[3], &m))
+			usage();
+		if (!afbc_layout(w, h, m, &l))
+			fatal("no AFBC layout for %s %s", argv[2], argv[3]);
+		printf("aligned=%" PRIu32 "x%" PRIu32 " n=%" PRIu64 " afbc_size=%" PRIu64
+		       " pitch=%" PRIu32 " dumb=%" PRIu32 "x%" PRIu32 "\n",
+		       l.aligned_w, l.aligned_h, l.n, l.afbc_size, l.pitch, l.dumb_w, l.dumb_h);
+		return 0;
+	}
 
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i];
@@ -1104,6 +1287,13 @@ int main(int argc, char **argv)
 	parse_file(&f, in);
 	fclose(in);
 	r.f = &f;
+	/* Header echo of the directive (once; absent without it). */
+	if (f.has_comp_modifier) {
+		if (f.comp_modifier == DRM_FORMAT_MOD_LINEAR)
+			fputs("composition-modifier: linear\n", stderr);
+		else
+			fprintf(stderr, "composition-modifier: 0x%016" PRIx64 "\n", f.comp_modifier);
+	}
 
 	struct device dev;
 	if (device) {

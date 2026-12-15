@@ -220,6 +220,35 @@ shows one, so the opt-in is meant for the built-in responders and for
 answering by hand (`selftest.sh`), and for the real driver
 (`real/PROTOCOL-real.md`).
 
+### Composition modifier
+
+```
+liftoff-composition-modifier <hex>
+```
+
+The same header directive as in `real/PROTOCOL-real.md` ("Composition
+modifier", lead L-d of `docs/liftoff-afbc-composition-buffer-design.md`), with
+the same checks, each exit 1 with no stdout: at most once (`second
+liftoff-composition-modifier line`), before the first `frame`
+(`liftoff-composition-modifier after a frame`), spelled `0x` and 1-16 hex
+digits, a value the real driver can lay out (`0x0` linear, or Arm AFBC 16x16
+or 32x8 without `TILED`; else `unsupported composition modifier`), and only
+with `liftoff-composition-layer on` (`liftoff-composition-modifier without
+liftoff-composition-layer on`). It is independent of the real driver's
+`liftoff-modeset`, which this driver does not take.
+
+Here it sets the modifier of the composition framebuffers added above
+(instead of 0): the fake's `drmModeGetFB2` returns it, so libliftoff's
+`IN_FORMATS` check sees the (XR24, modifier) pair as on a device. The fake
+makes no buffer, so there is no layout step and no `comp-layout` reason. With
+`0x0` every line is the same as without the directive. The `result` line has
+no new field. `selftest.sh` checks it on a scratch copy of
+`../frames/board/nanopc-t6-rk3588.xcheck`, whose Cluster primary 33 lists XR24
+with AFBC modifiers only: with a linear composition framebuffer frames 14-16
+and 34 have `comp=-`, with `0x0800000000000041` they have `comp=33`. The
+`placed=` counts there are the fake model's (`--accept-all`), not a board
+prediction.
+
 `profile` is read but has no effect on the C side. A file that the Rust reader
 refuses (for example one over the engine's limits) should not be given to the
 driver. The driver checks only what it needs to build the fake device.
