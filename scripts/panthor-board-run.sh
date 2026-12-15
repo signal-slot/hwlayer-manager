@@ -24,8 +24,15 @@ if [ "$hold" -lt 1 ] || [ "$hold" -gt 4000 ]; then
 fi
 
 here=$(dirname "$0")
+# display-guard.sh refuses a relative state file (and one outside /tmp): make out absolute
+case $out in
+	/*) ;;
+	*) out=$(pwd)/$out ;;
+esac
 guard=${DISPLAY_GUARD:-$here/display-guard.sh}
 dry=${DRY_RUN:-0}
+# scp can drop the exec bit of display-guard.sh: call it through sh then
+if [ -x "$guard" ]; then guardcmd=$guard; else guardcmd="sh $guard"; fi
 state=$out/display-guard-state
 stopped=0
 restored=0
@@ -42,7 +49,7 @@ if [ "$dry" = 1 ]; then
 	step "4 $guard stop $state (restore on EXIT, INT, TERM)"
 	step "5 $harness fences --fence-source panthor --hold-ms $hold --trace $out/fences-trace.txt > $out/fences.txt"
 	step "6 $harness fences --fence-source panthor --hold-ms 5000 > $out/fences-hold5000.txt (hold-limit BLOCKED)"
-	step "7 $harness implicit-sync --fence-source panthor --hold-ms $hold > $out/implicit-sync.txt"
+	step "7 $harness implicit --fence-source panthor --hold-ms $hold > $out/implicit-sync.txt"
 	step "8 $guard restore $state"
 	step "9 check-fence-order.sh on $out/fences.txt (if present), dmesg panthor lines after the run"
 	exit 0
@@ -53,7 +60,7 @@ mkdir -p "$out" || exit 2
 restore() {
 	[ "$stopped" = 1 ] && [ "$restored" = 0 ] || return 0
 	restored=1
-	"$guard" restore "$state"
+	$guardcmd restore "$state"
 	rrc=$?
 	[ "$rrc" -eq 0 ] || echo "panthor-board-run: restore failed ($rrc)" >&2
 	return "$rrc"
@@ -91,10 +98,17 @@ run() {
 		esac
 		echo "drm-node: $(basename "$d") driver=$(basename "$(readlink "$d/device/driver")")"
 	done
+	nconn=0
+	nup=0
 	for c in /sys/class/drm/card[0-9]*-*; do
 		[ -e "$c/status" ] || continue
-		echo "connector: $(basename "$c") status=$(cat "$c/status" 2>/dev/null)"
+		st=$(cat "$c/status" 2>/dev/null)
+		echo "connector: $(basename "$c") status=$st"
+		nconn=$((nconn + 1))
+		[ "$st" = connected ] && nup=$((nup + 1))
 	done
+	echo "connectors: $nconn total, $nup connected"
+	[ "$nup" -gt 0 ] || echo "no connector is connected: scenarios will report BLOCKED no connected output"
 	echo "dmesg-panthor-before:"
 	dmesg 2>/dev/null | grep -i panthor
 } > "$out/environment.txt" 2>&1
@@ -107,7 +121,7 @@ run panthor-probe panthor-probe.txt panthor-probe
 
 # 4
 stopped=1
-if ! "$guard" stop "$state"; then
+if ! $guardcmd stop "$state"; then
 	echo "panthor-board-run: display stop failed, not running the scenarios" >&2
 	echo "display-stop 1" >> "$out/exit-status.txt"
 	exit 1
@@ -119,7 +133,7 @@ run fences fences.txt fences $(dev) --fence-source panthor --hold-ms "$hold" --t
 # shellcheck disable=SC2046
 run fences-hold5000 fences-hold5000.txt fences $(dev) --fence-source panthor --hold-ms 5000
 # shellcheck disable=SC2046
-run implicit-sync implicit-sync.txt implicit-sync $(dev) --fence-source panthor --hold-ms "$hold"
+run implicit-sync implicit-sync.txt implicit $(dev) --fence-source panthor --hold-ms "$hold"
 
 # 8
 restore
