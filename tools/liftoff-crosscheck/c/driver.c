@@ -7,7 +7,9 @@
  * layer set. TEST_ONLY commits are answered over a pipe (PROTOCOL.md) or by a
  * built-in responder. One "result" line is printed per frame. A file with
  * "liftoff-composition-layer on" also gets a composition layer per frame
- * (PROTOCOL.md, "Composition-layer opt-in").
+ * (PROTOCOL.md, "Composition-layer opt-in"); with
+ * "liftoff-composition-modifier <hex>" its framebuffers carry that modifier
+ * (PROTOCOL.md, "Composition modifier").
  *
  * Usage: liftoff-xcheck-driver [--accept-all | --reject-all]
  *            [--request-fd N] [--answer-fd N] [--timeout-ns N] [--verbose]
@@ -73,6 +75,10 @@ struct file {
 	/* "liftoff-composition-layer on" (PROTOCOL.md): an extra libliftoff
 	 * layer per frame, set as the output's composition layer. */
 	bool composition;
+	/* "liftoff-composition-modifier <hex>" (PROTOCOL.md): the modifier of
+	 * the composition framebuffers (0: linear, the default). */
+	uint64_t comp_modifier;
+	bool has_comp_modifier;
 	size_t n_frames;
 	struct frame *frames;
 };
@@ -331,6 +337,31 @@ static void parse_layer(struct frame *fr, char **tok, int n)
 		die("layer needs buffer=, src=, dst= and z=");
 }
 
+/* "0x" and 1-16 hex digits; anything else is refused (as driver_real.c). */
+static bool parse_hex_modifier(const char *s, uint64_t *out)
+{
+	if (s[0] != '0' || s[1] != 'x')
+		return false;
+	size_t n = strlen(s + 2);
+	if (n < 1 || n > 16 || strspn(s + 2, "0123456789abcdefABCDEF") != n)
+		return false;
+	*out = strtoull(s + 2, NULL, 16);
+	return true;
+}
+
+/* The composition modifiers driver_real.c can lay out: linear, or Arm AFBC
+ * (vendor 0x08, type 0) with block size 16x16 or 32x8 and no TILED bit; other
+ * flag bits pass. The fake makes no buffer, but takes the same set so that a
+ * frame file means the same to both drivers. */
+static bool comp_modifier_supported(uint64_t m)
+{
+	if (m == DRM_FORMAT_MOD_LINEAR)
+		return true;
+	if ((m >> 56) != 0x08 || ((m >> 52) & 0xf) != 0 || (m & (1u << 8)))
+		return false;
+	return (m & 0xf) == 1 || (m & 0xf) == 2;
+}
+
 #define MAX_TOKENS 64
 
 static void parse_file(struct file *f, FILE *in)
@@ -338,6 +369,7 @@ static void parse_file(struct file *f, FILE *in)
 	char *line = NULL;
 	size_t cap = 0;
 	bool header = false, have_composition = false;
+	int comp_modifier_line = 0;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
 	lineno = 0;
@@ -438,6 +470,20 @@ static void parse_file(struct file *f, FILE *in)
 				die("liftoff-composition-layer after a frame");
 			have_composition = true;
 			f->composition = !strcmp(tok[1], "on");
+		} else if (!strcmp(tok[0], "liftoff-composition-modifier")) {
+			/* Opt-in directive of the C drivers (PROTOCOL.md). */
+			uint64_t m = 0;
+			if (n != 2 || !parse_hex_modifier(tok[1], &m))
+				die("liftoff-composition-modifier needs 0x and 1-16 hex digits");
+			if (f->has_comp_modifier)
+				die("second liftoff-composition-modifier line");
+			if (cur || f->n_frames)
+				die("liftoff-composition-modifier after a frame");
+			if (!comp_modifier_supported(m))
+				die("unsupported composition modifier 0x%016" PRIx64, m);
+			comp_modifier_line = lineno;
+			f->comp_modifier = m;
+			f->has_comp_modifier = true;
 		} else if (!strcmp(tok[0], "frame")) {
 			if (n != 3 || strncmp(tok[2], "output=", 7))
 				die("frame needs <name> output=<id>");
@@ -461,11 +507,15 @@ static void parse_file(struct file *f, FILE *in)
 		die("empty file");
 	if (!f->origin)
 		die("no origin line");
+	if (f->has_comp_modifier && !f->composition) {
+		lineno = comp_modifier_line;
+		die("liftoff-composition-modifier without liftoff-composition-layer on");
+	}
 	f->n_file_buffers = f->topo.n_buffers;
 }
 
-/* With the composition directive: one framebuffer per output, XR24 linear,
- * of the output's size, with ids above every object id of the file. They are
+/* With the composition directive: one framebuffer per output, XR24 with the
+ * composition modifier (linear by default), of the output's size, with ids above every object id of the file. They are
  * appended to the topology, so the fake serves them with drmModeGetFB2, and
  * no frame can name them (find_buffer looks at the file's buffers only). */
 static void add_composition_buffers(struct file *f)
@@ -490,7 +540,7 @@ static void add_composition_buffers(struct file *f)
 		b->width = t->outputs[i].width;
 		b->height = t->outputs[i].height;
 		b->fourcc = DRM_FORMAT_XRGB8888;
-		b->modifier = DRM_FORMAT_MOD_LINEAR;
+		b->modifier = f->comp_modifier;
 	}
 }
 

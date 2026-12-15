@@ -20,10 +20,12 @@ script, not of the driver.
 ```
 liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
                     [--timeout-ns N] [--verbose] FILE.xcheck
+liftoff-real-driver --composition-layout WxH MODIFIER
 ```
 
 - `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`,
-  `liftoff-composition-layer` and `liftoff-modeset` records are used. `output`, `plane`, `format`, `profile` and `group`
+  `liftoff-composition-layer`, `liftoff-composition-modifier` and
+  `liftoff-modeset` records are used. `output`, `plane`, `format`, `profile` and `group`
   records are parsed and ignored, because the CRTCs and planes come from the
   device.
 - `--device PATH`: the DRM card to open (`O_RDWR`).
@@ -40,6 +42,12 @@ liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
   60 s, as in the fake driver, so the search runs to its end.
 - `--verbose`: libliftoff debug log on stderr. Without it, only libliftoff
   errors are printed.
+- `--composition-layout WxH MODIFIER` (alone, no file, no device): print the
+  AFBC layout of a composition buffer of `W` x `H` with `MODIFIER` (spelled
+  as in the directive below) as one line
+  `aligned=<w>x<h> n=<superblocks> afbc_size=<bytes> pitch=<bytes> dumb=<w>x<h>`
+  and exit 0. A modifier without an AFBC layout (linear included) or a size
+  of 0 exits 1; a malformed argument exits 2. Used by the self-test.
 
 Exit status: 0 after the `done` line, also when frames were skipped or
 rejected. 1 for a fatal error: an unreadable or malformed file, a node that
@@ -123,6 +131,78 @@ runs it unchanged. With `on`, per frame:
 
 `liftoff-crosscheck real --liftoff` accepts the trailing `comp=` and does not
 carry it into its result file.
+
+### Composition modifier
+
+```
+liftoff-composition-modifier <hex>
+```
+
+Lead L-d (`docs/liftoff-afbc-composition-buffer-design.md` §6): a header
+directive shared with the fake driver (`../PROTOCOL.md`), for a plane that
+lists XR24 with AFBC modifiers only (the RK3588 Cluster primary). At most once,
+after `origin` and before the first `frame`; else exit 1, no stdout
+(`second liftoff-composition-modifier line`, `liftoff-composition-modifier
+after a frame`). The checks:
+
+- `<hex>` is `0x` and 1-16 hex digits. Any other spelling exits 1
+  (`liftoff-composition-modifier needs 0x and 1-16 hex digits`).
+- Allowed values (else exit 1, `unsupported composition modifier 0x…`):
+  - `0x0`: linear. Every stdout line and every ioctl is the same as without
+    the directive.
+  - Arm AFBC (`modifier >> 52 == 0x080`) with block size code 1 (16x16) or 2
+    (32x8) and no `TILED` bit (bit 8). Other flag bits (YTR, SPLIT, SPARSE,
+    CBR, SC, DB, BCH, USM) pass through untouched; the kernel decides whether
+    a plane lists them.
+  - TILED, 64x4, 32x8_64x4, `DRM_FORMAT_MOD_INVALID` and non-Arm modifiers are
+    refused: the driver could not compute a size the kernel accepts.
+- It needs `liftoff-composition-layer on` in the same header. With the layer
+  `off` or absent, the driver exits 1 at the end of the parse
+  (`liftoff-composition-modifier without liftoff-composition-layer on`), so a
+  frame file cannot carry a silent no-op.
+- It is independent of `liftoff-modeset`: any combination may be on.
+
+The composition format stays XR24 and the composition size stays the mode's
+(`hdisplay` x `vdisplay`, or with the modeset opt-in the connector's preferred
+mode). With an AFBC modifier `m`, block `bw` x `bh` (16x16 or 32x8) and a mode
+of `W` x `H`, the composition buffer of each frame is:
+
+```
+aligned_w = ALIGN(W, bw); aligned_h = ALIGN(H, bh)
+n         = aligned_w * aligned_h / 256
+afbc_size = ALIGN(n * 16, 64) + n * 1024
+pitch     = aligned_w * 4
+dumb      = CREATE_DUMB { width = aligned_w, height = DIV_ROUND_UP(afbc_size, pitch), bpp = 32 }
+check     : dumb.pitch == pitch and dumb.size >= afbc_size, else skipped:comp-layout
+fb        = drmModeAddFB2WithModifiers(fd, W, H, XR24, { handle }, { dumb.pitch }, { 0 },
+                                       { m }, &fb_id, DRM_MODE_FB_MODIFIERS)
+```
+
+- `afbc_size` is the kernel's minimum size of an AFBC framebuffer of that size
+  (`drm_gem_framebuffer_helper.c`, header 16 bytes per superblock 64-aligned,
+  body 1024 bytes per superblock at 32 bpp), which the design page reads from
+  source. A driver whose dumb pitch is padded is refused
+  (`skipped:comp-layout`), not guessed.
+- The buffer is never mapped or written: a dumb buffer is zero-filled and a
+  `TEST_ONLY` commit reads no pixel. It is made and freed per frame with the
+  others (`drmModeRmFB` + `DRM_IOCTL_MODE_DESTROY_DUMB`). Nothing is
+  committed.
+- Failures keep the existing reasons, `skipped:dumb-<ERRNO>` and
+  `skipped:addfb-<ERRNO>`, plus `skipped:comp-layout`. Each also writes one
+  stderr line: `composition-fb: modifier=0x<16 hex> fb=<W>x<H> dumb=<w>x<h>
+  pitch=<P> size=<S> afbc_size=<A>: <reason>`. This tells a composition failure
+  apart from a layer-buffer failure without changing stdout.
+- With the directive, stderr gets one header line at start:
+  `composition-modifier: 0x<16 hex>`, or `composition-modifier: linear` for
+  `0x0`. Without the directive there is no such line.
+- Frame layers stay linear-only (`unsupported-modifier` is unchanged).
+
+The frame line has no new field. `liftoff-crosscheck` (`src/xcheck.rs`) reads
+the line, checks its spelling and drops it; the allowed values and the
+`liftoff-composition-layer on` rule are checked by the C drivers only. The
+worked values for 1920 x 1080 (16x16: dumb 1920 x 1105, `afbc_size` 8486400;
+32x8: dumb 1920 x 1097, `afbc_size` 8424000) are in the design page §6.2 and
+in `selftest.sh`. Not measured on a board.
 
 ## Modeset opt-in
 
@@ -247,7 +327,8 @@ Skip reasons:
 | `modeset-property` | modeset opt-in on: a connector `CRTC_ID` or CRTC `MODE_ID` / `ACTIVE` property is missing, or adding it to the request failed |
 | `modeset-blob-<ERRNO>` | modeset opt-in on: `drmModeCreatePropertyBlob` of the mode failed |
 | `dumb-<ERRNO>` | `DRM_IOCTL_MODE_CREATE_DUMB` failed |
-| `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take) |
+| `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take); for an AFBC composition buffer, `drmModeAddFB2WithModifiers` failed |
+| `comp-layout` | composition modifier AFBC: no layout for the mode, or the dumb buffer's pitch or size does not match the layout |
 | `liftoff-device`, `liftoff-planes`, `liftoff-output`, `liftoff-layer`, `liftoff-property` | the libliftoff object or property call failed |
 | `atomic-alloc` | `drmModeAtomicAlloc` failed |
 | `apply-<ERRNO>` | `liftoff_output_apply` returned an error, so there is no request to test |
@@ -276,7 +357,7 @@ Regular expression for a frame line (used by `selftest.sh`):
 ```
 
 With the composition-layer opt-in on, `$` is preceded by ` comp=([0-9]+|-)`.
-The modeset opt-in does not change the grammar.
+The modeset opt-in and the composition modifier do not change the grammar.
 
 ## Build
 
@@ -316,6 +397,15 @@ with the fake driver in `../selftest.sh` only), the modeset opt-in on
 line, also with both opt-ins on; the new skip reasons fit the grammar; refusal
 of a bad, missing, repeated, late or in-frame directive; the modeset itself
 and `skipped:no-mode` need a device and are checked by no self-test), the
+composition modifier (with `0x0` and AFBC the lines of the composition layer
+on and the `composition-modifier:` stderr line, none without the directive;
+also with `liftoff-modeset` on and off; `comp-layout` fits the grammar;
+refusal of TILED, 64x4, `DRM_FORMAT_MOD_INVALID`, a non-Arm modifier, bad
+spellings, a repeated, late or in-frame line, and of the line with the
+composition layer off or absent; `--composition-layout` against the design
+page's rows and an odd size, the kernel's generic ADDFB2 size bound, and,
+when cargo is found, the `kernel_min_size` of `afbc_probe layout` in
+`crates/composition-drm`; the AFBC buffer itself needs a device), the
 usage errors (exit 2),
 and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM

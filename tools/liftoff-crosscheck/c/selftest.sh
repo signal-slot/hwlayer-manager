@@ -3,7 +3,8 @@
 # the fake libdrm and the driver (build-liftoff.sh), then runs the driver on
 # testdata/minimal.xcheck with the built-in responders and over the pipe,
 # and testdata/composition.xcheck with the composition-layer opt-in on, off
-# and absent, and compares the result lines. Arguments are passed to build-liftoff.sh.
+# and absent, and with the composition modifier (linear, AFBC, a scratch copy
+# of the NanoPC-T6 frame file, refusals), and compares the result lines. Arguments are passed to build-liftoff.sh.
 # Needs a C compiler, meson and ninja (or CONNECTED_DEPS_DIR for a venv), and
 # network access the first time libliftoff is fetched. Not run in CI.
 set -euo pipefail
@@ -147,6 +148,79 @@ bad_directive() { # NAME STDERR-PATTERN SED-SCRIPT
 bad_directive "bad value" "needs on or off" 's/^liftoff-composition-layer on$/liftoff-composition-layer yes/'
 bad_directive "twice" "second liftoff-composition-layer" 's/^liftoff-composition-layer on$/&\n&/'
 bad_directive "after a frame" "after a frame" '/^liftoff-composition-layer/d; $a liftoff-composition-layer on'
+
+# 6. Composition modifier (PROTOCOL.md, "Composition modifier"): the
+# composition framebuffers carry the modifier, so the fake's drmModeGetFB2
+# returns it and libliftoff's IN_FORMATS check sees it. 0x0 is the default.
+with_mod() { # MODIFIER-LINE OUT: the composition input with the line after the on line
+	sed "s/^liftoff-composition-layer on\$/&\n$1/" "$comp_input" >"$2"
+}
+with_mod "liftoff-composition-modifier 0x0" "$scratch/cm-linear.xcheck"
+out="$("$driver" --accept-all "$scratch/cm-linear.xcheck")"
+check "composition modifier 0x0: --accept-all" "$comp_on" "$(results <<<"$out")"
+# Plane 31 of composition.xcheck lists XR24 linear only: an AFBC composition
+# framebuffer fits no plane, so the frame beyond the planes has no comp plane
+# and libliftoff places none of its layers (as the T6 frames below).
+with_mod "liftoff-composition-modifier 0x0800000000000041" "$scratch/cm-afbc.xcheck"
+out="$("$driver" --accept-all "$scratch/cm-afbc.xcheck")"
+check "composition modifier AFBC, linear-only planes: beyond-planes" \
+	"result frame=beyond-planes output=40 layers=3 apply=ok placed=0 planes=composition,composition,composition comp=- deadline=0 origin=$comp_origin" \
+	"$(results <<<"$out" | grep 'frame=beyond-planes')"
+
+# The host reproduction of the NanoPC-T6 comp finding (docs/liftoff-afbc-
+# composition-buffer-design.md section 7, item 3), on a scratch copy of the
+# committed frame file: its Cluster primary 33 lists AFBC pairs only, so with
+# a linear composition buffer frames 14-16 and 34 have no composition plane
+# (comp=-, as observed on the board); with AFBC 16x16|SPARSE the buffer goes
+# on plane 33. The placed= counts are the fake model's answer (--accept-all),
+# not a board prediction.
+t6="$here/../frames/board/nanopc-t6-rk3588.xcheck"
+t6_frames() { # FILE: result lines of frames 14-16 and 34, without origin
+	"$driver" --accept-all "$1" | results | sed 's/ origin=.*//' | sed -n '15,17p;35p'
+}
+awk '/^origin /{print; print "liftoff-composition-layer on"; next} 1' "$t6" >"$scratch/t6-comp.xcheck"
+awk '/^origin /{print; print "liftoff-composition-layer on"; print "liftoff-composition-modifier 0x0800000000000041"; next} 1' \
+	"$t6" >"$scratch/t6-afbc.xcheck"
+check "NanoPC-T6 copy, linear composition buffer: frames 14-16, 34" \
+	"result frame=combo-5-layers output=81 layers=5 apply=ok placed=0 planes=composition,composition,composition,composition,composition comp=- deadline=0
+result frame=combo-6-layers output=81 layers=6 apply=ok placed=0 planes=composition,composition,composition,composition,composition,composition comp=- deadline=0
+result frame=combo-7-layers output=81 layers=7 apply=ok placed=0 planes=composition,composition,composition,composition,composition,composition,composition comp=- deadline=0
+result frame=combo-8-layers-beyond-planes output=81 layers=8 apply=ok placed=0 planes=composition,composition,composition,composition,composition,composition,composition,composition comp=- deadline=0" \
+	"$(t6_frames "$scratch/t6-comp.xcheck")"
+check "NanoPC-T6 copy, AFBC composition buffer: frames 14-16, 34" \
+	"result frame=combo-5-layers output=81 layers=5 apply=ok placed=4 planes=composition,57,63,69,75 comp=33 deadline=0
+result frame=combo-6-layers output=81 layers=6 apply=ok placed=4 planes=composition,composition,57,63,69,75 comp=33 deadline=0
+result frame=combo-7-layers output=81 layers=7 apply=ok placed=4 planes=composition,composition,composition,57,63,69,75 comp=33 deadline=0
+result frame=combo-8-layers-beyond-planes output=81 layers=8 apply=ok placed=4 planes=composition,composition,composition,composition,57,63,69,75 comp=33 deadline=0" \
+	"$(t6_frames "$scratch/t6-afbc.xcheck")"
+
+bad_mod() { # NAME STDERR-PATTERN FILE
+	local name="$1" pat="$2" rc=0 o
+	o="$("$driver" --accept-all "$3" 2>"$scratch/err")" || rc=$?
+	if [ "$rc" -eq 1 ] && [ -z "$o" ] && grep -q -- "$pat" "$scratch/err"; then
+		check "composition modifier refused: $name" ok ok
+	else
+		check "composition modifier refused: $name" "rc=1, no stdout, stderr ~ $pat" \
+			"rc=$rc stdout=$o stderr=$(cat "$scratch/err")"
+	fi
+}
+for v in 0x0800000000000101 0x0800000000000003 0x00ffffffffffffff 0x0b00000000000001; do
+	with_mod "liftoff-composition-modifier $v" "$scratch/bad-cm.xcheck"
+	bad_mod "$v" "unsupported composition modifier" "$scratch/bad-cm.xcheck"
+done
+for v in 41 0x08000000000000041; do
+	with_mod "liftoff-composition-modifier $v" "$scratch/bad-cm.xcheck"
+	bad_mod "spelling '$v'" "needs 0x and 1-16 hex digits" "$scratch/bad-cm.xcheck"
+done
+with_mod "liftoff-composition-modifier 0x0\nliftoff-composition-modifier 0x0" "$scratch/bad-cm.xcheck"
+bad_mod "twice" "second liftoff-composition-modifier" "$scratch/bad-cm.xcheck"
+sed '$a liftoff-composition-modifier 0x0' "$comp_input" >"$scratch/bad-cm.xcheck"
+bad_mod "after a frame" "liftoff-composition-modifier after a frame" "$scratch/bad-cm.xcheck"
+sed 's/^liftoff-composition-layer on$/liftoff-composition-layer off\nliftoff-composition-modifier 0x0/' \
+	"$comp_input" >"$scratch/bad-cm.xcheck"
+bad_mod "composition layer off" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
+sed 's/^liftoff-composition-layer on$/liftoff-composition-modifier 0x0/' "$comp_input" >"$scratch/bad-cm.xcheck"
+bad_mod "composition layer absent" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"

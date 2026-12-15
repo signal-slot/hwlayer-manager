@@ -30,6 +30,14 @@
 //! checks it and drops it like the composition-layer one (the model has no
 //! CRTC state); [`write`] does not emit it.
 //!
+//! `liftoff-composition-modifier <hex>` (at most once, before the first
+//! frame; `0x` and 1-16 hex digits) is an opt-in of the C drivers
+//! (`c/real/PROTOCOL-real.md` "Composition modifier", `c/PROTOCOL.md`): the
+//! modifier of libliftoff's composition framebuffer. The reader checks its
+//! spelling and drops it like the other two; which modifiers are allowed and
+//! that it needs `liftoff-composition-layer on` are checked by the C drivers
+//! only. [`write`] does not emit it.
+//!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
 //! are not part of the model and are dropped.
@@ -602,6 +610,7 @@ struct Reader {
     first_explicit: Option<usize>,
     composition_layer: bool,
     modeset: bool,
+    composition_modifier: bool,
 }
 
 impl Reader {
@@ -686,6 +695,7 @@ impl Reader {
             "frame" => self.frame(line, &toks[1..]),
             "liftoff-composition-layer" => self.composition_layer(line, &toks[1..]),
             "liftoff-modeset" => self.modeset(line, &toks[1..]),
+            "liftoff-composition-modifier" => self.composition_modifier(line, &toks[1..]),
             other => syntax(line, format!("unknown record `{other}`")),
         }
     }
@@ -748,6 +758,33 @@ impl Reader {
                 Ok(())
             }
             _ => syntax(line, "bad liftoff-modeset (want on or off)"),
+        }
+    }
+
+    /// The C drivers' composition-modifier opt-in (module docs): its
+    /// spelling is checked, then it is dropped.
+    fn composition_modifier(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {
+        if self.composition_modifier {
+            return err(
+                line,
+                ErrorKind::Duplicate("liftoff-composition-modifier".into()),
+            );
+        }
+        if !self.frames.is_empty() {
+            return syntax(line, "liftoff-composition-modifier after a frame");
+        }
+        match a {
+            [v] if v.strip_prefix("0x").is_some_and(|h| {
+                (1..=16).contains(&h.len()) && h.bytes().all(|b| b.is_ascii_hexdigit())
+            }) =>
+            {
+                self.composition_modifier = true;
+                Ok(())
+            }
+            _ => syntax(
+                line,
+                "bad liftoff-composition-modifier (want 0x and 1-16 hex digits)",
+            ),
         }
     }
 

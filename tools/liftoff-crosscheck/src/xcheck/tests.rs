@@ -594,3 +594,76 @@ fn modeset_directive_refusals() {
     let inside = format!("{o}frame f output=0\nliftoff-modeset on\nend\n");
     assert_eq!(line_of(&inside).line, 5);
 }
+
+#[test]
+fn composition_modifier_directive_is_accepted_and_dropped() {
+    let o = format!("{BASE}{}", outputs(1));
+    let frame = "frame f output=0\nend\n";
+    let without = read(&format!("{o}{frame}")).unwrap();
+    for v in [
+        "0x0",
+        "0x0800000000000041",
+        "0x0800000000000002",
+        "0xABCDEF",
+    ] {
+        // Before the topology, between records, or right before the frames:
+        // same model as without the line.
+        let line = format!("liftoff-composition-modifier {v}");
+        let before = format!("{BASE}{line}\n{}{frame}", outputs(1));
+        assert_eq!(read(&before).unwrap(), without, "{v}");
+        let after = format!("{o}{line}   # opt-in\n{frame}");
+        assert_eq!(read(&after).unwrap(), without, "{v}");
+        // Together with the other two opt-ins, in any order.
+        let all = format!("{o}liftoff-composition-layer on\n{line}\nliftoff-modeset on\n{frame}");
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+        let all = format!("{o}liftoff-modeset off\n{line}\nliftoff-composition-layer on\n{frame}");
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+        // The rule "needs liftoff-composition-layer on" is the C drivers'.
+        let alone = format!("{o}{line}\n{frame}");
+        assert_eq!(read(&alone).unwrap(), without, "{v}");
+    }
+    // The writer does not emit it.
+    let with = read(&format!(
+        "{o}liftoff-composition-layer on\nliftoff-composition-modifier 0x0800000000000041\n{frame}"
+    ))
+    .unwrap();
+    assert!(!write(&with)
+        .unwrap()
+        .contains("liftoff-composition-modifier"));
+    // The C drivers' test input with the line reads like the one without.
+    let file = include_str!("../../c/testdata/composition.xcheck");
+    let modded = file.replace(
+        "\nliftoff-composition-layer on\n",
+        "\nliftoff-composition-layer on\nliftoff-composition-modifier 0x0800000000000041\n",
+    );
+    assert_ne!(modded, file);
+    assert_eq!(read(&modded).unwrap(), read(file).unwrap());
+}
+
+#[test]
+fn composition_modifier_directive_refusals() {
+    let o = format!("{BASE}{}", outputs(1));
+    for bad in [
+        "liftoff-composition-modifier",
+        "liftoff-composition-modifier 41",
+        "liftoff-composition-modifier 0x",
+        "liftoff-composition-modifier 0X41",
+        "liftoff-composition-modifier 0x0g",
+        "liftoff-composition-modifier 0x08000000000000041",
+        "liftoff-composition-modifier -0x1",
+        "liftoff-composition-modifier 0x0 0x0",
+        "liftoff-composition-modifier on",
+    ] {
+        assert_eq!(line_of(&format!("{o}{bad}\n")).line, 4, "{bad}");
+    }
+    let twice = format!("{o}liftoff-composition-modifier 0x0\nliftoff-composition-modifier 0x0\n");
+    assert_eq!(
+        kind_at(&twice, 5),
+        ErrorKind::Duplicate("liftoff-composition-modifier".into())
+    );
+    // Only before the first frame, never inside one.
+    let after = format!("{o}frame f output=0\nend\nliftoff-composition-modifier 0x0\n");
+    assert_eq!(line_of(&after).line, 6);
+    let inside = format!("{o}frame f output=0\nliftoff-composition-modifier 0x0\nend\n");
+    assert_eq!(line_of(&inside).line, 5);
+}

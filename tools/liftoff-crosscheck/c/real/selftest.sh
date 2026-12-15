@@ -4,7 +4,9 @@
 # (arguments are passed on), then checks argument handling, --dry-run output
 # lines word for word, the skip reasons that need no device, the
 # composition-layer opt-in (lines with it on, off and absent), the modeset
-# opt-in (same lines with it on, off and absent; refusals), and that a
+# opt-in (same lines with it on, off and absent; refusals), the composition
+# modifier (lines, header line, refusals, the AFBC layout arithmetic, compared
+# with afbc_probe's when cargo is found), and that a
 # non-DRM node (/dev/null) is refused before any frame line.
 #
 # Set LIFTOFF_REAL_DRIVER to a built host driver to skip the build.
@@ -191,6 +193,92 @@ for reason in no-mode modeset-property modeset-blob-EINVAL; do
 	check "grammar: skipped:$reason" ok "$r"
 done
 
+# 3d. Composition modifier (PROTOCOL-real.md, "Composition modifier"),
+#     ../testdata/composition.xcheck plus "liftoff-composition-modifier <hex>":
+#     the frame lines are those of the composition layer on (dry run makes no
+#     buffer), and stderr has one "composition-modifier:" header line. It is
+#     independent of liftoff-modeset.
+cm_afbc=0x0800000000000041
+with_mod() { # MODIFIER-LINE OUT: the composition input with the line after the on line
+	sed "s/^liftoff-composition-layer on\$/&\n$1/" "$comp_input" >"$2"
+}
+with_mod "liftoff-composition-modifier $cm_afbc" "$scratch/cm-afbc.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/cm-afbc.xcheck" 2>"$scratch/err")" || rc=$?
+check "composition modifier AFBC: --dry-run lines" "0 $comp_on" "$rc $out"
+check "composition modifier AFBC: header line" "composition-modifier: $cm_afbc" \
+	"$(grep '^composition-modifier:' "$scratch/err")"
+with_mod "liftoff-composition-modifier 0x0" "$scratch/cm-linear.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/cm-linear.xcheck" 2>"$scratch/err")" || rc=$?
+check "composition modifier 0x0: --dry-run lines" "0 $comp_on" "$rc $out"
+check "composition modifier 0x0: header line" "composition-modifier: linear" \
+	"$(grep '^composition-modifier:' "$scratch/err")"
+# Without the directive: no header line (stderr as before).
+"$driver" --dry-run "$comp_input" >/dev/null 2>"$scratch/err"
+check "composition modifier absent: no header line" "" "$(grep '^composition-modifier:' "$scratch/err" || true)"
+# Before the composition-layer line, and with liftoff-modeset on/off.
+{ sed -n '1,/^liftoff-composition-layer on$/{/^liftoff-composition-layer on$/!p}' "$comp_input"
+  echo "liftoff-composition-modifier 0x0800000000000002"
+  echo "liftoff-modeset on"
+  sed -n '/^liftoff-composition-layer on$/,$p' "$comp_input"; } >"$scratch/cm-ms.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/cm-ms.xcheck" 2>"$scratch/err")" || rc=$?
+check "composition modifier with modeset on: --dry-run lines" "0 $comp_on" "$rc $out"
+sed 's/^liftoff-modeset on$/liftoff-modeset off/' "$scratch/cm-ms.xcheck" >"$scratch/cm-ms-off.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/cm-ms-off.xcheck" 2>"$scratch/err")" || rc=$?
+check "composition modifier with modeset off: --dry-run lines" "0 $comp_on" "$rc $out"
+# The modeset opt-in alone is unchanged by the new directive's reader.
+rc=0
+out="$("$driver" --dry-run "$ms_input" 2>"$scratch/err")" || rc=$?
+check "modeset on without composition modifier: --dry-run lines" "0 $ms_lines" "$rc $out"
+# The new skip reason fits the grammar.
+line="frame 0 f liftoff verdict=skipped:comp-layout placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0 comp=-"
+[[ "$line" =~ $re_comp ]] && r=ok || r=bad
+check "grammar: skipped:comp-layout" ok "$r"
+
+# 3e. AFBC layout arithmetic (--composition-layout, no device): the rows of
+#     the design page's table (docs/liftoff-afbc-composition-buffer-design.md
+#     section 6.2), an odd size, and the generic ADDFB2 size check.
+layout_case() { # SIZE MODIFIER EXPECTED
+	local rc=0 o
+	o="$("$driver" --composition-layout "$1" "$2" 2>"$scratch/err")" || rc=$?
+	check "layout $1 $2" "0 $3" "$rc $o"
+	if [ "$rc" -eq 0 ]; then
+		local w="${1%x*}" h="${1#*x}" size pitch
+		size="$(sed 's/.* afbc_size=\([0-9]*\) .*/\1/' <<<"$o")"
+		pitch="$(sed 's/.* pitch=\([0-9]*\) .*/\1/' <<<"$o")"
+		[ $(((h - 1) * pitch + w * 4)) -le "$size" ] && r=ok || r=bad
+		check "layout $1 $2: (H-1)*pitch+W*4 <= afbc_size" ok "$r"
+	fi
+}
+layout_case 1920x1080 0x0800000000000041 "aligned=1920x1088 n=8160 afbc_size=8486400 pitch=7680 dumb=1920x1105"
+layout_case 1920x1080 0x0800000000000001 "aligned=1920x1088 n=8160 afbc_size=8486400 pitch=7680 dumb=1920x1105"
+layout_case 1920x1080 0x0800000000000002 "aligned=1920x1080 n=8100 afbc_size=8424000 pitch=7680 dumb=1920x1097"
+layout_case 1366x768 0x0800000000000001 "aligned=1376x768 n=4128 afbc_size=4293120 pitch=5504 dumb=1376x780"
+for bad in "1920x1080 0x0" "1920x1080 0x0800000000000101" "0x1080 0x0800000000000001"; do
+	rc=0
+	"$driver" --composition-layout $bad >"$scratch/out" 2>"$scratch/err" || rc=$?
+	check "layout refused: $bad" "1 " "$rc $(cat "$scratch/out")"
+done
+# The same sizes from the Rust AFBC encoder's layout (crates/composition-drm,
+# afbc_probe layout): kernel_min_size must equal afbc_size, so the two
+# implementations of the kernel's size rule cannot drift apart.
+if command -v cargo >/dev/null 2>&1; then
+	for c in "1920 1080 0x0800000000000041" "1920 1080 0x0800000000000002" "1366 768 0x0800000000000001"; do
+		read -r w h m <<<"$c"
+		rust="$(cargo run -q --manifest-path "$here/../../../../Cargo.toml" -p composition-drm \
+			--example afbc_probe -- layout "$w" "$h" "$m" 2>"$scratch/err" |
+			sed -n 's/.* kernel_min_size=\([0-9]*\) dumb=\([0-9x]*\).*/\1 \2/p')" || rust=""
+		c_out="$("$driver" --composition-layout "${w}x$h" "$m" |
+			sed 's/.* afbc_size=\([0-9]*\) .* dumb=\([0-9x]*\)$/\1 \2/')"
+		check "layout ${w}x$h $m: same as afbc_probe" "$c_out" "$rust"
+	done
+else
+	echo "NOTE cargo not found: afbc_probe layout comparison skipped"
+fi
+
 # 4. Argument handling: exit 2 and a usage line, nothing on stdout.
 usage_case() { # NAME args...
 	local name="$1" rc=0 o
@@ -207,6 +295,9 @@ usage_case "bad --register" --dry-run --register some "$input"
 usage_case "bad --timeout-ns" --dry-run --timeout-ns 0 "$input"
 usage_case "unknown option" --dry-run --commit "$input"
 usage_case "two files" --dry-run "$input" "$input"
+usage_case "--composition-layout without modifier" --composition-layout 1920x1080
+usage_case "--composition-layout bad size" --composition-layout 1920 0x0800000000000001
+usage_case "--composition-layout bad modifier" --composition-layout 1920x1080 41
 
 # 5. Fatal errors: exit 1, no frame or done line.
 fatal_case() { # NAME STDERR-PATTERN args...
@@ -245,6 +336,35 @@ sed '/^liftoff-modeset/d; $a liftoff-modeset on' "$ms_input" >"$scratch/bad-ms.x
 fatal_case "modeset: after a frame" "liftoff-modeset after a frame" --dry-run "$scratch/bad-ms.xcheck"
 sed '/^liftoff-modeset/d; s/^frame primary-only output=40$/&\nliftoff-modeset on/' "$ms_input" >"$scratch/bad-ms.xcheck"
 fatal_case "modeset: inside a frame" "liftoff-modeset after a frame" --dry-run "$scratch/bad-ms.xcheck"
+
+bad_cm() { # NAME STDERR-PATTERN FILE
+	fatal_case "composition modifier: $1" "$2" --dry-run "$3"
+}
+for v in 0x0800000000000101 0x0800000000000003 0x00ffffffffffffff 0x0b00000000000001; do
+	with_mod "liftoff-composition-modifier $v" "$scratch/bad-cm.xcheck"
+	bad_cm "$v" "unsupported composition modifier" "$scratch/bad-cm.xcheck"
+done
+for v in 41 0x 0x08000000000000041 0X41 0x0g -0x1; do
+	with_mod "liftoff-composition-modifier $v" "$scratch/bad-cm.xcheck"
+	bad_cm "spelling '$v'" "needs 0x and 1-16 hex digits" "$scratch/bad-cm.xcheck"
+done
+with_mod "liftoff-composition-modifier" "$scratch/bad-cm.xcheck"
+bad_cm "no value" "needs 0x and 1-16 hex digits" "$scratch/bad-cm.xcheck"
+with_mod "liftoff-composition-modifier 0x0 0x0" "$scratch/bad-cm.xcheck"
+bad_cm "two values" "needs 0x and 1-16 hex digits" "$scratch/bad-cm.xcheck"
+with_mod "liftoff-composition-modifier $cm_afbc\nliftoff-composition-modifier $cm_afbc" "$scratch/bad-cm.xcheck"
+bad_cm "twice" "second liftoff-composition-modifier" "$scratch/bad-cm.xcheck"
+sed "\$a liftoff-composition-modifier $cm_afbc" "$comp_input" >"$scratch/bad-cm.xcheck"
+bad_cm "after a frame" "liftoff-composition-modifier after a frame" "$scratch/bad-cm.xcheck"
+sed "s/^frame beyond-planes .*/&\nliftoff-composition-modifier $cm_afbc/" "$comp_input" >"$scratch/bad-cm.xcheck"
+bad_cm "inside a frame" "liftoff-composition-modifier after a frame" "$scratch/bad-cm.xcheck"
+sed "s/^liftoff-composition-layer on\$/liftoff-composition-layer off\nliftoff-composition-modifier $cm_afbc/" \
+	"$comp_input" >"$scratch/bad-cm.xcheck"
+bad_cm "composition layer off" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
+sed "s/^liftoff-composition-layer on\$/liftoff-composition-modifier 0x0/" "$comp_input" >"$scratch/bad-cm.xcheck"
+bad_cm "composition layer absent" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
+sed "s/^liftoff-modeset on\$/&\nliftoff-composition-modifier $cm_afbc/" "$ms_input" >"$scratch/bad-cm.xcheck"
+bad_cm "modeset on, composition layer absent" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"
