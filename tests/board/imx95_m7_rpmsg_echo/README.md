@@ -83,3 +83,45 @@ to the `ttyRPMSG` device and read the answer:
     answer: M7R: echo hello
 
 The console shows `M7R: ready` once at start. This sequence has not been run.
+
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only. Not run on any board; nothing here is a hardware result.
+
+- Zephyr: `/opt/zephyrproject/zephyr`, `git describe --long` =
+  `v4.5.0-0-g41d10b59730` (VERSION 4.5.0), with the workspace's open-amp and
+  libmetal modules.
+- Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west`.
+- Build directories outside the repository and `/tmp`.
+
+Verdin (primary target), from `/opt/zephyrproject`, `<repo>` is this repository:
+
+```sh
+west build -p always -b verdin_imx95/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_rpmsg_echo \
+    -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+```
+
+Result: exit 0, no warnings. FLASH 30880 B (11.78 %), RAM 8644 B (3.30 %).
+`.resource_table` is 88 bytes in the ELF.
+
+EVK (the command of the Build section, unchanged):
+
+```sh
+west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_rpmsg_echo \
+    -- -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+```
+
+Result: exit 0, no warnings. FLASH 30892 B (11.78 %), RAM 8644 B (3.30 %).
+
+Fix needed for Verdin: before, `CMakeLists.txt` always set the EVK overlay of
+`../imx95_m7`, which refers to EVK-only labels (`can_phy1`, ...) and fails on
+the Verdin devicetree (`undefined node label 'can_phy1'`). Now the EVK overlay
+is the default only for `imx95_evk*` boards, and
+`boards/verdin_imx95_mimx9596_m7.overlay` supplies the rpmsg nodes (chosen
+`zephyr,ipc_shm`, `zephyr,ipc_rsc_table`, `zephyr,ipc`, mailbox on `mu7`,
+shared memory and resource table at the same EVK addresses; `mu7` enabled)
+without the EVK peripheral-disable list. The addresses are EVK values and are
+not checked against any Verdin Linux devicetree. The Verdin board definition
+and `../imx95_m7` are unchanged.
+
+The 2026-11-29 record above (Zephyr main `e53873cbd0ef`, 4.5.99) is kept.
