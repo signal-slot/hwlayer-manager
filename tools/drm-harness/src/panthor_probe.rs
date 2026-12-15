@@ -254,6 +254,12 @@ pub trait ProbeDevice {
     /// A CPU write of the value through the mapping.
     fn release_cpu(&mut self, value: u64);
     fn read_value(&self) -> u64;
+    /// The point of the next wait job. The CPU view of the value can lag
+    /// the GPU's (docs/fences/panthor-timeout-hold-source.md section 4, H1),
+    /// so [`run_checks`] hands out points from [`Recorded`] instead.
+    fn next_point(&self) -> u64 {
+        self.read_value() + 1
+    }
     /// `GROUP_DESTROY`.
     fn cancel(&mut self) -> io::Result<()>;
     /// A new group.
@@ -264,6 +270,57 @@ pub trait ProbeDevice {
     /// The `sync_file` status of `fence` once it ended, waiting up to
     /// `wait`: 1 signalled, negative an error, 0 still pending after `wait`.
     fn wait(&self, fence: &Self::Fence, wait: Duration) -> io::Result<i32>;
+}
+
+/// A device plus the probe's own record of the highest value it submitted or
+/// released; the next point is that plus one, whatever `read_value()` shows.
+pub struct Recorded<'a, D> {
+    inner: &'a mut D,
+    highest: u64,
+}
+
+impl<'a, D: ProbeDevice> Recorded<'a, D> {
+    pub fn new(inner: &'a mut D) -> Self {
+        let highest = inner.read_value();
+        Recorded { inner, highest }
+    }
+}
+
+impl<D: ProbeDevice> ProbeDevice for Recorded<'_, D> {
+    type Fence = D::Fence;
+    fn wait_job(&mut self, point: u64) -> io::Result<D::Fence> {
+        self.highest = self.highest.max(point);
+        self.inner.wait_job(point)
+    }
+    fn release_gpu(&mut self, value: u64) -> io::Result<()> {
+        self.highest = self.highest.max(value);
+        self.inner.release_gpu(value)
+    }
+    fn release_cpu(&mut self, value: u64) {
+        self.highest = self.highest.max(value);
+        self.inner.release_cpu(value)
+    }
+    fn read_value(&self) -> u64 {
+        self.inner.read_value()
+    }
+    fn next_point(&self) -> u64 {
+        self.highest + 1
+    }
+    fn cancel(&mut self) -> io::Result<()> {
+        self.inner.cancel()
+    }
+    fn recreate(&mut self) -> io::Result<()> {
+        self.inner.recreate()
+    }
+    fn has_group(&self) -> bool {
+        self.inner.has_group()
+    }
+    fn group_state(&self) -> io::Result<GroupState> {
+        self.inner.group_state()
+    }
+    fn wait(&self, fence: &D::Fence, wait: Duration) -> io::Result<i32> {
+        self.inner.wait(fence, wait)
+    }
 }
 
 impl ProbeDevice for Producer {
@@ -428,7 +485,7 @@ pub fn run_check<D: ProbeDevice>(dev: &mut D, check: Check, hold_ms: u64) -> Out
     if !group_usable(dev) {
         return (Word::Blocked, "reason=panthor-group-unusable".to_string());
     }
-    let point = dev.read_value() + 1;
+    let point = dev.next_point();
     let fence = match submit(dev, point) {
         Ok(f) => f,
         Err(outcome) => return outcome,
@@ -438,7 +495,7 @@ pub fn run_check<D: ProbeDevice>(dev: &mut D, check: Check, hold_ms: u64) -> Out
         Check::GpuRelease => gpu_release(dev, &fence, point),
         Check::CpuRelease => cpu_release(dev, &fence, point),
         Check::DestroyStatus => destroy_status(dev, &fence),
-        Check::TimeoutHold => timeout_hold(dev, &fence),
+        Check::TimeoutHold => timeout_hold(dev, &fence, point),
     };
     let notes = finish(dev, Some(&fence), point);
     let words = match check {
@@ -645,7 +702,7 @@ fn after_destroy<D: ProbeDevice>(dev: &mut D) -> (Word, Vec<String>) {
     if !group_usable(dev) {
         return (Word::Fail, vec!["recreate=failed".to_string()]);
     }
-    let point = dev.read_value() + 1;
+    let point = dev.next_point();
     let fence = match dev.wait_job(point) {
         Ok(f) => f,
         Err(e) => {
@@ -682,9 +739,14 @@ fn after_destroy<D: ProbeDevice>(dev: &mut D) -> (Word, Vec<String>) {
     (word, words)
 }
 
-fn timeout_hold<D: ProbeDevice>(dev: &mut D, fence: &D::Fence) -> (Word, Vec<String>) {
-    if let Err(r) = pending_first(dev, fence) {
-        return r;
+/// `point` is the probe's own record of what it submitted. The words after
+/// the long-standing ones say what the CPU saw: the value before the wait and
+/// after the end, to tell a stale CPU read from a GPU that did not block.
+fn timeout_hold<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (Word, Vec<String>) {
+    let before = dev.read_value();
+    if let Err((w, mut words)) = pending_first(dev, fence) {
+        words.push(format!("point={point} value_before={before}"));
+        return (w, words);
     }
     let start = Instant::now();
     let expected = format!(
@@ -692,14 +754,23 @@ fn timeout_hold<D: ProbeDevice>(dev: &mut D, fence: &D::Fence) -> (Word, Vec<Str
         fence_source::PANTHOR_JOB_TIMEOUT_MS,
         -ETIMEDOUT
     );
-    match dev.wait(fence, TIMEOUT_WAIT) {
+    let result = dev.wait(fence, TIMEOUT_WAIT);
+    let elapsed = ms(start.elapsed());
+    let diag = |dev: &D, status: &str| {
+        format!(
+            "point={point} value_before={before} value_after={} elapsed_ms={elapsed} fence_status={status}",
+            dev.read_value()
+        )
+    };
+    match result {
         Ok(s) if s < 0 => (
             Word::Pass,
             vec![
-                format!("held_ms={}", ms(start.elapsed())),
+                format!("held_ms={elapsed}"),
                 format!("status={s}"),
                 expected,
                 group_words(&dev.group_state()),
+                diag(dev, &s.to_string()),
             ],
         ),
         Ok(0) => (
@@ -709,21 +780,26 @@ fn timeout_hold<D: ProbeDevice>(dev: &mut D, fence: &D::Fence) -> (Word, Vec<Str
                 "status=pending".to_string(),
                 expected,
                 group_words(&dev.group_state()),
+                diag(dev, "pending"),
             ],
         ),
         Ok(s) => (
             Word::Fail,
             vec![
-                format!("held_ms={}", ms(start.elapsed())),
+                format!("held_ms={elapsed}"),
                 format!("status={s}"),
                 "signalled_without_release=yes".to_string(),
                 expected,
                 group_words(&dev.group_state()),
+                diag(dev, &s.to_string()),
             ],
         ),
         Err(e) => (
             Word::Fail,
-            vec![format!("status=unreadable-{}", err_word(&e))],
+            vec![
+                format!("status=unreadable-{}", err_word(&e)),
+                format!("point={point} value_before={before}"),
+            ],
         ),
     }
 }
@@ -735,11 +811,12 @@ pub fn run_checks<D: ProbeDevice>(
     options: &ProbeOptions,
     mut emit: impl FnMut(Check, &Outcome),
 ) -> Vec<(Check, Outcome)> {
+    let mut dev = Recorded::new(dev);
     options
         .checks
         .iter()
         .map(|&check| {
-            let outcome = run_check(dev, check, options.hold_ms);
+            let outcome = run_check(&mut dev, check, options.hold_ms);
             emit(check, &outcome);
             (check, outcome)
         })
@@ -1240,5 +1317,71 @@ mod tests {
             dev.ops
         );
         assert_eq!(dev.ops.last(), Some(&Op::Recreate));
+    }
+
+    /// A fake whose CPU read lags the GPU: it shows one less than the value
+    /// the GPU reached, as in the 2 FAILs of the first nanopc-t6-2 session.
+    struct Stale(Fake);
+
+    impl ProbeDevice for Stale {
+        type Fence = usize;
+        fn wait_job(&mut self, p: u64) -> io::Result<usize> {
+            self.0.wait_job(p)
+        }
+        fn release_gpu(&mut self, v: u64) -> io::Result<()> {
+            self.0.release_gpu(v)
+        }
+        fn release_cpu(&mut self, v: u64) {
+            self.0.release_cpu(v)
+        }
+        fn read_value(&self) -> u64 {
+            self.0.value.saturating_sub(1)
+        }
+        fn cancel(&mut self) -> io::Result<()> {
+            self.0.cancel()
+        }
+        fn recreate(&mut self) -> io::Result<()> {
+            self.0.recreate()
+        }
+        fn has_group(&self) -> bool {
+            self.0.has_group()
+        }
+        fn group_state(&self) -> io::Result<GroupState> {
+            self.0.group_state()
+        }
+        fn wait(&self, f: &usize, w: Duration) -> io::Result<i32> {
+            self.0.wait(f, w)
+        }
+    }
+
+    #[test]
+    fn panthor_probe_timeout_hold_uses_own_record_not_stale_read() {
+        let mut dev = Stale(Fake::new());
+        let options = run_opts(&["--checks", "destroy-status,timeout-hold"]);
+        let results = run_checks(&mut dev, &options, |_, _| {});
+        let lines = lines_of(&results);
+        assert_eq!(results[1].1 .0, Word::Pass, "{lines:#?}");
+        // The destroy-status run released 1 then 2 (the new job); a lagging
+        // read shows 1, so read_value()+1 would be 2 and not block.
+        let d = &results[1].1 .1;
+        assert!(d.contains("point=3 value_before=1"), "{d}");
+        assert!(d.contains("value_after=1"), "{d}");
+        assert!(
+            d.contains("elapsed_ms=") && d.contains("fence_status=-110"),
+            "{d}"
+        );
+        assert!(lines[1].starts_with("PANTHOR-PROBE timeout-hold PASS held_ms="));
+        assert!(lines[1].contains("status=-110 expected_ms=5000 expected_status=-110"));
+    }
+
+    #[test]
+    fn panthor_probe_recorded_point_follows_highest_value() {
+        let mut fake = Fake::new();
+        fake.value = 4;
+        let mut dev = Recorded::new(&mut fake);
+        assert_eq!(dev.next_point(), 5);
+        dev.release_cpu(9);
+        dev.release_gpu(7).unwrap();
+        assert_eq!(dev.next_point(), 10);
     }
 }
