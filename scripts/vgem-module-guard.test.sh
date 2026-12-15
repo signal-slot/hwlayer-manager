@@ -9,10 +9,18 @@ trap 'rm -rf "$T"' EXIT
 trap 'exit 1' INT TERM
 
 mkdir "$T/bin" "$T/sys"
-# modinfo: succeeds unless $T/noship exists.
+# modinfo: prints a filename: line to an existing file unless $T/noship
+# exists. With $T/busybox it mimics busybox: "not found", exit 0, no file.
+# With $T/builtin it prints the (builtin) marker. With $T/modinfofail it
+# fails silently.
 cat > "$T/bin/modinfo" <<'SH'
 #!/bin/sh
-[ ! -e "$SHIM_DIR/noship" ]
+[ ! -e "$SHIM_DIR/modinfofail" ] || exit 1
+if [ -e "$SHIM_DIR/busybox" ]; then echo "modinfo: module vgem not found" >&2; exit 0; fi
+if [ -e "$SHIM_DIR/builtin" ]; then echo "name:           vgem"; echo "filename:       (builtin)"; exit 0; fi
+[ ! -e "$SHIM_DIR/noship" ] || exit 1
+echo "filename:       $SHIM_DIR/vgem.ko"
+echo "license:        GPL and additional rights"
 SH
 # sudo shim: logs, requires -n, runs the command.
 cat > "$T/bin/sudo" <<'SH'
@@ -46,6 +54,9 @@ HWL_VGEM_SUDO="$T/bin/sudo -n"
 HWL_VGEM_PROC_MODULES=$T/modules
 HWL_VGEM_SYSDRM=$T/sys
 HWL_VGEM_DEVDRM=/dev/dri
+HWL_VGEM_MODROOT=$T/lib
+HWL_VGEM_UNAME=9.9.9-test
+export HWL_VGEM_MODROOT HWL_VGEM_UNAME
 export HWL_VGEM_MODINFO HWL_VGEM_MODPROBE HWL_VGEM_SUDO HWL_VGEM_PROC_MODULES HWL_VGEM_SYSDRM HWL_VGEM_DEVDRM
 unset HWL_VGEM_STATE_DIR
 
@@ -61,7 +72,8 @@ logged() { grep -qx "$1" "$T/log" 2> /dev/null; }
 not_logged() { ! logged "$1"; }
 
 reset() {
-	rm -rf "$T/log" "$T/noship" "$T/failload" "$T/failunload" "$T/stickyunload" "$T/leak" "$T/st" "$T/sys"/*
+	rm -rf "$T/log" "$T/noship" "$T/busybox" "$T/builtin" "$T/modinfofail" "$T/lib" "$T/failload" "$T/failunload" "$T/stickyunload" "$T/leak" "$T/st" "$T/sys"/*
+	: > "$T/vgem.ko"
 	printf 'snd 1 0 - Live 0x0\nv3d 2 0 - Live 0x0\n' > "$T/modules"
 }
 # fake sysfs card whose driver link is vgem (card7: no number assumed)
@@ -91,6 +103,49 @@ check "detect node via driver, no hard-coded card" has "$out" "VGEM-GUARD node=/
 reset; mkdir -p "$T/sys/card3/device"; echo vgem > "$T/sys/card3/device/name"
 run detect
 check "detect node via name file" has "$out" "VGEM-GUARD node=/dev/dri/card3"
+
+# busybox modinfo: "not found" but exit 0, no file anywhere -> not shipped
+reset; touch "$T/busybox"
+run detect
+check "busybox false positive: shipped=no" has "$out" "VGEM-GUARD shipped=no loaded=no"
+run load "$T/st"
+check "busybox false positive: not-shipped" has "$out" "VGEM-GUARD not-shipped"
+check "busybox false positive: exit 3" eq $rc 3
+check "busybox false positive: no modprobe" not_logged "modprobe vgem"
+
+# modinfo names a file that does not exist -> not shipped
+reset; rm -f "$T/vgem.ko"
+run detect
+check "modinfo filename missing file: shipped=no" has "$out" "VGEM-GUARD shipped=no loaded=no"
+
+# modinfo fails but the module file is in the module tree -> shipped
+for ext in ko ko.xz ko.zst ko.gz; do
+	reset; touch "$T/modinfofail"
+	mkdir -p "$T/lib/9.9.9-test/kernel/drivers/gpu/drm"
+	: > "$T/lib/9.9.9-test/kernel/drivers/gpu/drm/vgem.$ext"
+	run detect
+	check "tree vgem.$ext, modinfo failing: shipped=yes" has "$out" "VGEM-GUARD shipped=yes loaded=no"
+done
+
+# busybox modinfo plus a file in the tree -> shipped
+reset; touch "$T/busybox"
+mkdir -p "$T/lib/9.9.9-test/kernel/drivers/gpu/drm"
+: > "$T/lib/9.9.9-test/kernel/drivers/gpu/drm/vgem.ko"
+run detect
+check "busybox modinfo + tree file: shipped=yes" has "$out" "VGEM-GUARD shipped=yes loaded=no"
+
+# a similarly named file or another kernel's tree does not count
+reset; touch "$T/modinfofail"
+mkdir -p "$T/lib/9.9.9-test/k" "$T/lib/1.0.0/k"
+: > "$T/lib/9.9.9-test/k/vgem2.ko"
+: > "$T/lib/1.0.0/k/vgem.ko"
+run detect
+check "other names/kernels: shipped=no" has "$out" "VGEM-GUARD shipped=no loaded=no"
+
+# builtin: nothing to load or unload -> not shipped
+reset; touch "$T/builtin"
+run detect
+check "builtin: shipped=no" has "$out" "VGEM-GUARD shipped=no loaded=no"
 
 # load + restore, guard loaded it
 reset; add_vgem_card

@@ -16,8 +16,8 @@ names (e.g. under `/tmp` on the board). It holds `modules-before`,
 
 ## Commands
 
-- `detect`: prints `VGEM-GUARD shipped=yes|no loaded=yes|no` (`modinfo vgem`
-  for shipped, `/proc/modules` for loaded), then `VGEM-GUARD node=<path>`.
+- `detect`: prints `VGEM-GUARD shipped=yes|no loaded=yes|no` (a module
+  file for shipped, see below; `/proc/modules` for loaded), then `VGEM-GUARD node=<path>`.
 - `load`: records the module names in STATEDIR, then runs
   `sudo -n modprobe vgem` only when shipped=yes and loaded=no.
   - `VGEM-GUARD loaded-by-guard`: the guard loaded it; marker written.
@@ -31,6 +31,18 @@ names (e.g. under `/tmp` on the board). It holds `modules-before`,
   unload failed (`VGEM-GUARD unload-failed`). Without recorded state it
   prints `VGEM-GUARD no-state-file` and exits 2.
 
+## What "shipped" means
+
+`shipped=yes` needs a vgem module file, not a modinfo exit status: busybox
+`modinfo` exits 0 after `module vgem not found`. It is yes when either
+
+- `modinfo vgem` prints a `filename:` line naming an existing file, or
+- a `vgem.ko`, `vgem.ko.xz`, `vgem.ko.zst` or `vgem.ko.gz` file exists under
+  `/lib/modules/$(uname -r)`.
+
+A `(builtin)` modinfo result counts as `no`: a built-in vgem has no file to
+load and cannot be unloaded, so the guard has nothing to do.
+
 ## The DRM node
 
 `VGEM-GUARD node=` names the card under `/dev/dri` whose
@@ -42,7 +54,8 @@ The `-connector` entries are skipped.
 
 For host tests: `HWL_VGEM_MODINFO`, `HWL_VGEM_MODPROBE`, `HWL_VGEM_SUDO`
 (command and options, default `sudo -n`), `HWL_VGEM_PROC_MODULES`,
-`HWL_VGEM_SYSDRM`, `HWL_VGEM_DEVDRM`.
+`HWL_VGEM_SYSDRM`, `HWL_VGEM_DEVDRM`, `HWL_VGEM_MODROOT` (default `/lib/modules`),
+`HWL_VGEM_UNAME` (default `uname -r`).
 
 ## Exit codes
 
