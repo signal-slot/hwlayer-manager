@@ -173,6 +173,65 @@ screen_page() {
     }' "$1"
 }
 
+# Panthor rules, on top of the in-fence and implicit-sync rules (no effect on
+# pages that name neither a panthor source nor a PANTHOR-PROBE line):
+# panthor_page FILE.
+panthor_page() {
+    awk -v F="$1" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^[ \t]*FENCE-SOURCE[ \t]/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        n = split(line, w, /[ \t]+/)
+        reason = ""
+        for (i = 2; i <= n; i++) if (w[i] ~ /^reason=/) { reason = w[i]; sub(/^reason=/, "", reason); break }
+        if (w[2] == "panthor") {
+            if (reason == "opened") nopen++
+            else fail(NR, "FENCE-SOURCE panthor needs reason=opened")
+            next
+        }
+        if (reason ~ /^panthor-/) {
+            if (reason ~ /^panthor-(not-present|permission-denied|no-syncobj|group-unusable)$/ ||
+                reason ~ /^panthor-(lookup-failed|open-failed)-[A-Za-z0-9_]+$/ ||
+                reason ~ /^panthor-setup-failed-(dev-query|vm-create|bo-create|vm-bind|mmap|group-create)$/)
+                nnone++
+            else fail(NR, "unknown panthor reason in FENCE-SOURCE line: reason=" reason)
+        }
+        next
+    }
+    /^[ \t]*PANTHOR-PROBE([ \t]|$)/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        c = w[2]; st = w[3]
+        if (c !~ /^(hold|gpu-release|cpu-release|destroy-status|timeout-hold)$/) { fail(NR, "unknown check in PANTHOR-PROBE line: " c); next }
+        if (st !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "PANTHOR-PROBE " c " has no PASS, FAIL or BLOCKED"); next }
+        r = line; sub(/^PANTHOR-PROBE[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") { fail(NR, "PANTHOR-PROBE " c " has an empty reason"); next }
+        cnt[c]++; probes++
+        if (cnt[c] > 1) fail(NR, "duplicate PANTHOR-PROBE " c)
+        if (st == "PASS") pp[++np] = NR
+        if (tolower(line) ~ /hold[ _-]?limit/) hl[++nh] = NR " " st " " (line ~ /4000/ ? 1 : 0)
+        next
+    }
+    /^[ \t]*VERDICT[ \t]/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        if (w[3] == "PASS" && w[2] ~ /^(fence-(hold|signal|error)|implicit-(hold|override))$/) pp[++np] = NR
+        if (tolower(line) ~ /hold[ _-]?limit/) hl[++nh] = NR " " w[3] " " (line ~ /4000/ ? 1 : 0)
+    }
+    END {
+        if (probes && !nopen && !nnone) fail(1, "PANTHOR-PROBE line but no panthor FENCE-SOURCE line")
+        if (nnone && !nopen)
+            for (i = 1; i <= np; i++) fail(pp[i], "PASS although FENCE-SOURCE none reason=panthor-... (no panthor source was opened)")
+        if (nopen || nnone)
+            for (i = 1; i <= nh; i++) {
+                split(hl[i], h, " ")
+                if (h[2] == "PASS") fail(h[1], "hold-limit reason with PASS (a hold over the panthor limit is BLOCKED, never a pass)")
+                else if (h[3] == 0) fail(h[1], "panthor hold-limit reason does not name the 4000 ms limit")
+            }
+    }' "$1"
+}
+
 rc=0
 for f in "$@"; do
     base=${f##*/}
@@ -196,6 +255,9 @@ for f in "$@"; do
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
         out=$(implicit_page "$f" "$date")
+        pout=$(panthor_page "$f")
+        if [ -n "$pout" ]; then out=${out:+$out
+}$pout; fi
         if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;
@@ -251,6 +313,9 @@ for f in "$@"; do
         if (hsrc && !notprod)
             for (k in pass) fail(pass[k], "PASS on fence-" k " with FENCE-SOURCE " hsrc " but no sentence \"not a producer\"")
     }' "$f")
+    pout=$(panthor_page "$f")
+    if [ -n "$pout" ]; then out=${out:+$out
+}$pout; fi
     case $base in
     in-fence-screen-*)
         sout=$(screen_page "$f" "$date" "${base%.md}")
