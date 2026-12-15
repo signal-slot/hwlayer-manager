@@ -1,6 +1,6 @@
 # Decision brief: `edge=accept` in the committed board frame files
 
-Date written: 2026-12-15. For: the owner of `tools/liftoff-crosscheck/frames/board/*.xcheck`.
+Date written: 2026-12-15; §3.1, §6 and §7 updated 2026-12-15 with the four host replays of that day. For: the owner of `tools/liftoff-crosscheck/frames/board/*.xcheck`.
 
 Status: **a decision brief, not a decision.** Portability evidence only; no M1, M2 or M3 claim. Nothing was run for this page and no frame, topology or other page was changed; it only reads the repository and the cited pages. Tags: **read from source** = read in the file cited (path:line); **observed (board, date)** = copied from the cited page, which observed it; **inferred** = this page's reading.
 
@@ -46,7 +46,24 @@ Only what the existing replay page shows. `docs/liftoff-fake-replay-edge-rule-20
 | `rpi4-bcm2711` | 25, 26 | core-only -> both-accept (structural 28/2/2/3 -> 30/2/0/3; full 28/5/2 -> 30/5/0) |
 | `rpi5-bcm2712` | 25, 26 | core-only -> both-accept (structural 27/3/2/3 -> 29/3/0/3; full 27/6/2 -> 29/6/0) |
 
-No replay page exists yet for `stm32mp257f-dk`, `imx95-m1`, `reterminal-cm4` or `verdin-am62p`; the plan has replay items for the first three that are still running, so **for those files the frames that change are not known from any cited page** (the figures for them are not given here). For the reterminal the topology is the Pi 4's family (§2), so by **inference** frames 25 and 26 are the candidates, but that is not a replay result.
+### 3.1 Addition 2026-12-15: the four later host replays (host replay, read from the pages)
+
+Added 2026-12-15. Each row is **read from the cited page**, which is a host fake replay (strict control vs a copy with `edge=accept`); nothing was re-run for this brief. Same caveat as above: fake-model classes, not a board's classes. Counts are both-accept / both-reject / core-only / liftoff-only per setting; "other" is a class that is not one of those four.
+
+| Board file | Page | Control -> accept, `structural` | Control -> accept, `full` | Frames that change |
+| --- | --- | --- | --- | --- |
+| `stm32mp257f-dk` | `docs/liftoff-fake-replay-edge-rule-stm32mp257-2026-12-15.md` §2, §3 | 0/9/0/0 + 26 other (`invalid-assignment(core)`) -> identical | 0/9/0/0 + 26 other (`core-error`) -> identical | none (zero changed result lines); frames 25, 26 stay `invalid-assignment(core)` / `core-error`: `blend mode Opaque not listed` (planes 34, 42) |
+| `imx95-m1` (`profile imx95dpu`) | `docs/liftoff-fake-replay-edge-rule-imx95-2026-12-15.md` §2, §3, §4 | 19/3/9/3 -> 21/3/7/3 | 21/4/9/0 -> 23/4/7/0 | 25, 26 (core-only -> both-accept); the other 7 core-only frames (zpos duplicates 12-15, 30-32) do not move |
+| `reterminal-cm4` | `docs/liftoff-fake-replay-edge-rule-reterminal-2026-12-15.md` §2, §3, §4 | 27/3/2/3 -> 29/3/0/3 | 27/6/2/0 -> 29/6/0/0 | 25, 26 (core-only -> both-accept), as on the Pi 4 |
+| `verdin-am62p` | `docs/liftoff-fake-replay-edge-rule-verdin-am62p-2026-12-15.md` §2, §3 | 0/12/0/0 + 23 other (`invalid-assignment(core)`) -> identical | 0/12/0/0 + 23 other (`core-error`) -> identical | none; frames 25, 26 stay `invalid-assignment(core)` / `core-error` (`plane 31: blend mode Opaque not listed`) |
+
+Readings, each from the cited page:
+
+- **stm32mp257f-dk and verdin-am62p: the rule is inert.** The replay is dominated by a blend-mode artefact (opaque layers against a blend enum that does not list `Opaque`), which the edge rule cannot move. These two files say nothing about `edge=accept` until the blend problem is removed (the DK page leaves its cause unexamined; the AM62P page calls its reading inferred). The AM62P page was built from `940ecbfa`, not `3dcb3ceb` as the 2026-12-14 replay was, so its build is not identical to the earlier one.
+- **imx95-m1: frame 25 points to `edge=clip`, not `accept`.** Against the board page (2026-12-03, earlier report) `accept` fixes frame 26 (the board accepted the partly off-screen layer) but moves frame 25 away from the board (the DPU refused the wholly off-screen layer). The page says `edge=clip` would match both; it was **not run**. Frames 12-15 and 30-32 are core-only for a different cause (zpos duplicates), so no edge setting clears the file's core-only count.
+- **reterminal-cm4: frames 25 and 26 move to both-accept**, the same two frames and the same direction as on the Pi 4 (the page's Pi 4 comparison). It agrees with the reTerminal board run of 2026-12-14 on those two frames.
+
+Updated row for the files without a replay before 2026-12-15: all four board files now have a replay page; frames 25 and 26 are known to change for `reterminal-cm4` and `imx95-m1` only.
 
 ## 4. Which kernels were observed to accept off-screen destinations
 
@@ -84,12 +101,12 @@ Today the frame file carries its own `profile` line and the topology is only cop
 
 ## 6. Recommendation (a recommendation, not a decision)
 
-Inferred reasoning: prefer **(b), limited to the files with observed evidence, done as one dated commit that also records the change in `frames/board/README.md` and in the replay page's successors** , *if* the owner wants committed files to replay as the boards behaved. Do not include `imx95-m1` (the DPU refused a wholly off-screen layer, §4), `stm32mp257f-dk` (no observation yet; revisit after its `liftoff-modeset` run) or `verdin-am62p`. Do (c) only if more topologies and frame files are expected to drift; it costs code and loses reproducibility.
+Inferred reasoning: prefer **(b), limited to the files with observed evidence, done as one dated commit that also records the change in `frames/board/README.md` and in the replay page's successors** , *if* the owner wants committed files to replay as the boards behaved. Do not include `imx95-m1` (the DPU refused a wholly off-screen layer, §4; the 2026-12-15 replay shows `accept` fixes frame 26 but breaks frame 25, so it stays `strict`, or would need `edge=clip`, which was not replayed, §3.1), `stm32mp257f-dk` or `verdin-am62p` (their replays are inert until the blend artefact is removed, so they show nothing for or against `accept`, §3.1; revisit the DK after its `liftoff-modeset` run). `reterminal-cm4` is supported by §3.1 as a candidate, as on the Pi 4. Do (c) only if more topologies and frame files are expected to drift; it costs code and loses reproducibility.
 
-If the owner wants every dated page to stay replayable verbatim from the committed path, choose **(a)** instead; the cost is the copy step, which the planned frame-variant script reduces. The two safe common points: no change to `imx95-m1`, and wait for the three running replay items (STM32MP257F-DK, iMX95, reTerminal) before editing those files.
+If the owner wants every dated page to stay replayable verbatim from the committed path, choose **(a)** instead; the cost is the copy step, which the planned frame-variant script reduces. The two safe common points: no change to `imx95-m1`, and the three replays that were running have merged (§3.1); they change nothing for the DK, and the iMX95 stays strict.
 
 ## 7. What this brief does not cover
 
-- Replay counts for `stm32mp257f-dk`, `imx95-m1`, `reterminal-cm4`, `verdin-am62p` (no cited page yet).
+- Anything beyond the four 2026-12-15 pages' own figures (§3.1); the blend artefact on the DK and AM62P files was not investigated, and `edge=clip` on `imx95-m1` was not replayed.
 - Which tests pin current counts of the board frame files (not searched).
 - Any board result of `edge=clip`, or whether accept or clip matches a kernel exactly (the replay page measured neither).
