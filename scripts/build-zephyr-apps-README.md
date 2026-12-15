@@ -32,16 +32,40 @@ a pristine one.
 
 The Verdin iMX95 M7 board is defined out of tree under `tests/board/boards/`
 (see `tests/board/README.md`), so the READMEs' default `imx95_evk` lines do not
-build it. `--verdin-imx95` adds one build after the default apps:
+build it. `--verdin-imx95` adds ten builds after the default apps, in this
+order, each as
 
-    west build -p always -b verdin_imx95/mimx9596/m7 -d <build-root>/board_imx95_m7_verdin \
-        <ROOT>/tests/board/imx95_m7 -- -DBOARD_ROOT=<ROOT>/tests/board
+    west build -p always -b verdin_imx95/mimx9596/m7 -d <build-root>/<name> \
+        <app> -- -DBOARD_ROOT=<ROOT>/tests/board
 
-The board root is `tests/board`, not `tests/board/boards`. Without the flag the
-set of builds and the exit code are unchanged. With it, the extra build counts
-in `built`/`failed` like any app; it is skipped after an earlier failure unless
-`--keep-going` is given, and `--dry-run` prints its command. Like all builds
-here it is a host compile-and-link result, not a hardware result.
+| # | app | `<name>` |
+|---|---|---|
+| 1 | `tests/board/imx95_m7` | `board_imx95_m7_verdin` |
+| 2 | `tests/board/imx95_m7_scanout` | `board_imx95_m7_scanout_verdin` |
+| 3 | `tests/board/imx95_m7_dpu_probe` | `board_imx95_m7_dpu_probe_verdin` |
+| 4 | `tests/board/imx95_m7_engine` | `board_imx95_m7_engine_verdin` |
+| 5 | `tests/board/imx95_m7_latch` | `board_imx95_m7_latch_verdin` |
+| 6 | `tests/board/imx95_m7_overlay` | `board_imx95_m7_overlay_verdin` |
+| 7 | `tests/board/imx95_m7_scene` | `board_imx95_m7_scene_verdin` |
+| 8 | `tests/board/imx95_m7_rpmsg_echo` | `board_imx95_m7_rpmsg_echo_verdin` |
+| 9 | `tests/board/imx95_m7_scmi_probe` | `board_imx95_m7_scmi_probe_verdin` |
+| 10 | `zephyr-drivers/imx95_ldb/samples/probe` | `imx95_ldb_probe_verdin` |
+
+The LDB sample also gets
+`-DZEPHYR_EXTRA_MODULES=<ROOT>/zephyr-drivers/imx95_ldb` (the module is out of
+tree). The board root is `tests/board`, not `tests/board/boards`.
+
+`imx95_m7_engine` and `imx95_m7_scene` link a Rust staticlib that their own
+`CMakeLists.txt` builds with `cargo` (target `thumbv7em-none-eabihf`, build
+directory inside the west build directory); they need no `YAKOGL_DIR` and no
+prior cargo build. The script only checks that `cargo` is on `PATH` (or in
+`$HOME/.cargo/bin`) and otherwise prints `fail <name>: cargo not found ...`.
+
+Without the flag the set of builds and the exit code are unchanged. With it,
+each build counts in `built`/`failed` like any app; the list is skipped after an
+earlier failure unless `--keep-going` is given, and `--dry-run` prints the
+commands. Like all builds here it is a host compile-and-link result, not a
+hardware result.
 
 ## Inputs
 
@@ -80,7 +104,7 @@ one where `git describe --tags` fails, is exit 2 (also with `--allow-drift`).
 | `--dry-run` | print the `west build` command of each app, run nothing, need no environment |
 | `--build-root DIR` | root of the per-app build directories |
 | `--keep-going` | build the remaining apps after a failure (default: stop at the first) |
-| `--verdin-imx95` | opt-in: also build the Verdin iMX95 M7 hello app for the out-of-tree board (see below) |
+| `--verdin-imx95` | opt-in: also build the ten Verdin iMX95 M7 programs for the out-of-tree board (see above) |
 | `--allow-drift` | warn instead of exit 3 when the Zephyr checkout is not at the pinned tag (env: `ZEPHYR_ALLOW_DRIFT=1`) |
 | `ROOT` | repository root (default: the one holding the script) |
 | `-h`, `--help` | print the header of the script |
@@ -120,4 +144,6 @@ stop versus `--keep-going`, the pin guard on stub git repos (match,
 drift refused with 3, drift allowed by flag and by environment, missing
 workspace, workspace without a checkout), a missing board line, that the default build
 root is not `/tmp`, and that `--verdin-imx95` is off by default and adds the
-`BOARD_ROOT` build (dry-run and fake-west call).
+ten `BOARD_ROOT` builds in order (dry-run and fake-west call), the LDB
+`ZEPHYR_EXTRA_MODULES` argument, the skip after a failure, `--keep-going`, and
+the missing-`cargo` failure of the two Rust apps.
