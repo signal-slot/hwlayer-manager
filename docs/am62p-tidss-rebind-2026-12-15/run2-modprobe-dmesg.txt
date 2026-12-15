@@ -1,0 +1,65 @@
+2026-12-15T10:34:22Z
+modprobe exit 0
+2026-12-15T10:34:22Z
+2026-12-15T10:34:37Z
+[  132.698698] OF: graph: no port node found in /bus@f0000/dss@30220000/oldi-txes/oldi@1/ports
+[  132.708440] [drm] Initialized tidss 1.0.0 20180215 for 30220000.dss on minor 0
+[  132.717019] tidss 30220000.dss: [drm] fb0: tidssdrmfb frame buffer device
+[  132.794665] Unable to handle kernel NULL pointer dereference at virtual address 0000000000000320
+[  132.803579] Mem abort info:
+[  132.806397]   ESR = 0x0000000096000005
+[  132.810154]   EC = 0x25: DABT (current EL), IL = 32 bits
+[  132.815503]   SET = 0, FnV = 0
+[  132.818553]   EA = 0, S1PTW = 0
+[  132.821702]   FSC = 0x05: level 1 translation fault
+[  132.826571] Data abort info:
+[  132.829440]   ISV = 0, ISS = 0x00000005, ISS2 = 0x00000000
+[  132.834967]   CM = 0, WnR = 0, TnD = 0, TagAccess = 0
+[  132.840036]   GCS = 0, Overlay = 0, DirtyBit = 0, Xs = 0
+[  132.845373] user pgtable: 4k pages, 39-bit VAs, pgdp=0000000082dad000
+[  132.851830] [0000000000000320] pgd=0000000000000000, p4d=0000000000000000, pud=0000000000000000
+[  132.860616] Internal error: Oops: 0000000096000005 [#1] PREEMPT SMP
+[  132.866871] Modules linked in: tidss xt_connmark iptable_mangle xt_tcpudp xt_mark tun nf_tables xt_conntrack xt_MASQUERADE nf_conntrack_netlink xfrm_user iptable_nat xt_addrtype iptable_filter ip_tables x_tables br_netfilter bridge stp llc aes_neon_bs aes_neon_blk bnep btnxpuart onboard_usb_hub joydev dwc3 tpm_tis_spi tpm_tis_core tpm aes_ce_cipher ghash_ce sha2_ce sha256_arm64 sha1_ce spi_cadence_quadspi usb_conn_gpio pvrsrvkm(O) roles dwc3_am62 tps65219_pwrbutton ti_ads1015 industrialio_triggered_buffer kfifo_buf k3_j72xx_bandgap industrialio moal(O) rtc_ti_k3 mlan(O) ti_k3_r5_remoteproc virtio_rpmsg_bus rpmsg_ns rpmsg_core cfg80211 sa2ul wave5 mcrc64 snd_soc_davinci_mcasp omap_mailbox snd_soc_ti_udma snd_soc_ti_edma snd_soc_ti_sdma omap_hwspinlock ina2xx lm75 snd_soc_wm8904 ilitek_ts_i2c m_can_platform m_can can_dev spi_omap2_mcspi uio_pdrv_genirq uio openvswitch nsh nf_conncount nf_nat libcomposite fuse nfnetlink cdns_dsi cdns_dphy sii902x lontium_lt8912b ti_sn65dsi83 tc358768 display_connector pwm_tiehrpwm
+[  132.867138]  [last unloaded: tidss]
+[  132.959988] CPU: 3 PID: 562 Comm: kworker/3:3 Tainted: G           O       6.6.138-7.6.1 #1-Torizon
+[  132.969017] Hardware name: Toradex Verdin AM62P WB on Dahlia Board (DT)
+[  132.975617] Workqueue: events output_poll_execute
+[  132.980332] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  132.987282] pc : sn65dsi83_atomic_pre_enable+0x15c/0x598 [ti_sn65dsi83]
+[  132.993897] lr : sn65dsi83_atomic_pre_enable+0x150/0x598 [ti_sn65dsi83]
+[  133.000503] sp : ffffffc0804db940
+[  133.003806] x29: ffffffc0804db950 x28: ffffff80031c6630 x27: 0000000000000038
+[  133.010935] x26: 0000000000000000 x25: ffffffdec0bd9ad0 x24: ffffff807c90a8c0
+[  133.018060] x23: 0000000000000001 x22: 0000000000000000 x21: 0000000000000000
+[  133.025184] x20: ffffff8001f59600 x19: ffffff807c899680 x18: 0000000000000000
+[  133.032310] x17: 0000000000000000 x16: ffffffdec00811b8 x15: 00ae6bf5acfdc72a
+[  133.039436] x14: 00002cea04b7d32c x13: 0000000000000252 x12: ffffff807fbad040
+[  133.046561] x11: 00000000000000c0 x10: 0000000000000b00 x9 : ffffffc0804db4d0
+[  133.053687] x8 : ffffff8003189ae0 x7 : ffffff807fbad040 x6 : 000000065969c216
+[  133.060812] x5 : ffffff8004960938 x4 : 00000000ffffffea x3 : 0000000000000000
+[  133.067938] x2 : ffffff8003188f80 x1 : 000000000000c866 x0 : ffffff807c979800
+[  133.075064] Call trace:
+[  133.077502]  sn65dsi83_atomic_pre_enable+0x15c/0x598 [ti_sn65dsi83]
+[  133.083766]  drm_atomic_bridge_call_pre_enable+0x48/0x80
+[  133.089073]  drm_atomic_bridge_chain_pre_enable+0xe0/0x134
+[  133.094551]  drm_atomic_helper_commit_modeset_enables+0x20c/0x320
+[  133.100639]  tidss_atomic_commit_tail+0x4c/0xa8 [tidss]
+[  133.105883]  commit_tail+0xa4/0x1a4
+[  133.109370]  drm_atomic_helper_commit+0x17c/0x194
+[  133.114066]  drm_atomic_commit+0xac/0xe8
+[  133.117980]  drm_client_modeset_commit_atomic+0x214/0x280
+[  133.123370]  drm_client_modeset_commit_locked+0x5c/0x18c
+[  133.128673]  drm_client_modeset_commit+0x2c/0x54
+[  133.133281]  __drm_fb_helper_restore_fbdev_mode_unlocked+0xa0/0xe0
+[  133.139452]  drm_fb_helper_hotplug_event+0xe8/0xf8
+[  133.144232]  drm_fbdev_dma_client_hotplug+0x28/0xcc
+[  133.149104]  drm_client_dev_hotplug+0xc8/0x12c
+[  133.153538]  output_poll_execute+0x220/0x244
+[  133.157802]  process_one_work+0x14c/0x3e4
+[  133.161808]  worker_thread+0x1ac/0x364
+[  133.165550]  kthread+0x110/0x114
+[  133.168773]  ret_from_fork+0x10/0x20
+[  133.172346] Code: 94000129 a94f8e60 128002a4 b9401a81 (b9432062) 
+[  133.178428] ---[ end trace 0000000000000000 ]---
+[  145.015145] wlan: wfd0 START SCAN
+ssh exit 0

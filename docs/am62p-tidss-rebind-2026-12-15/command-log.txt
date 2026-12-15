@@ -1,0 +1,48 @@
+# Command log, AM62P tidss rebind session, 2026-12-15 (UTC).
+# Columns: step, host clock (UTC) when the step was logged (just before or just after it ran), command and output file.
+# <board> = the leased ssh destination; /tmp/tidss-rb.XXXXXX = the mktemp directory.
+1 host 10:24:19Z  sh scripts/am62p-torizon-check.sh <board> -> TORIZON UP, BOOT_ID <boot-id-1> -> torizon-check.txt
+2 host 10:26:22Z  take_screenshot raw=true (slint-fx-demo running) -> raw frame (not committed); take_screenshot manual_corners 1024x600 -> slint-before-rectified.jpg
+3 host 10:28:27Z  state capture (slint running) -> state-0-running.txt
+4 host 10:28:28Z  sudo -n dmesg (full log not committed; display lines -> dmesg-boot1-display.txt)
+5 host 10:28:39Z  ssh <board> -- docker stop slint-fx-demo -> stop.txt
+6 host 10:28:45Z  state capture (container stopped) -> state-1-stopped.txt
+7 host 10:28:47Z  ssh <board> [sudo -n] sh -s < scripts/am62p-dss-regdump.sh -> regdump.txt
+8 host 10:28:54Z  mktemp -d /tmp/tidss-rb.XXXXXX; scp plane_commit props to it
+9 host 10:28:55Z  props (before unbind) -> props-before.txt
+10 host 10:28:59Z  plane_commit --layer plane=31,format=XR24,src=1024x600,dst=0,0,1024x600,pattern=quadrants --hold-ms 60000 (before unbind) -> commit-before.txt
+11 host 10:30:07Z  calibrate_camera (lock on the quadrant commit); take_screenshot manual_corners 1024x600 -> quadrants-before-rectified.jpg
+12 host 10:31:17Z  take_screenshot -> idle-before-rectified.jpg (container stopped, no commit held)
+13 host 10:31:20Z  ssh <board> -- 'echo 30220000.dss | sudo -n tee /sys/bus/platform/drivers/tidss/unbind' -> unbind-sysfs.txt
+14 host 10:31:28Z  ssh <board> -- 'sudo -n timeout 30 rmmod tidss' -> run1-rmmod.txt
+15 host 10:31:37Z  dmesg since step 13 -> dmesg-run1.txt (0 new lines); state capture -> state-2-unloaded.txt
+16 host 10:31:55Z  take_screenshot -> unloaded-rectified.jpg
+17 host 10:31:58Z  ssh <board> -- sudo -n sh -s < scripts/am62p-dss-regdump.sh -> regdump.txt
+18 host 10:31:59Z  ssh <board> -- 'sudo -n timeout 60 modprobe tidss' -> run1-modprobe.txt
+19 host 10:32:52Z  dmesg since step 18 -> dmesg-run1.txt (nothing: the board had restarted); state capture -> state-3-after-auto-reboot.txt
+19a host 10:33:02Z  ssh <board> -- cat boot_id /proc/uptime; journalctl --list-boots; ls /sys/fs/pstore -> new boot id <boot-id-2>, uptime 52.99 s, one boot in journal (volatile), pstore empty
+20 host 10:33:53Z  take_screenshot -> after-auto-reboot-rectified.jpg (room light off from here on)
+21 host 10:33:56Z  sh scripts/am62p-torizon-check.sh --boot-id-before <boot-id-1> <board>
+22 host 10:34:10Z  state capture (run 2, before) -> state-4-run2-before.txt
+23 host 10:34:10Z  ssh <board> -- 'sudo -n sysctl -w kernel.panic_on_oops=0' (runtime only, this boot) -> run2-sysctl.txt
+24 host 10:34:17Z  run 2: ssh <board> -- 'sudo -n timeout 30 rmmod tidss' -> run2-rmmod.txt
+25 host 10:34:21Z  run 2: ssh <board> -- 'sudo -n timeout 60 modprobe tidss; sleep 15; dmesg since mark' -> run2-modprobe-dmesg.txt
+26 host 10:34:55Z  state capture (run 2, after modprobe and oops) -> state-5-run2-after-oops.txt
+27 host 10:35:16Z  take_screenshot -> run2-after-oops-rectified.jpg
+28 host 10:35:21Z  mktemp -d /tmp/tidss-rb.XXXXXX again (/tmp emptied by the reboot); scp plane_commit props
+29 host 10:36:21Z  props (after reload) -> props-run2-after-oops.txt (hung; ssh killed by the host timeout after 60 s)
+30 host 10:36:28Z  ps D-state tasks, /proc/<pid>/stack of props and of the kworker -> run2-hang.txt
+31 host 10:36:40Z  ssh <board> -- docker start slint-fx-demo (on the reloaded, oopsed driver) -> run2-container-start.txt
+32 host 10:38:01Z  take_screenshot -> run2-container-start-rectified.jpg (about 75 s after docker start)
+33 host 10:38:01Z  ssh <board> -- sudo -n systemctl reboot -> reboot.txt
+34 host 10:41:57Z  sh scripts/am62p-torizon-check.sh --boot-id-before <boot-id-2> <board>, every 10 s until TORIZON UP -> torizon-check.txt
+35 host 10:43:32Z  take_screenshot -> after-reboot-early-rectified.jpg (10:42:1xZ, still black); tidss IRQ count polled 895..2751 (10:42:28Z..10:43:07Z); take_screenshot -> slint-after-reboot-rectified.jpg (10:43Z)
+36 host 10:43:46Z  ssh <board> -- docker stop slint-fx-demo -> stop.txt
+37 host 10:43:48Z  mktemp -d /tmp/tidss-rb.XXXXXX (third boot); scp plane_commit props
+38 host 10:43:49Z  props (after reboot) -> props-after-reboot.txt
+39 host 10:43:49Z  plane_commit --layer plane=31,format=XR24,src=1024x600,dst=0,0,1024x600,pattern=quadrants --hold-ms 60000 (after reboot) -> commit-after-reboot.txt
+40 host 10:44:10Z  take_screenshot -> quadrants-after-reboot-rectified.jpg (during the hold)
+41 host 10:45:24Z  ssh <board> -- docker start slint-fx-demo (restore) -> restore.txt
+42 host 10:46:25Z  take_screenshot -> after-restore-rectified.jpg; calibrate_camera lock=false
+43 host 10:46:25Z  ssh <board> -- rm -rf /tmp/tidss-rb.*; ls -d /tmp/tidss-rb.*
+44 host 10:46:29Z  sh scripts/am62p-torizon-check.sh --boot-id-before <boot-id-2> <board> (final, end of session) -> torizon-check.txt
