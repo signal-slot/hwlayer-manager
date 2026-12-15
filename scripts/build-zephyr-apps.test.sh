@@ -164,18 +164,60 @@ out=$(sh "$script" --dry-run --build-root /bb "$root")
 echo "$out" | grep -qx "west build -p always -b imx95_evk/mimx9596/m7 -d /bb/board_imx95_m7_dpu_probe $root/tests/board/imx95_m7_dpu_probe"
 check dpu-probe-default $?
 
-# --verdin-imx95: off by default; opt-in adds one build with BOARD_ROOT
+# --verdin-imx95: off by default; opt-in adds ten builds with BOARD_ROOT
 mkapp "$root/tests/board/imx95_m7" 'west build -b imx95_evk/mimx9596/m7 .'
 out=$(sh "$script" --dry-run --build-root /bb "$root")
 ! echo "$out" | grep -q -e verdin -e BOARD_ROOT
 check verdin-off-by-default $?
+vnames="imx95_m7 imx95_m7_scanout imx95_m7_dpu_probe imx95_m7_engine imx95_m7_latch imx95_m7_overlay imx95_m7_scene imx95_m7_rpmsg_echo imx95_m7_scmi_probe"
+for n in $vnames; do
+    # no prj.conf: not part of the default list, only of the Verdin one
+    if [ ! -d "$root/tests/board/$n" ]; then
+        mkdir -p "$root/tests/board/$n"
+        : > "$root/tests/board/$n/CMakeLists.txt"
+    fi
+done
+mkdir -p "$root/zephyr-drivers/imx95_ldb/samples/probe"
+: > "$root/zephyr-drivers/imx95_ldb/samples/probe/CMakeLists.txt"
+expect=
+for n in $vnames; do
+    expect="$expect
+west build -p always -b verdin_imx95/mimx9596/m7 -d /bb/board_${n}_verdin $root/tests/board/$n -- -DBOARD_ROOT=$root/tests/board"
+done
+expect="$expect
+west build -p always -b verdin_imx95/mimx9596/m7 -d /bb/imx95_ldb_probe_verdin $root/zephyr-drivers/imx95_ldb/samples/probe -- -DBOARD_ROOT=$root/tests/board -DZEPHYR_EXTRA_MODULES=$root/zephyr-drivers/imx95_ldb"
 out=$(sh "$script" --dry-run --build-root /bb --verdin-imx95 "$root")
-echo "$out" | grep -qx "west build -p always -b verdin_imx95/mimx9596/m7 -d /bb/board_imx95_m7_verdin $root/tests/board/imx95_m7 -- -DBOARD_ROOT=$root/tests/board"
-check verdin-dry-run $?
+[ "$(echo "$out" | grep -- '-b verdin_imx95/mimx9596/m7')" = "$(echo "$expect" | sed 1d)" ]
+check verdin-dry-run-ten-in-order $?
+[ "$(echo "$out" | grep -c -- 'ZEPHYR_EXTRA_MODULES')" -eq 1 ]
+check verdin-extra-module-only-ldb $?
 out=$(run --verdin-imx95)
 rc=$?
-[ "$rc" -eq 0 ] && grep -q "^$ws build -p always -b verdin_imx95/mimx9596/m7 .* -- -DBOARD_ROOT=$root/tests/board\$" "$FAKE_LOG"
+[ "$rc" -eq 0 ] && [ "$(grep -c "^$ws build -p always -b verdin_imx95/mimx9596/m7 .* -- -DBOARD_ROOT=$root/tests/board" "$FAKE_LOG")" -eq 10 ] &&
+    grep -q "^$ws build .* -- -DBOARD_ROOT=$root/tests/board -DZEPHYR_EXTRA_MODULES=$root/zephyr-drivers/imx95_ldb\$" "$FAKE_LOG" &&
+    echo "$out" | grep -q 'built 14, failed 0'
 check verdin-build $?
+# a failure of a default app skips the Verdin list; --keep-going still builds all ten
+out=$(FAIL_A=1 run --verdin-imx95)
+rc=$?
+[ "$rc" -eq 1 ] && ! grep -q verdin "$FAKE_LOG"
+check verdin-skipped-after-failure $?
+out=$(FAIL_A=1 run --verdin-imx95 --keep-going)
+rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q 'built 13, failed 1'
+check verdin-keep-going $?
+# cargo missing: the two Rust apps fail with a clear line, the others build
+mkdir -p "$tmp/nocargo"
+for t in sh sed tr dirname printf git; do
+    p=$(command -v "$t") && ln -sf "$p" "$tmp/nocargo/$t"
+done
+ln -sf "$tmp/bin/west" "$tmp/nocargo/west"
+out=$(env HOME=/nonexistent PATH="$tmp/nocargo" ZEPHYR_WORKSPACE=$ws ZEPHYR_SDK_INSTALL_DIR=$ws \
+    "$tmp/nocargo/sh" "$script" --build-root "$tmp/out" --verdin-imx95 --keep-going "$root" 2>&1)
+echo "$out" | grep -q 'fail board_imx95_m7_engine_verdin: cargo not found' &&
+    echo "$out" | grep -q 'fail board_imx95_m7_scene_verdin: cargo not found' &&
+    echo "$out" | grep -q 'built 12, failed 2'
+check verdin-cargo-missing $?
 
 # default build root is never /tmp
 out=$(TMPDIR=/tmp sh "$script" --dry-run "$root" 2>&1)

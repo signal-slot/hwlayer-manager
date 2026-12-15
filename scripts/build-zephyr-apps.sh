@@ -11,9 +11,15 @@
 # tests/board/imx95_m7 and tests/board/imx95_m7_dpu_probe, both built for
 # imx95_evk/mimx9596/m7 (the board of their README 'west build' line).
 #
-# Opt-in extra build (--verdin-imx95): tests/board/imx95_m7 for the out-of-tree
-# board verdin_imx95/mimx9596/m7, with -DBOARD_ROOT=<ROOT>/tests/board. It is
-# built after the apps above and is named board_imx95_m7_verdin.
+# Opt-in extra builds (--verdin-imx95): the ten i.MX95 M7 programs for the
+# out-of-tree board verdin_imx95/mimx9596/m7, each with
+# -DBOARD_ROOT=<ROOT>/tests/board, after the apps above, in this order:
+# tests/board/imx95_m7, imx95_m7_scanout, imx95_m7_dpu_probe, imx95_m7_engine,
+# imx95_m7_latch, imx95_m7_overlay, imx95_m7_scene, imx95_m7_rpmsg_echo,
+# imx95_m7_scmi_probe (build dirs board_<name>_verdin), then
+# zephyr-drivers/imx95_ldb/samples/probe (imx95_ldb_probe_verdin, also with
+# -DZEPHYR_EXTRA_MODULES=<ROOT>/zephyr-drivers/imx95_ldb). The engine and scene
+# apps run cargo themselves, so cargo must be found (else 'fail <name>: ...').
 #
 # Pin guard: before building, $ZEPHYR_WORKSPACE/zephyr must describe exactly as
 # the ZEPHYR_TAG that scripts/prepare-zephyr.sh pins (read with sed, never
@@ -27,7 +33,7 @@
 #   --build-root D  build directory root (default: $TMPDIR, else <ROOT>/target;
 #                   never /tmp)
 #   --keep-going    build the remaining apps after a failure
-#   --verdin-imx95  also build the Verdin iMX95 M7 hello app (off by default)
+#   --verdin-imx95  also build the ten Verdin iMX95 M7 programs (off by default)
 #   --allow-drift   warn instead of exit 3 when the Zephyr checkout is not at
 #                   the pinned tag (also ZEPHYR_ALLOW_DRIFT=1)
 #   ROOT            repository root (default: the one holding this script)
@@ -54,7 +60,7 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     -h | --help)
-        sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
     -*) echo "error: unknown option $1" >&2; exit 2 ;;
@@ -141,23 +147,54 @@ for app in "$root"/tests/board/* "$root"/tests/zephyr/*; do
     fi
 done
 
-if [ "$verdin" -eq 1 ] && { [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ]; }; then
-    vapp=$root/tests/board/imx95_m7
-    vboard=verdin_imx95/mimx9596/m7
-    vname=board_imx95_m7_verdin
+# One out-of-tree Verdin build: <rel-path> <name> [extra cmake argument].
+# imx95_m7_engine and imx95_m7_scene link a Rust staticlib that their
+# CMakeLists.txt builds itself with cargo (needs cargo and the
+# thumbv7em-none-eabihf target; no YAKOGL_DIR), so cargo is checked first.
+verdin_build() {
+    vrel=$1
+    vname=$2
+    vextra=${3:-}
+    vapp=$root/$vrel
     if [ ! -f "$vapp/CMakeLists.txt" ]; then
-        echo "fail $vname: no tests/board/imx95_m7 app" >&2
+        echo "fail $vname: no $vrel app" >&2
         failed=$((failed + 1))
-    elif [ "$dry" -eq 1 ]; then
-        echo "west build -p always -b $vboard -d $build_root/$vname $vapp -- -DBOARD_ROOT=$root/tests/board"
-    else
-        echo "build $vname ($vboard)"
-        if (cd "$ZEPHYR_WORKSPACE" && west build -p always -b "$vboard" -d "$build_root/$vname" "$vapp" -- -DBOARD_ROOT="$root/tests/board"); then
-            built=$((built + 1))
-        else
-            echo "fail $vname: west build failed" >&2
+        return
+    fi
+    if [ "$dry" -eq 1 ]; then
+        echo "west build -p always -b $vboard -d $build_root/$vname $vapp -- -DBOARD_ROOT=$root/tests/board${vextra:+ $vextra}"
+        return
+    fi
+    case $vrel in
+    */imx95_m7_engine | */imx95_m7_scene)
+        if ! command -v cargo > /dev/null 2>&1 && [ ! -x "${HOME:-}/.cargo/bin/cargo" ]; then
+            echo "fail $vname: cargo not found (the app builds its Rust staticlib with cargo)" >&2
             failed=$((failed + 1))
+            return
         fi
+        ;;
+    esac
+    echo "build $vname ($vboard)"
+    # shellcheck disable=SC2086
+    if (cd "$ZEPHYR_WORKSPACE" && west build -p always -b "$vboard" -d "$build_root/$vname" "$vapp" -- -DBOARD_ROOT="$root/tests/board" $vextra); then
+        built=$((built + 1))
+    else
+        echo "fail $vname: west build failed" >&2
+        failed=$((failed + 1))
+    fi
+}
+
+if [ "$verdin" -eq 1 ] && { [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ]; }; then
+    vboard=verdin_imx95/mimx9596/m7
+    for vrel in imx95_m7 imx95_m7_scanout imx95_m7_dpu_probe imx95_m7_engine \
+        imx95_m7_latch imx95_m7_overlay imx95_m7_scene imx95_m7_rpmsg_echo \
+        imx95_m7_scmi_probe; do
+        [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ] || break
+        verdin_build "tests/board/$vrel" "board_${vrel}_verdin"
+    done
+    if [ "$failed" -eq 0 ] || [ "$keep" -eq 1 ]; then
+        verdin_build zephyr-drivers/imx95_ldb/samples/probe imx95_ldb_probe_verdin \
+            "-DZEPHYR_EXTRA_MODULES=$root/zephyr-drivers/imx95_ldb"
     fi
 fi
 
