@@ -55,7 +55,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `all`          | All of the above but `modeset` and `recovery`, in that order; `revoke` only with `--source kernel-lease`. |
 | `fence-hold`   | F1 of `docs/fences/imx95-board-check-design.md` §4. Frame A (red rectangle over green, unfenced) is presented, then frame B (blue over yellow) is handed with an unsignalled fence through the readiness API (`Engine::finish_write_pending` with the token of `DrmBackend::import_fence`) and committed. The fence stays unsignalled for `--hold-ms`; `step` records with `t_ns` mark the start and end of the hold for the camera. B must not latch and A's buffers must not be released meanwhile. Then the fence is signalled. Not run by `all`. See [In-fence scenarios](#in-fence-scenarios). |
 | `fence-signal` | F2. `--repeats` times: frame A, fenced frame B, 100 ms pending, signal. Each B must latch after its signal, then A's buffers be released; `latched + dropped = submitted`. Prints the signal-to-presented latency per repetition and its minimum, median and maximum (reported, not judged). Not run by `all`. |
-| `fence-error`  | F3a, a fence that signals with an error. Neither `sw_sync` nor `vgem` can signal one, so it is always BLOCKED: `no fence source that can signal an error` with either, `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
+| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` can make one (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error); then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync` nor `vgem` can signal an error, so with either it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
 | `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
 | `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
 | `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
@@ -75,7 +75,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
-| `--fence-source auto\|sw_sync\|vgem\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
+| `--fence-source auto\|sw_sync\|vgem\|panthor\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
 | `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
@@ -435,9 +435,33 @@ fail with that limit named. `fence-error` stays BLOCKED (`vgem` cannot
 signal an error). With `vgem` a `fence_source source=vgem
 hold_limit_ms=9000` record follows the `FENCE-SOURCE` line.
 
+`panthor` (asked for by name only; `auto` never picks it) is a real GPU
+producer: the Mali GPU under the `panthor` driver
+(`docs/fences/panthor-producer-nanopc-t6-2026-12-15.md` §5). The harness
+looks through `/sys/class/drm` for the first render node `renderDN` whose
+driver is `panthor` and opens only that node, read-write (never a card
+node, never DRM master). It checks the node's DRM driver name and
+`DRM_CAP_SYNCOBJ` = 1, then sets up one VM, one page buffer bound into it
+and mapped, and a group with two queues (0 for wait jobs, 1 for release
+jobs), and checks that the group can take jobs. Nothing is loaded or
+configured. Each fence is the `sync_file` of a job on queue 0 that waits
+for a 64-bit value in the buffer to reach the fence's point; a signal is a
+job on queue 1 that sets the value (`SYNC_SET64`). That `sync_file` is the
+`IN_FENCE_FD`, and for `implicit-hold` and `implicit-override` the fence
+imported into frame B's dma-bufs. `fence-error` destroys the group while
+the fence waits (the kernel ends it with an error, `ECANCELED` read from
+source), reads the error and makes a new group. The kernel ends a job
+still waiting after 5 s with an error, so with `panthor` a `--hold-ms`
+above 4000 makes `fence-hold`, `fence-timeout`, `implicit-hold` and
+`implicit-override` print `BLOCKED fence source panthor cannot hold <N> ms
+(...)`; board runs pass `--hold-ms 4000` or less. A `fence_source
+source=panthor hold_limit_ms=4000` record follows the `FENCE-SOURCE` line.
+At the end every wait job is released, then the group and the VM are
+destroyed and the node is closed.
+
 Before the scenarios a run prints, in this order:
 
-    FENCE-SOURCE sw_sync reason=opened          (or: vgem reason=opened, none reason=<why>)
+    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor reason=opened, none reason=<why>)
     FENCE-WRITEBACK present|absent (not used)
     plane <id>: IN_FENCE_FD yes|no              (one per plane, as fence-caps)
     crtc <id>: OUT_FENCE_PTR yes|no
@@ -445,7 +469,13 @@ Before the scenarios a run prints, in this order:
 `<why>` is `not-requested`, `debugfs-not-mounted`, `node-missing`,
 `permission-denied` or `open-failed-<kind>`; with `vgem` it is
 `vgem-not-loaded`, `vgem-lookup-failed-<kind>`, `vgem-permission-denied` or
-`vgem-open-failed-<kind>`. If the device cannot be read,
+`vgem-open-failed-<kind>`; with `panthor` it is `panthor-not-present` (no
+render node whose driver is `panthor`), `panthor-lookup-failed-<kind>`,
+`panthor-permission-denied`, `panthor-open-failed-<kind>` (also when the
+node answers no `DRM_IOCTL_VERSION`), `panthor-no-syncobj`,
+`panthor-setup-failed-<step>` (`dev-query`, `vm-create`, `bo-create`,
+`vm-bind`, `mmap`, `group-create`; for example GPU firmware not loaded) or
+`panthor-group-unusable`. If the device cannot be read,
 a `fence_probe error=..` record replaces the last three.
 
 A plane that frame A or B uses without `IN_FENCE_FD` makes the scenario
@@ -473,6 +503,8 @@ Verdict lines:
     VERDICT fence-hold FAIL frame B latched while the fence was unsignalled
     VERDICT fence-signal PASS presented after signal n=<n> median_ms=<x> max_ms=<y> violations=0
     VERDICT fence-signal FAIL <reason>
+    VERDICT fence-error PASS errored fence (errno <e>): frame B dropped|refused|not shown within <ms> ms, frame A kept on its planes
+    VERDICT fence-error FAIL frame B shown after an errored fence | frame A's buffers released after an errored fence
     VERDICT fence-error BLOCKED no fence source that can signal an error
     VERDICT fence-badfd PASS refused before commit, frame A stayed: negative=errno <e>; closed=errno <e>; not-sync-file=errno <e>
     VERDICT fence-badfd FAIL accepted: <cases>
@@ -483,9 +515,11 @@ The harness cannot see the screen: "frame A kept" means the engine reported
 no latch of B and no release of A; the camera decides what was on the
 panel (design §5). The latency uses the page-flip vblank timestamp of the
 backend's last latch when it belongs to B (`flip_from=vblank`), else the
-time the harness saw `Presented`. A software timeline is not a producer: a
-pass says how the kernel treats `IN_FENCE_FD`, nothing about a GPU,
-decoder or camera.
+time the harness saw `Presented`. A software timeline (`sw_sync`, `vgem`)
+is not a producer: a pass with it says how the kernel treats
+`IN_FENCE_FD`, nothing about a GPU, decoder or camera. With `panthor` the
+fence is a real GPU job's, but the job only waits and sets a value; it
+says nothing about rendering.
 
 Leaving the device as found: every fence created is signalled before the
 DRM descriptor closes, on every path. After each scenario, also after an

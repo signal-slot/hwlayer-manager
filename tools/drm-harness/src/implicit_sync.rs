@@ -5,8 +5,9 @@
 //!
 //! Both show frame A, then export frame B's scanout buffers (dumb buffers)
 //! as dma-bufs with `DrmBackend::export_dmabuf` and attach an unsignalled
-//! fence of the source (a `sw_sync` fence, or with `vgem` the `sync_file`
-//! a fenced vgem buffer's dma-buf exports) to each as a write fence with
+//! fence of the source (a `sw_sync` fence, with `vgem` the `sync_file`
+//! a fenced vgem buffer's dma-buf exports, or with `panthor` the
+//! `sync_file` of a GPU wait job) to each as a write fence with
 //! `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` (`composition_fd::dma_buf`).
 //!
 //! - `implicit-hold` commits B without `IN_FENCE_FD`: a driver that waits on
@@ -20,9 +21,14 @@
 //! The fence source, `--fence-source`, `--hold-ms`, the `FENCE-SOURCE` line,
 //! the verdict lines and the cleanup are those of the in-fence scenarios
 //! ([`crate::fences`]): every fence created is signalled before the session
-//! closes, on every path, and a hold the source cannot make (`vgem`: above
-//! [`crate::fence_source::VGEM_HOLD_LIMIT_MS`]) is BLOCKED as its limit. A software timeline is not a producer: a pass says
-//! how the kernel treats a dma-buf's write fences, nothing about a GPU.
+//! closes, on every path, and a hold the source cannot make is BLOCKED as
+//! its limit: the limit is the source's own
+//! ([`crate::fence_source::FenceSource::hold_limit_ms`]; `vgem` above
+//! [`crate::fence_source::VGEM_HOLD_LIMIT_MS`], `panthor` above
+//! [`crate::fence_source::PANTHOR_HOLD_LIMIT_MS`]). With `panthor` the
+//! fence attached is a GPU wait job's, released by a GPU job. A software
+//! timeline is not a producer: a pass with `sw_sync` or `vgem` says how the
+//! kernel treats a dma-buf's write fences, nothing about a GPU.
 
 use std::io;
 use std::os::fd::{AsFd, OwnedFd};
@@ -433,6 +439,26 @@ mod tests {
             ));
             assert_eq!(
                 crate::fences::blocked_by_hold_limit(name, "vgem", 5000, limit),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn a_panthor_hold_over_its_limit_is_blocked_for_both() {
+        let limit = Some(crate::fence_source::PANTHOR_HOLD_LIMIT_MS);
+        for (name, _) in SCENARIOS {
+            let Some(Verdict::Blocked(why)) =
+                crate::fences::blocked_by_hold_limit(name, "panthor", 5000, limit)
+            else {
+                panic!("{name}: --hold-ms 5000 must be BLOCKED with panthor");
+            };
+            assert!(
+                why.starts_with("fence source panthor cannot hold 5000 ms"),
+                "{why}"
+            );
+            assert_eq!(
+                crate::fences::blocked_by_hold_limit(name, "panthor", 4000, limit),
                 None
             );
         }

@@ -11,7 +11,10 @@
 //! The fence source is a `sw_sync` timeline, and only when its node already
 //! exists and opens (debugfs already mounted), or, with `--fence-source
 //! vgem`, the `vgem` driver when its card already exists and opens
-//! ([`fence_source::VgemSource`]). Nothing is mounted, loaded or
+//! ([`fence_source::VgemSource`]), or, with `--fence-source panthor`, wait
+//! jobs on the Mali GPU when a render node driven by `panthor` exists, opens
+//! read-write, has `DRM_CAP_SYNCOBJ` 1 and sets up
+//! ([`open_panthor_source`]). Nothing is mounted, loaded or
 //! configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
@@ -52,7 +55,9 @@ use crate::draw::{colour, Op};
 use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
-use crate::fence_source::{self, Choice, FenceSource, NodeState, Requested, VgemSource};
+use crate::fence_source::{
+    self, Choice, FenceSource, NodeState, PanthorDevice, PanthorSource, Requested, VgemSource,
+};
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
 use crate::trace::now_ns;
@@ -353,14 +358,46 @@ pub fn pick<S>(
     }
 }
 
+/// Opens the `panthor` source: `find` looks for the panthor render node and
+/// `open` opens and sets it up (on the board
+/// [`fence_source::open_panthor_device`]), each failure as the
+/// [`fence_source::PanthorState`] it stopped at, which becomes the
+/// `panthor-*` reason. The device is wrapped in a [`PanthorSource`];
+/// dropping that (after [`FenceGuard`]'s `signal_all`) destroys the group
+/// and the VM and closes the node.
+pub fn open_panthor_source<D: PanthorDevice + 'static>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&Path) -> Result<D, fence_source::PanthorState>,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, device) = fence_source::open_panthor(find, open);
+    (
+        choice,
+        device.map(|d| Box::new(PanthorSource::new(d)) as Box<dyn FenceSource>),
+    )
+}
+
 /// Opens the source `requested` names: `vgem` through
-/// [`fence_source::open_vgem`] on the board's sysfs and `/dev/dri`, the
-/// others through [`pick`] on `proc_mounts`. Prints nothing.
+/// [`fence_source::open_vgem`] and `panthor` through
+/// [`open_panthor_source`] on the board's sysfs and `/dev/dri` (the panthor
+/// render node only, never a card node), the others through [`pick`] on
+/// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::vgem;
+    use composition_fd::{panthor, vgem};
+    if requested == Requested::Panthor {
+        return open_panthor_source(
+            || {
+                panthor::find_render_node(
+                    Path::new(vgem::SYS_CLASS_DRM),
+                    Path::new(vgem::DEV_DRI),
+                    panthor::PANTHOR_DRIVER_NAME,
+                )
+            },
+            fence_source::open_panthor_device,
+        );
+    }
     if requested == Requested::Vgem {
         let (choice, device) = fence_source::open_vgem(
             || vgem::find_card_node(Path::new(vgem::SYS_CLASS_DRM), Path::new(vgem::DEV_DRI)),
@@ -1872,5 +1909,132 @@ mod tests {
         );
         assert!(source.is_none());
         assert_eq!(opened, 0);
+    }
+
+    // --- the panthor open path, with injected find/open (no GPU here) ---
+
+    /// A panthor device that logs its calls and its drop (the destroy of
+    /// the group and the VM).
+    struct LoggedPanthor(Rc<RefCell<Vec<String>>>);
+
+    impl PanthorDevice for LoggedPanthor {
+        fn wait_job(&mut self, value: u64) -> io::Result<OwnedFd> {
+            self.0.borrow_mut().push(format!("wait {value}"));
+            Ok(OwnedFd::from(std::fs::File::open("/dev/null")?))
+        }
+        fn release(&mut self, value: u64) -> io::Result<()> {
+            self.0.borrow_mut().push(format!("release {value}"));
+            Ok(())
+        }
+        fn cancel(&mut self) -> io::Result<()> {
+            self.0.borrow_mut().push("cancel".into());
+            Ok(())
+        }
+        fn recreate(&mut self) -> io::Result<()> {
+            self.0.borrow_mut().push("recreate".into());
+            Ok(())
+        }
+    }
+
+    impl Drop for LoggedPanthor {
+        fn drop(&mut self) {
+            self.0.borrow_mut().push("destroy".into());
+        }
+    }
+
+    fn node() -> io::Result<Option<std::path::PathBuf>> {
+        Ok(Some("/dev/dri/renderD129".into()))
+    }
+
+    #[test]
+    fn panthor_open_path_reasons() {
+        use fence_source::{PanthorState, PanthorStep};
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        let mut opened = 0;
+        assert_eq!(
+            line(open_panthor_source(
+                || Ok(None),
+                |_| -> Result<LoggedPanthor, _> {
+                    opened += 1;
+                    Err(PanthorState::NotPresent)
+                }
+            )),
+            "FENCE-SOURCE none reason=panthor-not-present"
+        );
+        assert_eq!(opened, 0, "no node: nothing is opened");
+        assert_eq!(
+            line(open_panthor_source(
+                || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+                |_| -> Result<LoggedPanthor, _> { unreachable!() }
+            )),
+            "FENCE-SOURCE none reason=panthor-lookup-failed-permissiondenied"
+        );
+        for (state, reason) in [
+            (
+                PanthorState::from_open_error(&io::Error::from(io::ErrorKind::PermissionDenied)),
+                "panthor-permission-denied",
+            ),
+            (PanthorState::NoSyncobj, "panthor-no-syncobj"),
+            (
+                PanthorState::SetupFailed(PanthorStep::GroupCreate),
+                "panthor-setup-failed-group-create",
+            ),
+            (PanthorState::GroupUnusable, "panthor-group-unusable"),
+        ] {
+            let mut seen = None;
+            assert_eq!(
+                line(open_panthor_source(
+                    node,
+                    |path| -> Result<LoggedPanthor, _> {
+                        seen = Some(path.to_path_buf());
+                        Err(state)
+                    }
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+            assert_eq!(seen.as_deref(), Some(Path::new("/dev/dri/renderD129")));
+        }
+    }
+
+    #[test]
+    fn an_opened_panthor_source_cleans_up_signal_all_then_destroy() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let dev = LoggedPanthor(Rc::clone(&log));
+        let (choice, source) = open_panthor_source(node, |_| Ok(dev));
+        assert_eq!(choice, Choice::Panthor);
+        assert_eq!(source_name(&choice), "panthor");
+        let source = source.expect("a source");
+        assert_eq!(
+            source.hold_limit_ms(),
+            Some(fence_source::PANTHOR_HOLD_LIMIT_MS)
+        );
+        let mut guard = FenceGuard::new(source);
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 1);
+        // Dropped without `finish` (an error path): the guard still
+        // releases every wait job before the device is destroyed.
+        drop(guard);
+        assert_eq!(
+            *log.borrow(),
+            ["wait 1", &format!("release {}", u32::MAX), "destroy"]
+        );
+    }
+
+    #[test]
+    fn panthor_requested_on_this_host_is_panthor_or_a_panthor_reason() {
+        // The host has no Mali GPU as a rule; whatever it has, the reason is
+        // a panthor one and no other source is opened.
+        let (choice, source) = open_source(Requested::Panthor, MOUNTED);
+        match &choice {
+            Choice::Panthor => assert!(source.is_some()),
+            Choice::None { reason } => {
+                assert!(reason.starts_with("panthor-"), "{reason}");
+                assert!(source.is_none());
+            }
+            other => panic!("{other:?}"),
+        }
     }
 }

@@ -242,6 +242,14 @@ fn usage() -> String {
          \x20                                  sync_file of its dma-buf; the kernel signals\n\
          \x20                                  a vgem fence itself after 10 s, so a --hold-ms\n\
          \x20                                  above 9000 makes the holding scenarios BLOCKED\n\
+         \x20                         panthor  the Mali GPU, if a render node driven by panthor\n\
+         \x20                                  exists, opens read-write and has syncobjs\n\
+         \x20                                  (nothing is loaded): each fence is a GPU job\n\
+         \x20                                  that waits for a value, released by a GPU job;\n\
+         \x20                                  the only source fence-error can use. The\n\
+         \x20                                  kernel ends a waiting job with an error after\n\
+         \x20                                  5 s, so a --hold-ms above 4000 makes the\n\
+         \x20                                  holding scenarios BLOCKED\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -1288,6 +1296,31 @@ mod tests {
         }
         assert!(parse(&args("--fence-source vgem two-planes")).is_err());
         assert!(parse(&args("--fence-source vgem0 fences")).is_err());
+    }
+
+    #[test]
+    fn panthor_fence_source_parses_for_fences_and_implicit() {
+        for name in [
+            "fences",
+            "fence-error",
+            "implicit-hold",
+            "implicit-override",
+        ] {
+            match parse(&args(&format!(
+                "--fence-source panthor --hold-ms 3000 {name}"
+            )))
+            .unwrap()
+            {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::Panthor);
+                    assert_eq!(fo.hold_ms, 3000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        assert!(parse(&args("--fence-source panthor two-planes")).is_err());
+        assert!(usage().contains("panthor"));
     }
 
     #[test]

@@ -76,11 +76,8 @@ pub enum NodeState {
 pub enum Choice {
     SwSync,
     Vgem,
-    #[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
     Panthor,
-    None {
-        reason: String,
-    },
+    None { reason: String },
 }
 
 fn none(reason: impl Into<String>) -> Choice {
@@ -146,7 +143,6 @@ pub fn choose_vgem(state: VgemState) -> Choice {
 /// The setup step of a panthor device that failed
 /// (`panthor-setup-failed-<step>`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub enum PanthorStep {
     /// `DEV_QUERY` of the GPU info.
     DevQuery,
@@ -162,7 +158,6 @@ pub enum PanthorStep {
     GroupCreate,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 impl PanthorStep {
     /// The step as it appears in the reason.
     pub fn name(self) -> &'static str {
@@ -179,7 +174,6 @@ impl PanthorStep {
 
 /// What looking for, opening and setting up the panthor render node gave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub enum PanthorState {
     /// No render node whose driver is `panthor`.
     NotPresent,
@@ -198,7 +192,6 @@ pub enum PanthorState {
     Opened,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 impl PanthorState {
     /// The state of an open that failed with `error`.
     pub fn from_open_error(error: &io::Error) -> Self {
@@ -208,7 +201,6 @@ impl PanthorState {
 
 /// Picks the `panthor` source. Every state but [`PanthorState::Opened`] is
 /// no source, with the reason; nothing is loaded or configured to make one.
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub fn choose_panthor(state: PanthorState) -> Choice {
     let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
     match state {
@@ -277,7 +269,6 @@ pub const VGEM_HOLD_LIMIT_MS: u64 =
 /// panthor's `JOB_TIMEOUT_MS`: a job still waiting this long after it
 /// started is ended by the kernel with `-ETIMEDOUT` (read from source,
 /// v6.18.55, `panthor_sched.c`; the docs page §2.6).
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub const PANTHOR_JOB_TIMEOUT_MS: u64 = 5000;
 
 /// How long before [`PANTHOR_JOB_TIMEOUT_MS`] a hold must end: the job is
@@ -287,7 +278,6 @@ pub const PANTHOR_HOLD_MARGIN_MS: u64 = 1000;
 
 /// The longest hold a panthor fence allows: 5000 ms less
 /// [`PANTHOR_HOLD_MARGIN_MS`].
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub const PANTHOR_HOLD_LIMIT_MS: u64 = PANTHOR_JOB_TIMEOUT_MS - PANTHOR_HOLD_MARGIN_MS;
 
 /// How a source with a hold limit ends a fence by itself: the margin
@@ -474,7 +464,6 @@ pub fn open_vgem<S>(
 /// [`PanthorState::NoSyncobj`], [`PanthorState::SetupFailed`] or
 /// [`PanthorState::GroupUnusable`]). Returns the choice and, if it opened,
 /// the device.
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub fn open_panthor<S>(
     find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
     open: impl FnOnce(&std::path::Path) -> Result<S, PanthorState>,
@@ -492,10 +481,95 @@ pub fn open_panthor<S>(
     (choose_panthor(state), None)
 }
 
+/// The state a failed step of [`composition_fd::panthor::Producer::open`]
+/// stops at, which [`choose_panthor`] turns into the reason:
+///
+/// - `open`, and `version` (the node answers no `DRM_IOCTL_VERSION`, so it
+///   did not open as a DRM device): [`PanthorState::from_open_error`],
+///   `panthor-permission-denied` or `panthor-open-failed-<kind>`;
+/// - `driver` (the node's DRM driver name is not `panthor`, although sysfs
+///   said so): [`PanthorState::NotPresent`], there is no panthor node;
+/// - `syncobj-cap` (`DRM_CAP_SYNCOBJ` is 0 or cannot be read):
+///   [`PanthorState::NoSyncobj`];
+/// - every later step: [`PanthorState::SetupFailed`] with that step.
+pub fn panthor_state_of(
+    step: composition_fd::panthor::SetupStep,
+    error: &io::Error,
+) -> PanthorState {
+    use composition_fd::panthor::SetupStep as S;
+    match step {
+        S::Open | S::Version => PanthorState::from_open_error(error),
+        S::Driver => PanthorState::NotPresent,
+        S::SyncobjCap => PanthorState::NoSyncobj,
+        S::DevQuery => PanthorState::SetupFailed(PanthorStep::DevQuery),
+        S::VmCreate => PanthorState::SetupFailed(PanthorStep::VmCreate),
+        S::BoCreate => PanthorState::SetupFailed(PanthorStep::BoCreate),
+        S::VmBind => PanthorState::SetupFailed(PanthorStep::VmBind),
+        S::Mmap => PanthorState::SetupFailed(PanthorStep::Mmap),
+        S::GroupCreate => PanthorState::SetupFailed(PanthorStep::GroupCreate),
+    }
+}
+
+/// Checks that a freshly set up device's group can take jobs: `usable`
+/// reads `GROUP_GET_STATE` (`Ok(false)` when it reports timed out or a
+/// fatal fault). If the group is not usable (or its state cannot be read),
+/// one new group is made with `recreate` and checked again; when that also
+/// fails, [`PanthorState::GroupUnusable`].
+pub fn ensure_group_usable<T>(
+    device: &mut T,
+    usable: impl Fn(&T) -> io::Result<bool>,
+    recreate: impl FnOnce(&mut T) -> io::Result<()>,
+) -> Result<(), PanthorState> {
+    if matches!(usable(device), Ok(true)) {
+        return Ok(());
+    }
+    recreate(device).map_err(|_| PanthorState::GroupUnusable)?;
+    match usable(device) {
+        Ok(true) => Ok(()),
+        _ => Err(PanthorState::GroupUnusable),
+    }
+}
+
+/// Opens the panthor render node `path` and sets it up
+/// ([`composition_fd::panthor::Producer::open`]: read-write, driver
+/// `panthor`, `DRM_CAP_SYNCOBJ` 1, VM, buffer, mapping, group), then checks
+/// the group ([`ensure_group_usable`]). The opener [`open_panthor`] takes
+/// on the board. Dropping the device destroys the group and the VM and
+/// closes the file.
+pub fn open_panthor_device(
+    path: &std::path::Path,
+) -> Result<composition_fd::panthor::Producer, PanthorState> {
+    use composition_fd::panthor::Producer;
+    let mut device = Producer::open(path).map_err(|e| panthor_state_of(e.step, &e.error))?;
+    ensure_group_usable(
+        &mut device,
+        |d| d.group_state().map(|s| s.usable()),
+        |d| d.recreate().map_err(io::Error::from),
+    )?;
+    Ok(device)
+}
+
+/// The real device: wait jobs on queue 0, releases as `SYNC_SET64` jobs on
+/// queue 1 (so the kernel sees the sync update that re-checks the waits),
+/// `GROUP_DESTROY` as the cancel. The CPU-write release is the probe's.
+impl PanthorDevice for composition_fd::panthor::Producer {
+    fn wait_job(&mut self, value: u64) -> io::Result<OwnedFd> {
+        composition_fd::panthor::Producer::wait_job(self, value)
+    }
+    fn release(&mut self, value: u64) -> io::Result<()> {
+        self.release_gpu(value)
+    }
+    fn cancel(&mut self) -> io::Result<()> {
+        composition_fd::panthor::Producer::cancel(self)
+    }
+    fn recreate(&mut self) -> io::Result<()> {
+        composition_fd::panthor::Producer::recreate(self).map_err(io::Error::from)
+    }
+}
+
 /// How long [`PanthorSource::fail`] waits for a cancelled fence to end: the
 /// group is torn down by the kernel's scheduler after `GROUP_DESTROY`
 /// returns, so the error reaches the fence a little later.
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub const PANTHOR_CANCEL_WAIT: std::time::Duration = std::time::Duration::from_millis(1000);
 
 /// A panthor device set up for wait jobs: one VM, one buffer with the 64-bit
@@ -508,7 +582,6 @@ pub const PANTHOR_CANCEL_WAIT: std::time::Duration = std::time::Duration::from_m
 /// and an epoch, raised after each [`FenceSource::signal_all`], in the high
 /// bits, so the wait value only ever grows. They stay below 2^48 (the
 /// `MOVE48` immediate) for fewer than 65536 epochs.
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub trait PanthorDevice {
     /// Submits on queue 0 a job that waits until the wait value is at least
     /// `value` (`SYNC_WAIT64`, greater than `value - 1`), with a signal op
@@ -556,7 +629,6 @@ pub trait PanthorDevice {
 /// The source keeps a duplicate of each pending fence's fd, so that
 /// [`FenceSource::fail`] can read the error the fence ended with (through
 /// [`PanthorDevice::fence_status`]) and return it as a positive errno.
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 pub struct PanthorSource<D: PanthorDevice> {
     device: D,
     /// Pending fences: the 64-bit value that ends each, its point and a
@@ -568,7 +640,6 @@ pub struct PanthorSource<D: PanthorDevice> {
     epoch: u64,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // until the real device is wired in
 impl<D: PanthorDevice> PanthorSource<D> {
     pub fn new(device: D) -> Self {
         Self {
@@ -1300,5 +1371,109 @@ mod tests {
             }
         }
         assert_eq!(Plain.fail(1).unwrap(), None);
+    }
+
+    #[test]
+    fn every_panthor_setup_step_maps_to_its_reason() {
+        use composition_fd::panthor::SetupStep as S;
+        let reason = |step, kind: io::ErrorKind| match choose_panthor(panthor_state_of(
+            step,
+            &io::Error::from(kind),
+        )) {
+            Choice::None { reason } => reason,
+            other => panic!("{other:?}"),
+        };
+        let other = io::ErrorKind::Other;
+        assert_eq!(
+            reason(S::Open, io::ErrorKind::PermissionDenied),
+            "panthor-permission-denied"
+        );
+        assert_eq!(
+            reason(S::Open, io::ErrorKind::NotFound),
+            "panthor-open-failed-notfound"
+        );
+        assert_eq!(reason(S::Version, other), "panthor-open-failed-other");
+        assert_eq!(
+            reason(S::Driver, io::ErrorKind::InvalidInput),
+            "panthor-not-present"
+        );
+        assert_eq!(
+            reason(S::SyncobjCap, io::ErrorKind::Unsupported),
+            "panthor-no-syncobj"
+        );
+        for (step, name) in [
+            (S::DevQuery, "dev-query"),
+            (S::VmCreate, "vm-create"),
+            (S::BoCreate, "bo-create"),
+            (S::VmBind, "vm-bind"),
+            (S::Mmap, "mmap"),
+            (S::GroupCreate, "group-create"),
+        ] {
+            assert_eq!(reason(step, other), format!("panthor-setup-failed-{name}"));
+            // The harness's step names are the module's.
+            assert_eq!(step.as_str(), name);
+        }
+    }
+
+    #[test]
+    fn an_unusable_group_is_recreated_once_then_unusable() {
+        /// State reads still to come, and how many recreates were made.
+        struct Dev {
+            states: Vec<io::Result<bool>>,
+            recreates: u32,
+            recreate_ok: bool,
+        }
+        let run = |states: Vec<io::Result<bool>>, recreate_ok: bool| {
+            let mut dev = Dev {
+                states: states.into_iter().rev().collect(),
+                recreates: 0,
+                recreate_ok,
+            };
+            let reads = std::cell::Cell::new(0);
+            let result = ensure_group_usable(
+                &mut dev,
+                |d| {
+                    reads.set(reads.get() + 1);
+                    let i = d.states.len() - reads.get();
+                    match &d.states[i] {
+                        Ok(b) => Ok(*b),
+                        Err(e) => Err(io::Error::new(e.kind(), "state")),
+                    }
+                },
+                |d| {
+                    d.recreates += 1;
+                    if d.recreate_ok {
+                        Ok(())
+                    } else {
+                        Err(io::Error::other("group-create"))
+                    }
+                },
+            );
+            (result, dev.recreates, reads.get())
+        };
+        let gone = || Err(io::Error::from(io::ErrorKind::NotConnected));
+        assert_eq!(run(vec![Ok(true)], true), (Ok(()), 0, 1));
+        assert_eq!(run(vec![Ok(false), Ok(true)], true), (Ok(()), 1, 2));
+        assert_eq!(run(vec![gone(), Ok(true)], true), (Ok(()), 1, 2));
+        assert_eq!(
+            run(vec![Ok(false)], false),
+            (Err(PanthorState::GroupUnusable), 1, 1)
+        );
+        assert_eq!(
+            run(vec![Ok(false), Ok(false)], true),
+            (Err(PanthorState::GroupUnusable), 1, 2)
+        );
+        assert_eq!(
+            run(vec![Ok(false), gone()], true),
+            (Err(PanthorState::GroupUnusable), 1, 2)
+        );
+        let (choice, _) = open_panthor(
+            || Ok(Some(PathBuf::from("/dev/dri/renderD128"))),
+            |_| -> Result<(), _> { Err(PanthorState::GroupUnusable) },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=panthor-group-unusable"
+        );
     }
 }
