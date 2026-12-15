@@ -127,3 +127,38 @@ As of 2026-11-28, with upstream Zephyr `main` at `e53873cbd0ef45d63ef9ded1a45d10
 - Not done: any run on hardware, any run with the DPU enabled, and any timing result.
 
 Panel polarity (2026-11-30): the DPU overlay now uses hsync-active/vsync-active/de-active = 1/1/0 and pixelclk-active = 1, the inverse of the binding meaning for the sync and DE lines because the v4.5.0 driver inverts them, as `docs/imx95-m7-panel-timing.md` (G1) records; this is read from source and inferred, not measured on hardware.
+
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only. Nothing here was loaded on an i.MX95 or any other board, and no QEMU run was made. The older records above are kept.
+
+- Zephyr: `/opt/zephyrproject/zephyr`, `git describe --long` = `v4.5.0-0-g41d10b59730` (`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`), VERSION 4.5.0.
+- Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west`, rustc 1.100.1 (20ddd0171 2026-11-25), target `thumbv7em-none-eabihf`. The CMake step ran `cargo build ... -p composition-ffi-staticlib ... --release` itself; `yakogl` is not used.
+- Run from `/opt/zephyrproject`, build directories under `<repo>/target/zephyr/` (git-ignored). Board root `<repo>/tests/board`. No file of the app or the board was changed.
+
+Primary target, the Verdin iMX95 M7 (`tests/board/boards/toradex/verdin_imx95`, TCM only, 256 KiB, no ddr variant, no DPU labels):
+
+```sh
+cd /opt/zephyrproject
+west build -p always -b verdin_imx95/mimx9596/m7 -d <repo>/target/zephyr/scene_verdin_default <repo>/tests/board/imx95_m7_scene -- \
+    -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+# stage B: add -DCONFIG_IMX95_M7_SCENE_STAGE_B=y
+```
+
+| Configuration | Board | Result | Memory |
+| --- | --- | --- | --- |
+| default (stage A, stub latch) | `verdin_imx95/mimx9596/m7` | exit 0, links, no warning | FLASH 88172 B of 256 KB (33.63%), RAM 51528 B of 256 KB (19.66%), ITCM 0 B |
+| stage B (`-DCONFIG_IMX95_M7_SCENE_STAGE_B=y`) | `verdin_imx95/mimx9596/m7` | exit 0, links, no warning | FLASH 88536 B (33.77%), RAM 51528 B (19.66%) |
+| DPU (`-DCONFIG_IMX95_M7_SCENE_ENABLE_DPU=y`) | `verdin_imx95/mimx9596/m7` | **not buildable on verdin_imx95 by design** | see below |
+| default | `imx95_evk/mimx9596/m7/ddr` | exit 0, no warning | RAM 182616 B of 42 MB (0.41%) |
+| stage B | `imx95_evk/mimx9596/m7/ddr` | exit 0, no warning | RAM 182616 B of 42 MB (0.41%) |
+| DPU | `imx95_evk/mimx9596/m7/ddr` | exit 0, no warning, `display_socionext_dpu.c` built | RAM 17091080 B of 42 MB (38.81%) |
+| default, `-DCONFIG_IMX95_M7_SCENE_FRAMES=20` | `mps2/an386` | exit 0 (build only) | FLASH 79532 B of 4 MB (1.90%), RAM 52624 B of 4 MB (1.25%) |
+
+The EVK rows report FLASH 0 B of 0 B because that target runs from DDR; the RAM line is the figure.
+
+DPU variant on Verdin: the compile of `src/main.c` stops with `DT_CHOSEN_zephyr_display_P_width` / `_height` undeclared. The Verdin board has no `dpu` node and no `zephyr,display` chosen node on purpose (Linux owns the DPU on that board), and the app's DPU overlay exists only for the EVK. It would not fit either: the EVK DPU build needs 17091080 B of RAM (mostly frame buffers) against the 256 KiB (262144 B) RAM region of the Verdin M7. This failed at compile time, before the linker, so there are no linker figures for it. No DDR or DPU was added to the board; the variant was built on the EVK DDR target above to check v4.5.0 compatibility.
+
+`mps2/an386` was built only. `west build -t run` printed no `RESULT`/`VERDICT` line within `timeout 60` on this machine (QEMU output not captured), so no emulation result is claimed. The 2026-11-28 emulation record above stands as it was.
+
+Project cargo checks after this change (host, same day): `cargo fmt --all --check` ok, `cargo clippy --locked --workspace --all-targets -- -D warnings` ok, `cargo test --locked --workspace` 4103 passed 0 failed, `cargo build --locked -p composition-core --target thumbv7em-none-eabihf` ok, `cargo build --locked -p composition-ffi-staticlib --no-default-features --features panic-handler --target thumbv7em-none-eabihf --release` ok.
