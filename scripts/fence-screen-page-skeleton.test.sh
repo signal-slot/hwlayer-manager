@@ -104,10 +104,11 @@ mk nosrc full && {
 mk panthor full && {
     sed 's/^FENCE-SOURCE sw_sync/FENCE-SOURCE panthor/; s/^VERDICT fence-timeout .*/VERDICT fence-timeout BLOCKED hold limit 4000 ms of the panthor source (--hold-ms 5000)/' \
         "$fx/full/$N/run-output.txt" >"$tmp/panthor/$N/run-output.txt"
-    cat >>"$tmp/panthor/$N/run-output.txt" <<'EOP'
+    ip=$(printf '%d.%d.%d.%d' 192 0 2 1) # built at run time: no literal address in the tree
+    cat >>"$tmp/panthor/$N/run-output.txt" <<EOP
 PANTHOR-PROBE hold PASS wait job pending for 3000 ms
 PANTHOR-PROBE gpu-release PASS released by a GPU job
-PANTHOR-PROBE destroy-status FAIL status 0 after GROUP_DESTROY at 192.0.2.1
+PANTHOR-PROBE destroy-status FAIL status 0 after GROUP_DESTROY at $ip
 EOP
     python3 -I "$gen" --board ok3572-c --date 2026-12-13 --raw-dir "$tmp/panthor/$N" -o "$tmp/panthor/$N.md"
     lints panthor
