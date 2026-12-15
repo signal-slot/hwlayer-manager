@@ -168,7 +168,7 @@ impl Timings {
         if !matches!(bpp, 16 | 24) || !(1..=4).contains(&req.lanes) || m.pixel_clock_hz == 0 {
             return Err(-EINVAL);
         }
-        if !(m.hactive * bpp).is_multiple_of(32) || m.vsync < 2 || m.vfront < 2 {
+        if (m.hactive * bpp) % 32 != 0 || m.vsync < 2 || m.vfront < 2 {
             return Err(-EINVAL);
         }
         let bytes = |px: u32| px * bpp / 8;

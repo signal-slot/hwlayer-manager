@@ -108,7 +108,7 @@ pub fn vp_timing(mode: &VideoMode, out: &Output) -> Result<VpTiming, i32> {
     let m = mode;
     let in_range = |x: u32, lo: u32, hi: u32| (lo..=hi).contains(&x);
     let ok = in_range(m.hactive, 8, 4096)
-        && m.hactive.is_multiple_of(8)
+        && m.hactive % 8 == 0
         && in_range(m.vactive, 1, 4096)
         && in_range(m.hsync, 1, 256)
         && in_range(m.hfront, 1, 4096)
@@ -283,7 +283,7 @@ fn plane_fields(pl: &Plane) -> Result<(u32, u32), i32> {
         || !in_range(pl.height)
         || pl.addr == 0
         || pl.addr >> 48 != 0
-        || !pl.addr.is_multiple_of(u64::from(cpp))
+        || pl.addr % u64::from(cpp) != 0
         || pl.stride_bytes < line
     {
         return Err(-EINVAL);

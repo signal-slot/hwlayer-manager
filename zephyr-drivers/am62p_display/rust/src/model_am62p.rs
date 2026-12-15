@@ -377,7 +377,7 @@ impl Am62pModel {
     fn decode(addr: usize) -> (&'static str, u32) {
         for (name, base, size) in BLOCKS {
             if addr >= base && addr < base + size {
-                assert!(addr.is_multiple_of(4), "unaligned access at {addr:#x}");
+                assert!(addr % 4 == 0, "unaligned access at {addr:#x}");
                 return (name, (addr - base) as u32);
             }
         }

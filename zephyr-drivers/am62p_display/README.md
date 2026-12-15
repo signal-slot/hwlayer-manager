@@ -107,8 +107,11 @@ Added:
   phandle. yakogl's shims always called the `tisci` functions, whose only
   implementation needs Zephyr's TISCI driver.
 - `rust/Cargo.toml` is new (crate `am62p-display`, no dependencies,
-  `unsafe_op_in_unsafe_fn = "deny"`), with the workspace's version and
-  license.
+  `unsafe_op_in_unsafe_fn = "deny"`), with the workspace's version, license
+  and minimum Rust version (1.83, `docs/msrv.md`; yakogl's is 1.88). For
+  that, the five calls of `is_multiple_of` (stable since 1.87) are written
+  as `%` tests: `ip/ti_dss7.rs` (two; the divisor is 2 or 4, never 0),
+  `ip/cdns_dsi.rs`, `model.rs`, `model_am62p.rs`.
 - A line in each copied file's header comment naming its source and this
   README.
 
