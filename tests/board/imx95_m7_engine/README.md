@@ -116,3 +116,45 @@ As of 2026-11-28:
 - Done: `src/main.c` compiled without warnings for the host (gcc, `-Wall -Wextra`) and ran with the output above, against the hosted library.
 - Done (emulation, not hardware): `west build -b mps2/an386 ... -t run` under the SDK's QEMU (Cortex-M4F). After the Zephyr boot banner it printed exactly the lines above, with `mps2/an386` in the banner, and ended with `RESULT: PASS`. QEMU keeps running after `main` returns: leave it with `Ctrl+a x`, or wrap the command in `timeout`.
 - Not done: any run on hardware.
+
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Date 2026-12-15. A host build only: nothing was loaded or run on any board, and no emulation was run (QEMU is not installed in this image; `west build -t run` stops with `QEMU-NOTFOUND`).
+
+- Zephyr: `/opt/zephyrproject/zephyr`, `git describe --long` = `v4.5.0-0-g41d10b59730` (VERSION 4.5.0). Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west`.
+- Rust: rustc 1.100.1 (20ddd0171 2026-11-25), cargo 1.100.1 (3acc79c0c 2026-11-05), target `thumbv7em-none-eabihf`.
+- No source change was needed. No `boards/verdin_imx95_mimx9596_m7.*` was added: the program links without it. Without that file the Verdin build has `CONFIG_OPENAMP_RSC_TABLE` unset, so it is console only (no rpmsg log path), unlike the EVK build.
+- Build directories under `target/hb-engine/` (git-ignored). Each build ran from `/opt/zephyrproject` with `ZEPHYR_BASE=/opt/zephyrproject/zephyr` and `ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1`; `<repo>` is the repository root. No compiler warnings in any of the four logs.
+
+| Build | Result | FLASH | RAM |
+| --- | --- | --- | --- |
+| one step, `verdin_imx95/mimx9596/m7` | exit 0 | 78360 B (29.89% of 256 KB) | 57616 B (21.98% of 256 KB) |
+| two steps, `verdin_imx95/mimx9596/m7` | exit 0 | 78360 B | 57616 B |
+| one step, `imx95_evk/mimx9596/m7` | exit 0 | 86264 B (32.91%) | 59268 B (22.61%) |
+| one step, `mps2/an386` | exit 0 | 69424 B (1.66% of 4 MB) | 58696 B (1.40% of 4 MB) |
+
+Verdin, one step (CMake runs cargo and links `libcomposition_engine.a`, 8835368 B):
+
+```sh
+cd /opt/zephyrproject
+west build -p always -b verdin_imx95/mimx9596/m7 -d <repo>/target/hb-engine/verdin <repo>/tests/board/imx95_m7_engine -- \
+  -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR
+```
+
+Verdin, two steps (the check built first, finished, then its `.a` passed in; the image is the same size):
+
+```sh
+cargo build --locked -p composition-ffi-staticlib --no-default-features --features panic-handler --target thumbv7em-none-eabihf --release
+west build -p always -b verdin_imx95/mimx9596/m7 -d <repo>/target/hb-engine/verdin2 <repo>/tests/board/imx95_m7_engine -- \
+  -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR \
+  -DCOMPOSITION_ENGINE_LIB=<repo>/target/thumbv7em-none-eabihf/release/libcomposition_engine.a
+```
+
+EVK and an386 (no BOARD_ROOT):
+
+```sh
+west build -p always -b imx95_evk/mimx9596/m7 -d <repo>/target/hb-engine/evk <repo>/tests/board/imx95_m7_engine
+west build -p always -b mps2/an386 -d <repo>/target/hb-engine/an386 <repo>/tests/board/imx95_m7_engine
+```
+
+The older records above (2026-11-28, Zephyr main 4.5.99) stay as they were. The expected console output was not re-observed.
