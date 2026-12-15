@@ -1,0 +1,506 @@
+# Board frames for the real-device cross-check on RK3588 / VOP2, FriendlyElec NanoPC-T6 (plan
+# docs/wp5-04-crosscheck-plan.md 3.3).
+# Topology: copied from topologies/rk3588-nanopc-t6.xcheck (observed 2026-12-13, fresh probe of
+# this board; scaling, max_source and zpos_now read from source, see that file's comments).
+# Output 81 = the CRTC driving HDMI-A-1 (observed 81 on 2026-12-12 and again by the probe of
+# 2026-12-13), 1920x1080 @ 60 Hz.
+# Frames: SHAPES ADAPTED FROM i.MX95 M1 via frames/board/rpi5-bcm2712.xcheck (synthetic shape,
+# observed topology). Each frame is the rpi5 frame of the same name (1920x1080 as here, so the
+# rectangles are unchanged), itself the i.MX95 M1 frame (frames/board/imx95-m1.xcheck,
+# docs/m1-imx95/logs/*.log) with its rectangles scaled by the same fractions of the output.
+# No log line of this board exists for any frame; every frame is labelled synthetic shape.
+# Planes: 7 planes reach output 81 (primary 33, overlays 45, 51, 57, 63, 69, 75; observed
+# 2026-12-13, the probe's KEPT line: dropped_reachable=-, so nothing is dropped for MAX_PLANES).
+# Plane 39 (Cluster1) has outputs=0x0 and reaches no output. 7 layers fill the 7 planes exactly,
+# so combo-7-layers is an accepted-shape case here and combo-8-layers-beyond-planes (one layer
+# more than the 7 planes) is the plane-count refusal frame. Same frame names as the rpi5 file,
+# except that name.
+# zpos: every VOP2 plane has a writable zpos 0..7 (primary included, topology), so the zpos-*
+# frames use layer z values inside 0..7 (the rpi files use overlay values 1..17 above a fixed
+# primary 0).
+# The topology carries scaling up/down 0x40000 (Cluster) and 0x80000 (Esmart) from the design
+# note (read from source) and transforms=- (rotation not read by the probe): downscale,
+# upscale-2x and rotate-90 frames are tests of those source-tagged constraints, not of the
+# kernel. The probe lists NV12 on the Esmart planes (observed); the Cluster lists are cut at 32 pairs and show none, so combo-nv12 can land on
+# an Esmart plane only as far as the dump shows.
+# Caveat (observed in the dump): the 32 pairs printed for the Cluster planes (33, 45, 51) are all AFBC
+# modifiers, no linear (0x0) pair is in the cut list, so on this topology linear XR24 layers can only
+# use the 4 Esmart planes (57, 63, 69, 75): the host replay therefore rejects 5 or more linear layers
+# before the plane count matters. Whether the real Cluster planes take linear buffers is not in the
+# dump (the cut list); the board run settles it.
+xcheck 1
+origin observed 2026-12-13 fresh probe of the NanoPC-T6 (fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt); constraints read from rk3588-backend-design.md; frame shapes synthetic
+# Variant copy (liftoff-frame-variant.sh): liftoff-modeset on. Frames and topology unchanged.
+liftoff-modeset on
+profile generic
+
+# observed 2026-12-13: video_port0, crtc 81, 1920x1080 @ 60.000 Hz
+output 81 1920 1080 60000
+
+
+# Cluster0-win0, reset zpos 0; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 33 kind=primary outputs=0x1 zpos=0..7 zpos_now=0 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster1-win0, reset zpos 1; probe (observed 2026-12-13): outputs=0b0, reaches no output
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 39 kind=primary outputs=0x0 zpos=0..7 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster2-win0, reset zpos 2; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 45 kind=overlay outputs=0x1 zpos=0..7 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster3-win0, reset zpos 3; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 51 kind=overlay outputs=0x1 zpos=0..7 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Esmart0-win0, reset zpos 4; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 57 kind=overlay outputs=0x1 zpos=0..7 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart1-win0, reset zpos 5; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 63 kind=overlay outputs=0x1 zpos=0..7 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart2-win0, reset zpos 6; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 69 kind=overlay outputs=0x1 zpos=0..7 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart3-win0, reset zpos 7; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 75 kind=overlay outputs=0x1 zpos=0..7 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+buffer 1 1920 1080 XR24 0x0
+buffer 2 960 540 XR24 0x0
+buffer 3 960 540 XR24 0x0
+buffer 4 960 540 AR24 0x0
+buffer 5 480 270 XR24 0x0
+buffer 6 240 135 XR24 0x0
+buffer 7 240 135 XR24 0x0
+buffer 8 240 135 XR24 0x0
+buffer 9 240 135 XR24 0x0
+buffer 10 240 135 XR24 0x0
+buffer 11 240 135 XR24 0x0
+buffer 12 240 135 AR24 0x0
+buffer 13 480 270 NV12 0x0
+buffer 14 240 135 HWLX 0x0
+# synthetic shape adapted from i.MX95 M1: two-planes.log lines 18-19; topology observed, shape synthetic.
+frame two-planes output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,960,540 dst=480,270,960,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: rotate-b3.log lines 18-19 (buffer rotation, no transform); topology observed, shape synthetic.
+frame rotate output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=2 src=0,0,960,540 dst=480,270,960,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=0 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-0 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,480,270 dst=0,405,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=900 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-900 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,480,270 dst=360,405,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=1800 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-1800 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,480,270 dst=720,405,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=2700 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-2700 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=5 src=0,0,480,270 dst=1080,405,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step a-over-b; topology observed, shape synthetic.
+frame a-over-b output=81
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step b-over-a; topology observed, shape synthetic.
+frame b-over-a output=81
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step plane-alpha-50; topology observed, shape synthetic.
+frame alpha-plane output=81
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=32768 blend=opaque transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step pixel-alpha-premultiplied; topology observed, shape synthetic.
+frame alpha-pixel output=81
+  layer buffer=4 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-full; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-full output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=2-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-2-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=640,360,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=3-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-3-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=4-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-4-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=384,216,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=768,432,240,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,240,135 dst=1152,648,240,135 z=3 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=5-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-5-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=320,180,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=640,360,240,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,240,135 dst=960,540,240,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,240,135 dst=1280,720,240,135 z=4 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=6-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-6-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=274,154,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=548,308,240,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,240,135 dst=822,462,240,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,240,135 dst=1096,616,240,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,240,135 dst=1370,770,240,135 z=5 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=7-layers (7 layers on the 7 planes reaching the output); topology observed, shape synthetic, not observed on this board.
+frame combo-7-layers output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=240,135,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=480,270,240,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,240,135 dst=720,405,240,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,240,135 dst=960,540,240,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,240,135 dst=1200,675,240,135 z=5 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,240,135 dst=1440,810,240,135 z=6 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-partial; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-partial output=81
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=plane-alpha-50; topology observed, shape synthetic, not observed on this board.
+frame combo-plane-alpha-50 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=32768 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=argb-opaque; topology observed, shape synthetic, not observed on this board.
+frame combo-argb-opaque output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-premultiplied; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-premultiplied output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-coverage; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-coverage output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=coverage transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-upscale-2x output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=downscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-downscale-2x output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,120,67 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=rotate-90; topology observed, shape synthetic, not observed on this board.
+frame combo-rotate-90 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,135,240 z=1 alpha=65535 blend=opaque transform=rot90
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-off-screen output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=1936,0,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=partly-off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-partly-off-screen output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=1800,540,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,480,270 dst=960,540,480,270 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12-upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12-upscale-2x output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=13 src=0,0,480,270 dst=480,270,960,540 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=unsupported-format-HWLX; topology observed, shape synthetic, not observed on this board.
+frame combo-unsupported-format-HWLX output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=14 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z, ascending (VOP2 range 0..7, every plane writable).
+# All planes zpos 0..7 writable (topology; rk3588-vop2-zpos-source.md).
+frame zpos-distinct-3 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with z descending in layer order: the bottom layer carries the highest z, so the order needs zpos writes on every plane.
+# All planes zpos 0..7 writable (topology; rk3588-vop2-zpos-source.md).
+frame zpos-inverted-3 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z spread over the VOP2 range 0..7.
+# All planes zpos 0..7 writable (topology; rk3588-vop2-zpos-source.md).
+frame zpos-sparse-3 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=7 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape (no M1 log line): full-screen layer z=1 above a small layer z=0 (the small one is hidden).
+# All planes zpos 0..7 writable (topology; rk3588-vop2-zpos-source.md).
+frame zpos-bg-on-top-2 output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=640,360,240,135 z=0 alpha=65535 blend=opaque transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: the i.MX95 combo 7-layers-beyond-planes (background plus one small layer per plane) with 7 planes on the output, so 8 layers are one more than the planes; buffers 6..11 reused cyclically (synthetic); topology observed, shape synthetic.
+frame combo-8-layers-beyond-planes output=81
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=213,120,240,135 z=1 alpha=65535 blend=opaque transform=normal
+  layer buffer=7 src=0,0,240,135 dst=426,240,240,135 z=2 alpha=65535 blend=opaque transform=normal
+  layer buffer=8 src=0,0,240,135 dst=639,360,240,135 z=3 alpha=65535 blend=opaque transform=normal
+  layer buffer=9 src=0,0,240,135 dst=852,480,240,135 z=4 alpha=65535 blend=opaque transform=normal
+  layer buffer=10 src=0,0,240,135 dst=1065,600,240,135 z=5 alpha=65535 blend=opaque transform=normal
+  layer buffer=11 src=0,0,240,135 dst=1278,720,240,135 z=6 alpha=65535 blend=opaque transform=normal
+  layer buffer=6 src=0,0,240,135 dst=1491,840,240,135 z=7 alpha=65535 blend=opaque transform=normal
+end
