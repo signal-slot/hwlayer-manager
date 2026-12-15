@@ -1,0 +1,46 @@
+# Average the measured region colours of the calibration pictures' camera-check output,
+# write the colours file and the pairwise distances. usage: cal-measure.py CALDIR
+import sys, re, math, itertools
+d = sys.argv[1]
+src = {  # region name -> calibration check files (harness EXPECTs, pre-run pictures)
+    "blue bottom plane": ["cal2-1-1", "cal2-1-2"],
+    "red top plane": ["cal2-1-1", "cal2-1-2"],
+    "green bottom plane": ["cal2-4-3", "cal2-4-4"],
+    "yellow top plane": ["cal2-4-3", "cal2-4-4"],
+    "no white frame, bottom plane top edge": ["cal2-3-1", "cal2-3-2"],
+    "no yellow frame, top plane top edge": ["cal2-3-1", "cal2-3-2"],
+}
+rx = re.compile(r"^(PASS|FAIL)\s+(.*?)\s+measured \(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\)")
+col = {}
+for name, files in src.items():
+    vals = []
+    for f in files:
+        for line in open("%s/%s.harness-check.txt" % (d, f)):
+            m = rx.match(line)
+            if m and m.group(2) == name:
+                vals.append([float(m.group(i)) for i in (3, 4, 5)])
+    assert len(vals) == len(files), (name, vals)
+    col[name] = [round(sum(v[i] for v in vals) / len(vals)) for i in range(3)]
+white = None
+for line in open(d + "/white-band.txt"):
+    m = re.search(r"mean ([\d.]+) ([\d.]+) ([\d.]+)", line)
+    if m:
+        white = [float(m.group(i)) for i in (1, 2, 3)]
+        break
+with open(d + "/colours", "w") as o:
+    o.write("# Measured 2026-12-15 on the pre-run calibration pictures (camera/calibration/), harness\n")
+    o.write("# scenes shown on their own before the run of record, camera lock E5, panel backlight 1.\n")
+    o.write("# Never measured on the judged pictures. No tolerance line: the EXPECT defaults stay\n")
+    o.write("# (40 for A1, A3, A6; 72 for A2, A4).\n")
+    for name, files in src.items():
+        o.write("# %s: mean of %s\n" % (name, " and ".join(files)))
+        o.write("%d %d %d %s\n" % (*col[name], name))
+def dist(a, b): return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
+c = {"red (red top plane)": col["red top plane"], "yellow (yellow top plane)": col["yellow top plane"],
+     "white (rotate band, revoke picture)": [round(v, 1) for v in white],
+     "blue (blue bottom plane)": col["blue bottom plane"], "green (green bottom plane)": col["green bottom plane"]}
+for k, v in c.items(): print("colour %-36s %s" % (k, v))
+for a, b in itertools.combinations(c, 2):
+    print("distance %-36s %-36s %6.1f" % (a, b, dist(c[a], c[b])))
+for k in ("no white frame, bottom plane top edge", "no yellow frame, top plane top edge"):
+    print("edge %-40s %s  to blue %.1f  to red %.1f  to white %.1f  to yellow %.1f" % (k, col[k], dist(col[k], col["blue bottom plane"]), dist(col[k], col["red top plane"]), dist(col[k], white), dist(col[k], col["yellow top plane"])))

@@ -1,0 +1,45 @@
+# Fit the lit panel's four edges in a rectified 1024x600 picture and print the --corners
+# argument for board-regression.sh (camera path rotates by 180: corners are 1-x, 1-y,
+# in the order TL, TR, BR, BL of the panel). usage: python3 -I corners.py SCRIPTS_DIR PIC [T]
+import sys
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+w, h, px = j.decode_jpeg(open(sys.argv[2], "rb").read())
+T = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+def lum(x, y):
+    i = (y * w + x) * 3
+    return max(px[i], px[i+1], px[i+2])
+L, R, Tp, B = [], [], [], []
+for y in range(200, 560, 20):
+    xs = [x for x in range(w - 8) if all(lum(x + k, y) > T for k in range(8))]
+    xs = xs + [x + 7 for x in xs[-1:]]
+    if xs:
+        if xs[0] > 2: L.append((xs[0], y))
+        if xs[-1] < w - 3: R.append((xs[-1], y))
+for x in range(60, 880, 20):
+    ys = [y for y in range(h - 8) if all(lum(x, y + k) > T for k in range(8))]
+    ys = ys + [y + 7 for y in ys[-1:]]
+    if ys:
+        if ys[0] > 2: Tp.append((x, ys[0]))
+        if ys[-1] < h - 3: B.append((x, ys[-1]))
+def fit(pts, vertical):
+    # vertical: x = a*y + b ; else y = a*x + b
+    if vertical: pts = [(y, x) for x, y in pts]
+    n = len(pts); sx = sum(p[0] for p in pts); sy = sum(p[1] for p in pts)
+    sxx = sum(p[0] ** 2 for p in pts); sxy = sum(p[0] * p[1] for p in pts)
+    a = (n * sxy - sx * sy) / (n * sxx - sx * sx); b = (sy - a * sx) / n
+    res = max(abs(p[1] - (a * p[0] + b)) for p in pts)
+    return a, b, res
+for name, pts in (("left", L), ("right", R), ("top", Tp), ("bottom", B)):
+    print(name, len(pts), "points", pts[:3], "...", pts[-3:])
+fl, fr, ft, fb = fit(L, True), fit(R, True), fit(Tp, False), fit(B, False)
+print("max residual px: left %.1f right %.1f top %.1f bottom %.1f" % (fl[2], fr[2], ft[2], fb[2]))
+def meet(v, hz):
+    # x = a1*y + b1 ; y = a2*x + b2
+    a1, b1, _ = v; a2, b2, _ = hz
+    y = (a2 * b1 + b2) / (1 - a2 * a1); x = a1 * y + b1
+    return x / w, y / h
+tl, tr, br, bl = meet(fl, ft), meet(fr, ft), meet(fr, fb), meet(fl, fb)
+for n, p in (("TL", tl), ("TR", tr), ("BR", br), ("BL", bl)):
+    print("%s (%.4f, %.4f)" % (n, p[0], p[1]))
+print("--corners " + ",".join("%.4f,%.4f" % (1 - p[0], 1 - p[1]) for p in (tl, tr, br, bl)))

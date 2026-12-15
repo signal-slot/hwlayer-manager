@@ -1,0 +1,24 @@
+#!/bin/sh
+# one session: guard stop, container stop (only if running), runner, restore
+W=$(cd "$(dirname "$0")" && pwd)
+cd "$W" || exit 2
+C=slint-fx-demo
+was=$(docker inspect -f '{{.State.Running}}' $C 2>/dev/null)
+restore() {
+	{ date; sh ./display-guard.sh restore "$W/display.state"; echo "restore exit $?"; } > display-restore.txt 2>&1
+	{ date -u; echo "container $C was running: $was"
+	  if [ "$was" = true ]; then docker start $C; echo "docker start exit $?"; sleep 5
+	    echo "running after: $(docker inspect -f '{{.State.Running}}' $C)"; fi
+	  docker ps --format '{{.Names}} {{.Status}}'; } > container-after.txt 2>&1
+	echo DONE >> marks.log
+}
+trap restore EXIT
+trap "exit 1" HUP INT TERM
+{ date -u; docker ps --format '{{.Names}} {{.Status}}'; echo "detect:"; sh ./display-guard.sh detect; echo "detect exit $?"; } > container-before.txt 2>&1
+{ date; sh ./display-guard.sh stop "$W/display.state"; echo "stop exit $?"; } > display-stop.txt 2>&1
+{ date -u; echo "container $C was running: $was"
+  if [ "$was" = true ]; then docker stop $C; echo "docker stop exit $?"; fi; } > container-stop.txt 2>&1
+sleep 2
+sh ./board-scenarios.sh --out "$W/scen" --trace --hold 30 --seconds 30 --pause 5 \
+	--modeset-compare drawing --device /dev/dri/card0 --hook "$W/mark-hook.sh" "$W/drm-harness" > runner.txt 2>&1
+echo "runner exit status: $?" >> runner.txt

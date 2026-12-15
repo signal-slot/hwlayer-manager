@@ -1,0 +1,81 @@
+harness version=0.1.0 scenario=recovery args="--device /dev/dri/card0 --source master --seconds 30 --trace /tmp/rg.818qgR/scen/A6/recovery.trace recovery"
+session scenario=recovery source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+hold step=recovery-before seconds=30
+step label=recovery-before width=1024 height=600 seconds=30 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=recovery-before layer=0 buffer=5 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=recovery-before layer=1 buffer=6 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=recovery-before layers=2 assigned=2 planes=31,41
+commit step=recovery-before submission=1 validate_us=259 commit_us=3211 latency_us=3224
+commit step=recovery-before submission=2 validate_us=114 commit_us=142 latency_us=16703
+commit step=recovery-before submission=3 validate_us=159 commit_us=163 latency_us=16720
+commit step=recovery-before submission=4 validate_us=179 commit_us=179 latency_us=16343
+commit step=recovery-before submission=5 validate_us=274 commit_us=279 latency_us=16374
+commit step=recovery-before submission=6 validate_us=177 commit_us=186 latency_us=16375
+commit step=recovery-before submission=7 validate_us=346 commit_us=348 latency_us=15986
+commit step=recovery-before submission=8 validate_us=241 commit_us=191 latency_us=16484
+commit step=recovery-before submission=9 validate_us=202 commit_us=194 latency_us=16410
+commit step=recovery-before submission=10 validate_us=184 commit_us=180 latency_us=16463
+commit step=recovery-before submission=11 validate_us=199 commit_us=208 latency_us=16500
+commit step=recovery-before submission=12 validate_us=275 commit_us=281 latency_us=16190
+commit step=recovery-before submission=13 validate_us=244 commit_us=258 latency_us=16480
+commit step=recovery-before submission=14 validate_us=485 commit_us=498 latency_us=15533
+commit step=recovery-before submission=15 validate_us=206 commit_us=216 latency_us=16410
+commit step=recovery-before submission=16 validate_us=331 commit_us=267 latency_us=16336
+commit step=recovery-before submission=17 validate_us=149 commit_us=154 latency_us=16580
+commit step=recovery-before submission=18 validate_us=182 commit_us=189 latency_us=16624
+commit step=recovery-before submission=19 validate_us=323 commit_us=313 latency_us=16118
+commit step=recovery-before submission=20 validate_us=313 commit_us=307 latency_us=16055
+commit step=recovery-before submission=21 validate_us=253 commit_us=264 latency_us=16363
+commit step=recovery-before submission=22 validate_us=194 commit_us=180 latency_us=16434
+commit step=recovery-before submission=23 validate_us=183 commit_us=182 latency_us=16442
+commit step=recovery-before submission=24 validate_us=184 commit_us=200 latency_us=16527
+commit step=recovery-before submission=25 validate_us=265 commit_us=274 latency_us=16274
+commit step=recovery-before submission=26 validate_us=844 commit_us=337 latency_us=15631
+commit step=recovery-before submission=27 validate_us=258 commit_us=272 latency_us=16191
+commit step=recovery-before submission=28 validate_us=177 commit_us=173 latency_us=16623
+commit step=recovery-before submission=29 validate_us=202 commit_us=190 latency_us=16389
+commit step=recovery-before submission=30 validate_us=205 commit_us=209 latency_us=16396
+... (lines 41 to 3529 omitted) ...
+commit step=recovery-after submission=1735 validate_us=491 commit_us=513 latency_us=15833
+commit step=recovery-after submission=1736 validate_us=569 commit_us=563 latency_us=15269
+commit step=recovery-after submission=1737 validate_us=551 commit_us=551 latency_us=15711
+commit step=recovery-after submission=1738 validate_us=539 commit_us=548 latency_us=15345
+commit step=recovery-after submission=1739 validate_us=499 commit_us=507 latency_us=15688
+commit step=recovery-after submission=1740 validate_us=571 commit_us=567 latency_us=15403
+commit step=recovery-after submission=1741 validate_us=543 commit_us=545 latency_us=15653
+commit step=recovery-after submission=1742 validate_us=793 commit_us=577 latency_us=15202
+commit step=recovery-after submission=1743 validate_us=560 commit_us=557 latency_us=15424
+commit step=recovery-after submission=1744 validate_us=504 commit_us=520 latency_us=15612
+commit step=recovery-after submission=1745 validate_us=569 commit_us=507 latency_us=15560
+commit step=recovery-after submission=1746 validate_us=564 commit_us=560 latency_us=15431
+commit step=recovery-after submission=1747 validate_us=554 commit_us=560 latency_us=15459
+commit step=recovery-after submission=1748 validate_us=519 commit_us=561 latency_us=15606
+commit step=recovery-after submission=1749 validate_us=496 commit_us=517 latency_us=15616
+commit step=recovery-after submission=1750 validate_us=489 commit_us=506 latency_us=15585
+commit step=recovery-after submission=1751 validate_us=484 commit_us=508 latency_us=15750
+commit step=recovery-after submission=1752 validate_us=483 commit_us=713 latency_us=15618
+commit step=recovery-after submission=1753 validate_us=479 commit_us=490 latency_us=15704
+commit step=recovery-after submission=1754 validate_us=478 commit_us=488 latency_us=15750
+commit step=recovery-after submission=1755 validate_us=548 commit_us=538 latency_us=15629
+commit step=recovery-after submission=1756 validate_us=508 commit_us=527 latency_us=15401
+commit step=recovery-after submission=1757 validate_us=490 commit_us=502 latency_us=15870
+commit step=recovery-after submission=1758 validate_us=559 commit_us=508 latency_us=15445
+commit step=recovery-after submission=1759 validate_us=659 commit_us=657 latency_us=15490
+commit step=recovery-after submission=1760 validate_us=530 commit_us=539 latency_us=15525
+commit step=recovery-after submission=1761 validate_us=493 commit_us=501 latency_us=15656
+commit step=recovery-after submission=1762 validate_us=475 commit_us=1272 latency_us=15840
+commit step=recovery-after submission=1763 validate_us=572 commit_us=564 latency_us=15428
+commit step=recovery-after submission=1764 validate_us=554 commit_us=546 latency_us=15519
+commit step=recovery-after submission=1765 validate_us=653 commit_us=513 latency_us=15504
+commit step=recovery-after submission=1766 validate_us=547 commit_us=537 latency_us=15540
+commit step=recovery-after submission=1767 validate_us=553 commit_us=548 latency_us=15459
+commit step=recovery-after submission=1768 validate_us=506 commit_us=513 latency_us=15447
+commit step=recovery-after submission=1769 validate_us=474 commit_us=490 latency_us=15681
+commit step=recovery-after submission=1770 validate_us=485 commit_us=491 latency_us=15687
+recovery_result loss=master made=ok first=error:validate:Backend(Platform(13)) first_ms=0 reported=true second=error:commit:Backend(Rejected) still_busy=7,8 last_shown=7,8 not_released=- master_back=ok relatched=1770 pending_at_loss=- crtc_active_end=true
+resources scenario=recovery wall_ms=60178 cpu_user_ms=2150 cpu_sys_ms=4210 cpu_pct=10.6 rss_kib=1364 peak_rss_kib=1364
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 1770 commits
+trace lines=21242 failed=0

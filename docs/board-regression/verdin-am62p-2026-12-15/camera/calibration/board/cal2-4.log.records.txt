@@ -1,0 +1,8 @@
+hold step=recovery-before seconds=40
+loss method=master crtc=38 result=ok crtc_active=false
+loss_attempt step=after-loss report=error:validate:Backend(Platform(13)) after_ms=0 backend_failures=NotMaster{operation:Check,errno:13} device_lost=false pending_latch=false events=-
+loss_attempt step=master-back report=error:commit:Backend(Rejected) after_ms=0 backend_failures=Refused{operation:Commit,errno:22,primary_unused:false} device_lost=false pending_latch=false events=-
+hold step=recovery-after seconds=40
+recovery_result loss=master made=ok first=error:validate:Backend(Platform(13)) first_ms=0 reported=true second=error:commit:Backend(Rejected) still_busy=7,8 last_shown=7,8 not_released=- master_back=ok relatched=2360 pending_at_loss=- crtc_active_end=true
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 2360 commits
+harness exit 0
