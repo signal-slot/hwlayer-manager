@@ -13,7 +13,8 @@ and [`docs/imx95-m7-overlay-design.md`](../../../docs/imx95-m7-overlay-design.md
 - the verdict lines below.
 
 **Status: not run on any board; no latch time measured.** Only host builds
-were done (section "Host build results"). Nothing here says that the M7 can
+were done (sections "Host build results" and "Host build 2026-12-15", the
+latter on Zephyr v4.5.0). Nothing here says that the M7 can
 own the DPU, that the interrupt reaches the M7, or what the ExtDst0
 shadow-load event means in time. Those are open; see
 [`docs/imx95-zephyr-feasibility.md`](../../../docs/imx95-zephyr-feasibility.md)
@@ -34,7 +35,9 @@ configuration: the `Kconfig` file sets `DISPLAY_SOCIONEXT_DPU` to `n` and
 `main.c` checks that at build time, because the driver connects the same
 interrupt line and blocks in `display_write()`.
 
-## How it works (read from source, Zephyr `e53873cbd0ef`, hal_nxp `1a8937f3f8df`)
+## How it works (read from source; host-built on Zephyr v4.5.0 on 2026-12-15, not run on any board)
+
+The source reading was first done on upstream main `e53873cbd0ef` (4.5.99), hal_nxp `1a8937f3f8df`; the app now builds on Zephyr v4.5.0 (see the 2026-12-15 host build).
 
 Upstream Zephyr is not changed. The application programs the DPU itself
 through the NXP MCUX DPU HAL (`hal_nxp`, `mcux/mcux-sdk-ng/drivers/dpu_1/fsl_dpu.c`),
@@ -179,10 +182,10 @@ west workspace with `hal_nxp` and the Zephyr SDK
 
 ## Host build results (observed, 2026-11-28)
 
-Built on an x86_64 Linux host against Zephyr `main` at commit
-`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (4.5.99, the pin of
-`tests/board/imx95_m7_scanout`) with `hal_nxp` at
-`1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650`, Zephyr SDK 1.0.1
+Built on an x86_64 Linux host against upstream main at commit
+`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (4.5.99, then the pin of
+`tests/board/imx95_m7_scanout`; superseded by v4.5.0) with `hal_nxp` at
+`1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (upstream main), Zephyr SDK 1.0.1
 (`arm-zephyr-eabi` GCC 14.3.0, default `zephyr` toolchain variant), with the
 two commands above:
 
