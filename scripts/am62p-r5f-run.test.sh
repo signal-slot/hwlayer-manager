@@ -1,6 +1,6 @@
 #!/bin/sh
-# Host test for am62p-r5f-run.sh against a fake sysfs/debugfs tree and a fake
-# systemctl. No board access. A background loop turns writes to the fake
+# Host test for am62p-r5f-run.sh against a fake sysfs/debugfs tree, a fake
+# systemctl and a fake docker. No board access. A background loop turns writes to the fake
 # remoteproc "state" file into transitions and fills the fake trace buffer.
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +19,8 @@ SD=$T/state
 logf=$SD/log
 img=$T/fw/r5f.elf
 mkdir -p "$RP" "$ROOT/sys/module/firmware_class/parameters" "$DRV" \
-	"$ROOT/sys/kernel/debug/remoteproc/remoteproc1" "$T/fw" "$T/bin" "$T/units"
+	"$ROOT/sys/kernel/debug/remoteproc/remoteproc1" "$T/fw" "$T/bin" "$T/units" \
+	"$T/ctrs"
 : > "$img"
 printf 'mcu-r5f0\n' > "$RP/name"
 printf 'dmesg 1\ndmesg 2\n' > "$T/dmesg.txt"
@@ -41,9 +42,36 @@ stop) echo inactive > "\$f" ;;
 start) echo active > "\$f" ;;
 esac
 EOF
+# fake docker: a container exists when $T/ctrs/NAME exists and holds its
+# State.Running (true/false). "stuck" ignores stop, "broken" ignores start.
+cat > "$T/bin/docker" <<EOF
+#!/bin/sh
+cmd=\$1
+shift
+for n; do :; done
+f=$T/ctrs/\$n
+case \$cmd in
+inspect)
+	[ -f "\$f" ] || { echo "Error: No such container: \$n" >&2; exit 1; }
+	cat "\$f"
+	;;
+stop)
+	[ -f "\$f" ] || exit 1
+	[ "\$n" = stuck ] || echo false > "\$f"
+	echo "\$n"
+	;;
+start)
+	[ -f "\$f" ] || exit 1
+	[ "\$n" = broken ] && exit 1
+	echo true > "\$f"
+	echo "\$n"
+	;;
+*) exit 1 ;;
+esac
+EOF
 : > "$DRV/unbind"
 : > "$DRV/bind"
-chmod +x "$T/bin/dmesg" "$T/bin/systemctl"
+chmod +x "$T/bin/dmesg" "$T/bin/systemctl" "$T/bin/docker"
 
 # mode: ok (SCENE and RESULT lines) | quiet (no RESULT) | crash (core crashes)
 # The loop also dispatches writes to the fake bind/unbind attributes: a write
@@ -109,6 +137,9 @@ reset_all() { # mode
 	printf '/lib/firmware\n' > "$PARAM"
 	printf 'active\n' > "$T/units/weston"
 	printf 'inactive\n' > "$T/units/other-unit"
+	rm -f "$T"/ctrs/*
+	printf 'true\n' > "$T/ctrs/ui-demo"
+	printf 'false\n' > "$T/ctrs/idle-demo"
 	rm -f "$TR"
 	printf '%s\n' "$1" > "$T/mode"
 	printf 'dmesg 1\ndmesg 2\n' > "$T/dmesg.txt"
@@ -132,13 +163,13 @@ simpid=$!
 run() { # args... (main path, short polls, capture ends on RESULT or 200 copies)
 	ROOT=$ROOT RPROC_FW_ROOT=$T AM62P_STATE_DIR=$SD RPROC_POLL=0.05 \
 		RPROC_POLLS_PER_SEC=20 AM62P_TRACE_POLL=0.05 AM62P_TRACE_POLLS=200 \
-		SYSTEMCTL=$T/bin/systemctl DMESG=$T/bin/dmesg \
+		SYSTEMCTL=$T/bin/systemctl DOCKER=$T/bin/docker DMESG=$T/bin/dmesg \
 		sh "$script" --timeout 1 --run-secs 60 --interval 1 "$@" > "$T/out" 2>&1
 	rcode=$?
 }
 sub() { # args... (restore subcommand: no shared option prefix)
-	ROOT=$ROOT RPROC_FW_ROOT=$T SYSTEMCTL=$T/bin/systemctl DMESG=$T/bin/dmesg \
-		sh "$script" "$@" > "$T/out" 2>&1
+	ROOT=$ROOT RPROC_FW_ROOT=$T SYSTEMCTL=$T/bin/systemctl DOCKER=$T/bin/docker \
+		DMESG=$T/bin/dmesg sh "$script" "$@" > "$T/out" 2>&1
 	rcode=$?
 }
 stopfile=$T/stop.list
@@ -187,6 +218,79 @@ check "restore: weston active again" sh -c "[ \"\$(cat '$T/units/weston')\" = ac
 check "restore: skips inactive unit" has 'skip start: other-unit (was inactive)'
 check "restore: does not start the inactive unit" hasnt 'OK start: other-unit'
 check "restore: state file removed" sh -c "[ ! -e '$SD/state' ]"
+
+# 2b. containers: a running one is stopped and recorded as running, a
+# stopped one is recorded and left alone; restore starts only the first,
+# after the units
+reset_all ok
+printf 'stop weston\ncontainer ui-demo\ncontainer idle-demo\n' > "$T/ctr.list"
+run "$img" 1 "$T/ctr.list"
+check "container: exit 0" rc_is 0
+check "container: running one stopped" has '^stop container: ui-demo$'
+check "container: running one is stopped" sh -c "[ \"\$(cat '$T/ctrs/ui-demo')\" = false ]"
+check "container: stopped one skipped" has 'skip stop container: idle-demo (not running)'
+check "container: stopped before the start" sh -c "grep -n '^stop container: ui-demo\$\|^start:' '$T/out' | head -n 1 | grep -q ui-demo"
+check "container: state records running" grep -q '^container ui-demo running$' "$SD/state"
+check "container: state records stopped" grep -q '^container idle-demo stopped$' "$SD/state"
+check "container: core running" sh -c "[ \"\$(cat '$RP/state')\" = running ]"
+sub restore "$SD/state"
+check "container restore: exit 0" rc_is 0
+check "container restore: starts the running one" has '^OK start container: ui-demo$'
+check "container restore: ui-demo running again" sh -c "[ \"\$(cat '$T/ctrs/ui-demo')\" = true ]"
+check "container restore: skips the stopped one" has 'skip start container: idle-demo (was stopped)'
+check "container restore: idle-demo still stopped" sh -c "[ \"\$(cat '$T/ctrs/idle-demo')\" = false ]"
+check "container restore: units before containers" sh -c "grep -n 'OK start: weston\|OK start container' '$T/out' | head -n 1 | grep -q weston"
+check "container restore: counts" has 'restored: bindings=0 units=1 containers=1 '
+check "container restore: state file removed" sh -c "[ ! -e '$SD/state' ]"
+
+# 2c. a container that does not stop: core untouched, state kept. Restore
+# of a container that does not start fails and keeps the state file.
+reset_all ok
+printf 'true\n' > "$T/ctrs/stuck"
+printf 'container stuck\n' > "$T/stuck.list"
+run "$img" 1 "$T/stuck.list"
+check "stuck container: exit 1" rc_is 1
+check "stuck container: reported" has 'FAIL stop container: stuck still running'
+check "stuck container: core untouched" sh -c "[ \"\$(cat '$RP/state')\" = offline ] && [ ! -e '$T/seen' ]"
+check "stuck container: state file kept" grep -q '^container stuck running$' "$SD/state"
+sub restore "$SD/state"
+check "stuck container restore: exit 0" rc_is 0
+check "stuck container restore: still running is restored" has 'OK start container: stuck (still running)'
+reset_all ok
+mkdir -p "$SD"
+printf 'false\n' > "$T/ctrs/broken"
+printf 'container broken running\n' > "$SD/state"
+sub restore "$SD/state"
+check "broken container restore: exit 1" rc_is 1
+check "broken container restore: reported" has 'FAIL start container: broken'
+check "broken container restore: state file kept" test -f "$SD/state"
+printf 'container ../evil running\n' > "$SD/state"
+sub restore "$SD/state"
+check "restore: bad container name refused (1)" rc_is 1
+check "restore: bad container name reported" has 'FAIL start container: bad container name'
+rm -rf "$SD"
+
+# 2d. docker stops answering between the check and the record: nothing is
+# changed and no state file is left behind
+cat > "$T/bin/docker-flaky" <<EOF
+#!/bin/sh
+n=\$(cat "$T/flaky.count" 2>/dev/null || echo 0)
+echo \$((n + 1)) > "$T/flaky.count"
+[ "\$n" -ge 1 ] && exit 1
+exec "$T/bin/docker" "\$@"
+EOF
+chmod +x "$T/bin/docker-flaky"
+reset_all ok
+rm -f "$T/flaky.count"
+printf 'stop weston\ncontainer ui-demo\n' > "$T/flaky.list"
+ROOT=$ROOT RPROC_FW_ROOT=$T AM62P_STATE_DIR=$SD RPROC_POLL=0.05 \
+	RPROC_POLLS_PER_SEC=20 SYSTEMCTL=$T/bin/systemctl DOCKER=$T/bin/docker-flaky \
+	DMESG=$T/bin/dmesg sh "$script" "$img" 1 "$T/flaky.list" > "$T/out" 2>&1
+rcode=$?
+check "unreadable container: exit 1" rc_is 1
+check "unreadable container: reported" has 'container: cannot read the state of ui-demo'
+check "unreadable container: nothing changed" untouched
+check "unreadable container: container still running" sh -c "[ \"\$(cat '$T/ctrs/ui-demo')\" = true ]"
 
 # 3. selection by remoteproc name, no stop file
 reset_all ok
@@ -277,6 +381,17 @@ check "bad stop file line refused (2)" rc_is 2
 printf 'unbind nosuchdrv x\n' > "$T/bad2.list"
 run "$img" 1 "$T/bad2.list"
 check "unknown driver refused (2)" rc_is 2
+printf 'container no-such-ctr\n' > "$T/bad3.list"
+run "$img" 1 "$T/bad3.list"
+check "unknown container refused (2)" rc_is 2
+check "unknown container reported" has 'stop file: container not found: no-such-ctr'
+printf 'container ui-demo extra\n' > "$T/bad4.list"
+run "$img" 1 "$T/bad4.list"
+check "container line with two names refused (2)" rc_is 2
+printf 'container ../x\n' > "$T/bad5.list"
+run "$img" 1 "$T/bad5.list"
+check "container name with a path refused (2)" rc_is 2
+check "container refusals: container still running" sh -c "[ \"\$(cat '$T/ctrs/ui-demo')\" = true ]"
 printf 'running\n' > "$RP/state"
 run "$img" 1 "$stopfile"
 check "core not offline refused (3)" rc_is 3

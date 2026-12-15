@@ -150,8 +150,10 @@ repository. The session of 2026-11-30 recorded what it did
 from `omap_i2c`, no display container running, `tidss` left bound); that
 image had other drivers than the present sources would, so the list is to be
 checked again on the board. Write the host-side file `<S>/stopfile` with the
-lines for this session, in the script's format (`stop UNIT`, `unbind DRIVER DEVICE`, `#`
-starts a comment). The script refuses a malformed file.
+lines for this session, in the script's format (`stop UNIT`, `unbind DRIVER DEVICE`,
+`container NAME`, `#` starts a comment). The script refuses a malformed file.
+List every container that drives the panel through the Linux display
+driver with a `container` line; `restore` starts it again.
 
 Copy to `/tmp` on the board, one file at a time:
 
