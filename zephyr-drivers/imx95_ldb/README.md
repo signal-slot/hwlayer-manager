@@ -6,7 +6,7 @@ of the design note [docs/imx95-m7-ldb-driver.md](../../docs/imx95-m7-ldb-driver.
 (open issue M2-10). The panel values of the sample come from
 [docs/imx95-verdin-lvds-panel.md](../../docs/imx95-verdin-lvds-panel.md).
 
-Status (2026-11-29): **built on the host only. This module was not run on
+Status (host builds 2026-11-29 and 2026-12-15, latest section below): **built on the host only. This module was not run on
 hardware**: not on an EVK, not on the Verdin iMX95, not in an emulator. No
 register word below was checked against a device or against the i.MX95
 reference manual. Nothing here is a claim that the M7 can own or drive the
@@ -25,7 +25,7 @@ positions are facts read from the Linux sources named below.
 | `dts/bindings/display/nxp,imx95-ldb.yaml` | devicetree binding |
 | `include/imx95_ldb.h` | API: plan, word builders, prepare / enable / disable |
 | `drivers/imx95_ldb.c`, `drivers/imx95_ldb_regs.h` | driver and register definitions |
-| `samples/probe/` | sample application with an overlay for `imx95_evk/mimx9596/m7` |
+| `samples/probe/` | sample application with overlays for `imx95_evk/mimx9596/m7` and `verdin_imx95/mimx9596/m7` (the Verdin one is a build aid only) |
 
 The repository's own Zephyr module (`zephyr/` at the repository root, the
 composition engine) is separate and is not needed by this one.
@@ -41,7 +41,7 @@ The same pin as the `tests/board` applications (`scripts/prepare-zephyr.sh`):
 | Zephyr SDK | 1.0.1, toolchain `arm-zephyr-eabi` |
 | Register source | NXP linux-imx, `https://github.com/nxp-imx/linux-imx`, tag `lf-6.6.52-2.2.2`, commit `5a0a5e71d2bd130577c7330cbb3764c68ebcb3dc` |
 
-The design note cites Zephyr `main` commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7`
+The design note cites upstream main commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7`
 for some Zephyr-side facts. This module was built at `v4.5.0` only.
 
 ## Build
@@ -61,9 +61,12 @@ To compile the register-writing path as well (compile check only), add
 `-DCONFIG_IMX95_LDB_HW_ACCESS=y` after `--`.
 
 `imx95_evk/mimx9596/m7` is the only i.MX95 M7 board target in upstream
-Zephyr at the pin; there is no Verdin iMX95 board upstream.
+Zephyr at the pin. The Verdin target `verdin_imx95/mimx9596/m7` comes from this
+repository (`-DBOARD_ROOT=$PWD/tests/board`); see "Host build 2026-12-15"
+below for its command. Its sample overlay is a build aid only: Linux drives
+the panel on the Verdin.
 
-Host build results (2026-11-29, pinned versions above, both without compiler
+Host build results, EVK (2026-11-29, history; pinned versions above, both without compiler
 warnings from this module):
 
 | Configuration | Result | FLASH (ITCM) | RAM (DTCM) |
@@ -194,7 +197,7 @@ board run it would need the same peripheral disables as
 | L5 SCMI clocks | partly: `apb` is enabled and the `ldbpll` rate is read back and compared. **The PLL rate is not set**, and `LDBPLL_VCO` is not handled |
 | L5 `PD_DISPLAY` power-on | not implemented. The overlay carries `power-domains = <&disp_mix>`; the driver does not act on it |
 | L6 chaining with the DPU | only the `nxp,dc` phandle and the timing/polarity read. No init ordering, no hook in the DPU driver, no display API |
-| L7 panel and backlight overlay for the Verdin | not implemented (the sample has the panel timings only; no backlight, no Verdin board) |
+| L7 panel and backlight overlay for the Verdin | not implemented (the sample has the panel timings only; no backlight. The Verdin sample overlay is a build aid, not a panel overlay) |
 | L8 dual-link (split) mode | not implemented; a second enabled channel is a build error |
 | L9 board-test app under `tests/board/` | not implemented; `samples/probe` is a plan printer inside this module |
 | L1 reference-manual check, L10 bring-up, L11 upstreaming | not done |
