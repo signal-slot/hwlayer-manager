@@ -173,4 +173,22 @@ if [ $rc -eq 3 ]; then ok "unit not active again exits 3"; else bad "unit failur
 has "$out" '^restore: FAILED$' "restore: FAILED reported"
 has "$out" 'NOT active after start' "unit failure reported"
 
+# --- scrub is word-bounded for the user part (made-up names only)
+eval "$(sed -n '/^scrub() {/,/^}/p' "$run")"
+sc() { BOARD_SSH=$1 scrub; }
+want() { # want TARGET INPUT EXPECTED NAME
+	local got
+	got=$(printf '%s\n' "$2" | sc "$1")
+	if [ "$got" = "$3" ]; then ok "scrub: $4"; else bad "scrub: $4 (got '$got')"; fi
+}
+want "xy${at}labhost" 'alpha-pixel' 'alpha-pixel' "two-letter user keeps alpha-pixel"
+want "xy${at}labhost" 'Linux 6.1.0-xy-arm64 rxy' 'Linux 6.1.0-xy-arm64 rxy' "two-letter user keeps kernel string"
+want "pi${at}labhost" 'rpi-kernel 6.6.31+rpt-rpi-v8' 'rpi-kernel 6.6.31+rpt-rpi-v8' "user pi keeps rpi"
+want "xy${at}labhost" 'login xy on tty' 'login <board> on tty' "standalone user replaced"
+want "xy${at}labhost" 'xy xy xy' '<board> <board> <board>' "adjacent standalone users replaced"
+want "xy${at}labhost" 'xy@labhost:~$ (xy)' '<board>:~$ (<board>)' "user@host and bracketed user replaced"
+want "xy${at}labhost" 'host labhost.example labhost' 'host <board>.example <board>' "host replaced everywhere"
+want "-o User=xy labhost" 'alpha-pixel labhost User=xy' 'alpha-pixel <board> <board>' "-o User=x host form"
+want "-o BatchMode=yes" 'alpha-pixel' 'alpha-pixel' "options only: nothing scrubbed"
+
 if [ $fail -eq 0 ]; then echo "PASS liftoff-board-run.test.sh"; else echo FAILED; exit 1; fi

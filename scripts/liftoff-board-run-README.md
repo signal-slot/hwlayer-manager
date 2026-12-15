@@ -10,7 +10,7 @@ scripts/liftoff-board-run.sh [--dry-run] --bin-dir DIR --frames FILE.xcheck \
     --device /dev/dri/cardN --out DIR [--iterations N] [--display-unit NAME]
 ```
 
-- `BOARD_SSH` (environment, not needed for `--dry-run`): the ssh target and options, split on whitespace. It is never written to the output files; every word of it (and the host part of `user@host`) is replaced by `<board>`, and the captured text also goes through `scripts/redact-board-log.sh` (IP, MAC, serial, tty, host). Check the outputs with `scripts/check-no-board-secrets.sh` before committing anything.
+- `BOARD_SSH` (environment, not needed for `--dry-run`): the ssh target and options, split on whitespace. It is never written to the output files; every word of it (and the host part of `user@host`) is replaced by `<board>`; the user part of `user@host` is replaced only where it stands alone (bounded by line ends or by characters outside `[A-Za-z0-9_.-]`), so a short user name never rewrites part of a longer token such as `alpha-pixel`. The captured text also goes through `scripts/redact-board-log.sh` (IP, MAC, serial, tty, host). Check the outputs with `scripts/check-no-board-secrets.sh` before committing anything.
 - `BOARD_SUDO` (optional): prefix for the DRM commands and for the unit stop/start when the login is not root.
 - `SSH_BIN` (optional): the ssh program, default `ssh`; the host test sets it to a fake.
 - `LIFTOFF_BOARD_WAIT` (optional): seconds to wait for the unit to be active again, default 15.

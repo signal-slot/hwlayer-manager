@@ -73,18 +73,30 @@ run_ssh() {
 	$SSH_BIN $BOARD_SSH "$1"
 }
 
-# scrub: replace the ssh target words in stdin by <board>.
+# scrub: replace the ssh target words in stdin by <board>. The whole word and
+# the host part of user@host are replaced everywhere; the user part of
+# user@host only where it stands alone (bounded by line ends or by characters
+# outside [A-Za-z0-9_.-]), so it never rewrites part of a longer token.
 scrub() {
-	local args=() w e
+	local args=() w e esc host user
 	for w in ${BOARD_SSH:-}; do
 		case $w in -*) continue ;; esac
-		for e in "$w" "${w#*@}" "${w%%@*}"; do
+		host=${w#*@}
+		user=
+		case $w in *@*) user=${w%%@*} ;; esac
+		for e in "$w" "$host"; do
 			[ -n "$e" ] || continue
-			e=$(printf '%s' "$e" | sed 's/[][\.*^$|/&]/\\&/g')
-			args+=(-e "s|$e|<board>|g")
+			esc=$(printf '%s' "$e" | sed 's/[][\.*^$|/\&+?(){}#]/\\&/g')
+			args+=(-e "s|$esc|<board>|g")
 		done
+		if [ -n "$user" ]; then
+			esc=$(printf '%s' "$user" | sed 's/[][\.*^$|/\&+?(){}#]/\\&/g')
+			# two passes so that adjacent matches sharing a boundary are caught
+			args+=(-e "s#(^|[^A-Za-z0-9_.-])$esc([^A-Za-z0-9_.-]|$)#\\1<board>\\2#g")
+			args+=(-e "s#(^|[^A-Za-z0-9_.-])$esc([^A-Za-z0-9_.-]|$)#\\1<board>\\2#g")
+		fi
 	done
-	if [ ${#args[@]} -eq 0 ]; then cat; else sed "${args[@]}"; fi
+	if [ ${#args[@]} -eq 0 ]; then cat; else sed -E "${args[@]}"; fi
 }
 
 # clean: scrub the login, then the generic board-log redaction.
