@@ -64,6 +64,19 @@
 //! `959338a325b2`), `src/panfrost/genxml/v10.xml` (`genxml` below) and
 //! `src/panfrost/genxml/cs_builder.h` (`cs_builder` below); see [`cs`].
 //!
+//! # Uncached sync word (opt-in, not measured)
+//!
+//! [`ProducerOptions::uncached_sync`] (default `false`) makes the one
+//! `VM_BIND` use `MAP | DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED`, as the kernel
+//! does for its own syncobjs (`PT`panthor_sched.c ~3600-3607). The GPU then
+//! reads and writes the sync word without its cache. The uapi has no
+//! per-range flag inside one BO, so the whole single page (sync word and
+//! stream slots) is mapped uncached; no second page is needed. The CPU
+//! mapping is unchanged. Open with [`Producer::open_with`]; [`Producer::open`]
+//! uses the default, and [`Producer::recreate`] keeps the option (the
+//! mapping is not remade). Read it back with [`Producer::uncached_sync`].
+//! **The effect on the hold is not measured on a board.**
+//!
 //! Host-tested only: request numbers, layouts, instruction words, stream
 //! layouts, the sysfs lookup and the error paths on files that are not DRM
 //! devices. The kernel round trip is an `#[ignore]`d test that nothing here
@@ -102,6 +115,9 @@ const DEV_QUERY_CSIF_INFO: u32 = 1;
 
 /// `DRM_PANTHOR_VM_BIND_OP_TYPE_MAP` (`uapi`panthor_drm.h:480-522): 0.
 const VM_BIND_OP_TYPE_MAP: u32 = 0;
+/// `DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED` (`uapi`panthor_drm.h:500): `1 << 2`.
+/// OR-ed into the op flags it makes the GPU map the BO uncached.
+pub const DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED: u32 = 1 << 2;
 
 /// `DRM_PANTHOR_SYNC_OP_HANDLE_TYPE_SYNCOBJ` (`uapi`panthor_drm.h:194).
 const SYNC_OP_HANDLE_TYPE_SYNCOBJ: u32 = 0;
@@ -1063,6 +1079,15 @@ pub struct Producer {
     wait_slots: [Option<u64>; WAIT_SLOTS],
     next_wait_slot: usize,
     next_release_slot: usize,
+    uncached_sync: bool,
+}
+
+/// Options for [`Producer::open_with`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ProducerOptions {
+    /// Map the BO with `DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED` (module docs;
+    /// effect not measured on a board). Default `false`.
+    pub uncached_sync: bool,
 }
 
 impl Producer {
@@ -1070,6 +1095,11 @@ impl Producer {
     /// VM, buffer, mapping and group (see the module docs). Never creates
     /// the node and never loads anything. The error names the step.
     pub fn open(path: &Path) -> Result<Producer, SetupError> {
+        Producer::open_with(path, ProducerOptions::default())
+    }
+
+    /// Like [`Producer::open`] with `options`.
+    pub fn open_with(path: &Path, options: ProducerOptions) -> Result<Producer, SetupError> {
         let file = OpenOptions::new()
             .read(true)
             .write(true)
@@ -1108,6 +1138,7 @@ impl Producer {
             wait_slots: [None; WAIT_SLOTS],
             next_wait_slot: 0,
             next_release_slot: 0,
+            uncached_sync: options.uncached_sync,
         };
 
         // From here on `p`'s Drop releases whatever was made.
@@ -1133,7 +1164,12 @@ impl Producer {
         p.bo_handle = Some(bo.handle);
 
         let ops = [VmBindOp {
-            flags: VM_BIND_OP_TYPE_MAP,
+            flags: VM_BIND_OP_TYPE_MAP
+                | if options.uncached_sync {
+                    DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED
+                } else {
+                    0
+                },
             bo_handle: bo.handle,
             bo_offset: 0,
             va: BO_GPU_VA,
@@ -1393,6 +1429,11 @@ impl Producer {
         drm_ioctl(self.file.as_fd(), &mut arg)
     }
 
+    /// Whether the BO was mapped with `MAP_UNCACHED` (module docs).
+    pub fn uncached_sync(&self) -> bool {
+        self.uncached_sync
+    }
+
     /// Makes a new group, destroying the current one first if there is
     /// one. The value and the buffer stay as they are.
     pub fn recreate(&mut self) -> Result<(), SetupError> {
@@ -1505,6 +1546,14 @@ mod tests {
     /// Bits `start..start + size` of `word`.
     fn field(word: u64, start: u32, size: u32) -> u64 {
         (word >> start) & ((1u64 << size) - 1)
+    }
+
+    #[test]
+    fn panthor_vm_bind_map_uncached_matches_the_header() {
+        // include/uapi/drm/panthor_drm.h v6.18.55:500 `1 << 2`.
+        assert_eq!(DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED, 4);
+        assert_eq!(VM_BIND_OP_TYPE_MAP | DRM_PANTHOR_VM_BIND_OP_MAP_UNCACHED, 4);
+        assert!(!ProducerOptions::default().uncached_sync);
     }
 
     #[test]
