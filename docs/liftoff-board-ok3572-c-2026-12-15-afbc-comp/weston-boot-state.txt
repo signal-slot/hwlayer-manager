@@ -1,0 +1,373 @@
+# Output of weston-boot-state.sh (the section 4 block of docs/liftoff-ok3572-c-weston-boot-notes.md, unchanged), run over ssh as 'sh -s' at 2026-12-15T21:56:07Z,
+# before the display guard and before any DRM session in this boot. Read only. Redactions (marked <redacted: ...>): one farm network init script name,
+# the 'tail -n 60 /var/log/messages' lines (ssh login lines of this session's own logins: host name, key fingerprints; no weston or init line among them),
+# and the BusyBox 'lsof' listing (every open fd of every process) is cut to its /dev/dri lines plus a line count. Nothing else changed.
+now: 2026-12-15T21:56:07Z
+uptime-s: 9310.59
+boot_id: bcbfdc8b-fe82-48b1-8879-b7af1d481190
+Linux 6.12.58 aarch64
+-rw-r--r-- 1 root root 1265 Jun  3  2026 /etc/inittab
+lrwxrwxrwx 1 root root   14 Jun  3  2026 /sbin/init -> ../bin/busybox
+  PID  PPID COMMAND
+    1     0 init
+no systemctl
+total 132
+-rwxr-xr-x 1 root root  445 Jun  3  2026 S00mountall.sh
+-rwxr-xr-x 1 root root  410 Jun  3  2026 S01log-guardian.sh
+-rwxr-xr-x 1 root root 1243 Jun  3  2026 S01seedrng
+-rwxr-xr-x 1 root root 1220 Jun  3  2026 S01syslogd
+-rwxr-xr-x 1 root root 1004 Jun  3  2026 S02klogd
+-rwxr-xr-x 1 root root 2804 Jun  3  2026 S02sysctl
+-rwxr-xr-x 1 root root  369 Jun  3  2026 S05async-commit.sh
+-rwxr-xr-x 1 root root 1756 Jun  3  2026 S10udev
+-rwxr-xr-x 1 root root  620 Jun  3  2026 S13irqbalance
+-rwxr-xr-x 1 root root 1619 Jun  3  2026 S30dbus
+-rwxr-xr-x 1 root root  820 Jun  3  2026 S35iptables
+-rwxr-xr-x 1 root root 1448 Jun  3  2026 S36wifibt-init.sh
+-rwxr-xr-x 1 root root 1318 Jun  3  2026 S40bluetoothd
+-rwxr-xr-x 1 root root  438 Jun  3  2026 S40network
+-rwxr-xr-x 1 root root  457 Jun  3  2026 S40rkaiq_3A
+-rwxr-xr-x 1 root root 1066 Jun  3  2026 S49chronyd
+-rwxr-xr-x 1 root root 1000 Jun  3  2026 S49weston
+-rwxr-xr-x 1 root root  252 Jun  3  2026 S50audio
+-rwxr-xr-x 1 root root 1213 Jun  3  2026 S50crond
+-rwxr-xr-x 1 root root 1354 Jun  3  2026 S50dropbear
+-rwxr-xr-x 1 root root  576 Jun  3  2026 S50lighttpd
+-rwxr-xr-x 1 root root 1227 Jun  3  2026 S50sshd
+-rwxr-xr-x 1 root root  369 Jun  3  2026 S50usb-gadget.sh
+<redacted: one farm network init script, S60, not display related>
+-rwxr-xr-x 1 root root  431 Jun  3  2026 S70vsftpd
+-rwxr-xr-x 1 root root   67 Jun  3  2026 S90autorun
+-rwxr-xr-x 1 root root  293 Jun  3  2026 S99chromium-wayland.sh
+-rwxr-xr-x 1 root root  933 Jun  3  2026 S99fstrim
+-rwxr-xr-x 1 root root  447 Jun  3  2026 S99input-event-daemon
+-rwxr-xr-x 1 root root  671 Jun  3  2026 S99matrix-browser
+-rwxr-xr-x 1 root root 1950 Jun  3  2026 fuse3
+-rwxr-xr-x 1 root root  423 Jun  3  2026 rcK
+-rwxr-xr-x 1 root root  408 Jun  3  2026 rcS
+/etc/init.d/S49weston:3:# Provides:          weston
+/etc/init.d/S49weston:10:# Short-Description: Linux weston daemon
+/etc/init.d/S49weston:15:# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+/etc/init.d/S49weston:20:start_weston()
+/etc/init.d/S49weston:22:	/usr/bin/weston 2>&1 | tee /var/log/weston.log &
+/etc/init.d/S49weston:25:stop_weston()
+/etc/init.d/S49weston:27:	killall weston
+/etc/init.d/S49weston:32:		echo -n "starting weston... "
+/etc/init.d/S49weston:33:		start_weston
+/etc/init.d/S49weston:37:		echo -n "stoping weston... "
+/etc/init.d/S49weston:38:		stop_weston || true
+/etc/init.d/S49weston:42:		echo -n "stoping weston... "
+/etc/init.d/S49weston:43:		stop_weston
+/etc/init.d/S49weston:45:		while pgrep -x weston; do
+/etc/init.d/S49weston:50:		echo -n "starting weston... "
+/etc/init.d/S49weston:51:		start_weston
+/etc/init.d/S99matrix-browser:6:# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+/etc/init.d/S99matrix-browser:15:		# unset WESTON_DRM_MIRROR
+/etc/init.d/S99matrix-browser:22:			# Wait for weston ready
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          weston
+# Required-Start:    mountvirtfs
+# Required-Stop:
+# Should-Start:
+# Should-Stop:
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Linux weston daemon
+### END INIT INFO
+
+PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+. /etc/profile
+mkdir -p $XDG_RUNTIME_DIR
+chmod 0700 $XDG_RUNTIME_DIR
+
+start_weston()
+{
+	/usr/bin/weston 2>&1 | tee /var/log/weston.log &
+}
+
+stop_weston()
+{
+	killall weston
+}
+
+case "$1" in
+	start)
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	stop)
+		echo -n "stoping weston... "
+		stop_weston || true
+		echo "done."
+		;;
+	restart|reload)
+		echo -n "stoping weston... "
+		stop_weston
+
+		while pgrep -x weston; do
+			sleep .1
+		done
+		echo "done."
+
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+
+exit 0
+no weston rc link
+-rwxr-xr-x /etc/init.d/S49weston
+  689     1 root     Wed Dec 16 03:21:03 2026    02:35:02 /usr/bin/weston
+  690     1 root     Wed Dec 16 03:21:03 2026    02:35:02 tee /var/log/weston.log
+  730   689 root     Wed Dec 16 03:21:04 2026    02:35:02 /usr/libexec/weston-keyboard
+  731   689 root     Wed Dec 16 03:21:04 2026    02:35:02 /usr/libexec/weston-desktop-shell
+weston pid 689: ppid=1 starttime-ticks=785 clk_tck=
+sh: line 18: getconf: command not found
+/usr/bin/weston 
+[    1.798309] OF: reserved mem: Reserved memory: failed to reserve memory for node 'drm-cubic-lut@0': base 0x0000000000000000, size 0 MiB
+[    1.809006] OF: reserved mem: 0x00000000fdf00000..0x00000000fe1a3fff (2704 KiB) map non-reusable drm-logo@0
+[    2.169987] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/hdmi@27680000
+[    2.170661] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.171333] /soc/hdmi@27680000: Fixed dependency cycle(s) with /soc/vop@27500000
+[    2.172024] /soc/dsi@276d0000: Fixed dependency cycle(s) with /soc/dsi@276d0000/panel@0
+[    2.172742] /soc/dsi@276d0000: Fixed dependency cycle(s) with /soc/vop@27500000
+[    2.173406] /soc/dsi@276d0000/panel@0: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.185101] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/hdmi@27680000
+[    2.185782] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.186636] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/hdmi@27680000
+[    2.187322] /soc/hdmi@27680000: Fixed dependency cycle(s) with /soc/vop@27500000
+[    2.188102] /soc/vop@27500000: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.188786] /soc/dsi@276d0000: Fixed dependency cycle(s) with /soc/dsi@276d0000/panel@0
+[    2.189507] /soc/dsi@276d0000: Fixed dependency cycle(s) with /soc/vop@27500000
+[    2.190204] /soc/dsi@276d0000/panel@0: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.573456] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy init success
+[    2.598790] rockchip-vop2 27500000.vop: Adding to iommu group 0
+[    2.601429] /soc/dsi@276d0000: Fixed dependency cycle(s) with /soc/dsi@276d0000/panel@0
+[    2.601478] /soc/dsi@276d0000/panel@0: Fixed dependency cycle(s) with /soc/dsi@276d0000
+[    2.609739] panel-simple-dsi 276d0000.dsi.0: supply vsp not found, using dummy regulator
+[    2.609803] panel-simple-dsi 276d0000.dsi.0: supply vsn not found, using dummy regulator
+[    2.609844] panel-simple-dsi 276d0000.dsi.0: Expected bpc in {6,8} but got: 0
+[    2.610381] rockchip-vop2 27500000.vop: [drm:vop2_bind] vp0 assign plane mask: [0x0], primary plane phy id: INVALID[-1]
+[    2.610404] rockchip-vop2 27500000.vop: [drm:vop2_bind] vp1 assign plane mask: [0x0], primary plane phy id: INVALID[-1]
+[    2.610477] rockchip-vop2 27500000.vop: [drm:vop2_create_crtc] Cursor0 as cursor plane for vp0
+[    2.610533] rockchip-vop2 27500000.vop: [drm:vop2_create_crtc] Cursor1 as cursor plane for vp1
+[    2.610553] [drm] unsupported AFBC format NV12 little-endian (0x3231564e)
+[    2.610611] [drm] failed to init overlay plane Cluster0-win1
+[    2.610662] [drm] failed to init overlay plane Cluster1-win1
+[    2.610795] rockchip-vop2 27500000.vop: failed to init opp info
+[    2.610802] rockchip-vop2 27500000.vop: Unsupported VOP aclk dvfs
+[    2.610908] rockchip-drm display-subsystem: bound 27500000.vop (ops 0xffffffc081815d58)
+[    2.611567] dwhdmi-rockchip 27680000.hdmi: registered ddc I2C bus driver
+[    2.611995] rockchip-drm display-subsystem: bound 27680000.hdmi (ops 0xffffffc081839300)
+[    2.612194] rockchip-drm display-subsystem: bound 276d0000.dsi (ops 0xffffffc08183bcc8)
+[    2.613075] [drm] Initialized rockchip 4.0.0 for display-subsystem on minor 0
+[    2.656119] rockchip-drm display-subsystem: [drm] run display error_event monitor
+[    2.657034] dw-hdmi-qp-hdcp dw-hdmi-qp-hdcp.1.auto: dw_hdcp_qp_hdcp_probe success
+[    3.243138] input: rockchip-hdmi rockchip-hdmi as /devices/platform/hdmi-sound/sound/card0/input2
+[    3.393078] mali 2d000000.gpu: Kernel DDK version g29p1-11eac0
+[    3.393201] mali 2d000000.gpu: GPU metrics tracepoint support enabled
+[    3.394481] mali 2d000000.gpu: bin=0
+[    3.394952] mali 2d000000.gpu: idc=4
+[    3.395058] debugfs: Directory '2d000000.gpu-mali' with parent 'vdd_gpu_s0' already present!
+[    3.396709] mali 2d000000.gpu: pvtm=982
+[    3.396870] mali 2d000000.gpu: pvtm-volt-sel=5
+[    3.397091] debugfs: Directory '2d000000.gpu-mali' with parent 'vdd_gpu_s0' already present!
+[    3.397596] mali 2d000000.gpu: avs=0
+[    3.397630] W : [File] : drivers/gpu/arm/valhall/platform/rk/mali_kbase_config_rk.c; [Line] : 143; [Func] : kbase_platform_rk_init(); power-off-delay-ms not available.
+[    3.397862] mali 2d000000.gpu: Register LUT 000a0a00 initialized for GPU arch 0x000a0c0b
+[    3.398021] mali 2d000000.gpu: GPU identified as 0x4 arch 10.12.11 r1p0 status 0
+[    3.398087] mali 2d000000.gpu: CSF_GPU_RESET_TIMEOUT is capped from 20666ms to 4500ms
+[    3.398095] mali 2d000000.gpu: CSF_GPU_SUSPEND_TIMEOUT is capped from 10333ms to 4500ms
+[    3.398103] mali 2d000000.gpu: KBASE_PRFCNT_ACTIVE_TIMEOUT is capped from 40000ms to 4500ms
+[    3.398109] mali 2d000000.gpu: KBASE_AS_INACTIVE_TIMEOUT is capped from 40000ms to 4500ms
+[    3.398115] mali 2d000000.gpu: CSF_FIRMWARE_STOP_TIMEOUT is capped from 40000ms to 4500ms
+[    3.398180] mali 2d000000.gpu: No priority control manager is configured
+[    3.398188] mali 2d000000.gpu: Large page allocation set to false after hardware feature check
+[    3.398389] mali 2d000000.gpu: No memory group manager is configured
+[    3.398402] mali 2d000000.gpu: Protected memory allocator not available
+[    3.399223] mali 2d000000.gpu: EM: created perf domain
+[    3.400608] mali 2d000000.gpu: l=15000 h=2147483647 hyst=5000 l_limit=0 h_limit=0 h_table=0
+[    3.401217] mali 2d000000.gpu: * MALI kbase_mmap_min_addr compiled to CONFIG_DEFAULT_MMAP_MIN_ADDR, no runtime update possible! *
+[    3.401232] mali 2d000000.gpu: Probed as mali0
+[    3.421841] I : [File] : drivers/gpu/arm/mali400/mali/linux/mali_kernel_linux.c; [Line] : 403; [Func] : mali_module_init(); svn_rev_string_from_arm of this mali_ko is '', rk_ko_ver is '5', built at '17:52:05', on 'Jun  3 2026'.
+[    3.422202] Mali: 
+[    3.422205] Mali device driver loaded
+[    3.422229]   #0: rockchip-hdmi
+[   10.067639] mali 2d000000.gpu: use 'driver built-in firmware' directly
+[   10.067683] mali 2d000000.gpu: Loading Mali firmware 0x1050000
+[   10.070534] mali 2d000000.gpu: Mali firmware git_sha: 365922c1f829b985a2a45f88117e9e0467f42cd1 
+[   10.073983] mali 2d000000.gpu: CSF_SCHED_PROTM_PROGRESS_TIMEOUT is capped from 8738ms to 4500ms
+[   10.084391] mali 2d000000.gpu: Clearing BASE_MEM_UNCACHED_GPU flag to avoid MMA violation
+[   11.627084] Freeing drm_logo memory: 2704K
+no weston line in dmesg
+total 272
+drwxr-x--- 2 chrony chrony     40 Dec 16 03:21 chrony
+-rw-r--r-- 1 root   root    42665 Dec 16 05:56 messages
+-rw-r--r-- 1 root   root   204808 Dec 16 03:21 messages.0
+-rw-r--r-- 1 root   root     1044 Dec 16 03:20 mount-all.log
+-rw-r--r-- 1 root   root       14 Dec 16 03:21 usb-commands.log
+-rw-r--r-- 1 root   root     1490 Dec 16 03:21 usb-gadget.log
+-rw-r--r-- 1 root   root      323 Dec 16 03:21 usb_daemon_ffs.adb.log
+-rw-r--r-- 1 root   root     7304 Dec 16 03:21 weston.log
+Date: 2026-12-16 CST
+[03:21:04.565] weston 14.0.2
+               https://wayland.freedesktop.org
+               Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+               Build: 14.0.2
+[03:21:04.565] Command line: /usr/bin/weston
+[03:21:04.566] OS: Linux, 6.12.58, #1 SMP Wed Jun  3 17:53:48 CST 2026, aarch64
+[03:21:04.566] Flight recorder: enabled
+[03:21:04.566] Using config file '/etc/xdg/weston/weston.ini'
+[03:21:04.567] Output repaint window is -1 ms maximum.
+[03:21:04.567] Loading module '/usr/lib/libweston-14/drm-backend.so'
+[03:21:04.574] initializing drm backend
+[03:21:04.574] Entering mirror mode.
+[03:21:04.574] Trying direct launcher...
+[03:21:04.575] using /dev/dri/card0
+[03:21:04.575] DRM: does not support atomic modesetting
+[03:21:04.575] DRM: does not support GBM modifiers
+[03:21:04.575] DRM: supports Atomic async page flip
+[03:21:04.575] DRM: supports picture aspect ratio
+[03:21:04.577] Loading module '/usr/lib/libweston-14/gl-renderer.so'
+[03:21:04.602] EGL version: 1.5 Valhall-"g29p1-11eac1"
+[03:21:04.602] EGL vendor: ARM
+[03:21:04.602] EGL client APIs: OpenGL_ES
+[03:21:04.602] warning: Disabling render GPU timeline and explicit synchronization due to missing EGL_ANDROID_native_fence_sync extension
+[03:21:04.602] EGL features:
+               EGL Wayland extension: yes
+               context priority: yes
+               buffer age: no
+               partial update: no
+               swap buffers with damage: no
+               configless context: yes
+               surfaceless context: yes
+               dmabuf support: modifiers
+[03:21:04.621] GL version: OpenGL ES 3.2 v1.g29p1-11eac1.35124d6cb2c48a18e7cb3af82d26db76
+[03:21:04.621] GLSL version: OpenGL ES GLSL ES 3.20
+[03:21:04.621] GL vendor: ARM
+[03:21:04.621] GL renderer: Mali-G310
+[03:21:04.622] GL ES 3.2 - renderer features:
+               read-back format: ARGB8888
+               glReadPixels supports y-flip: no
+               glReadPixels supports PBO: yes
+               wl_shm 10 bpc formats: yes
+               wl_shm 16 bpc formats: yes
+               wl_shm half-float formats: yes
+               internal R and RG formats: yes
+               OES_EGL_image_external: yes
+               wl_shm sub-image to texture: yes
+[03:21:04.622] Using GL renderer
+[03:21:04.634] event4  - adc-keys: is tagged by udev as: Keyboard
+[03:21:04.635] event4  - adc-keys: device is a keyboard
+[03:21:04.635] event1  - rockchip-hdmi rockchip-hdmi: is tagged by udev as: Switch
+[03:21:04.636] event1  - not using input device '/dev/input/event1'
+[03:21:04.637] event2  - rockchip-nau8822 Headset: is tagged by udev as: Switch
+[03:21:04.637] event2  - not using input device '/dev/input/event2'
+[03:21:04.638] event0  - rk805 pwrkey: is tagged by udev as: Keyboard
+[03:21:04.638] event0  - rk805 pwrkey: device is a keyboard
+[03:21:04.639] event3  - bt-powerkey: is tagged by udev as: Keyboard
+[03:21:04.639] event3  - bt-powerkey: device is a keyboard
+[03:21:04.657] libinput: configuring device "adc-keys".
+[03:21:04.657] libinput: configuring device "rk805 pwrkey".
+[03:21:04.658] libinput: configuring device "bt-powerkey".
+[03:21:04.658] Registered plugin API 'weston_drm_output_api_v1' of size 40
+[03:21:04.658] Color manager: no-op
+                 protocol support: no
+[03:21:04.659] DRM: head 'HDMI-A-1' found, connector 230 is connected, EDID make 'PNP(SPD)', model 'NanoKVM', serial 'NanoKVM'
+               Supported EOTF modes: SDR
+               Supported colorimetry modes: default
+[03:21:04.659] DRM: head 'DSI-1' found, connector 257 is connected, EDID make 'unknown', model 'unknown', serial ''
+               Supported EOTF modes: SDR
+               Supported colorimetry modes: default
+[03:21:04.659] HDMI-A-1 using at least 2 buffers
+[03:21:04.659] Output 'HDMI-A-1' attempts EOTF mode SDR and colorimetry mode default.
+[03:21:04.659] Output 'HDMI-A-1' using color profile: stock sRGB color profile
+[03:21:04.659] Chosen EGL config details: id:   1 rgba: 8 8 8 0 buf: 24 dep:  0 stcl: 0 int: 0-0 type: win|pbf|swap_preserved vis_id: XRGB8888 (0x34325258)
+[03:21:04.660] Output HDMI-A-1 (crtc 94) video modes:
+               1920x1080@60.0, preferred, current, 148.5 MHz
+               1920x1080@60.0 16:9, 148.5 MHz
+               1920x1080@59.9 16:9, 148.4 MHz
+               1920x1080@50.0 16:9, 148.5 MHz
+               1920x1080i@50.0 16:9, 74.2 MHz
+               1280x1024@75.0, 135.0 MHz
+               1280x1024@60.0, 108.0 MHz
+               1280x720@60.0, 74.2 MHz
+               1280x720@60.0 16:9, 74.2 MHz
+               1280x720@59.9 16:9, 74.2 MHz
+               1280x720@50.0 16:9, 74.2 MHz
+               1024x768@75.0, 78.8 MHz
+               1024x768@60.0, 65.0 MHz
+               800x600@75.0, 49.5 MHz
+               800x600@60.3, 40.0 MHz
+               640x480@75.0, 31.5 MHz
+               640x480@60.0 4:3, 25.2 MHz
+               640x480@59.9, 25.2 MHz
+               640x480@59.9 4:3, 25.2 MHz
+               720x400@70.1, 28.3 MHz
+[03:21:04.660] associating input device event4 with output HDMI-A-1 (none by udev)
+[03:21:04.660] associating input device event0 with output HDMI-A-1 (none by udev)
+[03:21:04.660] associating input device event3 with output HDMI-A-1 (none by udev)
+[03:21:04.660] Output HDMI-A-1 changed to mirror output
+[03:21:04.660] Output 'HDMI-A-1' enabled with head(s) HDMI-A-1
+[03:21:04.660] DSI-1 using at least 2 buffers
+[03:21:04.660] Output 'DSI-1' attempts EOTF mode SDR and colorimetry mode default.
+[03:21:04.660] Output 'DSI-1' using color profile: stock sRGB color profile
+[03:21:04.660] Chosen EGL config details: id:   1 rgba: 8 8 8 0 buf: 24 dep:  0 stcl: 0 int: 0-0 type: win|pbf|swap_preserved vis_id: XRGB8888 (0x34325258)
+[03:21:04.660] Output DSI-1 (crtc 141) video modes:
+               1024x600@56.1, preferred, current, 45.0 MHz
+[03:21:04.661] associating input device event4 with output DSI-1 (none by udev)
+[03:21:04.661] associating input device event0 with output DSI-1 (none by udev)
+[03:21:04.661] associating input device event3 with output DSI-1 (none by udev)
+[03:21:04.661] Output 'DSI-1' enabled with head(s) DSI-1
+[03:21:04.661] Compositor capabilities:
+               arbitrary surface rotation: yes
+               screen capture uses y-flip: yes
+               cursor planes: yes
+               arbitrary resolutions: no
+               view mask clipping: yes
+               explicit sync: no
+               color operations: yes
+               presentation clock: CLOCK_MONOTONIC, id 1
+               presentation clock resolution: 0.000000001 s
+<redacted: tail -n 60 /var/log/messages printed 60 lines, all dropbear ssh login lines of this session (host name and key fingerprints); grep -c -i weston /var/log/messages and /var/log/messages.0 both gave 0 (weston-boot-extra.txt)>
+total 0
+drwxr-xr-x 2 root root        80 Dec 16 03:20 by-path
+crw-rw---- 1 root video 226,   0 Dec 16 03:20 card0
+crw-rw-rw- 1 root video 226, 128 Dec 16 03:20 renderD128
+dri-open: 689 weston
+fuser: invalid option -- 'v'
+BusyBox v1.37.0 (2025-10-21 16:58:01 CST) multi-call binary.
+
+Usage: fuser [-msk46] [-SIGNAL] FILE or PORT/PROTO
+
+Find processes which use FILEs or PORTs
+
+	-m	Find processes which use same fs as FILEs
+	-4,-6	Search only IPv4/IPv6 space
+	-s	Don't display PIDs
+	-k	Kill found processes
+	-SIGNAL	Signal to send (default: KILL)
+<lsof /dev/dri/card0 (BusyBox lsof ignores the argument and lists every fd): 295 lines; the lines naming /dev/dri follow>
+689	/usr/bin/weston	10	/dev/dri/card0
+689	/usr/bin/weston	25	/dev/dri/card0
+             command  tgid dev master a   uid      magic
+              weston   689   0   y    y     0          0
+crtc[94]: video_port0
+	enable=1
+	active=1
+	self_refresh_active=0
+crtc[141]: video_port1
+	enable=1
+	active=1
+	self_refresh_active=0
+card0-DSI-1: connected enabled=enabled
+card0-HDMI-A-1: connected enabled=enabled
+card0-Writeback-1: connected enabled=disabled

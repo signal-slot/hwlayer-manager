@@ -1,0 +1,139 @@
+# dmesg line counts and the kernel lines added before and during the session (2026-12-15, board uptime in brackets).
+# Counts: 'dmesg | wc -l' over ssh at each step (dmesg-counts below). Lines: 'dmesg | sed -n 1160,1300p' after the session, read only, split by the counts.
+# Boot log ends at line 1159 (uptime 21.99 s); lines 1160-1171 are a VP0 disable/enable on HDMI at uptime 9348-9350 s, between the weston-boot-state read (9310 s) and the session start (about 9430 s), with weston still the boot process (pid unchanged); cause not measured.
+before weston stop (conditions-before.txt): 1171
+after weston stop: 1174
+before afbc-comp-1: 1174
+after afbc-comp-1: 1190
+before afbc-comp-2: 1190
+after afbc-comp-2: 1206
+before afbc-comp-sparse: 1206
+after afbc-comp-sparse: 1222
+before modeset-comp-linear: 1222
+after modeset-comp-linear: 1264
+after restore: 1277
+# dmesg lines 1160-1171: VP0 disable and re-enable on HDMI at uptime 9348-9350 s, before the session (weston running, pid unchanged); cause not measured
+[ 9348.914502] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+[ 9348.914721] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0
+[ 9350.057411] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1920x1080p60, type: 11(if:HDMI0, flag:0x0) for vp0 dclk: 148500000
+[ 9350.057488] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx_ropll_cmn_config bus_width:16a8c8 rate:1485000
+[ 9350.057948] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy pll locked!
+[ 9350.057996] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp0 to 148500000, get 148500000
+[ 9350.058038] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+[ 9350.058078] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+[ 9350.058089] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+[ 9350.058101] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+[ 9350.058425] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+[ 9350.058476] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+# dmesg lines 1172-1174: guard stop
+[ 9471.317466] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp1
+[ 9471.404860] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+[ 9471.408372] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0
+# dmesg lines 1175-1190: afbc-comp-1
+[ 9495.307971] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.322610] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.336695] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9495.348716] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9495.360865] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9495.372754] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9495.382917] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.392218] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.401533] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.410904] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9495.769410] [drm:vop2_plane_atomic_check] *ERROR* Esmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9495.769547] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9495.769606] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9495.830282] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9495.830522] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9495.855348] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+# dmesg lines 1191-1206: afbc-comp-2
+[ 9558.754194] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9558.770333] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9558.783958] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9558.795820] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9558.807857] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9558.819829] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9558.830123] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9558.839797] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9558.849305] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9558.858869] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9559.215870] [drm:vop2_plane_atomic_check] *ERROR* Esmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9559.216009] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9559.216069] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9559.275500] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9559.275727] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9559.299858] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+# dmesg lines 1207-1222: afbc-comp-sparse
+[ 9579.196826] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.214111] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.227592] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9579.239825] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9579.252094] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9579.263964] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9579.274659] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.284286] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.294037] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.303733] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9579.663648] [drm:vop2_plane_atomic_check] *ERROR* Esmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9579.663784] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9579.663843] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9579.723952] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9579.724188] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9579.748861] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+# dmesg lines 1223-1264: modeset-comp-linear
+[ 9605.984866] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9605.985307] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.000226] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.000664] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.015303] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.015647] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.027644] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.027987] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.039967] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.040321] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.052228] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.052574] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 480x270. max input: 256x256 at Cursor0
+[ 9606.063050] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.063383] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.072665] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.073006] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.082637] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.082968] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.092214] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.092552] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 960x540. max input: 256x256 at Cursor0
+[ 9606.103715] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.334528] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334618] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334672] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334725] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334773] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.334826] [drm:vop2_plane_atomic_check] *ERROR* Msmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334877] [drm:vop2_plane_atomic_check] *ERROR* Msmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.334928] [drm:vop2_plane_atomic_check] *ERROR* Msmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335012] [drm:vop2_plane_atomic_check] *ERROR* Cluster1-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335063] [drm:vop2_plane_atomic_check] *ERROR* Cluster0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335111] [drm:vop2_plane_atomic_check] *ERROR* Cluster1-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335161] [drm:vop2_plane_atomic_check] *ERROR* Cluster1-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335245] [drm:vop2_plane_atomic_check] *ERROR* Cluster0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335291] [drm:vop2_plane_atomic_check] *ERROR* Esmart0-win0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335369] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.335424] [drm:vop2_plane_atomic_check] *ERROR* Cursor0 is invisible(src: pos[0, 0] rect[240 x 135] dst: pos[1936, 0] rect[240 x 135]
+[ 9606.397421] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.397778] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.397924] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.423063] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+[ 9606.423397] [drm:vop2_plane_atomic_check] *ERROR* Invalid source: 1920x1080. max input: 256x256 at Cursor0
+# dmesg lines 1265-1277: weston restore
+[ 9610.336672] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1920x1080p60, type: 11(if:HDMI0, flag:0x0) for vp0 dclk: 148500000
+[ 9610.336903] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx_ropll_cmn_config bus_width:16a8c8 rate:1485000
+[ 9610.337342] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy pll locked!
+[ 9610.337372] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp0 to 148500000, get 148500000
+[ 9610.337399] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+[ 9610.337425] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+[ 9610.337431] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+[ 9610.337438] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+[ 9610.337750] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+[ 9610.337786] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+[ 9610.354741] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1024x600p56, type: 16(if:MIPI0, flag:0x0) for vp1 dclk: 44000000
+[ 9610.354799] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp1 to 44000000, get 44000000
+[ 9610.605321] dw-mipi-dsi-rockchip 276d0000.dsi: [drm:dw_mipi_dsi_bridge_atomic_enable] final DSI-Link bandwidth: 300 x 4 Mbps
