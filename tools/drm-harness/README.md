@@ -459,6 +459,8 @@ source=panthor hold_limit_ms=4000` record follows the `FENCE-SOURCE` line.
 At the end every wait job is released, then the group and the VM are
 destroyed and the node is closed.
 
+`drm-harness panthor-probe --uncached-sync` opens the probe's producer with `ProducerOptions { uncached_sync: true }` (sync-word buffer mapped `MAP_UNCACHED`); every `PANTHOR-PROBE` line then ends in `mapping=uncached`, otherwise `mapping=cached` (the default).
+
 Before the scenarios a run prints, in this order:
 
     FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor reason=opened, none reason=<why>)

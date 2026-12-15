@@ -130,6 +130,25 @@ pub fn line(check: Check, word: Word, details: &str) -> String {
     format!("PANTHOR-PROBE {} {} {details}", check.name(), word.as_str())
 }
 
+/// The `mapping=` word of every probe line: how the sync-word buffer is mapped.
+pub fn mapping_word(uncached_sync: bool) -> &'static str {
+    if uncached_sync {
+        "mapping=uncached"
+    } else {
+        "mapping=cached"
+    }
+}
+
+/// [`line`] with the `mapping=` word appended to the details.
+pub fn line_mapped(check: Check, word: Word, details: &str, uncached_sync: bool) -> String {
+    let mapping = mapping_word(uncached_sync);
+    if details.is_empty() {
+        line(check, word, mapping)
+    } else {
+        line(check, word, &format!("{details} {mapping}"))
+    }
+}
+
 /// What `panthor-probe` was asked to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProbeOptions {
@@ -138,6 +157,8 @@ pub struct ProbeOptions {
     pub checks: Vec<Check>,
     /// The render node to open instead of looking for panthor's.
     pub render_node: Option<PathBuf>,
+    /// Map the sync-word buffer uncached (`--uncached-sync`); default cached.
+    pub uncached_sync: bool,
 }
 
 impl Default for ProbeOptions {
@@ -146,6 +167,7 @@ impl Default for ProbeOptions {
             hold_ms: DEFAULT_HOLD_MS,
             checks: CHECKS.iter().map(|(c, _)| *c).collect(),
             render_node: None,
+            uncached_sync: false,
         }
     }
 }
@@ -205,6 +227,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                     .filter(|&n| n > 0)
                     .ok_or_else(|| format!("--hold-ms: not a positive number: {text}"))?;
             }
+            "--uncached-sync" if inline.is_none() => options.uncached_sync = true,
             "--checks" => options.checks = check_list(&value(key)?)?,
             "--render-node" => options.render_node = Some(PathBuf::from(value(key)?)),
             other => return Err(format!("panthor-probe: unknown argument {other}")),
@@ -217,7 +240,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
 pub fn usage() -> String {
     let mut text = String::from(
         "Panthor probe: drm-harness panthor-probe [--hold-ms <N>] [--checks <LIST>]\n\
-         \x20      [--render-node <PATH>]\n\
+         \x20      [--render-node <PATH>] [--uncached-sync]\n\
          \x20 First checks of a panthor GPU wait job (docs/fences/panthor-producer-\n\
          \x20 nanopc-t6-2026-12-15.md section 6 item 7, section 9). Opens only the panthor\n\
          \x20 render node, never a card node or a display. Checks, run in this order:\n",
@@ -232,6 +255,8 @@ pub fn usage() -> String {
          \x20                       [default: all]\n\
          \x20 --render-node <PATH>  open this node instead of the first renderD node\n\
          \x20                       whose driver is panthor\n\
+         \x20 --uncached-sync       map the sync-word buffer uncached (MAP_UNCACHED); every\n\
+         \x20                       line carries mapping=cached|uncached [default: cached]\n\
          \x20 Output: a FENCE-SOURCE line, then per check `PANTHOR-PROBE <check>\n\
          \x20 PASS|FAIL|BLOCKED <key=value ...>`; status is the sync_file status (1\n\
          \x20 signalled, 0 pending, negative an error). Without a usable device every\n\
@@ -868,7 +893,12 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut node = None;
     let (choice, device) = fence_source::open_panthor(find, |path| {
         node = Some(path.to_path_buf());
-        fence_source::open_panthor_device(path)
+        fence_source::open_panthor_device_with(
+            path,
+            composition_fd::panthor::ProducerOptions {
+                uncached_sync: options.uncached_sync,
+            },
+        )
     });
     println!("{}", fence_source::source_line(&choice));
     let results = match (choice, device) {
@@ -884,7 +914,10 @@ pub fn main(args: &[String]) -> ExitCode {
                 options.hold_ms
             );
             let results = run_checks(&mut device, &options, |check, (word, details)| {
-                println!("{}", line(check, *word, details))
+                println!(
+                    "{}",
+                    line_mapped(check, *word, details, options.uncached_sync)
+                )
             });
             // Release whatever is left, then destroy the group; dropping the
             // device destroys the VM and the buffer and closes the node.
@@ -898,7 +931,10 @@ pub fn main(args: &[String]) -> ExitCode {
         }
     };
     for (check, (word, details)) in &results {
-        println!("{}", line(*check, *word, details));
+        println!(
+            "{}",
+            line_mapped(*check, *word, details, options.uncached_sync)
+        );
     }
     ExitCode::from(exit_code(&results))
 }
@@ -973,6 +1009,24 @@ mod tests {
             let e = parse(&args(list)).unwrap_err();
             assert!(e.contains(needle), "{list:?}: {e}");
         }
+    }
+
+    #[test]
+    fn panthor_probe_uncached_flag_parse() {
+        assert!(!run_opts(&[]).uncached_sync);
+        assert!(run_opts(&["--uncached-sync"]).uncached_sync);
+        let o = run_opts(&["--uncached-sync", "--hold-ms", "100"]);
+        assert!(o.uncached_sync && o.hold_ms == 100);
+        assert!(parse(&args(&["--uncached-sync=1"])).is_err());
+        assert_eq!(
+            line_mapped(Check::Hold, Word::Pass, "held_ms=1", true),
+            "PANTHOR-PROBE hold PASS held_ms=1 mapping=uncached"
+        );
+        assert_eq!(
+            line_mapped(Check::Hold, Word::Blocked, "", false),
+            "PANTHOR-PROBE hold BLOCKED mapping=cached"
+        );
+        assert!(usage().contains("--uncached-sync"));
     }
 
     #[test]
