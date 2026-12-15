@@ -85,8 +85,12 @@ has no display nodes upstream.
 ## Build
 
 ```sh
+# Verdin iMX95 M7 (board root tests/board; no DDR variant, no display labels)
+west build -p always -b verdin_imx95/mimx9596/m7 tests/board/imx95_m7_scanout -- \
+    -DBOARD_ROOT=$PWD/tests/board
+# EVK DDR target (upstream board)
 west build -p -b imx95_evk/mimx9596/m7/ddr tests/board/imx95_m7_scanout
-# DPU enabled
+# DPU enabled (EVK only: needs the DPU node and DDR)
 west build -p -b imx95_evk/mimx9596/m7/ddr tests/board/imx95_m7_scanout -- \
     -DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y
 ```
@@ -99,3 +103,38 @@ not built (RAM use 37904 B); `CONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y` builds
 `display_socionext_dpu.c` and links (RAM use 4953280 B of 42 MB, mostly the
 frame buffers). This confirms the Kconfig default override keeps the driver
 out of the default image. Whether the image works on hardware is not measured.
+
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host builds only; nothing was loaded or run on any board. Observed 2026-12-15.
+
+- Zephyr: `git -C /opt/zephyrproject/zephyr describe --long` = `v4.5.0-0-g41d10b59730`
+  (VERSION 4.5.0), workspace `/opt/zephyrproject`.
+- SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west`.
+- All builds were run from the Zephyr workspace with `-p always` and a build
+  directory under `<repo>/target/` (untracked); `$R` = repository root.
+
+| # | Board | Options | Result |
+|---|-------|---------|--------|
+| 1 | `verdin_imx95/mimx9596/m7` | default | exit 0; FLASH 23396 B (8.92%), RAM 5160 B (1.97%) of 256 KB; no warnings |
+| 2 | `verdin_imx95/mimx9596/m7` | `-DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y` | exit 1: **not buildable on verdin_imx95 by design** (the board has no DPU/display labels and no `zephyr,display` chosen node, so `main.c` fails with `DT_CHOSEN_zephyr_display_*` undeclared). Not a v4.5.0 incompatibility; no DPU was added to the board. |
+| 3 | `imx95_evk/mimx9596/m7/ddr` | default | exit 0; RAM 37928 B of 42 MB (0.09%), DPU driver not built |
+| 4 | `imx95_evk/mimx9596/m7/ddr` | `-DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y` | exit 0; RAM 4953296 B of 42 MB (11.25%), builds `display_socionext_dpu.c` |
+
+Commands (3 and 4 use the upstream EVK board and the app's
+`boards/imx95_evk_mimx9596_m7_ddr.overlay`):
+
+```sh
+cd /opt/zephyrproject
+west build -p always -b verdin_imx95/mimx9596/m7 -d $R/target/hb-scanout/verdin \
+    $R/tests/board/imx95_m7_scanout -- -DBOARD_ROOT=$R/tests/board \
+    -DZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR
+# same plus -DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y              (config 2)
+west build -p always -b imx95_evk/mimx9596/m7/ddr -d $R/target/hb-scanout/evk \
+    $R/tests/board/imx95_m7_scanout -- -DZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR
+# same plus -DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y              (config 4)
+```
+
+No source or board change was needed. The 2026-11-28 records above are kept
+(Zephyr `main` e53873cbd0ef); on v4.5.0 the image sizes match them
+(37904 B vs 37928 B, 4953280 B vs 4953296 B RAM).
