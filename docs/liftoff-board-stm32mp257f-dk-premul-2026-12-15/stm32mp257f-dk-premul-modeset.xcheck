@@ -1,0 +1,336 @@
+# Board frames for the real-device cross-check on the STM32MP257F-DK (ST LTDC, DSI to an ADV7535
+# HDMI bridge) (plan docs/wp5-04-crosscheck-plan.md 3.3).
+# Topology: copied from topologies/stm32mp257f-dk.xcheck (observed 2026-12-13, fresh probe of this
+# board; scaling and transforms read from source / earlier observations, see that file's comments).
+# Output 41 = the only CRTC, driving the HDMI-A connector (observed 41 on 2026-11-28 and again by the
+# probe of 2026-12-13), 1920x1080 @ 60 Hz.
+# Frames: SHAPES ADAPTED FROM i.MX95 M1 via frames/board/rpi5-bcm2712.xcheck and
+# frames/board/nanopc-t6-rk3588.xcheck (synthetic shape, observed topology). Each frame is the rpi5 /
+# NanoPC-T6 frame of the same name (1920x1080 as here, so the rectangles are unchanged), itself the
+# i.MX95 M1 frame (frames/board/imx95-m1.xcheck, docs/m1-imx95/logs/*.log) with its rectangles
+# scaled by the same fractions of the output. No log line of this board exists for any frame; every
+# frame is labelled synthetic shape.
+# Planes: 3 planes reach output 41 (primary 34, overlays 42, 49; observed 2026-12-13, the probe's
+# KEPT line: dropped_reachable=-, so nothing is dropped for MAX_PLANES). No cursor plane. 3 layers
+# fill the 3 planes exactly, so combo-3-layers is the largest accepted-shape combo here; the rpi5
+# names combo-4-layers .. combo-7-layers are kept for the frame set and are plane-count cases on this
+# board, and combo-4-layers-beyond-planes (one layer more than the 3 planes) is the named plane-count
+# refusal frame. Same frame names as the rpi5 file, except that name.
+# zpos: every LTDC plane has a writable zpos 0..2 (primary included, topology), so the zpos-* frames
+# use layer z values inside 0..2. The combos with more than 3 layers carry layer z up to 6 (the rpi5
+# values); they exceed the plane count before the z range matters.
+# The topology carries upscale-only scaling on planes 34 and 42 (no cap found, no downscale, no YUV
+# scaling) and none on 49, and transforms normal/rot90/rot180/rot270/flip_h/flip_v on 34 and
+# normal/flip_h/flip_v on 42, 49 (read from source / observed earlier, not printed by this probe):
+# downscale, upscale-2x, nv12-upscale-2x and rotate-90 frames are tests of those tagged constraints.
+# NV12 is listed on plane 42 only (observed 2026-12-13), so combo-nv12 can land only there.
+# Caveat (read from source / inferred, docs/stm32mp257-plane34-rotation-defect.md): a COMMITTED
+# rot90 on plane 34 reaches a null dereference on this board (no rotation-memory); combo-rotate-90 is
+# for TEST_ONLY only.
+xcheck 1
+origin observed 2026-12-13 fresh probe of the STM32MP257F-DK (fixtures/stm32mp257f-dk-2026-12-13.probe.txt); constraints read from stm32mp257-ltdc-source-full.md and stm32mp257-ltdc-transform-source.md; frame shapes synthetic
+# Variant copy (liftoff-frame-variant.sh): liftoff-modeset on; layer blend=premul on every layer. Frames and topology unchanged.
+liftoff-modeset on
+profile generic
+
+# observed 2026-12-13: crtc 41, HDMI-A connector, 1920x1080 @ 60.000 Hz
+output 41 1920 1080 60000
+
+# Layer 0 (LTDC layer 1), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 0
+# (raw property 'zpos: mutable range 0..=2 value 0', observed 2026-12-13).
+# scaling: upscale only, no cap found, down:0x10000 (factor 1.0); read from source (docs/stm32mp257-ltdc-source-full.md,
+#   'Scaler limits' and 'Scaling checks', ltdc.c:1585-1602). That this layer has the scaler (LXCR_C1R_SCA) is a
+#   register value, not in source: observed 2026-11-27 (docs/stm32mp257-ltdc-board.md, 'Scaling bounds'), as in
+#   topologies/stm32mp257.xcheck; not observed on this run. up:0xffffffff = 'no cap found', not a measured limit.
+# transforms: the probe does not print the rotation bitmask (raw view prints 'rotation: mutable value 1' only).
+#   The list is that of topologies/stm32mp257.xcheck (property table, observed 2026-11-28), which matches source
+#   (docs/stm32mp257-ltdc-transform-source.md section 3, ltdc.c:2263-2276: the primary still offers 90/180/270).
+#   Caveat (read from source / inferred, docs/stm32mp257-plane34-rotation-defect.md): with no rotation-memory a
+#   COMMITTED 90/270 reaches a null dereference; TEST_ONLY only.
+plane 34 kind=primary outputs=0x1 zpos=0..2 zpos_now=0 alpha=1 blend=premul transforms=normal,rot90,rot180,rot270,flip_h,flip_v scaling=up:0xffffffff/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
+  format YUYV 0x0
+  format YVYU 0x0
+  format UYVY 0x0
+  format VYUY 0x0
+
+# Layer 1 (LTDC layer 2), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 1 (raw, observed).
+# The only plane with YUV 4:2:0 (NV12, NV21, YU12, YV12; observed 2026-12-13).
+# scaling: as plane 34 (read from source, ltdc.c:1585-1602; scaler present observed 2026-11-27, ltdc-board.md).
+# transforms: rot0 + reflect-x/y only (read from source, docs/stm32mp257-ltdc-transform-source.md, ltdc.c:2311-2314;
+#   observed 2026-11-28 property table); not printed by this probe.
+plane 42 kind=overlay outputs=0x1 zpos=0..2 zpos_now=1 alpha=1 blend=premul transforms=normal,flip_h,flip_v scaling=up:0xffffffff/down:0x10000 max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
+  format YUYV 0x0
+  format YVYU 0x0
+  format UYVY 0x0
+  format VYUY 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format YU12 0x0
+  format YV12 0x0
+
+# Layer 2 (LTDC layer 3), probe (observed 2026-12-13): reaches output 41, zpos 0..=2, current zpos 2 (raw, observed).
+# No YUV (observed 2026-12-13).
+# scaling=none: no scaler (inferred, ltdc-board.md: upscale above 1.0 rejected, observed 2026-11-27; without the
+#   ability any size mismatch is rejected, read from source, docs/stm32mp257-ltdc-source-full.md, ltdc.c:1585-1602).
+# transforms: as plane 42 (read from source, ltdc.c:2311-2314; observed 2026-11-28); not printed by this probe.
+plane 49 kind=overlay outputs=0x1 zpos=0..2 zpos_now=2 alpha=1 blend=premul transforms=normal,flip_h,flip_v scaling=none max_source=none full_output=0
+  format AR24 0x0
+  format XR24 0x0
+  format AB24 0x0
+  format XB24 0x0
+  format RA24 0x0
+  format RX24 0x0
+  format BA24 0x0
+  format BX24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format AR15 0x0
+  format XR15 0x0
+  format AR12 0x0
+  format XR12 0x0
+
+buffer 1 1920 1080 XR24 0x0
+buffer 2 960 540 XR24 0x0
+buffer 3 960 540 XR24 0x0
+buffer 4 960 540 AR24 0x0
+buffer 5 480 270 XR24 0x0
+buffer 6 240 135 XR24 0x0
+buffer 7 240 135 XR24 0x0
+buffer 8 240 135 XR24 0x0
+buffer 9 240 135 XR24 0x0
+buffer 10 240 135 XR24 0x0
+buffer 11 240 135 XR24 0x0
+buffer 12 240 135 AR24 0x0
+buffer 13 480 270 NV12 0x0
+buffer 14 240 135 HWLX 0x0
+# synthetic shape adapted from i.MX95 M1: two-planes.log lines 18-19; topology observed, shape synthetic.
+frame two-planes output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=2 src=0,0,960,540 dst=480,270,960,540 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: rotate-b3.log lines 18-19 (buffer rotation, no transform); topology observed, shape synthetic.
+frame rotate output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=2 src=0,0,960,540 dst=480,270,960,540 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=0 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-0 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=5 src=0,0,480,270 dst=0,405,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=900 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-900 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=5 src=0,0,480,270 dst=360,405,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=1800 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-1800 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=5 src=0,0,480,270 dst=720,405,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: move.log frame n=2700 (quarter point of the span; top is w/4 x h/4 centred in y); topology observed, shape synthetic.
+frame move-2700 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=5 src=0,0,480,270 dst=1080,405,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step a-over-b; topology observed, shape synthetic.
+frame a-over-b output=41
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step b-over-a; topology observed, shape synthetic.
+frame b-over-a output=41
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step plane-alpha-50; topology observed, shape synthetic.
+frame alpha-plane output=41
+  layer buffer=2 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=32768 blend=premul transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: zorder-alpha.log step pixel-alpha-premultiplied; topology observed, shape synthetic.
+frame alpha-pixel output=41
+  layer buffer=4 src=0,0,960,540 dst=240,135,960,540 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=3 src=0,0,960,540 dst=720,405,960,540 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-full; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-full output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=2-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-2-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=640,360,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=3-layers; topology observed, shape synthetic, not observed on this board.
+frame combo-3-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=4-layers (4 layers, more than the 3 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-4-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=384,216,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=768,432,240,135 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=8 src=0,0,240,135 dst=1152,648,240,135 z=3 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=5-layers (5 layers, more than the 3 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-5-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=320,180,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=640,360,240,135 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=8 src=0,0,240,135 dst=960,540,240,135 z=3 alpha=65535 blend=premul transform=normal
+  layer buffer=9 src=0,0,240,135 dst=1280,720,240,135 z=4 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=6-layers (6 layers, more than the 3 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-6-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=274,154,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=548,308,240,135 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=8 src=0,0,240,135 dst=822,462,240,135 z=3 alpha=65535 blend=premul transform=normal
+  layer buffer=9 src=0,0,240,135 dst=1096,616,240,135 z=4 alpha=65535 blend=premul transform=normal
+  layer buffer=10 src=0,0,240,135 dst=1370,770,240,135 z=5 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=7-layers (7 layers, more than the 3 planes reaching the output: a plane-count case here); topology observed, shape synthetic, not observed on this board.
+frame combo-7-layers output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=240,135,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=480,270,240,135 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=8 src=0,0,240,135 dst=720,405,240,135 z=3 alpha=65535 blend=premul transform=normal
+  layer buffer=9 src=0,0,240,135 dst=960,540,240,135 z=4 alpha=65535 blend=premul transform=normal
+  layer buffer=10 src=0,0,240,135 dst=1200,675,240,135 z=5 alpha=65535 blend=premul transform=normal
+  layer buffer=11 src=0,0,240,135 dst=1440,810,240,135 z=6 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=1-layer-partial; topology observed, shape synthetic, not observed on this board.
+frame combo-1-layer-partial output=41
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=plane-alpha-50; topology observed, shape synthetic, not observed on this board.
+frame combo-plane-alpha-50 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=32768 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=argb-opaque; topology observed, shape synthetic, not observed on this board.
+frame combo-argb-opaque output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-premultiplied; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-premultiplied output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=blend-coverage; topology observed, shape synthetic, not observed on this board.
+frame combo-blend-coverage output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=12 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-upscale-2x output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=downscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-downscale-2x output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,120,67 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=rotate-90; topology observed, shape synthetic, not observed on this board.
+frame combo-rotate-90 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,135,240 z=1 alpha=65535 blend=premul transform=rot90
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-off-screen output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=1936,0,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=partly-off-screen; topology observed, shape synthetic, not observed on this board.
+frame combo-partly-off-screen output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=1800,540,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=13 src=0,0,480,270 dst=960,540,480,270 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=nv12-upscale-2x; topology observed, shape synthetic, not observed on this board.
+frame combo-nv12-upscale-2x output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=13 src=0,0,480,270 dst=480,270,960,540 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: i.MX95 combos.log combo name=unsupported-format-HWLX; topology observed, shape synthetic, not observed on this board.
+frame combo-unsupported-format-HWLX output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=14 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z, ascending (LTDC range 0..2, every plane writable).
+# All three planes zpos 0..2 writable (observed 2026-12-13; stm32mp257-ltdc-source-full.md, zpos row).
+frame zpos-distinct-3 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape (no M1 log line): three layers with z descending in layer order: the bottom layer carries the highest z, so the order needs zpos writes on every plane.
+# All three planes zpos 0..2 writable (observed 2026-12-13; stm32mp257-ltdc-source-full.md, zpos row).
+frame zpos-inverted-3 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape (no M1 log line): three layers with distinct z spread over the LTDC range 0..2 (bottom at the range minimum, top at the range maximum, as 0/4/7 on the NanoPC-T6). With three distinct values in 0..2 no gap is possible, so the z values equal zpos-distinct-3; kept for the frame-set name.
+# All three planes zpos 0..2 writable (observed 2026-12-13; stm32mp257-ltdc-source-full.md, zpos row).
+frame zpos-sparse-3 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape (no M1 log line): full-screen layer z=1 above a small layer z=0 (the small one is hidden).
+# All three planes zpos 0..2 writable (observed 2026-12-13; stm32mp257-ltdc-source-full.md, zpos row).
+frame zpos-bg-on-top-2 output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=640,360,240,135 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic shape adapted from i.MX95 M1: the i.MX95 combo 7-layers-beyond-planes (background plus one small layer per plane) with 3 planes on the output, so 4 layers are one more than the planes; small layers at quarter steps of the output (synthetic); z 0..3 (the layer z 3 is above the plane zpos range 0..2, the frame is a plane-count case either way); topology observed, shape synthetic.
+frame combo-4-layers-beyond-planes output=41
+  layer buffer=1 src=0,0,1920,1080 dst=0,0,1920,1080 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=6 src=0,0,240,135 dst=480,270,240,135 z=1 alpha=65535 blend=premul transform=normal
+  layer buffer=7 src=0,0,240,135 dst=960,540,240,135 z=2 alpha=65535 blend=premul transform=normal
+  layer buffer=8 src=0,0,240,135 dst=1440,810,240,135 z=3 alpha=65535 blend=premul transform=normal
+end
