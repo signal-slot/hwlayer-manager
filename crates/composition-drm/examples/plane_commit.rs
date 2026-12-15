@@ -7,6 +7,8 @@
 //!   --device PATH      DRM device (default /dev/dri/card0); a bare argument works too
 //!   --connector ID     connector to use (default: the first connected one)
 //!   --layer SPEC       one plane of the request; repeatable
+//!   --off PLANE_ID     switch this plane off in the request (FB_ID=0, CRTC_ID=0), in
+//!                      the TEST_ONLY and the real commit; repeatable
 //!   --hold-ms N        how long to leave the commit on screen (default 3000)
 //!   --test-only-only   stop after the TEST_ONLY check; nothing is committed
 //!   --allow-cursor     let a layer name a cursor plane (opt-in; see below)
@@ -59,6 +61,17 @@
 //! (immutable `zpos`, an unsupported rotation) is the answer and shows up as
 //! an errno. Planes that are not named are left as they are.
 //!
+//! `--off PLANE_ID` names a plane that the request switches off (`FB_ID=0` and
+//! `CRTC_ID=0`, nothing else), for example primary plane 31 off with overlay
+//! plane 41 on (`--off 31 --layer plane=41,...`) on the TI AM62P under tidss.
+//! At least one `--layer` is still needed. A plane named both by `--layer` and
+//! by `--off`, a plane named twice by `--off`, and an id that is not a plane
+//! of the CRTC are usage errors before anything is sent. An off plane is saved
+//! at start and restored at the end like a layer plane; when it is the primary
+//! plane the recovery check still commits the primary alone at 1:1, which
+//! switches it on again. A cursor plane may be named by `--off` without
+//! `--allow-cursor` (switching it off places nothing on it).
+//!
 //! A cursor plane is refused (usage error, before anything is sent) unless
 //! `--allow-cursor` is given. With the flag a layer may name a cursor plane;
 //! it goes through the same atomic path as every other layer (`FB_ID`,
@@ -89,10 +102,12 @@
 //! DATE / KERNEL / DEVICE / DRIVER / MODE / PLANE lines, as kms_sweep prints them
 //! START crtc_active=1 primary=31 primary_fb=74
 //! LAYER plane=42 format=NV12 src=640x480 dst=100,80,640x480 zpos=2 rotation=0x4 alpha=none
+//! LAYER plane=31 off
 //! TEST_ONLY ok
 //! COMMIT EINVAL
 //! HOLD ms=3000
 //! STATE plane=42 fb=0 zpos=2 rotation=0x1 alpha=65535
+//! STATE plane=31 fb=0 zpos=0 rotation=0x1 alpha=65535
 //! CRTC active=1
 //! RECOVER ok
 //! RESTORE ok
@@ -123,6 +138,22 @@
 //! layers at full alpha alone for a picture check. A translucent look is not
 //! predicted. A layer with `fbalpha` below 255, or with `blend` set, gets
 //! `skipped reason=fb-alpha-or-blend plane=ID` the same way.
+//!
+//! When the primary plane is switched off by `--off`, an area that no layer
+//! covers shows the CRTC background, so up to two more samples are printed,
+//! taken from the screen corners that no layer's `dst` covers (in the order
+//! top left, bottom right, top right, bottom left):
+//!
+//! ```text
+//! EXPECT phase=commit "background-tl" x=0 y=0 fx=0.0000 fy=0.0000 rgb=#000000
+//! EXPECT phase=commit "background-br" x=799 y=479 fx=0.9988 fy=0.9979 rgb=#000000
+//! ```
+//!
+//! They appear only when the primary plane is off (a non-primary `--off`
+//! prints none). Black is the assumed tidss default background colour
+//! (inferred, not measured); no other driver is assumed to match. The
+//! `STATE` line of an off plane has `fb=0` after the hold. A plane that is
+//! off has no `LAYER` details: its line is `LAYER plane=ID off`.
 //!
 //! The `LAYER` line has `blend=NAME fbalpha=N` appended (after `pattern=`) only
 //! when a SPEC gave `blend` or `fbalpha`; the one not given then reads
@@ -163,7 +194,7 @@ use drm::{ClientCapability, Device as BasicDevice};
 
 const USAGE: &str = "usage: plane_commit [--device PATH] [--connector ID] \
 --layer plane=ID,format=XR24|AR24|NV12,src=WxH,dst=X,Y,WxH[,zpos=N][,rotation=R][,alpha=N][,pattern=bars|quadrants][,blend=premultiplied|coverage|none][,fbalpha=0..255] \
-[--layer ...] [--hold-ms N] [--test-only-only] [--allow-cursor]";
+[--layer ...] [--off PLANE_ID]... [--hold-ms N] [--test-only-only] [--allow-cursor]";
 
 // DRM_MODE_ROTATE_* and DRM_MODE_REFLECT_* from include/uapi/drm/drm_mode.h
 // (read from source).
@@ -413,6 +444,7 @@ struct Options {
     device: String,
     connector: Option<u32>,
     layers: Vec<Layer>,
+    off: Vec<u32>,
     hold_ms: u64,
     test_only_only: bool,
     allow_cursor: bool,
@@ -425,6 +457,7 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
         device: "/dev/dri/card0".into(),
         connector: None,
         layers: Vec::new(),
+        off: Vec::new(),
         hold_ms: 3000,
         test_only_only: false,
         allow_cursor: false,
@@ -443,7 +476,24 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Options, String
                 if options.layers.iter().any(|l| l.plane == layer.plane) {
                     return Err(format!("plane {} is named twice", layer.plane));
                 }
+                if options.off.contains(&layer.plane) {
+                    return Err(format!(
+                        "plane {} is named both as a layer and as --off",
+                        layer.plane
+                    ));
+                }
                 options.layers.push(layer);
+            }
+            "--off" => {
+                let text = value("--off")?;
+                let id: u32 = text.parse().map_err(|_| format!("bad number {text}"))?;
+                if options.layers.iter().any(|l| l.plane == id) {
+                    return Err(format!("plane {id} is named both as a layer and as --off"));
+                }
+                if options.off.contains(&id) {
+                    return Err(format!("plane {id} is named twice"));
+                }
+                options.off.push(id);
             }
             "--hold-ms" => {
                 let text = value("--hold-ms")?;
@@ -694,6 +744,39 @@ fn expect_lines(layers: &[Layer], output: (u32, u32)) -> Vec<String> {
         }
     }
     lines
+}
+
+/// The `EXPECT` lines for the CRTC background: only when the primary plane is
+/// switched off, up to two screen corners that no layer covers, expected
+/// black (the assumed tidss default background colour; inferred, not
+/// measured).
+fn background_lines(
+    layers: &[Layer],
+    off: &[u32],
+    primary: u32,
+    output: (u32, u32),
+) -> Vec<String> {
+    if !off.contains(&primary) || output.0 == 0 || output.1 == 0 {
+        return Vec::new();
+    }
+    let (w, h) = (i64::from(output.0), i64::from(output.1));
+    [
+        ("tl", 0, 0),
+        ("br", w - 1, h - 1),
+        ("tr", w - 1, 0),
+        ("bl", 0, h - 1),
+    ]
+    .into_iter()
+    .filter(|&(_, x, y)| !layers.iter().any(|l| covers(l, x, y)))
+    .take(2)
+    .map(|(name, x, y)| {
+        format!(
+            "EXPECT phase=commit \"background-{name}\" x={x} y={y} fx={:.4} fy={:.4} rgb=#000000",
+            x as f64 / w as f64,
+            y as f64 / h as f64,
+        )
+    })
+    .collect()
 }
 
 /// One check's outcome: `Ok` if accepted, the errno otherwise.
@@ -1313,7 +1396,15 @@ fn check_cursor(
 
 /// Checks every layer against the plane's properties before anything is
 /// sent.
-fn validate(ctx: &Ctx, layers: &[Layer], allow_cursor: bool) -> Result<(), String> {
+fn validate(ctx: &Ctx, layers: &[Layer], off: &[u32], allow_cursor: bool) -> Result<(), String> {
+    for id in off {
+        let plane = ctx
+            .plane(*id)
+            .ok_or(format!("plane {id} is not a plane of the CRTC"))?;
+        for name in ["FB_ID", "CRTC_ID"] {
+            prop(&plane.props, name).map_err(|_| format!("plane {id} has no {name}"))?;
+        }
+    }
     for layer in layers {
         let plane = ctx
             .plane(layer.plane)
@@ -1347,6 +1438,7 @@ fn validate(ctx: &Ctx, layers: &[Layer], allow_cursor: bool) -> Result<(), Strin
 fn layers_request(
     ctx: &Ctx,
     layers: &[Layer],
+    off: &[u32],
     fbs: &[framebuffer::Handle],
     modeset: bool,
 ) -> Result<AtomicModeReq, String> {
@@ -1374,6 +1466,19 @@ fn layers_request(
             }
         }
     }
+    for id in off {
+        let plane = ctx.plane(*id).ok_or("plane")?;
+        req.add_property(
+            plane.handle,
+            prop(&plane.props, "FB_ID").map_err(fail("plane"))?.handle,
+            property::Value::Framebuffer(None),
+        );
+        req.add_property(
+            plane.handle,
+            prop(&plane.props, "CRTC_ID").map_err(fail("plane"))?.handle,
+            property::Value::CRTC(None),
+        );
+    }
     Ok(req)
 }
 
@@ -1382,9 +1487,11 @@ fn crtc_active_now(ctx: &Ctx) -> Result<bool, String> {
     Ok(prop(&props, "ACTIVE").map_err(fail("crtc"))?.value != 0)
 }
 
-fn state_lines(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
-    for layer in layers {
-        let Some(plane) = ctx.plane(layer.plane) else {
+fn state_lines(ctx: &Ctx, layers: &[Layer], off: &[u32]) -> Result<(), String> {
+    let ids = layers.iter().map(|l| l.plane).chain(off.iter().copied());
+    for id in ids {
+        let layer = layers.iter().find(|l| l.plane == id);
+        let Some(plane) = ctx.plane(id) else {
             continue;
         };
         let now = named_properties(&ctx.card, plane.handle).map_err(fail("plane props"))?;
@@ -1403,7 +1510,7 @@ fn state_lines(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
                 }
             }
         }
-        if layer.blend.is_some() {
+        if layer.is_some_and(|l| l.blend.is_some()) {
             if let Some(p) = now.get("pixel blend mode") {
                 line.push_str(&format!(" blend={}", p.value));
             }
@@ -1414,17 +1521,18 @@ fn state_lines(ctx: &Ctx, layers: &[Layer]) -> Result<(), String> {
 }
 
 /// The planes whose state is saved and restored: every layer's plane (a
-/// cursor plane included) and the primary plane.
-fn saved_plane_ids(layers: &[Layer], primary: u32) -> Vec<u32> {
+/// cursor plane included), every `--off` plane and the primary plane.
+fn saved_plane_ids(layers: &[Layer], off: &[u32], primary: u32) -> Vec<u32> {
     let mut ids: Vec<u32> = layers.iter().map(|l| l.plane).collect();
+    ids.extend_from_slice(off);
     ids.push(primary);
     ids.sort_unstable();
     ids.dedup();
     ids
 }
 
-fn save(ctx: &Ctx, layers: &[Layer], was_active: bool) -> Saved {
-    let ids = saved_plane_ids(layers, ctx.planes[ctx.primary].id());
+fn save(ctx: &Ctx, layers: &[Layer], off: &[u32], was_active: bool) -> Saved {
+    let ids = saved_plane_ids(layers, off, ctx.planes[ctx.primary].id());
     let mut values = Vec::new();
     for id in ids {
         let Some(plane) = ctx.plane(id) else { continue };
@@ -1490,7 +1598,7 @@ fn session(
     flags: AtomicCommitFlags,
     buffers: &mut Vec<Fb>,
 ) -> Result<(), String> {
-    validate(ctx, &options.layers, options.allow_cursor)?;
+    validate(ctx, &options.layers, &options.off, options.allow_cursor)?;
     let primary = &ctx.planes[ctx.primary];
     println!(
         "START crtc_active={} primary={} primary_fb={}",
@@ -1498,7 +1606,10 @@ fn session(
         primary.id(),
         prop(&primary.props, "FB_ID").map_or(0, |p| p.value)
     );
-    let saved = save(ctx, &options.layers, was_active);
+    let saved = save(ctx, &options.layers, &options.off, was_active);
+    for id in &options.off {
+        println!("LAYER plane={id} off");
+    }
     let mut fbs = Vec::new();
     for layer in &options.layers {
         let cursor = ctx
@@ -1517,7 +1628,7 @@ fn session(
         buffers.push(fb);
     }
     let modeset = !was_active;
-    let req = layers_request(ctx, &options.layers, &fbs, modeset)?;
+    let req = layers_request(ctx, &options.layers, &options.off, &fbs, modeset)?;
     println!(
         "{}",
         result_line(
@@ -1529,14 +1640,17 @@ fn session(
         println!("CRTC active={}", u8::from(crtc_active_now(ctx)?));
         return Ok(());
     }
-    let req = layers_request(ctx, &options.layers, &fbs, modeset)?;
+    let req = layers_request(ctx, &options.layers, &options.off, &fbs, modeset)?;
     println!("{}", result_line("COMMIT", ctx.commit(flags, req)));
     for line in expect_lines(&options.layers, ctx.output) {
         println!("{line}");
     }
+    for line in background_lines(&options.layers, &options.off, primary.id(), ctx.output) {
+        println!("{line}");
+    }
     std::thread::sleep(Duration::from_millis(options.hold_ms));
     println!("HOLD ms={}", options.hold_ms);
-    state_lines(ctx, &options.layers)?;
+    state_lines(ctx, &options.layers, &options.off)?;
     println!("CRTC active={}", u8::from(crtc_active_now(ctx)?));
 
     // Primary alone at 1:1, the other layer planes off, rotation 0.
@@ -1560,11 +1674,16 @@ fn session(
     if let Some(rotation) = primary.props.get("rotation") {
         req.add_property(primary.handle, rotation.handle, raw(ROTATE_0));
     }
-    for layer in &options.layers {
-        if layer.plane == primary.id() {
+    let others = options
+        .layers
+        .iter()
+        .map(|l| l.plane)
+        .chain(options.off.iter().copied());
+    for id in others {
+        if id == primary.id() {
             continue;
         }
-        if let Some(plane) = ctx.plane(layer.plane) {
+        if let Some(plane) = ctx.plane(id) {
             req.add_property(
                 plane.handle,
                 prop(&plane.props, "FB_ID").map_err(fail("plane"))?.handle,
@@ -1694,8 +1813,61 @@ mod tests {
             layer("plane=77,format=AR24,src=64x64,dst=0,0,64x64"),
             layer("plane=31,format=XR24,src=64x64,dst=0,0,64x64"),
         ];
-        assert_eq!(saved_plane_ids(&ls, 31), vec![31, 77]);
-        assert_eq!(saved_plane_ids(&ls[..1], 31), vec![31, 77]);
+        assert_eq!(saved_plane_ids(&ls, &[], 31), vec![31, 77]);
+        assert_eq!(saved_plane_ids(&ls[..1], &[], 31), vec![31, 77]);
+        assert_eq!(saved_plane_ids(&ls[..1], &[41, 31], 31), vec![31, 41, 77]);
+    }
+
+    #[test]
+    fn parses_off() {
+        let o = args(&format!("--layer {NV12_LAYER} --off 31 --off 5")).unwrap();
+        assert_eq!(o.off, vec![31, 5]);
+        assert!(args(&format!("--layer {NV12_LAYER}"))
+            .unwrap()
+            .off
+            .is_empty());
+        // Order does not matter for the conflict check.
+        for text in [
+            format!("--off 42 --layer {NV12_LAYER}"),
+            format!("--layer {NV12_LAYER} --off 42"),
+        ] {
+            assert!(args(&text).unwrap_err().contains("both"));
+        }
+        assert!(args(&format!("--layer {NV12_LAYER} --off 31 --off 31"))
+            .unwrap_err()
+            .contains("twice"));
+        assert!(args(&format!("--layer {NV12_LAYER} --off x")).is_err());
+        assert!(args(&format!("--layer {NV12_LAYER} --off"))
+            .unwrap_err()
+            .contains("needs a value"));
+        // An off plane alone is not a request.
+        assert!(args("--off 31").unwrap_err().contains("--layer"));
+        assert!(USAGE.contains("--off PLANE_ID"));
+    }
+
+    #[test]
+    fn background_lines_only_with_primary_off() {
+        let q = layer("plane=41,format=XR24,src=64x64,dst=100,100,200x200,pattern=quadrants");
+        let ls = [q];
+        let lines = background_lines(&ls, &[31], 31, (800, 480));
+        assert_eq!(
+            lines,
+            [
+                "EXPECT phase=commit \"background-tl\" x=0 y=0 fx=0.0000 fy=0.0000 rgb=#000000",
+                "EXPECT phase=commit \"background-br\" x=799 y=479 fx=0.9988 fy=0.9979 rgb=#000000",
+            ]
+        );
+        // Primary not off: none, whatever else is off.
+        assert!(background_lines(&ls, &[], 31, (800, 480)).is_empty());
+        assert!(background_lines(&ls, &[55], 31, (800, 480)).is_empty());
+        // A covered corner is skipped and the next one taken.
+        let full = layer("plane=41,format=XR24,src=64x64,dst=0,0,800x240,pattern=quadrants");
+        let lines = background_lines(&[full], &[31], 31, (800, 480));
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("background-br") && lines[1].contains("background-bl"));
+        // Fully covered: nothing.
+        let all = layer("plane=41,format=XR24,src=64x64,dst=0,0,800x480,pattern=quadrants");
+        assert!(background_lines(&[all], &[31], 31, (800, 480)).is_empty());
     }
 
     #[test]
