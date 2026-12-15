@@ -73,6 +73,50 @@ warnings from this module):
 
 CI does not build this module.
 
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only. Nothing was run on any board or emulator; no hardware result.
+
+| Item | Value |
+|---|---|
+| Zephyr | `git -C /opt/zephyrproject/zephyr describe --long`: `v4.5.0-0-g41d10b59730` (VERSION 4.5.0) |
+| Zephyr SDK | 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west` |
+
+Verdin command (run from the workspace, `/opt/zephyrproject`; `<repo>` is the
+repository, `<build-dir>` a directory outside the tracked tree):
+
+```sh
+west build -p always -b verdin_imx95/mimx9596/m7 -d <build-dir> \
+    <repo>/zephyr-drivers/imx95_ldb/samples/probe -- \
+    -DBOARD_ROOT=<repo>/tests/board \
+    -DZEPHYR_EXTRA_MODULES=<repo>/zephyr-drivers/imx95_ldb \
+    -DZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR
+```
+
+The EVK command is the one under "Build" above (with `-p always -d <build-dir>`).
+
+| Target | Configuration | Exit | FLASH | RAM |
+|---|---|---|---|---|
+| `verdin_imx95/mimx9596/m7` | default | 0 | 27,592 B | 5,224 B |
+| `verdin_imx95/mimx9596/m7` | `-DCONFIG_IMX95_LDB_HW_ACCESS=y` | 0 | 27,888 B | 5,224 B |
+| `imx95_evk/mimx9596/m7` | default | 0 | 28,668 B | 5,224 B |
+| `imx95_evk/mimx9596/m7` | `-DCONFIG_IMX95_LDB_HW_ACCESS=y` | 0 | 28,968 B | 5,224 B |
+
+No compiler warnings in any of the four builds. In each, `drivers/imx95_ldb.c`
+was compiled from the module (`modules/imx95_ldb/.../drivers/imx95_ldb.c.obj`
+in the build tree); the sample links against it. The EVK results equal the
+2026-11-29 record above, byte for byte.
+
+Verdin: without an LDB node `CONFIG_IMX95_LDB` is off, the module is not
+compiled and the sample fails on `#include <imx95_ldb.h>`. The sample
+therefore has `samples/probe/boards/verdin_imx95_mimx9596_m7.overlay`, which
+includes the EVK overlay: that overlay uses only the SoC dtsi nodes (`dpu`,
+`scmi_clk`, `disp_mix`), none a board label, so no display label was added to
+the Verdin board. The Verdin overlay only makes the sample compile; it makes
+no claim that the M7 may own the display on the Verdin (Linux drives it).
+FLASH is smaller than on the EVK because the Verdin board has fewer
+peripherals.
+
 ## What the driver does
 
 At init it reads the devicetree instance and computes a *plan*: the register
