@@ -74,7 +74,7 @@ rejected, what it does not cover.
   descriptor the kernel installs for a DRM `OUT_FENCE_PTR` request
   (`docs/fences/out-fence-request.md`, option (d)) and holds the kernel
   ioctls of the in-fence sources (`sw_sync`, `dma_buf`, `sync_file`,
-  `vgem`); its crate docs in `src/lib.rs` list every `unsafe` use. Check with
+  `vgem`, `panthor`); its crate docs in `src/lib.rs` list every `unsafe` use. Check with
   `grep -rL 'forbid(unsafe_code)' crates/*/src/lib.rs backends/*/src/lib.rs`
   (only `composition-ffi` and `composition-fd` may be listed). The workspace
   default is `unsafe_code = "deny"`.

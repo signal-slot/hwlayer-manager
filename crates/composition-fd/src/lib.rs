@@ -23,7 +23,10 @@
 //! they control, so that they need no `unsafe` of their own, and the
 //! [`vgem`] module, the same for kernels without `CONFIG_SW_SYNC`: a fence
 //! attached to a `vgem` buffer and signalled on demand, exported as a
-//! `sync_file` through [`dma_buf`].
+//! `sync_file` through [`dma_buf`]. The [`panthor`] module is a real GPU
+//! producer for boards with neither: a Mali CSF job that waits on a 64-bit
+//! value this crate owns, its fence exported as a `sync_file`
+//! (`docs/fences/panthor-producer-nanopc-t6-2026-12-15.md`, sections 5-6).
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -50,11 +53,27 @@
 //!   argument struct to its request, and one `from_raw_fd` adopting the
 //!   dma-buf descriptor `DRM_IOCTL_PRIME_HANDLE_TO_FD` installs; its test
 //!   module adds a `poll` declaration and call for the ignored kernel round
-//!   trip.
+//!   trip;
+//! - `panthor` (Linux only): its own `ioctl` declaration and `extern "C"`
+//!   declarations of `mmap` (glibc's `mmap64` on 32-bit targets) and
+//!   `munmap`; one call site in `drm_ioctl` shared by `DRM_IOCTL_GET_CAP`,
+//!   `DRM_IOCTL_GEM_CLOSE`, `DRM_IOCTL_SYNCOBJ_CREATE`,
+//!   `DRM_IOCTL_SYNCOBJ_DESTROY`, `DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD` and the
+//!   panthor `DEV_QUERY`, `VM_CREATE`, `VM_DESTROY`, `VM_BIND`, `BO_CREATE`,
+//!   `BO_MMAP_OFFSET`, `GROUP_CREATE`, `GROUP_DESTROY`, `GROUP_SUBMIT` and
+//!   `GROUP_GET_STATE`; the private `unsafe trait DrmArg` and its fifteen
+//!   `unsafe impl`s that tie each argument struct to its request (four of
+//!   them carry user pointers, built only from live locals); one `mmap` and
+//!   one `munmap` call for the one-page buffer; one volatile read and one
+//!   volatile write site in that mapping (the wait value, the status word,
+//!   the command streams); and one `from_raw_fd` adopting the `sync_file`
+//!   descriptor `DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD` installs. It reuses
+//!   `vgem::driver_name` for `DRM_IOCTL_VERSION`. Its test module adds a
+//!   `poll` declaration and call for the ignored kernel round trip.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
-//! tests; the kernel is simulated by a test-only writer, and the `sw_sync`
-//! and `vgem` round trips are `#[ignore]`d tests.
+//! tests; the kernel is simulated by a test-only writer, and the `sw_sync`,
+//! `vgem` and `panthor` round trips are `#[ignore]`d tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -70,6 +89,9 @@ pub mod dma_buf;
 
 #[cfg(target_os = "linux")]
 pub mod vgem;
+
+#[cfg(target_os = "linux")]
+pub mod panthor;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
