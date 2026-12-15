@@ -1,7 +1,7 @@
 # Mali G610 under panthor as a producer fence source on the NanoPC-T6: source reading and design sketch
 
-Plan #455, item `panthor-fence-source`, 2026-12-15. The board survey sections
-at the end are placeholders for item `panthor-board-survey`.
+Plan #455, items `panthor-fence-source` and `panthor-board-survey`, 2026-12-15. Sections 7 and 8
+hold the board observations and section 6 the final verdict.
 
 The NanoPC-T6 boards have neither `sw_sync` nor `vgem`
 ([`vgem-board-survey-2026-12-14.md`](vgem-board-survey-2026-12-14.md),
@@ -11,13 +11,13 @@ because neither source can signal an error. This page asks whether the GPU
 (Mali G610, kernel driver `panthor`) can give a real producer fence as a
 `sync_file` in their place, and sketches how drm-harness would use one.
 
-**Nothing on this page was run, measured or seen on a board.** <!-- claims-ok -->
+Sections 1 to 5 were read from source on the host and nothing in them was run on a board. <!-- claims-ok -->
+Sections 7 and 8 are `observed (<board>, 2026-12-15)` from read-only surveys.
 Every claim is tagged `read from source (v6.18.55)`, `read from source (Mesa 26.3.2)`,
-`read from source (drm 0.15.0)`, `read from source (repo)` or `inferred`.
-There are no `observed` rows yet; the board item adds them.
+`read from source (drm 0.15.0)`, `read from source (repo)`, `observed` or `inferred`.
 This is portability evidence only. It makes no M1, M2 or M3 claim.
 
-**Short result (preliminary, pending the board survey).** Yes, by raw panthor
+**Short result (source reading; the final verdict is section 6: feasible with conditions).** Yes, by raw panthor
 ioctls (option (a) below). A job whose command stream waits on a 64-bit value
 in a buffer the producer owns gives a `sync_file` that stays unsignalled until
 the producer writes that value, and the producer can end it with an error
@@ -247,90 +247,112 @@ Board checks that the code item would need (not run here): the wait job holds
 and the release ends it; a CPU-write release; the error status after
 `GROUP_DESTROY`; the actual hold before the timeout.
 
-## 6. Preliminary feasibility verdict (pending the board survey)
+## 6. Feasibility verdict (final, after the board survey)
 
-**Feasible by option (a), with a hold cap of about 4000 ms (inferred)**, provided the
-board shows: a render node bound to `panthor`, the GPU firmware loaded
-(panthor probed without error), `DRM_CAP_SYNCOBJ` 1 on that node, and the
-lease user able to open it. Then F1, F2 and F4 can run with `--hold-ms` up to
-4000 and F3a can run at all, with a real GPU-scheduler fence instead of a
-software timeline. The board kernels' panthor matching upstream `v6.18.55` /
-`v6.18.65` in the functions cited is an assumption until the board item
-records the kernel and driver. (inferred)
+**Feasible with conditions** (portability evidence only, no M1-M3 claim).
 
-## 7. Board survey: nanopc-t6 (placeholder)
+What the surveys showed (sections 7 and 8): on both boards a render node is
+bound to `panthor` 1.5.0, the CSF firmware loaded without a panthor error,
+`DRM_CAP_SYNCOBJ` and the timeline cap are 1, `CONFIG_SYNC_FILE=y`, and the
+lease user (root) can open the node. The conditions of the preliminary verdict
+hold on both boards. What is not shown: no GPU job was ever submitted, so no
+real job fence, wait, release or error status was seen. Exporting the
+syncobj of a job needs a submit.
 
-To be filled by item `panthor-board-survey`, after `t6-liftoff-rerun`.
-Read-only: no installs, no module loads, no package changes, no change to
-kernel, DRM, udev or seat settings; no `sudo` unless a read needs it, and then
-recorded. Record the date and `uname -r` with every result; tag each row
-`observed (YYYY-MM-DD)`. Keep addresses, host names and serials out of the
-page. `eglinfo` and `vulkaninfo` open the GPU and may power it up; run them
-only if already installed, and note that they ran.
+What a GPU-backed fence source in drm-harness would need:
 
-```sh
-date -u; uname -r; uname -m
-cat /etc/os-release
-zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_DRM_PANTHOR|CONFIG_SYNC_FILE|CONFIG_SW_SYNC|CONFIG_DRM_VGEM|CONFIG_DRM_SCHED' \
-  || grep -E 'CONFIG_DRM_PANTHOR|CONFIG_SYNC_FILE|CONFIG_SW_SYNC|CONFIG_DRM_VGEM|CONFIG_DRM_SCHED' "/boot/config-$(uname -r)"
-ls -l /dev/dri /dev/dri/by-path 2>/dev/null
-for n in /sys/class/drm/card[0-9]* /sys/class/drm/renderD*; do
-  [ -e "$n/device/driver" ] && printf '%s %s\n' "${n##*/}" "$(basename "$(readlink "$n/device/driver")")"
-done
-for n in /sys/class/drm/card[0-9] /sys/class/drm/renderD*; do
-  printf '%s compatible: ' "${n##*/}"; tr '\0' ' ' < "$n/device/of_node/compatible" 2>/dev/null; echo
-done
-grep -E '^panthor ' /proc/modules; modinfo -F filename panthor 2>/dev/null
-ls /lib/firmware/arm/mali/ 2>/dev/null; ls -R /lib/firmware/arm/mali 2>/dev/null | head -20
-journalctl -k -b --no-pager 2>/dev/null | grep -iE 'panthor|mali' | head -40 \
-  || dmesg 2>/dev/null | grep -iE 'panthor|mali' | head -40
-id; ls -l /dev/dri/renderD*
-dpkg -l 2>/dev/null | grep -E 'mesa|libegl|libgbm|vulkan|panfrost' | awk '{print $2, $3}'
-ls /usr/lib/*/dri/ 2>/dev/null | grep -E 'panfrost|panthor|rockchip|kmsro|libgallium' 
-ls /usr/share/vulkan/icd.d/ 2>/dev/null
-command -v eglinfo vulkaninfo glxinfo es2_info 2>/dev/null
-# only if installed (they open the GPU):
-eglinfo -B 2>&1 | head -80
-eglinfo 2>&1 | grep -nE 'platform|EGL_ANDROID_native_fence_sync|EGL_KHR_fence_sync|EGL_KHR_wait_sync' | head -40
-vulkaninfo --summary 2>&1 | head -60
-vulkaninfo 2>&1 | grep -nE 'VK_KHR_external_(fence|semaphore)_fd|VK_KHR_timeline_semaphore|driverName|deviceName' | head -20
-```
+1. **A way to submit a job.** drm-harness must carry its own raw panthor
+   uAPI (option (a), section 5): `VM_CREATE`, `BO_CREATE`, `VM_BIND`,
+   `GROUP_CREATE` of a compute group (no tiler heap), `GROUP_SUBMIT` with a
+   syncobj as out-sync, and `GROUP_DESTROY`. It needs no Mesa, no libdrm and no
+   compiler. That is the only route that works on both boards: nanopc-t6-2 has
+   no Mesa or compiler at all.
+2. **A command stream** the code builds itself: a `SYNC_WAIT` on a value in a
+   producer-owned buffer, with the producer writing the value to release. This
+   was read from source only; the Mali firmware's behaviour on a CPU write to
+   a waited address is unconfirmed (section 9).
+3. **A hold cap of about 4000 ms**, because panthor's job timeout is 5000 ms
+   and keeps running while the queue waits (read from source). `--hold-ms`
+   above that must report BLOCKED, with a reason naming the limit.
+4. **The error case (F3a)** by `GROUP_DESTROY` while the job waits
+   (`-ECANCELED`) or by letting it time out (`-ETIMEDOUT`); both inferred, to be
+   checked on the board first.
+5. **Access**: the render node must be openable (root, or the `render` group),
+   and only the render node, never card0 or card1 master.
+6. **Honest BLOCKED reasons** where the node, the cap, the firmware or the
+   sync_file export is missing, so a board without panthor stays BLOCKED as now.
+7. **Board checks before relying on it** (first board, then second): that the
+   wait job holds, that the release ends it, the error status after
+   `GROUP_DESTROY`, and how long the hold really lasts.
 
-DRM caps by a read-only probe, only if `python3` is already installed. It
-opens render nodes only (a render node never becomes DRM master), asks
-`DRM_IOCTL_GET_CAP` (`_IOWR('d', 0x0c, 16 bytes)`) for `DRM_CAP_SYNCOBJ`
-(0x13) and `DRM_CAP_SYNCOBJ_TIMELINE` (0x14), and closes them:
+Two cheaper, narrower routes exist and do not replace item 1:
 
-```sh
-python3 -I - <<'EOF'
-import fcntl, os, struct
-GET_CAP = (3 << 30) | (16 << 16) | (ord('d') << 8) | 0x0c
-for node in sorted(n for n in os.listdir('/dev/dri') if n.startswith('renderD')):
-    drv = os.path.basename(os.readlink('/sys/class/drm/%s/device/driver' % node))
-    try:
-        fd = os.open('/dev/dri/' + node, os.O_RDWR | os.O_CLOEXEC)
-    except OSError as e:
-        print(node, drv, 'open-failed errno', e.errno); continue
-    for name, cap in (('SYNCOBJ', 0x13), ('SYNCOBJ_TIMELINE', 0x14)):
-        buf = bytearray(struct.pack('QQ', cap, 0))
-        try:
-            fcntl.ioctl(fd, GET_CAP, buf, True)
-            print(node, drv, name, struct.unpack('QQ', buf)[1])
-        except OSError as e:
-            print(node, drv, name, 'errno', e.errno)
-    os.close(fd)
-EOF
-```
+- The first board has Mesa 25.0.7 with `EGL_ANDROID_native_fence_sync`
+  (observed). A GL client could export a real GPU fence from it, but with no
+  hold and no error (option (b)); that could only give a quick real fence
+  there, not F1/F2/F4 with a hold, and not F3a. The second board has no Mesa.
+- Vulkan (option (c)) is not available on either board (no ICD).
 
-Results: _not yet run_.
+Section 3 was read from Mesa 26.3.2 and the first board has 25.0.7; this does
+not change the verdict, because the recommended route does not use Mesa.
+The kernel readings (v6.18.55) match the first board's kernel exactly and the
+second board's one stable release later.
 
-## 8. Board survey: nanopc-t6-2 (placeholder)
+## 7. Board survey: nanopc-t6
 
-To be filled by item `panthor-board-survey`. Same rules and the same commands
-as section 7, unchanged, on the second NanoPC-T6 (kernel `6.18.65` per the
-2026-12-14 survey; record it again).
+Read-only, over ssh, 2026-12-15 (after the liftoff rerun, same boot). Raw redacted outputs
+are in [`panthor-producer-nanopc-t6-2026-12-15/nanopc-t6/`](panthor-producer-nanopc-t6-2026-12-15/nanopc-t6/).
+Nothing was installed, loaded or changed, no display commit, no reboot, card0 not
+opened. The probe (GET_VERSION, GET_CAP, one syncobj) is the same `probe.py` as on
+the second board, run through python3 on stdin; nothing was left on the board.
 
-Results: _not yet run_.
+- observed (nanopc-t6, 2026-12-15): kernel `6.18.55-current-rockchip64`, aarch64, Armbian 26.8.10 (trixie), boot at 2026-12-15 01:54 UTC (`uname.txt`).
+- observed (nanopc-t6, 2026-12-15): `CONFIG_DRM_PANTHOR=m`, `CONFIG_DRM_PANFROST=m`, `CONFIG_DRM_SCHED=m`, `CONFIG_SYNC_FILE=y`, `# CONFIG_SW_SYNC is not set`, `# CONFIG_DRM_VGEM is not set` (`config.txt`).
+- observed (nanopc-t6, 2026-12-15): panthor is card1 + renderD128 (by-path `platform-fb000000.gpu-card` / `-render`, DRIVER=panthor, compatible `rockchip,rk3588-mali`); card0 is rockchip-drm. Module `panthor` loaded (`dri.txt`, `dri-sysfs.txt`).
+- observed (nanopc-t6, 2026-12-15): the lease user is root (uid 0), so it can open renderD128 (mode crw-rw---- root:render); a non-root user would need the `render` group (`dri.txt`).
+- observed (nanopc-t6, 2026-12-15): kernel log: `Mali-G610 id 0xa867`, `CSF FW using interface v1.5.0`, `Initialized panthor 1.5.0 for fb000000.gpu on minor 1`, "Firmware protected mode entry not be supported, ignoring"; no panthor error line (`dmesg.txt`). Firmware files for several Mali architectures sit under `/lib/firmware/arm/mali/`.
+- observed (nanopc-t6, 2026-12-15): **this board has Mesa**: Debian packages `libegl-mesa0`, `libgbm1`, `libgl1-mesa-dri`, `mesa-libgallium` at `25.0.7-2+deb13u1`, libdrm `2.4.124-2` (with `-dev`), `libvulkan1` (loader 1.4.309). The dri directory has `panfrost_dri.so`, `panthor_dri.so`, `rockchip_dri.so`. No Mesa Vulkan driver package, and no Vulkan ICD directory (`packages.txt`; the loader version string is partly redacted there by the IP rule).
+- observed (nanopc-t6, 2026-12-15): `gcc` and `cc` are present, `python3` is present; `eglinfo`, `es2_info` and `glxinfo` exist only under the Debian arch-suffixed name `*.aarch64-linux-gnu` (from `mesa-utils-bin`); `vulkaninfo` and `modetest` are missing (`tools.txt`).
+- observed (nanopc-t6, 2026-12-15): `eglinfo.aarch64-linux-gnu -p surfaceless` (already installed; surfaceless only, which opens the render node, not card0): EGL 1.5, vendor Mesa Project, renderer `Mali-G610 (Panfrost)`, Mesa `25.0.7-2+deb13u1`, and the surfaceless display extension list holds **`EGL_ANDROID_native_fence_sync`**, `EGL_KHR_fence_sync` and `EGL_KHR_wait_sync` (`eglinfo.txt`).
+- observed (nanopc-t6, 2026-12-15): `VK_KHR_external_fence_fd` and `VK_KHR_external_semaphore_fd` are not observable: no `vulkaninfo`, no Mesa Vulkan ICD (panvk) installed.
+- observed (nanopc-t6, 2026-12-15): probe on renderD128: GET_VERSION `panthor 1.5.0` "Panthor DRM driver"; `DRM_CAP_SYNCOBJ` = 1; `DRM_CAP_SYNCOBJ_TIMELINE` = 1; one unsignalled, never-submitted syncobj: CREATE ok, HANDLE_TO_FD with EXPORT_SYNC_FILE returned **EINVAL**, DESTROY ok (`probe-output.txt`).
+- observed (nanopc-t6, 2026-12-15): a Mesa 26.2.1 source/build tree and GL test binaries from earlier yakogl work exist under root's home (library files found by `find`); they were not run.
+- inferred: EINVAL on the empty syncobj is the expected "no fence attached yet" answer, as on the second board; it says nothing against a real job fence.
+- inferred: unlike the second board, EGL fence export (option (b)) is observable here today: a GL client on surfaceless Panfrost can call `eglCreateSyncKHR(EGL_SYNC_NATIVE_FENCE_ANDROID)` and `eglDupNativeFenceFDANDROID`. Not tried, because it submits a GPU job (non-goal for this read-only survey).
+
+### Difference from the source reading
+
+- observed vs read from source: the board's Mesa is **25.0.7** (Debian), not the 26.3.2 section 3 was read from. The EGL extension `EGL_ANDROID_native_fence_sync` is there on 25.0.7, so the option (b) conclusion needs no change; the finer details of section 3 (file and function names) are not confirmed for 25.0.7. (read from source: 26.3.2; observed: 25.0.7)
+- observed vs read from source: the kernel is `6.18.55` here and `6.18.65` on the second board; section 2 was read from `v6.18.55`, so it matches this board exactly and the second board one stable release later (not diffed).
+
+Results: see the list above.
+
+## 8. Board survey: nanopc-t6-2
+
+Done by item `survey-t6-2`, 2026-12-15 (read-only, same rules, no re-survey here). Raw redacted
+outputs and the item's notes: [`panthor-producer-nanopc-t6-2026-12-15/nanopc-t6-2/`](panthor-producer-nanopc-t6-2026-12-15/nanopc-t6-2/).
+
+- observed (nanopc-t6-2, 2026-12-15): kernel `6.18.65-current-rockchip64` (`uname.txt`).
+- observed (nanopc-t6-2, 2026-12-15): `CONFIG_DRM_PANTHOR=m`, `CONFIG_DRM_PANFROST=m`, `CONFIG_SYNC_FILE=y`, `# CONFIG_SW_SYNC is not set`, `# CONFIG_DRM_VGEM is not set` (`config.txt`).
+- observed (nanopc-t6-2, 2026-12-15): panthor is card1 + renderD128, DRIVER=panthor, compatible `rockchip,rk3588-mali`; card0 is rockchip-drm.
+- observed (nanopc-t6-2, 2026-12-15): kernel log: `Mali-G610 id 0xa867`, CSF firmware interface v1.5.0, `Initialized panthor 1.5.0 for fb000000.gpu on minor 1`, "Firmware protected mode entry not be supported, ignoring".
+- observed (nanopc-t6-2, 2026-12-15): **no Mesa**: none of libegl1, libgbm1, libgl1-mesa-dri, mesa-vulkan-drivers, libvulkan1 installed; no libEGL, libgbm, libvulkan, panfrost_dri or libGLES file on the root filesystem; no libdrm package. `eglinfo`, `es2_info`, `vulkaninfo`, `modetest`, `gcc` and `cc` are missing, so `EGL_ANDROID_native_fence_sync`, `VK_KHR_external_fence_fd` and `VK_KHR_external_semaphore_fd` are not observable there (`packages.txt`, `tools.txt`).
+- observed (nanopc-t6-2, 2026-12-15): probe on renderD128 (python3 ctypes via stdin; `probe.py`): GET_VERSION `panthor 1.5.0`; `DRM_CAP_SYNCOBJ` = 1; `DRM_CAP_SYNCOBJ_TIMELINE` = 1; syncobj CREATE ok, HANDLE_TO_FD EXPORT_SYNC_FILE EINVAL, DESTROY ok (`probe-output.txt`).
+- inferred: the same reading as for the first board (EINVAL is "no fence attached yet"). The second board has no userspace to submit a job today.
+
+### Comparison
+
+| | nanopc-t6 | nanopc-t6-2 |
+|---|---|---|
+| kernel | 6.18.55 | 6.18.65 |
+| panthor / render node | 1.5.0, renderD128 | 1.5.0, renderD128 |
+| SW_SYNC / VGEM | unset / unset | unset / unset |
+| DRM_CAP_SYNCOBJ / TIMELINE | 1 / 1 | 1 / 1 |
+| syncobj to sync_file, empty | EINVAL | EINVAL |
+| Mesa | 25.0.7 (panfrost, panthor dri) | none |
+| `EGL_ANDROID_native_fence_sync` | present (surfaceless) | not observable |
+| Vulkan ICD / `VK_KHR_external_*_fd` | none / not observable | none / not observable |
+| gcc, python3 | yes, yes | no, yes |
 
 ## 9. Not read, not claimed
 
