@@ -156,8 +156,12 @@ Kconfig options (only with the DPU option on): `IMX95_M7_LATCH_FRAMES`
 `width`, `height`, `pixel-format` (ARGB8888) and a `display-timings` child.
 The timing is a placeholder 640x480@60 (VESA), not the timing of the Verdin
 panel or of any EVK panel. The DDR variant is used because the buffers
-(2.4 MB) do not fit the TCM. The board target is the NXP EVK one; there is no
-Zephyr board for the Verdin iMX95 M7 in this repository yet.
+(2.4 MB) do not fit the TCM. The documented board target is the NXP EVK one. The repository has a Verdin
+iMX95 M7 board, `verdin_imx95/mimx9596/m7` under
+[`tests/board/boards/toradex/verdin_imx95`](../boards/toradex/verdin_imx95)
+(use it with `-DBOARD_ROOT=<repo>/tests/board`). It deliberately has no `ddr`
+variant and no `dpu` node or display labels, so the DPU variant of this app is
+not buildable there (see "Host build 2026-12-15").
 
 ## Build
 
@@ -203,3 +207,34 @@ with no compiler warnings, and the RAM figures were the same as in the table.
 
 These are host builds only. The image was not loaded on any board; no latch,
 interval or latency was measured.
+
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Built on an x86_64 Linux host (the task image) on 2026-12-15 against the
+image's Zephyr workspace `/opt/zephyrproject`: Zephyr `v4.5.0`
+(`git describe --long`: `v4.5.0-0-g41d10b59730`), Zephyr SDK 1.0.1
+(`/opt/zephyr-sdk-1.0.1`, `arm-zephyr-eabi`), west `/opt/zephyr-venv/bin/west`.
+Each command ran from `/opt/zephyrproject` with `-p always` and a build
+directory outside `/tmp` and outside the tracked tree. **Host builds only; the
+image was not loaded on any board and nothing was measured.** No source change
+was needed.
+
+Primary target, Verdin iMX95 M7 (`<repo>` is this repository, `<bd>` a build
+directory):
+
+```sh
+west build -p always -b verdin_imx95/mimx9596/m7 -d <bd> <repo>/tests/board/imx95_m7_latch -- \
+    -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+```
+
+| Target | Configuration | Result (observed) |
+| --- | --- | --- |
+| `verdin_imx95/mimx9596/m7` | default | exit 0, links, no compiler warnings; FLASH 23464 B of 256 KB, RAM 5160 B of 256 KB |
+| `verdin_imx95/mimx9596/m7` | `-DCONFIG_IMX95_M7_LATCH_ENABLE_DPU=y` | not buildable on verdin_imx95 by design: the board has no `dpu` node/display labels and no `ddr` variant, so the `main.c` check "enable the dpu node in a board overlay" and the missing `dpu` devicetree properties fail the compile (exit 1). The board was not changed. |
+| `imx95_evk/mimx9596/m7/ddr` | default | exit 0, links, no compiler warnings; RAM 37928 B of 42 MB |
+| `imx95_evk/mimx9596/m7/ddr` | `-DCONFIG_IMX95_M7_LATCH_ENABLE_DPU=y` | exit 0, links, no compiler warnings; RAM 2593952 B of 42 MB |
+
+The EVK commands are the two commands of the "Build" section with
+`-DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1` added. The EVK RAM figures
+equal those of the 2026-11-28 `v4.5.0` rebuild above. The `cargo check
+--workspace` of the repository passes (this app has no Rust code).
