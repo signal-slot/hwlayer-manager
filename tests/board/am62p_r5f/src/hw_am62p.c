@@ -36,7 +36,7 @@
  * The commits come from one thread (the engine's); the counts are also read
  * in the driver's interrupt, so they change with interrupts locked.
  *
- * Built for the R5F, never run: README.md, "Build record (2026-12-13)".
+ * Built for the R5F; run on 2026-12-15, not passed: README.md, "Status".
  */
 #include <errno.h>
 #include <zephyr/device.h>

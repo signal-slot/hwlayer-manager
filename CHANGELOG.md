@@ -27,7 +27,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Added
 
-- zephyr-drivers/am62p_display, tests/board: yakogl's AM62P display drivers (DSS1, Cadence DSI and D-PHY, SN65DSI8x; yakogl `9975f36e754c`, Apache-2.0) are copied into this repository as an out-of-tree Zephyr module and made 32-bit for the MCU R5F: 32-bit layout assertions in Rust and C, Zephyr's Cortex-R barriered register access in place of plain volatile accesses, compatibles `hwlayer,*`, Kconfig `HWLAYER_AM62P_*`, header `<hwlayer_am62p/…>`. The Rust code is linked through `composition-ffi-staticlib`'s new `am62p-display` feature (one static library, one panic handler). `tests/board/am62p_r5f` and `am62p_r5f_m3_03` use it and build in a VM against Zephyr v4.5.0; not run on a board. The crate is a documented `unsafe` exception (`CONTRIBUTING.md`) (2026-12-13).
+- zephyr-drivers/am62p_display, tests/board: yakogl's AM62P display drivers (DSS1, Cadence DSI and D-PHY, SN65DSI8x; yakogl `9975f36e754c`, Apache-2.0) are copied into this repository as an out-of-tree Zephyr module and made 32-bit for the MCU R5F: 32-bit layout assertions in Rust and C, Zephyr's Cortex-R barriered register access in place of plain volatile accesses, compatibles `hwlayer,*`, Kconfig `HWLAYER_AM62P_*`, header `<hwlayer_am62p/…>`. The Rust code is linked through `composition-ffi-staticlib`'s new `am62p-display` feature (one static library, one panic handler). `tests/board/am62p_r5f` and `am62p_r5f_m3_03` use it and build in a VM against Zephyr v4.5.0; run on a board on 2026-12-15, not passed (see Documentation). The crate is a documented `unsafe` exception (`CONTRIBUTING.md`) (2026-12-13).
 - composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
 - composition-core: structured traces of engine events (2026-11-28).
@@ -117,6 +117,8 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Changed
 
+- scripts: `am62p-r5f-run.sh` takes `container NAME` lines in its stop file: a running Docker container is stopped before the core starts and started again by `restore` (2026-12-15).
+- scripts: `check-no-board-secrets.sh` does not report IPv4 under `zephyr-drivers/am62p_display/`, whose comments cite TRM section numbers; the other patterns still apply there (2026-12-15).
 - tests/board, scripts, docs: the AM62P MCU R5F board tests no longer refer to the showcase (the owner, 2026-12-11). The R5F board target stands in `tests/board` with yakogl's bindings for the display path (disabled on the plain board), new `tests/board/am62p_r5f_hello` builds for it (host build only, not run), `hw_am62p.c` is bound to yakogl's `<yakogl_drv/am62p_dss.h>`, `check-am62p-board-env.sh` reads `YAKOGL_DIR`, and `check-no-showcase-files.sh` is removed. The display images (`am62p_r5f`, `am62p_r5f_m3_03`) do not build: yakogl's display drivers are built for the Cortex-A53 only (`tests/board/am62p_r5f/README.md`) (2026-12-11).
 - composition-core: the capabilities refresh and the device-lost handling are kept off the stack of `commit` and `poll_event`; the engine and the present's plan are built in place, not on the stack (2026-11-21 to 2026-11-23).
 - composition-ffi: capabilities are described in place, and the C engine is built in its storage (2026-11-22).
@@ -134,6 +136,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 ### Documentation
 
+- docs: AM62P display drivers on the MCU R5F, board runs of 2026-12-15: not passed. Linux's `tidss` cleared the R5F driver's VSYNC enable in the shared DSS `common` region (**observed** register value), and a display container drove the DSS at the same time (**observed**) ([am62p-display-r5f-run-report-2026-12-15.md](docs/am62p-display-r5f-run-report-2026-12-15.md)).
 - docs: `platform-capabilities.md` and the sources under `docs/observed/`: topologies read from source for VC4/HVS (BCM2711, BCM2712, rpi-6.18.y), RK3588 VOP2 (vendor kernel) and STM32MP257 LTDC (ST kernel, partial), each tagged **source** (2026-11-28).
 - docs: observed display topology on 2026-11-28 for BCM2712 (Raspberry Pi 5), BCM2711 (CM4, reTerminal) and RK3588 (NanoPC-T6), tagged **observed**; two-plane runs recorded for BCM2711 (CM4), BCM2712 and STM32MP257F-DK (STM32MP257F-DK observed 2026-11-27, re-run 2026-11-28). Physical output was not verified on the BCM2711 and BCM2712 boards (no KVM) (`docs/observed/`).
 - docs: i.MX95 DPU driver read from NXP lf-6.6.52-2.2.2 and compared with the 6.18 reading, tagged **source** (`docs/imx95-dpu-source-6.6.md`).

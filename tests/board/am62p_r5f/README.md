@@ -7,10 +7,15 @@ engine's C API and `backends/twoplane` through eight scenes and prints one
 Status (2026-12-13): **the image builds** from this repository, upstream
 Zephyr and yakogl, with the display drivers of
 [`zephyr-drivers/am62p_display`](../../../zephyr-drivers/am62p_display/README.md)
-(copied from yakogl and made 32-bit). It has not run on a board
-([Build record](#build-record-2026-12-13)). The scene sequence runs on the
-host behind a fake panel (`scripts/check-am62p-r5f-c.sh`,
-`cargo test --workspace`).
+(copied from yakogl and made 32-bit) ([Build record](#build-record-2026-12-13)).
+The scene sequence runs on the host behind a fake panel
+(`scripts/check-am62p-r5f-c.sh`, `cargo test --workspace`).
+
+Board runs (2026-12-15): **not passed**
+([report](../../../docs/am62p-display-r5f-run-report-2026-12-15.md)). Linux's
+`tidss` and the R5F's driver share the DSS `common` interrupt registers, and
+Linux cleared the R5F's VSYNC enable, so commits stopped latching. The panel
+never showed the scenes.
 
 History: an image of this application was built on 2026-11-28 and run on a
 Verdin AM62P on 2026-11-30 (`RESULT PASS`,
