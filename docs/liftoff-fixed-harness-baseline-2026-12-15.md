@@ -4,7 +4,7 @@ Three boards are about to get their first fixed-harness libliftoff crosscheck re
 
 **Host-only page. Every figure is copied from an existing page; nothing was measured, no board or device was used, and no existing page was changed.** The comparison note of 2026-12-14 is not changed, and the new comparison note is another item's.
 
-**Portability evidence only. No M1, M2 or M3 claim is made, and no hardware milestone is claimed.** Each cited run is one device, one kernel and one boot, `TEST_ONLY` only, on synthetic frame shapes. No planner advantage is claimed.
+**This page is portability evidence only (Portability evidence only, in the pages cited). No M1, M2 or M3 claim is made, and no hardware milestone is claimed.** Each cited run is one device, one kernel and one boot, `TEST_ONLY` only, on synthetic frame shapes. No planner advantage is claimed.
 
 Tags: every figure keeps the tag of the page and section it is copied from, written **observed (board, date)**, **read from source**, **inferred** or **not measured**. A statement made on this page itself (a count or a reading of ancestry) is marked **derived here**. Source pages, cited with section numbers:
 
