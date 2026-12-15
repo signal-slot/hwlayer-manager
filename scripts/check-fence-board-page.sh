@@ -261,7 +261,7 @@ for f in "$@"; do
         if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;
-    in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+    in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | panthor-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
         ;;

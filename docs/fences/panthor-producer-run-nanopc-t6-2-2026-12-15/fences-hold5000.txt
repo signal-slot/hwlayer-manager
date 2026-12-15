@@ -1,0 +1,27 @@
+harness version=0.1.0 scenario=fences args="fences --fence-source panthor --hold-ms 5000"
+FENCE-SOURCE panthor reason=opened
+fence_source source=panthor hold_limit_ms=4000
+FENCE-WRITEBACK absent (not used)
+plane 33: IN_FENCE_FD yes
+plane 39: IN_FENCE_FD yes
+plane 45: IN_FENCE_FD yes
+plane 51: IN_FENCE_FD yes
+plane 57: IN_FENCE_FD yes
+plane 63: IN_FENCE_FD yes
+plane 69: IN_FENCE_FD yes
+plane 75: IN_FENCE_FD yes
+crtc 81: OUT_FENCE_PTR yes
+crtc 82: OUT_FENCE_PTR yes
+VERDICT fence-hold BLOCKED fence source panthor cannot hold 5000 ms (the kernel ends a waiting GPU job with an error (ETIMEDOUT), not a signal, after 5000 ms; holds up to 4000 ms)
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-signal message="no connected output"
+VERDICT fence-signal FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-error message="no connected output"
+VERDICT fence-error FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-badfd message="no connected output"
+VERDICT fence-badfd FAIL no connected output
+VERDICT fence-timeout BLOCKED fence source panthor cannot hold 5000 ms (the kernel ends a waiting GPU job with an error (ETIMEDOUT), not a signal, after 5000 ms; holds up to 4000 ms)
+fence_cleanup signalled_to=1 result=ok
+SUMMARY passed=0 failed=3 blocked=2
