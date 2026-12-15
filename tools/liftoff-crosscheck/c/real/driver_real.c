@@ -9,10 +9,14 @@
  * kernel through real libdrm) and then one final TEST_ONLY commit of
  * libliftoff's request. One "frame" line is printed per frame, then "done".
  * A file with "liftoff-composition-layer on" also gets a composition layer
- * per frame (PROTOCOL-real.md, "Composition-layer opt-in").
+ * per frame (PROTOCOL-real.md, "Composition-layer opt-in"). A file with
+ * "liftoff-modeset on" tests a frame whose CRTC is off with a TEST_ONLY
+ * modeset to the preferred mode of a connector of that CRTC instead of
+ * skipping it (PROTOCOL-real.md, "Modeset opt-in").
  *
  * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
- * every buffer, framebuffer and libliftoff object at the end of each frame.
+ * every buffer, framebuffer, mode blob and libliftoff object at the end of
+ * each frame.
  *
  * Standalone: shares no code with driver.c / fake_drm.c (the fake path).
  *
@@ -78,6 +82,9 @@ struct file {
 	/* "liftoff-composition-layer on" (PROTOCOL-real.md): an extra
 	 * libliftoff layer per frame, set as the output's composition layer. */
 	bool composition;
+	/* "liftoff-modeset on" (PROTOCOL-real.md): a frame whose CRTC is off
+	 * is tested with a TEST_ONLY modeset instead of skipped:crtc-inactive. */
+	bool modeset;
 };
 
 static const char *path = "-";
@@ -267,7 +274,7 @@ static void parse_file(struct file *f, FILE *in)
 {
 	char *line = NULL;
 	size_t cap = 0;
-	bool header = false, have_composition = false;
+	bool header = false, have_composition = false, have_modeset = false;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
 	lineno = 0;
@@ -351,6 +358,16 @@ static void parse_file(struct file *f, FILE *in)
 				die("liftoff-composition-layer after a frame");
 			have_composition = true;
 			f->composition = !strcmp(tok[1], "on");
+		} else if (!strcmp(tok[0], "liftoff-modeset")) {
+			/* Opt-in directive of driver_real (PROTOCOL-real.md). */
+			if (n != 2 || (strcmp(tok[1], "on") && strcmp(tok[1], "off")))
+				die("liftoff-modeset needs on or off");
+			if (have_modeset)
+				die("second liftoff-modeset line");
+			if (cur || f->n_frames)
+				die("liftoff-modeset after a frame");
+			have_modeset = true;
+			f->modeset = !strcmp(tok[1], "on");
 		} else if (!strcmp(tok[0], "frame")) {
 			if (n != 3 || strncmp(tok[2], "output=", 7))
 				die("frame needs <name> output=<id>");
@@ -610,6 +627,94 @@ static const char *create_fb(int fd, const struct buffer *b, struct real_fb *fb,
 	return NULL;
 }
 
+/* --- modeset opt-in -------------------------------------------------------- */
+
+/* Id of the property NAME of object OBJ, or 0. */
+static uint32_t find_prop(int fd, uint32_t obj, uint32_t type, const char *name)
+{
+	uint32_t id = 0;
+	drmModeObjectProperties *props = drmModeObjectGetProperties(fd, obj, type);
+	if (!props)
+		return 0;
+	for (uint32_t i = 0; i < props->count_props && !id; i++) {
+		drmModePropertyRes *p = drmModeGetProperty(fd, props->props[i]);
+		if (!p)
+			continue;
+		if (!strcmp(p->name, name))
+			id = p->prop_id;
+		drmModeFreeProperty(p);
+	}
+	drmModeFreeObjectProperties(props);
+	return id;
+}
+
+/* The mode of a TEST_ONLY modeset of an inactive CRTC. */
+struct modeset {
+	uint32_t connector;
+	drmModeModeInfo mode;
+	uint32_t blob; /* MODE_ID blob, destroyed after the frame */
+};
+
+/* The first connector in resource order that is connected and has an encoder
+ * whose possible_crtcs include the CRTC of index CIDX, with its preferred mode
+ * (DRM_MODE_TYPE_PREFERRED, else its first mode). False if there is none. */
+static bool find_modeset(const struct device *d, int cidx, struct modeset *ms)
+{
+	int fd = d->fd;
+	for (int i = 0; i < d->res->count_connectors; i++) {
+		drmModeConnector *c = drmModeGetConnector(fd, d->res->connectors[i]);
+		if (!c)
+			continue;
+		bool usable = false;
+		if (c->connection == DRM_MODE_CONNECTED && c->count_modes > 0) {
+			for (int e = 0; e < c->count_encoders && !usable; e++) {
+				drmModeEncoder *enc = drmModeGetEncoder(fd, c->encoders[e]);
+				if (!enc)
+					continue;
+				usable = (enc->possible_crtcs & (1u << cidx)) != 0;
+				drmModeFreeEncoder(enc);
+			}
+		}
+		if (usable) {
+			int m = 0;
+			for (int k = 0; k < c->count_modes; k++)
+				if (c->modes[k].type & DRM_MODE_TYPE_PREFERRED) {
+					m = k;
+					break;
+				}
+			ms->connector = c->connector_id;
+			ms->mode = c->modes[m];
+			drmModeFreeConnector(c);
+			return true;
+		}
+		drmModeFreeConnector(c);
+	}
+	return false;
+}
+
+/* Adds the connector's CRTC_ID, the CRTC's MODE_ID (a new blob) and ACTIVE=1
+ * to REQ. Returns NULL, or a skip reason (static string, or written to buf). */
+static const char *add_modeset(int fd, uint32_t crtc_id, struct modeset *ms,
+			       drmModeAtomicReq *req, char *buf, size_t buflen)
+{
+	uint32_t conn_crtc = find_prop(fd, ms->connector, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID");
+	uint32_t mode_id = find_prop(fd, crtc_id, DRM_MODE_OBJECT_CRTC, "MODE_ID");
+	uint32_t active = find_prop(fd, crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE");
+	if (!conn_crtc || !mode_id || !active)
+		return "modeset-property";
+	int ret = drmModeCreatePropertyBlob(fd, &ms->mode, sizeof(ms->mode), &ms->blob);
+	if (ret != 0) {
+		ms->blob = 0;
+		snprintf(buf, buflen, "modeset-blob-%s", errno_name(ret < 0 ? -ret : errno));
+		return buf;
+	}
+	if (drmModeAtomicAddProperty(req, ms->connector, conn_crtc, crtc_id) < 0 ||
+	    drmModeAtomicAddProperty(req, crtc_id, mode_id, ms->blob) < 0 ||
+	    drmModeAtomicAddProperty(req, crtc_id, active, 1) < 0)
+		return "modeset-property";
+	return NULL;
+}
+
 /* --- per-frame run --------------------------------------------------------- */
 
 static bool verbose;
@@ -709,9 +814,26 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	uint32_t mode_w = active ? crtc->mode.hdisplay : 0;
 	uint32_t mode_h = active ? crtc->mode.vdisplay : 0;
 	drmModeFreeCrtc(crtc);
+	/* With "liftoff-modeset on", an inactive CRTC is tested with a
+	 * TEST_ONLY modeset to a connector's preferred mode (modeset.blob is
+	 * made once the request exists). */
+	bool do_modeset = false;
+	struct modeset modeset = { 0 };
 	if (!active) {
-		print_skipped(r, index, fr, "crtc-inactive");
-		return;
+		if (!r->f->modeset) {
+			print_skipped(r, index, fr, "crtc-inactive");
+			return;
+		}
+		if (!find_modeset(d, cidx, &modeset)) {
+			print_skipped(r, index, fr, "no-mode");
+			return;
+		}
+		do_modeset = true;
+		mode_w = modeset.mode.hdisplay;
+		mode_h = modeset.mode.vdisplay;
+		fprintf(stderr, PROG ": frame %zu: TEST_ONLY modeset of CRTC %" PRIu32
+			" to connector %" PRIu32 " mode %s (%ux%u)\n",
+			index, fr->output, modeset.connector, modeset.mode.name, mode_w, mode_h);
 	}
 
 	/* Framebuffers, one per distinct buffer id of the frame. */
@@ -831,20 +953,27 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		if (!req)
 			skip = "atomic-alloc";
 	}
+	/* libliftoff keeps what the request holds before liftoff_output_apply
+	 * and adds its planes after it. */
+	if (!skip && do_modeset)
+		skip = add_modeset(fd, fr->output, &modeset, req, reason, sizeof(reason));
+	/* Modeset frames: libliftoff's own test commits and the final one
+	 * carry ALLOW_MODESET; every commit stays TEST_ONLY. */
+	uint32_t flags = do_modeset ? DRM_MODE_ATOMIC_ALLOW_MODESET : 0;
 
 	if (skip) {
 		print_skipped(r, index, fr, skip);
 	} else {
 		struct liftoff_output_apply_options opts = { .timeout_ns = r->timeout_ns };
 		int64_t t0 = now_ns();
-		int ret = liftoff_output_apply(out, req, 0, &opts);
+		int ret = liftoff_output_apply(out, req, flags, &opts);
 		int64_t apply_ns = now_ns() - t0;
 		if (ret != 0) {
 			snprintf(reason, sizeof(reason), "apply-%s", errno_name(ret < 0 ? -ret : ret));
 			print_skipped(r, index, fr, reason);
 		} else {
 			int64_t t1 = now_ns();
-			int tret = drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
+			int tret = drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY | flags, NULL);
 			/* libdrm returns -errno. */
 			int terr = tret < 0 ? -tret : (tret ? EINVAL : 0);
 			int64_t test_ns = now_ns() - t1;
@@ -895,6 +1024,8 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 
 	if (req)
 		drmModeAtomicFree(req);
+	if (modeset.blob)
+		drmModeDestroyPropertyBlob(fd, modeset.blob);
 	for (size_t i = 0; i < n; i++)
 		if (layers[i])
 			liftoff_layer_destroy(layers[i]);

@@ -8,7 +8,9 @@ against a **real** DRM device through real libdrm. The fake path
 the two drivers share no code.
 
 The driver only makes `TEST_ONLY` atomic commits. It never makes a commit
-without `DRM_MODE_ATOMIC_TEST_ONLY`, so the display does not change. It does
+without `DRM_MODE_ATOMIC_TEST_ONLY`, so the display does not change; this holds
+with the modeset opt-in too (below), which only adds
+`DRM_MODE_ATOMIC_ALLOW_MODESET` to `TEST_ONLY` commits. It does
 need DRM master, so the compositor that drives the card must be stopped (or
 switched away) first. Stopping and restoring it is the job of the session
 script, not of the driver.
@@ -20,8 +22,8 @@ liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
                     [--timeout-ns N] [--verbose] FILE.xcheck
 ```
 
-- `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`
-  and `liftoff-composition-layer` records are used. `output`, `plane`, `format`, `profile` and `group`
+- `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`,
+  `liftoff-composition-layer` and `liftoff-modeset` records are used. `output`, `plane`, `format`, `profile` and `group`
   records are parsed and ignored, because the CRTCs and planes come from the
   device.
 - `--device PATH`: the DRM card to open (`O_RDWR`).
@@ -55,7 +57,8 @@ and the `pixel blend mode` values in use. stdout carries only the lines below.
   for example 39 or 50 in the i.MX95 probe topology. If the device has no such
   CRTC, the frame is `skipped:unknown-output`. If the CRTC has no mode set
   (`mode_valid` 0), it is `skipped:crtc-inactive`, because libliftoff only
-  changes plane properties and leaves the CRTC's mode alone.
+  changes plane properties and leaves the CRTC's mode alone. With the modeset
+  opt-in (below), such a frame is tested with a `TEST_ONLY` modeset instead.
 - Each `buffer` that a frame's layers use becomes one dumb buffer
   (`DRM_IOCTL_MODE_CREATE_DUMB`) plus one framebuffer (`drmModeAddFB2`, no
   modifier flag) for that frame. Buffers are made per frame and freed at its
@@ -121,21 +124,73 @@ runs it unchanged. With `on`, per frame:
 `liftoff-crosscheck real --liftoff` accepts the trailing `comp=` and does not
 carry it into its result file.
 
+## Modeset opt-in
+
+```
+liftoff-modeset <on|off>
+```
+
+A header directive of this driver only (lead L-e of
+`docs/liftoff-board-ok3572-c-2026-12-14.md`): at most once, after `origin` and
+before the first `frame` (else exit 1, no stdout: `liftoff-modeset needs on
+or off`, `second liftoff-modeset line`, `liftoff-modeset after a frame`).
+`off` is the default. It is independent of `liftoff-composition-layer`; both
+may be on. As with that directive, the frame file is the only switch, so
+`scripts/liftoff-board-run.sh` runs a copy of a frame file with the line added
+unchanged. `liftoff-crosscheck` (`src/xcheck.rs`) reads the line and drops it.
+The fake driver (`../driver.c`) does not take it: `../fake_drm.c` has no CRTC
+mode state, connectors or encoders, so the path cannot be modelled there.
+
+With `off`, without the line, or for a frame whose CRTC already has a mode,
+nothing changes: same commits, same flags, same lines. With `on`, a frame
+whose CRTC has no mode (`mode_valid` 0), which would be
+`skipped:crtc-inactive`, is tested with a modeset instead:
+
+- Connector: the first connector in `drmModeGetResources` order that is
+  `DRM_MODE_CONNECTED`, has at least one mode, and has an encoder whose
+  `possible_crtcs` include the CRTC (`drmModeGetConnector`, which may probe the
+  connector, as a compositor does at start). None: `skipped:no-mode`.
+- Mode: the connector's first mode with `DRM_MODE_TYPE_PREFERRED`, else its
+  first mode. A `MODE_ID` property blob is made of it
+  (`drmModeCreatePropertyBlob`) and destroyed at the end of the frame.
+- Before `liftoff_output_apply`, the request gets the connector's `CRTC_ID` =
+  the CRTC, the CRTC's `MODE_ID` = the blob and `ACTIVE` = 1. libliftoff keeps
+  what the request holds and adds its plane properties after it (its trial
+  commits roll back to its own cursor only).
+- `liftoff_output_apply(output, req, DRM_MODE_ATOMIC_ALLOW_MODESET, &opts)`:
+  libliftoff's trial commits are `DRM_MODE_ATOMIC_TEST_ONLY | flags`
+  (`device_test_commit` in `device.c` at the pin), so every trial carries the
+  modeset. The final commit is
+  `DRM_MODE_ATOMIC_TEST_ONLY | DRM_MODE_ATOMIC_ALLOW_MODESET`. Nothing is
+  committed: the CRTC stays off.
+- The composition layer (when also on) has the size of that mode.
+- stderr gets one line per such frame: `frame <index>: TEST_ONLY modeset of
+  CRTC <id> to connector <id> mode <name> (<w>x<h>)`.
+- A missing `CRTC_ID`, `MODE_ID` or `ACTIVE` property, or a failed
+  `drmModeAtomicAddProperty`, is `skipped:modeset-property`; a failed blob is
+  `skipped:modeset-blob-<ERRNO>`.
+
+The frame line has no new field: a modeset frame prints `accept`, `reject:…`
+or `skipped:…` like any other. Which frames were tested with a modeset is on
+stderr, and follows from the CRTC state: every frame of a CRTC that was off.
+
 Per frame, the driver does the following:
 
 1. Create the dumb buffers and framebuffers.
 2. Create a liftoff device on the card, register the planes, and create the
    output and the layers.
-3. `liftoff_output_apply(output, req, 0, &opts)`. libliftoff's own trial
+3. `liftoff_output_apply(output, req, 0, &opts)`; for a modeset frame the
+   modeset properties are in `req` first and the flags are
+   `DRM_MODE_ATOMIC_ALLOW_MODESET`. libliftoff's own trial
    commits go to the kernel as `DRM_MODE_ATOMIC_TEST_ONLY` through real libdrm.
    The time this takes is `apply_ns`.
 4. `drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_TEST_ONLY, NULL)` on
-   libliftoff's final request. Its result is the verdict, and its time is
-   `test_ns`.
+   libliftoff's final request (`| DRM_MODE_ATOMIC_ALLOW_MODESET` for a
+   modeset frame). Its result is the verdict, and its time is `test_ns`.
 5. Read `liftoff_layer_get_plane` and `liftoff_layer_needs_composition` for
    each layer.
-6. Free the request, the layers, the output, the liftoff device, the
-   framebuffers and the dumb buffers.
+6. Free the request, the mode blob, the layers, the output, the liftoff
+   device, the framebuffers and the dumb buffers.
 
 Times are `CLOCK_MONOTONIC` wall times on the device, in nanoseconds. A time
 in a report is a dated measurement from such a run.
@@ -187,7 +242,10 @@ Skip reasons:
 | `unsupported-modifier` | buffer modifier other than 0 or `DRM_FORMAT_MOD_INVALID` |
 | `empty-buffer` | buffer width or height 0 |
 | `unknown-output` | no CRTC with the frame's output id on the device |
-| `crtc-inactive` | the CRTC has no mode set |
+| `crtc-inactive` | the CRTC has no mode set (and the modeset opt-in is off) |
+| `no-mode` | modeset opt-in on, CRTC off, and no connected connector with a mode can drive it |
+| `modeset-property` | modeset opt-in on: a connector `CRTC_ID` or CRTC `MODE_ID` / `ACTIVE` property is missing, or adding it to the request failed |
+| `modeset-blob-<ERRNO>` | modeset opt-in on: `drmModeCreatePropertyBlob` of the mode failed |
 | `dumb-<ERRNO>` | `DRM_IOCTL_MODE_CREATE_DUMB` failed |
 | `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take) |
 | `liftoff-device`, `liftoff-planes`, `liftoff-output`, `liftoff-layer`, `liftoff-property` | the libliftoff object or property call failed |
@@ -218,6 +276,7 @@ Regular expression for a frame line (used by `selftest.sh`):
 ```
 
 With the composition-layer opt-in on, `$` is preceded by ` comp=([0-9]+|-)`.
+The modeset opt-in does not change the grammar.
 
 ## Build
 
@@ -252,7 +311,12 @@ reasons), the line grammar, the composition-layer opt-in on
 `../testdata/composition.xcheck` (`comp=-` lines with `on`, unchanged lines
 with `off` and without the line, refusal of a bad, repeated or late
 directive; where the composition layer goes needs a device and is checked
-with the fake driver in `../selftest.sh` only), the usage errors (exit 2),
+with the fake driver in `../selftest.sh` only), the modeset opt-in on
+`../testdata/modeset.xcheck` (the same lines with `on`, `off` and without the
+line, also with both opt-ins on; the new skip reasons fit the grammar; refusal
+of a bad, missing, repeated, late or in-frame directive; the modeset itself
+and `skipped:no-mode` need a device and are checked by no self-test), the
+usage errors (exit 2),
 and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM
 device. `../../build-liftoff-aarch64.test.sh` checks the build script's

@@ -97,6 +97,12 @@ check "pipe request grammar" "" "$bad"
 # "liftoff-composition-layer on"; a frame with more layers than planes gets
 # the composition layer on a plane (comp=), and the line keeps its format
 # without the directive or with "off".
+#
+# The real driver's modeset opt-in ("liftoff-modeset on", real/PROTOCOL-real.md)
+# is not checked here: fake_drm.c has no CRTC mode state (no drmModeGetCrtc,
+# every CRTC counts as on), no connectors or encoders and no MODE_ID / ACTIVE
+# properties, and driver.c does not take the directive. Its device-free part
+# is checked in real/selftest.sh; the modeset itself needs a device.
 comp_input="$here/testdata/composition.xcheck"
 comp_origin="synthetic 2026-12-14 self-test topology of the C drivers' composition-layer opt-in, imitates no device"
 comp_on="result frame=fits output=40 layers=2 apply=ok placed=2 planes=31,32 comp=- deadline=0 origin=$comp_origin

@@ -3,7 +3,8 @@
 # never opens a DRM device: builds it with `build-liftoff-aarch64.sh --host`
 # (arguments are passed on), then checks argument handling, --dry-run output
 # lines word for word, the skip reasons that need no device, the
-# composition-layer opt-in (lines with it on, off and absent), and that a
+# composition-layer opt-in (lines with it on, off and absent), the modeset
+# opt-in (same lines with it on, off and absent; refusals), and that a
 # non-DRM node (/dev/null) is refused before any frame line.
 #
 # Set LIFTOFF_REAL_DRIVER to a built host driver to skip the build.
@@ -145,6 +146,51 @@ check "composition layer on: unknown-buffer line" \
 	"frame 1 beyond-planes liftoff verdict=skipped:unknown-buffer placed=0/3 planes=0:-,1:-,2:- composed=- apply_ns=0 test_ns=0 comp=-" \
 	"$(grep '^frame 1 ' <<<"$out")"
 
+# 3c. Modeset opt-in (PROTOCOL-real.md), ../testdata/modeset.xcheck: the
+#     frame lines are the same with "on", "off" and without the line (the
+#     opt-in adds no field). Without a device no CRTC is looked at, so the
+#     TEST_ONLY modeset itself and skipped:no-mode need a device; the fake
+#     driver (../selftest.sh) cannot model them either: fake_drm has no CRTC
+#     mode state, connectors or encoders.
+ms_input="$here/../testdata/modeset.xcheck"
+ms_lines="frame 0 two-layer liftoff verdict=skipped:dry-run placed=0/2 planes=0:-,1:- composed=- apply_ns=0 test_ns=0
+frame 1 primary-only liftoff verdict=skipped:dry-run placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+done frames=2"
+rc=0
+out="$("$driver" --dry-run "$ms_input" 2>"$scratch/err")" || rc=$?
+check "modeset on: --dry-run lines" "0 $ms_lines" "$rc $out"
+bad=""
+while IFS= read -r line; do
+	case "$line" in
+	"done "*) ;;
+	*) [[ "$line" =~ $re ]] || bad="$line" ;;
+	esac
+done <<<"$out"
+check "modeset on: line grammar" "" "$bad"
+sed 's/^liftoff-modeset on$/liftoff-modeset off/' "$ms_input" >"$scratch/ms-off.xcheck"
+out="$("$driver" --dry-run "$scratch/ms-off.xcheck" 2>"$scratch/err")" || true
+check "modeset off: --dry-run lines" "$ms_lines" "$out"
+grep -v '^liftoff-modeset' "$ms_input" >"$scratch/ms-absent.xcheck"
+out="$("$driver" --dry-run "$scratch/ms-absent.xcheck" 2>"$scratch/err")" || true
+check "modeset absent: --dry-run lines" "$ms_lines" "$out"
+# A skip that needs no device is unchanged by the opt-in.
+sed 's/buffer=101 /buffer=999 /' "$ms_input" >"$scratch/ms-missing.xcheck"
+out="$("$driver" --dry-run "$scratch/ms-missing.xcheck" 2>"$scratch/err")" || true
+check "modeset on: unknown-buffer line" \
+	"frame 0 two-layer liftoff verdict=skipped:unknown-buffer placed=0/2 planes=0:-,1:- composed=- apply_ns=0 test_ns=0" \
+	"$(grep '^frame 0 ' <<<"$out")"
+# With both opt-ins on, the line ends with comp= only.
+sed 's/^liftoff-modeset on$/&\nliftoff-composition-layer on/' "$ms_input" >"$scratch/ms-comp.xcheck"
+out="$("$driver" --dry-run "$scratch/ms-comp.xcheck" 2>"$scratch/err")" || true
+check "modeset and composition layer on: --dry-run lines" \
+	"$(sed '/^frame/s/$/ comp=-/' <<<"$ms_lines")" "$out"
+# The new skip reasons fit the grammar.
+for reason in no-mode modeset-property modeset-blob-EINVAL; do
+	line="frame 0 f liftoff verdict=skipped:$reason placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0"
+	[[ "$line" =~ $re ]] && r=ok || r=bad
+	check "grammar: skipped:$reason" ok "$r"
+done
+
 # 4. Argument handling: exit 2 and a usage line, nothing on stdout.
 usage_case() { # NAME args...
 	local name="$1" rc=0 o
@@ -187,6 +233,18 @@ sed 's/^liftoff-composition-layer on$/&\n&/' "$comp_input" >"$scratch/bad-comp.x
 fatal_case "composition layer: twice" "second liftoff-composition-layer" --dry-run "$scratch/bad-comp.xcheck"
 sed '/^liftoff-composition-layer/d; $a liftoff-composition-layer on' "$comp_input" >"$scratch/bad-comp.xcheck"
 fatal_case "composition layer: after a frame" "after a frame" --dry-run "$scratch/bad-comp.xcheck"
+sed 's/^liftoff-modeset on$/liftoff-modeset yes/' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: bad value" "liftoff-modeset needs on or off" --dry-run "$scratch/bad-ms.xcheck"
+sed 's/^liftoff-modeset on$/liftoff-modeset/' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: no value" "liftoff-modeset needs on or off" --dry-run "$scratch/bad-ms.xcheck"
+sed 's/^liftoff-modeset on$/liftoff-modeset on off/' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: two values" "liftoff-modeset needs on or off" --dry-run "$scratch/bad-ms.xcheck"
+sed 's/^liftoff-modeset on$/&\nliftoff-modeset off/' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: twice" "second liftoff-modeset" --dry-run "$scratch/bad-ms.xcheck"
+sed '/^liftoff-modeset/d; $a liftoff-modeset on' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: after a frame" "liftoff-modeset after a frame" --dry-run "$scratch/bad-ms.xcheck"
+sed '/^liftoff-modeset/d; s/^frame primary-only output=40$/&\nliftoff-modeset on/' "$ms_input" >"$scratch/bad-ms.xcheck"
+fatal_case "modeset: inside a frame" "liftoff-modeset after a frame" --dry-run "$scratch/bad-ms.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"
