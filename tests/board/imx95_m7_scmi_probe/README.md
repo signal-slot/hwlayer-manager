@@ -10,9 +10,11 @@ domains. The repository has the IDs and the permission model from source; this
 program is the M7-side tool that lets a later board session turn those claims
 from **inferred** into **observed**.
 
-Status (2026-11-28): **host build only. It has not run on any board.** No
-result below is a measurement; everything about run-time behaviour is read
-from source or inferred.
+Status (2026-12-15): **host build only (Zephyr v4.5.0, board
+`verdin_imx95/mimx9596/m7`). It has not run on any board.** No result below is
+a measurement; everything about run-time behaviour is read from source or
+inferred. The 2026-11-28 build against an older upstream main is kept below as
+history.
 
 It uses upstream Zephyr only and contains no code from any private or
 showcase repository.
@@ -162,13 +164,15 @@ checked on a Verdin board):
 | Zephyr | <https://github.com/zephyrproject-rtos/zephyr>, tag `v4.5.0` (the pin of `scripts/prepare-zephyr.sh`, see [docs/zephyr-workspace.md](../../../docs/zephyr-workspace.md)) |
 | Zephyr SDK | 1.0.1 (also from `scripts/prepare-zephyr.sh`), toolchain `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
 | west | 1.5.0 |
-| Board target | `imx95_evk/mimx9596/m7` |
+| Board target | `verdin_imx95/mimx9596/m7` (board root `tests/board`); `imx95_evk/mimx9596/m7` also builds |
+| Zephyr commit | `v4.5.0-0-g41d10b59730` (host build 2026-12-15); the 2026-11-28 build used an older upstream main, 4.5.99 |
 
 ## Build
 
 Prepare the workspace and SDK with `scripts/prepare-zephyr.sh` as
-[docs/zephyr-workspace.md](../../../docs/zephyr-workspace.md) describes, then,
-from inside the west workspace:
+[docs/zephyr-workspace.md](../../../docs/zephyr-workspace.md) describes. The
+current Verdin command (Zephyr v4.5.0) is in "Host build 2026-12-15" below.
+The EVK command, from inside the west workspace:
 
 ```sh
 cd "$ZEPHYR_WORKSPACE"
@@ -179,7 +183,7 @@ west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/
 Use a build directory outside the repository and outside `/tmp`. The
 artefact is `<build-dir>/zephyr/zephyr.elf`.
 
-Host build result (2026-11-28, pinned versions above, x86_64 Linux host):
+Host build result (2026-11-28, upstream main 4.5.99, EVK target; history, superseded by the 2026-12-15 record below; x86_64 Linux host):
 builds with no compiler warning; `FLASH` (ITCM) 25,992 B of 256 KiB, `RAM`
 (DTCM) 8,248 B of 256 KiB. CI does not build this program.
 

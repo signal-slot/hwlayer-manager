@@ -5,8 +5,10 @@ Linux-side helper, and the reduced-scope M7 bring-up, a peer to talk to over
 rpmsg. It uses upstream Zephyr only. It contains no code from any private or
 showcase repository.
 
-Status (2026-11-29): **built on the host only. Not run on hardware.** Nothing
-below about run-time behaviour is a measurement; it is read from source.
+Status (2026-12-15): **built on the host only (Zephyr v4.5.0). Not run on
+any board.** Nothing below about run-time behaviour is a measurement; it is
+read from source. The 2026-11-29 build used an older upstream main (below,
+kept as history).
 
 ## What it does
 
@@ -26,28 +28,34 @@ printed on the console as `M7R: error: ...`.
 
 ## Board target and overlay
 
-There is no Verdin iMX95 board in upstream Zephyr. As in
-[`../imx95_m7`](../imx95_m7/README.md), this app builds for the NXP EVK
-target `imx95_evk/mimx9596/m7`. `CMakeLists.txt` uses that app's
+The primary target is `verdin_imx95/mimx9596/m7` (board root `tests/board`,
+`-DBOARD_ROOT=<repo>/tests/board`). It uses
+`boards/verdin_imx95_mimx9596_m7.overlay`. The NXP EVK target
+`imx95_evk/mimx9596/m7` still builds and uses `../imx95_m7`'s
 `boards/imx95_evk_mimx9596_m7.overlay` (mailbox, shared memory, resource table
-address, disabled EVK peripherals) so that both apps share the same addresses;
-it does not copy it. Those are EVK values, to be compared with the target
-board's devicetree before any load (see the other app's README).
+address, disabled EVK peripherals); `CMakeLists.txt` selects it only for
+`imx95_evk*` boards. The Verdin overlay's shared-memory (`0x88000000`) and
+resource-table (`0x88220000`) addresses are the EVK values and are **not
+verified for Verdin**; compare them with the Verdin Linux devicetree before
+any load (see the other app's README). See the 2026-12-15 record below.
 
 The Kconfig values in `prj.conf` follow upstream Zephyr's
 `samples/subsys/ipc/openamp_rsc_table`.
 
 ## Pinned versions
 
-The same pin as `../imx95_m7`: Zephyr commit
-`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`VERSION` 4.5.99), Zephyr SDK
-1.0.1 (`arm-zephyr-eabi`, GCC 14.3.0). The workspace is prepared as
+The same pin as `../imx95_m7`: Zephyr v4.5.0 (`/opt/zephyrproject`,
+`v4.5.0-0-g41d10b59730`), Zephyr SDK 1.0.1 (`arm-zephyr-eabi`, GCC 14.3.0).
+History: the 2026-11-29 build used upstream main commit
+`e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`VERSION` 4.5.99); that is
+upstream main, not the pin. The workspace is prepared as
 [`docs/zephyr-workspace.md`](../../../docs/zephyr-workspace.md) and
 `scripts/prepare-zephyr.sh` document.
 
 ## Build
 
-From inside the west workspace:
+Current command (Verdin, Zephyr v4.5.0): see "Host build 2026-12-15" below.
+The EVK command, from inside the west workspace:
 
 ```sh
 cd "$ZEPHYR_WORKSPACE"
@@ -57,7 +65,7 @@ west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/
 
 The artefact for remoteproc is `<build-dir>/zephyr/zephyr.elf`.
 
-Host build result (2026-11-29, pinned versions above): builds, no warnings.
+Host build result (2026-11-29, upstream main 4.5.99, EVK; history, superseded by the 2026-12-15 record below): builds, no warnings.
 Last lines of the build output:
 
 ```
