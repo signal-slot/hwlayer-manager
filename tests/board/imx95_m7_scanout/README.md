@@ -5,12 +5,13 @@ Zephyr test application for the first hardware step of SoW milestone M2
 Zephyr's generic display API, with per-frame timing of `display_write`.
 
 **Status: nothing here has been run on hardware. All timing and scanout
-results are not measured.** Only host builds were done (observed, 2026-11-28):
-both `west build` commands below succeed, with the DPU option off and on.
-They were built on a Zephyr `main` checkout, not at the pin of
-`scripts/prepare-zephyr.sh`, with the SDK 1.0.1 `arm-zephyr-eabi` toolchain through
-`ZEPHYR_TOOLCHAIN_VARIANT=cross-compile`, and linked images were produced;
-they were not loaded anywhere.
+results are not measured.** Only host builds were done. Current build state
+(observed, 2026-12-15, host build, not run on any board): Zephyr v4.5.0,
+SDK 1.0.1; the default config builds for `verdin_imx95/mimx9596/m7`, and the
+DPU option builds on the EVK DDR target only (see "Host build 2026-12-15").
+An earlier host build (2026-11-28, on a Zephyr `main` checkout, through
+`ZEPHYR_TOOLCHAIN_VARIANT=cross-compile`) is kept below as history; its linked
+images were not loaded anywhere.
 
 ## Who owns the DPU
 
@@ -67,8 +68,9 @@ driver. Neither point has been tested.
 
 The pin comes from `scripts/prepare-zephyr.sh`: Zephyr `v4.5.0`
 (<https://github.com/zephyrproject-rtos/zephyr>), Zephyr SDK 1.0.1. The source
-facts above were read on a Zephyr `main` checkout and not re-read at this tag;
-the DPU driver was merged in May 2026, so it may be newer than `v4.5.0`.
+facts above were read on a Zephyr `main` checkout (2026-11) and not re-read at
+this tag; the DPU driver was merged in May 2026. It builds on `v4.5.0`
+(host build 2026-12-15, below).
 
 ## Overlay
 
@@ -95,10 +97,10 @@ west build -p -b imx95_evk/mimx9596/m7/ddr tests/board/imx95_m7_scanout -- \
     -DCONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y
 ```
 
-Requires a Zephyr workspace at the pin above (`scripts/prepare-zephyr.sh`) and the Zephyr SDK
+Requires a Zephyr workspace at the pin above, v4.5.0 (`scripts/prepare-zephyr.sh`) and the Zephyr SDK
 (`ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`).
 
-Build result (observed, 2026-11-28): default config links with the DPU driver
+History, build result on a Zephyr `main` checkout (observed, 2026-11-28; superseded by the v4.5.0 host build below): default config links with the DPU driver
 not built (RAM use 37904 B); `CONFIG_IMX95_M7_SCANOUT_ENABLE_DPU=y` builds
 `display_socionext_dpu.c` and links (RAM use 4953280 B of 42 MB, mostly the
 frame buffers). This confirms the Kconfig default override keeps the driver
@@ -136,5 +138,5 @@ west build -p always -b imx95_evk/mimx9596/m7/ddr -d $R/target/hb-scanout/evk \
 ```
 
 No source or board change was needed. The 2026-11-28 records above are kept
-(Zephyr `main` e53873cbd0ef); on v4.5.0 the image sizes match them
+(upstream main, an earlier checkout); on v4.5.0 the image sizes match them
 (37904 B vs 37928 B, 4953280 B vs 4953296 B RAM).
