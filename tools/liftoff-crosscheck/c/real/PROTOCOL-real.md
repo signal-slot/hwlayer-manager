@@ -227,9 +227,14 @@ whose CRTC has no mode (`mode_valid` 0), which would be
 `skipped:crtc-inactive`, is tested with a modeset instead:
 
 - Connector: the first connector in `drmModeGetResources` order that is
-  `DRM_MODE_CONNECTED`, has at least one mode, and has an encoder whose
+  `DRM_MODE_CONNECTED`, has at least one mode, has an encoder whose
   `possible_crtcs` include the CRTC (`drmModeGetConnector`, which may probe the
-  connector, as a compositor does at start). None: `skipped:no-mode`.
+  connector, as a compositor does at start), and is not bound to another
+  active CRTC (its current encoder's `crtc_id` is 0, the target, or a CRTC
+  with no mode). None that could drive the CRTC at all: `skipped:no-mode`.
+  Some could, but each drives a different active CRTC:
+  `skipped:modeset-no-free-connector`; nothing is sent, so a `reject` of a
+  modeset frame is not a take-over of another CRTC's output.
 - Mode: the connector's first mode with `DRM_MODE_TYPE_PREFERRED`, else its
   first mode. A `MODE_ID` property blob is made of it
   (`drmModeCreatePropertyBlob`) and destroyed at the end of the frame.
@@ -324,6 +329,7 @@ Skip reasons:
 | `unknown-output` | no CRTC with the frame's output id on the device |
 | `crtc-inactive` | the CRTC has no mode set (and the modeset opt-in is off) |
 | `no-mode` | modeset opt-in on, CRTC off, and no connected connector with a mode can drive it |
+| `modeset-no-free-connector` | modeset opt-in on, CRTC off: a connected connector with a mode could drive it, but every such connector is bound to a different active CRTC |
 | `modeset-property` | modeset opt-in on: a connector `CRTC_ID` or CRTC `MODE_ID` / `ACTIVE` property is missing, or adding it to the request failed |
 | `modeset-blob-<ERRNO>` | modeset opt-in on: `drmModeCreatePropertyBlob` of the mode failed |
 | `dumb-<ERRNO>` | `DRM_IOCTL_MODE_CREATE_DUMB` failed |
@@ -394,9 +400,9 @@ with `off` and without the line, refusal of a bad, repeated or late
 directive; where the composition layer goes needs a device and is checked
 with the fake driver in `../selftest.sh` only), the modeset opt-in on
 `../testdata/modeset.xcheck` (the same lines with `on`, `off` and without the
-line, also with both opt-ins on; the new skip reasons fit the grammar; refusal
-of a bad, missing, repeated, late or in-frame directive; the modeset itself
-and `skipped:no-mode` need a device and are checked by no self-test), the
+line, also with both opt-ins on; the new skip reasons (`no-mode`, `modeset-no-free-connector`, ...) fit the grammar; refusal
+of a bad, missing, repeated, late or in-frame directive; the modeset itself,
+the connector choice, `skipped:no-mode` and `skipped:modeset-no-free-connector` need a device and are checked by no self-test), the
 composition modifier (with `0x0` and AFBC the lines of the composition layer
 on and the `composition-modifier:` stderr line, none without the directive;
 also with `liftoff-modeset` on and off; `comp-layout` fits the grammar;
