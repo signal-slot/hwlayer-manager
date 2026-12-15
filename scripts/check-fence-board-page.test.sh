@@ -216,4 +216,71 @@ mksc; sed -i '/^VERDICT fence-hold/d' "$S"
 run "$S"; check "screen page also gets in-fence rules" 1 'no VERDICT fence-hold'
 mkpage "$P"; run "$P"; check "plain in-fence page unaffected by screen rules" 0 '^ok$'
 
+# ---- panthor source and PANTHOR-PROBE lines ----
+mkpan() {
+    mkpage "$P" tester
+    sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened/;/not a producer/d' "$P"
+    {
+        echo 'PANTHOR-PROBE hold PASS wait job held 500 ms'
+        echo 'PANTHOR-PROBE gpu-release PASS GPU job release ended the wait'
+        echo 'PANTHOR-PROBE cpu-release PASS CPU write release ended the wait'
+        echo 'PANTHOR-PROBE destroy-status PASS status -125 after GROUP_DESTROY'
+        echo 'PANTHOR-PROBE timeout-hold BLOCKED hold limit 4000 ms, job timeout 5000 ms'
+    } >>"$P"
+}
+mkpan; run "$P"; check "panthor good page" 0 '^ok$'
+mkpan; sed -i '/PANTHOR-PROBE/d' "$P"
+run "$P"; check "panthor opened, no probe lines" 0 '^ok$'
+mkpan; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened margin=100/' "$P"
+run "$P"; check "panthor opened with extra field" 0 '^ok$'
+mkpan; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE panthor/' "$P"
+run "$P"; check "panthor without reason=opened" 1 'needs reason=opened'
+for r in panthor-not-present panthor-permission-denied panthor-no-syncobj panthor-group-unusable \
+    panthor-lookup-failed-io panthor-open-failed-busy panthor-setup-failed-dev-query \
+    panthor-setup-failed-vm-create panthor-setup-failed-bo-create panthor-setup-failed-vm-bind \
+    panthor-setup-failed-mmap panthor-setup-failed-group-create; do
+    mkpage "$P" tester BLOCKED; sed -i "s/^FENCE-SOURCE .*/FENCE-SOURCE none reason=$r/;s/PASS ok/BLOCKED $r/" "$P"
+    sed -i 's/fence-hold BLOCKED frame held/fence-hold BLOCKED no source/' "$P"
+    run "$P"; check "panthor reason $r" 0 '^ok$'
+done
+mkpage "$P" tester; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=panthor-bogus/' "$P"
+run "$P"; check "panthor unknown reason" 1 'unknown panthor reason'
+mkpage "$P" tester; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=panthor-setup-failed-frob/' "$P"
+run "$P"; check "panthor unknown setup step" 1 'unknown panthor reason'
+mkpage "$P" tester; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=panthor-not-present/' "$P"
+run "$P"; check "panthor none with PASS verdicts" 1 'PASS although FENCE-SOURCE none reason=panthor'
+mkpan; sed -i 's/PANTHOR-PROBE hold PASS/PANTHOR-PROBE hold MAYBE/' "$P"
+run "$P"; check "probe bad status" 1 'PANTHOR-PROBE hold has no PASS'
+mkpan; sed -i 's/PANTHOR-PROBE hold PASS.*/PANTHOR-PROBE hold PASS/' "$P"
+run "$P"; check "probe empty details" 1 'PANTHOR-PROBE hold has an empty reason'
+mkpan; echo 'PANTHOR-PROBE frob PASS x' >>"$P"
+run "$P"; check "probe unknown check" 1 'unknown check in PANTHOR-PROBE'
+mkpan; echo 'PANTHOR-PROBE hold FAIL again' >>"$P"
+run "$P"; check "probe duplicate" 1 'duplicate PANTHOR-PROBE hold'
+mkpan; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE tester/' "$P"
+run "$P"; check "probe without panthor source" 1 'no panthor FENCE-SOURCE line'
+mkpan; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=panthor-not-present/;s/PASS/BLOCKED/' "$P"
+run "$P"; check "probe BLOCKED with panthor none source" 0 '^ok$'
+mkpan; sed -i 's/timeout-hold BLOCKED/timeout-hold PASS/' "$P"
+run "$P"; check "hold-limit reason as PASS (probe)" 1 'hold-limit reason with PASS'
+mkpan; sed -i 's/fence-timeout PASS ok/fence-timeout PASS hold limit 4000 ms/' "$P"
+run "$P"; check "hold-limit reason as PASS (verdict)" 1 'hold-limit reason with PASS'
+mkpan; sed -i 's/fence-timeout PASS ok/fence-timeout BLOCKED hold 5000 ms over hold limit 4000 ms/' "$P"
+run "$P"; check "hold-limit reason BLOCKED accepted" 0 '^ok$'
+mkpan; sed -i 's/fence-timeout PASS ok/fence-timeout BLOCKED hold over hold limit 5000 ms/' "$P"
+run "$P"; check "hold-limit reason without 4000" 1 'does not name the 4000 ms limit'
+mkpage "$P" sw_sync; sed -i 's/fence-timeout PASS ok/fence-timeout BLOCKED hold limit 3000 ms/' "$P"
+run "$P"; check "hold-limit rule is panthor only" 0 '^ok$'
+mkpage "$P" sw_sync; echo 'PANTHOR-PROBE hold PASS x' >>"$P"
+run "$P"; check "probe line on a sw_sync page" 1 'no panthor FENCE-SOURCE line'
+# implicit-sync page
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened/;/not a producer/d' "$I"
+run "$I"; check "implicit panthor needs no producer sentence" 0 '^ok$'
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE none reason=panthor-no-syncobj/' "$I"
+run "$I"; check "implicit panthor none with PASS" 1 'PASS although FENCE-SOURCE none reason=panthor'
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened/;s/implicit-hold PASS.*/implicit-hold BLOCKED hold limit 4000 ms/' "$I"
+run "$I"; check "implicit hold-limit BLOCKED" 0 '^ok$'
+mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened/;s/implicit-hold PASS.*/implicit-hold PASS hold limit 4000 ms/' "$I"
+run "$I"; check "implicit hold-limit PASS" 1 'hold-limit reason with PASS'
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

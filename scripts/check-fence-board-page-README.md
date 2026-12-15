@@ -75,6 +75,37 @@ No raw-directory, fence-chain or FENCE-SOURCE rule applies.
 are not checked (a release-producer page needs no out-fence-timing verdict).
 No other rule applies, so the set stays loose for new pages.
 
+## Panthor pages
+
+For in-fence and implicit-sync pages (by file name, no new rule set). The
+rules apply only when the page has a panthor `FENCE-SOURCE` line, a
+`FENCE-SOURCE none reason=panthor-*` line or a `PANTHOR-PROBE` line, so
+sw_sync and vgem pages are unchanged. Line formats are those of plan #460
+(`tools/drm-harness`, not merged when this was written). A page fails when:
+
+- a `FENCE-SOURCE panthor` line lacks `reason=opened`, or a
+  `FENCE-SOURCE ... reason=panthor-<x>` line has an `<x>` other than
+  `not-present`, `permission-denied`, `no-syncobj`, `group-unusable`,
+  `lookup-failed-<kind>`, `open-failed-<kind>` or `setup-failed-<step>`
+  (step: `dev-query`, `vm-create`, `bo-create`, `vm-bind`, `mmap`,
+  `group-create`);
+- a `PANTHOR-PROBE <check> <PASS|FAIL|BLOCKED> <details>` line (checks:
+  hold, gpu-release, cpu-release, destroy-status, timeout-hold) is
+  malformed, has empty details, an unknown check, or is duplicated (the same
+  rules as VERDICT lines); probe lines with no panthor FENCE-SOURCE line also
+  fail;
+- any PASS (probe line or VERDICT fence-hold/signal/error,
+  implicit-hold/override) stands next to `FENCE-SOURCE none reason=panthor-*`
+  and no `FENCE-SOURCE panthor reason=opened`: nothing opened, nothing passes;
+- a verdict or probe line whose text says `hold limit` (also `hold-limit`,
+  `hold_limit`) is PASS, or does not name `4000` (the panthor limit in ms).
+  Such a line is a BLOCKED, never a pass.
+
+A real panthor fence is a producer, so the `not a producer` sentence is not
+required for it. The checker reads the page only; it does not open the
+harness log, so "cross-checked" means the page lines are checked for form and
+for consistency with each other.
+
 ## In-fence screen pages
 
 `docs/fences/in-fence-screen-<board>-YYYY-MM-DD.md` is an in-fence run that
