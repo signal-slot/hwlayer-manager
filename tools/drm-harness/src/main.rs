@@ -20,6 +20,7 @@ mod lease;
 mod lessor;
 mod modeset;
 mod outfence_timing;
+mod panthor_probe;
 mod producer;
 mod provoke;
 mod provoked_backend;
@@ -285,6 +286,8 @@ fn usage() -> String {
          \x20 page-flip event and the commit's OUT_FENCE_PTR sync_file became readable, and\n\
          \x20 whether the replaced buffer got its release fence. Needs DRM master. Exit 0 if\n\
          \x20 every frame was complete, 1 if not, 3 (BLOCKED) if the CRTC lists no OUT_FENCE_PTR.\n\
+         \n\
+         Panthor probe: drm-harness panthor-probe [OPTIONS]; see drm-harness panthor-probe --help\n\
          \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
@@ -805,6 +808,9 @@ fn finish_trace() {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("panthor-probe") {
+        return panthor_probe::main(&args[1..]);
+    }
     let command = match parse(&args) {
         Ok(command) => command,
         Err(message) => {
