@@ -119,11 +119,11 @@ python3 -I scripts/m2-compare-report.py linux.run zephyr.run
 
 ## Status
 
-As of 2026-11-28, with upstream Zephyr `main` at `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`v4.5.0-5218-ge53873cbd0ef`) and Zephyr SDK 1.0.1 (`arm-zephyr-eabi`):
+Current state: the 2026-12-15 host build on Zephyr v4.5.0 (section below; host build, not run on any board). The list that follows is the 2026-11-28 history, built against upstream main at `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7` (`v4.5.0-5218-ge53873cbd0ef`) with Zephyr SDK 1.0.1 (`arm-zephyr-eabi`); it is no longer the current build and the figures are kept as dated history:
 
 - Done (host build): the three `west build -p always -b imx95_evk/mimx9596/m7/ddr` commands above link with no compiler or CMake warning. Default: RAM 182624 B of 42 MB. Stage B: the same. DPU: `display_socionext_dpu.c` is built, RAM 17091080 B (mostly frame buffers).
 - Done (emulation, not hardware): the `mps2/an386` build under QEMU. Stage A with 20 frames ended `RESULT frames=20 committed=20 latched=20 dropped=0 timeouts=0 trace_lost=0` and `VERDICT m2scene-zephyr: DONE`. Stage B printed one `validate ... result=plan.no_plane layer=1 reasons=0x400` line and `VERDICT m2scene-zephyr: BLOCKED`. Every `CETRACE` line of both logs parsed with the strict parser of `crates/composition-trace`, with no gap in `seq`. `trace-to-metrics.py` (as in review on 2026-11-28) converted the stage A log, and `m2-compare-report.py` read the result. The stub/QEMU figures are not results and are not recorded.
-- Done (host build, second tree): on 2026-11-28 the default and DPU commands above also linked with upstream Zephyr `v4.5.0` (`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the build reports `v4.5.0`) and Zephyr SDK 1.0.1, with no compiler warning in the DPU build log. Default: RAM 182616 B of 42 MB. DPU: `display_socionext_dpu.c` is built, RAM 17091080 B.
+- Done (host build, second tree): on 2026-11-28 the default and DPU commands above also linked with Zephyr v4.5.0 (the build reports `v4.5.0`) and Zephyr SDK 1.0.1, with no compiler warning in the DPU build log. Default: RAM 182616 B of 42 MB. DPU: `display_socionext_dpu.c` is built, RAM 17091080 B.
 - Not done: any run on hardware, any run with the DPU enabled, and any timing result.
 
 Panel polarity (2026-11-30): the DPU overlay now uses hsync-active/vsync-active/de-active = 1/1/0 and pixelclk-active = 1, the inverse of the binding meaning for the sync and DE lines because the v4.5.0 driver inverts them, as `docs/imx95-m7-panel-timing.md` (G1) records; this is read from source and inferred, not measured on hardware.
