@@ -1,0 +1,5 @@
+#!/bin/sh
+# host: one rectified picture of the panel with the fixed quad of the 2026-12-13 run.
+# usage: shot.sh OUT.jpg   (needs CAMERA_MCP_URL)
+exec python3 -I "$(dirname "$0")/mcp.py" "${CAMERA_MCP_URL:?}" take_screenshot \
+  '{"manual_corners": [[1400, 950], [4100, 950], [4100, 2591], [1400, 2591]], "output_width": 1024, "output_height": 600, "quality": 92, "skip_frames": 3}' "$1"

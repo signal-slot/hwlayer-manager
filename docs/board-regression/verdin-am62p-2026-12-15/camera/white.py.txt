@@ -1,0 +1,17 @@
+# Mean colour of the white rotate band in a rectified picture: per row, the pixels whose
+# three channels are all above 200 (the band), inner part only (2 px trimmed each side).
+# usage: python3 -I white.py SCRIPTS_DIR PIC X0 X1 Y0 Y1
+import sys
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+w, h, px = j.decode_jpeg(open(sys.argv[2], "rb").read())
+x0, x1, y0, y1 = map(int, sys.argv[3:7])
+s = [0, 0, 0]; n = 0; widths = []
+for y in range(y0, y1):
+    xs = [x for x in range(x0, x1) if min(px[(y*w+x)*3:(y*w+x)*3+3]) > 200]
+    if len(xs) < 8: continue
+    widths.append(len(xs))
+    for x in range(xs[0] + 2, xs[-1] - 1):
+        i = (y * w + x) * 3
+        s[0] += px[i]; s[1] += px[i+1]; s[2] += px[i+2]; n += 1
+print("rows %d, band width %d-%d px, %d pixels, mean %.1f %.1f %.1f" % (len(widths), min(widths), max(widths), n, s[0]/n, s[1]/n, s[2]/n))
