@@ -539,8 +539,17 @@ pub fn ensure_group_usable<T>(
 pub fn open_panthor_device(
     path: &std::path::Path,
 ) -> Result<composition_fd::panthor::Producer, PanthorState> {
+    open_panthor_device_with(path, composition_fd::panthor::ProducerOptions::default())
+}
+
+/// [`open_panthor_device`] with [`composition_fd::panthor::ProducerOptions`].
+pub fn open_panthor_device_with(
+    path: &std::path::Path,
+    options: composition_fd::panthor::ProducerOptions,
+) -> Result<composition_fd::panthor::Producer, PanthorState> {
     use composition_fd::panthor::Producer;
-    let mut device = Producer::open(path).map_err(|e| panthor_state_of(e.step, &e.error))?;
+    let mut device =
+        Producer::open_with(path, options).map_err(|e| panthor_state_of(e.step, &e.error))?;
     ensure_group_usable(
         &mut device,
         |d| d.group_state().map(|s| s.usable()),
