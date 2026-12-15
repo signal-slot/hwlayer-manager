@@ -1,0 +1,35 @@
+xcheck 1
+origin synthetic 2026-12-15 hand-made imitation of the RK3588 scaling classes (one plane at 4x, two at 8x, one unscaled primary); no board, no hardware claim
+# Session copy of docs/liftoff-board-nanopc-t6-2026-12-15-leads.md: calibration/scaled-range.xcheck with 'output 1' and every 'output=1' changed to CRTC 81 (the board's active CRTC, HDMI-A-1); planes, buffers and layers unchanged (the real driver takes planes from the device).
+profile generic
+output 81 640 480 60000
+plane 10 kind=primary outputs=0x1 zpos=fixed:0 alpha=1 blend=opaque,premul transforms=normal max_source=none full_output=0 scaling=none
+  format AR24 0x0
+plane 11 kind=overlay outputs=0x1 zpos=fixed:1 alpha=1 blend=opaque,premul transforms=normal max_source=none full_output=0 scaling=up:0x40000/down:0x40000
+  format AR24 0x0
+plane 12 kind=overlay outputs=0x1 zpos=fixed:2 alpha=1 blend=opaque,premul transforms=normal max_source=none full_output=0 scaling=up:0x80000/down:0x80000
+  format AR24 0x0
+plane 13 kind=overlay outputs=0x1 zpos=fixed:3 alpha=1 blend=opaque,premul transforms=normal max_source=none full_output=0 scaling=up:0x80000/down:0x80000
+  format AR24 0x0
+buffer 100 640 480 AR24 0x0
+buffer 101 32 32 AR24 0x0
+frame x2 output=81
+  layer buffer=100 src=0,0,640,480 dst=0,0,640,480 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=101 src=0,0,32,32 dst=0,0,64,64 z=1 alpha=65535 blend=premul transform=normal
+end
+frame x4 output=81
+  layer buffer=100 src=0,0,640,480 dst=0,0,640,480 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=101 src=0,0,32,32 dst=0,0,128,128 z=1 alpha=65535 blend=premul transform=normal
+end
+frame x5 output=81
+  layer buffer=100 src=0,0,640,480 dst=0,0,640,480 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=101 src=0,0,32,32 dst=0,0,160,160 z=1 alpha=65535 blend=premul transform=normal
+end
+frame x8 output=81
+  layer buffer=100 src=0,0,640,480 dst=0,0,640,480 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=101 src=0,0,32,32 dst=0,0,256,256 z=1 alpha=65535 blend=premul transform=normal
+end
+frame x9 output=81
+  layer buffer=100 src=0,0,640,480 dst=0,0,640,480 z=0 alpha=65535 blend=premul transform=normal
+  layer buffer=101 src=0,0,32,32 dst=0,0,288,288 z=1 alpha=65535 blend=premul transform=normal
+end
