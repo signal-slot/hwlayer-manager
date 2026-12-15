@@ -1,0 +1,37 @@
+| # | frame | plain | comp linear | comp AFBC 0x...22 | comp AFBC 0x...41 | run class (structural/full), plain -> AFBC 22 |
+|---|---|---|---|---|---|---|
+| 1 | two-planes | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 2 | rotate | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 3 | move-0 | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 4 | move-900 | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 5 | move-1800 | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 6 | move-2700 | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 7 | a-over-b | 2/2, 77,59, comp=n/a | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | both-accept/both-accept |
+| 8 | b-over-a | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 9 | alpha-plane | 2/2, 77,59, comp=n/a | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | both-accept/both-accept |
+| 10 | alpha-pixel | 2/2, 77,59, comp=n/a | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | both-accept/both-accept |
+| 11 | combo-1-layer-full | 1/1, 59, comp=n/a | 1/1, 59, comp=- | 1/1, 59, comp=- | 1/1, 59, comp=- | both-accept/both-accept |
+| 12 | combo-2-layers | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 13 | combo-3-layers | 3/3, 59,184,77, comp=n/a | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | both-accept/both-accept |
+| 14 | combo-4-layers | 4/4, 59,167,184,77, comp=n/a | 4/4, 59,167,184,77, comp=- | 4/4, 59,167,184,77, comp=- | 4/4, 59,167,184,77, comp=- | both-accept/both-accept |
+| 15 | combo-5-layers | 5/5, 59,149,167,184,77, comp=n/a | 5/5, 59,149,167,184,77, comp=- | 5/5, 59,149,167,184,77, comp=- | 5/5, 59,149,167,184,77, comp=- | both-accept/both-accept |
+| 16 | combo-6-layers | 5/6, composition,59,149,167,184,77, comp=n/a | 4/6, composition,composition,149,167,184,77, comp=59 | 0/6, composition,composition,composition,composition,composition,composition, comp=- | 0/6, composition,composition,composition,composition,composition,composition, comp=- | both-reject/both-reject |
+| 17 | combo-7-layers | 5/7, composition,composition,59,149,167,184,77, comp=n/a | 4/7, composition,composition,composition,149,167,184,77, comp=59 | 0/7, composition,composition,composition,composition,composition,composition,composition, comp=- | 0/7, composition,composition,composition,composition,composition,composition,composition, comp=- | both-reject/both-reject |
+| 18 | combo-1-layer-partial | 1/1, 59, comp=n/a | 1/1, 59, comp=- | 1/1, 59, comp=- | 1/1, 59, comp=- | both-accept/both-accept |
+| 19 | combo-plane-alpha-50 | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 20 | combo-argb-opaque | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 21 | combo-blend-premultiplied | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 22 | combo-blend-coverage | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 23 | combo-upscale-2x | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 24 | combo-downscale-2x | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | both-accept/both-accept |
+| 25 | combo-rotate-90 | 1/2, 59,composition, comp=n/a | 0/2, composition,composition, comp=59 | 0/2, composition,composition, comp=- | 0/2, composition,composition, comp=- | both-reject/both-reject |
+| 26 | combo-off-screen | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | core-only/core-only |
+| 27 | combo-partly-off-screen | 2/2, 59,77, comp=n/a | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | 2/2, 59,77, comp=- | core-only/core-only |
+| 28 | combo-nv12 | 2/2, 59,184, comp=n/a | 2/2, 59,184, comp=- | 2/2, 59,184, comp=- | 2/2, 59,184, comp=- | both-accept/both-accept |
+| 29 | combo-nv12-upscale-2x | 2/2, 59,184, comp=n/a | 2/2, 59,184, comp=- | 2/2, 59,184, comp=- | 2/2, 59,184, comp=- | both-accept/both-accept |
+| 30 | combo-unsupported-format-HWLX | 1/2, 59,composition, comp=n/a | 0/2, composition,composition, comp=59 | 0/2, composition,composition, comp=- | 0/2, composition,composition, comp=- | both-reject/both-reject |
+| 31 | zpos-distinct-3 | 3/3, 59,184,77, comp=n/a | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | both-accept/both-accept |
+| 32 | zpos-inverted-3 | 3/3, 77,184,59, comp=n/a | 3/3, 77,184,59, comp=- | 3/3, 77,184,59, comp=- | 3/3, 77,184,59, comp=- | both-accept/both-accept |
+| 33 | zpos-sparse-3 | 3/3, 59,184,77, comp=n/a | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | 3/3, 59,184,77, comp=- | both-accept/both-accept |
+| 34 | zpos-bg-on-top-2 | 2/2, 77,59, comp=n/a | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | 2/2, 77,59, comp=- | both-accept/both-accept |
+| 35 | combo-8-layers-beyond-planes | 5/8, composition,composition,composition,59,149,167,184,77, comp=n/a | 4/8, composition,composition,composition,composition,149,167,184,77, comp=59 | 0/8, composition,composition,composition,composition,composition,composition,composition,composition, comp=- | 0/8, composition,composition,composition,composition,composition,composition,composition,composition, comp=- | both-reject/both-reject |
