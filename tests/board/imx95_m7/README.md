@@ -167,6 +167,47 @@ In the default ELF, all `PT_LOAD` segments have physical addresses in ITCM
 
 CI does not build this program.
 
+### Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Built 2026-12-15 on an x86_64 Linux host. Zephyr `v4.5.0` (`git describe
+--long`: `v4.5.0-0-g41d10b59730`, commit
+`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, CMake prints `build: v4.5.0`), hal_nxp
+`a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`, Zephyr SDK 1.0.1
+(`arm-zephyr-eabi`), west from the image's virtual environment, workspace
+`/opt/zephyrproject`. This is the 2026-11 build repeated on the release tag;
+the 2026-11 records above (Zephyr main `e53873cbd0ef`) stay as they were.
+**Host build only, not run on any board.**
+
+Command (run from the workspace, `<build-dir>` outside the tracked tree):
+
+```sh
+west build -p always -b <board> -d <build-dir> <repo>/tests/board/imx95_m7 \
+    -- [-DBOARD_ROOT=<repo>/tests/board] [options] -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+```
+
+`-DBOARD_ROOT` is given for `verdin_imx95/mimx9596/m7` only. Every build
+below exited 0 with no compiler, devicetree or linker warning. No source
+change was needed.
+
+| Board | Options | FLASH (ITCM image) | RAM (DTCM) |
+|---|---|---|---|
+| `verdin_imx95/mimx9596/m7` | default | 26,640 B of 256 KB | 9,340 B of 256 KB |
+| `verdin_imx95/mimx9596/m7` | `-DCONFIG_HWLM_DPU_PROBE=y` | 28,320 B | 9,356 B |
+| `verdin_imx95/mimx9596/m7` | `-DCONFIG_HWLM_RPMSG=n` | 26,640 B | 9,340 B |
+| `imx95_evk/mimx9596/m7` | default | 34,540 B | 9,884 B |
+| `imx95_evk/mimx9596/m7` | `-DCONFIG_HWLM_DPU_PROBE=y` | 36,228 B | 9,900 B |
+| `imx95_evk/mimx9596/m7` | `-DCONFIG_HWLM_RPMSG=n` | 27,100 B | 9,388 B |
+
+Notes:
+
+- On the Verdin board the rpmsg settings live in the EVK-only
+  `boards/imx95_evk_mimx9596_m7.conf`, so `CONFIG_HWLM_RPMSG=n` gives the same
+  image as the default there.
+- The EVK sizes differ from 2026-11 (35,012 B / 8,868 B default) because the
+  Zephyr revision differs (release tag v4.5.0 instead of main 4.5.99).
+- `imx95_evk/mimx9596/m7/ddr` is not documented as a build target here and was
+  not built.
+
 ## Load procedure (Linux remoteproc)
 
 Not run yet. This is the intended procedure, and it is load-only: nothing

@@ -40,6 +40,7 @@ is no `west flash` runner (see `board.cmake`).
 | Derived from | `boards/nxp/imx95_evk/` at that commit: `board.yml`, `Kconfig.imx95_evk`, `imx95_evk_mimx9596_m7.dts`, `imx95_evk-pinctrl.dtsi` (`lpuart3_default` only), `imx95_evk_mimx9596_m7_defconfig`, `imx95_evk_mimx9596_m7.yaml`, `board.cmake` |
 | SoC files used unchanged | `dts/arm/nxp/imx/nxp_imx95_m7.dtsi`, `soc/nxp/imx/imx9/imx95/` |
 | hal_nxp | `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` (pinctrl file `dts/nxp/imx/pinctrl/mimx9596avzxn-pinctrl.dtsi`) |
+| Zephyr, host build 2026-12-15 | release tag `v4.5.0` (`v4.5.0-0-g41d10b59730`, commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`) in the image workspace `/opt/zephyrproject`, beside the old pin above; hal_nxp `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` |
 | Zephyr SDK | 1.0.1, `arm-zephyr-eabi`, GCC 14.3.0, binutils 2.43.1 |
 
 Repository notes the choices come from (each pins its own sources):
@@ -132,6 +133,24 @@ no compiler or devicetree warnings.
 
 For comparison, `tests/board/imx95_m7/README.md` records 27,180 B ITCM and
 8,364 B DTCM for the EVK target with `CONFIG_HWLM_RPMSG=n`.
+
+### Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Zephyr `v4.5.0` (`v4.5.0-0-g41d10b59730`), hal_nxp `a8b437ef366f`, Zephyr SDK
+1.0.1, x86_64 Linux. The 2026-11-28 record above is kept. **Host build only,
+not run on any board.**
+
+```sh
+cd /opt/zephyrproject
+west build -p always -b verdin_imx95/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7 \
+    -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+```
+
+Result: exit 0, no warning, no change to the board definition. CMake reports
+`Board: verdin_imx95, qualifiers: mimx9596/m7`. Memory report: `FLASH` 26,640 B
+(10.16%), `RAM` 9,340 B (3.56%), `ITCM` 0 B, `IDT_LIST` 0 B. Other
+configurations of this program (DPU probe, rpmsg off, EVK target) are in
+[../imx95_m7/README.md](../imx95_m7/README.md).
 
 ## Open points
 
