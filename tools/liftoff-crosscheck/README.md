@@ -290,12 +290,13 @@ liftoff-modeset on                  # or off (the default)
 ```
 
 With `on`, the real driver takes the first connected connector that can drive
-the CRTC, its preferred mode (else its first), and adds the connector's
+the CRTC and is not bound to a different active CRTC, its preferred mode (else its first), and adds the connector's
 `CRTC_ID`, the CRTC's `MODE_ID` (a blob of that mode, destroyed after the
 frame) and `ACTIVE=1` to libliftoff's request; `liftoff_output_apply` and the
 final commit get `DRM_MODE_ATOMIC_ALLOW_MODESET`, and every commit stays
 `TEST_ONLY`, so the CRTC stays off. No connector or mode:
-`skipped:no-mode`. A CRTC that has a mode, `off`, or no line: unchanged output.
+`skipped:no-mode`; every candidate on another active CRTC:
+`skipped:modeset-no-free-connector`. A CRTC that has a mode, `off`, or no line: unchanged output.
 The result line gains no field; which frames had a modeset is on the driver's
 stderr. The Rust reader accepts the line and drops it; the fake driver does
 not take it (the fake device has no CRTC mode state). Details:

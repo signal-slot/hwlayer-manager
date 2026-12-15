@@ -13,6 +13,7 @@ const LINE: &str =
 fn the_modeset_skip_reasons_are_read() {
     for reason in [
         "no-mode",
+        "modeset-no-free-connector",
         "modeset-property",
         "modeset-blob-EINVAL",
         "crtc-inactive",

@@ -151,7 +151,8 @@ check "composition layer on: unknown-buffer line" \
 # 3c. Modeset opt-in (PROTOCOL-real.md), ../testdata/modeset.xcheck: the
 #     frame lines are the same with "on", "off" and without the line (the
 #     opt-in adds no field). Without a device no CRTC is looked at, so the
-#     TEST_ONLY modeset itself and skipped:no-mode need a device; the fake
+#     TEST_ONLY modeset itself, the connector choice, skipped:no-mode and
+#     skipped:modeset-no-free-connector need a device; the fake
 #     driver (../selftest.sh) cannot model them either: fake_drm has no CRTC
 #     mode state, connectors or encoders.
 ms_input="$here/../testdata/modeset.xcheck"
@@ -187,7 +188,7 @@ out="$("$driver" --dry-run "$scratch/ms-comp.xcheck" 2>"$scratch/err")" || true
 check "modeset and composition layer on: --dry-run lines" \
 	"$(sed '/^frame/s/$/ comp=-/' <<<"$ms_lines")" "$out"
 # The new skip reasons fit the grammar.
-for reason in no-mode modeset-property modeset-blob-EINVAL; do
+for reason in no-mode modeset-no-free-connector modeset-property modeset-blob-EINVAL; do
 	line="frame 0 f liftoff verdict=skipped:$reason placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0"
 	[[ "$line" =~ $re ]] && r=ok || r=bad
 	check "grammar: skipped:$reason" ok "$r"

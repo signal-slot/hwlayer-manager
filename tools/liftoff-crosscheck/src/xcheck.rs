@@ -28,7 +28,9 @@
 //! opt-in of the C real driver (`c/real/PROTOCOL-real.md`): a frame whose CRTC
 //! is off is tested with a `TEST_ONLY` modeset instead of skipped. The reader
 //! checks it and drops it like the composition-layer one (the model has no
-//! CRTC state); [`write`] does not emit it.
+//! CRTC state); [`write`] does not emit it. Its skip reasons (`no-mode`,
+//! `modeset-no-free-connector`, `modeset-property`, `modeset-blob-<ERRNO>`)
+//! are read like any other `skipped:` verdict.
 //!
 //! `liftoff-composition-modifier <hex>` (at most once, before the first
 //! frame; `0x` and 1-16 hex digits) is an opt-in of the C drivers

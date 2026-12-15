@@ -821,12 +821,37 @@ struct modeset {
 	uint32_t blob; /* MODE_ID blob, destroyed after the frame */
 };
 
-/* The first connector in resource order that is connected and has an encoder
- * whose possible_crtcs include the CRTC of index CIDX, with its preferred mode
- * (DRM_MODE_TYPE_PREFERRED, else its first mode). False if there is none. */
-static bool find_modeset(const struct device *d, int cidx, struct modeset *ms)
+/* True if connector C is bound (through its current encoder) to a CRTC other
+ * than CRTC_ID that has a mode set: a modeset to it would take that CRTC's
+ * output away, so its reject would not be a plane answer. */
+static bool on_other_active_crtc(int fd, const drmModeConnector *c, uint32_t crtc_id)
+{
+	if (!c->encoder_id)
+		return false;
+	drmModeEncoder *enc = drmModeGetEncoder(fd, c->encoder_id);
+	if (!enc)
+		return false;
+	uint32_t other = enc->crtc_id;
+	drmModeFreeEncoder(enc);
+	if (!other || other == crtc_id)
+		return false;
+	drmModeCrtc *oc = drmModeGetCrtc(fd, other);
+	bool active = oc && oc->mode_valid;
+	drmModeFreeCrtc(oc);
+	return active;
+}
+
+/* The first connector in resource order that is connected, has an encoder
+ * whose possible_crtcs include the CRTC (id CRTC_ID, index CIDX) and is not
+ * bound to a different active CRTC, with its preferred mode
+ * (DRM_MODE_TYPE_PREFERRED, else its first mode). Returns 1 if found, 0 if no
+ * connector could drive the CRTC at all, -1 if some could but every one drives
+ * another active CRTC. */
+static int find_modeset(const struct device *d, int cidx, uint32_t crtc_id,
+			struct modeset *ms)
 {
 	int fd = d->fd;
+	bool busy = false;
 	for (int i = 0; i < d->res->count_connectors; i++) {
 		drmModeConnector *c = drmModeGetConnector(fd, d->res->connectors[i]);
 		if (!c)
@@ -841,6 +866,10 @@ static bool find_modeset(const struct device *d, int cidx, struct modeset *ms)
 				drmModeFreeEncoder(enc);
 			}
 		}
+		if (usable && on_other_active_crtc(fd, c, crtc_id)) {
+			busy = true;
+			usable = false;
+		}
 		if (usable) {
 			int m = 0;
 			for (int k = 0; k < c->count_modes; k++)
@@ -851,11 +880,11 @@ static bool find_modeset(const struct device *d, int cidx, struct modeset *ms)
 			ms->connector = c->connector_id;
 			ms->mode = c->modes[m];
 			drmModeFreeConnector(c);
-			return true;
+			return 1;
 		}
 		drmModeFreeConnector(c);
 	}
-	return false;
+	return busy ? -1 : 0;
 }
 
 /* Adds the connector's CRTC_ID, the CRTC's MODE_ID (a new blob) and ACTIVE=1
@@ -990,8 +1019,10 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			print_skipped(r, index, fr, "crtc-inactive");
 			return;
 		}
-		if (!find_modeset(d, cidx, &modeset)) {
-			print_skipped(r, index, fr, "no-mode");
+		int found = find_modeset(d, cidx, fr->output, &modeset);
+		if (found <= 0) {
+			print_skipped(r, index, fr,
+				      found ? "modeset-no-free-connector" : "no-mode");
 			return;
 		}
 		do_modeset = true;
