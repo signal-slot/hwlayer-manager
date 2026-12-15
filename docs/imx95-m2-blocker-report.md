@@ -36,7 +36,7 @@ No claim here is about another SoC, and nothing here is a claim toward M1 or M3.
   [observed-2026-11-28.txt](imx95-zephyr/observed-2026-11-28.txt); both were
   taken on 2026-11-27 (the second file name carries the planner's date). They
   show what Linux holds. They show no M7 run, no scanout, no VSYNC and no
-  latch ([m2-status.md](m2-status.md), "Hardware").
+  latch ([m2-status.md](m2-status.md), the paragraph "Hardware: no M2 item is done on hardware").
 
 ## 1. Summary
 
@@ -127,7 +127,7 @@ take it from Linux (B1).
 
 **Verdict.** Confirmed: Linux holds the display today (observed 2026-11-27).
 The snapshots are not an ownership proof for the M7
-([m2-status.md](m2-status.md), M2-01 row: "the verdict stays open").
+([m2-status.md](m2-status.md), M2-01 row, "Evidence" cell: "the verdict stays open").
 
 **What would unblock it.** Linux must let go and the M7 must be granted the
 route, and the second needs B1.
@@ -224,7 +224,7 @@ not a hardware result. Whether a custom driver would work on the board is
 
 | Action | Inside the board rules? | Source |
 | --- | --- | --- |
-| An out-of-tree Zephyr LDB module (binding, register layer, SCMI clock/power glue) built on the host at the pinned upstream Zephyr | Yes, host work. The doc leaves open whether it lives out of tree or goes upstream ("**NOT decided**"). A module item is in flight and is not in this tip ([m2-status.md](m2-status.md), M2-10) | [imx95-m7-ldb-driver.md](imx95-m7-ldb-driver.md) §8 |
+| An out-of-tree Zephyr LDB module (binding, register layer, SCMI clock/power glue) built on the host at the pinned upstream Zephyr | Yes, host work. The doc leaves open whether it lives out of tree or goes upstream ("**NOT decided**"). The module `zephyr-drivers/imx95_ldb` is now in the tip and host-built on Zephyr v4.5.0 on 2026-12-15 (host build, not run on any board; [m2-status.md](m2-status.md), M2-10 row) | [imx95-m7-ldb-driver.md](imx95-m7-ldb-driver.md) §8 |
 | A non-blocking commit, a latch event with a timestamp and frame number, the ISR base taken from the devicetree, and a multi-plane extension of the DPU driver | Yes, host work. Using it needs B1 and B5 to be resolved on the board | [imx95-m7-dpu-driver.md](imx95-m7-dpu-driver.md) §8 (inferred) |
 | Reference manual access to settle the LDB register questions and the base discrepancy | Not a board-rule question. The LDB note records "RM access (**not** known to be available)" | [imx95-m7-ldb-driver.md](imx95-m7-ldb-driver.md) §8 (L1) |
 | Run the driver on the Verdin | Needs B1 (the M7's grants), B3 (a start) and B5 | [imx95-m7-ldb-driver.md](imx95-m7-ldb-driver.md) §6, §8 |
@@ -257,7 +257,7 @@ and DID rules were not read and the Verdin SM config was not obtained.
 
 | Action | Inside the board rules? | Source |
 | --- | --- | --- |
-| Read the TRDC/DID setup for the DPU and the display blocks (host-only source reading), and the Verdin SM config for the M7's memory grants | Yes. A TRDC read item is in flight and not in this tip | [imx95-m7-memory-map.md](imx95-m7-memory-map.md) §6; [m2-status.md](m2-status.md) (M2-09) |
+| Read the TRDC/DID setup for the DPU and the display blocks (host-only source reading), and the Verdin SM config for the M7's memory grants | Yes. Not done: [m2-status.md](m2-status.md) M2-09 says "TRDC/DID rules are unread" | [imx95-m7-memory-map.md](imx95-m7-memory-map.md) §6; [m2-status.md](m2-status.md) (M2-09) |
 | Fix the carve-out in the board's Zephyr devicetree to match the Linux carve-out, with the nocache first-bring-up option | Yes, host work. It is a contract with the Linux DT, which this farm cannot change | [imx95-m7-memory-map.md](imx95-m7-memory-map.md) §5 (inferred); [imx95-m7-fb-memory.md](imx95-m7-fb-memory.md) §8 |
 | A new carve-out in Linux's device tree, or a changed SM memory grant | No. A DT change is a boot-chain write (R1, R3), and a grant change is an SM image change (B1) | [imx95-sm-display-lm.md](imx95-sm-display-lm.md) §3, §6 (inferred) |
 
@@ -300,7 +300,7 @@ Noted, not resolved.
 - No evidence from another SoC is used. Rows that cite NXP's EVK configs or
   the NXP Verdin files say so, and are about those files only.
 - The M2 comparison with Linux needs a scene run on the M7. None exists
-  ([m2-status.md](m2-status.md), M2-07).
+  ([m2-status.md](m2-status.md), M2-07 row, "Evidence" cell).
 
 When a later board run records an observed result for any row above, update
 that row's verdict and tag, with the date of the run, and keep the document
