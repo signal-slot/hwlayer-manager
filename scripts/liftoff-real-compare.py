@@ -6,18 +6,20 @@ Usage:
 
 Markdown output: a header-key table (old vs new), one row per frame matched by
 frame index and name (libliftoff verdict / placed / composed, agreement class,
-change = same | changed | newly-compared | no-longer-compared | only-old | only-new), and counts per change kind.
+comp plane libliftoff/advise per side,
+change = same | changed | comp-split | newly-compared | no-longer-compared | only-old | only-new), and counts per change kind.
 Timings are left out. Result-line keys it does not know are ignored.
 Exit 0 ok, 2 input error. Python 3 standard library only.
 """
 import argparse
+import os
 import re
 import sys
 
 DONE_RE = re.compile(r"^done frames=(\d+)$")
 
 
-CHANGES = ("same", "changed", "newly-compared", "no-longer-compared", "only-old", "only-new")
+CHANGES = ("same", "changed", "comp-split", "newly-compared", "no-longer-compared", "only-old", "only-new")
 
 
 class InputError(Exception):
@@ -77,10 +79,48 @@ def lo_ran(rec):
     return v == "accept" or v.startswith("reject:")
 
 
+def comp_pair(rec):
+    """(libliftoff comp plane, advise composition-target plane); "n/a" = not in the file."""
+    return (rec.get("liftoff_comp", "n/a"), rec.get("advise_target", "n/a"))
+
+
+def comp_split(pair):
+    """True when both sides report and they put the composition target differently."""
+    lo, ad = pair
+    return "n/a" not in pair and lo != ad
+
+
+def comp_cell(rec):
+    return "-" if rec is None else "%s/%s" % comp_pair(rec)
+
+
+def join_liftoff_out(path, frames):
+    """Add liftoff_comp from liftoff.out beside the result file (the join drops it)."""
+    lo = os.path.join(os.path.dirname(path), "liftoff.out")
+    if not os.path.isfile(lo) or any("liftoff_comp" in r for r in frames):
+        return
+    comps = {}
+    try:
+        with open(lo, encoding="utf-8") as f:
+            for line in f:
+                w = line.split()
+                if len(w) > 3 and w[0] == "frame" and w[1].isdigit():
+                    for x in w[3:]:
+                        if x.startswith("comp="):
+                            comps[(int(w[1]), w[2])] = x[5:]
+    except (OSError, UnicodeDecodeError):
+        return
+    for r in frames:
+        if (r["index"], r["name"]) in comps and "liftoff" in r:
+            r["liftoff_comp"] = comps[(r["index"], r["name"])]
+
+
 def load(path):
     try:
         with open(path, encoding="utf-8") as f:
-            return parse(f.read(), path)
+            res = parse(f.read(), path)
+        join_liftoff_out(path, res[1])
+        return res
     except OSError as e:
         raise InputError("%s: %s" % (path, e.strerror))
     except UnicodeDecodeError:
@@ -102,9 +142,9 @@ def render(old, new, ol, nl):
             % (oh.get("origin", "origin unknown"), oh.get("date", "date unknown"),
                nh.get("origin", "origin unknown"), nh.get("date", "date unknown")),
             "", "### Frames", "",
-            "| frame | name | %s libliftoff | %s placed | %s composed | %s libliftoff | %s placed | %s composed | %s class | %s class | change |"
-            % ((ol,) * 3 + (nl,) * 3 + (ol, nl)),
-            "|---|---|---|---|---|---|---|---|---|---|---|"]
+            "| frame | name | %s libliftoff | %s placed | %s composed | %s libliftoff | %s placed | %s composed | %s class | %s class | %s comp libliftoff/advise | %s comp libliftoff/advise | change |"
+            % ((ol,) * 3 + (nl,) * 3 + (ol, nl, ol, nl)),
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     om = {(r["index"], r["name"]): r for r in of}
     nm = {(r["index"], r["name"]): r for r in nf}
     counts = dict.fromkeys(CHANGES, 0)
@@ -124,10 +164,15 @@ def render(old, new, ol, nl):
                 ch = "no-longer-compared"
             else:
                 ch = "changed"
+            if ch == "same":
+                if comp_pair(o) != comp_pair(n):
+                    ch = "changed"  # the composition target moved to another plane
+                elif comp_split(comp_pair(o)) or comp_split(comp_pair(n)):
+                    ch = "comp-split"  # unchanged, but libliftoff and advise differ in the run
         counts[ch] += 1
-        out.append("| %d | %s | %s | %s | %s | %s |" % (
+        out.append("| %d | %s | %s | %s | %s | %s | %s | %s |" % (
             key[0], cell(key[1]), " | ".join(cell(c) for c in oc[:3] + nc[:3]),
-            cell(oc[3]), cell(nc[3]), ch))
+            cell(oc[3]), cell(nc[3]), cell(comp_cell(o)), cell(comp_cell(n)), ch))
     out += ["", "### Summary", "", "| change | frames |", "|---|---|"]
     for k in CHANGES:
         out.append("| %s | %d |" % (k, counts[k]))
