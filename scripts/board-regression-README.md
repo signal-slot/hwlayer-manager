@@ -220,6 +220,14 @@ plane`, `red top plane`, `green bottom plane`, `yellow top plane`).
 0-255, or a name that matches no region is an input error (exit 2). The
 camera-check arguments (`--rotation`, `--panel`) are not changed.
 
+Names are matched whole, after the colour numbers, so commas and spaces
+in them are fine. A4's EXPECT has four regions: `blue bottom plane`, `red top
+plane` and the edge strips `no white frame, bottom plane top edge` and `no
+yellow frame, top plane top edge`; give all four to move A4's colours (the
+edge strips are separate regions and keep the harness colours otherwise).
+A4's EXPECT has no `absent` list, so there is nothing else to set. The host
+self-test pins this.
+
 ### trace
 
 `board-scenarios.sh --trace` already runs the harness's strict

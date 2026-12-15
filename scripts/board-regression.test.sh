@@ -449,6 +449,62 @@ printf '300 0 0 blue bottom plane\n' > "$root/range.col"
 judge shift6 "$root/good" --capture kvm --width $W --height $H --colours "$root/range.col"
 [ $jrc -eq 2 ] && ok "colours: out-of-range value is an input error" || bad "colour range (exit $jrc)"
 
+# A4's generated EXPECT (revoke) names two edge regions with commas and spaces
+# in the name, and has no 'absent' list; the colours file sets all four
+# regions' colours, edge strips included, and a judge run on a picture whose
+# blue and red are shifted passes only with all four named.
+mkdir "$root/a4e"
+printf '# measured\ntolerance 40\n0 32 224 blue bottom plane\n255 64 64 red top plane\n1 2 3 no white frame, bottom plane top edge\n4 5 6 no yellow frame, top plane top edge\n' > "$root/a4e.col"
+sh "$tool" expect "$root/a4e" --capture camera --corners $CORNERS --width $W --height $H \
+	--colours "$root/a4e.col" > "$root/a4e.out" 2>&1
+a4erc=$?
+py - "$root/a4e/A4.json" <<'P'
+import json, sys
+j = json.load(open(sys.argv[1]))
+got = {r["name"]: r["expect"] for r in j["regions"]}
+want = {"blue bottom plane": [0, 32, 224], "red top plane": [255, 64, 64],
+        "no white frame, bottom plane top edge": [1, 2, 3],
+        "no yellow frame, top plane top edge": [4, 5, 6]}
+sys.exit(0 if got == want and j["tolerance"] == 40 and "absent" not in j else 1)
+P
+a4prc=$?
+if [ $a4erc -eq 0 ] && [ $a4prc -eq 0 ]; then
+	ok "colours: expect --capture camera sets A4's plane and edge regions (names with commas), no absent list"
+else bad "A4 colours in generated EXPECT (expect $a4erc, check $a4prc)"; fi
+printf '1 2 3 no yellow frame, top plane\n' > "$root/a4bad.col"
+mkdir "$root/a4e2"
+sh "$tool" expect "$root/a4e2" --capture camera --corners $CORNERS --colours "$root/a4bad.col" > /dev/null 2>&1
+[ $? -eq 2 ] && ok "colours: a near-miss edge region name is an input error" || bad "A4 near-miss name"
+
+# Judge (camera path, tolerance 48): A4's picture with blue and red shifted past the tolerance.
+py - "$root/revoke-cam.ppm" "$root/revoke-shift.ppm" <<'P'
+import sys
+d = open(sys.argv[1], "rb").read()
+k = d.index(b"255\n") + 4
+hdr, body = d[:k], bytearray(d[k:])
+for i in range(0, len(body), 3):
+    t = tuple(body[i:i + 3])
+    if t == (0x00, 0x20, 0x80):
+        body[i:i + 3] = bytes((0x00, 0x20, 0xE0))
+    elif t == (0xE0, 0x10, 0x10):
+        body[i:i + 3] = bytes((0xFF, 0x40, 0x40))
+open(sys.argv[2], "wb").write(hdr + body)
+P
+cp -R "$root/cam" "$root/a4s"
+# 1920x1080 only sets the tolerance (48); the 480x270 picture is sampled by fractions.
+CAMA="--capture camera --corners $CORNERS --width 1920 --height 1080"
+for sp in "$root"/a4s/pictures/A4-*.png; do cp "$root/revoke-shift.ppm" "$sp"; done
+judge a4s0 "$root/a4s" $CAMA
+printf '0 32 224 blue bottom plane\n255 64 64 red top plane\n' > "$root/a4planes.col"
+judge a4s1 "$root/a4s" $CAMA --colours "$root/a4planes.col"
+printf '0 32 224 blue bottom plane\n255 64 64 red top plane\n0 32 224 no white frame, bottom plane top edge\n255 64 64 no yellow frame, top plane top edge\n' > "$root/a4all.col"
+judge a4s2 "$root/a4s" $CAMA --colours "$root/a4all.col"
+if has a4s0 "ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	has a4s1 "ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL" &&
+	has a4s2 "ROW A4 $ALLPASS"; then
+	ok "colours: A4 judged with measured plane and edge colours (planes only leaves the edge regions failing)"
+else bad "A4 judge with edge colours"; grep "^ROW A4" "$root"/a4s?.sum; fi
+
 # ------------------------------------------------------------------------
 # AM62P R5F path (--path am62p-r5f): HOST SELF-TEST built from the committed
 # 2026-11-30 run (docs/m3-am62p-report.md). Not a hardware result: nothing
