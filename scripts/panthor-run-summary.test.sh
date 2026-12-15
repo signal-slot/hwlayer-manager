@@ -31,4 +31,16 @@ echo "$out" | grep -q '^| F1 | fence-hold | PASS |'; check "table row" $?
 $py >/dev/null 2>&1; [ $? = 2 ]; check "no log exits 2" $?
 $py --probe "$d/missing.txt" >/dev/null 2>&1; [ $? = 2 ]; check "unreadable exits 2" $?
 $py --bad >/dev/null 2>&1; [ $? = 2 ]; check "option exits 2" $?
+
+# mapping= and timeout-hold diagnostic words
+out=$($py --probe "$d/probe-timeout-words.txt" --fences "$d/fences-pass.txt" --implicit "$d/implicit-pass.txt"); rc=$?
+[ $rc = 0 ] && echo "$out" | grep -q "^PANTHOR_RUN_VERDICT PASS "; check "single mapping tagged -> PASS" $?
+echo "$out" | grep -q "submitted_point=2 before_submit=1 after_signal=2 read_status=0 mapping=cached"; check "timeout words kept" $?
+echo "$out" | grep -q "^probe mapping="; [ $? != 0 ]; check "single mapping: no per-mapping split" $?
+out=$($py --probe "$d/probe-mapping.txt" --fences "$d/fences-pass.txt" --implicit "$d/implicit-pass.txt"); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "^PANTHOR_RUN_VERDICT FAIL .*probe timeout-hold FAIL"; check "two mappings judged on cached" $?
+echo "$out" | grep -q "^probe mapping=cached"; check "cached summary" $?
+echo "$out" | grep -q "^probe mapping=uncached"; check "uncached summary" $?
+echo "$out" | grep -q "timeout-hold | PASS | held_ms=4000 mapping=uncached"; check "uncached row kept" $?
+[ "$(echo "$out" | grep -c '^PANTHOR_RUN_VERDICT')" = 1 ]; check "two mappings: one verdict" $?
 exit $fail

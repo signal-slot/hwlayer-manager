@@ -27,6 +27,7 @@ def read(path):
 
 def parse(texts):
     probe, verdicts, source = {}, {}, None
+    maps = {}  # mapping word -> {check: (word, details)}, only for tagged lines
     others = []
     no_output = []
     for text in texts:
@@ -38,14 +39,18 @@ def parse(texts):
             if not parts:
                 continue
             if parts[0] == "PANTHOR-PROBE" and len(parts) >= 3 and parts[2] in WORDS:
-                probe[parts[1]] = (parts[2], parts[3] if len(parts) > 3 else "")
+                entry = (parts[2], parts[3] if len(parts) > 3 else "")
+                probe[parts[1]] = entry
+                for tok in entry[1].split():
+                    if tok.startswith("mapping=") and len(tok) > 8:
+                        maps.setdefault(tok[8:], {})[parts[1]] = entry
             elif parts[0] == "VERDICT" and len(parts) >= 3 and parts[2] in WORDS:
                 verdicts[parts[1]] = (parts[2], parts[3] if len(parts) > 3 else "")
             elif parts[0] == "FENCE-SOURCE" and len(parts) >= 2:
                 source = parts[1]
                 if source != "panthor":
                     others.append(source)
-    return probe, verdicts, others[0] if others else source, no_output
+    return probe, verdicts, others[0] if others else source, no_output, maps
 
 
 def is_hold_limit(text):
@@ -127,9 +132,21 @@ def main(argv):
     if not texts:
         print("panthor-run-summary: no log given", file=sys.stderr)
         return 2
-    probe, verdicts, source, no_output = parse(texts)
+    probe, verdicts, source, no_output, maps = parse(texts)
     print(f"source: {source or 'unknown'}\n")
-    print(table(probe, verdicts))
+    if len(maps) > 1:
+        # one probe summary per mapping; the verdict judges "cached" (else the
+        # first mapping seen), the others are reported only
+        names = list(maps)
+        main_m = "cached" if "cached" in maps else names[0]
+        for m in names:
+            print(f"probe mapping={m}\n")
+            print(table(maps[m], verdicts))
+            print()
+        probe = maps[main_m]
+        print(f"verdict judged on mapping={main_m}")
+    else:
+        print(table(probe, verdicts))
     word, why = judge(probe, verdicts, source, no_output)
     print(f"\nPANTHOR_RUN_VERDICT {word} {why}")
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 3}[word]

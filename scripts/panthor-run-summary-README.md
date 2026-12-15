@@ -16,6 +16,14 @@ of each run into its file (`> x.log 2>&1`).
   `gpu-release`, `cpu-release`, `destroy-status`, `timeout-hold` (details such
   as `held_ms=`, `signal_ms=`, `status=` are shown, not interpreted). The last
   line per check wins.
+- Trailing `key=value` words are kept verbatim in the details column:
+  `mapping=cached|uncached` on every probe line, and on `timeout-hold` the
+  diagnostic words (submitted point, value before submit, value after signal,
+  `read_status`; any key=value tokens are accepted). When the probe log holds
+  more than one `mapping=` value, one table is printed per mapping
+  (`probe mapping=<m>`); the single verdict line is judged on `cached` (else
+  the first mapping seen), the other mapping is reported only. With zero or
+  one mapping the output has no such split.
 - `FENCE-SOURCE <source> ...` (a non-panthor one anywhere wins, else the last).
 - `VERDICT <scenario> PASS|FAIL|BLOCKED <text>`.
 - Any line containing `no connected output`.
