@@ -110,11 +110,17 @@ that app, so `soc_init()` sets no FlexCAN, SAI or NETC clock.
 
 ## Board target and limits
 
-There is no Verdin iMX95 board in upstream Zephyr. Like the other i.MX95 M7
-apps, this one uses the NXP EVK target `imx95_evk/mimx9596/m7` (code in ITCM,
-data in DTCM). The limits recorded in [../imx95_m7/README.md](../imx95_m7/README.md)
-apply (console on `LPUART3` with the EVK pin mux; no resource table, no
-rpmsg; output on the UART only).
+Upstream Zephyr has no Verdin iMX95 board. This repository has its own
+out-of-tree board definition `verdin_imx95/mimx9596/m7`
+(`tests/board/boards/toradex/verdin_imx95`, used with
+`-DBOARD_ROOT=<repo>/tests/board`; see
+[../boards/README.md](../boards/README.md)), and this app builds for it with
+no overlay of its own (host build, see "Host build 2026-12-15" below; not run
+on any board). The app's `boards/imx95_evk_mimx9596_m7.overlay` applies only
+to the NXP EVK target `imx95_evk/mimx9596/m7` (code in ITCM, data in DTCM).
+The limits recorded in [../imx95_m7/README.md](../imx95_m7/README.md)
+apply (console on `LPUART3`; no resource table, no rpmsg; output on the UART
+only).
 
 Related open point: the upstream driver's ISR uses a hard-coded ComCtrl base
 that differs from the devicetree base
@@ -129,7 +135,7 @@ that differs from the devicetree base
 | hal_nxp | <https://github.com/zephyrproject-rtos/hal_nxp>, commit `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` (pinned by Zephyr `v4.5.0` `west.yml:215-216`) |
 | Zephyr SDK | 1.0.1, toolchain `arm-zephyr-eabi` |
 | west | 1.5.0 |
-| Board target | `imx95_evk/mimx9596/m7` |
+| Board target | `imx95_evk/mimx9596/m7` (EVK, upstream); `verdin_imx95/mimx9596/m7` (this repository's board definition) |
 
 The HAL line numbers above are identical at the hal_nxp commit
 `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650` that
