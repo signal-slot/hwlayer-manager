@@ -8,8 +8,9 @@ the Cortex-M7, with both planes changed by one commit. It follows
 upstream Zephyr and the upstream `hal_nxp` module only.
 
 **Status: not run on hardware. Every scanout, overlay, latch and timing
-result is not measured.** Only host builds were done (observed, 2026-11-28;
-see "Build"). SoW §5.1 puts overlay after scanout, and scanout from the M7 is
+result is not measured.** Only host builds were done (observed, 2026-11-28 and
+2026-12-15, the latter on Zephyr v4.5.0, not run on any board; see "Build" and
+"Host build 2026-12-15"). SoW §5.1 puts overlay after scanout, and scanout from the M7 is
 not proven yet ([`tests/board/imx95_m7_scanout`](../imx95_m7_scanout/README.md)
 has not been run either).
 
@@ -220,9 +221,12 @@ the M7 console, and keep the log. Then report a dated result as
 
 ## Pinned upstream
 
-- Zephyr `main` at commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7`
-  (<https://github.com/zephyrproject-rtos/zephyr>), version string
-  `v4.5.0-5218-ge53873cbd0ef`.
-- `hal_nxp` at the revision that Zephyr commit's `west.yml` pins:
-  `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650`
+- Current: Zephyr v4.5.0 (`v4.5.0-0-g41d10b59730`), as pinned by
+  `scripts/prepare-zephyr.sh` and used for the 2026-12-15 host build above
+  (<https://github.com/zephyrproject-rtos/zephyr>), with `hal_nxp`
+  `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`
   (<https://github.com/zephyrproject-rtos/hal_nxp>).
+- History (the 2026-11-28 first build, not the current state): upstream main
+  at commit `e53873cbd0ef45d63ef9ded1a45d10717e7c71d7`, version string
+  `v4.5.0-5218-ge53873cbd0ef`, with `hal_nxp` at the revision that commit's
+  `west.yml` pinned: `1a8937f3f8dfe5c68f59cc2a0c0c0fccdb096650`.
