@@ -183,6 +183,38 @@ Host build result (2026-11-28, pinned versions above, x86_64 Linux host):
 builds with no compiler warning; `FLASH` (ITCM) 25,992 B of 256 KiB, `RAM`
 (DTCM) 8,248 B of 256 KiB. CI does not build this program.
 
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only, 2026-12-15. **Not run on any board**; no run-time result.
+The 2026-11-28 record above (Zephyr main `e53873cbd0ef`, 4.5.99) is kept.
+
+| Item | Value |
+|---|---|
+| Zephyr | `/opt/zephyrproject/zephyr`, `git describe --long`: `v4.5.0-0-g41d10b59730` (VERSION 4.5.0) |
+| Zephyr SDK | 1.0.1 (`/opt/zephyr-sdk-1.0.1`) |
+| west | `/opt/zephyr-venv/bin/west` |
+
+Verdin command (board root `tests/board`, run from `/opt/zephyrproject`):
+
+```sh
+west build -p always -b verdin_imx95/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_scmi_probe \
+    -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+```
+
+Result: exit 0, no compiler or CMake warning; `FLASH` 25,980 B of 256 KB,
+`RAM` 8,248 B of 256 KB. No Verdin overlay and no source change were needed
+(`boards/imx95_evk_mimx9596_m7.overlay` is not applied to this board name).
+
+EVK command (the one under "Build" above, without `BOARD_ROOT`):
+
+```sh
+west build -p always -b imx95_evk/mimx9596/m7 -d <build-dir> <repo>/tests/board/imx95_m7_scmi_probe \
+    -- -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1
+```
+
+Result: exit 0, no warning; `FLASH` 25,992 B, `RAM` 8,248 B. No SCMI symbol
+changed between main 4.5.99 and v4.5.0 for this app.
+
 ## Running it (not done)
 
 Nothing here has been run. A board session would load `zephyr.elf` through
