@@ -7,8 +7,8 @@
 #        vgem-module-guard.sh load [STATEDIR]
 #        vgem-module-guard.sh restore [STATEDIR]
 #
-#   detect   print "VGEM-GUARD shipped=yes|no loaded=yes|no" (modinfo says
-#            shipped, /proc/modules says loaded) and the vgem DRM node line.
+#   detect   print "VGEM-GUARD shipped=yes|no loaded=yes|no" (see "shipped"
+#            below; /proc/modules says loaded) and the vgem DRM node line.
 #   load     record the module list in STATEDIR, then `sudo -n modprobe
 #            vgem` only when shipped=yes and loaded=no. Prints
 #            "VGEM-GUARD loaded-by-guard" (state marker written), or
@@ -21,6 +21,15 @@
 #            the unload failed. No recorded state: "VGEM-GUARD no-state-file",
 #            exit 2.
 #
+# "shipped" is yes only when a vgem module file exists: either modinfo
+# prints a "filename:" line naming an existing file, or a vgem.ko,
+# vgem.ko.xz, vgem.ko.zst or vgem.ko.gz file is found under
+# $HWL_VGEM_MODROOT/$(uname -r). The modinfo exit status is NOT trusted:
+# busybox modinfo exits 0 after "module vgem not found". A "(builtin)"
+# modinfo marker counts as not shipped: a built-in vgem has no file to
+# load and cannot be unloaded, so the guard has nothing to do (load would
+# report a no-op modprobe and restore would fail to unload it).
+#
 # STATEDIR is the argument or $HWL_VGEM_STATE_DIR (a directory the caller
 # names, e.g. under /tmp on the board). Overrides, for host tests:
 #   HWL_VGEM_MODINFO       modinfo command           (default: modinfo)
@@ -29,6 +38,8 @@
 #   HWL_VGEM_PROC_MODULES  module list file          (default: /proc/modules)
 #   HWL_VGEM_SYSDRM        DRM sysfs directory       (default: /sys/class/drm)
 #   HWL_VGEM_DEVDRM        DRM device node directory (default: /dev/dri)
+#   HWL_VGEM_MODROOT       module tree root          (default: /lib/modules)
+#   HWL_VGEM_UNAME         kernel release            (default: uname -r)
 #
 # Nothing but modprobe of vgem is ever run; no other module is touched.
 
@@ -38,10 +49,23 @@ SUDO=${HWL_VGEM_SUDO:-sudo -n}
 PROCMOD=${HWL_VGEM_PROC_MODULES:-/proc/modules}
 SYSDRM=${HWL_VGEM_SYSDRM:-/sys/class/drm}
 DEVDRM=${HWL_VGEM_DEVDRM:-/dev/dri}
+MODROOT=${HWL_VGEM_MODROOT:-/lib/modules}
+UNAME=${HWL_VGEM_UNAME:-$(uname -r 2> /dev/null)}
 
 die() { echo "vgem-module-guard: $*" >&2; exit 2; }
 
-is_shipped() { "$MODINFO" vgem > /dev/null 2>&1; }
+# is_shipped: a vgem module file must exist; modinfo's exit status is not
+# evidence (busybox modinfo exits 0 for an unknown module).
+is_shipped() {
+	fn=$("$MODINFO" vgem 2> /dev/null | sed -n 's/^filename:[[:space:]]*//p' | head -n 1)
+	if [ -n "$fn" ] && [ -f "$fn" ]; then
+		return 0
+	fi
+	[ -n "$UNAME" ] && [ -d "$MODROOT/$UNAME" ] || return 1
+	found=$(find "$MODROOT/$UNAME" \( -name vgem.ko -o -name 'vgem.ko.xz' \
+		-o -name 'vgem.ko.zst' -o -name 'vgem.ko.gz' \) 2> /dev/null | head -n 1)
+	[ -n "$found" ]
+}
 is_loaded() { awk '$1 == "vgem" { f = 1 } END { exit !f }' "$PROCMOD" 2> /dev/null; }
 module_names() { awk '{ print $1 }' "$PROCMOD" 2> /dev/null | sort; }
 yn() { if "$@"; then echo yes; else echo no; fi; }
