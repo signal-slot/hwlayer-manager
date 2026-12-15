@@ -332,6 +332,26 @@ export (added in parallel with this text; cited by path). No C
 backend in this repository (the two-plane backend) registers the readiness
 hooks or the release-fence hook yet.
 
+**`ce_finish_write_ready`: implemented (host).** Read from source
+(`crates/composition-ffi/src/lib.rs`, 2026-12-15): signature
+`ce_status ce_finish_write_ready(ce_engine *engine, uint32_t buffer, uint64_t token)`,
+declared in `crates/composition-ffi/include/composition_engine.h`. The token is
+an opaque `u64` (`ReadyToken`), not a fence fd, so no descriptor is passed in
+and none changes owner through this call (read from source,
+`crates/composition-ffi/src/lib.rs`, 2026-12-15). A NULL `engine` or token 0
+returns `CE_ERR_INVALID_ARGUMENT` (token 0: use `ce_finish_write` for complete
+content); otherwise it calls `Engine::finish_write_pending` and returns that
+result mapped to the `CE_ERR_*` codes (read from source,
+`crates/composition-ffi/src/lib.rs`, 2026-12-15). The only readiness refusal
+status in the C ABI is the existing `CE_ERR_BUFFER_NOT_READY` (read from
+source, `crates/composition-ffi/src/lib.rs`, 2026-12-15). Companion calls are
+listed in the Status paragraph above. **Still open (read from source,
+`crates/composition-ffi/src/lib.rs`, 2026-12-15):** no fence field in
+`ce_capabilities` and no ABI version constant exist; `ce_abi_check` compares
+structure sizes only, so a C caller cannot ask whether the engine has these
+calls. No board or Zephyr run of either call is recorded. Per-claim table:
+[`fences/status.md`](fences/status.md) §3.4.
+
 **`ce_buffer_release_fd`: implemented (host), read from source and host-tested,
 not measured on any board.** `ce_buffer_release_fd(engine, buffer, int32_t *fd_out)`
 hands the caller one release descriptor per `CE_EVENT_RELEASED`. The backend
@@ -360,8 +380,15 @@ measured: a C producer on a Linux board using the export (passing the fd to an
 external producer over `SCM_RIGHTS`); no board has run it. Nothing here claims
 M1, M2 or M3.
 
-All of this would extend `crates/composition-ffi/include/composition_engine.h`
-(not changed by this note):
+The bullets below are the original design (2026-12), kept as history. They
+differ from what exists: the shipped calls are described above
+(`ce_finish_write_ready` with a `u64` token, not `ce_finish_write_fence` with a
+fd; `ce_buffer_release_fd` with `ce_release_fence_ops`), the capability flag
+and the ABI version bump were not made (open, read from source,
+`crates/composition-ffi/src/lib.rs`, 2026-12-15), and the fd-ownership rule
+applies only to the release fd (the caller owns it). See
+[`fences/status.md`](fences/status.md) §3.4. The design proposed these
+changes to `crates/composition-ffi/include/composition_engine.h`:
 
 - **Do not grow `ce_layer` or `ce_event` in place.** Prefer new functions:
   `ce_finish_write_fence(engine, buffer, int64_t token)` (the token for the
@@ -420,7 +447,7 @@ Later, in this order (each separable):
 2. DRM `IN_FENCE_FD` with vkms (if vkms implements it; unverified) and on the
    board. Needed for WP5 and for any GPU/camera/decoder producer; may be
    required earlier if M1 is later widened to dma-bufs written by hardware.
-3. C ABI additions (§3.4; the release fd export `ce_buffer_release_fd` is implemented (host)).
+3. C ABI additions (§3.4; `ce_finish_write_ready` and the release fd export `ce_buffer_release_fd` are implemented (host, read from source 2026-12-15); the capability flag and ABI version bump are open).
 4. Release fds / `OUT_FENCE_PTR` for external producers.
 5. Zephyr flag/callback with the M2 backend.
 
