@@ -6,7 +6,7 @@ Usage:
 
 Markdown output: a header-key table (old vs new), one row per frame matched by
 frame index and name (libliftoff verdict / placed / composed, agreement class,
-change = same | changed | only-old | only-new), and counts per change kind.
+change = same | changed | newly-compared | no-longer-compared | only-old | only-new), and counts per change kind.
 Timings are left out. Result-line keys it does not know are ignored.
 Exit 0 ok, 2 input error. Python 3 standard library only.
 """
@@ -15,6 +15,9 @@ import re
 import sys
 
 DONE_RE = re.compile(r"^done frames=(\d+)$")
+
+
+CHANGES = ("same", "changed", "newly-compared", "no-longer-compared", "only-old", "only-new")
 
 
 class InputError(Exception):
@@ -68,6 +71,12 @@ def lo_cells(rec):
             rec.get("liftoff_composed", "-"), rec.get("class", "unclassified"))
 
 
+def lo_ran(rec):
+    """True when libliftoff gave a verdict (accept or reject), not skipped/not-run."""
+    v = rec.get("liftoff", "not-run")
+    return v == "accept" or v.startswith("reject:")
+
+
 def load(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -98,7 +107,7 @@ def render(old, new, ol, nl):
             "|---|---|---|---|---|---|---|---|---|---|---|"]
     om = {(r["index"], r["name"]): r for r in of}
     nm = {(r["index"], r["name"]): r for r in nf}
-    counts = {"same": 0, "changed": 0, "only-old": 0, "only-new": 0}
+    counts = dict.fromkeys(CHANGES, 0)
     for key in sorted(set(om) | set(nm)):
         o, n = om.get(key), nm.get(key)
         oc, nc = lo_cells(o), lo_cells(n)
@@ -107,13 +116,20 @@ def render(old, new, ol, nl):
         elif o is None:
             ch = "only-new"
         else:
-            ch = "same" if oc == nc else "changed"
+            if oc == nc:
+                ch = "same"
+            elif not lo_ran(o) and lo_ran(n):
+                ch = "newly-compared"  # e.g. skipped:crtc-inactive before, a verdict now
+            elif lo_ran(o) and not lo_ran(n):
+                ch = "no-longer-compared"
+            else:
+                ch = "changed"
         counts[ch] += 1
         out.append("| %d | %s | %s | %s | %s | %s |" % (
             key[0], cell(key[1]), " | ".join(cell(c) for c in oc[:3] + nc[:3]),
             cell(oc[3]), cell(nc[3]), ch))
     out += ["", "### Summary", "", "| change | frames |", "|---|---|"]
-    for k in ("same", "changed", "only-old", "only-new"):
+    for k in CHANGES:
         out.append("| %s | %d |" % (k, counts[k]))
     out.append("| total | %d |" % sum(counts.values()))
     out.append("")

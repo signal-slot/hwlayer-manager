@@ -28,6 +28,16 @@ has "| key | A | B |" "labels"
 out=$(run $D/old.result $D/new-unknown-key.result) || bad "unknown key exit"
 has "| same | 3 |" "unknown keys ignored"
 
+# modeset run (liftoff-modeset on) against a pre-fix run with libliftoff skipped
+out=$(run --old-label pre --new-label modeset $D/pre-modeset.result $D/modeset.result) || bad "modeset exit"
+has "| 0 | two-layer | skipped:crtc-inactive | 0/2 | - | accept | 2/2 | - | not-compared(liftoff-skipped) | same-split | newly-compared |" "skipped to accept is newly-compared"
+has "| 1 | rotate | skipped:crtc-inactive | 0/2 | - | reject:EINVAL | 0/2 | - | not-compared(liftoff-skipped) | both-reject | newly-compared |" "skipped to reject is newly-compared"
+has "| 2 | fmt | skipped:unsupported-format | 0/1 | - | skipped:no-mode | 0/1 | - | not-compared(liftoff-skipped) | not-compared(liftoff-skipped) | changed |" "skip reason change is changed"
+has "| 3 | same-acc | accept | 1/1 | - | skipped:modeset-blob-ENOMEM | 0/1 | - | both-accept | not-compared(liftoff-skipped) | no-longer-compared |" "accept to skipped is no-longer-compared"
+has "| newly-compared | 2 |" "count newly-compared"
+has "| no-longer-compared | 1 |" "count no-longer-compared"
+has "| total | 4 |" "modeset total"
+
 for f in $D/malformed.result /nonexistent; do
   run $D/old.result "$f" >/dev/null 2>&1
   [ $? -eq 2 ] && ok "exit 2: $f" || bad "exit 2: $f"

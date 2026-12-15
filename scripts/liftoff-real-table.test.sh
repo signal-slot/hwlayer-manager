@@ -27,4 +27,13 @@ python3 -I liftoff-real-table.py "$T/trunc" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "truncated exit 2" || bad "truncated exit 2"
 python3 -I liftoff-real-table.py /nonexistent >/dev/null 2>&1
 [ $? -eq 2 ] && ok "exit 2" || bad "exit 2"
+# modeset-run output (liftoff-modeset on): accept, reject and the new skip reasons
+out=$(python3 -I liftoff-real-table.py $D/modeset.result) || bad "modeset exit"
+has "| libliftoff | accept | 2/2 | 0:1 1:3 |" "modeset accept row"
+has "| libliftoff | reject:EINVAL | 0/2 |" "modeset reject row"
+has "| libliftoff | skipped:no-mode |" "skipped:no-mode row"
+has "| libliftoff | skipped:modeset-property |" "skipped:modeset-property row"
+has "| libliftoff | skipped:modeset-blob-ENOMEM |" "skipped:modeset-blob row"
+has "| not-compared(liftoff-skipped) | 3 |" "modeset summary skipped"
+has "| total | 5 |" "modeset total"
 exit $fail
