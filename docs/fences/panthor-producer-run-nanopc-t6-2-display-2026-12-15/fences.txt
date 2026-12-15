@@ -1,0 +1,32 @@
+harness version=0.1.0 scenario=fences args="fences --fence-source panthor --hold-ms 3000 --trace <dir>/out/fences-trace.txt"
+FENCE-SOURCE panthor reason=opened
+fence_source source=panthor hold_limit_ms=4000
+FENCE-WRITEBACK absent (not used)
+plane 33: IN_FENCE_FD yes
+plane 39: IN_FENCE_FD yes
+plane 45: IN_FENCE_FD yes
+plane 51: IN_FENCE_FD yes
+plane 57: IN_FENCE_FD yes
+plane 63: IN_FENCE_FD yes
+plane 69: IN_FENCE_FD yes
+plane 75: IN_FENCE_FD yes
+crtc 81: OUT_FENCE_PTR yes
+crtc 82: OUT_FENCE_PTR yes
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-hold message="no connected output"
+VERDICT fence-hold FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-signal message="no connected output"
+VERDICT fence-signal FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-error message="no connected output"
+VERDICT fence-error FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-badfd message="no connected output"
+VERDICT fence-badfd FAIL no connected output
+session scenario=fences source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+error scenario=fence-timeout message="no connected output"
+VERDICT fence-timeout FAIL no connected output
+fence_cleanup signalled_to=1 result=ok
+SUMMARY passed=0 failed=5 blocked=0
+trace lines=1 failed=0
