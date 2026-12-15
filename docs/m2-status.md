@@ -1,6 +1,6 @@
 # M2 status: one row per proposed item
 
-Status as of 2026-12-15, integration tip 70a950d7 (rewritten from the tree at that tip; the previous version dated from 2026-11-28, tip 663432e).
+Status as of 2026-12-15, describing the integration tip as of that date, with the i.MX95 M7 programs host-built against Zephyr v4.5.0 (Zephyr SDK 1.0.1); nothing is done on hardware. This page replaces the version dated 2026-11-28 (tip 663432e).
 
 Scope: the items of "7. Proposed M2 items" in [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md) (its list is numbered 1 to 6) and the items M2-01 to M2-12 of [open-issues.md](open-issues.md). This page records state only. It adds no measurement.
 
