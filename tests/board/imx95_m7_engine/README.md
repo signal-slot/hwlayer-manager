@@ -10,11 +10,11 @@ Upstream Zephyr only. Nothing here comes from the showcase.
 
 ## Target
 
-`imx95_evk/mimx9596/m7`, the upstream i.MX95 EVK M7 target (TCM, XIP). There is no upstream Verdin iMX95 board. Loading on the Verdin (remoteproc, console UART, memory map) is not covered here; see `docs/imx95-zephyr-feasibility.md` once it exists.
+`verdin_imx95/mimx9596/m7`, the board definition in `tests/board/boards/toradex/verdin_imx95` (pass `-DBOARD_ROOT=<repo>/tests/board`), and `imx95_evk/mimx9596/m7`, the upstream i.MX95 EVK M7 target (TCM, XIP). Both were host-built on Zephyr v4.5.0 on 2026-12-15 (see "Host build 2026-12-15"); nothing was run on any board. On Verdin this app builds with `CONFIG_OPENAMP_RSC_TABLE` unset, so it is console only. Loading on the Verdin (remoteproc, console UART, memory map) is not covered here; see `docs/imx95-zephyr-feasibility.md` once it exists.
 
 ## Zephyr version
 
-The pin comes from `scripts/prepare-zephyr.sh`: upstream `zephyrproject-rtos/zephyr` tag `v4.5.0` and Zephyr SDK 1.0.1 (`arm-zephyr-eabi`), with the modules `hal_nxp`, `cmsis`, `cmsis_6`, `libmetal` and `open-amp` from that tag's `west.yml`. The results under "Status" were recorded on an earlier Zephyr `main` checkout (2026-11-27, Zephyr 4.5.99) and were not re-run at this pin.
+The pin comes from `scripts/prepare-zephyr.sh`: upstream `zephyrproject-rtos/zephyr` tag `v4.5.0` and Zephyr SDK 1.0.1 (`arm-zephyr-eabi`), with the modules `hal_nxp`, `cmsis`, `cmsis_6`, `libmetal` and `open-amp` from that tag's `west.yml`. The 2026-11-28 results under "Status" were recorded on an earlier Zephyr `main` checkout (2026-11-27, Zephyr 4.5.99) and are kept as history. The current build record is the 2026-12-15 host build on Zephyr v4.5.0 below; the emulation output was not re-run at this pin.
 
 ## Build
 
@@ -109,9 +109,9 @@ Zephyr's boot banner (`*** Booting Zephyr OS ... ***`) comes before these lines.
 
 ## Status
 
-As of 2026-11-28:
+Historical record, as of 2026-11-28, on an earlier Zephyr `main` checkout (Zephyr 4.5.99), not on v4.5.0. For the current build state see "Host build 2026-12-15" below:
 
-- Done: the one-step `west build -p always -b imx95_evk/mimx9596/m7` above, with the Zephyr checkout and SDK described in "Zephyr version". CMake ran cargo and linked the library with no warnings. `zephyr.elf`: 64864 B text, 888 B data, 48537 B bss. In the linker's region map, FLASH used 65756 B of 256 KiB and RAM 49424 B of 256 KiB.
+- Done (2026-11-28, Zephyr main 4.5.99): the one-step `west build -p always -b imx95_evk/mimx9596/m7` above, with the Zephyr checkout and SDK then in use. CMake ran cargo and linked the library with no warnings. `zephyr.elf`: 64864 B text, 888 B data, 48537 B bss. In the linker's region map, FLASH used 65756 B of 256 KiB and RAM 49424 B of 256 KiB.
 - Done: `west build -p always -b mps2/an386` of the same application. It links too: 56080 B text, 180 B data, 50330 B bss.
 - Done: `src/main.c` compiled without warnings for the host (gcc, `-Wall -Wextra`) and ran with the output above, against the hosted library.
 - Done (emulation, not hardware): `west build -b mps2/an386 ... -t run` under the SDK's QEMU (Cortex-M4F). After the Zephyr boot banner it printed exactly the lines above, with `mps2/an386` in the banner, and ended with `RESULT: PASS`. QEMU keeps running after `main` returns: leave it with `Ctrl+a x`, or wrap the command in `timeout`.
