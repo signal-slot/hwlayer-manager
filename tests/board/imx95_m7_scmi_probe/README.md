@@ -195,7 +195,7 @@ The 2026-11-28 record above (Zephyr main `e53873cbd0ef`, 4.5.99) is kept.
 | Item | Value |
 |---|---|
 | Zephyr | `/opt/zephyrproject/zephyr`, `git describe --long`: `v4.5.0-0-g41d10b59730` (VERSION 4.5.0) |
-| Zephyr SDK | 1.0.1 (`/opt/zephyr-sdk-1.0.1`) |
+| Zephyr SDK | Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`) |
 | west | `/opt/zephyr-venv/bin/west` |
 
 Verdin command (board root `tests/board`, run from `/opt/zephyrproject`):
