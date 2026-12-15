@@ -178,6 +178,36 @@ configurations).
 The DPU-enabled build compiles `fsl_dpu.c` from `hal_nxp` and does not build
 `display_socionext_dpu.c`. None of these images was loaded anywhere.
 
+## Host build 2026-12-15 (Zephyr v4.5.0, host build, not run on any board)
+
+Host build only (observed, 2026-12-15); nothing was loaded on any board.
+Workspace `/opt/zephyrproject`: Zephyr `v4.5.0-0-g41d10b59730`
+(`git describe --long`), `hal_nxp` `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`,
+Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`, `arm-zephyr-eabi` GCC 14.3.0),
+west from `/opt/zephyr-venv/bin`. No source change was needed.
+
+Out-of-tree board `verdin_imx95/mimx9596/m7` exists in
+[`tests/board/boards/toradex/verdin_imx95`](../boards/toradex/verdin_imx95)
+(board root `tests/board`). It has no `ddr` variant (256 KB RAM) and no
+DPU/display labels, by design. This app has no `boards/` directory of its own.
+
+Commands, run from `/opt/zephyrproject`, build directories under
+`<repo>/target/` (untracked); `<verdin>` is
+`-b verdin_imx95/mimx9596/m7 ... -- -DBOARD_ROOT=<repo>/tests/board -DZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-1.0.1`:
+
+| Configuration | Target | Result |
+| --- | --- | --- |
+| default (no DPU code) | `verdin_imx95/mimx9596/m7` | exit 0; FLASH 23392 B, RAM 5160 B of 256 KB |
+| `-DIMX95_M7_OVERLAY_ENABLE_DPU=ON` | `verdin_imx95/mimx9596/m7` | not buildable on verdin_imx95 by design: link fails, RAM overflowed by 2331696 B (the 2 x 1.2 MB + 2 x 64 KB buffers need the DDR region the Verdin board does not have) |
+| `-DIMX95_M7_OVERLAY_ENABLE_DPU=ON -DIMX95_M7_OVERLAY_PLACEMENT=POSITION` | `verdin_imx95/mimx9596/m7` | not buildable on verdin_imx95 by design (same overflow) |
+| default | `imx95_evk/mimx9596/m7/ddr` | exit 0; RAM 37928 B of 42 MB |
+| `-DIMX95_M7_OVERLAY_ENABLE_DPU=ON` | `imx95_evk/mimx9596/m7/ddr` | exit 0; RAM 2626608 B |
+| `... PLACEMENT=POSITION` | `imx95_evk/mimx9596/m7/ddr` | exit 0; RAM 2626608 B |
+
+All commands used `west build -p always -b <board> -d <build dir> <repo>/tests/board/imx95_m7_overlay`
+with the options above. The EVK builds show the DPU-enabled configurations
+are compatible with v4.5.0. The earlier 2026-11-28 records above are kept.
+
 ## How to run (not done)
 
 Only on a board where the M7 owns the DPU (see above), and only after the
