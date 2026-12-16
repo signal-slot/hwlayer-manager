@@ -191,3 +191,71 @@ commits). Nothing is measured; xc-sweep times a first run and adjusts.
 - Alpha-0 layers: compare with those layers removed (design section 7).
 - The seed constant and numbers in section 9 are proposals; record final values in code and report.
 - Nothing generated here, and no result built on it, is a hardware observation.
+
+## 11. Generated frames on a board
+
+Evidence tag: **read from source** (`src/sweep.rs`, `src/main.rs`,
+[`c/real/PROTOCOL-real.md`](../c/real/PROTOCOL-real.md),
+[`build-liftoff-aarch64.sh`](../build-liftoff-aarch64.sh),
+[`scripts/liftoff-board-run.sh`](../../../scripts/liftoff-board-run.sh)). This section is a
+procedure. It makes no hardware claim and reports no board result; a result becomes *observed
+(board, date)* only in the dated page of the run that produced it.
+
+How a sweep set reaches a board:
+
+1. **Generate on the host, outside the repository.**
+   `liftoff-crosscheck sweep <topology.xcheck> --driver <fake driver> --out $TMPDIR/<name>`
+   (the README's "Generator" section has the options). `--out` defaults to
+   `$TMPDIR/liftoff-crosscheck-sweep`; never give it a path inside the repository. The output
+   directory per topology is `<out>/<topology>/`. The flags `--samples` and `--seed` default to
+   `DEFAULT_SAMPLES` and `DEFAULT_SEED` of `src/sweep.rs`; leave them at the defaults so the host
+   baseline and the board runs use the same frames. `sweep` also runs the fake-model comparison;
+   that comparison is the host baseline the board result is read against.
+2. **Pick the chunk files, not the findings.** In `<out>/<topology>/`:
+   - **chunk files** `<topology>.<origin>.<family>.<NN>.xcheck` (`FrameSet::file_name`): the
+     generated sets, one file per family and chunk. Each is a complete xcheck v1 file. Only these
+     are submitted to a board.
+   - **findings**: `findings.txt` (the full report) and `findings/*.xcheck` (one file per
+     finding, named with the case seed and the model setting, section 7). These are single-frame
+     replay files for the host comparison; they are not a second copy of the sweep and are not
+     submitted as part of it.
+   - `scratch/` is removed by `sweep` at the end.
+3. **Add the opt-ins to a copy of each chunk file.** The generator writes none of them. The real
+   driver reads `liftoff-composition-layer on` and `liftoff-modeset on` only as header lines of
+   the frame file (after `origin`, before the first `frame`, each at most once), because
+   `liftoff-board-run.sh` passes the driver only the file
+   ([`PROTOCOL-real.md`](../c/real/PROTOCOL-real.md), "Composition-layer opt-in" and the modeset
+   section). Use the opt-ins the board's latest dated page used: composition layer on where that
+   page used it, and `liftoff-modeset on` where a CRTC is inactive (otherwise such frames are
+   `skipped:crtc-inactive`, not compared). Insert the lines into a copy of the chunk file under
+   `$TMPDIR`; the original keeps its hash.
+4. **Build the drivers once.** `driver_real` is libliftoff at `c4226a7` plus libdrm, built with
+   `tools/liftoff-crosscheck/build-liftoff-aarch64.sh` (static aarch64); `liftoff-crosscheck`
+   itself is built for aarch64 as well. The runner wants both in one `--bin-dir`.
+5. **Submit each chunk `TEST_ONLY`.** One run of `scripts/liftoff-board-run.sh --bin-dir DIR
+   --frames <chunk copy> --device /dev/dri/cardN --out DIR [--display-unit weston]` per chunk
+   (see its README). The driver only makes `TEST_ONLY` atomic commits; `liftoff-modeset on` adds
+   `DRM_MODE_ATOMIC_ALLOW_MODESET` to them, never a real commit. The runner stops the display
+   unit if one is given and restarts it; the verdict lines `restore: ok|FAILED` and
+   `run: ok|FAILED` belong in the page. A batch wrapper `scripts/liftoff-board-sweep.sh` and a
+   page checker `scripts/check-liftoff-sweep-page.sh` are planned; until they exist, loop over
+   the chunk files by hand.
+6. **Timeout.** If the runner offers a per-frame timeout (it is planned: the driver already
+   takes `--timeout-ns`), a frame that hits it is `not-compared(timeout)` and stays
+   not-compared; it is never counted as accept or reject. Without the option the driver keeps
+   libliftoff's default.
+7. **Record, do not commit, the frames.** The page records for each chunk its `sha256`, plus
+   `GEN_VERSION`, seed and samples (printed in the `generator:` line of the sweep report and in
+   the `#` comment header of each file) and the topology file name. The chunk files themselves
+   stay in `$TMPDIR`; anyone can regenerate them from version, seed and samples (section 4).
+8. **Scrub the raw files.** Before a raw file goes into the sibling directory of the page, check it
+   against [`docs/board-raw-log-hygiene.md`](../../../docs/board-raw-log-hygiene.md):
+   the runner already redacts the ssh target and passes the text through
+   `scripts/redact-board-log.sh`; run
+   [`scripts/check-no-board-secrets.sh`](../../../scripts/check-no-board-secrets.sh) and
+   [`scripts/check-no-farm-ids.sh`](../../../scripts/check-no-farm-ids.sh) over it. No address,
+   host name or serial path goes into any file.
+
+What a page built this way may say: class counts and the kernel's refusals of a planner's final
+request, set beside the same board's hand-made 35-frame page and the host baseline, each claim
+tagged. It stays portability evidence and makes no M1, M2 or M3 claim.
