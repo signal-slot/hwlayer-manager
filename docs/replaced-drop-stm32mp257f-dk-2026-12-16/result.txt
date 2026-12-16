@@ -1,0 +1,5 @@
+replaced-drop-run seconds=3 options=--device /dev/dri/card0 --connector HDMI-A-1
+RUN provoke-replaced outcome=commit_err_busy commit_ok=2 commit_err=1 latched=2 released=2 dropped=0 dropped_replaced=0 dropped_device_lost=0
+VERDICT provoke-replaced PASS outcome=commit_err_busy
+RUN replaced-gate commit_ok=4 commit_err=0 latched=2 released=3 dropped=2 dropped_replaced=2 dropped_device_lost=0
+VERDICT replaced-gate PASS dropped_replaced=2
