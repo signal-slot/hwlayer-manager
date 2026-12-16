@@ -45,7 +45,50 @@ Registers read: `VP CONTROL`, `VP SIZE_SCREEN`, `VP IRQSTATUS`; `VID ATTRIBUTES`
 `SIZE`, `GLOBAL_ALPHA`; `OVR ATTRIBUTES`. The output has the VP enable, GO bit
 and size, and per plane the enable, format code, size, position, zorder
 (layer index in the overlay), VP, layer enable and global alpha. The format
-code is shown raw (`0x27`); no fourcc names are guessed.
+code is shown raw (`0x27`) in the plane table.
+
+Added 2026-12-16 (lines printed by `am62p-dss-regdump.sh`; any other label
+is tolerated and ignored):
+
+```
+# route: <devmem|devmem2|python3-mmap>   header comment: how the dump was read
+VPn IRQSTATUS_RAW = 0x...                optional
+VIDn PICTURE_SIZE | FIRH | FIRV | FIRH2 | FIRV2 | PIXEL_INC | ROW_INC = 0x...
+VIDn ACCU<anything> = 0x...              e.g. VID1 ACCUH_0, shown raw
+OVRn DEFAULT_COLOR | DEFAULT_COLOR2 = 0x...
+```
+
+With n = 0 or 1: `VID0` = `vidl1` (lite, no scaler), `VID1` = `vid`,
+`VP0` = `vp1`, `OVR0` = `ovr1`. Output additions:
+
+- `route` (JSON) and a `Read route:` line (Markdown) when the header is there.
+- Per VP (JSON): `sync_lost` (IRQSTATUS bit 4), and for an `IRQSTATUS_RAW`
+  line `irqstatus_raw_reg`, `irqstatus_raw_reg_bits`, `sync_lost_raw_reg`.
+  With `--irq` the Markdown VP table gets `IRQSTATUS_RAW` columns, only when
+  such a line is present (the bit names of that register are inferred, see
+  the field table).
+- Per plane, JSON `scaler`: `lite`, `fourcc` and `cpp` (from the format
+  code), `picture_size` (input after decimation), `hresize`, `vresize`,
+  `five_taps_bit`, `vtaps` (5 or 3; `null` when neither resize bit is set),
+  `firh/firv/firh2/firv2_raw` and `_ratio` (input/output, 0x200000 = 1.0),
+  `pixel_inc`, `row_inc` (signed), `xinc`, `row_stride_px` (= yinc x
+  fb_width), `yinc` with `yinc_basis`, `accu` (raw), and
+  `not_written_by_tidss` (registers present for the lite plane that tidss
+  does not write). Markdown: a "Plane scaler and increments" table, printed
+  only when a plane has one of these lines.
+- JSON `overlays`: per overlay `vp`, `default_color_raw`,
+  `default_color2_raw`, `default_color` (`a12`, `r12`, `g12`, `b12`, `rgb`
+  `#rrggbb`, `alpha8`, `tidss_replicated`) and `layers` (`layer`, `enabled`,
+  `channelin`, `plane`). Markdown: an "Overlays (default colour)" table,
+  printed only when a `DEFAULT_COLOR` line is present.
+
+**yinc is inferred, xinc is not.** `PIXEL_INC` = `pixinc(xinc, cpp)` gives
+xinc exactly. `ROW_INC` = `pixinc(1 + yinc * fb_width - xinc * in_w, cpp)`
+gives only `yinc * fb_width`; no register holds `fb_width` (pitch / cpp).
+The script reports `yinc = row_stride_px / (xinc * in_w)` when that divides,
+which assumes the framebuffer is exactly as wide as the source rectangle
+(source x 0, no pitch padding). With a wider framebuffer that value is wrong
+or missing; then `row_stride_px` is the exact figure.
 
 **Status of this format, read before relying on it.** This is the capture
 format *this script defines*. I found no tidss debugfs register dump that I
@@ -76,6 +119,17 @@ constants at the top):
 | `OVR ATTRIBUTES(layer)` | position x | 17:6 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
 | `OVR ATTRIBUTES(layer)` | position y | 30:19 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
 | `VP IRQSTATUS` | FRAMEDONE, VSYNC_EVEN, VSYNC_ODD, SYNC_LOST | 0, 1, 2, 4 | read from source: `tidss_dispc.c` `dispc_vp_irq_from_raw`; other bits are shown as `bit<N>` (not named by the sources) |
+| `VP IRQSTATUS_RAW` | as `VP IRQSTATUS` | 0, 1, 2, 4 | **not found in source**: `tidss_dispc_regs.h` (v6.12, TDX-6.6, v7.3) has no per-VP raw status register, only the global `DISPC_IRQSTATUS_RAW` (v6.12 line 61). The bit names are those of `VP IRQSTATUS`, **inferred** |
+| `VID ATTRIBUTES` | HRESIZEENABLE, VRESIZEENABLE (RESIZEENABLE pair) | 7, 8 | read from source: `dispc_vid_set_scaling`, `(.., sp->scale_x, 7, 7)` and `(.., sp->scale_y, 8, 8)`, v6.12 `tidss_dispc.c:1890-1896` / TDX-6.6 `:2035-2041`; v7.3 `tidss_dispc_regs.h:123-124` masks (matched). Not written for the lite plane (`VID0`) |
+| `VID ATTRIBUTES` | VERTICALTAPS (1 = 5 taps, 0 = 3 taps) | 21 | read from source: `dispc_vid_set_scaling` "VERTICAL 5-TAPS", `(.., sp->five_taps, 21, 21)`, v6.12 `:1902-1904` / TDX-6.6 `:2047-2049`; v7.3 `regs.h:120` (matched). Written only when the plane scales, so the script shows the tap choice only when a resize bit is set. tidss picks 5 taps when `in_w <= 1280` (AM62P `in_width_max_5tap_rgb`, TDX-6.6 `:398`; v6.12 `:1761-1769` / TDX-6.6 `:1906-1914`). Horizontal: tidss always loads 5-tap coefficients (`tidss_get_scale_coefs(.., true)`, v6.12 `:1875` / TDX-6.6 `:2020`); no horizontal tap field is written |
+| `VID PICTURE_SIZE` | MEMSIZEX-1, MEMSIZEY-1 (input after decimation) | 11:0, 27:16 | read from source: `dispc_plane_setup` writes `(in_w - 1) \| ((in_h - 1) << 16)`, v6.12 `:2115-2116` / TDX-6.6 `:2260-2261`; v7.3 `regs.h:177-178` (matched). Written for both planes |
+| `VID FIRH`, `FIRV`, `FIRH2`, `FIRV2` | FIR increment = input/output x 0x200000 (0x200000 = 1.0; integer part from bit 21, 21 fraction bits) | whole register | read from source: `dispc_calc_fir_inc` = `0x200000 * in / out`, v6.12 `:1640-1643` / TDX-6.6 `:1785-1788`; the driver's `dev_dbg` prints `fir / 0x200000` and `fir & 0x1FFFFF` (v6.12 `:1848-1851`); writes v6.12 `:1908, 1915, 1924, 1931` / TDX-6.6 `:2053, 2060, 2069, 2076` (matched). Register width **not found in source** (no mask in v7.3), the full 32 bits are used. `FIRH2`/`FIRV2` are written only for YUV formats. Not written for the lite plane |
+| `VID PIXEL_INC` | signed pixel increment; gives xinc | whole register (s32) | read from source: `pixinc(xinc, cpp)` (`2 * cpp` for YUYV/UYVY), v6.12 `:2118-2124` / TDX-6.6 `:2263-2269`; `pixinc` v6.12 `:2011-2021` / TDX-6.6 `:2156-2166` (matched). Width **not found in source**; the feats comment gives 255 as the maximum (`dispc_am625_feats`, v6.12 `:291-297`; TDX-6.6 `dispc_am62p51_feats` `:405-412`). xinc = `(PIXEL_INC - 1) / ps + 1` |
+| `VID ROW_INC` | signed row increment; gives `yinc * fb_width` | whole register (s32) | read from source: `pixinc(1 + yinc * fb_width - xinc * in_w, cpp)`, v6.12 `:2126-2129` / TDX-6.6 `:2271-2274` (matched). yinc itself is **inferred** (see above) |
+| `VID ATTRIBUTES` FORMAT -> cpp | bytes per pixel of plane 0 | 6:1 | read from source: `dispc_color_formats` (v6.12 `:1942-1985` / TDX-6.6 `:2087-2130`) and the DRM core table `drm_fourcc.c` @ v6.12 `:175-250` (matched) |
+| `VID ACCU*` | none | - | **not found in source**: `tidss_dispc_regs.h` defines `ACCUH_0/1`, `ACCUH2_0/1`, `ACCUV_0/1`, `ACCUV2_0/1` (v6.12 `:96-103`); `tidss_dispc.c` never writes them. Shown raw |
+| `OVR DEFAULT_COLOR` | B[11:0], G[11:0], R[7:0] of a 12-bit-per-channel ARGB | 11:0, 23:12, 31:24 | read from source: `dispc_vp_set_default_color` writes the low 32 bits of `argb8888_to_argb12121212(color, C8_TO_C12_REPLICATE)` (A 47:36, R 35:24, G 23:12, B 11:0), v6.12 `:1190-1217` / TDX-6.6 `:1314-1341` (matched) |
+| `OVR DEFAULT_COLOR2` | R[11:8], A[11:0] | 3:0, 15:4 | read from source: same function, `(v >> 32) & 0xffff` (matched). tidss calls it with colour 0 only (v6.12 `:2661` / TDX-6.6 `:2951`). 8-bit value = 12-bit >> 4; `tidss_replicated` says whether the low nibble equals the high nibble (`c8_to_c12`, v6.12 `:1168`) |
 
 The script no longer decodes a video-port field in `OVR ATTRIBUTES`. The
 earlier decode of bits 13:10 was wrong: no such field is in the driver, and
@@ -83,6 +137,15 @@ those bits lie inside the x position (17:6). The driver passes `hw_videoport`
 as the overlay index in every `OVR_REG_FLD_MOD`, so the overlay number is the
 video port number; the script reports `vp` as the overlay index `n` of
 `OVRn` and `zorder` as the layer number.
+
+The rows added on 2026-12-16 were read from Linux tag v6.12
+(`adc218676eef25575469234709c2d87185ca223a`) and the Toradex
+`toradex_ti-linux-6.6.y` tree (`6518833b0f3c3f00392fba77bfc63ca1688dd5e4`,
+"TDX-6.6"), with the masks of Linux tag v7.3
+(`c03c1a14507dfaf8b856c2608f9ac216021fc222`). Every `tidss_dispc.c` function
+cited there is textually identical in v6.12 and TDX-6.6; line numbers are
+given as v6.12 / TDX-6.6. The test fixtures for them are synthetic, computed
+by hand with the tidss formulas; no value comes from a board.
 
 Sources, public: Linux `drivers/gpu/drm/tidss/tidss_dispc.c` (the functions
 named above) and `tidss_dispc_regs.h` (register offsets only, no field masks), and the AM62Px TRM DSS
@@ -116,3 +179,11 @@ host names or serial numbers.
   holds CHANNELIN 1 (vidl1 = VID0) and layer 1 CHANNELIN 0 (vid = VID1).
 - `drm-state.txt`: three planes (the third without CRTC and framebuffer) and one CRTC.
 - `unknown.txt`: not a DSS dump; the script must exit 2.
+- 2026-12-16, values computed with the tidss formulas:
+  `regdump-upscale16.txt`, a `# route: python3-mmap` dump of an
+  overlay-only state (VID0 off, one OVR layer on) with VID1 scaled 50x30 ->
+  800x480 (16x up, 5 taps), SYNC_LOST in VP0 `IRQSTATUS` and
+  `IRQSTATUS_RAW`, `ACCU` lines and unknown labels; `regdump-downscale64.txt`, two planes
+  with VID1 1280x768 -> 20x12 (64x down: xinc = yinc = 16, FIR 4.0) and a
+  non-zero default colour; inline in `am62p-dss-regs.test.sh`, `partial.txt`, 3 taps and `DEFAULT_COLOR` without
+  `DEFAULT_COLOR2`.
