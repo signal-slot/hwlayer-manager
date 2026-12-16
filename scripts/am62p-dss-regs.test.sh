@@ -139,6 +139,131 @@ has "$root/irq2.md" "| 0x80000028 | bit3,bit5,bit31 |" "--irq unnamed bits"
 py --irq --bogus "$root/irq.txt" >/dev/null 2>&1
 [ "$?" = 2 ] && ok "unknown option exits 2" || bad "unknown option"
 
+# Scaler, increments, taps, default colour, IRQSTATUS_RAW, route header
+# (tidss v6.12 / TDX-6.6, see the 2026-12-16 comments in am62p-dss-regs.py).
+# SYNTHETIC values computed by hand with the tidss formulas; not from a board.
+# regdump-upscale16.txt: overlay-only (VID0 = vidl1 disabled, its layer off, one OVR layer
+# on), vid (VID1) XRGB8888 50x30 -> 800x480 = 16x upscale, 5 taps
+# (in_w 50 <= 1280): FIR 0x200000 * 50 / 800 = 0x20000, xinc = yinc = 1.
+# SYNC_LOST (bit 4) set in VP0 IRQSTATUS and IRQSTATUS_RAW.
+# regdump-downscale64.txt: two planes. vid (VID1) XRGB8888 1280x768 -> 20x12 = 64x
+# downscale, 5 taps (in_w 1280 <= 1280, downscale limit 4): xinc = yinc =
+# ceil(64 / 4) = 16, in 80x48, FIR 0x200000 * 80 / 20 = 0x800000 (4.0),
+# PIXEL_INC = 1 + 15 * 4 = 61, ROW_INC = pixinc(1 + 16 * 1280 - 16 * 80, 4)
+# = 76801. vidl1 (VID0) 800x480 unscaled at layer 0. Default colour
+# ARGB8888 0xff224488 in tidss' replicated 12-bit form: low word
+# 0x22444888, high word 0xfff2. No IRQSTATUS_RAW lines, no route header.
+py --json "$data/regdump-upscale16.txt" > "$root/up.json" || bad "upscale json exit"
+python3 -I - "$root/up.json" <<'EOT' && ok "scaler decode: 16x upscale, overlay-only, SYNC_LOST (json)" || bad "scaler decode: 16x upscale, overlay-only, SYNC_LOST (json)"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["format"] == "regdump" and d["route"] == "python3-mmap"
+v0, v1 = d["vps"]
+assert v0["irqstatus"] == ["FRAMEDONE", "VSYNC_EVEN", "SYNC_LOST"]
+assert v0["sync_lost"] is True and v1["sync_lost"] is False
+assert v0["irqstatus_raw_reg"] == "0x00000017"
+assert v0["irqstatus_raw_reg_bits"] == ["FRAMEDONE", "VSYNC_EVEN",
+                                        "VSYNC_ODD", "SYNC_LOST"]
+assert v0["sync_lost_raw_reg"] is True and v1["sync_lost_raw_reg"] is False
+assert v1["irqstatus_raw_reg_bits"] == []
+p0, p1 = d["planes"]
+assert p0["enabled"] is False and p0["layer_enabled"] is False
+assert p1["enabled"] is True and p1["layer_enabled"] is True
+s0, s1 = p0["scaler"], p1["scaler"]
+assert s0["lite"] is True and s1["lite"] is False
+assert s0["not_written_by_tidss"] == ["FIRH"] and s1["not_written_by_tidss"] == []
+assert (s0["hresize"], s0["vresize"], s0["vtaps"]) == (False, False, None)
+assert (s0["xinc"], s0["yinc"], s0["row_stride_px"]) == (1, 1, 800)
+assert s1["fourcc"] == "XRGB8888" and s1["cpp"] == 4
+assert s1["picture_size"] == [50, 30] and p1["size"] == [800, 480]
+assert (s1["hresize"], s1["vresize"]) == (True, True)
+assert s1["five_taps_bit"] is True and s1["vtaps"] == 5
+assert s1["firh_raw"] == "0x00020000" and s1["firh_ratio"] == 0.0625
+assert s1["firv_raw"] == "0x00020000" and s1["firv_ratio"] == 0.0625
+assert s1["firh2_raw"] == "0x00000000" and s1["firh2_ratio"] == 0.0
+assert (s1["pixel_inc"], s1["row_inc"]) == (1, 1)
+assert (s1["xinc"], s1["yinc"], s1["row_stride_px"]) == (1, 1, 50)
+assert s1["yinc_basis"].startswith("inferred")
+assert s1["accu"] == {"ACCUH_0": "0x00000000", "ACCUV_0": "0x00000000"}
+(o,) = d["overlays"]
+assert (o["id"], o["vp"], o["layers_enabled"]) == (0, 0, 1)
+assert o["layers"] == [
+    {"layer": 0, "enabled": True, "channelin": 0, "plane": 1},
+    {"layer": 1, "enabled": False, "channelin": 1, "plane": 0}]
+assert o["default_color_raw"] == "0x00000000"
+assert o["default_color2_raw"] == "0x00000000"
+assert o["default_color"] == {"a12": 0, "r12": 0, "g12": 0, "b12": 0,
+                              "rgb": "#000000", "alpha8": 0,
+                              "tidss_replicated": True}
+EOT
+py --irq "$data/regdump-upscale16.txt" > "$root/up.md" || bad "upscale md exit"
+has "$root/up.md" "Read route: python3-mmap" "markdown route header"
+has "$root/up.md" "| vp | enable | GO bit | size | CONTROL | IRQSTATUS | IRQ bits | IRQSTATUS_RAW | RAW bits (inferred names) |" "--irq header with IRQSTATUS_RAW"
+has "$root/up.md" "| 0 | yes | yes | 800x480 | 0x00000021 | 0x00000013 | FRAMEDONE,VSYNC_EVEN,SYNC_LOST | 0x00000017 | FRAMEDONE,VSYNC_EVEN,VSYNC_ODD,SYNC_LOST |" "--irq VP0 SYNC_LOST in IRQSTATUS and IRQSTATUS_RAW"
+has "$root/up.md" "| 1 | no | no | n/a | 0x00000000 | 0x00000000 | none | 0x00000000 | none |" "--irq VP1 raw none"
+has "$root/up.md" "| 0 | no | 0x27 | 800x480 | 0,0 | 1 | 0 | no | n/a |" "overlay-only: VID0 off, its layer off"
+has "$root/up.md" "| 1 | yes | 0x27 | 800x480 | 0,0 | 0 | 0 | yes | n/a |" "overlay-only: VID1 on layer 0"
+has "$root/up.md" "| plane | lite | fourcc | in (PICTURE_SIZE) | out (SIZE) | resize H/V | vtaps | FIRH | FIRV | FIRH2 | FIRV2 | PIXEL_INC | ROW_INC | xinc | row stride px | yinc | ACCU (raw) | not written by tidss |" "scaler table header"
+has "$root/up.md" "| 0 | yes | XRGB8888 | 800x480 | 800x480 | -/- | n/a | 0x00200000 (1.0) | n/a | n/a | n/a | 1 | 1 | 1 | 800 | 1 (inferred) | n/a | FIRH |" "scaler row VID0 (lite)"
+has "$root/up.md" "| 1 | no | XRGB8888 | 50x30 | 800x480 | H/V | 5 | 0x00020000 (0.0625) | 0x00020000 (0.0625) | 0x00000000 (0.0) | 0x00000000 (0.0) | 1 | 1 | 1 | 50 | 1 (inferred) | ACCUH_0=0x00000000 ACCUV_0=0x00000000 | n/a |" "scaler row VID1 16x upscale"
+has "$root/up.md" "| 0 | 0 | 0x00000000 | 0x00000000 | #000000 | 0 | 0x000,0x000,0x000,0x000 | yes | L0=VID1 |" "overlay default colour black, one layer on"
+py "$data/regdump-upscale16.txt" > "$root/up-noirq.md" || bad "upscale md (no --irq) exit"
+grep -q 'IRQSTATUS' "$root/up-noirq.md" && bad "IRQ columns without --irq (raw)" || ok "no IRQ columns without --irq (raw)"
+
+py --json "$data/regdump-downscale64.txt" > "$root/down.json" || bad "downscale json exit"
+python3 -I - "$root/down.json" <<'EOT' && ok "scaler decode: 64x downscale, two planes, default colour (json)" || bad "scaler decode: 64x downscale, two planes, default colour (json)"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["route"] is None
+(v0,) = d["vps"]
+assert v0["sync_lost"] is False and v0["irqstatus_raw_reg"] is None
+assert v0["irqstatus_raw_reg_bits"] is None and v0["sync_lost_raw_reg"] is None
+p0, p1 = d["planes"]
+s0, s1 = p0["scaler"], p1["scaler"]
+assert (s0["xinc"], s0["yinc"]) == (1, 1) and s0["not_written_by_tidss"] == []
+assert s1["picture_size"] == [80, 48] and p1["size"] == [20, 12]
+assert s1["vtaps"] == 5 and (s1["hresize"], s1["vresize"]) == (True, True)
+assert s1["firh_raw"] == "0x00800000" and s1["firh_ratio"] == 4.0
+assert s1["firv_raw"] == "0x00800000" and s1["firv_ratio"] == 4.0
+assert s1["firh2_raw"] is None and s1["firh2_ratio"] is None
+assert (s1["pixel_inc"], s1["row_inc"]) == (61, 76801)
+assert s1["xinc"] == 16 and s1["row_stride_px"] == 20480 and s1["yinc"] == 16
+assert s1["accu"] == {}
+(o,) = d["overlays"]
+assert o["layers_enabled"] == 2
+assert [(x["layer"], x["plane"]) for x in o["layers"]] == [(0, 0), (1, 1)]
+assert o["default_color"] == {"a12": 0xfff, "r12": 0x222, "g12": 0x444,
+                              "b12": 0x888, "rgb": "#224488", "alpha8": 255,
+                              "tidss_replicated": True}
+EOT
+py --irq "$data/regdump-downscale64.txt" > "$root/down.md" || bad "downscale md exit"
+has "$root/down.md" "| vp | enable | GO bit | size | CONTROL | IRQSTATUS | IRQ bits |" "--irq header without IRQSTATUS_RAW lines"
+grep -q 'IRQSTATUS_RAW\|Read route' "$root/down.md" && bad "no raw/route lines expected" || ok "no IRQSTATUS_RAW or route without the lines"
+has "$root/down.md" "| 1 | no | XRGB8888 | 80x48 | 20x12 | H/V | 5 | 0x00800000 (4.0) | 0x00800000 (4.0) | n/a | n/a | 61 | 76801 | 16 | 20480 | 16 (inferred) | n/a | n/a |" "scaler row VID1 64x downscale"
+has "$root/down.md" "| 0 | 0 | 0x22444888 | 0x0000fff2 | #224488 | 255 | 0xfff,0x222,0x444,0x888 | yes | L0=VID0,L1=VID1 |" "overlay default colour, two layers on"
+
+# Default colour without DEFAULT_COLOR2: R and A are not decodable; 3-tap
+# choice (VERTICALTAPS bit 21 clear) with only horizontal resize.
+cat > "$root/partial.txt" <<'EOT'
+VID1 ATTRIBUTES = 0x000000cf
+VID1 PICTURE_SIZE = 0x001d0031
+OVR1 DEFAULT_COLOR = 0x22444888
+EOT
+py --json "$root/partial.txt" > "$root/partial.json" || bad "partial json exit"
+python3 -I - "$root/partial.json" <<'EOT' && ok "3 taps, default colour without DEFAULT_COLOR2" || bad "3 taps, default colour without DEFAULT_COLOR2"
+import json, sys
+d = json.load(open(sys.argv[1]))
+s = d["planes"][0]["scaler"]
+assert (s["hresize"], s["vresize"], s["five_taps_bit"], s["vtaps"]) == (True, False, False, 3)
+assert s["xinc"] is None and s["yinc"] is None   # no PIXEL_INC/ROW_INC lines
+c = d["overlays"][0]["default_color"]
+assert (c["g12"], c["b12"]) == (0x444, 0x888)
+assert c["r12"] is None and c["a12"] is None and c["rgb"] is None
+EOT
+
+# The older fixture gets no new tables.
+grep -q 'Plane scaler\|Overlays' "$root/reg.md" && bad "new tables on old fixture" || ok "old fixture: no scaler/overlay tables"
+
 # unknown format: exit 2, nothing on stdout
 py "$data/unknown.txt" > "$root/unk.out" 2> "$root/unk.err"
 rc=$?
