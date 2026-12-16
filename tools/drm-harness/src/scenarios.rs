@@ -330,6 +330,93 @@ fn provoke_caps_changed(s: &mut Session, layers: &[Layer]) -> Result<(bool, Stri
     Ok((outcome.accepted(), reason))
 }
 
+/// `replaced-gate` (opt-in, never run by `all`): a frame held on a harness
+/// readiness token, which no kernel fence backs, is withdrawn by the
+/// engine, first by its readiness timeout, then by a failure the client
+/// declares; each gives `dropped reason=replaced` without a second commit
+/// reaching DRM (see `replaced_gate.rs`). Then a normal frame must latch.
+pub fn replaced_gate(o: &Options) -> Result<Outcome, String> {
+    use crate::replaced_gate::{commit_gated, GateOutcome, Gated, Route, GATE_TIMEOUT_MS};
+    let mut s = Session::open(o, "replaced-gate")?;
+    let size = s.size;
+    let first = framed(&mut s, 0, size, XRGB, colour::GREEN, colour::WHITE)?;
+    let gated = framed(&mut s, 0, size, XRGB, colour::GREY, colour::YELLOW)?;
+    let last = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
+    let one = |b| [Layer::new(b, whole(size), whole(size), 0)];
+    let mut failures = Vec::new();
+    Record::new("step")
+        .field("label", "replaced-gate")
+        .field(
+            "expect",
+            "green full screen with white edge; the grey frame never shows",
+        )
+        .emit();
+    let shown = s.present(&one(first))?;
+    print_commit("replaced-gate", &shown);
+    s.hold("replaced-gate", o.seconds)?;
+    for route in [Route::Timeout, Route::Failed] {
+        crate::stop::check()?;
+        if route == Route::Timeout {
+            s.engine.set_readiness_timeout(Some(GATE_TIMEOUT_MS));
+        }
+        s.tick();
+        let layers = one(gated);
+        let frame = s.frame(&layers);
+        let (sub, token) = commit_gated(&mut s.engine, &frame, gated)
+            .map_err(|e| format!("replaced-gate {}: {}", route.word(), describe(&e)))?;
+        if route == Route::Failed {
+            s.engine
+                .readiness_failed(token)
+                .map_err(|e| format!("readiness_failed: {}", describe(&e)))?;
+        }
+        let deadline = Instant::now() + LATCH_TIMEOUT * 2;
+        let mut events = Vec::new();
+        let outcome = loop {
+            events.extend(s.drain()?);
+            let gate: &Gated<_> = s.engine.backend();
+            let outcome = GateOutcome::new(gate, sub, gated, &events);
+            if outcome != GateOutcome::Unseen || Instant::now() >= deadline {
+                break outcome;
+            }
+            s.wait(Duration::from_millis(20))?;
+        };
+        s.engine.set_readiness_timeout(None);
+        let gate: &Gated<_> = s.engine.backend();
+        Record::new("replaced_gate")
+            .field("route", route.word())
+            .field("outcome", outcome.word())
+            .field("token", "harness")
+            .field("sub", sub.0)
+            .field("buffer", gated.0)
+            .field(
+                "reached_drm",
+                if gate.withdrawn().contains(&sub) {
+                    "no"
+                } else {
+                    "yes"
+                },
+            )
+            .field(
+                "late_error",
+                gate.late_error().map_or("-".into(), |e| format!("{e:?}")),
+            )
+            .emit();
+        if let GateOutcome::Other(why) = &outcome {
+            failures.push(format!("{}: {why}", route.word()));
+        } else if !outcome.accepted() {
+            failures.push(format!("{}: {}", route.word(), outcome.word()));
+        }
+    }
+    let shown = s.present(&one(last))?;
+    print_commit("replaced-gate-after", &shown);
+    s.hold("replaced-gate-after", o.seconds)?;
+    Ok(Outcome::new(
+        &failures,
+        "timeout and failure each dropped the gated frame (reason=replaced); the next frame latched"
+            .into(),
+    ))
+}
+
 /// `zorder-alpha`: swap the stacking, then plane alpha, then pixel alpha.
 pub fn zorder_alpha(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "zorder-alpha")?;

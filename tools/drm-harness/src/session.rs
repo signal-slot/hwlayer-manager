@@ -23,6 +23,7 @@ use crate::provoke::{self, Provoke};
 use crate::provoked_backend::Provoked;
 use crate::record::{list, Record};
 use crate::recovery::Loss;
+use crate::replaced_gate::Gated;
 use crate::source::{Holder, Source};
 use crate::stats::micros;
 use crate::trace::SharedTrace;
@@ -110,9 +111,10 @@ pub struct Shown {
 }
 
 /// The DRM backend inside the harness's provoking wrapper
-/// (`--provoke replaced`, `--provoke caps-changed`); with the wrapper's
-/// switches off it is the DRM backend as it is.
-pub type HarnessBackend = Provoked<DrmBackend>;
+/// (`--provoke replaced`, `--provoke caps-changed`) and its readiness gate
+/// (`replaced-gate`); with the switches off and no gate token it is the DRM
+/// backend as it is.
+pub type HarnessBackend = Provoked<Gated<DrmBackend>>;
 
 /// The engine on one output of one descriptor.
 pub struct Session {
@@ -316,7 +318,8 @@ impl Session {
             ));
         }
 
-        let mut engine = Box::new(Engine::new(Provoked::new(backend)).with_trace(SharedTrace));
+        let mut engine =
+            Box::new(Engine::new(Provoked::new(Gated::new(backend))).with_trace(SharedTrace));
         if options.provoke == Provoke::LatchTimeout {
             engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
         }
@@ -502,7 +505,8 @@ impl Session {
             },
         )
         .map_err(|e| os("DRM backend", e))?;
-        let mut engine = Box::new(Engine::new(Provoked::new(backend)).with_trace(SharedTrace));
+        let mut engine =
+            Box::new(Engine::new(Provoked::new(Gated::new(backend))).with_trace(SharedTrace));
         if self.expire_pending {
             engine.set_latch_timeout(Some(provoke::LATCH_TIMEOUT_MS));
         }
