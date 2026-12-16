@@ -199,6 +199,8 @@ How to read it:
 - **`comp-split` in the AFBC runs.** On 15, 16 and 34 libliftoff has no composition plane while `advise` puts its target on 59 (`-/59`). On 24 it is `-/149`. So on RK3572 the L-d signature is "libliftoff has no plane for the AFBC target at all". On RK3588 it was libliftoff on Cluster 33 against `advise` on Esmart 57. In the linear runs, frame 24 is `comp-split` `59/149`: libliftoff on primary 59, `advise` on Cluster 149.
 - **The last row is a tool artifact, not a data change.** The morning `modeset-1` has no composition layer, so its `liftoff.out` has no `comp=` field. The tool shows that side as `n/a`, and `n/a` against `-` counts as `changed` on every frame. The field check of §4.1 gives the real figure: 31 equal, 4 changed (15, 16, 24, 34).
 
+*Note, 2026-12-16 (re-run, not a change of the record above):* `scripts/liftoff-real-compare.py` has since gained the `comp-unknown` change value. Run again on the committed directories (`docs/liftoff-board-ok3572-c-2026-12-15/modeset-1` against `afbc-comp-1`), the same comparison prints `changed` 4 (15, 16, 24, 34), `comp-unknown` 31, `same` 0, `comp-split` 0: the `n/a`-against-`-` frames are no longer counted as `changed`, and the figures now match the field check. The files under `compare/` are what was printed on 2026-12-15 and are left as they were.
+
 ### 4.4 Kernel log (observed (ok3572-c, 2026-12-15), `dmesg-session.txt`)
 
 | Run | Lines | Content |
