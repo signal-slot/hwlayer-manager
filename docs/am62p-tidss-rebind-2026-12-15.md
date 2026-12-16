@@ -44,6 +44,8 @@ The raw files are in [`am62p-tidss-rebind-2026-12-15/`](am62p-tidss-rebind-2026-
 - `props` (`props-before.txt`): CRTC 38 1024x600@59 active, connector 40 LVDS-1 Connected, plane 31 on CRTC 38 with fb 48.
 - Reference commit at 10:29:00Z (`commit-before.txt`): `plane_commit --layer plane=31,format=XR24,src=1024x600,dst=0,0,1024x600,pattern=quadrants --hold-ms 60000` printed `TEST_ONLY ok`, `COMMIT ok`, `STATE plane=31 fb=52`, `CRTC active=1`, `RECOVER ok`, `RESTORE ok`, `exit=0`. Picture `quadrants-before-rectified.jpg`: red, green, blue and white quadrants. The panel between commits was black (`idle-before-rectified.jpg`).
 
+> Later measurement (2026-12-16): only the idle baseline of the DSS registers was measured (observed 2026-12-16). The state after an unbind or rebind stays not measured, since the rebind was not repeated. See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §10 and §11.
+
 ## 3. The sysfs unbind (observed 2026-12-15)
 
 `unbind-sysfs.txt`, 10:31:21Z, verbatim apart from the date line:
@@ -160,6 +162,8 @@ VERDICT: PASS
 - Whether the 3-minute shutdown ended through the watchdog or through systemd timeouts (§6). **Not measured.**
 - `plane_commit` on the reloaded driver: not run, because opening card0 hung (§5).
 - The SHARE route (R5F owns the DSS, A53 releases and re-takes it). This page only shows what a tidss remove/probe on the A53 does. **No M3 claim.**
+
+> Later measurement (2026-12-16): only the idle baseline of the DSS registers was measured (observed 2026-12-16). The state after an unbind or rebind stays not measured, since the rebind was not repeated. See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §10 and §11.
 
 ## 9. Raw files
 
