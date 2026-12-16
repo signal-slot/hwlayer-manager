@@ -56,7 +56,15 @@ Example, observed (2026-12-15 data, NanoPC-T6, committed under
     | 14 | combo-5-layers | ... | -/57 | 33/57 | changed |
     | 34 | combo-8-layers-beyond-planes | ... | -/57 | 33/57 | changed |
 
-(`run-comp-linear` has no `comp=` lines in its `liftoff.out`, hence `-` there.)
+(`run-comp-linear` carries `comp=-` on all 35 lines of its `liftoff.out`: a known "no composition target", not `n/a`, so the frames compare as `changed`. The same command re-run on 2026-12-16 with the current script (with `comp-unknown`) prints the same table and the same summary, `comp-unknown` 0.)
+
+A run without any `comp=` data is a different case. Example, re-run on 2026-12-16 on the committed OK3572-C directories (`docs/liftoff-board-ok3572-c-2026-12-15/modeset-1`, whose `liftoff.out` has no `comp=` field, against `docs/liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-comp-1`), `--old-label modeset-1 --new-label afbc-comp-1`: 0 same, 4 changed (15, 16, 24, 34), 31 `comp-unknown`, 0 `comp-split` of 35.
+
+    | frame | name | ... | old comp libliftoff/advise | new comp libliftoff/advise | change |
+    | 14 | combo-5-layers | ... | n/a/- | -/- | comp-unknown |
+    | 15 | combo-6-layers | ... | n/a/59 | -/59 | changed |
+
+(Frame 15 is `changed` because its placed count and class differ, not because of `n/a`.)
 Run on `run-comp-afbc41` against itself, 5 frames are `comp-split` instead of `same`: 14-16 and 34 (`33/57`,
 the frames of lead L-d that showed `same-split`) and 24 (`33/63`,
 class `advise-more-planes`).
