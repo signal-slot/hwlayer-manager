@@ -63,6 +63,21 @@ mkdir "$work/empty"
 "$run" --dry-run --bin-dir "$work/empty" --frames "$frames" --device /dev/dri/card0 --out "$work/o" > /dev/null 2>&1
 if [ $? -eq 2 ]; then ok "refuses bin-dir without binaries"; else bad "empty bin-dir"; fi
 
+# --- dry run with --timeout-ns
+out=$(env -u BOARD_SSH "$run" --dry-run --bin-dir "$bins" --frames "$frames" \
+	--device /dev/dri/card1 --timeout-ns 5000000000 --out "$work/o" 2>&1)
+has "$out" 'driver_real --device /dev/dri/card1 --timeout-ns 5000000000 frames.xcheck > liftoff.out' "dry-run: timeout passed to driver_real"
+out=$(env -u BOARD_SSH "$run" --dry-run --bin-dir "$bins" --frames "$frames" \
+	--device /dev/dri/card1 --out "$work/o" 2>&1)
+hasnt "$out" 'timeout' "dry-run: no timeout without the option"
+refuse --device /dev/dri/card0 --timeout-ns 0
+refuse --device /dev/dri/card0 --timeout-ns 000
+refuse --device /dev/dri/card0 --timeout-ns -5
+refuse --device /dev/dri/card0 --timeout-ns 1.5
+refuse --device /dev/dri/card0 --timeout-ns '5;id'
+refuse --device /dev/dri/card0 --timeout-ns ''
+refuse --device /dev/dri/card0 --timeout-ns
+
 # --- fake ssh
 cat > "$work/ssh" <<'FAKE'
 #!/bin/sh
@@ -118,6 +133,20 @@ if grep -rq -e secretuser -e secrethost -e "$FAKE_ADDR" "$o" || grep -q -e secre
 	bad "login or address found in outputs"
 else ok "no login or address in outputs"; fi
 if grep -q 'mode card1' "$o/summary.txt"; then ok "display mode recorded"; else bad "mode recorded"; fi
+
+# --- header without --timeout-ns, and no passthrough
+has "$(cat "$o/header.txt")" '^timeout_ns=default$' "header: timeout_ns=default"
+hasnt "$(cat "$work/log")" 'timeout-ns' "no timeout passed to the board by default"
+
+# --- with --timeout-ns: passthrough as seen by the fake ssh, and header
+reset
+out=$("$run" --bin-dir "$bins" --frames "$frames" --device /dev/dri/card1 \
+	--timeout-ns 7000000000 --out "$work/run1t" 2>&1)
+rc=$?
+if [ $rc -eq 0 ]; then ok "timeout run exit 0"; else bad "timeout run exit $rc"; fi
+has "$(cat "$work/log")" './driver_real --device /dev/dri/card1 --timeout-ns 7000000000 frames.xcheck > liftoff.out' "ssh sees --timeout-ns before the frames"
+hasnt "$(grep liftoff-crosscheck "$work/log")" 'timeout-ns' "crosscheck gets no timeout"
+has "$(cat "$work/run1t/header.txt")" '^timeout_ns=7000000000$' "header: timeout_ns=N"
 
 # --- without a display unit nothing is stopped
 reset

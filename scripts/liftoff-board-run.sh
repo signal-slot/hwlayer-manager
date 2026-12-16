@@ -6,7 +6,7 @@
 # Usage: BOARD_SSH='<ssh target and options>' \
 #        liftoff-board-run.sh [--dry-run] --bin-dir DIR --frames FILE.xcheck \
 #            --device /dev/dri/cardN --out DIR [--iterations N] \
-#            [--display-unit NAME]
+#            [--display-unit NAME] [--timeout-ns N]
 #
 # The board login comes from BOARD_SSH (optional BOARD_SUDO, e.g. "sudo -n",
 # prefixes the DRM commands and the unit stop/start). It is never written to
@@ -27,6 +27,8 @@ device=
 iterations=10
 unit=
 out_dir=
+timeout_ns=
+timeout_set=0
 
 die() { echo "liftoff-board-run: $*" >&2; exit 2; }
 
@@ -38,6 +40,7 @@ while [ $# -gt 0 ]; do
 	--device) [ $# -ge 2 ] || die "--device needs /dev/dri/cardN"; device=$2; shift 2 ;;
 	--iterations) [ $# -ge 2 ] || die "--iterations needs a number"; iterations=$2; shift 2 ;;
 	--display-unit) [ $# -ge 2 ] || die "--display-unit needs a unit name"; unit=$2; shift 2 ;;
+	--timeout-ns) [ $# -ge 2 ] || die "--timeout-ns needs a number"; timeout_ns=$2; timeout_set=1; shift 2 ;;
 	--out) [ $# -ge 2 ] || die "--out needs a path"; out_dir=$2; shift 2 ;;
 	-h | --help) sed -n '2,13p' "$0"; exit 0 ;;
 	*) die "unknown argument: $1" ;;
@@ -51,6 +54,9 @@ done
 case $frames in *.xcheck) ;; *) die "--frames must be a .xcheck file" ;; esac
 [[ $device =~ ^/dev/dri/card[0-9]+$ ]] || die "--device must be /dev/dri/cardN"
 [[ $iterations =~ ^[0-9]+$ ]] && [ "$iterations" -ge 1 ] || die "--iterations must be a positive number"
+if [ $timeout_set -eq 1 ]; then
+	[[ $timeout_ns =~ ^[0-9]+$ ]] && [ "${timeout_ns#"${timeout_ns%%[!0]*}"}" != "" ] || die "--timeout-ns must be a positive decimal number"
+fi
 if [ -n "$unit" ]; then
 	[[ $unit =~ ^[A-Za-z0-9_@.-]+$ ]] || die "--display-unit has characters outside [A-Za-z0-9_@.-]"
 	case $unit in *.*) ;; *) unit=$unit.service ;; esac
@@ -62,6 +68,8 @@ if [ $dry -eq 0 ]; then
 fi
 
 sudo_p=${BOARD_SUDO:-}
+drv_timeout=
+[ -z "$timeout_ns" ] || drv_timeout="--timeout-ns $timeout_ns "
 
 # run_ssh CMD: run CMD on the board (or print it in dry-run mode).
 run_ssh() {
@@ -119,7 +127,7 @@ if [ $dry -eq 1 ]; then
 	[ -z "$unit" ] || echo "ssh <board> systemctl is-active $unit"
 	echo "ssh <board> $mode_cmd"
 	[ -z "$unit" ] || echo "ssh <board> $sudo_p systemctl stop $unit   # only if active"
-	echo "ssh <board> cd $dir && $sudo_p ./driver_real --device $device frames.xcheck > liftoff.out 2> driver.err"
+	echo "ssh <board> cd $dir && $sudo_p ./driver_real --device $device ${drv_timeout}frames.xcheck > liftoff.out 2> driver.err"
 	echo "ssh <board> cd $dir && $sudo_p ./liftoff-crosscheck real frames.xcheck --device $device --liftoff liftoff.out --iterations $iterations --out result.txt 2> crosscheck.err"
 	echo "ssh <board> cat $dir/<result.txt|liftoff.out|driver.err|crosscheck.err>   # -> $out_dir, redacted"
 	[ -z "$unit" ] || echo "ssh <board> $sudo_p systemctl start $unit   # only if it was stopped"
@@ -234,9 +242,10 @@ fi
 	echo "KERNEL $kernel"
 	echo "DEVICE $device"
 	echo "ITERATIONS $iterations"
+	echo "timeout_ns=${timeout_ns:-default}"
 } > "$out_dir/header.txt"
 
-run_ssh "cd $dir && $sudo_p ./driver_real --device $device frames.xcheck > liftoff.out 2> driver.err"
+run_ssh "cd $dir && $sudo_p ./driver_real --device $device ${drv_timeout}frames.xcheck > liftoff.out 2> driver.err"
 rc_drv=$?
 say "STEP driver_real exit=$rc_drv"
 rc_x=1
