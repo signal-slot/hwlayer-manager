@@ -230,6 +230,8 @@ The Torizon image has neither `devmem` nor `devmem2`, and nothing was installed 
 
 One read-only side figure (observed 2026-12-15, `proc-interrupts-dss.txt`): `/proc/interrupts` showed 37274 `tidss` interrupts (GICv3 62, all on CPU0) at 07:27Z, read once after the last commit. With no read before, it says nothing about errors (about 30 interrupts per second averaged over the 1220 s of uptime, which includes time before the panel was driven; not interpreted further).
 
+> Later measurement (2026-12-16): `VP_IRQSTATUS` (SYNC_LOST bit 4, 0 in every dump, weak evidence), `FIRH`, `FIRV`, `PIXEL_INC`, `ROW_INC` and the `xinc`/`yinc` and tap choice were read during the 16x, 40x and 64x holds (observed 2026-12-16). See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §6, §7, §8, §9 and §11.
+
 ## 8. What this run did not observe
 
 - The DSS IRQ status registers (`REGDUMP SKIP`, §7.2), the scaling registers (`FIRH`, `FIRV`, `PIXEL_INC`, `ROW_INC`), and so the `xinc`/`yinc` and tap choice the driver made: **not measured**; §6's `xinc = 32` is inferred only.
@@ -239,6 +241,8 @@ One read-only side figure (observed 2026-12-15, `proc-interrupts-dss.txt`): `/pr
 - Bandwidth or timing figures, and a second CRTC.
 - The panel's bottom-right ~40 lines (outside the camera frame).
 - The overlay-only (primary 31 off) and `tidss` re-bind cases: other items of the plan.
+
+> Later measurement (2026-12-16): `VP_IRQSTATUS` (SYNC_LOST bit 4, 0 in every dump, weak evidence), `FIRH`, `FIRV`, `PIXEL_INC`, `ROW_INC` and the `xinc`/`yinc` and tap choice were read during the 16x, 40x and 64x holds (observed 2026-12-16). See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §6, §7, §8, §9 and §11.
 
 ## 9. Hygiene checks (run 2026-12-15 on the host)
 

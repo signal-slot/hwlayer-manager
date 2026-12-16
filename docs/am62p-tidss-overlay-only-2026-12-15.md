@@ -225,6 +225,8 @@ The dump was not run during a hold, since it skips the same way at any time (the
 
 One read-only side figure: `/proc/interrupts` showed 235204 `tidss` interrupts after pass 1 and 253237 after pass 2 (GICv3 62, CPU0 only; not interpreted further).
 
+> Later measurement (2026-12-16): the DSS registers this gap lists were read during the overlay-only holds at 400x240 and full screen, with plane 31's pipe disabled, only plane 41's overlay layer enabled and default colour 0 (observed 2026-12-16). IRQ status was read as 0 but is weak evidence. See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §4, §5, §9 and §11.
+
 ## 7. What this run did not observe
 
 - The DSS registers: which pipes and overlay layers were enabled, the default colour actually programmed, and the IRQ status (`REGDUMP SKIP`, §6). **Not measured.**
@@ -233,6 +235,8 @@ One read-only side figure: `/proc/interrupts` showed 235204 `tidss` interrupts a
 - An fbdev or VT restore while the overlay is alone: when `plane_commit` exits, it restores plane 31 itself, so the fbdev path the source study §4 mentions was not exercised.
 - NV12 on plane 41 alone, plane 41 with plane `alpha` below 65535 or an AR24 alpha below 255 over the background, rotation, a second CRTC, and timing or bandwidth.
 - Extreme scaling and the `tidss` re-bind: other items of the plan.
+
+> Later measurement (2026-12-16): the DSS registers this gap lists were read during the overlay-only holds at 400x240 and full screen, with plane 31's pipe disabled, only plane 41's overlay layer enabled and default colour 0 (observed 2026-12-16). IRQ status was read as 0 but is weak evidence. See [`am62p-dss-regdump-2026-12-16.md`](am62p-dss-regdump-2026-12-16.md) §4, §5, §9 and §11.
 
 ## 8. Raw files
 
