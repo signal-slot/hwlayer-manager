@@ -26,6 +26,7 @@ mod provoke;
 mod provoked_backend;
 mod record;
 mod recovery;
+mod replaced_gate;
 mod revoke_drain;
 mod scenarios;
 mod session;
@@ -92,9 +93,9 @@ const LEASE_SCENARIOS: [(&str, Scenario, &str); 1] = [(
      \x20               the engine must report DeviceLost once and release what was shown",
 )];
 
-/// Scenarios that change the output's mode or take the display away; `all`
-/// never runs them.
-const MODE_SCENARIOS: [(&str, Scenario, &str); 2] = [
+/// Scenarios that change the output's mode or take the display away, and
+/// the opt-in `replaced-gate`; `all` never runs them.
+const MODE_SCENARIOS: [(&str, Scenario, &str); 3] = [
     (
         "modeset",
         scenarios::modeset,
@@ -106,6 +107,12 @@ const MODE_SCENARIOS: [(&str, Scenario, &str); 2] = [
         scenarios::recovery,
         "commit for --seconds, lose the display (--loss); the engine must report it and\n\
          \x20               hold no buffer; then a new run must latch, for --seconds",
+    ),
+    (
+        "replaced-gate",
+        scenarios::replaced_gate,
+        "a frame held on a harness readiness token (no kernel fence) is withdrawn by\n\
+         \x20               the engine's readiness timeout, then by a failure: dropped reason=replaced",
     ),
 ];
 
