@@ -1,0 +1,34 @@
+$ python3 -I scripts/am62p-dss-regs.py --irq regdump-A-two-plane-attempt1-1.txt
+Source format: regdump
+
+Read route: python3-mmap
+
+### Video ports
+
+| vp | enable | GO bit | size | CONTROL | IRQSTATUS | IRQ bits |
+|---|---|---|---|---|---|---|
+| 0 | no | no | 1x1 | 0x00000040 | 0x00000000 | none |
+| 1 | yes | no | 1024x600 | 0x00000341 | 0x00000000 | none |
+
+### Planes
+
+| plane | enabled | format code | size | position | zorder | vp | layer on | alpha |
+|---|---|---|---|---|---|---|---|---|
+| 0 | yes | 0x27 | 1x1 | 0,0 | 0 | 1 | yes | 255 |
+| 1 | yes | 0x27 | 400x240 | 0,0 | 0 | 0 | no | 255 |
+
+### Plane scaler and increments (FIR in/out ratio, 0x200000 = 1.0)
+
+| plane | lite | fourcc | in (PICTURE_SIZE) | out (SIZE) | resize H/V | vtaps | FIRH | FIRV | FIRH2 | FIRV2 | PIXEL_INC | ROW_INC | xinc | row stride px | yinc | ACCU (raw) | not written by tidss |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | yes | XRGB8888 | 1024x600 | 1x1 | -/- | n/a | 0x00000000 (0.0) | 0x00000000 (0.0) | n/a | n/a | 1 | 1 | 1 | 1024 | 1 (inferred) | ACCU_H0=0x00000000 ACCU_V0=0x00000000 | FIRH,FIRV,SIZE |
+| 1 | no | XRGB8888 | 400x240 | 400x240 | -/- | n/a | 0x00200000 (1.0) | 0x00200000 (1.0) | n/a | n/a | 1 | 1 | 1 | 400 | 1 (inferred) | ACCU_H0=0x00000000 ACCU_V0=0x00000000 | n/a |
+
+### Overlays (default colour)
+
+| ovr | vp | DEFAULT_COLOR | DEFAULT_COLOR2 | colour | alpha | A,R,G,B 12-bit | tidss c8->c12 form | layers on |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 0x00000000 | 0x00000000 | #000000 | 0 | 0x000,0x000,0x000,0x000 | yes | none |
+| 1 | 1 | 0x00000000 | 0x00000000 | #000000 | 0 | 0x000,0x000,0x000,0x000 | yes | L0=VID0,L1=VID1 |
+
+exit=0

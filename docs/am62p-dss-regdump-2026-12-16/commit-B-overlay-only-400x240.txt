@@ -1,0 +1,27 @@
+Wed Dec 16 07:58:42 UTC 2026
+DATE 2026-12-16T07:58:42Z
+KERNEL 6.6.138-7.6.1
+DEVICE /dev/dri/card0
+DRIVER tidss version 1.0.0 date 20180215 desc TI Keystone DSS
+MODE 1024x600@59Hz connector 40 crtc 38 (running mode, no modeset)
+PLANE id 31 Primary possible_on_crtc true zpos 0 rotation none alpha 65535 formats AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+PLANE id 41 Overlay possible_on_crtc true zpos 1 rotation none alpha 65535 formats AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+START crtc_active=1 primary=31 primary_fb=48
+LAYER plane=31 off
+LAYER plane=41 format=XR24 src=400x240 dst=480,200,400x240 zpos=none rotation=none alpha=none pattern=quadrants
+TEST_ONLY ok
+COMMIT ok
+EXPECT phase=commit "41-tl" x=580 y=260 fx=0.5664 fy=0.4333 rgb=#ff0000
+EXPECT phase=commit "41-tr" x=780 y=260 fx=0.7617 fy=0.4333 rgb=#00ff00
+EXPECT phase=commit "41-bl" x=580 y=380 fx=0.5664 fy=0.6333 rgb=#0000ff
+EXPECT phase=commit "41-br" x=780 y=380 fx=0.7617 fy=0.6333 rgb=#ffffff
+EXPECT phase=commit "background-tl" x=0 y=0 fx=0.0000 fy=0.0000 rgb=#000000
+EXPECT phase=commit "background-br" x=1023 y=599 fx=0.9990 fy=0.9983 rgb=#000000
+HOLD ms=45000
+STATE plane=41 fb=52 zpos=1 alpha=65535
+STATE plane=31 fb=0 zpos=0 alpha=65535
+CRTC active=1
+RECOVER ok
+RESTORE ok
+VERDICT plane_commit: DONE
+exit=0
