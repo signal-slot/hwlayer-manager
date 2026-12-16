@@ -2,14 +2,16 @@
 """Turn liftoff-crosscheck `real` result files into markdown tables.
 
 Usage:
-  liftoff-real-table.py [--board LABEL] FILE [FILE ...]
+  liftoff-real-table.py [--board LABEL] [--summary] FILE [FILE ...]
 
 Per file: the header as a versions table, one table per frame (each planner's
 assignment, verdict, refusals, median and p99 time), the agreement class, and
 a summary count per class. Times are tagged `observed (<board>, <date>)`, the
 date taken from the file's header and the board label from --board (default:
 the header's `origin`). A time that is absent prints `not measured`.
-Exit 0 ok, 2 input error. Python 3 standard library only.
+--summary prints no per-frame tables: the versions tables, agreement classes per
+frame family (name up to the first '.'), per file and combined, and the kernel
+refusals of each planner's final request. Exit 0 ok, 2 input error. Python 3 standard library only.
 """
 import argparse
 import re
@@ -166,13 +168,122 @@ def render(path, text, board):
     return "\n".join(out)
 
 
+PLANNERS = (("advise", "advise"), ("engine", "engine plan/validate"),
+            ("liftoff", "libliftoff"))
+
+
+def family(name):
+    return name.partition(".")[0] if "." in name else name
+
+
+def versions_lines(header, label):
+    out = ["| key | value |", "|---|---|"]
+    for k, v in header.items():
+        if k in ("claim", "timing"):
+            continue
+        out.append("| %s | %s |" % (cell(k), cell(v)))
+    out.append("| board label | %s |" % cell(label))
+    return out
+
+
+def refusals_of(rec):
+    """(planner, text) for each planner whose final TEST_ONLY request was refused."""
+    res = []
+    for key, pname in PLANNERS:
+        v = rec.get(key)
+        if v is not None and v.startswith("reject:"):
+            res.append((pname, v[len("reject:"):] or "unspecified"))
+    return res
+
+
+def table(head, rows):
+    out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(cell(str(c)) for c in r) + " |" for r in rows]
+    return out
+
+
+def render_summary(files, board):
+    """files: list of (path, text)."""
+    out = []
+    per_file = []  # (short name, {class: n}, n frames)
+    fam = {}       # family -> {class: n}
+    ref_file = {}  # (file, planner, text) -> n
+    ref_fam = {}   # (planner, text, family) -> n
+    total = 0
+    for path, text in files:
+        header, notes, frames, _ = parse(text, path)
+        short = path.rsplit("/", 1)[-1]
+        label = board or header.get("origin") or "board unknown"
+        out += ["## %s" % short, "", "### Versions and run", ""]
+        out += versions_lines(header, label)
+        out += ["", "Timing: %s" % header.get("timing", "not stated"),
+                "", "Claim: %s" % header.get("claim", "not stated")]
+        for n in notes:
+            out += ["", "Note: %s" % n]
+        out.append("")
+        fc = {}
+        for rec in frames:
+            cls = rec.get("class", "unclassified")
+            fc[cls] = fc.get(cls, 0) + 1
+            f = family(rec["name"])
+            d = fam.setdefault(f, {})
+            d[cls] = d.get(cls, 0) + 1
+            for pl, txt in refusals_of(rec):
+                ref_file[(short, pl, txt)] = ref_file.get((short, pl, txt), 0) + 1
+                ref_fam[(pl, txt, f)] = ref_fam.get((pl, txt, f), 0) + 1
+        per_file.append((short, fc, len(frames)))
+        total += len(frames)
+    classes = sorted({c for d in fam.values() for c in d})
+    head = ["class counts"] + classes + ["total"]
+    out += ["## Summary of %d file(s), %d frames" % (len(files), total), "",
+            "Times: not measured (summary mode prints no times).", "",
+            "### Agreement classes per family", ""]
+    rows = []
+    for f in sorted(fam):
+        rows.append([f] + [fam[f].get(c, 0) for c in classes] + [sum(fam[f].values())])
+    rows.append(["total"] + [sum(d.get(c, 0) for d in fam.values()) for c in classes] + [total])
+    out += table(["family"] + head[1:], rows)
+    out += ["", "### Agreement classes per file", ""]
+    rows = [[n] + [fc.get(c, 0) for c in classes] + [k] for n, fc, k in per_file]
+    rows.append(["combined total"] + [sum(fc.get(c, 0) for _, fc, _ in per_file) for c in classes] + [total])
+    out += table(["file"] + head[1:], rows)
+    out += ["", "### Kernel refusals of each planner's final request, per family", ""]
+    if ref_fam:
+        rows = [[pl, txt, f, n] for (pl, txt, f), n in sorted(ref_fam.items())]
+        rows.append(["total", "", "", sum(ref_fam.values())])
+        out += table(["planner", "refusal", "family", "frames"], rows)
+    else:
+        out.append("No planner's final request was refused.")
+    out += ["", "### Kernel refusals of each planner's final request, per file", ""]
+    if ref_file:
+        rows = [[fl, pl, txt, n] for (fl, pl, txt), n in sorted(ref_file.items())]
+        rows.append(["combined total", "", "", sum(ref_file.values())])
+        out += table(["file", "planner", "refusal", "frames"], rows)
+    else:
+        out.append("No planner's final request was refused.")
+    out.append("")
+    return "\n".join(out)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--board", help="board label for the time tags (default: header origin)")
+    ap.add_argument("--summary", action="store_true",
+                    help="per-family class counts and refusals instead of per-frame tables")
     ap.add_argument("files", nargs="+")
     args = ap.parse_args(argv)
     outs = []
     try:
+        if args.summary:
+            fl = []
+            for p in args.files:
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        fl.append((p, f.read()))
+                except OSError as e:
+                    raise InputError("%s: %s" % (p, e.strerror))
+            print(render_summary(fl, args.board))
+            return 0
         for p in args.files:
             try:
                 with open(p, encoding="utf-8") as f:
