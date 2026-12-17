@@ -140,6 +140,14 @@ assert s["picture_size"] == [200, 120], s["picture_size"]
 assert s["xinc"] == 32 and s["yinc"] == 32, (s["xinc"], s["yinc"])
 assert s["firh_ratio"] == s["firv_ratio"] == 2.0, (s["firh_ratio"], s["firv_ratio"])
 print("ok: 64x downscale: xinc 32, yinc 32, 5 taps, FIR 2.0")
+# Plane 1 (VID1) is the target of OVR0 layer 0, and that layer is enabled:
+# overlay side (layers[] plane/enabled) and plane side (layer_enabled, zorder
+# holds the layer number, vp the overlay manager).
+o = d["overlays"][0]
+l = {x["layer"]: x for x in o["layers"]}
+assert l[0]["enabled"] is True and l[0]["plane"] == 1, l
+assert p[1]["layer_enabled"] is True and p[1]["vp"] == 0 and p[1]["zorder"] == 0, p[1]
+print("ok: 64x downscale: OVR0 layer 0 -> VID1, layer enabled")
 d = json.load(open(sys.argv[2]))
 p = {x["id"]: x for x in d["planes"]}
 assert p[0]["enabled"] is True and p[1]["enabled"] is True
@@ -151,6 +159,14 @@ o = d["overlays"][0]
 assert o["layers_enabled"] == 2, o["layers_enabled"]
 assert all(x["enabled"] for x in o["layers"]), o["layers"]
 print("ok: two-plane reference: both pipes on 1:1, two OVR layers enabled")
+# Same target assertion as the 64x state: even with OVR0 layer 1 also enabled
+# (CHANNELIN 1 = VID0), layer 0 names plane 1 (VID1) and is enabled, and the
+# plane-side lookup (regs-layer-fix: prefer the enabled layer on the overlay
+# manager of the enabled VP) puts plane 1 on layer 0, not on an all-zero layer.
+l = {x["layer"]: x for x in o["layers"]}
+assert l[0]["enabled"] is True and l[0]["plane"] == 1, l
+assert p[1]["layer_enabled"] is True and p[1]["vp"] == 0 and p[1]["zorder"] == 0, p[1]
+print("ok: two-plane reference: OVR0 layer 0 -> VID1, layer enabled")
 PY
 
 # SKIP path: the parser rejects it with exit 2.
