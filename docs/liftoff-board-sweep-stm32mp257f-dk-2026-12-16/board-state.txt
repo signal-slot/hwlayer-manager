@@ -1,0 +1,29 @@
+Board state, read over ssh before and after the run (read only, except where marked).
+Host UTC 2026-12-17; the board clock read 2026-12-14 (it runs behind, as on the earlier pages).
+Commands: ps -eo pid,etime,args | grep -E 'liftoff|driver_real|real'; systemctl is-active display-manager
+weston-graphical-session seatd-weston; pgrep -a weston; sysfs status/enabled/modes of card0-HDMI-A-1;
+ls -d /tmp/liftoff-board.* /tmp/guard.*; uptime; dmesg | wc -l.
+
+== STEP 0, restore first (host 2026-12-17 ~23:01Z and again at ~23:20Z, before the run)
+leftover liftoff-crosscheck / driver_real / real processes: none (nothing to kill)
+display-manager.service: active   (systemd alias of weston-graphical-session.service)
+weston-graphical-session.service: active
+seatd-weston.service: active
+weston processes: /usr/bin/weston, weston-keyboard, weston-desktop-shell
+card0-HDMI-A-1: connected, enabled, first mode 1920x1080
+/tmp/liftoff-board.*: none; /tmp/guard.*: none
+uptime: up 2 days 15:57, load average 0.41 0.25 0.20; 2 cores
+dmesg lines: 1260
+action taken: none needed (nothing stopped, nothing left running)
+
+== STEP 4, final restore (host 2026-12-17 ~23:26Z, after the sweep)
+driver_real / liftoff-crosscheck / watchdog processes: none (nothing to kill)
+display-manager.service: active
+weston-graphical-session.service: active
+seatd-weston.service: active
+weston processes: /usr/bin/weston (new PID: restarted by the runner after the last chunk), weston-keyboard, weston-desktop-shell
+card0-HDMI-A-1: connected, enabled, first mode 1920x1080
+/tmp/liftoff-board.*: none; /run/lbs-watchdog.*: none
+uptime: up 2 days 16:01, load average 0.40 0.64 0.41 (no reboot)
+dmesg lines: 1260 (the same count as before; the ring buffer may be full, so the count alone does not show that no line was added; the tail lines are network messages unrelated to DRM and were not copied)
+board reset (stm32mp257f-dk-reset): not used
