@@ -406,14 +406,68 @@ In [`am62p-dss-regdump-2026-12-16/`](am62p-dss-regdump-2026-12-16/):
 | `regdump-<case>-1.txt`, `-2.txt` | the two dumps of each hold, about 1 s apart |
 | `regdump-idle.txt`, `regdump-idle-stopped.txt`, `regdump-idle-after-commits.txt`, `regdump-after-restore.txt` | the baselines (§10) |
 | `regdump-idle-defaultbase.txt` | the default-base run: `REGDUMP SKIP` (§1) |
-| `decode-<name>.txt`, `decode-<name>.json` | `python3 -I scripts/am62p-dss-regs.py --irq` and `--json` of every regdump file but the SKIP one. See §13 for a known decoder fault in the Planes table |
+| `decode-<name>.txt`, `decode-<name>.json` | `python3 -I scripts/am62p-dss-regs.py --irq` and `--json` of every regdump file but the SKIP one. Re-generated 2026-12-17 with the fixed parser; §13 is the 2026-12-16 decoder note and §13.1 lists the cells that changed |
 | `dmesg-per-commit.txt`, `dmesg-session-new.txt`, `dmesg-grep.txt` | dmesg lines new during each commit and the whole session, and the error grep (§9) |
 | `proc-interrupts-after-commits.txt` | the `tidss` line of `/proc/interrupts` |
 | `*-rectified.jpg` | one picture per hold and one after the restore (§2.1); metadata stripped |
 
 ## 13. Decoder note (`am62p-dss-regs.py`)
 
+**This note is superseded in part.** It was written on 2026-12-16 against the parser of that day. Of the faults it describes, the layer-lookup one (`zorder`, `vp`, `layer on`), the lite-pipe `size` and the lite plane's `out (SIZE)` were fixed in `scripts/am62p-dss-regs.py` on 2026-12-17, and every committed `decode-*` file was regenerated the same day. The `position` fault still holds. §13.1 lists what changed. The paragraph below is kept as it was written on 2026-12-16.
+
 The decoded files were made with the repository's parser unchanged. Its **Planes** table (and the `planes[]` entries of `--json`) has wrong `position`, `zorder`, `vp` and `layer on` columns for plane 1 (`VID1`) whenever `OVR0` (the unused `ovr1`) reads all zeros. The plane loop takes the first overlay layer whose CHANNELIN maps to the plane, and an all-zero disabled `OVR0.L0` has CHANNELIN 0, which maps to `VID1`, so it wins over the enabled `OVR1` layer. Example: `decode-A-two-plane-1.txt` shows plane 1 at `0,0`, `vp 0`, `layer on no`, while `OVR1.L1 = 0x06407801` puts it at 480,200 on `vp 1`, enabled. The **Overlays** table, the scaler table and the video-port table are right. The tables on this page are decoded by hand from the raw words with the field layout of the regdump README, and every one agrees with the source map. Also, the Planes `size` column shows `1x1` for the lite `VID0`, because tidss never writes `VID0 SIZE` (the scaler table's `in (PICTURE_SIZE)` is right). Both are reported to the planner and not fixed here (this item changes no script).
+
+### 13.1 Correction note (2026-12-17): the committed `decode-*` files re-decoded with the fixed parser
+
+`scripts/am62p-dss-regs.py` now does two things it did not do on 2026-12-16: it picks a plane's overlay layer among *all* layers whose `CHANNELIN` names that pipe, preferring the layer whose ENABLE bit is set on the overlay manager of the enabled video port (instead of the first `CHANNELIN` match in `(ovr, layer)` order), and it sizes the lite pipe `VID0` from `PICTURE_SIZE` instead of from `DISPC_VID_SIZE`, which tidss writes only for a non-lite plane (read from source; the parser's own comment block and `scripts/am62p-dss-regs-README.md`).
+
+All 40 committed decode files in [`am62p-dss-regdump-2026-12-16/`](am62p-dss-regdump-2026-12-16/) (20 `.txt` and 20 `.json`, one pair per dump except the `REGDUMP SKIP` file `regdump-idle-defaultbase.txt`, which has no decode file) were regenerated from the untouched raw dumps with that parser. **No `regdump-*.txt` was changed**: the raw words are the 2026-12-16 observation and only the parser's reading of them changed. The command, run from the repository root:
+
+```
+for rd in docs/am62p-dss-regdump-2026-12-16/regdump-*.txt; do
+    b=$(basename "$rd" .txt); n=${b#regdump-}
+    d=docs/am62p-dss-regdump-2026-12-16
+    [ -f "$d/decode-$n.txt" ] || continue          # the SKIP file has none
+    { printf '$ python3 -I scripts/am62p-dss-regs.py --irq %s.txt\n' "$b"
+      python3 -I scripts/am62p-dss-regs.py --irq "$rd"
+      printf 'exit=%s\n' "$?"
+    } > "$d/decode-$n.txt"
+    python3 -I scripts/am62p-dss-regs.py --json "$rd" > "$d/decode-$n.json"
+done
+```
+
+**Cells that changed.** One column of the Planes table for plane 0, one for plane 1, and one column of the Plane scaler table. Every other cell of all 40 files is byte-identical.
+
+| Table | Cell | Was (2026-12-16 parser) | Now (2026-12-17 parser) | Which dumps |
+| --- | --- | --- | --- | --- |
+| Planes | plane 0 (`VID0`, plane 31) `size` | `1x1` | `1024x600` | all 20 |
+| Plane scaler and increments | plane 0 `out (SIZE)` | `1x1` | `1024x600` | all 20 |
+| Planes | plane 1 (`VID1`, plane 41) `vp` | `0` | `1` | all 20 |
+| Planes | plane 1 `zorder` | `0` | `1` where plane 41 sits on `OVR1` layer 1, `0` where it sits on layer 0 | see below |
+| Planes | plane 1 `layer on` | `no` | `yes` where the layer is enabled, `no` where it is not | see below |
+
+Per dump, for plane 1 (`zorder` / `vp` / `layer on`):
+
+| Dumps | Files | Was | Now |
+| --- | --- | --- | --- |
+| A two-plane, all three attempts | `decode-A-two-plane-1`, `-2`, `-attempt1-1`, `-attempt1-2`, `-attempt2-1`, `-attempt2-2` | `0 / 0 / no` | `1 / 1 / yes` |
+| B overlay-only 400x240 | `decode-B-overlay-only-400x240-1`, `-2` | `0 / 0 / no` | `0 / 1 / yes` |
+| C overlay-only full screen | `decode-C-overlay-only-fullscreen-1`, `-2` | `0 / 0 / no` | `0 / 1 / yes` |
+| D 16x upscale | `decode-D-upscale-16x-1`, `-2` | `0 / 0 / no` | `1 / 1 / yes` |
+| E 40x downscale | `decode-E-downscale-40x-1`, `-2` | `0 / 0 / no` | `1 / 1 / yes` |
+| F 64x downscale | `decode-F-downscale-64x-1`, `-2` | `0 / 0 / no` | `1 / 1 / yes` |
+| Baselines: `idle`, `idle-stopped`, `idle-after-commits`, `after-restore` | `decode-idle`, `decode-idle-stopped`, `decode-idle-after-commits`, `decode-after-restore` | `0 / 0 / no` | `1 / 1 / no` |
+
+In the four baselines plane 41 is off, so `layer on` stays `no`; only its owning layer and video port were wrong before. The values now agree with `OVR1 ATTRIBUTES` read by hand in §3 to §8 (observed 2026-12-16).
+
+**Cells that did not change, and one that is still wrong.**
+
+- **`position` is still `0,0` for both planes in all 20 dumps, and it is still wrong** (this is §13's remaining fault). The parser prefers a `VID POSITION` line over the `OVR ATTRIBUTES` position when the line is present, and `scripts/am62p-dss-regdump.sh` prints `VID0 POSITION` and `VID1 POSITION` as `0x00000000` because AM62P has no `DISPC_VID_POSITION` (read from source). The true positions, read by hand from `OVR ATTRIBUTES`: plane 1 is at 480,200 in A and B, 0,0 in C and 60,330 in D, E and F; plane 0 is at 0,0 on `OVR1` layer 0 in A, D, E, F and in the baselines, and in B and C no layer names it at all, because plane 31 is off there (observed 2026-12-16). Fixing the precedence would change the pinned behaviour of the older `regdump.txt` fixture, so it was left out of the 2026-12-17 parser fix.
+- **The lite plane's `out (SIZE)` column no longer reads from `SIZE`.** For plane 0 it now shows the `PICTURE_SIZE` value, so the column header `out (SIZE)` is a misnomer for that one row; the register named in the header is still listed in the row's `not written by tidss` column, unchanged at `FIRH,FIRV,SIZE` in all 20 dumps.
+- The video-port table and the Overlays table are unchanged in all 40 files.
+- The baselines' plane 1 `size` stays `1x1`. There `VID1 SIZE` and `VID1 PICTURE_SIZE` both read `0x00000000`, because plane 41 has no buffer. That is register truth, not a parser fault (observed 2026-12-16).
+
+**Effect on this page: none.** The tables in §3 to §10 were decoded by hand from the raw words, not from the `decode-*` files, so no cell of this page other than the §12 row above and this section changes. The draft update blocks below are likewise unaffected: every value in them comes from those hand-decoded tables, and none of them quotes a Planes-table cell.
 
 ## Draft update blocks (not applied)
 
