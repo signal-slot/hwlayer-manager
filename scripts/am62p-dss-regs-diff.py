@@ -13,6 +13,10 @@ import json
 import os
 import sys
 
+# The parser is loaded from this directory as a module, which would leave a
+# scripts/__pycache__ behind.
+sys.dont_write_bytecode = True
+
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
     "am62p_dss_regs", os.path.join(_here, "am62p-dss-regs.py"))

@@ -47,6 +47,23 @@ and size, and per plane the enable, format code, size, position, zorder
 (layer index in the overlay), VP, layer enable and global alpha. The format
 code is shown raw (`0x27`) in the plane table.
 
+**Plane-to-layer lookup (fixed 2026-12-17).** Several `OVRn.Lk ATTRIBUTES`
+lines can name the same pipe (a disabled layer keeps its old CHANNELIN, and
+the unused overlay manager reads all zeros, whose CHANNELIN 0 names `VID1`).
+The lookup takes the layer whose ENABLE bit is set; among those, a layer of
+the overlay manager of the enabled VP (overlay n belongs to VP n); then the
+lowest (n, k). The 2026-12-16 board dumps showed the earlier first-match
+lookup reporting the all-zero disabled `OVR0.L0` instead of the enabled
+`OVR1` layer (page `am62p-dss-regdump-2026-12-16.md` §13). When no ENABLE bit
+decides (no layer set, or no VP CONTROL line), the (n, k) order is the old
+behavior.
+
+**Lite pipe size (fixed 2026-12-17).** `VID0` (`vidl1`) has no scaler and
+tidss never writes its `SIZE` register (it stays 0, which decodes to 1x1);
+its output equals its input, so the plane size comes from `PICTURE_SIZE`
+when that line is there. For the scaling pipe `VID1` the size stays from
+`SIZE`, falling back to `PICTURE_SIZE` when no `SIZE` line is present.
+
 Added 2026-12-16 (lines printed by `am62p-dss-regdump.sh`; any other label
 is tolerated and ignored):
 
@@ -113,7 +130,7 @@ constants at the top):
 | `VID ATTRIBUTES` | FORMAT | 6:1 | read from source: `tidss_dispc.c` `dispc_plane_set_pixel_format` (matched) |
 | `VID GLOBAL_ALPHA` | alpha | 7:0 | read from source: `tidss_dispc.c` `dispc_plane_setup`, `0xFF & (state->alpha >> 8)` (matched) |
 | `VID POSITION` | x, y | 13:0, 29:16 | **not found in source for AM62P**: `tidss_dispc_regs.h` has no `DISPC_VID_POSITION`, only `DISPC_VID_K2G_POSITION`, written `x \| (y << 16)` with no masks (shift 16 agrees; widths are the script's own). Kept for regdump files that carry a `VID POSITION` line; on AM62P use the `OVR ATTRIBUTES` position |
-| `VID SIZE` (or `VID PICTURE_SIZE`) | width-1, height-1 | 11:0, 27:16 | read from source: `tidss_dispc_regs.h` @ v7.3 `DISPC_VID_SIZE_SIZEX_MASK`/`SIZEY_MASK` (and `PICTURE_SIZE_MEMSIZEX/Y`); **fixed** 2026-12-09 from the script's own 13:0, 29:16. Linux writes `VID SIZE` only for non-lite planes, so not for VID0 (vidl1) |
+| `VID SIZE` (or `VID PICTURE_SIZE`) | width-1, height-1 | 11:0, 27:16 | read from source: `tidss_dispc_regs.h` @ v7.3 `DISPC_VID_SIZE_SIZEX_MASK`/`SIZEY_MASK` (and `PICTURE_SIZE_MEMSIZEX/Y`); **fixed** 2026-12-09 from the script's own 13:0, 29:16. Linux writes `VID SIZE` only for non-lite planes, so not for VID0 (vidl1); **fixed** 2026-12-17: the lite plane's size is taken from `PICTURE_SIZE` (its `SIZE` register keeps the reset value 0 = 1x1), the scaling plane's from `SIZE` |
 | `OVR ATTRIBUTES(layer)` | ENABLE | 0 | read from source: `tidss_dispc.c` `dispc_ovr_enable_layer` (matched) |
 | `OVR ATTRIBUTES(layer)` | plane id (CHANNELIN) | 4:1 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (matched). **Fixed** 2026-12-09: the value is the tidss plane id, 0 = `vid` = regdump `VID1`, 1 = `vidl1` = regdump `VID0` (`CHANNELIN_TO_VID`); the parser used to compare it with the VID number |
 | `OVR ATTRIBUTES(layer)` | position x | 17:6 | read from source: `tidss_dispc.c` `dispc_am65x_ovr_set_plane` (the `DISPC_AM625` case of `dispc_ovr_set_plane`) |
@@ -170,13 +187,21 @@ the hardware.
 
 ## Fixtures
 
-`scripts/testdata/am62p-dss-regs/` holds **synthetic** inputs, written by hand
-from the formats above. None comes from a board. They contain no addresses,
-host names or serial numbers.
+`scripts/testdata/am62p-dss-regs/` holds inputs written by hand from the
+formats above (synthetic; not from a board), except the one fixture named
+"derived from a board dump" below. They contain no addresses, host names or
+serial numbers.
 
 - `regdump.txt`: VP0 enabled with GO set, VP1 disabled, three planes (the third
   disabled, with no layer: AM62P has two planes), one overlay whose layer 0
   holds CHANNELIN 1 (vidl1 = VID0) and layer 1 CHANNELIN 0 (vid = VID1).
+- 2026-12-17, derived from a board dump: `regdump-two-plane-caseA.txt` is the
+  two-plane case A of the 2026-12-16 Verdin AM62P session (register values
+  from the committed raw dump `docs/am62p-dss-regdump-2026-12-16`, file
+  `regdump-A-two-plane-1.txt`, board page §13). Its all-zero disabled `OVR0`
+  layers naming VID1 and its `VID0 SIZE = 0x00000000` reproduce both faults
+  the board session found: the layer lookup now picks the enabled `OVR1`
+  layers, and VID0's size comes from `PICTURE_SIZE` (1024x600).
 - `drm-state.txt`: three planes (the third without CRTC and framebuffer) and one CRTC.
 - `unknown.txt`: not a DSS dump; the script must exit 2.
 - 2026-12-16, values computed with the tidss formulas:

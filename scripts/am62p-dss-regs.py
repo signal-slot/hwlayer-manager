@@ -10,6 +10,10 @@ For regdump it also decodes, when the lines are present, the per-plane
 scaler (resize bits, vertical taps, FIR increments, PICTURE_SIZE,
 PIXEL_INC/ROW_INC with xinc and an inferred yinc), the overlay default
 colour, VP IRQSTATUS_RAW and the '# route:' header. Unknown labels are ignored.
+A plane's overlay layer is looked up among all layers whose CHANNELIN names
+it, preferring the enabled layer and the overlay manager of the enabled video
+port; the size of the lite plane comes from PICTURE_SIZE, not from the SIZE
+register tidss never writes for it (fixed 2026-12-17, see the README).
 Exit status: 0 parsed, 2 unknown format or usage error.
 The script only parses text; it never reads /dev/mem or any device.
 Python 3 standard library only.
@@ -443,23 +447,52 @@ def parse_regdump(lines):
     for (kind, n, layer, name), val in regs.items():
         if kind == "OVR" and name == "ATTRIBUTES" and layer is not None:
             layers[(n, layer)] = val
+    # VP id -> enable (None counts as not enabled; without VP CONTROL lines
+    # no overlay is preferred and the (ovr, layer) order decides, as before)
+    vp_on = dict((v["id"], bool(v["enable"])) for v in vps)
     planes = []
     for n in sorted({k[1] for k in regs if k[0] == "VID"}):
         attr = regs.get(("VID", n, None, "ATTRIBUTES"))
         pos = regs.get(("VID", n, None, "POSITION"))
-        sz = regs.get(("VID", n, None, "SIZE"))
-        if sz is None:
-            sz = regs.get(("VID", n, None, "PICTURE_SIZE"))
+        # FIXED 2026-12-17 (board page docs/am62p-dss-regdump-2026-12-16.md
+        # §13): a lite pipe (VID0 = vidl1) has no scaler. tidss writes
+        # DISPC_VID_SIZE only under "if (!lite)" (v6.12:2151 / TDX-6.6:2296),
+        # so its SIZE register keeps the reset value 0, which decoded to 1x1.
+        # The lite output equals the input, so its size comes from
+        # PICTURE_SIZE (written for both planes); SIZE is the fallback only
+        # when no PICTURE_SIZE line is there.
+        size_names = (("PICTURE_SIZE", "SIZE") if n in LITE_VIDS
+                      else ("SIZE", "PICTURE_SIZE"))
+        sz = None
+        for size_name in size_names:
+            sz = regs.get(("VID", n, None, size_name))
+            if sz is not None:
+                break
         alpha = regs.get(("VID", n, None, "GLOBAL_ALPHA"))
         zorder = vp = ovr_pos = None
         layer_on = None
+        # Layer lookup. Several layers can name the same pipe (CHANNELIN
+        # keeps its old value when a layer is disabled, and the unused
+        # overlay manager reads all zeros, whose CHANNELIN 0 maps to VID1).
+        # FIXED 2026-12-17 (board page §13): the old lookup took the first
+        # CHANNELIN match in (ovr, layer) order, so an all-zero disabled
+        # OVR0.L0 beat the enabled OVR1 layer. Prefer the layer whose ENABLE
+        # bit is set, then a layer of the overlay manager of the enabled VP,
+        # then the lowest (ovr, layer).
+        best = None
         for (ovr, layer), val in sorted(layers.items()):
-            if CHANNELIN_TO_VID.get(field(val, OVR_ATTR_PLANE)) == n:
-                zorder, vp = layer, ovr   # overlay n belongs to VP n
-                ovr_pos = [field(val, OVR_ATTR_POS_X),
-                           field(val, OVR_ATTR_POS_Y)]
-                layer_on = bool(field(val, OVR_ATTR_ENABLE))
-                break
+            if CHANNELIN_TO_VID.get(field(val, OVR_ATTR_PLANE)) != n:
+                continue
+            rank = (not bool(field(val, OVR_ATTR_ENABLE)),
+                    not vp_on.get(ovr, False), ovr, layer)
+            if best is None or rank < best[0]:
+                best = (rank, ovr, layer, val)
+        if best is not None:
+            _, ovr, layer, val = best
+            zorder, vp = layer, ovr   # overlay n belongs to VP n
+            ovr_pos = [field(val, OVR_ATTR_POS_X),
+                       field(val, OVR_ATTR_POS_Y)]
+            layer_on = bool(field(val, OVR_ATTR_ENABLE))
         planes.append({
             "id": n,
             "enabled": None if attr is None else bool(field(attr, VID_ATTR_ENABLE)),
