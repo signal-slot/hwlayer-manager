@@ -69,6 +69,10 @@ case $out in *"does not hold the observed date 2026-12-01"*) ;; *) bad "date mis
 # today's tree passes without the flag. With --require-observed the answer
 # depends on whether the tree holds an observed AM62P cell, which changes as
 # the docs do, so it is not pinned here (the fixtures above pin both ways).
+# The fixture clock above is for the fixtures only: it must not reach this
+# check, or every board date newer than it reads as a future date. The tree's
+# own observed dates are board dates, so they are never in the future.
+unset TODAY
 run_ || bad "current tree rejected: $out"
 
 if [ $rc -eq 0 ]; then
