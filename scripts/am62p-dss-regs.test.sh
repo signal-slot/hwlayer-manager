@@ -249,12 +249,16 @@ has "$root/down.md" "| 0 | 0 | 0x22444888 | 0x0000fff2 | #224488 | 255 | 0xfff,0
 # OVR0 layers (the unused overlay manager) name VID1 with CHANNELIN 0, and
 # VID0 (lite) has SIZE 0x00000000 with PICTURE_SIZE 1024x600. The old parser
 # gave VID1 the first CHANNELIN match (OVR0.L0: zorder 0, vp 0, layer off)
-# and VID0 the size 1x1. The position column comes from the VID POSITION
-# line the dump prints as 0x00000000; it is not the subject here.
+# and VID0 the size 1x1. FIXED 2026-12-17 (regs-layer-finish): the position
+# column follows §13 too — the dump prints the VID POSITION line as
+# 0x00000000 (AM62P has no DISPC_VID_POSITION), so plane 1's position now
+# comes from OVR1.L1 (0x06407801 = 480,200).
 py "$data/regdump-two-plane-caseA.txt" > "$root/caseA.md" || bad "caseA exit"
 has "$root/caseA.md" "Read route: python3-mmap" "caseA route header"
 has "$root/caseA.md" "| 0 | yes | 0x27 | 1024x600 | " "caseA VID0 size from PICTURE_SIZE (lite pipe, no scaler)"
 has "$root/caseA.md" "| 1 | yes | 0x27 | 400x240 | " "caseA VID1 output size from SIZE"
+has "$root/caseA.md" "| 1 | yes | 0x27 | 400x240 | 480,200 | 1 | 1 | yes | 255 |" "caseA VID1 position 480,200 from OVR1.L1 (VID POSITION line is 0)"
+has "$root/caseA.md" "| 0 | yes | 0x27 | 1024x600 | 0,0 | 0 | 1 | yes | 255 |" "caseA VID0 position 0,0"
 has "$root/caseA.md" "| 1 | 1 | yes | 255 |" "caseA VID1 layer: enabled OVR1.L1 wins over the all-zero OVR0 layers (zorder 1, vp 1, on)"
 has "$root/caseA.md" "| 0 | 1 | yes | 255 |" "caseA VID0 layer OVR1.L0 (zorder 0, vp 1, on)"
 has "$root/caseA.md" "| 0 | yes | XRGB8888 | 1024x600 | 1024x600 | -/- | n/a | 0x00000000 (0.0) | 0x00000000 (0.0) | n/a | n/a | 1 | 1 | 1 | 1024 | 1 (inferred) | ACCU_H0=0x00000000 ACCU_V0=0x00000000 | FIRH,FIRV,SIZE |" "caseA scaler row VID0 (out from PICTURE_SIZE; SIZE, FIRH, FIRV not written by tidss)"
@@ -269,6 +273,7 @@ p0, p1 = d["planes"]
 assert (p0["zorder"], p0["vp"], p0["layer_enabled"]) == (0, 1, True)
 assert (p1["zorder"], p1["vp"], p1["layer_enabled"]) == (1, 1, True)
 assert p0["size"] == [1024, 600] and p1["size"] == [400, 240]
+assert p0["position"] == [0, 0] and p1["position"] == [480, 200]
 s0, s1 = p0["scaler"], p1["scaler"]
 assert s0["lite"] is True
 assert s0["not_written_by_tidss"] == ["FIRH", "FIRV", "SIZE"]
@@ -281,6 +286,41 @@ assert (o0["id"], o0["layers_enabled"]) == (0, 0)
 assert (o1["id"], o1["layers_enabled"]) == (1, 2)
 assert [(x["layer"], x["plane"], x["enabled"]) for x in o1["layers"]] == \
     [(0, 0, True), (1, 1, True)]
+EOT
+
+# Position precedence, fixed 2026-12-17 (regs-layer-finish): a non-zero VID
+# POSITION line still wins over the OVR ATTRIBUTES position (older files with
+# a real position keep decoding as before); a zero line yields to OVR; with
+# neither, the position is n/a.
+cat > "$root/posprec.txt" <<'EOT'
+VID1 ATTRIBUTES = 0x0000000f
+VID1 POSITION = 0x00320064
+VID1 SIZE = 0x006300c7
+OVR0.L1 ATTRIBUTES = 0x06407801
+VID0 ATTRIBUTES = 0x0000000f
+VID0 POSITION = 0x00000000
+VID0 SIZE = 0x006300c7
+OVR0.L0 ATTRIBUTES = 0x00000000
+EOT
+py --json "$root/posprec.txt" > "$root/posprec.json" || bad "posprec json exit"
+python3 -I - "$root/posprec.json" <<'EOT' && ok "position precedence: non-zero VID POSITION wins, zero line defers to OVR" || bad "position precedence"
+import json, sys
+d = json.load(open(sys.argv[1]))
+p0, p1 = d["planes"]
+# VID1 POSITION 0x00320064 is non-zero -> wins over OVR0.L1's 480,200
+assert p1["position"] == [100, 50], p1["position"]
+# VID0 POSITION is 0 and its OVR layer is all zeros -> 0,0 (as before)
+assert p0["position"] == [0, 0], p0["position"]
+EOT
+cat > "$root/posnone.txt" <<'EOT'
+VID1 ATTRIBUTES = 0x0000000f
+VID1 SIZE = 0x006300c7
+EOT
+py --json "$root/posnone.txt" > "$root/posnone.json" || bad "posnone json exit"
+python3 -I - "$root/posnone.json" <<'EOT' && ok "position n/a without any position source" || bad "position n/a"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["planes"][0]["position"] is None
 EOT
 
 # Default colour without DEFAULT_COLOR2: R and A are not decodable; 3-tap

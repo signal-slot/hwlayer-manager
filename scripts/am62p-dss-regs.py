@@ -50,9 +50,13 @@ VID_ATTR_FORMAT = (6, 1)
 VID_GLOBAL_ALPHA = (7, 0)
 # DISPC_VID_POSITION does not exist for the AM62P in tidss_dispc_regs.h; only
 # DISPC_VID_K2G_POSITION (K2G, written x | (y << 16) with no masks). NOT FOUND
-# in source for AM62P. Kept for regdump files that carry a VID POSITION line
-# (the shift 16 agrees with the K2G write; the widths are the script's own).
-# On AM62P the position is in OVR ATTRIBUTES, see OVR_ATTR_POS_* below.
+# in source for AM62P. Kept for regdump files that carry a non-zero VID
+# POSITION line (the shift 16 agrees with the K2G write; the widths are the
+# script's own). On AM62P the position is in OVR ATTRIBUTES, see
+# OVR_ATTR_POS_* below: a zero or absent VID POSITION line yields to the OVR
+# position, because am62p-dss-regdump.sh reads the missing register's offset
+# and prints 0x00000000, so a zero line carries no information (see the
+# position choice in parse_regdump).
 VID_POS_X = (13, 0)
 VID_POS_Y = (29, 16)
 # DISPC_VID_SIZE and DISPC_VID_PICTURE_SIZE: dispc_plane_setup writes
@@ -493,14 +497,31 @@ def parse_regdump(lines):
             ovr_pos = [field(val, OVR_ATTR_POS_X),
                        field(val, OVR_ATTR_POS_Y)]
             layer_on = bool(field(val, OVR_ATTR_ENABLE))
+        # FIXED 2026-12-17 (item regs-layer-finish; board page
+        # docs/am62p-dss-regdump-2026-12-16.md §13): a VID POSITION line only
+        # wins when it is non-zero. AM62P has no DISPC_VID_POSITION and
+        # am62p-dss-regdump.sh prints the read of the missing register's
+        # offset as 0x00000000, so a zero line is indistinguishable from
+        # "register absent" and carries no information; the OVR ATTRIBUTES
+        # position is the source truth there (Case A: OVR1.L1 0x06407801 =
+        # 480,200, the requested position of plane 41). A non-zero line keeps
+        # priority for files that carry a real position (the synthetic
+        # fixture regdump.txt pins 100,50 for plane 1).
+        if pos:
+            position = [field(pos, VID_POS_X), field(pos, VID_POS_Y)]
+        elif ovr_pos is not None:
+            position = ovr_pos
+        elif pos is not None:
+            position = [field(pos, VID_POS_X), field(pos, VID_POS_Y)]
+        else:
+            position = None
         planes.append({
             "id": n,
             "enabled": None if attr is None else bool(field(attr, VID_ATTR_ENABLE)),
             "format_code": None if attr is None else "0x%02x" % field(attr, VID_ATTR_FORMAT),
             "size": None if sz is None else [field(sz, VID_SIZE_W) + 1,
                                              field(sz, VID_SIZE_H) + 1],
-            "position": ovr_pos if pos is None else [field(pos, VID_POS_X),
-                                                     field(pos, VID_POS_Y)],
+            "position": position,
             "zorder": zorder,
             "vp": vp,
             "layer_enabled": layer_on,
