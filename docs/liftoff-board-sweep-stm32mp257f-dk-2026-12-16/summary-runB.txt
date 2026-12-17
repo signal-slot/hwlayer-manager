@@ -1,0 +1,252 @@
+frames: 376; chunks: 11
+liftoff-timeout rule: liftoff_apply_ns >= 1000000000
+liftoff-timeout frames: 0 []
+
+## Class (advise vs libliftoff)
+| family | `advise-more-planes` | `liftoff-more-planes` | `not-compared(advise-skipped)` | `not-compared(liftoff-skipped)` | `same-split` | total |
+|---|---|---|---|---|---|---|
+| alpha0 | 0 | 0 | 0 | 0 | 15 | 15 |
+| fill | 0 | 0 | 0 | 0 | 5 | 5 |
+| fmt | 0 | 0 | 30 | 4 | 14 | 48 |
+| rand | 10 | 9 | 81 | 32 | 68 | 200 |
+| scale | 2 | 0 | 0 | 2 | 8 | 12 |
+| tie | 0 | 0 | 0 | 0 | 12 | 12 |
+| zperm | 0 | 0 | 0 | 0 | 84 | 84 |
+| all | 12 | 9 | 111 | 38 | 206 | 376 |
+
+## libliftoff verdict
+| family | `accept` | `skipped:addfb-EINVAL` | `skipped:dumb-ENOMEM` | `skipped:unsupported-format` | total |
+|---|---|---|---|---|---|
+| alpha0 | 15 | 0 | 0 | 0 | 15 |
+| fill | 5 | 0 | 0 | 0 | 5 |
+| fmt | 44 | 0 | 0 | 4 | 48 |
+| rand | 168 | 12 | 1 | 19 | 200 |
+| scale | 10 | 0 | 2 | 0 | 12 |
+| tie | 12 | 0 | 0 | 0 | 12 |
+| zperm | 84 | 0 | 0 | 0 | 84 |
+| all | 338 | 12 | 3 | 23 | 376 |
+
+## libliftoff placement
+| family | `accept, 0 placed` | `accept, all placed` | `accept, part placed` | `skipped:addfb-EINVAL` | `skipped:dumb-ENOMEM` | `skipped:unsupported-format` | total |
+|---|---|---|---|---|---|---|---|
+| alpha0 | 4 | 0 | 11 | 0 | 0 | 0 | 15 |
+| fill | 0 | 3 | 2 | 0 | 0 | 0 | 5 |
+| fmt | 0 | 44 | 0 | 0 | 0 | 4 | 48 |
+| rand | 10 | 67 | 91 | 12 | 1 | 19 | 200 |
+| scale | 4 | 6 | 0 | 0 | 2 | 0 | 12 |
+| tie | 0 | 8 | 4 | 0 | 0 | 0 | 12 |
+| zperm | 0 | 16 | 68 | 0 | 0 | 0 | 84 |
+| all | 18 | 144 | 176 | 12 | 3 | 23 | 376 |
+
+## advise verdict/placement (? = real skipped the frame)
+| family | `?` | `accept, 0 placed` | `accept, all placed` | `accept, part placed` | total |
+|---|---|---|---|---|---|
+| alpha0 | 0 | 0 | 13 | 2 | 15 |
+| fill | 0 | 0 | 3 | 2 | 5 |
+| fmt | 34 | 0 | 14 | 0 | 48 |
+| rand | 113 | 5 | 35 | 47 | 200 |
+| scale | 2 | 2 | 6 | 2 | 12 |
+| tie | 0 | 0 | 8 | 4 | 12 |
+| zperm | 0 | 0 | 16 | 68 | 84 |
+| all | 149 | 7 | 95 | 125 | 376 |
+
+## plan (static) verdict
+| family | `?` | `accept` | `reject:NoPlane` | total |
+|---|---|---|---|---|
+| alpha0 | 0 | 13 | 2 | 15 |
+| fill | 0 | 3 | 2 | 5 |
+| fmt | 34 | 14 | 0 | 48 |
+| rand | 113 | 35 | 52 | 200 |
+| scale | 2 | 6 | 4 | 12 |
+| tie | 0 | 8 | 4 | 12 |
+| zperm | 0 | 16 | 68 | 84 |
+| all | 149 | 95 | 132 | 376 |
+
+## engine verdict
+| family | `?` | `accept` | `reject:NoPlane` | total |
+|---|---|---|---|---|
+| alpha0 | 0 | 13 | 2 | 15 |
+| fill | 0 | 3 | 2 | 5 |
+| fmt | 34 | 14 | 0 | 48 |
+| rand | 113 | 35 | 52 | 200 |
+| scale | 2 | 6 | 4 | 12 |
+| tie | 0 | 8 | 4 | 12 |
+| zperm | 0 | 16 | 68 | 84 |
+| all | 149 | 95 | 132 | 376 |
+
+## libliftoff request: planes enabled (placed layers + composition plane)
+| family | `-` | `0` | `1` | `2` | `3` | total |
+|---|---|---|---|---|---|---|
+| alpha0 | 0 | 4 | 2 | 3 | 6 | 15 |
+| fill | 0 | 0 | 1 | 1 | 3 | 5 |
+| fmt | 4 | 0 | 22 | 22 | 0 | 48 |
+| rand | 32 | 0 | 34 | 38 | 96 | 200 |
+| scale | 2 | 0 | 7 | 3 | 0 | 12 |
+| tie | 0 | 0 | 0 | 4 | 8 | 12 |
+| zperm | 0 | 0 | 0 | 4 | 80 | 84 |
+| all | 38 | 4 | 66 | 75 | 193 | 376 |
+
+## libliftoff composition plane (liftoff.out comp=)
+| family | `-` | `34` | total |
+|---|---|---|---|
+| alpha0 | 13 | 2 | 15 |
+| fill | 3 | 2 | 5 |
+| fmt | 48 | 0 | 48 |
+| rand | 99 | 101 | 200 |
+| scale | 8 | 4 | 12 |
+| tie | 8 | 4 | 12 |
+| zperm | 16 | 68 | 84 |
+| all | 195 | 181 | 376 |
+
+## Kernel refusals of the final request
+libliftoff reject:* verdicts: 0
+advise=reject verdicts: 0
+engine reject verdicts: {'reject:NoPlane': 132} (BackendRejected = kernel; NoPlane = planner)
+  - alpha0.0012 reject:NoPlane{layer:3;reasons:IN_USE}
+  - alpha0.0013 reject:NoPlane{layer:3;reasons:IN_USE}
+  - fill.0003 reject:NoPlane{layer:3;reasons:IN_USE}
+  - fill.0004 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0000 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0005 reject:NoPlane{layer:1;reasons:SCALING|TRANSFORM}
+  - rand.0007 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0013 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0014 reject:NoPlane{layer:0;reasons:TRANSFORM}
+  - rand.0017 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0018 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0022 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0024 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0031 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0033 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0040 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0044 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0062 reject:NoPlane{layer:0;reasons:TRANSFORM}
+  - rand.0065 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0067 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0071 reject:NoPlane{layer:4;reasons:IN_USE}
+  - rand.0072 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0079 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0080 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0081 reject:NoPlane{layer:4;reasons:IN_USE}
+  - rand.0087 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0090 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0094 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0101 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0104 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0108 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0112 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0114 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0116 reject:NoPlane{layer:2;reasons:SCALING|TRANSFORM}
+  - rand.0118 reject:NoPlane{layer:0;reasons:SCALING}
+  - rand.0119 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0121 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0126 reject:NoPlane{layer:0;reasons:TRANSFORM}
+  - rand.0128 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0132 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0141 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0145 reject:NoPlane{layer:1;reasons:IN_USE}
+  - rand.0147 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0149 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0150 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0153 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0154 reject:NoPlane{layer:0;reasons:SCALING|TRANSFORM}
+  - rand.0155 reject:NoPlane{layer:0;reasons:IN_USE}
+  - rand.0158 reject:NoPlane{layer:0;reasons:SCALING}
+  - rand.0166 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0171 reject:NoPlane{layer:2;reasons:SCALING|TRANSFORM}
+  - rand.0178 reject:NoPlane{layer:2;reasons:IN_USE}
+  - rand.0179 reject:NoPlane{layer:0;reasons:TRANSFORM}
+  - rand.0187 reject:NoPlane{layer:3;reasons:IN_USE}
+  - rand.0188 reject:NoPlane{layer:0;reasons:SCALING}
+  - rand.0199 reject:NoPlane{layer:0;reasons:SCALING}
+  - scale.0002 reject:NoPlane{layer:0;reasons:SCALING}
+  - scale.0003 reject:NoPlane{layer:0;reasons:SCALING}
+  - scale.0008 reject:NoPlane{layer:1;reasons:SCALING}
+  - scale.0009 reject:NoPlane{layer:1;reasons:SCALING}
+  - tie.0008 reject:NoPlane{layer:3;reasons:IN_USE}
+  - tie.0009 reject:NoPlane{layer:3;reasons:IN_USE}
+  - tie.0010 reject:NoPlane{layer:3;reasons:IN_USE}
+  - tie.0011 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0016 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0017 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0018 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0019 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0020 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0021 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0022 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0023 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0024 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0025 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0026 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0027 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0028 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0029 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0030 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0031 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0032 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0033 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0034 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0035 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0036 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0037 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0038 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0039 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0040 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0041 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0042 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0043 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0044 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0045 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0046 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0047 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0048 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0049 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0050 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0051 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0052 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0053 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0054 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0055 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0056 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0057 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0058 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0059 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0060 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0061 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0062 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0063 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0064 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0065 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0066 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0067 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0068 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0069 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0070 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0071 reject:NoPlane{layer:1;reasons:IN_USE}
+  - zperm.0072 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0073 reject:NoPlane{layer:0;reasons:IN_USE}
+  - zperm.0074 reject:NoPlane{layer:4;reasons:IN_USE}
+  - zperm.0075 reject:NoPlane{layer:4;reasons:IN_USE}
+  - zperm.0076 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0077 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0078 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0079 reject:NoPlane{layer:3;reasons:IN_USE}
+  - zperm.0080 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0081 reject:NoPlane{layer:2;reasons:IN_USE}
+  - zperm.0082 reject:NoPlane{layer:4;reasons:IN_USE}
+  - zperm.0083 reject:NoPlane{layer:4;reasons:IN_USE}
+frames with advise_refusals (kernel refusals inside the search): 1
+  - rand.0145 advise_refusals=EINVAL,EINVAL final=accept
+frames with engine_refusals: 0
+
+## Rust skip reasons (from the '# note:' lines), per family
+fmt {'unsupported dumb buffer format': 34}
+rand {'unsupported dumb buffer format': 103, 'Out of memory (os error 12)': 1, 'Invalid argument (os error 22)': 8, 'framebuffer: Invalid argument (os error 22)': 1}
+scale {'Out of memory (os error 12)': 2}
+rust skip reason x libliftoff verdict:
+     6  Invalid argument (os error 22)  |  skipped:addfb-EINVAL
+     2  Invalid argument (os error 22)  |  skipped:unsupported-format
+     3  Out of memory (os error 12)  |  skipped:dumb-ENOMEM
+     1  framebuffer: Invalid argument (os error 22)  |  skipped:addfb-EINVAL
+   111  unsupported dumb buffer format  |  accept
+     5  unsupported dumb buffer format  |  skipped:addfb-EINVAL
+    21  unsupported dumb buffer format  |  skipped:unsupported-format
