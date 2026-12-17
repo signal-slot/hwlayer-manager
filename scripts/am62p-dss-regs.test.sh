@@ -242,6 +242,47 @@ grep -q 'IRQSTATUS_RAW\|Read route' "$root/down.md" && bad "no raw/route lines e
 has "$root/down.md" "| 1 | no | XRGB8888 | 80x48 | 20x12 | H/V | 5 | 0x00800000 (4.0) | 0x00800000 (4.0) | n/a | n/a | 61 | 76801 | 16 | 20480 | 16 (inferred) | n/a | n/a |" "scaler row VID1 64x downscale"
 has "$root/down.md" "| 0 | 0 | 0x22444888 | 0x0000fff2 | #224488 | 255 | 0xfff,0x222,0x444,0x888 | yes | L0=VID0,L1=VID1 |" "overlay default colour, two layers on"
 
+# Layer lookup and lite-pipe size, fixed 2026-12-17 (board session
+# 2026-12-16, docs/am62p-dss-regdump-2026-12-16.md §13). The fixture
+# regdump-two-plane-caseA.txt is derived from the committed raw dump
+# docs/am62p-dss-regdump-2026-12-16/regdump-A-two-plane-1.txt: the all-zero
+# OVR0 layers (the unused overlay manager) name VID1 with CHANNELIN 0, and
+# VID0 (lite) has SIZE 0x00000000 with PICTURE_SIZE 1024x600. The old parser
+# gave VID1 the first CHANNELIN match (OVR0.L0: zorder 0, vp 0, layer off)
+# and VID0 the size 1x1. The position column comes from the VID POSITION
+# line the dump prints as 0x00000000; it is not the subject here.
+py "$data/regdump-two-plane-caseA.txt" > "$root/caseA.md" || bad "caseA exit"
+has "$root/caseA.md" "Read route: python3-mmap" "caseA route header"
+has "$root/caseA.md" "| 0 | yes | 0x27 | 1024x600 | " "caseA VID0 size from PICTURE_SIZE (lite pipe, no scaler)"
+has "$root/caseA.md" "| 1 | yes | 0x27 | 400x240 | " "caseA VID1 output size from SIZE"
+has "$root/caseA.md" "| 1 | 1 | yes | 255 |" "caseA VID1 layer: enabled OVR1.L1 wins over the all-zero OVR0 layers (zorder 1, vp 1, on)"
+has "$root/caseA.md" "| 0 | 1 | yes | 255 |" "caseA VID0 layer OVR1.L0 (zorder 0, vp 1, on)"
+has "$root/caseA.md" "| 0 | yes | XRGB8888 | 1024x600 | 1024x600 | -/- | n/a | 0x00000000 (0.0) | 0x00000000 (0.0) | n/a | n/a | 1 | 1 | 1 | 1024 | 1 (inferred) | ACCU_H0=0x00000000 ACCU_V0=0x00000000 | FIRH,FIRV,SIZE |" "caseA scaler row VID0 (out from PICTURE_SIZE; SIZE, FIRH, FIRV not written by tidss)"
+py --json "$data/regdump-two-plane-caseA.txt" > "$root/caseA.json" || bad "caseA json exit"
+python3 -I - "$root/caseA.json" <<'EOT' && ok "caseA layer lookup and lite size (json)" || bad "caseA layer lookup and lite size (json)"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["format"] == "regdump" and d["route"] == "python3-mmap"
+v0, v1 = d["vps"]
+assert (v0["enable"], v1["enable"]) == (False, True)
+p0, p1 = d["planes"]
+assert (p0["zorder"], p0["vp"], p0["layer_enabled"]) == (0, 1, True)
+assert (p1["zorder"], p1["vp"], p1["layer_enabled"]) == (1, 1, True)
+assert p0["size"] == [1024, 600] and p1["size"] == [400, 240]
+s0, s1 = p0["scaler"], p1["scaler"]
+assert s0["lite"] is True
+assert s0["not_written_by_tidss"] == ["FIRH", "FIRV", "SIZE"]
+assert s0["picture_size"] == [1024, 600]
+assert s0["xinc"] == 1 and s0["yinc"] == 1 and s0["row_stride_px"] == 1024
+assert s1["picture_size"] == [400, 240] and s1["not_written_by_tidss"] == []
+assert s1["firh_raw"] == "0x00200000" and s1["firh_ratio"] == 1.0
+(o0, o1) = d["overlays"]
+assert (o0["id"], o0["layers_enabled"]) == (0, 0)
+assert (o1["id"], o1["layers_enabled"]) == (1, 2)
+assert [(x["layer"], x["plane"], x["enabled"]) for x in o1["layers"]] == \
+    [(0, 0, True), (1, 1, True)]
+EOT
+
 # Default colour without DEFAULT_COLOR2: R and A are not decodable; 3-tap
 # choice (VERTICALTAPS bit 21 clear) with only horizontal resize.
 cat > "$root/partial.txt" <<'EOT'
