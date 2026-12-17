@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Per-chunk wrapper for LIFTOFF_BOARD_RUN (task scratch, not in the repository).
+# - stops starting chunks once TOTAL_CAP_S seconds have passed since $START_FILE
+# - host-side wall-clock limit: timeout -k 30 $CHUNK_LIMIT_S around the runner
+# - board-side watchdog: kills driver_real / liftoff-crosscheck real after BOARD_LIMIT_S
+# - after a host timeout: kills leftovers on the board, makes sure the unit is active
+set -u
+here=REPO/scripts   # host path replaced; REPO = the repository checkout
+CHUNK_LIMIT_S=${CHUNK_LIMIT_S:-600}
+BOARD_LIMIT_S=${BOARD_LIMIT_S:-570}
+TOTAL_CAP_S=${TOTAL_CAP_S:-5400}
+UNIT=${UNIT:-weston-graphical-session}
+start=$(cat "$START_FILE")
+now=$(date +%s)
+frames=
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+	[ "${args[$i]}" = --frames ] && frames=${args[$((i + 1))]}
+done
+name=$(basename "$frames" .xcheck)
+if [ $((now - start)) -ge "$TOTAL_CAP_S" ]; then
+	echo "WRAP: $name not started: total cap of ${TOTAL_CAP_S} s reached ($((now - start)) s elapsed)"
+	echo "restore: ok"
+	echo "run: FAILED"
+	exit 1
+fi
+# board-side watchdog
+ssh $BOARD_SSH -- "nohup sh -c 'sleep $BOARD_LIMIT_S; pkill -f \"[.]/driver_real --device\" && echo killed-driver >> /run/lbs-watchdog.log; pkill -f \"[.]/liftoff-crosscheck real\" && echo killed-crosscheck >> /run/lbs-watchdog.log' > /dev/null 2>&1 & echo \$! > /run/lbs-watchdog.pid" < /dev/null
+t0=$(date +%s)
+timeout -k 30 "$CHUNK_LIMIT_S" bash "$here/liftoff-board-run.sh" "$@"
+rc=$?
+t1=$(date +%s)
+ssh $BOARD_SSH -- 'kill $(cat /run/lbs-watchdog.pid) 2>/dev/null; rm -f /run/lbs-watchdog.pid; if [ -f /run/lbs-watchdog.log ]; then echo "WRAP-BOARD-WATCHDOG: $(tr "\n" " " < /run/lbs-watchdog.log)"; rm -f /run/lbs-watchdog.log; fi' < /dev/null
+echo "WRAP: $name runner exit=$rc wall=$((t1 - t0)) s"
+if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
+	echo "WRAP: $name hit the host wall-clock limit of ${CHUNK_LIMIT_S} s"
+	ssh $BOARD_SSH -- "pkill -f '[.]/driver_real --device'; pkill -f '[.]/liftoff-crosscheck real'; sleep 2; for d in /tmp/liftoff-board.*; do [ -d \"\$d\" ] || continue; echo \"WRAP: last frame in liftoff.out: \$(grep '^frame ' \$d/liftoff.out | tail -n 1 | cut -c1-120)\"; echo \"WRAP: frames done: \$(grep -c '^frame ' \$d/liftoff.out)\"; rm -rf \"\$d\"; done; systemctl is-active $UNIT >/dev/null || systemctl start $UNIT; sleep 3; echo \"WRAP: unit $UNIT \$(systemctl is-active $UNIT)\"; ls -d /tmp/liftoff-board.* 2>/dev/null || echo 'WRAP: no work directory left'" < /dev/null
+	st=$(ssh $BOARD_SSH -- "systemctl is-active $UNIT" < /dev/null)
+	if [ "$st" = active ]; then echo "restore: ok"; else echo "restore: FAILED"; fi
+	echo "run: FAILED"
+	exit 1
+fi
+exit $rc
