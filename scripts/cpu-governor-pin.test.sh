@@ -114,6 +114,26 @@ sh "$s" --sysfs "$t/a" restore --state "$t/none" > "$t/out"
 [ $? = 1 ] || { echo "FAIL: restore without state should be 1"; fail=1; }
 grep -q '^RESTORE FAIL' "$t/out" || { echo "FAIL: no RESTORE FAIL"; fail=1; }
 
+# --- kernel moves scaling_min_freq between record and restore: NOTE, no FAIL
+mk "$t/a"
+sh "$s" --sysfs "$t/a" pin --state "$t/st" > "$t/out"; ok $? kmove-pin
+echo 1608000 > "$t/a/devices/system/cpu/cpufreq/policy4/scaling_min_freq"
+sh "$s" --sysfs "$t/a" restore --state "$t/st" > "$t/out"; ok $? kmove-restore
+nochk "$t/out" "RESTORE FAIL"
+grep -q '^NOTE policy4 min_freq moved' "$t/out" || { echo "FAIL: no NOTE for moved min"; fail=1; }
+chk "$t/out" "RESTORE ok"
+[ "$(g "$t/a" 4)" = schedutil ] || { echo "FAIL: kmove governor"; fail=1; }
+[ "$(cat "$t/a/devices/system/cpu/cpufreq/policy4/scaling_min_freq")" = 1608000 ] || { echo "FAIL: stale min written"; fail=1; }
+
+# --- governor cannot be restored: RESTORE FAIL, exit 1
+mk "$t/a"
+sh "$s" --sysfs "$t/a" pin --state "$t/st" > "$t/out"; ok $? nores-pin
+GOVERNOR_SUDO="$t/bin/fakesudo" sh "$s" --sysfs "$t/a" restore --state "$t/st" > "$t/out"
+[ $? = 1 ] || { echo "FAIL: unrestorable governor should exit 1"; fail=1; }
+chk "$t/out" "RESTORE FAIL policy4 governor"
+nochk "$t/out" "RESTORE ok"
+mk "$t/a"
+
 # --- run: normal, failing CMD, SIGTERM
 mk "$t/a"
 before=$(snap "$t/a")
