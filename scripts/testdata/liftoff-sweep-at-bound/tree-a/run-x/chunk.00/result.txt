@@ -1,0 +1,14 @@
+# liftoff-crosscheck real 1
+# date: 2026-01-02
+# driver: selftest
+# iterations: 1
+# note: synthetic fixture, no board behind it
+frame 0 alpha0.0000 layers=2 alpha0=- liftoff=accept liftoff_placed=2/2 liftoff_planes=0:10,1:11 liftoff_apply_ns=1000 liftoff_test_ns=500 class=same-split
+frame 1 alpha0.0001 layers=3 alpha0=- liftoff=accept liftoff_placed=2/3 liftoff_planes=0:10,1:11 liftoff_apply_ns=150000000 liftoff_test_ns=900 class=advise-more-planes
+frame 2 alpha0.0002 layers=4 alpha0=- liftoff=accept liftoff_placed=3/4 liftoff_planes=0:10,1:11,2:12 liftoff_apply_ns=120000000 liftoff_test_ns=900 class=same-split
+frame 3 fmt.0000 layers=1 alpha0=- skipped=buffer-1-not-made liftoff=skipped:unsupported-format class=not-compared(liftoff-skipped)
+frame 4 fmt.0001 layers=2 alpha0=- skipped=buffer-2-not-made liftoff=accept liftoff_placed=2/2 liftoff_planes=0:10,1:11 liftoff_apply_ns=2000000 liftoff_test_ns=600 class=not-compared(advise-skipped)
+frame 5 zperm.0000 layers=6 alpha0=- liftoff=accept liftoff_placed=6/6 liftoff_planes=0:10,1:11,2:12,3:13,4:14,5:15 liftoff_apply_ns=100000000 liftoff_test_ns=900 class=liftoff-timeout
+frame 6 rand.0000 layers=5 alpha0=- liftoff=accept liftoff_placed=5/5 liftoff_planes=0:10,1:11,2:12,3:13,4:14 liftoff_apply_ns=3000 liftoff_test_ns=600
+# classes: advise-more-planes=1 liftoff-timeout=1 not-compared(advise-skipped)=1 not-compared(liftoff-skipped)=1 same-split=1 unclassified=1
+done frames=7
