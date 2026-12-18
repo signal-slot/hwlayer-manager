@@ -1,3 +1,7 @@
+// provenance: synthetic
+// The driver output lines below are hand-written to the shape of the C real
+// driver's output, not recorded from a board; "NanoPC-T6" is only a label.
+
 //! The C drivers' composition-modifier opt-in (`liftoff-composition-modifier
 //! <hex>` in the frame file, c/real/PROTOCOL-real.md "Composition modifier")
 //! adds no field to the frame line: a `comp=` of an AFBC composition buffer
