@@ -1,0 +1,28 @@
+frames: 376; timeout_ns used for the split: 50000000
+
+classes per family after the liftoff-timeout split:
+| family | `advise-more-planes` | `liftoff-more-planes` | `not-compared(advise-skipped)` | `not-compared(liftoff-skipped)` | `same-split` | total |
+|---|---|---|---|---|---|---|
+| alpha0 | 0 | 0 | 0 | 0 | 15 | 15 |
+| fill | 0 | 0 | 0 | 0 | 5 | 5 |
+| fmt | 0 | 0 | 30 | 4 | 14 | 48 |
+| rand | 10 | 9 | 81 | 32 | 68 | 200 |
+| scale | 2 | 0 | 0 | 2 | 8 | 12 |
+| tie | 0 | 0 | 0 | 0 | 12 | 12 |
+| zperm | 0 | 0 | 0 | 0 | 84 | 84 |
+| **total** | **12** | **9** | **111** | **38** | **206** | **376** |
+
+liftoff-timeout frames (apply_ns >= 50000000): 0
+largest liftoff_apply_ns: 30932700 (rand.0018)
+
+libliftoff verdicts: {'accept': 338, 'skipped:unsupported-format': 23, 'skipped:dumb-ENOMEM': 3, 'skipped:addfb-EINVAL': 12}
+real skips: {'real:buffer-N-not-made': 149}
+
+kernel refusals of final requests: advise (advise=reject) 0 of 227 frames with a request: {}
+engine validate final request refused (TEST_ONLY sent, engine=reject) 0 of 95 frames: {}
+kernel refusals inside the search (not final): advise_refusals on 1 frames: {('rand.0145', 'advise=accept', 'EINVAL,EINVAL'): 1}
+kernel refusals inside the search (not final): engine_refusals on 0 frames: {}
+engine static plan refusals (no TEST_ONLY): 132: {'reject:NoPlane{layer:N;reasons:IN_USE}': 116, 'reject:NoPlane{layer:N;reasons:SCALING|TRANSFORM}': 4, 'reject:NoPlane{layer:N;reasons:TRANSFORM}': 4, 'reject:NoPlane{layer:N;reasons:SCALING}': 8}
+libliftoff final TEST_ONLY reject: 0 of 338: {}
+all layers placed:  {'advise': 95, 'liftoff': 144}
+comp= in liftoff.out: {'-': 195, '34': 181}
