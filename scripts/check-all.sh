@@ -55,6 +55,10 @@
 # check-no-sweep-frames (over the git tree) and check-liftoff-sweep-page
 # (over the docs/liftoff-board-sweep-*-YYYY-MM-DD.md pages that exist; the
 # checker skips the comparison page and passes when no page exists yet).
+# The board timing ones are registered the same way: the self-tests
+# cpu-governor-pin, liftoff-apply-timing (python3) and
+# check-liftoff-timing-page, and the lint check-liftoff-timing-page (over the
+# docs/liftoff-board-timing-* pages that exist; SKIP when there are none).
 #
 # Nothing is installed by this script. A missing thumbv7em-none-eabihf target
 # is reported with the rustup command to run.
@@ -181,7 +185,8 @@ fi
 # bash: four of the five use bash features (here-strings, local).
 for tt in liftoff-board-sweep: liftoff-real-table:python3 \
     liftoff-sweep-vs-fake:python3 check-liftoff-sweep-page: \
-    check-no-sweep-frames:git; do
+    check-no-sweep-frames:git cpu-governor-pin: \
+    liftoff-apply-timing:python3 check-liftoff-timing-page:; do
     t=${tt%%:*}
     tools=${tt#*:}
     f=scripts/$t.test.sh
@@ -218,6 +223,14 @@ if [ ! -f "$f" ]; then
     echo "SKIP  lint check-liftoff-sweep-page: $f does not exist"
 else
     step "lint check-liftoff-sweep-page" bash "$f"
+fi
+# The dated board timing pages that exist (docs/liftoff-board-timing-*): the
+# checker's default run passes with SKIP when there are none.
+f=scripts/check-liftoff-timing-page.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-liftoff-timing-page: $f does not exist"
+else
+    step "lint check-liftoff-timing-page" bash "$f"
 fi
 
 if [ "$lint" -eq 1 ]; then
