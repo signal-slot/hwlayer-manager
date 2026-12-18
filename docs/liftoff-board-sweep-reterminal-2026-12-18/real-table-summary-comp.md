@@ -16,35 +16,10 @@
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
-
-Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
-
-## result.txt
-
-### Versions and run
-
-| key | value |
-|---|---|
-| format | liftoff-crosscheck real 1 |
-| date | 2026-12-18 |
-| kernel | Linux 6.12.47+rpt-rpi-v8 aarch64 |
-| driver | vc4 |
-| device | /dev/dri/card0 |
-| libliftoff | c4226a7 (v0.5.0), joined from the C driver's output |
-| input | frames.xcheck |
-| origin | observed 2026-12-14 fresh read-only probe of the Seeed CM4 board, two active CRTCs (HDMI-A-1, DSI-1); transforms and max_source read from bcm2711-plane-count-source.md and hvs-backend-design.md |
-| options | profile=Generic scaling=79=none,91=none,127=none,138=none,149=none,160=none,171=none,182=none,193=none,204=none,215=none,226=none,237=none,248=none,677=none,688=none |
-| compose-target | XR24 linear opaque, the size of the output |
-| device-outputs | 102,90 |
-| device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
-
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -66,10 +41,35 @@ Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardwa
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+
+Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
+
+## result.txt
+
+### Versions and run
+
+| key | value |
+|---|---|
+| format | liftoff-crosscheck real 1 |
+| date | 2026-12-18 |
+| kernel | Linux 6.12.47+rpt-rpi-v8 aarch64 |
+| driver | vc4 |
+| device | /dev/dri/card0 |
+| libliftoff | c4226a7 (v0.5.0), joined from the C driver's output |
+| input | frames.xcheck |
+| origin | observed 2026-12-14 fresh read-only probe of the Seeed CM4 board, two active CRTCs (HDMI-A-1, DSI-1); transforms and max_source read from bcm2711-plane-count-source.md and hvs-backend-design.md |
+| options | profile=Generic scaling=79=none,91=none,127=none,138=none,149=none,160=none,171=none,182=none,193=none,204=none,215=none,226=none,237=none,248=none,677=none,688=none |
+| compose-target | XR24 linear opaque, the size of the output |
+| device-outputs | 102,90 |
+| device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
+| iterations | 1 |
+| board label | reterminal |
+
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -137,10 +137,10 @@ Note: buffer 32 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -230,10 +230,10 @@ Note: buffer 63 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -315,10 +315,10 @@ Note: buffer 62 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -410,10 +410,10 @@ Note: buffer 59 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -501,10 +501,10 @@ Note: buffer 64 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -584,10 +584,10 @@ Note: buffer 62 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -675,10 +675,10 @@ Note: buffer 64 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -774,10 +774,10 @@ Note: buffer 61 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -865,10 +865,10 @@ Note: buffer 63 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -954,10 +954,10 @@ Note: buffer 62 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1033,10 +1033,10 @@ Note: buffer 59 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1114,10 +1114,10 @@ Note: buffer 60 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1207,10 +1207,10 @@ Note: buffer 64 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1292,10 +1292,10 @@ Note: buffer 62 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1387,10 +1387,10 @@ Note: buffer 62 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1450,35 +1450,10 @@ Note: buffer 43 not made: unsupported dumb buffer format
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
-
-Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
-
-## result.txt
-
-### Versions and run
-
-| key | value |
-|---|---|
-| format | liftoff-crosscheck real 1 |
-| date | 2026-12-18 |
-| kernel | Linux 6.12.47+rpt-rpi-v8 aarch64 |
-| driver | vc4 |
-| device | /dev/dri/card0 |
-| libliftoff | c4226a7 (v0.5.0), joined from the C driver's output |
-| input | frames.xcheck |
-| origin | observed 2026-12-14 fresh read-only probe of the Seeed CM4 board, two active CRTCs (HDMI-A-1, DSI-1); transforms and max_source read from bcm2711-plane-count-source.md and hvs-backend-design.md |
-| options | profile=Generic scaling=79=none,91=none,127=none,138=none,149=none,160=none,171=none,182=none,193=none,204=none,215=none,226=none,237=none,248=none,677=none,688=none |
-| compose-target | XR24 linear opaque, the size of the output |
-| device-outputs | 102,90 |
-| device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
-
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1500,10 +1475,10 @@ Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardwa
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
@@ -1525,10 +1500,35 @@ Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardwa
 | compose-target | XR24 linear opaque, the size of the output |
 | device-outputs | 102,90 |
 | device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
-| iterations | 10 |
-| board label | reterminal, 2026-12-18 |
+| iterations | 1 |
+| board label | reterminal |
 
-Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 10 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+
+Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
+
+## result.txt
+
+### Versions and run
+
+| key | value |
+|---|---|
+| format | liftoff-crosscheck real 1 |
+| date | 2026-12-18 |
+| kernel | Linux 6.12.47+rpt-rpi-v8 aarch64 |
+| driver | vc4 |
+| device | /dev/dri/card0 |
+| libliftoff | c4226a7 (v0.5.0), joined from the C driver's output |
+| input | frames.xcheck |
+| origin | observed 2026-12-14 fresh read-only probe of the Seeed CM4 board, two active CRTCs (HDMI-A-1, DSI-1); transforms and max_source read from bcm2711-plane-count-source.md and hvs-backend-design.md |
+| options | profile=Generic scaling=79=none,91=none,127=none,138=none,149=none,160=none,171=none,182=none,193=none,204=none,215=none,226=none,237=none,248=none,677=none,688=none |
+| compose-target | XR24 linear opaque, the size of the output |
+| device-outputs | 102,90 |
+| device-planes | 79,91,127,138,149,160,171,182,193,204,215,226,237,248,677,688 |
+| iterations | 1 |
+| board label | reterminal |
+
+Timing: observed 2026-12-18; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 1 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
 
 Claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
 
