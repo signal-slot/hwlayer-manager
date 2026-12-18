@@ -9,29 +9,33 @@
 #   IMAGE       image to load; a regular file under /tmp, loaded through the
 #               firmware_class path parameter (never copied, never installed)
 #   REMOTEPROC  index (e.g. 1) or the contents of the remoteproc "name" file
-#   STOPFILE    lines "stop UNIT" and "unbind DRIVER DEVICE"; "#" starts a
-#               comment. The list to stop is passed here, not baked in.
+#   STOPFILE    lines "stop UNIT", "unbind DRIVER DEVICE" and "container
+#               NAME" (a Docker container); "#" starts a comment. The list
+#               to stop is passed here, not baked in.
 #   --timeout   seconds to wait for "running" (default 10)
 #   --run-secs  seconds to keep copying trace0 to the log (default 60,
 #               0 = no time limit); ends early once a RESULT line appears
 #   --interval  seconds between trace copies (default 1)
 #   --log       log file under /tmp (default $STATE_DIR/log)
 #
-# Start flow: refuse IMAGE outside /tmp, a malformed STOPFILE, or a core that
-# is not offline (this script never stops the core); record the state of
-# every listed unit and binding in a state file; stop and unbind them; set
+# Start flow: refuse IMAGE outside /tmp, a malformed STOPFILE (or one naming
+# a driver or container that does not exist), or a core that is not offline
+# (this script never stops the core); record the state of every listed
+# unit, binding and container in a state file; stop and unbind them; set
 # the firmware_class path and the remoteproc firmware name; start the core;
 # copy trace0 into the log every --interval seconds until --run-secs elapse
 # or a line starting with RESULT appears; restore the firmware_class path,
 # and the firmware name when the core is offline (the kernel writes that
 # attribute only while offline); leave the core running, because a second
 # stop fails on this board and a second image needs a reboot.
-# restore STATEFILE: rebind what the state file recorded as bound and start
-# what it recorded as active; remove the state file on success.
+# restore STATEFILE: rebind what the state file recorded as bound, start the
+# units it recorded as active, then the containers it recorded as running;
+# remove the state file on success.
 #
 # Writes only under /tmp (state file, log and scratch), ${ROOT}/sys (bind
 # and unbind files, the firmware name, the remoteproc state and the
-# firmware_class path) and the units it was told to stop. It never touches
+# firmware_class path) and the units and containers it was told to stop
+# (stopped, never removed or recreated). It never touches
 # the U-Boot environment, the eMMC boot areas or packages.
 # Exit: 0 ok, 1 failure, 2 usage, 3 refused (core not offline), 4 core
 # restore failed, 5 previous run not restored (run "restore" first),
@@ -45,7 +49,7 @@
 # RPROC_POLLS_PER_SEC (start-wait poll, default 1 and 1), AM62P_TRACE_POLL
 # and AM62P_TRACE_POLLS (trace copy interval and count; default --interval
 # and --run-secs / --interval rounded up, count 0 = no limit), SYSTEMCTL
-# (default systemctl), DMESG (default dmesg).
+# (default systemctl), DOCKER (default docker), DMESG (default dmesg).
 
 ROOT=${ROOT:-}
 FW_ROOT=${RPROC_FW_ROOT:-/tmp}
@@ -53,6 +57,7 @@ POLL=${RPROC_POLL:-1}
 PPS=${RPROC_POLLS_PER_SEC:-1}
 DMESG=${DMESG:-dmesg}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
+DOCKER=${DOCKER:-docker}
 STATE_DIR=${AM62P_STATE_DIR:-$FW_ROOT/am62p-r5f-run}
 TRACEFS=${AM62P_TRACEFS:-$ROOT/sys/kernel/debug/remoteproc}
 TRACE_WAIT=${AM62P_TRACE_WAIT:-5}	# seconds to wait for trace0 after the start
@@ -94,6 +99,18 @@ find_rp() { # index or name -> remoteproc directory
 	*)
 		echo "$ROOT/sys/class/remoteproc/remoteproc$1"
 		;;
+	esac
+}
+
+# container running state: prints true or false; fails when docker does not
+# know the container (or cannot be reached)
+ctr_running() { # name
+	# DOCKER may be a command with arguments, so it is split on purpose
+	# shellcheck disable=SC2086
+	_r=$($DOCKER inspect --type container -f '{{.State.Running}}' "$1" 2>/dev/null) || return 1
+	case $_r in
+	true | false) echo "$_r" ;;
+	*) return 1 ;;
 	esac
 }
 
@@ -204,7 +221,34 @@ restore_state() {
 			bad=1
 		fi
 	done < "$sf"
-	echo "restored: bindings=$nb units=$nu state=$sf"
+	nc=0
+	while read -r _k _a _b; do
+		[ "$_k" = container ] || continue
+		if [ "$_b" != running ]; then
+			echo "skip start container: $_a (was ${_b:-unknown})"
+			continue
+		fi
+		if ! token_ok "$_a"; then
+			echo "FAIL start container: bad container name in state file" >&2
+			bad=1
+			continue
+		fi
+		if [ "$(ctr_running "$_a")" = true ]; then
+			echo "OK start container: $_a (still running)"
+			nc=$((nc + 1))
+			continue
+		fi
+		# shellcheck disable=SC2086
+		$DOCKER start "$_a" >/dev/null 2>&1
+		if [ "$(ctr_running "$_a")" = true ]; then
+			echo "OK start container: $_a"
+			nc=$((nc + 1))
+		else
+			echo "FAIL start container: $_a" >&2
+			bad=1
+		fi
+	done < "$sf"
+	echo "restored: bindings=$nb units=$nu containers=$nc state=$sf"
 	if [ "$bad" -eq 0 ]; then
 		rm -f "$sf"
 		rmdir "$(dirname "$sf")" 2>/dev/null
@@ -269,6 +313,9 @@ if [ -n "$stopfile" ]; then
 		elif [ "$_a" = unbind ] && token_ok "$_b" && token_ok "$_c" && [ -z "$_d" ]; then
 			find_driver "$_b" >/dev/null || {
 				echo "stop file: driver not found: $_b" >&2; exit 2; }
+		elif [ "$_a" = container ] && token_ok "$_b" && [ -z "$_c" ]; then
+			ctr_running "$_b" >/dev/null || {
+				echo "stop file: container not found: $_b" >&2; exit 2; }
 		else
 			echo "stop file: bad line: $_a $_b $_c $_d" >&2
 			exit 2
@@ -327,7 +374,8 @@ trap 'early_signal 130' INT
 trap 'early_signal 143' TERM
 trap 'early_signal 129' HUP
 
-# record every listed unit and binding before anything is changed
+# record every listed unit, binding and container before anything is changed
+rec_fail=0
 {
 	echo "elf=$elf"
 	echo "fwname=$fwname"
@@ -343,6 +391,15 @@ trap 'early_signal 129' HUP
 				# shellcheck disable=SC2086
 				st=$($SYSTEMCTL is-active "$_b" 2>/dev/null)
 				echo "unit $_b ${st:-inactive}"
+			elif [ "$_a" = container ]; then
+				case $(ctr_running "$_b") in
+				true) echo "container $_b running" ;;
+				false) echo "container $_b stopped" ;;
+				*)
+					echo "container: cannot read the state of $_b" >&2
+					rec_fail=1
+					;;
+				esac
 			else
 				drv=$(find_driver "$_b")
 				if [ -e "$drv/$_c" ]; then bst=bound; else bst=unbound; fi
@@ -351,6 +408,12 @@ trap 'early_signal 129' HUP
 		done < "$stopfile"
 	fi
 } > "$STATE_DIR/state" || exit 1
+if [ "$rec_fail" -ne 0 ]; then
+	# nothing has been changed yet, so there is nothing to restore
+	rm -f "$STATE_DIR/state"
+	echo "stop file: state not recorded; nothing changed" >&2
+	exit 1
+fi
 echo "recorded: state=$STATE_DIR/state"
 
 apply_fail=0
@@ -363,6 +426,24 @@ if [ -n "$stopfile" ]; then
 				echo "stop: $_b"
 			else
 				echo "FAIL stop: $_b" >&2
+				apply_fail=1
+			fi
+		elif [ "$_a" = container ]; then
+			if ! cst=$(ctr_running "$_b"); then
+				echo "FAIL stop container: cannot read the state of $_b" >&2
+				apply_fail=1
+				continue
+			fi
+			if [ "$cst" = false ]; then
+				echo "skip stop container: $_b (not running)"
+				continue
+			fi
+			# shellcheck disable=SC2086
+			$DOCKER stop "$_b" >/dev/null 2>&1
+			if [ "$(ctr_running "$_b")" = false ]; then
+				echo "stop container: $_b"
+			else
+				echo "FAIL stop container: $_b still running" >&2
 				apply_fail=1
 			fi
 		else
@@ -432,7 +513,7 @@ cleanup() {
 	echo "restored: firmware=$fwok firmware_class.path=$pathok"
 	echo "after: state=$(rd "$rp/state") firmware=$(rd "$rp/firmware") firmware_class.path=$(rd "$FWPARAM")"
 	echo "log: $log"
-	echo "state: $STATE_DIR/state (restore units and bindings with: $0 restore $STATE_DIR/state)"
+	echo "state: $STATE_DIR/state (restore units, bindings and containers with: $0 restore $STATE_DIR/state)"
 	rm -rf "$work"
 	if { [ "$fwok" = FAILED ] || [ "$pathok" = FAILED ]; } && [ "$rc" -eq 0 ]; then
 		rc=4

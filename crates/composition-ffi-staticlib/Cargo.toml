@@ -22,9 +22,14 @@ std = ["composition-ffi/std"]
 # Provide a panic handler that halts. For bare-metal C programs that link
 # this library and contain no other Rust code.
 panic-handler = []
+# Also carry the register logic of the AM62P display drivers
+# (zephyr-drivers/am62p_display), for a Zephyr image that links both: one
+# static library, so one copy of `core` and one panic handler.
+am62p-display = ["dep:am62p-display"]
 
 [dependencies]
 composition-ffi = { path = "../composition-ffi", version = "0.1.0", default-features = false }
+am62p-display = { path = "../../zephyr-drivers/am62p_display/rust", version = "0.1.0", optional = true }
 
 [lints]
 workspace = true

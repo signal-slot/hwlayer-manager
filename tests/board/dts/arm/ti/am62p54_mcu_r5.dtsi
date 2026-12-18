@@ -5,7 +5,8 @@
  * so Zephyr's j722s_mcu_r5.dtsi is reused and AM62P specifics are added.
  *
  * Copied from the showcase at f4e80ed by #6502; changed since: the display
- * nodes name yakogl's bindings, and the TISCI node is gone (below).
+ * nodes name the bindings of zephyr-drivers/am62p_display, and the TISCI
+ * node is gone (below).
  */
 
 #include <ti/j722s_mcu_r5.dtsi>
@@ -45,12 +46,11 @@
 
 	/* DSS1 drives the DSI output (VP1 -> dsi0).  Register bases from the
 	 * TI Linux 6.12 device tree; MCU R5F interrupt 92 (DSS1_DISPC_INTR_REQ_0).
-	 * The bindings of dss1 and dsi0 are yakogl's (driver/dts/bindings); its
-	 * drivers for them are built for the Cortex-A53 only
-	 * (tests/board/am62p_r5f/README.md).
+	 * The bindings and drivers of dss1 and dsi0 are this repository's
+	 * zephyr-drivers/am62p_display (copied from yakogl, built for the R5F).
 	 */
 	dss1: dss@30220000 {
-		compatible = "yakogl,am62p-dss";
+		compatible = "hwlayer,am62p-dss";
 		reg = <0x30220000 0x1000>, <0x30222000 0x1000>, <0x30226000 0x1000>,
 		      <0x30227000 0x1000>, <0x30228000 0x1000>, <0x3022a000 0x1000>,
 		      <0x3022b000 0x1000>, <0x30221000 0x1000>;
@@ -69,7 +69,7 @@
 	};
 
 	dsi0: dsi@30500000 {
-		compatible = "yakogl,cdns-dsi-j721e";
+		compatible = "hwlayer,cdns-dsi-j721e";
 		reg = <0x30500000 0x100000>, <0x30270000 0x100>, <0x301c0000 0x1000>;
 		reg-names = "dsi", "wrap", "dphy";
 		tisci-dsi-device-id = <231>;

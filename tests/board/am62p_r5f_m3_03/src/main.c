@@ -3,7 +3,7 @@
  *
  * M3-03 board scenes 9 to 12 on the Verdin AM62P's MCU R5F: the sequence
  * (m3_03_scenes.c) on the two-plane backend (backends/twoplane), bound to
- * yakogl's DSS driver (../am62p_r5f/src/hw_am62p.c), with Zephyr
+ * the DSS driver of zephyr-drivers/am62p_display (../am62p_r5f/src/hw_am62p.c), with Zephyr
  * as the port. The console is printk, as in tests/board/am62p_r5f.
  *
  * DRAFT: not built for or run on a board; no hardware result.
@@ -12,7 +12,7 @@
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
-#include <yakogl_drv/am62p_dss.h>
+#include <hwlayer_am62p/am62p_dss.h>
 
 #include "m3_03.h"
 
@@ -26,7 +26,7 @@
 #define TEST_HOLD_MS 5000
 #endif
 
-/* yakogl's DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
+/* The DSS driver, as struct ce_twoplane_hw (hw_am62p.c). */
 extern const struct ce_twoplane_hw ce_twoplane_hw_am62p;
 
 static const struct device *const display = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));

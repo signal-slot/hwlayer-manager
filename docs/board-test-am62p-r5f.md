@@ -2,7 +2,7 @@
 
 `tests/board/am62p_r5f/` is a Zephyr application for the MCU Cortex-R5F of a Toradex Verdin AM62P. It drives the board's display through the engine's C API (`composition_engine.h`) and the two-plane backend (`backends/twoplane/ce_twoplane.c`, compiled from this repository). It uses no Slint and none of the demo's application code.
 
-**Status (2026-12-11): the image does not build from the present sources.** The application now takes its R5F board target from this repository (`tests/board`) and the display path from yakogl's drivers, and yakogl builds those for the Cortex-A53 only; `tests/board/am62p_r5f/README.md` ("What does not build") has the evidence. `src/hw_am62p.c` was rewritten for yakogl's driver and has not run. The records below are of the image built before that change, with the showcase's board target and drivers.
+**Status (2026-12-15): the image builds and was run on the board; not passed** ([am62p-display-r5f-run-report-2026-12-15.md](am62p-display-r5f-run-report-2026-12-15.md)). Linux's `tidss` and the R5F's driver share the DSS `common` interrupt registers; with Linux's display container stopped, Linux cleared the R5F's VSYNC enable and the commits stopped latching, and with it running both cores drove the DSS. The panel never showed the scenes. The application takes its R5F board target from this repository (`tests/board`) and the display path from `zephyr-drivers/am62p_display`, yakogl's drivers copied into this repository and made 32-bit; `tests/board/am62p_r5f/README.md` ("Build record (2026-12-13)") has the record. From 2026-12-11 to 2026-12-12 it did not build, because yakogl builds its own display drivers for the Cortex-A53 only. `src/hw_am62p.c` was rewritten for that driver. The records below are of the image built before that change, with the showcase's board target and drivers.
 
 **Status (2026-11-30), of that earlier image: run on a Verdin AM62P through the remoteproc route; all eight scenes `ok`, `RESULT PASS (8 scenes, vsyncs 14156)`, in two runs of the same image.** The eight photographs pass `camera-check`, and the board was put back on Torizon. No file of this test or of the backend needed a fix. The record is [m3-am62p-report.md](m3-am62p-report.md); see also [What was checked (2026-11-30, board run)](#what-was-checked-2026-11-30-board-run). The image build of 2026-11-28 is under [What was checked (2026-11-28, image build)](#what-was-checked-2026-11-28-image-build), and the host run behind a fake panel under [What was checked](#what-was-checked-2026-11-27).
 
@@ -12,9 +12,9 @@
 | --- | --- |
 | `src/scenes.c`, `src/scenes.h` | The test: the scene sequence and what the firmware judges by itself. Uses only `<stdbool.h>`, `<stddef.h>`, `<stdint.h>`, the engine and the backend. The system and the driver come through `struct scenes_env`. |
 | `src/main.c` | Zephyr: the port (`irq_lock`, `k_sem_give` at every vsync, `device_is_ready`), the display device (`DT_CHOSEN(zephyr_display)`), the two application buffers, `printk` as the console. After the sequence it idles with the last scene on the panel. |
-| `src/hw_am62p.c` | `struct ce_twoplane_hw` bound to yakogl's DSS driver (`<yakogl_drv/am62p_dss.h>`). It counts commits itself and derives the latched count and the front buffer from what that header has (`tests/board/am62p_r5f/README.md`). Until 2026-12-11 it was bound to the showcase's driver, which is the binding that ran on the board. |
+| `src/hw_am62p.c` | `struct ce_twoplane_hw` bound to the DSS driver of `zephyr-drivers/am62p_display` (`<hwlayer_am62p/am62p_dss.h>`, copied from yakogl). It counts commits itself and derives the latched count and the front buffer from what that header has (`tests/board/am62p_r5f/README.md`). Until 2026-12-11 it was bound to the showcase's driver, which is the binding that ran on the board. |
 | `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` | Enables the display path (DSS1, the DSI host, the bridge), which the board leaves disabled, and chooses the display. |
-| `CMakeLists.txt` | Builds the engine with Cargo and compiles the backend from `backends/twoplane`. |
+| `CMakeLists.txt` | Builds the engine and the display drivers' Rust code with Cargo (one static library) and compiles the backend from `backends/twoplane`. |
 | `prj.conf` | Configuration for the remoteproc route. |
 | `host/fake_panel.c` | The same sequence on the host, behind a fake driver and a fake panel (see below). |
 
@@ -47,11 +47,11 @@ The sequence ends with `RESULT PASS (...)` or `RESULT FAIL (...)`. Only the phot
 
 ## Build
 
-**As of 2026-12-11 the command below stops at the CMake configuration**, in yakogl's `driver/` module (`yakogl-drivers: libyakogl_drivers.a is built for aarch64 only`). The reasons are in `tests/board/am62p_r5f/README.md`, "What does not build".
+The command below builds the image as of 2026-12-13 (`tests/board/am62p_r5f/README.md`, "Build record (2026-12-13)").
 
 It needs:
 
-- `YAKOGL_DIR`: a checkout of yakogl's `main` (public, <https://github.com/signal-slot/yakogl>), outside this repository. Its `driver/` Zephyr module has the board `verdin_am62p`, the AM62P54 SoC and the display drivers.
+- `YAKOGL_DIR`: a checkout of yakogl's `main` (public, <https://github.com/signal-slot/yakogl>), outside this repository. Its `driver/` Zephyr module has the board `verdin_am62p` and the AM62P54 SoC that this repository's R5F target extends. The display drivers come from this repository (`zephyr-drivers/am62p_display`).
 - `ZEPHYR_WORKSPACE`: the west workspace of `docs/zephyr-workspace.md` (Zephyr `v4.5.0`), with `hal_ti` among its modules.
 - `ZEPHYR_SDK_INSTALL_DIR`: the Zephyr SDK. `$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi` must exist.
 - Rust: `rustup target add armv7r-none-eabihf`.
@@ -64,7 +64,8 @@ west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 \
   -d <build directory> <this repository>/tests/board/am62p_r5f -- \
   -DBOARD_ROOT=<this repository>/tests/board -DSOC_ROOT=<this repository>/tests/board \
   -DDTS_ROOT=<this repository>/tests/board \
-  -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+  -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver;<this repository>/zephyr-drivers/am62p_display" \
+  -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
 ```
 
 Optional: `-DTEST_HOLD_MS=<ms>`, and `-DTEST_APP_MAX_WIDTH=<px> -DTEST_APP_MAX_HEIGHT=<px>`. The default of 1280×800 is the largest panel that the two application buffers in `.bss` fit, 2 MB each. A larger panel ends the run with `SETUP: panel ... needs ...` and `RESULT FAIL (setup)`.

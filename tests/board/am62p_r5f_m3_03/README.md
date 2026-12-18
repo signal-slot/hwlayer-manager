@@ -1,7 +1,7 @@
 # AM62P MCU R5F board test: M3-03 scenes 9 to 12 (Zephyr, draft)
 
-The image does not build from yakogl main (see [Build](#build)); not run on a
-board; no hardware result.
+The image builds (see [Build](#build)); not run on a board; no hardware
+result.
 
 This is a Zephyr application for the MCU Cortex-R5F of a Verdin AM62P. It
 implements scenes 9 to 12 of
@@ -54,6 +54,16 @@ blockers, in short:
   do not stop the build, but each needs an answer before a run means
   anything; they are described in
   [docs/am62p-r5f-yakogl-issue-drafts.md](../../../docs/am62p-r5f-yakogl-issue-drafts.md).
+
+Status (2026-12-13): the image builds, with the display drivers of
+[`zephyr-drivers/am62p_display`](../../../zephyr-drivers/am62p_display/README.md),
+copied from yakogl and made 32-bit; yakogl's own display drivers are no
+longer used. Of the blockers above, B1 to B4 do not apply to that copy; B5
+is open (the image has no TISCI, the drivers take the display path as
+already powered and clocked); B6 is answered in the copy's register access
+(Zephyr's Cortex-R `sys_read32`/`sys_write32`: `ldr` then `dmb sy`, `dmb sy`
+then `str`); for B7 the buffers were found in the DDR carve-out in the map.
+Not run on the board.
 
 Candidate parameters for the first board run are in
 [docs/m3-03-param-candidates-2026-12-12.md](../../../docs/m3-03-param-candidates-2026-12-12.md)
@@ -119,51 +129,25 @@ The same command as the eight-scene app, with this directory
 cd "$ZEPHYR_WORKSPACE"
 west build -p always -b verdin_am62p/am62p54/mcu_r5f0_0 -d <build-dir> <repo>/tests/board/am62p_r5f_m3_03 \
     -- -DBOARD_ROOT=<repo>/tests/board -DSOC_ROOT=<repo>/tests/board -DDTS_ROOT=<repo>/tests/board \
-       -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
+       -DZEPHYR_EXTRA_MODULES="$YAKOGL_DIR/driver;<repo>/zephyr-drivers/am62p_display" \
+       -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_INSTALL_DIR"
 ```
 
-Result (2026-12-11; Zephyr `v4.5.0`, Zephyr SDK 1.0.1, yakogl
-`cff840fa56bc`): **it does not build.** The configuration stops where the
-eight-scene app's stops, in yakogl's `driver/` module:
+Result (2026-12-13; Zephyr `v4.5.0`, Zephyr SDK 1.0.1, rustc 1.100.1, yakogl
+`9975f36e754c`, in a VM): **it builds**, with no warning and no error. RAM
+9,196,480 of 12 MiB (73.09 %); `safety_fb0`, `safety_fb1` and `app_mem` lie
+in the DDR carve-out `0x9ba00000`–`0x9c600000`. The tool versions and what
+was checked in the image are in the eight-scene app's README, "Build record
+(2026-12-13)". Not run on a board.
 
-```
-CMake Error at <yakogl>/driver/zephyr/CMakeLists.txt:185 (message):
-  yakogl-drivers: libyakogl_drivers.a is built for aarch64 only
-```
-
-The reasons, and what the driver binding does about the three calls yakogl's
-header lacks, are in that app's README ("What does not build", "What
-`src/hw_am62p.c` takes from yakogl's driver"). The same diagnostic was made
-for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
-no warning against yakogl's header; nothing was linked.
-
-Recheck 3 (2026-12-12): the image still does not build. yakogl `main` at
-`8e808cf7ffaa` still has the blockers B1 to B5, with unchanged line numbers
-(observed); see
-[Recheck 3 (2026-12-12)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12)
-in the gap study. The earlier results (`92196679aba0`, `cff840fa56bc`) are kept
-as history.
-
-The study of what yakogl lacks, with the lines it cites, is
-[../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
-its base is `cff840fa56bc`, and its latest recheck is
-[Recheck 3 (2026-12-12)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12)
-at `8e808cf7ffaa`. To recheck against a newer yakogl
-checkout, run `scripts/check-yakogl-r5f-ready.sh`.
-
-`CMakeLists.txt` has a build guard: while yakogl's
-`driver/zephyr/Kconfig.am62p` still has a `depends on ... ARM64` line, the
-configuration stops early with `needs environment: yakogl display drivers are
-64-bit only`, instead of failing deep inside yakogl's module. The guard stops
-only when a dependency of the `YAKOGL_DRV_DSS_AM62P` or
-`YAKOGL_DRV_DSI_CDNS_J721E` config names `ARM64` and has no `||`. A
-dependency is a `depends on` line, written on one line or over several with a
-trailing backslash, or an enclosing `if <expr>` ... `endif` block. Helper
-symbols are not followed. A fix such as `ARM64 || CPU_CORTEX_R5` passes. The
-rule is in `cmake/yakogl_kconfig_guard.cmake` and is the same as B1 in
-`scripts/check-yakogl-r5f-ready.sh`; the two must stay in step, and
-`scripts/check-yakogl-r5f-ready-guard.test.sh` checks both.
-`scripts/check-all.sh` runs that test; it needs `cmake`.
+Earlier results (2026-12-11 and 2026-12-12, yakogl `cff840fa56bc`,
+`92196679aba0`, `8e808cf7ffaa`): the image did not build, because yakogl's
+display drivers are built for the Cortex-A53 only;
+[docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md) has the
+study. `CMakeLists.txt` had a build guard for that until 2026-12-13; its rule,
+`cmake/yakogl_kconfig_guard.cmake`, is kept because
+`scripts/check-yakogl-r5f-ready.sh`, which checks yakogl itself, shares it
+(`scripts/check-yakogl-r5f-ready-guard.test.sh` checks both).
 
 `boards/verdin_am62p_am62p54_mcu_r5f0_0.overlay` includes the eight-scene
 app's overlay, which enables the display path.

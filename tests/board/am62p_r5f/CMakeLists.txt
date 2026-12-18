@@ -3,10 +3,10 @@
 # Board test of the composition engine on the Verdin AM62P's MCU R5F
 # (docs/board-test-am62p-r5f.md). The R5F target of the board
 # verdin_am62p/am62p54/mcu_r5f0_0 is this repository's (tests/board, given as
-# BOARD_ROOT, SOC_ROOT and DTS_ROOT); the board it extends, the AM62P54 SoC
-# and the display drivers are yakogl's (its driver/ Zephyr module, in
-# ZEPHYR_EXTRA_MODULES). The image does not build today: README.md, "What
-# does not build".
+# BOARD_ROOT, SOC_ROOT and DTS_ROOT); the board it extends and the AM62P54
+# SoC are yakogl's (its driver/ Zephyr module), and the display drivers are
+# this repository's zephyr-drivers/am62p_display. Both modules are given in
+# ZEPHYR_EXTRA_MODULES (README.md, "Build").
 
 cmake_minimum_required(VERSION 3.20.0)
 
@@ -15,8 +15,9 @@ project(hwlayer_board_am62p_r5f C)
 
 get_filename_component(HWLAYER_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOLUTE)
 
-# The engine: the static library of composition-ffi-staticlib, no std, with
-# its own panic handler, for the R5F (Armv7-R, hard-float ABI: prj.conf sets
+# The engine and the display drivers' register logic: one static library,
+# composition-ffi-staticlib with the am62p-display feature, no std, with its
+# own panic handler, for the R5F (Armv7-R, hard-float ABI: prj.conf sets
 # CONFIG_FPU and CONFIG_FP_HARDABI to match). Cargo decides whether it is
 # up to date, so it runs at every build.
 set(CE_RUST_TARGET armv7r-none-eabihf)
@@ -25,7 +26,7 @@ set(CE_LIBRARY ${CE_CARGO_TARGET_DIR}/${CE_RUST_TARGET}/release/libcomposition_e
 
 add_custom_target(composition_engine_build
   COMMAND cargo build --locked --release
-          -p composition-ffi-staticlib --no-default-features --features panic-handler
+          -p composition-ffi-staticlib --no-default-features --features panic-handler,am62p-display
           --target ${CE_RUST_TARGET} --target-dir ${CE_CARGO_TARGET_DIR}
   WORKING_DIRECTORY ${HWLAYER_ROOT}
   BYPRODUCTS ${CE_LIBRARY}

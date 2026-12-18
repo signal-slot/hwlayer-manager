@@ -7,7 +7,8 @@
 # Exempt crates, one "name|reason" per line. The reason is the one stated
 # in a comment in the crate itself.
 EXEMPT_LIST='composition-ffi|C ABI crate: exports extern "C" functions and takes raw pointers from C
-composition-fd|adopts the descriptor the kernel installs for OUT_FENCE_PTR (one from_raw_fd call)'
+composition-fd|adopts the descriptor the kernel installs for OUT_FENCE_PTR (one from_raw_fd call)
+am62p-display|AM62P display drivers (zephyr-drivers/am62p_display): device register access, called from C'
 
 dir=${1:-.}
 cd "$dir" || exit 2

@@ -6,9 +6,10 @@
  *
  * Copied from the showcase at f4e80ed by #6502. Changed since, so that it
  * stands in this repository (tests/board/boards/README.md): the display
- * path names yakogl's bindings and is disabled here (an application that
- * drives the panel enables it in its overlay, as tests/board/am62p_r5f
- * does), the TISCI node and the showcase's demo inputs are gone.
+ * path names the bindings of zephyr-drivers/am62p_display and is disabled
+ * here (an application that drives the panel enables it in its overlay, as
+ * tests/board/am62p_r5f does), the TISCI node and the showcase's demo inputs
+ * are gone.
  *
  * DDR carve-out = the Linux reserved regions of mcu_r5fss0_core0 (Verdin
  * AM62P device tree):
@@ -144,11 +145,11 @@
  */
 
 /* The display path: DSS1 VP2 -> dsi0 -> SN65DSI83 -> 7" LVDS panel, with
- * yakogl's bindings (yakogl,am62p-dss, yakogl,cdns-dsi-j721e,
- * yakogl,sn65dsi8x). dss1 and dsi0 stay disabled (the SoC dtsi) and so does
- * the bridge: the plain board builds without a display driver. No tisci
- * phandle: yakogl's drivers then take the DSS and the DSI as already powered
- * and clocked.
+ * the bindings of zephyr-drivers/am62p_display (hwlayer,am62p-dss,
+ * hwlayer,cdns-dsi-j721e, hwlayer,sn65dsi8x). dss1 and dsi0 stay disabled
+ * (the SoC dtsi) and so does the bridge: the plain board builds without a
+ * display driver. No tisci phandle: the drivers then take the DSS and the
+ * DSI as already powered and clocked.
  */
 &dss1 {
 	width = <1024>;
@@ -183,7 +184,7 @@
 	 * termination.
 	 */
 	panel: sn65dsi83@2c {
-		compatible = "yakogl,sn65dsi8x";
+		compatible = "hwlayer,sn65dsi8x";
 		reg = <0x2c>;
 		dsi-host = <&dsi0>;
 		video-source = <&dss1>;
