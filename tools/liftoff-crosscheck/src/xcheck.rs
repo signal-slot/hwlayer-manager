@@ -48,6 +48,14 @@
 //! drops it like the others (the model has no timing); [`write`] does not
 //! emit it.
 //!
+//! `liftoff-afbc-layers on|off` (at most once, before the first frame) is an
+//! opt-in of the C real driver (`c/real/PROTOCOL-real.md` "AFBC frame-layer
+//! opt-in"): a frame-layer buffer with an Arm AFBC modifier is made with the
+//! AFBC layout instead of skipped. The reader checks it and drops it like
+//! the others; the buffers' modifiers are read as always. `real` still makes
+//! linear buffers only, so its Rust leg skips the frames of such buffers.
+//! [`write`] does not emit it.
+//!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
 //! are not part of the model and are dropped.
@@ -622,6 +630,7 @@ struct Reader {
     modeset: bool,
     composition_modifier: bool,
     apply_repeat: bool,
+    afbc_layers: bool,
 }
 
 impl Reader {
@@ -708,6 +717,7 @@ impl Reader {
             "liftoff-modeset" => self.modeset(line, &toks[1..]),
             "liftoff-composition-modifier" => self.composition_modifier(line, &toks[1..]),
             "liftoff-apply-repeat" => self.apply_repeat(line, &toks[1..]),
+            "liftoff-afbc-layers" => self.afbc_layers(line, &toks[1..]),
             other => syntax(line, format!("unknown record `{other}`")),
         }
     }
@@ -822,6 +832,24 @@ impl Reader {
                 line,
                 "bad liftoff-apply-repeat (want a count from 1 to 1000)",
             ),
+        }
+    }
+
+    /// The C real driver's AFBC frame-layer opt-in (module docs): checked,
+    /// then dropped.
+    fn afbc_layers(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {
+        if self.afbc_layers {
+            return err(line, ErrorKind::Duplicate("liftoff-afbc-layers".into()));
+        }
+        if !self.frames.is_empty() {
+            return syntax(line, "liftoff-afbc-layers after a frame");
+        }
+        match a {
+            ["on"] | ["off"] => {
+                self.afbc_layers = true;
+                Ok(())
+            }
+            _ => syntax(line, "bad liftoff-afbc-layers (want on or off)"),
         }
     }
 

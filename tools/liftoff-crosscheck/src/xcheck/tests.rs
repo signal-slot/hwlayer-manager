@@ -734,3 +734,79 @@ fn apply_repeat_directive_refusals() {
     let inside = format!("{o}frame f output=0\nliftoff-apply-repeat 3\nend\n");
     assert_eq!(line_of(&inside).line, 5);
 }
+
+#[test]
+fn afbc_layers_directive_is_accepted_and_dropped() {
+    let o = format!("{BASE}{}", outputs(1));
+    let frame = "frame f output=0\nend\n";
+    let without = read(&format!("{o}{frame}")).unwrap();
+    for v in ["on", "off"] {
+        // Before the topology, between records, or right before the frames:
+        // same model as without the line.
+        let line = format!("liftoff-afbc-layers {v}");
+        let before = format!("{BASE}{line}\n{}{frame}", outputs(1));
+        assert_eq!(read(&before).unwrap(), without, "{v}");
+        let after = format!("{o}{line}   # opt-in\n{frame}");
+        assert_eq!(read(&after).unwrap(), without, "{v}");
+        // Together with the other four opt-ins, in any order.
+        let all = format!(
+            "{o}liftoff-composition-layer on\n{line}\nliftoff-modeset on\n\
+             liftoff-composition-modifier 0x0800000000000041\nliftoff-apply-repeat 5\n{frame}"
+        );
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+        let all = format!("{o}liftoff-apply-repeat 3\n{line}\nliftoff-modeset off\n{frame}");
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+    }
+    // The writer does not emit it.
+    let with = read(&format!("{o}liftoff-afbc-layers on\n{frame}")).unwrap();
+    assert!(!write(&with).unwrap().contains("liftoff-afbc-layers"));
+    // The buffers' AFBC modifiers are kept as read, with the line or without.
+    let afbc = format!(
+        "{o}liftoff-afbc-layers on\nbuffer 100 128 128 AR24 0x0800000000000041\n\
+         frame f output=0\n  layer buffer=100 src=0,0,128,128 dst=0,0,512,512 z=0 alpha=65535 \
+         blend=premul transform=normal\nend\n"
+    );
+    let x = read(&afbc).unwrap();
+    assert_eq!(x.buffers[0].modifier, 0x0800_0000_0000_0041);
+    assert_eq!(
+        x,
+        read(&afbc.replace("liftoff-afbc-layers on\n", "")).unwrap()
+    );
+    // The RK3588 Cluster scaling board file reads, with its AFBC buffers.
+    let file = include_str!("../../frames/board/nanopc-t6-rk3588-cluster-scaling.xcheck");
+    let x = read(file).unwrap();
+    assert_eq!(x.frames.len(), 11);
+    assert!(x
+        .buffers
+        .iter()
+        .any(|b| b.modifier == 0x0800_0000_0000_0041));
+    assert_eq!(
+        x,
+        read(&file.replace("\nliftoff-afbc-layers on\n", "\n")).unwrap()
+    );
+}
+
+#[test]
+fn afbc_layers_directive_refusals() {
+    let o = format!("{BASE}{}", outputs(1));
+    for bad in [
+        "liftoff-afbc-layers",
+        "liftoff-afbc-layers yes",
+        "liftoff-afbc-layers ON",
+        "liftoff-afbc-layers 1",
+        "liftoff-afbc-layers on off",
+        "liftoff-afbc-layers 0x0800000000000041",
+    ] {
+        assert_eq!(line_of(&format!("{o}{bad}\n")).line, 4, "{bad}");
+    }
+    let twice = format!("{o}liftoff-afbc-layers on\nliftoff-afbc-layers off\n");
+    assert_eq!(
+        kind_at(&twice, 5),
+        ErrorKind::Duplicate("liftoff-afbc-layers".into())
+    );
+    // Only before the first frame, never inside one.
+    let after = format!("{o}frame f output=0\nend\nliftoff-afbc-layers on\n");
+    assert_eq!(line_of(&after).line, 6);
+    let inside = format!("{o}frame f output=0\nliftoff-afbc-layers on\nend\n");
+    assert_eq!(line_of(&inside).line, 5);
+}
