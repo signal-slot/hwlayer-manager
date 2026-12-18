@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# host side: $1 repo, $2 sweep dir (regenerated chunks), $3 out dir, $4 bin dir, $5 guard dir on the board (created, helpers copied)
+set -u
+WORK=${WORK:?}
+REPO=$1; SWEEP=$2; OUT=$3; BIN=$4; G=$5
+B=${BOARD:?}   # the ssh destination from the lease, never written to a file
+restore() {
+  ssh $B -- "sh $G/board-restore.sh $G" > "$WORK/restore-console.txt" 2>&1
+  echo "HOST-RESTORE exit $?" >> "$WORK/restore-console.txt"
+}
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+ssh $B -- "sh $G/board-stop.sh $G" > "$WORK/stop-console.txt" 2>&1
+echo "HOST-STOP exit $?" >> "$WORK/stop-console.txt"
+cd "$REPO"
+echo "SWEEP start $(date -u +%FT%TZ)" > "$WORK/sweep-times.txt"
+BOARD_SSH="$B" bash scripts/liftoff-board-sweep.sh --sweep-dir "$SWEEP" --out "$OUT" \
+  --bin-dir "$BIN" --device /dev/dri/card0 --iterations 100 --timeout-ns 1000000000 \
+  > "$WORK/sweep-stdout.txt" 2> "$WORK/sweep-stderr.txt"
+echo "SWEEP exit $?" >> "$WORK/runner-exit.txt"
+echo "SWEEP end $(date -u +%FT%TZ)" >> "$WORK/sweep-times.txt"

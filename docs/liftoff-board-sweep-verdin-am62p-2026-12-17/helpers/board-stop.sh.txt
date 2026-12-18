@@ -1,0 +1,21 @@
+#!/bin/sh
+# runs on the board: $1 = guard dir
+G=$1
+{
+date -u
+sh $G/display-guard.sh detect; echo "detect exit $?"
+sh $G/display-guard.sh stop $G/display.state; echo "stop exit $?"
+} > $G/display-stop.txt 2>&1
+{
+date -u
+r=$(docker inspect -f '{{.State.Running}}' slint-fx-demo 2>&1)
+echo "$r" > $G/was-running
+echo "container slint-fx-demo was running: $r"
+if [ "$r" = "true" ]; then docker stop slint-fx-demo; echo "docker stop exit $?"; else echo "docker stop not needed"; fi
+echo "running after stop: $(docker inspect -f '{{.State.Running}}' slint-fx-demo 2>&1)"
+sleep 2
+for c in /sys/class/drm/card0-*/; do n=$(basename $c); echo "$n status=$(cat $c/status) enabled=$(cat $c/enabled) dpms=$(cat $c/dpms) mode=$(head -1 $c/modes)"; done
+echo "card0 openers: $(ls -l /proc/[0-9]*/fd 2>/dev/null | grep -c 'dri/card0')"
+docker ps --format '{{.Names}} {{.Status}}'
+} > $G/container-stop.txt 2>&1
+cat $G/display-stop.txt; echo ====; cat $G/container-stop.txt
