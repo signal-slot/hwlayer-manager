@@ -1,0 +1,19 @@
+#!/bin/sh
+# runs on the board: $1 = guard dir
+G=$1
+{
+date -u
+sh $G/display-guard.sh restore $G/display.state; echo "restore exit $?"
+} > $G/display-restore.txt 2>&1
+{
+date -u
+r=$(cat $G/was-running 2>/dev/null || echo true)
+echo "container slint-fx-demo was running before the run: $r"
+if [ "$r" = "true" ]; then docker start slint-fx-demo; echo "docker start exit $?"; fi
+sleep 5
+echo "running after: $(docker inspect -f '{{.State.Running}}' slint-fx-demo 2>&1)"
+docker inspect -f 'slint-fx-demo StartedAt {{.State.StartedAt}} RestartCount {{.RestartCount}} Status {{.State.Status}}' slint-fx-demo
+docker ps --format '{{.Names}} {{.Status}}'
+for c in /sys/class/drm/card0-*/; do n=$(basename $c); echo "$n status=$(cat $c/status) enabled=$(cat $c/enabled) dpms=$(cat $c/dpms)"; done
+} > $G/container-after.txt 2>&1
+cat $G/display-restore.txt; echo ====; cat $G/container-after.txt

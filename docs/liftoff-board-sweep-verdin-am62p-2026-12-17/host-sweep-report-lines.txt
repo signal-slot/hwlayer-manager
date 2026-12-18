@@ -1,0 +1,43 @@
+# host sweep report (cargo run --release -- sweep topologies/am62p-verdin.xcheck --driver <drv> --out $TMPDIR/sweep/am62p-verdin --frame-budget-ms 1000), lines before the findings list
+liftoff-crosscheck sweep (not in CI; no hardware claim)
+input: topologies/am62p-verdin.xcheck
+origin: observed 2026-12-14 fresh probe of the Verdin AM62P (fixtures/am62p-verdin-2026-12-14.probe.txt) at commit a5dd97c; scaling and zpos range read from am62p-dss-limits-source.md
+profile: generic
+driver: $TMPDIR/liftoff-crosscheck-build/liftoff-xcheck-driver
+generator: GEN_VERSION=1 seed=0x5eed11f70ffc4226 samples=200 edge=off (all layers inside the output)
+frame budget: 1000 ms per frame and side, wall clock on this host (libliftoff: its timeout_ns, the pipe answers included; core: the whole call, the model check included); a frame that uses it up is not-compared(timeout:<side>)
+frame files: $TMPDIR/sweep/am62p-verdin/am62p-verdin (10 sets)
+elapsed: 0.1 s
+
+== model=structural (core: profile generic, accept-all check) ==
+class                            frames
+both-accept                         183
+both-reject                         175
+liftoff-only                          4
+total                               362
+(alpha0 frames, compared without their alpha-0 layers: 12)
+by family:
+  alpha0   both-accept=8 both-reject=4
+  fill     both-accept=2 both-reject=2
+  fmt      both-accept=58
+  rand     both-accept=97 both-reject=101 liftoff-only=2
+  scale    both-accept=10 liftoff-only=2
+  tie      both-accept=4 both-reject=8
+  zperm    both-accept=4 both-reject=60
+
+== model=full (core: profile generic, model check) ==
+class                            frames
+both-accept                         171
+both-reject                         179
+core-only                            12
+total                               362
+(alpha0 frames, compared without their alpha-0 layers: 12)
+by family:
+  alpha0   both-accept=8 both-reject=4
+  fill     both-accept=2 both-reject=2
+  fmt      both-accept=58
+  rand     both-accept=85 both-reject=103 core-only=12
+  scale    both-accept=10 both-reject=2
+  tie      both-accept=4 both-reject=8
+  zperm    both-accept=4 both-reject=60
+
