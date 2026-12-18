@@ -1,0 +1,344 @@
+# Linear control of nanopc-t6-rk3588-cluster-scaling.xcheck, made 2026-12-18 for docs/liftoff-board-nanopc-t6-cluster-afbc-2026-12-18.md:
+# the same file with every buffer modifier set to 0x0 (linear) and the liftoff-afbc-layers line removed (sed, see session.sh).
+# Cluster 4x scaling check with AFBC frame-layer buffers, RK3588 / VOP2, FriendlyElec NanoPC-T6
+# (leads L-c and L-d: docs/liftoff-harness-leads-status.md, docs/liftoff-board-nanopc-t6-2026-12-15-leads.md
+# sections 3 and 8). NOT YET RUN ON A BOARD (written 2026-12-18): no line of this file is a board result.
+# Driver: c/real/driver_real.c only (TEST_ONLY), with the opt-in "liftoff-afbc-layers on" below
+# (c/real/PROTOCOL-real.md, "AFBC frame-layer opt-in"). The fake driver (c/driver.c) refuses the
+# directive as an unknown record.
+# Topology: lines 31-289 of frames/board/nanopc-t6-rk3588.xcheck, unchanged except the origin line (observed 2026-12-13, fresh
+# probe of this board; scaling, max_source and zpos_now read from source, see that file's comments).
+# Output 81 = the CRTC driving HDMI-A-1 (observed 81 on 2026-12-12, 2026-12-13 and 2026-12-15).
+# The plane records carry the Rust side's per-plane scaling map (Cluster 33/39/45/51 up/down 0x40000 =
+# 4x, Esmart 57/63/69/75 up/down 0x80000 = 8x; read from source), so no separate scaling= map is needed.
+# Why AFBC: the Cluster planes list ARGB/XRGB only with Arm AFBC modifiers, no linear pair
+# (docs/liftoff-board-nanopc-t6-2026-12-14.md section 3.3; docs/rk3588-vop2-formats-source.md), and the
+# Esmart planes list linear only, so an AFBC layer can be placed by libliftoff on a Cluster plane only.
+# A linear layer is never offered to a Cluster plane (GETFB2, leads page section 4), which is why the
+# 2026-12-15 scaled-range copy on CRTC 81 reached Esmart 75 only and left the Cluster 4x limit unobserved.
+# Modifier: 0x0800000000000041 (AFBC 16x16 + SPARSE). It is listed with AR24 and XR24 on Cluster planes
+# 33, 39, 45 and 51 in the topology below (observed 2026-12-13); scripts/afbc-modifier-pick.py picks it for
+# those planes from fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt; the AFBC composition buffer of
+# 2026-12-15 used the same value and passed ADDFB2 (docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md).
+# Frame buffers are zero-filled dumb buffers with the AFBC layout: a kernel may refuse zeroed AFBC headers
+# at a real commit, not at TEST_ONLY (PROTOCOL-real.md).
+# Frames (synthetic, 2026-12-18): one AFBC AR24 layer at dst 0,0 on CRTC 81, scaled up 1x, 2x, 4x, 5x and
+# 8x from a 128x128 source and down 2x, 4x, 5x and 8x (the topology gives Cluster down 0x40000, read from
+# source; the kernel's plane-state helper bounds 1/8..8, read from source); one XR24 4x frame; one linear
+# AR24 4x control frame (linear: Esmart only, as in the 2026-12-15 scaled-range run).
+# Rust leg of "liftoff-crosscheck real": the AFBC buffers cannot be made (src/real.rs makes linear dumb
+# buffers only), so every AFBC frame is skipped there (buffer-<id>-not-made); only the linear control is
+# compared. The check is about libliftoff and the kernel, not about the Rust planners.
+xcheck 1
+origin observed 2026-12-13 fresh probe of the NanoPC-T6 (fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt); constraints read from rk3588-backend-design.md; Cluster AFBC scaling frames synthetic 2026-12-18, not yet run on a board
+profile generic
+
+# observed 2026-12-13: video_port0, crtc 81, 1920x1080 @ 60.000 Hz
+output 81 1920 1080 60000
+
+
+# Cluster0-win0, reset zpos 0; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 33 kind=primary outputs=0x1 zpos=0..7 zpos_now=0 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster1-win0, reset zpos 1; probe (observed 2026-12-13): outputs=0b0, reaches no output
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 39 kind=primary outputs=0x0 zpos=0..7 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster2-win0, reset zpos 2; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 45 kind=overlay outputs=0x1 zpos=0..7 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Cluster3-win0, reset zpos 3; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Cluster column (read from source: Cluster hardware 4x; the kernel check lets 1/8..8 through, the tighter Cluster figure is the safe choice, inferred). 4x = 0x40000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 51 kind=overlay outputs=0x1 zpos=0..7 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+# Esmart0-win0, reset zpos 4; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 57 kind=overlay outputs=0x1 zpos=0..7 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart1-win0, reset zpos 5; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 63 kind=overlay outputs=0x1 zpos=0..7 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart2-win0, reset zpos 6; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 69 kind=overlay outputs=0x1 zpos=0..7 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# Esmart3-win0, reset zpos 7; probe (observed 2026-12-13): reaches output 81
+# scaling: rk3588-backend-design.md section 4 table, Esmart column (read from source: Esmart hardware 8x; Esmart hardware 8x). 8x = 0x80000 in 16.16.
+# max_source: rk3588-backend-design.md section 4 table (read from source: 4096x7680; splice not modelled).
+plane 75 kind=overlay outputs=0x1 zpos=0..7 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+# The AFBC frame-layer opt-in of driver_real (PROTOCOL-real.md); the Rust reader checks and drops it.
+
+# AFBC 16x16+SPARSE (0x0800000000000041), listed with AR24 and XR24 on the Cluster planes only.
+buffer 100 128 128 AR24 0x0
+buffer 101 128 128 XR24 0x0
+buffer 102 1024 1024 AR24 0x0
+buffer 103 1280 1280 AR24 0x0
+# Linear control (Esmart planes only).
+buffer 104 128 128 AR24 0x0
+# synthetic 2026-12-18: AFBC AR24 128x128, unscaled (control for the AFBC buffer itself)
+frame afbc-up-x1 output=81
+  layer buffer=100 src=0,0,128,128 dst=0,0,128,128 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 128x128 up 2x to 256x256
+frame afbc-up-x2 output=81
+  layer buffer=100 src=0,0,128,128 dst=0,0,256,256 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 128x128 up 4x to 512x512 (the Cluster limit of the topology, read from source)
+frame afbc-up-x4 output=81
+  layer buffer=100 src=0,0,128,128 dst=0,0,512,512 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 128x128 up 5x to 640x640 (beyond Cluster 4x)
+frame afbc-up-x5 output=81
+  layer buffer=100 src=0,0,128,128 dst=0,0,640,640 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 128x128 up 8x to 1024x1024 (beyond Cluster 4x)
+frame afbc-up-x8 output=81
+  layer buffer=100 src=0,0,128,128 dst=0,0,1024,1024 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 1024x1024 down 2x to 512x512
+frame afbc-down-x2 output=81
+  layer buffer=102 src=0,0,1024,1024 dst=0,0,512,512 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 1024x1024 down 4x to 256x256 (the Cluster limit of the topology, read from source)
+frame afbc-down-x4 output=81
+  layer buffer=102 src=0,0,1024,1024 dst=0,0,256,256 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 1280x1280 down 5x to 256x256 (beyond Cluster 4x)
+frame afbc-down-x5 output=81
+  layer buffer=103 src=0,0,1280,1280 dst=0,0,256,256 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC AR24 1024x1024 down 8x to 128x128 (beyond Cluster 4x)
+frame afbc-down-x8 output=81
+  layer buffer=102 src=0,0,1024,1024 dst=0,0,128,128 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: AFBC XR24 128x128 up 4x to 512x512
+frame afbc-xr24-up-x4 output=81
+  layer buffer=101 src=0,0,128,128 dst=0,0,512,512 z=0 alpha=65535 blend=premul transform=normal
+end
+# synthetic 2026-12-18: linear AR24 128x128 up 4x to 512x512 (control: no Cluster plane is offered a linear buffer)
+frame linear-up-x4 output=81
+  layer buffer=104 src=0,0,128,128 dst=0,0,512,512 z=0 alpha=65535 blend=premul transform=normal
+end
