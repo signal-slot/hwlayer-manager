@@ -40,6 +40,14 @@
 //! that it needs `liftoff-composition-layer on` are checked by the C drivers
 //! only. [`write`] does not emit it.
 //!
+//! `liftoff-apply-repeat <N>` (at most once, before the first frame; `N` a
+//! decimal count from 1 to 1000 without sign or leading zero) is an opt-in of
+//! the C real driver (`c/real/PROTOCOL-real.md` "Apply-repeat opt-in"): every
+//! tested frame is applied `N` more times and the line gets the median and
+//! spread of those times. The reader checks it with the driver's rules and
+//! drops it like the others (the model has no timing); [`write`] does not
+//! emit it.
+//!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
 //! are not part of the model and are dropped.
@@ -613,6 +621,7 @@ struct Reader {
     composition_layer: bool,
     modeset: bool,
     composition_modifier: bool,
+    apply_repeat: bool,
 }
 
 impl Reader {
@@ -698,6 +707,7 @@ impl Reader {
             "liftoff-composition-layer" => self.composition_layer(line, &toks[1..]),
             "liftoff-modeset" => self.modeset(line, &toks[1..]),
             "liftoff-composition-modifier" => self.composition_modifier(line, &toks[1..]),
+            "liftoff-apply-repeat" => self.apply_repeat(line, &toks[1..]),
             other => syntax(line, format!("unknown record `{other}`")),
         }
     }
@@ -786,6 +796,31 @@ impl Reader {
             _ => syntax(
                 line,
                 "bad liftoff-composition-modifier (want 0x and 1-16 hex digits)",
+            ),
+        }
+    }
+
+    /// The C real driver's apply-repeat opt-in (module docs): checked with
+    /// the driver's rules, then dropped.
+    fn apply_repeat(&mut self, line: usize, a: &[&str]) -> Result<(), Error> {
+        if self.apply_repeat {
+            return err(line, ErrorKind::Duplicate("liftoff-apply-repeat".into()));
+        }
+        if !self.frames.is_empty() {
+            return syntax(line, "liftoff-apply-repeat after a frame");
+        }
+        match a {
+            [v] if !v.starts_with('0')
+                && (1..=4).contains(&v.len())
+                && v.bytes().all(|b| b.is_ascii_digit())
+                && v.parse::<u32>().is_ok_and(|n| n <= 1000) =>
+            {
+                self.apply_repeat = true;
+                Ok(())
+            }
+            _ => syntax(
+                line,
+                "bad liftoff-apply-repeat (want a count from 1 to 1000)",
             ),
         }
     }

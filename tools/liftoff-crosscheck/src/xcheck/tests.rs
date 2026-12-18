@@ -667,3 +667,70 @@ fn composition_modifier_directive_refusals() {
     let inside = format!("{o}frame f output=0\nliftoff-composition-modifier 0x0\nend\n");
     assert_eq!(line_of(&inside).line, 5);
 }
+
+#[test]
+fn apply_repeat_directive_is_accepted_and_dropped() {
+    let o = format!("{BASE}{}", outputs(1));
+    let frame = "frame f output=0\nend\n";
+    let without = read(&format!("{o}{frame}")).unwrap();
+    for v in ["1", "2", "100", "999", "1000"] {
+        // Before the topology, between records, or right before the frames:
+        // same model as without the line.
+        let line = format!("liftoff-apply-repeat {v}");
+        let before = format!("{BASE}{line}\n{}{frame}", outputs(1));
+        assert_eq!(read(&before).unwrap(), without, "{v}");
+        let after = format!("{o}{line}   # opt-in\n{frame}");
+        assert_eq!(read(&after).unwrap(), without, "{v}");
+        // Together with the other three opt-ins, in any order.
+        let all = format!(
+            "{o}liftoff-composition-layer on\n{line}\nliftoff-modeset on\n\
+             liftoff-composition-modifier 0x0800000000000041\n{frame}"
+        );
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+        let all = format!("{o}liftoff-modeset off\nliftoff-composition-layer off\n{line}\n{frame}");
+        assert_eq!(read(&all).unwrap(), without, "{v}");
+    }
+    // The writer does not emit it.
+    let with = read(&format!("{o}liftoff-apply-repeat 100\n{frame}")).unwrap();
+    assert!(!write(&with).unwrap().contains("liftoff-apply-repeat"));
+    // The C real driver's test inputs with the line read like those without.
+    for file in [
+        include_str!("../../c/testdata/modeset.xcheck"),
+        include_str!("../../c/testdata/composition.xcheck"),
+    ] {
+        let at = file.find("\nliftoff-").unwrap();
+        let with = format!("{}\nliftoff-apply-repeat 100{}", &file[..at], &file[at..]);
+        assert_eq!(read(&with).unwrap(), read(file).unwrap());
+    }
+}
+
+#[test]
+fn apply_repeat_directive_refusals() {
+    let o = format!("{BASE}{}", outputs(1));
+    for bad in [
+        "liftoff-apply-repeat",
+        "liftoff-apply-repeat 0",
+        "liftoff-apply-repeat 1001",
+        "liftoff-apply-repeat 10000",
+        "liftoff-apply-repeat 01",
+        "liftoff-apply-repeat +3",
+        "liftoff-apply-repeat -1",
+        "liftoff-apply-repeat 3x",
+        "liftoff-apply-repeat 0x10",
+        "liftoff-apply-repeat 1e3",
+        "liftoff-apply-repeat on",
+        "liftoff-apply-repeat 3 4",
+    ] {
+        assert_eq!(line_of(&format!("{o}{bad}\n")).line, 4, "{bad}");
+    }
+    let twice = format!("{o}liftoff-apply-repeat 3\nliftoff-apply-repeat 3\n");
+    assert_eq!(
+        kind_at(&twice, 5),
+        ErrorKind::Duplicate("liftoff-apply-repeat".into())
+    );
+    // Only before the first frame, never inside one.
+    let after = format!("{o}frame f output=0\nend\nliftoff-apply-repeat 3\n");
+    assert_eq!(line_of(&after).line, 6);
+    let inside = format!("{o}frame f output=0\nliftoff-apply-repeat 3\nend\n");
+    assert_eq!(line_of(&inside).line, 5);
+}

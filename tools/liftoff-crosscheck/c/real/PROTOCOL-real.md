@@ -21,11 +21,12 @@ script, not of the driver.
 liftoff-real-driver (--device /dev/dri/cardN | --dry-run) [--register crtc|all]
                     [--timeout-ns N] [--verbose] FILE.xcheck
 liftoff-real-driver --composition-layout WxH MODIFIER
+liftoff-real-driver --apply-stats NS...
 ```
 
 - `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`,
-  `liftoff-composition-layer`, `liftoff-composition-modifier` and
-  `liftoff-modeset` records are used. `output`, `plane`, `format`, `profile` and `group`
+  `liftoff-composition-layer`, `liftoff-composition-modifier`,
+  `liftoff-modeset` and `liftoff-apply-repeat` records are used. `output`, `plane`, `format`, `profile` and `group`
   records are parsed and ignored, because the CRTCs and planes come from the
   device.
 - `--device PATH`: the DRM card to open (`O_RDWR`).
@@ -48,6 +49,8 @@ liftoff-real-driver --composition-layout WxH MODIFIER
   `aligned=<w>x<h> n=<superblocks> afbc_size=<bytes> pitch=<bytes> dumb=<w>x<h>`
   and exit 0. A modifier without an AFBC layout (linear included) or a size
   of 0 exits 1; a malformed argument exits 2. Used by the self-test.
+- `--apply-stats NS...` (alone): print the apply-repeat statistics of the
+  given times ("Apply-repeat opt-in" below). Used by the self-test.
 
 Exit status: 0 after the `done` line, also when frames were skipped or
 rejected. 1 for a fatal error: an unreadable or malformed file, a node that
@@ -259,6 +262,146 @@ The frame line has no new field: a modeset frame prints `accept`, `reject:…`
 or `skipped:…` like any other. Which frames were tested with a modeset is on
 stderr, and follows from the CRTC state: every frame of a CRTC that was off.
 
+## Apply-repeat opt-in
+
+```
+liftoff-apply-repeat <N>
+```
+
+A header directive of this driver only, for the per-frame apply timing of
+WP5-06 (`docs/open-issues.md`): one `apply_ns` per frame is a single sample,
+while the Rust `advise` and `Engine::plan+validate` times are medians over
+iterations. At most once, after `origin` and before the first `frame`; else
+exit 1, no stdout, one stderr line:
+
+- `liftoff-apply-repeat needs a count from 1 to 1000`: `<N>` missing, more
+  than one value, or not a decimal count from 1 to 1000 written with digits
+  only and no leading zero (`0`, `1001`, `01`, `+3`, `0x10`, `1e3` are
+  refused).
+- `second liftoff-apply-repeat line`.
+- `liftoff-apply-repeat after a frame` (also inside a frame or between
+  frames).
+
+Without the line nothing changes, byte for byte: the same ioctls, the same
+stdout and stderr (`selftest.sh` checks the `--dry-run` lines; the dry-run
+output of every `.xcheck` file in the repository was compared with the
+driver before the opt-in when it was added, 2026-12-18). As with the other
+directives, the frame file is the only switch. It is independent of the
+other opt-ins; any combination may be on. `liftoff-crosscheck`
+(`src/xcheck.rs`) checks the line with the same rules and drops it. The fake
+driver (`../driver.c`) does not take it: it refuses it as an unknown record
+(exit 1), as it does `liftoff-modeset` (`../PROTOCOL.md`).
+
+With the line, for each frame whose first `liftoff_output_apply` returned 0
+(an `accept` or `reject:` line):
+
+1. Steps 1-5 below run as without the opt-in. The verdict, `placed`,
+   `planes`, `composed`, `apply_ns`, `test_ns` and `comp` come from that first
+   apply and its final `TEST_ONLY` commit only, exactly as without the opt-in.
+2. Then `liftoff_output_apply` runs `N` more times (the repeats). Each repeat:
+   - makes a **new** liftoff device on the same card, registers the planes
+     (`--register`), and makes a new output and new layers (and the
+     composition layer, when on) with the same properties as the first apply,
+     on the same framebuffers;
+   - makes a new request (`drmModeAtomicAlloc`); for a modeset frame it adds
+     the same connector `CRTC_ID`, `MODE_ID` (the same blob as the first
+     apply) and `ACTIVE` = 1 first, and uses the same flags
+     (`DRM_MODE_ATOMIC_ALLOW_MODESET`);
+   - times `liftoff_output_apply(output, req, flags, &opts)` alone, as
+     `apply_ns` is timed (same `--timeout-ns`); making and freeing the objects
+     is outside the timed span;
+   - makes no final `TEST_ONLY` commit of its own, and frees the request and
+     every libliftoff object it made.
+   libliftoff's trial commits stay `DRM_MODE_ATOMIC_TEST_ONLY | flags`, as in
+   the first apply: no repeat ever makes a commit without `TEST_ONLY`.
+3. A repeat whose `liftoff_output_apply` returns an error (or whose objects
+   or request cannot be made) ends the repeats of that frame: the statistics
+   are over the repeats before it, `apply_n` says how many, and stderr gets
+   one line `frame <index>: apply repeat <k> of <N>: <reason>; <m> timed`
+   (`<reason>` as the skip reasons, for example `apply-EINVAL`). The frame
+   line keeps the first apply's verdict.
+
+Why a new device per repeat. libliftoff reuses the previous allocation of an
+output when nothing changed since its last apply, and then runs no search.
+`liftoff_output_apply` in `alloc.c` at the pin:
+
+```
+	update_layers_priority(device);
+	update_layers_fb_info(output);
+
+	ret = reuse_previous_alloc(output, req, flags);
+	if (ret == 0) {
+		log_reuse(output);
+		mark_layers_clean(output);
+		return 0;
+	}
+	log_no_reuse(output);
+```
+
+`reuse_previous_alloc` fails, and so lets the search run, only if
+`output->layers_changed` is set (`"a layer has been added or removed"`), a
+layer needs a new allocation (`layer_needs_realloc`: `layer->changed`, set
+when a property is added or unset, or a changed property value), or the layer
+priority order changed. Both apply paths end with `mark_layers_clean(output)`,
+which clears `layers_changed` and each `layer->changed` and copies every
+property value to `prev_value`. A second apply of the same output with the
+same properties would therefore time the reuse shortcut (one `TEST_ONLY` of
+the previous allocation), not the search. A new output and new layers do not
+have that state: `liftoff_layer_create` (`layer.c`) ends with
+`output->layers_changed = true;`, as for the first apply. The device is made
+new too, for two reasons: `update_layers_priority` counts applies per device
+(`device->page_flip_counter++; period_elapsed = device->page_flip_counter >=
+LIFTOFF_PRIORITY_PERIOD;`, 60 at the pin) and changes layer priorities, and so
+the search order, when the period elapses, which would happen within a
+1000-repeat run on one device; and a new device starts from the same state as
+the first apply's (no plane bound to a layer). Marking the layers changed by
+hand instead is not possible through the public API (`layer->changed` is
+private; `liftoff_layer_unset_property` sets it but reorders the layer's
+property array). With `--verbose`, libliftoff logs `Computing plane
+allocation on output <id>` once per apply, first and repeats, and never
+`Reusing previous plane allocation`.
+
+The frame line gets new trailing fields after all the existing ones (after
+` comp=…` when the composition layer is on):
+
+```
+ apply_n=<m> apply_med_ns=<ns> apply_min_ns=<ns> apply_max_ns=<ns> apply_p10_ns=<ns> apply_p90_ns=<ns>
+```
+
+- `apply_n`: the number of timed repeats, `N` unless a repeat failed (3.
+  above). The first apply is not among them: its time stays `apply_ns`, as
+  without the opt-in, so that a cost of the frame's first call, if there is
+  one, stays out of the statistics and `apply_ns` keeps its meaning.
+- Over the `m` repeat times sorted ascending, `v[1] <= … <= v[m]`:
+  - `apply_min_ns` = `v[1]`, `apply_max_ns` = `v[m]`;
+  - `apply_med_ns`: the median. Odd `m`: `v[(m+1)/2]`. Even `m`: the mean of
+    the two middle values rounded down, `floor((v[m/2] + v[m/2+1]) / 2)`.
+  - `apply_p10_ns`, `apply_p90_ns`: nearest-rank percentiles,
+    `v[ceil(p * m / 100)]` with `p` 10 and 90 (rank at least 1). For `m` = 1
+    every field is the one time.
+  - So `min <= p10 <= med <= p90 <= max` always holds.
+- A `skipped` line (any reason, `dry-run` included: no apply ran, or the first
+  apply failed with `apply-<ERRNO>`) and a tested frame whose first repeat
+  already failed print ` apply_n=0` and no other new field.
+
+The times are `CLOCK_MONOTONIC` wall times on the device, like `apply_ns`. A
+figure taken from such a line is a dated measurement of that board, under its
+own CPU frequency setting; this protocol makes no claim about any device.
+
+`--apply-stats NS...` (alone, no file, no device; 1 to 1000 values, each a
+decimal count of nanoseconds written with digits only, at most 2^63-1) prints
+the fields above for those values as one line without the leading space and
+exits 0; any other argument list exits 2. The frame lines use the same
+function, so `selftest.sh` checks the median, the percentiles and the input
+order through it, without a device.
+
+`liftoff-crosscheck real --liftoff` (`src/real.rs`) accepts the trailing
+fields, checks their order, spelling and `min <= p10 <= med <= p90 <= max`,
+and does not carry them into its result file: a tool that needs them reads
+`liftoff.out`.
+
+## Per frame
+
 Per frame, the driver does the following:
 
 1. Create the dumb buffers and framebuffers.
@@ -274,7 +417,9 @@ Per frame, the driver does the following:
    modeset frame). Its result is the verdict, and its time is `test_ns`.
 5. Read `liftoff_layer_get_plane` and `liftoff_layer_needs_composition` for
    each layer.
-6. Free the request, the mode blob, the layers, the output, the liftoff
+6. With the apply-repeat opt-in, the `N` repeats ("Apply-repeat opt-in"
+   above), then the frame line.
+7. Free the request, the mode blob, the layers, the output, the liftoff
    device, the framebuffers and the dumb buffers.
 
 Times are `CLOCK_MONOTONIC` wall times on the device, in nanoseconds. A time
@@ -291,7 +436,8 @@ done frames=<count>
 ```
 
 With `liftoff-composition-layer on` (above), each frame line ends with
-` comp=<plane-id|->`.
+` comp=<plane-id|->`. With `liftoff-apply-repeat <N>` (above), the
+apply-repeat fields follow, after `comp=` when both are on.
 
 - `<index>`: the 0-based position of the frame in the file.
 - `<name>`: the frame name from the file.
@@ -364,6 +510,14 @@ Regular expression for a frame line (used by `selftest.sh`):
 
 With the composition-layer opt-in on, `$` is preceded by ` comp=([0-9]+|-)`.
 The modeset opt-in and the composition modifier do not change the grammar.
+With the apply-repeat opt-in on, `$` is preceded by
+`( apply_n=0| apply_n=[1-9][0-9]* apply_med_ns=[0-9]+ apply_min_ns=[0-9]+ apply_max_ns=[0-9]+ apply_p10_ns=[0-9]+ apply_p90_ns=[0-9]+)`
+(after `comp=` when that is on too). One expression for every line, with and
+without both opt-ins (`re_rep` in `selftest.sh`):
+
+```
+^frame [0-9]+ [^ ]+ liftoff verdict=(accept|reject:E[A-Z0-9]+|skipped:[a-z0-9-]+(-E[A-Z0-9]+)?) placed=[0-9]+/[0-9]+ planes=(-|[0-9]+:([0-9]+|-)(,[0-9]+:([0-9]+|-))*) composed=(-|[0-9]+(,[0-9]+)*) apply_ns=[0-9]+ test_ns=[0-9]+( comp=([0-9]+|-))?( apply_n=0| apply_n=[1-9][0-9]* apply_med_ns=[0-9]+ apply_min_ns=[0-9]+ apply_max_ns=[0-9]+ apply_p10_ns=[0-9]+ apply_p90_ns=[0-9]+)?$
+```
 
 ## Build
 
@@ -412,6 +566,12 @@ composition layer off or absent; `--composition-layout` against the design
 page's rows and an odd size, the kernel's generic ADDFB2 size bound, and,
 when cargo is found, the `kernel_min_size` of `afbc_probe layout` in
 `crates/composition-drm`; the AFBC buffer itself needs a device), the
+apply-repeat opt-in (` apply_n=0` lines with `N` 1, 3 and 1000, also with
+the composition layer, the modeset opt-in and every opt-in on; the line
+grammar with and without the statistics; refusal of bad values, a missing or
+second value, a repeated line and a line after, inside or between frames;
+`--apply-stats` for odd and even counts, unsorted input, 1 to 1000 values
+and its usage errors; the repeats themselves need a device), the
 usage errors (exit 2),
 and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM

@@ -454,16 +454,54 @@ fn liftoff_frame(rest: &str) -> Result<LiftoffFrame, String> {
     // With the frame file's `liftoff-composition-layer on`, the driver ends
     // the line with `comp=<plane-id|->` (c/real/PROTOCOL-real.md). It is
     // checked and not kept: the planners here have no composition layer.
-    if let Some(comp) = parts.next() {
-        let comp = field(Some(comp), "comp").map_err(|_| "text after test_ns".to_string())?;
+    let mut next = parts.next();
+    if let Some(comp) = next.and_then(|p| p.strip_prefix("comp=")) {
         if comp != "-" {
             number::<u32>(comp, "comp plane id")?;
         }
+        next = parts.next();
+    }
+    // With `liftoff-apply-repeat <N>`, the apply-repeat fields follow
+    // (c/real/PROTOCOL-real.md "Apply-repeat opt-in"). They are checked
+    // and not kept.
+    if let Some(first) = next {
+        apply_repeat_fields(first, &mut parts)
+            .map_err(|e| format!("text after test_ns or comp: {e}"))?;
     }
     if parts.next().is_some() {
-        return Err("text after comp".into());
+        return Err("text after the last field".into());
     }
     Ok(frame)
+}
+
+/// Checks the apply-repeat fields of a frame line: `apply_n=0`, or
+/// `apply_n=<1..1000>` and the median, minimum, maximum, 10th and 90th
+/// percentile in that order, with min <= p10 <= median <= p90 <= max.
+fn apply_repeat_fields<'a>(
+    first: &'a str,
+    parts: &mut impl Iterator<Item = &'a str>,
+) -> Result<(), String> {
+    let count = field(Some(first), "apply_n")?;
+    if count.len() > 1 && count.starts_with('0') {
+        return Err(format!("bad apply_n {count:?}"));
+    }
+    let count: u32 = number(count, "apply_n")?;
+    if count == 0 {
+        return Ok(());
+    }
+    if count > 1000 {
+        return Err(format!("apply_n {count} above 1000"));
+    }
+    let mut value = |key: &str| -> Result<u64, String> { number(field(parts.next(), key)?, key) };
+    let med = value("apply_med_ns")?;
+    let min = value("apply_min_ns")?;
+    let max = value("apply_max_ns")?;
+    let p10 = value("apply_p10_ns")?;
+    let p90 = value("apply_p90_ns")?;
+    if !(min <= p10 && p10 <= med && med <= p90 && p90 <= max) {
+        return Err("apply times out of order (want min <= p10 <= med <= p90 <= max)".into());
+    }
+    Ok(())
 }
 
 /// Parses the C driver's output: one `frame` line per frame and a final
