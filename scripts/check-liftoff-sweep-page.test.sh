@@ -40,7 +40,19 @@ expect "committed good fixture" 0 "$fx/good/docs/$P.md"
 reason="M1/M2/M3"; expect "committed bad-m-claim fixture" 1 "$fx/bad-m-claim/docs/$P.md"
 reason="35-frame page"; expect "committed bad-no-link fixture" 1 "$fx/bad-no-link/docs/$P.md"
 
-reason="no sweep pages"; expect "default run on the tree" 0
+# default run on the real tree: depends on whether the tree has committed
+# sweep pages (same glob as the checker, *-comparison-* excluded).
+sweep_pages=0
+for f in "$here"/../docs/liftoff-board-sweep-*-????-??-??.md; do
+	[ -f "$f" ] || continue
+	case $(basename "$f") in *-comparison-*) continue ;; esac
+	sweep_pages=$((sweep_pages + 1))
+done
+if [ "$sweep_pages" -eq 0 ]; then
+	reason="no sweep pages"; expect "default run on the tree (no pages)" 0
+else
+	reason="ok ("; expect "default run on the tree ($sweep_pages page(s))" 0
+fi
 reason="not found"; expect "missing page" 1 "$d/nothing.md"
 expect "unknown option" 2 --bogus
 
