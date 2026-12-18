@@ -26,7 +26,8 @@ liftoff-real-driver --apply-stats NS...
 
 - `FILE.xcheck`: one xcheck v1 file. Only `buffer`, `frame`, `layer`, `end`,
   `liftoff-composition-layer`, `liftoff-composition-modifier`,
-  `liftoff-modeset` and `liftoff-apply-repeat` records are used. `output`, `plane`, `format`, `profile` and `group`
+  `liftoff-modeset`, `liftoff-apply-repeat` and `liftoff-afbc-layers` records
+  are used. `output`, `plane`, `format`, `profile` and `group`
   records are parsed and ignored, because the CRTCs and planes come from the
   device.
 - `--device PATH`: the DRM card to open (`O_RDWR`).
@@ -48,7 +49,9 @@ liftoff-real-driver --apply-stats NS...
   as in the directive below) as one line
   `aligned=<w>x<h> n=<superblocks> afbc_size=<bytes> pitch=<bytes> dumb=<w>x<h>`
   and exit 0. A modifier without an AFBC layout (linear included) or a size
-  of 0 exits 1; a malformed argument exits 2. Used by the self-test.
+  of 0 exits 1; a malformed argument exits 2. Used by the self-test. The
+  AFBC frame-layer buffers (below) use the same arithmetic, so it gives
+  their layout too.
 - `--apply-stats NS...` (alone): print the apply-repeat statistics of the
   given times ("Apply-repeat opt-in" below). Used by the self-test.
 
@@ -82,7 +85,8 @@ and the `pixel blend mode` values in use. stdout carries only the lines below.
     `pitch × height`, with the same pitch. Any other fourcc is
     `skipped:unsupported-format`.
   - Modifier: only 0 (linear) and `DRM_FORMAT_MOD_INVALID` (implicit) can be
-    dumb. Any other modifier is `skipped:unsupported-modifier`.
+    dumb. Any other modifier is `skipped:unsupported-modifier`, unless the
+    AFBC frame-layer opt-in (below) is on and the modifier is Arm AFBC.
 - Layers: the properties are those of `../driver.c`. `FB_ID` is the real
   framebuffer. `SRC_*` is the source rectangle `<< 16`, `CRTC_*` is `dst`,
   `zpos` is the rank of a stable sort by `z` (equal `z`: later layer on top),
@@ -198,7 +202,9 @@ fb        = drmModeAddFB2WithModifiers(fd, W, H, XR24, { handle }, { dumb.pitch 
 - With the directive, stderr gets one header line at start:
   `composition-modifier: 0x<16 hex>`, or `composition-modifier: linear` for
   `0x0`. Without the directive there is no such line.
-- Frame layers stay linear-only (`unsupported-modifier` is unchanged).
+- Frame layers stay linear-only (`unsupported-modifier` is unchanged) unless
+  the separate AFBC frame-layer opt-in (below) is on; the two directives are
+  independent and share the layout code (`create_afbc_fb`).
 
 The frame line has no new field. `liftoff-crosscheck` (`src/xcheck.rs`) reads
 the line, checks its spelling and drops it; the allowed values and the
@@ -400,11 +406,113 @@ fields, checks their order, spelling and `min <= p10 <= med <= p90 <= max`,
 and does not carry them into its result file: a tool that needs them reads
 `liftoff.out`.
 
+## AFBC frame-layer opt-in
+
+```
+liftoff-afbc-layers <on|off>
+```
+
+A header directive of this driver only, for leads L-c and L-d
+(`docs/liftoff-harness-leads-status.md`): the RK3588 Cluster planes (the 4x
+scaling class) list ARGB/XRGB only with Arm AFBC modifiers, and libliftoff
+offers a plane only the layers whose (format, modifier) pair is in its
+`IN_FORMATS` (`docs/liftoff-board-nanopc-t6-2026-12-14.md` §3.3,
+`docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §4). So with linear
+frame-layer buffers no layer can reach a Cluster plane. At most once, after
+`origin` and before the first `frame`; else exit 1, no stdout, one stderr
+line: `liftoff-afbc-layers needs on or off` (missing, other or more than one
+value), `second liftoff-afbc-layers line`, `liftoff-afbc-layers after a
+frame` (also inside a frame or between frames). It is independent of the
+other directives: any combination may be on, and it changes neither the
+composition buffer (`liftoff-composition-modifier`) nor the apply repeats.
+As with the others, the frame file is the only switch. The fake driver
+(`../driver.c`) does not take it: it refuses it as an unknown record (exit 1).
+
+With `off` or without the line nothing changes, byte for byte: the same
+ioctls and the same stdout and stderr (`selftest.sh` checks the `--dry-run`
+lines with `on`, `off` and without the line; the `--dry-run` stdout and
+stderr of all 123 tracked `.xcheck` files of the repository were the same as
+the driver before the opt-in when it was added, 2026-12-18). A frame-layer
+buffer with a non-linear modifier stays `skipped:unsupported-modifier`.
+
+With `on`, a frame-layer buffer whose `buffer` record has an Arm AFBC
+modifier is made in place of being skipped. Which modifiers count is the
+composition modifier's rule (`afbc_block`, "Composition modifier" above):
+Arm AFBC (`modifier >> 52 == 0x080`), block size code 1 (16x16) or 2 (32x8),
+no `TILED` bit; other flag bits pass through and the kernel decides. Any
+other non-linear modifier (TILED, 64x4, 32x8_64x4, non-Arm, non-AFBC Arm
+types) stays `skipped:unsupported-modifier`, as without the opt-in. For an
+AFBC buffer the device-free checks are, in this order:
+
+- fourcc not in the format list: `skipped:unsupported-format` (as before);
+- width or height 0: `skipped:empty-buffer` (as before);
+- not a 32 bpp single-plane format of the list (XR24 AR24 XB24 AB24 RX24
+  RA24 BX24 BA24 XR30 AR30 XB30 AB30), or a size without an AFBC layout
+  (width or height above 65536): `skipped:afbc-layer-layout`.
+
+So `--dry-run` shows these as for any buffer. On a device, the buffer is one
+dumb buffer and one framebuffer per frame, made by the same helper as the
+AFBC composition buffer (`create_afbc_fb`) with the same layout arithmetic
+("Composition modifier" above, with the buffer's `W` x `H` and fourcc in
+place of the mode and XR24):
+
+```
+dumb = CREATE_DUMB { width = aligned_w, height = DIV_ROUND_UP(afbc_size, pitch), bpp = 32 }
+check: dumb.pitch == pitch and dumb.size >= afbc_size, else skipped:afbc-layer-layout
+fb   = drmModeAddFB2WithModifiers(fd, W, H, fourcc, { handle }, { dumb.pitch }, { 0 },
+                                  { modifier }, &fb_id, DRM_MODE_FB_MODIFIERS)
+```
+
+- `afbc_size` uses 4 bytes per pixel, which is why only 32 bpp formats are
+  taken. `--composition-layout WxH MODIFIER` prints the same numbers for a
+  layer buffer of that size (`selftest.sh` checks 128x128, 1024x1024 and
+  1280x1280 with `0x0800000000000041`, and 256x64 with `0x0800000000000002`,
+  and compares the 16x16 ones with `afbc_probe layout` when cargo is found).
+- Failures: `skipped:dumb-<ERRNO>`, `skipped:addfb-<ERRNO>`
+  (`drmModeAddFB2WithModifiers` failed) and `skipped:afbc-layer-layout`. Each
+  also writes one stderr line `afbc-layer-fb: buffer=<id>
+  modifier=0x<16 hex> fb=<W>x<H> dumb=<w>x<h> pitch=<P> size=<S>
+  afbc_size=<A>: <reason>`, like the `composition-fb:` line.
+- The framebuffer is the layer's `FB_ID`; nothing else of the layer changes.
+  The buffer is made once per frame, so the first apply and every
+  apply-repeat use the same framebuffer.
+- Whether a plane can take the layer is libliftoff's decision, not the
+  driver's: libliftoff reads the framebuffer back (`drmModeGetFB2`, with
+  `DRM_MODE_FB_MODIFIERS` and the modifier) and offers the layer only to
+  planes whose `IN_FORMATS` lists that (format, modifier) pair
+  (`plane_check_layer_fb`, read from source at the pin). On a plane that
+  lists the pair the kernel answers each `TEST_ONLY` trial; elsewhere the
+  layer is not placeable and is reported as composed.
+- Contents: the dumb buffer is zero-filled and never mapped or written. A
+  `TEST_ONLY` commit reads no pixel, so zeroed AFBC headers are not looked
+  at. A kernel may refuse such headers at a real commit, which this driver
+  never makes; that a dumb-backed, zeroed AFBC framebuffer passes ADDFB2 and
+  `TEST_ONLY` is what was observed for the composition buffer on the
+  NanoPC-T6 (observed (nanopc-t6, 2026-12-15),
+  `docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`); for frame-layer
+  buffers it is **not yet observed** on any board.
+- With the line, stderr gets one header line at start: `afbc-layers: on`
+  (after the `composition-modifier:` line when both are present). With
+  `off` or without the line there is no such line.
+
+The frame line has no new field. `liftoff-crosscheck` (`src/xcheck.rs`)
+reads the line, checks it with the same rules and drops it; the buffers'
+modifiers are read as always. **The Rust leg of `liftoff-crosscheck real`
+does not make AFBC buffers**: `src/real.rs` makes linear dumb buffers only
+and refuses any other modifier, so such a buffer is noted `buffer <id> not
+made` and every frame that uses it is skipped on the Rust side
+(`buffer-<id>-not-made`). That is intended: the check this opt-in serves is
+about libliftoff and the kernel (which plane libliftoff offers an AFBC layer,
+and what the kernel answers), not about the Rust planners. Frame file:
+`frames/board/nanopc-t6-rk3588-cluster-scaling.xcheck` (not yet run on a
+board).
+
 ## Per frame
 
 Per frame, the driver does the following:
 
-1. Create the dumb buffers and framebuffers.
+1. Create the dumb buffers and framebuffers (with the AFBC frame-layer
+   opt-in, AFBC ones for AFBC buffers).
 2. Create a liftoff device on the card, register the planes, and create the
    output and the layers.
 3. `liftoff_output_apply(output, req, 0, &opts)`; for a modeset frame the
@@ -470,7 +578,7 @@ Skip reasons:
 | `dry-run` | `--dry-run`: no device was opened |
 | `unknown-buffer` | a layer names a buffer id the file does not define |
 | `unsupported-format` | buffer fourcc not in the format list above |
-| `unsupported-modifier` | buffer modifier other than 0 or `DRM_FORMAT_MOD_INVALID` |
+| `unsupported-modifier` | buffer modifier other than 0 or `DRM_FORMAT_MOD_INVALID` (with the AFBC frame-layer opt-in on: and not an Arm AFBC modifier the driver takes) |
 | `empty-buffer` | buffer width or height 0 |
 | `unknown-output` | no CRTC with the frame's output id on the device |
 | `crtc-inactive` | the CRTC has no mode set (and the modeset opt-in is off) |
@@ -479,15 +587,16 @@ Skip reasons:
 | `modeset-property` | modeset opt-in on: a connector `CRTC_ID` or CRTC `MODE_ID` / `ACTIVE` property is missing, or adding it to the request failed |
 | `modeset-blob-<ERRNO>` | modeset opt-in on: `drmModeCreatePropertyBlob` of the mode failed |
 | `dumb-<ERRNO>` | `DRM_IOCTL_MODE_CREATE_DUMB` failed |
-| `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take); for an AFBC composition buffer, `drmModeAddFB2WithModifiers` failed |
+| `addfb-<ERRNO>` | `drmModeAddFB2` failed (for example, a format the driver does not take); for an AFBC composition or frame-layer buffer, `drmModeAddFB2WithModifiers` failed |
 | `comp-layout` | composition modifier AFBC: no layout for the mode, or the dumb buffer's pitch or size does not match the layout |
+| `afbc-layer-layout` | AFBC frame-layer opt-in on, AFBC buffer: not a 32 bpp single-plane format, no AFBC layout for its size, or the dumb buffer's pitch or size does not match the layout |
 | `liftoff-device`, `liftoff-planes`, `liftoff-output`, `liftoff-layer`, `liftoff-property` | the libliftoff object or property call failed |
 | `atomic-alloc` | `drmModeAtomicAlloc` failed |
 | `apply-<ERRNO>` | `liftoff_output_apply` returned an error, so there is no request to test |
 
 The checks without a device come first, in this order: `unknown-buffer`,
-`unsupported-format` / `unsupported-modifier` / `empty-buffer`, then
-`dry-run`. So `--dry-run` already shows which frames cannot run on any
+`unsupported-format` / `unsupported-modifier` / `empty-buffer` /
+`afbc-layer-layout` (AFBC frame-layer opt-in on only), then `dry-run`. So `--dry-run` already shows which frames cannot run on any
 device.
 
 In a `skipped` line, `<planes>` lists every layer as `-` and `<composed>` is
@@ -509,7 +618,8 @@ Regular expression for a frame line (used by `selftest.sh`):
 ```
 
 With the composition-layer opt-in on, `$` is preceded by ` comp=([0-9]+|-)`.
-The modeset opt-in and the composition modifier do not change the grammar.
+The modeset opt-in, the composition modifier and the AFBC frame-layer opt-in
+do not change the grammar.
 With the apply-repeat opt-in on, `$` is preceded by
 `( apply_n=0| apply_n=[1-9][0-9]* apply_med_ns=[0-9]+ apply_min_ns=[0-9]+ apply_max_ns=[0-9]+ apply_p10_ns=[0-9]+ apply_p90_ns=[0-9]+)`
 (after `comp=` when that is on too). One expression for every line, with and
@@ -571,7 +681,14 @@ the composition layer, the modeset opt-in and every opt-in on; the line
 grammar with and without the statistics; refusal of bad values, a missing or
 second value, a repeated line and a line after, inside or between frames;
 `--apply-stats` for odd and even counts, unsorted input, 1 to 1000 values
-and its usage errors; the repeats themselves need a device), the
+and its usage errors; the repeats themselves need a device), the AFBC
+frame-layer opt-in (lines with `on`, `off` and without the line, alone and
+with every other opt-in; which modifiers, formats and sizes are made or
+skipped with `afbc-layer-layout`; the `afbc-layers: on` stderr line;
+refusal of bad, missing, repeated, late, in-frame and between-frame lines;
+`--composition-layout` for layer sizes; the RK3588 Cluster scaling board
+file with and without the line; the AFBC buffer itself and libliftoff's
+plane choice need a device), the
 usage errors (exit 2),
 and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM

@@ -19,7 +19,10 @@
  * "liftoff-apply-repeat <N>" applies every tested frame N more times, each on
  * fresh libliftoff objects so that each runs the full search, and appends the
  * median and spread of those N apply times to the frame line
- * (PROTOCOL-real.md, "Apply-repeat opt-in").
+ * (PROTOCOL-real.md, "Apply-repeat opt-in"). A file with
+ * "liftoff-afbc-layers on" makes a frame-layer buffer whose modifier is Arm
+ * AFBC as an AFBC-layout dumb buffer, as the composition buffer is made, in
+ * place of skipping it (PROTOCOL-real.md, "AFBC frame-layer opt-in").
  *
  * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
  * every buffer, framebuffer, mode blob and libliftoff object at the end of
@@ -101,6 +104,10 @@ struct file {
 	/* "liftoff-apply-repeat <N>" (PROTOCOL-real.md): 0 without the
 	 * directive, else N (1..APPLY_REPEAT_MAX) timed repeats per frame. */
 	unsigned apply_repeat;
+	/* "liftoff-afbc-layers on" (PROTOCOL-real.md): a frame-layer buffer
+	 * with an Arm AFBC modifier is made with the AFBC layout instead of
+	 * skipped:unsupported-modifier. */
+	bool afbc_layers;
 };
 
 #define APPLY_REPEAT_MAX 1000
@@ -334,7 +341,7 @@ static bool comp_modifier_supported(uint64_t m)
 	return m == DRM_FORMAT_MOD_LINEAR || afbc_block(m, &bw, &bh);
 }
 
-/* Layout of an XR24 AFBC buffer of W x H (design page
+/* Layout of a 32 bpp (XR24 and the like) AFBC buffer of W x H (design page
  * docs/liftoff-afbc-composition-buffer-design.md section 6.2; the kernel's
  * size rule, drm_gem_afbc_min_size in drm_gem_framebuffer_helper.c, with
  * cpp 4): the header (16 bytes per
@@ -372,6 +379,7 @@ static void parse_file(struct file *f, FILE *in)
 	char *line = NULL;
 	size_t cap = 0;
 	bool header = false, have_composition = false, have_modeset = false;
+	bool have_afbc_layers = false;
 	int comp_modifier_line = 0;
 	struct frame *cur = NULL;
 	memset(f, 0, sizeof(*f));
@@ -479,6 +487,16 @@ static void parse_file(struct file *f, FILE *in)
 			if (cur || f->n_frames)
 				die("liftoff-apply-repeat after a frame");
 			f->apply_repeat = (unsigned)strtoul(v, NULL, 10);
+		} else if (!strcmp(tok[0], "liftoff-afbc-layers")) {
+			/* Opt-in directive of driver_real (PROTOCOL-real.md). */
+			if (n != 2 || (strcmp(tok[1], "on") && strcmp(tok[1], "off")))
+				die("liftoff-afbc-layers needs on or off");
+			if (have_afbc_layers)
+				die("second liftoff-afbc-layers line");
+			if (cur || f->n_frames)
+				die("liftoff-afbc-layers after a frame");
+			have_afbc_layers = true;
+			f->afbc_layers = !strcmp(tok[1], "on");
 		} else if (!strcmp(tok[0], "liftoff-composition-modifier")) {
 			/* Opt-in directive of the C drivers (PROTOCOL-real.md). */
 			uint64_t m = 0;
@@ -605,16 +623,34 @@ static const struct fmt_layout *find_layout(uint32_t fourcc)
 	return NULL;
 }
 
-/* Skip reason of a buffer that cannot be made on any device, or NULL. Only
- * linear (0) and implicit (DRM_FORMAT_MOD_INVALID) modifiers can be dumb. */
-static const char *buffer_unsupported(const struct buffer *b)
+/* True when the frame-layer buffer B is made with the AFBC layout: the
+ * AFBC frame-layer opt-in is on and B's modifier is one afbc_block takes
+ * (the composition modifier's rule, without linear). */
+static bool buffer_is_afbc(const struct file *f, const struct buffer *b)
 {
-	if (!find_layout(b->fourcc))
+	uint32_t bw, bh;
+	return f->afbc_layers && afbc_block(b->modifier, &bw, &bh);
+}
+
+/* Skip reason of a buffer that cannot be made on any device, or NULL. Only
+ * linear (0) and implicit (DRM_FORMAT_MOD_INVALID) modifiers can be dumb;
+ * with the AFBC frame-layer opt-in on, an AFBC modifier too, for a 32 bpp
+ * single-plane format whose size has an AFBC layout. */
+static const char *buffer_unsupported(const struct file *f, const struct buffer *b)
+{
+	const struct fmt_layout *lay = find_layout(b->fourcc);
+	if (!lay)
 		return "unsupported-format";
-	if (b->modifier != DRM_FORMAT_MOD_LINEAR && b->modifier != DRM_FORMAT_MOD_INVALID)
+	bool afbc = buffer_is_afbc(f, b);
+	if (!afbc && b->modifier != DRM_FORMAT_MOD_LINEAR &&
+	    b->modifier != DRM_FORMAT_MOD_INVALID)
 		return "unsupported-modifier";
 	if (b->width == 0 || b->height == 0)
 		return "empty-buffer";
+	struct afbc_layout l;
+	if (afbc && (lay->bpp != 32 || lay->two_plane ||
+		     !afbc_layout(b->width, b->height, b->modifier, &l)))
+		return "afbc-layer-layout";
 	return NULL;
 }
 
@@ -756,27 +792,26 @@ static const char *create_fb(int fd, const struct buffer *b, struct real_fb *fb,
 	return NULL;
 }
 
-/* The composition framebuffer of W x H, XR24, with modifier M: linear as
- * create_fb, or an AFBC layout (afbc_layout) in one dumb buffer with
- * drmModeAddFB2WithModifiers. Never mapped or written: a dumb buffer is
- * zero-filled and TEST_ONLY reads no pixel. Returns NULL, or a skip reason;
- * an AFBC failure also writes one "composition-fb:" line on stderr. */
-static const char *create_comp_fb(int fd, uint32_t w, uint32_t h, uint64_t m, struct real_fb *fb,
+/* An AFBC framebuffer of W x H, FOURCC (32 bpp), modifier M: the layout of
+ * afbc_layout in one dumb buffer, added with drmModeAddFB2WithModifiers and
+ * DRM_MODE_FB_MODIFIERS. Never mapped or written: a dumb buffer is
+ * zero-filled and TEST_ONLY reads no pixel. Shared by the composition
+ * buffer and the AFBC frame-layer buffers. Returns NULL, or a skip reason:
+ * LAYOUT_STEP when there is no layout or the dumb buffer does not match it,
+ * dumb-<ERRNO>, addfb-<ERRNO>; a failure also writes one stderr line
+ * "<WHAT> modifier=... fb=... dumb=... pitch=... size=... afbc_size=...:
+ * <reason>". */
+static const char *create_afbc_fb(int fd, uint32_t w, uint32_t h, uint32_t fourcc, uint64_t m,
+				  const char *layout_step, const char *what, struct real_fb *fb,
 				  char *buf, size_t buflen)
 {
-	if (m == DRM_FORMAT_MOD_LINEAR) {
-		const struct buffer cb = { .width = w, .height = h,
-					   .fourcc = DRM_FORMAT_XRGB8888,
-					   .modifier = DRM_FORMAT_MOD_LINEAR };
-		return create_fb(fd, &cb, fb, buf, buflen);
-	}
 	struct afbc_layout l;
 	struct drm_mode_create_dumb cd = { 0 };
 	const char *step = NULL;
 	int err = 0;
 	if (!afbc_layout(w, h, m, &l)) {
 		memset(&l, 0, sizeof(l));
-		step = "comp-layout";
+		step = layout_step;
 	} else {
 		cd.width = l.dumb_w;
 		cd.height = l.dumb_h;
@@ -787,13 +822,13 @@ static const char *create_comp_fb(int fd, uint32_t w, uint32_t h, uint64_t m, st
 		} else {
 			fb->handle = cd.handle;
 			if (cd.pitch != l.pitch || cd.size < l.afbc_size) {
-				step = "comp-layout";
+				step = layout_step;
 			} else {
 				uint32_t handles[4] = { cd.handle }, pitches[4] = { cd.pitch };
 				uint32_t offsets[4] = { 0 };
 				uint64_t mods[4] = { m };
-				if (drmModeAddFB2WithModifiers(fd, w, h, DRM_FORMAT_XRGB8888, handles,
-							       pitches, offsets, mods, &fb->fb_id,
+				if (drmModeAddFB2WithModifiers(fd, w, h, fourcc, handles, pitches,
+							       offsets, mods, &fb->fb_id,
 							       DRM_MODE_FB_MODIFIERS) != 0) {
 					err = errno;
 					fb->fb_id = 0;
@@ -808,12 +843,43 @@ static const char *create_comp_fb(int fd, uint32_t w, uint32_t h, uint64_t m, st
 		snprintf(buf, buflen, "%s-%s", step, errno_name(err));
 	else
 		snprintf(buf, buflen, "%s", step);
-	fprintf(stderr, "composition-fb: modifier=0x%016" PRIx64 " fb=%" PRIu32 "x%" PRIu32
+	fprintf(stderr, "%s modifier=0x%016" PRIx64 " fb=%" PRIu32 "x%" PRIu32
 		" dumb=%" PRIu32 "x%" PRIu32 " pitch=%" PRIu32 " size=%" PRIu64
 		" afbc_size=%" PRIu64 ": %s\n",
-		m, w, h, l.dumb_w, l.dumb_h, (uint32_t)cd.pitch, (uint64_t)cd.size, l.afbc_size, buf);
+		what, m, w, h, l.dumb_w, l.dumb_h, (uint32_t)cd.pitch, (uint64_t)cd.size, l.afbc_size,
+		buf);
 	destroy_fb(fd, fb);
 	return buf;
+}
+
+/* The composition framebuffer of W x H, XR24, with modifier M: linear as
+ * create_fb, or an AFBC layout (create_afbc_fb, skip reason comp-layout,
+ * stderr line "composition-fb:"). */
+static const char *create_comp_fb(int fd, uint32_t w, uint32_t h, uint64_t m, struct real_fb *fb,
+				  char *buf, size_t buflen)
+{
+	if (m == DRM_FORMAT_MOD_LINEAR) {
+		const struct buffer cb = { .width = w, .height = h,
+					   .fourcc = DRM_FORMAT_XRGB8888,
+					   .modifier = DRM_FORMAT_MOD_LINEAR };
+		return create_fb(fd, &cb, fb, buf, buflen);
+	}
+	return create_afbc_fb(fd, w, h, DRM_FORMAT_XRGB8888, m, "comp-layout", "composition-fb:",
+			      fb, buf, buflen);
+}
+
+/* A frame-layer framebuffer: create_fb, or with the AFBC frame-layer opt-in
+ * and an AFBC modifier create_afbc_fb (skip reason afbc-layer-layout, stderr
+ * line "afbc-layer-fb: buffer=<id>"). */
+static const char *create_layer_fb(int fd, const struct file *f, const struct buffer *b,
+				   struct real_fb *fb, char *buf, size_t buflen)
+{
+	if (!buffer_is_afbc(f, b))
+		return create_fb(fd, b, fb, buf, buflen);
+	char what[48];
+	snprintf(what, sizeof(what), "afbc-layer-fb: buffer=%" PRIu32, b->id);
+	return create_afbc_fb(fd, b->width, b->height, b->fourcc, b->modifier,
+			      "afbc-layer-layout", what, fb, buf, buflen);
 }
 
 /* --- modeset opt-in -------------------------------------------------------- */
@@ -1244,7 +1310,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			print_skipped(r, index, fr, "unknown-buffer");
 			return;
 		}
-		const char *why = buffer_unsupported(b);
+		const char *why = buffer_unsupported(r->f, b);
 		if (why) {
 			print_skipped(r, index, fr, why);
 			return;
@@ -1304,7 +1370,8 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 				break;
 		if (k == n_fbs) {
 			fbs[k].file_id = id;
-			skip = create_fb(fd, find_buffer(r->f, id), &fbs[k], reason, sizeof(reason));
+			skip = create_layer_fb(fd, r->f, find_buffer(r->f, id), &fbs[k], reason,
+					       sizeof(reason));
 			if (skip)
 				break;
 			n_fbs++;
@@ -1560,6 +1627,8 @@ int main(int argc, char **argv)
 		else
 			fprintf(stderr, "composition-modifier: 0x%016" PRIx64 "\n", f.comp_modifier);
 	}
+	if (f.afbc_layers)
+		fputs("afbc-layers: on\n", stderr);
 
 	struct device dev;
 	if (device) {

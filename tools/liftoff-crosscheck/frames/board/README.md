@@ -213,6 +213,48 @@ Board run: `docs/liftoff-board-reterminal-2026-12-14.md` (TEST_ONLY only,
 plain mode, observed 2026-12-14). No fake-driver replay of this file was
 made.
 
+## nanopc-t6-rk3588-cluster-scaling.xcheck (11 frames) — not yet run on a board
+
+The Cluster 4x scaling check of leads L-c and L-d
+(`docs/liftoff-harness-leads-status.md`;
+`docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §3 and §8), written
+2026-12-18. **Not yet run on a board: no line of this file is a board
+result.** For `c/real/driver_real.c` only (`TEST_ONLY`); it carries
+`liftoff-afbc-layers on` (`c/real/PROTOCOL-real.md`, "AFBC frame-layer
+opt-in"), which the fake driver refuses as an unknown record, so this file
+has no fake-driver replay.
+
+Topology: the header and plane records of `nanopc-t6-rk3588.xcheck`
+(observed 2026-12-13, fresh probe; scaling, `max_source` and `zpos_now` read
+from source) unchanged except the origin line. Output 81 is the CRTC driving
+HDMI-A-1 (observed). The plane records carry the per-plane scaling the Rust
+side reads (Cluster 33/39/45/51 up/down `0x40000`, Esmart 57-75 `0x80000`;
+read from source), so no separate `scaling=` map is needed.
+
+Why AFBC: the Cluster planes list ARGB/XRGB only with Arm AFBC modifiers and
+the Esmart planes only linear (`docs/liftoff-board-nanopc-t6-2026-12-14.md`
+§3.3), so libliftoff offers an AFBC layer to Cluster planes only. Modifier
+`0x0800000000000041` (AFBC 16x16 + SPARSE): listed with AR24 and XR24 on the
+Cluster planes (observed 2026-12-13), picked for them by
+`scripts/afbc-modifier-pick.py` from the 2026-12-13 probe fixture, and the
+value of the 2026-12-15 AFBC composition-buffer run.
+
+| Frame | Layer (one per frame, dst at 0,0 on output 81) | Label |
+|---|---|---|
+| `afbc-up-x1`, `afbc-up-x2`, `afbc-up-x4`, `afbc-up-x5`, `afbc-up-x8` | AFBC AR24 128x128 to 128, 256, 512, 640, 1024 square | synthetic |
+| `afbc-down-x2`, `afbc-down-x4`, `afbc-down-x8` | AFBC AR24 1024x1024 to 512, 256, 128 square | synthetic |
+| `afbc-down-x5` | AFBC AR24 1280x1280 to 256x256 | synthetic |
+| `afbc-xr24-up-x4` | AFBC XR24 128x128 to 512x512 | synthetic |
+| `linear-up-x4` | linear AR24 128x128 to 512x512 (control: Esmart only) | synthetic |
+
+The down cases are there because the topology gives Cluster a 4x downscale
+limit (read from source). 4x is the Cluster limit of the topology; 5x and 8x
+lie beyond it. The Rust leg of `liftoff-crosscheck real` cannot make AFBC
+buffers (`src/real.rs`, linear only), so it skips the ten AFBC frames
+(`buffer-<id>-not-made`) and compares only `linear-up-x4`. This check is
+about libliftoff and the kernel. `c/real/selftest.sh` checks the file's
+`--dry-run` lines with and without the directive.
+
 ## Notes
 
 - Fake-driver results (both model settings) are not a finding of this item;

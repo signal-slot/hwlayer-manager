@@ -8,8 +8,10 @@
 # modifier (lines, header line, refusals, the AFBC layout arithmetic, compared
 # with afbc_probe's when cargo is found), the apply-repeat opt-in (lines with
 # it and without it, alone and with the other opt-ins; refusals; the
-# statistics through --apply-stats), and that a
-# non-DRM node (/dev/null) is refused before any frame line.
+# statistics through --apply-stats), the AFBC frame-layer opt-in (lines with
+# it on, off and absent, alone and with the other opt-ins; refusals; the
+# layout arithmetic of AFBC layer sizes; the RK3588 Cluster scaling board
+# file), and that a non-DRM node (/dev/null) is refused before any frame line.
 #
 # Set LIFTOFF_REAL_DRIVER to a built host driver to skip the build.
 # Needs $TMPDIR (not /tmp), a C compiler and libdrm headers. Not run in CI.
@@ -269,7 +271,8 @@ done
 # afbc_probe layout): kernel_min_size must equal afbc_size, so the two
 # implementations of the kernel's size rule cannot drift apart.
 if command -v cargo >/dev/null 2>&1; then
-	for c in "1920 1080 0x0800000000000041" "1920 1080 0x0800000000000002" "1366 768 0x0800000000000001"; do
+	for c in "1920 1080 0x0800000000000041" "1920 1080 0x0800000000000002" "1366 768 0x0800000000000001" \
+		"128 128 0x0800000000000041" "1280 1280 0x0800000000000041"; do
 		read -r w h m <<<"$c"
 		rust="$(cargo run -q --manifest-path "$here/../../../../Cargo.toml" -p composition-drm \
 			--example afbc_probe -- layout "$w" "$h" "$m" 2>"$scratch/err" |
@@ -363,6 +366,156 @@ stats_case "apply_n=100 apply_med_ns=50 apply_min_ns=1 apply_max_ns=100 apply_p1
 stats_case "apply_n=1000 apply_med_ns=500 apply_min_ns=1 apply_max_ns=1000 apply_p10_ns=100 apply_p90_ns=900" $(seq 1 1000)
 stats_case "apply_n=3 apply_med_ns=4611686018427387904 apply_min_ns=1 apply_max_ns=9223372036854775807 apply_p10_ns=1 apply_p90_ns=9223372036854775807" \
 	9223372036854775807 4611686018427387904 1
+
+# 3h. AFBC frame-layer opt-in (PROTOCOL-real.md, "AFBC frame-layer opt-in"):
+#     with "liftoff-afbc-layers on" a buffer with an Arm AFBC modifier that
+#     afbc_block takes (16x16 or 32x8, not TILED), a 32 bpp single-plane
+#     format and a size with an AFBC layout is made (dry run: skipped:dry-run);
+#     other AFBC cases are skipped:afbc-layer-layout or keep their old reason.
+#     With "off" or without the line the lines are those of the driver before
+#     the opt-in (unsupported-modifier). The AFBC buffer itself (ADDFB2 with
+#     DRM_MODE_FB_MODIFIERS, IN_FORMATS) needs a device.
+afbc_input="$scratch/afbc.xcheck"
+cat >"$afbc_input" <<'XCHECK'
+xcheck 1
+origin synthetic 2026-12-18 self-test frames of the AFBC frame-layer opt-in, imitates no device
+liftoff-afbc-layers on
+output 40 1920 1080 60000
+buffer 100 1920 1080 XR24 0x0
+buffer 110 128 128 AR24 0x0800000000000041
+buffer 111 256 64 XR24 0x0800000000000002
+buffer 112 64 64 AR30 0x0800000000000001
+buffer 113 128 128 AR24 0x0800000000000101
+buffer 114 128 128 AR24 0x0800000000000003
+buffer 115 64 64 RG16 0x0800000000000001
+buffer 116 64 64 NV12 0x0800000000000001
+buffer 117 70000 16 AR24 0x0800000000000001
+buffer 118 0 128 AR24 0x0800000000000001
+buffer 119 128 128 AR24 0x0100000000000001
+buffer 120 128 128 AR24 0x0b00000000000001
+frame up-x4 output=40
+  layer buffer=110 src=0,0,128,128 dst=0,0,512,512 z=0
+end
+frame mixed output=40
+  layer buffer=100 src=0,0,1920,1080 dst=0,0,1920,1080 z=0
+  layer buffer=111 src=0,0,256,64 dst=0,0,256,64 z=1
+  layer buffer=110 src=0,0,128,128 dst=0,0,128,128 z=2
+end
+frame ar30 output=40
+  layer buffer=112 src=0,0,64,64 dst=0,0,64,64 z=0
+end
+frame tiled output=40
+  layer buffer=113 src=0,0,128,128 dst=0,0,128,128 z=0
+end
+frame block-64x4 output=40
+  layer buffer=114 src=0,0,128,128 dst=0,0,128,128 z=0
+end
+frame rg16 output=40
+  layer buffer=115 src=0,0,64,64 dst=0,0,64,64 z=0
+end
+frame nv12 output=40
+  layer buffer=116 src=0,0,64,64 dst=0,0,64,64 z=0
+end
+frame too-wide output=40
+  layer buffer=117 src=0,0,1920,16 dst=0,0,1920,16 z=0
+end
+frame empty-afbc output=40
+  layer buffer=118 src=0,0,0,128 dst=0,0,0,128 z=0
+end
+frame non-arm output=40
+  layer buffer=119 src=0,0,128,128 dst=0,0,128,128 z=0
+end
+frame non-afbc-arm output=40
+  layer buffer=120 src=0,0,128,128 dst=0,0,128,128 z=0
+end
+XCHECK
+afbc_on="frame 0 up-x4 liftoff verdict=skipped:dry-run placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 1 mixed liftoff verdict=skipped:dry-run placed=0/3 planes=0:-,1:-,2:- composed=- apply_ns=0 test_ns=0
+frame 2 ar30 liftoff verdict=skipped:dry-run placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 3 tiled liftoff verdict=skipped:unsupported-modifier placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 4 block-64x4 liftoff verdict=skipped:unsupported-modifier placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 5 rg16 liftoff verdict=skipped:afbc-layer-layout placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 6 nv12 liftoff verdict=skipped:afbc-layer-layout placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 7 too-wide liftoff verdict=skipped:afbc-layer-layout placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 8 empty-afbc liftoff verdict=skipped:empty-buffer placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 9 non-arm liftoff verdict=skipped:unsupported-modifier placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+frame 10 non-afbc-arm liftoff verdict=skipped:unsupported-modifier placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0
+done frames=11"
+# Off or absent: every AFBC buffer is unsupported-modifier, as before the
+# opt-in (frames 0-8; 9 and 10 are not AFBC the driver takes).
+afbc_off="$(sed '/^frame [0-8] /s/verdict=skipped:[a-z0-9-]*/verdict=skipped:unsupported-modifier/' <<<"$afbc_on")"
+rc=0
+out="$("$driver" --dry-run "$afbc_input" 2>"$scratch/err")" || rc=$?
+check "afbc layers on: --dry-run lines" "0 $afbc_on" "$rc $out"
+check "afbc layers on: header line" "afbc-layers: on" "$(cat "$scratch/err")"
+bad=""
+while IFS= read -r line; do
+	case "$line" in
+	"done "*) ;;
+	*) [[ "$line" =~ $re ]] || bad="$line" ;;
+	esac
+done <<<"$out"
+check "afbc layers on: line grammar" "" "$bad"
+sed 's/^liftoff-afbc-layers on$/liftoff-afbc-layers off/' "$afbc_input" >"$scratch/afbc-off.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/afbc-off.xcheck" 2>"$scratch/err")" || rc=$?
+check "afbc layers off: --dry-run lines" "0 $afbc_off" "$rc $out"
+check "afbc layers off: stderr empty" "" "$(cat "$scratch/err")"
+grep -v '^liftoff-afbc-layers' "$afbc_input" >"$scratch/afbc-absent.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/afbc-absent.xcheck" 2>"$scratch/err")" || rc=$?
+check "afbc layers absent: --dry-run lines" "0 $afbc_off" "$rc $out"
+check "afbc layers absent: stderr empty" "" "$(cat "$scratch/err")"
+# Files without AFBC buffers: the same lines with the opt-in on (section 2's
+# input, whose 0x0100000000000001 buffer is not Arm AFBC, and the composition
+# and modeset inputs).
+with_rep "liftoff-afbc-layers on" "$input" "$scratch/afbc-plain.xcheck"
+out="$("$driver" --dry-run "$scratch/afbc-plain.xcheck" 2>"$scratch/err")" || true
+check "afbc layers on, no AFBC buffer: --dry-run lines" "$expected" "$out"
+with_rep "liftoff-afbc-layers on" "$comp_input" "$scratch/afbc-comp.xcheck"
+out="$("$driver" --dry-run "$scratch/afbc-comp.xcheck" 2>"$scratch/err")" || true
+check "afbc layers and composition layer on: --dry-run lines" "$comp_on" "$out"
+with_rep "liftoff-afbc-layers on" "$ms_input" "$scratch/afbc-ms.xcheck"
+out="$("$driver" --dry-run "$scratch/afbc-ms.xcheck" 2>"$scratch/err")" || true
+check "afbc layers and modeset on: --dry-run lines" "$ms_lines" "$out"
+# With every opt-in on: comp= and apply_n= are added as without this one.
+with_rep "liftoff-composition-layer on\nliftoff-composition-modifier 0x0800000000000041\nliftoff-modeset on\nliftoff-apply-repeat 3" \
+	"$afbc_input" "$scratch/afbc-all.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/afbc-all.xcheck" 2>"$scratch/err")" || rc=$?
+check "afbc layers with every opt-in on: --dry-run lines" \
+	"0 $(sed '/^frame/s/$/ comp=- apply_n=0/' <<<"$afbc_on")" "$rc $out"
+check "afbc layers with every opt-in on: header lines" \
+	"composition-modifier: 0x0800000000000041
+afbc-layers: on" "$(cat "$scratch/err")"
+# The new skip reason fits the grammar.
+line="frame 0 f liftoff verdict=skipped:afbc-layer-layout placed=0/1 planes=0:- composed=- apply_ns=0 test_ns=0"
+[[ "$line" =~ $re ]] && r=ok || r=bad
+check "grammar: skipped:afbc-layer-layout" ok "$r"
+# The RK3588 Cluster scaling board file (frames/board/): every frame is made
+# with the opt-in (dry run); without the line its 10 AFBC frames are
+# unsupported-modifier and the linear control frame is not.
+board="$here/../../frames/board/nanopc-t6-rk3588-cluster-scaling.xcheck"
+verdicts() { sed -n 's/^frame .* verdict=skipped:\([a-z-]*\) .*/\1/p' | sort | uniq -c | sort -rn | sed 's/^ *//'; }
+rc=0
+out="$("$driver" --dry-run "$board" 2>"$scratch/err")" || rc=$?
+check "cluster scaling file: --dry-run verdicts" "0 11 dry-run" "$rc $(verdicts <<<"$out")"
+check "cluster scaling file: done line" "done frames=11" "$(tail -n1 <<<"$out")"
+grep -v '^liftoff-afbc-layers' "$board" >"$scratch/board-absent.xcheck"
+out="$("$driver" --dry-run "$scratch/board-absent.xcheck" 2>"$scratch/err")" || true
+check "cluster scaling file without the opt-in: verdicts" "10 unsupported-modifier
+1 dry-run" "$(verdicts <<<"$out")"
+
+# 3i. AFBC layer layout (no device): the same arithmetic as the composition
+#     buffer (afbc_layout, 32 bpp), so --composition-layout gives it; sizes of
+#     the board file's AFBC buffers and of the self-test input.
+layout_case 128x128 0x0800000000000041 "aligned=128x128 n=64 afbc_size=66560 pitch=512 dumb=128x130"
+layout_case 1024x1024 0x0800000000000041 "aligned=1024x1024 n=4096 afbc_size=4259840 pitch=4096 dumb=1024x1040"
+layout_case 1280x1280 0x0800000000000041 "aligned=1280x1280 n=6400 afbc_size=6656000 pitch=5120 dumb=1280x1300"
+layout_case 256x64 0x0800000000000002 "aligned=256x64 n=64 afbc_size=66560 pitch=1024 dumb=256x65"
+rc=0
+"$driver" --composition-layout 70000x16 0x0800000000000001 >"$scratch/out" 2>"$scratch/err" || rc=$?
+check "layout refused: 70000x16 (afbc-layer-layout in the dry run)" "1 " "$rc $(cat "$scratch/out")"
 
 # 4. Argument handling: exit 2 and a usage line, nothing on stdout.
 usage_case() { # NAME args...
@@ -474,6 +627,22 @@ sed 's/^frame video output=40$/&\nliftoff-apply-repeat 3/' "$input" >"$scratch/b
 fatal_case "apply repeat: inside a frame" "liftoff-apply-repeat after a frame" --dry-run "$scratch/bad-rep.xcheck"
 sed 's/^frame video output=40$/liftoff-apply-repeat 3\n&/' "$input" >"$scratch/bad-rep.xcheck"
 fatal_case "apply repeat: between frames" "liftoff-apply-repeat after a frame" --dry-run "$scratch/bad-rep.xcheck"
+
+bad_afbc() { # NAME STDERR-PATTERN FILE
+	fatal_case "afbc layers: $1" "$2" --dry-run "$3"
+}
+for v in yes ON 1 "" "on off" 0x0800000000000041; do
+	sed "s/^liftoff-afbc-layers on\$/liftoff-afbc-layers $v/" "$afbc_input" >"$scratch/bad-afbc.xcheck"
+	bad_afbc "value '$v'" "liftoff-afbc-layers needs on or off" "$scratch/bad-afbc.xcheck"
+done
+sed 's/^liftoff-afbc-layers on$/&\nliftoff-afbc-layers off/' "$afbc_input" >"$scratch/bad-afbc.xcheck"
+bad_afbc "twice" "second liftoff-afbc-layers" "$scratch/bad-afbc.xcheck"
+sed '/^liftoff-afbc-layers/d; $a liftoff-afbc-layers on' "$afbc_input" >"$scratch/bad-afbc.xcheck"
+bad_afbc "after a frame" "liftoff-afbc-layers after a frame" "$scratch/bad-afbc.xcheck"
+sed '/^liftoff-afbc-layers/d; s/^frame mixed output=40$/&\nliftoff-afbc-layers on/' "$afbc_input" >"$scratch/bad-afbc.xcheck"
+bad_afbc "inside a frame" "liftoff-afbc-layers after a frame" "$scratch/bad-afbc.xcheck"
+sed '/^liftoff-afbc-layers/d; s/^frame mixed output=40$/liftoff-afbc-layers on\n&/' "$afbc_input" >"$scratch/bad-afbc.xcheck"
+bad_afbc "between frames" "liftoff-afbc-layers after a frame" "$scratch/bad-afbc.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"
