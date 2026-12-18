@@ -84,6 +84,24 @@ fi
 "$tool" --comp --modeset --edge accept --crtc 82 "$work/in.xcheck" "$work/cc.xcheck" && grep -qx 'output 82 1920 1080 60000' "$work/cc.xcheck" && grep -qx 'liftoff-composition-layer on' "$work/cc.xcheck" && grep -qx 'profile generic edge=accept' "$work/cc.xcheck" && ok "--crtc combined with --comp --modeset --edge" || bad "--crtc combined"
 "$tool" --blend premul --crtc 81 "$dk" "$work/dk81.xcheck" 2>/dev/null; [ -s "$work/dk81.xcheck" ] && ! grep -q 'blend=opaque' "$work/dk81.xcheck" && grep -q '^frame .* output=81$' "$work/dk81.xcheck" && ok "--crtc combined with --blend" || bad "--crtc with --blend"
 
+# 2e. --apply-repeat N: line after origin, after the other directives, once.
+"$tool" --apply-repeat 20 "$work/in.xcheck" "$work/ar.xcheck" || bad "--apply-repeat run"
+got=$(nocomment "$work/ar.xcheck" | sed 's/^origin .*/origin/')
+exp=$(printf 'xcheck 1\norigin\nliftoff-apply-repeat 20\nprofile generic\noutput 1 1920 1080 60000')
+[ "$got" = "$exp" ] && ok "--apply-repeat alone" || { bad "--apply-repeat alone"; echo "$got"; }
+"$tool" --comp --modeset --apply-repeat 1000 "$work/in.xcheck" "$work/ar2.xcheck" || bad "--apply-repeat combined run"
+got=$(nocomment "$work/ar2.xcheck" | sed 's/^origin .*/origin/')
+exp=$(printf 'xcheck 1\norigin\nliftoff-composition-layer on\nliftoff-modeset on\nliftoff-apply-repeat 1000\nprofile generic\noutput 1 1920 1080 60000')
+[ "$got" = "$exp" ] && ok "--apply-repeat combined, once, after origin" || { bad "--apply-repeat combined"; echo "$got"; }
+grep -q '^# Variant copy.*liftoff-apply-repeat 1000' "$work/ar2.xcheck" && ok "--apply-repeat named in variant comment" || bad "--apply-repeat comment"
+refuses "already apply-repeat" --apply-repeat 5 "$work/ar.xcheck" "$work/x.xcheck"
+refuses "apply-repeat zero" --apply-repeat 0 "$work/in.xcheck" "$work/x.xcheck"
+refuses "apply-repeat 1001" --apply-repeat 1001 "$work/in.xcheck" "$work/x.xcheck"
+refuses "apply-repeat non-numeric" --apply-repeat abc "$work/in.xcheck" "$work/x.xcheck"
+refuses "apply-repeat leading zero" --apply-repeat 05 "$work/in.xcheck" "$work/x.xcheck"
+refuses "apply-repeat negative" --apply-repeat -3 "$work/in.xcheck" "$work/x.xcheck"
+refuses "apply-repeat missing value" --apply-repeat
+
 # 3. refusals
 refuses "crtc non-numeric" --crtc abc "$sr" "$work/x.xcheck"
 refuses "crtc empty" --crtc "" "$sr" "$work/x.xcheck"

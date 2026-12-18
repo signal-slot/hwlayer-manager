@@ -4,12 +4,12 @@
 set -u
 
 usage() {
-    echo "usage: ${0##*/} [--comp [--comp-modifier 0xHEX]] [--modeset] [--edge strict|clip|accept] [--blend premul] [--crtc ID] IN.xcheck OUT.xcheck" >&2
+    echo "usage: ${0##*/} [--comp [--comp-modifier 0xHEX]] [--modeset] [--apply-repeat N] [--edge strict|clip|accept] [--blend premul] [--crtc ID] IN.xcheck OUT.xcheck" >&2
     exit 2
 }
 die() { echo "${0##*/}: $*" >&2; exit 2; }
 
-comp=0 modeset=0 edge= blend= cmod= crtc=
+comp=0 modeset=0 edge= blend= cmod= crtc= arep=
 while [ $# -gt 0 ]; do
     case $1 in
     --comp) comp=1 ;;
@@ -20,6 +20,12 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     --modeset) modeset=1 ;;
+    --apply-repeat)
+        [ $# -ge 2 ] || usage
+        arep=$2
+        [[ $arep =~ ^[1-9][0-9]{0,3}$ ]] && [ "$arep" -le 1000 ] || die "bad --apply-repeat '$arep' (want a decimal count from 1 to 1000)"
+        shift
+        ;;
     --edge)
         [ $# -ge 2 ] || usage
         edge=$2
@@ -48,7 +54,7 @@ done
 [ $# -eq 2 ] || usage
 in=$1 out=$2
 [ -z "$cmod" ] || [ "$comp" = 1 ] || die "--comp-modifier needs --comp"
-[ $((comp + modeset)) -gt 0 ] || [ -n "$edge" ] || [ -n "$blend" ] || [ -n "$crtc" ] || die "no variant asked for (--comp, --modeset, --edge, --blend or --crtc)"
+[ $((comp + modeset)) -gt 0 ] || [ -n "$arep" ] || [ -n "$edge" ] || [ -n "$blend" ] || [ -n "$crtc" ] || die "no variant asked for (--comp, --modeset, --apply-repeat, --edge, --blend or --crtc)"
 case $in in *.xcheck) ;; *) die "input must be a .xcheck file: $in" ;; esac
 case $out in *.xcheck) ;; *) die "output must be a .xcheck file: $out" ;; esac
 [ -f "$in" ] || die "no such input file: $in"
@@ -64,6 +70,9 @@ if [ -n "$cmod" ] && grep -q '^liftoff-composition-modifier\([[:space:]]\|$\)' "
 fi
 if [ "$modeset" = 1 ] && grep -q '^liftoff-modeset\([[:space:]]\|$\)' "$in"; then
     die "input already has liftoff-modeset"
+fi
+if [ -n "$arep" ] && grep -q '^liftoff-apply-repeat\([[:space:]]\|$\)' "$in"; then
+    die "input already has liftoff-apply-repeat"
 fi
 if [ -n "$edge" ] && ! grep -q '^profile[[:space:]]' "$in"; then
     die "--edge needs a profile line in the input"
@@ -81,19 +90,21 @@ variant=
 [ "$comp" = 1 ] && variant="$variant liftoff-composition-layer on;"
 [ -n "$cmod" ] && variant="$variant liftoff-composition-modifier $cmod;"
 [ "$modeset" = 1 ] && variant="$variant liftoff-modeset on;"
+[ -n "$arep" ] && variant="$variant liftoff-apply-repeat $arep;"
 [ -n "$edge" ] && variant="$variant profile edge=$edge;"
 [ -n "$blend" ] && variant="$variant layer blend=$blend on every layer;"
 [ -n "$crtc" ] && variant="$variant output and frame output= rewritten to CRTC $crtc;"
 variant=${variant%;}
 
 tmp=$(mktemp "${out}.XXXXXX") || die "cannot write $out"
-awk -v comp="$comp" -v modeset="$modeset" -v edge="$edge" -v blend="$blend" -v cmod="$cmod" -v crtc="$crtc" -v variant="$variant" '
+awk -v comp="$comp" -v modeset="$modeset" -v edge="$edge" -v blend="$blend" -v cmod="$cmod" -v crtc="$crtc" -v arep="$arep" -v variant="$variant" '
 /^origin([ \t]|$)/ && !done {
     print
     print "# Variant copy (liftoff-frame-variant.sh):" variant ". Frames and topology unchanged."
     if (comp) print "liftoff-composition-layer on"
     if (cmod != "") print "liftoff-composition-modifier " cmod
     if (modeset) print "liftoff-modeset on"
+    if (arep != "") print "liftoff-apply-repeat " arep
     done = 1
     next
 }
