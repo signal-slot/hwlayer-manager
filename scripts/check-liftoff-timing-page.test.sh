@@ -1,5 +1,7 @@
 #!/bin/bash
 # Self-test of scripts/check-liftoff-timing-page.sh (synthetic pages, host only).
+# Uses bash features ($'..'); re-exec under bash when started with sh.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
 chk="$here/check-liftoff-timing-page.sh"
 [ -n "${TMPDIR:-}" ] || { echo "TMPDIR not set" >&2; exit 2; }
@@ -58,9 +60,14 @@ append() { # NAME REASON TEXT
 	expect "$1" 1 "$2" "$P"
 }
 
-mkdir -p "$d/none/docs"
+# Hermetic no-page case: a copy of the lint in a scratch tree whose docs/ is
+# empty, so the result does not depend on the pages merged in the real docs/.
+mkdir -p "$d/none/docs" "$d/none/scripts"
+cp "$chk" "$d/none/scripts/"
 good "$P"; expect "good timing page" 0 "PASS .*(f)" "$P"
-expect "no page found: SKIP" 0 "^SKIP" 
+real_chk=$chk; chk="$d/none/scripts/check-liftoff-timing-page.sh"
+expect "no page found: SKIP" 0 "^SKIP"
+chk=$real_chk
 expect "unknown option" 2 "" --bogus
 expect "missing page" 1 "page not found" "$d/nothing.md"
 cp "$P" "$d/notes.md"; expect "bad file name" 1 "file name must be" "$d/notes.md"
