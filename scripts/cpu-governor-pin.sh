@@ -10,6 +10,7 @@
 # Output: '# date: <ISO8601>' then 'GOVERNOR key=value', 'PIN ...', 'RESTORE ...'.
 # A missing file gives 'not available'. No serial number or host identity is read.
 # These lines are run context, not metrics.
+# restore writes only the governor; min/max are never written, a moved value is a NOTE.
 # Exit: 0 ok (also PIN not-allowed), 1 PIN fail / RESTORE FAIL, 2 usage;
 #       'run' exits with the status of CMD.
 
@@ -25,7 +26,7 @@ while [ $# -gt 0 ]; do
     --sysfs) [ $# -ge 2 ] || die "--sysfs needs a directory"; root=$2; shift 2 ;;
     --governor) [ $# -ge 2 ] || die "--governor needs a value"; gov=$2; shift 2 ;;
     --state) [ $# -ge 2 ] || die "--state needs a file"; state=$2; shift 2 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     --) shift; break ;;
     record|pin|restore|run)
         [ -z "$sub" ] || die "unexpected argument: $1"
@@ -56,7 +57,7 @@ write_val() {
         # shellcheck disable=SC2086 # the prefix is a command with arguments
         printf '%s\n' "$2" | $GOVERNOR_SUDO tee "$1" >/dev/null 2>&1
     else
-        printf '%s\n' "$2" > "$1" 2>/dev/null
+        { printf '%s\n' "$2" > "$1"; } 2>/dev/null
     fi
 }
 
@@ -98,21 +99,41 @@ do_record() {
     return 0
 }
 
-# restore_one POLICY GOV MIN MAX -> 0 ok, else prints detail to stdout.
+# restore_one POLICY GOV MIN MAX: writes the governor back every time (pin
+# changes only the governor). scaling_min_freq/max_freq are never written: the
+# script does not change them, and the kernel may move them on its own, so a
+# write of the recorded value would leave a user frequency request behind. A
+# value that differs from the record gives a 'NOTE ...' line. Output: NOTE lines
+# and, on failure, a final 'FAIL <policy> <what>' line. Returns 1 on failure.
 restore_one() {
     d=$pdir/$1
     bad=
-    if [ "$2" != "not available" ] && [ "$(read_val "$d/scaling_governor")" != "$2" ]; then
+    if [ "$2" != "not available" ]; then
         set_read "$d/scaling_governor" "$2" || bad="$bad governor"
     fi
-    if [ "$3" != "not available" ] && [ "$(read_val "$d/scaling_min_freq")" != "$3" ]; then
-        set_read "$d/scaling_min_freq" "$3" || bad="$bad min_freq"
-    fi
-    if [ "$4" != "not available" ] && [ "$(read_val "$d/scaling_max_freq")" != "$4" ]; then
-        set_read "$d/scaling_max_freq" "$4" || bad="$bad max_freq"
-    fi
-    [ -z "$bad" ] || { printf '%s%s' "$1" "$bad"; return 1; }
+    for kv in "min_freq:$3" "max_freq:$4"; do
+        k=${kv%%:*}
+        want=${kv#*:}
+        [ "$want" != "not available" ] || continue
+        now=$(read_val "$d/scaling_$k")
+        [ "$now" = "$want" ] || echo "NOTE $1 $k moved since record (recorded $want, now $now); not written"
+    done
+    [ -z "$bad" ] || { printf 'FAIL %s%s\n' "$1" "$bad"; return 1; }
     return 0
+}
+
+# restore_report POLICY GOV MIN MAX PREFIX: prints NOTE lines as they are and
+# failures as 'PREFIX <detail>'; returns 1 on failure.
+restore_report() {
+    rr=0
+    out=$(restore_one "$1" "$2" "$3" "$4") || rr=1
+    printf '%s\n' "$out" | while IFS= read -r l; do
+        case $l in
+        NOTE*) echo "$l" ;;
+        FAIL\ *) echo "$5 ${l#FAIL }" ;;
+        esac
+    done
+    return $rr
 }
 
 do_restore() {
@@ -122,8 +143,7 @@ do_restore() {
     while IFS='|' read -r p g mn mx; do
         case $p in policy[0-9]*) ;; *) continue ;; esac
         n=$((n + 1))
-        if det=$(restore_one "$p" "$g" "$mn" "$mx"); then :
-        else echo "RESTORE FAIL $det"; rfail=1; fi
+        restore_report "$p" "$g" "$mn" "$mx" "RESTORE FAIL" || rfail=1
     done < "$state"
     [ "$rfail" = 0 ] || return 1
     echo "RESTORE ok"
@@ -172,10 +192,8 @@ do_pin() {
             for q in $written; do
                 while IFS='|' read -r sp sg smn smx; do
                     [ "$sp" = "$q" ] || continue
-                    if det=$(restore_one "$sp" "$sg" "$smn" "$smx"); then
+                    if restore_report "$sp" "$sg" "$smn" "$smx" "PIN rollback-FAIL"; then
                         echo "PIN rolled-back $q"
-                    else
-                        echo "PIN rollback-FAIL $det"
                     fi
                 done < "$state"
             done
