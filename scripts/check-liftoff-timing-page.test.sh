@@ -100,8 +100,8 @@ append "(e) two boards one figure" "two different boards" "$B 3 ms and ok3572-c 
 append "(e) nanopc-t6-2 is its own board" "two different boards" "$B 3 ms and nanopc-t6-2 4 ms observed ($B, $D)."
 good "$P"; printf '\nNo speed claim: %s 3 ms and ok3572-c 4 ms, observed (%s, %s).\n' "$B" "$B" "$D" >>"$P"
 expect "(e) exemption with no ... claim" 0 "" "$P"
-append "(f) IPv4" "(f)" "Board at 10.20.30.40 here."
-append "(f) .ts.net" "(f)" "Host board1.tail1234.ts.net here."
-append "(f) MAC" "(f)" "MAC aa:bb:cc:dd:ee:ff here."
+append "(f) IPv4" "(f)" "Board at 10.20.30"".40 here."
+append "(f) .ts.net" "(f)" "Host board1.tail1234.ts"".net here."
+append "(f) MAC" "(f)" "MAC aa:bb:cc:dd:ee:""ff here."
 
 exit "$fail"
