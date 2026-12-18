@@ -1,0 +1,25 @@
+Restore record of docs/liftoff-board-sweep-reterminal-2026-12-18.md (board work on 2026-12-18 UTC)
+
+STEP 0, before the run (2026-12-18 15:40Z to 15:42Z):
+- leftover harness processes (driver_real, liftoff-crosscheck, real): none found, none killed
+- leftover runner work directories (/tmp/liftoff-board.*): one, liftoff-board.nZaWA8, dated
+  2026-12-18 08:20Z to 08:23Z (file times), holding a self-extracting driver_real stand-in, its
+  unpacked driver_real.bin, frames.xcheck, display-guard.sh, a partial liftoff.out and driver.err;
+  no result.txt; no process alive. Left by an earlier, interrupted run of a runner on this board
+  (inferred from its contents). Recorded in conditions-before.txt (harness-dirs), then removed
+  with sudo -n rm -rf. Nothing else was changed.
+- display units: slint-launcher inactive, disabled (stopped and disabled on purpose by the board
+  owner so that work can take DRM master); weston: no such unit; display-manager: no such unit;
+  getty@tty1 active; no process on /dev/dri/*. This is the state of the 2026-12-16 sweep page and
+  the 35-frame pages; it is the state to restore, so the launcher was NOT started.
+- conditions-before.txt: the full read-only state (taken before the removal)
+
+STEP 4, after both passes (2026-12-18 16:05Z):
+- harness processes: 0; runner work directories: none
+- slint-launcher inactive, disabled (as found); weston and display-manager: no such unit;
+  getty@tty1 active; no process on /dev/dri/*; DSI-1 and HDMI-A-1 connected, HDMI-A-2
+  disconnected (as found)
+- conditions-after.txt; diff against conditions-before.txt: date, uptime, load average, current
+  CPU frequency, and harness-dirs (the leftover directory removed in step 0)
+
+restore: ok
