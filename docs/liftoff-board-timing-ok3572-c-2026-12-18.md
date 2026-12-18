@@ -141,3 +141,23 @@ python3 -I scripts/liftoff-apply-timing.py --board ok3572-c --date 2026-12-18 RA
 ```
 
 The host session wrapper ran the Weston restore, the end of the pin run and the `after` reads on every exit path (an EXIT trap). The runner redacted what it fetched. All other raw files went through `scripts/redact-board-log.sh`, which made no change. Host paths in `dry-run.txt` were replaced by `BIN`, `FRAMES` and `RAW`. `scripts/check-no-board-secrets.sh` and `scripts/check-liftoff-timing-page.sh` were run on this page and the raw directory before the commit.
+
+## Board state after the session — observed (ok3572-c, 2026-12-18)
+
+A read-only check over ssh after the session, followed by one write, against the as-found record in §2 and §3. Sources: the kernel's `scaling_governor`, `scaling_min_freq`, `scaling_max_freq`, `cpuinfo_min_freq` and `cpuinfo_max_freq` files for each cpufreq policy, and `pgrep -a weston`. All values in kHz.
+
+| Policy | governor | scaling min | scaling max | cpuinfo min / max |
+|---|---|---|---|---|
+| policy0 (before the write) | schedutil | 408000 | 2112000 | 408000 / 2112000 |
+| policy4 (before the write) | schedutil | 1800000, then 1416000 on later reads | 2112000 | 408000 / 2112000 |
+| policy6 (before the write) | schedutil | 408000 | 2208000 | 408000 / 2208000 |
+| policy0 (after) | schedutil | 408000 | 2112000 | 408000 / 2112000 |
+| policy4 (after) | schedutil | 1416000, 1608000 or 1008000, varying by read | 2112000 | 408000 / 2112000 |
+| policy6 (after) | schedutil | 408000 | 2208000 | 408000 / 2208000 |
+
+- **Governor:** `schedutil` on all three policies, as found. Nothing to set back.
+- **Max limits:** equal to `cpuinfo_max_freq` on all three policies, as found.
+- **Min limits:** policy0 and policy6 are at `cpuinfo_min_freq`. policy4's `scaling_min_freq` is not stable: in about 40 s of reads it showed 1800000, 1416000, 1608000 and 1008000. It also varied before the session (§3: 1608000 and 1416000), so the kernel moves it. This confirms the §3 finding: the `RESTORE FAIL policy4 min_freq` was a **false alarm**. `restore` compared against a value that the kernel changes by itself. The explanation is the one of plan item governor-restore-fix. I did not read that item's change, so the wording here is the page's own §3 reading.
+- **What was changed:** one write, `408000` to policy4's `scaling_min_freq` (`cpuinfo_min_freq`; the as-found user request is not recorded). Its purpose was to make sure no user request of the session (§3 saved 1416000) remains. The write is the same one §3 made at 19:42Z, so the visible min values did not change because of it (**inferred**; a user request cannot be read separately from the kernel's effective value). No governor, max limit or other policy was written.
+- **Weston:** running, `/usr/bin/weston` with `weston-keyboard` and `weston-desktop-shell`, the same process ids as after the restore in §2. It was not restarted.
+- Not checked in this section: connector and CRTC state.
