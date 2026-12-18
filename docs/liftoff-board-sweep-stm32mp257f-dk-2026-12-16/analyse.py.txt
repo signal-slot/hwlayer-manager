@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Host analysis of the result.txt / liftoff.out files of one sweep run (task scratch)."""
+import collections
+import glob
+import os
+import re
+import sys
+
+root = sys.argv[1]
+timeout_ns = int(sys.argv[2])
+fam_order = ["alpha0", "fill", "fmt", "rand", "scale", "tie", "zperm"]
+classes = collections.defaultdict(collections.Counter)
+raw = collections.defaultdict(collections.Counter)
+timeouts = []
+adv_ref = collections.Counter()  # final request refused: advise=reject
+adv_inside = collections.Counter()  # kernel refusals inside the search: advise_refusals on a frame
+eng_ref = collections.Counter()  # final request refused: engine=reject after a TEST_ONLY was sent
+eng_inside = collections.Counter()  # engine_refusals on a frame
+lo_ref = collections.Counter()
+adv_req = eng_req = lo_req = 0
+eng_static = collections.Counter()
+skips = collections.Counter()
+lo_verdicts = collections.Counter()
+max_apply = (0, "")
+comp_used = collections.Counter()
+placed_all = collections.Counter()
+n = 0
+for d in sorted(glob.glob(os.path.join(root, "*", "result.txt"))):
+    for line in open(d):
+        if not line.startswith("frame "):
+            continue
+        n += 1
+        kv = dict(re.findall(r"(\w+)=(\S+)", line))
+        name = line.split()[2]
+        fam = name.split(".")[0]
+        cls = kv.get("class")
+        raw[fam][cls] += 1
+        lv = kv.get("liftoff", "-")
+        lo_verdicts[lv.split(":")[0] + (":" + lv.split(":")[1] if lv.startswith("skipped") else "")] += 1
+        apply_ns = int(kv.get("liftoff_apply_ns", "0"))
+        if apply_ns > max_apply[0]:
+            max_apply = (apply_ns, name)
+        if "skipped" in kv:
+            skips["real:" + re.sub(r"buffer-\d+-", "buffer-N-", kv["skipped"])] += 1
+        if lv.startswith("accept") or lv.startswith("reject"):
+            lo_req += 1
+            if lv.startswith("reject"):
+                lo_ref[lv] += 1
+        if apply_ns >= timeout_ns and not cls.startswith("not-compared"):
+            classes[fam]["liftoff-timeout"] += 1
+            timeouts.append((name, apply_ns, cls))
+        else:
+            classes[fam][cls] += 1
+        if "advise" in kv:
+            adv_req += 1
+            if kv["advise"].startswith("reject"):
+                adv_ref[(name, kv["advise"], kv.get("advise_refusals", "-"))] += 1
+            r = kv.get("advise_refusals", "-")
+            if r != "-":
+                adv_inside[(name, "advise=" + kv["advise"].split(":")[0], r)] += 1
+        if "engine" in kv:
+            if kv["engine"].startswith("reject") and kv.get("plan", "").startswith("reject"):
+                eng_static[re.sub(r"layer:\d+;", "layer:N;", kv["plan"])] += 1
+            else:
+                eng_req += 1
+                if kv["engine"].startswith("reject"):
+                    eng_ref[(name, kv["engine"], kv.get("engine_refusals", "-"))] += 1
+            r = kv.get("engine_refusals", "-")
+            if r != "-":
+                eng_inside[(name, "engine=" + kv["engine"].split(":")[0], r)] += 1
+        if kv.get("advise_placed"):
+            a, b = kv["advise_placed"].split("/")
+            if a == b:
+                placed_all["advise"] += 1
+        if kv.get("liftoff_placed"):
+            a, b = kv["liftoff_placed"].split("/")
+            if a == b:
+                placed_all["liftoff"] += 1
+
+for lo in glob.glob(os.path.join(root, "*", "liftoff.out")):
+    for line in open(lo):
+        m = re.search(r" comp=(\S+)", line)
+        if line.startswith("frame ") and m:
+            comp_used[m.group(1)] += 1
+
+allc = sorted({c for f in classes.values() for c in f})
+print(f"frames: {n}; timeout_ns used for the split: {timeout_ns}")
+print("\nclasses per family after the liftoff-timeout split:")
+print("| family | " + " | ".join(f"`{c}`" for c in allc) + " | total |")
+print("|---" * (len(allc) + 2) + "|")
+tot = collections.Counter()
+for f in fam_order:
+    row = classes.get(f, collections.Counter())
+    tot.update(row)
+    print(f"| {f} | " + " | ".join(str(row[c]) for c in allc) + f" | {sum(row.values())} |")
+print("| **total** | " + " | ".join(f"**{tot[c]}**" for c in allc) + f" | **{sum(tot.values())}** |")
+print(f"\nliftoff-timeout frames (apply_ns >= {timeout_ns}): {len(timeouts)}")
+for t in timeouts:
+    print("  ", *t)
+print(f"largest liftoff_apply_ns: {max_apply[0]} ({max_apply[1]})")
+print("\nlibliftoff verdicts:", dict(lo_verdicts))
+print("real skips:", dict(skips))
+print(f"\nkernel refusals of final requests: advise (advise=reject) {sum(adv_ref.values())} of {adv_req} frames with a request: {dict(adv_ref)}")
+print(f"engine validate final request refused (TEST_ONLY sent, engine=reject) {sum(eng_ref.values())} of {eng_req} frames: {dict(eng_ref)}")
+print(f"kernel refusals inside the search (not final): advise_refusals on {sum(adv_inside.values())} frames: {dict(adv_inside)}")
+print(f"kernel refusals inside the search (not final): engine_refusals on {sum(eng_inside.values())} frames: {dict(eng_inside)}")
+print(f"engine static plan refusals (no TEST_ONLY): {sum(eng_static.values())}: {dict(eng_static)}")
+print(f"libliftoff final TEST_ONLY reject: {sum(lo_ref.values())} of {lo_req}: {dict(lo_ref)}")
+print("all layers placed: ", dict(placed_all))
+print("comp= in liftoff.out:", dict(comp_used))
