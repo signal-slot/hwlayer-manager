@@ -8,7 +8,7 @@ This page reruns the reTerminal part of the WP5-04 item "the generated frames on
 
 Raw files are in [`liftoff-board-sweep-reterminal-2026-12-18/`](liftoff-board-sweep-reterminal-2026-12-18/) (scrubbed per `docs/board-raw-log-hygiene.md`: the board login is replaced and the output passed through `scripts/redact-board-log.sh` by the runner and by `session.sh`; no frame files):
 - `run-plain/`, `run-comp/`: one directory per chunk with the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`); per pass `sweep-stdout.txt` / `sweep-stderr.txt` (22 wrapper calls, one `== chunk` header each), `chunks.txt` (exit and wall time per chunk; the session total is the last line of `run-plain/chunks.txt`) and `before.txt` (load and CPU frequency before the pass);
-- step 0: `conditions-before.txt`, `leftovers-before.txt`, `display-guard.txt`; after: `conditions-after.txt`, `leftovers-after.txt`, `watchdog-check.txt`, `display-guard-final.txt`, `restore.txt`;
+- step 0: `conditions-before.txt`, `leftovers-before.txt`, `display-guard.txt`; after: `conditions-after.txt`, `leftovers-after.txt`, `watchdog-check.txt`, `display-guard-final.txt`, `restore.txt`, `restore-confirm-final.txt` (end-of-item re-confirmation over ssh, §3.4);
 - `summary-plain.md`, `summary-comp.md` (from `summarize.py`, §4); `real-table-summary-{plain,comp}.md` (the summary part of `scripts/liftoff-real-table.py --summary`, §4.3 and §5); `compare-50ms-{plain,comp}.md` (from `compare-50ms.py`, §6);
 - `sha256.txt`: sha256 and frame count of every chunk file and comp copy; `session.sh`: the exact host-side session.
 
@@ -80,6 +80,7 @@ run: ok
 
 - `conditions-after.txt`: all display units inactive, `slint-launcher` `inactive` / `disabled` (as found), `getty@tty1` active, no display process, no `/dev/dri` user, no harness directory or process; connectors and CRTC state unchanged (`diff` against `conditions-before.txt` differs only in clock, uptime, load average and current CPU frequency).
 - `leftovers-after.txt`: 0 harness processes, no leftover directory; `watchdog-check.txt`: `watchdog-sleeps 0`; `display-guard-final.txt`: `DISPLAY-GUARD none` again.
+- **End-of-item re-confirmation over ssh (observed (reterminal, 2026-12-18), 23:45Z, `restore-confirm-final.txt`):** after the lease was given back and re-taken for this check, the board still shows all display units `inactive` — `slint-launcher` `inactive` / `disabled` as the owner configured it, no display process, no harness process or directory, no `/dev/dri` user, `getty@tty1` `active`, DRM nodes `card0` / `card1` / `renderD128` present. This board has no unit that is *active* at the end: the run stopped no unit, so its restore state is the owner's `inactive` / `disabled` configuration (as the 2026-12-16 page §2 records), and it held until the end of the item. `restore: ok` stands at the end.
 - The full record is `restore.txt`.
 
 restore: ok (board as found: no harness process, directory or watchdog left, display unit `slint-launcher` inactive and disabled as the owner configured it — nothing was stopped, so nothing was started; `getty@tty1` active; observed (reterminal, 2026-12-18))
