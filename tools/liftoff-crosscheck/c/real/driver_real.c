@@ -15,7 +15,11 @@
  * skipping it (PROTOCOL-real.md, "Modeset opt-in"). A file with
  * "liftoff-composition-modifier <hex>" (and the composition layer on) makes
  * the composition framebuffer with that modifier, linear or Arm AFBC
- * (PROTOCOL-real.md, "Composition modifier").
+ * (PROTOCOL-real.md, "Composition modifier"). A file with
+ * "liftoff-apply-repeat <N>" applies every tested frame N more times, each on
+ * fresh libliftoff objects so that each runs the full search, and appends the
+ * median and spread of those N apply times to the frame line
+ * (PROTOCOL-real.md, "Apply-repeat opt-in").
  *
  * The driver never makes a commit without DRM_MODE_ATOMIC_TEST_ONLY and frees
  * every buffer, framebuffer, mode blob and libliftoff object at the end of
@@ -26,6 +30,7 @@
  * Usage: liftoff-real-driver (--device /dev/dri/cardN | --dry-run)
  *            [--register crtc|all] [--timeout-ns N] [--verbose] FILE.xcheck
  *        liftoff-real-driver --composition-layout WxH MODIFIER
+ *        liftoff-real-driver --apply-stats NS...
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -93,7 +98,12 @@ struct file {
 	 * modifier of the composition framebuffer (0: linear, the default). */
 	uint64_t comp_modifier;
 	bool has_comp_modifier; /* the directive is in the file */
+	/* "liftoff-apply-repeat <N>" (PROTOCOL-real.md): 0 without the
+	 * directive, else N (1..APPLY_REPEAT_MAX) timed repeats per frame. */
+	unsigned apply_repeat;
 };
+
+#define APPLY_REPEAT_MAX 1000
 
 static const char *path = "-";
 static int lineno;
@@ -456,6 +466,19 @@ static void parse_file(struct file *f, FILE *in)
 				die("liftoff-modeset after a frame");
 			have_modeset = true;
 			f->modeset = !strcmp(tok[1], "on");
+		} else if (!strcmp(tok[0], "liftoff-apply-repeat")) {
+			/* Opt-in directive of driver_real (PROTOCOL-real.md):
+			 * decimal 1..1000, no sign, no leading zero. */
+			const char *v = n == 2 ? tok[1] : "";
+			size_t len = strlen(v);
+			if (n != 2 || len < 1 || len > 4 || strspn(v, "0123456789") != len ||
+			    v[0] == '0' || strtoul(v, NULL, 10) > APPLY_REPEAT_MAX)
+				die("liftoff-apply-repeat needs a count from 1 to 1000");
+			if (f->apply_repeat)
+				die("second liftoff-apply-repeat line");
+			if (cur || f->n_frames)
+				die("liftoff-apply-repeat after a frame");
+			f->apply_repeat = (unsigned)strtoul(v, NULL, 10);
 		} else if (!strcmp(tok[0], "liftoff-composition-modifier")) {
 			/* Opt-in directive of the C drivers (PROTOCOL-real.md). */
 			uint64_t m = 0;
@@ -887,7 +910,8 @@ static int find_modeset(const struct device *d, int cidx, uint32_t crtc_id,
 	return busy ? -1 : 0;
 }
 
-/* Adds the connector's CRTC_ID, the CRTC's MODE_ID (a new blob) and ACTIVE=1
+/* Adds the connector's CRTC_ID, the CRTC's MODE_ID (a new blob the first
+ * time, MS->blob after that) and ACTIVE=1
  * to REQ. Returns NULL, or a skip reason (static string, or written to buf). */
 static const char *add_modeset(int fd, uint32_t crtc_id, struct modeset *ms,
 			       drmModeAtomicReq *req, char *buf, size_t buflen)
@@ -897,17 +921,76 @@ static const char *add_modeset(int fd, uint32_t crtc_id, struct modeset *ms,
 	uint32_t active = find_prop(fd, crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE");
 	if (!conn_crtc || !mode_id || !active)
 		return "modeset-property";
-	int ret = drmModeCreatePropertyBlob(fd, &ms->mode, sizeof(ms->mode), &ms->blob);
-	if (ret != 0) {
-		ms->blob = 0;
-		snprintf(buf, buflen, "modeset-blob-%s", errno_name(ret < 0 ? -ret : errno));
-		return buf;
+	/* The apply-repeat opt-in calls this once per request of the frame:
+	 * the blob made for the first one is used again. */
+	if (!ms->blob) {
+		int ret = drmModeCreatePropertyBlob(fd, &ms->mode, sizeof(ms->mode), &ms->blob);
+		if (ret != 0) {
+			ms->blob = 0;
+			snprintf(buf, buflen, "modeset-blob-%s",
+				 errno_name(ret < 0 ? -ret : errno));
+			return buf;
+		}
 	}
 	if (drmModeAtomicAddProperty(req, ms->connector, conn_crtc, crtc_id) < 0 ||
 	    drmModeAtomicAddProperty(req, crtc_id, mode_id, ms->blob) < 0 ||
 	    drmModeAtomicAddProperty(req, crtc_id, active, 1) < 0)
 		return "modeset-property";
 	return NULL;
+}
+
+/* --- apply-repeat opt-in --------------------------------------------------- */
+
+/* Statistics of the repeat apply times (PROTOCOL-real.md, "Apply-repeat
+ * opt-in"): the median (for an even count, the floor of the mean of the two
+ * middle values) and nearest-rank percentiles. */
+struct apply_stats {
+	int64_t med, min, max, p10, p90;
+};
+
+static int cmp_i64(const void *a, const void *b)
+{
+	int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+	return (x > y) - (x < y);
+}
+
+/* 1-based nearest rank of percentile P (1..100) of N >= 1 sorted values:
+ * ceil(P * N / 100). */
+static size_t nearest_rank(unsigned p, size_t n)
+{
+	size_t k = (p * n + 99) / 100;
+	return k ? k : 1;
+}
+
+/* Sorts V (N >= 1 values, none negative) in place and fills S. */
+static void apply_stats(int64_t *v, size_t n, struct apply_stats *s)
+{
+	qsort(v, n, sizeof(*v), cmp_i64);
+	s->min = v[0];
+	s->max = v[n - 1];
+	if (n % 2)
+		s->med = v[n / 2];
+	else
+		s->med = v[n / 2 - 1] + (v[n / 2] - v[n / 2 - 1]) / 2;
+	s->p10 = v[nearest_rank(10, n) - 1];
+	s->p90 = v[nearest_rank(90, n) - 1];
+}
+
+/* The trailing fields of a frame line with the opt-in on, each after one
+ * space (the first after LEAD): "apply_n=0", or the count and statistics of
+ * the N timed values in V (sorted in place). */
+static void print_apply_fields(FILE *out, const char *lead, int64_t *v, size_t n)
+{
+	if (!n) {
+		fprintf(out, "%sapply_n=0", lead);
+		return;
+	}
+	struct apply_stats s;
+	apply_stats(v, n, &s);
+	fprintf(out,
+		"%sapply_n=%zu apply_med_ns=%" PRId64 " apply_min_ns=%" PRId64
+		" apply_max_ns=%" PRId64 " apply_p10_ns=%" PRId64 " apply_p90_ns=%" PRId64,
+		lead, n, s.med, s.min, s.max, s.p10, s.p90);
 }
 
 /* --- per-frame run --------------------------------------------------------- */
@@ -942,7 +1025,11 @@ static void print_skipped(const struct run *r, size_t index, const struct frame 
 		putchar('-');
 	for (size_t i = 0; i < fr->n_layers; i++)
 		printf("%s%zu:-", i ? "," : "", i);
-	printf(" composed=- apply_ns=0 test_ns=0%s\n", r->f->composition ? " comp=-" : "");
+	printf(" composed=- apply_ns=0 test_ns=0%s", r->f->composition ? " comp=-" : "");
+	/* Apply-repeat opt-in: a skipped frame had no apply to repeat. */
+	if (r->f->apply_repeat)
+		fputs(" apply_n=0", stdout);
+	putchar('\n');
 	fflush(stdout);
 }
 
@@ -972,6 +1059,177 @@ static int register_planes(struct liftoff_device *ld, int fd, int crtc_idx, enum
 	}
 	drmModeFreePlaneResources(pr);
 	return ret;
+}
+
+/* What a frame's libliftoff objects are made of: the frame, its CRTC index,
+ * its framebuffers, the zpos ranks of its layers and the composition
+ * framebuffer and size (composition layer on). */
+struct lo_input {
+	const struct run *r;
+	const struct frame *fr;
+	int cidx;
+	const uint32_t *layer_fb;
+	const size_t *rank;
+	uint32_t comp_fb_id;
+	uint32_t mode_w, mode_h;
+};
+
+/* A frame's libliftoff objects. LAYERS has room for the frame's layers and
+ * is owned by the caller. */
+struct lo {
+	struct liftoff_device *ld;
+	struct liftoff_output *out;
+	struct liftoff_layer **layers;
+	struct liftoff_layer *comp;
+};
+
+/* Creates the liftoff device, registers the planes, creates the output, the
+ * frame's layers and (composition layer on) the composition layer. Returns
+ * NULL, or a skip reason; what was made is in O either way (lo_destroy). */
+static const char *lo_create(const struct lo_input *in, struct lo *o)
+{
+	const struct run *r = in->r;
+	const struct frame *fr = in->fr;
+	const struct device *d = r->dev;
+	int fd = d->fd;
+	size_t n = fr->n_layers;
+	/* With the composition layer at zpos 0 (below every frame layer, as in
+	 * libliftoff's example/compositor.c), the frame layers start at 1. */
+	size_t zbase = r->f->composition ? 1 : 0;
+
+	o->ld = liftoff_device_create(fd);
+	if (!o->ld)
+		return "liftoff-device";
+	if (register_planes(o->ld, fd, in->cidx, r->reg) != 0)
+		return "liftoff-planes";
+	o->out = liftoff_output_create(o->ld, fr->output);
+	if (!o->out)
+		return "liftoff-output";
+	for (size_t i = 0; i < n; i++) {
+		const struct layer *l = &fr->layers[i];
+		struct liftoff_layer *ll = liftoff_layer_create(o->out);
+		if (!ll)
+			return "liftoff-layer";
+		o->layers[i] = ll;
+		int ret = 0;
+		ret |= liftoff_layer_set_property(ll, "FB_ID", in->layer_fb[i]);
+		ret |= liftoff_layer_set_property(ll, "SRC_X", (uint64_t)l->src[0] << 16);
+		ret |= liftoff_layer_set_property(ll, "SRC_Y", (uint64_t)l->src[1] << 16);
+		ret |= liftoff_layer_set_property(ll, "SRC_W", (uint64_t)l->src[2] << 16);
+		ret |= liftoff_layer_set_property(ll, "SRC_H", (uint64_t)l->src[3] << 16);
+		ret |= liftoff_layer_set_property(ll, "CRTC_X", (uint64_t)l->dst[0]);
+		ret |= liftoff_layer_set_property(ll, "CRTC_Y", (uint64_t)l->dst[1]);
+		ret |= liftoff_layer_set_property(ll, "CRTC_W", (uint64_t)l->dst[2]);
+		ret |= liftoff_layer_set_property(ll, "CRTC_H", (uint64_t)l->dst[3]);
+		ret |= liftoff_layer_set_property(ll, "zpos", zbase + in->rank[i]);
+		ret |= liftoff_layer_set_property(ll, "alpha", l->alpha);
+		ret |= liftoff_layer_set_property(ll, "pixel blend mode",
+						  d->blend_value[l->blend]);
+		ret |= liftoff_layer_set_property(ll, "rotation", l->rotation);
+		if (ret)
+			return "liftoff-property";
+	}
+	if (r->f->composition) {
+		/* The whole mode from the composition framebuffer. alpha, blend
+		 * mode and rotation stay unset (plane defaults); XR24 has no
+		 * alpha channel, so the layer is opaque. */
+		o->comp = liftoff_layer_create(o->out);
+		if (!o->comp)
+			return "liftoff-layer";
+		int ret = 0;
+		ret |= liftoff_layer_set_property(o->comp, "FB_ID", in->comp_fb_id);
+		ret |= liftoff_layer_set_property(o->comp, "SRC_X", 0);
+		ret |= liftoff_layer_set_property(o->comp, "SRC_Y", 0);
+		ret |= liftoff_layer_set_property(o->comp, "SRC_W", (uint64_t)in->mode_w << 16);
+		ret |= liftoff_layer_set_property(o->comp, "SRC_H", (uint64_t)in->mode_h << 16);
+		ret |= liftoff_layer_set_property(o->comp, "CRTC_X", 0);
+		ret |= liftoff_layer_set_property(o->comp, "CRTC_Y", 0);
+		ret |= liftoff_layer_set_property(o->comp, "CRTC_W", in->mode_w);
+		ret |= liftoff_layer_set_property(o->comp, "CRTC_H", in->mode_h);
+		ret |= liftoff_layer_set_property(o->comp, "zpos", 0);
+		if (ret)
+			return "liftoff-property";
+		liftoff_output_set_composition_layer(o->out, o->comp);
+	}
+	return NULL;
+}
+
+/* Frees what lo_create made (not O->layers itself) and clears O's entries. */
+static void lo_destroy(struct lo *o, size_t n)
+{
+	for (size_t i = 0; i < n; i++) {
+		if (o->layers[i])
+			liftoff_layer_destroy(o->layers[i]);
+		o->layers[i] = NULL;
+	}
+	if (o->comp)
+		liftoff_layer_destroy(o->comp);
+	if (o->out)
+		liftoff_output_destroy(o->out);
+	if (o->ld)
+		liftoff_device_destroy(o->ld);
+	o->comp = NULL;
+	o->out = NULL;
+	o->ld = NULL;
+}
+
+/* The apply-repeat opt-in (PROTOCOL-real.md): r->f->apply_repeat more
+ * liftoff_output_apply calls of a frame whose first apply returned 0. Each
+ * repeat makes a new liftoff device, planes, output and layers (lo_create)
+ * and a new request, so that libliftoff has no previous allocation to reuse
+ * and runs its full search, as in the first apply; MS (modeset frames) puts
+ * the same modeset properties, with the same mode blob, in each request.
+ * Only liftoff_output_apply is timed; there is no final TEST_ONLY commit.
+ * The flags are the first apply's: TEST_ONLY trials, never a real commit.
+ * Writes the times to NS and returns how many there are: all of them, or
+ * those before the first repeat that failed (one stderr line). */
+static unsigned run_repeats(const struct lo_input *in, size_t index, struct modeset *ms,
+			    uint32_t flags, int64_t *ns)
+{
+	const struct run *r = in->r;
+	size_t n = in->fr->n_layers;
+	unsigned want = r->f->apply_repeat, done = 0;
+	struct lo o = { .layers = calloc(n ? n : 1, sizeof(*o.layers)) };
+	if (!o.layers) {
+		fprintf(stderr, PROG ": frame %zu: apply repeats: out of memory\n", index);
+		return 0;
+	}
+	for (unsigned k = 0; k < want; k++) {
+		char reason[64];
+		const char *skip = lo_create(in, &o);
+		drmModeAtomicReq *req = NULL;
+		if (!skip) {
+			req = drmModeAtomicAlloc();
+			if (!req)
+				skip = "atomic-alloc";
+		}
+		if (!skip && ms)
+			skip = add_modeset(r->dev->fd, in->fr->output, ms, req, reason,
+					   sizeof(reason));
+		if (!skip) {
+			struct liftoff_output_apply_options opts = { .timeout_ns = r->timeout_ns };
+			int64_t t0 = now_ns();
+			int ret = liftoff_output_apply(o.out, req, flags, &opts);
+			int64_t t = now_ns() - t0;
+			if (ret == 0) {
+				ns[done++] = t;
+			} else {
+				snprintf(reason, sizeof(reason), "apply-%s",
+					 errno_name(ret < 0 ? -ret : ret));
+				skip = reason;
+			}
+		}
+		if (req)
+			drmModeAtomicFree(req);
+		lo_destroy(&o, n);
+		if (skip) {
+			fprintf(stderr, PROG ": frame %zu: apply repeat %u of %u: %s; %u timed\n",
+				index, k + 1, want, skip, done);
+			break;
+		}
+	}
+	free(o.layers);
+	return done;
 }
 
 static void run_frame(struct run *r, size_t index, const struct frame *fr)
@@ -1062,88 +1320,29 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		skip = create_comp_fb(fd, mode_w, mode_h, r->f->comp_modifier, &comp_fb, reason,
 				      sizeof(reason));
 
-	struct liftoff_device *ld = NULL;
-	struct liftoff_output *out = NULL;
-	struct liftoff_layer **layers = calloc(n ? n : 1, sizeof(*layers));
-	struct liftoff_layer *comp = NULL;
 	size_t *rank = calloc(n ? n : 1, sizeof(*rank));
+	/* Layer zpos = rank of a stable sort by z (equal z: later on top), as
+	 * in driver.c. */
+	for (size_t i = 0; i < n; i++)
+		for (size_t j = 0; j < n; j++)
+			if (fr->layers[j].z < fr->layers[i].z ||
+			    (fr->layers[j].z == fr->layers[i].z && j < i))
+				rank[i]++;
+	const struct lo_input in = {
+		.r = r,
+		.fr = fr,
+		.cidx = cidx,
+		.layer_fb = layer_fb,
+		.rank = rank,
+		.comp_fb_id = comp_fb.fb_id,
+		.mode_w = mode_w,
+		.mode_h = mode_h,
+	};
+	struct lo o = { .layers = calloc(n ? n : 1, sizeof(*o.layers)) };
 	drmModeAtomicReq *req = NULL;
-	/* With the composition layer at zpos 0 (below every frame layer, as in
-	 * libliftoff's example/compositor.c), the frame layers start at 1. */
-	size_t zbase = r->f->composition ? 1 : 0;
 
-	if (!skip) {
-		ld = liftoff_device_create(fd);
-		if (!ld)
-			skip = "liftoff-device";
-	}
-	if (!skip && register_planes(ld, fd, cidx, r->reg) != 0)
-		skip = "liftoff-planes";
-	if (!skip) {
-		out = liftoff_output_create(ld, fr->output);
-		if (!out)
-			skip = "liftoff-output";
-	}
-	if (!skip) {
-		/* Layer zpos = rank of a stable sort by z (equal z: later on top),
-		 * as in driver.c. */
-		for (size_t i = 0; i < n; i++)
-			for (size_t j = 0; j < n; j++)
-				if (fr->layers[j].z < fr->layers[i].z ||
-				    (fr->layers[j].z == fr->layers[i].z && j < i))
-					rank[i]++;
-		for (size_t i = 0; i < n && !skip; i++) {
-			const struct layer *l = &fr->layers[i];
-			struct liftoff_layer *ll = liftoff_layer_create(out);
-			if (!ll) {
-				skip = "liftoff-layer";
-				break;
-			}
-			layers[i] = ll;
-			int ret = 0;
-			ret |= liftoff_layer_set_property(ll, "FB_ID", layer_fb[i]);
-			ret |= liftoff_layer_set_property(ll, "SRC_X", (uint64_t)l->src[0] << 16);
-			ret |= liftoff_layer_set_property(ll, "SRC_Y", (uint64_t)l->src[1] << 16);
-			ret |= liftoff_layer_set_property(ll, "SRC_W", (uint64_t)l->src[2] << 16);
-			ret |= liftoff_layer_set_property(ll, "SRC_H", (uint64_t)l->src[3] << 16);
-			ret |= liftoff_layer_set_property(ll, "CRTC_X", (uint64_t)l->dst[0]);
-			ret |= liftoff_layer_set_property(ll, "CRTC_Y", (uint64_t)l->dst[1]);
-			ret |= liftoff_layer_set_property(ll, "CRTC_W", (uint64_t)l->dst[2]);
-			ret |= liftoff_layer_set_property(ll, "CRTC_H", (uint64_t)l->dst[3]);
-			ret |= liftoff_layer_set_property(ll, "zpos", zbase + rank[i]);
-			ret |= liftoff_layer_set_property(ll, "alpha", l->alpha);
-			ret |= liftoff_layer_set_property(ll, "pixel blend mode",
-							  d->blend_value[l->blend]);
-			ret |= liftoff_layer_set_property(ll, "rotation", l->rotation);
-			if (ret)
-				skip = "liftoff-property";
-		}
-	}
-	if (!skip && r->f->composition) {
-		/* The whole mode from the composition framebuffer. alpha, blend
-		 * mode and rotation stay unset (plane defaults); XR24 has no
-		 * alpha channel, so the layer is opaque. */
-		comp = liftoff_layer_create(out);
-		if (!comp) {
-			skip = "liftoff-layer";
-		} else {
-			int ret = 0;
-			ret |= liftoff_layer_set_property(comp, "FB_ID", comp_fb.fb_id);
-			ret |= liftoff_layer_set_property(comp, "SRC_X", 0);
-			ret |= liftoff_layer_set_property(comp, "SRC_Y", 0);
-			ret |= liftoff_layer_set_property(comp, "SRC_W", (uint64_t)mode_w << 16);
-			ret |= liftoff_layer_set_property(comp, "SRC_H", (uint64_t)mode_h << 16);
-			ret |= liftoff_layer_set_property(comp, "CRTC_X", 0);
-			ret |= liftoff_layer_set_property(comp, "CRTC_Y", 0);
-			ret |= liftoff_layer_set_property(comp, "CRTC_W", mode_w);
-			ret |= liftoff_layer_set_property(comp, "CRTC_H", mode_h);
-			ret |= liftoff_layer_set_property(comp, "zpos", 0);
-			if (ret)
-				skip = "liftoff-property";
-			else
-				liftoff_output_set_composition_layer(out, comp);
-		}
-	}
+	if (!skip)
+		skip = lo_create(&in, &o);
 	if (!skip) {
 		req = drmModeAtomicAlloc();
 		if (!req)
@@ -1162,7 +1361,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 	} else {
 		struct liftoff_output_apply_options opts = { .timeout_ns = r->timeout_ns };
 		int64_t t0 = now_ns();
-		int ret = liftoff_output_apply(out, req, flags, &opts);
+		int ret = liftoff_output_apply(o.out, req, flags, &opts);
 		int64_t apply_ns = now_ns() - t0;
 		if (ret != 0) {
 			snprintf(reason, sizeof(reason), "apply-%s", errno_name(ret < 0 ? -ret : ret));
@@ -1181,7 +1380,7 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			FILE *cs = open_memstream(&co, &co_len);
 			bool any_composed = false;
 			for (size_t i = 0; i < n; i++) {
-				struct liftoff_plane *p = liftoff_layer_get_plane(layers[i]);
+				struct liftoff_plane *p = liftoff_layer_get_plane(o.layers[i]);
 				if (p) {
 					placed++;
 					fprintf(ps, "%s%zu:%" PRIu32, i ? "," : "", i,
@@ -1189,13 +1388,28 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 				} else {
 					fprintf(ps, "%s%zu:-", i ? "," : "", i);
 				}
-				if (liftoff_layer_needs_composition(layers[i])) {
+				if (liftoff_layer_needs_composition(o.layers[i])) {
 					fprintf(cs, "%s%zu", any_composed ? "," : "", i);
 					any_composed = true;
 				}
 			}
 			fclose(ps);
 			fclose(cs);
+			/* The apply-repeat opt-in: N more applies, each on fresh
+			 * libliftoff objects and a fresh request. The line above
+			 * (verdict, planes, apply_ns, test_ns) is the first
+			 * apply's only. */
+			int64_t *rep_ns = NULL;
+			unsigned rep_done = 0;
+			if (r->f->apply_repeat) {
+				rep_ns = calloc(r->f->apply_repeat, sizeof(*rep_ns));
+				if (rep_ns)
+					rep_done = run_repeats(&in, index, do_modeset ? &modeset : NULL,
+							       flags, rep_ns);
+				else
+					fprintf(stderr, PROG ": frame %zu: apply repeats: out of memory\n",
+						index);
+			}
 			printf("frame %zu %s liftoff verdict=", index, fr->name);
 			if (tret == 0)
 				printf("accept");
@@ -1204,15 +1418,18 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 			printf(" placed=%zu/%zu planes=%s composed=%s apply_ns=%" PRId64
 			       " test_ns=%" PRId64,
 			       placed, n, n ? pl : "-", any_composed ? co : "-", apply_ns, test_ns);
-			if (comp) {
-				struct liftoff_plane *cp = liftoff_layer_get_plane(comp);
+			if (o.comp) {
+				struct liftoff_plane *cp = liftoff_layer_get_plane(o.comp);
 				if (cp)
 					printf(" comp=%" PRIu32, liftoff_plane_get_id(cp));
 				else
 					printf(" comp=-");
 			}
+			if (r->f->apply_repeat)
+				print_apply_fields(stdout, " ", rep_ns, rep_done);
 			putchar('\n');
 			fflush(stdout);
+			free(rep_ns);
 			free(pl);
 			free(co);
 		}
@@ -1222,22 +1439,14 @@ static void run_frame(struct run *r, size_t index, const struct frame *fr)
 		drmModeAtomicFree(req);
 	if (modeset.blob)
 		drmModeDestroyPropertyBlob(fd, modeset.blob);
-	for (size_t i = 0; i < n; i++)
-		if (layers[i])
-			liftoff_layer_destroy(layers[i]);
-	if (comp)
-		liftoff_layer_destroy(comp);
-	if (out)
-		liftoff_output_destroy(out);
-	if (ld)
-		liftoff_device_destroy(ld);
+	lo_destroy(&o, n);
 	for (size_t k = 0; k < n; k++)
 		if (fbs[k].handle || fbs[k].fb_id)
 			destroy_fb(fd, &fbs[k]);
 	if (comp_fb.handle || comp_fb.fb_id)
 		destroy_fb(fd, &comp_fb);
 	free(rank);
-	free(layers);
+	free(o.layers);
 	free(layer_fb);
 	free(fbs);
 }
@@ -1249,7 +1458,8 @@ static void __attribute__((noreturn)) usage(void)
 	fprintf(stderr,
 		"usage: " PROG " (--device /dev/dri/cardN | --dry-run) [--register crtc|all]\n"
 		"           [--timeout-ns N] [--verbose] FILE.xcheck\n"
-		"       " PROG " --composition-layout WxH MODIFIER\n");
+		"       " PROG " --composition-layout WxH MODIFIER\n"
+		"       " PROG " --apply-stats NS...\n");
 	exit(2);
 }
 
@@ -1273,6 +1483,31 @@ int main(int argc, char **argv)
 		printf("aligned=%" PRIu32 "x%" PRIu32 " n=%" PRIu64 " afbc_size=%" PRIu64
 		       " pitch=%" PRIu32 " dumb=%" PRIu32 "x%" PRIu32 "\n",
 		       l.aligned_w, l.aligned_h, l.n, l.afbc_size, l.pitch, l.dumb_w, l.dumb_h);
+		return 0;
+	}
+
+	/* The apply-repeat statistics alone (self-test): 1 to 1000 times in
+	 * ns, decimal digits only. */
+	if (argc >= 2 && !strcmp(argv[1], "--apply-stats")) {
+		size_t n = (size_t)argc - 2;
+		if (n < 1 || n > APPLY_REPEAT_MAX)
+			usage();
+		int64_t *v = calloc(n, sizeof(*v));
+		if (!v)
+			fatal("out of memory");
+		for (size_t i = 0; i < n; i++) {
+			const char *a = argv[i + 2];
+			size_t len = strlen(a);
+			char *end;
+			errno = 0;
+			long long x = strtoll(a, &end, 10);
+			if (len < 1 || strspn(a, "0123456789") != len || errno || *end)
+				usage();
+			v[i] = x;
+		}
+		print_apply_fields(stdout, "", v, n);
+		putchar('\n');
+		free(v);
 		return 0;
 	}
 

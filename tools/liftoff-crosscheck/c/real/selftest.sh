@@ -6,7 +6,9 @@
 # composition-layer opt-in (lines with it on, off and absent), the modeset
 # opt-in (same lines with it on, off and absent; refusals), the composition
 # modifier (lines, header line, refusals, the AFBC layout arithmetic, compared
-# with afbc_probe's when cargo is found), and that a
+# with afbc_probe's when cargo is found), the apply-repeat opt-in (lines with
+# it and without it, alone and with the other opt-ins; refusals; the
+# statistics through --apply-stats), and that a
 # non-DRM node (/dev/null) is refused before any frame line.
 #
 # Set LIFTOFF_REAL_DRIVER to a built host driver to skip the build.
@@ -280,6 +282,88 @@ else
 	echo "NOTE cargo not found: afbc_probe layout comparison skipped"
 fi
 
+# 3f. Apply-repeat opt-in (PROTOCOL-real.md, "Apply-repeat opt-in"): the
+#     input of section 2 with "liftoff-apply-repeat <N>" after origin. Every
+#     frame line, skipped ones included, ends with apply_n=0 (no frame is
+#     applied without a device); without the line the lines are those of
+#     section 2 (checked there). The repeats themselves (fresh libliftoff
+#     objects per repeat, no reuse of a previous allocation) need a device;
+#     the statistics are checked through --apply-stats below.
+with_rep() { # DIRECTIVE-LINE(S) IN OUT: IN with the line(s) after origin
+	sed "s/^origin .*/&\n$1/" "$2" >"$3"
+}
+rep_expected="$(sed '/^frame/s/$/ apply_n=0/' <<<"$expected")"
+re_rep="${re%\$}( comp=([0-9]+|-))?( apply_n=0| apply_n=[1-9][0-9]* apply_med_ns=[0-9]+ apply_min_ns=[0-9]+ apply_max_ns=[0-9]+ apply_p10_ns=[0-9]+ apply_p90_ns=[0-9]+)?\$"
+for v in 1 3 1000; do
+	with_rep "liftoff-apply-repeat $v" "$input" "$scratch/rep.xcheck"
+	rc=0
+	out="$("$driver" --dry-run "$scratch/rep.xcheck" 2>"$scratch/err")" || rc=$?
+	check "apply repeat $v: --dry-run lines" "0 $rep_expected" "$rc $out"
+done
+bad=""
+while IFS= read -r line; do
+	case "$line" in
+	"done "*) ;;
+	*) [[ "$line" =~ $re_rep ]] || bad="$line" ;;
+	esac
+done <<<"$out"
+check "apply repeat: line grammar" "" "$bad"
+check "apply repeat: stderr as without it" "" "$(cat "$scratch/err")"
+# A comment after the count, as for the other directives.
+with_rep "liftoff-apply-repeat 7   # repeats" "$input" "$scratch/rep.xcheck"
+out="$("$driver" --dry-run "$scratch/rep.xcheck" 2>"$scratch/err")" || true
+check "apply repeat with a comment: --dry-run lines" "$rep_expected" "$out"
+# With the composition layer on, apply_n= follows comp=.
+with_rep "liftoff-apply-repeat 10" "$comp_input" "$scratch/rep-comp.xcheck"
+out="$("$driver" --dry-run "$scratch/rep-comp.xcheck" 2>"$scratch/err")" || true
+check "apply repeat and composition layer on: --dry-run lines" \
+	"$(sed '/^frame/s/$/ apply_n=0/' <<<"$comp_on")" "$out"
+# With the modeset opt-in on, and with every opt-in at once.
+with_rep "liftoff-apply-repeat 10" "$ms_input" "$scratch/rep-ms.xcheck"
+out="$("$driver" --dry-run "$scratch/rep-ms.xcheck" 2>"$scratch/err")" || true
+check "apply repeat and modeset on: --dry-run lines" \
+	"$(sed '/^frame/s/$/ apply_n=0/' <<<"$ms_lines")" "$out"
+with_rep "liftoff-apply-repeat 2" "$scratch/cm-ms.xcheck" "$scratch/rep-all.xcheck"
+rc=0
+out="$("$driver" --dry-run "$scratch/rep-all.xcheck" 2>"$scratch/err")" || rc=$?
+check "apply repeat with every opt-in on: --dry-run lines" \
+	"0 $(sed '/^frame/s/$/ apply_n=0/' <<<"$comp_on")" "$rc $out"
+# Lines a device run prints fit the grammar; a field out of order does not.
+l0="frame 0 f liftoff verdict=accept placed=1/1 planes=0:31 composed=- apply_ns=9 test_ns=2"
+st=" apply_n=5 apply_med_ns=7 apply_min_ns=6 apply_max_ns=9 apply_p10_ns=6 apply_p90_ns=9"
+for line in "$l0$st" "$l0 comp=-$st" "$l0 comp=32 apply_n=0" "$l0 apply_n=0"; do
+	[[ "$line" =~ $re_rep ]] && r=ok || r=bad
+	check "grammar with apply_n: ${line#"$l0"}" ok "$r"
+done
+for line in "$l0$st comp=-" "$l0 apply_n=5" "$l0 apply_n=0 apply_med_ns=1" "$l0 apply_n=05${st#* apply_n=5}"; do
+	[[ "$line" =~ $re_rep ]] && r=bad || r=ok
+	check "grammar refuses: ${line#"$l0"}" ok "$r"
+done
+
+# 3g. Apply-repeat statistics (--apply-stats, no device): the median (odd
+#     count: the middle value; even count: the floor of the mean of the two
+#     middle values) and nearest-rank percentiles (rank ceil(p*N/100)),
+#     whatever the input order.
+stats_case() { # EXPECTED VALUES...
+	local want="$1" rc=0 o
+	shift
+	o="$("$driver" --apply-stats "$@" 2>"$scratch/err")" || rc=$?
+	check "apply stats: ${*:1:6}$([ $# -gt 6 ] && echo " ... ($# values)")" "0 $want" "$rc $o"
+}
+stats_case "apply_n=1 apply_med_ns=7 apply_min_ns=7 apply_max_ns=7 apply_p10_ns=7 apply_p90_ns=7" 7
+stats_case "apply_n=2 apply_med_ns=2 apply_min_ns=1 apply_max_ns=4 apply_p10_ns=1 apply_p90_ns=4" 4 1
+stats_case "apply_n=2 apply_med_ns=5 apply_min_ns=5 apply_max_ns=6 apply_p10_ns=5 apply_p90_ns=6" 6 5
+stats_case "apply_n=3 apply_med_ns=3 apply_min_ns=1 apply_max_ns=9 apply_p10_ns=1 apply_p90_ns=9" 3 9 1
+stats_case "apply_n=4 apply_med_ns=2 apply_min_ns=1 apply_max_ns=5 apply_p10_ns=1 apply_p90_ns=5" 5 1 3 2
+stats_case "apply_n=5 apply_med_ns=0 apply_min_ns=0 apply_max_ns=0 apply_p10_ns=0 apply_p90_ns=0" 0 0 0 0 0
+stats_case "apply_n=10 apply_med_ns=5 apply_min_ns=1 apply_max_ns=10 apply_p10_ns=1 apply_p90_ns=9" $(seq 10 -1 1)
+stats_case "apply_n=11 apply_med_ns=6 apply_min_ns=1 apply_max_ns=11 apply_p10_ns=2 apply_p90_ns=10" $(seq 1 11)
+stats_case "apply_n=20 apply_med_ns=10 apply_min_ns=1 apply_max_ns=20 apply_p10_ns=2 apply_p90_ns=18" $(seq 1 20)
+stats_case "apply_n=100 apply_med_ns=50 apply_min_ns=1 apply_max_ns=100 apply_p10_ns=10 apply_p90_ns=90" $(seq 100 -1 1)
+stats_case "apply_n=1000 apply_med_ns=500 apply_min_ns=1 apply_max_ns=1000 apply_p10_ns=100 apply_p90_ns=900" $(seq 1 1000)
+stats_case "apply_n=3 apply_med_ns=4611686018427387904 apply_min_ns=1 apply_max_ns=9223372036854775807 apply_p10_ns=1 apply_p90_ns=9223372036854775807" \
+	9223372036854775807 4611686018427387904 1
+
 # 4. Argument handling: exit 2 and a usage line, nothing on stdout.
 usage_case() { # NAME args...
 	local name="$1" rc=0 o
@@ -299,6 +383,14 @@ usage_case "two files" --dry-run "$input" "$input"
 usage_case "--composition-layout without modifier" --composition-layout 1920x1080
 usage_case "--composition-layout bad size" --composition-layout 1920 0x0800000000000001
 usage_case "--composition-layout bad modifier" --composition-layout 1920x1080 41
+usage_case "--apply-stats without values" --apply-stats
+usage_case "--apply-stats negative value" --apply-stats 3 -1
+usage_case "--apply-stats signed value" --apply-stats +3
+usage_case "--apply-stats not a number" --apply-stats 3 x
+usage_case "--apply-stats empty value" --apply-stats 3 ""
+usage_case "--apply-stats value out of range" --apply-stats 9223372036854775808
+# shellcheck disable=SC2046
+usage_case "--apply-stats 1001 values" --apply-stats $(seq 1 1001)
 
 # 5. Fatal errors: exit 1, no frame or done line.
 fatal_case() { # NAME STDERR-PATTERN args...
@@ -366,6 +458,22 @@ sed "s/^liftoff-composition-layer on\$/liftoff-composition-modifier 0x0/" "$comp
 bad_cm "composition layer absent" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
 sed "s/^liftoff-modeset on\$/&\nliftoff-composition-modifier $cm_afbc/" "$ms_input" >"$scratch/bad-cm.xcheck"
 bad_cm "modeset on, composition layer absent" "without liftoff-composition-layer on" "$scratch/bad-cm.xcheck"
+bad_rep() { # NAME STDERR-PATTERN DIRECTIVE-LINE(S)
+	with_rep "$3" "$input" "$scratch/bad-rep.xcheck"
+	fatal_case "apply repeat: $1" "$2" --dry-run "$scratch/bad-rep.xcheck"
+}
+for v in 0 1001 01 +3 -1 3x 0x10 1e3 10000; do
+	bad_rep "value '$v'" "liftoff-apply-repeat needs a count from 1 to 1000" "liftoff-apply-repeat $v"
+done
+bad_rep "no value" "liftoff-apply-repeat needs a count from 1 to 1000" "liftoff-apply-repeat"
+bad_rep "two values" "liftoff-apply-repeat needs a count from 1 to 1000" "liftoff-apply-repeat 3 4"
+bad_rep "twice" "second liftoff-apply-repeat" "liftoff-apply-repeat 3\nliftoff-apply-repeat 3"
+sed '$a liftoff-apply-repeat 3' "$input" >"$scratch/bad-rep.xcheck"
+fatal_case "apply repeat: after a frame" "liftoff-apply-repeat after a frame" --dry-run "$scratch/bad-rep.xcheck"
+sed 's/^frame video output=40$/&\nliftoff-apply-repeat 3/' "$input" >"$scratch/bad-rep.xcheck"
+fatal_case "apply repeat: inside a frame" "liftoff-apply-repeat after a frame" --dry-run "$scratch/bad-rep.xcheck"
+sed 's/^frame video output=40$/liftoff-apply-repeat 3\n&/' "$input" >"$scratch/bad-rep.xcheck"
+fatal_case "apply repeat: between frames" "liftoff-apply-repeat after a frame" --dry-run "$scratch/bad-rep.xcheck"
 
 if [ "$fails" -ne 0 ]; then
 	echo "selftest: $fails check(s) failed"

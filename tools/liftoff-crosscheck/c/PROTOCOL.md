@@ -249,6 +249,16 @@ and 34 have `comp=-`, with `0x0800000000000041` they have `comp=33`. The
 `placed=` counts there are the fake model's (`--accept-all`), not a board
 prediction.
 
+### Real-driver-only directives
+
+`liftoff-modeset` and `liftoff-apply-repeat` (`real/PROTOCOL-real.md`,
+"Modeset opt-in" and "Apply-repeat opt-in") are directives of the real driver
+only. This driver does not take them: it refuses either line as an unknown
+record (`unknown record 'liftoff-apply-repeat'`, exit 1, no stdout). The
+fake's timing would not be a device's, so repeating its apply has no use
+here. The Rust reader accepts and drops both, so `liftoff-crosscheck run` and
+`sweep`, which write the file anew, never hand them to this driver.
+
 `profile` is read but has no effect on the C side. A file that the Rust reader
 refuses (for example one over the engine's limits) should not be given to the
 driver. The driver checks only what it needs to build the fake device.
