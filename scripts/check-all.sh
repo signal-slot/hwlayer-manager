@@ -46,6 +46,16 @@
 #                 skipped with a message when it does not resolve.
 #                 These are not CI steps; without --lint nothing changes.
 #
+# Every invocation also runs the unconditional script self-tests and tree
+# lints below the CI steps (the loops that check for a missing script or a
+# missing tool and SKIP with a message). These include the liftoff
+# generated-sweep ones: the self-tests liftoff-board-sweep,
+# liftoff-real-table (python3), liftoff-sweep-vs-fake (python3),
+# check-liftoff-sweep-page and check-no-sweep-frames (git), and the lints
+# check-no-sweep-frames (over the git tree) and check-liftoff-sweep-page
+# (over the docs/liftoff-board-sweep-*-YYYY-MM-DD.md pages that exist; the
+# checker skips the comparison page and passes when no page exists yet).
+#
 # Nothing is installed by this script. A missing thumbv7em-none-eabihf target
 # is reported with the rustup command to run.
 set -eu
@@ -164,6 +174,50 @@ elif ! command -v python3 >/dev/null 2>&1; then
     echo "SKIP  lint check-board-regression-all: missing tool(s): python3"
 else
     step "lint check-board-regression-all" sh scripts/check-board-regression-all.sh
+fi
+# Liftoff generated-sweep tool self-tests (synthetic inputs, host only; no
+# board is used). The name:tools list gives the tools a test needs (empty =
+# none); each is skipped with a message when a tool is missing. They run with
+# bash: four of the five use bash features (here-strings, local).
+for tt in liftoff-board-sweep: liftoff-real-table:python3 \
+    liftoff-sweep-vs-fake:python3 check-liftoff-sweep-page: \
+    check-no-sweep-frames:git; do
+    t=${tt%%:*}
+    tools=${tt#*:}
+    f=scripts/$t.test.sh
+    if [ ! -f "$f" ]; then
+        echo "SKIP  script test $t: $f does not exist"
+        continue
+    fi
+    missing=""
+    for tool in $(echo "$tools" | tr , ' '); do
+        command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+    done
+    if [ -n "$missing" ]; then
+        echo "SKIP  script test $t: missing tool(s):$missing"
+        continue
+    fi
+    step "script test $t" bash "$f"
+done
+# Generated sweep frame files must not be committed; the checker lists the
+# git tree when it gets no path (needs git).
+f=scripts/check-no-sweep-frames.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-no-sweep-frames: $f does not exist"
+elif ! command -v git >/dev/null 2>&1; then
+    echo "SKIP  lint check-no-sweep-frames: missing tool(s): git"
+else
+    step "lint check-no-sweep-frames" sh "$f"
+fi
+# The dated board sweep pages that exist (docs/liftoff-board-sweep-<board>-
+# YYYY-MM-DD.md): the checker's default run covers every page that matches,
+# skips the comparison page and passes when no page exists yet. It is a bash
+# script (process substitution).
+f=scripts/check-liftoff-sweep-page.sh
+if [ ! -f "$f" ]; then
+    echo "SKIP  lint check-liftoff-sweep-page: $f does not exist"
+else
+    step "lint check-liftoff-sweep-page" bash "$f"
 fi
 
 if [ "$lint" -eq 1 ]; then
