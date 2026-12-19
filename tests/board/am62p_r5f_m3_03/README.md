@@ -137,6 +137,13 @@ header lacks, are in that app's README ("What does not build", "What
 for this app: `src/main.c` and `src/m3_03_scenes.c` compile for the R5F with
 no warning against yakogl's header; nothing was linked.
 
+Latest, Recheck 6 (observed 2026-12-19): the image still does not build. yakogl
+`main` at `b3d5a3c0877b` still has B1 to B5; configuration stops on B1 at this
+app's build guard (`CMakeLists.txt:37`, `depends on ARM64` at
+`driver/zephyr/Kconfig.am62p:58`); B5 is not settled in yakogl. See
+[Recheck 6](../../../docs/am62p-r5f-yakogl-recheck-6-2026-12-19.md) and its
+[gap-page section](../../../docs/am62p-r5f-yakogl-gap.md#recheck-6-2026-12-19). No board session ran.
+
 Recheck 3 (2026-12-12): the image still does not build. yakogl `main` at
 `8e808cf7ffaa` still has the blockers B1 to B5, with unchanged line numbers
 (observed); see
@@ -147,8 +154,8 @@ as history.
 The study of what yakogl lacks, with the lines it cites, is
 [../../../docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md);
 its base is `cff840fa56bc`, and its latest recheck is
-[Recheck 3 (2026-12-12)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-3-2026-12-12)
-at `8e808cf7ffaa`. To recheck against a newer yakogl
+[Recheck 6 (2026-12-19)](../../../docs/am62p-r5f-yakogl-gap.md#recheck-6-2026-12-19)
+at `b3d5a3c0877b`. To recheck against a newer yakogl
 checkout, run `scripts/check-yakogl-r5f-ready.sh`.
 
 `CMakeLists.txt` has a build guard: while yakogl's

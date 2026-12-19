@@ -4,6 +4,13 @@ A Zephyr application for the MCU Cortex-R5F of a Verdin AM62P. It runs the
 engine's C API and `backends/twoplane` through eight scenes and prints one
 `SCENE` line per scene and a final `RESULT` line.
 
+Latest status, Recheck 6 (observed 2026-12-19, yakogl `main` at `b3d5a3c0877b`;
+[../../../docs/am62p-r5f-yakogl-recheck-6-2026-12-19.md](../../../docs/am62p-r5f-yakogl-recheck-6-2026-12-19.md)):
+still does not build. With no build guard in this app, configuration reaches
+yakogl's module and stops on B2 (`driver/zephyr/CMakeLists.txt:185`,
+"libyakogl_drivers.a is built for aarch64 only"); B1 to B5 are all present and
+B5 (the TISCI client) is not settled in yakogl. No board session ran.
+
 Status (2026-12-11): **the image does not build from this repository, upstream
 Zephyr and yakogl.** The configuration stops in yakogl's `driver/` module,
 whose display drivers are built for the Cortex-A53 only (see
