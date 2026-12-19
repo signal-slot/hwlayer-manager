@@ -36,6 +36,12 @@ The "pending" column names files that other items of the plan are expected to wr
 | WP5-08 | Reproducible demo and benchmark evidence | [`wp5-demo.md`](wp5-demo.md); [`wp5-evidence-plan.md`](wp5-evidence-plan.md); [`wp5-evidence.md`](wp5-evidence.md); [`host-demo.md`](host-demo.md); [`dlm-aarch64.md`](dlm-aarch64.md) | observed host (host part); read from source (expected board lines); board walk-through not run on the tip | 2026-11-28 | Board walk-through; benchmark package from a clean checkout; the plan's board rows wait on M1 | `wp5-repro-host.md`; `docs/wp5-demo/` records |
 | WP5-09 | Upstream path of `DriverProfile::Imx95Dpu` | [`wp5-gap-analysis.md`](wp5-gap-analysis.md) W5-09; [`platform-capabilities.md`](platform-capabilities.md) | read from source (values from driver source until `profile-check`) | 2026-11-28 | Decision project-local vs offered; profile not checked against the board by these documents | profile brief (name not fixed); `driver-profile-table.md` |
 
+## WP5 compositor trial records
+
+| board | record | status | kind of evidence | date |
+| --- | --- | --- | --- | --- |
+| Raspberry Pi 5 (BCM2712, vc4/HVS6), secondary board | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) (raw output [`look.txt`](wp5-trial-rpi5-2026-12-19/look.txt)) | blocked by image: no compositor on the image, none installed (plan §7); no Weston assignment to compare with `advise` | observed on board, read-only look; portability evidence only, counts toward no milestone | observed 2026-12-19 |
+
 ## Notes
 
 - Host results (host demo, host metrics, cross-check, CI, vkms, QEMU) never raise a board row ([`wp5-evidence.md`](wp5-evidence.md), rules).
