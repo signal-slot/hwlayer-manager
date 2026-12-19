@@ -15,17 +15,18 @@ use fence_judge::*;
 
 const MS: u64 = 1_000_000;
 
-fn sample(sig: u64, lat: u64, pres: u64, rel: u64) -> SignalSample {
+/// Signal, kernel flip, host `Presented`, host `Released`, in ms.
+fn sample(sig: u64, flip: u64, pres: u64, rel: u64) -> SignalSample {
     SignalSample {
         t_signal_ns: sig * MS,
-        latched_ns: lat * MS,
+        flip_ns: flip * MS,
         presented_ns: pres * MS,
         a_released_ns: rel * MS,
     }
 }
 
 fn good(latency: u64) -> SignalSample {
-    sample(100, 105, 100 + latency, 100 + latency + 20)
+    sample(100, 100 + latency, 101 + latency, 101 + latency)
 }
 
 fn text(r: &SignalReport) -> String {
@@ -117,19 +118,92 @@ fn signal_empty_fails() {
 
 #[test]
 fn signal_order_violations() {
-    for bad in [
-        sample(100, 99, 120, 140),
-        sample(100, 105, 104, 140),
-        sample(100, 105, 120, 119),
-        sample(100, 105, 90, 140),
+    for (bad, pair) in [
+        // The flip before the signal.
+        (
+            sample(100, 99, 120, 140),
+            "signal=100000000 > flip=99000000",
+        ),
+        // B seen by the harness before the signal (an early flip).
+        (
+            sample(100, 105, 90, 140),
+            "signal=100000000 > presented=90000000",
+        ),
+        // A's buffers released before B was seen.
+        (
+            sample(100, 105, 120, 119),
+            "presented=120000000 > released=119000000",
+        ),
     ] {
         let r = judge_signal(&[good(10), bad], 2, 2, 0, 0);
-        assert!(
-            matches!(&r.verdict, Verdict::Fail(m) if m.contains("1 of 2 samples out of order") && m.contains("first #2")),
-            "{:?}",
-            r.verdict
+        let want = format!(
+            "1 of 2 samples out of order (signal <= flip, signal <= presented <= released), \
+             first #2: {pair}"
+        );
+        assert_eq!(r.verdict, Verdict::Fail(want.clone()), "{pair}");
+        assert_eq!(
+            text(&r),
+            format!("VERDICT fence-signal FAIL {want}"),
+            "the line the summary scripts parse"
         );
     }
+}
+
+#[test]
+fn signal_order_names_the_first_broken_sample_and_pair() {
+    let samples = [
+        good(10),
+        sample(100, 110, 111, 109),
+        sample(100, 99, 120, 140),
+        good(12),
+    ];
+    let r = judge_signal(&samples, 4, 4, 0, 0);
+    assert!(
+        matches!(&r.verdict, Verdict::Fail(m) if m.starts_with("2 of 4 samples out of order")
+            && m.ends_with("first #2: presented=111000000 > released=109000000")),
+        "{:?}",
+        r.verdict
+    );
+    // Within one sample the first pair in the checked order is named.
+    let b = order_break(&sample(100, 99, 90, 80)).unwrap();
+    assert_eq!(
+        (b.first, b.first_ns, b.second, b.second_ns),
+        ("signal", 100 * MS, "flip", 99 * MS)
+    );
+    assert_eq!(b.to_string(), "signal=100000000 > flip=99000000");
+    assert_eq!(order_break(&good(1)), None);
+}
+
+/// The kernel's flip timestamp is the end of the vblank and can lie after
+/// the host times at which `Presented` and A's `Released` were seen (the
+/// Raspberry Pi 5 rerun of 2026-12-19: about 0.65 ms). That is not out of
+/// order: the flip is only compared with the signal.
+#[test]
+fn signal_flip_timestamp_after_host_release_passes() {
+    let t = 297_541_508_734_867u64;
+    let s = SignalSample {
+        t_signal_ns: t,
+        flip_ns: t + 9_000_000,
+        presented_ns: t + 8_351_157,
+        a_released_ns: t + 8_358_286,
+    };
+    assert_eq!(order_break(&s), None);
+    let r = judge_signal(&[s], 1, 1, 0, 0);
+    assert_eq!(
+        text(&r),
+        "VERDICT fence-signal PASS presented after signal n=1 median_ms=9.0 max_ms=9.0 violations=0"
+    );
+}
+
+/// Kernels without precise vblank timestamps (Rockchip VOP2 on the
+/// NanoPC-T6) report the flip before the host sees it; that passed before
+/// and still passes, with the same latency.
+#[test]
+fn signal_flip_timestamp_before_host_receipt_passes() {
+    let s = sample(100, 115, 116, 116);
+    let r = judge_signal(&[s], 1, 1, 0, 0);
+    assert!(matches!(r.verdict, Verdict::Pass(_)), "{:?}", r.verdict);
+    assert_eq!(r.latency.unwrap().median, 15.0);
 }
 
 #[test]

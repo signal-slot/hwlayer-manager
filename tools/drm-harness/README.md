@@ -548,7 +548,8 @@ engine session, so submission ids do not repeat within a log.
 Other records: `step` (with `t_ns`) for frame A, the hold start and end
 (`fence-hold-start`, `fence-hold-end`, `fence-timeout-<n>-start|end`) and
 the signal; `commit ... fenced=yes`; `fence_hold`, `fence_signal` (per
-repetition: `signal_to_presented_ms`, `early`, `flip_from=vblank|event`),
+repetition: `signal_to_presented_ms`, `early`, `flip_from=vblank|event`,
+`order=ok`, or `order=<a>><b> <a>_ns=.. <b>_ns=..` for the broken pair),
 `fence-signal n=.. min_ms=.. median_ms=.. max_ms=..`, `fence_timeout` (per
 run), `fence_badfd` (per case: `path=engine|test-only`, `result=EINVAL|EBADF|errno N|accepted`),
 `fence_badfd_result`, and `fence_cleanup signalled_to=<point> result=ok`.
@@ -571,7 +572,15 @@ The harness cannot see the screen: "frame A kept" means the engine reported
 no latch of B and no release of A; the camera decides what was on the
 panel (design §5). The latency uses the page-flip vblank timestamp of the
 backend's last latch when it belongs to B (`flip_from=vblank`), else the
-time the harness saw `Presented`. A software timeline (`sw_sync`, `vgem`)
+time the harness saw `Presented`. The order checked per repetition is
+signal <= flip, signal <= presented <= released, where `presented` and
+`released` are the host times the harness saw `Presented` for B and the
+last `Released` for A. The flip timestamp is never compared with those:
+a driver with precise vblank timestamps (vc4) reports the end of the
+vblank, which can lie up to a vblank after the event reached the host. A
+FAIL names the first broken sample and pair:
+`<k> of <n> samples out of order (...), first #<i>: <a>=<ns> > <b>=<ns>`.
+A software timeline (`sw_sync`, `vgem`)
 is not a producer: a pass with it says how the kernel treats
 `IN_FENCE_FD`, nothing about a GPU, decoder or camera. With `panthor` the
 fence is a real GPU job's, but the job only waits and sets a value; it
