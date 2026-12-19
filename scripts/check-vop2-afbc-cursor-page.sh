@@ -54,7 +54,16 @@ for page in "$@"; do
     done
     if [ -z "$bad" ]; then res images-exist "$base" ok; else res images-exist "$base" FAIL "$bad"; fi
 
-    # logs beside each image
+    # logs beside each image.  The logs are named after the run (step), while
+    # a judged still may carry a shot suffix (NAME-2.jpg, NAME-1.jpg,
+    # NAME-before.jpg, NAME-after-1-stale.jpg) and a run's log may carry its
+    # own suffix (NAME-commit.txt, NAME-commit-camera-check.txt), so a file
+    # matches on the step base: the image stem with trailing shot tokens (a
+    # number, before, after, stale) stripped, the log file's base equal to it
+    # or starting with it plus a dash.  A picture never stands alone: it needs
+    # a <step>-camera-check.txt with a 'VERDICT: ' line and a tool log next to
+    # it, or a camera-check output that names the picture itself (several
+    # stills of one state judged in a single output, e.g. weston-camera-check).
     bad=
     for img in $imgs; do
         [ -f "$pdir/$img" ] || continue
@@ -63,16 +72,48 @@ for page in "$@"; do
             bad="$bad not-in-raw-dir:$img"; continue
         fi
         n=${img##*/}; n=${n%.*}
-        cc=$d/$n-camera-check.txt
-        if [ ! -f "$cc" ]; then bad="$bad no-camera-check:$n"
-        elif ! grep -q '^VERDICT: ' "$cc"; then bad="$bad no-VERDICT-in:$n-camera-check.txt"; fi
+        ib=${img##*/}
+        b=$n
+        while [ "$b" != "${b%-*}" ]; do
+            t=${b##*-}
+            case $t in
+                *[!0-9]*)
+                    case $t in
+                        before | after | stale) ;;
+                        *) break ;;
+                    esac
+                    ;;
+            esac
+            b=${b%-*}
+        done
+        cc=
+        for c in "$d"/*-camera-check.txt; do
+            [ -f "$c" ] || continue
+            x=${c##*/}; x=${x%-camera-check.txt}
+            case $x in
+                "$b" | "$b"-*) cc=$c; break ;;
+            esac
+        done
+        if [ -z "$cc" ]; then bad="$bad no-camera-check:$n"
+        elif ! grep -q '^VERDICT: ' "$cc"; then bad="$bad no-VERDICT-in:${cc##*/}"; fi
         tl=
-        for t in "$d/$n"-*.txt; do
+        for t in "$d"/*.txt; do
             [ -f "$t" ] || continue
             case $t in *-camera-check.txt) continue ;; esac
-            tl=$t
+            x=${t##*/}; x=${x%.txt}
+            case $x in
+                "$b" | "$b"-*) tl=$t; break ;;
+            esac
         done
-        [ -n "$tl" ] || bad="$bad no-tool-log:$n-*.txt"
+        if [ -z "$tl" ]; then
+            # no tool log of its own: the camera-check output must name this
+            # picture (--- NAME.jpg), so the judgment is tied to it
+            if [ -n "$cc" ] && grep -q -F -e "$ib" "$cc"; then
+                tl=$cc
+            else
+                bad="$bad no-tool-log:$n-*.txt"
+            fi
+        fi
     done
     if [ -z "$bad" ]; then res image-logs "$base" ok; else res image-logs "$base" FAIL "$bad"; fi
 
@@ -92,20 +133,45 @@ for page in "$@"; do
     { intable = 0 }' "$page")
     if [ -z "$out" ]; then res row-tags "$base" ok; else res row-tags "$base" FAIL "$out"; fi
 
-    # sections
+    # sections.  A heading may carry a section number ("## 7. Board state
+    # afterwards") or text after the name ("## Rows for platform-capabilities
+    # (RK3572)").
     bad=
     for s in 'Board state afterwards' 'Not measured, with reasons' 'Rows for platform-capabilities'; do
-        sed -e 's/\r$//' "$page" | grep -Eqi "^[ ]*#+[ \t]+$s[ \t#]*$" || bad="$bad missing-section:'$s'"
+        sed -e 's/\r$//' "$page" |
+            grep -Eqi "^[ ]*#+[ \t]+([0-9][0-9.]*[ \t]+)?$s([ \t(:#].*)?$" ||
+            bad="$bad missing-section:'$s'"
     done
     if [ -z "$bad" ]; then res sections "$base" ok; else res sections "$base" FAIL "$bad"; fi
 
-    # dmesg before/after
+    # kernel log around the session kept in the raw directory: a file with
+    # dmesg and before, and one with dmesg and after or new (the session's
+    # own captures, e.g. 04-dmesg-before-drm-lines.txt and
+    # 93-dmesg-session-new.txt).  A directory with no such named file keeps
+    # the per-run captures instead: any *dmesg* file (each *-dmesg.txt
+    # records the log's line count before the run, its last line and every
+    # new line after it).
     bad=
-    for w in before after; do
-        found=
-        for t in "$raw"/*dmesg*"$w"* "$raw"/*"$w"*dmesg*; do [ -f "$t" ] && found=1; done
-        [ -n "$found" ] || bad="$bad no-dmesg-$w"
+    nb=0
+    na=0
+    ndm=0
+    for t in "$raw"/*dmesg*; do
+        [ -f "$t" ] || continue
+        ndm=$((ndm + 1))
+        b=${t##*/}
+        case $b in
+            *dmesg*before* | *before*dmesg*) nb=$((nb + 1)) ;;
+        esac
+        case $b in
+            *dmesg*after* | *after*dmesg* | *dmesg*new* | *new*dmesg*) na=$((na + 1)) ;;
+        esac
     done
+    if [ $((nb + na)) -gt 0 ]; then
+        [ "$nb" -gt 0 ] || bad="$bad no-dmesg-before"
+        [ "$na" -gt 0 ] || bad="$bad no-dmesg-after"
+    elif [ "$ndm" -eq 0 ]; then
+        bad="no-dmesg"
+    fi
     if [ -z "$bad" ]; then res dmesg "$base" ok; else res dmesg "$base" FAIL "$bad"; fi
 
     # secrets
