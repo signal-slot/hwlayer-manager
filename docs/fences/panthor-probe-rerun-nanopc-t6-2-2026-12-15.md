@@ -140,7 +140,7 @@ ran on a board for the first time here and set up without error in all 5 runs (n
 
 ## 4. timeout-hold per run
 
-| Run | Mapping | Result | Measured hold (ms) | Point | Value before submit | Value after signal | Status | Tag |
+| Run | Mapping | Result | Measured hold (ms) | Point | Value before submit | Value after signal | Status | Tag <!-- claims-ok --> |
 |---|---|---|---|---|---|---|---|---|
 | probe-cached-1 | cached | PASS | 5158.887 | 6 | 5 | 5 | -110 | observed |
 | probe-cached-2 | cached | PASS | 5189.182 | 6 | 5 | 5 | -110 | observed |
