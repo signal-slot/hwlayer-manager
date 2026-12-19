@@ -27,6 +27,10 @@
 //! producer for boards with neither: a Mali CSF job that waits on a 64-bit
 //! value this crate owns, its fence exported as a `sync_file`
 //! (`docs/fences/panthor-producer-nanopc-t6-2026-12-15.md`, sections 5-6).
+//! The [`v3d`] module is the same for the Raspberry Pi 4 and 5: a v3d
+//! `SUBMIT_CL` job whose render control list holds until this crate rewrites
+//! one word of it, its fence exported as a `sync_file`
+//! (`docs/fences/v3d-producer-design.md`, sections 4 and 9.1).
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -70,10 +74,28 @@
 //!   descriptor `DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD` installs. It reuses
 //!   `vgem::driver_name` for `DRM_IOCTL_VERSION`. Its test module adds a
 //!   `poll` declaration and call for the ignored kernel round trip.
+//! - `v3d` (Linux only): its own `ioctl`, `mmap` (glibc's `mmap64` on
+//!   32-bit targets) and `munmap` declarations; one call site in
+//!   `drm_ioctl` shared by `DRM_IOCTL_GEM_CLOSE`, `DRM_IOCTL_SYNCOBJ_CREATE`,
+//!   `DRM_IOCTL_SYNCOBJ_DESTROY`, `DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD` and the
+//!   v3d `SUBMIT_CL`, `CREATE_BO`, `MMAP_BO`, `GET_PARAM` and
+//!   `GET_BO_OFFSET`; the private `unsafe trait DrmArg` and its nine
+//!   `unsafe impl`s that tie each argument struct to its request (one of
+//!   them, `SUBMIT_CL`, carries a user pointer, built only from a live
+//!   local array); one `mmap` and one `munmap` call per program buffer; one
+//!   `copy_nonoverlapping` that loads a program image into its fresh
+//!   mapping; one volatile read and one volatile write site in that mapping
+//!   (the GATE word); one `asm!` block, `dsb st`, on aarch64 only (the store
+//!   barrier after a write to the write-combined mapping); and one
+//!   `from_raw_fd` adopting the `sync_file` descriptor
+//!   `DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD` installs. It reuses
+//!   `vgem::driver_name`, `panthor::get_cap` and
+//!   `panthor::find_render_node`. Its test module adds a `poll` declaration
+//!   and call for the ignored kernel round trip.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`,
-//! `vgem` and `panthor` round trips are `#[ignore]`d tests.
+//! `vgem`, `panthor` and `v3d` round trips are `#[ignore]`d tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -92,6 +114,9 @@ pub mod vgem;
 
 #[cfg(target_os = "linux")]
 pub mod panthor;
+
+#[cfg(target_os = "linux")]
+pub mod v3d;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
