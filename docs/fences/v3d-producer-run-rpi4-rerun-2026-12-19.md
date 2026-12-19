@@ -160,7 +160,7 @@ V3D-PROBE after-stall PASS signal_ms=1.249 status=1
   The first run's runout printed `runout_ms=3` and passed on status alone; the
   strict check added by the fix now has a real number to judge.
 - **cpu-release** signalled 1.107 ms after the CPU store, and **after-stall**
-  1.249 ms. The first run measured 0.039 ms. Both are now in the 1 ms range the
+  1.249 ms. The first run (measured 2026-12-19) gave 0.039 ms. Both are now in the 1 ms range the
   fix predicted.
 - **stall-status** saw `status=-125` (ECANCELED) after `error_ms=963`: the probe
   stalled the job and the driver cancelled it. In the first run this check never
