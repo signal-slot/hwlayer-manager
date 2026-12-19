@@ -1,0 +1,73 @@
+# board-regression summary v1
+# Baseline of the Forlinx OK3572-C (Rockchip RK3572, VOP2, rockchip-drm) board regression run,
+# observed 2026-12-19 at commit 4a83c44a, kernel 6.12.58 (Forlinx factory Buildroot image), card0,
+# connector HDMI-A-1 at 1920x1080@60, CAPTURE kvm (the leased NanoKVM on HDMI-A-1, 1920x1080,
+# one screenshot per mark, taken 74-116 s into each 120 s hold (pictures.log); the shot taken is
+# the judged one).
+# Page: docs/board-regression-ok3572-c-2026-12-19.md. Copied from the judged summary of that run
+# (docs/board-regression/ok3572-c-2026-12-19/summary.txt). It replaces
+# docs/board-regression/ok3572-c-2026-12-13.baseline for later runs with --capture kvm; the
+# compare against that baseline printed DIFFERENT with 4 changes: A4 and A6 picture and row
+# PASS -> FAIL (explained on the page).
+# Known not-PASS legs: A4 picture, A6 picture; rows A4 and A6 FAIL (observed 2026-12-19). Both
+# picture legs are capture-path artifacts, not board display defects: the one shot of each shows
+# the framed two-planes scene that the row's own scene cannot draw (the revoke scene is a plain
+# base fill and one white band, no frame and no yellow; the recovered scene is green and yellow,
+# read from source tools/drm-harness/src/scenarios.rs), and post-run probes showed the KVM
+# delivering harness-era frames up to ~19 min after the harness had exited (the 13:25:21 UTC
+# probe showed the recovered scene, which nothing on the board could draw again). The log and
+# trace legs of both rows PASS.
+# Notes kept on purpose (none changes a verdict; a changed run needs a new dated baseline):
+# - The capture path lagged by many minutes. Probes at 13:19:44 and 13:25:21 UTC (weston
+#   restored 13:06:43, harness exited 13:06:04) still showed harness-era frames; the 2026-12-13
+#   run measured the same effect at 60-90 s after its restore. A PASS picture leg in this run
+#   does not prove the live scanout showed that scene at shot time; the log and trace legs carry
+#   the rows' evidence.
+# - A6 log passes with still_busy=5,6 last_shown=5,6 not_released=-: the row judges release by
+#   not_released (scripts/board-scenarios.sh); the on-screen buffers stay busy after the master
+#   loss, the shape the Q-07 decision keeps (docs/stm32mp257-q07-refused-commit-decision.md,
+#   commit 7c876301; the engine test is pinned at 4a83c44a). On this kernel the loss shows at
+#   the commit (error:commit:Backend(Rejected), twice), not at validate.
+# - The trace: line of A6 result.txt hides the 2 refused commits (commit=14401, the trace has
+#   14403, commit_err 2): the known defect persists (recorded 2026-12-13, observed again).
+# - Weak picture evidence for A1, A2, A3, A5 and A6-before: these scenes share the blue bottom /
+#   red top colours and their checks are loose, and with the capture lag a PASS there says the
+#   colours were right in the shot, not that the frame was live or this row's own. All 11 shots
+#   have distinct sha256; on 2026-12-13 some pairs were byte-identical.
+# - display-guard.sh manages the SysV init script since f48bd84a (the only change to it since
+#   57676de): "DISPLAY-GUARD stopped init.d/S49weston" at 11:15:06 and "DISPLAY-GUARD restored
+#   init.d/S49weston active" at the end; weston ran again from 13:06:43, its log enabling
+#   HDMI-A-1 as a mirror output and DSI-1.
+# - Four starts of the six rows in this session (11:16:34, 11:39:56, 12:20:33, 12:43:35 UTC);
+#   the run of record is the run of the fourth start (12:43:35-13:06:04, runner exit 0). The
+#   first three are described on the page; their pictures were unusable (stale or missed marks).
+DATE 2026-12-19
+DATE 2026-12-19
+COMMIT 4a83c44a
+BOARD ok3572-c
+CAPTURE kvm
+SOURCE board
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A5 log=PASS picture=PASS trace=PASS row=PASS
+ROW A6 log=PASS picture=FAIL trace=PASS row=FAIL
+WHY A1 log scenario PASS
+WHY A1 picture 2 pictures PASS
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture 1 pictures PASS
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture 4 pictures PASS
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture hold-start-1: camera-check FAIL
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture 1 pictures PASS
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture hold-start-2: camera-check FAIL
+WHY A6 trace 1 trace files ok, required events seen
