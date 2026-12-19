@@ -6,6 +6,8 @@ It adds to [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysi
 
 > **Superseded by the 2026-12-08 rerun (note added 2026-12-08).** The A6 FAIL analysed below no longer stands as the current state; D1's re-run is done. The rerun on main `eee299cb` (after the A6 `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (observed 2026-12-08), see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md). Whether the engine should release buffers that stay `Scanning` after the refused commit is not decided here: it stays open as in that file and in [`a6-recovery-compare.md`](a6-recovery-compare.md). The text below is the record of its date and is not rewritten.
 
+> **Resolved by the Q-07 decision (note added 2026-12-19).** The release-or-keep question left open above (defect D2, path P1) is decided: **KEEP**. After a lease or master loss, a refused commit (`Platform(13)` at validate, `Rejected` at commit) leaves the last latched buffers `Scanning`; they are released once at the first latch after master is back, and only a real `DeviceLost` resets and releases at once (read from source, no code change needed; the pinning host tests are planned in plan #470, so the release at the first latch is inferred until they merge). Reasoning and limits: [`stm32mp257-q07-refused-commit-decision.md`](stm32mp257-q07-refused-commit-decision.md). The D2 text below is the record of 2026-11-29 and is not rewritten.
+
 ## What the board run showed
 
 From [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), `--loss master`, harness built from `e4fc84a` (observed 2026-11-28):

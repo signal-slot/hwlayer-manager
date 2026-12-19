@@ -4,6 +4,8 @@ Host-only reading of the recorded A6 FAIL. No board access and no new hardware r
 
 > **Superseded by the 2026-12-08 rerun (note added 2026-12-08).** The FAIL analysed below no longer stands as the current state. The rerun on main `eee299cb` (after the A6 `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (observed 2026-12-08), see [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md). Whether the engine should release buffers that stay `Scanning` after the refused commit is not decided here: it stays open as in that file and in [`a6-recovery-compare.md`](a6-recovery-compare.md). The text below is the record of its date and is not rewritten.
 
+> **Resolved by the Q-07 decision (note added 2026-12-19).** Argument C2 below (do not release the on-screen buffers on `NotMaster` or `Refused`) is now the recorded decision: **KEEP**. The engine leaves the last latched buffers `Scanning` after a refused commit following a loss, and releases them once at the first latch after master is back; a real `DeviceLost` still resets and releases (read from source; the release at that latch is inferred until the host tests of plan #470 merge). Reasoning and limits: [`stm32mp257-q07-refused-commit-decision.md`](stm32mp257-q07-refused-commit-decision.md). The text below is the record of 2026-11-28 and is not rewritten.
+
 ## Short answer
 
 - The FAIL most likely came from a scenario check that was too strict, and the harness has already been fixed. The board binary was built from `e4fc84a`; commit `21cd12a` ("drm-harness: recovery: hold only the last latched frame against the engine") is a descendant of `e4fc84a` and changes exactly that check (read from source, `git merge-base --is-ancestor`, 2026-11-28).
