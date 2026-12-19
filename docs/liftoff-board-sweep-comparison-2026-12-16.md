@@ -27,7 +27,7 @@ Host baselines: [`liftoff-sweep-baseline-rk-stm-2026-12-16.md`](liftoff-sweep-ba
 - **What the bound does.** On the three boards with a small plane count or a fast search (NanoPC-T6, OK3572-C, STM32MP257F-DK) no frame reached libliftoff's bound. On the vc4 boards most frames with 5 or more layers (plain) or 3 or more layers (comp) reached a 50 ms bound (Pi 5 and reTerminal, observed 2026-12-17), and at 1 s no plain `zperm` frame of 9 or more layers finished on the Pi 5 (observed (rpi5, 2026-12-18)); on the Pi 4, 455 / 468 frames of 6 to 16 layers reached 1 s (observed (rpi4, 2026-12-17)). Their class counts are only comparable at an equal bound (§4).
 - **What the generated frames could not reach.** On the two Rockchip boards the Rust side ran only 9 frames each (buffer formats and modifiers it cannot make as dumb buffers); on the NanoPC-T6 the C driver also skipped 554 of 570 frames (AFBC frame-layer buffers, roadmap L-c) (observed (nanopc-t6, 2026-12-17), (ok3572-c, 2026-12-17)). So the RK3588 and RK3572 runs add format and kernel-log evidence, not a Rust-against-libliftoff comparison on multi-layer frames (inferred).
 - **Against the fake model**: no frame the fake model predicts `both-accept` met a kernel refusal on any board; the board never produced a reject or verdict-disagree class (§5).
-- **Equal-bound reruns**: the Pi 5 rerun at 1 s is merged ([`liftoff-board-sweep-rpi5-2026-12-18.md`](liftoff-board-sweep-rpi5-2026-12-18.md)). **An equal-bound (1 s) rerun of the reTerminal is pending**: no `docs/liftoff-board-sweep-reterminal-2026-12-18.md` is on `main` at `dbe4fe29ff93` (read from source, `git ls-tree`, 2026-12-18).
+- **Equal-bound reruns**: the Pi 5 rerun at 1 s is merged ([`liftoff-board-sweep-rpi5-2026-12-18.md`](liftoff-board-sweep-rpi5-2026-12-18.md)). **The reTerminal has no 1 s data**: its 1 s rerun was started, ran far past its limit and was abandoned on 2026-12-19, so the reTerminal stays at its 50 ms run of 2026-12-17 and is left over (§4.3, §6).
 
 ## 2. Per board (2026-12-17 and 2026-12-18 sessions)
 
@@ -184,10 +184,34 @@ Readings (inferred):
 | --- | --- | --- | --- | --- | --- | --- |
 | Pi 5 (rerun 2026-12-18) | 1 696 | 392 | 58 | 925 | 321 | observed (rpi5, 2026-12-18) at its own bound, counted with the script's convention |
 | Pi 4 | 1 704 | 341 | 52 | 923 | 388 | observed (rpi4, 2026-12-17) at its own bound, counted with the script's convention (the page's own convention gives 875 timeouts, §2.3) |
-| reTerminal | 1 704 | unknown | unknown | 1 108 cut off at 50 ms, unknown at 1 s | | equal-bound rerun pending |
+| reTerminal | 1 704 | unknown | unknown | 1 108 cut off at 50 ms, unknown at 1 s | | no 1 s data: the 1 s rerun was abandoned on 2026-12-19 (§4.3) |
 | NanoPC-T6, OK3572-C, STM32MP257F-DK | 1 140, 466, 1 128 | as in §4.1 | as in §4.1 | 0 | as in §4.1 | no frame reached 100 ms or more (observed, dates as in §2.2) |
 
-Readings (inferred): at an equal 1 s bound the BCM2712 and BCM2711 boards set aside nearly the same number of frames (925 of 1 696 and 923 of 1 704), on different topologies (16 planes of different ids, outputs 94 and 100). This is a count of frames at a deadline, not a speed comparison. The reTerminal row needs its 1 s rerun; the plan item for it (board-reterminal-bound1s) was not on `main` when this page was written.
+Readings (inferred): at an equal 1 s bound the BCM2712 and BCM2711 boards set aside nearly the same number of frames (925 of 1 696 and 923 of 1 704), on different topologies (16 planes of different ids, outputs 94 and 100). This is a count of frames at a deadline, not a speed comparison. The reTerminal row stays unknown: its 1 s rerun was abandoned (§4.3).
+
+### 4.3 Equal-bound section: boards measured at 1 s (added 2026-12-19)
+
+This section uses only runs whose bound was 1 s when the board ran. Bound confirmed from the `timeout_ns` line of every `header.txt` in the raw directory (read from source, 2026-12-19): NanoPC-T6 2026-12-16 page 28 files `timeout_ns=1000000000`; Pi 4 2026-12-16 page 44 files `1000000000`; Pi 5 2026-12-18 rerun 40 files `1000000000`. Counts are the pages' own, per pass (plain, then comp), taken from §2.3 above and checked against the Pi 5 rerun page §4.1 and §4.2 (read from source, 2026-12-19). Class counts are `real`'s class with frames at the bound counted as `liftoff-timeout`; the Pi 4 page keeps 20 (plain) and 28 (comp) `advise-skipped` frames in `liftoff-timeout`, the Pi 5 and NanoPC-T6 pages do not (§2.3). No frame of these three is moved or re-bucketed here: they are at their own bound, so no `scripts/liftoff-sweep-at-bound.py` run was needed for this table (its lower-bound re-bucketing is §4.1). Where the script is used, its convention holds: it counts every frame with `apply >= B` as a timeout.
+
+| board (run date) | pass | frames | `same-split` | `liftoff-more-planes` | `advise-more-planes` | `not-compared(advise-skipped)` | `not-compared(liftoff-skipped)` | `liftoff-timeout` | kernel refusals of a final request |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pi 5 (2026-12-18) | plain | 848 | 202 | 31 | 0 | 53 | 113 | 449 | none |
+| Pi 5 (2026-12-18) | comp | 848 | 190 | 27 | 0 | 42 | 113 | 476 | none |
+| Pi 4 (2026-12-17) | plain | 852 | 172 | 27 | 0 | 56 | 162 | 435 | none |
+| Pi 4 (2026-12-17) | comp | 852 | 169 | 25 | 0 | 56 | 162 | 440 | none |
+| NanoPC-T6 (2026-12-17) | plain | 570 | 9 | 0 | 0 | 7 | 554 | 0 | none |
+| NanoPC-T6 (2026-12-17) | comp | 570 | 9 | 0 | 0 | 7 | 554 | 0 | none |
+
+Each row: observed (rpi5, 2026-12-18), (rpi4, 2026-12-17), (nanopc-t6, 2026-12-17). The kernel-refusal column: observed on the same boards and dates (§2.4); no `advise-more-planes` frame outside the timeout frames on the Pi 5 (observed (rpi5, 2026-12-18)).
+
+Both passes summed with the script's convention (every frame at the bound a timeout), for the two vc4 boards (Pi 5: 392 / 58 / 925 / 321 of 1 696; Pi 4: 341 / 52 / 923 / 388 of 1 704) are in §4.2 (`same-split` / `liftoff-more-planes` / `liftoff-timeout` / not compared; observed (rpi5, 2026-12-18), (rpi4, 2026-12-17), counted by the script, observed host 2026-12-18). The Pi 4 page's own convention gives 875 timeouts summed (435 + 440; read from source, its page).
+
+Other boards and the reTerminal, as their pages state:
+- **reTerminal CM4**: its sweep ran at **50 ms** (2026-12-17), 514 plain and 594 comp frames at the bound (observed (reterminal, 2026-12-17)). It does **not** belong in the 1 s table and has no 1 s figure. A 1 s rerun was started, ran far past its limit and was abandoned on 2026-12-19, so it produced no 1 s result on `main` for this page; no 2026-12-18 reTerminal timeout split is quoted here. The reTerminal stays at 50 ms and its 1 s rerun is left over (§6). Its fake-join figures are the committed ones: 852 frames joined and 852 predicted, and the coarse group differs on 410 frames with the `full` setting and 390 with `structural` (observed host, committed `vs-fake-*` files of its 2026-12-16 raw directory; §5).
+- **OK3572-C**: bound **100 ms** (observed (ok3572-c, 2026-12-17), 12 of 12 `header.txt`); no frame reached it, the largest apply time was 14.7 ms, and its page says 50 ms would have given the same result. It is not a 1 s run, so it is not in the 1 s table; since the slowest frame took 14.7 ms, no frame would be cut off at 1 s either (inferred, not measured at 1 s).
+- **STM32MP257F-DK**: Part I ran at **1 s** (A modeset 114 / 113 / 0 / 111 / 38 / 0; B modeset+comp 206 / 9 / 12 / 111 / 38 / 0, in the order of §2.3; 376 frames each; observed (stm32mp257f-dk, 2026-12-17)), with no frame at the bound, and Part II at 50 ms (2026-12-18) gave the same counts as B. Its bound is 1 s and no frame reached it, so it is listed here for completeness; it adds no timeout comparison, because the bound decided nothing on this board (observed, as above). It is not in the table above, which holds the three boards named for equal-bound reading.
+
+Readings (inferred, not a speed comparison): at the equal 1 s bound the two vc4 boards still have 449 / 476 (Pi 5) and 435 / 440 (Pi 4) frames per pass at the deadline, mostly the larger `zperm` and comp frames, while the NanoPC-T6 has none, because its C side ran only 16 of 570 frames (§3). A class count on these three is comparable between the two vc4 boards only; it makes no claim about either planner's speed.
 
 ## 5. Agreement with the fake model (observed host joins of 2026-12-17 and 2026-12-18; board observed 2026-12-17 and 2026-12-18)
 
@@ -223,7 +247,7 @@ The generated sweep frames have now been submitted to six boards. What WP5-04 st
 - a Cluster 4x scaling check with AFBC frame-layer buffers (L-c); the NanoPC-T6 sweep shows that until AFBC frame-layer buffers exist, the generated frames add no multi-layer evidence on the RK3588;
 - the owner's `edge=accept` decision (L-b): `edge=off` was used by every sweep, so frames 25 and 26 of the 35-frame set have no generated counterpart (RK/STM baseline §7);
 - fair repeated libliftoff timing for the WP5-06 benchmarks: every sweep ran 1 or 10 iterations, unpinned, so no timing figure here is a WP5-06 measurement (not measured as a benchmark);
-- the equal-bound (1 s) reTerminal rerun (§4.2).
+- the equal-bound (1 s) reTerminal rerun: started, ran far past its limit and abandoned on 2026-12-19, so the reTerminal has no 1 s data and stays at 50 ms (§4.3).
 
 Leads that the board pages raised and that no item has taken (inferred, listed for the planner): the Rust dumb-buffer format list (all six boards); `advise`'s `Static(TRANSFORM)` refusal of reflections the kernel accepts (Pi 4, Pi 5, STM32); the STM32 topology's missing 2048 framebuffer cap; a per-frame fake join of the Pi 5 1 s rerun.
 
