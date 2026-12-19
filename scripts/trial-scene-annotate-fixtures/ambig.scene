@@ -1,0 +1,12 @@
+# Fixture scene with both ambiguous kinds: `video` (640x360 NV12 at
+# 100,100,960,540) matches the dump's two identical planes 42 and 43, and
+# `dup1`/`dup2` (100x80 AR24 at 300,100,100,80) both match plane 52.
+# `extra` (64x64 AR24 at 900,400) matches only plane 51 and must still be
+# annotated even though the exit status is 3.
+scene ambig
+output 39
+
+layer video size=640x360 format=NV12 modifier=0x0 dst=100,100,960,540  z=0
+layer dup1  size=100x80  format=AR24 modifier=0x0 dst=300,100,100,80   z=1
+layer dup2  size=100x80  format=AR24 modifier=0x0 dst=300,100,100,80   z=2
+layer extra size=64x64   format=AR24 modifier=0x0 dst=900,400,64,64    z=3
