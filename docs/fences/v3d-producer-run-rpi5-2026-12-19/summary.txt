@@ -1,0 +1,22 @@
+source: v3d
+
+| item | name | result | counted as | details |
+|---|---|---|---|---|
+| probe | ident | PASS | PASS | gen=71 csd=1 cpu_queue=1 multisync=1 reset_counter=0 |
+| probe | calibrate | PASS | PASS | block_bytes=4096 segment_us=9.0 segments=1673759 runout_ms_expected=15000 |
+| probe | hold | PASS | PASS | held_ms=5000 status=0 |
+| probe | cpu-release | PASS | PASS | signal_ms=0.012 status=1 |
+| probe | progress | FAIL | FAIL | held_ms=3 status=1 resets=0 |
+| probe | runout | PASS | PASS | runout_ms=3 status=1 resets=0 |
+| probe | stall-status | FAIL | FAIL | pending=no ended_ms=3 status=1 |
+| probe | after-stall | FAIL | FAIL | pending=no ended_ms=3 status=1 |
+| F1 | fence-hold | PASS | PASS | no latch for 5000 ms, frame A kept on its planes |
+| F2 | fence-signal | FAIL | FAIL | signal the timeline: v3d fence of point 3 had already signalled before its release: its hold chain ran out (about 15000 ms), a limit of the source |
+| F3a | fence-error | PASS | PASS | errored fence (errno 125): frame B dropped, frame A kept on its planes |
+| F3b | fence-badfd | PASS | PASS | refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22 |
+| F4 | fence-timeout | PASS | PASS | below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no |
+| implicit-hold | implicit-hold | PASS | PASS | no latch for 5000 ms with an unsignalled implicit write fence, frame A kept on its planes; B latched 10.193 ms after the signal |
+| implicit-override | implicit-override | PASS | PASS | frame B latched 3.040 ms after the commit with a signalled IN_FENCE_FD while the implicit write fence was unsignalled: the explicit fence overrides it |
+
+V3D_RUN_VERDICT FAIL probe progress FAIL held_ms=3 status=1 resets=0; probe stall-status FAIL pending=no ended_ms=3 status=1; probe after-stall FAIL pending=no ended_ms=3 status=1; F2 FAIL signal the timeline: v3d fence of point 3 had already signalled before its release: its hold chain ran out (about 15000 ms), a limit of the source
+exit 1
