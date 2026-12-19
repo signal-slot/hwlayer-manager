@@ -1,0 +1,4 @@
+#!/bin/sh
+# host: set the panel backlight and log the write. usage: bl.sh VALUE LOGFILE
+ssh "${BOARD_DEST:?}" -- "f=/sys/class/backlight/backlight-verdin-dsi; date -u; echo before \$(cat \$f/brightness); echo $1 > \$f/brightness; echo write exit \$?; echo after \$(cat \$f/brightness) actual \$(cat \$f/actual_brightness) max \$(cat \$f/max_brightness)" >> "$2" 2>&1
+tail -3 "$2"

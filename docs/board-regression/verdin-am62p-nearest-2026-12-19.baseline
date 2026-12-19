@@ -1,0 +1,42 @@
+# board-regression summary v1
+# Baseline of the Verdin AM62P A53 Linux DRM path (tidss on Torizon OS 7.6.1, LVDS-1 1024x600),
+# board camera (the leased camera unit, exposure locked, panel backlight 1 of 7 for the pictures,
+# room dark), scenes drawn with the camera palette (board-scenarios.sh --palette camera),
+# judged with the camera palette, the nearest-palette rule (--match nearest) and NO colours file,
+# observed 2026-12-19 at commit 5d2921e, kernel 6.6.138-7.6.1.
+# Page: docs/board-regression-verdin-am62p-nearest-2026-12-19.md. Copied from the summary of
+# that run (docs/board-regression/verdin-am62p-nearest-2026-12-19/summary.txt).
+# This is the A53 Linux path, not the R5F / M3 path; no M1, M2 or M3 claim follows from it.
+# Known not-PASS legs, with reasons:
+# - A5 BLOCKED: the LVDS connector offers one mode (1024x600@59).
+DATE 2026-12-19
+COMMIT 5d2921e
+BOARD verdin-am62p
+CAPTURE camera
+SOURCE board
+PALETTE camera
+MATCH nearest
+ROW A1 log=PASS picture=PASS trace=PASS row=PASS
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
+ROW A3 log=PASS picture=PASS trace=PASS row=PASS
+ROW A4 log=PASS picture=PASS trace=PASS row=PASS
+ROW A5 log=BLOCKED picture=BLOCKED trace=BLOCKED row=BLOCKED
+ROW A6 log=PASS picture=PASS trace=PASS row=PASS
+WHY A1 log scenario PASS
+WHY A1 picture 2 pictures PASS
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture 1 pictures PASS
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture 4 pictures PASS
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture 1 pictures PASS
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario BLOCKED: the connector offers only one mode (1024x600@59, 1 listed)
+WHY A5 picture row BLOCKED
+WHY A5 trace row BLOCKED
+WHY A6 log scenario PASS
+WHY A6 picture 2 pictures PASS
+WHY A6 trace 1 trace files ok, required events seen
