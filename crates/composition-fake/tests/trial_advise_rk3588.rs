@@ -1,6 +1,7 @@
-// Fixture provenance: data/trial-scenes/rk3588-nanopc-t6.xcheck, taken from the
-// recorded NanoPC-T6 probe of 2026-12-13 (header of that file). Model only; no
-// hardware result and no timing.
+// Fixture provenance: crates/composition-fake/tests/data/trial-scenes/
+// rk3588-nanopc-t6.xcheck, taken from the recorded NanoPC-T6 probe of
+// 2026-12-13 (header of that file). Model only; no hardware result and no
+// timing.
 //! Host test: the `trial_advise` reader accepts the RK3588 capability file and
 //! gives the §4 table for the sample scenes.
 
