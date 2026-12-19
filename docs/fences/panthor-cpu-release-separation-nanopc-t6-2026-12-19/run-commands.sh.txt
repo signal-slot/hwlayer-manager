@@ -1,0 +1,35 @@
+#!/bin/sh
+# cpu-release separation runs; read-only apart from the probe itself
+cd /root/cpusep || exit 2
+out=/root/cpusep/out; mkdir -p $out
+H=./drm-harness
+dmesg | wc -l > $out/dmesg-lines-before.txt
+run() { # name count args...
+  name=$1; n=$2; shift 2
+  i=1
+  while [ $i -le $n ]; do
+    f=$out/$name-$i.txt
+    echo "# drm-harness panthor-probe $*" > $f
+    echo "# runtime_status_before_process=$(cat /sys/class/drm/renderD128/device/power/runtime_status)" >> $f
+    $H panthor-probe "$@" >> $f 2>&1
+    echo "# exit=$?" >> $f
+    sleep 1
+    i=$((i+1))
+  done
+}
+G=hold,gpu-release,cpu-release
+run cached-all 5
+run cached-gpuwrite 5 --checks $G
+run cached-first 5 --checks cpu-release
+run uncached-gpuwrite 5 --checks $G --uncached-sync
+run uncached-gpuwrite-late20 5 --checks $G --uncached-sync --late-write-ms 20
+run uncached-gpuwrite-late200 5 --checks $G --uncached-sync --late-write-ms 200
+run cached-gpuwrite-late20 5 --checks $G --late-write-ms 20
+run cached-gpuwrite-late200 5 --checks $G --late-write-ms 200
+run cached-gpuwrite-settle20 5 --checks $G --settle-ms 20
+run cached-gpuwrite-settle500 5 --checks $G --settle-ms 500
+run cached-gpuwrite-settle2000 5 --checks $G --settle-ms 2000
+run uncached-first-late200 5 --checks cpu-release --uncached-sync --late-write-ms 200
+b=$(cat $out/dmesg-lines-before.txt)
+dmesg | tail -n +$((b+1)) > $out/dmesg-during.txt
+echo done
