@@ -175,6 +175,25 @@ unpatched M3-03 west build does not link: it stops at configuration on B1
 (observed, 2026-12-14). Details, per-blocker table and build output:
 [am62p-r5f-yakogl-recheck-5-2026-12-14.md](am62p-r5f-yakogl-recheck-5-2026-12-14.md).
 
+## Recheck 6 (2026-12-19)
+
+yakogl `main` at `b3d5a3c0877be8558d520cf970e16ea9be570087` (committed
+2026-12-18) still has B1 to B5 (`YAKOGL R5F NOT READY (5 blockers)`). Only one
+line moved: B4's `#error` from `driver/rust/include/yakogl_drivers.h:3247` to
+`:3349` (observed, 2026-12-19). Neither image builds unpatched:
+`tests/board/am62p_r5f_m3_03` stops at configuration on B1 (its own guard) and
+`tests/board/am62p_r5f`, which has no guard, stops on B2 at
+`driver/zephyr/CMakeLists.txt:185` (observed, 2026-12-19). B5 is not settled:
+the only `yakogl_drv_tisci_*` implementation is the interrupt-driven one in
+`driver/lib/tisci_zephyr/`, and the polling client the R5F needs is missing
+from the tree. Details, per-blocker table, B5 verdict and both build outputs:
+[am62p-r5f-yakogl-recheck-6-2026-12-19.md](am62p-r5f-yakogl-recheck-6-2026-12-19.md).
+
+The Summary table below is unchanged: it cites the study's base commit
+`cff840fa56bc`, and at `b3d5a3c0877b` the B1 and B2 lines it names
+(`Kconfig.am62p:58`, `:81`, `CMakeLists.txt:184-186`, `:188`) are still the
+same lines (observed, 2026-12-19).
+
 ## Summary
 
 | # | Blocker | yakogl path | Kind |
