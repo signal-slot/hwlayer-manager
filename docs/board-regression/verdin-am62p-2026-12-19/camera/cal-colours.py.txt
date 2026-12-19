@@ -1,0 +1,23 @@
+# Mean of the measured region colours of the 2026-12-19 calibration pictures (camera-check
+# output against the camera-palette EXPECTs of the matching row), written as a colours file for
+# the SECONDARY judge only. usage: python3 -I cal-colours.py CALDIR > colours
+import sys, re
+d = sys.argv[1]
+src = {"blue bottom plane": ["cal-1-1", "cal-1-2"], "red top plane": ["cal-1-1", "cal-1-2"],
+       "green bottom plane": ["cal-4-3", "cal-4-4"], "yellow top plane": ["cal-4-3", "cal-4-4"],
+       "no white frame, bottom plane top edge": ["cal-3-1", "cal-3-2"],
+       "no yellow frame, top plane top edge": ["cal-3-1", "cal-3-2"]}
+rx = re.compile(r"^(PASS|FAIL)\s+(.*?)\s+measured \(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\)")
+print("# SECONDARY judge only, not the result of record. Measured 2026-12-19 on the pre-run")
+print("# calibration pictures (camera palette scenes shown on their own, lock E2, backlight 1),")
+print("# never on the judged pictures. No tolerance line: the EXPECT defaults stay.")
+for name, files in src.items():
+    vals = []
+    for f in files:
+        for line in open("%s/%s.palette-check.txt" % (d, f)):
+            m = rx.match(line)
+            if m and m.group(2) == name:
+                vals.append([float(m.group(i)) for i in (3, 4, 5)])
+    assert len(vals) == len(files), (name, vals)
+    print("# %s: mean of %s" % (name, " and ".join(files)))
+    print("%d %d %d %s" % (*[round(sum(v[i] for v in vals) / len(vals)) for i in range(3)], name))

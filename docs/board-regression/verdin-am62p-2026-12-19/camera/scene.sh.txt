@@ -1,0 +1,37 @@
+#!/bin/sh
+# board: show harness scenes for the camera (exposure trials, calibration pictures).
+# Stops slint-fx-demo only if it was running and starts it again from the EXIT trap
+# (also on HUP/INT/TERM).
+# usage: sh scene.sh TAG 'D1,D2|harness args' ...   each step runs in turn; for each
+# delay D a line "SHOOT <utc> TAG-STEP-K" goes to TAG-marks.log D seconds after the step starts.
+W=$(cd "$(dirname "$0")" && pwd)
+cd "$W" || exit 2
+tag=$1; shift
+C=slint-fx-demo
+was=$(docker inspect -f '{{.State.Running}}' $C 2>/dev/null)
+restore() {
+	{ date -u; echo "container $C was running: $was"
+	  if [ "$was" = true ]; then docker start $C; echo "docker start exit $?"; sleep 5
+	    echo "running after: $(docker inspect -f '{{.State.Running}}' $C)"; fi; } > "$tag-container-after.txt" 2>&1
+	echo "DONE $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$tag-marks.log"
+}
+trap restore EXIT
+trap "exit 1" HUP INT TERM
+{ date -u; echo "container $C was running: $was"
+  if [ "$was" = true ]; then docker stop $C; echo "docker stop exit $?"; fi; } > "$tag-container-stop.txt" 2>&1
+sleep 2
+n=0
+for a in "$@"; do
+	n=$((n + 1))
+	delays=${a%%|*}; args=${a#*|}
+	echo "STEP $(date -u +%Y-%m-%dT%H:%M:%SZ) $n $args" >> "$tag-marks.log"
+	k=0
+	for d in $(echo "$delays" | tr , ' '); do
+		k=$((k + 1))
+		( sleep "$d"; echo "SHOOT $(date -u +%Y-%m-%dT%H:%M:%SZ) $tag-$n-$k" >> "$tag-marks.log" ) </dev/null >/dev/null 2>&1 &
+	done
+	# shellcheck disable=SC2086
+	./drm-harness --device /dev/dri/card0 $args > "$tag-$n.log" 2>&1
+	echo "harness exit $?" >> "$tag-$n.log"
+	wait
+done

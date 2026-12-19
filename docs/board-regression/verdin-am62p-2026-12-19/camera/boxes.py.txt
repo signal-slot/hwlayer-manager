@@ -1,0 +1,14 @@
+# Mean colour of a few pixel boxes in a rectified 1024x600 picture (pure python, repo jpeg_decode).
+# usage: python3 -I boxes.py SCRIPTS_DIR PIC.jpg [x0,y0,x1,y1 ...]
+import sys
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+w, h, px = j.decode_jpeg(open(sys.argv[2], "rb").read())
+for b in sys.argv[3:]:
+    x0, y0, x1, y1 = map(int, b.split(","))
+    s = [0, 0, 0]; n = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            i = (y * w + x) * 3
+            s[0] += px[i]; s[1] += px[i+1]; s[2] += px[i+2]; n += 1
+    print(b, "%.1f %.1f %.1f" % tuple(v / n for v in s))

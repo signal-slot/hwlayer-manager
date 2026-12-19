@@ -1,0 +1,16 @@
+#!/bin/sh
+# host: follow TAG-marks.log on the board over ssh; one camera picture per SHOOT line.
+# usage: cal-loop.sh DEST BOARD_WORKDIR TAG PICDIR   (needs CAMERA_MCP_URL)
+dest=$1 w=$2 tag=$3 pd=$4
+mkdir -p "$pd"
+ssh "$dest" -- "tail -n +1 -F $w/$tag-marks.log 2>/dev/null" | while read -r kind t label rest; do
+	case $kind in
+	SHOOT)
+		if sh "$(dirname "$0")/shot.sh" "$pd/$label.jpg" >> "$pd/shots.txt" 2>&1; then
+			echo "$label marker=$t saved=$(date -u +%Y-%m-%dT%H:%M:%SZ) $label.jpg" >> "$pd/pictures.log"
+		else
+			echo "$label marker=$t saved=- capture-failed" >> "$pd/pictures.log"
+		fi ;;
+	DONE) echo "board DONE $t"; break ;;
+	esac
+done
