@@ -20,8 +20,7 @@ for f in "$@"; do
     out=$(awk -v file="$f" '
     function fail(r) { print "FAIL " file ": " r; bad = 1 }
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-    function leap(y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 }
-    function closesec(   i) {
+    function closesec() {
         # evaluate the section that just ended
         if (sec_open_notmeasured && !sec_not_run)
             fail("row near line " nm_line " says \"not measured\" in the last column and the section has no \"TEST_ONLY not run\" line")
@@ -40,14 +39,16 @@ for f in "$@"; do
         if (!infence && line ~ /^#+[ \t]/) {
             closesec()
             sec_is_unit = (low ~ /units?([^a-z]|$)/ || low ~ /before.*after/)
-            sec_is_look = (low ~ /read-only look/)
+            # The read-only look of a blocked record: a heading naming it, or
+            # the "Observed <date>" section convention this repo uses.
+            sec_is_look = (low ~ /read-only look/ || low ~ /observed/)
             intable = 0
             next
         }
         if (low ~ /blocked by image/) blocked = 1
         if (low ~ /weston[^0-9]*[0-9]+\.[0-9]+/) weston = 1
         if (low ~ /dumps agree|dumps differ/) dumps = 1
-        if (line ~ /test_only not run/ || low ~ /test_only not run/) sec_not_run = 1
+        if (low ~ /test_only not run/) sec_not_run = 1
         if (line ~ /(^|[^A-Za-z])SAME([^A-Za-z]|$)/) sec_same = 1
         if (line ~ /^(@@|\+\+\+ |--- )/) sec_diff = 1
         if (infence && line ~ /^diff /) sec_diff = 1
@@ -58,7 +59,10 @@ for f in "$@"; do
         if (intable) {
             t = trim(line)
             if (t !~ /^\|/) { intable = 0; next }
-            if (state == 1) { state = 2; next }   # separator row
+            # The separator row, and only it, is skipped: a row of dashes,
+            # colons and pipes.  Without one the first line after the header
+            # is a data row and is checked like the rest.
+            if (state == 1 && t ~ /^[|:.-]+$/ && t ~ /-/) { state = 2; next }
             body = t; sub(/^\|/, "", body); sub(/\|$/, "", body)
             n = split(body, cells, /\|/)
             if (n != 5) { fail("line " NR ": table row has " n " cells, expected 5"); next }
@@ -70,7 +74,7 @@ for f in "$@"; do
     END {
         closesec()
         if (blocked && !tables) {
-            if (!look_seen) fail("blocked by image, but no section showing the read-only look (heading with \"read-only look\")")
+            if (!look_seen) fail("blocked by image, but no section showing the read-only look (heading naming \"read-only look\" or \"observed\")")
         } else if (blocked && tables) {
             fail("says \"blocked by image\" but also has a view table; a blocked record shows the read-only look and nothing else")
         } else {
