@@ -490,7 +490,9 @@ fb   = drmModeAddFB2WithModifiers(fd, W, H, fourcc, { handle }, { dumb.pitch }, 
   `TEST_ONLY` is what was observed for the composition buffer on the
   NanoPC-T6 (observed (nanopc-t6, 2026-12-15),
   `docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`); for frame-layer
-  buffers it is **not yet observed** on any board.
+  buffers, a zeroed, dumb-backed AFBC frame-layer buffer passed ADDFB2 and
+  `TEST_ONLY` on Cluster0 (observed (nanopc-t6, 2026-12-18),
+  `../../../../docs/liftoff-board-nanopc-t6-cluster-afbc-2026-12-18.md`).
 - With the line, stderr gets one header line at start: `afbc-layers: on`
   (after the `composition-modifier:` line when both are present). With
   `off` or without the line there is no such line.
@@ -504,8 +506,11 @@ made` and every frame that uses it is skipped on the Rust side
 (`buffer-<id>-not-made`). That is intended: the check this opt-in serves is
 about libliftoff and the kernel (which plane libliftoff offers an AFBC layer,
 and what the kernel answers), not about the Rust planners. Frame file:
-`frames/board/nanopc-t6-rk3588-cluster-scaling.xcheck` (not yet run on a
-board).
+`frames/board/nanopc-t6-rk3588-cluster-scaling.xcheck` (observed (nanopc-t6, 2026-12-18),
+`../../../../docs/liftoff-board-nanopc-t6-cluster-afbc-2026-12-18.md`: the
+kernel accepted up to 8x up and down scaling on Cluster0 at `TEST_ONLY`, so
+it does not enforce the Cluster 4x figure there; only Cluster0 was tried and
+a `TEST_ONLY` accept is not a picture).
 
 ## Per frame
 
