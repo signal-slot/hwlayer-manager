@@ -39,6 +39,14 @@ for f in environment.txt fence-caps.txt panthor-probe.txt fences.txt fences-hold
 	[ -f "$t/o1/$f" ] && r=yes || r=no
 	check "file $f" "$r" yes
 done
+# wording: the no-connector line says what each tool prints (host sysfs decides whether it appears)
+if grep -q "no connector is connected" "$t/o1/environment.txt"; then
+	grep "no connector is connected" "$t/o1/environment.txt" | grep -q "print FAIL no connected output.*summary.*BLOCKED"; r=$?
+else
+	r=0
+fi
+check env-wording-line "$r" 0
+grep -q "the harness scenarios will print FAIL no connected output, and the run summary counts that as BLOCKED" "$run"; check env-wording-source "$?" 0
 [ -e "$t/o1/display-guard-state" ] && r=left || r=removed
 check state-removed "$r" removed
 

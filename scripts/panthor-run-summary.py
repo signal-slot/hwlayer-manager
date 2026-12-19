@@ -66,7 +66,7 @@ def judge(probe, verdicts, source, no_output):
         if c in probe and probe[c][0] == "BLOCKED":
             blocked.append(f"probe {c} BLOCKED {probe[c][1]}".strip())
     if no_output:
-        blocked.append(NO_OUTPUT)
+        blocked.append(NO_OUTPUT + " (harness prints FAIL, counted as BLOCKED)")
     for name, label in SCENARIOS:
         v = verdicts.get(name)
         if v and v[0] == "BLOCKED" and NO_OUTPUT not in v[1]:
@@ -98,14 +98,19 @@ def cell(s):
     return s.replace("|", "\\|") or "-"
 
 
+def counted(w, d):
+    # the harness's own word is shown in "result"; this is how the verdict counts it
+    return "BLOCKED" if w == "FAIL" and NO_OUTPUT in d else w
+
+
 def table(probe, verdicts):
-    rows = ["| item | name | result | details |", "|---|---|---|---|"]
+    rows = ["| item | name | result | counted as | details |", "|---|---|---|---|---|"]
     for c in CHECKS:
         w, d = probe.get(c, ("not run", ""))
-        rows.append(f"| probe | {c} | {w} | {cell(d)} |")
+        rows.append(f"| probe | {c} | {w} | {counted(w, d)} | {cell(d)} |")
     for name, label in SCENARIOS:
         w, d = verdicts.get(name, ("not run", ""))
-        rows.append(f"| {label} | {name} | {w} | {cell(d)} |")
+        rows.append(f"| {label} | {name} | {w} | {counted(w, d)} | {cell(d)} |")
     return "\n".join(rows)
 
 

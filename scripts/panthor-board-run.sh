@@ -108,7 +108,7 @@ run() {
 		[ "$st" = connected ] && nup=$((nup + 1))
 	done
 	echo "connectors: $nconn total, $nup connected"
-	[ "$nup" -gt 0 ] || echo "no connector is connected: the harness scenarios will print FAIL no connected output, and the run summary reports BLOCKED no connected output"
+	[ "$nup" -gt 0 ] || echo "no connector is connected: the harness scenarios will print FAIL no connected output, and the run summary counts that as BLOCKED"
 	echo "dmesg-panthor-before:"
 	dmesg 2>/dev/null | grep -i panthor
 } > "$out/environment.txt" 2>&1

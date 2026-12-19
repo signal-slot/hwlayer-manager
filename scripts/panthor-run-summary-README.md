@@ -28,6 +28,10 @@ of each run into its file (`> x.log 2>&1`).
 - `VERDICT <scenario> PASS|FAIL|BLOCKED <text>`.
 - Any line containing `no connected output`.
 
+The table has a `result` column with the harness's own word and a `counted as`
+column with how the verdict counts it (a FAIL carrying `no connected output`
+is counted as BLOCKED; every other row is counted as it was printed).
+
 Required scenarios (names from `tools/drm-harness/src/fences.rs`,
 `implicit_sync.rs`): `fence-hold` (F1), `fence-signal` (F2), `fence-error`
 (F3a), `fence-badfd` (F3b), `fence-timeout` (F4), `implicit-hold`,
@@ -36,9 +40,10 @@ Required scenarios (names from `tools/drm-harness/src/fences.rs`,
 ## Verdict rule (first match wins)
 
 1. BLOCKED: the source is not `panthor` (or no `FENCE-SOURCE` line at all); a
-   probe check is BLOCKED; a line says `no connected output` (reported as
-   `no connected output`, not FAIL, even though the harness prints a FAIL
-   VERDICT and later scenarios are then missing); a scenario is BLOCKED with
+   probe check is BLOCKED; a line says `no connected output` (the harness prints
+   `FAIL no connected output`; the summary counts it as BLOCKED and says so:
+   `no connected output (harness prints FAIL, counted as BLOCKED)`; later
+   scenarios are then missing); a scenario is BLOCKED with
    a hold-limit reason (`--hold-ms` over 4000).
 2. FAIL: a probe check or scenario is FAIL, or one is missing (`not run`,
    never PASS).

@@ -17,7 +17,9 @@ touches nothing.
 ## Steps
 
 1. `environment.txt`: `uname -r`, driver of each `/sys/class/drm` card and
-   renderD node, connector status, `dmesg` lines matching panthor (read only).
+   renderD node, connector status, `dmesg` lines matching panthor (read only). With no
+   connected connector it adds a line saying the harness scenarios print
+   `FAIL no connected output` and the run summary counts that as BLOCKED.
 2. `drm-harness fence-caps` into `fence-caps.txt`.
 3. `drm-harness panthor-probe` into `panthor-probe.txt` (the probe itself ends
    with the timeout hold). Display not stopped.

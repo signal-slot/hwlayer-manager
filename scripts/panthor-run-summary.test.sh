@@ -18,6 +18,10 @@ run probe-blocked 3 BLOCKED probe-blocked fences-pass implicit-pass ".*timeout-h
 run not-panthor 3 BLOCKED probe-pass fences-vgem implicit-pass "fence source was vgem"
 run missing-scenario 1 FAIL probe-pass fences-missing implicit-pass ".*F3a (fence-error) not run"
 run no-output 3 BLOCKED probe-pass fences-nooutput implicit-pass "no connected output"
+out=$($py --probe "$d/probe-pass.txt" --fences "$d/fences-nooutput.txt" --implicit "$d/implicit-pass.txt")
+echo "$out" | grep -q '^| F1 | fence-hold | FAIL | BLOCKED | no connected output |'; check "no-output row: harness FAIL, counted BLOCKED" $?
+echo "$out" | grep -q '^PANTHOR_RUN_VERDICT BLOCKED no connected output (harness prints FAIL, counted as BLOCKED)'; check "no-output verdict names FAIL" $?
+echo "$out" | grep -E 'BLOCKED' | grep -v 'FAIL' | grep -v '^|' | grep -qv '^PANTHOR_RUN_VERDICT'; [ $? != 0 ]; check "no BLOCKED line without FAIL" $?
 run hold-limit 3 BLOCKED probe-pass fences-holdlimit implicit-pass "F1 BLOCKED .*limit"
 
 out=$($py --fences "$d/fences-pass.txt" --implicit "$d/implicit-pass.txt")
@@ -41,6 +45,6 @@ out=$($py --probe "$d/probe-mapping.txt" --fences "$d/fences-pass.txt" --implici
 [ $rc = 1 ] && echo "$out" | grep -q "^PANTHOR_RUN_VERDICT FAIL .*probe timeout-hold FAIL"; check "two mappings judged on cached" $?
 echo "$out" | grep -q "^probe mapping=cached"; check "cached summary" $?
 echo "$out" | grep -q "^probe mapping=uncached"; check "uncached summary" $?
-echo "$out" | grep -q "timeout-hold | PASS | held_ms=4000 mapping=uncached"; check "uncached row kept" $?
+echo "$out" | grep -q "timeout-hold | PASS | PASS | held_ms=4000 mapping=uncached"; check "uncached row kept" $?
 [ "$(echo "$out" | grep -c '^PANTHOR_RUN_VERDICT')" = 1 ]; check "two mappings: one verdict" $?
 exit $fail
