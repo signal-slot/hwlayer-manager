@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer}-<board>-YYYY-MM-DD.md;
+# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer,v3d-producer-run}-<board>-YYYY-MM-DD.md;
 # the file name selects one of four separate rule sets.
 # Usage: sh scripts/check-fence-board-page.sh [PAGE...]
 # Output: 'file:line: reason' per problem, else 'ok'. Exit 0 ok, 1 fail, 2 usage.
@@ -13,7 +13,8 @@ if [ $# -eq 0 ]; then
     for f in "$here"/../docs/fences/in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
-        "$here"/../docs/fences/release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+        "$here"/../docs/fences/release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
+        "$here"/../docs/fences/v3d-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         [ -f "$f" ] && set -- "$@" "$f"
     done
     if [ $# -eq 0 ]; then
@@ -232,6 +233,68 @@ panthor_page() {
     }' "$1"
 }
 
+# v3d rules (docs/fences/v3d-producer-design.md section 6), same shape as the panthor
+# ones; no effect on pages that name neither a v3d source nor a V3D-PROBE line:
+# v3d_page FILE.
+v3d_page() {
+    awk -v F="$1" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^[ \t]*FENCE-SOURCE[ \t]/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        n = split(line, w, /[ \t]+/)
+        reason = ""
+        for (i = 2; i <= n; i++) if (w[i] ~ /^reason=/) { reason = w[i]; sub(/^reason=/, "", reason); break }
+        if (w[2] == "v3d") {
+            if (reason == "opened") nopen++
+            else fail(NR, "FENCE-SOURCE v3d needs reason=opened")
+            next
+        }
+        if (reason ~ /^v3d-/) {
+            if (reason ~ /^v3d-(not-tried|not-present|permission-denied|no-syncobj)$/ ||
+                reason ~ /^v3d-(lookup-failed|open-failed)-[A-Za-z0-9_]+$/ ||
+                reason ~ /^v3d-unknown-gen-[0-9]+$/ ||
+                reason ~ /^v3d-setup-failed-(get-param|bo-create|bo-offset|mmap|syncobj)$/ ||
+                reason ~ /^v3d-calibration-failed-(submit|export|timeout|status|too-fast)$/ ||
+                reason ~ /^v3d-self-test-failed-(hold|release|status)$/)
+                nnone++
+            else fail(NR, "unknown v3d reason in FENCE-SOURCE line: reason=" reason)
+        }
+        next
+    }
+    /^[ \t]*V3D-PROBE([ \t]|$)/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        c = w[2]; st = w[3]
+        if (c !~ /^(ident|calibrate|hold|cpu-release|progress|runout|stall-status|after-stall)$/) { fail(NR, "unknown check in V3D-PROBE line: " c); next }
+        if (st !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "V3D-PROBE " c " has no PASS, FAIL or BLOCKED"); next }
+        r = line; sub(/^V3D-PROBE[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") { fail(NR, "V3D-PROBE " c " has an empty reason"); next }
+        cnt[c]++; probes++
+        if (cnt[c] > 1) fail(NR, "duplicate V3D-PROBE " c)
+        if (st == "PASS") pp[++np] = NR
+        if (tolower(line) ~ /hold[ _-]?limit/) hl[++nh] = NR " " st " " (line ~ /10000/ ? 1 : 0)
+        next
+    }
+    /^[ \t]*VERDICT[ \t]/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        if (w[3] == "PASS" && w[2] ~ /^(fence-(hold|signal|error)|implicit-(hold|override))$/) pp[++np] = NR
+        if (tolower(line) ~ /hold[ _-]?limit/) hl[++nh] = NR " " w[3] " " (line ~ /10000/ ? 1 : 0)
+    }
+    END {
+        if (probes && !nopen && !nnone) fail(1, "V3D-PROBE line but no v3d FENCE-SOURCE line")
+        if (nnone && !nopen)
+            for (i = 1; i <= np; i++) fail(pp[i], "PASS although FENCE-SOURCE none reason=v3d-... (no v3d source was opened)")
+        if (nopen || nnone)
+            for (i = 1; i <= nh; i++) {
+                split(hl[i], h, " ")
+                if (h[2] == "PASS") fail(h[1], "hold-limit reason with PASS (a hold over the v3d limit is BLOCKED, never a pass)")
+                else if (h[3] == 0) fail(h[1], "v3d hold-limit reason does not name the 10000 ms limit")
+            }
+    }' "$1"
+}
+
 rc=0
 for f in "$@"; do
     base=${f##*/}
@@ -261,7 +324,7 @@ for f in "$@"; do
         if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
         continue
         ;;
-    in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | panthor-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+    in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | v3d-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | panthor-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
         stem=${base%.md}
         date=${stem#"${stem%??????????}"}
         ;;
@@ -316,6 +379,9 @@ for f in "$@"; do
     pout=$(panthor_page "$f")
     if [ -n "$pout" ]; then out=${out:+$out
 }$pout; fi
+    vout=$(v3d_page "$f")
+    if [ -n "$vout" ]; then out=${out:+$out
+}$vout; fi
     case $base in
     in-fence-screen-*)
         sout=$(screen_page "$f" "$date" "${base%.md}")

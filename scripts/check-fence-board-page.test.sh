@@ -283,4 +283,60 @@ run "$I"; check "implicit hold-limit BLOCKED" 0 '^ok$'
 mkimp; sed -i 's/FENCE-SOURCE .*/FENCE-SOURCE panthor reason=opened/;s/implicit-hold PASS.*/implicit-hold PASS hold limit 4000 ms/' "$I"
 run "$I"; check "implicit hold-limit PASS" 1 'hold-limit reason with PASS'
 
+# ---- v3d-producer-run pages: in-fence rules plus v3d source and V3D-PROBE lines ----
+V=$work/v3d-producer-run-rpi5-2026-12-11.md
+mkv3d() {
+    mkpage "$V" tester
+    sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE v3d reason=opened/;/not a producer/d' "$V"
+    {
+        echo 'V3D-SOURCE gen=71 block_bytes=4096 segments=100 segment_us=120.0 runout_ms=12000 release_ms=0.120'
+        echo 'V3D-PROBE ident PASS gen=71 csd=1 cpu_queue=1 multisync=1 reset_counter=0'
+        echo 'V3D-PROBE hold PASS held_ms=3000 status=0'
+        echo 'V3D-PROBE cpu-release PASS signal_ms=0.120 status=1'
+        echo 'V3D-PROBE runout BLOCKED reason=v3d-not-tried'
+    } >>"$V"
+}
+mkv3d; run "$V"; check "v3d good page" 0 '^ok$'
+mkpage "$V" tester; sed -i '/^VERDICT fence-hold/d' "$V"; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE v3d reason=opened/' "$V"
+run "$V"; check "v3d page gets in-fence rules" 1 'no VERDICT fence-hold'
+mkv3d; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE v3d/' "$V"
+run "$V"; check "v3d without reason=opened" 1 'needs reason=opened'
+for r in v3d-not-tried v3d-not-present v3d-permission-denied v3d-no-syncobj v3d-lookup-failed-io \
+    v3d-open-failed-busy v3d-unknown-gen-60 v3d-setup-failed-get-param v3d-setup-failed-bo-create \
+    v3d-setup-failed-bo-offset v3d-setup-failed-mmap v3d-setup-failed-syncobj \
+    v3d-calibration-failed-submit v3d-calibration-failed-export v3d-calibration-failed-timeout \
+    v3d-calibration-failed-status v3d-calibration-failed-too-fast v3d-self-test-failed-hold \
+    v3d-self-test-failed-release v3d-self-test-failed-status; do
+    mkv3d; sed -i "s/^FENCE-SOURCE .*/FENCE-SOURCE none reason=$r/;s/PASS/BLOCKED/" "$V"
+    run "$V"; check "v3d reason $r" 0 '^ok$'
+done
+mkv3d; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=v3d-bogus/' "$V"
+run "$V"; check "v3d unknown reason" 1 'unknown v3d reason'
+mkv3d; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=v3d-self-test-failed-frob/' "$V"
+run "$V"; check "v3d unknown self-test step" 1 'unknown v3d reason'
+mkv3d; sed -i 's/^FENCE-SOURCE .*/FENCE-SOURCE none reason=v3d-not-present/' "$V"
+run "$V"; check "v3d none with PASS" 1 'PASS although FENCE-SOURCE none reason=v3d'
+mkv3d; sed -i 's/V3D-PROBE hold PASS/V3D-PROBE hold MAYBE/' "$V"
+run "$V"; check "v3d probe bad status" 1 'V3D-PROBE hold has no PASS'
+mkv3d; echo 'V3D-PROBE frob PASS x' >>"$V"
+run "$V"; check "v3d probe unknown check" 1 'unknown check in V3D-PROBE'
+mkv3d; echo 'V3D-PROBE hold FAIL again' >>"$V"
+run "$V"; check "v3d probe duplicate" 1 'duplicate V3D-PROBE hold'
+mkv3d; echo 'V3D-PROBE after-stall PASS' >>"$V"
+run "$V"; check "v3d probe empty details" 1 'V3D-PROBE after-stall has an empty reason'
+mkpage "$V" sw_sync; echo 'V3D-PROBE hold PASS x' >>"$V"
+run "$V"; check "v3d probe on a sw_sync page" 1 'no v3d FENCE-SOURCE line'
+mkv3d; sed -i 's/fence-timeout PASS ok/fence-timeout BLOCKED fence source v3d cannot hold 12000 ms (holds up to 10000 ms), hold limit/' "$V"
+run "$V"; check "v3d hold-limit BLOCKED naming 10000" 0 '^ok$'
+mkv3d; sed -i 's/fence-timeout PASS ok/fence-timeout BLOCKED hold limit 4000 ms/' "$V"
+run "$V"; check "v3d hold-limit not naming 10000" 1 'does not name the 10000 ms limit'
+mkv3d; sed -i 's/fence-timeout PASS ok/fence-timeout PASS hold limit 10000 ms/' "$V"
+run "$V"; check "v3d hold-limit as PASS" 1 'hold-limit reason with PASS'
+mkv3d; sed -i 's/fence-hold PASS ok/fence-hold FAIL x/' "$V"
+run "$V"; check "v3d FAIL verdict accepted" 0 '^ok$'
+mkv3d; sed -i 's/observed 2026-12-11/observed 2026-12-10/' "$V"
+run "$V"; check "v3d needs the observed date" 1 'does not appear as "observed 2026-12-11"'
+# the panthor rules do not leak into v3d pages and the other way round
+mkpan; run "$P"; check "panthor page still ok" 0 '^ok$'
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
