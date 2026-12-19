@@ -26,6 +26,7 @@ expect name-date wp5-trial-board-x-2026-02-30.md 1 'FAIL .*: file name date is n
 expect no-table wp5-trial-bad-notable-2026-01-02.md 1 'FAIL .*: no section 4 table'
 expect cells wp5-trial-bad-cells-2026-01-02.md 1 'FAIL .*: line [0-9]+: table row has 4 cells'
 expect no-separator wp5-trial-bad-nosep-2026-01-02.md 1 'FAIL .*: line [0-9]+: table row has 4 cells'
+expect second-table wp5-trial-bad-second-table-2026-01-02.md 1 'FAIL .*: line [0-9]+: table row has 4 cells'
 expect not-measured wp5-trial-bad-notrun-2026-01-02.md 1 'FAIL .*: row near line .*TEST_ONLY not run'
 expect not-measured-other-section wp5-trial-bad-notrun-othersec-2026-01-02.md 1 'FAIL .*: row near line .*TEST_ONLY not run'
 expect no-weston wp5-trial-bad-noweston-2026-01-02.md 1 'FAIL .*: no Weston version line'
