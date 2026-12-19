@@ -63,7 +63,17 @@ mk; rm "$R/dmesg-after.txt"; run "$P"; check "missing dmesg after" 1 'no-dmesg-a
 mk; rm -rf "$R"; run "$P"; check "missing raw dir" 1 'raw-dir.*FAIL'
 mk; echo 'host 192.168.''1.20' >>"$P"; run "$P"; check "secret in page" 1 'no-secrets.*FAIL'
 mk; mv "$P" "$work/bad-name.md"; run "$work/bad-name.md"; check "bad file name" 1 'name.*FAIL'
-mk; run; check "no argument runs" 0 'VERDICT PASS'
+# No-argument mode scans <checker dir>/../docs; run a copy in a sandbox so
+# the result does not depend on the repository's real pages.
+sb=$work/sb
+mkdir -p "$sb/scripts" "$sb/docs"
+cp "$chk" "$here/check-no-board-secrets.sh" "$sb/scripts/"
+out=$(sh "$sb/scripts/check-vop2-afbc-cursor-page.sh" 2>&1); rc=$?
+check "no argument, no pages" 0 'VERDICT PASS'
+mk; mv "$P" "$R" "$sb/docs/"
+out=$(sh "$sb/scripts/check-vop2-afbc-cursor-page.sh" 2>&1); rc=$?
+check "no argument runs" 0 "CHECK name $S.md: ok"
+check "no argument passes" 0 'VERDICT PASS'
 run "$work/nonexistent.md"; check "unreadable" 2 ''
 
 [ $fails -eq 0 ] && echo "all passed"
