@@ -4,6 +4,8 @@ Tool of `docs/wp5-compositor-trial-plan.md` §5.A.5. It prints the advice of `co
 
 Code: `crates/composition-fake/examples/trial_advise.rs`. Tests: `crates/composition-fake/tests/trial_advise.rs` (fake backend only). Sample scenes: `crates/composition-fake/tests/data/trial-scenes/`.
 
+RK3588 (NanoPC-T6) capability set from the 2026-12-13 recorded probe: `crates/composition-fake/tests/data/trial-scenes/rk3588-nanopc-t6.xcheck` (test `tests/trial_advise_rk3588.rs`); its output is 81, so a scene needs `output 81` there.
+
 ## Run
 
 ```
