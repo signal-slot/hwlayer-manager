@@ -1,0 +1,436 @@
+# NanoPC-T6 read-only look for the WP5 compositor trial
+# Observation from a read-only look on 2026-12-19, written against repository
+# commit 48b25535 (the snapshot this look was taken from). Board: FriendlyElec
+# NanoPC-T6 (RK3588, VOP2), Armbian on eMMC, reached over the ssh lease.
+# Commands were run over ssh as the lease's root login; sudo -n was verified to
+# work but was not needed. Nothing was changed: no unit started, stopped or
+# edited, nothing installed, no DRM commit, no file written on the board.
+# Each section is preceded by the board's `date -u` at the time it ran.
+# No address, host name, user or credential of the farm appears in this file.
+
+================================================================================
+1. OS and kernel
+================================================================================
+$ date -u
+Sat Dec 19 03:47:39 PM UTC 2026
+$ cat /etc/os-release
+PRETTY_NAME="Armbian 26.8.10 trixie"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.armbian.com"
+SUPPORT_URL="https://forum.armbian.com"
+BUG_REPORT_URL="https://www.armbian.com/bugs"
+ARMBIAN_PRETTY_NAME="Armbian 26.8.10 trixie"
+$ uname -r
+6.18.55-current-rockchip64
+$ cat /proc/device-tree/model
+FriendlyElec NanoPC-T6
+$ cat /etc/armbian-release
+BOARD=friendlyelec-rk3588
+BOARD_NAME="FriendlyElec RK3588"
+BOARDFAMILY=rockchip-rk3588
+BUILD_REPOSITORY_URL=https://github.com/armbian/build
+BUILD_REPOSITORY_COMMIT=ddae28804
+LINUXFAMILY=rockchip64
+ARCH=arm64
+BOOT_SOC=rk3588
+IMAGE_TYPE=stable
+Note: same image as the 2026-12-13/14/15 records (Armbian 26.8.10 trixie,
+kernel 6.18.55-current-rockchip64); the image was not changed under this look.
+
+================================================================================
+2. Weston: version, package, binary
+================================================================================
+$ date -u
+Sat Dec 19 03:47:39 PM UTC 2026
+$ weston --version
+bash: weston: command not found        (exit 127)
+$ command -v weston
+(no output)                            (exit 1)
+$ dpkg -l | grep -i -E 'weston|libweston'
+(no output)                            (exit 1, 0 lines)
+$ dpkg -s weston
+dpkg-query: package 'weston' is not installed and no information is available
+Use dpkg --info (= dpkg-deb --info) to examine archive files.
+$ ls /usr/bin/weston* /usr/lib/weston
+ls: cannot access '/usr/bin/weston*': No such file or directory
+ls: cannot access '/usr/lib/weston': No such file or directory
+$ find / -name 'weston' -type f          (all filesystems)
+(no output)
+$ find / -xdev -name '*weston*'          (whole root filesystem)
+/root/s4fc/shim/mesa-26.2.1/.gitlab-ci/common/weston.sh
+/root/s4fc/shim/mesa-26.2.1/.gitlab-ci/common/weston.ini
+/root/s4fc/shim/mesa-26.2.1/.gitlab-ci/container/patches/weston-no-xwm.patch
+/root/s4fc/shim/mesa-26.2.1/.gitlab-ci/container/build-weston.sh
+/root/mesa-26.2.1-build/mesa-26.2.1/.gitlab-ci/common/weston.sh
+/root/mesa-26.2.1-build/mesa-26.2.1/.gitlab-ci/common/weston.ini
+/root/mesa-26.2.1-build/mesa-26.2.1/.gitlab-ci/container/patches/weston-no-xwm.patch
+/root/mesa-26.2.1-build/mesa-26.2.1/.gitlab-ci/container/build-weston.sh
+(The only 'weston' names on the board are files inside the Mesa source trees
+under /root from other work; none is an installed binary, unit or config.)
+$ weston --help
+bash: weston: command not found        (exit 127)
+So `weston --help` could not be checked for --debug: there is no weston binary.
+
+================================================================================
+3. systemd units: weston, seatd-weston, weston-graphical-session, seatd
+================================================================================
+$ date -u
+Sat Dec 19 03:47:42 PM UTC 2026
+$ systemctl list-unit-files | grep -i -E 'weston|seatd'
+(no output)                            (exit 1, 0 lines)
+$ systemctl status weston seatd-weston weston-graphical-session
+Unit weston.service could not be found.
+Unit seatd-weston.service could not be found.
+Unit weston-graphical-session.service could not be found.
+$ for u in weston seatd-weston weston-graphical-session seatd; do
+    systemctl is-active $u; systemctl is-enabled $u; done
+weston:                  inactive   not-found
+seatd-weston:            inactive   not-found
+weston-graphical-session: inactive  not-found
+seatd:                   inactive   not-found
+$ systemctl cat weston seatd-weston weston-graphical-session
+(no unit file exists to cat; `systemctl status` above says 'could not be found')
+$ dpkg -l | grep -i seatd
+(no output)                            (exit 1, 0 lines)
+No weston.ini candidates exist either:
+$ for f in /etc/xdg/weston/weston.ini /root/.weston.ini /root/.config/weston.ini \
+       /usr/share/weston/weston.ini; do [ -f $f ] && echo FOUND || echo absent; done
+absent /etc/xdg/weston/weston.ini
+absent /root/.weston.ini
+absent /root/.config/weston.ini
+absent /usr/share/weston/weston.ini
+Note: `systemctl is-active` prints "inactive" for a unit that does not exist,
+so the earlier records (docs/liftoff-board-nanopc-t6-2026-12-14/
+conditions-before.txt lines 'unit weston inactive' etc., written from
+`systemctl is-active` output) are equally consistent with 'not installed'.
+No dated record shows a weston package or unit file on this board.
+
+================================================================================
+4. Who holds /dev/dri
+================================================================================
+$ date -u
+Sat Dec 19 03:48:40 PM UTC 2026
+$ ls -l /dev/dri /dev/dri/by-path
+/dev/dri:
+total 0
+drwxr-xr-x 2 root root        100 Dec 19 07:03 by-path
+crw-rw---- 1 root video  226,   0 Dec 19 11:19 card0
+crw-rw---- 1 root video  226,   1 Dec 19 07:03 card1
+crw-rw---- 1 root render 226, 128 Dec 19 07:03 renderD128
+/dev/dri/by-path:
+total 0
+lrwxrwxrwx 1 root root  8 Dec 19 07:03 platform-display-subsystem-card -> ../card0
+lrwxrwxrwx 1 root root  8 Dec 19 07:03 platform-fb000000.gpu-card -> ../card1
+lrwxrwxrwx 1 root root 13 Dec 19 07:03 platform-fb000000.gpu-render -> ../renderD128
+$ fuser -v /dev/dri/*
+(no output)                            (exit 1: no process holds any node)
+$ command -v lsof
+lsof not installed
+$ scan of /proc/[0-9]*/fd for /dev/dri/* targets
+(no process holds any /dev/dri node)
+$ ps -eo pid,comm,args | grep -i -E 'weston|xorg|wayland|sway|cage|labwc|
+  wayfire|kmscube|glmark2|fbv|fbcon' | grep -v grep
+(no output)                            (no display process running)
+$ uptime
+ 15:47:53 up  8:43,  3 users,  load average: 0.36, 0.26, 0.18
+(boot was about 07:04 UTC the same day; card0's node mtime 11:19 differs from
+the 07:03 boot-time mtimes of card1/renderD128 — recorded as observed, not
+interpreted here.)
+$ cat /sys/kernel/debug/dri/0/clients
+             command  tgid dev master a   uid      magic   name   id
+(header only: no client holds the display)
+$ cat /sys/kernel/debug/dri/0/internal_clients
+fbdev
+
+================================================================================
+5. DRM tools present
+================================================================================
+$ date -u
+Sat Dec 19 03:48:45 PM UTC 2026
+$ command -v drm_info modetest weston-info wayland-info
+(no output)                            (exit 1: none installed)
+$ dpkg -l | grep -i -E 'libdrm|drm-tools|drm-info|mesa-utils'
+libdrm2 2.4.124-2 and the libdrm-* runtime/dev packages 2.4.124-2 (library
+only); mesa-utils-bin 9.0.0-2+b2.
+So the connector/plane data below was read from debugfs
+(/sys/kernel/debug/dri/0/state, plus sysfs and the vop2 debugfs summary);
+drm_info and modetest are not installed on this image.
+
+================================================================================
+6. debugfs, tracefs, sudo
+================================================================================
+$ mount | grep -E 'debugfs|tracefs'
+tracefs on /sys/kernel/tracing type tracefs (rw,nosuid,nodev,noexec,relatime)
+debugfs on /sys/kernel/debug type debugfs (rw,nosuid,nodev,noexec,relatime)
+tracefs on /sys/kernel/debug/tracing type tracefs (rw,nosuid,nodev,noexec,relatime)
+(debugfs and tracefs are both mounted.)
+$ sudo -n true; echo $?
+0                                     (sudo -n works; the ssh login is root anyway)
+$ ls /sys/kernel/debug/dri/
+0  1  128  bridges  client-1  display-subsystem  fb000000.gpu
+$ ls /sys/kernel/debug/dri/0/
+clients  crtc-0  crtc-1  encoder-0  encoder-1  framebuffer  gem_names
+HDMI-A-1  HDMI-A-2  internal_clients  name  state  vop2
+(There is no per-plane debugfs directory on this kernel; the plane list comes
+from `state`. $ cat /sys/kernel/debug/dri/0/name: rockchip dev=display-subsystem
+unique=display-subsystem; card0 is DRIVER=rockchip-drm, card1 is the Panthor GPU
+platform-fb000000.gpu.)
+$ /sys/kernel/debug/dri/0/state is readable as root (see section 7 for the full
+dump). It shows the 8 planes, 2 crtcs and 2 connectors; per-plane format and
+modifier appear only for the assigned plane, and IN_FORMATS blobs or zpos ranges
+are not exposed by this dump for unassigned planes.
+
+================================================================================
+7. Full debugfs state dump, /sys/kernel/debug/dri/0/state (card0, rockchip-drm)
+================================================================================
+(read at 15:48 UTC 2026-12-19; verbatim)
+plane[33]: Cluster0-win0
+	crtc=video_port0
+	fb=90
+		allocated by = [fbcon]
+		refcount=2
+		format=XR24 little-endian (0x34325258)
+		modifier=0x0
+		size=1920x1080
+		layers:
+			size[0]=1920x1080
+			pitch[0]=7680
+			offset[0]=0
+			obj[0]:
+				name=0
+				refcount=3
+				start=00000000
+				size=8294400
+				imported=no
+	crtc-pos=1920x1080+0+0
+	src-pos=1920.000000x1080.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[39]: Cluster1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=1
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[45]: Cluster2-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=2
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[51]: Cluster3-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=3
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[57]: Esmart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[63]: Esmart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=1
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[69]: Esmart2-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=6
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+plane[75]: Esmart3-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=7
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+	color_mgmt_changed=0
+crtc[81]: video_port0
+	enable=1
+	active=1
+	self_refresh_active=0
+	planes_changed=1
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=1
+	connector_mask=1
+	encoder_mask=1
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+crtc[82]: video_port1
+	enable=0
+	active=0
+	self_refresh_active=0
+	planes_changed=0
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=0
+	connector_mask=0
+	encoder_mask=0
+	mode: "": 0 0 0 0 0 0 0 0 0 0 0x0 0x0
+connector[84]: HDMI-A-1
+	crtc=video_port0
+	self_refresh_aware=0
+	interlace_allowed=0
+	ycbcr_420_allowed=0
+	max_requested_bpc=8
+	colorspace=Default
+	broadcast_rgb=Automatic
+	is_limited_range=y
+	output_bpc=8
+	output_format=RGB
+	tmds_char_rate=148500000
+connector[87]: HDMI-A-2
+	crtc=(null)
+	self_refresh_aware=0
+	interlace_allowed=0
+	ycbcr_420_allowed=0
+	max_requested_bpc=8
+	colorspace=Default
+	broadcast_rgb=Automatic
+	is_limited_range=n
+	output_bpc=0
+	output_format=RGB
+	tmds_char_rate=0
+
+================================================================================
+8. Connectors via sysfs
+================================================================================
+$ date -u
+Sat Dec 19 03:48:51 PM UTC 2026
+$ for d in /sys/class/drm/card0-*; do ... status, enabled, modes ...; done
+-- /sys/class/drm/card0-HDMI-A-1
+connected
+enabled
+1920x1080
+1920x1080
+1920x1080
+(the modes list repeats 1920x1080; first mode 1920x1080)
+-- /sys/class/drm/card0-HDMI-A-2
+disconnected
+disabled
+(no modes listed)
+$ ls /sys/class/drm/
+card0  card0-HDMI-A-1  card0-HDMI-A-2  card1  renderD128  version
+
+================================================================================
+9. vop2 debugfs summary (plane types and the active window)
+================================================================================
+$ date -u
+Sat Dec 19 03:49:10 PM UTC 2026
+$ cat /sys/kernel/debug/dri/0/vop2/summary
+Video Port0: ACTIVE
+    Connector: HDMI-A-1
+	bus_format[0]: Unknown
+	output_mode[f] color_space[0]
+    Display mode: 1920x1080p60
+	clk[148500] real_clk[148500] type[48] flag[5]
+	H: 1920 2008 2052 2200
+	V: 1080 1084 1089 1125
+    Cluster0-win0: ACTIVE
+	win_id: 0
+	format: XR24 little-endian (0x34325258) glb_alpha[0xff]
+	rotate: xmirror: 0 ymirror: 0 rotate_90: 0 rotate_270: 0
+	zpos: 0
+	src: pos[0, 0] rect[1920 x 1080]
+	dst: pos[0, 0] rect[1920 x 1080]
+	buf[0]: addr: 0x0000000000000000 pitch: 7680 offset: 0
+Video Port1: DISABLED
+
+================================================================================
+10. Installed Wayland clients and compositor alternatives
+================================================================================
+$ date -u
+Sat Dec 19 03:48:29 PM UTC 2026
+$ ls /usr/bin/weston-*
+ls: cannot access '/usr/bin/weston-*': No such file or directory
+(none of weston-simple-shm, weston-simple-dmabuf-egl,
+weston-simple-dmabuf-feedback, weston-simple-egl, weston-terminal,
+weston-image, weston-flower, weston-debug is installed; no wayland-info or
+weston-info either.)
+$ command -v cage cog sway wayfire labwc mutter kwin_wayland weston
+(no output)                            (exit 1: no other compositor installed)
+$ ls /usr/bin | grep -i -E 'wayland|^wl-'
+eglgears_wayland.aarch64-linux-gnu
+egltri_wayland.aarch64-linux-gnu
+es2gears_wayland.aarch64-linux-gnu
+(the only Wayland binaries are the three gears demos of mesa-utils-bin)
+$ dpkg -l | grep -i wayland
+libwayland-client0 1.23.1-3
+libwayland-egl1    1.23.1-3
+libwayland-server0 1.23.1-3
+(Wayland libraries only; libwayland-server0 is installed but no server binary
+comes with it.)
+
+================================================================================
+11. dmesg line count and /tmp
+================================================================================
+$ date -u
+Sat Dec 19 03:49:06 PM UTC 2026
+$ dmesg | wc -l
+1049
+$ ls /tmp
+systemd-private-7dfddeb0141b49818c0bfd87a79f6d21-rsyslog.service-rVqax1
+systemd-private-7dfddeb0141b49818c0bfd87a79f6d21-systemd-logind.service-JLXiwl
+yakogl-kexec
+(3 entries; the yakogl-kexec entry belongs to other work on this board and was
+not touched. No directory was created on the board for this look.)
+
+================================================================================
+12. Package history unavailable
+================================================================================
+$ ls -la /var/log/dpkg.log* /var/log/apt/
+/var/log/dpkg.log: 0 bytes, mtime Dec 19 10:30
+/var/log/apt/history.log, eipp.log.xz, term.log: all 0 bytes, mtime Dec 19 10:30
+$ mount | grep zram
+/dev/zram1 on /var/log type ext4 (rw,nosuid,nodev,noexec,relatime,discard)
+/var/log is on volatile zram, so the logs are empty after the current boot
+(about 07:04 UTC 2026-12-19). No package-removal or install history for weston
+or seatd can be read from the board; whether a weston package ever existed on
+this image is unknown from the board (the repository records only `systemctl
+is-active` output for these units, which cannot distinguish not-found).
+
+================================================================================
+End of look. Nothing was changed on the board.
