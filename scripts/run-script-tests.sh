@@ -7,13 +7,16 @@
 # pull-request CI step list, and for a lint list that skips tests whose
 # tools are missing, see scripts/check-all.sh.
 #
-# Usage: sh scripts/run-script-tests.sh [--list]
+# Usage: sh scripts/run-script-tests.sh [--list] [pattern]
 #        sh scripts/run-script-tests.sh --help
 #
 #   --list  print the repository-relative path of every test, one per line,
 #           in the same order the runner would use, and exit 0.  Nothing is
 #           run and no summary is printed.
 #   --help  print this usage and exit 0.
+#   pattern optional; run (or --list) only the tests whose path contains it
+#           as a substring or matches it as a shell glob (e.g. am62p, 'afbc-*').
+#           A pattern matching nothing prints the note and exits 0.
 #
 # Without options every file matching scripts/*.test.sh or
 # scripts/**/*.test.sh runs as `sh scripts/<name>.test.sh` (any directory
@@ -52,7 +55,7 @@
 set -u
 
 usage() {
-    printf 'usage: sh scripts/run-script-tests.sh [--list]\n'
+    printf 'usage: sh scripts/run-script-tests.sh [--list] [pattern]\n'
     printf '       sh scripts/run-script-tests.sh --help\n'
 }
 
@@ -63,13 +66,15 @@ die() {
 }
 
 list_only=0
+pattern=
 while [ $# -gt 0 ]; do
     case $1 in
         --list) list_only=1 ;;
         --help | -h) usage; exit 0 ;;
         --) die "nothing after -- is expected" ;;
         -*) die "unknown option: $1" ;;
-        *) die "unexpected argument: $1 (this runner takes no test names; pass none to run them all, or --list)" ;;
+        *) [ -z "$pattern" ] || die "only one pattern is accepted: $1"
+           pattern=$1 ;;
     esac
     shift
 done
@@ -101,6 +106,20 @@ mkdir "$scratch/tmp" || die "cannot create the scratch test directory"
     [ -d "$d" ] || exit 0
     find "$d" -type f -name '*.test.sh' -print
 ) | LC_ALL=C sort >"$list" || die "cannot list the tests under scripts/"
+
+# Optional pattern: keep only the tests whose repository-relative path
+# contains it as a substring, or matches it as a shell glob.
+if [ -n "$pattern" ]; then
+    : >"$scratch/filtered"
+    while IFS= read -r t; do
+        case $t in
+            *"$pattern"*) printf '%s\n' "$t" ;;
+            $pattern) printf '%s\n' "$t" ;;
+            */$pattern) printf '%s\n' "$t" ;;
+        esac
+    done <"$list" >"$scratch/filtered"
+    mv "$scratch/filtered" "$list"
+fi
 
 if [ "$list_only" -eq 1 ]; then
     while IFS= read -r t; do
@@ -147,7 +166,9 @@ while IFS= read -r t; do
 done <"$list"
 
 if [ "$total" -eq 0 ]; then
-    printf 'note: no scripts/*.test.sh or scripts/**/*.test.sh tests found\n'
+    printf 'note: no scripts/*.test.sh or scripts/**/*.test.sh tests found'
+    [ -z "$pattern" ] || printf " matching '%s'" "$pattern"
+    printf '\n'
 fi
 printf 'summary: %s passed, %s failed, %s total\n' "$passed" "$failed" "$total"
 

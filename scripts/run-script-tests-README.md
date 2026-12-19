@@ -10,6 +10,8 @@ non-zero if any test failed. POSIX sh; no dependencies beyond `sh`, `find`,
 ```sh
 sh scripts/run-script-tests.sh          # run every test
 sh scripts/run-script-tests.sh --list   # print the test list only
+sh scripts/run-script-tests.sh afbc     # only tests whose path contains "afbc"
+sh scripts/run-script-tests.sh 'scripts/afbc-*'   # or a shell glob
 sh scripts/run-script-tests.sh --help   # usage
 ```
 
@@ -50,6 +52,14 @@ tools are missing, see `scripts/check-all.sh`.
 - **Exit status.** `0` when every test passed (zero tests found also exits
   `0`, with a `note:` line), `1` when at least one test failed, `2` for a
   runner error (unknown option, argument, or no scratch directory).
+
+## Pattern
+
+One optional argument filters the tests (also with `--list`). A test is
+kept when its repository-relative path contains the pattern as a substring,
+or matches it as a shell glob (quote globs so your shell does not expand
+them). A pattern that matches nothing prints the `note:` line and exits `0`;
+a second pattern is a runner error (exit `2`).
 
 ## Temporary files
 
