@@ -20,16 +20,30 @@ unreadable file. POSIX sh, grep, sed, awk.
 - `raw-dir`: `docs/<page name without .md>/` exists.
 - `images-exist`: every `](path.jpg|png)` link (relative to the page) exists.
 - `image-logs`: each linked image lives in the raw directory and has, by
-  naming convention, `<step>-camera-check.txt` containing a `VERDICT: ` line
-  (camera-check output) and at least one tool log `<step>-*.txt` (other than
-  the camera-check file) next to `<step>.jpg`. A picture never stands alone.
+  naming convention, a camera-check output containing a `VERDICT: ` line and
+  at least one tool log next to it. A picture never stands alone. Logs are
+  named after the run (step), while a judged still may carry a shot suffix
+  (`NAME-2.jpg`, `NAME-1.jpg`, `NAME-before.jpg`, `NAME-after-1-stale.jpg`)
+  and a run's log may carry its own suffix (`NAME-commit.txt`,
+  `NAME-commit-camera-check.txt`), so a file matches on the *step base*: the
+  image stem with trailing shot tokens (a number, `before`, `after`, `stale`)
+  stripped, the camera-check or tool log base equal to it or starting with it
+  plus a dash. When a step has no tool log of its own (several stills of one
+  state judged in a single output, e.g. `weston-camera-check.txt`), the
+  camera-check output must name the picture itself (`--- NAME.jpg`).
 - `row-tags`: every table row, except each table's header and separator,
   carries `observed`, `read from source`, `inferred` or `not measured`
   (case-insensitive; fenced code ignored).
 - `sections`: headings `Board state afterwards`, `Not measured, with
-  reasons`, `Rows for platform-capabilities`.
-- `dmesg`: the raw directory has a file with `dmesg` and `before` in its
-  name and one with `dmesg` and `after`.
+  reasons`, `Rows for platform-capabilities`. A heading may carry a section
+  number (`## 7. Board state afterwards`) or text after the name
+  (`## Rows for platform-capabilities (RK3572)`).
+- `dmesg`: the raw directory keeps the kernel log around the session: a file
+  with `dmesg` and `before` in its name and one with `dmesg` and `after` or
+  `new` (the session's own captures). A directory with no such named file
+  keeps the per-run captures instead: any `*dmesg*` file (each
+  `*-dmesg.txt` records the log's line count before the run, its last line
+  and every new line after it).
 - `no-secrets`: the page and raw directory pass
   `scripts/check-no-board-secrets.sh`.
 

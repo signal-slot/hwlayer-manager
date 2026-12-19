@@ -61,6 +61,29 @@ mk; sed -i 's/| cursor | not measured |/| cursor | maybe |/' "$P"; run "$P"; che
 mk; sed -i '/^## Not measured/d' "$P"; run "$P"; check "missing section" 1 "missing-section:'Not measured"
 mk; rm "$R/dmesg-after.txt"; run "$P"; check "missing dmesg after" 1 'no-dmesg-after'
 mk; rm -rf "$R"; run "$P"; check "missing raw dir" 1 'raw-dir.*FAIL'
+# shot-suffixed still, run-named logs (the rk3572 session convention)
+mk; sed -i 's|s1\.jpg|s1-2.jpg|' "$P"
+mv "$R/s1.jpg" "$R/s1-2.jpg"
+mv "$R/s1-camera-check.txt" "$R/s1-commit-camera-check.txt"
+mv "$R/s1-afbc-probe.txt" "$R/s1-commit.txt"
+run "$P"; check "run-named logs for a suffixed still" 0 '^VERDICT PASS$'
+# a still with no tool log of its own: the camera-check output must name it
+mk; rm "$R/s1-afbc-probe.txt"
+printf -- '--- s1.jpg\nVERDICT: PASS\n' >"$R/s1-camera-check.txt"
+run "$P"; check "camera-check naming the still" 0 '^VERDICT PASS$'
+mk; rm "$R/s1-afbc-probe.txt"; printf 'VERDICT: PASS\n' >"$R/s1-camera-check.txt"
+run "$P"; check "camera-check not naming the still" 1 'no-tool-log'
+# the session's own after capture may be named ...-new (the rk3588 session)
+mk; mv "$R/dmesg-after.txt" "$R/dmesg-session-new.txt"
+run "$P"; check "dmesg new as after" 0 '^VERDICT PASS$'
+# per-run dmesg captures, no session-level before/after file
+mk; rm "$R/dmesg-before.txt" "$R/dmesg-after.txt"; echo x >"$R/run-dmesg.txt"
+run "$P"; check "per-run dmesg captures" 0 '^VERDICT PASS$'
+mk; rm "$R/dmesg-before.txt" "$R/dmesg-after.txt"
+run "$P"; check "no dmesg at all" 1 'no-dmesg'
+# numbered section headings
+mk; sed -i 's/^## Board state afterwards/## 7. Board state afterwards/;s/^## Not measured, with reasons/## 9. Not measured, with reasons/' "$P"
+run "$P"; check "numbered section headings" 0 '^VERDICT PASS$'
 mk; echo 'host 192.168.''1.20' >>"$P"; run "$P"; check "secret in page" 1 'no-secrets.*FAIL'
 mk; mv "$P" "$work/bad-name.md"; run "$work/bad-name.md"; check "bad file name" 1 'name.*FAIL'
 # No-argument mode scans <checker dir>/../docs; run a copy in a sandbox so

@@ -268,14 +268,14 @@ read from source in [`rk3588-vop2-cursor-source-2026-12-14.md`](rk3588-vop2-curs
 
 | # | Prediction | Observed | Mark |
 |---|---|---|---|
-| P1 | one Cluster, listed 16x16 modifier, valid buffer: accepted, no warning, `[AFBC]` in the summary | accepted for plain, SPARSE, YTR, YTR+SPARSE; no kernel line; `[AFBC]` shown; picture correct (§2) | matching |
+| P1 | one Cluster, listed 16x16 modifier, valid buffer: accepted, no warning, `[AFBC]` in the summary | accepted for plain, SPARSE, YTR, YTR+SPARSE; no kernel line; `[AFBC]` shown; picture correct (§2) | matching; observed (NanoPC-T6, 2026-12-14) |
 | P1b | undersized plain dumb buffer: ADDFB2 `EINVAL` | not tried (`afbc_probe` always allocates the encoder's size) | not measured |
 | P1c | unlisted 32x8: ADDFB2 `EINVAL` | not tried (`afbc_probe` refuses an unlisted pair before ADDFB2) | not measured |
 | P1d | width not a multiple of 4 | not tried | not measured |
-| P2, P2b | two Clusters: accepted, no quirk warning | 33 + 45 and 45 + 51 accepted, decoded, no warning (§3) | matching (33 + 39 impossible on one CRTC here) |
-| P3 | five planes with AFBC Clusters: refused `-22` by the CRTC check, no plane line | exactly that (§4) | matching |
+| P2, P2b | two Clusters: accepted, no quirk warning | 33 + 45 and 45 + 51 accepted, decoded, no warning (§3) | matching (33 + 39 impossible on one CRTC here); observed (NanoPC-T6, 2026-12-14) |
+| P3 | five planes with AFBC Clusters: refused `-22` by the CRTC check, no plane line | exactly that (§4) | matching; observed (NanoPC-T6, 2026-12-14) |
 | P3b | fifth plane an Esmart with AFBC: plane-stage refusal | not reachable: Esmart lists no AFBC and `afbc_probe` refuses an unlisted pair | not measured |
-| P3c | four Clusters AFBC: accepted | three Clusters AFBC + one Esmart linear accepted and decoded (§4); four Clusters impossible on CRTC 81 | matching for three |
+| P3c | four Clusters AFBC: accepted | three Clusters AFBC + one Esmart linear accepted and decoded (§4); four Clusters impossible on CRTC 81 | matching for three; observed (NanoPC-T6, 2026-12-14) |
 
 ## 8. Board state afterwards
 
