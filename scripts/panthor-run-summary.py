@@ -16,6 +16,11 @@ SCENARIOS = (("fence-hold", "F1"), ("fence-signal", "F2"), ("fence-error", "F3a"
              ("fence-badfd", "F3b"), ("fence-timeout", "F4"),
              ("implicit-hold", "implicit-hold"),
              ("implicit-override", "implicit-override"))
+# Profile: the v3d wrapper (v3d-run-summary.py) overrides these module globals.
+SOURCE = "panthor"
+PROBE_TAG = "PANTHOR-PROBE"
+PROG = "panthor-run-summary.py"
+VERDICT_TAG = "PANTHOR_RUN_VERDICT"
 WORDS = ("PASS", "FAIL", "BLOCKED")
 NO_OUTPUT = "no connected output"
 
@@ -38,7 +43,7 @@ def parse(texts):
             parts = line.split(None, 3)
             if not parts:
                 continue
-            if parts[0] == "PANTHOR-PROBE" and len(parts) >= 3 and parts[2] in WORDS:
+            if parts[0] == PROBE_TAG and len(parts) >= 3 and parts[2] in WORDS:
                 entry = (parts[2], parts[3] if len(parts) > 3 else "")
                 probe[parts[1]] = entry
                 for tok in entry[1].split():
@@ -48,7 +53,7 @@ def parse(texts):
                 verdicts[parts[1]] = (parts[2], parts[3] if len(parts) > 3 else "")
             elif parts[0] == "FENCE-SOURCE" and len(parts) >= 2:
                 source = parts[1]
-                if source != "panthor":
+                if source != SOURCE:
                     others.append(source)
     return probe, verdicts, others[0] if others else source, no_output, maps
 
@@ -60,8 +65,8 @@ def is_hold_limit(text):
 
 def judge(probe, verdicts, source, no_output):
     blocked, bad, soft = [], [], []
-    if source is not None and source != "panthor":
-        blocked.append(f"fence source was {source}, not panthor")
+    if source is not None and source != SOURCE:
+        blocked.append(f"fence source was {source}, not {SOURCE}")
     for c in CHECKS:
         if c in probe and probe[c][0] == "BLOCKED":
             blocked.append(f"probe {c} BLOCKED {probe[c][1]}".strip())
@@ -73,7 +78,7 @@ def judge(probe, verdicts, source, no_output):
             (blocked if is_hold_limit(v[1]) else soft).append(
                 f"{label} BLOCKED {v[1]}".strip())
     if source is None and not blocked:
-        blocked.append("no FENCE-SOURCE line, source not shown to be panthor")
+        blocked.append(f"no FENCE-SOURCE line, source not shown to be {SOURCE}")
     if blocked:
         return "BLOCKED", "; ".join(blocked)
     for c in CHECKS:
@@ -91,7 +96,7 @@ def judge(probe, verdicts, source, no_output):
         return "FAIL", "; ".join(bad)
     if soft:
         return "BLOCKED", "; ".join(soft)
-    return "PASS", "panthor source, 5 probe checks and 7 scenarios PASS"
+    return "PASS", f"{SOURCE} source, {len(CHECKS)} probe checks and {len(SCENARIOS)} scenarios PASS"
 
 
 def cell(s):
@@ -122,7 +127,7 @@ def main(argv):
             opts[argv[i]] = argv[i + 1]
             i += 2
         else:
-            print("usage: panthor-run-summary.py [--probe LOG] [--fences LOG] "
+            print(f"usage: {PROG} [--probe LOG] [--fences LOG] "
                   "[--implicit LOG]", file=sys.stderr)
             return 2
     texts = []
@@ -132,10 +137,10 @@ def main(argv):
         try:
             texts.append(read(path))
         except OSError as e:
-            print(f"panthor-run-summary: {e}", file=sys.stderr)
+            print(f"{PROG[:-3]}: {e}", file=sys.stderr)
             return 2
     if not texts:
-        print("panthor-run-summary: no log given", file=sys.stderr)
+        print(f"{PROG[:-3]}: no log given", file=sys.stderr)
         return 2
     probe, verdicts, source, no_output, maps = parse(texts)
     print(f"source: {source or 'unknown'}\n")
@@ -153,7 +158,7 @@ def main(argv):
     else:
         print(table(probe, verdicts))
     word, why = judge(probe, verdicts, source, no_output)
-    print(f"\nPANTHOR_RUN_VERDICT {word} {why}")
+    print(f"\n{VERDICT_TAG} {word} {why}")
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 3}[word]
 
 

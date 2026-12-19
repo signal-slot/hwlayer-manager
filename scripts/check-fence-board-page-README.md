@@ -8,7 +8,7 @@ selects the rule set; the four sets are separate.
 
     sh scripts/check-fence-board-page.sh [PAGE...]
 
-Default: every dated in-fence, out-fence, implicit-sync and release-producer page; none present is exit 0
+Default: every dated in-fence, out-fence, implicit-sync, release-producer and v3d-producer-run page; none present is exit 0
 with a note. Prints `file:line: reason` per problem, `ok` otherwise.
 Exit 0 ok, 1 a page failed, 2 usage error or unreadable file.
 
@@ -105,6 +105,32 @@ A real panthor fence is a producer, so the `not a producer` sentence is not
 required for it. The checker reads the page only; it does not open the
 harness log, so "cross-checked" means the page lines are checked for form and
 for consistency with each other.
+
+## v3d producer-run pages
+
+`docs/fences/v3d-producer-run-<board>-YYYY-MM-DD.md` (board `rpi5` or `rpi4`)
+is in the default glob. By file name it gets the in-fence rules (as
+`panthor-producer-run-*` pages do when named explicitly) and the v3d rules
+below; the v3d rules also apply to any in-fence or implicit-sync page that
+names a v3d source. Formats are those of `docs/fences/v3d-producer-design.md`
+section 6 (`tools/drm-harness`, not merged when this was written). A page
+fails when:
+
+- a `FENCE-SOURCE v3d` line lacks `reason=opened`, or a
+  `FENCE-SOURCE ... reason=v3d-<x>` line has an `<x>` other than
+  `not-tried`, `not-present`, `permission-denied`, `no-syncobj`,
+  `lookup-failed-<kind>`, `open-failed-<kind>`, `unknown-gen-<n>`,
+  `setup-failed-<get-param|bo-create|bo-offset|mmap|syncobj>`,
+  `calibration-failed-<submit|export|timeout|status|too-fast>` or
+  `self-test-failed-<hold|release|status>`;
+- a `V3D-PROBE <check> <PASS|FAIL|BLOCKED> <details>` line (checks: ident,
+  calibrate, hold, cpu-release, progress, runout, stall-status, after-stall)
+  is malformed, has empty details, an unknown check or is duplicated; probe
+  lines with no v3d FENCE-SOURCE line also fail;
+- any PASS stands next to `FENCE-SOURCE none reason=v3d-*` and no
+  `FENCE-SOURCE v3d reason=opened`;
+- a verdict or probe line whose text says `hold limit` is PASS, or does not
+  name `10000` (the v3d limit in ms).
 
 ## In-fence screen pages
 
