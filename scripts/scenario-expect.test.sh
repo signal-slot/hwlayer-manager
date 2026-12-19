@@ -338,5 +338,125 @@ py "$tool" --scenario two-planes --palette neon > /dev/null 2>&1
 py "$tool" --scenario two-planes --palette > /dev/null 2>&1
 [ $? -eq 2 ] && ok "--palette without a value exits 2" || bad "palette without value"
 
+# --match nearest (and --judge). Painter: a 400x225 picture, each named
+# region filled with a given colour; with 'glare' the outer ring of that
+# region (15 % of its width and height each side, about half its area) is
+# near white, the inside keeps the colour. Unnamed regions keep their
+# expected colour, the rest of the picture is black.
+cat > "$root/mkc.py" <<'P'
+import json, sys
+exp = json.load(open(sys.argv[1]))
+out = sys.argv[2]
+paint = {}
+for a in sys.argv[3:]:
+    name, rgb = a.rsplit("=", 1)
+    glare = name.endswith("+glare")
+    paint[name[:-6] if glare else name] = (tuple(int(x) for x in rgb.split(",")), glare)
+w, h = 400, 225
+px = [[(0, 0, 0)] * w for _ in range(h)]
+for r in exp["regions"]:
+    c, glare = paint.get(r["name"], (tuple(r.get("expect", (30, 30, 30))), False))
+    u0, v0, u1, v1 = r["rect"]
+    x0, x1, y0, y1 = int(u0 * w), int(u1 * w) + 1, int(v0 * h), int(v1 * h) + 1
+    gx, gy = 0.15 * (x1 - x0), 0.15 * (y1 - y0)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            ring = glare and not (x0 + gx <= x < x1 - gx and y0 + gy <= y < y1 - gy)
+            px[y][x] = (250, 250, 250) if ring else c
+with open(out, "wb") as f:
+    f.write(b"P6\n%d %d\n255\n" % (w, h))
+    for row in px:
+        for p in row:
+            f.write(bytes(p))
+P
+sej() { py "$tool" --judge "$@"; }
+B="blue bottom plane" R="red top plane"
+py "$tool" --scenario two-planes --palette camera --match nearest > "$root/n.json" || bad "nearest exit"
+py "$tool" --scenario two-planes --palette camera --match distance > "$root/nd.json"
+cmp -s "$root/nd.json" "$root/pc-two-planes.json" && ok "--match distance: same JSON as no --match" || bad "--match distance JSON"
+if python3 -c '
+import json, sys
+m = json.load(open(sys.argv[1]))["match"]
+assert m["rule"] == "nearest" and m["palette"] == "camera", m
+assert m["inset"] == 0.2 and m["ratio"] == 0.75, m
+names = [c["name"] for c in m["candidates"]]
+assert names[:8] == ["BLUE", "RED", "GREEN", "YELLOW", "WHITE", "BLACK", "GREY", "RED_HALF"], names
+assert {"name": "WHITE", "colour": [128, 128, 128]} in m["candidates"]
+' "$root/n.json"; then ok "nearest: match block with the camera palette"; else bad "nearest match block"; fi
+py "$tool" --scenario video-ui --palette camera --match nearest | python3 -c '
+import json, sys
+c = {x["name"]: x["colour"] for x in json.load(sys.stdin)["match"]["candidates"]}
+assert c["expect of red video plane"] == [255, 0, 0] and c["expect of dark grey ui bar"] == [32, 32, 32], c
+' && ok "nearest: non-palette expected colours become candidates" || bad "nearest extra candidates"
+# Exact colours pass both rules.
+py "$root/mkc.py" "$root/n.json" "$root/n-exact.ppm"
+sej "$root/n-exact.ppm" "$root/n.json" > "$root/j.log" 2>&1 && grep -q 'VERDICT: PASS' "$root/j.log" \
+    && ok "nearest: exact colours pass" || { bad "nearest exact"; cat "$root/j.log"; }
+# About 100 off the palette value, still clearly nearest to it: blue
+# (0,24,96) shown as (0,24,196), red (160,8,8) as (255,0,0); the distance
+# rule fails the picture, the nearest rule passes it.
+py "$root/mkc.py" "$root/n.json" "$root/n-far.ppm" "$B=0,24,196" "$R=255,0,0"
+sej "$root/n-far.ppm" "$root/n.json" > "$root/j.log" 2>&1; rc=$?
+if [ $rc -eq 0 ] && grep -q '^PASS  blue bottom plane median (  0.0, 24.0,196.0) nearest BLUE' "$root/j.log" \
+    && grep -q 'distance  100.0' "$root/j.log"; then ok "nearest: 100 off but nearest passes"
+else bad "nearest: 100 off"; cat "$root/j.log"; fi
+py "$cam" "$root/n-far.ppm" "$root/n.json" > "$root/j.log" 2>&1
+[ $? -eq 1 ] && ok "camera-check (distance rule) fails the same picture" || bad "distance rule on far picture"
+# Glare: about half of the red region (its outer ring) near white. The
+# median over the whole region (--inset 0) is the glare and fails; the
+# default inset leaves the ring out and passes.
+py "$root/mkc.py" "$root/n.json" "$root/n-glare.ppm" "$R+glare=255,0,0"
+sej "$root/n-glare.ppm" "$root/n.json" > "$root/j.log" 2>&1
+[ $? -eq 0 ] && ok "nearest: glare at the region edge passes with the inset median" || { bad "nearest glare inset"; cat "$root/j.log"; }
+py "$tool" --scenario two-planes --palette camera --match nearest --inset 0 > "$root/n0.json"
+sej "$root/n-glare.ppm" "$root/n0.json" > "$root/j.log" 2>&1
+[ $? -eq 1 ] && grep -q '^FAIL  red top plane .* nearest WHITE' "$root/j.log" \
+    && ok "nearest: same glare fails without the inset" || { bad "nearest glare no inset"; cat "$root/j.log"; }
+# Ambiguous: red shown half way between camera RED (160,8,8) and WHITE
+# (128,128,128): ratio about 1, above 0.75, fails whichever is nearest.
+py "$root/mkc.py" "$root/n.json" "$root/n-amb.ppm" "$R=144,68,68"
+sej "$root/n-amb.ppm" "$root/n.json" > "$root/j.log" 2>&1
+[ $? -eq 1 ] && grep -q '^FAIL  red top plane .* ratio 1.00 max 0.75' "$root/j.log" \
+    && ok "nearest: ambiguous region (ratio above the threshold) fails" || { bad "nearest ambiguous"; cat "$root/j.log"; }
+# Clearly nearest to the wrong entry: red shown as camera yellow fails.
+py "$root/mkc.py" "$root/n.json" "$root/n-wrong.ppm" "$R=160,144,0"
+sej "$root/n-wrong.ppm" "$root/n.json" > "$root/j.log" 2>&1
+[ $? -eq 1 ] && grep -q '^FAIL  red top plane .* nearest YELLOW' "$root/j.log" \
+    && ok "nearest: wrong colour fails" || { bad "nearest wrong"; cat "$root/j.log"; }
+# --ratio is honoured: the 100-off picture (ratios 0.65 and 0.55) fails with --ratio 0.4.
+py "$tool" --scenario two-planes --palette camera --match nearest --ratio 0.4 > "$root/n4.json"
+sej "$root/n-far.ppm" "$root/n4.json" > /dev/null 2>&1
+[ $? -eq 1 ] && ok "nearest: --ratio 0.4 is stricter" || bad "nearest --ratio"
+# The default rule is unchanged: --judge on an EXPECT without a match block
+# prints what camera-check.py prints, with its exit status.
+for pic in n-exact n-far n-glare; do
+    py "$cam" "$root/$pic.ppm" "$root/pc-two-planes.json" > "$root/c.log" 2>&1; c1=$?
+    sej "$root/$pic.ppm" "$root/pc-two-planes.json" > "$root/s.log" 2>&1; c2=$?
+    if [ $c1 -eq $c2 ] && cmp -s "$root/c.log" "$root/s.log"; then ok "default rule: --judge equals camera-check ($pic)"
+    else bad "default rule differs ($pic)"; fi
+done
+py "$cam" "$root/hold.ppm" "$root/stop.json" --compare "$root/blank.ppm" > "$root/c.log" 2>&1; c1=$?
+sej "$root/hold.ppm" "$root/stop.json" --compare "$root/blank.ppm" > "$root/s.log" 2>&1; c2=$?
+[ $c1 -eq $c2 ] && cmp -s "$root/c.log" "$root/s.log" && ok "default rule: --judge --compare equals camera-check" || bad "default compare"
+for s in combos stop video-ui; do
+    py "$tool" --scenario $s > "$root/d1.json"; py "$tool" --scenario $s --match distance > "$root/d2.json"
+    cmp -s "$root/d1.json" "$root/d2.json" || bad "$s --match distance JSON"
+done
+ok "--match distance JSON equals the default for combos, stop, video-ui"
+# Input errors exit 2.
+for a in "--match closest" "--match" "--inset 0.1" "--match nearest --inset 0.5" "--match nearest --ratio 0" "--match nearest --ratio 1.5"; do
+    # shellcheck disable=SC2086
+    py "$tool" --scenario two-planes $a > /dev/null 2>&1
+    [ $? -eq 2 ] || bad "exit 2 for $a"
+done
+ok "bad --match / --inset / --ratio exit 2"
+sej "$root/n-exact.ppm" > /dev/null 2>&1; [ $? -eq 2 ] && ok "--judge without EXPECT exits 2" || bad "--judge usage"
+python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1])); d["match"]["candidates"] = d["match"]["candidates"][2:]
+json.dump(d, open(sys.argv[2], "w"))' "$root/n.json" "$root/nbad.json"
+sej "$root/n-exact.ppm" "$root/nbad.json" > /dev/null 2>&1
+[ $? -eq 2 ] && ok "--judge: expected colour not a candidate exits 2" || bad "--judge missing candidate"
+
 [ $fail -eq 0 ] && echo "all ok"
 exit $fail

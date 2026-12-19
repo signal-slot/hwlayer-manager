@@ -383,6 +383,93 @@ if grep -q 'VERDICT: PASS' "$root/y.log" && grep -q 'VERDICT: FAIL' "$root/w.log
 	ok "palette: camera-check separates camera yellow from camera white"
 else bad "yellow/white separation"; cat "$root/y.log" "$root/w.log"; fi
 
+# Region rule (--match, RUNDIR/match). The camera-palette pictures with every
+# colour about 100 off its palette value but still clearly nearest to it (as
+# a camera with a shifted response shows them): the distance rule fails them,
+# --match nearest passes every row; the summary records MATCH nearest.
+cat > "$root/far.py" <<'P'
+import sys
+# camera palette -> about 100 off, nearest still the same entry
+m = {(0x00, 0x18, 0x60): (0, 24, 196), (0xA0, 0x08, 0x08): (255, 0, 0),
+     (0x08, 0x90, 0x08): (8, 244, 8), (0xA0, 0x90, 0x00): (230, 214, 0),
+     (0x80, 0x80, 0x80): (186, 186, 186)}
+d = open(sys.argv[1], "rb").read()
+i = d.index(b"255\n") + 4
+body = bytearray(d[i:])
+for k in range(0, len(body), 3):
+    body[k:k + 3] = bytes(m.get(tuple(body[k:k + 3]), tuple(body[k:k + 3])))
+open(sys.argv[2], "wb").write(d[:i] + body)
+P
+farrun() { # DIR CAMERA-ARG SUFFIX: palrun, then every colour moved off the palette
+	palrun "$1" "$2" "$3"
+	for pp in "$1"/pictures/*.png; do py "$root/far.py" "$pp" "$pp"; done
+}
+farrun "$root/far" "" ""
+judge fard "$root/far" --capture kvm --width $W --height $H --palette camera
+judge farn "$root/far" --capture kvm --width $W --height $H --palette camera --match nearest
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has farn "ROW $r $ALLPASS" && n=$((n + 1)); done
+if [ $n -eq 6 ] && [ $jrc -eq 0 ] && has farn "MATCH nearest" &&
+	has fard "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && ! grep -q '^MATCH' "$root/fard.sum"; then
+	ok "match: off-palette pictures fail by distance, pass with --match nearest"
+else bad "match nearest (exit $jrc, $n rows)"; cat "$root/farn.sum"; fi
+echo nearest > "$root/far/match"
+echo camera > "$root/far/palette"
+judge farf "$root/far" --capture kvm --width $W --height $H
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has farf "ROW $r $ALLPASS" && n=$((n + 1)); done
+if [ $n -eq 6 ] && has farf "MATCH nearest"; then ok "match: RUNDIR/match is read"
+else bad "RUNDIR/match"; cat "$root/farf.sum"; fi
+judge faro "$root/far" --capture kvm --width $W --height $H --match distance
+if has faro "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && ! grep -q '^MATCH' "$root/faro.sum"; then
+	ok "match: --match overrides RUNDIR/match"
+else bad "--match override"; fi
+# The nearest rule still fails a wrong picture: in A1 the top plane shows
+# the off-palette blue instead of the off-palette red.
+cp -r "$root/far" "$root/farbad"
+py - "$root/farbad/pictures" <<'P'
+import glob, sys
+for f in glob.glob(sys.argv[1] + "/A1*"):
+    d = open(f, "rb").read()
+    i = d.index(b"255\n") + 4
+    body = bytearray(d[i:])
+    for k in range(0, len(body), 3):
+        if body[k:k + 3] == bytes((255, 0, 0)):
+            body[k:k + 3] = bytes((0, 24, 196))
+    open(f, "wb").write(d[:i] + body)
+P
+judge farbad "$root/farbad" --capture kvm --width $W --height $H --evidence "$root/farbad.ev"
+if has farbad "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && has farbad "ROW A2 $ALLPASS" &&
+	grep -q '^FAIL  red top plane .* nearest BLUE' "$root/farbad.ev/pictures/A1-hold-start-1.check.txt"; then
+	ok "match: nearest fails a picture whose top plane is the wrong colour"
+else bad "nearest wrong colour"; cat "$root/farbad.sum"; fi
+# The camera path, the same off-palette colours.
+farrun "$root/farcam" camera -cam
+judge farcam "$root/farcam" --capture camera --corners $CORNERS --width $W --height $H --palette camera --match nearest
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has farcam "ROW $r $ALLPASS" && n=$((n + 1)); done
+[ $n -eq 6 ] && ok "match: camera capture path, nearest, every row PASS" || { bad "camera path nearest"; cat "$root/farcam.sum"; }
+# The default stays: the earlier summaries have no MATCH line; a summary
+# without one reads as distance, compare shows a change of rule.
+if ! grep -q '^MATCH' "$root/good.sum" && ! grep -q '^MATCH' "$root/palc.sum"; then
+	ok "match: default writes no MATCH line"
+else bad "default MATCH line"; fi
+if ! sh "$tool" compare "$root/farn.sum" "$root/palc.sum" > "$root/cmpm.out" &&
+	grep -q 'CHANGED MATCH: baseline=distance run=nearest' "$root/cmpm.out"; then
+	ok "match: compare shows a rule change"
+else bad "compare match change"; cat "$root/cmpm.out"; fi
+# expect --match nearest writes the match block; distance writes the same files.
+sh "$tool" expect "$root/pm" --capture kvm --palette camera --match nearest || bad "expect --match"
+sh "$tool" expect "$root/pmd" --capture kvm --palette camera --match distance || bad "expect --match distance"
+if py - "$root/pm/A1.json" <<'P'
+import json, sys
+m = json.load(open(sys.argv[1]))["match"]
+assert m["rule"] == "nearest" and m["palette"] == "camera" and m["ratio"] == 0.75, m
+P
+then ok "match: expect --match nearest"; else bad "expect --match nearest"; fi
+if diff -r "$root/pe" "$root/pmd" > /dev/null; then ok "match: expect --match distance equals the default"
+else bad "expect --match distance"; fi
+
 # 5. A changed baseline makes compare exit 1 and name the row and leg.
 sed 's/^ROW A3 .*/ROW A3 log=PASS picture=PASS trace=PASS row=FAIL/' "$root/good.baseline" > "$root/flip.baseline"
 sh "$tool" compare "$root/good.sum" "$root/flip.baseline" > "$root/cmp5.out"; rc=$?
@@ -803,6 +890,14 @@ mkdir -p "$root/badpal/scenarios" && echo neon > "$root/badpal/palette"
 uerr "judge unknown palette in RUNDIR/palette" judge "$root/badpal" $HDR --capture kvm --out "$root/x.sum"
 uerr "expect unknown palette" expect "$root/e" --capture kvm --palette neon
 uerr "judge am62p-r5f with --palette" judge "$root/r5good" $R5HDR --capture none --palette camera --out "$root/x.sum"
+uerr "judge unknown match" judge "$root/good" $HDR --capture kvm --match closest --out "$root/x.sum"
+mkdir -p "$root/badmatch/scenarios" && echo closest > "$root/badmatch/match"
+uerr "judge unknown match in RUNDIR/match" judge "$root/badmatch" $HDR --capture kvm --out "$root/x.sum"
+printf '0 24 96 blue bottom plane\n' > "$root/m.col"
+uerr "judge --match nearest with a colours file" judge "$root/good" $HDR --capture kvm --match nearest --colours "$root/m.col" --out "$root/x.sum"
+uerr "expect unknown match" expect "$root/e" --capture kvm --match closest
+uerr "expect --match nearest with a colours file" expect "$root/e" --capture kvm --match nearest --colours "$root/m.col"
+uerr "judge am62p-r5f with --match" judge "$root/r5good" $R5HDR --capture none --match nearest --out "$root/x.sum"
 uerr "expect bad capture" expect "$root/e" --capture none
 uerr "bundle bad soc" bundle "$root/good" --soc imx8mq --out "$root/bundle"
 uerr "bundle option without value" bundle "$root/good" --soc

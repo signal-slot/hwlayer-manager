@@ -10,6 +10,9 @@ python3 scripts/scenario-expect.py --scenario NAME [--step STEP] [--after SCENAR
         [--phase before|after] [--modeset-compare changed|drawing]
         [--width W] [--height H] [--rotation N] [--tolerance N] [--threshold N]
         [--panel full|auto|corners] [--corners x,y,x,y,x,y,x,y]
+        [--palette harness|camera] [--match distance|nearest [--inset F] [--ratio R]]
+python3 scripts/scenario-expect.py --judge PICTURE EXPECT.json [--compare PICTURE2]
+        [--rotation N] [--panel full|auto] [--json]
 python3 scripts/scenario-expect.py --list
 sh scripts/scenario-expect.test.sh
 ```
@@ -31,6 +34,64 @@ mean) are computed from the chosen palette. The NV12 video and the dark grey
 bar of `video-ui` are fixed colours in both. The bar tolerance of `rotate` and
 `revoke` still uses the harness BLUE-to-WHITE distance (wider than the camera
 palette needs). An unknown name exits 2.
+
+## Region rule (`--match`) and `--judge`
+
+`--match distance|nearest` names how the coloured regions are judged.
+
+- `distance` (default) is `camera-check.py`'s rule: the mean colour of a
+  16 x 16 sample grid over the region must lie within the tolerance of the
+  expected colour. The JSON is byte for byte what it is without the option,
+  so every existing EXPECT, baseline and page judges as before.
+- `nearest` is for a camera whose response is far from the drawn colours but
+  keeps them apart (the Verdin AM62P camera put the camera palette about 100
+  away from its values on 2026-12-19). The JSON gets a `match` block:
+  `rule` `nearest`, `palette`, `inset`, `ratio` and `candidates` (the
+  palette's entries by name, then each expected colour of the picture that is
+  no palette entry, named `expect of REGION`: the `zorder-alpha` mixes, the
+  `move` checker mean, the `video-ui` video and dark grey bar). Per region,
+  `--judge` takes a robust colour: the per-channel median of a 32 x 32 sample
+  grid over the region shrunk by `inset` (the fraction of its width and of its
+  height cut off each side; default 0.2, so the middle 60 % by 60 %), which
+  leaves edges and glare at the region's border out and lets glare spots
+  inside it weigh little. The region passes only if its expected colour is
+  the nearest candidate (RGB distance) **and** nearest / second-nearest
+  distance is below `ratio` (default 0.75, the separation margin: the
+  expected entry must be more than a quarter nearer than any other). The
+  tolerance plays no part. `compare` and `absent` entries are judged as
+  `camera-check.py` judges them. `--inset` (0 to below 0.5) and `--ratio`
+  (above 0, at most 1) change the defaults and need `--match nearest`.
+
+Choose `nearest` only with the palette the scenes were drawn in and no
+colours file: it judges against the palette, not against measured colours.
+A picture passes `nearest` with any camera response that keeps each colour
+nearest its own entry, so it is weaker than `distance` against a uniform
+colour shift; a wrong plane colour still fails when it is nearer another
+entry.
+
+`--judge PICTURE EXPECT.json [--compare PICTURE2] [--rotation N]
+[--panel full|auto] [--json]` judges a picture with `camera-check.py`'s
+picture reading, panel and rotation handling (it loads `camera-check.py`
+from this directory). An EXPECT without a `match` block, or with rule
+`distance`, gives exactly `camera-check.py`'s report and exit status. With
+rule `nearest` each coloured region prints one line:
+
+```
+PASS  red top plane    median (255.0,  0.0,  0.0) nearest RED (160.0,  8.0,  8.0) distance   95.7 second YELLOW distance  172.5 ratio 0.55 max 0.75 expected RED inset 0.20
+```
+
+followed by the compare and absent lines and `VERDICT: PASS|FAIL`. Exit 0
+PASS, 1 FAIL, 2 input error (also: an expected colour that is no candidate
+of the `match` block, a malformed `match` block).
+
+```
+python3 scripts/scenario-expect.py --scenario two-planes --palette camera --match nearest \
+        --rotation 180 --panel corners --corners 0.1,0.1,0.9,0.1,0.9,0.9,0.1,0.9 > e.json
+python3 scripts/scenario-expect.py --judge hold.jpg e.json
+```
+
+`board-regression.sh judge|expect --match nearest` (or `RUNDIR/match`)
+writes such EXPECTs and judges with `--judge`.
 
 ## Scenarios
 
@@ -128,7 +189,8 @@ the unit square), `tolerance`, `regions` (each with a `name` and a fractional
 with the default compare, a `compare` list. `--list` prints the scenario names,
 one per line, and exits 0. Exit status: 0 ok, 2 input error (message on stderr
 as `scenario-expect: ...`: unknown scenario, argument or option value, bad
-`--panel corners`, size below 64). The script has no `--help`; an unknown
+`--panel corners`, size below 64, unknown `--match`, `--inset`/`--ratio`
+out of range or without `--match nearest`). The script has no `--help`; an unknown
 argument, including `--help`, is an input error.
 
 ## Callers
