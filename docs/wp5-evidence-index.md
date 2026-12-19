@@ -1,6 +1,6 @@
 # WP5 evidence index
 
-Written 2026-11-29 at commit `6e882338cfc8` (integration tip when written); the liftoff rows (S-2, S-5, WP5-04, WP5-06) were updated on 2026-12-18 at commit `dbe4fe29ff93` to cite the generated-sweep board pages, and the compositor scouts and notes sections were added, updated 2026-12-19. An index, not a result: it adds no observation, no measurement and no new claim. Each row points at documents that exist at that commit and repeats the status **those documents** give, checked against the files on 2026-11-29. Where a document and this index disagree, the document is right.
+Written 2026-11-29 at commit `6e882338cfc8` (integration tip when written); the liftoff rows (S-2, S-5, WP5-04, WP5-06) were updated on 2026-12-18 at commit `dbe4fe29ff93` to cite the generated-sweep board pages, and the compositor scouts and notes sections were added, updated 2026-12-19, and the NanoPC-T6 trial record row was added, updated 2026-12-19. An index, not a result: it adds no observation, no measurement and no new claim. Each row points at documents that exist at that commit and repeats the status **those documents** give, checked against the files on 2026-11-29. Where a document and this index disagree, the document is right.
 
 Sources of the rows: `SoW.md` §8 WP5, `docs/open-issues.md` WP5-01 to WP5-09, [`wp5-gap-analysis.md`](wp5-gap-analysis.md) (W5-01 to W5-11, status in its §8), [`wp5-evidence-plan.md`](wp5-evidence-plan.md) and [`wp5-evidence.md`](wp5-evidence.md).
 
@@ -40,6 +40,7 @@ The "pending" column names files that other items of the plan are expected to wr
 
 | board | record | status | kind of evidence | date |
 | --- | --- | --- | --- | --- |
+| NanoPC-T6 (RK3588, VOP2), primary board | [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md) (raw files [`wp5-trial-nanopc-t6-2026-12-19/`](wp5-trial-nanopc-t6-2026-12-19/), [`verdicts.txt`](wp5-trial-nanopc-t6-2026-12-19/verdicts.txt)) | advice + `TEST_ONLY`: advice accepted by the kernel in 6 of 7 scenes, `fullscreen-afbc` not measured on the advise leg (linear buffers only); Weston blocked by image: no compositor installed | observed on board, `TEST_ONLY` only; portability evidence only, counts toward no milestone | observed 2026-12-19 |
 | Raspberry Pi 5 (BCM2712, vc4/HVS6), secondary board | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) (raw output [`look.txt`](wp5-trial-rpi5-2026-12-19/look.txt)) | blocked by image: no compositor on the image, none installed (plan §7); no Weston assignment to compare with `advise` | observed on board, read-only look; portability evidence only, counts toward no milestone | observed 2026-12-19 |
 
 ## Compositor scouts
