@@ -28,16 +28,77 @@
 //!    (it must match the offset `CREATE_BO` returned);
 //! 2. the program image ([`program::HoldProgram`]) is built for the program
 //!    buffer's GPU address, the buffer is mapped (`MMAP_BO`, `mmap`) and the
-//!    image copied in;
+//!    image copied in; every gate word is then stored again with its hold
+//!    value (one aligned 32-bit store each), a store barrier follows, and
+//!    the words are read back (`mmap` names a mismatch);
 //! 3. a new syncobj is the `out_sync` of one `SUBMIT_CL` (bin list, render
 //!    list, the three buffers, flags 0, no extension);
 //! 4. the syncobj is exported as a `sync_file` and its handle destroyed.
 //!
-//! [`Producer::release`] and [`Producer::stall`] are one aligned volatile
-//! 32-bit store into the mapped program (the GATE word) followed by a store
-//! barrier (`dsb st` on aarch64). [`Producer::retire`] unmaps the program and
-//! closes the three buffer handles. Dropping the producer releases every job
-//! that still holds, then retires all of them.
+//! [`Producer::release`] is one aligned volatile 32-bit store per gate word
+//! of the program (the block's GATE, then each group's), followed by one
+//! store barrier (`dsb st` on aarch64); [`Producer::stall`] is one store into
+//! the block's GATE and the barrier. [`Producer::retire`] unmaps the program
+//! and closes the three buffer handles. Dropping the producer releases every
+//! job that still holds, then retires all of them.
+//!
+//! # Why a release returns instead of branching to the exit
+//!
+//! The first form of this program (design §4.1) released a job by pointing
+//! the block's GATE at EXIT: the list left the block with a `Branch`, so
+//! the `Branch to Sub-list` that had called the block never got its
+//! `Return from sub-list`, and the job ended with that sub-list still open,
+//! one level deeper than any list Mesa or IGT builds (their deepest render
+//! list is the generic tile list calling the implicit tile list, two
+//! levels; the released EXIT made that three). On the Pi 5 (2026-12-19,
+//! `docs/fences/v3d-producer-run-rpi5-2026-12-19.md`) the next hold job of
+//! the same process then ended by itself with status 1 about 3 ms after its
+//! submit; a job after a run-out (no release) or after a GPU reset held.
+//! On the Pi 4 (`v3d-producer-run-rpi4-2026-12-19.md`) every calibration
+//! after the first probe's released job was too fast, in every later
+//! process. Read from source (Raspberry Pi tree, `R612` = `a1073743767f`,
+//! `R618` = `0c0042cbe171`, both re-read for this change; `V` =
+//! `drivers/gpu/drm/v3d/`):
+//!
+//! - **Nothing resets the render control list engine between jobs.**
+//!   `v3d_render_job_run` only invalidates caches and writes
+//!   `V3D_CLE_CT1QBA` and `V3D_CLE_CT1QEA` (`V`v3d_sched.c `R612:327-328 /
+//!   R618:313-314`). Its sub-list return state (`V3D_CLE_CTNRA`,
+//!   `V`v3d_regs.h) is left as the last job left it (inferred from the
+//!   absence of any write; the hardware is not documented in the tree).
+//! - **A GPU reset clears it** (`v3d_reset`, `V`v3d_gem.c `R618:130`), which
+//!   matches "a reset clears this" on the board.
+//! - **On the Pi 5 kernel only, so does 50 ms of idle.** `R618` has runtime
+//!   power management with `pm_runtime_set_autosuspend_delay(dev, 50)`
+//!   (`V`v3d_drv.c `R618:434`); suspend powers the core off and resume runs
+//!   `v3d_init_hw_state` (`V`v3d_power.c `R618:47-96`). `R612` has neither (no
+//!   `v3d_power.c`, no autosuspend in `v3d_drv.c`). That fits the boards:
+//!   on the Pi 5 a job created right after a released one (the probe's
+//!   next check, F2's second repetition) ended early while F1 after the
+//!   self-test held (a modeset in between); on the Pi 4 the state stayed
+//!   until a reset, across processes.
+//! - **The fresh buffer is not the cause.** Every job already has new
+//!   buffers and a newly built image ([`Producer::hold_job`]), and the
+//!   kernel flushes the MMU cache and TLB on every buffer map and unmap
+//!   (`V`v3d_mmu.c `R618` `v3d_mmu_insert_ptes`, `v3d_mmu_remove_ptes`), so
+//!   no released GATE value of an earlier job can be read through a new
+//!   job's address (read from source; the re-arm above makes the hold
+//!   values explicit anyway).
+//!
+//! Inferred, not checked on a board: the state that survives is the open
+//! sub-list (return stack) of the render CLE. The fix therefore never ends
+//! a job inside a sub-list: the chain is two levels deep (top-level calls
+//! of groups, each group calling the block), every gate is a `Branch`
+//! whose release value is its own `Return`, and EXIT runs only at the top
+//! level, so released, run-out and queued jobs all reach `End of rendering`
+//! with no sub-list open and never deeper than two levels. The price is a
+//! longer release: the rest of the block in progress, then at most about
+//! `2 * sqrt(segments)` calls that return at once ([`program::group_size`]).
+//! A stalled job still spins inside the block; the reset that ends it
+//! clears the engine. The hang check still sees progress during a hold: the
+//! return address is a different call site at every block call, and a group
+//! lasts `group_size` block calls (milliseconds), far less than the 500 ms
+//! period, so the outer return address changes between two samples too.
 //!
 //! What the kernel does that a caller must know. Read from source in the
 //! Raspberry Pi vendor tree at the two board kernels: `R612` =
@@ -983,7 +1044,8 @@ pub mod cl {
 }
 
 /// The image of one hold job's program buffer and where its parts are
-/// (design §4.1). Pure, host-tested.
+/// (design §4.1, changed to a two-level chain; see "Why a release returns"
+/// in the module docs). Pure, host-tested.
 pub mod program {
     use super::{cl, Gen, PROGRAM_CAP};
     use std::fmt;
@@ -1004,8 +1066,14 @@ pub mod program {
     pub const HOLD_IN_BLOCK: u32 = 8;
     /// The smallest block: three NOPs, the `Branch`, seven NOPs, `Return`.
     pub const MIN_BLOCK_BYTES: u32 = 16;
-    /// Bytes of one chain segment: one `Branch to Sub-list`.
+    /// Bytes of one chain segment: one `Branch to Sub-list` of the block.
     pub const SEGMENT_BYTES: u64 = 5;
+    /// Offset of a group's gate word inside the group. A group starts like
+    /// the block: three NOPs, a `Branch` at +3, its address at +4.
+    pub const GATE_IN_GROUP: u32 = 4;
+    /// Offset of a group's first block call inside the group: where the
+    /// group gate points while the job holds.
+    pub const CALLS_IN_GROUP: u32 = 8;
 
     /// Why [`HoldProgram::build`] refused.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1040,15 +1108,90 @@ pub mod program {
 
     impl std::error::Error for ProgramError {}
 
+    /// Block calls per group for a chain of `segments`: the smallest `n`
+    /// with `n * n >= segments` (0 for an empty chain). With about as many
+    /// groups as calls per group, a release walks at most about `2 * n`
+    /// gated calls that return at once (module docs).
+    pub fn group_size(segments: u32) -> u32 {
+        let s = u64::from(segments);
+        let mut n = (s as f64).sqrt() as u64;
+        while n * n < s {
+            n += 1;
+        }
+        while n > 0 && (n - 1) * (n - 1) >= s {
+            n -= 1;
+        }
+        n as u32
+    }
+
+    /// Groups of a chain of `segments`: `segments / group_size`, rounded
+    /// up; the last group may be shorter.
+    pub fn group_count(segments: u32) -> u32 {
+        match group_size(segments) {
+            0 => 0,
+            n => segments.div_ceil(n),
+        }
+    }
+
+    /// Bytes of a group of `calls` block calls: gate head, the calls,
+    /// `Return`, NOPs up to a multiple of 8 (so the next group's gate word
+    /// is aligned too).
+    fn group_bytes(calls: u64) -> u64 {
+        (u64::from(CALLS_IN_GROUP) + SEGMENT_BYTES * calls + 1).next_multiple_of(8)
+    }
+
+    /// Bytes of all groups of a chain of `segments`.
+    fn groups_bytes(segments: u32) -> u64 {
+        let n = u64::from(group_size(segments));
+        let g = u64::from(group_count(segments));
+        if g == 0 {
+            return 0;
+        }
+        let last = u64::from(segments) - (g - 1) * n;
+        (g - 1) * group_bytes(n) + group_bytes(last)
+    }
+
     /// Bytes of the image for a block of `block_bytes` and a chain of
-    /// `segments`: [`BLOCK_OFFSET`] + block + 5 x segments + the no-op
-    /// render. The same on both generations. The harness sizes with this
-    /// (design §4.3 step 3).
+    /// `segments` block calls: [`BLOCK_OFFSET`] + block + the groups + one
+    /// top-level call per group + the no-op render. The same on both
+    /// generations. The harness sizes with this (design §4.3 step 3).
     pub fn image_len(block_bytes: u32, segments: u32) -> u64 {
         u64::from(BLOCK_OFFSET)
             + u64::from(block_bytes)
-            + SEGMENT_BYTES * u64::from(segments)
+            + groups_bytes(segments)
+            + SEGMENT_BYTES * u64::from(group_count(segments))
             + cl::RENDER_EXIT_LEN as u64
+    }
+
+    /// The longest chain whose image with a block of `block_bytes` fits
+    /// [`PROGRAM_CAP`]; 0 when not even the empty chain fits.
+    pub fn max_segments(block_bytes: u32) -> u32 {
+        if image_len(block_bytes, 0) > PROGRAM_CAP {
+            return 0;
+        }
+        // `image_len` grows with `segments`: the largest that fits.
+        let (mut lo, mut hi) = (0u32, u32::MAX);
+        while lo < hi {
+            let mid = lo + (hi - lo).div_ceil(2);
+            if image_len(block_bytes, mid) <= PROGRAM_CAP {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        lo
+    }
+
+    /// One 32-bit word the CPU rewrites: a `Branch`'s address.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct GateWord {
+        /// Offset in the image; a multiple of 4.
+        pub offset: u32,
+        /// The value while the job holds (the image's value).
+        pub hold: u32,
+        /// The value that releases: the address of a `Return from
+        /// sub-list`.
+        pub release: u32,
     }
 
     /// One hold job's program: the bytes and the addresses a submit and a
@@ -1059,18 +1202,28 @@ pub mod program {
     /// ICL    generic tile list of the no-op frame           cl::tile_list
     /// BLOCK  +0  NOP, NOP, NOP
     ///        +3  Branch                                     <- stall target
-    ///        +4  u32 GATE = address of BLOCK+8              <- the CPU rewrites it
+    ///        +4  u32 GATE = BLOCK+8 (hold) / BLOCK RET (release)
     ///        +8  NOP x (block_bytes - 9)
-    ///        +block_bytes-1  Return from sub-list
-    /// RCL    CHAIN: Branch to Sub-list(BLOCK) x segments    (no loop)
-    ///        EXIT:  the no-op render                        cl::render_exit
+    ///        RET Return from sub-list                       (at block_bytes-1)
+    /// GROUP j (G groups, 8-byte aligned, n calls each, the last may have fewer)
+    ///        +0  NOP, NOP, NOP
+    ///        +3  Branch
+    ///        +4  u32 GGATE_j = GROUP_j+8 (hold) / GROUP_j RET (release)
+    ///        +8  Branch to Sub-list(BLOCK) x n
+    ///        RET Return from sub-list, then NOPs to a multiple of 8
+    /// RCL    TOP:  Branch to Sub-list(GROUP_j) for j = 0..G  (no loop)
+    ///        EXIT: the no-op render                         cl::render_exit
     /// ```
     ///
-    /// While the GATE holds its first value, each chain segment runs the
-    /// block and returns; after the last one the list falls into EXIT (the
-    /// run-out). With `exit_va` in the GATE the next block call leaves for
-    /// EXIT; with `stall_va` the `Branch` jumps to itself and the hang
-    /// check resets the GPU.
+    /// While every gate holds, each top-level call runs one group, whose
+    /// calls each run the block's NOPs and return; after the last group
+    /// the list reaches EXIT at the top level (the run-out). A release
+    /// points every gate at its own `Return`
+    /// ([`HoldProgram::release_stores`]): the block call in progress
+    /// finishes its NOPs and returns, every later block and group call
+    /// returns at once, and EXIT runs at the top level with no sub-list
+    /// open. With `stall_va` in the block's GATE the `Branch` jumps to
+    /// itself and the hang check resets the GPU.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct HoldProgram {
         /// The image, from the start of the buffer.
@@ -1079,8 +1232,8 @@ pub mod program {
         pub bcl_start: u32,
         /// `bcl_end` of the submit (first byte after the bin list).
         pub bcl_end: u32,
-        /// `rcl_start` of the submit: the first chain segment, or EXIT when
-        /// the chain is empty.
+        /// `rcl_start` of the submit: the first top-level call, or EXIT
+        /// when the chain is empty.
         pub rcl_start: u32,
         /// `rcl_end` of the submit: first byte after EXIT, the image's end.
         pub rcl_end: u32,
@@ -1090,22 +1243,30 @@ pub mod program {
         pub icl_end: u32,
         /// GPU address of the NOP block.
         pub block_va: u32,
-        /// Offset of the GATE word in the image; a multiple of 4.
+        /// Offset of the block's GATE word in the image; a multiple of 4.
         pub gate_offset: u32,
-        /// The GATE's first value: the address of the block's NOPs after
-        /// the GATE (hold).
+        /// The block GATE's first value: the address of the block's NOPs
+        /// after the GATE (hold).
         pub hold_va: u32,
-        /// The value that releases: the address of EXIT.
+        /// The block GATE's release value: the address of the block's
+        /// `Return from sub-list`.
+        pub release_va: u32,
+        /// The address of EXIT, the no-op render at the top level.
         pub exit_va: u32,
         /// The value that stalls: the address of the block's `Branch`.
         pub stall_va: u32,
+        /// Block calls per group ([`group_size`]).
+        pub group_size: u32,
+        /// The gate of each group, in address order.
+        pub group_gates: Vec<GateWord>,
     }
 
     impl HoldProgram {
         /// Builds the program for generation `gen`, to be loaded at GPU
         /// address `base_va`, with the tile-alloc buffer at `tile_alloc_va`,
-        /// a NOP block of `block_bytes` and a chain of `segments` calls.
-        /// `segments` may be 0 (the calibration's empty chain).
+        /// a NOP block of `block_bytes` and a chain of `segments` block
+        /// calls in [`group_count`] groups. `segments` may be 0 (the
+        /// calibration's empty chain).
         pub fn build(
             gen: Gen,
             base_va: u32,
@@ -1129,8 +1290,10 @@ pub mod program {
             }
             // All offsets are below `len` <= PROGRAM_CAP, so they fit u32
             // and usize, and `base_va + offset` cannot overflow (checked).
-            let rcl_offset = BLOCK_OFFSET + block_bytes;
-            let exit_offset = rcl_offset + 5 * segments;
+            let groups_offset = BLOCK_OFFSET + block_bytes;
+            let rcl_offset = groups_offset + groups_bytes(segments) as u32;
+            let n = group_size(segments);
+            let exit_offset = rcl_offset + 5 * group_count(segments);
             let va = |offset: u32| base_va + offset;
 
             let bcl = cl::bin_list(gen);
@@ -1139,22 +1302,49 @@ pub mod program {
             let icl_end = icl_start + icl.len() as u32;
             let block_va = va(BLOCK_OFFSET);
             let hold_va = block_va + HOLD_IN_BLOCK;
+            let release_va = block_va + block_bytes - 1;
 
-            let mut image = vec![0u8; len as usize];
+            // Everything not written below is a NOP: the gaps between the
+            // lists, the block's body and the padding after each group.
+            let mut image = vec![cl::OP_NOP; len as usize];
             image[..bcl.len()].copy_from_slice(&bcl);
             let at = ICL_OFFSET as usize;
             image[at..at + icl.len()].copy_from_slice(&icl);
 
-            let block = &mut image[BLOCK_OFFSET as usize..rcl_offset as usize];
-            block.fill(cl::OP_NOP);
+            let block = &mut image[BLOCK_OFFSET as usize..groups_offset as usize];
             let gate = GATE_IN_BLOCK as usize;
             block[BRANCH_IN_BLOCK as usize..gate + 4].copy_from_slice(&cl::branch(hold_va));
             block[block_bytes as usize - 1] = cl::OP_RETURN_FROM_SUB_LIST;
 
-            let call = cl::branch_to_sub_list(block_va);
-            for segment in image[rcl_offset as usize..exit_offset as usize].chunks_exact_mut(5) {
-                segment.copy_from_slice(&call);
+            let call_block = cl::branch_to_sub_list(block_va);
+            let mut group_gates = Vec::with_capacity(group_count(segments) as usize);
+            let mut top = rcl_offset as usize;
+            let mut offset = groups_offset;
+            let mut left = segments;
+            while left > 0 {
+                let calls = left.min(n);
+                left -= calls;
+                let group_va = va(offset);
+                let start = offset as usize;
+                let first = start + CALLS_IN_GROUP as usize;
+                let ret = first + 5 * calls as usize;
+                image[start + BRANCH_IN_BLOCK as usize..first]
+                    .copy_from_slice(&cl::branch(group_va + CALLS_IN_GROUP));
+                for call in image[first..ret].chunks_exact_mut(5) {
+                    call.copy_from_slice(&call_block);
+                }
+                image[ret] = cl::OP_RETURN_FROM_SUB_LIST;
+                group_gates.push(GateWord {
+                    offset: offset + GATE_IN_GROUP,
+                    hold: group_va + CALLS_IN_GROUP,
+                    release: va(ret as u32),
+                });
+                image[top..top + 5].copy_from_slice(&cl::branch_to_sub_list(group_va));
+                top += 5;
+                offset += group_bytes(u64::from(calls)) as u32;
             }
+            debug_assert_eq!(offset, rcl_offset);
+            debug_assert_eq!(top, exit_offset as usize);
             let exit = cl::render_exit(gen, tile_alloc_va, icl_start, icl_end);
             image[exit_offset as usize..].copy_from_slice(&exit);
 
@@ -1169,9 +1359,59 @@ pub mod program {
                 block_va,
                 gate_offset: BLOCK_OFFSET + GATE_IN_BLOCK,
                 hold_va,
+                release_va,
                 exit_va: va(exit_offset),
                 stall_va: block_va + BRANCH_IN_BLOCK,
+                group_size: n,
+                group_gates,
             })
+        }
+
+        /// The block's GATE.
+        pub fn block_gate(&self) -> GateWord {
+            GateWord {
+                offset: self.gate_offset,
+                hold: self.hold_va,
+                release: self.release_va,
+            }
+        }
+
+        /// Every gate: the block's first, then the groups' in address
+        /// order. This is the order of [`HoldProgram::arm_stores`] and
+        /// [`HoldProgram::release_stores`].
+        pub fn gates(&self) -> Vec<GateWord> {
+            let mut all = Vec::with_capacity(1 + self.group_gates.len());
+            all.push(self.block_gate());
+            all.extend(self.group_gates.iter().copied());
+            all
+        }
+
+        /// `(offset, value)` stores that put every gate in its hold
+        /// position, in [`HoldProgram::gates`] order. The image already
+        /// holds these values; the producer stores them again after
+        /// loading the image and before the submit, then a store barrier,
+        /// and reads them back, so each gate of a new job is armed by one
+        /// aligned 32-bit store of its own.
+        pub fn arm_stores(&self) -> Vec<(u32, u32)> {
+            self.gates().iter().map(|w| (w.offset, w.hold)).collect()
+        }
+
+        /// `(offset, value)` stores that release the job, in
+        /// [`HoldProgram::gates`] order: the block's GATE first, so the
+        /// group in progress stops running NOPs at once, then each group's
+        /// gate, so the remaining top-level calls return at once. Every
+        /// store points a `Branch` at a `Return`; none touches a call. The
+        /// end state does not depend on the order (each store only
+        /// shortens the walk, and every path stays balanced); the order is
+        /// fixed so the tests can pin it.
+        pub fn release_stores(&self) -> Vec<(u32, u32)> {
+            self.gates().iter().map(|w| (w.offset, w.release)).collect()
+        }
+
+        /// The `(offset, value)` store that stalls the job: the block's
+        /// GATE pointed at its own `Branch`.
+        pub fn stall_store(&self) -> (u32, u32) {
+            (self.gate_offset, self.stall_va)
         }
     }
 }
@@ -1405,9 +1645,22 @@ struct Job {
     bos: [u32; 3],
     map: Mapping,
     gate_offset: u32,
-    exit_va: u32,
-    stall_va: u32,
+    /// [`program::HoldProgram::release_stores`]: every gate to its
+    /// `Return`, the block's first.
+    release: Vec<(u32, u32)>,
+    /// [`program::HoldProgram::stall_store`].
+    stall: (u32, u32),
     gate: Gate,
+}
+
+impl Job {
+    /// The release stores, one aligned 32-bit store each, in order. The
+    /// caller issues the store barrier.
+    fn store_release(&self) {
+        for &(offset, value) in &self.release {
+            self.map.write_u32(offset, value);
+        }
+    }
 }
 
 /// A hold job of a [`Producer`]: the token for [`Producer::release`],
@@ -1578,7 +1831,27 @@ impl Producer {
         let map = Mapping::new(self.file.as_fd(), map_len, mo.offset)
             .map_err(SetupError::at(SetupStep::Mmap))?;
         map.load(&program.image);
+        // Re-arm every gate with one aligned 32-bit store of its own, then
+        // the barrier, and read the words back: nothing of an earlier job
+        // can be in this buffer (it is new), and the submit below sees
+        // exactly the hold values (module docs, "Why a release returns").
+        let arm = program.arm_stores();
+        for &(offset, value) in &arm {
+            map.write_u32(offset, value);
+        }
         store_barrier();
+        if let Some(&(offset, value)) = arm.iter().find(|&&(o, v)| map.read_u32(o) != v) {
+            return Err(SetupError {
+                step: SetupStep::Mmap,
+                error: io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "gate word at {offset:#x} reads {:#x} after arming it to {value:#x}",
+                        map.read_u32(offset)
+                    ),
+                ),
+            });
+        }
 
         let syncobj = self
             .syncobj_create()
@@ -1600,8 +1873,8 @@ impl Producer {
             bos: handles,
             map,
             gate_offset: program.gate_offset,
-            exit_va: program.exit_va,
-            stall_va: program.stall_va,
+            release: program.release_stores(),
+            stall: program.stall_store(),
             gate: Gate::Hold,
         });
         let job = HoldJob {
@@ -1730,18 +2003,20 @@ impl Producer {
         self.jobs.iter_mut().find(|j| j.serial == job.serial)
     }
 
-    /// Releases `job`: stores the address of its no-op render into its
-    /// GATE (one aligned 32-bit store, then the store barrier). The job
-    /// leaves the hold at its next pass through the block, renders nothing
-    /// and its fence signals with status 1. A job still queued behind
-    /// another leaves at its first pass. Does nothing for a token of
+    /// Releases `job`: points every gate of its program at that gate's own
+    /// `Return from sub-list` (one aligned 32-bit store per gate, the
+    /// block's first, then one store barrier). The block call in progress
+    /// finishes its NOPs and returns, every later call returns at once,
+    /// the list reaches its no-op render at the top level with no sub-list
+    /// open, and the fence signals with status 1. A job still queued
+    /// behind another returns from every call. Does nothing for a token of
     /// another producer.
     ///
     /// Releasing a stalled job before the hang check fired turns the stall
     /// back into a release; that is the caller's choice.
     pub fn release(&mut self, job: &HoldJob) {
         if let Some(j) = self.job_mut(job) {
-            j.map.write_u32(j.gate_offset, j.exit_va);
+            j.store_release();
             store_barrier();
             j.gate = Gate::Released;
         }
@@ -1754,14 +2029,15 @@ impl Producer {
     /// the board sees. Does nothing for a token of another producer.
     pub fn stall(&mut self, job: &HoldJob) {
         if let Some(j) = self.job_mut(job) {
-            j.map.write_u32(j.gate_offset, j.stall_va);
+            let (offset, value) = j.stall;
+            j.map.write_u32(offset, value);
             store_barrier();
             j.gate = Gate::Stalled;
         }
     }
 
-    /// The GATE word of `job` now (a volatile read of the mapping): the
-    /// hold, exit or stall address. `None` for a token of another producer.
+    /// The block's GATE word of `job` now (a volatile read of the
+    /// mapping): the hold, release or stall address. `None` for a token of another producer.
     pub fn gate(&self, job: &HoldJob) -> Option<u32> {
         if job.producer != self.id {
             return None;
@@ -1806,7 +2082,7 @@ impl Drop for Producer {
     fn drop(&mut self) {
         for j in &mut self.jobs {
             if j.gate == Gate::Hold {
-                j.map.write_u32(j.gate_offset, j.exit_va);
+                j.store_release();
                 j.gate = Gate::Released;
             }
         }
@@ -2156,7 +2432,9 @@ mod tests {
             let p = HoldProgram::build(gen, BASE, TILE_ALLOC, block_bytes, segments).unwrap();
             let len = p.image.len() as u32;
             assert_eq!(u64::from(len), image_len(block_bytes, segments));
-            assert_eq!(len, 64 + 4096 + 5 * 1024 + 56);
+            // 32 groups of 32 calls: 8 + 5 * 32 + 1 = 169, padded to 176.
+            assert_eq!((p.group_size, p.group_gates.len()), (32, 32));
+            assert_eq!(len, 64 + 4096 + 32 * 176 + 5 * 32 + 56);
 
             // Bin list at the start, tile list after it.
             assert_eq!((p.bcl_start, p.bcl_end), (BASE, BASE + 14));
@@ -2165,7 +2443,7 @@ mod tests {
             assert_eq!(p.image[16..35], cl::tile_list()[..]);
 
             // BLOCK: 8-byte aligned; three NOPs, Branch, GATE = BLOCK+8,
-            // NOPs, Return.
+            // NOPs, Return. The release value is that Return.
             assert_eq!(p.block_va, BASE + 64);
             assert_eq!(p.block_va % 8, 0);
             let block = &p.image[64..64 + block_bytes as usize];
@@ -2181,18 +2459,39 @@ mod tests {
                 18,
                 "BLOCK ends with Return"
             );
+            assert_eq!(p.release_va, p.block_va + block_bytes - 1);
 
-            // CHAIN: `segments` calls of BLOCK, nothing else, no Branch
-            // back.
-            let rcl = (64 + block_bytes) as usize;
-            assert_eq!(p.rcl_start, BASE + rcl as u32);
-            let chain = &p.image[rcl..rcl + 5 * segments as usize];
-            let call = cl::branch_to_sub_list(p.block_va);
-            assert!(chain.chunks_exact(5).all(|s| s == call));
-            assert_eq!(chain.chunks_exact(5).count(), segments as usize);
+            // GROUPS: 8-byte aligned, one after the other; each a gate head
+            // like the block's, its calls of BLOCK, Return, NOP padding.
+            let call_block = cl::branch_to_sub_list(p.block_va);
+            let mut at = (64 + block_bytes) as usize;
+            let mut calls = 0;
+            for g in &p.group_gates {
+                assert_eq!(at % 8, 0);
+                let va = BASE + at as u32;
+                assert_eq!(g.offset as usize, at + 4);
+                assert_eq!(g.hold, va + 8);
+                assert_eq!(p.image[at..at + 4], [1, 1, 1, 16]);
+                assert_eq!(p.image[at + 4..at + 8], g.hold.to_le_bytes());
+                let ret = (g.release - BASE) as usize;
+                let body = &p.image[at + 8..ret];
+                assert_eq!(body.len() % 5, 0);
+                assert!(body.chunks_exact(5).all(|c| c == call_block));
+                calls += body.len() / 5;
+                assert_eq!(p.image[ret], 18, "a group ends with Return");
+                let next = (ret + 1).next_multiple_of(8);
+                assert!(p.image[ret + 1..next].iter().all(|b| *b == 1));
+                at = next;
+            }
+            assert_eq!(calls, segments as usize, "every segment is one block call");
 
-            // EXIT follows CHAIN directly and ends the image.
-            assert_eq!(p.exit_va, p.rcl_start + 5 * segments);
+            // TOP: one call per group, in order, then EXIT; no Branch back.
+            assert_eq!(p.rcl_start, BASE + at as u32);
+            let top = &p.image[at..at + 5 * p.group_gates.len()];
+            for (call, g) in top.chunks_exact(5).zip(&p.group_gates) {
+                assert_eq!(call, cl::branch_to_sub_list(g.offset + BASE - 4));
+            }
+            assert_eq!(p.exit_va, p.rcl_start + 5 * 32);
             let exit = (p.exit_va - BASE) as usize;
             assert_eq!(
                 p.image[exit..],
@@ -2201,15 +2500,13 @@ mod tests {
             assert_eq!(p.rcl_end, BASE + len);
             assert_eq!(*p.image.last().unwrap(), 13, "End of rendering");
 
-            // The release and stall targets are inside the buffer.
+            // The stall target is the block's Branch; every target is
+            // inside the buffer.
             assert_eq!(p.stall_va, p.block_va + 3);
             assert_eq!(p.image[(p.stall_va - BASE) as usize], 16, "a Branch");
-            for va in [p.hold_va, p.exit_va, p.stall_va] {
+            for va in [p.hold_va, p.release_va, p.exit_va, p.stall_va] {
                 assert!((BASE..BASE + len).contains(&va));
             }
-            // The only Branch (16) opcode executed is the GATE's: the
-            // chain has none.
-            assert!(!chain.chunks_exact(5).any(|s| s[0] == 16));
         }
     }
 
@@ -2218,18 +2515,307 @@ mod tests {
         let p = HoldProgram::build(Gen::V42, BASE, TILE_ALLOC, 4096, 0).unwrap();
         assert_eq!(p.rcl_start, p.exit_va);
         assert_eq!(p.rcl_end - p.rcl_start, cl::RENDER_EXIT_LEN as u32);
+        assert!(p.group_gates.is_empty());
+        assert_eq!(p.arm_stores(), [(p.gate_offset, p.hold_va)]);
         let small = HoldProgram::build(Gen::V71, BASE, TILE_ALLOC, MIN_BLOCK_BYTES, 1).unwrap();
         assert_eq!(
             small.image[64..80],
             [1, 1, 1, 16, 0x48, 0x00, 0x04, 0x00, 1, 1, 1, 1, 1, 1, 1, 18]
         );
+        // One group of one call: head, call, Return, padding to 16 bytes.
+        assert_eq!(small.group_gates.len(), 1);
+        assert_eq!(
+            small.image[80..96],
+            [1, 1, 1, 16, 0x58, 0x00, 0x04, 0x00, 17, 0x40, 0x00, 0x04, 0x00, 18, 1, 1]
+        );
+    }
+
+    #[test]
+    fn v3d_groups_are_about_the_square_root_of_the_chain() {
+        for (segments, size, count) in [
+            (0, 0, 0),
+            (1, 1, 1),
+            (2, 2, 1),
+            (4, 2, 2),
+            (5, 3, 2),
+            (1000, 32, 32),
+            (1024, 32, 32),
+            (1025, 33, 32),
+            (889_802, 944, 943),
+            (u32::MAX, 65_536, 65_536),
+        ] {
+            assert_eq!(group_size(segments), size, "{segments}");
+            assert_eq!(group_count(segments), count, "{segments}");
+            if segments > 0 {
+                let n = u64::from(size);
+                assert!(n * n >= u64::from(segments) && (n - 1) * (n - 1) < u64::from(segments));
+                assert!(u64::from(count) * n >= u64::from(segments));
+            }
+        }
+        // The length counts the groups' heads, Returns and padding.
+        assert_eq!(image_len(16, 0), 64 + 16 + 56);
+        assert_eq!(image_len(16, 5), 64 + 16 + (24 + 24) + 10 + 56);
+    }
+
+    #[test]
+    fn v3d_gates_are_armed_and_released_one_aligned_word_each_in_order() {
+        let p = HoldProgram::build(Gen::V71, BASE, TILE_ALLOC, 64, 1000).unwrap();
+        let gates = p.gates();
+        assert_eq!(gates.len(), 1 + 32);
+        assert_eq!(gates[0], p.block_gate());
+        assert_eq!(gates[1..], p.group_gates[..]);
+        // Group gates in address order, after the block's.
+        assert!(gates.windows(2).all(|w| w[0].offset < w[1].offset));
+
+        let arm = p.arm_stores();
+        let release = p.release_stores();
+        assert_eq!(arm[0], (p.gate_offset, p.hold_va), "the block's GATE first");
+        assert_eq!(
+            release[0],
+            (p.gate_offset, p.release_va),
+            "the block's GATE first"
+        );
+        assert_eq!(
+            arm.iter().map(|s| s.0).collect::<Vec<_>>(),
+            release.iter().map(|s| s.0).collect::<Vec<_>>(),
+            "the same words in the same order"
+        );
+        for (&(offset, hold), &(_, rel)) in arm.iter().zip(&release) {
+            assert_eq!(offset % 4, 0);
+            assert_eq!((BASE + offset) % 4, 0);
+            let at = offset as usize;
+            assert_eq!(p.image[at - 1], 16, "the address word of a Branch");
+            assert_eq!(
+                p.image[at..at + 4],
+                hold.to_le_bytes(),
+                "the image is armed"
+            );
+            assert_eq!(p.image[(rel - BASE) as usize], 18, "released to a Return");
+            assert_ne!(p.image[(hold - BASE) as usize], 18, "held past it");
+        }
+        // Arming the built image changes nothing.
+        let mut armed = p.image.clone();
+        for &(offset, value) in &arm {
+            armed[offset as usize..offset as usize + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        assert_eq!(armed, p.image);
+        // No store touches a call or the top-level chain.
+        let rcl = (p.rcl_start - BASE) as usize;
+        assert!(release.iter().all(|&(o, _)| (o as usize) < rcl));
+        assert_eq!(p.stall_store(), (p.gate_offset, p.stall_va));
+    }
+
+    /// How a walk of the render list ended.
+    #[derive(Debug, PartialEq, Eq)]
+    enum Walk {
+        /// Reached EXIT with this many sub-lists still open, after
+        /// `block_calls` calls of the block and `steps` packets.
+        Exit {
+            open: usize,
+            block_calls: u64,
+            steps: u64,
+        },
+        /// A `Branch` to itself (the stall).
+        Spin(u32),
+        /// Anything else: a packet the hold never uses, a Return with no
+        /// sub-list open, or no end within the step budget.
+        Fault(String),
+    }
+
+    /// A model of the render control list engine for the packets of the
+    /// chain (NOP, Branch, Branch to Sub-list, Return from sub-list), with
+    /// an unbounded return stack; EXIT ends the walk. `store(step, image)`
+    /// runs before every packet, so a test can write gates while the list
+    /// runs. Returns the end and the deepest nesting seen.
+    fn walk(p: &HoldProgram, mut store: impl FnMut(u64, &mut [u8]), budget: u64) -> (Walk, usize) {
+        let mut image = p.image.clone();
+        let mut pc = p.rcl_start;
+        let mut stack: Vec<u32> = Vec::new();
+        let mut deepest = 0;
+        let mut block_calls = 0;
+        for step in 0..budget {
+            if pc == p.exit_va {
+                let end = Walk::Exit {
+                    open: stack.len(),
+                    block_calls,
+                    steps: step,
+                };
+                return (end, deepest);
+            }
+            store(step, &mut image);
+            let at = (pc - BASE) as usize;
+            let word = || u32::from_le_bytes(image[at + 1..at + 5].try_into().unwrap());
+            match image[at] {
+                1 => pc += 1,
+                16 if word() == pc => return (Walk::Spin(pc), deepest),
+                16 => pc = word(),
+                17 => {
+                    stack.push(pc + 5);
+                    deepest = deepest.max(stack.len());
+                    if word() == p.block_va {
+                        block_calls += 1;
+                    }
+                    pc = word();
+                }
+                18 => match stack.pop() {
+                    Some(ret) => pc = ret,
+                    None => return (Walk::Fault(format!("Return at {pc:#x}")), deepest),
+                },
+                op => return (Walk::Fault(format!("opcode {op} at {pc:#x}")), deepest),
+            }
+        }
+        (Walk::Fault("no end".to_string()), deepest)
+    }
+
+    /// Applies `stores` to `image`.
+    fn apply(stores: &[(u32, u32)], image: &mut [u8]) {
+        for &(offset, value) in stores {
+            image[offset as usize..offset as usize + 4].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    #[test]
+    fn v3d_a_run_out_ends_at_exit_with_no_sub_list_open() {
+        for (block, segments) in [(16, 1), (16, 2), (64, 5), (64, 1000), (128, 1025)] {
+            let p = HoldProgram::build(Gen::V42, BASE, TILE_ALLOC, block, segments).unwrap();
+            let (end, deepest) = walk(&p, |_, _| {}, 10_000_000);
+            match end {
+                Walk::Exit {
+                    open, block_calls, ..
+                } => {
+                    assert_eq!(open, 0, "{block}/{segments}");
+                    assert_eq!(block_calls, u64::from(segments), "every segment runs");
+                }
+                other => panic!("{block}/{segments}: {other:?}"),
+            }
+            assert_eq!(deepest, 2, "top, group, block: two levels");
+        }
+    }
+
+    #[test]
+    fn v3d_a_release_at_any_point_ends_at_exit_with_no_sub_list_open_and_soon() {
+        let (block, segments) = (64, 1000);
+        let p = HoldProgram::build(Gen::V71, BASE, TILE_ALLOC, block, segments).unwrap();
+        let release = p.release_stores();
+        let (Walk::Exit { steps: total, .. }, _) = walk(&p, |_, _| {}, 10_000_000) else {
+            panic!("run-out");
+        };
+        // A packet is one step; a call that returns at once is six (call,
+        // three NOPs, Branch, Return), the block in progress at most
+        // `block` more.
+        let bound = u64::from(block) + 6 * u64::from(p.group_size + group_count(segments)) + 8;
+        for at in [0, 1, 7, 61, 500, 12_345, total / 2, total - 70, total - 1] {
+            let (end, deepest) = walk(
+                &p,
+                |step, image| {
+                    if step == at {
+                        apply(&release, image);
+                    }
+                },
+                10_000_000,
+            );
+            match end {
+                Walk::Exit { open, steps, .. } => {
+                    assert_eq!(open, 0, "released at step {at}");
+                    assert!(steps - at <= bound, "{at}: {} > {bound}", steps - at);
+                }
+                other => panic!("released at step {at}: {other:?}"),
+            }
+            assert!(deepest <= 2);
+        }
+        // Released before it starts (queued behind another job): no block
+        // call runs at all.
+        let (end, _) = walk(
+            &p,
+            |s, i| {
+                if s == 0 {
+                    apply(&release, i)
+                }
+            },
+            100_000,
+        );
+        assert!(
+            matches!(
+                end,
+                Walk::Exit {
+                    open: 0,
+                    block_calls: 0,
+                    ..
+                }
+            ),
+            "{end:?}"
+        );
+        // Released twice (the drop after a release): the same end.
+        let (end, _) = walk(
+            &p,
+            |s, i| {
+                if s == 100 || s == 101 {
+                    apply(&release, i)
+                }
+            },
+            100_000,
+        );
+        assert!(matches!(end, Walk::Exit { open: 0, .. }), "{end:?}");
+    }
+
+    #[test]
+    fn v3d_the_first_release_form_left_sub_lists_open() {
+        // What the first form did: the block's GATE pointed at EXIT. The
+        // list then reaches EXIT from inside the block, with the block's and
+        // the group's calls still open: the state this change removes.
+        let p = HoldProgram::build(Gen::V71, BASE, TILE_ALLOC, 64, 1000).unwrap();
+        let (end, _) = walk(
+            &p,
+            |s, i| {
+                if s == 500 {
+                    apply(&[(p.gate_offset, p.exit_va)], i)
+                }
+            },
+            100_000,
+        );
+        assert!(matches!(end, Walk::Exit { open: 2, .. }), "{end:?}");
+    }
+
+    #[test]
+    fn v3d_a_stall_spins_on_the_blocks_branch() {
+        let p = HoldProgram::build(Gen::V42, BASE, TILE_ALLOC, 64, 1000).unwrap();
+        for at in [0, 300, 40_000] {
+            let (end, _) = walk(
+                &p,
+                |s, i| {
+                    if s == at {
+                        apply(&[p.stall_store()], i)
+                    }
+                },
+                10_000_000,
+            );
+            assert_eq!(end, Walk::Spin(p.stall_va), "stalled at step {at}");
+        }
+        // A release after the stall (before the hang check) still ends
+        // with nothing open: the spinning Branch now goes to the Return.
+        let release = p.release_stores();
+        let (end, _) = walk(
+            &p,
+            |s, i| match s {
+                300 => apply(&[p.stall_store()], i),
+                301 => apply(&release, i),
+                _ => {}
+            },
+            100_000,
+        );
+        assert!(matches!(end, Walk::Exit { open: 0, .. }), "{end:?}");
     }
 
     #[test]
     fn v3d_hold_program_sizing_refuses_what_does_not_fit() {
         // The largest chain under the cap with a 4096-byte block.
-        let fixed = 64 + 4096 + cl::RENDER_EXIT_LEN as u64;
-        let max = ((PROGRAM_CAP - fixed) / 5) as u32;
+        let max = max_segments(4096);
+        assert!(image_len(4096, max) <= PROGRAM_CAP);
+        assert!(image_len(4096, max + 1) > PROGRAM_CAP);
+        // The groups cost a little over 4 bytes per sqrt(segments) more
+        // than the flat chain did.
+        let flat = ((PROGRAM_CAP - 64 - 4096 - cl::RENDER_EXIT_LEN as u64) / 5) as u32;
+        assert!(max < flat && max > flat - 10_000, "{max} vs {flat}");
         let p = HoldProgram::build(Gen::V42, BASE, TILE_ALLOC, 4096, max).unwrap();
         assert!(p.image.len() as u64 <= PROGRAM_CAP);
         assert_eq!(
@@ -2246,6 +2832,7 @@ mod tests {
             HoldProgram::build(Gen::V71, BASE, TILE_ALLOC, 16 << 20, 1),
             Err(ProgramError::TooLarge(_))
         ));
+        assert_eq!(max_segments(16 << 20), 0);
 
         for bad in [0, 8, 12, 4097] {
             assert_eq!(
@@ -2460,6 +3047,11 @@ mod tests {
     /// or 5 prepared for it. Not run by anything here. The chain is the
     /// largest the cap allows, so the hold outlasts the 200 ms check unless
     /// the engine runs more than about 8 MiB of calls in that time.
+    ///
+    /// Three hold jobs follow each other with no pause, each released by
+    /// the CPU: with the first release form the second one ended by itself
+    /// a few ms after its submit (module docs, "Why a release returns").
+    /// Each must hold here.
     #[test]
     #[ignore = "needs a v3d render node and submits GPU jobs"]
     fn v3d_a_hold_job_stays_pending_until_released() {
@@ -2471,21 +3063,33 @@ mod tests {
         .expect("v3d render node");
         let mut p = Producer::open(&node).expect("open");
         let block = 4096;
-        let fixed = 64 + u64::from(block) + cl::RENDER_EXIT_LEN as u64;
-        let segments = ((PROGRAM_CAP - fixed) / 5) as u32;
+        let segments = program::max_segments(block);
 
         // An empty chain does not hold.
         let (job, fence) = p.hold_job(block, 0).expect("empty-chain job");
         assert!(signalled_within(&fence, 1000), "the no-op frame completes");
         p.retire(job);
 
-        let (job, fence) = p.hold_job(block, segments).expect("hold job");
-        assert_eq!(p.live_jobs(), 1);
-        assert!(!signalled_within(&fence, 200), "held before the release");
-        p.release(&job);
-        assert!(signalled_within(&fence, 1000), "the CPU release ends it");
-        assert!(crate::sync_file::file_info(fence.as_fd()).is_ok());
-        p.retire(job);
+        for n in 1..=3 {
+            let (job, fence) = p.hold_job(block, segments).expect("hold job");
+            assert_eq!(p.live_jobs(), 1);
+            assert!(
+                !signalled_within(&fence, 200),
+                "hold job {n} held before its release"
+            );
+            p.release(&job);
+            assert!(
+                signalled_within(&fence, 1000),
+                "the CPU release ends hold job {n}"
+            );
+            assert_eq!(
+                crate::sync_file::file_info(fence.as_fd())
+                    .expect("info")
+                    .status,
+                1
+            );
+            p.retire(job);
+        }
         assert_eq!(p.live_jobs(), 0);
     }
 }
