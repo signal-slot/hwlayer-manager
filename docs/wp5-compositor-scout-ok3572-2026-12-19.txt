@@ -1,0 +1,338 @@
+# Raw output, OK3572-C read-only look 2026-12-19 (redacted)
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          weston
+# Required-Start:    mountvirtfs
+# Required-Stop:
+# Should-Start:
+# Should-Stop:
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Linux weston daemon
+### END INIT INFO
+
+PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+. /etc/profile
+mkdir -p $XDG_RUNTIME_DIR
+chmod 0700 $XDG_RUNTIME_DIR
+
+start_weston()
+{
+	/usr/bin/weston 2>&1 | tee /var/log/weston.log &
+}
+
+stop_weston()
+{
+	killall weston
+}
+
+case "$1" in
+	start)
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	stop)
+		echo -n "stoping weston... "
+		stop_weston || true
+		echo "done."
+		;;
+	restart|reload)
+		echo -n "stoping weston... "
+		stop_weston
+
+		while pgrep -x weston; do
+			sleep .1
+		done
+		echo "done."
+
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+
+exit 0
+---S99
+#!/bin/sh
+#
+# Setup chromium environment.
+#
+
+case "$1" in
+	start)
+		# Create dummy video node for V4L2 VDA/VEA with rkmpp plugin
+		echo dec > /dev/video-dec0
+		echo enc > /dev/video-enc0
+		;;
+	stop)
+		;;
+	restart|reload)
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+
+---PS2
+---ls
+total 0
+lrwxrwxrwx 1 root root  8 Dec 19 21:00 platform-display-subsystem-card -> ../card0
+lrwxrwxrwx 1 root root 13 Dec 16 14:45 platform-display-subsystem-render -> ../renderD128
+/sys/kernel/debug/dri/0:
+DSI-1
+HDMI-A-1
+Writeback-1
+active_regs
+clients
+crtc-0
+crtc-1
+encoder-0
+encoder-1
+encoder-2
+framebuffer
+gem_names
+internal_clients
+mm_dump
+name
+regs
+state
+summary
+video_port0
+video_port1
+
+/sys/kernel/debug/dri/128:
+DSI-1
+HDMI-A-1
+Writeback-1
+active_regs
+clients
+crtc-0
+crtc-1
+encoder-0
+encoder-1
+encoder-2
+framebuffer
+gem_names
+internal_clients
+mm_dump
+name
+regs
+state
+summary
+video_port0
+video_port1
+---STATE
+plane[59]: Esmart0-win0
+	crtc=video_port0
+	fb=6537
+		allocated by = weston
+		refcount=3
+		format=XR24 little-endian (0x34325258)
+		modifier=0x0
+		size=1024x600
+		layers:
+			size[0]=1024x600
+			pitch[0]=4096
+			offset[0]=0
+			obj[0]:
+				name=0
+				refcount=2
+				start=00000000
+				size=2457600
+				imported=yes
+	crtc-pos=1844x1080+38+0
+	src-pos=1024.000000x600.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[77]: Cursor0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=6
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[106]: Esmart1-win0
+	crtc=video_port1
+	fb=6537
+		allocated by = weston
+		refcount=3
+		format=XR24 little-endian (0x34325258)
+		modifier=0x0
+		size=1024x600
+		layers:
+			size[0]=1024x600
+			pitch[0]=4096
+			offset[0]=0
+			obj[0]:
+				name=0
+				refcount=2
+				start=00000000
+				size=2457600
+				imported=yes
+	crtc-pos=1024x600+0+0
+	src-pos=1024.000000x600.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[124]: Cursor1
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=7
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[149]: Cluster0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=960x540+480+270
+	src-pos=960.000000x540.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=1
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[167]: Cluster1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=4
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[184]: Msmart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=8
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[203]: Msmart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=9
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+crtc[94]: video_port0
+	enable=1
+	active=1
+	self_refresh_active=0
+	planes_changed=1
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=1
+	connector_mask=2
+	encoder_mask=2
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+crtc[141]: video_port1
+	enable=1
+	active=1
+	self_refresh_active=0
+	planes_changed=1
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=4
+	connector_mask=4
+	encoder_mask=4
+	mode: "1024x600": 56 45000 1024 1064 1112 1160 600 640 644 692 0x48 0xa
+connector[227]: Writeback-1
+	crtc=(null)
+	self_refresh_aware=0
+	max_requested_bpc=0
+	colorspace=Default
+connector[230]: HDMI-A-1
+	crtc=video_port0
+	self_refresh_aware=0
+	max_requested_bpc=0
+	colorspace=Default
+	broadcast_rgb=Automatic
+	is_limited_range=n
+	output_bpc=0
+	output_format=RGB
+---LOG
+               presentation clock: CLOCK_MONOTONIC, id 1
+               presentation clock resolution: 0.000000001 s
+[21:06:43.977] Loading module '/usr/lib/weston/desktop-shell.so'
+[21:06:43.977] launching '/usr/libexec/weston-keyboard'
+[21:06:43.979] launching '/usr/libexec/weston-desktop-shell'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+could not load cursor 'dnd-move'
+could not load cursor 'dnd-copy'
+could not load cursor 'dnd-none'
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
+weston.ini
+[core]
+backend=drm-backend.so
+
+# Allow running without input devices
+require-input=false
+
+# Allow running without output devices
+require-outputs=none
+
+# Disable screen idle timeout by default
+idle-time=0
+
+# The repaint-window is used to calculate repaint delay(ms) after flipped.
+#   value <= 0: delay = abs(value)
+#   value > 0: delay = vblank_duration - value
+repaint-window=-1
+
+# Allow blending with lower drm planes
+# gbm-format=argb8888
+
+[shell]
+# top(default)|bottom|left|right|none, none to disable panel
+panel-position=none
+
+# Scale panel size
+panel-scale=3
+
+# Set cursor size
+# cursor-size=32
+
+# --- end-of-look recheck
+root      2336     1  0 Dec19 ?        00:00:10 /usr/bin/weston
+root      2337     1  0 Dec19 ?        00:00:00 tee /var/log/weston.log
+root      2346  2336  0 Dec19 ?        00:00:00 /usr/libexec/weston-keyboard
+root      2347  2336  0 Dec19 ?        00:00:00 /usr/libexec/weston-desktop-shell
+S49weston
+debugfs-readable-as-root
+0
+user
+/dev/dri/card0
+holder weston
