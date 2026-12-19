@@ -387,6 +387,11 @@ grep -v -e "secrets-ok" -e "secrets-check: allow" "$raw" >"$stream"
 # prove that check rejects them. The same text in any other file is reported.
 # commit:104b18a51006 (2026-12-13): a placeholder login in another plan commit
 # message, which cannot be rewritten; only that text in that message is allowed.
+# The docs/replaced-drop-* pages, their captured replaced-gate.log files and
+# scripts/replaced-drop-run.test.sh (added 2026-12-19): all quote the harness
+# replaced-gate summary format string "token=harness" - the readiness token's
+# name in that scenario, not a credential. The .log files are captured
+# evidence and are not edited, so they are allowlisted per file and per text.
 FIXTURES='scripts/check-zephyr-apps.test.sh|192\.168\.1\.5|private-range sample the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|/dev/ttyUSB0|serial path the Zephyr-app check must reject
 scripts/check-zephyr-apps.test.sh|Password=x|credential sample the Zephyr-app check must reject
@@ -415,7 +420,17 @@ commit:2bc997c|The fixture 10\.1\.2\.3 was one literal|old commit message quotin
 commit:561e91b|words to .user@h.|old commit message quoting a prose fragment, not an ssh target
 commit:5bfd504|file:line@tag|old commit message quoting the source-citation placeholder, not an ssh target
 commit:104b18a51006|root@board-1|placeholder login quoted in another plan commit message, not a board login
-scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret'
+scripts/check-no-farm-ids-README.md|`token=abcdefgh`|documented credential-shaped example of the farm-id scanner, not a secret
+docs/replaced-drop-reterminal-2026-12-16.md|token=harness|harness replaced-gate summary field token=harness (readiness token name), not a credential
+docs/replaced-drop-reterminal-2026-12-16/raw/replaced-gate.log|token=harness|captured harness replaced-gate summary line, token=harness is a field value, not a credential
+docs/replaced-drop-route-source.md|token=harness|documents the harness replaced-gate summary format string, token=harness is not a credential
+docs/replaced-drop-rpi4-2026-12-16.md|token=harness|same harness replaced-gate summary field as the reterminal page, not a credential
+docs/replaced-drop-rpi4-2026-12-16/replaced-gate.log|token=harness|captured harness replaced-gate summary line, not a credential
+docs/replaced-drop-rpi5-2026-12-16.md|token=harness|same harness replaced-gate summary field as the reterminal page, not a credential
+docs/replaced-drop-rpi5-2026-12-16/replaced-gate.log|token=harness|captured harness replaced-gate summary line, not a credential
+docs/replaced-drop-stm32mp257f-dk-2026-12-16.md|token=harness|same harness replaced-gate summary field as the reterminal page, not a credential
+docs/replaced-drop-stm32mp257f-dk-2026-12-16/replaced-gate.log|token=harness|captured harness replaced-gate summary line, not a credential
+scripts/replaced-drop-run.test.sh|token=harness|fake board script prints the harness summary format string token=harness, not a credential'
 printf '%s\n' "$FIXTURES" | while IFS='|' read -r fpath fre freason; do
     printf '%s\n' "$fpath" >>"$work/fx-paths"
     printf '%s\n' "$fre" >>"$work/fx-res"

@@ -118,6 +118,14 @@ flagged.
     the credential regex.
   - `scripts/liftoff-report-lint-README.md`: explains that a four-part
     version string looks like an IPv4 address.
+  - The `docs/replaced-drop-*.md` pages, their captured `replaced-gate.log`
+    files, `docs/replaced-drop-route-source.md` and
+    `scripts/replaced-drop-run.test.sh` (added 2026-12-19): all quote the
+    harness replaced-gate summary line, whose token field carries the
+    readiness token's name in that scenario and matches the credential
+    pattern. The `.log` files are captured evidence, so they are allowlisted
+    per file and per text instead of edited; the same text in any other file
+    is still reported.
   Per-file, per-text FIXTURES entries (the same text elsewhere is reported;
   `scripts/check-no-farm-ids.test.sh` may carry its placeholder tailnet
   login, the literal board name under the tailnet suffix)
