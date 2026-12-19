@@ -1154,13 +1154,15 @@ fn signal(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verd
         latched += 1;
         let flip = flip_ns(s, submission).unwrap_or(seen);
         let a_released = released(&after, &p.a_buffers).unwrap_or(u64::MAX);
+        // `flip` is the kernel's page-flip timestamp; `seen` and `a_released`
+        // are host times. They are only compared as `order_break` says.
         let sample = SignalSample {
             t_signal_ns: t_signal,
-            latched_ns: flip,
-            presented_ns: flip,
+            flip_ns: flip,
+            presented_ns: seen,
             a_released_ns: a_released,
         };
-        Record::new("fence_signal")
+        let mut record = Record::new("fence_signal")
             .field("rep", rep)
             .field("submission", submission.0)
             .field("early", early)
@@ -1168,8 +1170,15 @@ fn signal(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verd
                 "signal_to_presented_ms",
                 format!("{:.3}", flip.saturating_sub(t_signal) as f64 / 1e6),
             )
-            .field("flip_from", if flip == seen { "event" } else { "vblank" })
-            .emit();
+            .field("flip_from", if flip == seen { "event" } else { "vblank" });
+        record = match fence_judge::order_break(&sample) {
+            None => record.field("order", "ok"),
+            Some(b) => record
+                .field("order", format!("{}>{}", b.first, b.second))
+                .field(&format!("{}_ns", b.first), b.first_ns)
+                .field(&format!("{}_ns", b.second), b.second_ns),
+        };
+        record.emit();
         samples.push(sample);
     }
     let report = fence_judge::judge_signal(&samples, p.submitted, latched, dropped_n, violations);

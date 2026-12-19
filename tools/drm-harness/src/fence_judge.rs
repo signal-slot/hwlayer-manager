@@ -71,17 +71,72 @@ pub fn judge_hold(hold_ms: u64, obs: HoldObservation) -> Verdict {
     }
 }
 
-/// Monotonic times of one signal repetition, in nanoseconds.
+/// Times of one signal repetition, in nanoseconds of `CLOCK_MONOTONIC`.
+///
+/// Two kinds of time are mixed here and must not be compared with each
+/// other except where noted: `t_signal_ns`, `presented_ns` and
+/// `a_released_ns` are taken by the harness on the host, while `flip_ns` is
+/// the timestamp the kernel put into the page-flip event. A driver with
+/// precise vblank timestamps reports the end of the vertical blank (the
+/// start of scanout of the new frame) there, which can lie after the moment
+/// the event reached the harness, by up to the length of the vblank.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SignalSample {
-    /// Immediately before the timeline was advanced.
+    /// Host time immediately before the timeline was advanced.
     pub t_signal_ns: u64,
-    /// The `latched` event for B.
-    pub latched_ns: u64,
-    /// The `Presented` event for B.
+    /// Kernel page-flip timestamp of B (else the host time of `Presented`).
+    pub flip_ns: u64,
+    /// Host time the harness saw the `Presented` event for B.
     pub presented_ns: u64,
-    /// The `Released` event for A's buffers.
+    /// Host time the harness saw the last `Released` event for A's buffers.
     pub a_released_ns: u64,
+}
+
+/// One pair of a [`SignalSample`] that broke the order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OrderBreak {
+    /// Name of the earlier time, as in `signal`, `flip`, `presented`.
+    pub first: &'static str,
+    /// Its value.
+    pub first_ns: u64,
+    /// Name of the time that must not be earlier.
+    pub second: &'static str,
+    /// Its value.
+    pub second_ns: u64,
+}
+
+impl std::fmt::Display for OrderBreak {
+    /// `<first>=<ns> > <second>=<ns>`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}={} > {}={}",
+            self.first, self.first_ns, self.second, self.second_ns
+        )
+    }
+}
+
+/// The checked order, for the messages.
+pub const SIGNAL_ORDER: &str = "signal <= flip, signal <= presented <= released";
+
+/// The first pair of `s` out of order, if any. Each pair stays within one
+/// kind of time, except `signal <= flip`, where a late kernel timestamp can
+/// only make the flip later: `flip` is never compared with host times taken
+/// after the event arrived.
+pub fn order_break(s: &SignalSample) -> Option<OrderBreak> {
+    [
+        ("signal", s.t_signal_ns, "flip", s.flip_ns),
+        ("signal", s.t_signal_ns, "presented", s.presented_ns),
+        ("presented", s.presented_ns, "released", s.a_released_ns),
+    ]
+    .into_iter()
+    .find(|(_, a, _, b)| a > b)
+    .map(|(first, first_ns, second, second_ns)| OrderBreak {
+        first,
+        first_ns,
+        second,
+        second_ns,
+    })
 }
 
 /// `signal_to_presented_ms` over the samples.
@@ -110,11 +165,12 @@ fn ms(ns: u64) -> f64 {
     ns as f64 / 1_000_000.0
 }
 
-/// Latencies of the samples whose presentation is not before the signal.
+/// Latencies from the signal to the flip, of the samples whose flip is not
+/// before the signal.
 pub fn latency_ms(samples: &[SignalSample]) -> Option<LatencyMs> {
     let ns: Vec<u64> = samples
         .iter()
-        .filter_map(|s| s.presented_ns.checked_sub(s.t_signal_ns))
+        .filter_map(|s| s.flip_ns.checked_sub(s.t_signal_ns))
         .collect();
     let s = summarize(&ns)?;
     Some(LatencyMs {
@@ -125,9 +181,11 @@ pub fn latency_ms(samples: &[SignalSample]) -> Option<LatencyMs> {
     })
 }
 
-/// F2: signal releases the flip. Checks per sample signal <= latched <=
-/// presented <= released, then `latched + dropped == submitted` and no
-/// reported ordering violation. The latency is reported, not judged.
+/// F2: signal releases the flip. Checks per sample the pairs of
+/// [`order_break`] (signal <= flip, signal <= presented <= released), then
+/// `latched + dropped == submitted` and no reported ordering violation. The
+/// latency is reported, not judged. A failed order names the first sample's
+/// broken pair with both values.
 pub fn judge_signal(
     samples: &[SignalSample],
     submitted: u64,
@@ -143,19 +201,14 @@ pub fn judge_signal(
         };
     }
     let mut problems = Vec::new();
-    let bad: Vec<usize> = samples
+    let bad: Vec<(usize, OrderBreak)> = samples
         .iter()
         .enumerate()
-        .filter(|(_, s)| {
-            !(s.t_signal_ns <= s.latched_ns
-                && s.latched_ns <= s.presented_ns
-                && s.presented_ns <= s.a_released_ns)
-        })
-        .map(|(i, _)| i)
+        .filter_map(|(i, s)| order_break(s).map(|b| (i, b)))
         .collect();
-    if let Some(first) = bad.first() {
+    if let Some((first, pair)) = bad.first() {
         problems.push(format!(
-            "{} of {} samples out of order (signal <= latched <= presented <= released), first #{}",
+            "{} of {} samples out of order ({SIGNAL_ORDER}), first #{}: {pair}",
             bad.len(),
             samples.len(),
             first + 1
