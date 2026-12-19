@@ -6,9 +6,10 @@
 //! Both show frame A, then export frame B's scanout buffers (dumb buffers)
 //! as dma-bufs with `DrmBackend::export_dmabuf` and attach an unsignalled
 //! fence of the source (a `sw_sync` fence, with `vgem` the `sync_file`
-//! a fenced vgem buffer's dma-buf exports, or with `panthor` the
-//! `sync_file` of a GPU wait job) to each as a write fence with
-//! `DMA_BUF_IOCTL_IMPORT_SYNC_FILE` (`composition_fd::dma_buf`).
+//! a fenced vgem buffer's dma-buf exports, with `panthor` the
+//! `sync_file` of a GPU wait job, or with `v3d` that of a GPU hold job) to
+//! each as a write fence with `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`
+//! (`composition_fd::dma_buf`).
 //!
 //! - `implicit-hold` commits B without `IN_FENCE_FD`: a driver that waits on
 //!   the framebuffer's implicit fences must hold B back for `--hold-ms`,
@@ -25,8 +26,10 @@
 //! its limit: the limit is the source's own
 //! ([`crate::fence_source::FenceSource::hold_limit_ms`]; `vgem` above
 //! [`crate::fence_source::VGEM_HOLD_LIMIT_MS`], `panthor` above
-//! [`crate::fence_source::PANTHOR_HOLD_LIMIT_MS`]). With `panthor` the
-//! fence attached is a GPU wait job's, released by a GPU job. A software
+//! [`crate::fence_source::PANTHOR_HOLD_LIMIT_MS`], `v3d` above
+//! [`crate::fence_source::V3D_HOLD_LIMIT_MS`]). With `panthor` the
+//! fence attached is a GPU wait job's, released by a GPU job; with `v3d` a
+//! GPU hold job's, released by a CPU store into its control list. A software
 //! timeline is not a producer: a pass with `sw_sync` or `vgem` says how the
 //! kernel treats a dma-buf's write fences, nothing about a GPU.
 
@@ -106,6 +109,7 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
     let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
     let (choice, source) = crate::fences::open_source(fo.requested, &mounts);
     println!("{}", fence_source::source_line(&choice));
+    crate::fences::source_info(source.as_deref());
     crate::fences::source_record(&choice, source.as_deref());
     match fence_caps::probe(device) {
         Ok(topology) => {
@@ -459,6 +463,27 @@ mod tests {
             );
             assert_eq!(
                 crate::fences::blocked_by_hold_limit(name, "panthor", 4000, limit),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn a_v3d_hold_over_its_limit_is_blocked_for_both() {
+        let limit = Some(crate::fence_source::V3D_HOLD_LIMIT_MS);
+        for (name, _) in SCENARIOS {
+            let Some(Verdict::Blocked(why)) =
+                crate::fences::blocked_by_hold_limit(name, "v3d", 12_000, limit)
+            else {
+                panic!("{name}: --hold-ms 12000 must be BLOCKED with v3d");
+            };
+            assert!(
+                why.starts_with("fence source v3d cannot hold 12000 ms")
+                    && why.contains("holds up to 10000 ms"),
+                "{why}"
+            );
+            assert_eq!(
+                crate::fences::blocked_by_hold_limit(name, "v3d", 10_000, limit),
                 None
             );
         }

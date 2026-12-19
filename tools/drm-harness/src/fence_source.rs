@@ -23,9 +23,23 @@
 //! end a fence with an error on purpose ([`FenceSource::fail`]). This module
 //! holds only the safe half, against the [`PanthorDevice`] trait; the raw
 //! uAPI is in `composition_fd`.
+//!
+//! A fourth source, asked for by name with `--fence-source v3d`, is the
+//! Broadcom GPU of the Raspberry Pi 4 and 5 under `v3d` ([`V3dSource`],
+//! `docs/fences/v3d-producer-design.md` §4 and §9.2): each fence is the
+//! render-job fence of a `SUBMIT_CL` whose render list walks a long chain of
+//! sub-list calls, released by one CPU store into the list
+//! ([`composition_fd::v3d::Producer::release`]). The chain is sized at open
+//! from a calibration so that a job nobody releases runs out by itself after
+//! about [`V3D_RUNOUT_MS`] with a plain signal, so its hold is capped
+//! ([`V3D_HOLD_LIMIT_MS`]); a stalled list is reset by the kernel's hang
+//! check and ends with `-ECANCELED`, so it can also end a fence with an
+//! error on purpose ([`FenceSource::fail`]). Again only the safe half is
+//! here, against the [`V3dDevice`] trait.
 
 use std::io;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::time::{Duration, Instant};
 
 /// What `--fence-source` asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +48,7 @@ pub enum Requested {
     SwSync,
     Vgem,
     Panthor,
+    V3d,
     None,
 }
 
@@ -45,9 +60,10 @@ impl Requested {
             "sw_sync" => Ok(Self::SwSync),
             "vgem" => Ok(Self::Vgem),
             "panthor" => Ok(Self::Panthor),
+            "v3d" => Ok(Self::V3d),
             "none" => Ok(Self::None),
             other => Err(format!(
-                "--fence-source: expected auto, sw_sync, vgem, panthor or none, got '{other}'"
+                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d or none, got '{other}'"
             )),
         }
     }
@@ -77,6 +93,7 @@ pub enum Choice {
     SwSync,
     Vgem,
     Panthor,
+    V3d,
     None { reason: String },
 }
 
@@ -87,7 +104,8 @@ fn none(reason: impl Into<String>) -> Choice {
 }
 
 /// Picks the `sw_sync` source (for [`Requested::Vgem`] see
-/// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`]). No mount or configuration change is ever implied: an
+/// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`], for
+/// [`Requested::V3d`] [`choose_v3d`]). No mount or configuration change is ever implied: an
 /// unavailable sw_sync gives `None` with the reason, also when explicitly
 /// requested.
 pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> Choice {
@@ -99,6 +117,9 @@ pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> C
     }
     if requested == Requested::Panthor {
         return none("panthor-not-tried");
+    }
+    if requested == Requested::V3d {
+        return none("v3d-not-tried");
     }
     if !debugfs_mounted {
         return none("debugfs-not-mounted");
@@ -222,6 +243,7 @@ pub fn source_line(choice: &Choice) -> String {
         Choice::SwSync => "FENCE-SOURCE sw_sync reason=opened".to_string(),
         Choice::Vgem => "FENCE-SOURCE vgem reason=opened".to_string(),
         Choice::Panthor => "FENCE-SOURCE panthor reason=opened".to_string(),
+        Choice::V3d => "FENCE-SOURCE v3d reason=opened".to_string(),
         Choice::None { reason } => format!("FENCE-SOURCE none reason={reason}"),
     }
 }
@@ -253,6 +275,12 @@ pub trait FenceSource {
     fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
         let _ = point;
         Ok(None)
+    }
+    /// A line printed right after `FENCE-SOURCE <name> reason=opened` that
+    /// says how the source was set up; `None` (the default: `sw_sync`,
+    /// `vgem`, `panthor`) prints nothing.
+    fn info_line(&self) -> Option<String> {
+        None
     }
 }
 
@@ -287,6 +315,11 @@ fn hold_end(source: &str) -> (u64, &'static str) {
         "panthor" => (
             PANTHOR_HOLD_MARGIN_MS,
             "the kernel ends a waiting GPU job with an error (ETIMEDOUT), not a signal, after",
+        ),
+        "v3d" => (
+            V3D_HOLD_MARGIN_MS,
+            "the hold chain of a v3d job runs out and the job ends by itself (a signal, not an \
+             error) after",
         ),
         // vgem; the wording is that of the existing vgem pages.
         _ => (
@@ -781,6 +814,778 @@ impl<D: PanthorDevice> FenceSource for PanthorSource<D> {
     }
 }
 
+// --- v3d (docs/fences/v3d-producer-design.md §4, §6, §9.2) ---
+
+/// The v3d hang check's period: every 500 ms the kernel compares the
+/// control-list addresses of a running job with the previous sample (read
+/// from source, `v3d_sched.c` at the Pi 4 and Pi 5 kernels; design §2.3).
+pub const V3D_HANG_CHECK_MS: u64 = composition_fd::v3d::HANG_CHECK.as_millis() as u64;
+
+/// The run-out target: a hold job nobody releases ends by itself, with a
+/// plain signal, about this long after it starts (the chain is sized for
+/// [`V3D_RUNOUT_FACTOR`] times this). A choice of the design (§4.4), not a
+/// kernel limit.
+pub const V3D_RUNOUT_MS: u64 = 12000;
+
+/// How much longer than [`V3D_RUNOUT_MS`] the chain is sized for, to cover
+/// calibration error.
+pub const V3D_RUNOUT_FACTOR: f64 = 1.25;
+
+/// How long before [`V3D_RUNOUT_MS`] a hold must end: the job is submitted
+/// before frame B is committed, may queue behind its bin job, and the
+/// calibration is an estimate (design §5).
+pub const V3D_HOLD_MARGIN_MS: u64 = 2000;
+
+/// The longest hold a v3d fence allows: the run-out target less
+/// [`V3D_HOLD_MARGIN_MS`].
+pub const V3D_HOLD_LIMIT_MS: u64 = V3D_RUNOUT_MS - V3D_HOLD_MARGIN_MS;
+
+/// How long [`V3dSource::fail`] waits for a stalled job's fence to end: two
+/// hang-check periods, the reset, and slack (design §4.4).
+pub const V3D_FAIL_WAIT: Duration = Duration::from_millis(2500);
+
+/// How long the self-test at open gives a released job to signal.
+pub const V3D_RELEASE_WAIT: Duration = Duration::from_millis(100);
+
+/// How long the self-test checks that a sized job still holds before it
+/// releases it.
+pub const V3D_SELF_TEST_HOLD: Duration = Duration::from_millis(50);
+
+/// The largest program of one point ([`composition_fd::v3d::PROGRAM_CAP`]).
+pub const V3D_PROGRAM_CAP: u64 = composition_fd::v3d::PROGRAM_CAP;
+
+/// The NOP block of the calibration's long job, in bytes.
+pub const V3D_CALIBRATION_BLOCK_BYTES: u32 = 4096;
+
+/// The chain length of the calibration's long job.
+pub const V3D_CALIBRATION_SEGMENTS: u32 = 1024;
+
+/// How long the calibration waits for each of its two jobs to end. Not in
+/// the design; a harness choice: a 1024-segment job slower than this would
+/// release in more than 5 ms, and the job is released when it is reached.
+pub const V3D_CALIBRATION_WAIT: Duration = Duration::from_millis(5000);
+
+/// The NOP block sizes tried, smallest first (design §4.3).
+pub const V3D_BLOCK_SIZES: [u32; 4] = [4096, 16384, 65536, 262144];
+
+/// The setup step of a v3d device that failed (`v3d-setup-failed-<step>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum V3dStep {
+    /// `GET_PARAM` of `V3D_HUB_IDENT1`.
+    GetParam,
+    /// The hold program does not fit (never with the sizes the harness asks
+    /// for; kept so that every composition-fd step has a name).
+    Program,
+    /// `CREATE_BO`.
+    BoCreate,
+    /// `GET_BO_OFFSET`.
+    BoOffset,
+    /// `MMAP_BO` or `mmap` of the program.
+    Mmap,
+    /// `SYNCOBJ_CREATE` of the `out_sync`.
+    Syncobj,
+}
+
+impl V3dStep {
+    /// The step as it appears in the reason (the composition-fd name).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::GetParam => "get-param",
+            Self::Program => "program",
+            Self::BoCreate => "bo-create",
+            Self::BoOffset => "bo-offset",
+            Self::Mmap => "mmap",
+            Self::Syncobj => "syncobj",
+        }
+    }
+}
+
+/// What looking for, opening, calibrating and self-testing the v3d render
+/// node gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum V3dState {
+    /// No render node whose driver is `v3d`.
+    NotPresent,
+    /// Looking for the node failed (sysfs could not be read).
+    LookupError(io::ErrorKind),
+    /// Opening the node failed; `PermissionDenied` has its own reason.
+    OpenError(io::ErrorKind),
+    /// `DRM_CAP_SYNCOBJ` is 0.
+    NoSyncobj,
+    /// `HUB_IDENT1` gives a generation other than 42 or 71.
+    UnknownGen(u32),
+    /// A setup step failed.
+    SetupFailed(V3dStep),
+    /// The calibration failed: `submit`, `export`, `timeout`, `status` or
+    /// `too-fast`.
+    CalibrationFailed(&'static str),
+    /// The self-test failed: `hold`, `release` or `status`.
+    SelfTestFailed(&'static str),
+    /// The node opened, the calibration sized the chain and the self-test
+    /// held, released and signalled a job.
+    Opened,
+}
+
+/// Picks the `v3d` source. Every state but [`V3dState::Opened`] is no
+/// source, with the reason of design §6; nothing is loaded or configured to
+/// make one.
+pub fn choose_v3d(state: V3dState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        V3dState::Opened => Choice::V3d,
+        V3dState::NotPresent => none("v3d-not-present"),
+        V3dState::LookupError(k) => none(format!("v3d-lookup-failed-{}", kind(k))),
+        V3dState::OpenError(io::ErrorKind::PermissionDenied) => none("v3d-permission-denied"),
+        V3dState::OpenError(k) => none(format!("v3d-open-failed-{}", kind(k))),
+        V3dState::NoSyncobj => none("v3d-no-syncobj"),
+        V3dState::UnknownGen(n) => none(format!("v3d-unknown-gen-{n}")),
+        V3dState::SetupFailed(step) => none(format!("v3d-setup-failed-{}", step.name())),
+        V3dState::CalibrationFailed(what) => none(format!("v3d-calibration-failed-{what}")),
+        V3dState::SelfTestFailed(what) => none(format!("v3d-self-test-failed-{what}")),
+    }
+}
+
+/// Looks for the v3d render node with `find` and opens it with `open`
+/// (on the board [`open_v3d_device`]: open, calibrate, self-test); never
+/// loads or configures anything. Returns the choice and, if it opened, what
+/// `open` gave.
+pub fn open_v3d<S>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&std::path::Path) -> Result<S, V3dState>,
+) -> (Choice, Option<S>) {
+    let state = match find() {
+        Ok(None) => V3dState::NotPresent,
+        Err(e) => V3dState::LookupError(e.kind()),
+        Ok(Some(path)) => match open(&path) {
+            Ok(device) => return (choose_v3d(V3dState::Opened), Some(device)),
+            // An opener that says "opened" without a device is no source.
+            Err(V3dState::Opened) => V3dState::NotPresent,
+            Err(state) => state,
+        },
+    };
+    (choose_v3d(state), None)
+}
+
+/// The state a failed step of [`composition_fd::v3d::Producer::open`] or of
+/// the calibration's [`composition_fd::v3d::Producer::hold_job`] stops at:
+///
+/// - `open`, `version`: `v3d-permission-denied` or `v3d-open-failed-<kind>`;
+/// - `driver`: [`V3dState::NotPresent`];
+/// - `syncobj-cap`: [`V3dState::NoSyncobj`];
+/// - `gen`: [`V3dState::UnknownGen`] with the number the error carries;
+/// - `get-param`, `program`, `bo-create`, `bo-offset`, `mmap`, `syncobj`:
+///   [`V3dState::SetupFailed`];
+/// - `submit`, `export`: [`V3dState::CalibrationFailed`] (the calibration
+///   makes the first jobs; the self-test maps them itself).
+pub fn v3d_state_of(step: composition_fd::v3d::SetupStep, error: &io::Error) -> V3dState {
+    use composition_fd::v3d::SetupStep as S;
+    match step {
+        S::Open | S::Version => V3dState::OpenError(error.kind()),
+        S::Driver => V3dState::NotPresent,
+        S::SyncobjCap => V3dState::NoSyncobj,
+        S::Gen => match error
+            .get_ref()
+            .and_then(|e| e.downcast_ref::<composition_fd::v3d::UnknownGen>())
+        {
+            Some(unknown) => V3dState::UnknownGen(unknown.0),
+            None => V3dState::SetupFailed(V3dStep::GetParam),
+        },
+        S::GetParam => V3dState::SetupFailed(V3dStep::GetParam),
+        S::Program => V3dState::SetupFailed(V3dStep::Program),
+        S::BoCreate => V3dState::SetupFailed(V3dStep::BoCreate),
+        S::BoOffset => V3dState::SetupFailed(V3dStep::BoOffset),
+        S::Mmap => V3dState::SetupFailed(V3dStep::Mmap),
+        S::Syncobj => V3dState::SetupFailed(V3dStep::Syncobj),
+        S::Submit => V3dState::CalibrationFailed("submit"),
+        S::Export => V3dState::CalibrationFailed("export"),
+    }
+}
+
+/// A v3d device that makes hold jobs (design §4): the
+/// [`composition_fd::v3d::Producer`] on the board, a fake in the tests.
+pub trait V3dDevice {
+    /// The token of one submitted job.
+    type Job;
+    /// The generation read at open: 42 (Pi 4) or 71 (Pi 5).
+    fn gen(&self) -> u32;
+    /// Submits a hold job with a NOP block of `block_bytes` and a chain of
+    /// `segments` calls and returns its token and its fence as a
+    /// `sync_file`. On an error after the submit (the export) the device
+    /// itself has released and retired the job.
+    fn hold_job(
+        &mut self,
+        block_bytes: u32,
+        segments: u32,
+    ) -> Result<(Self::Job, OwnedFd), composition_fd::v3d::SetupError>;
+    /// Points the job's GATE at its exit: it leaves at its next pass
+    /// through the block and its fence signals.
+    fn release(&mut self, job: &Self::Job);
+    /// Points the job's GATE at itself: the list spins, the hang check
+    /// resets the GPU and the fence ends with `-ECANCELED`.
+    fn stall(&mut self, job: &Self::Job);
+    /// Unmaps the job's program and closes its buffers; does not release.
+    fn retire(&mut self, job: Self::Job);
+    /// Waits up to `wait` for `fence` to end and returns its `sync_file`
+    /// status (1 signalled, negative an error, 0 still pending) and the
+    /// time from the call to the end (or to `wait`). The default polls the
+    /// fd and reads the status with `composition_fd::sync_file::file_info`.
+    fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<(i32, Duration)> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let start = Instant::now();
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        let elapsed = start.elapsed();
+        Ok((composition_fd::sync_file::file_info(fence)?.status, elapsed))
+    }
+}
+
+/// The real device: the composition-fd producer, one GATE store per
+/// release or stall.
+impl V3dDevice for composition_fd::v3d::Producer {
+    type Job = composition_fd::v3d::HoldJob;
+    fn gen(&self) -> u32 {
+        composition_fd::v3d::Producer::gen(self).number()
+    }
+    fn hold_job(
+        &mut self,
+        block_bytes: u32,
+        segments: u32,
+    ) -> Result<(Self::Job, OwnedFd), composition_fd::v3d::SetupError> {
+        composition_fd::v3d::Producer::hold_job(self, block_bytes, segments)
+    }
+    fn release(&mut self, job: &Self::Job) {
+        composition_fd::v3d::Producer::release(self, job)
+    }
+    fn stall(&mut self, job: &Self::Job) {
+        composition_fd::v3d::Producer::stall(self, job)
+    }
+    fn retire(&mut self, job: Self::Job) {
+        composition_fd::v3d::Producer::retire(self, job)
+    }
+}
+
+/// The size of the hold chain the calibration chose (design §4.3).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct V3dSizing {
+    /// The NOP block, in bytes.
+    pub block_bytes: u32,
+    /// The number of sub-list calls in the chain.
+    pub segments: u32,
+    /// The measured time of one segment with this block, in microseconds.
+    pub segment_us: f64,
+    /// The expected run-out: `segments` times `segment_us`, in ms.
+    pub runout_ms: u64,
+}
+
+/// Sizes the hold chain from the calibration's two times: `empty` of the
+/// empty-chain job and `chain` of the job with
+/// [`V3D_CALIBRATION_SEGMENTS`] segments of [`V3D_CALIBRATION_BLOCK_BYTES`].
+/// One segment of block `B` is taken to last `B / 4096` times one of 4096
+/// (inferred, linear). The smallest block of [`V3D_BLOCK_SIZES`] whose
+/// chain for [`V3D_RUNOUT_FACTOR`] times [`V3D_RUNOUT_MS`] fits
+/// [`V3D_PROGRAM_CAP`] wins; `None` when none does (`too-fast`), also when
+/// the long job took no longer than the empty one.
+pub fn v3d_size(empty: Duration, chain: Duration) -> Option<V3dSizing> {
+    let delta_ns = chain.saturating_sub(empty).as_nanos() as f64;
+    if delta_ns <= 0.0 {
+        return None;
+    }
+    let seg_ns_4096 = delta_ns / f64::from(V3D_CALIBRATION_SEGMENTS);
+    let target_ns = V3D_RUNOUT_FACTOR * V3D_RUNOUT_MS as f64 * 1e6;
+    V3D_BLOCK_SIZES.iter().find_map(|&block_bytes| {
+        let seg_ns = seg_ns_4096 * f64::from(block_bytes) / f64::from(V3D_CALIBRATION_BLOCK_BYTES);
+        let segments = (target_ns / seg_ns).ceil();
+        if !(1.0..=f64::from(u32::MAX)).contains(&segments) {
+            return None;
+        }
+        let segments = segments as u32;
+        let fits =
+            composition_fd::v3d::program::image_len(block_bytes, segments) <= V3D_PROGRAM_CAP;
+        fits.then(|| V3dSizing {
+            block_bytes,
+            segments,
+            segment_us: seg_ns / 1e3,
+            runout_ms: (f64::from(segments) * seg_ns / 1e6).round() as u64,
+        })
+    })
+}
+
+/// Submits one calibration job and waits for it to run out: its time, or
+/// the state the calibration stops at. A job that has not ended within
+/// [`V3D_CALIBRATION_WAIT`] is released.
+fn calibration_job<D: V3dDevice>(device: &mut D, segments: u32) -> Result<Duration, V3dState> {
+    let (job, fence) = device
+        .hold_job(V3D_CALIBRATION_BLOCK_BYTES, segments)
+        .map_err(|e| v3d_state_of(e.step, &e.error))?;
+    let ended = device.wait_fence(fence.as_fd(), V3D_CALIBRATION_WAIT);
+    let result = match ended {
+        Ok((1, elapsed)) => Ok(elapsed),
+        Ok((0, _)) => {
+            device.release(&job);
+            Err(V3dState::CalibrationFailed("timeout"))
+        }
+        Ok(_) | Err(_) => Err(V3dState::CalibrationFailed("status")),
+    };
+    device.retire(job);
+    result
+}
+
+/// The calibration at open (design §4.3): an empty-chain job, then a job of
+/// [`V3D_CALIBRATION_SEGMENTS`] segments, each timed from its submit to its
+/// signal, and [`v3d_size`] on the two times.
+pub fn v3d_calibrate<D: V3dDevice>(device: &mut D) -> Result<V3dSizing, V3dState> {
+    let empty = calibration_job(device, 0)?;
+    let chain = calibration_job(device, V3D_CALIBRATION_SEGMENTS)?;
+    v3d_size(empty, chain).ok_or(V3dState::CalibrationFailed("too-fast"))
+}
+
+/// The self-test at open (design §4.3): one sized job must still be pending
+/// after [`V3D_SELF_TEST_HOLD`], and once released must signal with status
+/// 1 within [`V3D_RELEASE_WAIT`]. Returns the release-to-signal time.
+/// A submit or export that fails here is `self-test-failed-hold`.
+pub fn v3d_self_test<D: V3dDevice>(
+    device: &mut D,
+    sizing: V3dSizing,
+) -> Result<Duration, V3dState> {
+    use composition_fd::v3d::SetupStep as S;
+    let (job, fence) = device
+        .hold_job(sizing.block_bytes, sizing.segments)
+        .map_err(|e| match e.step {
+            S::Submit | S::Export => V3dState::SelfTestFailed("hold"),
+            step => v3d_state_of(step, &e.error),
+        })?;
+    let held = device.wait_fence(fence.as_fd(), V3D_SELF_TEST_HOLD);
+    device.release(&job);
+    let result = match held {
+        Ok((0, _)) => match device.wait_fence(fence.as_fd(), V3D_RELEASE_WAIT) {
+            Ok((1, elapsed)) => Ok(elapsed),
+            Ok((0, _)) => Err(V3dState::SelfTestFailed("release")),
+            Ok(_) | Err(_) => Err(V3dState::SelfTestFailed("status")),
+        },
+        Ok((1, _)) => Err(V3dState::SelfTestFailed("hold")),
+        Ok(_) | Err(_) => Err(V3dState::SelfTestFailed("status")),
+    };
+    device.retire(job);
+    result
+}
+
+/// Opens the v3d render node `path` ([`composition_fd::v3d::Producer::open`]:
+/// read-write, driver `v3d`, `DRM_CAP_SYNCOBJ` 1, generation 42 or 71), the
+/// opener the board's `--fence-source v3d` hands to [`open_v3d`] before
+/// [`V3dSource::calibrated`] (`crate::fences::open_v3d_source`).
+pub fn open_v3d_producer(
+    path: &std::path::Path,
+) -> Result<composition_fd::v3d::Producer, V3dState> {
+    composition_fd::v3d::Producer::open(path).map_err(|e| v3d_state_of(e.step, &e.error))
+}
+
+/// v3d hold jobs as a [`FenceSource`] (design §9.2). `create(p)` submits a
+/// sized hold job and hands out its fence; `signal_to(p)` releases every
+/// pending job up to `p`. The render jobs of one file run in submission
+/// order, so points must be created in increasing order. A job nobody
+/// releases runs out by itself after about [`V3dSizing::runout_ms`], with a
+/// plain signal; `fail(p)` stalls the job of `p`, and the kernel's hang
+/// check ends its fence with `-ECANCELED` (one GPU reset).
+///
+/// The source keeps each pending job with a duplicate of its fence's fd, to
+/// read the status before a release (a fence that already signalled ran
+/// out) and after a stall.
+pub struct V3dSource<D: V3dDevice> {
+    device: D,
+    sizing: V3dSizing,
+    /// The self-test's release-to-signal time.
+    release: Duration,
+    pending: Vec<(u32, D::Job, OwnedFd)>,
+}
+
+impl<D: V3dDevice> V3dSource<D> {
+    /// A source with a given sizing and no calibration or self-test (the
+    /// tests; the probe sizes its own jobs).
+    pub fn with_sizing(device: D, sizing: V3dSizing, release: Duration) -> Self {
+        Self {
+            device,
+            sizing,
+            release,
+            pending: Vec::new(),
+        }
+    }
+
+    /// Calibrates the chain and self-tests one job on `device`
+    /// ([`v3d_calibrate`], [`v3d_self_test`]); the state it stops at, or
+    /// the source.
+    pub fn calibrated(mut device: D) -> Result<Self, V3dState> {
+        let sizing = v3d_calibrate(&mut device)?;
+        let release = v3d_self_test(&mut device, sizing)?;
+        Ok(Self::with_sizing(device, sizing, release))
+    }
+
+    /// Points whose jobs are not released or failed yet.
+    #[cfg(test)]
+    pub fn pending_points(&self) -> Vec<u32> {
+        self.pending.iter().map(|(p, _, _)| *p).collect()
+    }
+
+    /// Releases and retires the pending jobs up to `point`. A fence found
+    /// already ended before its release (it ran out, or was reset) is an
+    /// error unless `cleanup`; the job is released and retired anyway.
+    fn release_up_to(&mut self, point: u32, cleanup: bool) -> io::Result<()> {
+        let mut first_error = None;
+        let mut kept = Vec::new();
+        for (p, job, fence) in std::mem::take(&mut self.pending) {
+            if p > point {
+                kept.push((p, job, fence));
+                continue;
+            }
+            let before = self.device.wait_fence(fence.as_fd(), Duration::ZERO);
+            self.device.release(&job);
+            self.device.retire(job);
+            if cleanup || first_error.is_some() {
+                continue;
+            }
+            first_error = match before {
+                Ok((0, _)) => None,
+                Ok((1, _)) => Some(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "v3d fence of point {p} had already signalled before its release: its \
+                         hold chain ran out (about {} ms), a limit of the source",
+                        self.sizing.runout_ms
+                    ),
+                )),
+                Ok((status, _)) => Some(io::Error::other(format!(
+                    "v3d fence of point {p} had ended with status {status} before its release"
+                ))),
+                Err(e) => Some(e),
+            };
+        }
+        self.pending = kept;
+        first_error.map_or(Ok(()), Err)
+    }
+}
+
+impl<D: V3dDevice> FenceSource for V3dSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        if let Some((newest, _, _)) = self.pending.last() {
+            if point <= *newest {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "v3d: point {point} is not after the newest pending point {newest} \
+                         (render jobs of one file run in order)"
+                    ),
+                ));
+            }
+        }
+        let (job, fd) = self
+            .device
+            .hold_job(self.sizing.block_bytes, self.sizing.segments)
+            .map_err(io::Error::from)?;
+        match fd.try_clone() {
+            Ok(dup) => {
+                self.pending.push((point, job, dup));
+                Ok(fd)
+            }
+            Err(e) => {
+                // Not handed out: do not leave it to its run-out.
+                self.device.release(&job);
+                self.device.retire(job);
+                Err(e)
+            }
+        }
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.release_up_to(point, false)
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.release_up_to(u32::MAX, true)
+    }
+
+    fn hold_limit_ms(&self) -> Option<u64> {
+        Some(V3D_HOLD_LIMIT_MS)
+    }
+
+    /// Releases every pending point below `point`, stalls the job of
+    /// `point` and waits up to [`V3D_FAIL_WAIT`] for its fence to end; the
+    /// error it ended with, positive. Points above `point` stay pending.
+    /// An error if `point` is not pending, if the fence has not ended
+    /// within the wait (the job is then released) or if it ended without an
+    /// error.
+    fn fail(&mut self, point: u32) -> io::Result<Option<i32>> {
+        let not_pending = || {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("v3d: point {point} has no pending fence"),
+            )
+        };
+        if !self.pending.iter().any(|(p, _, _)| *p == point) {
+            return Err(not_pending());
+        }
+        if let Some(below) = point.checked_sub(1) {
+            // Lower points are not what F3a looks at: a run-out there is no
+            // error here.
+            let _ = self.release_up_to(below, true);
+        }
+        let index = self
+            .pending
+            .iter()
+            .position(|(p, _, _)| *p == point)
+            .ok_or_else(not_pending)?;
+        let (_, job, fence) = self.pending.remove(index);
+        self.device.stall(&job);
+        let ended = self.device.wait_fence(fence.as_fd(), V3D_FAIL_WAIT);
+        if !matches!(ended, Ok((s, _)) if s < 0) {
+            // Not reset (yet): do not leave the list spinning.
+            self.device.release(&job);
+        }
+        self.device.retire(job);
+        match ended? {
+            (s, _) if s < 0 => Ok(Some(-s)),
+            (0, _) => Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "v3d: the fence of point {point} had not ended {} ms after the stall",
+                    V3D_FAIL_WAIT.as_millis()
+                ),
+            )),
+            _ => Err(io::Error::other(format!(
+                "v3d: the fence of point {point} ended without an error after the stall"
+            ))),
+        }
+    }
+
+    fn info_line(&self) -> Option<String> {
+        Some(v3d_info_line(self.device.gen(), self.sizing, self.release))
+    }
+}
+
+/// The `V3D-SOURCE` line printed after `FENCE-SOURCE v3d reason=opened`
+/// (design §6).
+pub fn v3d_info_line(gen: u32, sizing: V3dSizing, release: Duration) -> String {
+    format!(
+        "V3D-SOURCE gen={gen} block_bytes={} segments={} segment_us={:.1} runout_ms={} \
+         release_ms={:.3}",
+        sizing.block_bytes,
+        sizing.segments,
+        sizing.segment_us,
+        sizing.runout_ms,
+        release.as_secs_f64() * 1e3
+    )
+}
+
+/// A simulated v3d device for the host tests of [`V3dSource`] and the
+/// `v3d-probe`: jobs are told apart by the inode of their `sync_file`
+/// stand-in (one end of a socket pair), a job's chain runs out after
+/// `empty + segments * segment(block)`, a release ends it after
+/// `release_latency` (never when `None`: the CPU store is not seen) and a
+/// stall after `stall_after` with `stall_status` (never when 0).
+#[cfg(test)]
+pub(crate) mod fake_v3d {
+    use super::*;
+    use composition_fd::v3d::{SetupError, SetupStep};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Call {
+        HoldJob(u32, u32),
+        Release(u32),
+        Stall(u32),
+        Retire(u32),
+        Wait(u32, Duration),
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Gate {
+        Hold,
+        Released,
+        Stalled,
+    }
+
+    pub struct Job {
+        pub id: u32,
+        ino: u64,
+        block: u32,
+        segments: u32,
+        pub gate: Gate,
+        /// Set once the fence ended: its status and when.
+        pub ended: Option<(i32, Duration)>,
+    }
+
+    pub struct Sim {
+        pub calls: Vec<Call>,
+        pub jobs: Vec<Job>,
+        pub gen: u32,
+        pub empty: Duration,
+        pub segment_4096: Duration,
+        pub release_latency: Option<Duration>,
+        pub stall_status: i32,
+        pub stall_after: Duration,
+        /// `hold_job` fails at this step (after the submit for `Export`).
+        pub fail_step: Option<SetupStep>,
+        /// The reset counter; `None` as on 6.12.
+        pub resets: Option<u64>,
+        pub params: Vec<(u32, u64)>,
+    }
+
+    impl Default for Sim {
+        fn default() -> Self {
+            Self {
+                calls: Vec::new(),
+                jobs: Vec::new(),
+                gen: 71,
+                empty: Duration::from_millis(1),
+                segment_4096: Duration::from_micros(100),
+                release_latency: Some(Duration::from_micros(120)),
+                stall_status: -125,
+                stall_after: Duration::from_millis(700),
+                fail_step: None,
+                resets: Some(0),
+                params: vec![(8, 1), (11, 1), (12, 1)],
+            }
+        }
+    }
+
+    impl Sim {
+        /// The run-out time of a job of `segments` segments of `block`.
+        pub fn runout(&self, block: u32, segments: u32) -> Duration {
+            self.empty + self.segment_4096.mul_f64(f64::from(block) / 4096.0) * segments
+        }
+        /// Ends job `id` now with `status` (a run-out, a reset).
+        pub fn end(&mut self, id: u32, status: i32) {
+            let job = self.jobs.iter_mut().find(|j| j.id == id).expect("job");
+            job.ended = Some((status, Duration::ZERO));
+        }
+        /// The calls but the waits.
+        pub fn actions(&self) -> Vec<Call> {
+            self.calls
+                .iter()
+                .filter(|c| !matches!(c, Call::Wait(..)))
+                .cloned()
+                .collect()
+        }
+    }
+
+    pub struct FakeV3d(pub Rc<RefCell<Sim>>);
+
+    /// The fake's job token (not `Clone`, as `HoldJob`).
+    #[derive(Debug)]
+    pub struct FakeJob(pub u32);
+
+    pub fn new(sim: Sim) -> (FakeV3d, Rc<RefCell<Sim>>) {
+        let sim = Rc::new(RefCell::new(sim));
+        (FakeV3d(Rc::clone(&sim)), sim)
+    }
+
+    fn ino(fd: BorrowedFd<'_>) -> io::Result<u64> {
+        Ok(rustix::fs::fstat(fd).map_err(io::Error::from)?.st_ino)
+    }
+
+    impl V3dDevice for FakeV3d {
+        type Job = FakeJob;
+        fn gen(&self) -> u32 {
+            self.0.borrow().gen
+        }
+        fn hold_job(
+            &mut self,
+            block_bytes: u32,
+            segments: u32,
+        ) -> Result<(FakeJob, OwnedFd), SetupError> {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::HoldJob(block_bytes, segments));
+            let fail = |step| SetupError {
+                step,
+                error: io::Error::from_raw_os_error(rustix::io::Errno::INVAL.raw_os_error()),
+            };
+            match sim.fail_step {
+                Some(SetupStep::Export) => {
+                    // composition-fd releases and retires the submitted job.
+                    let id = sim.jobs.len() as u32 + 1;
+                    sim.calls.push(Call::Release(id));
+                    sim.calls.push(Call::Retire(id));
+                    return Err(fail(SetupStep::Export));
+                }
+                Some(step) => return Err(fail(step)),
+                None => {}
+            }
+            let (fd, _) = std::os::unix::net::UnixStream::pair().map_err(|e| SetupError {
+                step: SetupStep::Submit,
+                error: e,
+            })?;
+            let fd = OwnedFd::from(fd);
+            let id = sim.jobs.len() as u32 + 1;
+            sim.jobs.push(Job {
+                id,
+                ino: ino(fd.as_fd()).expect("fstat"),
+                block: block_bytes,
+                segments,
+                gate: Gate::Hold,
+                ended: None,
+            });
+            Ok((FakeJob(id), fd))
+        }
+        fn release(&mut self, job: &FakeJob) {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::Release(job.0));
+            let j = sim.jobs.iter_mut().find(|j| j.id == job.0).expect("job");
+            j.gate = Gate::Released;
+        }
+        fn stall(&mut self, job: &FakeJob) {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::Stall(job.0));
+            let j = sim.jobs.iter_mut().find(|j| j.id == job.0).expect("job");
+            j.gate = Gate::Stalled;
+        }
+        fn retire(&mut self, job: FakeJob) {
+            self.0.borrow_mut().calls.push(Call::Retire(job.0));
+        }
+        fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<(i32, Duration)> {
+            let ino = ino(fence)?;
+            let mut guard = self.0.borrow_mut();
+            let sim = &mut *guard;
+            let at = sim
+                .jobs
+                .iter()
+                .position(|j| j.ino == ino)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            let id = sim.jobs[at].id;
+            sim.calls.push(Call::Wait(id, wait));
+            if let Some((status, _)) = sim.jobs[at].ended {
+                return Ok((status, Duration::ZERO));
+            }
+            let (block, segments, gate) = {
+                let j = &sim.jobs[at];
+                (j.block, j.segments, j.gate)
+            };
+            let runout = sim.runout(block, segments);
+            let end = match gate {
+                Gate::Released => match sim.release_latency {
+                    Some(latency) => Some((1, latency)),
+                    None => (wait >= runout).then_some((1, runout)),
+                },
+                Gate::Hold => (wait >= runout).then_some((1, runout)),
+                Gate::Stalled => (sim.stall_status != 0 && wait >= sim.stall_after)
+                    .then_some((sim.stall_status, sim.stall_after)),
+            };
+            match end {
+                Some((status, after)) => {
+                    if gate == Gate::Stalled {
+                        sim.resets = sim.resets.map(|r| r + 1);
+                    }
+                    sim.jobs[at].ended = Some((status, after));
+                    Ok((status, after))
+                }
+                None => Ok((0, wait)),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -845,9 +1650,12 @@ mod tests {
     #[test]
     fn vgem_parses_by_name_only() {
         assert_eq!(Requested::parse("vgem"), Ok(Requested::Vgem));
-        for bad in ["VGEM", "vgem0", "v3d"] {
+        for bad in ["VGEM", "vgem0", "v3d0"] {
             let e = Requested::parse(bad).unwrap_err();
-            assert!(e.contains("auto, sw_sync, vgem, panthor or none"), "{e}");
+            assert!(
+                e.contains("auto, sw_sync, vgem, panthor, v3d or none"),
+                "{e}"
+            );
         }
         // The sw_sync rule never picks vgem.
         assert!(matches!(
@@ -1092,7 +1900,7 @@ mod tests {
         for bad in ["PANTHOR", "panthor0", "panfrost", "mali", "gpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor or none"),
+                e.contains("expected auto, sw_sync, vgem, panthor, v3d or none"),
                 "{e}"
             );
         }
@@ -1484,5 +2292,534 @@ mod tests {
             source_line(&choice),
             "FENCE-SOURCE none reason=panthor-group-unusable"
         );
+    }
+
+    // --- v3d (docs/fences/v3d-producer-design.md §9.3, drm-harness 1-10) ---
+
+    use super::fake_v3d::{self, Call as V3dCall, FakeV3d, Sim};
+
+    /// The sizing the default simulated device calibrates to: 100 us per
+    /// 4096-byte segment, so 150000 segments for 1.25 x 12000 ms.
+    fn default_sizing() -> V3dSizing {
+        V3dSizing {
+            block_bytes: 4096,
+            segments: 150_000,
+            segment_us: 100.0,
+            runout_ms: 15_000,
+        }
+    }
+
+    fn v3d_with(sim: Sim) -> (V3dSource<FakeV3d>, Rc<RefCell<Sim>>) {
+        let (dev, sim) = fake_v3d::new(sim);
+        (
+            V3dSource::with_sizing(dev, default_sizing(), Duration::from_micros(120)),
+            sim,
+        )
+    }
+
+    fn v3d() -> (V3dSource<FakeV3d>, Rc<RefCell<Sim>>) {
+        v3d_with(Sim::default())
+    }
+
+    fn v3d_reason(state: V3dState) -> String {
+        source_line(&choose_v3d(state))
+    }
+
+    #[test]
+    fn v3d_parses_by_name_only_and_auto_never_picks_it() {
+        assert_eq!(Requested::parse("v3d"), Ok(Requested::V3d));
+        for bad in ["V3D", "v3d0", "vc4", "broadcom"] {
+            let e = Requested::parse(bad).unwrap_err();
+            assert!(
+                e.contains("expected auto, sw_sync, vgem, panthor, v3d or none"),
+                "{e}"
+            );
+        }
+        assert_eq!(
+            choose(Requested::V3d, true, NodeState::Opened),
+            Choice::None {
+                reason: "v3d-not-tried".into()
+            }
+        );
+        assert_eq!(
+            source_line(&choose(Requested::V3d, false, NodeState::Missing)),
+            "FENCE-SOURCE none reason=v3d-not-tried"
+        );
+    }
+
+    #[test]
+    fn every_v3d_state_has_its_reason_line() {
+        assert_eq!(choose_v3d(V3dState::Opened), Choice::V3d);
+        assert_eq!(source_line(&Choice::V3d), "FENCE-SOURCE v3d reason=opened");
+        for (state, reason) in [
+            (V3dState::NotPresent, "v3d-not-present"),
+            (
+                V3dState::LookupError(io::ErrorKind::PermissionDenied),
+                "v3d-lookup-failed-permissiondenied",
+            ),
+            (
+                V3dState::OpenError(io::ErrorKind::PermissionDenied),
+                "v3d-permission-denied",
+            ),
+            (
+                V3dState::OpenError(io::ErrorKind::NotFound),
+                "v3d-open-failed-notfound",
+            ),
+            (V3dState::NoSyncobj, "v3d-no-syncobj"),
+            (V3dState::UnknownGen(33), "v3d-unknown-gen-33"),
+            (
+                V3dState::SetupFailed(V3dStep::GetParam),
+                "v3d-setup-failed-get-param",
+            ),
+            (
+                V3dState::SetupFailed(V3dStep::BoCreate),
+                "v3d-setup-failed-bo-create",
+            ),
+            (
+                V3dState::SetupFailed(V3dStep::BoOffset),
+                "v3d-setup-failed-bo-offset",
+            ),
+            (
+                V3dState::SetupFailed(V3dStep::Mmap),
+                "v3d-setup-failed-mmap",
+            ),
+            (
+                V3dState::SetupFailed(V3dStep::Syncobj),
+                "v3d-setup-failed-syncobj",
+            ),
+            (
+                V3dState::SetupFailed(V3dStep::Program),
+                "v3d-setup-failed-program",
+            ),
+            (
+                V3dState::CalibrationFailed("submit"),
+                "v3d-calibration-failed-submit",
+            ),
+            (
+                V3dState::CalibrationFailed("too-fast"),
+                "v3d-calibration-failed-too-fast",
+            ),
+            (
+                V3dState::SelfTestFailed("release"),
+                "v3d-self-test-failed-release",
+            ),
+        ] {
+            assert_eq!(
+                v3d_reason(state),
+                format!("FENCE-SOURCE none reason={reason}"),
+                "{state:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_v3d_setup_step_maps_to_its_reason() {
+        use composition_fd::v3d::{SetupError, SetupStep as S, UnknownGen};
+        let reason = |step, kind: io::ErrorKind| match choose_v3d(v3d_state_of(
+            step,
+            &io::Error::from(kind),
+        )) {
+            Choice::None { reason } => reason,
+            other => panic!("{other:?}"),
+        };
+        let other = io::ErrorKind::Other;
+        assert_eq!(
+            reason(S::Open, io::ErrorKind::PermissionDenied),
+            "v3d-permission-denied"
+        );
+        assert_eq!(
+            reason(S::Open, io::ErrorKind::NotFound),
+            "v3d-open-failed-notfound"
+        );
+        assert_eq!(reason(S::Version, other), "v3d-open-failed-other");
+        assert_eq!(
+            reason(S::Driver, io::ErrorKind::InvalidInput),
+            "v3d-not-present"
+        );
+        assert_eq!(
+            reason(S::SyncobjCap, io::ErrorKind::Unsupported),
+            "v3d-no-syncobj"
+        );
+        assert_eq!(reason(S::Submit, other), "v3d-calibration-failed-submit");
+        assert_eq!(reason(S::Export, other), "v3d-calibration-failed-export");
+        for (step, name) in [
+            (S::GetParam, "get-param"),
+            (S::Program, "program"),
+            (S::BoCreate, "bo-create"),
+            (S::BoOffset, "bo-offset"),
+            (S::Mmap, "mmap"),
+            (S::Syncobj, "syncobj"),
+        ] {
+            assert_eq!(reason(step, other), format!("v3d-setup-failed-{name}"));
+            // The harness's step names are the module's.
+            assert_eq!(step.as_str(), name);
+        }
+        // The generation the composition-fd error carries.
+        for n in [33, 41] {
+            let e = SetupError::from_unknown_gen(UnknownGen(n));
+            assert_eq!(e.unknown_gen(), Some(n));
+            assert_eq!(
+                v3d_reason(v3d_state_of(e.step, &e.error)),
+                format!("FENCE-SOURCE none reason=v3d-unknown-gen-{n}")
+            );
+        }
+    }
+
+    #[test]
+    fn no_v3d_node_is_no_source_and_nothing_is_opened() {
+        let mut opened = 0;
+        let (choice, device) = open_v3d(
+            || Ok(None),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=v3d-not-present"
+        );
+        assert!(device.is_none());
+        let (choice, device) = open_v3d(
+            || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=v3d-lookup-failed-permissiondenied"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0);
+        let node = || Ok(Some(PathBuf::from("/dev/dri/renderD128")));
+        let (choice, device) = open_v3d::<()>(node, |p| {
+            assert_eq!(p, Path::new("/dev/dri/renderD128"));
+            Err(V3dState::SelfTestFailed("hold"))
+        });
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=v3d-self-test-failed-hold"
+        );
+        assert!(device.is_none());
+        let (choice, device) = open_v3d::<()>(node, |_| Err(V3dState::Opened));
+        assert!(matches!(choice, Choice::None { .. }) && device.is_none());
+        let (choice, device) = open_v3d(node, |_| Ok(3));
+        assert_eq!((choice, device), (Choice::V3d, Some(3)));
+    }
+
+    #[test]
+    fn the_chain_is_sized_from_the_calibration() {
+        // 1024 segments of 4096 bytes took 102.4 ms more than the empty job.
+        let sizing = v3d_size(
+            Duration::from_millis(1),
+            Duration::from_micros(1000 + 102_400),
+        )
+        .unwrap();
+        assert_eq!(sizing, default_sizing());
+        // Faster: a larger block keeps the program under the cap.
+        let fast = v3d_size(Duration::ZERO, Duration::from_micros(1024)).unwrap();
+        assert!(fast.block_bytes > 4096, "{fast:?}");
+        assert!(
+            composition_fd::v3d::program::image_len(fast.block_bytes, fast.segments)
+                <= V3D_PROGRAM_CAP
+        );
+        assert!((14_900..=15_100).contains(&fast.runout_ms), "{fast:?}");
+        // Too fast for every block size, or no difference at all.
+        assert_eq!(
+            v3d_size(Duration::ZERO, Duration::from_nanos(102_400)),
+            None
+        );
+        assert_eq!(
+            v3d_size(Duration::from_millis(5), Duration::from_millis(5)),
+            None
+        );
+        assert_eq!(
+            v3d_size(Duration::from_millis(5), Duration::from_millis(4)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_calibrated_v3d_source_self_tests_then_opens() {
+        let (dev, sim) = fake_v3d::new(Sim::default());
+        let s = V3dSource::calibrated(dev).map_err(|_| ()).unwrap();
+        assert_eq!(s.sizing, default_sizing());
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                V3dCall::HoldJob(4096, 0),
+                V3dCall::Wait(1, V3D_CALIBRATION_WAIT),
+                V3dCall::Retire(1),
+                V3dCall::HoldJob(4096, 1024),
+                V3dCall::Wait(2, V3D_CALIBRATION_WAIT),
+                V3dCall::Retire(2),
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::Wait(3, V3D_SELF_TEST_HOLD),
+                V3dCall::Release(3),
+                V3dCall::Wait(3, V3D_RELEASE_WAIT),
+                V3dCall::Retire(3),
+            ]
+        );
+        assert_eq!(
+            s.info_line().unwrap(),
+            "V3D-SOURCE gen=71 block_bytes=4096 segments=150000 segment_us=100.0 \
+             runout_ms=15000 release_ms=0.120"
+        );
+    }
+
+    #[test]
+    fn a_failed_calibration_or_self_test_gives_its_reason() {
+        use composition_fd::v3d::SetupStep as S;
+        let reason = |sim: Sim| match V3dSource::calibrated(fake_v3d::new(sim).0) {
+            Ok(_) => "opened".to_string(),
+            Err(state) => v3d_reason(state),
+        };
+        let none = |r: &str| format!("FENCE-SOURCE none reason={r}");
+        for (step, r) in [
+            (S::BoCreate, "v3d-setup-failed-bo-create"),
+            (S::Mmap, "v3d-setup-failed-mmap"),
+            (S::Syncobj, "v3d-setup-failed-syncobj"),
+            (S::Submit, "v3d-calibration-failed-submit"),
+            (S::Export, "v3d-calibration-failed-export"),
+        ] {
+            assert_eq!(
+                reason(Sim {
+                    fail_step: Some(step),
+                    ..Sim::default()
+                }),
+                none(r)
+            );
+        }
+        // The long job does not end within the calibration's wait.
+        assert_eq!(
+            reason(Sim {
+                segment_4096: Duration::from_millis(10),
+                ..Sim::default()
+            }),
+            none("v3d-calibration-failed-timeout")
+        );
+        // Too fast to size.
+        assert_eq!(
+            reason(Sim {
+                segment_4096: Duration::from_nanos(100),
+                ..Sim::default()
+            }),
+            none("v3d-calibration-failed-too-fast")
+        );
+        // The CPU store is never seen: the self-test's release fails.
+        assert_eq!(
+            reason(Sim {
+                release_latency: None,
+                ..Sim::default()
+            }),
+            none("v3d-self-test-failed-release")
+        );
+    }
+
+    #[test]
+    fn a_self_test_job_that_does_not_hold_fails() {
+        let sizing = default_sizing();
+        // A chain that runs out within 50 ms does not hold.
+        let (mut dev, sim) = fake_v3d::new(Sim::default());
+        let short = V3dSizing {
+            segments: 10,
+            ..sizing
+        };
+        assert_eq!(
+            v3d_self_test(&mut dev, short),
+            Err(V3dState::SelfTestFailed("hold"))
+        );
+        assert_eq!(sim.borrow().actions().last(), Some(&V3dCall::Retire(1)));
+        // A release that the GPU sees: the release-to-signal time.
+        let (mut dev, _) = fake_v3d::new(Sim {
+            release_latency: Some(Duration::from_micros(50)),
+            ..Sim::default()
+        });
+        assert_eq!(
+            v3d_self_test(&mut dev, sizing),
+            Ok(Duration::from_micros(50))
+        );
+        // A submit failure in the self-test is a hold failure.
+        let (mut dev, _) = fake_v3d::new(Sim {
+            fail_step: Some(composition_fd::v3d::SetupStep::Submit),
+            ..Sim::default()
+        });
+        assert_eq!(
+            v3d_self_test(&mut dev, sizing),
+            Err(V3dState::SelfTestFailed("hold"))
+        );
+    }
+
+    #[test]
+    fn v3d_points_are_created_in_order_and_released_up_to_the_point() {
+        let (mut s, sim) = v3d();
+        for point in 1..=3 {
+            s.create(point).unwrap();
+        }
+        assert_eq!(s.pending_points(), [1, 2, 3]);
+        s.signal_to(2).unwrap();
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::Release(1),
+                V3dCall::Retire(1),
+                V3dCall::Release(2),
+                V3dCall::Retire(2),
+            ]
+        );
+        assert_eq!(s.pending_points(), [3]);
+        // Repeated or lower calls do nothing.
+        s.signal_to(2).unwrap();
+        s.signal_to(1).unwrap();
+        assert_eq!(sim.borrow().actions().len(), 7);
+        // A point not after the newest pending one is refused, nothing submitted.
+        for bad in [2, 3] {
+            let e = s.create(bad).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        }
+        assert_eq!(sim.borrow().actions().len(), 7);
+        s.create(4).unwrap();
+        assert_eq!(s.pending_points(), [3, 4]);
+    }
+
+    #[test]
+    fn v3d_signal_all_is_idempotent_and_new_points_still_work() {
+        let (mut s, sim) = v3d();
+        s.create(1).unwrap();
+        s.create(2).unwrap();
+        s.signal_all().unwrap();
+        s.signal_all().unwrap();
+        let released = |sim: &Rc<RefCell<Sim>>| {
+            sim.borrow()
+                .actions()
+                .iter()
+                .filter(|c| matches!(c, V3dCall::Release(_)))
+                .count()
+        };
+        assert_eq!(released(&sim), 2);
+        assert!(s.pending_points().is_empty());
+        s.create(3).unwrap();
+        s.signal_to(3).unwrap();
+        assert_eq!(released(&sim), 3);
+        assert!(s.pending_points().is_empty());
+    }
+
+    #[test]
+    fn a_failed_v3d_export_keeps_nothing_and_the_next_point_works() {
+        let (mut s, sim) = v3d();
+        sim.borrow_mut().fail_step = Some(composition_fd::v3d::SetupStep::Export);
+        let e = s.create(1).unwrap_err();
+        assert!(e.to_string().contains("export"), "{e}");
+        // The job was released and retired (by composition-fd), nothing pending.
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::Release(1),
+                V3dCall::Retire(1)
+            ]
+        );
+        assert!(s.pending_points().is_empty());
+        sim.borrow_mut().fail_step = None;
+        s.create(2).unwrap();
+        assert_eq!(s.pending_points(), [2]);
+    }
+
+    #[test]
+    fn a_v3d_fence_that_ran_out_is_reported_as_the_source_limit() {
+        let (mut s, sim) = v3d();
+        s.create(1).unwrap();
+        s.create(2).unwrap();
+        sim.borrow_mut().end(1, 1);
+        let e = s.signal_to(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        assert!(e.to_string().contains("ran out"), "{e}");
+        assert!(e.to_string().contains("limit of the source"), "{e}");
+        assert_eq!(s.pending_points(), [2], "released and forgotten anyway");
+        // At cleanup a run-out is fine.
+        sim.borrow_mut().end(2, 1);
+        s.signal_all().unwrap();
+        assert!(s.pending_points().is_empty());
+        assert_eq!(
+            sim.borrow().actions()[2..],
+            [
+                V3dCall::Release(1),
+                V3dCall::Retire(1),
+                V3dCall::Release(2),
+                V3dCall::Retire(2)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_v3d_hold_is_capped_under_the_run_out() {
+        let (s, _) = v3d();
+        assert_eq!(s.hold_limit_ms(), Some(10_000));
+        assert_eq!(V3D_HOLD_LIMIT_MS, V3D_RUNOUT_MS - V3D_HOLD_MARGIN_MS);
+        assert_eq!(V3D_HANG_CHECK_MS, 500);
+        assert_eq!(hold_over_limit("v3d", 10_000, s.hold_limit_ms()), None);
+        assert_eq!(
+            hold_over_limit("v3d", 12_000, s.hold_limit_ms()).unwrap(),
+            "fence source v3d cannot hold 12000 ms (the hold chain of a v3d job runs out and \
+             the job ends by itself (a signal, not an error) after 12000 ms; holds up to \
+             10000 ms)"
+        );
+    }
+
+    #[test]
+    fn v3d_fail_releases_lower_points_stalls_and_reports_the_errno() {
+        let (mut s, sim) = v3d();
+        for point in 1..=3 {
+            s.create(point).unwrap();
+        }
+        sim.borrow_mut().calls.clear();
+        assert_eq!(
+            s.fail(2).unwrap(),
+            Some(rustix::io::Errno::CANCELED.raw_os_error())
+        );
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                V3dCall::Wait(1, Duration::ZERO),
+                V3dCall::Release(1),
+                V3dCall::Retire(1),
+                V3dCall::Stall(2),
+                V3dCall::Wait(2, V3D_FAIL_WAIT),
+                V3dCall::Retire(2),
+            ]
+        );
+        // The higher point is still pending and still released later.
+        assert_eq!(s.pending_points(), [3]);
+        s.signal_to(3).unwrap();
+        assert!(s.pending_points().is_empty());
+        assert_eq!(sim.borrow().actions().last(), Some(&V3dCall::Retire(3)));
+        assert_eq!(sim.borrow().resets, Some(1));
+    }
+
+    #[test]
+    fn v3d_fail_needs_a_pending_point_and_an_error() {
+        let (mut s, sim) = v3d();
+        let e = s.fail(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        assert!(sim.borrow().calls.is_empty(), "nothing stalled");
+        // Not ended within the wait: TimedOut, and the job is released.
+        sim.borrow_mut().stall_status = 0;
+        s.create(1).unwrap();
+        assert_eq!(s.fail(1).unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert_eq!(
+            sim.borrow().actions()[1..],
+            [V3dCall::Stall(1), V3dCall::Release(1), V3dCall::Retire(1)]
+        );
+        // Ended with a signal (status 1): an error, not a pass.
+        s.create(2).unwrap();
+        sim.borrow_mut().end(2, 1);
+        let e = s.fail(2).unwrap_err();
+        assert!(e.to_string().contains("without an error"), "{e}");
+        assert!(s.pending_points().is_empty());
     }
 }
