@@ -38,3 +38,46 @@ fn rk3588_gives_a_table_for_both_scenes() {
         assert!(out.contains("not measured |"), "{out}");
     }
 }
+
+/// Expected advice per `rk3588-*.scene` (planner only; docs/wp5-trial-scenes-rk3588.md §3).
+#[test]
+fn rk3588_trial_scenes_advice_is_pinned() {
+    let caps = parse_caps(RK3588).unwrap();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/trial-scenes");
+    let expect: [(&str, &[&str]); 7] = [
+        ("fullscreen-afbc", &["plane 33 (zpos 0)"]),
+        ("fullscreen-linear", &["plane 57 (zpos 0)"]),
+        ("gears-single", &["plane 57 (zpos 0)"]),
+        (
+            "gears-trio",
+            &[
+                "plane 57 (zpos 0)",
+                "plane 63 (zpos 1)",
+                "plane 69 (zpos 2)",
+            ],
+        ),
+        ("shm-window", &["plane 57 (zpos 0)"]),
+        (
+            "translucent-panel",
+            &["plane 57 (zpos 0)", "plane 63 (zpos 1)"],
+        ),
+        ("video-nv12", &["plane 57 (zpos 0)", "plane 63 (zpos 1)"]),
+    ];
+    for (name, planes) in expect {
+        let text = std::fs::read_to_string(dir.join(format!("rk3588-{name}.scene"))).unwrap();
+        let scene = parse_scene(&text).unwrap();
+        assert_eq!(scene.output, Some(81), "{name}");
+        let out = render(&caps, &scene, true).unwrap();
+        for p in planes {
+            assert!(out.contains(&format!("| {p} |")), "{name}: {p}\n{out}");
+        }
+        assert!(
+            out.contains(&format!("promoted: {n} of {n} views", n = planes.len())),
+            "{name}\n{out}"
+        );
+        let frames = dir.join(format!("rk3588-{name}.frames.xcheck"));
+        let f = std::fs::read_to_string(frames).unwrap();
+        let layers = text.lines().filter(|l| l.starts_with("layer ")).count();
+        assert_eq!(f.matches("\n  layer buffer=").count(), layers, "{name}");
+    }
+}
