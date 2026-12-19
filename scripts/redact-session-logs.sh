@@ -3,7 +3,8 @@
 # by fixed placeholders. POSIX sh + sed; runs under busybox. See
 # redact-session-logs-README.md.
 #
-# Usage: redact-session-logs.sh [--out DIR] [--host NAME]... [PATH...]
+# Usage: redact-session-logs.sh [--out DIR] [--host NAME]... [--user NAME]...
+#          [PATH...]
 #   PATH   a text file or a directory (searched recursively); with no PATH the
 #          script filters stdin to stdout.
 #   --out DIR   write the redacted copies to DIR (a directory input keeps its
@@ -11,20 +12,24 @@
 #          it the files are rewritten in place.
 #   --host NAME a host name to redact, repeatable; REDACT_HOSTS (blank or comma
 #          separated) adds more.
+#   --user NAME a user name to redact, repeatable; the name is replaced as a
+#          whole word, also inside /home/NAME and /run/user/NAME paths.
 # Exit: 0 done, 2 usage error, 3 a binary file was skipped.
 set -u
 
 usage() {
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
 out=
 hosts=${REDACT_HOSTS:-}
+users=
 while [ $# -gt 0 ]; do
     case $1 in
     --out) [ $# -ge 2 ] || usage; out=$2; shift 2 ;;
     --host) [ $# -ge 2 ] || usage; hosts="$hosts $2"; shift 2 ;;
+    --user) [ $# -ge 2 ] || usage; users="$users $2"; shift 2 ;;
     -h | --help) usage ;;
     --) shift; break ;;
     -*) echo "redact-session-logs: unknown option: $1" >&2; usage ;;
@@ -43,6 +48,18 @@ for h in $(printf '%s\n' "$hosts" | tr ',' ' '); do
     e=$(printf '%s\n' "$h" | sed 's/[][\\.*^$+?(){}|#]/\\&/g')
     for _ in 1 2; do
         printf 's#(^|[^A-Za-z0-9_-])%s([^A-Za-z0-9_-]|$)#\\1<host>\\2#g\n' "$e" >>"$work/hosts.sed"
+    done
+done
+
+# One rule per --user name, same whole-name boundaries as --host (twice, for
+# neighbours), so a path segment (/home/NAME, /run/user/NAME) is a match and
+# a name inside a longer word is not. These run after the user@host rule, so
+# an ssh-style target stays a whole <host>.
+: >"$work/users.sed"
+for u in $(printf '%s\n' "$users" | tr ',' ' '); do
+    e=$(printf '%s\n' "$u" | sed 's/[][\\.*^$+?(){}|#]/\\&/g')
+    for _ in 1 2; do
+        printf 's#(^|[^A-Za-z0-9_-])%s([^A-Za-z0-9_-]|$)#\\1<user>\\2#g\n' "$e" >>"$work/users.sed"
     done
 done
 
@@ -74,6 +91,7 @@ EOF2
         printf '%s\n' "s/(^|[^A-Za-z0-9_])$TX-[A-Za-z0-9]+-[0-9]{8}(\$|[^A-Za-z0-9_])/\\1<host>\\3/g"
     done
     cat "$work/hosts.sed"
+    cat "$work/users.sed"
     printf '%s\n' "s/($SK[^A-Za-z0-9@]{0,4})[0-9]{8}[0-9A-Za-z]*/\\1<serial>/g"
     printf '%s\n' "s/($SK[[:space:]:=#]+)[0-9A-Fa-f]{12,}/\\1<serial>/g"
     printf '%s\n' 's/^[0-9]{8,12}(\r?)$/<serial>\1/'

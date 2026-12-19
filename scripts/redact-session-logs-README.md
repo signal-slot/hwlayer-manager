@@ -7,7 +7,7 @@ POSIX `sh` plus `sed`; it needs no bash, awk or python and is written for
 busybox.
 
 ```
-sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [PATH...]
+sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [--user NAME]... [PATH...]
 ```
 
 - `PATH`: a file, or a directory searched recursively. With no `PATH` the
@@ -19,6 +19,12 @@ sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [PATH...]
   (blank or comma separated) name host names to redact. A name matches as a
   whole word (`NAME.lan` becomes `<host>.lan`, `xNAMEy` is left alone) and is
   case sensitive.
+- `--user NAME` (repeatable) names user names to redact. A name matches as a
+  whole word, also inside `/home/NAME` and `/run/user/NAME` paths given by
+  name (`/home/NAME/.config` becomes `/home/<user>/.config`, `NAME7` and
+  `xNAMEx` are left alone), and is case sensitive. As the login of a
+  `user@host` target the name goes with the target, which stays a whole
+  `<host>`.
 - Options go before the paths.
 - Exit status: 0 done, 2 usage error or missing path, 3 a binary file was
   skipped (it is neither rewritten nor copied; look at it by hand).
@@ -30,6 +36,7 @@ sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [PATH...]
 | `<ip>` | IPv4 dotted quads (also loopback), IPv6 addresses with `::` or eight groups, with a `%zone` suffix |
 | `<mac>` | six hex pairs joined by `:` or by `-` (a time range such as `19:44:22-19:45:12` is not one) |
 | `<host>` | ssh-style targets: a user name, an at sign and a host name or address (the user goes with it), Toradex default host names that embed a board serial (`verdin-<soc>-<8 digits>` and the other families), every `--host`/`REDACT_HOSTS` name |
+| `<user>` | every `--user` name, as a whole word — including inside `/home/NAME` and `/run/user/NAME` path segments |
 | `<uart>` | every path under the device directory whose name starts with tty (USB, ACM, S, ...), the serial by-id and by-path links, and the bare kernel names (S, USB, ACM, AMA, O, MXC, SAC or TCU plus digits, after `tty`) as dmesg prints them. The rpmsg tty node is not a UART but is replaced too, since the rule is the prefix |
 | `<serial>` | the value after `serial`, `Serial Number`, `serial_no`, `serial#` (8 or more digits), a 12 or more digit hex value after the keyword (`/proc/cpuinfo` style), and a line that is only 8 to 12 digits (the output of `cat /proc/device-tree/serial-number`) |
 | `<secret>` | the value after `password=`, `passwd=`, `token=`, `secret=`, `api_key=` |
@@ -52,8 +59,9 @@ hex-looking host name is redacted), as in `check-no-board-secrets.sh`.
 ## Limits
 
 - Only what is listed above. A name nobody told the script about (a host name
-  that is not Toradex-style and not passed with `--host`) is not found;
-  run the two scanners afterwards, as the self-test does.
+  that is not Toradex-style and not passed with `--host`, or a user name not
+  passed with `--user`) is not found; run the two scanners afterwards, as the
+  self-test does.
 - A line that is just a run of 8 to 12 digits is taken for a serial number.
 - `token=` values are redacted wherever they appear, trace lines included,
   because the scanners flag them wherever they appear.
@@ -68,6 +76,7 @@ from documentation addresses (RFC 5737, RFC 3849-style IPv6) and invented
 names, assembled from pieces so the test file itself passes both scanners. It
 checks every placeholder, that clean `SCENE`/`RESULT` lines stay
 byte-identical, `--out` / in place / stdin, `--host` and `REDACT_HOSTS`,
-idempotence, the binary and error exits, and finally commits the redacted
-output into a scratch git repository and runs both scanners on it (they pass),
-and the raw fixture (they must fail).
+`--user` (journal line, `/home` and `/run/user` paths, look-alikes left
+alone), idempotence, and the binary and error exits; finally it commits the
+redacted output into a scratch git repository and runs both scanners on it
+(they pass), and the raw fixture (they must fail).

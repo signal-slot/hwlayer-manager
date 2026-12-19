@@ -29,6 +29,7 @@ by=${sl}dev${sl}serial${sl}by-id${sl}usb-fake_0
 user=ops
 tgt=${user}${at}lab-bench-3
 bh=vexbench9
+who=harbor7
 tdx=verdin-imx95-$((8765 * 10000 + 4321))
 sn=$((7000 * 10000 + 1234))
 key=pass
@@ -64,24 +65,31 @@ echo "$sn" >"$w/in/serial-number"
     echo "ssh $tgt uname -a"
     echo "connected to $bh"
 } >"$w/in/ssh.out"
+{
+    echo "weston[812]: session opened for user $who on seat0"
+    echo "Dec 19 10:00:01 $bh weston[812]: new session c2 of user $who"
+    echo "systemd-logind[800]: Removed user runtime directory /run/user/$who"
+    echo "weston[812]: config /home/$who/.config/weston.ini loaded"
+    echo "${who}7 x${who}y harbor-seven harborboard"
+} >"$w/in/journal.txt"
 printf '\000\001\002binary\000' >"$w/bin.dat"
 cp -R "$w/in" "$w/orig"
 secrets="$ip1 $ip2 $v6 $mac $tty1 $tty2 $by $tdx $sn $bh $tgt hunter-two"
 
 # --- 1: --out leaves the input alone, redacts the copy ---
-sh "$red" --host "$bh" --out "$w/out" "$w/in" 2>/dev/null
+sh "$red" --host "$bh" --user "$who" --out "$w/out" "$w/in" 2>/dev/null
 rc=$?
 [ $rc -eq 0 ] && ok "directory run exits 0" || bad "directory run exit $rc"
 diff -r "$w/in" "$w/orig" >/dev/null && ok "--out leaves inputs untouched" || bad "--out modified inputs"
-for f in clean.log sub/trace.log dmesg.txt serial-number ssh.out; do
+for f in clean.log sub/trace.log dmesg.txt serial-number ssh.out journal.txt; do
     [ -f "$w/out/$f" ] && ok "out/$f written (layout kept)" || bad "out/$f missing"
 done
 all=$w/all.txt
-cat "$w/out/clean.log" "$w/out/sub/trace.log" "$w/out/dmesg.txt" "$w/out/serial-number" "$w/out/ssh.out" >"$all"
+cat "$w/out/clean.log" "$w/out/sub/trace.log" "$w/out/dmesg.txt" "$w/out/serial-number" "$w/out/ssh.out" "$w/out/journal.txt" >"$all"
 for s in $secrets; do
     if has "$all" "$s"; then bad "secret left: $s"; else ok "removed $s"; fi
 done
-for p in '<ip>' '<mac>' '<host>' '<uart>' '<serial>' '<secret>'; do check "placeholder $p present" "$all" "$p"; done
+for p in '<ip>' '<mac>' '<host>' '<uart>' '<serial>' '<secret>' '<user>'; do check "placeholder $p present" "$all" "$p"; done
 
 # --- 2: SCENE/RESULT lines and benign shapes ---
 cmp -s "$w/in/clean.log" "$w/out/clean.log" && ok "clean SCENE/RESULT file byte-identical" || bad "clean.log changed"
@@ -94,6 +102,11 @@ check "bare serial-number file" "$w/out/serial-number" "<serial>"
 check "ssh target" "$w/out/ssh.out" "ssh <host> uname -a"
 check "ipv6" "$w/out/sub/trace.log" "uplink=<ip>"
 check "toradex host name" "$w/out/dmesg.txt" "hostname <host>"
+check "user in a journal line" "$w/out/journal.txt" "session opened for user <user> on seat0"
+check "user and host on one journal line" "$w/out/journal.txt" "Dec 19 10:00:01 <host> weston[812]: new session c2 of user <user>"
+check "user in a /run/user path" "$w/out/journal.txt" "runtime directory /run/user/<user>"
+check "user in a /home path" "$w/out/journal.txt" "config /home/<user>/.config/weston.ini"
+check "look-alike words untouched" "$w/out/journal.txt" "${who}7 x${who}y harbor-seven harborboard"
 
 # --- 3: --host, REDACT_HOSTS, in place, stdin, idempotence, errors ---
 cp "$w/orig/ssh.out" "$w/h1"
@@ -103,8 +116,18 @@ printf 'a %s.lan b\n' "$bh" | sh "$red" --host "$bh" >"$w/h2"
 check "--host before a domain suffix" "$w/h2" "a <host>.lan b"
 printf 'x%sy\n' "$bh" | sh "$red" --host "$bh" >"$w/h3"
 check "--host needs a whole name" "$w/h3" "x${bh}y"
+printf 'x%sy %s7\n' "$who" "$who" | sh "$red" --user "$who" >"$w/u1"
+check "--user needs a whole name" "$w/u1" "x${who}y ${who}7"
+printf 'ssh %s%s%s uname -a\n' "$who" "$at" lab-bench-3 | sh "$red" --user "$who" >"$w/u2"
+check "--user keeps user@host a whole <host>" "$w/u2" "ssh <host> uname -a"
+printf '%s at /home/%s/x\n' "$bh" "$who" | sh "$red" --host "$bh" --user "$who" >"$w/u3"
+check "--host and --user combine" "$w/u3" "<host> at /home/<user>/x"
+printf '%s and ops\n' "$who" | sh "$red" --user "$who" --user ops >"$w/u4"
+check "--user is repeatable" "$w/u4" "<user> and <user>"
 sh "$red" --out "$w/again" "$w/out/dmesg.txt" 2>/dev/null
 cmp -s "$w/out/dmesg.txt" "$w/again/dmesg.txt" && ok "idempotent" || bad "second pass changed output"
+sh "$red" --user "$who" --out "$w/again2" "$w/out/journal.txt" 2>/dev/null
+cmp -s "$w/out/journal.txt" "$w/again2/journal.txt" && ok "idempotent with --user" || bad "second --user pass changed output"
 sh "$red" --out "$w/binout" "$w/bin.dat" 2>/dev/null
 [ $? -eq 3 ] && ok "binary file skipped with exit 3" || bad "binary exit code"
 [ -e "$w/binout/bin.dat" ] && bad "binary written" || ok "binary not written"
