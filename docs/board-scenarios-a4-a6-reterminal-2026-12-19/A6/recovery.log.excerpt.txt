@@ -1,0 +1,22 @@
+harness version=0.1.0 scenario=recovery args="--device /dev/dri/card0 --connector HDMI-A-1 --source master --seconds 25 --trace /tmp/rg.TAB9Tc/scenA6/A6/recovery.trace recovery"
+session scenario=recovery source=master device=/dev/dri/card0 driver=vc4 master=yes profile=generic producers=local
+output index=0 id=102 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+[... lines 4-1519 omitted: plane list and recovery-before commit/latched records ...]
+commit step=recovery-before submission=1495 validate_us=133 commit_us=145 latency_us=16193
+commit step=recovery-before submission=1496 validate_us=128 commit_us=162 latency_us=16197
+commit step=recovery-before submission=1497 validate_us=129 commit_us=143 latency_us=16248
+commit step=recovery-before submission=1498 validate_us=240 commit_us=201 latency_us=15973
+commit step=recovery-before submission=1499 validate_us=196 commit_us=179 latency_us=16061
+commit step=recovery-before submission=1500 validate_us=136 commit_us=148 latency_us=16174
+commit step=recovery-before submission=1501 validate_us=126 commit_us=139 latency_us=16199
+before_loss commits=1501 latched=1501 on_screen=5,6
+loss method=master crtc=102 result=ok crtc_active=false
+loss_attempt step=after-loss report=error:validate:Backend(Platform(13)) after_ms=0 backend_failures=NotMaster{operation:Check,errno:13} device_lost=false pending_latch=false events=-
+master_back other_closed=true result=ok
+loss_attempt step=master-back report=error:commit:Backend(Rejected) after_ms=0 backend_failures=Refused{operation:Commit,errno:22,primary_unused:false} device_lost=false pending_latch=false events=-
+buffers_after_loss states=1:Ready,2:Ready,3:Ready,4:Ready,5:Scanning,6:Scanning,7:Ready,8:Ready busy=5,6
+[... lines 1533-3057 omitted: second session's plane list and recovery-after records ...]
+recovery_result loss=master made=ok first=error:validate:Backend(Platform(13)) first_ms=0 reported=true second=error:commit:Backend(Rejected) still_busy=5,6 last_shown=5,6 not_released=- master_back=ok relatched=1501 pending_at_loss=- crtc_active_end=true
+resources scenario=recovery wall_ms=50272 cpu_user_ms=920 cpu_sys_ms=1530 cpu_pct=4.9 rss_kib=1464 peak_rss_kib=1476
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 1501 commits
+trace lines=18014 failed=0
