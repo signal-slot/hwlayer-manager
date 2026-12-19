@@ -103,6 +103,11 @@
 #                   hold-end at the exit.
 #   --device PATH, --connector NAME, --profile NAME
 #                   passed to the harness unchanged when given
+#   --palette NAME  scene colours, passed unchanged to every harness run of
+#                   every row (A1-A6 and the provoked runs): harness (the
+#                   harness's own) or camera (below full scale, for a camera
+#                   that clips); the name is written as one line to
+#                   OUT/palette (harness when not given)
 #   --hook CMD      command called as `CMD ROW PHASE [LABEL]` around each
 #                   hold, so the caller can take a camera or KVM picture; its
 #                   failure is only noted. hold-start is called once the
@@ -215,6 +220,7 @@ provoke=
 prov_replaced=
 prov_caps=
 prov_only=
+palette=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--out) shift; out=${1:-} ;;
@@ -237,6 +243,7 @@ while [ $# -gt 0 ]; do
 	--device) shift; common="$common --device ${1:-}" ;;
 	--connector) shift; common="$common --connector ${1:-}" ;;
 	--profile) shift; common="$common --profile ${1:-}" ;;
+	--palette) shift; palette=${1:-} ;;
 	--) shift; break ;;
 	-*) echo "unknown option: $1" >&2; exit 2 ;;
 	*) break ;;
@@ -266,7 +273,13 @@ start_wait=${BOARD_SCENARIOS_START_WAIT:-$stop_wait}
 case $start_wait in ''|*[!0-9]*) echo "not a number: BOARD_SCENARIOS_START_WAIT=$start_wait" >&2; exit 2 ;; esac
 a4_pre=${A4_PRE_REVOKE_MS:-3000}
 case $a4_pre in ''|*[!0-9]*) echo "not a number: A4_PRE_REVOKE_MS=$a4_pre" >&2; exit 2 ;; esac
+case $palette in
+'') palette_name=harness ;;
+*[!a-z0-9-]*) echo "unknown palette: $palette" >&2; exit 2 ;;
+*) palette_name=$palette; common="$common --palette $palette" ;;
+esac
 mkdir -p "$out" || exit 2
+echo "$palette_name" > "$out/palette" || exit 2
 
 # fld FILE KIND KEY: value of KEY on the last KIND record (quotes dropped).
 fld() {

@@ -44,6 +44,7 @@ use std::sync::atomic::Ordering;
 
 use composition_drm::DriverProfile;
 
+use crate::draw::Palette;
 use crate::lease::LeaseRequest;
 use crate::provoke::Provoke;
 use crate::record::{blocked_line, verdict_line, Record};
@@ -195,6 +196,8 @@ fn usage() -> String {
          \x20                       was_pending=yes|no`. A buffer without a fence then is passed\n\
          \x20                       back at the engine's release, as without the option\n\
          \x20 --profile <PROFILE>   driver profile: generic, imx95 or imx8mp [default: generic]\n\
+         \x20 --palette <NAME>      scene colours: harness or camera (below full scale, for a\n\
+         \x20                       camera that clips) [default: harness]\n\
          \x20 --seconds <N>         how long to hold each picture for a camera, and the screen after the\n\
          \x20                       revocation in revoke, the commits after the switch in modeset, and\n\
          \x20                       the commits before the loss and after it in recovery\n\
@@ -399,6 +402,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut pre_revoke_ms = 0;
     let mut once = false;
     let mut early_release = false;
+    let mut palette = Palette::HARNESS;
     let mut trace = None;
     let mut check_file = None;
     let mut layer = None;
@@ -481,6 +485,15 @@ fn parse(args: &[String]) -> Result<Command, String> {
                     "imx8mp" => DriverProfile::Imx8mpLcdifv3,
                     other => return Err(format!("--profile: unknown profile {other}")),
                 }
+            }
+            "--palette" if mode == "run" => {
+                let name = value(key)?;
+                palette = Palette::by_name(&name).ok_or_else(|| {
+                    format!(
+                        "--palette: unknown palette {name} (valid: {})",
+                        Palette::NAMES.join(", ")
+                    )
+                })?;
             }
             "--seconds" => {
                 seconds = number(key, value(key)?)?;
@@ -652,6 +665,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
         provoke,
         pre_revoke_ms,
         early_release,
+        palette,
     });
     if fenced {
         let fence_options = fences::FenceOptions::new(
