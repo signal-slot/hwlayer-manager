@@ -159,6 +159,12 @@ pub struct ProbeOptions {
     pub render_node: Option<PathBuf>,
     /// Map the sync-word buffer uncached (`--uncached-sync`); default cached.
     pub uncached_sync: bool,
+    /// `--late-write-ms N`: the cpu-release CPU write comes N ms after the
+    /// submit, once the queue has blocked, instead of right away.
+    pub late_write_ms: Option<u64>,
+    /// `--settle-ms N`: pause N ms before the cpu-release check submits, after
+    /// the previous check's cleanup release has ended its job.
+    pub settle_ms: Option<u64>,
 }
 
 impl Default for ProbeOptions {
@@ -168,8 +174,20 @@ impl Default for ProbeOptions {
             checks: CHECKS.iter().map(|(c, _)| *c).collect(),
             render_node: None,
             uncached_sync: false,
+            late_write_ms: None,
+            settle_ms: None,
         }
     }
+}
+
+/// How the cpu-release check differs from its default, and how it samples
+/// the device's runtime power state. The default changes nothing.
+#[derive(Clone, Copy, Default)]
+pub struct CpuReleaseTuning<'a> {
+    pub late_write_ms: Option<u64>,
+    pub settle_ms: Option<u64>,
+    /// Reads the device's `power/runtime_status`; `None` samples nothing.
+    pub sample: Option<&'a dyn Fn() -> String>,
 }
 
 /// What the command line of `panthor-probe` asks for.
@@ -201,6 +219,13 @@ fn check_list(text: &str) -> Result<Vec<Check>, String> {
     Ok(checks)
 }
 
+fn positive(name: &str, text: &str) -> Result<u64, String> {
+    text.parse::<u64>()
+        .ok()
+        .filter(|&n| n > 0)
+        .ok_or_else(|| format!("{name}: not a positive number: {text}"))
+}
+
 /// Parses the arguments after `panthor-probe`.
 pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut options = ProbeOptions::default();
@@ -228,6 +253,8 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                     .ok_or_else(|| format!("--hold-ms: not a positive number: {text}"))?;
             }
             "--uncached-sync" if inline.is_none() => options.uncached_sync = true,
+            "--late-write-ms" => options.late_write_ms = Some(positive(key, &value(key)?)?),
+            "--settle-ms" => options.settle_ms = Some(positive(key, &value(key)?)?),
             "--checks" => options.checks = check_list(&value(key)?)?,
             "--render-node" => options.render_node = Some(PathBuf::from(value(key)?)),
             other => return Err(format!("panthor-probe: unknown argument {other}")),
@@ -241,6 +268,7 @@ pub fn usage() -> String {
     let mut text = String::from(
         "Panthor probe: drm-harness panthor-probe [--hold-ms <N>] [--checks <LIST>]\n\
          \x20      [--render-node <PATH>] [--uncached-sync]\n\
+         \x20      [--late-write-ms <N>] [--settle-ms <N>]\n\
          \x20 First checks of a panthor GPU wait job (docs/fences/panthor-producer-\n\
          \x20 nanopc-t6-2026-12-15.md section 6 item 7, section 9). Opens only the panthor\n\
          \x20 render node, never a card node or a display. Checks, run in this order:\n",
@@ -257,6 +285,12 @@ pub fn usage() -> String {
          \x20                       whose driver is panthor\n\
          \x20 --uncached-sync       map the sync-word buffer uncached (MAP_UNCACHED); every\n\
          \x20                       line carries mapping=cached|uncached [default: cached]\n\
+         \x20 --late-write-ms <N>   cpu-release: write from the CPU N ms after the submit\n\
+         \x20                       (queue blocked) [default: right away]\n\
+         \x20 --settle-ms <N>       cpu-release: pause N ms first, after the previous\n\
+         \x20                       check's cleanup release ended its job [default: 0]\n\
+         \x20 cpu-release also prints value_end= (sync word at the end of the wait) and,\n\
+         \x20 when the node's power/runtime_status is readable, rpm_before= rpm_after=.\n\
          \x20 Output: a FENCE-SOURCE line, then per check `PANTHOR-PROBE <check>\n\
          \x20 PASS|FAIL|BLOCKED <key=value ...>`; status is the sync_file status (1\n\
          \x20 signalled, 0 pending, negative an error). Without a usable device every\n\
@@ -494,7 +528,18 @@ fn submit<D: ProbeDevice>(dev: &mut D, point: u64) -> Result<D::Fence, Outcome> 
 }
 
 /// Runs `check` on `dev`.
+#[cfg(test)]
 pub fn run_check<D: ProbeDevice>(dev: &mut D, check: Check, hold_ms: u64) -> Outcome {
+    run_check_tuned(dev, check, hold_ms, &CpuReleaseTuning::default())
+}
+
+/// [`run_check`] with the cpu-release options of `tuning`.
+pub fn run_check_tuned<D: ProbeDevice>(
+    dev: &mut D,
+    check: Check,
+    hold_ms: u64,
+    tuning: &CpuReleaseTuning<'_>,
+) -> Outcome {
     if check == Check::Hold {
         if let Some(reason) = fence_source::hold_over_limit(
             "panthor",
@@ -510,6 +555,9 @@ pub fn run_check<D: ProbeDevice>(dev: &mut D, check: Check, hold_ms: u64) -> Out
     if !group_usable(dev) {
         return (Word::Blocked, "reason=panthor-group-unusable".to_string());
     }
+    if let (Check::CpuRelease, Some(n)) = (check, tuning.settle_ms) {
+        std::thread::sleep(Duration::from_millis(n));
+    }
     let point = dev.next_point();
     let fence = match submit(dev, point) {
         Ok(f) => f,
@@ -518,7 +566,7 @@ pub fn run_check<D: ProbeDevice>(dev: &mut D, check: Check, hold_ms: u64) -> Out
     let (word, words) = match check {
         Check::Hold => hold(dev, &fence, hold_ms),
         Check::GpuRelease => gpu_release(dev, &fence, point),
-        Check::CpuRelease => cpu_release(dev, &fence, point),
+        Check::CpuRelease => cpu_release(dev, &fence, point, tuning),
         Check::DestroyStatus => destroy_status(dev, &fence),
         Check::TimeoutHold => timeout_hold(dev, &fence, point),
     };
@@ -621,22 +669,39 @@ fn gpu_release<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (Wo
     }
 }
 
-fn cpu_release<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (Word, Vec<String>) {
+fn cpu_release<D: ProbeDevice>(
+    dev: &mut D,
+    fence: &D::Fence,
+    point: u64,
+    tuning: &CpuReleaseTuning<'_>,
+) -> (Word, Vec<String>) {
     if let Err(r) = pending_first(dev, fence) {
         return r;
     }
+    if let Some(n) = tuning.late_write_ms {
+        std::thread::sleep(Duration::from_millis(n));
+    }
+    let rpm_before = tuning.sample.map(|f| f());
     let start = Instant::now();
     dev.release_cpu(point);
     let value = dev.read_value();
-    match dev.wait(fence, CPU_RELEASE_BOUND) {
+    let waited = dev.wait(fence, CPU_RELEASE_BOUND);
+    let value_end = dev.read_value();
+    let rpm_after = tuning.sample.map(|f| f());
+    let extra = window_words(tuning, value_end, rpm_before, rpm_after);
+    match waited {
         Ok(1) => (
             Word::Pass,
-            vec![
-                "signalled=yes".to_string(),
-                format!("signal_ms={}", ms(start.elapsed())),
-                "status=1".to_string(),
-                format!("value={value}"),
-            ],
+            [
+                vec![
+                    "signalled=yes".to_string(),
+                    format!("signal_ms={}", ms(start.elapsed())),
+                    "status=1".to_string(),
+                    format!("value={value}"),
+                ],
+                extra,
+            ]
+            .concat(),
         ),
         Ok(0) => {
             // Not ended by the write alone: a result. Then a GPU job, whose
@@ -646,6 +711,7 @@ fn cpu_release<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (Wo
                 format!("within_ms={}", CPU_RELEASE_BOUND.as_millis()),
                 format!("value={value}"),
             ];
+            words.extend(extra);
             let gpu = Instant::now();
             let word = match dev.release_gpu(point) {
                 Err(e) => {
@@ -672,16 +738,44 @@ fn cpu_release<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (Wo
         }
         Ok(s) => (
             Word::Fail,
-            vec![
-                format!("ended_ms={}", ms(start.elapsed())),
-                format!("status={s}"),
-            ],
+            [
+                vec![
+                    format!("ended_ms={}", ms(start.elapsed())),
+                    format!("status={s}"),
+                ],
+                extra,
+            ]
+            .concat(),
         ),
         Err(e) => (
             Word::Fail,
-            vec![format!("status=unreadable-{}", err_word(&e))],
+            [vec![format!("status=unreadable-{}", err_word(&e))], extra].concat(),
         ),
     }
+}
+
+/// The keys added after the cpu-release window: the options in force, the
+/// sync word read back at the end of the window, the runtime power state.
+fn window_words(
+    tuning: &CpuReleaseTuning<'_>,
+    value_end: u64,
+    before: Option<String>,
+    after: Option<String>,
+) -> Vec<String> {
+    let mut words = vec![format!("value_end={value_end}")];
+    if let Some(n) = tuning.late_write_ms {
+        words.push(format!("late_write_ms={n}"));
+    }
+    if let Some(n) = tuning.settle_ms {
+        words.push(format!("settle_ms={n}"));
+    }
+    if let Some(s) = before {
+        words.push(format!("rpm_before={s}"));
+    }
+    if let Some(s) = after {
+        words.push(format!("rpm_after={s}"));
+    }
+    words
 }
 
 fn destroy_status<D: ProbeDevice>(dev: &mut D, fence: &D::Fence) -> (Word, Vec<String>) {
@@ -831,9 +925,25 @@ fn timeout_hold<D: ProbeDevice>(dev: &mut D, fence: &D::Fence, point: u64) -> (W
 
 /// Runs the checks of `options` on `dev` in order, handing each outcome to
 /// `emit` as soon as it is known, and returns them all.
+#[cfg(test)]
 pub fn run_checks<D: ProbeDevice>(
     dev: &mut D,
     options: &ProbeOptions,
+    mut emit: impl FnMut(Check, &Outcome),
+) -> Vec<(Check, Outcome)> {
+    let tuning = CpuReleaseTuning {
+        late_write_ms: options.late_write_ms,
+        settle_ms: options.settle_ms,
+        sample: None,
+    };
+    run_checks_tuned(dev, options, &tuning, &mut emit)
+}
+
+/// [`run_checks`] with `tuning` (its option fields are used as given).
+pub fn run_checks_tuned<D: ProbeDevice>(
+    dev: &mut D,
+    options: &ProbeOptions,
+    tuning: &CpuReleaseTuning<'_>,
     mut emit: impl FnMut(Check, &Outcome),
 ) -> Vec<(Check, Outcome)> {
     let mut dev = Recorded::new(dev);
@@ -841,7 +951,7 @@ pub fn run_checks<D: ProbeDevice>(
         .checks
         .iter()
         .map(|&check| {
-            let outcome = run_check(&mut dev, check, options.hold_ms);
+            let outcome = run_check_tuned(&mut dev, check, options.hold_ms, tuning);
             emit(check, &outcome);
             (check, outcome)
         })
@@ -913,12 +1023,26 @@ pub fn main(args: &[String]) -> ExitCode {
                 gpu.csf_id,
                 options.hold_ms
             );
-            let results = run_checks(&mut device, &options, |check, (word, details)| {
-                println!(
-                    "{}",
-                    line_mapped(check, *word, details, options.uncached_sync)
+            let status_path = node.as_deref().and_then(|n| {
+                composition_fd::panthor::runtime_status_path(
+                    Path::new(composition_fd::vgem::SYS_CLASS_DRM),
+                    n,
                 )
             });
+            let sample =
+                move || composition_fd::panthor::read_runtime_status(status_path.as_deref());
+            let tuning = CpuReleaseTuning {
+                late_write_ms: options.late_write_ms,
+                settle_ms: options.settle_ms,
+                sample: Some(&sample),
+            };
+            let results =
+                run_checks_tuned(&mut device, &options, &tuning, |check, (word, details)| {
+                    println!(
+                        "{}",
+                        line_mapped(check, *word, details, options.uncached_sync)
+                    )
+                });
             // Release whatever is left, then destroy the group; dropping the
             // device destroys the VM and the buffer and closes the node.
             let last = device.read_value() + 1;
@@ -1289,6 +1413,63 @@ mod tests {
         assert!(d.starts_with("signalled=yes signal_ms="), "{d}");
         assert!(!dev.ops.contains(&Op::Cancel));
         assert!(dev.none_pending());
+    }
+
+    #[test]
+    fn panthor_probe_new_option_parse() {
+        let o = run_opts(&[]);
+        assert!(o.late_write_ms.is_none() && o.settle_ms.is_none());
+        let o = run_opts(&["--late-write-ms", "50", "--settle-ms=200"]);
+        assert_eq!((o.late_write_ms, o.settle_ms), (Some(50), Some(200)));
+        for bad in [
+            &["--late-write-ms"][..],
+            &["--late-write-ms", "0"],
+            &["--settle-ms", "x"],
+            &["--settle-ms=-1"],
+        ] {
+            assert!(parse(&args(bad)).is_err(), "{bad:?}");
+        }
+        let u = usage();
+        for key in [
+            "--late-write-ms",
+            "--settle-ms",
+            "value_end=",
+            "rpm_before=",
+        ] {
+            assert!(u.contains(key), "{key}");
+        }
+    }
+
+    #[test]
+    fn panthor_probe_window_keys_are_appended() {
+        let mut dev = Fake::new();
+        let sample = || "active".to_string();
+        let tuning = CpuReleaseTuning {
+            late_write_ms: Some(1),
+            settle_ms: Some(1),
+            sample: Some(&sample),
+        };
+        let (w, d) = run_check_tuned(&mut dev, Check::CpuRelease, 1000, &tuning);
+        assert_eq!(w, Word::Pass, "{d}");
+        assert!(
+            d.starts_with("signalled=no within_ms=2000 value=1 value_end=1"),
+            "{d}"
+        );
+        assert!(
+            d.contains("late_write_ms=1 settle_ms=1 rpm_before=active rpm_after=active"),
+            "{d}"
+        );
+        assert!(d.contains("then_gpu_signal_ms="), "{d}");
+        let mut dev = Fake::new();
+        dev.cpu_wakes = true;
+        let (_, d) = run_check_tuned(&mut dev, Check::CpuRelease, 1000, &tuning);
+        assert!(d.starts_with("signalled=yes signal_ms="), "{d}");
+        assert!(d.contains("value=1 value_end=1 late_write_ms=1"), "{d}");
+        // Without options the default line gains only value_end.
+        let mut dev = Fake::new();
+        let (_, d) = run_check(&mut dev, Check::CpuRelease, 1000);
+        assert!(d.contains("value=1 value_end=1 then_gpu"), "{d}");
+        assert!(!d.contains("rpm_") && !d.contains("late_write"), "{d}");
     }
 
     #[test]

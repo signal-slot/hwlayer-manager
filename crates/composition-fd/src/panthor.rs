@@ -660,6 +660,29 @@ pub fn find_render_node(
     Ok(nodes.into_iter().next().map(|(_, name)| dev_dri.join(name)))
 }
 
+/// The `power/runtime_status` file of the device behind the render node
+/// `node`, reached through the node's `device` link under `sys_class_drm`.
+/// `None` when `node` has no file name.
+pub fn runtime_status_path(sys_class_drm: &Path, node: &Path) -> Option<PathBuf> {
+    let name = node.file_name()?;
+    Some(
+        sys_class_drm
+            .join(name)
+            .join("device")
+            .join("power")
+            .join("runtime_status"),
+    )
+}
+
+/// The trimmed text of the file at `path` (a read-only file read), or
+/// `unreadable` when there is no path or the read fails.
+pub fn read_runtime_status(path: Option<&Path>) -> String {
+    path.and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|t| t.trim().replace(char::is_whitespace, "_"))
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| "unreadable".to_string())
+}
+
 /// The 64-bit CSF instructions this module emits, encoded from the field
 /// layouts of Mesa's `genxml` (`src/panfrost/genxml/v10.xml`, mesa-26.3.2),
 /// with the register rules of `cs_builder.h`. Pure functions, host-tested
@@ -1528,6 +1551,28 @@ fn check_registers(info: &GpuInfo) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn panthor_runtime_status_path_and_read() {
+        let p = runtime_status_path(
+            Path::new("/sys/class/drm"),
+            Path::new("/dev/dri/renderD129"),
+        )
+        .unwrap();
+        assert_eq!(
+            p,
+            Path::new("/sys/class/drm/renderD129/device/power/runtime_status")
+        );
+        assert!(runtime_status_path(Path::new("/s"), Path::new("/")).is_none());
+        let dir = std::env::temp_dir().join(format!("rs-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("runtime_status");
+        std::fs::write(&f, "suspended\n").unwrap();
+        assert_eq!(read_runtime_status(Some(&f)), "suspended");
+        assert_eq!(read_runtime_status(Some(&dir.join("none"))), "unreadable");
+        assert_eq!(read_runtime_status(None), "unreadable");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     use super::cs::*;
     use super::*;
     use std::mem::{align_of, offset_of, size_of};
