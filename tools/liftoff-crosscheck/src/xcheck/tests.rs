@@ -1,3 +1,7 @@
+// provenance: synthetic 2026-11-28
+// The xcheck text below is hand-written for unit tests, not recorded from a
+// board; "NanoPC-T6" and similar names are only labels.
+
 use super::*;
 
 const BASE: &str = "\
