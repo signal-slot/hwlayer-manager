@@ -167,9 +167,13 @@ Tally (observed 2026-12-19, all `mapping=cached`):
   `signalled=no` **13 of 13**. The value read was always 3, and a GPU release then
   ended the wait in 1.321 to 2.162 ms.
 - Alone: `signalled=yes` **3 of 3**, in 0.663 to 0.960 ms, value 1.
-- With the NanoPC-T6-2's 2026-12-15 runs (2 `no` in 6), this is now 15 `no` in 22
-  probe runs across the two boards. The check passes in every run, because a GPU
-  release always ends the wait.
+- With the NanoPC-T6-2's 2026-12-15 runs, the cached after-GPU-write total is 19 `no`
+  in 22 runs across the two boards (T6 13 of 13; T6-2 6 of 9, rerun included). The
+  check passes in every run, because a GPU release always ends the wait.
+- Correction, 2026-12-19: an earlier version of this page said "15 `no` in 22 probe
+  runs". That counted only the first six T6-2 lines (2 `no`). The recount with the
+  T6-2 rerun is in
+  [panthor-cpu-release-investigation-2026-12-19.md](panthor-cpu-release-investigation-2026-12-19.md).
 
 ### VERDICT lines, `fences --fence-source panthor --hold-ms 3000`
 
