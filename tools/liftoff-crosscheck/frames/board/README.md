@@ -213,13 +213,17 @@ Board run: `docs/liftoff-board-reterminal-2026-12-14.md` (TEST_ONLY only,
 plain mode, observed 2026-12-14). No fake-driver replay of this file was
 made.
 
-## nanopc-t6-rk3588-cluster-scaling.xcheck (11 frames) — not yet run on a board
+## nanopc-t6-rk3588-cluster-scaling.xcheck (11 frames) — run on a board, TEST_ONLY
 
 The Cluster 4x scaling check of leads L-c and L-d
 (`docs/liftoff-harness-leads-status.md`;
 `docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §3 and §8), written
-2026-12-18. **Not yet run on a board: no line of this file is a board
-result.** For `c/real/driver_real.c` only (`TEST_ONLY`); it carries
+2026-12-18. Board run: a zeroed, dumb-backed AFBC frame-layer buffer passed ADDFB2 and
+`TEST_ONLY` on Cluster0, and the kernel accepted up to 8x up and down scaling
+on Cluster0 at `TEST_ONLY`, so it does not enforce the Cluster 4x figure there
+(observed (nanopc-t6, 2026-12-18),
+`../../../../docs/liftoff-board-nanopc-t6-cluster-afbc-2026-12-18.md`; only
+Cluster0 was tried, a `TEST_ONLY` accept is not a picture). For `c/real/driver_real.c` only (`TEST_ONLY`); it carries
 `liftoff-afbc-layers on` (`c/real/PROTOCOL-real.md`, "AFBC frame-layer
 opt-in"), which the fake driver refuses as an unknown record, so this file
 has no fake-driver replay.
