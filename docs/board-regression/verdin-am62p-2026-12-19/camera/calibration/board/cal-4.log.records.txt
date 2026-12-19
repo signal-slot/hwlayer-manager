@@ -1,0 +1,29 @@
+harness version=0.1.0 scenario=recovery args="--device /dev/dri/card0 --palette camera --source master --seconds 40 recovery"
+session scenario=recovery source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+hold step=recovery-before seconds=40
+step label=recovery-before width=1024 height=600 seconds=40 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=recovery-before layer=0 buffer=5 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=recovery-before layer=1 buffer=6 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=recovery-before layers=2 assigned=2 planes=31,41
+before_loss commits=2359 latched=2359 on_screen=5,6
+loss method=master crtc=38 result=ok crtc_active=false
+loss_attempt step=after-loss report=error:validate:Backend(Platform(13)) after_ms=0 backend_failures=NotMaster{operation:Check,errno:13} device_lost=false pending_latch=false events=-
+master_back other_closed=true result=ok
+loss_attempt step=master-back report=error:commit:Backend(Rejected) after_ms=0 backend_failures=Refused{operation:Commit,errno:22,primary_unused:false} device_lost=false pending_latch=false events=-
+buffers_after_loss states=1:Ready,2:Ready,3:Ready,4:Ready,5:Scanning,6:Scanning,7:Ready,8:Ready busy=5,6
+session scenario=recovery source=master device=/dev/dri/card0 driver=tidss master=yes profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+hold step=recovery-after seconds=40
+step label=recovery-after width=1024 height=600 seconds=40 expect="green full screen with white edge, yellow rectangle with blue edge on top in the middle"
+assign step=recovery-after layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=recovery-after layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=recovery-after layers=2 assigned=2 planes=31,41
+recovery_result loss=master made=ok first=error:validate:Backend(Platform(13)) first_ms=0 reported=true second=error:commit:Backend(Rejected) still_busy=5,6 last_shown=5,6 not_released=- master_back=ok relatched=2360 pending_at_loss=- crtc_active_end=true
+resources scenario=recovery wall_ms=80181 cpu_user_ms=2180 cpu_sys_ms=6440 cpu_pct=10.8 rss_kib=1468 peak_rss_kib=1468
+VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 2360 commits
+harness exit 0

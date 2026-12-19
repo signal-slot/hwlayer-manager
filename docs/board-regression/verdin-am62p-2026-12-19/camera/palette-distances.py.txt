@@ -1,0 +1,50 @@
+# Measure the camera-palette red, yellow and white in rectified pictures, away from the lamp
+# glare, and print their pairwise RGB distances (Euclidean) against each other and the palette.
+# Red: box x 445-465, y 250-380 of a two-planes picture (left part of the top plane, clear of
+# the glare and its halo, 20+ px inside the yellow frame). Yellow: the same box of a
+# recovery-after picture. White: the rotate band of a revoke picture on the bottom plane
+# (rows 250-400, x 250-350), per row the pixels whose three channels are all above 130,
+# 2 px trimmed each side. Boxes are in the stored (upside-down) 1024x600 picture.
+# usage: python3 -I palette-distances.py SCRIPTS_DIR red=PIC[,PIC] yellow=PIC[,PIC] white=PIC[,PIC]
+import sys, math
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+def load(p):
+    w, h, px = j.decode_jpeg(open(p, "rb").read()); return w, px
+def box(p, x0, y0, x1, y1):
+    w, px = load(p); s = [0, 0, 0]; n = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            i = (y * w + x) * 3
+            for c in range(3): s[c] += px[i + c]
+            n += 1
+    return [v / n for v in s], n
+def band(p, x0, x1, y0, y1, t=130):
+    w, px = load(p); s = [0, 0, 0]; n = 0; rows = 0
+    for y in range(y0, y1):
+        xs = [x for x in range(x0, x1) if min(px[(y*w+x)*3:(y*w+x)*3+3]) > t]
+        if len(xs) < 8: continue
+        rows += 1
+        for x in range(xs[0] + 2, xs[-1] - 1):
+            i = (y * w + x) * 3
+            for c in range(3): s[c] += px[i + c]
+            n += 1
+    return [v / n for v in s], n
+col = {}
+for a in sys.argv[2:]:
+    k, ps = a.split("=", 1); vals = []
+    for p in ps.split(","):
+        m, n = band(p, 250, 350, 250, 400) if k == "white" else box(p, 445, 250, 465, 380)
+        print("%-6s %s: %.1f,%.1f,%.1f (%d pixels)" % (k, p.rsplit("/", 1)[-1], *m, n))
+        vals.append(m)
+    col[k] = [sum(v[i] for v in vals) / len(vals) for i in range(3)]
+    print("%-6s mean: %.1f,%.1f,%.1f" % (k, *col[k]))
+pal = {"red": (160, 8, 8), "yellow": (160, 144, 0), "white": (128, 128, 128)}
+def d(a, b): return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
+print("pair distances (measured):")
+for a, b in (("red", "yellow"), ("red", "white"), ("yellow", "white")):
+    if a in col and b in col:
+        print("  %s - %s %.1f   (palette %.1f)" % (a, b, d(col[a], col[b]), d(pal[a], pal[b])))
+print("measured against the camera palette value:")
+for k in col:
+    print("  %s %.1f from %s" % (k, d(col[k], pal[k]), ",".join(str(v) for v in pal[k])))
