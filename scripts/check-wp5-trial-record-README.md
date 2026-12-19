@@ -15,12 +15,15 @@ Exit status: 0 all clean, 1 at least one failure, 2 no argument or missing file.
 1. File name is `wp5-trial-<board>-<YYYY-MM-DD>.md` (board: lower-case letters,
    digits, `-`) and the date is a real calendar date (leap years honoured).
 2. The record either says `blocked by image` or has a §4 table.
-   - Blocked: it needs a heading containing `read-only look`, and no §4 table
-     (the record shows the read-only look and nothing else). No other rule
-     below applies.
+   - Blocked: it needs a heading containing `read-only look` or `observed`
+     (this repository writes the read-only look as an `Observed <date>`
+     section), and no §4 table — the record shows the read-only look and
+     nothing else. No other rule below applies.
    - Otherwise: at least one table whose header line is exactly
      `| view | compositor: plane or renderer | advise: plane or compose | same? | kernel accepts advice (TEST_ONLY)? |`,
-     with at least one row. Every row has 5 cells.
+     with at least one row. Every row has 5 cells. Only the markdown separator
+     row (dashes, colons and pipes) is skipped; a table written without one has
+     its first line counted as a data row.
 3. A row whose last cell says `not measured` is a failure unless a line
    containing `TEST_ONLY not run` is in the same section (between the same two
    headings, any level).
