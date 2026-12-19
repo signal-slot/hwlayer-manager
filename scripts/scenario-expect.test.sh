@@ -302,5 +302,41 @@ if grep -q 'VERDICT: PASS' "$root/g.log"; then ok "combos: same picture passes";
 py "$cam" "$root/hold.ppm" "$root/combos.json" --compare "$root/blank.ppm" > "$root/w.log" 2>&1
 if grep -q 'VERDICT: FAIL' "$root/w.log"; then ok "combos: changed picture fails"; else bad "combos: changed picture"; fi
 
+# --palette: harness is the default (same bytes), camera has the camera colours,
+# an unknown name exits 2.
+for sc in two-planes rotate revoke recovery; do
+	py "$tool" --scenario $sc > "$root/pd-$sc.json"
+	py "$tool" --scenario $sc --palette harness > "$root/ph-$sc.json"
+	py "$tool" --scenario $sc --palette camera > "$root/pc-$sc.json"
+	if cmp -s "$root/pd-$sc.json" "$root/ph-$sc.json" && ! cmp -s "$root/pd-$sc.json" "$root/pc-$sc.json"; then
+		ok "$sc: --palette harness is the default, camera differs"
+	else bad "$sc: palette default"; fi
+done
+if python3 -c '
+import json, sys
+d = sys.argv[1]
+def cols(n):
+    return sorted(tuple(r["expect"]) for r in json.load(open(d + "/pc-" + n + ".json"))["regions"])
+assert (0, 24, 96) in cols("two-planes") and (160, 8, 8) in cols("two-planes")
+assert (0, 24, 96) in cols("rotate") and (160, 8, 8) in cols("rotate")
+assert (0, 24, 96) in cols("revoke") and (160, 8, 8) in cols("revoke")
+assert (8, 144, 8) in cols("recovery") and (160, 144, 0) in cols("recovery")
+for n in ("two-planes", "rotate", "revoke", "recovery"):
+    assert not {(0, 32, 128), (224, 16, 16), (240, 224, 0), (255, 255, 255)} & set(cols(n)), n
+' "$root"; then ok "camera palette colours in two-planes, rotate, revoke, recovery"
+else bad "camera palette colours"; fi
+python3 -I "$tool" --scenario move --palette camera | python3 -c '
+import json, sys
+c = [r["expect"] for r in json.load(sys.stdin)["regions"]]
+assert c == [[28, 28, 28]] * 2, c' && ok "move: camera checker mean" || bad "move camera"
+py "$tool" --scenario zorder-alpha --step plane-alpha-50 --palette camera | python3 -c '
+import json, sys
+c = [r["expect"] for r in json.load(sys.stdin)["regions"]]
+assert [80, 4, 4] in c and [84, 76, 8] in c, c' && ok "zorder-alpha: camera mixes" || bad "zorder-alpha camera"
+py "$tool" --scenario two-planes --palette neon > /dev/null 2>&1
+[ $? -eq 2 ] && ok "unknown palette exits 2" || bad "unknown palette"
+py "$tool" --scenario two-planes --palette > /dev/null 2>&1
+[ $? -eq 2 ] && ok "--palette without a value exits 2" || bad "palette without value"
+
 [ $fail -eq 0 ] && echo "all ok"
 exit $fail

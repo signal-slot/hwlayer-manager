@@ -273,6 +273,116 @@ if has ownexp "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && has ownexp "
 	ok "RUNDIR/expect wins over generated EXPECTs"
 else bad "RUNDIR/expect"; cat "$root/ownexp.sum"; fi
 
+# Scene palette (--palette, RUNDIR/palette). A run whose pictures are drawn in
+# the camera palette passes with it and fails with the harness colours; the
+# summary records PALETTE and compare shows a change.
+cat > "$root/recolour.py" <<'P'
+import sys
+# harness -> camera palette (scenario-expect.py PALETTES), exact matches only
+m = {(0x00, 0x20, 0x80): (0x00, 0x18, 0x60), (0xE0, 0x10, 0x10): (0xA0, 0x08, 0x08),
+     (0x10, 0xC0, 0x10): (0x08, 0x90, 0x08), (0xF0, 0xE0, 0x00): (0xA0, 0x90, 0x00),
+     (0xFF, 0xFF, 0xFF): (0x80, 0x80, 0x80)}
+d = open(sys.argv[1], "rb").read()
+i = d.index(b"255\n") + 4
+body = bytearray(d[i:])
+for k in range(0, len(body), 3):
+    body[k:k + 3] = bytes(m.get(tuple(body[k:k + 3]), tuple(body[k:k + 3])))
+open(sys.argv[2], "wb").write(d[:i] + body)
+P
+for k in two-planes recovered revoke; do
+	py "$root/recolour.py" "$root/$k.ppm" "$root/$k-pal.ppm"
+	py "$root/recolour.py" "$root/$k-cam.ppm" "$root/$k-cam-pal.ppm"
+done
+palrun() { # DIR KIND-SUFFIX: a make_run whose pictures are the camera palette
+	make_run "$1" ${2:+camera}
+	for pp in "$1"/pictures/*.png; do
+		for k in two-planes recovered revoke; do
+			cmp -s "$pp" "$root/$k$3.ppm" && cp "$root/$k$3-pal.ppm" "$pp"
+		done
+	done
+}
+palrun "$root/pal" "" ""
+judge palh "$root/pal" --capture kvm --width $W --height $H
+judge palc "$root/pal" --capture kvm --width $W --height $H --palette camera
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has palc "ROW $r $ALLPASS" && n=$((n + 1)); done
+if [ $n -eq 6 ] && [ $jrc -eq 0 ] && has palc "PALETTE camera" &&
+	has palh "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && has palh "PALETTE harness"; then
+	ok "palette: camera-palette pictures pass with --palette camera, fail with harness"
+else bad "palette camera (exit $jrc, $n rows)"; cat "$root/palc.sum"; fi
+echo camera > "$root/pal/palette"
+judge palf "$root/pal" --capture kvm --width $W --height $H
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has palf "ROW $r $ALLPASS" && n=$((n + 1)); done
+if [ $n -eq 6 ] && has palf "PALETTE camera"; then ok "palette: RUNDIR/palette is read"
+else bad "RUNDIR/palette"; fi
+judge palo "$root/pal" --capture kvm --width $W --height $H --palette harness
+if has palo "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL" && has palo "PALETTE harness"; then
+	ok "palette: --palette overrides RUNDIR/palette"
+else bad "--palette override"; fi
+# A colours file is applied after the palette: a value equal to the palette's
+# keeps A1 passing, a different one for the camera-drawn blue fails it.
+printf '0 24 96 blue bottom plane\n' > "$root/pal.col"
+judge palcol "$root/pal" --capture kvm --width $W --height $H --palette camera --colours "$root/pal.col"
+if has palcol "ROW A1 $ALLPASS"; then ok "palette: a colours file is applied after the palette"
+else bad "colours over palette"; fi
+printf '0 32 224 blue bottom plane\n' > "$root/pal2.col"
+judge palcol2 "$root/pal" --capture kvm --width $W --height $H --palette camera --colours "$root/pal2.col"
+if has palcol2 "ROW A1 log=PASS picture=FAIL trace=PASS row=FAIL"; then
+	ok "palette: a colours file wins over the palette"
+else bad "colours file wins"; fi
+# The camera path with camera-palette pictures.
+palrun "$root/palcam" camera -cam
+judge palcam "$root/palcam" --capture camera --corners $CORNERS --width $W --height $H --palette camera
+n=0
+for r in A1 A2 A3 A4 A5 A6; do has palcam "ROW $r $ALLPASS" && n=$((n + 1)); done
+[ $n -eq 6 ] && ok "palette: camera capture path, camera palette, every row PASS" || bad "camera path palette"
+# (b) the default stays as before: no palette file, no option = harness.
+if has good "PALETTE harness" && has cam "PALETTE harness"; then ok "palette: default is harness"
+else bad "default palette"; fi
+# A summary without a PALETTE line (a committed baseline) reads as harness.
+grep -v '^PALETTE ' "$root/good.sum" > "$root/nopal.baseline"
+if sh "$tool" compare "$root/good.sum" "$root/nopal.baseline" > "$root/cmpn.out" &&
+	sh "$tool" compare "$root/nopal.baseline" "$root/good.sum" > "$root/cmpn2.out"; then
+	ok "palette: a baseline without PALETTE reads as harness"
+else bad "baseline without PALETTE"; cat "$root/cmpn.out"; fi
+if ! sh "$tool" compare "$root/palc.sum" "$root/nopal.baseline" > "$root/cmpc.out" &&
+	grep -q 'CHANGED PALETTE: baseline=harness run=camera' "$root/cmpc.out"; then
+	ok "palette: compare shows a palette change"
+else bad "compare palette change"; cat "$root/cmpc.out"; fi
+# expect --palette writes camera colours.
+sh "$tool" expect "$root/pe" --capture kvm --palette camera || bad "expect --palette"
+if grep -q '"expect"' "$root/pe/A1.json" && py - "$root/pe/A1.json" <<'P'
+import json, sys
+c = [r["expect"] for r in json.load(open(sys.argv[1]))["regions"]]
+assert [0, 24, 96] in c and [160, 8, 8] in c, c
+P
+then ok "palette: expect --palette camera"; else bad "expect --palette camera"; fi
+# (d) camera-check with the generated EXPECT separates camera yellow from white
+# (recovery, after: top plane YELLOW); harness 'white' there is far from it.
+py "$here/scenario-expect.py" recovery --palette camera --width $W --height $H > "$root/rec-cam.json"
+py - "$root/rec-cam.json" "$root/yel.ppm" "$root/wht.ppm" <<'P'
+import json, sys
+e = json.load(open(sys.argv[1]))
+for out, col in ((sys.argv[2], (0xA0, 0x90, 0)), (sys.argv[3], (0x80, 0x80, 0x80))):
+    w, h = 480, 270
+    px = [(0, 0, 0)] * (w * h)
+    for r in e["regions"]:
+        u0, v0, u1, v1 = r["rect"]
+        c = col if r["name"] == "yellow top plane" else tuple(r["expect"])
+        for y in range(int(v0 * h), int(v1 * h) + 1):
+            for x in range(int(u0 * w), int(u1 * w) + 1):
+                px[y * w + x] = c
+    with open(out, "wb") as f:
+        f.write(b"P6\n%d %d\n255\n" % (w, h))
+        f.write(bytes(v for p in px for v in p))
+P
+py "$here/camera-check.py" "$root/yel.ppm" "$root/rec-cam.json" > "$root/y.log" 2>&1
+py "$here/camera-check.py" "$root/wht.ppm" "$root/rec-cam.json" > "$root/w.log" 2>&1
+if grep -q 'VERDICT: PASS' "$root/y.log" && grep -q 'VERDICT: FAIL' "$root/w.log"; then
+	ok "palette: camera-check separates camera yellow from camera white"
+else bad "yellow/white separation"; cat "$root/y.log" "$root/w.log"; fi
+
 # 5. A changed baseline makes compare exit 1 and name the row and leg.
 sed 's/^ROW A3 .*/ROW A3 log=PASS picture=PASS trace=PASS row=FAIL/' "$root/good.baseline" > "$root/flip.baseline"
 sh "$tool" compare "$root/good.sum" "$root/flip.baseline" > "$root/cmp5.out"; rc=$?
@@ -688,6 +798,11 @@ printf 'ROW A1 log=PASS\n' > "$root/malformed.baseline"
 uerr "compare malformed baseline" compare "$root/good.sum" "$root/malformed.baseline"
 sed 's/picture=PASS/picture=GOOD/' "$root/good.baseline" > "$root/badvalue.baseline"
 uerr "compare unknown verdict" compare "$root/good.sum" "$root/badvalue.baseline"
+uerr "judge unknown palette" judge "$root/good" $HDR --capture kvm --palette neon --out "$root/x.sum"
+mkdir -p "$root/badpal/scenarios" && echo neon > "$root/badpal/palette"
+uerr "judge unknown palette in RUNDIR/palette" judge "$root/badpal" $HDR --capture kvm --out "$root/x.sum"
+uerr "expect unknown palette" expect "$root/e" --capture kvm --palette neon
+uerr "judge am62p-r5f with --palette" judge "$root/r5good" $R5HDR --capture none --palette camera --out "$root/x.sum"
 uerr "expect bad capture" expect "$root/e" --capture none
 uerr "bundle bad soc" bundle "$root/good" --soc imx8mq --out "$root/bundle"
 uerr "bundle option without value" bundle "$root/good" --soc

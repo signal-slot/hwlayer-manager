@@ -9,14 +9,15 @@
 #   board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
 #       --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
 #       [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
-#       [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
+#       [--expect DIR] [--colours FILE] [--palette harness|camera]
+#       [--evidence DIR] --out SUMMARY
 #   board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA
 #       --date YYYY-MM-DD --source board|host --capture kvm|camera|none
 #       [--corners x,y,x,y,x,y,x,y|full] [--rotation N] [--width W] [--height H]
 #       [--console FILE] [--pictures DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
 #   board-regression.sh compare SUMMARY BASELINE
 #   board-regression.sh expect DIR --capture kvm|camera [--corners ...]
-#       [--width W] [--height H] [--colours FILE]
+#       [--width W] [--height H] [--colours FILE] [--palette harness|camera]
 #   board-regression.sh bundle RUNDIR --soc rk3588|rk3572|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR
 #       [--name NAME] [--hostname NAME]...
 #   board-regression.sh results RUNDIR
@@ -28,6 +29,9 @@
 #                      the pictures it names (looked up by base name here)
 #   RUNDIR/kernel      optional: the board's kernel version (bundle header)
 #   RUNDIR/colours     optional: measured panel colours for camera judging
+#   RUNDIR/palette     optional: the scene palette the run drew (harness|camera,
+#                      written by board-scenarios.sh); --palette overrides it,
+#                      none means harness; a colours file overrides the palette
 #   RUNDIR/expect/     optional camera-check EXPECT JSONs; missing ones are
 #                      written by scenario-expect.py for the capture path
 # RUNDIR layout of --path am62p-r5f:
@@ -53,7 +57,7 @@ LEGS="log picture trace row"
 HEADER="# board-regression summary v1"
 
 usage() {
-	sed -n '8,25s/^# \{0,1\}//p' "$0" >&2
+	sed -n '8,27s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 }
 die() { echo "board-regression: $*" >&2; exit 2; }
@@ -136,7 +140,27 @@ judged_phase() {
 	return 1
 }
 
-# write_expect DIR CAPTURE CORNERS W H: the default EXPECT set.
+PALETTES="harness camera"
+# check_palette NAME: exit 2 on a palette scenario-expect.py does not know.
+check_palette() {
+	case " $PALETTES " in
+	*" $1 "*) ;;
+	*) die "--palette must be one of: $PALETTES" ;;
+	esac
+}
+# pick_palette RUNDIR: palette stays as given by --palette, else the first
+# line of RUNDIR/palette, else harness.
+pick_palette() {
+	if [ -z "$palette" ] && [ -f "$1/palette" ]; then
+		palette=$(sed -n '1{s/[[:space:]]*$//;p;}' "$1/palette")
+		[ -n "$palette" ] || die "empty palette file: $1/palette"
+	fi
+	palette=${palette:-harness}
+	check_palette "$palette"
+}
+
+# write_expect DIR CAPTURE CORNERS W H: the default EXPECT set, in the scene
+# palette $palette (harness when unset).
 write_expect() {
 	wd=$1 wcap=$2 wcor=$3 ww=$4 wh=$5
 	case $wcap in
@@ -152,7 +176,7 @@ write_expect() {
 		case $r:$p in A6:*) f=$wd/$r-$p-$k.json ;; *) f=$wd/$r-$p.json ;; esac
 		# shellcheck disable=SC2046
 		py "$here/scenario-expect.py" $(expect_args "$r" "$p" "$k") \
-			--width "$ww" --height "$wh" "$@" > "$f" ||
+			--width "$ww" --height "$wh" --palette "${palette:-harness}" "$@" > "$f" ||
 			{ echo "board-regression: scenario-expect.py failed for $r $p" >&2; return 2; }
 		# ROW.json too, the name picture-hook.sh looks for.
 		[ "$p:$k" != hold-start:1 ] || cp "$f" "$wd/$r.json" || return 2
@@ -402,7 +426,7 @@ cmd_judge() {
 	case $rundir in -*) usage ;; esac
 	board= commit= date= source= capture= corners= width= height=
 	scen= picdir= expdir= evidence= out= colours=
-	path=linux console= rotation=
+	path=linux console= rotation= palette=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
@@ -410,6 +434,7 @@ cmd_judge() {
 		--source) source=$2 ;; --capture) capture=$2 ;; --corners) corners=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
 		--scenarios) scen=$2 ;; --pictures) picdir=$2 ;; --expect) expdir=$2 ;; --colours) colours=$2 ;;
+		--palette) palette=$2 ;;
 		--evidence) evidence=$2 ;; --out) out=$2 ;;
 		--path) path=$2 ;; --console) console=$2 ;; --rotation) rotation=$2 ;;
 		*) usage ;;
@@ -428,6 +453,7 @@ cmd_judge() {
 			die "--console and --rotation belong to --path am62p-r5f"
 		width=${width:-1920} height=${height:-1080} ;;
 	am62p-r5f)
+		[ -z "$palette" ] || die "--palette does not apply to --path am62p-r5f"
 		[ -z "$scen" ] && [ -z "$expdir" ] ||
 			die "--scenarios and --expect do not apply to --path am62p-r5f"
 		width=${width:-1024} height=${height:-600}
@@ -449,6 +475,7 @@ cmd_judge() {
 	[ -d "$scen" ] || die "no scenarios directory: $scen"
 	[ -n "$colours" ] || { [ -f "$rundir/colours" ] && colours=$rundir/colours; }
 	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
+	pick_palette "$rundir"
 	if [ "$capture" = camera ] && [ -z "$corners" ] && [ ! -d "$expdir" ]; then
 		die "--capture camera needs --corners (or an --expect directory)"
 	fi
@@ -477,6 +504,7 @@ cmd_judge() {
 		echo "BOARD $board"
 		echo "CAPTURE $capture"
 		echo "SOURCE $source"
+		echo "PALETTE $palette"
 	} > "$tmp" || die "cannot write $out"
 	why=
 	worst=PASS
@@ -797,7 +825,7 @@ norm() {
 	}
 	/^#/ || /^[ \t]*$/ { next }
 	$1 == "DATE" || $1 == "COMMIT" || $1 == "WHY" { next }
-	$1 == "BOARD" || $1 == "CAPTURE" || $1 == "SOURCE" {
+	$1 == "BOARD" || $1 == "CAPTURE" || $1 == "SOURCE" || $1 == "PALETTE" {
 		if (NF != 2 || seen[$1]++) bad = 1
 		print $1, "-", $2; next
 	}
@@ -812,7 +840,11 @@ norm() {
 		next
 	}
 	{ bad = 1 }
-	END { if (NR == 0) bad = 1; exit bad }' "$1"
+	END {
+		# summaries written before PALETTE existed drew the harness colours
+		if (kind == "linux" && !seen["PALETTE"]) print "PALETTE", "-", "harness"
+		if (NR == 0) bad = 1; exit bad
+	}' "$1"
 }
 
 cmd_compare() {
@@ -825,7 +857,7 @@ cmd_compare() {
 	norm "$1" > "$work/run" || die "not a board-regression summary: $1"
 	norm "$2" > "$work/base" || die "not a board-regression summary: $2"
 	# PATH (linux or am62p-r5f, from the header) only shows when it differs.
-	keys="PATH:- BOARD:- CAPTURE:- SOURCE:-"
+	keys="PATH:- BOARD:- CAPTURE:- SOURCE:- PALETTE:-"
 	bk=$(awk '$1 == "PATH" { print $3 }' "$work/base")
 	rk=$(awk '$1 == "PATH" { print $3 }' "$work/run")
 	kinds=$bk
@@ -860,11 +892,11 @@ cmd_expect() {
 	[ $# -ge 1 ] || usage
 	dir=$1; shift
 	case $dir in -*) usage ;; esac
-	capture= corners= width=1920 height=1080 colours=
+	capture= corners= width=1920 height=1080 colours= palette=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
-		--capture) capture=$2 ;; --corners) corners=$2 ;; --colours) colours=$2 ;;
+		--capture) capture=$2 ;; --corners) corners=$2 ;; --colours) colours=$2 ;; --palette) palette=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
 		*) usage ;;
 		esac
@@ -877,6 +909,8 @@ cmd_expect() {
 	esac
 	is_num "$width" && is_num "$height" || die "--width and --height must be numbers"
 	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
+	palette=${palette:-harness}
+	check_palette "$palette"
 	write_expect "$dir" "$capture" "$corners" "$width" "$height" || return 2
 	[ -z "$colours" ] || apply_colours "$colours" "$dir" || return 2
 }

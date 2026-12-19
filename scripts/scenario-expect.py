@@ -5,7 +5,7 @@
                      [--phase before|after] [--modeset-compare changed|drawing]
                      [--width W] [--height H] [--rotation N] [--tolerance N]
                      [--threshold N] [--panel full|auto|corners]
-                     [--corners x,y,...]
+                     [--corners x,y,...] [--palette harness|camera]
   scenario-expect.py --list
 
 pending-loss is the picture of `revoke --provoke pending-loss`: uniform grey
@@ -34,6 +34,13 @@ picture with
   camera-check.py PICTURE EXPECT.json [--compare PICTURE2]
 Exit status: 0 = ok, 2 = input error. Python 3, standard library only.
 
+--palette names the scene colours the expected regions use: harness (default,
+the colours of tools/drm-harness draw.rs) or camera (all below full scale, for
+a camera that clips; see PALETTES). Pass the palette the scenes were drawn with
+(`drm-harness --palette`, board-scenarios.sh writes it to OUT/palette). The
+video-ui NV12 video and its dark grey bar are fixed colours in both palettes.
+An unknown name exits 2.
+
 Every colour and rectangle below is read from tools/drm-harness/src; the
 comments name the function. Rectangles are panel-normalised (u right, v down);
 the whole screen is the panel, so the default panel is the full picture. Regions
@@ -42,16 +49,24 @@ keep three border widths (3 * 8 px) away from every edge of a drawn rectangle.
 import json
 import sys
 
-# tools/drm-harness/src/draw.rs, mod colour (0xAARRGGBB -> R, G, B).
-BLUE = (0x00, 0x20, 0x80)
-RED = (0xE0, 0x10, 0x10)
-GREEN = (0x10, 0xC0, 0x10)
-YELLOW = (0xF0, 0xE0, 0x00)
-WHITE = (0xFF, 0xFF, 0xFF)
-BLACK = (0x00, 0x00, 0x00)
-GREY = (0x60, 0x60, 0x60)
-# RED_HALF_PREMULTIPLIED 0x80700808: alpha 0x80, premultiplied (0x70, 0x08, 0x08).
-RED_HALF = (0x70, 0x08, 0x08)
+# Scene palettes, (R, G, B). 'harness' is tools/drm-harness/src/draw.rs, mod
+# colour (0xAARRGGBB -> R, G, B); RED_HALF is RED_HALF_PREMULTIPLIED 0x80700808
+# (alpha 0x80, premultiplied). 'camera' keeps every colour below full scale so
+# that yellow and white stay apart on a camera that clips (Verdin AM62P,
+# 2026-12-15); it is the table of `drm-harness --palette camera`.
+PALETTES = {
+    "harness": {"BLUE": (0x00, 0x20, 0x80), "RED": (0xE0, 0x10, 0x10),
+                "GREEN": (0x10, 0xC0, 0x10), "YELLOW": (0xF0, 0xE0, 0x00),
+                "WHITE": (0xFF, 0xFF, 0xFF), "BLACK": (0x00, 0x00, 0x00),
+                "GREY": (0x60, 0x60, 0x60), "RED_HALF": (0x70, 0x08, 0x08)},
+    "camera": {"BLUE": (0x00, 0x18, 0x60), "RED": (0xA0, 0x08, 0x08),
+               "GREEN": (0x08, 0x90, 0x08), "YELLOW": (0xA0, 0x90, 0x00),
+               "WHITE": (0x80, 0x80, 0x80), "BLACK": (0x00, 0x00, 0x00),
+               "GREY": (0x38, 0x38, 0x38), "RED_HALF": (0x50, 0x04, 0x04)},
+}
+DEFAULT_PALETTE = "harness"
+# The palette in use; build() sets it from --palette before any scenario runs.
+P = PALETTES[DEFAULT_PALETTE]
 
 BORDER = 8      # scenarios.rs framed(): Op::Border thickness 8
 BAND = 32       # scenarios.rs rotate()/revoke(): band_w = 32.min(width)
@@ -68,11 +83,13 @@ def mix(a, b, t):
     return tuple(round(t * x + (1 - t) * y) for x, y in zip(a, b))
 
 
-def two_planes(w, h, bottom=BLUE, top=RED, names=("blue", "red")):
+def two_planes(w, h, bottom=None, top=None, names=("blue", "red")):
     # scenarios.rs two_planes(): bottom = whole screen, BLUE, WHITE frame; top =
     # (w/2, h/2) at (w/4, h/4), RED, YELLOW frame, above the bottom plane.
     # The same layout and frame widths hold for TWO_PLANES and RECOVERED, the
     # pictures of commit_for(), with other fill colours.
+    bottom = P["BLUE"] if bottom is None else bottom
+    top = P["RED"] if top is None else top
     return [("%s bottom plane" % names[0], [0.06, 0.06, 0.20, 0.20], bottom),
             ("%s top plane" % names[1], [0.35, 0.35, 0.65, 0.65], top)]
 
@@ -81,7 +98,7 @@ def recovered(w, h):
     # scenarios.rs RECOVERED: the picture of the new run after the loss, drawn
     # by commit_for() in the two-planes layout: bottom GREEN with WHITE frame,
     # top YELLOW with BLUE frame.
-    return two_planes(w, h, GREEN, YELLOW, ("green", "yellow"))
+    return two_planes(w, h, P["GREEN"], P["YELLOW"], ("green", "yellow"))
 
 
 def zorder_alpha(w, h, step):
@@ -93,28 +110,28 @@ def zorder_alpha(w, h, step):
     a_only = [0.125 + mu, 0.125 + mv, 0.625 - mu, 0.375 - mv]   # strip above b
     b_only = [0.625 + mu, 0.375 + mv, 0.875 - mu, 0.875 - mv]   # right of a
     overlap = [0.375 + mu, 0.375 + mv, 0.625 - mu, 0.625 - mv]
-    black = ("black outside both", [0.02, 0.02, 0.09, 0.09], BLACK)
-    green = ("green b only", b_only, GREEN)
+    black = ("black outside both", [0.02, 0.02, 0.09, 0.09], P["BLACK"])
+    green = ("green b only", b_only, P["GREEN"])
     if step == "a-over-b":          # a z 1, b z 0: overlap is RED
-        rows = [("red a only", a_only, RED), green,
-                ("overlap is red", overlap, RED)]
+        rows = [("red a only", a_only, P["RED"]), green,
+                ("overlap is red", overlap, P["RED"])]
     elif step == "b-over-a":        # a z 0, b z 1: overlap is GREEN
-        rows = [("red a only", a_only, RED), green,
-                ("overlap is green", overlap, GREEN)]
+        rows = [("red a only", a_only, P["RED"]), green,
+                ("overlap is green", overlap, P["GREEN"])]
     elif step == "plane-alpha-50":  # a alpha 0x8000 over b
-        rows = [("a at 50% over black", a_only, mix(RED, BLACK, .5)), green,
-                ("a at 50% over green", overlap, mix(RED, GREEN, .5))]
+        rows = [("a at 50% over black", a_only, mix(P["RED"], P["BLACK"], .5)), green,
+                ("a at 50% over green", overlap, mix(P["RED"], P["GREEN"], .5))]
     else:
         # pixel-alpha-premultiplied: a_alpha's left half (u 0.125..0.375) is
         # opaque RED, its right half (0.375..0.625) RED_HALF premultiplied; the
         # right half over b is RED + (1 - 0.5) * GREEN.
         rows = [("left half opaque red",
-                 [0.125 + mu, 0.125 + mv, 0.375 - mu, 0.375 - mv], RED),
+                 [0.125 + mu, 0.125 + mv, 0.375 - mu, 0.375 - mv], P["RED"]),
                 ("right half over black",
-                 [0.375 + mu, 0.125 + mv, 0.625 - mu, 0.375 - mv], RED_HALF),
+                 [0.375 + mu, 0.125 + mv, 0.625 - mu, 0.375 - mv], P["RED_HALF"]),
                 green,
                 ("right half over green", overlap,
-                 tuple(round(s + .5 * d) for s, d in zip(RED_HALF, GREEN)))]
+                 tuple(round(s + .5 * d) for s, d in zip(P["RED_HALF"], P["GREEN"])))]
     return rows + [black]
 
 
@@ -125,7 +142,7 @@ def move(w, h):
     # the checker outside that band is static; its mean is (GREY + BLACK) / 2.
     # The scenario has no hold: the picture is taken during the run, so use a
     # --frames value that makes it last.
-    mean = mix(GREY, BLACK, .5)
+    mean = mix(P["GREY"], P["BLACK"], .5)
     return [("checkerboard above the moving plane", [0.06, 0.06, 0.94, 0.30], mean),
             ("checkerboard below the moving plane", [0.06, 0.70, 0.94, 0.94], mean)]
 
@@ -136,8 +153,8 @@ def bars(w, h):
     # its buffer, at x = (n * 8) % (width - BAND + 1). The regions are wide so
     # that one bar moves the mean by at most BAND / region width of the way to
     # white; revoke freezes the last frame, which has the same colours.
-    return [("blue bottom plane", [0.02, 0.03, 0.24, 0.22], BLUE),
-            ("red top plane", [0.30, 0.30, 0.70, 0.70], RED)]
+    return [("blue bottom plane", [0.02, 0.03, 0.24, 0.22], P["BLUE"]),
+            ("red top plane", [0.30, 0.30, 0.70, 0.70], P["RED"])]
 
 
 def revoke_edges(w, h):
@@ -150,9 +167,9 @@ def revoke_edges(w, h):
     # margin high (fractions of a 1080 row mode) and span most of the edge.
     t = BORDER / h
     return [("no white frame, bottom plane top edge",
-             [0.02, 0.1 * t, 0.98, 0.8 * t], BLUE),
+             [0.02, 0.1 * t, 0.98, 0.8 * t], P["BLUE"]),
             ("no yellow frame, top plane top edge",
-             [0.30, 0.25 + 0.1 * t, 0.70, 0.25 + 0.8 * t], RED)]
+             [0.30, 0.25 + 0.1 * t, 0.70, 0.25 + 0.8 * t], P["RED"])]
 
 
 def bar_tolerance(w):
@@ -199,11 +216,11 @@ def wp0(name, frames=PRIORITY_FRAMES):
         # (u 0.215..0.285, v 0.19..0.31 at 1080p). Video bottom edge is at
         # v 0.746 for 1080 rows, so the red region ends at v 0.70.
         return [("red video plane", [0.35, 0.35, 0.65, 0.70], (255, 0, 0)),
-                ("blue background", [0.04, 0.40, 0.18, 0.80], BLUE),
-                ("white ui bar", [0.10, 0.03, 0.90, 0.07], WHITE),
+                ("blue background", [0.04, 0.40, 0.18, 0.80], P["BLUE"]),
+                ("white ui bar", [0.10, 0.03, 0.90, 0.07], P["WHITE"]),
                 ("dark grey ui bar", [0.10, 0.93, 0.90, 0.97],
                  (0x20, 0x20, 0x20)),
-                ("yellow ui square", [0.235, 0.21, 0.265, 0.29], YELLOW)]
+                ("yellow ui square", [0.235, 0.21, 0.265, 0.29], P["YELLOW"])]
     if name == "priority-hold":
         # priority_hold() holds "priority-kept" (wp0_later.rs:1025) on the last
         # frame n = frames - 1 of priority_schedule (:711-715): background
@@ -213,18 +230,18 @@ def wp0(name, frames=PRIORITY_FRAMES):
         # The red tell-tale (w/5 x h/6, RED with WHITE frame, :835-844) stays at
         # (w - w/5 - w/32, h/32) (:845), z 100 above the application.
         last = (frames - 1) // 30 % 2
-        bg = GREY if last else BLUE
+        bg = P["GREY"] if last else P["BLUE"]
         return [("background", [0.04, 0.40, 0.60, 0.60], bg),
-                ("yellow application box", [0.78, 0.42, 0.95, 0.58], YELLOW),
-                ("red priority tell-tale", [0.78, 0.07, 0.95, 0.15], RED),
+                ("yellow application box", [0.78, 0.42, 0.95, 0.58], P["YELLOW"]),
+                ("red priority tell-tale", [0.78, 0.07, 0.95, 0.15], P["RED"]),
                 ("background lower", [0.04, 0.75, 0.90, 0.95], bg)]
     # producer-crash: the capture moment is "producer-recovered", held at
     # wp0_later.rs:1759 (the earlier holds are producer-stale :1617 and
     # producer-fallback :1707, not the end state). Buffers: bg XRGB BLUE with
     # WHITE frame (:1532), recovered buffer w/2 x h/2 at (w/4, h/4)
     # (:1530-1531, :1743-1758), YELLOW with WHITE frame.
-    return [("blue background", [0.04, 0.04, 0.20, 0.20], BLUE),
-            ("yellow rectangle", [0.35, 0.35, 0.65, 0.65], YELLOW)]
+    return [("blue background", [0.04, 0.04, 0.20, 0.20], P["BLUE"]),
+            ("yellow rectangle", [0.35, 0.35, 0.65, 0.65], P["YELLOW"])]
 
 
 def pending_loss(w, h):
@@ -244,7 +261,7 @@ def pending_loss(w, h):
     puts there) is a fail to be read against the harness's pending_outcome
     reason, not necessarily a bug. Probe areas are kept clear of every edge.
     """
-    return [(n, r, GREY) for n, r in probe_regions()]
+    return [(n, r, P["GREY"]) for n, r in probe_regions()]
 
 
 def probe_regions():
@@ -257,6 +274,8 @@ def probe_regions():
 
 
 def build(args):
+    global P
+    P = PALETTES[args["palette"]]
     name = args["scenario"]
     w, h = args["width"], args["height"]
     tol, thr = args["tolerance"], args["threshold"]
@@ -315,7 +334,8 @@ def parse(argv):
     a = {"scenario": None, "step": None, "after": "two-planes", "width": 1920,
          "height": 1080, "rotation": 0, "tolerance": None, "threshold": None,
          "panel": "full", "corners": None, "phase": "after",
-         "modeset_compare": "changed", "frames": PRIORITY_FRAMES}
+         "modeset_compare": "changed", "frames": PRIORITY_FRAMES,
+         "palette": DEFAULT_PALETTE}
     keys = {"--scenario": ("scenario", str), "--step": ("step", str),
             "--after": ("after", str), "--width": ("width", int),
             "--height": ("height", int), "--rotation": ("rotation", int),
@@ -323,7 +343,7 @@ def parse(argv):
             "--threshold": ("threshold", float), "--panel": ("panel", str),
             "--corners": ("corners", str), "--phase": ("phase", str),
             "--modeset-compare": ("modeset_compare", str),
-            "--frames": ("frames", int)}
+            "--frames": ("frames", int), "--palette": ("palette", str)}
     i = 0
     try:
         while i < len(argv):
@@ -348,10 +368,13 @@ def parse(argv):
                          "[--rotation N] [--tolerance N] [--threshold N] "
                          "[--panel full|auto|corners] [--corners x,y,...] "
                          "[--phase before|after] "
-                         "[--modeset-compare changed|drawing] [--frames N] | "
+                         "[--modeset-compare changed|drawing] [--frames N] "
+                         "[--palette harness|camera] | "
                          "--list; scenarios: " + " ".join(SCENARIOS))
     if a["step"] is not None and a["step"] not in STEPS:
         raise InputError("--step must be one of " + ", ".join(STEPS))
+    if a["palette"] not in PALETTES:
+        raise InputError("--palette must be one of " + ", ".join(PALETTES))
     if a["frames"] < 2:
         raise InputError("--frames must be at least 2")
     if a["phase"] not in PHASES:
