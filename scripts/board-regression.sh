@@ -10,7 +10,7 @@
 #       --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
 #       [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
 #       [--expect DIR] [--colours FILE] [--palette harness|camera]
-#       [--evidence DIR] --out SUMMARY
+#       [--match distance|nearest] [--evidence DIR] --out SUMMARY
 #   board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA
 #       --date YYYY-MM-DD --source board|host --capture kvm|camera|none
 #       [--corners x,y,x,y,x,y,x,y|full] [--rotation N] [--width W] [--height H]
@@ -18,6 +18,7 @@
 #   board-regression.sh compare SUMMARY BASELINE
 #   board-regression.sh expect DIR --capture kvm|camera [--corners ...]
 #       [--width W] [--height H] [--colours FILE] [--palette harness|camera]
+#       [--match distance|nearest]
 #   board-regression.sh bundle RUNDIR --soc rk3588|rk3572|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR
 #       [--name NAME] [--hostname NAME]...
 #   board-regression.sh results RUNDIR
@@ -32,6 +33,8 @@
 #   RUNDIR/palette     optional: the scene palette the run drew (harness|camera,
 #                      written by board-scenarios.sh); --palette overrides it,
 #                      none means harness; a colours file overrides the palette
+#   RUNDIR/match       optional: the region rule, distance (default) or nearest
+#                      (scenario-expect.py --match); --match overrides it
 #   RUNDIR/expect/     optional camera-check EXPECT JSONs; missing ones are
 #                      written by scenario-expect.py for the capture path
 # RUNDIR layout of --path am62p-r5f:
@@ -57,7 +60,7 @@ LEGS="log picture trace row"
 HEADER="# board-regression summary v1"
 
 usage() {
-	sed -n '8,27s/^# \{0,1\}//p' "$0" >&2
+	sed -n '8,28s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 }
 die() { echo "board-regression: $*" >&2; exit 2; }
@@ -159,14 +162,38 @@ pick_palette() {
 	check_palette "$palette"
 }
 
+MATCHES="distance nearest"
+# check_match NAME: exit 2 on a rule scenario-expect.py does not know.
+check_match() {
+	case " $MATCHES " in
+	*" $1 "*) ;;
+	*) die "--match must be one of: $MATCHES" ;;
+	esac
+}
+# pick_match RUNDIR: match stays as given by --match, else the first line
+# of RUNDIR/match, else distance. nearest judges against the palette, so a
+# colours file does not go with it.
+pick_match() {
+	if [ -z "$match" ] && [ -f "$1/match" ]; then
+		match=$(sed -n '1{s/[[:space:]]*$//;p;}' "$1/match")
+		[ -n "$match" ] || die "empty match file: $1/match"
+	fi
+	match=${match:-distance}
+	check_match "$match"
+	[ "$match" = distance ] || [ -z "$colours" ] ||
+		die "--match nearest judges with the palette; it does not take a colours file"
+}
+
 # write_expect DIR CAPTURE CORNERS W H: the default EXPECT set, in the scene
-# palette $palette (harness when unset).
+# palette $palette (harness when unset), with --match nearest when $match
+# is nearest (distance writes the same files as before the option).
 write_expect() {
 	wd=$1 wcap=$2 wcor=$3 ww=$4 wh=$5
 	case $wcap in
 	kvm) set -- --rotation 0 --panel full ;;
 	camera) set -- --rotation 180 --panel corners --corners "$wcor" ;;
 	esac
+	[ "${match:-distance}" = distance ] || set -- "$@" --match "$match"
 	mkdir -p "$wd" || return 2
 	for spec in A1:hold-start:1 A2:hold-start:1 A3:hold-start:1 \
 		A3:restart-start:1 A4:hold-start:1 A5:hold-start:1 \
@@ -359,7 +386,10 @@ trace_leg() {
 	set_leg PASS "$ntr trace files ok, required events seen"
 }
 
-# picture_leg ROW: camera-check of every picture of ROW in pictures.log.
+# picture_leg ROW: camera-check of every picture of ROW in pictures.log;
+# with --match nearest, scenario-expect.py --judge, which judges the regions
+# of an EXPECT with a nearest match block by that rule (an EXPECT without
+# one is judged as camera-check.py judges it).
 picture_leg() {
 	if [ "$capture" = none ]; then set_leg NOT-RUN "no capture path on this board"; return; fi
 	pl=$picdir/pictures.log
@@ -401,7 +431,11 @@ picture_leg() {
 		fi
 		chk=$work/pictures/$1-$pphase-$k.check.txt
 		# shellcheck disable=SC2086
-		py "$here/camera-check.py" "$pic" "$exp" $camopts > "$chk" 2>&1 < /dev/null
+		if [ "$match" = nearest ]; then
+			py "$here/scenario-expect.py" --judge "$pic" "$exp" $camopts > "$chk" 2>&1 < /dev/null
+		else
+			py "$here/camera-check.py" "$pic" "$exp" $camopts > "$chk" 2>&1 < /dev/null
+		fi
 		case $? in
 		0) npass=$((npass + 1)) ;;
 		1) pfail=${pfail:-"$pphase-$k: camera-check FAIL"} ;;
@@ -426,7 +460,7 @@ cmd_judge() {
 	case $rundir in -*) usage ;; esac
 	board= commit= date= source= capture= corners= width= height=
 	scen= picdir= expdir= evidence= out= colours=
-	path=linux console= rotation= palette=
+	path=linux console= rotation= palette= match=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
@@ -434,7 +468,7 @@ cmd_judge() {
 		--source) source=$2 ;; --capture) capture=$2 ;; --corners) corners=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
 		--scenarios) scen=$2 ;; --pictures) picdir=$2 ;; --expect) expdir=$2 ;; --colours) colours=$2 ;;
-		--palette) palette=$2 ;;
+		--palette) palette=$2 ;; --match) match=$2 ;;
 		--evidence) evidence=$2 ;; --out) out=$2 ;;
 		--path) path=$2 ;; --console) console=$2 ;; --rotation) rotation=$2 ;;
 		*) usage ;;
@@ -454,6 +488,7 @@ cmd_judge() {
 		width=${width:-1920} height=${height:-1080} ;;
 	am62p-r5f)
 		[ -z "$palette" ] || die "--palette does not apply to --path am62p-r5f"
+		[ -z "$match" ] || die "--match does not apply to --path am62p-r5f"
 		[ -z "$scen" ] && [ -z "$expdir" ] ||
 			die "--scenarios and --expect do not apply to --path am62p-r5f"
 		width=${width:-1024} height=${height:-600}
@@ -476,6 +511,7 @@ cmd_judge() {
 	[ -n "$colours" ] || { [ -f "$rundir/colours" ] && colours=$rundir/colours; }
 	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
 	pick_palette "$rundir"
+	pick_match "$rundir"
 	if [ "$capture" = camera ] && [ -z "$corners" ] && [ ! -d "$expdir" ]; then
 		die "--capture camera needs --corners (or an --expect directory)"
 	fi
@@ -505,6 +541,8 @@ cmd_judge() {
 		echo "CAPTURE $capture"
 		echo "SOURCE $source"
 		echo "PALETTE $palette"
+		# Only a non-default rule is written; no MATCH line reads as distance.
+		[ "$match" = distance ] || echo "MATCH $match"
 	} > "$tmp" || die "cannot write $out"
 	why=
 	worst=PASS
@@ -825,7 +863,7 @@ norm() {
 	}
 	/^#/ || /^[ \t]*$/ { next }
 	$1 == "DATE" || $1 == "COMMIT" || $1 == "WHY" { next }
-	$1 == "BOARD" || $1 == "CAPTURE" || $1 == "SOURCE" || $1 == "PALETTE" {
+	$1 == "BOARD" || $1 == "CAPTURE" || $1 == "SOURCE" || $1 == "PALETTE" || $1 == "MATCH" {
 		if (NF != 2 || seen[$1]++) bad = 1
 		print $1, "-", $2; next
 	}
@@ -843,6 +881,8 @@ norm() {
 	END {
 		# summaries written before PALETTE existed drew the harness colours
 		if (kind == "linux" && !seen["PALETTE"]) print "PALETTE", "-", "harness"
+		# summaries without MATCH were judged by the distance rule
+		if (kind == "linux" && !seen["MATCH"]) print "MATCH", "-", "distance"
 		if (NR == 0) bad = 1; exit bad
 	}' "$1"
 }
@@ -857,7 +897,7 @@ cmd_compare() {
 	norm "$1" > "$work/run" || die "not a board-regression summary: $1"
 	norm "$2" > "$work/base" || die "not a board-regression summary: $2"
 	# PATH (linux or am62p-r5f, from the header) only shows when it differs.
-	keys="PATH:- BOARD:- CAPTURE:- SOURCE:- PALETTE:-"
+	keys="PATH:- BOARD:- CAPTURE:- SOURCE:- PALETTE:- MATCH:-"
 	bk=$(awk '$1 == "PATH" { print $3 }' "$work/base")
 	rk=$(awk '$1 == "PATH" { print $3 }' "$work/run")
 	kinds=$bk
@@ -892,11 +932,12 @@ cmd_expect() {
 	[ $# -ge 1 ] || usage
 	dir=$1; shift
 	case $dir in -*) usage ;; esac
-	capture= corners= width=1920 height=1080 colours= palette=
+	capture= corners= width=1920 height=1080 colours= palette= match=
 	while [ $# -gt 0 ]; do
 		[ $# -ge 2 ] || usage
 		case $1 in
 		--capture) capture=$2 ;; --corners) corners=$2 ;; --colours) colours=$2 ;; --palette) palette=$2 ;;
+		--match) match=$2 ;;
 		--width) width=$2 ;; --height) height=$2 ;;
 		*) usage ;;
 		esac
@@ -911,6 +952,10 @@ cmd_expect() {
 	[ -z "$colours" ] || [ -f "$colours" ] || die "no colours file: $colours"
 	palette=${palette:-harness}
 	check_palette "$palette"
+	match=${match:-distance}
+	check_match "$match"
+	[ "$match" = distance ] || [ -z "$colours" ] ||
+		die "--match nearest judges with the palette; it does not take a colours file"
 	write_expect "$dir" "$capture" "$corners" "$width" "$height" || return 2
 	[ -z "$colours" ] || apply_colours "$colours" "$dir" || return 2
 }

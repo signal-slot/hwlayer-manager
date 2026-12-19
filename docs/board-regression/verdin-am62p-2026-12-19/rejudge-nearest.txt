@@ -1,0 +1,87 @@
+# Re-judge of the 2026-12-19 Verdin AM62P pictures under the nearest rule,
+# written 2026-12-19. INFERRED FROM RECORDED VALUES, NOT A BOARD RUN: no
+# device was used and no picture was decoded. Nothing here changes the
+# verdicts of record (pictures/*.check.txt, summary.txt, the dated page).
+#
+# Rule: scenario-expect.py --match nearest (scripts/scenario-expect-README.md),
+# camera palette, default ratio 0.75: a region passes only if its expected
+# palette entry is the nearest of the camera palette's entries to the
+# region's colour and nearest / second-nearest distance < 0.75.
+#
+# What the recorded values allow, and what is missing:
+# - pictures/*.check.txt record, per judged region, the MEAN colour of a
+#   16 x 16 sample grid over the WHOLE region (camera-check.py). The rule
+#   takes the per-channel MEDIAN of a 32 x 32 grid over the region shrunk by
+#   0.2 of its width and height each side. That inset median is not
+#   recorded, and the pictures are not committed (only their sha256 in
+#   omitted-files.sha256.txt), so the rule's own verdict cannot be computed
+#   from this directory. Missing: the judged pictures (pictures/A*-*.jpg),
+#   or per-region inset medians measured on them.
+# - Part A below applies the rule's comparison to the recorded region means
+#   instead. The means include the glare and haze the rule's inset median is
+#   meant to leave out (dated page, "Camera view and glare"), so part A is
+#   a lower bound for the top-plane regions, not the rule's verdict.
+# - Part B applies it to the clear-of-glare box colours of
+#   pictures/distances.txt (box means, boxes chosen by
+#   camera/palette-distances.py.txt, not the judged regions): the best case
+#   a glare-free median could reach for red, yellow and white.
+#
+# Columns: picture, inferred verdict, region, recorded colour, expected
+# entry, nearest entry and its distance, second-nearest entry and its
+# distance, ratio.
+
+## Part A: recorded region means (pictures/*.check.txt)
+A1-hold-start-1            FAIL  blue bottom plane                      mean ( 76.4, 96.9,131.2) exp BLUE   nearest WHITE    60.3 second GREY     88.0 ratio 0.69
+A1-hold-start-1            FAIL  red top plane                          mean (224.5,172.3,173.6) exp RED    nearest WHITE   115.6 second YELLOW  187.3 ratio 0.62
+A1-hold-start-1            picture FAIL
+A1-hold-start-2            FAIL  blue bottom plane                      mean ( 71.0, 91.8,120.2) exp BLUE   nearest WHITE    68.0 second GREY     75.0 ratio 0.91
+A1-hold-start-2            FAIL  red top plane                          mean (224.6,172.6,171.8) exp RED    nearest WHITE   115.1 second YELLOW  185.8 ratio 0.62
+A1-hold-start-2            picture FAIL
+A2-hold-start-1            FAIL  blue bottom plane                      mean ( 74.7, 95.0,122.5) exp BLUE   nearest WHITE    62.9 second GREY     79.3 ratio 0.79
+A2-hold-start-1            FAIL  red top plane                          mean (212.4,166.3,171.0) exp RED    nearest WHITE   102.2 second YELLOW  180.2 ratio 0.57
+A2-hold-start-1            picture FAIL
+A3-hold-start-1            FAIL  blue bottom plane                      mean ( 71.0, 91.8,120.7) exp BLUE   nearest WHITE    67.9 second GREY     75.5 ratio 0.90
+A3-hold-start-1            FAIL  red top plane                          mean (224.3,172.6,171.7) exp RED    nearest WHITE   114.8 second YELLOW  185.6 ratio 0.62
+A3-hold-start-1            picture FAIL
+A3-hold-start-2            FAIL  blue bottom plane                      mean ( 71.1, 91.8,121.2) exp BLUE   nearest WHITE    67.8 second GREY     75.9 ratio 0.89
+A3-hold-start-2            FAIL  red top plane                          mean (224.2,172.5,171.5) exp RED    nearest WHITE   114.6 second YELLOW  185.3 ratio 0.62
+A3-hold-start-2            picture FAIL
+A3-restart-start-1         FAIL  blue bottom plane                      mean ( 71.1, 91.8,120.6) exp BLUE   nearest WHITE    67.8 second GREY     75.4 ratio 0.90
+A3-restart-start-1         FAIL  red top plane                          mean (224.5,172.7,171.8) exp RED    nearest WHITE   115.0 second YELLOW  185.7 ratio 0.62
+A3-restart-start-1         picture FAIL
+A3-restart-start-2         FAIL  blue bottom plane                      mean ( 70.9, 91.9,120.7) exp BLUE   nearest WHITE    67.9 second GREY     75.5 ratio 0.90
+A3-restart-start-2         FAIL  red top plane                          mean (224.4,172.7,171.6) exp RED    nearest WHITE   114.9 second YELLOW  185.5 ratio 0.62
+A3-restart-start-2         picture FAIL
+A4-hold-start-1            FAIL  blue bottom plane                      mean ( 74.6, 95.2,123.4) exp BLUE   nearest WHITE    62.8 second GREY     80.2 ratio 0.78
+A4-hold-start-1            FAIL  red top plane                          mean (210.5,173.2,179.2) exp RED    nearest WHITE   107.1 second YELLOW  188.5 ratio 0.57
+A4-hold-start-1            FAIL  no white frame, bottom plane top edge  mean ( 42.7, 66.6,117.2) exp BLUE   nearest GREY     63.5 second BLUE     63.9 ratio 0.99
+A4-hold-start-1            FAIL  no yellow frame, top plane top edge    mean (207.0,165.6,172.5) exp RED    nearest WHITE    98.2 second YELLOW  180.1 ratio 0.55
+A4-hold-start-1            picture FAIL
+A6-hold-start-1            FAIL  blue bottom plane                      mean ( 70.9, 91.8,120.7) exp BLUE   nearest WHITE    68.0 second GREY     75.4 ratio 0.90
+A6-hold-start-1            FAIL  red top plane                          mean (224.5,172.6,171.6) exp RED    nearest WHITE   114.9 second YELLOW  185.5 ratio 0.62
+A6-hold-start-1            picture FAIL
+A6-hold-start-2            FAIL  green bottom plane                     mean ( 85.5,138.4, 94.2) exp GREEN  nearest WHITE    55.3 second GREY     95.5 ratio 0.58
+A6-hold-start-2            FAIL  yellow top plane                       mean (229.7,226.9,171.7) exp YELLOW nearest WHITE   148.4 second YELLOW  203.0 ratio 0.73
+A6-hold-start-2            picture FAIL
+
+## Part B: recorded clear-box colours (pictures/distances.txt)
+red A1-hold-start-1      FAIL  (201.0, 76.5, 75.2) exp RED    nearest WHITE   103.8 second RED     104.4 ratio 0.99
+red A1-hold-start-2      FAIL  (201.0, 77.1, 72.2) exp RED    nearest RED     102.8 second WHITE   105.0 ratio 0.98
+yellow A6-hold-start-2   FAIL  (211.0,201.8, 72.9) exp YELLOW nearest YELLOW  106.1 second WHITE   124.0 ratio 0.86
+white A4-hold-start-1    PASS  (162.3,180.4,204.1) exp WHITE  nearest WHITE    98.6 second YELLOW  207.3 ratio 0.48
+
+## Inferred outcome
+- Part A: all 10 judged pictures (A1 x2, A2, A3 x4, A4, A6 x2) would FAIL.
+  Every region mean is nearest to camera WHITE (one is nearest to GREY),
+  never to its own entry: the recorded colours are pulled toward a bluish
+  white, in the bottom-plane regions as well as in the top-plane regions
+  where the glare lies.
+- Part B: even clear of the glare, camera red (ratio 0.98-0.99, RED and
+  WHITE about equally near) and camera yellow (0.86) stay above 0.75; only
+  white (0.48) would pass. So with this camera response the nearest rule at
+  its default ratio would most likely FAIL A1-A4 and A6 again, also with a
+  clean inset median, unless the response changes (exposure, backlight,
+  white balance) or the pictures show the colours nearer their entries.
+- This is inferred, not measured: the inset medians of the judged regions
+  were not recorded (see above). A rerun with --match nearest records them
+  in its .check.txt files.

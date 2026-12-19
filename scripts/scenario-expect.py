@@ -6,6 +6,9 @@
                      [--width W] [--height H] [--rotation N] [--tolerance N]
                      [--threshold N] [--panel full|auto|corners]
                      [--corners x,y,...] [--palette harness|camera]
+                     [--match distance|nearest [--inset F] [--ratio R]]
+  scenario-expect.py --judge PICTURE EXPECT.json [--compare PICTURE2]
+                     [--rotation N] [--panel full|auto] [--json]
   scenario-expect.py --list
 
 pending-loss is the picture of `revoke --provoke pending-loss`: uniform grey
@@ -41,12 +44,35 @@ a camera that clips; see PALETTES). Pass the palette the scenes were drawn with
 video-ui NV12 video and its dark grey bar are fixed colours in both palettes.
 An unknown name exits 2.
 
+--match names the rule the coloured regions are judged by. distance (default)
+is camera-check.py's rule: the region's mean colour within the tolerance of the
+expected colour; the JSON is the same as without the option. nearest is for a
+camera whose response is far from the drawn colours but keeps them apart: the
+JSON gets a "match" block (rule, palette, inset, ratio, candidates) and
+--judge takes, per region, the per-channel median of a 32 x 32 sample grid
+over the region shrunk by --inset (fraction of its width and height cut off
+each side, default 0.2), and passes it only if the region's expected colour is
+the nearest candidate and nearest / second-nearest distance is below --ratio
+(default 0.75). The candidates are the palette's entries plus any expected
+colour of the picture that is not one (mixes, the video-ui video and bar).
+The tolerance plays no part in it; compare and absent entries are judged as
+camera-check.py judges them.
+
+--judge PICTURE EXPECT judges a picture: with no "match" block (or rule
+distance) it is camera-check.py (same report, same exit status); with rule
+nearest the coloured regions use the nearest rule above. --compare, --rotation
+and --panel are camera-check.py's options. Exit 0 PASS, 1 FAIL, 2 error.
+
 Every colour and rectangle below is read from tools/drm-harness/src; the
 comments name the function. Rectangles are panel-normalised (u right, v down);
 the whole screen is the panel, so the default panel is the full picture. Regions
 keep three border widths (3 * 8 px) away from every edge of a drawn rectangle.
 """
+import importlib.util
 import json
+import math
+import os
+import statistics
 import sys
 
 # Scene palettes, (R, G, B). 'harness' is tools/drm-harness/src/draw.rs, mod
@@ -67,6 +93,13 @@ PALETTES = {
 DEFAULT_PALETTE = "harness"
 # The palette in use; build() sets it from --palette before any scenario runs.
 P = PALETTES[DEFAULT_PALETTE]
+
+# --match: the rules; nearest's defaults (see the docstring and the README).
+MATCHES = ("distance", "nearest")
+DEFAULT_MATCH = "distance"
+NEAREST_INSET = 0.2     # fraction of the region's width / height cut off each side
+NEAREST_RATIO = 0.75    # nearest / second-nearest distance must stay below this
+NEAREST_GRID = 32       # median over a NEAREST_GRID x NEAREST_GRID sample grid
 
 BORDER = 8      # scenarios.rs framed(): Op::Border thickness 8
 BAND = 32       # scenarios.rs rotate()/revoke(): band_w = 32.min(width)
@@ -274,6 +307,31 @@ def probe_regions():
 
 
 def build(args):
+    exp = build_regions(args)
+    if args["match"] == "nearest":
+        exp["match"] = match_block(args, exp.get("regions", []))
+    return exp
+
+
+def match_block(args, regions):
+    """The "match" block of --match nearest: the palette's entries, then the
+    expected colours of the regions that are no palette entry, each once."""
+    cands, seen = [], set()
+    for n, c in PALETTES[args["palette"]].items():
+        if tuple(c) not in seen:
+            seen.add(tuple(c))
+            cands.append({"name": n, "colour": list(c)})
+    for r in regions:
+        c = r.get("expect")
+        if c is not None and tuple(c) not in seen:
+            seen.add(tuple(c))
+            cands.append({"name": "expect of " + r["name"], "colour": list(c)})
+    return {"rule": "nearest", "palette": args["palette"],
+            "inset": args["inset"], "ratio": args["ratio"],
+            "candidates": cands}
+
+
+def build_regions(args):
     global P
     P = PALETTES[args["palette"]]
     name = args["scenario"]
@@ -335,7 +393,8 @@ def parse(argv):
          "height": 1080, "rotation": 0, "tolerance": None, "threshold": None,
          "panel": "full", "corners": None, "phase": "after",
          "modeset_compare": "changed", "frames": PRIORITY_FRAMES,
-         "palette": DEFAULT_PALETTE}
+         "palette": DEFAULT_PALETTE, "match": DEFAULT_MATCH, "inset": None,
+         "ratio": None}
     keys = {"--scenario": ("scenario", str), "--step": ("step", str),
             "--after": ("after", str), "--width": ("width", int),
             "--height": ("height", int), "--rotation": ("rotation", int),
@@ -343,7 +402,9 @@ def parse(argv):
             "--threshold": ("threshold", float), "--panel": ("panel", str),
             "--corners": ("corners", str), "--phase": ("phase", str),
             "--modeset-compare": ("modeset_compare", str),
-            "--frames": ("frames", int), "--palette": ("palette", str)}
+            "--frames": ("frames", int), "--palette": ("palette", str),
+            "--match": ("match", str), "--inset": ("inset", float),
+            "--ratio": ("ratio", float)}
     i = 0
     try:
         while i < len(argv):
@@ -369,12 +430,26 @@ def parse(argv):
                          "[--panel full|auto|corners] [--corners x,y,...] "
                          "[--phase before|after] "
                          "[--modeset-compare changed|drawing] [--frames N] "
-                         "[--palette harness|camera] | "
+                         "[--palette harness|camera] "
+                         "[--match distance|nearest [--inset F] [--ratio R]] | "
+                         "--judge PICTURE EXPECT.json [--compare PICTURE2] "
+                         "[--rotation N] [--panel full|auto] [--json] | "
                          "--list; scenarios: " + " ".join(SCENARIOS))
     if a["step"] is not None and a["step"] not in STEPS:
         raise InputError("--step must be one of " + ", ".join(STEPS))
     if a["palette"] not in PALETTES:
         raise InputError("--palette must be one of " + ", ".join(PALETTES))
+    if a["match"] not in MATCHES:
+        raise InputError("--match must be one of " + ", ".join(MATCHES))
+    if a["match"] != "nearest" and (a["inset"] is not None or a["ratio"] is not None):
+        raise InputError("--inset and --ratio need --match nearest")
+    if a["match"] == "nearest":
+        a["inset"] = NEAREST_INSET if a["inset"] is None else a["inset"]
+        a["ratio"] = NEAREST_RATIO if a["ratio"] is None else a["ratio"]
+        if not 0 <= a["inset"] < 0.5:
+            raise InputError("--inset must be at least 0 and below 0.5")
+        if not 0 < a["ratio"] <= 1:
+            raise InputError("--ratio must be above 0 and at most 1")
     if a["frames"] < 2:
         raise InputError("--frames must be at least 2")
     if a["phase"] not in PHASES:
@@ -404,7 +479,193 @@ def parse(argv):
     return a
 
 
+# ---------------------------------------------------------------- judge
+
+def camera_check():
+    """camera-check.py of this directory, loaded as a module (its name has a
+    dash, and python3 -I does not put the script's directory on sys.path)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "camera-check.py")
+    spec = importlib.util.spec_from_file_location("camera_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def inset_rect(rect, f):
+    """rect with the fraction f of its width and height cut off each side."""
+    u0, v0, u1, v1 = rect
+    du, dv = (u1 - u0) * f, (v1 - v0) * f
+    return [u0 + du, v0 + dv, u1 - du, v1 - dv]
+
+
+def median_colour(cc, img, corners, rect, grid=NEAREST_GRID):
+    """Per-channel median of a grid x grid sample grid of rect."""
+    u0, v0, u1, v1 = rect
+    if not (0 <= u0 < u1 <= 1 and 0 <= v0 < v1 <= 1):
+        raise cc.CheckError("region rect must satisfy 0<=u0<u1<=1, 0<=v0<v1<=1: %r" % (rect,))
+    ch = ([], [], [])
+    for j in range(grid):
+        v = v0 + (v1 - v0) * (j + 0.5) / grid
+        for i in range(grid):
+            u = u0 + (u1 - u0) * (i + 0.5) / grid
+            x, y = cc.map_point(corners, u, v)
+            xi, yi = int(round(x)), int(round(y))
+            if not (0 <= xi < img.w and 0 <= yi < img.h):
+                raise cc.CheckError("region lies outside the picture (check panel corners)")
+            p = img.px(xi, yi)
+            for k in range(3):
+                ch[k].append(p[k])
+    return tuple(float(statistics.median(c)) for c in ch)
+
+
+def nearest_verdict(colour, expect, cands, max_ratio):
+    """Judge one robust colour against the candidates. Returns a dict: the
+    nearest and second-nearest candidate (by distinct colour), the ratio of
+    their distances and ok (expected colour nearest and ratio < max_ratio)."""
+    dists = sorted((math.dist(colour, c["colour"]), i) for i, c in enumerate(cands))
+    d1, i1 = dists[0]
+    if len(dists) > 1:
+        d2, i2 = dists[1]
+        ratio = d1 / d2 if d2 > 0 else 1.0
+    else:
+        d2, i2, ratio = float("inf"), None, 0.0
+    near = cands[i1]
+    hit = [float(x) for x in near["colour"]] == [float(x) for x in expect]
+    return {"nearest": near["colour"], "nearest_name": near["name"], "distance": d1,
+            "second_name": cands[i2]["name"] if i2 is not None else "-",
+            "second_distance": d2, "ratio": ratio, "max_ratio": max_ratio,
+            "ok": hit and ratio < max_ratio}
+
+
+def nearest_rows(cc, img, corners, regions, m):
+    cands = m["candidates"]
+    known = {tuple(float(x) for x in c["colour"]) for c in cands}
+    rows = []
+    for r in regions:
+        if "expect" not in r:
+            continue
+        exp = r["expect"]
+        if tuple(float(x) for x in exp) not in known:
+            raise cc.CheckError("region %r: expected colour is no candidate of the "
+                                "match block" % r["name"])
+        rect = inset_rect(r["rect"], m["inset"])
+        col = median_colour(cc, img, corners, rect)
+        v = nearest_verdict(col, exp, cands, m["ratio"])
+        name = [c["name"] for c in cands
+                if [float(x) for x in c["colour"]] == [float(x) for x in exp]][0]
+        v.update(name=r["name"], rule="nearest", measured=col, expected=exp,
+                 expected_name=name, inset=m["inset"])
+        rows.append(v)
+    return rows
+
+
+def check_match(cc, m):
+    if not isinstance(m, dict) or m.get("rule") not in MATCHES:
+        raise cc.CheckError("match block needs rule distance or nearest")
+    if m["rule"] == "distance":
+        return
+    try:
+        inset, ratio = float(m["inset"]), float(m["ratio"])
+        cands = m["candidates"]
+        ok = isinstance(cands, list) and cands and all(
+            isinstance(c["name"], str) and len(c["colour"]) == 3 for c in cands)
+    except (KeyError, TypeError, ValueError):
+        ok = False
+    if not ok or not 0 <= inset < 0.5 or not 0 < ratio <= 1:
+        raise cc.CheckError("match nearest needs inset (0..0.5), ratio (0..1] "
+                            "and candidates [{name, colour}]")
+
+
+def judge(cc, exp, img_a, img_b=None, rotation=None):
+    """camera-check.py's run(), with the coloured regions judged by the
+    nearest rule when the EXPECT asks for it."""
+    res = cc.run(exp, img_a, img_b, rotation)
+    m = exp.get("match")
+    if m is None:
+        return res
+    check_match(cc, m)
+    if m["rule"] != "nearest":
+        return res
+    a, ca = cc.prepare(img_a, exp, rotation)
+    res["regions"] = nearest_rows(cc, a, ca, exp.get("regions", []), m)
+    if "regions_after" in res:
+        b, _ = cc.prepare(img_b, exp, rotation, corners=ca)
+        res["regions_after"] = nearest_rows(cc, b, ca, exp["regions_after"], m)
+    rows = res["regions"] + res.get("regions_after", []) + res.get("compare", [])
+    rows += res.get("absent", []) + res.get("absent_after", [])
+    res["pass"] = all(r["ok"] for r in rows)
+    return res
+
+
+def report(cc, res):
+    """camera-check.py's report; nearest rows get their own line format."""
+    near = {k: [r for r in res.get(k, []) if r.get("rule") == "nearest"]
+            for k in ("regions", "regions_after")}
+    if not near["regions"] and not near["regions_after"]:
+        return cc.report(res)
+    lines = []
+    for key in ("regions", "regions_after"):
+        for r in near[key]:
+            lines.append("%-5s %s%-16s median %s nearest %s %s distance %6.1f "
+                         "second %s distance %6.1f ratio %4.2f max %4.2f "
+                         "expected %s inset %.2f" % (
+                             "PASS" if r["ok"] else "FAIL",
+                             "after:" if key == "regions_after" else "", r["name"],
+                             cc.fmt(r["measured"]), r["nearest_name"],
+                             cc.fmt(r["nearest"]), r["distance"], r["second_name"],
+                             r["second_distance"], r["ratio"], r["max_ratio"],
+                             r["expected_name"], r["inset"]))
+    rest = dict(res, regions=[], regions_after=[])
+    lines.append(cc.report(rest))
+    return "\n".join(lines)
+
+
+def judge_main(argv):
+    cc = camera_check()
+    pos, compare, rotation, panel, as_json = [], None, None, None, False
+    it = iter(argv)
+    try:
+        for a in it:
+            if a == "--compare":
+                compare = next(it)
+            elif a == "--rotation":
+                rotation = int(next(it))
+            elif a == "--panel":
+                panel = next(it)
+                if panel not in ("auto", "full"):
+                    raise cc.CheckError("--panel must be auto or full")
+            elif a == "--json":
+                as_json = True
+            elif a.startswith("-"):
+                raise cc.CheckError("unknown option " + a)
+            else:
+                pos.append(a)
+        if len(pos) != 2:
+            raise cc.CheckError("usage: scenario-expect.py --judge PICTURE EXPECT.json "
+                                "[--compare PICTURE2] [--rotation N] "
+                                "[--panel full|auto] [--json]")
+        try:
+            with open(pos[1]) as f:
+                exp = json.load(f)
+        except (OSError, ValueError) as e:
+            raise cc.CheckError("cannot read expectation %s: %s" % (pos[1], e))
+        if panel:
+            exp["panel"] = panel
+        for r in exp.get("regions", []) + exp.get("regions_after", []):
+            if "name" not in r or "rect" not in r:
+                raise cc.CheckError("each region needs name and rect")
+        res = judge(cc, exp, cc.load_image(pos[0]),
+                    cc.load_image(compare) if compare else None, rotation)
+    except (cc.CheckError, StopIteration, ValueError) as e:
+        print("scenario-expect: %s" % (e or "bad arguments"), file=sys.stderr)
+        return 2
+    print(json.dumps(res, indent=1) if as_json else report(cc, res))
+    return 0 if res["pass"] else 1
+
+
 def main(argv):
+    if argv[:1] == ["--judge"]:
+        return judge_main(argv[1:])
     args = parse(argv)
     if args is None:
         for s in SCENARIOS:

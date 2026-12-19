@@ -62,6 +62,8 @@ RUNDIR/expect/      optional EXPECT JSONs (see below)
 RUNDIR/colours      optional measured panel colours (see below)
 RUNDIR/palette      optional: the scene palette the run drew, `harness` or `camera`
                     (board-scenarios.sh writes it); see "Scene palette"
+RUNDIR/match        optional, first line: the region rule, `distance` or `nearest`
+                    (written by hand, nothing writes it); see "Region rule"
 RUNDIR/kernel       optional, one line: the board's kernel version (bundle)
 ```
 
@@ -85,15 +87,15 @@ and writes none of them into the summary.
 board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
     [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
-    [--expect DIR] [--colours FILE] [--palette harness|camera] [--evidence DIR]
-    --out SUMMARY
+    [--expect DIR] [--colours FILE] [--palette harness|camera]
+    [--match distance|nearest] [--evidence DIR] --out SUMMARY
 board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y|full]
     [--rotation N] [--width W] [--height H] [--console FILE] [--pictures DIR]
     [--colours FILE] [--evidence DIR] --out SUMMARY
 board-regression.sh compare SUMMARY BASELINE
 board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H] [--colours FILE]
-    [--palette harness|camera]
+    [--palette harness|camera] [--match distance|nearest]
 board-regression.sh bundle RUNDIR --soc rk3588|rk3572|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR [--name NAME] [--hostname NAME]...
 board-regression.sh results RUNDIR
 ```
@@ -109,6 +111,7 @@ board-regression.sh results RUNDIR
 | `--width`, `--height` | screen size given to `scenario-expect.py` (default 1920x1080; it only moves the margins and the bar tolerance) |
 | `--colours FILE` | measured panel colours for camera judging; default `RUNDIR/colours` if present. See "Measured colours" |
 | `--palette harness\|camera` | scene palette the pictures were drawn in (`judge`, `expect`; not with `--path am62p-r5f`). Default: the first line of `RUNDIR/palette` if present, else `harness`. An unknown name is exit 2. See "Scene palette" |
+| `--match distance\|nearest` | region rule of the picture leg (`judge`, `expect`; not with `--path am62p-r5f`, not with a colours file). Default: the first line of `RUNDIR/match` if present, else `distance`. An unknown name is exit 2. See "Region rule" |
 | `--evidence DIR` | keep the EXPECT files, camera-check output and dated trace copies here; default: a temporary directory under `$TMPDIR`, removed at exit |
 | `--out SUMMARY` | summary file to write |
 | `--path linux\|am62p-r5f` | `linux` (default): rows A1-A6 as below. `am62p-r5f`: the AM62P R5F board test, see its section |
@@ -166,7 +169,8 @@ Every `pictures.log` line of the row, in order. K counts the pictures of
 one phase of the row (1, 2, ...).
 
 - Pictures of `hold-start` and `restart-start` are judged with
-  `camera-check.py`, with the arguments of the capture path. Pictures of
+  `camera-check.py`, with the arguments of the capture path (with
+  `--match nearest`: `scenario-expect.py --judge`, same arguments). Pictures of
   other phases (`post-stop-start`, ...) show no drawing of their own and
   are not judged.
 - FILE `-`, a missing picture file, camera-check `FAIL` or camera-check
@@ -214,6 +218,24 @@ the scenes were drawn with `--palette`), and without that file uses `harness`.
 Order: generated EXPECTs come from the palette, then a colours file still
 overrides them (see below), and EXPECTs in `RUNDIR/expect` win over both. The
 palette used is the `PALETTE` line of the summary.
+
+### Region rule
+
+`judge` and `expect` take `--match distance|nearest`; without it `judge`
+reads the first line of `RUNDIR/match`, and without that file uses
+`distance`. `distance` is what the wrapper always did: the generated EXPECTs
+are the same files and `camera-check.py` judges each region's mean colour
+against the tolerance. `nearest` passes `--match nearest` to every
+`scenario-expect.py` call and judges the pictures with `scenario-expect.py
+--judge`: each coloured region's median over the region shrunk by 0.2 each
+side must be nearest to its expected palette entry, with nearest /
+second-nearest distance below 0.75 (rule, defaults and report line:
+`scenario-expect-README.md`, "Region rule"). Use it with the scene palette
+(`--palette camera` on a camera that moves every colour far from its value
+but keeps them apart); it does not take a colours file (exit 2), since it
+judges against the palette. EXPECTs in `RUNDIR/expect` without a `match`
+block are judged by `distance` even under `nearest`. The rule shows as the
+summary line `MATCH nearest`; `distance` writes no line.
 
 ### Measured colours
 
@@ -417,6 +439,11 @@ WHY A1 trace 2 trace files ok, required events seen
   without the line (every baseline before 2026-12-19) is read by `compare` as
   `harness`, so those baselines stay SAME; a palette change shows as
   `CHANGED PALETTE: baseline=harness run=camera`.
+- `MATCH nearest` is written only when the picture leg used the nearest
+  rule. A summary without the line reads as `distance` (every summary and
+  baseline before the option, and every default run), so `compare` stays SAME
+  for them; a rule change shows as `CHANGED MATCH: baseline=distance
+  run=nearest`.
 - `ROW` lines: always A1 to A6, the four fields in this order.
 - `--path am62p-r5f`: the header is `# board-regression am62p-r5f summary v1`
   and the `ROW` lines are `S1` to `S8`, with the same four fields; the rest
