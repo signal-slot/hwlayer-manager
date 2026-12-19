@@ -1,0 +1,63 @@
+# Fit the lit panel's four edges in a rectified 1024x600 picture (stored upside down, as the
+# judge's camera path expects) by walking out from an interior point until 8 dark pixels in a
+# row, and print the --corners argument for board-regression.sh (corners in the rotated, upright
+# picture: 1-x, 1-y, order TL, TR, BR, BL of the panel).
+# usage: python3 -I corners2.py SCRIPTS_DIR PIC [T] [CX CY]
+import sys
+sys.path.insert(0, sys.argv[1])
+import jpeg_decode as j
+w, h, px = j.decode_jpeg(open(sys.argv[2], "rb").read())
+T = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+cx = int(sys.argv[4]) if len(sys.argv) > 4 else 560
+cy = int(sys.argv[5]) if len(sys.argv) > 5 else 300
+def lit(x, y):
+    i = (y * w + x) * 3
+    return max(px[i], px[i+1], px[i+2]) > T
+def walk(x, y, dx, dy):
+    last = (x, y); dark = 0
+    while 0 <= x < w and 0 <= y < h:
+        if lit(x, y): last = (x, y); dark = 0
+        else:
+            dark += 1
+            if dark >= 8: return last
+        x += dx; y += dy
+    return None  # ran off the picture: no edge
+L, R, Tp, B = [], [], [], []
+for y in range(cy - 180, cy + 181, 15):
+    for lst, d in ((L, -1), (R, 1)):
+        p = walk(cx, y, d, 0)
+        if p: lst.append(p)
+for x in range(cx - 330, cx + 331, 20):
+    for lst, d in ((Tp, -1), (B, 1)):
+        p = walk(x, cy, 0, d)
+        if p: lst.append(p)
+def fit1(pts):
+    n = len(pts); sx = sum(p[0] for p in pts); sy = sum(p[1] for p in pts)
+    sxx = sum(p[0] ** 2 for p in pts); sxy = sum(p[0] * p[1] for p in pts)
+    a = (n * sxy - sx * sy) / (n * sxx - sx * sx); b = (sy - a * sx) / n
+    res = max(abs(p[1] - (a * p[0] + b)) for p in pts)
+    return a, b, res
+def fit(pts, vertical):
+    # least squares, then drop the worst point while it is more than 3 px off (at most half)
+    if vertical: pts = [(y, x) for x, y in pts]
+    pts = list(pts); n0 = len(pts)
+    while True:
+        a, b, res = fit1(pts)
+        if res <= 3 or len(pts) <= n0 // 2: break
+        pts.remove(max(pts, key=lambda p: abs(p[1] - (a * p[0] + b))))
+    print("  fit kept %d of %d points, max residual %.1f px" % (len(pts), n0, res))
+    return a, b, res
+for name, pts in (("left", L), ("right", R), ("top", Tp), ("bottom", B)):
+    print(name, len(pts), "points", pts[:3], "...", pts[-3:])
+fl, fr, ft, fb = fit(L, True), fit(R, True), fit(Tp, False), fit(B, False)
+print("max residual px: left %.1f right %.1f top %.1f bottom %.1f" % (fl[2], fr[2], ft[2], fb[2]))
+def meet(v, hz):
+    a1, b1, _ = v; a2, b2, _ = hz
+    y = (a2 * b1 + b2) / (1 - a2 * a1); x = a1 * y + b1
+    return x / w, y / h
+tl, tr, br, bl = meet(fl, ft), meet(fr, ft), meet(fr, fb), meet(fl, fb)
+for n, p in (("TL", tl), ("TR", tr), ("BR", br), ("BL", bl)):
+    print("%s (%.4f, %.4f) in the stored picture" % (n, p[0], p[1]))
+# the stored picture is upside down: its TL is the upright BR, etc.
+up = [(1 - p[0], 1 - p[1]) for p in (br, bl, tl, tr)]
+print("--corners " + ",".join("%.4f,%.4f" % p for p in up))

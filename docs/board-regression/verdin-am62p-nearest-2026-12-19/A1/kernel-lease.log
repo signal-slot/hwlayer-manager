@@ -1,0 +1,16 @@
+harness version=0.1.0 scenario=two-planes args="--device /dev/dri/card0 --palette camera --source kernel-lease --seconds 30 --trace /tmp/rg.KwI8Xp/scen/A1/kernel-lease.trace two-planes"
+lease route=kernel device=/dev/dri/card0 lessee=1 connector=40 connector_name=LVDS-1 crtc=38 primary=31 overlays=41 objects=4
+session scenario=two-planes source=kernel-lease device=/dev/dri/card0 driver=tidss profile=generic producers=local
+output index=0 id=38 connector=LVDS-1 width=1024 height=600 refresh_mhz=58843 mode=1024x600 vrefresh=59 clock_khz=51200 selected=yes
+plane id=31 kind=primary zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+plane id=41 kind=overlay zpos=0..1 on_output=yes alpha=true blend_mask=6 scaling=false formats=AR12,AB12,RA12,RG16,BG16,AR15,AB15,AR24,AB24,RA24,BA24,RG24,BG24,AR30,AB30,XR12,XB12,RX12,XR15,XB15,XR24,XB24,RX24,BX24,XR30,XB30,YUYV,UYVY,NV12
+lease_check leased_planes=31,41 engine_planes=31,41 not_leased=- leased_not_seen=- outputs=1
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+assign step=two-planes layer=0 buffer=1 plane=31 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1024x600 dst=0,0,1024x600
+assign step=two-planes layer=1 buffer=2 plane=41 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,512x300 dst=256,150,512x300
+plan step=two-planes layers=2 assigned=2 planes=31,41
+commit step=two-planes submission=1 validate_us=411 commit_us=7990 latency_us=8007
+hold step=two-planes seconds=30
+resources scenario=two-planes wall_ms=30017 cpu_user_ms=20 cpu_sys_ms=10 cpu_pct=0.1 rss_kib=1492 peak_rss_kib=1492
+VERDICT two-planes PASS 2 buffers on planes 31,41 (bottom,top)
+trace lines=5 failed=0
