@@ -32,7 +32,7 @@ on the board, **source** read from code, **inferred** not checked directly.
   the `container` line type added for this.
 - Camera: the panel was photographed during each scene's hold.
 
-## Linux's display state before the runs (observed)
+## Linux's display state before the runs (observed 2026-12-15)
 
 - Container `slint-fx-demo` (image `slint-fx-am62p:test`, restart policy
   `unless-stopped`, not compose-managed, `/dev/dri` passed in) starts at
@@ -42,7 +42,7 @@ on the board, **source** read from code, **inferred** not checked directly.
 - `tidss` bound to `30220000.dss`. Kernel command line `fbcon=map:3`. DRM
   `vblankoffdelay` is 5000 ms.
 
-## Runs
+## Runs (2026-12-15)
 
 | Run | Container | Firmware | Panel (camera) | Board |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ every node). The SoC watchdog is armed (systemd `RuntimeWatchdogUSec=30s`,
 hardware timeout 60 s). That the resets were watchdog resets after Linux
 hung is **inferred** and unverified.
 
-### Runs 1–5: the container and the R5F on the same DSS
+### Runs 1–5: the container and the R5F on the same DSS (2026-12-15)
 
 Run 5's kernel log has
 `tidss 30220000.dss: [drm] *ERROR* [CRTC:38:crtc-0] flip_done timed out`,
@@ -69,7 +69,7 @@ about 10 s after the R5F started (**observed**). Both cores were programming
 the display controller. The firmware still printed `PASS` with the panel
 dark, so `RESULT PASS` alone does not show that the panel was right.
 
-### Run 6: the R5F's VSYNC enable is overwritten by Linux
+### Run 6: the R5F's VSYNC enable is overwritten by Linux (2026-12-15)
 
 With the container stopped, only the first commit latched (scene 1). After
 it, `latched` stayed at 1 and the firmware counted 223 vsyncs in about
@@ -135,7 +135,7 @@ routes in [am62p-dss-sharing-source.md](am62p-dss-sharing-source.md) are:
 None was tried during these runs. On 2026-12-20 the owner chose the first
 route, starting with whether the board's kernel accepts it.
 
-## Board state after the session (observed)
+## Board state after the session (observed 2026-12-15)
 
 Restore printed `OK rebind: 20010000.i2c`, `OK start container:
 slint-fx-demo` and `restored: bindings=1 units=0 containers=1`. After the
