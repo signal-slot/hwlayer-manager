@@ -1,0 +1,282 @@
+# RK3588 (VOP2) capability set of the NanoPC-T6 for examples/trial_advise
+# (docs/wp5-trial-advise.md), host data for the WP5 compositor trial.
+#
+# Where every line comes from:
+#  - output, plane, format lines: copied unchanged from
+#    tools/liftoff-crosscheck/topologies/rk3588-nanopc-t6.xcheck (commit
+#    2629a62), whose source is the fresh read-only probe
+#    fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt (kernel
+#    6.18.55-current-rockchip64, driver rockchip, observed 2026-12-13).
+#    Observed there: plane ids, kind, outputs mask, zpos range 0..7, alpha,
+#    blend list, formats and modifiers, output 81 1920x1080 @ 60.000 Hz.
+#  - NOT observed, read from source (docs/rk3588-backend-design.md, as the
+#    original): scaling (Cluster 4x, Esmart 8x), max_source=4096x7680 and
+#    zpos_now (reset order 0..7). transforms=- and full_output=0 are the
+#    'none' values; the probe does not print them. No group line exists in
+#    the original (no scaler group needed on VOP2), so none is written.
+#  - Dropped from the original: its header comments, per-plane comment lines
+#    and the edge-rule comment block. Nothing else; no buffer, frame or layer
+#    record is in this file.
+#  - `profile generic edge=accept` is kept as is: the reader of trial_advise
+#    reads only the profile name (token 1) and ignores later tokens, so
+#    `edge=accept` is accepted and has no effect in trial_advise (the advice
+#    does not model the edge rule; it is observed 2026-12-13, see
+#    docs/liftoff-board-nanopc-t6-2026-12-13.md).
+#
+# Checked against docs/platform-capabilities.md (RK3588 section, observed
+# 2026-11-28) and the 2026-12-14/15 NanoPC-T6 records:
+#  - 8 planes, ids 33 39 45 51 (Cluster0-3) and 57 63 69 75 (Esmart0-3);
+#    types Cluster0 and Cluster1 primary, others overlay; zpos 0..7 on all;
+#    alpha and blend list (opaque, premul, coverage); Esmart: 21 linear-only
+#    formats. All match.
+#  - Plane 39 outputs=0x0 here: it reaches CRTC 82 only (0b10 in the
+#    2026-11-28 record) and CRTC 82 is not an output of this file, so it is
+#    unusable for layers. Consistent.
+#  - Cluster planes list only 32 (format, modifier) pairs here (the probe
+#    prints at most 32 per plane) against 126 observed 2026-11-28 (14 formats
+#    under 9 AFBC modifiers). So the advice may refuse an AFBC modifier the
+#    kernel accepts. Linear on a Cluster plane is not listed, though the
+#    kernel accepted ten formats with linear on 2026-11-28; trial_advise
+#    follows the list, so it will not place linear buffers on Cluster planes.
+#    Mismatch kept, data not changed.
+#  - zpos_now 0..7 is the reset order, not the live values of 2026-11-28
+#    (0 1 2 3 0 1 6 7); it does not describe a compositor's state.
+#  - Cluster scaling 4x is a conservative figure; 2026-11-27 and 2026-12-07
+#    TEST_ONLY runs accepted 8x up and down on Cluster0, 2, 3 and Esmart0-3.
+#    Not changed here.
+#  - The recorded 5-plane refusal on 2026-11-28 (k=5 linear full-screen sets
+#    refused) is not a capability line; the file cannot express it.
+#
+# Portability evidence only; no M1 to M3 claim.
+xcheck 1
+origin observed 2026-12-13 fresh probe of the NanoPC-T6 (fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt) at commit 2629a62; scaling/max_source/zpos_now read from rk3588-backend-design.md
+profile generic edge=accept
+output 81 1920 1080 60000
+
+plane 33 kind=primary outputs=0x1 zpos=0..7 zpos_now=0 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+plane 39 kind=primary outputs=0x0 zpos=0..7 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+plane 45 kind=overlay outputs=0x1 zpos=0..7 zpos_now=2 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+plane 51 kind=overlay outputs=0x1 zpos=0..7 zpos_now=3 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x40000/down:0x40000 max_source=4096x7680 full_output=0
+  format XR30 0x800000000000001
+  format XB30 0x800000000000001
+  format XR24 0x800000000000001
+  format AR24 0x800000000000001
+  format XB24 0x800000000000001
+  format AB24 0x800000000000001
+  format RG24 0x800000000000001
+  format BG24 0x800000000000001
+  format RG16 0x800000000000001
+  format BG16 0x800000000000001
+  format YU08 0x800000000000001
+  format YU10 0x800000000000001
+  format YUYV 0x800000000000001
+  format Y210 0x800000000000001
+  format XR30 0x800000000000041
+  format XB30 0x800000000000041
+  format XR24 0x800000000000041
+  format AR24 0x800000000000041
+  format XB24 0x800000000000041
+  format AB24 0x800000000000041
+  format RG24 0x800000000000041
+  format BG24 0x800000000000041
+  format RG16 0x800000000000041
+  format BG16 0x800000000000041
+  format YU08 0x800000000000041
+  format YU10 0x800000000000041
+  format YUYV 0x800000000000041
+  format Y210 0x800000000000041
+  format XR30 0x800000000000011
+  format XB30 0x800000000000011
+  format XR24 0x800000000000011
+  format AR24 0x800000000000011
+
+plane 57 kind=overlay outputs=0x1 zpos=0..7 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+plane 63 kind=overlay outputs=0x1 zpos=0..7 zpos_now=5 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+plane 69 kind=overlay outputs=0x1 zpos=0..7 zpos_now=6 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
+
+plane 75 kind=overlay outputs=0x1 zpos=0..7 zpos_now=7 alpha=1 blend=opaque,premul,coverage transforms=- scaling=up:0x80000/down:0x80000 max_source=4096x7680 full_output=0
+  format XR24 0x0
+  format AR24 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format RG24 0x0
+  format BG24 0x0
+  format RG16 0x0
+  format BG16 0x0
+  format NV12 0x0
+  format NV21 0x0
+  format NV16 0x0
+  format NV61 0x0
+  format NV20 0x0
+  format NV24 0x0
+  format NV42 0x0
+  format NV30 0x0
+  format NV15 0x0
+  format YVYU 0x0
+  format VYUY 0x0
+  format YUYV 0x0
+  format UYVY 0x0
