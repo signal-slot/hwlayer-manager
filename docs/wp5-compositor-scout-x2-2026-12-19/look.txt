@@ -1,0 +1,129 @@
+Sat Dec 19 18:19:58 UTC 2026
+ 2806 root      0:00 sh -c date -u; ps | grep -iE "[w]eston|[s]eatd|[l]auncher"; echo "== os-release"; cat /etc/os-release; echo "== which"; which weston seatd podman; echo "== rc-status (default+boot, weston/seat lines count)"; rc-status -a | grep -ciE "weston|seat"; echo "== rc-status"; rc-status -a | grep -E "\["; echo "== podman ps -a"; podman ps -a --format "{{.Names}} {{.Image}} {{.Status}}"; echo "== podman images"; podman images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"; echo "== dri"; ls -l /dev/dri; for p in /proc/[0-9]*; do ls -l $p/fd 2>/dev/null | grep -q /dev/dri && echo holder $(cat $p/comm); done; echo "(end of holders)"; echo "== debugfs"; mount | grep -c debugfs; ls /sys/kernel/debug/dri 2>&1; echo "== sys/class/drm"; ls /sys/class/drm; for s in /sys/class/drm/card*-*/status; do echo $s $(cat $s); done; echo "== image tar contents v2.1.0 (dpkg status + weston paths)"; t=/var/app/volumes/at-debian-image-v2.1.0.tar; l=34676564c1890e7f6947f52f1eac12440193ecf1ac172237a64a7a80f7b392a3.tar; tar xOf $t $l | tar t | grep -E "^usr/bin/(weston|seatd)|libweston-[0-9]+/[a-z0-9-]+\.so$"; tar xOf $t $l | tar xO var/lib/dpkg/status | grep -A8 -E "^Package: (weston|libweston-14-0|seatd)$" | grep -E "^(Package|Version):"; echo "== image tar v1.1.0"; t=/var/app/volumes/at-debian-image-v1.1.0.tar; l=1fa8849458d702eab1eacf24d3949b7a835573be8d331203466217996dfd5769.tar; tar xOf $t $l | tar xO var/lib/dpkg/status | grep -A8 -E "^Package: (weston|libweston-9-0)$" | grep -E "^(Package|Version):"; echo "== images share ID"; podman images --format "{{.ID}} {{.Tag}}" | sort
+== os-release
+NAME="Alpine Linux"
+ID=alpine
+VERSION_ID=3.24.1
+PRETTY_NAME="Alpine Linux v3.24"
+HOME_URL="https://alpinelinux.org/"
+BUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"
+== which
+/usr/bin/podman
+== rc-status (default+boot, weston/seat lines count)
+0
+== rc-status
+ armadillo-twin-agentd                                 [  started 03:05:25 (0) ]
+ avahi-daemon                                                      [  started  ]
+ sshd                                                              [  started  ]
+ abos-web                                                          [  started  ]
+ buttond                                                           [  started  ]
+ chronyd                                                           [  started  ]
+ podman-atmark                                                     [  started  ]
+ reset_bootcount                                                   [  started  ]
+ zramswap                                                          [  started  ]
+ local                                                             [  started  ]
+ udev-trigger                                                      [  started  ]
+ sysctl                                                            [  started  ]
+ bootmisc                                                          [  started  ]
+ hostname                                                          [  started  ]
+ syslog                                                            [  started  ]
+ klogd                                                             [  started  ]
+ networkmanager                                        [  started 03:05:25 (0) ]
+ dnsmasq                                                           [  started  ]
+ micron-emmc-reten                                                 [  started  ]
+ killprocs                                                         [  stopped  ]
+ mount-ro                                                          [  stopped  ]
+ indicator_signals                                                 [  stopped  ]
+ sysfs                                                             [  started  ]
+ cgroups                                                           [  started  ]
+ devfs                                                             [  started  ]
+ cryptsetup                                                        [  started  ]
+ fsck_atlog                                                        [  started  ]
+ osclock                                                           [  started  ]
+ udev                                                              [  started  ]
+ localmount                                                        [  started  ]
+ overlayfs                                                         [  started  ]
+ fsck                                                              [  started  ]
+ root                                                              [  started  ]
+ dbus                                                              [  started  ]
+== podman ps -a
+slint-home-automation localhost/at-debian-image:latest Exited (0) 292 years ago
+slint-launcher localhost/at-debian-image:latest Exited (143) 13 days ago
+== podman images
+localhost/at-debian-image:latest b6c91d5f5e6d 322 MB
+localhost/at-debian-image:v2.1.0 b6c91d5f5e6d 322 MB
+localhost/at-debian-image:v1.1.0 d833c90fb97c 128 MB
+== dri
+total 0
+drwxr-xr-x    2 root     root           100 Dec 20 00:14 by-path
+crw-rw----    1 root     video     226,   0 Dec 20 00:14 card0
+crw-rw----    1 root     video     226,   1 Dec 20 00:14 card1
+crw-rw-rw-    1 root     video     226, 128 Dec 20 00:14 renderD128
+(end of holders)
+== debugfs
+0
+ls: /sys/kernel/debug/dri: No such file or directory
+== sys/class/drm
+card0
+card1
+card1-HDMI-A-1
+card1-LVDS-1
+renderD128
+version
+/sys/class/drm/card1-HDMI-A-1/status connected
+/sys/class/drm/card1-LVDS-1/status disconnected
+== image tar contents v2.1.0 (dpkg status + weston paths)
+usr/bin/seatd-launch
+usr/bin/weston
+usr/bin/weston-calibrator
+usr/bin/weston-clickdot
+usr/bin/weston-cliptest
+usr/bin/weston-constraints
+usr/bin/weston-content_protection
+usr/bin/weston-debug
+usr/bin/weston-dnd
+usr/bin/weston-editor
+usr/bin/weston-eventdemo
+usr/bin/weston-flower
+usr/bin/weston-fullscreen
+usr/bin/weston-image
+usr/bin/weston-multi-resource
+usr/bin/weston-presentation-shm
+usr/bin/weston-resizor
+usr/bin/weston-scaler
+usr/bin/weston-screenshooter
+usr/bin/weston-simple-damage
+usr/bin/weston-simple-dmabuf-egl
+usr/bin/weston-simple-dmabuf-feedback
+usr/bin/weston-simple-dmabuf-v4l
+usr/bin/weston-simple-egl
+usr/bin/weston-simple-shm
+usr/bin/weston-simple-touch
+usr/bin/weston-smoke
+usr/bin/weston-stacking
+usr/bin/weston-subsurfaces
+usr/bin/weston-tablet
+usr/bin/weston-terminal
+usr/bin/weston-touch-calibrator
+usr/bin/weston-transformed
+usr/lib/aarch64-linux-gnu/libweston-14/drm-backend.so
+usr/lib/aarch64-linux-gnu/libweston-14/g2d-renderer.so
+usr/lib/aarch64-linux-gnu/libweston-14/gl-renderer.so
+usr/lib/aarch64-linux-gnu/libweston-14/pipewire-backend.so
+usr/lib/aarch64-linux-gnu/libweston-14/rdp-backend.so
+usr/lib/aarch64-linux-gnu/libweston-14/xwayland.so
+Package: libweston-14-0
+Version: 14.0.2+imx-3
+Package: seatd
+Version: 0.9.1-1
+Package: weston
+Version: 14.0.2+imx-3
+== image tar v1.1.0
+Package: libweston-9-0
+Version: 9.0.0-5
+Package: weston
+Version: 9.0.0-5
+== images share ID
+b6c91d5f5e6d latest
+b6c91d5f5e6d v2.1.0
+d833c90fb97c v1.1.0
