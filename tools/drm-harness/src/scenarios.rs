@@ -11,7 +11,7 @@ use composition_core::{
     Modifier, PixelFormat, PlanError, Rect, Size, Transform,
 };
 
-use crate::draw::{colour, Op};
+use crate::draw::{colour, Op, Palette};
 use crate::provoke::Provoke;
 use crate::record::{list, Record};
 use crate::revoke_drain::{drain_then_revoke, hold_committing, releases};
@@ -166,12 +166,13 @@ fn check_distinct_and_order(step: &str, layers: &[Layer], shown: &Shown) -> Vec<
 /// `two-planes`: two separately allocated buffers on two planes, held.
 pub fn two_planes(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "two-planes")?;
+    let p = s.palette;
     let usage = Usage::now();
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let top_size = Size::new(w / 2, h / 2);
-    let bottom = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
-    let top = framed(&mut s, 1, top_size, XRGB, colour::RED, colour::YELLOW)?;
+    let bottom = framed(&mut s, 0, size, XRGB, p.blue, p.white)?;
+    let top = framed(&mut s, 1, top_size, XRGB, p.red, p.yellow)?;
     let layers = [
         Layer::new(bottom, whole(size), whole(size), 0),
         Layer::new(top, whole(top_size), at(w / 4, h / 4, top_size), 1),
@@ -225,10 +226,11 @@ fn provoke_name(provoke: Provoke) -> &'static str {
 /// the wrapper's replace claim on. Prints `provoke trigger=replaced ..` and
 /// returns whether the outcome is one the scenario accepts, and why.
 fn provoke_replaced(s: &mut Session) -> Result<(bool, String), String> {
+    let p = s.palette;
     use crate::provoked_backend::{classify, commit_back_to_back};
     let size = s.size;
-    let first = framed(s, 0, size, XRGB, colour::GREEN, colour::WHITE)?;
-    let second = framed(s, 0, size, XRGB, colour::GREY, colour::YELLOW)?;
+    let first = framed(s, 0, size, XRGB, p.green, p.white)?;
+    let second = framed(s, 0, size, XRGB, p.grey, p.yellow)?;
     let layers_a = [Layer::new(first, whole(size), whole(size), 0)];
     let layers_b = [Layer::new(second, whole(size), whole(size), 0)];
     Record::new("step")
@@ -338,10 +340,11 @@ fn provoke_caps_changed(s: &mut Session, layers: &[Layer]) -> Result<(bool, Stri
 pub fn replaced_gate(o: &Options) -> Result<Outcome, String> {
     use crate::replaced_gate::{commit_gated, GateOutcome, Gated, Route, GATE_TIMEOUT_MS};
     let mut s = Session::open(o, "replaced-gate")?;
+    let p = s.palette;
     let size = s.size;
-    let first = framed(&mut s, 0, size, XRGB, colour::GREEN, colour::WHITE)?;
-    let gated = framed(&mut s, 0, size, XRGB, colour::GREY, colour::YELLOW)?;
-    let last = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
+    let first = framed(&mut s, 0, size, XRGB, p.green, p.white)?;
+    let gated = framed(&mut s, 0, size, XRGB, p.grey, p.yellow)?;
+    let last = framed(&mut s, 0, size, XRGB, p.blue, p.white)?;
     let one = |b| [Layer::new(b, whole(size), whole(size), 0)];
     let mut failures = Vec::new();
     Record::new("step")
@@ -420,12 +423,13 @@ pub fn replaced_gate(o: &Options) -> Result<Outcome, String> {
 /// `zorder-alpha`: swap the stacking, then plane alpha, then pixel alpha.
 pub fn zorder_alpha(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "zorder-alpha")?;
+    let p = s.palette;
     let usage = Usage::now();
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let half = Size::new(w / 2, h / 2);
-    let a = framed(&mut s, 0, half, XRGB, colour::RED, colour::WHITE)?;
-    let b = framed(&mut s, 1, half, XRGB, colour::GREEN, colour::WHITE)?;
+    let a = framed(&mut s, 0, half, XRGB, p.red, p.white)?;
+    let b = framed(&mut s, 1, half, XRGB, p.green, p.white)?;
     // Left half opaque red, right half red at half pixel alpha, premultiplied.
     let left = Rect::new(0, 0, half.width / 2, half.height);
     let right = Rect::new(
@@ -438,10 +442,7 @@ pub fn zorder_alpha(o: &Options) -> Result<Outcome, String> {
         0,
         half,
         ARGB,
-        &[
-            fill(left, colour::RED),
-            fill(right, colour::RED_HALF_PREMULTIPLIED),
-        ],
+        &[fill(left, p.red), fill(right, p.red_half_premultiplied)],
     )?;
     let a_at = at(w / 8, h / 8, half);
     let b_at = at(3 * w / 8, 3 * h / 8, half);
@@ -519,6 +520,7 @@ pub fn zorder_alpha(o: &Options) -> Result<Outcome, String> {
 /// `move`: the top plane moves, the bottom buffer is never touched.
 pub fn move_top(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "move")?;
+    let p = s.palette;
     let usage = Usage::now();
     let frames = o.frames.unwrap_or(MOVE_FRAMES).max(2);
     let size = s.size;
@@ -531,18 +533,18 @@ pub fn move_top(o: &Options) -> Result<Outcome, String> {
             Op::Checker {
                 rect: whole(size),
                 cell: 64,
-                a: colour::GREY,
-                b: colour::BLACK,
+                a: p.grey,
+                b: p.black,
             },
             Op::Border {
                 rect: whole(size),
                 thickness: 8,
-                colour: colour::WHITE,
+                colour: p.white,
             },
         ],
     )?;
     let top_size = Size::new((w / 4).max(16), (h / 4).max(16));
-    let top = framed(&mut s, 1, top_size, XRGB, colour::YELLOW, colour::RED)?;
+    let top = framed(&mut s, 1, top_size, XRGB, p.yellow, p.red)?;
     let before = s.checksum(bottom)?;
     Record::new("step")
         .field("label", "move")
@@ -669,25 +671,19 @@ impl Expect {
 /// Nothing is committed.
 pub fn combos(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "combos")?;
+    let p = s.palette;
     let usage = Usage::now();
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let plane_count = s.planes_on_output().len();
     let small = Size::new((w / 8).max(16), (h / 8).max(16));
-    let bg = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
+    let bg = framed(&mut s, 0, size, XRGB, p.blue, p.white)?;
     let mut smalls = Vec::new();
     for layer in 1..=plane_count.min(MAX_LAYERS) {
-        smalls.push(framed(
-            &mut s,
-            layer,
-            small,
-            XRGB,
-            colour::RED,
-            colour::WHITE,
-        )?);
+        smalls.push(framed(&mut s, layer, small, XRGB, p.red, p.white)?);
     }
     // The same picture with an alpha channel, for the blend-mode combos.
-    let small_alpha = framed(&mut s, 1, small, ARGB, colour::RED, colour::WHITE)?;
+    let small_alpha = framed(&mut s, 1, small, ARGB, p.red, p.white)?;
     let bg_layer = Layer::new(bg, whole(size), whole(size), 0);
     let small_layer = |index: usize, count: usize| {
         let step_x = w / (count as u32 + 2);
@@ -1100,6 +1096,7 @@ impl RotateState {
 /// `rotate`: K buffers per plane, redrawn only after their release.
 pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "rotate")?;
+    let p = s.palette;
     let usage = Usage::now();
     let frames = o.frames.unwrap_or(ROTATE_FRAMES).max(2);
     let k = o.buffers as usize;
@@ -1108,7 +1105,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
     let top_size = Size::new(w / 2, h / 2);
     let top_at = at(w / 4, h / 4, top_size);
     let sizes = [size, top_size];
-    let bases = [colour::BLUE, colour::RED];
+    let bases = [p.blue, p.red];
     let formats = [XRGB, XRGB];
     let period = period_us(s.refresh_mhz).unwrap_or(0);
 
@@ -1179,7 +1176,7 @@ pub fn rotate(o: &Options) -> Result<Outcome, String> {
             if let Some(old) = chains[c][i].band {
                 ops.push(fill(old, base));
             }
-            ops.push(fill(band, colour::WHITE));
+            ops.push(fill(band, p.white));
             s.redraw(id, &ops)?;
             chains[c][i].band = Some(band);
             current[c] = id;
@@ -1350,6 +1347,7 @@ pub const REVOKE_FRAMES: u32 = 60;
 /// outputs any more.
 pub fn revoke(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "revoke")?;
+    let p = s.palette;
     if !s.can_revoke() {
         return Err("revoke needs --source kernel-lease: this process must be the lessor".into());
     }
@@ -1360,7 +1358,7 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
     let (w, h) = (size.width, size.height);
     let top_size = Size::new(w / 2, h / 2);
     let sizes = [size, top_size];
-    let bases = [colour::BLUE, colour::RED];
+    let bases = [p.blue, p.red];
     let formats = [XRGB, XRGB];
     let mut chains: [Vec<BufferId>; 2] = [Vec::new(), Vec::new()];
     for c in 0..2 {
@@ -1374,8 +1372,8 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
     // revocation. Its buffers exist only then, so the default run is unchanged.
     let pending_pair = if o.provoke == Provoke::PendingLoss {
         let pair = [
-            s.dumb(0, size, XRGB, &[fill(whole(size), colour::GREY)])?,
-            s.dumb(1, top_size, XRGB, &[fill(whole(top_size), colour::GREY)])?,
+            s.dumb(0, size, XRGB, &[fill(whole(size), p.grey)])?,
+            s.dumb(1, top_size, XRGB, &[fill(whole(top_size), p.grey)])?,
         ];
         all.extend(pair);
         Some(pair)
@@ -1432,7 +1430,7 @@ pub fn revoke(o: &Options) -> Result<Outcome, String> {
                 id,
                 &[
                     fill(whole(sz), bases[c]),
-                    fill(Rect::new(x, 0, band_w, sz.height), colour::WHITE),
+                    fill(Rect::new(x, 0, band_w, sz.height), p.white),
                 ],
             )?;
         }
@@ -1668,11 +1666,14 @@ struct Picture {
 }
 
 /// The `two-planes` picture.
-const TWO_PLANES: Picture = Picture {
-    bottom: (colour::BLUE, colour::WHITE),
-    top: (colour::RED, colour::YELLOW),
-    expect: "blue full screen with white edge, red rectangle with yellow edge on top in the middle",
-};
+fn two_planes_picture(p: Palette) -> Picture {
+    Picture {
+        bottom: (p.blue, p.white),
+        top: (p.red, p.yellow),
+        expect:
+            "blue full screen with white edge, red rectangle with yellow edge on top in the middle",
+    }
+}
 
 /// Commits `picture` on the session's current size, flipping between two
 /// buffers per layer, until `seconds` have passed (at least one commit),
@@ -1791,6 +1792,7 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
     use drm::control::Device as _;
 
     let mut s = Session::open(o, "modeset")?;
+    let p = s.palette;
     let usage = Usage::now();
     let pairing = s.pairing()?;
     let original = pairing.mode;
@@ -1857,7 +1859,7 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
         &mut s,
         "modeset-before",
         MODESET_BEFORE_SECONDS,
-        &TWO_PLANES,
+        &two_planes_picture(o.palette),
     )?;
     failures.extend(before.plan_failures.iter().cloned());
     failures.extend(before.error.iter().cloned());
@@ -1871,7 +1873,7 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
         if let Err(e) = crate::modeset::drain_before_switch(&mut s) {
             failures.push(format!("draining before the switch: {e}"));
         }
-        let blank = [fill(whole(mode_size(&target)), colour::BLACK)];
+        let blank = [fill(whole(mode_size(&target)), p.black)];
         match switcher.switch(s.engine.backend().card(), "switch", &target, &blank) {
             Ok(us) => switch_us = Some(us),
             Err(e) => failures.push(format!("switch to {}: {e}", wanted.text())),
@@ -1894,7 +1896,12 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
                     wanted.text()
                 ));
             }
-            commit_for(&mut s, "modeset-after", o.seconds, &TWO_PLANES)
+            commit_for(
+                &mut s,
+                "modeset-after",
+                o.seconds,
+                &two_planes_picture(o.palette),
+            )
         });
         match replanned {
             Ok(phase) => after = phase,
@@ -1909,7 +1916,7 @@ pub fn modeset(o: &Options) -> Result<Outcome, String> {
     // Put the original mode back, whatever happened after the switch.
     let mut restored = "-".to_string();
     if switch_us.is_some() {
-        let blank = [fill(whole(mode_size(&original)), colour::BLACK)];
+        let blank = [fill(whole(mode_size(&original)), p.black)];
         let card = s.engine.backend().card();
         if let Err(e) = switcher.switch(card, "restore", &original, &blank) {
             failures.push(format!("restore {}: {e}", current.text()));
@@ -1971,12 +1978,14 @@ pub const RECOVERY_LATCH_TIMEOUT_MS: u64 = 500;
 
 /// The picture of the run after the recovery, unlike the one before the
 /// loss, so that a picture tells the two apart.
-const RECOVERED: Picture = Picture {
-    bottom: (colour::GREEN, colour::WHITE),
-    top: (colour::YELLOW, colour::BLUE),
-    expect:
-        "green full screen with white edge, yellow rectangle with blue edge on top in the middle",
-};
+fn recovered(p: Palette) -> Picture {
+    Picture {
+        bottom: (p.green, p.white),
+        top: (p.yellow, p.blue),
+        expect:
+            "green full screen with white edge, yellow rectangle with blue edge on top in the middle",
+    }
+}
 
 /// Validates and commits one frame of `buffers` (bottom, top) without
 /// waiting for anything.
@@ -2113,6 +2122,7 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
         _ => None,
     };
     let mut s = Session::open(o, "recovery")?;
+    let p = s.palette;
     let usage = Usage::now();
     s.engine.set_latch_timeout(Some(RECOVERY_LATCH_TIMEOUT_MS));
     let pairing = s.pairing()?;
@@ -2122,15 +2132,15 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
     // The frames offered after the loss, drawn while the display is there.
     let mut after_loss = [[BufferId(0); 2]; 2];
     for pair in &mut after_loss {
-        pair[0] = framed(&mut s, 0, size, XRGB, colour::GREY, colour::BLACK)?;
-        pair[1] = framed(&mut s, 1, top_size, XRGB, colour::GREY, colour::BLACK)?;
+        pair[0] = framed(&mut s, 0, size, XRGB, p.grey, p.black)?;
+        pair[1] = framed(&mut s, 1, top_size, XRGB, p.grey, p.black)?;
     }
     // `--provoke pending-loss`: one more frame, committed just before the
     // loss. Its buffers exist only then, so the default run is unchanged.
     let pending_pair = if o.provoke == Provoke::PendingLoss {
         Some([
-            framed(&mut s, 0, size, XRGB, colour::GREY, colour::BLACK)?,
-            framed(&mut s, 1, top_size, XRGB, colour::GREY, colour::BLACK)?,
+            framed(&mut s, 0, size, XRGB, p.grey, p.black)?,
+            framed(&mut s, 1, top_size, XRGB, p.grey, p.black)?,
         ])
     } else {
         None
@@ -2139,7 +2149,12 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
         .field("step", "recovery-before")
         .field("seconds", o.seconds)
         .emit();
-    let before = commit_for(&mut s, "recovery-before", o.seconds, &TWO_PLANES)?;
+    let before = commit_for(
+        &mut s,
+        "recovery-before",
+        o.seconds,
+        &two_planes_picture(o.palette),
+    )?;
     if before.stopped {
         // Nothing was lost yet, nothing checked.
         return Err(crate::stop::STOPPED.into());
@@ -2263,34 +2278,33 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
 
     // A new run, as a restarted application would make it: its first
     // commit is a modeset, which turns the CRTC on again.
-    let (after, active_at_end) =
-        match Session::open(o, "recovery") {
-            Ok(mut s) => {
-                Record::new("hold")
-                    .field("step", "recovery-after")
-                    .field("seconds", o.seconds)
-                    .emit();
-                let after = commit_for(&mut s, "recovery-after", o.seconds, &RECOVERED)
-                    .unwrap_or_else(|e| Phase {
-                        error: Some(e),
-                        ..Phase::default()
-                    });
-                (after, ensure_on(s.engine.backend().card(), &pairing))
-            }
-            Err(e) => {
-                // Put the CRTC back on from a descriptor of its own, if one can
-                // be master.
-                let active = device
-                    .as_deref()
-                    .and_then(|d| open_master(d).ok())
-                    .and_then(|card| ensure_on(&card, &pairing));
-                let after = Phase {
+    let (after, active_at_end) = match Session::open(o, "recovery") {
+        Ok(mut s) => {
+            Record::new("hold")
+                .field("step", "recovery-after")
+                .field("seconds", o.seconds)
+                .emit();
+            let after = commit_for(&mut s, "recovery-after", o.seconds, &recovered(o.palette))
+                .unwrap_or_else(|e| Phase {
                     error: Some(e),
                     ..Phase::default()
-                };
-                (after, active)
-            }
-        };
+                });
+            (after, ensure_on(s.engine.backend().card(), &pairing))
+        }
+        Err(e) => {
+            // Put the CRTC back on from a descriptor of its own, if one can
+            // be master.
+            let active = device
+                .as_deref()
+                .and_then(|d| open_master(d).ok())
+                .and_then(|card| ensure_on(&card, &pairing));
+            let after = Phase {
+                error: Some(e),
+                ..Phase::default()
+            };
+            (after, active)
+        }
+    };
     failures.extend(after.plan_failures);
     let (relatched, new_run_error, after_stopped) = (after.latched, after.error, after.stopped);
     // The last frame that latched: the one on screen before the loss, or
@@ -2377,6 +2391,22 @@ pub fn recovery(o: &Options) -> Result<Outcome, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn palette_pictures_use_the_selected_colours_and_harness_is_unchanged() {
+        let h = two_planes_picture(Palette::HARNESS);
+        assert_eq!(h.bottom, (0xFF00_2080, 0xFFFF_FFFF));
+        assert_eq!(h.top, (0xFFE0_1010, 0xFFF0_E000));
+        let r = recovered(Palette::HARNESS);
+        assert_eq!(r.bottom, (0xFF10_C010, 0xFFFF_FFFF));
+        assert_eq!(r.top, (0xFFF0_E000, 0xFF00_2080));
+        let c = two_planes_picture(Palette::CAMERA);
+        assert_eq!(c.bottom, (0xFF00_1860, 0xFF80_8080));
+        assert_eq!(c.top, (0xFFA0_0808, 0xFFA0_9000));
+        let r = recovered(Palette::CAMERA);
+        assert_eq!(r.bottom, (0xFF08_9008, 0xFF80_8080));
+        assert_eq!(r.top, (0xFFA0_9000, 0xFF00_1860));
+    }
+
     use super::*;
 
     #[test]
@@ -2400,9 +2430,18 @@ mod tests {
     #[test]
     fn the_recovered_picture_differs_where_a_picture_is_judged() {
         // The corner (bottom fill) and the centre (top fill) both change.
-        assert_ne!(RECOVERED.bottom.0, TWO_PLANES.bottom.0);
-        assert_ne!(RECOVERED.top.0, TWO_PLANES.top.0);
-        assert_ne!(RECOVERED.expect, TWO_PLANES.expect);
+        assert_ne!(
+            recovered(Palette::HARNESS).bottom.0,
+            two_planes_picture(Palette::HARNESS).bottom.0
+        );
+        assert_ne!(
+            recovered(Palette::HARNESS).top.0,
+            two_planes_picture(Palette::HARNESS).top.0
+        );
+        assert_ne!(
+            recovered(Palette::HARNESS).expect,
+            two_planes_picture(Palette::HARNESS).expect
+        );
     }
 
     #[test]

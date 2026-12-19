@@ -981,6 +981,27 @@ rc=$?
 [ "$rc" -eq 2 ] && grep -q 'provoke-only needs a provoked run' "$T/stdout" && ok || bad "provoke-only alone: rc=$rc"
 [ -s "$T/args.log" ] && bad "provoke-only alone: the harness ran" || ok
 
+# --palette reaches every harness call of every row and is recorded.
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" --provoke --provoke-replaced --provoke-caps-changed --palette camera "$T/harness" > "$T/stdout" 2>&1
+[ -s "$T/args.log" ] && ok || bad "palette: the harness did not run"
+[ "$(cat "$T/out/palette" 2>/dev/null)" = camera ] && ok || bad "palette: OUT/palette is not camera"
+[ "$(wc -l < "$T/out/palette")" -eq 1 ] && ok || bad "palette: OUT/palette is not one line"
+nopal=$(grep -vc -- '--palette camera' "$T/args.log")
+[ "$nopal" -eq 0 ] && ok || { bad "palette: $nopal harness calls without --palette camera"; grep -v -- '--palette camera' "$T/args.log" >&2; }
+for s in two-planes rotate modeset recovery revoke; do
+	grep -q -- "--palette camera .*$s\$" "$T/args.log" && ok || bad "palette: no $s call with --palette camera"
+done
+# Not given: OUT/palette says harness and the harness is called as before.
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --seconds 0 --stop-wait "${SW:-30}" "$T/harness" > "$T/stdout" 2>&1
+[ "$(cat "$T/out/palette" 2>/dev/null)" = harness ] && ok || bad "palette: default OUT/palette is not harness"
+grep -q -- '--palette' "$T/args.log" && bad "palette: passed without being asked" || ok
+# A name with odd characters is a usage error; nothing runs.
+rm -f "$T/args.log"; rm -rf "$T/out"
+MOCK_ARGLOG=$T/args.log sh "$script" --out "$T/out" --palette 'a b' "$T/harness" > /dev/null 2>&1
+[ $? -eq 2 ] && [ ! -s "$T/args.log" ] && ok || bad "palette: odd name accepted"
+
 if [ "$fails" -eq 0 ]; then
 	echo "board-scenarios.test.sh: $n checks passed"
 	exit 0

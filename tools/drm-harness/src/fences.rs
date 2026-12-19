@@ -56,7 +56,7 @@ use composition_drm::{Card, DrmFailure};
 use drm::control::{connector, Device as ControlDevice};
 use drm::{ClientCapability, Device as BasicDevice};
 
-use crate::draw::{colour, Op};
+use crate::draw::Op;
 use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
@@ -833,16 +833,17 @@ fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferI
 }
 
 pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
+    let p = s.palette;
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let top = Size::new(w / 2, h / 2);
     let whole = Rect::new(0, 0, w, h);
     let middle = Rect::new((w / 4) as i32, (h / 4) as i32, top.width, top.height);
     let top_src = Rect::new(0, 0, top.width, top.height);
-    let a_bottom = solid(s, 0, size, colour::GREEN)?;
-    let a_top = solid(s, 1, top, colour::RED)?;
-    let b_bottom = solid(s, 0, size, colour::YELLOW)?;
-    let b_top = solid(s, 1, top, colour::BLUE)?;
+    let a_bottom = solid(s, 0, size, p.green)?;
+    let a_top = solid(s, 1, top, p.red)?;
+    let b_bottom = solid(s, 0, size, p.yellow)?;
+    let b_top = solid(s, 1, top, p.blue)?;
     let a_layers = [
         Layer::new(a_bottom, whole, whole, 0),
         Layer::new(a_top, top_src, middle, 1),

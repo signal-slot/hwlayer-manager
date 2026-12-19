@@ -42,6 +42,7 @@ It runs where the board's DRM device is, so it is copied there and run there.
 | `--device PATH` | Passed to the harness unchanged. |
 | `--connector NAME` | Passed to the harness unchanged. |
 | `--profile NAME` | Passed to the harness unchanged (`generic`, `imx95`, `imx8mp`). |
+| `--palette NAME` | Scene colours, passed unchanged to every harness run of every row (A1-A6, the A3 restart, the provoked and caps runs): `harness` (the harness's own colours, the default) or `camera` (below full scale, for a camera that clips). The name is written as one line to `OUT/palette` (`harness` when the option is not given). Without the option the harness is called as before. The harness refuses an unknown name; the script only refuses characters other than `a-z`, `0-9` and `-`. |
 | `--hook CMD` | Command called as `CMD ROW PHASE [LABEL]` around each hold, so the caller can take a camera or KVM picture (see below). Its failure is only noted. |
 | `--` | End of options. |
 

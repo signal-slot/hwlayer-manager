@@ -40,7 +40,7 @@ use composition_core::{
 };
 use composition_drm::DmabufPlane;
 
-use crate::draw::{colour, Op};
+use crate::draw::{Op, Palette};
 use crate::producer::{self, Message, PROBLEMS, REPLY_TIMEOUT};
 use crate::record::{list, Record};
 use crate::scenarios::{print_resources, Outcome};
@@ -455,12 +455,12 @@ fn video_geometry(output: Size) -> (Size, Rect) {
 
 /// The UI: transparent, a white bar at the top, a dark grey bar at the
 /// bottom and a yellow square over the upper left corner of the video.
-fn ui_ops(size: Size, video_at: Rect) -> Vec<Op> {
+fn ui_ops(p: Palette, size: Size, video_at: Rect) -> Vec<Op> {
     let bar = (size.height / 10).max(8);
     let square = (size.height / 8).max(16);
     vec![
         fill(whole(size), 0),
-        fill(Rect::new(0, 0, size.width, bar), colour::WHITE),
+        fill(Rect::new(0, 0, size.width, bar), p.white),
         fill(
             Rect::new(0, (size.height - bar) as i32, size.width, bar),
             0xFF20_2020,
@@ -472,7 +472,7 @@ fn ui_ops(size: Size, video_at: Rect) -> Vec<Op> {
                 square,
                 square,
             ),
-            colour::YELLOW,
+            p.yellow,
         ),
     ]
 }
@@ -480,6 +480,7 @@ fn ui_ops(size: Size, video_at: Rect) -> Vec<Op> {
 /// `video-ui`: NV12 video under an ARGB UI, committed and shown.
 pub fn video_ui(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "video-ui")?;
+    let p = s.palette;
     let usage = Usage::now();
     let frames = frames_or(o, VIDEO_UI_FRAMES);
     let size = s.size;
@@ -487,8 +488,8 @@ pub fn video_ui(o: &Options) -> Result<Outcome, String> {
     let nv12_planes = yuv_planes(&planes);
     let (video_size, video_at) = video_geometry(size);
 
-    let bg = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
-    let ui = s.dumb(2, size, ARGB, &ui_ops(size, video_at))?;
+    let bg = framed(&mut s, 0, size, XRGB, p.blue, p.white)?;
+    let ui = s.dumb(2, size, ARGB, &ui_ops(p, size, video_at))?;
     let mut videos = Vec::new();
     let mut alloc_error = None;
     for yuv in VIDEO_COLOURS {
@@ -821,26 +822,24 @@ impl HoldFacts {
 /// `priority-hold`: the priority layer is kept, or the frame is refused.
 pub fn priority_hold(o: &Options) -> Result<Outcome, String> {
     let mut s = Session::open(o, "priority-hold")?;
+    let p = s.palette;
     let usage = Usage::now();
     let frames = frames_or(o, PRIORITY_HOLD_FRAMES);
     let size = s.size;
     let (w, h) = (size.width, size.height);
     let plane_count = s.planes_on_output().len();
     let backgrounds = [
-        framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?,
-        framed(&mut s, 0, size, XRGB, colour::GREY, colour::WHITE)?,
+        framed(&mut s, 0, size, XRGB, p.blue, p.white)?,
+        framed(&mut s, 0, size, XRGB, p.grey, p.white)?,
     ];
     let box_size = Size::new((w / 4).max(16), (h / 4).max(16));
-    let app_box = framed(&mut s, 1, box_size, XRGB, colour::YELLOW, colour::BLACK)?;
+    let app_box = framed(&mut s, 1, box_size, XRGB, p.yellow, p.black)?;
     let tell_size = Size::new((w / 5).max(16), (h / 6).max(16));
     let priority = s.dumb(
         2,
         tell_size,
         ARGB,
-        &[
-            fill(whole(tell_size), colour::RED),
-            border(tell_size, colour::WHITE),
-        ],
+        &[fill(whole(tell_size), p.red), border(tell_size, p.white)],
     )?;
     let tell_at = at(w - tell_size.width - w / 32, h / 32, tell_size);
     let priority_layer = Layer {
@@ -914,7 +913,7 @@ pub fn priority_hold(o: &Options) -> Result<Outcome, String> {
         let small = Size::new((w / 8).max(16), (h / 8).max(16));
         let mut layers = vec![last_layers[0], last_layers[1]];
         for i in 0..count.saturating_sub(3) {
-            let extra = framed(&mut s, 1, small, XRGB, colour::GREEN, colour::WHITE)?;
+            let extra = framed(&mut s, 1, small, XRGB, p.green, p.white)?;
             let x = (small.width + 8) * (i as u32 % 6);
             let y = h - small.height - (small.height + 8) * (i as u32 / 6);
             layers.push(Layer::new(
@@ -1369,12 +1368,12 @@ fn wait_ready(
 }
 
 /// A white band at frame `n` over `base`, for a buffer of `size`.
-fn band_ops(size: Size, base: u32, n: u32) -> Vec<Op> {
+fn band_ops(white: u32, size: Size, base: u32, n: u32) -> Vec<Op> {
     let band_w = 32.min(size.width);
     let x = ((n * 8) % (size.width - band_w + 1)) as i32;
     vec![
         fill(whole(size), base),
-        fill(Rect::new(x, 0, band_w, size.height), colour::WHITE),
+        fill(Rect::new(x, 0, band_w, size.height), white),
     ]
 }
 
@@ -1392,13 +1391,14 @@ fn rotate_producer(
     base: u32,
     frames: u32,
 ) -> Result<u32, String> {
+    let white = s.palette.white;
     let size = Size::new(place.width, place.height);
     let k = producer.buffers.len();
     let mut presented = 0;
     for n in 0..frames {
         let id = producer.buffers[n as usize % k];
         wait_ready(s, id, releases, producer)?;
-        producer.draw(s, id, &band_ops(size, base, n))?;
+        producer.draw(s, id, &band_ops(white, size, base, n))?;
         let layers = [bg, Layer::new(id, whole(size), place, 1)];
         let shown = s.present(&layers)?;
         releases.submitted(shown.submission.0, &[bg.buffer, id]);
@@ -1522,6 +1522,7 @@ impl CrashFacts {
 pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
     let device = producer_device(o)?;
     let mut s = Session::open(o, "producer-crash")?;
+    let p = s.palette;
     let usage = Usage::now();
     let frames = frames_or(o, PRODUCER_CRASH_FRAMES);
     let k = o.buffers as usize;
@@ -1529,7 +1530,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
     let (w, h) = (size.width, size.height);
     let top_size = Size::new(w / 2, h / 2);
     let place = at(w / 4, h / 4, top_size);
-    let bg_buffer = framed(&mut s, 0, size, XRGB, colour::BLUE, colour::WHITE)?;
+    let bg_buffer = framed(&mut s, 0, size, XRGB, p.blue, p.white)?;
     let bg = Layer::new(bg_buffer, whole(size), whole(size), 0);
     let mut facts = CrashFacts {
         frames,
@@ -1544,7 +1545,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
             &mut s,
             crash_id(1, i),
             top_size,
-            &band_ops(top_size, colour::GREEN, 0),
+            &band_ops(p.white, top_size, p.green, 0),
         )?;
     }
     step(
@@ -1563,7 +1564,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
         &mut releases,
         bg,
         place,
-        colour::GREEN,
+        p.green,
         frames,
     )?;
     let dead = first.buffers.clone();
@@ -1643,10 +1644,10 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
             Op::Checker {
                 rect: whole(top_size),
                 cell: 32,
-                a: colour::GREY,
-                b: colour::BLACK,
+                a: p.grey,
+                b: p.black,
             },
-            border(top_size, colour::RED),
+            border(top_size, p.red),
         ],
     )?;
     step(
@@ -1714,7 +1715,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
             &mut s,
             crash_id(2, i),
             top_size,
-            &band_ops(top_size, colour::YELLOW, 0),
+            &band_ops(p.white, top_size, p.yellow, 0),
         )?;
     }
     step(
@@ -1732,7 +1733,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
         &mut releases,
         bg,
         place,
-        colour::YELLOW,
+        p.yellow,
         frames,
     )?;
     step(
@@ -1745,10 +1746,7 @@ pub fn producer_crash(o: &Options) -> Result<Outcome, String> {
     second.draw(
         &mut s,
         last,
-        &[
-            fill(whole(top_size), colour::YELLOW),
-            border(top_size, colour::WHITE),
-        ],
+        &[fill(whole(top_size), p.yellow), border(top_size, p.white)],
     )?;
     let layers = [bg, Layer::new(last, whole(top_size), place, 1)];
     let shown = s.present(&layers)?;
@@ -1820,6 +1818,7 @@ mod tests {
             provoke: crate::provoke::Provoke::default(),
             pre_revoke_ms: 0,
             early_release: false,
+            palette: Palette::HARNESS,
         }
     }
 
@@ -2224,13 +2223,13 @@ mod tests {
     fn the_ui_draws_inside_its_buffer_and_over_the_video_corner() {
         let size = Size::new(1920, 1080);
         let video_at = at(480, 270, Size::new(960, 540));
-        let ops = ui_ops(size, video_at);
+        let ops = ui_ops(Palette::HARNESS, size, video_at);
         assert_eq!(ops.len(), 4);
         // First the whole buffer transparent.
         assert_eq!(ops[0], fill(whole(size), 0));
         match ops[3] {
             Op::Fill { rect, colour: c } => {
-                assert_eq!(c, colour::YELLOW);
+                assert_eq!(c, Palette::HARNESS.yellow);
                 assert!(rect.x < video_at.x && rect.y < video_at.y);
                 assert!(rect.x + rect.width as i32 > video_at.x);
                 assert!(rect.y + rect.height as i32 > video_at.y);
@@ -2289,7 +2288,7 @@ mod tests {
     fn bands_stay_inside_the_buffer() {
         let size = Size::new(100, 50);
         for n in 0..200 {
-            match band_ops(size, colour::GREEN, n)[1] {
+            match band_ops(Palette::HARNESS.white, size, Palette::HARNESS.green, n)[1] {
                 Op::Fill { rect, .. } => {
                     assert!(
                         rect.x >= 0 && rect.x as u32 + rect.width <= size.width,

@@ -17,7 +17,7 @@ use drm::buffer::{Buffer as _, DrmFourcc};
 use drm::control::{connector, crtc, Device as ControlDevice, Mode};
 use drm::Device as BasicDevice;
 
-use crate::draw::{self, Op};
+use crate::draw::{self, Op, Palette};
 use crate::producer::Producers;
 use crate::provoke::{self, Provoke};
 use crate::provoked_backend::Provoked;
@@ -59,6 +59,8 @@ pub struct Options {
     /// fences are passed on right after the replacing commit, before its
     /// latch (see `producer.rs`).
     pub early_release: bool,
+    /// Colours the scenes are drawn with (`--palette`).
+    pub palette: Palette,
 }
 
 /// Who allocates and draws the buffers.
@@ -128,6 +130,8 @@ pub struct Session {
     pub refresh_mhz: u32,
     infos: Infos,
     next_buffer: u32,
+    /// Colours the scenes are drawn with.
+    pub palette: Palette,
     /// The run's zero for the time the engine is told (`tick`).
     clock: Instant,
     /// Milliseconds added to the clock by `--provoke latch-timeout`.
@@ -452,6 +456,7 @@ impl Session {
             refresh_mhz: out.refresh_mhz,
             infos: Infos::default(),
             next_buffer: 1,
+            palette: options.palette,
             clock: Instant::now(),
             skew: 0,
             expire_pending: options.provoke == Provoke::LatchTimeout,

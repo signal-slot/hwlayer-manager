@@ -24,6 +24,69 @@ pub mod colour {
     pub const RED_HALF_PREMULTIPLIED: u32 = 0x8070_0808;
 }
 
+/// The colours of a scene: one set per palette name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Palette {
+    /// Dark blue.
+    pub blue: u32,
+    /// Red.
+    pub red: u32,
+    /// Green.
+    pub green: u32,
+    /// White.
+    pub white: u32,
+    /// Black.
+    pub black: u32,
+    /// Mid grey.
+    pub grey: u32,
+    /// Yellow.
+    pub yellow: u32,
+    /// Red at half pixel alpha, premultiplied.
+    pub red_half_premultiplied: u32,
+}
+
+impl Palette {
+    /// The harness's own colours (the `colour` constants).
+    pub const HARNESS: Palette = Palette {
+        blue: colour::BLUE,
+        red: colour::RED,
+        green: colour::GREEN,
+        white: colour::WHITE,
+        black: colour::BLACK,
+        grey: colour::GREY,
+        yellow: colour::YELLOW,
+        red_half_premultiplied: colour::RED_HALF_PREMULTIPLIED,
+    };
+    /// Colours below full scale that stay apart on a camera that clips.
+    pub const CAMERA: Palette = Palette {
+        blue: 0xFF00_1860,
+        red: 0xFFA0_0808,
+        green: 0xFF08_9008,
+        white: 0xFF80_8080,
+        black: 0xFF00_0000,
+        grey: 0xFF38_3838,
+        yellow: 0xFFA0_9000,
+        red_half_premultiplied: 0x8050_0404,
+    };
+    /// The valid names, for usage messages.
+    pub const NAMES: [&'static str; 2] = ["harness", "camera"];
+
+    /// The palette called `name`.
+    pub fn by_name(name: &str) -> Option<Palette> {
+        match name {
+            "harness" => Some(Palette::HARNESS),
+            "camera" => Some(Palette::CAMERA),
+            _ => None,
+        }
+    }
+}
+
+impl Default for Palette {
+    fn default() -> Self {
+        Palette::HARNESS
+    }
+}
+
 /// Fills `rect` (clipped to the buffer) with `colour`.
 pub fn fill(pixels: &mut [u8], pitch: usize, rect: Rect, colour: u32) {
     let width = pitch / 4;
@@ -155,6 +218,61 @@ pub fn apply(pixels: &mut [u8], pitch: usize, ops: &[Op]) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn palette_by_name_knows_both_names_and_refuses_others() {
+        assert_eq!(Palette::by_name("harness"), Some(Palette::HARNESS));
+        assert_eq!(Palette::by_name("camera"), Some(Palette::CAMERA));
+        assert_eq!(Palette::by_name("nope"), None);
+        assert_eq!(Palette::by_name("Camera"), None);
+        assert_eq!(Palette::by_name(""), None);
+        assert_eq!(Palette::default(), Palette::HARNESS);
+        for name in Palette::NAMES {
+            assert!(Palette::by_name(name).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn palette_harness_is_the_old_constants_byte_for_byte() {
+        let h = Palette::HARNESS;
+        assert_eq!(h.blue, 0xFF00_2080);
+        assert_eq!(h.red, 0xFFE0_1010);
+        assert_eq!(h.green, 0xFF10_C010);
+        assert_eq!(h.white, 0xFFFF_FFFF);
+        assert_eq!(h.black, 0xFF00_0000);
+        assert_eq!(h.grey, 0xFF60_6060);
+        assert_eq!(h.yellow, 0xFFF0_E000);
+        assert_eq!(h.red_half_premultiplied, 0x8070_0808);
+    }
+
+    #[test]
+    fn palette_camera_has_the_contract_values() {
+        let c = Palette::CAMERA;
+        assert_eq!(c.blue, 0xFF00_1860);
+        assert_eq!(c.red, 0xFFA0_0808);
+        assert_eq!(c.green, 0xFF08_9008);
+        assert_eq!(c.white, 0xFF80_8080);
+        assert_eq!(c.black, 0xFF00_0000);
+        assert_eq!(c.grey, 0xFF38_3838);
+        assert_eq!(c.yellow, 0xFFA0_9000);
+        assert_eq!(c.red_half_premultiplied, 0x8050_0404);
+    }
+
+    #[test]
+    fn palette_fill_draws_the_selected_colours() {
+        for p in [Palette::HARNESS, Palette::CAMERA] {
+            let mut px = vec![0u8; 4 * 2 * 2];
+            apply(
+                &mut px,
+                8,
+                &[Op::Fill {
+                    rect: Rect::new(0, 0, 2, 2),
+                    colour: p.yellow,
+                }],
+            );
+            assert_eq!(&px[..4], &p.yellow.to_le_bytes());
+        }
+    }
+
     use super::*;
 
     #[test]
