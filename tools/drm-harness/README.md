@@ -503,6 +503,12 @@ Exit 0 all passed, 1 one failed, 3 none failed but one BLOCKED.
 
 `drm-harness panthor-probe --uncached-sync` opens the probe's producer with `ProducerOptions { uncached_sync: true }` (sync-word buffer mapped `MAP_UNCACHED`); every `PANTHOR-PROBE` line then ends in `mapping=uncached`, otherwise `mapping=cached` (the default).
 
+Options that separate the cpu-release hypotheses (docs/fences/panthor-cpu-release-investigation-2026-12-19.md §5); all are off by default and change no existing key:
+
+- `--late-write-ms N` (N > 0): cpu-release makes its CPU write N ms after the submit, once the queue has blocked, instead of right away. Adds `late_write_ms=N`.
+- `--settle-ms N` (N > 0): cpu-release sleeps N ms before it submits, after the previous check's cleanup release has ended that check's job. Adds `settle_ms=N`.
+- Always on the cpu-release line: `value_end=<n>`, the sync word read back at the end of the wait window (`value=` stays the read right after the write), and `rpm_before=<s>` / `rpm_after=<s>`, the `power/runtime_status` of the render node's device (`/sys/class/drm/<node>/device/power/runtime_status`, read-only file read, before the write and after the window; `unreadable` when it cannot be read).
+
 Before the scenarios a run prints, in this order:
 
     FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d reason=opened, none reason=<why>)
