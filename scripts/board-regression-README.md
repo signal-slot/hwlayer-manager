@@ -60,6 +60,8 @@ RUNDIR/scenarios/   the board-scenarios.sh --out tree, run with --trace:
 RUNDIR/pictures/    pictures.log and the pictures it names
 RUNDIR/expect/      optional EXPECT JSONs (see below)
 RUNDIR/colours      optional measured panel colours (see below)
+RUNDIR/palette      optional: the scene palette the run drew, `harness` or `camera`
+                    (board-scenarios.sh writes it); see "Scene palette"
 RUNDIR/kernel       optional, one line: the board's kernel version (bundle)
 ```
 
@@ -83,13 +85,15 @@ and writes none of them into the summary.
 board-regression.sh judge RUNDIR --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y]
     [--width W] [--height H] [--scenarios DIR] [--pictures DIR]
-    [--expect DIR] [--colours FILE] [--evidence DIR] --out SUMMARY
+    [--expect DIR] [--colours FILE] [--palette harness|camera] [--evidence DIR]
+    --out SUMMARY
 board-regression.sh judge RUNDIR --path am62p-r5f --board NAME --commit SHA --date YYYY-MM-DD
     --source board|host --capture kvm|camera|none [--corners x,y,x,y,x,y,x,y|full]
     [--rotation N] [--width W] [--height H] [--console FILE] [--pictures DIR]
     [--colours FILE] [--evidence DIR] --out SUMMARY
 board-regression.sh compare SUMMARY BASELINE
 board-regression.sh expect DIR --capture kvm|camera [--corners ...] [--width W] [--height H] [--colours FILE]
+    [--palette harness|camera]
 board-regression.sh bundle RUNDIR --soc rk3588|rk3572|bcm2711|bcm2712|imx95|stm32mp257|imx8mp --out DIR [--name NAME] [--hostname NAME]...
 board-regression.sh results RUNDIR
 ```
@@ -104,6 +108,7 @@ board-regression.sh results RUNDIR
 | `--corners` | panel corners for `camera`, TL, TR, BR, BL as fractions of the upright picture |
 | `--width`, `--height` | screen size given to `scenario-expect.py` (default 1920x1080; it only moves the margins and the bar tolerance) |
 | `--colours FILE` | measured panel colours for camera judging; default `RUNDIR/colours` if present. See "Measured colours" |
+| `--palette harness\|camera` | scene palette the pictures were drawn in (`judge`, `expect`; not with `--path am62p-r5f`). Default: the first line of `RUNDIR/palette` if present, else `harness`. An unknown name is exit 2. See "Scene palette" |
 | `--evidence DIR` | keep the EXPECT files, camera-check output and dated trace copies here; default: a temporary directory under `$TMPDIR`, removed at exit |
 | `--out SUMMARY` | summary file to write |
 | `--path linux\|am62p-r5f` | `linux` (default): rows A1-A6 as below. `am62p-r5f`: the AM62P R5F board test, see its section |
@@ -197,6 +202,18 @@ up by the picture's own K as above, so they win.
 
 `expect` also writes `ROW.json` (the first picture's EXPECT), the name
 `picture-hook.sh` looks for in `PICTURE_EXPECT_DIR`.
+
+### Scene palette
+
+The generated EXPECTs hold the colours the scenes were drawn in. `harness`
+(default) is the table of `tools/drm-harness`; `camera` is the set below full
+scale for a camera that clips (see `scenario-expect-README.md`). `judge` and
+`expect` take `--palette NAME`, passed to every `scenario-expect.py` call;
+without it `judge` reads `RUNDIR/palette` (what `board-scenarios.sh` wrote when
+the scenes were drawn with `--palette`), and without that file uses `harness`.
+Order: generated EXPECTs come from the palette, then a colours file still
+overrides them (see below), and EXPECTs in `RUNDIR/expect` win over both. The
+palette used is the `PALETTE` line of the summary.
 
 ### Measured colours
 
@@ -386,6 +403,7 @@ COMMIT 0123abc
 BOARD rpi5
 CAPTURE kvm
 SOURCE board
+PALETTE harness
 ROW A1 log=PASS picture=PASS trace=PASS row=PASS
 ...
 ROW A6 log=FAIL picture=PASS trace=PASS row=FAIL
@@ -395,6 +413,10 @@ WHY A1 trace 2 trace files ok, required events seen
 ...
 ```
 
+- `PALETTE` (`harness` or `camera`) is written by the Linux path. A summary
+  without the line (every baseline before 2026-12-19) is read by `compare` as
+  `harness`, so those baselines stay SAME; a palette change shows as
+  `CHANGED PALETTE: baseline=harness run=camera`.
 - `ROW` lines: always A1 to A6, the four fields in this order.
 - `--path am62p-r5f`: the header is `# board-regression am62p-r5f summary v1`
   and the `ROW` lines are `S1` to `S8`, with the same four fields; the rest
@@ -404,7 +426,7 @@ WHY A1 trace 2 trace files ok, required events seen
 
 A baseline is a file in the same format with the expected verdicts.
 `compare SUMMARY BASELINE` ignores `#` lines, `DATE`, `COMMIT` and `WHY`. It
-compares `BOARD`, `CAPTURE`, `SOURCE` and every leg of every row, and prints
+compares `BOARD`, `CAPTURE`, `SOURCE`, `PALETTE` and every leg of every row, and prints
 one line per difference. A summary of one path against a baseline of the
 other also prints `CHANGED PATH: baseline=linux run=am62p-r5f` (and the rows
 of both as `missing` on the other side):

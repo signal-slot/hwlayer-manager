@@ -29,6 +29,10 @@ Written 2026-11-29. This is the method page of the repeatable board regression r
 
 *Read from source:* [`camera-check-boards.md`](camera-check-boards.md) §1 says the i.MX95 plan gives no corner values and names no generator, and §2 gives the "corners from a picture of a bright scene" method for AM62P; applying it to the i.MX95 camera is this method's choice, not a value read from a file. The command line wins over `rotation` and `panel` set in the JSON (same page, §3).
 
+### Scene palette
+
+The generated EXPECTs hold the colours the scenes were drawn in. `harness` is the default and the colour table of `tools/drm-harness`; judging does not change unless asked. Use `camera` (all colours below full scale: yellow `A0,90,00`, white `80,80,80`, and so on, `scripts/scenario-expect-README.md`) on a capture that clips bright colours, where harness yellow and white end up close together (Verdin AM62P camera: 21.0 apart, observed 2026-12-15). The scenes must be drawn in the same palette (`board-scenarios.sh --palette camera`, which writes `OUT/palette`); `judge` then reads `RUNDIR/palette`, or takes `--palette NAME`. A colours file (`--colours`, `RUNDIR/colours`) is applied after the palette and overrides it region by region; EXPECTs in `RUNDIR/expect` override both. The summary records the palette (`PALETTE`), a summary without it reads as `harness`, and `compare` shows a change. Whether the camera palette stays apart on a given camera is a measurement of that board's run, not a property of the palette.
+
 ## 4. Baselines
 
 - **What a baseline holds.** The expected verdicts of the run, per row and per leg (picture, log, trace), and for each known FAIL the row, the leg and the reason. *Read from source:* [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md): observed 2026-11-28, RPi5 row A6 FAILs because `composition-drm` never releases the two buffers that were on screen after the loss; the fix belongs to another plan (#454). Such a row is recorded in the baseline as FAIL with that reason, so a run that matches what is known gives an empty diff.

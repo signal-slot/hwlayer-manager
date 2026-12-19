@@ -16,6 +16,22 @@ sh scripts/scenario-expect.test.sh
 
 The JSON is printed to stdout. Exit status 0 = ok, 2 = input error.
 
+## Palette
+
+`--palette harness|camera` picks the scene colours the expected regions use.
+`harness` (default; the output is byte for byte what it was before the option
+existed) is the table of `tools/drm-harness/src/draw.rs`. `camera` keeps every
+colour below full scale, for a camera that clips (yellow and white were only
+21.0 apart on the Verdin AM62P camera, 2026-12-15): BLUE `00,18,60`, RED
+`A0,08,08`, GREEN `08,90,08`, YELLOW `A0,90,00`, WHITE `80,80,80`, BLACK
+`00,00,00`, GREY `38,38,38`, RED_HALF (premultiplied, alpha 0x80) `50,04,04`.
+Use the palette the scenes were drawn with (`board-scenarios.sh` writes it to
+`OUT/palette`). Mixed colours (`zorder-alpha` 50% steps, the `move` checker
+mean) are computed from the chosen palette. The NV12 video and the dark grey
+bar of `video-ui` are fixed colours in both. The bar tolerance of `rotate` and
+`revoke` still uses the harness BLUE-to-WHITE distance (wider than the camera
+palette needs). An unknown name exits 2.
+
 ## Scenarios
 
 Colours and rectangles are read from `tools/drm-harness/src/draw.rs` (`colour`)
