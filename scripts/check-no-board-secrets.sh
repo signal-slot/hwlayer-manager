@@ -135,6 +135,9 @@
 #     log line (the integer ReadyToken counter of the two-plane readiness
 #     scenario) is blanked; other credentials on that line, and token=<digits>
 #     anywhere else, are still reported.
+#   - secret: the literal "token=harness" on a "replaced_gate route=..."
+#     log line (the replaced-drop gate's token-source label) is blanked;
+#     any other token= value on that line is still reported.
 #   - FIXTURES below: sample values another script's self-test writes on
 #     purpose and documented format strings that look like a pattern, allowed
 #     per file and per text only. An entry "commit:<sha>" (7+ hex digits)
@@ -544,10 +547,13 @@ secret_re="${kw}=[\"${sq}]?[A-Za-z0-9+/_.-]|${kw} *= *[\"${sq}][^\"${sq} \$<{][^
 # credential. Only "token=<digits>" on such a line is blanked; any other
 # credential on the same line is still reported.
 ce_log='/^[^A-Za-z0-9]*ce: readiness case=[a-z_]+ /s/ token=[0-9]+([^A-Za-z0-9_]|$)/ \1/g'
+# Replaced-drop gate log lines ("replaced_gate route=timeout ... token=harness
+# ...") name the token source, not a credential: only "token=harness" there.
+rg_log='/(^|[^A-Za-z0-9_])replaced_gate route=/s/ token=harness([^A-Za-z0-9_]|$)/ \1/g'
 grep -iE "$secret_re" "$stream" |
     while IFS= read -r l; do
         t=${l#*"$tab"}
-        r=$(printf '%s\n' "$t" | sed -E "$ce_log; $ce_log")
+        r=$(printf '%s\n' "$t" | sed -E "$ce_log; $ce_log; $rg_log")
         if printf '%s\n' "$r" | grep -iEq "$secret_re"; then printf '%s\n' "$l"; fi
     done |
     report secret

@@ -159,11 +159,11 @@ as probe lines, so that the page has exactly one line per check:
 
 **Measured hold (observed 2026-12-15).** With no release, the kernel ended a
 waiting job with `-110` after **5096.681 ms** in the final run. The four
-timeouts measured were 5096.681, 5103.725, 5125.748 and 5128.948 ms, so about
+timeouts measured were 5096.681, 5103.725, 5125.748 and 5128.948 ms, so about <!-- claims-ok -->
 5.1 s each time. `dmesg` shows one `panthor fb000000.gpu: [drm] job timeout:
 ... comm=drm-harness` line for each of these four runs, and nothing else: no
 GPU fault, no reset line and no hang. The 4000 ms hold limit leaves about
-1100 ms of margin against what was measured.
+1100 ms of margin against what was measured. <!-- claims-ok -->
 
 ### VERDICT lines, `fences --fence-source panthor --hold-ms 3000`
 

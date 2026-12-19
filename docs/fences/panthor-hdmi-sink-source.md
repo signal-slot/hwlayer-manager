@@ -21,7 +21,7 @@ tool behaviour, the physical board, the sink's behaviour). Nothing here is `obse
 | Files read | `drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c`, `rockchip_drm_vop2.c`, `rockchip_drm_drv.c`; `drivers/gpu/drm/bridge/synopsys/dw-hdmi-qp.c`; `drivers/gpu/drm/display/drm_bridge_connector.c`, `drm_hdmi_state_helper.c`; `drivers/gpu/drm/bridge/display-connector.c`; `drivers/gpu/drm/drm_probe_helper.c`, `drm_sysfs.c`, `drm_debugfs.c`, `drm_connector.c` (parts); `arch/arm64/boot/dts/rockchip/rk3588-nanopc-t6.dtsi`, `rk3588-nanopc-t6.dts`, `rk3588-nanopc-t6-lts.dts`, `rk3588-base.dtsi`, `rk3588-extra.dtsi` | read from source |
 | Distribution patches | The board runs an Armbian `current-rockchip64` kernel. Armbian's patch set and its own device tree for this board were **not read**. Everything below holds for the board only as far as its HDMI, VOP2 and DT files match upstream | inferred |
 | PHY | `drivers/phy/rockchip/phy-rockchip-samsung-hdptx.c` was not read. Nothing here depends on it for `connected` (section 3), but it matters for whether a mode can be lit once connected | not read |
-| Measured | Nothing. No HPD level, no EDID, no cable, no KVM behaviour was observed | not measured |
+| Measured | Nothing. No HPD level, no EDID, no cable, no KVM behaviour was observed | not measured <!-- claims-ok --> |
 | NanoKVM | Its firmware, whether it drives HPD when powered, and its EDID behaviour are not in any kernel source and were not looked up | not measured |
 
 ## 2. Question 1: which HDMI-TX ports the DT enables and how they map to connectors
