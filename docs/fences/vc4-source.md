@@ -26,9 +26,11 @@ BCM2711 topology was recorded on `6.12.47+rpt-rpi-v8` and the BCM2712 one on
 `6.18.50+rpt-rpi-2712`. The pin is 6.18, so statements about BCM2711 hold for
 the running 6.12 kernel only as inferred.
 
-Not fetched: the DRM core (`drm_atomic_helper.c`, `drm_gem_atomic_helper.c`,
-`drm_atomic_uapi.c`). What this note says about them is inferred from the
-helper names vc4 calls, tagged below.
+Not fetched in 2026-11-28: the DRM core (`drm_atomic_helper.c`,
+`drm_gem_atomic_helper.c`, `drm_atomic_uapi.c`). It was read on 2026-12-19 in
+[`vc4-infence-board-kernels.md`](vc4-infence-board-kernels.md) (trees
+`rpi-6.12.y`, `rpi-6.18.y`, mainline `v6.18`); questions 1 and 2 below are
+corrected from that re-read.
 
 ## Recorded properties
 
@@ -74,20 +76,34 @@ The only wait on earlier work in the tail is
 HVS FIFO (line 467): it orders commits on the same channel and is not a
 dma-fence wait.
 
-Inferred: `drm_atomic_helper_wait_for_fences` is called from the default
-`drm_atomic_helper_commit_tail` and `..._commit_tail_rpm`, not from
-`drm_atomic_helper_commit`. A driver that replaces the tail and does not call
-it therefore never waits for `plane_state->fence`. So on vc4 an `IN_FENCE_FD`
-is accepted and stored, but the commit tail does not wait for it. The historic
-vc4 seqno wait (`vc4_wait_for_seqno`) is not in the three files read here.
-Not read: other vc4 files and the core, so "no wait anywhere" needs a
-vkms or board check before it is relied on.
+Correction, 2026-12-19: the earlier reading of this question inferred that a
+driver-owned tail never waits for `plane_state->fence`. That inference was
+wrong. Read from source (re-read page
+[`vc4-infence-board-kernels.md`](vc4-infence-board-kernels.md), trees
+`raspberrypi/linux` `rpi-6.12.y` and `rpi-6.18.y` and mainline `v6.18`, see its
+pin table): the core's `commit_tail()` calls
+`drm_atomic_helper_wait_for_fences(dev, state, false)` before it chooses the
+driver's `atomic_commit_tail` (`drm_atomic_helper.c` 1845 / 2053 / 1979 for
+6.12 / 6.18 / mainline), and a blocking `drm_atomic_helper_commit` calls it
+earlier with `true` (2060 / 2268 / 2194). The helper does
+`dma_fence_wait(new_plane_state->fence, ...)` per plane. So on vc4 the
+`IN_FENCE_FD` is waited for by the DRM core before `vc4_atomic_commit_tail`
+programs the HVS; for a nonblocking commit the wait runs in the commit worker.
+The statement "the commit tail does not wait for it" does not hold. The
+`vc4_kms.c` facts above (no `wait_for_fences` call in vc4's own tail) are
+unchanged and still read from source.
 
-Consequence for the engine design, inferred: on vc4 the backend must not treat
-a successful commit with `IN_FENCE_FD` as proof that the buffer was ready at
-scanout. It has to wait on the fence itself in userspace before the commit, or
-mark vc4 as "in-fence not honoured". `docs/sync-fences.md` §3.2 should say
-which.
+Tag for the boards: the board kernels (6.12.47 and 6.18.50 point releases) were
+not the trees read, so the statement about them is inferred from the branch
+read. No board run has yet shown it. Still not read: atomic commits carrying
+the async flag, and the core's async-commit helper.
+
+Consequence for the engine design (inferred, from the re-read): a successful
+commit with `IN_FENCE_FD` on vc4 means the core waited for the fence before
+scan-out programming. The earlier advice that the backend must wait in
+userspace, or mark vc4 as "in-fence not honoured", does not follow from source
+and is withdrawn. Whether a real v3d job fence is honoured end to end is a
+board question (plan #469 v3d runs).
 
 ## 2. Does `prepare_fb` do implicit sync?
 
@@ -101,16 +117,24 @@ Read from source (2026-11-28): depends on generation.
   `.cleanup_fb`. It is used for `gen >= VC4_GEN_5`, so both BCM2711 and
   BCM2712. Same in mainline v6.18 (`vc4_plane.c` lines 2418 and 2427).
 
-So on the two Raspberry Pi boards of this repository the driver installs no
-`prepare_fb` and, read from the file, no implicit-sync fence is attached to
-the plane state by vc4 code.
-
-Inferred: `drm_gem_plane_helper_prepare_fb` copies the GEM object's
-`dma_resv` write fence into `state->fence` unless userspace already set an
-explicit one, and the core also needs a `prepare_fb` for that. Without it,
-neither explicit nor implicit fences are collected. `drm_gem_fb_create` is the
-BCM2711/BCM2712 `fb_create` (`vc5_mode_funcs`, line 1172 of `vc4_kms.c`), which does not
-change this.
+So on the two Raspberry Pi boards the vc4 code itself installs no
+`prepare_fb` for these planes. Correction, 2026-12-19: that does not mean no
+implicit fence is collected. Read from source (re-read page
+[`vc4-infence-board-kernels.md`](vc4-infence-board-kernels.md), answer 2, same
+trees as in question 1): `drm_atomic_helper_prepare_planes` falls back to
+`drm_gem_plane_helper_prepare_fb` for a `DRIVER_GEM` device when the plane has
+no `.prepare_fb` (`drm_atomic_helper.c` 2619 to 2631 / 2827 to 2839 / 2759 to
+2771 for 6.12 / 6.18 / mainline). That helper copies the `DMA_RESV_USAGE_WRITE`
+fences of the GEM object into `state->fence` when no explicit fence is set,
+and with an explicit `IN_FENCE_FD` it takes only kernel-usage fences and chains
+them with the explicit one (`drm_gem_atomic_helper.c` 135 / 136 / 136). The
+wait of question 1 then waits for it. So the implicit write fence is waited
+for on vc4, and an explicit fence overrides the implicit write fences. For the
+boards this is inferred from the branch read; whether v3d puts its job fence in
+the BO's `dma_resv` as a write fence, and whether a PRIME-imported BO shares
+that `resv`, is not settled by this page (re-read page, answer 2.4 and 4.2).
+`drm_gem_fb_create` is the BCM2711/BCM2712 `fb_create` (`vc5_mode_funcs`,
+line 1172 of `vc4_kms.c`), which does not change this.
 
 ## 3. Does an in-fence delay the flip event?
 
@@ -120,12 +144,13 @@ list in use (`current_dlist`) equals the one this commit wrote, and from
 `vc4_crtc_send_vblank` (line 625) for the disabled-CRTC case. Neither looks at
 a fence.
 
-Inferred from question 1: since the tail never waits on the in-fence, the
-commit writes its display list on time, the event comes at the next vblank,
-and an unsignalled in-fence does not delay it. The fence is simply not
-honoured, so the event can report a flip that scanned out an unready buffer.
-This is the opposite of what SoW §7 asks and what `docs/sync-fences.md`
-assumes.
+Inferred from question 1 as corrected: the core waits for the in-fence before
+the tail runs, so nothing is written to the HVS for that commit and no flip
+event is sent until the fence signals (the re-read page, answer 3, says the
+same, with the worker blocked and later commits on the CRTC queued behind it).
+An unsignalled in-fence therefore delays the event, which matches what
+`docs/sync-fences.md` assumes. This replaces an earlier inference of the
+opposite; no board run has checked it.
 
 `OUT_FENCE_PTR` (inferred, core): the core creates the out-fence per CRTC and
 signals it when the CRTC's event is sent, so on vc4 it signals from
@@ -163,19 +188,23 @@ Read from source (2026-11-28):
   prepare_fb/cleanup_fb awaiting generic async page flip.
 
 Inferred: the engine must not combine `IN_FENCE_FD` with the async flag and
-expect a wait. Use of async flips would need the resv wait or a userspace
-wait.
+expect a wait: an atomic commit with the async flag was not traced (re-read
+page, answer 1.8). Legacy async flips wait for the resv fences by their own
+callback, as above.
 
 ## What this means for the repository
 
-All inferred unless a line above says read from source.
+Tags as marked.
 
-1. In-fences on BCM2711 and BCM2712 are accepted by the property table but
-   not waited for by vc4 code in the atomic path. A backend that sets
-   `IN_FENCE_FD` there must still wait in userspace (`poll` on the sync file)
-   before the commit.
-2. Whether `OUT_FENCE_PTR` signals at the event or earlier needs the core
-   source, which this note did not read.
-3. A check that would settle questions 1 and 3 on real hardware belongs to a
-   board plan, not to this host reading. Mark any claim made from this file as
-   read from source, never as a hardware result.
+1. In-fences on BCM2711 and BCM2712: read from source (rpi-6.12.y, rpi-6.18.y,
+   mainline v6.18), the DRM core waits for `IN_FENCE_FD` before vc4's tail
+   programs the HVS; the board kernels are inferred from that. No userspace
+   wait is needed for this, and the earlier advice to add one is withdrawn.
+2. Implicit write fences of the BO are collected by the core's fallback
+   `prepare_fb` (read from source, same trees). Whether v3d attaches its job
+   fence to the shared BO is a v3d question, see `v3d-source.md`.
+3. Whether `OUT_FENCE_PTR` signals at the event or earlier needs core source
+   not read here; it is inferred in question 3.
+4. A hardware check of questions 1 to 3 belongs to a board run, not to this
+   host reading. Mark any claim made from this file as read from source or
+   inferred, never as a hardware result. Nothing here is an M1 to M3 claim.
