@@ -9,19 +9,20 @@
 //! at validate after master was lost, `Rejected` at commit. The helpers are
 //! copied here on purpose (no shared test code is edited).
 //!
-//! Result on the current code: the defect, as far as the engine is concerned,
-//! is a CONTRACT, not a bug. `Engine::commit` documents "On failure the display
-//! and all buffer states are unchanged", so after a successful commit and a
-//! refused one the last latched pair stays `Scanning`, the refused pair stays
-//! `Ready`, and no `Released` or `DeviceLost` event appears. That matches the
-//! board record (`still_busy=5,6`, trace `device_lost` 0). See
-//! `docs/stm32mp257-a6-fail-analysis.md` (path P1, defect D2) and
-//! `docs/stm32mp257-a6-recovery-analysis.md`.
+//! Decided contract (Q-07, KEEP; see
+//! `docs/stm32mp257-q07-refused-commit-decision.md`): `Engine::commit` documents
+//! "On failure the display and all buffer states are unchanged", so after a
+//! successful commit and a refused one (`Platform(13)` at validate, `Rejected`
+//! at commit) following a lease or master loss, the last latched pair stays
+//! `Scanning`, the refused pair stays `Ready`, and no `Released` or `DeviceLost`
+//! event appears. The old pair is released exactly once, at the first latch of a
+//! successful commit after master is back. That matches the board record
+//! (`still_busy=5,6`, trace `device_lost` 0). Background:
+//! `docs/stm32mp257-a6-fail-analysis.md` (path P1, D2) and
+//! `docs/stm32mp257-a6-recovery-analysis.md` (C2).
 //!
-//! The test named `..._defect_a6` records that known behaviour. If the owner
-//! fixes it (for example by reporting `DeviceLost` when the CRTC is found off
-//! after a refusal, option (c) of D2), that test must flip: the old pair must
-//! then be `Ready` and a `Released` / `DeviceLost` event must be seen.
+//! The tests named `..._q07` pin that contract. Changing it would need a new
+//! decision recorded in the decision doc.
 
 #![forbid(unsafe_code)]
 
@@ -175,7 +176,7 @@ fn lost_or_released(events: &[DisplayEvent]) -> bool {
         .any(|ev| matches!(ev, DisplayEvent::DeviceLost | DisplayEvent::Released { .. }))
 }
 
-/// KNOWN DEFECT A6 (recorded, not fixed): a successful commit, then a commit
+/// Q-07 contract (KEEP, was called defect A6): a successful commit, then a commit
 /// the kernel refuses with `Rejected` (`--loss disable` on the board). The
 /// engine reports the error, but the last latched buffer stays `Scanning`, the
 /// refused one stays `Ready`, and no `Released` / `DeviceLost` is queued. The
@@ -183,10 +184,9 @@ fn lost_or_released(events: &[DisplayEvent]) -> bool {
 /// `e4fc84a` counted it as a failure. Sources:
 /// `docs/stm32mp257-a6-fail-analysis.md` P1/D2 and
 /// `docs/stm32mp257-a6-recovery-analysis.md`.
-/// When the owner fixes this, this test must flip: expect `Ready` for buffer 1
-/// and a `Released` or `DeviceLost` event.
+/// This is the decided Q-07 contract (KEEP), not a defect.
 #[test]
-fn refused_commit_leaves_buffers_scanning_defect_a6() {
+fn refused_commit_keeps_last_latched_scanning_q07() {
     let (mut e, first, next) = on_screen();
     e.backend_mut().refuse = Refuse::CommitRejected;
     let layers = [layer(next)];
@@ -206,10 +206,10 @@ fn refused_commit_leaves_buffers_scanning_defect_a6() {
     }
 }
 
-/// Same defect through the `--loss master` route: the TEST_ONLY validate is
+/// Same contract through the `--loss master` route: the TEST_ONLY validate is
 /// refused with `Platform(13)`; nothing changes, buffer 1 stays `Scanning`.
 #[test]
-fn refused_validate_leaves_buffers_scanning_defect_a6() {
+fn refused_validate_keeps_last_latched_scanning_q07() {
     let (mut e, first, next) = on_screen();
     e.backend_mut().refuse = Refuse::CheckNotMaster;
     let layers = [layer(next)];
@@ -226,7 +226,7 @@ fn refused_validate_leaves_buffers_scanning_defect_a6() {
     assert!(!lost_or_released(&drain(&mut e)));
 }
 
-/// Contrast, not a defect: once the backend accepts again, the next latch
+/// Contrast: once the backend accepts again, the next latch
 /// releases the old buffer exactly once, so the state recovers by a good
 /// commit (not by the refusal).
 #[test]
