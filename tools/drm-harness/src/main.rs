@@ -34,6 +34,7 @@ mod source;
 mod stats;
 mod stop;
 mod trace;
+mod v3d_probe;
 mod wire;
 mod wp0_later;
 
@@ -254,10 +255,19 @@ fn usage() -> String {
          \x20                                  exists, opens read-write and has syncobjs\n\
          \x20                                  (nothing is loaded): each fence is a GPU job\n\
          \x20                                  that waits for a value, released by a GPU job;\n\
-         \x20                                  the only source fence-error can use. The\n\
+         \x20                                  fence-error can use it (and v3d). The\n\
          \x20                                  kernel ends a waiting job with an error after\n\
          \x20                                  5 s, so a --hold-ms above 4000 makes the\n\
          \x20                                  holding scenarios BLOCKED\n\
+         \x20                         v3d      the Raspberry Pi GPU, if a render node driven by\n\
+         \x20                                  v3d exists, opens read-write, has syncobjs and\n\
+         \x20                                  passes a calibration and a self-test at open\n\
+         \x20                                  (nothing is loaded): each fence is a GPU job\n\
+         \x20                                  whose control list holds until a CPU store\n\
+         \x20                                  releases it; fence-error stalls the list (one\n\
+         \x20                                  GPU reset). An unreleased job runs out by\n\
+         \x20                                  itself after about 12 s, so a --hold-ms above\n\
+         \x20                                  10000 makes the holding scenarios BLOCKED\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -295,6 +305,8 @@ fn usage() -> String {
          \x20 every frame was complete, 1 if not, 3 (BLOCKED) if the CRTC lists no OUT_FENCE_PTR.\n\
          \n\
          Panthor probe: drm-harness panthor-probe [OPTIONS]; see drm-harness panthor-probe --help\n\
+         \n\
+         V3D probe: drm-harness v3d-probe [OPTIONS]; see drm-harness v3d-probe --help\n\
          \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
@@ -818,6 +830,9 @@ fn main() -> ExitCode {
     if args.first().map(String::as_str) == Some("panthor-probe") {
         return panthor_probe::main(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("v3d-probe") {
+        return v3d_probe::main(&args[1..]);
+    }
     let command = match parse(&args) {
         Ok(command) => command,
         Err(message) => {
@@ -1334,6 +1349,28 @@ mod tests {
         }
         assert!(parse(&args("--fence-source panthor two-planes")).is_err());
         assert!(usage().contains("panthor"));
+    }
+
+    #[test]
+    fn v3d_fence_source_parses_for_fences_and_implicit() {
+        for name in [
+            "fences",
+            "fence-error",
+            "implicit-hold",
+            "implicit-override",
+        ] {
+            match parse(&args(&format!("--fence-source v3d --hold-ms 5000 {name}"))).unwrap() {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::V3d);
+                    assert_eq!(fo.hold_ms, 5000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        assert!(parse(&args("--fence-source v3d two-planes")).is_err());
+        assert!(usage().contains("v3d      the Raspberry Pi GPU"));
+        assert!(usage().contains("drm-harness v3d-probe"));
     }
 
     #[test]

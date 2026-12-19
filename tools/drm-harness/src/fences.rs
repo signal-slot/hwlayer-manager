@@ -14,18 +14,23 @@
 //! ([`fence_source::VgemSource`]), or, with `--fence-source panthor`, wait
 //! jobs on the Mali GPU when a render node driven by `panthor` exists, opens
 //! read-write, has `DRM_CAP_SYNCOBJ` 1 and sets up
-//! ([`open_panthor_source`]). Nothing is mounted, loaded or
-//! configured. Otherwise the source is `none`, and the scenarios that need a
+//! ([`open_panthor_source`]), or, with `--fence-source v3d`, hold jobs on
+//! the Raspberry Pi GPU when a render node driven by `v3d` exists, opens,
+//! calibrates and passes its self-test ([`open_v3d_source`]). Nothing is
+//! mounted, loaded or configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
 //! source whose [`FenceSource::fail`] can end a fence with an error (the
-//! `panthor` source, [`fence_source::PanthorSource`]); `sw_sync` and `vgem`
+//! `panthor` source, [`fence_source::PanthorSource`], and the `v3d` source,
+//! [`fence_source::V3dSource`]); `sw_sync` and `vgem`
 //! cannot, so with them it is BLOCKED `no fence source that can signal an
 //! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
-//! fence signals itself 10 s after it was made, and a `panthor` fence ends
-//! with an error at the 5 s job timeout, so a hold (`--hold-ms`) above the
+//! fence signals itself 10 s after it was made, a `panthor` fence ends
+//! with an error at the 5 s job timeout, and a `v3d` hold job runs out by
+//! itself about 12 s after it starts, so a hold (`--hold-ms`) above the
 //! source's limit ([`fence_source::VGEM_HOLD_LIMIT_MS`],
-//! [`fence_source::PANTHOR_HOLD_LIMIT_MS`]) is BLOCKED as a limit of that
+//! [`fence_source::PANTHOR_HOLD_LIMIT_MS`],
+//! [`fence_source::V3D_HOLD_LIMIT_MS`]) is BLOCKED as a limit of that
 //! source ([`blocked_by_hold_limit`]).
 //!
 //! All scenarios of one run share one engine session, so that submission
@@ -56,7 +61,8 @@ use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
 use crate::fence_source::{
-    self, Choice, FenceSource, NodeState, PanthorDevice, PanthorSource, Requested, VgemSource,
+    self, Choice, FenceSource, NodeState, PanthorDevice, PanthorSource, Requested, V3dDevice,
+    V3dSource, VgemSource,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -76,7 +82,7 @@ pub const SCENARIOS: [(&str, &str); 5] = [
     ),
     (
         "fence-error",
-        "F3a: frame B with a fence that ended with an error (panthor);\n\
+        "F3a: frame B with a fence that ended with an error (panthor, v3d);\n\
          \x20                 BLOCKED with sw_sync and vgem, which cannot signal one",
     ),
     (
@@ -376,16 +382,39 @@ pub fn open_panthor_source<D: PanthorDevice + 'static>(
     )
 }
 
+/// Opens the `v3d` source: `find` looks for the v3d render node and `open`
+/// opens it (on the board [`fence_source::open_v3d_producer`]), then the
+/// chain is calibrated and one job self-tested
+/// ([`V3dSource::calibrated`]); each failure is the
+/// [`fence_source::V3dState`] it stopped at, which becomes the `v3d-*`
+/// reason. Dropping the source (after [`FenceGuard`]'s `signal_all`)
+/// releases what still holds and closes the node.
+pub fn open_v3d_source<D: V3dDevice + 'static>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&Path) -> Result<D, fence_source::V3dState>,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) =
+        fence_source::open_v3d(find, |path| open(path).and_then(V3dSource::calibrated));
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
 /// Opens the source `requested` names: `vgem` through
 /// [`fence_source::open_vgem`] and `panthor` through
-/// [`open_panthor_source`] on the board's sysfs and `/dev/dri` (the panthor
-/// render node only, never a card node), the others through [`pick`] on
+/// [`open_panthor_source`] and `v3d` through [`open_v3d_source`] on the
+/// board's sysfs and `/dev/dri` (their render node only, never a card
+/// node), the others through [`pick`] on
 /// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::{panthor, vgem};
+    use composition_fd::{panthor, v3d, vgem};
+    if requested == Requested::V3d {
+        return open_v3d_source(
+            || v3d::find_render_node(Path::new(vgem::SYS_CLASS_DRM), Path::new(vgem::DEV_DRI)),
+            fence_source::open_v3d_producer,
+        );
+    }
     if requested == Requested::Panthor {
         return open_panthor_source(
             || {
@@ -418,6 +447,7 @@ pub fn source_name(choice: &Choice) -> &'static str {
         Choice::SwSync => "sw_sync",
         Choice::Vgem => "vgem",
         Choice::Panthor => "panthor",
+        Choice::V3d => "v3d",
         Choice::None { .. } => "none",
     }
 }
@@ -582,6 +612,14 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
     Ok(false)
 }
 
+/// The source's own line after the `FENCE-SOURCE` line, if it has one
+/// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`).
+pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
+    if let Some(line) = source.and_then(|s| s.info_line()) {
+        println!("{line}");
+    }
+}
+
 /// The `fence_source` record after the `FENCE-SOURCE` line: the source's
 /// hold limit, when it has one.
 pub(crate) fn source_record(choice: &Choice, source: Option<&dyn FenceSource>) {
@@ -607,6 +645,7 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
     let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
     let (choice, source) = open_source(fo.requested, &mounts);
     println!("{}", fence_source::source_line(&choice));
+    source_info(source.as_deref());
     source_record(&choice, source.as_deref());
     match fence_caps::probe(device) {
         Ok(topology) => {
@@ -2036,5 +2075,165 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    // --- the v3d source, with the simulated device (no GPU here) ---
+
+    use crate::fence_source::fake_v3d::{self, Call as V3dCall, Sim};
+
+    #[test]
+    fn v3d_holds_over_10000_ms_are_blocked_with_the_limit() {
+        let limit = Some(fence_source::V3D_HOLD_LIMIT_MS);
+        for name in HOLDING {
+            assert_eq!(blocked_by_hold_limit(name, "v3d", 10_000, limit), None);
+            let Some(Verdict::Blocked(why)) = blocked_by_hold_limit(name, "v3d", 12_000, limit)
+            else {
+                panic!("{name}: --hold-ms 12000 must be BLOCKED with v3d");
+            };
+            assert_eq!(
+                why,
+                "fence source v3d cannot hold 12000 ms (the hold chain of a v3d job runs out \
+                 and the job ends by itself (a signal, not an error) after 12000 ms; holds up \
+                 to 10000 ms)"
+            );
+        }
+        assert_eq!(source_name(&Choice::V3d), "v3d");
+    }
+
+    #[test]
+    fn v3d_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::V3d, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=v3d-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn v3d_open_path_reasons() {
+        use fence_source::{V3dState, V3dStep};
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        let mut opened = 0;
+        assert_eq!(
+            line(open_v3d_source(
+                || Ok(None),
+                |_| {
+                    opened += 1;
+                    Ok(fake_v3d::new(Sim::default()).0)
+                }
+            )),
+            "FENCE-SOURCE none reason=v3d-not-present"
+        );
+        assert_eq!(opened, 0, "no node: nothing is opened");
+        for (state, reason) in [
+            (
+                V3dState::OpenError(io::ErrorKind::PermissionDenied),
+                "v3d-permission-denied",
+            ),
+            (V3dState::NoSyncobj, "v3d-no-syncobj"),
+            (V3dState::UnknownGen(33), "v3d-unknown-gen-33"),
+            (
+                V3dState::SetupFailed(V3dStep::GetParam),
+                "v3d-setup-failed-get-param",
+            ),
+        ] {
+            assert_eq!(
+                line(open_v3d_source(node, |_| -> Result<fake_v3d::FakeV3d, _> {
+                    Err(state)
+                })),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The node opens but the calibration or the self-test fails.
+        let too_fast = Sim {
+            segment_4096: Duration::from_nanos(100),
+            ..Sim::default()
+        };
+        assert_eq!(
+            line(open_v3d_source(node, |_| Ok(fake_v3d::new(too_fast).0))),
+            "FENCE-SOURCE none reason=v3d-calibration-failed-too-fast"
+        );
+        let unseen = Sim {
+            release_latency: None,
+            ..Sim::default()
+        };
+        assert_eq!(
+            line(open_v3d_source(node, |_| Ok(fake_v3d::new(unseen).0))),
+            "FENCE-SOURCE none reason=v3d-self-test-failed-release"
+        );
+    }
+
+    #[test]
+    fn an_opened_v3d_source_runs_f3a_and_releases_everything() {
+        let (dev, sim) = fake_v3d::new(Sim::default());
+        let (choice, source) = open_v3d_source(node, |_| Ok(dev));
+        assert_eq!(choice, Choice::V3d);
+        let source = source.expect("a source");
+        assert_eq!(
+            source.hold_limit_ms(),
+            Some(fence_source::V3D_HOLD_LIMIT_MS)
+        );
+        assert!(source
+            .info_line()
+            .unwrap()
+            .starts_with("V3D-SOURCE gen=71 block_bytes=4096 segments=150000 "));
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: the fence ends with ECANCELED through the stall.
+        let (verdict, errored) = pre_verdict(
+            "fence-error",
+            Some(&mut guard),
+            "v3d",
+            HOLD_MS,
+            Some(10_000),
+        );
+        assert!(verdict.is_none(), "{verdict:?}");
+        let errored = errored.expect("an errored fence");
+        assert_eq!(errored.errno, rustix::io::Errno::CANCELED.raw_os_error());
+        assert_eq!(errored.point, 1);
+        // F1 within the limit is not blocked; then a fence that is dropped
+        // without a signal is released by the guard.
+        let (verdict, _) =
+            pre_verdict("fence-hold", Some(&mut guard), "v3d", HOLD_MS, Some(10_000));
+        assert!(verdict.is_none());
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::Stall(4),
+                V3dCall::Retire(4),
+                V3dCall::HoldJob(4096, 150_000),
+                V3dCall::Release(5),
+                V3dCall::Retire(5),
+            ]
+        );
+    }
+
+    #[test]
+    fn v3d_requested_on_a_host_without_v3d_is_v3d_not_present() {
+        use composition_fd::{v3d, vgem};
+        // Never submits to a real GPU from a unit test: only checked when
+        // this host has no v3d render node.
+        let found = v3d::find_render_node(Path::new(vgem::SYS_CLASS_DRM), Path::new(vgem::DEV_DRI));
+        if !matches!(found, Ok(None)) {
+            return;
+        }
+        let (choice, source) = open_source(Requested::V3d, MOUNTED);
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=v3d-not-present"
+        );
+        assert!(source.is_none());
     }
 }

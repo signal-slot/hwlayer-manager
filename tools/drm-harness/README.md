@@ -55,7 +55,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `all`          | All of the above but `modeset` and `recovery`, in that order; `revoke` only with `--source kernel-lease`. |
 | `fence-hold`   | F1 of `docs/fences/imx95-board-check-design.md` §4. Frame A (red rectangle over green, unfenced) is presented, then frame B (blue over yellow) is handed with an unsignalled fence through the readiness API (`Engine::finish_write_pending` with the token of `DrmBackend::import_fence`) and committed. The fence stays unsignalled for `--hold-ms`; `step` records with `t_ns` mark the start and end of the hold for the camera. B must not latch and A's buffers must not be released meanwhile. Then the fence is signalled. Not run by `all`. See [In-fence scenarios](#in-fence-scenarios). |
 | `fence-signal` | F2. `--repeats` times: frame A, fenced frame B, 100 ms pending, signal. Each B must latch after its signal, then A's buffers be released; `latched + dropped = submitted`. Prints the signal-to-presented latency per repetition and its minimum, median and maximum (reported, not judged). Not run by `all`. |
-| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` can make one (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error); then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync` nor `vgem` can signal an error, so with either it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
+| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync` nor `vgem` can signal an error, so with either it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
 | `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
 | `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
 | `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
@@ -75,7 +75,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
-| `--fence-source auto\|sw_sync\|vgem\|panthor\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
+| `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
 | `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
@@ -459,11 +459,53 @@ source=panthor hold_limit_ms=4000` record follows the `FENCE-SOURCE` line.
 At the end every wait job is released, then the group and the VM are
 destroyed and the node is closed.
 
+`v3d` (asked for by name only; `auto` never picks it) is the Raspberry Pi
+4 or 5 GPU under the `v3d` driver (`docs/fences/v3d-producer-design.md`
+§4, §9.2). The harness looks through `/sys/class/drm` for the first render
+node whose driver is `v3d` and opens only that node, read-write (never a
+card node, never DRM master). It checks the driver name, `DRM_CAP_SYNCOBJ`
+= 1 and the generation (`HUB_IDENT1`: 42 on the Pi 4, 71 on the Pi 5).
+Nothing is loaded or configured. Each fence is the render-job fence of a
+`SUBMIT_CL` whose render list walks a straight chain of sub-list calls
+into one NOP block; the first word the block branches through (the GATE)
+is rewritten by one CPU store to release the job. At open the harness
+calibrates the chain (an empty job and a 1024-segment job, timed) so that
+an unreleased job runs out by itself, with a plain signal, after about
+1.25 x 12000 ms, and self-tests one job (still pending after 50 ms,
+signalled with status 1 within 100 ms of its release). Only then is the
+line `FENCE-SOURCE v3d reason=opened`, followed by
+
+    V3D-SOURCE gen=<42|71> block_bytes=<B> segments=<S> segment_us=<x.x> runout_ms=<n> release_ms=<x.xxx>
+
+and a `fence_source source=v3d hold_limit_ms=10000` record. A `--hold-ms`
+above 10000 makes the holding scenarios print `BLOCKED fence source v3d
+cannot hold <N> ms (the hold chain of a v3d job runs out and the job ends
+by itself (a signal, not an error) after 12000 ms; holds up to 10000 ms)`.
+A fence found already signalled at its release (it ran out) makes the
+signal fail with that limit named. `fence-error` releases the lower points,
+points the GATE of its fence at itself and waits up to 2500 ms for the
+fence to end with an error: this costs one v3d GPU reset, which every v3d
+client on the board sees. Render jobs of all clients take turns on the one
+render engine, so a holding job also blocks any other v3d user (run with a
+tty console, no desktop). At the end every pending job is released.
+
+`drm-harness v3d-probe [--hold-ms N] [--checks LIST] [--render-node PATH]`
+runs the board checks of design §8 on the v3d render node alone, in this
+order: `ident`, `calibrate`, `hold`, `cpu-release`, `progress` (a hold of
+at least 3000 ms sees no GPU reset), `runout`, `stall-status` (expected
+status -125) and `after-stall`. It prints the `FENCE-SOURCE` line (here
+`opened` means only that the node opened as v3d), then one line per
+check, `V3D-PROBE <check> PASS|FAIL|BLOCKED <key=value ...>`; `resets` is
+the change of the GPU reset counter, `na` on 6.12 (the Pi 4), where only
+the kernel log shows a reset. A CPU store that is not seen gives
+`cpu-release FAIL signalled=no ...`, and the run-out then ends the job.
+Exit 0 all passed, 1 one failed, 3 none failed but one BLOCKED.
+
 `drm-harness panthor-probe --uncached-sync` opens the probe's producer with `ProducerOptions { uncached_sync: true }` (sync-word buffer mapped `MAP_UNCACHED`); every `PANTHOR-PROBE` line then ends in `mapping=uncached`, otherwise `mapping=cached` (the default).
 
 Before the scenarios a run prints, in this order:
 
-    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor reason=opened, none reason=<why>)
+    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d reason=opened, none reason=<why>)
     FENCE-WRITEBACK present|absent (not used)
     plane <id>: IN_FENCE_FD yes|no              (one per plane, as fence-caps)
     crtc <id>: OUT_FENCE_PTR yes|no
@@ -477,7 +519,13 @@ render node whose driver is `panthor`), `panthor-lookup-failed-<kind>`,
 node answers no `DRM_IOCTL_VERSION`), `panthor-no-syncobj`,
 `panthor-setup-failed-<step>` (`dev-query`, `vm-create`, `bo-create`,
 `vm-bind`, `mmap`, `group-create`; for example GPU firmware not loaded) or
-`panthor-group-unusable`. If the device cannot be read,
+`panthor-group-unusable`; with `v3d` it is `v3d-not-present`,
+`v3d-lookup-failed-<kind>`, `v3d-permission-denied`,
+`v3d-open-failed-<kind>`, `v3d-no-syncobj`, `v3d-unknown-gen-<n>`,
+`v3d-setup-failed-<step>` (`get-param`, `bo-create`, `bo-offset`, `mmap`,
+`syncobj`, `program`), `v3d-calibration-failed-<what>` (`submit`,
+`export`, `timeout`, `status`, `too-fast`) or
+`v3d-self-test-failed-<what>` (`hold`, `release`, `status`). If the device cannot be read,
 a `fence_probe error=..` record replaces the last three.
 
 A plane that frame A or B uses without `IN_FENCE_FD` makes the scenario
@@ -521,7 +569,9 @@ time the harness saw `Presented`. A software timeline (`sw_sync`, `vgem`)
 is not a producer: a pass with it says how the kernel treats
 `IN_FENCE_FD`, nothing about a GPU, decoder or camera. With `panthor` the
 fence is a real GPU job's, but the job only waits and sets a value; it
-says nothing about rendering.
+says nothing about rendering. With `v3d` the fence is a real render job's,
+but the job renders nothing; a FAIL there may be the display driver's
+(vc4), not the source's.
 
 Leaving the device as found: every fence created is signalled before the
 DRM descriptor closes, on every path. After each scenario, also after an

@@ -94,7 +94,7 @@ fn help_lists_the_fence_scenarios_and_the_group() {
 fn fence_options_are_checked() {
     refused(
         &["--fence-source", "writeback", "fence-hold"],
-        "--fence-source: expected auto, sw_sync, vgem, panthor or none",
+        "--fence-source: expected auto, sw_sync, vgem, panthor, v3d or none",
     );
     refused(
         &["--hold-ms", "0", "fence-hold"],
