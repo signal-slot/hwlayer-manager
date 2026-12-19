@@ -313,3 +313,28 @@ Observed 2026-12-19 after the session:
   `pixelvalve-2` with `enable=1 active=1` and the framebuffer is the one
   `fbcon` allocated. The screen itself was not observed: there is no capture
   device.
+## F2 re-judged (2026-12-19)
+
+Tag: **read from source** (the judge change in commit `2048e55a`) and **inferred**
+(what vc4 stamps). This is a judgement of the committed traces again, not a new
+board run. The raw files and the original `V3D_RUN_VERDICT FAIL F2 ...` line above are
+unchanged.
+
+- **What the fix changed.** The old judge compared the kernel page-flip timestamp
+  with the host time of A's Released event (`presented <= released`). The new
+  `order_break()` compares the flip only with the signal and compares host times
+  with host times. The verdict now ends with `first #<i>: <a>=<ns> > <b>=<ns>`
+  and names the failing pair. The latency numbers do not change.
+- **Cause (read from source, inferred for vc4).** vc4 stamps the end of the vertical
+  blank, so the flip timestamp lay 0.25 to 0.44 ms after the host release on this
+  board. That explains the 17 of 20 above, and the 3 that passed were those with
+  the flip before the release. This is inferred from the commit's reading of the
+  traces.
+- **Result under the new rule.** 0 of 20 samples out of order, by the counts in the
+  `f2-order-judge` handoff and commit; the old rule reproduces 17 of 20. The fixed
+  harness was not rerun on the host for this page; the counts come from that
+  handoff.
+- **Status of the original FAIL.** Superseded: a judging error, not display
+  behaviour. Harness finding 1 above is resolved in the harness by that commit.
+  Nothing was run on the board again; the screen was not observed (no capture).
+- No M1 to M3 claim.

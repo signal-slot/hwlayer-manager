@@ -231,3 +231,32 @@ planes`, exit 0, `fence_cleanup signalled_to=1 result=ok`. Frame A was committed
 - The earlier note stays open: `v3d-board-run.sh` step 9 compares `dmesg` by line count.
 - Not done here: a back-to-back repeat of the probe, the `--ignored` composition-fd test on the
   board, and a pause test; none was needed because the early end did not appear.
+
+## F2 re-judged (2026-12-19)
+
+Tag: **read from source** (the judge change in commit `2048e55a`) and **inferred**
+(what vc4 stamps). This is a judgement of the committed traces again, not a new
+board run. The raw files and the original `V3D_RUN_VERDICT FAIL F2 ...` line above are
+unchanged.
+
+- **What the fix changed.** The old judge checked `signal <= latched <= presented <=
+  released`, with `latched` and `presented` both the kernel page-flip timestamp and
+  `released` the host time when A's Released event was drained. The new
+  `order_break()` compares the flip only with the signal, and compares host times
+  with host times (`signal <= presented`, `presented <= released`). A flip before
+  the signal, B seen before the signal, or A released before B was seen still fail.
+  The latency numbers do not change.
+- **Cause (read from source, inferred for vc4).** The judge mixed what two times
+  mean: a kernel flip timestamp and a host release time. vc4 reports the end of the
+  vertical blank, which on 1080p60 is about 0.65 ms (45 of 1125 lines) after the
+  event reached the host. That is inferred from the commit's reading of the traces,
+  not measured again here.
+- **Result under the new rule.** 0 of 20 samples out of order, by the counts in the
+  `f2-order-judge` handoff and commit; the old rule reproduces 20 of 20. This page
+  did not rerun the fixed harness on the host; the counts are taken from that
+  handoff, and the method (signal time plus `signal_to_presented_ms`, then the
+  `latched sub=` line and the two `released` lines after it) is the handoff's.
+- **Status of the original FAIL.** Superseded: it was a judging error, not display
+  behaviour. A board run with the fixed harness is expected to give F2 PASS; none
+  was done. The latency and the 14 other PASS rows stand as recorded.
+- No M1 to M3 claim.
