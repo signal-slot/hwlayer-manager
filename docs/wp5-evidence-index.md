@@ -1,6 +1,6 @@
 # WP5 evidence index
 
-Written 2026-11-29 at commit `6e882338cfc8` (integration tip when written); the liftoff rows (S-2, S-5, WP5-04, WP5-06) were updated on 2026-12-18 at commit `dbe4fe29ff93` to cite the generated-sweep board pages. An index, not a result: it adds no observation, no measurement and no new claim. Each row points at documents that exist at that commit and repeats the status **those documents** give, checked against the files on 2026-11-29. Where a document and this index disagree, the document is right.
+Written 2026-11-29 at commit `6e882338cfc8` (integration tip when written); the liftoff rows (S-2, S-5, WP5-04, WP5-06) were updated on 2026-12-18 at commit `dbe4fe29ff93` to cite the generated-sweep board pages, and the compositor scouts and notes sections were added, updated 2026-12-19. An index, not a result: it adds no observation, no measurement and no new claim. Each row points at documents that exist at that commit and repeats the status **those documents** give, checked against the files on 2026-11-29. Where a document and this index disagree, the document is right.
 
 Sources of the rows: `SoW.md` §8 WP5, `docs/open-issues.md` WP5-01 to WP5-09, [`wp5-gap-analysis.md`](wp5-gap-analysis.md) (W5-01 to W5-11, status in its §8), [`wp5-evidence-plan.md`](wp5-evidence-plan.md) and [`wp5-evidence.md`](wp5-evidence.md).
 
@@ -41,6 +41,22 @@ The "pending" column names files that other items of the plan are expected to wr
 | board | record | status | kind of evidence | date |
 | --- | --- | --- | --- | --- |
 | Raspberry Pi 5 (BCM2712, vc4/HVS6), secondary board | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) (raw output [`look.txt`](wp5-trial-rpi5-2026-12-19/look.txt)) | blocked by image: no compositor on the image, none installed (plan §7); no Weston assignment to compare with `advise` | observed on board, read-only look; portability evidence only, counts toward no milestone | observed 2026-12-19 |
+
+## Compositor scouts
+
+Read-only looks for an installed compositor, per the trial plan; nothing here counts toward M1-M3.
+
+| board | compositor installed? (observed 2026-12-19) | doc |
+| --- | --- | --- |
+| OK3572-C (RK3572, VOP2) | Yes: Weston 14.0.2 installed and running at boot, started by the init script `/etc/init.d/S49weston` (no systemd on the image) | [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md) |
+| Armadillo-X2 (i.MX 8M Plus, Vivante GC7000UL) | Only inside a container image (`at-debian-image:latest` = `:v2.1.0`, Weston 14.0.2+imx-3 read from the image archive; the version is inferred, not run); no Weston unit or container exists, so not startable by an existing unit | [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md) |
+
+## Notes and requests
+
+- [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md) — farm-owner request (2026-12-19): add a Weston package and seatd to the NanoPC-T6 RK3588 image, or rule the board out of the compositor trial; until then its record shows the advice and the kernel `TEST_ONLY` verdict only, with Weston marked "blocked by image".
+- [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md) — farm-owner request (2026-12-19): what the Raspberry Pi 5 image would need to reopen the trial recorded "blocked by image" (Weston package 12.0.x preferred, a seat, the `drm-backend` debug scope, keep debugfs readable).
+- [`wp5-07-coexistence-prereqs.md`](wp5-07-coexistence-prereqs.md) — desk note (2026-12-19): what the WP5-07 coexistence test needs from the farm owner (a second HDMI sink on a two-HDMI board); no board was touched for it.
+- [`wp5-trial-tools.md`](wp5-trial-tools.md) — tool chain overview: the merged WP5 trial helpers in the order a board session uses them, copied from each tool's README.
 
 ## Notes
 
