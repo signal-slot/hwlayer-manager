@@ -6,7 +6,7 @@ Portability evidence only, never counts toward M1, M2 or M3. This page is a deci
 
 **KEEP.** After a lease or master loss, a refused commit (`Platform(13)` / NotMaster at validate, `Rejected` at the commit after `master_back`) leaves the last latched buffers in `Scanning`. The engine does not release them on the refusal. They are released exactly once, at the first latch of a successful commit after master is back. A real `DeviceLost` still resets the presentation and releases everything.
 
-The current code already does this (see below); **no code change is needed** (inferred from the reading; the pinning tests are planned, not yet in the tree).
+The current code already does this (see below); **no code change is needed** (read from source; the pinning host tests now exist, see below).
 
 ## Reasoning
 
@@ -33,13 +33,27 @@ The current code already does this (see below); **no code change is needed** (in
 
 ## Tests that pin it
 
-Planned by other items of plan #470, named here so they can be found; they may not be in the tree yet:
+In the tree since 2026-12-19 (host tests, MODELLED, not hardware):
 
 - `crates/composition-core/tests/q07_refused_commit_after_loss.rs`: a stub backend returning `Platform(13)` at validate and `Rejected` at commit; asserts buffers stay `Scanning` through the refusals, and are released once at the first latch after master is back.
 - `crates/composition-fake/tests/q07_master_back_release.rs`: the same sequence on the STM32MP257 topology with the fake's `fail_next_commits` / `lose_device` knobs; also that a `DeviceLost` still resets and releases.
 
 If either test shows the code does NOT match this decision, this page must be corrected and the code change described there.
 
+Also: [`q07_refused_commit_edges.rs`](../crates/composition-core/tests/q07_refused_commit_edges.rs) (repeated refusals, a reused buffer after master back) and [`q07_master_back_release_bcm2711.rs`](../crates/composition-fake/tests/q07_master_back_release_bcm2711.rs) (reTerminal BCM2711 topology). `BackendError::DeviceLost` returned by a commit does not reset the engine by itself; only a `BackendEvent::DeviceLost` does, and composition-drm never maps NotMaster to `DeviceLost`, so a master loss never resets the engine (read from source, per the core test).
+
 ## Board reruns
 
-Pending. A later item (board A6/A4 `--trace` reruns at the new tip) fills this in.
+Picture leg NOT-RUN on both boards (KVMs away), so no row verdict is a picture verdict. Portability evidence (SoW §5.3/§10), never M1-M3. Both boards were judged with `scripts/board-regression.sh`; the log and trace legs passed.
+
+- STM32MP257F-DK (LTDC), `48b25535`, observed 2026-12-19, [page](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19.md): **A6 `recovery PASS`**: `Platform(13)` at validate, `Rejected` (errno 22) at the commit after `master_back`, no `DeviceLost`, last latched frame 5,6 kept `Scanning`, 177 commits latched in the new run. Matches KEEP. **A4 PASS** (`released=3,6` equals `on_screen=3,6`); the Q-18 FAIL did not recur.
+- reTerminal (BCM2711, vc4), `9db962f`, observed 2026-12-19, [page](board-scenarios-a4-a6-reterminal-2026-12-19.md): **A6 `recovery PASS`**, the same refusal types and the same kept frame 5,6; **A4 PASS**.
+- Not shown on either board: the release at the first latch after `master_back`. The harness's A6 starts a new engine after `master_back`, so that claim stays **read from source** plus the host tests. A board check needs a `tools/drm-harness` step that keeps the first engine and commits again with the CRTC re-enabled; it does not exist (not built here).
+- The `trace:` line in A6's `result.txt` leaves out the refused commit (3002 against 3003 on the reTerminal), as on earlier pages.
+
+## Draft rows for open-issues.md (X-02, X-07)
+
+**Draft only.** `docs/open-issues.md` is owned by plans #467/#469 and was not edited. Whoever owns it may adapt this text.
+
+- X-02 (draft): "A6 display recovery: Q-07 decided 2026-12-19, KEEP (buffers stay `Scanning` after a refused commit following loss, released at the next successful latch; host-tested). A6 PASS on the STM32MP257F-DK (`48b25535`) and the reTerminal (`9db962f`), observed 2026-12-19, picture NOT-RUN. Open: the release is not shown on a board (needs a harness step that keeps the first engine); no `DeviceLost` after a master loss on the LTDC is shown." Portability evidence, not M1-M3.
+- X-07 (draft): "A4 lease loss (Q-18): PASS again on the STM32MP257F-DK (`48b25535`) and on the reTerminal (`9db962f`), observed 2026-12-19; the 2026-12-08 FAIL has not recurred but its cause is unexplained (inferred: not a fix), so it stays open." Portability evidence, not M1-M3.
