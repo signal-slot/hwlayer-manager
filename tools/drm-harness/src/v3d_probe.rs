@@ -16,7 +16,10 @@
 //! - `progress`: a hold of at least six hang-check periods
 //!   ([`PROGRESS_MIN_MS`]) sees no GPU reset;
 //! - `runout`: without a release, how long until the chain runs out, and
-//!   with what status (expected 1);
+//!   with what status (expected 1); it prints the measured and the expected
+//!   run-out and FAILs (`short=yes`) below
+//!   [`fence_source::v3d_runout_floor_ms`] of the expected one, so a job
+//!   that ends by itself after a few ms is no longer a PASS;
 //! - `stall-status`: the F3a path: a stalled job's fence ends with
 //!   `-ECANCELED` (one GPU reset);
 //! - `after-stall`: a new job holds and releases after that reset.
@@ -61,7 +64,8 @@ pub const CHECKS: [(Check, &str); 8] = [
     ),
     (
         Check::Runout,
-        "no release: time until the chain runs out and its status (expected 1)",
+        "no release: time until the chain runs out and its status (expected 1);\n\
+         \x20                 FAIL below expected_ms/1.25 (floor_ms)",
     ),
     (
         Check::StallStatus,
@@ -530,21 +534,38 @@ fn runout<D: ProbeDevice>(dev: &mut D, sizing: V3dSizing) -> Outcome {
     };
     let ended = dev.wait_fence(fence.as_fd(), runout_wait(sizing));
     let (n, resets) = resets_since(dev, before);
+    // Both values on every line: the measured run-out is only a PASS when
+    // it reaches the floor (fence_source::v3d_runout_floor_ms).
+    let bounds = |t: Duration| {
+        format!(
+            "runout_ms={} expected_ms={} floor_ms={}",
+            ms(t),
+            sizing.runout_ms,
+            fence_source::v3d_runout_floor_ms(sizing.runout_ms)
+        )
+    };
+    let short = |t: Duration| {
+        fence_source::v3d_runout_too_short(
+            sizing.runout_ms,
+            u64::try_from(t.as_millis()).unwrap_or(u64::MAX),
+        )
+    };
     let outcome = match ended {
+        Ok((1, t)) if short(t) => (
+            Word::Fail,
+            format!("{} status=1 {resets} short=yes", bounds(t)),
+        ),
         Ok((1, t)) if n.unwrap_or(0) == 0 => {
-            (Word::Pass, format!("runout_ms={} status=1 {resets}", ms(t)))
+            (Word::Pass, format!("{} status=1 {resets}", bounds(t)))
         }
         Ok((0, t)) => {
             dev.release(&job);
             (
                 Word::Fail,
-                format!("runout_ms={} status=0 {resets} ended=no", ms(t)),
+                format!("{} status=0 {resets} ended=no", bounds(t)),
             )
         }
-        Ok((s, t)) => (
-            Word::Fail,
-            format!("runout_ms={} status={s} {resets}", ms(t)),
-        ),
+        Ok((s, t)) => (Word::Fail, format!("{} status={s} {resets}", bounds(t))),
         Err(e) => {
             dev.release(&job);
             (Word::Fail, format!("error={}", err_word(&e)))
@@ -776,7 +797,8 @@ mod tests {
                 "V3D-PROBE hold PASS held_ms=1000 status=0",
                 "V3D-PROBE cpu-release PASS signal_ms=0.120 status=1",
                 "V3D-PROBE progress PASS held_ms=3000 resets=0",
-                "V3D-PROBE runout PASS runout_ms=15001 status=1 resets=0",
+                "V3D-PROBE runout PASS runout_ms=15001 expected_ms=15000 floor_ms=12000 status=1 \
+                 resets=0",
                 "V3D-PROBE stall-status PASS error_ms=700 status=-125 resets=1",
                 "V3D-PROBE after-stall PASS signal_ms=0.120 status=1",
             ]
@@ -884,6 +906,32 @@ mod tests {
         let (word, details) = ident(&dev);
         assert_eq!(word, Word::Fail);
         assert!(details.contains("csd=errno-22"), "{details}");
+    }
+
+    #[test]
+    fn a_run_out_far_below_the_expected_one_fails_and_prints_both() {
+        // The 2026-12-19 Pi 5 case: the job ended by itself after a few ms
+        // where the sizing expected 15000 ms. A chain of 1000 segments of
+        // 100 us runs out after about 101 ms in the fake.
+        let (mut dev, _) = fake_v3d::new(Sim::default());
+        let sizing = fence_source::v3d_calibrate(&mut dev).unwrap();
+        assert_eq!(sizing.runout_ms, 15000);
+        let short = V3dSizing {
+            segments: 1000,
+            ..sizing
+        };
+        assert_eq!(
+            runout(&mut dev, short),
+            (
+                Word::Fail,
+                "runout_ms=101 expected_ms=15000 floor_ms=12000 status=1 resets=0 short=yes"
+                    .to_string()
+            )
+        );
+        // At the floor it passes; one ms below it does not.
+        assert!(!fence_source::v3d_runout_too_short(15000, 12000));
+        assert!(fence_source::v3d_runout_too_short(15000, 11999));
+        assert!(fence_source::v3d_runout_too_short(15000, 3));
     }
 
     #[test]

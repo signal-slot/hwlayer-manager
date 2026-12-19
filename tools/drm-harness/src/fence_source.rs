@@ -28,8 +28,10 @@
 //! Broadcom GPU of the Raspberry Pi 4 and 5 under `v3d` ([`V3dSource`],
 //! `docs/fences/v3d-producer-design.md` §4 and §9.2): each fence is the
 //! render-job fence of a `SUBMIT_CL` whose render list walks a long chain of
-//! sub-list calls, released by one CPU store into the list
-//! ([`composition_fd::v3d::Producer::release`]). The chain is sized at open
+//! sub-list calls, released by CPU stores into the list's gate words, after
+//! which every open sub-list returns before the job's no-op render
+//! ([`composition_fd::v3d::Producer::release`]; why it must return is in
+//! the `composition_fd::v3d` module docs). The chain is sized at open
 //! from a calibration so that a job nobody releases runs out by itself after
 //! about [`V3D_RUNOUT_MS`] with a plain signal, so its hold is capped
 //! ([`V3D_HOLD_LIMIT_MS`]); a stalled list is reset by the kernel's hang
@@ -840,6 +842,25 @@ pub const V3D_HOLD_MARGIN_MS: u64 = 2000;
 /// [`V3D_HOLD_MARGIN_MS`].
 pub const V3D_HOLD_LIMIT_MS: u64 = V3D_RUNOUT_MS - V3D_HOLD_MARGIN_MS;
 
+/// The shortest run-out `v3d-probe`'s `runout` check accepts for a chain
+/// expected to run out after `expected_ms` ([`V3dSizing::runout_ms`]):
+/// `expected_ms` / [`V3D_RUNOUT_FACTOR`], rounded down. The chain is sized
+/// for [`V3D_RUNOUT_FACTOR`] times [`V3D_RUNOUT_MS`], so this is
+/// [`V3D_RUNOUT_MS`] for a calibrated chain (12000 for the usual 15000):
+/// a shorter run-out leaves a hold of [`V3D_HOLD_LIMIT_MS`] less than its
+/// [`V3D_HOLD_MARGIN_MS`], so the source's limit no longer stands. A job
+/// that ends after a few ms (the 2026-12-19 Pi 5 probe printed
+/// `runout_ms=3` against 15000 and passed) is far below it.
+pub fn v3d_runout_floor_ms(expected_ms: u64) -> u64 {
+    (expected_ms as f64 / V3D_RUNOUT_FACTOR).floor() as u64
+}
+
+/// Whether a measured run-out of `measured_ms` is below
+/// [`v3d_runout_floor_ms`] of `expected_ms`.
+pub fn v3d_runout_too_short(expected_ms: u64, measured_ms: u64) -> bool {
+    measured_ms < v3d_runout_floor_ms(expected_ms)
+}
+
 /// How long [`V3dSource::fail`] waits for a stalled job's fence to end: two
 /// hang-check periods, the reset, and slack (design §4.4).
 pub const V3D_FAIL_WAIT: Duration = Duration::from_millis(2500);
@@ -1017,8 +1038,9 @@ pub trait V3dDevice {
         block_bytes: u32,
         segments: u32,
     ) -> Result<(Self::Job, OwnedFd), composition_fd::v3d::SetupError>;
-    /// Points the job's GATE at its exit: it leaves at its next pass
-    /// through the block and its fence signals.
+    /// Points every gate of the job at its `Return`: the job leaves the
+    /// hold at its next pass through the block, returns from every open
+    /// sub-list, renders nothing and its fence signals.
     fn release(&mut self, job: &Self::Job);
     /// Points the job's GATE at itself: the list spins, the hang check
     /// resets the GPU and the fence ends with `-ECANCELED`.
@@ -1043,8 +1065,8 @@ pub trait V3dDevice {
     }
 }
 
-/// The real device: the composition-fd producer, one GATE store per
-/// release or stall.
+/// The real device: the composition-fd producer, one aligned store per gate
+/// word on a release, one on a stall.
 impl V3dDevice for composition_fd::v3d::Producer {
     type Job = composition_fd::v3d::HoldJob;
     fn gen(&self) -> u32 {
@@ -2539,6 +2561,28 @@ mod tests {
             v3d_size(Duration::from_millis(5), Duration::from_millis(4)),
             None
         );
+    }
+
+    #[test]
+    fn the_run_out_floor_is_the_design_target_of_a_calibrated_chain() {
+        // A calibrated chain expects 1.25 x V3D_RUNOUT_MS; the floor is the
+        // target itself, the hold limit plus its margin.
+        let sizing = default_sizing();
+        assert_eq!(sizing.runout_ms, 15000);
+        assert_eq!(v3d_runout_floor_ms(sizing.runout_ms), V3D_RUNOUT_MS);
+        assert_eq!(
+            v3d_runout_floor_ms(sizing.runout_ms),
+            V3D_HOLD_LIMIT_MS + V3D_HOLD_MARGIN_MS
+        );
+        assert_eq!(v3d_runout_floor_ms(14_982), 11_985);
+        assert_eq!(v3d_runout_floor_ms(0), 0);
+        // The 2026-12-19 Pi 5 values: 14982 passes, 3 does not.
+        assert!(!v3d_runout_too_short(15000, 14_982));
+        assert!(v3d_runout_too_short(15000, 3));
+        assert!(!v3d_runout_too_short(15000, 12_000));
+        assert!(v3d_runout_too_short(15000, 11_999));
+        // Longer than expected is not this check's business.
+        assert!(!v3d_runout_too_short(15000, 29_000));
     }
 
     #[test]
