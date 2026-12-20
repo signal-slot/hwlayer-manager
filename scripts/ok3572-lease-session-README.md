@@ -163,3 +163,29 @@ init script; a `down` with nothing running; and that a `weston` left under
 The `SIGTERM` branch for a leftover `weston` with `ROOT` empty needs a real
 `/proc` and a real `/etc/init.d`, so the host test does not exercise it; that
 branch is **not observed**.
+## Coverage
+
+Which steps of
+[`docs/wp5-lease-client-runbook-ok3572.md`](../docs/wp5-lease-client-runbook-ok3572.md)
+the driver performs (read from the script and its host test, 2026-12-20; no
+board has run it, so none of this is observed on a board).
+
+| Runbook step | Driver | Notes |
+| --- | --- | --- |
+| 0 to 2 (preconditions, preflight) | by hand | read-only board state, library versions, `IGNORE_IOTCL_PERMIT` line |
+| 3 (stage binaries, `dlm.toml`, Weston config) | by hand | `up` refuses without them |
+| 4.1 stop factory Weston | `up` | `S49weston stop`, abort if a `weston` remains |
+| 4.2 start dlm first, 4.3 lease entries | `up` | waits for the lease sockets |
+| 4.3 `clients` / holder checks beyond the sockets, 4.4 dmesg baseline | by hand (`snapshot` helps) | |
+| 5 start patched Weston as lessee | `up` | launcher/seat question stays with the session; no `seatd`, no `LIBSEAT_BACKEND` |
+| 5 fall-through detection, `clients` reading, fd check | by hand | the driver does not judge |
+| 6 start harness on HDMI-A-1 | `up` | |
+| 6 KVM pictures and their judging | by hand | |
+| 7, 8 verdict lines, bypass question | by hand | `coexistence-summary.py`, `lease-bypass-judge.py` |
+| 9 abort rules | by hand | |
+| 10.1 stop harness, Weston, dlm | `down` | reverse order, by recorded pids |
+| 10.2 remove session files | `down` | only the files it created; logs are removed, so fetch (and redact) them first; the staged binaries, `dlm.toml` and the prefix are removed by hand |
+| 10.3 restore Weston | `down` | always runs `/etc/init.d/S49weston start`, never skipped; ends with `RESTORE-OK` or `RESTORE-FAILED` |
+| 10.4 confirm over ssh that Weston is running | **by hand, never skipped** | the driver runs on the board and cannot ssh; `RESTORE-OK` is a process check only, not the runbook's confirmation |
+| 10.5, 10.6 recovery, state-after table | by hand | |
+| 11, 12 dated page, outcomes | by hand | |
