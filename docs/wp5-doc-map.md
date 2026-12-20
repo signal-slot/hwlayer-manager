@@ -88,7 +88,6 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`liftoff-board-pending-rows.md`](liftoff-board-pending-rows.md): draft rows for files other plans were changing; drafts, not results.
 - [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md): cross-check on a real kernel (Raspberry Pi 5); observed 2026-11-29, read the page for scope.
 - [`wp5-09-profile-options.md`](wp5-09-profile-options.md): keep `DriverProfile::Imx95Dpu` here or offer it; owner decision brief.
-- [`wp5-trial-advise.md`](wp5-trial-advise.md): `trial_advise` tool; host only, timings not measured.
 
 ## 5. Demo and reproducibility
 
@@ -103,10 +102,55 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`wp5-coexistence-survey.md`](wp5-coexistence-survey.md): read-only survey of three DRM boards; not the trial.
 - [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal): the CM4 coexistence record (WP5-07); observed, dated in the page.
 - [`wp5-coexistence-implications.md`](wp5-coexistence-implications.md): what that record shows and does not show for the lease route; desk work.
+
+## 7. Compositor trial
+
+The WP5-03 trial of a real Weston against `composition_core::advise`, per board. Differences are reported, not graded; nothing here counts toward M1, M2 or M3. Each line gives the page's own evidence kind.
+
+Plan, tools and notes:
+
 - [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md): plan for a compositor trial on hardware; plan only.
+- [`wp5-trial-advise.md`](wp5-trial-advise.md): the `trial_advise` tool that prints the advice in the plan's §4 table form; host only, timings not measured.
+- [`wp5-trial-tools.md`](wp5-trial-tools.md): overview of the trial tool chain in the order a board session uses it; assembled from the tools' own READMEs.
+- [`wp5-trial-source-notes.md`](wp5-trial-source-notes.md): which source note sorts which TEST_ONLY refusal, per board; index, keeps each note's tag.
 - [`wp5-trial-scenes-source.md`](wp5-trial-scenes-source.md): candidate Weston client scenes for the trial; read from source.
 
-## 7. Owner decisions and unsent drafts
+Per-board scenes and capability data (host inputs):
+
+- [`wp5-trial-scenes-rk3588.md`](wp5-trial-scenes-rk3588.md): RK3588 (NanoPC-T6) scenes and TEST_ONLY frame files; host only.
+- [`wp5-trial-scenes-imx95.md`](wp5-trial-scenes-imx95.md): i.MX95 capability data and scenes for §5.B; host only.
+- [`wp5-trial-scenes-imx8mp-x2.md`](wp5-trial-scenes-imx8mp-x2.md): i.MX8M Plus (Armadillo-X2) capability data and scenes; host only.
+- [`wp5-trial-scenes-ok3572.md`](wp5-trial-scenes-ok3572.md): RK3572 (OK3572-C) capability data and scenes; host only.
+- [`wp5-trial-scenes-rpi5.md`](wp5-trial-scenes-rpi5.md): Raspberry Pi 5 (BCM2712) capability data and scenes; host only.
+
+Runbooks (step lists for a board session; nothing run for them):
+
+- [`wp5-trial-runbook-nanopc-t6.md`](wp5-trial-runbook-nanopc-t6.md): NanoPC-T6 (RK3588, VOP2).
+- [`wp5-trial-runbook-imx95.md`](wp5-trial-runbook-imx95.md): Verdin iMX95 (§5.B), for when the board is back on the farm.
+- [`wp5-trial-runbook-x2.md`](wp5-trial-runbook-x2.md): Armadillo-X2 (i.MX 8M Plus, LCDIF).
+- [`wp5-trial-runbook-ok3572.md`](wp5-trial-runbook-ok3572.md): OK3572-C (RK3572, VOP2).
+
+Records (dated board sessions):
+
+- [`wp5-trial-nanopc-t6-look-2026-12-19.md`](wp5-trial-nanopc-t6-look-2026-12-19.md): NanoPC-T6 read-only look; observed 2026-12-19.
+- [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md): NanoPC-T6 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-19.
+- [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md): Raspberry Pi 5 read-only look, blocked by image; observed 2026-12-19.
+- [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md): Armadillo-X2 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
+- [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md): OK3572-C Weston against advise, with TEST_ONLY; observed 2026-12-20.
+
+Scout records (read-only looks for an installed compositor):
+
+- [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md): Armadillo-X2, Weston 14.0.2+imx-3 in a container image; observed 2026-12-19.
+- [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md): OK3572-C; observed 2026-12-19.
+- [`wp5-compositor-scout-nanopc-t6-2-2026-12-20.md`](wp5-compositor-scout-nanopc-t6-2-2026-12-20.md): the second NanoPC-T6, as possible fallback; observed 2026-12-20.
+
+Summary and requests to the farm owner:
+
+- [`wp5-trial-summary.md`](wp5-trial-summary.md): one page over the board records; copied from them, adds no measurement.
+- [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md): request for a compositor on the NanoPC-T6 image; a request, nothing changed on a board.
+- [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md): request for a compositor on the Raspberry Pi 5 image; a request, no board touched.
+
+## 8. Owner decisions and unsent drafts
 
 - [`wp5-owner-checklist.md`](wp5-owner-checklist.md): one checklist of the open owner decisions; index only, nothing decided.
 - [`wp5-03-decisions.md`](wp5-03-decisions.md): decision brief for the advisory planner (design §6 items); nothing decided.
