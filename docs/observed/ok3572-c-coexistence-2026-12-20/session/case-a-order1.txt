@@ -1,0 +1,79 @@
+Sun Dec 20 04:42:39 UTC 2026
+Sun Dec 20 04:42:45 UTC 2026
+--- weston pids
+12717 weston
+12725 weston-keyboard
+12726 weston-desktop-
+--- clients
+             command  tgid dev master a   uid      magic
+              weston 12717   0   y    y     0          0
+--- state
+plane[59]: Esmart0-win0
+	fb=0
+	crtc-pos=1844x1080+38+0
+plane[77]: Cursor0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[106]: Esmart1-win0
+	crtc=video_port1
+	fb=6555
+	crtc-pos=1024x600+0+0
+plane[124]: Cursor1
+	fb=0
+	crtc-pos=0x0+0+0
+plane[149]: Cluster0-win0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[167]: Cluster1-win0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[184]: Msmart0-win0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[203]: Msmart1-win0
+	fb=0
+	crtc-pos=0x0+0+0
+crtc[94]: video_port0
+	enable=0
+	active=0
+crtc[141]: video_port1
+	enable=1
+	active=1
+	crtc=video_port1
+--- weston log (outputs)
+[12:42:39.459] Command line: /usr/bin/weston --config=/tmp/cx.bAuGIR/weston-dsi.ini --drm-device=card0
+[12:42:39.460] Output repaint window is -1 ms maximum.
+[12:42:39.460] Loading module '/usr/lib/libweston-14/drm-backend.so'
+[12:42:39.462] initializing drm backend
+[12:42:39.462] DRM: does not support atomic modesetting
+[12:42:39.462] DRM: does not support GBM modifiers
+[12:42:39.462] DRM: supports Atomic async page flip
+[12:42:39.462] DRM: supports picture aspect ratio
+[12:42:39.487] event2  - rockchip-nau8822 Headset: is tagged by udev as: Switch
+[12:42:39.497] Registered plugin API 'weston_drm_output_api_v1' of size 40
+[12:42:39.498] DRM: head 'HDMI-A-1' found, connector 230 is connected, EDID make 'PNP(SPD)', model 'NanoKVM', serial 'NanoKVM'
+[12:42:39.499] DRM: head 'DSI-1' found, connector 257 is connected, EDID make 'unknown', model 'unknown', serial ''
+[12:42:39.499] Output 'DSI-1' attempts EOTF mode SDR and colorimetry mode default.
+[12:42:39.499] Output 'DSI-1' using color profile: stock sRGB color profile
+[12:42:39.499] Output DSI-1 (crtc 141) video modes:
+[12:42:39.499] associating input device event4 with output DSI-1 (none by udev)
+[12:42:39.499] associating input device event0 with output DSI-1 (none by udev)
+[12:42:39.499] associating input device event3 with output DSI-1 (none by udev)
+[12:42:39.499] Output 'DSI-1' enabled with head(s) DSI-1
+--- harness
+Sun Dec 20 04:42:45 UTC 2026
+harness-exit 1
+harness version=0.1.0 scenario=two-planes args="--connector HDMI-A-1 --seconds 10 two-planes"
+session scenario=two-planes source=master device=/dev/dri/card0 driver=rockchip master=no profile=generic producers=local
+error scenario=two-planes message="not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source"
+VERDICT two-planes FAIL not DRM master (Resource busy (os error 16)); stop the compositor that owns the device, or use another source
+Sun Dec 20 04:42:45 UTC 2026
+--- weston alive
+12717 weston
+12725 weston-keyboard
+12726 weston-desktop-
+could not load cursor 'dnd-none'
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
+xkbcommon: ERROR: couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+could not create XKB compose table for locale 'en_US.UTF-8'.  Disabiling compose
