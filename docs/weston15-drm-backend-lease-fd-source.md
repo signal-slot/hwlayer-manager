@@ -161,3 +161,66 @@ Whether the patch adds its own log line besides `Could not get DRM lease` is
 - Biggest open risks, none measured: the CRTC bit index on a lessee (row
   14), whether libseat can give a session to this process (rows 22 and 26),
   and dumb-buffer creation on the lessee fd (row 36).
+
+## Delta for 15.0.2
+
+The pin is tag `15.0.2`, peeled commit `de09947fc128d4c7af3d8e292a1044a812aee954`
+(`WESTON_COMMIT` in `scripts/check-agl-weston15-patches.sh`). The note above was
+read at 15.0.0 (`c9c305121cfb3427182eaf3761961094b1196b99`). I fetched the
+single raw files below at both tags (gitlab.freedesktop.org/wayland/weston,
+2026-12-20) and compared them. Every row is **read from source (2026-12-20)**.
+
+| File | Cited in rows | 15.0.0 to 15.0.2 | Result |
+|---|---|---|---|
+| `frontend/main.c` | 27, 28, 32, 40, 42, 43 | byte-identical | unchanged: all `main.c:` citations apply as written |
+| `libweston/backend-drm/kms.c` | 3, 4-8, 12, 38, 47-50 | byte-identical | unchanged |
+| `libweston/launcher-libseat.c` | 3, 23-25, 46, 58 | byte-identical | unchanged |
+| `libweston/libinput-seat.c` | 25, 27-29, 55 | byte-identical | unchanged |
+| `libweston/backend-drm/fb.c` | 34 (`:281`, `:306`, `:316-345`) | changed only from line 404 on (drop of the `is_opaque` argument of the dmabuf and bo helpers) | unchanged for the cited lines; the dumb-buffer path is not touched |
+| `libweston/backend-drm/drm.c` | all `drm.c:` citations | 46 more lines; edits only in the writeback code (capture-task destroy listener, `drm_writeback_state_free(c, state)`, `drm_fb_get_from_dmabuf` without `is_opaque`) | see below |
+
+`drm.c` rows. Every cited line has identical text at the new position, so
+no cited function changed in content; only the numbers shift:
+
+- **Unchanged** (up to line 718): `drm.c:136`, `:362-380`, `:539`, `:651-671`
+  (rows 11, 14, 19, 37).
+- **Moved by +21** (old 889 to 3269 becomes 910 to 3290; no cited line sits
+  between old 719 and 888 and none between 3270 and 3680). Examples: `drm_output_repaint()`
+  `:889` becomes `:910`; `drm_output_start_repaint_loop()` `:994` becomes `:1015`;
+  `init_pixman()` `:1347` becomes `:1368`; `create_sprites()` `:1555` becomes `:1576`;
+  `drm_output_init_pixman()` `:1893-1948` becomes `:1914-1969`;
+  `drm_output_pick_crtc()` area `:2447-2453` becomes `:2468-2474`;
+  `drm_backend_create_crtc_list()` `:2541-2558` becomes `:2562-2579`;
+  `drm_output_init_planes()` `:2568` becomes `:2589`, its failure `:2577` becomes `:2598`;
+  `No available CRTCs` `:2711` becomes `:2732`; `Failed to init output pixman state`
+  `:2811-2814` becomes `:2832-2835`; `video modes` `:2841` becomes `:2862`;
+  `head ... found` `:3128` becomes `:3149`, `:3269` becomes `:3290`;
+  `backlight_init` `:3248` becomes `:3269`.
+- **Moved by +46** (old 3681 and later; the writeback hunks add 25 lines above):
+  `drm_backend_discover_connectors()` `:3681-3706` becomes `:3727-3752`;
+  `disappeared` `:3799-3803` becomes `:3845-3849`; the udev hotplug match
+  `:3886-3902` becomes `:3932-3948`; `drmModeGetResources failed`
+  `:3941-3945` becomes `:3987-3991`; `weston_launcher_close` `:4073` becomes `:4119`;
+  `session_notify` `:4091-4096` becomes `:4137-4142`; `drm_device_is_kms()` `:4149`
+  becomes `:4195` (its `weston_launcher_open` `:4162` becomes `:4208`, CRTC/connector/encoder
+  test `:4170-4172` becomes `:4216-4218`, fd/id/filename/devnum `:4187-4191` becomes `:4233-4237`);
+  `find_primary_gpu()` `:4214` becomes `:4260`, `:4222-4228` becomes `:4268-4274`;
+  `open_specific_drm_device()` `:4292` becomes `:4338`, `:4296` becomes `:4342`;
+  `initializing drm backend` `:4571` becomes `:4617`; format `:4600-4603` becomes `:4646-4649`;
+  `weston_launcher_connect()` `:4611-4614` becomes `:4657-4660`; udev `:4618-4622`
+  becomes `:4664-4668`; device lookup `:4627-4635` becomes `:4673-4681`;
+  `init_kms_caps()` call `:4637` becomes `:4683`; renderer choice `:4648-4657`
+  becomes `:4694-4703`; `weston_setup_vt_switch_bindings` `:4691` becomes `:4737`;
+  `drmModeGetResources` `:4693` becomes `:4739`; `failed to create input devices`
+  `:4713` becomes `:4759`; faked zpos `:4726` becomes `:4772`; cursor cap `:4730-4731`
+  becomes `:4776-4777`; DRM event source `:4735` becomes `:4781`; udev monitor
+  `:4738-4752` becomes `:4784-4798`; config defaults `:4852-4856` becomes `:4898-4902`.
+- **Changed**: none of the cited functions. The only changed code is in
+  the writeback screenshot path, which the note does not cite and the pixman
+  output on a lessee fd does not use (**inferred**).
+
+Not reread at 15.0.2: `compositor.c` (row 24, `:9956`), `launcher-util.c` (rows
+21, 46), `state-propose.c` (row 19), and `drm-gbm.c` (row 33). Those citations
+stay at their 15.0.0 numbers and are **not measured** for 15.0.2. The conclusions
+of the note carry over to 15.0.2 for the files compared. Whether the AGL patches
+change any of these lines is the job of `scripts/check-agl-weston15-patches.sh`.
