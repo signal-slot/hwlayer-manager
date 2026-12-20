@@ -4,7 +4,7 @@ Written 2026-12-20 for `docs/wp5-compositor-trial-plan.md` §5 (secondary board)
 
 Tags: **observed (date)**, **read from source**, **inferred**, **not measured**.
 
-Files, all in `crates/composition-fake/tests/data/trial-scenes/`: `bcm2712-rpi5.xcheck` and `bcm2712-rpi5-<name>.scene` (six). No frames files (not in this item).
+Files, all in `crates/composition-fake/tests/data/trial-scenes/`: `bcm2712-rpi5.xcheck` and `bcm2712-rpi5-<name>.scene` (six), and, per scene, `bcm2712-rpi5-<name>.frames.xcheck` (see "Frame files for TEST_ONLY").
 
 ## 1. Capability file
 
@@ -61,4 +61,15 @@ The stem rule takes the scene stem's first `-` token (`bcm2712`) and picks the f
 3. Scaling limits and LBM/UPM/dlist budgets: copy from the source notes into the data, or leave to TEST_ONLY.
 4. A plane that advise assigns and the kernel refuses (for example a 3-plane or NV12 case) is a finding for the capability data.
 5. Cursor plane: Weston-style compositors use it; advise cannot.
-6. Frames files for TEST_ONLY: not written here.
+6. Frames files for TEST_ONLY: written (section below); none has been run on a board.
+
+## Frame files for TEST_ONLY
+
+Each scene has a matching `bcm2712-rpi5-<name>.frames.xcheck` beside it (`fullscreen-linear`, `gears-single`, `gears-trio`, `shm-window`, `translucent-panel`, `video-nv12`), in the format of the `rk3588-*.frames.xcheck` files, for `liftoff-crosscheck real`.
+
+- Topology: the plane and format lines are copied unchanged from `bcm2712-rpi5.xcheck` (comments dropped; origin and profile lines kept): 16 planes, output 94 1920x1080@60. Tags are those of that file (observed 2026-11-28 / read from source). `scaling=none` and `max_source=none` stay "not known"; no SAND modifier is listed.
+- Buffers and frame: sizes, formats, `dst`, `z`, alpha and blend come from the scene file (all modifiers `0x0`, linear). Every modifier `0x0` is a **placeholder**: the stack's real choice is not measured. `src` is the whole buffer (inferred; the scenes have no crop). Buffer metadata is not observed from real clients. `translucent-panel`'s panel is `alpha=52428 blend=premul`, as the scene; the others are `alpha=65535 blend=opaque`.
+- Each scene layer is a frame layer and the planners assign the planes (advice per scene: section 3). `video-nv12` is the case where the kernel's verdict matters most: advise composes the video (data limit, `scaling=none`) while HVS6 may take it on a plane.
+- Checked on the host: all six files were parsed by `liftoff_crosscheck::xcheck::read` (the tool has no parse-only command) in a throwaway integration test, each giving one frame; the test was not kept. The existing `tools/liftoff-crosscheck/tests/input_files.rs` does not scan this directory. No frame was run on a board.
+
+Board session (once an image can run it; no compositor is needed for this step): for each file, `liftoff-crosscheck real <file> --device /dev/dri/cardN --out <result>` with the display not held by a compositor (nothing is committed; TEST_ONLY only). A plane that advise assigns and the kernel refuses (LBM/UPM/dlist budgets, scaling, NV12) is a finding for the capability data. The harness steps are in `wp5-trial-tools.md`.
