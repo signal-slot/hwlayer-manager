@@ -6,7 +6,7 @@ How a session uses it: when the kernel refuses a plane set that `composition_cor
 
 Differences between Weston and advise are expected and are reported, not graded. A plane that advise assigns and the kernel refuses is a finding for the capability data (plan §1).
 
-Trial records (committed): [NanoPC-T6](wp5-trial-nanopc-t6-2026-12-19.md), [OK3572-C](wp5-trial-ok3572-2026-12-20.md), [Armadillo-X2](wp5-trial-x2-2026-12-20.md), [Raspberry Pi 5](wp5-trial-rpi5-2026-12-19.md); the cross-board table is [wp5-trial-summary.md](wp5-trial-summary.md). A "Status" line at the top of each board section quotes only what its record says, with the record's tag.
+Trial records (committed): [NanoPC-T6](wp5-trial-nanopc-t6-2026-12-19.md), [OK3572-C](wp5-trial-ok3572-2026-12-20.md), [Armadillo-X2](wp5-trial-x2-2026-12-20.md), [Raspberry Pi 5](wp5-trial-rpi5-2026-12-19.md) and its [TEST_ONLY record](wp5-trial-rpi5-testonly-2026-12-20.md); the cross-board table is [wp5-trial-summary.md](wp5-trial-summary.md). A "Status" line at the top of each board section quotes only what its record says, with the record's tag.
 
 Runbooks: [NanoPC-T6](wp5-trial-runbook-nanopc-t6.md), [OK3572-C](wp5-trial-runbook-ok3572.md), [Armadillo-X2](wp5-trial-runbook-x2.md), [Verdin iMX95](wp5-trial-runbook-imx95.md). The Raspberry Pi 5 has no runbook yet; its scenes are in [wp5-trial-scenes-rpi5.md](wp5-trial-scenes-rpi5.md) and its trial is blocked by image ([wp5-rpi5-compositor-request.md](wp5-rpi5-compositor-request.md)). Scene pages for the other boards: [rk3588](wp5-trial-scenes-rk3588.md), [ok3572](wp5-trial-scenes-ok3572.md), [x2](wp5-trial-scenes-imx8mp-x2.md), [imx95](wp5-trial-scenes-imx95.md).
 
@@ -36,7 +36,7 @@ Open findings of the xcheck against the source (read from source, [rk3572-vop2-a
 |---|---|---|
 | C1 (Cluster downscale 4x, the kernel takes 8x) | **fixed** in `rk3572-ok3572c.xcheck` (down 4 to 8) and, in the follow-up merge, in `tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck`; no refusal could follow, it was a missed chance | read from source; the 4x/6x downscale PASS is observed 2026-12-14 (cited by the xcheck header) |
 | C3 (`flip_h` on Clusters without a buffer condition, R2 `-EINVAL`) | **fixed**: `flip_h` dropped from Clusters 149 and 167 in both files; `flip_h` on an AFBC buffer is accepted by the kernel but is not claimed, because the model has no buffer-conditional transform | read from source |
-| C2 (the xcheck lists 6 AFBC pairs per Cluster, the kernel takes more) | **still open**: the engine holds at most 32 format pairs per plane (`MAX_FORMATS`) and the planes already use 32, so listing more needs an engine change. A refusal cannot follow; advise may refuse a modifier the kernel accepts, as the §7 row of the modifier note says. A source note on this is not merged | read from source (xcheck header); the engine limit is as that header states it |
+| C2 (the xcheck lists 6 AFBC pairs per Cluster, the kernel takes more) | **still open**: the engine holds at most 32 format pairs per plane (`MAX_FORMATS`) and the planes already use 32, so listing more needs an engine change. A refusal cannot follow; advise may refuse a modifier the kernel accepts, as the §7 row of the modifier note says. The C2 note is [rk3572-vop2-rotate-tiled-source.md](rk3572-vop2-rotate-tiled-source.md): its §4 confirms the count limit, its §3 gives rotation and reflection by buffer kind, and its §5 and §6 say C2 stays open for the engine decision on `MAX_FORMATS` and on buffer-conditional transforms | read from source (xcheck header; the C2 note, whose board probe is not measured); the engine limit is as that header states it |
 
 
 | Kind | Note | Section to read | What it settles (one line) | Tag |
@@ -56,7 +56,7 @@ Status ([record](wp5-trial-x2-2026-12-20.md), observed 2026-12-20): Weston is bl
 What the merged changes mean for this section:
 
 - `trial_advise` understands `profile imx8mp` (`DriverProfile::Imx8mpLcdifv3`, [wp5-trial-advise.md](wp5-trial-advise.md), `imx8mp-x2.xcheck`), so the host table applies the profile's rules, not only the xcheck's `full_output=1` (read from source).
-- `liftoff-crosscheck real` now carries `full_output` from the xcheck plane lines into the `TEST_ONLY` candidates (`tools/liftoff-crosscheck/src/real.rs`, read from source). The record was taken before this change and still describes the old behaviour; it was not re-measured on the board. `real` itself does not yet map `profile imx8mp` (read from source, `real.rs`; a running item adds it).
+- `liftoff-crosscheck real` now carries `full_output` from the xcheck plane lines into the `TEST_ONLY` candidates (`tools/liftoff-crosscheck/src/real.rs`, read from source). The record was taken before this change and still describes the old behaviour; it was not re-measured on the board. `liftoff-crosscheck real` now maps `profile imx8mp` too: `Profile::Imx8mp` in `tools/liftoff-crosscheck/src/xcheck.rs` (scaling none and full-output-only on every non-cursor plane, no resource group added) and `DriverProfile::Imx8mpLcdifv3` in `real.rs` (read from source).
 - Consequence for the atomic-check row below: its first step (a destination not at (0,0) is a capability finding about `full_output`) now matches what the device-side run applies; a refusal there would be a finding for the tool's handling of the flag, not new capability data (inferred).
 
 The merged Weston note is [weston-14.0.2-imx-3-state-propose-source.md](weston-14.0.2-imx-3-state-propose-source.md). A separate `weston-12.0.5-x2-state-propose-notes.md` is **none yet** (no such file is merged).
@@ -87,7 +87,7 @@ The board has been switched off since 2026-12-10 (runbook), and there is no tria
 
 ## 5. Raspberry Pi 5 (BCM2712, HVS6)
 
-Blocked by image: no compositor is installed (observed 2026-12-19, [wp5-trial-rpi5-2026-12-19.md](wp5-trial-rpi5-2026-12-19.md)). That record has no `TEST_ONLY` verdict for the trial scenes (summary: not measured); the `TEST_ONLY` run is a separate item that is not merged, so no verdict is quoted here.
+Weston is blocked by image: no compositor is installed (observed 2026-12-19, [wp5-trial-rpi5-2026-12-19.md](wp5-trial-rpi5-2026-12-19.md)). The `TEST_ONLY` record is [wp5-trial-rpi5-testonly-2026-12-20.md](wp5-trial-rpi5-testonly-2026-12-20.md): the kernel accepted the advice at its first check in 6 of 6 scenes, with no capability finding (observed 2026-12-20, record §1).
 
 | Kind | Note | Section to read | What it settles (one line) | Tag |
 |---|---|---|---|---|
@@ -95,6 +95,7 @@ Blocked by image: no compositor is installed (observed 2026-12-19, [wp5-trial-rp
 | Atomic check | [bcm2712-session-b-predictions.md](bcm2712-session-b-predictions.md) | §4 Planes that one frame can enable before something refuses it | D1 to D9: full-screen XR24 planes are refused at the 17th (UPM pool, expected `-ENOSPC`), not by dlist or load; a refusal below 16 planes means the arithmetic is wrong, not the scene | read from source; counts inferred |
 | Atomic check | [bcm2712-dlist-limits-source.md](bcm2712-dlist-limits-source.md) | §4 Errno when dlist space runs out | dlist exhaustion comes back as the allocator's errno from `vc4_hvs_atomic_check`; open at the 6.18 pin | read from source (6.12); still open at the pin |
 | Atomic check | [bcm2712-plane-count-source.md](bcm2712-plane-count-source.md) | §2 Derived plane arithmetic | Which planes exist per CRTC, so a plane id in the advice that the kernel does not list is a data finding | inferred |
+| Atomic check | [bcm2712-hvs-plane-source.md](bcm2712-hvs-plane-source.md) | §8 Which gaps could make `TEST_ONLY` refuse advice built from the current xcheck | The HVS plane limits the xcheck does not state (G1 to G8): G3 and G4 (LBM and UPM budgets) are the two that could be a capability finding; none bit in the 6 of 6 accepted run | read from source (pinned `rpi-6.18.y`); directions inferred |
 | Atomic check | [bcm2712-yuv-planes-source.md](bcm2712-yuv-planes-source.md) | §1 and §4 | Which planes take NV12 and the alignment rules behind a YUV refusal | read from source |
 | Modifier | none yet | no GL stack note for this board | none yet | none yet |
 
@@ -102,5 +103,5 @@ Blocked by image: no compositor is installed (observed 2026-12-19, [wp5-trial-rp
 
 - RPi5 has no runbook, no Weston note and no modifier note; the rows say so.
 - The notes' own "not covered" sections stay with the notes. Several rows rest on source that was not read at the board's kernel (RK3572 Forlinx tree, Armbian patches, Toradex 6.6.157 diff); each note says so.
-- No advised plane has been refused by the kernel in any merged trial record (NanoPC-T6 7 of 7, OK3572-C 4 of 4, Armadillo-X2 6 of 6 accepted, observed 2026-12-19 and 2026-12-20): every "capability finding" label above is the note's reading, not a result. The one refusal seen, the X2's extra `EINVAL` candidate, was a harness effect (observed; cause read from source in the record).
+- No advised plane has been refused by the kernel in any merged trial record (NanoPC-T6 7 of 7, OK3572-C 4 of 4, Armadillo-X2 6 of 6, Raspberry Pi 5 6 of 6 accepted, observed 2026-12-19 and 2026-12-20): every "capability finding" label above is the note's reading, not a result. The one refusal seen, the X2's extra `EINVAL` candidate, was a harness effect (observed; cause read from source in the record).
 - Weston's own placement was measured on one board only (OK3572-C, renderer for every view); all other Weston rows are predictions.
