@@ -108,7 +108,11 @@ fi
 if [ "$mode" != native ]; then
 	case "$(realpath -m "$build_dir")/" in
 	/tmp/* | /var/tmp/*) die "build dir $build_dir is under /tmp or /var/tmp; use \$TMPDIR or --build-dir" ;;
-	"$repo_root/"*) die "build dir $build_dir is inside the git tree" ;;
+	"$repo_root/"*)
+		# Allowed only when git ignores the path (e.g. .selftest-tmp/).
+		git -C "$repo_root" check-ignore -q -- "$(realpath -m "$build_dir")" 2>/dev/null ||
+			die "build dir $build_dir is inside the git tree"
+		;;
 	esac
 fi
 if [ "$mode" = cross ]; then

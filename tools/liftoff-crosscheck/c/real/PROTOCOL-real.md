@@ -697,6 +697,17 @@ plane choice need a device), the
 usage errors (exit 2),
 and the fatal errors (exit 1, no stdout). For the fatal errors it uses a missing file, a missing
 node, `/dev/null` as a non-DRM node, and malformed files. It never opens a DRM
-device. `../../build-liftoff-aarch64.test.sh` checks the build script's
+device. A build or scratch dir inside the git tree is refused unless
+`git check-ignore` says the path is ignored (the repository ignores
+`.selftest-tmp/`, so `TMPDIR="$PWD/.selftest-tmp"` works). `selftest.sh` looks
+for libdrm >= 2.4.108 in this order: the system pkg-config, `$LIBDRM_PREFIX`,
+the `$CONNECTED_DEPS_DIR/libdrm-*` prefixes (`lib/pkgconfig` and
+`lib/x86_64-linux-gnu/pkgconfig`; it sets `PKG_CONFIG_PATH` and
+`LD_LIBRARY_PATH`), and else runs `build-libdrm.sh`, which builds libdrm
+2.4.125 from its upstream tarball (checksum pinned, core library only, meson
+and ninja, a meson venv under the deps dir if meson is missing, needs
+network) into `${CONNECTED_DEPS_DIR:-$HOME/.cache/hwlayer-deps}/libdrm-2.4.125`
+and reuses an existing build.
+`../../build-liftoff-aarch64.test.sh` checks the build script's
 argument handling. If a cross build exists, it also checks that `file` reports
 a static aarch64 ELF.
