@@ -1,3 +1,4 @@
+// provenance: synthetic - the fixtures in this file (AFBC_FRAMES, header()) are hand-written host-test data; no recorded board data (board names appear only in doc comments).
 //! Real-device mode: `advise` and the engine against a DRM device, joined
 //! with the output of the C driver that runs libliftoff on the same device.
 //!
