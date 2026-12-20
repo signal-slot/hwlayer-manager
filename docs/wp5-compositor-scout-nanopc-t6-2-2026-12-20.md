@@ -31,13 +31,13 @@ read-only probe runs between `07:16:26` and `07:19:29`.
 | Board | FriendlyElec NanoPC-T6 LTS (`/proc/device-tree/model`), the second RK3588; reached over ssh only, no console, no KVM | observed 2026-12-20 |
 | Kernel | `6.18.65-current-rockchip64 #1 SMP PREEMPT Mon Nov 23 07:36:46 UTC 2026 aarch64` | observed 2026-12-20 |
 | OS | Armbian 26.11.3 trixie, Debian GNU/Linux 13.8 (trixie), 311 packages | observed 2026-12-20 |
-| Boot | up 10 days 4:45 at the first probe; boot id prefix `c09922c8`; the board has not rebooted during the look | observed 2026-12-20 |
+| Boot | `uptime` at the first probe: up 10 days, 4:45; `boot_id` read once, at `07:17:49`, prefix `c09922c8`. Inferred: one boot covers the whole look, since the uptime already spans it at the start | observed 2026-12-20 |
 | `weston --version` | `sh: 14: weston: not found`, exit 127 | observed 2026-12-20 |
 | Weston on disk | none: `find /` over every filesystem for `weston*` and for `libweston*` returns nothing; `dpkg -S weston` reports `no path found matching pattern *weston*` | observed 2026-12-20 |
 | Weston version | none exists on this board to report | observed 2026-12-20 |
 | Units | systemd 257.13-1~deb13u1. `systemctl list-unit-files` matches nothing for `weston`, `seatd` or `graphical-session`. `is-active` = `inactive` and `is-enabled` = `not-found` for `weston`, `weston.service`, `seatd`, `seatd.service`, `weston-graphical-session`, `seatd-weston`, `seatd-weston.service` and `graphical-session.target`. `systemctl cat weston` prints `No files found for weston.service.`; no unit file in `/etc/systemd/system/` or `/lib/systemd/system/` | observed 2026-12-20 |
 | SysV fallback | none: `/etc/init.d/` holds ten entries (alsa-utils, console-setup.sh, cron, dbus, fake-hwclock, keyboard-setup.sh, procps, rsync, ssh, sudo), none matching weston, seatd or wayland; no `/etc/rc*.d/` link either | observed 2026-12-20 |
-| Session state | `get-default` = `graphical.target`, `graphical.target` `active`, `getty@tty1` `active`; two logind sessions, both root, neither a Wayland session | observed 2026-12-20 |
+| Session state | `get-default` = `graphical.target`, `graphical.target` `active`, `getty@tty1` `active`; `loginctl` lists two sessions, both UID 0, classes `manager-early` and `user`, both with no seat and no tty | observed 2026-12-20 |
 | Other compositors | none: `cage`, `cog`, `sway`, `wayfire`, `labwc`, `mutter`, `kwin_wayland`, `Xorg` all absent; no `podman`, `docker`, `snap` or `flatpak`, so no compositor hides in a container or a sandbox | observed 2026-12-20 |
 | Wayland / GL userspace | none: no `libwayland-*`, `libEGL*`, `libGLES*`, `libgbm*` or `libdrm` package (`dpkg-query -W` grep), no matching `.so` in `/usr/lib/aarch64-linux-gnu/` (339 entries), and the ld cache (179 entries) holds no EGL/GLES/wayland/gbm/drm library. The `panthor` kernel driver is loaded but has no userspace | observed 2026-12-20 |
 | `/dev/dri` holders | `card0` = `rockchip-drm` (`display-subsystem`, connectors HDMI-A-1 and HDMI-A-2), `card1` = `panthor`, `renderD128` = `fb000000.gpu`. No holder: `fuser -v /dev/dri/*` exits 1 and a `/proc/*/fd` scan of all 480 open fds across every process finds no `/dev/dri` link. `loginctl seat-status seat0` prints `[MASTER] drm:card0` while `systemd-logind` holds no `/dev/dri` fd (it holds `/dev/tty0/active`, `/dev/tty6`, `/dev/input/event1`) — inferred: the display is free, so a compositor could take master | observed 2026-12-20 |
@@ -49,7 +49,7 @@ read-only probe runs between `07:16:26` and `07:19:29`.
 | Connectors | `HDMI-A-1` (id 84): `status: disconnected`, `enabled: disabled`, `dpms: On`, 0 modes, `edid` 0 bytes. `HDMI-A-2` (id 87): the same. `vop2/summary`: `Video Port0: DISABLED`, `Video Port1: DISABLED`. `force` reads `unspecified` on both, so nothing is forced | observed 2026-12-20 |
 | dmesg line count | 1490 | observed 2026-12-20 |
 | Install history | not readable: `/var/log` is on volatile zram and `/var/log/apt/history.log` is 0 bytes; the 38.2 MB journal holds no `weston` or `seatd` line | observed 2026-12-20 |
-| End-of-look recheck | at `07:17:49` to `07:19:29`: `weston` still not on PATH, still no weston or seatd unit file, still no process holding `/dev/dri`, same boot id | observed 2026-12-20 |
+| End-of-look recheck | at `07:17:49` to `07:19:29`: `weston` still not on PATH, no `weston*`/`libweston*`/`seatd*` file anywhere, still no weston or seatd unit file, still no process holding `/dev/dri` | observed 2026-12-20 |
 
 ## Plane list from `/sys/kernel/debug/dri/0/state`
 
