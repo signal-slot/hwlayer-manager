@@ -23,6 +23,10 @@ expect good-generic board-x-coexistence-2026-01-02.md 0 '^ok '
 expect good-notrun board-x-notrun-coexistence-2026-01-02.md 0 '^ok '
 expect good-ok3572-c ok3572-c-coexistence-2026-01-02.md 0 '^ok '
 expect good-cm4 bcm2711-cm4-coexistence-2026-01-02.md 0 '^ok '
+# lessee-compositor pages: the lease-client run citing the earlier two-harness
+# result with both start orders marked not run, and the blocked-by-image variant
+expect good-leaseclient ok3572-c-coexistence-2026-01-02-leaseclient.md 0 '^ok '
+expect good-blocked ok3572-c-coexistence-2026-01-02-blocked.md 0 '^ok '
 
 # failing pages: one line per missing element
 expect no-verdict board-x-bad-noverdict-coexistence-2026-01-02.md 1 'FAIL .*: no verdict'
@@ -32,6 +36,8 @@ expect no-leaseclient board-x-bad-leaseclient-coexistence-2026-01-02.md 1 'FAIL 
 expect no-stateafter board-x-bad-stateafter-coexistence-2026-01-02.md 1 'FAIL .*: no .State after. heading'
 expect no-ssh-confirm board-x-bad-noconfirm-coexistence-2026-01-02.md 1 'FAIL .*does not record the confirmation over ssh'
 expect ok3572-no-restore ok3572-c-coexistence-2026-01-02-bad-restore.md 1 'FAIL .*does not name the restoration path .S49weston.'
+expect leaseclient-no-restore ok3572-c-coexistence-2026-01-02-leaseclient-bad-restore.md 1 'FAIL .*does not name the restoration path .S49weston.'
+expect leaseclient-no-ssh ok3572-c-coexistence-2026-01-02-leaseclient-bad-restore.md 1 'FAIL .*does not record the confirmation over ssh'
 expect tags-generic board-x-bad-tags-coexistence-2026-01-02.md 1 'FAIL .*: missing evidence tags: read from source, not measured'
 expect tags-cm4 bcm2711-cm4-coexistence-2026-01-02-bad-tags.md 1 'FAIL .*: missing evidence tags: inferred'
 

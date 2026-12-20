@@ -77,3 +77,10 @@ stays the board. They live outside `docs/` so `check-doc-links` does not see
 them. The test also runs the checker on the real
 `docs/observed/bcm2711-cm4-coexistence-2026-12-08.md` (skipped if the page
 is ever moved).
+
+Lessee-compositor fixtures (no checker change was needed):
+`ok3572-c-coexistence-2026-01-02-leaseclient.md` (compositor ran as a lessee,
+both start orders marked `not run`, two-harness result cited from an earlier
+page; passes), `...-leaseclient-bad-restore.md` (no `S49weston`, no ssh
+confirmation; fails on both) and `...-blocked.md` (lessee run `blocked by the
+image`, marked not run; passes).
