@@ -1,0 +1,70 @@
+Sun Dec 20 13:49:09 UTC 2026
+=== ps
+25436     1 root     /usr/bin/weston
+25437     1 root     tee /var/log/weston.log
+25443 25436 root     /usr/libexec/weston-keyboard
+25444 25436 root     /usr/libexec/weston-desktop-shell
+25453 25452 root     bash -c date -u; echo === ps; ps -o pid,ppid,user,args | grep -E "[w]eston|[t]ee /var"; echo === clients; cat /sys/kernel/debug/dri/0/clients; echo === holders; for p in /proc/[0-9]*; do for f in $p/fd/*; do [ "$(readlink $f 2>/dev/null)" = /dev/dri/card0 ] && echo "HOLDER pid=${p#/proc/} comm=$(cat $p/comm)"; done; done | sort -u; echo === log; grep -E "weston 14|Command line|enabled with|mirror" /var/log/weston.log; echo === state; grep -E "^(crtc|plane)\[|enable=|active=|fb=|allocated|crtc-pos" /sys/kernel/debug/dri/0/state; echo === conn; for c in /sys/class/drm/card0-*; do echo "$(basename $c) $(cat $c/status) $(cat $c/enabled)"; done; echo === tmp; ls -a /tmp; echo === uptime; cut -d" " -f1 /proc/uptime; echo === dmesg; dmesg | tail -n 12 | grep -ciE "warn|bug|error|fail"
+=== clients
+             command  tgid dev master a   uid      magic
+              weston 25436   0   y    y     0          0
+=== holders
+HOLDER pid=25436 comm=weston
+=== log
+[21:48:57.987] weston 14.0.2
+[21:48:57.987] Command line: /usr/bin/weston
+[21:48:57.989] Entering mirror mode.
+[21:48:58.032] Output HDMI-A-1 changed to mirror output
+[21:48:58.032] Output 'HDMI-A-1' enabled with head(s) HDMI-A-1
+[21:48:58.033] Output 'DSI-1' enabled with head(s) DSI-1
+=== state
+plane[59]: Esmart0-win0
+	fb=6586
+		allocated by = weston
+	crtc-pos=1844x1080+38+0
+plane[77]: Cursor0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[106]: Esmart1-win0
+	fb=6586
+		allocated by = weston
+	crtc-pos=1024x600+0+0
+plane[124]: Cursor1
+	fb=0
+	crtc-pos=0x0+0+0
+plane[149]: Cluster0-win0
+	fb=0
+	crtc-pos=960x540+480+270
+plane[167]: Cluster1-win0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[184]: Msmart0-win0
+	fb=0
+	crtc-pos=0x0+0+0
+plane[203]: Msmart1-win0
+	fb=0
+	crtc-pos=0x0+0+0
+crtc[94]: video_port0
+	enable=1
+	active=1
+	self_refresh_active=0
+crtc[141]: video_port1
+	enable=1
+	active=1
+	self_refresh_active=0
+=== conn
+card0-DSI-1 connected enabled
+card0-HDMI-A-1 connected enabled
+card0-Writeback-1 connected disabled
+=== tmp
+.
+..
+.rkaiq_3A
+dbus
+fontconfig
+lighttpd
+resolv.conf
+=== uptime
+371035.85
+=== dmesg
+0

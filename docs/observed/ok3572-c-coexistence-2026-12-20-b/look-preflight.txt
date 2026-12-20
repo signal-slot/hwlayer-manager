@@ -1,0 +1,110 @@
+6.12.58
+PRETTY_NAME="Buildroot 2025.02.7"
+0
+370489.55
+Sun Dec 20 13:40:06 UTC 2026
+===libc
+GNU C Library (Buildroot) stable release version 2.41.
+-rwxr-xr-x 1 root root  198008 Jun  3  2026 /lib/ld-linux-aarch64.so.1
+-rwxr-xr-x 1 root root 1589392 Jun  3  2026 /lib/libc.so.6
+lrwxrwxrwx 1 root root      16 Jun  3  2026 /usr/lib/libudev.so -> libudev.so.1.6.3
+lrwxrwxrwx 1 root root      16 Jun  3  2026 /usr/lib/libudev.so.1 -> libudev.so.1.6.3
+-rwxr-xr-x 1 root root  165896 Jun  3  2026 /usr/lib/libudev.so.1.6.3
+===mount
+tmpfs /tmp tmpfs rw,relatime,size=1993720k,nr_inodes=498430 0 0
+/dev/mmcblk0p6 on / type ext4 (rw,relatime)
+tmpfs on /tmp type tmpfs (rw,relatime,size=1993720k,nr_inodes=498430)
+===weston
+weston 14.0.2
+-rwxr-xr-x 1 root root 1000 Jun  3  2026 /etc/init.d/S49weston
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          weston
+# Required-Start:    mountvirtfs
+# Required-Stop:
+# Should-Start:
+# Should-Stop:
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Linux weston daemon
+### END INIT INFO
+
+PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+. /etc/profile
+mkdir -p $XDG_RUNTIME_DIR
+chmod 0700 $XDG_RUNTIME_DIR
+
+start_weston()
+{
+	/usr/bin/weston 2>&1 | tee /var/log/weston.log &
+}
+
+stop_weston()
+{
+	killall weston
+}
+
+case "$1" in
+	start)
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	stop)
+		echo -n "stoping weston... "
+		stop_weston || true
+		echo "done."
+		;;
+	restart|reload)
+		echo -n "stoping weston... "
+		stop_weston
+
+		while pgrep -x weston; do
+			sleep .1
+		done
+		echo "done."
+
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+
+exit 0
+===ps
+13168     1 root     /usr/bin/weston
+13169     1 root     tee /var/log/weston.log
+13178 13168 root     /usr/libexec/weston-keyboard
+13179 13168 root     /usr/libexec/weston-desktop-shell
+15703 15702 root     bash -c uname -r; grep PRETTY /etc/os-release; id -u; cut -d" " -f1 /proc/uptime; date -u; echo ===libc; /lib/libc.so.6 | head -1; ls -l /lib/libc.so* /lib/ld-linux* /usr/lib/libudev.so* 2>&1; echo ===mount; grep " /tmp " /proc/mounts; mount | grep -E " / | /tmp "; echo ===weston; weston --version; ls -l /etc/init.d/S49weston; cat /etc/init.d/S49weston; echo ===ps; ps -o pid,ppid,user,args | grep -E "[w]eston|[t]ee"; echo ===clients; cat /sys/kernel/debug/dri/0/clients; echo ===conn; for c in /sys/class/drm/card0-*; do echo "$(basename $c) $(cat $c/status) $(cat $c/enabled) modes=$(wc -l < $c/modes)"; done; echo ===config; zcat /proc/config.gz | grep IGNORE_IOTCL_PERMIT; echo ===dmesg; dmesg | wc -l; dmesg | tail -n 5; cat /sys/module/drm/parameters/debug; ls -a /tmp; df -h /tmp
+===clients
+             command  tgid dev master a   uid      magic
+              weston 13168   0   y    y     0          0
+===conn
+card0-DSI-1 connected enabled modes=1
+card0-HDMI-A-1 connected enabled modes=20
+card0-Writeback-1 connected disabled modes=2
+===config
+CONFIG_DRM_IGNORE_IOTCL_PERMIT=y
+===dmesg
+2276
+[339760.805437] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+[339940.637338] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp1
+[339952.622337] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1024x600p56, type: 16(if:MIPI0, flag:0x0) for vp1 dclk: 44000000
+[339952.622408] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp1 to 44000000, get 44000000
+[339952.872528] dw-mipi-dsi-rockchip 276d0000.dsi: [drm:dw_mipi_dsi_bridge_atomic_enable] final DSI-Link bandwidth: 300 x 4 Mbps
+0
+.
+..
+.rkaiq_3A
+dbus
+fontconfig
+lighttpd
+resolv.conf
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           2.0G  244K  2.0G   1% /tmp

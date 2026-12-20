@@ -1,0 +1,27 @@
+Sun Dec 20 13:48:05 UTC 2026
+18049 ./drm-lease-manager --config /tmp/lc.3fB3lc/dlm.toml -v -u 1 /dev/dri/card0
+23608 bash -c date -u; kill $(pidof weston-simple-shm); sleep 1; kill $(pidof drm-harness); sleep 2; kill 18806; sleep 2; ps -o pid,args | grep -E '[w]eston|[d]rm-'; echo === after clients stop; cat /sys/kernel/debug/dri/0/clients; kill $(pidof drm-lease-manager); sleep 2; ps -o pid,args | grep -E '[w]eston|[d]rm-'; echo === clients; cat /sys/kernel/debug/dri/0/clients; sh /tmp/lc.3fB3lc/drm-holders.sh; ls -la /tmp/lc.3fB3lc/dlm; dmesg | tail -n 6; date -u
+=== after clients stop
+             command  tgid dev master a   uid      magic
+     drm-lease-manag 18049   0   y    y     0          0
+23608 bash -c date -u; kill $(pidof weston-simple-shm); sleep 1; kill $(pidof drm-harness); sleep 2; kill 18806; sleep 2; ps -o pid,args | grep -E '[w]eston|[d]rm-'; echo === after clients stop; cat /sys/kernel/debug/dri/0/clients; kill $(pidof drm-lease-manager); sleep 2; ps -o pid,args | grep -E '[w]eston|[d]rm-'; echo === clients; cat /sys/kernel/debug/dri/0/clients; sh /tmp/lc.3fB3lc/drm-holders.sh; ls -la /tmp/lc.3fB3lc/dlm; dmesg | tail -n 6; date -u
+=== clients
+             command  tgid dev master a   uid      magic
+HOLDER none
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=128              command  tgid dev master a   uid      magic
+CLIENT dri=display-subsystem              command  tgid dev master a   uid      magic
+total 0
+drwx------ 2 root root 120 Dec 20 21:40 .
+drwx------ 5 root root 340 Dec 20 21:41 ..
+srwx------ 1 root root   0 Dec 20 21:40 dsi
+-rw------- 1 root root   0 Dec 20 21:40 dsi.lock
+srwx------ 1 root root   0 Dec 20 21:40 hdmi
+-rw------- 1 root root   0 Dec 20 21:40 hdmi.lock
+[370566.760437] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+[370566.760472] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+[370566.760481] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+[370566.760491] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+[370566.760809] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+[370566.760854] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
+Sun Dec 20 13:48:15 UTC 2026
