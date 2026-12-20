@@ -84,6 +84,8 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`wp5-bench-package-run.md`](wp5-bench-package-run.md): one run of the host benchmark package; observed on the host only.
 - [`liftoff-board-expect-imx95-source.md`](liftoff-board-expect-imx95-source.md): expected TEST_ONLY verdicts on the i.MX95 DPU; read from source, a prediction.
 - [`liftoff-board-expect-bcm2712-source.md`](liftoff-board-expect-bcm2712-source.md): expected TEST_ONLY verdicts on vc4/HVS6 (BCM2712); read from source, a prediction.
+- [`bcm2712-hvs-plane-source.md`](bcm2712-hvs-plane-source.md): BCM2712 HVS plane limits the Pi 5 capability xcheck does not state; read from source, 2026-12-20.
+- [`rk3572-vop2-rotate-tiled-source.md`](rk3572-vop2-rotate-tiled-source.md): RK3572 VOP2 rotation and reflection with tiled and RFBC buffers, and the format-count limit (finding C2); read from source, 2026-12-20.
 - [`liftoff-board-model-rule-map.md`](liftoff-board-model-rule-map.md): fake-kernel rules against a real TEST_ONLY answer; read from source and inferred.
 - [`liftoff-board-pending-rows.md`](liftoff-board-pending-rows.md): draft rows for files other plans were changing; drafts, not results.
 - [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md): cross-check on a real kernel (Raspberry Pi 5); observed 2026-11-29, read the page for scope.
@@ -137,6 +139,7 @@ Records (dated board sessions):
 - [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md): Raspberry Pi 5 read-only look, blocked by image; observed 2026-12-19.
 - [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md): Armadillo-X2 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
 - [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md): OK3572-C Weston against advise, with TEST_ONLY; observed 2026-12-20.
+- [`wp5-trial-rpi5-testonly-2026-12-20.md`](wp5-trial-rpi5-testonly-2026-12-20.md): Raspberry Pi 5 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
 
 Scout records (read-only looks for an installed compositor):
 
