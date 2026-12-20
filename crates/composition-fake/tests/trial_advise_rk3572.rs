@@ -14,7 +14,7 @@
 #[path = "../examples/trial_advise.rs"]
 mod trial_advise;
 
-use composition_core::{Modifier, PixelFormat, PlaneKind, Size, Zpos};
+use composition_core::{Modifier, PixelFormat, PlaneKind, Size, Transform, Zpos};
 use trial_advise::{parse_caps, parse_scene, render};
 
 const CAPS: &str = include_str!("data/trial-scenes/rk3572-ok3572c.xcheck");
@@ -79,8 +79,27 @@ fn rk3572_caps_facts() {
         assert!(p.plane_alpha, "{p:?}");
         assert_eq!(p.zpos, Zpos::Range { min: 0, max: 9 }, "{p:?}");
 
+        // Transforms (finding C3 fix, 2026-12-20): normal and flip_v only, on
+        // every plane. The Cluster planes (149, 167) lost flip_h: REFLECT_X on
+        // a linear Cluster buffer is refused -EINVAL ("Unsupported linear
+        // rotation", docs/rk3572-vop2-atomic-check-source.md section 5, R2);
+        // R2 accepts flip_h on an AFBC Cluster buffer, but the model has no
+        // buffer-conditional transform rule, so the mask does not claim it.
+        assert_eq!(
+            p.transforms,
+            Transform::Normal.mask() | Transform::FlipV.mask(),
+            "{p:?}"
+        );
+
         // Scaling and max_source: read from source (docs/rk3572-display-source.md
         // Q1), not observed; the planner needs them to allow the scene sizes.
+        // The Cluster down limit was corrected 2026-12-20 (finding C1 of
+        // docs/rk3572-vop2-atomic-check-source.md section 5): the atomic check
+        // passes min 1/8, max 8 to every window with a scaler, and TEST_ONLY
+        // accepted 1/8..8 on planes 149/167 (observed 2026-12-14,
+        // docs/rk3572-vop2-session-2026-12-14.md section 3); the old down 4x
+        // was the SCALE_RATE advice to userspace, not a check limit.
+        // Fixture: crates/composition-fake/tests/data/trial-scenes/rk3572-ok3572c.xcheck
         let max_source = match p.id.0 {
             203 => Some(Size::new(2048, 4096)),    // Msmart1
             77 | 124 => Some(Size::new(256, 256)), // cursors
@@ -90,10 +109,10 @@ fn rk3572_caps_facts() {
         match p.id.0 {
             77 | 124 => assert_eq!(p.scaling, None, "{p:?}: cursors do not scale"),
             149 | 167 => {
-                let sc = p.scaling.expect("Cluster scales up 8 / down 4");
+                let sc = p.scaling.expect("Cluster scales up 8 / down 8");
                 assert_eq!(
                     (sc.max_upscale, sc.max_downscale),
-                    (0x80000, 0x40000),
+                    (0x80000, 0x80000),
                     "{p:?}"
                 );
             }
