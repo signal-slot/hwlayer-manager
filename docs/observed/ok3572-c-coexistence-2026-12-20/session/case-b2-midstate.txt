@@ -1,0 +1,27 @@
+Sun Dec 20 05:03:28 UTC 2026
+step label=a-over-b expect="red (upper left) above green (lower right): overlap is red"
+assign step=a-over-b layer=0 buffer=1 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=a-over-b layer=1 buffer=2 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=a-over-b layers=2 assigned=2 planes=149,59
+commit step=a-over-b submission=1 validate_us=189 commit_us=9967 latency_us=9975
+hold step=a-over-b seconds=120
+step label=b-over-a expect="green above red: overlap is green"
+assign step=b-over-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=b-over-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=b-over-a layers=2 assigned=2 planes=59,149
+commit step=b-over-a submission=2 validate_us=81 commit_us=97 latency_us=370
+hold step=b-over-a seconds=120
+step label=plane-alpha-50 expect="red at 50% plane alpha above green: overlap is a red/green mix, rest of red is dark red"
+assign step=plane-alpha-50 layer=0 buffer=1 plane=149 kind=overlay zpos=1 alpha=0x8000 blend=Opaque src=0,0,960x540 dst=240,135,960x540
+assign step=plane-alpha-50 layer=1 buffer=2 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,960x540 dst=720,405,960x540
+plan step=plane-alpha-50 layers=2 assigned=2 planes=149,59
+commit step=plane-alpha-50 submission=3 validate_us=81 commit_us=98 latency_us=348
+hold step=plane-alpha-50 seconds=120
+plane[59]: Esmart0-win0
+	crtc=video_port0
+	fb=6575
+plane[149]: Cluster0-win0
+	crtc=video_port0
+	fb=6574
+progress frames=18900 presented=18900 releases=37798 violations=0
+progress frames=19000 presented=19000 releases=37998 violations=0

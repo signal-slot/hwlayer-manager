@@ -1,0 +1,91 @@
+=== date
+Sun Dec 20 05:11:24 UTC 2026
+ 13:11:24 up 3 days, 22:26,  0 users,  load average: 0.31, 0.88, 0.63
+=== weston processes
+13168     1 /usr/bin/weston
+13169     1 tee /var/log/weston.log
+13178 13168 /usr/libexec/weston-keyboard
+13179 13168 /usr/libexec/weston-desktop-shell
+=== connectors
+card0-DSI-1 connected enabled modes=1
+card0-HDMI-A-1 connected enabled modes=20
+card0-Writeback-1 connected disabled modes=2
+=== debugfs state summary
+plane[59]: Esmart0-win0
+	crtc=video_port0
+	fb=6573
+	crtc-pos=1844x1080+38+0
+plane[77]: Cursor0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+plane[106]: Esmart1-win0
+	crtc=video_port1
+	fb=6573
+	crtc-pos=1024x600+0+0
+plane[124]: Cursor1
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+plane[149]: Cluster0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+plane[167]: Cluster1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+plane[184]: Msmart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+plane[203]: Msmart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+crtc[94]: video_port0
+	enable=1
+	active=1
+crtc[141]: video_port1
+	enable=1
+	active=1
+	crtc=(null)
+	crtc=video_port0
+	crtc=video_port1
+=== clients
+             command  tgid dev master a   uid      magic
+              weston 13168   0   y    y     0          0
+=== holders
+(holders below)
+=== /tmp
+.
+..
+.rkaiq_3A
+dbus
+fontconfig
+lighttpd
+resolv.conf
+=== dmesg lines
+2276
+HOLDER date=2026-12-20T05:11:24Z node=card0 pid=13168 comm=weston
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=0               weston 13168   0   y    y     0          0
+CLIENT dri=128              command  tgid dev master a   uid      magic
+CLIENT dri=128               weston 13168   0   y    y     0          0
+CLIENT dri=display-subsystem              command  tgid dev master a   uid      magic
+CLIENT dri=display-subsystem               weston 13168   0   y    y     0          0
+=== weston.log outputs
+[13:11:08.377] weston 14.0.2
+[13:11:08.377] Command line: /usr/bin/weston
+[13:11:08.380] Entering mirror mode.
+[13:11:08.417] Output HDMI-A-1 changed to mirror output
+[13:11:08.417] Output 'HDMI-A-1' enabled with head(s) HDMI-A-1
+[13:11:08.418] Output 'DSI-1' enabled with head(s) DSI-1
+=== ps
+13168     1 /usr/bin/weston
+13169     1 tee /var/log/weston.log
+13178 13168 /usr/libexec/weston-keyboard
+13179 13168 /usr/libexec/weston-desktop-shell
+14066 14065 bash -c echo "=== weston.log outputs"; grep -E "Command line|enabled with head|mirror|weston 14" /var/log/weston.log; echo "=== ps"; ps -o pid,ppid,args | grep -E "[w]eston|[t]ee /var"; echo "=== new dmesg"; dmesg | tail -n +2272 | grep -ciE "warn|bug|error|fail"
+=== new dmesg
+0

@@ -1,0 +1,15 @@
+Sun Dec 20 04:49:33 UTC 2026
+--- harness a1L log
+harness version=0.1.0 scenario=two-planes args="--source dlm --lease hdmi --seconds 600 two-planes"
+lease route=drm-lease-manager socket=/tmp/cx.bAuGIR/dlm/hdmi
+session scenario=two-planes source=dlm device=/tmp/cx.bAuGIR/dlm/hdmi driver=rockchip profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+plan step=two-planes layers=2 assigned=2 planes=59,149
+commit step=two-planes submission=1 validate_us=182 commit_us=6348 latency_us=6359
+hold step=two-planes seconds=600
+resources scenario=two-planes wall_ms=341971 cpu_user_ms=30 cpu_sys_ms=40 cpu_pct=0.0 rss_kib=1496 peak_rss_kib=9428
+VERDICT two-planes PASS 2 buffers on planes 59,149 (bottom,top); stopped by SIGTERM or SIGINT during the hold, buffers released
+--- dlm a1L log
+             command  tgid dev master a   uid      magic
+Sun Dec 20 04:49:37 UTC 2026

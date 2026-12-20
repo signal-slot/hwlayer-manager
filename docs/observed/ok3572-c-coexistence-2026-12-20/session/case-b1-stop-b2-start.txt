@@ -1,0 +1,37 @@
+Sun Dec 20 04:57:38 UTC 2026
+12981 drm-lease-manag
+--- b1 hdmi
+harness version=0.1.0 scenario=two-planes args="--source dlm --lease hdmi --seconds 480 two-planes"
+lease route=drm-lease-manager socket=/tmp/cx.bAuGIR/dlm/hdmi
+session scenario=two-planes source=dlm device=/tmp/cx.bAuGIR/dlm/hdmi driver=rockchip profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+plan step=two-planes layers=2 assigned=2 planes=59,149
+commit step=two-planes submission=1 validate_us=196 commit_us=18221 latency_us=18232
+hold step=two-planes seconds=480
+resources scenario=two-planes wall_ms=298320 cpu_user_ms=10 cpu_sys_ms=40 cpu_pct=0.0 rss_kib=1496 peak_rss_kib=9428
+VERDICT two-planes PASS 2 buffers on planes 59,149 (bottom,top); stopped by SIGTERM or SIGINT during the hold, buffers released
+--- b1 dsi
+harness version=0.1.0 scenario=two-planes args="--source dlm --lease dsi --seconds 470 two-planes"
+lease route=drm-lease-manager socket=/tmp/cx.bAuGIR/dlm/dsi
+session scenario=two-planes source=dlm device=/tmp/cx.bAuGIR/dlm/dsi driver=rockchip profile=generic producers=local
+output index=0 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=yes
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+plan step=two-planes layers=2 assigned=2 planes=106,167
+commit step=two-planes submission=1 validate_us=172 commit_us=261417 latency_us=261430
+hold step=two-planes seconds=470
+resources scenario=two-planes wall_ms=295309 cpu_user_ms=0 cpu_sys_ms=60 cpu_pct=0.0 rss_kib=1492 peak_rss_kib=3796
+VERDICT two-planes PASS 2 buffers on planes 106,167 (bottom,top); stopped by SIGTERM or SIGINT during the hold, buffers released
+Sun Dec 20 04:57:41 UTC 2026
+Sun Dec 20 04:57:44 UTC 2026
+Sun Dec 20 04:57:47 UTC 2026
+             command  tgid dev master a   uid      magic
+     drm-lease-manag 12981   0   y    y     0          0
+         drm-harness 13023   0   y    y     0          0
+         drm-harness 13026   0   y    y     0          0
+plan step=a-over-b layers=2 assigned=2 planes=149,59
+commit step=a-over-b submission=1 validate_us=189 commit_us=9967 latency_us=9975
+hold step=a-over-b seconds=120
+progress frames=100 presented=100 releases=198 violations=0
+progress frames=200 presented=200 releases=398 violations=0
+progress frames=300 presented=300 releases=598 violations=0

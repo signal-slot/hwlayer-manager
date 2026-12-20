@@ -1,0 +1,42 @@
+Sun Dec 20 05:09:57 UTC 2026
+12981 drm-lease-manag
+--- b3 modeset
+harness version=0.1.0 scenario=modeset args="--source dlm --lease hdmi --seconds 120 modeset"
+lease route=drm-lease-manager socket=/tmp/cx.bAuGIR/dlm/hdmi
+session scenario=modeset source=dlm device=/tmp/cx.bAuGIR/dlm/hdmi driver=rockchip profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+connector_modes connector=HDMI-A-1 current=1920x1080@60 count=20 modes=1920x1080@60,1920x1080@60,1920x1080@60,1920x1080@50,1920x1080i@50,1280x1024@75,1280x1024@60,1280x720@60,1280x720@60,1280x720@60,1280x720@50,1024x768@75,1024x768@60,800x600@75,800x600@60,640x480@75,640x480@60,640x480@60,640x480@60,720x400@70
+mode_candidate index=3 mode=1920x1080@50 name=1920x1080 test_only=ok
+step label=modeset-before width=1920 height=1080 seconds=1 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+plan step=modeset-before layers=2 assigned=2 planes=59,149
+modeset step=switch mode=1920x1080@50 mode_name=1920x1080 commit_us=92670 result=ok crtc_mode=1920x1080@50
+replan width=1920 height=1080 refresh_mhz=50000
+step label=modeset-after width=1920 height=1080 seconds=120 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+plan step=modeset-after layers=2 assigned=2 planes=59,149
+modeset step=restore mode=1920x1080@60 mode_name=1920x1080 commit_us=107254 result=ok crtc_mode=1920x1080@60
+modeset_result from=1920x1080@60 to=1920x1080@50 refused=- before_commits=61 before_latched=61 switch_us=92670 after_commits=6001 after_latched=6001 restored=1920x1080@60
+resources scenario=modeset wall_ms=121301 cpu_user_ms=340 cpu_sys_ms=12920 cpu_pct=10.9 rss_kib=1504 peak_rss_kib=9492
+VERDICT modeset PASS 1920x1080@60 -> 1920x1080@50: 61 commits latched before, 6001 after the switch; 1920x1080@60 restored
+--- b2 dsi rotate
+harness version=0.1.0 scenario=rotate args="--source dlm --lease dsi --frames 40000 rotate"
+lease route=drm-lease-manager socket=/tmp/cx.bAuGIR/dlm/dsi
+session scenario=rotate source=dlm device=/tmp/cx.bAuGIR/dlm/dsi driver=rockchip profile=generic producers=local
+output index=0 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=yes
+step label=rotate frames=40000 buffers_per_plane=3 period_us=17838 expect="white bars sweep across the blue background and the red rectangle"
+plan step=rotate layers=2 assigned=2 planes=106,167
+rotate_result frames=40000 buffers_per_plane=3 presented=40000 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=79998 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=106,167 refresh_mhz=56059 period_us=17838 warmup_frames=1 latency_count=39999 latency_min_us=469 latency_median_us=16721 latency_p99_us=16981 latency_max_us=20816 latency_mean_us=16745 interval_count=39998 interval_min_us=14144 interval_median_us=18243 interval_p99_us=18277 interval_max_us=22386 interval_mean_us=18243 validate_count=40000 validate_min_us=58 validate_median_us=79 validate_p99_us=130 validate_max_us=16270 validate_mean_us=86 commit_count=40000 commit_min_us=77 commit_median_us=110 commit_p99_us=240 commit_max_us=13136 commit_mean_us=118
+resources scenario=rotate wall_ms=729761 cpu_user_ms=10970 cpu_sys_ms=55570 cpu_pct=9.1 rss_kib=7160 peak_rss_kib=9168
+VERDICT rotate PASS 40000 frames, 3 buffers per plane, 79998 releases in order, 0 dropped, 0 missed vblanks
+--- dmesg tail
+[339760.765129] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+[339760.768779] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0
+[339760.804527] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] Update mode to 1920x1080p60, type: 0(if:HDMI0, flag:0x0) for vp0 dclk: 148500000
+[339760.804554] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx_ropll_cmn_config bus_width:16a8c8 rate:1485000
+[339760.804990] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy pll locked!
+[339760.805030] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_enable] set dclk_vp0 to 148500000, get 148500000
+[339760.805054] dwhdmi-rockchip 27680000.hdmi: final tmdsclk = 148500000
+[339760.805080] dwhdmi-rockchip 27680000.hdmi: don't use dsc mode
+[339760.805087] dwhdmi-rockchip 27680000.hdmi: dw hdmi qp use tmds mode
+[339760.805095] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: bus_width:0x16a8c8,bit_rate:1485000
+[339760.805407] rockchip-hdptx-phy-hdmi 2c310000.hdmiphy: hdptx phy lane locked!
+[339760.805437] rockchip-vop2 27500000.vop: [drm] vp0 post enable for intf:800
