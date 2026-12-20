@@ -50,3 +50,19 @@ The 2026-11-28 survey above is kept as the historical record; this board was not
 | A real lease-client compositor, a kernel without the bypass, a DSI-1 picture | not measured | not measured |
 
 Reading: coexistence observed on this board through a vendor-kernel permission bypass, not the WP5-07 design (Weston is not a lessee). Portability evidence only; it counts toward no milestone.
+
+## Addendum 2026-12-20 (b): OK3572-C with a real lease-client Weston
+
+Full record: [`observed/ok3572-c-coexistence-2026-12-20-b.md`](observed/ok3572-c-coexistence-2026-12-20-b.md). Build: [`weston-lease-aarch64.md`](weston-lease-aarch64.md); source read: [`agl-weston15-lease-build-source.md`](agl-weston15-lease-build-source.md). This closes case (c) of the addendum above for this board.
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Compositor | Weston 15.0.2 with the AGL drm-lease patches, pixman, kiosk shell, a lessee of drm-lease-manager on DSI-1 (`using imported DRM device fd`; no `using /dev/dri/card0`) | observed 2026-12-20 |
+| Harness | lessee of a second lease on HDMI-A-1, `two-planes` PASS | observed 2026-12-20 |
+| Verdict | `coexistence-summary.py` `COEXIST-OK`; two KVM pictures of HDMI-A-1 during the run judged PASS with `camera-check.py` | observed 2026-12-20 |
+| Depends on the permission bypass? | no: all `card0` clients were master, `lease-bypass-judge.py` `BYPASS NOT-NEEDED`; the board's kernel still has `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y` | inferred (from observed `clients` tables) |
+| Factory Weston afterwards | restored through `S49weston`, confirmed over ssh | observed 2026-12-20 |
+| Run on a kernel without the bypass | not run | not measured |
+| DSI-1 picture; other start orders with the lessee Weston; `plane-alpha-50` under this setup | not run (no capture path on DSI-1; only order dlm, Weston, harness) | not measured |
+
+Reading: a real lease-client compositor coexists with a harness lease on this board, one start order, on the vendor kernel; the no-bypass kernel case stays open. Portability evidence only; it counts toward no milestone.
