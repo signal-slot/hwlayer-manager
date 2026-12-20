@@ -1,0 +1,20 @@
+# Client buffer probes before the scenes, observed 2026-12-20. Each client ran 6 s under the running Weston with
+# WAYLAND_DEBUG=client (a client-side libwayland switch; nothing in Weston or its units changed), connecting to the
+# Weston socket wayland-1 in XDG_RUNTIME_DIR=/home/weston as root. Only buffer-creation requests are kept.
+# wl_shm format codes: 0 = ARGB8888 (AR24), 1 = XRGB8888 (XR24). linux-dmabuf create(w, h, fourcc, flags); add(fd, plane, offset, stride, mod_hi, mod_lo).
+# Wayland object ids are written name#id (not name@id) so that the farm-id scan does not read them as user@host.
+
+weston-flower             wl_shm create_buffer 200x200 stride 800 format 0 (AR24)
+weston-smoke              wl_shm create_buffer 200x200 stride 800 format 0 (AR24)
+weston-terminal           wl_shm create_buffer 806x491 stride 3224 format 0 (AR24)
+weston-presentation-shm   wl_shm create_buffer 250x250 stride 1000 format 1 (XR24), a ring of 12 buffers in one pool
+weston-simple-egl -o      wl_viv#13.create_buffer 250x250 stride 1024 (Vivante private protocol, 3 buffers)
+weston-simple-egl -f -o   wl_viv#13.create_buffer 1920x1080 stride 7680 (3 buffers); configure 1920x1080
+weston-simple-dmabuf-egl  exits: "Failed to open drm render node /dev/dri/renderD128" (the image has no render node)
+gst-launch-1.0 videotestsrc ! video/x-raw,format=NV12,width=640,height=360 ! waylandsink
+                          linux-dmabuf create 640x360 fourcc 0x3231564e (NV12), modifier 0 (linear), 2 planes stride 640;
+                          plus a 1x1 wl_shm XR24 buffer (waylandsink's black background surface, inferred)
+gst ... format=BGRA,width=400,height=300  linux-dmabuf 400x300 fourcc 0x34325241 (AR24), stride 1664, modifier 0
+gst ... format=BGRx,width=960,height=540  linux-dmabuf 960x540 fourcc 0x34325258 (XR24), stride 3840, modifier 0
+videotestsrc of this image has no "alpha" property (gst-launch: no property "alpha" in element "videotestsrc");
+the translucent panel used pattern=solid-color foreground-color=0xccff8000 (per-pixel alpha 0xcc = 0.8).
