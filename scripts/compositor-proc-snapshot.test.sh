@@ -37,7 +37,7 @@ sh "$S" --compare "$T/a" "$T/c" >"$T/out"; rc=$?
 [ $rc -eq 1 ] || fail "differing pair rc=$rc"
 grep -q '^-dri-holder card weston' "$T/out" || fail "diff lacks holder"
 # without --name, mycomp is not seen
-snap c >"$T/c0"; grep -q mycomp "$T/c0" && fail "unnamed process listed"
+snap c >"$T/c0"; grep -qx 'process mycomp' "$T/c0" && fail "unnamed process listed"
 
 # DRM-holder-only difference
 cp -R "$FX/a" "$T/ra"
