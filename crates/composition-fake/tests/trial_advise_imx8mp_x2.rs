@@ -3,7 +3,12 @@
 // Expected values cross-checked with docs/wp5-trial-scenes-imx8mp-x2.md.
 // Model only; no hardware result and no timing.
 //! Host test: pins the capability facts the i.MX8MP (Armadillo-X2) advice
-//! depends on and the `trial_advise` output for the imx8mp-x2-*.scene files.
+//! depends on and the `trial_advise` output for the imx8mp-x2-*.scene files,
+//! and tests each rule `profile imx8mp` (`DriverProfile::Imx8mpLcdifv3`)
+//! adds through the `trial_advise` reader. Rules: docs/imx8mp-x2-display-
+//! atomic-check-source.md (full output at (0,0), no scaling),
+//! docs/imx8mp-x2-gl-modifier-source.md (linear only) and
+//! docs/weston-12.0.5-x2-state-propose-notes.md (two primaries, no overlay).
 
 #![forbid(unsafe_code)]
 
@@ -33,6 +38,16 @@ fn imx8mp_x2_caps_facts() {
     assert!(caps.origin.contains("not re-probed"), "{}", caps.origin);
     assert_eq!(caps.caps.outputs.len(), 1);
     assert_eq!(caps.caps.outputs[0].id.0, 37);
+
+    // The profile line, not the plane lines, carries the driver rules.
+    assert!(CAPS.lines().any(|l| l == "profile imx8mp"));
+    assert!(
+        !CAPS
+            .lines()
+            .filter(|l| l.starts_with("plane "))
+            .any(|l| l.contains("full_output=") || l.contains("scaling=")),
+        "plane lines must leave full_output and scaling to the profile"
+    );
 
     let planes = caps.caps.planes.as_slice();
     let ids: Vec<u32> = planes.iter().map(|p| p.id.0).collect();
@@ -185,4 +200,154 @@ fn scene_f_fullscreen_loses_to_the_composition_target() {
         "{out}"
     );
     assert!(out.contains("candidates: 2"), "{out}");
+}
+
+// ---- the rules of `profile imx8mp`, one test each ----
+
+/// The X2 caps with `profile` and the extra plane-line fields replaced.
+fn caps_text(profile: &str, plane_extra: &str) -> String {
+    CAPS.lines()
+        .map(|l| {
+            if l.starts_with("profile ") {
+                format!("profile {profile}")
+            } else if l.starts_with("plane ") {
+                format!("{l}{plane_extra}")
+            } else {
+                l.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The advice cell rows of a one-off scene on output 37.
+fn rows(caps: &str, layers: &[&str]) -> Vec<String> {
+    let caps = parse_caps(caps).unwrap();
+    let mut scene = String::from("scene rule\noutput 37\n");
+    for l in layers {
+        scene.push_str(l);
+        scene.push('\n');
+    }
+    let out = render(&caps, &parse_scene(&scene).unwrap(), true).unwrap();
+    out.lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| view "))
+        .map(|l| {
+            // The advice cell can itself hold ` | ` (`BLEND | FULL_OUTPUT`),
+            // so take everything between the 2nd and the 2nd-to-last cell.
+            let cells: Vec<&str> = l.split(" | ").collect();
+            cells[2..cells.len() - 2].join(" | ")
+        })
+        .collect()
+}
+
+const FULL_XR24: &str = "layer v size=1920x1080 format=XR24 modifier=0x0 dst=0,0,1920,1080";
+
+#[test]
+fn rule_profile_sets_full_output_and_drops_scaling_on_every_plane() {
+    // A scaling claim on the plane lines is removed by the profile.
+    let text = caps_text("imx8mp", " scaling=up:0x40000/down:0x20000");
+    let caps = parse_caps(&text).unwrap();
+    for p in caps.caps.planes.as_slice() {
+        assert!(p.full_output_only, "{p:?}");
+        assert_eq!(p.scaling, None, "{p:?}");
+    }
+    // `generic` on the same lines keeps both as written: the profile is
+    // what changes them, and generic behaviour is unchanged.
+    let caps = parse_caps(&caps_text("generic", " scaling=up:0x40000/down:0x20000")).unwrap();
+    for p in caps.caps.planes.as_slice() {
+        assert!(!p.full_output_only, "{p:?}");
+        assert!(p.scaling.is_some(), "{p:?}");
+    }
+}
+
+/// S1/S4: a plane must cover the whole mode from (0,0), else `EINVAL`.
+#[test]
+fn rule_full_output_at_origin_only() {
+    let caps = caps_text("imx8mp", "");
+    assert_eq!(rows(&caps, &[FULL_XR24]), ["plane 35 (zpos 0)"]);
+    for layer in [
+        // full size, offset
+        "layer v size=1920x1080 format=XR24 modifier=0x0 dst=100,100,1920,1080",
+        // smaller than the mode at the origin
+        "layer v size=960x540 format=XR24 modifier=0x0 dst=0,0,960,540",
+        // smaller, inside the screen
+        "layer v size=800x600 format=XR24 modifier=0x0 dst=560,240,800,600",
+    ] {
+        assert_eq!(
+            rows(&caps, &[layer]),
+            ["compose (blocker: static, FULL_OUTPUT)"],
+            "{layer}"
+        );
+    }
+    // The same offset window under `generic` gets the primary: the refusal
+    // comes from the profile.
+    assert_eq!(
+        rows(
+            &caps_text("generic", ""),
+            &["layer v size=800x600 format=XR24 modifier=0x0 dst=560,240,800,600"]
+        ),
+        ["plane 35 (zpos 0)"]
+    );
+}
+
+/// S2: any scaling is refused (`ERANGE` on the board), up and down.
+#[test]
+fn rule_no_scaling() {
+    // Even with a scaling claim on the plane line.
+    let caps = caps_text("imx8mp", " scaling=up:0x40000/down:0x20000");
+    // Upscaled to the full mode: only scaling stands in the way.
+    assert_eq!(
+        rows(
+            &caps,
+            &["layer v size=960x540 format=XR24 modifier=0x0 dst=0,0,1920,1080"]
+        ),
+        ["compose (blocker: static, SCALING)"]
+    );
+    // Downscaled: smaller than the mode as well.
+    let down = rows(
+        &caps,
+        &["layer v size=1920x1080 format=XR24 modifier=0x0 dst=0,0,960,540"],
+    );
+    assert!(down[0].contains("SCALING"), "{down:?}");
+    assert!(down[0].contains("FULL_OUTPUT"), "{down:?}");
+    // A cropped, unscaled full-screen source is not scaling.
+    assert_eq!(
+        rows(
+            &caps,
+            &["layer v size=2048x1200 format=XR24 modifier=0x0 src=0,0,1920,1080 dst=0,0,1920,1080"]
+        ),
+        ["plane 35 (zpos 0)"]
+    );
+}
+
+/// Linear buffers only: no modifier other than 0x0 is listed.
+#[test]
+fn rule_linear_buffers_only() {
+    let caps = caps_text("imx8mp", "");
+    // Vivante super-tiled (DRM_FORMAT_MOD_VIVANTE_SUPER_TILED) and an AFBC
+    // modifier at full screen: refused for the format/modifier pair alone.
+    for modifier in ["0x0600000000000002", "0x0800000000000001"] {
+        let layer =
+            format!("layer v size=1920x1080 format=XR24 modifier={modifier} dst=0,0,1920,1080");
+        assert_eq!(
+            rows(&caps, &[&layer]),
+            ["compose (blocker: static, FORMAT)"],
+            "{modifier}"
+        );
+    }
+}
+
+/// Two primary planes, no overlay: plane 32 reaches no output here, so one
+/// plane serves output 37 and a second layer is composed.
+#[test]
+fn rule_one_usable_primary_no_overlay() {
+    let caps = caps_text("imx8mp", "");
+    let two = [
+        "layer bottom size=1920x1080 format=XR24 modifier=0x0 dst=0,0,1920,1080 z=0",
+        "layer top size=1920x1080 format=AR24 modifier=0x0 dst=0,0,1920,1080 z=1 blend=premul",
+    ];
+    let got = rows(&caps, &two);
+    assert_eq!(got.len(), 2);
+    assert!(got.iter().all(|c| c.starts_with("compose")), "{got:?}");
+    assert!(!got.iter().any(|c| c.contains("plane 32")), "{got:?}");
 }

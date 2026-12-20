@@ -7,7 +7,8 @@
 //! `<caps>` is an `xcheck` v1 topology file (`tools/liftoff-crosscheck/topologies/`,
 //! `docs/libliftoff-crosscheck.md` section 5). Only its `origin`, `profile`,
 //! `output`, `plane`, `format` and `group` lines are read; `frame` and `buffer`
-//! records are ignored. `<scene>` is the small text format of
+//! records are ignored. `profile` is `generic`, `imx95dpu` or `imx8mp`
+//! (`DriverProfile::Imx8mpLcdifv3`), applied after all lines are read. `<scene>` is the small text format of
 //! `docs/wp5-trial-advise.md`. This crate cannot depend on the harness, so the
 //! reader below is a minimal copy of the part of the `xcheck` reader this needs.
 //!
@@ -188,6 +189,10 @@ pub fn parse_caps(text: &str) -> Res<Caps> {
                 profile = match t.get(1).copied() {
                     Some("generic") => DriverProfile::Generic,
                     Some("imx95dpu") => DriverProfile::Imx95Dpu,
+                    // i.MX8M Plus LCDIFv3 (imx-drm), as on the Armadillo-X2:
+                    // no scaling and full-output-only on every non-cursor
+                    // plane (crates/composition-drm/src/profile/imx8mp.rs).
+                    Some("imx8mp") => DriverProfile::Imx8mpLcdifv3,
                     other => return Err(at(format!("unknown profile {other:?}"))),
                 }
             }

@@ -36,11 +36,11 @@ The plane, format and output lines come from `docs/observed/imx8mp-x2-2026-11-28
 | blend | `blend=premul` | inferred | no `pixel blend mode` property (observed 2026-11-28); `[premultiplied]` is composition-drm's derived default when the property is absent, printed in the probe header, not a kernel value (`docs/imx8mp-x2-board.md`, Planes per CRTC) |
 | transforms | `transforms=-` | observed 2026-11-28 | no `rotation` property (`props-card1.txt`) |
 | formats | 7 per plane, all at modifier 0x0: XR24 AR24 RG16 XB24 AB24 AR15 XR15 | observed 2026-11-28 (formats); modifier inferred | probe `formats (7)`; no `IN_FORMATS` and `DRM_CAP_ADDFB2_MODIFIERS` = 0 (observed 2026-11-28), so 0x0 is the implicit linear layout |
-| scaling | left out (= none) | observed 2026-11-28 | a scaled primary is refused by TEST_ONLY with `ERANGE`; `scale_probe`: 1:1 only (`docs/imx8mp-x2-board.md` ## TEST_ONLY results) |
-| `full_output=1` | on both planes | observed 2026-11-28 (TEST_ONLY); full-size side inferred | only plane 35, only full-screen at (0,0), 1:1 (`docs/imx8mp-x2-board.md`); `DriverProfile::Imx8mpLcdifv3` sets `full_output_only` and scaling none, the full-size rule `inferred` there (`crates/composition-drm/src/profile/imx8mp.rs`) |
+| scaling | left out of the plane lines; none from `profile imx8mp` | observed 2026-11-28 | a scaled primary is refused by TEST_ONLY with `ERANGE`; `scale_probe`: 1:1 only (`docs/imx8mp-x2-board.md` ## TEST_ONLY results) |
+| full-output-only | on both planes, set by `profile imx8mp` (was `full_output=1` on the plane lines until 2026-12-20) | observed 2026-11-28 (TEST_ONLY); full-size side inferred | only plane 35, only full-screen at (0,0), 1:1 (`docs/imx8mp-x2-board.md`); `DriverProfile::Imx8mpLcdifv3` sets `full_output_only` and scaling none, the full-size rule `inferred` there (`crates/composition-drm/src/profile/imx8mp.rs`) |
 | max_source | not given (= none) | not measured | — |
-| group lines | none | read from source | no shared scaler group on this driver; `profile generic` adds none |
-| profile line | `profile generic` | read from source | the reader of `trial_advise` knows only `generic` and `imx95dpu` (`crates/composition-fake/examples/trial_advise.rs`), so the two `Imx8mpLcdifv3` values are carried as plane-line fields instead (see §2 of the file header); `generic.apply` changes nothing. No engine profile was changed |
+| group lines | none | read from source | no shared scaler group on this driver; `profile imx8mp` adds none |
+| profile line | `profile imx8mp` (since 2026-12-20; was `profile generic`) | read from source; observed 2026-11-28 | the `trial_advise` reader maps `imx8mp` to `DriverProfile::Imx8mpLcdifv3` (`crates/composition-drm/src/profile/imx8mp.rs`), which sets scaling none and `full_output_only` on every non-cursor plane. The rules: a plane exactly full-output at (0,0) or `EINVAL` (S1/S4) and no scaling or `ERANGE` (S2), `docs/imx8mp-x2-display-atomic-check-source.md`; linear buffers only, `docs/imx8mp-x2-gl-modifier-source.md` (the format lines list modifier 0x0 only, so the planner refuses any other); two primary planes and no overlay, `docs/weston-12.0.5-x2-state-propose-notes.md` (the plane lines as probed). One unit test per rule in `crates/composition-fake/tests/trial_advise_imx8mp_x2.rs` (`rule_*`). The `*.frames.xcheck` files keep `profile generic` with `full_output=1` on their plane lines: their reader, `tools/liftoff-crosscheck`, knows only `generic` and `imx95dpu` |
 
 Not present in the recorded data, so not in the file: any modifier beyond the implicit linear layout, any scaling figure, max source size, a cursor plane (`DRM_CAP_CURSOR_WIDTH/HEIGHT` say 64x64 but no cursor plane exists, observed 2026-11-28), and the second CRTC as an output (LVDS-1 is disconnected with 0 modes).
 
@@ -63,16 +63,16 @@ Left out: `weston-simple-dmabuf-v4l` (the video dmabuf client): it needs a V4L2 
 
 ## 4. Advice on the recorded data (host, planner only)
 
-Output of the command at the top; kernel column `not measured` for every row, no `compositor=` typed in.
+Output of the command at the top; kernel column `not measured` for every row, no `compositor=` typed in. The same with `profile generic` plus `full_output=1` on the plane lines (before 2026-12-20) and with `profile imx8mp` (after): the advice did not change in any of the six scenes, so neither the pins in `crates/composition-fake/tests/trial_advise_imx8mp_x2.rs` nor the frames files changed. Host run of 2026-12-20, planner only.
 
-| Scene | advise |
-|---|---|
-| A | shm-window: compose (blocker: static, FULL_OUTPUT); compose run 0..0, target on plane 35 |
-| B | egl-full: plane 35 (zpos 0) |
-| C | dmabuf-win: compose (blocker: static, FULL_OUTPUT); compose run 0..0, target on plane 35 |
-| D | shm-window: compose (static, FULL_OUTPUT); terminal: compose (static, BLEND \| FULL_OUTPUT); compose run 0..1, target on plane 35 |
-| E | shm-window: compose (static, FULL_OUTPUT); egl-window: compose (static, BLEND \| FULL_OUTPUT); compose run 0..1, target on plane 35 |
-| F | egl-full: compose (blocker: combination); shm-window: compose (static, FULL_OUTPUT); compose run 0..1, target on plane 35; candidates: 2 |
+| Scene | advise before (`profile generic`, `full_output=1`) | advise after (`profile imx8mp`) |
+|---|---|---|
+| A | shm-window: compose (blocker: static, FULL_OUTPUT); compose run 0..0, target on plane 35 | same |
+| B | egl-full: plane 35 (zpos 0) | same |
+| C | dmabuf-win: compose (blocker: static, FULL_OUTPUT); compose run 0..0, target on plane 35 | same |
+| D | shm-window: compose (static, FULL_OUTPUT); terminal: compose (static, BLEND \| FULL_OUTPUT); compose run 0..1, target on plane 35 | same |
+| E | shm-window: compose (static, FULL_OUTPUT); egl-window: compose (static, BLEND \| FULL_OUTPUT); compose run 0..1, target on plane 35 | same |
+| F | egl-full: compose (blocker: combination); shm-window: compose (static, FULL_OUTPUT); compose run 0..1, target on plane 35; candidates: 2 | same |
 
 What this shows, on one primary plane per CRTC that takes only a full-screen 1:1 buffer: only a full-screen buffer is placed (B); everything else composes into one frame on plane 35, which matches the recorded planner behavior ("all but one layer fall back to composition into the primary frame", `docs/platform-capabilities.md`, i.MX8M Plus section). Two data notes:
 

@@ -12,7 +12,7 @@ RK3588 (NanoPC-T6) capability set from the 2026-12-13 recorded probe: `crates/co
 cargo run -p composition-fake --example trial_advise -- <caps.xcheck> <scene> [--no-compose]
 ```
 
-- `<caps.xcheck>`: a recorded capability set, an `xcheck` v1 topology file (`docs/libliftoff-crosscheck.md` §5), for example `tools/liftoff-crosscheck/topologies/imx95-observed.xcheck`. The tool reads `origin`, `profile` (`generic` or `imx95dpu`, applied through `DriverProfile::apply`), `output`, `plane`, `format` and `group` lines. `buffer`, `frame` and `layer` records are skipped. The reader is a small copy of the harness's: this crate cannot depend on the harness, and the harness is not changed here.
+- `<caps.xcheck>`: a recorded capability set, an `xcheck` v1 topology file (`docs/libliftoff-crosscheck.md` §5), for example `tools/liftoff-crosscheck/topologies/imx95-observed.xcheck`. The tool reads `origin`, `profile` (`generic`, `imx95dpu` or `imx8mp` = `DriverProfile::Imx8mpLcdifv3`, applied through `DriverProfile::apply`), `output`, `plane`, `format` and `group` lines. `buffer`, `frame` and `layer` records are skipped. The reader is a small copy of the harness's: this crate cannot depend on the harness, and the harness is not changed here.
 - `<scene>`: the text format below.
 - `--no-compose`: forbid composition (`AdviseOptions::compose = None`). The default allows composition into one ARGB8888 linear, premultiplied buffer.
 - Exit status 2 and a one-line message on a file it cannot read; the message names the line.
