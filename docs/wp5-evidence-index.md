@@ -61,6 +61,7 @@ Read-only looks for an installed compositor, per the trial plan; nothing here co
 - [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) — observed page (2026-12-20, Forlinx OK3572-C): two sinks, factory Weston plus drm-lease-manager, both start orders, two harness leases, one KVM picture PASS; Weston as lease client blocked by image; portability evidence only.
 - [`wp5-07-coexistence-prereqs.md`](wp5-07-coexistence-prereqs.md) — desk note (2026-12-19): what the WP5-07 coexistence test needs from the farm owner (a second HDMI sink on a two-HDMI board); no board was touched for it.
 - [`wp5-trial-tools.md`](wp5-trial-tools.md) — tool chain overview: the merged WP5 trial helpers in the order a board session uses them, copied from each tool's README.
+- [`wp5-trial-summary.md`](wp5-trial-summary.md) — cross-board summary of the WP5 compositor trial records (NanoPC-T6, Raspberry Pi 5, Armadillo-X2, OK3572-C): scene counts, Weston against advise, `TEST_ONLY` verdicts, capability findings (none); reported, not graded.
 
 ## Notes
 
