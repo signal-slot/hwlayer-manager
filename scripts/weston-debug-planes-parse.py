@@ -80,6 +80,17 @@ VIEW_PATTERNS = [
     ("view-placed",
      r"\[view\] view (?P<view>" + PTR + r") has been placed to (?P<type>\w+) "
      r"plane with computed zpos (?P<zpos>\d+)", 644),
+    # --- Weston 14.0.2 (docs/weston-14.0.2-state-propose-delta.md) ---
+    # 14.0.2 prints "to a plane (...), current lowest zpos change to N" for a
+    # view that overlaps the renderer region when there is no underlay.
+    ("view-occluded-by-renderer",
+     r"\[view\] not assigning view (?P<view>" + PTR + r") to a plane "
+     r"\((?P<reason>[^)]*)\)(?P<rest>.*)", 842),
+    ("view-renderer-only-mode",
+     r"\[view\] not assigning view (?P<view>" + PTR + r") to plane: "
+     r"(?P<reason>renderer-only mode)", 467),
+    ("view-on-renderer",
+     r"\[view\] view (?P<view>" + PTR + r") will be placed on the renderer", 898),
     ("view-test-failed",
      r"\[view\] not placing view (?P<view>" + PTR + r") on plane (?P<plane>\d+): "
      r"atomic test failed", 130),
@@ -98,6 +109,16 @@ PLANE_PATTERNS = [
     ("plane-picked",
      r"\[plane\] plane (?P<plane>\d+) picked from candidate list, "
      r"type: (?P<type>\S+)", 631),
+    # --- Weston 14.0.2 ---
+    ("plane-underlay-search",
+     r"\[plane\] could not use overlay planes, attempting to find underlay "
+     r"plane", 577),
+    ("plane-hole-refused",
+     r"\[plane\] not adding plane (?P<plane>\d+) to candidate list: "
+     r"(?P<reason>.*hole on primary plane will not work)", 602),
+    ("plane-next-zpos-split",
+     r"\[plane\] next overlay zpos to use (?P<ov>\d+), next underlay zpos to "
+     r"use (?P<un>\d+)", 887),
     ("plane-started-zpos", r"\[plane\] started with zpos (?P<zpos>\d+)", 875),
     ("plane-next-zpos", r"\[plane\] next zpos to use (?P<zpos>\d+)", 889),
 ]
@@ -105,7 +126,7 @@ PLANE_PATTERNS = [
 # The final per-view lines of drm_assign_planes.  These carry the placement.
 FINAL_PATTERNS = [
     ("final-plane",
-     r"\[repaint\] view (?P<view>" + PTR + r") on (?P<type>primary|overlay|cursor) "
+     r"\[repaint\] view (?P<view>" + PTR + r") on (?P<type>primary|overlay|underlay|cursor) "
      r"plane (?P<plane>\d+)", 1067),
     ("final-renderer",
      r"\[repaint\] view (?P<view>" + PTR + r") using renderer composition", 1072),
@@ -276,7 +297,8 @@ def parse_log(text):
             cur = {"index": len(out["repaints"]) + 1, "output": out["name"],
                    "output_id": oid, "composition": None, "strategy": [],
                    "plane_notes": [], "kernel": [], "atomic": [],
-                   "views": [], "view_by_ptr": {}, "complete": False}
+                   "views": [], "view_by_ptr": {}, "complete": False,
+                   "ctx_view": None}
             out["repaints"].append(cur)
             # Listed in the repaint's own strategy as well, so that list is
             # the complete ordered record of the strategy lines of this pass.
@@ -347,10 +369,26 @@ def parse_log(text):
             elif kind == "plane-picked":
                 detail = "plane %s type %s" % (mo.group("plane"),
                                                mo.group("type"))
+            elif kind == "plane-hole-refused":
+                detail = "plane %s: %s" % (mo.group("plane"), mo.group("reason"))
+            elif kind == "plane-next-zpos-split":
+                detail = "overlay %s underlay %s" % (mo.group("ov"),
+                                                     mo.group("un"))
             else:
                 detail = None
             cur["plane_notes"].append({"kind": kind, "detail": detail,
                                        "line": lineno})
+            # 14.0.2: the walk of one view's candidate planes follows that
+            # view's 'evaluating' line, so these two notes belong to it.
+            ctx = cur["ctx_view"]
+            if ctx is not None and kind in ("plane-hole-refused",
+                                            "plane-underlay-search"):
+                v = touch(cur, ctx, lineno)
+                rk = ("hole-refused" if kind == "plane-hole-refused"
+                      else "underlay-search")
+                if not any(r["kind"] == rk and r["detail"] == (detail or "")
+                           for r in v["reasons"]):
+                    add_reason(v, rk, detail or "", lineno)
             continue
 
         # group == "view"
@@ -359,7 +397,10 @@ def parse_log(text):
             preamble += 1
             continue
         v = touch(cur, ptr, lineno)
-        if kind == "view-ignoring":
+        if kind == "view-evaluating":
+            # Context for the 14.0.2 plane-walk lines, which carry no pointer.
+            cur["ctx_view"] = ptr
+        elif kind == "view-ignoring":
             add_reason(v, "ignoring", mo.group("detail").strip(), lineno)
         elif kind == "view-not-assigning":
             add_reason(v, "not-assigning", mo.group("reason"), lineno)
@@ -367,6 +408,13 @@ def parse_log(text):
             v["test_failed"] = True
             v["provisional_plane_id"] = int(mo.group("plane"))
             add_reason(v, "test-failed", "plane %s" % mo.group("plane"), lineno)
+        elif kind == "view-occluded-by-renderer":
+            add_reason(v, "not-assigning",
+                       (mo.group("reason") + mo.group("rest")).strip(), lineno)
+        elif kind == "view-renderer-only-mode":
+            add_reason(v, "not-assigning", mo.group("reason"), lineno)
+        elif kind == "view-on-renderer":
+            add_reason(v, "renderer-fallback", "", lineno)
         elif kind == "view-provisional":
             v["provisional_plane_id"] = int(mo.group("plane"))
         elif kind == "view-placed":

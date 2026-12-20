@@ -158,6 +158,51 @@ printf '2026-01-01T00:00:00 [repaint] preparing state for output HDMI-A-3 (84)\n
     | $P >"$scratch/prefix.txt" 2>&1
 ck prefix-tolerated "$(grep -c 'output HDMI-A-3 (id 84)' "$scratch/prefix.txt")" 1
 
+# --- Weston 14.0.2 lines (synthetic fixtures, built from state-propose.c) ----
+ck w14-underlay-text "$($P $F/weston14-underlay.log 2>/dev/null)" \
+   "$(cat $F/expected-weston14-underlay.txt)"
+ck w14-hole-text "$($P $F/weston14-hole-refused.log 2>/dev/null)" \
+   "$(cat $F/expected-weston14-hole-refused.txt)"
+ck w14-underlay-plane "$($P $F/weston14-underlay.log 2>/dev/null | grep -c 'plane 80 (underlay)')" 1
+# Only the '#' header of the fixture is unrecognised: no unparsed tag line.
+$P $F/weston14-underlay.log >/dev/null 2>"$scratch/w14.txt"
+ck w14-underlay-exit $? 0
+ck w14-no-unparsed "$(grep -c 'match no documented' "$scratch/w14.txt")" 0
+$P $F/weston14-hole-refused.log >/dev/null 2>"$scratch/w14h.txt"
+ck w14-hole-no-unparsed "$(grep -c 'match no documented' "$scratch/w14h.txt")" 0
+JU=$($P --json $F/weston14-underlay.log 2>/dev/null)
+ck w14-json-underlay-type \
+   "$(echo "$JU" | jf 'd["outputs"][0]["repaints"][0]["views"][1]["plane_type"]')" underlay
+ck w14-json-underlay-placed \
+   "$(echo "$JU" | jf 'd["outputs"][0]["repaints"][0]["views"][1]["placed_type"]')" underlay
+ck w14-json-underlay-zpos \
+   "$(echo "$JU" | jf 'd["outputs"][0]["repaints"][0]["views"][1]["computed_zpos"]')" 0
+ck w14-json-underlay-search \
+   "$(echo "$JU" | jf 'd["outputs"][0]["repaints"][0]["views"][1]["reasons"][0]["kind"]')" underlay-search
+ck w14-json-next-zpos \
+   "$(echo "$JU" | jf '[n["detail"] for n in d["outputs"][0]["repaints"][0]["plane_notes"] if n["kind"] == "plane-next-zpos-split"][-1]')" \
+   "overlay 3 underlay 0"
+JH=$($P --json $F/weston14-hole-refused.log 2>/dev/null)
+ck w14-json-hole-placement \
+   "$(echo "$JH" | jf 'd["outputs"][0]["repaints"][0]["views"][0]["placement"]')" renderer
+ck w14-json-hole-kinds \
+   "$(echo "$JH" | jf '" ".join(r["kind"] for r in d["outputs"][0]["repaints"][0]["views"][0]["reasons"])')" \
+   "underlay-search hole-refused renderer-fallback"
+ck w14-json-hole-reason \
+   "$(echo "$JH" | jf '[r["detail"] for r in d["outputs"][0]["repaints"][0]["views"][0]["reasons"] if r["kind"] == "hole-refused"][0].endswith("hole on primary plane will not work")')" True
+ck w14-json-hole-plane-note \
+   "$(echo "$JH" | jf '[n["kind"] for n in d["outputs"][0]["repaints"][0]["plane_notes"]]')" \
+   "['plane-underlay-search', 'plane-hole-refused']"
+ck w14-json-occluded \
+   "$(echo "$JH" | jf 'd["outputs"][0]["repaints"][0]["views"][1]["reasons"][0]["detail"]')" \
+   "occluded by renderer views, current lowest zpos change to 1"
+ck w14-json-renderer-only \
+   "$(echo "$JH" | jf 'd["outputs"][0]["repaints"][1]["views"][0]["reasons"][0]["detail"]')" \
+   "renderer-only mode"
+# 12.0.5 fixtures never produce a 14.0.2 reason kind.
+ck w12-no-w14-kinds \
+   "$(cat $F/two-outputs.log $F/planes-only.log | $P --json 2>/dev/null | grep -c 'underlay\|hole-refused')" 0
+
 echo ""
 if [ $fail = 0 ]; then
     echo "weston-debug-planes-parse tests: PASS"
