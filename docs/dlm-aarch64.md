@@ -248,3 +248,26 @@ A fallback that needs none of this: the kernel lease ioctls (`DRM_IOCTL_MODE_CRE
 `git fetch --depth 1 https://gerrit.automotivelinux.org/gerrit/src/drm-lease-manager 68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, then `git show FETCH_HEAD:<path>`; tomlc99 the same way from GitHub. That fetch by hash also shows the gerrit server serves the script's primary fetch path. Gitiles and gitweb URLs on the gerrit host return HTTP 404.
 
 Not read: `lease-manager.c` (how planes and CRTCs are put into the lease object), and libdrm's `meson_options.txt` at the pin.
+
+## Build record (2026-12-20, plan 473, OK3572-C coexistence)
+
+Host cross-build in the pool task image (x86-64 Linux 6.8, Ubuntu), to show that the build route works there before the OK3572-C board session. Nothing was run on a board or under emulation, and the binaries are not reused: the board session rebuilds them on its own machine. Tagged observed 2026-12-20 (host build).
+
+- Command: `bash scripts/build-dlm-aarch64.sh "$CONNECTED_DEPS_DIR/dlm-aarch64"`, build tree under `$TMPDIR`. Repository commit `6ae6be3d4f61ffcebde02b12bc8f947247a39851` (script unchanged). Exit status 0.
+- Route printed: `cross toolchain: clang --target=aarch64-linux-gnu, Debian arm64 sysroot (glibc, -static), GNU ld (aarch64)` (the self-bootstrapped Debian route, route 6).
+- Tool versions: clang 18.1.3 (Ubuntu), meson 1.6.1, ninja 1.11.1, GNU ld (aarch64) 2.44. Sysroot packages: libc6/libc6-dev 2.41-12+deb13u5, linux-libc-dev 6.12.117-1, libgcc-14-dev 14.2.0-19, libcrypt 4.4.38-1, binutils-aarch64-linux-gnu 2.44-3.
+- Pins fetched by hash: drm-lease-manager `68c48758c46d93c8e83abb2fb1ec168fa13d1a53`, libdrm `25dec5b91fe4d2638787d033a0b22b6c1dc145e0`, tomlc99 `62ce93ceb713dc49909d0fef1411f9d37bef83f2`.
+- The image had no meson. The first run stopped with `missing host tool: meson`. meson 1.6.1 was installed with pip into a venv in `$CONNECTED_DEPS_DIR/meson-venv` and put on `PATH`; the second run succeeded. This is an image gap (no `meson`), not a script fault.
+
+```
+out/bin/dlm-client-test:   ELF 64-bit LSB executable, ARM aarch64, version 1 (GNU/Linux), statically linked, BuildID[sha1]=9f733d9d85f9e8360021e220ddb21010895e5105, for GNU/Linux 3.7.0, stripped
+out/bin/drm-lease-manager: ELF 64-bit LSB executable, ARM aarch64, version 1 (GNU/Linux), statically linked, BuildID[sha1]=dcef2b65d120a9cd1228a9a1197f6fc81d266e76, for GNU/Linux 3.7.0, stripped
+```
+
+```
+b7718601d1d7ab3aafe4dcb0450dbf7c6326523c10cf3c8bfd6ea5546161022e  drm-lease-manager
+27871a19053171271bbacd94cea062a6d794694ad7c83b4c3279c4aaf58b9023  dlm-client-test
+```
+
+- `scripts/build-dlm-aarch64.test.sh` passes ("all passed") under `bash`. Under `sh` (dash) it cannot start: the test file itself uses bash arrays (`#!/usr/bin/env bash`, syntax error at line 26). The script under test is POSIX sh and is unaffected.
+- Not measured: execution of either binary.
