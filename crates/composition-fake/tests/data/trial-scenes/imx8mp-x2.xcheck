@@ -1,0 +1,66 @@
+# i.MX8M Plus (Armadillo-X2, imx-drm on imx-lcdifv3) capability set for
+# examples/trial_advise (docs/wp5-trial-advise.md), host input of the WP5
+# compositor trial on the Armadillo-X2.
+# Every value is cited in docs/wp5-trial-scenes-imx8mp-x2.md.
+#
+# Plane, format and output lines are read from
+# docs/observed/imx8mp-x2-2026-11-28/probe-card1.txt (`probe --raw
+# /dev/dri/card1`, binary built at commit 798fd28, kernel 6.12.105-0-at,
+# driver imx-drm 1.0.0, observed 2026-11-28): two primary planes 35 and 32,
+# seven formats each (XR24 AR24 RG16 XB24 AB24 AR15 XR15), zpos fixed 0,
+# plane alpha false, probe outputs masks 0b1 and 0b0. The output line is the
+# active CRTC 37 (connector 41 HDMI-A-1, 1920x1080 @ 60.000 Hz, observed
+# 2026-11-28); CRTC 34 has no output line (connector 39 LVDS-1 disconnected,
+# 0 modes), so plane 32 carries outputs=0x0. No overlay and no cursor plane
+# exists on this driver (observed 2026-11-28).
+#
+# profile: the reader of trial_advise knows only `generic` and `imx95dpu`
+# (crates/composition-fake/examples/trial_advise.rs, parse_caps), so this
+# file says `profile generic` (the reader then changes nothing else) and
+# carries the two values of DriverProfile::Imx8mpLcdifv3
+# (crates/composition-drm/src/profile/imx8mp.rs: scaling none, and every
+# non-cursor plane full-output-only) on the plane lines instead: `scaling`
+# is left out (= none) and `full_output=1` is set. No engine profile was
+# changed for this file.
+#
+# Values not in the recorded data, so not measured, left out or derived:
+#  - full_output=1: observed 2026-11-28 by TEST_ONLY (docs/imx8mp-x2-board.md
+#    ## TEST_ONLY results: only plane 35, only full-screen at (0,0), 1:1; a
+#    scaled primary is refused with ERANGE); the profile comments tag the
+#    full-size side as inferred from source.
+#  - modifier 0x0: no IN_FORMATS property and DRM_CAP_ADDFB2_MODIFIERS = 0
+#    (observed 2026-11-28), so no modifier is listed anywhere; 0x0 is the
+#    implicit linear layout (inferred).
+#  - blend=premul: no `pixel blend mode` property exists (observed
+#    2026-11-28); [premultiplied] is composition-drm's derived default when
+#    the property is absent (docs/imx8mp-x2-board.md, inferred there).
+#  - transforms=-: no rotation property (observed 2026-11-28).
+#  - max_source: not measured, omitted (= none).
+#  - zpos_now: zpos is fixed 0 (observed 2026-11-28); zpos_now is not given
+#    and the advisory planner ignores it.
+#
+# This is NOT a fresh probe: the 2026-12-19 scout read no plane list
+# (debugfs not mounted, docs/wp5-compositor-scout-x2-2026-12-19.md). A fresh
+# probe must equal this file before the trial (plan 5.B.2); a mismatch stops
+# the trial.
+# Portability evidence only; no hardware claim, no M1 to M3 claim.
+xcheck 1
+origin observed 2026-11-28 docs/observed/imx8mp-x2-2026-11-28/probe-card1.txt (probe --raw /dev/dri/card1 at commit 798fd28); not re-probed since (2026-12-19 scout read no plane list)
+profile generic
+output 37 1920 1080 60000
+plane 35 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=premul transforms=- full_output=1
+  format XR24 0x0
+  format AR24 0x0
+  format RG16 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format AR15 0x0
+  format XR15 0x0
+plane 32 kind=primary outputs=0x0 zpos=fixed:0 alpha=0 blend=premul transforms=- full_output=1
+  format XR24 0x0
+  format AR24 0x0
+  format RG16 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format AR15 0x0
+  format XR15 0x0
