@@ -15,7 +15,8 @@
 //!   do not exist (only `examples/c` does).
 //! - `proposed_tests_dirs_absent`: `tests/scenarios`, `tests/planner` and
 //!   `tests/presentation` do not exist (the real top-level `tests/` holds
-//!   `board`, `qemu` and `zephyr`).
+//!   `board`, `fixtures`, `qemu` and `zephyr`; `fixtures` holds the synthetic
+//!   pages for `scripts/check-coexistence-page.sh`).
 //! - `docs_proposed`: `docs/architecture.md`, `platform-capabilities.md`,
 //!   `buffer-lifecycle.md`, `agl-integration.md` and `validation.md` all
 //!   exist.
@@ -104,7 +105,7 @@ fn proposed_tests_dirs_absent() {
     for t in ["scenarios", "planner", "presentation"] {
         assert!(!is_dir(&format!("tests/{t}")), "tests/{t} now exists");
     }
-    assert_eq!(subdirs("tests"), ["board", "qemu", "zephyr"]);
+    assert_eq!(subdirs("tests"), ["board", "fixtures", "qemu", "zephyr"]);
 }
 
 #[test]

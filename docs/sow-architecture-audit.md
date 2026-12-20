@@ -114,7 +114,7 @@ Each row names the check that would fail if the code grew into the excluded item
 Two structural facts explain most rows:
 
 - The backend contract (`DisplayBackend`, `BackendError`) lives in `crates/composition-core/src/backend.rs`, not in a separate crate.
-- There is no `composition-imx95` or `composition-am62p` crate. The MCU-side backend is `backends/twoplane`, and the Zephyr applications are under `tests/board/` and `tests/zephyr/`, not under top-level `examples/`. A third top-level directory, `tests/qemu` (`am62p_r5f_scenes`), is also not proposed.
+- There is no `composition-imx95` or `composition-am62p` crate. The MCU-side backend is `backends/twoplane`, and the Zephyr applications are under `tests/board/` and `tests/zephyr/`, not under top-level `examples/`. Further top-level directories, `tests/qemu` (`am62p_r5f_scenes`) and `tests/fixtures` (synthetic coexistence pages), are also not proposed.
 
 ### Crates
 
@@ -141,7 +141,7 @@ Two structural facts explain most rows:
 
 | Proposed path | Real counterpart | Status | Evidence tag | Note |
 | --- | --- | --- | --- | --- |
-| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Top-level `tests/` holds only `tests/board`, `tests/qemu` and `tests/zephyr`. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
+| `tests/scenarios/` | `crates/composition-fake/tests/` (`engine.rs`, `lifecycle.rs`, `soak.rs`, `*_scenarios.rs`, `rk3588_*`, `sow6_*`, `sow7_*`), `crates/composition-drm/tests/` (recorded and vkms scenarios), `docs/board-scenarios.md`, `scripts/board-scenarios.sh` | partial | observed 2026-12-20 (host); paths read from source | Per-crate layout. Top-level `tests/` holds only `tests/board`, `tests/fixtures` (synthetic pages for `scripts/check-coexistence-page.sh`), `tests/qemu` and `tests/zephyr`. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
 | `tests/planner/` | `crates/composition-core/tests/` (`planner_props.rs`, `caps_props.rs`, `fixed_props.rs`, `advise*.rs`, `linux_candidates.rs`, `mcu_candidates.rs`), `crates/composition-fake/tests/planner.rs` | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
 | `tests/presentation/` | `crates/composition-core/tests/presentation_model.rs`, `crates/composition-fake/tests/` (`lifecycle.rs`, `event_order.rs`, `readiness*.rs`, `pending_busy.rs`), `crates/composition-ffi-staticlib/tests/` (`event_order.rs`, `not_ready.rs`) | partial | observed 2026-12-03 (host); paths read from source | Per-crate layout. Test: `sow_section12_tree.rs::proposed_tests_dirs_absent`. |
 
