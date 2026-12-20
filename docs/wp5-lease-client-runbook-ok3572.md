@@ -14,12 +14,18 @@ Tags: **observed YYYY-MM-DD** (copied from a named dated record), **read from so
 **inferred**, **proposal** (a choice made here for the session), **not observed** (not run yet).
 Statements about board state are copies of dated records and may be stale; step 2 re-reads them.
 
+Reconciled 2026-12-20 (host only) with the delivered build, lease config, `weston.ini`, session driver, judge and
+snapshot (section 14 lists what changed). Still nothing here was run on a board.
+
 Placeholders: `<board>` is the ssh destination the farm lease gives for the run. `$W` is a fresh board directory
-under `/tmp` made in step 3 (`mktemp -d`). `$P` is the private prefix of the patched Weston **inside** `$W`.
+under `/tmp` made in step 3 (`mktemp -d`); it holds the staged files, the config and every log. `$P` is the private
+prefix of the patched Weston: **`/tmp/wl`**, the path the build compiled in (`docs/weston-lease-aarch64.md`
+section 6), unpacked from the tarball with `tar -xzf <prefix-tar> -C /`; it is **not** inside `$W`.
 `<date>` is the UTC date of the session. `<hostname>` is whatever the board calls itself. `$HOST_OUT` is
 `docs/observed/ok3572-c-coexistence-<date>/` (with a `-b` suffix on the directory and the page, i.e.
-`ok3572-c-coexistence-2026-12-20-b`, if `<date>` is 2026-12-20). `<weston-tag>` is the Weston 15.0.x tag the
-needs note names. `<prefix-tar>` is the host build output of the weston-lease-build item. No address, host name,
+`ok3572-c-coexistence-2026-12-20-b`, if `<date>` is 2026-12-20). The Weston tag is `15.0.2`.
+`<prefix-tar>` is `$TMPDIR/weston-lease-aarch64-build/weston-lease-aarch64.tar.gz` from
+`scripts/build-weston-lease-aarch64.sh` (2704 KiB, observed 2026-12-20, host build). No address, host name,
 user, serial path, credential or farm id goes into any file, log or commit.
 
 ## 0. Preconditions and what is known going in
@@ -29,9 +35,9 @@ user, serial path, credential or farm id goes into any file, log or commit.
 | The board's factory Weston `14.0.2` has no lease client; the AGL patches do not apply to it. The case needs a Weston 15.0.x with the AGL patches, built on the host | read from source (docs); observed 2026-12-20 for the image | [`weston-14.0.2-lease-client-source.md`](weston-14.0.2-lease-client-source.md), [`observed/ok3572-c-coexistence-2026-12-20/preflight.md`](observed/ok3572-c-coexistence-2026-12-20/preflight.md) |
 | Buildroot ships neither `libdlmclient` nor the daemon, so the lessee is "blocked by the image, not in principle": both come from the private prefix | read from source | [`buildroot-weston-lease-source.md`](buildroot-weston-lease-source.md) |
 | AGL patch 0002 adds `--drm-lease=<name>` to Weston's DRM backend loader; the name is the dlm lease name; the fd goes through `libdlmclient` into `config.device_fd` and is imported by `import_drm_device_fd()` | read from source (2026-11-29) | [`agl-drm-lease-patches-source.md`](agl-drm-lease-patches-source.md) rows 5, 8, 12 |
-| The launcher is bypassed for the imported fd (row 13). **A wrong or unobtainable lease name does not stop Weston: `device_fd` stays below 0 and Weston falls back to the normal device search, i.e. opens `card0` itself** (row 14). A NULL lease may read an uninitialised fd (row 15); fd 0 counts as "not set" (row 16) | read from source (2026-11-29); consequence inferred | same note |
+| The launcher is bypassed for the imported fd (row 13). **A wrong or unobtainable lease name does not stop Weston: `device_fd` stays below 0 and Weston falls back to the normal device search, i.e. opens `card0` itself** (row 14). A NULL lease may read an uninitialised fd (row 15); **the build's `drm_fd = -1` fix makes the failed lease return -1, so with this prefix it does fall back to `card0`**; fd 0 counts as "not set" (row 16) | read from source (2026-11-29); consequence inferred | same note; fix: [`weston-lease-aarch64.md`](weston-lease-aarch64.md) section 1 |
 | The patches have no revoke handler and never call `release_drm_lease()`; the lease ends when Weston exits (rows 18, 19) | read from source (2026-11-29) | same note |
-| The patches in the AGL layer target Weston 13.0.x; Weston 15.0.x needs a port or a tag the needs note names | read from source (row 22); the 15.0.x tag is in the needs note | `agl-weston15-lease-build-source.md` if landed (this runbook does not repeat it) |
+| The AGL patches apply to Weston 15.0.0, 15.0.1 and 15.0.2; the build pins `15.0.2` (`de09947f...`) and applies all three, plus our own `int drm_fd = -1;` fix (`WESTON_FD_FIX=1`, default) | read from source (2026-12-20); applied cleanly in the host build, observed 2026-12-20 | [`agl-weston15-lease-build-source.md`](agl-weston15-lease-build-source.md), [`weston-lease-aarch64.md`](weston-lease-aarch64.md) section 1 |
 | `agl-compositor` is a second lease client of the same shape (`--drm-lease=<name>`); it is not the compositor of this runbook | read from source (2026-11-30) | [`agl-compositor-lease-source.md`](agl-compositor-lease-source.md) |
 | dlm: `--config PATH` (not `-c`), `-u` needs an argument (`-u 1`) with the device **last**; sockets at `$DLM_RUNTIME_PATH/<lease name>` plus `.lock`; the compiled-in default dir is a build-host path, so always set `DLM_RUNTIME_PATH`; no access control (anyone who can connect gets the lease) | read from source | [`dlm-aarch64.md`](dlm-aarch64.md), [`dlm-service-config-source.md`](dlm-service-config-source.md) |
 | dlm with `-v` printed nothing in every run on this board; grants are seen from the clients | observed 2026-12-20 | [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) |
@@ -41,17 +47,19 @@ user, serial path, credential or farm id goes into any file, log or commit.
 | Plane split of 2026-12-20: HDMI-A-1 (CRTC 94) planes 59, 184, 149; DSI-1 (CRTC 141, 1024x600) planes 106, 203, 167 | observed 2026-12-20 | `observed/ok3572-c-coexistence-2026-12-20/session/board/dlm.toml` |
 | Weston logs `DRM: does not support atomic modesetting` on this card; its effect on a lease fd | observed 2026-12-20 (log line); effect not observed | preflight page |
 
-Go/no-go before the board is touched (host): the weston-lease-build item has produced `<prefix-tar>` for
-aarch64 and the `file` output of `weston` and `libdlmclient.so` says aarch64 (proposal). If its note says the
-image's libraries (libc, libdrm, libwayland, libinput, libxkbcommon, pixman) cannot run it, **do not touch the
-board**: write the dated page as "blocked by the image" with that note's reason (proposal, matching the
-2026-12-08 CM4 wording). Library versions come from the needs note, not from this runbook.
+Go/no-go before the board is touched (host): `<prefix-tar>` exists and `file` says `bin/weston` is aarch64
+(observed 2026-12-20, host build; `libdlmclient.a` is **static**, linked into `libexec_weston.so`, so no shared
+`libdlmclient` is loaded on the board). The prefix carries its own libdrm, libwayland, libinput, libxkbcommon and
+pixman; it needs only the board's **glibc 2.34 or newer** (`GLIBC_2.34` is the highest symbol version, e.g.
+`__libc_start_main`) and `libudev.so.1` (`LIBUDEV_183`). The board's glibc version is **not measured**; step 2.6
+reads it. If it is older than 2.34, **do not start anything**: write the dated page as "blocked by the image" with
+`__libc_start_main@GLIBC_2.34` as the reason (proposal, matching the 2026-12-08 CM4 wording).
 
 ## 1. Differences from the plan #473 runbook
 
 | Step in #473 | Here | Tag |
 |---|---|---|
-| 6a: DSI-1-only Weston on `card0` with a `mode=off` config for HDMI-A-1 | Not needed. The lease holds DSI-1 only, so Weston never sees HDMI-A-1. A private `--config` is still used, for the shell and keyboard settings | inferred (a lease fd exposes only its connector, per `dlm-aarch64.md`); not observed for Weston |
+| 6a: DSI-1-only Weston on `card0` with a `mode=off` config for HDMI-A-1 | Not needed. The lease holds DSI-1 only, so Weston never sees HDMI-A-1. A private `--config` is still used (`scripts/ok3572-weston-lease.ini`: pixman, kiosk shell, no input needed) | inferred (a lease fd exposes only its connector, per `dlm-aarch64.md`); not observed for Weston |
 | 6b: two harness instances on two leases | One lease is held by Weston, one by the harness | proposal |
 | 6c: lease client blocked | Run, if `<prefix-tar>` exists | proposal |
 | Weston is run as non-master by the bypass | Weston is meant to be a lessee, and nothing but dlm may open `card0` | proposal |
@@ -76,13 +84,16 @@ Over ssh to `<board>`; each output kept as `$HOST_OUT/look-*.txt`, redacted.
 4. Connectors: `for c in /sys/class/drm/card0-*; do echo $c; cat $c/status $c/enabled; done`. If `HDMI-A-1` is
    not connected, stop: record "second sink absent" and go to 10.
 5. `zcat /proc/config.gz | grep IGNORE_IOTCL_PERMIT` (record the line, read only).
-6. Library versions on the board for the prefix's needs: `ls -l /usr/lib/libdrm.so* /usr/lib/libwayland-*.so*
-   /usr/lib/libpixman-1.so* /usr/lib/libinput.so* /usr/lib/libxkbcommon.so*` and `/lib/ld-*`, `/usr/lib/libc.so*`
-   (or whatever the image has); compare with the needs note. A mismatch the note called a blocker: stop here and
-   take the "blocked by the image" outcome.
-7. Board state record: copy `state.sh` from `observed/ok3572-c-coexistence-2026-12-20/session/board/state.sh` and run
-   `sh state.sh $W` after step 3 (date, processes, connectors, debugfs summary, `clients`, holders, `/tmp`,
-   dmesg line count). Keep it as `$HOST_OUT/state-before.txt`.
+6. What the prefix needs from the image (read from source, `weston-lease-aarch64.md` section 5): glibc 2.34 or
+   newer and `libudev.so.1`; everything else is in the prefix. Read: `/lib/libc.so.6 | head -1` (glibc prints its
+   version when executed; `readelf` and `ldd` are absent on the image), `ls -l /lib/libudev.so.1 /lib/ld-linux-aarch64.so.1`,
+   and that `/tmp` is not `noexec` (`grep ' /tmp ' /proc/mounts`). A glibc below 2.34 or a `noexec` `/tmp`: stop here
+   and take the "blocked by the image" outcome.
+7. Board state record: run `sh scripts/drm-lease-state-snapshot.sh` (staged to `$W` in step 3; read only; sections
+   `date`, `processes`, `connectors`, `debugfs state`, `clients`, `holders`, `dlm sockets`; see
+   `scripts/drm-lease-state-snapshot-README.md`) after step 3, plus `/tmp` content and the `dmesg` line count.
+   Keep it as `$HOST_OUT/state-before.txt`. It replaces the 12-20 `state.sh`. It reads `dri/0` only; the
+   driver's `snapshot` command (section 5) also covers every `dri/*` directory.
 8. Plane reach: `cat /sys/kernel/debug/dri/0/state` and, if needed, `probe /dev/dri/card0`. The 12-20 split
    (section 0) is reused; re-check it is still valid (planes 59, 184, 149 reach CRTC 94; 106, 203, 167 reach
    CRTC 141). A plane in both leases is a stop.
@@ -91,63 +102,45 @@ Over ssh to `<board>`; each output kept as `$HOST_OUT/look-*.txt`, redacted.
 ## 3. Stage
 
 Host first (proposal): `python3 scripts/scenario-expect.py --scenario two-planes --width 1920 --height 1080 >
-$HOST_OUT/expect-two-planes.json`; the harness and dlm built as in #473 section 3 (`scripts/cross-aarch64.sh
---locked -p composition-drm-harness --bin drm-harness`, `scripts/build-dlm-aarch64.sh <deps>`; read
-`dlm-aarch64.md`). The Weston prefix tarball `<prefix-tar>` comes from the weston-lease-build item.
+$HOST_OUT/expect-two-planes.json`; the harness built as in #473 section 3 (`scripts/cross-aarch64.sh --locked -p
+composition-drm-harness --bin drm-harness`); the Weston prefix built with
+`PATH=$CONNECTED_DEPS_DIR/meson-venv/bin:$PATH sh scripts/build-weston-lease-aarch64.sh "$CONNECTED_DEPS_DIR"`
+(read `weston-lease-aarch64.md`). The prefix already holds `bin/drm-lease-manager` (a dynamic build against the
+prefix's libdrm, same pin as `scripts/build-dlm-aarch64.sh`), so the separate dlm build is not needed.
 
 Board:
 
 ```sh
 W=$(ssh <board> -- 'mktemp -d /tmp/lc.XXXXXX')      # proposal; keep $W for every later step
-scp drm-harness drm-lease-manager scripts/drm-holders.sh state.sh dlm.toml weston-lease.ini <prefix-tar> <board>:$W/
-ssh <board> -- "mkdir -p $W/dlm $W/xdg && chmod 700 $W/xdg && cd $W && tar xf <prefix-tar-name>"
+scp drm-harness scripts/drm-holders.sh scripts/drm-lease-state-snapshot.sh scripts/ok3572-lease-session.sh \
+    scripts/ok3572-dlm-leases.conf scripts/ok3572-weston-lease.ini <prefix-tar> <board>:$W/
+ssh <board> -- "cd $W && cp ok3572-dlm-leases.conf dlm.toml && cp ok3572-weston-lease.ini weston-lease.ini \
+    && mkdir -p xdg dlm && chmod 700 xdg && tar -xzf weston-lease-aarch64.tar.gz -C /"
 ```
 
-Record the sha256 of each file staged (not the paths). The unpacked prefix is `$P` (expected layout, to be
-checked against the build note: `$P/bin/weston`, `$P/lib/`, `$P/lib/libweston-15/`, the shared `libdlmclient`).
-`$W/xdg` is Weston's `XDG_RUNTIME_DIR` (the 12-20 sessions used the same arrangement, observed 2026-12-20).
+Record the sha256 of each file staged (not the paths). The unpacked prefix is `$P` = `/tmp/wl` (observed layout in
+`weston-lease-aarch64.md` section 4, host build 2026-12-20): `bin/weston`, `bin/weston-lease` (wrapper),
+`bin/weston-simple-shm`, `bin/drm-lease-manager`, `lib/` (shared libraries), `lib/libweston-15/drm-backend.so`,
+`lib/weston/kiosk-shell.so`, `lib/weston/libexec_weston.so.0.0.0`, `share/libinput/`, `var/run/drm-lease-manager/`.
+There is **no shared `libdlmclient`**: the static archive is linked into `libexec_weston.so`. **`$P` is outside `$W`,
+so teardown removes both** (section 10). The tarball unpacks with `-C /` and touches nothing but `/tmp/wl`.
+`$W/xdg` is the `XDG_RUNTIME_DIR` of the Weston and the weston-simple-shm client (the 12-20 sessions used the same
+arrangement, observed 2026-12-20); the wrapper's own default is `$P/run`.
 
-`dlm.toml` (observed 2026-12-20 for the plane ids; the lease names are free):
+Read-only first checks of the prefix on the board (from `weston-lease-aarch64.md` section 6):
+`/tmp/wl/bin/weston-lease --help` runs and lists `--drm-lease`.
 
-```toml
-[[lease]]
-name = "hdmi"
-connectors = ["HDMI-A-1"]
+`dlm.toml` is `scripts/ok3572-dlm-leases.conf` (staged by copy, not retyped): leases `hdmi` (HDMI-A-1, planes
+59, 184, 149) and `dsi` (DSI-1, planes 106, 203, 167). Plane ids observed 2026-12-20 and are kernel ids: step 2.8
+re-checks them. Explained in `dlm-ok3572-lease-config.md`.
 
-[[lease]]
-name = "dsi"
-connectors = ["DSI-1"]
-
-[HDMI-A-1]
-planes = [59, 184, 149]
-
-[DSI-1]
-planes = [106, 203, 167]
-```
-
-`weston-lease.ini` (proposal; **not observed** to be accepted by Weston 15.0.x; it is the 12-20
-`weston-dsi.ini` without the `[output] mode=off` stanza, since HDMI-A-1 is not visible):
-
-```ini
-[core]
-backend=drm-backend.so
-renderer=pixman
-require-input=false
-require-outputs=none
-idle-time=0
-repaint-window=-1
-
-[shell]
-panel-position=none
-locking=false
-startup-animation=none
-
-[keyboard]
-vt-switching=false
-```
-
-(`renderer=pixman` is the `[core]` key in Weston 14 and later; whether 15.0.x spells it this way is to be read from
-the weston-lease-build note; the command line `--renderer=pixman` is the alternative. proposal.)
+`weston-lease.ini` is `scripts/ok3572-weston-lease.ini` (read from source, Weston 15.0.2; **not observed** to be
+accepted): `[core]` `backend=drm`, `renderer=pixman`, `shell=kiosk`, `require-input=false`, `idle-time=0`, and
+`[output]` `name=DSI-1`. Renderer spelling: `renderer=pixman` in `[core]` or `--renderer=pixman`, both read from
+`frontend/main.c` 15.0.2. The earlier proposal keys (`repaint-window=-1`, which Weston rejects, `require-outputs=none`,
+the desktop-shell `[shell]` keys and `[keyboard]`) were dropped; the reasons are in
+`scripts/ok3572-weston-lease-README.md` section 6. There is **no ini key for the lease**; it is only the command-line
+option `--drm-lease=dsi`.
 
 ## 4. Stop the factory Weston and start dlm first
 
@@ -172,54 +165,72 @@ the weston-lease-build note; the command line `--renderer=pixman` is the alterna
 
 ## 5. Start the patched Weston as the DSI-1 lessee
 
-Environment and command (all **proposal**, **not observed**; names from the AGL note rows 5, 8, 12):
+Command (read from source in `scripts/ok3572-weston-lease-README.md` section 3 and
+`weston-lease-aarch64.md` section 6; **not observed**). Two equivalent entry points; use the first:
 
 ```sh
+# (a) the prefix's wrapper: sets LD_LIBRARY_PATH, WESTON_MODULE_MAP, LIBSEAT_BACKEND=noop, DLM_RUNTIME_PATH,
+#     XDG_RUNTIME_DIR; runs weston --backend=drm --renderer=pixman --shell=kiosk; adds --no-config unless --config given
+env DLM_RUNTIME_PATH=$W/dlm XDG_RUNTIME_DIR=$W/xdg \
+    $P/bin/weston-lease --drm-lease=dsi --config=$W/weston-lease.ini --continue-without-input \
+        --socket=wl-lessee --log=$W/weston-lease.log > $W/weston.out 2>&1 &
+
+# (b) the bare binary, the line of ok3572-weston-lease-README.md section 3
 env LD_LIBRARY_PATH=$P/lib:$P/lib/libweston-15:$LD_LIBRARY_PATH \
-    XDG_RUNTIME_DIR=$W/xdg \
-    DLM_RUNTIME_PATH=$W/dlm \
-    $P/bin/weston --drm-lease=dsi --config=$W/weston-lease.ini --renderer=pixman \
-        --log=$W/weston-lease.log > $W/weston.out 2>&1 &
+    XDG_RUNTIME_DIR=$W/xdg DLM_RUNTIME_PATH=$W/dlm LIBSEAT_BACKEND=noop \
+    $P/bin/weston --drm-lease=dsi --config=$W/weston-lease.ini --renderer=pixman --shell=kiosk \
+        --continue-without-input --socket=wl-lessee --log=$W/weston-lease.log > $W/weston.out 2>&1 &
 ```
+
+With `$P` = `/tmp/wl` the compiled-in module directories (`/tmp/wl/lib/libweston-15`, `/tmp/wl/lib/weston`) are
+right for (b) (read from source, build options); the wrapper maps the modules itself.
 
 | Option or variable | Why | Tag |
 |---|---|---|
-| `--drm-lease=dsi` | the lease name in `dlm.toml`; it is **the** option the AGL patch adds | read from source (2026-11-29), rows 5, 8 |
-| `DLM_RUNTIME_PATH=$W/dlm` | `libdlmclient` finds the socket the same way the harness does; without it the client looks in the build host's compiled-in dir and the lease fails | read from source, `dlm-aarch64.md` |
-| `LD_LIBRARY_PATH` | the prefix libraries; also the shared `libdlmclient` (the host build must ship it shared; a static-only one would be linked in) | proposal |
-| `XDG_RUNTIME_DIR=$W/xdg` | Weston refuses to start without one; the board's own Weston runs with its own; a private one avoids touching `/run` | proposal; the 12-20 Weston runs used the same private directory (observed 2026-12-20) |
-| `--config=$W/weston-lease.ini` | keeps `/etc/xdg/weston/weston.ini` untouched; pixman and `require-input=false` (no input needed to show a picture) | proposal |
-| `--renderer=pixman` | the plan allows pixman only; the DRM-lease patch does not change the renderer | proposal |
-| seat/launcher | **See below.** The AGL note says the imported fd bypasses the launcher, but the compositor creates its launcher before the backend is loaded (row 13) | read from source; effect not observed |
-| `--log=$W/weston-lease.log` | log kept in `$W`, not `/var/log` | proposal |
-| root, no `--tty`/`--seat` | the factory Weston is started as root with no seat option (observed 2026-12-20); a seatless run must not need `seatd`, which the board lacks (observed 2026-12-19, 2026-12-20: no seatd script) | proposal |
+| `--drm-lease=dsi` | the lease name in `dlm.toml`; **the** option the AGL patch adds; no weston.ini key exists | read from source (2026-12-20), `ok3572-weston-lease-README.md` section 1 |
+| `DLM_RUNTIME_PATH=$W/dlm` | `libdlmclient` finds the socket; the compiled-in default is `/tmp/wl/var/run/drm-lease-manager`, which is **not** where dlm was started above | read from source |
+| `XDG_RUNTIME_DIR=$W/xdg` | Weston needs a private one; the client of 5.1 gets the same | read from source; the 12-20 runs used a private directory (observed 2026-12-20) |
+| `--config=$W/weston-lease.ini` | keeps `/etc/xdg/weston/weston.ini` untouched; without it the wrapper adds `--no-config` | read from source |
+| `--renderer=pixman`, `--shell=kiosk` | repeat the ini; the command line wins, so a mistyped ini key cannot change the run. `kiosk-shell.so` is in the prefix | read from source |
+| `--continue-without-input` | no input device is needed to show a picture (`[core] require-input=false` is the same) | read from source |
+| `LIBSEAT_BACKEND=noop` | 15.0.2 has only the libseat launcher; the board has no seatd or logind; `noop` opens devices directly. libseat was built with a real client backend (seatd) | read from source; effect **not measured** |
+| `--socket=wl-lessee` | the Wayland socket name under `$W/xdg` | read from source |
+| `--log=$W/weston-lease.log` | the log stays in `$W`, not `/var/log` | proposal |
+| root, no `--tty`/`--seat` | 15.0.2 has no direct launcher and no `--no-launcher` (the earlier proposal's launcher options do not exist) | read from source |
 
-**Launcher and seat question (not observed).** Weston 15 may try `libseat` (needs `seatd`, `logind` or the
-builtin backend) or the direct launcher (needs root and, in some builds, a TTY). The needs note decides which
-launchers the build includes. Proposal, in this order, each tried only if the previous one fails before any
-`Output ... enabled`:
+**Do not** start `seatd`, edit any seat or udev file, or use `loginctl`. `LIBSEAT_BACKEND=noop` is a process
+environment variable only. If Weston stops with `libseat: could not open seat`, record "blocked by the
+launcher/seat on this image" with the log lines and go to 10.
 
-1. As above (root, the build's default launcher). If the log says `Trying direct launcher...` that is the
-   direct launcher, as on 2026-12-20 (observed 2026-12-20, the factory Weston).
-2. `LIBSEAT_BACKEND=builtin` in the environment, where the build has libseat's builtin backend (read from the
-   needs note; builtin needs root and takes over VT/seat by itself, **which is DRM/seat configuration of the
-   node's session and must not be altered persistently**: nothing is written, only a process env var).
-3. `--no-launcher`-style options are not read from source for 15.0.x. **Do not** start `seatd`, edit any seat
-   or udev file, or use `loginctl`. If options 1 and 2 fail, record "blocked by the launcher/seat on this image"
-   with the log lines and go to 13.
+**With the session driver instead** (`scripts/ok3572-lease-session.sh`, host-tested only; see
+`scripts/ok3572-lease-session-README.md`): `sh $W/ok3572-lease-session.sh up $P $W` does 4.1, 4.2, 5 and 6 in one
+go; `snapshot $W` writes `snapshot-<stamp>.txt`; `down $W` is the stop, removal of its own files and
+`S49weston start`. Differences to take care of: the driver does **not** set `LIBSEAT_BACKEND` and defaults
+`WESTON_BIN` to `$P/bin/weston`, so set `WESTON_BIN=$P/bin/weston-lease` (the wrapper sets `noop`) and
+`DLM_BIN=$P/bin/drm-lease-manager HARNESS_BIN=$W/drm-harness`; its default `WESTON_ARGS` lacks
+`--continue-without-input` and `--socket`, so set `WESTON_ARGS` to the (a) options with the paths written out (no
+spaces, no `..`). Its `up` does **not** judge the run: the checks below stay with the session. `$P` and the staged
+files are still removed by section 10. Not observed.
 
-What to look for in `weston-lease.log` (all **not observed**; the exact strings are to be taken from the build):
+Watch `$W/weston-lease.log` for, in this order (**not observed**; `ok3572-weston-lease-README.md` section 5):
 
-- the lease path: no `Could not get DRM lease <name>` (read from source, row 4), then the backend's device line
-  naming the **imported DRM device fd** (the device name string of the `drm_backend_update_kms_device` call, row 3),
-  then `Output 'DSI-1' enabled`; no `HDMI-A-1` line. That is the lessee path.
-- **fall-through path (row 14):** `Could not get DRM lease dsi`, then `Trying ...launcher...`, `using /dev/dri/card0`
-  (as in the 12-20 runs) and, under the bypass, outputs on **both** connectors or DSI-1 as a non-master. Weston
-  is then **not** a lessee; the run does not count as the lessee case.
+1. `Trying libseat launcher...`;
+2. the imported-fd line, then `Output 'DSI-1' enabled with head(s) DSI-1`, and no `HDMI-A-1` line.
+
+The run is a lessee run only if the log has **no `Could not get DRM lease dsi`** and **no `libseat: could not open seat`**.
+The exact imported-fd string is **not measured** and two reads of source differ. The ini note derives
+`using imported DRM device fd` (the name the 0001 patch passes to `drm_backend_update_kms_device`, printed by
+`init_kms_caps`). `scripts/coexistence-summary.py` says the patch logs nothing on success and so also accepts the
+`Command line: ... --drm-lease=<name>` line Weston prints at start; it matches both. The page states which of them the
+real log had. `using /dev/dri/card0` means the run is **not** a lessee run.
+
+- **fall-through path (row 14):** `Could not get DRM lease dsi`, then `using /dev/dri/card0` and, under the bypass,
+  outputs on **both** connectors or DSI-1 as a non-master. Weston is then **not** a lessee; the run does not count as
+  the lessee case. With the build's `drm_fd = -1` fix a failed lease does fall back this way (read from source).
 
 Detect the fall-through with three checks together (proposal):
 
-1. the log lines above (`imported DRM device fd` vs `using /dev/dri/card0`);
+1. the log lines above (the imported-fd line vs `using /dev/dri/card0`, and `Could not get DRM lease`);
 2. `cat /sys/kernel/debug/dri/0/clients`: dlm master `y`; a lessee shows as its own row, master `y`, like the
    harness lessees did (observed 2026-12-20); a Weston that opened `card0` itself shows as `weston` master
    `n` (observed 2026-12-20, non-master Weston under the bypass) or, without the bypass, does not start
@@ -232,7 +243,14 @@ If it fell through: stop Weston by pid (`kill <pid>`), record the lease name use
 the typo or the socket directory; **retry at most twice**. Do not give Weston `card0` on purpose, and do not
 argue coexistence from a fall-through run (that is the 12-20 result, observed 2026-12-20).
 
-When Weston is up as a lessee: the DSI-1 panel shows the Weston desktop. There is no camera on DSI-1, so this
+5.1. **A client on DSI-1** (read from source, `weston-lease-aarch64.md` section 6; kiosk-shell shows it full screen,
+inferred): `env XDG_RUNTIME_DIR=$W/xdg WAYLAND_DISPLAY=wl-lessee $P/bin/weston-simple-shm &`. Without a client the
+kiosk shell paints a plain background (inferred, not measured).
+
+5.2. **Snapshot** once Weston and the client are up: `sh $W/drm-lease-state-snapshot.sh "" $W > $HOST_OUT/during-snapshot-lessee.txt`
+(or the driver's `snapshot $W`). Keep its `clients` section for section 8.
+
+When Weston is up as a lessee: the DSI-1 panel shows the client. There is no camera on DSI-1, so this
 is **not observed by picture**; the evidence is `Output 'DSI-1' enabled`, the debugfs `state` (plane 106 or 203 or
 167 on CRTC 141 with a Weston framebuffer, not CRTC 94) and the `dmesg` mode line (`Update mode ... for vp1`,
 observed 2026-12-20 for the same panel). A panel photo, if the farm has one, is a bonus; none is assumed.
@@ -266,8 +284,9 @@ Pictures: only HDMI-A-1 is photographed. The ok3572-c-kvm capture lagged 4 to 9 
    of the run, it is "lag"). Record `<n> shots, first PASS at <t> s after the marker`.
 5. Optionally, a second row `--lease hdmi --seconds 40 modeset`.
 
-While both run: `clients`, `drm-holders.sh`, debugfs `state` (CRTC 94 planes from the harness; CRTC 141 from
-Weston), `dmesg` tail. Save as `$HOST_OUT/during-*.txt`.
+While both run: one more `sh $W/drm-lease-state-snapshot.sh "" $W > $HOST_OUT/during-snapshot-both.txt` (it holds
+`clients`, `holders`, the debugfs `state` with CRTC 94 planes from the harness and CRTC 141 from Weston, and
+`dlm sockets`), `drm-holders.sh`, and the `dmesg` tail. Save as `$HOST_OUT/during-*.txt`.
 
 ## 7. Verdict lines
 
@@ -280,11 +299,10 @@ python3 scripts/coexistence-summary.py --case lessee-dlm-first \
     --dlm $HOST_OUT/dlm.log
 ```
 
-Caveat (read from source, `scripts/coexistence-summary.py`): any Weston log with `Output '...' enabled` is
-classed `access=master`, so a Weston on a lease is labelled wrongly. The coexistence-summary-lessee item of the
-plan changes this to `access=lease`. **Do not trust the Weston `access=` label until that has landed**; if it has
-not, print the line anyway, say in the page that the Weston label is `master` for the reason above, and take the
-true access from the `clients` table and the log lines of step 5. proposal.
+The summary now classes a Weston on a dlm lease as `access=lease`: it needs an imported-fd line or a
+`Command line: ... --drm-lease=<name>` line, an `Output '...' enabled` line and no `Could not get DRM lease` (read from
+source, `scripts/coexistence-summary.py`). A Weston that fell through to `card0` is `access=master`. Take the true
+access from the `clients` table and the log lines of step 5 as well; the `access=` label alone is not the proof.
 
 Other lines (proposal; the same wording as the #473 runbook):
 
@@ -316,6 +334,22 @@ design (a lease fd is master of its own lease, as the harness lessees showed: `c
 **A "no" result below is "not exercised on this run", tagged inferred for the kernel without the option;
 it is never "observed without the bypass".** An actual run without the option needs another kernel
 (WP5-07 on a kernel without the bypass: **not measured**).
+
+**Judge call** (read from source, `scripts/lease-bypass-judge-README.md`; the verdict is **inferred** from the
+snapshot plus upstream semantics, not a test of the kernel). Run it over the `clients` tables of the snapshots taken
+with Weston and harness up (step 5.2, section 6), with the three roles:
+
+```sh
+python3 -I scripts/lease-bypass-judge.py \
+    --role drm-lease-manager=lessor --role weston=lessee --role drm-harness=lessee \
+    $HOST_OUT/during-snapshot-lessee.txt $HOST_OUT/during-snapshot-both.txt
+```
+
+Exit 0 `NOT-NEEDED` (every labelled row prints master `y`), 1 `NEEDED` (a labelled row prints `n`), 3 `UNKNOWN`, 2
+usage. A lessee prints `y`, because its lessor chain ends at the device master (read from source, `drm_auth.c`,
+v6.18). `NOT-NEEDED` is weak: no bypass was needed for those clients at that instant, **inferred**, never "observed
+without the bypass". A `labels-unused=` entry means a label matched no row (a typo, or a process that never opened
+the card): record it. Put the two output lines in the page.
 
 **8.1 Observations that would show the run did not use it** (proposal; all taken from this session):
 
@@ -355,11 +389,14 @@ expected, a process that cannot be stopped, or the lease ending. Then step 10 an
 
 ## 10. Teardown and restore
 
-1. Stop what the session started, **by name or pid, only those**: `kill <weston pid>`, then the harness
-   (`killall drm-harness`), then dlm (`killall drm-lease-manager`). Check `ps` first; the patched Weston is
-   `$P/bin/weston`, the factory one `/usr/bin/weston` (not running at this point). Wait until `clients` is
+1. Stop what the session started, **by name or pid, only those**: `kill` the `weston-simple-shm` client, the
+   patched Weston by pid, then the harness (`killall drm-harness`), then dlm (`killall drm-lease-manager`); or
+   `sh $W/ok3572-lease-session.sh down $W` if the driver started them (it also runs `S49weston start`; step 3
+   then becomes a check). Check `ps` first; the patched Weston is `/tmp/wl/bin/weston`, the factory one
+   `/usr/bin/weston` (not running at this point). Wait until `clients` is
    empty and `drm-holders.sh` shows no holder. Sockets in `$W/dlm` are removed by dlm on exit; check.
-2. `rm -rf $W` (the prefix, binaries, sockets, logs, the xdg dir). `ls -la /tmp` must show nothing of the session.
+2. `rm -rf $W /tmp/wl` (the staged files, sockets, logs, the xdg dir, **and the prefix unpacked at `/tmp/wl`**).
+   `ls -la /tmp` must show nothing of the session.
    Fetch what is wanted (logs, `state-*.txt`, shots) **before** this and redact it with
    `scripts/redact-session-logs.sh --out $HOST_OUT --host <hostname> --user <login> <dir>`.
 3. `ssh <board> -- '/etc/init.d/S49weston start'` (it re-runs `tee /var/log/weston.log`); wait 5 s.
@@ -367,7 +404,8 @@ expected, a process that cannot be stopped, or the lease ending. Then step 10 an
    - `ps -o pid,ppid,user,args | grep -E 'weston|tee'` shows `weston`, `weston-keyboard`, `weston-desktop-shell`
      and the `tee`, with parents as found in step 2.3 (names and parents, not pids);
    - `drm-holders.sh` (copied back temporarily, or from a copy kept off `$W`) shows `weston` on `card0`;
-     `clients` shows `weston` master `y` only;
+     `clients` shows `weston` master `y` only (a last `sh drm-lease-state-snapshot.sh` kept off `$W`, as
+   `state-after.txt`, holds the same);
    - `tail -n 20 /var/log/weston.log` shows `Output 'HDMI-A-1' enabled` and `Output 'DSI-1' enabled`;
    - debugfs `state`: CRTC 94 and 141 active again.
    Print `weston restored by S49weston: yes`.
@@ -385,7 +423,7 @@ The Verdin AM62P is not used. No other board is touched.
   If `<date>` is 2026-12-20, use the suffix `-b` on both (`...-2026-12-20-b.md`, `...-2026-12-20-b/`) so the
   earlier page is not overwritten.
 - Layout (proposal): `look-*.txt`, `state-before.txt`, `state-after.txt`, `dlm.log`, `weston-lease.log`,
-  `weston.out`, `harness-hdmi.log`, `during-*.txt`, `shots/` with `pictures.log` and the judge output,
+  `weston.out`, `harness-hdmi.log`, `during-*.txt`, `bypass-judge.txt`, `shots/` with `pictures.log` and the judge output,
   `expect-two-planes.json`, `verdicts.txt`, `restore.txt`, `sha256.txt`.
 - The page has the shape of the 12-20 page (Verdict, Probe before, Build and set-up, the lessee run, Verdict
   lines, State after, What remains), every row tagged `observed <date>`, `read from source`, `inferred`, or
@@ -410,7 +448,21 @@ The Verdin AM62P is not used. No other board is touched.
 
 ## 13. Not observed (to date)
 
-Everything in sections 2 to 10: the patched Weston on this board, whether it starts on a lease fd, the launcher
-and seat route, the lessee log line, DSI-1 output, the HDMI-A-1 pictures under a lessee Weston, the KVM lag on
+Everything in sections 2 to 10: the patched Weston on this board, whether it starts on a lease fd, whether the
+glibc is 2.34 or newer and `/tmp` is not `noexec`, the libseat `noop` route without udevd, legacy versus atomic KMS
+on the leased fd, the libinput quirks under `/tmp/wl/share/libinput`, the lessee log line, DSI-1 output, the HDMI-A-1 pictures under a lessee Weston, the KVM lag on
 the run day, the bypass-dependence result, the `S49weston` restore after this session, and any Weston 15.0.x
 lease behaviour on the vendor kernel.
+
+## 14. What the 2026-12-20 reconcile changed (host only, nothing run)
+
+Against the earlier text of this runbook: `$P` is `/tmp/wl` from the tarball (not inside `$W`) and is removed at
+teardown; no shared `libdlmclient` (static, linked in); board needs are glibc 2.34 or newer and `libudev.so.1`
+only; `dlm.toml` and `weston-lease.ini` are the files `scripts/ok3572-dlm-leases.conf` and
+`scripts/ok3572-weston-lease.ini` (the earlier ini keys `repaint-window=-1`, `require-outputs=none` and the
+desktop-shell keys are gone; kiosk shell instead); the launcher is libseat only, `LIBSEAT_BACKEND=noop` (the
+`builtin` option is gone); `card0-*` sockets mean the dlm config did not parse; the lessee client is
+`weston-simple-shm` on `wl-lessee`; the verdict caveat of the summary script is closed (`access=lease`); the
+`scripts/lease-bypass-judge.py` call with `drm-lease-manager=lessor`, `weston=lessee`, `drm-harness=lessee` and the
+`scripts/drm-lease-state-snapshot.sh` steps were added; the session driver is documented as an alternative with its
+differences. Kept: the stop and restore through `/etc/init.d/S49weston` and the ssh confirmation.
