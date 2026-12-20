@@ -492,6 +492,7 @@ pub fn drm_options(x: &XCheck) -> DrmOptions {
         profile: match x.profile {
             Profile::Generic => DriverProfile::Generic,
             Profile::Imx95Dpu => DriverProfile::Imx95Dpu,
+            Profile::Imx8mp => DriverProfile::Imx8mpLcdifv3,
         },
     }
 }
@@ -508,7 +509,8 @@ fn plane_limits(plane: &xcheck::Plane) -> Option<ScaleLimits> {
 /// A device whose capabilities carry the scaling limits and the
 /// `full_output` flag of the frame file's plane lines, matched by plane id, whatever the inner device reports.
 /// A plane that is not in the file keeps what the device says. Under the
-/// `imx95dpu` profile (no explicit scaling in the file) nothing is changed.
+/// `imx95dpu` and `imx8mp` profiles (no explicit scaling in the file; the
+/// profile reaches the device through [`drm_options`]) nothing is changed.
 /// Checks, commits and events are the inner device's.
 ///
 /// It also keeps the pairs the kernel does not offer ([`NotOffered`]): a
@@ -533,7 +535,7 @@ impl<D> PerPlane<D> {
                 .iter()
                 .map(|p| (p.id, plane_limits(p), p.full_output))
                 .collect(),
-            Profile::Imx95Dpu => Vec::new(),
+            Profile::Imx95Dpu | Profile::Imx8mp => Vec::new(),
         };
         Self {
             inner,
@@ -665,7 +667,7 @@ impl<D: Device> Device for PerPlane<D> {
 /// limits per plane (`plane<id>=up:<hex>/down:<hex>` or `none`).
 pub fn options_word(options: &DrmOptions, x: &XCheck) -> String {
     let scaling = match x.profile {
-        Profile::Imx95Dpu => "profile".to_string(),
+        Profile::Imx95Dpu | Profile::Imx8mp => "profile".to_string(),
         Profile::Generic if x.planes.is_empty() => "none".to_string(),
         Profile::Generic => x
             .planes

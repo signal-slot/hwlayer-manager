@@ -106,6 +106,23 @@ fn imx95dpu_alone_is_fine() {
 }
 
 #[test]
+fn imx8mp_alone_is_fine() {
+    // The imx8mp profile carries the planes' scaling and full-output rules
+    // itself, so its plane lines state neither (as in the Armadillo-X2
+    // trial file crates/composition-fake/tests/data/trial-scenes/
+    // imx8mp-x2.xcheck).
+    let t = format!(
+        "{BASE}profile imx8mp\noutput 1 10 10 60000\n\
+         plane 5 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=premul transforms=-\n"
+    );
+    let x = read(&t).unwrap();
+    assert_eq!(x.profile, Profile::Imx8mp);
+    let text = write(&x).unwrap();
+    assert!(text.contains("\nprofile imx8mp\n"), "{text}");
+    assert_eq!(read(&text).unwrap(), x);
+}
+
+#[test]
 fn edge_field_of_the_profile_line() {
     let out = "output 1 10 10 60000\n";
     // Absent: strict, and the writer leaves it out.
@@ -117,7 +134,7 @@ fn edge_field_of_the_profile_line() {
         ("clip", Edge::Clip),
         ("accept", Edge::Accept),
     ] {
-        for profile in ["generic", "imx95dpu"] {
+        for profile in ["generic", "imx95dpu", "imx8mp"] {
             let t = format!("{BASE}profile {profile} edge={word}\n{out}");
             let x = read(&t).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(x.edge, edge, "{t}");
@@ -213,6 +230,39 @@ fn refuses_profile_with_explicit_constraints() {
     assert_eq!(kind_at(&late, 5), ErrorKind::ProfileConflict);
     // The same constraints with the generic profile are fine.
     let ok = plane("max_source=100x100").replace("imx95dpu", "generic");
+    assert!(read(&ok).is_ok());
+}
+
+#[test]
+fn imx8mp_refuses_explicit_constraints_like_imx95dpu() {
+    // The imx8mp profile sets scaling none and full-output-only on every
+    // non-cursor plane and adds no group, so explicit lines are refused as
+    // under imx95dpu.
+    let plane = |extra: &str| {
+        format!(
+            "{BASE}profile imx8mp\noutput 1 10 10 60000\n\
+             plane 5 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=- transforms=- {extra}\n"
+        )
+    };
+    assert_eq!(
+        kind_at(&plane("scaling=up:0x20000/down:0x8000"), 5),
+        ErrorKind::ProfileConflict
+    );
+    assert_eq!(
+        kind_at(&plane("max_source=100x100"), 5),
+        ErrorKind::ProfileConflict
+    );
+    let group = format!("{}group consumers=any planes=5 capacity=1\n", plane(""));
+    assert_eq!(kind_at(&group, 6), ErrorKind::ProfileConflict);
+    // Profile line after the explicit one is refused as well.
+    let late = format!(
+        "{BASE}output 1 10 10 60000\n\
+         plane 5 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=- transforms=- scaling=none max_source=1x1\n\
+         profile imx8mp\n"
+    );
+    assert_eq!(kind_at(&late, 5), ErrorKind::ProfileConflict);
+    // The same constraints with the generic profile are fine.
+    let ok = plane("max_source=100x100").replace("imx8mp", "generic");
     assert!(read(&ok).is_ok());
 }
 
