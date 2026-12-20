@@ -2,7 +2,7 @@
 
 One page for a board session of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). It lists the merged helpers in the order a session uses them. Command lines, inputs, outputs and exit codes are copied from each tool's README or usage text; for anything more, read that README. Nothing on this page was run for it, and no helper makes a hardware claim by itself. The board steps themselves are in the [NanoPC-T6 runbook](wp5-trial-runbook-nanopc-t6.md).
 
-All Python helpers are standard-library only and run with `-I`. None of them opens debugfs or touches a board: copy the dumps and logs off the board first. The one board-side tool is `weston-units-snapshot.sh` (section 4), which runs on the board and starts and stops nothing; it needs systemd, so a board without it uses the hand snapshot of its runbook.
+All Python helpers are standard-library only and run with `-I`. None of them opens debugfs or touches a board: copy the dumps and logs off the board first. The one board-side tool is `weston-units-snapshot.sh` (section 4), which runs on the board and starts and stops nothing; it needs systemd; a board without systemd uses `compositor-proc-snapshot.sh` (section 13).
 
 ## Order of use
 
@@ -17,7 +17,7 @@ All Python helpers are standard-library only and run with `-I`. None of them ope
 9. `trial-table-fill.py` - fill the `TEST_ONLY` column of the filled-in scene table from the recorded verdicts.
 10. `check-wp5-trial-record.sh` - structural check of the finished record.
 
-Three tools sit outside the session order: `redact-weston-log.test.sh` (section 10, redaction coverage of Weston log lines), `run-script-tests.sh` (section 11, every `scripts/*.test.sh`) and `redact-session-logs.sh` (section 12, run on collected logs before they are committed, with `--user` for the login name).
+On a board without systemd, `compositor-proc-snapshot.sh` (section 13) takes the place of step 4. Four tools sit outside the session order: `redact-weston-log.test.sh` (section 10, redaction coverage of Weston log lines), `run-script-tests.sh` (section 11, every `scripts/*.test.sh`) `redact-session-logs.sh` (section 12, run on collected logs before they are committed, with `--user` for the login name) and `compositor-proc-snapshot.sh` (section 13, the before/after check for boards without systemd).
 
 ## 1. `scripts/wp5-trial-page-skeleton.py` ([README](../scripts/wp5-trial-page-skeleton-README.md))
 
@@ -57,7 +57,7 @@ sh scripts/weston-units-snapshot.sh snapshot FILE [UNIT...]
 sh scripts/weston-units-snapshot.sh compare BEFORE AFTER
 ```
 
-- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing. **Needs systemd:** on a board without systemd, such as the OK3572-C, the script does not apply; the session takes the hand snapshot (plain `sh` files, compared with `diff -u`) described in section 3 and the restore check of the [OK3572-C runbook](wp5-trial-runbook-ok3572.md).
+- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing. **Needs systemd:** on a board without systemd, such as the OK3572-C, the script does not apply; use `compositor-proc-snapshot.sh` (section 13) and the restore check of the [OK3572-C runbook](wp5-trial-runbook-ok3572.md).
 - Inputs: `FILE` is where `snapshot` writes; `UNIT...` defaults to `weston seatd-weston weston-graphical-session greetd`. `--root DIR` (before the command) prefixes `/proc` and `/run`; the test uses it.
 - Output: sorted snapshot lines, one fact per line - per unit `ActiveState`, `SubState`, `UnitFileState`, `missing` or `unavailable`; the default target; the DRM holder (`dri-holder`, names only, `none` if no holder); the run user (`run-user`, names only, `none` if empty). No host names, addresses, serials, PIDs or paths are written; a missing command or directory gives `<key> unavailable`, never a failure. `compare` prints `SAME`, or a unified diff.
 - Exit status: `snapshot` succeeds (0) unless the file cannot be written; `compare` exits 0 on `SAME` and 1 on a diff. Any diff after the units are put back is a restore failure. Note: a snapshot taken while `weston` runs differs by design (state, holders, socket) - take both snapshots with the units at rest.
@@ -152,3 +152,16 @@ sh scripts/run-script-tests.sh --list
 - Inputs: one optional pattern keeps tests whose repository-relative path contains it as a substring or matches it as a shell glob (quote globs); also works with `--list`, which prints the test list only. A pattern matching nothing prints a `note:` line and exits 0.
 - Behaviour: each test runs from the repository root with the interpreter its shebang names (`bash` or `sh`), with `$TMPDIR` pointed at a fresh per-run scratch directory removed on exit. One `PASS`/`FAIL` line per test - a fail is followed by the exit status and the captured output, indented - plus a summary line. Nothing is skipped and nothing is hard-coded.
 - Exit status: 0 when every test passed (zero tests found also exits 0, with a `note:` line); 1 when at least one test failed; 2 for a runner error (unknown option, argument, or no scratch directory). No timeout: a hanging test hangs the runner.
+
+## 13. `scripts/compositor-proc-snapshot.sh` ([README](../scripts/compositor-proc-snapshot-README.md))
+
+```
+sh scripts/compositor-proc-snapshot.sh [--name NAME]... > FILE
+sh scripts/compositor-proc-snapshot.sh --compare BEFORE AFTER
+```
+
+- Purpose: read-only before/after snapshot of the compositor state on a board **without systemd** (e.g. the OK3572-C image), for the same restore check as section 4. Runs ON the board; POSIX sh. It starts and stops nothing and never runs an init script. It takes the place of step 4 of the order of use on such a board; on a systemd board use `weston-units-snapshot.sh`.
+- Inputs: `--name NAME` (repeatable) adds a process or init-script name to look for; give it identically for both snapshots, since it also changes the `initd` lines. `COMPOSITOR_SNAPSHOT_ROOT=DIR` prefixes `/proc` and `/etc` (the test uses it with fixture trees). Snapshot to a file by redirecting stdout; take the first before any compositor is started and the second after it is stopped.
+- Output: sorted lines (`LC_ALL=C`), one fact per line - `process <comm>` for `weston*`, `sway*`, `Xorg`, `matchbox*` and each `--name` (`process none` if there is none); `initd <name> absent` or `executable|not-executable start-link|no-start-link` for `/etc/init.d/<name>`; `dri-holder card|render <comm>` per open DRM fd (`dri-holder none` if no holder). No host names, addresses, user names, PIDs or paths are written; without `/proc` the lines are `proc unavailable` and `dri-holder unavailable`. `--compare` prints `SAME`, or a unified diff.
+- Exit status: the snapshot exits 0; `--compare` exits 0 on `SAME`, 1 on a diff, 2 on a usage error. Any diff after the compositor is stopped is a restore failure. A snapshot taken while the compositor runs differs by design.
+- Test: `sh scripts/run-script-tests.sh compositor-proc-snapshot`.
