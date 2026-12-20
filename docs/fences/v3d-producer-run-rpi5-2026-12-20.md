@@ -258,3 +258,39 @@ later (24131.588 s) (observed 2026-12-20).
 - Still not done on this board: a back-to-back repeat of the probe, the `--ignored`
   composition-fd test, and a readiness-timeout run.
 - No M1 to M3 claim.
+
+## End state (ssh check, 2026-12-20)
+
+This check was taken by a **later session** on 2026-12-20 (board `date -u`:
+`Sun 20 Dec 22:34:30 UTC 2026`), after the run above and after its cleanup; it is not the run's
+own closing check. The session was read-only: no reboot, no package, no boot-config or display
+change, and the `display-guard.sh` copy used for it was removed from the board's `/tmp` again.
+
+Over ssh (observed 2026-12-20), verbatim:
+
+```
+$ uname -r
+6.18.50+rpt-rpi-2712
+$ uptime
+ 07:34:10 up  9:45,  1 user,  load average: 0.05, 0.02, 0.00
+$ cat /proc/sys/kernel/random/boot_id
+c8112521-c672-4b39-801d-0ddce62afe21
+$ systemctl is-system-running
+running
+```
+
+- **Kernel.** `6.18.50+rpt-rpi-2712`, the same kernel as recorded on this page and on the
+  2026-12-19 pages (observed 2026-12-20).
+- **No reboot since the run (inferred from the two uptime readings).** This check found the board
+  up 9:45, against about 6.7 hours (uptime counter 24040 to 24170 s) during the run: the counter
+  has only grown between the run and this check. The boot id above belongs to this boot.
+- **System state.** `systemctl is-system-running` is `running`; default target
+  `multi-user.target`, `getty@tty1.service` `active`, and no display-manager, compositor or kiosk
+  unit enabled (observed 2026-12-20), as before the run.
+- **No DRM master held.** `fuser` on `/dev/dri/card0`, `/dev/dri/card1` and
+  `/dev/dri/renderD128` found no process holding any of them, and `pgrep` found no `drm-harness`
+  process (observed 2026-12-20).
+- **Display-guard verdict.** This repository's `scripts/display-guard.sh`, copied to the board's
+  `/tmp` for the check, printed nothing for `detect` and exited 0: no active display unit. This is
+  the same state the run's stop and restore steps reported as `DISPLAY-GUARD none` (observed
+  2026-12-20). The board is left as found.
