@@ -23,7 +23,7 @@ OVERALL <verdict>
 ```
 
 - access: `lease` (a `lease route=` record), `master` (an `output` record without a lease, or Weston's
-  `Output '...' enabled`), `none`. A Weston log with `using imported DRM device fd` and an enabled output, and no
+  `Output '...' enabled`), `none`. A Weston log with a `--drm-lease` command line (or `using imported DRM device fd`) and an enabled output, and no
   `Could not get DRM lease`, is `lease` (see Lessee Weston).
 - commits: count of `commit` and `modeset` records; one with `result=` other than `ok` or an `error=` field, or a
   text `commit failed`, counts as fail. `n/a` when no record shows commits (a compositor log, for example).
@@ -42,14 +42,27 @@ CASE lines for the split (as the CM4 record does).
 ## Lessee Weston (WP5-07, OK3572-C plan)
 
 A Weston 15.0.x with the AGL drm-lease patches, started as `weston --drm-lease=<name>`, gets its fd from
-libdlmclient. Phrases, tag `read from source` (Weston 15.0.0, kms.c `init_kms_caps`, and
-`docs/agl-drm-lease-patches-source.md` rows 3-5); **not yet observed on the board**:
+libdlmclient. Strings below are `read from source` (meta-agl 3cb893411904, patch files under
+`meta-agl-drm-lease/recipes-graphics/weston/weston/`, line numbers are lines of the patch file; Weston 15.0.2
+`frontend/main.c`); **not yet observed on the board**:
 
-- `using imported DRM device fd`: the upstream line `using %s` (device name) with the name the patch gives an
-  imported fd. The combination is inferred from those two sources. Fallback prints `using /dev/dri/cardN`.
-- `Could not get DRM lease <name>`: the patch's failure log; Weston then opens the card itself.
+- Lease acquired: the patches log **nothing**. `0002-Add-DRM-lease-support.patch` line 72 is the only
+  `weston_log` they add for leases (failure). The name `imported DRM device fd` (`0001-backend-drm-Add-method-to-import-DRM-fd.patch`
+  line 170) is passed to `drm_backend_update_kms_device()` and is never printed on success; Weston 15.0.2 has
+  no `using <device>` line either. It shows only in failures such as `couldn't get sysnum for device imported DRM
+  device fd` (0001 line 100) and `Failed to create heads for imported DRM device fd`. So the earlier phrase
+  `using imported DRM device fd` is not a real Weston line; it is kept only for the synthetic `lessee-weston.log`.
+- Lease evidence on the success path: Weston's own startup line `Command line: <argv>` (Weston 15.0.2
+  `frontend/main.c`, `weston_log("Command line: %s\n", cmdline)`) carries the option the patch adds
+  (`0002` line 170 `"drm-lease"`, usage text line 153 `--drm-lease=lease`). `WESTON_IMPORTED` matches
+  `Command line:` followed by `--drm-lease=NAME` (or `--drm-lease NAME`). This shows the lease was asked for, and
+  with no `Could not get DRM lease` that it was not refused; that the fd was used is inferred.
+- Lease failed: `Could not get DRM lease <name>` (`0002` line 72, `frontend/drm-lease.c`); Weston then opens the
+  card itself. Note `0002` lines 65-71 read `drm_fd` uninitialised when `dlm_get_lease()` returns NULL, so the
+  failure may log or not.
+- Lines carry Weston's timestamp prefix `[hh:mm:ss.mmm] `; the fixture `lessee-weston-agl.log` uses it.
 
-Classification: imported-fd line plus `Output '...' enabled` gives `access=lease`. `Could not get DRM lease` adds
+Classification: imported-fd line or `--drm-lease` command line, plus `Output '...' enabled` gives `access=lease`. `Could not get DRM lease` adds
 error token `LEASE` and the client is then `master` if its output came up. Verdict: a case with a `LEASE` token is
 `COEXIST-INCOMPLETE` (the lease was not obtained, so no coexistence was tested), unless the fallback also hit an
 access error (`EBUSY`, `drmSetMaster failed`, `failed to create compositor`, ...), which gives

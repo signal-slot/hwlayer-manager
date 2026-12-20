@@ -32,10 +32,12 @@ ERRNOS = (
 MASTER_FAIL = re.compile(r"failed to (become|set|acquire)[^\n]*master|drmSetMaster failed|"
                          r"failed to create compositor", re.I)
 WESTON_UP = re.compile(r"Output '[^']+' enabled")
-# Read from Weston 15.0.0 + AGL drm-lease patches (not yet observed on the board): the DRM backend
-# prints "using <device name>" (kms.c init_kms_caps); the patch names an imported lease fd
-# "imported DRM device fd"; a failed lease logs "Could not get DRM lease <name>" (compositor/drm-lease.c).
-WESTON_IMPORTED = re.compile(r"\busing imported DRM device fd\b")
+# Read from Weston 15.0.2 + the AGL drm-lease patches (meta-agl 3cb893411904), not yet observed on the board:
+# the patch logs nothing on success. Its name "imported DRM device fd" only appears in failure lines, and
+# Weston 15 has no "using <device>" line. What a lessee Weston does log is "Command line: ... --drm-lease=NAME"
+# (frontend/main.c). The old synthetic phrase "using imported DRM device fd" is kept for the earlier fixture.
+# A failed lease logs "Could not get DRM lease <name>" (patch 0002, frontend/drm-lease.c).
+WESTON_IMPORTED = re.compile(r"\busing imported DRM device fd\b|\bCommand line:.*\s--drm-lease(=|\s+)\S")
 LEASE_FAILED = re.compile(r"Could not get DRM lease\b")
 LEASE_REFUSED = re.compile(r"drmModeCreateLease failed|Can't fulfill lease request|lease refused", re.I)
 KV = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S*)')

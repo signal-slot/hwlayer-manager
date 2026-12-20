@@ -50,6 +50,11 @@ run --case lessee --client weston=$fx/lessee-weston.log --client harness=$fx/ord
 rcis 0 "lessee weston exit 0"
 has "weston=lease(commits ok=n/a fail=n/a errors=-) harness=lease(commits ok=1 fail=0 errors=-) dlm=not-given RESULT COEXIST-OK" "lessee weston line"
 
+# AGL patch, success path: only the command line shows the lease (patch 0002 logs nothing on success)
+run --case agl --client weston=$fx/lessee-weston-agl.log --client harness=$fx/order2-hdmi.log
+rcis 0 "agl lessee exit 0"
+has "weston=lease(commits ok=n/a fail=n/a errors=-) harness=lease(" "agl lessee line"
+
 run --case plain --client weston=$fx/master-weston.log --client harness=$fx/order2-hdmi.log
 has "weston=master(" "plain weston stays master"
 
