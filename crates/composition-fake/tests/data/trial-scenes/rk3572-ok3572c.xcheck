@@ -5,17 +5,27 @@
 # The origin, output, plane and format lines below are copied unchanged from
 # tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck, whose source is
 # the fresh read-only probe of 2026-12-13 (docs/liftoff-board-ok3572-c-2026-12-13/probe.txt,
-# Forlinx kernel 6.12.58, driver rockchip). Only the header comments are replaced.
+# Forlinx kernel 6.12.58, driver rockchip). Only the header comments are
+# replaced, and the two Cluster plane lines carry the 2026-12-20 correction
+# (next bullet); the topology file still has the pre-fix values.
 #  - observed 2026-12-13: plane ids, kinds, outputs masks, zpos range 0..9,
 #    alpha, blend list, linear formats, CRTC 94 (HDMI-A-1, 1920x1080 @ 60 Hz)
 #    and CRTC 141 (DSI-1, 1024x600 @ 56.059 Hz).
 #  - read from source (docs/rk3572-display-source.md Q1), NOT observed:
-#    transforms, scaling, max_source. Not measured on this kernel.
+#    transforms, scaling, max_source. Not measured on this kernel. Corrected
+#    2026-12-20 on the two Cluster planes (findings C1 and C3 of
+#    docs/rk3572-vop2-atomic-check-source.md section 5): down scaling 4x -> 8x
+#    and flip_h dropped from transforms, per that source note and the
+#    2026-12-14 TEST_ONLY runs (docs/rk3572-vop2-session-2026-12-14.md
+#    section 3). Fix record: docs/wp5-trial-scenes-ok3572.md section 6.
 #  - Cluster planes 149 and 167 list only 6 AFBC pairs (0x800000000000022) because
-#    the probe prints at most 32 pairs per plane. Other AFBC modifiers observed
-#    2026-12-14 (docs/rk3572-vop2-session-2026-12-14.md, 16 AFBC 32x8 variants)
-#    are not listed here: not measured by that probe, so advise may refuse a
-#    modifier the kernel accepts.
+#    the probe prints at most 32 pairs per plane. The full IN_FORMATS blob of
+#    2026-12-14 (docs/rk3572-vop2-session-2026-12-14/props-before.txt: 20
+#    modifiers, 537 pairs on a Cluster) is NOT listed here (finding C2, open):
+#    the engine's per-plane format list holds at most 32 pairs (composition-core
+#    MAX_FORMATS) and these planes already use all 32, so listing more pairs
+#    needs an engine change. Advise may refuse a modifier the kernel accepts.
+#    Open list: docs/wp5-trial-scenes-ok3572.md sections 5 and 6.
 #  - full_output=0 and no group line: not measured / not documented.
 #  - zpos_now: probe values of 2026-12-13 (Weston-less state), not a compositor's.
 #  - The image's Weston 14.0.2 drives both outputs (scout 2026-12-19); scenes use
@@ -110,8 +120,8 @@ plane 106 kind=primary outputs=0x2 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,pre
 
 # Cluster0-win0 (inferred from type, outputs and format list; NAME bit 4, observed 2026-12-13); probe (observed 2026-12-13): reaches outputs 94 and 141
 # zpos_now=1: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
-# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cluster: up 8 / down 4, max input 4096x4096 (win0), rotation REFLECT_X and REFLECT_Y); not observed.
-plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table; corrected 2026-12-20 (docs/rk3572-vop2-atomic-check-source.md): down 4 -> 8 (C1: the atomic check passes min 1/8, max 8 to every window with a scaler; the table's down 4 is the SCALE_RATE advice to userspace, not a check limit; TEST_ONLY 1/8..8 and real 4x/6x downscale PASS observed 2026-12-14, docs/rk3572-vop2-session-2026-12-14.md section 3) and flip_h dropped (C3: REFLECT_X on a linear Cluster buffer is refused -EINVAL "Unsupported linear rotation", atomic-check-source R2; flip_h on an AFBC buffer is accepted per R2 but the model has no buffer-conditional transform, so it is not claimed); max input 4096x4096 (win0), rotation REFLECT_Y kept; not observed otherwise.
+plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
   format XR30 0x0
   format AR30 0x0
   format XB30 0x0
@@ -147,8 +157,8 @@ plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,pre
 
 # Cluster1-win0 (inferred from type, outputs and format list; NAME bit 16, observed 2026-12-13); probe (observed 2026-12-13): reaches outputs 94 and 141
 # zpos_now=4: the plane's current zpos in the raw probe (observed 2026-12-13); zpos range 0..9 observed.
-# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table (Cluster: up 8 / down 4, max input 4096x4096 (win0), rotation REFLECT_X and REFLECT_Y); not observed.
-plane 167 kind=overlay outputs=0x3 zpos=0..9 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+# transforms, scaling, max_source: read from source, docs/rk3572-display-source.md Q1 windows table; corrected 2026-12-20 (docs/rk3572-vop2-atomic-check-source.md): down 4 -> 8 (C1: the atomic check passes min 1/8, max 8 to every window with a scaler; the table's down 4 is the SCALE_RATE advice to userspace, not a check limit; TEST_ONLY 1/8..8 and real 4x/6x downscale PASS observed 2026-12-14, docs/rk3572-vop2-session-2026-12-14.md section 3) and flip_h dropped (C3: REFLECT_X on a linear Cluster buffer is refused -EINVAL "Unsupported linear rotation", atomic-check-source R2; flip_h on an AFBC buffer is accepted per R2 but the model has no buffer-conditional transform, so it is not claimed); max input 4096x4096 (win0), rotation REFLECT_Y kept; not observed otherwise.
+plane 167 kind=overlay outputs=0x3 zpos=0..9 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
   format XR30 0x0
   format AR30 0x0
   format XB30 0x0

@@ -1,5 +1,6 @@
 # Frame file for tools/liftoff-crosscheck: the advice of composition_core::advise for rk3572-ok3572c-terminal-glmark.scene (see docs/wp5-trial-scenes-ok3572.md),
 # so a board session can run the kernel's TEST_ONLY on it. Topology: copied unchanged from rk3572-ok3572c.xcheck (observed 2026-12-13), comments dropped.
+# Topology refresh 2026-12-20: the two Cluster planes (149, 167) of the topology below now carry transforms=normal,flip_v and scaling=up:0x80000/down:0x80000 (previously flip_h listed and down 4x), keeping this file a copy of the updated rk3572-ok3572c.xcheck; per findings C1 and C3 of docs/rk3572-vop2-atomic-check-source.md section 5 and the 2026-12-14 TEST_ONLY runs (docs/rk3572-vop2-session-2026-12-14.md section 3). Buffers, layers and the advice are unchanged; fix record: docs/wp5-trial-scenes-ok3572.md section 6.
 # Buffer sizes, formats and modifiers come from the scene file, not from real client buffers (not observed).
 # Every layer of the scene is a layer of the frame; the planner (liftoff side and core side) assigns the planes. No frame was run on a board.
 xcheck 1
@@ -72,7 +73,7 @@ plane 106 kind=primary outputs=0x2 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,pre
   format UYVY 0x0
   format VU24 0x0
 
-plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
   format XR30 0x0
   format AR30 0x0
   format XB30 0x0
@@ -106,7 +107,7 @@ plane 149 kind=overlay outputs=0x3 zpos=0..9 zpos_now=1 alpha=1 blend=opaque,pre
   format XR24 0x800000000000022
   format AR24 0x800000000000022
 
-plane 167 kind=overlay outputs=0x3 zpos=0..9 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_h,flip_v scaling=up:0x80000/down:0x40000 max_source=4096x4096 full_output=0
+plane 167 kind=overlay outputs=0x3 zpos=0..9 zpos_now=4 alpha=1 blend=opaque,premul,coverage transforms=normal,flip_v scaling=up:0x80000/down:0x80000 max_source=4096x4096 full_output=0
   format XR30 0x0
   format AR30 0x0
   format XB30 0x0
