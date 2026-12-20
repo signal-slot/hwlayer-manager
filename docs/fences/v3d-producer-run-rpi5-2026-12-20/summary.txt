@@ -1,0 +1,21 @@
+source: v3d
+
+| item | name | result | counted as | details |
+|---|---|---|---|---|
+| probe | ident | PASS | PASS | gen=71 csd=1 cpu_queue=1 multisync=1 reset_counter=0 |
+| probe | calibrate | PASS | PASS | block_bytes=4096 segment_us=9.0 segments=1668715 runout_ms_expected=15000 |
+| probe | hold | PASS | PASS | held_ms=5000 status=0 |
+| probe | cpu-release | PASS | PASS | signal_ms=1.153 status=1 |
+| probe | progress | PASS | PASS | held_ms=5000 resets=0 |
+| probe | runout | PASS | PASS | runout_ms=14976 expected_ms=15000 floor_ms=12000 status=1 resets=0 |
+| probe | stall-status | PASS | PASS | error_ms=967 status=-125 resets=1 |
+| probe | after-stall | PASS | PASS | signal_ms=1.154 status=1 |
+| F1 | fence-hold | PASS | PASS | no latch for 5000 ms, frame A kept on its planes |
+| F2 | fence-signal | PASS | PASS | presented after signal n=20 median_ms=10.0 max_ms=10.1 violations=0 |
+| F3a | fence-error | PASS | PASS | errored fence (errno 125): frame B dropped, frame A kept on its planes |
+| F3b | fence-badfd | PASS | PASS | refused before commit, frame A stayed: negative=errno 22; closed=errno 22; not-sync-file=errno 22 |
+| F4 | fence-timeout | PASS | PASS | below L=2500ms: timeout_reported=yes latched_after_signal=yes second_timeout=no; above L=10000ms: timeout_reported=no latched_after_signal=yes second_timeout=no |
+| implicit-hold | implicit-hold | PASS | PASS | no latch for 5000 ms with an unsignalled implicit write fence, frame A kept on its planes; B latched 9.220 ms after the signal |
+| implicit-override | implicit-override | PASS | PASS | frame B latched 17.073 ms after the commit with a signalled IN_FENCE_FD while the implicit write fence was unsignalled: the explicit fence overrides it |
+
+V3D_RUN_VERDICT PASS v3d source, 8 probe checks and 7 scenarios PASS
