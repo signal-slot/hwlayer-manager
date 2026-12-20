@@ -144,7 +144,8 @@ pub struct CoreSide {
 
 impl CoreSide {
     /// Builds capabilities from `x`. `profile imx95dpu` calls
-    /// `DriverProfile::Imx95Dpu.apply`; `generic` applies nothing. The
+    /// `DriverProfile::Imx95Dpu.apply` and `profile imx8mp` calls
+    /// `DriverProfile::Imx8mpLcdifv3.apply`; `generic` applies nothing. The
     /// reader guarantees that a profile never meets explicit constraints.
     pub fn new(x: &XCheck) -> Result<Self, BuildError> {
         let mut caps = Capabilities::default();
@@ -224,6 +225,7 @@ impl CoreSide {
         match x.profile {
             Profile::Generic => {}
             Profile::Imx95Dpu => DriverProfile::Imx95Dpu.apply(&mut caps),
+            Profile::Imx8mp => DriverProfile::Imx8mpLcdifv3.apply(&mut caps),
         }
         let buffers = XBuffers(
             x.buffers

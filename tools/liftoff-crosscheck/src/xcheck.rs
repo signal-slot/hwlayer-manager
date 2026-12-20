@@ -13,8 +13,8 @@
 //! lines and closed by `end`). The writer emits exactly this order.
 //!
 //! Refusals (all carry the line number): no `xcheck 1` header; no `origin`; a
-//! `N..M` zpos without `zpos_now=`; `profile imx95dpu` together with explicit
-//! `scaling=`, `max_source=` or `group` lines; more outputs, planes, formats
+//! `N..M` zpos without `zpos_now=`; `profile imx95dpu` or `imx8mp` together
+//! with explicit `scaling=`, `max_source=` or `group` lines; more outputs, planes, formats
 //! per plane, buffers, groups or layers per frame than the limits of
 //! [`composition_core::limits`]; duplicate ids; references to unknown ids.
 //!
@@ -98,6 +98,10 @@ pub enum Profile {
     Generic,
     /// `DriverProfile::Imx95Dpu`.
     Imx95Dpu,
+    /// `DriverProfile::Imx8mpLcdifv3` (i.MX8M Plus LCDIFv3, Armadillo-X2):
+    /// scaling none and full-output-only on every non-cursor plane, no
+    /// resource group added.
+    Imx8mp,
 }
 
 /// What the fake kernel does with a destination that crosses or leaves the
@@ -323,8 +327,8 @@ pub enum ErrorKind {
     MissingOrigin,
     /// A `N..M` zpos without `zpos_now=`.
     RangeZposWithoutNow,
-    /// `profile imx95dpu` together with explicit `scaling`, `max_source`
-    /// or `group` lines.
+    /// `profile imx95dpu` or `imx8mp` together with explicit `scaling`,
+    /// `max_source` or `group` lines.
     ProfileConflict,
     /// More of something than the engine can hold.
     Limit {
@@ -363,7 +367,7 @@ impl fmt::Display for Error {
             }
             ErrorKind::ProfileConflict => write!(
                 f,
-                "`profile imx95dpu` cannot be combined with explicit scaling, max_source or group lines"
+                "`profile imx95dpu` or `imx8mp` cannot be combined with explicit scaling, max_source or group lines"
             ),
             ErrorKind::Limit { what, max } => write!(f, "more than {max} {what}"),
             ErrorKind::Duplicate(s) => write!(f, "duplicate {s}"),
@@ -673,8 +677,12 @@ impl Reader {
             return err(line, ErrorKind::UnterminatedFrame);
         }
         let profile = self.profile.map_or(Profile::Generic, |(_, p)| p);
-        if let (Some((pline, Profile::Imx95Dpu)), Some(eline)) = (self.profile, self.first_explicit)
-        {
+        // The profiles that set the planes' scaling and full-output rules
+        // themselves refuse a file that states them explicitly.
+        let profiled = self
+            .profile
+            .filter(|(_, p)| matches!(p, Profile::Imx95Dpu | Profile::Imx8mp));
+        if let (Some((pline, _)), Some(eline)) = (profiled, self.first_explicit) {
             return err(pline.max(eline), ErrorKind::ProfileConflict);
         }
         Ok(XCheck {
@@ -735,7 +743,13 @@ impl Reader {
         let p = match name {
             "generic" => Profile::Generic,
             "imx95dpu" => Profile::Imx95Dpu,
-            _ => return syntax(line, "bad profile (want generic or imx95dpu)"),
+            // i.MX8M Plus LCDIFv3 (imx-drm), as on the Armadillo-X2: the
+            // profile sets scaling none and full-output-only on every
+            // non-cursor plane (crates/composition-drm/src/profile/imx8mp.rs),
+            // so the plane lines carry neither field, as trial_advise reads
+            // it (crates/composition-fake/examples/trial_advise.rs).
+            "imx8mp" => Profile::Imx8mp,
+            _ => return syntax(line, "bad profile (want generic, imx95dpu or imx8mp)"),
         };
         self.edge = match edge {
             None | Some("edge=strict") => Edge::Strict,
@@ -1217,6 +1231,7 @@ pub fn write(x: &XCheck) -> Result<String, Error> {
     let profile = match x.profile {
         Profile::Generic => "generic",
         Profile::Imx95Dpu => "imx95dpu",
+        Profile::Imx8mp => "imx8mp",
     };
     let edge = match x.edge {
         Edge::Strict => "",

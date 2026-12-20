@@ -364,6 +364,7 @@ fn profile_word(p: Profile) -> &'static str {
     match p {
         Profile::Generic => "generic",
         Profile::Imx95Dpu => "imx95dpu",
+        Profile::Imx8mp => "imx8mp",
     }
 }
 
