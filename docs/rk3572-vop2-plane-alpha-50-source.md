@@ -97,8 +97,115 @@ that page).
 The numbers differ in both columns. The RK3588 explanation does not carry
 over to this result (inferred). The RK3572 runs a Rockchip vendor kernel, not
 mainline, so even a matching mainline reading would carry over only as
-inferred; the vendor source is not read here. Reading the vendor alpha path
-is left to a follow-up section of this note (not measured).
+inferred; the vendor alpha path is read in section 4a (read from source).
+
+## 4a. Vendor kernel alpha path (read from source)
+
+Tree: Rockchip vendor kernel `rockchip-linux/kernel`, branch `develop-6.12`,
+commit `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2`, the pin of
+[`rk3572-vop2-rotate-tiled-source.md`](rk3572-vop2-rotate-tiled-source.md).
+That commit's Makefile says 6.12.69, newer than the board's 6.12.58 (observed
+2026-12-19); Forlinx's own tree was not fetched, so whether the board kernel
+equals this commit in the functions below is **not measured**. One file read,
+`drivers/gpu/drm/rockchip/rockchip_drm_vop2.c` (20194 lines, sha256 first 16
+hex `d52e1faab40ddb8f`), fetched as a single raw file; grep plus targeted
+ranges only, no clone. No header was needed.
+
+**Functions** (read from source, file above, pinned commit):
+
+| Function | Line | Role |
+|---|---|---|
+| plane state update | 7706 | `vpstate->global_alpha = pstate->alpha >> 8;` so 0x8000 becomes 0x80 |
+| `is_alpha_support` | 3060 | pixel alpha only for ARGB/ABGR formats; XRGB8888 is false |
+| `vop2_parse_alpha` | 13536 | turns an alpha config into the four `*_ctrl` words |
+| `vop2_setup_cluster_alpha` | 13614 | cluster-internal mix (RK3572 calls it at 15628 in single-window mode) |
+| `vop3_setup_alpha` | 14143 | layer-mixer registers; RK3572 is not `is_vop3()`-excluded (excluded only RK3568, RK3588, line 1388) and the call is at 15574 |
+
+**Excerpts** (read from source; line numbers at the pin):
+
+```
+7706   vpstate->global_alpha = pstate->alpha >> 8;
+13549  if (!alpha_config->src_pixel_alpha_en)
+13550          alpha->src_color_ctrl.bits.blend_mode = ALPHA_GLOBAL;
+13559  if (alpha->src_color_ctrl.bits.blend_mode == ALPHA_GLOBAL) {
+13560          ... .color_mode = src_color_mode;  .factor_mode = SRC_FAC_ALPHA_SRC_GLOBAL;
+13577  alpha->dst_color_ctrl.bits.factor_mode = ALPHA_SRC_INVERSE;
+13648  src_glb_alpha_val = 0;                       /* one-window cluster */
+13649  dst_glb_alpha_val = bottom_win_vpstate->global_alpha;
+13692  alpha_config.dst_premulti_en = false;/* always transfer to premulti alpha */
+13700-13703  if (!dst_win_premulti_en && dst_pixel_alpha_en) ... PER_PIX_GLOBAL;
+              else alpha.dst_color_ctrl.bits.blend_mode = ALPHA_GLOBAL;
+14231-14232  src_premulti_en = true; src_glb_alpha_value = 0xff;  /* cluster window, i == 1 */
+14237  alpha_config.src_pixel_alpha_en = pixel_alpha_en;
+```
+
+(Each line number was checked against the fetched file with `sed -n`.)
+
+**What the source says** (read from source):
+
+- `PIXEL_NONE` and `PREMULTI` both count as pre-multiplied
+  (`vop3_setup_alpha`, `vop2_setup_cluster_alpha`); only `COVERAGE` does
+  not. The harness log shows `blend=Opaque` (page row, observed
+  2026-12-20), which here is the pre-multiplied branch.
+- The dst factor is always `ALPHA_SRC_INVERSE` (13577): the destination
+  weight is `1 - A_src`, where `A_src` is the source alpha of that mixer
+  stage.
+- **Case A, top plane is a Cluster window** (the 2026-12-20 page calls
+  plane 149 Cluster0; this note does not confirm that). The global alpha is
+  consumed inside the cluster: with one window `src_glb_alpha = 0` and
+  `dst_glb_alpha = global_alpha` (13648-13649), the dst colour is scaled by
+  the global alpha once and sent on as pre-multiplied data (13692, 13700-13703).
+  In the layer mixer the cluster is then treated as already pre-multiplied
+  with global 0xff (14231-14232). For XRGB8888, `is_alpha_support` is false, so
+  `src_pixel_alpha_en` is false and `vop2_parse_alpha` picks `ALPHA_GLOBAL`
+  with value 0xff (13549, 14237): `A_src = 1`, destination weight
+  `1 - 1 = 0`.
+- **Case B, top plane is an Esmart window.** The global alpha goes to the
+  mixer: `src_glb_alpha = 0x80`, `ALPHA_GLOBAL`, `ALPHA_SRC_INVERSE`
+  (13559-13577), so the destination weight is 0.5.
+
+**Answer to single or double** (inferred from the above):
+
+- No path on this source applies the plane alpha to the source twice. In
+  case A the alpha scales the colour once (in the cluster); the layer mixer
+  gets global 0xff. In case B it enters the mixer once. So about 50%, not
+  about 25%. The mainline RK3588 `Ag^2 Cs` reading does not appear here
+  (inferred).
+- Case A also gives destination weight 0 in the layer mixer for an XRGB
+  buffer: source 0.5 Cs, background 0. That is exactly the measured pattern,
+  red R 108 over black and no green in the overlap (inferred; observed
+  2026-12-20 numbers in section 1). Case B would show green at 0.5, which
+  was not measured.
+- This matches (108, 12, 23) in the red level and in the missing green
+  (inferred). It supports the section 3 row "source weight 0.5, destination
+  weight 0" over "no green in the frame". It does not exclude the frame
+  explanation, because one KVM shot cannot (inferred).
+
+**Not settled / not measured:**
+
+- Whether plane 149 is a Cluster window on RK3572 (the case A premise):
+  not measured here; the one-line check is the plane type table in the same
+  file, which was not read (outside the alpha path).
+- The exact hardware meaning of `SRC_FAC_ALPHA_SRC_GLOBAL` with
+  `ALPHA_SRC_PRE_MUL` (whether the mixer multiplies the source by the global
+  alpha again in case B): not settled from this file; no register
+  documentation was read.
+- Whether the board's Forlinx kernel equals this commit in these functions:
+  not measured.
+- The blue 23: still unexplained.
+
+## 4b. Comparison with the mainline reading
+
+[`rk3588-vop2-plane-alpha-source-2026-12-14.md`](rk3588-vop2-plane-alpha-source-2026-12-14.md)
+reads mainline `v6.18` as `ALPHA_GLOBAL` with `ALPHA_SRC_NO_PRE_MUL` and
+`SRC_FAC_ALPHA_SRC_GLOBAL` for a plane without pixel alpha (quoted from that
+page, not re-read). The vendor RK3572 path differs in two ways (inferred):
+`PIXEL_NONE` selects the pre-multiplied colour mode (not `NO_PRE_MUL`), and a
+Cluster window's global alpha is applied in a separate cluster stage that
+forces a `ALPHA_GLOBAL` 0xff source in the layer mixer. Hence the mainline
+double application has no counterpart in the vendor code read here, and the
+RK3588 measurement (52 over black) and RK3572 measurement (108) can both be
+consistent with their own sources (inferred).
 
 ## 5. Proposed rerun (a proposal, not a claim; later board session)
 
