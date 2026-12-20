@@ -45,37 +45,55 @@ fn rk3588_gives_a_table_for_both_scenes() {
 fn rk3588_trial_scenes_advice_is_pinned() {
     let caps = parse_caps(RK3588).unwrap();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/trial-scenes");
-    let expect: [(&str, &[&str]); 7] = [
-        ("fullscreen-afbc", &["plane 33 (zpos 0)"]),
-        ("fullscreen-linear", &["plane 57 (zpos 0)"]),
-        ("gears-single", &["plane 57 (zpos 0)"]),
+    // (scene, [(view, plane cell)]) from docs/wp5-trial-nanopc-t6-2026-12-19.md §6.
+    type Views = &'static [(&'static str, &'static str)];
+    let expect: [(&str, Views); 7] = [
+        ("fullscreen-afbc", &[("full", "plane 33 (zpos 0)")]),
+        ("fullscreen-linear", &[("full", "plane 57 (zpos 0)")]),
+        ("gears-single", &[("gears", "plane 57 (zpos 0)")]),
         (
             "gears-trio",
             &[
-                "plane 57 (zpos 0)",
-                "plane 63 (zpos 1)",
-                "plane 69 (zpos 2)",
+                ("es2gears", "plane 57 (zpos 0)"),
+                ("eglgears", "plane 63 (zpos 1)"),
+                ("egltri", "plane 69 (zpos 2)"),
             ],
         ),
-        ("shm-window", &["plane 57 (zpos 0)"]),
+        ("shm-window", &[("shm", "plane 57 (zpos 0)")]),
         (
             "translucent-panel",
-            &["plane 57 (zpos 0)", "plane 63 (zpos 1)"],
+            &[
+                ("desktop", "plane 57 (zpos 0)"),
+                ("panel", "plane 63 (zpos 1)"),
+            ],
         ),
-        ("video-nv12", &["plane 57 (zpos 0)", "plane 63 (zpos 1)"]),
+        (
+            "video-nv12",
+            &[
+                ("desktop", "plane 57 (zpos 0)"),
+                ("video", "plane 63 (zpos 1)"),
+            ],
+        ),
     ];
-    for (name, planes) in expect {
+    for (name, views) in expect {
         let text = std::fs::read_to_string(dir.join(format!("rk3588-{name}.scene"))).unwrap();
         let scene = parse_scene(&text).unwrap();
         assert_eq!(scene.output, Some(81), "{name}");
         let out = render(&caps, &scene, true).unwrap();
-        for p in planes {
-            assert!(out.contains(&format!("| {p} |")), "{name}: {p}\n{out}");
+        for (view, cell) in views {
+            let row = out
+                .lines()
+                .find(|l| l.starts_with(&format!("| {view} |")))
+                .unwrap_or_else(|| panic!("{name}: no row for {view}\n{out}"));
+            assert!(row.contains(&format!("| {cell} |")), "{name}/{view}: {row}");
         }
+        let n = views.len();
         assert!(
-            out.contains(&format!("promoted: {n} of {n} views", n = planes.len())),
+            out.contains(&format!("promoted: {n} of {n} views")),
             "{name}\n{out}"
         );
+        // No renderer fallback: nothing is composed.
+        assert!(out.contains("compose run: none"), "{name}\n{out}");
         let frames = dir.join(format!("rk3588-{name}.frames.xcheck"));
         let f = std::fs::read_to_string(frames).unwrap();
         let layers = text.lines().filter(|l| l.starts_with("layer ")).count();
