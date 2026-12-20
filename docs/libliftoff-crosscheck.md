@@ -189,3 +189,32 @@ Order of work (proposal): (a) `xcheck` reader and converter from probe text, wit
 Open decisions for the project owner: whether the Rust side answers the test commits (one model) or the model is written twice; whether a harness may later join the workspace; whether libliftoff may ever be vendored.
 
 Non-claims: no result of this design is known. Whether the two planners agree, how often, and on which frames is **not measured**.
+
+## 10. `real`: AFBC frame-layer buffers (opt-in, added 2026-12-20)
+
+Host-only addition; **not run on a board** when written. Source: `tools/liftoff-crosscheck/src/real.rs` (`buffer_path`, `afbc_layout`, `Device::add_afbc_buffer`, `Device::offered`, `PerPlane`), wired in `src/main.rs`.
+
+`liftoff-crosscheck real` makes one framebuffer per `buffer` line for its `TEST_ONLY` checks. By default these are linear dumb buffers (two-plane YUV as one dumb buffer imported again as a DMA-BUF), and a buffer with any other modifier is not made: its frames are `skipped=buffer-<id>-not-made`. That is unchanged unless the frame file asks for AFBC.
+
+**How to request an AFBC buffer.** Put the C real driver's directive in the frame file, after `origin`/`profile` and before the first `frame` (the reader refuses it elsewhere, once only), and give the `buffer` line the Arm AFBC modifier the scene names:
+
+```
+liftoff-afbc-layers on
+buffer 1 1920 1080 XR24 0x0800000000000051
+```
+
+`0x0800000000000051` is AFBC 16x16 with YTR and SPARSE, what Mesa gives EGL clients on RK3588 (`docs/rk3588-mesa-modifier-source.md`); the trial scene `rk3588-fullscreen-afbc` names `0x0800000000000001` (16x16 alone). The frame file is the only switch, for this leg and for `c/real/driver_real.c` (`c/real/PROTOCOL-real.md`, "AFBC frame-layer opt-in"), so one file gives both legs the same buffers. There is no command-line flag. With `off` or without the line, `real` makes exactly the buffers it made before and its result file has no new header line.
+
+With the line on, a buffer is made as AFBC when its modifier is Arm AFBC (vendor `0x08`, type AFBC), the block size is 16x16 or 32x8, `TILED` is not set, and the format is a single-plane 32 bpp RGB one (XR24 AR24 XB24 AB24 RX24 RA24 BX24 BA24 XR30 AR30 XB30 AB30). Other flag bits (YTR, SPARSE, SPLIT, CBR, ...) are passed to the kernel as given. Linear buffers stay linear. An Arm AFBC buffer outside those rules is not made, with the note `no AFBC layout for ...`; any other non-linear modifier is refused as before.
+
+**Buffer size.** The same arithmetic as the C driver's `afbc_layout` and the kernel's `drm_gem_afbc_min_size` (`docs/liftoff-afbc-composition-buffer-design.md` section 6.2), with 4 bytes per pixel: width and height aligned up to the block size; one superblock per 256 pixels; a header of 16 bytes per superblock, 64-byte aligned as a whole; then a 1024-byte payload per superblock. The framebuffer is one dumb buffer `aligned_w` pixels wide (pitch `aligned_w * 4`) and as many rows high as hold header plus payload; for 1920x1080 16x16 that is 1920x1088 aligned, 8160 superblocks, 8 486 400 bytes, a 1920x1105 dumb buffer with pitch 7680. The dumb buffer is exported and imported again with the modifier (`DRM_IOCTL_MODE_ADDFB2` with `DRM_MODE_FB_MODIFIERS`, through `composition-drm`'s `import_dmabuf`); a pitch other than the layout's refuses the buffer. The content is the kernel's zero fill and is never written: `TEST_ONLY` reads no pixel. The unit tests in `real.rs` pin these sizes and the modifier selection.
+
+**Modifiers the kernel does not offer.** For every non-linear buffer that was made, `real` reads each plane's `IN_FORMATS` blob from the kernel. A plane that does not list the buffer's format/modifier pair is reported in the header as
+
+```
+# not-offered: plane=<id> format=<fourcc> modifier=0x<16 hex> buffers=<ids>: not offered by the kernel (IN_FORMATS); not a refusal, not sent in a check
+```
+
+and a candidate that puts the buffer on such a plane is answered "try another" without a check: it never reaches the kernel, so it is never in `advise_refusals` or `engine_refusals`. When that happened in a frame, a `# note: frame <name>: <n> checks ... were not sent` line says how often (over all iterations of both planners). A plane whose `IN_FORMATS` cannot be read is not judged. With the line on, the header also carries `# afbc-layers: on; ...`.
+
+Caveats: the planners see the device's capability data, which `composition-drm` caps at 32 format/modifier pairs per plane (section 3), so a pair the kernel offers past the 32nd is still not planned onto that plane. Nothing here makes the C driver's AFBC buffers different; the two legs make the same layout independently.

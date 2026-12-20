@@ -52,9 +52,10 @@
 //! opt-in of the C real driver (`c/real/PROTOCOL-real.md` "AFBC frame-layer
 //! opt-in"): a frame-layer buffer with an Arm AFBC modifier is made with the
 //! AFBC layout instead of skipped. The reader checks it and drops it like
-//! the others; the buffers' modifiers are read as always. `real` still makes
-//! linear buffers only, so its Rust leg skips the frames of such buffers.
-//! [`write`] does not emit it.
+//! the others; the buffers' modifiers are read as always. `real` looks for
+//! the line in the file's text itself (`real::afbc_layers_directive`) and
+//! then makes such buffers as AFBC framebuffers too; without it its Rust leg
+//! skips the frames of such buffers, as before. [`write`] does not emit it.
 //!
 //! `zpos_now=` on a fixed-zpos plane is accepted and kept but has no meaning.
 //! `read(write(x)) == x` holds for every `x` that [`write`] accepts; comments
