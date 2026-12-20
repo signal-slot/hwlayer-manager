@@ -1,0 +1,9 @@
+# Trial scene for the Raspberry Pi 5 (BCM2712, vc4/HVS6), output 94 (HDMI-A-1 1920x1080). Buffer metadata is
+# from the trial plan and the vc4 source notes, NOT observed from real client buffers (no compositor and no
+# Wayland client is installed, docs/wp5-trial-rpi5-2026-12-19.md). compositor= fields are empty: nothing was
+# recorded. See docs/wp5-trial-scenes-rpi5.md.
+# Desktop plus a scaled NV12 video (every vc4 plane lists NV12 linear; an NV12 layer costs an LBM slot and 2 UPM handles even at 1:1, bcm2712-yuv-planes-source.md S9).
+scene bcm2712-rpi5-video-nv12
+output 94
+layer desktop size=1920x1080 format=XR24 modifier=0x0 dst=0,0,1920,1080 z=0
+layer video size=640x360 format=NV12 modifier=0x0 dst=480,270,960,540 z=1
