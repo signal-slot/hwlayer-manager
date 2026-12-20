@@ -1,0 +1,105 @@
+# observed
+# date: 2026-12-20
+# kernel: 6.12.105-0-at
+# command: sh board-regression.sh results .
+== A1/result.txt
+SCENARIO startup FAIL
+host_start=2026-12-20T03:16:03Z
+host_end=2026-12-20T03:16:03Z
+host_seconds=0
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+-- two-planes --source kernel-lease
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+kernel-lease: lease route=kernel device=/dev/dri/card1 lessee=1 connector=41 connector_name=HDMI-A-1 crtc=37 primary=35 overlays=- objects=3
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no commit record
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+failed: no commit record
+== A2/result.txt
+SCENARIO steady-state FAIL
+host_start=2026-12-20T03:16:03Z
+host_end=2026-12-20T03:16:03Z
+host_seconds=0
+hold=80s fps=60 (assumed) frames=4800 buffers=3 allow_drops=0
+exit=1
+VERDICT rotate FAIL frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE }); 0 of 4800 frames presented
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+frames=4800 presented=0 dropped=0 releases=0 order_violations=0
+failed: rotate: exit status 1
+failed: rotate: VERDICT rotate FAIL frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE }); 0 of 4800 frames presented
+failed: presented=0, expected 4800
+failed: no releases
+== A3/result.txt
+SCENARIO stop-restart FAIL
+host_start=2026-12-20T03:16:04Z
+host_end=2026-12-20T03:16:04Z
+host_seconds=0
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+failed: TERM: no commit before the signal (polled 10s)
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no commit record
+failed: KILL: no commit before the signal (polled 10s)
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no commit record
+== A4/result.txt
+SCENARIO lease-loss FAIL
+host_start=2026-12-20T03:16:04Z
+host_end=2026-12-20T03:16:04Z
+host_seconds=0
+exit=1
+VERDICT revoke FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+lease_revoked=0 first_attempt= device_lost_events= still_busy= outputs_after= planes_after=
+failed: revoke: exit status 1
+failed: revoke: VERDICT revoke FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+failed: trace: device_lost=0 but the harness's records say 
+failed: no revoke_result record
+== A5/result.txt
+SCENARIO modeset FAIL
+host_start=2026-12-20T03:16:04Z
+host_end=2026-12-20T03:16:05Z
+host_seconds=1
+exit=1
+modes=15 1920x1080@60 1920x1080@60 1920x1080@60 1920x1080@50 1280x1024@75 1280x1024@60 1280x720@60 1280x720@60 1280x720@60 1280x720@50 1024x768@60 800x600@60 640x480@60 640x480@60 640x480@60
+connector=HDMI-A-1 current=1920x1080@60 modes listed=15
+VERDICT modeset FAIL modeset-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+from=1920x1080@60 to=1920x1080@50 restored=-
+after the switch: commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+failed: modeset: VERDICT modeset FAIL modeset-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no latch after the switch
+failed: original mode 1920x1080@60 not restored (restored=-)
+== A6/result.txt
+SCENARIO display-recovery FAIL
+host_start=2026-12-20T03:16:05Z
+host_end=2026-12-20T03:16:05Z
+host_seconds=0
+exit=1
+VERDICT recovery FAIL recovery-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+loss= made= crtc_active_after_loss=
+first= first_ms= second= master_back=
+reported= still_busy= last_shown= not_released= relatched= crtc_active_end=
+failed: recovery: exit status 1
+failed: recovery: VERDICT recovery FAIL recovery-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no recovery_result record

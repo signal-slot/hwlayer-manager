@@ -1,0 +1,21 @@
+SCENARIO startup FAIL
+host_start=2026-12-20T03:16:03Z
+host_end=2026-12-20T03:16:03Z
+host_seconds=0
+-- two-planes --source master
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+-- two-planes --source kernel-lease
+exit=1
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+commits=0 latched=0
+trace: commit=0 latched=0 released=0 dropped=0 device_lost=0 lines=2
+kernel-lease: lease route=kernel device=/dev/dri/card1 lessee=1 connector=41 connector_name=HDMI-A-1 crtc=37 primary=35 overlays=- objects=3
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+failed: no commit record
+failed: two-planes: exit status 1
+failed: two-planes: VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+failed: no commit record

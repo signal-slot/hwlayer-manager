@@ -1,0 +1,9 @@
+harness version=0.1.0 scenario=two-planes args="--device /dev/dri/card1 --profile imx8mp --source master --seconds 600 --trace /tmp/rg.Hicfaf/scen/A3/TERM.trace two-planes"
+session scenario=two-planes source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=imx8mp producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+step label=two-planes expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+error scenario=two-planes message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT two-planes FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+trace lines=2 failed=0

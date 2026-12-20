@@ -1,0 +1,10 @@
+harness version=0.1.0 scenario=revoke args="--device /dev/dri/card1 --profile imx8mp --source kernel-lease --frames 60 --buffers 3 --seconds 80 --pre-revoke-ms 3000 --trace /tmp/rg.Hicfaf/scen/A4/revoke.trace revoke"
+lease route=kernel device=/dev/dri/card1 lessee=1 connector=41 connector_name=HDMI-A-1 crtc=37 primary=35 overlays=- objects=3
+session scenario=revoke source=kernel-lease device=/dev/dri/card1 driver=imx-drm profile=imx8mp producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+lease_check leased_planes=35 engine_planes=35 not_leased=- leased_not_seen=- outputs=1
+step label=revoke frames_before=60 buffers_per_plane=3 expect="white bars sweep, then the lease is revoked and the picture stops changing"
+error scenario=revoke message="validate: Plan(NoPlane { layer: 1, reasons: IN_USE })"
+VERDICT revoke FAIL validate: Plan(NoPlane { layer: 1, reasons: IN_USE })
+trace lines=2 failed=0
