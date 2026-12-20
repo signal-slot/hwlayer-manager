@@ -505,8 +505,8 @@ fn plane_limits(plane: &xcheck::Plane) -> Option<ScaleLimits> {
     })
 }
 
-/// A device whose capabilities carry the scaling limits of the frame file's
-/// plane lines, matched by plane id, whatever the inner device reports.
+/// A device whose capabilities carry the scaling limits and the
+/// `full_output` flag of the frame file's plane lines, matched by plane id, whatever the inner device reports.
 /// A plane that is not in the file keeps what the device says. Under the
 /// `imx95dpu` profile (no explicit scaling in the file) nothing is changed.
 /// Checks, commits and events are the inner device's.
@@ -518,7 +518,7 @@ fn plane_limits(plane: &xcheck::Plane) -> Option<ScaleLimits> {
 /// appears among the device's refusals.
 pub struct PerPlane<D> {
     inner: D,
-    limits: Vec<(u32, Option<ScaleLimits>)>,
+    limits: Vec<(u32, Option<ScaleLimits>, bool)>,
     infos: Vec<(BufferId, BufferInfo)>,
     not_offered: Vec<(u32, PixelFormat, Modifier)>,
     screened: u32,
@@ -528,7 +528,11 @@ impl<D> PerPlane<D> {
     /// Wraps `inner` with the plane lines of `x`.
     pub fn new(inner: D, x: &XCheck) -> Self {
         let limits = match x.profile {
-            Profile::Generic => x.planes.iter().map(|p| (p.id, plane_limits(p))).collect(),
+            Profile::Generic => x
+                .planes
+                .iter()
+                .map(|p| (p.id, plane_limits(p), p.full_output))
+                .collect(),
             Profile::Imx95Dpu => Vec::new(),
         };
         Self {
@@ -579,8 +583,11 @@ impl<D: DisplayBackend> DisplayBackend for PerPlane<D> {
     fn capabilities(&mut self, caps: &mut Capabilities) {
         self.inner.capabilities(caps);
         for plane in caps.planes.as_mut_slice() {
-            if let Some((_, scaling)) = self.limits.iter().find(|(id, _)| *id == plane.id.0) {
+            if let Some((_, scaling, full_output)) =
+                self.limits.iter().find(|(id, _, _)| *id == plane.id.0)
+            {
                 plane.scaling = *scaling;
+                plane.full_output_only = *full_output;
             }
         }
     }
