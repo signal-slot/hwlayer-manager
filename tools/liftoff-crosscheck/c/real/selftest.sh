@@ -42,10 +42,47 @@ check() {
 	fi
 }
 
-# 1. Build (host mode).
+# 1. Build (host mode). libdrm >= 2.4.108 is looked for in this order: system
+#    pkg-config, $LIBDRM_PREFIX, $CONNECTED_DEPS_DIR/libdrm-*, and else built by
+#    build-libdrm.sh (libdrm 2.4.125 into the deps cache).
+use_libdrm_prefix() {
+	local p="$1" d
+	for d in lib/pkgconfig lib/x86_64-linux-gnu/pkgconfig lib/aarch64-linux-gnu/pkgconfig; do
+		if [ -f "$p/$d/libdrm.pc" ]; then
+			local pc="$p/$d" lib="${d%/pkgconfig}"
+			if PKG_CONFIG_PATH="$pc${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" pkg-config --exists 'libdrm >= 2.4.108'; then
+				export PKG_CONFIG_PATH="$pc${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+				export LD_LIBRARY_PATH="$p/$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+				echo "libdrm: $p"
+				return 0
+			fi
+		fi
+	done
+	return 1
+}
+find_libdrm() {
+	if pkg-config --exists 'libdrm >= 2.4.108' 2>/dev/null; then
+		echo "libdrm: system pkg-config"
+		return 0
+	fi
+	if [ -n "${LIBDRM_PREFIX:-}" ] && use_libdrm_prefix "$LIBDRM_PREFIX"; then return 0; fi
+	local p
+	if [ -n "${CONNECTED_DEPS_DIR:-}" ]; then
+		for p in "$CONNECTED_DEPS_DIR"/libdrm-*; do
+			[ -d "$p" ] && use_libdrm_prefix "$p" && return 0
+		done
+	fi
+	echo "libdrm: none found, running build-libdrm.sh"
+	p="$(bash "$here/build-libdrm.sh")" || return 1
+	use_libdrm_prefix "$p"
+}
 if [ -n "${LIFTOFF_REAL_DRIVER:-}" ]; then
 	driver="$LIFTOFF_REAL_DRIVER"
 else
+	find_libdrm || {
+		echo "FAIL libdrm: none found and build-libdrm.sh failed" >&2
+		exit 1
+	}
 	driver="$(bash "$build" --host "$@" | tail -n1)"
 fi
 [ -x "$driver" ] || {
