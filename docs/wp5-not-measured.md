@@ -46,3 +46,28 @@ Roadmap owners (from the plan's remaining roadmap): **R-DEC** the WP5-03 owner d
 - Board work follows `docs/imx95-board.md`: the board restored as found, no addresses, hosts, serials or UART paths in files.
 - Timing figures state the frame count, the input's origin, the build profile and the host or board, and are never mixed between host and board.
 - A measurement that cannot be taken is recorded as "not available" or **not measured**, never estimated.
+
+## 4. WP5 compositor trials: what the records leave unmeasured
+
+Added 2026-12-20 from the committed trial records. It runs nothing, adds no claim and grades nothing; each row repeats a gap that the linked record (or, for T1 and T2, the trial plan and the WP5-07 note) states, with that document's own tag. Differences between Weston and `advise` are reported in [`wp5-trial-summary.md`](wp5-trial-summary.md), not here. All rows are **not measured**; the trials count toward no milestone.
+
+| # | Gap | Where the record states it | Tag in the record |
+| --- | --- | --- | --- |
+| T1 | The Verdin i.MX95 primary trial (plan §5.B) has no record. The summary lists only four boards, and none of the four records mentions the i.MX95. The plan gives the board as primary and the record as `blocked by image` if the display cannot be handed over | [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) §5.B; [`wp5-trial-summary.md`](wp5-trial-summary.md) §4 ("Boards without a record on this tip are not listed here") | **not measured** (board switched off, per the plan's roadmap) |
+| T2 | WP5-07 coexistence (Weston on one connector, the engine on another) has no record; it needs a second HDMI sink on a two-HDMI board | [`wp5-07-coexistence-prereqs.md`](wp5-07-coexistence-prereqs.md) | **not measured** |
+| T3 | NanoPC-T6: Weston's plane assignment, the `same?` column, Weston debug output and two DRM state dumps under a compositor. Blocked by image (no compositor installed) | [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md) §7 | **not measured**, observed 2026-12-19 |
+| T4 | NanoPC-T6: whether the scenes' buffer metadata (size, format, modifier) matches what the installed gears demos get from Mesa under a compositor | same record, §7 and §3 | **not measured** |
+| T5 | NanoPC-T6: scenes above 3 planes (so the 5-plane limit) and Cluster planes with linear buffers | same record, §7 | **not measured** |
+| T6 | Raspberry Pi 5: Weston or any compositor's plane assignment on vc4/HVS6, the advice-versus-compositor comparison and any Weston debug output. Blocked by image (no compositor, no unit) | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) "Not measured" | **not measured**, observed 2026-12-19 |
+| T7 | Raspberry Pi 5: no trial scene has a kernel `TEST_ONLY` verdict on this board, so the summary has no scene count for it | same record, "Not measured"; [`wp5-trial-summary.md`](wp5-trial-summary.md) §1 | **not measured** |
+| T8 | Armadillo-X2: Weston's plane assignment, the `same?` column and Weston's debug output. Blocked by image (no owner decision on a temporary container) | [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md) §8 | **not measured**, observed 2026-12-20 |
+| T9 | Armadillo-X2: `weston --version` inside the container (14.0.2+imx-3 is the dpkg version from the image archive), and whether Weston starts on `card1` in a container at all | same record, §8 | **not measured** |
+| T10 | Armadillo-X2: the two DRM state dumps per scene (debugfs not mounted; mounting needs an owner precondition) | same record, §8 | **not measured** |
+| T11 | Armadillo-X2: the libliftoff leg (`driver_real` was not built) and whether the scenes' buffers match real client buffers | same record, §8 | **not measured** |
+| T12 | Armadillo-X2: the rows of §4.1 to §4.6 predate the `full_output` change of `liftoff-crosscheck real`. The record states that `real` did not carry `full_output=1`, which produced one extra `EINVAL` candidate in scenes A and C and different blocker names in the device-side output. The record has not been re-measured with the changed harness | same record, §1, §4 and §7 | read from source and inferred in the record; no re-run recorded |
+| T13 | OK3572-C: Weston's plane choice with atomic KMS (the image disables atomic, so only a renderer-only Weston was compared), and the legacy-KMS branch of the vendor Weston, which was not read | [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md) §8; [`wp5-trial-summary.md`](wp5-trial-summary.md) §3 | **not measured**; cause **inferred** |
+| T14 | OK3572-C: Weston's debug output (no debug scope on the running Weston, not reachable without an image change) | same record, §7 | **not measured** |
+| T15 | OK3572-C: real client buffer metadata (glmark EGL format and modifier, the terminal's shm size); the `glmark-fullscreen` scene's 1920x1080 does not match the client's 1024x600 | same record, §8 | **not measured** |
+| T16 | Timing, power, image quality on every board; no picture on the T6, X2 and Pi 5 records | the four records, their "Not measured" sections | **not measured** |
+
+Blocked by image, as the summary lists it: NanoPC-T6, Raspberry Pi 5 and Armadillo-X2 (requests: [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md), [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md)). Only the OK3572-C has a Weston placement, and it covers 4 scenes with 5 views.
