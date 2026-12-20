@@ -27,7 +27,7 @@ Per-board notes, as the records give them:
 - OK3572-C: "no advised plane was refused", 4 of 4 accepted ([record §1](wp5-trial-ok3572-2026-12-20.md), 2026-12-20).
 - Raspberry Pi 5: "no advised plane was refused", 6 of 6 accepted; no finding for `bcm2712-rpi5.xcheck` ([record §1 and §6.7](wp5-trial-rpi5-testonly-2026-12-20.md), 2026-12-20).
 
-One refusal of a candidate that is not the advice is in the X2 record: in scenes A and C the first candidate, a window on plane 35, was refused with `EINVAL` and `advise` then composed, which the kernel accepted. The record puts the cause in the tool (`liftoff-crosscheck real` does not carry `full_output=1`), not in the capability data, and says the refusal confirms the xcheck ([record §1](wp5-trial-x2-2026-12-20.md) and §7, 2026-12-20).
+One refusal of a candidate that is not the advice is in the X2 record: in scenes A and C the first candidate, a window on plane 35, was refused with `EINVAL` and `advise` then composed, which the kernel accepted. The record puts the cause in the tool (`liftoff-crosscheck real` does not carry `full_output=1`), not in the capability data, and says the refusal confirms the xcheck ([record §1](wp5-trial-x2-2026-12-20.md) and §7, 2026-12-20). The record carries a dated addendum (§10, host only, 2026-12-20): commit `2c87df0a` ("liftoff-crosscheck real: carry full_output from xcheck plane lines") has since landed, and the addendum expects a re-run with the fixed harness not to reproduce this refusal while leaving the advice and its verdict unchanged — inferred from source, not observed. The board verdicts were **not re-measured**; the record's tables stand as observed, and the summary's counts above are untouched.
 
 ## 3. Differences between Weston and advise
 
