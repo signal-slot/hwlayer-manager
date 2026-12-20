@@ -693,21 +693,36 @@ or correct §0's `inferred` package-to-binary mapping.
 
 ## What the X2 trial should expect
 
-`docs/wp5-trial-scenes-imx8mp-x2.md` does not exist on this tip (the scenes item
-is still running), so this is written per scene class, not per scene; all lines are
-`inferred` from §9 and nothing was measured with Weston running.
+Written for the six scenes of
+[wp5-trial-scenes-imx8mp-x2.md](wp5-trial-scenes-imx8mp-x2.md) §3, with the advice
+of its §4. Every line below is `inferred`: §9 applied to those scenes and to the
+recorded plane facts; nothing was measured with Weston running.
 
-- **Any multi-view scene** (shell plus client, several clients, cursor, translucent
-  or scaled views): Weston falls to MIXED and composites everything with the
-  renderer; the only plane in use is the primary scanout plane. Expect Weston to
-  give no view its own plane, whatever advise says (§9 items 2, 3, 4, 7).
-- **One fullscreen opaque client**: planes-only may place it on the primary plane,
-  but only if its dmabuf reports `LINEAR` and one of the seven listed formats
-  (§9 item 5, NXP fork); with upstream 14.0.2 it would not be placed at all.
-- **Tiled (Vivante/Amphion) or SHM buffers**: renderer-composited.
-- **Reporting**: a difference from advise is a finding to report, not a failure.
-  The first board frame should capture `weston-debug drm-backend=1` (§9, last
-  paragraph) to settle which branch of §9 item 5 applies.
+Two results of §9 cover most rows. **In MIXED no client view reaches a plane at
+all** (§9 item 2), and **planes-only admits exactly one fullscreen opaque view**
+(§9 item 3) — and since the scenes' client lists omit the shell's own surfaces
+(background, panel, cursor), a normal desktop run is always MIXED.
+
+| Scene | advise (scenes §4) | Expected from this Weston |
+|---|---|---|
+| A `imx8mp-x2-a-shm` (one 250x250 shm client) | compose | Agreement: the view gets no plane. A `wl_shm` surface is renderer-bound on any board and only as a cursor could ever reach a plane (§3.1); the run is MIXED anyway (§9 items 2, 3). |
+| B `imx8mp-x2-b-egl-fullscreen` (`weston-simple-egl -f -o`, 1920x1080) | plane 35 | The only scene where a placement is possible, and expect it to end in MIXED: planes-only needs the shell to contribute no other view (§9 item 3), so a panel or background surface sends the whole run to the renderer. Only if planes-only is reached does §9 item 5 decide it — the dmabuf must report `LINEAR` and one of the 7 fourccs, and a Vivante or Amphion tiled modifier is refused, dropping the run to MIXED. |
+| C `imx8mp-x2-c-dmabuf` (`weston-simple-dmabuf-egl -s 256`) | compose | No plane: a 256x256 window is not full-output, and no plane here takes anything else (§9 items 1, 2, 7). |
+| D `imx8mp-x2-d-shm-terminal` (shm + terminal) | compose both | No plane for either view; one renderer-composited frame on plane 35. |
+| E `imx8mp-x2-e-two-windows` (shm + egl window) | compose both | As D. |
+| F `imx8mp-x2-f-fullscreen-window` (fullscreen egl + 250x250 shm) | compose both, combination blocker | MIXED, both composited: the same answer as advise by a different route — advise's blocker is that the composition target needs the only plane, Weston's is that in MIXED a view may not take a PRIMARY plane (§9 item 2). |
+
+Also true of every scene: the cursor is renderer-composited (§9 item 4, no cursor
+plane) and no underlay through-hole appears (§9 item 1, no underlay plane).
+
+**Reading the dump.** The view count on the compositor is what decides scene B, and
+it is higher than the scene's client list; the shell surfaces are added from the
+state dump. One frame of `weston-debug drm-backend=1` (§9, last paragraph) settles
+both the MIXED question and the modifier value §9 item 5 turns on.
+
+**Reporting.** A difference from advise is a finding to report, not a failure; a
+plane that advise assigns and the kernel refuses is a finding for the capability
+data, not for this note.
 
 ## 10. Not read / not measured
 
