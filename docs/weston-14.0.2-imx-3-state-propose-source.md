@@ -691,6 +691,24 @@ of `weston-debug drm-backend=1` shows the `[view] view %p format: …` line
 reaches MIXED at all. A `weston --version` inside the container would also confirm
 or correct §0's `inferred` package-to-binary mapping.
 
+## What the X2 trial should expect
+
+`docs/wp5-trial-scenes-imx8mp-x2.md` does not exist on this tip (the scenes item
+is still running), so this is written per scene class, not per scene; all lines are
+`inferred` from §9 and nothing was measured with Weston running.
+
+- **Any multi-view scene** (shell plus client, several clients, cursor, translucent
+  or scaled views): Weston falls to MIXED and composites everything with the
+  renderer; the only plane in use is the primary scanout plane. Expect Weston to
+  give no view its own plane, whatever advise says (§9 items 2, 3, 4, 7).
+- **One fullscreen opaque client**: planes-only may place it on the primary plane,
+  but only if its dmabuf reports `LINEAR` and one of the seven listed formats
+  (§9 item 5, NXP fork); with upstream 14.0.2 it would not be placed at all.
+- **Tiled (Vivante/Amphion) or SHM buffers**: renderer-composited.
+- **Reporting**: a difference from advise is a finding to report, not a failure.
+  The first board frame should capture `weston-debug drm-backend=1` (§9, last
+  paragraph) to settle which branch of §9 item 5 applies.
+
 ## 10. Not read / not measured
 
 - **No board access.** This item ran no board, started no container and executed no
