@@ -69,6 +69,11 @@ for f in "$@"; do
             c = tolower(trim(cells[5]))
             if (c ~ /not measured/) { sec_open_notmeasured = 1; nm_line = NR }
             rows++
+            # kept for the blocked-record rule, judged in END
+            w = tolower(trim(cells[2])); sm = tolower(trim(cells[4]))
+            if (!(w ~ /^blocked/ || w ~ /^(—|-|n\/a)$/)) { if (!wbad) wbad = NR }
+            if (!(sm ~ /^blocked/ || sm ~ /^(—|-|n\/a)$/)) { if (!sbad) sbad = NR }
+            if (trim(cells[3]) == "" || trim(cells[5]) == "") { if (!ebad) ebad = NR }
         }
     }
     END {
@@ -76,7 +81,10 @@ for f in "$@"; do
         if (blocked && !tables) {
             if (!look_seen) fail("blocked by image, but no section showing the read-only look (heading naming \"read-only look\" or \"observed\")")
         } else if (blocked && tables) {
-            fail("says \"blocked by image\" but also has a view table; a blocked record shows the read-only look and nothing else")
+            if (!look_seen) fail("blocked by image with view tables, but no section showing the read-only look (heading naming \"read-only look\" or \"observed\")")
+            if (wbad) fail("blocked by image, but the compositor cell of the row at line " wbad " holds a placement; it must be a blocked marker (blocked, blocked by image, n/a, - or —)")
+            if (sbad) fail("blocked by image, but the same? cell of the row at line " sbad " is not a blocked marker (blocked, n/a, - or —)")
+            if (ebad) fail("blocked by image, but the advice or TEST_ONLY cell of the row at line " ebad " is empty")
         } else {
             if (!tables) fail("no section 4 table with the exact header, and no \"blocked by image\"")
             else if (!rows) fail("the table has no rows")
