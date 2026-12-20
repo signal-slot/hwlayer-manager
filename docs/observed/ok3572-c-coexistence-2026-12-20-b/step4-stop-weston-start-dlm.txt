@@ -1,0 +1,33 @@
+Sun Dec 20 13:40:47 UTC 2026
+stoping weston... done.
+=== ps
+17332 17331 bash -c date -u; /etc/init.d/S49weston stop; sleep 3; echo === ps; ps -o pid,ppid,args | grep -E '[w]eston|[t]ee /var'; echo === clients; cat /sys/kernel/debug/dri/0/clients; sh /tmp/lc.3fB3lc/drm-holders.sh; date -u; cd /tmp/lc.3fB3lc; (env DLM_RUNTIME_PATH=/tmp/lc.3fB3lc/dlm ./drm-lease-manager --config /tmp/lc.3fB3lc/dlm.toml -v -u 1 /dev/dri/card0 > /tmp/lc.3fB3lc/dlm.log 2>&1 &); sleep 2; echo === after dlm; ls -la /tmp/lc.3fB3lc/dlm; cat /sys/kernel/debug/dri/0/clients; sh /tmp/lc.3fB3lc/drm-holders.sh; pidof drm-lease-manager; dmesg | tail -n 4
+=== clients
+             command  tgid dev master a   uid      magic
+HOLDER none
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=128              command  tgid dev master a   uid      magic
+CLIENT dri=display-subsystem              command  tgid dev master a   uid      magic
+Sun Dec 20 13:40:52 UTC 2026
+=== after dlm
+total 0
+drwx------ 2 root root 120 Dec 20 21:40 .
+drwx------ 5 root root 260 Dec 20 21:40 ..
+srwx------ 1 root root   0 Dec 20 21:40 dsi
+-rw------- 1 root root   0 Dec 20 21:40 dsi.lock
+srwx------ 1 root root   0 Dec 20 21:40 hdmi
+-rw------- 1 root root   0 Dec 20 21:40 hdmi.lock
+             command  tgid dev master a   uid      magic
+     drm-lease-manag 18049   0   y    y     0          0
+HOLDER date=2026-12-20T13:40:54Z node=card0 pid=18049 comm=drm-lease-manag
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=0      drm-lease-manag 18049   0   y    y     0          0
+CLIENT dri=128              command  tgid dev master a   uid      magic
+CLIENT dri=128      drm-lease-manag 18049   0   y    y     0          0
+CLIENT dri=display-subsystem              command  tgid dev master a   uid      magic
+CLIENT dri=display-subsystem      drm-lease-manag 18049   0   y    y     0          0
+18049
+[339952.872528] dw-mipi-dsi-rockchip 276d0000.dsi: [drm:dw_mipi_dsi_bridge_atomic_enable] final DSI-Link bandwidth: 300 x 4 Mbps
+[370531.196461] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp1
+[370531.283672] rockchip-vop2 27500000.vop: [drm] vop disable intf:800
+[370531.287098] rockchip-vop2 27500000.vop: [drm:vop2_crtc_atomic_disable] Crtc atomic disable vp0

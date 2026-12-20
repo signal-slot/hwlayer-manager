@@ -1,0 +1,15 @@
+$ python3 -I scripts/coexistence-summary.py --case lessee-dlm-first --client weston=board/weston-lease.log --client harness=board/harness-hdmi.log --dlm board/dlm.log
+CASE lessee-dlm-first weston=lease(commits ok=n/a fail=n/a errors=-) harness=lease(commits ok=1 fail=0 errors=-) dlm=quiet RESULT COEXIST-OK
+OVERALL COEXIST-OK
+exit 0
+
+$ python3 -I scripts/lease-bypass-judge.py --role drm-lease-manag=lessor --role weston=lessee --role drm-harness=lessee during-1.txt step5-weston-lessee.txt step6-shm-and-harness-start.txt during-2.txt
+SNAPSHOT name=during-1.txt#1 section=clients clients=3 labelled=3 master-y=3 master-n=0 verdict=NOT-NEEDED reason=all-labelled-clients-master detail=-
+SNAPSHOT name=step5-weston-lessee.txt#1 section=clients clients=2 labelled=2 master-y=2 master-n=0 verdict=NOT-NEEDED reason=all-labelled-clients-master detail=-
+SNAPSHOT name=step6-shm-and-harness-start.txt#1 section=clients clients=3 labelled=3 master-y=3 master-n=0 verdict=NOT-NEEDED reason=all-labelled-clients-master detail=-
+SNAPSHOT name=during-2.txt#1 section=clients clients=3 labelled=3 master-y=3 master-n=0 verdict=NOT-NEEDED reason=all-labelled-clients-master detail=-
+BYPASS NOT-NEEDED reason=all-labelled-clients-master detail=- snapshots=4 needed=0 unknown=0 not-needed=4 labels-unused=-
+exit 0
+
+$ (same, adding step4-stop-weston-start-dlm.txt, whose first table is the empty one after the factory Weston stopped)
+BYPASS UNKNOWN reason=no-clients detail=- snapshots=2 needed=0 unknown=1 not-needed=1 labels-unused=drm-harness,weston
