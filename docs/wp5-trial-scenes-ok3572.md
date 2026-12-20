@@ -67,3 +67,7 @@ Weston showed one plane per output in the scout, so differences are expected and
 ## 5. Open for the board
 
 `weston --version` repeat, which flags start the client (`glmark2` run time, fullscreen flag), debug-scope availability, window placement, the real buffer metadata: not measured. The runbook is a separate item.
+
+## Frame files for TEST_ONLY
+
+Each scene has a matching `rk3572-ok3572c-<name>.frames.xcheck` beside it (`glmark-fullscreen`, `glmark-window`, `terminal-glmark`, `terminal`), in the format of the `rk3588-*.frames.xcheck` files, for `liftoff-crosscheck real`. The topology is copied from `rk3572-ok3572c.xcheck` (comments dropped); buffers, sizes, formats and modifiers come from the scene (all linear `0x0`, `XR24` or `AR24`, `blend=opaque`, `alpha=65535`); the frame targets output 94 (HDMI-A-1). Each layer is a frame layer and the planners assign the planes; `trial_advise` advises plane 59 for the first view and, in `terminal-glmark`, Cluster plane 149 for the second. The files were parsed with `liftoff_crosscheck::xcheck::read` (the tool has no parse-only command); no frame was run on a board.
