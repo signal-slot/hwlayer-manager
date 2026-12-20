@@ -1,0 +1,18 @@
+# Weston drm-backend debug scope, 2026-12-20: NOT MEASURED.
+Reason (blocked by image): --debug is not on the running command line and cannot be added without a changed unit.
+Observed 2026-12-20 (look/look-before.txt):
+  weston --version                     -> weston 13.0.1
+  running command line                 -> /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+                                          (no --debug, no -l/--logger-scopes, no -f/--flight-rec-scopes)
+  /etc/default/weston                  -> WESTON_USER=weston (no OPTARGS)
+  command -v weston-debug              -> /usr/bin/weston-debug (installed, but needs the weston_debug_v1 global,
+                                          which exists only with --debug: docs/stm32mp257-weston-debug-scope-source.md §3, read from source)
+  weston --help                        -> lists --debug, -l, -f (the build accepts them)
+  weston.ini                           -> no debug/logger/flight-recorder key
+Flight recorder (13.0.1 default "log,drm-backend"; the log says "Flight recorder: enabled"):
+  dumping it needs the debug key binding (binding modifier + shift + space, then d) on a keyboard of the seat.
+  The only input device is gpio-keys (event0, udev tags it as a keyboard, but it has only the board's buttons);
+  the KVM's USB HID is not plugged into the board. So the dump could not be triggered: not measured.
+Weston's own log (--log file, scope "log" only) was copied: weston-log/weston-previous.log is the instance that served
+the six scenes (rotated by Weston itself at the restore), weston-log/weston-current.log the restored instance. It has no plane lines.
+scripts/weston-debug-planes-parse.py was therefore not run. Weston's assignment comes from the debugfs state dumps.

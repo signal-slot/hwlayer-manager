@@ -1,0 +1,103 @@
+# Read-only look before anything touched Weston, observed 2026-12-20 (host clock 19:49-19:53 UTC; the board clock reads about 5 min behind the host).
+# Transcribed from the ssh output of the session; <board> is the lease's ssh destination. Nothing was started or stopped for these reads.
+
+$ uname -r
+6.6.129
+$ grep -E "^(PRETTY_NAME|VERSION_ID)" /etc/os-release
+VERSION_ID=5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10
+PRETTY_NAME="ST OpenSTLinux - Weston - (A Yocto Project Based Distro) 5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10 (scarthgap)"
+$ id -u
+0
+$ cut -d" " -f1 /proc/uptime
+88623.09
+$ command -v weston; weston --version
+/usr/bin/weston
+weston 13.0.1
+$ weston --help 2>&1 | grep -iE "debug|logger|flight|renderer"
+  --renderer=NAME	Renderer to use, one of
+				auto	Automatic selection of one of the below renderers
+				noop	No-op renderer for testing only
+				pixman	Pixman software renderer
+  --wait-for-debugger	Raise SIGSTOP on start-up
+  --debug		Enable debug extension
+  -l, --logger-scopes=SCOPE
+  -f, --flight-rec-scopes=SCOPE
+  --use-pixman		Use the pixman (CPU) renderer (deprecated alias for --renderer=pixman)
+$ opkg list-installed | grep -i "^weston"
+(no output)
+$ systemctl is-active display-manager weston-graphical-session seatd-weston weston
+active
+active
+active
+inactive
+$ systemctl is-enabled display-manager weston-graphical-session seatd-weston weston
+alias
+enabled
+enabled
+not-found
+$ ps -eo user,etime,args | grep -E "weston|seatd"     (pids dropped)
+weston    1-00:36:48 /usr/lib/systemd/systemd --user
+root        01:22:50 /usr/bin/seatd -u weston -g video
+weston      01:22:45 /bin/systemctl --wait --user start weston.service
+weston      01:22:45 /usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+weston      01:22:45 /bin/sh /usr/local/weston-start-at-startup/start_up_demo_launcher.sh
+weston      01:22:44 /usr/libexec/weston-keyboard
+weston      01:22:44 /usr/libexec/weston-desktop-shell
+weston      01:22:40 /bin/sh /usr/local/demo/launch-demo-gtk.sh
+weston      01:22:40 /usr/bin/python3 /usr/local/demo/demo_launcher.py
+  (also pipewire, pipewire-pulse, wireplumber, dbus-daemon of the weston user session)
+  Note: Weston and seatd had been running 1 h 22 min while the board had been up 1 day; the restart happened before this turn's reads, cause not known to this record.
+$ tr "\0" " " < /proc/<weston pid>/cmdline
+/usr/bin/weston --modules=systemd-notify.so --log=/home/weston/weston.log
+$ cat /etc/default/weston
+WESTON_USER=weston
+$ WESTON*/WAYLAND*/XDG_RUNTIME_DIR entries of /proc/<weston pid>/environ
+XDG_RUNTIME_DIR=/home/weston
+WESTON_USER=weston
+$ ls -a /home/weston     (Weston's runtime dir)
+. .. .bashrc .cache .config .local .profile typescript wayland-1 wayland-1.lock weston-previous.log weston.log
+$ ls /run/user/1000/
+bus dbus-1 pipewire-0 pipewire-0-manager pipewire-0-manager.lock pipewire-0.lock pulse systemd wayland-0
+$ command -v weston-debug
+/usr/bin/weston-debug
+$ systemctl cat weston-graphical-session.service   (abridged: unchanged ST/Yocto unit)
+ExecStartPre=/usr/bin/systemd-graphical-weston-session.sh start
+ExecStart=/bin/systemctl --wait --user start weston.service
+User=weston  PAMName=weston-autologin  TTYPath=/dev/tty7  StandardError=journal
+Alias=display-manager.service
+$ cat /usr/lib/systemd/user/weston.service   (abridged)
+Type=notify
+EnvironmentFile=-/etc/default/weston
+Environment="XDG_RUNTIME_DIR=/home/weston"  "WESTON_USER=weston"  "WL_EGL_GBM_FENCE=0"
+ExecStart=/usr/bin/weston-start --modules=systemd-notify.so --log=/home/weston/weston.log $OPTARGS
+$ /etc/xdg/weston/weston.ini (non-comment keys, abridged)
+[core] modules=screen-share.so shell=desktop backend=drm idle-time=0 repaint-window=100 require-input=false remoting=remoting-plugin.so
+[shell] background-image=/usr/share/weston/backgrounds/ST30739_background-1920x1080.png panel-position=bottom binding-modifier=ctrl ...
+[output] name=HDMI-A-1 mode=1920x1080
+[output] name=DSI-1 mode=preferred transform=rotate-90 app-ids=1000
+[output] name=DPI-1 / LVDS-1 mode=preferred
+(no debug, logger or flight-recorder key)
+$ ls /usr/bin | grep -iE "weston|wayland|glmark|kms|gst-launch|modetest"
+glmark2-es2-drm glmark2-es2-gbm glmark2-es2-wayland gst-launch-1.0 kmscube modetest wayland-info weston
+weston-calibrator weston-clickdot weston-cliptest weston-constraints weston-content_protection weston-debug weston-dnd
+weston-editor weston-eventdemo weston-flower weston-fullscreen weston-image weston-multi-resource weston-presentation-shm
+weston-resizor weston-scaler weston-screenshooter weston-simple-dmabuf-egl weston-simple-dmabuf-v4l weston-simple-egl
+weston-simple-touch weston-smoke weston-stacking weston-start weston-subsurfaces weston-tablet weston-terminal
+weston-touch-calibrator weston-transformed
+(weston-simple-shm is NOT installed)
+$ ls /dev/dri
+by-path card0          (no renderD node: weston-simple-dmabuf-egl prints "Failed to open drm render node /dev/dri/renderD128" and exits)
+$ ls /sys/class/drm; per connector status/enabled/first mode
+card0 card0-HDMI-A-1 version
+/sys/class/drm/card0-HDMI-A-1 connected enabled 1920x1080
+$ ls /sys/kernel/debug/dri/
+0
+$ cat /sys/module/drm/parameters/debug
+0
+$ cat /proc/sys/kernel/printk
+7	4	1	7
+$ ls /dev/input; grep "^N:" /proc/bus/input/devices
+by-path event0
+N: Name="gpio-keys"
+$ dmesg | wc -l
+1260

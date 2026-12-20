@@ -1,0 +1,17 @@
+# HDMI picture, 2026-12-20.
+scripts/kvm-snapshot.sh: NOT CAPTURED. `sh scripts/kvm-snapshot.sh OUT.jpg` -> "kvm-snapshot: HWL_KVM_URL is not set", exit 2
+  (the KVM's address and login are not given to this task machine; the credential file is kept on another node).
+The KVM's MCP screenshot tool of the lease (cube_screenshot) DID capture 1920x1080 JPEG frames this time (ok, retCode 0),
+unlike the 404s of 2026-11-27..12-08. The JPEGs are not committed (runbook §7.4); they are described here.
+The first one or two frames after a change were stale (the panel clock and content of the previous scene); the kept frame is the last.
+| when | frames taken | kept frame shows (observed 2026-12-20) |
+|---|---|---|
+| before the session | 1 | ST demo launcher (GTK, about 1455 px wide grid) with the OpenSTLinux side panel and the yellow desktop-shell panel at the bottom, clock 07:43 PM |
+| scene a-egl-fullscreen | 2 | full-screen weston-simple-egl triangle on a dark background, no shell panel |
+| scene b-shm-window | 2 | a 250x250 presentation-shm window (four-colour disc on black/white quadrants) at about x=542,y=142 over the launcher |
+| scene c-shm-terminal | 2 | the presentation-shm window at about 341,224 and a decorated "Wayland Terminal" window (about 745x430 visible) beside it |
+| scene d-translucent-panel | 2 | a 400x300 orange rectangle at about 462,395; no background shows through it on the picture (waylandsink puts its video surface over a black 1x1 background surface, inferred) |
+| scene e-two-windows | 2 | two overlapping 960x540 windows: SMPTE bars at about 307,490 and a black "ball" window at about 329,170 above it |
+| scene f-video-nv12 | 2 | a 640x360 SMPTE video window at about 102,50 (not scaled) over the launcher |
+| after the restore | 2 | the ST demo launcher again, as before the session, clock 08:00 PM |
+A picture shows what was on the glass; it does not show which plane carried a view.

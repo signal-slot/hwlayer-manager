@@ -1,0 +1,18 @@
+# liftoff-crosscheck real 1
+# date: 2026-12-20
+# kernel: Linux 6.6.129 aarch64
+# driver: stm
+# device: /dev/dri/card0
+# libliftoff: c4226a7 (v0.5.0), joined from the C driver's output
+# input: f-video-nv12.xcheck
+# origin: observed 2026-12-13 fresh probe of the STM32MP257F-DK (fixtures/stm32mp257f-dk-2026-12-13.probe.txt) at commit 57676de; scaling/transforms/blend read from stm32mp257-ltdc-source-full.md, stm32mp257-ltdc-transform-source.md and DriverProfile::Stm32Ltdc; not re-probed since
+# options: profile=Generic scaling=34=up:0x4380000/down:0x10000,42=up:0x4380000/down:0x10000,49=none
+# compose-target: XR24 linear opaque, the size of the output
+# device-outputs: 41
+# device-planes: 34,42,49
+# iterations: 100
+# timing: observed 2026-12-20; wall time (std::time::Instant) around one call with its TEST_ONLY checks, median and p99 over 100 iterations, release build; liftoff_apply_ns and liftoff_test_ns are the C driver's own figures
+# claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed
+frame 0 f-video-nv12 layers=2 alpha0=- advise=accept advise_placed=1/2 advise_planes=0:34,1:- advise_composed=1 advise_blockers=1:Backend advise_target=42 advise_candidates=3 advise_checks=5 advise_unmatched=0 advise_refusals=EINVAL,EINVAL,EINVAL,EINVAL advise_stable=1 advise_median_ns=2273987 advise_p99_ns=3075125 plan=accept engine=reject:BackendRejected{candidates:2} engine_planes=- engine_refusals=EINVAL,EINVAL engine_stable=1 engine_median_ns=900137 engine_p99_ns=936175 liftoff=accept liftoff_placed=0/2 liftoff_planes=0:-,1:- liftoff_composed=0,1 liftoff_apply_ns=51700 liftoff_test_ns=655250 class=advise-more-planes
+# classes: advise-more-planes=1
+done frames=1

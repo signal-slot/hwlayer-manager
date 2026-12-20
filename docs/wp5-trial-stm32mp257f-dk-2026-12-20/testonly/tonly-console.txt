@@ -1,0 +1,48 @@
+STEP date-utc 2026-12-20T19:59:20Z
+STEP dmesg-lines-before 1260
+STEP detect
+display-manager.service
+weston-graphical-session.service
+seatd-weston.service
+STEP stop
+DISPLAY-GUARD stopped display-manager.service
+DISPLAY-GUARD stopped weston-graphical-session.service
+DISPLAY-GUARD stopped seatd-weston.service
+stop exit=0
+STEP is-active-after-stop
+inactive
+inactive
+inactive
+STEP dri-holders-after-stop
+dri fd links: 0
+STEP crtc-enabled disabled
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-a-egl-fullscreen.txt
+classes: advise-more-planes=1
+STEP scene a-egl-fullscreen driver_real exit=0 crosscheck exit=0
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-b-shm-window.txt
+classes: advise-more-planes=1
+STEP scene b-shm-window driver_real exit=0 crosscheck exit=0
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-c-shm-terminal.txt
+classes: advise-more-planes=1
+STEP scene c-shm-terminal driver_real exit=0 crosscheck exit=0
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-d-translucent-panel.txt
+classes: advise-more-planes=1
+STEP scene d-translucent-panel driver_real exit=0 crosscheck exit=0
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-e-two-windows.txt
+classes: advise-more-planes=1
+STEP scene e-two-windows driver_real exit=0 crosscheck exit=0
+liftoff-crosscheck real: 1 frames, 100 iterations, driver stm, result in result-f-video-nv12.txt
+classes: advise-more-planes=1
+STEP scene f-video-nv12 driver_real exit=0 crosscheck exit=0
+STEP restore
+DISPLAY-GUARD restored seatd-weston.service active
+DISPLAY-GUARD restored weston-graphical-session.service active
+DISPLAY-GUARD restored display-manager.service active
+restore exit=0
+STEP is-active-after-restore
+active
+active
+active
+STEP crtc-enabled enabled
+STEP dmesg-lines-after 1260
+STEP done
