@@ -1,0 +1,8 @@
+# drm-harness panthor-probe --checks hold,gpu-release,cpu-release --uncached-sync --late-write-ms 200
+# runtime_status_before_process=suspended
+FENCE-SOURCE panthor reason=opened
+panthor_probe node=/dev/dri/renderD128 gpu_id=0xa8670005 csf_id=0x40a0412 hold_ms=1000
+PANTHOR-PROBE hold PASS held_ms=1001.284 status=pending value=0 mapping=uncached
+PANTHOR-PROBE gpu-release PASS signal_ms=0.685 status=1 value=2 mapping=uncached
+PANTHOR-PROBE cpu-release PASS signalled=no within_ms=2000 value=3 value_end=3 late_write_ms=200 rpm_before=suspended rpm_after=suspended then_gpu_signal_ms=1.417 status=1 mapping=uncached
+# exit=0
