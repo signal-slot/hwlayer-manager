@@ -7,7 +7,10 @@
 //! The expected values below are read from the generator (host, 2026-12-16)
 //! with `Bounds::default()` (DEFAULT_SEED, DEFAULT_SAMPLES), not from a
 //! board. When the generator changes on purpose, bump `GEN_VERSION` and
-//! regenerate the table. Host only, no driver, no device.
+//! regenerate the table. Host only, no driver, no device. The
+//! `rk3572-ok3572-c` entry was regenerated on 2026-12-20 (host) after the
+//! C1/C3 Cluster correction of `topologies/rk3572-ok3572-c.xcheck`; the
+//! generator itself is unchanged, so `GEN_VERSION` stays.
 
 use liftoff_crosscheck::sweep::{self, Bounds, FAMILIES, GEN_VERSION};
 use liftoff_crosscheck::xcheck;
@@ -53,16 +56,16 @@ const EXPECT: [Expect; 7] = [
         topology: "rk3572-ok3572-c",
         notes: &[],
         families: [
-            ("fill", 1, 7, 0x3039bb743fb5532f),
-            ("zperm", 1, 136, 0x0caafe08aa800f21),
-            ("fmt", 1, 78, 0x9d999864a58ff856),
-            ("scale", 1, 12, 0x1d1c938198276484),
-            ("tie", 1, 12, 0x457b7b5d924b9de5),
-            ("alpha0", 1, 21, 0xda4a449c0632ee2f),
-            ("rand", 6, 200, 0x3a060539b10fd131),
+            ("fill", 1, 7, 0x804eedb01a610c33),
+            ("zperm", 1, 136, 0x6d9288116f0a3029),
+            ("fmt", 1, 78, 0x41fa59e33479413a),
+            ("scale", 1, 12, 0xa859615dd6c97ccc),
+            ("tie", 1, 12, 0x41a1128ec107dacd),
+            ("alpha0", 1, 21, 0x0bf0ec3ec2dfc167),
+            ("rand", 6, 200, 0xc4ae715859697165),
         ],
         files: 12,
-        digest: 0xeba20bdf078152f1,
+        digest: 0x3b1490c77c80f141,
     },
     Expect {
         topology: "bcm2712",
