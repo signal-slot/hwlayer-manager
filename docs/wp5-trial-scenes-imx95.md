@@ -65,6 +65,16 @@ Output of the command above; kernel column `not measured` for every row.
 
 With one layer a primary plane is chosen; this says nothing about Weston, which also has shell surfaces and a renderer. Differences are expected and are reported, not graded.
 
+## 5a. Frames files
+
+One frames file per scene sits next to the scene: `crates/composition-fake/tests/data/trial-scenes/imx95-{a-shm,b-egl-fullscreen,c-dmabuf,d-shm-terminal}.frames.xcheck`. They have the layout of the `rk3588-*` and `imx8mp-x2-*` frames files (`docs/libliftoff-crosscheck.md` section 5) and are the input of `liftoff-crosscheck real` for the TEST_ONLY column of section 4 (§5.B of the trial plan).
+
+- Topology: the plane, output and format lines of `imx95-verdin.xcheck`, copied unchanged; so plane ids (31, 42, 51, 59, 67, 75, 83), the output 39 and its mode 1280x800 at 59993 are read from the xcheck (recorded 2026-11-28), not measured. The board is off; nothing was re-probed.
+- Frame: `output=39`; one `buffer` and one `layer` per scene layer, with size, format (XR24, AR24) and modifier 0x0 read from the scene; `dst` is the scene's placeholder. Layer blend is `opaque` for XR24 and `premul` for AR24 (scene D terminal), and alpha 65535: read from the scene, not from a client.
+- The frame lists every layer of the scene; the planner assigns the planes. The files do not hold the advice's plane choice (section 4 gives it); to check the advice itself, compare `trial_advise` with the planes `real` reports.
+- Check done on the host only: each file parses and runs with `liftoff-crosscheck run <file> --driver <fake driver>` (fake kernel model, no device): all four frames `both-accept`, no findings. This is a model result, not a kernel TEST_ONLY.
+- Before the board run, re-read the dst rectangles and any non-zero modifier from the state dump (scene C's real dmabuf modifier may not be 0x0), and compare a fresh probe with `imx95-verdin.xcheck` first (section 5).
+
 ## 5. Open for the board
 
 - `weston --version` (12.0.4 or 12.0.5), installed clients, debugfs access: not measured.
