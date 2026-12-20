@@ -33,3 +33,20 @@ None of the three boards runs Weston or any other compositor now (observed 2026-
 - **reTerminal (CM4)**: blocked by hardware as it stands (inferred). One connected sink (the DSI panel); both HDMI connectors exist in the driver but have nothing attached. A second output would need a sink on an HDMI connector; whether the carrier exposes a usable HDMI port was not checked (inferred only from the driver listing the connectors).
 
 Whether a DRM lease of one connector can be taken from vc4-drm or rockchip-drm while another process owns the other connector was not tested here; that is the trial's question.
+
+## Addendum 2026-12-20: Forlinx OK3572-C (RK3572, VOP2)
+
+The 2026-11-28 survey above is kept as the historical record; this board was not in it. Full record: [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md).
+
+| Item | Value | Tag |
+| --- | --- | --- |
+| Sinks | HDMI-A-1 connected (KVM, 20 modes) and DSI-1 connected (1 mode); two sinks, so not blocked by hardware | observed 2026-12-20 |
+| Compositor | factory Weston 14.0.2 started by `S49weston` (no systemd), driving DSI-1; no lease client support | observed 2026-12-20 |
+| Weston first, then harness master on HDMI-A-1 | harness stops: `not DRM master (Resource busy)` | observed 2026-12-20 |
+| Harness first, then Weston | Weston runs as non-master and still enables DSI-1 | observed 2026-12-20 |
+| drm-lease-manager, two harness leases (HDMI-A-1, DSI-1) | both granted; HDMI-A-1 `two-planes`, `zorder-alpha`, `modeset` PASS; DSI-1 `rotate` PASS; one KVM picture of HDMI-A-1 judged PASS | observed 2026-12-20 |
+| Why it works here | `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y` lets a non-master create leases and modeset; the CM4 got `Permission denied` | observed 2026-12-20 (kernel config); upstream behaviour inferred |
+| Weston as lease client | blocked by the image; not tried | observed 2026-12-20 (preflight) |
+| A real lease-client compositor, a kernel without the bypass, a DSI-1 picture | not measured | not measured |
+
+Reading: coexistence observed on this board through a vendor-kernel permission bypass, not the WP5-07 design (Weston is not a lessee). Portability evidence only; it counts toward no milestone.
