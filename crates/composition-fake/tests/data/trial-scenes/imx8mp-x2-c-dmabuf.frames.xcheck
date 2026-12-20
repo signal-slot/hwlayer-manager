@@ -1,0 +1,29 @@
+# Frame file for tools/liftoff-crosscheck: the advice input of composition_core::advise for imx8mp-x2-c-dmabuf.scene (see docs/wp5-trial-scenes-imx8mp-x2.md),
+# so a board session can run the kernel's TEST_ONLY on it. Topology: copied unchanged from imx8mp-x2.xcheck (observed 2026-11-28; plane ids not re-read 2026-12-19).
+# Buffer sizes and formats come from the scene file, not from real client buffers (not observed).
+# Every layer of the scene is a layer of the frame; the planner assigns the planes. No frame was run on a board.
+xcheck 1
+origin observed 2026-11-28 imx8mp-x2-board.md probe of the Armadillo-X2 (card1, imx-drm); plane ids not re-read on 2026-12-19 (debugfs absent)
+profile generic edge=accept
+output 37 1920 1080 60000
+plane 32 kind=primary outputs=0x0 zpos=fixed:0 zpos_now=0 alpha=0 blend=premul transforms=- full_output=1
+  format XR24 0x0
+  format AR24 0x0
+  format RG16 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format AR15 0x0
+  format XR15 0x0
+plane 35 kind=primary outputs=0x1 zpos=fixed:0 zpos_now=0 alpha=0 blend=premul transforms=- full_output=1
+  format XR24 0x0
+  format AR24 0x0
+  format RG16 0x0
+  format XB24 0x0
+  format AB24 0x0
+  format AR15 0x0
+  format XR15 0x0
+
+buffer 1 256 256 XR24 0x0
+frame c-dmabuf output=37
+  layer buffer=1 src=0,0,256,256 dst=100,100,256,256 z=0 alpha=65535 blend=opaque transform=normal
+end
