@@ -137,3 +137,35 @@ path on either kernel (inferred). The harness's fence source releases only throu
 - That the GPU L2 drops the line across a suspend is inferred, not read.
 - No code and no existing page were changed. The 2026-12-19 page is linked, not edited.
 - This page makes no M1, M2 or M3 claim.
+
+## End state (ssh check, 2026-12-20)
+
+This check was taken by a later session over ssh on 2026-12-20, about three hours after the run
+(`session_utc` 19:30 to 19:33 in `environment.txt`; the check read 22:31 UTC on the board's clock).
+It is not the run's own closing check, which may sit in a handoff note this repository does not
+hold. It was read-only: nothing was rebooted, installed, loaded or started, and the boot
+configuration was not touched. Host name, address and serial number are left out.
+
+Quoted as printed (observed 2026-12-20):
+
+```
+$ uname -r
+6.18.65-current-rockchip64
+$ uptime
+ 07:31:22 up 10 days, 20:00,  1 user,  load average: 0.18, 0.17, 0.13
+$ cat /proc/sys/kernel/random/boot_id
+c09922c8-4043-4c4b-bfd9-3c3042e22ff3
+$ systemctl is-system-running
+running
+$ display-guard.sh detect      (exit 0, printed nothing)
+```
+
+| Item | Reading | Tag |
+|---|---|---|
+| Kernel | `6.18.65-current-rockchip64`, the same as `kernel=` in `environment.txt` | observed 2026-12-20 |
+| Uptime | 10 days 20:00 at the check, so the boot was about 10 days before the check and well before the run. That is consistent with no reboot between the run and the check. The run's own boot id was not recorded, so a reboot is not excluded by a boot id comparison | uptime observed 2026-12-20; no reboot inferred |
+| Boot id | recorded above for a later comparison | observed 2026-12-20 |
+| System state | `running` | observed 2026-12-20 |
+| display-guard | `detect` printed nothing (exit 0): no display unit active, so nothing for the guard to stop or restore. The board has no HDMI sink; its DRM connectors read `disconnected` (two of them) in sysfs | observed 2026-12-20 |
+
+The board was left as found by this check (inferred from the read-only commands used).
