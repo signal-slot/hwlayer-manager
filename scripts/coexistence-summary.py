@@ -10,8 +10,8 @@ Per case one line is printed:
   CASE <name> <label>=<access>(commits ok=N fail=N errors=...) ... dlm=<state> RESULT <verdict>
 
 access: lease (harness got a drm-lease-manager lease), master (harness or
-compositor drove an output as DRM master), none. errors: EBUSY, EACCES, EPERM
-or MASTER (a master/compositor failure without errno), `-` if none. dlm:
+compositor drove an output as DRM master), none. errors: EBUSY, EACCES, EPERM,
+LEASE (`Could not get DRM lease`; alone it gives INCOMPLETE) or MASTER (a master/compositor failure without errno), `-` if none. dlm:
 refused | quiet | not-given. Commit counts are `n/a` when no record shows them.
 The last line is `OVERALL <verdict>`. Verdicts:
   COEXIST-OK                 every case: all clients have master or lease, no error, no FAIL
@@ -32,6 +32,11 @@ ERRNOS = (
 MASTER_FAIL = re.compile(r"failed to (become|set|acquire)[^\n]*master|drmSetMaster failed|"
                          r"failed to create compositor", re.I)
 WESTON_UP = re.compile(r"Output '[^']+' enabled")
+# Read from Weston 15.0.0 + AGL drm-lease patches (not yet observed on the board): the DRM backend
+# prints "using <device name>" (kms.c init_kms_caps); the patch names an imported lease fd
+# "imported DRM device fd"; a failed lease logs "Could not get DRM lease <name>" (compositor/drm-lease.c).
+WESTON_IMPORTED = re.compile(r"\busing imported DRM device fd\b")
+LEASE_FAILED = re.compile(r"Could not get DRM lease\b")
 LEASE_REFUSED = re.compile(r"drmModeCreateLease failed|Can't fulfill lease request|lease refused", re.I)
 KV = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S*)')
 VERDICT = re.compile(r"^VERDICT\s+(\S+)\s+(PASS|FAIL|BLOCKED)\b")
@@ -47,7 +52,8 @@ def errnos(text):
 
 def analyse_client(text):
     r = {"lease": False, "master": False, "ok": 0, "fail": 0, "counted": False,
-         "errors": set(), "fails": 0, "passes": 0, "master_fail": False}
+         "errors": set(), "fails": 0, "passes": 0, "master_fail": False,
+         "imported": False}
     for line in text.splitlines():
         if line.startswith("lease route="):
             r["lease"] = True
@@ -55,6 +61,10 @@ def analyse_client(text):
             r["master"] = True
         elif WESTON_UP.search(line):
             r["master"] = True
+        if WESTON_IMPORTED.search(line):
+            r["imported"] = True
+        if LEASE_FAILED.search(line):
+            r["errors"].add("LEASE")
         m = VERDICT.match(line)
         if m:
             r["fails" if m.group(2) != "PASS" else "passes"] += 1
@@ -72,7 +82,10 @@ def analyse_client(text):
             r["master_fail"] = True
     if r["master_fail"] and not r["errors"]:
         r["errors"].add("MASTER")
-    access = "lease" if r["lease"] else "master" if r["master"] else "none"
+    # A Weston that imported the lease fd and enabled an output is a lessee, not a master.
+    # One that failed to get the lease and fell back to the card is not.
+    lessee = r["imported"] and r["master"] and "LEASE" not in r["errors"]
+    access = "lease" if (r["lease"] or lessee) else "master" if r["master"] else "none"
     r["access"] = access
     return r
 
@@ -101,6 +114,9 @@ def case_verdict(clients, dlm):
         return "COEXIST-SECOND-MASTER-FAILED"
     if len(clients) < 2:
         return "COEXIST-INCOMPLETE"
+    for c in clients.values():
+        if "LEASE" in c["errors"]:  # lease not obtained: no coexistence was tested
+            return "COEXIST-INCOMPLETE"
     for c in clients.values():
         if c["access"] == "none" or c["fails"]:
             return "COEXIST-INCOMPLETE"
