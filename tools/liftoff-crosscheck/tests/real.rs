@@ -812,3 +812,75 @@ fn the_header_lists_the_limits_per_plane() {
     );
     assert_eq!(drm_options(&x).scaling, None);
 }
+
+/// A `full_output=1` plane line reaches the capabilities `real` plans with
+/// (the Armadillo-X2 trial lost it under `profile generic`, so scenes A and
+/// C got an extra EINVAL candidate and the blocker read Backend/Combination
+/// instead of FULL_OUTPUT).
+const FULL_OUTPUT: &str = "\
+xcheck 1
+origin synthetic 2026-12-20 full_output host test, imitates no device
+profile generic
+output 40 200 100 60000
+plane 31 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=opaque,premul transforms=normal scaling=none max_source=none full_output=1
+  format XR24 0x0
+plane 32 kind=overlay outputs=0x1 zpos=fixed:1 alpha=1 blend=opaque,premul transforms=normal scaling=none max_source=none full_output=0
+  format AR24 0x0
+buffer 100 200 100 XR24 0x0
+frame one output=40
+  layer buffer=100 src=0,0,200,100 dst=0,0,200,100 z=0 alpha=65535 blend=opaque transform=normal
+end
+";
+
+#[test]
+fn full_output_is_carried_from_the_plane_lines() {
+    let x = xcheck::read(FULL_OUTPUT).unwrap();
+    // The device reports no full-output planes, as `composition-drm` does.
+    let mut device = caps(&x);
+    for plane in device.planes.as_mut_slice() {
+        plane.full_output_only = false;
+    }
+    let mut wrapped = PerPlane::new(Stub::new(device, accept_all).0, &x);
+    let mut got = Capabilities::default();
+    wrapped.capabilities(&mut got);
+    let flag = |id: u32| {
+        got.planes
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .full_output_only
+    };
+    assert!(flag(31));
+    assert!(!flag(32));
+
+    // Dry path: a window on the full-output plane is blocked for that reason.
+    let layer = composition_core::Layer::new(
+        BufferId(100),
+        composition_core::Rect {
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 50,
+        },
+        composition_core::Rect {
+            x: 10,
+            y: 10,
+            width: 50,
+            height: 50,
+        },
+        0,
+    );
+    let info = BufferInfo {
+        size: composition_core::Size {
+            width: 200,
+            height: 100,
+        },
+        format: composition_core::PixelFormat::fourcc(b"XR24"),
+        modifier: composition_core::Modifier::LINEAR,
+    };
+    let output = got.outputs[0].id;
+    let mut out = [composition_core::RejectReasons::NONE; 16];
+    composition_core::explain_layer(&layer, &info, &got, output, &mut out).unwrap();
+    let i = got.planes.iter().position(|p| p.id.0 == 31).unwrap();
+    assert!(out[i].contains(composition_core::RejectReasons::FULL_OUTPUT));
+}
