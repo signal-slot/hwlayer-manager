@@ -31,6 +31,29 @@ against a log from any board. If a build differs, its lines come out as
 *unrecognised* or *unparsed* (below) rather than being mis-parsed — that is the
 intended failure mode.
 
+## Weston 14.0.2 lines
+
+The 12.0.5 strings above are unchanged and their output is byte-identical to
+before. On top of them the parser reads the 14.0.2 strings listed in
+`docs/weston-14.0.2-state-propose-delta.md`, checked against upstream
+`libweston/backend-drm/state-propose.c` at tag `14.0.2`:
+
+| 14.0.2 line | What the parser reports |
+|---|---|
+| `[repaint] view %p on underlay plane %lu` (the plane name now comes from `drm_output_get_plane_type_name`) | a plane placement whose type is `underlay`: `view ...: plane 80 (underlay)`; in `--json` `plane_type` is `underlay` |
+| `[plane] could not use overlay planes, attempting to find underlay plane` | reason `underlay-search` on the view being evaluated, once per view; also a `plane-underlay-search` plane note |
+| `[plane] not adding plane %d to candidate list: ... hole on primary plane will not work` | the refused hole: reason `hole-refused: plane N: <full text>` on the view being evaluated (a view with no plane ends as `renderer`, so the reason sits under the renderer fallback); also a `plane-hole-refused` plane note |
+| `[plane] next overlay zpos to use %lu, next underlay zpos to use %lu` | plane note `plane-next-zpos-split`, detail `overlay N underlay M` |
+| `[view] not assigning view %p to a plane (occluded by renderer views), current lowest zpos change to %lu` | reason `not-assigning`, detail `occluded by renderer views, current lowest zpos change to N` |
+| `[view] not assigning view %p to plane: renderer-only mode` | reason `not-assigning: renderer-only mode` |
+| `[view] view %p will be placed on the renderer` | reason `renderer-fallback` (no detail) |
+
+Limits: the plane-walk lines carry no view pointer, so they are attached to the
+view of the **last** `[view] evaluating view` line of the repaint. The text is
+a reading of the source, not checked against a 14.0.2 board log. Lines of 14.0.2
+that are not listed here (the cursor lines tagged `[%s]`, the in-fence reject)
+still show up as unrecognised or unparsed.
+
 ## What it prints
 
 Plain text, one block per repaint:
@@ -124,9 +147,11 @@ re-read `state-propose.c` for the build actually on the board.
 
 ## Fixtures
 
-`scripts/weston-debug-planes-parse-fixtures/` holds four logs. **All four are
+`scripts/weston-debug-planes-parse-fixtures/` holds six logs. **All are
 synthetic**: written for this parser from the strings quoted in
-`docs/weston-plane-debug-source.md`, with invented pointers, plane ids, output
+`docs/weston-plane-debug-source.md` (the two `weston14-*` ones from
+`state-propose.c` 14.0.2, with a `#` header that says so; the header lines are
+reported as unrecognised on stderr, which is harmless), with invented pointers, plane ids, output
 names and view counts. None is a capture from a board, and none was checked
 against a real Weston. They are fixtures, not evidence.
 
@@ -135,6 +160,8 @@ against a real Weston. They are fixtures, not evidence.
 | `planes-only.log` | one output, one repaint; two views on planes, one on renderer with a `not-assigning` reason |
 | `two-outputs.log` | two outputs, five repaints: planes-only, mixed with a failed atomic test and an ignored view, renderer-only, a no-tear fallback commit, one unrecognised line, and a trailing repaint with no final line (for `--last`) |
 | `startup-and-scene-graph.log` | startup capability lines, `zpos property not found`, a scene-graph dump, `FORMAT:` and property writes, and a failed commit |
+| `weston14-underlay.log` | Weston 14.0.2: a mixed repaint with a view on an underlay plane, the underlay search line, split zpos lines and a renderer fallback (header marks it synthetic) |
+| `weston14-hole-refused.log` | Weston 14.0.2: a refused hole on the primary, an occluded-by-renderer view, and a renderer-only repaint (header marks it synthetic) |
 | `no-drm-backend-lines.log` | no drm-backend line at all: exit status 1 |
 
 ## Test
