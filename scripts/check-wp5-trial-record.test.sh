@@ -34,7 +34,11 @@ expect no-dumps wp5-trial-bad-nodumps-2026-01-02.md 1 'FAIL .*: no statement tha
 expect no-units wp5-trial-bad-nounits-2026-01-02.md 1 'FAIL .*: no unit before/after section'
 expect units-no-verdict wp5-trial-bad-unitverdict-2026-01-02.md 1 'FAIL .*: unit before/after section has neither'
 expect blocked-no-look wp5-trial-bad-blocked-nolook-2026-01-02.md 1 'FAIL .*: blocked by image, but no section'
-expect blocked-with-table wp5-trial-bad-blocked-table-2026-01-02.md 1 'FAIL .*: says "blocked by image" but also has a view table'
+expect good-blocked-tables wp5-trial-blocked-tables-2026-01-02.md 0 '^ok '
+expect blocked-tables-weston-plane wp5-trial-bad-blocked-weston-plane-2026-01-02.md 1 'FAIL .*: blocked by image, but the compositor cell'
+expect blocked-tables-no-look wp5-trial-bad-blocked-tables-nolook-2026-01-02.md 1 'FAIL .*: blocked by image with view tables, but no section'
+expect blocked-tables-empty-advice wp5-trial-bad-blocked-empty-advice-2026-01-02.md 1 'FAIL .*: blocked by image, but the advice or TEST_ONLY cell'
+expect blocked-with-table wp5-trial-bad-blocked-table-2026-01-02.md 1 'FAIL .*: blocked by image, but the compositor cell'
 
 # several files: one bad makes rc 1, the good one still reports ok
 out=$(sh "$script" "$fx/wp5-trial-board-x-2026-01-02.md" "$fx/notarecord.md" 2>&1); rc=$?

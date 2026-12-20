@@ -17,8 +17,14 @@ Exit status: 0 all clean, 1 at least one failure, 2 no argument or missing file.
 2. The record either says `blocked by image` or has a §4 table.
    - Blocked: it needs a heading containing `read-only look` or `observed`
      (this repository writes the read-only look as an `Observed <date>`
-     section), and no §4 table — the record shows the read-only look and
-     nothing else. No other rule below applies.
+     section). No other rule below applies.
+   - Blocked with §4 tables (the runbook's shape: Weston blocked, advice and
+     kernel verdict still filled in): the read-only look is still required,
+     and in every row of a table with the exact header below the
+     compositor cell must start with `blocked` (e.g. `blocked by image: ...`)
+     or be `n/a`, `-` or `—`; the `same?` cell likewise; the advice and
+     TEST_ONLY cells must be non-empty. A real placement in the compositor
+     cell fails. Not-blocked rules (3-6) are not applied.
    - Otherwise: at least one table whose header line is exactly
      `| view | compositor: plane or renderer | advise: plane or compose | same? | kernel accepts advice (TEST_ONLY)? |`,
      with at least one row. Every row has 5 cells. Only the markdown separator
