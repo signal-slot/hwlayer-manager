@@ -1,0 +1,11 @@
+harness version=0.1.0 scenario=recovery args="--device /dev/dri/card1 --profile imx8mp --source master --seconds 80 --trace /tmp/rg.Hicfaf/scen/A6/recovery.trace recovery"
+session scenario=recovery source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=imx8mp producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+hold step=recovery-before seconds=80
+step label=recovery-before width=1920 height=1080 seconds=80 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+before_loss commits=1 latched=0 on_screen=-
+resources scenario=recovery wall_ms=35 cpu_user_ms=0 cpu_sys_ms=20 cpu_pct=56.9 rss_kib=1496 peak_rss_kib=1496
+VERDICT recovery FAIL recovery-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+trace lines=2 failed=0

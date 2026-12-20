@@ -1,0 +1,10 @@
+harness version=0.1.0 scenario=rotate args="--device /dev/dri/card1 --profile imx8mp --source master --frames 4800 --buffers 3 --trace /tmp/rg.Hicfaf/scen/A2/rotate.trace rotate"
+session scenario=rotate source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=imx8mp producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+step label=rotate frames=4800 buffers_per_plane=3 period_us=16666 expect="white bars sweep across the blue background and the red rectangle"
+rotate_result frames=4800 buffers_per_plane=3 presented=0 dropped=0 missed_vblanks=0 latch_timeouts=0 releases=0 order_violations=0 overwrite_avoided=0 assignment_changes=0 planes=- refresh_mhz=60000 period_us=16666 warmup_frames=1 latency_count=0 interval_count=0 validate_count=0 commit_count=0
+resources scenario=rotate wall_ms=25 cpu_user_ms=0 cpu_sys_ms=20 cpu_pct=78.4 rss_kib=1492 peak_rss_kib=1492
+VERDICT rotate FAIL frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE }); 0 of 4800 frames presented
+trace lines=2 failed=0

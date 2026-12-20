@@ -1,0 +1,12 @@
+harness version=0.1.0 scenario=modeset args="--device /dev/dri/card1 --profile imx8mp --source master --seconds 80 --trace /tmp/rg.Hicfaf/scen/A5/modeset.trace modeset"
+session scenario=modeset source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=imx8mp producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+connector_modes connector=HDMI-A-1 current=1920x1080@60 count=15 modes=1920x1080@60,1920x1080@60,1920x1080@60,1920x1080@50,1280x1024@75,1280x1024@60,1280x720@60,1280x720@60,1280x720@60,1280x720@50,1024x768@60,800x600@60,640x480@60,640x480@60,640x480@60
+mode_candidate index=3 mode=1920x1080@50 name=1920x1080 test_only=ok
+step label=modeset-before width=1920 height=1080 seconds=1 expect="blue full screen with white edge, red rectangle with yellow edge on top in the middle"
+modeset_result from=1920x1080@60 to=1920x1080@50 refused=- before_commits=1 before_latched=0 switch_us=- after_commits=0 after_latched=0 restored=-
+resources scenario=modeset wall_ms=21 cpu_user_ms=0 cpu_sys_ms=20 cpu_pct=92.9 rss_kib=1492 peak_rss_kib=1492
+VERDICT modeset FAIL modeset-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+trace lines=2 failed=0

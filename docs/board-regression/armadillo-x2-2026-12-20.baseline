@@ -1,0 +1,46 @@
+# board-regression summary v1
+# Baseline of the Armadillo-X2 (i.MX8M Plus, imx-drm / LCDIFv3) board regression run,
+# observed 2026-12-20 at commit 9d1d51a7e625, kernel 6.12.105-0-at, CAPTURE none.
+# Page: docs/board-regression-armadillo-x2-2026-12-20.md. Copied from the reviewed summary
+# of that run (docs/board-regression/armadillo-x2-2026-12-20/summary.txt).
+# Known not-PASS legs, kept on purpose (never edit them away; a changed run needs a new
+# dated baseline):
+# - A1-A6 log FAIL and trace FAIL: HDMI-A-1 is connected again (1920x1080, 15 modes, EDID
+#   256 bytes), but the harness could not plan two planes: the imx-drm LCDIFv3 CRTC has one
+#   primary plane ("NoPlane { layer: 1, reasons: OUTPUT | IN_USE }"; the kernel lease holds
+#   primary 35 only, no overlay). Every row stopped before its first commit, so no hold
+#   started. This is the LCDIF plane limit of docs/imx8mp-lcdif-source.md, not a missing sink.
+# - A1-A6 picture NOT-RUN: no commit, so no hold and no picture moment; judged with
+#   --capture none. The NanoKVM had a live frame (kernel console) before and after the run.
+# - Not BLOCKED: the harness reports the plane shortage as a validate failure, so the rows
+#   read FAIL. A one-plane row set would be a harness change (not done here).
+DATE 2026-12-20
+COMMIT 9d1d51a7e625
+BOARD armadillo-x2
+CAPTURE none
+SOURCE board
+PALETTE harness
+ROW A1 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A2 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A3 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A4 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A5 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+ROW A6 log=FAIL picture=NOT-RUN trace=FAIL row=FAIL
+WHY A1 log two-planes: exit status 1
+WHY A1 picture no capture path on this board
+WHY A1 trace master.trace has no commit,latched event
+WHY A2 log rotate: exit status 1
+WHY A2 picture no capture path on this board
+WHY A2 trace rotate.trace has no commit,latched,released event
+WHY A3 log TERM: no commit before the signal (polled 10s)
+WHY A3 picture no capture path on this board
+WHY A3 trace TERM.trace has no commit,latched event
+WHY A4 log revoke: exit status 1
+WHY A4 picture no capture path on this board
+WHY A4 trace board-scenarios trace: device_lost=0 but the harness's records say 
+WHY A5 log modeset: VERDICT modeset FAIL modeset-before: frame 0: validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+WHY A5 picture no capture path on this board
+WHY A5 trace modeset.trace has no commit,latched event
+WHY A6 log recovery: exit status 1
+WHY A6 picture no capture path on this board
+WHY A6 trace recovery.trace has no commit,latched event
