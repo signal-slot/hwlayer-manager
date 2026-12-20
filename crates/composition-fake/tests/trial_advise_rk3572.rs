@@ -1,9 +1,9 @@
-// Fixture provenance: data/trial-scenes/rk3572-ok3572c.xcheck, whose origin,
-// output, plane and format lines are copied unchanged from
-// tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck (read-only probe
-// of 2026-12-13); transforms/scaling/max_source are read from source, not
-// observed (docs/wp5-trial-scenes-ok3572.md §2). Model only; no hardware
-// result, no TEST_ONLY and no timing.
+// Fixture provenance: crates/composition-fake/tests/data/trial-scenes/
+// rk3572-ok3572c.xcheck, whose origin, output, plane and format lines are
+// copied unchanged from tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck
+// (read-only probe of 2026-12-13); transforms/scaling/max_source are read from
+// source, not observed (docs/wp5-trial-scenes-ok3572.md §2). Model only; no
+// hardware result, no TEST_ONLY and no timing.
 //! Host test: pins the capability facts the RK3572 (OK3572-C) advice depends
 //! on and the `trial_advise` §4 table for every rk3572-ok3572c-*.scene
 //! (docs/wp5-trial-scenes-ok3572.md §4).
