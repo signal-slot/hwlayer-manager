@@ -7,14 +7,14 @@ One page over the WP5 compositor trial records on this tip, from [`wp5-composito
 | Board | Record (date) | Weston version | Scenes | Weston and advise agree | Advised planes under `TEST_ONLY` |
 | --- | --- | --- | --- | --- | --- |
 | NanoPC-T6 (RK3588, VOP2) | [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md) (observed 2026-12-19; `fullscreen-afbc` observed 2026-12-20) | blocked by image: no compositor installed (observed 2026-12-19) | 7 | `n/a` for every view (no Weston) | accepted in 7 of 7 scenes, none refused |
-| Raspberry Pi 5 (BCM2712, vc4/HVS6) | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) (observed 2026-12-19) | blocked by image: no compositor installed | none run | not measured | not measured (no `TEST_ONLY` verdict for trial scenes on this board) |
+| Raspberry Pi 5 (BCM2712, vc4/HVS6) | [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md) (observed 2026-12-19, look); [`wp5-trial-rpi5-testonly-2026-12-20.md`](wp5-trial-rpi5-testonly-2026-12-20.md) (observed 2026-12-20, `TEST_ONLY`) | blocked by image: no compositor installed | 6 | `n/a` for every view (no Weston) | accepted in 6 of 6 scenes, none refused |
 | Armadillo-X2 (i.MX 8M Plus, imx-drm LCDIFv3) | [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md) (observed 2026-12-20) | blocked by image (no owner decision on a temporary container); the image archive holds Weston 14.0.2+imx-3, `weston --version` not run | 6 | `n/a` for every view (Weston not run) | accepted in 6 of 6 scenes, none refused |
 | OK3572-C (RK3572, VOP2) | [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md) (observed 2026-12-20) | Weston 14.0.2 (`weston --version`; vendor build, legacy KMS and mirror mode) | 4 scenes, 5 views | 0 of 5 views (`same?` no for all 5) | accepted in 4 of 4 scenes, none refused |
 
 Per-board notes, as the records give them:
 
 - **NanoPC-T6:** the units `weston`, `seatd-weston` and `weston-graphical-session` are `LoadState=not-found`, so the earlier "installed but inactive" reading was wrong ([record §2](wp5-trial-nanopc-t6-2026-12-19.md)). The farm-owner request is [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md). Unit and debugfs state before and after are identical ([record §5](wp5-trial-nanopc-t6-2026-12-19.md)).
-- **Raspberry Pi 5:** no compositor, no unit, nothing installed; the farm-owner request is [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md). The record holds no scene count because no scene was run.
+- **Raspberry Pi 5:** no compositor, no unit, nothing installed; the farm-owner request is [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md). The `TEST_ONLY` record covers six `bcm2712-rpi5-*` scenes; the advice equals `trial_advise` plane for plane, and unit, `/dev/dri` and debugfs state before and after are identical ([record §1 and §5](wp5-trial-rpi5-testonly-2026-12-20.md), observed 2026-12-20). The record leaves open whether HVS6 takes the scaled NV12 video on a plane of its own, because the advice composes it (`scaling=none` in the xcheck); libliftoff's leg was not run ([record §7](wp5-trial-rpi5-testonly-2026-12-20.md)).
 - **Armadillo-X2:** only fullscreen scene B gets a plane (35); the other five scenes compose onto plane 35 ([record §4.7](wp5-trial-x2-2026-12-20.md)). No state dumps were taken (debugfs not mounted). Containers and services before and after are the same (`SAME`).
 - **OK3572-C:** the record reports each view's Weston placement from two agreeing state dumps per scene ([record §1](wp5-trial-ok3572-2026-12-20.md)). Weston's debug output was not reachable without an image change ([record §7](wp5-trial-ok3572-2026-12-20.md)).
 
@@ -25,7 +25,7 @@ Per-board notes, as the records give them:
 - NanoPC-T6: "no advised plane was refused", 7 of 7 accepted ([record §1 and §6.8](wp5-trial-nanopc-t6-2026-12-19.md), 2026-12-19 and 2026-12-20).
 - Armadillo-X2: "No finding for the engine's capability data", 6 of 6 accepted ([record §1](wp5-trial-x2-2026-12-20.md), 2026-12-20).
 - OK3572-C: "no advised plane was refused", 4 of 4 accepted ([record §1](wp5-trial-ok3572-2026-12-20.md), 2026-12-20).
-- Raspberry Pi 5: no verdict, so no finding.
+- Raspberry Pi 5: "no advised plane was refused", 6 of 6 accepted; no finding for `bcm2712-rpi5.xcheck` ([record §1 and §6.7](wp5-trial-rpi5-testonly-2026-12-20.md), 2026-12-20).
 
 One refusal of a candidate that is not the advice is in the X2 record: in scenes A and C the first candidate, a window on plane 35, was refused with `EINVAL` and `advise` then composed, which the kernel accepted. The record puts the cause in the tool (`liftoff-crosscheck real` does not carry `full_output=1`), not in the capability data, and says the refusal confirms the xcheck ([record §1](wp5-trial-x2-2026-12-20.md) and §7, 2026-12-20).
 
