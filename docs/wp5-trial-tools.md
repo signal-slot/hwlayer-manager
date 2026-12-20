@@ -2,7 +2,7 @@
 
 One page for a board session of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). It lists the merged helpers in the order a session uses them. Command lines, inputs, outputs and exit codes are copied from each tool's README or usage text; for anything more, read that README. Nothing on this page was run for it, and no helper makes a hardware claim by itself. The board steps themselves are in the [NanoPC-T6 runbook](wp5-trial-runbook-nanopc-t6.md).
 
-All Python helpers are standard-library only and run with `-I`. None of them opens debugfs or touches a board: copy the dumps and logs off the board first. The one board-side tool is `weston-units-snapshot.sh` (section 4), which runs on the board and starts and stops nothing.
+All Python helpers are standard-library only and run with `-I`. None of them opens debugfs or touches a board: copy the dumps and logs off the board first. The one board-side tool is `weston-units-snapshot.sh` (section 4), which runs on the board and starts and stops nothing; it needs systemd, so a board without it uses the hand snapshot of its runbook.
 
 ## Order of use
 
@@ -17,7 +17,7 @@ All Python helpers are standard-library only and run with `-I`. None of them ope
 9. `trial-table-fill.py` - fill the `TEST_ONLY` column of the filled-in scene table from the recorded verdicts.
 10. `check-wp5-trial-record.sh` - structural check of the finished record.
 
-Two host checks sit outside the session order: `redact-weston-log.test.sh` (section 10, redaction coverage of Weston log lines) and `run-script-tests.sh` (section 11, every `scripts/*.test.sh`).
+Three tools sit outside the session order: `redact-weston-log.test.sh` (section 10, redaction coverage of Weston log lines), `run-script-tests.sh` (section 11, every `scripts/*.test.sh`) and `redact-session-logs.sh` (section 12, run on collected logs before they are committed, with `--user` for the login name).
 
 ## 1. `scripts/wp5-trial-page-skeleton.py` ([README](../scripts/wp5-trial-page-skeleton-README.md))
 
@@ -57,7 +57,7 @@ sh scripts/weston-units-snapshot.sh snapshot FILE [UNIT...]
 sh scripts/weston-units-snapshot.sh compare BEFORE AFTER
 ```
 
-- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing.
+- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing. **Needs systemd:** on a board without systemd, such as the OK3572-C, the script does not apply; the session takes the hand snapshot (plain `sh` files, compared with `diff -u`) described in section 3 and the restore check of the [OK3572-C runbook](wp5-trial-runbook-ok3572.md).
 - Inputs: `FILE` is where `snapshot` writes; `UNIT...` defaults to `weston seatd-weston weston-graphical-session greetd`. `--root DIR` (before the command) prefixes `/proc` and `/run`; the test uses it.
 - Output: sorted snapshot lines, one fact per line - per unit `ActiveState`, `SubState`, `UnitFileState`, `missing` or `unavailable`; the default target; the DRM holder (`dri-holder`, names only, `none` if no holder); the run user (`run-user`, names only, `none` if empty). No host names, addresses, serials, PIDs or paths are written; a missing command or directory gives `<key> unavailable`, never a failure. `compare` prints `SAME`, or a unified diff.
 - Exit status: `snapshot` succeeds (0) unless the file cannot be written; `compare` exits 0 on `SAME` and 1 on a diff. Any diff after the units are put back is a restore failure. Note: a snapshot taken while `weston` runs differs by design (state, holders, socket) - take both snapshots with the units at rest.
@@ -130,6 +130,16 @@ sh scripts/redact-weston-log.test.sh
 - What it checks on the redacted output: each identifier class is gone or is a listed gap (prints `GAP <class>`); `check-no-farm-ids.sh` finds nothing (or only lines of a gap class); Weston content survives (version string, plane ids and formats, unit and `weston[pid]:` prefixes, output and mode lines, `/run/user/1000/wayland-1`). Prints `FIXED <class>` (still a pass) when a gap closes; then drop it from `GAPS` in the test and from the README.
 - Covered by `redact-board-log.sh`: IPv4, IPv6, MAC, the host part of `user@host`, and `serial number <value>` in free text. Expected gaps (a later item should fix them): host names in the journal prefix and free text; user names in free text and the login part of `user@host`; `Serial Number: <v>` after a journal prefix and EDID `serial '<v>'`.
 - Exit status: those of the test - 0 pass, non-zero fail.
+
+## 12. `scripts/redact-session-logs.sh` ([README](../scripts/redact-session-logs-README.md))
+
+```
+sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [--user NAME] [PATH...]
+```
+
+- Purpose: cleans text logs collected on a board session before they are committed. POSIX `sh` plus `sed`; runs on the host or on a busybox board. With no `PATH` it filters stdin to stdout; without `--out` files are rewritten in place.
+- `--user NAME` names the local login user name to redact; it defaults to `$USER`, and the step is skipped (exit 0, nothing replaced) when neither is set or the name is empty. It takes one name (a later `--user` wins). The name is replaced by `<user>` as a whole word (`xNAMEy` is left alone), and a `/home/NAME/` path prefix becomes `/home/<user>/`. Case sensitive. An ssh-style `NAME@target` goes to `<host>` first. Options, `--user` included, must come before the paths.
+- Limits: only that one name is found; another login in a log line is not. Exit status: 0 done, 2 usage error or missing path, 3 a binary file was skipped.
 
 ## 11. `scripts/run-script-tests.sh` ([README](../scripts/run-script-tests-README.md))
 
