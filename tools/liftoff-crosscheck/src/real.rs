@@ -65,6 +65,241 @@ pub trait Device: DisplayBackend {
     /// The refusals since the last call, oldest first, as words such as
     /// `EINVAL` or `needs-modeset:EINVAL`.
     fn take_refusals(&mut self) -> Vec<String>;
+
+    /// Makes an Arm AFBC framebuffer for `buffer` with the given metadata
+    /// (its modifier is the AFBC one) and the layout [`afbc_layout`] gave
+    /// for it. Only called with the frame file's `liftoff-afbc-layers on`
+    /// ([`afbc_layers_directive`]). The content is never shown and never
+    /// written. A device without AFBC support keeps this default.
+    fn add_afbc_buffer(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        layout: &AfbcLayout,
+    ) -> Result<(), String> {
+        let _ = (buffer, info, layout);
+        Err("this device makes no AFBC buffers".into())
+    }
+
+    /// Whether the kernel lists the pair `format`/`modifier` in the
+    /// `IN_FORMATS` property of `plane`: `None` when that is not known (no
+    /// such plane, no `IN_FORMATS` blob, a read error, or a device that does
+    /// not say, as this default).
+    fn offered(&self, plane: u32, format: PixelFormat, modifier: Modifier) -> Option<bool> {
+        let _ = (plane, format, modifier);
+        None
+    }
+}
+
+// -------------------------------------------------------------------- AFBC
+
+/// `DRM_FORMAT_MOD_VENDOR_ARM`, the top byte of an Arm modifier.
+const ARM_VENDOR: u64 = 0x08;
+/// `AFBC_FORMAT_MOD_TILED`.
+const AFBC_TILED: u64 = 1 << 8;
+
+/// Block width and height of an Arm AFBC modifier that `real` can lay out:
+/// type AFBC (`DRM_FORMAT_MOD_ARM_TYPE_AFBC`, 0), block size 16x16 or 32x8,
+/// not `TILED`. The other flag bits (YTR, SPARSE, SPLIT, CBR, ...) are
+/// passed to the kernel as they are. `None` for anything else, linear
+/// included. The same rule as `afbc_block` of `c/real/driver_real.c`.
+pub fn afbc_block(modifier: Modifier) -> Option<(u32, u32)> {
+    let m = modifier.0;
+    if m >> 56 != ARM_VENDOR || (m >> 52) & 0xf != 0 || m & AFBC_TILED != 0 {
+        return None;
+    }
+    match m & 0xf {
+        1 => Some((16, 16)),
+        2 => Some((32, 8)),
+        _ => None,
+    }
+}
+
+/// Whether `modifier` is an Arm modifier of type AFBC, whether or not `real`
+/// can lay it out ([`afbc_block`]).
+pub fn is_arm_afbc(modifier: Modifier) -> bool {
+    modifier.0 >> 56 == ARM_VENDOR && (modifier.0 >> 52) & 0xf == 0 && modifier != Modifier::LINEAR
+}
+
+/// The single-plane 32 bpp formats an AFBC buffer can have here (those of
+/// the C real driver's 32 bpp class).
+fn afbc_format(format: PixelFormat) -> bool {
+    [
+        b"XR24", b"AR24", b"XB24", b"AB24", b"RX24", b"RA24", b"BX24", b"BA24", b"XR30", b"AR30",
+        b"XB30", b"AB30",
+    ]
+    .iter()
+    .any(|code| PixelFormat::fourcc(code) == format)
+}
+
+/// Layout of a 32 bpp Arm AFBC buffer in one dumb buffer.
+///
+/// The kernel's minimum size (`drm_gem_afbc_min_size`,
+/// `drm_gem_framebuffer_helper.c`, with 4 bytes per pixel): the size
+/// aligned up to whole superblocks; a 16-byte header per superblock,
+/// 64-byte aligned as a whole (not `TILED`); then one body of
+/// `256 * 4` bytes (128-aligned) per superblock. The dumb buffer is
+/// `aligned_w` pixels wide, so its pitch is `aligned_w * 4`, and as many
+/// rows high as hold the header and the bodies. Same arithmetic as
+/// `afbc_layout` of `c/real/driver_real.c`
+/// (`docs/liftoff-afbc-composition-buffer-design.md` section 6.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AfbcLayout {
+    /// Width aligned up to the block width.
+    pub aligned_w: u32,
+    /// Height aligned up to the block height.
+    pub aligned_h: u32,
+    /// Number of superblocks.
+    pub blocks: u64,
+    /// Header plus payload, in bytes: what the kernel wants at least.
+    pub afbc_size: u64,
+    /// Pitch of the framebuffer's one plane, in bytes.
+    pub pitch: u32,
+    /// Width of the dumb buffer, in 32 bpp pixels.
+    pub dumb_w: u32,
+    /// Height of the dumb buffer, in rows.
+    pub dumb_h: u32,
+}
+
+/// The layout of a `width` x `height` buffer of `format` with `modifier`, or
+/// `None` when the modifier is not one [`afbc_block`] takes, the format is
+/// not 32 bpp single-plane, or the size is 0 or above 65536.
+pub fn afbc_layout(
+    width: u32,
+    height: u32,
+    format: PixelFormat,
+    modifier: Modifier,
+) -> Option<AfbcLayout> {
+    let (bw, bh) = afbc_block(modifier)?;
+    if !afbc_format(format) || width == 0 || height == 0 || width > 65536 || height > 65536 {
+        return None;
+    }
+    let aligned_w = width.div_ceil(bw) * bw;
+    let aligned_h = height.div_ceil(bh) * bh;
+    // Both block sizes hold 256 pixels.
+    let blocks = u64::from(aligned_w) * u64::from(aligned_h) / 256;
+    let body = (32u64 * 256 / 8).div_ceil(128) * 128;
+    let afbc_size = (blocks * 16).div_ceil(64) * 64 + blocks * body;
+    let pitch = aligned_w.checked_mul(4)?;
+    let dumb_h = u32::try_from(afbc_size.div_ceil(u64::from(pitch))).ok()?;
+    Some(AfbcLayout {
+        aligned_w,
+        aligned_h,
+        blocks,
+        afbc_size,
+        pitch,
+        dumb_w: aligned_w,
+        dumb_h,
+    })
+}
+
+/// How [`run`] makes the framebuffer of one `buffer` line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BufferPath {
+    /// [`Device::add_buffer`]: linear dumb buffers, as always. Also every
+    /// non-linear modifier without the AFBC opt-in, which the device then
+    /// refuses as before.
+    Plain,
+    /// [`Device::add_afbc_buffer`] with this layout.
+    Afbc(AfbcLayout),
+    /// The opt-in is on and the modifier is Arm AFBC, but no layout exists
+    /// for it (another block size, `TILED`, a format that is not 32 bpp, or
+    /// the size): the buffer is not made.
+    NoAfbcLayout,
+}
+
+/// The path for a buffer with `info`: the modifier of the `buffer` line
+/// decides, and only with `afbc_layers` (the frame file's
+/// `liftoff-afbc-layers on`) is an Arm AFBC modifier made as AFBC. Linear is
+/// always [`BufferPath::Plain`].
+pub fn buffer_path(info: BufferInfo, afbc_layers: bool) -> BufferPath {
+    if !afbc_layers || !is_arm_afbc(info.modifier) {
+        return BufferPath::Plain;
+    }
+    match afbc_layout(
+        info.size.width,
+        info.size.height,
+        info.format,
+        info.modifier,
+    ) {
+        Some(layout) => BufferPath::Afbc(layout),
+        None => BufferPath::NoAfbcLayout,
+    }
+}
+
+/// Whether a frame file switches the AFBC opt-in on: a
+/// `liftoff-afbc-layers on` record (the C real driver's directive,
+/// `c/real/PROTOCOL-real.md` "AFBC frame-layer opt-in"). The xcheck reader
+/// has checked its form and place already and drops it; this only looks
+/// for it. With `off` or without the line, `real` makes what it always made.
+pub fn afbc_layers_directive(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.split('#').next().unwrap_or("");
+        let mut toks = line.split_whitespace();
+        toks.next() == Some("liftoff-afbc-layers") && toks.next() == Some("on")
+    })
+}
+
+/// Whether an `IN_FORMATS` blob (`struct drm_format_modifier_blob`) lists
+/// `format` with `modifier`. A blob too short for its own offsets lists
+/// nothing beyond what could be read.
+pub fn in_formats_lists(blob: &[u8], format: PixelFormat, modifier: Modifier) -> bool {
+    let u32_at = |offset: usize| {
+        blob.get(offset..offset.checked_add(4)?)
+            .map(|b| u32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let u64_at = |offset: usize| {
+        let lo = u32_at(offset)?;
+        let hi = u32_at(offset.checked_add(4)?)?;
+        Some(u64::from(lo) | (u64::from(hi) << 32))
+    };
+    let (Some(count_formats), Some(formats_offset), Some(count_modifiers), Some(modifiers_offset)) =
+        (u32_at(8), u32_at(12), u32_at(16), u32_at(20))
+    else {
+        return false;
+    };
+    let Some(index) = (0..count_formats as usize)
+        .find(|i| u32_at(formats_offset as usize + i * 4).is_some_and(|f| f == format.0))
+    else {
+        return false;
+    };
+    (0..count_modifiers as usize).any(|m| {
+        let base = modifiers_offset as usize + m * 24;
+        let (Some(mask), Some(first), Some(value)) =
+            (u64_at(base), u32_at(base + 8), u64_at(base + 16))
+        else {
+            return false;
+        };
+        value == modifier.0
+            && index >= first as usize
+            && index - (first as usize) < 64
+            && mask & (1 << (index - first as usize)) != 0
+    })
+}
+
+/// A plane/format/modifier triple the kernel does not list in the plane's
+/// `IN_FORMATS`: reported as "not offered by the kernel", never as a
+/// refusal, and never sent in a check.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotOffered {
+    /// The plane id.
+    pub plane: u32,
+    /// The buffer's format.
+    pub format: PixelFormat,
+    /// The buffer's modifier.
+    pub modifier: Modifier,
+    /// The `buffer` lines with that format and modifier.
+    pub buffers: Vec<u32>,
+}
+
+/// The four characters of a fourcc code.
+fn fourcc_word(format: PixelFormat) -> String {
+    format
+        .0
+        .to_le_bytes()
+        .iter()
+        .map(|&b| if b.is_ascii_graphic() { b as char } else { '?' })
+        .collect()
 }
 
 /// Name of an errno value on Linux, or `E<n>`.
@@ -175,6 +410,75 @@ impl Device for DrmBackend {
             })
             .collect()
     }
+
+    /// One 32 bpp dumb buffer of `layout.dumb_w` x `layout.dumb_h`, exported
+    /// and imported again as a DMA-BUF with the AFBC modifier
+    /// (`DRM_IOCTL_MODE_ADDFB2` with `DRM_MODE_FB_MODIFIERS`, through
+    /// `import_dmabuf`), one plane at offset 0 with the layout's pitch. The
+    /// zero-filled content is never written: `TEST_ONLY` reads no pixel.
+    fn add_afbc_buffer(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        layout: &AfbcLayout,
+    ) -> Result<(), String> {
+        let step = |what: &str, e: std::io::Error| format!("{what}: {e}");
+        let dumb = self
+            .card()
+            .create_dumb_buffer(
+                (layout.dumb_w, layout.dumb_h),
+                drm::buffer::DrmFourcc::Xrgb8888,
+                32,
+            )
+            .map_err(|e| step("afbc dumb buffer", e))?;
+        let pitch = drm::buffer::Buffer::pitch(&dumb);
+        if pitch != layout.pitch {
+            let _ = self.card().destroy_dumb_buffer(dumb);
+            return Err(format!(
+                "afbc layout: dumb pitch {pitch}, the layout needs {}",
+                layout.pitch
+            ));
+        }
+        let handle = drm::buffer::Buffer::handle(&dumb);
+        let fd = match self.card().buffer_to_prime_fd(handle, DRM_CLOEXEC) {
+            Ok(fd) => fd,
+            Err(e) => {
+                let _ = self.card().destroy_dumb_buffer(dumb);
+                return Err(step("prime export", e));
+            }
+        };
+        let planes = [DmabufPlane {
+            fd: std::os::fd::AsFd::as_fd(&fd),
+            offset: 0,
+            pitch,
+        }];
+        // As for the YUV buffers: the import closes the dumb buffer's own
+        // GEM handle, and the framebuffer keeps the memory.
+        self.import_dmabuf(buffer, info, &planes)
+            .map_err(|e| step("afbc framebuffer", e))
+    }
+
+    /// Reads the plane's `IN_FORMATS` blob from the kernel.
+    fn offered(&self, plane: u32, format: PixelFormat, modifier: Modifier) -> Option<bool> {
+        let card = self.card();
+        let handle = card
+            .plane_handles()
+            .ok()?
+            .into_iter()
+            .find(|h| u32::from(*h) == plane)?;
+        let props = card.get_properties(handle).ok()?;
+        for (prop, value) in props.iter() {
+            let info = card.get_property(*prop).ok()?;
+            if info.name().to_bytes() == b"IN_FORMATS" {
+                if *value == 0 {
+                    return None;
+                }
+                let blob = card.get_property_blob(*value).ok()?;
+                return Some(in_formats_lists(&blob, format, modifier));
+            }
+        }
+        None
+    }
 }
 
 /// The backend options a frame file implies: its `profile`. The scaling
@@ -205,9 +509,18 @@ fn plane_limits(plane: &xcheck::Plane) -> Option<ScaleLimits> {
 /// A plane that is not in the file keeps what the device says. Under the
 /// `imx95dpu` profile (no explicit scaling in the file) nothing is changed.
 /// Checks, commits and events are the inner device's.
+///
+/// It also keeps the pairs the kernel does not offer ([`NotOffered`]): a
+/// check whose plan puts a buffer on a plane that does not list the
+/// buffer's format and modifier is answered `Rejected` here and not sent to
+/// the device, so it is counted ([`PerPlane::take_screened`]) and never
+/// appears among the device's refusals.
 pub struct PerPlane<D> {
     inner: D,
     limits: Vec<(u32, Option<ScaleLimits>)>,
+    infos: Vec<(BufferId, BufferInfo)>,
+    not_offered: Vec<(u32, PixelFormat, Modifier)>,
+    screened: u32,
 }
 
 impl<D> PerPlane<D> {
@@ -217,7 +530,47 @@ impl<D> PerPlane<D> {
             Profile::Generic => x.planes.iter().map(|p| (p.id, plane_limits(p))).collect(),
             Profile::Imx95Dpu => Vec::new(),
         };
-        Self { inner, limits }
+        Self {
+            inner,
+            limits,
+            infos: Vec::new(),
+            not_offered: Vec::new(),
+            screened: 0,
+        }
+    }
+
+    /// From now on, a check that puts a buffer of `format` with `modifier`
+    /// on `plane` is not sent to the device.
+    pub fn mark_not_offered(&mut self, plane: u32, format: PixelFormat, modifier: Modifier) {
+        if !self.not_offered.contains(&(plane, format, modifier)) {
+            self.not_offered.push((plane, format, modifier));
+        }
+    }
+
+    /// The checks answered here since the last call because they named a
+    /// pair the kernel does not offer.
+    pub fn take_screened(&mut self) -> u32 {
+        std::mem::take(&mut self.screened)
+    }
+
+    /// Whether `plan` puts a buffer on a plane that does not offer its pair.
+    fn names_not_offered(&self, frame: &Frame<'_>, plan: &Plan) -> bool {
+        !self.not_offered.is_empty()
+            && plan.assignments().iter().any(|a| {
+                frame
+                    .layers
+                    .get(a.layer)
+                    .and_then(|l| self.infos.iter().find(|(id, _)| *id == l.buffer))
+                    .is_some_and(|(_, info)| {
+                        self.not_offered
+                            .contains(&(a.plane.0, info.format, info.modifier))
+                    })
+            })
+    }
+
+    fn remember(&mut self, buffer: BufferId, info: BufferInfo) {
+        self.infos.retain(|(id, _)| *id != buffer);
+        self.infos.push((buffer, info));
     }
 }
 
@@ -232,6 +585,10 @@ impl<D: DisplayBackend> DisplayBackend for PerPlane<D> {
     }
 
     fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
+        if self.names_not_offered(frame, plan) {
+            self.screened += 1;
+            return Err(BackendError::Rejected);
+        }
         self.inner.check(frame, plan)
     }
 
@@ -271,11 +628,28 @@ impl<D: Device> Device for PerPlane<D> {
     }
 
     fn add_buffer(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), String> {
-        self.inner.add_buffer(buffer, info)
+        self.inner.add_buffer(buffer, info)?;
+        self.remember(buffer, info);
+        Ok(())
     }
 
     fn take_refusals(&mut self) -> Vec<String> {
         self.inner.take_refusals()
+    }
+
+    fn add_afbc_buffer(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+        layout: &AfbcLayout,
+    ) -> Result<(), String> {
+        self.inner.add_afbc_buffer(buffer, info, layout)?;
+        self.remember(buffer, info);
+        Ok(())
+    }
+
+    fn offered(&self, plane: u32, format: PixelFormat, modifier: Modifier) -> Option<bool> {
+        self.inner.offered(plane, format, modifier)
     }
 }
 
@@ -665,8 +1039,24 @@ pub struct Run {
     /// Things the reader of the result must know: buffers that could not
     /// be made, outputs without a composition target.
     pub notes: Vec<String>,
+    /// Whether the AFBC opt-in was on ([`RunOptions::afbc_layers`]).
+    pub afbc_layers: bool,
+    /// Plane/format/modifier triples of the non-linear buffers that the
+    /// kernel does not list in the plane's `IN_FORMATS`, in plane order.
+    /// Planes whose `IN_FORMATS` could not be read are not here.
+    pub not_offered: Vec<NotOffered>,
     /// One entry per frame of the file, in file order.
     pub frames: Vec<FrameResult>,
+}
+
+/// Options of [`run_with`] beyond the frame file's data.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RunOptions {
+    /// Make the `buffer` lines with an Arm AFBC modifier as AFBC
+    /// framebuffers ([`buffer_path`]). Off by default: every buffer is
+    /// made as before, linear only. `main` sets it from the frame file's
+    /// `liftoff-afbc-layers on` ([`afbc_layers_directive`]).
+    pub afbc_layers: bool,
 }
 
 struct Buffers(Vec<(BufferId, BufferInfo)>);
@@ -886,6 +1276,25 @@ fn nanos(start: Instant) -> u64 {
 /// ([`check_composed`]); for the engine `planner::plan` plus
 /// `Engine::validate`.
 pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, String> {
+    run_with(device, x, iterations, RunOptions::default())
+}
+
+/// [`run`] with `options`.
+///
+/// With [`RunOptions::afbc_layers`], a buffer with an Arm AFBC modifier is
+/// made by [`Device::add_afbc_buffer`] with its [`afbc_layout`] (one with no
+/// layout is not made, `no AFBC layout`). For every buffer with a non-linear
+/// modifier that was made, each plane's `IN_FORMATS` is asked
+/// ([`Device::offered`]); a plane that does not list the pair is reported in
+/// [`Run::not_offered`] and checks putting the buffer there are not sent to
+/// the device (see [`PerPlane`]); the count of such checks per frame is a
+/// note.
+pub fn run_with<D: Device>(
+    device: D,
+    x: &XCheck,
+    iterations: u32,
+    options: RunOptions,
+) -> Result<Run, String> {
     let iterations = iterations.max(1);
     let driver = device.driver_name();
     // Each plane gets its own limits from the file, for `advise`, the static
@@ -909,10 +1318,18 @@ pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, Str
             format: PixelFormat::fourcc(&b.fourcc),
             modifier: Modifier(b.modifier),
         };
-        let made = engine
-            .backend_mut()
-            .add_buffer(id, info)
-            .and_then(|()| engine.register_buffer(id, info).map_err(|e| word(&e)));
+        let made = match buffer_path(info, options.afbc_layers) {
+            BufferPath::Plain => engine.backend_mut().add_buffer(id, info),
+            BufferPath::Afbc(layout) => engine.backend_mut().add_afbc_buffer(id, info, &layout),
+            BufferPath::NoAfbcLayout => Err(format!(
+                "no AFBC layout for {}x{} {} modifier {:#018x}",
+                b.width,
+                b.height,
+                fourcc_word(info.format),
+                info.modifier.0
+            )),
+        }
+        .and_then(|()| engine.register_buffer(id, info).map_err(|e| word(&e)));
         match made {
             Ok(()) => buffers.0.push((id, info)),
             Err(e) => {
@@ -945,6 +1362,33 @@ pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, Str
         }
     }
     let _ = engine.backend_mut().take_refusals();
+
+    // The pairs of the non-linear buffers that a plane's IN_FORMATS does not
+    // list: reported, and kept out of the device's checks.
+    let mut not_offered: Vec<NotOffered> = Vec::new();
+    for plane in caps.planes.iter() {
+        for (id, info) in &buffers.0 {
+            if info.modifier == Modifier::LINEAR {
+                continue;
+            }
+            let device = engine.backend_mut();
+            if device.offered(plane.id.0, info.format, info.modifier) != Some(false) {
+                continue;
+            }
+            device.mark_not_offered(plane.id.0, info.format, info.modifier);
+            match not_offered.iter_mut().find(|n| {
+                n.plane == plane.id.0 && n.format == info.format && n.modifier == info.modifier
+            }) {
+                Some(n) => n.buffers.push(id.0),
+                None => not_offered.push(NotOffered {
+                    plane: plane.id.0,
+                    format: info.format,
+                    modifier: info.modifier,
+                    buffers: vec![id.0],
+                }),
+            }
+        }
+    }
 
     let mut frames = Vec::new();
     for (position, f) in x.frames.iter().enumerate() {
@@ -1056,6 +1500,13 @@ pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, Str
             }
         }
         result.engine_time = timing(&samples);
+        let screened = engine.backend_mut().take_screened();
+        if screened > 0 {
+            notes.push(format!(
+                "frame {}: {screened} checks (all iterations, advise and engine) named a plane/modifier pair not offered by the kernel and were not sent",
+                f.name
+            ));
+        }
         frames.push(result);
     }
 
@@ -1065,6 +1516,8 @@ pub fn run<D: Device>(device: D, x: &XCheck, iterations: u32) -> Result<Run, Str
         planes: caps.planes.iter().map(|p| p.id.0).collect(),
         iterations,
         notes,
+        afbc_layers: options.afbc_layers,
+        not_offered,
         frames,
     })
 }
@@ -1245,6 +1698,23 @@ pub fn render(
         out,
         "# claim: one device, kernel and boot; TEST_ONLY only, nothing committed; no hardware milestone is claimed"
     );
+    // Only with the opt-in: without it the header is what it always was.
+    if run.afbc_layers {
+        let _ = writeln!(
+            out,
+            "# afbc-layers: on; buffers with an Arm AFBC modifier are AFBC framebuffers (ADDFB2 with the modifier, header plus payload), never written"
+        );
+    }
+    for n in &run.not_offered {
+        let _ = writeln!(
+            out,
+            "# not-offered: plane={} format={} modifier={:#018x} buffers={}: not offered by the kernel (IN_FORMATS); not a refusal, not sent in a check",
+            n.plane,
+            fourcc_word(n.format),
+            n.modifier.0,
+            list_word(&n.buffers)
+        );
+    }
     for note in &run.notes {
         let _ = writeln!(out, "# note: {note}");
     }
@@ -1377,4 +1847,393 @@ pub fn kernel_uname() -> String {
         read("osrelease"),
         std::env::consts::ARCH
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use composition_fake::FakeBackend;
+
+    /// `0x0800000000000051`: AFBC 16x16, YTR, SPARSE, what Mesa gives EGL
+    /// clients on RK3588 (`docs/rk3588-mesa-modifier-source.md`).
+    const MESA_AFBC: Modifier = Modifier(0x0800_0000_0000_0051);
+    /// `0x0800000000000001`: AFBC 16x16 alone, the trial scene's modifier.
+    const AFBC_16X16: Modifier = Modifier(0x0800_0000_0000_0001);
+    const XR24: PixelFormat = PixelFormat::XRGB8888;
+
+    fn info(w: u32, h: u32, format: &[u8; 4], modifier: Modifier) -> BufferInfo {
+        BufferInfo {
+            size: Size::new(w, h),
+            format: PixelFormat::fourcc(format),
+            modifier,
+        }
+    }
+
+    #[test]
+    fn afbc_block_takes_16x16_and_32x8_without_tiled() {
+        assert_eq!(afbc_block(MESA_AFBC), Some((16, 16)));
+        assert_eq!(afbc_block(AFBC_16X16), Some((16, 16)));
+        assert_eq!(afbc_block(Modifier(0x0800_0000_0000_0002)), Some((32, 8)));
+        assert_eq!(afbc_block(Modifier(0x0800_0000_0000_0052)), Some((32, 8)));
+        // Linear, TILED, 64x4, another Arm type, another vendor.
+        for m in [
+            0,
+            0x0800_0000_0000_0101,
+            0x0800_0000_0000_0003,
+            0x0810_0000_0000_0001,
+            0x0100_0000_0000_0001,
+        ] {
+            assert_eq!(afbc_block(Modifier(m)), None, "{m:#x}");
+        }
+        assert!(is_arm_afbc(MESA_AFBC));
+        assert!(is_arm_afbc(Modifier(0x0800_0000_0000_0101)));
+        assert!(!is_arm_afbc(Modifier::LINEAR));
+        assert!(!is_arm_afbc(Modifier(0x0100_0000_0000_0001)));
+    }
+
+    #[test]
+    fn afbc_size_of_a_1080p_16x16_buffer_is_header_plus_payload() {
+        let l = afbc_layout(1920, 1080, XR24, MESA_AFBC).unwrap();
+        // 1080 rounds up to 1088 (68 rows of 16); 120 x 68 superblocks.
+        assert_eq!((l.aligned_w, l.aligned_h), (1920, 1088));
+        assert_eq!(l.blocks, 8160);
+        // Header 8160 * 16 = 130560 (64-aligned already), payload
+        // 8160 * 1024.
+        assert_eq!(l.afbc_size, 130_560 + 8_355_840);
+        assert_eq!(l.pitch, 7680);
+        assert_eq!((l.dumb_w, l.dumb_h), (1920, 1105));
+        assert!(u64::from(l.pitch) * u64::from(l.dumb_h) >= l.afbc_size);
+        // The flag bits do not change the layout.
+        assert_eq!(afbc_layout(1920, 1080, XR24, AFBC_16X16), Some(l));
+    }
+
+    #[test]
+    fn afbc_size_of_32x8_and_of_small_buffers() {
+        let l = afbc_layout(1920, 1080, XR24, Modifier(0x0800_0000_0000_0002)).unwrap();
+        assert_eq!((l.aligned_w, l.aligned_h), (1920, 1080));
+        assert_eq!(l.blocks, 8100);
+        assert_eq!(l.afbc_size, 129_600 + 8_294_400);
+        assert_eq!(l.dumb_h, 1097); // 8423999 / 7680 rounded up
+                                    // One pixel: one superblock, a 16-byte header aligned to 64.
+        let one = afbc_layout(1, 1, XR24, AFBC_16X16).unwrap();
+        assert_eq!((one.aligned_w, one.aligned_h, one.blocks), (16, 16, 1));
+        assert_eq!(one.afbc_size, 64 + 1024);
+        assert_eq!((one.pitch, one.dumb_w, one.dumb_h), (64, 16, 17));
+        // Five superblocks: header 80 bytes, aligned to 128.
+        let five = afbc_layout(80, 16, XR24, AFBC_16X16).unwrap();
+        assert_eq!(five.afbc_size, 128 + 5 * 1024);
+    }
+
+    #[test]
+    fn afbc_layout_refuses_what_it_cannot_lay_out() {
+        assert_eq!(afbc_layout(64, 64, XR24, Modifier::LINEAR), None);
+        assert_eq!(
+            afbc_layout(64, 64, PixelFormat::fourcc(b"NV12"), AFBC_16X16),
+            None
+        );
+        assert_eq!(
+            afbc_layout(64, 64, PixelFormat::fourcc(b"RG16"), AFBC_16X16),
+            None
+        );
+        assert_eq!(afbc_layout(0, 64, XR24, AFBC_16X16), None);
+        assert_eq!(afbc_layout(64, 65_537, XR24, AFBC_16X16), None);
+        assert!(afbc_layout(64, 64, PixelFormat::fourcc(b"AR30"), AFBC_16X16).is_some());
+    }
+
+    #[test]
+    fn buffer_path_selects_afbc_only_with_the_opt_in() {
+        let afbc = info(1920, 1080, b"XR24", MESA_AFBC);
+        let linear = info(1920, 1080, b"XR24", Modifier::LINEAR);
+        // Linear is the default, with and without the opt-in.
+        assert_eq!(buffer_path(linear, false), BufferPath::Plain);
+        assert_eq!(buffer_path(linear, true), BufferPath::Plain);
+        // Without the opt-in an AFBC buffer goes the old way (and is not
+        // made, as before).
+        assert_eq!(buffer_path(afbc, false), BufferPath::Plain);
+        // With it, the buffer line's own modifier picks the layout.
+        let expect = afbc_layout(1920, 1080, XR24, MESA_AFBC).unwrap();
+        assert_eq!(buffer_path(afbc, true), BufferPath::Afbc(expect));
+        let scene = info(1920, 1080, b"XR24", AFBC_16X16);
+        assert!(matches!(buffer_path(scene, true), BufferPath::Afbc(_)));
+        let wide = info(1920, 1080, b"XR24", Modifier(0x0800_0000_0000_0002));
+        assert!(matches!(
+            buffer_path(wide, true),
+            BufferPath::Afbc(AfbcLayout {
+                aligned_h: 1080,
+                ..
+            })
+        ));
+        // Arm AFBC with no layout here: not made, said so.
+        let tiled = info(64, 64, b"XR24", Modifier(0x0800_0000_0000_0101));
+        assert_eq!(buffer_path(tiled, true), BufferPath::NoAfbcLayout);
+        let yuv = info(64, 64, b"NV12", AFBC_16X16);
+        assert_eq!(buffer_path(yuv, true), BufferPath::NoAfbcLayout);
+        // Another vendor's modifier is not AFBC.
+        let other = info(64, 64, b"XR24", Modifier(0x0100_0000_0000_0001));
+        assert_eq!(buffer_path(other, true), BufferPath::Plain);
+    }
+
+    #[test]
+    fn the_directive_switches_the_opt_in() {
+        assert!(afbc_layers_directive(
+            "xcheck 1\nliftoff-afbc-layers on\nframe a output=1\n"
+        ));
+        assert!(afbc_layers_directive("  liftoff-afbc-layers   on  # yes\n"));
+        assert!(!afbc_layers_directive("liftoff-afbc-layers off\n"));
+        assert!(!afbc_layers_directive("# liftoff-afbc-layers on\n"));
+        assert!(!afbc_layers_directive("xcheck 1\n"));
+    }
+
+    /// An `IN_FORMATS` blob: XR24 and AR24, both linear, and XR24 alone
+    /// with `MESA_AFBC`.
+    fn blob() -> Vec<u8> {
+        let mut b = Vec::new();
+        for v in [1u32, 0, 2, 24, 2, 32] {
+            b.extend_from_slice(&v.to_ne_bytes());
+        }
+        b.extend_from_slice(&XR24.0.to_ne_bytes());
+        b.extend_from_slice(&PixelFormat::ARGB8888.0.to_ne_bytes());
+        for (mask, modifier) in [(0b11u64, 0u64), (0b01, MESA_AFBC.0)] {
+            b.extend_from_slice(&mask.to_ne_bytes());
+            b.extend_from_slice(&0u32.to_ne_bytes());
+            b.extend_from_slice(&0u32.to_ne_bytes());
+            b.extend_from_slice(&modifier.to_ne_bytes());
+        }
+        b
+    }
+
+    #[test]
+    fn in_formats_blob_lists_pairs() {
+        let b = blob();
+        assert!(in_formats_lists(&b, XR24, Modifier::LINEAR));
+        assert!(in_formats_lists(
+            &b,
+            PixelFormat::ARGB8888,
+            Modifier::LINEAR
+        ));
+        assert!(in_formats_lists(&b, XR24, MESA_AFBC));
+        assert!(!in_formats_lists(&b, PixelFormat::ARGB8888, MESA_AFBC));
+        assert!(!in_formats_lists(&b, XR24, AFBC_16X16));
+        assert!(!in_formats_lists(
+            &b,
+            PixelFormat::fourcc(b"NV12"),
+            Modifier::LINEAR
+        ));
+        assert!(!in_formats_lists(&b[..20], XR24, Modifier::LINEAR));
+        assert!(!in_formats_lists(&b[..60], XR24, MESA_AFBC));
+    }
+
+    const AFBC_FRAMES: &str = "\
+xcheck 1
+origin synthetic 2026-12-20 AFBC path host test, imitates no device
+profile generic
+output 40 64 32 60000
+plane 31 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=opaque transforms=normal scaling=none max_source=none full_output=0
+  format XR24 0x0
+  format XR24 0x0800000000000051
+plane 32 kind=overlay outputs=0x1 zpos=fixed:1 alpha=0 blend=opaque transforms=normal scaling=none max_source=none full_output=0
+  format XR24 0x0800000000000051
+buffer 1 64 32 XR24 0x0800000000000051
+frame afbc output=40
+  layer buffer=1 src=0,0,64,32 dst=0,0,64,32 z=0 alpha=65535 blend=opaque transform=normal
+end
+";
+
+    /// A device on the fake backend that makes AFBC buffers and whose
+    /// plane 31 does not offer the AFBC pair.
+    struct Stub {
+        fake: FakeBackend,
+        afbc: Vec<(BufferId, AfbcLayout)>,
+        /// Planes of the AFBC buffer in the checks the stub got.
+        afbc_planes: Vec<u32>,
+    }
+
+    impl DisplayBackend for Stub {
+        fn capabilities(&mut self, caps: &mut Capabilities) {
+            self.fake.capabilities(caps);
+        }
+
+        fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
+            for a in plan.assignments() {
+                if frame.layers[a.layer].buffer == BufferId(1) {
+                    self.afbc_planes.push(a.plane.0);
+                }
+            }
+            self.fake.check(frame, plan)
+        }
+
+        fn commit(&mut self, _: SubmissionId, _: &Frame<'_>, _: &Plan) -> Result<(), BackendError> {
+            panic!("never commits");
+        }
+
+        fn poll_event(&mut self) -> Option<BackendEvent> {
+            None
+        }
+
+        fn set_readiness(&mut self, _: BufferId, _: ReadyToken) -> Result<(), BackendError> {
+            Err(BackendError::Rejected)
+        }
+    }
+
+    impl Device for Stub {
+        fn driver_name(&self) -> String {
+            "stub".into()
+        }
+
+        fn add_buffer(&mut self, _: BufferId, info: BufferInfo) -> Result<(), String> {
+            if info.modifier == Modifier::LINEAR {
+                Ok(())
+            } else {
+                Err("dumb buffers are linear".into())
+            }
+        }
+
+        fn take_refusals(&mut self) -> Vec<String> {
+            Vec::new()
+        }
+
+        fn add_afbc_buffer(
+            &mut self,
+            buffer: BufferId,
+            _: BufferInfo,
+            layout: &AfbcLayout,
+        ) -> Result<(), String> {
+            self.afbc.push((buffer, *layout));
+            Ok(())
+        }
+
+        fn offered(&self, plane: u32, _: PixelFormat, modifier: Modifier) -> Option<bool> {
+            Some(plane != 31 || modifier == Modifier::LINEAR)
+        }
+    }
+
+    fn stub(x: &XCheck) -> Stub {
+        Stub {
+            fake: FakeBackend::new(crate::core_side::CoreSide::new(x).unwrap().caps),
+            afbc: Vec::new(),
+            afbc_planes: Vec::new(),
+        }
+    }
+
+    fn header() -> Header {
+        Header {
+            date: "2026-12-20".into(),
+            kernel: "Linux 0.0.0-test aarch64".into(),
+            device: "/dev/dri/card9".into(),
+            input: "afbc.xcheck".into(),
+            origin: "synthetic 2026-12-20 AFBC path host test".into(),
+            options: "profile=Generic scaling=none".into(),
+            liftoff: false,
+        }
+    }
+
+    #[test]
+    fn without_the_opt_in_an_afbc_buffer_is_not_made_as_before() {
+        let x = xcheck::read(AFBC_FRAMES).unwrap();
+        let run = run(stub(&x), &x, 1).unwrap();
+        assert!(!run.afbc_layers);
+        assert!(run.not_offered.is_empty());
+        assert_eq!(run.frames[0].skipped.as_deref(), Some("buffer-1-not-made"));
+        let text = render(&header(), &x, &run, None).unwrap();
+        assert!(!text.contains("# afbc-layers:"));
+        assert!(!text.contains("# not-offered:"));
+    }
+
+    #[test]
+    fn with_the_opt_in_the_afbc_buffer_is_checked_and_a_pair_not_offered_is_not_a_refusal() {
+        let x = xcheck::read(&format!("{AFBC_FRAMES}liftoff-afbc-layers on\n"));
+        // The reader refuses the directive after a frame; put it first.
+        assert!(x.is_err());
+        let text = AFBC_FRAMES.replace(
+            "profile generic\n",
+            "profile generic\nliftoff-afbc-layers on\n",
+        );
+        let x = xcheck::read(&text).unwrap();
+        let options = RunOptions {
+            afbc_layers: afbc_layers_directive(&text),
+        };
+        assert!(options.afbc_layers);
+
+        let mut device = stub(&x);
+        device.afbc_planes.clear();
+        let run = run_with(device, &x, 2, options);
+        let run = run.unwrap();
+        assert!(run.afbc_layers);
+        let frame = &run.frames[0];
+        assert_eq!(frame.skipped, None);
+        let advise = frame.advise.as_ref().unwrap();
+        assert_eq!(advise.verdict, Verdict::Accept);
+        assert_eq!(advise.planes, [(0, Some(32))]);
+        assert!(advise.refusals.is_empty(), "{:?}", advise.refusals);
+        let engine = frame.engine.as_ref().unwrap();
+        assert_eq!(engine.planes, [(0, Some(32))]);
+        assert!(engine.refusals.is_empty());
+        assert_eq!(
+            run.not_offered,
+            [NotOffered {
+                plane: 31,
+                format: XR24,
+                modifier: MESA_AFBC,
+                buffers: vec![1],
+            }]
+        );
+
+        let text = render(&header(), &x, &run, None).unwrap();
+        assert!(text.contains("\n# afbc-layers: on;"), "{text}");
+        assert!(
+            text.contains(
+                "\n# not-offered: plane=31 format=XR24 modifier=0x0800000000000051 buffers=1: not offered by the kernel"
+            ),
+            "{text}"
+        );
+        assert!(text.contains(" advise_refusals=- "), "{text}");
+    }
+
+    #[test]
+    fn a_check_naming_a_pair_not_offered_never_reaches_the_device() {
+        let text = AFBC_FRAMES.replace(
+            "profile generic\n",
+            "profile generic\nliftoff-afbc-layers on\n",
+        );
+        let x = xcheck::read(&text).unwrap();
+        let mut per = PerPlane::new(stub(&x), &x);
+        let info = info(64, 32, b"XR24", MESA_AFBC);
+        let layout = afbc_layout(64, 32, XR24, MESA_AFBC).unwrap();
+        per.add_afbc_buffer(BufferId(1), info, &layout).unwrap();
+        assert_eq!(per.inner.afbc, [(BufferId(1), layout)]);
+        per.mark_not_offered(31, XR24, MESA_AFBC);
+
+        let mut caps = Capabilities::default();
+        per.capabilities(&mut caps);
+        let layers = [Layer {
+            buffer: BufferId(1),
+            source: composition_core::Rect::new(0, 0, 64, 32),
+            destination: composition_core::Rect::new(0, 0, 64, 32),
+            z_order: 0,
+            alpha: ALPHA_OPAQUE,
+            blend: BlendMode::Opaque,
+            transform: Transform::Normal,
+        }];
+        let frame = Frame {
+            output: OutputId(40),
+            layers: &layers,
+        };
+        let buffers = Buffers(vec![(BufferId(1), info)]);
+        let mut sent = Vec::new();
+        let _ = plan_with(&frame, &caps, &buffers, SearchLimits::default(), |plan| {
+            let plane = plan.assignments()[0].plane.0;
+            let result = per.check(&frame, plan);
+            sent.push((plane, result));
+            CoreVerdict::TryNext
+        });
+        assert!(
+            sent.contains(&(31, Err(BackendError::Rejected))),
+            "{sent:?}"
+        );
+        assert!(sent.iter().any(|(p, r)| *p == 32 && r.is_ok()), "{sent:?}");
+        assert_eq!(per.inner.afbc_planes, [32]);
+        assert_eq!(per.take_screened(), 1);
+        assert_eq!(per.take_screened(), 0);
+        assert!(per.take_refusals().is_empty());
+    }
 }

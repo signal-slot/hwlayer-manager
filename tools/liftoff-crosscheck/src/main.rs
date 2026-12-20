@@ -10,7 +10,9 @@
 //! ```
 //!
 //! `real` is the only command that opens a DRM device; it sends `TEST_ONLY`
-//! checks and commits nothing (`real.rs`).
+//! checks and commits nothing (`real.rs`). A frame file with
+//! `liftoff-afbc-layers on` makes its Arm AFBC buffers as AFBC framebuffers
+//! (`real::buffer_path`); without it every buffer is linear, as before.
 //!
 //! `--frame-budget-ms` gives each side the same wall-clock budget per frame
 //! (`compare::compare_with`); a frame that uses it up is
@@ -47,7 +49,9 @@ usage: liftoff-crosscheck convert <probe.txt> [--allow-missing-formats] [--forma
                                [--iterations N] --out FILE
 
 real runs advise and the engine on a DRM device with TEST_ONLY checks (nothing
-is committed) and joins the output file of the real-device C driver.
+is committed) and joins the output file of the real-device C driver. A frame
+file with `liftoff-afbc-layers on` makes its Arm AFBC buffers as AFBC
+framebuffers; without it every buffer is linear.
 --frame-budget-ms: the same wall-clock budget per frame for core and libliftoff;
 a frame that uses it up is not-compared(timeout:<side>). Default: none.
 --formats-from: copy the format lists of planes the dump prints without formats
@@ -200,7 +204,13 @@ fn real_cmd(
     iterations: u32,
     out: &Path,
 ) -> Result<(), String> {
-    let x = read_file(input)?;
+    let text = std::fs::read_to_string(input).map_err(|e| format!("{}: {e}", input.display()))?;
+    let x = xcheck::read(&text).map_err(|e| format!("{}: {e}", input.display()))?;
+    // The frame file's `liftoff-afbc-layers on` is the only switch of the
+    // AFBC buffers, for this leg as for the C driver's.
+    let run_options = real::RunOptions {
+        afbc_layers: real::afbc_layers_directive(&text),
+    };
     // The driver's output is read first: a bad file must not cost a run.
     let lines = match liftoff {
         Some(path) => {
@@ -214,7 +224,7 @@ fn real_cmd(
     };
     let options = real::drm_options(&x);
     let backend = real::open_drm(device, options)?;
-    let run = real::run(backend, &x, iterations)?;
+    let run = real::run_with(backend, &x, iterations, run_options)?;
     let header = real::Header {
         date: real::utc_date(),
         kernel: real::kernel_uname(),
