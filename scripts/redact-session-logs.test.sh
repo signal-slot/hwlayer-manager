@@ -8,6 +8,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 red=$here/redact-session-logs.sh
 w=$(mktemp -d "${TMPDIR:-.}/redact-test.XXXXXX") || exit 2
 trap 'rm -rf "$w"' EXIT HUP INT TERM
+# User-name redaction defaults to $USER; clear it so the calls below that do
+# not ask for user redaction stay deterministic whatever the environment
+# carries.  Section 5 sets USER per call.
+USER=
 fails=0
 ok() { printf 'ok   %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
@@ -28,6 +32,7 @@ tty2=${sl}dev${sl}ttyACM2
 by=${sl}dev${sl}serial${sl}by-id${sl}usb-fake_0
 user=ops
 tgt=${user}${at}lab-bench-3
+login=alice
 bh=vexbench9
 tdx=verdin-imx95-$((8765 * 10000 + 4321))
 sn=$((7000 * 10000 + 1234))
@@ -132,6 +137,31 @@ if command -v git >/dev/null 2>&1; then
 else
     echo "skip scanner checks: no git"
 fi
+
+# --- 5: user-name redaction (--user, $USER default, /home prefix, whole word) ---
+mkdir -p "$w/u"
+{
+    echo "[    3.000000] weston: session opened for $login"
+    echo "[    3.100000] weston: config ${sl}home${sl}$login${sl}.config${sl}weston.ini"
+    echo "[    3.200000] weston: x${login}y and alicia are not $login"
+} >"$w/u/weston.log"
+sh "$red" --user "$login" --out "$w/u/out" "$w/u/weston.log" 2>/dev/null
+check "user name in a Weston log line" "$w/u/out/weston.log" "weston: session opened for <user>"
+check "home path prefix" "$w/u/out/weston.log" "/home/<user>/.config/weston.ini"
+check "longer words keep the name" "$w/u/out/weston.log" "x${login}y and alicia are not <user>"
+sh "$red" --user "$login" --out "$w/u/out2" "$w/u/out/weston.log" 2>/dev/null
+cmp -s "$w/u/out/weston.log" "$w/u/out2/weston.log" && ok "user redaction idempotent" || bad "second user pass changed output"
+printf 'a %s b\n' "$login" | USER=other sh "$red" --user "$login" >"$w/u1"
+check "--user overrides USER" "$w/u1" "a <user> b"
+printf 'a %s b\n' "$login" | USER="$login" sh "$red" >"$w/u2"
+check "default user name comes from USER" "$w/u2" "a <user> b"
+printf 'a %s b\n' "$login" >"$w/u3exp"
+printf 'a %s b\n' "$login" | USER= sh "$red" >"$w/u3"
+rc=$?
+[ $rc -eq 0 ] && ok "no user set: exit 0" || bad "no user set: exit $rc"
+cmp -s "$w/u3exp" "$w/u3" && ok "no user set: text left alone" || bad "no user set: text changed"
+printf 'a %s b\n' "$login" | sh "$red" --user >/dev/null 2>&1
+[ $? -eq 2 ] && ok "--user without a value exits 2" || bad "--user missing value exit code"
 
 if [ "$fails" -eq 0 ]; then
     echo "redact-session-logs.test: all passed"
