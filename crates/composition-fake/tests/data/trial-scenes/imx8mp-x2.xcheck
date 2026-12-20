@@ -14,18 +14,21 @@
 # 0 modes), so plane 32 carries outputs=0x0. No overlay and no cursor plane
 # exists on this driver (observed 2026-11-28).
 #
-# profile: the reader of trial_advise knows only `generic` and `imx95dpu`
-# (crates/composition-fake/examples/trial_advise.rs, parse_caps), so this
-# file says `profile generic` (the reader then changes nothing else) and
-# carries the two values of DriverProfile::Imx8mpLcdifv3
-# (crates/composition-drm/src/profile/imx8mp.rs: scaling none, and every
-# non-cursor plane full-output-only) on the plane lines instead: `scaling`
-# is left out (= none) and `full_output=1` is set. No engine profile was
-# changed for this file.
+# profile: `profile imx8mp` applies DriverProfile::Imx8mpLcdifv3
+# (crates/composition-drm/src/profile/imx8mp.rs) through the trial_advise
+# reader (crates/composition-fake/examples/trial_advise.rs, parse_caps): it
+# sets scaling none and full_output_only on every non-cursor plane, so the
+# plane lines carry neither `scaling` nor `full_output`. Until 2026-12-20 this
+# file said `profile generic` and carried the same two values on the plane
+# lines (`full_output=1`, no `scaling`); the advice is the same for every
+# imx8mp-x2-*.scene (docs/wp5-trial-scenes-imx8mp-x2.md). The frames files
+# beside it keep `profile generic` with the values on their plane lines,
+# because their reader (tools/liftoff-crosscheck) knows only `generic` and
+# `imx95dpu`.
 #
 # Values not in the recorded data, so not measured, left out or derived:
-#  - full_output=1: observed 2026-11-28 by TEST_ONLY (docs/imx8mp-x2-board.md
-#    ## TEST_ONLY results: only plane 35, only full-screen at (0,0), 1:1; a
+#  - full-output-only (from the profile): observed 2026-11-28 by TEST_ONLY
+#    (docs/imx8mp-x2-board.md ## TEST_ONLY results: only plane 35, only full-screen at (0,0), 1:1; a
 #    scaled primary is refused with ERANGE); the profile comments tag the
 #    full-size side as inferred from source.
 #  - modifier 0x0: no IN_FORMATS property and DRM_CAP_ADDFB2_MODIFIERS = 0
@@ -46,9 +49,9 @@
 # Portability evidence only; no hardware claim, no M1 to M3 claim.
 xcheck 1
 origin observed 2026-11-28 docs/observed/imx8mp-x2-2026-11-28/probe-card1.txt (probe --raw /dev/dri/card1 at commit 798fd28); not re-probed since (2026-12-19 scout read no plane list)
-profile generic
+profile imx8mp
 output 37 1920 1080 60000
-plane 35 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=premul transforms=- full_output=1
+plane 35 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=premul transforms=-
   format XR24 0x0
   format AR24 0x0
   format RG16 0x0
@@ -56,7 +59,7 @@ plane 35 kind=primary outputs=0x1 zpos=fixed:0 alpha=0 blend=premul transforms=-
   format AB24 0x0
   format AR15 0x0
   format XR15 0x0
-plane 32 kind=primary outputs=0x0 zpos=fixed:0 alpha=0 blend=premul transforms=- full_output=1
+plane 32 kind=primary outputs=0x0 zpos=fixed:0 alpha=0 blend=premul transforms=-
   format XR24 0x0
   format AR24 0x0
   format RG16 0x0
