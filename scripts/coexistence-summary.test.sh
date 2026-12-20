@@ -45,4 +45,21 @@ run --client a=$fx/order2-dsi.log
 rcis 2 "client before case exit 2"
 run
 rcis 2 "no arguments exit 2"
+# Lessee Weston (phrases read from Weston 15.0.0 source, synthetic logs)
+run --case lessee --client weston=$fx/lessee-weston.log --client harness=$fx/order2-hdmi.log
+rcis 0 "lessee weston exit 0"
+has "weston=lease(commits ok=n/a fail=n/a errors=-) harness=lease(commits ok=1 fail=0 errors=-) dlm=not-given RESULT COEXIST-OK" "lessee weston line"
+
+run --case plain --client weston=$fx/master-weston.log --client harness=$fx/order2-hdmi.log
+has "weston=master(" "plain weston stays master"
+
+run --case lf --client weston=$fx/lease-failed-weston.log --client harness=$fx/order2-hdmi.log
+rcis 3 "failed lease exit 3"
+has "weston=master(commits ok=n/a fail=n/a errors=LEASE)" "failed lease token"
+has "RESULT COEXIST-INCOMPLETE" "failed lease incomplete"
+
+run --case lfm --client weston=$fx/lease-failed-master-weston.log --client harness=$fx/order2-hdmi.log
+rcis 1 "failed lease then master error exit 1"
+has "errors=EBUSY,LEASE" "failed lease plus errno"
+has "RESULT COEXIST-SECOND-MASTER-FAILED" "failed lease master error"
 exit $fail
