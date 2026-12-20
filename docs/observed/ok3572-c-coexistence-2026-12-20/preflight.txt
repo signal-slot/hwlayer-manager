@@ -1,0 +1,618 @@
+# OK3572-C WP5-07 preflight, raw read-only output, observed 2026-12-20 (redacted)
+# Pass 1 (first grep for 'lease' also matched 'release'; its strings-weston section is omitted, pass 3 holds the strict grep)
+
+=== date
+Sun Dec 20 03:13:48 UTC 2026
+ 11:13:48 up 3 days, 20:28,  0 users,  load average: 0.01, 0.27, 0.23
+
+=== uname
+Linux 6.12.58 #1 SMP Wed Jun  3 17:53:48 CST 2026 aarch64
+
+=== os-release
+NAME=Buildroot
+VERSION=2025.02.7
+ID=buildroot
+VERSION_ID=2025.02.7
+PRETTY_NAME="Buildroot 2025.02.7"
+
+=== weston-version
+/usr/bin/weston
+-rwxr-xr-x 1 root root 5920 Jun  3  2026 /usr/bin/weston
+weston 14.0.2
+
+=== weston-help
+Usage: weston [OPTIONS] [-- program [arguments]]
+
+This is weston version 14.0.2, the Wayland reference compositor.
+Weston supports multiple backends, and depending on which backend is in use
+different options will be accepted. When '--' is used, Weston executes
+program when it starts. Weston terminates when the program exits.
+
+Core options:
+
+  --version		Print weston version
+  -B, --backend=BACKEND	Backend module, one of
+				drm
+  --backends		Load the comma-separated list of backends
+  --renderer=NAME	Renderer to use, one of
+				auto	Automatic selection of one of the below renderers
+				gl	OpenGL ES
+				noop	No-op renderer for testing only
+				pixman	Pixman software renderer
+  --shell=NAME	Shell to load, defaults to desktop
+  -S, --socket=NAME	Name of socket to listen on
+  -i, --idle-time=SECS	Idle time in seconds
+  --modules		Load the comma-separated list of modules
+  --log=FILE		Log to the given file
+  -c, --config=FILE	Config file to load, defaults to weston.ini
+  --no-config		Do not read weston.ini
+  --wait-for-debugger	Raise SIGSTOP on start-up
+  --debug		Enable debug extension
+  -l, --logger-scopes=SCOPE
+			Specify log scopes to subscribe to.
+			Can specify multiple scopes, each followed by comma
+  -f, --flight-rec-scopes=SCOPE
+			Specify log scopes to subscribe to.
+			Can specify multiple scopes, each followed by comma
+  -w, --warm-up		Hold display for the first app
+  -h, --help		This help message
+
+Options for drm:
+
+  --seat=SEAT		The seat that weston should run on, instead of the seat defined in XDG_SEAT
+  --drm-device=CARD	The DRM device to use for rendering and output, e.g. "card0".
+  --additional-devices=CARD	Secondary DRM devices to use for output only, e.g. "card1,card2".
+  --use-pixman		Use the pixman (CPU) renderer (deprecated alias for --renderer=pixman)
+  --current-mode	Prefer current KMS mode over EDID preferred mode
+  --continue-without-input	Allow the compositor to start without input devices
+
+
+=== weston-help-lease-grep
+0
+
+=== libweston-files
+lrwxrwxrwx 1 root root     17 Jun  3  2026 /usr/lib/libweston-14.so -> libweston-14.so.0
+lrwxrwxrwx 1 root root     21 Jun  3  2026 /usr/lib/libweston-14.so.0 -> libweston-14.so.0.0.2
+-rwxr-xr-x 1 root root 491208 Jun  3  2026 /usr/lib/libweston-14.so.0.0.2
+lrwxrwxrwx 1 root root     17 Jun  3  2026 /usr/lib64/libweston-14.so -> libweston-14.so.0
+lrwxrwxrwx 1 root root     21 Jun  3  2026 /usr/lib64/libweston-14.so.0 -> libweston-14.so.0.0.2
+-rwxr-xr-x 1 root root 491208 Jun  3  2026 /usr/lib64/libweston-14.so.0.0.2
+
+/usr/lib/libweston-14:
+total 368
+-rwxr-xr-x 1 root root  50928 Jun  3  2026 color-lcms.so
+-rwxr-xr-x 1 root root 199784 Jun  3  2026 drm-backend.so
+-rwxr-xr-x 1 root root 121112 Jun  3  2026 gl-renderer.so
+
+/usr/lib/libweston-14/:
+total 368
+-rwxr-xr-x 1 root root  50928 Jun  3  2026 color-lcms.so
+-rwxr-xr-x 1 root root 199784 Jun  3  2026 drm-backend.so
+-rwxr-xr-x 1 root root 121112 Jun  3  2026 gl-renderer.so
+
+/usr/lib64/libweston-14:
+total 368
+-rwxr-xr-x 1 root root  50928 Jun  3  2026 color-lcms.so
+-rwxr-xr-x 1 root root 199784 Jun  3  2026 drm-backend.so
+-rwxr-xr-x 1 root root 121112 Jun  3  2026 gl-renderer.so
+
+/usr/lib64/libweston-14/:
+total 368
+-rwxr-xr-x 1 root root  50928 Jun  3  2026 color-lcms.so
+-rwxr-xr-x 1 root root 199784 Jun  3  2026 drm-backend.so
+-rwxr-xr-x 1 root root 121112 Jun  3  2026 gl-renderer.so
+
+=== strings-available
+/usr/bin/strings
+
+=== needed
+-- /usr/bin/weston
+-- /usr/lib/libweston-14/drm-backend.so
+-- /usr/lib64/libweston-14/drm-backend.so
+-- /usr/lib/libweston-14.so
+-- /usr/lib/libweston-14.so.0
+-- /usr/lib/libweston-14.so.0.0.2
+-- /usr/lib64/libweston-14.so
+-- /usr/lib64/libweston-14.so.0
+-- /usr/lib64/libweston-14.so.0.0.2
+
+=== ldd-drm-backend
+sh: line 12: ldd: command not found
+
+=== find-dlm
+/usr/lib/perl5/5.40.2/unicore/lib/Scx/Adlm.pl
+
+=== find-protocol-lease
+
+=== weston.ini
+[core]
+backend=drm-backend.so
+
+# Allow running without input devices
+require-input=false
+
+# Allow running without output devices
+require-outputs=none
+
+# Disable screen idle timeout by default
+idle-time=0
+
+# The repaint-window is used to calculate repaint delay(ms) after flipped.
+#   value <= 0: delay = abs(value)
+#   value > 0: delay = vblank_duration - value
+repaint-window=-1
+
+# Allow blending with lower drm planes
+# gbm-format=argb8888
+
+[shell]
+# top(default)|bottom|left|right|none, none to disable panel
+panel-position=none
+
+# Scale panel size
+panel-scale=3
+
+# Set cursor size
+# cursor-size=32
+
+# none|minutes(default)|minutes-24h|seconds|seconds-24h
+# clock-format=minutes-24h
+clock-with-date=false
+
+# Disable screen locking
+locking=false
+
+# Disable the desktop starting up animation
+startup-animation=none
+
+[libinput]
+# Uncomment below to enable touch screen calibrator(weston-touch-calibrator)
+# touchscreen_calibrator=true
+# calibration_helper=/bin/weston-calibration-helper.sh
+
+[keyboard]
+# Comment this to enable vt switching
+vt-switching=false
+
+# Configs for auto key repeat
+# repeat-rate=40
+# repeat-delay=400
+
+=== weston.log
+8:[11:09:12.054] Flight recorder: enabled
+10:[11:09:12.055] Output repaint window is -1 ms maximum.
+11:[11:09:12.055] Loading module '/usr/lib/libweston-14/drm-backend.so'
+12:[11:09:12.057] initializing drm backend
+16:[11:09:12.058] DRM: does not support atomic modesetting
+17:[11:09:12.058] DRM: does not support GBM modifiers
+18:[11:09:12.058] DRM: supports Atomic async page flip
+19:[11:09:12.058] DRM: supports picture aspect ratio
+21:[11:09:12.064] EGL version: 1.5 Valhall-"g29p1-11eac1"
+34:[11:09:12.075] GL version: OpenGL ES 3.2 v1.g29p1-11eac1.35124d6cb2c48a18e7cb3af82d26db76
+35:[11:09:12.075] GLSL version: OpenGL ES GLSL ES 3.20
+62:[11:09:12.092] Registered plugin API 'weston_drm_output_api_v1' of size 40
+65:[11:09:12.093] DRM: head 'HDMI-A-1' found, connector 230 is connected, EDID make 'PNP(SPD)', model 'NanoKVM', serial 'NanoKVM'
+68:[11:09:12.094] DRM: head 'DSI-1' found, connector 257 is connected, EDID make 'unknown', model 'unknown', serial ''
+72:[11:09:12.094] Output 'HDMI-A-1' attempts EOTF mode SDR and colorimetry mode default.
+73:[11:09:12.094] Output 'HDMI-A-1' using color profile: stock sRGB color profile
+75:[11:09:12.094] Output HDMI-A-1 (crtc 94) video modes:
+96:[11:09:12.094] associating input device event4 with output HDMI-A-1 (none by udev)
+97:[11:09:12.094] associating input device event0 with output HDMI-A-1 (none by udev)
+98:[11:09:12.094] associating input device event3 with output HDMI-A-1 (none by udev)
+99:[11:09:12.094] Output HDMI-A-1 changed to mirror output
+100:[11:09:12.094] Output 'HDMI-A-1' enabled with head(s) HDMI-A-1
+102:[11:09:12.094] Output 'DSI-1' attempts EOTF mode SDR and colorimetry mode default.
+103:[11:09:12.094] Output 'DSI-1' using color profile: stock sRGB color profile
+105:[11:09:12.095] Output DSI-1 (crtc 141) video modes:
+107:[11:09:12.095] associating input device event4 with output DSI-1 (none by udev)
+108:[11:09:12.095] associating input device event0 with output DSI-1 (none by udev)
+109:[11:09:12.095] associating input device event3 with output DSI-1 (none by udev)
+110:[11:09:12.095] Output 'DSI-1' enabled with head(s) DSI-1
+
+=== init-S49weston
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          weston
+# Required-Start:    mountvirtfs
+# Required-Stop:
+# Should-Start:
+# Should-Stop:
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Linux weston daemon
+### END INIT INFO
+
+PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+# Load default env variables from profiles(e.g. /etc/profile.d/weston.sh)
+. /etc/profile
+mkdir -p $XDG_RUNTIME_DIR
+chmod 0700 $XDG_RUNTIME_DIR
+
+start_weston()
+{
+	/usr/bin/weston 2>&1 | tee /var/log/weston.log &
+}
+
+stop_weston()
+{
+	killall weston
+}
+
+case "$1" in
+	start)
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	stop)
+		echo -n "stoping weston... "
+		stop_weston || true
+		echo "done."
+		;;
+	restart|reload)
+		echo -n "stoping weston... "
+		stop_weston
+
+		while pgrep -x weston; do
+			sleep .1
+		done
+		echo "done."
+
+		echo -n "starting weston... "
+		start_weston
+		echo "done."
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac
+
+exit 0
+
+=== procs
+    3 ?        00:00:00 pool_workqueue_release
+ 8117 ?        00:00:00 weston
+ 8128 ?        00:00:00 weston-keyboard
+ 8129 ?        00:00:00 weston-desktop-
+
+=== connectors
+card0-DSI-1 status=connected enabled=enabled modes=1 edid=0
+card0-HDMI-A-1 status=connected enabled=enabled modes=20 edid=256
+card0-Writeback-1 status=connected enabled=disabled modes=2 edid=0
+
+=== debugfs-state
+0
+128
+display-subsystem
+plane[59]: Esmart0-win0
+	crtc=video_port0
+	fb=6554
+		allocated by = weston
+		refcount=3
+		format=XR24 little-endian (0x34325258)
+		modifier=0x0
+		size=1024x600
+		layers:
+			size[0]=1024x600
+			pitch[0]=4096
+			offset[0]=0
+			obj[0]:
+				name=0
+				refcount=2
+				start=00000000
+				size=2457600
+				imported=yes
+	crtc-pos=1844x1080+38+0
+	src-pos=1024.000000x600.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[77]: Cursor0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=6
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[106]: Esmart1-win0
+	crtc=video_port1
+	fb=6554
+		allocated by = weston
+		refcount=3
+		format=XR24 little-endian (0x34325258)
+		modifier=0x0
+		size=1024x600
+		layers:
+			size[0]=1024x600
+			pitch[0]=4096
+			offset[0]=0
+			obj[0]:
+				name=0
+				refcount=2
+				start=00000000
+				size=2457600
+				imported=yes
+	crtc-pos=1024x600+0+0
+	src-pos=1024.000000x600.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=0
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[124]: Cursor1
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=7
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[149]: Cluster0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=1
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[167]: Cluster1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=4
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[184]: Msmart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=8
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+plane[203]: Msmart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=1
+	normalized-zpos=9
+	color-encoding=ITU-R BT.709 YCbCr
+	color-range=YCbCr full range
+	color_mgmt_changed=0
+crtc[94]: video_port0
+	enable=1
+	active=1
+	self_refresh_active=0
+	planes_changed=1
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=1
+	connector_mask=2
+	encoder_mask=2
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+crtc[141]: video_port1
+	enable=1
+	active=1
+	self_refresh_active=0
+	planes_changed=1
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=4
+	connector_mask=4
+	encoder_mask=4
+	mode: "1024x600": 56 45000 1024 1064 1112 1160 600 640 644 692 0x48 0xa
+connector[227]: Writeback-1
+	crtc=(null)
+	self_refresh_aware=0
+	max_requested_bpc=0
+	colorspace=Default
+connector[230]: HDMI-A-1
+	crtc=video_port0
+	self_refresh_aware=0
+	max_requested_bpc=0
+	colorspace=Default
+	broadcast_rgb=Automatic
+	is_limited_range=n
+	output_bpc=0
+	output_format=RGB
+
+=== debugfs-clients
+             command  tgid dev master a   uid      magic
+              weston  8117   0   y    y     0          0
+
+=== dev-dri
+total 0
+drwxr-xr-x 2 root root        80 Dec 16 14:45 by-path
+crw-rw---- 1 root video 226,   0 Dec 20 11:00 card0
+crw-rw-rw- 1 root video 226, 128 Dec 16 14:45 renderD128
+
+=== fuser
+fuser: invalid option -- 'v'
+BusyBox v1.37.0 (2025-10-21 16:58:01 CST) multi-call binary.
+
+Usage: fuser [-msk46] [-SIGNAL] FILE or PORT/PROTO
+
+Find processes which use FILEs or PORTs
+
+	-m	Find processes which use same fs as FILEs
+	-4,-6	Search only IPv4/IPv6 space
+	-s	Don't display PIDs
+	-k	Kill found processes
+	-SIGNAL	Signal to send (default: KILL)
+
+=== drm-holders.sh (scripts/drm-holders.sh, run over ssh stdin)
+HOLDER date=2026-12-20T03:13:49Z node=card0 pid=8117 comm=weston
+CLIENT dri=0              command  tgid dev master a   uid      magic
+CLIENT dri=0               weston  8117   0   y    y     0          0
+CLIENT dri=128              command  tgid dev master a   uid      magic
+CLIENT dri=128               weston  8117   0   y    y     0          0
+CLIENT dri=display-subsystem              command  tgid dev master a   uid      magic
+CLIENT dri=display-subsystem               weston  8117   0   y    y     0          0
+
+# Pass 3 (strict lease grep, protocol strings, linked library names, mirror/state summary)
+
+=== weston-binary-kind
+sh: line 3: file: command not found
+
+=== weston-real-binary
+-rwxr-xr-x 1 root root   5920 Jun  3  2026 /usr/bin/weston
+-rwxr-xr-x 1 root root    530 Jun  3  2026 /usr/bin/weston-calibration-helper.sh
+-rwxr-xr-x 1 root root 163056 Jun  3  2026 /usr/bin/weston-calibrator
+-rwxr-xr-x 1 root root  14232 Jun  3  2026 /usr/bin/weston-debug
+-rwxr-xr-x 1 root root  26528 Jun  3  2026 /usr/bin/weston-screenshooter
+-rwxr-xr-x 1 root root 196800 Jun  3  2026 /usr/bin/weston-terminal
+-rwxr-xr-x 1 root root 175408 Jun  3  2026 /usr/bin/weston-touch-calibrator
+-rwxr-xr-x 1 root root 191744 Jun  3  2026 /usr/libexec/weston-desktop-shell
+-rwxr-xr-x 1 root root  68104 Jun  3  2026 /usr/libexec/weston-ivi-shell-user-interface
+-rwxr-xr-x 1 root root 191808 Jun  3  2026 /usr/libexec/weston-keyboard
+
+/usr/lib/libweston-14/../weston:
+total 416
+-rwxr-xr-x 1 root root 137664 Jun  3  2026 desktop-shell.so
+-rwxr-xr-x 1 root root  22320 Jun  3  2026 fullscreen-shell.so
+-rwxr-xr-x 1 root root  67664 Jun  3  2026 hmi-controller.so
+-rwxr-xr-x 1 root root  69000 Jun  3  2026 ivi-shell.so
+-rwxr-xr-x 1 root root  69296 Jun  3  2026 kiosk-shell.so
+lrwxrwxrwx 1 root root     19 Jun  3  2026 libexec_weston.so -> libexec_weston.so.0
+lrwxrwxrwx 1 root root     23 Jun  3  2026 libexec_weston.so.0 -> libexec_weston.so.0.0.0
+
+=== lease-strict-grep
+-- /usr/bin/weston
+count_strict=0
+-- /usr/lib/libweston-14/drm-backend.so
+Warning: input device %s has WL_CALIBRATION property set. Support for it will be removed in the future. Please use LIBINPUT_CALIBRATION_MATRIX instead.
+count_strict=1
+-- /usr/lib/libweston-14.so.0.0.2
+count_strict=0
+-- /usr/lib/libweston-14/gl-renderer.so
+count_strict=0
+-- /usr/lib/libweston-14/color-lcms.so
+count_strict=0
+
+=== wayland-lease-protocol-strings
+/usr/bin/weston wp_drm_lease_device_v1: 0
+/usr/lib/libweston-14/drm-backend.so wp_drm_lease_device_v1: 0
+/usr/lib/libweston-14.so.0.0.2 wp_drm_lease_device_v1: 0
+/usr/lib/libweston-14/gl-renderer.so wp_drm_lease_device_v1: 0
+/usr/lib/libwayland-client.so.0 wp_drm_lease_device_v1: 0
+/usr/lib/libwayland-client.so.0.23.1 wp_drm_lease_device_v1: 0
+/usr/lib/libwayland-server.so.0 wp_drm_lease_device_v1: 0
+/usr/lib/libwayland-server.so.0.23.1 wp_drm_lease_device_v1: 0
+
+=== shared-lib-names-in-drm-backend
+libc.so.6
+libdisplay-info.so.2
+libdrm.so.2
+libglapi.so.0
+libinput.so.10
+libmali-hook.so.1
+libmali.so.1
+libpixman-1.so.0
+librga.so.2
+libudev.so.1
+libwayland-client.so.0
+libwayland-server.so.0
+libweston-14.so.0
+
+=== shared-lib-names-in-libweston
+libc.so.6
+libdrm.so.2
+libmali-hook.so.1
+libmali.so.1
+libpixman-1.so.0
+libwayland-server.so.0
+libweston-14.so.0
+libxkbcommon.so.0
+
+=== drm-device-lib
+libdrm.so
+libdrm.so.2
+libdrm.so.2.124.0
+libfaad_drm.so
+libfaad_drm.so.2
+libfaad_drm.so.2.11.1
+os-release
+
+=== weston-binary-libs
+weston
+weston-calibration-helper.sh
+weston-calibrator
+weston-debug
+weston-screenshooter
+weston-terminal
+weston-touch-calibrator
+-rwxr-xr-x 1 root root 191744 Jun  3  2026 weston-desktop-shell
+-rwxr-xr-x 1 root root  68104 Jun  3  2026 weston-ivi-shell-user-interface
+-rwxr-xr-x 1 root root 191808 Jun  3  2026 weston-keyboard
+
+=== find-dlm-names
+/usr/lib/os-release
+/info/os-release
+/etc/os-release
+
+=== weston-log-version-lines
+Date: 2026-12-20 CST
+[11:09:12.054] weston 14.0.2
+               https://wayland.freedesktop.org
+               Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+               Build: 14.0.2
+[11:09:12.054] Command line: /usr/bin/weston
+[11:09:12.054] OS: Linux, 6.12.58, #1 SMP Wed Jun  3 17:53:48 CST 2026, aarch64
+[11:09:12.054] Flight recorder: enabled
+[11:09:12.055] Using config file '/etc/xdg/weston/weston.ini'
+[11:09:12.055] Output repaint window is -1 ms maximum.
+[11:09:12.055] Loading module '/usr/lib/libweston-14/drm-backend.so'
+[11:09:12.057] initializing drm backend
+[11:09:12.057] Entering mirror mode.
+[11:09:12.057] Trying direct launcher...
+[11:09:12.058] using /dev/dri/card0
+[11:09:12.058] DRM: does not support atomic modesetting
+[11:09:12.058] DRM: does not support GBM modifiers
+[11:09:12.058] DRM: supports Atomic async page flip
+[11:09:12.058] DRM: supports picture aspect ratio
+[11:09:12.059] Loading module '/usr/lib/libweston-14/gl-renderer.so'
+
+=== proc-fds-dri
+pid=8117 comm=weston /dev/dri/card0
+pid=8117 comm=weston /dev/dri/card0
+
+=== weston-procs
+ 8117 ?        00:00:00 weston
+ 8128 ?        00:00:00 weston-keyboard
+ 8129 ?        00:00:00 weston-desktop-
+weston parent: PPid:	1
+
+=== plane-summary-from-state
+plane[59]: Esmart0-win0
+plane[77]: Cursor0
+plane[106]: Esmart1-win0
+plane[124]: Cursor1
+plane[149]: Cluster0-win0
+plane[167]: Cluster1-win0
+plane[184]: Msmart0-win0
+plane[203]: Msmart1-win0
+crtc[94]: video_port0
+crtc[141]: video_port1
+connector[227]: Writeback-1
+connector[230]: HDMI-A-1
+connector[257]: DSI-1
