@@ -24,8 +24,8 @@ sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [--user NAME] [PA
   replaced). The name is replaced as a whole word (`xNAMEy` and `NAMEs` are
   left alone, as with `--host`), and a `/home/NAME/` path prefix becomes
   `/home/<user>/` (`/home/alice/.config` becomes `/home/<user>/.config`).
-  Case sensitive, like `--host`. An ssh-style `NAME@target` is redacted to
-  `<host>` first, so the login goes with the target.
+  Case sensitive, like `--host`. An ssh-style login (`NAME@` in front of
+  the target) is redacted to `<host>` first, so the login goes with the target.
 - Options go before the paths.
 - Exit status: 0 done, 2 usage error or missing path, 3 a binary file was
   skipped (it is neither rewritten nor copied; look at it by hand).
