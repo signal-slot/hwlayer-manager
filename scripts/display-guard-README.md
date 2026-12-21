@@ -20,6 +20,10 @@ board; POSIX sh, needs `systemctl`.
   weston-graphical-session, weston, cage, cog, sway, plasma-kiosk, kiosk and
   seatd-weston (all `.service`). A unit
   counts when `systemctl is-active` says `active`.
+STATEFILE must be an absolute path under `/tmp` (no `..` component); any other
+path is refused with exit 2. Copying the script with `scp` drops the execute
+bit: run it with `sh display-guard.sh ...` or `chmod +x` it first.
+
 - `stop STATEFILE`: stop each active unit. STATEFILE is named by the caller
   (under `/tmp` on the board). Each unit is written to STATEFILE before it is
   stopped, so a half-failed stop is still restored. Prints
