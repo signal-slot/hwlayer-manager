@@ -271,6 +271,19 @@ fn usage() -> String {
          \x20                                  GPU reset). An unreleased job runs out by\n\
          \x20                                  itself after about 12 s, so a --hold-ms above\n\
          \x20                                  10000 makes the holding scenarios BLOCKED\n\
+         \x20                         kbase-kcpu\n\
+         \x20                                  the Arm kbase driver (OK3572-C), if /dev/mali0\n\
+         \x20                                  exists, opens read-write, the sw_sync node opens\n\
+         \x20                                  and a self-test passes at open (nothing is\n\
+         \x20                                  loaded or written): each fence is a KCPU queue\n\
+         \x20                                  FENCE_SIGNAL held by a FENCE_WAIT on a sw_sync\n\
+         \x20                                  gate, a kernel dma_fence and not a GPU job\n\
+         \x20                                  fence; fence-error cannot use it. The kernel\n\
+         \x20                                  force-signals it with an error after\n\
+         \x20                                  fence_signal_timeout_ms (debugfs, 10 s by\n\
+         \x20                                  default), so a --hold-ms above that less\n\
+         \x20                                  1000 (9000 by default) makes the holding\n\
+         \x20                                  scenarios BLOCKED\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -1385,6 +1398,42 @@ mod tests {
         assert!(parse(&args("--fence-source v3d two-planes")).is_err());
         assert!(usage().contains("v3d      the Raspberry Pi GPU"));
         assert!(usage().contains("drm-harness v3d-probe"));
+    }
+
+    #[test]
+    fn kbase_kcpu_fence_source_parses_for_fences_and_implicit() {
+        for name in [
+            "fences",
+            "fence-hold",
+            "fence-error",
+            "implicit-hold",
+            "implicit-override",
+        ] {
+            match parse(&args(&format!(
+                "--fence-source kbase-kcpu --hold-ms 8000 {name}"
+            )))
+            .unwrap()
+            {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::KbaseKcpu);
+                    assert_eq!(fo.hold_ms, 8000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        // Refused with a scenario that takes no fence, as the other sources.
+        let Err(e) = parse(&args("--fence-source kbase-kcpu two-planes")) else {
+            panic!("--fence-source kbase-kcpu must be refused with two-planes");
+        };
+        assert!(
+            e.contains("--fence-source is for the fence scenarios"),
+            "{e}"
+        );
+        assert!(parse(&args("--fence-source kbase fences")).is_err());
+        assert!(parse(&args("--fence-source kbase_kcpu fences")).is_err());
+        assert!(usage().contains("kbase-kcpu\n"));
+        assert!(usage().contains("not a GPU job"));
     }
 
     #[test]

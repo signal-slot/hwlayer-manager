@@ -38,6 +38,19 @@
 //! check and ends with `-ECANCELED`, so it can also end a fence with an
 //! error on purpose ([`FenceSource::fail`]). Again only the safe half is
 //! here, against the [`V3dDevice`] trait.
+//!
+//! A fifth source, asked for by name with `--fence-source kbase-kcpu`, is the
+//! Arm vendor GPU driver `kbase` of the OK3572-C ([`KbaseKcpuSource`],
+//! `docs/fences/kbase-kcpu-fence-design.md`). **Its fences are kernel
+//! `dma_fence`s, not GPU job fences**: each is the `FENCE_SIGNAL` of a KCPU
+//! queue, held behind a `FENCE_WAIT` on a `sw_sync` gate fence the harness
+//! controls, and signalled by the kernel's KCPU queue code once the gate
+//! signals. The kernel force-signals a pending KCPU fence with an error
+//! (`ETIMEDOUT`) after `fence_signal_timeout_ms`, so its hold is capped
+//! ([`KBASE_KCPU_HOLD_LIMIT_MS`], or the live debugfs value less the margin).
+//! It cannot end a fence with an error on purpose. The safe half is here,
+//! against the [`KcpuDevice`] trait; the raw uAPI is in
+//! `composition_fd::kbase`.
 
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -51,6 +64,7 @@ pub enum Requested {
     Vgem,
     Panthor,
     V3d,
+    KbaseKcpu,
     None,
 }
 
@@ -63,9 +77,10 @@ impl Requested {
             "vgem" => Ok(Self::Vgem),
             "panthor" => Ok(Self::Panthor),
             "v3d" => Ok(Self::V3d),
+            "kbase-kcpu" => Ok(Self::KbaseKcpu),
             "none" => Ok(Self::None),
             other => Err(format!(
-                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d or none, got '{other}'"
+                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none, got '{other}'"
             )),
         }
     }
@@ -96,6 +111,7 @@ pub enum Choice {
     Vgem,
     Panthor,
     V3d,
+    KbaseKcpu,
     None { reason: String },
 }
 
@@ -107,7 +123,8 @@ fn none(reason: impl Into<String>) -> Choice {
 
 /// Picks the `sw_sync` source (for [`Requested::Vgem`] see
 /// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`], for
-/// [`Requested::V3d`] [`choose_v3d`]). No mount or configuration change is ever implied: an
+/// [`Requested::V3d`] [`choose_v3d`], for [`Requested::KbaseKcpu`]
+/// [`choose_kbase`]). No mount or configuration change is ever implied: an
 /// unavailable sw_sync gives `None` with the reason, also when explicitly
 /// requested.
 pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> Choice {
@@ -122,6 +139,9 @@ pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> C
     }
     if requested == Requested::V3d {
         return none("v3d-not-tried");
+    }
+    if requested == Requested::KbaseKcpu {
+        return none("kbase-kcpu-not-tried");
     }
     if !debugfs_mounted {
         return none("debugfs-not-mounted");
@@ -246,6 +266,7 @@ pub fn source_line(choice: &Choice) -> String {
         Choice::Vgem => "FENCE-SOURCE vgem reason=opened".to_string(),
         Choice::Panthor => "FENCE-SOURCE panthor reason=opened".to_string(),
         Choice::V3d => "FENCE-SOURCE v3d reason=opened".to_string(),
+        Choice::KbaseKcpu => "FENCE-SOURCE kbase-kcpu reason=opened".to_string(),
         Choice::None { reason } => format!("FENCE-SOURCE none reason={reason}"),
     }
 }
@@ -280,7 +301,8 @@ pub trait FenceSource {
     }
     /// A line printed right after `FENCE-SOURCE <name> reason=opened` that
     /// says how the source was set up; `None` (the default: `sw_sync`,
-    /// `vgem`, `panthor`) prints nothing.
+    /// `vgem`, `panthor`) prints nothing (`V3D-SOURCE ...` for `v3d`,
+    /// `KBASE-SOURCE ...` for `kbase-kcpu`).
     fn info_line(&self) -> Option<String> {
         None
     }
@@ -322,6 +344,11 @@ fn hold_end(source: &str) -> (u64, &'static str) {
             V3D_HOLD_MARGIN_MS,
             "the hold chain of a v3d job runs out and the job ends by itself (a signal, not an \
              error) after",
+        ),
+        "kbase-kcpu" => (
+            KBASE_KCPU_HOLD_MARGIN_MS,
+            "the kernel force-signals a pending KCPU fence with an error (ETIMEDOUT), not a \
+             plain signal, after",
         ),
         // vgem; the wording is that of the existing vgem pages.
         _ => (
@@ -1400,6 +1427,812 @@ pub fn v3d_info_line(gen: u32, sizing: V3dSizing, release: Duration) -> String {
     )
 }
 
+// --- kbase KCPU (docs/fences/kbase-kcpu-fence-design.md §3-§7) ---
+
+/// kbase's default `fence_signal_timeout_ms`: a pending KCPU `FENCE_SIGNAL`
+/// is force-signalled with `-ETIMEDOUT` this long after its enqueue (read
+/// from source, rk-6.12 `470f9dcc`, `mali_kbase_device.c:372-378`; 10000
+/// and enabled on the OK3572-C, observed 2026-12-19, design §4).
+pub const KBASE_KCPU_SIGNAL_TIMEOUT_MS: u64 = 10_000;
+
+/// How long before the force-signal a hold must end: the fence is made
+/// before frame B is planned and committed (design §4; a choice, as the
+/// vgem margin, not a kernel value).
+pub const KBASE_KCPU_HOLD_MARGIN_MS: u64 = 1000;
+
+/// The longest hold a `kbase-kcpu` fence allows when the live timeout
+/// cannot be read: [`KBASE_KCPU_SIGNAL_TIMEOUT_MS`] less
+/// [`KBASE_KCPU_HOLD_MARGIN_MS`].
+pub const KBASE_KCPU_HOLD_LIMIT_MS: u64 = KBASE_KCPU_SIGNAL_TIMEOUT_MS - KBASE_KCPU_HOLD_MARGIN_MS;
+
+/// How long the self-test at open checks that a held fence is still
+/// pending (a harness choice).
+pub const KBASE_SELF_TEST_HOLD: Duration = Duration::from_millis(50);
+
+/// How long the self-test at open gives a fence to signal once its gate
+/// has: the kernel signals it from a work queue, so this is wider than the
+/// v3d one (a harness choice; the real time is `release_ms`, not measured
+/// before the first board run).
+pub const KBASE_RELEASE_WAIT: Duration = Duration::from_millis(1000);
+
+/// The name of the gate fences in the kernel's sync debug output.
+pub const KBASE_GATE_NAME: &str = "kbase-gate";
+
+/// The hold limit of a `kbase-kcpu` source whose device read
+/// `signal_timeout_ms` from debugfs: that value less
+/// [`KBASE_KCPU_HOLD_MARGIN_MS`]; [`KBASE_KCPU_HOLD_LIMIT_MS`] when it could
+/// not be read or the timer is disabled (a setting someone may change, so
+/// the default cap stays; design §4).
+pub fn kbase_hold_limit_ms(signal_timeout_ms: Option<u64>) -> u64 {
+    match signal_timeout_ms {
+        Some(ms) => ms.saturating_sub(KBASE_KCPU_HOLD_MARGIN_MS),
+        None => KBASE_KCPU_HOLD_LIMIT_MS,
+    }
+}
+
+/// The live force-signal timeout of what debugfs showed: the value when
+/// the timer is on (or its enable file could not be read), `None` when it
+/// could not be read or `fence_signal_timeout_enable` reads 0.
+pub fn kbase_live_timeout_ms(timeout: Option<composition_fd::kbase::SignalTimeout>) -> Option<u64> {
+    timeout.filter(|t| t.enabled != Some(false)).map(|t| t.ms)
+}
+
+/// The setup step of a kbase device that failed
+/// (`kbase-setup-failed-<step>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KbaseStep {
+    /// `KBASE_IOCTL_VERSION_CHECK`, or a major other than 1.
+    Handshake,
+    /// `KBASE_IOCTL_SET_FLAGS`.
+    SetFlags,
+    /// `KBASE_IOCTL_KCPU_QUEUE_CREATE`.
+    QueueCreate,
+    /// `KBASE_IOCTL_KCPU_QUEUE_ENQUEUE` (other than `EINVAL`).
+    Enqueue,
+}
+
+impl KbaseStep {
+    /// The step as it appears in the reason (the composition-fd name).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Handshake => "handshake",
+            Self::SetFlags => "set-flags",
+            Self::QueueCreate => "queue-create",
+            Self::Enqueue => "enqueue",
+        }
+    }
+}
+
+/// What looking for, opening and self-testing the kbase device gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KbaseState {
+    /// No `mali0` misc device.
+    NotPresent,
+    /// Looking for the device failed (sysfs could not be read).
+    LookupError(io::ErrorKind),
+    /// Opening the device failed; `PermissionDenied` has its own reason.
+    OpenError(io::ErrorKind),
+    /// A fence command was refused with `EINVAL`: the reply of a kernel
+    /// without `CONFIG_SYNC_FILE` (design §7.2).
+    NoSyncFile,
+    /// The `sw_sync` gate timeline did not open.
+    NoGate,
+    /// A setup step failed.
+    SetupFailed(KbaseStep),
+    /// The self-test failed: `hold`, `release` or `status`.
+    SelfTestFailed(&'static str),
+    /// The device opened and the self-test held, released and signalled a
+    /// fence.
+    Opened,
+}
+
+/// Picks the `kbase-kcpu` source. Every state but [`KbaseState::Opened`] is
+/// no source, with the reason of design §7.2; nothing is loaded, mounted or
+/// configured to make one.
+pub fn choose_kbase(state: KbaseState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        KbaseState::Opened => Choice::KbaseKcpu,
+        KbaseState::NotPresent => none("kbase-not-present"),
+        KbaseState::LookupError(k) => none(format!("kbase-lookup-failed-{}", kind(k))),
+        KbaseState::OpenError(io::ErrorKind::PermissionDenied) => none("kbase-permission-denied"),
+        KbaseState::OpenError(k) => none(format!("kbase-open-failed-{}", kind(k))),
+        KbaseState::NoSyncFile => none("kbase-no-sync-file"),
+        KbaseState::NoGate => none("kbase-no-gate"),
+        KbaseState::SetupFailed(step) => none(format!("kbase-setup-failed-{}", step.name())),
+        KbaseState::SelfTestFailed(what) => none(format!("kbase-self-test-failed-{what}")),
+    }
+}
+
+/// Looks for the kbase device with `find` and opens it with `open` (on the
+/// board [`open_kbase_device`] and the self-test); never loads, mounts or
+/// configures anything. Returns the choice and, if it opened, what `open`
+/// gave.
+pub fn open_kbase<S>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&std::path::Path) -> Result<S, KbaseState>,
+) -> (Choice, Option<S>) {
+    let state = match find() {
+        Ok(None) => KbaseState::NotPresent,
+        Err(e) => KbaseState::LookupError(e.kind()),
+        Ok(Some(path)) => match open(&path) {
+            Ok(device) => return (choose_kbase(KbaseState::Opened), Some(device)),
+            // An opener that says "opened" without a device is no source.
+            Err(KbaseState::Opened) => KbaseState::NotPresent,
+            Err(state) => state,
+        },
+    };
+    (choose_kbase(state), None)
+}
+
+/// The state a failed step of [`composition_fd::kbase::Kbase::open`] or
+/// [`composition_fd::kbase::Kbase::hold`] stops at: `open` is
+/// `kbase-permission-denied` or `kbase-open-failed-<kind>`, an `enqueue`
+/// refused with `EINVAL` is [`KbaseState::NoSyncFile`], every other step
+/// [`KbaseState::SetupFailed`].
+pub fn kbase_state_of(step: composition_fd::kbase::SetupStep, error: &io::Error) -> KbaseState {
+    use composition_fd::kbase::SetupStep as S;
+    match step {
+        S::Open => KbaseState::OpenError(error.kind()),
+        S::Handshake => KbaseState::SetupFailed(KbaseStep::Handshake),
+        S::SetFlags => KbaseState::SetupFailed(KbaseStep::SetFlags),
+        S::QueueCreate => KbaseState::SetupFailed(KbaseStep::QueueCreate),
+        S::Enqueue if error.raw_os_error() == Some(rustix::io::Errno::INVAL.raw_os_error()) => {
+            KbaseState::NoSyncFile
+        }
+        S::Enqueue => KbaseState::SetupFailed(KbaseStep::Enqueue),
+    }
+}
+
+/// A kbase context with a gate timeline (design §7.2): the
+/// [`KbaseDevice`] on the board, a fake in the tests. Gate and queue sit
+/// behind one trait on purpose: the real device owns both.
+pub trait KcpuDevice {
+    /// The token of one KCPU queue.
+    type Queue;
+    /// A new queue, `FENCE_WAIT` on `gate`, `FENCE_SIGNAL`: the queue and
+    /// the exported fence. On an error after the queue was made the device
+    /// itself has deleted it.
+    fn hold(
+        &mut self,
+        gate: BorrowedFd<'_>,
+    ) -> Result<(Self::Queue, OwnedFd), composition_fd::kbase::SetupError>;
+    /// Deletes the queue: a pending wait is cancelled, a pending signal
+    /// signalled without an error.
+    fn delete(&mut self, queue: Self::Queue) -> io::Result<()>;
+    /// A gate fence at timeline value `value`.
+    fn gate_fence(&mut self, value: u32) -> io::Result<OwnedFd>;
+    /// Advances the gate timeline to `value` (nothing when it is there
+    /// already), signalling every gate fence up to it.
+    fn gate_to(&mut self, value: u32) -> io::Result<()>;
+    /// Waits up to `wait` for `fence` to end and returns its `sync_file`
+    /// status (1 signalled, negative an error, 0 still pending) and the
+    /// time from the call to the end (or to `wait`). The default polls the
+    /// fd and reads the status with `composition_fd::sync_file::file_info`.
+    fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<(i32, Duration)> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let start = Instant::now();
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        let elapsed = start.elapsed();
+        Ok((composition_fd::sync_file::file_info(fence)?.status, elapsed))
+    }
+    /// The live force-signal timeout in ms; `None` when it could not be
+    /// read or the timer is disabled.
+    fn signal_timeout_ms(&self) -> Option<u64>;
+    /// The API minor version the handshake settled on (major is 1).
+    fn api_minor(&self) -> u16;
+    /// The kernel's DDK release string, if it could be read.
+    fn ddk_version(&self) -> Option<String>;
+}
+
+/// The real device: a [`composition_fd::kbase::Kbase`] context and a
+/// `sw_sync` timeline as the gate. Dropping it closes the timeline, then
+/// the kbase device (which terminates any queue still allocated).
+pub struct KbaseDevice {
+    gate: composition_fd::sw_sync::Timeline,
+    gate_at: u32,
+    kbase: composition_fd::kbase::Kbase,
+    signal_timeout_ms: Option<u64>,
+    ddk: Option<String>,
+}
+
+impl KbaseDevice {
+    /// Wraps an open context and gate; `timeout` is what debugfs showed
+    /// (an enabled-file that reads 0 means no live limit).
+    pub fn new(
+        kbase: composition_fd::kbase::Kbase,
+        gate: composition_fd::sw_sync::Timeline,
+        timeout: Option<composition_fd::kbase::SignalTimeout>,
+    ) -> Self {
+        let ddk = kbase.ddk_version();
+        Self {
+            gate,
+            gate_at: 0,
+            kbase,
+            signal_timeout_ms: kbase_live_timeout_ms(timeout),
+            ddk,
+        }
+    }
+}
+
+impl KcpuDevice for KbaseDevice {
+    type Queue = composition_fd::kbase::KcpuQueue;
+    fn hold(
+        &mut self,
+        gate: BorrowedFd<'_>,
+    ) -> Result<(Self::Queue, OwnedFd), composition_fd::kbase::SetupError> {
+        self.kbase.hold(gate)
+    }
+    fn delete(&mut self, queue: Self::Queue) -> io::Result<()> {
+        self.kbase.delete_queue(queue)
+    }
+    fn gate_fence(&mut self, value: u32) -> io::Result<OwnedFd> {
+        self.gate.create_fence(value, KBASE_GATE_NAME)
+    }
+    fn gate_to(&mut self, value: u32) -> io::Result<()> {
+        if value > self.gate_at {
+            self.gate.inc(value - self.gate_at)?;
+            self.gate_at = value;
+        }
+        Ok(())
+    }
+    fn signal_timeout_ms(&self) -> Option<u64> {
+        self.signal_timeout_ms
+    }
+    fn api_minor(&self) -> u16 {
+        self.kbase.version().1
+    }
+    fn ddk_version(&self) -> Option<String> {
+        self.ddk.clone()
+    }
+}
+
+/// Opens the kbase device `path` ([`composition_fd::kbase::Kbase::open`]:
+/// read-write, handshake 1.38, `SET_FLAGS 0`), the `sw_sync` gate timeline
+/// and reads the force-signal timeout from debugfs (read only). The opener
+/// the board's `--fence-source kbase-kcpu` hands to [`open_kbase`] before
+/// [`KbaseKcpuSource::self_tested`] (`crate::fences::open_kbase_source`).
+pub fn open_kbase_device(path: &std::path::Path) -> Result<KbaseDevice, KbaseState> {
+    use composition_fd::{kbase, sw_sync};
+    let context = kbase::Kbase::open(path).map_err(|e| kbase_state_of(e.step, &e.error))?;
+    let gate = sw_sync::Timeline::open(std::path::Path::new(sw_sync::SW_SYNC_PATH))
+        .map_err(|_| KbaseState::NoGate)?;
+    let timeout = kbase::read_signal_timeout(std::path::Path::new(kbase::DEBUGFS_DIR)).ok();
+    Ok(KbaseDevice::new(context, gate, timeout))
+}
+
+/// The self-test at open (design §7.2): a fence held at gate value 1 must
+/// still be pending after [`KBASE_SELF_TEST_HOLD`] and, once the gate is
+/// at 1, signal with status 1 within [`KBASE_RELEASE_WAIT`]. Returns the
+/// gate-to-signal time. Leaves the gate at 1 and the queue deleted. A hold
+/// refused with `EINVAL` is [`KbaseState::NoSyncFile`]; other setup
+/// failures name their step.
+pub fn kbase_self_test<D: KcpuDevice>(device: &mut D) -> Result<Duration, KbaseState> {
+    let gate = device
+        .gate_fence(1)
+        .map_err(|_| KbaseState::SelfTestFailed("hold"))?;
+    let (queue, fence) = device
+        .hold(gate.as_fd())
+        .map_err(|e| kbase_state_of(e.step, &e.error))?;
+    drop(gate);
+    let held = device.wait_fence(fence.as_fd(), KBASE_SELF_TEST_HOLD);
+    let gated = device.gate_to(1);
+    let result = match held {
+        Ok((0, _)) if gated.is_err() => Err(KbaseState::SelfTestFailed("release")),
+        Ok((0, _)) => match device.wait_fence(fence.as_fd(), KBASE_RELEASE_WAIT) {
+            Ok((1, elapsed)) => Ok(elapsed),
+            Ok((0, _)) => Err(KbaseState::SelfTestFailed("release")),
+            Ok(_) | Err(_) => Err(KbaseState::SelfTestFailed("status")),
+        },
+        Ok((1, _)) => Err(KbaseState::SelfTestFailed("hold")),
+        Ok(_) | Err(_) => Err(KbaseState::SelfTestFailed("status")),
+    };
+    let _ = device.delete(queue);
+    result
+}
+
+/// kbase KCPU fences as a [`FenceSource`] (design §5). `create(p)` makes a
+/// gate fence at `base + p` on the device's timeline, a new KCPU queue with
+/// `FENCE_WAIT` on it and `FENCE_SIGNAL`, and hands out the signal's fence:
+/// **a kernel `dma_fence`, not a GPU job fence**. `signal_to(p)` advances
+/// the gate to `base + p`; the kernel then signals every exported fence up
+/// to `p` from its work queue (so not yet at return). One queue per point,
+/// so every fence has its own force-signal timer; points must be created in
+/// increasing order, above every point already signalled. A queue whose
+/// fence was released is deleted at the next `create` or `signal_to`.
+///
+/// It cannot end a fence with an error on purpose ([`FenceSource::fail`] is
+/// the default `Ok(None)`; design §5): F3a stays BLOCKED.
+///
+/// Dropping the source advances the gate to the highest point made and
+/// deletes every queue (a delete signals a pending fence without error);
+/// [`FenceSource::signal_all`] does the same and may run any number of
+/// times.
+pub struct KbaseKcpuSource<D: KcpuDevice> {
+    device: D,
+    /// The gate timeline value of point 0 (1 after the self-test).
+    base: u32,
+    /// The highest point the gate was advanced to.
+    at: u32,
+    /// The highest point a fence was made (or tried) for.
+    created: u32,
+    /// The self-test's gate-to-signal time.
+    release: Duration,
+    /// The hold limit, from the device's timeout at construction.
+    limit_ms: u64,
+    /// Pending fences: point, queue and a duplicate of the fd handed out.
+    pending: Vec<(u32, D::Queue, OwnedFd)>,
+    /// Queues whose gate has signalled, to delete.
+    retired: Vec<D::Queue>,
+}
+
+impl<D: KcpuDevice> KbaseKcpuSource<D> {
+    /// A source on `device` whose points start at gate value `base`, with
+    /// the self-test's `release` time; no self-test (the tests).
+    pub fn with_base(device: D, base: u32, release: Duration) -> Self {
+        let limit_ms = kbase_hold_limit_ms(device.signal_timeout_ms());
+        Self {
+            device,
+            base,
+            at: 0,
+            created: 0,
+            release,
+            limit_ms,
+            pending: Vec::new(),
+            retired: Vec::new(),
+        }
+    }
+
+    /// Self-tests one fence on `device` ([`kbase_self_test`], gate value 1)
+    /// and makes the source above it; the state the self-test stops at, or
+    /// the source.
+    pub fn self_tested(mut device: D) -> Result<Self, KbaseState> {
+        let release = kbase_self_test(&mut device)?;
+        Ok(Self::with_base(device, 1, release))
+    }
+
+    /// Points whose fences are not released yet.
+    #[cfg(test)]
+    pub fn pending_points(&self) -> Vec<u32> {
+        self.pending.iter().map(|(p, _, _)| *p).collect()
+    }
+
+    /// The gate value of `point`.
+    fn value_of(&self, point: u32) -> io::Result<u32> {
+        self.base.checked_add(point).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("kbase-kcpu: point {point} is past the gate timeline"),
+            )
+        })
+    }
+
+    /// Deletes the queues of released fences (errors ignored: the kernel
+    /// ends every queue when the device closes).
+    fn delete_retired(&mut self) {
+        for queue in std::mem::take(&mut self.retired) {
+            let _ = self.device.delete(queue);
+        }
+    }
+
+    /// Advances the gate to `point` and retires the pending fences up to
+    /// it. A fence found already ended before its gate (force-signalled
+    /// with `ETIMEDOUT`, or otherwise) is an error, naming the source's
+    /// limit for `ETIMEDOUT`; the gate advances anyway. If the gate cannot
+    /// be advanced the fences stay pending (teardown deletes them).
+    fn release_up_to(&mut self, point: u32) -> io::Result<()> {
+        let mut first_error = None;
+        for (p, _, fence) in self.pending.iter().filter(|(p, _, _)| *p <= point) {
+            if first_error.is_some() {
+                break;
+            }
+            first_error = match self.device.wait_fence(fence.as_fd(), Duration::ZERO) {
+                Ok((0, _)) => None,
+                Ok((s, _)) if s == -etimedout() => Some(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "kbase-kcpu fence of point {p} was force-signalled with ETIMEDOUT before \
+                         its gate: the kernel ends a pending KCPU fence {} ms after its enqueue, \
+                         a limit of the source (holds up to {} ms)",
+                        self.limit_ms + KBASE_KCPU_HOLD_MARGIN_MS,
+                        self.limit_ms
+                    ),
+                )),
+                Ok((s, _)) => Some(io::Error::other(format!(
+                    "kbase-kcpu fence of point {p} had ended with status {s} before its gate"
+                ))),
+                Err(e) => Some(e),
+            };
+        }
+        if point > self.at {
+            let value = self.value_of(point)?;
+            self.device.gate_to(value)?;
+            self.at = point;
+        }
+        let mut kept = Vec::new();
+        for (p, queue, fence) in std::mem::take(&mut self.pending) {
+            if p > point {
+                kept.push((p, queue, fence));
+            } else {
+                self.retired.push(queue);
+            }
+        }
+        self.pending = kept;
+        first_error.map_or(Ok(()), Err)
+    }
+
+    /// Advances the gate to the highest point made, then deletes every
+    /// queue, pending or retired, also when the advance or a delete fails;
+    /// the first error. Repeatable: a second call does nothing.
+    fn teardown(&mut self) -> io::Result<()> {
+        let mut first_error = None;
+        if self.created > self.at {
+            match self
+                .value_of(self.created)
+                .and_then(|v| self.device.gate_to(v))
+            {
+                Ok(()) => self.at = self.created,
+                Err(e) => first_error = Some(e),
+            }
+        }
+        let queues: Vec<D::Queue> = std::mem::take(&mut self.pending)
+            .into_iter()
+            .map(|(_, queue, _)| queue)
+            .chain(std::mem::take(&mut self.retired))
+            .collect();
+        for queue in queues {
+            if let Err(e) = self.device.delete(queue) {
+                first_error.get_or_insert(e);
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+}
+
+impl<D: KcpuDevice> FenceSource for KbaseKcpuSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        self.delete_retired();
+        let newest = self.at.max(self.created);
+        if point <= newest {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "kbase-kcpu: point {point} is not after the newest point {newest} made or \
+                     signalled (its gate fence would be signalled already)"
+                ),
+            ));
+        }
+        if self.pending.len() >= composition_fd::kbase::MAX_KCPU_QUEUES {
+            return Err(io::Error::from_raw_os_error(
+                rustix::io::Errno::NOSPC.raw_os_error(),
+            ));
+        }
+        let value = self.value_of(point)?;
+        // From here the gate must pass this point at teardown.
+        self.created = point;
+        let gate = self.device.gate_fence(value)?;
+        // On an error the device has deleted the queue it made: nothing
+        // pends to the force-signal, and earlier points stay held.
+        let (queue, fd) = self.device.hold(gate.as_fd()).map_err(io::Error::from)?;
+        drop(gate);
+        match fd.try_clone() {
+            Ok(dup) => {
+                self.pending.push((point, queue, dup));
+                Ok(fd)
+            }
+            Err(e) => {
+                // Not handed out: the delete signals it.
+                let _ = self.device.delete(queue);
+                Err(e)
+            }
+        }
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.delete_retired();
+        self.release_up_to(point)
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.teardown()
+    }
+
+    fn hold_limit_ms(&self) -> Option<u64> {
+        Some(self.limit_ms)
+    }
+
+    fn info_line(&self) -> Option<String> {
+        Some(kbase_info_line(
+            self.device.api_minor(),
+            self.device.ddk_version().as_deref(),
+            self.device.signal_timeout_ms(),
+            self.release,
+        ))
+    }
+}
+
+impl<D: KcpuDevice> Drop for KbaseKcpuSource<D> {
+    fn drop(&mut self) {
+        let _ = self.teardown();
+    }
+}
+
+/// The `KBASE-SOURCE` line printed after `FENCE-SOURCE kbase-kcpu
+/// reason=opened` (design §5). Whitespace and `=` in the DDK string become
+/// `_` so that the line stays `key=value` pairs.
+pub fn kbase_info_line(
+    api_minor: u16,
+    ddk: Option<&str>,
+    signal_timeout_ms: Option<u64>,
+    release: Duration,
+) -> String {
+    let ddk = ddk.filter(|d| !d.is_empty()).map_or_else(
+        || "unknown".to_string(),
+        |d| {
+            d.chars()
+                .map(|c| {
+                    if c.is_whitespace() || c == '=' {
+                        '_'
+                    } else {
+                        c
+                    }
+                })
+                .collect()
+        },
+    );
+    let timeout = signal_timeout_ms.map_or_else(|| "default".to_string(), |ms| ms.to_string());
+    format!(
+        "KBASE-SOURCE api=1.{api_minor} ddk={ddk} signal_timeout_ms={timeout} gate=sw_sync \
+         release_ms={:.3}",
+        release.as_secs_f64() * 1e3
+    )
+}
+
+/// A simulated kbase device for the host tests of [`KbaseKcpuSource`]:
+/// gate fences and exported fences are one end of a socket pair each, told
+/// apart by inode; an exported fence signals `release_latency` after its
+/// gate value is reached (never when `None`), at once when
+/// `signals_at_once`, on a delete (the drain), or with an error through
+/// [`fake_kbase::Sim::force`].
+#[cfg(test)]
+pub(crate) mod fake_kbase {
+    use super::*;
+    use composition_fd::kbase::{SetupError, SetupStep};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Call {
+        GateFence(u32),
+        QueueCreate(u8),
+        FenceWait(u8, u32),
+        FenceSignal(u8),
+        Delete(u8),
+        GateTo(u32),
+        Wait(u8, Duration),
+    }
+
+    pub struct Queue {
+        pub id: u8,
+        gate: u32,
+        ino: u64,
+        pub deleted: bool,
+        /// Set once the fence ended: its status.
+        pub ended: Option<i32>,
+    }
+
+    pub struct Sim {
+        pub calls: Vec<Call>,
+        pub queues: Vec<Queue>,
+        pub gates: Vec<(u64, u32)>,
+        pub gate_at: u32,
+        pub signal_timeout_ms: Option<u64>,
+        pub release_latency: Option<Duration>,
+        pub signals_at_once: bool,
+        /// `hold` fails at this step with this errno (for `Enqueue` after
+        /// the queue was made, which the device then deletes).
+        pub fail_step: Option<(SetupStep, i32)>,
+        /// Queue ids whose delete returns an error (the queue still goes).
+        pub fail_delete: Vec<u8>,
+        pub fail_gate_to: bool,
+        pub api_minor: u16,
+        pub ddk: Option<String>,
+    }
+
+    impl Default for Sim {
+        fn default() -> Self {
+            Self {
+                calls: Vec::new(),
+                queues: Vec::new(),
+                gates: Vec::new(),
+                gate_at: 0,
+                signal_timeout_ms: None,
+                release_latency: Some(Duration::from_micros(300)),
+                signals_at_once: false,
+                fail_step: None,
+                fail_delete: Vec::new(),
+                fail_gate_to: false,
+                api_minor: 38,
+                ddk: Some("K:g29p1-11eac0(GPL)".into()),
+            }
+        }
+    }
+
+    impl Sim {
+        /// The kernel's force-signal of queue `id`: `-ETIMEDOUT`.
+        pub fn force(&mut self, id: u8) {
+            let q = self
+                .queues
+                .iter_mut()
+                .find(|q| q.id == id && !q.deleted)
+                .expect("queue");
+            q.ended = Some(-etimedout());
+        }
+        /// The calls but the waits.
+        pub fn actions(&self) -> Vec<Call> {
+            self.calls
+                .iter()
+                .filter(|c| !matches!(c, Call::Wait(..)))
+                .cloned()
+                .collect()
+        }
+        /// Ids of queues not deleted.
+        pub fn live(&self) -> Vec<u8> {
+            self.queues
+                .iter()
+                .filter(|q| !q.deleted)
+                .map(|q| q.id)
+                .collect()
+        }
+    }
+
+    #[derive(Clone)]
+    pub struct FakeKbase(pub Rc<RefCell<Sim>>);
+
+    /// The fake's queue token (not `Clone`, as `KcpuQueue`).
+    #[derive(Debug)]
+    pub struct FakeQueue(pub u8);
+
+    pub fn new(sim: Sim) -> (FakeKbase, Rc<RefCell<Sim>>) {
+        let sim = Rc::new(RefCell::new(sim));
+        (FakeKbase(Rc::clone(&sim)), sim)
+    }
+
+    fn ino(fd: BorrowedFd<'_>) -> io::Result<u64> {
+        Ok(rustix::fs::fstat(fd).map_err(io::Error::from)?.st_ino)
+    }
+
+    fn end_of_socket_pair() -> io::Result<OwnedFd> {
+        let (fd, _) = std::os::unix::net::UnixStream::pair()?;
+        Ok(OwnedFd::from(fd))
+    }
+
+    impl KcpuDevice for FakeKbase {
+        type Queue = FakeQueue;
+        fn hold(&mut self, gate: BorrowedFd<'_>) -> Result<(FakeQueue, OwnedFd), SetupError> {
+            let mut sim = self.0.borrow_mut();
+            let fail = |step, errno| SetupError {
+                step,
+                error: io::Error::from_raw_os_error(errno),
+            };
+            let gate_ino = ino(gate).map_err(|e| SetupError {
+                step: SetupStep::Enqueue,
+                error: e,
+            })?;
+            let value = sim
+                .gates
+                .iter()
+                .find(|(i, _)| *i == gate_ino)
+                .map(|(_, v)| *v)
+                .ok_or_else(|| fail(SetupStep::Enqueue, rustix::io::Errno::NOENT.raw_os_error()))?;
+            if let Some((SetupStep::QueueCreate, errno)) = sim.fail_step {
+                return Err(fail(SetupStep::QueueCreate, errno));
+            }
+            let live = sim.live();
+            let id = (0..=u8::MAX)
+                .find(|i| !live.contains(i))
+                .ok_or_else(|| fail(SetupStep::QueueCreate, 12))?;
+            sim.calls.push(Call::QueueCreate(id));
+            sim.calls.push(Call::FenceWait(id, value));
+            if let Some((SetupStep::Enqueue, errno)) = sim.fail_step {
+                // The device deletes the queue it made.
+                sim.calls.push(Call::Delete(id));
+                return Err(fail(SetupStep::Enqueue, errno));
+            }
+            sim.calls.push(Call::FenceSignal(id));
+            let fd = end_of_socket_pair().map_err(|e| SetupError {
+                step: SetupStep::Enqueue,
+                error: e,
+            })?;
+            sim.queues.push(Queue {
+                id,
+                gate: value,
+                ino: ino(fd.as_fd()).expect("fstat"),
+                deleted: false,
+                ended: None,
+            });
+            Ok((FakeQueue(id), fd))
+        }
+        fn delete(&mut self, queue: FakeQueue) -> io::Result<()> {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::Delete(queue.0));
+            let q = sim
+                .queues
+                .iter_mut()
+                .find(|q| q.id == queue.0 && !q.deleted)
+                .expect("live queue");
+            q.deleted = true;
+            // The drain signals a pending fence without an error.
+            q.ended.get_or_insert(1);
+            if sim.fail_delete.contains(&queue.0) {
+                return Err(io::Error::from_raw_os_error(
+                    rustix::io::Errno::INVAL.raw_os_error(),
+                ));
+            }
+            Ok(())
+        }
+        fn gate_fence(&mut self, value: u32) -> io::Result<OwnedFd> {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::GateFence(value));
+            let fd = end_of_socket_pair()?;
+            sim.gates.push((ino(fd.as_fd())?, value));
+            Ok(fd)
+        }
+        fn gate_to(&mut self, value: u32) -> io::Result<()> {
+            let mut sim = self.0.borrow_mut();
+            sim.calls.push(Call::GateTo(value));
+            if sim.fail_gate_to {
+                return Err(io::Error::from_raw_os_error(
+                    rustix::io::Errno::BADF.raw_os_error(),
+                ));
+            }
+            sim.gate_at = sim.gate_at.max(value);
+            Ok(())
+        }
+        fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<(i32, Duration)> {
+            let ino = ino(fence)?;
+            let mut guard = self.0.borrow_mut();
+            let sim = &mut *guard;
+            let at = sim
+                .queues
+                .iter()
+                .rposition(|q| q.ino == ino)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            sim.calls.push(Call::Wait(sim.queues[at].id, wait));
+            if let Some(status) = sim.queues[at].ended {
+                return Ok((status, Duration::ZERO));
+            }
+            if sim.signals_at_once {
+                sim.queues[at].ended = Some(1);
+                return Ok((1, Duration::ZERO));
+            }
+            if sim.gate_at >= sim.queues[at].gate {
+                if let Some(latency) = sim.release_latency {
+                    if wait >= latency {
+                        sim.queues[at].ended = Some(1);
+                        return Ok((1, latency));
+                    }
+                }
+            }
+            Ok((0, wait))
+        }
+        fn signal_timeout_ms(&self) -> Option<u64> {
+            self.0.borrow().signal_timeout_ms
+        }
+        fn api_minor(&self) -> u16 {
+            self.0.borrow().api_minor
+        }
+        fn ddk_version(&self) -> Option<String> {
+            self.0.borrow().ddk.clone()
+        }
+    }
+}
+
 /// A simulated v3d device for the host tests of [`V3dSource`] and the
 /// `v3d-probe`: jobs are told apart by the inode of their `sync_file`
 /// stand-in (one end of a socket pair), a job's chain runs out after
@@ -1675,7 +2508,7 @@ mod tests {
         for bad in ["VGEM", "vgem0", "v3d0"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("auto, sw_sync, vgem, panthor, v3d or none"),
+                e.contains("auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
                 "{e}"
             );
         }
@@ -1922,7 +2755,7 @@ mod tests {
         for bad in ["PANTHOR", "panthor0", "panfrost", "mali", "gpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d or none"),
+                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
                 "{e}"
             );
         }
@@ -2353,7 +3186,7 @@ mod tests {
         for bad in ["V3D", "v3d0", "vc4", "broadcom"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d or none"),
+                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
                 "{e}"
             );
         }
@@ -2865,5 +3698,521 @@ mod tests {
         let e = s.fail(2).unwrap_err();
         assert!(e.to_string().contains("without an error"), "{e}");
         assert!(s.pending_points().is_empty());
+    }
+}
+
+/// Host tests of the `kbase-kcpu` source with the simulated device (no
+/// kbase GPU here; design §7.3).
+#[cfg(test)]
+mod kbase_tests {
+    use super::fake_kbase::{self, Call, FakeKbase, Sim};
+    use super::*;
+    use composition_fd::kbase::SetupStep;
+    use std::cell::RefCell;
+    use std::path::{Path, PathBuf};
+    use std::rc::Rc;
+
+    const EINVAL: i32 = 22;
+
+    fn source(sim: Sim) -> (KbaseKcpuSource<FakeKbase>, FakeKbase, Rc<RefCell<Sim>>) {
+        let (dev, sim) = fake_kbase::new(sim);
+        let probe = dev.clone();
+        (
+            KbaseKcpuSource::with_base(dev, 0, Duration::from_micros(300)),
+            probe,
+            sim,
+        )
+    }
+
+    fn status(probe: &FakeKbase, fd: &OwnedFd, wait: Duration) -> i32 {
+        probe.wait_fence(fd.as_fd(), wait).expect("wait").0
+    }
+
+    #[test]
+    fn kbase_parses_by_name_only_and_auto_never_picks_it() {
+        assert_eq!(Requested::parse("kbase-kcpu"), Ok(Requested::KbaseKcpu));
+        for bad in ["kbase", "KBASE-KCPU", "kbase_kcpu", "mali", "kcpu"] {
+            let e = Requested::parse(bad).unwrap_err();
+            assert!(
+                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                "{e}"
+            );
+        }
+        // The sw_sync rule never gives kbase-kcpu, whatever it sees.
+        for requested in [Requested::Auto, Requested::SwSync, Requested::KbaseKcpu] {
+            for node in [NodeState::Opened, NodeState::Missing] {
+                assert_ne!(choose(requested, true, node), Choice::KbaseKcpu);
+            }
+        }
+        assert_eq!(
+            source_line(&choose(Requested::KbaseKcpu, true, NodeState::Opened)),
+            "FENCE-SOURCE none reason=kbase-kcpu-not-tried"
+        );
+    }
+
+    #[test]
+    fn kbase_choice_reasons() {
+        assert_eq!(choose_kbase(KbaseState::Opened), Choice::KbaseKcpu);
+        assert_eq!(
+            source_line(&Choice::KbaseKcpu),
+            "FENCE-SOURCE kbase-kcpu reason=opened"
+        );
+        for (state, reason) in [
+            (KbaseState::NotPresent, "kbase-not-present"),
+            (
+                KbaseState::LookupError(io::ErrorKind::NotFound),
+                "kbase-lookup-failed-notfound",
+            ),
+            (
+                KbaseState::OpenError(io::ErrorKind::PermissionDenied),
+                "kbase-permission-denied",
+            ),
+            (
+                KbaseState::OpenError(io::ErrorKind::NotFound),
+                "kbase-open-failed-notfound",
+            ),
+            (KbaseState::NoSyncFile, "kbase-no-sync-file"),
+            (KbaseState::NoGate, "kbase-no-gate"),
+            (
+                KbaseState::SetupFailed(KbaseStep::Handshake),
+                "kbase-setup-failed-handshake",
+            ),
+            (
+                KbaseState::SetupFailed(KbaseStep::SetFlags),
+                "kbase-setup-failed-set-flags",
+            ),
+            (
+                KbaseState::SetupFailed(KbaseStep::QueueCreate),
+                "kbase-setup-failed-queue-create",
+            ),
+            (
+                KbaseState::SetupFailed(KbaseStep::Enqueue),
+                "kbase-setup-failed-enqueue",
+            ),
+            (
+                KbaseState::SelfTestFailed("release"),
+                "kbase-self-test-failed-release",
+            ),
+        ] {
+            assert_eq!(
+                source_line(&choose_kbase(state)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+    }
+
+    #[test]
+    fn kbase_setup_steps_map_to_states() {
+        let e = |errno| io::Error::from_raw_os_error(errno);
+        assert_eq!(
+            kbase_state_of(
+                SetupStep::Open,
+                &io::Error::from(io::ErrorKind::PermissionDenied)
+            ),
+            KbaseState::OpenError(io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(
+            kbase_state_of(SetupStep::Handshake, &e(25)),
+            KbaseState::SetupFailed(KbaseStep::Handshake)
+        );
+        assert_eq!(
+            kbase_state_of(SetupStep::SetFlags, &e(EINVAL)),
+            KbaseState::SetupFailed(KbaseStep::SetFlags)
+        );
+        assert_eq!(
+            kbase_state_of(SetupStep::QueueCreate, &e(1)),
+            KbaseState::SetupFailed(KbaseStep::QueueCreate)
+        );
+        assert_eq!(
+            kbase_state_of(SetupStep::Enqueue, &e(EINVAL)),
+            KbaseState::NoSyncFile
+        );
+        assert_eq!(
+            kbase_state_of(SetupStep::Enqueue, &e(2)),
+            KbaseState::SetupFailed(KbaseStep::Enqueue)
+        );
+    }
+
+    #[test]
+    fn kbase_open_finds_and_opens_or_gives_the_reason() {
+        let mut opened = 0;
+        let (choice, device) = open_kbase(
+            || Ok(None),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=kbase-not-present"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0, "nothing opened without a device");
+        let (choice, _) = open_kbase::<()>(
+            || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            |_| Ok(()),
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=kbase-lookup-failed-permissiondenied"
+        );
+        let (choice, _) = open_kbase::<()>(
+            || Ok(Some(PathBuf::from("/dev/mali0"))),
+            |p| {
+                assert_eq!(p, Path::new("/dev/mali0"));
+                Err(KbaseState::NoGate)
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=kbase-no-gate"
+        );
+        let (choice, device) = open_kbase(|| Ok(Some(PathBuf::from("/dev/mali0"))), |_| Ok(7));
+        assert_eq!((choice, device), (Choice::KbaseKcpu, Some(7)));
+    }
+
+    #[test]
+    fn kbase_create_holds_and_signal_to_ends_points_up_to_p_only() {
+        let (mut src, probe, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        assert_eq!(src.pending_points(), vec![1, 2, 3]);
+        // Gate fence, then FENCE_WAIT on it, then FENCE_SIGNAL; one queue
+        // per point.
+        assert_eq!(
+            sim.borrow().actions(),
+            vec![
+                Call::GateFence(1),
+                Call::QueueCreate(0),
+                Call::FenceWait(0, 1),
+                Call::FenceSignal(0),
+                Call::GateFence(2),
+                Call::QueueCreate(1),
+                Call::FenceWait(1, 2),
+                Call::FenceSignal(1),
+                Call::GateFence(3),
+                Call::QueueCreate(2),
+                Call::FenceWait(2, 3),
+                Call::FenceSignal(2),
+            ]
+        );
+        let long = Duration::from_millis(10);
+        for f in [&f1, &f2, &f3] {
+            assert_eq!(status(&probe, f, long), 0, "pending before the gate");
+        }
+        src.signal_to(2).unwrap();
+        assert_eq!(src.pending_points(), vec![3]);
+        assert!(sim.borrow().actions().ends_with(&[Call::GateTo(2)]));
+        assert_eq!(status(&probe, &f1, long), 1);
+        assert_eq!(status(&probe, &f2, long), 1);
+        assert_eq!(status(&probe, &f3, long), 0, "point 3 still held");
+        // A signal to a point already passed advances nothing.
+        let before = sim.borrow().actions().len();
+        src.signal_to(1).unwrap();
+        // The two released queues are deleted at the next call, nothing else.
+        assert_eq!(
+            sim.borrow().actions()[before..],
+            [Call::Delete(0), Call::Delete(1)]
+        );
+        src.signal_to(3).unwrap();
+        assert_eq!(status(&probe, &f3, long), 1);
+        assert!(src.pending_points().is_empty());
+    }
+
+    #[test]
+    fn kbase_points_sit_above_the_self_tests_gate_value() {
+        let (dev, sim) = fake_kbase::new(Sim::default());
+        let mut src = KbaseKcpuSource::with_base(dev, 1, Duration::ZERO);
+        let _f = src.create(1).unwrap();
+        src.signal_to(1).unwrap();
+        let actions = sim.borrow().actions();
+        assert_eq!(actions[0], Call::GateFence(2));
+        assert_eq!(actions[2], Call::FenceWait(0, 2));
+        assert_eq!(actions.last(), Some(&Call::GateTo(2)));
+    }
+
+    #[test]
+    fn kbase_points_must_increase() {
+        let (mut src, _, _) = source(Sim::default());
+        let _f2 = src.create(2).unwrap();
+        for p in [1, 2] {
+            assert_eq!(
+                src.create(p).unwrap_err().kind(),
+                io::ErrorKind::InvalidInput,
+                "point {p}"
+            );
+        }
+        src.signal_to(5).unwrap();
+        assert_eq!(
+            src.create(4).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            src.create(5).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert!(src.create(6).is_ok());
+    }
+
+    #[test]
+    fn kbase_an_enqueue_error_deletes_its_queue_and_keeps_earlier_points_held() {
+        let (mut src, probe, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        sim.borrow_mut().fail_step = Some((SetupStep::Enqueue, 2));
+        let e = src.create(2).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            sim.borrow().actions()[4..],
+            [
+                Call::GateFence(2),
+                Call::QueueCreate(1),
+                Call::FenceWait(1, 2),
+                Call::Delete(1),
+            ]
+        );
+        assert_eq!(src.pending_points(), vec![1]);
+        assert_eq!(sim.borrow().gate_at, 0, "the gate did not move");
+        assert_eq!(status(&probe, &f1, Duration::from_millis(5)), 0);
+        // The failed point is used up and the teardown passes it.
+        sim.borrow_mut().fail_step = None;
+        assert_eq!(
+            src.create(2).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        src.signal_all().unwrap();
+        assert_eq!(sim.borrow().gate_at, 2);
+        assert!(sim.borrow().live().is_empty());
+        // A queue that cannot be made leaves nothing either.
+        sim.borrow_mut().fail_step = Some((SetupStep::QueueCreate, 1));
+        assert!(src.create(3).is_err());
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_a_force_signalled_fence_is_timed_out_naming_the_limit() {
+        let (mut src, _, sim) = source(Sim::default());
+        let _f1 = src.create(1).unwrap();
+        sim.borrow_mut().force(0);
+        let e = src.signal_to(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        let text = e.to_string();
+        assert!(
+            text.contains("point 1 was force-signalled with ETIMEDOUT"),
+            "{text}"
+        );
+        assert!(text.contains("10000 ms after its enqueue"), "{text}");
+        assert!(text.contains("holds up to 9000 ms"), "{text}");
+        // The gate advanced anyway and nothing stays pending.
+        assert_eq!(sim.borrow().gate_at, 1);
+        assert!(src.pending_points().is_empty());
+        // In cleanup a force-signalled fence is no error.
+        let _f2 = src.create(2).unwrap();
+        // The released queue was deleted first, so its id is free again.
+        let live = sim.borrow().live();
+        assert_eq!(live, [0]);
+        sim.borrow_mut().force(live[0]);
+        assert!(src.signal_all().is_ok());
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_a_fence_that_ended_by_itself_is_an_error() {
+        let (mut src, _, sim) = source(Sim::default());
+        let _f1 = src.create(1).unwrap();
+        sim.borrow_mut().signals_at_once = true;
+        let e = src.signal_to(1).unwrap_err();
+        assert!(
+            e.to_string()
+                .contains("ended with status 1 before its gate"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn kbase_hold_limit_follows_the_debugfs_timeout() {
+        assert_eq!(KBASE_KCPU_HOLD_LIMIT_MS, 9000);
+        for (timeout, limit) in [
+            (None, 9000),
+            (Some(10_000), 9000),
+            (Some(4000), 3000),
+            (Some(30_000), 29_000),
+            (Some(500), 0),
+        ] {
+            let (src, _, _) = source(Sim {
+                signal_timeout_ms: timeout,
+                ..Sim::default()
+            });
+            assert_eq!(src.hold_limit_ms(), Some(limit), "{timeout:?}");
+        }
+        let why = hold_over_limit("kbase-kcpu", 9500, Some(9000)).expect("blocked");
+        assert_eq!(
+            why,
+            "fence source kbase-kcpu cannot hold 9500 ms (the kernel force-signals a pending \
+             KCPU fence with an error (ETIMEDOUT), not a plain signal, after 10000 ms; holds up \
+             to 9000 ms)"
+        );
+        assert_eq!(hold_over_limit("kbase-kcpu", 9000, Some(9000)), None);
+        let why = hold_over_limit("kbase-kcpu", 3500, Some(3000)).expect("blocked");
+        assert!(why.contains("after 4000 ms; holds up to 3000 ms"), "{why}");
+    }
+
+    #[test]
+    fn kbase_fail_cannot_signal_an_error_and_changes_nothing() {
+        let (mut src, probe, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let calls = sim.borrow().calls.len();
+        assert_eq!(src.fail(1).unwrap(), None);
+        assert_eq!(sim.borrow().calls.len(), calls, "no device call");
+        assert_eq!(src.pending_points(), vec![1]);
+        assert_eq!(status(&probe, &f1, Duration::from_millis(5)), 0);
+    }
+
+    #[test]
+    fn kbase_teardown_advances_the_gate_and_deletes_every_queue_once() {
+        let (mut src, probe, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        src.signal_to(1).unwrap();
+        let before = sim.borrow().actions().len();
+        src.signal_all().unwrap();
+        let mut tail = sim.borrow().actions()[before..].to_vec();
+        assert_eq!(tail.remove(0), Call::GateTo(3));
+        tail.sort_by_key(|c| format!("{c:?}"));
+        assert_eq!(tail, [Call::Delete(0), Call::Delete(1), Call::Delete(2)]);
+        for f in [&f1, &f2, &f3] {
+            assert_eq!(status(&probe, f, Duration::ZERO), 1);
+        }
+        // Twice: nothing more.
+        let n = sim.borrow().calls.len();
+        src.signal_all().unwrap();
+        drop(src);
+        assert_eq!(sim.borrow().calls.len(), n);
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_drop_tears_down_and_a_failed_delete_spares_the_others() {
+        let (mut src, _, sim) = source(Sim::default());
+        for p in 1..=3 {
+            let _ = src.create(p).unwrap();
+        }
+        sim.borrow_mut().fail_delete = vec![1];
+        sim.borrow_mut().fail_gate_to = true;
+        // The gate cannot move: the deletes still signal every fence.
+        let e = src.signal_all().unwrap_err();
+        assert_eq!(e.raw_os_error(), Some(9), "the first error, the gate's");
+        assert!(sim.borrow().live().is_empty());
+        let (mut src, _, sim) = source(Sim::default());
+        for p in 1..=2 {
+            let _ = src.create(p).unwrap();
+        }
+        drop(src);
+        let actions = sim.borrow().actions();
+        assert!(actions.contains(&Call::GateTo(2)));
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_self_test_passes_and_sets_the_base() {
+        let (dev, sim) = fake_kbase::new(Sim {
+            signal_timeout_ms: Some(10_000),
+            ..Sim::default()
+        });
+        let mut src = KbaseKcpuSource::self_tested(dev).expect("self-test");
+        assert_eq!(
+            sim.borrow().actions(),
+            vec![
+                Call::GateFence(1),
+                Call::QueueCreate(0),
+                Call::FenceWait(0, 1),
+                Call::FenceSignal(0),
+                Call::GateTo(1),
+                Call::Delete(0),
+            ]
+        );
+        assert_eq!(
+            src.info_line().unwrap(),
+            "KBASE-SOURCE api=1.38 ddk=K:g29p1-11eac0(GPL) signal_timeout_ms=10000 \
+             gate=sw_sync release_ms=0.300"
+        );
+        let _f = src.create(1).unwrap();
+        assert_eq!(sim.borrow().actions()[6], Call::GateFence(2));
+    }
+
+    #[test]
+    fn kbase_self_test_failures_name_what_failed() {
+        let state = |sim: Sim| KbaseKcpuSource::self_tested(fake_kbase::new(sim).0).err();
+        assert_eq!(
+            state(Sim {
+                signals_at_once: true,
+                ..Sim::default()
+            }),
+            Some(KbaseState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            state(Sim {
+                release_latency: None,
+                ..Sim::default()
+            }),
+            Some(KbaseState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_gate_to: true,
+                ..Sim::default()
+            }),
+            Some(KbaseState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_step: Some((SetupStep::Enqueue, EINVAL)),
+                ..Sim::default()
+            }),
+            Some(KbaseState::NoSyncFile)
+        );
+        assert_eq!(
+            state(Sim {
+                fail_step: Some((SetupStep::QueueCreate, 1)),
+                ..Sim::default()
+            }),
+            Some(KbaseState::SetupFailed(KbaseStep::QueueCreate))
+        );
+        // A failed self-test leaves no queue behind.
+        let (dev, sim) = fake_kbase::new(Sim {
+            release_latency: None,
+            ..Sim::default()
+        });
+        assert!(KbaseKcpuSource::self_tested(dev).is_err());
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_info_line_defaults_and_keeps_key_value_pairs() {
+        assert_eq!(
+            kbase_info_line(22, None, None, Duration::from_micros(1500)),
+            "KBASE-SOURCE api=1.22 ddk=unknown signal_timeout_ms=default gate=sw_sync \
+             release_ms=1.500"
+        );
+        assert!(
+            kbase_info_line(38, Some("r1 p0=x"), Some(4000), Duration::ZERO)
+                .contains("ddk=r1_p0_x signal_timeout_ms=4000 ")
+        );
+    }
+
+    #[test]
+    fn kbase_a_disabled_timer_keeps_the_default_cap() {
+        use composition_fd::kbase::SignalTimeout;
+        let t = |ms, enabled| Some(SignalTimeout { ms, enabled });
+        assert_eq!(kbase_live_timeout_ms(t(4000, Some(true))), Some(4000));
+        assert_eq!(kbase_live_timeout_ms(t(4000, None)), Some(4000));
+        assert_eq!(kbase_live_timeout_ms(t(4000, Some(false))), None);
+        assert_eq!(kbase_live_timeout_ms(None), None);
+        assert_eq!(
+            kbase_hold_limit_ms(kbase_live_timeout_ms(t(4000, Some(false)))),
+            9000
+        );
     }
 }
