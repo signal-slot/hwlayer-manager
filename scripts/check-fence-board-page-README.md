@@ -4,11 +4,13 @@ Lints dated board pages: in-fence pages `docs/fences/in-fence-<board>-YYYY-MM-DD
 out-fence pages `docs/fences/out-fence-<board>-YYYY-MM-DD.md` and implicit-sync
 pages `docs/fences/implicit-sync-<board>-YYYY-MM-DD.md` and release-producer
 pages `docs/fences/release-producer-<board>-YYYY-MM-DD.md`. The file name
-selects the rule set; the four sets are separate.
+selects the rule set; the sets are separate. Non-in-fence cpu-release
+separation pages (`docs/fences/panthor-cpu-release-separation-<board>-YYYY-MM-DD.md`) have a fifth set,
+see below.
 
-    sh scripts/check-fence-board-page.sh [PAGE...]
+    sh scripts/check-fence-board-page.sh [--cpu-release] [PAGE...]
 
-Default: every dated in-fence, out-fence, implicit-sync, release-producer and v3d-producer-run page; none present is exit 0
+Default: every dated in-fence, out-fence, implicit-sync, release-producer, v3d-producer-run and panthor-cpu-release-separation page; none present is exit 0
 with a note. Prints `file:line: reason` per problem, `ok` otherwise.
 Exit 0 ok, 1 a page failed, 2 usage error or unreadable file.
 
@@ -74,6 +76,27 @@ No raw-directory, fence-chain or FENCE-SOURCE rule applies.
 `VERDICT out-fence-timing` and `fence-caps` lines that such a page carries
 are not checked (a release-producer page needs no out-fence-timing verdict).
 No other rule applies, so the set stays loose for new pages.
+
+## cpu-release separation pages (non-in-fence)
+
+`docs/fences/panthor-cpu-release-separation-<board>-YYYY-MM-DD.md` is in the
+default glob and gets this set by file name. `--cpu-release PAGE...` applies
+it to any named page (the name must still end in `-YYYY-MM-DD.md`). Such pages
+have no VERDICT or FENCE-SOURCE lines, so none are required. A page fails when:
+
+- it has no line naming the kernel and a version number (the
+  kernel/environment line, e.g. a `| Kernel | 6.18.65-... |` table row);
+- it lacks `portability evidence only` or `observed <file-name date>`;
+- it has no other claim tag (`inferred`, `read from source` or `not measured`);
+- it has no end-state line: a line naming `ssh` together with `end state`,
+  `end-state`, `over ssh only` or `read-only` (a page of an ssh-only session
+  that says so passes; a page that also ran an end-state check has a
+  heading such as `End state (ssh check, <date>)`);
+- a `PANTHOR-PROBE <check> <PASS|FAIL|BLOCKED> <reason>` line, if present,
+  has an unknown check (hold, gpu-release, cpu-release, destroy-status,
+  timeout-hold), a bad status or an empty reason (duplicates are fine: a
+  series repeats checks; the panthor FENCE-SOURCE rules do not apply);
+- a line claims M1, M2 or M3 as reached (same rule as the other sets).
 
 ## Panthor pages
 
