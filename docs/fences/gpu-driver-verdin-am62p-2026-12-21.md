@@ -631,4 +631,33 @@ same script had been run with `--boot-id-before` set to the boot id read at
 the start of the session. In that mode an equal id gives the verdict
 `NOT-UP same boot id, no reboot happened`, rc=1, by design. The mode proves a
 reboot, and this survey wanted the opposite. Its answer confirms that no
-reboot happened. The plain run above is the end-of-session verdict.
+reboot happened.
+
+A second read-only pass over the same lease (09:48Z to 09:53Z, the same
+kinds of shell reads as §2, no DRM node opened, no write) rechecked §2's
+facts and then re-ran the plain check. The `PROC_UPTIME` kept rising from the
+run above (no reboot), `/proc/modules` still had 88 entries, and the
+containers were still up. That run is the last board contact of the session,
+rc=0, output verbatim except the redacted boot id and the remoteproc device
+name shortened as above (observed 2026-12-21):
+
+```
+DATE 2026-12-21T09:53:04Z
+OS_ID torizon
+OS_NAME Torizon OS
+OS_VERSION_ID 7.6.1-build.38
+OS_PRETTY_NAME Torizon OS 7.6.1+build.38 (scarthgap)
+OS_VARIANT Docker
+KERNEL 6.6.138-7.6.1
+UPTIME  09:53:04 up  4:08,  1 user,  load average: 1.36, 1.25, 1.21
+BOOT_ID <omitted>
+PROC_UPTIME 14936.79
+OSTREE * torizon ea00696984e94a270419b6d2f7130a17db6c2feca21a498c101dee2d22536f1c.0
+OSTREE     Version: 7.6.1+build.38-tcbuilder.20260708041001
+OSTREE     origin refspec: torizon
+SYSTEMD running
+REMOTEPROC remoteproc0 name r5f state offline firmware am62p-mcu-r5f0_0-fw
+TORIZON UP
+```
+
+This last plain run is the end-of-session verdict.
