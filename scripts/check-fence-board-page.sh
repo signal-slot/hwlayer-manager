@@ -1,20 +1,30 @@
 #!/bin/sh
-# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer,v3d-producer-run}-<board>-YYYY-MM-DD.md;
-# the file name selects one of four separate rule sets.
-# Usage: sh scripts/check-fence-board-page.sh [PAGE...]
+# Check dated board pages docs/fences/{in-fence,out-fence,implicit-sync,release-producer,v3d-producer-run}-<board>-YYYY-MM-DD.md
+# and docs/fences/panthor-cpu-release-separation-<board>-YYYY-MM-DD.md;
+# the file name selects one of five separate rule sets.
+# Usage: sh scripts/check-fence-board-page.sh [--cpu-release] [PAGE...]
+#   --cpu-release: apply the non-in-fence (cpu-release) rule set to every named PAGE.
 # Output: 'file:line: reason' per problem, else 'ok'. Exit 0 ok, 1 fail, 2 usage.
 # See check-fence-board-page-README.md. The M1/M2/M3 rule matches
 # scripts/check-fence-claims.sh rule (a) (that script is not changed).
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
-case ${1:-} in -*) echo "usage: check-fence-board-page.sh [PAGE...]" >&2; exit 2 ;; esac
+mode=
+case ${1:-} in
+--cpu-release) mode=cpu; shift ;;
+-*) echo "usage: check-fence-board-page.sh [--cpu-release] [PAGE...]" >&2; exit 2 ;;
+esac
+if [ -n "$mode" ] && [ $# -eq 0 ]; then
+    echo "usage: check-fence-board-page.sh [--cpu-release] [PAGE...]" >&2; exit 2
+fi
 
 if [ $# -eq 0 ]; then
     for f in "$here"/../docs/fences/in-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/implicit-sync-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
         "$here"/../docs/fences/release-producer-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
-        "$here"/../docs/fences/v3d-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+        "$here"/../docs/fences/v3d-producer-run-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md \
+        "$here"/../docs/fences/panthor-cpu-release-separation-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
         [ -f "$f" ] && set -- "$@" "$f"
     done
     if [ $# -eq 0 ]; then
@@ -54,6 +64,48 @@ outfence_page() {
         if (!nt) fail(1, "no VERDICT out-fence-timing <PASS|FAIL|BLOCKED> <reason> line")
         if (!port) fail(1, "missing the phrase \"portability evidence only\"")
         if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
+    }' "$1"
+}
+
+# Non-in-fence (cpu-release separation) rule set: cpu_page FILE DATE. No
+# VERDICT or FENCE-SOURCE lines are needed. A page fails without: a kernel
+# line (a line naming "kernel" and a version number), the phrase "portability
+# evidence only", "observed <date>", at least one more claim tag (inferred,
+# read from source or not measured) and an end-state line (a line naming ssh
+# together with "end state", "end-state", "over ssh only" or "read-only").
+# PANTHOR-PROBE lines, if present, need a known check, PASS|FAIL|BLOCKED and
+# a reason (duplicates are allowed: a series repeats checks).
+cpu_page() {
+    awk -v F="$1" -v D="$2" '
+    function fail(n, why) { printf "%s:%d: %s\n", F, n, why }
+    { sub(/\r$/, "") }
+    /^[ \t]*PANTHOR-PROBE([ \t]|$)/ {
+        line = $0; sub(/^[ \t]*/, "", line)
+        split(line, w, /[ \t]+/)
+        if (w[2] !~ /^(hold|gpu-release|cpu-release|destroy-status|timeout-hold)$/) { fail(NR, "unknown check in PANTHOR-PROBE line: " w[2]); next }
+        if (w[3] !~ /^(PASS|FAIL|BLOCKED)$/) { fail(NR, "PANTHOR-PROBE " w[2] " has no PASS, FAIL or BLOCKED"); next }
+        r = line; sub(/^PANTHOR-PROBE[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", r)
+        if (r == "") fail(NR, "PANTHOR-PROBE " w[2] " has an empty reason")
+        next
+    }
+    /portability evidence only/ { port = 1 }
+    index($0, "observed " D) && D != "" { obs = 1 }
+    {
+        l = tolower($0)
+        if (l ~ /kernel/ && l ~ /[0-9]+\.[0-9]+/) kern = 1
+        if (l ~ /inferred|read from source|not measured/) tag = 1
+        if (l ~ /ssh/ && l ~ /end[ -]state|over ssh only|read-only/) endst = 1
+        if (l ~ /(^|[^a-z0-9])m[123][^a-z0-9]+(passed|met|reached|done|verified)([^a-z0-9]|$)/ ||
+            l ~ /milestone[^a-z0-9]+(met|reached)([^a-z0-9]|$)/)
+            fail(NR, "milestone claimed as reached")
+    }
+    END {
+        if (D == "") fail(1, "file name does not end in -YYYY-MM-DD.md")
+        else if (!obs) fail(1, "date " D " does not appear as \"observed " D "\"")
+        if (!kern) fail(1, "no kernel/environment line (a line naming the kernel and its version)")
+        if (!port) fail(1, "missing the phrase \"portability evidence only\"")
+        if (!tag) fail(1, "no claim tag besides observed (inferred, read from source or not measured)")
+        if (!endst) fail(1, "no end-state line mentioning ssh (end state, over ssh only or read-only)")
     }' "$1"
 }
 
@@ -299,6 +351,16 @@ rc=0
 for f in "$@"; do
     base=${f##*/}
     date=
+    case $mode:$base in
+    cpu:* | *:panthor-cpu-release-separation-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
+        stem=${base%.md}
+        date=${stem#"${stem%??????????}"}
+        case $date in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) date= ;; esac
+        out=$(cpu_page "$f" "$date")
+        if [ -n "$out" ]; then printf '%s\n' "$out"; rc=1; fi
+        continue
+        ;;
+    esac
     case $base in
     out-fence-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md)
         stem=${base%.md}

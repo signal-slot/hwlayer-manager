@@ -339,4 +339,41 @@ run "$V"; check "v3d needs the observed date" 1 'does not appear as "observed 20
 # the panthor rules do not leak into v3d pages and the other way round
 mkpan; run "$P"; check "panthor page still ok" 0 '^ok$'
 
+# non-in-fence (cpu-release separation) pages
+mkcpu() {
+    {
+        echo '# cpu-release separation, test board'
+        echo 'This is portability evidence only. It makes no claim toward a milestone.'
+        echo '| Kernel | `6.18.65-test`, aarch64 | observed 2026-12-20 |'
+        echo 'A conclusion is inferred; the driver was read from source (not measured here).'
+        echo 'PANTHOR-PROBE cpu-release PASS CPU write ended the wait'
+        echo '## End state (ssh check, 2026-12-20)'
+        echo 'Read over ssh: the board was left as found.'
+    } >"$1"
+}
+C=$work/panthor-cpu-release-separation-b1-2026-12-20.md
+mkcpu "$C"; run "$C"; check "cpu-release good page" 0 '^ok$'
+mkcpu "$C"; run --cpu-release "$C"; check "cpu-release explicit mode" 0 '^ok$'
+mkcpu "$C"; sed -i '/End state/d;/over ssh/d' "$C"
+run "$C"; check "cpu-release missing end state" 1 'no end-state line mentioning ssh'
+mkcpu "$C"; echo 'M2 reached on this board.' >>"$C"
+run "$C"; check "cpu-release milestone claim" 1 'milestone claimed as reached'
+mkcpu "$C"; sed -i '/Kernel/d' "$C"
+run "$C"; check "cpu-release no kernel line" 1 'no kernel/environment line'
+mkcpu "$C"; sed -i 's/observed 2026-12-20/observed 2026-12-19/' "$C"
+run "$C"; check "cpu-release wrong date" 1 'does not appear as "observed 2026-12-20"'
+mkcpu "$C"; sed -i 's/inferred/x/;s/read from source/x/;s/not measured/x/' "$C"
+run "$C"; check "cpu-release no other tag" 1 'no claim tag'
+mkcpu "$C"; echo 'PANTHOR-PROBE frob PASS x' >>"$C"
+run "$C"; check "cpu-release unknown probe check" 1 'unknown check in PANTHOR-PROBE'
+mkcpu "$C"; echo 'PANTHOR-PROBE hold MAYBE x' >>"$C"
+run "$C"; check "cpu-release bad probe status" 1 'PANTHOR-PROBE hold has no PASS'
+mkcpu "$C"; echo 'PANTHOR-PROBE hold PASS' >>"$C"
+run "$C"; check "cpu-release empty probe reason" 1 'PANTHOR-PROBE hold has an empty reason'
+run --cpu-release; check "cpu-release mode without page" 2 'usage'
+for f in "$here"/../docs/fences/panthor-cpu-release-separation-*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+    [ -f "$f" ] || continue
+    run "$f"; check "repo page ${f##*/}" 0 '^ok$'
+done
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
