@@ -413,7 +413,7 @@ Status: partial
 Status: partly materialised
 
 - The board used is not an EVK: it is a Toradex Verdin iMX95 WB module on a Mallow carrier, read from the device-tree model node ("Toradex Verdin iMX95 WB on Verdin Development Board"), SoC i.MX95 revision 2.0. `docs/imx95-probe-2026-11-28.txt`, `docs/m1-imx95-report.md` (condition 7, "Not an NXP EVK"). observed 2026-11-28 (probe; the report also cites reads on 2026-11-27)
-- The "equivalent" is recorded as a fact but not decided: the report says whether this board counts as "equivalent" is the requester's call, and only records what was used. The report names the sentence as SoW §11; the text is in §13, so that pointer is slightly off. `docs/m1-imx95-report.md`. read from source (repository text at `c04d073`)
+- The "equivalent" is recorded as a fact but not decided: the report says whether this board counts as "equivalent" is the project owner's decision, and only records what was used. The report names the sentence as SoW §11; the text is in §13, so that pointer is slightly off. `docs/m1-imx95-report.md`. read from source (repository text at `c04d073`)
 - Working display: LVDS-1 connected and enabled, 1280x800, driver `imx95-dpu`, 7 planes, atomic client cap true. `docs/imx95-probe-2026-11-28.txt`. observed 2026-11-28
 - Linux BSP documented: Toradex Reference Multimedia Image 7.8.0 (scarthgap, not Torizon), kernel `6.6.157-7.8.0`. `docs/imx95-probe-2026-11-28.txt`. observed 2026-11-28
 - The access did not block M1: the report records its overall M1 verdict as passed, with hardware evidence from 2026-11-27 on this board. `docs/m1-imx95-report.md`. observed 2026-11-27
@@ -429,11 +429,11 @@ Status: partial
 - The M1 test plan lists the evidence to capture as the board-revision record (model string, module and carrier revision, kernel, probe output). `docs/m1-imx95-test-plan.md`. host only (a plan; the module and carrier revision field was not filled)
 - The report's condition 7 holds the board revision, BSP, kernel and driver fields, with the revision gaps marked, and `scripts/check-m1-report.sh` checks its format. `docs/m1-imx95-report.md`. observed 2026-11-27 (fields); the checker is host only
 - A raw probe capture is kept as the display and BSP evidence. `docs/imx95-probe-2026-11-28.txt`. observed 2026-11-28
-- No document records the requester's decision that the Verdin is an acceptable "equivalent", and the module and carrier PCB revisions are absent. `docs/m1-imx95-report.md`. not measured
+- No document records the project owner's decision that the Verdin is an acceptable "equivalent", and the module and carrier PCB revisions are absent. `docs/m1-imx95-report.md`. not measured
 
 ### Closing the gap
 
-- Requester decision that a Verdin iMX95 on a Mallow carrier counts as the SoW's "equivalent i.MX95 board": no open item covers this. The report leaves it to the requester; plan 476 (`docs/sow-traceability.md`) could carry the answer once given.
+- Project owner's decision that a Verdin iMX95 on a Mallow carrier counts as the SoW's "equivalent i.MX95 board": no open item covers this. The report leaves it to the project owner; plan 476 (`docs/sow-traceability.md`) could carry the answer once given.
 - Module and carrier PCB revisions (read-only, from the Toradex tools if installed, no serial numbers): no open item covers this. It is a field of the M1 test plan that the report marks not measured.
 - The board for M2 (Verdin with a reflashable setup, or a 19x19 EVK) is covered by `docs/open-issues.md` M2-02; it concerns M2, not M1 access.
 
@@ -714,7 +714,7 @@ One bullet per gap that no open item covers, or per mitigation marked partial or
 - R-09: safety limits and priority-layer policy. Title: "Safety limits document and priority-layer policy in the core". Delivers one short document stating that the engine is not certified, a priority layer is a composition policy, and no ASIL or freedom-from-interference claim is made, linked from the README and the architecture overview, and the policy and its refusal cases in the core. Touches `docs/safety-limits.md` (proposed new file), `docs/architecture.md`, `crates/composition-core/src/planner.rs`.
 - R-10: dependency guard. Title: "Dependency guard against Wayland, GPU and render crates". Delivers a check that fails when `Cargo.lock` gains a Wayland, GPU or render crate, with a host test. Touches `scripts/check-no-render-deps.sh` and `scripts/check-no-render-deps.test.sh` (proposed new files), `scripts/check-all.sh`, `docs/ci.md`.
 - R-11: Weston and libliftoff follow-ups. Title: "Cross-check lead L-1 and a regular cross-check job". Delivers the triage of lead L-1 (opaque blend on a plane without a blend property) and a CI or scheduled run of the cross-check harness so the comparison does not go stale. Touches `docs/liftoff-crosscheck-report.md`, `tools/liftoff-crosscheck/`, `.github/workflows/ci.yml`.
-- D-01: equivalence decision and board revisions. Title: "Decision: Verdin iMX95 on a Mallow carrier as the SoW's equivalent board". Delivers the requester's decision, recorded in a note, and the module and carrier PCB revisions read-only from the Toradex tools (no serial numbers). Touches `docs/m1-imx95-report.md`, `docs/m1-imx95-test-plan.md`.
+- D-01: equivalence decision and board revisions. Title: "Decision: Verdin iMX95 on a Mallow carrier as the SoW's equivalent board". Delivers the project owner's decision, recorded in a note, and the module and carrier PCB revisions read-only from the Toradex tools (no serial numbers). Touches `docs/m1-imx95-report.md`, `docs/m1-imx95-test-plan.md`.
 - D-01: SoW citation slip. Title: "Fix the §11-versus-§13 citation in the M1 report". Delivers a one-line correction of the SoW section cited in `docs/m1-imx95-report.md`. Touches `docs/m1-imx95-report.md`.
 - D-02: stale board-file line. Title: "Correct the 'no board file exists' line". Delivers an update of `docs/imx95-verdin-zephyr-board.md` to say what exists now. Touches `docs/imx95-verdin-zephyr-board.md`.
 - D-04: stale status line. Title: "Refresh the status line of docs/dlm-aarch64.md". Delivers the line brought in line with the 2026-11-28 build and the lease runs. Touches `docs/dlm-aarch64.md`. (The daemon-side tests of D-04 are in the first bullet above.)

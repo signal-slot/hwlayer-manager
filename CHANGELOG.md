@@ -2,14 +2,14 @@
 
 All notable changes to this repository are recorded here, in the style of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). No tag or release
-exists yet, so everything is under **Unreleased**. Dates are commit dates on
-`main` (2026-11-21 to 2026-11-29), taken from `git log`.
+exists yet, so everything is under **Unreleased**. Dates, where given, are
+commit dates on `main`, taken from `git log`.
 
 Hardware results appear only as the linked documents record them, with their
 date and tag (**observed** = measured on the board, **source** = read from
 source, **inferred** = concluded). Host tests and cross-builds are not hardware
-results. No milestone (M1, M2, M3) is met by anything listed here; see the
-Status section of `README.md`.
+results. Which milestones are met is stated in the Status section of
+`README.md`, from the reports it links, not here.
 
 ## How to update this file
 
@@ -151,7 +151,7 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 - docs: i.MX95 M7 source studies and design notes: BSP facts (`docs/imx95-m7-verdin-bsp.md`), SCMI reach for display clocks and power domains at Zephyr v4.5.0 (`docs/imx95-m7-scmi.md`), framebuffer memory, cache and MPU rules (`docs/imx95-m7-fb-memory.md`), a two-plane overlay design (`docs/imx95-m7-overlay-design.md`), a log channel over remoteproc trace and rpmsg (`docs/imx95-m7-rpmsg-log.md`) and filling the twoplane tables for the DPU (`docs/imx95-twoplane-port.md`); these are design and source studies, not hardware results.
 - docs: Weston on the i.MX95 image and DRM leases, a source read (`docs/weston-imx-lease.md`); design notes for a planner-only advisory entry point (`docs/advisory-planner-design.md`) and for cross-checking the planner against libliftoff (`docs/libliftoff-crosscheck.md`), both proposals.
 - docs: catalogue of SoW §10 board scenarios, design only (`docs/board-scenarios.md`); glossary of engine, DRM, Zephyr and i.MX95 terms (`docs/glossary.md`).
-- docs: M1 test report for the Verdin iMX95 with a verdict per acceptance condition (`docs/m1-imx95-report.md`): it records an overall M1 verdict of passed with stated gaps, from the master-fd and lease runs observed 2026-11-27 and the probe of 2026-11-28 (`docs/m1-imx95/master-run.md`, `docs/m1-imx95/lease-run.md`). The board is a Verdin iMX95 on a Mallow carrier, not an EVK; whether it counts as equivalent is the requester's call.
+- docs: M1 test report for the Verdin iMX95 with a verdict per acceptance condition (`docs/m1-imx95-report.md`): it records an overall M1 verdict of passed with stated gaps, from the master-fd and lease runs observed 2026-11-27 and the probe of 2026-11-28 (`docs/m1-imx95/master-run.md`, `docs/m1-imx95/lease-run.md`). The board is a Verdin iMX95 on a Mallow carrier, not an EVK; whether it counts as equivalent is the project owner's decision.
 - docs: i.MX95 Zephyr feasibility finished with the board snapshot; the remoteproc gate decided and the M7 run recorded as skipped by the gate, so no M7 result exists (`docs/imx95-zephyr-feasibility.md`). Pinned reads of the imx-sm and Toradex kernel nodes (`docs/imx95-verdin-bsp-src.md`); open issues updated (`docs/open-issues.md`).
 - docs: i.MX95 M7 source studies, tagged **source**: console UART (`docs/imx95-m7-console.md`), remoteproc ELF load path (`docs/imx95-m7-rproc-load.md`), upstream Zephyr DPU driver scanout, latch and VSYNC path (`docs/imx95-m7-dpu-driver.md`), a design for measuring latch timing (`docs/imx95-m7-latch-measure.md`), what a Zephyr board for the Verdin M7 would need (`docs/imx95-verdin-zephyr-board.md`), display clocks and power domains under the System Manager (`docs/imx95-display-clocks.md`, `docs/imx95-display-power.md`), and NXP MCUXpresso display examples (`docs/imx95-mcux-display.md`, line citations pinned where they could be fetched).
 - docs: STM32MP257 LTDC read from the ST kernel and compared with mainline v6.18 and ST's 6.6.129 (`docs/stm32mp257-ltdc-source-full.md`, `docs/stm32mp257-ltdc-sync-source.md`, `docs/stm32mp257-ltdc-source-diff-6.6.md`), per-plane upscale bounds and scenarios A1-A5 observed on the STM32MP257F-DK (2026-11-28; `docs/stm32mp257-ltdc-board.md`, `docs/stm32mp257-board-scenarios.md`); KVM capture attempts gave no picture (`docs/observed/stm32mp257-kvm.md`).

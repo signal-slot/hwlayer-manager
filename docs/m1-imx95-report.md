@@ -2,7 +2,7 @@
 
 Written 2026-11-28 from the repository at the integration tip (`a491dbc`). Covers SoW §9 M1, conditions 1-7 and the exit rule. All hardware results below were observed on 2026-11-27 (master-fd and lease runs) and 2026-11-28 (topology probe) on one board. Nothing from host, CI or vkms runs is counted as hardware evidence; where such a run is cited, it is labelled as such.
 
-**The SoW says "EVK". The board used is not an EVK:** it is a Toradex Verdin iMX95 module on a Mallow carrier. SoW §11 allows "an NXP i.MX95 EVK or equivalent i.MX95 board with working display, documented board revision, and Linux BSP". Whether this board counts as "equivalent" is the requester's call; this report only records what was used.
+**The SoW says "EVK". The board used is not an EVK:** it is a Toradex Verdin iMX95 module on a Mallow carrier. SoW §11 allows "an NXP i.MX95 EVK or equivalent i.MX95 board with working display, documented board revision, and Linux BSP". Whether this board counts as "equivalent" is the project owner's decision; this report only records what was used.
 
 Detail pages (this report summarises them; the logs and pictures next to them are the evidence): [`m1-imx95/master-run.md`](m1-imx95/master-run.md), [`m1-imx95/lease-run.md`](m1-imx95/lease-run.md), [`platform-capabilities.md`](platform-capabilities.md), [`imx95-probe-2026-11-28.txt`](imx95-probe-2026-11-28.txt), test plan [`m1-imx95-test-plan.md`](m1-imx95-test-plan.md).
 
@@ -67,15 +67,6 @@ Condition 7: passed (every field present; gaps stated)
 Host `cargo test`, CI (`docs/ci.md`, including the aarch64 cross-build step, CI-verified only), the vkms tests and the fake backend prove nothing about the board. They are used only for condition 1. The resource groups of `DriverProfile::Imx95Dpu` remain source-tagged, not measured.
 
 ## Follow-ups
-
-### CLAUDE.md status paragraph (git-ignored; not added here)
-
-The paragraph says no board is available and no CI exists. It should say instead:
-- CI exists (`.github/workflows/ci.yml`: `checks`, `arm-backend`, and an aarch64 cross-build step; `docs/ci.md`); it runs no hardware.
-- The farm has a Toradex Verdin iMX95 on a Mallow carrier with the 10.1" LVDS panel (Reference Multimedia Image 7.8.0, kernel `6.6.157-7.8.0`, not Torizon), with a camera and a console. M1 was run on it on 2026-11-27/28; the result is this report.
-- Done and verified on that board: topology probe, `composition-drm` with `DriverProfile::Imx95Dpu`, `tools/drm-harness` (master fd, kernel lease, drm-lease-manager), camera checks. The profile's resource groups are source-tagged, not measured.
-- The AM62P board run is issue #12 (queued, not done); i.MX95 Zephyr (M2) is not started.
-- Board work must restore the display client (Weston and `wayland-app-launch.service`) and clean `/tmp`; no addresses, host names or serial paths in files.
 
 ### Open items for M1 itself (reported, not done here)
 

@@ -31,7 +31,7 @@ Sources, short names (all in `docs/` unless noted):
 
 ### Not done or limited
 
-- The board is a Toradex Verdin iMX95 on a Mallow carrier, not an NXP EVK; whether it counts as "equivalent" is the requester's call [M1 intro].
+- The board is a Toradex Verdin iMX95 on a Mallow carrier, not an NXP EVK; whether it counts as "equivalent" is the project owner's decision [M1 intro].
 - Condition 4: no kernel `TEST_ONLY` refusal was obtained, so planner and kernel were never seen to disagree [M1 condition 4, "Open items"].
 - Condition 5: 2-buffer case, content read-back and kernel vblank timestamp not done [M1 "Open items"].
 - Condition 3: no `--flatten` control run [M1 "Open items"]. Condition 6: Weston coexistence and daemon-side revocation not covered [M1 condition 6].
