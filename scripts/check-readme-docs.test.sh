@@ -22,14 +22,14 @@ expect() { # name want_rc pattern root
 mkdir -p "$tmp/all/docs"
 : > "$tmp/all/docs/a.md"
 : > "$tmp/all/docs/b.txt"
-printf 'See docs/a.md and docs/b.txt.\n' > "$tmp/all/README.md"
+printf -- '- [a](a.md)\n- [b](b.txt#top)\n' > "$tmp/all/docs/README.md"
 expect all-linked 0 '^ok$' "$tmp/all"
 
-# one missing
+# one missing; a mention in prose is not a link
 mkdir -p "$tmp/one/docs"
 : > "$tmp/one/docs/a.md"
 : > "$tmp/one/docs/b.md"
-printf 'See docs/a.md.\n' > "$tmp/one/README.md"
+printf -- '- [a](a.md)\nSee b.md.\n' > "$tmp/one/docs/README.md"
 expect one-missing 1 '^missing docs/b.md$' "$tmp/one"
 out=$(sh "$script" "$tmp/one")
 case $out in
@@ -39,15 +39,22 @@ esac
 # directory entry
 mkdir -p "$tmp/dir/docs/sub"
 : > "$tmp/dir/docs/sub/x.md"
-printf 'nothing\n' > "$tmp/dir/README.md"
+printf 'nothing\n' > "$tmp/dir/docs/README.md"
 expect dir-missing 1 '^missing docs/sub$' "$tmp/dir"
-printf 'See docs/sub/ here.\n' > "$tmp/dir/README.md"
+printf -- '- [sub](sub/)\n' > "$tmp/dir/docs/README.md"
 expect dir-linked 0 '^ok$' "$tmp/dir"
+printf -- '- [x](sub/x.md)\n' > "$tmp/dir/docs/README.md"
+expect dir-file-linked 0 '^ok$' "$tmp/dir"
 
-# missing README.md
+# the index does not need to link itself
+mkdir -p "$tmp/self/docs"
+printf 'index\n' > "$tmp/self/docs/README.md"
+expect self-not-required 0 '^ok$' "$tmp/self"
+
+# missing docs/README.md
 mkdir -p "$tmp/nor/docs"
 : > "$tmp/nor/docs/a.md"
-expect no-readme 2 'README.md not found' "$tmp/nor"
+expect no-index 2 'docs/README.md not found' "$tmp/nor"
 
 if [ "$fails" -ne 0 ]; then
     echo "$fails failure(s)"
