@@ -1,131 +1,130 @@
 # GPU driver survey and fence export — STM32MP257F-DK
 
-**Portability evidence only.** This page records what the GPU driver on the leased
-STM32MP257F-DK board (ST OpenSTLinux, kernel 6.6.129) exposes as of 2026-12-21,
-and whether it can export a GPU job fence as a sync_file that a KMS atomic
-`IN_FENCE_FD` commit could wait on. It is a survey, not an acceptance record. It
-makes no milestone claim and never counts toward M1, M2 or M3. Nothing here was
-run against a connector, no GPU job was submitted, and no galcore ioctl was
-issued. Plan #478, item `gpu-stm32`. It follows
+**Portability evidence only.** This page records what the GPU driver on the
+leased STM32MP257F-DK (ST OpenSTLinux, kernel 6.6.129) exposes as of
+2026-12-21, and whether it can export a GPU job fence as a sync_file that a KMS
+`IN_FENCE_FD` commit could wait on. It is a survey, not an acceptance record:
+it makes no milestone claim and never counts toward M1, M2 or M3. Nothing was
+run against a connector, no GPU job was submitted, no ioctl was issued to the
+GPU, and no module was loaded. Model page:
 [`gpu-driver-ok3572-c-2026-12-19.md`](gpu-driver-ok3572-c-2026-12-19.md).
 
 Statement tags (house convention):
 
-- `observed 2026-12-21`: read directly off the board over an ssh session,
-  read-only, on this date (board `date -u` read 2026-12-21, so the board clock
-  agreed with the host this time). Commands were plain shell reads
-  (cat/ls/readlink/zcat/grep/strings/sha256sum/modinfo/dmesg/pidof/uptime), plus
-  one `scp` *from* the board of the galcore module file, so that `strings` could
-  run on the host. No target identifier is quoted here (project rule).
-- `read from source (gcnano @ dc7084b)`: read from the pinned tree of §1.1.
-  `file:line` refers to that tree, under `gcnano-driver-stm32mp/`. Prefixes used
-  below: `K/` = `hal/kernel/`, `OS/` = `hal/os/linux/kernel/`,
-  `SH/` = `hal/kernel/inc/shared/`.
-- `inferred`: a conclusion drawn from tagged statements. It was not itself
-  observed or read.
-- `not measured`: not looked at, or not possible read-only.
+- `observed 2026-12-21` — read directly off the board over an ssh session this
+  date with plain shell reads (cat/ls/readlink/grep/od/strings/zcat/modinfo/
+  sha256sum/dmesg/ps). No target identifier is quoted here (project rule). Three
+  debugfs reads had driver-side effects; they are recorded in §2.5 and §7.
+- `read from source (gcnano @ dc7084b)` — read from the pinned driver tree of
+  §1.1; `file:line` refers to that tree, relative to `gcnano-driver-stm32mp/`.
+  Short form: `read from source (gcnano)`.
+- `inferred` — conclusion drawn from tagged statements; not itself observed or read.
+- `not measured` — asked for, not established.
 
 ## 0. Short result
 
-**Which driver:** Vivante **galcore** from ST's `gcnano-driver-stm32mp` package,
-version **6.4.21** (version `6.4.21`, patch `1`, build `1058597`; recipe release `6.4.21-r1`).
-It is an **out-of-tree loadable module** (`/lib/modules/6.6.129/updates/galcore.ko`,
-taint `O`), bound as platform driver `galcore` to the DT node `vivante,gc`.
-It is **not a DRM driver**. The GPU is reached through the character device
-`/dev/galcore` (major 199). The only DRM node, `card0`, belongs to
-`stm32-display` (LTDC). `etnaviv.ko` is shipped but not loaded.
+**Which driver:** Vivante **galcore**, ST's gcnano kernel driver, version
+**6.4.21.1.1058597**, built as an **out-of-tree module**
+(`/lib/modules/6.6.129/updates/galcore.ko`, tainted `O`). It is not a DRM
+driver: the GPU is the character device `/dev/galcore` (major 199). The only
+DRM node, `card0`, belongs to the display driver `stm32-display` (LTDC).
 `observed 2026-12-21`.
 
-**Which GPU:** chip model `0x8000`, revision `0x6205`, product `0x80003`, eco 0
-(debugfs `gc/info`). This matches the identity in the resource registration
-(GC8000UL family). `observed 2026-12-21`.
+**Which GPU:** model 0x8000, revision 0x6205, product 0x80003, eco 0 (the
+GC8000UL family the board record names); DT compatible exactly `vivante,gc`.
+`observed 2026-12-21`.
 
-**Can it export a GPU job fence as a sync_file? Yes, partially.**
-`gcvHAL_CREATE_NATIVE_FENCE` (HAL command 37 through ioctl 30000) wraps a galcore
-*signal* in a `dma_fence` on a per-core `viv_gpu_sync` timeline, then installs a
-real `sync_file` fd. That fd is a standard sync_file, so it can be passed as
-`IN_FENCE_FD`. The signal behind it fires in one of two ways:
+**Can it export a GPU job fence as a sync_file? Partial.**
 
-- **GPU-backed:** a `gcvHAL_SIGNAL` record attached to a `gcvHAL_EVENT_COMMIT`
-  event queue. The kernel signals it from the GPU's event interrupt when the
-  front end retires that point of the command stream.
-- **CPU-backed:** directly from userspace with
-  `gcvHAL_USER_SIGNAL / gcvUSER_SIGNAL_SIGNAL`.
-
-The fence has no kernel timeout and cannot carry an error. A fence whose signal
-never fires (for example, its owner is killed) stays unsignalled for good.
-Only the newest fence made on a given signal is ever signalled.
-`read from source (gcnano @ dc7084b)` + `inferred`; the details are in §3 and §4.
-The board's module has the path compiled in: it imports `sync_file_create` and
-contains `viv_fence_*` (`observed 2026-12-21`).
+- **Yes, a sync_file:** `gcvHAL_CREATE_NATIVE_FENCE` turns any galcore *signal*
+  into a real `dma_fence` (driver name `viv_gpu_sync`), wraps it with
+  `sync_file_create` and installs the fd in the caller. That is the only
+  `sync_file_create` in the driver. The module on the board contains these
+  symbols, and the kernel has `CONFIG_SYNC_FILE=y`, so the path is compiled in.
+  `read from source (gcnano)` + `observed 2026-12-21`.
+- **A CPU-held fence, yes:** a *user signal* (`gcvHAL_USER_SIGNAL`, CREATE)
+  turned into a fence stays unsignalled until the same process sends
+  `USER_SIGNAL` SIGNAL with state 1. The driver puts no timeout on it.
+  This is the same class as the OK3572-C kbase KCPU fence: a kernel
+  `dma_fence`, **not a GPU job fence**. `read from source (gcnano)`.
+- **A GPU-job-backed fence: only one that cannot be held.** If the signal is
+  queued with `gcvHAL_EVENT_COMMIT` as a `gcvHAL_SIGNAL` record, the kernel
+  writes an EVENT into the GPU ring, and the GPU's interrupt signals it once the
+  front end has passed all earlier work. That is how the vendor EGL produces
+  `EGL_ANDROID_native_fence_sync` fds. The fence is GPU-backed, but it fires as
+  soon as the GPU catches up. Holding it needs a long GPU job (a user command
+  buffer through `gcvHAL_COMMIT`), which is implementation-scale work. `read
+  from source (gcnano)` + `inferred`.
+- **No error path and no auto-release:** the driver never sets a fence error.
+  If the owning process closes `/dev/galcore` without signalling, the fence is
+  orphaned and never signals (§3.4). `read from source (gcnano)`.
 
 ## 1. Scope and sources
 
 ### 1.1 Source pin
 
-`read from source (gcnano @ dc7084b)` means the GitHub repository
-`STMicroelectronics/gcnano-binaries` at commit
-**`dc7084b153d26087c12c1b08256cedf17fa12b06`** ("GCNANO-DRIVER: update for
-several Power Domains management", 2026-02-09), directory `gcnano-driver-stm32mp/`.
-The tree was fetched 2026-12-21 as a blobless clone into the machine's dependency
-cache (`$CONNECTED_DEPS_DIR`).
+`read from source (gcnano)` means **STMicroelectronics/gcnano-binaries**,
+branch `gcnano-6.4.21-binaries`, commit
+**`dc7084b153d26087c12c1b08256cedf17fa12b06`** (2026-02-09, "GCNANO-DRIVER:
+update for several Power Domains management"), directory
+`gcnano-driver-stm32mp/`. It was fetched 2026-12-21 as a blobless clone, with a
+worktree at that commit, into the machine's dependency cache (not `/tmp`).
 
-The match was worked out like this:
+Why this commit and not the recipe's:
 
-- **Recipe pin.** ST's layer `meta-st-stm32mp` at tag
-  `openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10` (commit
-  `49046b2a0ad4dc29117025c94838b9befff86f23`) is the release that matches the
-  board's Starter Package v26.06.10. Its
-  `recipes-bsp/drivers/gcnano-driver-stm32mp_6.4.21.bb` sets
-  `SRCREV = 36c58f64e9e9512a4aead194f47bee9b26615ee5`, `GCNANO_VERSION = 6.4.21`,
-  `GCNANO_RELEASE = r1`, and builds with `SOC_PLATFORM=st-mp2 DEBUG=0`.
-  `read from source (meta-st-stm32mp v26.06.10)`.
-- **The board's module is older than that SRCREV.** Commit `36c58f6` adds GPU
-  devfreq (`devm_devfreq_add_device`, the warning "Failed to add devfreq
-  device"). The board's `galcore.ko` contains none of those strings, and
-  `/sys/class/devfreq/` is empty, although the DT node's `power-domain-names`
-  starts with `perf` as that code expects (`observed 2026-12-21`).
-- **It matches `dc7084b` exactly.** That commit's only driver change from
-  `21a4734`/`7c181ca` (the 6.4.21 release commits) is the clock name in
-  `devm_clk_get(dev, "bus")` (was `"axi"`) (`OS/platform/st/gc_hal_kernel_platform_mp2.c:594`).
-  A missing clock is a fatal probe error there (`:595-599`). The board's DT
-  `clock-names` is `bus core`, the driver probed, and `strings -n 3` of the
-  module has a standalone `bus` and no standalone `axi` (`observed 2026-12-21`).
-  `inferred`: the board's module was built from `dc7084b`, or from a tree whose
-  driver files equal it.
-- **Fence code is the same on every 6.4.21 commit.** `git diff --stat` shows
-  that no commit from `7c181ca` to `36c58f6` touches `OS/gc_hal_kernel_sync.[ch]`,
-  `OS/gc_hal_kernel_os.c`, `OS/gc_hal_kernel_driver.c`, `SH/*.h`,
-  `K/gc_hal_kernel_event.c` or `Kbuild`. The `36c58f6` change to
-  `K/gc_hal_kernel.c` only reorders teardown in `gckKERNEL_Destroy`.
-  `read from source (gcnano @ dc7084b)` and the two neighbouring commits.
-  So every fence statement below holds for all of them.
+- ST's Yocto layer tag `openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10`
+  (meta-st-stm32mp commit `49046b2a0ad4dc29117025c94838b9befff86f23`) pins
+  `recipes-bsp/drivers/gcnano-driver-stm32mp_6.4.21.bb` at
+  `SRCREV = "36c58f64e9e9512a4aead194f47bee9b26615ee5"` ("6.4.21-scarthgap:
+  bring devfreq in driver to handle gpu opp", 2026-06-11), `PV 6.4.21-r1`,
+  `DEBUG=0`, `SOC_PLATFORM=st-mp2`. `read from source (meta-st-stm32mp @ 49046b2a)`.
+- The board's module does **not** match that SRCREV. `strings` on the module
+  finds 0 occurrences of `devfreq` (36c58f6 adds `dev_warn(dev, "Failed to add
+  devfreq device: ...")` and `devfreq_target`), and no GPU devfreq device is
+  listed under `/sys/class/devfreq` (`observed 2026-12-21`). The module also has
+  the older debugfs behaviour (reads of `dump_trigger` and `mmu` print to the
+  kernel log, §2.5). 36c58f6 turned that into seq_file text (`read from source
+  (gcnano)`, `git diff dc7084b 36c58f6`). The module does contain the
+  `"%i Power domain%s provided"` string from the power-domain code that is in
+  dc7084b. `inferred`: the board's driver was built from dc7084b or an earlier
+  6.4.21 commit (7c181ca/21a4734, whose driver diffs against dc7084b are four
+  one-line changes). dc7084b is the newest tree that matches.
+- None of the commits from dc7084b to the branch tip (36c58f6, c981b56) touches
+  `gc_hal_kernel_sync.*`, the fence code in `gc_hal_kernel_os.c`, the user-signal
+  dispatch or `gc_hal_driver_shared.h`. They change `gc_hal_kernel.c` (power and
+  devfreq), `gc_hal_kernel_device.c` (debugfs), the platform glue and the dmabuf
+  allocator. So the fence findings hold for any of these pins. `read from
+  source (gcnano)` (`git diff --stat`).
 
 Caveats, recorded rather than resolved:
 
-- The board kernel is **6.6.129** (`#1 SMP PREEMPT Thu Mar 5 15:03:43 UTC 2026`).
-  The kernel tree itself was not fetched. The galcore source is out of tree and
-  takes `CONFIG_SYNC_FILE`/`CONFIG_DMA_SHARED_BUFFER` from the kernel's config at
-  build time (`Kbuild:103-105,138-147`). The board's config has both set (§2.4).
-- The build options are inferred from `Kbuild` + `config` with the recipe's
-  `EXTRA_OEMAKE`, not read from a build log. The struct sizes in §3.2 were
-  computed with those flags from the pinned headers by a host C compiler on
-  x86_64 (LP64). aarch64 is also LP64 with the same alignment for these field
-  types (`inferred`). The sizes were not checked on the board.
-- The module file's build host string (`gc/version` "built at ...") is a build
-  machine name and is deliberately not quoted.
+- **Kernel version vs pin:** galcore is out of tree. The pin is the driver, not
+  the kernel. The board runs **6.6.129** (`uname -r`, built 2026-03-05, module
+  vermagic `6.6.129 SMP preempt mod_unload modversions aarch64`,
+  `observed 2026-12-21`). The ST 6.6 kernel tree itself was not read. DRM-core
+  statements in §4 come from this repo's Linux v6.18 reading and are only
+  `inferred` for 6.6.
+- **Module identity:** sha256 of the board's `galcore.ko` is
+  `34ea139665a56088168ae15266f1cd6b4776f7a6db20991a6b15ad93eac73e8f`
+  (`observed 2026-12-21`). It was not rebuilt from the pin to compare, so the
+  pin match rests on the string evidence above.
+- **Struct layouts** in §3.2 come from a host-side compile of the pinned headers
+  (x86-64 gcc 13, LP64) with the build defines `Kbuild` sets (`-DLINUX -DDRIVER
+  -DVIVANTE_PROFILER=1 -DUSE_NEW_LINUX_SIGNAL=0 -DgcdLINUX_SYNC_FILE=1
+  -DgcdENABLE_3D=1 -DgcdENABLE_DRM=0`). `inferred` to be the same on aarch64
+  (same LP64 sizes and alignment). The ioctl entry rejects any other size
+  (§3.2), so an implementation must check this on the board first.
 
 ### 1.2 What was surveyed
 
-Board side (all read-only, 2026-12-21): module identity, version and parameters;
-device nodes and their drivers; GPU identity; DT node; kernel config; driver
-debugfs/sysfs state; userspace GL/EGL/Vulkan libraries; dmesg. Source side: the
-ioctl entry, the `gcsHAL_INTERFACE` layout, the user-signal and native-fence
-commands, the sync timeline and `dma_fence` ops, the event (GPU) signal path,
-process teardown, and timeouts. Out of scope for this item: implementation,
-module loading, GPU jobs, galcore ioctls, sysfs/debugfs writes, connector use,
-udev/seat changes. The serial console was leased for safety but **not used**:
-ssh worked the whole session.
+Board side (read-only, 2026-12-21): module identity and parameters, device
+nodes and bindings, DT node, kernel config, galcore debugfs, dma-buf debugfs,
+userspace GL/EGL/Vulkan libraries, dmesg tail, weston's open fds. Source side:
+ioctl entry, `gcsHAL_INTERFACE`, the user-signal and native-fence commands, the
+signal object, the event path that signals from the GPU, release and recovery
+paths, and timeouts. Out of scope per the item: implementation, module loads,
+GPU jobs, ioctls, sysfs/debugfs writes, connector use, udev/seat/boot changes.
+The serial console was **not used**: ssh held for the whole session.
 
 ## 2. Board observations (all `observed 2026-12-21`)
 
@@ -133,390 +132,390 @@ ssh worked the whole session.
 
 | Question | Answer on this board |
 |---|---|
-| Driver | Vivante **galcore**, `description: Vivante Graphics Driver`, `license: Dual MIT/GPL`, `vermagic: 6.6.129 SMP preempt mod_unload modversions aarch64`, `import_ns: DMA_BUF` |
-| Module or built in | **Loadable module**, `/lib/modules/6.6.129/updates/galcore.ko` (592912 bytes, sha256 `34ea139665a56088168ae15266f1cd6b4776f7a6db20991a6b15ad93eac73e8f`). It shows in `/proc/modules` as `galcore 389120 5 - Live ... (O)`: out-of-tree, refcount 5, no dependencies |
-| Version | `$VERSION$6.4.21:1058597$`, and a dotted version string of version `6.4.21`, patch `1`, build `1058597`; source paths in the module point to `gcnano-driver-stm32mp/6.4.21-r1/`; debugfs `gc/version` reads that same dotted string, and the platform path `.../platform/st/gc_hal_kernel_platform_mp2.c` |
-| `srcversion`/`version` | Neither exists in `/sys/module/galcore/` |
-| Binding | `/sys/bus/platform/drivers/galcore/` lists the single GPU platform device (`48280000.gpu`); the driver directory also has a writable `gpuClockScale` attribute (not touched) |
-| OF aliases | `of:N*T*Cvivante,gc` and `of:N*T*Cvivante,gcC*` |
-| Parameters (`/sys/module/galcore/parameters/`) | `major=199`, `type=0` (char driver), `mmu=1`, `recovery=1`, `powerManagement=1`, `softReset=1`, `stuckDump=0`, `debugLevel=0`, `isrPoll=0`, `smallBatch=1`, `allMapInOne=1`, `flatMapping=1`, `processPageTable=1`, `sharedPageTable=1`, `cmdQueueSizeByPage=1`, `contiguousSize=4194304`, `registerMemSize=131072`, `registerAPB=3145728`, `irqLine=-1` (IRQ taken from DT), `devCoreCounts=16,0`, `dev2DCoreCounts=4,0`, `hwDevCounts=1,1`, `enableNN=255`, `vGPUType=0`, `fastClear=-1`, `compression=-1`. The register base parameter is non-zero; it is a bus address of the SoC, so it is left out |
-| etnaviv | `CONFIG_DRM_ETNAVIV=m` and `etnaviv.ko` is installed, but it is **not loaded** (absent from `/proc/modules`, no `etnaviv` platform driver directory). galcore owns the `vivante,gc` node |
+| OS | ST OpenSTLinux Weston, `VERSION_ID=5.0.17-openstlinux-6.6-yocto-scarthgap-mpu-v26.06.10`; model string "STMicroelectronics STM32MP257F-DK Discovery Board" |
+| Driver | `galcore`, **loadable module**, `/proc/modules`: `galcore 389120 5 - Live (O)`; file `/lib/modules/6.6.129/updates/galcore.ko`; `modinfo`: description "Vivante Graphics Driver", license "Dual MIT/GPL", aliases `of:N*T*Cvivante,gc` and `of:N*T*Cvivante,gcC*`, `import_ns` `DMA_BUF` |
+| Version | `/sys/kernel/debug/gc/version`: `6.4.21.1.1058597 built at f3cbe83c5702`, platform file path `.../gcnano-driver-stm32mp/6.4.21-r1/hal/os/linux/kernel/platform/st/gc_hal_kernel_platform_mp2.c`; module strings `$VERSION$6.4.21:1058597$` and `GCNANOULTRA31_VIP2`. `/sys/module/galcore` has no `version`/`srcversion` files |
+| Binding | `/sys/bus/platform/drivers/galcore/` binds the one platform device of the DT node `soc@0/bus@42080000/gpu@48280000`; the driver also exposes a `gpuClockScale` attribute (reads `64`) |
+| Device node | `/dev/galcore`, char 199:0, `crw-rw-rw- root:video` (world read/write); `/proc/devices` lists `199 galcore`; class `graphics_class/galcore` |
+| Parameters (selection) | `major=199`, `type=0` (char driver, not misc), `mmu=1`, `powerManagement=1`, `recovery=1`, `stuckDump=0`, `debugLevel=0`, `isrPoll=0`, `contiguousSize=4194304`, `devCoreCounts=16,0`, `hwDevCounts=1,1`, `irqLine=-1` (IRQ from DT), `smallBatch=1`, `allMapInOne=1`, `processPageTable=1`, `cmdQueueSizeByPage=1`, `vGPUType=0`, `enableNN=255`, `softReset=1`, `sRAMRequested=1` (bus-address parameters not repeated here) |
+| etnaviv | `CONFIG_DRM_ETNAVIV=m`, `etnaviv.ko` is present in the module tree but **not loaded** (`/sys/module/etnaviv` absent); galcore owns the `vivante,gc` node |
 
 ### 2.2 Which GPU
 
-- debugfs `gc/info`: `gpu 0`, `model 8000`, `revision 6205`, `product 80003`,
-  `eco 0`. This agrees with the resource registration's identity and with the
-  pre-existing dmesg dump line `GPU[0] core0 (ChipModel=0x8000 ChipRevision=0x6205)`
-  (§2.7).
-- DT node `soc@0/bus@42080000/gpu@48280000`: `compatible = "vivante,gc"`,
-  `clock-names = bus core`, `power-domain-names = perf scmi_devpd d1_pd`,
-  `status = okay`. Also present: `contiguous-area`, `resets`,
-  `access-controllers`, `#cooling-cells`, `throttle,max_state`. There is no
-  `interrupt-names`.
-- One interrupt line `galcore:0` (GICv2 SPI 215), with about 158k interrupts
-  since boot on CPU0. The GPU has been working under weston.
-- Runtime PM: `power/runtime_status = suspended` at the time of the read. The GPU
-  idles down when weston is idle.
+- `/sys/kernel/debug/gc/info`: `gpu 0, model 8000, revision 6205, product
+  80003, eco 0`. The dump in §2.5 printed `ChipModel=0x8000 ChipRevision=0x6205`.
+  This agrees with the board record's 2026-11-05 identity.
+- DT node `gpu@48280000`: `compatible` is the single NUL-terminated string
+  `vivante,gc` (checked byte-wise with `od -c`), `status = okay`,
+  `clock-names = bus core`, `power-domain-names = perf scmi_devpd d1_pd`, plus
+  `contiguous-area`, `resets`, `access-controllers`, `#cooling-cells` and
+  `throttle,max_state`.
+- `/sys/kernel/debug/gc/clk`: core and shader clock 800 MHz. `/proc/interrupts`:
+  one GICv2 line `galcore:0` with a non-zero count. Runtime PM status of the GPU
+  device: `suspended` (idle).
+- The core's hardware type as galcore numbers it (`gcvHARDWARE_3D` or
+  `_3D2D`, needed for `gcsHAL_INTERFACE.hardwareType`, §3.2) was **not
+  measured**: that would take a `gcvHAL_CHIP_INFO` ioctl.
 
-### 2.3 Device nodes
+### 2.3 DRM and dma-buf
 
-| Node | Driver | Mode |
-|---|---|---|
-| `/dev/galcore` | galcore char device, 199:0 | `crw-rw-rw- root:video` (world read/write) |
-| `/dev/dri/card0` | `stm32-display` (LTDC), connector `HDMI-A-1` | `crw-rw---- root:video` |
-| render node | **none**: `/sys/class/drm` holds only `card0` and `card0-HDMI-A-1` | — |
-
-There is no misc device for galcore (`/sys/class/misc` has none), and no
-`/dev/galcore<n>`. `inferred`: there is no GPU DRM node, so the DRM syncobj
-route does not exist for this GPU. That is also the build default:
-`VIVANTE_ENABLE_DRM ?= 0` (`config:60`) makes `gcdENABLE_DRM=0`
-(`Kbuild:276-280`), `read from source (gcnano @ dc7084b)`.
+- `/sys/class/drm`: `card0`, `card0-HDMI-A-1`, `version`. `card0` resolves to
+  driver `stm32-display`. `/dev/dri/card0` is 226:0, `root:video 0660`. There
+  is **no render node and no GPU DRM device**.
+- `/sys/kernel/debug/dma_buf/bufinfo`: 3 dma-bufs of 8294400 bytes
+  (1920x1080x4), **exporter `galcore`**, each attached to the display controller.
+  These are weston's scanout buffers, rendered by the GPU and imported by LTDC.
+- weston (the only galcore client, `/sys/kernel/debug/gc/clients`) holds
+  `/dev/galcore`, `/dev/dri/card0` twice, and one `anon_inode:sync_file` fd.
+  Which driver made that sync_file (a galcore native fence or a KMS out-fence)
+  was **not measured**.
+- `/sys/kernel/debug/sync/` does not exist; `CONFIG_SW_SYNC` is not set (§2.4),
+  as the 2026-12-12 in-fence page found.
 
 ### 2.4 Kernel config (`/proc/config.gz`)
 
-Set: `CONFIG_SYNC_FILE=y`, `CONFIG_DMA_SHARED_BUFFER=y`, `CONFIG_DRM=y`,
-`CONFIG_DRM_STM=m`, `CONFIG_DRM_ETNAVIV=m`, `CONFIG_DEBUG_FS=y`,
-`CONFIG_PM_DEVFREQ=y`, `CONFIG_DEVFREQ_GOV_USERSPACE=y`.
+Set: `CONFIG_SYNC_FILE=y`, `CONFIG_DMA_SHARED_BUFFER=y`, `CONFIG_DEBUG_FS=y`,
+`CONFIG_DRM_STM=m`, `CONFIG_DRM_STM_DSI=m`, `CONFIG_DRM_STM_LVDS=m`,
+`CONFIG_DRM_ETNAVIV=m`, `CONFIG_DRM_ETNAVIV_THERMAL=y`, `CONFIG_PM_DEVFREQ=y`,
+`CONFIG_PM_OPP=y`, `CONFIG_DEVFREQ_THERMAL=y`.
 Not set: `CONFIG_SW_SYNC`, `CONFIG_DRM_VGEM`, `CONFIG_UDMABUF`,
-`CONFIG_DMABUF_HEAPS`, `CONFIG_DMA_FENCE_TRACE`. This agrees with the
-2026-12-12 in-fence page (no `sw_sync`, no `sync/` in debugfs, again absent
-today).
+`CONFIG_DMABUF_HEAPS`, `CONFIG_DMABUF_MOVE_NOTIFY`, `CONFIG_DMABUF_DEBUG`,
+`CONFIG_DMABUF_SYSFS_STATS`. There is no `CONFIG_SYNC` (the old Android
+staging option).
 
-Driver sync options: galcore has no Kconfig symbol. Its sync support is a
-compile-time define, set when the kernel has `CONFIG_SYNC_FILE`:
-`gcdLINUX_SYNC_FILE=1` and `gc_hal_kernel_sync.o` is linked
-(`Kbuild:138-147`, `read from source (gcnano @ dc7084b)`). The board's module
-confirms this: its strings include the imports `sync_file_create`,
-`sync_file_get_fence`, `dma_fence_init`, `dma_fence_signal`,
-`dma_fence_signal_locked`, `dma_fence_context_alloc`,
-`dma_fence_wait_timeout`, `dma_fence_array_ops`, and the symbols
-`viv_fence_ops`, `viv_fence_create`, `viv_sync_timeline_create`,
-`gckOS_CreateNativeFence`, `gckOS_WaitNativeFence`, `gckOS_CreateUserSignal`,
-`gckOS_SignalUserSignal`, and the driver name `viv_gpu_sync`.
-`gcdANDROID_NATIVE_FENCE_SYNC` is 0 on non-Android builds
-(`K/inc/gc_hal_options.h:914-919`); it affects only the userspace EGL
-behaviour, not the kernel ioctl.
+galcore has no Kconfig symbols of its own (out of tree). Its sync option is
+the build-time define `gcdLINUX_SYNC_FILE`. `Kbuild:138-149` sets it to 1 and
+compiles `gc_hal_kernel_sync.o` whenever the target kernel has `CONFIG_SYNC`
+or `CONFIG_SYNC_FILE` (`read from source (gcnano)`). This kernel has
+`CONFIG_SYNC_FILE=y`, and the board module contains `sync_file_create`,
+`sync_file_get_fence`, `viv_fence_create`, `viv_fence_ops`,
+`viv_sync_timeline_create`, `gckOS_CreateNativeFence`, `gckOS_WaitNativeFence`
+and `gckOS_CreateSyncTimeline` (`strings`). `inferred`: the native-fence path
+is compiled in on this board.
 
-### 2.5 Driver debugfs and sysfs (read-only)
+### 2.5 Driver runtime state (galcore debugfs `/sys/kernel/debug/gc/`)
 
-- debugfs is mounted at `/sys/kernel/debug`. `gc/` holds `clients`, `clk`,
-  `database`, `database64x`, `dump_trigger`, `idle`, `info`, `load`, `meminfo`,
-  `mmu`, `poweroff_timeout`, `reserved_mem_usage`, `version`, `vidmem`,
-  `vidmem64x`.
-- **Only `info`, `version`, `clients` and `meminfo` were read.** The source
-  shows they only read state (`OS/gc_hal_kernel_device.c:127-168,170-220,
-  222-326,721-753`). The others were **left unread on purpose**, because reading
-  them changes state:
-  - reading `dump_trigger` dumps the GPU state to dmesg (`:977` onward);
-  - `load` and `clk` query hardware and can change the power state (`:830`
-    onward, `:1421` onward);
-  - `idle` restarts its counting period ("Idle time since last call", `:789-828`).
-- `gc/clients`: one client, `weston`. `gc/meminfo`: pool `SYSTEM0` total 64 MiB,
-  about 52 MiB used; `VIRTUAL` 0.
-- `/sys/kernel/debug/dri/` has `0` (the LTDC card). `/sys/kernel/debug/sync/`
-  does not exist.
+Files: `clients`, `clk`, `database`, `database64x`, `dump_trigger`, `idle`,
+`info`, `load`, `meminfo`, `mmu`, `poweroff_timeout`, `reserved_mem_usage`,
+`version`, `vidmem`, `vidmem64x`.
+Values: one client (weston). `database` lists weston's `Signal` records (galcore
+user signals are in use) and video-memory nodes. `meminfo`: reserved pool
+64 MiB, 77 % used. `poweroff_timeout`: 300 ms. `vidmem` includes a `Fence`
+type (4096 B) and `Command` (512 KiB). `idle`: the GPU is off almost all the
+time.
 
-### 2.6 Userspace libraries (gcnano userland)
+**Read side effects (recorded honestly).** No debugfs or sysfs file was written.
+But in this driver build, reading three debugfs files does more than return
+text (`read from source (gcnano)`):
 
-- The libraries live in `/vendor/lib/` and are linked from `/usr/lib/`:
-  `libGAL.so`, `libEGL.so.1.5.0`, `libGLESv1_CM.so.1.1.0`,
+- `dump_trigger` read → `gc_dump_trigger_show`
+  (`hal/os/linux/kernel/gc_hal_kernel_device.c:977-1046`): it turns power
+  management off, powers the core on, calls `gckKERNEL_DumpState` (a full GPU,
+  MMU, event and command-buffer dump to the **kernel log**), then restores the
+  stored power state and turns power management back on.
+- `mmu` read → `gc_mmuinfo_show` (`gc_hal_kernel_device.c:328-…`): prints the
+  MMU page table to the kernel log.
+- `load` read → `gc_load_show` (`gc_hal_kernel_device.c:830-…`): powers the core
+  on in the same way, samples the load for about 100 ms, then restores.
+
+The board shows the effect: dmesg gained the "GPU STATE DUMP", "MMU STATUS
+DUMP", event dump (no pending events, "Submitted commit stamp = Executed commit
+stamp") and an MTLB/STLB listing, with the backtrace `cat →
+gc_dump_trigger_show_debugfs` (`observed 2026-12-21`). Afterwards there were no
+recovery, reset or hang lines, weston stayed running, the GPU went back to
+runtime-suspended, and the display units stayed active (§7). `inferred`: these
+were transient power and log side effects of reads, not a state change. Later
+galcore surveys (the Armadillo X2 item reads NXP's galcore) should not `cat`
+`dump_trigger`, `mmu` or `load`.
+
+### 2.6 Userspace GL/EGL/Vulkan libraries (gcnano userland)
+
+- `/vendor/lib/`: `libGAL.so`, `libEGL.so.1.5.0`, `libGLESv1_CM.so.1.1.0`,
   `libGLESv2.so.2.0.0`, `libVSC.so`, `libGLSLC.so`, `libCLC.so`,
   `libOpenCL_VSI.so.3.0.0`, `libOpenVG.so.1.1.0`, `libSPIRV_viv.so`,
-  `libgbm.so.1.0.0`, `libgbm_viv.so`, `libvulkan_VSI.so.1.3.3`. The Khronos
-  loader is `/usr/lib/libvulkan.so.1.3.275`, with
-  `/etc/vulkan/icd.d/VeriSilicon_icd.json`. All files are dated 2026-04-02.
-- `libGAL.so` and `libEGL.so.1.5.0` both carry `$VERSION$6.4.21:1058597$`, the
-  same build as the kernel module. sha256: `libGAL.so`
-  `092b9aec6025ad1cadde4936e250c18a81b865e6af674382a53a7b793ffa9131`,
-  `libEGL.so.1.5.0`
-  `4af6240dc95617cb4a6174434828e5eaea86a950f4060b27b8318ee6c7c4628b`,
-  `libGLESv2.so.2.0.0`
-  `e4c0ebe4cc7afdc5b1b9f7b1bc501c3264c829a2996fed40fc325172fe0c3e4d`.
-- `strings` on `libEGL.so.1.5.0` contains `EGL_ANDROID_native_fence_sync`,
-  `EGL_KHR_fence_sync`, `EGL_KHR_reusable_sync`, `EGL_KHR_wait_sync` and
-  `eglDupNativeFenceFDANDROID`. `libGAL.so` contains `gcoOS_CreateNativeFence`,
-  `gcoOS_WaitNativeFence` and `gcoOS_ClientWaitNativeFence`. **These are
-  strings only.** Runtime behaviour was not exercised (`inferred`: the EGL route
-  to a native fence fd plausibly exists; untested).
-- weston is running (`weston-graphical-session.service` active) and has
-  `/vendor/lib/libGAL.so` mapped and one `/dev/galcore` fd open. The GL stack is
-  live and is galcore's only client (§2.5).
+  `libgbm.so.1.0.0`, `libgbm_viv.so`, `libvulkan_VSI.so.1.3.3`. `/usr/lib`
+  symlinks `libEGL.so.1`, `libGLESv2.so.2`, `libgbm.so.1` and friends there.
+  `libGAL.so` and `libEGL.so.1.5.0` both carry `$VERSION$6.4.21:1058597$`,
+  the same build as the kernel module.
+- weston maps `libGAL.so`, `libEGL.so.1.5.0`, `libGLESv1_CM`, `libGLESv2`,
+  `libgbm.so.1.0.0` and `libgbm_viv.so`. The GL stack is live.
+- `strings`: `libEGL` has `EGL_ANDROID_native_fence_sync`,
+  `EGL_KHR_fence_sync`, `EGL_KHR_wait_sync`, `eglDupNativeFenceFDANDROID`,
+  `wait_native_fence`. `libGAL` has `gcoOS_CreateNativeFence`,
+  `gcoOS_WaitNativeFence`, `gcoOS_ClientWaitNativeFence`, `gcoHAL_SendFence`,
+  `gcoHAL_WaitFence`. `libvulkan_VSI` has `VK_KHR_external_fence_fd`,
+  `VK_KHR_external_semaphore_fd`, `vkGetFenceFdKHR`, `vkImportFenceFdKHR`,
+  `vkGetSemaphoreFdKHR`. **Blob strings only**: runtime behaviour was not
+  exercised (`inferred`: the EGL route to a GPU-backed fence fd plausibly
+  exists, untested).
+- `python3` is installed on this image (unlike the OK3572-C), so a later
+  on-board probe would not need a cross-built tool. Nothing was run with it.
 
 ### 2.7 dmesg (limited)
 
-The ring buffer (about 1680 lines) no longer holds the boot messages; the board
-had been up about 38.5 hours. The galcore probe banner could therefore not be
-quoted. It does hold a **GPU STATE DUMP** (`GPU[0] core0 (ChipModel=0x8000
-ChipRevision=0x6205)`, "FE not idle", call stack through
-`gc_dump_trigger_show_debugfs`) at about 09:35 UTC on 2026-12-21. That is about
-8 minutes **before this session's first command** (09:43:10 UTC). So someone
-read `gc/dump_trigger` before this survey; this survey did not cause it, and
-this survey never read that file. The count of such dumps was 1 at the end of
-the session as well.
+The ring buffer (about 1680 lines) starts about 38 h after boot. The galcore
+probe banner has wrapped out. Apart from the dumps caused by the reads in §2.5,
+it holds only unrelated network notices. Driver identity rests on §2.1.
 
 ## 3. Read from source (gcnano @ dc7084b)
 
-### 3.1 Ioctl entry and the HAL interface
+Paths below are relative to `gcnano-driver-stm32mp/`. `O/` is
+`hal/os/linux/kernel/`, `S/` is `hal/kernel/inc/shared/`, `K/` is
+`hal/kernel/`.
 
-- `/dev/galcore` is a plain char device: `register_chrdev(major, "galcore", ...)`,
-  `class_create`/`device_create` (`OS/gc_hal_kernel_driver.c:932-972`). It has
-  one `unlocked_ioctl`/`compat_ioctl` handler, `drv_ioctl`
-  (`:588`, `:820-830`).
-- The ioctl numbers are **raw integers, not `_IOWR` encodings**:
-  `IOCTL_GCHAL_INTERFACE 30000`, `IOCTL_GCHAL_PROFILER_INTERFACE 30001`,
-  `IOCTL_GCHAL_TERMINATE 30002` (`SH/gc_hal_driver_shared.h:89-92`).
-- The argument is
-  `struct DRIVER_ARGS { u64 InputBuffer; u64 InputBufferSize; u64 OutputBuffer; u64 OutputBufferSize; }`
-  (32 bytes, `OS/gc_hal_kernel_os.h:133-138`). Both sizes **must equal
-  `sizeof(gcsHAL_INTERFACE)` exactly**, or the call fails (`OS/gc_hal_kernel_driver.c:647-658`;
-  `gcdIGNORE_DRIVER_VERSIONS_MISMATCH 0`, `K/inc/gc_hal_options.h:1401`). The
-  whole struct is copied in, dispatched by `gckDEVICE_Dispatch` → `gckKERNEL_Dispatch`
-  (`OS/gc_hal_kernel_driver.c:710`; `K/gc_hal_kernel.c:5739`, `:2949`), and copied back (`OS/gc_hal_kernel_driver.c:722`). The result
-  comes back in `iface.status` (a `gceSTATUS`), not as an errno. An
-  interrupted wait returns `-ERESTARTSYS` (`OS/gc_hal_kernel_driver.c:713-717`).
-- `gcsHAL_INTERFACE` (`SH/gc_hal_driver_shared.h:1133-1271`) has 7 leading
-  32-bit fields: `command`, `hardwareType`, `coreIndex`, `status`, `engine`,
-  `ignoreTLS`, `commitMutex`. Then come `union u` at offset 32, `devCtxt`
-  (u64) and `api`. `devIndex` and `pid` are compiled out
-  (`gcdENABLE_MULTI_DEVICE_MANAGEMENT 0`, `K/inc/gc_hal_options.h:1560`;
-  `gcdENABLE_DRM_FILE_DB 0`, `:1672`). With the build flags of §1.1 the computed
-  layout is: **`sizeof(gcsHAL_INTERFACE) = 376`**, `u` at 32 (union 328 bytes),
-  `devCtxt` at 360, `api` at 368 (host compile of the pinned headers, see the
-  caveat in §1.1; `inferred` for aarch64).
-- The union size depends on every member, including the profiler structs
-  (`VIVANTE_PROFILER=1`, `Kbuild:215`). `inferred`: a raw client must copy the
-  exact 376-byte layout and check it against the build. A different gcnano
-  build can change the size, and the driver then refuses every call.
-- HAL command codes (enum `gceHAL_COMMAND_CODES`, `SH/gc_hal_enum_shared.h:1952`
-  onward; values computed from the same compile): `gcvHAL_CHIP_INFO 0`,
-  `gcvHAL_VERSION 1`, `gcvHAL_QUERY_CHIP_IDENTITY 2`, `gcvHAL_EVENT_COMMIT 17`,
-  `gcvHAL_USER_SIGNAL 20`, `gcvHAL_SIGNAL 21`, **`gcvHAL_CREATE_NATIVE_FENCE 37`**,
-  **`gcvHAL_WAIT_NATIVE_FENCE 38`**. User-signal subcommands
-  (`SH/gc_hal_enum_shared.h:1593-1600`): `CREATE 0`, `DESTROY 1`, `SIGNAL 2`,
-  `WAIT 3`, `MAP 4`, `UNMAP 5`.
+### 3.1 ioctl entry
 
-### 3.2 The fence-relevant payloads
+- `/dev/galcore` is a char device (`register_chrdev`, `O/gc_hal_kernel_driver.c:932`)
+  with `unlocked_ioctl = compat_ioctl = drv_ioctl` (`:819-830`). Opening it
+  attaches the process to each core kernel (`gckKERNEL_AttachProcess`,
+  `:437-512`). The last close detaches, and the last detach of a process runs
+  `gckKERNEL_DestroyProcessDB` (`K/gc_hal_kernel.c:4027-4080`).
+- The ioctl number is the raw integer **`IOCTL_GCHAL_INTERFACE = 30000`**
+  (`S/gc_hal_driver_shared.h:90`), not an `_IOWR` encoding. The argument is
+  `DRIVER_ARGS { u64 InputBuffer; u64 InputBufferSize; u64 OutputBuffer; u64
+  OutputBufferSize; }` (`O/gc_hal_kernel_os.h:133-138`).
+- `drv_ioctl` (`O/gc_hal_kernel_driver.c:588-735`) rejects the call unless
+  **both sizes equal `sizeof(gcsHAL_INTERFACE)` exactly** (`:646-656`). It then
+  copies the interface in, dispatches through `gckDEVICE_Dispatch`, and copies
+  the whole interface back. The galcore status is returned in
+  **`gcsHAL_INTERFACE.status`**, not as errno. The only status mapped to errno
+  is `gcvSTATUS_INTERRUPTED` → `-ERESTARTSYS` (`:713-717`).
+  `Interface->status = status` is at `K/gc_hal_kernel.c:3942`.
+- Kernel selection: `hardwareType` and `coreIndex` choose
+  `Device->map[type].kernels[coreIndex]` (`K/gc_hal_kernel.c:5743-5784`).
+  `gceHARDWARE_TYPE` is `INVALID=0, 3D2D=1, 3D=2, 2D=3, VIP=4, VG=5`
+  (`S/gc_hal_enum_shared.h:1582-1590`).
 
-| Union member | Layout (`SH/gc_hal_driver_shared.h`) | Size/offsets (computed) |
-|---|---|---|
-| `gcsHAL_USER_SIGNAL` (`:704-722`) | `command` (enum), `id` (in/out i32), `manualReset` (bool), `wait` (u32 ms), `state` (bool), `status` | 24 bytes; 0, 4, 8, 12, 16, 20 |
-| `gcsHAL_CREATE_NATIVE_FENCE` (`:985-992`) | `signal` (in u64, the signal id), `fenceFD` (out i32) | 16 bytes; 0, 8 |
-| `gcsHAL_WAIT_NATIVE_FENCE` (`:995-1001`) | `fenceFD` (in i32), `timeout` (in u32 ms) | 8 bytes; 0, 4 |
-| `gcsHAL_SIGNAL` (`:725-749`) | `signal`, `auxSignal`, `process` (u64 each), `fromWhere` | event-queue record, used inside `gcsQUEUE` (`:1364`) for `gcvHAL_EVENT_COMMIT` |
+### 3.2 Struct layouts and command codes
 
-### 3.3 Signals, and how a native fence is made from one
+`gcsHAL_INTERFACE` (`S/gc_hal_driver_shared.h:1133-1271`): `command` (enum,
+offset 0), `hardwareType`, `coreIndex`, `status` (offset 12), `engine`,
+`ignoreTLS`, `commitMutex`, then `union u` at **offset 32**. **sizeof = 376**.
+Offsets and size come from the host compile of §1.1 (`inferred` for aarch64).
+The size is the same with `VIVANTE_PROFILER` 0 or 1 and with
+`gcdENABLE_SW_PREEMPTION` 0 or 1.
 
-- A **signal** is a kernel `gcsSIGNAL` with `done`, a wait queue, a refcount and
-  (when built with `CONFIG_SYNC_FILE`) a single `fence` pointer. Its integer id
-  comes from a global id database (`OS/gc_hal_kernel_os.c:5492-5547`).
-  `gcvUSER_SIGNAL_CREATE` → `gckOS_CreateUserSignal` (`:5991`) and records the
-  signal in the caller's process DB as `gcvDB_SIGNAL`
-  (`K/gc_hal_kernel.c:3238-3250`).
-- **`gcvHAL_CREATE_NATIVE_FENCE`** (`K/gc_hal_kernel.c:3713-3720`) calls
-  `gckOS_CreateNativeFence(os, Kernel->timeline, signal, &fd)`
-  (`OS/gc_hal_kernel_os.c:6652-6697`):
-  1. look up the signal id;
-  2. `viv_fence_create` (`OS/gc_hal_kernel_sync.c:299-364`) takes a reference on
-     the signal (`gckOS_MapSignal`), and `dma_fence_init`s a `viv_fence` on the
-     kernel's timeline context with `seqno = ++timeline->seqno`;
-  3. it stores the fence in `signal->fence` (or signals the fence at once if the
-     signal is already `done`);
-  4. `sync_file_create(fence)` (`:6675`) and `fd_install` (`:6686`); the fd is
-     `O_CLOEXEC`.
-  The timeline is one per GPU core, named `gccore-<n>`, from
-  `dma_fence_context_alloc(1)` (`K/gc_hal_kernel.c:896-898`;
-  `OS/gc_hal_kernel_os.c:6622-6636`; `OS/gc_hal_kernel_sync.c:221-236`).
-- **Fence ops** (`OS/gc_hal_kernel_sync.c:243-297`): driver name `viv_gpu_sync`,
-  timeline name `gccore-<n>`. `signaled`/`enable_signaling` read `signal->done`
-  through `_QuerySignal`. `wait = dma_fence_default_wait`. `release` drops the
-  signal reference. **No op and no other code calls `dma_fence_set_error`.**
-  A grep over `OS/` finds none, so a galcore fence always signals with status
-  1, never with an error.
-- **Signalling.** `gckOS_Signal(os, id, TRUE)` (`OS/gc_hal_kernel_os.c:5634-5720`)
-  sets `done = 1`, wakes the waiters, takes `signal->fence` out (setting it to
-  NULL), and calls `dma_fence_signal` + `dma_fence_put` (`:5700-5707`). It is
-  reached in two ways:
-  - **GPU-backed (job fence):** a `gcsQUEUE` chain holding `gcvHAL_SIGNAL`
-    records is passed with `gcvHAL_EVENT_COMMIT` (`K/gc_hal_kernel.c:3133-3180`).
-    `gckEVENT_Commit` copies each record into the event list and
-    `gckEVENT_Submit`s it (`K/gc_hal_kernel_event.c:1568-1645`). Submit places
-    an event in the kernel command queue (`:1238`, `:1408-1424`). When the GPU
-    raises that event's interrupt, `gckEVENT_Notify` handles the record with
-    `gckOS_UserSignal` → `gckOS_Signal` (`:1970-2003`). So the fence signals
-    when the GPU front end has executed everything committed before that event.
-    That is a real GPU-completion fence, and this is the mechanism the vendor EGL
-    uses (`inferred` from the userspace strings of §2.6).
-  - **CPU-backed:** `gcvHAL_USER_SIGNAL` with `command = SIGNAL, state = 1` →
-    `gckOS_SignalUserSignal` → `gckOS_Signal` (`K/gc_hal_kernel.c:3260-3265`;
-    `OS/gc_hal_kernel_os.c:6100-6103`). No GPU work is involved.
-  - `state = 0` (`gckOS_Signal(..., FALSE)`) only clears `done`. A fence that
-    has already been signalled stays signalled (`:5690-5692`).
-- **`gcvHAL_WAIT_NATIVE_FENCE`** (`K/gc_hal_kernel.c:3722-3730`;
-  `OS/gc_hal_kernel_os.c:6778-6833`) imports any sync_file fd
-  (`sync_file_get_fence`, `:6791`) and does a CPU-side
-  `dma_fence_wait_timeout` with the given ms timeout. It is a CPU wait, not a
-  GPU-side wait. Source oddity: the loop tests `dma_fence_is_signaled(fence)`
-  (the container) rather than the element `f` (`:6811`). It also does not skip
-  fences on galcore's own timeline in this variant. Neither matters for a
-  display consumer.
+Command codes (`S/gc_hal_enum_shared.h:1952-2141`, no `#if` inside the enum;
+values from the same compile): `gcvHAL_VERSION=1`,
+`gcvHAL_QUERY_CHIP_IDENTITY=2`, `gcvHAL_ATTACH=15`, **`gcvHAL_EVENT_COMMIT=17`**,
+`gcvHAL_COMMIT=18`, **`gcvHAL_USER_SIGNAL=20`**, `gcvHAL_SIGNAL=21`,
+**`gcvHAL_CREATE_NATIVE_FENCE=37`**, `gcvHAL_WAIT_NATIVE_FENCE=38`,
+`gcvHAL_WAIT_FENCE=39`. User-signal subcommands
+(`S/gc_hal_enum_shared.h:1593-1600`): `CREATE=0, DESTROY=1, SIGNAL=2, WAIT=3,
+MAP=4, UNMAP=5`.
 
-### 3.4 Holding, releasing, and the limits
+| Struct (source) | Layout (size) |
+|---|---|
+| `gcsHAL_USER_SIGNAL` (`S/gc_hal_driver_shared.h:704-722`) | `command` @0, `id` (i32, in/out) @4, `manualReset` @8, `wait` (u32 ms) @12, `state` @16, `status` @20 (24) |
+| `gcsHAL_CREATE_NATIVE_FENCE` (`:985-992`) | `signal` (u64, the signal id) @0, `fenceFD` (i32, out) @8 (16) |
+| `gcsHAL_WAIT_NATIVE_FENCE` (`:995-1001`) | `fenceFD` (i32) @0, `timeout` (u32 ms) @4 (8) |
+| `gcsHAL_SIGNAL` (`:725-749`) | `signal` u64 @0, `auxSignal` u64 @8, `process` u64 @16, `fromWhere` @24 (32) |
+| `gcsHAL_EVENT_COMMIT` (`:574-589`) | `queue` (u64 user pointer to a `gcsQUEUE` list) @0, `broCoreMask` @8, `shared` @12 (16) |
+| `gcsQUEUE` (`:1364-1370`) | `next` u64 @0, `iface` (`gcsHAL_INTERFACE`) @8 (384) |
 
-- **Hold:** create a user signal (manual reset), then `CREATE_NATIVE_FENCE` on
-  it. The fd stays unsignalled until the signal fires. **There is no kernel
-  timer** on the fence or on the signal, so no force-signal path exists like
-  kbase's (the OK3572-C page, §3.4). The holder alone decides when to release.
-  `read from source (gcnano @ dc7084b)`.
-- **Release:** `USER_SIGNAL / SIGNAL, state = 1` (CPU), or the GPU event
-  (above). `inferred`: `signal_to`/`signal_all` map onto one SIGNAL call per
-  pending signal.
-- **One live fence per signal.** `viv_fence_create` *replaces* `signal->fence`
-  and puts the old fence **without signalling it**
-  (`OS/gc_hal_kernel_sync.c:335-353`). `inferred`: a second
-  `CREATE_NATIVE_FENCE` on the same signal orphans the first fd, which then
-  never signals. A source must use one signal per fence (per timeline point).
-- **No error path.** Nothing calls `dma_fence_set_error` (§3.3). A cancel or
-  recovery only sets `signal->status = gcvSIGNAL_RECOVERY/CANCEL`
-  (`OS/gc_hal_kernel_os.c:5748-5775`), which the fence does not see.
-  `inferred`: `fail()` cannot be implemented, and F3a stays BLOCKED for this
-  source.
-- **Owner exit leaves fences pending for good.** When the last `/dev/galcore`
-  fd of a process closes, `gckKERNEL_DestroyProcessDB` (`K/gc_hal_kernel.c:4074`)
-  runs `gckOS_DestroyUserSignal` for each `gcvDB_SIGNAL`
-  (`K/gc_hal_kernel_db.c:1297-1304`). That only drops a reference
-  (`OS/gc_hal_kernel_os.c:5558-5590`). The fence's own reference keeps the
-  signal alive with `done = 0`, and nothing signals it. `inferred`: a
-  KMS commit waiting on such a fence, inside the commit work, would wait with no
-  bound. The holder must signal every fence before it exits; a `kill -9` of the
-  harness mid-hold would leave the CRTC's commit stuck. This is unlike vgem
-  (10 s kernel timeout) and kbase (10 s force-signal).
-- **Seqno ordering.** All native fences of a core share one context with a
-  rising seqno, but the signals behind them can fire in any order. `inferred`:
-  dma-fence users that keep "the latest fence per context" (sync_file merge,
-  `dma_resv`) could treat an earlier unsignalled fence as covered by a later
-  signalled one. A harness should never merge two galcore fences, and should
-  signal them in creation order.
-- **Already-signalled edge case.** If the signal is already `done` at create
-  time, `viv_fence_create` calls `dma_fence_signal_locked` without holding the
-  fence lock (`OS/gc_hal_kernel_sync.c:355-361`). `inferred`: this is harmless
-  in practice but could trip lockdep. The harness never creates on a done
-  signal anyway.
-- **No ownership check.** `CREATE_NATIVE_FENCE` and `USER_SIGNAL/SIGNAL` look the
-  id up in a global database without checking which process owns it
-  (`OS/gc_hal_kernel_os.c:5650-5660`, `:6663-6665`), and `/dev/galcore` is mode
-  0666 on this board (§2.3). `inferred`: any local user can signal (or make
-  fences from) another process's signals, including weston's. This is a
-  pre-existing property of the vendor driver, recorded but not tried.
-- **GPU-backed variant limits.** An `EVENT_COMMIT` with only a signal record
-  still sends an event through the GPU front end. `inferred`: that is a GPU
-  submission (out of scope here), it wakes the runtime-suspended GPU (§2.2), and
-  it shares the command queue and `commitMutex` with weston. GPU hang recovery
-  (`recovery=1`, §2.1) and job cancel notify all pending events
-  (`K/gc_hal_kernel.c:4256`, `K/arch/gc_hal_kernel_hardware.c:11708`), which
-  signals their signals (`K/gc_hal_kernel_event.c:1980-2000`), so a GPU-backed fence cannot outlive a
-  hang. It ends signalled, not errored.
+### 3.3 The sync_file export path
 
-### 3.5 Compared with the NXP galcore (Armadillo X2)
+- **`gcvHAL_USER_SIGNAL` / CREATE** → `gckOS_CreateUserSignal` →
+  `gckOS_CreateSignal` (`O/gc_hal_kernel_os.c:5492-5537`, `:5991-6003`). It
+  allocates a `gcsSIGNAL` (`O/gc_hal_kernel_linux.h:298-329`: `done`, lock, wait
+  queue, `manualReset`, `ref`, `process`, `id`, `status`, `fence`) with ref 1 in
+  the driver-global integer-id table, and returns its id. The id is recorded in
+  the process DB (`K/gc_hal_kernel.c:3238-3250`).
+- **`gcvHAL_CREATE_NATIVE_FENCE`** (`K/gc_hal_kernel.c:3712-3719`, under `#if
+  gcdLINUX_SYNC_FILE`) → `gckOS_CreateNativeFence(os, Kernel->timeline,
+  signal, &fd)` (`CONFIG_SYNC_FILE` variant `O/gc_hal_kernel_os.c:6652-6700`):
+  it looks up the signal id, calls `viv_fence_create`, then **`sync_file_create`
+  (`:6675`)**, `get_unused_fd_flags(O_CLOEXEC)` and `fd_install` (`:6681-6686`).
+  The fd is returned in `CreateNativeFence.fenceFD`. This is the **only
+  `sync_file_create` in the driver tree** (grep over `hal/os/linux`).
+- `viv_fence_create` (`O/gc_hal_kernel_sync.c:299-364`): it takes a reference
+  on the signal (`gckOS_MapSignal`), then `dma_fence_init` with `viv_fence_ops`
+  on the per-core timeline's context (`dma_fence_context_alloc(1)` per core,
+  `:221-235`; created at kernel init, `K/gc_hal_kernel.c:897`) and seqno
+  `++timeline->seqno`. Under the signal lock it **replaces** `signal->fence`.
+  A previous pending fence on the same signal is dropped from the signal
+  (`:335-348`) and will then never be signalled by it. If the signal is
+  already `done`, the fence is signalled at once (`:352-361`).
+- `viv_fence_ops` (`:290-297`): driver name `viv_gpu_sync`, timeline name
+  `gccore-<n>`. `signaled` and `enable_signaling` poll `signal->done`
+  (`:256-277`). `wait` is `dma_fence_default_wait`. `release` drops the signal
+  reference (`:279-288`).
+- **Signalling:** `gckOS_Signal(os, id, TRUE)` (`O/gc_hal_kernel_os.c:5634-5720`)
+  sets `done = 1`, wakes waiters, takes `signal->fence`, and calls
+  **`dma_fence_signal`** then `dma_fence_put`. `State = FALSE` only clears
+  `done`; it does not touch a fence that has already been taken.
 
-This tree is ST's packaging of VeriSilicon's 6.4.21 driver with an ST platform
-layer (`OS/platform/st/`). The native-fence code
-(`OS/gc_hal_kernel_sync.c`, the `gckOS_*NativeFence` and `gckOS_*Signal`
-functions) carries no ST-specific marks. `inferred`: it is generic VeriSilicon
-code, and an NXP galcore of a nearby 6.4.x version probably exposes the same
-commands. The HAL command numbering and `gcsHAL_INTERFACE` size can differ by
-version and build options, so they must be checked per board. This page does
-not read the NXP tree and does not depend on the Armadillo X2 item.
-`not measured`: the NXP version and layout.
+### 3.4 Hold and release
+
+Two ways to reach `gckOS_Signal`, and so to release the exported fd:
+
+1. **From the CPU (hold as long as wanted):** `gcvHAL_USER_SIGNAL` / SIGNAL
+   with `state = 1` → `gckOS_SignalUserSignal` → `gckOS_Signal`
+   (`K/gc_hal_kernel.c:3260-3265`, `O/gc_hal_kernel_os.c:6100-6104`). No GPU
+   involvement. **This is not a GPU job fence.**
+2. **From the GPU (GPU-backed, not holdable):** `gcvHAL_EVENT_COMMIT` with a
+   `gcsQUEUE` list holding a `gcvHAL_SIGNAL` record → `gckEVENT_Commit`
+   (`K/gc_hal_kernel_event.c:1568-1650`) appends the record with
+   `gckEVENT_AddList` and `gckEVENT_Submit`s it. Submit reserves kernel
+   command-queue space and writes a hardware EVENT
+   (`gckWLFE_Event`/`gckMCFE_Event`, `:1238-1420`). When the front end reaches
+   it, the interrupt → `gckEVENT_Notify` → for `gcvHAL_SIGNAL`, `gckOS_Signal`
+   or `gckOS_UserSignal` (`:1970-2002`) → the fence signals. No user command
+   buffer is needed for the event itself, but the fence then signals as soon
+   as the GPU has drained its earlier work. `inferred`: microseconds to
+   milliseconds on an idle GPU (it must power up first). It can only be held
+   behind real GPU work submitted with `gcvHAL_COMMIT`.
+
+Waiting: `gcvHAL_WAIT_NATIVE_FENCE` (`K/gc_hal_kernel.c:3721-3728`) →
+`gckOS_WaitNativeFence` (`O/gc_hal_kernel_os.c:6778-6838`) waits on any
+sync_file (including dma_fence arrays) with a caller timeout in ms. It is a
+CPU wait in the ioctl, not a GPU-side wait.
+
+### 3.5 Timeouts, errors and limits (the practical constraints)
+
+- **No force-signal timer.** Nothing in the fence or signal code arms a timer.
+  An unsignalled user-signal fence stays pending forever (`read from source
+  (gcnano)`). Unlike kbase KCPU (10 s) or vgem (10 s), there is no hold
+  ceiling from the driver.
+- **No error.** There is no `dma_fence_set_error` anywhere in `hal/os/linux`
+  (grep). Every galcore fence ends with a plain signal. GPU recovery
+  (`recovery=1`, §2.1) marks all pending events and runs `gckEVENT_Notify`
+  (`K/gc_hal_kernel.c:4161-4256`), so GPU-path fences signal **plainly** after
+  a hang reset too. `gcdGPU_TIMEOUT` is 20000 ms for non-FPGA builds
+  (`K/inc/gc_hal_options.h:492-505`). `inferred`: an F3a-style "signal an
+  error quickly" case cannot be expressed through this driver.
+- **Orphaning on close (hazard).** At process teardown the process DB destroys
+  each user signal with `gckOS_DestroyUserSignal` (`K/gc_hal_kernel_db.c:1296-1309`),
+  which only drops a reference (`O/gc_hal_kernel_os.c:5558-5610`). The fence
+  still holds its own reference (`viv_fence_create`), so the signal object
+  survives with `done = 0` and nobody can signal it any more. `inferred`: a
+  process that dies while holding an unsignalled native fence leaves the fence
+  **pending forever**. The repo's DRM-core reading
+  ([`drm-core-atomic-helper.md`](drm-core-atomic-helper.md) §1, Linux v6.18)
+  has the nonblocking commit worker wait on plane fences with
+  `dma_fence_wait`, which has no timeout. `inferred` for 6.6: an orphaned
+  fence passed as `IN_FENCE_FD` would wedge that CRTC's commit worker until
+  reboot. The harness's existing sources avoid this because the kernel
+  releases their fences by itself.
+- **One pending fence per signal** (§3.3). A second `CREATE_NATIVE_FENCE` on
+  the same signal orphans the first in the same way.
+- **No ownership check** on the signal id in `CREATE_NATIVE_FENCE`: the lookup
+  is in the driver-global table (`O/gc_hal_kernel_os.c:6665-6668`). `inferred`:
+  a process can wrap another process's signal. Not needed here, but it is a
+  reason to use only signals the source created itself.
+- **Shared device.** weston is a live galcore client (§2.3). User signals need
+  no GPU power. The GPU path powers the core up through the shared kernel
+  command queue (`gckCOMMAND_EnterCommit`) and so interleaves with weston's
+  work (`inferred`).
+
+### 3.6 What is absent
+
+- **No DRM syncobj and no implicit fence on exported buffers.** galcore is not
+  a DRM driver (`VIVANTE_ENABLE_DRM ?= 0` in `config`, `gcdENABLE_DRM=0`). Its
+  dma-buf code only locks the reservation object on import
+  (`O/allocator/default/gc_hal_kernel_allocator_dmabuf.c:125-154`). The tree
+  has no `dma_resv_add_fence`. `inferred`: LTDC's implicit sync sees no GPU
+  fence on weston's galcore-exported buffers.
+- **No per-job out-fence on `gcvHAL_COMMIT`.** A fence exists only when
+  userspace queues a signal event and wraps it (§3.4 path 2).
+- **etnaviv** is built for this kernel (§2.1). Using it would take unbinding
+  galcore, a driver change outside every read-only rule. Its job fences are
+  covered in [`etnaviv-source.md`](etnaviv-source.md).
+
+### 3.7 Relation to the NXP galcore (Armadillo X2)
+
+This is ST's gcnano 6.4.21 drop of the VeriSilicon driver. The Armadillo X2
+runs NXP's own galcore build from a different tree and version, covered by
+the separate `gpu-driver-armadillo-x2-*` item. `inferred`: the HAL interface
+(`gcvHAL_USER_SIGNAL`, `gcvHAL_CREATE_NATIVE_FENCE`, `viv_fence_*`) is common
+VeriSilicon code. Command-code values and `sizeof(gcsHAL_INTERFACE)` change
+between releases, though, and the entry rejects a size mismatch. The two
+drivers were **not compared** here.
 
 ## 4. Feasibility answer
 
 **Question: can this driver export a GPU job fence as a sync_file that an
-LTDC `IN_FENCE_FD` commit could wait on?**
+`IN_FENCE_FD` commit could wait on?** **Partial.**
 
-- **Yes, for export:** `gcvHAL_CREATE_NATIVE_FENCE` returns a real kernel
-  `sync_file` fd wrapping a `dma_fence` (`viv_gpu_sync`), and the module on the
-  board has this path compiled in (`read from source (gcnano @ dc7084b)` +
-  `observed 2026-12-21`). The LTDC driver takes `IN_FENCE_FD` on all three
-  planes (`observed 2026-12-12`,
-  [`in-fence-stm32mp257f-dk-2026-12-12.md`](in-fence-stm32mp257f-dk-2026-12-12.md)),
-  and the stock atomic helper waits on it
-  ([`stm32mp257-ltdc-source.md`](stm32mp257-ltdc-source.md) §1, `inferred`
-  there). `inferred`: the two connect without any DRM change.
-- **Partially, for "GPU job":** the fence is GPU-backed only if its signal is
-  queued with `gcvHAL_EVENT_COMMIT` (a GPU submission). It can equally be
-  released from the CPU with `USER_SIGNAL/SIGNAL`. The CPU-released form is a
-  **vendor-driver fence held and released by the harness**, which is better than
-  sw_sync (a real driver timeline, no debugfs) but still not a GPU producer.
-- **Limits** (§3.4): no kernel timeout (an unbounded hold, and a stuck display if
-  the holder dies), no error signalling (F3a BLOCKED), one fence per signal, the
-  ioctl ABI is a raw 376-byte struct tied to the build, and the GPU is shared
-  with weston.
+- **sync_file export: yes** (`read from source (gcnano)` §3.3, compiled in per
+  `observed 2026-12-21` §2.4). The fd is a standard sync_file around a kernel
+  `dma_fence`, so `IN_FENCE_FD` can accept it (`inferred`). Whether LTDC really
+  waits on it was **not measured**; F3b on 2026-12-12 only showed that non-sync_file
+  fds are refused.
+- **Holdable, CPU-released fence: yes.** User signal + `CREATE_NATIVE_FENCE`,
+  released by `USER_SIGNAL` SIGNAL. It has no driver timeout, so the hold has
+  no ceiling, but also no self-release. It is not a GPU job fence (KCPU-class).
+- **GPU-job-backed fence: yes but not holdable** without real GPU work: an
+  `EVENT_COMMIT` signal record fires when the front end catches up.
+- **Error fence: no.** Nothing sets a fence error, and recovery signals plainly.
 
-**Verdict for the repo's purposes: partial — feasible as a vendor fence source
-for F1, F2 and F4 (create/hold/signal, hold then release), not for F3a.** A
-`--fence-source galcore` would be the first fence source on this board, whose
-kernel has neither `sw_sync` nor `vgem`. It works through user signals alone,
-without submitting GPU work. The GPU-backed variant is possible but needs an
-event-queue submission (out of scope until a GPU job is allowed). No board check
-of any of this was done. No milestone claim rides on this page.
+**Verdict for the repo's purposes:** *conditionally feasible as a portability
+fence source* for F1 (hold), F2 (signal) and F4 (timeout), with F3a BLOCKED
+like sw_sync, vgem and kbase-kcpu. On this board it is the **only** fence
+source: no sw_sync, no vgem, no udmabuf or heaps. The one hard design
+requirement is crash safety (§3.5 orphaning). The harness would need a
+self-imposed hold limit and a guarantee that every fence it created is
+signalled before its `/dev/galcore` fd closes. It is still not a GPU-job
+fence, so it adds portability coverage, not producer evidence. No milestone
+claim rides on this page.
 
 ## 5. What a harness source would need (design sketch — all `inferred`)
 
-Not implemented; implementation is a non-goal of this item. The full judgement
-belongs to the plan's design-note item.
+Not implemented (non-goal of this item). It would be a source named, say,
+`--fence-source galcore`, which auto-selection never picks:
 
-- **Discovery:** `/dev/galcore` exists, and `/sys/module/galcore` exists. BLOCKED
-  reasons: `galcore-not-present`, `galcore-open-failed-<errno>`.
-- **ABI guard:** issue `gcvHAL_VERSION` (1) first with a 376-byte interface. A
-  size mismatch fails at the ioctl (§3.1). Report BLOCKED
-  `galcore-abi-mismatch` instead of guessing. Pin the layout to the 6.4.21
-  build with build-time size asserts in `composition-fd`.
-- **create(point):** `USER_SIGNAL/CREATE` (manualReset = 1) → id;
-  `CREATE_NATIVE_FENCE{signal = id}` → fd. Keep `point → id`.
-- **signal_to(point):** `USER_SIGNAL/SIGNAL{id, state = 1}` for every pending id
-  up to `point`, in creation order; then `USER_SIGNAL/DESTROY`.
-- **signal_all / teardown / Drop:** signal every pending id before closing
-  `/dev/galcore`. This is mandatory: closing first leaves the fences unsignalled
-  for good (§3.4).
-- **hold_limit_ms:** `None` from the kernel's side. `inferred`: the harness
-  should still impose its own cap (the `--hold-ms` default) and treat any crash
-  path as dangerous for the display.
-- **fail():** `Ok(None)`; F3a BLOCKED (no error path).
-- **info_line:** for example `GALCORE-SOURCE version=6.4.21 iface=376 mode=user-signal`.
-- **Board checks before relying on it** (none done here): that a create holds
-  an LTDC commit, that SIGNAL releases it, that weston's presence does not
-  interfere, and that the behaviour matches the source when the harness is
-  killed mid-hold (to be run only with a recovery plan).
+- **Discovery:** open `/dev/galcore` (O_RDWR). This attaches a process to the
+  shared driver, which weston also uses. BLOCKED reasons `galcore-not-present`,
+  `galcore-open-failed-<errno>`.
+- **ABI guard:** issue `gcvHAL_VERSION` (1) first and require the 6.4.21 build
+  plus `sizeof(gcsHAL_INTERFACE) == 376`. A size mismatch returns an error
+  before dispatch (§3.1) → `galcore-abi-mismatch`. Find the 3D core's
+  `hardwareType` with `gcvHAL_CHIP_INFO` (0).
+- **create():** `USER_SIGNAL` CREATE (`manualReset = 1`) → id;
+  `CREATE_NATIVE_FENCE{signal = id}` → fd; check `status == 0`. Use one signal
+  per fence (§3.3 replace semantics).
+- **signal_to()/signal_all():** `USER_SIGNAL` SIGNAL `{id, state = 1}`, then
+  DESTROY.
+- **Hold limit:** the driver imposes none. The source should still cap the
+  hold (for example at the harness's existing 10 s class) so that a stuck run
+  cannot wedge the CRTC.
+- **Teardown and crash safety:** a `Drop` that signals every outstanding id
+  before closing. A panic or SIGKILL between create and signal leaves the
+  commit worker blocked (§3.5), so the board runbook must treat a killed
+  harness as needing a reboot. This is the main risk to weigh in the design note.
+- **fail():** unsupported → F3a BLOCKED.
+- **Variant (GPU-backed, F2 only):** `EVENT_COMMIT` with one `gcsQUEUE` record
+  `{iface.command = gcvHAL_SIGNAL, u.Signal = {signal = id, process = pid,
+  fromWhere = gcvKERNEL_PIXEL}}` before `CREATE_NATIVE_FENCE`. This submits
+  GPU-side work (a kernel EVENT) and so is a GPU job by the plan's rules; it
+  was not tried.
+- **Board checks before relying on it** (none done here): that the ioctl ABI
+  matches, that LTDC waits on such an fd, the release latency, and behaviour
+  alongside weston.
 
 ## 6. Not read, not claimed
 
-- The OpenSTLinux kernel tree for 6.6.129 (not fetched). The kernel-side
-  sync_file/atomic behaviour is taken from the repo's existing source pages.
-- The board module's exact build tree: §1.1's match to `dc7084b` is by strings,
-  DT and behaviour, not by a reproducible build.
-- The gcnano userland's internals: all EGL/Vulkan fence statements are strings.
-- Any runtime behaviour: no galcore ioctl, no signal, no fence, no GPU job, no
-  commit (read-only rule).
-- The NXP galcore (§3.5) and the M33 side of the SoC.
-- Who triggered the pre-existing debugfs GPU state dump (§2.7).
+- The ST 6.6.129 kernel tree (DRM core and `stm` LTDC on 6.6); §3.5's commit
+  wait behaviour is inferred from the repo's v6.18 reading.
+- The gcnano userland blobs' internals; all EGL and Vulkan statements are blob
+  strings.
+- A rebuild of the module from the pin for a byte comparison (§1.1).
+- Any runtime fence behaviour: no ioctl, no signal, no fence, no job.
+- Which object weston's open sync_file fd belongs to (§2.3).
+- Whether reading `/proc/*/maps` across all processes works on this image: one
+  ssh call that included that glob did not return within 600 s and was
+  abandoned on the host. A fresh ssh session found no leftover or `D`-state
+  process (`observed 2026-12-21`). Its other reads were repeated separately.
 
 ## 7. Board left as found
 
-Every board command of this survey was a read-only shell read. One `scp` copied
-the module file *from* the board to the host. No file was created on the board,
-no module was loaded or unloaded, no galcore ioctl was issued, no sysfs/debugfs
-value was written, and no state-changing debugfs file (`dump_trigger`, `load`,
-`clk`, `idle`) was read. No connector was used and no udev/seat/kernel/boot
-setting changed. The serial console was not used.
+All board commands were shell reads; nothing was written, created, loaded,
+mounted or restarted. Side effects, as recorded in §2.5: reads of galcore debugfs
+`dump_trigger`, `mmu` and `load` briefly powered the GPU on and printed dumps to
+the kernel log, then the driver restored its power state. The serial console was
+not used.
 
-End-of-session confirmation over ssh, **observed 2026-12-21** (board
-`date -u` 2026-12-21T09:49:26Z, after the last survey read):
+End-of-session check over ssh, **observed 2026-12-21** (board `date -u`
+read `Mon Dec 21 2026`):
 
-- `uname -r` = `6.6.129`, the same as at the session start;
-- `uptime`: up 1 day 14:35, no reboot during the session (the boot id was the
-  same at start and end; its value is omitted);
-- `/proc/modules`: the same 121 module names as at the session start (identical
-  sorted list; `galcore` still loaded);
-- weston still running, the GPU runtime-suspended as before, `/dev/galcore` and
-  `/dev/dri/card0` present as before;
-- no new GPU state dump in dmesg (the count was 1, the pre-existing one of §2.7).
+<!-- END-CHECK -->
