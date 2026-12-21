@@ -1,14 +1,14 @@
 # libliftoff cross-check: RK3588 added to BCM2712, i.MX95 and BCM2711, comparison note of 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Compares the NanoPC-T6 (RK3588 / VOP2) real-device run with the earlier board reports. It adds no run and no measurement: every figure below is copied from a cited report, with that report's board and date. Nothing here touched a board.
 
-- NanoPC-T6 (RK3588 / VOP2), run of 2026-12-13: [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md), raw files in `liftoff-board-nanopc-t6-2026-12-13/`. Prediction, read from source and written before the run: [`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md).
+- NanoPC-T6 (RK3588 / VOP2), run of 2026-12-13: `liftoff-board-nanopc-t6-2026-12-13.md`, raw files in `liftoff-board-nanopc-t6-2026-12-13/`. Prediction, read from source and written before the run: [`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md).
 - Raspberry Pi 4 (BCM2711 / HVS5), run of 2026-12-08: [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md).
-- Raspberry Pi 5 (BCM2712 / HVS6), runs of 2026-11-29 and 2026-12-03: [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md), [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md).
+- Raspberry Pi 5 (BCM2712 / HVS6), runs of 2026-11-29 and 2026-12-03: `liftoff-board-rpi5-2026-11-29.md`, `liftoff-board-rpi5-rerun-2026-12-03.md`.
 - Verdin iMX95 (i.MX95 DPU), run of 2026-12-03: [`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md).
-- Earlier notes, not changed: [`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md) (Pi 5 and i.MX95) and [`liftoff-board-comparison-bcm2711-2026-12-08.md`](liftoff-board-comparison-bcm2711-2026-12-08.md) (Pi 4 added). Host results for RK3588 (fake kernel): [`liftoff-crosscheck-report.md`](liftoff-crosscheck-report.md).
+- Earlier notes, not changed: `liftoff-board-comparison-2026-12-03.md` (Pi 5 and i.MX95) and `liftoff-board-comparison-bcm2711-2026-12-08.md` (Pi 4 added). Host results for RK3588 (fake kernel): [`liftoff-crosscheck-report.md`](liftoff-crosscheck-report.md).
 
 **All results here are portability evidence outside milestones M1-M3. They are never claimed for a milestone, and no hardware milestone is claimed.** Each board run is `TEST_ONLY` only, on synthetic frame shapes, one board, one kernel, one boot. No advantage of either planner is claimed.
 

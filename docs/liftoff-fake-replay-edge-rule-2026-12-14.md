@@ -1,6 +1,6 @@
 # Fake replays with the edge rule (RK3572, RK3588, BCM2711, BCM2712), 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Status: **host fake-device results only**. Portability evidence only; no M1, M2 or M3 claim, no hardware claim. Tags: **host-observed (host, 2026-12-14)** = a figure this page's replay printed; **read from source** = taken from the repository; **earlier replay** = a figure copied from the cited earlier report.
 

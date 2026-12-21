@@ -1,5 +1,7 @@
 # Design: an engine backend for the Raspberry Pi HVS (BCM2711, BCM2712)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: design only, written 2026-11-28; the §7 status notes added 2026-11-29 only point at dated
 session files and restate nothing as new. **No hardware result is claimed and no code is changed.**
 Nothing in this file was run.
@@ -244,7 +246,7 @@ All of these are host tests. None needs a board and none says anything about har
    [`vc4-hvs-session-rpi5-downscale-2026-11-30.md`](vc4-hvs-session-rpi5-downscale-2026-11-30.md),
    observed 2026-11-30, host UTC), as the source arithmetic
    ([`bcm2712-plane-count-source.md`](bcm2712-plane-count-source.md), read from source) and the
-   predictions ([`bcm2712-session-b-predictions.md`](bcm2712-session-b-predictions.md)) said. One
+   predictions (`bcm2712-session-b-predictions.md`) said. One
    part is still open: how many planes one frame can actually use (dlist and LBM limits,
    [`bcm2712-dlist-limits-source.md`](bcm2712-dlist-limits-source.md)) was not measured, and
    which of pv0/pv1 is CRTC 94 is unexplained.

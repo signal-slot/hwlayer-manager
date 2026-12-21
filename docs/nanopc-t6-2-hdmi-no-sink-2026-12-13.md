@@ -1,6 +1,6 @@
 # NanoPC-T6-2: why both HDMI connectors report disconnected, observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Read-only diagnosis session on the second NanoPC-T6 LTS (RK3588, `rockchip-drm` on `card0`, Armbian), over ssh only. It follows [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-12-13.md). The symptom comes from [`fences/release-producer-nanopc-t6-2-2026-12-13.md`](fences/release-producer-nanopc-t6-2-2026-12-13.md) (read, not edited). No mode was forced, nothing was written to the board, no module was loaded or unloaded, and the board was not rebooted.
 
@@ -82,7 +82,7 @@ Live `/proc/device-tree`, observed 2026-12-13 (`devicetree-debugfs-pinmux.txt`):
 
 ## Comparison with the first NanoPC-T6
 
-The first NanoPC-T6 drove `HDMI-A-1` (connector 84, CRTC 81, 1920x1080@60, 19 modes) through the NanoKVM ([`board-regression-nanopc-t6-2026-12-12.md`](board-regression-nanopc-t6-2026-12-12.md), observed 2026-12-12 on that board); its HDMI-A-2 was disconnected on 2026-11-28 and 2026-11-30 ([`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md)). This board has the same connector ids (84, 87), kernel series (6.18.x rockchip64) and driver. So the software stack is the same as on a board where HDMI works (inferred from the pages; the first board was not touched in this session).
+The first NanoPC-T6 drove `HDMI-A-1` (connector 84, CRTC 81, 1920x1080@60, 19 modes) through the NanoKVM (`board-regression-nanopc-t6-2026-12-12.md`, observed 2026-12-12 on that board); its HDMI-A-2 was disconnected on 2026-11-28 and 2026-11-30 ([`liftoff-board-expect-rk3588-source.md`](liftoff-board-expect-rk3588-source.md)). This board has the same connector ids (84, 87), kernel series (6.18.x rockchip64) and driver. So the software stack is the same as on a board where HDMI works (inferred from the pages; the first board was not touched in this session).
 
 ## What was not done
 

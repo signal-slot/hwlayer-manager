@@ -1,6 +1,6 @@
 # Generated sweep frames on a real kernel: Raspberry Pi 4 (BCM2711 / HVS5, vc4), TEST_ONLY, plain and comp, 2026-12-16 plan item (run 2026-12-17 UTC)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This page submits the 852 generated sweep frames of `topologies/bcm2711-rpi4.xcheck` to one Raspberry Pi 4 under vc4 KMS, `TEST_ONLY` only, through libliftoff's own allocation (`driver_real`, libliftoff `c4226a7`) and the two Rust planners of `liftoff-crosscheck real` (`composition_core::advise`; `planner::plan` + `Engine::validate`). It closes, for this board, the WP5-04 item "the generated frames on a board" (`docs/open-issues.md`; `liftoff-board-comparison-2026-12-03.md` §3): every earlier Pi 4 run used the 35 hand-made frames ([`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md)).
 
@@ -204,7 +204,7 @@ Reading:
 
 ## 6. Comparison with the 35-frame page of 2026-12-08
 
-Against [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md) §4-§5 and [`liftoff-board-comparison-bcm2711-2026-12-08.md`](liftoff-board-comparison-bcm2711-2026-12-08.md) (both observed (rpi4, 2026-12-08)); this run observed (rpi4, 2026-12-17):
+Against [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md) §4-§5 and `liftoff-board-comparison-bcm2711-2026-12-08.md` (both observed (rpi4, 2026-12-08)); this run observed (rpi4, 2026-12-17):
 
 | | 35 frames, 2026-12-08 | 852 generated frames, run A plain | run B comp |
 | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 # Armadillo X2: host tools audit, 2026-12-13
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Question: could this repository's tools cause the "no connected output" stop or the KVM
 "failed to capture screenshot" on the Armadillo X2 (i.MX8M Plus, imx-drm on `card1`)?
 

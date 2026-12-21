@@ -1,5 +1,7 @@
 # Draft SoW §5.4 step 3 traceability rows: RK3588 VOP2 and Raspberry Pi HVS topology evidence
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29 (host UTC); refreshed 2026-12-01 (host UTC) from the docs merged on the tip. These are **draft rows for `docs/sow-traceability.md`**. A later item (`sow-trace-rk-hvs`) pastes them there; nothing in this file edits that table, `SoW.md` or any other doc. The rows use the four columns of the WP deliverables table of `docs/sow-traceability.md`: WP, Deliverable, Evidence in the repository, Status.
 
 **Portability evidence.** The runs behind these rows are portability evidence for the non-NXP backend designs. They never count toward M1, M2 or M3.

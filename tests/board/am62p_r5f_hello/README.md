@@ -1,5 +1,7 @@
 # AM62P MCU R5F hello (Zephyr)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 A minimal Zephyr application for the MCU Cortex-R5F of a Toradex Verdin
 AM62P: it prints `R5F: hello from <board target>`, then one line a second
 with the uptime (`R5F: tick <n> uptime <ms> ms`, ten of them), then
@@ -65,7 +67,7 @@ header and one trace entry), `ram_console_buf` at `0x9b910000`. From its
 ## Board runs
 
 - 2026-12-11, Verdin AM62P, Torizon OS 7.6.1 (observed 2026-12-11):
-  [docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+  `docs/am62p-r5f-run-report-2026-12-11.md`.
   `scripts/am62p-r5f-run.sh` refused with exit 2 (`trace buffer missing`):
   it requires `trace0` before the start, but the kernel creates it only
   when it boots the core. The same steps done by hand loaded this image and

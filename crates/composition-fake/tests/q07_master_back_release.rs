@@ -1,4 +1,4 @@
-//! Q-07 (docs/stm32mp257-open-questions.md; docs/stm32mp257-a6-recovery-analysis.md
+//! Q-07 (docs/stm32mp257-open-questions.md; 3ec4792b:docs/stm32mp257-a6-recovery-analysis.md
 //! C2) on the fake backend, on the recorded STM32MP257F-DK (LTDC) topology
 //! (host test): after a refused attempt the last latched buffers stay
 //! `Scanning` (nothing released, no `DeviceLost`); when the refusal ends

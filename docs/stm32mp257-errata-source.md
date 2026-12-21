@@ -1,5 +1,7 @@
 # STM32MP25 public errata: entries touching LTDC, DSI, LVDS or the display path (read from source)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date of writing: 2026-11-29. **Nothing here is a board result and no board was touched.** Every claim is tagged **read from source** (stated by the ST errata sheet named below, or by a repository document cited) or **inferred** (a conclusion drawn here). No row is a measurement.
 
 ## Source
@@ -30,7 +32,7 @@ Reading 2.10.2 and 2.10.4 together: on Rev Y and Rev X (entry status `-` in 2.10
 
 ### 2.10.1 against the A6 FAIL
 
-The A6 recovery FAIL in [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) is that buffers 5 and 6 stayed in state `Scanning` in the engine after the loss was reported, in both `--loss master` and `--loss disable`; the loss was reported, the next run relatched 177 of 177 commits and the CRTC was active at the end (read from source: that file). That is a record of engine bookkeeping. Nothing in it shows an AXI hang, a frozen LTDC or a failed disable, so erratum 2.10.1 is **not an explanation** (inferred).
+The A6 recovery FAIL in `stm32mp257-board-scenarios-2026-11-28-trace.md` is that buffers 5 and 6 stayed in state `Scanning` in the engine after the loss was reported, in both `--loss master` and `--loss disable`; the loss was reported, the next run relatched 177 of 177 commits and the CRTC was active at the end (read from source: that file). That is a record of engine bookkeeping. Nothing in it shows an AXI hang, a frozen LTDC or a failed disable, so erratum 2.10.1 is **not an explanation** (inferred).
 
 Update 2026-12-08: the rerun in [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) (main `eee299cb`, after the `still_busy` change of `52dbfb7`) printed `A6 display-recovery PASS` (read from source: that file). Whether the engine leaves `Scanning` buffers after a refused commit stays as that file and [`a6-recovery-compare.md`](a6-recovery-compare.md) say (buffers 7 and 8 stay `Scanning`; contract or defect is open). The 2.10.1 analysis above is unchanged: no hardware stall is recorded (inferred).
 
@@ -86,7 +88,7 @@ Titles and status are from the summary table. Bodies of the 2.3.x rows were read
 
 | Record | Source | Explained by an entry? | Tag |
 | --- | --- | --- | --- |
-| A6 recovery FAIL (buffers 5 and 6 left `Scanning`) | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) | No. Engine bookkeeping, no hardware stall recorded; see the 2.10.1 paragraph | inferred (2026-12-08 rerun: [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) PASSed A6; `Scanning` buffers as that file says; read from source) |
+| A6 recovery FAIL (buffers 5 and 6 left `Scanning`) | `stm32mp257-board-scenarios-2026-11-28-trace.md` | No. Engine bookkeeping, no hardware stall recorded; see the 2.10.1 paragraph | inferred (2026-12-08 rerun: [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) PASSed A6; `Scanning` buffers as that file says; read from source) |
 | FIFO underrun, transfer error and rotation underrun paths (the driver counts and warns, nothing reaches KMS) | [`stm32mp257-ltdc-recovery-source.md`](stm32mp257-ltdc-recovery-source.md) | No entry in the LTDC group is an underrun erratum. 2.10.3 is the only one that names bandwidth (AXI 400 MHz and pixel clock) and it is limited to rotation. The repository records no underrun on the board (those notes are source reads with open questions 1 and 2) | read from source (the entry titles); inferred (conclusion) |
 | NV12 on plane 42 and layer scaling still "not run" | [`stm32mp257-ltdc-session-c-2026-11-28.md`](stm32mp257-ltdc-session-c-2026-11-28.md) | 2.10.2 and 2.10.4 predict which revisions can scan out semi-planar YUV on which layers. When the NV12 run happens, the board's `REV_ID` should be recorded, or a failure on plane 34 and success on plane 42 would be ambiguous between this erratum and a driver limit | inferred |
 

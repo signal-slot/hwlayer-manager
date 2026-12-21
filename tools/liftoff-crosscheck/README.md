@@ -1,5 +1,7 @@
 # liftoff-crosscheck
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Cross-check of the `composition-core` planner against libliftoff (WP5-04).
 Design: `docs/libliftoff-crosscheck.md` (section 8 describes this layout).
 

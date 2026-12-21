@@ -1,5 +1,7 @@
 # In-fence board run on Raspberry Pi 4 (BCM2711, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness fences` session (scenarios F1 to F4 of
 [`imx95-board-check-design.md`](imx95-board-check-design.md) §4) on the
 Raspberry Pi 4 (BCM2711, vc4), plan #413 item `board-rpi4`. All results below
@@ -34,7 +36,7 @@ Evidence directory: [`in-fence-rpi4-2026-12-12/`](in-fence-rpi4-2026-12-12/).
   drm-harness` (static `aarch64-unknown-linux-musl`, 1743624 bytes).
 - Board: Raspberry Pi 4 Model B Rev 1.4 (`/proc/device-tree/model`).
 - Kernel: `6.12.62+rpt-rpi-v8`, the same as on 2026-12-08
-  ([`board-regression-rpi4-2026-12-08.md`](../board-regression-rpi4-2026-12-08.md)).
+  (`board-regression-rpi4-2026-12-08.md`).
 - Card: `/dev/dri/card1`, driver `vc4` (harness `session ... driver=vc4`);
   `card0` is `v3d`.
 - Connectors (sysfs): `HDMI-A-1` connected, `HDMI-A-2` disconnected,

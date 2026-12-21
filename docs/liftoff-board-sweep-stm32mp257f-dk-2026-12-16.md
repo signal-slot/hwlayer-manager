@@ -1,6 +1,6 @@
 # Generated sweep frames on the STM32MP257F-DK (ST LTDC), `TEST_ONLY`, modeset and modeset+comp, 2026-12-16 plan item (runs made 2026-12-17)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This page submits the 376 generated sweep frames of `tools/liftoff-crosscheck/topologies/stm32mp257f-dk.xcheck` to the STM32MP257F-DK, through the Rust planners (`liftoff-crosscheck real`) and the C `driver_real` (libliftoff c4226a7), `TEST_ONLY` only.
 It is the board item of WP5-04 "the generated frames on a board" for this board. Until now every DK run used only the 35 hand-made frames.

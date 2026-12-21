@@ -1,6 +1,6 @@
 # WP5 compositor trial on the NanoPC-T6 (RK3588, VOP2): board-session runbook
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is a **step list for a later board session**. Written 2026-12-19 on the host. **Nothing in it was run for this page.** It claims no result and no M1, M2 or M3 milestone. It is §5.B of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) rewritten for this board, with §5.D (how Weston's assignment is read), §6 (evidence), §7 (board-sharing rules) and §8 (stop conditions) applied.
 
@@ -13,7 +13,7 @@ Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **
 | Fact | Tag | Source |
 |---|---|---|
 | Units `weston`, `seatd-weston`, `weston-graphical-session` are installed and `inactive`; so are the other 13 display candidates of `scripts/display-guard.sh`; `getty@tty1` is `active`; no process holds `/dev/dri` | observed 2026-12-14 | `liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt` |
-| The same 16 units `inactive` before and after the run, `getty@tty1` active, `DISPLAY-GUARD none` | observed 2026-12-15 | [`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md) |
+| The same 16 units `inactive` before and after the run, `getty@tty1` active, `DISPLAY-GUARD none` | observed 2026-12-15 | `board-regression-nanopc-t6-2026-12-15.md` |
 | Kernel `6.18.55-current-rockchip64`; `card0` has `HDMI-A-1` connected 1920x1080 and `HDMI-A-2` disconnected; plane 33 (`Cluster0-win0`) on `video_port0` (crtc 81) with `fb` allocated by `fbcon` | observed 2026-12-14 | `conditions-before.txt` above |
 | debugfs is mounted and readable as uid 0; `/sys/module/drm/parameters/debug` reads `0` | observed 2026-12-14 | [`liftoff-board-nanopc-t6-drm-debug-runbook.md`](liftoff-board-nanopc-t6-drm-debug-runbook.md) (prior art list) |
 | Which Weston version the board reports, whether it is upstream or a fork, which options its unit passes | not measured | read-only look (step 2); the source read of `state-propose.c` for that version is a separate item |
@@ -63,7 +63,7 @@ Cross-check the look against the capability data: the plane list of the state fi
 Take it before anything is started, as one directory on the host (`before/`), with every file redacted:
 
 - the outputs of step 2.3 and 2.4 (units, enabled state, dependencies, holders);
-- `dmesg | wc -l` and `tail -n 20` of `dmesg` (the 2026-12-15 record compared line counts before and after, observed 2026-12-15 in [`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md));
+- `dmesg | wc -l` and `tail -n 20` of `dmesg` (the 2026-12-15 record compared line counts before and after, observed 2026-12-15 in `board-regression-nanopc-t6-2026-12-15.md`);
 - `ls -A /tmp | wc -l` and the names (so step 9 can remove only what the session added);
 - the debugfs `state` file of step 2.7 (the idle picture: plane 33 on `fbcon`, as observed 2026-12-14);
 - `cat /sys/module/drm/parameters/debug`, `cat /proc/sys/kernel/printk`.

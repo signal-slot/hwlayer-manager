@@ -1,5 +1,7 @@
 # AM62P MCU R5F: the PMU cycle counter and the core clock, for the readiness board app's timing
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Source study, 2026-12-12. Nothing here is measured: no board was used, no image was built, no figure is a result. It is the
 source basis for the "time from flag set to the wait returning" line of `tests/board/am62p_r5f_readiness` (written by
 another item; this note does not touch it). Tags: **read from source** (the file and line are given), **inferred**

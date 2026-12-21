@@ -1,6 +1,6 @@
 # libliftoff cross-check on a real kernel: Toradex Verdin iMX95 (i.MX95 DPU), 2026-12-03
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the i.MX95 board run of the WP5-04/WP5-06 cross-check (docs/wp5-04-crosscheck-plan.md §5 items 1-4).
 It ran on one Verdin iMX95 under the `imx95-dpu` KMS driver on 2026-12-03 (UTC).

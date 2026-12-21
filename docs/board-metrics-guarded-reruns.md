@@ -1,5 +1,7 @@
 # X-04 metrics runs blocked by DRM master: inventory for guarded reruns
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 **Non-milestone input for the roadmap. This page measures nothing and says nothing
 about M1, M2 or M3.** It lists the boards whose X-04 `m2scene` run
 (`scripts/board-metrics-run.sh`, method in
@@ -13,8 +15,8 @@ source). No board address, host name or serial is named.
 
 | Board | X-04 session page | Holder as observed | Display units | Units in `display-guard.sh` CANDIDATES | Guarded rerun |
 | --- | --- | --- | --- | --- | --- |
-| STM32MP257F-DK (LTDC) | [`observed/stm32mp257-metrics-2026-11-30.md`](observed/stm32mp257-metrics-2026-11-30.md) | `seatd -u weston -g video`, for Weston; all three runs exit 2 (observed 2026-11-30) | `weston-graphical-session.service`, `seatd-weston.service`; `display-manager.service` is an alias of the first (observed 2026-12-11, 2026-12-12) | yes, both (read from source 2026-12-13); the alias too | first, with `-g STATEFILE` (inferred 2026-12-13) |
-| OK3572-C (RK3572) | [`observed/rk3572-ok3572-c-metrics-2026-12-13.md`](observed/rk3572-ok3572-c-metrics-2026-12-13.md) | `weston`, exit 2 on run 1, runs 2 and 3 not run (observed 2026-12-13) | no systemd unit: `/etc/init.d/S49weston` (observed 2026-12-12, 2026-12-13) | not applicable: the guard manages systemd units only and printed `DISPLAY-GUARD no-systemd: units not managed` (observed 2026-12-13) | second, but `-g STATEFILE` alone cannot stop it (inferred 2026-12-13) |
+| STM32MP257F-DK (LTDC) | `observed/stm32mp257-metrics-2026-11-30.md` | `seatd -u weston -g video`, for Weston; all three runs exit 2 (observed 2026-11-30) | `weston-graphical-session.service`, `seatd-weston.service`; `display-manager.service` is an alias of the first (observed 2026-12-11, 2026-12-12) | yes, both (read from source 2026-12-13); the alias too | first, with `-g STATEFILE` (inferred 2026-12-13) |
+| OK3572-C (RK3572) | `observed/rk3572-ok3572-c-metrics-2026-12-13.md` | `weston`, exit 2 on run 1, runs 2 and 3 not run (observed 2026-12-13) | no systemd unit: `/etc/init.d/S49weston` (observed 2026-12-12, 2026-12-13) | not applicable: the guard manages systemd units only and printed `DISPLAY-GUARD no-systemd: units not managed` (observed 2026-12-13) | second, but `-g STATEFILE` alone cannot stop it (inferred 2026-12-13) |
 
 No other board page in the repository records an X-04 exit 2 or a master-blocked
 non-run (read from source 2026-12-13; method under "Search").
@@ -33,9 +35,9 @@ non-run (read from source 2026-12-13; method under "Search").
   regression pages record the same two units, with `display-manager.service`
   as an alias of `weston-graphical-session.service` (`systemctl show`:
   `Names=weston-graphical-session.service display-manager.service`), in
-  [`board-regression-stm32mp257f-dk-2026-12-11.md`](board-regression-stm32mp257f-dk-2026-12-11.md)
+  `board-regression-stm32mp257f-dk-2026-12-11.md`
   (observed 2026-12-11) and
-  [`board-regression-stm32mp257f-dk-2026-12-12.md`](board-regression-stm32mp257f-dk-2026-12-12.md)
+  `board-regression-stm32mp257f-dk-2026-12-12.md`
   (observed 2026-12-12). `display-guard.sh` found Weston through the alias and
   stopped it; the two real units were recorded in the STATEFILE by hand
   (observed 2026-12-12). Restore: `display-guard.sh restore` started and checked
@@ -63,9 +65,9 @@ non-run (read from source 2026-12-13; method under "Search").
   after), with `weston-keyboard` and `weston-desktop-shell` (observed 2026-12-13).
 - Units: none. The image has no systemd; weston is started by the init script
   `/etc/init.d/S49weston` (`stop` is `killall weston`) (observed 2026-12-12, in
-  [`board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md),
+  `board-regression-ok3572-c-2026-12-12.md`,
   and 2026-12-13, in
-  [`board-regression-ok3572-c-2026-12-13.md`](board-regression-ok3572-c-2026-12-13.md)).
+  `board-regression-ok3572-c-2026-12-13.md`).
   There the guard printed `DISPLAY-GUARD no-systemd: units not managed` and
   stopped nothing; weston was stopped and started by hand with the init script
   (observed 2026-12-12, 2026-12-13).
@@ -89,13 +91,13 @@ under `docs/observed/`, for "exit 2", "master", "holder", `.service`,
 
 | Board | X-04 status | Display state | Evidence |
 | --- | --- | --- | --- |
-| Raspberry Pi 5 (BCM2712) | run, not blocked | nobody held DRM master | [page](observed/bcm2712-metrics-2026-11-29.md), observed 2026-11-29 |
-| Raspberry Pi 4 (BCM2711) | run, not blocked | nobody held DRM master | [page](observed/bcm2711-rpi4-metrics-2026-11-29.md), observed 2026-11-29 |
-| reTerminal / CM4 | run, not blocked | nobody held master; `lightdm.service` and `slint-launcher.service` inactive | [page](observed/bcm2711-cm4-metrics-2026-11-28.md), observed 2026-11-28; `slint-launcher.service` is not in CANDIDATES (observed 2026-12-12, [page](board-regression-reterminal-2026-12-12.md); not re-checked against the source today) |
-| NanoPC-T6 / RK3588 | run on 2026-11-29 and 2026-12-13, not blocked | no holder; `display-manager` and other compositors inactive | [2026-11-29](observed/rk3588-metrics-2026-11-29.md), [2026-12-13](observed/rk3588-metrics-2026-12-13.md), observed 2026-11-29 and 2026-12-13 |
-| i.MX8MP Armadillo X2 | no X-04 run recorded | OpenRC, no `systemctl`, no compositor; guard printed `DISPLAY-GUARD none` | [page](board-regression-armadillo-x2-2026-12-11.md), observed 2026-12-11. Not blocked by evidence: not measured |
+| Raspberry Pi 5 (BCM2712) | run, not blocked | nobody held DRM master | page, observed 2026-11-29 |
+| Raspberry Pi 4 (BCM2711) | run, not blocked | nobody held DRM master | page, observed 2026-11-29 |
+| reTerminal / CM4 | run, not blocked | nobody held master; `lightdm.service` and `slint-launcher.service` inactive | page, observed 2026-11-28; `slint-launcher.service` is not in CANDIDATES (observed 2026-12-12, page; not re-checked against the source today) |
+| NanoPC-T6 / RK3588 | run on 2026-11-29 and 2026-12-13, not blocked | no holder; `display-manager` and other compositors inactive | 2026-11-29, [2026-12-13](observed/rk3588-metrics-2026-12-13.md), observed 2026-11-29 and 2026-12-13 |
+| i.MX8MP Armadillo X2 | no X-04 run recorded | OpenRC, no `systemctl`, no compositor; guard printed `DISPLAY-GUARD none` | page, observed 2026-12-11. Not blocked by evidence: not measured |
 | i.MX95 | no X-04 run recorded | `weston.service` found by `detect` (in CANDIDATES) | [page](board-regression-imx95-2026-12-03.md), observed 2026-12-03. Not measured; its M1 figures come later per `board-metrics.md` |
-| Verdin AM62P | no X-04 run recorded | the panel shows the `slint-fx-demo` Docker container holding `card0`; no display unit, guard printed `DISPLAY-GUARD none` | [page](board-regression-verdin-am62p-2026-12-13.md), observed 2026-12-13. A container holds master, so a guarded run would not stop it: inferred 2026-12-13, not measured |
+| Verdin AM62P | no X-04 run recorded | the panel shows the `slint-fx-demo` Docker container holding `card0`; no display unit, guard printed `DISPLAY-GUARD none` | page, observed 2026-12-13. A container holds master, so a guarded run would not stop it: inferred 2026-12-13, not measured |
 
 The i.MX8MP X2 observed pages (`docs/observed/imx8mp-x2-*`) hold harness and
 scenario logs, not an `m2scene` X-04 session (read from source 2026-12-13). The

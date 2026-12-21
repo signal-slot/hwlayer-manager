@@ -1,12 +1,12 @@
 # Board regression run: STM32MP257F-DK (STM32MP257, LTDC), no capture, observed 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the third X-05 board regression run on the STM32MP257F-DK, a rerun at the
 integration tip compared with the second one
-([`board-regression-stm32mp257f-dk-2026-12-12.md`](board-regression-stm32mp257f-dk-2026-12-12.md),
+(`board-regression-stm32mp257f-dk-2026-12-12.md`,
 baseline
-[`stm32mp257f-dk-2026-12-12.baseline`](board-regression/stm32mp257f-dk-2026-12-12.baseline)).
+`stm32mp257f-dk-2026-12-12.baseline`).
 It was made with [`scripts/board-regression.sh`](../scripts/board-regression.sh)
 (method and pass rule: [`board-regression.md`](board-regression.md); wrapper:
 [`scripts/board-regression-README.md`](../scripts/board-regression-README.md)) on rows

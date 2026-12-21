@@ -1,5 +1,7 @@
 # Fixed-harness baseline: pre-fix figures of the Pi 5, reTerminal and STM32MP257F-DK, and the 2026-12-14 runner method (host-only reference, 2026-12-15)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Three boards are about to get their first fixed-harness libliftoff crosscheck reruns: the Raspberry Pi 5 (BCM2712 / HVS6), the Seeed reTerminal CM4 (BCM2711 / HVS5) and the STM32MP257F-DK (ST LTDC). The harness fixes are L-a (opt-in composition layer in `driver_real`), L-b (per-topology edge rule in the fake model) and L-c (per-plane scaling limits in `real`), in repository commit `244c36078083` and later, plus the new opt-in `liftoff-modeset on` for the DK. This page gathers, in one place, the figures a rerun will be compared against, and the exact runner invocation of the 2026-12-14 plain and comp fixed-harness runs, so the new runs can repeat it.
 
 **Host-only page. Every figure is copied from an existing page; nothing was measured, no board or device was used, and no existing page was changed.** The comparison note of 2026-12-14 is not changed, and the new comparison note is another item's.
@@ -10,9 +12,9 @@ Tags: every figure keeps the tag of the page and section it is copied from, writ
 
 | Short name | Page |
 | --- | --- |
-| Pi5-b | [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md) (rerun of 2026-12-03); Pi5-a: [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md) |
-| RT | [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) |
-| DK | [`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md) |
+| Pi5-b | `liftoff-board-rpi5-rerun-2026-12-03.md` (rerun of 2026-12-03); Pi5-a: `liftoff-board-rpi5-2026-11-29.md` |
+| RT | `liftoff-board-reterminal-2026-12-14.md` |
+| DK | `liftoff-board-stm32mp257f-dk-2026-12-13.md` |
 | cmp-12-13, cmp-12-14 | [`liftoff-board-comparison-2026-12-13.md`](liftoff-board-comparison-2026-12-13.md), [`liftoff-board-comparison-2026-12-14.md`](liftoff-board-comparison-2026-12-14.md) |
 | OK3572-C-b | [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) |
 | T6-c | [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) |

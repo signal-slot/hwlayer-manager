@@ -1,5 +1,7 @@
 # KVM capture outcomes across the farm's boards (X-05)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29, refreshed 2026-12-08. **Host-only desk comparison.** It reads the repository's own records and takes no new
 measurement and no device access. Tags: **read from source** (a repository file says it, with its date) and
 **inferred** (a conclusion drawn here, not observed). Nothing here is a board measurement. It counts toward none

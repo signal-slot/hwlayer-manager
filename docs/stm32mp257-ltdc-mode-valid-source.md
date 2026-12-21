@@ -1,6 +1,8 @@
 # STM32MP257 LTDC: mode_valid, pixel clock limits and the mode list, read from source (A5 baseline)
 
-Date of writing: 2026-11-28. **Nothing here is a board result and no board was touched.** Every claim carries a tag: **read from source** (stated by kernel code) or **inferred** (a conclusion drawn from it). The observed A5 result is not restated as new evidence; it lives in [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) (and the earlier run in [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md)).
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Date of writing: 2026-11-28. **Nothing here is a board result and no board was touched.** Every claim carries a tag: **read from source** (stated by kernel code) or **inferred** (a conclusion drawn from it). The observed A5 result is not restated as new evidence; it lives in `stm32mp257-board-scenarios-2026-11-28-trace.md` (and the earlier run in [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md)).
 
 ## Sources and an honest limit
 

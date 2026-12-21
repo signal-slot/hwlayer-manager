@@ -1,6 +1,6 @@
 # STM32MP257F-DK: A4 lease-loss repeated 25 times at `355baf17`, observed 2026-12-12
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 ## Purpose
 
@@ -9,7 +9,7 @@ board with `VERDICT revoke FAIL buffer 2 released after the revocation but was n
 screen` (`on_screen=3,6`, `released=2,5,3,6`), reported to plan 461 — observed
 2026-12-08 ([`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)).
 On 2026-12-11 at `73af7b2` it passed in the only A4 run of that session — observed
-2026-12-11 ([`board-regression-stm32mp257f-dk-2026-12-11.md`](board-regression-stm32mp257f-dk-2026-12-11.md),
+2026-12-11 (`board-regression-stm32mp257f-dk-2026-12-11.md`,
 section "A4 lease-loss: the 2026-12-08 FAIL did not recur"). This page repeats row A4
 alone, with `--trace`, 25 times at the current `main` to find out whether the FAIL is
 intermittent or gone.

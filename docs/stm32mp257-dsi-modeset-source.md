@@ -1,5 +1,7 @@
 # STM32MP257 DSI host glue: modeset path, read from one pinned source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date of reading: 2026-11-29. **Nothing here is a board measurement and no board was touched.** Every row is tagged **read from source** or **inferred**. The glue file was read in full, and the Synopsys core `dw-mipi-dsi.c` where the glue calls into it (bridge enable/disable order, `mode_set`, `mode_valid`). The DRM bridge-chain core (`drm_bridge.c`) was not read.
 
 ## Pinned source

@@ -1,6 +1,6 @@
 # RK3588: the buffer modifier Mesa gives a Wayland EGL client, read from source
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Written 2026-12-19 for plan #472, item `mesa-modifier-note`. Host only: no board
 was used, no client or compositor was run, and **nothing here is a measured
@@ -17,7 +17,7 @@ nothing here counts toward M1-M3.
 | Fact | Value | Tag |
 |---|---|---|
 | Mesa on the NanoPC-T6 | Debian packages `libegl-mesa0`, `libgbm1`, `libgl1-mesa-dri`, `libglx-mesa0`, `mesa-libgallium` at **`25.0.7-2+deb13u1`** (`packages.txt` lines 11-19); `eglinfo` surfaceless: EGL driver name `panthor`, renderer `Mali-G610 (Panfrost)`, version string `Mesa 25.0.7-2+deb13u1`, `EGL_EXT_image_dma_buf_import_modifiers` present (`eglinfo.txt`) | observed 2026-12-15 |
-| Where the version is *not* recorded | `liftoff-board-nanopc-t6-2026-12-14/`, [board-regression-nanopc-t6-2026-12-15.md](board-regression-nanopc-t6-2026-12-15.md) and the look [wp5-trial-nanopc-t6-look-2026-12-19.md](wp5-trial-nanopc-t6-look-2026-12-19.md) name `mesa-utils-bin 9.0.0-2+b2` and `panthor` on card1, but no Mesa library version. The version above comes from the fence record of the same board and image | observed 2026-12-19 (look, `mesa-utils-bin` line); version source observed 2026-12-15 |
+| Where the version is *not* recorded | `liftoff-board-nanopc-t6-2026-12-14/`, `board-regression-nanopc-t6-2026-12-15.md` and the look [wp5-trial-nanopc-t6-look-2026-12-19.md](wp5-trial-nanopc-t6-look-2026-12-19.md) name `mesa-utils-bin 9.0.0-2+b2` and `panthor` on card1, but no Mesa library version. The version above comes from the fence record of the same board and image | observed 2026-12-19 (look, `mesa-utils-bin` line); version source observed 2026-12-15 |
 | Still the same Mesa on 2026-12-19 | The look says "same image as the 2026-12-13/14/15 records"; no Mesa package was re-read on 2026-12-19 | inferred from the look note |
 | Other Mesa trees on the board | A Mesa 26.2.1 source/build tree under root's home from earlier work (`wp5-trial-nanopc-t6-look-2026-12-19.txt` §2; fence record); not a Debian package. Whether the gears demos would load it (e.g. through `LD_LIBRARY_PATH`) is not recorded; this note assumes the system Mesa 25.0.7 | observed 2026-12-15 (tree exists); the assumption is inferred |
 | Mesa source read | `https://gitlab.freedesktop.org/mesa/mesa.git`, tag `mesa-25.0.7`, commit `742a20f48c59e8649533c84c4d49dd95b403f5da` (tag object `081368f8…`), shallow clone into `$CONNECTED_DEPS_DIR/mesa` on 2026-12-19. Upstream only: the Debian revision `2+deb13u1` patches were **not read** | read from source |

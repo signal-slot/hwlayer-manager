@@ -1,5 +1,7 @@
 # Expected verdicts on RK3588 VOP2 (NanoPC-T6), from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-13 for item expect-rk3588 of the RK3588 libliftoff board cross-check (WP5-04 / WP5-06).
 **A prediction read from repository pages and from the recorded observations they carry. No board was used for
 this page, nothing was run, and no hardware claim is made.** The board run triages its results against
@@ -18,7 +20,7 @@ structure: [`liftoff-board-expect-bcm2711-source.md`](liftoff-board-expect-bcm27
 ## 0. Provenance and tags
 
 - **Kernel.** The board ran `6.18.55-current-rockchip64` (observed 2026-12-12,
-  [`board-regression-nanopc-t6-2026-12-12.md`](board-regression-nanopc-t6-2026-12-12.md): driver `rockchip`,
+  `board-regression-nanopc-t6-2026-12-12.md`: driver `rockchip`,
   connector `HDMI-A-1`, CRTC 81, 1920x1080). The source pages read mainline `v6.18`
   (`7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the stable `v6.18.55` differs in the layer-select and
   mixer ordering, not in the plane checks cited here, and the Armbian patch directory has no VOP2 patch
@@ -37,7 +39,7 @@ structure: [`liftoff-board-expect-bcm2711-source.md`](liftoff-board-expect-bcm27
   ([`rk3588-vop2-session-sweep-2026-11-28.md`](rk3588-vop2-session-sweep-2026-11-28.md), SW), the rotation set of
   2026-11-28 (RO), the downscale ladder of 2026-12-07 (DS), the zpos probe of 2026-11-28 and the commit session of
   2026-11-30 (summarised in [`rk3588-vop2-session-summary-2026-12-08.md`](rk3588-vop2-session-summary-2026-12-08.md), SU),
-  and the TEST_ONLY order of work in [`rk3588-commit-session-predictions.md`](rk3588-commit-session-predictions.md) (CP, which
+  and the TEST_ONLY order of work in `rk3588-commit-session-predictions.md` (CP, which
   predicts overlay-flip behaviour and is not about layer sets, so no frame row rests on it).
 - **Host results**: [`liftoff-crosscheck-report.md`](liftoff-crosscheck-report.md) (XR), on the probe
   fixture `rk3588-probe` and the hand-written `topologies/rk3588.xcheck`: rows S7-3, S7-10, S7-12, S7-14 and S7-1.

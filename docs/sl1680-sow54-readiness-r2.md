@@ -1,7 +1,9 @@
 # SL1680 (Synaptics Astra): readiness against SoW §5.4 and the porting checklist, revision 2
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-03, host only. **No board and no KVM was touched by this page.** It re-reads three merged pages and states
-nothing that is not on them. It revises [`sl1680-sow54-readiness.md`](sl1680-sow54-readiness.md) ("r1", not edited).
+nothing that is not on them. It revises `sl1680-sow54-readiness.md` ("r1", not edited).
 
 **Scope.** SL1680 is **not listed in SoW §5.4**. This page counts toward **none of M1, M2 or M3**. It **makes no backend
 decision** (section "No backend decision"). It ticks porting-checklist steps only where a dated observed line meets that

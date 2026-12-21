@@ -1,6 +1,6 @@
 # Armadillo-X2 HDMI sink recheck: runbook and decision rule
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is a **step list and decision rule for a later board session** that rechecks whether
 `HDMI-A-1` of the Armadillo-X2 (i.MX8M Plus, LCDIFv3, `imx-drm` on `card1`) has a sink:
@@ -41,7 +41,7 @@ or credential goes into any file, log or commit; every fetched file passes throu
 | Fact | Tag | Source |
 | --- | --- | --- |
 | On 2026-11-28 HDMI-A-1 (connector 41) was `connected`, enabled, DPMS On, link Good, 15 modes, 1920x1080@60 active on CRTC 37, EDID 256 bytes; the sink is the NanoKVM (the mode list comes from its EDID: inferred from the farm wiring) | observed 2026-11-28 | [`imx8mp-x2-board.md`](imx8mp-x2-board.md) |
-| From 2026-12-08 on, every session read HDMI-A-1 `disconnected`, `disabled`, 0 modes, EDID 0 bytes | observed 2026-12-11, 2026-12-13, 2026-12-14 | [`board-regression-armadillo-x2-2026-12-11.md`](board-regression-armadillo-x2-2026-12-11.md), [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-12-13.md), [`armadillo-x2-crtc-preflight-2026-12-14.md`](armadillo-x2-crtc-preflight-2026-12-14.md) |
+| From 2026-12-08 on, every session read HDMI-A-1 `disconnected`, `disabled`, 0 modes, EDID 0 bytes | observed 2026-12-11, 2026-12-13, 2026-12-14 | `board-regression-armadillo-x2-2026-12-11.md`, [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-12-13.md), [`armadillo-x2-crtc-preflight-2026-12-14.md`](armadillo-x2-crtc-preflight-2026-12-14.md) |
 | The HDMI TX interrupt counted 0 for the whole boot, and a reversible `detect` re-probe left every value unchanged | observed 2026-12-13 | no-sink page, `recheck-2026-12-13.txt` |
 | The 2026-12-14 recheck (a newer boot) read the same values | observed 2026-12-14 | `recheck-2026-12-14.txt` |
 | The 2026-12-20 recheck read HDMI-A-1 `connected` again and ran A1-A6 (every row FAIL on the one-plane CRTC); why HPD came back is unknown | observed 2026-12-20 | [`board-regression-armadillo-x2-2026-12-20.md`](board-regression-armadillo-x2-2026-12-20.md) |

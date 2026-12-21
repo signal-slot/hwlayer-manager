@@ -1,5 +1,7 @@
 # Porting checklist: bringing the DRM backend up on a new non-NXP SoC
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29, host only. **Nothing here is a new measurement and no board was touched.** The checklist is
 distilled from the merged STM32MP257F-DK (ST LTDC, `stm` DRM driver) documents. Every STM32MP257 answer below is
 copied from the document it links, with that document's tag and date. Where a document does not say, this file says
@@ -42,7 +44,7 @@ document that holds it.
 | How | ssh only; stop the compositor and its seat daemon only for the run, restore them, and check `systemctl is-active` prints `active` twice; binaries to `/tmp` on the board and removed afterwards; record host UTC times because the board clock is not NTP-synchronised |
 | STM32MP257 answer | Done this way on every session. Weston (`weston-graphical-session`, `seatd-weston`) was stopped for the run and started again; `is-active` printed `active` twice, again 11 s later in the second scenario run. No reboot, flashing, boot-media, U-Boot, DRM, udev or seat change, no module load. The board clock was about 10 h behind the host |
 | Tag | observed 2026-11-28 (scenario run); observed 2026-11-27 (sessions A, B) |
-| Source | [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) ("Tags, clock and conditions") |
+| Source | `stm32mp257-board-scenarios-2026-11-28-trace.md`, [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), [`stm32mp257-ltdc-session-2026-11-28.md`](stm32mp257-ltdc-session-2026-11-28.md) ("Tags, clock and conditions") |
 
 ## Step 1: build and run on the board
 
@@ -52,7 +54,7 @@ document that holds it.
 | How | Cross-build static musl binaries on the host: `scripts/cross-aarch64.sh` (see [`../scripts/cross-aarch64.sh`](../scripts/cross-aarch64.sh)), or `cargo build --release --target aarch64-unknown-linux-musl -p composition-drm --example ... --config 'target.aarch64-unknown-linux-musl.linker="rust-lld"'` with Rust's own linker and no C toolchain |
 | STM32MP257 answer | The `rust-lld` command line built `probe` and `twoplane`, which ran unchanged. The scenario run built the harness with `scripts/cross-aarch64.sh -p composition-drm-harness --bin drm-harness` and ran it unchanged |
 | Tag | observed 2026-11-27 (examples); observed 2026-11-28 (harness) |
-| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) |
+| Source | [`docs/platform-capabilities.md` (STM32MP257 section)](platform-capabilities.md#stm32mp257-ltdc) ("How it was run"), `stm32mp257-board-scenarios-2026-11-28-trace.md` |
 
 ## Step 2: driver, kernel and mode
 
@@ -193,7 +195,7 @@ document that holds it.
 | STM32MP257 answer | Third run, main `eee299cb`: A1 startup, A2 steady state, A3 stop/restart, A5 modeset and A6 display recovery PASS; A4 lease loss FAILs (exit status 1; `VERDICT revoke FAIL buffer 2 released after the revocation but was not on screen`, the same in three A4-only reruns). Every trace file parsed (`failed=0`) and the cross-check raised no mismatch. For example A2: 1800 commits, 1800 latched, 3598 released, 0 dropped; A4: 60 commits, 120 released, `device_lost` 1; A5: 111 commits, 111 latched, 218 released; A6: 358 commits (357 ok, 1 error), 357 latched, 710 released. The A3 KILL trace holds the header only, because a SIGKILLed process did not flush. Pictures: not observed (KVM capture failed). History: the second run (2026-11-28) had A1-A5 PASS and A6 FAIL, with A4 PASS and the same A2, A4 and A5 counts |
 | 2026-12-19 rerun | A6 and A4 rerun with `--trace` on the STM32MP257F-DK at `48b25535`: A6 PASS (`Platform(13)` at validate, `Rejected` at commit, no `DeviceLost`, last frame 5,6 kept `Scanning`), A4 PASS (`released=3,6`; the 2026-12-08 FAIL did not recur, cause still unexplained). Picture leg NOT-RUN (KVM away). Pages: [STM32MP257F-DK](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19.md), [reTerminal](board-scenarios-a4-a6-reterminal-2026-12-19.md) (A6 and A4 PASS at `9db962f`) |
 | Tag | observed 2026-12-08 (third run); observed 2026-11-28 (second run); observed 2026-12-19 (A6/A4 rerun) |
-| Source | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md), [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md), [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) |
+| Source | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md), `stm32mp257-board-scenarios-2026-11-28-trace.md`, [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) |
 
 ## Pitfalls seen on the STM32MP257
 
@@ -203,7 +205,7 @@ document that holds it.
    connector's interface and id. The second run printed `connector=HDMI-A-1` and A5 ran and PASSed (observed
    2026-11-28). Check on a new SoC that the harness connector name matches the kernel's, before reading a BLOCKED row
    as a hardware limit. See [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) (bug 1) and
-   [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
+   `stm32mp257-board-scenarios-2026-11-28-trace.md`.
 2. **KVM capture failed in every session.** The NanoKVM's MCP server failed to connect with an HTTP 404 from its
    relay at the start of each session; no screenshot tool was registered. An unauthenticated read of the KVM's front
    page answered HTTP 200 and its MJPEG stream endpoint HTTP 401, so the unit is up and a frame needs a credential
@@ -215,9 +217,9 @@ document that holds it.
    the first attempt failed at `validate` (errno 13) and the second at `commit` (errno 22). Whether the engine or the
    check is wrong is **not decided** in that document, and whether it is specific to LTDC is not known (observed
    2026-11-28). The 2026-12-08 rerun (main `eee299cb`) PASSed A6 after the scenario check change (`still_busy` no longer fails the row); the engine side is as before, with buffers 7 and 8 staying `Scanning`, and whether the engine should release them was decided 2026-12-19: **keep them `Scanning` after a refused commit, release them at the next successful latch** ([decision](stm32mp257-q07-refused-commit-decision.md), read from source; pinned by host tests [`q07_refused_commit_after_loss.rs`](../crates/composition-core/tests/q07_refused_commit_after_loss.rs), [`q07_refused_commit_edges.rs`](../crates/composition-core/tests/q07_refused_commit_edges.rs) (composition-core stub backend), [`q07_master_back_release.rs`](../crates/composition-fake/tests/q07_master_back_release.rs), [`q07_master_back_release_bcm2711.rs`](../crates/composition-fake/tests/q07_master_back_release_bcm2711.rs) (composition-fake, MODELLED)). The 2026-12-19 reruns on the STM32MP257F-DK ([page](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19.md)) and the reTerminal ([page](board-scenarios-a4-a6-reterminal-2026-12-19.md)) again PASS A6 and keep the last frame; the release at the next latch is not shown on any board (the harness restarts with a new engine), host-tested only (observed 2026-12-19). The same rerun FAILs A4 (lease loss), which PASSed on 2026-11-28 and 2026-11-29; the harness/scenario work owns that defect and it is not fixed here (observed 2026-12-08, [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). Run A6 early on a new SoC; do not read a PASS of A1-A5 as proof of recovery. See
-   [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) ("A6 recovery").
+   `stm32mp257-board-scenarios-2026-11-28-trace.md` ("A6 recovery").
 4. **A3 SIGTERM exit code changed between runs.** 143 in the first run (no handler); 0 in the second, where the
-   harness handles SIGTERM (both observed 2026-11-28, [first](stm32mp257-board-scenarios.md), [second](stm32mp257-board-scenarios-2026-11-28-trace.md)).
+   harness handles SIGTERM (both observed 2026-11-28, [first](stm32mp257-board-scenarios.md), second).
    The 2026-12-08 rerun again recorded TERM exit 0 and KILL exit 137 (observed 2026-12-08, [record](stm32mp257-board-scenarios-2026-12-08.md); the
    file's `host_start=` lines show 2026-12-05 because the board clock is not NTP-synchronised). The 2026-11-29 A6 record
    ([`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md)) shows A3 PASS but gives no exit code.

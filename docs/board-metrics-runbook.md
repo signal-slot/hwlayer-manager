@@ -1,6 +1,6 @@
 # Board metrics: session runbook
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 **These board figures sit outside the milestones. They say nothing about
 M1, M2 or M3.** A session that follows this runbook does not pass or fail a
@@ -23,9 +23,9 @@ RK3588 (NanoPC-T6, 2026-11-29 and 2026-12-13) and RK3572 (OK3572-C,
 2026-12-13, exit 2: weston holds DRM master) have since had sessions under
 this runbook (the guarded rerun of the RK3572 with `-g`, see hard rule 1, is
 future work, not done as of 2026-12-13):
-[rk3588 2026-11-29](observed/rk3588-metrics-2026-11-29.md),
+rk3588 2026-11-29,
 [rk3588 2026-12-13](observed/rk3588-metrics-2026-12-13.md),
-[rk3572 2026-12-13](observed/rk3572-ok3572-c-metrics-2026-12-13.md).
+rk3572 2026-12-13.
 
 ## Hard rules (inferred: session rules of this plan)
 

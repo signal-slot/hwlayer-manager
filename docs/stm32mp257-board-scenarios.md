@@ -1,8 +1,10 @@
 # STM32MP257F-DK board scenarios A1-A5: observed 2026-11-28
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One board session on the STM32MP257F-DK (ST LTDC, `stm` DRM driver, HDMI sink at 1920x1080), observed 2026-11-28 over ssh only, running rows A1-A5 of [`board-scenarios.md`](board-scenarios.md) with the repository's runner [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over the `tools/drm-harness` binary. The method is the one in [`linux-board-scenarios.md`](linux-board-scenarios.md) (read only); this page holds the results for this board until they are folded into `board-scenarios.md` and `platform-capabilities.md`.
 
-A newer run of rows A1-A6 with `--trace` on current main (A5 modeset PASS, connector-name bug gone, A6 FAIL) is in [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
+A newer run of rows A1-A6 with `--trace` on current main (A5 modeset PASS, connector-name bug gone, A6 FAIL) is in `stm32mp257-board-scenarios-2026-11-28-trace.md`.
 
 A re-run of A1-A6 with `--trace` on main `52dbfb7` (observed 2026-11-30 host UTC, board clock 2026-11-29; A5 modeset PASS, connector-name bug gone, A6 display-recovery FAIL in the script row of the `52dbfb7` script, harness `VERDICT recovery PASS`) is in [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md).
 

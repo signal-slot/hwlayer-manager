@@ -1,6 +1,6 @@
 # WP5 trial: OK3572-C (RK3572, VOP2) capability data and scenes (host inputs)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Written 2026-12-20 for a later WP5 compositor trial (`docs/wp5-compositor-trial-plan.md`) on the OK3572-C. Host only: no board was touched, nothing was run on Weston, no timing, no hardware milestone claimed. Portability evidence only; nothing here counts toward M1, M2 or M3.
 

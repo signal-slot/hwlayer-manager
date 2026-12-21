@@ -1,5 +1,7 @@
 # Rules of the test-commit model (notes for `src/model.rs`)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-28 for item xc-model. **Notes, not code, and no hardware claim.** The model is a fake kernel over *recorded or synthetic* topologies; what it accepts or rejects says nothing about a board. Every report line carries the `origin` of its input (design section 5).
 
 Source: `docs/libliftoff-crosscheck.md` (the "design"), read at tip `d028587`. `§` = design section. The design's own list of model checks is §6, paragraph "The test-commit model". Where the design names no rule the entry is marked **open**: the implementer decides, writes the decision into a code comment, and tells the report author.

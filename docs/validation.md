@@ -1,5 +1,7 @@
 # Validation: how to check each SoW §10 bullet today
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: written 2026-11-29 from the tree at commit `b536b1edd290`; links and claims rechecked
 2026-11-30 against main at `35b7b401a5ae` and again 2026-12-07 against main at `35e3a3ba90f8`.
 **No new hardware result is claimed.** Nothing was run on a board for this page, and the commands
@@ -172,7 +174,7 @@ page repeats nothing beyond which rows ran and when.
   [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (the file name keeps
   2026-11-28, the date of the original runs that page says it replaced and does not use).
 - observed 2026-11-28: A1 to A6 with `--trace` on an STM32MP257F-DK, in
-  [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md).
+  `stm32mp257-board-scenarios-2026-11-28-trace.md`.
   That page records A6 (display recovery) as FAIL and A5 as PASS on that run; read it for the
   reason.
 - observed 2026-12-08: A1 to A6 with `--trace` on an STM32MP257F-DK at main `eee299cb`, in
@@ -210,7 +212,7 @@ Host only: the fake-backend tests and the parser tests. Board runs with trace on
 2026-11-28, the STM32MP257F-DK session above records that every trace file parsed strictly
 (`trace-check` exit 0) and that the runner's cross-check of trace counts against the harness records
 found no mismatch (read it in
-[`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md)).
+`stm32mp257-board-scenarios-2026-11-28-trace.md`).
 Traces through the C ABI: not measured on this page; see [`testing.md`](testing.md) §4. Audit of this
 bullet: [`sow-linux-quality-audit.md`](sow-linux-quality-audit.md) rows `10-4a` to `10-4f`.
 

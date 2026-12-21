@@ -1,5 +1,7 @@
 # i.MX8M Plus HDMI TX: how "connected" and the EDID are decided (vendor 6.12), read from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-12-13. **Host only. No board was touched and nothing here was
 measured.** Every claim is tagged `read from source` (file, function and line
 at a pinned commit) or `inferred`. The only `observed` lines quote earlier
@@ -9,7 +11,7 @@ M2 or M3 claim.**
 Why it exists: on the Armadillo X2 `HDMI-A-1` was `connected` at
 1920x1080@60 on 2026-11-28 ([`imx8mp-x2-board.md`](imx8mp-x2-board.md)), and
 has read `disconnected` with a 0-byte EDID since 2026-12-08 (observed
-2026-12-11, [`board-regression-armadillo-x2-2026-12-11.md`](board-regression-armadillo-x2-2026-12-11.md);
+2026-12-11, `board-regression-armadillo-x2-2026-12-11.md`;
 observed 2026-12-13, [`fences/release-producer-armadillo-x2-2026-12-13.md`](fences/release-producer-armadillo-x2-2026-12-13.md)).
 This page says what the kernel code does between the HDMI pad and sysfs, so
 that the on-board checks at the end can tell the causes apart.

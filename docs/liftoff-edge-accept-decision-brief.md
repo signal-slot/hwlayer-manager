@@ -1,5 +1,7 @@
 # Decision brief: `edge=accept` in the committed board frame files
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date written: 2026-12-15; §3.1, §6 and §7 updated 2026-12-15 with the four host replays of that day. For: the owner of `tools/liftoff-crosscheck/frames/board/*.xcheck`.
 
 Status: **a decision brief, not a decision.** Portability evidence only; no M1, M2 or M3 claim. Nothing was run for this page and no frame, topology or other page was changed; it only reads the repository and the cited pages. Tags: **read from source** = read in the file cited (path:line); **observed (board, date)** = copied from the cited page, which observed it; **inferred** = this page's reading.

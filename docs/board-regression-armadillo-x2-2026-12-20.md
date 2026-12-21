@@ -1,6 +1,6 @@
 # Board regression run: Armadillo-X2 (i.MX8M Plus, LCDIFv3), HDMI sink back, rows FAIL on the plane limit, observed 2026-12-20
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the second X-05 board regression run on the Atmark Techno Armadillo-X2, and the sink recheck
 that [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-12-13.md) and
@@ -8,7 +8,7 @@ that [`armadillo-x2-hdmi-no-sink-2026-12-13.md`](armadillo-x2-hdmi-no-sink-2026-
 It was made with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass rule:
 [`board-regression.md`](board-regression.md)) on rows A1-A6 of [`board-scenarios.md`](board-scenarios.md),
 with `scripts/board-scenarios.sh --trace` over `drm-harness` on the board, judged on the host. It compares
-with the 2026-12-11 run ([`board-regression-armadillo-x2-2026-12-11.md`](board-regression-armadillo-x2-2026-12-11.md), not edited).
+with the 2026-12-11 run (`board-regression-armadillo-x2-2026-12-11.md`, not edited).
 
 **HDMI-A-1 is `connected` again (1920x1080, 15 modes, EDID 256 bytes) and the NanoKVM shows the board's console.
 Every row still FAILs, now for a different reason: the LCDIFv3 CRTC has one primary plane, so the harness could not

@@ -1,5 +1,7 @@
 # WP5 trial: Raspberry Pi 5 (BCM2712) capability data and scenes
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-20 for `docs/wp5-compositor-trial-plan.md` §5 (secondary board). Host only: no board was touched, nothing was run on a compositor, no timing, no hardware milestone claimed. The trial itself is **blocked by image** (no compositor installed, observed 2026-12-19, [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md); request: [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md)). These files let the trial run the day an image has one.
 
 Tags: **observed (date)**, **read from source**, **inferred**, **not measured**.
@@ -18,7 +20,7 @@ Files, all in `crates/composition-fake/tests/data/trial-scenes/`: `bcm2712-rpi5.
 | NV12 and RGB formats on every plane, linear | [`bcm2712-yuv-planes-source.md`](bcm2712-yuv-planes-source.md) Y1-Y4, Y10 | read from source |
 | No SAND128/SAND256 in the file (the probe prints no modifiers) | same Y7-Y9 | read from source; gap in the data |
 | 600 MHz per HDMI port: does not bind at 1080p60 | [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md) H1-H2 | read from source |
-| Edge rule accept | [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md) | observed 2026-11-29 |
+| Edge rule accept | `liftoff-board-rpi5-2026-11-29.md` | observed 2026-11-29 |
 
 Not expressible: LBM (64 handles) and UPM (32) budgets, the dlist cap ([`bcm2712-dlist-limits-source.md`](bcm2712-dlist-limits-source.md), size value still open), scaling limits (the file says `scaling=none`, so advise refuses any scaled layer), the 40 planes outside the 16-plane cut view, and the Cursor-type plane of CRTC 0 (S8). Output id 94 is the one recorded active CRTC; which of pv0/pv1 it is, is not recorded.
 

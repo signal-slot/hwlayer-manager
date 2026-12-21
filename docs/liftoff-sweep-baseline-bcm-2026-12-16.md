@@ -1,5 +1,7 @@
 # Generated sweep frames, host baseline for the BCM boards (Pi 5, Pi 4, reTerminal CM4), 2026-12-16
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the host baseline for the generated sweep frames of WP5-04 (the open item "the generated frames on a board", `docs/open-issues.md`; `liftoff-board-comparison-2026-12-03.md` §3). It is portability evidence for planning board runs. It uses no device, runs only the fake driver on a host, and makes no M1, M2 or M3 claim and no hardware claim. The board runs of the plan regenerate the same files on their own machine and compare them with the sha256 below.
 
 Origin tags: **observed host (2026-12-16)** is a host run of this page; **read from source** is read in the file named; **inferred** is an own conclusion, not run.

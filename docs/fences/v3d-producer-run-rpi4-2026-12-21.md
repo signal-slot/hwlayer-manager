@@ -1,12 +1,12 @@
 # v3d producer fence rerun on the Raspberry Pi 4 with the fixed F2 judge, observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 4 (V3D 4.2, vc4 display),
 built from a tree that contains commit `2048e55a` (`drm-harness: F2 order judge
 compares like with like and names the broken pair`). The previous run,
-[`v3d-producer-run-rpi4-rerun-2026-12-19.md`](v3d-producer-run-rpi4-rerun-2026-12-19.md),
+`v3d-producer-run-rpi4-rerun-2026-12-19.md`,
 gave F2 FAIL 17 of 20 under the old judge. The Pi 5 run with the fixed judge is
 [`v3d-producer-run-rpi5-2026-12-20.md`](v3d-producer-run-rpi5-2026-12-20.md).
 Every result below was observed 2026-12-21 (board `date -u` about 07:36 UTC, the

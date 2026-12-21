@@ -1,6 +1,6 @@
 # Board frames
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Frame files for the real-device cross-check (`docs/wp5-04-crosscheck-plan.md`
 section 3.3, section 5 item 2). They are `xcheck 1` files like

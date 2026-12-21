@@ -1,5 +1,7 @@
 # ADV7535 bridge (adv7511 driver): modeset, hotplug detect and connector naming, read from one pinned source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date of reading: 2026-11-29. **Nothing here is a board measurement and no board was touched.** Every row is tagged **read from source** (stated by the code read) or **inferred** (a conclusion drawn from it). EDID reading and the mode list are left to `docs/stm32mp257-adv7535-edid-source.md` and are not covered here.
 
 ## Pinned source

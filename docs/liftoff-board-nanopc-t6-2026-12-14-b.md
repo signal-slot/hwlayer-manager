@@ -1,8 +1,8 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), fixed-harness rerun, 2026-12-14 (session b)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
-This page reruns the RK3588 cross-check of [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md) ("the 2026-12-13 page") with the harness fixed for the three gaps found on the OK3572-C ([`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) §L-a, §L-b, §L-c):
+This page reruns the RK3588 cross-check of `liftoff-board-nanopc-t6-2026-12-13.md` ("the 2026-12-13 page") with the harness fixed for the three gaps found on the OK3572-C (`liftoff-board-ok3572-c-2026-12-13.md` §L-a, §L-b, §L-c):
 - **L-a**: an opt-in libliftoff composition layer in `driver_real` (`liftoff-composition-layer on`, [`tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`](../tools/liftoff-crosscheck/c/real/PROTOCOL-real.md), "Composition-layer opt-in");
 - **L-b**: a per-topology edge rule in the fake model (`profile <name> edge=strict|clip|accept`, [`tools/liftoff-crosscheck/notes/model-rules.md`](../tools/liftoff-crosscheck/notes/model-rules.md) R7a);
 - **L-c**: per-plane scaling limits in `liftoff-crosscheck real` (the `scaling=` header field is now `<plane-id>=<limits>,…`).

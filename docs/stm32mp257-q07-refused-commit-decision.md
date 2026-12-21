@@ -1,5 +1,7 @@
 # Q-07 decision: buffers after a refused commit that follows a lease or master loss (2026-12-19)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Portability evidence only, never counts toward M1, M2 or M3. This page is a decision record from reading source and the merged 2026-12-08 board record. It ran nothing and touched no board. Tags: **read from source** (file:line at the tip this page was written on), **observed (date, page)** (taken from a merged page, not re-run here), **inferred**.
 
 ## Decision
@@ -21,7 +23,7 @@ The current code already does this (see below); **no code change is needed** (re
 
 - A6 on the STM32MP257F-DK (LTDC): script PASS, harness `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 177 commits`; `still_busy=7,8 last_shown=7,8 not_released=-` (**observed 2026-12-08**, [board scenarios 2026-12-08](stm32mp257-board-scenarios-2026-12-08.md), A6 summary line and A6 table row).
 - The commit after `master_back` was `Rejected`, with no `DeviceLost`; buffers 7 and 8 stayed `Scanning` (**observed 2026-12-08**, same page, as carried in Q-07 of [open questions](stm32mp257-open-questions.md)). This matches the KEEP behaviour in reasoning 1-2.
-- The earlier FAILs (2026-11-28, 2026-11-29) were at least partly a too strict check (**observed**, [A6 fail analysis](stm32mp257-a6-fail-analysis.md), [A6 recovery analysis](stm32mp257-a6-recovery-analysis.md) C1; see also [A6 compare](a6-recovery-compare.md)).
+- The earlier FAILs (2026-11-28, 2026-11-29) were at least partly a too strict check (**observed**, A6 fail analysis, A6 recovery analysis C1; see also [A6 compare](a6-recovery-compare.md)).
 - A4 (lease revocation) on the same board reported `DeviceLost` with 0 commit-like records after it (**observed 2026-11-28**, via C2 of the analysis page).
 
 ## What is NOT shown

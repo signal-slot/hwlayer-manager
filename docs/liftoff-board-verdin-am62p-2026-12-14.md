@@ -1,12 +1,12 @@
 # libliftoff cross-check on a real kernel: Verdin AM62P (TI tidss, A53 Linux path), 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on the Toradex Verdin AM62P (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
 It compares `composition_core::advise`, `planner::plan` + `Engine::validate` and libliftoff (`driver_real`) against the Linux `tidss` driver on `/dev/dri/card0`, under Torizon OS, on the board's A53 cores.
 The display path is the DSS video port to the LVDS-1 panel, 1024x600.
 It ran once on the leased board on 2026-12-14 (host UTC, board clock in step with the host), with the frame file `tools/liftoff-crosscheck/frames/board/verdin-am62p.xcheck` (35 frames).
-It follows the model of [`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md) and [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md). The board handling follows [`board-regression-verdin-am62p-2026-12-13.md`](board-regression-verdin-am62p-2026-12-13.md).
+It follows the model of `liftoff-board-stm32mp257f-dk-2026-12-13.md` and `liftoff-board-nanopc-t6-2026-12-13.md`. The board handling follows `board-regression-verdin-am62p-2026-12-13.md`.
 
 **This is A53 portability evidence only. It is never M3 evidence:** M3 is the AM62P R5F path (remoteproc, yakogl, the M3-03 scenes), and this run used none of it. **No hardware milestone (M1, M2 or M3) is claimed.**
 

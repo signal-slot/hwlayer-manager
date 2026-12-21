@@ -1,6 +1,6 @@
 # Platform capabilities
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Status of what is known about each target, and how it was learned. Board records exist for the i.MX95 (section "i.MX95, Linux, observed on the Verdin iMX95", captured 2026-11-28), the Raspberry Pi 5 and CM4 (BCM2712, BCM2711), the STM32MP257F-DK, the Armadillo-X2 (i.MX8M Plus) and the NanoPC-T6 (RK3588), each in its own section with its dates. The TI AM62P has no board record: its section is desk research only. vkms is a software model. Rows are tagged:
 
@@ -1110,7 +1110,7 @@ Mainline Linux v6.18 (commit `7d0a66e4bb9081d75c82ec4957c50034cb0ea449`); the ru
 
 ## Rockchip RK3572 (VOP2, Forlinx OK3572-C)
 
-Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md) [`docs/board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md) and [`docs/observed/rk3572-ok3572-c-metrics-2026-12-13.md`](observed/rk3572-ok3572-c-metrics-2026-12-13.md) (board metrics, first RK3572 session under the runbook), [`docs/rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md) (first VOP2 capability session with KVM pictures), [`docs/rk3572-vop2-afbc-cursor-2026-12-14.md`](rk3572-vop2-afbc-cursor-2026-12-14.md) (real AFBC, Cluster quirk, 5-plane and cursor; commits with KVM pictures). Board addresses and credentials are not recorded.
+Forlinx OK3572-C, SoC RK3572, vendor kernel 6.12.58. Portability evidence only: nothing here is an M1, M2 or M3 claim. Pages: [`docs/rk3572-display-source.md`](rk3572-display-source.md) (read from source), [`docs/observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) (first session), [`docs/fences/in-fence-ok3572-c-2026-12-12.md`](fences/in-fence-ok3572-c-2026-12-12.md), the latest board regression run [`docs/board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md) and the latest board metrics round [`docs/observed/rk3572-ok3572-c-metrics-2026-12-14.md`](observed/rk3572-ok3572-c-metrics-2026-12-14.md), [`docs/rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md) (first VOP2 capability session with KVM pictures), [`docs/rk3572-vop2-afbc-cursor-2026-12-14.md`](rk3572-vop2-afbc-cursor-2026-12-14.md) (real AFBC, Cluster quirk, 5-plane and cursor; commits with KVM pictures). Board addresses and credentials are not recorded.
 
 ### RK3572, observed (2026-12-12)
 

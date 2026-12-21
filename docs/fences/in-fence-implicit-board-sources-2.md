@@ -1,5 +1,7 @@
 # vc4 (BCM2711, BCM2712) and mainline VOP2: implicit fences in prepare_fb on the Raspberry Pi 5, reTerminal and NanoPC-T6 kernels, read from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-12-12. Scope: what the in-fence, implicit-sync and out-fence runs of
 plan #424 on three boards can expect of their kernels, so each run has a stated
 expectation before it starts. **Nothing here was run.** No board was used and
@@ -32,7 +34,7 @@ Kernel strings are from the merged board pages, observed on 2026-12-12:
 | Board | SoC, display driver | Kernel | Page |
 | --- | --- | --- | --- |
 | Raspberry Pi 5 | BCM2712, `vc4` (compatible `brcm,bcm2712-vc6`, gen 6) | `6.18.50+rpt-rpi-2712` | [out-fence-rpi5-2026-12-12.md](out-fence-rpi5-2026-12-12.md) |
-| reTerminal (CM4) | BCM2711, `vc4` (compatible `brcm,bcm2711-vc5`, gen 5) | `6.12.47+rpt-rpi-v8` | [board-regression-reterminal-2026-12-12.md](../board-regression-reterminal-2026-12-12.md) |
+| reTerminal (CM4) | BCM2711, `vc4` (compatible `brcm,bcm2711-vc5`, gen 5) | `6.12.47+rpt-rpi-v8` | `board-regression-reterminal-2026-12-12.md` |
 | NanoPC-T6 | RK3588, mainline `rockchip` DRM, VOP2 | `6.18.55-current-rockchip64` (Armbian) | [out-fence-nanopc-t6-2026-12-12.md](out-fence-nanopc-t6-2026-12-12.md) |
 
 The compatible strings and gen values are read from source in the trees below

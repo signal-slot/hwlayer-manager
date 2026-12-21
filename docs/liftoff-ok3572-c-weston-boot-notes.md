@@ -1,5 +1,7 @@
 # OK3572-C: what is known about Weston at boot, and the read-only commands to record it (lead L-f)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Host-written notes, 2026-12-15. No board was accessed for this page. It gathers facts from the OK3572-C pages and lists the read-only commands a later board session runs for lead L-f in `liftoff-harness-leads-status.md`. It is **portability evidence only, outside milestones M1-M3; no M1, M2 or M3 claim is made.**
 
 Tags: **observed (ok3572-c, DATE)** = seen on the board that day, as the cited page records it; **read from source** = a file of this repository or the image's init script as quoted by a page; **inferred** = a conclusion, not seen; **not measured**. Figures are cited from the pages, not re-checked here.

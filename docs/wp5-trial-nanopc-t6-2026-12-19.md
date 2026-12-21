@@ -1,6 +1,6 @@
 # WP5 compositor trial on the NanoPC-T6, 2026-12-19: advice and kernel TEST_ONLY per scene, Weston blocked by image
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Record of the compositor trial of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) (§4 table, §6 evidence) on the NanoPC-T6 (RK3588, VOP2), for the part that can run on this image. Per scene: what `composition_core::advise` advises (`trial_advise`, [`wp5-trial-advise.md`](wp5-trial-advise.md)) and the kernel's atomic `TEST_ONLY` verdict on that advice. **The Weston column is blocked by image**: the board has no compositor (observed 2026-12-19, [`wp5-trial-nanopc-t6-look-2026-12-19.md`](wp5-trial-nanopc-t6-look-2026-12-19.md)), and nothing was installed (plan §7). The farm-owner request for a compositor is [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md).
 

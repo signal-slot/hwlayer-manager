@@ -1,12 +1,12 @@
 # Board regression run: Raspberry Pi 5 (BCM2712, vc4), KVM capture, observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the fifth X-05 board regression run on the Raspberry Pi 5. It reruns rows
 A1-A6 of [`board-scenarios.md`](board-scenarios.md) at the tip of `main` and compares
 the result with the latest RPi5 baseline,
-[`rpi5-2026-12-14.baseline`](board-regression/rpi5-2026-12-14.baseline) (page
-[`board-regression-rpi5-2026-12-14.md`](board-regression-rpi5-2026-12-14.md): A1-A6 all
+`rpi5-2026-12-14.baseline` (page
+`board-regression-rpi5-2026-12-14.md`: A1-A6 all
 PASS, capture kvm, at `f8f5f753`). The method is the one of 2026-12-14:
 `scripts/board-scenarios.sh --trace` over `tools/drm-harness` on the board, pictures
 from the KVM on the HDMI output during the holds, and

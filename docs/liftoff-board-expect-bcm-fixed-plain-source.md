@@ -1,13 +1,15 @@
 # Expected plain runs under the fixed harness on BCM2712 and BCM2711, from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-15 for item expect-bcm-fixed-plain. **A prediction from repository source. Nothing was run, no board was used, no hardware claim is made, and no M1, M2 or M3 claim is made.** It is portability evidence at most, and only after a board run confirms it. Every statement carries one tag: **read from source** (file, commit), **inferred** (reasoning on source or on a recorded page), or **observed (page, date)** (copied from an earlier page, not new evidence). Nothing here is observed by this note.
 
 Scope: the *plain* run (frame file unchanged, no `liftoff-composition-layer`, no modeset option) of the first fixed-harness reruns on the Raspberry Pi 5 (BCM2712) and the reTerminal CM4 (BCM2711). The comp runs have their own prediction items and are not covered here.
 
 ## 1. Sources
 
-- Pre-fix Pi 5 run: [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md) ("Pi5-rerun"), built from `447a7918e30a`.
-- reTerminal run: [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) ("RT"), built from `0d7aba9f3132` plus two new xcheck files, plain mode.
+- Pre-fix Pi 5 run: `liftoff-board-rpi5-rerun-2026-12-03.md` ("Pi5-rerun"), built from `447a7918e30a`.
+- reTerminal run: `liftoff-board-reterminal-2026-12-14.md` ("RT"), built from `0d7aba9f3132` plus two new xcheck files, plain mode.
 - Fixes, read in the tree at the tip of this item's start (`d1e77ce1`): L-a `dd9a75f4`, L-b `3dcb3ceb`, L-c `6901bda9`, all in `tools/liftoff-crosscheck/`.
 - Plane properties: the recorded `probe.txt` / `probe-raw.txt` of RT (composition-drm `probe`, observed (reterminal, 2026-12-14)); the Pi 5 has no probe file in its rerun directory, so its plane properties come from the frame file and the page (observed 2026-11-28 topology lines, read through `frames/board/rpi5-bcm2712.xcheck`).
 

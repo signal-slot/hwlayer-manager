@@ -1,5 +1,7 @@
 # Expected `liftoff-composition-layer on` result on the reTerminal (BCM2711 / vc4 HVS5), from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-15 for item `expect-bcm2711-comp` of plan #454, before the item `board-reterminal-fixed` runs the board.
 **A prediction from source. Nothing was run on a board, no board was used, and no hardware claim is made.**
 It is **portability evidence only, outside milestones M1-M3. No M1, M2 or M3 claim is made, and no hardware milestone is claimed.**
@@ -11,7 +13,7 @@ Tags: **read from source** (a file and line at a pin named below) · **inferred*
 
 | Input | Pin |
 | --- | --- |
-| Pre-fix plain run | [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) and its `liftoff.out`: kernel `6.12.47+rpt-rpi-v8` (package `1:6.12.47-1+rpt1`), CRTC 102 active (1920x1080), libliftoff pin `c4226a7`, harness before the 2026-12-14 fixes |
+| Pre-fix plain run | `liftoff-board-reterminal-2026-12-14.md` and its `liftoff.out`: kernel `6.12.47+rpt-rpi-v8` (package `1:6.12.47-1+rpt1`), CRTC 102 active (1920x1080), libliftoff pin `c4226a7`, harness before the 2026-12-14 fixes |
 | Pi 4 run and prediction | [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md), [`liftoff-board-expect-bcm2711-source.md`](liftoff-board-expect-bcm2711-source.md) |
 | Frame file, topology | `tools/liftoff-crosscheck/frames/board/reterminal-cm4.xcheck` (35 frames, `output=102`, `profile generic`), `tools/liftoff-crosscheck/topologies/bcm2711-reterminal.xcheck` |
 | Driver and protocol | `tools/liftoff-crosscheck/c/real/driver_real.c` and `PROTOCOL-real.md` at the tip of this item |

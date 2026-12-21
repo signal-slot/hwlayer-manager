@@ -1,8 +1,8 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), lead L-a and repeated timings, 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
-This page follows up the first RK3588 run, [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md) (cited below as "the 2026-12-13 page"; it is not edited here). It does two things on the same FriendlyElec NanoPC-T6, kernel and frame file:
+This page follows up the first RK3588 run, `liftoff-board-nanopc-t6-2026-12-13.md` (cited below as "the 2026-12-13 page"; it is not edited here). It does two things on the same FriendlyElec NanoPC-T6, kernel and frame file:
 
 1. **Lead L-a** (2026-12-13 page §5.3): why libliftoff took no Cluster plane (row B4). One `driver_real --verbose` run on a one-frame file holding only `combo-1-layer-full`, `TEST_ONLY` only, captured libliftoff's per-plane debug log (§3).
 2. **WP5-06 next step 2**: the libliftoff times of 2026-12-13 were one sample per frame. The full 35-frame run was repeated 21 times through `scripts/liftoff-board-run.sh` (`driver_real` plus `liftoff-crosscheck real --iterations 100`), and `driver_real` alone 100 more times, so every libliftoff figure below is a median over 21 to 121 runs. `advise` and `Engine::plan+validate` medians are given across the 21 runner runs. The 22-23 µs `advise` outliers of frames 0, 20, 21, 24, 26 and 28 were looked into with pinned and sampled runs and a reordered frame file (§4.3).

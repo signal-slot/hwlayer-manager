@@ -1,10 +1,10 @@
 # Board regression run: NanoPC-T6 (RK3588, rockchip VOP2), KVM capture, observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the fourth X-05 board regression run on the FriendlyElec NanoPC-T6, a rerun at
 the integration tip `7c8763015f25` after the run of 2026-12-15 at `b62f140`
-([`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md),
+(`board-regression-nanopc-t6-2026-12-15.md`,
 not edited). It is regression evidence for X-02: A1-A6 with `--trace` and KVM capture at
 the tip, judged with the harness colours (the default palette, no colours file). It was
 made with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and

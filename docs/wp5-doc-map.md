@@ -1,5 +1,7 @@
 # WP5 document map: a reading order for reviewers and the owner
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-11-30. Desk work. This page is an index only: nothing was run, observed or measured for it, and it adds no claim. Each line says what a document is and gives the evidence kind **as that document states it for itself** (**observed**, **read from source**, **inferred**, **not measured**, **plan only**, **unsent draft**); where a document mixes kinds, the headline kind is given and the document holds the detail and the dates. SoW §8 WP5 gives no guarantee of upstream acceptance, and nothing here promises any.
 
 Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`](open-issues.md) WP5-01 to WP5-09). Read the SoW §4.1, §4.2 and §8 WP5 text first, then the groups below in order. Existing indexes of the same material: [`wp5-evidence-index.md`](wp5-evidence-index.md) (deliverables and their status) and [`wp5-evidence.md`](wp5-evidence.md).
@@ -88,7 +90,6 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`rk3572-vop2-rotate-tiled-source.md`](rk3572-vop2-rotate-tiled-source.md): RK3572 VOP2 rotation and reflection with tiled and RFBC buffers, and the format-count limit (finding C2); read from source, 2026-12-20.
 - [`liftoff-board-model-rule-map.md`](liftoff-board-model-rule-map.md): fake-kernel rules against a real TEST_ONLY answer; read from source and inferred.
 - [`liftoff-board-pending-rows.md`](liftoff-board-pending-rows.md): draft rows for files other plans were changing; drafts, not results.
-- [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md): cross-check on a real kernel (Raspberry Pi 5); observed 2026-11-29, read the page for scope.
 - [`wp5-09-profile-options.md`](wp5-09-profile-options.md): keep `DriverProfile::Imx95Dpu` here or offer it; owner decision brief.
 
 ## 5. Demo and reproducibility

@@ -1,6 +1,8 @@
 # RK3588 VOP2 board questions: session summary (2026-12-08)
 
-Written 2026-12-08 (host UTC) on the host, from docs already merged in the repository. No board was used and nothing was run. This page makes no new claim: every line repeats a merged doc, with the date and tag of the original. It updates [`rk3588-vop2-session-summary-2026-11-29.md`](rk3588-vop2-session-summary-2026-11-29.md), which was written before the sweep, rotation, commit and downscale sessions existed, and answers Q1, Q2, Q3, Q4, Q6, Q8 and Q9 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7. The index of evidence per question is [`rk-hvs-evidence-index.md`](rk-hvs-evidence-index.md).
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Written 2026-12-08 (host UTC) on the host, from docs already merged in the repository. No board was used and nothing was run. This page makes no new claim: every line repeats a merged doc, with the date and tag of the original. It updates `rk3588-vop2-session-summary-2026-11-29.md`, which was written before the sweep, rotation, commit and downscale sessions existed, and answers Q1, Q2, Q3, Q4, Q6, Q8 and Q9 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7. The index of evidence per question is [`rk-hvs-evidence-index.md`](rk-hvs-evidence-index.md).
 
 **Portability evidence.** The runs summarised here never count toward M1, M2 or M3. Every board request was `TEST_ONLY` except the commit session of 2026-11-30, which committed one overlay on the NanoPC-T6.
 
@@ -90,7 +92,7 @@ Support: [`rk3588-vop2-session-2026-11-28.md`](rk3588-vop2-session-2026-11-28.md
 - Source expectation, matched: flip event at the first frame start after config-done clears; no driver handling of a second commit, `-EBUSY` from the generic helper (read from source; inferred) ([`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), [`rk3588-vop2-layer-wait-source.md`](rk3588-vop2-layer-wait-source.md)).
 - Still open: behaviour with the second CRTC active; the cause of the periodic block.
 
-Support: [`rk3588-vop2-session-commit-2026-11-30.md`](rk3588-vop2-session-commit-2026-11-30.md) sections 2, 3 and 5, [`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), [`rk3588-commit-session-predictions.md`](rk3588-commit-session-predictions.md).
+Support: [`rk3588-vop2-session-commit-2026-11-30.md`](rk3588-vop2-session-commit-2026-11-30.md) sections 2, 3 and 5, [`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), `rk3588-commit-session-predictions.md`.
 
 ## Status
 

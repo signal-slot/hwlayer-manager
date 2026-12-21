@@ -1,5 +1,7 @@
 # SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-01. Desk work only. **No board was touched and no hardware
 claim is made**; anything about board behaviour is **not measured**.
 

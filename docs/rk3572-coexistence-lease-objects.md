@@ -1,6 +1,6 @@
 # OK3572-C: DRM objects a lease needs, per output, and a draft two-lease config
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Item `rk3572-lease-objects` of the WP5-07 coexistence plan (portability evidence only). **Host-only desk work: no board was accessed for this page.** Every id below is copied from a dated record in this repository; nothing was read from a board today. This page claims nothing about M1, M2 or M3.
 
@@ -12,7 +12,7 @@ Tags: **observed DATE (record)** = copied from that record, taken on that date; 
 | --- | --- | --- |
 | R-12-12 | [`observed/ok3572-c-2026-12-12.md`](observed/ok3572-c-2026-12-12.md) and its `probe-raw.log` | 2026-12-12 |
 | R-12-14 | [`rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md) and its `probe-raw.txt`, `kernel-log-session.txt` | 2026-12-14 |
-| R-12-13 | [`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) | 2026-12-13 |
+| R-12-13 | `liftoff-board-ok3572-c-2026-12-13.md` | 2026-12-13 |
 | R-12-15 | [`liftoff-board-ok3572-c-2026-12-15-afbc-comp.md`](liftoff-board-ok3572-c-2026-12-15-afbc-comp.md) | 2026-12-15 |
 | R-12-19 | [`board-regression-ok3572-c-2026-12-19.md`](board-regression-ok3572-c-2026-12-19.md) | 2026-12-19 |
 | R-12-20 | `observed/ok3572-c-coexistence-2026-12-20/preflight.md` | 2026-12-20 |

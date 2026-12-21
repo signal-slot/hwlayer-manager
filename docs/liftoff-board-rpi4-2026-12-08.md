@@ -1,10 +1,10 @@
 # libliftoff cross-check on a real kernel: Raspberry Pi 4 (BCM2711 / HVS5), 2026-12-08
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on BCM2711 (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
-Before it, the cross-check had board reports only for BCM2712 ([`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md),
-[`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md)) and the i.MX95 ([`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md)).
+Before it, the cross-check had board reports only for BCM2712 (`liftoff-board-rpi5-2026-11-29.md`,
+`liftoff-board-rpi5-rerun-2026-12-03.md`) and the i.MX95 ([`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md)).
 It ran on one Raspberry Pi 4 under vc4 KMS on 2026-12-08 (UTC), with the frame file `tools/liftoff-crosscheck/frames/board/rpi4-bcm2711.xcheck` (35 frames).
 Three planners ran on every frame:
 - libliftoff's own allocation through `TEST_ONLY` (`c/real/driver_real.c`);
@@ -66,7 +66,7 @@ Every file went through `scripts/redact-board-log.sh`, which changed nothing.
 - `card1-HDMI-A-1` is `connected` with one mode, `1080x1080`. HDMI-A-2 is disconnected.
 - dmesg has 509 lines. `/tmp` holds 8 entries besides `.` and `..`.
 
-This matches the 2026-12-03 page and [`board-regression-rpi4-2026-12-08.md`](board-regression-rpi4-2026-12-08.md). So no `--display-unit` was given.
+This matches the 2026-12-03 page and `board-regression-rpi4-2026-12-08.md`. So no `--display-unit` was given.
 
 **display-guard around the DRM-master run.** `scripts/display-guard.sh` was copied to its own `mktemp -d` directory under `/tmp` on the board and run with `sudo -n` before and after the runner, as its README says.
 `display-stop.txt`, verbatim (21:21:57Z):

@@ -1,5 +1,7 @@
 # Expected TEST_ONLY verdicts on vc4/HVS6 (BCM2712), from source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29 for item expect-bcm2712 of plan 490. **A prediction from kernel source. Nothing was run, no board was used, and no hardware claim is made.** The Raspberry Pi 5 board run (item board-rpi5) triages its results against this note. Every verdict below is a source expectation until that run says otherwise.
 
 ## 0. Provenance and tags

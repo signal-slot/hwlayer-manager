@@ -1,7 +1,8 @@
 #!/bin/sh
 # Self-test: board-regression.sh judge with the options of an RPi5 run
 # (--board rpi5 --capture kvm, full-frame panel, rotation 0), compared with the
-# committed docs/board-regression/rpi5-2026-12-12.baseline, and a page built
+# recorded baseline scripts/testdata/board-regression-baselines/rpi5-2026-12-12.baseline
+# (see the README.md there), and a page built
 # from the result checked by check-board-regression-page.sh.
 # Run: sh scripts/board-regression-rpi5-compare.test.sh
 # Host only: pictures, logs and traces are drawn here under a mktemp directory.
@@ -12,7 +13,7 @@
 here=$(cd "$(dirname "$0")" && pwd)
 tool=$here/board-regression.sh
 pagechk=$here/check-board-regression-page.sh
-baseline=$here/../docs/board-regression/rpi5-2026-12-12.baseline
+baseline=$here/testdata/board-regression-baselines/rpi5-2026-12-12.baseline
 root=$(mktemp -d "${TMPDIR:-.}/board-regression-rpi5-test.XXXXXX") || exit 2
 trap 'rm -rf "$root"' EXIT HUP INT TERM
 fail=0

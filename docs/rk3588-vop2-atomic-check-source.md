@@ -1,6 +1,6 @@
 # RK3588 VOP2 at v6.18.55: every reason plane or CRTC atomic check refuses (read from source, 2026-12-19)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Read 2026-12-19 on a host. No board was used and no device was touched. This page
 is a source-read note for the WP5 compositor trial
@@ -25,10 +25,10 @@ page adds none).
 
 - Kernel of the NanoPC-T6: `6.18.55-current-rockchip64`, observed 2026-12-14
   (`conditions-before.txt`, line 2)
-  and observed 2026-12-15 ([`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md), Kernel row).
+  and observed 2026-12-15 (`board-regression-nanopc-t6-2026-12-15.md`, Kernel row).
 - Vendor kernel or not: the records name the image Armbian (observed 2026-12-19,
   [`board-regression-nanopc-t6-2026-12-19.md`](board-regression-nanopc-t6-2026-12-19.md), Board row;
-  "Armbian kernel" in [`board-regression-ok3572-c-2026-12-12.md`](board-regression-ok3572-c-2026-12-12.md), observed 2026-12-12).
+  "Armbian kernel" in `board-regression-ok3572-c-2026-12-12.md`, observed 2026-12-12).
   The `-current-rockchip64` suffix is Armbian's name for its kernel built from mainline
   stable plus Armbian's patch set. It is not the Rockchip BSP vendor kernel, whose VOP2
   driver is a different and much larger file (inferred from the naming; the record does not

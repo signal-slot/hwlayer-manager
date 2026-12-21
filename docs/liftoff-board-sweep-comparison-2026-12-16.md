@@ -1,8 +1,8 @@
 # Generated sweep frames on six boards, TEST_ONLY: cross-board comparison (WP5-04, plan page 2026-12-16, written 2026-12-18)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
-This page compares the six board runs of the WP5-04 item "the generated frames on a board" (`docs/open-issues.md` row WP5-04; [`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md) §3). Each run submitted the generated sweep frames of one committed topology under `tools/liftoff-crosscheck/topologies/` to a board, `TEST_ONLY` only, through the Rust planners (`liftoff-crosscheck real`: `advise`, and `planner::plan` + `Engine::validate`) and the C `driver_real` (libliftoff `c4226a7`). Before these runs, every board run used only the 35 hand-made frames.
+This page compares the six board runs of the WP5-04 item "the generated frames on a board" (`docs/open-issues.md` row WP5-04; `liftoff-board-comparison-2026-12-03.md` §3). Each run submitted the generated sweep frames of one committed topology under `tools/liftoff-crosscheck/topologies/` to a board, `TEST_ONLY` only, through the Rust planners (`liftoff-crosscheck real`: `advise`, and `planner::plan` + `Engine::validate`) and the C `driver_real` (libliftoff `c4226a7`). Before these runs, every board run used only the 35 hand-made frames.
 
 The six board pages (none of them is edited here):
 

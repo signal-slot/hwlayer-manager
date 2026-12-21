@@ -1,5 +1,7 @@
 # STM32MP257 LTDC: FIFO underrun, transfer error and recovery path, read from one pinned source
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-11-29. Status: **host-only source note. No board, KVM or console was used. Nothing here is `observed`.** Every timing is `not measured`.
 
 ## Pinned source
@@ -64,7 +66,7 @@ The file that serves the `state` dump is the DRM core's, not the LTDC driver's (
 
 ## 4. What this means for A6 and for trace events
 
-Sources in this repository: [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md) analyses the A6 failure. The A6 result of 2026-11-28 is cited from [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) (A6 `FAIL`: 359 commits, 358 ok, 1 error; the engine keeps the on-screen buffers as `Scanning` when a commit is refused while the CRTC is off), kept here as history. The newest scenario record, [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) (main `eee299cb`, observed 2026-12-08), prints `A6 display-recovery PASS`. The driver side is in [`stm32mp257-ltdc-recovery-source.md`](stm32mp257-ltdc-recovery-source.md).
+Sources in this repository: `stm32mp257-a6-recovery-analysis.md` analyses the A6 failure. The A6 result of 2026-11-28 is cited from `stm32mp257-board-scenarios-2026-11-28-trace.md` (A6 `FAIL`: 359 commits, 358 ok, 1 error; the engine keeps the on-screen buffers as `Scanning` when a commit is refused while the CRTC is off), kept here as history. The newest scenario record, [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) (main `eee299cb`, observed 2026-12-08), prints `A6 display-recovery PASS`. The driver side is in [`stm32mp257-ltdc-recovery-source.md`](stm32mp257-ltdc-recovery-source.md).
 
 - **A6 and underrun are separate.** The recorded A6 failure is a refused commit during the CRTC-off phase and buffer state in the engine; nothing in the driver's underrun path can refuse a commit or change buffer state (sections 2 and 3). Whether an underrun happened in that run was not recorded (the run read no `dmesg` or `state` counters). `inferred`.
 - **Recovery after loss runs through a modeset.** The A6 recovery commit re-enables the CRTC; per section 3 that path disables all layers, clears `GCR_LTDCEN` and re-arms the error interrupts, so it also clears any stale scan-out error state in hardware. `inferred` from the code read; effect `not measured`.

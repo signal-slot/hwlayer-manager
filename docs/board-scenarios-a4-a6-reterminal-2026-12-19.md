@@ -1,6 +1,6 @@
 # Board scenarios A6 and A4 with `--trace` on the reTerminal (CM4, BCM2711, vc4) at `9db962f`: observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Rerun of rows A6 (display recovery) and A4 (lease loss) of
 [`board-scenarios.md`](board-scenarios.md) on the Seeed reTerminal (Raspberry Pi
@@ -16,7 +16,7 @@ The runs used [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
 `--trace` over `tools/drm-harness` on the board, and
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) `judge` on the
 host, with the method of
-[`board-regression-reterminal-2026-12-12.md`](board-regression-reterminal-2026-12-12.md)
+`board-regression-reterminal-2026-12-12.md`
 (how the harness was built, copied and run; display-guard stop/restore).
 
 ## Portability evidence only (SoW §5.3/§10), never counts toward M1, M2 or M3
@@ -319,7 +319,7 @@ was not changed here).
 
 ## Comparison with the reTerminal run of 2026-12-12 (same board, same holds)
 
-| Row | 2026-12-12 at `5d03f66` (observed 2026-12-12, [page](board-regression-reterminal-2026-12-12.md)) | This run at `9db962f` (observed 2026-12-19) | Difference |
+| Row | 2026-12-12 at `5d03f66` (observed 2026-12-12, page) | This run at `9db962f` (observed 2026-12-19) | Difference |
 | --- | --- | --- | --- |
 | A6 | log/trace PASS; Platform(13) then Rejected; `still_busy=5,6 last_shown=5,6 not_released=-`; commit 3003 (err 1), latched 3002, released 6000, 18014 lines; `relatched=1501` | the same values and counts | none |
 | A4 | log/trace PASS; DeviceLost after 6883 us; buffers 3,6 released; 365 lines, commit 60, latched 60, released 120, device_lost 1 | the same; DeviceLost after 6615 us | 268 us in the DeviceLost time, timing noise (inferred), not judged by any leg |

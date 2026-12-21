@@ -305,8 +305,6 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/stm32mp257-ltdc-transform-source.md`](docs/stm32mp257-ltdc-transform-source.md): reflect and rotation programming, with predicted pictures.
 - [`docs/stm32mp257-ltdc-yuv-source.md`](docs/stm32mp257-ltdc-yuv-source.md): YCbCr-to-RGB conversion, from source.
 - [`docs/stm32-ltdc-h7-mp257-compare.md`](docs/stm32-ltdc-h7-mp257-compare.md): STM32H7 LTDC against STM32MP257 LTDC, read from the existing docs.
-- [`docs/stm32mp257-a6-recovery-analysis.md`](docs/stm32mp257-a6-recovery-analysis.md): A6 display recovery FAIL, host-only analysis (2026-11-28).
-- [`docs/stm32mp257-board-scenarios-2026-11-28-trace.md`](docs/stm32mp257-board-scenarios-2026-11-28-trace.md): board scenarios A1-A6 with `--trace`, second run, 2026-11-28.
 - [`docs/stm32mp257-ltdc-blend-source.md`](docs/stm32mp257-ltdc-blend-source.md): zpos, plane alpha and blending, read from source.
 - [`docs/stm32mp257-ltdc-crc-source.md`](docs/stm32mp257-ltdc-crc-source.md): the CRC readout as a pixel check that needs no picture, read from source.
 - [`docs/stm32mp257-ltdc-modifier-source.md`](docs/stm32mp257-ltdc-modifier-source.md): framebuffer modifiers, IN_FORMATS and dma-buf import, read from source.
@@ -406,14 +404,12 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/bcm2711-dlist-limits-source.md`](docs/bcm2711-dlist-limits-source.md): BCM2711 HVS5: dlist memory, words per plane, planes per frame.
 - [`docs/bcm2711-plane-count-source.md`](docs/bcm2711-plane-count-source.md): BCM2711 HVS5 plane arithmetic from the vc4 source (partial, HVS5 counterpart of Q5).
 - [`docs/bcm2712-dlist-limits-source.md`](docs/bcm2712-dlist-limits-source.md): BCM2712 HVS6 dlist size, per-CRTC plane cap and dlist-exhaustion errno (source read, partly open).
-- [`docs/bcm2712-session-b-predictions.md`](docs/bcm2712-session-b-predictions.md): BCM2712 HVS6 session B: predictions for plane types and per-CRTC plane arithmetic (HVS Q5 rest)
 - [`docs/bcm2712-yuv-planes-source.md`](docs/bcm2712-yuv-planes-source.md): BCM2712 vc4 planes and NV12: what the driver source says.
 - [`docs/board-display-outputs-source.md`](docs/board-display-outputs-source.md): Display outputs and default modes of the four metrics boards, read from source.
 - [`docs/board-metrics-runbook.md`](docs/board-metrics-runbook.md): Board metrics: session runbook
 - [`docs/board-metrics-statistics.md`](docs/board-metrics-statistics.md): Board metrics: what median and spread over three runs can say.
 - [`docs/board-power-bandwidth-options.md`](docs/board-power-bandwidth-options.md): Board power and bandwidth: what a future figure would need.
 - [`docs/board-raw-log-hygiene.md`](docs/board-raw-log-hygiene.md): Raw board logs: what carries addresses, host names or serials.
-- [`docs/board-regression-rpi5-2026-11-29.md`](docs/board-regression-rpi5-2026-11-29.md): Board regression run: Raspberry Pi 5 (BCM2712, vc4), 2026-11-29.
 - [`docs/board-regression.md`](docs/board-regression.md): Board regression run: method (X-05).
 - [`docs/buffer-lifecycle.md`](docs/buffer-lifecycle.md): Buffer and frame lifecycle: states and events as the code implements them.
 - [`docs/buffer-validation.md`](docs/buffer-validation.md): Buffer validation: format, premultiplication, pitch and memory layout.
@@ -497,7 +493,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/liftoff-board-expect-imx95-source.md`](docs/liftoff-board-expect-imx95-source.md): Expected TEST_ONLY verdicts on the i.MX95 DPU: source note, zpos writability.
 - [`docs/liftoff-board-model-rule-map.md`](docs/liftoff-board-model-rule-map.md): Fake-kernel model rules against a real TEST_ONLY answer: rule map.
 - [`docs/liftoff-board-pending-rows.md`](docs/liftoff-board-pending-rows.md): Board cross-check: draft rows for files other plans are changing
-- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff cross-check on a real kernel: Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29.
 - [`docs/liftoff-crosscheck-rerun-2026-11-29.md`](docs/liftoff-crosscheck-rerun-2026-11-29.md): Rerun of the libliftoff cross-check on the integration tip: 2026-11-29.
 - [`docs/m2scene-metric-gaps.md`](docs/m2scene-metric-gaps.md): m2scene: what it lacks for each board metric
 - [`docs/m2scene-options.md`](docs/m2scene-options.md): m2scene: command-line options, exit codes and output lines
@@ -523,19 +518,16 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/rk-hvs-profile-tighten-proposal.md`](docs/rk-hvs-profile-tighten-proposal.md): Proposed claim changes for the Rk3588, HVS5 and HVS6 profiles, mapped to the merged evidence.
 - [`docs/rk-hvs-sow-trace-draft.md`](docs/rk-hvs-sow-trace-draft.md): Draft SoW §5.4 step 3 traceability rows: RK3588 VOP2 and Raspberry Pi HVS topology evidence.
 - [`docs/rk3588-armbian-vop2-patches.md`](docs/rk3588-armbian-vop2-patches.md): Armbian rockchip64 6.18 patches on the VOP2 path (RK Q2 remainder).
-- [`docs/rk3588-commit-session-predictions.md`](docs/rk3588-commit-session-predictions.md): NanoPC-T6 overlay commit session: predictions written before it runs.
 - [`docs/rk3588-format-cap-finding.md`](docs/rk3588-format-cap-finding.md): RK3588 Q1 finding: what MAX_FORMATS=32 cuts from the recorded IN_FORMATS.
 - [`docs/rk3588-q-evidence-index.md`](docs/rk3588-q-evidence-index.md): Evidence index: RK3588 section 7 questions Q1-Q4, Q6, Q8, Q9.
 - [`docs/rk3588-session-steps.md`](docs/rk3588-session-steps.md): NanoPC-T6 (RK3588 VOP2): exact steps for the two remaining sessions.
 - [`docs/rk3588-vop2-multiarea-source.md`](docs/rk3588-vop2-multiarea-source.md): RK3588 VOP2: Cluster win1 and Esmart multi-area as DRM planes (RK Q8).
 - [`docs/rk3588-vop2-session-2026-11-28b.md`](docs/rk3588-vop2-session-2026-11-28b.md): RK3588 VOP2 on the NanoPC-T6: second session attempt, not run.
 - [`docs/rk3588-vop2-session-rotation-2026-11-28.md`](docs/rk3588-vop2-session-rotation-2026-11-28.md): RK3588 VOP2 rotation session, NanoPC-T6 (2026-11-28).
-- [`docs/rk3588-vop2-session-summary-2026-11-29.md`](docs/rk3588-vop2-session-summary-2026-11-29.md): RK3588 VOP2 board questions: session summary (2026-11-29).
 - [`docs/rk3588-vop2-session-sweep-2026-11-28.md`](docs/rk3588-vop2-session-sweep-2026-11-28.md): RK3588 VOP2: TEST_ONLY window sweep, 1 to 8 windows (Q4).
 - [`docs/rk3588-vop2-zpos-source.md`](docs/rk3588-vop2-zpos-source.md): RK3588 VOP2 zpos: per-CRTC or global, and equal values (source read).
 - [`docs/sl1680-display-source-limits.md`](docs/sl1680-display-source-limits.md): SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source.
 - [`docs/sl1680-display-source.md`](docs/sl1680-display-source.md): SL1680 (Synaptics Astra) display stack: desk source evaluation
-- [`docs/sl1680-sow54-readiness.md`](docs/sl1680-sow54-readiness.md): SL1680 (Synaptics Astra): readiness against SoW §5.4 and the porting checklist.
 - [`docs/sow-12-audit.md`](docs/sow-12-audit.md): SoW §12 audit: repository structure (proposal).
 - [`docs/sow-3-3-audit.md`](docs/sow-3-3-audit.md): SoW §3.3 backend-contract audit.
 - [`docs/sow-3-audit.md`](docs/sow-3-audit.md): SoW §3 audit, part 1: diagram, §3.1 Core, §3.2 Platform boundary.
@@ -546,7 +538,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/sow-risks.md`](docs/sow-risks.md): SoW §11 risks and §13 dependencies: audit.
 - [`docs/sow7-failure-policy.md`](docs/sow7-failure-policy.md): SoW §7 failure policy: one contract, as the code implements it.
 - [`docs/stm32mp257-README.md`](docs/stm32mp257-README.md): STM32MP257F-DK portability docs: index by evidence type.
-- [`docs/stm32mp257-a6-fail-analysis.md`](docs/stm32mp257-a6-fail-analysis.md): STM32MP257F-DK A6 "still Scanning" FAIL: candidate paths (2026-11-29)
 - [`docs/stm32mp257-adv7535-bridge-source.md`](docs/stm32mp257-adv7535-bridge-source.md): ADV7535 bridge (adv7511 driver): modeset, hotplug detect and connector naming, read from one pinned source.
 - [`docs/stm32mp257-adv7535-edid-source.md`](docs/stm32mp257-adv7535-edid-source.md): ADV7535 bridge: EDID read, mode list and mode filtering, read from source.
 - [`docs/stm32mp257-board-scenarios-2026-11-29-a6.md`](docs/stm32mp257-board-scenarios-2026-11-29-a6.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, re-run on current main.
@@ -601,14 +592,12 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/stm32mp257-weston-plane-use-source.md`](docs/stm32mp257-weston-plane-use-source.md): STM32MP257F-DK: which LTDC planes ST's Weston would use, read from public sources.
 - [`docs/stm32mp257-wp5-07-precheck.md`](docs/stm32mp257-wp5-07-precheck.md): STM32MP257F-DK: WP5-07 precheck, does session C Q8 show a second output route?.
 - [`docs/validation.md`](docs/validation.md): Validation: how to check each SoW §10 bullet today.
-- [`docs/vc4-downscale-session-predictions.md`](docs/vc4-downscale-session-predictions.md): vc4 HVS5 / HVS6 downscale ladder: predictions written before the sessions (HVS Q1)
 - [`docs/vc4-flip-event-timing-source.md`](docs/vc4-flip-event-timing-source.md): vc4: when the page-flip event is sent (BCM2711, BCM2712).
 - [`docs/vc4-hvs-session-2026-11-28.md`](docs/vc4-hvs-session-2026-11-28.md): VC4 HVS sessions on the Pi 5 and the reTerminal CM4: downscale floor, overlay `replace_pending`, kernel-tag source check.
 - [`docs/vc4-hvs-session-cm4-pending-2026-11-29.md`](docs/vc4-hvs-session-cm4-pending-2026-11-29.md): reTerminal (CM4, BCM2711, HVS5): replace_pending, session 2026-11-29.
 - [`docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md`](docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md): Raspberry Pi 5 (BCM2712, HVS6) session B: downscale ladder and plane types.
 - [`docs/vc4-hvs-session-rpi5-pending-basic-2026-11-29.md`](docs/vc4-hvs-session-rpi5-pending-basic-2026-11-29.md): Raspberry Pi 5 (BCM2712, HVS6): flip/latch counts and a commit sent before the flip event (HVS Q6).
 - [`docs/vc4-hvs-session-steps.md`](docs/vc4-hvs-session-steps.md): vc4 HVS board sessions still to run: exact steps.
-- [`docs/vc4-hvs-session-summary-2026-11-29.md`](docs/vc4-hvs-session-summary-2026-11-29.md): vc4 HVS session summary (draft, 2026-11-29): answers to the HVS section 7 questions.
 - [`docs/vc4-plane-properties-source.md`](docs/vc4-plane-properties-source.md): vc4 plane alpha, zpos and formats on BCM2711 and BCM2712, read from source.
 - [`docs/weston-advise-hook-sketch.md`](docs/weston-advise-hook-sketch.md): Sketch: where Weston's DRM backend could consult `advise` (bounded).
 - [`docs/weston-imx-12.0.4-source.md`](docs/weston-imx-12.0.4-source.md): NXP weston-imx 12.0.4 read from source: lease, plane and master code (WP5-01, WP5-02).
@@ -651,8 +640,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/wp5-why-not-liftoff.md`](docs/wp5-why-not-liftoff.md): Why not reuse libliftoff: evidence table (SoW §4.1).
 - [`docs/wp5-yocto-recipe-sketch.md`](docs/wp5-yocto-recipe-sketch.md): WP5: sketch of a Yocto/AGL recipe for the engine (not tested).
 - [`docs/imx95-zephyr-module-pins.md`](docs/imx95-zephyr-module-pins.md): Zephyr v4.5.0 module pins for the i.MX95 M7 apps.
-- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff cross-check on a real kernel, Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29; raw material in `docs/liftoff-board-rpi5-2026-11-29/`.
-- [`docs/sl1680-sow54-readiness.md`](docs/sl1680-sow54-readiness.md): SL1680 (Synaptics Astra) readiness against SoW §5.4 and the porting checklist (host only, no hardware claim).
 
 ### Board apps and driver module
 
@@ -833,9 +820,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/imx8mp-x2-measure-runbook.md`](docs/imx8mp-x2-measure-runbook.md): Armadillo-X2 pitch, format and alpha session runbook (procedure, no result claimed).
 - [`docs/imx95-board-records.md`](docs/imx95-board-records.md): i.MX95 staging records moved from `docs/observed`.
 - [`docs/observed/`](docs/observed/): dated board observation records (metrics rounds, coexistence sessions, first board sessions).
-- [`docs/liftoff-board-comparison-2026-12-03.md`](docs/liftoff-board-comparison-2026-12-03.md): libliftoff cross-check, two boards against the host rerun.
 - [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): libliftoff cross-check on the Verdin iMX95.
-- [`docs/liftoff-board-rpi5-rerun-2026-12-03.md`](docs/liftoff-board-rpi5-rerun-2026-12-03.md): libliftoff cross-check rerun on the Raspberry Pi 5 (evidence in `docs/liftoff-board-rpi5-rerun-2026-12-03/`).
 - [`docs/linux-board-scenarios-rpi4-2026-12-03.md`](docs/linux-board-scenarios-rpi4-2026-12-03.md): board scenarios A1-A6 on a Raspberry Pi 4.
 - [`docs/rk3588-vop2-session-commit-2026-11-30.md`](docs/rk3588-vop2-session-commit-2026-11-30.md): RK3588 VOP2 overlay commit session on the NanoPC-T6.
 - [`docs/rk3588-vop2-session-downscale-2026-12-07.md`](docs/rk3588-vop2-session-downscale-2026-12-07.md): RK3588 VOP2 downscale ladder, NanoPC-T6.

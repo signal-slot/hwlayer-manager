@@ -1,5 +1,7 @@
 # Prediction: the composition-layer (comp) run on the Raspberry Pi 5 (BCM2712 / HVS6), 2026-12-15
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-from-source prediction, written **before** the plan item `board-rpi5-fixed` runs.
 It says what `liftoff-composition-layer on` should change against the plain run on the Pi 5, frame by frame, so the board run can confirm or contradict it.
 **Portability evidence only. No M1, M2 or M3 claim.** No board was touched for this page.

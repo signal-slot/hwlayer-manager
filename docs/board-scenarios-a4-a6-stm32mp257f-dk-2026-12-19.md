@@ -1,6 +1,6 @@
 # Board scenarios A6 and A4 with `--trace` on the STM32MP257F-DK (LTDC) at `48b25535`: observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Rerun of rows A6 (display recovery) and A4 (lease loss) of
 [`board-scenarios.md`](board-scenarios.md) on the STM32MP257F-DK (ST LTDC, `stm`
@@ -403,7 +403,7 @@ day reports the same limit and the same KEEP values
 | Date, commit | A4 result | Source |
 | --- | --- | --- |
 | 2026-12-08, `eee299cb` | FAIL 4 of 4 (`released=2,5,3,6`, `on_screen=3,6`) | observed 2026-12-08 ([page](stm32mp257-board-scenarios-2026-12-08.md)) |
-| 2026-12-11, `73af7b2` | PASS, 1 run | observed 2026-12-11 ([page](board-regression-stm32mp257f-dk-2026-12-11.md)) |
+| 2026-12-11, `73af7b2` | PASS, 1 run | observed 2026-12-11 (page) |
 | 2026-12-12, `355baf17` | PASS in each of 25 repeats (`released=3,6`) | observed 2026-12-12 ([page](stm32mp257-a4-lease-loss-repeat-2026-12-12.md)) |
 | 2026-12-15, `3ab08f09` | PASS, `DeviceLost` after 6783 us, `released=3,6` | observed 2026-12-15 ([page](board-regression-stm32mp257f-dk-2026-12-15.md)) |
 | 2026-12-19, `48b25535` | PASS, `DeviceLost` after 7812 us, `released=3,6` | observed 2026-12-19 (this page) |

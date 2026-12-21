@@ -1,9 +1,11 @@
 # vc4 HVS session summary (2026-12-08): HVS6 Q1, Q5, Q6, Q10 and HVS5 Q1, Q6
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-08 (host UTC) on the host from the merged session docs. **No board was used for
 this page and it records no new measurement.** It collects, per board and question, what those
 docs hold for [`hvs-backend-design.md`](hvs-backend-design.md) section 7. It replaces nothing: the
-earlier draft [`vc4-hvs-session-summary-2026-11-29.md`](vc4-hvs-session-summary-2026-11-29.md) was
+earlier draft `vc4-hvs-session-summary-2026-11-29.md` was
 written before the downscale, pending and modes sessions and is out of date on Q1, Q5 and Q6. All
 runs are portability evidence and never count toward M1, M2 or M3.
 

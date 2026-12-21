@@ -6,7 +6,7 @@
 //! MODELLED. No hardware claim, never counts toward M1-M3. The topology is
 //! the one of `topology_bcm2711.rs` (helpers copied, there is no shared
 //! module). Pins `docs/stm32mp257-open-questions.md` Q-07 and
-//! `docs/stm32mp257-a6-recovery-analysis.md` C2 on this topology.
+//! `3ec4792b:docs/stm32mp257-a6-recovery-analysis.md` C2 on this topology.
 //!
 //! Knobs of `FakeBackend`:
 //! - `fail_next_commits(n)`: the next `n` commits fail with

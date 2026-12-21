@@ -1,5 +1,7 @@
 # AM62P MCU R5F board test: M3-03 scenes 9 to 12 (Zephyr, draft)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 The image does not build from yakogl main (see [Build](#build)); not run on a
 board; no hardware result.
 
@@ -34,7 +36,7 @@ observed, with a stub hardware layer, not run. The image itself is still
 blocked by yakogl's display drivers, as detailed in
 [docs/am62p-r5f-yakogl-gap.md](../../../docs/am62p-r5f-yakogl-gap.md).
 `scripts/am62p-r5f-run.sh` had a trace0 bug, recorded in
-[docs/am62p-r5f-run-report-2026-12-11.md](../../../docs/am62p-r5f-run-report-2026-12-11.md).
+`docs/am62p-r5f-run-report-2026-12-11.md`.
 
 Status (2026-12-12): the image stays unbuildable from yakogl main (observed;
 recheck section of

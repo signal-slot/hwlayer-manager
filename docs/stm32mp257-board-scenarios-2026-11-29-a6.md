@@ -1,6 +1,8 @@
 # STM32MP257F-DK board scenarios A1-A6 with `--trace`: re-run on current main, observed 2026-11-29 (board clock) / 2026-11-30 (host UTC)
 
-Third board session on the STM32MP257F-DK over ssh only, [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over a fresh `tools/drm-harness` build. It re-checks the A6 display-recovery FAIL of [`stm32mp257-board-scenarios-2026-11-28-trace.md`](stm32mp257-board-scenarios-2026-11-28-trace.md) against [`stm32mp257-a6-recovery-analysis.md`](stm32mp257-a6-recovery-analysis.md). Portability evidence only: it never counts toward M1, M2 or M3. No picture, KVM or serial console was used.
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Third board session on the STM32MP257F-DK over ssh only, [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over a fresh `tools/drm-harness` build. It re-checks the A6 display-recovery FAIL of `stm32mp257-board-scenarios-2026-11-28-trace.md` against `stm32mp257-a6-recovery-analysis.md`. Portability evidence only: it never counts toward M1, M2 or M3. No picture, KVM or serial console was used.
 
 > **Note, 2026-12-08 (host UTC):** the description of the `scripts/board-scenarios.sh` row check at "line 577" below is superseded. Commit `52dbfb7` changed that check on main; see [What would settle it](a6-recovery-compare.md#what-would-settle-it) in [`a6-recovery-compare.md`](a6-recovery-compare.md). The observations below are kept unchanged as recorded.
 

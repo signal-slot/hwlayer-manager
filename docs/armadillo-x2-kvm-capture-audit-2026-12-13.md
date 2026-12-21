@@ -1,5 +1,7 @@
 # Armadillo X2: audit of the KVM picture capture path (2026-12-13)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Host only, no board or device was touched. This page makes no M1, M2 or M3 claim.
 Every statement is tagged: read from source (repository commit 10e1c2f4), observed
 (with its date, from an earlier page that this page only quotes) or inferred.

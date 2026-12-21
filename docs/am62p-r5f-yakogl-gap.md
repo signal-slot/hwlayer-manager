@@ -1,5 +1,7 @@
 # yakogl for a 32-bit AM62P MCU R5F display build: what is missing
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Source study, 2026-12-11. This lists what stops yakogl's AM62P display
 drivers (the DSS, the Cadence DSI host and the SN65DSI8x bridge) from
 building for the MCU Cortex-R5F of the Verdin AM62P. That build is what
@@ -173,7 +175,7 @@ yakogl `main` at `a7e36f79ccabb90450d47326662857ab79f763c2` (committed
 2026-12-14) still has B1 to B5 (`YAKOGL R5F NOT READY (5 blockers)`), and the
 unpatched M3-03 west build does not link: it stops at configuration on B1
 (observed, 2026-12-14). Details, per-blocker table and build output:
-[am62p-r5f-yakogl-recheck-5-2026-12-14.md](am62p-r5f-yakogl-recheck-5-2026-12-14.md).
+`am62p-r5f-yakogl-recheck-5-2026-12-14.md`.
 
 ## Recheck 6 (2026-12-19)
 

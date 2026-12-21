@@ -1,5 +1,7 @@
 # In-fence board run on the reTerminal (CM4, BCM2711, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness fences` session (scenarios F1 to F4 of
 [`imx95-board-check-design.md`](imx95-board-check-design.md) §4) on the Seeed
 reTerminal (Raspberry Pi Compute Module 4, BCM2711, vc4), plan #424 item
@@ -36,7 +38,7 @@ Evidence directory: [`in-fence-reterminal-2026-12-12/`](in-fence-reterminal-2026
 - Board: Raspberry Pi Compute Module 4 Rev 1.0 (`/proc/device-tree/model`), in
   a Seeed reTerminal.
 - Kernel: `6.12.47+rpt-rpi-v8`, the same as on
-  [`board-regression-reterminal-2026-12-12.md`](../board-regression-reterminal-2026-12-12.md).
+  `board-regression-reterminal-2026-12-12.md`.
 - Cards: `card0` is `vc4-drm` (harness `session ... driver=vc4`), `card1` is
   `v3d`. Connectors (sysfs) before the run: `DSI-1` connected, `HDMI-A-1`
   connected, `HDMI-A-2` disconnected, `Writeback-1` unknown. Output used:
