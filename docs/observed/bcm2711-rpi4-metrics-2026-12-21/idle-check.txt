@@ -1,0 +1,53 @@
+# idle check before the session, observed 2026-12-21 (device ssh, 10:12 UTC board clock). Kernel threads (bracketed names) left out; board identifiers replaced.
+## ps -eo pid,etime,args (non-kernel-thread lines)
+    PID     ELAPSED COMMAND
+      1    03:20:05 /sbin/init splash
+    267    03:20:02 /usr/lib/systemd/systemd-journald
+    323    03:20:01 /usr/lib/systemd/systemd-timesyncd
+    335    03:20:01 /usr/lib/systemd/systemd-udevd
+    596    03:20:00 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    607    03:20:00 /usr/lib/polkit-1/polkitd --no-debug --log-level=notice
+    615    03:20:00 /usr/lib/systemd/systemd-logind
+    627    03:20:00 /usr/sbin/cron -f
+    633    03:20:00 avahi-daemon: chroot helper
+    694    03:19:59 /usr/sbin/blkmapd
+    746    03:19:59 /usr/sbin/NetworkManager --no-daemon
+    749    03:19:59 /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+    773    03:19:59 /usr/sbin/ModemManager
+    850    03:19:57 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+    859    03:19:57 /usr/bin/containerd
+    862    03:19:57 /usr/lib/systemd/systemd --user
+    865    03:19:56 sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+    873    03:19:56 (sd-pam)
+    896    03:19:55 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    898    03:19:55 /usr/bin/pipewire
+    899    03:19:55 /usr/bin/pipewire -c filter-chain.conf
+    900    03:19:55 /usr/bin/rpi-connectd -socket /run/user/1000/rpi-connect-wayvnc.sock
+    901    03:19:55 /usr/bin/wireplumber
+    902    03:19:55 /usr/bin/pipewire-pulse
+    905    03:19:55 /usr/bin/mpris-proxy
+    917    03:19:55 /usr/libexec/rtkit-daemon
+    983    03:19:52 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+    995    03:19:52 login -- <user>
+    997    03:19:52 /sbin/agetty -o -- \u --noreset --noclear --keep-baud 115200,57600,38400,9600 - vt220
+   1242    03:19:51 /usr/sbin/exim4 -bdf -q30m
+   1584    03:19:48 /usr/bin/containerd-shim-runc-v2 -namespace moby -id <id> -address /run/containerd/containerd.sock
+   1585    03:19:48 /usr/bin/containerd-shim-runc-v2 -namespace moby -id <id> -address /run/containerd/containerd.sock
+   1587    03:19:48 /usr/bin/containerd-shim-runc-v2 -namespace moby -id <id> -address /run/containerd/containerd.sock
+   1655    03:19:48 valkey-server *:6379
+   1657    03:19:48 /usr/local/bin/martin --font /fonts/LINESeedJP_20241105/App/OTF
+   1665    03:19:48 python -u simulate.py
+   1738    03:19:47 /usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 6379  -container-port 6379 -use-listen-fd
+   1744    03:19:47 /usr/bin/docker-proxy -proto tcp -host-ip :: -host-port 6379  -container-port 6379 -use-listen-fd
+   1768    03:19:47 /usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 3000  -container-port 3000 -use-listen-fd
+   1775    03:19:47 /usr/bin/docker-proxy -proto tcp -host-ip :: -host-port 3000  -container-port 3000 -use-listen-fd
+   1815    03:19:46 -bash
+## who
+<user> sshd (this check's own ssh session)
+<user> seat0 15:48 (console login)
+<user> tty1 15:48 (console login)
+## /tmp
+only .font-unix .ICE-unix .X11-unix .XIM-unix and four systemd-private-* directories; no session directory
+## pgrep -a 'm2scene|fence|test|v3d' (non-kernel-thread matches)
+none (only v3d kernel worker threads matched)
+## judgement: idle (no m2scene, no fence run, no /tmp session directory, no other session); board up 3 h 20 min
