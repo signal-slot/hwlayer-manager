@@ -15,6 +15,11 @@
 # A line carrying the marker 'secrets-ok' is skipped, as in
 # check-no-board-secrets.sh (use sparingly, on deliberate fixtures).
 #
+# IPv4 only: files under zephyr-drivers/am62p_display/ are not scanned for
+# IPv4 addresses (the module copied from yakogl cites TRM and datasheet
+# sections such as 14.8.6.3, which look like addresses); every other category
+# still applies there.  check-no-board-secrets.sh has the same exception.
+#
 # Allowlist: each ALLOW entry is "extended regex|reason".  Allowed substrings
 # are blanked out of a matched line, then the category regex is tested again
 # on what is left, so an allowed string never hides another identifier on the
@@ -119,6 +124,9 @@ FIXTURES=$(cat <<'FIXTURES_ENTRIES_EOF'
   'scripts/check-no-board-secrets-README.md|dc->tokens[i].token = token;|README example of C code the secret scan must not flag'
   'scripts/check-no-board-secrets.sh|dc->tokens[i].token = token;|comment example of C code the secret scan must not flag'
   'scripts/check-no-board-secrets.sh|1.2.3.4|comment: example dependency version that looks like an IPv4 address'
+  'scripts/check-am62p-a53-producer-report.test.sh|ssh root@board-1|fixture: a made-up ssh line the report check must reject as a host leak'
+  'scripts/check-no-board-secrets.sh|sections such as 14.8.9.1|comment: a TRM section number that looks like an IPv4 address'
+  'scripts/check-no-board-secrets.test.sh|// TRM 14.8.9.1|fixture: a TRM section number the secrets check must accept under zephyr-drivers/am62p_display/'
   'scripts/check-no-board-secrets.test.sh|1.2.3.4|fixture: dependency version in Cargo.lock/vendor must not be flagged'
   'scripts/check-no-board-secrets.sh|/dev/ttyUSB0|FIXTURES table entry that names the serial sample to allow'
   'scripts/check-no-board-secrets.sh|aa:bb:cc:dd:ee:ff|FIXTURES table entry that names the MAC sample to allow'
@@ -234,6 +242,9 @@ scan() { # name regex [grep flags]  (the regex is passed as -e REGEX)
     out=$(eval "grep -nIHE \"\$@\" -- $FILES_Q" || true)
   else
     out=$(git grep -nIE "$@" -- . "$EXCL1" "$EXCL2" "$EXCL3" || true)
+  fi
+  if [ -n "$out" ] && [ "$name" = 'IPv4 address' ]; then
+    out=$(printf '%s\n' "$out" | grep -v '^zephyr-drivers/am62p_display/' || true)
   fi
   if [ -n "$out" ]; then
     out=$(printf '%s\n' "$out" | while IFS= read -r l; do

@@ -76,6 +76,10 @@ Skipped lines and files:
 - systemd unit instance names (`modprobe@drm.service`, `getty@tty1.service`,
   `serial-getty@ttyS0.service`, `serial-getty@ttyAMA0.service`) are allowlisted by pattern;
 - never scanned: the script itself, `Cargo.lock` and `scripts/testdata/`.
+- not scanned for IPv4 addresses only: `zephyr-drivers/am62p_display/`, whose
+  comments cite TRM and datasheet sections whose four-part numbers look like
+  addresses. Every other category still applies there, as in
+  `check-no-board-secrets.sh`.
 
 To allow something new, add a narrow entry with a reason to the allowlist or
 fixture table in the script; do not widen an existing one.
