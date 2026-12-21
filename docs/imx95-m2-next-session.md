@@ -138,8 +138,9 @@ None for the gate. The gate verdict is a written statement of checks (a), (b),
 ### What to record and where
 
 - Before and after snapshots, `start`/`stop` output and dmesg lines: a dated
-  file under `docs/imx95-zephyr/` (for example `observed-<date>.txt`), tagged
-  observed only with the run date (runbook, "Where the outputs go").
+  file under `docs/imx95-zephyr/` (for example
+  `docs/imx95-zephyr/observed-<date>.txt`), tagged observed only with the run
+  date (runbook, "Where the outputs go").
 - The gate conclusion: [imx95-zephyr-feasibility.md](imx95-zephyr-feasibility.md)
   section 8 with the date and a pointer to the dated file; M2-08 and M2-12 rows
   of [open-issues.md](open-issues.md). Run `scripts/check-no-board-secrets.sh`

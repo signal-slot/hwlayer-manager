@@ -138,7 +138,7 @@ sh scripts/redact-session-logs.sh [--out DIR] [--host NAME]... [--user NAME] [PA
 ```
 
 - Purpose: cleans text logs collected on a board session before they are committed. POSIX `sh` plus `sed`; runs on the host or on a busybox board. With no `PATH` it filters stdin to stdout; without `--out` files are rewritten in place.
-- `--user NAME` names the local login user name to redact; it defaults to `$USER`, and the step is skipped (exit 0, nothing replaced) when neither is set or the name is empty. It takes one name (a later `--user` wins). The name is replaced by `<user>` as a whole word (`xNAMEy` is left alone), and a `/home/NAME/` path prefix becomes `/home/<user>/`. Case sensitive. An ssh-style `NAME@target` goes to `<host>` first. Options, `--user` included, must come before the paths.
+- `--user NAME` names the local login user name to redact; it defaults to `$USER`, and the step is skipped (exit 0, nothing replaced) when neither is set or the name is empty. It takes one name (a later `--user` wins). The name is replaced by `<user>` as a whole word (`xNAMEy` is left alone), and a `/home/NAME/` path prefix becomes `/home/<user>/`. Case sensitive. An ssh-style login (`NAME@` in front of the target) goes to `<host>` first. Options, `--user` included, must come before the paths.
 - Limits: only that one name is found; another login in a log line is not. Exit status: 0 done, 2 usage error or missing path, 3 a binary file was skipped.
 
 ## 11. `scripts/run-script-tests.sh` ([README](../scripts/run-script-tests-README.md))
