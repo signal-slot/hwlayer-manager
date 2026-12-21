@@ -1,5 +1,7 @@
 # WP5 compositor trial on the Armadillo-X2 (i.MX 8M Plus, LCDIF): board-session runbook
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a **step list for a later board session**. Written 2026-12-20 on the host. **Nothing in it was run for this page.** It claims no result and no M1, M2 or M3 milestone. It is §5.B of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) rewritten for this board, with §5.D (how Weston's assignment is read), §6 (evidence), §7 (board-sharing rules) and §8 (stop conditions) applied. It follows the section order of [`wp5-trial-runbook-nanopc-t6.md`](wp5-trial-runbook-nanopc-t6.md) and [`wp5-trial-runbook-imx95.md`](wp5-trial-runbook-imx95.md). The tools are used as [`wp5-trial-tools.md`](wp5-trial-tools.md) lists them.
 
 Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **read from source** (a repository file or a Weston source line, named), **inferred**, **proposal**, **not measured**. Statements about board state are copies from the cited doc and its date; they are not re-checked here and may be stale. Differences between Weston and `advise` are expected and are reported, not graded (plan §1).
@@ -8,7 +10,7 @@ Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **
 
 **What is different on this board.**
 
-- **Weston is not a unit.** The board runs OpenRC; there is no Weston service, no seat daemon on the host and no Wayland library on the host. Weston lives only inside the container image `localhost/at-debian-image` (observed 2026-12-19, [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md)). So the trial starts a **new container**, which the scout says needs the farm owner's decision (it is not an existing unit). Section 4 makes that decision a precondition; without it the run is the blocked-by-image path.
+- **Weston is not a unit.** The board runs OpenRC; there is no Weston service, no seat daemon on the host and no Wayland library on the host. Weston lives only inside the container image `localhost/at-debian-image` (observed 2026-12-19, `wp5-compositor-scout-x2-2026-12-19.md`). So the trial starts a **new container**, which the scout says needs the farm owner's decision (it is not an existing unit). Section 4 makes that decision a precondition; without it the run is the blocked-by-image path.
 - **The display has one plane per CRTC.** `imx-drm` exposes two planes, one primary per CRTC, no overlay and no cursor (observed 2026-11-28, [`imx8mp-x2-board.md`](imx8mp-x2-board.md)). Weston has no overlay to give any view, so every view of every scene is expected on the renderer, and `advise` composes into the one primary. This is **inferred** from the plane count; the trial reads what Weston really does.
 - **debugfs is not mounted** on the board (observed 2026-12-19, scout). The DRM state dump may therefore be unreadable; section 2.7 and section 6 handle that.
 - **The board is shared** with other projects' kexec runs (the `/tmp/yakogl-kexec` directory is another project's, observed 2026-12-14, [`armadillo-x2-crtc-preflight-2026-12-14.md`](armadillo-x2-crtc-preflight-2026-12-14.md)). Nothing of it is touched.
@@ -78,7 +80,7 @@ This is the **reference for the restore check**. "As found" is: the same running
 
 ## 4. The container to start
 
-**Precondition (not decided here).** A Weston container is a new object on the board. The scout states that this needs the farm owner's decision. If the lease or a note of the owner does not say that a temporary container from the existing image is allowed, **do not run sections 5 to 7**: take the **blocked-by-image path**. The record then says "Weston blocked by image", cites [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md), and still carries the advice of `trial_advise` and the kernel's TEST_ONLY verdict per scene (section 8). Sections 3 and 9 still run: nothing is started, the restore check only confirms the board is as found.
+**Precondition (not decided here).** A Weston container is a new object on the board. The scout states that this needs the farm owner's decision. If the lease or a note of the owner does not say that a temporary container from the existing image is allowed, **do not run sections 5 to 7**: take the **blocked-by-image path**. The record then says "Weston blocked by image", cites `wp5-compositor-scout-x2-2026-12-19.md`, and still carries the advice of `trial_advise` and the kernel's TEST_ONLY verdict per scene (section 8). Sections 3 and 9 still run: nothing is started, the restore check only confirms the board is as found.
 
 With the precondition:
 

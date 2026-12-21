@@ -1,5 +1,7 @@
 # Evidence index: RK3588 and HVS open questions
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-28 (host UTC) on the host, from the docs on the integration tip. No board was used and nothing was run. It maps each open question of section 7 of [`rk3588-backend-design.md`](rk3588-backend-design.md) and [`hvs-backend-design.md`](hvs-backend-design.md) to the docs that hold evidence for it. It states no result of its own.
 
 Tags in the evidence column are the linked doc's own tag for that evidence: **observed** (with the date the doc gives), **read from source**, or **inferred**. Status is one of "answered by <doc>", "source read only, board session <item> pending" or "still open". Only docs that exist on the tip are linked.
@@ -43,4 +45,4 @@ HVS6 is BCM2712 on the RPi5. HVS5 is BCM2711 on the reTerminal CM4.
 | Q7 | Do the source rows at `rpi-6.18.y` `16ae2649` match the boards' running kernels? | Running kernels: [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (observed 2026-11-28: `6.18.50+rpt-rpi-2712`) and [`docs/platform-capabilities.md` (BCM2711 section)](platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal) (observed 2026-11-28: `6.12.47+rpt-rpi-v8`); pins in [`vc4-scale-limits-source.md`](vc4-scale-limits-source.md) (read from source) | answered by [`vc4-hvs-session-2026-11-28.md`](vc4-hvs-session-2026-11-28.md) and [`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md): the kernels are not the pinned build, but the rows checked match at the pin and both tags (read from source); other `vc4_plane.c` hunks were not read |
 | Q10 | BCM2712 HDMI limits (600 MHz) | [`docs/platform-capabilities.md` (BCM2712 section)](platform-capabilities.md#broadcom-bcm2712-hvs-raspberry-pi-5) (observed 2026-11-28: one active 1920x1080 @ 60 mode, 148.5 MHz; no high-clock mode tried) | partly answered: the source read is [`bcm2712-hdmi-limits-source.md`](bcm2712-hdmi-limits-source.md) (read from source) and the listed modes were all accepted by `TEST_ONLY` ([`vc4-hvs-session-rpi5-modes-2026-11-28.md`](vc4-hvs-session-rpi5-modes-2026-11-28.md), observed 2026-11-28). Still open: a mode above 1920x1080 or 340 MHz, which the attached sink does not list |
 
-For reference, [`rk3588-vc4-board-procedure.md`](rk3588-vc4-board-procedure.md) and [`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md) describe how the board sessions are run.
+For reference, [`rk3588-vc4-board-procedure.md`](rk3588-vc4-board-procedure.md) and `rk-hvs-session-checklist.md` describe how the board sessions are run.

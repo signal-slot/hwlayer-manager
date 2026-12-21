@@ -1,8 +1,10 @@
 # NanoPC-T6 (RK3588 VOP2): exact steps for the two remaining sessions
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29 on the host. **No board was touched and no hardware result is claimed.** Every statement about what a tool prints or does is **read from source** (the file is named) or **inferred** (reasoned, not run). Nothing here is a measurement.
 
-The sessions are `t6-commit-session` (overlay flip/latch with `pending_probe`, KVM pictures; question Q9 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7) and `t6-rotation-session` (`rotation_probe` TEST_ONLY per plane; Q3, rotation and reflection per window class). They follow [`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md) (hygiene and tool list) and use the runner described in [`../scripts/rk3588-session-run-README.md`](../scripts/rk3588-session-run-README.md). Related source reads: [`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), [`rk3588-vop2-scale-transform-source.md`](rk3588-vop2-scale-transform-source.md).
+The sessions are `t6-commit-session` (overlay flip/latch with `pending_probe`, KVM pictures; question Q9 of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7) and `t6-rotation-session` (`rotation_probe` TEST_ONLY per plane; Q3, rotation and reflection per window class). They follow `rk-hvs-session-checklist.md` (hygiene and tool list) and use the runner described in [`../scripts/rk3588-session-run-README.md`](../scripts/rk3588-session-run-README.md). Related source reads: [`rk3588-vop2-flip-source.md`](rk3588-vop2-flip-source.md), [`rk3588-vop2-scale-transform-source.md`](rk3588-vop2-scale-transform-source.md).
 
 **Portability evidence.** A result from either session never counts toward M1, M2 or M3. A result is written as measured only after a board ran the step, with the tool's own `DATE` line (host UTC), the kernel from `uname -r` and the commit the tools were built at. Until then the status is *not measured*.
 

@@ -1,6 +1,6 @@
 # WP5-07 coexistence on the OK3572-C (RK3572, VOP2, SysV init): board-session runbook
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 This is a **step list for a later board session**. Written 2026-12-20 on the host. **Nothing in it was run for
 this page**: no board was accessed, every step below is **not observed** until a dated record under
@@ -23,7 +23,7 @@ credential goes into any file, log or commit.
 
 | Fact | Tag | Source |
 |---|---|---|
-| Weston `14.0.2` (`/usr/bin/weston`, libweston-14), drm-backend; started by `/etc/init.d/S49weston` (`/usr/bin/weston 2>&1 \| tee /var/log/weston.log &`; stop = `killall weston`; start re-runs `tee`); no systemd, no seatd script | observed 2026-12-19 and 2026-12-20 | [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md), `observed/ok3572-c-coexistence-2026-12-20/preflight.md` |
+| Weston `14.0.2` (`/usr/bin/weston`, libweston-14), drm-backend; started by `/etc/init.d/S49weston` (`/usr/bin/weston 2>&1 \| tee /var/log/weston.log &`; stop = `killall weston`; start re-runs `tee`); no systemd, no seatd script | observed 2026-12-19 and 2026-12-20 | `wp5-compositor-scout-ok3572-2026-12-19.md`, `observed/ok3572-c-coexistence-2026-12-20/preflight.md` |
 | Weston drives `HDMI-A-1` (connector 230, CRTC 94) and `DSI-1` (connector 257, CRTC 141, 1024x600) at once in mirror mode; planes 59 (Esmart0) and 106 (Esmart1) carry the framebuffer; `weston` is DRM master on `card0` and the only holder | observed 2026-12-20 | preflight page |
 | `weston --help` has no lease option; no `lease`/`dlm` strings in weston, drm-backend, libweston, gl-renderer; no `wp_drm_lease_device_v1`; no `libdlmclient` or `drm-lease-manager` on the board; Weston opens `/dev/dri/card0` itself ("direct launcher") | observed 2026-12-20 | preflight page |
 | Weston logs `DRM: does not support atomic modesetting` on this card | observed 2026-12-20 | preflight page; effect on a lease **not observed** |

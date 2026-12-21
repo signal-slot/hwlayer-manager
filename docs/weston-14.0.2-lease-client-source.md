@@ -1,5 +1,7 @@
 # Weston 14.0.2: can it be a drm-lease-manager client? Source note
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-12-20. Item `weston14-lease-client-source` of the WP5-07 coexistence plan (portability evidence only). **Host-only desk work: no board was accessed.** Nothing about the board is observed on this page. This page claims nothing about M1, M2 or M3.
 
 Tags: **read from source (2026-12-20, file, commit)**, **inferred**, **not measured**. Nothing was built or run; the only command run on the sources was `git apply --check` (it does not change the tree).

@@ -1,5 +1,7 @@
 # vc4 HVS board sessions still to run: exact steps
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-29. **No board was touched while writing this and no hardware result is claimed.** It is a step list for four sessions: on the RPi5 (BCM2712 HVS6) `rpi5-hvs6-pending-basic-session` and `rpi5-hvs6-session`, on the reTerminal CM4 (BCM2711 HVS5) `cm4-hvs5-pending-session` and `cm4-hvs5-session`. The questions are those of §7 of `docs/hvs-backend-design.md`.
 
 Tags: every statement of what a tool, script or the runner does or prints is **read from source** in the file named. Statements about what a result will mean, and the stopping rules, are **inferred**. A result becomes observed only in the session file that quotes it with its date, host UTC and kernel; this document records none.

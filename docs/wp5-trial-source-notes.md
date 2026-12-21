@@ -10,7 +10,7 @@ Differences between Weston and advise are expected and are reported, not graded.
 
 Trial records (committed): [NanoPC-T6](wp5-trial-nanopc-t6-2026-12-19.md), [OK3572-C](wp5-trial-ok3572-2026-12-20.md), [Armadillo-X2](wp5-trial-x2-2026-12-20.md), [Raspberry Pi 5](wp5-trial-rpi5-2026-12-19.md) and its [TEST_ONLY record](wp5-trial-rpi5-testonly-2026-12-20.md); the cross-board table is [wp5-trial-summary.md](wp5-trial-summary.md). A "Status" line at the top of each board section quotes only what its record says, with the record's tag.
 
-Runbooks: [NanoPC-T6](wp5-trial-runbook-nanopc-t6.md), [OK3572-C](wp5-trial-runbook-ok3572.md), [Armadillo-X2](wp5-trial-runbook-x2.md), [Verdin iMX95](wp5-trial-runbook-imx95.md). The Raspberry Pi 5 has no runbook yet; its scenes are in [wp5-trial-scenes-rpi5.md](wp5-trial-scenes-rpi5.md) and its trial is blocked by image ([wp5-rpi5-compositor-request.md](wp5-rpi5-compositor-request.md)). Scene pages for the other boards: [rk3588](wp5-trial-scenes-rk3588.md), [ok3572](wp5-trial-scenes-ok3572.md), [x2](wp5-trial-scenes-imx8mp-x2.md), [imx95](wp5-trial-scenes-imx95.md).
+Runbooks: [NanoPC-T6](wp5-trial-runbook-nanopc-t6.md), [OK3572-C](wp5-trial-runbook-ok3572.md), [Armadillo-X2](wp5-trial-runbook-x2.md), [Verdin iMX95](wp5-trial-runbook-imx95.md). The Raspberry Pi 5 has no runbook yet; its scenes are in [wp5-trial-scenes-rpi5.md](wp5-trial-scenes-rpi5.md) and its trial is blocked by image (`wp5-rpi5-compositor-request.md`). Scene pages for the other boards: [rk3588](wp5-trial-scenes-rk3588.md), [ok3572](wp5-trial-scenes-ok3572.md), [x2](wp5-trial-scenes-imx8mp-x2.md), [imx95](wp5-trial-scenes-imx95.md).
 
 The notes use their own tags; the "tag" column below is the tag the note gives the quoted section.
 

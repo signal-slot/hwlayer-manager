@@ -89,7 +89,6 @@ Scope: the documents of the WP5 work on the tip (SoW §8 WP5, [`open-issues.md`]
 - [`bcm2712-hvs-plane-source.md`](bcm2712-hvs-plane-source.md): BCM2712 HVS plane limits the Pi 5 capability xcheck does not state; read from source, 2026-12-20.
 - [`rk3572-vop2-rotate-tiled-source.md`](rk3572-vop2-rotate-tiled-source.md): RK3572 VOP2 rotation and reflection with tiled and RFBC buffers, and the format-count limit (finding C2); read from source, 2026-12-20.
 - [`liftoff-board-model-rule-map.md`](liftoff-board-model-rule-map.md): fake-kernel rules against a real TEST_ONLY answer; read from source and inferred.
-- [`liftoff-board-pending-rows.md`](liftoff-board-pending-rows.md): draft rows for files other plans were changing; drafts, not results.
 - [`wp5-09-profile-options.md`](wp5-09-profile-options.md): keep `DriverProfile::Imx95Dpu` here or offer it; owner decision brief.
 
 ## 5. Demo and reproducibility
@@ -142,17 +141,9 @@ Records (dated board sessions):
 - [`wp5-trial-ok3572-2026-12-20.md`](wp5-trial-ok3572-2026-12-20.md): OK3572-C Weston against advise, with TEST_ONLY; observed 2026-12-20.
 - [`wp5-trial-rpi5-testonly-2026-12-20.md`](wp5-trial-rpi5-testonly-2026-12-20.md): Raspberry Pi 5 advice and kernel TEST_ONLY per scene, Weston blocked by image; observed 2026-12-20.
 
-Scout records (read-only looks for an installed compositor):
-
-- [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md): Armadillo-X2, Weston 14.0.2+imx-3 in a container image; observed 2026-12-19.
-- [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md): OK3572-C; observed 2026-12-19.
-- [`wp5-compositor-scout-nanopc-t6-2-2026-12-20.md`](wp5-compositor-scout-nanopc-t6-2-2026-12-20.md): the second NanoPC-T6, as possible fallback; observed 2026-12-20.
-
-Summary and requests to the farm owner:
+Summary:
 
 - [`wp5-trial-summary.md`](wp5-trial-summary.md): one page over the board records; copied from them, adds no measurement.
-- [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md): request for a compositor on the NanoPC-T6 image; a request, nothing changed on a board.
-- [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md): request for a compositor on the Raspberry Pi 5 image; a request, no board touched.
 
 ## 8. Owner decisions and unsent drafts
 

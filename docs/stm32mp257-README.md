@@ -1,7 +1,5 @@
 # STM32MP257F-DK portability docs: index by evidence type
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Index of the STM32MP257F-DK (ST LTDC) portability files on the current tip, as of 2026-12-08. It lists files and what each answers. It states no hardware result of its own; open a linked file for the result.
 
 **Status, as of 2026-12-08.** KVM capture fails (session D, 2026-11-30 03:07 UTC; the 2026-12-08 rehearsal failed the same way). CRC files present, cases not run (O1 approval absent). Plane-34 scaling not observed.

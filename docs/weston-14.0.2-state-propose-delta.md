@@ -1,5 +1,7 @@
 # Weston 14.0.2 `state-propose.c`: delta from 12.0.5
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Delta to [weston-12.0.5-state-propose-source.md](weston-12.0.5-state-propose-source.md).
 It covers only what changed in plane assignment between upstream **12.0.5**
 (commit `3d2cd9978c68`) and upstream **14.0.2** (commit `015b3b4d4c05`), read on
@@ -9,9 +11,9 @@ Host-only; no board access. The NXP `+imx` patches are out of scope (see
 [weston-imx-nxp-read.md](weston-imx-nxp-read.md)).
 
 Why it matters: the OK3572-C runs upstream 14.0.2
-([wp5-compositor-scout-ok3572-2026-12-19.md](wp5-compositor-scout-ok3572-2026-12-19.md),
+(`wp5-compositor-scout-ok3572-2026-12-19.md`,
 observed 2026-12-19), and the Armadillo-X2 runs the NXP fork 14.0.2+imx-3
-([wp5-compositor-scout-x2-2026-12-19.md](wp5-compositor-scout-x2-2026-12-19.md)).
+(`wp5-compositor-scout-x2-2026-12-19.md`).
 
 ## 0. Method and tags
 

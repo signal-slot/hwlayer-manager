@@ -1,6 +1,6 @@
 # OK3572-C (RK3572, Mali-G310): the buffer modifier the GL stack gives a Wayland EGL client
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Written 2026-12-20 for plan #472, item `rk3572-modifier-note`. Host only: no board
 was touched, no client or compositor was run, and **nothing here is a measured
@@ -26,7 +26,7 @@ tagged facts), `not measured`.
 | GPU and driver | Mali-G310, 1 core, r1p0; Arm vendor kbase kernel driver (platform driver `mali`, DDK release `g29p1-11eac0`), device `/dev/mali0`; `CONFIG_DRM_PANTHOR` and `CONFIG_DRM_PANFROST` not set; the only DRM nodes are `card0` and `renderD128` of `rockchip-drm` | observed 2026-12-19 ([fences/gpu-driver-ok3572-c-2026-12-19.md](fences/gpu-driver-ok3572-c-2026-12-19.md) §2.1-§2.3) |
 | Userspace | `/usr/lib/libmali-valhall-g310-g29p1-wayland-gbm.so` plus `libmali.so.1.9.0`, `libmali-hook.so.1.9.0`, `libEGL.so.1`, `libgbm.so.1`, `libGLESv2.so.2`; Weston's maps include `libmali-hook.so.1.9.0` and `libmali.so.1.9.0`. No Mesa file is named in any record | observed 2026-12-19 (same record §2.6) |
 | What the blob reports | `EGL version: 1.5 Valhall-"g29p1-11eac1"`, `EGL vendor: ARM`, `GL version: OpenGL ES 3.2 v1.g29p1-11eac1.…`, `GL renderer: Mali-G310` | observed 2026-12-15 (`weston-boot-state.txt` lines 253-256) |
-| Image | Buildroot 2025.02.7, Forlinx OK3572-Linux build 2026-06-03, kernel 6.12.58, Weston 14.0.2 | observed 2026-12-19 ([wp5-compositor-scout-ok3572-2026-12-19.md](wp5-compositor-scout-ok3572-2026-12-19.md)) |
+| Image | Buildroot 2025.02.7, Forlinx OK3572-Linux build 2026-06-03, kernel 6.12.58, Weston 14.0.2 | observed 2026-12-19 (`wp5-compositor-scout-ok3572-2026-12-19.md`) |
 | Version caveat | Blob release `g29p1-11eac1`; the kernel side reads `g29p1-11eac0` (a read of the pinned tree, not a board read). Not claimed to be the same build | read from source (fence record §3.1); observed 2026-12-15 (blob) |
 | Public source read | (a) Weston tag `14.0.2` (annotated tag object `e4c184c6df360aec775113c45555e9d5a7b695b`, commit `015b3b4d4c05da44a22349ea6e651d1a8f678c59`), shallow clone into `$CONNECTED_DEPS_DIR/weston-14.0.2` on 2026-12-20; the version the board reports. (b) The public libmali mirror `https://github.com/JeffyCN/mirrors.git`, branch `libmali`, commit `4d1814ebc46ddbc3345a985743cc52eb4e5f885d`: `hook/hook.c` (open source) and the committed binary `lib/aarch64-linux-gnu/libmali-valhall-g310-g29p1.so` (listed for `valhall-g310: rk3572` in its `gpu-chips.txt`). The binary's strings carry `g29p1-11eac1`, the board's string, but it is **not proven to be the board's file**: the board has the `-wayland-gbm` variant, whose hash was not recorded | read from source (a, b); the binary match inferred |
 

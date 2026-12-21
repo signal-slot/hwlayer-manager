@@ -1,6 +1,6 @@
 # WP5 evidence index
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
 Written 2026-11-29 at commit `6e882338cfc8` (integration tip when written); the liftoff rows (S-2, S-5, WP5-04, WP5-06) were updated on 2026-12-18 at commit `dbe4fe29ff93` to cite the generated-sweep board pages, and the compositor scouts and notes sections were added, updated 2026-12-19, and the NanoPC-T6 trial record row was added, updated 2026-12-19. An index, not a result: it adds no observation, no measurement and no new claim. Each row points at documents that exist at that commit and repeats the status **those documents** give, checked against the files on 2026-11-29. Where a document and this index disagree, the document is right.
 
@@ -54,18 +54,15 @@ Read-only looks for an installed compositor, per the trial plan; nothing here co
 
 | board | compositor installed? (observed 2026-12-19) | doc |
 | --- | --- | --- |
-| OK3572-C (RK3572, VOP2) | Yes: Weston 14.0.2 installed and running at boot, started by the init script `/etc/init.d/S49weston` (no systemd on the image) | [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md) |
-| Armadillo-X2 (i.MX 8M Plus, Vivante GC7000UL) | Only inside a container image (`at-debian-image:latest` = `:v2.1.0`, Weston 14.0.2+imx-3 read from the image archive; the version is inferred, not run); no Weston unit or container exists, so not startable by an existing unit | [`wp5-compositor-scout-x2-2026-12-19.md`](wp5-compositor-scout-x2-2026-12-19.md) |
+| OK3572-C (RK3572, VOP2) | Yes: Weston 14.0.2 installed and running at boot, started by the init script `/etc/init.d/S49weston` (no systemd on the image) | `wp5-compositor-scout-ok3572-2026-12-19.md` |
+| Armadillo-X2 (i.MX 8M Plus, Vivante GC7000UL) | Only inside a container image (`at-debian-image:latest` = `:v2.1.0`, Weston 14.0.2+imx-3 read from the image archive; the version is inferred, not run); no Weston unit or container exists, so not startable by an existing unit | `wp5-compositor-scout-x2-2026-12-19.md` |
 
 ## Notes and requests
 
-- [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md) — farm-owner request (2026-12-19): add a Weston package and seatd to the NanoPC-T6 RK3588 image, or rule the board out of the compositor trial; until then its record shows the advice and the kernel `TEST_ONLY` verdict only, with Weston marked "blocked by image".
-- [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md) — farm-owner request (2026-12-19): what the Raspberry Pi 5 image would need to reopen the trial recorded "blocked by image" (Weston package 12.0.x preferred, a seat, the `drm-backend` debug scope, keep debugfs readable).
 - [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) — observed page (2026-12-20, Forlinx OK3572-C): two sinks, factory Weston plus drm-lease-manager, both start orders, two harness leases, one KVM picture PASS; Weston as lease client blocked by image; portability evidence only.
 - [`observed/ok3572-c-coexistence-2026-12-20-b.md`](observed/ok3572-c-coexistence-2026-12-20-b.md) — observed page (2026-12-20, second session, Forlinx OK3572-C): patched Weston 15.0.2 as a drm-lease-manager lessee on DSI-1, harness on HDMI-A-1, COEXIST-OK, two KVM pictures PASS, bypass not exercised (inferred), kernel without the bypass and DSI-1 picture not measured; portability evidence only.
 - [`weston-lease-aarch64.md`](weston-lease-aarch64.md) — build doc (2026-12-20): Weston 15.0.2 with the AGL drm-lease patches plus `libdlmclient`, cross-built for aarch64 into a private prefix.
 - [`agl-weston15-lease-build-source.md`](agl-weston15-lease-build-source.md) — source note (2026-12-20): which Weston 15.0.x tag the AGL patches apply to and what the build needs against the OK3572-C userland.
-- [`wp5-07-coexistence-prereqs.md`](wp5-07-coexistence-prereqs.md) — desk note (2026-12-19): what the WP5-07 coexistence test needs from the farm owner (a second HDMI sink on a two-HDMI board); no board was touched for it.
 - [`wp5-trial-tools.md`](wp5-trial-tools.md) — tool chain overview: the merged WP5 trial helpers in the order a board session uses them, copied from each tool's README.
 - [`wp5-trial-summary.md`](wp5-trial-summary.md) — cross-board summary of the WP5 compositor trial records (NanoPC-T6, Raspberry Pi 5, Armadillo-X2, OK3572-C): scene counts, Weston against advise, `TEST_ONLY` verdicts, capability findings (none); reported, not graded.
 

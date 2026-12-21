@@ -1,5 +1,7 @@
 # WP5: advantages that are not measured, and what would settle each
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-28 from the repository tip. This page runs nothing and adds no claim. It collects the advantages of `composition_core::advise`, `ce_advise`, `DriverProfile` data and the lease route that the WP5 docs already mark **not measured**, and says what measurement would settle each. It promises no upstream acceptance.
 
 Tags: **observed** (seen on a board or host, with a date), **read from source** (a file at a pinned commit, not run), **inferred**, **not measured**. Dates are YYYY-MM-DD.
@@ -54,7 +56,7 @@ Added 2026-12-20 from the committed trial records. It runs nothing, adds no clai
 | # | Gap | Where the record states it | Tag in the record |
 | --- | --- | --- | --- |
 | T1 | The Verdin i.MX95 primary trial (plan §5.B) has no record. The summary lists only four boards, and none of the four records mentions the i.MX95. The plan gives the board as primary and the record as `blocked by image` if the display cannot be handed over | [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) §5.B; [`wp5-trial-summary.md`](wp5-trial-summary.md) §4 ("Boards without a record on this tip are not listed here") | **not measured** (board switched off, per the plan's roadmap) |
-| T2 | WP5-07 coexistence (Weston on one connector, the engine on another) has no record; it needs a second HDMI sink on a two-HDMI board | [`wp5-07-coexistence-prereqs.md`](wp5-07-coexistence-prereqs.md) | **not measured** |
+| T2 | WP5-07 coexistence (Weston on one connector, the engine on another) has no record; it needs a second HDMI sink on a two-HDMI board | `wp5-07-coexistence-prereqs.md` | **not measured** |
 | T3 | NanoPC-T6: Weston's plane assignment, the `same?` column, Weston debug output and two DRM state dumps under a compositor. Blocked by image (no compositor installed) | [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md) §7 | **not measured**, observed 2026-12-19 |
 | T4 | NanoPC-T6: whether the scenes' buffer metadata (size, format, modifier) matches what the installed gears demos get from Mesa under a compositor | same record, §7 and §3 | **not measured** |
 | T5 | NanoPC-T6: scenes above 3 planes (so the 5-plane limit) and Cluster planes with linear buffers | same record, §7 | **not measured** |
@@ -70,4 +72,4 @@ Added 2026-12-20 from the committed trial records. It runs nothing, adds no clai
 | T15 | OK3572-C: real client buffer metadata (glmark EGL format and modifier, the terminal's shm size); the `glmark-fullscreen` scene's 1920x1080 does not match the client's 1024x600 | same record, §8 | **not measured** |
 | T16 | Timing, power, image quality on every board; no picture on the T6, X2 and Pi 5 records | the four records, their "Not measured" sections | **not measured** |
 
-Blocked by image, as the summary lists it: NanoPC-T6, Raspberry Pi 5 and Armadillo-X2 (requests: [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md), [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md)). Only the OK3572-C has a Weston placement, and it covers 4 scenes with 5 views.
+Blocked by image, as the summary lists it: NanoPC-T6, Raspberry Pi 5 and Armadillo-X2 (requests: `wp5-nanopc-t6-compositor-request.md`, `wp5-rpi5-compositor-request.md`). Only the OK3572-C has a Weston placement, and it covers 4 scenes with 5 views.

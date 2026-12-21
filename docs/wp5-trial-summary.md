@@ -1,5 +1,7 @@
 # WP5 compositor trial: summary of the board records
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One page over the WP5 compositor trial records on this tip, from [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). **Differences between Weston and `advise` are reported, not graded, and nothing here counts toward M1, M2 or M3.** Portability evidence only. Every number below is copied from the record it links, with that record's date; nothing was re-derived, re-run or added, and no board was touched for this page. Where a record gives a cause, the page says so; otherwise it gives none.
 
 ## 1. Per board
@@ -13,8 +15,8 @@ One page over the WP5 compositor trial records on this tip, from [`wp5-composito
 
 Per-board notes, as the records give them:
 
-- **NanoPC-T6:** the units `weston`, `seatd-weston` and `weston-graphical-session` are `LoadState=not-found`, so the earlier "installed but inactive" reading was wrong ([record §2](wp5-trial-nanopc-t6-2026-12-19.md)). The farm-owner request is [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md). Unit and debugfs state before and after are identical ([record §5](wp5-trial-nanopc-t6-2026-12-19.md)).
-- **Raspberry Pi 5:** no compositor, no unit, nothing installed; the farm-owner request is [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md). The `TEST_ONLY` record covers six `bcm2712-rpi5-*` scenes; the advice equals `trial_advise` plane for plane, and unit, `/dev/dri` and debugfs state before and after are identical ([record §1 and §5](wp5-trial-rpi5-testonly-2026-12-20.md), observed 2026-12-20). The record leaves open whether HVS6 takes the scaled NV12 video on a plane of its own, because the advice composes it (`scaling=none` in the xcheck); libliftoff's leg was not run ([record §7](wp5-trial-rpi5-testonly-2026-12-20.md)).
+- **NanoPC-T6:** the units `weston`, `seatd-weston` and `weston-graphical-session` are `LoadState=not-found`, so the earlier "installed but inactive" reading was wrong ([record §2](wp5-trial-nanopc-t6-2026-12-19.md)). The farm-owner request is `wp5-nanopc-t6-compositor-request.md`. Unit and debugfs state before and after are identical ([record §5](wp5-trial-nanopc-t6-2026-12-19.md)).
+- **Raspberry Pi 5:** no compositor, no unit, nothing installed; the farm-owner request is `wp5-rpi5-compositor-request.md`. The `TEST_ONLY` record covers six `bcm2712-rpi5-*` scenes; the advice equals `trial_advise` plane for plane, and unit, `/dev/dri` and debugfs state before and after are identical ([record §1 and §5](wp5-trial-rpi5-testonly-2026-12-20.md), observed 2026-12-20). The record leaves open whether HVS6 takes the scaled NV12 video on a plane of its own, because the advice composes it (`scaling=none` in the xcheck); libliftoff's leg was not run ([record §7](wp5-trial-rpi5-testonly-2026-12-20.md)).
 - **Armadillo-X2:** only fullscreen scene B gets a plane (35); the other five scenes compose onto plane 35 ([record §4.7](wp5-trial-x2-2026-12-20.md)). No state dumps were taken (debugfs not mounted). Containers and services before and after are the same (`SAME`).
 - **OK3572-C:** the record reports each view's Weston placement from two agreeing state dumps per scene ([record §1](wp5-trial-ok3572-2026-12-20.md)). Weston's debug output was not reachable without an image change ([record §7](wp5-trial-ok3572-2026-12-20.md)).
 

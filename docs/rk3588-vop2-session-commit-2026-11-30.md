@@ -8,7 +8,7 @@ equal `zpos` that the [zpos session](rk3588-vop2-zpos-session-2026-11-28.md) lef
 The predictions written before the run are in
 `rk3588-commit-session-predictions.md`; section 6 below fills
 their last column. The steps followed [`rk3588-session-steps.md`](rk3588-session-steps.md) session 1
-and the hygiene of [`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md). How the backend
+and the hygiene of `rk-hvs-session-checklist.md`. How the backend
 turns flip events into `Latched` is in [`composition-drm-latch-path.md`](composition-drm-latch-path.md).
 
 **Portability evidence.** This session never counts toward M1, M2 or M3.

@@ -1,5 +1,7 @@
 # Buildroot's weston package: what it can build, and whether it can be a drm-lease-manager client (WP5-07 case c)
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-20 for plan #473, item `buildroot-weston-source`. Portability evidence only; this page is outside the milestones and says nothing about them. No board was touched, nothing was built, no existing doc was edited.
 
 Every statement is tagged **read from source (2026-12-20, file, commit)**, **observed (date)** (taken from another dated page of this repository), **inferred**, or **not measured**.

@@ -1,11 +1,13 @@
 # Raspberry Pi 5 (BCM2712, HVS6): TEST_ONLY modeset of each listed HDMI mode
 
+> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Short board session answering the "TEST_ONLY modeset of each listed mode" part that
 [`vc4-hvs-session-rpi5-scale-2026-11-28.md`](vc4-hvs-session-rpi5-scale-2026-11-28.md) left open for
 HVS question 10 of [`hvs-backend-design.md`](hvs-backend-design.md) section 7 ("HDMI limits on BCM2712
 (600 MHz) are unverified in the source record", read from source). Everything here is portability evidence and never
 counts toward M1, M2 or M3. The page holds no address, host name or serial. Procedure:
-[`rk-hvs-session-checklist.md`](rk-hvs-session-checklist.md).
+`rk-hvs-session-checklist.md`.
 
 Tags: **observed** on 2026-11-28 = measured on the board (host UTC, from the tool's own `DATE`
 line); **read from source** = from the named file; **inferred** = derived here.

@@ -2,7 +2,7 @@
 
 > Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
 
-Written 2026-12-20 for `docs/wp5-compositor-trial-plan.md` §5 (secondary board). Host only: no board was touched, nothing was run on a compositor, no timing, no hardware milestone claimed. The trial itself is **blocked by image** (no compositor installed, observed 2026-12-19, [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md); request: [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md)). These files let the trial run the day an image has one.
+Written 2026-12-20 for `docs/wp5-compositor-trial-plan.md` §5 (secondary board). Host only: no board was touched, nothing was run on a compositor, no timing, no hardware milestone claimed. The trial itself is **blocked by image** (no compositor installed, observed 2026-12-19, [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md); request: `wp5-rpi5-compositor-request.md`). These files let the trial run the day an image has one.
 
 Tags: **observed (date)**, **read from source**, **inferred**, **not measured**.
 

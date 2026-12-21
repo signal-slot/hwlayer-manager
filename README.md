@@ -256,7 +256,6 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/rk3588-vop2-flip-source.md`](docs/rk3588-vop2-flip-source.md): VOP2 flip, vblank event and pending-commit semantics (mainline 6.18).
 - [`docs/rk3588-vop2-scale-transform-source.md`](docs/rk3588-vop2-scale-transform-source.md): VOP2 scale limits and rotation/reflection per window class.
 - [`docs/rk3588-vop2-session-2026-11-28.md`](docs/rk3588-vop2-session-2026-11-28.md): RK3588 VOP2 topology session, NanoPC-T6, 2026-11-28.
-- [`docs/rk-hvs-session-checklist.md`](docs/rk-hvs-session-checklist.md): board-session checklist for RK3588 VOP2 and Raspberry Pi HVS.
 - [`docs/rk-hvs-caps-finding.md`](docs/rk-hvs-caps-finding.md): RK3588 VOP2 and vc4 HVS against MAX_PLANES and MAX_FORMATS, decision brief.
 - [`docs/rk-hvs-evidence-index.md`](docs/rk-hvs-evidence-index.md): evidence index for the RK3588 and HVS open questions.
 - [`docs/rk-hvs-profile-deltas.md`](docs/rk-hvs-profile-deltas.md): proposed claim changes for the Rk3588, HVS5 and HVS6 profiles.
@@ -492,7 +491,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/liftoff-board-expect-bcm2712-source.md`](docs/liftoff-board-expect-bcm2712-source.md): Expected TEST_ONLY verdicts on vc4/HVS6 (BCM2712), from source
 - [`docs/liftoff-board-expect-imx95-source.md`](docs/liftoff-board-expect-imx95-source.md): Expected TEST_ONLY verdicts on the i.MX95 DPU: source note, zpos writability.
 - [`docs/liftoff-board-model-rule-map.md`](docs/liftoff-board-model-rule-map.md): Fake-kernel model rules against a real TEST_ONLY answer: rule map.
-- [`docs/liftoff-board-pending-rows.md`](docs/liftoff-board-pending-rows.md): Board cross-check: draft rows for files other plans are changing
 - [`docs/liftoff-crosscheck-rerun-2026-11-29.md`](docs/liftoff-crosscheck-rerun-2026-11-29.md): Rerun of the libliftoff cross-check on the integration tip: 2026-11-29.
 - [`docs/m2scene-metric-gaps.md`](docs/m2scene-metric-gaps.md): m2scene: what it lacks for each board metric
 - [`docs/m2scene-options.md`](docs/m2scene-options.md): m2scene: command-line options, exit codes and output lines
