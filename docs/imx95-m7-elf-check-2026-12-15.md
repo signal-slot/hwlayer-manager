@@ -2,13 +2,13 @@
 
 **Nothing ran on any board.** Every ELF below is a host build; the Verdin iMX95 was not used, nothing was loaded through remoteproc, and no emulation was run. Tags: **observed (host build)** = produced by a command run on 2026-12-15 on the build machine; **read from source** = read from a file in the repository or Zephyr tree; **inferred** = a conclusion drawn from those, not a board result.
 
-## Zephyr and tools (observed, host build)
+## Zephyr and tools (observed 2026-12-15, host build)
 
 - `git -C /opt/zephyrproject/zephyr describe --tags` = `v4.5.0`
 - `git -C /opt/zephyrproject/zephyr rev-parse HEAD` = `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`
 - Zephyr SDK 1.0.1 (`/opt/zephyr-sdk-1.0.1`), west `/opt/zephyr-venv/bin/west`, readelf `GNU readelf (Zephyr SDK 1.0.1) 2.43.1`.
 
-## Commands (observed, host build)
+## Commands (observed 2026-12-15, host build)
 
 Build directories were under `$TMPDIR`, not `/tmp` and not the tree. `<repo>` is the repository root.
 
@@ -29,7 +29,7 @@ READELF=$P-readelf sh scripts/imx95-m7-elf-check.sh $TMPDIR/build-<app>/zephyr/z
 $P-readelf -hlW <elf>; $P-readelf -SW <elf>; $P-nm <elf>; $P-objdump -s -j rom_start <elf>
 ```
 
-## Script verdicts (observed, host build)
+## Script verdicts (observed 2026-12-15, host build)
 
 | ELF | Verdict line | Exit |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ $P-readelf -hlW <elf>; $P-readelf -SW <elf>; $P-nm <elf>; $P-objdump -s -j rom_s
 
 The script reports only the first failure, so it did not get to the PT_LOAD range or entry-point checks. Checked by hand against `scripts/testdata/imx95-m7-elf-check/ranges.txt` (read from source), the PT_LOAD segments below would also have passed the range check for all three (see the segment tables): all are in ITCM `0x0-0x40000` or DTCM `0x20000000-0x20040000`. (inferred: this is my reading, the script did not print it.)
 
-## Vector table, entry, header facts (observed, host build)
+## Vector table, entry, header facts (observed 2026-12-15, host build)
 
 All three: ELF32, Machine ARM, type EXEC, `.ARM.attributes` v5 EABI, no `.resource_table`, no `.interrupts` section, no PT_NOTE.
 
@@ -51,7 +51,7 @@ All three: ELF32, Machine ARM, type EXEC, `.ARM.attributes` v5 EABI, no `.resour
 
 The entry point equals the reset vector (Thumb bit set) in each ELF.
 
-## PT_LOAD segments (observed, host build)
+## PT_LOAD segments (observed 2026-12-15, host build)
 
 `imx95_m7`:
 
@@ -82,7 +82,7 @@ The entry point equals the reset vector (Thumb bit set) in each ELF.
 
 Each ELF also has a `TLS` (4 bytes) and a `GNU_STACK` header. Section headers (the `.debug_*` ones omitted) are in the shared layout: `rom_start`, `text`, (`.ARM.exidx` in the engine), `initlevel`, `device_area`, `sw_isr_table`, `device_api_area`, `intc_table_area`, `rodata` in the first segment; `datas`, `scmi_protocol_area`, `device_states` (and `log_const_area`, `k_heap_area` in `imx95_m7`) at 0x20000000 loaded from flash-like addresses just after the ITCM image; `.last_section` at the end of the ITCM image; `bss`, `noinit` in DTCM. Full `readelf -S` output was captured during the run but is not reproduced here.
 
-Odd points (observed): the first segment is flagged RWE and its end address (e.g. `0x6480`) is also the load address of the `.data` segment, i.e. the image is linked as ITCM text with initialised data stored right after it, then copied by Zephyr at boot (inferred from Zephyr's usual startup, not read from this ELF's code). The `.last_section` segment sits at ITCM after the data copy source; it is a Zephyr marker.
+Odd points (observed 2026-12-15): the first segment is flagged RWE and its end address (e.g. `0x6480`) is also the load address of the `.data` segment, i.e. the image is linked as ITCM text with initialised data stored right after it, then copied by Zephyr at boot (inferred from Zephyr's usual startup, not read from this ELF's code). The `.last_section` segment sits at ITCM after the data copy source; it is a Zephyr marker.
 
 ## What this means for M2-12 (inferred; not a board result)
 

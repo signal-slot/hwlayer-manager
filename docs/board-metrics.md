@@ -250,6 +250,9 @@ End-to-end latency: not measured.
 | STM32MP257F-DK, LTDC | [stm32mp257-metrics-2026-11-30](platform-capabilities.md#stm32mp257-ltdc) | observed 2026-11-30 | none: `m2scene` exited 2 before the first frame |
 | Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-11-29](platform-capabilities.md#bcm2711-raspberry-pi-4-observed-2026-11-28-2026-11-29-and-2026-12-03) | observed 2026-11-29 | default scene (accepted; no `--plane-alpha` variant run); no picture (no KVM on this board) |
 | NanoPC-T6, RK3588, rockchip VOP2 | [rk3588-metrics-2026-12-13](observed/rk3588-metrics-2026-12-13.md) | observed 2026-12-13 | default scene (accepted; no `--plane-alpha` variant run); KVM stills of an unmeasured run camera-check PASS; re-run of 2026-11-29 with a comparison; portability evidence only |
+| reTerminal, CM4 BCM2711, vc4 | [bcm2711-cm4-metrics-2026-12-21](observed/bcm2711-cm4-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), HDMI and DSI, 3 x 600 frames each; ssh only, no picture; second round after 2026-11-28 |
+| Raspberry Pi 4 "elegance", BCM2711, vc4 | [bcm2711-rpi4-metrics-2026-12-21](observed/bcm2711-rpi4-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), 3 x 300 frames; no picture (no KVM on this board); second round after 2026-11-29 |
+| Raspberry Pi 5, BCM2712, vc4 | [bcm2712-metrics-2026-12-21](observed/bcm2712-metrics-2026-12-21.md) | observed 2026-12-21 | default scene (accepted; no `--plane-alpha` variant run), 3 x 300 frames; ssh only, no picture (KVM not available for the session); second round after 2026-11-29 |
 
 ### Setup per board
 
@@ -261,6 +264,10 @@ End-to-end latency: not measured.
 | STM32MP257F-DK | `6.6.129` | `stm` | HDMI-A-1 1920x1080@60.000 Hz (period 16666.7 us) read from the kernel state; used by no run | observed 2026-11-30 |
 | Raspberry Pi 4 | `6.12.62+rpt-rpi-v8` | `vc4` | HDMI-A-1 1080x1080@60.069 Hz, period 16647 us (the fbcon mode of the attached sink, not a 1920x1080 or 640x480 mode) | observed 2026-11-29 |
 | NanoPC-T6 | `6.18.55-current-rockchip64` (build of 2026-10-03) | `rockchip-drm` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us | observed 2026-12-13 |
+| reTerminal HDMI (second round) | `6.12.47+rpt-rpi-v8` (same as 2026-11-28) | `vc4` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us (2026-11-28: 640x480@75; the mode changed, cause not known) | observed 2026-12-21 |
+| reTerminal DSI (second round) | `6.12.47+rpt-rpi-v8` | `vc4` | DSI-1 720x1280@60.000 Hz, 16667 us used (measured latch interval 16.734 ms, as 2026-11-28) | observed 2026-12-21 |
+| Raspberry Pi 4 (second round) | `6.12.62+rpt-rpi-v8` (same as 2026-11-29) | `vc4` | HDMI-A-1 1080x1080@60.069 Hz, period 16647 us (same mode as 2026-11-29) | observed 2026-12-21 |
+| Raspberry Pi 5 (second round) | `6.18.50+rpt-rpi-2712` (same as 2026-11-29) | `vc4` | HDMI-A-1 1920x1080@60.000 Hz, period 16667 us | observed 2026-12-21 |
 
 ### Figures, median (spread)
 
@@ -281,7 +288,7 @@ Times in ms. CPU time is `utime + stime` at 10 ms clock ticks, RSS is the (infer
 | Bandwidth | not available | not available | not available | not available | not available |
 | Power | not available | not available | not available | not available | not available |
 
-Note on the Latched to released row: two definitions occur, and each cell says which it uses. The current definition is the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub` (see (b) above and `trace-format.md`). The Raspberry Pi 5 (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30) and the reTerminal HDMI and DSI cells (observed 2026-11-28, recomputed 2026-12-08, medians and ranges as `platform-capabilities.md` states them: 13.346 to 13.347 and 16.741 to 16.748 ms) use it. The earlier Pi 5 figure 16.046 ms and the earlier reTerminal figures -0.445 and -0.655 ms were different, superseded definitions. The Raspberry Pi 4 cell (16.256 ms, observed 2026-11-29) is still the older flip-event (`tev`) based figure: `platform-capabilities.md` gives no current-definition figure for it, so it is not comparable with the other boards and was not recomputed here. These figures say nothing about M1, M2 or M3.
+Note on the Latched to released row: two definitions occur, and each cell says which it uses. The current definition is the release line's CLOCK_MONOTONIC `t` minus the `t` of the `latched` line of the same `sub` (see (b) above and `trace-format.md`). The Raspberry Pi 5 (BCM2712 `m2scene` runs, observed 2026-11-29, recomputed 2026-11-30) and the reTerminal HDMI and DSI cells (observed 2026-11-28, recomputed 2026-12-08, medians and ranges as `platform-capabilities.md` states them: 13.346 to 13.347 and 16.741 to 16.748 ms) use it. The earlier Pi 5 figure 16.046 ms and the earlier reTerminal figures -0.445 and -0.655 ms were different, superseded definitions. The Raspberry Pi 4 cell (16.256 ms, observed 2026-11-29) is still the older flip-event (`tev`) based figure and is not comparable with the other boards; the current-definition figure for the Raspberry Pi 4 is 16.653 ms (0.003) in the 2026-12-21 table below ([page](observed/bcm2711-rpi4-metrics-2026-12-21.md)). These figures say nothing about M1, M2 or M3.
 
 The DSI spreads are max minus min of the page's per-run table (M-2a 17.092 to
 17.139, X-rel -0.661 to -0.650, CPU 240 to 290 ms), computed here from (observed 2026-11-28)
@@ -301,6 +308,58 @@ columns above stay as they are ([page](observed/rk3588-metrics-2026-12-13.md)). 
 | RSS max, kB | 8604 (0) |
 | Bandwidth | not available |
 | Power | not available |
+
+Second round on the three BCM2711/BCM2712 boards (observed 2026-12-21), in
+its own table so the 2026-11 columns above stay as they are. Idle-board checks
+were made over ssh before each run (no other session on the boards). Each is
+three runs of `m2scene --profile generic`, median (spread), copied from the
+pages: reTerminal [page](observed/bcm2711-cm4-metrics-2026-12-21.md) (600
+frames per output), Raspberry Pi 4 [page](observed/bcm2711-rpi4-metrics-2026-12-21.md)
+(300 frames), Raspberry Pi 5 [page](observed/bcm2712-metrics-2026-12-21.md)
+(300 frames). No picture on any of the three. These figures say nothing about
+M1, M2 or M3.
+
+| Metric | Raspberry Pi 5 (observed 2026-12-21) | reTerminal HDMI (observed 2026-12-21) | reTerminal DSI (observed 2026-12-21) | Raspberry Pi 4 (observed 2026-12-21) |
+| --- | --- | --- | --- | --- |
+| Scene | default | default | default | default |
+| Commit to latched, M-2a median | 17.236 (0.012) | 16.963 (0.052) | 17.121 (0.002) | 16.747 (0.124) |
+| Latched to released, X-1 | 16.668 (0.000), release `t` minus latched `t` | 16.672 (0.004), release `t` minus latched `t` | 16.739 (0.000), release `t` minus latched `t` | 16.653 (0.003), release `t` minus latched `t` (current definition) |
+| Late frames | 0 (0) | 0 (0) | 0 (0) | 0 (0) |
+| Dropped / timeouts | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) | 0 / 0 (0) |
+| CPU time, ms | 40 (10) | 250 (80) | 230 (10) | 130 (30) |
+| RSS max, kB | 8240 (0), `VmHWM` | 696 (0) | 692 (0) | 692 (0) |
+| Bandwidth | not available | not available | not available | not available |
+| Power | not available | not available | not available | not available |
+
+What changed between the rounds, from each page's own comparison (the
+statements are inferred, with three runs and no confidence interval; none is
+a finding about M1, M2 or M3):
+
+- **Raspberry Pi 5:** kernel, driver, mode, planes, frame counts, late,
+  dropped and timeouts are the same. Commit to latched moved from 17.171 to
+  17.236 ms (a shift larger than either round's spread, small against the
+  16.667 ms period; no cause investigated). Latch interval and latched to
+  released are unchanged. RSS (`VmHWM`) is 8240 against 8944 kB; the build and
+  sampler differ, so the cause is not established (inferred 2026-12-21).
+- **reTerminal DSI:** same mode and kernel; commit to latched moved by +0.013
+  ms, inside the 2026-11-28 spread, so the page does not read it as a change.
+  The panel still refreshes at about 59.76 Hz (latch interval 16.734 ms).
+- **reTerminal HDMI:** the mode changed from 640x480@75 to 1920x1080@60, so
+  the HDMI figures are not like for like and are not a regression. CPU (250
+  against 270 ms) and RSS (696 against 736 kB) are lower on a later build and
+  another sampler (cause not checked).
+- **Raspberry Pi 4:** same kernel and mode; commit to latched 16.747 against
+  16.801 ms, inside the spreads. The latched-to-released figure changed
+  definition (16.256 ms was tev-based; the page's recomputation of the
+  2026-11-29 logs with the current definition is 16.651 ms (0.012), against
+  16.653 ms (0.003) now). CPU and RSS use different samplers on the two dates
+  and are not strictly comparable. The first latched line precedes its commit
+  line in every run (M-6 violations 1, as 2026-11-29).
+
+The Raspberry Pi 4 current-definition latched-to-released figure is therefore
+16.653 ms (observed 2026-12-21); the 16.256 ms cell above stays labelled
+tev-based. Bandwidth and power remain not available (no instrument on the
+farm) and end-to-end latency remains not measured.
 
 ### Raspberry Pi 4 "elegance" (BCM2711)
 
