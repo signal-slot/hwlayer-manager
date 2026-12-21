@@ -1,0 +1,50 @@
+# board-regression summary v1
+# Baseline of the reTerminal (Raspberry Pi CM4, BCM2711, vc4) board regression rerun, observed
+# 2026-12-21 at commit 8d052963, kernel 6.12.47+rpt-rpi-v8, card0, connector HDMI-A-1 at
+# 1920x1080@60, capture none (CAPTURE none).
+# Page: docs/board-regression-reterminal-2026-12-21.md. Copied from the reviewed summary of
+# that run (docs/board-regression/reterminal-2026-12-21/summary.txt).
+# Known not-PASS legs, kept on purpose:
+# - picture NOT-RUN on A1-A6: the KVM of this board is away for this item and nothing else
+#   captures the screen (the DSI panel has no capture path), so the run used --capture none.
+#   The WHY text "no capture path on this board" is the wrapper's fixed text for --capture
+#   none. Under the pass rule a missing leg does not pass, so every row is NOT-RUN, not PASS.
+#   A run with a working capture changes these legs and needs a new baseline.
+# - No FAIL in this run.
+# - A6 log PASS by the not_released rule (5c8ccd6) while still_busy=5,6 (the on-screen
+#   buffers stay Scanning after the master loss, the behaviour plan #454 is about).
+# - A5 PASS with no kernel WARNING this time: the run added no dmesg line (722 before and
+#   after), unlike the 2026-12-12 run, which added 43 (the __vc4_hvs_stop_channel WARNING).
+#   Whether that WARNING fires once per boot or on a particular HVS channel stop is not
+#   measured. No leg reads dmesg.
+# board-regression summary v1
+DATE 2026-12-21
+COMMIT 8d052963
+BOARD reterminal
+CAPTURE none
+SOURCE board
+PALETTE harness
+ROW A1 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A2 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A3 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A4 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A5 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+ROW A6 log=PASS picture=NOT-RUN trace=PASS row=NOT-RUN
+WHY A1 log scenario PASS
+WHY A1 picture no capture path on this board
+WHY A1 trace 2 trace files ok, required events seen
+WHY A2 log scenario PASS
+WHY A2 picture no capture path on this board
+WHY A2 trace 1 trace files ok, required events seen
+WHY A3 log scenario PASS
+WHY A3 picture no capture path on this board
+WHY A3 trace 4 trace files ok, required events seen
+WHY A4 log scenario PASS
+WHY A4 picture no capture path on this board
+WHY A4 trace 1 trace files ok, required events seen
+WHY A5 log scenario PASS
+WHY A5 picture no capture path on this board
+WHY A5 trace 1 trace files ok, required events seen
+WHY A6 log scenario PASS
+WHY A6 picture no capture path on this board
+WHY A6 trace 1 trace files ok, required events seen
