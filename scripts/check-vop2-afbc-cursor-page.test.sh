@@ -5,7 +5,7 @@ chk=$here/check-vop2-afbc-cursor-page.sh
 work=$(mktemp -d "${TMPDIR:-.}/cvacp-test.XXXXXX") || exit 2
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 fails=0
-S=rk3572-vop2-afbc-cursor-2026-12-20
+S=rk3572-vop2-afbc-cursor-2026-12-22
 P=$work/$S.md
 R=$work/$S
 
@@ -61,16 +61,12 @@ mk; sed -i 's/| cursor | not measured |/| cursor | maybe |/' "$P"; run "$P"; che
 mk; sed -i '/^## Not measured/d' "$P"; run "$P"; check "missing section" 1 "missing-section:'Not measured"
 mk; rm "$R/dmesg-after.txt"; run "$P"; check "missing dmesg after" 1 'no-dmesg-after'
 mk; rm -rf "$R"; run "$P"; check "missing raw dir" 1 'raw-dir.*FAIL'
-# raw directory removed from the repository: the page says so under its
-# title and names the still without a link
-mk; rm -rf "$R"; sed -i -e "s|^!\[one\](./$S/s1.jpg)|\`$S/s1.jpg\`|" -e '1a\
-\
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history.' "$P"
-run "$P"; check "raw dir removed, with the note" 0 '^VERDICT PASS$'
-mk; rm -rf "$R"; sed -i -e "s|^!\[one\](./$S/s1.jpg)|\`$S/s1.jpg\`|" -e '1a\
-\
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository.' "$P"
-run "$P"; check "raw dir removed, note without raw files" 1 'raw-dir.*FAIL'
+# a page of 2026-12-21 or earlier whose raw directory was removed then: it
+# names the still without a link, and the raw-dir and dmesg rules pass
+Pold=$work/rk3572-vop2-afbc-cursor-2026-12-14.md
+mk; rm -rf "$R"; sed -e "s|^!\[one\](./$S/s1.jpg)|\`$S/s1.jpg\`|" "$P" >"$Pold"
+run "$Pold"; check "raw dir removed, page of 2026-12-14" 0 '^VERDICT PASS$'
+rm -f "$Pold"
 # shot-suffixed still, run-named logs (the rk3572 session convention)
 mk; sed -i 's|s1\.jpg|s1-2.jpg|' "$P"
 mv "$R/s1.jpg" "$R/s1-2.jpg"

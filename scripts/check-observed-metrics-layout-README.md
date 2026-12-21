@@ -4,7 +4,7 @@
 
 For each `DIR/<soc>-metrics-YYYY-MM-DD.md` it requires:
 
-- a directory `DIR/<soc>-metrics-YYYY-MM-DD/` with the same stem, or the note, under the page's title, that its raw files were removed from the repository (`> Note, YYYY-MM-DD: the raw logs, captures and pictures ... were removed from the repository`; the raw directories of the pages up to 2026-12-21 were removed then and stay in the git history). With that note the page is OK and the two rules below do not apply;
+- a directory `DIR/<soc>-metrics-YYYY-MM-DD/` with the same stem. A page dated 2026-12-21 or earlier without it is OK and the two rules below do not apply: the raw-log directories of those pages were removed from the repository on 2026-12-21, and commit `3ec4792b` holds them;
 - at least 3 run logs in it (compressed logs count). Run logs are `run-<N>.log`, `run-<label>-<N>.log` and `run<N>.log`, each optionally with `.gz`. Other `*.log` files, such as `restore.log` (written by a guarded board-metrics session), `kernel-messages.log` or `run-1.check-cetrace.log`, do not count, so `restore.log` cannot make up for a missing run log. It is allowed, and the OK line then says `restore.log present`;
 - a link in the page to that directory or to files in it (the text `<stem>/` appears in the page).
 

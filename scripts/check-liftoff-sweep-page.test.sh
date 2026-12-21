@@ -71,17 +71,13 @@ sub 's/liftoff-board-rpi5-2026-12-15\.md/liftoff-board-rpi4-2026-12-15.md/g'; re
 mk; cp "$root/docs/liftoff-board-rpi5-2026-12-15.md" "$root/docs/liftoff-real-rpi5-2026-12-03.md"
 sub 's/liftoff-board-rpi5-2026-12-15\.md/liftoff-real-rpi5-2026-12-03.md/g'; expect "liftoff-*real* link accepted" 0 "$pg"
 
-mk; rm -r "$root/docs/${P}"; reason="raw directory"; expect "no raw dir" 1 "$pg"
+# A page dated after 2026-12-21 needs its raw directory; the raw directories
+# of the pages up to that day were removed from the repository then.
+late=liftoff-board-sweep-rpi5-2026-12-22
+mk; rm -r "$root/docs/${P}"; mv "$pg" "$root/docs/$late.md"; pg="$root/docs/$late.md"
+reason="raw directory"; expect "no raw dir, page after 2026-12-21" 1 "$pg"
 mk; rm -r "$root/docs/${P}"; printf '\nrestore: ok\n' >>"$pg"
-sub '1a\
-\
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history.'
-expect "raw dir removed, with the note" 0 "$pg"
-mk; rm -r "$root/docs/${P}"; printf '\nrestore: ok\n' >>"$pg"
-sub '1a\
-\
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository.'
-reason="raw directory"; expect "raw dir removed, note without raw files" 1 "$pg"
+expect "no raw dir, page of 2026-12-21 or earlier" 0 "$pg"
 mk; echo "restore: failed, board left in the vendor boot chain" >"$root/docs/$P/session.txt"; expect "restore with reason" 0 "$pg"
 mk; echo "restore: failed" >"$root/docs/$P/session.txt"; reason="restore line"; expect "restore without reason" 1 "$pg"
 mk; : >"$root/docs/$P/session.txt"; reason="restore"; expect "no restore line" 1 "$pg"

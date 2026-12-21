@@ -38,9 +38,13 @@ fi
 
 status=0
 page=
-# The note that relink-style removals put under the title of a page whose raw
-# files were removed from the repository (they stay in the git history).
-removed_re='^> Note, [0-9]{4}-[0-9]{2}-[0-9]{2}: the raw logs, captures and pictures.* were removed from the repository'
+# The raw directories of the pages dated 2026-12-21 and earlier were removed
+# from the repository on that day (commit 3ec4792b holds them).
+raw_removed_until=20261221
+# page_date_num FILE: the last YYYY-MM-DD of the file name, digits only
+page_date_num() {
+	basename "$1" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | tail -n 1 | tr -d -
+}
 fail() { # LINE MESSAGE
 	printf '%s:%s: %s\n' "$page" "$1" "$2"
 	status=1
@@ -123,10 +127,11 @@ for page in "$@"; do
 	[ "$linked" -eq 1 ] ||
 		fail 1 "no link to an existing 35-frame page of board '${board:-?}' (docs/liftoff-board-<board>-*.md or liftoff-*real*.md)"
 
-	# (5) sibling raw directory, or the page's note that its raw files were
-	# removed from the repository (the pages of 2026-12-21 and before)
-	[ -d "$rawdir" ] || grep -Eq "$removed_re" "$page" ||
-		fail 1 "sibling raw directory $(basename "$rawdir")/ does not exist (and no note that the raw files were removed)"
+	# (5) sibling raw directory, unless the page is old enough for its raw
+	# directory to have been removed (2026-12-21 and earlier)
+	pdate=$(page_date_num "$page")
+	[ -d "$rawdir" ] || { [ -n "$pdate" ] && [ "$pdate" -le "$raw_removed_until" ]; } ||
+		fail 1 "sibling raw directory $(basename "$rawdir")/ does not exist"
 
 	# (6) restore verdict: 'restore: ok', or 'restore: <reason>', in the page or the raw directory
 	rline=$(

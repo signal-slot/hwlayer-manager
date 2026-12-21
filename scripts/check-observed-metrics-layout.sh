@@ -6,10 +6,10 @@
 # *.log files (kernel-messages.log, run-1.check-cetrace.log) do not.
 # Run log names: run-<N>.log, run-<label>-<N>.log, run<N>.log, each
 # optionally .gz.
-# A page whose raw-log directory was removed from the repository says so in a
-# note under its title (the logs stay in the git history); that note stands in
-# for the directory.
-removed_re='^> Note, [0-9]{4}-[0-9]{2}-[0-9]{2}: the raw logs, captures and pictures.* were removed from the repository'
+# The raw-log directories of the pages dated 2026-12-21 and earlier were
+# removed from the repository on that day (commit 3ec4792b holds them); such a
+# page needs no directory.
+raw_removed_until=20261221
 d=${1:-docs/observed}
 fail=0
 n=0
@@ -19,12 +19,13 @@ for p in "$d"/*-metrics-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
     b=${p##*/}
     stem=${b%.md}
     dir=$d/$stem
-    if [ ! -d "$dir" ] && grep -Eq "$removed_re" "$p"; then
-        echo "OK $b: $stem/ removed from the repository, as the note under the title says"
+    pdate=$(printf '%s\n' "$stem" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}$' | tr -d -)
+    if [ ! -d "$dir" ] && [ "$pdate" -le "$raw_removed_until" ]; then
+        echo "OK $b: $stem/ removed from the repository on 2026-12-21 (commit 3ec4792b holds it)"
         continue
     fi
     if [ ! -d "$dir" ]; then
-        echo "FAIL $b: no directory $stem/ (and no note that the raw files were removed)"
+        echo "FAIL $b: no directory $stem/"
         fail=1
         continue
     fi
