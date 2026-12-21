@@ -1,7 +1,5 @@
 # Implicit-sync board run on Raspberry Pi 4 (BCM2711, vc4), observed 2026-12-12
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from [`implicit-sync.md`](implicit-sync.md)) on the
 Raspberry Pi 4 (BCM2711, vc4), plan #425 item `board-rpi4`. All results below
@@ -19,7 +17,7 @@ image, not a failure of vc4 or of the harness. The same session also re-ran
 kernel timestamp present on all 120, median 469 ns (observed 2026-12-12).
 The screen was not observed.
 
-Evidence directory: `implicit-sync-rpi4-2026-12-12/`.
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-rpi4-2026-12-12/`.
 
 | File | What |
 | --- | --- |
@@ -34,7 +32,7 @@ Evidence directory: `implicit-sync-rpi4-2026-12-12/`.
 | `board-tmp-before.txt`, `board-tmp-after.txt` | `ls -la /tmp` on the board before the copy and after removing the work directory |
 
 The in-fence group was not re-run: the same board's page is
-[`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md). The earlier
+`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`. The earlier
 out-fence run (without the kernel timestamp) is
 [`out-fence-rpi4-2026-12-12.md`](out-fence-rpi4-2026-12-12.md), and the
 release-producer run is

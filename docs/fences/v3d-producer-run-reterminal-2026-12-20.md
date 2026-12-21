@@ -1,15 +1,13 @@
 # v3d producer fence run on the reTerminal (CM4, BCM2711, V3D 4.2, vc4 display), observed 2026-12-20
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 The first board session of `drm-harness v3d-probe` and of the fence and
 implicit-sync scenarios with `--fence-source v3d` on the Seeed reTerminal
 (Raspberry Pi Compute Module 4, the same SoC and GPU as the Pi 4). Plan #476,
 item `reterminal-v3d-first`. The preflight is
-[`v3d-preflight-reterminal-2026-12-20.md`](v3d-preflight-reterminal-2026-12-20.md);
+`3ec4792b:docs/fences/v3d-preflight-reterminal-2026-12-20.md`;
 the Pi 4 pages this is compared with are
-`v3d-producer-run-rpi4-2026-12-19.md` and
-`v3d-producer-run-rpi4-rerun-2026-12-19.md`.
+`3ec4792b:docs/fences/v3d-producer-run-rpi4-2026-12-19.md` and
+`3ec4792b:docs/fences/v3d-producer-run-rpi4-rerun-2026-12-19.md`.
 The design is [`v3d-producer-design.md`](v3d-producer-design.md).
 
 The board has no sw_sync and no vgem (preflight;
@@ -44,7 +42,7 @@ F3a of the 5000 ms `fences` run, and F3a of the 12000 ms hold-limit run, which
 runs F3a too. The "extra" pair is that third F3a (inferred from timestamps).
 
 Evidence directory:
-`v3d-producer-run-reterminal-2026-12-20/`
+`3ec4792b:docs/fences/v3d-producer-run-reterminal-2026-12-20/`
 (raw outputs; every file passed `scripts/redact-board-log.sh` unchanged, and the
 directory passes `scripts/check-no-board-secrets.sh`).
 

@@ -1,7 +1,5 @@
 # liftoff-real-compare.py
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Compares two result files of `liftoff-crosscheck real` (format in
 `tools/liftoff-crosscheck/README.md`, "Real device") frame by frame, for the
 board pages that compare a new run with the board's earlier run. Python 3,
@@ -50,7 +48,7 @@ the result has no `liftoff_comp` key. Without either, libliftoff's side is `n/a`
 and no within-run flag is possible.
 
 Example, observed (2026-12-15 data, NanoPC-T6, committed under
-`docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp/`), run on 2026-12-15 with
+`3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp/`), run on 2026-12-15 with
 `--old-label comp-linear --new-label comp-afbc41` and the `run-comp-linear` and
 `run-comp-afbc41` result files (frames 13-17 and 34; 30 same, 5 changed of 35):
 
@@ -60,7 +58,7 @@ Example, observed (2026-12-15 data, NanoPC-T6, committed under
 
 (`run-comp-linear` carries `comp=-` on all 35 lines of its `liftoff.out`: a known "no composition target", not `n/a`, so the frames compare as `changed`. The same command re-run on 2026-12-16 with the current script (with `comp-unknown`) prints the same table and the same summary, `comp-unknown` 0.)
 
-A run without any `comp=` data is a different case. Example, re-run on 2026-12-16 on the committed OK3572-C directories (`docs/liftoff-board-ok3572-c-2026-12-15/modeset-1`, whose `liftoff.out` has no `comp=` field, against `docs/liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-comp-1`), `--old-label modeset-1 --new-label afbc-comp-1`: 0 same, 4 changed (15, 16, 24, 34), 31 `comp-unknown`, 0 `comp-split` of 35.
+A run without any `comp=` data is a different case. Example, re-run on 2026-12-16 on the committed OK3572-C directories (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-15/modeset-1/`, whose `liftoff.out` has no `comp=` field, against `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-comp-1/`), `--old-label modeset-1 --new-label afbc-comp-1`: 0 same, 4 changed (15, 16, 24, 34), 31 `comp-unknown`, 0 `comp-split` of 35.
 
     | frame | name | ... | old comp libliftoff/advise | new comp libliftoff/advise | change |
     | 14 | combo-5-layers | ... | n/a/- | -/- | comp-unknown |

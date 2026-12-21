@@ -1,21 +1,19 @@
 # A6 display recovery across the farm's boards (X-03, written 2026-11-29, refreshed 2026-12-08)
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Host-only comparison of every recorded A6 (display recovery) result of [`board-scenarios.md`](board-scenarios.md). No board was touched. Portability evidence only: it never counts toward M1, M2 or M3. Tags: **observed YYYY-MM-DD** (a board run, dated), **read from source** (a repository file or commit, named), **inferred**, **not run** (no result is recorded). Written 2026-11-29; refreshed 2026-12-08 with the STM32MP257 re-run on current main (A6 PASS, from [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md)). Still open: the A6 re-runs of the NanoPC-T6, the Raspberry Pi 5 and the reTerminal on current main (not run), and the Q-07 decision.
 
-The STM32MP257 analysis is in `stm32mp257-a6-recovery-analysis.md`. [`linux-board-scenarios.md`](linux-board-scenarios.md) (held by another plan, only read here) says "A6 is not covered"; that page predates the A6 row. The A6 results of the other boards are in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md).
+The STM32MP257 analysis is in `3ec4792b:docs/stm32mp257-a6-recovery-analysis.md`. [`linux-board-scenarios.md`](linux-board-scenarios.md) (held by another plan, only read here) says "A6 is not covered"; that page predates the A6 row. The A6 results of the other boards are in `3ec4792b:docs/linux-board-scenarios-2026-11-28.md`.
 
 ## Table
 
 | Board | Date | Verdict | Buffer states after recovery | trace-check counts | Source doc |
 | --- | --- | --- | --- | --- | --- |
-| STM32MP257F-DK (LTDC) | observed 2026-11-28 | FAIL, in `--loss master` and in `--loss disable` | buffers 5 and 6 (the two on-screen buffers) still `Scanning` after the loss was reported; relatched 177 of 177, CRTC active at the end | 2150 lines; 360 check, 360 validate, 359 commit (358 ok, 1 error), 358 latched, 712 released, 0 dropped, 0 device_lost | `stm32mp257-board-scenarios-2026-11-28-trace.md` |
-| STM32MP257F-DK (LTDC), re-run | observed 2026-11-29 (board clock; host UTC 2026-11-30 00:40-00:42), harness built from `52dbfb7` (contains `21cd12a`) | script row FAIL (`failed: buffers still held after the loss: 5,6`); harness `VERDICT recovery PASS` | buffers 5 and 6 `Scanning` after the loss (`still_busy=5,6`, `last_shown=5,6`); loss reported, relatched 177, CRTC active at the end | 2150 lines; 360 check, 360 validate, 359 commit (358 ok, 1 error), 358 latched, 712 released, 0 dropped, 0 device_lost | [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md) |
+| STM32MP257F-DK (LTDC) | observed 2026-11-28 | FAIL, in `--loss master` and in `--loss disable` | buffers 5 and 6 (the two on-screen buffers) still `Scanning` after the loss was reported; relatched 177 of 177, CRTC active at the end | 2150 lines; 360 check, 360 validate, 359 commit (358 ok, 1 error), 358 latched, 712 released, 0 dropped, 0 device_lost | `3ec4792b:docs/stm32mp257-board-scenarios-2026-11-28-trace.md` |
+| STM32MP257F-DK (LTDC), re-run | observed 2026-11-29 (board clock; host UTC 2026-11-30 00:40-00:42), harness built from `52dbfb7` (contains `21cd12a`) | script row FAIL (`failed: buffers still held after the loss: 5,6`); harness `VERDICT recovery PASS` | buffers 5 and 6 `Scanning` after the loss (`still_busy=5,6`, `last_shown=5,6`); loss reported, relatched 177, CRTC active at the end | 2150 lines; 360 check, 360 validate, 359 commit (358 ok, 1 error), 358 latched, 712 released, 0 dropped, 0 device_lost | `3ec4792b:docs/stm32mp257-board-scenarios-2026-11-29-a6.md` |
 | STM32MP257F-DK (LTDC), re-run on main `eee299cb` | observed 2026-12-08 (host UTC 09:47:55-09:49:05; board clock 2026-12-05) | script row `A6 display-recovery PASS`; harness `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (7,8); a new run latched 177 commits`. A5 modeset `SCENARIO modeset PASS`, connector `HDMI-A-1` (the `HDMIA-1` mismatch did not occur) | `still_busy=7,8 last_shown=7,8 not_released=-`; reported=true, relatched=177, `crtc_active_end=true`; buffers 7 and 8 stay `Scanning` | A6: 2144 lines; 359 check, 359 validate, 358 commit (357 ok, 1 error), 357 latched, 710 released, 0 dropped, 0 device_lost. A5: 663 lines; 111 check, 111 validate, 111 commit (111 ok, 0 error), 111 latched, 218 released, 0 dropped, 0 device_lost | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) |
-| NanoPC-T6 (RK3588) | observed 2026-11-28 | FAIL | the buffers that were on screen when the CRTC was lost were not released; ids and states not recorded | not run (not in the report) | [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) |
-| Raspberry Pi 5 (BCM2712, `vc4`) | observed 2026-11-28 | FAIL | the two buffers that were on screen after the loss never released; states not recorded | not run (not in the report) | [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) |
-| reTerminal (CM4) | not run | not run; the report only predicts FAIL (inferred) | not run | not run | [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) |
+| NanoPC-T6 (RK3588) | observed 2026-11-28 | FAIL | the buffers that were on screen when the CRTC was lost were not released; ids and states not recorded | not run (not in the report) | `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` |
+| Raspberry Pi 5 (BCM2712, `vc4`) | observed 2026-11-28 | FAIL | the two buffers that were on screen after the loss never released; states not recorded | not run (not in the report) | `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` |
+| reTerminal (CM4) | not run | not run; the report only predicts FAIL (inferred) | not run | not run | `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` |
 
 Run details:
 
@@ -27,7 +25,7 @@ Run details:
 
 Two re-runs exist after the 2026-11-28 FAIL, which stays as dated history above. Current A6 result for the STM32MP257: **script row PASS, observed 2026-12-08** (main `eee299cb`).
 
-[`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md) re-ran A1-A6 with `--trace` on the STM32MP257F-DK: A5 modeset PASS, A6 display-recovery FAIL. Its trace counts for A6 are identical to the 2026-11-28 row above; only A5 differs (112 commits, not 111).
+`3ec4792b:docs/stm32mp257-board-scenarios-2026-11-29-a6.md` re-ran A1-A6 with `--trace` on the STM32MP257F-DK: A5 modeset PASS, A6 display-recovery FAIL. Its trace counts for A6 are identical to the 2026-11-28 row above; only A5 differs (112 commits, not 111).
 - observed 2026-11-30 (host UTC): the harness itself printed `VERDICT recovery PASS` (buffers 5,6 are the last latched frame); the script row failed with the `board-scenarios.sh` of `52dbfb7`, whose A6 row check required `still_busy` to be `-`.
 - read from source (`scripts/board-scenarios.sh`, commit `5c8ccd6`, 2026-11-30 00:30 UTC, an ancestor of current main): the A6 row now judges buffer release by `not_released`, as `recovery.rs` does.
 
@@ -40,7 +38,7 @@ Two re-runs exist after the 2026-11-28 FAIL, which stays as dated history above.
 
 - not run: i.MX95 (the board `board-scenarios.md` was designed for). The scenario is designed there; no A6 result is recorded in the docs searched (`docs/*board-scenarios*.md`, `docs/platform-capabilities.md`, `docs/platform-capabilities.md`, `docs/open-issues.md`).
 - not run: AM62P. No A6 result is recorded in the same files.
-- not run: the STM32MP257 first run (`stm32mp257-board-scenarios.md`, A1-A5) had no A6 row; the second run above is the record.
+- not run: the STM32MP257 first run (`3ec4792b:docs/stm32mp257-board-scenarios.md`, A1-A5) had no A6 row; the second run above is the record.
 
 ## Inferred: is the STM32MP257 FAIL unique to the board?
 

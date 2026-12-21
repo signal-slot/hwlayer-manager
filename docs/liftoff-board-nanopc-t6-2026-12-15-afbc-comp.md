@@ -1,8 +1,6 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), composition layer with an AFBC composition buffer (lead L-d), 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-This page runs the board check of [`liftoff-afbc-composition-buffer-design.md`](liftoff-afbc-composition-buffer-design.md) §8 ("the design"). The frame file has `liftoff-composition-layer on` plus `liftoff-composition-modifier 0x0800000000000041`, so `driver_real` makes the composition framebuffer as Arm AFBC (16x16, SPARSE) XR24 instead of linear XR24. The question is whether libliftoff then puts the composition layer on primary Cluster 33 (`comp=33`). The driver code for that opt-in is commit `8b18d552` (spec: `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md` "Composition modifier"). The comparison baseline is the linear comp run of [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) §5.2 ("page `-b`") and of [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md) ("the 2026-12-15 page").
+This page runs the board check of [`liftoff-afbc-composition-buffer-design.md`](liftoff-afbc-composition-buffer-design.md) §8 ("the design"). The frame file has `liftoff-composition-layer on` plus `liftoff-composition-modifier 0x0800000000000041`, so `driver_real` makes the composition framebuffer as Arm AFBC (16x16, SPARSE) XR24 instead of linear XR24. The question is whether libliftoff then puts the composition layer on primary Cluster 33 (`comp=33`). The driver code for that opt-in is commit `8b18d552` (spec: `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md` "Composition modifier"). The comparison baseline is the linear comp run of `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` §5.2 ("page `-b`") and of [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md) ("the 2026-12-15 page").
 
 **Answer (observed (nanopc-t6, 2026-12-15)):**
 - With the AFBC composition buffer, **libliftoff puts the composition layer on Cluster 33 on frames 14, 15, 16, 24 and 34 (`comp=33`)**. Every other frame is unchanged with `comp=-`. No frame gives `skipped:addfb-*` or `skipped:comp-layout`.
@@ -17,7 +15,7 @@ Nothing was committed to the display. **All three runs of `scripts/liftoff-board
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** The composition buffer is zero-filled and never committed, so **nothing here is about scanout or AFBC content**: only `TEST_ONLY` accepted it. No speed claim is made for either planner.
 
-Raw files are in `liftoff-board-nanopc-t6-2026-12-15-afbc-comp/`:
+Raw files are in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp/`:
 - `run-plain/`, `run-comp-linear/`, `run-comp-afbc41/` hold the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus:
   - `script-stdout.txt`, `script-stderr.txt` (empty) and `script-exit.txt`;
   - `before.txt`: board UTC, load and CPU frequencies just before the run.

@@ -55,7 +55,7 @@ the one-shot `bootargs` would have to be read from the board first (not measured
 ## 3. What the console resource allows
 
 - The farm lists a console resource for this board (`ok3572-c-console`) and a power resource (`ok3572-c-kvm-power`); the
-  runbooks use them "for recovery only" (`wp5-coexistence-runbook-ok3572.md` line 84, `wp5-lease-client-runbook-ok3572.md`
+  runbooks use them "for recovery only" (`3ec4792b:docs/wp5-coexistence-runbook-ok3572.md` line 84, `wp5-lease-client-runbook-ok3572.md`
   line 64; read from source in the repository). That the console is a serial line reachable over the tailnet, as the
   plan description says: from the task text, **not verified** here. Whether it passes keystrokes (needed to stop
   autoboot or type `tftp`/`booti`), whether it also shows U-Boot output at power-up, baud rate and whether

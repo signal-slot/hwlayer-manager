@@ -1,7 +1,5 @@
 # Board regression run: Verdin iMX95 Linux DRM path, board camera, observed 2026-12-03
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This run is X-02/X-03/X-05 evidence for the i.MX95 Linux path (SoW §10
 bullets 3, 4 and 5: hardware integration scenarios, structured traces and
 camera verification in one regression run).

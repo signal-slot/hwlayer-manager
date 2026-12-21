@@ -1,10 +1,8 @@
 # Release-fence producer run on verdin-am62p (AM62P, tidss, Torizon), observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the first fence run on the Verdin AM62P. It used the A53 Linux `tidss` display driver under Torizon OS. Before this run, tidss was only read from source, in [`am62p-tidss-source.md`](am62p-tidss-source.md). One board session ran three things for plan #426, item `board-verdin-am62p`: `drm-harness fence-caps`, `drm-harness out-fence-timing` and the external-producer release-fence path (X-10 item (4)). With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`. The producer then waits for the fence to become readable before it draws into that buffer again. All figures below are observed 2026-12-13 (board `date -u` 01:12Z to 01:14Z). This is portability evidence only: it claims nothing about M1, M2 or M3. This is Linux tidss on the A53 cores. It is not the R5F firmware, not yakogl and not the M3-03 display path.
 
-Evidence directory: `release-producer-verdin-am62p-2026-12-13/`.
+Evidence directory: `3ec4792b:docs/fences/release-producer-verdin-am62p-2026-12-13/`.
 
 **Short result (observed 2026-12-13).** `fence-caps` lists `IN_FENCE_FD` on both tidss planes and `OUT_FENCE_PTR` on the CRTC. `out-fence-timing` passed. `RELEASE_PRODUCER_VERDICT PASS`: the harness sent 1198 release fences and the producers received all 1198. Each fence was already signalled when it arrived. 1194 were waited on before the redraw, and all of those were signalled. No buffer was given two fences and no buffer was released twice. The board stayed on its Torizon boot chain the whole time (same boot id before and after), and `am62p-torizon-check.sh` printed `TORIZON UP` after the run.
 
@@ -164,7 +162,7 @@ TORIZON UP
 
 ## Raw files
 
-Directory `release-producer-verdin-am62p-2026-12-13/`. The work directory's name is replaced by `<work-dir>` on this page. Addresses are redacted.
+Directory `3ec4792b:docs/fences/release-producer-verdin-am62p-2026-12-13/`. The work directory's name is replaced by `<work-dir>` on this page. Addresses are redacted.
 
 | File | What |
 | --- | --- |

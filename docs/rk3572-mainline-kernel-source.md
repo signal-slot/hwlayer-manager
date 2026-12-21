@@ -31,7 +31,7 @@ named), **inferred**, **not measured**.
   "**unknown** whether any other mainline file (devicetree, clock driver) carries the SoC". This note
   closes that gap for the devicetree directory, the DSI/HDMI glue drivers and the DRM Kconfig at v7.3.
 - The board runs a Forlinx vendor kernel 6.12.58 with `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y`
-  (observed 2026-12-20, `observed/ok3572-c-coexistence-2026-12-20.md` kernel table; the vendor-tree
+  (observed 2026-12-20, `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md` kernel table; the vendor-tree
   facts below about RK3572 hardware come from the vendor pin cited there and in
   `rk3572-display-source.md`, not from mainline).
 
@@ -69,7 +69,7 @@ Mainline has the RK3576-family DSI and HDMI glue, **not** RK3572 compatibles.
   `compatible = "rockchip,rk3576-dw-hdmi-qp"` (:1458-1459). Read from source (v7.3).
 - The board's connectors are `DSI-1` and `HDMI-A-1` on `card0`, and the board likely wires HDMI on
   VP0 and MIPI DSI on VP1 (observed 2026-12-20, connector table in
-  `observed/ok3572-c-coexistence-2026-12-20.md`; wiring **inferred** there from the Forlinx manual,
+  `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`; wiring **inferred** there from the Forlinx manual,
   per `rk3572-display-source.md`). Which controller IP the vendor kernel binds to those connectors:
   **not measured** (the board dts is not public and the vendor DSI/HDMI nodes were not read for this
   note). Whether the RK3572's DSI/HDMI blocks are register-compatible with the RK3576 `mipi-dsi2` /

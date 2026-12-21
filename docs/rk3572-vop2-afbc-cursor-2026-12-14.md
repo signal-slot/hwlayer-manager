@@ -1,14 +1,12 @@
 # RK3572 VOP2 AFBC, Cluster AFBC quirk, 5-plane request and cursor, Forlinx OK3572-C (2026-12-14), with KVM stills
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Board session on the Forlinx OK3572-C (SoC RK3572, Forlinx vendor kernel 6.12.58, Buildroot, no
 systemd) that covers what [`rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md)
 §2 and §8 left as not measured: real AFBC scanout from a CPU-built AFBC buffer, the Cluster AFBC
 quirk warning at commit time, both Cluster planes with AFBC in one request, a request with five
 planes on one CRTC, and the cursor plane Cursor0 (position, size, scaling, zpos). Tools:
 `afbc_probe` and `plane_commit --allow-cursor` of `crates/composition-drm`. Preflight:
-[`rk3572-afbc-cursor-preflight-2026-12-14.md`](rk3572-afbc-cursor-preflight-2026-12-14.md);
+`3ec4792b:docs/rk3572-afbc-cursor-preflight-2026-12-14.md`;
 predictions: [`rk3572-vop2-afbc-cursor-source-2026-12-14.md`](rk3572-vop2-afbc-cursor-source-2026-12-14.md)
 and [`rk3572-vop2-5plane-source-2026-12-14.md`](rk3572-vop2-5plane-source-2026-12-14.md).
 
@@ -23,7 +21,7 @@ of the source pages (`rockchip-linux/kernel` `develop-6.12`, commit
 stand-in for the Forlinx tree, which is not public (read from source,
 [`rk3572-display-source.md`](rk3572-display-source.md) Q2).
 
-Raw files: `rk3572-vop2-afbc-cursor-2026-12-14/`. Every run
+Raw files: `3ec4792b:docs/rk3572-vop2-afbc-cursor-2026-12-14/`. Every run
 has `NAME.txt` (the tool's stdout and stderr, with `BOARD-DATE` and `EXIT` lines added by the
 session's ssh wrapper) and `NAME-dmesg.txt` (kernel log line count before, the last line before,
 every new line after, and the count of quirk lines in the whole log). Every picture has `NAME-2.jpg`

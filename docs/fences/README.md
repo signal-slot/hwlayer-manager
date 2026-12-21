@@ -1,7 +1,5 @@
 # Fence notes: index
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 These notes support [`../sync-fences.md`](../sync-fences.md). Nothing in them is a hardware measurement, and none of them claims M1 to M3.
 
 Evidence kinds, taken from each file's own tags: **read from source**, **host**, **vkms**, **recorded probe**, **design/proposal**.
@@ -42,12 +40,9 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [panthor-probe-rerun-nanopc-t6-2-2026-12-15.md](panthor-probe-rerun-nanopc-t6-2-2026-12-15.md) | `drm-harness panthor-probe --checks all` 5 times cached and 5 times with `--uncached-sync` on nanopc-t6-2: timeout-hold PASSed 10/10 right after destroy-status (holds 5141.632 to 5191.000 ms, -110), supporting H1 (stale CPU read) over H2; a CPU write alone ended the wait in 5/5 uncached vs 1/5 cached runs. Portability evidence only, no M1/M2/M3 claim. | observed 2026-12-15, inferred |
 | [fence-source-rpi-2026-12-14.md](fence-source-rpi-2026-12-14.md) | Fence sources on the stock RPi5 and RPi4 kernels: `CONFIG_SW_SYNC`, `CONFIG_DRM_VGEM`, vgem module and v3d per board (observed 2026-12-14), with a verdict per candidate; no source without a config change. | observed, read from source, inferred |
 | [v3d-producer-design.md](v3d-producer-design.md) | Design of `drm-harness --fence-source v3d`: a v3d `SUBMIT_CL` job held by a branch chain and released by a CPU store, re-read at the Raspberry Pi 5 and Raspberry Pi 4 kernels (plan #469). | read from source, design/proposal |
-| [v3d-preflight-rpi5-2026-12-19.md](v3d-preflight-rpi5-2026-12-19.md) | Raspberry Pi 5 kernel and v3d node facts recorded before the v3d producer run (2026-12-19). | observed 2026-12-19 |
-| [v3d-preflight-rpi4-2026-12-19.md](v3d-preflight-rpi4-2026-12-19.md) | Raspberry Pi 4 kernel and v3d node facts recorded before the v3d producer run (2026-12-19). | observed 2026-12-19 |
 | [vc4-infence-board-kernels.md](vc4-infence-board-kernels.md) | How vc4 waits on `IN_FENCE_FD` and implicit fences, re-read at the Raspberry Pi 4 and Raspberry Pi 5 kernels. | read from source |
 | [panthor-cpu-release-separation-nanopc-t6-2026-12-19.md](panthor-cpu-release-separation-nanopc-t6-2026-12-19.md) | NanoPC-T6, 60 `panthor-probe` runs that separate the `cpu-release` hypotheses: H2 confirmed (a CPU write after the queue blocked never ends the wait, 25 of 25), H1a supported (stale GPU L2 copy decides the first check), H1b and H4 refuted, H3 a side effect. 40 `no` and 20 `yes` in 60 runs. NanoPC-T6-2 rerun on [its own page](panthor-cpu-release-separation-nanopc-t6-2-2026-12-20.md), same result. | observed 2026-12-19, inferred |
 | [v3d-producer-run-rpi5-2026-12-20.md](v3d-producer-run-rpi5-2026-12-20.md) | Raspberry Pi 5 v3d run with the fixed F2 judge (`2048e55a`) and KVM frames: `V3D_RUN_VERDICT PASS`, F2 PASS (`violations=0`, flip 9.05 to 10.15 ms after the signal); the 2026-12-19 pages stay unchanged. Portability evidence only. | observed 2026-12-20, read from source, inferred |
-| [v3d-preflight-reterminal-2026-12-20.md](v3d-preflight-reterminal-2026-12-20.md) | reTerminal (CM4, BCM2711, V3D 4.2, kernel 6.12.47) kernel and v3d node facts before its first v3d producer run; card order reversed against the Pi 4. | observed 2026-12-20 |
 | [v3d-producer-run-reterminal-2026-12-20.md](v3d-producer-run-reterminal-2026-12-20.md) | First v3d producer run on the reTerminal: `V3D_RUN_VERDICT PASS`, F2 PASS (5.0 to 13.9 ms); the extra GPU reset pair of the Pi 4 shows up here too and is F3a of the hold-limit run (inferred). Screen not observed (KVM away). Portability evidence only. | observed 2026-12-20, inferred |
 | [panthor-cpu-release-separation-nanopc-t6-2-2026-12-20.md](panthor-cpu-release-separation-nanopc-t6-2-2026-12-20.md) | NanoPC-T6-2 (6.18.65, ssh only) `cpu-release` separation: same 40 `no` / 20 `yes` in 60 runs as the NanoPC-T6 on 6.18.55; H2 confirmed, H1a supported, H1b and H4 refuted. Board and kernel effects not separated. Portability evidence only. | observed 2026-12-20, inferred |
 | [rk3588-vop2-infence-v6.18.md](rk3588-vop2-infence-v6.18.md) | How the Rockchip VOP2 waits for `IN_FENCE_FD` and implicit `dma_resv` fences, re-read at v6.18. | read from source |
@@ -73,7 +68,6 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | [open-questions.md](open-questions.md) | Current answers to the four open questions of sync-fences §7, from merged work. | host, read from source, inferred |
 | [twoplane-open-points.md](twoplane-open-points.md) | The open points of the two-plane note, settled from local sources. | read from source, inferred |
 | [zephyr-readiness.md](zephyr-readiness.md) | How the readiness token maps onto Zephyr's display driver API. | read from source, inferred |
-| [traceability-draft.md](traceability-draft.md) | Proposed fence rows for sow-traceability and open-issues; not applied. | host, vkms, read from source, design/proposal |
 | [twoplane-readiness.md](twoplane-readiness.md) | How the readiness token applies to the two-plane MCU backend, from a reading of the listed files. | read from source, inferred |
 | [writeback-out-fence.md](writeback-out-fence.md) | Design for a later vkms test that pairs an in-fenced commit with a writeback capture as evidence of a complete scanout. | read from source, design/proposal |
 
@@ -100,7 +94,6 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | Note | Summary | Evidence kind |
 | --- | --- | --- |
 | [in-fence-nanopc-t6-2-2026-12-12.md](in-fence-nanopc-t6-2-2026-12-12.md) | First in-fence board run on the NanoPC-T6-2 (RK3588, VOP2): no `sw_sync`, F1/F2/F3a/F4 BLOCKED `no fence source`, F3b FAIL (`no connected output`); portability evidence only. | observed 2026-12-12 |
-| [in-fence-rpi4-2026-12-12.md](in-fence-rpi4-2026-12-12.md) | First in-fence board run on the Raspberry Pi 4 (vc4): no `sw_sync`, F1/F2/F3a/F4 BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); portability evidence only. | observed 2026-12-12 |
 | [in-fence-ok3572-c-2026-12-12.md](in-fence-ok3572-c-2026-12-12.md) | First in-fence board run that took a fence: OK3572-C (RK3572, VOP2, vendor 6.12.58) with `sw_sync`; F1, F2 (median 16.2 ms, 0 order violations), F3b and F4 PASS, F3a BLOCKED (`sw_sync` cannot signal an error); software timeline, not a producer; portability evidence only. | observed 2026-12-12 |
 | [in-fence-rpi5-2026-12-14.md](in-fence-rpi5-2026-12-14.md) | In-fence and implicit-hold run on the Raspberry Pi 5 (BCM2712, vc4) with `--fence-source vgem`, KVM watched: no vgem module shipped, F1/F2/F3a/F4 and implicit hold BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); screen showed only the tty1 console; portability evidence only. | observed 2026-12-14 |
 | [in-fence-rpi4-2026-12-14.md](in-fence-rpi4-2026-12-14.md) | In-fence and implicit-hold run on the Raspberry Pi 4 (BCM2711, vc4) with `--fence-source vgem`, no screen: no vgem module shipped, F1/F2/F3a/F4 and implicit hold BLOCKED `no fence source`, F3b PASS (`EINVAL` x3); portability evidence only. | observed 2026-12-14 |

@@ -1,7 +1,5 @@
 # v3d job fence as a producer fence source for drm-harness: design, re-read at the Raspberry Pi board kernels
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #469, item `v3d-design`, 2026-12-19. This page designs
 `drm-harness --fence-source v3d`, the Raspberry Pi counterpart of the panthor
 source ([`panthor-producer-nanopc-t6-2026-12-15.md`](panthor-producer-nanopc-t6-2026-12-15.md) §5,
@@ -58,8 +56,8 @@ from source or a target chosen by this design. None was taken on a board.
 
 | Board | Kernel string | Where recorded | Tag |
 |---|---|---|---|
-| Raspberry Pi 5 (BCM2712) | `6.18.50+rpt-rpi-2712` | [`in-fence-rpi5-2026-12-14.md`](in-fence-rpi5-2026-12-14.md) "Build and board" and `in-fence-rpi5-2026-12-14/source-facts.txt` line 3; also `release-producer-rpi5-2026-12-13/environment.txt` line 1 | observed (2026-12-14, 2026-12-13, those pages) |
-| Raspberry Pi 4 (BCM2711) | `6.12.62+rpt-rpi-v8` | [`in-fence-rpi4-2026-12-14.md`](in-fence-rpi4-2026-12-14.md) line 40; `release-producer-pending-rpi4-2026-12-13/environment.txt` line 1; `release-producer-rpi4-2026-12-12/environment.txt` line 1 | observed (2026-12-14, 2026-12-13, 2026-12-12, those pages) |
+| Raspberry Pi 5 (BCM2712) | `6.18.50+rpt-rpi-2712` | [`in-fence-rpi5-2026-12-14.md`](in-fence-rpi5-2026-12-14.md) "Build and board" and `3ec4792b:docs/fences/in-fence-rpi5-2026-12-14/source-facts.txt` line 3; also `3ec4792b:docs/fences/release-producer-rpi5-2026-12-13/environment.txt` line 1 | observed (2026-12-14, 2026-12-13, those pages) |
+| Raspberry Pi 4 (BCM2711) | `6.12.62+rpt-rpi-v8` | [`in-fence-rpi4-2026-12-14.md`](in-fence-rpi4-2026-12-14.md) line 40; `3ec4792b:docs/fences/release-producer-pending-rpi4-2026-12-13/environment.txt` line 1; `3ec4792b:docs/fences/release-producer-rpi4-2026-12-12/environment.txt` line 1 | observed (2026-12-14, 2026-12-13, 2026-12-12, those pages) |
 | Both | `card0` is `v3d`, the display card is `vc4`; v3d is already present, so nothing has to be loaded | [`fence-source-rpi-2026-12-14.md`](fence-source-rpi-2026-12-14.md) "Board facts"; `in-fence-rpi5-2026-12-14.md` "Build and board" | observed (2026-12-12, 2026-12-14, those pages) |
 
 [`kernel-versions.md`](kernel-versions.md) also lists `6.12.47+rpt-rpi-v8` and

@@ -1,7 +1,5 @@
 # Mali G610 under panthor as a producer fence source on the NanoPC-T6: source reading and design sketch
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #455, items `panthor-fence-source` and `panthor-board-survey`, 2026-12-15. Sections 7 and 8
 hold the board observations and section 6 the final verdict.
 
@@ -303,7 +301,7 @@ second board's one stable release later.
 ## 7. Board survey: nanopc-t6
 
 Read-only, over ssh, 2026-12-15 (after the liftoff rerun, same boot). Raw redacted outputs
-are in `panthor-producer-nanopc-t6-2026-12-15/nanopc-t6/`.
+are in `3ec4792b:docs/fences/panthor-producer-nanopc-t6-2026-12-15/nanopc-t6/`.
 Nothing was installed, loaded or changed, no display commit, no reboot, card0 not
 opened. The probe (GET_VERSION, GET_CAP, one syncobj) is the same `probe.py` as on
 the second board, run through python3 on stdin; nothing was left on the board.
@@ -332,7 +330,7 @@ Results: see the list above.
 ## 8. Board survey: nanopc-t6-2
 
 Done by item `survey-t6-2`, 2026-12-15 (read-only, same rules, no re-survey here). Raw redacted
-outputs and the item's notes: `panthor-producer-nanopc-t6-2026-12-15/nanopc-t6-2/`.
+outputs and the item's notes: `3ec4792b:docs/fences/panthor-producer-nanopc-t6-2026-12-15/nanopc-t6-2/`.
 
 - observed (nanopc-t6-2, 2026-12-15): kernel `6.18.65-current-rockchip64` (`uname.txt`).
 - observed (nanopc-t6-2, 2026-12-15): `CONFIG_DRM_PANTHOR=m`, `CONFIG_DRM_PANFROST=m`, `CONFIG_SYNC_FILE=y`, `# CONFIG_SW_SYNC is not set`, `# CONFIG_DRM_VGEM is not set` (`config.txt`).

@@ -1,14 +1,12 @@
 # Weston 15.0.x with the AGL drm-lease patches: tag, build needs, and the OK3572-C userland
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Date: 2026-12-20. Desk work on the host, no board, nothing built for aarch64. Part of WP5-07
 (portability evidence only; it counts toward no milestone: not M1, M2 or M3). It feeds the build item
 that follows (cross-build Weston plus `libdlmclient` into a private prefix).
 
 Tags: **read from source (2026-12-20)**, **observed 2026-12-20** (only where the 2026-12-20 preflight
 is quoted), **inferred**, **not measured**. The board side is
-`docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`
+`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`
 (rows are named by their "Fact" column) and its raw
 `preflight.txt` (sections are named by their
 `===` headers). Earlier notes: `docs/weston-14.0.2-lease-client-source.md`,
@@ -220,7 +218,7 @@ names of shared objects, plus the Weston log. Versions come from file names wher
 | EGL/GBM/Mali | not needed (pixman only) | `libmali.so.1`, `libmali-hook.so.1`, `librga.so.2` in the Weston 14 backend | row "drm-backend link" | not needed |
 | libc | glibc (the board binaries list `libc.so.6`) | `libc.so.6`; **version not measured** | row "drm-backend link" | present, version **not measured** (Buildroot 2025.02.7, row "Image, kernel, uptime"; a glibc 2.40-class libc is expected for that Buildroot but that is from memory and **inferred, unverified**) |
 | libgcc_s / libstdc++ | libgcc_s only if shared; libstdc++ not needed unless a `cpp` object is linked | not listed | not measured | not measured; link `-static-libgcc` |
-| Kernel DRM | lessee fd of a leased DRM master; `DRM_CLIENT_CAP_UNIVERSAL_PLANES` etc. | Linux 6.12.58, vendor kernel; permission bypass `CONFIG_DRM_IGNORE_IOTCL_PERMIT` (from `docs/observed/ok3572-c-coexistence-2026-12-20.md`) | row "Image, kernel, uptime" | present; whether a lease works without the bypass is the open item (not measured) |
+| Kernel DRM | lessee fd of a leased DRM master; `DRM_CLIENT_CAP_UNIVERSAL_PLANES` etc. | Linux 6.12.58, vendor kernel; permission bypass `CONFIG_DRM_IGNORE_IOTCL_PERMIT` (from `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`) | row "Image, kernel, uptime" | present; whether a lease works without the bypass is the open item (not measured) |
 | Display seat/input | seat via libseat, input optional | no seatd/logind; inputs `event0`, `event3`, `event4` exist | rows "How Weston opens the card", "Outputs Weston drives" (log lines) | seat: **missing**, handled by `LIBSEAT_BACKEND=noop`; input: optional by `--continue-without-input` |
 
 **Must be built into a private prefix** (everything else is on the board): libseat (client, noop backend

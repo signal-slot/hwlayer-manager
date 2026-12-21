@@ -1,11 +1,9 @@
 # Expected libliftoff verdicts on RK3572 VOP2 (Forlinx OK3572-C) with `liftoff-modeset on`, from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-Written 2026-12-15 for item expect-rk3572-modeset of plan #454 (lead L-e of [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md)).
+Written 2026-12-15 for item expect-rk3572-modeset of plan #454 (lead L-e of `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md`).
 **No board was used, nothing was run, and no hardware claim is made.** It is a prediction read from repository pages, from libliftoff `c4226a7` `alloc.c` and `plane.c`, and from the Linux `v6.12` VOP2 driver and DRM atomic helper. The board run it is written for (the OK3572-C libliftoff leg with the new frame-file directive `liftoff-modeset on`, once the board is free) triages against it. The result of that run is portability evidence only: it is outside milestones M1 to M3 and is never claimed for one.
 
-Companion pages: [`liftoff-board-expect-rk3572-source.md`](liftoff-board-expect-rk3572-source.md) (2026-12-13, plane-by-frame prediction; not edited here), the board runs `liftoff-board-ok3572-c-2026-12-13.md` (CRTCs active, libliftoff answered; "the 2026-12-13 page") and [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) (CRTCs off, libliftoff skipped on 35 of 35 frames; "the 2026-12-14 page"), and the RK3588 composition-layer reasoning in [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) §5.2 ("T6-c §5.2").
+Companion pages: [`liftoff-board-expect-rk3572-source.md`](liftoff-board-expect-rk3572-source.md) (2026-12-13, plane-by-frame prediction; not edited here), the board runs `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md` (CRTCs active, libliftoff answered; "the 2026-12-13 page") and `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md` (CRTCs off, libliftoff skipped on 35 of 35 frames; "the 2026-12-14 page"), and the RK3588 composition-layer reasoning in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` §5.2 ("T6-c §5.2").
 
 Tags: **read from source** (file named), **inferred**, **observed (ok3572-c, DATE)** (quoted from a page above, comparison only), **not measured**. Every predicted cell of §5 is **inferred** and **not measured**.
 

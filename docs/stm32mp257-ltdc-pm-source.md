@@ -81,7 +81,7 @@ Not read in this session: mainline `v6.18` `drv.c`/`ltdc.c` (only the earlier no
 
 ## 5. What this means for the engine (SoW §10 lifecycle)
 
-The scenarios are mapped in [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) (A5 modeset, A6 recovery). All of this section is **inferred** from the rows above.
+The scenarios are mapped in `3ec4792b:docs/stm32mp257-board-scenarios.md` (A5 modeset, A6 recovery). All of this section is **inferred** from the rows above.
 
 | Point | Conclusion | Tag |
 | --- | --- | --- |

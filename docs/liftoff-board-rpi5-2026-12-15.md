@@ -1,12 +1,10 @@
 # libliftoff cross-check rerun with the fixed harness: Raspberry Pi 5 (BCM2712 / HVS6, vc4), 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-This page is the first fixed-harness rerun on the Raspberry Pi 5. It reruns the cross-check of `liftoff-board-rpi5-2026-11-29.md` and `liftoff-board-rpi5-rerun-2026-12-03.md` (cited as "the 2026-12-03 page"; neither is edited here) on the same board model, kernel and frame file, with the harness fixed for the three gaps of `liftoff-board-ok3572-c-2026-12-13.md`: the opt-in composition layer in `driver_real` (L-a), the per-topology edge rule in the fake model (L-b) and per-plane scaling limits in `real` (L-c). The method is that of [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) and [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md).
+This page is the first fixed-harness rerun on the Raspberry Pi 5. It reruns the cross-check of `3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md` and `3ec4792b:docs/liftoff-board-rpi5-rerun-2026-12-03.md` (cited as "the 2026-12-03 page"; neither is edited here) on the same board model, kernel and frame file, with the harness fixed for the three gaps of `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`: the opt-in composition layer in `driver_real` (L-a), the per-topology edge rule in the fake model (L-b) and per-plane scaling limits in `real` (L-c). The method is that of `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md` and `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md`.
 
 Two runner runs were made through `scripts/liftoff-board-run.sh`, `TEST_ONLY` only, `--iterations 100`:
 1. **plain**: `tools/liftoff-crosscheck/frames/board/rpi5-bcm2712.xcheck` unchanged;
-2. **comp**: a copy that adds `liftoff-composition-layer on` after the `origin` line, kept as `liftoff-board-rpi5-2026-12-15/rpi5-bcm2712-comp.xcheck`.
+2. **comp**: a copy that adds `liftoff-composition-layer on` after the `origin` line, kept as `3ec4792b:docs/liftoff-board-rpi5-2026-12-15/rpi5-bcm2712-comp.xcheck`.
 
 **Both runs printed `restore: ok` and `run: ok`** (§3). Only `TEST_ONLY` commits were sent and nothing was committed to the display. **libliftoff was not skipped for `crtc-inactive` on this board**: the CRTC was active (fbcon, §3.1), so libliftoff answered 34 of 35 frames in both runs; frame 29 is `skipped:unsupported-format`, as on 2026-11-29 and 2026-12-03. The `liftoff-modeset` directive is not in `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md` of the tip used here and was not needed, so no third run was made.
 
@@ -14,7 +12,7 @@ Result in one line each (§4): **plain is identical to the 2026-12-03 page on al
 
 The result describes one device, one kernel and one boot. **It is non-milestone portability evidence and says nothing about M1, M2 or M3. It is never claimed for a milestone, and no hardware milestone is claimed.** No speed advantage of either planner is claimed.
 
-Raw files are in `liftoff-board-rpi5-2026-12-15/`:
+Raw files are in `3ec4792b:docs/liftoff-board-rpi5-2026-12-15/`:
 - `run-plain/`, `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`) plus `script-stdout.txt`, `script-stderr.txt` (only a locale warning of the host shell), `script-exit.txt` and `before.txt` (load and CPU frequency just before the run);
 - `conditions-before.txt`, `conditions-after.txt`: read-only board state around the session; `display-guard.txt`: the `display-guard.sh` detect/stop/restore output;
 - `rpi5-bcm2712-comp.xcheck`: the composition-layer copy of the frame file;
@@ -138,7 +136,7 @@ The four `liftoff-more-planes` frames (22, 23, 25, 28) are unchanged in plain an
 | `core-only` | 2 | 2 | 0 | 0 |
 | `liftoff-only` | 3 | 0 | 3 | 0 |
 
-Frames 25 and 26 move from `core-only` to `both-accept` under `edge=accept`; the three structural `liftoff-only` frames (22, 23, 28) are unchanged. The strict and edge-accept outputs equal those of `docs/liftoff-fake-replay-edge-rule-2026-12-14/` (`control/` and `edge-accept/` for `rpi5-bcm2712`) except for the input and driver path lines. On the board, libliftoff placed frames 25 and 26 `2/2` in both runs (observed (rpi5, 2026-12-15); the same on 2026-12-03), so the strict model's refusal of them is a property of the fake model, as §5.2 of the 2026-11-29 page said. The committed frame file was not edited.
+Frames 25 and 26 move from `core-only` to `both-accept` under `edge=accept`; the three structural `liftoff-only` frames (22, 23, 28) are unchanged. The strict and edge-accept outputs equal those of `3ec4792b:docs/liftoff-fake-replay-edge-rule-2026-12-14/` (`control/` and `edge-accept/` for `rpi5-bcm2712`) except for the input and driver path lines. On the board, libliftoff placed frames 25 and 26 `2/2` in both runs (observed (rpi5, 2026-12-15); the same on 2026-12-03), so the strict model's refusal of them is a property of the fake model, as §5.2 of the 2026-11-29 page said. The committed frame file was not edited.
 
 ## 6. Timings (observed (rpi5, 2026-12-15); one board, one boot, no speed claim)
 

@@ -1,15 +1,13 @@
 # libliftoff cross-check on a real kernel: Seeed reTerminal (CM4, BCM2711 / HVS5), fixed-harness rerun, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-This page reruns the cross-check of `liftoff-board-reterminal-2026-12-14.md` ("the 2026-12-14 page", plain mode only, before the harness fixes) with the harness fixed for the three gaps found on the OK3572-C (`liftoff-board-ok3572-c-2026-12-13.md` §L-a, §L-b, §L-c), the way [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) and [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) did for the RK3588 and RK3572:
+This page reruns the cross-check of `3ec4792b:docs/liftoff-board-reterminal-2026-12-14.md` ("the 2026-12-14 page", plain mode only, before the harness fixes) with the harness fixed for the three gaps found on the OK3572-C (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md` §L-a, §L-b, §L-c), the way `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` and `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md` did for the RK3588 and RK3572:
 - **L-a**: an opt-in libliftoff composition layer in `driver_real` (`liftoff-composition-layer on`, [`tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`](../tools/liftoff-crosscheck/c/real/PROTOCOL-real.md));
 - **L-b**: a per-topology edge rule in the fake model (`edge=strict|clip|accept`); it only affects host replays, so it has no effect on a board run (§6);
 - **L-c**: per-plane scaling limits in `liftoff-crosscheck real` (the `scaling=` header field).
 
 It ran on the same Seeed reTerminal (Compute Module 4, vc4 KMS) on 2026-12-15 from 04:34Z (UTC), the first fixed-harness run on this board. Two runner runs were made, `TEST_ONLY` only, 100 iterations each:
 1. **plain**: `tools/liftoff-crosscheck/frames/board/reterminal-cm4.xcheck` unchanged;
-2. **comp**: a copy that adds `liftoff-composition-layer on` after `origin`, kept as `liftoff-board-reterminal-2026-12-15/reterminal-cm4-comp.xcheck`.
+2. **comp**: a copy that adds `liftoff-composition-layer on` after `origin`, kept as `3ec4792b:docs/liftoff-board-reterminal-2026-12-15/reterminal-cm4-comp.xcheck`.
 
 A page dated 2026-12-14 already exists and is not changed; this page is dated 2026-12-15, so no `-b` suffix is needed. A first attempt at 04:30Z was discarded and rerun at 04:34Z: the ssh target `<user>@<host>` handed to the runner made its scrub replace the two-letter user word inside the data (it turned `alpha-pixel` into `alpha-<board>xel` and `rpi` in the kernel string), so the session now passes `-o User=<user> <host>` (see `session.sh`). Nothing from the attempt is kept; it ran the same binaries and frame files.
 
@@ -17,7 +15,7 @@ The result describes one device, one kernel and one boot. **It is portability ev
 
 **The runner's verdict lines, in both runs, were `restore: ok` and `run: ok`** (§3).
 
-Raw files are in `liftoff-board-reterminal-2026-12-15/`:
+Raw files are in `3ec4792b:docs/liftoff-board-reterminal-2026-12-15/`:
 - `run-plain/` and `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt`, `script-exit.txt` and `before.txt` (load and CPU frequency just before the run);
 - `display-stop.txt` and `display-restore.txt`: the `display-guard.sh` stop and restore around both runs;
 - `conditions-before.txt`, `conditions-after.txt` and `crtc-state-after.txt`: read-only board state around the session;
@@ -161,7 +159,7 @@ No per-frame change, so there is nothing to list. `compare-12-14-plain.md` has a
 
 ## 7. Timings (observed (reterminal, 2026-12-15); no speed claim)
 
-One runner run per column; `advise` and engine are medians over 100 iterations, libliftoff `apply` and `test` are single samples per frame. Conditions as in §1: governor `ondemand` at 1.5 GHz, unpinned, a different boot from 2026-12-14. The full table is `liftoff-board-reterminal-2026-12-15/timings.md` (made by `timings.py`), with the 2026-12-14 run beside it.
+One runner run per column; `advise` and engine are medians over 100 iterations, libliftoff `apply` and `test` are single samples per frame. Conditions as in §1: governor `ondemand` at 1.5 GHz, unpinned, a different boot from 2026-12-14. The full table is `3ec4792b:docs/liftoff-board-reterminal-2026-12-15/timings.md` (made by `timings.py`), with the 2026-12-14 run beside it.
 
 - **Rust planners** (plain run, 2026-12-15): `advise` 47.0-81.3 µs for 2-7 layers (459.6 µs for 16), the engine 47.8-111.9 µs. They match the 2026-12-14 medians frame for frame within 1-2 µs (e.g. frame 16: 80.1 µs → 81.3 µs `advise`, 110.3 µs → 111.9 µs engine). The comp run's Rust medians are the same, except a few 2-layer frames at about 70 µs (frames 1, 2 `advise` 70.8 / 70.3 µs); the 2026-12-14 page already had such a group at 71-75 µs (cause not investigated).
 - **libliftoff `apply`, plain run, 2026-12-15**: 0.23-0.28 ms for 2 layers, 1.21 ms for 3, 16.6 ms for 4, 263 ms for 5, 3.95 s for 6, 54.4 s for 7 and 11.48 s for 16. The 2026-12-14 run measured 0.25-0.27 ms, 1.22 ms, 17.26 ms, 269 ms, 4.05 s, 55.60 s and 11.71 s (single samples each). The shape (7 layers slower than 16) is as on 2026-12-14; the reading that the search ends early once every layer is placed stays **inferred**.

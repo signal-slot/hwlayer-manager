@@ -1,7 +1,5 @@
 # check-am62p-dss-regdump-decodes
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 `scripts/check-am62p-dss-regdump-decodes.sh <dir>` answers one question on the
 host: are the committed `decode-*` files still what
 `scripts/am62p-dss-regs.py` prints for the `regdump-*` files next to them? A
@@ -22,7 +20,7 @@ address, host name or credential. Needs POSIX sh and python3 (standard library).
 ## Input
 
 `<dir>` is a directory of a dated regdump page's raw files (the one of
-2026-12-16, `docs/am62p-dss-regdump-2026-12-16/`, is in the git history only).
+2026-12-16, `3ec4792b:docs/am62p-dss-regdump-2026-12-16/`, is in the git history only).
 Names pair up by the part between the
 prefix and `.txt` / `.json`:
 
@@ -84,7 +82,7 @@ this checker only says whether the committed decode is that output.
 ## Status
 
 Not part of `scripts/check-all.sh` on purpose: the decodes of
-`docs/am62p-dss-regdump-2026-12-16/` were made with the parser as it was on
+`3ec4792b:docs/am62p-dss-regdump-2026-12-16/` were made with the parser as it was on
 2026-12-16, and they stay valid only until a parser change is followed by a
 regeneration of those files. Run it by hand after touching
 `scripts/am62p-dss-regs.py`.

@@ -46,7 +46,7 @@ scripts/board-scenarios.sh [options] HARNESS
 | `--device PATH`, `--connector NAME`, `--profile NAME` | passed to the harness unchanged; `--profile` accepts `generic` (the default), `imx95` or `imx8mp` (read from source: `tools/drm-harness/src/main.rs`) |
 | `--hook CMD` | called as `CMD ROW PHASE` (`hold-start` or `hold-end`) around each hold, so the caller can take a KVM or camera picture; a failing hook is only noted |
 
-The `imx8mp` profile is for the i.MX8M Plus (Armadillo-X2) run; see [`scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md) and [`docs/imx8mp-x2-scenarios-runbook.md`](imx8mp-x2-scenarios-runbook.md) for how that run is set up.
+The `imx8mp` profile is for the i.MX8M Plus (Armadillo-X2) run; see [`scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md) and `3ec4792b:docs/imx8mp-x2-scenarios-runbook.md` for how that run is set up.
 
 Exit status: 0 every selected row PASS, 1 a row FAILed, 2 usage error, 3 no FAIL but a selected row is BLOCKED or NOT-RUN. One `ROW name RESULT` line per row goes to stdout.
 

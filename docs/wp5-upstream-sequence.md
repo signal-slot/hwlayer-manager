@@ -66,7 +66,7 @@ The cross-check plan [`wp5-04-crosscheck-plan.md`](wp5-04-crosscheck-plan.md) li
 
 **Who acts:** an AI assistant drafts. The human rewrites, copyedits and sends. The AI must not post, and Weston asks that forwarded prose be concise (recorded, [`wp5-proposal.md`](wp5-proposal.md) §3.1).
 
-Three drafts are being written by other items, and none is merged at the time of writing: `wp5-liftoff-discussion-draft.md`, `wp5-agl-discussion-draft.md` and `wp5-weston-discussion-draft.md`. They are unsent. The human may discard any of them.
+Three drafts are being written by other items, and none is merged at the time of writing: `3ec4792b:docs/wp5-liftoff-discussion-draft.md`, `3ec4792b:docs/wp5-agl-discussion-draft.md` and `3ec4792b:docs/wp5-weston-discussion-draft.md`. They are unsent. The human may discard any of them.
 
 Suggested order, from the evidence available (inferred from [`wp5-proposal.md`](wp5-proposal.md) §5.1 and §7 D9):
 

@@ -33,7 +33,7 @@ python3 scripts/ltdc-nv12-colour-expect.py judge frame.ppm --yuv 82,90,240 \
 
 `--pattern quadrants` is `plane_commit ... format=NV12,pattern=quadrants`
 (red, green, blue, white converted to BT.601 limited Y,Cb,Cr; see
-`docs/stm32mp257-session-c-runbook.md` section 4, layer `N`). The judged region
+`3ec4792b:docs/stm32mp257-session-c-runbook.md` section 4, layer `N`). The judged region
 is the central half of each quadrant of the plane; the plane must be unrotated
 and unreflected. The frame must be at output resolution (a scaled KVM capture
 needs the plane rectangle scaled the same way).

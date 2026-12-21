@@ -1,7 +1,5 @@
 # reTerminal (CM4, BCM2711, vc4): X-08 `twoplane --swap-z` board check at the integration tip, observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 The X-08 board check that was never done: `twoplane --swap-z` on a vc4 board,
 run at the integration tip `8d052963` on the Seeed reTerminal (Raspberry Pi
 Compute Module 4, BCM2711, `vc4`). X-08 (read from source,

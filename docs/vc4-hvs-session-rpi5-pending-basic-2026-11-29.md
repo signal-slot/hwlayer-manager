@@ -1,7 +1,5 @@
 # Raspberry Pi 5 (BCM2712, HVS6): flip/latch counts and a commit sent before the flip event (HVS Q6)
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Short board session answering question 6 of [`hvs-backend-design.md`](hvs-backend-design.md) section 7
 ("Whether a not-yet-latched HVS commit may be replaced, and what the backend then reports") for
 BCM2712 HVS6 on the Raspberry Pi 5, with the merged `pending_probe` example
@@ -9,7 +7,7 @@ BCM2712 HVS6 on the Raspberry Pi 5, with the merged `pending_probe` example
 source) driven through its four cases and judged with `scripts/pending-probe-expect.py`
 ([README](../scripts/pending-probe-expect-README.md)). This run makes real commits; like every
 session run it is portability evidence and never counts toward M1, M2 or M3. The page holds no
-address, host name or serial. Procedure: `rk-hvs-session-checklist.md`.
+address, host name or serial. Procedure: `3ec4792b:docs/rk-hvs-session-checklist.md`.
 
 Tags: **observed** on 2026-11-29 = measured on the board (host UTC, from the tool's own `DATE`
 line); **read from source** = from the named file; **inferred** = derived here.

@@ -1,13 +1,11 @@
 # Board regression rerun: reTerminal (CM4, BCM2711, vc4), HDMI-A-1, log and trace legs PASS on all six rows, picture NOT-RUN (KVM away), observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the third full A1-A6 board regression run on the Seeed reTerminal
 (Raspberry Pi Compute Module 4, BCM2711), after
-`board-regression-reterminal-2026-12-11.md`
-and `board-regression-reterminal-2026-12-12.md`
+`3ec4792b:docs/board-regression-reterminal-2026-12-11.md`
+and `3ec4792b:docs/board-regression-reterminal-2026-12-12.md`
 (the 2026-12-14 item ran nothing: its KVM refused connections,
-`board-regression-reterminal-2026-12-14.md`;
+`3ec4792b:docs/board-regression-reterminal-2026-12-14.md`;
 the 2026-12-19 item ran rows A4 and A6 only,
 [`board-scenarios-a4-a6-reterminal-2026-12-19.md`](board-scenarios-a4-a6-reterminal-2026-12-19.md)).
 The purpose of this run was the log and trace legs of rows A1-A6 at the current

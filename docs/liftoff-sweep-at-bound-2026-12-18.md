@@ -1,7 +1,5 @@
 # Generated sweep frames re-bucketed at a common libliftoff bound (2026-12-18)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 **Portability evidence only. This page makes no M1, M2 or M3 claim, no hardware
 milestone claim and no timing claim.**
 
@@ -33,11 +31,11 @@ carry a `liftoff_apply_ns`.
 
 | tree | board | runs in the tree | `result.txt` files | frames | recorded `timeout_ns` | largest `liftoff_apply_ns`, observed (2026-12-17) |
 |---|---|---|---|---|---|---|
-| `docs/liftoff-board-sweep-nanopc-t6-2026-12-16` | NanoPC-T6 (RK3588) | run-a, run-b | 28 | 1140 | 1000000000 ns | 365735 ns |
-| `docs/liftoff-board-sweep-ok3572-c-2026-12-16` | Forlinx OK3572-C (RK3572) | one pass, 12 chunk directories | 12 | 466 | 100000000 ns | 14683410 ns |
-| `docs/liftoff-board-sweep-rpi5-2026-12-16` | Raspberry Pi 5 (BCM2712, vc4) | run-plain, run-comp | 40 | 1696 | 50000000 ns | 50173755 ns |
-| `docs/liftoff-board-sweep-rpi4-2026-12-16` | Raspberry Pi 4 (BCM2711, vc4) | plain, comp | 44 | 1704 | 1000000000 ns | 1000345598 ns |
-| `docs/liftoff-board-sweep-reterminal-2026-12-16` | reTerminal CM4 (BCM2711, vc4) | run-plain, run-comp | 44 | 1704 | 50000000 ns | 50672690 ns |
+| `3ec4792b:docs/liftoff-board-sweep-nanopc-t6-2026-12-16/` | NanoPC-T6 (RK3588) | run-a, run-b | 28 | 1140 | 1000000000 ns | 365735 ns |
+| `3ec4792b:docs/liftoff-board-sweep-ok3572-c-2026-12-16/` | Forlinx OK3572-C (RK3572) | one pass, 12 chunk directories | 12 | 466 | 100000000 ns | 14683410 ns |
+| `3ec4792b:docs/liftoff-board-sweep-rpi5-2026-12-16/` | Raspberry Pi 5 (BCM2712, vc4) | run-plain, run-comp | 40 | 1696 | 50000000 ns | 50173755 ns |
+| `3ec4792b:docs/liftoff-board-sweep-rpi4-2026-12-16/` | Raspberry Pi 4 (BCM2711, vc4) | plain, comp | 44 | 1704 | 1000000000 ns | 1000345598 ns |
+| `3ec4792b:docs/liftoff-board-sweep-reterminal-2026-12-16/` | reTerminal CM4 (BCM2711, vc4) | run-plain, run-comp | 44 | 1704 | 50000000 ns | 50672690 ns |
 | total | five boards | | 168 | 6710 | | |
 
 The five runs used three bounds: two boards at 1000000000 ns, one at
@@ -88,7 +86,7 @@ Basis of every row: inferred from observed (`nanopc-t6`, `ok3572-c`, `rpi5`, `rp
 
 ```
 
-### 2.2 nanopc-t6 (`docs/liftoff-board-sweep-nanopc-t6-2026-12-16`)
+### 2.2 nanopc-t6 (`3ec4792b:docs/liftoff-board-sweep-nanopc-t6-2026-12-16/`)
 
 Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -103,7 +101,7 @@ Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's rec
 | zperm | 408 | 0 | 408 | 0 |
 | total | 1140 | 14 | 1108 | 18 |
 
-### 2.3 ok3572-c (`docs/liftoff-board-sweep-ok3572-c-2026-12-16`)
+### 2.3 ok3572-c (`3ec4792b:docs/liftoff-board-sweep-ok3572-c-2026-12-16/`)
 
 Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's recorded bound was 100000000 ns.
 
@@ -118,7 +116,7 @@ Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's reco
 | zperm | 136 | 136 | 0 | 0 |
 | total | 466 | 336 | 121 | 9 |
 
-### 2.4 rpi5 (`docs/liftoff-board-sweep-rpi5-2026-12-16`)
+### 2.4 rpi5 (`3ec4792b:docs/liftoff-board-sweep-rpi5-2026-12-16/`)
 
 Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -133,7 +131,7 @@ Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 916 | 0 | 0 | 84 |
 | total | 1696 | 48 | 1141 | 78 | 226 | 203 |
 
-### 2.5 rpi4 (`docs/liftoff-board-sweep-rpi4-2026-12-16`)
+### 2.5 rpi4 (`3ec4792b:docs/liftoff-board-sweep-rpi4-2026-12-16/`)
 
 Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -148,7 +146,7 @@ Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 924 | 0 | 0 | 76 |
 | total | 1704 | 46 | 1077 | 58 | 324 | 199 |
 
-### 2.6 reterminal (`docs/liftoff-board-sweep-reterminal-2026-12-16`)
+### 2.6 reterminal (`3ec4792b:docs/liftoff-board-sweep-reterminal-2026-12-16/`)
 
 Basis: inferred from observed (reterminal, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -187,7 +185,7 @@ Basis of every row: inferred from observed (`nanopc-t6`, `ok3572-c`, `rpi5`, `rp
 
 ```
 
-### 3.2 nanopc-t6 (`docs/liftoff-board-sweep-nanopc-t6-2026-12-16`)
+### 3.2 nanopc-t6 (`3ec4792b:docs/liftoff-board-sweep-nanopc-t6-2026-12-16/`)
 
 Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -202,7 +200,7 @@ Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's rec
 | zperm | 408 | 0 | 408 | 0 |
 | total | 1140 | 14 | 1108 | 18 |
 
-### 3.3 ok3572-c (`docs/liftoff-board-sweep-ok3572-c-2026-12-16`)
+### 3.3 ok3572-c (`3ec4792b:docs/liftoff-board-sweep-ok3572-c-2026-12-16/`)
 
 Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's recorded bound was 100000000 ns.
 
@@ -217,7 +215,7 @@ Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's reco
 | zperm | 136 | 136 | 0 | 0 |
 | total | 466 | 336 | 121 | 9 |
 
-### 3.4 rpi5 (`docs/liftoff-board-sweep-rpi5-2026-12-16`)
+### 3.4 rpi5 (`3ec4792b:docs/liftoff-board-sweep-rpi5-2026-12-16/`)
 
 Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -232,7 +230,7 @@ Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 916 | 0 | 0 | 84 |
 | total | 1696 | 48 | 1141 | 78 | 226 | 203 |
 
-### 3.5 rpi4 (`docs/liftoff-board-sweep-rpi4-2026-12-16`)
+### 3.5 rpi4 (`3ec4792b:docs/liftoff-board-sweep-rpi4-2026-12-16/`)
 
 Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -247,7 +245,7 @@ Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 924 | 0 | 0 | 76 |
 | total | 1704 | 46 | 1077 | 58 | 324 | 199 |
 
-### 3.6 reterminal (`docs/liftoff-board-sweep-reterminal-2026-12-16`)
+### 3.6 reterminal (`3ec4792b:docs/liftoff-board-sweep-reterminal-2026-12-16/`)
 
 Basis: inferred from observed (reterminal, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -286,7 +284,7 @@ Basis of every row: inferred from observed (`nanopc-t6`, `ok3572-c`, `rpi5`, `rp
 
 ```
 
-### 4.2 nanopc-t6 (`docs/liftoff-board-sweep-nanopc-t6-2026-12-16`)
+### 4.2 nanopc-t6 (`3ec4792b:docs/liftoff-board-sweep-nanopc-t6-2026-12-16/`)
 
 Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -301,7 +299,7 @@ Basis: inferred from observed (nanopc-t6, 2026-12-17) apply times; the run's rec
 | zperm | 408 | 0 | 408 | 0 |
 | total | 1140 | 14 | 1108 | 18 |
 
-### 4.3 ok3572-c (`docs/liftoff-board-sweep-ok3572-c-2026-12-16`)
+### 4.3 ok3572-c (`3ec4792b:docs/liftoff-board-sweep-ok3572-c-2026-12-16/`)
 
 Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's recorded bound was 100000000 ns.
 
@@ -316,7 +314,7 @@ Basis: inferred from observed (ok3572-c, 2026-12-17) apply times; the run's reco
 | zperm | 136 | 136 | 0 | 0 |
 | total | 466 | 336 | 121 | 9 |
 
-### 4.4 rpi5 (`docs/liftoff-board-sweep-rpi5-2026-12-16`)
+### 4.4 rpi5 (`3ec4792b:docs/liftoff-board-sweep-rpi5-2026-12-16/`)
 
 Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -331,7 +329,7 @@ Basis: inferred from observed (rpi5, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 916 | 0 | 0 | 84 |
 | total | 1696 | 48 | 1141 | 78 | 226 | 203 |
 
-### 4.5 rpi4 (`docs/liftoff-board-sweep-rpi4-2026-12-16`)
+### 4.5 rpi4 (`3ec4792b:docs/liftoff-board-sweep-rpi4-2026-12-16/`)
 
 Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded bound was 1000000000 ns.
 
@@ -346,7 +344,7 @@ Basis: inferred from observed (rpi4, 2026-12-17) apply times; the run's recorded
 | zperm | 1000 | 0 | 804 | 0 | 0 | 196 |
 | total | 1704 | 52 | 923 | 64 | 324 | 341 |
 
-### 4.6 reterminal (`docs/liftoff-board-sweep-reterminal-2026-12-16`)
+### 4.6 reterminal (`3ec4792b:docs/liftoff-board-sweep-reterminal-2026-12-16/`)
 
 Basis: inferred from observed (reterminal, 2026-12-17) apply times; the run's recorded bound was 50000000 ns.
 
@@ -419,9 +417,9 @@ It does, with one exception that the Pi 4 page explains itself (§6.1).
 |---|---|---|---|---|---|
 | nanopc-t6 | 1000000000 ns | 1140 | 0 | 0 in both runs ([page](liftoff-board-sweep-nanopc-t6-2026-12-16.md) §3) | yes |
 | ok3572-c | 100000000 ns | 466 | 0 | 0 ([page](liftoff-board-sweep-ok3572-c-2026-12-16.md) §4) | yes |
-| rpi5 | 50000000 ns | 1696 | 1141 | 1141 = 522 plain + 619 comp ([page](liftoff-board-sweep-rpi5-2026-12-16.md) §4.1, §4.2) | yes |
+| rpi5 | 50000000 ns | 1696 | 1141 | 1141 = 522 plain + 619 comp (page §4.1, §4.2) | yes |
 | rpi4 | 1000000000 ns | 1704 | 923 | 923 frames have `liftoff_apply_ns >= 1000000000` ([page](liftoff-board-sweep-rpi4-2026-12-16.md) §4.2); 875 of them are counted as `liftoff-timeout` in §4.1 | yes for the 923, see §6.1 |
-| reterminal | 50000000 ns | 1704 | 1108 | 1108 = 514 plain + 594 comp ([page](liftoff-board-sweep-reterminal-2026-12-16.md) §4.2) | yes |
+| reterminal | 50000000 ns | 1704 | 1108 | 1108 = 514 plain + 594 comp (page §4.2) | yes |
 
 Every other class column matches too, per family, at each board's own bound
 (the at-bound tables of §2 to §4 read against the pages' class tables):

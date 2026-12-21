@@ -1,7 +1,5 @@
 # Weston 14.0.2+imx-3 `state-propose.c`, read line by line
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Companion to [weston-12.0.5-state-propose-source.md](weston-12.0.5-state-propose-source.md)
 (the same read at the version the NanoPC-T6 item used) and to
 [weston-plane-debug-source.md](weston-plane-debug-source.md) (what the drm-backend
@@ -28,7 +26,7 @@ fork changes in `kms.c` (§7.6, §9).
 ## 0. Provenance: which version, and where it was read
 
 - **Version selected: Weston `14.0.2+imx-3`.** The Armadillo-X2 scout record
-  (`wp5-compositor-scout-x2-2026-12-19.md`,
+  (`3ec4792b:docs/wp5-compositor-scout-x2-2026-12-19.md`,
   with its raw capture
   `look.txt`) records that the container
   image `localhost/at-debian-image:latest` (`:v2.1.0`) installs `weston` and

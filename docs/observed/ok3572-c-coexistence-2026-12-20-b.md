@@ -1,13 +1,11 @@
 # RK3572 (Forlinx OK3572-C): WP5-07 coexistence with a real lease-client Weston, 2026-12-20 (b)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Date: 2026-12-20, second session of the day. Rows tagged **observed 2026-12-20** were measured on the Forlinx
 OK3572-C over ssh, with board clock UTC 13:40:06 to 13:49:09 (Weston logs print board-local time, UTC+8).
 The board is a Rockchip RK3572 with VOP2, running the factory Buildroot 2025.02.7 image with kernel 6.12.58.
 The HDMI-A-1 pictures come from the NanoKVM on the board's HDMI output, through its MCP `cube_screenshot` tool.
 
-This page closes the gap that [`ok3572-c-coexistence-2026-12-20.md`](ok3572-c-coexistence-2026-12-20.md)
+This page closes the gap that `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`
 left open in WP5-07 (`docs/open-issues.md`). That page found case (c), Weston as a lease client, blocked by
 the image. This page runs that case with a Weston built on the host:
 
@@ -22,7 +20,7 @@ The method is [`wp5-lease-client-runbook-ok3572.md`](../wp5-lease-client-runbook
 This is **portability evidence only**. It says nothing about the i.MX95 and counts toward no milestone (not M1,
 M2 or M3). Tags: **observed 2026-12-20** (seen in this session), **read from source** (file named),
 **inferred** (a conclusion, not seen), **not measured**. Artefacts, redacted:
-`ok3572-c-coexistence-2026-12-20-b/`.
+`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20-b/`.
 
 ## Verdict
 

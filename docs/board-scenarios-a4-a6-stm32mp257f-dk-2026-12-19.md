@@ -1,7 +1,5 @@
 # Board scenarios A6 and A4 with `--trace` on the STM32MP257F-DK (LTDC) at `48b25535`: observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Rerun of rows A6 (display recovery) and A4 (lease loss) of
 [`board-scenarios.md`](board-scenarios.md) on the STM32MP257F-DK (ST LTDC, `stm`
 DRM driver, HDMI sink at 1920x1080), at the integration tip that carries the
@@ -421,7 +419,7 @@ as tagged); "not explained" is inferred from the pages listed.
 
 ## Result directory
 
-`board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/`
+`3ec4792b:docs/board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/`
 holds:
 
 - `A4/`: every file of the row (`result.txt`, `revoke.log`, `revoke.trace`,

@@ -1,7 +1,5 @@
 # In-fence board run on the reTerminal (CM4, BCM2711, vc4), observed 2026-12-12
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One `drm-harness fences` session (scenarios F1 to F4 of
 [`imx95-board-check-design.md`](imx95-board-check-design.md) §4) on the Seeed
 reTerminal (Raspberry Pi Compute Module 4, BCM2711, vc4), plan #424 item
@@ -18,7 +16,7 @@ closed and a non-`sync_file` `IN_FENCE_FD` with `EINVAL` and frame A stayed.
 The screen was not observed: the KVM's tool server did not connect (see
 "Screen and console"), so every verdict comes from the log only.
 
-Evidence directory: [`in-fence-reterminal-2026-12-12/`](in-fence-reterminal-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-reterminal-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-reterminal-2026-12-12/fence-caps.txt) is still here).
 
 | File | What |
 | --- | --- |
@@ -67,7 +65,7 @@ FENCE-WRITEBACK present (not used)
 ```
 
 The writeback connector is reported and not used as a fence source. This is
-the same result as on the Raspberry Pi 4 ([`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md));
+the same result as on the Raspberry Pi 4 (`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`);
 a different kernel build (`6.12.47` here, `6.12.62` there) with the same
 `SW_SYNC` setting.
 

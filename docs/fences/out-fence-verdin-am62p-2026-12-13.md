@@ -34,7 +34,7 @@ from its output (`fence-chain.txt`, exit 0, observed 2026-12-13):
 
 VERDICT fence-chain PASS 8 frames, each held by the out-fence of the one before, all latched (from fence-chain.txt, exit 0)
 
-Evidence directory: [`out-fence-verdin-am62p-2026-12-13/`](out-fence-verdin-am62p-2026-12-13/).
+Evidence directory: `3ec4792b:docs/fences/out-fence-verdin-am62p-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](out-fence-verdin-am62p-2026-12-13/fence-caps.txt) is still here).
 It holds no address, host name, serial number or credential; the work
 directory's name is replaced by `<dir>`.
 

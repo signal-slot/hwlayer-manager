@@ -1,14 +1,12 @@
 # Existing `--provoke` routes with trace, baseline: Seeed reTerminal (CM4, BCM2711, vc4), DSI-1, 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Baseline for open-issues X-03 / SoW §10-4 (an engine `CETRACE v=1 ev=dropped ... reason=replaced` line, DropReason::Replaced, in a board trace). This page records what the harness can do **today, with no code change**, on the reTerminal: the existing `--provoke replaced` route, plus the existing `latch-timeout` and `pending-loss` triggers. A new route is added by a separate plan item. This page does not cover that route.
 
 **Result: no run wrote `ev=dropped ... reason=replaced`.** In all six `--provoke replaced` runs, vc4 refused the second back-to-back commit with EBUSY (`outcome=commit_err_busy`). Only one `dropped` line appeared in the whole session. It came from the scripted pending-loss run (`reason=device_lost`).
 
 This page is portability evidence only. It counts toward none of M1, M2 or M3.
 
-Raw files (all passed through `scripts/redact-board-log.sh`) are in `provoke-replaced-reterminal-2026-12-16/`:
+Raw files (all passed through `scripts/redact-board-log.sh`) are in `3ec4792b:docs/provoke-replaced-reterminal-2026-12-16/`:
 - `run1.stdout`, `run1.stderr` (empty), `run1.exit`: the `board-scenarios.sh` invocation;
 - `out/PROVOKE-{pending-loss,latch-timeout,replaced}/`: that script's per-run `result.txt`, harness `.log`, `.trace`, `.trace-check` and `.trace-check.err` (empty);
 - `extra/`: the direct harness runs (`pending-loss-recovery`, `replaced-1` … `replaced-5`), each with `.log`, `.trace`, `.trace-check`, `.trace-check.err` (empty), `.exit` (harness and trace-check exit codes) and `.time` (board UTC start and end).

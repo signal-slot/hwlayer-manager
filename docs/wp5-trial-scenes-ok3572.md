@@ -1,7 +1,5 @@
 # WP5 trial: OK3572-C (RK3572, VOP2) capability data and scenes (host inputs)
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-20 for a later WP5 compositor trial (`docs/wp5-compositor-trial-plan.md`) on the OK3572-C. Host only: no board was touched, nothing was run on Weston, no timing, no hardware milestone claimed. Portability evidence only; nothing here counts toward M1, M2 or M3.
 
 Files under `crates/composition-fake/tests/data/trial-scenes/`: `rk3572-ok3572c.xcheck` and the scenes `rk3572-ok3572c-terminal.scene`, `-glmark-window.scene`, `-glmark-fullscreen.scene`, `-terminal-glmark.scene`. Names start with `rk3572`, so the `rk3588-*` glob does not match them; `tests/trial_scenes_all.rs` pairs them with the xcheck by that stem token. Run:
@@ -16,11 +14,11 @@ Tags: **observed (date)**, **read from source**, **inferred**, **not measured**.
 
 ## 1. Compositor
 
-Weston 14.0.2, started at boot by `/etc/init.d/S49weston`, drm-backend, `weston.ini` with `panel-position=none` (observed 2026-12-19, `wp5-compositor-scout-ok3572-2026-12-19.md`). The source of Weston 14.0.2 `state-propose.c` was not read here: not measured.
+Weston 14.0.2, started at boot by `/etc/init.d/S49weston`, drm-backend, `weston.ini` with `panel-position=none` (observed 2026-12-19, `3ec4792b:docs/wp5-compositor-scout-ok3572-2026-12-19.md`). The source of Weston 14.0.2 `state-propose.c` was not read here: not measured.
 
 ## 2. Capability data: `rk3572-ok3572c.xcheck`
 
-The origin, output, plane and format lines are copied unchanged from `tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck`, itself converted from the probe `docs/liftoff-board-ok3572-c-2026-12-13/probe.txt`. The header comments differ; the two Cluster plane lines carry the 2026-12-20 C1/C3 corrections (§6), and the topology file now carries the same corrected Cluster values (updated 2026-12-20 to match this file). Checked against `docs/platform-capabilities.md` (RK3572 section) and the scout plane list: 8 planes and ids agree.
+The origin, output, plane and format lines are copied unchanged from `tools/liftoff-crosscheck/topologies/rk3572-ok3572-c.xcheck`, itself converted from the probe `3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13/probe.txt`. The header comments differ; the two Cluster plane lines carry the 2026-12-20 C1/C3 corrections (§6), and the topology file now carries the same corrected Cluster values (updated 2026-12-20 to match this file). Checked against `docs/platform-capabilities.md` (RK3572 section) and the scout plane list: 8 planes and ids agree.
 
 | Value | In the file | Tag | Source |
 |---|---|---|---|
@@ -33,9 +31,9 @@ The origin, output, plane and format lines are copied unchanged from `tools/lift
 | alpha, blend | alpha=1; opaque, premul, coverage | observed 2026-12-13 | probe |
 | linear formats | 30 on 59 and 106, 26 on 149 and 167, 25 on 184 and 203, 14 on cursors | observed 2026-12-13 | probe `formats` |
 | AFBC modifier | 0x800000000000022, six pairs (XR30 AR30 XB30 AB30 XR24 AR24) on 149 and 167 | observed 2026-12-13 (probe cut at 32 pairs per plane) | probe |
-| other AFBC and Rockchip modifiers | not in the file; 16 AFBC 32x8 variants and 3 Rockchip modifiers pass TEST_ONLY on the Clusters, and the full 537-pair IN_FORMATS blob is not copied either | observed 2026-12-14 (`rk3572-vop2-session-2026-12-14.md`, `rk3572-vop2-session-2026-12-14/props-before.txt`), but not copied: finding C2 is open (§5, §6): the engine's per-plane format list holds at most 32 pairs (`MAX_FORMATS`) and 149/167 already use all 32, so a fuller blob needs an engine change | not measured by the probe |
+| other AFBC and Rockchip modifiers | not in the file; 16 AFBC 32x8 variants and 3 Rockchip modifiers pass TEST_ONLY on the Clusters, and the full 537-pair IN_FORMATS blob is not copied either | observed 2026-12-14 (`rk3572-vop2-session-2026-12-14.md`, `3ec4792b:docs/rk3572-vop2-session-2026-12-14/props-before.txt`), but not copied: finding C2 is open (§5, §6): the engine's per-plane format list holds at most 32 pairs (`MAX_FORMATS`) and 149/167 already use all 32, so a fuller blob needs an engine change | not measured by the probe |
 | transforms, scaling, max_source | Esmart/Msmart: flip_v, 8x/8x, 4096x4096 (Msmart1 2048x4096); Cluster: flip_v, up 8x down 8x (corrected 2026-12-20: flip_h dropped, C3; down 4x -> 8x, C1; §6); Cursor: none, 256x256 | read from source (`docs/rk3572-display-source.md` Q1); the two corrections read from source (`docs/rk3572-vop2-atomic-check-source.md` §5) with scaling TEST_ONLY observed 2026-12-14 (`rk3572-vop2-session-2026-12-14.md` §3); flip_h on AFBC is accepted per R2 but not claimed (§6) | |
-| edge rule | `edge=accept` | observed 2026-12-13 (`liftoff-board-ok3572-c-2026-12-13.md`, frames 25, 26) | |
+| edge rule | `edge=accept` | observed 2026-12-13 (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`, frames 25, 26) | |
 | full_output, group lines | `full_output=0`, no group | not measured | |
 | Cluster sub-windows | not planes (8 planes only) | observed 2026-12-13 | probe |
 | Weston's plane use | primary-style plane per output only (Esmart0-win0 on VP0, Esmart1-win0 on VP1) | observed 2026-12-19 (scout) | not in the file |
@@ -72,7 +70,7 @@ Before and after the 2026-12-20 correction (§6), the advice is identical for ev
 
 `weston --version` repeat, which flags start the client (`glmark2` run time, fullscreen flag), debug-scope availability, window placement, the real buffer metadata: not measured. The runbook is a separate item.
 
-Finding C2 (`docs/rk3572-vop2-atomic-check-source.md` §5) stays open: the xcheck lists one AFBC pair set (six pairs) on the Clusters, while the full IN_FORMATS blob observed 2026-12-14 (`rk3572-vop2-session-2026-12-14/props-before.txt`) holds 20 modifiers and 537 format-modifier pairs per Cluster (16 AFBC 32x8 variants, RFBC 64x4, two tiled 4x4 modes, plus linear). Fixing C2 needs an engine change, not just a probe: `PlaneCaps.formats` is a fixed list of `composition-core` `MAX_FORMATS` = 32 pairs and planes 149/167 already list 32, so `parse_caps` refuses a fuller blob. Even with a bigger cap, listing the tiled modes beside the unconditional flip_v would re-create a C3-class overclaim (`docs/rk3572-vop2-atomic-check-source.md` §4 R3: a tiled buffer refuses any reflection), and RFBC reflection is not covered by the source note. Closing C2 fully needs a probe of rotation and reflection on tiled and RFBC buffers plus an engine decision on `MAX_FORMATS` and buffer-conditional transforms (§6).
+Finding C2 (`docs/rk3572-vop2-atomic-check-source.md` §5) stays open: the xcheck lists one AFBC pair set (six pairs) on the Clusters, while the full IN_FORMATS blob observed 2026-12-14 (`3ec4792b:docs/rk3572-vop2-session-2026-12-14/props-before.txt`) holds 20 modifiers and 537 format-modifier pairs per Cluster (16 AFBC 32x8 variants, RFBC 64x4, two tiled 4x4 modes, plus linear). Fixing C2 needs an engine change, not just a probe: `PlaneCaps.formats` is a fixed list of `composition-core` `MAX_FORMATS` = 32 pairs and planes 149/167 already list 32, so `parse_caps` refuses a fuller blob. Even with a bigger cap, listing the tiled modes beside the unconditional flip_v would re-create a C3-class overclaim (`docs/rk3572-vop2-atomic-check-source.md` §4 R3: a tiled buffer refuses any reflection), and RFBC reflection is not covered by the source note. Closing C2 fully needs a probe of rotation and reflection on tiled and RFBC buffers plus an engine decision on `MAX_FORMATS` and buffer-conditional transforms (§6).
 
 ## Frame files for TEST_ONLY
 

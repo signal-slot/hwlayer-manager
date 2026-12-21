@@ -1,14 +1,12 @@
 # WP5 compositor trial on stm32mp257f-dk, 2026-12-20
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-This record covers the compositor trial of `docs/wp5-compositor-trial-plan.md` on `stm32mp257f-dk` (STM32MP257F-DK, ST LTDC, ST's stock OpenSTLinux Weston image). It follows `docs/wp5-trial-runbook-stm32mp257f-dk.md`. For each scene it gives:
+This record covers the compositor trial of `docs/wp5-compositor-trial-plan.md` on `stm32mp257f-dk` (STM32MP257F-DK, ST LTDC, ST's stock OpenSTLinux Weston image). It follows `3ec4792b:docs/wp5-trial-runbook-stm32mp257f-dk.md`. For each scene it gives:
 
 - the planes the running ST Weston gave each view, read from two debugfs `state` dumps;
 - what `composition_core::advise` advises for the same scene;
 - the kernel's TEST_ONLY verdict on the advice.
 
-Differences are reported, not graded. Tags: **observed 2026-12-20** (this run), **read from source**, **inferred**, **not measured**. Nothing here counts toward M1, M2 or M3. Raw files are in `wp5-trial-stm32mp257f-dk-2026-12-20/`. `<board>` is the only host placeholder.
+Differences are reported, not graded. Tags: **observed 2026-12-20** (this run), **read from source**, **inferred**, **not measured**. Nothing here counts toward M1, M2 or M3. Raw files are in `3ec4792b:docs/wp5-trial-stm32mp257f-dk-2026-12-20/`. `<board>` is the only host placeholder.
 
 ## Result in short
 

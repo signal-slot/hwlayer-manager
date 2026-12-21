@@ -1,7 +1,5 @@
 # Panthor producer fence run on NanoPC-T6-2 (RK3588, Mali-G610, VOP2), observed 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One board session of `drm-harness panthor-probe` and of the fence and implicit-sync
 scenarios with `--fence-source panthor` on the second NanoPC-T6. This is plan #460,
 item `board-t6-2`. The design is in
@@ -39,7 +37,7 @@ Two probe results changed between runs. This is a finding for the planner:
 See "Observed vs expected" below.
 
 Evidence directory:
-`panthor-producer-run-nanopc-t6-2-2026-12-15/`
+`3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/`
 (raw outputs; the board's work directory is shown as `<dir>`).
 
 | File | What |

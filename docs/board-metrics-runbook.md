@@ -1,7 +1,5 @@
 # Board metrics: session runbook
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 **These board figures sit outside the milestones. They say nothing about
 M1, M2 or M3.** A session that follows this runbook does not pass or fail a
 milestone, does not fill a cell of

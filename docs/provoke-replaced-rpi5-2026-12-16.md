@@ -1,7 +1,5 @@
 # Existing provoke routes with `--trace` on the Raspberry Pi 5 (vc4), baseline, observed 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #463, item rpi5-old-route. Goal context: open-issues X-03 / SoW §10-4 needs a board
 trace with an engine `CETRACE v=1 ev=dropped ... reason=replaced` line
 (`DropReason::Replaced`). This page records what the routes the harness **already has**
@@ -108,7 +106,7 @@ The `check` and `validate` lines carry `assign=` content on this board too, for 
 - **replaced.** The harness-injected trigger submits a second frame while the first is
   pending. vc4 refuses that second nonblocking atomic commit with `EBUSY`
   (`Backend(Busy)`), so the engine never records a replacement. Same outcome as the
-  2026-12-08 run in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md)
+  2026-12-08 run in `3ec4792b:docs/linux-board-scenarios-2026-11-28.md`
   §"Provoked runs" (RPi5 at `667115db`). — observed 2026-12-16.
 - **latch-timeout.** It only reports overdue submissions (`latch_timeout`); the
   timeout path in `Engine::advance_time` traces any queued `Dropped` with
@@ -126,7 +124,7 @@ The `check` and `validate` lines carry `assign=` content on this board too, for 
 
 ## Files
 
-`provoke-replaced-rpi5-2026-12-16/`: `runner.txt`
+`3ec4792b:docs/provoke-replaced-rpi5-2026-12-16/`: `runner.txt`
 and per run `PROVOKE-<name>/` with `result.txt`, the harness log, the raw trace and the
 `.trace-check` output, all passed through `scripts/redact-board-log.sh` (no byte changed).
 The latch-timeout log and trace (327755 and 2289566 bytes) are kept gzipped

@@ -1,10 +1,8 @@
 # WP5 trial on the Armadillo-X2, rerun of 2026-12-20: kernel TEST_ONLY of the advice with the `full_output`-carrying harness (gap T12)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page reruns the board leg of [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md) on the Atmark Armadillo-X2 (i.MX 8M Plus, `imx-drm` on LCDIFv3). The earlier record's `TEST_ONLY` rows were taken before `liftoff-crosscheck real` carried `full_output`. That gave an extra `EINVAL` candidate in scenes A and C. This is gap T12 of [`wp5-not-measured.md`](wp5-not-measured.md). The earlier record and its raw directory are not changed. This page adds a new measurement next to them.
 
-The session followed sections 3, 8 and 9 of [`wp5-trial-runbook-x2.md`](wp5-trial-runbook-x2.md). Raw files: `wp5-trial-x2-rerun-2026-12-20/`. Verdicts: `verdicts.txt`.
+The session followed sections 3, 8 and 9 of `3ec4792b:docs/wp5-trial-runbook-x2.md`. Raw files: `3ec4792b:docs/wp5-trial-x2-rerun-2026-12-20/`. Verdicts: `verdicts.txt`.
 
 **Weston: blocked by image, as on 2026-12-20.** The owner has made no decision on a temporary container (runbook §4), so no container was created. This rerun covers only the kernel column.
 

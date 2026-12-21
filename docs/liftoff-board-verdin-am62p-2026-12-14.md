@@ -1,12 +1,10 @@
 # libliftoff cross-check on a real kernel: Verdin AM62P (TI tidss, A53 Linux path), 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on the Toradex Verdin AM62P (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
 It compares `composition_core::advise`, `planner::plan` + `Engine::validate` and libliftoff (`driver_real`) against the Linux `tidss` driver on `/dev/dri/card0`, under Torizon OS, on the board's A53 cores.
 The display path is the DSS video port to the LVDS-1 panel, 1024x600.
 It ran once on the leased board on 2026-12-14 (host UTC, board clock in step with the host), with the frame file `tools/liftoff-crosscheck/frames/board/verdin-am62p.xcheck` (35 frames).
-It follows the model of `liftoff-board-stm32mp257f-dk-2026-12-13.md` and `liftoff-board-nanopc-t6-2026-12-13.md`. The board handling follows `board-regression-verdin-am62p-2026-12-13.md`.
+It follows the model of `3ec4792b:docs/liftoff-board-stm32mp257f-dk-2026-12-13.md` and `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-13.md`. The board handling follows `3ec4792b:docs/board-regression-verdin-am62p-2026-12-13.md`.
 
 **This is A53 portability evidence only. It is never M3 evidence:** M3 is the AM62P R5F path (remoteproc, yakogl, the M3-03 scenes), and this run used none of it. **No hardware milestone (M1, M2 or M3) is claimed.**
 
@@ -26,7 +24,7 @@ The board stayed on its Torizon boot chain with one boot throughout (§3, `toriz
 
 The result describes one device, one kernel and one boot.
 
-Raw files are in `liftoff-board-verdin-am62p-2026-12-14/`:
+Raw files are in `3ec4792b:docs/liftoff-board-verdin-am62p-2026-12-14/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout), `script-stderr.txt` (empty) and `dry-run.txt` (the `--dry-run` pass before the real run);
 - `display-stop.txt` and `display-restore.txt`, the `display-guard.sh` stop and restore around the run;
@@ -231,7 +229,7 @@ Classes used: **expected model difference**, **hardware rule**, **harness artefa
 
 ### 5.0 Triage against the read-from-source predictions (2026-12-14)
 
-Prediction source: [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md), called EXP below. Its cells are tagged **inferred** or **read from source** by that page, and it states that nothing on it is observed. Observed cells are from the run of 2026-12-14. Nothing new was measured for this triage: every observed figure was re-read from the raw files in `liftoff-board-verdin-am62p-2026-12-14/`. Verdicts: **matches**, **contradicts**, **cannot be compared** (with the reason).
+Prediction source: [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md), called EXP below. Its cells are tagged **inferred** or **read from source** by that page, and it states that nothing on it is observed. Observed cells are from the run of 2026-12-14. Nothing new was measured for this triage: every observed figure was re-read from the raw files in `3ec4792b:docs/liftoff-board-verdin-am62p-2026-12-14/`. Verdicts: **matches**, **contradicts**, **cannot be compared** (with the reason).
 
 **Which cases the board matched** (observed 2026-12-14, and the file each was read from):
 

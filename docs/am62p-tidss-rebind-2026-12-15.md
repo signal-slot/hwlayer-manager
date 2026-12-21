@@ -1,7 +1,5 @@
 # Verdin AM62P, A53 Linux (`tidss`) on Torizon: does a tidss unbind/bind bring the display back? 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page answers the rows "Whether a tidss re-bind recovers without a reboot" and the SHARE route row of [`platform-capabilities.md`](platform-capabilities.md). Both say this was never tried. The only earlier data point was an I2C1 rebind on 2026-11-30, after which the bridge did not come back and only a reboot restored the display. The expectations come from the source study [`am62p-tidss-rebind-source.md`](am62p-tidss-rebind-source.md) ("the source study" below). The camera method follows [`am62p-tidss-pictures-2026-12-14.md`](am62p-tidss-pictures-2026-12-14.md) and [`am62p-tidss-overlay-only-2026-12-15.md`](am62p-tidss-overlay-only-2026-12-15.md). The session ran on the leased board on 2026-12-15, board clock 10:24:19Z to 10:46:30Z (UTC), across three boots.
 
 **Nothing on this page counts toward any milestone (no M3 claim).** Only the A53 Linux `tidss` path was used. The R5F stayed `offline` throughout. This is not the R5F display route.
@@ -21,7 +19,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-The raw files are in `am62p-tidss-rebind-2026-12-15/` (§9). Every text file from the board went through the boot-id substitution and `scripts/redact-board-log.sh`. The boot ids are written `<boot-id-1>` to `<boot-id-3>`, the ssh destination `<board>`, and the `mktemp` directory `/tmp/tidss-rb.XXXXXX`. The serial console (`<console>`) was **not used**: ssh never stayed lost for long enough to need it.
+The raw files are in `3ec4792b:docs/am62p-tidss-rebind-2026-12-15/` (§9). Every text file from the board went through the boot-id substitution and `scripts/redact-board-log.sh`. The boot ids are written `<boot-id-1>` to `<boot-id-3>`, the ssh destination `<board>`, and the `mktemp` directory `/tmp/tidss-rb.XXXXXX`. The serial console (`<console>`) was **not used**: ssh never stayed lost for long enough to need it.
 
 ## 1. Versions and tools
 
@@ -169,7 +167,7 @@ VERDICT: PASS
 
 ## 9. Raw files
 
-In `am62p-tidss-rebind-2026-12-15/`:
+In `3ec4792b:docs/am62p-tidss-rebind-2026-12-15/`:
 
 | File | What |
 | --- | --- |

@@ -1,7 +1,5 @@
 # liftoff-crosscheck
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Cross-check of the `composition-core` planner against libliftoff (WP5-04).
 Design: `docs/libliftoff-crosscheck.md` (section 8 describes this layout).
 
@@ -248,7 +246,7 @@ lines); otherwise the output belongs to another frame file and is refused.
 By default neither C driver calls `liftoff_output_set_composition_layer`, so
 libliftoff has no composition target, while `advise` has one: frames with more
 layers than planes are then not comparable
-(`docs/liftoff-board-ok3572-c-2026-12-13.md`, §L-a). A frame file opts in with
+(`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-13.md`, §L-a). A frame file opts in with
 one header line, after `origin` and before the first `frame`:
 
 ```
@@ -283,7 +281,7 @@ framebuffer and would refuse it as an unknown framebuffer.
 ### Modeset opt-in (real driver)
 
 The real driver skips a frame whose CRTC has no mode as
-`skipped:crtc-inactive` (`docs/liftoff-board-ok3572-c-2026-12-14.md`, lead
+`skipped:crtc-inactive` (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md`, lead
 L-e). A frame file opts in to testing such frames with one header line, after
 `origin` and before the first `frame`:
 

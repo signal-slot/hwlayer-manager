@@ -1,7 +1,5 @@
 # Implicit-sync board run on Armadillo-X2 (i.MX8M Plus, LCDIF), observed 2026-12-12
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from [`implicit-sync.md`](implicit-sync.md)) on
 the Atmark Techno Armadillo-X2, plan #425 item `board-armadillo-x2`. All
@@ -17,7 +15,7 @@ not run (no connected output); see
 [`out-fence-armadillo-x2-2026-12-12.md`](out-fence-armadillo-x2-2026-12-12.md).
 The screen was not observed.
 
-Evidence directory: `implicit-sync-armadillo-x2-2026-12-12/`.
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-armadillo-x2-2026-12-12/`.
 
 | File | What |
 | --- | --- |

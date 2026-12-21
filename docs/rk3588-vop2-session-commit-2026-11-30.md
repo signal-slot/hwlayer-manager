@@ -1,14 +1,12 @@
 # RK3588 VOP2 overlay commit session, NanoPC-T6 (2026-11-30): flip, latch and replace-before-flip (Q9)
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Answers **Q9** of [`rk3588-backend-design.md`](rk3588-backend-design.md) section 7 (overlay flip and
 `Latched` semantics; nothing had been committed on VOP2 before), and adds the visible result of
 equal `zpos` that the [zpos session](rk3588-vop2-zpos-session-2026-11-28.md) left open (part of Q6).
 The predictions written before the run are in
-`rk3588-commit-session-predictions.md`; section 6 below fills
-their last column. The steps followed [`rk3588-session-steps.md`](rk3588-session-steps.md) session 1
-and the hygiene of `rk-hvs-session-checklist.md`. How the backend
+`3ec4792b:docs/rk3588-commit-session-predictions.md`; section 6 below fills
+their last column. The steps followed `3ec4792b:docs/rk3588-session-steps.md` session 1
+and the hygiene of `3ec4792b:docs/rk-hvs-session-checklist.md`. How the backend
 turns flip events into `Latched` is in [`composition-drm-latch-path.md`](composition-drm-latch-path.md).
 
 **Portability evidence.** This session never counts toward M1, M2 or M3.
@@ -144,7 +142,7 @@ Result: a second nonblocking commit sent before the pending overlay commit has f
 **refused with `EBUSY` (errno 16) within about 20 µs** (observed 2026-11-30). A is not replaced and still flips (one
 event, the plane keeps A's framebuffer), in all three samples (observed 2026-11-30 01:15Z). The
 `TEST_ONLY | NONBLOCK` check of the same B is **accepted** while A is pending. This settles the
-B_TEST_ONLY question that `rk3588-commit-session-predictions.md`
+B_TEST_ONLY question that `3ec4792b:docs/rk3588-commit-session-predictions.md`
 row R2 left for this session: on VOP2 a TEST_ONLY pass does not mean the real nonblocking commit
 will be taken while another one is pending. The usage example in `pending_probe.rs` and the
 example row in `composition-drm-latch-path.md` print `B_TEST_ONLY commit=EBUSY`, which is not what
@@ -318,7 +316,7 @@ Q9 is answered for one overlay on one active CRTC with the fbcon console on the 
 open: the cause of the periodic one-frame block, and behaviour with the second CRTC active
 (HDMI-A-2 was disconnected; cabling was not changed).
 
-## 6. Predictions from `rk3588-commit-session-predictions.md`, filled
+## 6. Predictions from `3ec4792b:docs/rk3588-commit-session-predictions.md`, filled
 
 | Row | Prediction | Session result |
 |---|---|---|

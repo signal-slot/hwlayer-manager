@@ -1,7 +1,5 @@
 # panthor timeout-hold after destroy-status: source reading
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #460, item `timeout-hold-source`, 2026-12-15. On the first nanopc-t6-2 session the
 `panthor-probe` check `timeout-hold` FAILed in 2 of the 4 runs where it came right after
 `destroy-status`
@@ -22,8 +20,8 @@ Every claim carries one of three tags:
 
 Short names used below:
 
-- `RUN1` = `docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/` (first session).
-- `RUN2` = `docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/` (second session).
+- `RUN1` = `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/` (first session).
+- `RUN2` = `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/` (second session).
 - `PT` = `drivers/gpu/drm/panthor/`.
 - `probe` = `tools/drm-harness/src/panthor_probe.rs`.
 - `dev` = `crates/composition-fd/src/panthor.rs`.

@@ -26,7 +26,7 @@ script then runs `drm-harness trace-check` on each trace file.
    driver that refuses the second nonblocking commit gives
    `outcome=commit_err_busy` and no drop. vc4 on the RPi5 and reTerminal,
    and rockchip on the NanoPC-T6, did this in
-   `docs/linux-board-scenarios-2026-11-28.md`.
+   `3ec4792b:docs/linux-board-scenarios-2026-11-28.md`.
 2. `replaced-gate`: the opt-in `replaced-gate` scenario. A frame is held
    on a harness readiness token in software and never reaches DRM. The
    engine's readiness timeout withdraws it, and later a declared failure

@@ -1,7 +1,5 @@
 # Verdin AM62P, A53 Linux (`tidss`) display capabilities on Torizon, 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page records what the Linux DRM driver `tidss` offers on the Toradex Verdin AM62P, under Torizon OS, on the A53 cores: the plane list, formats and modifiers, plane-to-CRTC binding, zpos, alpha and blend properties, and scaling limits. It ends with one real two-plane commit that the camera judged.
 It fills the Linux-side cells that [`am62p-imx95-matrix.md`](am62p-imx95-matrix.md) and [`observed/am62p.md`](observed/am62p.md) marked `not observed` or `not recorded`.
 The session ran once on the leased board on 2026-12-14, board clock 05:42:49Z to 05:55:56Z (UTC, in step with the host).
@@ -34,7 +32,7 @@ Tags used on this page:
 - **read from source**: from [`am62p-dss-source.md`](am62p-dss-source.md) or [`am62p-dss-limits-source.md`](am62p-dss-limits-source.md), which cite the Toradex 6.6 `tidss` files and lines. Not re-read for this page.
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 
-Raw files are in `am62p-tidss-capabilities-2026-12-14/`. Every text file went through `scripts/redact-board-log.sh`, which changed nothing. `scripts/check-no-board-secrets.sh -- docs/am62p-tidss-capabilities-2026-12-14/` reports `clean (files)` and `scripts/check-no-farm-ids.sh` over every file reports `clean`. In `torizon-check.txt` the boot id is written `<boot-id-1>`.
+Raw files are in `3ec4792b:docs/am62p-tidss-capabilities-2026-12-14/`. Every text file went through `scripts/redact-board-log.sh`, which changed nothing. `scripts/check-no-board-secrets.sh -- docs/am62p-tidss-capabilities-2026-12-14/` reports `clean (files)` and `scripts/check-no-farm-ids.sh` over every file reports `clean`. In `torizon-check.txt` the boot id is written `<boot-id-1>`.
 
 ## 1. Versions and tools
 

@@ -1,7 +1,5 @@
 # Verdin AM62P, A53 Linux (`tidss`) on Torizon: overlay plane 41 alone with primary plane 31 off, photographed, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page closes the "Primary plane required" row of [`platform-capabilities.md`](platform-capabilities.md). That row says tidss has no rule (read from source) and that an overlay-only commit is inferred but not measured. Here overlay plane 41 was committed with primary plane 31 switched off (`FB_ID=0`, `CRTC_ID=0`): first with `TEST_ONLY`, then as a real commit held on screen, photographed by the leased camera and judged with `scripts/camera-check.py`. The method follows [`am62p-tidss-pictures-2026-12-14.md`](am62p-tidss-pictures-2026-12-14.md) and [`am62p-tidss-extreme-scaling-2026-12-15.md`](am62p-tidss-extreme-scaling-2026-12-15.md) ("the extreme-scaling page" below). The expectation comes from the source study [`am62p-tidss-primary-off-source.md`](am62p-tidss-primary-off-source.md) ("the source study" below).
 The session ran on the leased board on 2026-12-15 in two passes, both on one boot, board clock 08:21:37Z to 08:40:51Z (UTC). §2 explains why there were two.
 
@@ -35,7 +33,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-The raw files are in `am62p-tidss-overlay-only-2026-12-15/` (§8). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>`, the board `<board>`, and the `mktemp` directory `/tmp/tidss-oo.XXXXXX`.
+The raw files are in `3ec4792b:docs/am62p-tidss-overlay-only-2026-12-15/` (§8). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>`, the board `<board>`, and the `mktemp` directory `/tmp/tidss-oo.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -242,7 +240,7 @@ One read-only side figure: `/proc/interrupts` showed 235204 `tidss` interrupts a
 
 ## 8. Raw files
 
-In `am62p-tidss-overlay-only-2026-12-15/`:
+In `3ec4792b:docs/am62p-tidss-overlay-only-2026-12-15/`:
 
 | File | What |
 | --- | --- |

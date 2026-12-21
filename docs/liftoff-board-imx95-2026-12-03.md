@@ -1,7 +1,5 @@
 # libliftoff cross-check on a real kernel: Toradex Verdin iMX95 (i.MX95 DPU), 2026-12-03
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the i.MX95 board run of the WP5-04/WP5-06 cross-check (docs/wp5-04-crosscheck-plan.md §5 items 1-4).
 It ran on one Verdin iMX95 under the `imx95-dpu` KMS driver on 2026-12-03 (UTC).
 One frame file was used, `tools/liftoff-crosscheck/frames/board/imx95-m1.xcheck`, with 34 frames: the M1 two-layer scene, the M1 `combos` cases up to six planes, and four distinct-zpos frames.
@@ -13,7 +11,7 @@ Three planners ran on every frame:
 Only `TEST_ONLY` commits were sent. Nothing was committed to the display.
 The result describes one device, kernel and boot. **No hardware milestone is claimed.**
 
-Raw files are in `liftoff-board-imx95-2026-12-03/`. They went through `scripts/redact-board-log.sh`, which changed nothing. Before that, host build paths were replaced by `<tmp>`/`<deps>`/`<home>`, and the buffer addresses in the debugfs dumps by `<redacted>`.
+Raw files are in `3ec4792b:docs/liftoff-board-imx95-2026-12-03/`. They went through `scripts/redact-board-log.sh`, which changed nothing. Before that, host build paths were replaced by `<tmp>`/`<deps>`/`<home>`, and the buffer addresses in the debugfs dumps by `<redacted>`.
 - From the hand run (§3), whose results are the ones used here:
   - `result.txt`: the `real` result file.
   - `liftoff.out`: the driver output as printed.
@@ -94,7 +92,7 @@ restore: ok
 run: FAILED
 ```
 
-- `run: FAILED` is **harness defect H1**, the same one found on the RPi5 (`docs/liftoff-board-rpi5-2026-11-29.md` §3, §5). The script's `crosscheck.err` says `liftoff.out: line 30: bad verdict "skipped:unsupported-format"`.
+- `run: FAILED` is **harness defect H1**, the same one found on the RPi5 (`3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md` §3, §5). The script's `crosscheck.err` says `liftoff.out: line 30: bad verdict "skipped:unsupported-format"`.
   - The C driver prints a skipped frame as `frame N NAME liftoff verdict=skipped:R ...`.
   - The Rust join (`parse_liftoff_line` in `src/real.rs`) only accepts `frame N NAME skipped:R`.
   - Frame 29 (`combo-unsupported-format-HWLX`) is skipped, so every run of this file fails at the join until H1 is fixed.

@@ -1,9 +1,7 @@
 # Board regression run: Verdin AM62P (A53 Linux, tidss, Torizon OS), board camera, camera palette, observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the third X-05 board regression run on the Toradex Verdin AM62P. It repeats the method of
-the 2026-12-15 run (`board-regression-verdin-am62p-2026-12-15.md`)
+the 2026-12-15 run (`3ec4792b:docs/board-regression-verdin-am62p-2026-12-15.md`)
 with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass rule:
 [`board-regression.md`](board-regression.md); wrapper:
 [`scripts/board-regression-README.md`](../scripts/board-regression-README.md)) on rows A1-A6 of

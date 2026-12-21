@@ -1,7 +1,5 @@
 # M1 lease run on the Verdin iMX95 (2026-11-27)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Board session of item `m1-lease-run` (SoW §9 M1, condition 6; test plan `docs/m1-imx95-test-plan.md`). `tools/drm-harness` drove `composition-drm` on the LVDS output through a **DRM lease** instead of a master descriptor, and the camera photographed the panel. Everything here was observed on 2026-11-27 in two sessions, 20:06–20:15 UTC (kernel lease, protocol stand-in) and 20:18–20:22 UTC (the real drm-lease-manager), board clock. The master-descriptor run of the same day is [master-run.md](master-run.md); board, panel, image and kernel are the same as there.
 
 Short result:

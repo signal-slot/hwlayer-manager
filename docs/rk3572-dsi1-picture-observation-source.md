@@ -1,7 +1,7 @@
 # OK3572-C: what could stand in for a DSI-1 picture in the plan #474 session (source note, 2026-12-20)
 
 Read 2026-12-20 on a host. No board was used and no device was touched. The "What remains" list of
-[`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) asks for a
+`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md` asks for a
 DSI-1 picture. The farm KVM for this board sees only HDMI-A-1 and no camera points at the DSI panel
 (observed 2026-12-20, same page: "no capture path; not measured"). This note lists three candidate
 stand-ins, says what each would prove, who can do it during a lease, and what the session would

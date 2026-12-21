@@ -1,7 +1,5 @@
 # Board scenarios A6 and A4 with `--trace` on the reTerminal (CM4, BCM2711, vc4) at `9db962f`: observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Rerun of rows A6 (display recovery) and A4 (lease loss) of
 [`board-scenarios.md`](board-scenarios.md) on the Seeed reTerminal (Raspberry Pi
 Compute Module 4, BCM2711, `vc4`), at the tip that carries the Q-07 decision
@@ -16,7 +14,7 @@ The runs used [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh)
 `--trace` over `tools/drm-harness` on the board, and
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) `judge` on the
 host, with the method of
-`board-regression-reterminal-2026-12-12.md`
+`3ec4792b:docs/board-regression-reterminal-2026-12-12.md`
 (how the harness was built, copied and run; display-guard stop/restore).
 
 ## Portability evidence only (SoW §5.3/§10), never counts toward M1, M2 or M3
@@ -345,7 +343,7 @@ dmesg; the row passed.
 
 ## Result directory
 
-`board-scenarios-a4-a6-reterminal-2026-12-19/`
+`3ec4792b:docs/board-scenarios-a4-a6-reterminal-2026-12-19/`
 holds: `A4/` (all files of the row: `result.txt`, `revoke.log`, `revoke.trace`,
 `revoke.trace-check`, empty `revoke.trace-check.err`); `A6/` (`result.txt`,
 `recovery.trace-check`, empty `recovery.trace-check.err`, and excerpts of the

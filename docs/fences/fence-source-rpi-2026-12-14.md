@@ -4,8 +4,8 @@ Question: without rebuilding the kernel or changing its config, which
 userspace-controlled fence can `drm-harness` use on the Raspberry Pi 5 and
 Raspberry Pi 4 Pi OS kernels, where `sw_sync` is missing and F1, F2, F3a and F4
 are BLOCKED `no fence source`
-([RPi5 2026-12-12](in-fence-rpi5-2026-12-12.md),
-[RPi4 2026-12-12](in-fence-rpi4-2026-12-12.md))?
+(RPi5 2026-12-12,
+RPi4 2026-12-12)?
 
 This page is a survey. Board facts come from read-only ssh looks dated
 2026-12-14 (the plan date; the board clocks read one day later, 2026-12-15).

@@ -207,7 +207,7 @@ From source and this build only. **Not run** (no board, no qemu-user on the task
    - that `/tmp` is not mounted `noexec`;
    - `/tmp/wl/bin/weston-lease --help` runs and lists `--drm-lease`.
 3. **Stop the factory Weston** with `/etc/init.d/S49weston stop` (runbook item; this changes board state and is restored at the end).
-4. **Start the daemon** with the 2026-12-20 two-lease file. Use the same plane split as `docs/observed/ok3572-c-coexistence-2026-12-20.md`:
+4. **Start the daemon** with the 2026-12-20 two-lease file. Use the same plane split as `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`:
 
    ```toml
    [[lease]]

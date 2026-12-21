@@ -1,7 +1,5 @@
 # Board metrics: method
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 **These board figures are non-milestone: they sit outside the milestones and say nothing about M1, M2 or M3.**
 They are not pass or fail criteria of any milestone, they do
 not replace or pre-fill a cell of `docs/m2-comparison-plan.md` §3, and they

@@ -1,7 +1,5 @@
 # vc4 (BCM2711, BCM2712) and mainline VOP2: implicit fences in prepare_fb on the Raspberry Pi 5, reTerminal and NanoPC-T6 kernels, read from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Date: 2026-12-12. Scope: what the in-fence, implicit-sync and out-fence runs of
 plan #424 on three boards can expect of their kernels, so each run has a stated
 expectation before it starts. **Nothing here was run.** No board was used and

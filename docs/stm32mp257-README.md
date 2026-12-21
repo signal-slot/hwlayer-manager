@@ -23,8 +23,6 @@ Each row is an observed record with its date.
 | [`stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](stm32mp257-ltdc-session-c-outputs-2026-11-28.md) | observed 2026-11-28 | Session C Q8 (other outputs) and Q4 (scaler layers per variant). |
 | [`stm32mp257-ltdc-session-d-2026-11-30.md`](stm32mp257-ltdc-session-d-2026-11-30.md) | observed 2026-11-30 | Picture session D, the retry of the session C pictures: the KVM capture fails. |
 | [`stm32mp257-ltdc-crc-session-2026-11-30.md`](stm32mp257-ltdc-crc-session-2026-11-30.md) | observed 2026-11-30 | CRC session: the debugfs CRC files exist on kernel 6.6.129; every case not run because the O1 approval (one write to `crc/control`) is absent. |
-| [`stm32mp257-board-scenarios.md`](stm32mp257-board-scenarios.md) | observed 2026-11-28 | Scenario rows A1-A5 on the board. |
-| [`stm32mp257-board-scenarios-2026-11-29-a6.md`](stm32mp257-board-scenarios-2026-11-29-a6.md) | observed 2026-11-30 (host UTC) | Scenario rows A1-A6 with `--trace`, third run, re-check of the A6 FAIL. |
 | [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md) | observed 2026-12-08 | Scenario rows A1-A6 with `--trace`, fourth run: A5 modeset PASS (connector `HDMI-A-1`), A6 recovery PASS in the script row, `trace-check` counts per row (X-03), A4 lease-loss check FAIL reported to plan 461; no picture verdicts. |
 | [`observed/stm32mp257-kvm.md`](observed/stm32mp257-kvm.md) | observed 2026-11-28 to 2026-12-08 | The KVM capture rehearsals; every one failed (newest 2026-12-08 08:43 UTC). |
 | [`observed/stm32mp257-crc-probe-2026-11-28.md`](observed/stm32mp257-crc-probe-2026-11-28.md) | observed 2026-11-28 | Read-only probe of the debugfs CRC files. |
@@ -146,7 +144,6 @@ Models typed in from the observed topology on the fake backend. They show what t
 
 | File | Answers |
 | --- | --- |
-| [`stm32mp257-session-c-runbook.md`](stm32mp257-session-c-runbook.md) | The commands for the session C picture runs (Q1, Q6, NV12, plane-34 scaling). |
 | [`../scripts/board-scenarios-README.md`](../scripts/board-scenarios-README.md) | How `scripts/board-scenarios.sh` runs the A1-A6 rows and its picture hooks. |
 | [`../scripts/check-trace-log-README.md`](../scripts/check-trace-log-README.md) | What `check-trace-log.sh` counts in a `--trace` log. |
 | [`../scripts/camera-check-README.md`](../scripts/camera-check-README.md) | How `camera-check.py` reads a captured frame. |

@@ -1,7 +1,5 @@
 # RK3588 VOP2 AFBC session, NanoPC-T6 (2026-12-14): real AFBC scanout, two Clusters, 5-plane request, cursor
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 First real AFBC scanout on the RK3588: Arm AFBC 16x16 frame buffers built on the CPU by
 `afbc_probe` (`crates/composition-drm/examples/afbc_probe.rs`, encoder `afbc_probe/afbc.rs`,
 layout read from source in [`afbc-layout-source-2026-12-14.md`](afbc-layout-source-2026-12-14.md))
@@ -10,9 +8,9 @@ were committed to Cluster planes, held on screen and judged on KVM stills with
 5-plane request (lead L-d) and the cursor plane, and checks the predictions of
 [`rk3588-vop2-afbc-source-2026-12-14.md`](rk3588-vop2-afbc-source-2026-12-14.md) §6.
 Preflight (read-only, same day):
-[`rk3588-afbc-cursor-preflight-2026-12-14.md`](rk3588-afbc-cursor-preflight-2026-12-14.md).
+`3ec4792b:docs/rk3588-afbc-cursor-preflight-2026-12-14.md`.
 Raw files (every log, still, expect JSON, camera-check output, debugfs read and the dmesg of the
-session): `rk3588-vop2-afbc-cursor-2026-12-14/`.
+session): `3ec4792b:docs/rk3588-vop2-afbc-cursor-2026-12-14/`.
 
 **Portability evidence only.** This page is non-milestone evidence and says nothing about M1, M2 or M3.
 

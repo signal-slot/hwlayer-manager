@@ -1,14 +1,12 @@
 # Raspberry Pi 5 (BCM2712, HVS6) session B: downscale ladder and plane types
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Answers the rest of HVS Q1 (how far a plane may downscale) and the rest of HVS Q5 (plane types and
 per-CRTC plane arithmetic; are the extra per-CRTC planes cursors) of
 [`hvs-backend-design.md`](hvs-backend-design.md) section 7 for HVS6. Tags: "observed" = measured
 on the board on 2026-11-30 (host UTC), **read from source** = from the linked source study or the
 named file, **inferred** = derived here. Predictions written before the session:
-`vc4-downscale-session-predictions.md` (Q1) and
-`bcm2712-session-b-predictions.md` (Q5). Earlier sessions on
+`3ec4792b:docs/vc4-downscale-session-predictions.md` (Q1) and
+`3ec4792b:docs/bcm2712-session-b-predictions.md` (Q5). Earlier sessions on
 the same board: [scale](vc4-hvs-session-rpi5-scale-2026-11-28.md),
 [modes](vc4-hvs-session-rpi5-modes-2026-11-28.md) (Q10: not repeated here),
 [pending-basic](vc4-hvs-session-rpi5-pending-basic-2026-11-29.md). Everything here is portability
@@ -173,7 +171,7 @@ What this shows:
 - **The running kernel warns where the source pin refuses.** At the pin the same condition returns
   `-EINVAL` (read from source, the same section); this kernel build is older than that change and
   was predicted to accept (read from source, [`vc4-rk-kernel-compare.md`](vc4-rk-kernel-compare.md)
-  row R1; prediction in `vc4-downscale-session-predictions.md`
+  row R1; prediction in `3ec4792b:docs/vc4-downscale-session-predictions.md`
   section 4.3). The acceptance at 1/32 confirms that reading; that this build warns instead of
   staying silent was not predicted.
 - **Vertical: no `:681` warning at any ratio**, and a `:2254` warning only with the 1920-wide
@@ -292,7 +290,7 @@ KEPT output=0 crtc=94 primary=83 overlay=107,118,129,140,151,162,173,184,195,206
 
 ### Q5 against the predictions
 
-| Row of `bcm2712-session-b-predictions.md` | Result | Tag |
+| Row of `3ec4792b:docs/bcm2712-session-b-predictions.md` | Result | Tag |
 |---|---|---|
 | A1: 4 CRTCs | 4 | observed (2026-11-30, host UTC) |
 | A2: 56 planes | 56 | observed (2026-11-30, host UTC) |

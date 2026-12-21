@@ -1,10 +1,8 @@
 # Pending release-fence producer run on nanopc-t6-2 (RK3588, rockchip VOP2): no output, nothing measured, observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+Run of the external-producer release-fence path with the opt-in `--early-release` on the second NanoPC-T6 (board `date -u` 2026-12-13), per `3ec4792b:docs/fences/release-producer-pending-procedure.md`. The harness stopped before any frame: it found no connected output, so no release fence was sent, received or waited on. This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Run of the external-producer release-fence path with the opt-in `--early-release` on the second NanoPC-T6 (board `date -u` 2026-12-13), per `release-producer-pending-procedure.md`. The harness stopped before any frame: it found no connected output, so no release fence was sent, received or waited on. This is portability evidence only: it claims nothing about M1, M2 or M3.
-
-Evidence directory: `release-producer-pending-nanopc-t6-2-2026-12-13/`. Addresses, host names and serial numbers are not in it.
+Evidence directory: `3ec4792b:docs/fences/release-producer-pending-nanopc-t6-2-2026-12-13/`. Addresses, host names and serial numbers are not in it.
 
 **Short result (observed 2026-12-13).** No output, nothing measured. The harness printed `error scenario=rotate message="no connected output"` and `VERDICT rotate FAIL no connected output`; the summary script printed `RELEASE_PRODUCER_VERDICT FAIL` because there is no `producers` line. `received_pending_on_receipt=0` here means no fence was received at all (`fences_received=0`), not that fences arrived signalled. The blocking branch of the producer wait was not exercised. No mode or connector was forced.
 
@@ -78,7 +76,7 @@ VERDICT rotate FAIL no connected output
 
 ## Raw files
 
-Directory `release-producer-pending-nanopc-t6-2-2026-12-13/`. The work directory's name is replaced by `<work-dir>` in the `/tmp` listings.
+Directory `3ec4792b:docs/fences/release-producer-pending-nanopc-t6-2-2026-12-13/`. The work directory's name is replaced by `<work-dir>` in the `/tmp` listings.
 
 | File | What |
 | --- | --- |

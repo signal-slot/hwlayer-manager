@@ -1,7 +1,5 @@
 # panthor `cpu-release`: why a CPU write can leave the wait job pending (source reading)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #469, item `cpu-release-source`, 2026-12-19. Host-only. Nothing was run on a board for this
 page. It traces the `cpu-release` check of `drm-harness panthor-probe` through this repository and
 through the panthor driver, then ranks the possible reasons for `signalled=no`. For each reason it
@@ -209,12 +207,12 @@ on the word ran earlier in the same process.
 
 | # | Log | Probe | Mapping | GPU wrote the word before | Line | Counts as a CPU release? | Tag |
 |---|---|---|---|---|---|---|---|
-| 1 | `panthor-producer-run-nanopc-t6-2-2026-12-15/attempt1/` | before `4c765bd5` (point = CPU read + 1) | cached | yes | `signalled=yes signal_ms=0.025 value=2` | no: `gpu-release` printed `value=1` just before, so the point came from a lagging read; the GPU had probably already set 2, and the wait was met by the GPU's own value | observed 2026-12-15; the reading is inferred |
+| 1 | `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-2026-12-15/attempt1/` | before `4c765bd5` (point = CPU read + 1) | cached | yes | `signalled=yes signal_ms=0.025 value=2` | no: `gpu-release` printed `value=1` just before, so the point came from a lagging read; the GPU had probably already set 2, and the wait was met by the GPU's own value | observed 2026-12-15; the reading is inferred |
 | 2 | `.../attempt2/` | before `4c765bd5` | cached | yes | `signalled=no ... value=3 then_gpu_signal_ms=2.145` | — | observed 2026-12-15 |
 | 3 | `.../panthor-probe.txt` (final) | before `4c765bd5` | cached | yes | `signalled=yes signal_ms=0.222 value=3` | yes | observed 2026-12-15 |
 | 4 | `.../probe-extra/cpu-release.txt` | before `4c765bd5` | cached | **no** (first check) | `signalled=yes signal_ms=1.006 value=1` | yes | observed 2026-12-15 |
 | 5 | `.../probe-extra/cpu-release_timeout-hold.txt` | before `4c765bd5` | cached | **no** (first check) | `signalled=yes signal_ms=0.164 value=1` | yes | observed 2026-12-15 |
-| 6 | `panthor-producer-run-nanopc-t6-2-display-2026-12-15/` | as run that day | cached | yes | `signalled=no ... value=3 then_gpu_signal_ms=2.118` | — | observed 2026-12-15 |
+| 6 | `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2-display-2026-12-15/` | as run that day | cached | yes | `signalled=no ... value=3 then_gpu_signal_ms=2.118` | — | observed 2026-12-15 |
 | 7-11 | `panthor-probe-rerun-nanopc-t6-2-2026-12-15/probe-cached-1..5` | `6033f0b8` | cached | yes | `no`, `no`, `no`, `no`, `yes` (0.278 ms); `then_gpu_signal_ms` 1.492, 2.163, 1.693, 1.916 | — | observed 2026-12-15 |
 | 12-16 | `.../probe-uncached-1..5` | `6033f0b8` | **uncached** | yes | `yes` ×5 (0.054 to 0.536 ms) | yes | observed 2026-12-15 |
 

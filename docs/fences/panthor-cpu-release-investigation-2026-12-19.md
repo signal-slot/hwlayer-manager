@@ -1,7 +1,5 @@
 # panthor `cpu-release`: why `signalled=no` happens (investigation, 2026-12-19)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #469, item `cpu-release-investigation`, written 2026-12-19. Host-only: no board access and
 no code change for this page. It counts the `cpu-release` outcomes in the recorded board runs,
 checks each hypothesis of the source reading against them, and gives a conclusion.
@@ -13,7 +11,7 @@ Inputs:
 - Source reading and ranked hypotheses H1 to H6:
   [`panthor-cpu-release-source.md`](panthor-cpu-release-source.md) (tag `read from source`).
 - First NanoPC-T6 run, 2026-12-19, kernel `6.18.55-current-rockchip64`, with its raw logs in
-  `panthor-producer-run-nanopc-t6-2026-12-19/`:
+  `3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2026-12-19/`:
   [`panthor-producer-run-nanopc-t6-2026-12-19.md`](panthor-producer-run-nanopc-t6-2026-12-19.md).
 - NanoPC-T6-2, 2026-12-15, kernel `6.18.65-current-rockchip64`:
   [`panthor-producer-run-nanopc-t6-2-2026-12-15.md`](panthor-producer-run-nanopc-t6-2-2026-12-15.md),

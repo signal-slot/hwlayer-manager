@@ -3,7 +3,7 @@
 Design for an opt-in AFBC composition framebuffer in the real-device libliftoff driver
 (`tools/liftoff-crosscheck/c/real/driver_real.c`), so that the RK3588 comp comparison can give
 libliftoff's composition layer a buffer the only primary plane advertises. Lead: NanoPC-T6
-comp run, [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md)
+comp run, `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md`
 §5.2, §8 and §11 ("Composition buffer format"), and the 2026-12-13 page's lead L-d.
 
 This page is a **source study and a design only**. No board was used. No code was changed: the

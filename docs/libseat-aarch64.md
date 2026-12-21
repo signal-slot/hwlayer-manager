@@ -1,7 +1,5 @@
 # libseat and seatd for aarch64 (OK3572-C, Weston 15)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Status (2026-12-20): `scripts/build-libseat-aarch64.sh` **built** libseat (shared and static) and the `seatd` server for aarch64 on the host, from a pinned seatd commit. Nothing was run on a board: no board was touched by this item. Portability evidence only, never M1, M2 or M3.
 
 Tags: *observed 2026-12-20 (host build)*, *read from source*, *inferred*, *not measured*.
@@ -9,7 +7,7 @@ Tags: *observed 2026-12-20 (host build)*, *read from source*, *inferred*, *not m
 ## Why
 
 - Weston 15.0.0 (commit `c9c305121cfb3427182eaf3761961094b1196b99`) requires libseat `>= 0.4` for the DRM backend: `libweston/meson.build` has `dependency('libseat', version: '>= 0.4')` inside `if get_option('backend-drm')`, and `libweston/launcher-libseat.c` is the only launcher in `libweston/` (`launcher-impl.h`, `launcher-util.c`, `launcher-libseat.c`). *read from source* (fetched 2026-12-20, depth 1). Whether the AGL lease patches change this is the business of the Weston build item.
-- The OK3572-C has Buildroot SysV init, no systemd and no seatd (observed 2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`, "Init" row). The factory `drm-backend.so` is linked against libc, libdrm, libudev, libinput and others, but not libseat (library names from `strings`, same preflight).
+- The OK3572-C has Buildroot SysV init, no systemd and no seatd (observed 2026-12-20, `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`, "Init" row). The factory `drm-backend.so` is linked against libc, libdrm, libudev, libinput and others, but not libseat (library names from `strings`, same preflight).
 - libseat's builtin backend runs the seat server inside the client process, so no daemon and no logind are needed. The `seatd` binary is built too, so the `seatd` backend can be used instead (`LIBSEAT_BACKEND=seatd`). *read from source*: `meson_options.txt` (`libseat-builtin`, `libseat-seatd`, `libseat-logind`, `server`). Which backend works on the board with the DRM/VT permissions there is *not measured*.
 
 ## Pin

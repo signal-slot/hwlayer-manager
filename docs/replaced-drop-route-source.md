@@ -87,7 +87,7 @@ Board facts, from earlier pages (not re-checked):
   and the `in-fence-*-2026-12-12` pages.
 - `--provoke replaced` gave `outcome=commit_err_busy` on the RPi5,
   reTerminal and NanoPC-T6. See
-  [linux-board-scenarios-2026-11-28.md](linux-board-scenarios-2026-11-28.md),
+  `3ec4792b:docs/linux-board-scenarios-2026-11-28.md`,
   observed 2026-12-08/09.
 
 ## The candidates, checked

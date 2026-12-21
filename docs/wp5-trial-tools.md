@@ -1,6 +1,6 @@
 # WP5 compositor trial: tool chain overview
 
-One page for a board session of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). It lists the merged helpers in the order a session uses them. Command lines, inputs, outputs and exit codes are copied from each tool's README or usage text; for anything more, read that README. Nothing on this page was run for it, and no helper makes a hardware claim by itself. The board steps themselves are in the [NanoPC-T6 runbook](wp5-trial-runbook-nanopc-t6.md).
+One page for a board session of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). It lists the merged helpers in the order a session uses them. Command lines, inputs, outputs and exit codes are copied from each tool's README or usage text; for anything more, read that README. Nothing on this page was run for it, and no helper makes a hardware claim by itself. The board steps themselves are in the NanoPC-T6 runbook.
 
 All Python helpers are standard-library only and run with `-I`. None of them opens debugfs or touches a board: copy the dumps and logs off the board first. The one board-side tool is `weston-units-snapshot.sh` (section 4), which runs on the board and starts and stops nothing; it needs systemd; a board without systemd uses `compositor-proc-snapshot.sh` (section 13).
 
@@ -57,7 +57,7 @@ sh scripts/weston-units-snapshot.sh snapshot FILE [UNIT...]
 sh scripts/weston-units-snapshot.sh compare BEFORE AFTER
 ```
 
-- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing. **Needs systemd:** on a board without systemd, such as the OK3572-C, the script does not apply; use `compositor-proc-snapshot.sh` (section 13) and the restore check of the [OK3572-C runbook](wp5-trial-runbook-ok3572.md).
+- Purpose: read-only before/after snapshot of the Weston systemd units, for the restore check of the trial (plan §5.B.6-7, §7). Runs ON the board; POSIX sh. It starts and stops nothing. **Needs systemd:** on a board without systemd, such as the OK3572-C, the script does not apply; use `compositor-proc-snapshot.sh` (section 13) and the restore check of the OK3572-C runbook.
 - Inputs: `FILE` is where `snapshot` writes; `UNIT...` defaults to `weston seatd-weston weston-graphical-session greetd`. `--root DIR` (before the command) prefixes `/proc` and `/run`; the test uses it.
 - Output: sorted snapshot lines, one fact per line - per unit `ActiveState`, `SubState`, `UnitFileState`, `missing` or `unavailable`; the default target; the DRM holder (`dri-holder`, names only, `none` if no holder); the run user (`run-user`, names only, `none` if empty). No host names, addresses, serials, PIDs or paths are written; a missing command or directory gives `<key> unavailable`, never a failure. `compare` prints `SAME`, or a unified diff.
 - Exit status: `snapshot` succeeds (0) unless the file cannot be written; `compare` exits 0 on `SAME` and 1 on a diff. Any diff after the units are put back is a restore failure. Note: a snapshot taken while `weston` runs differs by design (state, holders, socket) - take both snapshots with the units at rest.

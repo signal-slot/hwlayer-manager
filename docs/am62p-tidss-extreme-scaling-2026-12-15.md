@@ -1,7 +1,5 @@
 # Verdin AM62P, A53 Linux (`tidss`) on Torizon: 16x upscale, 40x and 64x downscale on overlay plane 41, photographed, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page closes the gap that [`am62p-tidss-capabilities-2026-12-14.md`](am62p-tidss-capabilities-2026-12-14.md) §8 leaves open ("the capabilities page" below): `TEST_ONLY` accepted 16x upscale and 40x/64x downscale on overlay plane 41, but no scaled real commit at those factors was made. Here each factor was a real `plane_commit` commit, held on screen, photographed by the leased camera and judged with `scripts/camera-check.py`. The method is the one of [`am62p-tidss-pictures-2026-12-14.md`](am62p-tidss-pictures-2026-12-14.md) ("the pictures page" below), with one change: each scaled case has its own position-matched 1:1 reference at the same destination size (§3.3).
 The session ran once on the leased board on 2026-12-15, board clock 07:16:42Z to 07:28:44Z (UTC).
 
@@ -32,7 +30,7 @@ Tags used on this page:
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 - **not measured**: not looked at in this session.
 
-Raw files are in `am62p-tidss-extreme-scaling-2026-12-15/` (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-xs.XXXXXX`.
+Raw files are in `3ec4792b:docs/am62p-tidss-extreme-scaling-2026-12-15/` (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-xs.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -266,7 +264,7 @@ One read-only side figure (observed 2026-12-15, `proc-interrupts-dss.txt`): `/pr
 
 ## 10. Raw files
 
-In `am62p-tidss-extreme-scaling-2026-12-15/`:
+In `3ec4792b:docs/am62p-tidss-extreme-scaling-2026-12-15/`:
 
 | File | What |
 | --- | --- |

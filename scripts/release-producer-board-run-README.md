@@ -1,7 +1,5 @@
 # release-producer-board-run.sh
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Runs ON the board (POSIX sh, busybox-compatible). Wraps one drm-harness
 external-producer release-fence run and collects the raw directory.
 
@@ -22,7 +20,7 @@ with the given args, stdout+stderr teed into `run-output.txt`, status in
 `waits_was_pending_yes`, `pending_wait_us_max` (over waits with
 `was_pending=yes`, `none` if none). Logs without `was_pending` give 0 / `none`
 (use `release-producer-summary.py` for `unknown`). It never changes the exit status. Layout follows
-`docs/fences/out-fence-rpi4-2026-12-12/`.
+`3ec4792b:docs/fences/out-fence-rpi4-2026-12-12/`.
 
 Restore runs exactly once through a trap on EXIT, INT and TERM, whether the
 harness succeeds, fails or is killed (the harness runs in the background so a

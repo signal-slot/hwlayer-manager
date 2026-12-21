@@ -1,7 +1,5 @@
 # libliftoff comp rerun with a 600 s timeout: Seeed reTerminal (CM4, BCM2711 / HVS5), 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 The comp run of [`liftoff-board-reterminal-2026-12-15.md`](liftoff-board-reterminal-2026-12-15.md) ("the 2026-12-15 page") changed frames 15, 16 and 24, and frames 15 and 16 stopped at the driver's default 60 s `--timeout-ns` (§7 of that page; follow-up named in §9 of [`liftoff-board-comparison-2026-12-15.md`](liftoff-board-comparison-2026-12-15.md)). This page reruns the same comp frame file on the same board with `--timeout-ns` 600 s (`600000000000`), to see whether the three frames change when the search is no longer cut at 60 s. The prediction page is [`liftoff-board-expect-bcm2711-comp-source.md`](liftoff-board-expect-bcm2711-comp-source.md) (§5, §6).
 
 **This is portability evidence only, outside milestones M1-M3. No M1, M2 or M3 claim is made, and no hardware milestone is claimed.** One session, `TEST_ONLY` only, nothing was committed to the display. The board was not reset or power-cycled.
@@ -13,7 +11,7 @@ restore: ok
 run: ok
 ```
 
-Raw files are in `liftoff-board-reterminal-comp-timeout-2026-12-15/`: `run-comp/` (runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`, `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt`, `before.txt`), `display-stop.txt`, `display-restore.txt`, `conditions-before.txt`, `conditions-after.txt`, `reterminal-cm4-comp.xcheck`, `driver-wrapper-head.sh`, `session.sh`, and two `scripts/liftoff-real-compare.py` outputs, `compare-12-15-comp-vs-600s.md` (the 2026-12-15 comp run against this one) and `compare-plain-comp600.md` (the 2026-12-15 plain run against this one).
+Raw files are in `3ec4792b:docs/liftoff-board-reterminal-comp-timeout-2026-12-15/`: `run-comp/` (runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`, `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt`, `before.txt`), `display-stop.txt`, `display-restore.txt`, `conditions-before.txt`, `conditions-after.txt`, `reterminal-cm4-comp.xcheck`, `driver-wrapper-head.sh`, `session.sh`, and two `scripts/liftoff-real-compare.py` outputs, `compare-12-15-comp-vs-600s.md` (the 2026-12-15 comp run against this one) and `compare-plain-comp600.md` (the 2026-12-15 plain run against this one).
 
 ## 1. Setup (2026-12-15)
 

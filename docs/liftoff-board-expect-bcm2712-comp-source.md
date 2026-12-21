@@ -1,7 +1,5 @@
 # Prediction: the composition-layer (comp) run on the Raspberry Pi 5 (BCM2712 / HVS6), 2026-12-15
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Read-from-source prediction, written **before** the plan item `board-rpi5-fixed` runs.
 It says what `liftoff-composition-layer on` should change against the plain run on the Pi 5, frame by frame, so the board run can confirm or contradict it.
 **Portability evidence only. No M1, M2 or M3 claim.** No board was touched for this page.
@@ -12,7 +10,7 @@ Sources read:
 - libliftoff `c4226a7` (v0.5.0) `alloc.c`, `plane.c`, `layer.c`, fetched by `build-liftoff*.sh` into the dependency cache.
 - raspberrypi/linux branch `rpi-6.18.y`, `drivers/gpu/drm/vc4/vc4_plane.c` (the series of `6.18.50+rpt-rpi-2712` that the earlier pages name). The exact build was not checked: the tag of the board kernel was not read, only the branch head.
 - `tools/liftoff-crosscheck/c/real/driver_real.c` and `PROTOCOL-real.md` ("Composition-layer opt-in"), `frames/board/rpi5-bcm2712.xcheck`.
-- Earlier pages: `liftoff-board-rpi5-2026-11-29.md`, `liftoff-board-rpi5-rerun-2026-12-03.md` (plain runs, observed), `liftoff-board-expect-bcm2712-source.md`, `liftoff-board-nanopc-t6-2026-12-14-b.md` §5.2 (RK3588 comp result).
+- Earlier pages: `3ec4792b:docs/liftoff-board-rpi5-2026-11-29.md`, `3ec4792b:docs/liftoff-board-rpi5-rerun-2026-12-03.md` (plain runs, observed), `liftoff-board-expect-bcm2712-source.md`, `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` §5.2 (RK3588 comp result).
 
 ## 1. Result in one paragraph
 

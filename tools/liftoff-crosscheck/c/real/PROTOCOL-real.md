@@ -220,7 +220,7 @@ liftoff-modeset <on|off>
 ```
 
 A header directive of this driver only (lead L-e of
-`docs/liftoff-board-ok3572-c-2026-12-14.md`): at most once, after `origin` and
+`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-14.md`): at most once, after `origin` and
 before the first `frame` (else exit 1, no stdout: `liftoff-modeset needs on
 or off`, `second liftoff-modeset line`, `liftoff-modeset after a frame`).
 `off` is the default. It is independent of `liftoff-composition-layer`; both
@@ -413,10 +413,10 @@ liftoff-afbc-layers <on|off>
 ```
 
 A header directive of this driver only, for leads L-c and L-d
-(`docs/liftoff-harness-leads-status.md`): the RK3588 Cluster planes (the 4x
+(`docs/liftoff-board-nanopc-t6-2026-12-15-leads.md`): the RK3588 Cluster planes (the 4x
 scaling class) list ARGB/XRGB only with Arm AFBC modifiers, and libliftoff
 offers a plane only the layers whose (format, modifier) pair is in its
-`IN_FORMATS` (`docs/liftoff-board-nanopc-t6-2026-12-14.md` §3.3,
+`IN_FORMATS` (`3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14.md` §3.3,
 `docs/liftoff-board-nanopc-t6-2026-12-15-leads.md` §4). So with linear
 frame-layer buffers no layer can reach a Cluster plane. At most once, after
 `origin` and before the first `frame`; else exit 1, no stdout, one stderr

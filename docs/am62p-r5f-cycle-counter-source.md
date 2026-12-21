@@ -1,7 +1,5 @@
 # AM62P MCU R5F: the PMU cycle counter and the core clock, for the readiness board app's timing
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Source study, 2026-12-12. Nothing here is measured: no board was used, no image was built, no figure is a result. It is the
 source basis for the "time from flag set to the wait returning" line of `tests/board/am62p_r5f_readiness` (written by
 another item; this note does not touch it). Tags: **read from source** (the file and line are given), **inferred**
@@ -96,7 +94,7 @@ subtraction `end - start`; two or more cannot be told from none.
   (`j722s_mcu_r5.dtsi:27`; `kernel/Kconfig:759-760`). The board file sets no `clksel` property (the binding has an optional one,
   `dts/bindings/timer/ti,am654-timer.yaml:18-26`), so the driver does not select a clock source
   (`ti_dmtimer.c:169-176` is skipped): what feeds `MCU_TIMER0` is the reset or firmware default, **not read** (inferred to be the
-  25 MHz the DT states). Observed 2026-12-11 (`docs/am62p-r5f-run-report-2026-12-11.md:139`): the R5F's `k_uptime_get`
+  25 MHz the DT states). Observed 2026-12-11 (`3ec4792b:docs/am62p-r5f-run-report-2026-12-11.md:139`): the R5F's `k_uptime_get`
   advanced 1000 ms per tick over ten ticks, which supports the 25 MHz rate to the poll granularity of that report only. (observed 2026-12-11)
 
 ## 4. The MCU R5F core clock

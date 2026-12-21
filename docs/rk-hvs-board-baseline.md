@@ -1,14 +1,12 @@
 # RK3588 / HVS boards: how each was found and restored in the merged sessions
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-11-29 from merged documents only; no board was touched and nothing was measured for this page. Later sessions (and plan #461's board items) can compare the state they find with the rows below and leave each board as it was found.
 
 Tags: **observed 2026-11-27** or **observed 2026-11-28** is what the linked document records as measured on the board that day (host UTC date of the run). **read from source** is what a linked procedure or script says it does. **inferred** is derived here. Every fact links to the document it comes from. The page holds no address, host name, serial number or credential.
 
 ## What the merged sessions did to the display owner
 
-No merged session found a display manager, compositor or other display client active, so none stopped one. `scripts/display-guard.sh` was therefore never run in these sessions, and no `DISPLAY-GUARD restored <unit> active` line exists for any of them (inferred from the rows below). The line each session used to show the display owner unchanged is its after-check of `systemctl is-active`, quoted per board. For a session that does stop a unit, the procedure is: `display-guard.sh stop STATEFILE`, then `restore STATEFILE`, which prints `DISPLAY-GUARD restored <unit> active` per unit and exits 0 only if all are active (read from source: `rk-hvs-session-checklist.md`); the manual equivalent is `systemctl start <unit> && systemctl is-active <unit>`, which must print `active` (read from source: [`rk3588-vc4-board-procedure.md`](rk3588-vc4-board-procedure.md) section 4).
+No merged session found a display manager, compositor or other display client active, so none stopped one. `scripts/display-guard.sh` was therefore never run in these sessions, and no `DISPLAY-GUARD restored <unit> active` line exists for any of them (inferred from the rows below). The line each session used to show the display owner unchanged is its after-check of `systemctl is-active`, quoted per board. For a session that does stop a unit, the procedure is: `display-guard.sh stop STATEFILE`, then `restore STATEFILE`, which prints `DISPLAY-GUARD restored <unit> active` per unit and exits 0 only if all are active (read from source: `3ec4792b:docs/rk-hvs-session-checklist.md`); the manual equivalent is `systemctl start <unit> && systemctl is-active <unit>`, which must print `active` (read from source: [`rk3588-vc4-board-procedure.md`](rk3588-vc4-board-procedure.md) section 4).
 
 ## NanoPC-T6 (RK3588, VOP2)
 

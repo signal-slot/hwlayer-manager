@@ -152,7 +152,6 @@ Drafts below are unsent. None of these docs claims upstream acceptance, and a ha
 - [`docs/wp5-evidence-index.md`](docs/wp5-evidence-index.md): index of WP5 deliverables and their evidence.
 - [`docs/wp5-lease-route-sequence.md`](docs/wp5-lease-route-sequence.md): step-by-step sequence of the lease route.
 - [`docs/wp5-api-stability.md`](docs/wp5-api-stability.md): API/ABI stability statement for `advise` and `ce_advise` (draft).
-- [`docs/wp5-weston-discussion-draft.md`](docs/wp5-weston-discussion-draft.md): draft of a Weston issue on an advisory plane-assignment hook (unsent).
 - [`docs/wp5-compositor-trial-plan.md`](docs/wp5-compositor-trial-plan.md): plan for a compositor trial on hardware (plan only).
 - [`docs/platform-capabilities.md` (BCM2711 section)](docs/platform-capabilities.md#broadcom-bcm2711-vc4-hvs-cm4--reterminal): reTerminal CM4 coexistence record (compositor and lease on separate connectors).
 
@@ -235,7 +234,6 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/m3-03-r5f-fault-source.md`](docs/m3-03-r5f-fault-source.md): how an R5F producer fails and what Linux sees (source study for M3-03).
 - [`docs/m3-05-evidence-checklist.md`](docs/m3-05-evidence-checklist.md): M3-05 evidence checklist, what a real firmware link must show.
 - [`docs/m3-05-zephyr-module-design.md`](docs/m3-05-zephyr-module-design.md): M3-05 design, the engine as a Zephyr module.
-- [`docs/m3-roadmap.md`](docs/m3-roadmap.md): M3 roadmap after the first AM62P board session.
 - [`docs/mcu-candidates-contract-map.md`](docs/mcu-candidates-contract-map.md): MCU candidates against the composition-core model and the twoplane contract (SoW §5.4, M3-06).
 - [`docs/mcu-memory-trust.md`](docs/mcu-memory-trust.md): MCU memory protection, cache, DMA visibility and producer trust (desk note).
 
@@ -293,11 +291,9 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 #### STM32MP257
 
 - [`docs/stm32mp257-ltdc-board.md`](docs/stm32mp257-ltdc-board.md): LTDC z-order and alpha through the KVM, and scaling bounds.
-- [`docs/stm32mp257-board-scenarios.md`](docs/stm32mp257-board-scenarios.md): board scenarios A1-A5.
 - [`docs/stm32mp257-ltdc-session-2026-11-28.md`](docs/stm32mp257-ltdc-session-2026-11-28.md): board sessions A and B, 2026-11-28.
 - [`docs/stm32mp257-ltdc-session-c-2026-11-28.md`](docs/stm32mp257-ltdc-session-c-2026-11-28.md): board session C, 2026-11-28.
 - [`docs/stm32mp257-ltdc-session-c-outputs-2026-11-28.md`](docs/stm32mp257-ltdc-session-c-outputs-2026-11-28.md): session C, other outputs and scaler layers per variant.
-- [`docs/stm32mp257-session-c-runbook.md`](docs/stm32mp257-session-c-runbook.md): session C runbook for the picture sessions.
 - [`docs/stm32mp257-ltdc-source-full.md`](docs/stm32mp257-ltdc-source-full.md): full LTDC source read.
 - [`docs/stm32mp257-ltdc-source-diff-6.6.md`](docs/stm32mp257-ltdc-source-diff-6.6.md): ST v6.18 source rows against ST's 6.6 kernel.
 - [`docs/stm32mp257-ltdc-sync-source.md`](docs/stm32mp257-ltdc-sync-source.md): sync semantics, from source.
@@ -326,7 +322,6 @@ Every remaining file and directory under `docs/`, grouped by topic. Descriptions
 - [`docs/drm-lease-source.md`](docs/drm-lease-source.md): what a DRM lessee can see and `TEST_ONLY` (mainline 6.18).
 - [`docs/drm-pending-commit-source.md`](docs/drm-pending-commit-source.md): pending-commit replacement and flip events in DRM core, vc4 and VOP2.
 - [`docs/linux-board-scenarios.md`](docs/linux-board-scenarios.md): Linux board scenarios A1-A5 on boards other than the i.MX95.
-- [`docs/linux-board-scenarios-2026-11-28.md`](docs/linux-board-scenarios-2026-11-28.md): Linux board scenarios A1-A6 on three DRM boards, 2026-11-28.
 - [`docs/advise-host-metrics.md`](docs/advise-host-metrics.md): host timing of `composition_core::advise`.
 - [`docs/camera-check-boards.md`](docs/camera-check-boards.md): camera-check across boards (X-05).
 - [`docs/composition-drm-latch-path.md`](docs/composition-drm-latch-path.md): composition-drm from commit to Latched, and a second commit while one is pending.
@@ -428,7 +423,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/hvs-q-evidence-index.md`](docs/hvs-q-evidence-index.md): Evidence index: HVS section 7 questions Q1, Q5, Q6, Q7 and Q10.
 - [`docs/imx8mp-x2-alpha-check.md`](docs/imx8mp-x2-alpha-check.md): Judging the AR24/AB24 alpha picture on the Armadillo-X2 KVM.
 - [`docs/imx8mp-x2-board-scenarios.md`](docs/imx8mp-x2-board-scenarios.md): Armadillo-X2: SoW §10 scenarios A1-A6 (record skeleton).
-- [`docs/imx8mp-x2-scenarios-runbook.md`](docs/imx8mp-x2-scenarios-runbook.md): Armadillo-X2 runbook: SoW §10 scenarios A1-A6 on one-primary-per-CRTC hardware.
 - [`docs/imx8mp-x2-board-scenarios.md`](docs/imx8mp-x2-board-scenarios.md): Armadillo-X2: SoW §10 scenarios A1-A6 (record skeleton).
 - [`docs/imx95-display-clock-rates.md`](docs/imx95-display-clock-rates.md): i.MX95 display clocks for an M7 display owner: sources, rates, who may set them
 - [`docs/imx95-display-genpd.md`](docs/imx95-display-genpd.md): i.MX95 display CSR and block nodes: SCMI power domains and their genpd state.
@@ -514,13 +508,10 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/rk-hvs-kernel-log-signatures.md`](docs/rk-hvs-kernel-log-signatures.md): Kernel log signatures for refused commits, flip timeouts and underruns (RK3588 VOP2, vc4 HVS).
 - [`docs/rk-hvs-owner-decisions.md`](docs/rk-hvs-owner-decisions.md): RK3588 and HVS: findings that wait on an owner decision.
 - [`docs/rk-hvs-profile-tighten-proposal.md`](docs/rk-hvs-profile-tighten-proposal.md): Proposed claim changes for the Rk3588, HVS5 and HVS6 profiles, mapped to the merged evidence.
-- [`docs/rk-hvs-sow-trace-draft.md`](docs/rk-hvs-sow-trace-draft.md): Draft SoW §5.4 step 3 traceability rows: RK3588 VOP2 and Raspberry Pi HVS topology evidence.
 - [`docs/rk3588-armbian-vop2-patches.md`](docs/rk3588-armbian-vop2-patches.md): Armbian rockchip64 6.18 patches on the VOP2 path (RK Q2 remainder).
 - [`docs/rk3588-format-cap-finding.md`](docs/rk3588-format-cap-finding.md): RK3588 Q1 finding: what MAX_FORMATS=32 cuts from the recorded IN_FORMATS.
 - [`docs/rk3588-q-evidence-index.md`](docs/rk3588-q-evidence-index.md): Evidence index: RK3588 section 7 questions Q1-Q4, Q6, Q8, Q9.
-- [`docs/rk3588-session-steps.md`](docs/rk3588-session-steps.md): NanoPC-T6 (RK3588 VOP2): exact steps for the two remaining sessions.
 - [`docs/rk3588-vop2-multiarea-source.md`](docs/rk3588-vop2-multiarea-source.md): RK3588 VOP2: Cluster win1 and Esmart multi-area as DRM planes (RK Q8).
-- [`docs/rk3588-vop2-session-2026-11-28b.md`](docs/rk3588-vop2-session-2026-11-28b.md): RK3588 VOP2 on the NanoPC-T6: second session attempt, not run.
 - [`docs/rk3588-vop2-session-rotation-2026-11-28.md`](docs/rk3588-vop2-session-rotation-2026-11-28.md): RK3588 VOP2 rotation session, NanoPC-T6 (2026-11-28).
 - [`docs/rk3588-vop2-session-sweep-2026-11-28.md`](docs/rk3588-vop2-session-sweep-2026-11-28.md): RK3588 VOP2: TEST_ONLY window sweep, 1 to 8 windows (Q4).
 - [`docs/rk3588-vop2-zpos-source.md`](docs/rk3588-vop2-zpos-source.md): RK3588 VOP2 zpos: per-CRTC or global, and equal values (source read).
@@ -530,7 +521,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/sow-3-3-audit.md`](docs/sow-3-3-audit.md): SoW §3.3 backend-contract audit.
 - [`docs/sow-3-audit.md`](docs/sow-3-audit.md): SoW §3 audit, part 1: diagram, §3.1 Core, §3.2 Platform boundary.
 - [`docs/sow-6-7-hardware-cases.md`](docs/sow-6-7-hardware-cases.md): SoW §6/§7 cases that a host test cannot settle (desk note for the M1 to M3 board plans).
-- [`docs/sow-6-7-rows-draft.md`](docs/sow-6-7-rows-draft.md): Draft rows for SoW §6 and §7 (for `docs/sow-traceability.md` and `docs/open-issues.md`).
 - [`docs/sow-architecture-audit.md`](docs/sow-architecture-audit.md): SoW §2, §3 and §12 coverage audit.
 - [`docs/sow-linux-quality-audit.md`](docs/sow-linux-quality-audit.md)
 - [`docs/sow-risks.md`](docs/sow-risks.md): SoW §11 risks and §13 dependencies: audit.
@@ -538,7 +528,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/stm32mp257-README.md`](docs/stm32mp257-README.md): STM32MP257F-DK portability docs: index by evidence type.
 - [`docs/stm32mp257-adv7535-bridge-source.md`](docs/stm32mp257-adv7535-bridge-source.md): ADV7535 bridge (adv7511 driver): modeset, hotplug detect and connector naming, read from one pinned source.
 - [`docs/stm32mp257-adv7535-edid-source.md`](docs/stm32mp257-adv7535-edid-source.md): ADV7535 bridge: EDID read, mode list and mode filtering, read from source.
-- [`docs/stm32mp257-board-scenarios-2026-11-29-a6.md`](docs/stm32mp257-board-scenarios-2026-11-29-a6.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, re-run on current main.
 - [`docs/stm32mp257-board-scenarios-2026-12-08.md`](docs/stm32mp257-board-scenarios-2026-12-08.md): STM32MP257F-DK board scenarios A1-A6 with `--trace`, third run, 2026-12-08.
 - [`docs/stm32mp257-display-clock-source.md`](docs/stm32mp257-display-clock-source.md): STM32MP257 display clock tree: LTDC pixel clock, DSI and LVDS PHY clocks, read from source.
 - [`docs/stm32mp257-dk-dt-display-source.md`](docs/stm32mp257-dk-dt-display-source.md): STM32MP257F-DK device tree: LTDC, DSI, ADV7535 and LVDS, read from source
@@ -595,7 +584,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/vc4-hvs-session-cm4-pending-2026-11-29.md`](docs/vc4-hvs-session-cm4-pending-2026-11-29.md): reTerminal (CM4, BCM2711, HVS5): replace_pending, session 2026-11-29.
 - [`docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md`](docs/vc4-hvs-session-rpi5-downscale-2026-11-30.md): Raspberry Pi 5 (BCM2712, HVS6) session B: downscale ladder and plane types.
 - [`docs/vc4-hvs-session-rpi5-pending-basic-2026-11-29.md`](docs/vc4-hvs-session-rpi5-pending-basic-2026-11-29.md): Raspberry Pi 5 (BCM2712, HVS6): flip/latch counts and a commit sent before the flip event (HVS Q6).
-- [`docs/vc4-hvs-session-steps.md`](docs/vc4-hvs-session-steps.md): vc4 HVS board sessions still to run: exact steps.
 - [`docs/vc4-plane-properties-source.md`](docs/vc4-plane-properties-source.md): vc4 plane alpha, zpos and formats on BCM2711 and BCM2712, read from source.
 - [`docs/weston-advise-hook-sketch.md`](docs/weston-advise-hook-sketch.md): Sketch: where Weston's DRM backend could consult `advise` (bounded).
 - [`docs/weston-imx-12.0.4-source.md`](docs/weston-imx-12.0.4-source.md): NXP weston-imx 12.0.4 read from source: lease, plane and master code (WP5-01, WP5-02).
@@ -609,9 +597,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/wp0-later-scenarios.md`](docs/wp0-later-scenarios.md): WP0 "Later" test scenarios: video + UI, priority hold, producer crash.
 - [`docs/wp5-06-benchmark-method.md`](docs/wp5-06-benchmark-method.md): WP5-06 board benchmark method.
 - [`docs/wp5-06-board-bench-plan.md`](docs/wp5-06-board-bench-plan.md): WP5-06 plan: benchmarks of `advise` on board data.
-- [`docs/wp5-agl-discussion-draft.md`](docs/wp5-agl-discussion-draft.md): WP5: draft of an AGL discussion post on meta-agl-drm-lease
 - [`docs/wp5-agl-lease-test-plan.md`](docs/wp5-agl-lease-test-plan.md): Test plan: the lease route on an AGL image with meta-agl-drm-lease (WP5).
-- [`docs/wp5-ai-disclosure-draft.md`](docs/wp5-ai-disclosure-draft.md): WP5 draft: AI-assistance disclosure for upstream submissions (UNSENT).
 - [`docs/wp5-bench-package-run.md`](docs/wp5-bench-package-run.md): WP5 host benchmark package: one run.
 - [`docs/wp5-cargo-package-dryrun.md`](docs/wp5-cargo-package-dryrun.md): WP5: cargo package dry run of the offered crates.
 - [`docs/wp5-coexistence-implications.md`](docs/wp5-coexistence-implications.md): WP5-07: what the CM4 coexistence record shows, and what it does not show for the lease route.
@@ -619,14 +605,12 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/wp5-demo-troubleshooting.md`](docs/wp5-demo-troubleshooting.md): WP5 demo: troubleshooting.
 - [`docs/wp5-dlm-offer.md`](docs/wp5-dlm-offer.md): WP5: what, if anything, could be offered to drm-lease-manager.
 - [`docs/wp5-lease-security-notes.md`](docs/wp5-lease-security-notes.md): Security notes on the lease route (WP5).
-- [`docs/wp5-liftoff-discussion-draft.md`](docs/wp5-liftoff-discussion-draft.md): Draft: a discussion post to libliftoff (WP5).
 - [`docs/wp5-liftoff-port-sketch.md`](docs/wp5-liftoff-port-sketch.md): WP5: what a libliftoff-side form of `advise` could look like (design sketch).
 - [`docs/wp5-maintenance-model.md`](docs/wp5-maintenance-model.md): WP5: maintenance model options for the offered code and DriverProfile data.
 - [`docs/wp5-msrv-offered.md`](docs/wp5-msrv-offered.md): WP5 MSRV of the offered crates.
 - [`docs/wp5-not-measured.md`](docs/wp5-not-measured.md): WP5: advantages that are not measured, and what would settle each.
 - [`docs/wp5-offer-packaging.md`](docs/wp5-offer-packaging.md): WP5: how the offered code could be packaged for upstream consumers
 - [`docs/wp5-owner-checklist.md`](docs/wp5-owner-checklist.md): WP5: checklist of open owner decisions
-- [`docs/wp5-release-notes-draft.md`](docs/wp5-release-notes-draft.md): Release notes DRAFT: composition-core, composition-ffi, composition-ffi-staticlib 0.1.0.
 - [`docs/wp5-relicensing-steps.md`](docs/wp5-relicensing-steps.md): WP5: repository changes if the owner offers code under MIT or a dual licence.
 - [`docs/wp5-repro-host.md`](docs/wp5-repro-host.md): WP5-08: host-only reproducibility of the Rust aarch64 cross-build.
 - [`docs/wp5-reviewer-faq.md`](docs/wp5-reviewer-faq.md): FAQ for upstream reviewers of the WP5 proposal.
@@ -815,7 +799,6 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/agl-compositor-lease-source.md`](docs/agl-compositor-lease-source.md): agl-compositor DRM lease support at a pinned tag (read from source).
 - [`docs/am62p-r5f-reload-source.md`](docs/am62p-r5f-reload-source.md): why a second image on the AM62P MCU R5F needs a reboot (source study).
 - [`docs/board-regression-imx95-2026-12-03.md`](docs/board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.
-- [`docs/imx8mp-x2-measure-runbook.md`](docs/imx8mp-x2-measure-runbook.md): Armadillo-X2 pitch, format and alpha session runbook (procedure, no result claimed).
 - [`docs/imx95-board-records.md`](docs/imx95-board-records.md): i.MX95 staging records moved from `docs/observed`.
 - [`docs/observed/`](docs/observed/): dated board observation records (metrics rounds, coexistence sessions, first board sessions).
 - [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): libliftoff cross-check on the Verdin iMX95.

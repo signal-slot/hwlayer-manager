@@ -1,10 +1,8 @@
 # Release-fence producer run on rpi5 (BCM2712, vc4), observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 First board run of the external-producer release-fence path (X-10 item (4)) on the Raspberry Pi 5 (BCM2712, vc4). With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`, and the producer waits for it to become readable before it draws into that buffer again. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13, about 01:10Z). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: `release-producer-rpi5-2026-12-13/`.
+Evidence directory: `3ec4792b:docs/fences/release-producer-rpi5-2026-12-13/`.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`: 1198 fences sent and received, 1194 waited signalled, 4 unwaited. The full verdict line is in the summary block below.
 
@@ -125,7 +123,7 @@ All 1198 fences were already signalled on receipt, so this run shows delivery an
 
 ## Raw files
 
-Directory `release-producer-rpi5-2026-12-13/`. The work directory's name is `<work-dir>` in the text above; the raw files keep the random `mktemp` name, which identifies nothing.
+Directory `3ec4792b:docs/fences/release-producer-rpi5-2026-12-13/`. The work directory's name is `<work-dir>` in the text above; the raw files keep the random `mktemp` name, which identifies nothing.
 
 | File | What |
 | --- | --- |

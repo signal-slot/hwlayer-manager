@@ -1,7 +1,5 @@
 # panthor `cpu-release`: H1 to H4 separation rerun on the NanoPC-T6-2 (6.18.65, 2026-12-20)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #476, item `t6-2-cpu-release-separation`. On 2026-12-20 the NanoPC-T6-2 reran, over ssh
 only, the same separation measurements that
 [`panthor-cpu-release-separation-nanopc-t6-2026-12-19.md`](panthor-cpu-release-separation-nanopc-t6-2026-12-19.md)
@@ -29,7 +27,7 @@ read `v6.18.65`, so its statements are not checked against this board's kernel (
 | dmesg in the session | 5 `job timeout` lines, one per `cached-all` process (`timeout-hold`, as expected). Nothing else | observed 2026-12-20 |
 | Session | 2026-12-20, 19:30 to 19:33 UTC (board clock). The GPU was `suspended` before and after the session | observed 2026-12-20 |
 
-Raw outputs: `panthor-cpu-release-separation-nanopc-t6-2-2026-12-20/`.
+Raw outputs: `3ec4792b:docs/fences/panthor-cpu-release-separation-nanopc-t6-2-2026-12-20/`.
 That directory has one file per process, named `<set>-<n>.txt`, passed through
 `scripts/redact-board-log.sh`. It also holds `run-commands.sh.txt` (the exact commands, the same
 file as the 6.18.55 run), `dt-dma-coherent.txt`, `environment.txt`, `dmesg-lines-before.txt` and

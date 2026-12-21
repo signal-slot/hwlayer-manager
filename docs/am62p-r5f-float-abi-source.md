@@ -1,7 +1,7 @@
 # Float ABI of the AM62P MCU R5F image and the Rust target for yakogl's drivers (B2)
 
 Source study with a host-only link experiment, 2026-12-12. No board was used and no firmware image was linked. It
-answers the open question of draft B2 in [`am62p-r5f-yakogl-issue-drafts.md`](am62p-r5f-yakogl-issue-drafts.md):
+answers the open question of draft B2 in `3ec4792b:docs/am62p-r5f-yakogl-issue-drafts.md`:
 `armv7r-none-eabihf` or `armv7r-none-eabi` for yakogl's Rust drivers in the `tests/board/am62p_r5f_m3_03` image.
 
 ## Answer

@@ -1,13 +1,11 @@
 # SL1680 (Synaptics Astra) VPP plane, CPCB and scaler limits, read from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-01. Desk work only. **No board was touched and no hardware
 claim is made**; anything about board behaviour is **not measured**.
 
 **Scope.** SL1680 is **not listed in SoW §5.4**. This page counts toward
 **none of M1, M2 or M3**. It makes **no backend decision**. It closes source
-gaps 1-2 of `docs/sl1680-sow54-readiness.md` §3 as far as the public source
+gaps 1-2 of `3ec4792b:docs/sl1680-sow54-readiness.md` §3 as far as the public source
 allows.
 
 ## 1. Pins and how this was read

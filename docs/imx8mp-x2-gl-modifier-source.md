@@ -1,7 +1,5 @@
 # i.MX8MP (Armadillo-X2): the buffer modifier a Wayland EGL client gets, read from source
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-20 for plan #472, item `imx8mp-modifier-note`. Host only: no board
 was used, no client or compositor was run, and **nothing here is a measured
 result**. It is the Armadillo-X2 counterpart of

@@ -17,7 +17,7 @@ PASSED: the driver refused a negative, a closed and a non-`sync_file`
 `IN_FENCE_FD` with `EINVAL` and frame A stayed. `fence-caps` shows every plane
 listing `IN_FENCE_FD`. The screen was not observed.
 
-Evidence directory: [`in-fence-stm32mp257f-dk-2026-12-12/`](in-fence-stm32mp257f-dk-2026-12-12/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-stm32mp257f-dk-2026-12-12/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-stm32mp257f-dk-2026-12-12/fence-caps.txt) is still here).
 
 | File | What |
 | --- | --- |

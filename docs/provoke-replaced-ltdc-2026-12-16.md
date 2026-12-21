@@ -1,7 +1,5 @@
 # `--provoke replaced` on the STM32MP257F-DK (LTDC, HDMI-A-1), observed 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #463, item stm32-old-route. The existing `drm-harness --provoke replaced two-planes`
 route, run through `scripts/board-scenarios.sh --trace --provoke-only --provoke-replaced`,
 three times on the STM32MP257F-DK. No code, script, config, kernel or boot-chain change.
@@ -16,7 +14,7 @@ runs: `provoke trigger=replaced outcome=commit_err_busy ... second_error=Backend
 trace `commit result=backend.busy`, and **no `ev=dropped` line** (`dropped 0`,
 `dropped_replaced 0`). So the existing route gives no `Dropped(Replaced)` on this board;
 it behaves as vc4 and rockchip did in
-[`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md). — observed 2026-12-16.
+`3ec4792b:docs/linux-board-scenarios-2026-11-28.md`. — observed 2026-12-16.
 There is therefore no `ev=dropped ... reason=replaced` line to quote.
 
 ## Session
@@ -95,7 +93,7 @@ lines of every trace.
 
 ## Files
 
-`provoke-replaced-ltdc-2026-12-16/run1`, `run2`, `run3`: each has
+`3ec4792b:docs/provoke-replaced-ltdc-2026-12-16/run1/`, `run2`, `run3`: each has
 `result.txt`, `two-planes.log`, `two-planes.trace`, `two-planes.trace-check` (+ `.err`, the board's
 output), `trace-check-host.txt` (+ `.err`, host build) and `runner.txt`, all passed through
 `scripts/redact-board-log.sh`. No IPv4 address or `/dev/tty` path is in the directory

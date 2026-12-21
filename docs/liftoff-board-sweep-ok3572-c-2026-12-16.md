@@ -1,7 +1,5 @@
 # Generated sweep frames on the Forlinx OK3572-C (RK3572 / VOP2), TEST_ONLY, bounded run, 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page is the board run of plan item "the generated frames on a board" (WP5-04) for the OK3572-C. It submits the 466 generated sweep frames of the `rk3572-ok3572-c` topology, in 12 chunk files, to the board with `TEST_ONLY` commits only. Two planners take part: the Rust planners of `liftoff-crosscheck real` and the C `driver_real` (libliftoff c4226a7). The opt-ins are those of the board's latest 35-frame page. It replaces an earlier run of the same item that hung and was cancelled. That run left no result. The date in the file name is the plan's date. The board session ran on **2026-12-17 (UTC)**, and every board claim carries that date.
 
 It is **portability evidence** only. No M1, M2 or M3 claim is made, and no milestone is claimed. The page describes one device, one kernel and one boot. The two programs sent only `TEST_ONLY` commits (with `DRM_MODE_ATOMIC_ALLOW_MODESET` from `liftoff-modeset on`). Nothing was committed to the display. Weston's own stop and restart switched the CRTCs off and on again (§3).
@@ -12,7 +10,7 @@ Tags used on this page:
 - **read from source**: the named file.
 - **inferred**: reasoning from the two above.
 
-Raw files: `liftoff-board-sweep-ok3572-c-2026-12-16/`. They hold one directory per chunk (`fill.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`, `script-stdout.txt` and `script-stderr.txt`), the session log, the display-guard output, the DRM state, the session's kernel log, and the tool outputs quoted below. They contain no generated frame file.
+Raw files: `3ec4792b:docs/liftoff-board-sweep-ok3572-c-2026-12-16/`. They hold one directory per chunk (`fill.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`, `script-stdout.txt` and `script-stderr.txt`), the session log, the display-guard output, the DRM state, the session's kernel log, and the tool outputs quoted below. They contain no generated frame file.
 
 ## Headline
 

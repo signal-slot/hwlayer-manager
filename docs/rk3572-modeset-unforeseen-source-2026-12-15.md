@@ -1,9 +1,7 @@
 # RK3572 libliftoff `liftoff-modeset on`: the items the prediction did not foresee, read from source (2026-12-15)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-15 for item rk3572-modeset-unforeseen-source of plan #457. It explains, one by one, the four items that §7 of the board page [`liftoff-board-ok3572-c-2026-12-15.md`](liftoff-board-ok3572-c-2026-12-15.md) ("the page", not edited here) lists as not foreseen by the read-from-source prediction [`liftoff-board-expect-rk3572-modeset-source.md`](liftoff-board-expect-rk3572-modeset-source.md) ("the prediction", not edited here).
-**No board was used and nothing was run on a device.** This page reads source and the page's raw files (`liftoff-board-ok3572-c-2026-12-15/`) only. The run it explains is portability evidence only: it is outside milestones M1 to M3, and no M1, M2 or M3 claim is made here.
+**No board was used and nothing was run on a device.** This page reads source and the page's raw files (`3ec4792b:docs/liftoff-board-ok3572-c-2026-12-15/`) only. The run it explains is portability evidence only: it is outside milestones M1 to M3, and no M1, M2 or M3 claim is made here.
 
 Sources read:
 - libliftoff at `c4226a7` (`c4226a79b7a5`, the driver's pin): `alloc.c`, `plane.c`, and for two helpers `layer.c` and `device.c`.

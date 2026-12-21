@@ -1,10 +1,8 @@
 # In-fence board run on Raspberry Pi 5 (BCM2712, vc4) with `--fence-source vgem`, screen through the KVM, observed 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One session on the Raspberry Pi 5 (BCM2712, vc4), plan #434 item `board-rpi5`,
 the same board and kernel as
-[`in-fence-rpi5-2026-12-12.md`](in-fence-rpi5-2026-12-12.md) and
+`3ec4792b:docs/fences/in-fence-rpi5-2026-12-12.md` and
 [`implicit-sync-rpi5-2026-12-12.md`](implicit-sync-rpi5-2026-12-12.md), now
 with `--fence-source vgem` and with the board's KVM and serial console
 watched. All results are observed 2026-12-14 (board `date -u` 22:53Z at the
@@ -24,7 +22,7 @@ and after the runs. The vgem source's round trip against a real kernel is
 still untested on this board, as on the Raspberry Pi 4
 ([`in-fence-rpi4-2026-12-14.md`](in-fence-rpi4-2026-12-14.md)).
 
-Evidence directory: `in-fence-rpi5-2026-12-14/`.
+Evidence directory: `3ec4792b:docs/fences/in-fence-rpi5-2026-12-14/`.
 
 | File | What |
 | --- | --- |

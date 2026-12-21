@@ -1,13 +1,11 @@
 # RK3572 VOP2 `plane-alpha-50`: the 2026-12-20 numbers against the RK3588 reading
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Host-only note, written 2026-12-20 from files already in the repository. No
 board was used, no kernel source was fetched or read, no code was run.
 Portability evidence only.
 
 Tags: **observed 2026-12-20** (quoted from
-[`ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md)
+`ok3572-c-coexistence-2026-12-20.md`
 or its `session/` files), **read from source** (only quotations that
 [`rk3588-vop2-plane-alpha-source-2026-12-14.md`](rk3588-vop2-plane-alpha-source-2026-12-14.md)
 already makes, cited as such), **inferred** (arithmetic or reasoning on those

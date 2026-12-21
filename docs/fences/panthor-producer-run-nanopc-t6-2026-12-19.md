@@ -1,7 +1,5 @@
 # Panthor producer fence run on NanoPC-T6 (RK3588, Mali-G610, VOP2) with an HDMI sink, observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One board session of `drm-harness panthor-probe` and of the fence and implicit-sync
 scenarios with `--fence-source panthor` on the first NanoPC-T6. This board has an HDMI sink:
 its NanoKVM captures HDMI-A-1. This is plan #469, item `t6-panthor-run`. It repeats the
@@ -33,7 +31,7 @@ cpu-release gave `signalled=no` in 13 of 13 full-probe runs on this board. It ga
 cpu-release investigation item; no explanation is attempted here.
 
 Evidence directory:
-`panthor-producer-run-nanopc-t6-2026-12-19/`
+`3ec4792b:docs/fences/panthor-producer-run-nanopc-t6-2026-12-19/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work directory is shown as `<dir>`).
 
 | File | What |

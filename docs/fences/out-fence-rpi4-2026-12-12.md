@@ -1,7 +1,5 @@
 # Out-fence board run on Raspberry Pi 4 (BCM2711, vc4), observed 2026-12-12
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 First board run of the `OUT_FENCE_PTR` release-fence path (X-10 item (4),
 [`out-fence-request.md`](out-fence-request.md) §7) on the Raspberry Pi 4
 (BCM2711, vc4), plan #421 item `board-rpi4`. All figures below are observed
@@ -19,7 +17,7 @@ within the 2 s limit. Out-fence and flip became readable in the same poll
 wakeup on 119 of 120 frames. The `fence_chain` example ran 4 frames with the
 out-fence of frame N as the in-fence of frame N+1 and latched all of them.
 
-Evidence directory: `out-fence-rpi4-2026-12-12/`.
+Evidence directory: `3ec4792b:docs/fences/out-fence-rpi4-2026-12-12/`.
 
 | File | What |
 | --- | --- |
@@ -40,7 +38,7 @@ Evidence directory: `out-fence-rpi4-2026-12-12/`.
 - Board: Raspberry Pi 4 Model B Rev 1.4 (`/proc/device-tree/model`), observed
   2026-12-12.
 - Kernel: `6.12.62+rpt-rpi-v8`, observed 2026-12-12; the same as on the
-  in-fence run ([`in-fence-rpi4-2026-12-12.md`](in-fence-rpi4-2026-12-12.md)),
+  in-fence run (`3ec4792b:docs/fences/in-fence-rpi4-2026-12-12.md`),
   which found no `sw_sync` in this kernel. This run needs none.
 - Card: `/dev/dri/card1`, driver `vc4-drm`; `card0` is `v3d`.
 - Connectors (sysfs): `HDMI-A-1` connected, `HDMI-A-2` disconnected,

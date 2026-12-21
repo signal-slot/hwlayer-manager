@@ -1,7 +1,5 @@
 # Armadillo X2: host tools audit, 2026-12-13
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Question: could this repository's tools cause the "no connected output" stop or the KVM
 "failed to capture screenshot" on the Armadillo X2 (i.MX8M Plus, imx-drm on `card1`)?
 
@@ -19,7 +17,7 @@ All of it at commit `10e1c2f4` of `main` (read from source, 2026-12-13):
 - `crates/composition-drm/src/lib.rs` (backend connector scan, line 457).
 - `scripts/drm-card-select.sh`, `scripts/board-regression.sh` (`--capture`, `picture_leg`),
   `scripts/kvm-snapshot.sh`, `scripts/picture-hook.sh`.
-- The two run pages (`docs/board-regression-armadillo-x2-2026-12-11.md`,
+- The two run pages (`3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`,
   `docs/fences/release-producer-armadillo-x2-2026-12-13.md`), read only.
 
 The source of the `drm` crate was not available on this host and was not read.

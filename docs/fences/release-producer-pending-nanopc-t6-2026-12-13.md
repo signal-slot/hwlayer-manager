@@ -1,10 +1,8 @@
 # Pending release-fence producer run on nanopc-t6 (RK3588, VOP2), observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Run of the external-producer release-fence path (X-10 item (4)) on the NanoPC-T6 (RK3588, rockchip VOP2), plan #430, item `board-nanopc-t6`, with the opt-in `--early-release`: the harness sends `Released` with its `OUT_FENCE_PTR` release fence right after the replacing commit returns, before the latch, so the producer has to wait on a fence that may not have signalled yet. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: `release-producer-pending-nanopc-t6-2026-12-13/`. Addresses, host names and serial numbers are not in it.
+Evidence directory: `3ec4792b:docs/fences/release-producer-pending-nanopc-t6-2026-12-13/`. Addresses, host names and serial numbers are not in it.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`. The harness sent 1198 release fences, the producers received 1198, and all 1198 were still pending when they arrived (`received_pending_on_receipt=1198`). All 1198 were waited on before the redraw and every wait ended signalled, with a median wait of 11550 µs and a maximum of 14351 µs. The baseline run without `--early-release` on the same board in the same session gave 0 pending on receipt (observed 2026-12-13).
 
@@ -105,7 +103,7 @@ VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 d
 
 ## Raw files
 
-Directory `release-producer-pending-nanopc-t6-2026-12-13/`. The work directory's name is replaced by `<work-dir>`. `baseline/` holds the same files for the run without `--early-release`.
+Directory `3ec4792b:docs/fences/release-producer-pending-nanopc-t6-2026-12-13/`. The work directory's name is replaced by `<work-dir>`. `baseline/` holds the same files for the run without `--early-release`.
 
 | File | What |
 | --- | --- |

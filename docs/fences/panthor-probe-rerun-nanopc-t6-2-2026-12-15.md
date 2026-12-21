@@ -1,7 +1,5 @@
 # panthor-probe rerun on nanopc-t6-2: cached vs uncached sync word (2026-12-15)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #460, item `board-t6-2-probe-rerun`, 2026-12-15. One board session on nanopc-t6-2
 (NanoPC-T6 LTS, RK3588, Mali-G610 under `panthor`). It reruns `drm-harness panthor-probe --checks
 all` 5 times with the sync-word buffer mapped as before (`mapping=cached`) and 5 times with
@@ -12,7 +10,7 @@ and implicit sync were not run and no connector or EDID setting was touched. Thi
 evidence only, with no M1, M2 or M3 claim. The earlier dated pages are not changed.
 
 Tags: `observed` (read from a log file in
-`panthor-probe-rerun-nanopc-t6-2-2026-12-15/`, board
+`3ec4792b:docs/fences/panthor-probe-rerun-nanopc-t6-2-2026-12-15/`, board
 session of 2026-12-15), `read from source` (repository commit `6033f0b8`), `inferred`.
 
 ## 1. Setup
@@ -203,7 +201,7 @@ claimed here.
 
 ## 7. Raw files
 
-In `panthor-probe-rerun-nanopc-t6-2-2026-12-15/`:
+In `3ec4792b:docs/fences/panthor-probe-rerun-nanopc-t6-2-2026-12-15/`:
 
 | File | Content |
 |---|---|

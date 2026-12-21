@@ -1,7 +1,5 @@
 # Why Raspberry Pi 5 frame 34 is faster in the comp run: analysis from recorded output and source, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page takes up the open lead of `liftoff-board-comparison-2026-12-15.md` §9 and of `liftoff-board-rpi5-2026-12-15.md` §6 ("Not investigated"): the Raspberry Pi 5 frame 34 `combo-14-layers-beyond-planes` took 4.02 s in libliftoff's `liftoff_output_apply` in the plain run and 0.75 s in the comp run, while 30 of the other 33 answered frames took 13 to 92 times **longer** in comp.
 
 **No board was used.** The page reads the recorded raw files of the Pi 5 page, the frame file, `driver_real.c` and the libliftoff pin `c4226a7`, and the vc4 driver of the kernel family named on that page. It is **portability evidence only**. It makes no M1, M2 or M3 claim and no speed claim for any planner. Neither the Pi 5 page nor the comparison notes are edited.
@@ -12,7 +10,7 @@ Tags: **observed (rpi5, 2026-12-15, from the recorded output)**, **read from sou
 
 | Source | What | Tag basis |
 | --- | --- | --- |
-| `docs/liftoff-board-rpi5-2026-12-15/run-plain/`, `run-comp/` | `liftoff.out`, `result.txt`, `driver.err`, `before.txt`; `timings.md` | observed (rpi5, 2026-12-15) |
+| `3ec4792b:docs/liftoff-board-rpi5-2026-12-15/run-plain/`, `run-comp/` | `liftoff.out`, `result.txt`, `driver.err`, `before.txt`; `timings.md` | observed (rpi5, 2026-12-15) |
 | `tools/liftoff-crosscheck/frames/board/rpi5-bcm2712.xcheck` | frame 34 | read from source |
 | `tools/liftoff-crosscheck/c/real/driver_real.c` (repository tip, commit `594cd8b8`) | composition-layer path, `liftoff_output_apply` call, timeout | read from source |
 | libliftoff `alloc.c`, `device.c`, `plane.c` at pin `c4226a79b7a5`, fetched to `$TMPDIR` | allocation search | read from source |

@@ -1,7 +1,5 @@
 # RK3588 VOP2 plane alpha 0x8000 shows red at about a quarter (source read)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Read 2026-12-14 on the host. No board was used, no device was touched and no
 code was run. This page looks for the cause of the `plane-alpha-50` picture
 FAIL in [`rk3588-vop2-session-2026-12-14.md`](rk3588-vop2-session-2026-12-14.md)

@@ -1,7 +1,5 @@
 # Armadillo-X2: CRTC / sink preflight for a libliftoff run, observed 2026-12-14
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 A read-only ssh preflight of the Armadillo-X2 (i.MX8M Plus, LCDIFv3,
 `imx-drm` on `card1`), made to decide whether a plain-mode libliftoff
 TEST_ONLY cross-check (`scripts/liftoff-board-run.sh`, method of
@@ -72,7 +70,7 @@ scope for this preflight.
 ## Why no run
 
 A liftoff run would skip every frame as `crtc-inactive`, as on the
-STM32MP257F-DK (`liftoff-board-stm32mp257f-dk-2026-12-13.md`,
+STM32MP257F-DK (`3ec4792b:docs/liftoff-board-stm32mp257f-dk-2026-12-13.md`,
 34 frames `skipped:crtc-inactive`), so none was made. `driver_real` reads the
 output's CRTC with `drmModeGetCrtc()` and, when `mode_valid` is 0, prints
 `skipped:crtc-inactive` for the frame without asking libliftoff

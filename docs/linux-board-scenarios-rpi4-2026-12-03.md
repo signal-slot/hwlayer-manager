@@ -1,8 +1,6 @@
 # Linux board scenarios: A1-A6 on a Raspberry Pi 4 (BCM2711, vc4), 2026-12-03
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-Written 2026-12-03 (UTC). This page records one run of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a Raspberry Pi 4, with [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over the `tools/drm-harness` binary and `--trace` (every harness run writes a trace that the harness's `trace-check` parses and the script compares with the run's own records). The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here; the earlier results this page is compared with are in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) and `board-regression-rpi5-2026-11-29.md`. The raw logs are in `linux-board-scenarios-rpi4-2026-12-03/`.
+Written 2026-12-03 (UTC). This page records one run of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a Raspberry Pi 4, with [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over the `tools/drm-harness` binary and `--trace` (every harness run writes a trace that the harness's `trace-check` parses and the script compares with the run's own records). The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here; the earlier results this page is compared with are in `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` and `3ec4792b:docs/board-regression-rpi5-2026-11-29.md`. The raw logs are in `3ec4792b:docs/linux-board-scenarios-rpi4-2026-12-03/`.
 
 ## Portability evidence only
 
@@ -66,13 +64,13 @@ Trace counts are `trace-check` counts of the run's trace file (the `TRACE` lines
 
 The plan expected A6 to FAIL here, as on the RPi5, NanoPC-T6 and STM32MP257. It did not.
 
-- observed 2026-12-03: the engine still does not release the two buffers that were on screen at the loss: `buffers_after_loss` shows buffers 5 and 6 `Scanning` and the `recovery_result` record has `still_busy=5,6`. This is the same state as the RPi5 A6 FAIL of 2026-11-29 (`still_busy=5,6`, `board-regression-rpi5-2026-11-29.md`).
+- observed 2026-12-03: the engine still does not release the two buffers that were on screen at the loss: `buffers_after_loss` shows buffers 5 and 6 `Scanning` and the `recovery_result` record has `still_busy=5,6`. This is the same state as the RPi5 A6 FAIL of 2026-11-29 (`still_busy=5,6`, `3ec4792b:docs/board-regression-rpi5-2026-11-29.md`).
 - read from source (`scripts/board-scenarios.sh` at `92e6c21`, A6 row, and commit `5c8ccd6`): the A6 row now judges buffer release by `not_released` (buffers busy beyond the last shown frame), as the harness's `recovery` scenario does, and no longer by `still_busy`. Here `last_shown=5,6` and `not_released=-`, so the row passes. The harness's own line is `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 1502 commits`.
 - inferred: the A6 PASS is a change of the pass rule, not a fix of the engine. The behaviour plan #454 is to change (on-screen buffers kept `Scanning` after the CRTC is lost) is unchanged on this board. No `failed:` line was written, so there is none to quote.
 
 ## Comparison with the RPi5 and CM4
 
-Earlier values are quoted from [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) (RPi5 at `a49d6ae`, CM4, both observed 2026-11-28), the detailed RPi5 table of [`linux-board-scenarios.md`](linux-board-scenarios.md) (observed 2026-11-28) and `board-regression-rpi5-2026-11-29.md` (RPi5 at `ea7eb76`, observed 2026-11-29).
+Earlier values are quoted from `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` (RPi5 at `a49d6ae`, CM4, both observed 2026-11-28), the detailed RPi5 table of [`linux-board-scenarios.md`](linux-board-scenarios.md) (observed 2026-11-28) and `3ec4792b:docs/board-regression-rpi5-2026-11-29.md` (RPi5 at `ea7eb76`, observed 2026-11-29).
 
 | Row | RPi4, observed 2026-12-03 | RPi5 | reTerminal (CM4) | Difference |
 | --- | --- | --- | --- | --- |
@@ -84,7 +82,7 @@ Earlier values are quoted from [`linux-board-scenarios-2026-11-28.md`](linux-boa
 | A6 | PASS by the current rule; buffers 5,6 still `Scanning` after the loss | FAIL 2026-11-28 and 2026-11-29 (`failed: buffers still held after the loss: 5,6`, script before `5c8ccd6`) | not measured (only predicted FAIL, inferred, in the 11-28 page) | the verdict differs because the script's A6 rule changed between the runs (read from source, `5c8ccd6`); the engine state after the loss (5,6 busy, reported at validate with errno 13, commit then refused) is the same as the RPi5 of 2026-11-29 |
 
 - inferred: on rows A1-A4 the BCM2711 (HVS5, kernel 6.12.62) behaves like the BCM2712 (kernel 6.18.50) for this harness; no driver difference showed up in the log or the trace.
-- not measured: no row can be compared with the CM4, because [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) holds no CM4 per-row result.
+- not measured: no row can be compared with the CM4, because `3ec4792b:docs/linux-board-scenarios-2026-11-28.md` holds no CM4 per-row result.
 
 ## Harness and script defects seen (described, not fixed)
 
@@ -97,7 +95,7 @@ Earlier values are quoted from [`linux-board-scenarios-2026-11-28.md`](linux-boa
 
 ## Raw logs
 
-`linux-board-scenarios-rpi4-2026-12-03/` holds the script's result directory as copied from the board: per row `result.txt`, each harness run's `.log`, `.trace` and `.trace-check`, plus `board-scenarios-stdout.txt` (the six row lines and the exit status). Scrubbing (observed 2026-12-03): the files were searched for host names, user names, addresses, tty paths and `@` forms; the only paths in them are `/dev/dri/card1` and the `/tmp/board-scenarios/...` trace paths the harness echoes, which identify nothing. The empty `*.trace-check.err` files were dropped. Two traces are cut for size: `A2/rotate.trace` (10799 lines) and `A6/recovery.trace` (18032 lines) keep their first and last 40 lines, with a comment line giving the full line count and the full file's sha256; their `.trace-check` counts are of the full files.
+`3ec4792b:docs/linux-board-scenarios-rpi4-2026-12-03/` holds the script's result directory as copied from the board: per row `result.txt`, each harness run's `.log`, `.trace` and `.trace-check`, plus `board-scenarios-stdout.txt` (the six row lines and the exit status). Scrubbing (observed 2026-12-03): the files were searched for host names, user names, addresses, tty paths and `@` forms; the only paths in them are `/dev/dri/card1` and the `/tmp/board-scenarios/...` trace paths the harness echoes, which identify nothing. The empty `*.trace-check.err` files were dropped. Two traces are cut for size: `A2/rotate.trace` (10799 lines) and `A6/recovery.trace` (18032 lines) keep their first and last 40 lines, with a comment line giving the full line count and the full file's sha256; their `.trace-check` counts are of the full files.
 
 ## Fold-in proposals
 

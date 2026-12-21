@@ -1,12 +1,10 @@
 # Board regression run: OK3572-C (RK3572, VOP2), HDMI-A-1, KVM capture, observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the third board regression run on the Forlinx OK3572-C (SoC Rockchip
 RK3572, display controller VOP2, DRM driver `rockchip`, Forlinx vendor kernel), plan
 #471 item `ok3572-c-run`. It follows the runs of 2026-12-12 (no capture path) and
 2026-12-13 (plan #435 item `x05-ok3572`, the first with a picture leg;
-`board-regression-ok3572-c-2026-12-13.md`,
+`3ec4792b:docs/board-regression-ok3572-c-2026-12-13.md`,
 not edited). The 2026-12-13 run was at `57676de`; this run is at `4a83c44a`, 424
 commits after that baseline. It is the first run on this board with one screenshot per
 mark. The run was made with [`scripts/board-regression.sh`](../scripts/board-regression.sh)
@@ -380,7 +378,7 @@ minutes after the fact and two shots show frames their rows cannot draw. — obs
 2026-12-19, compared with observed 2026-12-13.
 
 Against the NanoPC-T6 (RK3588) run of 2026-12-15
-(`board-regression-nanopc-t6-2026-12-15.md`),
+(`3ec4792b:docs/board-regression-nanopc-t6-2026-12-15.md`),
 every leg passed with KVM capture (`judge exit 0`); that page records only its first shot
 of the run as stale and does not record a capture lag of this kind. Today's two FAILs are
 on this board's KVM path, not in the rows: the same rows passed on both boards' log and

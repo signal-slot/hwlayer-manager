@@ -1,7 +1,5 @@
 # In-fence screen run on OK3572-C (RK3572, VOP2), observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Two `drm-harness` runs on the Forlinx OK3572-C (Rockchip RK3572, VOP2, Forlinx
 vendor kernel 6.12.58) on output `HDMI-A-1`, with KVM stills taken while a
 `sw_sync` fence was held and after it was signalled (plan #429 item
@@ -43,7 +41,7 @@ lines).
 
 The fence source is a software timeline, **not a producer**.
 
-Evidence directory: [`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026-12-13/).
+Evidence directory: `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt) is still here).
 
 ## Harness verdicts
 
@@ -158,7 +156,7 @@ board UTC):
 | --- | --- | --- |
 | 12:27:36.2 | none: uniform dark `16,16,16` (stale, a picture from before run 2) | not kept |
 | 12:27:38.3 | A `bottom=39,209,32 top=196,10,31` | not kept |
-| 2026-12-13 12:27:39.3 | A `bottom=39,209,32 top=196,10,31` | `fence-hold-start-20s.jpg` |
+| 2026-12-13 12:27:39.3 | A `bottom=39,209,32 top=196,10,31` | `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg` |
 
 Signalled series, starting 3 s after `fence-hold-signalled` was seen:
 
@@ -166,7 +164,7 @@ Signalled series, starting 3 s after `fence-hold-signalled` was seen:
 | --- | --- | --- |
 | 12:27:51.0 | A (stale: the harness had exited at 12:27:47) | not kept |
 | 12:27:54.9 | A (stale) | not kept |
-| 2026-12-13 12:27:55.9 | none: uniform dark `16,16,16` | `fence-hold-signalled-8s.jpg` |
+| 2026-12-13 12:27:55.9 | none: uniform dark `16,16,16` | `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg` |
 
 The colour values for the stills that were not kept come from a judge run on
 the host copies before they were discarded (observed 2026-12-13). Only the two
@@ -185,8 +183,8 @@ KVM stills from run 2, judged by the colour judge (observed 2026-12-13):
 
 | File | Follows step | Judged frame | Expected frame |
 | --- | --- | --- | --- |
-| `in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg` | `fence-hold-signalled` | no-picture | frame B: blue rectangle over yellow full screen |
-| `in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg` | `fence-hold-start` | frame-a | frame A: red rectangle over green full screen |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg` | `fence-hold-signalled` | no-picture | frame B: blue rectangle over yellow full screen |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg` | `fence-hold-start` | frame-a | frame A: red rectangle over green full screen |
 
 `frame-judge.txt` holds the verbatim output of `scripts/fence-frame-colour.py`
 (as `#` lines) and below it one line per still in the page-skeleton format.
@@ -214,7 +212,7 @@ Which one it was is not measured.
 
 **Held.** The still taken in the hold must be judged frame-a. It was:
 
-- KVM: `fence-hold-start-20s.jpg`, taken at about 12:27:39 UTC on 2026-12-13, judged
+- KVM: `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg`, taken at about 12:27:39 UTC on 2026-12-13, judged
   frame-a by the tool and by eye.
 - Harness log for the same window: frame B was committed with an unsignalled
   `IN_FENCE_FD` (`commit step=fence-hold-b submission=2 fenced=yes`) and did not
@@ -297,9 +295,9 @@ below are the host time of the call. The files were stripped with
 | Host UTC | Seen in the log window | Colour judge | Kept as |
 | --- | --- | --- | --- |
 | 04:19:09 and 04:19:11 | hold 3.5 s and 5.7 s in | none, weston wallpaper (stale: a picture from before the run) | not kept |
-| 04:19:11.9 | hold, 6 s in of 20 s | A `bottom=39,209,32 top=196,10,31` | `hold-after-held-6s.jpg` |
-| 04:19:31.1 and 04:19:31.4 | 5.3 s after the signal | A (stale, see below) | `hold-after-signalled-5s-stale.jpg` (the second) |
-| 04:19:34.2 and 04:19:34.4 | 8.3 s and 8.6 s after the signal | B `bottom=220,221,21 top=19,41,126` (both) | `hold-after-frame-b-8s.jpg` (the second) |
+| 04:19:11.9 | hold, 6 s in of 20 s | A `bottom=39,209,32 top=196,10,31` | `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-held-6s.jpg` |
+| 04:19:31.1 and 04:19:31.4 | 5.3 s after the signal | A (stale, see below) | `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-signalled-5s-stale.jpg` (the second) |
+| 04:19:34.2 and 04:19:34.4 | 8.3 s and 8.6 s after the signal | B `bottom=220,221,21 top=19,41,126` (both) | `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-frame-b-8s.jpg` (the second) |
 
 Judged by `scripts/fence-frame-colour.py`, output in
 `frame-judge-hold-after.txt` (observed 2026-12-13). Frame B against the
@@ -309,9 +307,9 @@ from frame A in every channel, so this KVM tells A from B (observed
 
 | File | Follows step | Judged frame | Expected frame |
 | --- | --- | --- | --- |
-| `hold-after-held-6s.jpg` | `fence-hold-start` | frame-a | frame A |
-| `hold-after-signalled-5s-stale.jpg` | `fence-hold-signalled` | frame-a | frame B (not matched: stale) |
-| `hold-after-frame-b-8s.jpg` | `fence-hold-frame-b-shown` | frame-b | frame B |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-held-6s.jpg` | `fence-hold-start` | frame-a | frame A |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-signalled-5s-stale.jpg` | `fence-hold-signalled` | frame-a | frame B (not matched: stale) |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/hold-after-frame-b-8s.jpg` | `fence-hold-frame-b-shown` | frame-b | frame B |
 
 **Reading the pictures with the harness log.**
 
@@ -345,7 +343,7 @@ again and no `drm-harness` process was left, and `/tmp` listed the entries it
 had before.
 
 Raw files of this run, in
-[`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026-12-13/):
+`3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt) is still here):
 `run-output-hold-after.txt` (runs 2 to 4, harness logs, step-watcher times,
 `trace-check` counters), `exit-status-hold-after.txt`,
 `frame-judge-hold-after.txt` and the three `hold-after-*.jpg` stills. No new
@@ -436,7 +434,7 @@ taken: not measured.
 
 ## Raw files
 
-Directory [`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026-12-13/):
+Directory `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt) is still here):
 
 | File | What |
 | --- | --- |
@@ -445,7 +443,7 @@ Directory [`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026
 | [`fence-caps.txt`](in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt) | `drm-harness fence-caps` output (with the binary's sha256) and exit code |
 | `run-output-long-hold.txt` | run 2, `fence-hold` with `--hold-ms 30000`: step-watcher times, harness log, on-board `trace-check` |
 | `frame-judge.txt` | frame judge output, one line per kept still |
-| `in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg` | KVM still, run 2, 8 s after the signal |
-| `in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg` | KVM still, run 2, about 21.5 s into the hold |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg` | KVM still, run 2, 8 s after the signal |
+| `3ec4792b:docs/fences/in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg` | KVM still, run 2, about 21.5 s into the hold |
 
 Exit status of the run: 3 (observed 2026-12-13).

@@ -1,7 +1,5 @@
 # Armadillo X2: audit of the KVM picture capture path (2026-12-13)
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Host only, no board or device was touched. This page makes no M1, M2 or M3 claim.
 Every statement is tagged: read from source (repository commit 10e1c2f4), observed
 (with its date, from an earlier page that this page only quotes) or inferred.
@@ -25,7 +23,7 @@ No real defect was found, so no script, test or README is changed.
 - All three screenshot calls returned `failed to capture screenshot`; no marker
   (`hold-start`) came, no picture was taken and no `pictures.log` was written; the
   run was judged with `--capture none`. Observed 2026-12-11, from
-  `docs/board-regression-armadillo-x2-2026-12-11.md`.
+  `3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`.
 - The same error text is recorded for other boards when the HDMI mode was not
   capturable (reTerminal CM4 at 640x480@75 on 2026-11-28, `docs/kvm-capture-compare.md`).
   So the message is a KVM-side "no usable video input" report, not specific to

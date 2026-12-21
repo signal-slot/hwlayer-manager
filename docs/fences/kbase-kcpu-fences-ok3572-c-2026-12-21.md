@@ -1,7 +1,5 @@
 # kbase-kcpu fence board run on OK3572-C (RK3572, VOP2, Mali-G310), observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #477, item `kbase-board`. Three `drm-harness` sessions with
 `--fence-source kbase-kcpu` on the Forlinx OK3572-C (factory Buildroot image,
 Forlinx vendor kernel 6.12.58): the in-fence scenarios F1 to F4 (plus F3b) as
@@ -36,7 +34,7 @@ FAIL (design §4). The KVM showed frame A, then frame B, in the screen run, and
 weston's desktop before and after. The board was left as found (ssh check at
 07:35:51Z).
 
-Evidence directory: `kbase-kcpu-fences-ok3572-c-2026-12-21/`.
+Evidence directory: `3ec4792b:docs/fences/kbase-kcpu-fences-ok3572-c-2026-12-21/`.
 
 | File | What |
 | --- | --- |

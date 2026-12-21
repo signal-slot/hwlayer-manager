@@ -1,11 +1,9 @@
 # reTerminal (CM4, vc4, DSI-1): replaced-drop trace run, observed 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #463, item board-reterminal. SoW §10-4e, open-issues X-03. Route and
 limits: [`replaced-drop-route-source.md`](replaced-drop-route-source.md);
 script: [`scripts/replaced-drop-run-README.md`](../scripts/replaced-drop-run-README.md).
-Raw redacted files: `replaced-drop-reterminal-2026-12-16/raw/`.
+Raw redacted files: `3ec4792b:docs/replaced-drop-reterminal-2026-12-16/raw/`.
 
 Tags: **observed 2026-12-16** (seen in this run), **read from source**,
 **inferred**. This is portability evidence only; it counts toward no

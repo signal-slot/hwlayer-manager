@@ -1,7 +1,5 @@
 # M1 master-fd run on the Verdin iMX95 (2026-11-27)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Board session of item `m1-master-run` (SoW §9 M1; test plan `docs/m1-imx95-test-plan.md` §5–§7, §9). `tools/drm-harness` drove `composition-drm` on the LVDS output as DRM master, with the `imx95` profile, and a camera photographed the panel. Everything here was observed on 2026-11-27 between 19:33 and 19:51 UTC (host and board clocks agreed to the second). This page summarises; the logs, pictures and check outputs next to it are the evidence.
 
 The lease route (condition 6) is not part of this run.

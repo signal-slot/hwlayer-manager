@@ -2,7 +2,7 @@
 
 Attempt at the external-producer release-fence path (X-10 item (4)) on the Armadillo X2 (i.MX8M Plus, imx-drm LCDIF), plan #428, item `board-armadillo-x2-release`. With `drm-harness --producers external` the harness would send the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-armadillo-x2-2026-12-13/`](release-producer-armadillo-x2-2026-12-13/). Addresses, host names and serial numbers are not in it.
+Evidence directory: `3ec4792b:docs/fences/release-producer-armadillo-x2-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](release-producer-armadillo-x2-2026-12-13/fence-caps.txt) is still here). Addresses, host names and serial numbers are not in it.
 
 **Short result (observed 2026-12-13).** The run did not start: both connectors read `disconnected`, so the harness stopped with `error scenario=rotate message="no connected output"` before any producer was started. No release fence was sent or received. `fence-caps` on `card1` (exit 0) lists `OUT_FENCE_PTR` and `IN_FENCE_FD`. I did not force a mode. The summary script prints `FAIL` because the log has no `producers` line; the harness's own reason is "no connected output", i.e. a missing sink, not a fence fault. Read the result as "no output, nothing measured".
 
@@ -94,7 +94,7 @@ No `fence_minus_flip_ns` or `kernel_fence_minus_flip_ns` figure exists for this 
 
 ## Raw files
 
-Directory [`release-producer-armadillo-x2-2026-12-13/`](release-producer-armadillo-x2-2026-12-13/). The work directory's name is replaced by `<work-dir>`.
+Directory `3ec4792b:docs/fences/release-producer-armadillo-x2-2026-12-13/` (the run's files were removed from the repository on 2026-12-21; only [`fence-caps.txt`](release-producer-armadillo-x2-2026-12-13/fence-caps.txt) is still here). The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

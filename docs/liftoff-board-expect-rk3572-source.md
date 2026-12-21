@@ -1,7 +1,5 @@
 # Expected verdicts on RK3572 VOP2 (Forlinx OK3572-C), from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-13 for item expect-rk3572 of the RK3572 libliftoff board cross-check (WP5-04 / WP5-06).
 **No board was used for this page, nothing was run, and no hardware claim is made.** It is a prediction read from
 repository pages and from the recorded observations they carry. The board run (tools/liftoff-crosscheck, real-device
@@ -22,7 +20,7 @@ Companion pages, same structure:
 ## 0. Provenance and tags
 
 - **Kernel.** The board ran the Forlinx vendor kernel `6.12.58` (observed 2026-12-12,
-  `board-regression-ok3572-c-2026-12-12.md`: driver `rockchip`,
+  `3ec4792b:docs/board-regression-ok3572-c-2026-12-12.md`: driver `rockchip`,
   connector `HDMI-A-1`, CRTC 94, 1920x1080, 20 modes). Its sources are not public
   ([`rk3572-display-source.md`](rk3572-display-source.md) Q2, read from source); the display tables below come from the
   Rockchip `develop-6.12` tree (6.12.69, commit `470f9dccbdc42e7b8a824d0a5c5640a10e9457d2`) as that page cites them.
@@ -31,8 +29,8 @@ Companion pages, same structure:
   source), so the RK3588 page's per-CRTC plane cap, which it read in mainline `rockchip_drm_vop2.c`, is **not** known
   for this kernel. Every transfer from the RK3588 page to this board is marked **inferred** below.
 - **Source pages used.** `RD` = [`rk3572-display-source.md`](rk3572-display-source.md) (windows, formats, modifiers,
-  zpos, scaling, video ports, Forlinx kernel), `RG` = `board-regression-ok3572-c-2026-12-12.md`
-  with its raw directory `board-regression/ok3572-c-2026-12-12/` (what was observed on 2026-12-12), `RK` = the RK3588
+  zpos, scaling, video ports, Forlinx kernel), `RG` = `3ec4792b:docs/board-regression-ok3572-c-2026-12-12.md`
+  with its raw directory `3ec4792b:docs/board-regression/ok3572-c-2026-12-12/` (what was observed on 2026-12-12), `RK` = the RK3588
   page above, which in turn cites its own source pages (ZP, WC, SC, ST, WA, WL, FM live there;
   I did not re-read any kernel or those pages). `tools/liftoff-crosscheck/src/real.rs` facts are the ones `RK` cites,
   read from source there and inferred to be unchanged.

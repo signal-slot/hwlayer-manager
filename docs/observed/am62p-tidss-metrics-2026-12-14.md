@@ -1,7 +1,5 @@
 # Board metrics: Toradex Verdin AM62P, A53 Linux `tidss` (am62p-tidss), 2026-12-14
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 > **Non-milestone figures.** These figures sit outside the milestones. They
 > say nothing about M1, M2 or M3. Nothing on this page counts toward M3 or
 > any other milestone. They are a board-side look at the performance metrics
@@ -60,7 +58,7 @@ no reboot happened in between. The plain form was used after the session;
 `--boot-id-before` with an equal id prints `NOT-UP` by design, see the
 capabilities page §2 step 5.)
 
-Raw files: `am62p-tidss-metrics-2026-12-14/`
+Raw files: `3ec4792b:docs/observed/am62p-tidss-metrics-2026-12-14/`
 (run logs and sampler output under `runs/`, `summary.txt`, `restore.log`,
 snapshots, `drm-info.txt`, `context.txt`, the container stop and restore
 records, `torizon-check.txt`, metric outputs). Board address, host name,
@@ -103,7 +101,7 @@ On the board, as the lease user (group `video`, no root), in one
 `display-state.sh`, `drm-holders.sh`, `drm-info.sh`, `cpu-clock-context.sh`,
 `proc-sample.sh`, `display-guard.sh`, `board-metrics-run.sh`, `m2scene` and
 the sampler adapter `sampler.sh`,
-an unchanged copy of `docs/observed/rk3588-metrics-2026-12-13/sampler.sh`):
+an unchanged copy of `3ec4792b:docs/observed/rk3588-metrics-2026-12-13/sampler.sh`):
 
     sh display-state.sh snapshot > before.txt
     sh drm-holders.sh > holders-before.txt
@@ -143,7 +141,7 @@ On the host (runbook steps 8 and 11), for K = 1, 2, 3:
     python3 -I scripts/frame-interval-metrics.py --refresh-hz 58.843 runs/run-K.log > runs/run-K.interval.txt
     python3 -I scripts/metrics-table.py runs/run-1.metrics.txt runs/run-2.metrics.txt runs/run-3.metrics.txt > metrics-table.txt
     python3 -I scripts/metrics-summary.py run-1.metrics.txt run-2.metrics.txt run-3.metrics.txt > metrics-summary.txt   # copies without the M-5.plane line, see finding A1
-    python3 -I docs/observed/rk3588-metrics-2026-12-13/summarise.py docs/observed/am62p-tidss-metrics-2026-12-14/runs > summary-figures.txt
+    python3 -I `3ec4792b:docs/observed/rk3588-metrics-2026-12-13/summarise.py` `3ec4792b:docs/observed/am62p-tidss-metrics-2026-12-14/runs/` > summary-figures.txt
 
 Every board file went through `scripts/redact-board-log.sh`, which changed
 none of them; the boot id in `torizon-check.txt` was replaced by
@@ -336,7 +334,7 @@ above, which is the plan's one exception to hard rule 1.
 Units stopped (from the `DISPLAY-GUARD stopped <unit>` lines): none; the
 guard printed `DISPLAY-GUARD none` (observed 2026-12-14).
 
-Restore log: `am62p-tidss-metrics-2026-12-14/restore.log`,
+Restore log: `3ec4792b:docs/observed/am62p-tidss-metrics-2026-12-14/restore.log`,
 as written:
 
 ```text
@@ -410,7 +408,7 @@ used (its adapter could not be reached) and no power switch was used
 ## Raw logs
 
 Raw logs are in
-`docs/observed/am62p-tidss-metrics-2026-12-14/`:
+`3ec4792b:docs/observed/am62p-tidss-metrics-2026-12-14/`:
 `runs/run-K.log` (m2scene output), `runs/run-K.proc` and `runs/run-K.hwm`
 (sampler), `runs/run-K.check.txt`, `runs/run-K.metrics.txt`,
 `runs/run-K.extra.txt`, `runs/run-K.interval.txt`, and at the top

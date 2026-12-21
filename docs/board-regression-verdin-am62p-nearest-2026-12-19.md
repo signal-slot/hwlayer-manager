@@ -1,7 +1,5 @@
 # Board regression run: Verdin AM62P (A53 Linux, tidss, Torizon OS), board camera, camera palette, nearest-palette judge, observed 2026-12-19
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the fourth X-05 board regression run on the Toradex Verdin AM62P, and the second on
 2026-12-19. The earlier run that day is
 [`board-regression-verdin-am62p-2026-12-19.md`](board-regression-verdin-am62p-2026-12-19.md). This

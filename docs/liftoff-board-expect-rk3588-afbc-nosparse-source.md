@@ -1,7 +1,5 @@
 # Prediction: the NanoPC-T6 AFBC composition-layer rerun without the SPARSE bit (modifier `0x0800000000000001`), 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Read-from-source prediction, written **before** the board run `nanopc-t6-afbc-nosparse`.
 The AFBC comp run of 2026-12-15 ([`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md)) used `0x0800000000000041` (AFBC 16x16 + SPARSE). The next run uses the modifier with no flag bit: `scripts/liftoff-frame-variant.sh --comp --comp-modifier 0x0800000000000001`. This page says what the kernel and `driver_real` should answer, so the run can confirm or contradict it.
 **Portability evidence only. No M1, M2 or M3 claim.** No board was touched for this page and nothing was run on a device. No speed claim is made.
@@ -21,7 +19,7 @@ Tags: **read from source** (file and lines), **observed** (a dated board page or
   - `DFB` = `drivers/gpu/drm/drm_framebuffer.c` (1238 lines).
 - Whether Armbian's build equals the tag byte for byte for these files is **inferred equal**; the Armbian VOP2 patches were read earlier ([`rk3588-armbian-vop2-patches.md`](rk3588-armbian-vop2-patches.md)), not again here.
 - `tools/liftoff-crosscheck/c/real/driver_real.c` at this tip: `afbc_block` (302-318), `comp_modifier_supported` (321-325), `afbc_layout` (339-355), `create_comp_fb` (741-795).
-- `tools/liftoff-crosscheck/fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt` lines 9-24 (the board's `IN_FORMATS`, observed 2026-12-13), and `docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp/` (`verbose-afbc/tally.txt`, `conditions-before.txt`).
+- `tools/liftoff-crosscheck/fixtures/rk3588-nanopc-t6-2026-12-13.probe.txt` lines 9-24 (the board's `IN_FORMATS`, observed 2026-12-13), and `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-afbc-comp/` (`verbose-afbc/tally.txt`, `conditions-before.txt`).
 
 ## 1. Result in one paragraph
 

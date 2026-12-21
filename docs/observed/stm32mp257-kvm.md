@@ -1,7 +1,5 @@
 # STM32MP257F-DK: KVM capture of the two-plane harness
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 > Note: this file was restored from `7a876efb^` after commit 7a876efb
 > deleted `docs/observed/`. The directory is in use again; commit 3c5eb198
 > restored the BCM2711 CM4 metrics page there, which is the precedent. The
@@ -305,7 +303,7 @@ Verdict: **capture fails.**
 Numbering: this file has seven rehearsal sections before this one (2026-11-28 four
 times, 2026-11-29, 2026-11-30 session D, 2026-12-08). The failed attempt of
 2026-12-11 20:48 UTC is recorded only on
-`../board-regression-stm32mp257f-dk-2026-12-11.md`
+`3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-11.md`
 ("KVM attempt (eighth failure)"). So this is the eighth section in this file and the
 ninth attempt overall.
 
@@ -350,7 +348,7 @@ Verdict: **capture fails** (ninth attempt overall).
 Numbering: this file has eight rehearsal sections before this one (the newest is
 "KVM rehearsal 2026-12-12 03:44 UTC (ninth overall)"), and the failed attempt of
 2026-12-11 20:48 UTC is recorded only on
-`../board-regression-stm32mp257f-dk-2026-12-11.md`.
+`3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-11.md`.
 So this is the ninth section in this file and the **tenth** attempt overall. The task
 that asked for it called it the eighth failure; that count predates the 2026-12-11
 and 2026-12-12 03:44 attempts. — read from this file and that page.
@@ -359,7 +357,7 @@ Host UTC time of the attempt: 2026-12-12 07:55:52 to 07:55:53 (`date -u` on the
 host just before and after; the board clock is not NTP-synchronised and is not
 used: it printed `Wed Dec  9 03:27:54 UTC 2026` at about the same time). It was
 made at the start of the X-05 regression rerun of
-`../board-regression-stm32mp257f-dk-2026-12-12.md`,
+`3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-12.md`,
 before Weston was stopped (Weston was running and owned the HDMI output).
 
 Access path tried: the NanoKVM's MCP server, leased for this item
@@ -397,7 +395,7 @@ Verdict: **capture fails** (tenth attempt overall).
 Numbering: ten attempts came before this one. This file has nine rehearsal sections
 before this one (the newest is "KVM rehearsal (2026-12-12) 07:55 UTC (tenth overall)"),
 and the failed attempt of 2026-12-11 20:48 UTC is recorded only on
-`../board-regression-stm32mp257f-dk-2026-12-11.md`.
+`3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-11.md`.
 So this is the tenth section in this file and the **eleventh** attempt overall. — read
 from this file and that page.
 
@@ -441,8 +439,8 @@ not attempted here.
 
 ### Comparison with KVM leases that capture
 
-Sources read: `docs/board-regression-nanopc-t6-2026-12-11.md` and `-2026-12-12.md`,
-`docs/board-regression-rpi5-2026-12-11.md` and `-2026-12-12.md` (the 2026-12-12 pages
+Sources read: `3ec4792b:docs/board-regression-nanopc-t6-2026-12-11.md` and `-2026-12-12.md`,
+`3ec4792b:docs/board-regression-rpi5-2026-12-11.md` and `-2026-12-12.md` (the 2026-12-12 pages
 re-read for this section; the 2026-12-11 pages were taken as summarised by
 `docs/kvm-capture-compare.md`), `docs/kvm-capture-compare.md`,
 `docs/stm32mp257-kvm-404-analysis.md`.

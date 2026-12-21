@@ -1,7 +1,5 @@
 # i.MX8M Plus HDMI TX: how "connected" and the EDID are decided (vendor 6.12), read from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Date: 2026-12-13. **Host only. No board was touched and nothing here was
 measured.** Every claim is tagged `read from source` (file, function and line
 at a pinned commit) or `inferred`. The only `observed` lines quote earlier
@@ -11,7 +9,7 @@ M2 or M3 claim.**
 Why it exists: on the Armadillo X2 `HDMI-A-1` was `connected` at
 1920x1080@60 on 2026-11-28 ([`imx8mp-x2-board.md`](imx8mp-x2-board.md)), and
 has read `disconnected` with a 0-byte EDID since 2026-12-08 (observed
-2026-12-11, `board-regression-armadillo-x2-2026-12-11.md`;
+2026-12-11, `3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`;
 observed 2026-12-13, [`fences/release-producer-armadillo-x2-2026-12-13.md`](fences/release-producer-armadillo-x2-2026-12-13.md)).
 This page says what the kernel code does between the HDMI pad and sysfs, so
 that the on-board checks at the end can tell the causes apart.
@@ -91,7 +89,7 @@ probe/IRQ and nothing re-read it". Section 7 check 1 separates the two.
 | EDID reading happens in `get_modes` (not in `detect`): `drm_edid_read_ddc()` first does a one-byte probe of address 0x50 with `drm_probe_ddc()` when the connector is not forced, and returns NULL if that fails. With `force == OFF` it returns NULL at once; with force ON it skips the probe and reads anyway | `dw-hdmi.c:2469-2498`, `:2512-2528`; `drivers/gpu/drm/drm_edid.c:2565-2578`, `:2671-2688` | read from source |
 | The internal DDC master waits `HZ/10` for each transfer, tries to unwedge, then returns `-EAGAIN` or `-EIO`; address 0x37 (DDC/CI) is refused with `-EOPNOTSUPP` | `dw-hdmi.c:334-356`, `:427-452` | read from source |
 | When `detect` reports `connected` but no EDID block is read, the probe helper adds the failsafe 1024x768 modes (not a 1920x1080 list). So a connected state with 0 EDID bytes would still show 1024x768 modes | `drm_probe_helper.c:647-652` | read from source |
-| Pattern seen on the board: `disconnected`, EDID 0 bytes, no modes, and `[drm] Cannot find any crtc or sizes` three times in the boot log | observed 2026-12-11 (`board-regression-armadillo-x2-2026-12-11.md`) | observed 2026-12-11 |
+| Pattern seen on the board: `disconnected`, EDID 0 bytes, no modes, and `[drm] Cannot find any crtc or sizes` three times in the boot log | observed 2026-12-11 (`3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`) | observed 2026-12-11 |
 | That pattern matches "detect said `disconnected` so the EDID was dropped without a DDC read", not "connected but the EDID read failed", because the second case would leave 1024x768 modes. The page did not record a DDC error line | inferred from `drm_probe_helper.c:639-652` and the 2026-12-11 observation | inferred |
 
 ## 5. `video=HDMI-A-1:e` and `video=HDMI-A-1:D`
@@ -133,7 +131,7 @@ Conditions that make `PHY_STAT0.HPD` read 0 or leave a stale cached
 | G | HDMI TX domain or PHY domain not powered | a bus fault or a failed probe: no `HDMI-A-1` connector would appear (section 6). Since `HDMI-A-1` exists, this is unlikely | inferred |
 | H | Probe-order problem (`hdmi_pavi` or the PHY clock not ready), the connector comes up in a half state | a deferred probe yields no connector at all. A connector that exists was created by a completed bind | read from source (`dw_hdmi-imx.c:269-277`, `:326-352`); the conclusion is inferred |
 | I | EDID read problem while HPD is high | not the pattern: it would show `connected` with 1024x768 failsafe modes (section 4) | read from source |
-| J | Wrong connector name or a harness that does not look at the right card | not a kernel cause; the sysfs reading `disconnected` on `card1-HDMI-A-1` was observed directly | observed 2026-12-11 (`board-regression-armadillo-x2-2026-12-11.md`); the other tool-side question is audited by a separate item |
+| J | Wrong connector name or a harness that does not look at the right card | not a kernel cause; the sysfs reading `disconnected` on `card1-HDMI-A-1` was observed directly | observed 2026-12-11 (`3ec4792b:docs/board-regression-armadillo-x2-2026-12-11.md`); the other tool-side question is audited by a separate item |
 
 What can be excluded from the source alone (inferred): the GPU, the Samsung
 PHY driver and the PVI/PAI blocks do not take part in the `connected` decision

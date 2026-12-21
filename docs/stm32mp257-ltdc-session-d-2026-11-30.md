@@ -4,7 +4,7 @@ Session D was the retry of the session C pictures
 ([stm32mp257-ltdc-session-c-2026-11-28.md](stm32mp257-ltdc-session-c-2026-11-28.md)):
 Q1 pixel colours, Q6 transforms on planes 34, 42 and 49, NV12 colours on
 plane 42 and plane-34 scaling, with the commands of
-[stm32mp257-session-c-runbook.md](stm32mp257-session-c-runbook.md). It is
+`3ec4792b:docs/stm32mp257-session-c-runbook.md`. It is
 portability evidence only and does not count toward M1, M2 or M3.
 
 **This session has no pictures.** The KVM capture gate failed, so no picture

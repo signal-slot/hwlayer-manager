@@ -1,7 +1,5 @@
 # Implicit-sync board run on STM32MP257F-DK (LTDC, `stm32-display`), observed 2026-12-12
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from [`implicit-sync.md`](implicit-sync.md)) on the
 STM32MP257F-DK (STM32MP257, ST `stm` LTDC), plan #425 item
@@ -20,7 +18,7 @@ timestamp (`kernel_fence_minus_flip_ns`): 120 frames, the kernel timestamp on
 all 120, median 472 ns over frames 1 to 119 (observed 2026-12-12). The screen
 was not observed.
 
-Evidence directory: `implicit-sync-stm32mp257f-dk-2026-12-12/`.
+Evidence directory: `3ec4792b:docs/fences/implicit-sync-stm32mp257f-dk-2026-12-12/`.
 
 | File | What |
 | --- | --- |

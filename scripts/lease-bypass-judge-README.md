@@ -1,10 +1,8 @@
 # lease-bypass-judge
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Does a DRM coexistence run depend on the kernel's DRM permission bypass? The
 OK3572-C vendor kernel carries `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y` (observed
-2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20.md`), so on that
+2026-12-20, `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`), so on that
 board a client that is **not** DRM master can still create a lease and still
 modeset. A session log cannot show that from the picture alone; this tool
 turns the debugfs `clients` tables of a session into one verdict line.
@@ -91,7 +89,7 @@ Three shapes are accepted, because the session logs carry all three:
 - the raw table (`cat /sys/kernel/debug/dri/0/clients`);
 - a `=== clients` section of a drm-lease-state-snapshot dump;
 - a `--- clients` section of a session log such as
-  `docs/observed/ok3572-c-coexistence-2026-12-20/session/case-a-order2.txt`.
+  `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/session/case-a-order2.txt`.
 
 A file may hold several tables; each becomes one `SNAPSHOT` line. A line such
 as `CLIENT dri=0   command  tgid dev master ...` (the holders section of a

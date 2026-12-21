@@ -1,9 +1,7 @@
 # Board regression rerun: Raspberry Pi 4 (BCM2711, vc4), no capture, observed 2026-12-21
 
-> Note, 2026-12-21: the raw logs, captures and pictures, and the superseded or internal pages, that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This is the third X-05 board regression run on the Raspberry Pi 4. It repeats
-`board-regression-rpi4-2026-12-12.md` at the
+`3ec4792b:docs/board-regression-rpi4-2026-12-12.md` at the
 current tip of `main` and compares the result with that run's baseline,
 `rpi4-2026-12-12.baseline`. It was made
 with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass

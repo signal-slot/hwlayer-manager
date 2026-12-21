@@ -1,10 +1,8 @@
 # Fake replay with the edge rule, Verdin AM62P frame file, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Status: **host fake-device results only**. Portability evidence only; no hardware claim, no M1, M2 or M3 claim. Tags: **host (2026-12-15)** = a figure this page's replay printed; **read from <page>** = a figure taken from that page, not measured here.
 
-Raw files: `docs/liftoff-fake-replay-edge-rule-verdin-am62p-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`). This extends `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`, which did not replay this file (`docs/liftoff-board-comparison-2026-12-14.md` §7.2).
+Raw files: `3ec4792b:docs/liftoff-fake-replay-edge-rule-verdin-am62p-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`). This extends `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`, which did not replay this file (`3ec4792b:docs/liftoff-board-comparison-2026-12-14.md` §7.2).
 
 ## 1. What was run
 

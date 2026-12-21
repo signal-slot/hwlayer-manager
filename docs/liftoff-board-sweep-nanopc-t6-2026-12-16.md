@@ -1,8 +1,6 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), the 570 generated sweep frames, TEST_ONLY, plain and AFBC composition layer (WP5-04, plan page 2026-12-16, session 2026-12-17)
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
-This page submits the generated sweep frames of `tools/liftoff-crosscheck/topologies/rk3588-nanopc-t6.xcheck` to the FriendlyElec NanoPC-T6. Every earlier NanoPC-T6 page used only the 35 hand-made frames. The host baseline of the same frames is [`liftoff-sweep-baseline-rk-stm-2026-12-16.md`](liftoff-sweep-baseline-rk-stm-2026-12-16.md) ("the baseline page"). The 35-frame comparison pages are [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) ("page `-b`"), [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md), [`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md) and [`liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md) ("the nosparse page").
+This page submits the generated sweep frames of `tools/liftoff-crosscheck/topologies/rk3588-nanopc-t6.xcheck` to the FriendlyElec NanoPC-T6. Every earlier NanoPC-T6 page used only the 35 hand-made frames. The host baseline of the same frames is [`liftoff-sweep-baseline-rk-stm-2026-12-16.md`](liftoff-sweep-baseline-rk-stm-2026-12-16.md) ("the baseline page"). The 35-frame comparison pages are `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-14-b.md` ("page `-b`"), [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md), [`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md) and [`liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md) ("the nosparse page").
 
 The file name carries the plan's date, 2026-12-16. The board session ran on **2026-12-17** from 08:37:28Z to 08:43:14Z (board UTC), so every board observation here is tagged **observed (nanopc-t6, 2026-12-17)**. Other tags: **read from source** means read in the named file; **inferred** means reasoning from those two kinds of evidence.
 
@@ -201,7 +199,7 @@ No compositor was running, so none was stopped or restarted. The display was nev
 
 ## 8. Raw files and hygiene
 
-`liftoff-board-sweep-nanopc-t6-2026-12-16/` contains:
+`3ec4792b:docs/liftoff-board-sweep-nanopc-t6-2026-12-16/` contains:
 - `run-a/<chunk>/` and `run-b/<chunk>/`: the runner's fetched files `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`, for each of the 14 chunks;
 - `sweep-a-stdout.txt` and `sweep-b-stdout.txt`: the runner and sweep stdout. `sweep-a-stderr.txt` and `sweep-b-stderr.txt` are empty;
 - `state-before.txt` and `state-after.txt`: the read-only board state;

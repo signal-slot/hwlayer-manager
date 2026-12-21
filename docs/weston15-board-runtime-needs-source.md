@@ -1,13 +1,11 @@
 # Patched Weston 15.0.2 on the OK3572-C: what it needs at run time beyond libraries
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Read-from-source note for the coming OK3572-C session (plan #474, WP5-07: patched Weston as a
 drm-lease-manager lessee on DSI-1, pixman renderer, run from a private prefix). Portability evidence only,
 never M1, M2 or M3. No board was touched; nothing was built or run.
 
 Tags: **read from source** (file:line at the pinned tag, read 2026-12-20), **observed 2026-12-20** (only
-what `docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md` / `preflight.txt` recorded),
+what `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md` / `preflight.txt` recorded),
 **inferred**, **not measured**. Anything that depends on the board's filesystem is **not measured** unless
 the preflight shows it.
 
@@ -105,7 +103,7 @@ Observed 2026-12-20: the factory `S49weston` runs `. /etc/profile; mkdir -p $XDG
 $XDG_RUNTIME_DIR` and then `/usr/bin/weston` (`preflight.txt:215-240`); the value of `XDG_RUNTIME_DIR`
 comes from `/etc/profile.d/weston.sh`, whose text was **not** captured (not measured). The 2026-12-20
 coexistence session used its own `XDG_RUNTIME_DIR=<workdir>/xdg` for a hand-started Weston
-(`docs/observed/ok3572-c-coexistence-2026-12-20.md`, rows "On the board" and "Hand-started Weston").
+(`3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`, rows "On the board" and "Hand-started Weston").
 
 Needed: a private directory the session user owns, `mkdir -p`, `chmod 0700`, on a filesystem that allows
 Unix sockets (a `tmpfs` or an ordinary directory; the board's `/tmp` type is **not measured**). Use a fixed

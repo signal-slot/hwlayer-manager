@@ -1,7 +1,5 @@
 # Armadillo-X2: why HDMI-A-1 shows no sink, observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 From 2026-12-08 on, every board run on the Armadillo-X2 (i.MX8M Plus, LCDIFv3,
 `imx-drm` on `card1`) stopped on "no connected output". This page records one
 diagnosis session on the board, its serial console and the NanoKVM on its HDMI
@@ -363,7 +361,7 @@ Status lines as printed, observed 2026-12-13:
 ## Files
 
 Raw records in
-`armadillo-x2-hdmi-no-sink-2026-12-13/`,
+`3ec4792b:docs/armadillo-x2-hdmi-no-sink-2026-12-13/`,
 each passed through `scripts/redact-board-log.sh` (no line changed) and
 checked with `scripts/check-no-board-secrets.sh`:
 

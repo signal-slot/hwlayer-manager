@@ -1,14 +1,12 @@
 # Armadillo-X2: SoW §10 scenarios A1-A6
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Scope: the SoW §10 hardware integration scenarios A1-A6
 ([`board-scenarios.md`](board-scenarios.md),
 [`linux-board-scenarios.md`](linux-board-scenarios.md)) on the Atmark
 Techno Armadillo-X2 (i.MX8M Plus, LCDIFv3). This is the SoW §5.3
 contrasting-design work. It is outside M1-M3 and counts toward none of M1,
 M2 or M3. The board note is [`imx8mp-x2-board.md`](imx8mp-x2-board.md); the
-run steps are in [`imx8mp-x2-scenarios-runbook.md`](imx8mp-x2-scenarios-runbook.md).
+run steps are in `3ec4792b:docs/imx8mp-x2-scenarios-runbook.md`.
 No address, host name or credential appears here.
 
 No milestone is claimed: none of M1, M2 or M3 is met by these rows, and the
@@ -21,7 +19,7 @@ first commit, and the KVM returned no frame. Every row is therefore *not
 runnable* on that date for that reason; the parts a single-primary target
 cannot express are listed per row as before. Tags: *observed 2026-12-08*
 is this session (records in
-`observed/imx8mp-x2-scenarios-2026-12-08/`);
+`3ec4792b:docs/observed/imx8mp-x2-scenarios-2026-12-08/`);
 *inferred from host tests* means the recorded 2026-11-28 capabilities
 were planned on the host (no board commit, no picture); *read from source*
 means read from the files named. The *observed 2026-11-28* facts used are

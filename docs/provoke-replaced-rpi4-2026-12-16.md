@@ -1,7 +1,5 @@
 # Existing provoke routes with `--trace` on the Raspberry Pi 4 (vc4), baseline, observed 2026-12-16
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Plan #463, item rpi4-old-route. Goal context: open-issues X-03 / SoW §10-4 needs a board
 trace with an engine `CETRACE v=1 ev=dropped ... reason=replaced` line
 (`DropReason::Replaced`). This page records what the routes the harness **already has**
@@ -124,7 +122,7 @@ The same reasons as on the RPi5 ([`provoke-replaced-rpi5-2026-12-16.md`](provoke
 
 ## Files
 
-`provoke-replaced-rpi4-2026-12-16/`: `runner.txt`
+`3ec4792b:docs/provoke-replaced-rpi4-2026-12-16/`: `runner.txt`
 and per run `PROVOKE-<name>/` with `result.txt`, the harness log, the raw trace and the
 `.trace-check` output, all passed through `scripts/redact-board-log.sh` (no byte changed).
 The latch-timeout log and trace (333042 and 2284928 bytes) are kept gzipped

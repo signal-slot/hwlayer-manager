@@ -1,7 +1,5 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), leads session L-e, L-c, GETFB2 and frames 14-16, 2026-12-15
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 This page answers four leads of [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md) ("the 2026-12-15 page") §8 on the same FriendlyElec NanoPC-T6, kernel and frame file:
 
 1. **L-e, `liftoff-modeset on`** (§2): the board frame file with the modeset opt-in, alone and with the composition layer, plus a copy of it retargeted to the inactive CRTC 82;
@@ -15,7 +13,7 @@ It ran on 2026-12-15 from 11:43:03Z to 11:46:46Z (board UTC), all in one boot, w
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** No speed advantage of either planner is claimed; the timings compare libliftoff with itself across runs and builds.
 
-Raw files are in `liftoff-board-nanopc-t6-2026-12-15-leads/`:
+Raw files are in `3ec4792b:docs/liftoff-board-nanopc-t6-2026-12-15-leads/`:
 - `run-modeset/`, `run-modeset-comp/`, `run-modeset-crtc82/`, `run-scaled-range/`, `run-scaled-range-crtc81/`, `run-plain-1/` … `run-plain-6/`, `run-plain-cd0ec411-1/` … `-3/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt` and `before.txt` (board UTC, uptime, btime, boot-id prefix, load, CPU frequencies and the build commit, just before the run);
 - `verbose-plain-f14-f16/`, `verbose-scaled-range-crtc81/`: `liftoff.out`, `driver.err` (libliftoff debug log), `session.txt`, `before.txt`; the first also holds the trimmed frame file;
 - `getfb2/`: `getfb2_probe.c` (the probe source, a session artefact), `probe.out`, `probe.err` (empty), `session.txt`, `before.txt`;

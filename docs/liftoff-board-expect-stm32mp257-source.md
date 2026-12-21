@@ -1,7 +1,5 @@
 # Expected verdicts on ST LTDC (STM32MP257F-DK), from source
 
-> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Written 2026-12-13 for item expect-stm32mp257 of plan 436, the first real-kernel libliftoff cross-check
 (WP5-04 / WP5-06) on the STM32MP257F-DK: LTDC display controller, DSI to an ADV7535 HDMI bridge.
 **This page predicts from repository pages and from the observations they record. No board was used for it,
@@ -24,14 +22,14 @@ so and is conditional. The companion pages use the same structure:
 
 - **Kernel.** The board reports `6.6.129` (`uname -r`, observed 2026-12-08, 2026-12-11 and 2026-12-12:
   [`stm32mp257-board-scenarios-2026-12-08.md`](stm32mp257-board-scenarios-2026-12-08.md),
-  `board-regression-stm32mp257f-dk-2026-12-11.md`). The LTDC
+  `3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-11.md`). The LTDC
   source pages read ST's `v6.6-stm32mp` at `548f960c059bc4b9165cb69895fd67551f6061ca` (tag `v6.6-stm32mp-r3.1`,
   the OpenSTLinux 6.6.129 recipe's `SRCREV`, [`stm32mp257-kernel-config-source.md`](stm32mp257-kernel-config-source.md)).
   Some pages read ST `v6.18-stm32mp` (`3056405e`) or mainline `v6.18`; they found the plane path the same
   as 6.6 apart from line numbers ([`stm32mp257-ltdc-source-full.md`](stm32mp257-ltdc-source-full.md), "ST 6.6
   note"). That the board's `ltdc.c` equals `548f960c` is **inferred**.
 - **Display path and mode.** `driver stm`, connector `HDMI-A-1`, CRTC 41, current `1920x1080@60`, 10 modes
-  (observed 2026-12-12, `board-regression-stm32mp257f-dk-2026-12-12.md`).
+  (observed 2026-12-12, `3ec4792b:docs/board-regression-stm32mp257f-dk-2026-12-12.md`).
   LTDC to DSI to the ADV7535 to `hdmi-connector`
   ([`stm32mp257-dk-dt-display-source.md`](stm32mp257-dk-dt-display-source.md),
   [`stm32mp257-adv7535-bridge-source.md`](stm32mp257-adv7535-bridge-source.md),

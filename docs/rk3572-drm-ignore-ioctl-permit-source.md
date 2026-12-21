@@ -7,7 +7,7 @@ Tags: **read from source (file, commit)**, **inferred**, **observed 2026-12-20**
 ## 1. What was read
 
 - Tree: `https://github.com/rockchip-linux/kernel`, branch `develop-6.1`, sparse shallow clone limited to `drivers/gpu/drm` and `include/uapi/drm` (the clone also carries the top-level files, e.g. `Makefile`). Commit **`77168c8d5ab82399f65a80e9f807b50ba37cf483`** (committed 2026-07-29, `Makefile` says 6.1.172). Read from source (this commit), 2026-12-20.
-- **Pin caveat.** This is the public branch tip, not the exact build on the OK3572-C. The 12-20 page names no vendor commit for the board kernel, and no Forlinx kernel was read. That the board's `drm_ioctl.c` equals this one is **not measured**; the match is **inferred** from the option name being identical (including the typo "IOTCL") to what the board's `/proc/config.gz` showed (observed 2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20.md`).
+- **Pin caveat.** This is the public branch tip, not the exact build on the OK3572-C. The 12-20 page names no vendor commit for the board kernel, and no Forlinx kernel was read. That the board's `drm_ioctl.c` equals this one is **not measured**; the match is **inferred** from the option name being identical (including the typo "IOTCL") to what the board's `/proc/config.gz` showed (observed 2026-12-20, `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20.md`).
 - Upstream-derived files read in the same tree: `drivers/gpu/drm/drm_ioctl.c`, `drm_lease.c`, `drm_auth.c`, `drm_mode_object.c`, `drm_framebuffer.c`.
 
 ## 2. Where the option appears

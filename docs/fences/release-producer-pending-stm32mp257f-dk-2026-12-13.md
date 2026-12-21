@@ -1,10 +1,8 @@
 # Pending release-fence producer run on stm32mp257f-dk (STM32MP257F, LTDC), observed 2026-12-13
 
-> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
-
 Run of the external-producer release-fence path (X-10 item (4)) on one board: `drm-harness --producers external` sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`, and the producer waits for it to become readable before it draws into that buffer again. All figures below are observed 2026-12-13. This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: `release-producer-pending-stm32mp257f-dk-2026-12-13/`.
+Evidence directory: `3ec4792b:docs/fences/release-producer-pending-stm32mp257f-dk-2026-12-13/`.
 
 ## What was run
 
@@ -98,7 +96,7 @@ From the summary, observed 2026-12-13: the `--early-release` run's summary verdi
 
 ## Raw files
 
-Directory `release-producer-pending-stm32mp257f-dk-2026-12-13/`:
+Directory `3ec4792b:docs/fences/release-producer-pending-stm32mp257f-dk-2026-12-13/`:
 
 | File | What |
 | --- | --- |
