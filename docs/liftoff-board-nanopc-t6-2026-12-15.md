@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), repeated fixed-harness runs, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page follows up the leads of [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) §11 ("the T6-c page"):
 - **apply times of frames 14-16**: the T6-c plain run took 6.05 / 6.29 / 10.94 ms in libliftoff's `apply` (single samples), outside the range of the 21 runner runs of [`liftoff-board-nanopc-t6-2026-12-14.md`](liftoff-board-nanopc-t6-2026-12-14.md) ("the 2026-12-14 page"). This session repeats the plain run **8 times in one boot** to tell a slow boot from noise (§4);
 - **composition layer**: one comp run as on the T6-c page (§3), plus one `driver_real --verbose` run of the comp copy restricted to frames 14 and 34, to check T6-c §5.2 against libliftoff's own debug log (§5).
@@ -10,7 +12,7 @@ It ran on the same FriendlyElec NanoPC-T6, kernel and frame file, on 2026-12-15 
 
 The result describes one device, one kernel and one boot. **It is portability evidence only and says nothing about M1, M2 or M3. No milestone claim is made, and no hardware milestone is claimed.** No speed advantage of either planner is claimed; the timings below compare libliftoff with itself across boots and runs.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-15/`](liftoff-board-nanopc-t6-2026-12-15/):
+Raw files are in `liftoff-board-nanopc-t6-2026-12-15/`:
 - `run-plain-1/` … `run-plain-8/`, `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt` (empty), `script-exit.txt` and `before.txt` (board UTC time, load and CPU frequencies just before the run);
 - `verbose-comp/`: `nanopc-t6-rk3588-comp-f14-f34.xcheck` (the trimmed comp file), `liftoff.out`, `driver.err` (the libliftoff debug log, 2543 lines) and `session.txt`;
 - `conditions-before.txt`, `conditions-after.txt`: read-only board state around the session; `display-stop.txt`, `display-restore.txt`: `scripts/display-guard.sh` around the session;

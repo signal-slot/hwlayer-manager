@@ -1,5 +1,7 @@
 # WP5-07 on the OK3572-C with Weston as a drm-lease-manager lessee: board-session runbook
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a **step list for a later board session**. Written 2026-12-20 on the host. **Nothing in it was run for
 this page**: no board was accessed, and every step is **not observed** until a dated record under
 `docs/observed/ok3572-c-coexistence-<date>/` says otherwise. It is portability evidence for WP5-07 in
@@ -32,7 +34,7 @@ user, serial path, credential or farm id goes into any file, log or commit.
 
 | Fact | Tag | Source |
 |---|---|---|
-| The board's factory Weston `14.0.2` has no lease client; the AGL patches do not apply to it. The case needs a Weston 15.0.x with the AGL patches, built on the host | read from source (docs); observed 2026-12-20 for the image | [`weston-14.0.2-lease-client-source.md`](weston-14.0.2-lease-client-source.md), [`observed/ok3572-c-coexistence-2026-12-20/preflight.md`](observed/ok3572-c-coexistence-2026-12-20/preflight.md) |
+| The board's factory Weston `14.0.2` has no lease client; the AGL patches do not apply to it. The case needs a Weston 15.0.x with the AGL patches, built on the host | read from source (docs); observed 2026-12-20 for the image | [`weston-14.0.2-lease-client-source.md`](weston-14.0.2-lease-client-source.md), `observed/ok3572-c-coexistence-2026-12-20/preflight.md` |
 | Buildroot ships neither `libdlmclient` nor the daemon, so the lessee is "blocked by the image, not in principle": both come from the private prefix | read from source | [`buildroot-weston-lease-source.md`](buildroot-weston-lease-source.md) |
 | AGL patch 0002 adds `--drm-lease=<name>` to Weston's DRM backend loader; the name is the dlm lease name; the fd goes through `libdlmclient` into `config.device_fd` and is imported by `import_drm_device_fd()` | read from source (2026-11-29) | [`agl-drm-lease-patches-source.md`](agl-drm-lease-patches-source.md) rows 5, 8, 12 |
 | The launcher is bypassed for the imported fd (row 13). **A wrong or unobtainable lease name does not stop Weston: `device_fd` stays below 0 and Weston falls back to the normal device search, i.e. opens `card0` itself** (row 14). A NULL lease may read an uninitialised fd (row 15); **the build's `drm_fd = -1` fix makes the failed lease return -1, so with this prefix it does fall back to `card0`**; fd 0 counts as "not set" (row 16) | read from source (2026-11-29); consequence inferred | same note; fix: [`weston-lease-aarch64.md`](weston-lease-aarch64.md) section 1 |

@@ -1,8 +1,10 @@
 # WP5 compositor trial on the NanoPC-T6: read-only look, observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Step 2 of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) (§5.B.1
 adapted to the NanoPC-T6, RK3588/VOP2). Raw output:
-[`wp5-trial-nanopc-t6-look-2026-12-19.txt`](wp5-trial-nanopc-t6-look-2026-12-19.txt),
+`wp5-trial-nanopc-t6-look-2026-12-19.txt`,
 taken over ssh under the board lease at repository commit `48b25535`. Nothing was
 changed: no unit started, stopped or edited, nothing installed, no DRM commit.
 
@@ -17,7 +19,7 @@ only; nothing here counts toward M1-M3.
 
 **Premise correction.** The plan says the units `weston`, `seatd-weston` and
 `weston-graphical-session` are "installed but inactive", citing
-[`conditions-before.txt`](liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt)
+`conditions-before.txt`
 and [`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md).
 Those records only contain `systemctl is-active` output ("unit weston inactive"),
 and `is-active` prints `inactive` for a unit that does not exist, so they never

@@ -1,6 +1,8 @@
 # WP5 compositor scout: OK3572-C (RK3572, VOP2), 2026-12-19
 
-Read-only look over ssh as root. Nothing was started, stopped, installed or edited; no DRM commit, no harness run. Raw output (redacted with `scripts/redact-board-log.sh`): [wp5-compositor-scout-ok3572-2026-12-19.txt](wp5-compositor-scout-ok3572-2026-12-19.txt).
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Read-only look over ssh as root. Nothing was started, stopped, installed or edited; no DRM commit, no harness run. Raw output (redacted with `scripts/redact-board-log.sh`): `wp5-compositor-scout-ok3572-2026-12-19.txt`.
 
 **Verdict: Weston 14.0.2 running (started by init script `/etc/init.d/S49weston`; no systemd manager on the image: no systemctl, only an empty-looking `/usr/lib/systemd/user`).**
 

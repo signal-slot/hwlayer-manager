@@ -1,5 +1,7 @@
 # Out-fence board run on Raspberry Pi 5 (BCM2712, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First board run of the `OUT_FENCE_PTR` release-fence path (X-10 item (4) of
 [`../open-issues.md`](../open-issues.md); request in
 [`out-fence-request.md`](out-fence-request.md) §7), on the Raspberry Pi 5.
@@ -7,7 +9,7 @@ Every figure below is observed 2026-12-12 (board `date -u` 15:07Z, taken
 before the run) unless tagged otherwise. This is portability evidence only
 and claims none of M1 to M3.
 
-Raw output directory: [`out-fence-rpi5-2026-12-12/`](out-fence-rpi5-2026-12-12/).
+Raw output directory: `out-fence-rpi5-2026-12-12/`.
 
 VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences seen (times reported, not judged)
 

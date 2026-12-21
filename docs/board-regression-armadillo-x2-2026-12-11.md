@@ -1,5 +1,7 @@
 # Board regression run: Armadillo-X2 (i.MX8M Plus, LCDIFv3), no HDMI sink detected, observed 2026-12-11
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the Atmark Techno Armadillo-X2. It was
 made with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and
 pass rule: [`board-regression.md`](board-regression.md); wrapper:
@@ -40,7 +42,7 @@ Tags: **observed 2026-12-11** (seen in this run; board `date -u`), **observed
 | User | root over ssh (the board has no sudo) | observed 2026-12-11 |
 | Capture | the leased NanoKVM on HDMI. All three screenshot calls (before the run, during the run, after the restore) returned the error `failed to capture screenshot`. The run was judged with `--capture none` | observed 2026-12-11 |
 | Board time of the run | 21:27:23 (guard stop) to 21:28:51 UTC (work directory removed); the board had been up 18 minutes, same boot id before and after | observed 2026-12-11 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp`. `scripts/x2-board-cleanup.sh` removed its 46 files (`removed 46, missing 0`), then the directories were removed with `rmdir`. Afterwards `/tmp` held exactly the entries listed before the run, including the kept `yakogl-kexec` directory, which was not touched ([`board-after.txt`](board-regression/armadillo-x2-2026-12-11/board-after.txt)) | observed 2026-12-11 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp`. `scripts/x2-board-cleanup.sh` removed its 46 files (`removed 46, missing 0`), then the directories were removed with `rmdir`. Afterwards `/tmp` held exactly the entries listed before the run, including the kept `yakogl-kexec` directory, which was not touched (`board-after.txt`) | observed 2026-12-11 |
 
 No package was installed and no module was loaded. The board was not rebooted, and no
 boot-chain, U-Boot environment or kernel command-line change was made. No DRM, udev or
@@ -53,7 +55,7 @@ The board runs OpenRC and has no `systemctl`, no display manager and no composit
 (the default runlevel lists no display service). `display-guard.sh` detects units with
 `systemctl is-active`, so it found nothing to stop and had nothing to restore. Verbatim,
 observed 2026-12-11
-([`display-stop.txt`](board-regression/armadillo-x2-2026-12-11/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/armadillo-x2-2026-12-11/display-restore.txt)):
 
 ```
@@ -157,7 +159,7 @@ judge exit 1
 ```
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/armadillo-x2-2026-12-11/runner.txt)), observed 2026-12-11:
+(`runner.txt`), observed 2026-12-11:
 
 ```
 A1 startup FAIL host_start=2026-12-11T21:27:28Z host_end=2026-12-11T21:27:28Z host_seconds=0
@@ -235,7 +237,7 @@ result.
 - `display-stop.txt` and `display-restore.txt`;
 - `board-after.txt` (`/tmp` after cleanup);
 - the bundle
-  [`scenarios-2026-12-11-regression-imx8mp.txt`](board-regression/armadillo-x2-2026-12-11/scenarios-2026-12-11-regression-imx8mp.txt),
+  `scenarios-2026-12-11-regression-imx8mp.txt`,
   made by `board-regression.sh bundle --soc imx8mp`, with every row's `result.txt`,
   kernel `6.12.105-0-at` and a relative command line.
 

@@ -1,5 +1,7 @@
 # Board regression run: STM32MP257F-DK (STM32MP257, LTDC), no capture, observed 2026-12-11
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the STM32MP257F-DK. It was made with
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass
 rule: [`board-regression.md`](board-regression.md); wrapper:
@@ -60,7 +62,7 @@ The task allowed one KVM capture attempt before the run. Observed 2026-12-11:
 | Capture | none: the KVM attempt failed (see above), so no `--hook` was given | observed 2026-12-11 |
 | Host times (UTC) | files copied 20:48:52; display stop about 20:48:55; runner 20:49:03-20:50:12; restore about 20:50:15; work directory removed about 20:50:25 | observed 2026-12-11 |
 | Board clock | not NTP-synchronised: it printed `Tue Dec 8 16:20:11 UTC 2026` when the host said 2026-12-11 20:48:11, 3 days 4 h 28 min behind. The `host_start=`/`host_end=` values in `result.txt` and `runner.txt` (2026-12-08T16:20:57Z-16:22:06Z) are the board clock's, not the day of the run | observed 2026-12-11 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` was listed before the run (10 entries besides `.` and `..`). Right after cleanup it held the same entries except `demo_launcher.lock`, which the ST demo launcher removes when Weston stops; at 16:23:01 board time, with Weston back, the lock was there again and `/tmp` matched the list from before ([`board-after.txt`](board-regression/stm32mp257f-dk-2026-12-11/board-after.txt) is the list right after cleanup) | observed 2026-12-11 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` was listed before the run (10 entries besides `.` and `..`). Right after cleanup it held the same entries except `demo_launcher.lock`, which the ST demo launcher removes when Weston stops; at 16:23:01 board time, with Weston back, the lock was there again and `/tmp` matched the list from before (`board-after.txt` is the list right after cleanup) | observed 2026-12-11 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, on the board or on any farm
@@ -77,7 +79,7 @@ Weston. `weston-graphical-session` and `seatd-weston` are not in the guard's
 candidate list, so they were recorded in the same STATEFILE by hand (unit written
 first, then `systemctl stop`), so that `display-guard.sh restore` starts and checks
 them as well. Verbatim, observed 2026-12-11
-([`display-stop.txt`](board-regression/stm32mp257f-dk-2026-12-11/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/stm32mp257f-dk-2026-12-11/display-restore.txt);
 board-clock times):
 
@@ -194,7 +196,7 @@ Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`).
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/stm32mp257f-dk-2026-12-11/runner.txt); board-clock
+(`runner.txt`; board-clock
 times), observed 2026-12-11:
 
 ```
@@ -288,7 +290,7 @@ observed 2026-12-11 compared with observed 2026-12-08.
 - `display-stop.txt` and `display-restore.txt`;
 - `board-after.txt` (`/tmp` and the three units' `is-active` after cleanup);
 - the bundle
-  [`scenarios-2026-12-11-regression-stm32mp257.txt`](board-regression/stm32mp257f-dk-2026-12-11/scenarios-2026-12-11-regression-stm32mp257.txt),
+  `scenarios-2026-12-11-regression-stm32mp257.txt`,
   with every row's `result.txt`, kernel `6.6.129` and a relative command line.
 
 Every file was passed through `scripts/redact-board-log.sh` and none changed.
@@ -296,7 +298,7 @@ Every file was passed through `scripts/redact-board-log.sh` and none changed.
 `check-no-board-secrets: clean (files)`. The bundle step ran its own secrets check
 and passed. One file is not committed because of its size: `A2/rotate.trace`
 (1119924 bytes); its sha256, size and line count are in
-[`omitted-files.sha256.txt`](board-regression/stm32mp257f-dk-2026-12-11/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The `A2/rotate.trace-check` counts are those of the full file. — observed 2026-12-11.
 
 ## Defects seen (described, not fixed)

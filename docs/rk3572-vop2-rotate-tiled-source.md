@@ -1,5 +1,7 @@
 # RK3572 VOP2: rotation and reflection with tiled and RFBC buffers, and the plane format-count limit (finding C2, read from source, 2026-12-20)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read 2026-12-20 on a host. No board was used and no device was touched. This note is the
 source reading that finding C2 of
 [`rk3572-ok3572c.xcheck`](../crates/composition-fake/tests/data/trial-scenes/rk3572-ok3572c.xcheck)

@@ -1,8 +1,10 @@
 # WP5 compositor trial on the Raspberry Pi 5, 2026-12-20: advice and kernel TEST_ONLY per scene, Weston blocked by image
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Record of the compositor trial of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) (§4 table, §6 evidence) on the Raspberry Pi 5 (BCM2712, vc4/HVS6), for the part that can run on this image, done as the NanoPC-T6 record [`wp5-trial-nanopc-t6-2026-12-19.md`](wp5-trial-nanopc-t6-2026-12-19.md) did it. Per scene: what `composition_core::advise` advises (`trial_advise`, [`wp5-trial-advise.md`](wp5-trial-advise.md)) and the kernel's atomic `TEST_ONLY` verdict on that advice. **The Weston column is blocked by image**: the board has no compositor (observed 2026-12-19 in [`wp5-trial-rpi5-2026-12-19.md`](wp5-trial-rpi5-2026-12-19.md), and the unit states read again on 2026-12-20, §5), and nothing was installed (plan §7). The farm-owner request for a compositor is [`wp5-rpi5-compositor-request.md`](wp5-rpi5-compositor-request.md).
 
-Raw files: [`wp5-trial-rpi5-testonly-2026-12-20/`](wp5-trial-rpi5-testonly-2026-12-20/). Tags: **observed 2026-12-20** (seen on the board in this session, board UTC 09:03:44 to 09:05:07), **read from source**, **inferred**, **not measured**. Portability evidence only: nothing here counts toward M1, M2 or M3, and no timing is claimed (the `*_ns` fields of the raw files are run context only).
+Raw files: `wp5-trial-rpi5-testonly-2026-12-20/`. Tags: **observed 2026-12-20** (seen on the board in this session, board UTC 09:03:44 to 09:05:07), **read from source**, **inferred**, **not measured**. Portability evidence only: nothing here counts toward M1, M2 or M3, and no timing is claimed (the `*_ns` fields of the raw files are run context only).
 
 ## 1. Result (observed 2026-12-20)
 
@@ -76,7 +78,7 @@ unit weston-graphical-session missing
 
 `before/systemctl-show.txt` (equal to `after/`): `weston`, `seatd`, `seatd-weston`, `weston-graphical-session`, `greetd`, `lightdm`, `gdm` each `LoadState=not-found`, `ActiveState=inactive`, `SubState=dead`; `getty@tty1` `loaded`, `active`, `running`, `enabled`. `before/dev-dri.txt` (equal to `after/`): `card0`, `card1`, `renderD128`, `by-path`; no holder.
 
-The compare ([`compare.txt`](wp5-trial-rpi5-testonly-2026-12-20/compare.txt), run on the host on the fetched, redacted files):
+The compare (`compare.txt`, run on the host on the fetched, redacted files):
 
 ```
 $ diff -u before/units-snapshot.txt after/units-snapshot.txt

@@ -1,5 +1,7 @@
 # build-libseat-aarch64.sh
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Cross-builds libseat and the `seatd` server from seatd at a pinned commit for aarch64 Linux (glibc), into a private prefix. A Weston 15 build for the OK3572-C needs libseat (`libweston/meson.build` at 15.0.0 has `dependency('libseat', version: '>= 0.4')` when the DRM backend is on; read from source). The board has no seatd and no systemd-logind (observed 2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`). Details, pins, hashes and the glibc comparison: [`docs/libseat-aarch64.md`](../docs/libseat-aarch64.md).
 
 ```sh

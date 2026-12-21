@@ -1,10 +1,12 @@
 # libliftoff comp rerun with a larger driver timeout: Raspberry Pi 5 (BCM2712 / HVS6, vc4), 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page follows up the lead in section 9 of [`liftoff-board-comparison-2026-12-15.md`](liftoff-board-comparison-2026-12-15.md) and section 6 of [`liftoff-board-rpi5-2026-12-15.md`](liftoff-board-rpi5-2026-12-15.md) (cited as "the first 2026-12-15 page"; neither is edited here): the comp run there ran into the driver's 60 s timeout on frame 16, and frame 24 changed class. The prediction it is read against is section 6 of [`liftoff-board-expect-bcm2712-comp-source.md`](liftoff-board-expect-bcm2712-comp-source.md).
 
 **The result describes one device, one kernel and one boot. It is portability evidence only. It makes no M1, M2 or M3 claim, and no hardware milestone is claimed. No speed advantage of either planner is claimed.**
 
-Raw files are in [`liftoff-board-rpi5-comp-timeout-2026-12-15/`](liftoff-board-rpi5-comp-timeout-2026-12-15/).
+Raw files are in `liftoff-board-rpi5-comp-timeout-2026-12-15/`.
 
 ## 1. Result in short
 

@@ -1,5 +1,7 @@
 # Fake replay of the NanoPC-T6 frame file with the non-SPARSE AFBC composition modifier, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: **host fake-model results only**. Tag for every figure on this page: **observed (host fake driver, 2026-12-15)** = a line the fake libliftoff driver (or the host build of the layout arithmetic) printed in this replay. It is the fake model's answer, not a board prediction and not a board observation. No hardware claim; nothing is claimed for M1, M2 or M3. Portability evidence only.
 
 Raw files: `docs/liftoff-fake-replay-afbc-nosparse-rk3588-2026-12-15/` (`commands.sh` holds the exact commands; `frames/comp-nosparse.xcheck` the input copy; `comp-nosparse/` the `liftoff-crosscheck run` output; `driver-accept-all/` the driver's own output; `layout/` the layout arithmetic).

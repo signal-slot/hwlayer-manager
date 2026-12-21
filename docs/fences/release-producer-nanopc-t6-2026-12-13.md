@@ -1,8 +1,10 @@
 # Release-fence producer run on nanopc-t6 (RK3588, VOP2), observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First board run of the external-producer release-fence path (X-10 item (4)) on the NanoPC-T6 (RK3588, rockchip VOP2), plan #426, item `board-nanopc-t6`. With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`, and the producer waits for it to become readable before it draws into that buffer again. All figures below are observed 2026-12-13 (board `date -u` 2026-12-13). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-nanopc-t6-2026-12-13/`](release-producer-nanopc-t6-2026-12-13/). Addresses, host names and serial numbers are not in it.
+Evidence directory: `release-producer-nanopc-t6-2026-12-13/`. Addresses, host names and serial numbers are not in it.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`. The harness sent 1198 release fences and the producers received all 1198. Each one was already signalled when it arrived. 1194 were waited on before the redraw and all of those were signalled. No buffer got two fences and none was released twice. `fence-caps` and `out-fence-timing` were run alongside and are in their own section below.
 
@@ -106,7 +108,7 @@ All 1198 fences were already signalled on receipt. By the time the harness passe
 
 ## Raw files
 
-Directory [`release-producer-nanopc-t6-2026-12-13/`](release-producer-nanopc-t6-2026-12-13/). The work directory's name is replaced by `<work-dir>`.
+Directory `release-producer-nanopc-t6-2026-12-13/`. The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

@@ -1,5 +1,7 @@
 # check-am62p-dss-regdump-decodes
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 `scripts/check-am62p-dss-regdump-decodes.sh <dir>` answers one question on the
 host: are the committed `decode-*` files still what
 `scripts/am62p-dss-regs.py` prints for the `regdump-*` files next to them? A
@@ -10,7 +12,7 @@ re-runs the parser and says which files no longer match.
 Self-test: `sh scripts/check-am62p-dss-regdump-decodes.test.sh`.
 
 ```
-sh scripts/check-am62p-dss-regdump-decodes.sh docs/am62p-dss-regdump-2026-12-16
+sh scripts/check-am62p-dss-regdump-decodes.sh <regdump-dir>
 ```
 
 Host only: it reads text, runs `python3 -I scripts/am62p-dss-regs.py` and writes
@@ -19,8 +21,9 @@ address, host name or credential. Needs POSIX sh and python3 (standard library).
 
 ## Input
 
-`<dir>` is a directory of a dated regdump page's raw files, for example
-`docs/am62p-dss-regdump-2026-12-16/`. Names pair up by the part between the
+`<dir>` is a directory of a dated regdump page's raw files (the one of
+2026-12-16, `docs/am62p-dss-regdump-2026-12-16/`, is in the git history only).
+Names pair up by the part between the
 prefix and `.txt` / `.json`:
 
 | file | meaning |

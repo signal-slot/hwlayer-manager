@@ -1,5 +1,7 @@
 # Generated sweep frames on the reTerminal CM4 (BCM2711, vc4), TEST_ONLY, plain and comp, 2026-12-16
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page submits the generated sweep frames of the reTerminal topology (`tools/liftoff-crosscheck/topologies/bcm2711-reterminal.xcheck`, 852 frames in 22 chunk files) to the Seeed reTerminal (Compute Module 4, vc4 KMS), `TEST_ONLY` only, through the Rust planners (`liftoff-crosscheck real`) and the C `driver_real` (libliftoff c4226a7). It is the reTerminal item of WP5-04 "the generated frames on a board" (`docs/open-issues.md`) and replaces an earlier attempt on this board that never finished. The page name carries the plan's date 2026-12-16; the board work ran on **2026-12-17** (UTC), so every board observation is tagged `observed (reterminal, 2026-12-17)`.
 
 **It is portability evidence only, outside milestones M1-M3. No M1, M2 or M3 claim is made, and no hardware milestone is claimed.** Only `TEST_ONLY` commits were sent; nothing was committed to the display.
@@ -8,7 +10,7 @@ Tags: **observed (reterminal, 2026-12-17)** for board results; **observed host (
 
 **Verdict lines.** Both passes ended with `restore: ok` and `run: ok` (§3); no chunk hit the wall-clock limit and none was left unrun. **`restore: ok`**: the board was found and left with no harness process, no work directory and its display unit (`slint-launcher`) inactive and disabled, as the 35-frame page found it (§2).
 
-Raw files are in [`liftoff-board-sweep-reterminal-2026-12-16/`](liftoff-board-sweep-reterminal-2026-12-16/):
+Raw files are in `liftoff-board-sweep-reterminal-2026-12-16/`:
 - `run-plain/<chunk>/` and `run-comp/<chunk>/`: the runner's fetched files per chunk (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`), plus `sweep-stdout.txt`, `sweep-stderr.txt` and `sweep-exit.txt` of `scripts/liftoff-board-sweep.sh` per pass;
 - `conditions-before.txt`, `conditions-after.txt`, `restore.txt`: read-only board state and the restore record (steps 0 and 4);
 - `real-table-summary-plain.md`, `real-table-summary-comp.md`: `scripts/liftoff-real-table.py --summary`;

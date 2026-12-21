@@ -1,6 +1,8 @@
 # WP5 compositor scout on the Armadillo-X2: Weston 14.0.2+imx-3 installed in a container image, observed 2026-12-19
 
-Read-only look at the Armadillo-X2 (i.MX 8M Plus, Vivante GC7000UL, Armadillo Base OS) for an installed Weston, for [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). Raw output (redacted with `scripts/redact-board-log.sh`): [`look.txt`](wp5-compositor-scout-x2-2026-12-19/look.txt). Portability evidence only; nothing here counts toward M1-M3.
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Read-only look at the Armadillo-X2 (i.MX 8M Plus, Vivante GC7000UL, Armadillo Base OS) for an installed Weston, for [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md). Raw output (redacted with `scripts/redact-board-log.sh`): `look.txt`. Portability evidence only; nothing here counts toward M1-M3.
 
 **Verdict: Weston 14.0.2+imx-3 installed in the container image `localhost/at-debian-image:latest` (= `:v2.1.0`); no Weston unit or container exists, so it is startable only by a new `podman run` / container conf, not by an existing unit.**
 

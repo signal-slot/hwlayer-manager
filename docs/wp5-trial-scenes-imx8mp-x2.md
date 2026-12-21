@@ -1,5 +1,7 @@
 # WP5 trial: i.MX8M Plus (Armadillo-X2) capability data and scenes (host inputs)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-20 for the WP5 compositor trial (`docs/wp5-compositor-trial-plan.md`) in its secondary-board form on the Atmark Techno Armadillo-X2, following `docs/wp5-trial-scenes-imx95.md`. Host only: no board was touched, nothing was run on a compositor, no timing, no hardware milestone claimed. Portability evidence only; this counts toward none of M1, M2 or M3.
 
 Files: `crates/composition-fake/tests/data/trial-scenes/imx8mp-x2.xcheck` and the scenes `imx8mp-x2-a-shm.scene`, `imx8mp-x2-b-egl-fullscreen.scene`, `imx8mp-x2-c-dmabuf.scene`, `imx8mp-x2-d-shm-terminal.scene`, `imx8mp-x2-e-two-windows.scene`, `imx8mp-x2-f-fullscreen-window.scene`. `crates/composition-fake/tests/trial_scenes_all.rs` pairs them with the xcheck by the stem token `imx8mp`. Run:

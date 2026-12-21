@@ -1,5 +1,7 @@
 # Implicit-sync board run on NanoPC-T6 (RK3588, VOP2), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from [`implicit-sync.md`](implicit-sync.md)) on the
 NanoPC-T6 with a connected output, plan #424 item `board-nanopc-t6`, plus the
@@ -16,7 +18,7 @@ board's VOP2 `prepare_fb` behaviour was not observed. The out-fence re-run PASSE
 fence signal time (observed 2026-12-12): `kernel_fence_minus_flip_ns` median 538 ns, min 9, max 991
 over 299 frames (observed 2026-12-12).
 
-Evidence directory: [`implicit-sync-nanopc-t6-2026-12-12/`](implicit-sync-nanopc-t6-2026-12-12/).
+Evidence directory: `implicit-sync-nanopc-t6-2026-12-12/`.
 
 | File | What |
 | --- | --- |

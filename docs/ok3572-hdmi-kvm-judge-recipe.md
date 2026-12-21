@@ -1,5 +1,7 @@
 # OK3572-C: judging the HDMI-A-1 KVM pictures in the lease-client session (recipe, 2026-12-20)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-12-20 on a host. No board and no KVM was used. The recipe reuses the procedure of
 [`observed/ok3572-c-coexistence-2026-12-20.md`](observed/ok3572-c-coexistence-2026-12-20.md) (plan #473),
 which judged HDMI-A-1 through the same `ok3572-c-kvm` with `scripts/scenario-expect.py`. This is portability
@@ -76,7 +78,7 @@ python3 -I scripts/camera-check.py AFTER.jpg desktop-same-as-before.expect.json 
 ```
 
 The EXPECT is the committed
-[`desktop-same-as-before.expect.json`](observed/ok3572-c-coexistence-2026-12-20/session/pictures/expect/desktop-same-as-before.expect.json);
+`desktop-same-as-before.expect.json`;
 its colours were measured from the 2026-12-20 pre-session shot of this KVM. A lessee session whose factory
 desktop looks different must measure its own `BEFORE` shot and re-take the three colours (inferred).
 

@@ -1,5 +1,7 @@
 # Fake replay of the iMX95 frame file with the edge rule, strict vs `edge=accept`, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: **host (2026-12-15)**: fake-device replay only. Portability evidence only; no hardware claim, no M1, M2 or M3 claim. Tags: **host-observed (host, 2026-12-15)** = a figure this page's replay printed; **earlier report** = a figure copied from the cited page; **read from source** = taken from the repository. Host paths in the raw files are replaced by `<tmp>` and `<repo>`.
 
 Closes the gap named in §7.2 of `docs/liftoff-board-comparison-2026-12-14.md` (the iMX95 file was not replayed with the edge rule). Method: `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`. Raw files: `docs/liftoff-fake-replay-edge-rule-imx95-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`).

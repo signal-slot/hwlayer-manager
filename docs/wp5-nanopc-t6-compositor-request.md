@@ -1,5 +1,7 @@
 # Request to the farm owner: a compositor on the NanoPC-T6 (RK3588) image
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a request, not an action. Nothing on a board was changed to write it, and
 no board was touched. It serves the WP5 compositor trial
 ([`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md)); nothing here
@@ -23,7 +25,7 @@ cannot be filled today, because there is no Weston to run.
 The plan and the item that scheduled this trial describe the three Weston units as
 "installed but inactive". The two records they cite do not show that:
 
-- [`liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt`](liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt)
+- `liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt`
   has the lines `unit weston inactive`, `unit seatd-weston inactive` and
   `unit weston-graphical-session inactive` (observed 2026-12-14).
 - [`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md)

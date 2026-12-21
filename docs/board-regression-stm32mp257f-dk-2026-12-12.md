@@ -1,5 +1,7 @@
 # Board regression run: STM32MP257F-DK (STM32MP257, LTDC), no capture, observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the second X-05 board regression run on the STM32MP257F-DK, a rerun at the tip
 of `main` compared with the first one
 ([`board-regression-stm32mp257f-dk-2026-12-11.md`](board-regression-stm32mp257f-dk-2026-12-11.md),
@@ -67,7 +69,7 @@ The rehearsal was made first, before Weston was stopped, and is recorded in
 | Capture | none: the rehearsal failed (above), so no `--hook` was given | observed 2026-12-12 |
 | Host times (UTC) | work directory made 07:56:14; files copied 07:56:17; display stop 07:56:23; runner 07:56:28-07:57:37; restore 07:57:41; results fetched and work directory removed 07:57:58 | observed 2026-12-12 |
 | Board clock | not NTP-synchronised: it printed `Wed Dec  9 03:28:09 UTC 2026` when the host said 2026-12-12 07:56:14, 3 days 4 h 28 min behind (the same offset as on 2026-12-11). The `host_start=`/`host_end=` values in `result.txt` and `runner.txt` (2026-12-09T03:28:23Z-03:29:32Z) are the board clock's, not the day of the run | observed 2026-12-12 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` was listed before (10 entries besides `.` and `..`, `demo_launcher.lock` among them) and after cleanup (with Weston back): the same 10 entries ([`board-after.txt`](board-regression/stm32mp257f-dk-2026-12-12/board-after.txt)) | observed 2026-12-12 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` was listed before (10 entries besides `.` and `..`, `demo_launcher.lock` among them) and after cleanup (with Weston back): the same 10 entries (`board-after.txt`) | observed 2026-12-12 |
 | Reset, console | not used; the board did not hang | observed 2026-12-12 |
 
 No package was installed and no module was loaded. The board was not rebooted.
@@ -83,7 +85,7 @@ As on 2026-12-11, Weston runs as `weston-graphical-session.service` (with
 the STATEFILE by hand (unit written first, then `systemctl stop`), so that
 `display-guard.sh restore` starts and checks them too (§5 of
 [`board-regression.md`](board-regression.md)). Verbatim, observed 2026-12-12
-([`display-stop.txt`](board-regression/stm32mp257f-dk-2026-12-12/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/stm32mp257f-dk-2026-12-12/display-restore.txt);
 board-clock times):
 
@@ -186,7 +188,7 @@ Every cell is observed 2026-12-12.
 These runs never count toward M1, M2 or M3 (portability evidence only).
 
 The wrapper's per-row verdicts, verbatim (stdout of `judge`,
-[`judge.txt`](board-regression/stm32mp257f-dk-2026-12-12/judge.txt)), observed
+`judge.txt`), observed
 2026-12-12:
 
 ```
@@ -203,7 +205,7 @@ Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`).
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/stm32mp257f-dk-2026-12-12/runner.txt); board-clock
+(`runner.txt`; board-clock
 times), observed 2026-12-12:
 
 ```
@@ -218,7 +220,7 @@ runner exit status: 0
 
 ### Compare against the 2026-12-11 baseline
 
-Verbatim ([`compare.txt`](board-regression/stm32mp257f-dk-2026-12-12/compare.txt)),
+Verbatim (`compare.txt`),
 observed 2026-12-12:
 
 ```
@@ -288,7 +290,7 @@ observed 2026-12-11):
 - `display-stop.txt` and `display-restore.txt`;
 - `board-after.txt` (`/tmp` and the three units' `is-active` after cleanup);
 - the bundle
-  [`scenarios-2026-12-12-regression-stm32mp257.txt`](board-regression/stm32mp257f-dk-2026-12-12/scenarios-2026-12-12-regression-stm32mp257.txt),
+  `scenarios-2026-12-12-regression-stm32mp257.txt`,
   with every row's `result.txt`, kernel `6.6.129` and a relative command line.
 
 Every fetched file was passed through `scripts/redact-board-log.sh` and none
@@ -296,7 +298,7 @@ changed. `sh scripts/check-no-board-secrets.sh -- <every file of the directory>`
 printed `check-no-board-secrets: clean (files)`. The bundle step ran its own secrets
 check and passed. One file is not committed because of its size: `A2/rotate.trace`
 (1130687 bytes); its sha256, size and line count are in
-[`omitted-files.sha256.txt`](board-regression/stm32mp257f-dk-2026-12-12/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The `A2/rotate.trace-check` counts are those of the full file. — observed 2026-12-12.
 
 ## Defects seen (described, not fixed)

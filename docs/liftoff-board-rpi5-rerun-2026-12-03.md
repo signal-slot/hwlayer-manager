@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel, rerun: Raspberry Pi 5 (BCM2712 / HVS6), 2026-12-03
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Dated addendum to [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md), which is not changed.
 That run needed a hand-repeat of the session runner's steps because of harness defect H1
 (the Rust join refused the C driver's `liftoff verdict=skipped:<reason>` line, so `scripts/liftoff-board-run.sh` printed `run: FAILED`).
@@ -9,7 +11,7 @@ This time **the script itself printed `restore: ok` and `run: ok`** (§2).
 Only `TEST_ONLY` commits were sent; nothing was committed to the display.
 The result describes one device, kernel and boot. **No hardware milestone is claimed.**
 
-Raw files are in [`liftoff-board-rpi5-rerun-2026-12-03/`](liftoff-board-rpi5-rerun-2026-12-03/), as the runner fetched them:
+Raw files are in `liftoff-board-rpi5-rerun-2026-12-03/`, as the runner fetched them:
 `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`,
 plus `script-stdout.txt` (everything the runner printed on stdout) and `script-stderr.txt` (empty).
 Every file was passed through `scripts/redact-board-log.sh`; it changed nothing.

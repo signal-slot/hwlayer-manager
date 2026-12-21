@@ -1,5 +1,7 @@
 # panthor `cpu-release`: why `signalled=no` happens (investigation, 2026-12-19)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #469, item `cpu-release-investigation`, written 2026-12-19. Host-only: no board access and
 no code change for this page. It counts the `cpu-release` outcomes in the recorded board runs,
 checks each hypothesis of the source reading against them, and gives a conclusion.

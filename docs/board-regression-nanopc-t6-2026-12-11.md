@@ -1,5 +1,7 @@
 # Board regression run: NanoPC-T6 (RK3588, rockchip VOP2), KVM capture, observed 2026-12-11
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the FriendlyElec NanoPC-T6. It was made
 with [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass
 rule: [`board-regression.md`](board-regression.md); wrapper:
@@ -39,7 +41,7 @@ measured**.
 | User | root over ssh (the lease gives root); no sudo | observed 2026-12-11 |
 | Capture | the leased NanoKVM on HDMI-A-1, screenshots through its MCP tool at JPEG quality 51 then 52 (two shots back to back, the second judged), 1920x1080 | observed 2026-12-11 |
 | Board time of the run of record | 22:01:00 (guard stop) to 22:20:22 UTC (work directory removed); rows 22:01:17 to 22:20:06. The board had been up 9 minutes at the first ssh | observed 2026-12-11 |
-| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed with it at the end. `/tmp` was listed before the run; afterwards it held exactly the same entries, including a directory of another project that was not touched ([`board-after.txt`](board-regression/nanopc-t6-2026-12-11/board-after.txt)) | observed 2026-12-11 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed with it at the end. `/tmp` was listed before the run; afterwards it held exactly the same entries, including a directory of another project that was not touched (`board-after.txt`) | observed 2026-12-11 |
 
 No package was installed and no module was loaded. The board was not rebooted. No DRM,
 udev, seat or boot configuration was changed, on the board or on any farm node, and vkms
@@ -51,7 +53,7 @@ The board runs no display manager or compositor; the kernel console is on HDMI-A
 `display-guard.sh detect` printed nothing (exit 0); `stop` found nothing to stop and
 `restore` had nothing to restore. Verbatim except that the 14 unit lines are folded
 (noted in brackets) and the getty unit name is written out, observed 2026-12-11
-([`display-stop.txt`](board-regression/nanopc-t6-2026-12-11/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/nanopc-t6-2026-12-11/display-restore.txt)):
 
 ```
@@ -120,7 +122,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/nanopc-
 - **Marker hook.** `mark-hook.sh` (not committed; a few lines) only appended `MARK <utc>
   ROW PHASE [LABEL]` to `marks.log` and, at `hold-start` and `restart-start`, a `SHOOT
   <utc> ...` line written by a background `sleep 50`
-  ([`marks.log`](board-regression/nanopc-t6-2026-12-11/marks.log)). It took no picture and
+  (`marks.log`). It took no picture and
   judged nothing. The host waited for each `SHOOT` line over ssh and then took the two
   screenshots. — observed 2026-12-11.
 - **Holds and KVM timing.** Every hold was 100 s (`--seconds 100`; A2 `--hold 100`, 6000
@@ -146,7 +148,7 @@ sh scripts/board-regression.sh compare summary.txt docs/board-regression/nanopc-
 Verdicts are from the wrapper's
 [`summary.txt`](board-regression/nanopc-t6-2026-12-11/summary.txt). Picture distances are
 from the camera-check output in
-[`pictures/`](board-regression/nanopc-t6-2026-12-11/pictures/).
+`pictures/`.
 
 | Row | log | picture | trace | row |
 | --- | --- | --- | --- | --- |
@@ -170,7 +172,7 @@ judge exit 0
 ```
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/nanopc-t6-2026-12-11/runner.txt)), observed 2026-12-11:
+(`runner.txt`), observed 2026-12-11:
 
 ```
 A1 startup PASS host_start=2026-12-11T22:01:17Z host_end=2026-12-11T22:04:37Z host_seconds=200
@@ -222,7 +224,7 @@ Under this page's capture timing, none of the 2026-12-07 picture FAILs came back
 - **Stale pictures can still pass.** The two-planes, modeset-drawing and A6-before
   scenes share the blue bottom and red top colours, and their judged screenshots are
   byte-identical (same sha256 in
-  [`omitted-files.sha256.txt`](board-regression/nanopc-t6-2026-12-11/omitted-files.sha256.txt)).
+  `omitted-files.sha256.txt`).
   So the A1, A3, A5 and A6-before picture PASS verdicts say the colours were right, not
   that the frame was this row's own. The A2 (rotate bars), A4 (frozen revoke frame with
   the bar at the left edge, after the A3 restart drew no bars) and A6-after (green/yellow)
@@ -259,7 +261,7 @@ Under this page's capture timing, none of the 2026-12-07 picture FAILs came back
 - `pictures/pictures.log` (picture-hook format, one line per judged picture) and the
   camera-check output of each picture (`*.check.txt`);
 - the bundle
-  [`scenarios-2026-12-11-regression-rk3588.txt`](board-regression/nanopc-t6-2026-12-11/scenarios-2026-12-11-regression-rk3588.txt),
+  `scenarios-2026-12-11-regression-rk3588.txt`,
   with every row's `result.txt`, kernel `6.18.55-current-rockchip64` and a relative
   command line (`board-regression.sh bundle --soc rk3588`, exit 0; its own scrub and
   secrets check passed).
@@ -267,9 +269,9 @@ Under this page's capture timing, none of the 2026-12-07 picture FAILs came back
 These files were not committed because of their size: `A2/rotate.trace`,
 `A5/modeset.log`, `A5/modeset.trace`, `A6/recovery.log` and `A6/recovery.trace` (each
 over 300 kB), and the 11 judged KVM JPEGs. Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/nanopc-t6-2026-12-11/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/nanopc-t6-2026-12-11/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. Every committed file passed
 through `scripts/redact-board-log.sh` unchanged, and `scripts/check-no-board-secrets.sh`
 over the files of the directory printed clean. — observed 2026-12-11.

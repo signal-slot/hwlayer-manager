@@ -1,6 +1,8 @@
 # Linux board scenarios: A1-A6 on a Raspberry Pi 4 (BCM2711, vc4), 2026-12-03
 
-Written 2026-12-03 (UTC). This page records one run of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a Raspberry Pi 4, with [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over the `tools/drm-harness` binary and `--trace` (every harness run writes a trace that the harness's `trace-check` parses and the script compares with the run's own records). The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here; the earlier results this page is compared with are in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) and [`board-regression-rpi5-2026-11-29.md`](board-regression-rpi5-2026-11-29.md). The raw logs are in [`linux-board-scenarios-rpi4-2026-12-03/`](linux-board-scenarios-rpi4-2026-12-03/).
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+Written 2026-12-03 (UTC). This page records one run of rows A1-A6 of [`board-scenarios.md`](board-scenarios.md) on a Raspberry Pi 4, with [`scripts/board-scenarios.sh`](../scripts/board-scenarios.sh) over the `tools/drm-harness` binary and `--trace` (every harness run writes a trace that the harness's `trace-check` parses and the script compares with the run's own records). The method is in [`linux-board-scenarios.md`](linux-board-scenarios.md) and is not repeated here; the earlier results this page is compared with are in [`linux-board-scenarios-2026-11-28.md`](linux-board-scenarios-2026-11-28.md) and [`board-regression-rpi5-2026-11-29.md`](board-regression-rpi5-2026-11-29.md). The raw logs are in `linux-board-scenarios-rpi4-2026-12-03/`.
 
 ## Portability evidence only
 
@@ -28,7 +30,7 @@ Tags: **observed 2026-12-03** (this run on the board, host clock UTC), **observe
   ```
 
 - Run time 2026-12-03T23:41:06Z-23:46:15Z (host UTC), script exit status 3 (no FAIL; A5 BLOCKED). observed 2026-12-03.
-- The rows the script printed, verbatim (observed 2026-12-03; also in [`board-scenarios-stdout.txt`](linux-board-scenarios-rpi4-2026-12-03/board-scenarios-stdout.txt)):
+- The rows the script printed, verbatim (observed 2026-12-03; also in `board-scenarios-stdout.txt`):
 
   ```
   A1 startup PASS host_start=2026-12-03T23:41:06Z host_end=2026-12-03T23:41:57Z host_seconds=51
@@ -95,7 +97,7 @@ Earlier values are quoted from [`linux-board-scenarios-2026-11-28.md`](linux-boa
 
 ## Raw logs
 
-[`linux-board-scenarios-rpi4-2026-12-03/`](linux-board-scenarios-rpi4-2026-12-03/) holds the script's result directory as copied from the board: per row `result.txt`, each harness run's `.log`, `.trace` and `.trace-check`, plus `board-scenarios-stdout.txt` (the six row lines and the exit status). Scrubbing (observed 2026-12-03): the files were searched for host names, user names, addresses, tty paths and `@` forms; the only paths in them are `/dev/dri/card1` and the `/tmp/board-scenarios/...` trace paths the harness echoes, which identify nothing. The empty `*.trace-check.err` files were dropped. Two traces are cut for size: `A2/rotate.trace` (10799 lines) and `A6/recovery.trace` (18032 lines) keep their first and last 40 lines, with a comment line giving the full line count and the full file's sha256; their `.trace-check` counts are of the full files.
+`linux-board-scenarios-rpi4-2026-12-03/` holds the script's result directory as copied from the board: per row `result.txt`, each harness run's `.log`, `.trace` and `.trace-check`, plus `board-scenarios-stdout.txt` (the six row lines and the exit status). Scrubbing (observed 2026-12-03): the files were searched for host names, user names, addresses, tty paths and `@` forms; the only paths in them are `/dev/dri/card1` and the `/tmp/board-scenarios/...` trace paths the harness echoes, which identify nothing. The empty `*.trace-check.err` files were dropped. Two traces are cut for size: `A2/rotate.trace` (10799 lines) and `A6/recovery.trace` (18032 lines) keep their first and last 40 lines, with a comment line giving the full line count and the full file's sha256; their `.trace-check` counts are of the full files.
 
 ## Fold-in proposals
 

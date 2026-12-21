@@ -1,8 +1,10 @@
 # Release-fence producer run on ok3572-c (RK3572, VOP2), observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First board run of the external-producer release-fence path (X-10 item (4)) on the Forlinx OK3572-C (RK3572, VOP2, vendor kernel 6.12.58), plan #426, item `board-ok3572-c`. With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`; the producer waits for it to become readable before it draws into that buffer again. A `fence-caps` probe and a 120-frame `out-fence-timing` run were made in the same session. All figures below are observed 2026-12-13 (board `date -u`, 01:11Z). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-ok3572-c-2026-12-13/`](release-producer-ok3572-c-2026-12-13/).
+Evidence directory: `release-producer-ok3572-c-2026-12-13/`.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`. The harness sent 1198 release fences and the producers received all 1198, each already signalled on receipt. 1194 were waited on before the redraw and all were signalled. No buffer got two fences or two releases. `out-fence-timing` also PASSed.
 
@@ -114,7 +116,7 @@ VERDICT out-fence-timing PASS 120 frames: flip, out-fence and release fences see
 
 ## Raw files
 
-Directory [`release-producer-ok3572-c-2026-12-13/`](release-producer-ok3572-c-2026-12-13/). The work directory's name is replaced by `<work-dir>`.
+Directory `release-producer-ok3572-c-2026-12-13/`. The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

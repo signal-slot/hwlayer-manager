@@ -1,5 +1,7 @@
 # v3d job fence as a producer fence source for drm-harness: design, re-read at the Raspberry Pi board kernels
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #469, item `v3d-design`, 2026-12-19. This page designs
 `drm-harness --fence-source v3d`, the Raspberry Pi counterpart of the panthor
 source ([`panthor-producer-nanopc-t6-2026-12-15.md`](panthor-producer-nanopc-t6-2026-12-15.md) §5,

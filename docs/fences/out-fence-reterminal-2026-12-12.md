@@ -1,5 +1,7 @@
 # Out-fence board run on the reTerminal (CM4, BCM2711, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First board run of the `OUT_FENCE_PTR` release-fence path on the Seeed
 reTerminal (Raspberry Pi Compute Module 4, BCM2711, vc4), with the kernel's
 own out-fence signal time (`SYNC_IOC_FILE_INFO`, `t_fence_kernel_ns` and
@@ -21,7 +23,7 @@ the kernel's flip timestamp (median 456 ns), observed 2026-12-12. `fence_chain`
 ran 4 frames with the out-fence of frame N as the in-fence of frame N+1 and
 latched all of them. The screen was not observed.
 
-Evidence directory: [`out-fence-reterminal-2026-12-12/`](out-fence-reterminal-2026-12-12/).
+Evidence directory: `out-fence-reterminal-2026-12-12/`.
 
 | File | What |
 | --- | --- |

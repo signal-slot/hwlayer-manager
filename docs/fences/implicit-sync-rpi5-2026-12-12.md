@@ -1,5 +1,7 @@
 # Implicit-sync board run on Raspberry Pi 5 (BCM2712, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from [`implicit-sync.md`](implicit-sync.md)) on the
 Raspberry Pi 5 (BCM2712, vc4), plan #424 item `board-rpi5`. All results below
@@ -17,7 +19,7 @@ failure of vc4 or of the harness. The same session also re-ran
 kernel timestamp present on all 120, median 492 ns (observed 2026-12-12).
 The screen was not observed.
 
-Evidence directory: [`implicit-sync-rpi5-2026-12-12/`](implicit-sync-rpi5-2026-12-12/).
+Evidence directory: `implicit-sync-rpi5-2026-12-12/`.
 
 | File | What |
 | --- | --- |

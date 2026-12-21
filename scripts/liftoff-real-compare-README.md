@@ -1,5 +1,7 @@
 # liftoff-real-compare.py
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Compares two result files of `liftoff-crosscheck real` (format in
 `tools/liftoff-crosscheck/README.md`, "Real device") frame by frame, for the
 board pages that compare a new run with the board's earlier run. Python 3,

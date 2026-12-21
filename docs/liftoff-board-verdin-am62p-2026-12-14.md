@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: Verdin AM62P (TI tidss, A53 Linux path), 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on the Toradex Verdin AM62P (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
 It compares `composition_core::advise`, `planner::plan` + `Engine::validate` and libliftoff (`driver_real`) against the Linux `tidss` driver on `/dev/dri/card0`, under Torizon OS, on the board's A53 cores.
 The display path is the DSS video port to the LVDS-1 panel, 1024x600.
@@ -24,7 +26,7 @@ The board stayed on its Torizon boot chain with one boot throughout (§3, `toriz
 
 The result describes one device, one kernel and one boot.
 
-Raw files are in [`liftoff-board-verdin-am62p-2026-12-14/`](liftoff-board-verdin-am62p-2026-12-14/):
+Raw files are in `liftoff-board-verdin-am62p-2026-12-14/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout), `script-stderr.txt` (empty) and `dry-run.txt` (the `--dry-run` pass before the real run);
 - `display-stop.txt` and `display-restore.txt`, the `display-guard.sh` stop and restore around the run;
@@ -229,7 +231,7 @@ Classes used: **expected model difference**, **hardware rule**, **harness artefa
 
 ### 5.0 Triage against the read-from-source predictions (2026-12-14)
 
-Prediction source: [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md), called EXP below. Its cells are tagged **inferred** or **read from source** by that page, and it states that nothing on it is observed. Observed cells are from the run of 2026-12-14. Nothing new was measured for this triage: every observed figure was re-read from the raw files in [`liftoff-board-verdin-am62p-2026-12-14/`](liftoff-board-verdin-am62p-2026-12-14/). Verdicts: **matches**, **contradicts**, **cannot be compared** (with the reason).
+Prediction source: [`liftoff-board-expect-am62p-source.md`](liftoff-board-expect-am62p-source.md), called EXP below. Its cells are tagged **inferred** or **read from source** by that page, and it states that nothing on it is observed. Observed cells are from the run of 2026-12-14. Nothing new was measured for this triage: every observed figure was re-read from the raw files in `liftoff-board-verdin-am62p-2026-12-14/`. Verdicts: **matches**, **contradicts**, **cannot be compared** (with the reason).
 
 **Which cases the board matched** (observed 2026-12-14, and the file each was read from):
 

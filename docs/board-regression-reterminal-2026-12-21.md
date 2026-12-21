@@ -1,5 +1,7 @@
 # Board regression rerun: reTerminal (CM4, BCM2711, vc4), HDMI-A-1, log and trace legs PASS on all six rows, picture NOT-RUN (KVM away), observed 2026-12-21
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the third full A1-A6 board regression run on the Seeed reTerminal
 (Raspberry Pi Compute Module 4, BCM2711), after
 [`board-regression-reterminal-2026-12-11.md`](board-regression-reterminal-2026-12-11.md)
@@ -57,11 +59,11 @@ with the host UTC clock), **observed 2026-12-11 / 2026-12-12 / 2026-12-19**
 | DRM device | `/dev/dri/card0`, driver `vc4` (harness `session ... driver=vc4`). `card1`/`renderD128` is the v3d GPU and was not touched | observed 2026-12-21 |
 | Output | `--connector HDMI-A-1` (connector 33), CRTC 102, 1920x1080, `refresh_mhz=60000`, `clock_khz=148500`, 20 modes listed (harness `output` and A5 `modes=` lines). `DSI-1` was connected too and not selected; `HDMI-A-2` was disconnected. The item's resource lease describes both HDMI connectors as unconnected; today's sysfs reads (`HDMI-A-1 connected`) and the 20 modes the harness listed contradict that, and the run used HDMI-A-1 (the lease text is stale, inferred). What sink is connected today is not measured | observed 2026-12-21 |
 | Planes | The kernel lease holds primary 91 and overlays 127-292 (step 11), 17 planes, `objects=19` (A1 `kernel-lease:` line). Every two-planes, rotate, revoke, modeset and recovery run used planes 91 (bottom, `zpos=fixed:0`) and 127 (top, `zpos=1..17`) | observed 2026-12-21 |
-| User | the board's ordinary user through the `video` group; no `sudo` was used (`dmesg` was readable without it; the group list re-checked read-only at 07:00:11 UTC, [`end-recheck.txt`](board-regression/reterminal-2026-12-21/end-recheck.txt)) | observed 2026-12-21 |
+| User | the board's ordinary user through the `video` group; no `sudo` was used (`dmesg` was readable without it; the group list re-checked read-only at 07:00:11 UTC, `end-recheck.txt`) | observed 2026-12-21 |
 | Capture | **none.** The KVM of this board is away for this item and nothing else captures the screen (the DSI panel has no capture path), so the run used `--capture none`: no `--hook`, no `pictures.log`, no `camera-check.py`. The screen is not observed | observed 2026-12-21 |
 | Serial console | leased, not used: ssh worked throughout | observed 2026-12-21 |
 | Board time of the run | found state 06:44:00, guard stop 06:44:09, `probe` 06:44:11, `twoplane --swap-z` 06:44:15 to 06:44:25 (the X-08 part), rows 06:44:32 to 06:50:07, guard restore 06:50:21, work directory removed 06:50:49, final ssh check 06:53:02 (all `date -u`, host UTC; the runner's board clock agreed with it) | observed 2026-12-21 |
-| Board files | harness, `probe`, `twoplane`, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and made executable with `chmod +x` after the copy; the directory was removed at the end. `/tmp` held exactly the same 11 entries (the listing includes `.` and `..`) before and after the run ([`board-before.txt`](board-regression/reterminal-2026-12-21/board-before.txt), [`board-after.txt`](board-regression/reterminal-2026-12-21/board-after.txt); `diff` of the two listings was empty) | observed 2026-12-21 |
+| Board files | harness, `probe`, `twoplane`, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and made executable with `chmod +x` after the copy; the directory was removed at the end. `/tmp` held exactly the same 11 entries (the listing includes `.` and `..`) before and after the run (`board-before.txt`, `board-after.txt`; `diff` of the two listings was empty) | observed 2026-12-21 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, on the board or on any
@@ -76,7 +78,7 @@ from source `scripts/display-guard-README.md`, so it was checked by hand, as on
 2026-12-11/12). `display-guard.sh detect` printed nothing (`detect exit 0`);
 `stop` found nothing to stop and `restore` had nothing to restore. Verbatim,
 observed 2026-12-21
-([`display-stop.txt`](board-regression/reterminal-2026-12-21/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/reterminal-2026-12-21/display-restore.txt)):
 
 ```
@@ -219,7 +221,7 @@ picture leg say `no capture path on this board`, the wrapper's fixed text for
 `--capture none`.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/reterminal-2026-12-21/runner.txt)), observed 2026-12-21:
+(`runner.txt`), observed 2026-12-21:
 
 ```
 A1 startup PASS host_start=2026-12-21T06:44:32Z host_end=2026-12-21T06:45:23Z host_seconds=51
@@ -329,7 +331,7 @@ trace 18014 lines with commit 3003 (ok 3002, err 1), released 6000. — observed
   `end-recheck.txt` (the read-only re-check at 07:00:11 UTC: user groups, the
   three dmesg WARNING lines, the dmesg count);
 - the bundle
-  [`scenarios-2026-12-21-regression-bcm2711.txt`](board-regression/reterminal-2026-12-21/scenarios-2026-12-21-regression-bcm2711.txt),
+  `scenarios-2026-12-21-regression-bcm2711.txt`,
   with every row's `result.txt`, kernel `6.12.47+rpt-rpi-v8` and a relative
   command line.
 
@@ -340,9 +342,9 @@ stored. Four files are not committed because of their size: `A2/rotate.trace`
 (1152304 bytes, 10799 lines), `A5/modeset.trace` (836617 bytes, 7869 lines),
 `A6/recovery.log` (279883 bytes, 3061 lines) and `A6/recovery.trace` (1926960
 bytes, 18014 lines). Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/reterminal-2026-12-21/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/reterminal-2026-12-21/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. The board name
 `reterminal` in `summary.txt` (`BOARD reterminal`) is the repository's board
 label, used the same way on 2026-12-11/12. — observed 2026-12-21.
@@ -360,18 +362,18 @@ process was running after (pgrep count 0). The connectors were unchanged
 
 The work directory was removed and `/tmp` listed exactly the same 11 entries
 (with `.` and `..`) as at found; `diff` of the two listings was empty
-([`board-after.txt`](board-regression/reterminal-2026-12-21/board-after.txt);
-[`board-before.txt`](board-regression/reterminal-2026-12-21/board-before.txt)).
+(`board-after.txt`;
+`board-before.txt`).
 dmesg held 722 lines at found and 722 after: the session added no kernel line.
 
 A final ssh check at 06:53:02 UTC, after the cleanup, confirmed all of it
 again: `/tmp` identical (no `/tmp/rg.*` directory left), the seven units
 `inactive`, `slint-launcher` `disabled`, no compositor or harness process, the
 four connectors as found, dmesg 722 lines
-([`final-check.txt`](board-regression/reterminal-2026-12-21/final-check.txt)).
+(`final-check.txt`).
 A read-only re-check at 07:00:11 UTC, after the host-side judging, found the
 same state and the same three dmesg WARNING lines, all predating the session
-([`end-recheck.txt`](board-regression/reterminal-2026-12-21/end-recheck.txt)).
+(`end-recheck.txt`).
 The board is as it was found (observed 2026-12-21).
 
 No package was installed, no module loaded, no unit enabled, disabled, started
@@ -390,7 +392,7 @@ not rebooted.
   uptime 20660.88 s). The dmesg buffer holds three WARNING lines in total, all
   predating this run: two at boot in `drm_mode_object.c` (uptime 5.25 s) and
   the 2026-12-19 `__vc4_hvs_stop_channel` one (the last in the buffer;
-  [`end-recheck.txt`](board-regression/reterminal-2026-12-21/end-recheck.txt)).
+  `end-recheck.txt`).
   This session added no dmesg line, so the WARNING did not fire for it.
   Whether that WARNING fires once per boot or on a particular HVS channel stop
   is not measured (carried from the 2026-12-19 page). No leg reads dmesg, so

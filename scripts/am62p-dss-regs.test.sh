@@ -245,7 +245,7 @@ has "$root/down.md" "| 0 | 0 | 0x22444888 | 0x0000fff2 | #224488 | 255 | 0xfff,0
 # Layer lookup and lite-pipe size, fixed 2026-12-17 (board session
 # 2026-12-16, docs/am62p-dss-regdump-2026-12-16.md §13). The fixture
 # regdump-two-plane-caseA.txt is derived from the committed raw dump
-# docs/am62p-dss-regdump-2026-12-16/regdump-A-two-plane-1.txt: the all-zero
+# 3ec4792b:docs/am62p-dss-regdump-2026-12-16/regdump-A-two-plane-1.txt: the all-zero
 # OVR0 layers (the unused overlay manager) name VID1 with CHANNELIN 0, and
 # VID0 (lite) has SIZE 0x00000000 with PICTURE_SIZE 1024x600. The old parser
 # gave VID1 the first CHANNELIN match (OVR0.L0: zorder 0, vp 0, layer off)

@@ -1,5 +1,7 @@
 # out-fence-timing-summary.py
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Summarises `drm-harness out-fence-timing` logs, one block per log. Python 3,
 standard library only. It reports numbers only and judges nothing: the order
 inside the kernel (page-flip event versus out-fence signal) is not visible

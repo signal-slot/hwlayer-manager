@@ -1,5 +1,7 @@
 # Generated sweep frames re-bucketed at a common libliftoff bound (2026-12-18)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 **Portability evidence only. This page makes no M1, M2 or M3 claim, no hardware
 milestone claim and no timing claim.**
 

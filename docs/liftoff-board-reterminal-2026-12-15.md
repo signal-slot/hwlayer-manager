@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: Seeed reTerminal (CM4, BCM2711 / HVS5), fixed-harness rerun, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page reruns the cross-check of [`liftoff-board-reterminal-2026-12-14.md`](liftoff-board-reterminal-2026-12-14.md) ("the 2026-12-14 page", plain mode only, before the harness fixes) with the harness fixed for the three gaps found on the OK3572-C ([`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) §L-a, §L-b, §L-c), the way [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) and [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) did for the RK3588 and RK3572:
 - **L-a**: an opt-in libliftoff composition layer in `driver_real` (`liftoff-composition-layer on`, [`tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`](../tools/liftoff-crosscheck/c/real/PROTOCOL-real.md));
 - **L-b**: a per-topology edge rule in the fake model (`edge=strict|clip|accept`); it only affects host replays, so it has no effect on a board run (§6);
@@ -7,7 +9,7 @@ This page reruns the cross-check of [`liftoff-board-reterminal-2026-12-14.md`](l
 
 It ran on the same Seeed reTerminal (Compute Module 4, vc4 KMS) on 2026-12-15 from 04:34Z (UTC), the first fixed-harness run on this board. Two runner runs were made, `TEST_ONLY` only, 100 iterations each:
 1. **plain**: `tools/liftoff-crosscheck/frames/board/reterminal-cm4.xcheck` unchanged;
-2. **comp**: a copy that adds `liftoff-composition-layer on` after `origin`, kept as [`liftoff-board-reterminal-2026-12-15/reterminal-cm4-comp.xcheck`](liftoff-board-reterminal-2026-12-15/reterminal-cm4-comp.xcheck).
+2. **comp**: a copy that adds `liftoff-composition-layer on` after `origin`, kept as `liftoff-board-reterminal-2026-12-15/reterminal-cm4-comp.xcheck`.
 
 A page dated 2026-12-14 already exists and is not changed; this page is dated 2026-12-15, so no `-b` suffix is needed. A first attempt at 04:30Z was discarded and rerun at 04:34Z: the ssh target `<user>@<host>` handed to the runner made its scrub replace the two-letter user word inside the data (it turned `alpha-pixel` into `alpha-<board>xel` and `rpi` in the kernel string), so the session now passes `-o User=<user> <host>` (see `session.sh`). Nothing from the attempt is kept; it ran the same binaries and frame files.
 
@@ -15,7 +17,7 @@ The result describes one device, one kernel and one boot. **It is portability ev
 
 **The runner's verdict lines, in both runs, were `restore: ok` and `run: ok`** (§3).
 
-Raw files are in [`liftoff-board-reterminal-2026-12-15/`](liftoff-board-reterminal-2026-12-15/):
+Raw files are in `liftoff-board-reterminal-2026-12-15/`:
 - `run-plain/` and `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt`, `script-exit.txt` and `before.txt` (load and CPU frequency just before the run);
 - `display-stop.txt` and `display-restore.txt`: the `display-guard.sh` stop and restore around both runs;
 - `conditions-before.txt`, `conditions-after.txt` and `crtc-state-after.txt`: read-only board state around the session;

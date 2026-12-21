@@ -1,5 +1,7 @@
 # SoW §4 and §10 coverage audit: Linux / AGL backend, quality, CI and instrumentation
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a requirement-by-requirement audit of `SoW.md` §4 "Linux / AGL backend" and §10 "Quality, CI and instrumentation". Each requirement gets one row that says where the repository meets it, how far, how that was learned, and which open issue or plan covers any gap. The audit adds no measurement of its own. Every status comes from a file, a test or a document of this repository, and that source is named in the row.
 
 ## Scope

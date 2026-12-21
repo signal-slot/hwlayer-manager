@@ -1,14 +1,16 @@
 # Weston 15.0.x with the AGL drm-lease patches: tag, build needs, and the OK3572-C userland
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Date: 2026-12-20. Desk work on the host, no board, nothing built for aarch64. Part of WP5-07
 (portability evidence only; it counts toward no milestone: not M1, M2 or M3). It feeds the build item
 that follows (cross-build Weston plus `libdlmclient` into a private prefix).
 
 Tags: **read from source (2026-12-20)**, **observed 2026-12-20** (only where the 2026-12-20 preflight
 is quoted), **inferred**, **not measured**. The board side is
-[`docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`](observed/ok3572-c-coexistence-2026-12-20/preflight.md)
+`docs/observed/ok3572-c-coexistence-2026-12-20/preflight.md`
 (rows are named by their "Fact" column) and its raw
-[`preflight.txt`](observed/ok3572-c-coexistence-2026-12-20/preflight.txt) (sections are named by their
+`preflight.txt` (sections are named by their
 `===` headers). Earlier notes: `docs/weston-14.0.2-lease-client-source.md`,
 `docs/agl-drm-lease-patches-source.md`, `docs/agl-weston-version-source.md`,
 `docs/agl-compositor-lease-source.md`, `docs/dlm-aarch64.md`, `docs/buildroot-weston-lease-source.md`.

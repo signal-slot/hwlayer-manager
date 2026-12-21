@@ -1,5 +1,7 @@
 # WP5 compositor trial on the NanoPC-T6 (RK3588, VOP2): board-session runbook
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a **step list for a later board session**. Written 2026-12-19 on the host. **Nothing in it was run for this page.** It claims no result and no M1, M2 or M3 milestone. It is §5.B of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) rewritten for this board, with §5.D (how Weston's assignment is read), §6 (evidence), §7 (board-sharing rules) and §8 (stop conditions) applied.
 
 Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **read from source** (a repository file or a Weston source line, named), **inferred**, **proposal**, **not measured**. Statements about board state are copies from the cited doc and its date; they are not re-checked here and may be stale. Differences between Weston and `advise` are expected and are reported, not graded (plan §1).
@@ -10,7 +12,7 @@ Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **
 
 | Fact | Tag | Source |
 |---|---|---|
-| Units `weston`, `seatd-weston`, `weston-graphical-session` are installed and `inactive`; so are the other 13 display candidates of `scripts/display-guard.sh`; `getty@tty1` is `active`; no process holds `/dev/dri` | observed 2026-12-14 | [`liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt`](liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt) |
+| Units `weston`, `seatd-weston`, `weston-graphical-session` are installed and `inactive`; so are the other 13 display candidates of `scripts/display-guard.sh`; `getty@tty1` is `active`; no process holds `/dev/dri` | observed 2026-12-14 | `liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt` |
 | The same 16 units `inactive` before and after the run, `getty@tty1` active, `DISPLAY-GUARD none` | observed 2026-12-15 | [`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md) |
 | Kernel `6.18.55-current-rockchip64`; `card0` has `HDMI-A-1` connected 1920x1080 and `HDMI-A-2` disconnected; plane 33 (`Cluster0-win0`) on `video_port0` (crtc 81) with `fb` allocated by `fbcon` | observed 2026-12-14 | `conditions-before.txt` above |
 | debugfs is mounted and readable as uid 0; `/sys/module/drm/parameters/debug` reads `0` | observed 2026-12-14 | [`liftoff-board-nanopc-t6-drm-debug-runbook.md`](liftoff-board-nanopc-t6-drm-debug-runbook.md) (prior art list) |

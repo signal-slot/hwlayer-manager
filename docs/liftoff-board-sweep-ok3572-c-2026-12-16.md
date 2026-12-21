@@ -1,5 +1,7 @@
 # Generated sweep frames on the Forlinx OK3572-C (RK3572 / VOP2), TEST_ONLY, bounded run, 2026-12-16
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the board run of plan item "the generated frames on a board" (WP5-04) for the OK3572-C. It submits the 466 generated sweep frames of the `rk3572-ok3572-c` topology, in 12 chunk files, to the board with `TEST_ONLY` commits only. Two planners take part: the Rust planners of `liftoff-crosscheck real` and the C `driver_real` (libliftoff c4226a7). The opt-ins are those of the board's latest 35-frame page. It replaces an earlier run of the same item that hung and was cancelled. That run left no result. The date in the file name is the plan's date. The board session ran on **2026-12-17 (UTC)**, and every board claim carries that date.
 
 It is **portability evidence** only. No M1, M2 or M3 claim is made, and no milestone is claimed. The page describes one device, one kernel and one boot. The two programs sent only `TEST_ONLY` commits (with `DRM_MODE_ATOMIC_ALLOW_MODESET` from `liftoff-modeset on`). Nothing was committed to the display. Weston's own stop and restart switched the CRTCs off and on again (§3).
@@ -10,7 +12,7 @@ Tags used on this page:
 - **read from source**: the named file.
 - **inferred**: reasoning from the two above.
 
-Raw files: [`liftoff-board-sweep-ok3572-c-2026-12-16/`](liftoff-board-sweep-ok3572-c-2026-12-16/). They hold one directory per chunk (`fill.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`, `script-stdout.txt` and `script-stderr.txt`), the session log, the display-guard output, the DRM state, the session's kernel log, and the tool outputs quoted below. They contain no generated frame file.
+Raw files: `liftoff-board-sweep-ok3572-c-2026-12-16/`. They hold one directory per chunk (`fill.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`, `script-stdout.txt` and `script-stderr.txt`), the session log, the display-guard output, the DRM state, the session's kernel log, and the tool outputs quoted below. They contain no generated frame file.
 
 ## Headline
 
@@ -29,18 +31,18 @@ The cancelled earlier run might have left Weston stopped or a `driver_real`, `li
 - Weston was **running**: `/usr/bin/weston` pid 8528 with `tee /var/log/weston.log`, `weston-keyboard` and `weston-desktop-shell`, `etime` 05:32:37. The process had therefore been started about 5.5 h earlier in a boot that was 1 day 7:42 old. Who restarted it is not recorded here.
 - The display unit is `/etc/init.d/S49weston` under BusyBox init. The board has no `systemctl`, which is the same finding as the 35-frame page §1. So the runner's `--display-unit` (a `systemctl` path) was not used. Weston was stopped and restarted with `scripts/display-guard.sh` as on the 35-frame page (§3).
 
-The board was released during the host build and leased again before the session. The re-read at 14:29:59Z ([`conditions-before.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/conditions-before.txt)) showed the same state: weston pid 8528 with DRM master (`clients`: `weston 8528 … master y`), `crtc[94]` and `crtc[141]` `enable=1 active=1`, kernel `6.12.58`.
+The board was released during the host build and leased again before the session. The re-read at 14:29:59Z (`conditions-before.txt`) showed the same state: weston pid 8528 with DRM master (`clients`: `weston 8528 … master y`), `crtc[94]` and `crtc[141]` `enable=1 active=1`, kernel `6.12.58`.
 
 ## 2. Setup (session of 2026-12-17)
 
 | Item | Value |
 | --- | --- |
 | Repository commit | `ca922954236b`, the integration tip when the item started (read from source) |
-| `driver_real` | `tools/liftoff-crosscheck/build-liftoff-aarch64.sh`, cross mode: libliftoff `c4226a79b7a5`, libdrm-2.4.123 (`25dec5b9`), Ubuntu clang 18.1.3, GNU ld, Debian arm64 sysroot `libc6-dev 2.41-12+deb13u5`, static ([`driver-build-versions.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/driver-build-versions.txt)) |
+| `driver_real` | `tools/liftoff-crosscheck/build-liftoff-aarch64.sh`, cross mode: libliftoff `c4226a79b7a5`, libdrm-2.4.123 (`25dec5b9`), Ubuntu clang 18.1.3, GNU ld, Debian arm64 sysroot `libc6-dev 2.41-12+deb13u5`, static (`driver-build-versions.txt`) |
 | `liftoff-crosscheck` | `aarch64-unknown-linux-musl`, release, static, linked by `rust-lld` (README "Building for a board") |
-| sha256 | [`binaries.sha256.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/binaries.sha256.txt) |
-| Frames | `liftoff-crosscheck sweep topologies/rk3572-ok3572-c.xcheck --driver <fake driver> --out $TMPDIR/… --frame-budget-ms 1000`, written outside the repository. Generator line: `GEN_VERSION=1 seed=0x5eed11f70ffc4226 samples=200 edge=off`, `total 466`, `12 sets` (observed host (2026-12-17), [`host-sweep-report-lines.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/host-sweep-report-lines.txt)) |
-| Frame check | the sha256 and `grep -c '^frame '` of all 12 chunk files equal the table of [the baseline](liftoff-sweep-baseline-rk-stm-2026-12-16.md) §4 (observed host (2026-12-17); [`chunks.sha256.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/chunks.sha256.txt)). No mismatch |
+| sha256 | `binaries.sha256.txt` |
+| Frames | `liftoff-crosscheck sweep topologies/rk3572-ok3572-c.xcheck --driver <fake driver> --out $TMPDIR/… --frame-budget-ms 1000`, written outside the repository. Generator line: `GEN_VERSION=1 seed=0x5eed11f70ffc4226 samples=200 edge=off`, `total 466`, `12 sets` (observed host (2026-12-17), `host-sweep-report-lines.txt`) |
+| Frame check | the sha256 and `grep -c '^frame '` of all 12 chunk files equal the table of [the baseline](liftoff-sweep-baseline-rk-stm-2026-12-16.md) §4 (observed host (2026-12-17); `chunks.sha256.txt`). No mismatch |
 | Opt-ins | as the latest 35-frame page ([`liftoff-board-ok3572-c-2026-12-15-afbc-comp.md`](liftoff-board-ok3572-c-2026-12-15-afbc-comp.md), its linear control `modeset-comp-linear`): `liftoff-composition-layer on` and `liftoff-modeset on`. The CRTCs are inactive while weston is stopped (§3). They were inserted into a copy of each chunk with `scripts/liftoff-frame-variant.sh --comp --modeset`, after `origin` and before the first `frame`, each line once (checked: 2 directive lines per copy). There was no AFBC composition modifier: the item asks only for the two opt-ins |
 | Runner | `scripts/liftoff-board-sweep.sh` once per chunk (each chunk in its own sweep directory), `--device /dev/dri/card0 --iterations 10 --timeout-ns 100000000`, no `--display-unit`, `BOARD_SSH=<board>` as root. One `--dry-run` was made first (exit 0) |
 | Per-chunk limit | host `timeout -k 20 600` around each wrapper call. A watchdog would have read the board's work directory at 585 s and recorded the last frame reached. After every chunk the board was checked over ssh for leftover `driver_real` / `liftoff-crosscheck` processes and `liftoff-board.*` directories, to be killed or removed. The runner's own board command could not be wrapped in a board-side `timeout` without editing the script (a non-goal), so this host-side check stands in for it |
@@ -53,11 +55,11 @@ The board was released during the host build and leased again before the session
 
 ## 3. Session, display guard and verdict lines (observed (ok3572-c, 2026-12-17))
 
-Times (host UTC; [`session-log.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/session-log.txt), [`display-stop.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/display-stop.txt), [`display-restore.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/display-restore.txt)):
+Times (host UTC; `session-log.txt`, `display-stop.txt`, `display-restore.txt`):
 - conditions before: 14:29:59Z
 - weston stopped by the guard: 14:30:03Z (`DISPLAY-GUARD stopped init.d/S49weston`, `stop exit 0`, `weston: not running`; `crtc[94]` and `crtc[141]` then `enable=0 active=0`)
 - sweep start 14:30:06Z, sweep end 14:32:47Z, `total=161s`
-- DRM state after the runs: 14:34:06Z. Both CRTCs were still `enable=0 active=0`, so the `TEST_ONLY` modesets changed no state. No `driver_real` / `liftoff-crosscheck` process was left ([`drm-state-after-runs.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/drm-state-after-runs.txt))
+- DRM state after the runs: 14:34:06Z. Both CRTCs were still `enable=0 active=0`, so the `TEST_ONLY` modesets changed no state. No `driver_real` / `liftoff-crosscheck` process was left (`drm-state-after-runs.txt`)
 - weston restored: 14:34:07Z (`DISPLAY-GUARD restored init.d/S49weston active`, `restore exit 0`, `pidof weston: 10292`, `guard directory removed`; `crtc[94]` and `crtc[141]` `enable=1 active=1`; `clients`: `weston 10292 … master y`)
 
 Per chunk (start, end, the wrapper's verdict line; `session-log.txt` and `<chunk>/script-stdout.txt`):
@@ -88,7 +90,7 @@ run: ok
 
 ## 4. Class counts per family and planner (observed (ok3572-c, 2026-12-17))
 
-`python3 -I scripts/liftoff-real-table.py --summary --board ok3572-c <12 result.txt>` ([`real-table-summary.md`](liftoff-board-sweep-ok3572-c-2026-12-16/real-table-summary.md), "Summary of 12 file(s), 466 frames"). The class is the `real` agreement class, Rust `advise` against libliftoff on the device:
+`python3 -I scripts/liftoff-real-table.py --summary --board ok3572-c <12 result.txt>` (`real-table-summary.md`, "Summary of 12 file(s), 466 frames"). The class is the `real` agreement class, Rust `advise` against libliftoff on the device:
 
 | family | not-compared(advise-skipped) | not-compared(liftoff-skipped) | same-split | liftoff-timeout | total |
 |---|---|---|---|---|---|
@@ -136,7 +138,7 @@ On `fill`, libliftoff placed at most 3 layers when a frame had 5-7 layers (`fill
 
 Frames skipped before a request (Rust 457, libliftoff 121) made no final request, so they cannot have been refused.
 
-**Kernel log of the session** ([`dmesg-session.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/dmesg-session.txt), the lines from the session's start, 2 335 lines by `wc -l`; 2 322 of them match `grep -c vop2_plane_atomic_check`). They come from intermediate `TEST_ONLY` tests, not from final requests, since every final request was accepted. Counted with the sizes normalised:
+**Kernel log of the session** (`dmesg-session.txt`, the lines from the session's start, 2 335 lines by `wc -l`; 2 322 of them match `grep -c vop2_plane_atomic_check`). They come from intermediate `TEST_ONLY` tests, not from final requests, since every final request was accepted. Counted with the sizes normalised:
 
 | kernel line (`vop2_plane_atomic_check *ERROR*`) | count |
 | --- | --- |
@@ -160,7 +162,7 @@ Reading (inferred): rotation value 17 is `DRM_MODE_ROTATE_0 | DRM_MODE_REFLECT_X
 
 ## 7. Fake-model prediction next to the board result
 
-`python3 -I scripts/liftoff-sweep-vs-fake.py --model full --predicted <12 run outputs> --board <12 result.txt>` and the same with `--model structural` ([`sweep-vs-fake-full.md`](liftoff-board-sweep-ok3572-c-2026-12-16/sweep-vs-fake-full.md), [`sweep-vs-fake-structural.md`](liftoff-board-sweep-ok3572-c-2026-12-16/sweep-vs-fake-structural.md)). The predictions are `liftoff-crosscheck run <original chunk> --driver <fake driver>` on each original chunk file, without the opt-ins (observed host (2026-12-17)). Their `full` totals are both-accept 270, both-reject 174 and core-only 22, the baseline §5 figures. The tool joined all 466 frames. Because the Rust side planned only 9 frames, its group comparison is not informative: 457 frames differ in group only because the board class is `not-compared`.
+`python3 -I scripts/liftoff-sweep-vs-fake.py --model full --predicted <12 run outputs> --board <12 result.txt>` and the same with `--model structural` (`sweep-vs-fake-full.md`, `sweep-vs-fake-structural.md`). The predictions are `liftoff-crosscheck run <original chunk> --driver <fake driver>` on each original chunk file, without the opt-ins (observed host (2026-12-17)). Their `full` totals are both-accept 270, both-reject 174 and core-only 22, the baseline §5 figures. The tool joined all 466 frames. Because the Rust side planned only 9 frames, its group comparison is not informative: 457 frames differ in group only because the board class is `not-compared`.
 
 A more useful view sets the fake model's class (setting `full`) beside **libliftoff's board answer**. I joined the two by frame name from the same files (observed (ok3572-c, 2026-12-17) for the columns, observed host (2026-12-17) for the rows):
 
@@ -201,7 +203,7 @@ What the generated set adds on this board (inferred from the two columns): it re
 
 ## 10. Final restore (step 4), observed (ok3572-c, 2026-12-17)
 
-After the page's data had been fetched, the board was read once more over ssh (§3 for the guard output). Weston `/usr/bin/weston` runs again as pid 10292, started by `S49weston` through the guard, and holds DRM master. `crtc[94]` and `crtc[141]` are `enable=1 active=1`. `pidof driver_real liftoff-crosscheck` finds nothing. No `liftoff-board.*` or `display-guard.*` directory is left in `/tmp` ([`final-restore.txt`](liftoff-board-sweep-ok3572-c-2026-12-16/final-restore.txt), 14:37:24Z).
+After the page's data had been fetched, the board was read once more over ssh (§3 for the guard output). Weston `/usr/bin/weston` runs again as pid 10292, started by `S49weston` through the guard, and holds DRM master. `crtc[94]` and `crtc[141]` are `enable=1 active=1`. `pidof driver_real liftoff-crosscheck` finds nothing. No `liftoff-board.*` or `display-guard.*` directory is left in `/tmp` (`final-restore.txt`, 14:37:24Z).
 
 A later read-only check (observed (ok3572-c, 2026-12-17), 23:12Z, during the correction of this page) found the same state. Weston pid 10292 was running, with `etime` 08:38:34, and both CRTCs were `enable=1 active=1`. No `driver_real`, `liftoff-crosscheck` or `real` process and no `liftoff-board.*` or `display-guard.*` directory was left. Nothing was killed or restarted. No sweep was run again.
 

@@ -1,5 +1,7 @@
 # In-fence board run on NanoPC-T6 (RK3588, VOP2), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness fences` session (scenarios F1 to F4 of
 [`imx95-board-check-design.md`](imx95-board-check-design.md) §4) on the
 NanoPC-T6 with a connected output (the first board of the pair; the sister
@@ -16,7 +18,7 @@ needs no fence source, PASSED: negative, closed and not-sync_file
 `IN_FENCE_FD` values were all refused with errno 22 and frame A stayed. The
 board is the one with a connected `HDMI-A-1` (1920x1080 at 60 Hz).
 
-Evidence directory: [`in-fence-nanopc-t6-2026-12-12/`](in-fence-nanopc-t6-2026-12-12/).
+Evidence directory: `in-fence-nanopc-t6-2026-12-12/`.
 
 | File | What |
 | --- | --- |

@@ -1,5 +1,7 @@
 # Patched Weston 15.0.2 on the OK3572-C: what it needs at run time beyond libraries
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-from-source note for the coming OK3572-C session (plan #474, WP5-07: patched Weston as a
 drm-lease-manager lessee on DSI-1, pixman renderer, run from a private prefix). Portability evidence only,
 never M1, M2 or M3. No board was touched; nothing was built or run.

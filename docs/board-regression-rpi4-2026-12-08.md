@@ -1,5 +1,7 @@
 # Board regression run: Raspberry Pi 4 (BCM2711, vc4), no capture, observed 2026-12-08
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the Raspberry Pi 4. It was made with
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass
 rule: [`board-regression.md`](board-regression.md); wrapper:
@@ -37,7 +39,7 @@ conclusion, not seen), **not measured**.
 | Capture | none. No camera or KVM is attached to the Pi 4 (the lease lists ssh and the serial console only), so no picture was taken and no `--hook` was given | observed 2026-12-08 |
 | Serial console | leased, not used: ssh worked throughout | observed 2026-12-08 |
 | Board time of the run | 19:59:05 (guard stop) to 20:04:43 UTC (work directory removed) | observed 2026-12-08 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held exactly the entries listed before the run ([`board-after.txt`](board-regression/rpi4-2026-12-08/board-after.txt)) | observed 2026-12-08 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held exactly the entries listed before the run (`board-after.txt`) | observed 2026-12-08 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, on the board or on any farm
@@ -48,7 +50,7 @@ listed under "Method").
 
 The board runs no display manager or compositor. `display-guard.sh` found nothing
 to stop and had nothing to restore. Verbatim, observed 2026-12-08
-([`display-stop.txt`](board-regression/rpi4-2026-12-08/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/rpi4-2026-12-08/display-restore.txt)):
 
 ```
@@ -169,7 +171,7 @@ Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `no capture path on this board`.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/rpi4-2026-12-08/runner.txt)), observed 2026-12-08:
+(`runner.txt`), observed 2026-12-08:
 
 ```
 A1 startup PASS host_start=2026-12-08T19:59:10Z host_end=2026-12-08T20:00:00Z host_seconds=50
@@ -261,7 +263,7 @@ baseline.
 - `display-stop.txt` and `display-restore.txt`;
 - `board-after.txt` (`/tmp` after cleanup);
 - the bundle
-  [`scenarios-2026-12-08-regression-bcm2711.txt`](board-regression/rpi4-2026-12-08/scenarios-2026-12-08-regression-bcm2711.txt),
+  `scenarios-2026-12-08-regression-bcm2711.txt`,
   with every row's `result.txt`, kernel `6.12.62+rpt-rpi-v8` and a relative
   command line.
 
@@ -272,9 +274,9 @@ one line (the getty line, above).
 and passed. Three files are not committed because of their size:
 `A2/rotate.trace` (1141499 bytes), `A6/recovery.trace` (1911538 bytes) and
 `A6/recovery.log` (278838 bytes). Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/rpi4-2026-12-08/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/rpi4-2026-12-08/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. — observed 2026-12-08.
 
 ## Defects seen (described, not fixed)

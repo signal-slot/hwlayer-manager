@@ -1,5 +1,7 @@
 # panthor `cpu-release`: why a CPU write can leave the wait job pending (source reading)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #469, item `cpu-release-source`, 2026-12-19. Host-only. Nothing was run on a board for this
 page. It traces the `cpu-release` check of `drm-harness panthor-probe` through this repository and
 through the panthor driver, then ranks the possible reasons for `signalled=no`. For each reason it

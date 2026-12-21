@@ -1,5 +1,7 @@
 # Runbook: RK3572 libliftoff leg with `liftoff-modeset on` (Forlinx OK3572-C), prepared 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the step list for the next OK3572-C session: rerun the libliftoff leg with the new `liftoff-modeset on` frame-file directive. It is **host-only**: written from the repository on 2026-12-15, nothing was run on a board, and no board result is claimed here. The session that follows it makes its own dated page. **Portability evidence only; no M1, M2 or M3 claim is made or prepared by this page.**
 
 "OK3572-C-b" is [`liftoff-board-ok3572-c-2026-12-14.md`](liftoff-board-ok3572-c-2026-12-14.md) (the fixed-harness rerun, not edited here). Its section numbers are cited as "OK3572-C-b §n".

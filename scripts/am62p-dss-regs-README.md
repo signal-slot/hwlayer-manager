@@ -1,5 +1,7 @@
 # am62p-dss-regs
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Host parser for a read-only snapshot of the AM62P display subsystem (DSS) state.
 The board session saves the text next to each photograph; this script turns it
 into a table per video port (VP) and per plane. It parses saved text only. It

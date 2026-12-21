@@ -1,5 +1,7 @@
 # v3d producer fence run on Raspberry Pi 5 (BCM2712, V3D 7.1, vc4 display) with KVM frames, observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 5. The board's NanoKVM
 captures HDMI-A-1. This is plan #469, item `rpi5-v3d-run`. The design is
@@ -39,7 +41,7 @@ GPU producer fence on this board.**
   held in front of vc4 on this board.
 
 Evidence directory:
-[`v3d-producer-run-rpi5-2026-12-19/`](v3d-producer-run-rpi5-2026-12-19/)
+`v3d-producer-run-rpi5-2026-12-19/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work
 directory is shown as `<dir>`).
 
@@ -321,9 +323,9 @@ brackets below).
 | --- | --- | --- | --- |
 | 272401.47 to 272403.90 (before the session) | the tty1 console (login banner) | not committed (the banner shows network addresses) | observed 2026-12-19 |
 | 272531.89 to 272533.54, 272533.54 to 272536.14 | the tty1 console (the picture still lagging) | not committed | observed 2026-12-19 |
-| 272548.21 to 272550.42 | **Frame A: red rectangle over green full screen** | [`kvm/f1-held-frame-a.jpg`](v3d-producer-run-rpi5-2026-12-19/kvm/f1-held-frame-a.jpg) | observed 2026-12-19 |
+| 272548.21 to 272550.42 | **Frame A: red rectangle over green full screen** | `kvm/f1-held-frame-a.jpg` | observed 2026-12-19 |
 | 272550.42 to 272553.96 | Frame A again | not committed (same picture) | observed 2026-12-19 |
-| 272553.96 to 272558.28 | **Frame B: blue rectangle over yellow full screen** | [`kvm/f1-released-frame-b.jpg`](v3d-producer-run-rpi5-2026-12-19/kvm/f1-released-frame-b.jpg) | observed 2026-12-19 |
+| 272553.96 to 272558.28 | **Frame B: blue rectangle over yellow full screen** | `kvm/f1-released-frame-b.jpg` | observed 2026-12-19 |
 | from 272604.78 (after the run and restore) | the tty1 console | not committed (addresses) | observed 2026-12-19 |
 
 **Why the frame A picture shows the held fence.**

@@ -1,5 +1,7 @@
 # Implicit-sync board run on the reTerminal (CM4, BCM2711, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, from [`implicit-sync.md`](implicit-sync.md)) on the Seeed
 reTerminal (Raspberry Pi Compute Module 4, BCM2711, vc4), plan #424 item
@@ -15,7 +17,7 @@ about vc4's treatment of a `dma_resv` write fence at commit was observed on
 this board, so the "board run pending" for vc4 stays open. The screen was
 not observed.
 
-Evidence directory: [`implicit-sync-reterminal-2026-12-12/`](implicit-sync-reterminal-2026-12-12/).
+Evidence directory: `implicit-sync-reterminal-2026-12-12/`.
 The out-fence run with the kernel timestamp has its own page,
 [`out-fence-reterminal-2026-12-12.md`](out-fence-reterminal-2026-12-12.md).
 

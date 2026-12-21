@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: Forlinx OK3572-C (RK3572 / VOP2), 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on RK3572 (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4), and the first on any Rockchip VOP2 kernel.
 The earlier board reports are BCM2712 ([`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md)), BCM2711 ([`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md)) and the i.MX95 ([`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md)); this page follows the BCM2711 page's layout.
 It ran on one Forlinx OK3572-C under the Forlinx vendor kernel 6.12.58 (driver `rockchip`, VOP2) on 2026-12-13 (UTC), with the frame file `tools/liftoff-crosscheck/frames/board/ok3572-c-rk3572.xcheck` (35 frames).
@@ -16,7 +18,7 @@ The result describes one device, one kernel and one boot. **It is portability ev
 
 Tags used on this page: **observed 2026-12-13** (from the board, board `date -u`), **read from source** (file named), **inferred**, **not measured**.
 
-Raw files are in [`liftoff-board-ok3572-c-2026-12-13/`](liftoff-board-ok3572-c-2026-12-13/):
+Raw files are in `liftoff-board-ok3572-c-2026-12-13/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout) and `script-stderr.txt` (empty);
 - `probe.txt` and `probe-raw.txt`: the read-only probe of the same session (composition-drm example `probe`, with and without `--raw`);

@@ -1,5 +1,7 @@
 # Board scenarios A6 and A4 with `--trace` on the STM32MP257F-DK (LTDC) at `48b25535`: observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Rerun of rows A6 (display recovery) and A4 (lease loss) of
 [`board-scenarios.md`](board-scenarios.md) on the STM32MP257F-DK (ST LTDC, `stm`
 DRM driver, HDMI sink at 1920x1080), at the integration tip that carries the
@@ -63,7 +65,7 @@ is therefore NOT-RUN too, although the log and trace legs ran and passed.
 ### State the board was found in
 
 At 17:07:23 UTC, before anything was copied
-([`board-before.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/board-before.txt)),
+(`board-before.txt`),
 observed 2026-12-19:
 
 - `/proc/uptime` 20160.09 s. The board was booted about 11:31 UTC on
@@ -82,7 +84,7 @@ observed 2026-12-19:
 Weston held DRM master, so it had to be stopped. `display-guard.sh detect`
 listed the three units and `stop` stopped them. As on 2026-12-12 and
 2026-12-15, the two Weston units were then also stopped by hand. Verbatim
-([`display-stop.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/display-stop.txt)),
+(`display-stop.txt`),
 observed 2026-12-19:
 
 ```
@@ -115,7 +117,7 @@ exit 1.)
 ### State the board was left in
 
 Verbatim
-([`display-restore.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/display-restore.txt)),
+(`display-restore.txt`),
 observed 2026-12-19:
 
 ```
@@ -136,7 +138,7 @@ kernel message. After the work directory was removed (17:08:22 UTC),
 `/tmp` listed the same entries as at 17:07:23. `weston`, `weston-keyboard`,
 `weston-desktop-shell` and the demo-launcher chain were running again under
 new PIDs
-([`board-after.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/board-after.txt)).
+(`board-after.txt`).
 No package was installed and no module was loaded. No unit was enabled or
 disabled; the only units started or stopped are the three above, and they
 are back as found. No DRM, udev, seat, boot-chain or device-tree setting was
@@ -189,7 +191,7 @@ sh scripts/board-regression.sh judge RUNDIR --board stm32mp257f-dk --commit 48b2
 
 ### Runner lines, verbatim (board-clock times), observed 2026-12-19
 
-From [`runner.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/runner.txt):
+From `runner.txt`:
 
 ```
 A6 display-recovery PASS host_start=2026-12-16T04:42:05Z host_end=2026-12-16T04:42:11Z host_seconds=6
@@ -203,7 +205,7 @@ select; they are in `runner.txt`.)
 
 ### A6 display-recovery, verbatim, observed 2026-12-19
 
-[`A6/result.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/A6/result.txt):
+`A6/result.txt`:
 
 ```
 SCENARIO display-recovery PASS
@@ -221,7 +223,7 @@ recovery-after: commits=177 latched=177
 ```
 
 The harness records around the loss
-([`A6/recovery.log`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/A6/recovery.log)):
+(`A6/recovery.log`):
 
 ```
 before_loss commits=177 latched=177 on_screen=5,6
@@ -248,7 +250,7 @@ The A6 values the plan asked for (observed 2026-12-19):
 
 ### A4 lease-loss, verbatim, observed 2026-12-19
 
-[`A4/result.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/A4/result.txt):
+`A4/result.txt`:
 
 ```
 SCENARIO lease-loss PASS
@@ -262,7 +264,7 @@ lease_revoked=1 first_attempt=Err(Backend(DeviceLost)) device_lost_events=1 stil
 commit-like records after before_revoke=0
 ```
 
-From [`A4/revoke.log`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/A4/revoke.log):
+From `A4/revoke.log`:
 
 ```
 before_revoke frames=60 releases=118 on_screen=3,6
@@ -279,7 +281,7 @@ buffer that was off the screen was released after the revocation.
 ### Judge (host), verbatim, observed 2026-12-19
 
 Stdout of `board-regression.sh judge`
-([`judge.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/judge.txt)):
+(`judge.txt`):
 
 ```
 ROW A1 log=NOT-RUN picture=NOT-RUN trace=NOT-RUN row=NOT-RUN
@@ -294,7 +296,7 @@ judge exit 3
 Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`). A1-A3 and A5 were not selected. The
 `WHY` lines of the two rows that ran, from
-[`summary.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/summary.txt):
+`summary.txt`:
 
 ```
 WHY A4 log scenario PASS
@@ -366,7 +368,7 @@ In the harness's A6, the first engine never latches after `master_back`. Its
 only commit after `master_back` is the refused one (`Rejected`, errno 22). The
 "new run" that latches is a new session with its own engine. The trace shows
 this
-([`A6/recovery.trace.excerpt.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/A6/recovery.trace.excerpt.txt)):
+(`A6/recovery.trace.excerpt.txt`):
 
 - the first run's last latch is `sub=177` (`seq=1058`); it releases buffers 7
   and 8 of `sub=176`, so 5 and 6 are on screen;
@@ -419,7 +421,7 @@ as tagged); "not explained" is inferred from the pages listed.
 
 ## Result directory
 
-[`board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/)
+`board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/`
 holds:
 
 - `A4/`: every file of the row (`result.txt`, `revoke.log`, `revoke.trace`,
@@ -432,7 +434,7 @@ holds:
 
 `A6/recovery.trace` (218442 bytes) is not committed because of its size. Its
 sha256, size and line count are in
-[`omitted-files.sha256.txt`](board-scenarios-a4-a6-stm32mp257f-dk-2026-12-19/omitted-files.sha256.txt),
+`omitted-files.sha256.txt`,
 and the `A6/recovery.trace-check` counts are those of the full file. Every
 fetched file went through `scripts/redact-board-log.sh` and none changed. The
 `/tmp/rg.*` path in the logs is the board's temporary work directory, which

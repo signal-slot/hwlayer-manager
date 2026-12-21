@@ -1,5 +1,7 @@
 # Board metrics: Toradex Verdin AM62P, A53 Linux `tidss` (am62p-tidss), 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 > **Non-milestone figures.** These figures sit outside the milestones. They
 > say nothing about M1, M2 or M3. Nothing on this page counts toward M3 or
 > any other milestone. They are a board-side look at the performance metrics
@@ -26,8 +28,8 @@ DRM master only through the display units that `display-guard.sh` lists
 (systemd units, plus `S49weston` on init-script images). On this board the
 holder is a Docker container, not a unit: `display-guard.sh detect` printed
 nothing and the guard's `stop` printed `DISPLAY-GUARD none` (observed
-2026-12-14, [`detect.txt`](am62p-tidss-metrics-2026-12-14/detect.txt),
-[`restore.log`](am62p-tidss-metrics-2026-12-14/restore.log)), so `-g` alone
+2026-12-14, `detect.txt`,
+`restore.log`), so `-g` alone
 stops nothing here
 ([docs/board-metrics-guarded-reruns.md](../board-metrics-guarded-reruns.md),
 Verdin AM62P row). The plan of this session explicitly allowed one more step,
@@ -38,7 +40,7 @@ after it. Nothing else was stopped, signalled, restarted or reconfigured:
 `tailscale` kept running (observed 2026-12-14). The boot chain was not
 touched and the R5F was not loaded (observed 2026-12-14, `REMOTEPROC ... state
 offline` before and after in
-[`torizon-check.txt`](am62p-tidss-metrics-2026-12-14/torizon-check.txt)).
+`torizon-check.txt`).
 
 `scripts/am62p-torizon-check.sh` printed, before the session (07:35:07Z) and
 after it (07:40:29Z), both with `BOOT_ID <boot-id-1>` (the same id; written
@@ -58,7 +60,7 @@ no reboot happened in between. The plain form was used after the session;
 `--boot-id-before` with an equal id prints `NOT-UP` by design, see the
 capabilities page §2 step 5.)
 
-Raw files: [`am62p-tidss-metrics-2026-12-14/`](am62p-tidss-metrics-2026-12-14/)
+Raw files: `am62p-tidss-metrics-2026-12-14/`
 (run logs and sampler output under `runs/`, `summary.txt`, `restore.log`,
 snapshots, `drm-info.txt`, `context.txt`, the container stop and restore
 records, `torizon-check.txt`, metric outputs). Board address, host name,
@@ -100,7 +102,7 @@ On the board, as the lease user (group `video`, no root), in one
 `mktemp -d /tmp/am62p-metrics.XXXXXX` session directory (copied there:
 `display-state.sh`, `drm-holders.sh`, `drm-info.sh`, `cpu-clock-context.sh`,
 `proc-sample.sh`, `display-guard.sh`, `board-metrics-run.sh`, `m2scene` and
-the sampler adapter [`sampler.sh`](am62p-tidss-metrics-2026-12-14/sampler.sh),
+the sampler adapter `sampler.sh`,
 an unchanged copy of `docs/observed/rk3588-metrics-2026-12-13/sampler.sh`):
 
     sh display-state.sh snapshot > before.txt
@@ -161,7 +163,7 @@ was made from copies with that one line removed; nothing else differs.
 
 ## Container stop and restore
 
-[`stop.txt`](am62p-tidss-metrics-2026-12-14/stop.txt), verbatim (observed
+`stop.txt`, verbatim (observed
 2026-12-14):
 
 ```text
@@ -172,7 +174,7 @@ running after stop: false
 /sys/class/drm/card0-LVDS-1 connected enabled On
 ```
 
-[`restore.txt`](am62p-tidss-metrics-2026-12-14/restore.txt), verbatim; the
+`restore.txt`, verbatim; the
 two `inactive` lines are `weston` and `display-manager` (observed
 2026-12-14):
 
@@ -187,7 +189,7 @@ inactive
 inactive
 ```
 
-[`restore-check.txt`](am62p-tidss-metrics-2026-12-14/restore-check.txt),
+`restore-check.txt`,
 verbatim, 8 s after the start (observed 2026-12-14):
 
 ```text
@@ -201,7 +203,7 @@ Rendering at 1024x600
 ```
 
 At 07:40:29Z, after the `/tmp` removal, `docker ps` still showed
-`slint-fx-demo Up 26 seconds` ([`cleanup.txt`](am62p-tidss-metrics-2026-12-14/cleanup.txt)).
+`slint-fx-demo Up 26 seconds` (`cleanup.txt`).
 The panel had no `slint-fx-demo` picture for about 4.5 min (07:35:29Z to
 07:40:02Z); the three runs themselves took 07:35:46Z to 07:36:01Z (observed
 2026-12-14).
@@ -214,7 +216,7 @@ The scene was accepted with `--profile generic` and the default plane alpha
 assignment: layer 0 (`base`, AR24 1024x600) on plane 31 (primary) at zpos 0,
 layer 1 (`top`, AR24 341x200 at 400,225) on plane 41 (overlay) at zpos 1
 (`M-5.plane` and the `SCENE` lines, observed 2026-12-14).
-[`summary.txt`](am62p-tidss-metrics-2026-12-14/summary.txt), as written:
+`summary.txt`, as written:
 
 ```text
 display-guard: none
@@ -281,8 +283,8 @@ already read 1 tick), over a run of about 5.1 s (first to last `CETRACE` `t`:
 
 ## Median and spread
 
-From [`summary-figures.txt`](am62p-tidss-metrics-2026-12-14/summary-figures.txt)
-and [`metrics-summary.txt`](am62p-tidss-metrics-2026-12-14/metrics-summary.txt):
+From `summary-figures.txt`
+and `metrics-summary.txt`:
 median of the three per-run figures, min–max, and spread = max − min, no
 confidence interval (`docs/board-metrics-statistics.md`, read from source).
 
@@ -334,7 +336,7 @@ above, which is the plan's one exception to hard rule 1.
 Units stopped (from the `DISPLAY-GUARD stopped <unit>` lines): none; the
 guard printed `DISPLAY-GUARD none` (observed 2026-12-14).
 
-Restore log: [`am62p-tidss-metrics-2026-12-14/restore.log`](am62p-tidss-metrics-2026-12-14/restore.log),
+Restore log: `am62p-tidss-metrics-2026-12-14/restore.log`,
 as written:
 
 ```text
@@ -349,7 +351,7 @@ source: `guard_restore` in `scripts/board-metrics-run.sh`).
 | Unit | Restore result | Tag |
 |------|----------------|-----|
 | (no unit stopped by the guard) | `DISPLAY-GUARD none` on stop and restore; `summary.txt` `display-guard: restore ok` | observed 2026-12-14 |
-| `slint-fx-demo` container (stopped by hand, the plan's exception) | `docker start exit 0`, `running=true`, log `Rendering at 1024x600` ([`restore.txt`](am62p-tidss-metrics-2026-12-14/restore.txt), [`restore-check.txt`](am62p-tidss-metrics-2026-12-14/restore-check.txt)) | observed 2026-12-14 |
+| `slint-fx-demo` container (stopped by hand, the plan's exception) | `docker start exit 0`, `running=true`, log `Rendering at 1024x600` (`restore.txt`, `restore-check.txt`) | observed 2026-12-14 |
 | Weston active again, confirmed over ssh (systemctl is-active) | not applicable: `weston` and `display-manager` were `inactive` before and after (`systemctl is-active`, `docker-before.txt`, `restore.txt`); the display client is the container | observed 2026-12-14 |
 
 The display holder, the `slint-fx-demo` container, was active again after the session, confirmed over ssh with `docker inspect` and `docker ps` (observed 2026-12-14).
@@ -361,32 +363,32 @@ used (its adapter could not be reached) and no power switch was used
 ## Restore check (runbook step 10)
 
 - `pgrep m2scene` found nothing after the runs (exit 1,
-  [`pgrep.txt`](am62p-tidss-metrics-2026-12-14/pgrep.txt); observed 2026-12-14).
+  `pgrep.txt`; observed 2026-12-14).
 - `display-state.sh compare before.txt after.txt` exited 0 (match):
-  [`compare.txt`](am62p-tidss-metrics-2026-12-14/compare.txt),
-  [`before.txt`](am62p-tidss-metrics-2026-12-14/before.txt),
-  [`after.txt`](am62p-tidss-metrics-2026-12-14/after.txt) (observed
+  `compare.txt`,
+  `before.txt`,
+  `after.txt` (observed
   2026-12-14). It compares the display units only; the container is not in
   its list, so its state is taken from `restore.txt` and `restore-check.txt`.
 - `drm-holders.sh` printed `HOLDER none` before, with the container stopped
   and after (the container's processes are not readable by the lease user),
   so it cannot show the holder on this board
-  ([`holders-before.txt`](am62p-tidss-metrics-2026-12-14/holders-before.txt),
-  [`holders-stopped.txt`](am62p-tidss-metrics-2026-12-14/holders-stopped.txt),
-  [`holders-after.txt`](am62p-tidss-metrics-2026-12-14/holders-after.txt);
+  (`holders-before.txt`,
+  `holders-stopped.txt`,
+  `holders-after.txt`;
   observed 2026-12-14).
 - Kernel messages from uptime 30290 s (just before the session) to the end:
   57 lines, all Wi-Fi scan lines and the Docker bridge lines of the container
   stop (30331 s) and start (30593 s); no `tidss`, DRM, remoteproc warning or
-  error ([`kernel-messages.log`](am62p-tidss-metrics-2026-12-14/kernel-messages.log);
+  error (`kernel-messages.log`;
   observed 2026-12-14).
 - The session directory under `/tmp` was removed after the files were copied
   back; `ls -d /tmp/am62p-metrics.*` then printed `No such file or directory`
-  (exit 2) ([`cleanup.txt`](am62p-tidss-metrics-2026-12-14/cleanup.txt);
+  (exit 2) (`cleanup.txt`;
   observed 2026-12-14).
 - `scripts/am62p-torizon-check.sh` after the session: `TORIZON UP`, same boot
   id, `SYSTEMD running`, R5F `offline`
-  ([`torizon-check.txt`](am62p-tidss-metrics-2026-12-14/torizon-check.txt);
+  (`torizon-check.txt`;
   observed 2026-12-14).
 - The panel was not looked at: no camera or KVM in this lease (not measured
   2026-12-14).
@@ -408,7 +410,7 @@ used (its adapter could not be reached) and no power switch was used
 ## Raw logs
 
 Raw logs are in
-[`docs/observed/am62p-tidss-metrics-2026-12-14/`](am62p-tidss-metrics-2026-12-14/):
+`docs/observed/am62p-tidss-metrics-2026-12-14/`:
 `runs/run-K.log` (m2scene output), `runs/run-K.proc` and `runs/run-K.hwm`
 (sampler), `runs/run-K.check.txt`, `runs/run-K.metrics.txt`,
 `runs/run-K.extra.txt`, `runs/run-K.interval.txt`, and at the top

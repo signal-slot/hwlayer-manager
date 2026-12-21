@@ -1,5 +1,7 @@
 # In-fence screen run on OK3572-C (RK3572, VOP2), observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Two `drm-harness` runs on the Forlinx OK3572-C (Rockchip RK3572, VOP2, Forlinx
 vendor kernel 6.12.58) on output `HDMI-A-1`, with KVM stills taken while a
 `sw_sync` fence was held and after it was signalled (plan #429 item
@@ -183,8 +185,8 @@ KVM stills from run 2, judged by the colour judge (observed 2026-12-13):
 
 | File | Follows step | Judged frame | Expected frame |
 | --- | --- | --- | --- |
-| [`fence-hold-signalled-8s.jpg`](in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg) | `fence-hold-signalled` | no-picture | frame B: blue rectangle over yellow full screen |
-| [`fence-hold-start-20s.jpg`](in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg) | `fence-hold-start` | frame-a | frame A: red rectangle over green full screen |
+| `fence-hold-signalled-8s.jpg` | `fence-hold-signalled` | no-picture | frame B: blue rectangle over yellow full screen |
+| `fence-hold-start-20s.jpg` | `fence-hold-start` | frame-a | frame A: red rectangle over green full screen |
 
 `frame-judge.txt` holds the verbatim output of `scripts/fence-frame-colour.py`
 (as `#` lines) and below it one line per still in the page-skeleton format.
@@ -307,9 +309,9 @@ from frame A in every channel, so this KVM tells A from B (observed
 
 | File | Follows step | Judged frame | Expected frame |
 | --- | --- | --- | --- |
-| [`hold-after-held-6s.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-held-6s.jpg) | `fence-hold-start` | frame-a | frame A |
-| [`hold-after-signalled-5s-stale.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-signalled-5s-stale.jpg) | `fence-hold-signalled` | frame-a | frame B (not matched: stale) |
-| [`hold-after-frame-b-8s.jpg`](in-fence-screen-ok3572-c-2026-12-13/hold-after-frame-b-8s.jpg) | `fence-hold-frame-b-shown` | frame-b | frame B |
+| `hold-after-held-6s.jpg` | `fence-hold-start` | frame-a | frame A |
+| `hold-after-signalled-5s-stale.jpg` | `fence-hold-signalled` | frame-a | frame B (not matched: stale) |
+| `hold-after-frame-b-8s.jpg` | `fence-hold-frame-b-shown` | frame-b | frame B |
 
 **Reading the pictures with the harness log.**
 
@@ -438,12 +440,12 @@ Directory [`in-fence-screen-ok3572-c-2026-12-13/`](in-fence-screen-ok3572-c-2026
 
 | File | What |
 | --- | --- |
-| [`run-output.txt`](in-fence-screen-ok3572-c-2026-12-13/run-output.txt) | run 1, the `fences` group: weston stop, display-guard exit code, harness log with VERDICT and step lines, on-board `trace-check`, `dmesg` tail |
-| [`exit-status.txt`](in-fence-screen-ok3572-c-2026-12-13/exit-status.txt) | exit status of run 1 |
+| `run-output.txt` | run 1, the `fences` group: weston stop, display-guard exit code, harness log with VERDICT and step lines, on-board `trace-check`, `dmesg` tail |
+| `exit-status.txt` | exit status of run 1 |
 | [`fence-caps.txt`](in-fence-screen-ok3572-c-2026-12-13/fence-caps.txt) | `drm-harness fence-caps` output (with the binary's sha256) and exit code |
-| [`run-output-long-hold.txt`](in-fence-screen-ok3572-c-2026-12-13/run-output-long-hold.txt) | run 2, `fence-hold` with `--hold-ms 30000`: step-watcher times, harness log, on-board `trace-check` |
-| [`frame-judge.txt`](in-fence-screen-ok3572-c-2026-12-13/frame-judge.txt) | frame judge output, one line per kept still |
-| [`fence-hold-signalled-8s.jpg`](in-fence-screen-ok3572-c-2026-12-13/fence-hold-signalled-8s.jpg) | KVM still, run 2, 8 s after the signal |
-| [`fence-hold-start-20s.jpg`](in-fence-screen-ok3572-c-2026-12-13/fence-hold-start-20s.jpg) | KVM still, run 2, about 21.5 s into the hold |
+| `run-output-long-hold.txt` | run 2, `fence-hold` with `--hold-ms 30000`: step-watcher times, harness log, on-board `trace-check` |
+| `frame-judge.txt` | frame judge output, one line per kept still |
+| `fence-hold-signalled-8s.jpg` | KVM still, run 2, 8 s after the signal |
+| `fence-hold-start-20s.jpg` | KVM still, run 2, about 21.5 s into the hold |
 
 Exit status of the run: 3 (observed 2026-12-13).

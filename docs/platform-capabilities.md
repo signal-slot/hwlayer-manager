@@ -1,5 +1,7 @@
 # Platform capabilities
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status of what is known about each target, and how it was learned. Board records exist for the i.MX95 (section "i.MX95, Linux, observed on the Verdin iMX95", captured 2026-11-28), the Raspberry Pi 5 and CM4 (BCM2712, BCM2711), the STM32MP257F-DK, the Armadillo-X2 (i.MX8M Plus) and the NanoPC-T6 (RK3588), each in its own section with its dates. The TI AM62P has no board record: its section is desk research only. vkms is a software model. Rows are tagged:
 
 - **observed**: read from a real board with the repository's `probe` (date and kernel given per section). This is the KMS view the kernel exposes; it says nothing about what a commit accepts.
@@ -849,7 +851,7 @@ The source rows below were written before the board run. They agree with the obs
 
 ### i.MX8M Plus, observed 2026-11-30 (supersedes the pending rows above)
 
-Folded from the dump directories [`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md) and [`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md), and from [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md) ("Pitch, formats and alpha picture"). The four rows of the "pending" table above are answered here and stay as the text of 2026-11-28.
+Folded from the dump directories [`observed/imx8mp-x2-2026-11-28/`](observed/imx8mp-x2-2026-11-28/README.md) and `observed/imx8mp-x2-2026-11-30/`, and from [`docs/imx8mp-x2-board.md`](imx8mp-x2-board.md) ("Pitch, formats and alpha picture"). The four rows of the "pending" table above are answered here and stay as the text of 2026-11-28.
 
 | Item | Finding | Basis |
 | --- | --- | --- |

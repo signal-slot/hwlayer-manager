@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), lead L-a and repeated timings, 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page follows up the first RK3588 run, [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md) (cited below as "the 2026-12-13 page"; it is not edited here). It does two things on the same FriendlyElec NanoPC-T6, kernel and frame file:
 
 1. **Lead L-a** (2026-12-13 page §5.3): why libliftoff took no Cluster plane (row B4). One `driver_real --verbose` run on a one-frame file holding only `combo-1-layer-full`, `TEST_ONLY` only, captured libliftoff's per-plane debug log (§3).
@@ -9,7 +11,7 @@ This page follows up the first RK3588 run, [`liftoff-board-nanopc-t6-2026-12-13.
 
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for a milestone, and no hardware milestone is claimed.** No speed advantage of either planner is claimed.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-14/`](liftoff-board-nanopc-t6-2026-12-14/):
+Raw files are in `liftoff-board-nanopc-t6-2026-12-14/`:
 - `session.sh`: the host-side session, kept as the exact record of every board command (phases `state`, `guard-stop`, `la`, `runs`, `driver-only`, `pinned`, `sampled`, `guard-restore`). It reads the login from `BOARD_SSH` and writes it nowhere.
 - `conditions-before.txt`, `conditions-after.txt`: the read-only board state before and after (time, uptime, load, governor and frequency per policy, CPU parts, display units, connectors, debugfs plane 33 and CRTC 81, dmesg line count, `/tmp` entries).
 - `display-stop.txt`, `display-restore.txt`: `scripts/display-guard.sh` stop and restore around the whole session.

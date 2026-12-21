@@ -1,5 +1,7 @@
 # Board regression run: Raspberry Pi 5 (BCM2712, vc4), KVM capture, observed 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the fourth X-05 board regression run on the Raspberry Pi 5. It reruns rows
 A1-A6 of [`board-scenarios.md`](board-scenarios.md) at the tip of `main` and compares
 the result with the latest RPi5 baseline,
@@ -43,7 +45,7 @@ with the host's `date -u` to within a second), **observed 2026-12-12** (quoted f
 | User | an ordinary user; no sudo was used | observed 2026-12-14 |
 | Capture | the NanoKVM on the HDMI output, screenshots through its MCP tool, JPEG quality 51 then 52 (two shots back to back, the second judged), 1920x1080. A test picture before the run returned the tty1 login console | observed 2026-12-14 |
 | Board time of the run | 12:06:12 (guard stop, first row) to 12:24:59 UTC (last row ended); work directory removed by 12:25 | observed 2026-12-14 |
-| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and `board-hook-marker.sh` copied to one `mktemp -d` directory under `/tmp`, removed at the end. `/tmp` listed before the `mktemp` ([`board-before.txt`](board-regression/rpi5-2026-12-14/board-before.txt)) and after the removal ([`board-after.txt`](board-regression/rpi5-2026-12-14/board-after.txt)); the entries are the same | observed 2026-12-14 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and `board-hook-marker.sh` copied to one `mktemp -d` directory under `/tmp`, removed at the end. `/tmp` listed before the `mktemp` (`board-before.txt`) and after the removal (`board-after.txt`); the entries are the same | observed 2026-12-14 |
 
 No package was installed and no module was loaded. The board was not rebooted. No
 DRM, udev, seat or boot configuration was changed, and no process was left running
@@ -58,7 +60,7 @@ before; `display-guard.sh detect` printed nothing (exit 0), `stop` printed
 no unit was stopped and none needed restoring. `dmesg` had 588 lines before and after
 (no new kernel message). `HDMI-A-1` was `connected` before and after, and a KVM
 screenshot after the restore showed the tty1 login console again. Files:
-[`display-stop.txt`](board-regression/rpi5-2026-12-14/display-stop.txt),
+`display-stop.txt`,
 [`display-restore.txt`](board-regression/rpi5-2026-12-14/display-restore.txt) (short
 transcripts written from the command output; the unit list of the restore was
 shortened to five units). — observed 2026-12-14.
@@ -94,7 +96,7 @@ BOARD_RUN_BUNDLE_DATE=2026-12-14 sh scripts/board-regression.sh bundle RUNDIR --
   and traces, including the five large files not committed, and all eleven judged
   JPEGs) before the files to commit were chosen. — observed 2026-12-14.
 - **Marker hook.** `board-hook-marker.sh` only appended `UTC ROW PHASE LABEL` lines
-  ([`marks.log`](board-regression/rpi5-2026-12-14/marks.log)); it took no picture and
+  (`marks.log`); it took no picture and
   judged nothing. The host polled that file over ssh and took the screenshots by hand
   through the KVM tool (no KVM URL or credential is held on this machine, so
   `kvm-marker-watch.sh` could not be used). — observed 2026-12-14.
@@ -160,7 +162,7 @@ judge exit 0
 ```
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/rpi5-2026-12-14/runner.txt)), observed 2026-12-14:
+(`runner.txt`), observed 2026-12-14:
 
 ```
 A1 startup PASS host_start=2026-12-14T12:06:12Z host_end=2026-12-14T12:09:33Z host_seconds=201
@@ -174,7 +176,7 @@ runner exit status: 0
 
 ### Compare against the 2026-12-12 baseline
 
-Verbatim ([`compare-2026-12-12.txt`](board-regression/rpi5-2026-12-14/compare-2026-12-12.txt)),
+Verbatim (`compare-2026-12-12.txt`),
 observed 2026-12-14:
 
 ```
@@ -245,13 +247,13 @@ each row, `result.txt`, the harness logs, traces, `*.trace-check` and `*.trace-c
 `summary.txt`, `compare-2026-12-12.txt`, `runner.txt`, `marks.log`, `display-stop.txt`,
 `display-restore.txt`, `board-before.txt`, `board-after.txt`; `pictures/pictures.log` and
 the camera-check output of each judged picture (`*.check.txt`); and the bundle
-[`scenarios-2026-12-14-regression-bcm2712.txt`](board-regression/rpi5-2026-12-14/scenarios-2026-12-14-regression-bcm2712.txt)
+`scenarios-2026-12-14-regression-bcm2712.txt`
 (kernel `6.18.50+rpt-rpi-2712`, `board-regression.sh bundle --soc bcm2712`, exit 0).
 
 Not committed for size: `A2/rotate.trace`, `A5/modeset.log`, `A5/modeset.trace`,
 `A6/recovery.log` and `A6/recovery.trace` (each over 300 kB), the judged KVM JPEGs, the
 first shots and the two stale A5 shots. Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/rpi5-2026-12-14/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first shot of A1 shows the tty1 console, which prints the board's address; it is not
 committed for that reason too. The first and last 40 lines of the A6 log are in
 `A6/recovery.log.excerpt.txt`. The five omitted files pass through

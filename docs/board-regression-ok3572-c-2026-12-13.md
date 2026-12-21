@@ -1,5 +1,7 @@
 # Board regression run: OK3572-C (RK3572, VOP2), HDMI-A-1, KVM capture, observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the second X-05 board regression run on the Forlinx OK3572-C (SoC Rockchip
 RK3572, display controller VOP2, DRM driver `rockchip`, Forlinx vendor kernel), plan
 #435 item `x05-ok3572`. It is the first run on this board with a picture leg. The
@@ -50,7 +52,7 @@ not seen), **not measured**.
 | DRM holders | `scripts/drm-holders.sh` before the run: `HOLDER ... node=card0 ... comm=weston` and nothing else (weston was DRM master on card0, renderD128 and the display subsystem). After weston stopped: `HOLDER none`. After the restore: weston only. No other process held card0, and nothing was killed | observed 2026-12-13 |
 | Serial console | not leased for this item and not used; ssh held throughout | observed 2026-12-13 |
 | Board time of the run | 12:46:47 (weston stopped) to 13:09:37 UTC (restore); rows 12:46:56 to 13:09:25; work directory removed 13:10:44 | observed 2026-12-13 |
-| Board files | harness, `board-scenarios.sh`, `display-guard.sh`, `drm-holders.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held the same 5 entries (besides `.` and `..`) as before the session ([`board-after.txt`](board-regression/ok3572-c-2026-12-13/board-after.txt)) | observed 2026-12-13 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh`, `drm-holders.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held the same 5 entries (besides `.` and `..`) as before the session (`board-after.txt`) | observed 2026-12-13 |
 
 No package was installed and no module was loaded: `lsmod` listed the same five
 modules (`hci_uart`, `btrtl`, `btbcm`, `moal`, `mlan`) before and after, and vgem and
@@ -66,7 +68,7 @@ As on 2026-12-12 the factory image has no systemd. Weston is started by
 units not managed` and stopped nothing (read from source, `scripts/display-guard.sh`
 header). Weston was stopped and started by hand with its init script. Verbatim,
 observed 2026-12-13
-([`display-stop.txt`](board-regression/ok3572-c-2026-12-13/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/ok3572-c-2026-12-13/display-restore.txt)):
 
 ```
@@ -133,7 +135,7 @@ clients running, `DSI-1`, `HDMI-A-1` and `Writeback-1` connected, weston the onl
 holder, dmesg 1717 lines, `/tmp` 5 entries. After: the same processes, connectors and
 holder, `/tmp` the same, weston's desktop on the HDMI picture. dmesg had 1769 lines. The
 52 new lines
-([`dmesg-new.txt`](board-regression/ok3572-c-2026-12-13/dmesg-new.txt)) are VOP2, HDMI
+(`dmesg-new.txt`) are VOP2, HDMI
 PHY and DSI mode-set messages: CRTC disable and enable, `1920x1080p60` and
 `1920x1080p50` on vp0, and the DSI `1024x600p56` on vp1 when weston came back. None of
 them is a WARNING, BUG or error line (`grep -ciE 'warn|bug|error|fail'` printed 0). —
@@ -181,7 +183,7 @@ sh scripts/board-regression.sh compare docs/board-regression/ok3572-c-2026-12-13
 - **Marker hook.** `mark-hook.sh` (not committed; the same few lines as the NanoPC-T6
   runs) only appended `MARK <utc> ROW PHASE [LABEL]` to `marks.log`. At `hold-start`
   and `restart-start` it also started a background `sleep 50` that then wrote a `SHOOT`
-  line ([`marks.log`](board-regression/ok3572-c-2026-12-13/marks.log)). The host polled
+  line (`marks.log`). The host polled
   over ssh for each `SHOOT` line and then took the two screenshots. The hook takes no
   picture itself, because a hook on the board cannot reach the KVM (read from source,
   `scripts/board-regression-README.md`). — observed 2026-12-13.
@@ -208,7 +210,7 @@ sh scripts/board-regression.sh compare docs/board-regression/ok3572-c-2026-12-13
 Verdicts are from the wrapper's
 [`summary.txt`](board-regression/ok3572-c-2026-12-13/summary.txt). Picture distances are
 from the camera-check output in
-[`pictures/`](board-regression/ok3572-c-2026-12-13/pictures/).
+`pictures/`.
 
 | Row | log | picture | trace | row |
 | --- | --- | --- | --- | --- |
@@ -232,7 +234,7 @@ judge exit 0
 ```
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/ok3572-c-2026-12-13/runner.txt)), observed 2026-12-13.
+(`runner.txt`), observed 2026-12-13.
 Unlike on 2026-12-12, no shell `Killed` line was printed for A3's intended SIGKILL run.
 The likely reason is that this time the runner ran under `setsid` with its output sent
 to a file (inferred). The KILL run's `exit=137` is in `A3/result.txt`.
@@ -251,7 +253,7 @@ runner exit status: 0
 colours (blue bottom, red top). Some of their judged screenshots are byte-identical:
 A1-hold-start-1 and A3-hold-start-1 have the same sha256, and so do A1-hold-start-2 and
 A5-hold-start-1
-([`omitted-files.sha256.txt`](board-regression/ok3572-c-2026-12-13/omitted-files.sha256.txt)).
+(`omitted-files.sha256.txt`).
 A PASS there says that the right colours were on the screen at that moment. It does
 not by itself prove that the frame was drawn by that row's run. A2 (moving rotate
 bars, at a different place in each shot), A4 (the frozen revoke frame) and A6-after
@@ -359,7 +361,7 @@ agrees: all PASS on both boards. Three differences are worth recording:
 - `display-stop.txt`, `display-restore.txt`, `dmesg-new.txt` (the 52 dmesg lines added
   during the run) and `board-after.txt` (`date -u` and `ls -la /tmp` after cleanup);
 - the bundle
-  [`scenarios-2026-12-13-regression-rk3572.txt`](board-regression/ok3572-c-2026-12-13/scenarios-2026-12-13-regression-rk3572.txt),
+  `scenarios-2026-12-13-regression-rk3572.txt`,
   with every row's `result.txt`, kernel `6.12.58` and a relative command line, written
   by `board-regression.sh bundle --soc rk3572`; the bundle step ran its own secrets
   check and passed.
@@ -370,11 +372,11 @@ them. Five files are not committed because of their size: `A2/rotate.trace`
 `A6/recovery.log` (1308169) and `A6/recovery.trace` (9218259). The 11 KVM JPEGs (about
 50 kB each) are not committed either, as on the NanoPC-T6 pages. Their sha256, sizes
 (and line counts for the text files) are in
-[`omitted-files.sha256.txt`](board-regression/ok3572-c-2026-12-13/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A5 and A6 logs are in
-[`A5/modeset.log.excerpt.txt`](board-regression/ok3572-c-2026-12-13/A5/modeset.log.excerpt.txt)
+`A5/modeset.log.excerpt.txt`
 and
-[`A6/recovery.log.excerpt.txt`](board-regression/ok3572-c-2026-12-13/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. — observed 2026-12-13.
 
 ## Defects seen (described, not fixed)

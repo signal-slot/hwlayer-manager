@@ -1,5 +1,7 @@
 # panthor `cpu-release`: board runs that separate H1 to H4 (NanoPC-T6, 2026-12-19)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #469, item `t6-cpu-release-separation`. On 2026-12-19 the first NanoPC-T6 ran the
 measurements of [`panthor-cpu-release-investigation-2026-12-19.md`](panthor-cpu-release-investigation-2026-12-19.md)
 §5, over ssh only. No display, KVM, console or power was used. It ran the `panthor-probe`
@@ -23,7 +25,7 @@ means a conclusion drawn here.
 | GPU device-tree node | `dma-coherent` **absent**; `power/autosuspend_delay_ms` 50, `power/control` `auto` (read-only reads through the device's `of_node` link and sysfs) | observed 2026-12-19 |
 | dmesg in the session | 5 `job timeout` lines, one per `cached-all` process (`timeout-hold`, as expected). Nothing else | observed 2026-12-19 |
 
-Raw outputs: [`panthor-cpu-release-separation-nanopc-t6-2026-12-19/`](panthor-cpu-release-separation-nanopc-t6-2026-12-19/).
+Raw outputs: `panthor-cpu-release-separation-nanopc-t6-2026-12-19/`.
 That directory has one file per process, named `<set>-<n>.txt`. It also holds `run-commands.sh.txt`
 (the exact commands), `dt-dma-coherent.txt`, `environment.txt` and `dmesg-during.txt`. Every
 `PANTHOR-PROBE` line of every check was `PASS` (observed 2026-12-19). In a `signalled=no` run,

@@ -1,5 +1,7 @@
 # v3d producer fence rerun on Raspberry Pi 5 (BCM2712, V3D 7.1, vc4 display) after the second-job and calibration fixes, with KVM frames, observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 A second board session of `drm-harness v3d-probe` and of the fence and
 implicit-sync scenarios with `--fence-source v3d` on the Raspberry Pi 5, run
 after the item `v3d-second-job-fix` (commit `a13b71ca`, "release returns from
@@ -44,7 +46,7 @@ honoured a real GPU producer fence.
   sw_sync.
 
 Evidence directory:
-[`v3d-producer-run-rpi5-rerun-2026-12-19/`](v3d-producer-run-rpi5-rerun-2026-12-19/)
+`v3d-producer-run-rpi5-rerun-2026-12-19/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work
 directory is not shown).
 

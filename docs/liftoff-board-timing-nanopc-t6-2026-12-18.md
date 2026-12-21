@@ -1,8 +1,10 @@
 # libliftoff board timing: NanoPC-T6 (RK3588), repeated 35-frame runs with `apply` medians, governor as found and pinned, frames 14-16, 2026-12-18
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Board `nanopc-t6` (FriendlyElec NanoPC-T6, RK3588 / VOP2), Armbian kernel `6.18.55-current-rockchip64`, DRM device `/dev/dri/card0` (driver `rockchip` 1.0.0). All runs are TEST_ONLY, as in the earlier liftoff board pages (`docs/liftoff-board-nanopc-t6-2026-12-14.md`): libliftoff's trial commits and driver_real's final commit carry `DRM_MODE_ATOMIC_TEST_ONLY`, nothing was shown on the display. The procedure is `docs/liftoff-board-timing-method.md`. No cross-board speed claim and no advantage claim is made, and no libliftoff-vs-Rust ratio is given: the libliftoff `apply` times and the Rust medians are different quantities set side by side.
 
-Raw files: [`liftoff-board-timing-nanopc-t6-2026-12-18/`](liftoff-board-timing-nanopc-t6-2026-12-18/). Tag used: **observed (nanopc-t6, 2026-12-18)** = seen on the board in this session (board UTC 21:03Z to 21:25Z). Inferences are tagged *inferred*.
+Raw files: `liftoff-board-timing-nanopc-t6-2026-12-18/`. Tag used: **observed (nanopc-t6, 2026-12-18)** = seen on the board in this session (board UTC 21:03Z to 21:25Z). Inferences are tagged *inferred*.
 
 ## 1. Session, build and runs (observed (nanopc-t6, 2026-12-18))
 

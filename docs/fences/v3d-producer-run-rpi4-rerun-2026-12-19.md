@@ -1,5 +1,7 @@
 # v3d producer fence rerun on the Raspberry Pi 4 (V3D 4.2, vc4 display), observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 4, rerun after the v3d
 source fixes (`v3d source: release returns from every sub-list; strict runout
@@ -39,7 +41,7 @@ answer for vc4 on this board from the hold, error, bad-fd, timeout and implicit
 scenarios; the F2 ordering question is a separate one (see "Reading").
 
 Evidence directory:
-[`v3d-producer-run-rpi4-rerun-2026-12-19/`](v3d-producer-run-rpi4-rerun-2026-12-19/)
+`v3d-producer-run-rpi4-rerun-2026-12-19/`
 (raw outputs; every file passed `scripts/redact-board-log.sh` unchanged, and the
 directory passes `scripts/check-no-board-secrets.sh`. The board's work directory
 is not named in any file.)

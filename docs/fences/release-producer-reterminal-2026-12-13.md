@@ -1,8 +1,10 @@
 # Release-fence producer run on the reTerminal (CM4, BCM2711, vc4), observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First board run of the external-producer release-fence path (X-10 item (4)) on the Seeed reTerminal (Raspberry Pi Compute Module 4, BCM2711, vc4). With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`, and the producer waits for it to become readable before it draws into that buffer again. `fence-caps` and `out-fence-timing --frames 120` were run in the same session. Plan #426, item `board-reterminal`. All figures below are observed 2026-12-13 (board `date -u` 01:10Z). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-reterminal-2026-12-13/`](release-producer-reterminal-2026-12-13/).
+Evidence directory: `release-producer-reterminal-2026-12-13/`.
 
 **Short result (observed 2026-12-13).** `RELEASE_PRODUCER_VERDICT PASS`. The harness sent 1198 release fences and the producers received all 1198, each already signalled on receipt. 1194 were waited on before the redraw, all signalled. No buffer got two fences or two releases. `out-fence-timing` passed on 120 frames.
 
@@ -108,7 +110,7 @@ VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 d
 
 ## Raw files
 
-Directory [`release-producer-reterminal-2026-12-13/`](release-producer-reterminal-2026-12-13/). The work directory's name is replaced by `<work-dir>`.
+Directory `release-producer-reterminal-2026-12-13/`. The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

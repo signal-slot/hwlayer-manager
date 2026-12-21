@@ -1,5 +1,7 @@
 # WP5 reproducible demo: clean checkout to the M1 demo on the Verdin iMX95
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 SoW §8 WP5 asks for a reproducible demo (issue WP5-08). This page is the path from a clean checkout of this repository to the M1 demo on the Verdin iMX95: pinned versions, cross-build, deploy, run, expected output, and how to put the board back. The demo is the lease route of `docs/m1-imx95/lease-run.md`: AGL drm-lease-manager leases the LVDS output with two planes, and `drm-harness` is its lease client and composes two layers on two planes. The master-descriptor route is a short variant at the end.
 
 Status, written 2026-11-28 at commit `df507ed60b25d5bbaa1b97903ee9674de29fb223`:

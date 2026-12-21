@@ -1,5 +1,7 @@
 # RK3588 VOP2 AFBC session, NanoPC-T6 (2026-12-14): real AFBC scanout, two Clusters, 5-plane request, cursor
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 First real AFBC scanout on the RK3588: Arm AFBC 16x16 frame buffers built on the CPU by
 `afbc_probe` (`crates/composition-drm/examples/afbc_probe.rs`, encoder `afbc_probe/afbc.rs`,
 layout read from source in [`afbc-layout-source-2026-12-14.md`](afbc-layout-source-2026-12-14.md))
@@ -10,7 +12,7 @@ were committed to Cluster planes, held on screen and judged on KVM stills with
 Preflight (read-only, same day):
 [`rk3588-afbc-cursor-preflight-2026-12-14.md`](rk3588-afbc-cursor-preflight-2026-12-14.md).
 Raw files (every log, still, expect JSON, camera-check output, debugfs read and the dmesg of the
-session): [`rk3588-vop2-afbc-cursor-2026-12-14/`](rk3588-vop2-afbc-cursor-2026-12-14/).
+session): `rk3588-vop2-afbc-cursor-2026-12-14/`.
 
 **Portability evidence only.** This page is non-milestone evidence and says nothing about M1, M2 or M3.
 
@@ -32,10 +34,10 @@ Tags: **observed (NanoPC-T6, 2026-12-14)** = seen on the board in this session (
 | Item | Value | Tag |
 |---|---|---|
 | Kernel | `6.18.55-current-rockchip64`, uptime 9 h 27 min at the first ssh, no reboot in the session | observed (NanoPC-T6, 2026-12-14) |
-| DRM device | `/dev/dri/card0`, driver `rockchip` 1.0.0; connector 84 `HDMI-A-1` on CRTC 81, 1920x1080@60, running mode kept (no modeset) | observed (NanoPC-T6, 2026-12-14) ([`02-probe-before.txt`](rk3588-vop2-afbc-cursor-2026-12-14/02-probe-before.txt)) |
-| Planes | 33 Cluster0 (Primary, CRTC 81 only), 39 Cluster1 (Primary, CRTC 82 only), 45 Cluster2, 51 Cluster3, 57 Esmart0, 63 Esmart1, 69 Esmart2, 75 Esmart3 (Overlay, both CRTCs); Cluster planes list the nine AFBC 16x16 modifiers only, Esmart planes `LINEAR` only (as in the preflight) | observed (NanoPC-T6, 2026-12-14) ([`01-props-before.txt`](rk3588-vop2-afbc-cursor-2026-12-14/01-props-before.txt)) |
+| DRM device | `/dev/dri/card0`, driver `rockchip` 1.0.0; connector 84 `HDMI-A-1` on CRTC 81, 1920x1080@60, running mode kept (no modeset) | observed (NanoPC-T6, 2026-12-14) (`02-probe-before.txt`) |
+| Planes | 33 Cluster0 (Primary, CRTC 81 only), 39 Cluster1 (Primary, CRTC 82 only), 45 Cluster2, 51 Cluster3, 57 Esmart0, 63 Esmart1, 69 Esmart2, 75 Esmart3 (Overlay, both CRTCs); Cluster planes list the nine AFBC 16x16 modifiers only, Esmart planes `LINEAR` only (as in the preflight) | observed (NanoPC-T6, 2026-12-14) (`01-props-before.txt`) |
 | Tools | `afbc_probe`, `probe`, `props`, `plane_commit`, built with `scripts/cross-aarch64.sh --locked -p composition-drm --example afbc_probe --example probe --example props --example plane_commit` (static aarch64 musl, rustc 1.100.1) at commit `1aa2d452`; copied with `scripts/display-guard.sh` into one `mktemp -d` directory under the board's `/tmp`, run as root | observed (NanoPC-T6, 2026-12-14) |
-| Display holders | `display-guard.sh detect` printed nothing; `stop` printed `DISPLAY-GUARD none` (exit 0); `systemctl is-active display-manager gdm gdm3 lightdm sddm weston` printed `inactive` six times ([`00-guard-before.txt`](rk3588-vop2-afbc-cursor-2026-12-14/00-guard-before.txt)) | observed (NanoPC-T6, 2026-12-14) |
+| Display holders | `display-guard.sh detect` printed nothing; `stop` printed `DISPLAY-GUARD none` (exit 0); `systemctl is-active display-manager gdm gdm3 lightdm sddm weston` printed `inactive` six times (`00-guard-before.txt`) | observed (NanoPC-T6, 2026-12-14) |
 | Screen as found | fbcon text console on plane 33 (fb 90, XR24, linear). Before each run the console was cleared (`printf '\033[2J\033[H' > /dev/tty1`, a screen write, no setting) so that the stills hold no console text and the background reads black | observed (NanoPC-T6, 2026-12-14) |
 | drm.debug | `0` at the start; set to `0x16` only around the five-plane commit and written back (`DRM-DEBUG-OLD 0`, `DRM-DEBUG-SET 22`, `DRM-DEBUG-RESTORED 0`); `0` at the end | observed (NanoPC-T6, 2026-12-14) |
 | Kernel log | `afbc_probe` read `/dev/kmsg` (`DMESG source=kmsg`) in every run and printed `DMESG-NEW` and `QUIRK-WARN` per phase; the whole log was also read before and after the session | observed (NanoPC-T6, 2026-12-14) |
@@ -65,7 +67,7 @@ red regions fail, at distance 44.0 or 45.0 (observed (NanoPC-T6, 2026-12-14)).
 
 ## 2. Real AFBC scanout on one Cluster
 
-TEST_ONLY of the preset first ([`10-one-cluster-test-only.txt`](rk3588-vop2-afbc-cursor-2026-12-14/10-one-cluster-test-only.txt)):
+TEST_ONLY of the preset first (`10-one-cluster-test-only.txt`):
 `PRESET one-cluster planes=45`, `ADDFB2 plane=45 ok`, `TEST_ONLY ok`, `QUIRK-WARN no
 phase=test-only`, `VERDICT afbc_probe: DONE` (observed (NanoPC-T6, 2026-12-14)).
 
@@ -74,16 +76,16 @@ superblocks), `pattern=quadrants`, 1:1:
 
 | Run | Modifier | dst | afbc_probe | `STATE fb_modifier` | VOP2 summary | camera-check (KVM levels) | Tag |
 |---|---|---|---|---|---|---|---|
-| [`20-one-cluster-sparse`](rk3588-vop2-afbc-cursor-2026-12-14/20-one-cluster-sparse.txt) (preset) 19:27:08Z | `0x0800000000000041` AFBC 16x16 SPARSE | 480,276 | `TEST_ONLY ok`, `COMMIT ok`, `RECOVER ok`, `RESTORE ok` | `0x0800000000000041` | not read in this run | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
-| [`21-one-cluster-plain`](rk3588-vop2-afbc-cursor-2026-12-14/21-one-cluster-plain.txt) 19:28:51Z | `0x0800000000000001` AFBC 16x16 | 240,136 | same | `0x0800000000000001` | `Cluster2-win0: ACTIVE`, `format: XR24 ...[AFBC]`, `dst: pos[240, 136] rect[960 x 528]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
-| [`22-one-cluster-ytr-sparse`](rk3588-vop2-afbc-cursor-2026-12-14/22-one-cluster-ytr-sparse.txt) 19:29:31Z | `0x0800000000000051` AFBC 16x16 YTR SPARSE | 720,416 | same | `0x0800000000000051` | `[AFBC]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
-| [`23-one-cluster-ytr`](rk3588-vop2-afbc-cursor-2026-12-14/23-one-cluster-ytr.txt) 19:30:08Z | `0x0800000000000011` AFBC 16x16 YTR | 400,500 | same | `0x0800000000000011` | `[AFBC]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `20-one-cluster-sparse` (preset) 19:27:08Z | `0x0800000000000041` AFBC 16x16 SPARSE | 480,276 | `TEST_ONLY ok`, `COMMIT ok`, `RECOVER ok`, `RESTORE ok` | `0x0800000000000041` | not read in this run | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `21-one-cluster-plain` 19:28:51Z | `0x0800000000000001` AFBC 16x16 | 240,136 | same | `0x0800000000000001` | `Cluster2-win0: ACTIVE`, `format: XR24 ...[AFBC]`, `dst: pos[240, 136] rect[960 x 528]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `22-one-cluster-ytr-sparse` 19:29:31Z | `0x0800000000000051` AFBC 16x16 YTR SPARSE | 720,416 | same | `0x0800000000000051` | `[AFBC]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `23-one-cluster-ytr` 19:30:08Z | `0x0800000000000011` AFBC 16x16 YTR | 400,500 | same | `0x0800000000000011` | `[AFBC]` | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
 
 Every run printed `DMESG-NEW phase=hold count=0 matched=0`, `QUIRK-WARN no phase=hold`,
 `DMESG-NEW phase=restore count=0`, `QUIRK-WARN no phase=restore`: no kernel line at all during
 or after the AFBC commit (drm.debug 0) (observed (NanoPC-T6, 2026-12-14)). The verdict lines of
-the preset run ([`20-one-cluster-sparse-camera-check.txt`](rk3588-vop2-afbc-cursor-2026-12-14/20-one-cluster-sparse-camera-check.txt),
-still [`20-one-cluster-sparse.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/20-one-cluster-sparse.jpg)):
+the preset run (`20-one-cluster-sparse-camera-check.txt`,
+still `20-one-cluster-sparse.jpg`):
 
 ```text
 VERDICT afbc_probe: DONE
@@ -95,9 +97,9 @@ VERDICT: PASS
 ```
 
 (stock file: `FAIL 45-tl ... distance 45.0`, `VERDICT: FAIL`, the KVM level effect of §1.)
-The other stills: [`21-one-cluster-plain.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/21-one-cluster-plain.jpg),
-[`22-one-cluster-ytr-sparse.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/22-one-cluster-ytr-sparse.jpg),
-[`23-one-cluster-ytr.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/23-one-cluster-ytr.jpg), each with its
+The other stills: `21-one-cluster-plain.jpg`,
+`22-one-cluster-ytr-sparse.jpg`,
+`23-one-cluster-ytr.jpg`, each with its
 `*-camera-check.txt`.
 
 Edges, measured on the stills (first and last lit pixel along one row and one column): the
@@ -116,12 +118,12 @@ summary): matching.
 
 | Run | Planes | afbc_probe | VOP2 summary | Edges on the still | camera-check (KVM levels) | Tag |
 |---|---|---|---|---|---|---|
-| [`10-two-clusters-test-only`](rk3588-vop2-afbc-cursor-2026-12-14/10-two-clusters-test-only.txt) 19:27:00Z | 33 + 45, preset | `TEST_ONLY ok`, `QUIRK-WARN no phase=test-only` | n/a | n/a | n/a | observed (NanoPC-T6, 2026-12-14) |
-| [`30-two-clusters`](rk3588-vop2-afbc-cursor-2026-12-14/30-two-clusters.txt) 19:30:44Z | 33 (Cluster0, primary) at 120,276 + 45 (Cluster2) at 1080,276, each 704x528 AFBC 16x16 SPARSE, preset | `TEST_ONLY ok`, `COMMIT ok`, `STATE` both `fb_modifier=0x0800000000000041`, `QUIRK-WARN no` (hold, restore), `RECOVER ok`, `RESTORE ok` | both `ACTIVE`, `[AFBC]`, `dst: pos[120, 276]` and `pos[1080, 276]` | **104..807 and 1064..1767** (16 px left of `dst`), y 276..803 | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
-| [`32-two-clusters-45-51`](rk3588-vop2-afbc-cursor-2026-12-14/32-two-clusters-45-51.txt) 19:32:09Z | 45 (Cluster2) at 120,276 + 51 (Cluster3) at 1080,276, same buffers, fbcon primary left as found | same lines, `QUIRK-WARN no` | both `[AFBC]` | 120..823 and 1080..1783 (at `dst`) | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `10-two-clusters-test-only` 19:27:00Z | 33 + 45, preset | `TEST_ONLY ok`, `QUIRK-WARN no phase=test-only` | n/a | n/a | n/a | observed (NanoPC-T6, 2026-12-14) |
+| `30-two-clusters` 19:30:44Z | 33 (Cluster0, primary) at 120,276 + 45 (Cluster2) at 1080,276, each 704x528 AFBC 16x16 SPARSE, preset | `TEST_ONLY ok`, `COMMIT ok`, `STATE` both `fb_modifier=0x0800000000000041`, `QUIRK-WARN no` (hold, restore), `RECOVER ok`, `RESTORE ok` | both `ACTIVE`, `[AFBC]`, `dst: pos[120, 276]` and `pos[1080, 276]` | **104..807 and 1064..1767** (16 px left of `dst`), y 276..803 | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
+| `32-two-clusters-45-51` 19:32:09Z | 45 (Cluster2) at 120,276 + 51 (Cluster3) at 1080,276, same buffers, fbcon primary left as found | same lines, `QUIRK-WARN no` | both `[AFBC]` | 120..823 and 1080..1783 (at `dst`) | `VERDICT: PASS` | observed (NanoPC-T6, 2026-12-14) |
 
-Verdict lines of the preset run ([`30-two-clusters-camera-check.txt`](rk3588-vop2-afbc-cursor-2026-12-14/30-two-clusters-camera-check.txt),
-still [`30-two-clusters.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/30-two-clusters.jpg)):
+Verdict lines of the preset run (`30-two-clusters-camera-check.txt`,
+still `30-two-clusters.jpg`):
 
 ```text
 VERDICT afbc_probe: DONE
@@ -137,8 +139,8 @@ VERDICT: PASS
 ```
 
 (The 45+51 run's verdict is in
-[`32-two-clusters-45-51-camera-check.txt`](rk3588-vop2-afbc-cursor-2026-12-14/32-two-clusters-45-51-camera-check.txt),
-still [`32-two-clusters-45-51.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/32-two-clusters-45-51.jpg).)
+`32-two-clusters-45-51-camera-check.txt`,
+still `32-two-clusters-45-51.jpg`.)
 
 No kernel line in either run: `DMESG-NEW phase=hold count=0`, `QUIRK-WARN no` (observed
 (NanoPC-T6, 2026-12-14)). The RK3572 vendor-kernel warning `Cluster1 should not be enabled
@@ -154,9 +156,9 @@ levels):
 
 | Run | Request | Edges on the still | Tag |
 |---|---|---|---|
-| [`31-one-cluster-x120`](rk3588-vop2-afbc-cursor-2026-12-14/31-one-cluster-x120.txt) | 45 alone, AFBC, dst 120,276 (fbcon primary full screen) | 120..823: at `dst` | observed (NanoPC-T6, 2026-12-14) |
-| [`33-primary-afbc-x120`](rk3588-vop2-afbc-cursor-2026-12-14/33-primary-afbc-x120.txt) | 33 alone, AFBC, dst 120,276; summary `dst: pos[120, 276]` | 104..807: 16 px left | observed (NanoPC-T6, 2026-12-14) |
-| [`34-primary-linear-x120`](rk3588-vop2-afbc-cursor-2026-12-14/34-primary-linear-x120.txt) | 33 alone, **linear** XR24 through `plane_commit`, dst 120,276; summary without `[AFBC]`, `dst: pos[120, 276]` | 104..807: 16 px left | observed (NanoPC-T6, 2026-12-14) |
+| `31-one-cluster-x120` | 45 alone, AFBC, dst 120,276 (fbcon primary full screen) | 120..823: at `dst` | observed (NanoPC-T6, 2026-12-14) |
+| `33-primary-afbc-x120` | 33 alone, AFBC, dst 120,276; summary `dst: pos[120, 276]` | 104..807: 16 px left | observed (NanoPC-T6, 2026-12-14) |
+| `34-primary-linear-x120` | 33 alone, **linear** XR24 through `plane_commit`, dst 120,276; summary without `[AFBC]`, `dst: pos[120, 276]` | 104..807: 16 px left | observed (NanoPC-T6, 2026-12-14) |
 
 So the shift follows plane 33 (Cluster0, the primary) being placed away from x = 0, with AFBC
 or linear alike, and moves the other window of the same request too (run 30); it is not an AFBC
@@ -167,8 +169,8 @@ the shift; a check of window edges would not.
 
 ## 4. Five planes with AFBC (lead L-d)
 
-TEST_ONLY of the preset ([`10-five-planes-test-only.txt`](rk3588-vop2-afbc-cursor-2026-12-14/10-five-planes-test-only.txt)) and then the commit with drm.debug `0x16`
-([`40-five-planes.txt`](rk3588-vop2-afbc-cursor-2026-12-14/40-five-planes.txt)):
+TEST_ONLY of the preset (`10-five-planes-test-only.txt`) and then the commit with drm.debug `0x16`
+(`40-five-planes.txt`):
 `PRESET five-planes planes=33,45,51,57,63`; 33 full screen 1920x1080 AFBC SPARSE (120x68
 superblocks), 45 and 51 320x176 AFBC SPARSE, 57 and 63 320x176 linear (Esmart lists no AFBC);
 all five `ADDFB2 ... ok`.
@@ -186,7 +188,7 @@ QUIRK-WARN no phase=restore
 VERDICT afbc_probe: DONE
 ```
 
-The drm.debug lines of the refused check ([`40-five-planes.txt`](rk3588-vop2-afbc-cursor-2026-12-14/40-five-planes.txt), kernel pointers replaced by `<ptr>`):
+The drm.debug lines of the refused check (`40-five-planes.txt`, kernel pointers replaced by `<ptr>`):
 
 ```text
 [drm:drm_atomic_normalize_zpos] [PLANE:33:Cluster0-win0] normalized zpos value 0
@@ -205,11 +207,11 @@ plane check, AFBC ones included, passes and the CRTC count check (`nplanes > nla
 source there) refuses. **AFBC does not change the refusal of a fifth plane** (observed
 (NanoPC-T6, 2026-12-14)); prediction P3: matching.
 
-Picture ([`40-five-planes.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/40-five-planes.jpg),
-[`40-five-planes-camera-check.txt`](rk3588-vop2-afbc-cursor-2026-12-14/40-five-planes-camera-check.txt)):
+Picture (`40-five-planes.jpg`,
+`40-five-planes-camera-check.txt`):
 the screen kept the cleared console (black). Against the commit's own EXPECT file every one of
 the 20 regions fails (`VERDICT: FAIL`, both colour sets), which is what a refused commit must
-give. Against [`40-five-planes-expect-refused-screen-unchanged.json`](rk3588-vop2-afbc-cursor-2026-12-14/40-five-planes-expect-refused-screen-unchanged.json)
+give. Against `40-five-planes-expect-refused-screen-unchanged.json`
 (the same 20 regions, all black: the "nothing was applied" hypothesis):
 
 ```text
@@ -221,19 +223,19 @@ VERDICT: PASS
 
 (observed (NanoPC-T6, 2026-12-14)).
 
-Four planes, the same layers without 63 ([`41-four-planes.txt`](rk3588-vop2-afbc-cursor-2026-12-14/41-four-planes.txt), 19:34:57Z):
+Four planes, the same layers without 63 (`41-four-planes.txt`, 19:34:57Z):
 `TEST_ONLY ok`, `COMMIT ok`, `STATE` 33/45/51 `fb_modifier=0x0800000000000041`, 57
 `0x0000000000000000`, `QUIRK-WARN no`, `RECOVER ok`, `RESTORE ok`, `VERDICT afbc_probe: DONE`;
-still [`41-four-planes.jpg`](rk3588-vop2-afbc-cursor-2026-12-14/41-four-planes.jpg): the full-screen AFBC
+still `41-four-planes.jpg`: the full-screen AFBC
 primary and the three tiles, `VERDICT: PASS` at KVM levels over 16 regions
-([`41-four-planes-camera-check.txt`](rk3588-vop2-afbc-cursor-2026-12-14/41-four-planes-camera-check.txt)) (observed (NanoPC-T6, 2026-12-14)).
+(`41-four-planes-camera-check.txt`) (observed (NanoPC-T6, 2026-12-14)).
 Three AFBC Clusters scan out together with an Esmart plane on one CRTC; all four Clusters on one
 CRTC cannot be tried here (39 is CRTC 82 only), so P3c is answered for three Clusters only.
 
 Side observation from the drm.debug window: during the 30 s hold of the refused five-plane
 request, `vop2_plane_atomic_update ... update Cluster0-win0[1920x1080->1920x1080@0x0]
 fmt[XR24 ...]` was logged 151 times, about every 0.2 s, with the console frame buffer
-([`93-dmesg-session-new.txt`](rk3588-vop2-afbc-cursor-2026-12-14/93-dmesg-session-new.txt)) (observed
+(`93-dmesg-session-new.txt`) (observed
 (NanoPC-T6, 2026-12-14)). They look like fbcon cursor-blink updates (inferred); why they ran while
 `afbc_probe` held the device was not examined (not measured). They did not show in the committed
 runs' pictures, whose stills show the committed frames.
@@ -243,7 +245,7 @@ runs' pictures, whose stills show the committed frames.
 `probe --raw` before and after: `KEPT output=0 crtc=81 primary=33 overlay=45,51,57,63,69,75
 cursor=- dropped_reachable=-`; every plane's `type` is Primary (33, 39) or Overlay (the other
 six), none has value 2 (Cursor); `DRM_CAP_CURSOR_WIDTH/HEIGHT` 64x64 belongs to the legacy cursor
-ioctl ([`02-probe-before.txt`](rk3588-vop2-afbc-cursor-2026-12-14/02-probe-before.txt)) (observed (NanoPC-T6, 2026-12-14)).
+ioctl (`02-probe-before.txt`) (observed (NanoPC-T6, 2026-12-14)).
 Cursor plane position and scaling are therefore **not applicable** on this board; the
 `plane_commit` cursor flag has no plane to drive. Why VOP2 on RK3588 exposes no cursor plane is
 read from source in [`rk3588-vop2-cursor-source-2026-12-14.md`](rk3588-vop2-cursor-source-2026-12-14.md).
@@ -251,13 +253,13 @@ read from source in [`rk3588-vop2-cursor-source-2026-12-14.md`](rk3588-vop2-curs
 ## 6. Kernel log before and after
 
 - Before the session, the drm/vop2/rockchip/afbc lines of the log
-  ([`04-dmesg-before-drm-lines.txt`](rk3588-vop2-afbc-cursor-2026-12-14/04-dmesg-before-drm-lines.txt)):
+  (`04-dmesg-before-drm-lines.txt`):
   95 lines from the boot and from later USB re-enumerations of the KVM; no `afbc` line and no display warning or refusal; the only `Failed` lines are 13 boot-time `rockchip-pm-domain ... Failed to enable supply: -517` (probe deferral) and device-link lines (observed (NanoPC-T6, 2026-12-14)).
 - Per run, `afbc_probe` printed `DMESG-NEW` and `QUIRK-WARN` after the hold and after the
   restore: `count=0` and `QUIRK-WARN no` in every run without drm.debug; the five-plane run with
   drm.debug printed 1253 then 35 debug lines, `QUIRK-WARN no` (observed (NanoPC-T6, 2026-12-14)).
 - After the session, every new line of the log
-  ([`93-dmesg-session-new.txt`](rk3588-vop2-afbc-cursor-2026-12-14/93-dmesg-session-new.txt), 1329 lines, all from the
+  (`93-dmesg-session-new.txt`, 1329 lines, all from the
   drm.debug window): no `afbc`, warning, error, timeout or underrun line;
   `python3 -I scripts/drm-dmesg-scan.py 93-dmesg-session-new.txt --soc rk3588` printed
   `DMESG-SCAN: rk3588 clean` (observed (NanoPC-T6, 2026-12-14)).
@@ -281,21 +283,21 @@ read from source in [`rk3588-vop2-cursor-source-2026-12-14.md`](rk3588-vop2-curs
 
 - `props` after = `props` before, byte for byte; `probe --raw` after = before; the VOP2 summary
   after = before (Cluster0-win0 ACTIVE, XR24, 1920x1080, Video Port1 DISABLED)
-  ([`90-props-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/90-props-after.txt),
-  [`91-probe-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/91-probe-after.txt),
-  [`92-vop2-summary-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/92-vop2-summary-after.txt)) (observed (NanoPC-T6, 2026-12-14)).
+  (`90-props-after.txt`,
+  `91-probe-after.txt`,
+  `92-vop2-summary-after.txt`) (observed (NanoPC-T6, 2026-12-14)).
 - The DRM atomic state dump differs in three lines only: `normalized-zpos` of the disabled
   planes 45, 51, 57 reads 1, 2, 3 instead of 2, 3, 4
-  ([`03-drm-state-before.txt`](rk3588-vop2-afbc-cursor-2026-12-14/03-drm-state-before.txt),
-  [`92-drm-state-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/92-drm-state-after.txt)) (observed (NanoPC-T6, 2026-12-14)).
+  (`03-drm-state-before.txt`,
+  `92-drm-state-after.txt`) (observed (NanoPC-T6, 2026-12-14)).
   That field is the kernel's derived value from the last atomic check that included those planes
   (the four-plane run), not a property; the `zpos` properties are unchanged (`props` identical)
   (inferred).
 - drm.debug `0`, as found; `display-guard.sh restore` printed `DISPLAY-GUARD none`, exit 0; the
   six `systemctl is-active` lines `inactive`, as before; no `afbc_probe` or `plane_commit` process
-  left ([`94-guard-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/94-guard-after.txt)) (observed (NanoPC-T6, 2026-12-14)).
+  left (`94-guard-after.txt`) (observed (NanoPC-T6, 2026-12-14)).
 - `/tmp`: the session directory removed; `ls -la /tmp` shows only the entries that were there
-  at the start ([`95-tmp-after.txt`](rk3588-vop2-afbc-cursor-2026-12-14/95-tmp-after.txt)) (observed (NanoPC-T6, 2026-12-14)).
+  at the start (`95-tmp-after.txt`) (observed (NanoPC-T6, 2026-12-14)).
 - The fbcon console stays cleared on screen until it next prints (a screen write, no setting).
 - No reboot, no power cycle, no serial console input, no module load, no DRM, udev, seat or boot
   configuration change (observed (NanoPC-T6, 2026-12-14), the commands of this session).

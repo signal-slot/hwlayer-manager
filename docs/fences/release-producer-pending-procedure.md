@@ -1,5 +1,7 @@
 # Procedure: pending release-fence board sessions
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 For the agents of the eight board sessions that run the `drm-harness` external-producer release-fence scenario with `--early-release`, so that the producer waits on a release fence that has not signalled yet. The 2026-12-13 runs all reported "already signalled on receipt"; the blocking branch of the wait was not exercised (see the "What this does not show" section of `release-producer-rpi5-2026-12-13.md`). This page is procedure only. It contains no measurement; every figure on the session pages is tagged `observed <date>` or `not measured`. The sessions are portability evidence only: they claim nothing about M1, M2 or M3.
 
 ## Names

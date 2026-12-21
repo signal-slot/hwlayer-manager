@@ -1,5 +1,7 @@
 # release-producer-board-run.sh
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Runs ON the board (POSIX sh, busybox-compatible). Wraps one drm-harness
 external-producer release-fence run and collects the raw directory.
 

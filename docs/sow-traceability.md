@@ -1,5 +1,7 @@
 # SoW traceability: deliverables and milestone criteria to repository evidence
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-28 and updated 2026-11-28 to the repository at commit `04afff7`. It covers every deliverable named in `SoW.md` §8 (WP0 to WP5) and every acceptance condition of §9 (M1 to M3), and lists the files that address each one. It adds no result of its own. Every status comes from what another document of this repository records, and that document is named in the row. Where this file and the named document disagree, the named document is right.
 
 Status values:

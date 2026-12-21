@@ -1,5 +1,7 @@
 # Out-fence board run on NanoPC-T6 (RK3588, VOP2), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Two `drm-harness out-fence-timing` series (300 and 600 frames) on the
 NanoPC-T6 (RK3588, VOP2), plan #419 item `release-fence-board`, the board
 check for X-10 item (4). The mode is described in
@@ -21,7 +23,7 @@ Every replaced buffer got its release fd: one fd for each of the 898
 replacements, `release_missing=0`. Each release fd became readable in the
 same wakeup as the out-fence of the commit that replaced the buffer.
 
-Evidence directory: [`out-fence-nanopc-t6-2026-12-12/`](out-fence-nanopc-t6-2026-12-12/)
+Evidence directory: `out-fence-nanopc-t6-2026-12-12/`
 (every file passed through `scripts/redact-board-log.sh`, which changed
 nothing).
 

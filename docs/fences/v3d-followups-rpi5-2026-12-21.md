@@ -1,5 +1,7 @@
 # v3d follow-ups on Raspberry Pi 5: readiness-timeout run, `--ignored` composition-fd test, back-to-back probe, observed 2026-12-21
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is plan #477, item `rpi5-v3d-followups`. It closes the three items that
 [`v3d-producer-run-rpi5-2026-12-20.md`](v3d-producer-run-rpi5-2026-12-20.md) lists as "still not done on
 this board": a back-to-back repeat of the probe, the `--ignored` composition-fd test and a readiness-timeout
@@ -7,7 +9,7 @@ run. The design is [`v3d-producer-design.md`](v3d-producer-design.md). Every res
 2026-12-21 (board uptime counter 69882 s to 70000 s) unless it is tagged otherwise. This page is portability
 evidence only. It makes no M1, M2 or M3 claim and counts toward none of them. No code was changed.
 
-Evidence directory: [`v3d-followups-rpi5-2026-12-21/`](v3d-followups-rpi5-2026-12-21/) (raw outputs, redacted
+Evidence directory: `v3d-followups-rpi5-2026-12-21/` (raw outputs, redacted
 with `scripts/redact-board-log.sh`; the dmesg diff shows the v3d device as `<dev>`).
 
 | File | What |

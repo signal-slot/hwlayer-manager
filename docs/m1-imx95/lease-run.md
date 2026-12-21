@@ -1,5 +1,7 @@
 # M1 lease run on the Verdin iMX95 (2026-11-27)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Board session of item `m1-lease-run` (SoW §9 M1, condition 6; test plan `docs/m1-imx95-test-plan.md`). `tools/drm-harness` drove `composition-drm` on the LVDS output through a **DRM lease** instead of a master descriptor, and the camera photographed the panel. Everything here was observed on 2026-11-27 in two sessions, 20:06–20:15 UTC (kernel lease, protocol stand-in) and 20:18–20:22 UTC (the real drm-lease-manager), board clock. The master-descriptor run of the same day is [master-run.md](master-run.md); board, panel, image and kernel are the same as there.
 
 Short result:
@@ -25,11 +27,11 @@ Short result:
 
 ## Weston before and after
 
-- **Before** (20:06:55 UTC): `weston.service`, `weston.socket`, `wayland-app-launch.service` active; the demo on the panel ([picture](lease-pictures/lease-20261127T2008Z-weston-before-raw.jpg)). The board's `/tmp` held only system entries.
+- **Before** (20:06:55 UTC): `weston.service`, `weston.socket`, `wayland-app-launch.service` active; the demo on the panel (picture). The board's `/tmp` held only system entries.
 - **Stopped** at 20:08:21 UTC with `systemctl stop weston.service` (systemd also stopped `wayland-app-launch.service`, which `Requires=` Weston; `weston.socket` stayed listening and did not re-activate Weston during the session).
-- **Restored** at 20:14:22 UTC: `systemctl start weston.service`, then `systemctl start wayland-app-launch.service`; at 20:14:32 UTC all three `active`, the demo back on the panel ([picture](lease-pictures/lease-20261127T2014Z-weston-after-raw.jpg)). Same boot (no reboot).
+- **Restored** at 20:14:22 UTC: `systemctl start weston.service`, then `systemctl start wayland-app-launch.service`; at 20:14:32 UTC all three `active`, the demo back on the panel (picture). Same boot (no reboot).
 - **Cleaned**: everything copied or written to `/tmp` (`drm-harness`, the wrapper, `lease-out/`, `lease-dlm/`, the dmesg copy) removed at 20:14:32 UTC; `ls -la /tmp` showed the same system entries as before. No `drm-harness` or lessor process left (`ps`). No drm-lease-manager was started in this first session.
-- **Second session** (drm-lease-manager): at 20:18:15 UTC Weston and the demo were active again; stopped at 20:18:24 UTC the same way; restored at 20:21:12 UTC (`weston.service`, `wayland-app-launch.service`, `weston.socket` all `active` at 20:21:22 UTC, demo on the panel: [picture](lease-pictures/lease-20261127T2021Z-weston-after-2-raw.jpg)). drm-lease-manager was stopped with `kill -TERM` at 20:21:07 UTC (`pidof` empty afterwards). It left its socket `hwlayer` and `hwlayer.lock` in the runtime directory; they were removed with it. At 20:21:22 UTC `/tmp` held only the system entries listed before the first session, and no `drm-harness` or `drm-lease-manager` process was running.
+- **Second session** (drm-lease-manager): at 20:18:15 UTC Weston and the demo were active again; stopped at 20:18:24 UTC the same way; restored at 20:21:12 UTC (`weston.service`, `wayland-app-launch.service`, `weston.socket` all `active` at 20:21:22 UTC, demo on the panel: picture). drm-lease-manager was stopped with `kill -TERM` at 20:21:07 UTC (`pidof` empty afterwards). It left its socket `hwlayer` and `hwlayer.lock` in the runtime directory; they were removed with it. At 20:21:22 UTC `/tmp` held only the system entries listed before the first session, and no `drm-harness` or `drm-lease-manager` process was running.
 - `dmesg` before and after each session: identical (empty diff). CMA after: `CmaFree` 1 098 836 kB of 1 114 112 kB (Weston stopped).
 
 ## VERDICT lines (observed 2026-11-27, kernel 6.6.157-7.8.0)
@@ -41,16 +43,16 @@ Common options: `/tmp/drm-harness --connector LVDS --profile imx95`. The exact c
 | Date (UTC) | Log | Options | VERDICT line, as printed |
 | --- | --- | --- | --- |
 | 20:08:26–20:09:06 | [kl-two-planes.log](lease-logs/kl-two-planes.log) | `--source kernel-lease --seconds 40 two-planes` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
-| 20:09:17–20:09:47 | [kl-ext-two-planes.log](lease-logs/kl-ext-two-planes.log) | `--source kernel-lease --producers external --seconds 30 two-planes` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
+| 20:09:17–20:09:47 | `kl-ext-two-planes.log` | `--source kernel-lease --producers external --seconds 30 two-planes` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
 | 20:10:10–20:10:41 | [kl-rotate.log](lease-logs/kl-rotate.log) | `--source kernel-lease --frames 1800 rotate` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` |
-| 20:11:16–20:11:26 | [kl-ext-rotate.log](lease-logs/kl-ext-rotate.log) | `--source kernel-lease --producers external --frames 600 rotate` | `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks` |
+| 20:11:16–20:11:26 | `kl-ext-rotate.log` | `--source kernel-lease --producers external --frames 600 rotate` | `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks` |
 | 20:11:26–20:11:27 | [kl-revoke.log](lease-logs/kl-revoke.log) | `--source kernel-lease revoke` | `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released` |
-| 20:11:27–20:11:29 | [kl-ext-revoke.log](lease-logs/kl-ext-revoke.log) | `--source kernel-lease --producers external revoke` | `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released` |
+| 20:11:27–20:11:29 | `kl-ext-revoke.log` | `--source kernel-lease --producers external revoke` | `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released` |
 | 20:11:29–20:12:01 | [kl-p51-all.log](lease-logs/kl-p51-all.log) | `--source kernel-lease --planes 51 --seconds 3 all` (lease of primary 31 + overlay 51 only) | `VERDICT combos PASS 12 accepted, 4 refused by the planner, 0 refused by TEST_ONLY, nothing committed`, `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied`, `VERDICT move PASS 240 frames, bottom buffer 1 unchanged on plane 31, top on its own plane`, `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks`, `VERDICT revoke PASS 60 frames on planes 31,51, then revoked: DeviceLost once, buffers 3,6 released`, `SUMMARY passed=6 failed=0` |
 
 ### drm-lease-manager route (the real daemon, second session) (observed 2026-11-27)
 
-Before the harness: `/tmp/drm-lease-manager --help` ran (exit 0, [dlm-daemon-help.log](lease-logs/dlm-daemon-help.log); the garbled first line is the upstream `usage()` bug noted in `docs/dlm-aarch64.md`). With Weston stopped the daemon became DRM master and created `/tmp/lease-dlm/hwlayer` and `hwlayer.lock`. Upstream's `dlm-client-test hwlayer` (with `DLM_RUNTIME_PATH=/tmp/lease-dlm`) received a lease and printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0 ([dlm-client-test.log](lease-logs/dlm-client-test.log)). It lists planes without the universal-planes capability, so it does not show the primary. The harness does, below. Client options: `--source dlm --lease hwlayer --dlm-dir /tmp/lease-dlm`.
+Before the harness: `/tmp/drm-lease-manager --help` ran (exit 0, `dlm-daemon-help.log`; the garbled first line is the upstream `usage()` bug noted in `docs/dlm-aarch64.md`). With Weston stopped the daemon became DRM master and created `/tmp/lease-dlm/hwlayer` and `hwlayer.lock`. Upstream's `dlm-client-test hwlayer` (with `DLM_RUNTIME_PATH=/tmp/lease-dlm`) received a lease and printed `crtc-id: 39`, `connector-id: 41`, `plane-id: 51`, exit 0 (`dlm-client-test.log`). It lists planes without the universal-planes capability, so it does not show the primary. The harness does, below. Client options: `--source dlm --lease hwlayer --dlm-dir /tmp/lease-dlm`.
 
 | Date (UTC) | Log | Options | VERDICT line, as printed |
 | --- | --- | --- | --- |
@@ -58,22 +60,22 @@ Before the harness: `/tmp/drm-lease-manager --help` ran (exit 0, [dlm-daemon-hel
 | 20:19:35–20:20:05 | [dlmd-rotate.log](lease-logs/dlmd-rotate.log) | `--frames 1800 rotate` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` |
 | 20:20:05–20:20:15 | [dlmd-ext-rotate.log](lease-logs/dlmd-ext-rotate.log) | `--producers external --frames 600 rotate` | `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks` |
 | 20:20:15–20:20:46 | [dlmd-all.log](lease-logs/dlmd-all.log) | `--seconds 3 all` (no `revoke` with this source) | `VERDICT combos PASS 12 accepted, 4 refused by the planner, 0 refused by TEST_ONLY, nothing committed`, `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)`, `VERDICT zorder-alpha PASS steps a-over-b,b-over-a,plane-alpha-50,pixel-alpha-premultiplied`, `VERDICT move PASS 240 frames, bottom buffer 1 unchanged on plane 31, top on its own plane`, `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks`, `SUMMARY passed=5 failed=0` |
-| 20:20:52–20:21:00 | [dlmd-first-holder.log](lease-logs/dlmd-first-holder.log) | `--seconds 8 two-planes` (holds the lease) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
+| 20:20:52–20:21:00 | `dlmd-first-holder.log` | `--seconds 8 two-planes` (holds the lease) | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
 | 20:20:55 | [dlmd-second-client.log](lease-logs/dlmd-second-client.log) | `--seconds 1 two-planes`, started while the first holder had the lease | `VERDICT two-planes FAIL open /tmp/lease-dlm/hwlayer: lease refused: the lease manager closed the connection` (expected: one client per lease without `-t`) |
 
-The daemon's own output ([dlm-daemon.log](lease-logs/dlm-daemon.log)) is one line, `ERROR: Can't fulfill lease request: lease=hwlayer`, from the refused second client. Despite `-v`, nothing else was written to the redirected file, neither at startup nor for the granted leases. The likely reason is stdout buffering in a file that was never flushed, because the daemon was stopped by SIGTERM (inferred, not checked). The first holder was not disturbed by the refusal.
+The daemon's own output (`dlm-daemon.log`) is one line, `ERROR: Can't fulfill lease request: lease=hwlayer`, from the refused second client. Despite `-v`, nothing else was written to the redirected file, neither at startup nor for the granted leases. The likely reason is stdout buffering in a file that was never flushed, because the daemon was stopped by SIGTERM (inferred, not checked). The first holder was not disturbed by the refusal.
 
 ### drm-lease-manager protocol against `drm-harness lessor` (first session) (observed 2026-11-27)
 
-The server was `drm-harness lessor --lease lvds --dlm-dir /tmp/lease-dlm --connector LVDS --planes 51`, started at 20:12 UTC in its own session ([dlm-lessor.log](lease-logs/dlm-lessor.log)); it leased connector 41, CRTC 39, primary 31 and overlay 51 (`objects=4`), one fresh kernel lease per client. Client options: `--source dlm --lease lvds --dlm-dir /tmp/lease-dlm`. The harness labels this route `lease route=drm-lease-manager` because it speaks that protocol; the server was **not** drm-lease-manager.
+The server was `drm-harness lessor --lease lvds --dlm-dir /tmp/lease-dlm --connector LVDS --planes 51`, started at 20:12 UTC in its own session (`dlm-lessor.log`); it leased connector 41, CRTC 39, primary 31 and overlay 51 (`objects=4`), one fresh kernel lease per client. Client options: `--source dlm --lease lvds --dlm-dir /tmp/lease-dlm`. The harness labels this route `lease route=drm-lease-manager` because it speaks that protocol; the server was **not** drm-lease-manager.
 
 | Date (UTC) | Log | Options | VERDICT line, as printed |
 | --- | --- | --- | --- |
-| 20:12:11–20:12:41 | [dlm-two-planes.log](lease-logs/dlm-two-planes.log) | `--seconds 30 two-planes` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
-| 20:12:54–20:13:24 | [dlm-rotate.log](lease-logs/dlm-rotate.log) | `--frames 1800 rotate` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` |
-| 20:13:24–20:13:34 | [dlm-ext-rotate.log](lease-logs/dlm-ext-rotate.log) | `--producers external --frames 600 rotate` | `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks` |
-| 20:13:34 | [dlm-revoke-refused.log](lease-logs/dlm-revoke-refused.log) | `revoke` | `VERDICT revoke FAIL revoke needs --source kernel-lease: this process must be the lessor` (by design, see the harness README: with this source the lessor is another process) |
-| 20:13:40–20:13:46 | [dlm-lessor-killed.log](lease-logs/dlm-lessor-killed.log) | `--frames 1200 rotate`, the lessor process killed (`kill`, SIGTERM) at 20:13:46 | `VERDICT rotate FAIL frame 355: validate: Backend(DeviceLost); 355 of 1200 frames presented; 2 lifecycle order violations; 710 releases, expected 708` (expected failure, see below) |
+| 20:12:11–20:12:41 | `dlm-two-planes.log` | `--seconds 30 two-planes` | `VERDICT two-planes PASS 2 buffers on planes 31,51 (bottom,top)` |
+| 20:12:54–20:13:24 | `dlm-rotate.log` | `--frames 1800 rotate` | `VERDICT rotate PASS 1800 frames, 3 buffers per plane, 3598 releases in order, 0 dropped, 0 missed vblanks` |
+| 20:13:24–20:13:34 | `dlm-ext-rotate.log` | `--producers external --frames 600 rotate` | `VERDICT rotate PASS 600 frames, 3 buffers per plane, 1198 releases in order, 0 dropped, 0 missed vblanks` |
+| 20:13:34 | `dlm-revoke-refused.log` | `revoke` | `VERDICT revoke FAIL revoke needs --source kernel-lease: this process must be the lessor` (by design, see the harness README: with this source the lessor is another process) |
+| 20:13:40–20:13:46 | `dlm-lessor-killed.log` | `--frames 1200 rotate`, the lessor process killed (`kill`, SIGTERM) at 20:13:46 | `VERDICT rotate FAIL frame 355: validate: Backend(DeviceLost); 355 of 1200 frames presented; 2 lifecycle order violations; 710 releases, expected 708` (expected failure, see below) |
 
 **Lessor killed during a client's rotation** (an extra check, not in the test plan). When the lessor process died, the kernel revoked the lease with the lessor's master descriptor. The client noticed at its next `Engine::validate` (frame 355): `Backend(DeviceLost)`, no hang, no kernel message. The engine then released the two buffers on screen (1 and 4), as the `revoke` scenario expects. `rotate` does not expect a loss, so its checker counts those two releases as "released while Latched" violations and fails. The behaviour on loss matches `revoke`; the FAIL is the `rotate` scenario's checker, not a lease defect. The killed lessor left its socket file `/tmp/lease-dlm/lvds` behind (no signal handler); it was removed in the cleanup.
 
@@ -101,7 +103,7 @@ From the `assign` records. Every commit was preceded by `Engine::validate` (atom
 | `revoke` | planes 31, 51 until the revocation; afterwards `outputs_after=0 planes_after=0` |
 | `kl-p51-all` and `dlmd-all` `zorder-alpha` / `move` | as in the master run (z-order swapped by plane assignment between 31 and 51; `move`: bottom buffer 1 on 31 in all 240 frames, checksum `ad2ffa4dee576f25` before and after, never released) |
 
-With `--producers external` the buffers were allocated by two separate `drm-harness producer` processes (one per layer, `was_master=no`), exported as DMA-BUF and imported by the engine. Producer exits: `refused=0 status=ok`, `problems=0` (e.g. [kl-ext-revoke.log](lease-logs/kl-ext-revoke.log): 126 releases passed on, 6 returned unshown).
+With `--producers external` the buffers were allocated by two separate `drm-harness producer` processes (one per layer, `was_master=no`), exported as DMA-BUF and imported by the engine. Producer exits: `refused=0 status=ok`, `problems=0` (e.g. `kl-ext-revoke.log`: 126 releases passed on, 6 returned unshown).
 
 ## Measurements (observed 2026-11-27)
 
@@ -125,14 +127,14 @@ The camera sees the panel upside down and at an angle (see [master-run.md](maste
 
 | Picture | State | What it shows |
 | --- | --- | --- |
-| [before](lease-pictures/lease-20261127T2008Z-weston-before-raw.jpg) | Weston and the demo, before the session | demo full screen |
+| before | Weston and the demo, before the session | demo full screen |
 | [kl-two-planes](lease-pictures/lease-20261127T2009Z-kl-two-planes-raw.jpg) | kernel lease, `two-planes` hold | both planes at once: blue primary 31 with its white edge and label "1", the red overlay 51 with its yellow edge and label "2" on top in the middle, no blue inside it |
-| [kl-ext-two-planes](lease-pictures/lease-20261127T2010Z-kl-ext-two-planes-raw.jpg) | kernel lease, external producers, `two-planes` hold | the same picture, buffers drawn by the producer processes |
-| [kl-rotate](lease-pictures/lease-20261127T2010Z-kl-rotate-raw.jpg) | kernel lease, `rotate` | each plane shows its own white bar at a different position (one sweeping the blue primary, one the red overlay); no pattern of one layer in the other, no tear line |
-| [dlm-two-planes](lease-pictures/lease-20261127T2013Z-dlm-two-planes-raw.jpg) | `--source dlm` via `drm-harness lessor`, `two-planes` hold | the same picture as kl-two-planes |
-| [after](lease-pictures/lease-20261127T2014Z-weston-after-raw.jpg) | Weston and the demo restarted after the first session | demo full screen again |
+| kl-ext-two-planes | kernel lease, external producers, `two-planes` hold | the same picture, buffers drawn by the producer processes |
+| kl-rotate | kernel lease, `rotate` | each plane shows its own white bar at a different position (one sweeping the blue primary, one the red overlay); no pattern of one layer in the other, no tear line |
+| dlm-two-planes | `--source dlm` via `drm-harness lessor`, `two-planes` hold | the same picture as kl-two-planes |
+| after | Weston and the demo restarted after the first session | demo full screen again |
 | [dlmd-two-planes](lease-pictures/lease-20261127T2019Z-dlmd-two-planes-raw.jpg) | `--source dlm` through **drm-lease-manager**, `two-planes` hold | the same picture as kl-two-planes: blue primary 31 and red overlay 51 on top, both at once |
-| [after-2](lease-pictures/lease-20261127T2021Z-weston-after-2-raw.jpg) | Weston and the demo restarted after the second session | demo full screen again |
+| after-2 | Weston and the demo restarted after the second session | demo full screen again |
 
 The red overlay's right part looks orange/yellow in the pictures: the panel's angle-dependent hot spot, also seen in the master run, not the content.
 

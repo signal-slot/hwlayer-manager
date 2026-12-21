@@ -1,10 +1,12 @@
 # `dropped reason=replaced` on the STM32MP257F-DK (LTDC, HDMI-A-1), observed 2026-12-16
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #463, item board-stm32. `scripts/replaced-drop-run.sh` on the STM32MP257F-DK: the old
 `--provoke replaced two-planes` route and the new `replaced-gate` scenario, both with `--trace`.
 No code, config, kernel, module or boot-chain change. Portability evidence only; it counts toward
 none of M1, M2, M3. Raw redacted files:
-[`replaced-drop-stm32mp257f-dk-2026-12-16/`](replaced-drop-stm32mp257f-dk-2026-12-16/).
+`replaced-drop-stm32mp257f-dk-2026-12-16/`.
 
 Tags: **observed 2026-12-16**, **read from source**, **inferred**.
 

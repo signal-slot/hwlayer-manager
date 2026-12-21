@@ -13,7 +13,7 @@
 #            with os.O_RDONLY|os.O_SYNC, maps each page that holds a wanted
 #            register with mmap(prot=PROT_READ, flags=MAP_SHARED) and reads
 #            aligned 32-bit words through memoryview(...).cast("I"). It is the
-#            read-only method of docs/m3-03-am62p/devmem-readonly.py
+#            read-only method of 3ec4792b:docs/m3-03-am62p/devmem-readonly.py
 #            (2026-12-11), in one process instead of one per read.
 # No route writes a register, installs anything or creates a file (the read
 # tool's stderr is discarded). The route used is printed as `# route: NAME`.

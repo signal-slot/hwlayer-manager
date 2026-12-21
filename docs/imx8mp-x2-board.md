@@ -1,5 +1,7 @@
 # Armadillo-X2 (i.MX8M Plus): DRM/KMS as the kernel exposes it
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 **Scope: evidence for SoW §5.3 ("i.MX8M Plus as a contrasting design")
 only. It counts toward none of M1, M2 or M3.** This is a read-only probe of
 the Atmark Techno Armadillo-X2 over ssh, run on 2026-11-28 (UTC, host clock).
@@ -395,7 +397,7 @@ CRTC 37 (LCDIF3) and primary plane 35 in the running 1920x1080@60 mode
 was added with plain ADDFB2, without the modifier flag. Kernel
 `6.12.105-0-at`. The raw outputs, scrubbed with `scripts/scrub-kms-dump.py`
 (0 replacements in each), the KVM frames and the verdicts are in
-[`observed/imx8mp-x2-2026-11-30/`](observed/imx8mp-x2-2026-11-30/README.md).
+`observed/imx8mp-x2-2026-11-30/`.
 
 Tags: **observed 2026-11-30** = printed on the board, or seen on the KVM, in
 this session. **inferred** = reasoned, not read. **not measured** = not

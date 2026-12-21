@@ -1,8 +1,10 @@
 # libliftoff cross-check: BCM2711 against BCM2712 and i.MX95, comparison note of 2026-12-08
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Compares the Raspberry Pi 4 real-device run with the earlier board reports. It adds no run and no measurement: every number below is copied from a cited report, with that report's date and board.
 
-- Raspberry Pi 4 (BCM2711 / HVS5), run of 2026-12-08: [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md), raw files in [`liftoff-board-rpi4-2026-12-08/`](liftoff-board-rpi4-2026-12-08/).
+- Raspberry Pi 4 (BCM2711 / HVS5), run of 2026-12-08: [`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md), raw files in `liftoff-board-rpi4-2026-12-08/`.
 - Raspberry Pi 5 (BCM2712 / HVS6), runs of 2026-11-29 and 2026-12-03: [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md), [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md).
 - Verdin iMX95 (i.MX95 DPU), run of 2026-12-03: [`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md).
 - Offline BCM2711 sweep (host, fake kernel), 2026-12-08: [`liftoff-crosscheck-bcm2711-2026-12-08.md`](liftoff-crosscheck-bcm2711-2026-12-08.md).

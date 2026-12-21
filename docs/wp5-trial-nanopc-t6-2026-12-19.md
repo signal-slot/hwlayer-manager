@@ -1,8 +1,10 @@
 # WP5 compositor trial on the NanoPC-T6, 2026-12-19: advice and kernel TEST_ONLY per scene, Weston blocked by image
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Record of the compositor trial of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) (§4 table, §6 evidence) on the NanoPC-T6 (RK3588, VOP2), for the part that can run on this image. Per scene: what `composition_core::advise` advises (`trial_advise`, [`wp5-trial-advise.md`](wp5-trial-advise.md)) and the kernel's atomic `TEST_ONLY` verdict on that advice. **The Weston column is blocked by image**: the board has no compositor (observed 2026-12-19, [`wp5-trial-nanopc-t6-look-2026-12-19.md`](wp5-trial-nanopc-t6-look-2026-12-19.md)), and nothing was installed (plan §7). The farm-owner request for a compositor is [`wp5-nanopc-t6-compositor-request.md`](wp5-nanopc-t6-compositor-request.md).
 
-Raw files: [`wp5-trial-nanopc-t6-2026-12-19/`](wp5-trial-nanopc-t6-2026-12-19/). Tags: **observed 2026-12-19** (seen on the board in this session, board UTC 21:07:47 to 21:10:36); **observed 2026-12-20** for the `fullscreen-afbc` advise-leg rerun of §6.1 (board UTC 01:04:50 to 01:05:07), **read from source**, **inferred**, **not measured**. Portability evidence only: nothing here counts toward M1, M2 or M3, and no timing is claimed (the `*_ns` fields of the raw files are run context only).
+Raw files: `wp5-trial-nanopc-t6-2026-12-19/`. Tags: **observed 2026-12-19** (seen on the board in this session, board UTC 21:07:47 to 21:10:36); **observed 2026-12-20** for the `fullscreen-afbc` advise-leg rerun of §6.1 (board UTC 01:04:50 to 01:05:07), **read from source**, **inferred**, **not measured**. Portability evidence only: nothing here counts toward M1, M2 or M3, and no timing is claimed (the `*_ns` fields of the raw files are run context only).
 
 ## 1. Result (observed 2026-12-19)
 
@@ -97,7 +99,7 @@ Scene files: `crates/composition-fake/tests/data/trial-scenes/rk3588-<name>.scen
 |---|---|---|---|---|
 | full | blocked by image: no compositor installed (observed 2026-12-19) | plane 33 (zpos 0) | n/a | yes (observed 2026-12-20, AFBC buffer path) |
 
-**TEST_ONLY of the advice, observed 2026-12-20** (board UTC 01:04:50 to 01:05:07, same boot id prefix `a80a7f3a5ec9` as 2026-12-19). Raw files: [`wp5-trial-nanopc-t6-2026-12-19/afbc-2026-12-20/`](wp5-trial-nanopc-t6-2026-12-19/afbc-2026-12-20/), the tool's output as [`testonly-afbc.txt`](wp5-trial-nanopc-t6-2026-12-19/afbc-2026-12-20/testonly-afbc.txt), the runner's files in `run/` and its summary in `runner.txt`.
+**TEST_ONLY of the advice, observed 2026-12-20** (board UTC 01:04:50 to 01:05:07, same boot id prefix `a80a7f3a5ec9` as 2026-12-19). Raw files: `wp5-trial-nanopc-t6-2026-12-19/afbc-2026-12-20/`, the tool's output as `testonly-afbc.txt`, the runner's files in `run/` and its summary in `runner.txt`.
 
 - Binaries from commit `3da767f5c330`: `liftoff-crosscheck` by `scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml` (static aarch64 musl), `driver_real` by `tools/liftoff-crosscheck/build-liftoff-aarch64.sh` (libliftoff `c4226a7`, libdrm 2.4.123).
 - Command (`<board>` is the only host placeholder): `BOARD_SSH=<board> scripts/liftoff-board-run.sh --bin-dir <bin> --frames docs/wp5-trial-nanopc-t6-2026-12-19/frames/rk3588-fullscreen-afbc-afbc-layers.frames.xcheck --device /dev/dri/card0 --iterations 10 --out <out>`; `STEP driver_real exit=0`, `STEP liftoff-crosscheck exit=0`, `restore: ok`, `run: ok`. The frame file has `liftoff-afbc-layers on` before its first frame and is otherwise the trial frame file; the result header shows `# afbc-layers: on; buffers with an Arm AFBC modifier are AFBC framebuffers (ADDFB2 with the modifier, header plus payload), never written`. Every commit is `TEST_ONLY`; nothing was shown.

@@ -1,5 +1,7 @@
 # RK3588 HDMI-TX connected detection and the display session's evidence: source reading
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #460, item `hdmi-sink-source`, 2026-12-15. This is a source-reading note for the second
 NanoPC-T6-2 session (the one that cables a NanoKVM, an HDMI capture device acting as sink, to the
 board). The first session

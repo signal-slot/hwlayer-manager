@@ -1,5 +1,7 @@
 # Board metrics: session runbook
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 **These board figures sit outside the milestones. They say nothing about
 M1, M2 or M3.** A session that follows this runbook does not pass or fail a
 milestone, does not fill a cell of
@@ -173,8 +175,8 @@ in the session `/tmp` directory (a file there, not an install) and passed it
 with `-s`. It takes the same `-p -i -n -l` arguments, waits up to 2 s for
 the `m2scene` child, and runs `proc-sample.sh` on it every 0.1 s; copy
 the session's file rather than retyping it:
-[RK3588 adapter](observed/rk3588-metrics-2026-12-13/sampler.sh),
-[RK3572 adapter](observed/rk3572-ok3572-c-metrics-2026-12-13/sampler.sh).
+RK3588 adapter,
+RK3572 adapter.
 It also writes `VmHWM` to `runs/run-K.hwm`, which `proc-sample.sh` does not
 read.
 

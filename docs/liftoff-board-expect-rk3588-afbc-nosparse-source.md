@@ -1,5 +1,7 @@
 # Prediction: the NanoPC-T6 AFBC composition-layer rerun without the SPARSE bit (modifier `0x0800000000000001`), 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-from-source prediction, written **before** the board run `nanopc-t6-afbc-nosparse`.
 The AFBC comp run of 2026-12-15 ([`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md)) used `0x0800000000000041` (AFBC 16x16 + SPARSE). The next run uses the modifier with no flag bit: `scripts/liftoff-frame-variant.sh --comp --comp-modifier 0x0800000000000001`. This page says what the kernel and `driver_real` should answer, so the run can confirm or contradict it.
 **Portability evidence only. No M1, M2 or M3 claim.** No board was touched for this page and nothing was run on a device. No speed claim is made.

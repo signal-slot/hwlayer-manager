@@ -1,6 +1,6 @@
 # liftoff-frame-variant.sh
 
-Writes an opt-in copy of a liftoff-crosscheck frame file (`.xcheck`), as the board runs need them (the `comp/` copies under `docs/liftoff-board-*`). Nothing else is changed: frames, topology and comments are copied as they are.
+Writes an opt-in copy of a liftoff-crosscheck frame file (`.xcheck`), as the board runs need them (the `comp` copies the board sessions used). Nothing else is changed: frames, topology and comments are copied as they are.
 
 ## Usage
 
@@ -32,7 +32,7 @@ scripts/liftoff-frame-variant.sh [--comp [--comp-modifier 0xHEX]] [--modeset] [-
 
 ## Test
 
-`scripts/liftoff-frame-variant.test.sh` (fixtures in `$TMPDIR`): `--comp` on `frames/board/nanopc-t6-rk3588.xcheck` equals `docs/liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck` except comment lines; all directives and refusals. The test script has no reader check: `liftoff-crosscheck` has no parse-only subcommand for frame files. Checked by hand: a premul variant of `frames/board/stm32mp257f-dk.xcheck` is read by `liftoff_crosscheck::xcheck::read` (a throwaway integration test, not committed).
+`scripts/liftoff-frame-variant.test.sh` (fixtures in `$TMPDIR`): `--comp` on `frames/board/nanopc-t6-rk3588.xcheck` equals `scripts/testdata/liftoff-frame-variant/nanopc-t6-rk3588-comp.xcheck` except comment lines; all directives and refusals. The test script has no reader check: `liftoff-crosscheck` has no parse-only subcommand for frame files. Checked by hand: a premul variant of `frames/board/stm32mp257f-dk.xcheck` is read by `liftoff_crosscheck::xcheck::read` (a throwaway integration test, not committed).
 
 `--crtc 81` on `calibration/scaled-range.xcheck`: no frame or output line still names CRTC 1, only output ids differ; bad ids are refused.
 

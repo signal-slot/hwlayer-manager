@@ -1,5 +1,7 @@
 # panthor timeout-hold after destroy-status: source reading
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #460, item `timeout-hold-source`, 2026-12-15. On the first nanopc-t6-2 session the
 `panthor-probe` check `timeout-hold` FAILed in 2 of the 4 runs where it came right after
 `destroy-status`

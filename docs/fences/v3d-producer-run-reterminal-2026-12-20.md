@@ -1,5 +1,7 @@
 # v3d producer fence run on the reTerminal (CM4, BCM2711, V3D 4.2, vc4 display), observed 2026-12-20
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 The first board session of `drm-harness v3d-probe` and of the fence and
 implicit-sync scenarios with `--fence-source v3d` on the Seeed reTerminal
 (Raspberry Pi Compute Module 4, the same SoC and GPU as the Pi 4). Plan #476,
@@ -42,7 +44,7 @@ F3a of the 5000 ms `fences` run, and F3a of the 12000 ms hold-limit run, which
 runs F3a too. The "extra" pair is that third F3a (inferred from timestamps).
 
 Evidence directory:
-[`v3d-producer-run-reterminal-2026-12-20/`](v3d-producer-run-reterminal-2026-12-20/)
+`v3d-producer-run-reterminal-2026-12-20/`
 (raw outputs; every file passed `scripts/redact-board-log.sh` unchanged, and the
 directory passes `scripts/check-no-board-secrets.sh`).
 

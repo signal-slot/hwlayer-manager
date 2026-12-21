@@ -1,5 +1,7 @@
 # lease-bypass-judge
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Does a DRM coexistence run depend on the kernel's DRM permission bypass? The
 OK3572-C vendor kernel carries `CONFIG_DRM_IGNORE_IOTCL_PERMIT=y` (observed
 2026-12-20, `docs/observed/ok3572-c-coexistence-2026-12-20.md`), so on that

@@ -1,5 +1,7 @@
 # WP5 compositor scout: the second NanoPC-T6 (RK3588, VOP2), 2026-12-20
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-only look at the farm's **second** RK3588 board (FriendlyElec NanoPC-T6 LTS,
 ssh only) for an installed Weston, as the possible fallback for the WP5
 compositor trial ([`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md)).
@@ -12,7 +14,7 @@ Shape and commands follow that look and the two 2026-12-19 scouts
 [`wp5-compositor-scout-ok3572-2026-12-19.md`](wp5-compositor-scout-ok3572-2026-12-19.md)).
 
 Raw output (redacted with `scripts/redact-session-logs.sh`):
-[`wp5-compositor-scout-nanopc-t6-2-2026-12-20.txt`](wp5-compositor-scout-nanopc-t6-2-2026-12-20.txt).
+`wp5-compositor-scout-nanopc-t6-2-2026-12-20.txt`.
 Nothing was started, stopped, installed or edited; no DRM commit, no module
 loaded or unloaded, no reboot, no file written on the board. Portability
 evidence only; nothing here counts toward M1-M3.

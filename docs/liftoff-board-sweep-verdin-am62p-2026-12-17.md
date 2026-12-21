@@ -1,5 +1,7 @@
 # Generated sweep frames on the Verdin AM62P (TI tidss, A53 Linux path), TEST_ONLY, 2026-12-17
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the AM62P board run of WP5-04's "generated frames on a board" (plan item `am62p-board-sweep`). It submits the 362 generated sweep frames of the `am62p-verdin` topology, in 10 chunk files, to the Linux `tidss` driver on `/dev/dri/card0` (LVDS-1, 1024x600, CRTC 38, planes 31 and 41), under Torizon OS on the board's A53 cores. Two planners take part: the Rust planners of `liftoff-crosscheck real` and the C `driver_real` (libliftoff c4226a7). Only `TEST_ONLY` requests were sent; nothing was committed to the display.
 The date in the file name and heading is the plan's date. The board session ran on **2026-12-18 (UTC)**, and every board claim below carries that date.
 
@@ -11,7 +13,7 @@ Tags:
 - **read from source**: the named file.
 - **inferred**: reasoning from the above, not run.
 
-Raw files: [`liftoff-board-sweep-verdin-am62p-2026-12-17/`](liftoff-board-sweep-verdin-am62p-2026-12-17/). One directory per chunk (`alpha0.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`), `sweep-stdout.txt` (the wrapper's and runner's stdout with every `restore:` / `run:` line), `sweep-stderr.txt` (empty), `dry-run.txt`, `sha256-check.txt`, `binaries.sha256.txt`, `host-sweep-report-lines.txt`, `conditions-before.txt`, `conditions-after.txt`, `display-stop.txt`, `display-restore.txt`, `container-before.txt`, `container-stop.txt`, `container-after.txt`, `session-log.txt`, `torizon-check.txt`, `real-table-summary.md` (`--summary`), `sweep-vs-fake-full.md`, `sweep-vs-fake-structural.md`, three tallies (`liftoff-tally.txt`, `liftoff-fake-vs-board.txt`, `liftoff-zpos-order.txt`) and `helpers/` (the board and host session scripts as `.txt`). They contain no generated frame file. Every file went through `scripts/redact-board-log.sh` (it changed nothing); the boot id is written `<boot-id-1>`, host paths `$TMPDIR` and `<repo>`, the ssh destination `<board>`.
+Raw files: `liftoff-board-sweep-verdin-am62p-2026-12-17/`. One directory per chunk (`alpha0.00/` … `zperm.00/`, each with the runner's `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`), `sweep-stdout.txt` (the wrapper's and runner's stdout with every `restore:` / `run:` line), `sweep-stderr.txt` (empty), `dry-run.txt`, `sha256-check.txt`, `binaries.sha256.txt`, `host-sweep-report-lines.txt`, `conditions-before.txt`, `conditions-after.txt`, `display-stop.txt`, `display-restore.txt`, `container-before.txt`, `container-stop.txt`, `container-after.txt`, `session-log.txt`, `torizon-check.txt`, `real-table-summary.md` (`--summary`), `sweep-vs-fake-full.md`, `sweep-vs-fake-structural.md`, three tallies (`liftoff-tally.txt`, `liftoff-fake-vs-board.txt`, `liftoff-zpos-order.txt`) and `helpers/` (the board and host session scripts as `.txt`). They contain no generated frame file. Every file went through `scripts/redact-board-log.sh` (it changed nothing); the boot id is written `<boot-id-1>`, host paths `$TMPDIR` and `<repo>`, the ssh destination `<board>`.
 
 ## Headline (observed (verdin-am62p, 2026-12-18) unless tagged otherwise)
 
@@ -30,12 +32,12 @@ Raw files: [`liftoff-board-sweep-verdin-am62p-2026-12-17/`](liftoff-board-sweep-
 | Repository commit | `e776b6939c90` (main tip at the start of the item), tree clean (observed host (2026-12-18)) |
 | `driver_real` | `bash tools/liftoff-crosscheck/build-liftoff-aarch64.sh`, cross mode: libliftoff `c4226a79b7a5`, libdrm-2.4.123 (`25dec5b9`), Ubuntu clang 18.1.3, GNU ld (bootstrapped), Debian arm64 sysroot `libc6-dev 2.41-12+deb13u5`, static aarch64. `scripts/am62p-aarch64-cc.sh` was not needed |
 | `liftoff-crosscheck` | `scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml`, `aarch64-unknown-linux-musl`, release, static |
-| sha256 of both | [`binaries.sha256.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/binaries.sha256.txt) (with the driver's `versions` file) |
+| sha256 of both | `binaries.sha256.txt` (with the driver's `versions` file) |
 | Fake driver for the host sweep | `bash tools/liftoff-crosscheck/build-liftoff.sh` (libliftoff c4226a7, fake libdrm) |
-| Board | Torizon OS 7.6.1+build.38 (scarthgap), variant Docker; kernel `6.6.138-7.6.1`, the same as on 2026-12-14; `tidss` 1.0.0; 4 cores, governor `schedutil`, not pinned; load average 1.06 before the run ([`conditions-before.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/conditions-before.txt), observed (verdin-am62p, 2026-12-18)) |
+| Board | Torizon OS 7.6.1+build.38 (scarthgap), variant Docker; kernel `6.6.138-7.6.1`, the same as on 2026-12-14; `tidss` 1.0.0; 4 cores, governor `schedutil`, not pinned; load average 1.06 before the run (`conditions-before.txt`, observed (verdin-am62p, 2026-12-18)) |
 | Blend enum | `pixel blend mode values from the device: opaque=2 premul=0 coverage=1` (every `driver.err`), as on 2026-12-14 |
 | `real` header | `options: profile=Generic scaling=31=none,41=up:0x100000/down:0x40000`; `device-outputs: 38`; `device-planes: 31,41` |
-| Runner | `scripts/liftoff-board-sweep.sh --sweep-dir <regenerated dir> --out <results> --bin-dir <bin> --device /dev/dri/card0 --iterations 100 --timeout-ns 1000000000`, `BOARD_SSH=<board>` (the ordinary lease user, no `BOARD_SUDO`), no `--display-unit` (as on 2026-12-14). One `--dry-run` first: every chunk `dry-run`, final `restore: ok` / `run: ok` ([`dry-run.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/dry-run.txt)) |
+| Runner | `scripts/liftoff-board-sweep.sh --sweep-dir <regenerated dir> --out <results> --bin-dir <bin> --device /dev/dri/card0 --iterations 100 --timeout-ns 1000000000`, `BOARD_SSH=<board>` (the ordinary lease user, no `BOARD_SUDO`), no `--display-unit` (as on 2026-12-14). One `--dry-run` first: every chunk `dry-run`, final `restore: ok` / `run: ok` (`dry-run.txt`) |
 | Composition-layer pass | not made: `scripts/liftoff-board-run.sh` has no composition option (read from source, its option list), and inserting a directive into a chunk would change the sha256 the item checks |
 
 ## 2. Chunk regeneration and sha256 check (observed host (2026-12-18))
@@ -46,9 +48,9 @@ Command, exactly the baseline page's (§1 there), from `tools/liftoff-crosscheck
 cargo run --release -- sweep topologies/am62p-verdin.xcheck --driver <drv> --out $TMPDIR/sweep/am62p-verdin --frame-budget-ms 1000
 ```
 
-The report printed `total 362` and the same per-family `full` classes as the baseline §5.2 (`rand both-accept=85 both-reject=103 core-only=12`, …; [`host-sweep-report-lines.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/host-sweep-report-lines.txt)). The repository commit differs from the baseline's `9395546552ac`; `topologies/am62p-verdin.xcheck` and `src/` are unchanged between the two (`git diff --stat` empty).
+The report printed `total 362` and the same per-family `full` classes as the baseline §5.2 (`rand both-accept=85 both-reject=103 core-only=12`, …; `host-sweep-report-lines.txt`). The repository commit differs from the baseline's `9395546552ac`; `topologies/am62p-verdin.xcheck` and `src/` are unchanged between the two (`git diff --stat` empty).
 
-[`sha256-check.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/sha256-check.txt):
+`sha256-check.txt`:
 
 | chunk | frames | sha256 (baseline = regenerated) | verdict |
 | --- | --- | --- | --- |
@@ -68,11 +70,11 @@ The full 64-digit values of both sides are in the raw file. No mismatch, so the 
 
 ## 3. Session, display and verdict lines (observed (verdin-am62p, 2026-12-18))
 
-The board was handled as on [`liftoff-board-verdin-am62p-2026-12-14.md`](liftoff-board-verdin-am62p-2026-12-14.md) §3: `scripts/display-guard.sh` and the two board helpers (copies of that page's `helpers/`, unchanged) were put in a `mktemp -d` directory under the board's `/tmp`; a host session script with an `EXIT` trap ran the stop helper, then the sweep wrapper, then the restore helper ([`helpers/`](liftoff-board-sweep-verdin-am62p-2026-12-17/helpers/)). No DRM master was taken beyond what `scripts/liftoff-board-run.sh` does: the container is the only DRM client, `weston` and `display-manager` were `inactive`, and `display-guard.sh detect` printed `DISPLAY-GUARD none`.
+The board was handled as on [`liftoff-board-verdin-am62p-2026-12-14.md`](liftoff-board-verdin-am62p-2026-12-14.md) §3: `scripts/display-guard.sh` and the two board helpers (copies of that page's `helpers/`, unchanged) were put in a `mktemp -d` directory under the board's `/tmp`; a host session script with an `EXIT` trap ran the stop helper, then the sweep wrapper, then the restore helper (`helpers/`). No DRM master was taken beyond what `scripts/liftoff-board-run.sh` does: the container is the only DRM client, `weston` and `display-manager` were `inactive`, and `display-guard.sh detect` printed `DISPLAY-GUARD none`.
 
-Times (host UTC, [`session-log.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/session-log.txt)): conditions 08:02:26Z; stop 08:02:53Z; sweep 08:03:07Z to 08:05:11Z; restore 08:05:12Z; Torizon check after 08:05:29Z.
+Times (host UTC, `session-log.txt`): conditions 08:02:26Z; stop 08:02:53Z; sweep 08:03:07Z to 08:05:11Z; restore 08:05:12Z; Torizon check after 08:05:29Z.
 
-**Stop** ([`display-stop.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/display-stop.txt), [`container-stop.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/container-stop.txt), verbatim):
+**Stop** (`display-stop.txt`, `container-stop.txt`, verbatim):
 
 ```
 detect exit 0
@@ -109,7 +111,7 @@ run: ok
 
 Every `summary.txt` has `STEP driver_real exit=0`, `STEP liftoff-crosscheck exit=0` and `CLEANUP: board work directory removed`; every `crosscheck.err` and `sweep-stderr.txt` is empty. No `--display-unit` was given, so the runner's `restore: ok` covers its own work directory; the container restore is the helper's (below).
 
-**Restore** ([`display-restore.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/display-restore.txt), [`container-after.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/container-after.txt), verbatim):
+**Restore** (`display-restore.txt`, `container-after.txt`, verbatim):
 
 ```
 DISPLAY-GUARD none
@@ -125,7 +127,7 @@ card0-LVDS-1 status=connected enabled=enabled dpms=On
 
 ## 4. Class counts per family (observed (verdin-am62p, 2026-12-18))
 
-`python3 -I scripts/liftoff-real-table.py --summary --board verdin-am62p <10 result.txt>` ([`real-table-summary.md`](liftoff-board-sweep-verdin-am62p-2026-12-17/real-table-summary.md), "Summary of 10 file(s), 362 frames"). The class is the `real` agreement class, Rust `advise` against libliftoff on the device, as the tool prints it:
+`python3 -I scripts/liftoff-real-table.py --summary --board verdin-am62p <10 result.txt>` (`real-table-summary.md`, "Summary of 10 file(s), 362 frames"). The class is the `real` agreement class, Rust `advise` against libliftoff on the device, as the tool prints it:
 
 | family | not-compared(advise-skipped) | not-compared(liftoff-skipped) | same-split | total |
 |---|---|---|---|---|
@@ -150,7 +152,7 @@ No `advise-more-planes`, `liftoff-more-planes` or other class occurred. A frame 
 
 **Why the Rust side skips** (notes observed, cause read from source). The 355 `# note: buffer N not made: unsupported dumb buffer format` lines are for AR12 (94), AB15 (10), XR15 (9), XB30 (9), RX24, AB12, AR30, XR30 (8 each), XR12, BG24 (7), YUYV, RX12, RG24, AR15, XB12 (6), UYVY, AB30, BG16, BX24, RA24, RA12 (5), XB15 (4) and BA24 (2), all linear (counted from the notes and the chunks' `buffer` lines). `create_dumb_buffer` takes only `Rgb565`, `Xrgb8888`, `Argb8888`, `Xbgr8888`, `Abgr8888`; one buffer that cannot be made skips the whole frame on the Rust side. AR12 is the topology's common format, so every `fill`, `tie`, `scale`, `alpha0` and `zperm` frame, and every frame with a common-format base, is skipped.
 
-**libliftoff placements per family** ([`liftoff-tally.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/liftoff-tally.txt); "all" n = t, "partial" 0 < n < t, "none" n = 0, from `liftoff_placed=n/t`):
+**libliftoff placements per family** (`liftoff-tally.txt`; "all" n = t, "partial" 0 < n < t, "none" n = 0, from `liftoff_placed=n/t`):
 
 | family | ran | accept, all on planes | accept, partial | accept, none | skipped |
 | --- | --- | --- | --- | --- | --- |
@@ -177,7 +179,7 @@ libliftoff times (C driver's single samples): `apply_ns` 22 475 to 225 565 ns, m
 
 ## 6. Comparison with the fake-model predictions
 
-`python3 -I scripts/liftoff-sweep-vs-fake.py --model full|structural --predicted <run output per chunk> --board <10 result.txt>`; predictions from `liftoff-crosscheck run <chunk> --driver <fake driver>` (observed host (2026-12-18)), whose per-family totals equal the baseline page §5.2 (full: alpha0 a8 r4; fill a2 r2; fmt a58; rand a85 r103 c12; scale a10 r2; tie a4 r8; zperm a4 r60). [`sweep-vs-fake-full.md`](liftoff-board-sweep-verdin-am62p-2026-12-17/sweep-vs-fake-full.md), [`sweep-vs-fake-structural.md`](liftoff-board-sweep-verdin-am62p-2026-12-17/sweep-vs-fake-structural.md).
+`python3 -I scripts/liftoff-sweep-vs-fake.py --model full|structural --predicted <run output per chunk> --board <10 result.txt>`; predictions from `liftoff-crosscheck run <chunk> --driver <fake driver>` (observed host (2026-12-18)), whose per-family totals equal the baseline page §5.2 (full: alpha0 a8 r4; fill a2 r2; fmt a58; rand a85 r103 c12; scale a10 r2; tie a4 r8; zperm a4 r60). `sweep-vs-fake-full.md`, `sweep-vs-fake-structural.md`.
 
 | family | fake `full` prediction | board class |
 | --- | --- | --- |
@@ -191,11 +193,11 @@ libliftoff times (C driver's single samples): `apply_ns` 22 475 to 225 565 ns, m
 
 The tool reports 355 of 362 frames in a different group, because the board class is `not-compared` there; this is the Rust buffer limit, not a planner disagreement. The 7 `same-split` frames were all predicted `both-accept`, which matches.
 
-A like-for-like comparison is possible on the libliftoff leg alone ([`liftoff-fake-vs-board.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/liftoff-fake-vs-board.txt)): of the 313 frames libliftoff ran on the board, **311 placed the same number of layers as libliftoff on the fake model (`full`)**, and 2 placed more (`scale.0004`, `scale.0010`, §5). The fake's "both-reject" frames are mostly frames where libliftoff on the fake places only part of the layers; on the board `driver_real` falls back to the composition layer and reports `accept` with the same partial placement (inferred from the placement counts).
+A like-for-like comparison is possible on the libliftoff leg alone (`liftoff-fake-vs-board.txt`): of the 313 frames libliftoff ran on the board, **311 placed the same number of layers as libliftoff on the fake model (`full`)**, and 2 placed more (`scale.0004`, `scale.0010`, §5). The fake's "both-reject" frames are mostly frames where libliftoff on the fake places only part of the layers; on the board `driver_real` falls back to the composition layer and reports `accept` with the same partial placement (inferred from the placement counts).
 
 ## 7. Torizon confirmation (observed (verdin-am62p, 2026-12-18))
 
-[`torizon-check.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/torizon-check.txt) holds `scripts/am62p-torizon-check.sh` before (08:02:26Z) and after (08:05:29Z) the run, then a plain ssh read after it. Last lines after the run, verbatim:
+`torizon-check.txt` holds `scripts/am62p-torizon-check.sh` before (08:02:26Z) and after (08:05:29Z) the run, then a plain ssh read after it. Last lines after the run, verbatim:
 
 ```
 KERNEL 6.6.138-7.6.1
@@ -213,7 +215,7 @@ The plain ssh read printed `6.6.138-7.6.1`, `ID=torizon`, `NAME="Torizon OS"`, `
 [`liftoff-board-verdin-am62p-2026-12-14.md`](liftoff-board-verdin-am62p-2026-12-14.md) ran 35 hand-made frames on the same board and kernel: `advise-more-planes=34 not-compared(liftoff-skipped)=1` (observed verdin-am62p, 2026-12-14, as that page states).
 
 - **blend=opaque.** On 2026-12-14 libliftoff placed no `blend=opaque` layer (tidss has no `None` blend; `driver_real` asks value 2). The generated set has no opaque layer (baseline §3: 911 `premul`, 47 `coverage`), so that refusal could not recur, and it did not: libliftoff placed at least one layer on 310 of 313 frames (observed (verdin-am62p, 2026-12-18)). The blend enum line is unchanged (`opaque=2 premul=0 coverage=1`), so the 2026-12-14 cause still stands for opaque layers (inferred). This run therefore is the first on this board where libliftoff's allocation on tidss is exercised at all; on the 35-frame run its classes said nothing about it.
-- **zpos 0..1 typed Boolean.** The Rust side ran only 7 single-layer frames, so composition-drm's reading of the writable 0..1 zpos as fixed (2026-12-14 §5.3, lead L-b) was not exercised and is neither confirmed nor refuted here. libliftoff placed layers on both planes in 231 frames; in 223 the layer on 31 has the lower `z`, in 8 (`tie.*`) the two `z` are equal, and in none is the layer on 31 above the one on 41 ([`liftoff-zpos-order.txt`](liftoff-board-sweep-verdin-am62p-2026-12-17/liftoff-zpos-order.txt), observed (verdin-am62p, 2026-12-18)). So no crossed zpos was asked of the kernel this time either.
+- **zpos 0..1 typed Boolean.** The Rust side ran only 7 single-layer frames, so composition-drm's reading of the writable 0..1 zpos as fixed (2026-12-14 §5.3, lead L-b) was not exercised and is neither confirmed nor refuted here. libliftoff placed layers on both planes in 231 frames; in 223 the layer on 31 has the lower `z`, in 8 (`tie.*`) the two `z` are equal, and in none is the layer on 31 above the one on 41 (`liftoff-zpos-order.txt`, observed (verdin-am62p, 2026-12-18)). So no crossed zpos was asked of the kernel this time either.
 - **Scaling.** 2026-12-14 saw 2x up / 2x down / NV12 2x up accepted on 41. This run adds 4x up and down and a 16x down (§5) accepted on 41; every scaled layer libliftoff placed went to 41, so the lite pipe's scaling refusal (lead L-c) is still untested.
 - **Kernel refusals.** 2026-12-14: none. 2026-12-18: none of a final request; 6 `ADDFB2` `EINVAL` on 4-pixel-wide buffers, a case the 35-frame file did not have.
 - **Display handling.** The same: container stopped and restarted by the helpers, `DISPLAY-GUARD none`, the CRTC lit throughout (`enabled`, `dpms=On`), one boot.

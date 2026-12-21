@@ -1,5 +1,7 @@
 # libseat and seatd for aarch64 (OK3572-C, Weston 15)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status (2026-12-20): `scripts/build-libseat-aarch64.sh` **built** libseat (shared and static) and the `seatd` server for aarch64 on the host, from a pinned seatd commit. Nothing was run on a board: no board was touched by this item. Portability evidence only, never M1, M2 or M3.
 
 Tags: *observed 2026-12-20 (host build)*, *read from source*, *inferred*, *not measured*.

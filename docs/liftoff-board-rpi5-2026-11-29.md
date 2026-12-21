@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 The first real-kernel run of the WP5-04/WP5-06 cross-check
 (docs/wp5-04-crosscheck-plan.md §5 items 2-4). It ran on one Raspberry Pi 5 under vc4 KMS on 2026-11-29 (UTC).
 One frame file was used, `tools/liftoff-crosscheck/frames/board/rpi5-bcm2712.xcheck`, with 35 frames.
@@ -10,7 +12,7 @@ Only `TEST_ONLY` commits were sent and nothing was committed to the display.
 The result describes one device, kernel and boot. **No hardware milestone is claimed.**
 
 Raw files, scrubbed with `scripts/redact-board-log.sh` (it found nothing to change), are in
-[`liftoff-board-rpi5-2026-11-29/`](liftoff-board-rpi5-2026-11-29/):
+`liftoff-board-rpi5-2026-11-29/`:
 `result.txt` (the `real` result file), `liftoff.out` (driver output as printed),
 `liftoff.join.out` (the copy that was joined, see H1), `driver.err`, `crosscheck.err` (empty),
 `session.txt` (session log with the verdict lines), `versions.txt`, and

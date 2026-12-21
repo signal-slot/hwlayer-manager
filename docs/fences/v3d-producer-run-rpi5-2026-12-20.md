@@ -1,5 +1,7 @@
 # v3d producer fence run on Raspberry Pi 5 (BCM2712, V3D 7.1, vc4 display) with the fixed F2 judge, with KVM frames, observed 2026-12-20
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 A third board session of `drm-harness v3d-probe` and of the fence and
 implicit-sync scenarios with `--fence-source v3d` on the Raspberry Pi 5, run
 with a harness that contains commit `2048e55a` ("drm-harness: F2 order judge
@@ -36,7 +38,7 @@ F3b, F4, implicit-hold, implicit-override) are PASS (observed 2026-12-20).
   the probe). Kernel unchanged.
 
 Evidence directory:
-[`v3d-producer-run-rpi5-2026-12-20/`](v3d-producer-run-rpi5-2026-12-20/)
+`v3d-producer-run-rpi5-2026-12-20/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work
 directory is shown as `<dir>`).
 

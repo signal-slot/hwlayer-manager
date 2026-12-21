@@ -1,6 +1,8 @@
 # WP5 compositor trial: a compositor on the Raspberry Pi 5 image — request to the farm owner (2026-12-19)
 
-This is a request. No board was touched for this note. Every board fact below is copied from the trial record [wp5-trial-rpi5-2026-12-19.md](wp5-trial-rpi5-2026-12-19.md) and its raw output [look.txt](wp5-trial-rpi5-2026-12-19/look.txt).
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
+This is a request. No board was touched for this note. Every board fact below is copied from the trial record [wp5-trial-rpi5-2026-12-19.md](wp5-trial-rpi5-2026-12-19.md) and its raw output `look.txt`.
 
 ## What is missing
 

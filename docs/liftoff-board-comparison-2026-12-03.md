@@ -1,5 +1,7 @@
 # libliftoff cross-check: two boards against the host rerun, comparison note of 2026-12-03
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Combines the two real-kernel runs of the WP5-04/WP5-06 cross-check with the host rerun:
 - Raspberry Pi 5 (BCM2712 / HVS6), run of 2026-11-29: [`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md).
 - Verdin iMX95 (i.MX95 DPU), run of 2026-12-03: [`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md).
@@ -9,7 +11,7 @@ Combines the two real-kernel runs of the WP5-04/WP5-06 cross-check with the host
 
 This note adds no run. It reads the three records above. Every board figure keeps the origin label of its report: **observed (rpi5, 2026-11-29)**, **observed (verdin-imx95, 2026-12-03)**; fake-model answers are **model** (host). **No hardware milestone is claimed.** The runs are `TEST_ONLY` only, on synthetic frame shapes (frames/board/README.md), one board, one kernel and one boot each.
 
-The RPi5 run was repeated on 2026-12-03 after the H1 join fix: [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md), raw files in [`liftoff-board-rpi5-rerun-2026-12-03/`](liftoff-board-rpi5-rerun-2026-12-03/). Its own report says the same 35 frames, the same frame file and options, and no frame differing in verdict or assignment; the class counts are the same (`same-split` 30, `liftoff-more-planes` 4, `not-compared(liftoff-skipped)` 1), and the runner printed `restore: ok` and `run: ok` itself, **observed (rpi5, 2026-12-03)**. No figure here is taken from the rerun. The i.MX95 was not rerun.
+The RPi5 run was repeated on 2026-12-03 after the H1 join fix: [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md), raw files in `liftoff-board-rpi5-rerun-2026-12-03/`. Its own report says the same 35 frames, the same frame file and options, and no frame differing in verdict or assignment; the class counts are the same (`same-split` 30, `liftoff-more-planes` 4, `not-compared(liftoff-skipped)` 1), and the runner printed `restore: ok` and `run: ok` itself, **observed (rpi5, 2026-12-03)**. No figure here is taken from the rerun. The i.MX95 was not rerun.
 
 ## 1. Frames and agreement classes
 

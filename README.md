@@ -651,7 +651,7 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/wp5-why-not-liftoff.md`](docs/wp5-why-not-liftoff.md): Why not reuse libliftoff: evidence table (SoW §4.1).
 - [`docs/wp5-yocto-recipe-sketch.md`](docs/wp5-yocto-recipe-sketch.md): WP5: sketch of a Yocto/AGL recipe for the engine (not tested).
 - [`docs/imx95-zephyr-module-pins.md`](docs/imx95-zephyr-module-pins.md): Zephyr v4.5.0 module pins for the i.MX95 M7 apps.
-- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff cross-check on a real kernel, Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29; raw material in [`docs/liftoff-board-rpi5-2026-11-29/`](docs/liftoff-board-rpi5-2026-11-29/).
+- [`docs/liftoff-board-rpi5-2026-11-29.md`](docs/liftoff-board-rpi5-2026-11-29.md): libliftoff cross-check on a real kernel, Raspberry Pi 5 (BCM2712 / HVS6), 2026-11-29; raw material in `docs/liftoff-board-rpi5-2026-11-29/`.
 - [`docs/sl1680-sow54-readiness.md`](docs/sl1680-sow54-readiness.md): SL1680 (Synaptics Astra) readiness against SoW §5.4 and the porting checklist (host only, no hardware claim).
 
 ### Board apps and driver module
@@ -832,11 +832,11 @@ Entries added so that every `docs/` file, design note, script README and board a
 - [`docs/board-regression-imx95-2026-12-03.md`](docs/board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.
 - [`docs/imx8mp-x2-measure-runbook.md`](docs/imx8mp-x2-measure-runbook.md): Armadillo-X2 pitch, format and alpha session runbook (procedure, no result claimed).
 - [`docs/imx95-board-records.md`](docs/imx95-board-records.md): i.MX95 staging records moved from `docs/observed`.
-- [`docs/observed/`](docs/observed/): dated board observation records (X2 scenarios run of 2026-12-08).
+- [`docs/observed/`](docs/observed/): dated board observation records (metrics rounds, coexistence sessions, first board sessions).
 - [`docs/liftoff-board-comparison-2026-12-03.md`](docs/liftoff-board-comparison-2026-12-03.md): libliftoff cross-check, two boards against the host rerun.
-- [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): libliftoff cross-check on the Verdin iMX95 (evidence in `docs/liftoff-board-imx95-2026-12-03/`).
+- [`docs/liftoff-board-imx95-2026-12-03.md`](docs/liftoff-board-imx95-2026-12-03.md): libliftoff cross-check on the Verdin iMX95.
 - [`docs/liftoff-board-rpi5-rerun-2026-12-03.md`](docs/liftoff-board-rpi5-rerun-2026-12-03.md): libliftoff cross-check rerun on the Raspberry Pi 5 (evidence in `docs/liftoff-board-rpi5-rerun-2026-12-03/`).
-- [`docs/linux-board-scenarios-rpi4-2026-12-03.md`](docs/linux-board-scenarios-rpi4-2026-12-03.md): board scenarios A1-A6 on a Raspberry Pi 4 (evidence in `docs/linux-board-scenarios-rpi4-2026-12-03/`).
+- [`docs/linux-board-scenarios-rpi4-2026-12-03.md`](docs/linux-board-scenarios-rpi4-2026-12-03.md): board scenarios A1-A6 on a Raspberry Pi 4.
 - [`docs/rk3588-vop2-session-commit-2026-11-30.md`](docs/rk3588-vop2-session-commit-2026-11-30.md): RK3588 VOP2 overlay commit session on the NanoPC-T6.
 - [`docs/rk3588-vop2-session-downscale-2026-12-07.md`](docs/rk3588-vop2-session-downscale-2026-12-07.md): RK3588 VOP2 downscale ladder, NanoPC-T6.
 - [`docs/rk3588-vop2-session-summary-2026-12-08.md`](docs/rk3588-vop2-session-summary-2026-12-08.md): RK3588 VOP2 board questions, session summary (repeats merged docs only).

@@ -1,5 +1,7 @@
 # Fake replay of the STM32MP257F-DK frame file, strict against edge=accept, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: **host (2026-12-15)**. Host fake-device results only: no hardware claim, portability evidence only, no M1, M2 or M3 claim. Tags: **host-observed (host, 2026-12-15)** = a figure this page's replay printed; **read from source** = taken from the repository at the tip `940ecbfa`; **earlier page** = a figure copied from the cited page.
 
 Raw files: `docs/liftoff-fake-replay-edge-rule-stm32mp257-2026-12-15/` (`commands.sh` holds the exact commands; `control/`, `edge-accept/`, `frames-edge-accept/`). The driver path is replaced by a placeholder in the raw `.out` files. The method is that of `docs/liftoff-fake-replay-edge-rule-2026-12-14.md`; §7.2 of `docs/liftoff-board-comparison-2026-12-14.md` said the DK file had not been replayed with the edge rule.

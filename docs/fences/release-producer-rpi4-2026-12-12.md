@@ -1,8 +1,10 @@
 # Release-fence producer run on rpi4 (BCM2711, vc4), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first board run of the external-producer release-fence path (X-10 item (4)). With `drm-harness --producers external`, the harness sends the `OUT_FENCE_PTR` sync_file with the Released message as `SCM_RIGHTS`. The producer then waits for the fence to become readable before it draws into that buffer again. The run used the Raspberry Pi 4 (BCM2711, vc4) and was done for plan #423, item `board-rpi4`. All figures below are observed 2026-12-12 (board `date -u` 17:04Z). This is portability evidence only: it claims nothing about M1, M2 or M3.
 
-Evidence directory: [`release-producer-rpi4-2026-12-12/`](release-producer-rpi4-2026-12-12/).
+Evidence directory: `release-producer-rpi4-2026-12-12/`.
 
 **Short result (observed 2026-12-12).** `RELEASE_PRODUCER_VERDICT PASS`. The harness sent 1198 release fences and the producers received all 1198. Each one was already signalled when it arrived. 1194 were waited on before the redraw and all of those were signalled. No buffer was given two fences and no buffer was released twice.
 
@@ -95,7 +97,7 @@ The expected kernel behaviour, read from source, is in the `release-sources` ite
 
 ## Raw files
 
-Directory [`release-producer-rpi4-2026-12-12/`](release-producer-rpi4-2026-12-12/). The work directory's name is replaced by `<work-dir>`.
+Directory `release-producer-rpi4-2026-12-12/`. The work directory's name is replaced by `<work-dir>`.
 
 | File | What |
 | --- | --- |

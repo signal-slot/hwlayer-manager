@@ -1,5 +1,7 @@
 # Board regression rerun: reTerminal (CM4, BCM2711, vc4), HDMI-A-1, KVM failed again (no capture), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the second X-05 board regression run on the Seeed reTerminal (Raspberry Pi
 Compute Module 4, BCM2711). It repeats the first run,
 [`board-regression-reterminal-2026-12-11.md`](board-regression-reterminal-2026-12-11.md),
@@ -46,7 +48,7 @@ source** (file named), **inferred** (a conclusion, not seen), **not measured**.
 | Capture | **none, after the KVM failed again.** The KVM that captures HDMI-A-1 was leased for this item, but its MCP server failed to connect for the whole session, with the same text as on 2026-12-11: `kvm_<kvm-host> (502): "Error POSTing to endpoint: { kind : internal , message : NanoKVM <kvm-host> request failed: over HTTPS: error sending request: client error (Connect): tcp connect error: Connection refused (os err…"` (cut there by the tool; the KVM's host name, which appears twice in the text, is written `<kvm-host>` here per [`board-raw-log-hygiene.md`](board-raw-log-hygiene.md); the rest is verbatim). No screenshot tool of that server was available (a tool search found none). Its host name did not resolve from the task machine, checked before (05:32:46 UTC) and after (05:39:43 UTC) the run: `curl: (6) Could not resolve host`, exit 6. So no test picture could be taken, no `--hook` was given and no `pictures.log` was written | observed 2026-12-12 |
 | Serial console | not leased, not used: ssh worked throughout | observed 2026-12-12 |
 | Board time of the run | 05:33:14 (`/tmp` listed before) / 05:33:22 (guard stop) to 05:39:10 UTC (work directory removed). Every time stamp of this run is `date -u` | observed 2026-12-12 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` held exactly the same 9 entries (besides `.` and `..`) before and after the run ([`board-before.txt`](board-regression/reterminal-2026-12-12/board-before.txt), [`board-after.txt`](board-regression/reterminal-2026-12-12/board-after.txt); `diff` of the two listings was empty) | observed 2026-12-12 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. `/tmp` held exactly the same 9 entries (besides `.` and `..`) before and after the run (`board-before.txt`, `board-after.txt`; `diff` of the two listings was empty) | observed 2026-12-12 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, on the board or on any farm
@@ -81,7 +83,7 @@ inactive (it is not in `display-guard.sh`'s candidate list, read from source
 `scripts/display-guard-README.md`, so it was checked by hand, as on 2026-12-11).
 `display-guard.sh detect` printed nothing (exit 0); `stop` found nothing to stop
 and `restore` had nothing to restore. Verbatim, observed 2026-12-12
-([`display-stop.txt`](board-regression/reterminal-2026-12-12/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/reterminal-2026-12-12/display-restore.txt)):
 
 ```
@@ -213,7 +215,7 @@ picture leg say `no capture path on this board`, the wrapper's fixed text for
 `--capture none`.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/reterminal-2026-12-12/runner.txt)), observed 2026-12-12:
+(`runner.txt`), observed 2026-12-12:
 
 ```
 A1 startup PASS host_start=2026-12-12T05:33:25Z host_end=2026-12-12T05:34:16Z host_seconds=51
@@ -306,7 +308,7 @@ via the 2026-12-11 reTerminal page).
 - `board-before.txt` and `board-after.txt` (`date -u` and `/tmp` before the run
   and after cleanup);
 - the bundle
-  [`scenarios-2026-12-12-regression-bcm2711.txt`](board-regression/reterminal-2026-12-12/scenarios-2026-12-12-regression-bcm2711.txt),
+  `scenarios-2026-12-12-regression-bcm2711.txt`,
   with every row's `result.txt`, kernel `6.12.47+rpt-rpi-v8` and a relative
   command line.
 
@@ -317,9 +319,9 @@ secrets check and passed. No picture exists, so none is stored. Four files are
 not committed because of their size: `A2/rotate.trace` (1141505 bytes),
 `A5/modeset.trace` (828748 bytes), `A6/recovery.trace` (1908964 bytes) and
 `A6/recovery.log` (279824 bytes). Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/reterminal-2026-12-12/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/reterminal-2026-12-12/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. The board name
 `reterminal` in `summary.txt` (`BOARD reterminal`) is the repository's board
 label, used the same way on 2026-12-11. — observed 2026-12-12.

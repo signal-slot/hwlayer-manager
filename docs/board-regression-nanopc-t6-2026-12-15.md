@@ -1,5 +1,7 @@
 # Board regression run: NanoPC-T6 (RK3588, rockchip VOP2), KVM capture, observed 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the third X-05 board regression run on the FriendlyElec NanoPC-T6, a rerun at
 the integration tip `b62f140` after the run of 2026-12-12 at `bc39696`
 ([`board-regression-nanopc-t6-2026-12-12.md`](board-regression-nanopc-t6-2026-12-12.md),
@@ -37,7 +39,7 @@ named earlier page or its bundle), **read from source** (file or diff named),
 | --- | --- | --- |
 | Tested commit | `b62f140` (`b62f1405429b`, the integration tip this item started from; 398 commits after `bc39696`) | observed 2026-12-15 |
 | Harness | `scripts/cross-aarch64.sh --locked -p composition-drm-harness --bin drm-harness` at that commit, static `aarch64-unknown-linux-musl`, 1941632 bytes (1743624 on 2026-12-12), sha256 `35f3620dcd418f7cf6c9bd9d07bbd1e60d8a3b327d816c8dddc23abc3a5dd36e`; `file` printed "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked". The copy on the board had the same sha256 (`sha256sum` on the board) | observed 2026-12-15 |
-| Board | `FriendlyElec NanoPC-T6` (`/proc/device-tree/model`), Armbian, same image as on 2026-12-12; uptime 8 h 08 min at the first ssh (booted 2026-12-14 21:08 UTC, so rebooted since 2026-12-12, not by this run) ([`board-before.txt`](board-regression/nanopc-t6-2026-12-15/board-before.txt)) | observed 2026-12-15 |
+| Board | `FriendlyElec NanoPC-T6` (`/proc/device-tree/model`), Armbian, same image as on 2026-12-12; uptime 8 h 08 min at the first ssh (booted 2026-12-14 21:08 UTC, so rebooted since 2026-12-12, not by this run) (`board-before.txt`) | observed 2026-12-15 |
 | Kernel | `6.18.55-current-rockchip64` (`uname -r` on the board), the same as on 2026-12-12 | observed 2026-12-15 |
 | DRM device | `/dev/dri/card0`, driver `rockchip-drm` (sysfs; harness `session ... driver=rockchip profile=generic`); `card1` is `panthor` (GPU only), not used. No process had `/dev/dri` open before the run | observed 2026-12-15 |
 | Output | connector 84 `HDMI-A-1` connected, CRTC 81, 1920x1080@60 (`clock_khz=148500`), 19 modes listed; `HDMI-A-2` disconnected | observed 2026-12-15 |
@@ -45,7 +47,7 @@ named earlier page or its bundle), **read from source** (file or diff named),
 | User | root over ssh (the lease gives root) | observed 2026-12-15 |
 | Capture | the leased NanoKVM on HDMI-A-1, two screenshots back to back through its MCP tool (`cube_screenshot`) at JPEG quality 51 then 52, the second kept and judged, 1920x1080 | observed 2026-12-15 |
 | Board time of the run of record | 10:03:03 (guard stop) to 10:22:32 UTC (work directory removed); rows 10:03:23 to 10:22:12 | observed 2026-12-15 |
-| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed with it; `/tmp` held no earlier `rg.*` directory before the run and none after ([`board-after.txt`](board-regression/nanopc-t6-2026-12-15/board-after.txt)) | observed 2026-12-15 |
+| Board files | harness, `board-scenarios.sh`, `display-guard.sh` and a marker hook were copied to one `mktemp -d` directory under `/tmp` and removed with it; `/tmp` held no earlier `rg.*` directory before the run and none after (`board-after.txt`) | observed 2026-12-15 |
 
 No package was installed and no module was loaded. The board was not rebooted; the
 serial console was leased but not used (the board answered ssh throughout) and the power
@@ -59,7 +61,7 @@ As on 2026-12-12 the board runs no display manager or compositor; the kernel con
 on HDMI-A-1 (the first screenshot before the run showed kernel log lines on the console).
 `display-guard.sh detect` printed nothing (exit 0), `stop` found nothing to stop and
 `restore` had nothing to restore. Verbatim, observed 2026-12-15
-([`display-stop.txt`](board-regression/nanopc-t6-2026-12-15/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/nanopc-t6-2026-12-15/display-restore.txt)):
 
 ```
@@ -127,7 +129,7 @@ sh scripts/board-regression.sh compare docs/board-regression/nanopc-t6-2026-12-1
 - **Marker hook.** `mark-hook.sh` (not committed; the same few lines as on 2026-12-12)
   only appended `MARK <utc> ROW PHASE [LABEL]` to `marks.log` and, at `hold-start` and
   `restart-start`, a `SHOOT` line written by a background `sleep 50`
-  ([`marks.log`](board-regression/nanopc-t6-2026-12-15/marks.log)). The host polled over
+  (`marks.log`). The host polled over
   ssh for each `SHOOT` line and then took the two screenshots. — observed 2026-12-15.
 - **Holds and KVM timing.** Every hold was 100 s (A2 `--hold 100`, 6000 frames; A3
   `--pause 10`). The `pictures.log` times are 55-59 s after the matching `MARK` (the
@@ -157,7 +159,7 @@ sh scripts/board-regression.sh compare docs/board-regression/nanopc-t6-2026-12-1
 Verdicts are from the wrapper's
 [`summary.txt`](board-regression/nanopc-t6-2026-12-15/summary.txt). Picture distances are
 from the camera-check output in
-[`pictures/`](board-regression/nanopc-t6-2026-12-15/pictures/).
+`pictures/`.
 
 | Row | log | picture | trace | row |
 | --- | --- | --- | --- | --- |
@@ -181,7 +183,7 @@ judge exit 0
 ```
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/nanopc-t6-2026-12-15/runner.txt)), observed 2026-12-15:
+(`runner.txt`), observed 2026-12-15:
 
 ```
 A1 startup PASS host_start=2026-12-15T10:03:23Z host_end=2026-12-15T10:06:43Z host_seconds=200
@@ -260,7 +262,7 @@ have the same sha256 as on 2026-12-12. — observed 2026-12-15 compared with obs
 - **Stale pictures can still pass.** As before, the two-planes, modeset-drawing and
   A6-before scenes share the blue and red colours and their judged screenshots are
   byte-identical (same sha256 in
-  [`omitted-files.sha256.txt`](board-regression/nanopc-t6-2026-12-15/omitted-files.sha256.txt)),
+  `omitted-files.sha256.txt`),
   and identical to the 2026-12-12 ones. So the A1, A3, A5 and A6-before picture PASS
   verdicts say the colours were right, not that the frame was this row's own. The A2
   (rotate bars), A4 (frozen revoke frame, bar at the left edge) and A6-after
@@ -292,7 +294,7 @@ have the same sha256 as on 2026-12-12. — observed 2026-12-15 compared with obs
   (`/tmp` after cleanup);
 - `pictures/pictures.log` and the camera-check output of each picture (`*.check.txt`);
 - the bundle
-  [`scenarios-2026-12-15-regression-rk3588.txt`](board-regression/nanopc-t6-2026-12-15/scenarios-2026-12-15-regression-rk3588.txt),
+  `scenarios-2026-12-15-regression-rk3588.txt`,
   kernel `6.18.55-current-rockchip64` (`board-regression.sh bundle --soc rk3588`, exit 0;
   its own scrub and secrets check passed).
 
@@ -300,7 +302,7 @@ Not committed because of their size: `A2/rotate.trace`, `A5/modeset.log`,
 `A5/modeset.trace`, `A6/recovery.log` and `A6/recovery.trace` (each over 300 kB), and the
 11 judged KVM JPEGs. Their sha256, sizes and line counts are in
 `omitted-files.sha256.txt`. The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/nanopc-t6-2026-12-15/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. Every fetched file, committed or
 omitted, was passed through `scripts/redact-board-log.sh` and came out unchanged, and
 `scripts/check-no-board-secrets.sh` over the folder printed clean. — observed 2026-12-15.

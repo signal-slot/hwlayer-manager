@@ -1,5 +1,7 @@
 # vgem survey on the boards without `sw_sync`, observed 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-only survey of five idle boards (NanoPC-T6, the second NanoPC-T6,
 STM32MP257F-DK, reterminal, Armadillo-X2), plan #448 items `vgem-nanopc-t6`,
 `vgem-nanopc-t6-2`, `vgem-stm32mp257f-dk`, `vgem-reterminal` and
@@ -20,11 +22,11 @@ not run on any board. F1, F2 and F4 stay BLOCKED `no fence source` on all five.
 Because nothing was loaded, no `same-as-before=` line exists for any board.
 
 Raw files (read only, one directory per board, each fact dated inside):
-[`nanopc-t6/`](vgem-board-survey-2026-12-14/nanopc-t6/),
-[`nanopc-t6-2/`](vgem-board-survey-2026-12-14/nanopc-t6-2/),
-[`stm32mp257f-dk/`](vgem-board-survey-2026-12-14/stm32mp257f-dk/),
-[`reterminal/`](vgem-board-survey-2026-12-14/reterminal/),
-[`armadillo-x2/`](vgem-board-survey-2026-12-14/armadillo-x2/). Each holds
+`nanopc-t6/`,
+`nanopc-t6-2/`,
+`stm32mp257f-dk/`,
+`reterminal/`,
+`armadillo-x2/`. Each holds
 `config.txt`, `modules.txt`, `guard.txt`, `tmp-before.txt`, `tmp-after.txt`,
 `notes.txt` and, where a test verdict was written, `test-run.txt`.
 

@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), the 570 generated sweep frames, TEST_ONLY, plain and AFBC composition layer (WP5-04, plan page 2026-12-16, session 2026-12-17)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page submits the generated sweep frames of `tools/liftoff-crosscheck/topologies/rk3588-nanopc-t6.xcheck` to the FriendlyElec NanoPC-T6. Every earlier NanoPC-T6 page used only the 35 hand-made frames. The host baseline of the same frames is [`liftoff-sweep-baseline-rk-stm-2026-12-16.md`](liftoff-sweep-baseline-rk-stm-2026-12-16.md) ("the baseline page"). The 35-frame comparison pages are [`liftoff-board-nanopc-t6-2026-12-14-b.md`](liftoff-board-nanopc-t6-2026-12-14-b.md) ("page `-b`"), [`liftoff-board-nanopc-t6-2026-12-15.md`](liftoff-board-nanopc-t6-2026-12-15.md), [`liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-comp.md) and [`liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md`](liftoff-board-nanopc-t6-2026-12-15-afbc-nosparse.md) ("the nosparse page").
 
 The file name carries the plan's date, 2026-12-16. The board session ran on **2026-12-17** from 08:37:28Z to 08:43:14Z (board UTC), so every board observation here is tagged **observed (nanopc-t6, 2026-12-17)**. Other tags: **read from source** means read in the named file; **inferred** means reasoning from those two kinds of evidence.
@@ -27,8 +29,8 @@ The file name carries the plan's date, 2026-12-16. The board session ran on **20
 | Repository commit | `1f77bc62dae6`, the `main` tip of this task's workspace. It includes the `--timeout-ns` runner option and `scripts/liftoff-board-sweep.sh` |
 | C driver | `bash tools/liftoff-crosscheck/build-liftoff-aarch64.sh`, cross mode, static aarch64. libliftoff `c4226a79b7a5` (c4226a7), libdrm `libdrm-2.4.123` (`25dec5b9`). Ubuntu clang 18.1.3, GNU ld from the bootstrapped `binutils-aarch64-linux-gnu 2.44-3`, Debian arm64 sysroot `libc6-dev 2.41-12+deb13u5`. The unchanged script built without errors at this commit |
 | Rust harness | `scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml`, `aarch64-unknown-linux-musl`, release, static, rustc 1.100.1 |
-| Frames | The command of the baseline page §1, run on the host into `$TMPDIR`: `cargo run --release -- sweep topologies/rk3588-nanopc-t6.xcheck --driver <fake driver> --out <dir> --frame-budget-ms 1000`. The fake driver was built with `build-liftoff.sh` at c4226a7. Header: `GEN_VERSION=1 seed=0x5eed11f70ffc4226 samples=200 edge=off`. Report: `total 570`, `(14 sets)`. sha256 values are in [`sha256-plain.txt`](liftoff-board-sweep-nanopc-t6-2026-12-16/sha256-plain.txt); `diff` against the baseline page §4 is empty (observed host, 2026-12-17) |
-| Run B frames | For each chunk: `scripts/liftoff-frame-variant.sh --comp --comp-modifier 0x0800000000000001 IN OUT`. This modifier is the one the nosparse page, the latest NanoPC-T6 comp page, put under test (Arm AFBC 16x16, no SPARSE). sha256 values are in [`sha256-comp.txt`](liftoff-board-sweep-nanopc-t6-2026-12-16/sha256-comp.txt). The generated files and copies stayed in `$TMPDIR` and are not committed |
+| Frames | The command of the baseline page §1, run on the host into `$TMPDIR`: `cargo run --release -- sweep topologies/rk3588-nanopc-t6.xcheck --driver <fake driver> --out <dir> --frame-budget-ms 1000`. The fake driver was built with `build-liftoff.sh` at c4226a7. Header: `GEN_VERSION=1 seed=0x5eed11f70ffc4226 samples=200 edge=off`. Report: `total 570`, `(14 sets)`. sha256 values are in `sha256-plain.txt`; `diff` against the baseline page §4 is empty (observed host, 2026-12-17) |
+| Run B frames | For each chunk: `scripts/liftoff-frame-variant.sh --comp --comp-modifier 0x0800000000000001 IN OUT`. This modifier is the one the nosparse page, the latest NanoPC-T6 comp page, put under test (Arm AFBC 16x16, no SPARSE). sha256 values are in `sha256-comp.txt`. The generated files and copies stayed in `$TMPDIR` and are not committed |
 | Runner | `scripts/liftoff-board-sweep.sh --sweep-dir <dir> --out <raw>/run-{a,b} --bin-dir <bin> --device /dev/dri/card0 --iterations 1 --timeout-ns 1000000000`, one `scripts/liftoff-board-run.sh` call per chunk. Every `header.txt` ends `timeout_ns=1000000000`. Login is root, so no `BOARD_SUDO`. No `--display-unit`, because no display unit was active (§5). No modeset, because CRTC 81 is active |
 
 ## 2. Class counts per run and per family (observed (nanopc-t6, 2026-12-17))
@@ -135,7 +137,7 @@ Pages read: page `-b` §5 (plain and linear comp, 2026-12-14), the 2026-12-15 pa
 
 ## 6. Runner verdict lines (verbatim, observed (nanopc-t6, 2026-12-17))
 
-Run A, the end of [`sweep-a-stdout.txt`](liftoff-board-sweep-nanopc-t6-2026-12-16/sweep-a-stdout.txt):
+Run A, the end of `sweep-a-stdout.txt`:
 
 ```
 == verdicts
@@ -158,7 +160,7 @@ run: ok
 sweep exit 0
 ```
 
-Run B, the end of [`sweep-b-stdout.txt`](liftoff-board-sweep-nanopc-t6-2026-12-16/sweep-b-stdout.txt):
+Run B, the end of `sweep-b-stdout.txt`:
 
 ```
 == verdicts
@@ -199,7 +201,7 @@ No compositor was running, so none was stopped or restarted. The display was nev
 
 ## 8. Raw files and hygiene
 
-[`liftoff-board-sweep-nanopc-t6-2026-12-16/`](liftoff-board-sweep-nanopc-t6-2026-12-16/) contains:
+`liftoff-board-sweep-nanopc-t6-2026-12-16/` contains:
 - `run-a/<chunk>/` and `run-b/<chunk>/`: the runner's fetched files `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`, for each of the 14 chunks;
 - `sweep-a-stdout.txt` and `sweep-b-stdout.txt`: the runner and sweep stdout. `sweep-a-stderr.txt` and `sweep-b-stderr.txt` are empty;
 - `state-before.txt` and `state-after.txt`: the read-only board state;

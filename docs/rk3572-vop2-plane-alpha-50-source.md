@@ -1,5 +1,7 @@
 # RK3572 VOP2 `plane-alpha-50`: the 2026-12-20 numbers against the RK3588 reading
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Host-only note, written 2026-12-20 from files already in the repository. No
 board was used, no kernel source was fetched or read, no code was run.
 Portability evidence only.
@@ -15,11 +17,11 @@ rows), **not measured**.
 
 | Fact | Where | Tag |
 |---|---|---|
-| Step `plane-alpha-50`, submission 3 on HDMI-A-1: layer 0 = buffer 1 on plane 149 (overlay, Cluster0 per the page), zpos 1, `alpha=0x8000`, `blend=Opaque`; layer 1 = buffer 2 on plane 59 (primary, Esmart0), zpos 0, `alpha=0xffff`, `blend=Opaque`; both 960x540, `a` at 240,135 and `b` at 720,405 | [`harness-b2-hdmi.log`](observed/ok3572-c-coexistence-2026-12-20/session/board/harness-b2-hdmi.log) lines 20-25 | observed 2026-12-20 |
+| Step `plane-alpha-50`, submission 3 on HDMI-A-1: layer 0 = buffer 1 on plane 149 (overlay, Cluster0 per the page), zpos 1, `alpha=0x8000`, `blend=Opaque`; layer 1 = buffer 2 on plane 59 (primary, Esmart0), zpos 0, `alpha=0xffff`, `blend=Opaque`; both 960x540, `a` at 240,135 and `b` at 720,405 | `harness-b2-hdmi.log` lines 20-25 | observed 2026-12-20 |
 | The step was held 05:01:44 to 05:03:44, and `VERDICT zorder-alpha PASS` is the harness verdict (commit accepted, buffers released), not a picture verdict | page, b2 HDMI row | observed 2026-12-20 |
 | Buffer `a` is `XRGB8888` red `0xFFE01010` = (224, 16, 16); buffer `b` is `XRGB8888` green `0xFF10C010` = (16, 192, 16); the expectation is `mix(RED, BLACK, .5)` = (112, 8, 8) and `mix(RED, GREEN, .5)` = (120, 104, 16) | `tools/drm-harness/src/draw.rs:12-14`, `scripts/scenario-expect.py:114-116, 154-156` | read from source (repo) |
 | Shot `10` was taken 05:08:41, 5 minutes after the step ended; the page says the scene was "drawn only 05:01:44 to 05:03:44" and that the KVM lags | page, picture table row `10` | observed 2026-12-20 |
-| Judge, `za-plane-alpha-50`: `PASS a at 50% over black measured (108.0, 12.0, 23.0) expected (112.0, 8.0, 8.0) distance 16.0 tol 40.0`; `FAIL a at 50% over green measured (108.0, 12.0, 23.0) expected (120.0, 104.0, 16.0) distance 93.0`; `green b only` measured (40, 209, 32) PASS; `black outside both` measured (16, 16, 16) | [`10-b2-shot-0508.judge.txt`](observed/ok3572-c-coexistence-2026-12-20/session/pictures/10-b2-shot-0508.judge.txt) | observed 2026-12-20 |
+| Judge, `za-plane-alpha-50`: `PASS a at 50% over black measured (108.0, 12.0, 23.0) expected (112.0, 8.0, 8.0) distance 16.0 tol 40.0`; `FAIL a at 50% over green measured (108.0, 12.0, 23.0) expected (120.0, 104.0, 16.0) distance 93.0`; `green b only` measured (40, 209, 32) PASS; `black outside both` measured (16, 16, 16) | `10-b2-shot-0508.judge.txt` | observed 2026-12-20 |
 | The page's own words: the overlap "measured (108, 12, 23), the same as over black ... In that step the green plane did not show through the 50 % plane-alpha red"; cause "not measured" | page, "`plane-alpha-50` picture (`10`)" paragraph and "What remains" | observed 2026-12-20 |
 | The same picture judged against the other steps also reads (108, 12, 23) for "red a only", "overlap is red", "overlap is green", "left half opaque red" | same judge file | observed 2026-12-20 |
 | KVM scale from other pictures of the session: black (16, 16, 16); opaque red (196, 10, 31) in shot `09` against (224, 16, 16); green (40, 209, 32) against (16, 192, 16) | page, shot `09` verdict lines | observed 2026-12-20 |

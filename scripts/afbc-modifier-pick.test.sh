@@ -33,13 +33,11 @@ check refused-reasons "NONE plane=1 type=Overlay reason=AFBC listed but refused:
 got=$(printf 'plane 2 Overlay: x\n  formats (3): XR24:0x800000000000052 XR24:0x8000000000000c2 XR24:0x800000000000012\n' | python3 -I "$py")
 check prefer-sparse-then-no-ytr "PICK plane=2 type=Overlay format=XR24 modifier=0x8000000000000c2 (AFBC 32x8+SPARSE+CBR)" "$got"
 
-# real raw listing from the repository, when present
-raw=$here/../docs/rk3572-vop2-session-2026-12-14/probe-raw.txt
-if [ -f "$raw" ]; then
-  got=$(python3 -I "$py" "$raw" | grep -E 'plane=(149|77) ')
-  check real-rk3572 "PICK plane=149 type=Overlay format=XR24 modifier=0x800000000000042 (AFBC 32x8+SPARSE)
+# recorded RK3572 listing (scripts/testdata/afbc-modifier-pick/README.md)
+raw=$here/testdata/afbc-modifier-pick/rk3572-ok3572-c-probe-raw-2026-12-14.txt
+got=$(python3 -I "$py" "$raw" | grep -E 'plane=(149|77) ')
+check real-rk3572 "PICK plane=149 type=Overlay format=XR24 modifier=0x800000000000042 (AFBC 32x8+SPARSE)
 NONE plane=77 type=Cursor reason=no AFBC modifier listed (linear only)" "$got"
-fi
 
 # empty input is an error
 python3 -I "$py" </dev/null 2>/dev/null; check empty-input-rc 1 "$?"

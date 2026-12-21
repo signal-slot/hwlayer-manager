@@ -1,5 +1,7 @@
 # Open issues after M1 (M2, M3, WP5, cross-cutting)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Written 2026-11-28 from the repository at commit `20df182`. M1 itself is not covered here: its result and verdicts belong to `docs/m1-imx95-report.md`. Nothing below was verified on hardware unless a row says so; every row carries its evidence (a file or an SoW section) and what would close it. Numbers are for the tracker; none is filed.
 
 Tags: **not verified on hardware** means no board run exists from this repository for that item.

@@ -1,5 +1,7 @@
 # Verdin AM62P, A53 Linux (`tidss`) pictures on Torizon: scaling, blend modes, swapped zpos, NV12, 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the picture follow-up to [`am62p-tidss-capabilities-2026-12-14.md`](am62p-tidss-capabilities-2026-12-14.md) (called "the capabilities page" below). It covers the cases that page's §10 lists as not observed: a scaled overlay-41 picture, Coverage against Pre-multiplied blending on screen, the swapped zpos order on screen, and the colours of a YUV (NV12) overlay. Each case was a real `plane_commit` commit, photographed by the leased camera and judged with `scripts/camera-check.py`.
 The session ran once on the leased board on 2026-12-14, board clock 08:06:21Z to 08:23:12Z (UTC).
 
@@ -47,7 +49,7 @@ Tags used on this page:
 - **read from source**: from [`am62p-dss-source.md`](am62p-dss-source.md), [`am62p-dss-limits-source.md`](am62p-dss-limits-source.md) or the doc comment of `crates/composition-drm/examples/plane_commit.rs`. Not re-read in the kernel for this page.
 - **inferred**: a conclusion drawn from the above. Not seen directly.
 
-Raw files are in [`am62p-tidss-pictures-2026-12-14/`](am62p-tidss-pictures-2026-12-14/) (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-pic.XXXXXX`.
+Raw files are in `am62p-tidss-pictures-2026-12-14/` (§10). Every text file from the board went through `scripts/redact-board-log.sh`, which changed nothing. The boot id is written `<boot-id-1>` and the `mktemp` directory `/tmp/tidss-pic.XXXXXX`.
 
 ## 1. Versions and tools
 
@@ -383,7 +385,7 @@ check-no-farm-ids: clean
 
 ## 10. Raw files
 
-In [`am62p-tidss-pictures-2026-12-14/`](am62p-tidss-pictures-2026-12-14/):
+In `am62p-tidss-pictures-2026-12-14/`:
 
 | File | What |
 | --- | --- |

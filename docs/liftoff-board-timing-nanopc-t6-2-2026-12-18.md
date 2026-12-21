@@ -1,8 +1,10 @@
 # libliftoff board timing: NanoPC-T6-2 (RK3588), blocked: no sink, 2026-12-18
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 **blocked: no sink.** The second NanoPC-T6 (`nanopc-t6-2`) has no display attached, so libliftoff cannot be timed on it. Both `driver_real` paths skip every frame. **No libliftoff `apply` time exists for this board**, and none is given here. This is a recorded blocked page: TEST_ONLY, nothing committed to the display, no timing was taken, and no cross-board speed claim or advantage claim is made. The page does not compare this board with any other.
 
-Raw files are in [`liftoff-board-timing-nanopc-t6-2-2026-12-18/`](liftoff-board-timing-nanopc-t6-2-2026-12-18/) (redacted with `scripts/redact-board-log.sh`). Tag used: **observed (nanopc-t6-2, 2026-12-18)** = seen on the board in this session (board UTC 17:55Z to 17:57Z).
+Raw files are in `liftoff-board-timing-nanopc-t6-2-2026-12-18/` (redacted with `scripts/redact-board-log.sh`). Tag used: **observed (nanopc-t6-2, 2026-12-18)** = seen on the board in this session (board UTC 17:55Z to 17:57Z).
 
 ## Connector and CRTC state, re-probed (observed (nanopc-t6-2, 2026-12-18))
 

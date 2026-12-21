@@ -1,12 +1,14 @@
 # libliftoff board timing: Forlinx OK3572-C (RK3572), `liftoff-modeset on`, 2026-12-18
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the OK3572-C session of [`liftoff-board-timing-method.md`](liftoff-board-timing-method.md). It gives the first repeated libliftoff `apply` timing for the RK3572 (earlier pages had one `apply_ns` sample per frame): the per-frame median and spread over 50 repeated applies (`liftoff-apply-repeat 50`, `tools/liftoff-crosscheck/c/real/PROTOCOL-real.md` "Apply-repeat opt-in"), beside the Rust `advise` and `Engine::plan+validate` medians over 100 iterations. There were 5 runs with the governor as found (block A, `schedutil`) and 5 runs pinned to `performance` (block B). All of them were in one boot and one Weston stop window.
 
 **All of these are TEST_ONLY modeset applies, not applies on an active CRTC.** Weston was stopped for the runs, so both CRTCs were off. On every answered frame (34 of 35, in all 10 runs), `driver_real` built a `TEST_ONLY | ALLOW_MODESET` request with the `liftoff-modeset on` CRTC/mode/ACTIVE properties for CRTC 94 (HDMI-A-1, 1920x1080). Each first apply and each repeat therefore includes the modeset properties. No frame in this session was applied on an active CRTC. Nothing was committed to the display.
 
 The page describes one device, one kernel and one boot. It is portability evidence only, outside milestones M1-M3, and makes no M1, M2 or M3 claim. **No cross-board speed claim and no advantage claim are made**: libliftoff `apply` and the Rust medians are different quantities (method §1). They are shown side by side and never turned into a ratio, and no figure is set against another board.
 
-Raw files: [`liftoff-board-timing-ok3572-c-2026-12-18/`](liftoff-board-timing-ok3572-c-2026-12-18/). Tags: **observed (ok3572-c, 2026-12-18)** means seen on the board in this session (board `date -u` or the runner's host UTC, 19:37Z to 19:42Z). **read from source** means taken from a repository file. **inferred** marks a conclusion. **not measured** is used as written.
+Raw files: `liftoff-board-timing-ok3572-c-2026-12-18/`. Tags: **observed (ok3572-c, 2026-12-18)** means seen on the board in this session (board `date -u` or the runner's host UTC, 19:37Z to 19:42Z). **read from source** means taken from a repository file. **inferred** marks a conclusion. **not measured** is used as written.
 
 ## 1. Setup (observed (ok3572-c, 2026-12-18))
 

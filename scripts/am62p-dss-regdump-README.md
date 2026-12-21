@@ -1,5 +1,7 @@
 # am62p-dss-regdump
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Board-side, **read-only** collector of the AM62P DSS video-port and plane
 registers, in the `regdump` line format of `scripts/am62p-dss-regs.py`
 (see `am62p-dss-regs-README.md`). Only this format can show the GO bit.

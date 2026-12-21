@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), fixed-harness rerun, 2026-12-14 (session b)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page reruns the RK3588 cross-check of [`liftoff-board-nanopc-t6-2026-12-13.md`](liftoff-board-nanopc-t6-2026-12-13.md) ("the 2026-12-13 page") with the harness fixed for the three gaps found on the OK3572-C ([`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) §L-a, §L-b, §L-c):
 - **L-a**: an opt-in libliftoff composition layer in `driver_real` (`liftoff-composition-layer on`, [`tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`](../tools/liftoff-crosscheck/c/real/PROTOCOL-real.md), "Composition-layer opt-in");
 - **L-b**: a per-topology edge rule in the fake model (`profile <name> edge=strict|clip|accept`, [`tools/liftoff-crosscheck/notes/model-rules.md`](../tools/liftoff-crosscheck/notes/model-rules.md) R7a);
@@ -9,7 +11,7 @@ The OK3572-C L-a (composition layer) is not the same thing as the "lead L-a" of 
 
 It ran on the same FriendlyElec NanoPC-T6, kernel and frame file, on 2026-12-14 from 18:16Z (UTC). A page dated 2026-12-14 already exists, so this one is `2026-12-14-b`. Two runner runs were made, `TEST_ONLY` only:
 1. **plain**: `tools/liftoff-crosscheck/frames/board/nanopc-t6-rk3588.xcheck` unchanged;
-2. **comp**: a copy that adds `liftoff-composition-layer on`, kept as [`liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck`](liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck).
+2. **comp**: a copy that adds `liftoff-composition-layer on`, kept as `liftoff-board-nanopc-t6-2026-12-14-b/nanopc-t6-rk3588-comp.xcheck`.
 
 The host fake replay of the same frame file was also rerun with `edge=strict` (the file as committed) and `edge=accept` (a copy) (§6).
 
@@ -17,7 +19,7 @@ The host fake replay of the same frame file was also rerun with `edge=strict` (t
 
 The result describes one device, one kernel and one boot. **It is non-milestone portability evidence and says nothing about M1, M2 or M3. It is never claimed for a milestone, and no hardware milestone is claimed.** No speed advantage of either planner is claimed.
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-14-b/`](liftoff-board-nanopc-t6-2026-12-14-b/):
+Raw files are in `liftoff-board-nanopc-t6-2026-12-14-b/`:
 - `run-plain/` and `run-comp/`: the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), plus `script-stdout.txt`, `script-stderr.txt`, `script-exit.txt` and `before.txt` (load and CPU frequencies just before the run);
 - `conditions-before.txt` and `conditions-after.txt`: read-only board state around the session;
 - `nanopc-t6-rk3588-comp.xcheck`: the composition-layer copy of the frame file;

@@ -1,8 +1,10 @@
 # WP5 trial on the Armadillo-X2, rerun of 2026-12-20: kernel TEST_ONLY of the advice with the `full_output`-carrying harness (gap T12)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page reruns the board leg of [`wp5-trial-x2-2026-12-20.md`](wp5-trial-x2-2026-12-20.md) on the Atmark Armadillo-X2 (i.MX 8M Plus, `imx-drm` on LCDIFv3). The earlier record's `TEST_ONLY` rows were taken before `liftoff-crosscheck real` carried `full_output`. That gave an extra `EINVAL` candidate in scenes A and C. This is gap T12 of [`wp5-not-measured.md`](wp5-not-measured.md). The earlier record and its raw directory are not changed. This page adds a new measurement next to them.
 
-The session followed sections 3, 8 and 9 of [`wp5-trial-runbook-x2.md`](wp5-trial-runbook-x2.md). Raw files: [`wp5-trial-x2-rerun-2026-12-20/`](wp5-trial-x2-rerun-2026-12-20/). Verdicts: [`verdicts.txt`](wp5-trial-x2-rerun-2026-12-20/verdicts.txt).
+The session followed sections 3, 8 and 9 of [`wp5-trial-runbook-x2.md`](wp5-trial-runbook-x2.md). Raw files: `wp5-trial-x2-rerun-2026-12-20/`. Verdicts: `verdicts.txt`.
 
 **Weston: blocked by image, as on 2026-12-20.** The owner has made no decision on a temporary container (runbook §4), so no container was created. This rerun covers only the kernel column.
 
@@ -47,7 +49,7 @@ This is portability evidence only. Nothing here counts toward M1, M2 or M3. No t
 - Build: `scripts/cross-aarch64.sh --manifest-path tools/liftoff-crosscheck/Cargo.toml` produced a static aarch64 musl ELF (`file`: "ELF 64-bit LSB executable, ARM aarch64, ... statically linked").
 - Frame files:
   - Scenes A to D: the committed `crates/composition-fake/tests/data/trial-scenes/imx8mp-x2-{a-shm,b-egl-fullscreen,c-dmabuf,d-shm-terminal}.frames.xcheck`, which are `profile imx8mp` since commit `e42fa9c8`. The copies sent to the board were checked byte-equal with `cmp`, so they are not duplicated in the raw directory.
-  - Scenes E and F: **converted copies** of the 2026-12-20 session's own files, in [`frames/`](wp5-trial-x2-rerun-2026-12-20/frames/). The conversion is the change `e42fa9c8` made to A to D: `profile generic edge=accept` became `profile imx8mp edge=accept`, and the trailing ` full_output=1` was removed from the plane 32 and plane 35 lines. Nothing else changed. The diffs against the old files are `frames/imx8mp-x2-e-two-windows.conversion.diff` and `frames/imx8mp-x2-f-fullscreen-window.conversion.diff`. The command was:
+  - Scenes E and F: **converted copies** of the 2026-12-20 session's own files, in `frames/`. The conversion is the change `e42fa9c8` made to A to D: `profile generic edge=accept` became `profile imx8mp edge=accept`, and the trailing ` full_output=1` was removed from the plane 32 and plane 35 lines. Nothing else changed. The diffs against the old files are `frames/imx8mp-x2-e-two-windows.conversion.diff` and `frames/imx8mp-x2-f-fullscreen-window.conversion.diff`. The command was:
 
 ```sh
 sed -e 's/^profile generic edge=accept$/profile imx8mp edge=accept/' -e 's/ full_output=1$//' \

@@ -1,5 +1,7 @@
 # Existing provoke routes with `--trace` on the Raspberry Pi 5 (vc4), baseline, observed 2026-12-16
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Plan #463, item rpi5-old-route. Goal context: open-issues X-03 / SoW §10-4 needs a board
 trace with an engine `CETRACE v=1 ev=dropped ... reason=replaced` line
 (`DropReason::Replaced`). This page records what the routes the harness **already has**
@@ -67,7 +69,7 @@ each log):
 | latch-timeout | `drm-harness --device /dev/dri/card1 --source master --seconds 30 --provoke latch-timeout --trace .../recovery.trace recovery` |
 | replaced | `drm-harness --device /dev/dri/card1 --source master --seconds 30 --provoke replaced --trace .../two-planes.trace two-planes` |
 
-The script's output ([`runner.txt`](provoke-replaced-rpi5-2026-12-16/runner.txt)), exit
+The script's output (`runner.txt`), exit
 status 0:
 
 ```
@@ -87,9 +89,9 @@ failed=` line at the end of each log.
 
 | Run | What happened | trace-check (board) | `trace` record | `dropped reason=replaced` |
 | --- | --- | --- | --- | --- |
-| pending-loss ([dir](provoke-replaced-rpi5-2026-12-16/PROVOKE-pending-loss/)) | a **dropped** event, reason `device_lost`: `CETRACE v=1 ev=dropped seq=364 t=23608176222897 at=1012 out=94 sub=61 reason=device_lost`. Log: `pending_commit submission=61`, `revoke_result first_attempt=Err(Backend(DeviceLost)) ... events=Dropped{output:OutputId(94),submission:SubmissionId(61)},Released{...7},{...8},{...3},{...6},DeviceLost`; `VERDICT revoke PASS 60 frames on planes 83,107, then revoked: DeviceLost once, buffers 3,6 released` | `TRACE lines 371`, `hdr 1`, `check 62`, `validate 63`, `commit 61`, `commit_ok 61`, `commit_err 0`, `latched 60`, `released 122`, `dropped 1`, `dropped_replaced 0`, `dropped_device_lost 1`, `latch_timeout 0`, `device_lost 1`, `caps_changed 0` | `trace lines=371 failed=0` | no |
-| latch-timeout ([dir](provoke-replaced-rpi5-2026-12-16/PROVOKE-latch-timeout/)) | neither a dropped event nor a Busy refusal of a second commit: two `latch_timeout` lines (`seq=8 ... at=10019 out=94 sub=2` and `seq=10818 ... at=10009 out=94 sub=2`, one per engine run, inferred) and one `commit_err` from the master loss (`check ... result=platform errno=13`, `validate ... result=backend.platform errno=13`). `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 1801 commits` | `TRACE lines 21616`, `hdr 1`, `check 3604`, `validate 3604`, `commit 3603`, `commit_ok 3602`, `commit_err 1`, `latched 3602`, `released 7200`, `dropped 0`, `dropped_replaced 0`, `dropped_device_lost 0`, `latch_timeout 2`, `device_lost 0`, `caps_changed 0` | `trace lines=21616 failed=0` | no |
-| replaced ([dir](provoke-replaced-rpi5-2026-12-16/PROVOKE-replaced/)) | **commit_err_busy**: `provoke trigger=replaced outcome=commit_err_busy claim=harness-injected first=2 second=- second_error=Backend(Busy) wait_error=-`; trace `ev=commit seq=9 ... result=ok sub=2` then `ev=commit seq=10 ... result=backend.busy`, then `latched sub=2`. `VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top); provoke replaced: the backend refused the second commit while the first was pending: commit_err busy`; `result.txt` note `observed: commit_err Busy instead of dropped(replaced)` | `TRACE lines 14`, `hdr 1`, `check 3`, `validate 3`, `commit 3`, `commit_ok 2`, `commit_err 1`, `latched 2`, `released 2`, `dropped 0`, `dropped_replaced 0`, `dropped_device_lost 0`, `latch_timeout 0`, `device_lost 0`, `caps_changed 0` | `trace lines=14 failed=0` | no |
+| pending-loss (dir) | a **dropped** event, reason `device_lost`: `CETRACE v=1 ev=dropped seq=364 t=23608176222897 at=1012 out=94 sub=61 reason=device_lost`. Log: `pending_commit submission=61`, `revoke_result first_attempt=Err(Backend(DeviceLost)) ... events=Dropped{output:OutputId(94),submission:SubmissionId(61)},Released{...7},{...8},{...3},{...6},DeviceLost`; `VERDICT revoke PASS 60 frames on planes 83,107, then revoked: DeviceLost once, buffers 3,6 released` | `TRACE lines 371`, `hdr 1`, `check 62`, `validate 63`, `commit 61`, `commit_ok 61`, `commit_err 0`, `latched 60`, `released 122`, `dropped 1`, `dropped_replaced 0`, `dropped_device_lost 1`, `latch_timeout 0`, `device_lost 1`, `caps_changed 0` | `trace lines=371 failed=0` | no |
+| latch-timeout (dir) | neither a dropped event nor a Busy refusal of a second commit: two `latch_timeout` lines (`seq=8 ... at=10019 out=94 sub=2` and `seq=10818 ... at=10009 out=94 sub=2`, one per engine run, inferred) and one `commit_err` from the master loss (`check ... result=platform errno=13`, `validate ... result=backend.platform errno=13`). `VERDICT recovery PASS master loss reported as error:validate:Backend(Platform(13)) after 0 ms; no buffer held beyond the last latched frame (5,6); a new run latched 1801 commits` | `TRACE lines 21616`, `hdr 1`, `check 3604`, `validate 3604`, `commit 3603`, `commit_ok 3602`, `commit_err 1`, `latched 3602`, `released 7200`, `dropped 0`, `dropped_replaced 0`, `dropped_device_lost 0`, `latch_timeout 2`, `device_lost 0`, `caps_changed 0` | `trace lines=21616 failed=0` | no |
+| replaced (dir) | **commit_err_busy**: `provoke trigger=replaced outcome=commit_err_busy claim=harness-injected first=2 second=- second_error=Backend(Busy) wait_error=-`; trace `ev=commit seq=9 ... result=ok sub=2` then `ev=commit seq=10 ... result=backend.busy`, then `latched sub=2`. `VERDICT two-planes PASS 2 buffers on planes 83,107 (bottom,top); provoke replaced: the backend refused the second commit while the first was pending: commit_err busy`; `result.txt` note `observed: commit_err Busy instead of dropped(replaced)` | `TRACE lines 14`, `hdr 1`, `check 3`, `validate 3`, `commit 3`, `commit_ok 2`, `commit_err 1`, `latched 2`, `released 2`, `dropped 0`, `dropped_replaced 0`, `dropped_device_lost 0`, `latch_timeout 0`, `device_lost 0`, `caps_changed 0` | `trace lines=14 failed=0` | no |
 
 `grep -c 'reason=replaced'` over the three raw traces: 0, 0, 0. Event types seen across
 the three traces: `hdr`, `check`, `validate`, `commit` (ok and error), `latched`,
@@ -124,7 +126,7 @@ The `check` and `validate` lines carry `assign=` content on this board too, for 
 
 ## Files
 
-[`provoke-replaced-rpi5-2026-12-16/`](provoke-replaced-rpi5-2026-12-16/): `runner.txt`
+`provoke-replaced-rpi5-2026-12-16/`: `runner.txt`
 and per run `PROVOKE-<name>/` with `result.txt`, the harness log, the raw trace and the
 `.trace-check` output, all passed through `scripts/redact-board-log.sh` (no byte changed).
 The latch-timeout log and trace (327755 and 2289566 bytes) are kept gzipped

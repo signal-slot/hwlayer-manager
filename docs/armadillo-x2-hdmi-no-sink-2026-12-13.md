@@ -1,5 +1,7 @@
 # Armadillo-X2: why HDMI-A-1 shows no sink, observed 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 From 2026-12-08 on, every board run on the Armadillo-X2 (i.MX8M Plus, LCDIFv3,
 `imx-drm` on `card1`) stopped on "no connected output". This page records one
 diagnosis session on the board, its serial console and the NanoKVM on its HDMI
@@ -42,7 +44,7 @@ the file named; **inferred** = reasoned, not seen; **not measured**.
 directory under `/tmp` on the board and run first. `/tmp` before the session
 held `.`, `..`, `.ICE-unix`, `.X11-unix` only (observed 2026-12-13; the
 `yakogl-kexec` directory named in `scripts/x2-board-cleanup-README.md` was not
-present). The record ([`before.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/before.txt)),
+present). The record (`before.txt`),
 observed 2026-12-13:
 
 ```
@@ -59,7 +61,7 @@ line means no process held a `/dev/dri` node (read from source:
 ## Connectors (sysfs)
 
 Read from `/sys/class/drm/card1-*`, observed 2026-12-13
-([`connectors.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/connectors.txt)):
+(`connectors.txt`):
 
 | Connector | status | enabled | dpms | modes | EDID |
 | --- | --- | --- | --- | --- | --- |
@@ -94,7 +96,7 @@ Read from `/sys/class/drm/card1-*`, observed 2026-12-13
 ## The HPD interrupt never fired
 
 `/proc/interrupts`, observed 2026-12-13 at 04:16 and again at 04:20 UTC
-([`interrupts.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/interrupts.txt)):
+(`interrupts.txt`):
 
 ```
  18:          0          0          0          0     GICv3  38 Level     imx-lcdifv3-crtc.0
@@ -124,7 +126,7 @@ differ from upstream in detail; that difference is not checked (inferred).
 
 Filtered for lcdif, imx-drm, hdmi, phy, pvi/pavi, blk-ctrl, power domains,
 ldb/lvds, i2c/ddc, crtc and `[drm]`
-([`dmesg-filtered.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/dmesg-filtered.txt)),
+(`dmesg-filtered.txt`),
 observed 2026-12-13. The lines that matter:
 
 ```
@@ -161,7 +163,7 @@ was kept for it. The board was not rebooted to get one. To show the console
 path works, the board wrote a marker line to its own console device and the
 console printed `hdmi-diag marker 041828`. Nothing was typed into the console.
 — observed 2026-12-13
-([`kvm-observation.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/kvm-observation.txt)).
+(`kvm-observation.txt`).
 
 ### Earlier boots, from the syslog
 
@@ -216,7 +218,7 @@ Read from `/proc/device-tree`, observed 2026-12-13:
 ## Kernel config and modules
 
 From `/proc/config.gz`, observed 2026-12-13
-([`config.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/config.txt)):
+(`config.txt`):
 `CONFIG_DRM_IMX=y`, `CONFIG_DRM_IMX_LCDIFV3=y`, `CONFIG_DRM_IMX_HDMI=y`,
 `CONFIG_DRM_DW_HDMI=y`, `CONFIG_DRM_DW_HDMI_CEC=y`,
 `CONFIG_DRM_DW_HDMI_GP_AUDIO=y`, `CONFIG_PHY_FSL_SAMSUNG_HDMI_PHY=y`,
@@ -226,7 +228,7 @@ set (the vendor `dwhdmi-imx` / `imx-hdmi-pavi` drivers are used instead);
 `# CONFIG_DEBUG_FS is not set`. The whole display path is built in.
 
 `lsmod` lists two modules only, `xt_connmark` and `fsl_jr_uio`
-([`lsmod.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/lsmod.txt)); no display
+(`lsmod.txt`); no display
 module is loaded or loadable as a module. — observed 2026-12-13.
 
 ## KVM side
@@ -235,7 +237,7 @@ The NanoKVM MCP server offers `cube_screenshot`, keyboard and mouse tools only;
 none reports the HDMI input state, the input timing or the EDID the NanoKVM
 presents. Two screenshot calls (15 s and 30 s timeouts, before and after the
 re-probe) both returned `failed to capture screenshot`. — observed 2026-12-13
-([`kvm-observation.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/kvm-observation.txt)).
+(`kvm-observation.txt`).
 The NanoKVM's own web UI and credentials are not reachable from this session
 (not measured). The NanoKVM's USB is not connected to the board (resource
 description), so the board sees nothing of it but the HDMI cable (inferred).
@@ -277,8 +279,8 @@ Not tried, and why:
 
 The after record was taken in the same work directory and compared with the
 before record. Verdict, observed 2026-12-13
-([`after.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/after.txt),
-[`compare.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/compare.txt)):
+(`after.txt`,
+`compare.txt`):
 
 ```
 SAME
@@ -340,7 +342,7 @@ A second, read-only look at the board, taken for the pending release-fence
 producer plan, at `date -u` 16:43:27 UTC on 2026-12-13, kernel `6.12.105-0-at`,
 `/proc/device-tree/model` `Atmark-Techno Armadillo-X2 Board`, uptime 10 min (the
 board had been rebooted since the session above; not by this session). Raw
-reads: [`recheck-2026-12-13.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/recheck-2026-12-13.txt).
+reads: `recheck-2026-12-13.txt`.
 Status lines as printed, observed 2026-12-13:
 
 ```
@@ -361,26 +363,26 @@ Status lines as printed, observed 2026-12-13:
 ## Files
 
 Raw records in
-[`armadillo-x2-hdmi-no-sink-2026-12-13/`](armadillo-x2-hdmi-no-sink-2026-12-13/),
+`armadillo-x2-hdmi-no-sink-2026-12-13/`,
 each passed through `scripts/redact-board-log.sh` (no line changed) and
 checked with `scripts/check-no-board-secrets.sh`:
 
 | File | Content |
 | --- | --- |
-| [`before.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/before.txt), [`after.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/after.txt), [`compare.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/compare.txt) | `x2-display-state.sh` records and verdict |
-| [`connectors.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/connectors.txt) | sysfs status, enabled, dpms, mode count, EDID size and hexdump per `card1` connector |
-| [`dmesg-filtered.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/dmesg-filtered.txt) | filtered kernel log of the current boot |
-| [`interrupts.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/interrupts.txt) | HDMI and LCDIF interrupt counts |
-| [`config.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/config.txt), [`lsmod.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/lsmod.txt), [`cmdline.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/cmdline.txt) | kernel config excerpt, module list, command line |
-| [`date.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/date.txt) | board `date -u` at the end of collection |
-| [`kvm-observation.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/kvm-observation.txt) | NanoKVM and console observations |
+| `before.txt`, `after.txt`, `compare.txt` | `x2-display-state.sh` records and verdict |
+| `connectors.txt` | sysfs status, enabled, dpms, mode count, EDID size and hexdump per `card1` connector |
+| `dmesg-filtered.txt` | filtered kernel log of the current boot |
+| `interrupts.txt` | HDMI and LCDIF interrupt counts |
+| `config.txt`, `lsmod.txt`, `cmdline.txt` | kernel config excerpt, module list, command line |
+| `date.txt` | board `date -u` at the end of collection |
+| `kvm-observation.txt` | NanoKVM and console observations |
 
 ## Recheck, observed 2026-12-14
 
 Read-only ssh session, no change to the board (no `detect`, no forcing, no
 rebind, no reboot, no display-configuration or boot-chain change; no KVM and no
 serial console). Raw record:
-[`recheck-2026-12-14.txt`](armadillo-x2-hdmi-no-sink-2026-12-13/recheck-2026-12-14.txt).
+`recheck-2026-12-14.txt`.
 
 - `card1-HDMI-A-1/status` and `card1-LVDS-1/status` both read `disconnected`;
   both connectors `enabled` = `disabled`, 0 modes, 0 EDID bytes; interrupt 209

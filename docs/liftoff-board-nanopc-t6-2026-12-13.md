@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: NanoPC-T6 (RK3588 / VOP2), 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on RK3588 (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
 Before it, the cross-check had board reports only for BCM2712 ([`liftoff-board-rpi5-2026-11-29.md`](liftoff-board-rpi5-2026-11-29.md),
 [`liftoff-board-rpi5-rerun-2026-12-03.md`](liftoff-board-rpi5-rerun-2026-12-03.md)), the i.MX95 ([`liftoff-board-imx95-2026-12-03.md`](liftoff-board-imx95-2026-12-03.md))
@@ -16,7 +18,7 @@ Only `TEST_ONLY` commits were sent, all through the runner, and nothing was comm
 
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for a milestone, and no hardware milestone is claimed.**
 
-Raw files are in [`liftoff-board-nanopc-t6-2026-12-13/`](liftoff-board-nanopc-t6-2026-12-13/):
+Raw files are in `liftoff-board-nanopc-t6-2026-12-13/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout) and `script-stderr.txt` (see §3);
 - `display-stop.txt` and `display-restore.txt`, the `display-guard.sh` stop and restore around the run.

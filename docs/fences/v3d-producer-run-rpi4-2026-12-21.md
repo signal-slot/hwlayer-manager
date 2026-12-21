@@ -1,5 +1,7 @@
 # v3d producer fence rerun on the Raspberry Pi 4 with the fixed F2 judge, observed 2026-12-21
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 4 (V3D 4.2, vc4 display),
 built from a tree that contains commit `2048e55a` (`drm-harness: F2 order judge
@@ -19,7 +21,7 @@ scenarios PASS` (observed 2026-12-21). F2 is PASS with `violations=0`, against
 FAIL 17 of 20 at the 2026-12-19 rerun under the old judge. The extra GPU reset
 pair **is observed again** (see "GPU resets").
 
-Evidence directory: [`v3d-producer-run-rpi4-2026-12-21/`](v3d-producer-run-rpi4-2026-12-21/)
+Evidence directory: `v3d-producer-run-rpi4-2026-12-21/`
 (raw outputs, no address, host name, serial, UART path or credential).
 
 | File | What |

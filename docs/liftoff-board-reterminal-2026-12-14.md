@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: Seeed reTerminal (CM4, BCM2711 / HVS5), 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on the Seeed reTerminal (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4). It is the second BCM2711 board after the Raspberry Pi 4 ([`liftoff-board-rpi4-2026-12-08.md`](liftoff-board-rpi4-2026-12-08.md)), and it follows that page's method.
 It ran on one reTerminal (Compute Module 4 Rev 1.0) under vc4 KMS on 2026-12-14 (UTC). The frame file was the new `tools/liftoff-crosscheck/frames/board/reterminal-cm4.xcheck` (35 frames, the Pi 4 frame names in the Pi 4 order), on the topology of the new `tools/liftoff-crosscheck/topologies/bcm2711-reterminal.xcheck`.
 Three planners ran on every frame:
@@ -13,7 +15,7 @@ Only `TEST_ONLY` commits were sent, and nothing was committed to the display. No
 
 The result describes one device, one kernel and one boot. **It is portability evidence only, outside milestones M1-M3. It is never claimed for a milestone. No M1, M2 or M3 claim is made, and no hardware milestone is claimed.**
 
-Raw files are in [`liftoff-board-reterminal-2026-12-14/`](liftoff-board-reterminal-2026-12-14/):
+Raw files are in `liftoff-board-reterminal-2026-12-14/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout) and `script-stderr.txt` (empty);
 - `display-stop.txt` and `display-restore.txt`, the `display-guard.sh` stop and restore around the run;

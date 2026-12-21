@@ -1,5 +1,7 @@
 # Out-fence board run on Armadillo-X2 (i.MX8M Plus, LCDIF), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness out-fence-timing` attempt (120 frames) and one
 `fence_chain` example run on the Atmark Techno Armadillo-X2, plan #425 item
 `board-armadillo-x2`, the board check for X-10 item (4); the mode is in
@@ -19,7 +21,7 @@ VERDICT out-fence-timing BLOCKED no connected output (harness exit 1, "no output
 
 VERDICT fence-chain BLOCKED no connected output (exit 1, "no output")
 
-Evidence directory: [`out-fence-armadillo-x2-2026-12-12/`](out-fence-armadillo-x2-2026-12-12/).
+Evidence directory: `out-fence-armadillo-x2-2026-12-12/`.
 
 | File | What |
 | --- | --- |

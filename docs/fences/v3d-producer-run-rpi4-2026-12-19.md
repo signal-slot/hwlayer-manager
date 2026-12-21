@@ -1,5 +1,7 @@
 # v3d producer fence run on the Raspberry Pi 4 (V3D 4.2, vc4 display), observed 2026-12-19
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One board session of `drm-harness v3d-probe` and of the fence and implicit-sync
 scenarios with `--fence-source v3d` on the Raspberry Pi 4. This is plan #469, item
 `rpi4-v3d-run`. The board has no sw_sync and no vgem
@@ -32,7 +34,7 @@ job and a 1024-segment chain and refused to open. See "Reading" for what this po
 It is not explained here.
 
 Evidence directory:
-[`v3d-producer-run-rpi4-2026-12-19/`](v3d-producer-run-rpi4-2026-12-19/)
+`v3d-producer-run-rpi4-2026-12-19/`
 (raw outputs, redacted with `scripts/redact-board-log.sh`; the board's work directory is
 shown as `<dir>`).
 

@@ -1,5 +1,7 @@
 # WP5 compositor trial on the OK3572-C (RK3572, VOP2): board-session runbook
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is a **step list for a later board session**. Written 2026-12-20 on the host. **Nothing in it was run for this page**, no board was accessed, and it claims no result and no M1, M2 or M3 milestone. It is §5.B of [`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md) rewritten for this board, with §5.D (how Weston's assignment is read), §6 (evidence), §7 (board-sharing rules) and §8 (stop conditions) applied. It is modelled on the [NanoPC-T6 runbook](wp5-trial-runbook-nanopc-t6.md) and the [i.MX95 runbook](wp5-trial-runbook-imx95.md); the tools are those of [`wp5-trial-tools.md`](wp5-trial-tools.md).
 
 Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **read from source** (a repository file or a Weston source line, named), **inferred**, **proposal**, **not measured**. Statements about board state are copies from the cited doc and its date; they are not re-checked here and may be stale. Differences between Weston and `advise` are expected and are reported, not graded (plan §1).
@@ -14,7 +16,7 @@ Tags: **observed YYYY-MM-DD** (copied from a dated record, source doc named), **
 |---|---|---|
 | Buildroot 2025.02.7, Forlinx OK3572-Linux build 2026-06-03; no systemd (`systemctl` absent, no `/etc/systemd/system`) | observed 2026-12-19 | [scout record](wp5-compositor-scout-ok3572-2026-12-19.md) |
 | `weston --version` prints `weston 14.0.2` (`/usr/bin/weston`, libweston-14), drm-backend, `/etc/xdg/weston/weston.ini` with `panel-position=none` and `idle-time=0` | observed 2026-12-19 | scout record |
-| `/etc/init.d/S49weston` starts `/usr/bin/weston 2>&1 \| tee /var/log/weston.log &` and stops with `killall weston`; `restart` waits with `pgrep -x weston` until the process is gone; it sources `/etc/profile` and creates `$XDG_RUNTIME_DIR` mode 0700. No seatd script. `S99chromium-wayland.sh` only creates dummy video nodes | observed 2026-12-19 | [raw scout output](wp5-compositor-scout-ok3572-2026-12-19.txt) |
+| `/etc/init.d/S49weston` starts `/usr/bin/weston 2>&1 \| tee /var/log/weston.log &` and stops with `killall weston`; `restart` waits with `pgrep -x weston` until the process is gone; it sources `/etc/profile` and creates `$XDG_RUNTIME_DIR` mode 0700. No seatd script. `S99chromium-wayland.sh` only creates dummy video nodes | observed 2026-12-19 | raw scout output |
 | Process tree at start and end of that look: `weston` (parent init) with children `weston-keyboard` and `weston-desktop-shell`, plus a `tee` writing `/var/log/weston.log`, all run as root | observed 2026-12-19 | scout record |
 | `/dev/dri/card0` is held open by `weston`; `renderD128` is world-accessible | observed 2026-12-19 | scout record |
 | debugfs `/sys/kernel/debug/dri/0/state` is readable as root; `summary`, `framebuffer`, `clients` too | observed 2026-12-19 | scout record |

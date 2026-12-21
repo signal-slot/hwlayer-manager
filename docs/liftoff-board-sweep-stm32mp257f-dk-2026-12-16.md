@@ -1,5 +1,7 @@
 # Generated sweep frames on the STM32MP257F-DK (ST LTDC), `TEST_ONLY`, modeset and modeset+comp, 2026-12-16 plan item (runs made 2026-12-17)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page submits the 376 generated sweep frames of `tools/liftoff-crosscheck/topologies/stm32mp257f-dk.xcheck` to the STM32MP257F-DK, through the Rust planners (`liftoff-crosscheck real`) and the C `driver_real` (libliftoff c4226a7), `TEST_ONLY` only.
 It is the board item of WP5-04 "the generated frames on a board" for this board. Until now every DK run used only the 35 hand-made frames.
 The file name keeps the plan's date (2026-12-16). The runs themselves were made on **2026-12-17 (host UTC, 23:11Z-23:15Z)**; the board clock read 2026-12-14, so the `date:` lines of the result files say 2026-12-14.
@@ -257,7 +259,7 @@ What changed (inferred from the table and §7):
 
 ## 10. Raw files
 
-[`liftoff-board-sweep-stm32mp257f-dk-2026-12-16/`](liftoff-board-sweep-stm32mp257f-dk-2026-12-16/):
+`liftoff-board-sweep-stm32mp257f-dk-2026-12-16/`:
 - `runA/<chunk>/`, `runB/<chunk>/`: the runner's fetched files per chunk, `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`. They went through the runner's own scrub and `scripts/redact-board-log.sh`;
 - `runA-script-stdout.txt`, `runB-script-stdout.txt`: everything the sweep wrapper and the runner printed on stdout, without the host `setlocale` warning lines (§3);
 - `summary-runA.txt`, `summary-runB.txt`: per-family tables of classes, libliftoff verdicts and placement, planes enabled, composition plane, `advise`, plan and engine verdicts, timeout count, refusals and the Rust skip reasons, made from the `result.txt` and `liftoff.out` files with a scratch script (not committed);
@@ -300,7 +302,7 @@ The page file name carries the plan date 2026-12-16; this run took place on 2026
 
 **Result in short** (observed (stm32mp257f-dk, 2026-12-18)): all 11 chunks ran to the end, `restore: ok` and `run: ok`; no chunk hit the wall-clock limit, no frame hit the 50 ms libliftoff timeout (largest `liftoff_apply_ns` 30.93 ms, rand.0018), no chunk was left unrun. The kernel refused **no** final request of any planner: libliftoff 0 of 338, `advise` 0 of 227 (`advise=reject` 0), `Engine::validate` 0 of 95. The only kernel refusals in this run came **inside** `advise`'s search: two `EINVAL` answers on rand.0145 (a 4x-upscaled NV12 layer), after which `advise` found a request the kernel accepted (`advise=accept`), as Part I §6 also reports. Classes: `same-split` 206, `advise-more-planes` 12, `liftoff-more-planes` 9, `not-compared` 149 (buffer allocation gaps of either program), `liftoff-timeout` 0.
 
-Raw files are in [`liftoff-board-sweep-stm32mp257f-dk-2026-12-16/`](liftoff-board-sweep-stm32mp257f-dk-2026-12-16/):
+Raw files are in `liftoff-board-sweep-stm32mp257f-dk-2026-12-16/`:
 - `modeset-comp/`: one directory per chunk file with the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err`, `header.txt`, `summary.txt`); `sweep-stdout.txt` and `sweep-stderr.txt` (everything `scripts/liftoff-board-sweep.sh` and the per-chunk wrapper printed; stderr is empty); `analysis.txt` (the counts of §4, from `analyse.py.txt`); `real-table-summary.md` (`scripts/liftoff-real-table.py --summary`);
 - `vs-fake-full.md` and `vs-fake-structural.md`: `scripts/liftoff-sweep-vs-fake.py` for both fake-model settings (§5);
 - `sha256-generated.txt` (the 11 generated chunk files, equal to the host baseline) and `sha256-modeset-comp.txt` (the 11 opt-in copies that were submitted); the frame files themselves are not committed;

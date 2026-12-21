@@ -1,5 +1,7 @@
 # RK3572 (OK3572-C) AFBC and cursor session preflight, read-only (2026-12-14)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read-only fact-gathering on the Forlinx OK3572-C before the AFBC/cursor board session. Nothing
 was committed to the display, no framebuffer was created, weston was not stopped, and
 `drm.debug`, debugfs, DRM, udev and seat configuration were not touched. **Portability
@@ -7,7 +9,7 @@ evidence only**: no M1, M2 or M3 claim.
 
 Tags: **observed (ok3572-c, 2026-12-14)** = seen on the board in this preflight;
 **read from source** = read in the named page; **inferred** = reasoned; **not measured**.
-Raw files: [`rk3572-afbc-cursor-preflight-2026-12-14/`](rk3572-afbc-cursor-preflight-2026-12-14/).
+Raw files: `rk3572-afbc-cursor-preflight-2026-12-14/`.
 
 Comparison source: [`rk3572-display-source.md`](rk3572-display-source.md). The page
 `rk3572-vop2-afbc-cursor-source-2026-12-14.md` is not merged at the time of writing, so there is
@@ -19,8 +21,8 @@ no comparison with it (not measured).
 `scripts/cross-aarch64.sh --locked -p composition-drm --example probe --example props`) were
 copied to a `mktemp -d` directory on the board and run against `/dev/dri/card0` while weston
 held it; the directory was removed afterwards. Both listed everything without DRM master
-(observed (ok3572-c, 2026-12-14); [`probe-raw.txt`](rk3572-afbc-cursor-preflight-2026-12-14/probe-raw.txt),
-[`props.txt`](rk3572-afbc-cursor-preflight-2026-12-14/props.txt)). Other reads were plain `cat`
+(observed (ok3572-c, 2026-12-14); `probe-raw.txt`,
+`props.txt`). Other reads were plain `cat`
 of sysfs, `/proc` and debugfs files, and `dmesg`. The CPU serial line of the kernel log is
 redacted in the stored copy.
 
@@ -32,12 +34,12 @@ redacted in the stored copy.
 | `pidof weston` at the start | `685` (with `weston-keyboard` and `weston-desktop-shell` children) | observed (ok3572-c, 2026-12-14) |
 | `/sys/module/drm/parameters/debug` | `0` (read only) | observed (ok3572-c, 2026-12-14) |
 | debugfs | already mounted at `/sys/kernel/debug` (`rw`) before this preflight; not mounted by it | observed (ok3572-c, 2026-12-14) |
-| `/sys/kernel/debug/dri/0/summary` | readable as is, 42 lines: VP0 active 1920x1080p60 on HDMI-A-1 with Esmart0-win0 showing a 1024x600 XR24 source at dst `38,0` 1844x1080; VP1 active ([`debugfs-summary.txt`](rk3572-afbc-cursor-preflight-2026-12-14/debugfs-summary.txt)) | observed (ok3572-c, 2026-12-14) |
-| `/sys/kernel/debug/dri/0/state` | readable as is, 156 lines; names the planes; `Cursor0` (77) has `crtc=(null) fb=0` ([`debugfs-state.txt`](rk3572-afbc-cursor-preflight-2026-12-14/debugfs-state.txt)) | observed (ok3572-c, 2026-12-14) |
+| `/sys/kernel/debug/dri/0/summary` | readable as is, 42 lines: VP0 active 1920x1080p60 on HDMI-A-1 with Esmart0-win0 showing a 1024x600 XR24 source at dst `38,0` 1844x1080; VP1 active (`debugfs-summary.txt`) | observed (ok3572-c, 2026-12-14) |
+| `/sys/kernel/debug/dri/0/state` | readable as is, 156 lines; names the planes; `Cursor0` (77) has `crtc=(null) fb=0` (`debugfs-state.txt`) | observed (ok3572-c, 2026-12-14) |
 | Listing while weston runs | works; `probe` and `props` open the card read-write, set the universal-planes and atomic client caps and only read | observed (ok3572-c, 2026-12-14) |
-| Weston after the preflight | `pidof weston` printed `685` again (same process, [`weston-final.txt`](rk3572-afbc-cursor-preflight-2026-12-14/weston-final.txt)) | observed (ok3572-c, 2026-12-14) |
+| Weston after the preflight | `pidof weston` printed `685` again (same process, `weston-final.txt`) | observed (ok3572-c, 2026-12-14) |
 
-Start state: [`system-state.txt`](rk3572-afbc-cursor-preflight-2026-12-14/system-state.txt).
+Start state: `system-state.txt`.
 
 ## 3. Planes
 
@@ -69,7 +71,7 @@ kernel; five planes on CRTC 94 means four plus the cursor (inferred from the lis
 ### Cluster modifiers (planes 149 and 167)
 
 Both list the same 20 modifiers, decoded with `python3 -I scripts/decode-modifiers.py`
-([`modifiers-decoded.txt`](rk3572-afbc-cursor-preflight-2026-12-14/modifiers-decoded.txt)):
+(`modifiers-decoded.txt`):
 
 - linear `0x0`;
 - 16 Arm AFBC 32x8 variants `0x0800000000000002` + `0x10*k` (k = 0..15): the base block with
@@ -107,7 +109,7 @@ Cursor1 (124) matches Cursor0 for CRTC 141 (observed (ok3572-c, 2026-12-14)).
 ## 5. Baseline kernel log
 
 Filtered `dmesg` for `rockchip|vop2|drm|afbc|cursor` (83 lines of a 1159-line log):
-[`dmesg-baseline.txt`](rk3572-afbc-cursor-preflight-2026-12-14/dmesg-baseline.txt).
+`dmesg-baseline.txt`.
 
 - `Cursor0 as cursor plane for vp0` and the same for Cursor1.
 - `unsupported AFBC format NV12 little-endian (0x3231564e)`, `failed to init overlay plane
@@ -122,14 +124,14 @@ AFBC commit (not measured).
 
 ## 6. KVM still as found
 
-[`kvm-as-found.jpg`](rk3572-afbc-cursor-preflight-2026-12-14/kvm-as-found.jpg): 1920x1080 JPEG
+`kvm-as-found.jpg`: 1920x1080 JPEG
 of the HDMI output from the KVM's screenshot tool: the weston desktop background with 38 px
 black bars at left and right, matching the Esmart0 destination `38,0` 1844x1080 of the summary
 (observed (ok3572-c, 2026-12-14)).
 
 Judged with `python3 -I scripts/camera-check.py kvm-as-found.jpg expect-weston-desktop.json
 --panel full --rotation 0` (the expectation file of the 2026-12-14 session, copied beside the
-still; [`camera-check.txt`](rk3572-afbc-cursor-preflight-2026-12-14/camera-check.txt)):
+still; `camera-check.txt`):
 
 ```
 PASS  desktop-centre   measured (129.9,121.9,119.9) expected (128.0,122.0,122.0) distance    2.8 tol  40.0

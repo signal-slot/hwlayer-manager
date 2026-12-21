@@ -4,8 +4,8 @@
 #
 # Usage: scripts/check-am62p-dss-regdump-decodes.sh <dir>
 #        <dir> holds regdump-<name>.txt and, for most of them,
-#        decode-<name>.txt and decode-<name>.json, e.g.
-#        docs/am62p-dss-regdump-2026-12-16/.
+#        decode-<name>.txt and decode-<name>.json: the raw
+#        directory of a dated DSS regdump session.
 # Self-test: sh scripts/check-am62p-dss-regdump-decodes.test.sh
 #
 # One line per regdump file:

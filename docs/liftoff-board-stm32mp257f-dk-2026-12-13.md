@@ -1,5 +1,7 @@
 # libliftoff cross-check on a real kernel: STM32MP257F-DK (ST LTDC), 2026-12-13
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first real-kernel run of the WP5-04 / WP5-06 cross-check on the STM32MP257F-DK (`docs/wp5-04-crosscheck-plan.md` §5 items 2-4).
 The display path is LTDC to DSI to an ADV7535 HDMI bridge.
 Before this run, the board had host (fake-driver) results only ([`liftoff-crosscheck-rerun-2026-11-29.md`](liftoff-crosscheck-rerun-2026-11-29.md)).
@@ -22,7 +24,7 @@ The Rust-side rows are observed and agree with the prediction on 34 of 34 compar
 
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for a milestone, and no hardware milestone is claimed.**
 
-Raw files are in [`liftoff-board-stm32mp257f-dk-2026-12-13/`](liftoff-board-stm32mp257f-dk-2026-12-13/):
+Raw files are in `liftoff-board-stm32mp257f-dk-2026-12-13/`:
 - the runner's fetched files: `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt` and `summary.txt`;
 - `script-stdout.txt` (everything the runner printed on stdout), `script-stderr.txt` (empty) and `dry-run.txt` (the `--dry-run` pass before the real run);
 - `display-stop.txt` and `display-restore.txt`, the `display-guard.sh` stop and restore around the run.

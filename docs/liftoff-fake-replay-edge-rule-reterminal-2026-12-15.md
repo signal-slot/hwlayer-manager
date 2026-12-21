@@ -1,5 +1,7 @@
 # Fake replay of the reTerminal CM4 frame file with the edge rule, 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Status: **host (2026-12-15)**: host fake-device results only. Portability evidence only; no hardware claim; no M1, M2 or M3 claim. Tags: **host-observed (host, 2026-12-15)** = a figure this page's replay printed; **read from source** = taken from the repository; **earlier replay / board** = a figure copied from the cited page.
 
 Raw files: `docs/liftoff-fake-replay-edge-rule-reterminal-2026-12-15/` (`commands.sh`, `control/`, `edge-accept/`, `frames-edge-accept/`). The fake driver path is replaced by `<fake-driver>` in the outputs.

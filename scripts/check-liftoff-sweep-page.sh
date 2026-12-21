@@ -38,6 +38,9 @@ fi
 
 status=0
 page=
+# The note that relink-style removals put under the title of a page whose raw
+# files were removed from the repository (they stay in the git history).
+removed_re='^> Note, [0-9]{4}-[0-9]{2}-[0-9]{2}: the raw logs, captures and pictures.* were removed from the repository'
 fail() { # LINE MESSAGE
 	printf '%s:%s: %s\n' "$page" "$1" "$2"
 	status=1
@@ -120,8 +123,10 @@ for page in "$@"; do
 	[ "$linked" -eq 1 ] ||
 		fail 1 "no link to an existing 35-frame page of board '${board:-?}' (docs/liftoff-board-<board>-*.md or liftoff-*real*.md)"
 
-	# (5) sibling raw directory
-	[ -d "$rawdir" ] || fail 1 "sibling raw directory $(basename "$rawdir")/ does not exist"
+	# (5) sibling raw directory, or the page's note that its raw files were
+	# removed from the repository (the pages of 2026-12-21 and before)
+	[ -d "$rawdir" ] || grep -Eq "$removed_re" "$page" ||
+		fail 1 "sibling raw directory $(basename "$rawdir")/ does not exist (and no note that the raw files were removed)"
 
 	# (6) restore verdict: 'restore: ok', or 'restore: <reason>', in the page or the raw directory
 	rline=$(

@@ -1,5 +1,7 @@
 # libliftoff cross-check with an AFBC composition buffer and `liftoff-modeset on`: Forlinx OK3572-C (RK3572 / VOP2), 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page is the first RK3572 run of lead L-d (the AFBC composition buffer). It follows [`liftoff-board-ok3572-c-modeset-runbook.md`](liftoff-board-ok3572-c-modeset-runbook.md) and repeats the `modeset-comp` run of [`liftoff-board-ok3572-c-2026-12-15.md`](liftoff-board-ok3572-c-2026-12-15.md) ("the 2026-12-15 page", not edited here). The difference is that the composition buffer is AFBC: the frame file also carries `liftoff-composition-modifier`. The same board, kernel and frame file are used. Before any DRM work, Weston's state at boot was recorded (lead L-f) with the read-only commands of [`liftoff-ok3572-c-weston-boot-notes.md`](liftoff-ok3572-c-weston-boot-notes.md) ("the Weston notes", §4). The results are checked against the read-from-source prediction [`liftoff-board-expect-rk3572-afbc-comp-source.md`](liftoff-board-expect-rk3572-afbc-comp-source.md) ("the prediction").
 
 **Headline (observed (ok3572-c, 2026-12-15)).**
@@ -25,7 +27,7 @@ The board's clock is UTC and its local time zone is UTC+8 (weston.log `Date: 202
 
 ## 1. Weston at boot (lead L-f), observed (ok3572-c, 2026-12-15)
 
-The block of the Weston notes §4 was run unchanged over ssh, read only, at 21:56:07Z. That was before the display guard and before any DRM client of this session ran ([`weston-boot-state.sh`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-state.sh) and its output [`weston-boot-state.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-state.txt); the redactions are listed at the top of the output file). A few extra read-only reads are in [`weston-boot-extra.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/weston-boot-extra.txt). No reboot was made and nothing was started or stopped by these reads.
+The block of the Weston notes §4 was run unchanged over ssh, read only, at 21:56:07Z. That was before the display guard and before any DRM client of this session ran (`weston-boot-state.sh` and its output `weston-boot-state.txt`; the redactions are listed at the top of the output file). A few extra read-only reads are in `weston-boot-extra.txt`. No reboot was made and nothing was started or stopped by these reads.
 
 | Point | Reading (observed (ok3572-c, 2026-12-15) unless tagged) |
 | --- | --- |
@@ -72,7 +74,7 @@ The weston log of this boot is only in `weston-boot-state.txt`. The guard restar
 
 ### 2.1 The AFBC modifier: what the board lists and why this one (observed (ok3572-c, 2026-12-15))
 
-The planes' `IN_FORMATS` were read with the read-only `probe --raw` example of `crates/composition-drm` while weston held master. It was copied to its own `mktemp -d` directory on the board, which was removed afterwards ([`probe-raw.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/probe-raw.txt)). `python3 -I scripts/afbc-modifier-pick.py probe-raw.txt` gave [`afbc-modifier-pick.txt`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/afbc-modifier-pick.txt).
+The planes' `IN_FORMATS` were read with the read-only `probe --raw` example of `crates/composition-drm` while weston held master. It was copied to its own `mktemp -d` directory on the board, which was removed afterwards (`probe-raw.txt`). `python3 -I scripts/afbc-modifier-pick.py probe-raw.txt` gave `afbc-modifier-pick.txt`.
 
 | Plane | Type, CRTCs | XR24 modifiers in `IN_FORMATS` |
 | --- | --- | --- |
@@ -295,7 +297,7 @@ ssh <board> -- 'dmesg | sed -n 1160,1300p'                                      
 python3 -I scripts/liftoff-real-compare.py --old-label … --new-label … OLD/result.txt NEW/result.txt > compare/<pair>.md
 ```
 
-Raw files are in [`liftoff-board-ok3572-c-2026-12-15-afbc-comp/`](liftoff-board-ok3572-c-2026-12-15-afbc-comp/):
+Raw files are in `liftoff-board-ok3572-c-2026-12-15-afbc-comp/`:
 - `weston-boot-state.sh`, `weston-boot-state.txt`, `weston-boot-extra.txt`: §1.
 - `probe-raw.txt`, `afbc-modifier-pick.txt`: §2.1.
 - `frames/`: the three variant copies.

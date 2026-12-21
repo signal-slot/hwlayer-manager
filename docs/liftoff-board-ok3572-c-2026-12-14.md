@@ -1,5 +1,7 @@
 # libliftoff cross-check rerun with the fixed harness: Forlinx OK3572-C (RK3572 / VOP2), 2026-12-14
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page reruns the 2026-12-13 cross-check of [`liftoff-board-ok3572-c-2026-12-13.md`](liftoff-board-ok3572-c-2026-12-13.md) (cited below as "the 2026-12-13 page"; it is not edited here) on the same Forlinx OK3572-C, kernel and frame file, with the harness fixed for the three gaps that page found: the opt-in composition layer in the C real driver (L-a), the per-topology edge rule in the fake model (L-b) and per-plane scaling limits in `real` (L-c).
 Two runner runs were made through `scripts/liftoff-board-run.sh`, `TEST_ONLY` only, `--iterations 100`: (1) `plain`, the frame file `tools/liftoff-crosscheck/frames/board/ok3572-c-rk3572.xcheck` unchanged; (2) `comp`, a copy that adds `liftoff-composition-layer on`. The host fake replay of the same file was rerun with and without the edge rule.
 
@@ -10,7 +12,7 @@ The result describes one device, one kernel and one boot. **It is portability ev
 
 Tags used on this page: **observed (ok3572-c, 2026-12-14)** (from the board, board `date -u`), **observed (ok3572-c, 2026-12-13)** (quoted from the 2026-12-13 page), **host 2026-12-14** (fake replay, no hardware claim), **read from source** (file named), **inferred**, **not measured**.
 
-Raw files are in [`liftoff-board-ok3572-c-2026-12-14/`](liftoff-board-ok3572-c-2026-12-14/):
+Raw files are in `liftoff-board-ok3572-c-2026-12-14/`:
 - `plain/` and `comp/`: per runner run, the runner's fetched files (`result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`), its stdout and stderr (`script-stdout.txt`, `script-stderr.txt` (empty)) and its exit status (`script-exit.txt`). `comp/ok3572-c-rk3572-comp.xcheck` is the frame file of run (2): the unchanged file plus one line `liftoff-composition-layer on` after `origin`.
 - `conditions.sh`: the read-only state check (sysfs, `/proc`, `ps`, `dmesg | wc -l`, `ls`, `df`); `conditions-before.txt` and `conditions-after.txt`: its output before and after the session.
 - `display-stop.txt`, `display-restore.txt`: `scripts/display-guard.sh` detect/stop and restore around both runs.

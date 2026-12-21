@@ -1,5 +1,7 @@
 # Armadillo-X2 (i.MX8M Plus) DRM probe, 2026-11-28
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Raw dumps from the x2-probe item of plan 463 (SoW §5.3, evidence only; counts
 toward none of M1, M2 or M3). Written up in
 [`../../imx8mp-x2-board.md`](../../imx8mp-x2-board.md).
@@ -23,7 +25,7 @@ toward none of M1, M2 or M3). Written up in
 
 | File | Command on the board | What it shows |
 | --- | --- | --- |
-| [`soc.txt`](soc.txt) | a read-only shell script: `/proc/device-tree/{compatible,model}`, `/sys/devices/soc0/*`, `uname -r/-v/-m`, `/etc/os-release`, `ls -l /dev/dri`, `/sys/class/drm/*` driver links and connector status, the display device-tree nodes, `rc-status -a`, DRM fd holders, the parents of the `imx-lcdifv3-crtc.*` devices, `dmesg` display lines, `/etc/atmark-release`, `podman ps -a` | SoC identity, BSP, cards and drivers, LCDIF-to-CRTC mapping, display-manager state |
+| `soc.txt` | a read-only shell script: `/proc/device-tree/{compatible,model}`, `/sys/devices/soc0/*`, `uname -r/-v/-m`, `/etc/os-release`, `ls -l /dev/dri`, `/sys/class/drm/*` driver links and connector status, the display device-tree nodes, `rc-status -a`, DRM fd holders, the parents of the `imx-lcdifv3-crtc.*` devices, `dmesg` display lines, `/etc/atmark-release`, `podman ps -a` | SoC identity, BSP, cards and drivers, LCDIF-to-CRTC mapping, display-manager state |
 | [`probe-card1.txt`](probe-card1.txt) | `/tmp/probe --raw /dev/dri/card1` | what composition-drm derives, plus the raw KMS view of the display card (`imx-drm`) |
 | [`props-card1.txt`](props-card1.txt) | `/tmp/props /dev/dri/card1` | every KMS property with its id, flags and value |
 | [`probe-card0.txt`](probe-card0.txt) | `/tmp/probe --raw /dev/dri/card0` | the GPU card (`galcore`, DRM name `vivante`): fails with `Not supported (os error 95)`, exit 1 |

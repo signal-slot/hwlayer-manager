@@ -1,5 +1,7 @@
 # Implicit-sync board run on OK3572-C (RK3572, VOP2), observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 One `drm-harness implicit` session (scenarios `implicit-hold` and
 `implicit-override`, built from `docs/fences/implicit-sync.md`) on the Forlinx
 OK3572-C (Rockchip RK3572, VOP2, Forlinx vendor kernel 6.12.58), plan #422 item
@@ -21,7 +23,7 @@ commit path treats a `dma_resv` write fence imported with
 screen was not observed (the KVM tool server did not connect, see "Screen and
 console"); every verdict comes from the log and trace.
 
-Evidence directory: [`implicit-sync-ok3572-c-2026-12-12/`](implicit-sync-ok3572-c-2026-12-12/).
+Evidence directory: `implicit-sync-ok3572-c-2026-12-12/`.
 
 | File | What |
 | --- | --- |

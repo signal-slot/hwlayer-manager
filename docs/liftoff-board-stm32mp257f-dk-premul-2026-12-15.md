@@ -1,5 +1,7 @@
 # libliftoff cross-check of the `premul` frame variant with `liftoff-modeset on`: STM32MP257F-DK (ST LTDC), 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page runs the libliftoff cross-check on the STM32MP257F-DK with a copy of `tools/liftoff-crosscheck/frames/board/stm32mp257f-dk.xcheck` in which **every layer has `blend=premul`**, with `liftoff-modeset on`.
 It follows the procedure of [`liftoff-board-stm32mp257f-dk-2026-12-15.md`](liftoff-board-stm32mp257f-dk-2026-12-15.md) (cited below as "the modeset page"; it is not edited here): same board, same kernel, same build steps, `scripts/liftoff-board-run.sh` inside one `scripts/display-guard.sh` stop and restore of Weston.
 The modeset page found that libliftoff placed no `opaque` or `coverage` layer, because LTDC has no `pixel blend mode` property and libliftoff only skips a missing property for value 0 (`premul`). With that mask, libliftoff placed at most 1 layer, and its multi-plane `TEST_ONLY` answers on LTDC were "not settled". This run lifts the mask.
@@ -20,7 +22,7 @@ Both runs match, frame by frame, the read-from-source prediction written for thi
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for M1, M2 or M3, and no hardware milestone is claimed.** It makes no picture claim: the screen was not captured or looked at, and every request was `TEST_ONLY`.
 The variant's verdicts are not comparable one to one with the committed frame file's: every layer is `premul`, so the Rust-side blend answers change too (frames 19 and 21, §4).
 
-Raw files are in [`liftoff-board-stm32mp257f-dk-premul-2026-12-15/`](liftoff-board-stm32mp257f-dk-premul-2026-12-15/):
+Raw files are in `liftoff-board-stm32mp257f-dk-premul-2026-12-15/`:
 - `premul/`, `premul-comp/`: the runner's fetched files `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`;
 - `premul-script-stdout.txt`, `premul-comp-script-stdout.txt` (everything the runner printed on stdout) and the two `*-script-stderr.txt` (empty: on this run the four `tar ... time stamp ... in the future` lines went to the runner's `header.txt`);
 - `stm32mp257f-dk-premul-modeset.xcheck` and `stm32mp257f-dk-premul-modeset-comp.xcheck`, the two frame-file copies;

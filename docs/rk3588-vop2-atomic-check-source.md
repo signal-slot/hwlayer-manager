@@ -1,5 +1,7 @@
 # RK3588 VOP2 at v6.18.55: every reason plane or CRTC atomic check refuses (read from source, 2026-12-19)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Read 2026-12-19 on a host. No board was used and no device was touched. This page
 is a source-read note for the WP5 compositor trial
 ([`wp5-compositor-trial-plan.md`](wp5-compositor-trial-plan.md), [`wp5-trial-advise.md`](wp5-trial-advise.md)).
@@ -22,7 +24,7 @@ page adds none).
 ## 1. Kernel and source pin
 
 - Kernel of the NanoPC-T6: `6.18.55-current-rockchip64`, observed 2026-12-14
-  ([`conditions-before.txt`](liftoff-board-nanopc-t6-2026-12-14/conditions-before.txt), line 2)
+  (`conditions-before.txt`, line 2)
   and observed 2026-12-15 ([`board-regression-nanopc-t6-2026-12-15.md`](board-regression-nanopc-t6-2026-12-15.md), Kernel row).
 - Vendor kernel or not: the records name the image Armbian (observed 2026-12-19,
   [`board-regression-nanopc-t6-2026-12-19.md`](board-regression-nanopc-t6-2026-12-19.md), Board row;

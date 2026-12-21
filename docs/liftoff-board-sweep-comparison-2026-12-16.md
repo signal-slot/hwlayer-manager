@@ -1,17 +1,19 @@
 # Generated sweep frames on six boards, TEST_ONLY: cross-board comparison (WP5-04, plan page 2026-12-16, written 2026-12-18)
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page compares the six board runs of the WP5-04 item "the generated frames on a board" (`docs/open-issues.md` row WP5-04; [`liftoff-board-comparison-2026-12-03.md`](liftoff-board-comparison-2026-12-03.md) §3). Each run submitted the generated sweep frames of one committed topology under `tools/liftoff-crosscheck/topologies/` to a board, `TEST_ONLY` only, through the Rust planners (`liftoff-crosscheck real`: `advise`, and `planner::plan` + `Engine::validate`) and the C `driver_real` (libliftoff `c4226a7`). Before these runs, every board run used only the 35 hand-made frames.
 
 The six board pages (none of them is edited here):
 
 | board | page | raw directory |
 | --- | --- | --- |
-| NanoPC-T6 (RK3588, VOP2) | [`liftoff-board-sweep-nanopc-t6-2026-12-16.md`](liftoff-board-sweep-nanopc-t6-2026-12-16.md) | [`liftoff-board-sweep-nanopc-t6-2026-12-16/`](liftoff-board-sweep-nanopc-t6-2026-12-16/) |
-| Forlinx OK3572-C (RK3572, VOP2) | [`liftoff-board-sweep-ok3572-c-2026-12-16.md`](liftoff-board-sweep-ok3572-c-2026-12-16.md) | [`liftoff-board-sweep-ok3572-c-2026-12-16/`](liftoff-board-sweep-ok3572-c-2026-12-16/) |
-| Raspberry Pi 5 (BCM2712, vc4) | [`liftoff-board-sweep-rpi5-2026-12-16.md`](liftoff-board-sweep-rpi5-2026-12-16.md) (50 ms bound) and the 1 s rerun [`liftoff-board-sweep-rpi5-2026-12-18.md`](liftoff-board-sweep-rpi5-2026-12-18.md) | [`liftoff-board-sweep-rpi5-2026-12-16/`](liftoff-board-sweep-rpi5-2026-12-16/), [`liftoff-board-sweep-rpi5-2026-12-18/`](liftoff-board-sweep-rpi5-2026-12-18/) |
-| Raspberry Pi 4 (BCM2711, vc4) | [`liftoff-board-sweep-rpi4-2026-12-16.md`](liftoff-board-sweep-rpi4-2026-12-16.md) | [`liftoff-board-sweep-rpi4-2026-12-16/`](liftoff-board-sweep-rpi4-2026-12-16/) |
-| reTerminal CM4 (BCM2711, vc4) | [`liftoff-board-sweep-reterminal-2026-12-16.md`](liftoff-board-sweep-reterminal-2026-12-16.md) | [`liftoff-board-sweep-reterminal-2026-12-16/`](liftoff-board-sweep-reterminal-2026-12-16/) |
-| STM32MP257F-DK (ST LTDC) | [`liftoff-board-sweep-stm32mp257f-dk-2026-12-16.md`](liftoff-board-sweep-stm32mp257f-dk-2026-12-16.md) (Part I: 1 s bound; Part II: 50 ms bound) | [`liftoff-board-sweep-stm32mp257f-dk-2026-12-16/`](liftoff-board-sweep-stm32mp257f-dk-2026-12-16/) |
+| NanoPC-T6 (RK3588, VOP2) | [`liftoff-board-sweep-nanopc-t6-2026-12-16.md`](liftoff-board-sweep-nanopc-t6-2026-12-16.md) | `liftoff-board-sweep-nanopc-t6-2026-12-16/` |
+| Forlinx OK3572-C (RK3572, VOP2) | [`liftoff-board-sweep-ok3572-c-2026-12-16.md`](liftoff-board-sweep-ok3572-c-2026-12-16.md) | `liftoff-board-sweep-ok3572-c-2026-12-16/` |
+| Raspberry Pi 5 (BCM2712, vc4) | [`liftoff-board-sweep-rpi5-2026-12-16.md`](liftoff-board-sweep-rpi5-2026-12-16.md) (50 ms bound) and the 1 s rerun [`liftoff-board-sweep-rpi5-2026-12-18.md`](liftoff-board-sweep-rpi5-2026-12-18.md) | `liftoff-board-sweep-rpi5-2026-12-16/`, `liftoff-board-sweep-rpi5-2026-12-18/` |
+| Raspberry Pi 4 (BCM2711, vc4) | [`liftoff-board-sweep-rpi4-2026-12-16.md`](liftoff-board-sweep-rpi4-2026-12-16.md) | `liftoff-board-sweep-rpi4-2026-12-16/` |
+| reTerminal CM4 (BCM2711, vc4) | [`liftoff-board-sweep-reterminal-2026-12-16.md`](liftoff-board-sweep-reterminal-2026-12-16.md) | `liftoff-board-sweep-reterminal-2026-12-16/` |
+| STM32MP257F-DK (ST LTDC) | [`liftoff-board-sweep-stm32mp257f-dk-2026-12-16.md`](liftoff-board-sweep-stm32mp257f-dk-2026-12-16.md) (Part I: 1 s bound; Part II: 50 ms bound) | `liftoff-board-sweep-stm32mp257f-dk-2026-12-16/` |
 
 Host baselines: [`liftoff-sweep-baseline-rk-stm-2026-12-16.md`](liftoff-sweep-baseline-rk-stm-2026-12-16.md) ("the RK/STM baseline") and [`liftoff-sweep-baseline-bcm-2026-12-16.md`](liftoff-sweep-baseline-bcm-2026-12-16.md) ("the BCM baseline"). Common-bound re-bucketing: [`liftoff-sweep-at-bound-2026-12-18.md`](liftoff-sweep-at-bound-2026-12-18.md) ("the at-bound page").
 

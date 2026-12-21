@@ -1,5 +1,7 @@
 # RK3572 VOP2 AFBC, Cluster AFBC quirk, 5-plane request and cursor, Forlinx OK3572-C (2026-12-14), with KVM stills
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 Board session on the Forlinx OK3572-C (SoC RK3572, Forlinx vendor kernel 6.12.58, Buildroot, no
 systemd) that covers what [`rk3572-vop2-session-2026-12-14.md`](rk3572-vop2-session-2026-12-14.md)
 §2 and §8 left as not measured: real AFBC scanout from a CPU-built AFBC buffer, the Cluster AFBC
@@ -21,7 +23,7 @@ of the source pages (`rockchip-linux/kernel` `develop-6.12`, commit
 stand-in for the Forlinx tree, which is not public (read from source,
 [`rk3572-display-source.md`](rk3572-display-source.md) Q2).
 
-Raw files: [`rk3572-vop2-afbc-cursor-2026-12-14/`](rk3572-vop2-afbc-cursor-2026-12-14/). Every run
+Raw files: `rk3572-vop2-afbc-cursor-2026-12-14/`. Every run
 has `NAME.txt` (the tool's stdout and stderr, with `BOARD-DATE` and `EXIT` lines added by the
 session's ssh wrapper) and `NAME-dmesg.txt` (kernel log line count before, the last line before,
 every new line after, and the count of quirk lines in the whole log). Every picture has `NAME-2.jpg`
@@ -50,12 +52,12 @@ every new line after, and the count of quirk lines in the whole log). Every pict
 | Item | Value | Tag |
 |---|---|---|
 | Board time | first look 19:26:36Z; Weston stopped 19:27:27Z, restored 19:59:42Z; board `/tmp` session directory removed at 20:00Z | observed (OK3572-C, 2026-12-14) |
-| Kernel, boot | `6.12.58 #1 SMP Wed Jun  3 17:53:48 CST 2026`; uptime 12 min at the start, 45 min at the end, no reboot; `/proc/cmdline` the same before and after (same md5; the line itself is not stored because it names the console UART) ([`system-before.txt`](rk3572-vop2-afbc-cursor-2026-12-14/system-before.txt), [`system-after.txt`](rk3572-vop2-afbc-cursor-2026-12-14/system-after.txt)) | observed (OK3572-C, 2026-12-14) |
-| DRM | `/dev/dri/card0`, `rockchip` 4.0.0; HDMI-A-1 is connector 230 on CRTC 94 (VP0) at 1920x1080@60; DSI-1 is connector 257 on CRTC 141 (VP1), 1024x600 ([`probe-before.txt`](rk3572-vop2-afbc-cursor-2026-12-14/probe-before.txt)) | observed (OK3572-C, 2026-12-14) |
-| Planes | 59 Esmart0 (Primary, VP0), 149 Cluster0-win0, 167 Cluster1-win0, 184 Msmart0, 77 Cursor0; plane `alpha` 65535 and `pixel blend mode` Pre-multiplied on every plane at the start ([`props-before.txt`](rk3572-vop2-afbc-cursor-2026-12-14/props-before.txt)); the 50% `alpha` of plane 149 seen by the earlier session was gone after the reboot | observed (OK3572-C, 2026-12-14) |
+| Kernel, boot | `6.12.58 #1 SMP Wed Jun  3 17:53:48 CST 2026`; uptime 12 min at the start, 45 min at the end, no reboot; `/proc/cmdline` the same before and after (same md5; the line itself is not stored because it names the console UART) (`system-before.txt`, `system-after.txt`) | observed (OK3572-C, 2026-12-14) |
+| DRM | `/dev/dri/card0`, `rockchip` 4.0.0; HDMI-A-1 is connector 230 on CRTC 94 (VP0) at 1920x1080@60; DSI-1 is connector 257 on CRTC 141 (VP1), 1024x600 (`probe-before.txt`) | observed (OK3572-C, 2026-12-14) |
+| Planes | 59 Esmart0 (Primary, VP0), 149 Cluster0-win0, 167 Cluster1-win0, 184 Msmart0, 77 Cursor0; plane `alpha` 65535 and `pixel blend mode` Pre-multiplied on every plane at the start (`props-before.txt`); the 50% `alpha` of plane 149 seen by the earlier session was gone after the reboot | observed (OK3572-C, 2026-12-14) |
 | AFBC pairs the encoder can build | `python3 -I scripts/afbc-modifier-pick.py probe-before.txt` picks XR24 `0x0800000000000042` (AFBC 32x8+SPARSE) for 149 and 167; `--all` lists XR24, AR24, XB24, AB24 under 32x8 with every combination of SPARSE, YTR, CBR; nothing for 59, 184, 77 (linear only) | observed (OK3572-C, 2026-12-14) |
 | Tools | `afbc_probe`, `plane_commit`, `probe`, `props` built with `scripts/cross-aarch64.sh --locked -p composition-drm --example afbc_probe --example plane_commit --example probe --example props` (static aarch64 musl) at commit `1aa2d452`, copied with `scripts/display-guard.sh` into one `mktemp -d` directory under the board's `/tmp`, run as root | observed (OK3572-C, 2026-12-14) |
-| Display guard | `sh display-guard.sh detect` printed `init.d/S49weston`; `stop` printed `DISPLAY-GUARD stopped init.d/S49weston`, exit 0, `pidof weston` empty afterwards ([`guard-stop.txt`](rk3572-vop2-afbc-cursor-2026-12-14/guard-stop.txt)); `restore` printed `DISPLAY-GUARD restored init.d/S49weston active`, exit 0 ([`guard-restore.txt`](rk3572-vop2-afbc-cursor-2026-12-14/guard-restore.txt)). One stop and one restore for the session | observed (OK3572-C, 2026-12-14) |
+| Display guard | `sh display-guard.sh detect` printed `init.d/S49weston`; `stop` printed `DISPLAY-GUARD stopped init.d/S49weston`, exit 0, `pidof weston` empty afterwards (`guard-stop.txt`); `restore` printed `DISPLAY-GUARD restored init.d/S49weston active`, exit 0 (`guard-restore.txt`). One stop and one restore for the session | observed (OK3572-C, 2026-12-14) |
 | drm.debug | read `0` before and after; **not changed** in this session (the quirk warning is a `DRM_WARN`, printed whatever drm.debug is: read from source, VV2 8764-8767) | observed (OK3572-C, 2026-12-14) |
 | KVM | the leased NanoKVM on HDMI-A-1, 1920x1080 JPEG from its MCP screenshot tool; two shots per picture, the second one judged with `python3 -I scripts/camera-check.py STILL FILE --panel full --rotation 0` | observed (OK3572-C, 2026-12-14) |
 
@@ -73,8 +75,8 @@ wrong size or place fails (inferred from the layout).
 **KVM stale first shot.** After a mode set the KVM's first screenshot sometimes still showed the
 previous picture: the first shot of q1b showed the Weston desktop although the commit was done, and
 the first shot after the Weston restore showed the k11b cursor
-([`weston-after-1-stale.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/weston-after-1-stale.jpg), judged
-`VERDICT: FAIL` in [`weston-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/weston-camera-check.txt))
+(`weston-after-1-stale.jpg`, judged
+`VERDICT: FAIL` in `weston-camera-check.txt`)
 (observed (OK3572-C, 2026-12-14)). Every verdict below is from a later shot, and each AFBC variant
 was placed at a different position so a stale frame cannot pass (inferred from the layouts).
 
@@ -103,21 +105,21 @@ in the request (off, since the CRTC was off). TEST_ONLY of each modifier first
 Every run printed `ADDFB2 plane=149 ok`, `RECOVER ok`, `RESTORE ok`, `QUIRK-WARN no phase=hold`,
 `QUIRK-WARN no phase=restore`, `VERDICT afbc_probe: DONE`, exit 0, and the kernel log of each run
 has only the mode set and disable lines (no `afbc`, no `*ERROR*`) (observed (OK3572-C, 2026-12-14)).
-Files: [`c0b-one-cluster-preset-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c0b-one-cluster-preset-commit.txt),
-[`c0b-one-cluster-preset-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/c0b-one-cluster-preset-2.jpg),
-[`c0b-one-cluster-preset-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c0b-one-cluster-preset-commit-camera-check.txt);
-[`c1-afbc-32x8-plain-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c1-afbc-32x8-plain-commit.txt),
-[`c1-afbc-32x8-plain-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/c1-afbc-32x8-plain-2.jpg),
-[`c1-afbc-32x8-plain-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c1-afbc-32x8-plain-commit-camera-check.txt);
-[`c2-afbc-32x8-ytr-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c2-afbc-32x8-ytr-commit.txt),
-[`c2-afbc-32x8-ytr-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/c2-afbc-32x8-ytr-2.jpg),
-[`c2-afbc-32x8-ytr-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c2-afbc-32x8-ytr-commit-camera-check.txt);
-[`c3-afbc-32x8-sparse-ytr-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c3-afbc-32x8-sparse-ytr-commit.txt),
-[`c3-afbc-32x8-sparse-ytr-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/c3-afbc-32x8-sparse-ytr-2.jpg),
-[`c3-afbc-32x8-sparse-ytr-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c3-afbc-32x8-sparse-ytr-commit-camera-check.txt);
-[`c4-afbc-32x8-cbr-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c4-afbc-32x8-cbr-commit.txt),
-[`c4-afbc-32x8-cbr-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/c4-afbc-32x8-cbr-2.jpg),
-[`c4-afbc-32x8-cbr-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/c4-afbc-32x8-cbr-commit-camera-check.txt);
+Files: `c0b-one-cluster-preset-commit.txt`,
+`c0b-one-cluster-preset-2.jpg`,
+`c0b-one-cluster-preset-commit-camera-check.txt`;
+`c1-afbc-32x8-plain-commit.txt`,
+`c1-afbc-32x8-plain-2.jpg`,
+`c1-afbc-32x8-plain-commit-camera-check.txt`;
+`c2-afbc-32x8-ytr-commit.txt`,
+`c2-afbc-32x8-ytr-2.jpg`,
+`c2-afbc-32x8-ytr-commit-camera-check.txt`;
+`c3-afbc-32x8-sparse-ytr-commit.txt`,
+`c3-afbc-32x8-sparse-ytr-2.jpg`,
+`c3-afbc-32x8-sparse-ytr-commit-camera-check.txt`;
+`c4-afbc-32x8-cbr-commit.txt`,
+`c4-afbc-32x8-cbr-2.jpg`,
+`c4-afbc-32x8-cbr-commit-camera-check.txt`;
 TEST_ONLY: `c0a-one-cluster-preset-testonly.txt` and `c0-afbc-32x8*-testonly.txt` in the raw
 directory. The c0b lines:
 
@@ -202,19 +204,19 @@ VERDICT afbc_probe: DONE
 
 The q1b kernel log, all new lines: the VP0 mode set (`vop2_crtc_atomic_enable] Update mode to
 1920x1080p60`, HDMI PHY lock, `vp0 post enable for intf:800`) and, after the hold, `vop disable
-intf:800`, `Crtc atomic disable vp0`; no warning ([`q1b-cluster1-alone-commit-dmesg.txt`](rk3572-vop2-afbc-cursor-2026-12-14/q1b-cluster1-alone-commit-dmesg.txt))
+intf:800`, `Crtc atomic disable vp0`; no warning (`q1b-cluster1-alone-commit-dmesg.txt`)
 (observed (OK3572-C, 2026-12-14)). Camera checks: q1b `VERDICT: PASS` (KVM levels: distances 3.2,
 1.4, 1.4, 0.0), q2b `VERDICT: PASS` with eight regions
-([`q1b-cluster1-alone-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/q1b-cluster1-alone-commit-camera-check.txt),
-[`q1b-cluster1-alone-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/q1b-cluster1-alone-2.jpg),
-[`q2b-two-clusters-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/q2b-two-clusters-commit-camera-check.txt),
-[`q2b-two-clusters-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/q2b-two-clusters-2.jpg),
-[`q3-cluster1-alone-vp1-dsi.txt`](rk3572-vop2-afbc-cursor-2026-12-14/q3-cluster1-alone-vp1-dsi.txt))
+(`q1b-cluster1-alone-commit-camera-check.txt`,
+`q1b-cluster1-alone-2.jpg`,
+`q2b-two-clusters-commit-camera-check.txt`,
+`q2b-two-clusters-2.jpg`,
+`q3-cluster1-alone-vp1-dsi.txt`)
 (observed (OK3572-C, 2026-12-14)).
 
 ### 3.3 Why there is no warning
 
-[`kernel-image-strings.txt`](rk3572-vop2-afbc-cursor-2026-12-14/kernel-image-strings.txt): a
+`kernel-image-strings.txt`: a
 read-only `grep -a -c` over the eMMC partition named `boot` (nothing written, no mount) gives
 `Cluster1 should not be enabled before Cluster0: 0`, `should not be enabled (any): 0`,
 `Cursor must at the top layer: 1`, `Crtc atomic disable: 1`, and the running kernel's
@@ -236,7 +238,7 @@ VERDICT afbc_probe: FAIL preset five-planes: 4 non-cursor plane(s) on the CRTC, 
 EXIT 2
 ```
 
-([`f1-five-planes-testonly.txt`](rk3572-vop2-afbc-cursor-2026-12-14/f1-five-planes-testonly.txt))
+(`f1-five-planes-testonly.txt`)
 (observed (OK3572-C, 2026-12-14)). CRTC 94 reaches 59, 149, 167, 184 and the cursor 77; the preset
 counts non-cursor planes and `afbc_probe` refuses cursor planes (read from source, `afbc_probe.rs`
 header). So two requests were run instead, with the same tiles (primary full-screen quadrants; tiles
@@ -247,12 +249,12 @@ of 320x176 at 800,182 (149), 800,722 (167), 320,452 (184); cursor 128x128 at 137
 | f2/f3 19:32:21Z / 19:32:24Z | `afbc_probe --layer` x4 | 59 linear, 149 AFBC 32x8+SPARSE, 167 AFBC 32x8+SPARSE, 184 linear (zpos 0..3) | ok | ok; `STATE` shows `fb_modifier=0x0800000000000042` on 149 and 167, `0x0` on 59 and 184; `QUIRK-WARN no` | `VERDICT: PASS` (16 regions) | observed (OK3572-C, 2026-12-14) |
 | f4/f5 19:33:00Z / 19:33:01Z | `plane_commit --allow-cursor` | 59, 149, 167, 184 XR24 linear, 77 AR24 linear (zpos 0..4) | ok | ok; `STATE` lists all five planes with their fb | `VERDICT: PASS` (20 regions) | observed (OK3572-C, 2026-12-14) |
 
-Files: [`f3-four-planes-afbc-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/f3-four-planes-afbc-commit.txt),
-[`f3-four-planes-afbc-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/f3-four-planes-afbc-2.jpg),
-[`f3-four-planes-afbc-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/f3-four-planes-afbc-commit-camera-check.txt);
-[`f5-five-planes-cursor-commit.txt`](rk3572-vop2-afbc-cursor-2026-12-14/f5-five-planes-cursor-commit.txt),
-[`f5-five-planes-cursor-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/f5-five-planes-cursor-2.jpg),
-[`f5-five-planes-cursor-commit-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/f5-five-planes-cursor-commit-camera-check.txt).
+Files: `f3-four-planes-afbc-commit.txt`,
+`f3-four-planes-afbc-2.jpg`,
+`f3-four-planes-afbc-commit-camera-check.txt`;
+`f5-five-planes-cursor-commit.txt`,
+`f5-five-planes-cursor-2.jpg`,
+`f5-five-planes-cursor-commit-camera-check.txt`.
 The f5 state lines:
 
 ```text
@@ -327,16 +329,16 @@ VERDICT: PASS
 ```
 
 (observed (OK3572-C, 2026-12-14).) Files per run: `kN-*.txt`, `kN-*-dmesg.txt`, and for the
-pictures [`k1-cursor-64-origin-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/k1-cursor-64-origin-2.jpg)
-with [`k1-cursor-64-origin-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k1-cursor-64-origin-camera-check.txt),
-[`k4-cursor-64-offedge-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/k4-cursor-64-offedge-2.jpg) with
-[`k4-cursor-64-offedge-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k4-cursor-64-offedge-camera-check.txt),
-[`k5-cursor-64-negative-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/k5-cursor-64-negative-2.jpg) with
-[`k5-cursor-64-negative-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k5-cursor-64-negative-camera-check.txt),
-[`k6-cursor-256-middle-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/k6-cursor-256-middle-2.jpg) with
-[`k6-cursor-256-middle-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k6-cursor-256-middle-camera-check.txt),
-[`k11b-cursor-below-primary-1.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/k11b-cursor-below-primary-1.jpg) with
-[`k11b-cursor-below-primary-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k11b-cursor-below-primary-camera-check.txt).
+pictures `k1-cursor-64-origin-2.jpg`
+with `k1-cursor-64-origin-camera-check.txt`,
+`k4-cursor-64-offedge-2.jpg` with
+`k4-cursor-64-offedge-camera-check.txt`,
+`k5-cursor-64-negative-2.jpg` with
+`k5-cursor-64-negative-camera-check.txt`,
+`k6-cursor-256-middle-2.jpg` with
+`k6-cursor-256-middle-camera-check.txt`,
+`k11b-cursor-below-primary-1.jpg` with
+`k11b-cursor-below-primary-camera-check.txt`.
 
 Reading against the predictions of
 [`rk3572-vop2-afbc-cursor-source-2026-12-14.md`](rk3572-vop2-afbc-cursor-source-2026-12-14.md)
@@ -353,12 +355,12 @@ inferred).
 **k11a and k6a.** The first cursor-below-primary run (k11a, cursor at 832,412) printed the same
 answers and the same `Cursor must at the top layer` line, but its stills looked like k6's last
 frame and could be stale, so k11b repeated it at another position; k11a has a log only
-([`k11a-cursor-below-primary.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k11a-cursor-below-primary.txt)).
+(`k11a-cursor-below-primary.txt`).
 The first 256x256 attempt (k6a) was started during an outage of this task machine's forwarding to
 the board (ssh, KVM and serial all timed out from about 19:35Z to 19:56Z); no output came back, and
 the kernel log later shows one 10 s VP0 enable and disable at kernel time 1769 s with no error
 line, most likely that attempt
-([`k6a-cursor-256-attempt-outage.txt`](rk3572-vop2-afbc-cursor-2026-12-14/k6a-cursor-256-attempt-outage.txt))
+(`k6a-cursor-256-attempt-outage.txt`)
 (observed (OK3572-C, 2026-12-14); "most likely" is inferred). The board did not reboot (uptime 43
 min at 19:57Z) and was not touched from the serial console (only its status was read).
 `k5-cursor-64-negative-dmesg.txt` was rebuilt from a later full `dmesg` for the same reason; it
@@ -377,13 +379,13 @@ whole log after every run), no other `*ERROR*` (observed (OK3572-C, 2026-12-14))
 - Weston: `DISPLAY-GUARD restored init.d/S49weston active`, exit 0 at 19:59:42Z; `pidof weston`
   printed `1978`, `pidof weston weston-keyboard weston-desktop-shell` three PIDs; debugfs `clients`
   lists `weston` with master `y`; VP0 and VP1 active with Esmart0 and Esmart1
-  ([`guard-restore.txt`](rk3572-vop2-afbc-cursor-2026-12-14/guard-restore.txt),
-  [`system-after.txt`](rk3572-vop2-afbc-cursor-2026-12-14/system-after.txt)) (observed (OK3572-C,
+  (`guard-restore.txt`,
+  `system-after.txt`) (observed (OK3572-C,
   2026-12-14)). The image has no `systemctl`; `pidof` is the check.
 - Final KVM still: the Weston desktop with the black side bars,
-  [`weston-after-2.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/weston-after-2.jpg), judged against the
+  `weston-after-2.jpg`, judged against the
   sanity file of the earlier session
-  ([`expect-weston-desktop.json`](rk3572-vop2-afbc-cursor-2026-12-14/expect-weston-desktop.json),
+  (`expect-weston-desktop.json`,
   copied):
 
   ```text
@@ -394,12 +396,12 @@ whole log after every run), no other `*ERROR*` (observed (OK3572-C, 2026-12-14))
   VERDICT: PASS
   ```
 
-  The as-found still [`weston-before.jpg`](rk3572-vop2-afbc-cursor-2026-12-14/weston-before.jpg)
+  The as-found still `weston-before.jpg`
   gives `VERDICT: PASS` against the same file
-  ([`weston-camera-check.txt`](rk3572-vop2-afbc-cursor-2026-12-14/weston-camera-check.txt))
+  (`weston-camera-check.txt`)
   (observed (OK3572-C, 2026-12-14)).
-- Plane properties: [`props-after.txt`](rk3572-vop2-afbc-cursor-2026-12-14/props-after.txt) differs
-  from [`props-before.txt`](rk3572-vop2-afbc-cursor-2026-12-14/props-before.txt) only in the frame
+- Plane properties: `props-after.txt` differs
+  from `props-before.txt` only in the frame
   buffer ids of planes 59 and 106 (Weston's new buffers, `fb Some(303)` → `Some(304)`) and the
   date line; `alpha`, `pixel blend mode`, `zpos`, `rotation` and every other value are the same
   (observed (OK3572-C, 2026-12-14)). Unlike the earlier session nothing set a blend mode.

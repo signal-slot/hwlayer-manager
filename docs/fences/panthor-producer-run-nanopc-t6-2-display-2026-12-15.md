@@ -1,5 +1,7 @@
 # Panthor producer fence run on NanoPC-T6-2, display session, observed 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the second board session of `drm-harness` with `--fence-source panthor` on
 the second NanoPC-T6 (RK3588, Mali-G610, VOP2). It belongs to plan #460, item
 `board-t6-2-display`. The aim was to repeat F1 to F4 and the implicit-sync
@@ -25,7 +27,7 @@ was again `signalled=no` (the CPU write alone did not end the wait within
 2000 ms; a GPU release ended it).
 
 Evidence directory:
-[`panthor-producer-run-nanopc-t6-2-display-2026-12-15/`](panthor-producer-run-nanopc-t6-2-display-2026-12-15/)
+`panthor-producer-run-nanopc-t6-2-display-2026-12-15/`
 (raw outputs; the board's work directory is shown as `<dir>`).
 
 | File | What |

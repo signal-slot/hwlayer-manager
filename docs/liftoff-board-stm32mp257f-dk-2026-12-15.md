@@ -1,5 +1,7 @@
 # libliftoff cross-check with the fixed harness and `liftoff-modeset on`: STM32MP257F-DK (ST LTDC), 2026-12-15
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This page reruns the 2026-12-13 cross-check of [`liftoff-board-stm32mp257f-dk-2026-12-13.md`](liftoff-board-stm32mp257f-dk-2026-12-13.md) (cited below as "the 2026-12-13 page"; it is not edited here) on the same STM32MP257F-DK, the same kernel and the same frame file, with the fixed harness and the new `liftoff-modeset on` directive of `driver_real` (`tools/liftoff-crosscheck/c/real/PROTOCOL-real.md`, "Modeset opt-in").
 The display path is LTDC to DSI to an ADV7535 HDMI bridge (connector `HDMI-A-1`).
 On 2026-12-13 libliftoff was skipped on 34 of 35 frames for `crtc-inactive` and on 1 for `unsupported-format`, because Weston had to be stopped and the CRTC then had no mode.
@@ -22,7 +24,7 @@ The Rust-side columns (`advise`, engine, kernel refusals) are the same in all fo
 
 The result describes one device, one kernel and one boot. **It is portability evidence outside milestones M1-M3. It is never claimed for M1, M2 or M3, and no hardware milestone is claimed.** It makes no picture claim: the screen was not captured or looked at, and every request was `TEST_ONLY`.
 
-Raw files are in [`liftoff-board-stm32mp257f-dk-2026-12-15/`](liftoff-board-stm32mp257f-dk-2026-12-15/):
+Raw files are in `liftoff-board-stm32mp257f-dk-2026-12-15/`:
 - `plain/`, `modeset/`, `comp/` (the `modeset+comp` run): the runner's fetched files `result.txt`, `liftoff.out`, `driver.err`, `crosscheck.err` (empty), `header.txt`, `summary.txt`;
 - `plain-script-stdout.txt`, `modeset-script-stdout.txt`, `comp-script-stdout.txt` (everything the runner printed on stdout) and the three `*-script-stderr.txt` (only the four `tar ... time stamp ... in the future` lines each);
 - `stm32mp257f-dk-modeset.xcheck` and `stm32mp257f-dk-modeset-comp.xcheck`, the two frame-file copies (the `plain` run used the committed file);

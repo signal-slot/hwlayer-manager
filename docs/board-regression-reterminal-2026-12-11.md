@@ -1,5 +1,7 @@
 # Board regression run: reTerminal (CM4, BCM2711, vc4), HDMI-A-1, no capture, observed 2026-12-11
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the Seeed reTerminal (Raspberry Pi
 Compute Module 4, BCM2711). It was made with
 [`scripts/board-regression.sh`](../scripts/board-regression.sh) (method and pass
@@ -39,7 +41,7 @@ source** (file named), **inferred** (a conclusion, not seen), **not measured**.
 | Capture | **none, after the KVM failed.** The KVM that captures HDMI-A-1 was leased for this run, but its MCP server failed to connect for the whole session: `kvm_kvm-reterminal (502): "Error POSTing to endpoint: { kind : internal , message : NanoKVM kvm-reterminal request failed: over HTTPS: error sending request: client error (Connect): tcp connect error: Connection refused (os err…"` (the text was cut there by the tool). Its host name did not resolve from the task machine (`curl: (6) Could not resolve host`), so no other route was open. No `--hook` was given and no `pictures.log` was written | observed 2026-12-11 |
 | Serial console | not leased, not used: ssh worked throughout | observed 2026-12-11 |
 | Board time of the run | 21:02:23 (guard stop) to 21:08:24 UTC (work directory removed). `display-stop.txt` prints the board's local time (JST, 06:02:23), because `date` was run without `-u` there | observed 2026-12-11 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held exactly the 9 entries (besides `.` and `..`) listed before the run ([`board-after.txt`](board-regression/reterminal-2026-12-11/board-after.txt)) | observed 2026-12-11 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` and removed at the end. Afterwards `/tmp` held exactly the 9 entries (besides `.` and `..`) listed before the run (`board-after.txt`) | observed 2026-12-11 |
 
 No package was installed and no module was loaded. The board was not rebooted.
 No DRM, udev, seat or boot configuration was changed, on the board or on any farm
@@ -52,7 +54,7 @@ The board runs no display manager or compositor; the Slint launcher unit is
 inactive (and is not in `display-guard.sh`'s candidate list, read from source
 `scripts/display-guard-README.md`, so it was checked by hand). `display-guard.sh`
 found nothing to stop and had nothing to restore. Verbatim, observed 2026-12-11
-([`display-stop.txt`](board-regression/reterminal-2026-12-11/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/reterminal-2026-12-11/display-restore.txt)):
 
 ```
@@ -183,7 +185,7 @@ picture leg say `no capture path on this board`, the wrapper's fixed text for
 `--capture none`.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/reterminal-2026-12-11/runner.txt)), observed 2026-12-11:
+(`runner.txt`), observed 2026-12-11:
 
 ```
 A1 startup PASS host_start=2026-12-11T21:02:27Z host_end=2026-12-11T21:03:17Z host_seconds=50
@@ -269,7 +271,7 @@ observed 2026-11-28.
 - `display-stop.txt` and `display-restore.txt`;
 - `board-after.txt` (`date -u` and `/tmp` after cleanup);
 - the bundle
-  [`scenarios-2026-12-11-regression-bcm2711.txt`](board-regression/reterminal-2026-12-11/scenarios-2026-12-11-regression-bcm2711.txt),
+  `scenarios-2026-12-11-regression-bcm2711.txt`,
   with every row's `result.txt`, kernel `6.12.47+rpt-rpi-v8` and a relative
   command line. This time `board-regression.sh bundle --soc bcm2711` was used
   directly (it accepts bcm2711 at this commit).
@@ -281,9 +283,9 @@ secrets check and passed. No picture exists, so none is stored. Four files are
 not committed because of their size: `A2/rotate.trace` (1119907 bytes),
 `A5/modeset.trace` (820897 bytes), `A6/recovery.trace` (1890950 bytes) and
 `A6/recovery.log` (280413 bytes). Their sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/reterminal-2026-12-11/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/reterminal-2026-12-11/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. — observed 2026-12-11.
 
 ## Defects seen (described, not fixed)

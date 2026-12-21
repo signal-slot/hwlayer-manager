@@ -1,5 +1,7 @@
 # Board regression run: OK3572-C (RK3572, VOP2), HDMI-A-1, no capture, observed 2026-12-12
 
+> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history: `git show 3ec4792b:<path>` prints one.
+
 This is the first X-05 board regression run on the Forlinx OK3572-C (SoC Rockchip
 RK3572, display controller VOP2, DRM driver `rockchip`), plan #415 item
 `ok3572-regress-fence`. It was made with
@@ -40,9 +42,9 @@ source** (file named), **inferred** (a conclusion, not seen), **not measured**.
 | Planes | Every two-planes, rotate, revoke, modeset and recovery run used planes 59 (primary, bottom) and 149 (overlay, top). The A1 kernel lease held primary 59 and overlays 149, 167, 184 (`objects=6`) | observed 2026-12-12 |
 | User | root (the only login of the factory image), over ssh | observed 2026-12-12 |
 | Capture | **none.** No KVM or camera is attached to this board; no `--hook` was given and no `pictures.log` was written | observed 2026-12-12 |
-| Serial console | leased as a fallback; the adapter was not reachable at the start (connect timed out) and connected after the run with nothing buffered. ssh held throughout, so it was not needed. Kernel messages were taken with `dmesg` over ssh ([`dmesg-new.txt`](board-regression/ok3572-c-2026-12-12/dmesg-new.txt)) | observed 2026-12-12 |
+| Serial console | leased as a fallback; the adapter was not reachable at the start (connect timed out) and connected after the run with nothing buffered. ssh held throughout, so it was not needed. Kernel messages were taken with `dmesg` over ssh (`dmesg-new.txt`) | observed 2026-12-12 |
 | Board time of the run | 05:09:59 (weston stopped) to 05:15:49 UTC (restore); work directory removed 05:16:48 UTC, after the in-fence run | observed 2026-12-12 |
-| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` (shared with the in-fence run) and removed at the end. Afterwards `/tmp` held exactly the 5 entries (besides `.` and `..`) listed before the session ([`board-after.txt`](board-regression/ok3572-c-2026-12-12/board-after.txt)) | observed 2026-12-12 |
+| Board files | harness, `board-scenarios.sh` and `display-guard.sh` were copied to one `mktemp -d` directory under `/tmp` (shared with the in-fence run) and removed at the end. Afterwards `/tmp` held exactly the 5 entries (besides `.` and `..`) listed before the session (`board-after.txt`) | observed 2026-12-12 |
 
 No package was installed and no module was loaded (`lsmod`: the same five modules
 before and after). Nothing was mounted (debugfs was already mounted). The board was
@@ -61,7 +63,7 @@ children. `display-guard.sh` only manages systemd units (read from source,
 `DISPLAY-GUARD no-systemd: units not managed` and stopped nothing. Weston was
 therefore stopped and started by hand with its init script, and its processes were
 checked over ssh. Verbatim, observed 2026-12-12
-([`display-stop.txt`](board-regression/ok3572-c-2026-12-12/display-stop.txt),
+(`display-stop.txt`,
 [`display-restore.txt`](board-regression/ok3572-c-2026-12-12/display-restore.txt)):
 
 ```
@@ -188,7 +190,7 @@ Exit 3 means "no FAIL, but a row BLOCKED or NOT-RUN" (read from source,
 `scripts/board-regression-README.md`). No row FAILed.
 
 The runner summary, verbatim
-([`runner.txt`](board-regression/ok3572-c-2026-12-12/runner.txt)), observed
+(`runner.txt`), observed
 2026-12-12. The `Killed` line is the shell's report of A3's intended SIGKILL run:
 
 ```
@@ -256,7 +258,7 @@ observed 2026-12-12, compared with observed 2026-12-11.
 - `dmesg-new.txt` (the 52 dmesg lines added during the run);
 - `board-after.txt` (`date -u` and `ls -la /tmp` after cleanup);
 - the bundle
-  [`scenarios-2026-12-12-regression-rk3572.txt`](board-regression/ok3572-c-2026-12-12/scenarios-2026-12-12-regression-rk3572.txt),
+  `scenarios-2026-12-12-regression-rk3572.txt`,
   with every row's `result.txt`, kernel `6.12.58` and a relative command line,
   written by `board-regression.sh bundle --soc rk3572` (item `scripts-rk3572`).
 
@@ -266,9 +268,9 @@ so none is stored. Four files are not committed because of their size:
 `A2/rotate.trace` (1123488 bytes), `A5/modeset.trace` (815637 bytes),
 `A6/recovery.trace` (1878420 bytes) and `A6/recovery.log` (276563 bytes). Their
 sha256, sizes and line counts are in
-[`omitted-files.sha256.txt`](board-regression/ok3572-c-2026-12-12/omitted-files.sha256.txt).
+`omitted-files.sha256.txt`.
 The first and last 40 lines of the A6 log are in
-[`A6/recovery.log.excerpt.txt`](board-regression/ok3572-c-2026-12-12/A6/recovery.log.excerpt.txt).
+`A6/recovery.log.excerpt.txt`.
 The `*.trace-check` counts are those of the full files. — observed 2026-12-12.
 
 ## Defects seen (described, not fixed)
