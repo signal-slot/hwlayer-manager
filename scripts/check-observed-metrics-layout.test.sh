@@ -61,6 +61,14 @@ expect nolink 1 "does not link"
 mk nodir 3 1
 rm -rf "$t/nodir/$S"
 expect nodir 1 "no directory"
+mk removed 3 1
+rm -rf "$t/removed/$S"
+printf '# x\n\n> Note, 2026-12-21: the raw logs, captures and pictures that this page names without a link were removed from the repository. They remain in the git history.\n' > "$t/removed/$S.md"
+expect removed 0 "OK $S.md: $S/ removed from the repository"
+mk removedother 3 1
+rm -rf "$t/removedother/$S"
+printf '# x\n\n> Note, 2026-12-21: the superseded or internal pages that this page names without a link were removed from the repository.\n' > "$t/removedother/$S.md"
+expect removedother 1 "no directory"
 mk orphan 3 1
 mkdir "$t/orphan/y-metrics-2026-01-03"
 expect orphan 1 "has no page"

@@ -64,6 +64,7 @@ are still summarised); 2 usage or unreadable file.
 
     sh scripts/out-fence-timing-summary.test.sh
 
-Runs the two NanoPC-T6 logs under `docs/fences/out-fence-nanopc-t6-2026-12-12/`
-and synthetic fixtures in `scripts/testdata/out-fence-timing-summary/`. Each
-fixture's first line marks it as synthetic: hand-written, not board data.
+Runs the two recorded NanoPC-T6 logs and the synthetic fixtures in
+`scripts/testdata/out-fence-timing-summary/` (that directory's README says
+where the recorded logs come from). Each synthetic fixture's first line marks
+it as synthetic: hand-written, not board data.

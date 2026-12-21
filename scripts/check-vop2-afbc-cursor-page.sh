@@ -24,6 +24,9 @@ for f in "$@"; do
 done
 
 rc=0
+# The note under the title of a page whose raw files were removed from the
+# repository (they stay in the git history).
+removed_re='^> Note, [0-9]{4}-[0-9]{2}-[0-9]{2}: the raw logs, captures and pictures.* were removed from the repository'
 res() { # rule page status [detail]
     if [ "$3" = ok ]; then echo "CHECK $1 $2: ok"
     else echo "CHECK $1 $2: FAIL $4"; rc=1; fi
@@ -41,8 +44,12 @@ for page in "$@"; do
     *) res name "$base" FAIL "file name is not rk35{88,72}-vop2-afbc-cursor-YYYY-MM-DD.md" ;;
     esac
 
-    # raw directory
-    if [ -d "$raw" ]; then res raw-dir "$base" ok; else res raw-dir "$base" FAIL "missing directory $stem/"; fi
+    # raw directory, or the page's note that its raw files were removed from
+    # the repository (the pages of 2026-12-21 and before)
+    removed=
+    if [ -d "$raw" ]; then res raw-dir "$base" ok
+    elif grep -Eq "$removed_re" "$page"; then removed=1; res raw-dir "$base" ok
+    else res raw-dir "$base" FAIL "missing directory $stem/ (and no note that the raw files were removed)"; fi
 
     # images: ](path.jpg|png) links, relative to the page
     imgs=$(sed -e 's/\r$//' "$page" | grep -o '](\([^)]*\)\.\(jpg\|jpeg\|png\|JPG\|PNG\))' | sed -e 's/^](//' -e 's/)$//')
@@ -166,7 +173,9 @@ for page in "$@"; do
             *dmesg*after* | *after*dmesg* | *dmesg*new* | *new*dmesg*) na=$((na + 1)) ;;
         esac
     done
-    if [ $((nb + na)) -gt 0 ]; then
+    if [ -n "$removed" ]; then
+        :
+    elif [ $((nb + na)) -gt 0 ]; then
         [ "$nb" -gt 0 ] || bad="$bad no-dmesg-before"
         [ "$na" -gt 0 ] || bad="$bad no-dmesg-after"
     elif [ "$ndm" -eq 0 ]; then

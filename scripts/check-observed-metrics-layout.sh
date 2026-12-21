@@ -6,11 +6,10 @@
 # *.log files (kernel-messages.log, run-1.check-cetrace.log) do not.
 # Run log names: run-<N>.log, run-<label>-<N>.log, run<N>.log, each
 # optionally .gz.
-# Legacy stems judged by the old count of all log files. One entry per line:
-# rk3572-ok3572-c-metrics-2026-12-13: failed session kept as history, its
-# directory holds only 1 run log (run-1.log); the 2026-12-14 rerun meets the
-# rule and needs no exemption.
-legacy=" rk3572-ok3572-c-metrics-2026-12-13 "
+# A page whose raw-log directory was removed from the repository says so in a
+# note under its title (the logs stay in the git history); that note stands in
+# for the directory.
+removed_re='^> Note, [0-9]{4}-[0-9]{2}-[0-9]{2}: the raw logs, captures and pictures.* were removed from the repository'
 d=${1:-docs/observed}
 fail=0
 n=0
@@ -20,33 +19,25 @@ for p in "$d"/*-metrics-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
     b=${p##*/}
     stem=${b%.md}
     dir=$d/$stem
+    if [ ! -d "$dir" ] && grep -Eq "$removed_re" "$p"; then
+        echo "OK $b: $stem/ removed from the repository, as the note under the title says"
+        continue
+    fi
     if [ ! -d "$dir" ]; then
-        echo "FAIL $b: no directory $stem/"
+        echo "FAIL $b: no directory $stem/ (and no note that the raw files were removed)"
         fail=1
         continue
     fi
     logs=0
-    alllogs=0
     restore=
     for f in $(find "$dir" -type f \( -name '*.log' -o -name '*.log.gz' \)); do
         f=${f##*/}
-        alllogs=$((alllogs + 1))
         case $f in
         restore.log) restore=1 ;;
         run-*[0-9].log | run-*[0-9].log.gz | run[0-9]*.log | run[0-9]*.log.gz) logs=$((logs + 1)) ;;
         esac
     done
     note=
-    if [ "$logs" -lt 3 ]; then
-        case $legacy in
-        *" $stem "*)
-            if [ "$alllogs" -ge 3 ]; then
-                logs=$alllogs
-                note=" (legacy count of all log files)"
-            fi
-            ;;
-        esac
-    fi
     if [ "$logs" -lt 3 ]; then
         echo "FAIL $b: $stem/ holds $logs run log files (run-<N>.log or run-<N>.log.gz), need at least 3; restore.log does not count"
         fail=1

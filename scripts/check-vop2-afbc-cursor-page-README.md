@@ -17,7 +17,12 @@ unreadable file. POSIX sh, grep, sed, awk.
 ## Rules
 
 - `name`: file name matches the pattern above.
-- `raw-dir`: `docs/<page name without .md>/` exists.
+- `raw-dir`: `docs/<page name without .md>/` exists, or the page carries the
+  note, under its title, that its raw files were removed from the repository
+  (`> Note, YYYY-MM-DD: the raw logs, captures and pictures ... were removed
+  from the repository`; the raw directories of the pages up to 2026-12-21 were
+  removed then and stay in the git history). With that note the `dmesg` rule
+  does not apply.
 - `images-exist`: every `](path.jpg|png)` link (relative to the page) exists.
 - `image-logs`: each linked image lives in the raw directory and has, by
   naming convention, a camera-check output containing a `VERDICT: ` line and

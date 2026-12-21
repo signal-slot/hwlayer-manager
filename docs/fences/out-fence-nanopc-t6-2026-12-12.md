@@ -31,9 +31,9 @@ nothing).
 | --- | --- |
 | `fence-caps.txt` | `display-guard.sh detect` and `drm-harness fence-caps` output and exit codes (property probe) |
 | `run-output.txt` | series 1 (300 frames): UTC start and end, display-guard exit code |
-| `harness.log` | series 1: every `out_fence_timing` record, the summary, the VERDICT and the display-guard lines |
+| `harness.log` | series 1: every `out_fence_timing` record, the summary, the VERDICT and the display-guard lines; kept, unchanged, as [`nanopc-t6-2026-12-12-harness.log`](../../scripts/testdata/out-fence-timing-summary/nanopc-t6-2026-12-12-harness.log), an input of `scripts/out-fence-timing-summary.test.sh` |
 | `run-output-2.txt` | series 2 (600 frames): as above |
-| `harness-2.log` | series 2: as above |
+| `harness-2.log` | series 2: as above; kept, unchanged, as [`nanopc-t6-2026-12-12-harness-2.log`](../../scripts/testdata/out-fence-timing-summary/nanopc-t6-2026-12-12-harness-2.log) |
 | `stats.awk` | host gawk script for the extra distributions below (frames 1 and up) |
 | `stats.txt` | its output on both logs |
 

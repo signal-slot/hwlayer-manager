@@ -23,8 +23,9 @@ aarch64 prefix can find its shared libraries on the board. Host only; nothing ru
 
 ## Board list `check-prefix-deps-ok3572-preflight.txt`
 
-Every entry is **observed 2026-12-20** (a file name or string in the OK3572-C preflight,
-`docs/observed/ok3572-c-coexistence-2026-12-20/`): `libc.so.6`, `libdisplay-info.so.2`, `libdrm.so.2`,
+Every entry is **observed 2026-12-20** (a file name or string in the OK3572-C preflight of
+[`docs/observed/ok3572-c-coexistence-2026-12-20.md`](../docs/observed/ok3572-c-coexistence-2026-12-20.md),
+whose raw files are in the git history at `3ec4792b:docs/observed/ok3572-c-coexistence-2026-12-20/`): `libc.so.6`, `libdisplay-info.so.2`, `libdrm.so.2`,
 `libinput.so.10`, `libpixman-1.so.0`, `libudev.so.1`, `libwayland-client.so.0`,
 `libwayland-server.so.0`, `libxkbcommon.so.0`, `libglapi.so.0`, `libmali.so.1`, `libmali-hook.so.1`,
 `librga.so.2`. The glibc version was **not measured** in the preflight, so the list carries no `GLIBC_`

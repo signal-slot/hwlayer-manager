@@ -1,9 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Real NanoPC-T6 logs plus synthetic fixtures (not board measurements).
+# Recorded NanoPC-T6 logs plus synthetic fixtures (not board measurements).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(dirname "$here")
 py="python3 -I $here/out-fence-timing-summary.py"
 d=$here/testdata/out-fence-timing-summary
 fail=0
@@ -12,15 +11,16 @@ check() { # name, condition result
     if [ "$2" = 0 ]; then echo "ok $1"; else echo "FAIL $1"; fail=1; fi
 }
 
-# Real logs: numbers agree with the page's summary lines.
+# Recorded logs (observed 2026-12-12, docs/fences/out-fence-nanopc-t6-2026-12-12.md):
+# numbers agree with the page's summary lines.
 for n in "" -2; do
     case $n in "") want=299 ;; *) want=599 ;; esac
-    out=$($py "$root/docs/fences/out-fence-nanopc-t6-2026-12-12/harness$n.log"); rc=$?
+    out=$($py "$d/nanopc-t6-2026-12-12-harness$n.log"); rc=$?
     [ $rc = 0 ] && echo "$out" | grep -q "^frames $want " && echo "$out" | grep -q "^release_missing 0$" \
         && echo "$out" | grep -q "^same_wakeup yes=$want$" && echo "$out" | grep -q "^kernel timestamp: not measured$" \
         && echo "$out" | grep -q "^records $((want + 1)) " && echo "$out" | grep -q "^out_fence yes=$((want + 1)) no=0$" \
         && echo "$out" | grep -q "^release_fence yes=$want no=0 none=1$"
-    check "real harness$n.log ($want frames)" $?
+    check "recorded nanopc-t6-2026-12-12-harness$n.log ($want frames)" $?
 done
 
 # Synthetic fixtures: run inside the fixture directory so paths are bare.
