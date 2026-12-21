@@ -1,0 +1,52 @@
+# idle check before measuring, 2026-12-21 (ps -eo pid,etime,args without kernel threads; who; ls /tmp), redacted
+    PID     ELAPSED COMMAND
+      1  2-03:21:08 /sbin/init
+    308  2-03:21:04 /usr/lib/systemd/systemd-journald
+    352  2-03:21:04 /usr/lib/systemd/systemd-timesyncd
+    366  2-03:21:04 /usr/lib/systemd/systemd-udevd
+    629  2-03:21:02 /usr/sbin/rpcbind -f -w
+    663  2-03:21:02 /usr/sbin/blkmapd
+    743  2-03:21:00 /usr/libexec/bluetooth/bluetoothd
+    744  2-03:21:00 /usr/sbin/cron -f
+    745  2-03:21:00 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    748  2-03:21:00 /usr/lib/polkit-1/polkitd --no-debug --log-level=notice
+    749  2-03:21:00 avahi-daemon: chroot helper
+    752  2-03:21:00 /usr/lib/systemd/systemd-logind
+    766  2-03:21:00 /usr/sbin/NetworkManager --no-daemon
+    770  2-03:21:00 /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+    804  2-03:21:00 /usr/sbin/ModemManager
+    922  2-03:20:58 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+    931  2-03:20:58 login -- pi
+    932  2-03:20:58 /sbin/agetty -o -- \u --noreset --noclear --keep-baud 115200,57600,38400,9600 - vt220
+    938  2-03:20:58 /usr/libexec/colord
+   1005  2-03:20:52 /usr/lib/systemd/systemd --user
+   1007  2-03:20:52 (sd-pam)
+   1044  2-03:20:52 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1045  2-03:20:52 /usr/bin/pipewire
+   1046  2-03:20:52 /usr/bin/pipewire -c filter-chain.conf
+   1047  2-03:20:52 /usr/bin/wireplumber
+   1048  2-03:20:52 -bash
+   1049  2-03:20:52 /usr/bin/pipewire-pulse
+   1052  2-03:20:51 /usr/bin/mpris-proxy
+   8076    18:26:00 /usr/sbin/cupsd -l
+   8079    18:26:00 /usr/sbin/cups-browsed
+   8087    18:25:58 /usr/lib/cups/notifier/dbus dbus://
+---
+<user>     sshd         2026-12-21 19:09 (<host>)
+<user>     seat0        2026-12-19 15:48
+<user>     tty1         2026-12-19 15:48
+---
+total 4
+drwxrwxrwt 11 root root  220 Dec 21 15:50 .
+drwxr-xr-x 18 root root 4096 Dec 19 15:48 ..
+drwxrwxrwt  2 root root   40 Dec 19 15:48 .font-unix
+drwxrwxrwt  2 root root   40 Dec 19 15:48 .ICE-unix
+drwx------  3 root root   60 Dec 19 15:48 systemd-private-b5995dea7ff7440b949127f0b8397ddd-bluetooth.service-HfVVjn
+drwx------  3 root root   60 Dec 19 15:48 systemd-private-b5995dea7ff7440b949127f0b8397ddd-colord.service-cnYGKQ
+drwx------  3 root root   60 Dec 19 15:48 systemd-private-b5995dea7ff7440b949127f0b8397ddd-ModemManager.service-D4CegU
+drwx------  3 root root   60 Dec 19 15:48 systemd-private-b5995dea7ff7440b949127f0b8397ddd-polkit.service-ZiyiU7
+drwx------  3 root root   60 Dec 19 15:48 systemd-private-b5995dea7ff7440b949127f0b8397ddd-systemd-logind.service-pVYqu1
+drwxrwxrwt  2 root root   40 Dec 19 15:48 .X11-unix
+drwxrwxrwt  2 root root   40 Dec 19 15:48 .XIM-unix
+6.12.47+rpt-rpi-v8
+# second check before the final session (grep for m2scene|fence|cargo|test): no process, /tmp holds only systemd-private-* directories; who: <user> ssh (this session), seat0, tty1 (login console since 2026-12-19, idle shell)
