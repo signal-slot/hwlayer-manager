@@ -57,8 +57,11 @@ connector, and writes only to the output directory. The caller removes it.
 
 1. On the host: `scripts/cross-aarch64.sh` for the board's `drm-harness`.
 2. Copy `drm-harness`, `v3d-board-run.sh`, `display-guard.sh` and
-   `check-fence-order.sh` into one directory on the board.
+   `check-fence-order.sh` into one directory on the board. `scp` drops the
+   execute bit, so run the scripts with `sh` (or `chmod +x` them first).
 3. On the board: `sh v3d-board-run.sh ./drm-harness /tmp/v3d-out`.
+   Any display-guard STATEFILE path must be absolute and under `/tmp`
+   (display-guard.sh refuses anything else).
 4. Fetch the directory to the host, then remove it on the board.
 5. On the host: `scripts/v3d-run-summary.py --probe v3d-probe.txt --fences
    fences.txt --implicit implicit-sync.txt`; `scripts/check-fence-order.sh`

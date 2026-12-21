@@ -7,6 +7,11 @@
 #        display-guard.sh [--wait N] restore STATEFILE
 #        display-guard.sh [--wait N] run [--drm-master] STATEFILE -- CMD...
 #
+# STATEFILE must be an absolute path under /tmp (no ".." component); any
+# other path is refused with exit 2. Copying this script to the board with scp
+# drops the execute bit: run it as `sh display-guard.sh ...` or chmod +x it
+# first.
+#
 #   detect   print each active display unit, one per line. The candidates are
 #            a fixed list of display managers, compositors and kiosk units
 #            plus display-manager.service; a unit counts when
@@ -388,6 +393,6 @@ run)
 	exit $crc
 	;;
 *)
-	die "usage: display-guard.sh [--wait N] detect|stop STATEFILE|restore STATEFILE|run [--drm-master] STATEFILE -- CMD..."
+	die "usage: display-guard.sh [--wait N] detect|stop STATEFILE|restore STATEFILE|run [--drm-master] STATEFILE -- CMD... (STATEFILE: absolute path under /tmp; scp drops the execute bit, so use sh or chmod +x)"
 	;;
 esac
