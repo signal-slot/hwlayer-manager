@@ -31,6 +31,10 @@
 //! `SUBMIT_CL` job whose render control list holds until this crate rewrites
 //! one word of it, its fence exported as a `sync_file`
 //! (`docs/fences/v3d-producer-design.md`, sections 4 and 9.1).
+//! The [`kbase`] module is a fence source for the Arm vendor driver `kbase`
+//! (OK3572-C): a KCPU queue's `FENCE_SIGNAL` held behind a `FENCE_WAIT` on a
+//! fence the caller controls, a kernel `dma_fence` and not a GPU job fence
+//! (`docs/fences/kbase-kcpu-fence-design.md`).
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -92,10 +96,20 @@
 //!   `vgem::driver_name`, `panthor::get_cap` and
 //!   `panthor::find_render_node`. Its test module adds a `poll` declaration
 //!   and call for the ignored kernel round trip.
+//! - `kbase` (Linux only): its own `ioctl` declaration; one call site in
+//!   `kbase_ioctl` shared by `KBASE_IOCTL_VERSION_CHECK`, `SET_FLAGS`,
+//!   `GET_DDK_VERSION`, `KCPU_QUEUE_CREATE`, `KCPU_QUEUE_DELETE` and
+//!   `KCPU_QUEUE_ENQUEUE`; the private `unsafe trait KbaseArg` and its six
+//!   `unsafe impl`s that tie each argument struct to its request (two of
+//!   them carry user pointers, built only from live locals: the enqueue's
+//!   command, which points at a `base_fence`, and the DDK version buffer);
+//!   and one `from_raw_fd` adopting the `sync_file` descriptor
+//!   `FENCE_SIGNAL` installs. Its test module adds a `poll` declaration and
+//!   call for the ignored kernel round trip.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`,
-//! `vgem`, `panthor` and `v3d` round trips are `#[ignore]`d tests.
+//! `vgem`, `panthor`, `v3d` and `kbase` round trips are `#[ignore]`d tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -117,6 +131,9 @@ pub mod panthor;
 
 #[cfg(target_os = "linux")]
 pub mod v3d;
+
+#[cfg(target_os = "linux")]
+pub mod kbase;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};

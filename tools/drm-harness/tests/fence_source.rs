@@ -27,6 +27,7 @@ fn parse_values() {
     assert_eq!(Requested::parse("sw_sync"), Ok(Requested::SwSync));
     assert_eq!(Requested::parse("vgem"), Ok(Requested::Vgem));
     assert_eq!(Requested::parse("none"), Ok(Requested::None));
+    assert_eq!(Requested::parse("kbase-kcpu"), Ok(Requested::KbaseKcpu));
     for bad in ["", "Auto", "swsync", "writeback"] {
         assert!(Requested::parse(bad)
             .unwrap_err()
@@ -45,7 +46,9 @@ fn mounts() {
 fn reason(c: Choice) -> String {
     match c {
         Choice::None { reason } => reason,
-        Choice::SwSync | Choice::Vgem | Choice::Panthor | Choice::V3d => panic!("expected none"),
+        Choice::SwSync | Choice::Vgem | Choice::Panthor | Choice::V3d | Choice::KbaseKcpu => {
+            panic!("expected none")
+        }
     }
 }
 

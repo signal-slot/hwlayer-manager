@@ -16,21 +16,28 @@
 //! read-write, has `DRM_CAP_SYNCOBJ` 1 and sets up
 //! ([`open_panthor_source`]), or, with `--fence-source v3d`, hold jobs on
 //! the Raspberry Pi GPU when a render node driven by `v3d` exists, opens,
-//! calibrates and passes its self-test ([`open_v3d_source`]). Nothing is
+//! calibrates and passes its self-test ([`open_v3d_source`]), or, with
+//! `--fence-source kbase-kcpu`, KCPU queue fences of the Arm vendor driver
+//! `kbase` (kernel `dma_fence`s held behind a `sw_sync` gate, not GPU job
+//! fences) when `/dev/mali0` exists, opens and passes its self-test
+//! ([`open_kbase_source`]). Nothing is
 //! mounted, loaded or configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
 //! source whose [`FenceSource::fail`] can end a fence with an error (the
 //! `panthor` source, [`fence_source::PanthorSource`], and the `v3d` source,
-//! [`fence_source::V3dSource`]); `sw_sync` and `vgem`
+//! [`fence_source::V3dSource`]); `sw_sync`, `vgem` and `kbase-kcpu`
 //! cannot, so with them it is BLOCKED `no fence source that can signal an
 //! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
 //! fence signals itself 10 s after it was made, a `panthor` fence ends
 //! with an error at the 5 s job timeout, and a `v3d` hold job runs out by
-//! itself about 12 s after it starts, so a hold (`--hold-ms`) above the
+//! itself about 12 s after it starts, and the kernel force-signals a
+//! `kbase-kcpu` fence with an error after its `fence_signal_timeout_ms`
+//! (10 s by default), so a hold (`--hold-ms`) above the
 //! source's limit ([`fence_source::VGEM_HOLD_LIMIT_MS`],
 //! [`fence_source::PANTHOR_HOLD_LIMIT_MS`],
-//! [`fence_source::V3D_HOLD_LIMIT_MS`]) is BLOCKED as a limit of that
+//! [`fence_source::V3D_HOLD_LIMIT_MS`],
+//! [`fence_source::KBASE_KCPU_HOLD_LIMIT_MS`]) is BLOCKED as a limit of that
 //! source ([`blocked_by_hold_limit`]).
 //!
 //! All scenarios of one run share one engine session, so that submission
@@ -61,8 +68,8 @@ use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
 use crate::fence_source::{
-    self, Choice, FenceSource, NodeState, PanthorDevice, PanthorSource, Requested, V3dDevice,
-    V3dSource, VgemSource,
+    self, Choice, FenceSource, KbaseKcpuSource, KcpuDevice, NodeState, PanthorDevice,
+    PanthorSource, Requested, V3dDevice, V3dSource, VgemSource,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -398,17 +405,41 @@ pub fn open_v3d_source<D: V3dDevice + 'static>(
     (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
 }
 
+/// Opens the `kbase-kcpu` source: `find` looks for the kbase device and
+/// `open` opens it with its gate (on the board
+/// [`fence_source::open_kbase_device`]), then one fence is self-tested
+/// ([`KbaseKcpuSource::self_tested`]); each failure is the
+/// [`fence_source::KbaseState`] it stopped at, which becomes the `kbase-*`
+/// reason. Dropping the source (after [`FenceGuard`]'s `signal_all`)
+/// advances the gate, deletes every queue and closes the device.
+pub fn open_kbase_source<D: KcpuDevice + 'static>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&Path) -> Result<D, fence_source::KbaseState>,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) = fence_source::open_kbase(find, |path| {
+        open(path).and_then(KbaseKcpuSource::self_tested)
+    });
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
 /// Opens the source `requested` names: `vgem` through
 /// [`fence_source::open_vgem`] and `panthor` through
 /// [`open_panthor_source`] and `v3d` through [`open_v3d_source`] on the
 /// board's sysfs and `/dev/dri` (their render node only, never a card
-/// node), the others through [`pick`] on
+/// node), `kbase-kcpu` through [`open_kbase_source`] on `/sys/class/misc`
+/// and `/dev/mali0`, the others through [`pick`] on
 /// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::{panthor, v3d, vgem};
+    use composition_fd::{kbase, panthor, v3d, vgem};
+    if requested == Requested::KbaseKcpu {
+        return open_kbase_source(
+            || kbase::find_node(Path::new(kbase::SYS_CLASS_MISC), Path::new(kbase::DEV)),
+            fence_source::open_kbase_device,
+        );
+    }
     if requested == Requested::V3d {
         return open_v3d_source(
             || v3d::find_render_node(Path::new(vgem::SYS_CLASS_DRM), Path::new(vgem::DEV_DRI)),
@@ -448,6 +479,7 @@ pub fn source_name(choice: &Choice) -> &'static str {
         Choice::Vgem => "vgem",
         Choice::Panthor => "panthor",
         Choice::V3d => "v3d",
+        Choice::KbaseKcpu => "kbase-kcpu",
         Choice::None { .. } => "none",
     }
 }
@@ -613,7 +645,8 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
 }
 
 /// The source's own line after the `FENCE-SOURCE` line, if it has one
-/// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`).
+/// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`, `KBASE-SOURCE
+/// ...` for `kbase-kcpu`).
 pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
     if let Some(line) = source.and_then(|s| s.info_line()) {
         println!("{line}");
@@ -2243,6 +2276,200 @@ mod tests {
         assert_eq!(
             fence_source::source_line(&choice),
             "FENCE-SOURCE none reason=v3d-not-present"
+        );
+        assert!(source.is_none());
+    }
+
+    // --- the kbase-kcpu source, with the simulated device (no GPU here) ---
+
+    use crate::fence_source::fake_kbase::{self, Call as KbaseCall, Sim as KbaseSim};
+
+    fn mali0() -> io::Result<Option<std::path::PathBuf>> {
+        Ok(Some(std::path::PathBuf::from("/dev/mali0")))
+    }
+
+    #[test]
+    fn kbase_holds_over_the_limit_are_blocked_as_an_error_end() {
+        let limit = Some(fence_source::KBASE_KCPU_HOLD_LIMIT_MS);
+        for name in HOLDING {
+            assert_eq!(blocked_by_hold_limit(name, "kbase-kcpu", 9000, limit), None);
+            let Some(Verdict::Blocked(why)) =
+                blocked_by_hold_limit(name, "kbase-kcpu", 9001, limit)
+            else {
+                panic!("{name}: --hold-ms 9001 must be BLOCKED with kbase-kcpu");
+            };
+            assert_eq!(
+                why,
+                "fence source kbase-kcpu cannot hold 9001 ms (the kernel force-signals a pending \
+                 KCPU fence with an error (ETIMEDOUT), not a plain signal, after 10000 ms; holds \
+                 up to 9000 ms)"
+            );
+        }
+        // Not a holding scenario: never blocked by the limit.
+        assert_eq!(
+            blocked_by_hold_limit("fence-signal", "kbase-kcpu", 20_000, limit),
+            None
+        );
+        assert_eq!(source_name(&Choice::KbaseKcpu), "kbase-kcpu");
+    }
+
+    #[test]
+    fn kbase_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::KbaseKcpu, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=kbase-kcpu-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn kbase_open_path_reasons() {
+        use fence_source::{KbaseState, KbaseStep};
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        let mut opened = 0;
+        assert_eq!(
+            line(open_kbase_source(
+                || Ok(None),
+                |_| {
+                    opened += 1;
+                    Ok(fake_kbase::new(KbaseSim::default()).0)
+                }
+            )),
+            "FENCE-SOURCE none reason=kbase-not-present"
+        );
+        assert_eq!(opened, 0, "no device: nothing is opened");
+        for (state, reason) in [
+            (
+                KbaseState::OpenError(io::ErrorKind::PermissionDenied),
+                "kbase-permission-denied",
+            ),
+            (KbaseState::NoGate, "kbase-no-gate"),
+            (
+                KbaseState::SetupFailed(KbaseStep::Handshake),
+                "kbase-setup-failed-handshake",
+            ),
+        ] {
+            assert_eq!(
+                line(open_kbase_source(
+                    mali0,
+                    |_| -> Result<fake_kbase::FakeKbase, _> { Err(state) }
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The device opens but the self-test fails.
+        let unseen = KbaseSim {
+            release_latency: None,
+            ..KbaseSim::default()
+        };
+        assert_eq!(
+            line(open_kbase_source(mali0, |_| Ok(fake_kbase::new(unseen).0))),
+            "FENCE-SOURCE none reason=kbase-self-test-failed-release"
+        );
+        let no_sync_file = KbaseSim {
+            fail_step: Some((composition_fd::kbase::SetupStep::Enqueue, 22)),
+            ..KbaseSim::default()
+        };
+        assert_eq!(
+            line(open_kbase_source(mali0, |_| Ok(fake_kbase::new(
+                no_sync_file
+            )
+            .0))),
+            "FENCE-SOURCE none reason=kbase-no-sync-file"
+        );
+    }
+
+    #[test]
+    fn an_opened_kbase_source_blocks_f3a_and_signals_everything() {
+        let (dev, sim) = fake_kbase::new(KbaseSim {
+            signal_timeout_ms: Some(10_000),
+            ..KbaseSim::default()
+        });
+        let (choice, source) = open_kbase_source(mali0, |_| Ok(dev));
+        assert_eq!(choice, Choice::KbaseKcpu);
+        let source = source.expect("a source");
+        assert_eq!(source.hold_limit_ms(), Some(9000));
+        assert!(source
+            .info_line()
+            .unwrap()
+            .starts_with("KBASE-SOURCE api=1.38 ddk=K:g29p1-11eac0(GPL) signal_timeout_ms=10000 "));
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: no error source; its fence is signalled at once.
+        let (verdict, errored) = pre_verdict(
+            "fence-error",
+            Some(&mut guard),
+            "kbase-kcpu",
+            HOLD_MS,
+            Some(9000),
+        );
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        // F1 within the limit is not blocked, above it it is.
+        let (verdict, _) = pre_verdict(
+            "fence-hold",
+            Some(&mut guard),
+            "kbase-kcpu",
+            HOLD_MS,
+            Some(9000),
+        );
+        assert!(verdict.is_none());
+        let (verdict, _) = pre_verdict(
+            "fence-hold",
+            Some(&mut guard),
+            "kbase-kcpu",
+            9500,
+            Some(9000),
+        );
+        assert!(matches!(verdict, Some(Verdict::Blocked(_))), "{verdict:?}");
+        // A fence dropped without a signal is released by the guard.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                // F3a's fence (point 1, gate value 2), signalled at once.
+                KbaseCall::GateFence(2),
+                KbaseCall::QueueCreate(0),
+                KbaseCall::FenceWait(0, 2),
+                KbaseCall::FenceSignal(0),
+                KbaseCall::GateTo(2),
+                // Point 2: its queue is made after the first is deleted.
+                KbaseCall::Delete(0),
+                KbaseCall::GateFence(3),
+                KbaseCall::QueueCreate(0),
+                KbaseCall::FenceWait(0, 3),
+                KbaseCall::FenceSignal(0),
+                // The guard's signal_all: gate, then every queue.
+                KbaseCall::GateTo(3),
+                KbaseCall::Delete(0),
+            ]
+        );
+        assert!(sim.borrow().live().is_empty());
+    }
+
+    #[test]
+    fn kbase_requested_on_a_host_without_mali0_is_kbase_not_present() {
+        use composition_fd::kbase;
+        // Never opens a real GPU from a unit test: only checked when this
+        // host has no mali0 misc device.
+        let found = kbase::find_node(Path::new(kbase::SYS_CLASS_MISC), Path::new(kbase::DEV));
+        let (choice, source) = match found {
+            Ok(None) => open_source(Requested::KbaseKcpu, MOUNTED),
+            _ => return,
+        };
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=kbase-not-present"
         );
         assert!(source.is_none());
     }
