@@ -129,6 +129,7 @@ note "selected $card"
 note "3/6 copy binaries to $dir"
 old_ifs=$IFS; IFS=$nl
 for b in $bins; do
+    IFS=$old_ifs # rssh and cleanup split words at spaces
     put "$b" "$(basename "$b")" || { fail 3 "cannot copy $b"; exit "$rc"; }
 done
 IFS=$old_ifs

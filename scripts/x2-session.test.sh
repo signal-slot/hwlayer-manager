@@ -14,6 +14,7 @@ ng() { echo "FAIL $1"; fail=1; }
 # stub ssh: log the command, run it like a remote shell would
 cat > "$base/ssh" <<'EOF'
 #!/bin/sh
+[ "$1" = -q ] && shift
 echo "ssh $*" >> "$STUB_LOG"
 exec sh -c "$*"
 EOF
@@ -28,7 +29,8 @@ echo 6.12.0 > "$fake/root/proc/sys/kernel/osrelease"
 printf 'bin\n' > "$base/prog"
 printf 'bin2\n' > "$base/prog2"
 
-export X2_SSH="$base/ssh"
+# More than one word, as in real use: the prefix must be split everywhere.
+export X2_SSH="$base/ssh -q"
 export X2_SESSION_SELECT_EXTRA="--dev $fake/dev"
 export X2_SESSION_STATE_ARGS="--root $fake/root"
 export STUB_LOG=$base/log
