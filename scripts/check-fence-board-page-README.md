@@ -27,7 +27,10 @@ A page fails when:
 - a line claims M1, M2 or M3 as reached (same rule as
   `check-fence-claims.sh` rule (a); the `claims-ok` opt-out is not honoured);
 - a PASS on fence-hold or fence-signal appears while the `FENCE-SOURCE` line
-  names a harness-controlled source (sw_sync or vgem) and no line says `not a producer`.
+  names a harness-controlled source (sw_sync, vgem, pvr-sw or galcore) and no line
+  says `not a producer`. pvr-sw and galcore are CPU-signalled vendor fences, not GPU
+  job fences (docs/fences/vendor-gpu-fence-sources-design.md sections 0 and 7);
+  kbase-kcpu is not in the set. The implicit-sync rule set is unchanged.
 
 ## Out-fence pages
 
