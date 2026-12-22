@@ -24,8 +24,8 @@ use std::time::{Duration, Instant};
 
 use composition_core::{
     BackendError, BlendMode, BufferId, BufferInfo, BufferState, Capabilities, DisplayBackend,
-    DisplayEvent, Engine, Error, Frame, Layer, Modifier, OutputId, PixelFormat, PlanError,
-    PlaneKind, PresentError, Rect, RejectReasons, Size, SubmissionId,
+    DisplayEvent, Engine, Error, Frame, Layer, LayerMask, Modifier, OutputId, PixelFormat,
+    PlanError, PlaneKind, PresentError, Rect, RejectReasons, Size, SubmissionId,
 };
 use composition_drm::{Card, DrmBackend, DrmFailure, DrmOptions, Operation};
 use drm::control::Device as ControlDevice;
@@ -534,6 +534,142 @@ fn unsupported_frames_are_rejected_before_touching_the_display() {
     );
 
     assert_eq!(vkms.crc(), before);
+}
+
+/// The pixels of the CPU blend, seen through the CRC. This checks the
+/// fallback for too few planes and is not a composition by the hardware.
+#[test]
+#[ignore = "needs root and vkms"]
+fn layers_without_a_plane_are_blended_into_the_layer_beneath() {
+    let vkms = vkms();
+    let lessor = lessor(&vkms);
+    // Two planes for four layers.
+    let (lessee, fd) = lease(&lessor, true);
+    let mut engine = Engine::new(DrmBackend::from_fd(fd, DrmOptions::default()).unwrap());
+    assert_eq!(engine.capabilities().planes.len(), 2);
+    let (out, size) = output(&engine);
+    let square = Size::new(256, 256);
+
+    let xrgb = |engine: &mut Engine<DrmBackend>, id| {
+        let info = BufferInfo {
+            size,
+            format: XRGB,
+            modifier: Modifier::LINEAR,
+        };
+        let id = BufferId(id);
+        engine.backend_mut().create_dumb_buffer(id, info).unwrap();
+        engine.register_engine_writable(id, info).unwrap();
+        engine
+            .backend_mut()
+            .draw_dumb_buffer(id, |pixels, pitch| fill(pixels, pitch, whole(size), RED))
+            .unwrap();
+        engine.finish_write(id).unwrap();
+        id
+    };
+    let app = [xrgb(&mut engine, 1), xrgb(&mut engine, 2)];
+    // Half-transparent green in the left half, nothing in the right one.
+    let half = Rect::new(0, 0, 128, 256);
+    let glass = buffer(&mut engine, 3, square, ARGB, |pixels, pitch| {
+        fill(pixels, pitch, whole(square), 0);
+        fill(pixels, pitch, half, 0x8000_8000);
+    });
+    let blue = solid(&mut engine, 4, square, ARGB, BLUE);
+    let green = solid(&mut engine, 5, square, ARGB, GREEN);
+    let reference = buffer(&mut engine, 6, size, XRGB, |pixels, pitch| {
+        fill(pixels, pitch, whole(size), RED);
+        fill(pixels, pitch, Rect::new(64, 64, 128, 256), 0xFF7F_8000);
+        // Hangs over the left edge, above the glass.
+        fill(pixels, pitch, Rect::new(0, 200, 156, 256), BLUE);
+        fill(pixels, pitch, Rect::new(300, 300, 256, 256), GREEN);
+    });
+
+    let scene = |app| {
+        [
+            Layer::new(app, whole(size), whole(size), 0),
+            overlay(glass, square, 64, 64, 1),
+            overlay(blue, square, -100, 200, 2),
+            overlay(green, square, 300, 300, 3),
+        ]
+    };
+    show(
+        &mut engine,
+        out,
+        &[Layer::new(reference, whole(size), whole(size), 0)],
+    );
+    let flattened = vkms.crc();
+
+    // The second frame blends into another buffer, from maps made before.
+    for app in app {
+        let layers = scene(app);
+        let frame = Frame {
+            output: out,
+            layers: &layers,
+        };
+        assert!(matches!(
+            engine.present(&frame),
+            Err(Error::Plan(PlanError::NoPlane { .. }))
+        ));
+        let plan = engine.validate_with(&frame, LayerMask::ALL).unwrap();
+        let composition = plan.composition().unwrap();
+        assert_eq!(composition.target(), 0);
+        assert_eq!(composition.layers(), LayerMask::NONE.with(1).with(2));
+        assert_eq!(plan.assignments().len(), 2);
+        let submission = engine.commit(&frame, &plan).unwrap();
+        let events = wait_presented(&mut engine, submission);
+        for source in [glass, blue] {
+            assert!(events.contains(&DisplayEvent::Released { buffer: source }));
+        }
+        assert_eq!(vkms.crc(), flattened);
+    }
+
+    // A redrawn source is seen, not the map of what it was.
+    let red_square = |pixels: &mut [u8], pitch| fill(pixels, pitch, whole(square), RED);
+    for source in [glass, blue] {
+        engine.begin_write(source).unwrap();
+        engine
+            .backend_mut()
+            .draw_dumb_buffer(source, red_square)
+            .unwrap();
+        engine.finish_write(source).unwrap();
+    }
+    engine.begin_write(app[0]).unwrap();
+    engine
+        .backend_mut()
+        .draw_dumb_buffer(app[0], |pixels, pitch| {
+            fill(pixels, pitch, whole(size), BLUE);
+        })
+        .unwrap();
+    engine.finish_write(app[0]).unwrap();
+    engine.begin_write(reference).unwrap();
+    engine
+        .backend_mut()
+        .draw_dumb_buffer(reference, |pixels, pitch| {
+            fill(pixels, pitch, whole(size), BLUE);
+            fill(pixels, pitch, Rect::new(64, 64, 256, 256), RED);
+            fill(pixels, pitch, Rect::new(0, 200, 156, 256), RED);
+            fill(pixels, pitch, Rect::new(300, 300, 256, 256), GREEN);
+        })
+        .unwrap();
+    engine.finish_write(reference).unwrap();
+    let layers = scene(app[0]);
+    let submission = engine
+        .present_with(
+            &Frame {
+                output: out,
+                layers: &layers,
+            },
+            LayerMask::ALL,
+        )
+        .unwrap();
+    wait_presented(&mut engine, submission);
+    let composed = vkms.crc();
+    show(
+        &mut engine,
+        out,
+        &[Layer::new(reference, whole(size), whole(size), 0)],
+    );
+    assert_eq!(composed, vkms.crc());
+    lessor.revoke_lease(lessee).unwrap();
 }
 
 #[test]

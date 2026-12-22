@@ -19,6 +19,10 @@
 //!   format/modifier pairs is reported with the first ones only, linear
 //!   layouts first.
 //!
+//! Frames with more layers than planes can be blended with the CPU if the
+//! client allows it ([`composition_core::precompose`]), between buffers made
+//! by [`DrmBackend::create_dumb_buffer`]. That is not hardware composition.
+//!
 //! What [`BackendError`] cannot carry is kept by the backend: the raw
 //! `errno` and the reason of each failure ([`DrmBackend::take_failures`]),
 //! and the vertical blank sequence and timestamp of each latch
@@ -26,12 +30,15 @@
 
 #![forbid(unsafe_code)]
 
+mod blend;
 pub mod fence;
 pub mod outfence;
 pub mod profile;
 pub mod releasefence;
 
 pub use profile::DriverProfile;
+
+use blend::Dumb;
 
 use std::collections::VecDeque;
 use std::io;
@@ -41,13 +48,13 @@ use std::time::{Duration, Instant};
 
 use composition_core::limits::{MAX_FORMATS, MAX_OUTPUTS, MAX_PLANES};
 use composition_core::{
-    Assignment, BackendError, BackendEvent, BlendMode, BufferId, BufferInfo, Capabilities,
-    DisplayBackend, FormatModifier, Frame, Modifier, OutputCaps, OutputId, PixelFormat, Plan,
-    PlaneCaps, PlaneId, PlaneKind, ReadyToken, ScaleLimits, Size, SubmissionId, Zpos, ALPHA_OPAQUE,
+    Assignment, BackendError, BackendEvent, BlendError, BlendMode, BlendOp, BufferId, BufferInfo,
+    Capabilities, DisplayBackend, FormatModifier, Frame, Modifier, OutputCaps, OutputId,
+    PixelFormat, Plan, PlaneCaps, PlaneId, PlaneKind, ReadyToken, ScaleLimits, Size, SubmissionId,
+    Zpos, ALPHA_OPAQUE,
 };
 use drm::buffer::{DrmFourcc, DrmModifier, PlanarBuffer};
 use drm::control::atomic::AtomicModeReq;
-use drm::control::dumbbuffer::DumbBuffer;
 use drm::control::{
     connector, crtc, framebuffer, plane, property, AtomicCommitFlags, Device as ControlDevice,
     Event, FbCmd2Flags, Mode,
@@ -247,7 +254,7 @@ struct OutputEntry {
 struct BufferEntry {
     id: BufferId,
     framebuffer: framebuffer::Handle,
-    dumb: Option<DumbBuffer>,
+    dumb: Option<Dumb>,
 }
 
 struct ImportedBuffer {
@@ -660,7 +667,7 @@ impl DrmBackend {
         if self.buffers.iter().any(|b| b.id == entry.id) {
             let _ = self.card.destroy_framebuffer(entry.framebuffer);
             if let Some(dumb) = entry.dumb {
-                let _ = self.card.destroy_dumb_buffer(dumb);
+                let _ = self.card.destroy_dumb_buffer(dumb.buffer);
             }
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -775,7 +782,7 @@ impl DrmBackend {
         self.insert_buffer(BufferEntry {
             id: buffer,
             framebuffer,
-            dumb: Some(dumb),
+            dumb: Some(Dumb::new(dumb)),
         })
     }
 
@@ -812,8 +819,9 @@ impl DrmBackend {
                 "imported buffers cannot be exported",
             )
         })?;
+        dumb.export();
         self.card
-            .buffer_to_prime_fd(drm::buffer::Buffer::handle(dumb), FLAGS)
+            .buffer_to_prime_fd(drm::buffer::Buffer::handle(&dumb.buffer), FLAGS)
     }
 
     /// Gives `draw` the pixels of a dumb buffer and its pitch in bytes.
@@ -831,8 +839,9 @@ impl DrmBackend {
             .dumb
             .as_mut()
             .ok_or_else(|| invalid("not a dumb buffer"))?;
-        let pitch = drm::buffer::Buffer::pitch(dumb) as usize;
-        let mut mapping = self.card.map_dumb_buffer(dumb)?;
+        dumb.changes();
+        let pitch = drm::buffer::Buffer::pitch(&dumb.buffer) as usize;
+        let mut mapping = self.card.map_dumb_buffer(&mut dumb.buffer)?;
         Ok(draw(mapping.as_mut(), pitch))
     }
 
@@ -851,7 +860,7 @@ impl DrmBackend {
         self.release_fences.forget_buffer(buffer);
         self.card.destroy_framebuffer(entry.framebuffer)?;
         if let Some(dumb) = entry.dumb {
-            self.card.destroy_dumb_buffer(dumb)?;
+            self.card.destroy_dumb_buffer(dumb.buffer)?;
         }
         Ok(())
     }
@@ -1467,6 +1476,39 @@ impl DisplayBackend for DrmBackend {
             output.overdue = false;
         }
         Ok(())
+    }
+
+    /// Dumb buffers of the formats [`composition_blend::supports`] names.
+    fn can_blend(&self, target: BufferId, op: &BlendOp) -> bool {
+        let dumb = |id| self.buffers.iter().find(|b| b.id == id)?.dumb.as_ref();
+        match (dumb(target), dumb(op.source)) {
+            (Some(to), Some(from)) => target != op.source && to.takes(from),
+            _ => false,
+        }
+    }
+
+    fn blend(&mut self, target: BufferId, op: &BlendOp) -> Result<u32, BlendError> {
+        let find = |id| {
+            self.buffers
+                .iter()
+                .position(|b| b.id == id)
+                .ok_or(BlendError::UnknownBuffer(id))
+        };
+        let (to, from) = (find(target)?, find(op.source)?);
+        if to == from {
+            return Err(BlendError::Unsupported);
+        }
+        let (low, high) = self.buffers.split_at_mut(to.max(from));
+        let (first, second) = (&mut low[to.min(from)].dumb, &mut high[0].dumb);
+        let (to, from) = if to < from {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        match (to, from) {
+            (Some(to), Some(from)) => to.blend(&self.card, from, op),
+            _ => Err(BlendError::Unsupported),
+        }
     }
 
     fn waits_for_readiness(&self) -> bool {

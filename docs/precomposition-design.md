@@ -7,10 +7,11 @@ then scanning that buffer out on one plane. Tags: **read from source** means
 stated by this repository's code or documents; **inferred** means concluded
 from them.
 
-**Status:** step 1 of §8 (the core, `crates/composition-core/src/precompose.rs`,
-with `composition-fake`) is implemented and tested on the host. No backend
-in this repository blends pixels yet, the C API does not offer it, and
-nothing has run on a board or been measured.
+**Status:** steps 1 to 3 of §8 are implemented: the core
+(`crates/composition-core/src/precompose.rs`), the blend
+(`crates/composition-blend`) and `composition-drm` for dumb buffers, tested on
+the host and against vkms. The C API does not offer it yet, and nothing has
+run on a board or been measured.
 
 This is the extension point that SoW §2 asks for ("specify extension points
 first") and that SoW §5.3 asks the i.MX8M Plus Route 3 to inform. It
@@ -225,7 +226,7 @@ calls `blend` once per layer, bottom to top; it returns the pixels written.
 
 ### 6.2 Reference implementation
 
-A new `no_std`, allocation-free crate, `composition-blend`, works on pixel
+The `no_std`, allocation-free crate `composition-blend` works on pixel
 slices with a stride and holds:
 
 - the blend itself for the formats of §4.2, in integer arithmetic, exact to
@@ -235,8 +236,12 @@ slices with a stride and holds:
   runs, so its cost follows the covered area, not the layer's rectangle.
   The map is rebuilt for the rectangles the source's producer reports as
   changed (damage), or entirely when no damage is given;
-- the ranges of the destination that were read and written, which the
+- the runs of pixels a blend reads and writes (`spans`), which the
   platform uses for cache invalidation before and cleaning after.
+
+`composition-drm` builds the map of a source at its first blend and drops it
+when the source is drawn again. It keeps none for a buffer whose descriptor
+was exported, because that memory can change without the backend knowing.
 
 The source's damage limits the work of updating the map only. The blend
 itself always covers every set run, because the destination is a fresh
@@ -265,12 +270,13 @@ MCU backend through its own addresses and cache operations.
    offered for two frames, a producer that does not redraw, an overlay that
    has changed since the blend. **Done** (`tests/precompose.rs`).
 2. `composition-blend`: the blend and the coverage map, with tests against a
-   floating-point reference over random pixels and rectangles.
+   floating-point reference over random pixels and rectangles. **Done.**
 3. `composition-drm`: `blend` over mapped dumb buffers. vkms
    test in the VM: the CRC of a frame presented with a composition equals
    the CRC of the same picture rendered flat into one buffer. That test
    checks the blend's pixels; it is not, and is not reported as, a hardware
-   composition result.
+   composition result. **Done**
+   (`layers_without_a_plane_are_blended_into_the_layer_beneath`).
 4. `composition-ffi`: the flag, the mask and C functions for `can_blend` and
    `blend`, in step with
    `composition_engine.h` and `ce_abi_check`.

@@ -67,6 +67,7 @@ What is known about each display controller, and how it is known, is in
 | `crates/composition-drm` | Linux DRM/KMS atomic backend; reports the capabilities of whatever device or lease descriptor it is given, validates with `TEST_ONLY`. |
 | `crates/composition-fd` | Owns the `sync_file` descriptors that DRM out-fences hand back, and the fence sources used in tests. |
 | `crates/composition-trace` | `no_std` text format (`CETRACE v=1`) for engine traces: formatter, strict parser and sink. |
+| `crates/composition-blend` | `no_std` software blend of one layer into another's buffer, for frames with more layers than planes ([design](docs/precomposition-design.md)). Not hardware composition. |
 | `crates/composition-ffi` | C ABI of the engine, with the backend supplied by C; header `crates/composition-ffi/include/composition_engine.h`. |
 | `crates/composition-ffi-staticlib` | The same C ABI as the static library `libcomposition_engine.a`, for C programs and bare-metal firmware. |
 | `backends/twoplane` | Backend for a display driver with two planes on one output, written in C (`ce_twoplane.c`), with its host tests. |
