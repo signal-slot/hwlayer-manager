@@ -1,8 +1,10 @@
 # `galcore` preflight and kill -9 orphan release on armadillo-x2 (i.MX 8M Plus, galcore, imx-drm), observed 2026-12-22
 
-Plan #481, item `x2-galcore-preflight`, following §4, §7.1 and §7.3 of
-[`vendor-fence-board-runbook.md`](vendor-fence-board-runbook.md). **This page is a preflight
-only.** It opens `/dev/galcore` as the `galcore` fence source, runs the source's self-test, and
+Plan #481, items `x2-galcore-preflight` and `x2-galcore-fences`, following §4, §5, §7.1 and §7.3
+of [`vendor-fence-board-runbook.md`](vendor-fence-board-runbook.md). **The first part of this page
+is a preflight** (below, up to the end state of the preflight); the F1–F4 run of item
+`x2-galcore-fences` is the section "F1–F4 run" at the end, and its verdicts replace the preflight
+placeholders. The preflight opens `/dev/galcore` as the `galcore` fence source, runs the source's self-test, and
 runs the kill -9 recovery test of runbook §7.3. It makes no display commit, does not open a DRM
 card, takes no DRM master and uses no display-guard. F1–F4 are not run here: they belong to item
 `x2-galcore-fences`, which extends this page (preflight section below).
@@ -17,7 +19,7 @@ completion time.
 All board results are observed 2026-12-22 (board `date -u` 22:57Z to 22:58Z) over ssh as root,
 on the running Armadillo Base OS, unless tagged otherwise.
 
-**Short result (observed 2026-12-22).**
+**Short result (observed 2026-12-22).** F1–F4 under `galcore` (last section): F1, F2, F3b and F4 FAIL in the harness's two-layer frame planning (`imx-drm` has one plane per CRTC), before any fence was attached; F3a BLOCKED; nothing PASSed. Preflight:
 
 - `FENCE-SOURCE galcore reason=opened` in all three preflight runs, exit 0 each. Detected ABI
   `nxp-6.4.11` (`VERSION` reply 6.4.11 build 1190909, `hw_type=2`), as design §4.2 expected.
@@ -187,23 +189,113 @@ What this says, and what it does not:
 
 ## Scenario verdicts
 
-The fence scenarios were not run in this preflight, so all five are BLOCKED with that reason.
-They are placeholders for item `x2-galcore-fences` and are not display results.
+Every VERDICT and SUMMARY line, verbatim from the `fences` run of the section "F1–F4 run"
+(`harness-fences.log`, observed 2026-12-22). The preflight placeholders are replaced.
 
 ```
-VERDICT fence-hold BLOCKED not run: galcore preflight only, F1 belongs to item x2-galcore-fences
-VERDICT fence-signal BLOCKED not run: galcore preflight only, F2 belongs to item x2-galcore-fences
-VERDICT fence-error BLOCKED not run: galcore preflight only; galcore cannot error a fence (read from source), so F3a is expected to stay BLOCKED
-VERDICT fence-badfd BLOCKED not run: galcore preflight only, F3b belongs to item x2-galcore-fences
-VERDICT fence-timeout BLOCKED not run: galcore preflight only, F4 belongs to item x2-galcore-fences
+VERDICT fence-hold FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+VERDICT fence-signal FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+VERDICT fence-error BLOCKED no fence source that can signal an error
+VERDICT fence-badfd FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+VERDICT fence-timeout FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+SUMMARY passed=0 failed=4 blocked=1
 ```
 
-`inferred`: with `reason=opened` as root and a working release by id, the `x2-galcore-fences` run
-can take `--fence-source galcore` on `imx-drm` (`card1` today), and F1, F2 and F4 can run as
-user-signal (software) results instead of BLOCKED `no fence source`. Whether LCDIF under `imx-drm`
-waits on these fences is `not measured`.
+F1, F2, F3b and F4 are FAIL **before any fence is attached**, in the harness's own frame planning:
+the harness's frames use two layers and the `imx-drm` output has one plane (see the next section).
+These FAILs are not a result about `galcore`, `LCDIF` or `IN_FENCE_FD` (inferred from the log: no
+commit was made). F3a is BLOCKED as expected. No scenario PASSed.
 
-## End state (observed 2026-12-22, over ssh only)
+## F1–F4 run (item `x2-galcore-fences`, observed 2026-12-22)
+
+`galcore` is a Vivante user signal wrapped as a native fence, **not a producer** and not a GPU job
+fence (`read from source`). Any PASS here would have been a user-signal (software) result about
+the display driver's in-fence handling, not GPU completion. There was no PASS. This is
+**portability evidence only**; it counts toward none of M1, M2 or M3.
+
+Commit `ea6b7fc6f8941120b65f955e2639f1ca7c982f79`, built with `scripts/cross-aarch64.sh --locked -p
+composition-drm-harness --bin drm-harness`: 2299952 bytes, sha256
+`c36f4205918e2962ef005aae5d8a5b06b82c78b51d30f314d23b2c7664359474`, equal on the host and on the
+board after the copy (observed 2026-12-22; the same bytes as the preflight's binary). Board `date
+-u` 23:32:09Z to 23:32:44Z, root over ssh, in one `mktemp -d` work directory (`<dir>`) under `/tmp`.
+
+Preflight result used: the orphan release by id worked on this board (above), so the F1–F4 run was
+allowed (runbook §7). No `kill -9` was sent in this run.
+
+Board state before (observed 2026-12-22): `card1` is `imx-drm`, `card0` is `galcore`; `HDMI-A-1`
+`connected` at 1920x1080 (the NanoKVM sink; on 2026-12-12 both connectors were `disconnected`) and
+`LVDS-1` `disconnected`; no compositor and no `weston`, sway, cage or X process; no holder of
+`/dev/galcore` or `/dev/dri/card*`; services as in the preflight (OpenRC, no display service).
+`fence-caps` on `card1` (exit 0, `fence-caps.txt`): planes 32 and 35 `IN_FENCE_FD yes`, CRTCs 34 and
+37 `OUT_FENCE_PTR yes`, as on 2026-12-12.
+
+Command (inside display-guard, state file under `/tmp`):
+
+```
+./display-guard.sh run --drm-master <dir>/guard-fences.state -- \
+  ./drm-harness --device /dev/dri/card1 --connector HDMI-A-1 --profile generic \
+  --fence-source galcore --hold-ms 5000 --trace <dir>/trace-fences.log fences
+```
+
+Exit 1 (four FAIL, one BLOCKED), observed 2026-12-22. Harness lines (`harness-fences.log`):
+
+```
+DISPLAY-GUARD no-systemd: units not managed
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.027
+session scenario=fences source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes ...
+plane id=32 kind=primary zpos=fixed:0 on_output=no ...
+galcore_fence point=1 signal_id=112
+fence_cleanup signalled_to=1 result=ok
+```
+
+- **Why F1, F2, F3b, F4 FAIL (observed 2026-12-22).** The output has two planes in the harness's
+  list, but only plane 35 (`kind=primary`, `on_output=yes`) can drive `HDMI-A-1`'s CRTC; plane 32
+  belongs to the other CRTC (`on_output=no`). The fenced frames A and B have two layers
+  (`layers=2` in the trace), so the planner refused them: `result=plan.no_plane layer=1
+  reasons=0x401` (OUTPUT | IN_USE) four times (`trace-fences.log`). `LCDIF` has one plane per CRTC
+  and no overlay (read from the `plane` lines). The harness has no one-layer form of these
+  scenarios on this commit (read from `--help`: the scenarios and options list no layer count), so
+  the in-fence property was never set and no commit was made (`trace-check`: `validate 4`,
+  `commit 0`).
+- **galcore side (observed 2026-12-22).** The source opened and its self-test passed
+  (`release_ms=0.027`, in the range of the preflight's 0.029 to 0.030). One `galcore_fence` record
+  was printed (`signal_id=112`, printed just before the F3a line; that it comes from F3a's source check is inferred from the log order) and `fence_cleanup signalled_to=1
+  result=ok` released it: nothing was left orphaned. No `galcore_fence` record exists for F1, F2
+  or F4 because they never reached fence creation.
+- **F3a** BLOCKED as expected (`read from source`: `galcore` cannot signal an error; the preflight
+  said so).
+- **F3b** needs no fence source, but the harness builds frame A first, which hit the same planner
+  refusal; the bad-fd refusals were not tried (not measured on this board).
+- **What would unblock F1/F2/F4 (inferred, not done).** A harness frame with one layer, or a board
+  with an overlay plane on the CRTC. Both are code or hardware changes outside this item; the
+  planner reason is the engine's, so the engine's frame model, not `galcore`, is the limit. No
+  code was changed here.
+- `display-guard`: `DISPLAY-GUARD no-systemd: units not managed` before and after (the board
+  runs OpenRC; nothing to stop or restore).
+- `trace-check` on the board (`trace-check.txt`, exit 0): `lines 5`, `hdr 1`, `validate 4`, every
+  other count 0. `scripts/check-fence-order.sh` on the host (`check-fence-order.txt`): exit 1,
+  `no FENCE-SIGNAL line`, `total=0`: there was no signal to order, so this is "not applicable", not a
+  violation.
+- Kernel log: 424 lines before and after, no new line (`dmesg-fences.txt`).
+- Screen: one KVM still after the run (`kvm-after-run-fbcon.jpg`, observed 2026-12-22): the kernel
+  console (fbcon) text of the board's boot log on the HDMI output. No harness frame was ever
+  committed, so there is no frame A or B picture. A `fence-hold` run for stills was not made: it
+  would hit the same planner refusal (inferred).
+
+Not measured: whether LCDIF under `imx-drm` waits on a `galcore` fence (F1, F2, F4 did not run);
+the bad-fd refusals on this board with this harness; non-root use.
+
+## End state of the F1–F4 run (observed 2026-12-22, over ssh only)
+
+`end-state.txt`: work directory removed and `/tmp` as before; no `drm-harness` process and no
+holder of `/dev/galcore` or the DRM cards; same boot id and no reboot; 424 kernel-log lines before
+and after; `HDMI-A-1` `connected` and `enabled` as before; no display service existed to restore
+(display-guard `no-systemd`), and the fbcon console is what the KVM shows. Board `date -u` 23:32:44Z.
+
+## End state of the preflight (observed 2026-12-22, over ssh only)
 
 - The board work directory was removed. `ls /tmp` after equals `ls /tmp` before
   (`board-tmp-*.txt`).

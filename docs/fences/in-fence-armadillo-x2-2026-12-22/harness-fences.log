@@ -1,0 +1,31 @@
+DISPLAY-GUARD no-systemd: units not managed
+harness version=0.1.0 scenario=fences args="--device /dev/dri/card1 --connector HDMI-A-1 --profile generic --fence-source galcore --hold-ms 5000 --trace <dir>/trace-fences.log fences"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.027
+FENCE-WRITEBACK absent (not used)
+plane 32: IN_FENCE_FD yes
+plane 35: IN_FENCE_FD yes
+crtc 34: OUT_FENCE_PTR yes
+crtc 37: OUT_FENCE_PTR yes
+session scenario=fences source=master device=/dev/dri/card1 driver=imx-drm master=yes profile=generic producers=local
+output index=0 id=37 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+plane id=35 kind=primary zpos=fixed:0 on_output=yes alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+plane id=32 kind=primary zpos=fixed:0 on_output=no alpha=false blend_mask=2 scaling=false formats=XR24,AR24,RG16,XB24,AB24,AR15,XR15
+step label=fence-hold-a expect="frame A: red rectangle over green full screen" t_ns=2747247728873
+error scenario=fence-hold message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT fence-hold FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+step label=fence-signal-a expect="frame A: red rectangle over green full screen" t_ns=2747264071096
+error scenario=fence-signal message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT fence-signal FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+galcore_fence point=1 signal_id=112
+VERDICT fence-error BLOCKED no fence source that can signal an error
+step label=fence-badfd-a expect="frame A: red rectangle over green full screen" t_ns=2747280832700
+error scenario=fence-badfd message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT fence-badfd FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+step label=fence-timeout-a expect="frame A: red rectangle over green full screen" t_ns=2747297461052
+error scenario=fence-timeout message="validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })"
+VERDICT fence-timeout FAIL validate: Plan(NoPlane { layer: 1, reasons: OUTPUT | IN_USE })
+fence_cleanup signalled_to=1 result=ok
+SUMMARY passed=0 failed=4 blocked=1
+trace lines=5 failed=0
+DISPLAY-GUARD no-systemd: units not managed
