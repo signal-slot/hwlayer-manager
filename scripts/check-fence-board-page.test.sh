@@ -63,6 +63,18 @@ mkpage "$P" vgem; run "$P"; check "vgem PASS with sentence" 0 '^ok$'
 mkpage "$P" vgem "" BLOCKED; sed -i '/not a producer/d' "$P"
 sed -i 's/fence-signal PASS/fence-signal FAIL/' "$P"
 run "$P"; check "vgem no PASS needs no sentence" 0 '^ok$'
+mkpage "$P" pvr-sw; sed -i '/not a producer/d' "$P"
+run "$P"; check "pvr-sw PASS without sentence" 1 'FENCE-SOURCE pvr-sw but no sentence "not a producer"'
+mkpage "$P" pvr-sw; run "$P"; check "pvr-sw PASS with sentence" 0 '^ok$'
+mkpage "$P" pvr-sw "" BLOCKED; sed -i '/not a producer/d' "$P"
+sed -i 's/fence-signal PASS/fence-signal FAIL/' "$P"
+run "$P"; check "pvr-sw no PASS needs no sentence" 0 '^ok$'
+mkpage "$P" galcore; sed -i '/not a producer/d' "$P"
+run "$P"; check "galcore PASS without sentence" 1 'FENCE-SOURCE galcore but no sentence "not a producer"'
+mkpage "$P" galcore; run "$P"; check "galcore PASS with sentence" 0 '^ok$'
+mkpage "$P" galcore "" BLOCKED; sed -i '/not a producer/d' "$P"
+sed -i 's/fence-signal PASS/fence-signal FAIL/' "$P"
+run "$P"; check "galcore no PASS needs no sentence" 0 '^ok$'
 mkpage "$P" "none"; sed -i '/not a producer/d' "$P"
 run "$P"; check "none PASS needs no sentence" 0 '^ok$'
 

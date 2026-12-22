@@ -418,6 +418,8 @@ for f in "$@"; do
         l = tolower($0)
         if (l ~ /sw_sync/) hsrc = hsrc ? hsrc : "sw_sync"
         if (l ~ /vgem/) hsrc = hsrc ? hsrc : "vgem"
+        if (l ~ /pvr-sw/) hsrc = hsrc ? hsrc : "pvr-sw"
+        if (l ~ /galcore/) hsrc = hsrc ? hsrc : "galcore"
     }
     /portability evidence only/ { port = 1 }
     index($0, "observed " D) && D != "" { obs = 1 }
