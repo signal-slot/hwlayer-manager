@@ -51,6 +51,18 @@
 //! It cannot end a fence with an error on purpose. The safe half is here,
 //! against the [`KcpuDevice`] trait; the raw uAPI is in
 //! `composition_fd::kbase`.
+//!
+//! A sixth source, asked for by name with `--fence-source pvr-sw`, is the
+//! TI `img-rogue` driver `pvrsrvkm` of the Verdin AM62P ([`PvrSwSource`],
+//! `docs/fences/vendor-gpu-fence-sources-design.md` §3). **Its fences are
+//! software counting fences on a `pvrsrvkm` software timeline, not GPU job
+//! fences**: no GPU job, firmware command or Services connection takes
+//! part. The kernel picks each fence's point (1, 2, ...), the harness
+//! advances the timeline one step per `SW_SYNC_INC`, and closing the
+//! timeline's fd signals every fence still pending. No timer ends a fence,
+//! so there is no hold limit, and it cannot end a fence with an error. The
+//! safe half is here, against the [`PvrSwDevice`] trait; the raw uAPI is in
+//! `composition_fd::pvr`.
 
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -65,6 +77,7 @@ pub enum Requested {
     Panthor,
     V3d,
     KbaseKcpu,
+    PvrSw,
     None,
 }
 
@@ -78,9 +91,10 @@ impl Requested {
             "panthor" => Ok(Self::Panthor),
             "v3d" => Ok(Self::V3d),
             "kbase-kcpu" => Ok(Self::KbaseKcpu),
+            "pvr-sw" => Ok(Self::PvrSw),
             "none" => Ok(Self::None),
             other => Err(format!(
-                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none, got '{other}'"
+                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none, got '{other}'"
             )),
         }
     }
@@ -112,6 +126,7 @@ pub enum Choice {
     Panthor,
     V3d,
     KbaseKcpu,
+    PvrSw,
     None { reason: String },
 }
 
@@ -124,7 +139,7 @@ fn none(reason: impl Into<String>) -> Choice {
 /// Picks the `sw_sync` source (for [`Requested::Vgem`] see
 /// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`], for
 /// [`Requested::V3d`] [`choose_v3d`], for [`Requested::KbaseKcpu`]
-/// [`choose_kbase`]). No mount or configuration change is ever implied: an
+/// [`choose_kbase`], for [`Requested::PvrSw`] [`choose_pvr_sw`]). No mount or configuration change is ever implied: an
 /// unavailable sw_sync gives `None` with the reason, also when explicitly
 /// requested.
 pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> Choice {
@@ -142,6 +157,9 @@ pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> C
     }
     if requested == Requested::KbaseKcpu {
         return none("kbase-kcpu-not-tried");
+    }
+    if requested == Requested::PvrSw {
+        return none("pvr-sw-not-tried");
     }
     if !debugfs_mounted {
         return none("debugfs-not-mounted");
@@ -267,6 +285,7 @@ pub fn source_line(choice: &Choice) -> String {
         Choice::Panthor => "FENCE-SOURCE panthor reason=opened".to_string(),
         Choice::V3d => "FENCE-SOURCE v3d reason=opened".to_string(),
         Choice::KbaseKcpu => "FENCE-SOURCE kbase-kcpu reason=opened".to_string(),
+        Choice::PvrSw => "FENCE-SOURCE pvr-sw reason=opened".to_string(),
         Choice::None { reason } => format!("FENCE-SOURCE none reason={reason}"),
     }
 }
@@ -302,7 +321,8 @@ pub trait FenceSource {
     /// A line printed right after `FENCE-SOURCE <name> reason=opened` that
     /// says how the source was set up; `None` (the default: `sw_sync`,
     /// `vgem`, `panthor`) prints nothing (`V3D-SOURCE ...` for `v3d`,
-    /// `KBASE-SOURCE ...` for `kbase-kcpu`).
+    /// `KBASE-SOURCE ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for
+    /// `pvr-sw`).
     fn info_line(&self) -> Option<String> {
         None
     }
@@ -2233,6 +2253,473 @@ pub(crate) mod fake_kbase {
     }
 }
 
+// --- pvr-sw (docs/fences/vendor-gpu-fence-sources-design.md §3, §8.1) ---
+
+/// How long the self-test at open checks that a fresh fence is still
+/// pending (a harness choice, as the kbase and v3d ones).
+pub const PVR_SW_SELF_TEST_HOLD: Duration = Duration::from_millis(50);
+
+/// How long the self-test at open gives a fence to signal after its INC.
+/// The kernel signals inside the ioctl (design §3.4, `read from source`),
+/// so this only covers scheduling (a harness choice; the real time is
+/// `release_ms`, not measured before the first board run).
+pub const PVR_SW_RELEASE_WAIT: Duration = Duration::from_millis(100);
+
+/// What looking for, opening and self-testing the `pvrsrvkm` render node
+/// gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PvrSwState {
+    /// No render node whose driver is `pvrsrvkm`.
+    NotPresent,
+    /// Looking for the node failed (sysfs could not be read).
+    LookupError(io::ErrorKind),
+    /// Opening the node failed; `PermissionDenied` has its own reason.
+    OpenError(io::ErrorKind),
+    /// `SRVKM_INIT{SYNC}` or `FORCE_SW_ONLY` answered `ENOTTY` or `EINVAL`:
+    /// the module has no native sync (design §8.1).
+    NoNativeSync,
+    /// A setup step failed otherwise (`sync-init`, `force-sw-only`,
+    /// `create`, `inc`).
+    SetupFailed(composition_fd::pvr::SetupStep),
+    /// The self-test failed: `hold`, `release` or `status`.
+    SelfTestFailed(&'static str),
+    /// The node opened and the self-test held, released and signalled a
+    /// fence.
+    Opened,
+}
+
+/// Picks the `pvr-sw` source. Every state but [`PvrSwState::Opened`] is no
+/// source, with the reason of design §8.1; nothing is loaded, mounted or
+/// configured to make one.
+pub fn choose_pvr_sw(state: PvrSwState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        PvrSwState::Opened => Choice::PvrSw,
+        PvrSwState::NotPresent => none("pvr-sw-not-present"),
+        PvrSwState::LookupError(k) => none(format!("pvr-sw-lookup-failed-{}", kind(k))),
+        PvrSwState::OpenError(io::ErrorKind::PermissionDenied) => none("pvr-sw-permission-denied"),
+        PvrSwState::OpenError(k) => none(format!("pvr-sw-open-failed-{}", kind(k))),
+        PvrSwState::NoNativeSync => none("pvr-sw-no-native-sync"),
+        PvrSwState::SetupFailed(step) => none(format!("pvr-sw-setup-failed-{}", step.as_str())),
+        PvrSwState::SelfTestFailed(what) => none(format!("pvr-sw-self-test-failed-{what}")),
+    }
+}
+
+/// Looks for the `pvrsrvkm` render node with `find` and opens it with
+/// `open` (on the board [`open_pvr_sw_device`] and the self-test); never
+/// loads, mounts or configures anything. Returns the choice and, if it
+/// opened, what `open` gave.
+pub fn open_pvr_sw<S>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&std::path::Path) -> Result<S, PvrSwState>,
+) -> (Choice, Option<S>) {
+    let state = match find() {
+        Ok(None) => PvrSwState::NotPresent,
+        Err(e) => PvrSwState::LookupError(e.kind()),
+        Ok(Some(path)) => match open(&path) {
+            Ok(device) => return (choose_pvr_sw(PvrSwState::Opened), Some(device)),
+            // An opener that says "opened" without a device is no source.
+            Err(PvrSwState::Opened) => PvrSwState::NotPresent,
+            Err(state) => state,
+        },
+    };
+    (choose_pvr_sw(state), None)
+}
+
+/// The state a failed step of [`composition_fd::pvr::SwTimeline`] stops at:
+/// `open` is `pvr-sw-permission-denied` or `pvr-sw-open-failed-<kind>`,
+/// `ENOTTY`/`EINVAL` at `sync-init` or `force-sw-only` is
+/// [`PvrSwState::NoNativeSync`], every other failure
+/// [`PvrSwState::SetupFailed`] with its step.
+pub fn pvr_sw_state_of(error: &composition_fd::pvr::SetupError) -> PvrSwState {
+    use composition_fd::pvr::SetupStep as S;
+    match error.step {
+        S::Open => PvrSwState::OpenError(error.source.kind()),
+        _ if error.is_no_native_sync() => PvrSwState::NoNativeSync,
+        step => PvrSwState::SetupFailed(step),
+    }
+}
+
+/// One `pvrsrvkm` software timeline (design §3.2): the real
+/// [`composition_fd::pvr::SwTimeline`] on the board, a fake in the tests.
+/// Dropping it closes its fd, which signals every fence still pending on
+/// it (`L/pvr_sync_file.c:200-233`, `read from source`).
+pub trait PvrSwDevice {
+    /// `SW_SYNC_CREATE_FENCE`: the point the kernel gave the new fence (the
+    /// timeline's next value, from 1) and its `sync_file`.
+    fn create(&mut self) -> io::Result<(u64, OwnedFd)>;
+    /// `SW_SYNC_INC`: advances the timeline by one and returns the new
+    /// current value. With nothing pending the kernel answers `EPERM` and
+    /// logs a `pr_err`, so the source never calls it then.
+    fn inc(&mut self) -> io::Result<u64>;
+    /// Waits up to `wait` for `fence` to end and returns its `sync_file`
+    /// status (1 signalled, negative an error, 0 still pending). The default
+    /// polls the fd and reads the status with
+    /// `composition_fd::sync_file::file_info`.
+    fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<i32> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        Ok(composition_fd::sync_file::file_info(fence)?.status)
+    }
+}
+
+impl PvrSwDevice for composition_fd::pvr::SwTimeline {
+    fn create(&mut self) -> io::Result<(u64, OwnedFd)> {
+        composition_fd::pvr::SwTimeline::create(self)
+    }
+    fn inc(&mut self) -> io::Result<u64> {
+        composition_fd::pvr::SwTimeline::inc(self)
+    }
+}
+
+/// Opens one software timeline on the `pvrsrvkm` render node `path`
+/// ([`composition_fd::pvr::SwTimeline::open`]: a fresh fd, read-write,
+/// `SRVKM_INIT{SYNC}`, `FORCE_SW_ONLY`). The opener the board's
+/// `--fence-source pvr-sw` hands to [`PvrSwSource::self_tested`], once for
+/// the source and once for the self-test (`crate::fences::open_pvr_sw_source`).
+pub fn open_pvr_sw_device(
+    path: &std::path::Path,
+) -> Result<composition_fd::pvr::SwTimeline, PvrSwState> {
+    composition_fd::pvr::SwTimeline::open(path).map_err(|e| pvr_sw_state_of(&e))
+}
+
+/// The self-test at open (design §8.1), on a timeline of its own: one fence
+/// must be the timeline's point 1, still pending after
+/// [`PVR_SW_SELF_TEST_HOLD`], and after one INC (which must report 1) end
+/// with status 1 within [`PVR_SW_RELEASE_WAIT`]. Returns the time from just
+/// before the INC to the status read. The caller closes the timeline. A
+/// create that fails is `pvr-sw-setup-failed-create`; a wrong point or a
+/// fence that is not pending is `hold`, an INC that fails or reports
+/// another value or a fence still pending after it is `release`, and an
+/// error status or a status that cannot be read is `status`.
+pub fn pvr_sw_self_test<D: PvrSwDevice>(timeline: &mut D) -> Result<Duration, PvrSwState> {
+    use composition_fd::pvr::SetupStep;
+    let (point, fence) = timeline
+        .create()
+        .map_err(|_| PvrSwState::SetupFailed(SetupStep::Create))?;
+    if point != 1 {
+        return Err(PvrSwState::SelfTestFailed("hold"));
+    }
+    match timeline.wait_fence(fence.as_fd(), PVR_SW_SELF_TEST_HOLD) {
+        Ok(0) => {}
+        Ok(1) => return Err(PvrSwState::SelfTestFailed("hold")),
+        Ok(_) | Err(_) => return Err(PvrSwState::SelfTestFailed("status")),
+    }
+    let start = Instant::now();
+    match timeline.inc() {
+        Ok(1) => {}
+        Ok(_) | Err(_) => return Err(PvrSwState::SelfTestFailed("release")),
+    }
+    match timeline.wait_fence(fence.as_fd(), PVR_SW_RELEASE_WAIT) {
+        Ok(1) => Ok(start.elapsed()),
+        Ok(0) => Err(PvrSwState::SelfTestFailed("release")),
+        Ok(_) | Err(_) => Err(PvrSwState::SelfTestFailed("status")),
+    }
+}
+
+/// `pvrsrvkm` software-timeline fences as a [`FenceSource`] (design §3.3,
+/// §3.4). **A software counting fence, not a GPU job fence.**
+///
+/// One timeline per source, so the kernel's points are the harness's:
+/// `create(p)` makes the next fence and checks that the kernel gave it `p`
+/// (`InvalidData` otherwise; the fence made is dropped, pending, and the
+/// timeline passes it later). `signal_to(p)` runs INC while the timeline is
+/// below `p`, never past the last point made (an INC with nothing pending
+/// is the kernel's `EPERM` and `pr_err`), and keeps the current value from
+/// INC's reply. [`FenceSource::signal_all`] runs INC to the last point
+/// made, and may run any number of times. Dropping the source closes the
+/// timeline's fd, and the kernel then signals whatever is still pending.
+///
+/// No timer ends a fence ([`FenceSource::hold_limit_ms`] is `None`) and it
+/// cannot end a fence with an error ([`FenceSource::fail`] is the default
+/// `Ok(None)`): F3a stays BLOCKED.
+pub struct PvrSwSource<D: PvrSwDevice> {
+    timeline: D,
+    /// The timeline's current value, as INC last reported it.
+    current: u64,
+    /// The highest point the kernel gave a fence on this timeline.
+    created: u64,
+    /// The point the first fence of this source gets.
+    first_point: u64,
+    /// The self-test's INC-to-status time.
+    release: Duration,
+}
+
+impl<D: PvrSwDevice> PvrSwSource<D> {
+    /// A source on a fresh `timeline` (current value 0, first point 1) with
+    /// the self-test's `release` time; no self-test (the tests).
+    pub fn new(timeline: D, release: Duration) -> Self {
+        Self {
+            timeline,
+            current: 0,
+            created: 0,
+            first_point: 1,
+            release,
+        }
+    }
+
+    /// Opens the source's timeline with `open`, then a second one with
+    /// `open` for the self-test ([`pvr_sw_self_test`]), which is closed
+    /// before this returns (closing signals its fence). The source's own
+    /// timeline is never touched by the self-test, so its first point stays
+    /// 1. The state the open or the self-test stops at, or the source.
+    pub fn self_tested(
+        mut open: impl FnMut() -> Result<D, PvrSwState>,
+    ) -> Result<Self, PvrSwState> {
+        let timeline = open()?;
+        let release = {
+            let mut test = open()?;
+            pvr_sw_self_test(&mut test)?
+        };
+        Ok(Self::new(timeline, release))
+    }
+
+    /// The timeline's current value as last reported.
+    #[cfg(test)]
+    pub fn current(&self) -> u64 {
+        self.current
+    }
+
+    /// Runs INC until the timeline reaches `target`, which must not be past
+    /// the last point made.
+    fn advance_to(&mut self, target: u64) -> io::Result<()> {
+        while self.current < target {
+            let value = self.timeline.inc()?;
+            if value <= self.current {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "pvr-sw: INC reported {value}, not past the current value {}",
+                        self.current
+                    ),
+                ));
+            }
+            self.current = value;
+        }
+        Ok(())
+    }
+}
+
+impl<D: PvrSwDevice> FenceSource for PvrSwSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        let (index, fd) = self.timeline.create()?;
+        // The kernel made this point whatever was asked: teardown passes it.
+        self.created = self.created.max(index);
+        if index != u64::from(point) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "pvr-sw: the kernel gave point {index} where {point} was asked for (the \
+                     timeline picks its points; they must stay dense from 1)"
+                ),
+            ));
+        }
+        Ok(fd)
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.advance_to(u64::from(point).min(self.created))
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.advance_to(self.created)
+    }
+
+    fn info_line(&self) -> Option<String> {
+        Some(pvr_sw_info_line(self.first_point, self.release))
+    }
+}
+
+/// The `PVR-SW-SOURCE` line printed after `FENCE-SOURCE pvr-sw
+/// reason=opened` (design §8.1): the first point of the source's timeline
+/// and the self-test's INC-to-status time.
+pub fn pvr_sw_info_line(first_point: u64, release: Duration) -> String {
+    format!(
+        "PVR-SW-SOURCE first_point={first_point} release_ms={:.3}",
+        release.as_secs_f64() * 1e3
+    )
+}
+
+/// A simulated `pvrsrvkm` driver for the host tests of [`PvrSwSource`]:
+/// every [`fake_pvr::FakePvr`] is one timeline of the shared
+/// [`fake_pvr::Sim`]; fences are one end of a socket pair each, told apart
+/// by inode, and follow the kernel's counting rules (design §3.3): points
+/// from `first_index`, INC by one, `EPERM` with nothing pending, every fence
+/// signalled when its timeline closes.
+#[cfg(test)]
+pub(crate) mod fake_pvr {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    pub const EPERM: i32 = 1;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Call {
+        /// Timeline `t` opened.
+        Open(usize),
+        /// Timeline `t` made a fence at this point.
+        Create(usize, u64),
+        /// Timeline `t` advanced to this value.
+        Inc(usize, u64),
+        /// INC refused with `EPERM` (nothing pending): must never happen.
+        IncRefused(usize),
+        /// Timeline `t` closed.
+        Close(usize),
+    }
+
+    pub struct Timeline {
+        pub next: u64,
+        pub current: u64,
+        pub closed: bool,
+        /// Fences: inode and point.
+        pub fences: Vec<(u64, u64)>,
+    }
+
+    pub struct Sim {
+        pub calls: Vec<Call>,
+        pub timelines: Vec<Timeline>,
+        /// The point the first fence of a timeline gets (1 in the kernel).
+        pub first_index: u64,
+        /// `create` fails with this errno.
+        pub fail_create: Option<i32>,
+        /// `inc` fails with this errno.
+        pub fail_inc: Option<i32>,
+        /// INC reports this value instead of the new current value.
+        pub inc_reports: Option<u64>,
+        /// INC advances but its fences are not seen to signal.
+        pub inc_unseen: bool,
+        /// Fences read as signalled from the start.
+        pub signals_at_once: bool,
+        /// A signalled fence reads this status instead of 1.
+        pub end_status: i32,
+    }
+
+    impl Default for Sim {
+        fn default() -> Self {
+            Self {
+                calls: Vec::new(),
+                timelines: Vec::new(),
+                first_index: 1,
+                fail_create: None,
+                fail_inc: None,
+                inc_reports: None,
+                inc_unseen: false,
+                signals_at_once: false,
+                end_status: 1,
+            }
+        }
+    }
+
+    impl Sim {
+        /// Whether fence `ino` reads as signalled.
+        pub fn signalled(&self, ino: u64) -> Option<bool> {
+            self.timelines.iter().find_map(|t| {
+                t.fences
+                    .iter()
+                    .find(|(i, _)| *i == ino)
+                    .map(|(_, p)| t.closed || *p <= t.current)
+            })
+        }
+        /// Timelines not closed.
+        pub fn open_timelines(&self) -> Vec<usize> {
+            (0..self.timelines.len())
+                .filter(|&t| !self.timelines[t].closed)
+                .collect()
+        }
+    }
+
+    /// One open timeline of the simulated driver.
+    pub struct FakePvr {
+        pub sim: Rc<RefCell<Sim>>,
+        pub id: usize,
+    }
+
+    /// The simulated driver; [`open`] opens timelines on it.
+    pub fn new(sim: Sim) -> Rc<RefCell<Sim>> {
+        Rc::new(RefCell::new(sim))
+    }
+
+    /// Opens a new timeline (`SwTimeline::open`).
+    pub fn open(sim: &Rc<RefCell<Sim>>) -> FakePvr {
+        let mut s = sim.borrow_mut();
+        let id = s.timelines.len();
+        let next = s.first_index;
+        s.timelines.push(Timeline {
+            next,
+            current: next - 1,
+            closed: false,
+            fences: Vec::new(),
+        });
+        s.calls.push(Call::Open(id));
+        FakePvr {
+            sim: Rc::clone(sim),
+            id,
+        }
+    }
+
+    pub fn ino(fd: BorrowedFd<'_>) -> u64 {
+        rustix::fs::fstat(fd).expect("fstat").st_ino
+    }
+
+    impl Drop for FakePvr {
+        fn drop(&mut self) {
+            let mut s = self.sim.borrow_mut();
+            // The last close force-completes every pending fence.
+            s.timelines[self.id].closed = true;
+            s.calls.push(Call::Close(self.id));
+        }
+    }
+
+    impl PvrSwDevice for FakePvr {
+        fn create(&mut self) -> io::Result<(u64, OwnedFd)> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(errno) = s.fail_create {
+                return Err(io::Error::from_raw_os_error(errno));
+            }
+            let (fd, _) = std::os::unix::net::UnixStream::pair()?;
+            let fd = OwnedFd::from(fd);
+            let t = &mut s.timelines[self.id];
+            let point = t.next;
+            t.next += 1;
+            t.fences.push((ino(fd.as_fd()), point));
+            s.calls.push(Call::Create(self.id, point));
+            Ok((point, fd))
+        }
+        fn inc(&mut self) -> io::Result<u64> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(errno) = s.fail_inc {
+                return Err(io::Error::from_raw_os_error(errno));
+            }
+            let t = &mut s.timelines[self.id];
+            if t.current == t.next - 1 {
+                s.calls.push(Call::IncRefused(self.id));
+                return Err(io::Error::from_raw_os_error(EPERM));
+            }
+            t.current += 1;
+            let value = t.current;
+            s.calls.push(Call::Inc(self.id, value));
+            Ok(s.inc_reports.unwrap_or(value))
+        }
+        fn wait_fence(&self, fence: BorrowedFd<'_>, _wait: Duration) -> io::Result<i32> {
+            let s = self.sim.borrow();
+            let signalled = s
+                .signalled(ino(fence))
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            if s.signals_at_once || (signalled && !s.inc_unseen) {
+                Ok(s.end_status)
+            } else {
+                Ok(0)
+            }
+        }
+    }
+}
+
 /// A simulated v3d device for the host tests of [`V3dSource`] and the
 /// `v3d-probe`: jobs are told apart by the inode of their `sync_file`
 /// stand-in (one end of a socket pair), a job's chain runs out after
@@ -2508,7 +2995,7 @@ mod tests {
         for bad in ["VGEM", "vgem0", "v3d0"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains("auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none"),
                 "{e}"
             );
         }
@@ -2755,7 +3242,9 @@ mod tests {
         for bad in ["PANTHOR", "panthor0", "panfrost", "mali", "gpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none"
+                ),
                 "{e}"
             );
         }
@@ -3186,7 +3675,9 @@ mod tests {
         for bad in ["V3D", "v3d0", "vc4", "broadcom"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none"
+                ),
                 "{e}"
             );
         }
@@ -3734,7 +4225,9 @@ mod kbase_tests {
         for bad in ["kbase", "KBASE-KCPU", "kbase_kcpu", "mali", "kcpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none"
+                ),
                 "{e}"
             );
         }
@@ -4213,6 +4706,497 @@ mod kbase_tests {
         assert_eq!(
             kbase_hold_limit_ms(kbase_live_timeout_ms(t(4000, Some(false)))),
             9000
+        );
+    }
+}
+
+/// Host tests of the `pvr-sw` source with the simulated driver (no
+/// `pvrsrvkm` here; design §8.1).
+#[cfg(test)]
+mod pvr_sw_tests {
+    use super::fake_pvr::{self, Call, FakePvr, Sim, EPERM};
+    use super::*;
+    use composition_fd::pvr::{SetupError, SetupStep};
+    use std::cell::RefCell;
+    use std::path::{Path, PathBuf};
+    use std::rc::Rc;
+
+    const ENOTTY: i32 = 25;
+    const EINVAL: i32 = 22;
+
+    fn source(sim: Sim) -> (PvrSwSource<FakePvr>, Rc<RefCell<Sim>>) {
+        let sim = fake_pvr::new(sim);
+        let timeline = fake_pvr::open(&sim);
+        (PvrSwSource::new(timeline, Duration::from_micros(250)), sim)
+    }
+
+    fn signalled(sim: &Rc<RefCell<Sim>>, fd: &OwnedFd) -> bool {
+        sim.borrow()
+            .signalled(fake_pvr::ino(fd.as_fd()))
+            .expect("a fence of the sim")
+    }
+
+    fn incs(sim: &Rc<RefCell<Sim>>) -> Vec<u64> {
+        sim.borrow()
+            .calls
+            .iter()
+            .filter_map(|c| match c {
+                Call::Inc(0, v) => Some(*v),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn never_refused(sim: &Rc<RefCell<Sim>>) {
+        assert!(
+            !sim.borrow()
+                .calls
+                .iter()
+                .any(|c| matches!(c, Call::IncRefused(_))),
+            "an INC with nothing pending reached the kernel"
+        );
+    }
+
+    #[test]
+    fn pvr_sw_parses_by_name_only_and_auto_never_picks_it() {
+        assert_eq!(Requested::parse("pvr-sw"), Ok(Requested::PvrSw));
+        for bad in ["pvr", "PVR-SW", "pvr_sw", "pvrsw", "pvrsrvkm", "pvr-sw "] {
+            let e = Requested::parse(bad).unwrap_err();
+            assert!(
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none"
+                ),
+                "{e}"
+            );
+        }
+        // The sw_sync rule never gives pvr-sw, whatever it sees.
+        for requested in [Requested::Auto, Requested::SwSync, Requested::PvrSw] {
+            for node in [NodeState::Opened, NodeState::Missing] {
+                for mounted in [true, false] {
+                    assert_ne!(choose(requested, mounted, node), Choice::PvrSw);
+                }
+            }
+        }
+        assert_eq!(
+            source_line(&choose(Requested::PvrSw, true, NodeState::Opened)),
+            "FENCE-SOURCE none reason=pvr-sw-not-tried"
+        );
+    }
+
+    #[test]
+    fn pvr_sw_choice_reasons() {
+        assert_eq!(choose_pvr_sw(PvrSwState::Opened), Choice::PvrSw);
+        assert_eq!(
+            source_line(&Choice::PvrSw),
+            "FENCE-SOURCE pvr-sw reason=opened"
+        );
+        for (state, reason) in [
+            (PvrSwState::NotPresent, "pvr-sw-not-present"),
+            (
+                PvrSwState::LookupError(io::ErrorKind::NotFound),
+                "pvr-sw-lookup-failed-notfound",
+            ),
+            (
+                PvrSwState::LookupError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-lookup-failed-permissiondenied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-permission-denied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::NotFound),
+                "pvr-sw-open-failed-notfound",
+            ),
+            (PvrSwState::NoNativeSync, "pvr-sw-no-native-sync"),
+            (
+                PvrSwState::SetupFailed(SetupStep::SyncInit),
+                "pvr-sw-setup-failed-sync-init",
+            ),
+            (
+                PvrSwState::SetupFailed(SetupStep::ForceSwOnly),
+                "pvr-sw-setup-failed-force-sw-only",
+            ),
+            (
+                PvrSwState::SetupFailed(SetupStep::Create),
+                "pvr-sw-setup-failed-create",
+            ),
+            (
+                PvrSwState::SelfTestFailed("hold"),
+                "pvr-sw-self-test-failed-hold",
+            ),
+            (
+                PvrSwState::SelfTestFailed("release"),
+                "pvr-sw-self-test-failed-release",
+            ),
+            (
+                PvrSwState::SelfTestFailed("status"),
+                "pvr-sw-self-test-failed-status",
+            ),
+        ] {
+            assert_eq!(
+                source_line(&choose_pvr_sw(state)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+    }
+
+    #[test]
+    fn pvr_sw_setup_errors_map_to_states() {
+        let e = |step, errno| SetupError {
+            step,
+            source: io::Error::from_raw_os_error(errno),
+        };
+        assert_eq!(
+            pvr_sw_state_of(&SetupError {
+                step: SetupStep::Open,
+                source: io::Error::from(io::ErrorKind::PermissionDenied),
+            }),
+            PvrSwState::OpenError(io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(
+            pvr_sw_state_of(&e(SetupStep::Open, ENOTTY)),
+            PvrSwState::OpenError(io::Error::from_raw_os_error(ENOTTY).kind())
+        );
+        for step in [SetupStep::SyncInit, SetupStep::ForceSwOnly] {
+            for errno in [ENOTTY, EINVAL] {
+                assert_eq!(
+                    pvr_sw_state_of(&e(step, errno)),
+                    PvrSwState::NoNativeSync,
+                    "{step} {errno}"
+                );
+            }
+            // EBUSY (a setup ioctl after a sync ioctl) is a setup failure.
+            assert_eq!(pvr_sw_state_of(&e(step, 16)), PvrSwState::SetupFailed(step));
+        }
+        assert_eq!(
+            pvr_sw_state_of(&e(SetupStep::Create, EINVAL)),
+            PvrSwState::SetupFailed(SetupStep::Create)
+        );
+        // The real opener on a path that is not a pvr node.
+        assert_eq!(
+            open_pvr_sw_device(Path::new("/nonexistent/renderD128")).err(),
+            Some(PvrSwState::OpenError(io::ErrorKind::NotFound))
+        );
+    }
+
+    #[test]
+    fn pvr_sw_open_finds_and_opens_or_gives_the_reason() {
+        let mut opened = 0;
+        let (choice, device) = open_pvr_sw(
+            || Ok(None),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0, "nothing opened without a node");
+        let (choice, _) = open_pvr_sw::<()>(
+            || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            |_| Ok(()),
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-lookup-failed-permissiondenied"
+        );
+        let (choice, _) = open_pvr_sw::<()>(
+            || Ok(Some(PathBuf::from("/dev/dri/renderD128"))),
+            |p| {
+                assert_eq!(p, Path::new("/dev/dri/renderD128"));
+                Err(PvrSwState::NoNativeSync)
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-no-native-sync"
+        );
+        let (choice, _) = open_pvr_sw::<()>(
+            || Ok(Some(PathBuf::from("/dev/dri/renderD128"))),
+            |_| Err(PvrSwState::Opened),
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        let (choice, device) =
+            open_pvr_sw(|| Ok(Some(PathBuf::from("/dev/dri/renderD128"))), |_| Ok(7));
+        assert_eq!((choice, device), (Choice::PvrSw, Some(7)));
+    }
+
+    #[test]
+    fn pvr_sw_create_holds_and_signal_to_ends_points_up_to_p_only() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        for f in [&f1, &f2, &f3] {
+            assert!(!signalled(&sim, f), "pending before any INC");
+        }
+        src.signal_to(2).unwrap();
+        assert_eq!(incs(&sim), [1, 2], "one INC per point, in order");
+        assert_eq!(src.current(), 2);
+        assert!(signalled(&sim, &f1) && signalled(&sim, &f2));
+        assert!(!signalled(&sim, &f3), "point 3 still held");
+        // A point already passed advances nothing.
+        src.signal_to(1).unwrap();
+        src.signal_to(2).unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        src.signal_to(3).unwrap();
+        assert!(signalled(&sim, &f3));
+        assert_eq!(incs(&sim), [1, 2, 3]);
+        never_refused(&sim);
+        assert_eq!(src.hold_limit_ms(), None, "no timer ends a pvr-sw fence");
+    }
+
+    #[test]
+    fn pvr_sw_never_advances_past_the_last_point_made() {
+        let (mut src, sim) = source(Sim::default());
+        // Nothing made: no INC at all.
+        src.signal_to(5).unwrap();
+        src.signal_all().unwrap();
+        assert!(incs(&sim).is_empty());
+        let _f1 = src.create(1).unwrap();
+        let _f2 = src.create(2).unwrap();
+        // Asked for 7, the timeline stops at 2.
+        src.signal_to(7).unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        src.signal_to(u32::MAX).unwrap();
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        never_refused(&sim);
+        // The guard's next point still lines up with the kernel's.
+        let f3 = src.create(3).unwrap();
+        src.signal_to(3).unwrap();
+        assert!(signalled(&sim, &f3));
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_a_kernel_point_other_than_asked_is_invalid_data() {
+        // A timeline whose first point is not 1 (not the kernel's rule).
+        let (mut src, sim) = source(Sim {
+            first_index: 3,
+            ..Sim::default()
+        });
+        let e = src.create(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+        assert!(
+            e.to_string()
+                .contains("the kernel gave point 3 where 1 was asked for"),
+            "{e}"
+        );
+        // The fence the kernel made is passed at teardown, nothing more.
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [3]);
+        never_refused(&sim);
+        // Asking for a point out of order is refused the same way.
+        let (mut src, sim) = source(Sim::default());
+        let _f1 = src.create(1).unwrap();
+        assert_eq!(
+            src.create(5).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_keeps_the_current_value_from_incs_reply() {
+        let (mut src, sim) = source(Sim::default());
+        for p in 1..=3 {
+            let _ = src.create(p).unwrap();
+        }
+        // INC says the timeline is at 3 already: no more INC for point 3.
+        sim.borrow_mut().inc_reports = Some(3);
+        src.signal_to(3).unwrap();
+        assert_eq!(src.current(), 3);
+        assert_eq!(incs(&sim), [1]);
+        // An INC whose reply does not move on is an error, not a loop.
+        let (mut src, sim) = source(Sim::default());
+        let _ = src.create(1).unwrap();
+        let _ = src.create(2).unwrap();
+        sim.borrow_mut().inc_reports = Some(0);
+        assert_eq!(
+            src.signal_to(2).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
+
+    #[test]
+    fn pvr_sw_signal_all_runs_inc_to_the_last_point_and_repeats() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        src.signal_to(1).unwrap();
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2, 3]);
+        for f in [&f1, &f2, &f3] {
+            assert!(signalled(&sim, f));
+        }
+        let n = sim.borrow().calls.len();
+        src.signal_all().unwrap();
+        assert_eq!(sim.borrow().calls.len(), n, "twice: nothing more");
+        // After a cleanup the guard goes on with the next points.
+        let f4 = src.create(4).unwrap();
+        assert!(!signalled(&sim, &f4));
+        src.signal_all().unwrap();
+        assert!(signalled(&sim, &f4));
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_drop_closes_the_timeline_which_signals_the_rest() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        // INC fails: signal_all reports it, the fences still pend.
+        sim.borrow_mut().fail_inc = Some(EPERM);
+        assert_eq!(src.signal_all().unwrap_err().raw_os_error(), Some(EPERM));
+        assert!(!signalled(&sim, &f1));
+        drop(src);
+        assert!(sim.borrow().calls.ends_with(&[Call::Close(0)]));
+        assert!(signalled(&sim, &f1) && signalled(&sim, &f2));
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_fail_cannot_signal_an_error_and_changes_nothing() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let calls = sim.borrow().calls.len();
+        assert_eq!(src.fail(1).unwrap(), None);
+        assert_eq!(sim.borrow().calls.len(), calls, "no driver call");
+        assert!(!signalled(&sim, &f1));
+    }
+
+    #[test]
+    fn pvr_sw_self_test_runs_on_a_separate_timeline_and_closes_it() {
+        let sim = fake_pvr::new(Sim::default());
+        let mut src = PvrSwSource::self_tested(|| Ok(fake_pvr::open(&sim))).expect("self-test");
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                Call::Open(0),
+                Call::Open(1),
+                Call::Create(1, 1),
+                Call::Inc(1, 1),
+                Call::Close(1),
+            ]
+        );
+        assert_eq!(sim.borrow().open_timelines(), [0]);
+        let line = src.info_line().unwrap();
+        assert!(
+            line.starts_with("PVR-SW-SOURCE first_point=1 release_ms="),
+            "{line}"
+        );
+        // The source's own timeline starts at point 1, untouched.
+        let f1 = src.create(1).unwrap();
+        src.signal_to(1).unwrap();
+        assert!(signalled(&sim, &f1));
+        assert_eq!(
+            sim.borrow().calls[5..],
+            [Call::Create(0, 1), Call::Inc(0, 1)]
+        );
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_self_test_failures_name_what_failed() {
+        let state = |s: Sim| {
+            let sim = fake_pvr::new(s);
+            let r = PvrSwSource::self_tested(|| Ok(fake_pvr::open(&sim))).err();
+            // Every timeline is closed again, pass or fail.
+            assert!(sim.borrow().open_timelines().is_empty());
+            r
+        };
+        assert_eq!(
+            state(Sim {
+                signals_at_once: true,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            state(Sim {
+                first_index: 2,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            state(Sim {
+                inc_unseen: true,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_inc: Some(EPERM),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                inc_reports: Some(2),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                end_status: -5,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("status"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_create: Some(EINVAL),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SetupFailed(SetupStep::Create))
+        );
+        // An open that fails, for the source or for the test timeline.
+        assert_eq!(
+            PvrSwSource::<FakePvr>::self_tested(|| Err(PvrSwState::NoNativeSync)).err(),
+            Some(PvrSwState::NoNativeSync)
+        );
+        let sim = fake_pvr::new(Sim::default());
+        let mut n = 0;
+        let r = PvrSwSource::self_tested(|| {
+            n += 1;
+            if n == 1 {
+                Ok(fake_pvr::open(&sim))
+            } else {
+                Err(PvrSwState::OpenError(io::ErrorKind::PermissionDenied))
+            }
+        });
+        assert_eq!(
+            r.err(),
+            Some(PvrSwState::OpenError(io::ErrorKind::PermissionDenied))
+        );
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_info_line_format() {
+        assert_eq!(
+            pvr_sw_info_line(1, Duration::from_micros(1500)),
+            "PVR-SW-SOURCE first_point=1 release_ms=1.500"
+        );
+        let (src, _) = source(Sim::default());
+        assert_eq!(
+            src.info_line().unwrap(),
+            "PVR-SW-SOURCE first_point=1 release_ms=0.250"
         );
     }
 }

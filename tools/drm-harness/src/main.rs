@@ -284,6 +284,17 @@ fn usage() -> String {
          \x20                                  default), so a --hold-ms above that less\n\
          \x20                                  1000 (9000 by default) makes the holding\n\
          \x20                                  scenarios BLOCKED\n\
+         \x20                         pvr-sw   the TI pvrsrvkm driver (Verdin AM62P), if a\n\
+         \x20                                  render node driven by pvrsrvkm exists, opens\n\
+         \x20                                  read-write, takes SRVKM_INIT{{SYNC}} and\n\
+         \x20                                  FORCE_SW_ONLY and a self-test on a second\n\
+         \x20                                  timeline passes at open (nothing is loaded):\n\
+         \x20                                  each fence is a point of a pvrsrvkm software\n\
+         \x20                                  timeline, advanced by SW_SYNC_INC, a software\n\
+         \x20                                  counting fence and not a GPU job fence;\n\
+         \x20                                  fence-error cannot use it. No timer ends it,\n\
+         \x20                                  so --hold-ms is not capped, and closing the\n\
+         \x20                                  timeline signals what is left\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -1434,6 +1445,49 @@ mod tests {
         assert!(parse(&args("--fence-source kbase_kcpu fences")).is_err());
         assert!(usage().contains("kbase-kcpu\n"));
         assert!(usage().contains("not a GPU job"));
+    }
+
+    #[test]
+    fn pvr_sw_fence_source_parses_for_fences_and_implicit() {
+        for name in [
+            "fences",
+            "fence-hold",
+            "fence-signal",
+            "fence-error",
+            "fence-timeout",
+            "implicit-hold",
+            "implicit-override",
+        ] {
+            match parse(&args(&format!(
+                "--fence-source pvr-sw --hold-ms 20000 {name}"
+            )))
+            .unwrap()
+            {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::PvrSw);
+                    assert_eq!(fo.hold_ms, 20000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        // Refused with a scenario that takes no fence, as the other sources.
+        let Err(e) = parse(&args("--fence-source pvr-sw two-planes")) else {
+            panic!("--fence-source pvr-sw must be refused with two-planes");
+        };
+        assert!(
+            e.contains("--fence-source is for the fence scenarios"),
+            "{e}"
+        );
+        for bad in ["pvr", "pvr_sw", "pvrsw", "PVR-SW", "pvr-sw-sync"] {
+            let Err(e) = parse(&args(&format!("--fence-source {bad} fences"))) else {
+                panic!("--fence-source {bad} must be refused");
+            };
+            assert!(e.contains("kbase-kcpu, pvr-sw or none"), "{e}");
+        }
+        assert!(usage().contains("pvr-sw   the TI pvrsrvkm driver"));
+        assert!(usage().contains("software\n"));
+        assert!(usage().contains("counting fence and not a GPU job fence"));
     }
 
     #[test]

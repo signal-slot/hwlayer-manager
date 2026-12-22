@@ -20,14 +20,18 @@
 //! `--fence-source kbase-kcpu`, KCPU queue fences of the Arm vendor driver
 //! `kbase` (kernel `dma_fence`s held behind a `sw_sync` gate, not GPU job
 //! fences) when `/dev/mali0` exists, opens and passes its self-test
-//! ([`open_kbase_source`]). Nothing is
+//! ([`open_kbase_source`]), or, with `--fence-source pvr-sw`, software
+//! counting fences on a `pvrsrvkm` software timeline (not GPU job fences)
+//! when a render node driven by `pvrsrvkm` exists, opens, switches to
+//! sync-only software mode and passes its self-test on a second timeline
+//! ([`open_pvr_sw_source`]). Nothing is
 //! mounted, loaded or configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
 //! source whose [`FenceSource::fail`] can end a fence with an error (the
 //! `panthor` source, [`fence_source::PanthorSource`], and the `v3d` source,
-//! [`fence_source::V3dSource`]); `sw_sync`, `vgem` and `kbase-kcpu`
-//! cannot, so with them it is BLOCKED `no fence source that can signal an
+//! [`fence_source::V3dSource`]); `sw_sync`, `vgem`, `kbase-kcpu` and
+//! `pvr-sw` cannot, so with them it is BLOCKED `no fence source that can signal an
 //! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
 //! fence signals itself 10 s after it was made, a `panthor` fence ends
 //! with an error at the 5 s job timeout, and a `v3d` hold job runs out by
@@ -69,7 +73,7 @@ use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
 use crate::fence_source::{
     self, Choice, FenceSource, KbaseKcpuSource, KcpuDevice, NodeState, PanthorDevice,
-    PanthorSource, Requested, V3dDevice, V3dSource, VgemSource,
+    PanthorSource, PvrSwDevice, PvrSwSource, Requested, V3dDevice, V3dSource, VgemSource,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -422,18 +426,43 @@ pub fn open_kbase_source<D: KcpuDevice + 'static>(
     (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
 }
 
+/// Opens the `pvr-sw` source: `find` looks for the `pvrsrvkm` render node
+/// and `open` opens one software timeline on it (on the board
+/// [`fence_source::open_pvr_sw_device`]); it is called twice, for the
+/// source and for the self-test's own timeline
+/// ([`PvrSwSource::self_tested`]), which is closed before this returns.
+/// Each failure is the [`fence_source::PvrSwState`] it stopped at, which
+/// becomes the `pvr-sw-*` reason. Dropping the source (after
+/// [`FenceGuard`]'s `signal_all`) closes the timeline, which signals any
+/// fence still pending.
+pub fn open_pvr_sw_source<D: PvrSwDevice + 'static>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl Fn(&Path) -> Result<D, fence_source::PvrSwState>,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) =
+        fence_source::open_pvr_sw(find, |path| PvrSwSource::self_tested(|| open(path)));
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
 /// Opens the source `requested` names: `vgem` through
 /// [`fence_source::open_vgem`] and `panthor` through
 /// [`open_panthor_source`] and `v3d` through [`open_v3d_source`] on the
 /// board's sysfs and `/dev/dri` (their render node only, never a card
 /// node), `kbase-kcpu` through [`open_kbase_source`] on `/sys/class/misc`
-/// and `/dev/mali0`, the others through [`pick`] on
+/// and `/dev/mali0`, `pvr-sw` through [`open_pvr_sw_source`] on the
+/// `pvrsrvkm` render node, the others through [`pick`] on
 /// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::{kbase, panthor, v3d, vgem};
+    use composition_fd::{kbase, panthor, pvr, v3d, vgem};
+    if requested == Requested::PvrSw {
+        return open_pvr_sw_source(
+            || pvr::find_render_node(Path::new(vgem::SYS_CLASS_DRM)),
+            fence_source::open_pvr_sw_device,
+        );
+    }
     if requested == Requested::KbaseKcpu {
         return open_kbase_source(
             || kbase::find_node(Path::new(kbase::SYS_CLASS_MISC), Path::new(kbase::DEV)),
@@ -480,6 +509,7 @@ pub fn source_name(choice: &Choice) -> &'static str {
         Choice::Panthor => "panthor",
         Choice::V3d => "v3d",
         Choice::KbaseKcpu => "kbase-kcpu",
+        Choice::PvrSw => "pvr-sw",
         Choice::None { .. } => "none",
     }
 }
@@ -646,7 +676,7 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
 
 /// The source's own line after the `FENCE-SOURCE` line, if it has one
 /// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`, `KBASE-SOURCE
-/// ...` for `kbase-kcpu`).
+/// ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for `pvr-sw`).
 pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
     if let Some(line) = source.and_then(|s| s.info_line()) {
         println!("{line}");
@@ -2470,6 +2500,198 @@ mod tests {
         assert_eq!(
             fence_source::source_line(&choice),
             "FENCE-SOURCE none reason=kbase-not-present"
+        );
+        assert!(source.is_none());
+    }
+
+    // --- the pvr-sw source, with the simulated driver (no pvrsrvkm here) ---
+
+    use crate::fence_source::fake_pvr::{self, Call as PvrCall, Sim as PvrSim};
+
+    fn render_d128() -> io::Result<Option<std::path::PathBuf>> {
+        Ok(Some(std::path::PathBuf::from("/dev/dri/renderD128")))
+    }
+
+    #[test]
+    fn pvr_sw_has_no_hold_limit_so_no_hold_is_blocked() {
+        for name in HOLDING {
+            assert_eq!(
+                blocked_by_hold_limit(name, "pvr-sw", 86_400_000, None),
+                None
+            );
+        }
+        assert_eq!(source_name(&Choice::PvrSw), "pvr-sw");
+    }
+
+    #[test]
+    fn pvr_sw_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::PvrSw, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn pvr_sw_open_path_reasons() {
+        use composition_fd::pvr::SetupStep;
+        use fence_source::PvrSwState;
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        let sim = fake_pvr::new(PvrSim::default());
+        assert_eq!(
+            line(open_pvr_sw_source(
+                || Ok(None),
+                |_| Ok(fake_pvr::open(&sim))
+            )),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(sim.borrow().calls.is_empty(), "no node: nothing is opened");
+        assert_eq!(
+            line(open_pvr_sw_source(
+                || Err(io::Error::from(io::ErrorKind::NotFound)),
+                |_| Ok(fake_pvr::open(&sim))
+            )),
+            "FENCE-SOURCE none reason=pvr-sw-lookup-failed-notfound"
+        );
+        for (state, reason) in [
+            (
+                PvrSwState::OpenError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-permission-denied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::Other),
+                "pvr-sw-open-failed-other",
+            ),
+            (PvrSwState::NoNativeSync, "pvr-sw-no-native-sync"),
+            (
+                PvrSwState::SetupFailed(SetupStep::ForceSwOnly),
+                "pvr-sw-setup-failed-force-sw-only",
+            ),
+        ] {
+            assert_eq!(
+                line(open_pvr_sw_source(
+                    render_d128,
+                    |_| -> Result<fake_pvr::FakePvr, _> { Err(state) }
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The node opens but the self-test fails.
+        for (sim, reason) in [
+            (
+                PvrSim {
+                    signals_at_once: true,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-hold",
+            ),
+            (
+                PvrSim {
+                    inc_unseen: true,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-release",
+            ),
+            (
+                PvrSim {
+                    end_status: -22,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-status",
+            ),
+            (
+                PvrSim {
+                    fail_create: Some(22),
+                    ..PvrSim::default()
+                },
+                "pvr-sw-setup-failed-create",
+            ),
+        ] {
+            let sim = fake_pvr::new(sim);
+            assert_eq!(
+                line(open_pvr_sw_source(render_d128, |_| Ok(fake_pvr::open(
+                    &sim
+                )))),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+            assert!(sim.borrow().open_timelines().is_empty(), "{reason}");
+        }
+    }
+
+    #[test]
+    fn an_opened_pvr_sw_source_blocks_f3a_and_signals_everything() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let (choice, source) = open_pvr_sw_source(render_d128, |p| {
+            assert_eq!(p, Path::new("/dev/dri/renderD128"));
+            Ok(fake_pvr::open(&sim))
+        });
+        assert_eq!(choice, Choice::PvrSw);
+        let source = source.expect("a source");
+        assert_eq!(source.hold_limit_ms(), None);
+        assert!(source
+            .info_line()
+            .unwrap()
+            .starts_with("PVR-SW-SOURCE first_point=1 release_ms="));
+        // The self-test's timeline (1) is closed; the source's (0) is not.
+        assert_eq!(sim.borrow().open_timelines(), [0]);
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: no error source; its fence is signalled at once.
+        let (verdict, errored) =
+            pre_verdict("fence-error", Some(&mut guard), "pvr-sw", HOLD_MS, None);
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        // F1 and F4 hold as long as asked: never blocked by a limit.
+        for name in ["fence-hold", "fence-timeout"] {
+            let (verdict, _) = pre_verdict(name, Some(&mut guard), "pvr-sw", 86_400_000, None);
+            assert!(verdict.is_none(), "{name}: {verdict:?}");
+        }
+        // F2-like: one fence, signalled by its point.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        guard.signal(point).unwrap();
+        // A fence dropped without a signal is released by the guard.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 3);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                // F3a's fence (point 1), signalled at once.
+                PvrCall::Create(0, 1),
+                PvrCall::Inc(0, 1),
+                PvrCall::Create(0, 2),
+                PvrCall::Inc(0, 2),
+                PvrCall::Create(0, 3),
+                // The guard's signal_all, then the source closes.
+                PvrCall::Inc(0, 3),
+                PvrCall::Close(0),
+            ]
+        );
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_requested_on_a_host_without_pvrsrvkm_is_pvr_sw_not_present() {
+        use composition_fd::{pvr, vgem};
+        // Never opens a real GPU node from a unit test: only checked when
+        // this host has no pvrsrvkm render node.
+        let found = pvr::find_render_node(Path::new(vgem::SYS_CLASS_DRM));
+        let (choice, source) = match found {
+            Ok(None) => open_source(Requested::PvrSw, MOUNTED),
+            _ => return,
+        };
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
         );
         assert!(source.is_none());
     }
