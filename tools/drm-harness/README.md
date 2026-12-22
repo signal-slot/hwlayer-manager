@@ -55,7 +55,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `all`          | All of the above but `modeset` and `recovery`, in that order; `revoke` only with `--source kernel-lease`. |
 | `fence-hold`   | F1 of `docs/fences/imx95-board-check-design.md` §4. Frame A (red rectangle over green, unfenced) is presented, then frame B (blue over yellow) is handed with an unsignalled fence through the readiness API (`Engine::finish_write_pending` with the token of `DrmBackend::import_fence`) and committed. The fence stays unsignalled for `--hold-ms`; `step` records with `t_ns` mark the start and end of the hold for the camera. B must not latch and A's buffers must not be released meanwhile. Then the fence is signalled. Not run by `all`. See [In-fence scenarios](#in-fence-scenarios). |
 | `fence-signal` | F2. `--repeats` times: frame A, fenced frame B, 100 ms pending, signal. Each B must latch after its signal, then A's buffers be released; `latched + dropped = submitted`. Prints the signal-to-presented latency per repetition and its minimum, median and maximum (reported, not judged). Not run by `all`. |
-| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync`, `vgem` nor `kbase-kcpu` can signal an error, so with any of them it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
+| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync`, `vgem`, `kbase-kcpu` nor `pvr-sw` can signal an error, so with any of them it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
 | `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
 | `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
 | `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
@@ -75,7 +75,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
-| `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
+| `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
 | `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
@@ -530,6 +530,41 @@ At the end the gate is advanced to the last point and every queue is
 deleted (a delete signals a pending fence without an error); closing
 `/dev/mali0` ends any queue left.
 
+`pvr-sw` (asked for by name only; `auto` never picks it) is the TI
+`img-rogue` driver `pvrsrvkm` of the Verdin AM62P
+(`docs/fences/vendor-gpu-fence-sources-design.md` §3). **Its fence is a
+software counting fence on a `pvrsrvkm` software timeline, not a GPU job
+fence**: no GPU job, no firmware command and no Services connection take
+part in it, so a pass with it counts like a `sw_sync` pass and says nothing
+about GPU job completion. The harness looks for the render node whose
+`device/driver` is `pvrsrvkm` under `/sys/class/drm` and opens only that
+node, read-write, on a fresh descriptor per timeline; each timeline is
+switched to sync-only software mode (`DRM_IOCTL_PVR_SRVKM_INIT` with
+`PVR_SRVKM_SYNC_INIT`, then `DRM_IOCTL_PVR_SYNC_FORCE_SW_ONLY_CMD`). Nothing
+is loaded, mounted or written, and root is not needed when the node is
+world read-write. The kernel picks each fence's point (`1, 2, ...`) at
+`SW_SYNC_CREATE_FENCE`; the harness checks that it is the point it asked
+for (a mismatch is an error) and hands the `sync_file` out as the
+`IN_FENCE_FD` (and, for `implicit-hold` and `implicit-override`, the fence
+imported into frame B's dma-bufs). A signal runs `SW_SYNC_INC` once per
+point up to the asked one, never past the last point made (an INC with
+nothing pending is refused by the kernel with `EPERM` and a `pr_err`
+line), and the kernel signals inside the ioctl. At open a second timeline
+is self-tested (its fence still pending after 50 ms, signalled with status
+1 within 100 ms of one INC) and closed; only then is the line
+`FENCE-SOURCE pvr-sw reason=opened` printed, followed by
+
+    PVR-SW-SOURCE first_point=1 release_ms=<x.xxx>
+
+where `release_ms` is the self-test's time from just before the INC to
+the status read. No timer ends a `pvr-sw` fence, so `--hold-ms` is not
+capped and no `hold_limit_ms` record is printed. `pvr-sw` cannot end a
+fence with an error, so `fence-error` is `BLOCKED no fence source that can
+signal an error`. At the end the timeline is advanced to the last point;
+closing its descriptor makes the kernel signal any fence still pending, so
+fences are released also when the harness is killed (read from source,
+design §3.4; not measured).
+
 `drm-harness v3d-probe [--hold-ms N] [--checks LIST] [--render-node PATH]`
 runs the board checks of design §8 on the v3d render node alone, in this
 order: `ident`, `calibrate`, `hold`, `cpu-release`, `progress` (a hold of
@@ -552,7 +587,7 @@ Options that separate the cpu-release hypotheses (docs/fences/panthor-cpu-releas
 
 Before the scenarios a run prints, in this order:
 
-    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d|kbase-kcpu reason=opened, none reason=<why>)
+    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d|kbase-kcpu|pvr-sw reason=opened, none reason=<why>)
     FENCE-WRITEBACK present|absent (not used)
     plane <id>: IN_FENCE_FD yes|no              (one per plane, as fence-caps)
     crtc <id>: OUT_FENCE_PTR yes|no
@@ -579,7 +614,13 @@ node answers no `DRM_IOCTL_VERSION`), `panthor-no-syncobj`,
 open), `kbase-no-sync-file` (a fence command refused with `EINVAL`),
 `kbase-setup-failed-<step>` (`handshake`, `set-flags`, `queue-create`,
 `enqueue`) or `kbase-self-test-failed-<what>` (`hold`, `release`,
-`status`). If the device cannot be read,
+`status`); with `pvr-sw` it is `pvr-sw-not-present` (no render node whose
+driver is `pvrsrvkm`), `pvr-sw-lookup-failed-<kind>`,
+`pvr-sw-permission-denied`, `pvr-sw-open-failed-<kind>`,
+`pvr-sw-no-native-sync` (`ENOTTY` or `EINVAL` at `SRVKM_INIT` or
+`FORCE_SW_ONLY`), `pvr-sw-setup-failed-<step>` (`sync-init`,
+`force-sw-only`, `create`) or `pvr-sw-self-test-failed-<what>` (`hold`,
+`release`, `status`). If the device cannot be read,
 a `fence_probe error=..` record replaces the last three.
 
 A plane that frame A or B uses without `IN_FENCE_FD` makes the scenario
@@ -635,7 +676,9 @@ fence is a real GPU job's, but the job only waits and sets a value; it
 says nothing about rendering. With `v3d` the fence is a real render job's,
 but the job renders nothing; a FAIL there may be the display driver's
 (vc4), not the source's. With `kbase-kcpu` the fence is a kernel
-`dma_fence` of the Mali driver's KCPU queue, not a GPU job's.
+`dma_fence` of the Mali driver's KCPU queue, not a GPU job's. With
+`pvr-sw` the fence is a software counting fence of a `pvrsrvkm` software
+timeline, not a GPU job's: it is not a producer either.
 
 Leaving the device as found: every fence created is signalled before the
 DRM descriptor closes, on every path. After each scenario, also after an

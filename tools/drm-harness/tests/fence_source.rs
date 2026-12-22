@@ -28,6 +28,7 @@ fn parse_values() {
     assert_eq!(Requested::parse("vgem"), Ok(Requested::Vgem));
     assert_eq!(Requested::parse("none"), Ok(Requested::None));
     assert_eq!(Requested::parse("kbase-kcpu"), Ok(Requested::KbaseKcpu));
+    assert_eq!(Requested::parse("pvr-sw"), Ok(Requested::PvrSw));
     for bad in ["", "Auto", "swsync", "writeback"] {
         assert!(Requested::parse(bad)
             .unwrap_err()
@@ -46,7 +47,12 @@ fn mounts() {
 fn reason(c: Choice) -> String {
     match c {
         Choice::None { reason } => reason,
-        Choice::SwSync | Choice::Vgem | Choice::Panthor | Choice::V3d | Choice::KbaseKcpu => {
+        Choice::SwSync
+        | Choice::Vgem
+        | Choice::Panthor
+        | Choice::V3d
+        | Choice::KbaseKcpu
+        | Choice::PvrSw => {
             panic!("expected none")
         }
     }
@@ -137,4 +143,42 @@ fn fake_records_calls() {
     src.signal_to(1).unwrap();
     src.signal_all().unwrap();
     assert_eq!(f.calls, ["create 1", "signal_to 1", "signal_all"]);
+}
+
+#[test]
+fn pvr_sw_is_by_name_only_and_gives_its_reasons() {
+    use fence_source::{choose_pvr_sw, PvrSwState};
+    // Never picked by the sw_sync rule, whatever it sees.
+    for r in [Requested::Auto, Requested::SwSync, Requested::PvrSw] {
+        for node in [NodeState::Opened, NodeState::Missing] {
+            assert_ne!(choose(r, true, node), Choice::PvrSw);
+        }
+    }
+    assert_eq!(
+        reason(choose(Requested::PvrSw, true, NodeState::Opened)),
+        "pvr-sw-not-tried"
+    );
+    assert_eq!(choose_pvr_sw(PvrSwState::Opened), Choice::PvrSw);
+    assert_eq!(
+        source_line(&Choice::PvrSw),
+        "FENCE-SOURCE pvr-sw reason=opened"
+    );
+    assert_eq!(
+        reason(choose_pvr_sw(PvrSwState::NotPresent)),
+        "pvr-sw-not-present"
+    );
+    assert_eq!(
+        reason(choose_pvr_sw(PvrSwState::NoNativeSync)),
+        "pvr-sw-no-native-sync"
+    );
+    assert_eq!(
+        reason(choose_pvr_sw(PvrSwState::OpenError(
+            io::ErrorKind::PermissionDenied
+        ))),
+        "pvr-sw-permission-denied"
+    );
+    assert_eq!(
+        reason(choose_pvr_sw(PvrSwState::SelfTestFailed("status"))),
+        "pvr-sw-self-test-failed-status"
+    );
 }
