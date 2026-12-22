@@ -54,6 +54,22 @@ run "no galcore lines" 1 "$root/none.log"
 run "empty log" 1 "$root/empty.log"
 printf 'galcore_fence point=1\n' >"$root/m.log"
 run "only malformed lines" 1 "$root/m.log"
+# The harness's own records: tools/drm-harness/src/fences.rs test
+# galcore_*(fake device) expects exactly these lines (fence_source.rs
+# galcore_fence_record: "galcore_fence point={point} signal_id={signal_id}"),
+# printed with println, so no prefix. Mixed with other harness output.
+cat >"$root/h.log" <<'L'
+FENCE-SOURCE galcore reason=opened
+galcore_fence point=1 signal_id=2
+galcore_fence point=2 signal_id=3
+galcore_fence point=3 signal_id=4
+L
+run "harness-format ids" 0 --command "$root/h.log"
+out_is "harness-format command" "drm-harness galcore-release --signal-id 2 --signal-id 3 --signal-id 4"
+run "harness-format command with device" 0 --command --device /dev/galcore "$root/h.log"
+out_is "harness-format device command" "drm-harness galcore-release --device /dev/galcore --signal-id 2 --signal-id 3 --signal-id 4"
+[ ! -s "$root/err" ] && ok "harness-format: no warnings" || bad "harness-format warnings"
+
 run "no args" 2
 run "--command only" 2 --command
 run "unknown option" 2 --bogus "$root/a.log"
