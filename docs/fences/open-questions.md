@@ -143,6 +143,70 @@ the two timers on a board is not measured.**
 | NanoPC-T6-2 | F4 BLOCKED `no connected output` on 2026-12-15 (no sink); no result | observed 2026-12-15 | [display session](panthor-producer-run-nanopc-t6-2-display-2026-12-15.md) |
 | Evidence status | nothing here changes the code or the policy; it is portability evidence for one board per driver, not for any milestone | inferred | |
 
+## Q5. Is a `pvr-sw` or `galcore` fence a GPU completion?
+
+Answer: **no. Both are CPU-signalled, so a PASS is a software-timeline result ("not a producer"). Nothing was run on a board for this entry: every result is not measured.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| `pvr-sw` | the fence is a software counting fence of the vendor module (`pvr_sw_fence_ops`), advanced by an ioctl from the CPU. It is not a GPU job | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5, §7 |
+| `galcore` | the fence is a user signal wrapped as a native fence, released by `USER_SIGNAL/SIGNAL` from the CPU. It is not a GPU job | read from source | [design](vendor-gpu-fence-sources-design.md) §4.4, §5.4, §7 |
+| What a PASS says | a statement about the display driver's in-fence handling, not about GPU completion. F1, F2 and F4 would be recorded as software-timeline results | inferred | [design](vendor-gpu-fence-sources-design.md) §0, §8 |
+| GPU-job-backed variants | not proposed, because they need the closed userspace | read from source | [design](vendor-gpu-fence-sources-design.md) §6 |
+| Any run on a board | no F1, F2 or F4 result with these sources exists yet | not measured | |
+
+## Q6. Do tidss (AM62P), imx-drm (Armadillo-X2) and stm32-display (STM32MP257F-DK) accept these sync_files as `IN_FENCE_FD`, and do they wait on them?
+
+Answer: **still open. Each fence is a standard `sync_file`, but no run exists, and Q1 has no recorded plane-property probe for AM62P or STM32MP257. Not measured.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| `pvr-sw` export | the `sync_file` is a standard one, created with `sync_file_create` | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5 |
+| Acceptance by the three display drivers | whether each lists `IN_FENCE_FD` on its planes and holds a commit on it is the first open point of the design. A FAIL there is a display-driver result unless the source's self-test also failed | read from source | [design](vendor-gpu-fence-sources-design.md) §9 |
+| Plane property presence | see Q1: i.MX95 has a record, but STM32MP257 (LTDC) and AM62P (tidss) have none, and the X2 display is `imx-drm` on `card1` with no record cited here | read from source | [design](vendor-gpu-fence-sources-design.md) §4.1, Q1 above |
+| Wait behaviour | a nonblocking commit worker is read to wait on plane in-fences with an untimed `dma_fence_wait` on the v6.18 reading; for the board kernels (6.6 and 6.12) this is a reading only | inferred | [design](vendor-gpu-fence-sources-design.md) §4.6, [`drm-core-atomic-helper.md`](drm-core-atomic-helper.md) §1 |
+| Result on any of the three boards | not measured | not measured | |
+
+## Q7. Are `galcore` user signals orphaned after `kill -9`, and is release by signal id enough?
+
+Answer: **in source yes to both, but untested. This is the decisive open point for crash safety. Not measured.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Orphan | on close the process DB only drops a reference of each user signal; the exported fence holds another and nothing signals it. A harness killed between create and release leaves a fence that never signals | read from source | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| What the guard covers | `FenceGuard` covers SIGTERM, SIGINT, errors and drops, not SIGKILL, an abort or an OOM kill | read from source | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Effect on the display | on the untimed-wait reading, the CRTC's commit path stays stuck until reboot | inferred | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Release by id | `USER_SIGNAL/SIGNAL` looks the id up in the global signal DB with no owner check and the id stays while the fence holds its reference, so a second process can set it | read from source (lookup); inferred (that it releases the fence) | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Whether it works on a board, and whether the display recovers | not measured | not measured | |
+| `pvr-sw` | not affected by this: closing the timeline fd signals everything | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5, §7 |
+
+## Q8. Which `galcore` ABI does each board's driver have?
+
+Answer: **the design expects `Nxp6_4_11` on the Armadillo-X2 and `St6_4_21` on the STM32MP257F-DK. That rests on the survey versions and a host compile. The board answer is not measured.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Armadillo-X2 | galcore 6.4.11.p4 built into kernel 6.12.105; `gcsHAL_INTERFACE` has a `devIndex` and `devCtxt`, 64-byte `VERSION` form with the union at offset 40 | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §4.1, §4.3 |
+| STM32MP257F-DK | galcore 6.4.21 out of tree on kernel 6.6.129; no `devIndex` or `devCtxt`, union at offset 32, `sizeof` 376, both ioctl sizes must equal it | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §5.1, §5.3 |
+| Probe order | send the NXP form first. The ST build refuses it on size before dispatch. Only then send the ST form. A reply that matches no table entry is `galcore-abi-unknown` and nothing else is sent. The reverse order is unsafe, because the NXP build would accept a 376-byte buffer and misread it | inferred | [design](vendor-gpu-fence-sources-design.md) §5.3 |
+| That the ST build refuses the NXP form without side effects | not measured | not measured | |
+| Board-build `sizeof(gcsHAL_INTERFACE)`, and the `hardwareType` that answers on the STM32 | not measured | not measured | [design](vendor-gpu-fence-sources-design.md) §9 |
+
+## Q9. Why does F3a stay BLOCKED with these sources?
+
+Answer: **none of the three can end a fence with an error, so `fail()` returns `Ok(None)` and the harness blocks `fence-error` by design.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Harness rule | `fence-error` runs only if `fail()` can end a fence with an error; otherwise it is BLOCKED `no fence source that can signal an error` | read from source | [design](vendor-gpu-fence-sources-design.md) §2 |
+| `pvr-sw` | no file of the native sync path calls `dma_fence_set_error` | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5 |
+| `galcore` | an error or cancel status stays on the signal and is not given to the fence | read from source | [design](vendor-gpu-fence-sources-design.md) §4.4, §5.4 |
+| Comparison | F3a is BLOCKED for all three, as for `sw_sync` boards. A BLOCKED is not a PASS or a FAIL | inferred | [design](vendor-gpu-fence-sources-design.md) §7 |
+| Other ways to an error | none proposed, because the GPU-job variants are out of scope | read from source | [design](vendor-gpu-fence-sources-design.md) §6 |
+| Any board run | not measured | not measured | |
+
+Nothing in Q5 to Q9 counts toward any milestone.
+
 ## Summary
 
 | § 7 question | Answer today | Tag |
@@ -151,3 +215,8 @@ the two timers on a board is not measured.**
 | Honoured with `NONBLOCK`, and event timing? | vkms: blocking waits, nonblocking does not; boards unknown | vkms, read from source; still open for boards |
 | Token or per-layer fence? | per-buffer token, merged | host |
 | Suspend `LatchTimeout` while waiting? | not suspended; policy undecided | host; still open |
+| Is a `pvr-sw` or `galcore` fence a GPU completion? | no, CPU-signalled; a PASS is a software-timeline result | read from source; not measured on boards |
+| Do tidss, imx-drm and stm32-display take these fences as `IN_FENCE_FD`? | not known | still open; not measured |
+| Orphaned `galcore` signals after `kill -9`, release by id? | orphaned in source; release by id possible in source | read from source; inferred; not measured |
+| Which `galcore` ABI on each board? | expected `Nxp6_4_11` (X2), `St6_4_21` (STM32) | read from source; inferred; not measured |
+| Why F3a stays BLOCKED? | no error path in any of the three | read from source |
