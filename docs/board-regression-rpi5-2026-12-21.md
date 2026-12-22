@@ -226,6 +226,14 @@ opposite verdicts, so the A2 picture leg judges the bar position, not the engine
 The rerun is **not** merged into the run of record: the baseline and `compare` below
 use the run of record as it was judged. — observed 2026-12-21.
 
+**Note 2026-12-22 (the text above stays the record of 2026-12-21).** The A2 picture leg
+is now judged by the per-channel median (`"stat": "median"`), which the bar position
+cannot move. The run of record's A2 picture moves from FAIL (blue 58.1) to PASS (blue 21.1),
+and the rerun's two shots from FAIL/PASS (58.6, 39.3) to PASS/PASS (21.1 both) — observed
+2026-12-22. [`baseline`](board-regression/rpi5-2026-12-21.baseline) and `summary.txt` carry
+the new A2 lines with a dated note; the lines as judged that day are in
+`summary-as-run.txt`. Details: [`a2-passrate/rejudge.md`](a2-passrate/rejudge.md).
+
 ### Compare against the 2026-12-14 baseline
 
 Verbatim ([`compare-2026-12-14.txt`](board-regression/rpi5-2026-12-21/compare-2026-12-14.txt)),
