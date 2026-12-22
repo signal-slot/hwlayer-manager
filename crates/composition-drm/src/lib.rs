@@ -20,8 +20,9 @@
 //!   layouts first.
 //!
 //! Frames with more layers than planes can be blended with the CPU if the
-//! client allows it ([`composition_core::precompose`]), between buffers made
-//! by [`DrmBackend::create_dumb_buffer`]. That is not hardware composition.
+//! client allows it ([`composition_core::precompose`]), between buffers the
+//! CPU can map ([`DrmBackend::import_dmabuf`],
+//! [`DrmBackend::create_dumb_buffer`]). That is not hardware composition.
 //!
 //! What [`BackendError`] cannot carry is kept by the backend: the raw
 //! `errno` and the reason of each failure ([`DrmBackend::take_failures`]),
@@ -38,7 +39,7 @@ pub mod releasefence;
 
 pub use profile::DriverProfile;
 
-use blend::Dumb;
+use blend::Pixels;
 
 use std::collections::VecDeque;
 use std::io;
@@ -254,7 +255,8 @@ struct OutputEntry {
 struct BufferEntry {
     id: BufferId,
     framebuffer: framebuffer::Handle,
-    dumb: Option<Dumb>,
+    /// `None` if the CPU cannot blend it.
+    pixels: Option<Pixels>,
 }
 
 struct ImportedBuffer {
@@ -666,8 +668,8 @@ impl DrmBackend {
     fn insert_buffer(&mut self, entry: BufferEntry) -> io::Result<()> {
         if self.buffers.iter().any(|b| b.id == entry.id) {
             let _ = self.card.destroy_framebuffer(entry.framebuffer);
-            if let Some(dumb) = entry.dumb {
-                let _ = self.card.destroy_dumb_buffer(dumb.buffer);
+            if let Some(dumb) = entry.pixels.and_then(Pixels::into_dumb) {
+                let _ = self.card.destroy_dumb_buffer(dumb);
             }
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -681,6 +683,18 @@ impl DrmBackend {
     /// Imports a DMA-BUF as `buffer`.
     ///
     /// The descriptors only need to stay open for the duration of the call.
+    ///
+    /// A linear buffer of one plane in a format
+    /// [`composition_blend::supports`] names is also mapped for the CPU, if
+    /// its driver allows that, so that it can be blended when the planes do
+    /// not suffice ([`composition_core::precompose`]). As the target of a
+    /// blend its descriptor must be open for reading and writing. The backend
+    /// then holds a descriptor of its own until
+    /// [`DrmBackend::remove_buffer`]. A buffer that cannot be mapped is
+    /// imported all the same, and never blended.
+    ///
+    /// A blend waits at most 100 ms for the devices still working on the
+    /// buffers (their implicit fences), then fails with `ETIMEDOUT`.
     pub fn import_dmabuf(
         &mut self,
         buffer: BufferId,
@@ -731,13 +745,21 @@ impl DrmBackend {
         };
         let framebuffer = result.and_then(|()| self.card.add_planar_framebuffer(&imported, flags));
         // The framebuffer keeps the memory alive; the handles are not needed.
+        // A buffer made here and exported comes back with the handle it has,
+        // which stays that buffer's.
         for handle in opened {
-            let _ = self.card.close_buffer(handle);
+            let own = |entry: &BufferEntry| {
+                let dumb = entry.pixels.as_ref().and_then(Pixels::as_dumb);
+                dumb.is_some_and(|dumb| drm::buffer::Buffer::handle(dumb) == handle)
+            };
+            if !self.buffers.iter().any(own) {
+                let _ = self.card.close_buffer(handle);
+            }
         }
         self.insert_buffer(BufferEntry {
             id: buffer,
             framebuffer: framebuffer?,
-            dumb: None,
+            pixels: Pixels::imported(info, planes),
         })
     }
 
@@ -782,7 +804,7 @@ impl DrmBackend {
         self.insert_buffer(BufferEntry {
             id: buffer,
             framebuffer,
-            dumb: Some(Dumb::new(dumb)),
+            pixels: Some(Pixels::dumb(dumb, info)),
         })
     }
 
@@ -813,15 +835,19 @@ impl DrmBackend {
             .iter()
             .find(|b| b.id == buffer)
             .ok_or_else(|| missing("buffer"))?;
-        let dumb = entry.dumb.as_ref().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::Unsupported,
-                "imported buffers cannot be exported",
-            )
-        })?;
-        dumb.export();
+        let (pixels, dumb) = entry
+            .pixels
+            .as_ref()
+            .and_then(|pixels| Some((pixels, pixels.as_dumb()?)))
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "imported buffers cannot be exported",
+                )
+            })?;
+        pixels.export();
         self.card
-            .buffer_to_prime_fd(drm::buffer::Buffer::handle(&dumb.buffer), FLAGS)
+            .buffer_to_prime_fd(drm::buffer::Buffer::handle(dumb), FLAGS)
     }
 
     /// Gives `draw` the pixels of a dumb buffer and its pitch in bytes.
@@ -866,17 +892,46 @@ impl DrmBackend {
             .iter_mut()
             .find(|b| b.id == buffer)
             .ok_or_else(|| missing("buffer"))?;
-        let dumb = entry
-            .dumb
+        let pixels = entry
+            .pixels
             .as_mut()
+            .filter(|p| p.as_dumb().is_some())
             .ok_or_else(|| invalid("not a dumb buffer"))?;
         match damage {
-            Some(damage) => dumb.changes_in(damage),
-            None => dumb.changes(),
+            Some(damage) => pixels.changes_in(damage),
+            None => pixels.changes(),
         }
-        let pitch = drm::buffer::Buffer::pitch(&dumb.buffer) as usize;
-        let mut mapping = self.card.map_dumb_buffer(&mut dumb.buffer)?;
+        let dumb = pixels
+            .as_dumb_mut()
+            .ok_or_else(|| invalid("not a dumb buffer"))?;
+        let pitch = drm::buffer::Buffer::pitch(dumb) as usize;
+        let mut mapping = self.card.map_dumb_buffer(dumb)?;
         Ok(draw(mapping.as_mut(), pitch))
+    }
+
+    /// Says that since the last blend of `buffer`, or since this was last
+    /// called, its content changed inside `damage` only, rectangles in the
+    /// buffer; none for an unchanged buffer.
+    ///
+    /// For buffers others can write to, imported or exported. The backend
+    /// does not see when they are redrawn, so it searches all of the buffer
+    /// for transparent pixels at every blend, unless this was called since
+    /// the blend before. On an overlay the size of the output the search can
+    /// take longer than the blend. More than 16 rectangles between two
+    /// blends count as the whole buffer.
+    ///
+    /// Nothing checks the claim: after a change outside `damage`, later
+    /// blends can leave out pixels there.
+    pub fn report_damage(&mut self, buffer: BufferId, damage: &[Rect]) -> io::Result<()> {
+        let entry = self
+            .buffers
+            .iter_mut()
+            .find(|b| b.id == buffer)
+            .ok_or_else(|| missing("buffer"))?;
+        if let Some(pixels) = &mut entry.pixels {
+            pixels.report(damage);
+        }
+        Ok(())
     }
 
     /// Removes an imported buffer.
@@ -893,8 +948,8 @@ impl DrmBackend {
         self.fences.clear_readiness(buffer);
         self.release_fences.forget_buffer(buffer);
         self.card.destroy_framebuffer(entry.framebuffer)?;
-        if let Some(dumb) = entry.dumb {
-            self.card.destroy_dumb_buffer(dumb.buffer)?;
+        if let Some(dumb) = entry.pixels.and_then(Pixels::into_dumb) {
+            self.card.destroy_dumb_buffer(dumb)?;
         }
         Ok(())
     }
@@ -1512,10 +1567,11 @@ impl DisplayBackend for DrmBackend {
         Ok(())
     }
 
-    /// Dumb buffers of the formats [`composition_blend::supports`] names.
+    /// Buffers the CPU can map, of the formats
+    /// [`composition_blend::supports`] names.
     fn can_blend(&self, target: BufferId, op: &BlendOp) -> bool {
-        let dumb = |id| self.buffers.iter().find(|b| b.id == id)?.dumb.as_ref();
-        match (dumb(target), dumb(op.source)) {
+        let pixels = |id| self.buffers.iter().find(|b| b.id == id)?.pixels.as_ref();
+        match (pixels(target), pixels(op.source)) {
             (Some(to), Some(from)) => target != op.source && to.takes(from),
             _ => false,
         }
@@ -1533,7 +1589,7 @@ impl DisplayBackend for DrmBackend {
             return Err(BlendError::Unsupported);
         }
         let (low, high) = self.buffers.split_at_mut(to.max(from));
-        let (first, second) = (&mut low[to.min(from)].dumb, &mut high[0].dumb);
+        let (first, second) = (&mut low[to.min(from)].pixels, &mut high[0].pixels);
         let (to, from) = if to < from {
             (first, second)
         } else {

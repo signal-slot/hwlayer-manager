@@ -2,7 +2,7 @@
 //! (`docs/precomposition-design.md`) on a real output.
 //!
 //! ```text
-//! blend_bench /dev/dri/cardN [--frames N] [--hold SECONDS] [--profile generic|imx8mp]
+//! blend_bench /dev/dri/cardN [--frames N] [--hold SECONDS] [--profile generic|imx8mp] [--dmabuf]
 //! ```
 //!
 //! An application layer fills the output and an overlay lies above it. The
@@ -31,6 +31,10 @@
 //! ordinary memory, to tell the cost of the arithmetic from that of the
 //! display buffers.
 //!
+//! With `--dmabuf` the layers' buffers are imported DMA-BUFs. They are made
+//! from dumb buffers of the same device, so their memory is the same and the
+//! times show what the way through the DMA-BUF costs.
+//!
 //! After each scene some pixels of the shown buffer are compared with what
 //! the blend must give, and `--hold` keeps the picture for a photograph. The
 //! last line is `VERDICT blend_bench: PASS|FAIL`; it judges the pixels and
@@ -38,6 +42,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::os::fd::AsFd;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -47,10 +52,10 @@ use composition_core::{
     DisplayBackend, DisplayEvent, Engine, Frame, Layer, LayerMask, Modifier, PixelFormat, Plan,
     PlaneKind, Rect, Size, SubmissionId, Trace, TraceEvent, ALPHA_OPAQUE,
 };
-use composition_drm::{DriverProfile, DrmBackend, DrmOptions};
+use composition_drm::{DmabufPlane, DriverProfile, DrmBackend, DrmOptions};
 
 const USAGE: &str =
-    "usage: blend_bench /dev/dri/cardN [--frames N] [--hold SECONDS] [--profile generic|imx8mp]";
+    "usage: blend_bench /dev/dri/cardN [--frames N] [--hold SECONDS] [--profile generic|imx8mp] [--dmabuf]";
 
 const APP: [BufferId; 3] = [BufferId(1), BufferId(2), BufferId(3)];
 const OVERLAY: BufferId = BufferId(4);
@@ -73,12 +78,61 @@ fn core_error(error: composition_core::Error) -> Failure {
 }
 
 /// The device with one plane left.
-struct OnePlane(DrmBackend);
+struct OnePlane {
+    backend: DrmBackend,
+    /// The buffers are DMA-BUFs, made from dumb buffers of other ids.
+    dmabuf: bool,
+}
+
+/// The dumb buffer whose memory `buffer` imports.
+fn origin(buffer: BufferId) -> BufferId {
+    BufferId(buffer.0 + 100)
+}
+
+impl OnePlane {
+    fn create(&mut self, buffer: BufferId, info: BufferInfo) -> Result<(), Failure> {
+        if !self.dmabuf {
+            return Ok(self.backend.create_dumb_buffer(buffer, info)?);
+        }
+        self.backend.create_dumb_buffer(origin(buffer), info)?;
+        let fd = self.backend.export_dmabuf(origin(buffer))?;
+        let pitch = self
+            .backend
+            .draw_dumb_buffer(origin(buffer), |_, pitch| pitch)?;
+        let plane = DmabufPlane {
+            fd: fd.as_fd(),
+            offset: 0,
+            pitch: pitch.try_into()?,
+        };
+        Ok(self.backend.import_dmabuf(buffer, info, &[plane])?)
+    }
+
+    /// Lets `draw` change the pixels of `buffer`, inside `damage` only if
+    /// that is given.
+    fn draw<R>(
+        &mut self,
+        buffer: BufferId,
+        damage: Option<&[Rect]>,
+        draw: impl FnOnce(&mut [u8], usize) -> R,
+    ) -> Result<R, Failure> {
+        if !self.dmabuf {
+            return Ok(match damage {
+                Some(damage) => self.backend.draw_dumb_buffer_in(buffer, damage, draw)?,
+                None => self.backend.draw_dumb_buffer(buffer, draw)?,
+            });
+        }
+        let result = self.backend.draw_dumb_buffer(origin(buffer), draw)?;
+        if let Some(damage) = damage {
+            self.backend.report_damage(buffer, damage)?;
+        }
+        Ok(result)
+    }
+}
 
 impl DisplayBackend for OnePlane {
     fn capabilities(&mut self, caps: &mut Capabilities) {
         let mut all = Capabilities::default();
-        self.0.capabilities(&mut all);
+        self.backend.capabilities(&mut all);
         caps.replace_pending = all.replace_pending;
         for output in all.outputs.iter() {
             let _ = caps.outputs.push(*output);
@@ -93,7 +147,7 @@ impl DisplayBackend for OnePlane {
     }
 
     fn check(&mut self, frame: &Frame<'_>, plan: &Plan) -> Result<(), BackendError> {
-        self.0.check(frame, plan)
+        self.backend.check(frame, plan)
     }
 
     fn commit(
@@ -102,19 +156,19 @@ impl DisplayBackend for OnePlane {
         frame: &Frame<'_>,
         plan: &Plan,
     ) -> Result<(), BackendError> {
-        self.0.commit(submission, frame, plan)
+        self.backend.commit(submission, frame, plan)
     }
 
     fn can_blend(&self, target: BufferId, op: &BlendOp) -> bool {
-        self.0.can_blend(target, op)
+        self.backend.can_blend(target, op)
     }
 
     fn blend(&mut self, target: BufferId, op: &BlendOp) -> Result<u32, BlendError> {
-        self.0.blend(target, op)
+        self.backend.blend(target, op)
     }
 
     fn poll_event(&mut self) -> Option<BackendEvent> {
-        self.0.poll_event()
+        self.backend.poll_event()
     }
 }
 
@@ -191,14 +245,11 @@ fn fill(pixels: &mut [u8], pitch: usize, rect: Rect, colour: u32) {
 
 fn draw(engine: &mut Bench, buffer: BufferId, rects: &[(Rect, u32)]) -> Result<(), Failure> {
     engine.begin_write(buffer).map_err(core_error)?;
-    engine
-        .backend_mut()
-        .0
-        .draw_dumb_buffer(buffer, |pixels, pitch| {
-            for (rect, colour) in rects {
-                fill(pixels, pitch, *rect, *colour);
-            }
-        })?;
+    engine.backend_mut().draw(buffer, None, |pixels, pitch| {
+        for (rect, colour) in rects {
+            fill(pixels, pitch, *rect, *colour);
+        }
+    })?;
     engine.finish_write(buffer).map_err(core_error)?;
     Ok(())
 }
@@ -209,8 +260,7 @@ fn redraw(engine: &mut Bench, buffer: BufferId, rects: &[(Rect, u32)]) -> Result
     engine.begin_write(buffer).map_err(core_error)?;
     engine
         .backend_mut()
-        .0
-        .draw_dumb_buffer_in(buffer, &damage, |pixels, pitch| {
+        .draw(buffer, Some(&damage), |pixels, pitch| {
             for (rect, colour) in rects {
                 fill(pixels, pitch, *rect, *colour);
             }
@@ -243,7 +293,7 @@ fn wait_presented(engine: &mut Bench, submission: SubmissionId) -> Result<(), Fa
             }
             engine
                 .backend()
-                .0
+                .backend
                 .wait_for_events(Some(Duration::from_millis(100)))?;
         }
     }
@@ -257,7 +307,7 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
     let paint: Vec<_> = std::iter::once((whole, 0))
         .chain(scene.parts.iter().map(|r| (*r, GLASS)))
         .collect();
-    draw(engine, OVERLAY, &paint)?;
+    redraw(engine, OVERLAY, &paint)?;
     // The buffer on screen from the scene before is not free yet: it gets
     // its whole picture when its turn comes.
     let mut fresh = [true; APP.len()];
@@ -268,7 +318,7 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
     let mut pixels = 0;
     let mut shown = APP[0];
     let mut presented = 0;
-    engine.backend_mut().0.take_latches();
+    engine.backend_mut().backend.take_latches();
     let mut latches = Vec::new();
     let begin = Instant::now();
     for frame in 0..frames {
@@ -292,7 +342,8 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
             draw(engine, app, &restore)?;
         }
         match scene.changing {
-            Changing::No => {}
+            // The backend cannot know that by itself of a DMA-BUF.
+            Changing::No => engine.backend_mut().backend.report_damage(OVERLAY, &[])?,
             Changing::Parts => redraw(engine, OVERLAY, &glass)?,
             Changing::Unknown => draw(engine, OVERLAY, &glass)?,
         }
@@ -329,7 +380,7 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
         };
         committing.push(done - blended);
         wait_presented(engine, submission)?;
-        latches.extend(engine.backend_mut().0.take_latches());
+        latches.extend(engine.backend_mut().backend.take_latches());
         shown = app;
         presented += 1;
         if begin.elapsed() > SCENE_TIME {
@@ -359,29 +410,23 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
 /// Compares pixels of `buffer` with what the scene must have left there.
 fn check(engine: &mut Bench, scene: &Scene, buffer: BufferId) -> Result<bool, Failure> {
     let size = engine.capabilities().outputs[0].size;
-    let bad = engine
-        .backend_mut()
-        .0
-        .draw_dumb_buffer(buffer, |pixels, pitch| {
-            let mut bad = 0;
-            // A coarse grid that also meets the edges of the parts.
-            for y in (0..size.height as i32).step_by(16) {
-                for x in (0..size.width as i32).step_by(16) {
-                    let covered = scene.parts.iter().any(|r| {
-                        x >= r.x
-                            && y >= r.y
-                            && x < r.x + r.width as i32
-                            && y < r.y + r.height as i32
-                    });
-                    let at = y as usize * pitch + x as usize * 4;
-                    let mut bytes = [0; 4];
-                    bytes.copy_from_slice(&pixels[at..at + 4]);
-                    let want = if covered { BLENDED } else { BASE };
-                    bad += u32::from(u32::from_le_bytes(bytes) != want);
-                }
+    let bad = engine.backend_mut().draw(buffer, None, |pixels, pitch| {
+        let mut bad = 0;
+        // A coarse grid that also meets the edges of the parts.
+        for y in (0..size.height as i32).step_by(16) {
+            for x in (0..size.width as i32).step_by(16) {
+                let covered = scene.parts.iter().any(|r| {
+                    x >= r.x && y >= r.y && x < r.x + r.width as i32 && y < r.y + r.height as i32
+                });
+                let at = y as usize * pitch + x as usize * 4;
+                let mut bytes = [0; 4];
+                bytes.copy_from_slice(&pixels[at..at + 4]);
+                let want = if covered { BLENDED } else { BASE };
+                bad += u32::from(u32::from_le_bytes(bytes) != want);
             }
-            bad
-        })?;
+        }
+        bad
+    })?;
     println!("PIXELS {} wrong={bad}", scene.name);
     Ok(bad == 0)
 }
@@ -439,12 +484,14 @@ fn run() -> Result<bool, Failure> {
     let mut device = None;
     let mut frames = 240;
     let mut hold = 0;
+    let mut dmabuf = false;
     let mut profile = DriverProfile::Generic;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(USAGE);
         match arg.as_str() {
             "--frames" => frames = value()?.parse()?,
+            "--dmabuf" => dmabuf = true,
             "--hold" => hold = value()?.parse()?,
             "--profile" => {
                 profile = match value()?.as_str() {
@@ -469,18 +516,19 @@ fn run() -> Result<bool, Failure> {
         },
     )?;
     println!("DRIVER {}", backend.driver_name()?);
-    let mut engine = Engine::new(OnePlane(backend)).with_trace(LastBlend::default());
+    let mut engine = Engine::new(OnePlane { backend, dmabuf }).with_trace(LastBlend::default());
     let output = *engine.capabilities().outputs.first().ok_or("no output")?;
     let size = output.size;
     if size.width < 384 || size.height < 384 {
         return Err("the output is smaller than 384x384".into());
     }
     println!(
-        "OUTPUT {}x{} {}.{:03} Hz, one plane used",
+        "OUTPUT {}x{} {}.{:03} Hz, one plane used, {} buffers",
         size.width,
         size.height,
         output.refresh_mhz / 1000,
-        output.refresh_mhz % 1000
+        output.refresh_mhz % 1000,
+        if dmabuf { "imported" } else { "dumb" }
     );
     for buffer in APP.into_iter().chain([OVERLAY]) {
         let format = if buffer == OVERLAY {
@@ -493,7 +541,7 @@ fn run() -> Result<bool, Failure> {
             format,
             modifier: Modifier::LINEAR,
         };
-        engine.backend_mut().0.create_dumb_buffer(buffer, info)?;
+        engine.backend_mut().create(buffer, info)?;
         if buffer == OVERLAY {
             engine.register_buffer(buffer, info).map_err(core_error)?;
         } else {

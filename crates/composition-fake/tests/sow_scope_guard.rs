@@ -99,8 +99,8 @@ fn core_src_does_not_use_alloc() {
 
 // SoW §2 Principle "Explicit ownership" / safety: every workspace crate root
 // forbids unsafe code. Documented exceptions (CONTRIBUTING.md): composition-ffi,
-// the C ABI boundary, which needs unsafe for raw pointers, and composition-fd,
-// whose one unsafe call adopts the OUT_FENCE_PTR descriptor
+// the C ABI boundary, which needs unsafe for raw pointers, composition-dmabuf,
+// which maps DMA-BUFs for the software blend, and composition-fd, whose one unsafe call adopts the OUT_FENCE_PTR descriptor
 // (docs/fences/out-fence-request.md, option (d)). composition-ffi-staticlib,
 // vm-init and drm-harness carry the attribute today.
 #[test]
@@ -119,8 +119,12 @@ fn every_member_crate_root_forbids_unsafe_except_ffi() {
         for r in roots {
             let src = fs::read_to_string(&r).unwrap();
             let has = has_inner_attr(&src, "#![forbid(unsafe_code)]");
-            if m == "crates/composition-ffi" || m == "crates/composition-fd" {
-                // Documented exceptions: C ABI crate, OUT_FENCE_PTR adoption.
+            let exceptions = [
+                "crates/composition-ffi",
+                "crates/composition-dmabuf",
+                "crates/composition-fd",
+            ];
+            if exceptions.contains(&m.as_str()) {
                 assert!(!has, "{m} exception list is stale: it now forbids unsafe");
             } else {
                 assert!(has, "{} lacks #![forbid(unsafe_code)]", r.display());

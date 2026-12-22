@@ -77,6 +77,7 @@ fn crates_extra_beyond_proposal() {
         [
             "composition-blend",
             "composition-core",
+            "composition-dmabuf",
             "composition-drm",
             "composition-fake",
             "composition-fd",

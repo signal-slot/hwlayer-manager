@@ -68,6 +68,7 @@ What is known about each display controller, and how it is known, is in
 | `crates/composition-fd` | Owns the `sync_file` descriptors that DRM out-fences hand back, and the fence sources used in tests. |
 | `crates/composition-trace` | `no_std` text format (`CETRACE v=1`) for engine traces: formatter, strict parser and sink. |
 | `crates/composition-blend` | `no_std` software blend of one layer into another's buffer, for frames with more layers than planes ([design](docs/precomposition-design.md)). Not hardware composition. |
+| `crates/composition-dmabuf` | CPU access to a DMA-BUF by copies, for that blend on Linux; holds the `mmap` and cache maintenance calls. |
 | `crates/composition-ffi` | C ABI of the engine, with the backend supplied by C; header `crates/composition-ffi/include/composition_engine.h`. |
 | `crates/composition-ffi-staticlib` | The same C ABI as the static library `libcomposition_engine.a`, for C programs and bare-metal firmware. |
 | `backends/twoplane` | Backend for a display driver with two planes on one output, written in C (`ce_twoplane.c`), with its host tests. |
@@ -79,9 +80,9 @@ What is known about each display controller, and how it is known, is in
 | `docs` | Designs, source studies and dated board records ([index](docs/README.md)). |
 | `scripts` | Checks and board tools ([index](scripts/README.md)). |
 
-Every crate except `composition-ffi` and `composition-fd` forbids `unsafe`
-code; those two need it at the C and file-descriptor boundaries and document
-each use.
+Every crate except `composition-ffi`, `composition-dmabuf` and
+`composition-fd` forbids `unsafe` code; those need it at the C, mapped-memory
+and file-descriptor boundaries and document each use.
 
 ## Build and test
 

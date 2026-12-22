@@ -9,9 +9,10 @@ from them.
 
 **Status:** steps 1 to 4 of §8 are implemented: the core
 (`crates/composition-core/src/precompose.rs`), the blend
-(`crates/composition-blend`), `composition-drm` for dumb buffers, and the C
-API, tested on the host and against vkms. Of step 5, the blend has been timed
-on the Armadillo-X2
+(`crates/composition-blend`), `composition-drm` for dumb buffers and imported
+DMA-BUFs (`crates/composition-dmabuf`), and the C API, tested on the host and
+against vkms, with DMA-BUFs of vgem. Of step 5, the blend between dumb buffers
+has been timed on the Armadillo-X2
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)):
 correct pixels, and fast enough for 60 frames per second when the overlay
 covers a small part of the screen and the client names what it redraws in it.
@@ -246,18 +247,30 @@ slices with a stride and holds:
 
 `composition-drm` builds the map of a source at its first blend. It drops the
 map when the source is drawn again, or updates it at the next blend for the
-parts named to `draw_dumb_buffer_in`. It keeps none for a buffer whose
-descriptor was exported, because that memory can change without the backend
-knowing.
+parts named to `draw_dumb_buffer_in`. The memory of a buffer that was
+imported or exported can change without the backend knowing. For such a source
+the map is made anew at every blend, unless the client called
+`report_damage` since the blend before, with the parts that changed or none.
+A forgotten report costs time, not pixels; a wrong one can cost pixels.
 
 The source's damage limits the work of updating the map only. The blend
 itself always covers every set run, because the destination is a fresh
 frame each time (§3.1).
 
-A platform binds buffers to slices: `composition-drm` through a mapping of a
-dumb buffer; an imported DMA-BUF needs an `mmap`, which that crate cannot do
-without `unsafe`, so `can_blend` refuses it at first. An
-MCU backend through its own addresses and cache operations.
+A platform binds buffers to slices, or to a `Memory` of its own that is read
+and written by copies. `composition-drm` uses the mapping of a dumb buffer as
+a slice. An imported DMA-BUF cannot soundly be one, since its producer may
+write to it at any time; `composition-dmabuf` maps it when it is imported,
+holds the `unsafe` calls, and copies. An MCU backend uses its own addresses
+and cache operations.
+
+Around each blend the DMA-BUFs are bracketed with `DMA_BUF_IOCTL_SYNC`. Before
+that the backend waits up to 100 ms for their implicit fences: of writers for
+a source, of everyone for the target. The ioctl would wait too, but without a
+limit. After the limit the blend fails with `ETIMEDOUT` and *D* is spoiled
+(§5), so a client with a producer that may be late does better to wait before
+it presents. A buffer the CPU cannot map, or not write as a target, is
+imported as before and `can_blend` refuses it.
 
 ## 7. Trace and events
 
@@ -298,7 +311,7 @@ buffers
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)).
 Not known:
 
-- the blend time on an MCU core;
+- the blend time between imported DMA-BUFs, and on an MCU core;
 - the cost of the cache maintenance of the covered ranges against the blend
   itself;
 - whether the blend fits between the producer's frame and the next latch at

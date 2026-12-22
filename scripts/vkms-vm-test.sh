@@ -8,13 +8,15 @@
 #
 # It runs these, all against vkms with an overlay plane enabled
 # (enable_overlay=1, set only inside the VM): the ignored tests of
-# composition-drm's `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync` and `latch_two_events` tests, and the `twoplane` example for a bounded
-# number of frames, with its unsupported-combination list. The example's
+# composition-drm's `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync`,
+# `latch_two_events` and `vkms_dmabuf` tests (the last also needs vgem), and
+# the `twoplane` example for a bounded number of frames, with its unsupported-combination list. The example's
 # VERDICT lines are printed and its final `VERDICT twoplane: PASS` is
 # required. After these it runs the read-only examples `probe --raw`, `props`
 # and `kms_sweep combos --max 3 --sets 4` (TEST_ONLY commits only, a small
 # window bound), and `blend_bench` with 60 frames per scene, whose times mean
-# nothing in a VM and whose pixel check does. The script prints one line per example,
+# nothing in a VM and whose pixel check does, first with dumb buffers and then
+# with imported ones (`blend_bench_dmabuf`). The script prints one line per example,
 # `VERDICT-EXAMPLE <name>: PASS|FAIL (exit N)`, taken from the exit status
 # vm-init records, and fails if any of them is not PASS. This is a virtual device: a vkms result is never a hardware
 # result and says nothing about any SoC's planes, scanout or timing.
@@ -73,6 +75,9 @@ implicit_exe=$(cargo test -p composition-drm --test vkms_implicit_sync --target 
 latch_exe=$(cargo test -p composition-drm --test latch_two_events --target "$target" --no-run 2>&1 |
     sed -n 's/.*Executable.*(\(.*\))$/\1/p')
 [ -x "$latch_exe" ] || { echo "could not build the latch_two_events test binary" >&2; exit 2; }
+dmabuf_exe=$(cargo test -p composition-drm --test vkms_dmabuf --target "$target" --no-run 2>&1 |
+    sed -n 's/.*Executable.*(\(.*\))$/\1/p')
+[ -x "$dmabuf_exe" ] || { echo "could not build the vkms_dmabuf test binary" >&2; exit 2; }
 cargo build --quiet -p composition-drm --example twoplane --target "$target"
 twoplane_exe=target/$target/debug/examples/twoplane
 [ -x "$twoplane_exe" ] || { echo "could not build the twoplane example" >&2; exit 2; }
@@ -92,10 +97,13 @@ cp "$fence_exe" "$work/root/opt/vkms_fence"
 cp "$outfence_exe" "$work/root/opt/vkms_outfence"
 cp "$implicit_exe" "$work/root/opt/vkms_implicit_sync"
 cp "$latch_exe" "$work/root/opt/latch_two_events"
+cp "$dmabuf_exe" "$work/root/opt/vkms_dmabuf"
 cp "$twoplane_exe" "$work/root/opt/twoplane"
 for ex in probe props kms_sweep blend_bench; do
     cp "target/$target/debug/examples/$ex" "$work/root/opt/$ex"
 done
+# The same program under a name of its own, to tell the two runs apart below.
+ln "$work/root/opt/blend_bench" "$work/root/opt/blend_bench_dmabuf"
 # Run by vm-init in this order; a command passes if it exits with 0.
 cat > "$work/root/commands.list" <<'LIST'
 /opt/vkms --ignored --test-threads=1
@@ -108,15 +116,23 @@ cat > "$work/root/commands.list" <<'LIST'
 /opt/props /dev/dri/card0
 /opt/kms_sweep combos /dev/dri/card0 --max 3 --sets 4
 /opt/blend_bench /dev/dri/card0 --frames 60
+/opt/blend_bench_dmabuf /dev/dri/card0 --frames 60 --dmabuf
+/opt/vkms_dmabuf --ignored --test-threads=1
 LIST
 
-# vkms and its dependencies, dependencies first.
+# vkms, then vgem, which makes the buffers of another driver: each after its
+# dependencies, no module twice. vkms first, so that it is card0.
 vkms=$(sed -n 's|^\(kernel/.*/vkms\.ko[^:]*\):.*|\1|p' "$modules/modules.dep")
 [ -n "$vkms" ] || { echo "vkms module not found in $modules" >&2; exit 2; }
-deps=$(sed -n "s|^$vkms: *||p" "$modules/modules.dep")
+vgem=$(sed -n 's|^\(kernel/.*/vgem\.ko[^:]*\):.*|\1|p' "$modules/modules.dep")
+[ -n "$vgem" ] || { echo "vgem module not found in $modules" >&2; exit 2; }
+in_order() {
+    sed -n "s|^$1: *||p" "$modules/modules.dep" | tr ' ' '\n' | sed '1!G;h;$!d'
+    echo "$1"
+}
 : > "$work/root/modules.list"
 n=0
-for module in $(echo "$deps" | tr ' ' '\n' | sed '1!G;h;$!d') "$vkms"; do
+for module in $( { in_order "$vkms"; in_order "$vgem"; } | awk 'NF && !seen[$0]++'); do
     case $module in
         *.ko) ;;
         *) echo "compressed module not supported: $module" >&2; exit 2 ;;
@@ -151,7 +167,7 @@ sed -n '/--- command:/,/^VM_TEST_RESULT=/p' "$work/console.log"
 echo "(vkms is a virtual device: none of this is a hardware result)"
 rc=0
 [ "$vm_done" = 1 ] || rc=1
-for ex in probe props kms_sweep blend_bench; do
+for ex in probe props kms_sweep blend_bench blend_bench_dmabuf; do
     code=$(sed -n "s|^--- exit \(-\{0,1\}[0-9]*\): /opt/$ex .*|\1|p" "$work/console.log" | tail -n 1)
     if [ "$code" = 0 ]; then
         echo "VERDICT-EXAMPLE $ex: PASS (exit 0)"
