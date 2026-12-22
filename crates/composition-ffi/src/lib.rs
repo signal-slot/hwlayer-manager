@@ -21,12 +21,13 @@ use composition_core::limits::{
     MAX_BUFFERS, MAX_FORMATS, MAX_LAYERS, MAX_OUTPUTS, MAX_PLANES, MAX_RESOURCE_GROUPS,
 };
 use composition_core::{
-    AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendMode, Blocker,
-    BufferId, BufferInfo, BufferLookup, BufferState, Capabilities, ComposeTarget, DisplayBackend,
-    DisplayEvent, Engine, Error, FormatModifier, Frame, Layer, LayerTraits, Modifier, OutputCaps,
-    OutputId, PixelFormat, Placement, Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError,
-    ReadinessState, ReadyToken, Rect, RejectReasons, ResourceGroup, ScaleLimits, SearchLimits,
-    Size, SubmissionId, Transform, Verdict, Zpos, MAX_CANDIDATES,
+    AdviceError, AdviseOptions, Assignment, BackendError, BackendEvent, BlendError, BlendMode,
+    BlendOp, Blocker, BufferId, BufferInfo, BufferLookup, BufferState, Capabilities,
+    ComposeBlocker, ComposeTarget, DisplayBackend, DisplayEvent, Engine, Error, FormatModifier,
+    Frame, Layer, LayerMask, LayerTraits, Modifier, OutputCaps, OutputId, PixelFormat, Placement,
+    Plan, PlanError, PlaneCaps, PlaneId, PlaneKind, PresentError, ReadinessState, ReadyToken, Rect,
+    RejectReasons, ResourceGroup, ScaleLimits, SearchLimits, Size, SubmissionId, Transform,
+    Verdict, Zpos, MAX_CANDIDATES,
 };
 
 /// Status code: zero for success, negative otherwise.
@@ -56,6 +57,8 @@ pub const CE_ERR_SEARCH_LIMIT: ce_status = -17;
 pub const CE_ERR_CANNOT_CLIP: ce_status = -18;
 /// `ce_advise`: no plane takes the composition target on this output.
 pub const CE_ERR_NO_COMPOSE_PLANE: ce_status = -19;
+/// `ce_present_blending`: neither the planes nor a blend fit the frame.
+pub const CE_ERR_NO_COMPOSITION: ce_status = -20;
 /// The buffer identifier is already registered.
 pub const CE_ERR_DUPLICATE_BUFFER: ce_status = -30;
 /// No room for another buffer.
@@ -79,6 +82,8 @@ pub const CE_ERR_UNEXPECTED_LATCH: ce_status = -39;
 /// `ce_buffer_release_fd`: no release fence to hand over (no hooks, no
 /// `CE_EVENT_RELEASED` since the last take, or the backend has none).
 pub const CE_ERR_NO_RELEASE_FENCE: ce_status = -40;
+/// The buffer holds blended layers the frame does not have.
+pub const CE_ERR_ALREADY_BLENDED: ce_status = -41;
 /// The backend cannot take a commit yet.
 pub const CE_ERR_BACKEND_BUSY: ce_status = -50;
 /// The display resources are gone.
@@ -87,6 +92,8 @@ pub const CE_ERR_DEVICE_LOST: ce_status = -51;
 pub const CE_ERR_BACKEND_PLATFORM: ce_status = -52;
 /// The backend does not know the buffer.
 pub const CE_ERR_BACKEND_UNKNOWN_BUFFER: ce_status = -53;
+/// The blend hook failed.
+pub const CE_ERR_BLEND: ce_status = -54;
 
 /// Bytes of storage the header reserves for one engine.
 pub const CE_ENGINE_SIZE: usize = 28672;
@@ -225,6 +232,23 @@ pub const CE_BUFFER_READY: i32 = 1;
 pub const CE_BUFFER_SUBMITTED: i32 = 2;
 /// `ce_buffer_state` value.
 pub const CE_BUFFER_SCANNING: i32 = 3;
+/// `ce_error_info.reasons` value with `CE_ERR_NO_COMPOSITION`: the layer is
+/// not among the blendable ones.
+pub const CE_COMPOSE_BLOCKER_NOT_ALLOWED: u32 = 1;
+/// The layer beneath is not engine-writable.
+pub const CE_COMPOSE_BLOCKER_TARGET_NOT_WRITABLE: u32 = 2;
+/// The layer beneath is translucent.
+pub const CE_COMPOSE_BLOCKER_TARGET_NOT_OPAQUE: u32 = 3;
+/// The layer is scaled.
+pub const CE_COMPOSE_BLOCKER_SCALED: u32 = 4;
+/// The layer is rotated or flipped.
+pub const CE_COMPOSE_BLOCKER_TRANSFORMED: u32 = 5;
+/// The layer reaches beyond the one beneath.
+pub const CE_COMPOSE_BLOCKER_OUTSIDE_TARGET: u32 = 6;
+/// Another layer shows the buffer of the layer beneath.
+pub const CE_COMPOSE_BLOCKER_TARGET_SHARED: u32 = 7;
+/// The backend cannot blend these buffers.
+pub const CE_COMPOSE_BLOCKER_BACKEND: u32 = 8;
 /// `ce_event.kind` value.
 pub const CE_EVENT_PRESENTED: u8 = 0;
 /// `ce_event.kind` value.
@@ -438,6 +462,35 @@ pub struct ce_release_fence_ops {
     take_release_fd: Option<unsafe extern "C" fn(*mut c_void, u32, *mut i32) -> i32>,
 }
 
+/// One blend asked of a [`ce_blend_ops`] backend; see the header.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_op {
+    source: u32,
+    source_rect: ce_rect,
+    target_rect: ce_rect,
+    alpha: u16,
+    blend: u8,
+}
+
+/// See `ce_blend_ops` in the header. Registered separately from
+/// [`ce_backend_ops`] by [`ce_set_blend_ops`], like [`ce_readiness_ops`].
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ce_blend_ops {
+    can_blend: Option<unsafe extern "C" fn(*mut c_void, u32, *const ce_blend_op) -> bool>,
+    blend: Option<unsafe extern "C" fn(*mut c_void, u32, *const ce_blend_op, *mut u32) -> i32>,
+}
+
+/// Which layers `ce_present_blending` blended: bit `i` of `layers` is layer
+/// `i` of the frame. `layers` is 0 if there was no blend.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct ce_composition {
+    target: u32,
+    layers: u32,
+}
+
 /// An event from `ce_poll_event`; the fields a kind does not use are zero.
 /// `kind` 0 presented, 1 dropped, 2 released, 3 device lost, 4 capabilities
 /// changed, 5 latch timeout. `kind` 3 (device lost) comes last, after
@@ -536,6 +589,8 @@ pub struct CBackend {
     /// The release-fence hook, if registered with
     /// `ce_set_release_fence_ops`.
     release_fence: Option<ce_release_fence_ops>,
+    /// The blend hooks, if registered with `ce_set_blend_ops`.
+    blend: Option<ce_blend_ops>,
     /// Buffers for which `ce_poll_event` delivered a `CE_EVENT_RELEASED`
     /// that `ce_buffer_release_fd` has not consumed yet.
     released: ReleaseMarks,
@@ -650,6 +705,30 @@ fn layer_to(layer: &Layer) -> ce_layer {
         alpha: layer.alpha,
         blend: layer.blend as u8,
         transform: layer.transform as u8,
+    }
+}
+
+fn blend_op_to(op: &BlendOp) -> ce_blend_op {
+    ce_blend_op {
+        source: op.source.0,
+        source_rect: rect_to(op.source_rect),
+        target_rect: rect_to(op.target_rect),
+        alpha: op.alpha,
+        blend: op.blend as u8,
+    }
+}
+
+/// The `CE_COMPOSE_BLOCKER_*` value of a blocker.
+fn compose_blocker_to(blocker: ComposeBlocker) -> u32 {
+    match blocker {
+        ComposeBlocker::NotAllowed => CE_COMPOSE_BLOCKER_NOT_ALLOWED,
+        ComposeBlocker::TargetNotWritable => CE_COMPOSE_BLOCKER_TARGET_NOT_WRITABLE,
+        ComposeBlocker::TargetNotOpaque => CE_COMPOSE_BLOCKER_TARGET_NOT_OPAQUE,
+        ComposeBlocker::Scaled => CE_COMPOSE_BLOCKER_SCALED,
+        ComposeBlocker::Transformed => CE_COMPOSE_BLOCKER_TRANSFORMED,
+        ComposeBlocker::OutsideTarget => CE_COMPOSE_BLOCKER_OUTSIDE_TARGET,
+        ComposeBlocker::TargetShared => CE_COMPOSE_BLOCKER_TARGET_SHARED,
+        ComposeBlocker::Backend => CE_COMPOSE_BLOCKER_BACKEND,
     }
 }
 
@@ -895,6 +974,28 @@ impl DisplayBackend for CBackend {
         }
     }
 
+    fn can_blend(&self, target: BufferId, op: &BlendOp) -> bool {
+        let Some(can_blend) = self.blend.and_then(|ops| ops.can_blend) else {
+            return false;
+        };
+        // SAFETY: the operation is a live local; the function and `ctx` were
+        // supplied through `ce_set_blend_ops` and `ce_engine_init`, whose
+        // callers vouch for them.
+        unsafe { can_blend(self.ctx, target.0, &blend_op_to(op)) }
+    }
+
+    fn blend(&mut self, target: BufferId, op: &BlendOp) -> Result<u32, BlendError> {
+        let Some(blend) = self.blend.and_then(|ops| ops.blend) else {
+            return Err(BlendError::Unsupported);
+        };
+        let mut pixels = 0;
+        // SAFETY: as in `can_blend`; `pixels` is a live local too.
+        match unsafe { blend(self.ctx, target.0, &blend_op_to(op), &mut pixels) } {
+            CE_OK => Ok(pixels),
+            code => Err(BlendError::Platform(code)),
+        }
+    }
+
     fn waits_for_readiness(&self) -> bool {
         self.readiness.is_some()
     }
@@ -960,8 +1061,11 @@ fn describe(error: Error) -> ce_error_info {
             }
             PlanError::BackendRejected { .. } | PlanError::Aborted => CE_ERR_BACKEND_REJECTED,
             PlanError::LimitExceeded => CE_ERR_SEARCH_LIMIT,
-            // Nothing in this API allows a layer to be blended.
-            PlanError::NoComposition { .. } => CE_ERR_INVALID_ARGUMENT,
+            PlanError::NoComposition { layer, blocker } => {
+                info.layer = layer as u32;
+                info.reasons = compose_blocker_to(blocker);
+                CE_ERR_NO_COMPOSITION
+            }
         },
         Error::Present(present) => match present {
             PresentError::UnknownBuffer(buffer) => {
@@ -987,7 +1091,7 @@ fn describe(error: Error) -> ce_error_info {
             }
             PresentError::AlreadyBlended(buffer) => {
                 info.buffer = buffer.0;
-                CE_ERR_INVALID_ARGUMENT
+                CE_ERR_ALREADY_BLENDED
             }
             PresentError::Busy(_) => CE_ERR_BUSY,
             PresentError::TooManyOutputs => CE_ERR_TOO_MANY_OUTPUTS,
@@ -1008,8 +1112,17 @@ fn describe(error: Error) -> ce_error_info {
                 CE_ERR_BACKEND_PLATFORM
             }
         },
-        // `ce_present` plans and commits in one step, so these cannot occur.
-        Error::StalePlan | Error::PlanMismatch | Error::Blend(_) => CE_ERR_INVALID_ARGUMENT,
+        Error::Blend(blend) => {
+            match blend {
+                BlendError::Unsupported => {}
+                BlendError::UnknownBuffer(buffer) => info.buffer = buffer.0,
+                BlendError::Platform(code) => info.platform = code,
+            }
+            CE_ERR_BLEND
+        }
+        // Planning and committing are one call here, so these cannot occur,
+        // except when the backend changes its capabilities in between.
+        Error::StalePlan | Error::PlanMismatch => CE_ERR_INVALID_ARGUMENT,
     };
     info
 }
@@ -1101,6 +1214,7 @@ pub unsafe extern "C" fn ce_engine_init(
             raw_caps,
             readiness: None,
             release_fence: None,
+            blend: None,
             released: ReleaseMarks::new(),
         };
         let placed = &raw mut (*engine).0;
@@ -1125,14 +1239,33 @@ pub unsafe extern "C" fn ce_register_buffer(
     let (Some(engine), Some(info)) = (unsafe { engine.as_mut() }, unsafe { info.as_ref() }) else {
         return CE_ERR_INVALID_ARGUMENT;
     };
-    status(engine.0.register_buffer(
-        BufferId(buffer),
-        BufferInfo {
-            size: Size::new(info.width, info.height),
-            format: PixelFormat(info.format),
-            modifier: Modifier(info.modifier),
-        },
-    ))
+    status(
+        engine
+            .0
+            .register_buffer(BufferId(buffer), buffer_info_from(info)),
+    )
+}
+
+/// Registers a buffer the engine may blend other layers into.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`; `info` must be valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_register_engine_writable(
+    engine: *mut ce_engine,
+    buffer: u32,
+    info: *const ce_buffer_info,
+) -> ce_status {
+    // SAFETY: per the contract both are valid when not null.
+    let (Some(engine), Some(info)) = (unsafe { engine.as_mut() }, unsafe { info.as_ref() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    status(
+        engine
+            .0
+            .register_engine_writable(BufferId(buffer), buffer_info_from(info)),
+    )
 }
 
 /// Removes a buffer.
@@ -1220,6 +1353,65 @@ pub unsafe extern "C" fn ce_present(
     submission: *mut u64,
     info: *mut ce_error_info,
 ) -> ce_status {
+    // SAFETY: the contract is the same.
+    unsafe {
+        present_with(engine, frame, submission, info, |engine, frame| {
+            engine.present(frame)
+        })
+    }
+}
+
+/// Plans and submits a frame, blending some of the `blendable` layers into
+/// the one beneath them if the planes do not suffice.
+///
+/// # Safety
+///
+/// As [`ce_present`]; `composition` must be valid for writes or null.
+#[no_mangle]
+pub unsafe extern "C" fn ce_present_blending(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    blendable: u32,
+    composition: *mut ce_composition,
+    submission: *mut u64,
+    info: *mut ce_error_info,
+) -> ce_status {
+    let mut blended = ce_composition::default();
+    // SAFETY: the contract is the same.
+    let status = unsafe {
+        present_with(engine, frame, submission, info, |engine, frame| {
+            let plan = engine.validate_with(frame, LayerMask::from_bits(blendable))?;
+            if let Some(composition) = plan.composition() {
+                blended = ce_composition {
+                    target: composition.target() as u32,
+                    layers: composition.layers().bits(),
+                };
+            }
+            engine.commit(frame, &plan)
+        })
+    };
+    if status == CE_OK {
+        // SAFETY: valid for writes or null per the contract.
+        if let Some(composition) = unsafe { composition.as_mut() } {
+            *composition = blended;
+        }
+    }
+    status
+}
+
+/// Reads a C frame, calls `present` with it and reports the result.
+///
+/// # Safety
+///
+/// As [`ce_present`].
+#[inline(always)]
+unsafe fn present_with(
+    engine: *mut ce_engine,
+    frame: *const ce_frame,
+    submission: *mut u64,
+    info: *mut ce_error_info,
+    present: impl FnOnce(&mut Engine<CBackend>, &Frame<'_>) -> Result<SubmissionId, Error>,
+) -> ce_status {
     let report = |details: ce_error_info| {
         // SAFETY: `info` is valid for writes or null per the contract.
         if let Some(info) = unsafe { info.as_mut() } {
@@ -1260,7 +1452,7 @@ pub unsafe extern "C" fn ce_present(
         output: OutputId(frame.output),
         layers: &layers[..frame.layer_count],
     };
-    match engine.0.present(&frame) {
+    match present(&mut engine.0, &frame) {
         Ok(id) => {
             // SAFETY: `submission` is valid for writes or null per the
             // contract.
@@ -1545,6 +1737,40 @@ pub unsafe extern "C" fn ce_set_release_fence_ops(
         Some(_) => return CE_ERR_INVALID_ARGUMENT,
     };
     engine.0.backend_mut().release_fence = release_fence;
+    CE_OK
+}
+
+/// Registers the blend hooks of the C backend, or removes them when `ops` is
+/// null. `ops_size` must be `sizeof(ce_blend_ops)` of the caller; neither
+/// function may be null. A refused call changes nothing.
+///
+/// # Safety
+///
+/// `engine` must come from `ce_engine_init`. `ops` must be valid or null,
+/// and its functions safe to call with the engine's `ctx` for as long as the
+/// engine is used.
+#[no_mangle]
+pub unsafe extern "C" fn ce_set_blend_ops(
+    engine: *mut ce_engine,
+    ops: *const ce_blend_ops,
+    ops_size: usize,
+) -> ce_status {
+    // SAFETY: per the contract.
+    let Some(engine) = (unsafe { engine.as_mut() }) else {
+        return CE_ERR_INVALID_ARGUMENT;
+    };
+    // The size first: a caller with a different layout must not be read.
+    if !ops.is_null() && ops_size != size_of::<ce_blend_ops>() {
+        return CE_ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: per the contract `ops` is valid when not null, and the
+    // caller's structure has this library's size.
+    let blend = match unsafe { ops.as_ref() } {
+        None => None,
+        Some(ops) if ops.can_blend.is_some() && ops.blend.is_some() => Some(*ops),
+        Some(_) => return CE_ERR_INVALID_ARGUMENT,
+    };
+    engine.0.backend_mut().blend = blend;
     CE_OK
 }
 

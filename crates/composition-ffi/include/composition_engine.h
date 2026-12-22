@@ -61,6 +61,8 @@ typedef int32_t ce_status;
 #define CE_ERR_CANNOT_CLIP (-18)
 /* ce_advise: no plane takes the composition target on this output. */
 #define CE_ERR_NO_COMPOSE_PLANE (-19)
+/* ce_present_blending: neither the planes nor a blend fit the frame. */
+#define CE_ERR_NO_COMPOSITION (-20)
 /* The buffer or submission lifecycle forbids the operation. */
 #define CE_ERR_DUPLICATE_BUFFER (-30)
 #define CE_ERR_BUFFER_TABLE_FULL (-31)
@@ -73,11 +75,13 @@ typedef int32_t ce_status;
 #define CE_ERR_EVENT_QUEUE_FULL (-38)
 #define CE_ERR_UNEXPECTED_LATCH (-39)
 #define CE_ERR_NO_RELEASE_FENCE (-40) /* ce_buffer_release_fd: no fence to hand over */
+#define CE_ERR_ALREADY_BLENDED (-41) /* the buffer holds blended layers this frame does not have */
 /* The backend failed. */
 #define CE_ERR_BACKEND_BUSY (-50)
 #define CE_ERR_DEVICE_LOST (-51)
 #define CE_ERR_BACKEND_PLATFORM (-52)
 #define CE_ERR_BACKEND_UNKNOWN_BUFFER (-53)
+#define CE_ERR_BLEND (-54) /* the blend hook failed */
 
 /* Why no plane could take a layer (ce_error_info.reasons, a bit set). */
 #define CE_REJECT_OUTPUT (1u << 0)
@@ -318,9 +322,9 @@ typedef struct ce_event {
 typedef struct ce_error_info {
 	ce_status status;
 	uint32_t layer;   /* layer index, for layer-related plan errors */
-	uint32_t reasons; /* CE_REJECT_*, for CE_ERR_NO_PLANE */
+	uint32_t reasons; /* CE_REJECT_* for CE_ERR_NO_PLANE, CE_COMPOSE_BLOCKER_* for CE_ERR_NO_COMPOSITION */
 	uint32_t buffer;  /* buffer id, for buffer-related errors */
-	int32_t platform; /* backend code, for CE_ERR_BACKEND_PLATFORM */
+	int32_t platform; /* backend code, for CE_ERR_BACKEND_PLATFORM and CE_ERR_BLEND */
 } ce_error_info;
 
 /* The engine; opaque. Its storage is provided by the caller to ce_engine_init. */
@@ -499,6 +503,101 @@ typedef struct ce_readiness_ops {
 ce_status ce_set_readiness_ops(ce_engine *engine, const ce_readiness_ops *ops, size_t ops_size);
 #define CE_SET_READINESS_OPS(engine, ops) \
 	ce_set_readiness_ops((engine), (ops), sizeof(ce_readiness_ops))
+
+/*
+ * Blending, optional: for frames with more layers than planes. The engine
+ * can have the backend blend layers into the buffer of the layer beneath
+ * them, in place, and show the result on one plane. This is software
+ * composition by the backend, not by the display hardware. It happens only
+ * if the backend registered ce_blend_ops, the client named the layers in
+ * ce_present_blending, and the buffer written was registered with
+ * ce_register_engine_writable. Separate from ce_backend_ops, whose layout
+ * is unchanged.
+ */
+typedef struct ce_blend_op {
+	uint32_t source;     /* buffer to read */
+	ce_rect source_rect; /* in pixels of the source buffer */
+	ce_rect target_rect; /* in pixels of the target buffer; same size */
+	uint16_t alpha;      /* plane alpha, CE_ALPHA_OPAQUE for none */
+	uint8_t blend;       /* CE_BLEND_* */
+} ce_blend_op;
+
+/* Both are required. Called with the ctx of ce_engine_init, from within
+ * ce_present_blending only; op is valid during the call. */
+typedef struct ce_blend_ops {
+	/*
+	 * Can the backend do this blend: formats, layouts, mappings? The
+	 * engine has checked the rectangles. Must not write.
+	 */
+	bool (*can_blend)(void *ctx, uint32_t target, const ce_blend_op *op);
+	/*
+	 * Blends op into target. The target is neither on screen nor waiting
+	 * to be. On return the pixels must be visible to the display (cache
+	 * maintenance is the backend's) and the source is no longer read.
+	 * Return CE_OK with the number of pixels written in *pixels, or a
+	 * negative status, which ce_present_blending reports as CE_ERR_BLEND
+	 * with the status in info->platform; the target's content then counts
+	 * as lost until it is written again.
+	 */
+	ce_status (*blend)(void *ctx, uint32_t target, const ce_blend_op *op, uint32_t *pixels);
+} ce_blend_ops;
+
+/*
+ * Registers the blend hooks (*ops is copied), or removes them if ops is
+ * NULL. Returns CE_OK, or CE_ERR_INVALID_ARGUMENT, with nothing changed, if
+ * engine is NULL, if ops_size is not sizeof(ce_blend_ops) or if a function
+ * is NULL.
+ */
+ce_status ce_set_blend_ops(ce_engine *engine, const ce_blend_ops *ops, size_t ops_size);
+#define CE_SET_BLEND_OPS(engine, ops) \
+	ce_set_blend_ops((engine), (ops), sizeof(ce_blend_ops))
+
+/*
+ * Like ce_register_buffer, and allows the engine to have layers blended into
+ * the buffer once it is finished. The producer promises to draw the whole
+ * buffer again, or at least every pixel that was blended, each time before
+ * ce_finish_write: a blend is never undone.
+ */
+ce_status ce_register_engine_writable(ce_engine *engine, uint32_t buffer,
+				      const ce_buffer_info *info);
+
+/* What ce_present_blending blended. */
+typedef struct ce_composition {
+	uint32_t target; /* index of the layer written into, if layers is not 0 */
+	uint32_t layers; /* bit i: layer i was blended; 0: planes sufficed */
+} ce_composition;
+
+/* Why a layer could not be blended (info->reasons of CE_ERR_NO_COMPOSITION);
+ * info->layer is the layer in the way. */
+enum {
+	CE_COMPOSE_BLOCKER_NOT_ALLOWED = 1,         /* not in blendable */
+	CE_COMPOSE_BLOCKER_TARGET_NOT_WRITABLE = 2, /* not from ce_register_engine_writable */
+	CE_COMPOSE_BLOCKER_TARGET_NOT_OPAQUE = 3,   /* the layer beneath is translucent */
+	CE_COMPOSE_BLOCKER_SCALED = 4,
+	CE_COMPOSE_BLOCKER_TRANSFORMED = 5,
+	CE_COMPOSE_BLOCKER_OUTSIDE_TARGET = 6,      /* reaches beyond the layer beneath */
+	CE_COMPOSE_BLOCKER_TARGET_SHARED = 7,       /* another layer shows the target's buffer */
+	CE_COMPOSE_BLOCKER_BACKEND = 8,             /* can_blend refused, or no hooks */
+};
+
+/*
+ * ce_present that may blend the layers named in blendable (bit i: layer i of
+ * the frame) into the layer beneath them. Planes alone are tried first; then
+ * as few layers as possible are blended, lower ones first. *composition (if
+ * not NULL) is written on success only.
+ *
+ * A blended layer's buffer is released (CE_EVENT_RELEASED) once the frame is
+ * accepted, not when it is latched. All buffers of a blend must be complete,
+ * also with a backend that waits for readiness tokens, and the target must
+ * not be in use (CE_ERR_BUFFER_NOT_READY, CE_ERR_BUFFER_IN_USE).
+ *
+ * If the backend's commit fails after the blend, the same frame can be
+ * presented again and is not blended twice. Any other use of a blended
+ * buffer is CE_ERR_ALREADY_BLENDED until its producer has written it again.
+ */
+ce_status ce_present_blending(ce_engine *engine, const ce_frame *frame, uint32_t blendable,
+			      ce_composition *composition, uint64_t *submission,
+			      ce_error_info *info);
 
 /*
  * Release fences, optional: for a backend that can hand the producer one

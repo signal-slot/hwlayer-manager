@@ -13,7 +13,9 @@
 //! - `advise.rs`, `advise_edge_cases.rs`: CE_ERR_NO_COMPOSE_PLANE and
 //!   CE_ERR_SEARCH_LIMIT (`ce_advise`; `malformed.rs` also names
 //!   SEARCH_LIMIT);
-//! - `release_fd.rs`: CE_ERR_NO_RELEASE_FENCE (`ce_buffer_release_fd`).
+//! - `release_fd.rs`: CE_ERR_NO_RELEASE_FENCE (`ce_buffer_release_fd`);
+//! - `blend.rs` of composition-ffi-staticlib: CE_ERR_NO_COMPOSITION,
+//!   ALREADY_BLENDED and BLEND (`ce_present_blending`).
 //!
 //! No code is without a reachable path. `abi_check.rs` returns no status
 //! code (it checks a boolean). Nothing here depends on the `ce_engine_init`
@@ -41,6 +43,7 @@ const CODES: &[(&str, i32, i32)] = &[
     ("CE_ERR_SEARCH_LIMIT", -17, CE_ERR_SEARCH_LIMIT),
     ("CE_ERR_CANNOT_CLIP", -18, CE_ERR_CANNOT_CLIP),
     ("CE_ERR_NO_COMPOSE_PLANE", -19, CE_ERR_NO_COMPOSE_PLANE),
+    ("CE_ERR_NO_COMPOSITION", -20, CE_ERR_NO_COMPOSITION),
     ("CE_ERR_DUPLICATE_BUFFER", -30, CE_ERR_DUPLICATE_BUFFER),
     ("CE_ERR_BUFFER_TABLE_FULL", -31, CE_ERR_BUFFER_TABLE_FULL),
     ("CE_ERR_BUFFER_IN_USE", -32, CE_ERR_BUFFER_IN_USE),
@@ -56,6 +59,7 @@ const CODES: &[(&str, i32, i32)] = &[
     ("CE_ERR_EVENT_QUEUE_FULL", -38, CE_ERR_EVENT_QUEUE_FULL),
     ("CE_ERR_UNEXPECTED_LATCH", -39, CE_ERR_UNEXPECTED_LATCH),
     ("CE_ERR_NO_RELEASE_FENCE", -40, CE_ERR_NO_RELEASE_FENCE),
+    ("CE_ERR_ALREADY_BLENDED", -41, CE_ERR_ALREADY_BLENDED),
     ("CE_ERR_BACKEND_BUSY", -50, CE_ERR_BACKEND_BUSY),
     ("CE_ERR_DEVICE_LOST", -51, CE_ERR_DEVICE_LOST),
     ("CE_ERR_BACKEND_PLATFORM", -52, CE_ERR_BACKEND_PLATFORM),
@@ -64,6 +68,7 @@ const CODES: &[(&str, i32, i32)] = &[
         -53,
         CE_ERR_BACKEND_UNKNOWN_BUFFER,
     ),
+    ("CE_ERR_BLEND", -54, CE_ERR_BLEND),
 ];
 
 /// The value a `#define NAME (-n)` or `#define NAME n` line of the header

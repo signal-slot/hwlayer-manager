@@ -7,11 +7,11 @@ then scanning that buffer out on one plane. Tags: **read from source** means
 stated by this repository's code or documents; **inferred** means concluded
 from them.
 
-**Status:** steps 1 to 3 of §8 are implemented: the core
+**Status:** steps 1 to 4 of §8 are implemented: the core
 (`crates/composition-core/src/precompose.rs`), the blend
-(`crates/composition-blend`) and `composition-drm` for dumb buffers, tested on
-the host and against vkms. The C API does not offer it yet, and nothing has
-run on a board or been measured.
+(`crates/composition-blend`), `composition-drm` for dumb buffers, and the C
+API, tested on the host and against vkms. Nothing has run on a board or been
+measured.
 
 This is the extension point that SoW §2 asks for ("specify extension points
 first") and that SoW §5.3 asks the i.MX8M Plus Route 3 to inform. It
@@ -70,7 +70,8 @@ not part of the first implementation.
 
 A buffer may be the destination of a pre-composition only if its producer
 said so when registering it: a new registration flag, *engine-writable*.
-In Rust it is `Engine::register_engine_writable`. Without the flag the
+It is `Engine::register_engine_writable`, in C
+`ce_register_engine_writable`. Without the flag the
 planner never chooses the buffer as a destination.
 The flag means:
 
@@ -89,7 +90,7 @@ frame.
 ### 3.2 Which layers may be blended
 
 The client passes a `LayerMask` with the frame (`Engine::validate_with`,
-`Engine::present_with`). It is not a field of `Layer`, so the C structure
+`Engine::present_with`; in C `ce_present_blending`). It is not a field of `Layer`, so the C structure
 `ce_layer` keeps its layout. `validate` and `present` allow no blending.
 A layer outside the mask goes on a plane or the frame is
 rejected, as today. A safety layer the client wants on a hardware plane
@@ -277,9 +278,10 @@ MCU backend through its own addresses and cache operations.
    checks the blend's pixels; it is not, and is not reported as, a hardware
    composition result. **Done**
    (`layers_without_a_plane_are_blended_into_the_layer_beneath`).
-4. `composition-ffi`: the flag, the mask and C functions for `can_blend` and
-   `blend`, in step with
-   `composition_engine.h` and `ce_abi_check`.
+4. `composition-ffi`: the flag, the mask and a table with the C functions for
+   `can_blend` and `blend` (`ce_set_blend_ops`), beside `ce_backend_ops`, whose
+   layout is unchanged. The blend itself is the C backend's. **Done**
+   (`composition-ffi-staticlib/tests/c/blend.c`).
 5. Board: the Armadillo-X2 (one plane per CRTC), on rows A1–A6 that today
    stop at `NoPlane` (`board-regression-armadillo-x2-2026-12-20.md`).
 
