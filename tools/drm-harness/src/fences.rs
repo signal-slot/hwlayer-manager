@@ -718,11 +718,229 @@ pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
 /// The `fence_source` record after the `FENCE-SOURCE` line: the source's
 /// hold limit, when it has one.
 pub(crate) fn source_record(choice: &Choice, source: Option<&dyn FenceSource>) {
-    if let Some(limit) = source.and_then(|s| s.hold_limit_ms()) {
+    if let Some(line) = source_record_line(choice, source) {
+        println!("{line}");
+    }
+}
+
+// --- fence-source-check: open a vendor source, self-test and hold, no display ---
+
+/// The most fences `fence-source-check --hold` makes (a harness choice:
+/// enough for an orphan-release test, few enough to read in one log).
+pub const CHECK_MAX_HOLD: u32 = 64;
+
+/// How often a hold of `fence-source-check` looks for a stop.
+pub const CHECK_WAIT_SLICE: Duration = Duration::from_millis(50);
+
+/// What `drm-harness fence-source-check` was asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckOptions {
+    /// `pvr-sw` or `galcore`; no other source is accepted.
+    pub requested: Requested,
+    /// `--hold <n>`: fences to make and hold; `None` exits after the
+    /// self-test.
+    pub hold: Option<u32>,
+    /// `--hold-ms <ms>`: how long to hold; `None` with `--hold` holds
+    /// until SIGTERM or SIGINT (or a kill).
+    pub hold_ms: Option<u64>,
+}
+
+/// Parses the arguments after `fence-source-check`: `--fence-source
+/// <pvr-sw|galcore> [--hold <n>] [--hold-ms <ms>]`. `Ok(None)` for
+/// `--help`. The other sources are refused: only the vendor sources have a
+/// self-test at open and nothing else to check without a display.
+pub fn parse_check(args: &[String]) -> Result<Option<CheckOptions>, String> {
+    let mut requested = None;
+    let mut hold = None;
+    let mut hold_ms = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        let mut value = |key: &str| {
+            iter.next()
+                .ok_or_else(|| format!("fence-source-check: {key} needs a value"))
+        };
+        match arg.as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--fence-source" => {
+                let v = value("--fence-source")?;
+                requested = Some(match v.as_str() {
+                    "pvr-sw" => Requested::PvrSw,
+                    "galcore" => Requested::Galcore,
+                    other => {
+                        return Err(format!(
+                            "fence-source-check: --fence-source: expected pvr-sw or galcore, got '{other}'"
+                        ))
+                    }
+                });
+            }
+            "--hold" => {
+                let v = value("--hold")?;
+                let n = v
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| (1..=CHECK_MAX_HOLD).contains(n))
+                    .ok_or_else(|| {
+                        format!(
+                            "fence-source-check: --hold: expected 1 to {CHECK_MAX_HOLD} fences, got '{v}'"
+                        )
+                    })?;
+                hold = Some(n);
+            }
+            "--hold-ms" => {
+                let v = value("--hold-ms")?;
+                let max = crate::stop::MAX_SECONDS * 1000;
+                let ms = v
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|ms| *ms <= max)
+                    .ok_or_else(|| {
+                        format!("fence-source-check: --hold-ms: expected 0 to {max}, got '{v}'")
+                    })?;
+                hold_ms = Some(ms);
+            }
+            other => return Err(format!("fence-source-check: unknown argument '{other}'")),
+        }
+    }
+    let requested =
+        requested.ok_or("fence-source-check: --fence-source <pvr-sw|galcore> is required")?;
+    if hold_ms.is_some() && hold.is_none() {
+        return Err("fence-source-check: --hold-ms needs --hold <n>".to_string());
+    }
+    Ok(Some(CheckOptions {
+        requested,
+        hold,
+        hold_ms,
+    }))
+}
+
+/// The `fence_source` record of [`source_record`], as text.
+fn source_record_line(choice: &Choice, source: Option<&dyn FenceSource>) -> Option<String> {
+    source.and_then(|s| s.hold_limit_ms()).map(|limit| {
         Record::new("fence_source")
             .field("source", source_name(choice))
             .field("hold_limit_ms", limit)
-            .emit();
+            .to_string()
+    })
+}
+
+/// `drm-harness fence-source-check`: opens the source with `open` (on the
+/// board [`open_source`], the opener of the fence scenarios, which runs
+/// the source's self-test), and prints with `out` the `FENCE-SOURCE` line,
+/// the source's info line (`PVR-SW-SOURCE ...` or `GALCORE-SOURCE ...`,
+/// with the self-test's `release_ms`) and its `fence_source` record. With
+/// `--hold n` it then makes n fences through a [`FenceGuard`] (`galcore`
+/// logs one `galcore_fence point= signal_id=` record each as it makes
+/// them), prints a `fence_hold` record, calls `wait` with `--hold-ms` (the
+/// caller flushes its output before it waits) and releases every fence
+/// with [`FenceGuard::finish`], printing a `fence_cleanup` record. Every
+/// run ends with a `fence_source_check` record. Opens no DRM card, takes
+/// no DRM master and commits nothing: nothing here has a display device.
+/// Returns whether the source opened and every held fence was made and
+/// released.
+pub fn run_check(
+    options: &CheckOptions,
+    open: impl FnOnce(Requested) -> (Choice, Option<Box<dyn FenceSource>>),
+    wait: impl FnOnce(Option<u64>),
+    out: &mut dyn FnMut(&str),
+) -> bool {
+    let (choice, source) = open(options.requested);
+    out(&fence_source::source_line(&choice));
+    if let Some(line) = source.as_deref().and_then(|s| s.info_line()) {
+        out(&line);
+    }
+    if let Some(line) = source_record_line(&choice, source.as_deref()) {
+        out(&line);
+    }
+    let name = source_name(&choice);
+    let end = |result: &str, held: u32| {
+        Record::new("fence_source_check")
+            .field("source", name)
+            .field("held", held)
+            .field("result", result)
+            .to_string()
+    };
+    let Some(source) = source else {
+        out(&end("not-opened", 0));
+        return false;
+    };
+    let Some(count) = options.hold else {
+        out(&end("opened", 0));
+        return true;
+    };
+    let mut guard = FenceGuard::new(source);
+    let mut fences = Vec::new();
+    let mut made = true;
+    for _ in 0..count {
+        match guard.fence() {
+            Ok((_, fd)) => fences.push(fd),
+            Err(error) => {
+                out(&Record::new("fence_hold")
+                    .field("point", guard.last_point())
+                    .field("result", "create-failed")
+                    .field("error", error)
+                    .to_string());
+                made = false;
+                break;
+            }
+        }
+    }
+    let held = u32::try_from(fences.len()).unwrap_or(u32::MAX);
+    if made {
+        out(&Record::new("fence_hold")
+            .field("held", held)
+            .field(
+                "hold_ms",
+                options
+                    .hold_ms
+                    .map_or("until-stopped".to_string(), |ms| ms.to_string()),
+            )
+            .field("pid", std::process::id())
+            .to_string());
+        wait(options.hold_ms);
+    }
+    let result = guard.finish();
+    out(&Record::new("fence_cleanup")
+        .field("signalled_to", guard.last_point())
+        .field(
+            "result",
+            result
+                .as_ref()
+                .map_or_else(|e| e.to_string(), |()| "ok".to_string()),
+        )
+        .to_string());
+    drop(fences);
+    // Dropping the guard signals again and closes the source.
+    drop(guard);
+    let ok = made && result.is_ok();
+    let word = match (made, result.is_ok()) {
+        (true, true) => "released",
+        (false, _) => "create-failed",
+        (true, false) => "release-failed",
+    };
+    out(&end(word, held));
+    ok
+}
+
+/// The hold of `fence-source-check`: returns after `hold_ms` or as soon as
+/// `stopped` says so, looking every [`CHECK_WAIT_SLICE`]; without
+/// `hold_ms` only on a stop. Returns whether the whole time was held.
+pub fn check_wait(hold_ms: Option<u64>, stopped: &dyn Fn() -> bool) -> bool {
+    let deadline = hold_ms.map(|ms| Instant::now() + Duration::from_millis(ms));
+    loop {
+        if stopped() {
+            return false;
+        }
+        let slice = match deadline {
+            Some(deadline) => {
+                let now = Instant::now();
+                if now >= deadline {
+                    return true;
+                }
+                (deadline - now).min(CHECK_WAIT_SLICE)
+            }
+            None => CHECK_WAIT_SLICE,
+        };
+        std::thread::sleep(slice);
     }
 }
 
@@ -1589,6 +1807,399 @@ fn badfd_validate(
                 .emit();
             Err(Ok(refusal_errno(s, &error)))
         }
+    }
+}
+
+/// Host tests of `fence-source-check` ([`parse_check`], [`run_check`],
+/// [`check_wait`]) on the `pvr-sw` and `galcore` fakes.
+#[cfg(test)]
+mod fence_source_check_tests {
+    use super::*;
+    use crate::fence_source::fake_galcore::{self, Fail, Sim as GcSim};
+    use crate::fence_source::fake_pvr::{self, Sim as PvrSim};
+    use crate::fence_source::{GalcoreLog, GalcoreState};
+    use std::cell::{Cell, RefCell};
+    use std::path::PathBuf;
+    use std::rc::Rc;
+
+    fn args(text: &str) -> Vec<String> {
+        text.split_whitespace().map(String::from).collect()
+    }
+
+    fn parsed(text: &str) -> CheckOptions {
+        parse_check(&args(text))
+            .expect("parses")
+            .expect("not --help")
+    }
+
+    type Lines = Rc<RefCell<Vec<String>>>;
+
+    fn sink(lines: &Lines) -> impl FnMut(&str) + '_ {
+        move |line: &str| lines.borrow_mut().push(line.to_string())
+    }
+
+    fn galcore_log(lines: &Lines) -> GalcoreLog {
+        let lines = Rc::clone(lines);
+        Box::new(move |line: &str| lines.borrow_mut().push(line.to_string()))
+    }
+
+    /// The `pvr-sw` opener of the scenarios on the fake; `paths` gets every
+    /// path the opener was given.
+    fn open_pvr(
+        sim: &Rc<RefCell<PvrSim>>,
+        paths: &Rc<RefCell<Vec<PathBuf>>>,
+        node: Option<&str>,
+    ) -> (Choice, Option<Box<dyn FenceSource>>) {
+        let node = node.map(PathBuf::from);
+        open_pvr_sw_source(
+            move || Ok(node),
+            |path: &Path| {
+                paths.borrow_mut().push(path.to_path_buf());
+                Ok(fake_pvr::open(sim))
+            },
+        )
+    }
+
+    #[test]
+    fn fence_source_check_parses_the_vendor_sources_and_their_holds() {
+        assert_eq!(
+            parsed("--fence-source pvr-sw"),
+            CheckOptions {
+                requested: Requested::PvrSw,
+                hold: None,
+                hold_ms: None,
+            }
+        );
+        assert_eq!(
+            parsed("--fence-source galcore --hold 3 --hold-ms 60000"),
+            CheckOptions {
+                requested: Requested::Galcore,
+                hold: Some(3),
+                hold_ms: Some(60000),
+            }
+        );
+        assert_eq!(
+            parsed("--hold 64 --fence-source galcore"),
+            CheckOptions {
+                requested: Requested::Galcore,
+                hold: Some(64),
+                hold_ms: None,
+            }
+        );
+        assert_eq!(parse_check(&args("--help")), Ok(None));
+        assert_eq!(parse_check(&args("--fence-source galcore -h")), Ok(None));
+    }
+
+    #[test]
+    fn fence_source_check_refuses_the_other_sources_and_bad_values() {
+        for other in [
+            "auto",
+            "sw_sync",
+            "vgem",
+            "panthor",
+            "v3d",
+            "kbase-kcpu",
+            "none",
+        ] {
+            let e = parse_check(&args(&format!("--fence-source {other}"))).unwrap_err();
+            assert!(e.contains("expected pvr-sw or galcore"), "{other}: {e}");
+        }
+        for (bad, want) in [
+            ("", "--fence-source <pvr-sw|galcore> is required"),
+            ("--hold 2", "--fence-source <pvr-sw|galcore> is required"),
+            ("--fence-source", "--fence-source needs a value"),
+            ("--fence-source pvr-sw --hold 0", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold 65", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold x", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold", "--hold needs a value"),
+            (
+                "--fence-source pvr-sw --hold-ms 10",
+                "--hold-ms needs --hold",
+            ),
+            ("--fence-source pvr-sw --hold 1 --hold-ms -1", "--hold-ms"),
+            (
+                "--fence-source pvr-sw --hold 1 --hold-ms 86400001",
+                "expected 0 to 86400000",
+            ),
+            (
+                "--fence-source pvr-sw --device /dev/dri/card0",
+                "unknown argument",
+            ),
+            ("--fence-source pvr-sw fence-hold", "unknown argument"),
+        ] {
+            let e = parse_check(&args(bad)).unwrap_err();
+            assert!(e.contains(want), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn fence_source_check_pvr_sw_prints_its_lines_and_exits_after_the_self_test() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths = Rc::default();
+        let lines: Lines = Rc::default();
+        let asked = Cell::new(None);
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw"),
+            |requested| {
+                asked.set(Some(requested));
+                open_pvr(&sim, &paths, Some("/dev/dri/renderD129"))
+            },
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        assert_eq!(asked.get(), Some(Requested::PvrSw));
+        assert!(!waited.get(), "no hold without --hold");
+        let lines = lines.borrow();
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert_eq!(lines[0], "FENCE-SOURCE pvr-sw reason=opened");
+        assert!(
+            lines[1].starts_with("PVR-SW-SOURCE first_point=1 release_ms="),
+            "{}",
+            lines[1]
+        );
+        assert_eq!(
+            lines[2],
+            "fence_source_check source=pvr-sw held=0 result=opened"
+        );
+        // The self-test's timeline and the source's are both closed.
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn fence_source_check_opens_only_the_render_node_never_a_card() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+        let lines: Lines = Rc::default();
+        assert!(run_check(
+            &parsed("--fence-source pvr-sw --hold 2 --hold-ms 0"),
+            |_| open_pvr(&sim, &paths, Some("/dev/dri/renderD129")),
+            |_| {},
+            &mut sink(&lines),
+        ));
+        // Two timelines (the source's and the self-test's), both on the
+        // render node `find` gave; run_check has no device of its own.
+        let paths = paths.borrow();
+        assert_eq!(paths.len(), 2);
+        for path in paths.iter() {
+            assert_eq!(path, Path::new("/dev/dri/renderD129"));
+        }
+        // galcore's opener takes no path at all.
+        let gsim = fake_galcore::new(GcSim::default());
+        let log: Lines = Rc::default();
+        let opened = Cell::new(0);
+        assert!(run_check(
+            &parsed("--fence-source galcore"),
+            |_| open_galcore_source(
+                || {
+                    opened.set(opened.get() + 1);
+                    Ok(fake_galcore::open(&gsim))
+                },
+                galcore_log(&log),
+            ),
+            |_| {},
+            &mut sink(&log),
+        ));
+        assert_eq!(opened.get(), 1);
+        assert_eq!(gsim.borrow().clients, 1, "one galcore client, nothing else");
+    }
+
+    #[test]
+    fn fence_source_check_not_opened_gives_the_reason_and_fails() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+        let lines: Lines = Rc::default();
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw --hold 2"),
+            |_| open_pvr(&sim, &paths, None),
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert!(!waited.get());
+        assert!(paths.borrow().is_empty(), "nothing opened without a node");
+        assert_eq!(
+            *lines.borrow(),
+            [
+                "FENCE-SOURCE none reason=pvr-sw-not-present",
+                "fence_source_check source=none held=0 result=not-opened",
+            ]
+        );
+
+        let lines: Lines = Rc::default();
+        let ok = run_check(
+            &parsed("--fence-source galcore"),
+            |_| {
+                open_galcore_source::<fake_galcore::FakeGalcore>(
+                    || Err(GalcoreState::OpenError(io::ErrorKind::PermissionDenied)),
+                    galcore_log(&lines),
+                )
+            },
+            |_| {},
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert_eq!(
+            *lines.borrow(),
+            [
+                "FENCE-SOURCE none reason=galcore-permission-denied",
+                "fence_source_check source=none held=0 result=not-opened",
+            ]
+        );
+    }
+
+    #[test]
+    fn fence_source_check_galcore_logs_each_fence_before_the_hold_and_releases_after() {
+        let sim = fake_galcore::new(GcSim::default());
+        let lines: Lines = Rc::default();
+        let during = RefCell::new((Vec::new(), 0));
+        let ok = run_check(
+            &parsed("--fence-source galcore --hold 3 --hold-ms 1500"),
+            |_| open_galcore_source(|| Ok(fake_galcore::open(&sim)), galcore_log(&lines)),
+            |hold_ms| {
+                assert_eq!(hold_ms, Some(1500));
+                *during.borrow_mut() = (sim.borrow().orphans(), lines.borrow().len());
+            },
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        let lines = lines.borrow();
+        let (pending, printed) = during.into_inner();
+        assert_eq!(pending.len(), 3, "three fences held during the wait");
+        assert_eq!(lines[0], "FENCE-SOURCE galcore reason=opened");
+        assert!(
+            lines[1].starts_with(
+                "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms="
+            ),
+            "{}",
+            lines[1]
+        );
+        // Everything up to the fence_hold record is out before the wait.
+        assert_eq!(printed, 6, "{lines:?}");
+        for (i, id) in pending.iter().enumerate() {
+            assert_eq!(
+                lines[2 + i],
+                format!("galcore_fence point={} signal_id={id}", i + 1)
+            );
+        }
+        assert!(
+            lines[5].starts_with("fence_hold held=3 hold_ms=1500 pid="),
+            "{}",
+            lines[5]
+        );
+        assert_eq!(
+            &lines[6..],
+            [
+                "fence_cleanup signalled_to=3 result=ok",
+                "fence_source_check source=galcore held=3 result=released",
+            ]
+        );
+        // Released through the guard: no orphan is left once it returns.
+        assert!(sim.borrow().orphans().is_empty());
+        // The self-test ran on a signal of the same client, which is closed.
+        assert_eq!(sim.borrow().closed, [0]);
+    }
+
+    #[test]
+    fn fence_source_check_pvr_sw_holds_then_releases_on_a_normal_exit() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths = Rc::default();
+        let lines: Lines = Rc::default();
+        let during = RefCell::new(None);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw --hold 2"),
+            |_| open_pvr(&sim, &paths, Some("/dev/dri/renderD129")),
+            |hold_ms| {
+                assert_eq!(hold_ms, None, "no --hold-ms: until stopped");
+                let s = sim.borrow();
+                let open = s.open_timelines();
+                assert_eq!(open.len(), 1, "only the source's timeline is open");
+                let t = &s.timelines[open[0]];
+                *during.borrow_mut() = Some((t.fences.len(), t.current));
+            },
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        // Two fences made and none signalled during the wait.
+        assert_eq!(during.into_inner(), Some((2, 0)));
+        let lines = lines.borrow();
+        assert!(
+            lines[2].starts_with("fence_hold held=2 hold_ms=until-stopped pid="),
+            "{}",
+            lines[2]
+        );
+        assert_eq!(
+            &lines[3..],
+            [
+                "fence_cleanup signalled_to=2 result=ok",
+                "fence_source_check source=pvr-sw held=2 result=released",
+            ]
+        );
+        // The guard advanced the timeline over both points before closing.
+        let s = sim.borrow();
+        assert!(s.open_timelines().is_empty());
+        assert!(s
+            .calls
+            .iter()
+            .any(|c| matches!(c, fake_pvr::Call::Inc(_, 2))));
+    }
+
+    #[test]
+    fn fence_source_check_a_failed_create_releases_what_was_made_and_fails() {
+        let sim = fake_galcore::new(GcSim::default());
+        let lines: Lines = Rc::default();
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source galcore --hold 3 --hold-ms 10"),
+            |_| {
+                let (log_sim, log_lines) = (Rc::clone(&sim), Rc::clone(&lines));
+                open_galcore_source(
+                    || Ok(fake_galcore::open(&sim)),
+                    Box::new(move |line: &str| {
+                        log_lines.borrow_mut().push(line.to_string());
+                        // After the first fence, the next one fails.
+                        if line.starts_with("galcore_fence point=1 ") {
+                            log_sim.borrow_mut().fail_fence = Some(Fail::Os(12));
+                        }
+                    }),
+                )
+            },
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert!(!waited.get(), "no hold when a fence could not be made");
+        let lines = lines.borrow();
+        let n = lines.len();
+        assert!(
+            lines[n - 3].starts_with("fence_hold point=2 result=create-failed error="),
+            "{lines:?}"
+        );
+        assert_eq!(
+            &lines[n - 2..],
+            [
+                "fence_cleanup signalled_to=2 result=ok",
+                "fence_source_check source=galcore held=1 result=create-failed",
+            ]
+        );
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn fence_source_check_wait_ends_at_the_time_or_on_a_stop() {
+        assert!(check_wait(Some(0), &|| false));
+        let start = Instant::now();
+        assert!(check_wait(Some(30), &|| false));
+        assert!(start.elapsed() >= Duration::from_millis(30));
+        assert!(!check_wait(Some(60_000), &|| true));
+        let polls = Cell::new(0);
+        assert!(!check_wait(None, &|| {
+            polls.set(polls.get() + 1);
+            polls.get() > 2
+        }));
+        assert_eq!(polls.get(), 3);
     }
 }
 

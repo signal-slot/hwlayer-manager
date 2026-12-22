@@ -350,6 +350,20 @@ fn usage() -> String {
          \n\
          V3D probe: drm-harness v3d-probe [OPTIONS]; see drm-harness v3d-probe --help\n\
          \n\
+         Fence source check: drm-harness fence-source-check --fence-source <pvr-sw|galcore>\n\
+         \x20       [--hold <N>] [--hold-ms <MS>]\n\
+         \x20 Opens the vendor fence source the way the fence scenarios do (its self-test\n\
+         \x20 runs at open) and prints the FENCE-SOURCE line and the PVR-SW-SOURCE or\n\
+         \x20 GALCORE-SOURCE line with the self-test's release_ms. Opens no DRM card, takes no\n\
+         \x20 DRM master, commits nothing. --hold N: then makes N fences (at most 64; galcore\n\
+         \x20 prints one `galcore_fence point=<P> signal_id=<ID>` record each), prints\n\
+         \x20 `fence_hold held=<N> hold_ms=<MS|until-stopped> pid=<PID>`, holds them --hold-ms\n\
+         \x20 ms (without it until SIGTERM or SIGINT) and releases them. A kill -9 during the\n\
+         \x20 hold leaves galcore fences for galcore-release. Ends with `fence_source_check\n\
+         \x20 source=<S> held=<N> result=opened|released|not-opened|create-failed|release-failed`.\n\
+         \x20 Exit 0 if the source opened (and every held fence was made and released), 1 if\n\
+         \x20 not (the reason is on the FENCE-SOURCE line), 2 on a usage error.\n\
+         \n\
          Galcore release: drm-harness galcore-release [--device <PATH>] --signal-id <ID>...\n\
          \x20 Orphan recovery after a killed --fence-source galcore run: opens the galcore\n\
          \x20 device (default /dev/galcore; root on the X2) and sets each signal id given\n\
@@ -976,6 +990,71 @@ fn galcore_release_main(args: &[String]) -> ExitCode {
     galcore_release_status(all_set)
 }
 
+/// The usage of `fence-source-check`.
+fn fence_source_check_usage() -> &'static str {
+    "Usage: drm-harness fence-source-check --fence-source <pvr-sw|galcore> [--hold <N>]\n\
+     \x20      [--hold-ms <MS>]\n\
+     \n\
+     Opens the vendor fence source as the fence scenarios do (self-test at open) and\n\
+     prints its FENCE-SOURCE and PVR-SW-SOURCE / GALCORE-SOURCE lines. No DRM card is\n\
+     opened and nothing is committed.\n\
+     \x20 --fence-source <S>   pvr-sw or galcore (no other source is accepted)\n\
+     \x20 --hold <N>           make N fences (1 to 64), hold them, then release them\n\
+     \x20 --hold-ms <MS>       with --hold: how long to hold [default: until SIGTERM or\n\
+     \x20                      SIGINT]\n\
+     Exit 0 if the source opened (and every held fence was made and released), 1 if\n\
+     not, 2 on a usage error.\n"
+}
+
+/// The exit status of `fence-source-check`: 0 if it went through, 1 if not.
+fn fence_source_check_status(ok: bool) -> ExitCode {
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// `drm-harness fence-source-check`: [`fences::run_check`] with the fence
+/// scenarios' opener, printing each line and flushing standard output
+/// before the hold (so a `kill -9` during it loses no record).
+fn fence_source_check_main(args: &[String]) -> ExitCode {
+    let options = match fences::parse_check(args) {
+        Ok(Some(options)) => options,
+        Ok(None) => {
+            print!("{}", fence_source_check_usage());
+            return ExitCode::SUCCESS;
+        }
+        Err(message) => {
+            eprintln!("drm-harness: {message}\n");
+            eprint!("{}", fence_source_check_usage());
+            return ExitCode::from(2);
+        }
+    };
+    if options.hold.is_some() {
+        if let Err(error) = stop::install() {
+            eprintln!("drm-harness fence-source-check: cannot handle SIGTERM: {error}");
+        }
+    }
+    Record::new("harness")
+        .field("version", env!("CARGO_PKG_VERSION"))
+        .field("scenario", "fence-source-check")
+        .field("args", args.join(" "))
+        .emit();
+    let ok = fences::run_check(
+        &options,
+        // pvr-sw and galcore never read /proc/mounts.
+        |requested| fences::open_source(requested, ""),
+        |hold_ms| {
+            use std::io::Write;
+            let _ = std::io::stdout().flush();
+            fences::check_wait(hold_ms, &stop::requested);
+        },
+        &mut |line| println!("{line}"),
+    );
+    fence_source_check_status(ok)
+}
+
 /// Ends the trace and prints its `trace` record, if `--trace` was given.
 fn finish_trace() {
     if let Some((lines, failed)) = trace::finish() {
@@ -996,6 +1075,9 @@ fn main() -> ExitCode {
     }
     if args.first().map(String::as_str) == Some("galcore-release") {
         return galcore_release_main(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("fence-source-check") {
+        return fence_source_check_main(&args[1..]);
     }
     let command = match parse(&args) {
         Ok(command) => command,
