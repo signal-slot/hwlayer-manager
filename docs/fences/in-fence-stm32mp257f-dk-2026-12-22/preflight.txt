@@ -1,0 +1,32 @@
+### run 1, date -u: 2026-12-22T18:29:32Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.041
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+### run 2, date -u: 2026-12-22T18:29:32Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.040
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+### run 3, date -u: 2026-12-22T18:29:32Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.040
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+### control run --hold 2 --hold-ms 2000 (not killed), date -u: 2026-12-22T18:29:32Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 2000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.042
+galcore_fence point=1 signal_id=163
+galcore_fence point=2 signal_id=164
+fence_hold held=2 hold_ms=2000 pid=2958
+fence_cleanup signalled_to=2 result=ok
+fence_source_check source=galcore held=2 result=released
+exit=0
+dmesg lines: 638
