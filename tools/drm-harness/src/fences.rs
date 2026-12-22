@@ -2926,3 +2926,272 @@ mod tests {
         assert!(source.is_none());
     }
 }
+
+/// Host tests of the non-kill release paths of [`FenceGuard`]: on each path
+/// that lets the guard run, every fence it created is signalled before the
+/// source is dropped. The fake source here models `galcore`: a fence nobody
+/// signals stays pending forever, and dropping the source releases nothing,
+/// so only the guard's own calls can release. The `pvr-sw` and `galcore`
+/// fake devices are run through the same paths; the state is read just
+/// before the source drops, so the source's own cleanup does not count.
+///
+/// Not covered, and not coverable on a host: SIGKILL, abort and an OOM
+/// kill. The guard does not run on those paths, so no host test says
+/// anything about them.
+#[cfg(test)]
+mod release_path {
+    use super::*;
+    use crate::fence_source::fake_galcore::{self, Sim as GcSim};
+    use crate::fence_source::fake_pvr::{self, Sim as PvrSim};
+    use std::cell::{Cell, RefCell};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Model {
+        created: Vec<u32>,
+        set_to: u32,
+        dropped: bool,
+    }
+
+    /// Releases nothing when dropped.
+    struct NoReleaseOnDrop(Rc<RefCell<Model>>);
+
+    impl FenceSource for NoReleaseOnDrop {
+        fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+            self.0.borrow_mut().created.push(point);
+            fence_badfd::not_sync_file_fd()
+        }
+        fn signal_to(&mut self, point: u32) -> io::Result<()> {
+            let mut m = self.0.borrow_mut();
+            m.set_to = m.set_to.max(point);
+            Ok(())
+        }
+        fn signal_all(&mut self) -> io::Result<()> {
+            let mut m = self.0.borrow_mut();
+            m.set_to = m.created.iter().copied().max().unwrap_or(0).max(m.set_to);
+            Ok(())
+        }
+    }
+
+    impl Drop for NoReleaseOnDrop {
+        fn drop(&mut self) {
+            self.0.borrow_mut().dropped = true;
+        }
+    }
+
+    /// Forwards to `inner`; when dropped, before `inner` is, it records
+    /// what `released` says about the state at that moment.
+    struct Watch {
+        inner: Box<dyn FenceSource>,
+        released: Box<dyn Fn() -> bool>,
+        seen: Rc<Cell<Option<bool>>>,
+    }
+
+    impl FenceSource for Watch {
+        fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+            self.inner.create(point)
+        }
+        fn signal_to(&mut self, point: u32) -> io::Result<()> {
+            self.inner.signal_to(point)
+        }
+        fn signal_all(&mut self) -> io::Result<()> {
+            self.inner.signal_all()
+        }
+    }
+
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            self.seen.set(Some((self.released)()));
+        }
+    }
+
+    type Make = fn() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>);
+
+    fn fake_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let m = Rc::new(RefCell::new(Model::default()));
+        let probe = Rc::clone(&m);
+        (
+            Box::new(NoReleaseOnDrop(m)),
+            Box::new(move || {
+                let m = probe.borrow();
+                !m.created.is_empty()
+                    && m.set_to >= m.created.iter().copied().max().unwrap_or(0)
+                    && !m.dropped
+            }),
+        )
+    }
+
+    fn galcore_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let sim = fake_galcore::new(GcSim::default());
+        let (_, source) = open_galcore_source(|| Ok(fake_galcore::open(&sim)), Box::new(|_| {}));
+        // Unset signals, with the client still open (nothing has closed).
+        (
+            source.expect("a galcore source"),
+            Box::new(move || {
+                let s = sim.borrow();
+                s.orphans().is_empty() && s.closed.is_empty() && !s.signals.is_empty()
+            }),
+        )
+    }
+
+    fn pvr_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let sim = fake_pvr::new(PvrSim::default());
+        let (_, source) = open_pvr_sw_source(
+            || Ok(Some(std::path::PathBuf::from("/dev/dri/renderD128"))),
+            |_| Ok(fake_pvr::open(&sim)),
+        );
+        // Advanced to the last point, with the timeline still open: a
+        // close would force-complete, which must not be what releases.
+        (
+            source.expect("a pvr-sw source"),
+            Box::new(move || {
+                let s = sim.borrow();
+                let t = &s.timelines[0];
+                !t.closed && !t.fences.is_empty() && t.current + 1 == t.next
+            }),
+        )
+    }
+
+    /// Runs `scenario` on a guard over the source, drops the guard, and
+    /// says whether everything was released before the source dropped. A
+    /// panic of the scenario is caught after the guard has unwound.
+    fn run(make: Make, scenario: impl FnOnce(&mut FenceGuard) -> Result<(), Box<dyn std::error::Error>>) -> bool {
+        let (inner, released) = make();
+        let seen = Rc::new(Cell::new(None));
+        let source = Watch {
+            inner,
+            released,
+            seen: Rc::clone(&seen),
+        };
+        let mut guard = FenceGuard::new(Box::new(source));
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let _ = scenario(&mut guard);
+        }));
+        drop(guard);
+        seen.get().expect("the source was dropped")
+    }
+
+    fn three(g: &mut FenceGuard) -> Vec<OwnedFd> {
+        (0..3).map(|_| g.fence().unwrap().1).collect()
+    }
+
+    fn each(check: fn(Make, &str)) {
+        check(fake_make, "no-release fake");
+        check(galcore_make, "galcore fake device");
+        check(pvr_make, "pvr-sw fake device");
+    }
+
+    #[test]
+    fn release_path_normal_scenario_end() {
+        each(|make, what| {
+            // `run_one`: signal up to the last point after the scenario.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.signal(1)?;
+                g.signal(g.last_point())?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_session_end() {
+        each(|make, what| {
+            // `run`: finish at the end, repeatable, nothing signalled before.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.finish()?;
+                g.finish()?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_error_mid_scenario() {
+        each(|make, what| {
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                Err("commit: EINVAL".into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_panic_unwinding_through_the_guard() {
+        each(|make, what| {
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                panic!("scenario bug");
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_guard_drop_with_fences_unsignalled() {
+        each(|make, what| {
+            // Partly signalled, then dropped: the last fence is pending.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.signal(1)?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_stop_by_sigterm_or_sigint() {
+        each(|make, what| {
+            // A scenario told to stop ends with `stop::STOPPED`. The
+            // global stop flag is not set (it cannot be cleared again and
+            // would stop the other tests): `hold_for` takes the stop as a
+            // closure, which is how a scenario sees the flag.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                let held = crate::stop::hold_for(
+                    60,
+                    Duration::from_millis(10),
+                    &|| true,
+                    |_| Ok::<(), String>(()),
+                )?;
+                assert!(!held);
+                Err(crate::stop::STOPPED.into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_a_failed_create_leaves_nothing_pending() {
+        each(|make, what| {
+            // The point of the failed fence is used up; the earlier ones
+            // are released all the same.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                let _ = g.fence();
+                Err("create a fence".into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    /// Control: without the guard's drop the fake would leave fences
+    /// pending, so the tests above can fail.
+    #[test]
+    fn release_path_control_the_fake_does_not_release_on_drop() {
+        let m = Rc::new(RefCell::new(Model::default()));
+        {
+            let mut s = NoReleaseOnDrop(Rc::clone(&m));
+            let _fd = s.create(1).unwrap();
+        }
+        let m = m.borrow();
+        assert!(m.dropped);
+        assert_eq!(m.set_to, 0);
+    }
+}
