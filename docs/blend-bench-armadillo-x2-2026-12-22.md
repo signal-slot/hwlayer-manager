@@ -9,62 +9,87 @@ Tags: **observed** (this session), **read from source**, **inferred**.
 
 ## Result
 
-- The pixels were right in every scene. — observed
-- Between dumb buffers the blend took about 0.75 us per pixel, 40 times or more
-  what it took between buffers in ordinary memory on the same CPU. Only an
-  overlay of 256x64 that does not change kept 60 frames per second, and it took
-  12.7 ms of CPU time per frame. — observed
-- Changing the overlay cost another 210 to 220 ms per frame, for reading the
-  whole 1920x1080 overlay again to find its transparent parts. — observed
-- So this version is not usable on this board beyond a small, still overlay.
+- The pixels were right in every scene, in both versions of the loops. — observed
+- The first version loaded single pixels from the dumb buffers. The second one
+  copies blocks of 64 pixels to the stack, blends there and copies back; it is
+  6.8 to 9.9 times faster in the scenes where the overlay does not change. —
+  observed
+- With the second version an overlay that does not change keeps 60 frames per
+  second: 1.9 ms of CPU time per frame for 256x64 pixels, 10.2 ms for a
+  full-screen layer of which 5 % is covered. — observed
+- An overlay that changes in every frame does not: 12 frames per second. About
+  64 to 65 ms of its 67 to 74 ms go into reading the whole 1920x1080 overlay
+  again to find its transparent parts. — observed (difference of the scenes)
+- A half-transparent layer over the full screen stays far from 60 frames per
+  second (157 ms per frame), and would in ordinary memory too (43 ms). —
+  observed
 
 ## Times
 
-Median of the frames of a scene in run 1, in microseconds; run 2 differed by
-less than 1 % in every blend time. "In memory" is the same blend between
-buffers in ordinary memory. — observed
+Median of the frames of a scene in run 1, in microseconds; run 2 of the same
+version differed by less than 1 % in every blend time between dumb buffers.
+— observed
+
+Second version (blocks), commit `01f8d5fb`. "In memory" is the same work
+between buffers in ordinary memory.
 
 | Scene | Pixels blended | Frames per second | Blend, dumb buffers | Blend, in memory | Scan for transparent parts, in memory |
 | --- | --- | --- | --- | --- | --- |
 | no overlay | 0 | 60.1 | - | - | - |
-| 256x64, still | 16384 | 56.4 (see below) | 12704 | 325 | 8307 |
-| 256x64, changing | 16384 | 4.3 | 230885 (with the scan) | 312 | 8686 |
-| full-screen layer, 5 % covered, still | 108544 | 9.9 | 82840 | 2513 | 8130 |
-| full-screen layer, 5 % covered, changing | 108544 | 3.3 | 291831 (with the scan) | 2500 | 8076 |
-| full screen, half-transparent | 2073600 | 0.6 | 1554569 | 35538 | 1760 |
+| 256x64, still | 16384 | 59.1 (see below) | 1865 | 381 | 10893 |
+| 256x64, changing | 16384 | 12.0 | 67017 (with the scan) | 380 | 10890 |
+| full-screen layer, 5 % covered, still | 108544 | 59.1 (see below) | 10158 | 2884 | 10583 |
+| full-screen layer, 5 % covered, changing | 108544 | 12.0 | 73915 (with the scan) | 2896 | 10630 |
+| full screen, half-transparent | 2073600 | 6.0 | 156550 | 43209 | 3368 |
 
-- The still 256x64 scene lost its time in the first frame, whose blend includes
-  the scan (maximum 231 ms); its other frames fit into the refresh period
-  (95th percentile 13.2 ms). — inferred from the maximum and the percentile
-- The full-screen blend in ordinary memory, 35.5 ms, does not fit into a
-  refresh period of 16.7 ms either. — observed
+First version (single pixels), commit `5dd39e2a`.
+
+| Scene | Frames per second | Blend, dumb buffers | Blend, in memory | Scan for transparent parts, in memory |
+| --- | --- | --- | --- | --- |
+| no overlay | 60.1 | - | - | - |
+| 256x64, still | 56.4 (see below) | 12704 | 325 | 8307 |
+| 256x64, changing | 4.3 | 230885 (with the scan) | 312 | 8686 |
+| full-screen layer, 5 % covered, still | 9.9 | 82840 | 2513 | 8130 |
+| full-screen layer, 5 % covered, changing | 3.3 | 291831 (with the scan) | 2500 | 8076 |
+| full screen, half-transparent | 0.6 | 1554569 | 35538 | 1760 |
+
+- The still scenes lose time in the first frame only, whose blend includes the
+  scan (maximum 66 ms and 73 ms in the second version); the 95th percentile,
+  1.9 ms and 10.6 ms, fits into the refresh period of 16.7 ms. — inferred from
+  the maximum and the percentile
+- In ordinary memory the second version is slower than the first, by 15 to 22 %
+  in the blends and more in the scan: there the copies only cost. — observed
 
 ## Why
 
-The arithmetic is not the cost: the same code is 40 times faster in ordinary
-memory. The loops loaded one pixel at a time from both buffers (read from
-source, `crates/composition-blend/src/pixel.rs` at commit `5dd39e2a`), and the
-kernel appears to map dumb buffers of this driver without a cache, so that
-each load goes to memory on its own (inferred from the times, not checked in
-the kernel source).
+The arithmetic is not the main cost: the same code is much faster in ordinary
+memory. The kernel appears to map dumb buffers of this driver without a cache,
+so that each load goes to memory on its own (inferred from the times, not
+checked in the kernel source). Block copies
+presumably use wider loads, hence fewer (inferred).
 
-The loops now copy blocks of 64 pixels to the stack, blend there and copy
-back. Its effect on this board is **not measured**.
+What is left for a changing overlay is the scan of the parts that did not
+change. `composition-drm` now takes the redrawn parts from the client
+(`draw_dumb_buffer_in`) and scans only those. That is newer than these runs:
+its effect on this board is **not measured**. In them, "changing" is what the
+example now calls `-unknown`.
 
 ## Session
 
 | Item | Value |
 | --- | --- |
-| Commit of the benchmark | `5dd39e2a`, `scripts/cross-aarch64.sh --locked -p composition-drm --example blend_bench`, stripped, sha256 `58b18a8d...3d1cf` |
+| Build | `scripts/cross-aarch64.sh --locked -p composition-drm --example blend_bench`, stripped |
+| First version | commit `5dd39e2a`, sha256 `58b18a8d...3d1cf` |
+| Second version | commit `01f8d5fb`, sha256 `5f49a120...84e4d` |
 | Board | Armadillo-X2, kernel `6.12.105-0-at`, cpufreq governor `ondemand` (left as found) |
 | Output | `HDMI-A-1`, 1920x1080 at 60 Hz, driver `imx-drm`, one primary plane |
 | Command | `scripts/x2-session.sh --bin blend_bench -- '{dir}/blend_bench' '{card}' --profile imx8mp --frames 240`, twice |
-| Time | 10:23 to 10:41 UTC, board freshly booted |
-| State after | `x2-display-state.sh compare`: `SAME` in both runs; deployed files removed |
+| Time | first version 10:23 to 10:41 UTC, board freshly booted; second version 14:22 to 14:23 UTC, board up for 1 h 50 min |
+| State after | `x2-display-state.sh compare`: `SAME` in all four runs; deployed files removed |
 
-The `missed` figures of that version are not used here: it counted the
+The `missed` figures of the first version are not used here: it counted the
 kernel's sequence numbers, which advanced by 2 per refresh on this driver
-(239 "missed" at 60 frames per second without an overlay). The example now
-counts from the time stamps. — observed
+(239 "missed" at 60 frames per second without an overlay). The second
+version counts from the time stamps: 0 without an overlay. — observed
 
 No picture was taken: the pixels were compared in the buffer that was shown.

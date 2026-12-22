@@ -669,6 +669,81 @@ fn layers_without_a_plane_are_blended_into_the_layer_beneath() {
         &[Layer::new(reference, whole(size), whole(size), 0)],
     );
     assert_eq!(composed, vkms.crc());
+
+    // Only the parts named as redrawn are searched again. The first drawing
+    // names none, so the map made for it has a transparent part; then a piece
+    // of that part is covered, and a map that missed it would leave it out.
+    // Neither starts or ends where a run of the map does.
+    let cleared = Rect::new(10, 0, 200, 100);
+    let piece = Rect::new(50, 10, 37, 20);
+    let mut parts = vec![];
+    for (part, colour) in [(cleared, 0), (piece, GREEN)] {
+        let first = parts.is_empty();
+        parts.push((part, colour));
+        engine.begin_write(glass).unwrap();
+        let draw = |pixels: &mut [u8], pitch| fill(pixels, pitch, part, colour);
+        let backend = engine.backend_mut();
+        if first {
+            backend.draw_dumb_buffer(glass, draw).unwrap();
+        } else {
+            backend.draw_dumb_buffer_in(glass, &[part], draw).unwrap();
+        }
+        engine.finish_write(glass).unwrap();
+        engine.begin_write(app[1]).unwrap();
+        engine
+            .backend_mut()
+            .draw_dumb_buffer(app[1], |pixels, pitch| {
+                fill(pixels, pitch, whole(size), BLUE);
+            })
+            .unwrap();
+        engine.finish_write(app[1]).unwrap();
+        engine.begin_write(app[0]).unwrap();
+        engine
+            .backend_mut()
+            .draw_dumb_buffer(app[0], |pixels, pitch| {
+                fill(pixels, pitch, whole(size), BLUE);
+                fill(pixels, pitch, Rect::new(64, 64, 256, 256), RED);
+                for (part, colour) in &parts {
+                    let colour = if *colour == 0 { BLUE } else { *colour };
+                    let on_screen = Rect::new(part.x + 64, part.y + 64, part.width, part.height);
+                    fill(pixels, pitch, on_screen, colour);
+                }
+            })
+            .unwrap();
+        engine.finish_write(app[0]).unwrap();
+
+        let layers = [
+            Layer::new(app[1], whole(size), whole(size), 0),
+            overlay(glass, square, 64, 64, 1),
+            overlay(green, square, 300, 300, 2),
+        ];
+        let submission = engine
+            .present_with(
+                &Frame {
+                    output: out,
+                    layers: &layers,
+                },
+                LayerMask::ALL,
+            )
+            .unwrap();
+        wait_presented(&mut engine, submission);
+        let composed = vkms.crc();
+        show(
+            &mut engine,
+            out,
+            &[
+                Layer::new(app[0], whole(size), whole(size), 0),
+                overlay(green, square, 300, 300, 1),
+            ],
+        );
+        assert_eq!(composed, vkms.crc());
+        // Takes the application's buffers off the screen for the next part.
+        show(
+            &mut engine,
+            out,
+            &[Layer::new(reference, whole(size), whole(size), 0)],
+        );
+    }
     lessor.revoke_lease(lessee).unwrap();
 }
 

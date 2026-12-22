@@ -12,16 +12,17 @@
 //! hardware planes.**
 //!
 //! Each scene presents `--frames` frames (default 240), but takes no longer
-//! than about 8 s, from three rotating application buffers, one at a time: draw, blend and commit, wait for the
-//! latch. One `SCENE` line per scene gives, as median/95th percentile/maximum
-//! in microseconds:
+//! than about 8 s, from three rotating application buffers, one at a time:
+//! draw, blend and commit, wait for the latch. One `SCENE` line per scene
+//! gives, as median/95th percentile/maximum in microseconds:
 //!
 //! - `draw`: the harness redrawing what was blended into the buffer (and the
-//!   overlay, in the scenes named `-changing`). A real producer draws
-//!   its whole picture; this is not an estimate of that;
+//!   overlay, in the scenes named `-changing` and `-unknown`). A real
+//!   producer draws its whole picture; this is not an estimate of that;
 //! - `blend`: from the call of `commit` to the end of the blend, which
-//!   includes mapping both buffers and, for a changed overlay, making its map
-//!   of transparent parts;
+//!   includes mapping both buffers and, for a changed overlay, bringing its
+//!   map of transparent parts up to date: for the redrawn parts in the scenes
+//!   named `-changing`, for the whole overlay in those named `-unknown`;
 //! - `commit`: the rest of the call, mostly the atomic commit.
 //!
 //! `missed` counts refresh periods without a new frame, from the kernel's time
@@ -134,14 +135,23 @@ impl Trace for LastBlend {
 
 type Bench = Engine<OnePlane, LastBlend>;
 
+#[derive(Clone, Copy, PartialEq)]
+enum Changing {
+    No,
+    /// The backend is told which parts were redrawn.
+    Parts,
+    /// The backend is not told, so all of the overlay counts as redrawn.
+    Unknown,
+}
+
 struct Scene {
     name: &'static str,
     /// Where the overlay's layer is; its buffer has the size of the output.
     layer: Option<Rect>,
     /// The parts of the overlay that are not transparent.
     parts: Vec<Rect>,
-    /// Whether the overlay is redrawn for every frame.
-    changing: bool,
+    /// Whether and how the overlay is redrawn for every frame.
+    changing: Changing,
 }
 
 fn scenes(size: Size) -> Vec<Scene> {
@@ -158,13 +168,16 @@ fn scenes(size: Size) -> Vec<Scene> {
         parts,
         changing,
     };
+    use Changing::{No, Parts, Unknown};
     vec![
-        scene("no-overlay", None, vec![], false),
-        scene("small", Some(small), vec![small], false),
-        scene("small-changing", Some(small), vec![small], true),
-        scene("sparse", Some(whole), sparse.clone(), false),
-        scene("sparse-changing", Some(whole), sparse, true),
-        scene("full", Some(whole), vec![whole], false),
+        scene("no-overlay", None, vec![], No),
+        scene("small", Some(small), vec![small], No),
+        scene("small-changing", Some(small), vec![small], Parts),
+        scene("small-unknown", Some(small), vec![small], Unknown),
+        scene("sparse", Some(whole), sparse.clone(), No),
+        scene("sparse-changing", Some(whole), sparse.clone(), Parts),
+        scene("sparse-unknown", Some(whole), sparse, Unknown),
+        scene("full", Some(whole), vec![whole], No),
     ]
 }
 
@@ -182,6 +195,22 @@ fn draw(engine: &mut Bench, buffer: BufferId, rects: &[(Rect, u32)]) -> Result<(
         .backend_mut()
         .0
         .draw_dumb_buffer(buffer, |pixels, pitch| {
+            for (rect, colour) in rects {
+                fill(pixels, pitch, *rect, *colour);
+            }
+        })?;
+    engine.finish_write(buffer).map_err(core_error)?;
+    Ok(())
+}
+
+/// Like `draw`, but tells the backend that only `rects` changed.
+fn redraw(engine: &mut Bench, buffer: BufferId, rects: &[(Rect, u32)]) -> Result<(), Failure> {
+    let damage: Vec<_> = rects.iter().map(|(rect, _)| *rect).collect();
+    engine.begin_write(buffer).map_err(core_error)?;
+    engine
+        .backend_mut()
+        .0
+        .draw_dumb_buffer_in(buffer, &damage, |pixels, pitch| {
             for (rect, colour) in rects {
                 fill(pixels, pitch, *rect, *colour);
             }
@@ -262,8 +291,10 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
         } else {
             draw(engine, app, &restore)?;
         }
-        if scene.changing {
-            draw(engine, OVERLAY, &glass)?;
+        match scene.changing {
+            Changing::No => {}
+            Changing::Parts => redraw(engine, OVERLAY, &glass)?,
+            Changing::Unknown => draw(engine, OVERLAY, &glass)?,
         }
         let drawn = Instant::now();
 

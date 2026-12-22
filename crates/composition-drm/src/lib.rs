@@ -50,8 +50,8 @@ use composition_core::limits::{MAX_FORMATS, MAX_OUTPUTS, MAX_PLANES};
 use composition_core::{
     Assignment, BackendError, BackendEvent, BlendError, BlendMode, BlendOp, BufferId, BufferInfo,
     Capabilities, DisplayBackend, FormatModifier, Frame, Modifier, OutputCaps, OutputId,
-    PixelFormat, Plan, PlaneCaps, PlaneId, PlaneKind, ReadyToken, ScaleLimits, Size, SubmissionId,
-    Zpos, ALPHA_OPAQUE,
+    PixelFormat, Plan, PlaneCaps, PlaneId, PlaneKind, ReadyToken, Rect, ScaleLimits, Size,
+    SubmissionId, Zpos, ALPHA_OPAQUE,
 };
 use drm::buffer::{DrmFourcc, DrmModifier, PlanarBuffer};
 use drm::control::atomic::AtomicModeReq;
@@ -825,9 +825,40 @@ impl DrmBackend {
     }
 
     /// Gives `draw` the pixels of a dumb buffer and its pitch in bytes.
+    ///
+    /// The next blend of the buffer looks for its transparent parts anew.
+    /// [`DrmBackend::draw_dumb_buffer_in`] limits that to what was drawn.
     pub fn draw_dumb_buffer<R>(
         &mut self,
         buffer: BufferId,
+        draw: impl FnOnce(&mut [u8], usize) -> R,
+    ) -> io::Result<R> {
+        self.draw_dumb(buffer, None, draw)
+    }
+
+    /// Like [`DrmBackend::draw_dumb_buffer`], for a `draw` that changes
+    /// pixels only inside `damage`, rectangles in the buffer.
+    ///
+    /// When the buffer is blended into another one, only these parts are
+    /// searched again for transparent pixels, which on an overlay the size of
+    /// the output can take longer than the blend. More than 16 rectangles
+    /// between two blends count as the whole buffer.
+    ///
+    /// `draw` gets all pixels, and nothing checks where it writes: after a
+    /// change outside `damage`, later blends can leave out pixels there.
+    pub fn draw_dumb_buffer_in<R>(
+        &mut self,
+        buffer: BufferId,
+        damage: &[Rect],
+        draw: impl FnOnce(&mut [u8], usize) -> R,
+    ) -> io::Result<R> {
+        self.draw_dumb(buffer, Some(damage), draw)
+    }
+
+    fn draw_dumb<R>(
+        &mut self,
+        buffer: BufferId,
+        damage: Option<&[Rect]>,
         draw: impl FnOnce(&mut [u8], usize) -> R,
     ) -> io::Result<R> {
         let entry = self
@@ -839,7 +870,10 @@ impl DrmBackend {
             .dumb
             .as_mut()
             .ok_or_else(|| invalid("not a dumb buffer"))?;
-        dumb.changes();
+        match damage {
+            Some(damage) => dumb.changes_in(damage),
+            None => dumb.changes(),
+        }
         let pitch = drm::buffer::Buffer::pitch(&dumb.buffer) as usize;
         let mut mapping = self.card.map_dumb_buffer(&mut dumb.buffer)?;
         Ok(draw(mapping.as_mut(), pitch))
