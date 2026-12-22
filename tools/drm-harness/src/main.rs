@@ -295,6 +295,21 @@ fn usage() -> String {
          \x20                                  fence-error cannot use it. No timer ends it,\n\
          \x20                                  so --hold-ms is not capped, and closing the\n\
          \x20                                  timeline signals what is left\n\
+         \x20                         galcore  the Vivante galcore driver (Armadillo-X2 NXP\n\
+         \x20                                  6.4.11, STM32MP257F-DK ST 6.4.21), if\n\
+         \x20                                  /dev/galcore opens read-write, its VERSION\n\
+         \x20                                  matches a known ABI and a self-test on a\n\
+         \x20                                  signal of its own passes at open (nothing is\n\
+         \x20                                  loaded); needs root on the X2 (the node is\n\
+         \x20                                  0600): each fence is the native fence of a\n\
+         \x20                                  fresh user signal that the harness sets from\n\
+         \x20                                  the CPU, not a GPU job fence; fence-error\n\
+         \x20                                  cannot use it. No timer ends it, so --hold-ms\n\
+         \x20                                  is not capped. NOT CRASH-SAFE: closing the\n\
+         \x20                                  device does not signal an unset fence, so a\n\
+         \x20                                  killed run leaves orphaned fences; every\n\
+         \x20                                  fence is logged as `galcore_fence point=<P>\n\
+         \x20                                  signal_id=<ID>`, recover with galcore-release\n\
          \x20                         none     no source: fence-hold, fence-signal, fence-error,\n\
          \x20                                  fence-timeout, implicit-hold and implicit-override\n\
          \x20                                  are BLOCKED\n\
@@ -334,6 +349,15 @@ fn usage() -> String {
          Panthor probe: drm-harness panthor-probe [OPTIONS]; see drm-harness panthor-probe --help\n\
          \n\
          V3D probe: drm-harness v3d-probe [OPTIONS]; see drm-harness v3d-probe --help\n\
+         \n\
+         Galcore release: drm-harness galcore-release [--device <PATH>] --signal-id <ID>...\n\
+         \x20 Orphan recovery after a killed --fence-source galcore run: opens the galcore\n\
+         \x20 device (default /dev/galcore; root on the X2) and sets each signal id given\n\
+         \x20 (the `galcore_fence ... signal_id=<ID>` records of the killed run's log), which\n\
+         \x20 signals its fence. Only sets, never destroys. Prints one `galcore_release\n\
+         \x20 signal_id=<ID> result=set|failed` line per id. Give only ids from this\n\
+         \x20 harness's log: another client has its own. Exit 0 if every id was set, 1 if\n\
+         \x20 one failed or the device did not open, 2 on a usage error.\n\
          \n\
          Lessor: drm-harness lessor --lease <NAME> --dlm-dir <DIR> [--device <PATH>]\n\
          \x20       [--connector <NAME>] [--planes <IDS>] [--once]\n\
@@ -853,6 +877,105 @@ fn exit_status(failed: u32, blocked: u32) -> ExitCode {
     }
 }
 
+/// What `drm-harness galcore-release` was asked for.
+#[derive(Debug, PartialEq, Eq)]
+struct GalcoreRelease {
+    device: PathBuf,
+    ids: Vec<i32>,
+}
+
+/// Parses the arguments after `galcore-release`: `[--device <PATH>]
+/// --signal-id <ID>...` (`--signal-id` takes every following value up to
+/// the next option, and may be repeated). `Ok(None)` for `--help`.
+fn parse_galcore_release(args: &[String]) -> Result<Option<GalcoreRelease>, String> {
+    let mut device = PathBuf::from(composition_fd::galcore::DEV_GALCORE);
+    let mut ids = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--device" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .ok_or("galcore-release: --device needs a path")?;
+                device = PathBuf::from(path);
+            }
+            "--signal-id" => {
+                let start = ids.len();
+                while let Some(value) = args
+                    .get(i + 1)
+                    .filter(|v| !v.starts_with("--") && v.as_str() != "-h")
+                {
+                    let id = value.parse::<i32>().map_err(|_| {
+                        format!("galcore-release: --signal-id: not a signal id: {value}")
+                    })?;
+                    ids.push(id);
+                    i += 1;
+                }
+                if ids.len() == start {
+                    return Err("galcore-release: --signal-id needs at least one id".to_string());
+                }
+            }
+            other => return Err(format!("galcore-release: unknown argument '{other}'")),
+        }
+        i += 1;
+    }
+    if ids.is_empty() {
+        return Err("galcore-release: --signal-id <ID>... is required".to_string());
+    }
+    Ok(Some(GalcoreRelease { device, ids }))
+}
+
+/// The usage of `galcore-release`.
+fn galcore_release_usage() -> &'static str {
+    "Usage: drm-harness galcore-release [--device <PATH>] --signal-id <ID>...\n\
+     \n\
+     Sets each galcore user signal ID (from the `galcore_fence` records of a killed\n\
+     --fence-source galcore run), which signals its fence. Only sets, never destroys.\n\
+     \x20 --device <PATH>      the galcore device [default: /dev/galcore]\n\
+     \x20 --signal-id <ID>...  the ids to set, in order; may be repeated\n\
+     Exit 0 if every id was set, 1 if one failed or the device did not open, 2 on a\n\
+     usage error.\n"
+}
+
+/// The exit status of `galcore-release`: 0 if every id was set, 1 if not.
+fn galcore_release_status(all_set: bool) -> ExitCode {
+    if all_set {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// `drm-harness galcore-release`: [`fence_source::run_galcore_release`] on
+/// the real device.
+fn galcore_release_main(args: &[String]) -> ExitCode {
+    let release = match parse_galcore_release(args) {
+        Ok(Some(release)) => release,
+        Ok(None) => {
+            print!("{}", galcore_release_usage());
+            return ExitCode::SUCCESS;
+        }
+        Err(message) => {
+            eprintln!("drm-harness: {message}\n");
+            eprint!("{}", galcore_release_usage());
+            return ExitCode::from(2);
+        }
+    };
+    let all_set = fence_source::run_galcore_release(
+        &release.device,
+        &release.ids,
+        |path| {
+            composition_fd::galcore::Galcore::open(path).inspect_err(|e| {
+                eprintln!("drm-harness: galcore-release: {}: {e}", path.display());
+            })
+        },
+        &mut |line| println!("{line}"),
+    );
+    galcore_release_status(all_set)
+}
+
 /// Ends the trace and prints its `trace` record, if `--trace` was given.
 fn finish_trace() {
     if let Some((lines, failed)) = trace::finish() {
@@ -870,6 +993,9 @@ fn main() -> ExitCode {
     }
     if args.first().map(String::as_str) == Some("v3d-probe") {
         return v3d_probe::main(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("galcore-release") {
+        return galcore_release_main(&args[1..]);
     }
     let command = match parse(&args) {
         Ok(command) => command,
@@ -1483,11 +1609,137 @@ mod tests {
             let Err(e) = parse(&args(&format!("--fence-source {bad} fences"))) else {
                 panic!("--fence-source {bad} must be refused");
             };
-            assert!(e.contains("kbase-kcpu, pvr-sw or none"), "{e}");
+            assert!(e.contains("kbase-kcpu, pvr-sw, galcore or none"), "{e}");
         }
         assert!(usage().contains("pvr-sw   the TI pvrsrvkm driver"));
         assert!(usage().contains("software\n"));
         assert!(usage().contains("counting fence and not a GPU job fence"));
+    }
+
+    #[test]
+    fn galcore_fence_source_parses_for_fences_and_implicit() {
+        for name in [
+            "fences",
+            "fence-hold",
+            "fence-signal",
+            "fence-error",
+            "fence-timeout",
+            "implicit-hold",
+            "implicit-override",
+        ] {
+            match parse(&args(&format!(
+                "--fence-source galcore --hold-ms 20000 {name}"
+            )))
+            .unwrap()
+            {
+                Command::Fences(_, fo, _, scenario, _) => {
+                    assert_eq!(scenario, name);
+                    assert_eq!(fo.requested, fence_source::Requested::Galcore);
+                    assert_eq!(fo.hold_ms, 20000);
+                }
+                _ => panic!("{name}: not a fence run"),
+            }
+        }
+        let Err(e) = parse(&args("--fence-source galcore two-planes")) else {
+            panic!("--fence-source galcore must be refused with two-planes");
+        };
+        assert!(
+            e.contains("--fence-source is for the fence scenarios"),
+            "{e}"
+        );
+        for bad in ["Galcore", "gal-core", "vivante", "galcore-nxp"] {
+            let Err(e) = parse(&args(&format!("--fence-source {bad} fences"))) else {
+                panic!("--fence-source {bad} must be refused");
+            };
+            assert!(e.contains("pvr-sw, galcore or none"), "{e}");
+        }
+        let text = usage();
+        assert!(text.contains("galcore  the Vivante galcore driver"));
+        assert!(text.contains("needs root on the X2"));
+        assert!(text.contains("not a GPU job fence"));
+        assert!(text.contains("NOT CRASH-SAFE"));
+        assert!(text.contains("recover with galcore-release"));
+        assert!(text.contains("drm-harness galcore-release [--device <PATH>] --signal-id <ID>..."));
+    }
+
+    fn release(text: &str) -> Result<Option<GalcoreRelease>, String> {
+        parse_galcore_release(&args(text))
+    }
+
+    #[test]
+    fn galcore_release_parses_ids_and_the_device() {
+        assert_eq!(
+            release("--signal-id 3").unwrap(),
+            Some(GalcoreRelease {
+                device: PathBuf::from("/dev/galcore"),
+                ids: vec![3],
+            })
+        );
+        assert_eq!(
+            release("--signal-id 3 4 5 --device /dev/gc --signal-id 9").unwrap(),
+            Some(GalcoreRelease {
+                device: PathBuf::from("/dev/gc"),
+                ids: vec![3, 4, 5, 9],
+            })
+        );
+        assert_eq!(release("--help").unwrap(), None);
+        assert_eq!(release("--signal-id 1 -h").unwrap(), None);
+        for (bad, message) in [
+            ("", "--signal-id <ID>... is required"),
+            ("--device /dev/galcore", "--signal-id <ID>... is required"),
+            ("--signal-id", "--signal-id needs at least one id"),
+            (
+                "--signal-id --device /x",
+                "--signal-id needs at least one id",
+            ),
+            ("--signal-id 3 x", "--signal-id: not a signal id: x"),
+            ("--signal-id 99999999999", "not a signal id: 99999999999"),
+            ("--device", "--device needs a path"),
+            ("--signal-id 3 --destroy", "unknown argument '--destroy'"),
+        ] {
+            let e = release(bad).unwrap_err();
+            assert!(e.starts_with("galcore-release: "), "{bad}: {e}");
+            assert!(e.contains(message), "{bad}: {e}");
+        }
+        assert!(galcore_release_usage().contains("never destroys"));
+    }
+
+    #[test]
+    fn galcore_release_exit_codes() {
+        use fence_source::fake_galcore::{self, Sim};
+        assert_eq!(galcore_release_status(true), ExitCode::SUCCESS);
+        assert_eq!(galcore_release_status(false), ExitCode::FAILURE);
+        // Through the runner with the fake driver.
+        let sim = fake_galcore::new(Sim {
+            fail_set: vec![2],
+            ..Sim::default()
+        });
+        // Signals 1 and 2 of another client (the killed holder).
+        let holder = fake_galcore::open(&sim);
+        for _ in 0..2 {
+            let id = fence_source::GalcoreDevice::create_signal(&holder).unwrap();
+            let _ = fence_source::GalcoreDevice::native_fence(&holder, id).unwrap();
+        }
+        let run = |ids: &[i32]| {
+            galcore_release_status(fence_source::run_galcore_release(
+                std::path::Path::new("/dev/galcore"),
+                ids,
+                |_| Ok(fake_galcore::open(&sim)),
+                &mut |_| {},
+            ))
+        };
+        assert_eq!(run(&[1]), ExitCode::SUCCESS);
+        assert_eq!(run(&[1, 2]), ExitCode::FAILURE);
+        // The real device at a path that does not exist.
+        assert_eq!(
+            galcore_release_main(&args("--device /nonexistent/galcore --signal-id 1")),
+            ExitCode::FAILURE
+        );
+        assert_eq!(
+            galcore_release_main(&args("--signal-id")),
+            ExitCode::from(2)
+        );
+        assert_eq!(galcore_release_main(&args("--help")), ExitCode::SUCCESS);
     }
 
     #[test]

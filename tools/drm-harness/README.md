@@ -55,7 +55,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `all`          | All of the above but `modeset` and `recovery`, in that order; `revoke` only with `--source kernel-lease`. |
 | `fence-hold`   | F1 of `docs/fences/imx95-board-check-design.md` §4. Frame A (red rectangle over green, unfenced) is presented, then frame B (blue over yellow) is handed with an unsignalled fence through the readiness API (`Engine::finish_write_pending` with the token of `DrmBackend::import_fence`) and committed. The fence stays unsignalled for `--hold-ms`; `step` records with `t_ns` mark the start and end of the hold for the camera. B must not latch and A's buffers must not be released meanwhile. Then the fence is signalled. Not run by `all`. See [In-fence scenarios](#in-fence-scenarios). |
 | `fence-signal` | F2. `--repeats` times: frame A, fenced frame B, 100 ms pending, signal. Each B must latch after its signal, then A's buffers be released; `latched + dropped = submitted`. Prints the signal-to-presented latency per repetition and its minimum, median and maximum (reported, not judged). Not run by `all`. |
-| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync`, `vgem`, `kbase-kcpu` nor `pvr-sw` can signal an error, so with any of them it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
+| `fence-error`  | F3a, a fence that signals with an error. Only `--fence-source panthor` (the GPU group is destroyed while the fence's wait job waits, which ends the fence with an error) and `--fence-source v3d` (the job's control list is made to spin, the kernel's hang check resets the GPU and ends the fence with `ECANCELED`) can make one; then frame A is shown, frame B is committed with that fence, and B must not be shown and A's buffers must not be released. Neither `sw_sync`, `vgem`, `kbase-kcpu`, `pvr-sw` nor `galcore` can signal an error, so with any of them it is BLOCKED `no fence source that can signal an error`, and `no fence source` without a source. It is never faked by closing a descriptor. Not run by `all`. |
 | `fence-badfd`  | F3b, needs no fence source. With frame A shown: frame B's buffers with a token whose descriptor is a memfd (not a `sync_file`) through the engine (`validate` must refuse it), then `IN_FENCE_FD` = -2 and = a closed descriptor number through an atomic `TEST_ONLY` request that sets only that property on a plane A uses. All three must be refused, frame A must stay, and B's buffers must then show unfenced. Not run by `all`. |
 | `fence-timeout`| F4. Twice, with the engine's latch timeout (`Engine::set_latch_timeout`) below and then above `--hold-ms`: frame A, fenced frame B held `--hold-ms`, signal. Records whether `latch_timeout` was reported during the hold (a result, not a failure), and fails if B was dropped, did not latch after the signal, or a second `latch_timeout` came after it. Not run by `all`. |
 | `fences`       | The five fence scenarios in the order above on one engine session, then `SUMMARY`. Not run by `all`. |
@@ -75,7 +75,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--dlm-dir <DIR>` | `$DLM_RUNTIME_PATH`, else `/var/run/drm-lease-manager` | `dlm`: socket directory |
 | `--producers local\|external` | `local` | who allocates and draws the buffers, see [Producers](#producers) |
 | `--trace <FILE>` | off | write the engine's structured trace to FILE, see [Trace](#trace) |
-| `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
+| `--fence-source auto\|sw_sync\|vgem\|panthor\|v3d\|kbase-kcpu\|pvr-sw\|galcore\|none` | `auto` | fence scenarios: where fences come from, see [In-fence scenarios](#in-fence-scenarios) |
 | `--hold-ms <N>` | 5000 | `fence-hold`, `fence-timeout`: how long the fence stays unsignalled (1 to 86400000) |
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
 | `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
@@ -565,6 +565,68 @@ closing its descriptor makes the kernel signal any fence still pending, so
 fences are released also when the harness is killed (read from source,
 design §3.4; not measured).
 
+`galcore` (asked for by name only; `auto` never picks it) is the Vivante
+`galcore` driver of the Armadillo-X2 (NXP 6.4.11.p4, built in) and the
+STM32MP257F-DK (ST gcnano 6.4.21, a module)
+(`docs/fences/vendor-gpu-fence-sources-design.md` §4, §5). **Its fence is
+the native fence of a galcore user signal that the harness sets from the
+CPU, not a GPU job fence**: no GPU job and no command buffer take part in
+it, so a pass with it counts like a `sw_sync` pass and says nothing about
+GPU job completion. The harness opens `/dev/galcore` read-write (root only
+on the X2, where the node is `0600`: otherwise the reason is
+`galcore-permission-denied`), sends the `VERSION` probe in the NXP form and,
+only if that form is refused, the ST form, and uses the device only when
+the reply is the exact version of a known ABI (`nxp-6.4.11` or
+`st-6.4.21`); then it finds the `hardwareType` that answers `USER_SIGNAL`
+(3D, else 3D2D). Nothing is loaded or written. Each point gets a fresh user
+signal (`USER_SIGNAL` `CREATE`, manual reset) and its one native fence
+(`CREATE_NATIVE_FENCE`), made while the signal is still unset; the
+`sync_file` is the `IN_FENCE_FD` (and, for `implicit-hold` and
+`implicit-override`, the fence imported into frame B's dma-bufs). Before
+the fence is used, the harness prints
+
+    galcore_fence point=<p> signal_id=<id>
+
+A signal of point `p` sets (`USER_SIGNAL` `SIGNAL`, which signals the fence
+inside the ioctl), then destroys, every pending signal of a point `<= p`,
+in order. At open the self-test makes a signal of its own and its fence,
+checks that the fence is still pending after 50 ms, sets the signal, checks
+status 1 within 100 ms and destroys it; only then is the line
+`FENCE-SOURCE galcore reason=opened` printed, followed by
+
+    GALCORE-SOURCE abi=<nxp-6.4.11|st-6.4.21> version=<maj.min.patch> build=<n> hw_type=<n> release_ms=<x.xxx>
+
+where `release_ms` is the self-test's time from just before the set to the
+status read. No timer ends a `galcore` fence, so `--hold-ms` is not capped
+and no `hold_limit_ms` record is printed. `galcore` cannot end a fence with
+an error, so `fence-error` is `BLOCKED no fence source that can signal an
+error`. At the end, on an error, on SIGTERM or SIGINT and when the source
+is dropped, every pending signal is set before the device closes.
+
+**`galcore` is not crash-safe.** Closing `/dev/galcore` destroys the
+process's signals but does not signal a fence whose signal is unset (read
+from source, design §4.6), so a harness killed between a create and its
+signal (SIGKILL, an abort, an OOM kill) leaves fences that never signal,
+and a display commit waiting on one may stay stuck. Recover with the ids of
+the killed run's `galcore_fence` records:
+
+    drm-harness galcore-release [--device /dev/galcore] --signal-id <id>...
+
+It opens the device (with the same probes; root on the X2), sets each id in
+order and prints one line per id,
+
+    galcore_release signal_id=<id> result=set
+    galcore_release signal_id=<id> result=failed step=<step> status=<n>|errno=<n>
+
+or, if the device does not open, the one line `galcore_release
+result=open-failed reason=<galcore reason> step=<step> ...`. It only sets:
+it never destroys an id, since it did not create it. Give it only ids from
+this harness's log; another client (weston on the STM32) has its own. Exit
+status 0 if every id was set, 1 if one failed or the device did not open, 2
+on a usage error. That the driver lets a second process set a killed
+process's id is inferred from source and not measured; if it fails, reboot
+the board.
+
 `drm-harness v3d-probe [--hold-ms N] [--checks LIST] [--render-node PATH]`
 runs the board checks of design §8 on the v3d render node alone, in this
 order: `ident`, `calibrate`, `hold`, `cpu-release`, `progress` (a hold of
@@ -587,7 +649,7 @@ Options that separate the cpu-release hypotheses (docs/fences/panthor-cpu-releas
 
 Before the scenarios a run prints, in this order:
 
-    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d|kbase-kcpu|pvr-sw reason=opened, none reason=<why>)
+    FENCE-SOURCE sw_sync reason=opened          (or: vgem|panthor|v3d|kbase-kcpu|pvr-sw|galcore reason=opened, none reason=<why>)
     FENCE-WRITEBACK present|absent (not used)
     plane <id>: IN_FENCE_FD yes|no              (one per plane, as fence-caps)
     crtc <id>: OUT_FENCE_PTR yes|no
@@ -620,7 +682,13 @@ driver is `pvrsrvkm`), `pvr-sw-lookup-failed-<kind>`,
 `pvr-sw-no-native-sync` (`ENOTTY` or `EINVAL` at `SRVKM_INIT` or
 `FORCE_SW_ONLY`), `pvr-sw-setup-failed-<step>` (`sync-init`,
 `force-sw-only`, `create`) or `pvr-sw-self-test-failed-<what>` (`hold`,
-`release`, `status`). If the device cannot be read,
+`release`, `status`); with `galcore` it is `galcore-not-present` (no
+`/dev/galcore`), `galcore-permission-denied`, `galcore-open-failed-<kind>`,
+`galcore-abi-unknown` (the `VERSION` reply is no known ABI's),
+`galcore-no-native-fence` (`CREATE_NATIVE_FENCE` answered a non-OK
+status), `galcore-setup-failed-<step>` (`version`, `hw-type`, `create`,
+`native-fence`, `signal`, `destroy`) or `galcore-self-test-failed-<what>`
+(`hold`, `release`, `status`). If the device cannot be read,
 a `fence_probe error=..` record replaces the last three.
 
 A plane that frame A or B uses without `IN_FENCE_FD` makes the scenario
@@ -678,7 +746,9 @@ but the job renders nothing; a FAIL there may be the display driver's
 (vc4), not the source's. With `kbase-kcpu` the fence is a kernel
 `dma_fence` of the Mali driver's KCPU queue, not a GPU job's. With
 `pvr-sw` the fence is a software counting fence of a `pvrsrvkm` software
-timeline, not a GPU job's: it is not a producer either.
+timeline, not a GPU job's: it is not a producer either. With `galcore` the
+fence is the native fence of a user signal the harness sets from the CPU,
+not a GPU job's: it is not a producer either.
 
 Leaving the device as found: every fence created is signalled before the
 DRM descriptor closes, on every path. After each scenario, also after an

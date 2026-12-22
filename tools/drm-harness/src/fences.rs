@@ -24,14 +24,17 @@
 //! counting fences on a `pvrsrvkm` software timeline (not GPU job fences)
 //! when a render node driven by `pvrsrvkm` exists, opens, switches to
 //! sync-only software mode and passes its self-test on a second timeline
-//! ([`open_pvr_sw_source`]). Nothing is
+//! ([`open_pvr_sw_source`]), or, with `--fence-source galcore`, native
+//! fences on Vivante `galcore` user signals that the harness sets from the
+//! CPU (not GPU job fences) when `/dev/galcore` opens, answers a known ABI
+//! and passes its self-test ([`open_galcore_source`]). Nothing is
 //! mounted, loaded or configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
 //! source whose [`FenceSource::fail`] can end a fence with an error (the
 //! `panthor` source, [`fence_source::PanthorSource`], and the `v3d` source,
-//! [`fence_source::V3dSource`]); `sw_sync`, `vgem`, `kbase-kcpu` and
-//! `pvr-sw` cannot, so with them it is BLOCKED `no fence source that can signal an
+//! [`fence_source::V3dSource`]); `sw_sync`, `vgem`, `kbase-kcpu`, `pvr-sw`
+//! and `galcore` cannot, so with them it is BLOCKED `no fence source that can signal an
 //! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
 //! fence signals itself 10 s after it was made, a `panthor` fence ends
 //! with an error at the 5 s job timeout, and a `v3d` hold job runs out by
@@ -72,8 +75,9 @@ use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
 use crate::fence_source::{
-    self, Choice, FenceSource, KbaseKcpuSource, KcpuDevice, NodeState, PanthorDevice,
-    PanthorSource, PvrSwDevice, PvrSwSource, Requested, V3dDevice, V3dSource, VgemSource,
+    self, Choice, FenceSource, GalcoreDevice, GalcoreSource, KbaseKcpuSource, KcpuDevice,
+    NodeState, PanthorDevice, PanthorSource, PvrSwDevice, PvrSwSource, Requested, V3dDevice,
+    V3dSource, VgemSource,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -444,19 +448,45 @@ pub fn open_pvr_sw_source<D: PvrSwDevice + 'static>(
     (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
 }
 
+/// Opens the `galcore` source: `open` opens and probes `/dev/galcore` (on
+/// the board [`fence_source::open_galcore_device`]), then the self-test
+/// runs on a signal of its own ([`GalcoreSource::self_tested`]). Each
+/// failure is the [`fence_source::GalcoreState`] it stopped at, which
+/// becomes the `galcore-*` reason. Every fence the source makes is logged
+/// with `log` as a `galcore_fence point=<p> signal_id=<id>` record before
+/// it is used. Dropping the source (after [`FenceGuard`]'s `signal_all`)
+/// sets every signal still pending before the device closes; a killed
+/// harness cannot, and leaves its fences for `drm-harness galcore-release`.
+pub fn open_galcore_source<D: GalcoreDevice + 'static>(
+    open: impl FnOnce() -> Result<D, fence_source::GalcoreState>,
+    log: fence_source::GalcoreLog,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) = fence_source::open_galcore(|| GalcoreSource::self_tested(open()?, log));
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
 /// Opens the source `requested` names: `vgem` through
 /// [`fence_source::open_vgem`] and `panthor` through
 /// [`open_panthor_source`] and `v3d` through [`open_v3d_source`] on the
 /// board's sysfs and `/dev/dri` (their render node only, never a card
 /// node), `kbase-kcpu` through [`open_kbase_source`] on `/sys/class/misc`
 /// and `/dev/mali0`, `pvr-sw` through [`open_pvr_sw_source`] on the
-/// `pvrsrvkm` render node, the others through [`pick`] on
+/// `pvrsrvkm` render node, `galcore` through [`open_galcore_source`] on
+/// `/dev/galcore`, the others through [`pick`] on
 /// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::{kbase, panthor, pvr, v3d, vgem};
+    use composition_fd::{galcore, kbase, panthor, pvr, v3d, vgem};
+    if requested == Requested::Galcore {
+        return open_galcore_source(
+            || fence_source::open_galcore_device(Path::new(galcore::DEV_GALCORE)),
+            // Standard output is line-buffered: each record is out before
+            // the fence is handed to the scenario.
+            Box::new(|line: &str| println!("{line}")),
+        );
+    }
     if requested == Requested::PvrSw {
         return open_pvr_sw_source(
             || pvr::find_render_node(Path::new(vgem::SYS_CLASS_DRM)),
@@ -510,6 +540,7 @@ pub fn source_name(choice: &Choice) -> &'static str {
         Choice::V3d => "v3d",
         Choice::KbaseKcpu => "kbase-kcpu",
         Choice::PvrSw => "pvr-sw",
+        Choice::Galcore => "galcore",
         Choice::None { .. } => "none",
     }
 }
@@ -676,7 +707,8 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
 
 /// The source's own line after the `FENCE-SOURCE` line, if it has one
 /// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`, `KBASE-SOURCE
-/// ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for `pvr-sw`).
+/// ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for `pvr-sw`, `GALCORE-SOURCE
+/// ...` for `galcore`).
 pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
     if let Some(line) = source.and_then(|s| s.info_line()) {
         println!("{line}");
@@ -2692,6 +2724,204 @@ mod tests {
         assert_eq!(
             fence_source::source_line(&choice),
             "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(source.is_none());
+    }
+
+    // --- the galcore source, with the simulated driver (no galcore here) ---
+
+    use crate::fence_source::fake_galcore::{self, Call as GcCall, Fail as GcFail, Sim as GcSim};
+
+    fn gc_log() -> (Rc<RefCell<Vec<String>>>, fence_source::GalcoreLog) {
+        let log: Rc<RefCell<Vec<String>>> = Rc::default();
+        let sink = Rc::clone(&log);
+        (log, Box::new(move |l| sink.borrow_mut().push(l.into())))
+    }
+
+    #[test]
+    fn galcore_has_no_hold_limit_so_no_hold_is_blocked() {
+        for name in HOLDING {
+            assert_eq!(
+                blocked_by_hold_limit(name, "galcore", 86_400_000, None),
+                None
+            );
+        }
+        assert_eq!(source_name(&Choice::Galcore), "galcore");
+    }
+
+    #[test]
+    fn galcore_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::Galcore, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=galcore-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn galcore_open_path_reasons() {
+        use composition_fd::galcore::Step;
+        use fence_source::GalcoreState;
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        for (state, reason) in [
+            (GalcoreState::NotPresent, "galcore-not-present"),
+            (
+                GalcoreState::OpenError(io::ErrorKind::PermissionDenied),
+                "galcore-permission-denied",
+            ),
+            (
+                GalcoreState::OpenError(io::ErrorKind::Other),
+                "galcore-open-failed-other",
+            ),
+            (GalcoreState::AbiUnknown, "galcore-abi-unknown"),
+            (
+                GalcoreState::SetupFailed(Step::HwType),
+                "galcore-setup-failed-hw-type",
+            ),
+        ] {
+            let (_log, sink) = gc_log();
+            assert_eq!(
+                line(open_galcore_source(
+                    || -> Result<fake_galcore::FakeGalcore, _> { Err(state) },
+                    sink
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The device opens but the self-test fails: closed, nothing left.
+        for (sim, reason) in [
+            (
+                GcSim {
+                    signals_at_once: true,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-hold",
+            ),
+            (
+                GcSim {
+                    set_unseen: true,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-release",
+            ),
+            (
+                GcSim {
+                    end_status: -22,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-status",
+            ),
+            (
+                GcSim {
+                    fail_fence: Some(GcFail::Status(-13)),
+                    ..GcSim::default()
+                },
+                "galcore-no-native-fence",
+            ),
+            (
+                GcSim {
+                    fail_create: Some(GcFail::Status(-1)),
+                    ..GcSim::default()
+                },
+                "galcore-setup-failed-create",
+            ),
+        ] {
+            let sim = fake_galcore::new(sim);
+            let (log, sink) = gc_log();
+            assert_eq!(
+                line(open_galcore_source(|| Ok(fake_galcore::open(&sim)), sink)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+            assert_eq!(sim.borrow().closed, [0], "{reason}");
+            assert!(sim.borrow().orphans().is_empty(), "{reason}");
+            assert!(log.borrow().is_empty(), "{reason}");
+        }
+    }
+
+    #[test]
+    fn an_opened_galcore_source_blocks_f3a_logs_each_fence_and_signals_everything() {
+        let sim = fake_galcore::new(GcSim::default());
+        let (log, sink) = gc_log();
+        let (choice, source) = open_galcore_source(|| Ok(fake_galcore::open(&sim)), sink);
+        assert_eq!(choice, Choice::Galcore);
+        let source = source.expect("a source");
+        assert_eq!(source.hold_limit_ms(), None);
+        assert!(source.info_line().unwrap().starts_with(
+            "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms="
+        ));
+        // The self-test's signal (1) is set and destroyed, and not logged.
+        assert!(log.borrow().is_empty());
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: no error source; its fence is signalled at once.
+        let (verdict, errored) =
+            pre_verdict("fence-error", Some(&mut guard), "galcore", HOLD_MS, None);
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        // F1 and F4 hold as long as asked: never blocked by a limit.
+        for name in ["fence-hold", "fence-timeout"] {
+            let (verdict, _) = pre_verdict(name, Some(&mut guard), "galcore", 86_400_000, None);
+            assert!(verdict.is_none(), "{name}: {verdict:?}");
+        }
+        // F2-like: one fence, signalled by its point.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        guard.signal(point).unwrap();
+        // A fence dropped without a signal is released by the guard.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 3);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                // F3a's fence (point 1), signalled at once.
+                GcCall::Create(0, 2),
+                GcCall::Fence(0, 2),
+                GcCall::Set(0, 2),
+                GcCall::Destroy(0, 2),
+                GcCall::Create(0, 3),
+                GcCall::Fence(0, 3),
+                GcCall::Set(0, 3),
+                GcCall::Destroy(0, 3),
+                GcCall::Create(0, 4),
+                GcCall::Fence(0, 4),
+                // The guard's signal_all, then the device closes.
+                GcCall::Set(0, 4),
+                GcCall::Destroy(0, 4),
+                GcCall::Close(0),
+            ]
+        );
+        assert_eq!(
+            *log.borrow(),
+            [
+                "galcore_fence point=1 signal_id=2",
+                "galcore_fence point=2 signal_id=3",
+                "galcore_fence point=3 signal_id=4",
+            ]
+        );
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn galcore_requested_on_a_host_without_galcore_is_galcore_not_present() {
+        use composition_fd::galcore;
+        // Never opens a real GPU node from a unit test: only checked when
+        // this host has no galcore node.
+        if Path::new(galcore::DEV_GALCORE).exists() {
+            return;
+        }
+        let (choice, source) = open_source(Requested::Galcore, MOUNTED);
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=galcore-not-present"
         );
         assert!(source.is_none());
     }
