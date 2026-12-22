@@ -35,6 +35,9 @@
 //! (OK3572-C): a KCPU queue's `FENCE_SIGNAL` held behind a `FENCE_WAIT` on a
 //! fence the caller controls, a kernel `dma_fence` and not a GPU job fence
 //! (`docs/fences/kbase-kcpu-fence-design.md`).
+//! The [`pvr`] module is a fence source for the TI `pvrsrvkm` driver (Verdin
+//! AM62P): a software counting timeline, a CPU-signalled fence and not a GPU
+//! job fence (`docs/fences/vendor-gpu-fence-sources-design.md`, section 3).
 //!
 //! Exempt from `#![forbid(unsafe_code)]` (with `composition-ffi`, see
 //! `CONTRIBUTING.md`). The `unsafe` code, all of it here:
@@ -106,10 +109,17 @@
 //!   and one `from_raw_fd` adopting the `sync_file` descriptor
 //!   `FENCE_SIGNAL` installs. Its test module adds a `poll` declaration and
 //!   call for the ignored kernel round trip.
+//! - `pvr` (Linux only): its own `ioctl` declaration; one call site in
+//!   `pvr_ioctl` shared by `SRVKM_INIT`, `SW_SYNC_CREATE_FENCE` and
+//!   `SW_SYNC_INC`, and one call site in `force_sw_only` for the
+//!   argument-less `SYNC_FORCE_SW_ONLY`; the private `unsafe trait PvrArg`
+//!   and its three `unsafe impl`s (plain integers and bytes, no user
+//!   pointers); and one `from_raw_fd` adopting the `sync_file` descriptor
+//!   `SW_SYNC_CREATE_FENCE` installs.
 //!
 //! Host-tested only. Nothing here was run against a kernel in this crate's
 //! tests; the kernel is simulated by a test-only writer, and the `sw_sync`,
-//! `vgem`, `panthor`, `v3d` and `kbase` round trips are `#[ignore]`d tests.
+//! `vgem`, `panthor`, `v3d`, `kbase` and `pvr` round trips are `#[ignore]`d tests.
 
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -134,6 +144,9 @@ pub mod v3d;
 
 #[cfg(target_os = "linux")]
 pub mod kbase;
+
+#[cfg(target_os = "linux")]
+pub mod pvr;
 
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
