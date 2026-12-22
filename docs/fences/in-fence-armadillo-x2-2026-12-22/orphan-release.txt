@@ -1,0 +1,60 @@
+# kill -9 recovery test (runbook 7.3), observed 2026-12-22, ssh as root
+# busybox date has no %N, so the start and kill stamps lost their fraction
+## holder, kill -9
+dmesg_lines_before=424
+# start date -u 2026-12-22T22:58:08.
+holder_pid=2243 bg_pid=2243
+# holder.log before kill:
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 60000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+galcore_fence point=1 signal_id=105
+galcore_fence point=2 signal_id=106
+fence_hold held=2 hold_ms=60000 pid=2243
+# /dev/galcore holders before kill:
+holder 2243 drm-harness
+# fds of holder:
+
+0 -> /dev/null
+1 -> <dir>/holder.log
+2 -> <dir>/holder.log
+3 -> /dev/galcore
+4 -> anon_inode:sync_file
+5 -> anon_inode:sync_file
+# kill -9 2243 date -u 2026-12-22T22:58:08.
+kill_rc=0
+proc_gone
+# /dev/galcore holders after kill:
+holders_done
+no_drm_harness
+# holder.log after kill:
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 60000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+galcore_fence point=1 signal_id=105
+galcore_fence point=2 signal_id=106
+fence_hold held=2 hold_ms=60000 pid=2243
+dmesg_lines_after=424
+
+## host: sh scripts/galcore-orphan-ids.sh --command holder.log
+drm-harness galcore-release --signal-id 105 --signal-id 106
+rc=0
+
+## release by id (second process)
+# date -u 2026-12-22T22:58:15Z
+galcore_release signal_id=105 result=set
+galcore_release signal_id=106 result=set
+exit=0
+dmesg_new=0
+
+## repeat release and negative control
+holders_checked
+# date -u 2026-12-22T22:58:29Z
+# repeat: ids 105 106 (released above)
+galcore_release signal_id=105 result=failed step=signal status=-19
+galcore_release signal_id=106 result=failed step=signal status=-19
+exit=1
+# control: id 101 (control run, released and destroyed by the harness)
+galcore_release signal_id=101 result=failed step=signal status=-19
+exit=1
+dmesg_new=0

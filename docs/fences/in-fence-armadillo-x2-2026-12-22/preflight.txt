@@ -1,0 +1,38 @@
+# fence-source-check --fence-source galcore, three runs as root, observed 2026-12-22
+dmesg_lines_before=424
+# run 1 date -u 2026-12-22T22:57:53Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+# run 2 date -u 2026-12-22T22:57:53Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.030
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+# run 3 date -u 2026-12-22T22:57:53Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+dmesg_lines_after=424
+(no new kernel line)
+
+# control: --hold 2 --hold-ms 2000, not killed (normal release path)
+# date -u 2026-12-22T22:57:57Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 2000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+galcore_fence point=1 signal_id=101
+galcore_fence point=2 signal_id=102
+fence_hold held=2 hold_ms=2000 pid=2232
+fence_cleanup signalled_to=2 result=ok
+fence_source_check source=galcore held=2 result=released
+exit=0
+dmesg_lines_after=424 (no new kernel line)
