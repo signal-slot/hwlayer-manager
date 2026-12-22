@@ -11,8 +11,8 @@
 //! buffer. **This is software composition; a pass says nothing about
 //! hardware planes.**
 //!
-//! Each scene presents `--frames` frames (default 240) from three rotating
-//! application buffers, one at a time: draw, blend and commit, wait for the
+//! Each scene presents `--frames` frames (default 240), but takes no longer
+//! than about 8 s, from three rotating application buffers, one at a time: draw, blend and commit, wait for the
 //! latch. One `SCENE` line per scene gives, as median/95th percentile/maximum
 //! in microseconds:
 //!
@@ -24,8 +24,9 @@
 //!   of transparent parts;
 //! - `commit`: the rest of the call, mostly the atomic commit.
 //!
-//! `missed` counts vertical blanks without a new frame, from the kernel's
-//! sequence numbers. `memory` lines time the same blend between buffers in
+//! `missed` counts refresh periods without a new frame, from the kernel's time
+//! stamps of the latches (its sequence numbers advance by 2 per refresh with
+//! the i.MX8M Plus driver). `memory` lines time the same blend between buffers in
 //! ordinary memory, to tell the cost of the arithmetic from that of the
 //! display buffers.
 //!
@@ -59,6 +60,9 @@ const BASE: u32 = 0xFF20_4060;
 const GLASS: u32 = 0x8080_0000;
 /// `GLASS` over `BASE`: 0x7F/0xFF of each channel stays.
 const BLENDED: u32 = 0xFF90_2030;
+
+/// A scene stops after the frame that passes this.
+const SCENE_TIME: Duration = Duration::from_secs(8);
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -234,6 +238,7 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
     let (mut drawing, mut blending, mut committing) = (vec![], vec![], vec![]);
     let mut pixels = 0;
     let mut shown = APP[0];
+    let mut presented = 0;
     engine.backend_mut().0.take_latches();
     let mut latches = Vec::new();
     let begin = Instant::now();
@@ -295,21 +300,24 @@ fn run_scene(engine: &mut Bench, scene: &Scene, frames: u32) -> Result<BufferId,
         wait_presented(engine, submission)?;
         latches.extend(engine.backend_mut().0.take_latches());
         shown = app;
+        presented += 1;
+        if begin.elapsed() > SCENE_TIME {
+            break;
+        }
     }
     let elapsed = begin.elapsed().as_secs_f64();
-    let missed: u32 = latches
+    let refresh = f64::from(output.refresh_mhz) / 1000.0;
+    let missed: f64 = latches
         .windows(2)
         .map(|pair| {
-            pair[1]
-                .sequence
-                .wrapping_sub(pair[0].sequence)
-                .saturating_sub(1)
+            let gap = pair[1].timestamp.saturating_sub(pair[0].timestamp);
+            ((gap.as_secs_f64() * refresh).round() - 1.0).max(0.0)
         })
         .sum();
     println!(
-        "SCENE {} frames={frames} fps={:.2} missed={missed} pixels={pixels} draw={} blend={} commit={}",
+        "SCENE {} frames={presented} fps={:.2} missed={missed} pixels={pixels} draw={} blend={} commit={}",
         scene.name,
-        f64::from(frames) / elapsed,
+        f64::from(presented) / elapsed,
         summary(drawing),
         summary(blending),
         summary(committing),

@@ -10,8 +10,11 @@ from them.
 **Status:** steps 1 to 4 of §8 are implemented: the core
 (`crates/composition-core/src/precompose.rs`), the blend
 (`crates/composition-blend`), `composition-drm` for dumb buffers, and the C
-API, tested on the host and against vkms. Nothing has run on a board or been
-measured.
+API, tested on the host and against vkms. Of step 5, the blend has been timed
+on the Armadillo-X2
+([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)):
+correct pixels, but far too slow between dumb buffers with the first version
+of the loops. Rows A1–A6 have not run.
 
 This is the extension point that SoW §2 asks for ("specify extension points
 first") and that SoW §5.3 asks the i.MX8M Plus Route 3 to inform. It
@@ -287,10 +290,12 @@ MCU backend through its own addresses and cache operations.
 
 ## 9. What must be measured
 
-None of these is known for this repository's code:
+Known so far: the blend time on the A53 of the i.MX8M Plus for the first
+version of the loops
+([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)).
+Not known:
 
-- the blend time per covered pixel and per frame, on the A53 of the
-  i.MX8M Plus and on an MCU core;
+- the blend time with the loops that copy in blocks, and on an MCU core;
 - the cost of the cache maintenance of the covered ranges against the blend
   itself;
 - whether the blend fits between the producer's frame and the next latch at

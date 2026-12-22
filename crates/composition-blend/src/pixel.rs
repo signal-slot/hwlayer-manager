@@ -14,8 +14,35 @@ pub(crate) fn plane_alpha(alpha: u16) -> u32 {
     (u32::from(alpha) + 128) / 257
 }
 
+/// Pixels copied at a time by [`blend_row`].
+const BLOCK: usize = 64;
+
 /// Blends the pixels of `source` into those of `target`, equally many.
+///
+/// Display buffers are often mapped without a cache, where every load goes
+/// to memory on its own. So the pixels are copied in blocks to the stack,
+/// blended there and copied back: the copies use the widest loads there are.
 pub(crate) fn blend_row(target: &mut [u8], source: &[u8], mode: BlendMode, plane: u32) {
+    let mut from = [0; BLOCK * BYTES];
+    let mut to = [0; BLOCK * BYTES];
+    // An opaque copy does not depend on what is beneath.
+    let reads_target = (mode, plane) != (BlendMode::Opaque, OPAQUE);
+    for (target, source) in target
+        .chunks_mut(BLOCK * BYTES)
+        .zip(source.chunks(BLOCK * BYTES))
+    {
+        let from = &mut from[..source.len()];
+        let to = &mut to[..target.len()];
+        from.copy_from_slice(source);
+        if reads_target {
+            to.copy_from_slice(target);
+        }
+        blend_block(to, from, mode, plane);
+        target.copy_from_slice(to);
+    }
+}
+
+fn blend_block(target: &mut [u8], source: &[u8], mode: BlendMode, plane: u32) {
     match (mode, plane) {
         (_, 0) => {
             // Only the fourth byte changes.

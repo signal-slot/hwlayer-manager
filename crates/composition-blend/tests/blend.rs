@@ -126,9 +126,11 @@ fn every_alpha_and_target_value_matches_the_reference() {
 #[test]
 fn random_pixels_match_the_reference() {
     let mut random = Random(0x1234_5678_9ABC_DEF1);
-    for _ in 0..2000 {
-        let s: Vec<u32> = (0..64).map(|_| random.next()).collect();
-        let d: Vec<u32> = (0..64).map(|_| random.next()).collect();
+    for round in 0..2000 {
+        // Lengths up to several of the blocks the blend copies, and between.
+        let length = 1 + round % 200;
+        let s: Vec<u32> = (0..length).map(|_| random.next()).collect();
+        let d: Vec<u32> = (0..length).map(|_| random.next()).collect();
         let mode = MODES[random.below(3) as usize];
         let format = [PixelFormat::XRGB8888, PixelFormat::ARGB8888][random.below(2) as usize];
         let alpha = match random.below(4) {

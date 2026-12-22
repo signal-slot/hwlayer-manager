@@ -48,7 +48,8 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`open-issues.md`](open-issues.md): open issues for M2, M3, WP5 and cross-cutting.
 - [`platform-capabilities.md`](platform-capabilities.md): what is known about each target and how (vkms / source / inferred), plus the planned tools.
 - [`porting-checklist-non-nxp.md`](porting-checklist-non-nxp.md): Porting checklist: bringing the DRM backend up on a new non-NXP SoC.
-- [`precomposition-design.md`](precomposition-design.md): pre-composition fallback: blending layers in place into the layer beneath when planes run out (design, not implemented).
+- [`precomposition-design.md`](precomposition-design.md): pre-composition fallback: blending layers in place into the layer beneath when planes run out (design; steps 1 to 4 implemented).
+- [`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md): times of that blend on the Armadillo-X2 (i.MX8M Plus), observed 2026-12-22.
 - [`priority-vs-ownership.md`](priority-vs-ownership.md): Requested priority versus enforced ownership (SoW §7, safety paragraph).
 - [`proc-cpu-rss-resolution-source.md`](proc-cpu-rss-resolution-source.md): /proc CPU time and RSS: resolution and meaning (source note).
 - [`producer-crash-source.md`](producer-crash-source.md): What happens to a plane's buffer when its producer is SIGKILLed.

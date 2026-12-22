@@ -81,13 +81,18 @@ impl<'a> Coverage<'a> {
             BlendMode::Premultiplied => pixel != [0; BYTES],
             BlendMode::Coverage => pixel[3] != 0,
         };
+        // Scanned in a copy, for sources mapped without a cache.
+        let mut copy = [0; SEGMENT as usize * BYTES];
         for y in top..bottom {
             // A segment is scanned as a whole even if only part of it is
             // damaged: its bit speaks for all its pixels.
             for segment in left / SEGMENT..right.div_ceil(SEGMENT) {
                 let x = segment * SEGMENT;
                 let width = SEGMENT.min(self.size.width - x);
-                let covered = source.row(x, y, width).chunks_exact(BYTES).any(visible);
+                let pixels = source.row(x, y, width);
+                let copy = &mut copy[..pixels.len()];
+                copy.copy_from_slice(pixels);
+                let covered = copy.chunks_exact(BYTES).any(visible);
                 let word = &mut self.words
                     [y as usize * words_per_row(self.size) + (segment / u32::BITS) as usize];
                 let bit = 1 << (segment % u32::BITS);
