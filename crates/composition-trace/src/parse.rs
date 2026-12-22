@@ -3,8 +3,8 @@
 use core::fmt;
 
 use composition_core::{
-    Assignment, BackendError, BufferId, DropReason, Error, OutputId, PlanError, PlaneId,
-    PresentError, Rect, RejectReasons, SubmissionId, TraceEvent,
+    Assignment, BackendError, BlendError, BufferId, ComposeBlocker, DropReason, Error, OutputId,
+    PlanError, PlaneId, PresentError, Rect, RejectReasons, SubmissionId, TraceEvent,
 };
 
 use crate::{is_quotable, is_word, Assignments, Clock, Header, Source, Stamp, PREFIX, VERSION};
@@ -123,6 +123,17 @@ pub enum Event {
         /// The assignment, or why there is none.
         result: Result<Assignments, Error>,
     },
+    /// [`TraceEvent::Blend`].
+    Blend {
+        /// Output of the frame.
+        output: OutputId,
+        /// The buffer read.
+        source: BufferId,
+        /// The buffer written.
+        target: BufferId,
+        /// The number of pixels written, or why the blend failed.
+        result: Result<u32, BlendError>,
+    },
     /// [`TraceEvent::Commit`].
     Commit {
         /// Output of the frame.
@@ -191,6 +202,17 @@ impl Event {
                     Err(e) => Err(*e),
                 },
             },
+            Event::Blend {
+                output,
+                source,
+                target,
+                result,
+            } => TraceEvent::Blend {
+                output: *output,
+                source: *source,
+                target: *target,
+                result: *result,
+            },
             Event::Commit { output, result } => TraceEvent::Commit {
                 output: *output,
                 result: *result,
@@ -223,7 +245,7 @@ impl Event {
 }
 
 /// Every key of format version 1.
-const KEYS: [&str; 29] = [
+const KEYS: [&str; 33] = [
     "v",
     "ev",
     "seq",
@@ -246,6 +268,10 @@ const KEYS: [&str; 29] = [
     "errno",
     "err_out",
     "err_sub",
+    "from",
+    "pixels",
+    "blocker",
+    "err_buf",
     "src",
     "clock",
     "freq_hz",
@@ -255,10 +281,11 @@ const KEYS: [&str; 29] = [
     "board",
 ];
 
-const EVENTS: [&str; 10] = [
+const EVENTS: [&str; 11] = [
     "hdr",
     "check",
     "validate",
+    "blend",
     "commit",
     "latched",
     "released",
@@ -442,6 +469,23 @@ fn parse_event<'a>(name: &str, f: &mut Fields<'a>) -> Result<Record<'a>, ParseEr
                 result,
             }
         }
+        "blend" => {
+            let output = OutputId(f.number("out")?);
+            let source = BufferId(f.number("from")?);
+            let target = BufferId(f.number("buf")?);
+            let (code, at) = f.word("result")?;
+            let result = if code == "ok" {
+                Ok(f.number("pixels")?)
+            } else {
+                Err(blend_error(code, at, f)?)
+            };
+            Event::Blend {
+                output,
+                source,
+                target,
+                result,
+            }
+        }
         "commit" => {
             let output = OutputId(f.number("out")?);
             let (code, at) = f.word("result")?;
@@ -507,6 +551,32 @@ fn backend_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<BackendErr
     })
 }
 
+/// A bare [`BlendError`] code (`blend`, or after `blend.`) and its extras.
+fn blend_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<BlendError, ParseError> {
+    Ok(match code {
+        "unsupported" => BlendError::Unsupported,
+        "unknown_buffer" => BlendError::UnknownBuffer(BufferId(f.number("err_buf")?)),
+        "platform" => BlendError::Platform(f.number("errno")?),
+        _ => return err(ErrorKind::BadValue("result"), at),
+    })
+}
+
+/// The value of `blocker=`.
+fn blocker(f: &mut Fields<'_>) -> Result<ComposeBlocker, ParseError> {
+    let (name, at) = f.word("blocker")?;
+    Ok(match name {
+        "not_allowed" => ComposeBlocker::NotAllowed,
+        "target_not_writable" => ComposeBlocker::TargetNotWritable,
+        "target_not_opaque" => ComposeBlocker::TargetNotOpaque,
+        "scaled" => ComposeBlocker::Scaled,
+        "transformed" => ComposeBlocker::Transformed,
+        "outside_target" => ComposeBlocker::OutsideTarget,
+        "target_shared" => ComposeBlocker::TargetShared,
+        "backend" => ComposeBlocker::Backend,
+        _ => return err(ErrorKind::BadValue("blocker"), at),
+    })
+}
+
 /// An engine [`Error`] code and its extras.
 fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, ParseError> {
     let bad = || ParseError {
@@ -523,6 +593,7 @@ fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, Pars
     };
     Ok(match group {
         "backend" => Error::Backend(backend_error(code, at, f)?),
+        "blend" => Error::Blend(blend_error(code, at, f)?),
         "plan" => Error::Plan(match code {
             "unknown_output" => PlanError::UnknownOutput(OutputId(f.number("err_out")?)),
             "too_many_layers" => PlanError::TooManyLayers {
@@ -548,6 +619,10 @@ fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, Pars
             "backend_rejected" => PlanError::BackendRejected {
                 candidates: f.number("candidates")?,
             },
+            "no_composition" => PlanError::NoComposition {
+                layer: f.number("layer")?,
+                blocker: blocker(f)?,
+            },
             "limit_exceeded" => PlanError::LimitExceeded,
             "aborted" => PlanError::Aborted,
             _ => return Err(bad()),
@@ -559,6 +634,7 @@ fn engine_error(code: &str, at: usize, f: &mut Fields<'_>) -> Result<Error, Pars
             "buffer_in_use" => PresentError::BufferInUse(BufferId(f.number("buf")?)),
             "buffer_not_ready" => PresentError::BufferNotReady(BufferId(f.number("buf")?)),
             "buffer_not_writable" => PresentError::BufferNotWritable(BufferId(f.number("buf")?)),
+            "already_blended" => PresentError::AlreadyBlended(BufferId(f.number("buf")?)),
             "busy" => PresentError::Busy(OutputId(f.number("err_out")?)),
             "too_many_outputs" => PresentError::TooManyOutputs,
             "too_many_buffers" => PresentError::TooManyBuffers,

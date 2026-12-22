@@ -119,6 +119,7 @@ fn engine_trace_lines_parse_and_count() {
                 match event {
                     Event::Check { .. } => "check",
                     Event::Validate { .. } => "validate",
+                    Event::Blend { .. } => "blend",
                     Event::Commit { result, .. } => {
                         commits_ok += u64::from(result.is_ok());
                         "commit"

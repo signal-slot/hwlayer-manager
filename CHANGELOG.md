@@ -29,6 +29,8 @@ release, rename **Unreleased** to the version and date and open a new empty one.
 
 - composition-ffi: `ce_buffer_release_fd` with the size-checked `ce_release_fence_ops` / `ce_set_release_fence_ops` and `CE_ERR_NO_RELEASE_FENCE` (-40), implemented (host), no struct layout changed; docs in `docs/sync-fences.md` §3.4 and `docs/fences/ffi-abi-design.md`; no board run, no C producer on Linux measured (2026-12-13).
 - composition-core: `no_std` portable core (planner, presentation state machine, capability description) with no dependencies (2026-11-21).
+- composition-core: pre-composition: layers the client allows are blended in place into the layer beneath them when the planes do not suffice (`validate_with`, `present_with`, `register_engine_writable`, `DisplayBackend::blend`); host tests with `composition-fake` only, no backend blends pixels yet (`docs/precomposition-design.md`).
+- composition-trace: the `blend` line and the codes `plan.no_composition`, `present.already_blended` and `blend.*`.
 - composition-core: structured traces of engine events (2026-11-28).
 - composition-core: a plan made stale by events queued before the commit is refused (2026-11-28).
 - composition-core: a commit the backend accepted is no longer failed by a spurious latch (2026-11-28).

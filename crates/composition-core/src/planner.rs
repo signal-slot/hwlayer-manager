@@ -2,8 +2,9 @@
 //!
 //! Given a frame and the backend's capabilities, find a hardware plane for
 //! every layer, or report which constraint stands in the way. There is no
-//! fallback composition: a frame either maps completely onto hardware planes
-//! or is rejected.
+//! silent fallback: a frame either maps completely onto hardware planes or
+//! is rejected, unless the client allowed layers to be blended into the one
+//! beneath them ([`crate::precompose`]); the plan then says which were.
 //!
 //! A layer that reaches beyond the output is clipped first: the plan carries
 //! the visible part of its destination and the matching part of its source,
@@ -18,6 +19,7 @@
 use crate::caps::{Capabilities, LayerTraits, PlaneCaps, Zpos};
 use crate::fixed::FixedVec;
 use crate::limits::{MAX_LAYERS, MAX_PLANES, MAX_RESOURCE_GROUPS};
+use crate::precompose::{ComposeBlocker, Composition, LayerMask};
 use crate::types::Rect;
 use crate::types::{
     BlendMode, BufferId, BufferInfo, Frame, Layer, OutputId, PlaneId, Size, Transform, ALPHA_OPAQUE,
@@ -27,6 +29,13 @@ use crate::types::{
 pub trait BufferLookup {
     /// Returns the metadata of `buffer`, or `None` if it is not registered.
     fn buffer_info(&self, buffer: BufferId) -> Option<BufferInfo>;
+
+    /// Whether the producer of `buffer` allows the engine to write into it
+    /// ([`crate::Engine::register_engine_writable`]).
+    fn engine_writable(&self, buffer: BufferId) -> bool {
+        let _ = buffer;
+        false
+    }
 }
 
 /// Reasons why planes could not take a layer, as a bit set.
@@ -167,6 +176,14 @@ pub enum PlanError {
         /// Why the planes tried for that layer were unsuitable.
         reasons: RejectReasons,
     },
+    /// The planes do not suffice, and the layers the client allowed to be
+    /// blended ([`crate::Engine::validate_with`]) cannot be.
+    NoComposition {
+        /// Index in the frame of the layer that prevents it.
+        layer: usize,
+        /// Why.
+        blocker: ComposeBlocker,
+    },
     /// Legal assignments exist, but the backend refused all that were tried.
     BackendRejected {
         /// Number of assignments the backend was asked about.
@@ -234,6 +251,7 @@ pub struct Assignment {
 pub struct Plan {
     output: OutputId,
     assignments: FixedVec<Assignment, MAX_LAYERS>,
+    composition: Option<Composition>,
     fingerprint: u64,
     pub(crate) generation: u32,
 }
@@ -250,6 +268,7 @@ impl Plan {
             source: Rect::new(0, 0, 0, 0),
             destination: Rect::new(0, 0, 0, 0),
         }),
+        composition: None,
         fingerprint: 0,
         generation: 0,
     };
@@ -261,9 +280,16 @@ impl Plan {
 
     /// Assignments ordered from the bottom layer to the top layer.
     ///
-    /// Layers that are entirely off the output have no assignment.
+    /// Layers that are entirely off the output have no assignment, nor have
+    /// those blended into another layer ([`Plan::composition`]).
     pub fn assignments(&self) -> &[Assignment] {
         &self.assignments
+    }
+
+    /// The layers that are blended into the buffer of another one instead of
+    /// having a plane of their own, if any.
+    pub fn composition(&self) -> Option<Composition> {
+        self.composition
     }
 
     /// Returns `true` if the plan was made from exactly this frame.
@@ -323,18 +349,21 @@ pub fn plan_with<L: BufferLookup>(
     accept: impl FnMut(&Plan) -> Verdict,
 ) -> Result<Plan, PlanError> {
     let mut plan = Plan::EMPTY;
-    plan_into(frame, caps, buffers, limits, accept, &mut plan)?;
+    plan_into(frame, caps, buffers, limits, None, accept, &mut plan)?;
     Ok(plan)
 }
 
 /// [`plan_with`], writing the plan into `plan`, so that a caller such as
 /// [`crate::Engine::present`] keeps a single plan on its stack instead of
 /// copies of the one being returned. `plan` is unspecified on error.
+///
+/// The layers blended by `composition` get no plane.
 pub(crate) fn plan_into<L: BufferLookup>(
     frame: &Frame<'_>,
     caps: &Capabilities,
     buffers: &L,
     limits: SearchLimits,
+    composition: Option<Composition>,
     accept: impl FnMut(&Plan) -> Verdict,
     plan: &mut Plan,
 ) -> Result<(), PlanError> {
@@ -347,6 +376,8 @@ pub(crate) fn plan_into<L: BufferLookup>(
             count: frame.layers.len(),
         });
     }
+
+    let blended = composition.map_or(LayerMask::NONE, |c| c.layers());
 
     // The search's state is filled in place: built here and moved into it,
     // the layer tables would be on the stack twice, and MCU firmwares
@@ -370,6 +401,7 @@ pub(crate) fn plan_into<L: BufferLookup>(
         plan: {
             plan.output = frame.output;
             plan.assignments.clear();
+            plan.composition = composition;
             plan.fingerprint = fingerprint(frame);
             plan.generation = 0;
             plan
@@ -402,6 +434,7 @@ pub(crate) fn plan_into<L: BufferLookup>(
         }
         infos[index] = info;
         match clip_to_output(layer, output_size) {
+            Ok(Some(_)) if blended.contains(index) => {}
             Ok(Some((source, destination))) => {
                 search.visible[index] = Layer {
                     source,
@@ -479,7 +512,7 @@ pub(crate) fn plan_into<L: BufferLookup>(
 ///
 /// Returns the source and destination of the visible part, `None` if nothing
 /// is visible, or an error if the visible part has no exact source region.
-fn clip_to_output(layer: &Layer, output: Size) -> Result<Option<(Rect, Rect)>, ()> {
+pub(crate) fn clip_to_output(layer: &Layer, output: Size) -> Result<Option<(Rect, Rect)>, ()> {
     let destination = layer.destination;
     let left = destination.x as i64;
     let top = destination.y as i64;

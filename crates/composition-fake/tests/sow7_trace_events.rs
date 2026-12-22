@@ -58,6 +58,7 @@ impl Trace for Recorder {
         let entry = match event {
             TraceEvent::Check { result, .. } => Entry::Check(result),
             TraceEvent::Validate { result, .. } => Entry::Validate(result.map(<[_]>::len)),
+            TraceEvent::Blend { .. } => unreachable!("no layer may be blended here"),
             TraceEvent::Commit { result, .. } => Entry::Commit(result),
             TraceEvent::Latched { submission, .. } => Entry::Latched(submission),
             TraceEvent::Released { buffer, submission } => Entry::Released(buffer, submission),

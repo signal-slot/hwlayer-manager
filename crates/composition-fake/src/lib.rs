@@ -11,14 +11,18 @@
 //! [`FakeBackend::vsync`] only once every token of its buffers was signalled
 //! ([`FakeBackend::signal_token`], or cleared by the engine), the way a
 //! kernel waits on an `IN_FENCE_FD`.
+//!
+//! It blends only after [`FakeBackend::set_blends`]. It has no pixels: it
+//! records the operations, and panics on one that writes to a buffer on
+//! screen or waiting to be, which would tear on hardware.
 
 #![forbid(unsafe_code)]
 
 use std::collections::VecDeque;
 
 use composition_core::{
-    BackendError, BackendEvent, BufferId, Capabilities, DisplayBackend, Frame, OutputId, Plan,
-    PlaneId, ReadyToken, SubmissionId,
+    BackendError, BackendEvent, BlendError, BlendOp, BufferId, Capabilities, DisplayBackend, Frame,
+    OutputId, Plan, PlaneId, ReadyToken, SubmissionId,
 };
 
 /// What one plane shows in a committed frame.
@@ -75,6 +79,10 @@ pub struct FakeBackend {
     readiness_log: Vec<(BufferId, ReadyToken)>,
     /// Every [`DisplayBackend::readiness_failed`] call, in order.
     failed_log: Vec<ReadyToken>,
+    blends: bool,
+    /// Number of blends to do before one fails.
+    failing_blend: Option<u32>,
+    blend_log: Vec<(BufferId, BlendOp)>,
 }
 
 impl FakeBackend {
@@ -97,6 +105,9 @@ impl FakeBackend {
             signalled: Vec::new(),
             readiness_log: Vec::new(),
             failed_log: Vec::new(),
+            blends: false,
+            failing_blend: None,
+            blend_log: Vec::new(),
         }
     }
 
@@ -138,6 +149,22 @@ impl FakeBackend {
             .and_then(|s| s.pending.as_ref())
             .map(|c| c.waiting.iter().map(|(_, t)| *t).collect())
             .unwrap_or_default()
+    }
+
+    /// Makes the fake able to blend any buffer into any other, or not, as by
+    /// default.
+    pub fn set_blends(&mut self, blends: bool) {
+        self.blends = blends;
+    }
+
+    /// Makes the blend after the next `count` ones fail, once.
+    pub fn fail_blend_after(&mut self, count: u32) {
+        self.failing_blend = Some(count);
+    }
+
+    /// Every blend done, with its target, in order.
+    pub fn blend_log(&self) -> &[(BufferId, BlendOp)] {
+        &self.blend_log
     }
 
     /// Installs a hook that can reject otherwise legal assignments, like a
@@ -330,6 +357,32 @@ impl DisplayBackend for FakeBackend {
             self.vsync();
         }
         Ok(())
+    }
+
+    fn can_blend(&self, _target: BufferId, _op: &BlendOp) -> bool {
+        self.blends
+    }
+
+    fn blend(&mut self, target: BufferId, op: &BlendOp) -> Result<u32, BlendError> {
+        assert!(self.blends, "blend without can_blend");
+        for (output, state) in &self.outputs {
+            for commit in [&state.pending, &state.latched].into_iter().flatten() {
+                assert!(
+                    commit.planes.iter().all(|p| p.buffer != target),
+                    "blend into {target:?}, in use on {output:?}"
+                );
+            }
+        }
+        match &mut self.failing_blend {
+            Some(0) => {
+                self.failing_blend = None;
+                return Err(BlendError::Platform(-5));
+            }
+            Some(count) => *count -= 1,
+            None => {}
+        }
+        self.blend_log.push((target, *op));
+        Ok(op.target_rect.width * op.target_rect.height)
     }
 
     fn poll_event(&mut self) -> Option<BackendEvent> {

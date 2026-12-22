@@ -8,10 +8,11 @@ use crate::caps::Capabilities;
 use crate::fixed::{FixedQueue, FixedVec};
 use crate::limits::{MAX_BUFFERS, MAX_LAYERS, MAX_OUTPUTS};
 use crate::planner::{self, Plan, PlanError, SearchLimits, Verdict};
-use crate::presentation::{BufferState, DisplayEvent, PresentError, Presentation};
+use crate::precompose::{BlendError, BlendOp, ComposeBlocker, Composition, LayerMask, Stack};
+use crate::presentation::{Blended, BufferState, DisplayEvent, PresentError, Presentation};
 use crate::readiness::{ReadinessState, ReadyToken};
 use crate::trace::{DropReason, NoTrace, Trace, TraceEvent};
-use crate::types::{BufferId, BufferInfo, Frame, OutputId, SubmissionId};
+use crate::types::{BufferId, BufferInfo, Frame, OutputId, Rect, Size, SubmissionId};
 
 /// Why the engine refused an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +23,8 @@ pub enum Error {
     Present(PresentError),
     /// The backend refused.
     Backend(BackendError),
+    /// Layers could not be blended into the one beneath them.
+    Blend(BlendError),
     /// The plan was made before the backend's capabilities changed.
     StalePlan,
     /// The plan was made for a different frame.
@@ -37,6 +40,12 @@ impl From<PlanError> for Error {
 impl From<PresentError> for Error {
     fn from(error: PresentError) -> Self {
         Error::Present(error)
+    }
+}
+
+impl From<BlendError> for Error {
+    fn from(error: BlendError) -> Self {
+        Error::Blend(error)
     }
 }
 
@@ -213,6 +222,20 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         Ok(self.presentation.register(buffer, info)?)
     }
 
+    /// Registers a buffer the engine may blend other layers into
+    /// ([`crate::precompose`]).
+    ///
+    /// The producer thereby promises to draw every pixel of the buffer, or
+    /// at least all that were blended, each time before it finishes it: the
+    /// engine never undoes a blend.
+    pub fn register_engine_writable(
+        &mut self,
+        buffer: BufferId,
+        info: BufferInfo,
+    ) -> Result<(), Error> {
+        Ok(self.presentation.register_with(buffer, info, true)?)
+    }
+
     /// Removes a buffer that is neither submitted nor on screen.
     pub fn unregister_buffer(&mut self, buffer: BufferId) -> Result<(), Error> {
         let had_token = self.presentation.readiness(buffer).is_some();
@@ -349,14 +372,42 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     ///
     /// Nothing on the display changes.
     pub fn validate(&mut self, frame: &Frame<'_>) -> Result<Plan, Error> {
+        self.validate_with(frame, LayerMask::NONE)
+    }
+
+    /// [`Engine::validate`] that may blend the layers in `blendable` into
+    /// the layer beneath them if the planes do not suffice
+    /// ([`crate::precompose`]).
+    ///
+    /// Planes alone are always tried first. Then as few layers as possible
+    /// are blended, lower ones first; [`Plan::composition`] says which. The
+    /// blending itself happens in [`Engine::commit`].
+    pub fn validate_with(
+        &mut self,
+        frame: &Frame<'_>,
+        blendable: LayerMask,
+    ) -> Result<Plan, Error> {
         let mut plan = Plan::EMPTY;
-        self.validate_into(frame, &mut plan)?;
+        self.validate_into(frame, blendable, &mut plan)?;
         Ok(plan)
     }
 
     /// [`Engine::validate`] into `plan`; see [`planner::plan_into`].
-    fn validate_into(&mut self, frame: &Frame<'_>, plan: &mut Plan) -> Result<(), Error> {
-        let result = self.plan_frame(frame, plan);
+    fn validate_into(
+        &mut self,
+        frame: &Frame<'_>,
+        blendable: LayerMask,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
+        let mut limits = self.limits;
+        let mut result = self.plan_frame(frame, None, &mut limits, plan);
+        if !blendable.is_empty() {
+            if let Err(Error::Plan(error)) = result {
+                if insufficient_planes(&error) {
+                    result = self.plan_composition(frame, blendable, error, &mut limits, plan);
+                }
+            }
+        }
         if self.trace.enabled() {
             let event = TraceEvent::Validate {
                 output: frame.output,
@@ -369,7 +420,15 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
     }
 
     /// [`Engine::validate_into`] without its trace entry.
-    fn plan_frame(&mut self, frame: &Frame<'_>, plan: &mut Plan) -> Result<(), Error> {
+    ///
+    /// Takes the backend checks it makes off `limits`.
+    fn plan_frame(
+        &mut self,
+        frame: &Frame<'_>,
+        composition: Option<Composition>,
+        limits: &mut SearchLimits,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
         // A backend that waits checks the frame with the tokens it will
         // wait for. One that does not is given none: the commit refuses
         // the frame instead, as it does for a buffer still being written.
@@ -384,12 +443,15 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         // An assignment the hardware rejects is worth replacing by another;
         // any other failure would repeat for every assignment.
         let mut fatal = None;
+        let mut checks = 0;
         let planned = planner::plan_into(
             frame,
             &self.caps,
             &self.presentation,
-            self.limits,
+            *limits,
+            composition,
             |candidate| {
+                checks += 1;
                 let result = backend.check(frame, candidate);
                 if trace.enabled() {
                     let event = TraceEvent::Check {
@@ -410,6 +472,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             },
             plan,
         );
+        limits.backend_checks -= checks;
         match (planned, fatal) {
             (Err(PlanError::Aborted), Some(error)) => return Err(Error::Backend(error)),
             (planned, _) => planned?,
@@ -418,11 +481,88 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         Ok(())
     }
 
+    /// Finds a composition for a frame the planes alone could not take, for
+    /// `error`.
+    // Out of line: only frames with more layers than planes need it.
+    #[inline(never)]
+    fn plan_composition(
+        &mut self,
+        frame: &Frame<'_>,
+        blendable: LayerMask,
+        error: PlanError,
+        limits: &mut SearchLimits,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
+        let Some(size) = self.output_size(frame.output) else {
+            return Err(PlanError::UnknownOutput(frame.output).into());
+        };
+        let stack = Stack::new(frame, size);
+        let mut blocked: Option<(usize, ComposeBlocker)> = None;
+        let mut failure = None;
+        for length in 2..=stack.len() {
+            for low in 0..=stack.len() - length {
+                let backend = &self.backend;
+                let composed = stack.compose(
+                    frame,
+                    size,
+                    &self.presentation,
+                    blendable,
+                    (low, low + length - 1),
+                    |target, op| backend.can_blend(target, op),
+                );
+                let composition = match composed {
+                    Ok(composition) => composition,
+                    Err(found) => {
+                        // The first obstacle in a run the client allowed
+                        // says more than a layer it did not allow.
+                        let not_allowed =
+                            |(_, b): &(usize, ComposeBlocker)| *b == ComposeBlocker::NotAllowed;
+                        if blocked
+                            .as_ref()
+                            .is_none_or(|b| not_allowed(b) && !not_allowed(&found))
+                        {
+                            blocked = Some(found);
+                        }
+                        continue;
+                    }
+                };
+                match self.plan_frame(frame, Some(composition), limits, plan) {
+                    Err(Error::Plan(error)) if insufficient_planes(&error) => {
+                        failure = Some(error);
+                    }
+                    result => return result,
+                }
+            }
+        }
+        // A run that could be blended but not shown says what the hardware
+        // lacks; otherwise what stands in the way is the composition.
+        Err(match (failure, blocked) {
+            (Some(failure), _) => failure,
+            (None, Some((layer, blocker))) => PlanError::NoComposition { layer, blocker },
+            (None, None) => error,
+        }
+        .into())
+    }
+
+    fn output_size(&self, output: OutputId) -> Option<Size> {
+        let index = self.caps.output_index(output)?;
+        Some(self.caps.outputs[index].size)
+    }
+
     /// Submits `frame` using a plan from [`Engine::validate`].
     ///
     /// On success the frame has been accepted by the hardware, nothing more.
     /// [`DisplayEvent::Presented`] follows once it is on screen. On failure
     /// the display and all buffer states are unchanged.
+    ///
+    /// A plan with a composition ([`Plan::composition`]) is blended here,
+    /// after every check the engine can make. The target buffer must then be
+    /// neither submitted nor on screen, and all buffers involved complete.
+    /// If the backend refuses the commit after that, the target keeps the
+    /// blended pixels: committing the same frame again does not repeat the
+    /// blend, and any other use of the target is refused with
+    /// [`PresentError::AlreadyBlended`] until its producer draws it again.
+    /// Sources are released once the frame is accepted, not at a latch.
     ///
     /// The events the backend queued are taken first. If they lost the
     /// device the commit fails with [`BackendError::DeviceLost`]; if they
@@ -474,11 +614,16 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         let waits = self.backend.waits_for_readiness();
         self.presentation
             .check_submit_with(frame.output, &buffers, replace, waits)?;
+        let blend = self.check_blend(frame, plan, &buffers)?;
         if waits {
             for buffer in buffers.iter() {
                 self.give_readiness(*buffer)?;
             }
         }
+        if let Some((composition, key)) = blend {
+            self.blend(frame, composition, key)?;
+        }
+        let sources = plan.composition().map_or(0, |c| c.layers().len());
         let submission = self.presentation.next_submission_id();
         self.backend.commit(submission, frame, plan)?;
         // A pending submission can be latched while the backend commits the
@@ -493,7 +638,7 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         // for all of these.
         let mut own_latch = false;
         let mut lost = false;
-        while self.presentation.events_room() > MAX_LAYERS + 1 {
+        while self.presentation.events_room() > MAX_LAYERS + 1 + sources {
             let Some(event) = self.backend.poll_event() else {
                 break;
             };
@@ -525,16 +670,157 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
             // The display went away during the commit: nothing will latch.
             return Err(Error::Backend(BackendError::DeviceLost));
         }
+        let released = plan
+            .composition()
+            .map(|composition| self.idle_sources(frame, composition));
         let start = self.presentation.events_len();
         let recorded = self
             .presentation
             .submit_with(frame.output, &buffers, replace, waits)?;
         self.trace_events(start, None, DropReason::Replaced);
         debug_assert_eq!(recorded, submission);
+        if let Some(released) = released {
+            self.release_sources(&released, recorded)?;
+        }
         if own_latch {
             self.latched(frame.output, recorded)?;
         }
         Ok(recorded)
+    }
+
+    /// Checks that every buffer the plan shows has the content the frame
+    /// means: the producer's, or, for the target of its composition, that
+    /// with exactly these layers blended in. Returns the composition and its
+    /// key if the blend is still to be done.
+    #[inline(never)]
+    fn check_blend(
+        &self,
+        frame: &Frame<'_>,
+        plan: &Plan,
+        shown: &[BufferId],
+    ) -> Result<Option<(Composition, u64)>, Error> {
+        let Some(composition) = plan.composition() else {
+            for buffer in shown {
+                if self.presentation.blended(*buffer) != Blended::No {
+                    return Err(PresentError::AlreadyBlended(*buffer).into());
+                }
+            }
+            return Ok(None);
+        };
+        let target = frame.layers[composition.target()].buffer;
+        for buffer in shown.iter().filter(|b| **b != target) {
+            if self.presentation.blended(*buffer) != Blended::No {
+                return Err(PresentError::AlreadyBlended(*buffer).into());
+            }
+        }
+        self.presentation.check_events(composition.layers().len())?;
+        let mut key = Key::new();
+        self.for_each_op(frame, composition, |engine, op| {
+            engine.presentation.check_complete(op.source)?;
+            if engine.presentation.blended(op.source) != Blended::No {
+                return Err(PresentError::AlreadyBlended(op.source).into());
+            }
+            key.add_op(op, engine.presentation.content(op.source));
+            Ok(())
+        })?;
+        match self.presentation.blended(target) {
+            // The same frame again: its pixels are already there.
+            Blended::Done(done) if done == key.0 => Ok(None),
+            Blended::No => {
+                self.presentation.check_complete(target)?;
+                self.presentation.check_idle(target)?;
+                Ok(Some((composition, key.0)))
+            }
+            _ => Err(PresentError::AlreadyBlended(target).into()),
+        }
+    }
+
+    /// Calls `each` with every blend of `composition`, bottom to top.
+    fn for_each_op(
+        &self,
+        frame: &Frame<'_>,
+        composition: Composition,
+        mut each: impl FnMut(&Self, &BlendOp) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let size = self.output_size(frame.output).ok_or(Error::StalePlan)?;
+        Stack::new(frame, size).for_each_op(frame, size, composition, |op| each(self, op))
+    }
+
+    /// Blends the layers of `composition` into its target.
+    #[inline(never)]
+    fn blend(
+        &mut self,
+        frame: &Frame<'_>,
+        composition: Composition,
+        key: u64,
+    ) -> Result<(), Error> {
+        let size = self.output_size(frame.output).ok_or(Error::StalePlan)?;
+        let target = frame.layers[composition.target()].buffer;
+        // Until every blend is done the content is neither the producer's
+        // nor the frame's.
+        self.presentation.set_blended(target, Blended::Spoiled);
+        let now = self.presentation.now();
+        let (backend, trace) = (&mut self.backend, &mut self.trace);
+        Stack::new(frame, size).for_each_op(frame, size, composition, |op| {
+            let result = backend.blend(target, op);
+            if trace.enabled() {
+                let event = TraceEvent::Blend {
+                    output: frame.output,
+                    source: op.source,
+                    target,
+                    result,
+                };
+                trace.record(now, event);
+            }
+            result.map(|_| ())
+        })?;
+        self.presentation.set_blended(target, Blended::Done(key));
+        Ok(())
+    }
+
+    /// The sources of `composition` the display does not use. Those it does
+    /// are released by the submission that shows them.
+    fn idle_sources(
+        &self,
+        frame: &Frame<'_>,
+        composition: Composition,
+    ) -> FixedVec<BufferId, MAX_LAYERS> {
+        let mut idle = FixedVec::new();
+        for (index, layer) in frame.layers.iter().enumerate() {
+            let source = layer.buffer;
+            if composition.layers().contains(index)
+                && !idle.contains(&source)
+                && self.presentation.check_idle(source).is_ok()
+            {
+                // One entry per layer at most: it fits.
+                let _ = idle.push(source);
+            }
+        }
+        idle
+    }
+
+    /// Reports the sources blended for `submission` as released.
+    fn release_sources(
+        &mut self,
+        sources: &[BufferId],
+        submission: SubmissionId,
+    ) -> Result<(), Error> {
+        for buffer in sources {
+            // A source the new frame also shows on a plane stays in use.
+            if self.presentation.check_idle(*buffer).is_err() {
+                continue;
+            }
+            self.presentation
+                .push_event(DisplayEvent::Released { buffer: *buffer })?;
+            if self.trace.enabled() {
+                let event = TraceEvent::Released {
+                    buffer: *buffer,
+                    submission: Some(submission),
+                };
+                self.trace.record(self.presentation.now(), event);
+            }
+        }
+        Ok(())
     }
 
     /// Gives the backend the token of `buffer` if its readiness is pending.
@@ -547,13 +833,23 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
 
     /// Validates and submits `frame` in one step.
     pub fn present(&mut self, frame: &Frame<'_>) -> Result<SubmissionId, Error> {
+        self.present_with(frame, LayerMask::NONE)
+    }
+
+    /// [`Engine::present`] that may blend the layers in `blendable`; see
+    /// [`Engine::validate_with`].
+    pub fn present_with(
+        &mut self,
+        frame: &Frame<'_>,
+        blendable: LayerMask,
+    ) -> Result<SubmissionId, Error> {
         // One plan on this stack, filled in place (MCU firmwares present
         // from small thread stacks).
         let mut plan = Plan::EMPTY;
         // What the backend queued is taken first, as `commit` would: a
         // capability change among it would make the plan stale at once.
         self.collect_backend_events()?;
-        self.validate_into(frame, &mut plan)?;
+        self.validate_into(frame, blendable, &mut plan)?;
         self.commit(frame, &plan)
     }
 
@@ -774,5 +1070,45 @@ impl<B: DisplayBackend, T: Trace> Engine<B, T> {
         self.caps.clear();
         self.backend.capabilities(&mut self.caps);
         self.generation = self.generation.wrapping_add(1);
+    }
+}
+
+/// Whether a frame that failed to plan for `error` might be shown with fewer
+/// layers on planes.
+fn insufficient_planes(error: &PlanError) -> bool {
+    matches!(
+        error,
+        PlanError::NoPlane { .. } | PlanError::BackendRejected { .. } | PlanError::LimitExceeded
+    )
+}
+
+/// Identifies what was blended into a buffer: the operations and the content
+/// of their sources, in order (FNV-1a).
+struct Key(u64);
+
+impl Key {
+    const fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+
+    fn add(&mut self, value: u32) {
+        for byte in value.to_le_bytes() {
+            self.0 = (self.0 ^ byte as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+
+    fn add_rect(&mut self, rect: &Rect) {
+        self.add(rect.x as u32);
+        self.add(rect.y as u32);
+        self.add(rect.width);
+        self.add(rect.height);
+    }
+
+    fn add_op(&mut self, op: &BlendOp, content: u32) {
+        self.add(op.source.0);
+        self.add(content);
+        self.add_rect(&op.source_rect);
+        self.add_rect(&op.target_rect);
+        self.add(op.alpha as u32 | (op.blend as u32) << 16);
     }
 }

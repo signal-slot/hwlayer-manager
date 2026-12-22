@@ -10,7 +10,7 @@ trap 'rm -rf "$d"' EXIT INT TERM
 fail=0
 
 ev() { printf 'CETRACE v=1 ev=%s seq=1 t=1 at=1\n' "$1"; }
-{ echo '# date: 2026-11-28'; for k in hdr validate commit latched released dropped check latch_timeout device_lost caps_changed; do ev $k; done; } >"$d/all.trace"
+{ echo '# date: 2026-11-28'; for k in hdr validate commit latched released dropped check blend latch_timeout device_lost caps_changed; do ev $k; done; } >"$d/all.trace"
 { for k in validate commit commit latched; do ev $k; done; } >"$d/some.trace"
 printf '# only comments\nnot a trace line\n' >"$d/none.trace"
 for k in validate commit latched released dropped; do ev $k; done | sed 's/$/\r/' >"$d/crlf.trace"
@@ -26,7 +26,7 @@ t() { # name expected-rc expected-output-regex args...
         echo "FAIL $name: rc=$rc out=$out"; fail=1
     fi
 }
-t all 0 "all.trace: validate=1 commit=1 latched=1 released=1 dropped=1 other=5$" "$d/all.trace"
+t all 0 "all.trace: validate=1 commit=1 latched=1 released=1 dropped=1 other=6$" "$d/all.trace"
 t all-seen 0 '^SEEN validate,commit,latched,released,dropped$' "$d/all.trace"
 t all-none 0 '^MISSING none$' "$d/all.trace"
 t some-counts 0 "some.trace: validate=1 commit=2 latched=1 released=0 dropped=0 other=0$" "$d/some.trace"

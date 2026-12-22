@@ -278,6 +278,7 @@ fn counts(events: &[Event]) -> Counts {
             Event::Check { .. } => c.check += 1,
             Event::Validate { result: Ok(_), .. } => c.validate_ok += 1,
             Event::Validate { result: Err(_), .. } => c.validate_err += 1,
+            Event::Blend { .. } => unreachable!("no layer may be blended here"),
             Event::Commit { result: Ok(_), .. } => c.commit_ok += 1,
             Event::Commit { result: Err(_), .. } => c.commit_err += 1,
             Event::Latched { .. } => c.latched += 1,

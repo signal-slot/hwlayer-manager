@@ -19,7 +19,7 @@ for f in "$@"; do
     function fail(n, why) { if (!bad) { printf "fail %s:%d: %s\n", F, n, why; bad = 1 } }
     BEGIN {
         # Event types of docs/trace-format.md section 3.4.
-        n = split("hdr check validate commit latched released dropped latch_timeout device_lost caps_changed", names, " ")
+        n = split("hdr check validate blend commit latched released dropped latch_timeout device_lost caps_changed", names, " ")
         for (i = 1; i <= n; i++) known[names[i]] = 1
     }
     { sub(/\r$/, "") }

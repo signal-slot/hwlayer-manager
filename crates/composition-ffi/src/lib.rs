@@ -960,6 +960,8 @@ fn describe(error: Error) -> ce_error_info {
             }
             PlanError::BackendRejected { .. } | PlanError::Aborted => CE_ERR_BACKEND_REJECTED,
             PlanError::LimitExceeded => CE_ERR_SEARCH_LIMIT,
+            // Nothing in this API allows a layer to be blended.
+            PlanError::NoComposition { .. } => CE_ERR_INVALID_ARGUMENT,
         },
         Error::Present(present) => match present {
             PresentError::UnknownBuffer(buffer) => {
@@ -983,6 +985,10 @@ fn describe(error: Error) -> ce_error_info {
                 info.buffer = buffer.0;
                 CE_ERR_BUFFER_NOT_WRITABLE
             }
+            PresentError::AlreadyBlended(buffer) => {
+                info.buffer = buffer.0;
+                CE_ERR_INVALID_ARGUMENT
+            }
             PresentError::Busy(_) => CE_ERR_BUSY,
             PresentError::TooManyOutputs => CE_ERR_TOO_MANY_OUTPUTS,
             PresentError::TooManyBuffers => CE_ERR_TOO_MANY_BUFFERS,
@@ -1003,7 +1009,7 @@ fn describe(error: Error) -> ce_error_info {
             }
         },
         // `ce_present` plans and commits in one step, so these cannot occur.
-        Error::StalePlan | Error::PlanMismatch => CE_ERR_INVALID_ARGUMENT,
+        Error::StalePlan | Error::PlanMismatch | Error::Blend(_) => CE_ERR_INVALID_ARGUMENT,
     };
     info
 }

@@ -3,7 +3,8 @@
 use core::fmt::{self, Write};
 
 use composition_core::{
-    Assignment, BackendError, DropReason, Error, PlanError, PresentError, Rect, TraceEvent,
+    Assignment, BackendError, BlendError, ComposeBlocker, DropReason, Error, PlanError,
+    PresentError, Rect, TraceEvent,
 };
 
 use crate::{is_quotable, is_word, Header, Stamp, PREFIX, VERSION};
@@ -91,6 +92,21 @@ pub fn write_event<W: Write + ?Sized>(
                 Err(e) => write_error(w, e)?,
             }
         }
+        TraceEvent::Blend {
+            output,
+            source,
+            target,
+            result,
+        } => {
+            write!(w, " out={} from={} buf={}", output.0, source.0, target.0)?;
+            match result {
+                Ok(pixels) => write!(w, " result=ok pixels={pixels}")?,
+                Err(e) => {
+                    w.write_str(" result=")?;
+                    write_blend_error(w, e)?;
+                }
+            }
+        }
         TraceEvent::Commit { output, result } => {
             write!(w, " out={}", output.0)?;
             match result {
@@ -138,6 +154,7 @@ pub(crate) fn name(event: &TraceEvent<'_>) -> &'static str {
     match event {
         TraceEvent::Check { .. } => "check",
         TraceEvent::Validate { .. } => "validate",
+        TraceEvent::Blend { .. } => "blend",
         TraceEvent::Commit { .. } => "commit",
         TraceEvent::Latched { .. } => "latched",
         TraceEvent::Released { .. } => "released",
@@ -182,6 +199,31 @@ fn write_backend_error<W: Write + ?Sized>(w: &mut W, e: BackendError) -> fmt::Re
     }
 }
 
+/// The code of a [`BlendError`] and its extra fields, after `result=` or
+/// `result=blend.`. The buffer has a key of its own: on a `blend` line `buf=`
+/// is the target.
+fn write_blend_error<W: Write + ?Sized>(w: &mut W, e: BlendError) -> fmt::Result {
+    match e {
+        BlendError::Unsupported => w.write_str("unsupported"),
+        BlendError::UnknownBuffer(b) => write!(w, "unknown_buffer err_buf={}", b.0),
+        BlendError::Platform(errno) => write!(w, "platform errno={errno}"),
+    }
+}
+
+/// The `blocker=` name of a [`ComposeBlocker`].
+fn blocker_name(blocker: ComposeBlocker) -> &'static str {
+    match blocker {
+        ComposeBlocker::NotAllowed => "not_allowed",
+        ComposeBlocker::TargetNotWritable => "target_not_writable",
+        ComposeBlocker::TargetNotOpaque => "target_not_opaque",
+        ComposeBlocker::Scaled => "scaled",
+        ComposeBlocker::Transformed => "transformed",
+        ComposeBlocker::OutsideTarget => "outside_target",
+        ComposeBlocker::TargetShared => "target_shared",
+        ComposeBlocker::Backend => "backend",
+    }
+}
+
 /// ` result=<code>` and the code's extra fields for an engine [`Error`].
 fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
     w.write_str(" result=")?;
@@ -191,6 +233,10 @@ fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
         Error::Backend(e) => {
             w.write_str("backend.")?;
             write_backend_error(w, e)
+        }
+        Error::Blend(e) => {
+            w.write_str("blend.")?;
+            write_blend_error(w, e)
         }
         Error::Plan(e) => match e {
             PlanError::UnknownOutput(o) => write!(w, "plan.unknown_output err_out={}", o.0),
@@ -213,6 +259,11 @@ fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
             PlanError::BackendRejected { candidates } => {
                 write!(w, "plan.backend_rejected candidates={candidates}")
             }
+            PlanError::NoComposition { layer, blocker } => write!(
+                w,
+                "plan.no_composition layer={layer} blocker={}",
+                blocker_name(blocker)
+            ),
             PlanError::LimitExceeded => w.write_str("plan.limit_exceeded"),
             PlanError::Aborted => w.write_str("plan.aborted"),
         },
@@ -225,6 +276,7 @@ fn write_error<W: Write + ?Sized>(w: &mut W, e: Error) -> fmt::Result {
             PresentError::BufferNotWritable(b) => {
                 write!(w, "present.buffer_not_writable buf={}", b.0)
             }
+            PresentError::AlreadyBlended(b) => write!(w, "present.already_blended buf={}", b.0),
             PresentError::Busy(o) => write!(w, "present.busy err_out={}", o.0),
             PresentError::TooManyOutputs => w.write_str("present.too_many_outputs"),
             PresentError::TooManyBuffers => w.write_str("present.too_many_buffers"),

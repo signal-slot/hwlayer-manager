@@ -9,6 +9,8 @@
 //! - [`planner`]: assigns layers to hardware planes, or reports why it cannot.
 //! - [`advise`]: advisory planning for a compositor that composes what the
 //!   planes cannot take; never commits.
+//! - [`precompose`]: blending layers into the one beneath them when the
+//!   planes do not suffice and the client allowed it.
 //! - [`presentation`]: buffer and submission lifecycle
 //!   (writable → ready → submitted → scanning → released).
 //! - [`readiness`]: opaque tokens for buffers whose content completes
@@ -29,6 +31,7 @@ pub mod engine;
 pub mod fixed;
 pub mod limits;
 pub mod planner;
+pub mod precompose;
 pub mod presentation;
 pub mod readiness;
 pub mod trace;
@@ -51,6 +54,7 @@ pub use engine::{Engine, Error};
 pub use planner::{
     Assignment, BufferLookup, Plan, PlanError, RejectReasons, SearchLimits, Verdict,
 };
+pub use precompose::{BlendError, BlendOp, ComposeBlocker, Composition, LayerMask};
 pub use presentation::{BufferState, DisplayEvent, PresentError, Presentation};
 pub use readiness::{ReadinessState, ReadyToken};
 pub use trace::{DropReason, NoTrace, Trace, TraceEvent};

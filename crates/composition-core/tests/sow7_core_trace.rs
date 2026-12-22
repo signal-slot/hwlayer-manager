@@ -49,6 +49,7 @@ impl Trace for Rec {
         let ev = match event {
             TraceEvent::Check { result, .. } => Ev::Check(result),
             TraceEvent::Validate { result, .. } => Ev::Validate(result.map(<[Assignment]>::len)),
+            TraceEvent::Blend { .. } => unreachable!("no layer may be blended here"),
             TraceEvent::Commit { result, .. } => Ev::Commit(result),
             TraceEvent::Latched { submission, .. } => Ev::Latched(submission),
             TraceEvent::Released { buffer, submission } => Ev::Released(buffer, submission),
