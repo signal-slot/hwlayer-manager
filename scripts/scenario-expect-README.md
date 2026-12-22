@@ -103,7 +103,7 @@ and `scenarios.rs`; the comments in the script name the function for each.
 | `two-planes` | `two_planes()`: BLUE full screen with white frame; RED (w/2 x h/2) with yellow frame in the middle | blue corner, red centre |
 | `zorder-alpha` | `zorder_alpha()`, four held steps, picked with `--step` (default `a-over-b`): `a-over-b`, `b-over-a`, `plane-alpha-50`, `pixel-alpha-premultiplied` | a only, b only, overlap, black outside |
 | `move` | `move_top()`: GREY/BLACK checkerboard, yellow rectangle moving across the middle band | the checker above and below the band (mean grey 48) |
-| `rotate` | `rotate()`: BLUE background, RED rectangle, a 32 px white bar sweeping | wide blue and red regions |
+| `rotate` | `rotate()`: BLUE background, RED rectangle, a 32 px white bar sweeping | wide blue and red regions, judged by the per-channel median (`"stat": "median"`, see [The bar and the median](#the-bar-and-the-median-rotate)) |
 | `revoke` | `revoke()`: as `rotate`, frozen at the last frame after the revoke | same as `rotate`, plus two thin edge strips: the top edge of the bottom plane must be BLUE (not the white frame) and the top edge of the red plane RED (not the yellow frame), so A3's two-planes frame FAILs (the colours alone also PASSed it, seen on a NanoPC-T6 on 2026-12-08) |
 | `combos` | `combos()`: only TEST_ONLY, nothing is committed | `compare` **same** against the picture before the run |
 | `stop` | after the harness stopped: no pattern | regions of `--after` (default `two-planes`), `compare` **changed** against the hold picture |
@@ -138,6 +138,35 @@ during the run, so give them a `--frames` large enough to last (the bar and the
 rectangle move, so only static areas are judged; the tolerance for the bar
 scenarios grows as `--width` shrinks). `--width`/`--height` (default 1920x1080)
 only move the margins, which keep three frame widths (24 px) from every edge.
+
+### The bar and the median (`rotate`)
+
+`rotate` (row A2) writes `"stat": "median"` on both of its regions: camera-check
+takes the per-channel median of the region's 16 x 16 sample grid instead of the
+mean (see `camera-check-README.md`, "Region statistic"). Regions and tolerance
+are unchanged. The white bar (BAND = 32 px, the full height of each plane
+buffer, x = (n * 8) % (width - 31) on each plane) sweeps the whole width, so no
+fixed region can leave it out, and the mean moved the A2 picture verdict with
+the bar position (Pi 5, 2026-12-21: blue 58.6 FAIL and 39.3 PASS, 16 s apart in
+one hold, tolerance 48.0). The blue region is 0.22 of the width over 16 sample
+columns; the bar covers at most ceil(32 / (0.22 w) * 16) + 1 of them (6 at
+w = 480, 4 at 800 and 1024, 3 at 1920, where it is 2 in fact), under half for
+every w >= 480. The red region (0.4 of the width) loses at most
+ceil(32 / (0.4 w) * 16) + 1 columns (4 at w = 480). So the median comes from
+plane samples wherever the bar is, and the wrapper's rule that any failing
+picture fails the row (`board-regression.sh` `picture_leg()`) cannot be
+tripped by the bar position. `scripts/camera-check-a2-bar.test.sh` sweeps every
+bar position for five modes and judges the three committed Pi 5 A2 pictures;
+`scripts/a2-passrate.sh` judges a directory of shots under both statistics.
+
+With `--match nearest` the regions keep the key, but `--judge` replaces the
+region rows with its own rule (already a median, over a 32 x 32 grid), so the
+nearest output is the same as before.
+
+`revoke` (row A4) uses the same `bars()` regions over the same bar, frozen at
+the last frame, and still judges by the mean: it is not changed here. It could
+take the same `"stat": "median"` later (its two edge strips would need their
+own look: the bar covers up to BAND px of each strip).
 
 The `changed` entries use threshold 60 (`--threshold`); each listed region must
 differ, so after the stop the screen must not show the pattern's colours there.
@@ -185,7 +214,7 @@ the driver's blend formula (see `camera-check-README.md`).
 
 stdout is one JSON object: `rotation`, `panel` (fractional corners; `full` is
 the unit square), `tolerance`, `regions` (each with a `name` and a fractional
-`rect`, plus the colour to look for) and, for `stop`, `combos` and `modeset`
+`rect`, plus the colour to look for, and for `rotate` `"stat": "median"`) and, for `stop`, `combos` and `modeset`
 with the default compare, a `compare` list. `--list` prints the scenario names,
 one per line, and exits 0. Exit status: 0 ok, 2 input error (message on stderr
 as `scenario-expect: ...`: unknown scenario, argument or option value, bad
