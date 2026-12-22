@@ -13,7 +13,8 @@
 # VERDICT lines are printed and its final `VERDICT twoplane: PASS` is
 # required. After these it runs the read-only examples `probe --raw`, `props`
 # and `kms_sweep combos --max 3 --sets 4` (TEST_ONLY commits only, a small
-# window bound). The script prints one line per example,
+# window bound), and `blend_bench` with 60 frames per scene, whose times mean
+# nothing in a VM and whose pixel check does. The script prints one line per example,
 # `VERDICT-EXAMPLE <name>: PASS|FAIL (exit N)`, taken from the exit status
 # vm-init records, and fails if any of them is not PASS. This is a virtual device: a vkms result is never a hardware
 # result and says nothing about any SoC's planes, scanout or timing.
@@ -76,7 +77,7 @@ cargo build --quiet -p composition-drm --example twoplane --target "$target"
 twoplane_exe=target/$target/debug/examples/twoplane
 [ -x "$twoplane_exe" ] || { echo "could not build the twoplane example" >&2; exit 2; }
 
-for ex in probe props kms_sweep; do
+for ex in probe props kms_sweep blend_bench; do
     cargo build --quiet -p composition-drm --example "$ex" --target "$target" ||
         { echo "could not build the $ex example" >&2; exit 2; }
     [ -x "target/$target/debug/examples/$ex" ] ||
@@ -92,7 +93,7 @@ cp "$outfence_exe" "$work/root/opt/vkms_outfence"
 cp "$implicit_exe" "$work/root/opt/vkms_implicit_sync"
 cp "$latch_exe" "$work/root/opt/latch_two_events"
 cp "$twoplane_exe" "$work/root/opt/twoplane"
-for ex in probe props kms_sweep; do
+for ex in probe props kms_sweep blend_bench; do
     cp "target/$target/debug/examples/$ex" "$work/root/opt/$ex"
 done
 # Run by vm-init in this order; a command passes if it exits with 0.
@@ -106,6 +107,7 @@ cat > "$work/root/commands.list" <<'LIST'
 /opt/probe --raw /dev/dri/card0
 /opt/props /dev/dri/card0
 /opt/kms_sweep combos /dev/dri/card0 --max 3 --sets 4
+/opt/blend_bench /dev/dri/card0 --frames 60
 LIST
 
 # vkms and its dependencies, dependencies first.
@@ -149,7 +151,7 @@ sed -n '/--- command:/,/^VM_TEST_RESULT=/p' "$work/console.log"
 echo "(vkms is a virtual device: none of this is a hardware result)"
 rc=0
 [ "$vm_done" = 1 ] || rc=1
-for ex in probe props kms_sweep; do
+for ex in probe props kms_sweep blend_bench; do
     code=$(sed -n "s|^--- exit \(-\{0,1\}[0-9]*\): /opt/$ex .*|\1|p" "$work/console.log" | tail -n 1)
     if [ "$code" = 0 ]; then
         echo "VERDICT-EXAMPLE $ex: PASS (exit 0)"
