@@ -12,7 +12,7 @@ from them.
 (`crates/composition-blend`), `composition-drm` for dumb buffers and imported
 DMA-BUFs (`crates/composition-dmabuf`), and the C API, tested on the host and
 against vkms, with DMA-BUFs of vgem. Of step 5, the blend between dumb buffers
-has been timed on the Armadillo-X2
+and between DMA-BUFs of the display driver has been timed on the Armadillo-X2
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)):
 correct pixels, and fast enough for 60 frames per second when the overlay
 covers a small part of the screen and the client names what it redraws in it.
@@ -307,11 +307,12 @@ imported as before and `can_blend` refuses it.
 ## 9. What must be measured
 
 Known so far: the blend time on the A53 of the i.MX8M Plus, between dumb
-buffers
+buffers and between DMA-BUFs exported by the display driver itself
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)).
 Not known:
 
-- the blend time between imported DMA-BUFs, and on an MCU core;
+- the blend time between DMA-BUFs of another driver (GPU, video decoder,
+  camera), and on an MCU core;
 - the cost of the cache maintenance of the covered ranges against the blend
   itself;
 - whether the blend fits between the producer's frame and the next latch at

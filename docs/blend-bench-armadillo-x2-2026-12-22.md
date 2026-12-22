@@ -9,7 +9,8 @@ Tags: **observed** (this session), **read from source**, **inferred**.
 
 ## Result
 
-- The pixels were right in every scene, in all three versions. — observed
+- The pixels were right in every scene, in all three versions and with
+  imported DMA-BUFs. — observed
 - The first version loaded single pixels from the dumb buffers. The second one
   copies blocks of 64 pixels to the stack, blends there and copies back; it is
   6.8 to 9.9 times faster in the scenes where the overlay does not change. —
@@ -27,12 +28,42 @@ Tags: **observed** (this session), **read from source**, **inferred**.
 - A half-transparent layer over the full screen stays far from 60 frames per
   second (157 ms per frame), and would in ordinary memory too (43 ms). —
   observed
+- Between imported DMA-BUFs the blend took no longer than between dumb buffers
+  in any scene, and the frame rates were within 2 %. The DMA-BUFs were this
+  driver's own, exported and imported again. — observed
 
 ## Times
 
 Median of the frames of a scene in run 1, in microseconds; run 2 of the same
-version differed by less than 1 % in every blend time between dumb buffers.
-— observed
+version differed by less than 1 % in every blend time between dumb buffers or
+DMA-BUFs. — observed
+
+Imported DMA-BUFs (`--dmabuf`), commit `15963eae`. The dumb buffer column is
+from the second version for the still and full-screen scenes and from the
+third for the others.
+
+| Scene | Redrawn parts named | Frames per second | Blend, DMA-BUFs: median | 95th percentile | Blend, dumb buffers: median |
+| --- | --- | --- | --- | --- | --- |
+| 256x64, still | nothing redrawn | 59.2 | 1377 | 1421 | 1865 |
+| 256x64, changing | yes | 59.2 | 1874 | 1943 | 2335 |
+| 256x64, changing | no | 12.0 | 66842 | 67667 | 66978 |
+| full-screen layer, 5 % covered, still | nothing redrawn | 59.0 | 9443 | 9765 | 10158 |
+| full-screen layer, 5 % covered, changing | yes | 59.0 | 11649 | 12821 | 12143 |
+| full-screen layer, 5 % covered, changing | no | 12.0 | 73708 | 74226 | 73908 |
+| full screen, half-transparent | - | 5.9 | 153913 | 155665 | 156550 |
+
+- The DMA-BUF times include the wait for fences and the
+  `DMA_BUF_IOCTL_SYNC` calls. No fence was pending on purpose. — read from
+  source
+- The two columns come from different builds: the blend loops were changed in
+  between (`5e61af53`), and dumb buffers were not timed again. So the
+  difference is not evidence that DMA-BUFs are faster.
+- In run 2 the full-screen layer that changes, with its parts named, missed 2
+  refreshes in 240 frames (58.3 frames per second); in run 1 none. The cause
+  was not looked into. — observed
+- Buffers of another driver (GPU, video decoder, camera) were not used. They
+  may be mapped with a cache, or not be mappable at all, and their times may
+  differ.
 
 Third version (blocks, and the scan limited to named parts), commit
 `f20b533d`. The still and full-screen scenes are as in the second version
@@ -99,11 +130,12 @@ tables of the first two versions is what the example now calls `-unknown`.
 | First version | commit `5dd39e2a`, sha256 `58b18a8d...3d1cf` |
 | Second version | commit `01f8d5fb`, sha256 `5f49a120...84e4d` |
 | Third version | commit `f20b533d`, sha256 `7a3ac014...fe1e0` |
+| With DMA-BUFs | commit `15963eae`, sha256 `a1b85319...0741a` |
 | Board | Armadillo-X2, kernel `6.12.105-0-at`, cpufreq governor `ondemand` (left as found) |
 | Output | `HDMI-A-1`, 1920x1080 at 60 Hz, driver `imx-drm`, one primary plane |
-| Command | `scripts/x2-session.sh --bin blend_bench -- '{dir}/blend_bench' '{card}' --profile imx8mp --frames 240`, twice |
-| Time | first version 10:23 to 10:41 UTC, board freshly booted; second version 14:22 to 14:23 UTC, board up for 1 h 50 min; third version 15:02 to 15:04 UTC, board up for 2 h 30 min |
-| State after | `x2-display-state.sh compare`: `SAME` in all six runs; deployed files removed |
+| Command | `scripts/x2-session.sh --bin blend_bench -- '{dir}/blend_bench' '{card}' --profile imx8mp --frames 240`, twice; with `--dmabuf` for the DMA-BUFs |
+| Time | first version 10:23 to 10:41 UTC, board freshly booted; second version 14:22 to 14:23 UTC, board up for 1 h 50 min; third version 15:02 to 15:04 UTC, board up for 2 h 30 min; DMA-BUFs 20:59 to 21:00 UTC, board up for 1 min |
+| State after | `x2-display-state.sh compare`: `SAME` in all eight runs; deployed files removed |
 
 The `missed` figures of the first version are not used here: it counted the
 kernel's sequence numbers, which advanced by 2 per refresh on this driver
