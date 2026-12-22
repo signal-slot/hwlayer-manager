@@ -94,7 +94,7 @@ fn help_lists_the_fence_scenarios_and_the_group() {
 fn fence_options_are_checked() {
     refused(
         &["--fence-source", "writeback", "fence-hold"],
-        "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw or none",
+        "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none",
     );
     refused(
         &["--hold-ms", "0", "fence-hold"],
@@ -205,4 +205,44 @@ fn the_group_runs_the_five_in_order_and_ends_with_summary() {
         "{text}"
     );
     assert_eq!(out.status.code(), Some(1));
+}
+
+fn galcore_release(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_drm-harness"))
+        .arg("galcore-release")
+        .args(args)
+        .output()
+        .expect("run the harness")
+}
+
+/// `galcore-release` on a device path that does not exist: one open-failed
+/// line, no id line, exit 1; usage errors exit 2; `--help` exits 0. No
+/// galcore device is ever opened here.
+#[test]
+fn galcore_release_exit_codes_without_a_device() {
+    let out = galcore_release(&["--device", DEVICE, "--signal-id", "3", "4"]);
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert_eq!(
+        stdout(&out),
+        "galcore_release result=open-failed reason=galcore-not-present step=open errno=2\n"
+    );
+    for args in [
+        &[][..],
+        &["--signal-id"][..],
+        &["--signal-id", "x"][..],
+        &["--signal-id", "3", "--destroy"][..],
+    ] {
+        let out = galcore_release(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        assert!(stdout(&out).is_empty(), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("drm-harness: galcore-release: "), "{err}");
+        assert!(err.contains("Usage: drm-harness galcore-release"), "{err}");
+    }
+    let out = galcore_release(&["--help"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(stdout(&out).contains("--signal-id <ID>..."));
+    // The main help points at it.
+    let out = harness(&["--help"]);
+    assert!(stdout(&out).contains("drm-harness galcore-release"));
 }

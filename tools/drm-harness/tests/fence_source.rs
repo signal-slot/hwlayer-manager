@@ -29,6 +29,7 @@ fn parse_values() {
     assert_eq!(Requested::parse("none"), Ok(Requested::None));
     assert_eq!(Requested::parse("kbase-kcpu"), Ok(Requested::KbaseKcpu));
     assert_eq!(Requested::parse("pvr-sw"), Ok(Requested::PvrSw));
+    assert_eq!(Requested::parse("galcore"), Ok(Requested::Galcore));
     for bad in ["", "Auto", "swsync", "writeback"] {
         assert!(Requested::parse(bad)
             .unwrap_err()
@@ -52,7 +53,8 @@ fn reason(c: Choice) -> String {
         | Choice::Panthor
         | Choice::V3d
         | Choice::KbaseKcpu
-        | Choice::PvrSw => {
+        | Choice::PvrSw
+        | Choice::Galcore => {
             panic!("expected none")
         }
     }
@@ -181,4 +183,48 @@ fn pvr_sw_is_by_name_only_and_gives_its_reasons() {
         reason(choose_pvr_sw(PvrSwState::SelfTestFailed("status"))),
         "pvr-sw-self-test-failed-status"
     );
+}
+
+#[test]
+fn galcore_is_by_name_only_and_gives_its_reasons() {
+    use composition_fd::galcore::Step;
+    use fence_source::{choose_galcore, GalcoreState};
+    // Never picked by the sw_sync rule, whatever it sees.
+    for r in [Requested::Auto, Requested::SwSync, Requested::Galcore] {
+        for node in [NodeState::Opened, NodeState::Missing] {
+            assert_ne!(choose(r, true, node), Choice::Galcore);
+        }
+    }
+    assert_eq!(
+        reason(choose(Requested::Galcore, true, NodeState::Opened)),
+        "galcore-not-tried"
+    );
+    assert_eq!(choose_galcore(GalcoreState::Opened), Choice::Galcore);
+    assert_eq!(
+        source_line(&Choice::Galcore),
+        "FENCE-SOURCE galcore reason=opened"
+    );
+    for (state, want) in [
+        (GalcoreState::NotPresent, "galcore-not-present"),
+        (
+            GalcoreState::OpenError(io::ErrorKind::PermissionDenied),
+            "galcore-permission-denied",
+        ),
+        (
+            GalcoreState::OpenError(io::ErrorKind::Other),
+            "galcore-open-failed-other",
+        ),
+        (GalcoreState::AbiUnknown, "galcore-abi-unknown"),
+        (GalcoreState::NoNativeFence, "galcore-no-native-fence"),
+        (
+            GalcoreState::SetupFailed(Step::Signal),
+            "galcore-setup-failed-signal",
+        ),
+        (
+            GalcoreState::SelfTestFailed("hold"),
+            "galcore-self-test-failed-hold",
+        ),
+    ] {
+        assert_eq!(reason(choose_galcore(state)), want);
+    }
 }
