@@ -13,9 +13,9 @@ from them.
 API, tested on the host and against vkms. Of step 5, the blend has been timed
 on the Armadillo-X2
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)):
-correct pixels, and fast enough for 60 frames per second when the overlay does
-not change and covers a small part of the screen. The limit of the scan to
-damage (§6.2) is newer than those times. Rows A1–A6 have not run.
+correct pixels, and fast enough for 60 frames per second when the overlay
+covers a small part of the screen and the client names what it redraws in it.
+Rows A1–A6 have not run.
 
 This is the extension point that SoW §2 asks for ("specify extension points
 first") and that SoW §5.3 asks the i.MX8M Plus Route 3 to inform. It
@@ -298,8 +298,7 @@ buffers
 ([`blend-bench-armadillo-x2-2026-12-22.md`](blend-bench-armadillo-x2-2026-12-22.md)).
 Not known:
 
-- the blend time for a changing overlay whose damage is named, and any blend
-  time on an MCU core;
+- the blend time on an MCU core;
 - the cost of the cache maintenance of the covered ranges against the blend
   itself;
 - whether the blend fits between the producer's frame and the next latch at
