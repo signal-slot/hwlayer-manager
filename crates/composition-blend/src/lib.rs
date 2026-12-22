@@ -1,8 +1,9 @@
 //! Software blend for backends that implement
 //! [`DisplayBackend::blend`](composition_core::DisplayBackend::blend).
 //!
-//! The crate works on pixels the platform has already mapped: it knows
-//! nothing of buffer ids, mappings or caches. A backend
+//! The crate works on pixels the platform has already mapped, as slices or
+//! as [`Memory`] of its own: it knows nothing of buffer ids, mappings or
+//! caches. A backend
 //!
 //! 1. answers `can_blend` with [`supports`],
 //! 2. wraps its mappings in an [`Image`] and an [`ImageMut`],
@@ -114,14 +115,60 @@ fn check_layout(len: usize, stride: usize, size: Size, format: PixelFormat) -> R
     Ok(())
 }
 
+/// Memory that is read by copying bytes out of it.
+///
+/// A plain slice is one. Memory that others write to at any time, such as a
+/// mapped DMA-BUF, cannot soundly be a slice, but can implement this.
+pub trait Memory {
+    /// Size in bytes.
+    fn size(&self) -> usize;
+
+    /// Fills `to` with the bytes from `at` on. Asked only for bytes inside
+    /// [`Memory::size`]; it may panic for others.
+    fn read(&self, at: usize, to: &mut [u8]);
+}
+
+/// [`Memory`] that can also be written.
+pub trait MemoryMut: Memory {
+    /// Writes `from` to the bytes from `at` on, under the same condition as
+    /// [`Memory::read`].
+    fn write(&mut self, at: usize, from: &[u8]);
+}
+
+impl Memory for [u8] {
+    fn size(&self) -> usize {
+        self.len()
+    }
+
+    #[inline]
+    fn read(&self, at: usize, to: &mut [u8]) {
+        to.copy_from_slice(&self[at..at + to.len()]);
+    }
+}
+
+impl MemoryMut for [u8] {
+    #[inline]
+    fn write(&mut self, at: usize, from: &[u8]) {
+        self[at..at + from.len()].copy_from_slice(from);
+    }
+}
+
 /// Pixels to read.
-#[derive(Clone, Copy, Debug)]
-pub struct Image<'a> {
-    bytes: &'a [u8],
+#[derive(Debug)]
+pub struct Image<'a, M: ?Sized = [u8]> {
+    memory: &'a M,
     stride: usize,
     size: Size,
     format: PixelFormat,
 }
+
+impl<M: ?Sized> Clone for Image<'_, M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<M: ?Sized> Copy for Image<'_, M> {}
 
 impl<'a> Image<'a> {
     /// An image of `size` whose rows start every `stride` bytes.
@@ -131,19 +178,32 @@ impl<'a> Image<'a> {
         size: Size,
         format: PixelFormat,
     ) -> Result<Self, Error> {
-        check_layout(bytes.len(), stride, size, format)?;
+        Self::in_memory(bytes, stride, size, format)
+    }
+}
+
+impl<'a, M: Memory + ?Sized> Image<'a, M> {
+    /// Like [`Image::new`], in any [`Memory`].
+    pub fn in_memory(
+        memory: &'a M,
+        stride: usize,
+        size: Size,
+        format: PixelFormat,
+    ) -> Result<Self, Error> {
+        check_layout(memory.size(), stride, size, format)?;
         Ok(Self {
-            bytes,
+            memory,
             stride,
             size,
             format,
         })
     }
 
-    /// `width` pixels from `x`, `y`, which must be inside the image.
-    fn row(&self, x: u32, y: u32, width: u32) -> &'a [u8] {
-        let start = y as usize * self.stride + x as usize * BYTES;
-        &self.bytes[start..start + width as usize * BYTES]
+    /// Fills `to` with the pixels from `x`, `y` on, which must be inside the
+    /// row.
+    fn read(&self, x: u32, y: u32, to: &mut [u8]) {
+        self.memory
+            .read(y as usize * self.stride + x as usize * BYTES, to);
     }
 
     fn has_alpha(&self) -> bool {
@@ -153,8 +213,8 @@ impl<'a> Image<'a> {
 
 /// Pixels to blend into.
 #[derive(Debug)]
-pub struct ImageMut<'a> {
-    bytes: &'a mut [u8],
+pub struct ImageMut<'a, M: ?Sized = [u8]> {
+    memory: &'a mut M,
     stride: usize,
     size: Size,
 }
@@ -167,17 +227,34 @@ impl<'a> ImageMut<'a> {
         size: Size,
         format: PixelFormat,
     ) -> Result<Self, Error> {
-        check_layout(bytes.len(), stride, size, format)?;
+        Self::in_memory(bytes, stride, size, format)
+    }
+}
+
+impl<'a, M: MemoryMut + ?Sized> ImageMut<'a, M> {
+    /// Like [`ImageMut::new`], in any [`MemoryMut`].
+    pub fn in_memory(
+        memory: &'a mut M,
+        stride: usize,
+        size: Size,
+        format: PixelFormat,
+    ) -> Result<Self, Error> {
+        check_layout(memory.size(), stride, size, format)?;
         Ok(Self {
-            bytes,
+            memory,
             stride,
             size,
         })
     }
 
-    fn row(&mut self, x: u32, y: u32, width: u32) -> &mut [u8] {
-        let start = y as usize * self.stride + x as usize * BYTES;
-        &mut self.bytes[start..start + width as usize * BYTES]
+    fn read(&self, x: u32, y: u32, to: &mut [u8]) {
+        self.memory
+            .read(y as usize * self.stride + x as usize * BYTES, to);
+    }
+
+    fn write(&mut self, x: u32, y: u32, from: &[u8]) {
+        self.memory
+            .write(y as usize * self.stride + x as usize * BYTES, from);
     }
 }
 
@@ -195,9 +272,9 @@ fn inside(rect: &Rect, size: Size) -> bool {
 /// `coverage` must describe `source` as it is now and for this blend mode
 /// ([`Coverage::update`]). It is not used where every pixel counts: with
 /// `Opaque`, and for a source format without alpha.
-pub fn blend(
-    target: &mut ImageMut<'_>,
-    source: &Image<'_>,
+pub fn blend<T: MemoryMut + ?Sized, S: Memory + ?Sized>(
+    target: &mut ImageMut<'_, T>,
+    source: &Image<'_, S>,
     op: &BlendOp,
     coverage: Option<&Coverage<'_>>,
 ) -> Result<u32, Error> {
@@ -221,9 +298,7 @@ pub fn blend(
     let alpha = pixel::plane_alpha(op.alpha);
     let mut written = 0;
     for span in spans(op, coverage) {
-        let from = source.row(span.source_x, span.source_y, span.width);
-        let to = target.row(span.target_x, span.target_y, span.width);
-        pixel::blend_row(to, from, mode, alpha);
+        pixel::blend_span(target, source, &span, mode, alpha);
         written += span.width;
     }
     Ok(written)

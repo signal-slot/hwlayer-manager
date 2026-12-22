@@ -3,7 +3,7 @@
 
 use composition_core::{BlendMode, BlendOp, Rect, Size};
 
-use crate::{Error, Image, BYTES};
+use crate::{Error, Image, Memory, BYTES};
 
 /// Pixels of a row one bit of a [`Coverage`] map stands for.
 pub const SEGMENT: u32 = 32;
@@ -56,9 +56,9 @@ impl<'a> Coverage<'a> {
     /// The mode matters because a pixel with alpha 0 still adds its colour
     /// when premultiplied, but not with `Coverage`. A map used with another
     /// mode has to be updated entirely first.
-    pub fn update(
+    pub fn update<M: Memory + ?Sized>(
         &mut self,
-        source: &Image<'_>,
+        source: &Image<'_, M>,
         mode: BlendMode,
         damage: Rect,
     ) -> Result<(), Error> {
@@ -89,9 +89,8 @@ impl<'a> Coverage<'a> {
             for segment in left / SEGMENT..right.div_ceil(SEGMENT) {
                 let x = segment * SEGMENT;
                 let width = SEGMENT.min(self.size.width - x);
-                let pixels = source.row(x, y, width);
-                let copy = &mut copy[..pixels.len()];
-                copy.copy_from_slice(pixels);
+                let copy = &mut copy[..width as usize * BYTES];
+                source.read(x, y, copy);
                 let covered = copy.chunks_exact(BYTES).any(visible);
                 let word = &mut self.words
                     [y as usize * words_per_row(self.size) + (segment / u32::BITS) as usize];

@@ -2,7 +2,7 @@
 
 use composition_core::BlendMode;
 
-use crate::BYTES;
+use crate::{Image, ImageMut, Memory, MemoryMut, Span, BYTES};
 
 const OPAQUE: u32 = 255;
 /// Two colour channels of a pixel, each with room above it for a product.
@@ -14,31 +14,35 @@ pub(crate) fn plane_alpha(alpha: u16) -> u32 {
     (u32::from(alpha) + 128) / 257
 }
 
-/// Pixels copied at a time by [`blend_row`].
+/// Pixels copied at a time by [`blend_span`].
 const BLOCK: usize = 64;
 
-/// Blends the pixels of `source` into those of `target`, equally many.
+/// Blends the pixels of `span`, which must be inside both images.
 ///
 /// Display buffers are often mapped without a cache, where every load goes
 /// to memory on its own. So the pixels are copied in blocks to the stack,
 /// blended there and copied back: the copies use the widest loads there are.
-pub(crate) fn blend_row(target: &mut [u8], source: &[u8], mode: BlendMode, plane: u32) {
+pub(crate) fn blend_span<T: MemoryMut + ?Sized, S: Memory + ?Sized>(
+    target: &mut ImageMut<'_, T>,
+    source: &Image<'_, S>,
+    span: &Span,
+    mode: BlendMode,
+    plane: u32,
+) {
     let mut from = [0; BLOCK * BYTES];
     let mut to = [0; BLOCK * BYTES];
     // An opaque copy does not depend on what is beneath.
     let reads_target = (mode, plane) != (BlendMode::Opaque, OPAQUE);
-    for (target, source) in target
-        .chunks_mut(BLOCK * BYTES)
-        .zip(source.chunks(BLOCK * BYTES))
-    {
-        let from = &mut from[..source.len()];
-        let to = &mut to[..target.len()];
-        from.copy_from_slice(source);
+    for done in (0..span.width).step_by(BLOCK) {
+        let bytes = BLOCK.min((span.width - done) as usize) * BYTES;
+        let (from, to) = (&mut from[..bytes], &mut to[..bytes]);
+        source.read(span.source_x + done, span.source_y, from);
+        let (x, y) = (span.target_x + done, span.target_y);
         if reads_target {
-            to.copy_from_slice(target);
+            target.read(x, y, to);
         }
         blend_block(to, from, mode, plane);
-        target.copy_from_slice(to);
+        target.write(x, y, to);
     }
 }
 
