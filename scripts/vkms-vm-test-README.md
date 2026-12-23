@@ -37,6 +37,15 @@ The two must belong to the same kernel build.
      (implicit sync), then an explicit `IN_FENCE_FD` override. Prints
      `BLOCKED` when `sw_sync` (debugfs) or the ioctl is missing, and
      `NOT HELD` when vkms does not hold the flip; neither fails the run;
+   - `/opt/vkms_errored_fence --ignored --test-threads=1 --nocapture`: an
+     `IN_FENCE_FD` whose `sw_sync` fence ended with an error (the timeline
+     is dropped while the fence is pending, which signals it with
+     `-ENOENT`), first on the output's blocking modeset commit, then on a
+     nonblocking page flip. Prints `ERRORED-FENCE <path>: committed` or
+     `refused errno=N`, what happened to the frame, and a `VERDICT` line
+     against the outcome read from kernel source (committed and presented
+     in both cases). Prints `SKIP` and passes when `sw_sync` is missing;
+     fails if the observation differs from the source reading;
    - `/opt/twoplane /dev/dri/card0 --frames 60 --unsupported`: the
      `twoplane` example for 60 frames with its unsupported-combination list.
 4. Prints the test section of the console log (`--- command:` to

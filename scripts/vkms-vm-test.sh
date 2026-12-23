@@ -8,7 +8,8 @@
 #
 # It runs these, all against vkms with an overlay plane enabled
 # (enable_overlay=1, set only inside the VM): the ignored tests of
-# composition-drm's `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync` and `latch_two_events` tests, and the `twoplane` example for a bounded
+# composition-drm's `vkms`, `vkms_fence`, `vkms_outfence`, `vkms_implicit_sync`,
+# `vkms_errored_fence` and `latch_two_events` tests, and the `twoplane` example for a bounded
 # number of frames, with its unsupported-combination list. The example's
 # VERDICT lines are printed and its final `VERDICT twoplane: PASS` is
 # required. After these it runs the read-only examples `probe --raw`, `props`
@@ -69,6 +70,9 @@ outfence_exe=$(cargo test -p composition-drm --test vkms_outfence --target "$tar
 implicit_exe=$(cargo test -p composition-drm --test vkms_implicit_sync --target "$target" --no-run 2>&1 |
     sed -n 's/.*Executable.*(\(.*\))$/\1/p')
 [ -x "$implicit_exe" ] || { echo "could not build the vkms_implicit_sync test binary" >&2; exit 2; }
+errored_exe=$(cargo test -p composition-drm --test vkms_errored_fence --target "$target" --no-run 2>&1 |
+    sed -n 's/.*Executable.*(\(.*\))$/\1/p')
+[ -x "$errored_exe" ] || { echo "could not build the vkms_errored_fence test binary" >&2; exit 2; }
 latch_exe=$(cargo test -p composition-drm --test latch_two_events --target "$target" --no-run 2>&1 |
     sed -n 's/.*Executable.*(\(.*\))$/\1/p')
 [ -x "$latch_exe" ] || { echo "could not build the latch_two_events test binary" >&2; exit 2; }
@@ -90,6 +94,7 @@ cp "$test_exe" "$work/root/opt/vkms"
 cp "$fence_exe" "$work/root/opt/vkms_fence"
 cp "$outfence_exe" "$work/root/opt/vkms_outfence"
 cp "$implicit_exe" "$work/root/opt/vkms_implicit_sync"
+cp "$errored_exe" "$work/root/opt/vkms_errored_fence"
 cp "$latch_exe" "$work/root/opt/latch_two_events"
 cp "$twoplane_exe" "$work/root/opt/twoplane"
 for ex in probe props kms_sweep; do
@@ -101,6 +106,7 @@ cat > "$work/root/commands.list" <<'LIST'
 /opt/vkms_fence --ignored --test-threads=1 --nocapture
 /opt/vkms_outfence --ignored --test-threads=1 --nocapture
 /opt/vkms_implicit_sync --ignored --test-threads=1 --nocapture
+/opt/vkms_errored_fence --ignored --test-threads=1 --nocapture
 /opt/latch_two_events --ignored --test-threads=1 --nocapture
 /opt/twoplane /dev/dri/card0 --frames 60 --unsupported
 /opt/probe --raw /dev/dri/card0
