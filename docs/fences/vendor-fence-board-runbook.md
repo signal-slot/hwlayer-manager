@@ -113,18 +113,31 @@ Aim: open the node, print the source lines, run the source's self-test, record a
 `release_ms`. **No display commit.** Do the preflight with the display stack as found (no
 display-guard), so a failed open cannot leave the display stopped.
 
-How a preflight opens a source without a display scenario is `planned (plan #481)`: item
-`preflight-mode-check` investigates it. Until it reports, use what exists: `drm-harness fence-caps`
-(no source) and then a short `fences` run with `--fence-source <name>` under display-guard is the
-fallback only if the item says a source cannot open alone. State in the evidence which form was
-used. The expected lines are `read from source` (design §8):
+The preflight is `drm-harness fence-source-check` (`read from source`: `tools/drm-harness/src/fences.rs`
+`parse_check`, `run_check`; usage text in `main.rs`). It opens the source the way the fence scenarios
+do, so the source's self-test runs at open. It opens no DRM card, takes no DRM master and commits
+nothing, so it needs no display-guard.
+
+```
+drm-harness fence-source-check --fence-source <pvr-sw|galcore> [--hold <N>] [--hold-ms <MS>]
+```
+
+- `--fence-source` is required and takes only `pvr-sw` or `galcore` (`read from source`).
+- `--hold <N>` (1 to 64, `CHECK_MAX_HOLD`) then makes N fences, holds them and releases them.
+  `--hold-ms <MS>` (only with `--hold`) sets how long; without it the hold lasts until SIGTERM or
+  SIGINT. Plain preflights use neither (`held=0`); `--hold` is for the kill -9 test of §7.3.
+- Exit 0 if the source opened (and every held fence was made and released), 1 if not (the reason is
+  on the `FENCE-SOURCE` line), 2 on a usage error (`read from source`).
+
+Lines printed, in order (`read from source`; `<..>` values come from the board). A `harness
+version=... scenario=fence-source-check args="..."` line comes first.
 
 `pvr-sw`:
 
 ```
 FENCE-SOURCE pvr-sw reason=opened
 PVR-SW-SOURCE first_point=<n> release_ms=<self-test>
-fence_source source=pvr-sw hold_limit_ms=none
+fence_source_check source=pvr-sw held=0 result=opened
 ```
 
 `galcore`:
@@ -132,11 +145,35 @@ fence_source source=pvr-sw hold_limit_ms=none
 ```
 FENCE-SOURCE galcore reason=opened
 GALCORE-SOURCE abi=<nxp-6.4.11|st-6.4.21> version=<maj.min.patch> build=<n> hw_type=<n> release_ms=<self-test>
-galcore_fence point=<p> signal_id=<id>
+fence_source_check source=galcore held=0 result=opened
 ```
 
-(The last line is printed once per created fence; the exact `fence_source` line for `hold_limit_ms`
-may differ. Quote what the binary prints.)
+With `--hold <N>`, these lines follow the info line (`galcore` only for the first):
+
+```
+galcore_fence point=<p> signal_id=<id>          (galcore: one per created fence)
+fence_hold held=<N> hold_ms=<MS|until-stopped> pid=<PID>
+fence_cleanup signalled_to=<p> result=ok
+fence_source_check source=<S> held=<N> result=released
+```
+
+The last line's `result` is one of `opened`, `released`, `not-opened`, `create-failed`,
+`release-failed`. If creating a fence fails a `fence_hold point=<p> result=create-failed error=...`
+line is printed instead of the `fence_hold held=` line.
+
+No `fence_source ... hold_limit_ms=` line is printed for `pvr-sw` or `galcore`: that record is
+printed only for a source that has a hold limit, and both vendor sources have none
+(`read from source`, `source_record_line` in `fences.rs`; `hold_limit_ms()` is `None` in the
+`pvr_sw`/`galcore` source tests).
+
+Real output, as examples only: `pvr-sw` on the Verdin AM62P,
+[`in-fence-verdin-am62p-2026-12-22.md`](in-fence-verdin-am62p-2026-12-22.md) (`observed 2026-12-22`,
+`release_ms` 0.035, 0.031, ...); `galcore` on the Armadillo-X2
+[`in-fence-armadillo-x2-2026-12-22.md`](in-fence-armadillo-x2-2026-12-22.md) (`observed 2026-12-22`,
+`abi=nxp-6.4.11`) and on the STM32MP257F-DK
+[`in-fence-stm32mp257f-dk-2026-12-22.md`](in-fence-stm32mp257f-dk-2026-12-22.md) (`observed
+2026-12-22`, `abi=st-6.4.21`). Each of those pages carries the three runs of step 4.
+State in the evidence that `fence-source-check` was the form used.
 
 Steps:
 
