@@ -24,6 +24,7 @@ mod panthor_probe;
 mod producer;
 mod provoke;
 mod provoked_backend;
+mod readiness_latch;
 mod record;
 mod recovery;
 mod replaced_gate;
@@ -151,6 +152,11 @@ fn usage() -> String {
         "  {:<16}the five fence scenarios above, in this order, then SUMMARY;\n\
          \x20                 not run by all\n",
         fences::GROUP
+    ));
+    text.push_str(&format!(
+        "  {:<16}{}\n",
+        readiness_latch::NAME,
+        readiness_latch::HELP
     ));
     for (name, help) in implicit_sync::SCENARIOS.iter() {
         text.push_str(&format!("  {name:<18}{help}\n"));
@@ -326,7 +332,9 @@ fn usage() -> String {
          \x20 --repeats <N>         fence-signal: repetitions [default: 20, at most 1000]\n\
          \x20 --latch-timeout-ms <BELOW>[,<ABOVE>]\n\
          \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
-         \x20                       below and above --hold-ms [default: hold/2, hold*2]\n\
+         \x20                       below and above --hold-ms [default: hold/2, hold*2];\n\
+         \x20                       readiness-latch: its L is the first value\n\
+         {}\
          \x20 -h, --help            print this help\n\
          \n\
          Trace check: drm-harness trace-check <FILE>\n\
@@ -389,6 +397,7 @@ fn usage() -> String {
          every scenario run passed, 1 if one failed, 3 if none failed but one was\n\
          BLOCKED (it could not run here, such as modeset on a sink with one mode).\n",
         wire::DLM_DEFAULT_RUNTIME_PATH,
+        readiness_latch::OPTION_HELP,
     ));
     text
 }
@@ -404,6 +413,14 @@ enum Command {
         fences::FenceOptions,
         PathBuf,
         String,
+        Option<PathBuf>,
+    ),
+    /// `readiness-latch` (F5), with its readiness timeouts.
+    ReadinessLatch(
+        Box<Options>,
+        fences::FenceOptions,
+        readiness_latch::Timeouts,
+        PathBuf,
         Option<PathBuf>,
     ),
     TraceCheck(PathBuf),
@@ -474,6 +491,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut hold_after = None;
     let mut repeats = None;
     let mut latch = None;
+    let mut readiness = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (key, inline) = match arg.split_once('=') {
@@ -539,6 +557,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
             }
             "--latch-timeout-ms" if mode == "run" => {
                 latch = Some(fences::parse_latch(&value(key)?)?)
+            }
+            "--readiness-timeout-ms" if mode == "run" => {
+                readiness = Some(readiness_latch::parse_flag(&value(key)?)?)
             }
             "--profile" => {
                 profile = match value(key)?.as_str() {
@@ -667,8 +688,14 @@ fn parse(args: &[String]) -> Result<Command, String> {
         .chain(MODE_SCENARIOS.iter())
         .chain(wp0_later::SCENARIOS.iter())
         .any(|(name, _, _)| *name == scenario);
-    let fenced =
-        fences::is_fence_scenario(&scenario) || implicit_sync::is_implicit_scenario(&scenario);
+    let fenced = fences::is_fence_scenario(&scenario)
+        || implicit_sync::is_implicit_scenario(&scenario)
+        || readiness_latch::is_scenario(&scenario);
+    if readiness.is_some() && !readiness_latch::is_scenario(&scenario) {
+        return Err(format!(
+            "--readiness-timeout-ms is for readiness-latch, not {scenario}"
+        ));
+    }
     if scenario != "all" && !known && !fenced {
         return Err(format!("unknown scenario {scenario}"));
     }
@@ -737,6 +764,20 @@ fn parse(args: &[String]) -> Result<Command, String> {
             latch.unwrap_or((None, None)),
         )?
         .with_hold_after_signal_ms(hold_after.unwrap_or(0))?;
+        if readiness_latch::is_scenario(&scenario) {
+            let timeouts = readiness_latch::Timeouts::new(
+                fence_options.hold_ms,
+                fence_options.latch_below_ms,
+                readiness,
+            )?;
+            return Ok(Command::ReadinessLatch(
+                options,
+                fence_options,
+                timeouts,
+                fence_device,
+                trace,
+            ));
+        }
         return Ok(Command::Fences(
             options,
             fence_options,
@@ -1136,6 +1177,25 @@ fn main() -> ExitCode {
             }
             finish_trace();
             exit_status(failed, blocked)
+        }
+        Command::ReadinessLatch(options, fence_options, timeouts, device, trace_file) => {
+            match readiness_latch::main(
+                &options,
+                &fence_options,
+                &timeouts,
+                &device,
+                trace_file.as_deref(),
+                &args,
+            ) {
+                Ok((_, failed, blocked)) => {
+                    finish_trace();
+                    exit_status(failed, blocked)
+                }
+                Err(message) => {
+                    eprintln!("drm-harness: {message}");
+                    ExitCode::from(2)
+                }
+            }
         }
         Command::TraceCheck(path) => trace::check_file(&path),
         Command::FenceCaps(device) => match fence_caps::probe(&device) {
