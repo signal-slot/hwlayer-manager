@@ -15,9 +15,11 @@ Statement tags used below:
 - `read from source`: taken from the design note, a script README or the repository, not run here.
 - `inferred`: a conclusion from tagged statements, not run here.
 - `not measured`: no value exists yet. A board run supplies it, with its date.
-- `planned (plan #481)`: the command, flag or file does not exist yet. Another item of the plan
-  adds it. Check that it exists on the tip you build (`--help`, `ls`) before relying on it. If it
-  is missing, stop that step and say so in the report. Do not write a substitute.
+
+The plan's features (`--fence-source pvr-sw|galcore`, `fence-source-check`, `galcore-release`,
+`--frame-layers`, `scripts/galcore-orphan-ids.sh`) are merged (`read from source`,
+`tools/drm-harness/src/main.rs`, `scripts/`). Check on the tip you build (`--help`, `ls`) that they
+exist. If one is missing, stop that step and say so in the report. Do not write a substitute.
 
 A result you record is tagged `observed <YYYY-MM-DD>` with the board's `date -u`. A statement
 without that tag and date is not an observation.
@@ -212,13 +214,20 @@ sh ./display-guard.sh run --drm-master <dir>/guard-fences.state -- \
   not from this page (AM62P: `tidss` card, the single connected connector; X2: the `imx-drm` card;
   STM32: the `stm32-display` card). Check `master=yes` and the driver name in the harness
   `session` line.
-- The expected exit code is 3 (none failed, F3a BLOCKED) (`inferred`, as kbase's run 1). Any other
-  code is recorded as is.
+- Exit code of the `fences` group (`read from source`, `exit_status` at
+  `tools/drm-harness/src/main.rs:944-952`, called for the group at `main.rs:1198`): 1 if any
+  scenario FAILed, else 3 if any was BLOCKED, else 0; a usage or trace-file error ends with 2
+  (`main.rs:1147`, `1162`, `1176`). With F3a BLOCKED and no FAIL the code is 3 (`inferred`, as kbase's
+  run 1). **Exception, `observed 2026-12-23`:** on the Armadillo-X2 (one plane per CRTC) a
+  `--frame-layers 1` run exits 1, because F3b (`fence-badfd`) keeps two layers
+  (`fences.rs:180`, `190`, `ONE_LAYER_SCENARIOS`) and FAILs in planning with `NoPlane { layer: 1 }`
+  ([`in-fence-armadillo-x2-2026-12-23.md`](in-fence-armadillo-x2-2026-12-23.md)); F1/F2/F4 are
+  judged from their own VERDICT lines, not from the exit code. Any other code is recorded as is.
 - Run `drm-harness trace-check <trace>` on the board and `scripts/check-fence-order.sh` on the host.
 - For the F2 latency, quote the F2 `VERDICT` line verbatim: `n`, `median_ms`, `max_ms`,
   `violations`. A pvr-sw INC is synchronous, so its F2 compares with `sw_sync` boards (`inferred`).
-- Hold lengths over the source's limit are not expected: `hold_limit_ms` is none for both sources
-  (`read from source`).
+- Hold lengths are not capped for either source: no `fence_source ... hold_limit_ms=` line is
+  printed and `hold_limit_ms()` is `None` (`read from source`, §4).
 - After each run: read the `DISPLAY-GUARD` lines. `restored ... active` must follow the stop.
   `DISPLAY-GUARD none` or `no-systemd: units not managed` mean the guard stopped nothing (as on
   the AM62P 2026-12-13 page); the display is then confirmed another way (see each board).
@@ -285,7 +294,7 @@ restore, and report. Recovery of the boot chain is a person's decision.
 Common to both galcore boards (`read from source`, design §4 and §5):
 
 - One fence needs one fresh signal; the source creates the fence **before** it sets the signal. It
-  prints one `galcore_fence point=<p> signal_id=<id>` record per create (`planned (plan #481)`).
+  prints one `galcore_fence point=<p> signal_id=<id>` record per create (`read from source`, `fences.rs`/`main.rs` usage text).
 - Release is synchronous. A hold has no time limit. F3a is BLOCKED.
 - **Orphan hazard.** A harness killed between create and release leaves a fence that never signals:
   closing `/dev/galcore` only drops a reference. On a display run, a stuck in-fence can hang the
@@ -340,9 +349,8 @@ Lease: the board with ssh; serial-am62p is not for this board (do not assume a c
 
 Aim: measure whether a second process can release an orphaned fence by its signal id (design §4.6,
 §8 step 5). Everything in this subsection is `inferred` and `not measured` until a board run
-says otherwise. The entry point is `planned (plan #481)`: `drm-harness galcore-release
---signal-id <id>...` (item `galcore-harness`), and so is `scripts/galcore-orphan-ids.sh` (item
-`galcore-ids-script`). Check that both exist; if either is missing, do not run the test and do
+says otherwise. The entry points are merged (`read from source`): `drm-harness galcore-release
+--signal-id <id>...` (`main.rs`) and `scripts/galcore-orphan-ids.sh`. Check that both exist; if either is missing, do not run the test and do
 not run F1–F4 either, say so in the report.
 
 1. **Start a holder.** Run a harness invocation that creates a fence and then waits (a
@@ -351,7 +359,7 @@ not run F1–F4 either, say so in the report.
    signal_id=<id>`. No display run is involved here: use the form the `preflight-mode-check` item
    names. Do not do this under a display commit: the orphan would hang the CRTC.
 2. **Collect the ids from the log**, with the harness's own records, not by guessing:
-   `sh scripts/galcore-orphan-ids.sh <dir>/holder.log` (`planned (plan #481)`) prints the
+   `sh scripts/galcore-orphan-ids.sh <dir>/holder.log` prints the
    `drm-harness galcore-release --signal-id <id>...` command. Without the script, read the
    `galcore_fence` records from `holder.log` by hand. Record the log lines in
    `galcore-fence-records.txt`.
@@ -361,8 +369,9 @@ not run F1–F4 either, say so in the report.
    after the kill the holder's fd is closed, so the status cannot be read by the harness. The
    release result is therefore read from the **release process's own output** (the `galcore-release`
    command prints what it set; quote it verbatim) and, if the source offers a test mode that keeps
-   the `sync_file` fd open across the kill, from the status 1. Which of the two the harness offers
-   is `planned (plan #481)`; use what the binary offers and record which.
+   the `sync_file` fd open across the kill, from the status 1. The harness offers no such mode
+   (`read from source`: `fence-source-check --hold` and `galcore-release` print records only), so
+   the release process's output is the evidence.
 5. **Release by id.** Run the printed command (root on the X2):
    `./drm-harness galcore-release --signal-id <id> [--signal-id <id> ...]`, with only the ids of the
    holder just killed. Record its output, exit code and `date -u`.
@@ -405,7 +414,7 @@ status updates are the docs-fold item's work; do not edit `docs/fences/README.md
 - It holds no measurement: every `release_ms`, verdict and reason in it is a placeholder for a
   board run (`not measured`).
 - It makes no M1–M3 claim and no GPU claim.
-- The commands tagged `planned (plan #481)` (`--fence-source pvr-sw`, `--fence-source galcore`,
-  `drm-harness galcore-release`, `scripts/galcore-orphan-ids.sh`, the `PVR-SW-SOURCE` and
-  `GALCORE-SOURCE` lines, the `galcore_fence` records, the preflight form) are the plan's work and
-  may differ in detail when they land; the binary's `--help` and output win over this page.
+- The commands and lines this page names (`--fence-source pvr-sw`, `--fence-source galcore`,
+  `fence-source-check`, `drm-harness galcore-release`, `scripts/galcore-orphan-ids.sh`, the
+  `PVR-SW-SOURCE` and `GALCORE-SOURCE` lines, the `galcore_fence` records) are merged
+  (`read from source`); the binary's `--help` and output win over this page if they differ.
