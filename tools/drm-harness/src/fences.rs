@@ -20,14 +20,21 @@
 //! `--fence-source kbase-kcpu`, KCPU queue fences of the Arm vendor driver
 //! `kbase` (kernel `dma_fence`s held behind a `sw_sync` gate, not GPU job
 //! fences) when `/dev/mali0` exists, opens and passes its self-test
-//! ([`open_kbase_source`]). Nothing is
+//! ([`open_kbase_source`]), or, with `--fence-source pvr-sw`, software
+//! counting fences on a `pvrsrvkm` software timeline (not GPU job fences)
+//! when a render node driven by `pvrsrvkm` exists, opens, switches to
+//! sync-only software mode and passes its self-test on a second timeline
+//! ([`open_pvr_sw_source`]), or, with `--fence-source galcore`, native
+//! fences on Vivante `galcore` user signals that the harness sets from the
+//! CPU (not GPU job fences) when `/dev/galcore` opens, answers a known ABI
+//! and passes its self-test ([`open_galcore_source`]). Nothing is
 //! mounted, loaded or configured. Otherwise the source is `none`, and the scenarios that need a
 //! fence are BLOCKED `no fence source`. A writeback connector is reported
 //! (`FENCE-WRITEBACK`), never used. `fence-error` (F3a) runs only with a
 //! source whose [`FenceSource::fail`] can end a fence with an error (the
 //! `panthor` source, [`fence_source::PanthorSource`], and the `v3d` source,
-//! [`fence_source::V3dSource`]); `sw_sync`, `vgem` and `kbase-kcpu`
-//! cannot, so with them it is BLOCKED `no fence source that can signal an
+//! [`fence_source::V3dSource`]); `sw_sync`, `vgem`, `kbase-kcpu`, `pvr-sw`
+//! and `galcore` cannot, so with them it is BLOCKED `no fence source that can signal an
 //! error` ([`prepare_error`]). `fence-badfd` (F3b) needs no source. A `vgem`
 //! fence signals itself 10 s after it was made, a `panthor` fence ends
 //! with an error at the 5 s job timeout, and a `v3d` hold job runs out by
@@ -56,8 +63,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use composition_core::{
-    BackendError, BufferId, BufferState, DisplayEvent, Error, Layer, Plan, PlaneId, ReadyToken,
-    Rect, Size, SubmissionId,
+    BackendError, BufferId, BufferState, DisplayEvent, Error, Layer, Plan, PlaneId, PlaneKind,
+    ReadyToken, Rect, Size, SubmissionId,
 };
 use composition_drm::{Card, DrmFailure};
 use drm::control::{connector, Device as ControlDevice};
@@ -68,8 +75,9 @@ use crate::fence_badfd;
 use crate::fence_caps;
 use crate::fence_judge::{self, HoldObservation, SignalSample, TimeoutObservation, Verdict};
 use crate::fence_source::{
-    self, Choice, FenceSource, KbaseKcpuSource, KcpuDevice, NodeState, PanthorDevice,
-    PanthorSource, Requested, V3dDevice, V3dSource, VgemSource,
+    self, Choice, FenceSource, GalcoreDevice, GalcoreSource, KbaseKcpuSource, KcpuDevice,
+    NodeState, PanthorDevice, PanthorSource, PvrSwDevice, PvrSwSource, Requested, V3dDevice,
+    V3dSource, VgemSource,
 };
 use crate::record::{list, Record};
 use crate::session::{describe, planes_of, Options, Session, LATCH_TIMEOUT};
@@ -156,6 +164,59 @@ pub struct FenceOptions {
     /// screen after it latched; 0 (the default) ends the scenario at once
     /// and prints no extra step line.
     pub hold_after_signal_ms: u64,
+    /// `--frame-layers`: how many layers each frame of F1, F2 and F4 has
+    /// (two, the default, or one on the primary plane).
+    pub frame_layers: FrameLayers,
+}
+
+/// How many layers the frames of a fence scenario have (`--frame-layers`).
+///
+/// [`FrameLayers::Two`], the default, is the `two-planes` geometry every
+/// fence scenario has always used: a full-screen bottom layer and a
+/// half-size top layer in the middle. [`FrameLayers::One`] draws the same
+/// picture into one full-screen buffer on the primary plane, for outputs
+/// with one plane per CRTC (`imx-drm` on the Armadillo-X2); that buffer
+/// carries the `IN_FENCE_FD`. Only F1, F2 and F4 have a one-layer form
+/// ([`ONE_LAYER_SCENARIOS`]); F3a and F3b keep two layers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FrameLayers {
+    /// One full-screen layer on the primary plane.
+    One,
+    /// Two layers (the default).
+    #[default]
+    Two,
+}
+
+/// The scenarios that run with one layer under `--frame-layers 1`.
+pub const ONE_LAYER_SCENARIOS: [&str; 3] = ["fence-hold", "fence-signal", "fence-timeout"];
+
+impl FrameLayers {
+    /// Parses the value of `--frame-layers`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        match text {
+            "1" => Ok(Self::One),
+            "2" => Ok(Self::Two),
+            other => Err(format!("--frame-layers: expected 1 or 2, not {other}")),
+        }
+    }
+
+    /// The number of layers.
+    pub fn count(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+        }
+    }
+
+    /// The layers `scenario` runs with: these for F1, F2 and F4, always two
+    /// for the others (F3a and F3b behave as without the option).
+    pub fn for_scenario(self, scenario: &str) -> Self {
+        if ONE_LAYER_SCENARIOS.contains(&scenario) {
+            self
+        } else {
+            Self::Two
+        }
+    }
 }
 
 impl FenceOptions {
@@ -169,6 +230,12 @@ impl FenceOptions {
         }
         self.hold_after_signal_ms = ms;
         Ok(self)
+    }
+
+    /// Sets `--frame-layers`.
+    pub fn with_frame_layers(mut self, layers: FrameLayers) -> Self {
+        self.frame_layers = layers;
+        self
     }
 
     /// Checks and completes the options; `latch` is the parsed
@@ -207,6 +274,7 @@ impl FenceOptions {
             latch_below_ms: below,
             latch_above_ms: above,
             hold_after_signal_ms: 0,
+            frame_layers: FrameLayers::Two,
         })
     }
 }
@@ -422,18 +490,69 @@ pub fn open_kbase_source<D: KcpuDevice + 'static>(
     (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
 }
 
+/// Opens the `pvr-sw` source: `find` looks for the `pvrsrvkm` render node
+/// and `open` opens one software timeline on it (on the board
+/// [`fence_source::open_pvr_sw_device`]); it is called twice, for the
+/// source and for the self-test's own timeline
+/// ([`PvrSwSource::self_tested`]), which is closed before this returns.
+/// Each failure is the [`fence_source::PvrSwState`] it stopped at, which
+/// becomes the `pvr-sw-*` reason. Dropping the source (after
+/// [`FenceGuard`]'s `signal_all`) closes the timeline, which signals any
+/// fence still pending.
+pub fn open_pvr_sw_source<D: PvrSwDevice + 'static>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl Fn(&Path) -> Result<D, fence_source::PvrSwState>,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) =
+        fence_source::open_pvr_sw(find, |path| PvrSwSource::self_tested(|| open(path)));
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
+/// Opens the `galcore` source: `open` opens and probes `/dev/galcore` (on
+/// the board [`fence_source::open_galcore_device`]), then the self-test
+/// runs on a signal of its own ([`GalcoreSource::self_tested`]). Each
+/// failure is the [`fence_source::GalcoreState`] it stopped at, which
+/// becomes the `galcore-*` reason. Every fence the source makes is logged
+/// with `log` as a `galcore_fence point=<p> signal_id=<id>` record before
+/// it is used. Dropping the source (after [`FenceGuard`]'s `signal_all`)
+/// sets every signal still pending before the device closes; a killed
+/// harness cannot, and leaves its fences for `drm-harness galcore-release`.
+pub fn open_galcore_source<D: GalcoreDevice + 'static>(
+    open: impl FnOnce() -> Result<D, fence_source::GalcoreState>,
+    log: fence_source::GalcoreLog,
+) -> (Choice, Option<Box<dyn FenceSource>>) {
+    let (choice, source) = fence_source::open_galcore(|| GalcoreSource::self_tested(open()?, log));
+    (choice, source.map(|s| Box::new(s) as Box<dyn FenceSource>))
+}
+
 /// Opens the source `requested` names: `vgem` through
 /// [`fence_source::open_vgem`] and `panthor` through
 /// [`open_panthor_source`] and `v3d` through [`open_v3d_source`] on the
 /// board's sysfs and `/dev/dri` (their render node only, never a card
 /// node), `kbase-kcpu` through [`open_kbase_source`] on `/sys/class/misc`
-/// and `/dev/mali0`, the others through [`pick`] on
+/// and `/dev/mali0`, `pvr-sw` through [`open_pvr_sw_source`] on the
+/// `pvrsrvkm` render node, `galcore` through [`open_galcore_source`] on
+/// `/dev/galcore`, the others through [`pick`] on
 /// `proc_mounts`. Prints nothing.
 pub fn open_source(
     requested: Requested,
     proc_mounts: &str,
 ) -> (Choice, Option<Box<dyn FenceSource>>) {
-    use composition_fd::{kbase, panthor, v3d, vgem};
+    use composition_fd::{galcore, kbase, panthor, pvr, v3d, vgem};
+    if requested == Requested::Galcore {
+        return open_galcore_source(
+            || fence_source::open_galcore_device(Path::new(galcore::DEV_GALCORE)),
+            // Standard output is line-buffered: each record is out before
+            // the fence is handed to the scenario.
+            Box::new(|line: &str| println!("{line}")),
+        );
+    }
+    if requested == Requested::PvrSw {
+        return open_pvr_sw_source(
+            || pvr::find_render_node(Path::new(vgem::SYS_CLASS_DRM)),
+            fence_source::open_pvr_sw_device,
+        );
+    }
     if requested == Requested::KbaseKcpu {
         return open_kbase_source(
             || kbase::find_node(Path::new(kbase::SYS_CLASS_MISC), Path::new(kbase::DEV)),
@@ -480,6 +599,8 @@ pub fn source_name(choice: &Choice) -> &'static str {
         Choice::Panthor => "panthor",
         Choice::V3d => "v3d",
         Choice::KbaseKcpu => "kbase-kcpu",
+        Choice::PvrSw => "pvr-sw",
+        Choice::Galcore => "galcore",
         Choice::None { .. } => "none",
     }
 }
@@ -646,7 +767,8 @@ fn writeback_present(device: &Path) -> io::Result<bool> {
 
 /// The source's own line after the `FENCE-SOURCE` line, if it has one
 /// ([`FenceSource::info_line`]: `V3D-SOURCE ...` for `v3d`, `KBASE-SOURCE
-/// ...` for `kbase-kcpu`).
+/// ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for `pvr-sw`, `GALCORE-SOURCE
+/// ...` for `galcore`).
 pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
     if let Some(line) = source.and_then(|s| s.info_line()) {
         println!("{line}");
@@ -656,11 +778,229 @@ pub(crate) fn source_info(source: Option<&dyn FenceSource>) {
 /// The `fence_source` record after the `FENCE-SOURCE` line: the source's
 /// hold limit, when it has one.
 pub(crate) fn source_record(choice: &Choice, source: Option<&dyn FenceSource>) {
-    if let Some(limit) = source.and_then(|s| s.hold_limit_ms()) {
+    if let Some(line) = source_record_line(choice, source) {
+        println!("{line}");
+    }
+}
+
+// --- fence-source-check: open a vendor source, self-test and hold, no display ---
+
+/// The most fences `fence-source-check --hold` makes (a harness choice:
+/// enough for an orphan-release test, few enough to read in one log).
+pub const CHECK_MAX_HOLD: u32 = 64;
+
+/// How often a hold of `fence-source-check` looks for a stop.
+pub const CHECK_WAIT_SLICE: Duration = Duration::from_millis(50);
+
+/// What `drm-harness fence-source-check` was asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckOptions {
+    /// `pvr-sw` or `galcore`; no other source is accepted.
+    pub requested: Requested,
+    /// `--hold <n>`: fences to make and hold; `None` exits after the
+    /// self-test.
+    pub hold: Option<u32>,
+    /// `--hold-ms <ms>`: how long to hold; `None` with `--hold` holds
+    /// until SIGTERM or SIGINT (or a kill).
+    pub hold_ms: Option<u64>,
+}
+
+/// Parses the arguments after `fence-source-check`: `--fence-source
+/// <pvr-sw|galcore> [--hold <n>] [--hold-ms <ms>]`. `Ok(None)` for
+/// `--help`. The other sources are refused: only the vendor sources have a
+/// self-test at open and nothing else to check without a display.
+pub fn parse_check(args: &[String]) -> Result<Option<CheckOptions>, String> {
+    let mut requested = None;
+    let mut hold = None;
+    let mut hold_ms = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        let mut value = |key: &str| {
+            iter.next()
+                .ok_or_else(|| format!("fence-source-check: {key} needs a value"))
+        };
+        match arg.as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--fence-source" => {
+                let v = value("--fence-source")?;
+                requested = Some(match v.as_str() {
+                    "pvr-sw" => Requested::PvrSw,
+                    "galcore" => Requested::Galcore,
+                    other => {
+                        return Err(format!(
+                            "fence-source-check: --fence-source: expected pvr-sw or galcore, got '{other}'"
+                        ))
+                    }
+                });
+            }
+            "--hold" => {
+                let v = value("--hold")?;
+                let n = v
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| (1..=CHECK_MAX_HOLD).contains(n))
+                    .ok_or_else(|| {
+                        format!(
+                            "fence-source-check: --hold: expected 1 to {CHECK_MAX_HOLD} fences, got '{v}'"
+                        )
+                    })?;
+                hold = Some(n);
+            }
+            "--hold-ms" => {
+                let v = value("--hold-ms")?;
+                let max = crate::stop::MAX_SECONDS * 1000;
+                let ms = v
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|ms| *ms <= max)
+                    .ok_or_else(|| {
+                        format!("fence-source-check: --hold-ms: expected 0 to {max}, got '{v}'")
+                    })?;
+                hold_ms = Some(ms);
+            }
+            other => return Err(format!("fence-source-check: unknown argument '{other}'")),
+        }
+    }
+    let requested =
+        requested.ok_or("fence-source-check: --fence-source <pvr-sw|galcore> is required")?;
+    if hold_ms.is_some() && hold.is_none() {
+        return Err("fence-source-check: --hold-ms needs --hold <n>".to_string());
+    }
+    Ok(Some(CheckOptions {
+        requested,
+        hold,
+        hold_ms,
+    }))
+}
+
+/// The `fence_source` record of [`source_record`], as text.
+fn source_record_line(choice: &Choice, source: Option<&dyn FenceSource>) -> Option<String> {
+    source.and_then(|s| s.hold_limit_ms()).map(|limit| {
         Record::new("fence_source")
             .field("source", source_name(choice))
             .field("hold_limit_ms", limit)
-            .emit();
+            .to_string()
+    })
+}
+
+/// `drm-harness fence-source-check`: opens the source with `open` (on the
+/// board [`open_source`], the opener of the fence scenarios, which runs
+/// the source's self-test), and prints with `out` the `FENCE-SOURCE` line,
+/// the source's info line (`PVR-SW-SOURCE ...` or `GALCORE-SOURCE ...`,
+/// with the self-test's `release_ms`) and its `fence_source` record. With
+/// `--hold n` it then makes n fences through a [`FenceGuard`] (`galcore`
+/// logs one `galcore_fence point= signal_id=` record each as it makes
+/// them), prints a `fence_hold` record, calls `wait` with `--hold-ms` (the
+/// caller flushes its output before it waits) and releases every fence
+/// with [`FenceGuard::finish`], printing a `fence_cleanup` record. Every
+/// run ends with a `fence_source_check` record. Opens no DRM card, takes
+/// no DRM master and commits nothing: nothing here has a display device.
+/// Returns whether the source opened and every held fence was made and
+/// released.
+pub fn run_check(
+    options: &CheckOptions,
+    open: impl FnOnce(Requested) -> (Choice, Option<Box<dyn FenceSource>>),
+    wait: impl FnOnce(Option<u64>),
+    out: &mut dyn FnMut(&str),
+) -> bool {
+    let (choice, source) = open(options.requested);
+    out(&fence_source::source_line(&choice));
+    if let Some(line) = source.as_deref().and_then(|s| s.info_line()) {
+        out(&line);
+    }
+    if let Some(line) = source_record_line(&choice, source.as_deref()) {
+        out(&line);
+    }
+    let name = source_name(&choice);
+    let end = |result: &str, held: u32| {
+        Record::new("fence_source_check")
+            .field("source", name)
+            .field("held", held)
+            .field("result", result)
+            .to_string()
+    };
+    let Some(source) = source else {
+        out(&end("not-opened", 0));
+        return false;
+    };
+    let Some(count) = options.hold else {
+        out(&end("opened", 0));
+        return true;
+    };
+    let mut guard = FenceGuard::new(source);
+    let mut fences = Vec::new();
+    let mut made = true;
+    for _ in 0..count {
+        match guard.fence() {
+            Ok((_, fd)) => fences.push(fd),
+            Err(error) => {
+                out(&Record::new("fence_hold")
+                    .field("point", guard.last_point())
+                    .field("result", "create-failed")
+                    .field("error", error)
+                    .to_string());
+                made = false;
+                break;
+            }
+        }
+    }
+    let held = u32::try_from(fences.len()).unwrap_or(u32::MAX);
+    if made {
+        out(&Record::new("fence_hold")
+            .field("held", held)
+            .field(
+                "hold_ms",
+                options
+                    .hold_ms
+                    .map_or("until-stopped".to_string(), |ms| ms.to_string()),
+            )
+            .field("pid", std::process::id())
+            .to_string());
+        wait(options.hold_ms);
+    }
+    let result = guard.finish();
+    out(&Record::new("fence_cleanup")
+        .field("signalled_to", guard.last_point())
+        .field(
+            "result",
+            result
+                .as_ref()
+                .map_or_else(|e| e.to_string(), |()| "ok".to_string()),
+        )
+        .to_string());
+    drop(fences);
+    // Dropping the guard signals again and closes the source.
+    drop(guard);
+    let ok = made && result.is_ok();
+    let word = match (made, result.is_ok()) {
+        (true, true) => "released",
+        (false, _) => "create-failed",
+        (true, false) => "release-failed",
+    };
+    out(&end(word, held));
+    ok
+}
+
+/// The hold of `fence-source-check`: returns after `hold_ms` or as soon as
+/// `stopped` says so, looking every [`CHECK_WAIT_SLICE`]; without
+/// `hold_ms` only on a stop. Returns whether the whole time was held.
+pub fn check_wait(hold_ms: Option<u64>, stopped: &dyn Fn() -> bool) -> bool {
+    let deadline = hold_ms.map(|ms| Instant::now() + Duration::from_millis(ms));
+    loop {
+        if stopped() {
+            return false;
+        }
+        let slice = match deadline {
+            Some(deadline) => {
+                let now = Instant::now();
+                if now >= deadline {
+                    return true;
+                }
+                (deadline - now).min(CHECK_WAIT_SLICE)
+            }
+            None => CHECK_WAIT_SLICE,
+        };
+        std::thread::sleep(slice);
     }
 }
 
@@ -706,6 +1046,12 @@ pub fn run(options: &Options, fo: &FenceOptions, device: &Path, scenario: &str) 
     let mut session = None;
     let (mut passed, mut failed, mut blocked) = (0, 0, 0);
     for name in selected(scenario) {
+        if fo.frame_layers != FrameLayers::Two {
+            Record::new("fence_frame_layers")
+                .field("scenario", name)
+                .field("layers", fo.frame_layers.for_scenario(name).count())
+                .emit();
+        }
         let (verdict, errored) = pre_verdict(
             name,
             guard.as_mut(),
@@ -839,52 +1185,147 @@ pub(crate) fn settle(s: &mut Session) {
     let _ = s.drain();
 }
 
-/// Frames A (unfenced, red over green) and B (blue over yellow) on the
-/// `two-planes` geometry, A presented.
+/// Frames A (unfenced, red over green) and B (blue over yellow), A
+/// presented: on the `two-planes` geometry, or with `--frame-layers 1` the
+/// same picture in one full-screen buffer per frame.
 pub(crate) struct Pictures {
-    pub(crate) a_layers: [Layer; 2],
-    pub(crate) b_layers: [Layer; 2],
-    pub(crate) a_buffers: [BufferId; 2],
-    pub(crate) b_buffers: [BufferId; 2],
+    pub(crate) a_layers: Vec<Layer>,
+    pub(crate) b_layers: Vec<Layer>,
+    pub(crate) a_buffers: Vec<BufferId>,
+    pub(crate) b_buffers: Vec<BufferId>,
     pub(crate) a_plan: Plan,
     pub(crate) submitted: u64,
+}
+
+/// One layer of a frame before its buffer exists: the buffer's size and
+/// drawing, and where the layer shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LayerSpec {
+    pub(crate) size: Size,
+    pub(crate) ops: Vec<Op>,
+    pub(crate) source: Rect,
+    pub(crate) destination: Rect,
+}
+
+/// The layers of one frame on an output of `size`: `bottom` full screen
+/// with a `top` rectangle of half the size in the middle. Two layers (the
+/// `two-planes` geometry, bottom first) or one buffer with both drawn.
+pub(crate) fn frame_specs(
+    layers: FrameLayers,
+    size: Size,
+    bottom: u32,
+    top: u32,
+) -> Vec<LayerSpec> {
+    let (w, h) = (size.width, size.height);
+    let half = Size::new(w / 2, h / 2);
+    let whole = Rect::new(0, 0, w, h);
+    let middle = Rect::new((w / 4) as i32, (h / 4) as i32, half.width, half.height);
+    let fill = |rect: Rect, colour: u32| Op::Fill { rect, colour };
+    match layers {
+        FrameLayers::Two => vec![
+            LayerSpec {
+                size,
+                ops: vec![fill(whole, bottom)],
+                source: whole,
+                destination: whole,
+            },
+            LayerSpec {
+                size: half,
+                ops: vec![fill(Rect::new(0, 0, half.width, half.height), top)],
+                source: Rect::new(0, 0, half.width, half.height),
+                destination: middle,
+            },
+        ],
+        FrameLayers::One => vec![LayerSpec {
+            size,
+            ops: vec![fill(whole, bottom), fill(middle, top)],
+            source: whole,
+            destination: whole,
+        }],
+    }
+}
+
+/// The verdict of a one-layer scenario whose frame A was not planned as one
+/// layer on the primary plane: BLOCKED, as that is what the mode measures.
+/// `assigned` is each assigned plane with its kind. Two layers: never.
+pub(crate) fn blocked_by_frame_layers(
+    layers: FrameLayers,
+    assigned: &[(u32, PlaneKind)],
+) -> Option<Verdict> {
+    if layers != FrameLayers::One {
+        return None;
+    }
+    match assigned {
+        [(_, PlaneKind::Primary)] => None,
+        [(id, kind)] => Some(Verdict::Blocked(format!(
+            "one-layer frame not on the primary plane (plane {id} is {kind:?})"
+        ))),
+        other => Some(Verdict::Blocked(format!(
+            "one-layer frame planned on {} planes, not the primary plane alone",
+            other.len()
+        ))),
+    }
+}
+
+/// Each plane of `plan` with its kind, in layer order.
+fn plan_kinds(s: &Session, plan: &Plan) -> Vec<(u32, PlaneKind)> {
+    let caps = s.engine.capabilities();
+    planes_of(plan)
+        .into_iter()
+        .map(|id| {
+            let kind = caps
+                .planes
+                .iter()
+                .find(|p| p.id == PlaneId(id))
+                .map_or(PlaneKind::Overlay, |p| p.kind);
+            (id, kind)
+        })
+        .collect()
+}
+
+/// [`blocked_by_frame_layers`] for frame A of `p`, then the missing
+/// `IN_FENCE_FD` check every scenario makes on it.
+fn blocked_frame_a(s: &Session, p: &Pictures, layers: FrameLayers) -> Option<Verdict> {
+    blocked_by_frame_layers(layers, &plan_kinds(s, &p.a_plan))
+        .or_else(|| missing_in_fence(s, &p.a_plan).map(fence_judge::blocked_missing_plane))
 }
 
 pub(crate) const A_EXPECT: &str = "frame A: red rectangle over green full screen";
 pub(crate) const B_EXPECT: &str = "frame B: blue rectangle over yellow full screen";
 
-fn solid(s: &mut Session, layer: usize, size: Size, fill: u32) -> Result<BufferId, String> {
-    s.dumb(
-        layer,
-        size,
-        composition_core::PixelFormat::XRGB8888,
-        &[Op::Fill {
-            rect: Rect::new(0, 0, size.width, size.height),
-            colour: fill,
-        }],
-    )
+/// Allocates and draws the buffers of `specs`, one per layer, and returns
+/// the frame's layers and buffers.
+fn draw_frame(s: &mut Session, specs: &[LayerSpec]) -> Result<(Vec<Layer>, Vec<BufferId>), String> {
+    let mut layers = Vec::with_capacity(specs.len());
+    for (i, spec) in specs.iter().enumerate() {
+        let buffer = s.dumb(
+            i,
+            spec.size,
+            composition_core::PixelFormat::XRGB8888,
+            &spec.ops,
+        )?;
+        layers.push(Layer::new(buffer, spec.source, spec.destination, i as i32));
+    }
+    let buffers = layers.iter().map(|l| l.buffer).collect();
+    Ok((layers, buffers))
 }
 
+/// [`setup_layers`] with two layers, the geometry every scenario but F1, F2
+/// and F4 under `--frame-layers 1` uses.
 pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
+    setup_layers(s, name, FrameLayers::Two)
+}
+
+/// Frames A and B with `layers` layers each, frame A presented.
+pub(crate) fn setup_layers(
+    s: &mut Session,
+    name: &str,
+    layers: FrameLayers,
+) -> Result<Pictures, String> {
     let p = s.palette;
     let size = s.size;
-    let (w, h) = (size.width, size.height);
-    let top = Size::new(w / 2, h / 2);
-    let whole = Rect::new(0, 0, w, h);
-    let middle = Rect::new((w / 4) as i32, (h / 4) as i32, top.width, top.height);
-    let top_src = Rect::new(0, 0, top.width, top.height);
-    let a_bottom = solid(s, 0, size, p.green)?;
-    let a_top = solid(s, 1, top, p.red)?;
-    let b_bottom = solid(s, 0, size, p.yellow)?;
-    let b_top = solid(s, 1, top, p.blue)?;
-    let a_layers = [
-        Layer::new(a_bottom, whole, whole, 0),
-        Layer::new(a_top, top_src, middle, 1),
-    ];
-    let b_layers = [
-        Layer::new(b_bottom, whole, whole, 0),
-        Layer::new(b_top, top_src, middle, 1),
-    ];
+    let (a_layers, a_buffers) = draw_frame(s, &frame_specs(layers, size, p.green, p.red))?;
+    let (b_layers, b_buffers) = draw_frame(s, &frame_specs(layers, size, p.yellow, p.blue))?;
     Record::new("step")
         .field("label", format!("{name}-a"))
         .field("expect", A_EXPECT)
@@ -895,8 +1336,8 @@ pub(crate) fn setup(s: &mut Session, name: &str) -> Result<Pictures, String> {
     Ok(Pictures {
         a_layers,
         b_layers,
-        a_buffers: [a_bottom, a_top],
-        b_buffers: [b_bottom, b_top],
+        a_buffers,
+        b_buffers,
         a_plan: shown.plan,
         submitted: 1,
     })
@@ -939,7 +1380,7 @@ fn commit_with_token(
     name: &str,
     token: ReadyToken,
 ) -> Result<Fenced, String> {
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .begin_write(b)
             .map_err(|e| format!("begin_write B: {}", describe(&e)))?;
@@ -1091,9 +1532,9 @@ fn after_signal_hold(
 /// F1: an unsignalled fence holds the previous frame.
 fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
     const NAME: &str = "fence-hold";
-    let mut p = setup(s, NAME)?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, NAME, fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let (point, fence) = new_fence(g)?;
     let (submission, token) = match commit_fenced(s, &mut p, NAME, fence)? {
@@ -1141,9 +1582,9 @@ fn hold(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdic
 /// F2: the signal releases the flip; latency from the signal to the flip.
 fn signal(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
     const NAME: &str = "fence-signal";
-    let mut p = setup(s, NAME)?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, NAME, fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let mut samples = Vec::new();
     let (mut latched, mut dropped_n, mut violations) = (1u64, 0u64, 0u64);
@@ -1292,9 +1733,9 @@ fn timeout_run(
 /// F4: waiting on a fence versus the engine's latch timeout, below and then
 /// above the hold.
 fn timeout(s: &mut Session, g: &mut FenceGuard, fo: &FenceOptions) -> Result<Verdict, String> {
-    let mut p = setup(s, "fence-timeout")?;
-    if let Some(id) = missing_in_fence(s, &p.a_plan) {
-        return Ok(fence_judge::blocked_missing_plane(id));
+    let mut p = setup_layers(s, "fence-timeout", fo.frame_layers)?;
+    if let Some(verdict) = blocked_frame_a(s, &p, fo.frame_layers) {
+        return Ok(verdict);
     }
     let mut parts = Vec::new();
     let mut failed = false;
@@ -1470,7 +1911,7 @@ fn badfd(s: &mut Session) -> Result<Verdict, String> {
             .all(|b| s.engine.buffer_state(*b) == Some(BufferState::Scanning));
     // Frame B's buffers stay usable: written again, shown unfenced.
     let mut b_usable = Ok(());
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         if b_usable.is_ok() {
             b_usable = s
                 .engine
@@ -1511,7 +1952,7 @@ fn badfd_validate(
     p: &Pictures,
     token: ReadyToken,
 ) -> Result<(), Result<i32, String>> {
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .begin_write(b)
             .and_then(|()| s.engine.finish_write_pending(b, token))
@@ -1527,6 +1968,399 @@ fn badfd_validate(
                 .emit();
             Err(Ok(refusal_errno(s, &error)))
         }
+    }
+}
+
+/// Host tests of `fence-source-check` ([`parse_check`], [`run_check`],
+/// [`check_wait`]) on the `pvr-sw` and `galcore` fakes.
+#[cfg(test)]
+mod fence_source_check_tests {
+    use super::*;
+    use crate::fence_source::fake_galcore::{self, Fail, Sim as GcSim};
+    use crate::fence_source::fake_pvr::{self, Sim as PvrSim};
+    use crate::fence_source::{GalcoreLog, GalcoreState};
+    use std::cell::{Cell, RefCell};
+    use std::path::PathBuf;
+    use std::rc::Rc;
+
+    fn args(text: &str) -> Vec<String> {
+        text.split_whitespace().map(String::from).collect()
+    }
+
+    fn parsed(text: &str) -> CheckOptions {
+        parse_check(&args(text))
+            .expect("parses")
+            .expect("not --help")
+    }
+
+    type Lines = Rc<RefCell<Vec<String>>>;
+
+    fn sink(lines: &Lines) -> impl FnMut(&str) + '_ {
+        move |line: &str| lines.borrow_mut().push(line.to_string())
+    }
+
+    fn galcore_log(lines: &Lines) -> GalcoreLog {
+        let lines = Rc::clone(lines);
+        Box::new(move |line: &str| lines.borrow_mut().push(line.to_string()))
+    }
+
+    /// The `pvr-sw` opener of the scenarios on the fake; `paths` gets every
+    /// path the opener was given.
+    fn open_pvr(
+        sim: &Rc<RefCell<PvrSim>>,
+        paths: &Rc<RefCell<Vec<PathBuf>>>,
+        node: Option<&str>,
+    ) -> (Choice, Option<Box<dyn FenceSource>>) {
+        let node = node.map(PathBuf::from);
+        open_pvr_sw_source(
+            move || Ok(node),
+            |path: &Path| {
+                paths.borrow_mut().push(path.to_path_buf());
+                Ok(fake_pvr::open(sim))
+            },
+        )
+    }
+
+    #[test]
+    fn fence_source_check_parses_the_vendor_sources_and_their_holds() {
+        assert_eq!(
+            parsed("--fence-source pvr-sw"),
+            CheckOptions {
+                requested: Requested::PvrSw,
+                hold: None,
+                hold_ms: None,
+            }
+        );
+        assert_eq!(
+            parsed("--fence-source galcore --hold 3 --hold-ms 60000"),
+            CheckOptions {
+                requested: Requested::Galcore,
+                hold: Some(3),
+                hold_ms: Some(60000),
+            }
+        );
+        assert_eq!(
+            parsed("--hold 64 --fence-source galcore"),
+            CheckOptions {
+                requested: Requested::Galcore,
+                hold: Some(64),
+                hold_ms: None,
+            }
+        );
+        assert_eq!(parse_check(&args("--help")), Ok(None));
+        assert_eq!(parse_check(&args("--fence-source galcore -h")), Ok(None));
+    }
+
+    #[test]
+    fn fence_source_check_refuses_the_other_sources_and_bad_values() {
+        for other in [
+            "auto",
+            "sw_sync",
+            "vgem",
+            "panthor",
+            "v3d",
+            "kbase-kcpu",
+            "none",
+        ] {
+            let e = parse_check(&args(&format!("--fence-source {other}"))).unwrap_err();
+            assert!(e.contains("expected pvr-sw or galcore"), "{other}: {e}");
+        }
+        for (bad, want) in [
+            ("", "--fence-source <pvr-sw|galcore> is required"),
+            ("--hold 2", "--fence-source <pvr-sw|galcore> is required"),
+            ("--fence-source", "--fence-source needs a value"),
+            ("--fence-source pvr-sw --hold 0", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold 65", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold x", "expected 1 to 64"),
+            ("--fence-source pvr-sw --hold", "--hold needs a value"),
+            (
+                "--fence-source pvr-sw --hold-ms 10",
+                "--hold-ms needs --hold",
+            ),
+            ("--fence-source pvr-sw --hold 1 --hold-ms -1", "--hold-ms"),
+            (
+                "--fence-source pvr-sw --hold 1 --hold-ms 86400001",
+                "expected 0 to 86400000",
+            ),
+            (
+                "--fence-source pvr-sw --device /dev/dri/card0",
+                "unknown argument",
+            ),
+            ("--fence-source pvr-sw fence-hold", "unknown argument"),
+        ] {
+            let e = parse_check(&args(bad)).unwrap_err();
+            assert!(e.contains(want), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn fence_source_check_pvr_sw_prints_its_lines_and_exits_after_the_self_test() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths = Rc::default();
+        let lines: Lines = Rc::default();
+        let asked = Cell::new(None);
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw"),
+            |requested| {
+                asked.set(Some(requested));
+                open_pvr(&sim, &paths, Some("/dev/dri/renderD129"))
+            },
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        assert_eq!(asked.get(), Some(Requested::PvrSw));
+        assert!(!waited.get(), "no hold without --hold");
+        let lines = lines.borrow();
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert_eq!(lines[0], "FENCE-SOURCE pvr-sw reason=opened");
+        assert!(
+            lines[1].starts_with("PVR-SW-SOURCE first_point=1 release_ms="),
+            "{}",
+            lines[1]
+        );
+        assert_eq!(
+            lines[2],
+            "fence_source_check source=pvr-sw held=0 result=opened"
+        );
+        // The self-test's timeline and the source's are both closed.
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn fence_source_check_opens_only_the_render_node_never_a_card() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+        let lines: Lines = Rc::default();
+        assert!(run_check(
+            &parsed("--fence-source pvr-sw --hold 2 --hold-ms 0"),
+            |_| open_pvr(&sim, &paths, Some("/dev/dri/renderD129")),
+            |_| {},
+            &mut sink(&lines),
+        ));
+        // Two timelines (the source's and the self-test's), both on the
+        // render node `find` gave; run_check has no device of its own.
+        let paths = paths.borrow();
+        assert_eq!(paths.len(), 2);
+        for path in paths.iter() {
+            assert_eq!(path, Path::new("/dev/dri/renderD129"));
+        }
+        // galcore's opener takes no path at all.
+        let gsim = fake_galcore::new(GcSim::default());
+        let log: Lines = Rc::default();
+        let opened = Cell::new(0);
+        assert!(run_check(
+            &parsed("--fence-source galcore"),
+            |_| open_galcore_source(
+                || {
+                    opened.set(opened.get() + 1);
+                    Ok(fake_galcore::open(&gsim))
+                },
+                galcore_log(&log),
+            ),
+            |_| {},
+            &mut sink(&log),
+        ));
+        assert_eq!(opened.get(), 1);
+        assert_eq!(gsim.borrow().clients, 1, "one galcore client, nothing else");
+    }
+
+    #[test]
+    fn fence_source_check_not_opened_gives_the_reason_and_fails() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+        let lines: Lines = Rc::default();
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw --hold 2"),
+            |_| open_pvr(&sim, &paths, None),
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert!(!waited.get());
+        assert!(paths.borrow().is_empty(), "nothing opened without a node");
+        assert_eq!(
+            *lines.borrow(),
+            [
+                "FENCE-SOURCE none reason=pvr-sw-not-present",
+                "fence_source_check source=none held=0 result=not-opened",
+            ]
+        );
+
+        let lines: Lines = Rc::default();
+        let ok = run_check(
+            &parsed("--fence-source galcore"),
+            |_| {
+                open_galcore_source::<fake_galcore::FakeGalcore>(
+                    || Err(GalcoreState::OpenError(io::ErrorKind::PermissionDenied)),
+                    galcore_log(&lines),
+                )
+            },
+            |_| {},
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert_eq!(
+            *lines.borrow(),
+            [
+                "FENCE-SOURCE none reason=galcore-permission-denied",
+                "fence_source_check source=none held=0 result=not-opened",
+            ]
+        );
+    }
+
+    #[test]
+    fn fence_source_check_galcore_logs_each_fence_before_the_hold_and_releases_after() {
+        let sim = fake_galcore::new(GcSim::default());
+        let lines: Lines = Rc::default();
+        let during = RefCell::new((Vec::new(), 0));
+        let ok = run_check(
+            &parsed("--fence-source galcore --hold 3 --hold-ms 1500"),
+            |_| open_galcore_source(|| Ok(fake_galcore::open(&sim)), galcore_log(&lines)),
+            |hold_ms| {
+                assert_eq!(hold_ms, Some(1500));
+                *during.borrow_mut() = (sim.borrow().orphans(), lines.borrow().len());
+            },
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        let lines = lines.borrow();
+        let (pending, printed) = during.into_inner();
+        assert_eq!(pending.len(), 3, "three fences held during the wait");
+        assert_eq!(lines[0], "FENCE-SOURCE galcore reason=opened");
+        assert!(
+            lines[1].starts_with(
+                "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms="
+            ),
+            "{}",
+            lines[1]
+        );
+        // Everything up to the fence_hold record is out before the wait.
+        assert_eq!(printed, 6, "{lines:?}");
+        for (i, id) in pending.iter().enumerate() {
+            assert_eq!(
+                lines[2 + i],
+                format!("galcore_fence point={} signal_id={id}", i + 1)
+            );
+        }
+        assert!(
+            lines[5].starts_with("fence_hold held=3 hold_ms=1500 pid="),
+            "{}",
+            lines[5]
+        );
+        assert_eq!(
+            &lines[6..],
+            [
+                "fence_cleanup signalled_to=3 result=ok",
+                "fence_source_check source=galcore held=3 result=released",
+            ]
+        );
+        // Released through the guard: no orphan is left once it returns.
+        assert!(sim.borrow().orphans().is_empty());
+        // The self-test ran on a signal of the same client, which is closed.
+        assert_eq!(sim.borrow().closed, [0]);
+    }
+
+    #[test]
+    fn fence_source_check_pvr_sw_holds_then_releases_on_a_normal_exit() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let paths = Rc::default();
+        let lines: Lines = Rc::default();
+        let during = RefCell::new(None);
+        let ok = run_check(
+            &parsed("--fence-source pvr-sw --hold 2"),
+            |_| open_pvr(&sim, &paths, Some("/dev/dri/renderD129")),
+            |hold_ms| {
+                assert_eq!(hold_ms, None, "no --hold-ms: until stopped");
+                let s = sim.borrow();
+                let open = s.open_timelines();
+                assert_eq!(open.len(), 1, "only the source's timeline is open");
+                let t = &s.timelines[open[0]];
+                *during.borrow_mut() = Some((t.fences.len(), t.current));
+            },
+            &mut sink(&lines),
+        );
+        assert!(ok);
+        // Two fences made and none signalled during the wait.
+        assert_eq!(during.into_inner(), Some((2, 0)));
+        let lines = lines.borrow();
+        assert!(
+            lines[2].starts_with("fence_hold held=2 hold_ms=until-stopped pid="),
+            "{}",
+            lines[2]
+        );
+        assert_eq!(
+            &lines[3..],
+            [
+                "fence_cleanup signalled_to=2 result=ok",
+                "fence_source_check source=pvr-sw held=2 result=released",
+            ]
+        );
+        // The guard advanced the timeline over both points before closing.
+        let s = sim.borrow();
+        assert!(s.open_timelines().is_empty());
+        assert!(s
+            .calls
+            .iter()
+            .any(|c| matches!(c, fake_pvr::Call::Inc(_, 2))));
+    }
+
+    #[test]
+    fn fence_source_check_a_failed_create_releases_what_was_made_and_fails() {
+        let sim = fake_galcore::new(GcSim::default());
+        let lines: Lines = Rc::default();
+        let waited = Cell::new(false);
+        let ok = run_check(
+            &parsed("--fence-source galcore --hold 3 --hold-ms 10"),
+            |_| {
+                let (log_sim, log_lines) = (Rc::clone(&sim), Rc::clone(&lines));
+                open_galcore_source(
+                    || Ok(fake_galcore::open(&sim)),
+                    Box::new(move |line: &str| {
+                        log_lines.borrow_mut().push(line.to_string());
+                        // After the first fence, the next one fails.
+                        if line.starts_with("galcore_fence point=1 ") {
+                            log_sim.borrow_mut().fail_fence = Some(Fail::Os(12));
+                        }
+                    }),
+                )
+            },
+            |_| waited.set(true),
+            &mut sink(&lines),
+        );
+        assert!(!ok);
+        assert!(!waited.get(), "no hold when a fence could not be made");
+        let lines = lines.borrow();
+        let n = lines.len();
+        assert!(
+            lines[n - 3].starts_with("fence_hold point=2 result=create-failed error="),
+            "{lines:?}"
+        );
+        assert_eq!(
+            &lines[n - 2..],
+            [
+                "fence_cleanup signalled_to=2 result=ok",
+                "fence_source_check source=galcore held=1 result=create-failed",
+            ]
+        );
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn fence_source_check_wait_ends_at_the_time_or_on_a_stop() {
+        assert!(check_wait(Some(0), &|| false));
+        let start = Instant::now();
+        assert!(check_wait(Some(30), &|| false));
+        assert!(start.elapsed() >= Duration::from_millis(30));
+        assert!(!check_wait(Some(60_000), &|| true));
+        let polls = Cell::new(0);
+        assert!(!check_wait(None, &|| {
+            polls.set(polls.get() + 1);
+            polls.get() > 2
+        }));
+        assert_eq!(polls.get(), 3);
     }
 }
 
@@ -2472,5 +3306,1108 @@ mod tests {
             "FENCE-SOURCE none reason=kbase-not-present"
         );
         assert!(source.is_none());
+    }
+
+    // --- the pvr-sw source, with the simulated driver (no pvrsrvkm here) ---
+
+    use crate::fence_source::fake_pvr::{self, Call as PvrCall, Sim as PvrSim};
+
+    fn render_d128() -> io::Result<Option<std::path::PathBuf>> {
+        Ok(Some(std::path::PathBuf::from("/dev/dri/renderD128")))
+    }
+
+    #[test]
+    fn pvr_sw_has_no_hold_limit_so_no_hold_is_blocked() {
+        for name in HOLDING {
+            assert_eq!(
+                blocked_by_hold_limit(name, "pvr-sw", 86_400_000, None),
+                None
+            );
+        }
+        assert_eq!(source_name(&Choice::PvrSw), "pvr-sw");
+    }
+
+    #[test]
+    fn pvr_sw_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::PvrSw, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn pvr_sw_open_path_reasons() {
+        use composition_fd::pvr::SetupStep;
+        use fence_source::PvrSwState;
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        let sim = fake_pvr::new(PvrSim::default());
+        assert_eq!(
+            line(open_pvr_sw_source(
+                || Ok(None),
+                |_| Ok(fake_pvr::open(&sim))
+            )),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(sim.borrow().calls.is_empty(), "no node: nothing is opened");
+        assert_eq!(
+            line(open_pvr_sw_source(
+                || Err(io::Error::from(io::ErrorKind::NotFound)),
+                |_| Ok(fake_pvr::open(&sim))
+            )),
+            "FENCE-SOURCE none reason=pvr-sw-lookup-failed-notfound"
+        );
+        for (state, reason) in [
+            (
+                PvrSwState::OpenError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-permission-denied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::Other),
+                "pvr-sw-open-failed-other",
+            ),
+            (PvrSwState::NoNativeSync, "pvr-sw-no-native-sync"),
+            (
+                PvrSwState::SetupFailed(SetupStep::ForceSwOnly),
+                "pvr-sw-setup-failed-force-sw-only",
+            ),
+        ] {
+            assert_eq!(
+                line(open_pvr_sw_source(
+                    render_d128,
+                    |_| -> Result<fake_pvr::FakePvr, _> { Err(state) }
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The node opens but the self-test fails.
+        for (sim, reason) in [
+            (
+                PvrSim {
+                    signals_at_once: true,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-hold",
+            ),
+            (
+                PvrSim {
+                    inc_unseen: true,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-release",
+            ),
+            (
+                PvrSim {
+                    end_status: -22,
+                    ..PvrSim::default()
+                },
+                "pvr-sw-self-test-failed-status",
+            ),
+            (
+                PvrSim {
+                    fail_create: Some(22),
+                    ..PvrSim::default()
+                },
+                "pvr-sw-setup-failed-create",
+            ),
+        ] {
+            let sim = fake_pvr::new(sim);
+            assert_eq!(
+                line(open_pvr_sw_source(render_d128, |_| Ok(fake_pvr::open(
+                    &sim
+                )))),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+            assert!(sim.borrow().open_timelines().is_empty(), "{reason}");
+        }
+    }
+
+    #[test]
+    fn an_opened_pvr_sw_source_blocks_f3a_and_signals_everything() {
+        let sim = fake_pvr::new(PvrSim::default());
+        let (choice, source) = open_pvr_sw_source(render_d128, |p| {
+            assert_eq!(p, Path::new("/dev/dri/renderD128"));
+            Ok(fake_pvr::open(&sim))
+        });
+        assert_eq!(choice, Choice::PvrSw);
+        let source = source.expect("a source");
+        assert_eq!(source.hold_limit_ms(), None);
+        assert!(source
+            .info_line()
+            .unwrap()
+            .starts_with("PVR-SW-SOURCE first_point=1 release_ms="));
+        // The self-test's timeline (1) is closed; the source's (0) is not.
+        assert_eq!(sim.borrow().open_timelines(), [0]);
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: no error source; its fence is signalled at once.
+        let (verdict, errored) =
+            pre_verdict("fence-error", Some(&mut guard), "pvr-sw", HOLD_MS, None);
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        // F1 and F4 hold as long as asked: never blocked by a limit.
+        for name in ["fence-hold", "fence-timeout"] {
+            let (verdict, _) = pre_verdict(name, Some(&mut guard), "pvr-sw", 86_400_000, None);
+            assert!(verdict.is_none(), "{name}: {verdict:?}");
+        }
+        // F2-like: one fence, signalled by its point.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        guard.signal(point).unwrap();
+        // A fence dropped without a signal is released by the guard.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 3);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                // F3a's fence (point 1), signalled at once.
+                PvrCall::Create(0, 1),
+                PvrCall::Inc(0, 1),
+                PvrCall::Create(0, 2),
+                PvrCall::Inc(0, 2),
+                PvrCall::Create(0, 3),
+                // The guard's signal_all, then the source closes.
+                PvrCall::Inc(0, 3),
+                PvrCall::Close(0),
+            ]
+        );
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_requested_on_a_host_without_pvrsrvkm_is_pvr_sw_not_present() {
+        use composition_fd::{pvr, vgem};
+        // Never opens a real GPU node from a unit test: only checked when
+        // this host has no pvrsrvkm render node.
+        let found = pvr::find_render_node(Path::new(vgem::SYS_CLASS_DRM));
+        let (choice, source) = match found {
+            Ok(None) => open_source(Requested::PvrSw, MOUNTED),
+            _ => return,
+        };
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(source.is_none());
+    }
+
+    // --- the galcore source, with the simulated driver (no galcore here) ---
+
+    use crate::fence_source::fake_galcore::{self, Call as GcCall, Fail as GcFail, Sim as GcSim};
+
+    fn gc_log() -> (Rc<RefCell<Vec<String>>>, fence_source::GalcoreLog) {
+        let log: Rc<RefCell<Vec<String>>> = Rc::default();
+        let sink = Rc::clone(&log);
+        (log, Box::new(move |l| sink.borrow_mut().push(l.into())))
+    }
+
+    #[test]
+    fn galcore_has_no_hold_limit_so_no_hold_is_blocked() {
+        for name in HOLDING {
+            assert_eq!(
+                blocked_by_hold_limit(name, "galcore", 86_400_000, None),
+                None
+            );
+        }
+        assert_eq!(source_name(&Choice::Galcore), "galcore");
+    }
+
+    #[test]
+    fn galcore_requested_opens_no_sw_sync_node() {
+        let mut opened = false;
+        let (choice, source) = pick(Requested::Galcore, MOUNTED, || {
+            opened = true;
+            Ok(())
+        });
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=galcore-not-tried"
+        );
+        assert!(source.is_none() && !opened);
+    }
+
+    #[test]
+    fn galcore_open_path_reasons() {
+        use composition_fd::galcore::Step;
+        use fence_source::GalcoreState;
+        let line = |r: (Choice, Option<Box<dyn FenceSource>>)| {
+            assert!(r.1.is_none());
+            fence_source::source_line(&r.0)
+        };
+        for (state, reason) in [
+            (GalcoreState::NotPresent, "galcore-not-present"),
+            (
+                GalcoreState::OpenError(io::ErrorKind::PermissionDenied),
+                "galcore-permission-denied",
+            ),
+            (
+                GalcoreState::OpenError(io::ErrorKind::Other),
+                "galcore-open-failed-other",
+            ),
+            (GalcoreState::AbiUnknown, "galcore-abi-unknown"),
+            (
+                GalcoreState::SetupFailed(Step::HwType),
+                "galcore-setup-failed-hw-type",
+            ),
+        ] {
+            let (_log, sink) = gc_log();
+            assert_eq!(
+                line(open_galcore_source(
+                    || -> Result<fake_galcore::FakeGalcore, _> { Err(state) },
+                    sink
+                )),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+        // The device opens but the self-test fails: closed, nothing left.
+        for (sim, reason) in [
+            (
+                GcSim {
+                    signals_at_once: true,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-hold",
+            ),
+            (
+                GcSim {
+                    set_unseen: true,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-release",
+            ),
+            (
+                GcSim {
+                    end_status: -22,
+                    ..GcSim::default()
+                },
+                "galcore-self-test-failed-status",
+            ),
+            (
+                GcSim {
+                    fail_fence: Some(GcFail::Status(-13)),
+                    ..GcSim::default()
+                },
+                "galcore-no-native-fence",
+            ),
+            (
+                GcSim {
+                    fail_create: Some(GcFail::Status(-1)),
+                    ..GcSim::default()
+                },
+                "galcore-setup-failed-create",
+            ),
+        ] {
+            let sim = fake_galcore::new(sim);
+            let (log, sink) = gc_log();
+            assert_eq!(
+                line(open_galcore_source(|| Ok(fake_galcore::open(&sim)), sink)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+            assert_eq!(sim.borrow().closed, [0], "{reason}");
+            assert!(sim.borrow().orphans().is_empty(), "{reason}");
+            assert!(log.borrow().is_empty(), "{reason}");
+        }
+    }
+
+    #[test]
+    fn an_opened_galcore_source_blocks_f3a_logs_each_fence_and_signals_everything() {
+        let sim = fake_galcore::new(GcSim::default());
+        let (log, sink) = gc_log();
+        let (choice, source) = open_galcore_source(|| Ok(fake_galcore::open(&sim)), sink);
+        assert_eq!(choice, Choice::Galcore);
+        let source = source.expect("a source");
+        assert_eq!(source.hold_limit_ms(), None);
+        assert!(source.info_line().unwrap().starts_with(
+            "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms="
+        ));
+        // The self-test's signal (1) is set and destroyed, and not logged.
+        assert!(log.borrow().is_empty());
+        sim.borrow_mut().calls.clear();
+        let mut guard = FenceGuard::new(source);
+        // F3a: no error source; its fence is signalled at once.
+        let (verdict, errored) =
+            pre_verdict("fence-error", Some(&mut guard), "galcore", HOLD_MS, None);
+        assert_eq!(verdict, Some(fence_judge::blocked_no_error_source()));
+        assert!(errored.is_none());
+        // F1 and F4 hold as long as asked: never blocked by a limit.
+        for name in ["fence-hold", "fence-timeout"] {
+            let (verdict, _) = pre_verdict(name, Some(&mut guard), "galcore", 86_400_000, None);
+            assert!(verdict.is_none(), "{name}: {verdict:?}");
+        }
+        // F2-like: one fence, signalled by its point.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 2);
+        guard.signal(point).unwrap();
+        // A fence dropped without a signal is released by the guard.
+        let (point, _fd) = guard.fence().unwrap();
+        assert_eq!(point, 3);
+        drop(guard);
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                // F3a's fence (point 1), signalled at once.
+                GcCall::Create(0, 2),
+                GcCall::Fence(0, 2),
+                GcCall::Set(0, 2),
+                GcCall::Destroy(0, 2),
+                GcCall::Create(0, 3),
+                GcCall::Fence(0, 3),
+                GcCall::Set(0, 3),
+                GcCall::Destroy(0, 3),
+                GcCall::Create(0, 4),
+                GcCall::Fence(0, 4),
+                // The guard's signal_all, then the device closes.
+                GcCall::Set(0, 4),
+                GcCall::Destroy(0, 4),
+                GcCall::Close(0),
+            ]
+        );
+        assert_eq!(
+            *log.borrow(),
+            [
+                "galcore_fence point=1 signal_id=2",
+                "galcore_fence point=2 signal_id=3",
+                "galcore_fence point=3 signal_id=4",
+            ]
+        );
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn galcore_requested_on_a_host_without_galcore_is_galcore_not_present() {
+        use composition_fd::galcore;
+        // Never opens a real GPU node from a unit test: only checked when
+        // this host has no galcore node.
+        if Path::new(galcore::DEV_GALCORE).exists() {
+            return;
+        }
+        let (choice, source) = open_source(Requested::Galcore, MOUNTED);
+        assert_eq!(
+            fence_source::source_line(&choice),
+            "FENCE-SOURCE none reason=galcore-not-present"
+        );
+        assert!(source.is_none());
+    }
+}
+
+/// Host tests of the non-kill release paths of [`FenceGuard`]: on each path
+/// that lets the guard run, every fence it created is signalled before the
+/// source is dropped. The fake source here models `galcore`: a fence nobody
+/// signals stays pending forever, and dropping the source releases nothing,
+/// so only the guard's own calls can release. The `pvr-sw` and `galcore`
+/// fake devices are run through the same paths; the state is read just
+/// before the source drops, so the source's own cleanup does not count.
+///
+/// Not covered, and not coverable on a host: SIGKILL, abort and an OOM
+/// kill. The guard does not run on those paths, so no host test says
+/// anything about them.
+#[cfg(test)]
+mod release_path {
+    use super::*;
+    use crate::fence_source::fake_galcore::{self, Sim as GcSim};
+    use crate::fence_source::fake_pvr::{self, Sim as PvrSim};
+    use std::cell::{Cell, RefCell};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Model {
+        created: Vec<u32>,
+        set_to: u32,
+        dropped: bool,
+    }
+
+    /// Releases nothing when dropped.
+    struct NoReleaseOnDrop(Rc<RefCell<Model>>);
+
+    impl FenceSource for NoReleaseOnDrop {
+        fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+            self.0.borrow_mut().created.push(point);
+            fence_badfd::not_sync_file_fd()
+        }
+        fn signal_to(&mut self, point: u32) -> io::Result<()> {
+            let mut m = self.0.borrow_mut();
+            m.set_to = m.set_to.max(point);
+            Ok(())
+        }
+        fn signal_all(&mut self) -> io::Result<()> {
+            let mut m = self.0.borrow_mut();
+            m.set_to = m.created.iter().copied().max().unwrap_or(0).max(m.set_to);
+            Ok(())
+        }
+    }
+
+    impl Drop for NoReleaseOnDrop {
+        fn drop(&mut self) {
+            self.0.borrow_mut().dropped = true;
+        }
+    }
+
+    /// Forwards to `inner`; when dropped, before `inner` is, it records
+    /// what `released` says about the state at that moment.
+    struct Watch {
+        inner: Box<dyn FenceSource>,
+        released: Box<dyn Fn() -> bool>,
+        seen: Rc<Cell<Option<bool>>>,
+    }
+
+    impl FenceSource for Watch {
+        fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+            self.inner.create(point)
+        }
+        fn signal_to(&mut self, point: u32) -> io::Result<()> {
+            self.inner.signal_to(point)
+        }
+        fn signal_all(&mut self) -> io::Result<()> {
+            self.inner.signal_all()
+        }
+    }
+
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            self.seen.set(Some((self.released)()));
+        }
+    }
+
+    type Make = fn() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>);
+
+    fn fake_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let m = Rc::new(RefCell::new(Model::default()));
+        let probe = Rc::clone(&m);
+        (
+            Box::new(NoReleaseOnDrop(m)),
+            Box::new(move || {
+                let m = probe.borrow();
+                !m.created.is_empty()
+                    && m.set_to >= m.created.iter().copied().max().unwrap_or(0)
+                    && !m.dropped
+            }),
+        )
+    }
+
+    fn galcore_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let sim = fake_galcore::new(GcSim::default());
+        let (_, source) = open_galcore_source(|| Ok(fake_galcore::open(&sim)), Box::new(|_| {}));
+        // Unset signals, with the client still open (nothing has closed).
+        (
+            source.expect("a galcore source"),
+            Box::new(move || {
+                let s = sim.borrow();
+                s.orphans().is_empty() && s.closed.is_empty() && !s.signals.is_empty()
+            }),
+        )
+    }
+
+    fn pvr_make() -> (Box<dyn FenceSource>, Box<dyn Fn() -> bool>) {
+        let sim = fake_pvr::new(PvrSim::default());
+        let (_, source) = open_pvr_sw_source(
+            || Ok(Some(std::path::PathBuf::from("/dev/dri/renderD128"))),
+            |_| Ok(fake_pvr::open(&sim)),
+        );
+        // Advanced to the last point, with the timeline still open: a
+        // close would force-complete, which must not be what releases.
+        (
+            source.expect("a pvr-sw source"),
+            Box::new(move || {
+                let s = sim.borrow();
+                let t = &s.timelines[0];
+                !t.closed && !t.fences.is_empty() && t.current + 1 == t.next
+            }),
+        )
+    }
+
+    /// Runs `scenario` on a guard over the source, drops the guard, and
+    /// says whether everything was released before the source dropped. A
+    /// panic of the scenario is caught after the guard has unwound.
+    fn run(
+        make: Make,
+        scenario: impl FnOnce(&mut FenceGuard) -> Result<(), Box<dyn std::error::Error>>,
+    ) -> bool {
+        let (inner, released) = make();
+        let seen = Rc::new(Cell::new(None));
+        let source = Watch {
+            inner,
+            released,
+            seen: Rc::clone(&seen),
+        };
+        let mut guard = FenceGuard::new(Box::new(source));
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let _ = scenario(&mut guard);
+        }));
+        drop(guard);
+        seen.get().expect("the source was dropped")
+    }
+
+    fn three(g: &mut FenceGuard) -> Vec<OwnedFd> {
+        (0..3).map(|_| g.fence().unwrap().1).collect()
+    }
+
+    fn each(check: fn(Make, &str)) {
+        check(fake_make, "no-release fake");
+        check(galcore_make, "galcore fake device");
+        check(pvr_make, "pvr-sw fake device");
+    }
+
+    #[test]
+    fn release_path_normal_scenario_end() {
+        each(|make, what| {
+            // `run_one`: signal up to the last point after the scenario.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.signal(1)?;
+                g.signal(g.last_point())?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_session_end() {
+        each(|make, what| {
+            // `run`: finish at the end, repeatable, nothing signalled before.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.finish()?;
+                g.finish()?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_error_mid_scenario() {
+        each(|make, what| {
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                Err("commit: EINVAL".into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_panic_unwinding_through_the_guard() {
+        each(|make, what| {
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                panic!("scenario bug");
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_guard_drop_with_fences_unsignalled() {
+        each(|make, what| {
+            // Partly signalled, then dropped: the last fence is pending.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                g.signal(1)?;
+                Ok(())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_stop_by_sigterm_or_sigint() {
+        each(|make, what| {
+            // A scenario told to stop ends with `stop::STOPPED`. The
+            // global stop flag is not set (it cannot be cleared again and
+            // would stop the other tests): `hold_for` takes the stop as a
+            // closure, which is how a scenario sees the flag.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                let held = crate::stop::hold_for(60, Duration::from_millis(10), &|| true, |_| {
+                    Ok::<(), String>(())
+                })?;
+                assert!(!held);
+                Err(crate::stop::STOPPED.into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    #[test]
+    fn release_path_a_failed_create_leaves_nothing_pending() {
+        each(|make, what| {
+            // The point of the failed fence is used up; the earlier ones
+            // are released all the same.
+            let ok = run(make, |g| {
+                let _fds = three(g);
+                let _ = g.fence();
+                Err("create a fence".into())
+            });
+            assert!(ok, "{what}");
+        });
+    }
+
+    /// Control: without the guard's drop the fake would leave fences
+    /// pending, so the tests above can fail.
+    #[test]
+    fn release_path_control_the_fake_does_not_release_on_drop() {
+        let m = Rc::new(RefCell::new(Model::default()));
+        {
+            let mut s = NoReleaseOnDrop(Rc::clone(&m));
+            let _fd = s.create(1).unwrap();
+        }
+        let m = m.borrow();
+        assert!(m.dropped);
+        assert_eq!(m.set_to, 0);
+    }
+}
+
+/// `--frame-layers` on the engine with the fake backend: an output with one
+/// plane per CRTC (the primary only, as `imx-drm` on the Armadillo-X2),
+/// whose "kernel" holds a commit until its readiness token signals, as it
+/// waits on an `IN_FENCE_FD`. F1, F2 and F4 are walked with the layers
+/// [`frame_specs`] gives and judged with the scenarios' own judges.
+#[cfg(test)]
+mod frame_layers_tests {
+    use super::*;
+    use composition_core::{
+        BufferInfo, Capabilities, Engine, FormatModifier, Frame, Modifier, OutputCaps, OutputId,
+        PixelFormat, PlaneCaps, Zpos,
+    };
+    use composition_fake::FakeBackend;
+
+    const OUT: OutputId = OutputId(0);
+    const SIZE: Size = Size::new(640, 480);
+    const STEP_MS: u64 = 20;
+    const HOLD_MS: u64 = 500;
+
+    fn plane(id: u32, kind: PlaneKind, zpos: i32) -> PlaneCaps {
+        let mut plane = PlaneCaps {
+            id: PlaneId(id),
+            kind,
+            outputs: 1,
+            zpos: Zpos::Fixed(zpos),
+            ..PlaneCaps::default()
+        };
+        plane
+            .formats
+            .push(FormatModifier::linear(PixelFormat::XRGB8888))
+            .unwrap();
+        plane
+    }
+
+    /// One output with `planes`.
+    fn caps(planes: &[PlaneCaps]) -> Capabilities {
+        let mut caps = Capabilities::default();
+        caps.outputs
+            .push(OutputCaps {
+                id: OUT,
+                size: SIZE,
+                refresh_mhz: 60_000,
+            })
+            .unwrap();
+        for p in planes {
+            caps.planes.push(*p).unwrap();
+        }
+        caps
+    }
+
+    fn primary_only() -> Capabilities {
+        caps(&[plane(31, PlaneKind::Primary, 0)])
+    }
+
+    /// The engine, the fake and frames A and B of `layers`, A not shown yet.
+    struct Rig {
+        e: Engine<FakeBackend>,
+        a: Vec<Layer>,
+        b: Vec<Layer>,
+        now: u64,
+        next_token: u64,
+    }
+
+    impl Rig {
+        fn new(layers: FrameLayers, caps: Capabilities) -> Self {
+            let mut fake = FakeBackend::new(caps);
+            fake.set_waits_for_readiness(true);
+            let mut e = Engine::new(fake);
+            let mut next = 1;
+            let mut frame = |e: &mut Engine<FakeBackend>, bottom, top| {
+                frame_specs(layers, SIZE, bottom, top)
+                    .iter()
+                    .enumerate()
+                    .map(|(i, spec)| {
+                        let buffer = BufferId(next);
+                        next += 1;
+                        let info = BufferInfo {
+                            size: spec.size,
+                            format: PixelFormat::XRGB8888,
+                            modifier: Modifier::LINEAR,
+                        };
+                        e.register_buffer(buffer, info).unwrap();
+                        e.finish_write(buffer).unwrap();
+                        Layer::new(buffer, spec.source, spec.destination, i as i32)
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let a = frame(&mut e, 0x00ff00, 0xff0000);
+            let b = frame(&mut e, 0xffff00, 0x0000ff);
+            e.advance_time(0);
+            Self {
+                e,
+                a,
+                b,
+                now: 0,
+                next_token: 100,
+            }
+        }
+
+        fn buffers(layers: &[Layer]) -> Vec<BufferId> {
+            layers.iter().map(|l| l.buffer).collect()
+        }
+
+        /// One poll period: time passes, a vertical blank, the events.
+        fn period(&mut self, events: &mut Timed) {
+            self.now += STEP_MS;
+            self.e.advance_time(self.now);
+            self.e.backend_mut().vsync();
+            while let Some(event) = self.e.poll_event().unwrap() {
+                events.push((self.now * 1_000_000, event));
+            }
+        }
+
+        fn run_for(&mut self, ms: u64) -> Timed {
+            let mut events = Timed::new();
+            let end = self.now + ms;
+            while self.now < end {
+                self.period(&mut events);
+            }
+            events
+        }
+
+        /// Frame A, unfenced, presented and latched; returns its plan.
+        fn show_a(&mut self) -> Plan {
+            for l in self.a.clone() {
+                let _ = self.e.begin_write(l.buffer);
+                let _ = self.e.finish_write(l.buffer);
+            }
+            let frame = Frame {
+                output: OUT,
+                layers: &self.a,
+            };
+            let plan = self.e.validate(&frame).unwrap();
+            let a = self.e.commit(&frame, &plan).unwrap();
+            let events = self.run_for(STEP_MS);
+            assert!(presented(&events, a).is_some(), "frame A shown");
+            plan
+        }
+
+        /// Frame B with every buffer pending on a new token, committed as
+        /// `commit_with_token` does.
+        fn commit_b(&mut self) -> (SubmissionId, ReadyToken) {
+            let token = ReadyToken(self.next_token);
+            self.next_token += 1;
+            for l in self.b.clone() {
+                self.e.begin_write(l.buffer).unwrap();
+                self.e.finish_write_pending(l.buffer, token).unwrap();
+            }
+            let frame = Frame {
+                output: OUT,
+                layers: &self.b,
+            };
+            let plan = self.e.validate(&frame).unwrap();
+            let submission = self.e.commit(&frame, &plan).unwrap();
+            (submission, token)
+        }
+
+        fn signal(&mut self, token: ReadyToken) -> Timed {
+            self.e.backend_mut().signal_token(token);
+            let events = self.run_for(STEP_MS);
+            self.e.readiness_signalled(token);
+            events
+        }
+
+        fn kinds(&self, plan: &Plan) -> Vec<(u32, PlaneKind)> {
+            let caps = self.e.capabilities();
+            planes_of(plan)
+                .into_iter()
+                .map(|id| {
+                    let kind = caps
+                        .planes
+                        .iter()
+                        .find(|p| p.id == PlaneId(id))
+                        .unwrap()
+                        .kind;
+                    (id, kind)
+                })
+                .collect()
+        }
+
+        /// What the fake scans out now.
+        fn scanout(&self) -> Vec<BufferId> {
+            self.e
+                .backend()
+                .scanout(OUT)
+                .unwrap_or(&[])
+                .iter()
+                .map(|p| p.buffer)
+                .collect()
+        }
+    }
+
+    #[test]
+    fn the_default_stays_two_layers_on_the_two_planes_geometry() {
+        let fo = FenceOptions::default();
+        assert_eq!(fo.frame_layers, FrameLayers::Two);
+        assert_eq!(FrameLayers::default(), FrameLayers::Two);
+        let specs = frame_specs(fo.frame_layers, SIZE, 1, 2);
+        // The geometry `setup` drew before the option existed.
+        let whole = Rect::new(0, 0, 640, 480);
+        let top = Rect::new(0, 0, 320, 240);
+        assert_eq!(
+            specs,
+            vec![
+                LayerSpec {
+                    size: SIZE,
+                    ops: vec![Op::Fill {
+                        rect: whole,
+                        colour: 1
+                    }],
+                    source: whole,
+                    destination: whole,
+                },
+                LayerSpec {
+                    size: Size::new(320, 240),
+                    ops: vec![Op::Fill {
+                        rect: top,
+                        colour: 2
+                    }],
+                    source: top,
+                    destination: Rect::new(160, 120, 320, 240),
+                },
+            ]
+        );
+        // Two layers never block, and every scenario keeps two.
+        assert_eq!(
+            blocked_by_frame_layers(FrameLayers::Two, &[(1, PlaneKind::Overlay)]),
+            None
+        );
+        for (name, _) in SCENARIOS {
+            assert_eq!(FrameLayers::Two.for_scenario(name), FrameLayers::Two);
+        }
+    }
+
+    #[test]
+    fn one_layer_draws_the_same_picture_in_one_full_screen_buffer() {
+        let specs = frame_specs(FrameLayers::One, SIZE, 1, 2);
+        let whole = Rect::new(0, 0, 640, 480);
+        assert_eq!(
+            specs,
+            vec![LayerSpec {
+                size: SIZE,
+                ops: vec![
+                    Op::Fill {
+                        rect: whole,
+                        colour: 1
+                    },
+                    Op::Fill {
+                        rect: Rect::new(160, 120, 320, 240),
+                        colour: 2
+                    },
+                ],
+                source: whole,
+                destination: whole,
+            }]
+        );
+        assert_eq!(FrameLayers::One.count(), 1);
+        assert_eq!(FrameLayers::Two.count(), 2);
+        assert_eq!(FrameLayers::parse("1"), Ok(FrameLayers::One));
+        assert_eq!(FrameLayers::parse("2"), Ok(FrameLayers::Two));
+        assert!(FrameLayers::parse("3")
+            .unwrap_err()
+            .contains("expected 1 or 2"));
+    }
+
+    #[test]
+    fn only_f1_f2_and_f4_take_one_layer_f3a_and_f3b_keep_two() {
+        for name in ["fence-hold", "fence-signal", "fence-timeout"] {
+            assert_eq!(FrameLayers::One.for_scenario(name), FrameLayers::One);
+        }
+        for name in ["fence-error", "fence-badfd"] {
+            assert_eq!(FrameLayers::One.for_scenario(name), FrameLayers::Two);
+        }
+    }
+
+    #[test]
+    fn two_layers_find_no_plan_with_one_plane_and_one_layer_does() {
+        // What the X2 showed (NoPlane for layer 1), on the fake.
+        let mut two = Rig::new(FrameLayers::Two, primary_only());
+        let frame = Frame {
+            output: OUT,
+            layers: &two.a,
+        };
+        let error = two.e.validate(&frame).unwrap_err();
+        assert!(describe(&error).contains("NoPlane"), "{error:?}");
+        let mut one = Rig::new(FrameLayers::One, primary_only());
+        let plan = one.show_a();
+        let kinds = one.kinds(&plan);
+        assert_eq!(kinds, vec![(31, PlaneKind::Primary)]);
+        assert_eq!(blocked_by_frame_layers(FrameLayers::One, &kinds), None);
+    }
+
+    #[test]
+    fn one_layer_is_blocked_off_the_primary_plane() {
+        let blocked = |assigned: &[(u32, PlaneKind)]| match blocked_by_frame_layers(
+            FrameLayers::One,
+            assigned,
+        ) {
+            Some(Verdict::Blocked(reason)) => reason,
+            other => panic!("not blocked: {other:?}"),
+        };
+        let reason = blocked(&[(40, PlaneKind::Overlay)]);
+        assert!(
+            reason.contains("not on the primary plane (plane 40 is Overlay)"),
+            "{reason}"
+        );
+        assert!(blocked(&[]).contains("on 0 planes"));
+        assert!(
+            blocked(&[(31, PlaneKind::Primary), (40, PlaneKind::Overlay)]).contains("on 2 planes")
+        );
+        // The planner of a fake whose only plane for a full-screen layer is
+        // an overlay puts it there: the scenario is BLOCKED, not run.
+        let mut rig = Rig::new(FrameLayers::One, caps(&[plane(40, PlaneKind::Overlay, 1)]));
+        let plan = rig.show_a();
+        let kinds = rig.kinds(&plan);
+        assert!(matches!(
+            blocked_by_frame_layers(FrameLayers::One, &kinds),
+            Some(Verdict::Blocked(_))
+        ));
+    }
+
+    #[test]
+    fn one_layer_f1_b_is_not_latched_in_the_hold_and_is_after_the_signal() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let b_buffers = Rig::buffers(&rig.b);
+        let (b, token) = rig.commit_b();
+        let held = rig.run_for(HOLD_MS);
+        let obs = HoldObservation {
+            b_latched: presented(&held, b).is_some(),
+            b_presented: presented(&held, b).is_some(),
+            a_released: any_released(&held, &a_buffers),
+        };
+        assert!(!dropped(&held, b));
+        assert_eq!(
+            rig.scanout(),
+            a_buffers,
+            "A on the primary plane in the hold"
+        );
+        let verdict = fence_judge::judge_hold(HOLD_MS, obs);
+        assert!(matches!(verdict, Verdict::Pass(_)), "{verdict:?}");
+        let after = rig.signal(token);
+        assert!(presented(&after, b).is_some(), "B latched after the signal");
+        assert!(released(&after, &a_buffers).is_some());
+        assert_eq!(
+            rig.scanout(),
+            b_buffers,
+            "the fenced buffer on the primary plane"
+        );
+    }
+
+    #[test]
+    fn one_layer_f1_fails_when_the_fence_is_not_waited_for() {
+        // A "kernel" that ignores the fence: B latches in the hold, F1 FAILs.
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let (b, token) = rig.commit_b();
+        rig.e.backend_mut().signal_token(token);
+        let held = rig.run_for(HOLD_MS);
+        let obs = HoldObservation {
+            b_latched: presented(&held, b).is_some(),
+            b_presented: presented(&held, b).is_some(),
+            a_released: any_released(&held, &a_buffers),
+        };
+        assert!(matches!(
+            fence_judge::judge_hold(HOLD_MS, obs),
+            Verdict::Fail(_)
+        ));
+    }
+
+    #[test]
+    fn one_layer_f2_every_repetition_latches_after_its_signal_in_order() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let a_buffers = Rig::buffers(&rig.a);
+        let (mut submitted, mut latched, mut violations) = (1u64, 1u64, 0u64);
+        let mut samples = Vec::new();
+        for rep in 1..=5 {
+            if rep > 1 {
+                rig.show_a();
+                submitted += 1;
+                latched += 1;
+            }
+            let (b, token) = rig.commit_b();
+            submitted += 1;
+            let before = rig.run_for(PRE_SIGNAL_MS);
+            if presented(&before, b).is_some() {
+                violations += 1;
+            }
+            let t_signal = rig.now * 1_000_000;
+            let after = rig.signal(token);
+            let seen = presented(&after, b).expect("B presented after the signal");
+            latched += 1;
+            samples.push(SignalSample {
+                t_signal_ns: t_signal,
+                flip_ns: seen,
+                presented_ns: seen,
+                a_released_ns: released(&after, &a_buffers).expect("A released"),
+            });
+        }
+        let report = fence_judge::judge_signal(&samples, submitted, latched, 0, violations);
+        assert!(matches!(report.verdict, Verdict::Pass(_)), "{report:?}");
+        assert_eq!(report.latency.map(|l| l.n), Some(5));
+    }
+
+    /// One F4 run as `timeout_run` makes it, with the latch timeout at
+    /// `latch_ms`.
+    fn f4_run(rig: &mut Rig, rep: u32, latch_ms: u64) -> Verdict {
+        if rep > 1 {
+            rig.show_a();
+        }
+        rig.e.set_latch_timeout(Some(latch_ms));
+        let (b, token) = rig.commit_b();
+        let held = rig.run_for(HOLD_MS);
+        let after = rig.signal(token);
+        rig.e.set_latch_timeout(None);
+        assert!(presented(&held, b).is_none(), "B latched in the hold");
+        fence_judge::judge_timeout(TimeoutObservation {
+            timeout_reported: timed_out(&held, b),
+            stayed_pending: !dropped(&held, b),
+            latched_after_signal: presented(&after, b).is_some(),
+            second_timeout: timed_out(&after, b),
+        })
+    }
+
+    #[test]
+    fn one_layer_f4_waits_on_the_fence_below_and_above_the_latch_timeout() {
+        let mut rig = Rig::new(FrameLayers::One, primary_only());
+        rig.show_a();
+        let below = f4_run(&mut rig, 1, HOLD_MS / 2);
+        let Verdict::Pass(reason) = below else {
+            panic!("below: {below:?}");
+        };
+        assert!(reason.contains("timeout_reported=yes"), "{reason}");
+        let above = f4_run(&mut rig, 2, HOLD_MS * 2);
+        let Verdict::Pass(reason) = above else {
+            panic!("above: {above:?}");
+        };
+        assert!(reason.contains("timeout_reported=no"), "{reason}");
     }
 }

@@ -51,6 +51,35 @@
 //! It cannot end a fence with an error on purpose. The safe half is here,
 //! against the [`KcpuDevice`] trait; the raw uAPI is in
 //! `composition_fd::kbase`.
+//!
+//! A sixth source, asked for by name with `--fence-source pvr-sw`, is the
+//! TI `img-rogue` driver `pvrsrvkm` of the Verdin AM62P ([`PvrSwSource`],
+//! `docs/fences/vendor-gpu-fence-sources-design.md` §3). **Its fences are
+//! software counting fences on a `pvrsrvkm` software timeline, not GPU job
+//! fences**: no GPU job, firmware command or Services connection takes
+//! part. The kernel picks each fence's point (1, 2, ...), the harness
+//! advances the timeline one step per `SW_SYNC_INC`, and closing the
+//! timeline's fd signals every fence still pending. No timer ends a fence,
+//! so there is no hold limit, and it cannot end a fence with an error. The
+//! safe half is here, against the [`PvrSwDevice`] trait; the raw uAPI is in
+//! `composition_fd::pvr`.
+//!
+//! A seventh source, asked for by name with `--fence-source galcore`, is the
+//! Vivante `galcore` driver of the Armadillo-X2 (NXP 6.4.11) and the
+//! STM32MP257F-DK (ST 6.4.21) ([`GalcoreSource`],
+//! `docs/fences/vendor-gpu-fence-sources-design.md` §4, §5). **Its fences
+//! are native fences on galcore user signals that the harness sets from the
+//! CPU, not GPU job fences**: no GPU job and no command buffer take part.
+//! Each point gets a fresh user signal and its one native fence, made while
+//! the signal is unset; a signal sets, then destroys, the signal. No timer
+//! ends a fence, so there is no hold limit, and it cannot end a fence with
+//! an error. **It is not crash-safe**: closing `/dev/galcore` does not
+//! signal a fence whose signal is unset, so a killed holder leaves orphaned
+//! fences; every create prints a `galcore_fence point=<p> signal_id=<id>`
+//! record, and `drm-harness galcore-release --signal-id <id>...` sets those
+//! ids from a second process ([`run_galcore_release`]). The safe half is
+//! here, against the [`GalcoreDevice`] trait; the raw uAPI is in
+//! `composition_fd::galcore`.
 
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -65,6 +94,8 @@ pub enum Requested {
     Panthor,
     V3d,
     KbaseKcpu,
+    PvrSw,
+    Galcore,
     None,
 }
 
@@ -78,9 +109,11 @@ impl Requested {
             "panthor" => Ok(Self::Panthor),
             "v3d" => Ok(Self::V3d),
             "kbase-kcpu" => Ok(Self::KbaseKcpu),
+            "pvr-sw" => Ok(Self::PvrSw),
+            "galcore" => Ok(Self::Galcore),
             "none" => Ok(Self::None),
             other => Err(format!(
-                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none, got '{other}'"
+                "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none, got '{other}'"
             )),
         }
     }
@@ -112,6 +145,8 @@ pub enum Choice {
     Panthor,
     V3d,
     KbaseKcpu,
+    PvrSw,
+    Galcore,
     None { reason: String },
 }
 
@@ -124,7 +159,9 @@ fn none(reason: impl Into<String>) -> Choice {
 /// Picks the `sw_sync` source (for [`Requested::Vgem`] see
 /// [`choose_vgem`], for [`Requested::Panthor`] [`choose_panthor`], for
 /// [`Requested::V3d`] [`choose_v3d`], for [`Requested::KbaseKcpu`]
-/// [`choose_kbase`]). No mount or configuration change is ever implied: an
+/// [`choose_kbase`], for [`Requested::PvrSw`] [`choose_pvr_sw`], for
+/// [`Requested::Galcore`] [`choose_galcore`]). No mount or configuration
+/// change is ever implied: an
 /// unavailable sw_sync gives `None` with the reason, also when explicitly
 /// requested.
 pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> Choice {
@@ -142,6 +179,12 @@ pub fn choose(requested: Requested, debugfs_mounted: bool, node: NodeState) -> C
     }
     if requested == Requested::KbaseKcpu {
         return none("kbase-kcpu-not-tried");
+    }
+    if requested == Requested::PvrSw {
+        return none("pvr-sw-not-tried");
+    }
+    if requested == Requested::Galcore {
+        return none("galcore-not-tried");
     }
     if !debugfs_mounted {
         return none("debugfs-not-mounted");
@@ -267,6 +310,8 @@ pub fn source_line(choice: &Choice) -> String {
         Choice::Panthor => "FENCE-SOURCE panthor reason=opened".to_string(),
         Choice::V3d => "FENCE-SOURCE v3d reason=opened".to_string(),
         Choice::KbaseKcpu => "FENCE-SOURCE kbase-kcpu reason=opened".to_string(),
+        Choice::PvrSw => "FENCE-SOURCE pvr-sw reason=opened".to_string(),
+        Choice::Galcore => "FENCE-SOURCE galcore reason=opened".to_string(),
         Choice::None { reason } => format!("FENCE-SOURCE none reason={reason}"),
     }
 }
@@ -302,7 +347,8 @@ pub trait FenceSource {
     /// A line printed right after `FENCE-SOURCE <name> reason=opened` that
     /// says how the source was set up; `None` (the default: `sw_sync`,
     /// `vgem`, `panthor`) prints nothing (`V3D-SOURCE ...` for `v3d`,
-    /// `KBASE-SOURCE ...` for `kbase-kcpu`).
+    /// `KBASE-SOURCE ...` for `kbase-kcpu`, `PVR-SW-SOURCE ...` for
+    /// `pvr-sw`, `GALCORE-SOURCE ...` for `galcore`).
     fn info_line(&self) -> Option<String> {
         None
     }
@@ -2233,6 +2279,1196 @@ pub(crate) mod fake_kbase {
     }
 }
 
+// --- pvr-sw (docs/fences/vendor-gpu-fence-sources-design.md §3, §8.1) ---
+
+/// How long the self-test at open checks that a fresh fence is still
+/// pending (a harness choice, as the kbase and v3d ones).
+pub const PVR_SW_SELF_TEST_HOLD: Duration = Duration::from_millis(50);
+
+/// How long the self-test at open gives a fence to signal after its INC.
+/// The kernel signals inside the ioctl (design §3.4, `read from source`),
+/// so this only covers scheduling (a harness choice; the real time is
+/// `release_ms`, not measured before the first board run).
+pub const PVR_SW_RELEASE_WAIT: Duration = Duration::from_millis(100);
+
+/// What looking for, opening and self-testing the `pvrsrvkm` render node
+/// gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PvrSwState {
+    /// No render node whose driver is `pvrsrvkm`.
+    NotPresent,
+    /// Looking for the node failed (sysfs could not be read).
+    LookupError(io::ErrorKind),
+    /// Opening the node failed; `PermissionDenied` has its own reason.
+    OpenError(io::ErrorKind),
+    /// `SRVKM_INIT{SYNC}` or `FORCE_SW_ONLY` answered `ENOTTY` or `EINVAL`:
+    /// the module has no native sync (design §8.1).
+    NoNativeSync,
+    /// A setup step failed otherwise (`sync-init`, `force-sw-only`,
+    /// `create`, `inc`).
+    SetupFailed(composition_fd::pvr::SetupStep),
+    /// The self-test failed: `hold`, `release` or `status`.
+    SelfTestFailed(&'static str),
+    /// The node opened and the self-test held, released and signalled a
+    /// fence.
+    Opened,
+}
+
+/// Picks the `pvr-sw` source. Every state but [`PvrSwState::Opened`] is no
+/// source, with the reason of design §8.1; nothing is loaded, mounted or
+/// configured to make one.
+pub fn choose_pvr_sw(state: PvrSwState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        PvrSwState::Opened => Choice::PvrSw,
+        PvrSwState::NotPresent => none("pvr-sw-not-present"),
+        PvrSwState::LookupError(k) => none(format!("pvr-sw-lookup-failed-{}", kind(k))),
+        PvrSwState::OpenError(io::ErrorKind::PermissionDenied) => none("pvr-sw-permission-denied"),
+        PvrSwState::OpenError(k) => none(format!("pvr-sw-open-failed-{}", kind(k))),
+        PvrSwState::NoNativeSync => none("pvr-sw-no-native-sync"),
+        PvrSwState::SetupFailed(step) => none(format!("pvr-sw-setup-failed-{}", step.as_str())),
+        PvrSwState::SelfTestFailed(what) => none(format!("pvr-sw-self-test-failed-{what}")),
+    }
+}
+
+/// Looks for the `pvrsrvkm` render node with `find` and opens it with
+/// `open` (on the board [`open_pvr_sw_device`] and the self-test); never
+/// loads, mounts or configures anything. Returns the choice and, if it
+/// opened, what `open` gave.
+pub fn open_pvr_sw<S>(
+    find: impl FnOnce() -> io::Result<Option<std::path::PathBuf>>,
+    open: impl FnOnce(&std::path::Path) -> Result<S, PvrSwState>,
+) -> (Choice, Option<S>) {
+    let state = match find() {
+        Ok(None) => PvrSwState::NotPresent,
+        Err(e) => PvrSwState::LookupError(e.kind()),
+        Ok(Some(path)) => match open(&path) {
+            Ok(device) => return (choose_pvr_sw(PvrSwState::Opened), Some(device)),
+            // An opener that says "opened" without a device is no source.
+            Err(PvrSwState::Opened) => PvrSwState::NotPresent,
+            Err(state) => state,
+        },
+    };
+    (choose_pvr_sw(state), None)
+}
+
+/// The state a failed step of [`composition_fd::pvr::SwTimeline`] stops at:
+/// `open` is `pvr-sw-permission-denied` or `pvr-sw-open-failed-<kind>`,
+/// `ENOTTY`/`EINVAL` at `sync-init` or `force-sw-only` is
+/// [`PvrSwState::NoNativeSync`], every other failure
+/// [`PvrSwState::SetupFailed`] with its step.
+pub fn pvr_sw_state_of(error: &composition_fd::pvr::SetupError) -> PvrSwState {
+    use composition_fd::pvr::SetupStep as S;
+    match error.step {
+        S::Open => PvrSwState::OpenError(error.source.kind()),
+        _ if error.is_no_native_sync() => PvrSwState::NoNativeSync,
+        step => PvrSwState::SetupFailed(step),
+    }
+}
+
+/// One `pvrsrvkm` software timeline (design §3.2): the real
+/// [`composition_fd::pvr::SwTimeline`] on the board, a fake in the tests.
+/// Dropping it closes its fd, which signals every fence still pending on
+/// it (`L/pvr_sync_file.c:200-233`, `read from source`).
+pub trait PvrSwDevice {
+    /// `SW_SYNC_CREATE_FENCE`: the point the kernel gave the new fence (the
+    /// timeline's next value, from 1) and its `sync_file`.
+    fn create(&mut self) -> io::Result<(u64, OwnedFd)>;
+    /// `SW_SYNC_INC`: advances the timeline by one and returns the new
+    /// current value. With nothing pending the kernel answers `EPERM` and
+    /// logs a `pr_err`, so the source never calls it then.
+    fn inc(&mut self) -> io::Result<u64>;
+    /// Waits up to `wait` for `fence` to end and returns its `sync_file`
+    /// status (1 signalled, negative an error, 0 still pending). The default
+    /// polls the fd and reads the status with
+    /// `composition_fd::sync_file::file_info`.
+    fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<i32> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        Ok(composition_fd::sync_file::file_info(fence)?.status)
+    }
+}
+
+impl PvrSwDevice for composition_fd::pvr::SwTimeline {
+    fn create(&mut self) -> io::Result<(u64, OwnedFd)> {
+        composition_fd::pvr::SwTimeline::create(self)
+    }
+    fn inc(&mut self) -> io::Result<u64> {
+        composition_fd::pvr::SwTimeline::inc(self)
+    }
+}
+
+/// Opens one software timeline on the `pvrsrvkm` render node `path`
+/// ([`composition_fd::pvr::SwTimeline::open`]: a fresh fd, read-write,
+/// `SRVKM_INIT{SYNC}`, `FORCE_SW_ONLY`). The opener the board's
+/// `--fence-source pvr-sw` hands to [`PvrSwSource::self_tested`], once for
+/// the source and once for the self-test (`crate::fences::open_pvr_sw_source`).
+pub fn open_pvr_sw_device(
+    path: &std::path::Path,
+) -> Result<composition_fd::pvr::SwTimeline, PvrSwState> {
+    composition_fd::pvr::SwTimeline::open(path).map_err(|e| pvr_sw_state_of(&e))
+}
+
+/// The self-test at open (design §8.1), on a timeline of its own: one fence
+/// must be the timeline's point 1, still pending after
+/// [`PVR_SW_SELF_TEST_HOLD`], and after one INC (which must report 1) end
+/// with status 1 within [`PVR_SW_RELEASE_WAIT`]. Returns the time from just
+/// before the INC to the status read. The caller closes the timeline. A
+/// create that fails is `pvr-sw-setup-failed-create`; a wrong point or a
+/// fence that is not pending is `hold`, an INC that fails or reports
+/// another value or a fence still pending after it is `release`, and an
+/// error status or a status that cannot be read is `status`.
+pub fn pvr_sw_self_test<D: PvrSwDevice>(timeline: &mut D) -> Result<Duration, PvrSwState> {
+    use composition_fd::pvr::SetupStep;
+    let (point, fence) = timeline
+        .create()
+        .map_err(|_| PvrSwState::SetupFailed(SetupStep::Create))?;
+    if point != 1 {
+        return Err(PvrSwState::SelfTestFailed("hold"));
+    }
+    match timeline.wait_fence(fence.as_fd(), PVR_SW_SELF_TEST_HOLD) {
+        Ok(0) => {}
+        Ok(1) => return Err(PvrSwState::SelfTestFailed("hold")),
+        Ok(_) | Err(_) => return Err(PvrSwState::SelfTestFailed("status")),
+    }
+    let start = Instant::now();
+    match timeline.inc() {
+        Ok(1) => {}
+        Ok(_) | Err(_) => return Err(PvrSwState::SelfTestFailed("release")),
+    }
+    match timeline.wait_fence(fence.as_fd(), PVR_SW_RELEASE_WAIT) {
+        Ok(1) => Ok(start.elapsed()),
+        Ok(0) => Err(PvrSwState::SelfTestFailed("release")),
+        Ok(_) | Err(_) => Err(PvrSwState::SelfTestFailed("status")),
+    }
+}
+
+/// `pvrsrvkm` software-timeline fences as a [`FenceSource`] (design §3.3,
+/// §3.4). **A software counting fence, not a GPU job fence.**
+///
+/// One timeline per source, so the kernel's points are the harness's:
+/// `create(p)` makes the next fence and checks that the kernel gave it `p`
+/// (`InvalidData` otherwise; the fence made is dropped, pending, and the
+/// timeline passes it later). `signal_to(p)` runs INC while the timeline is
+/// below `p`, never past the last point made (an INC with nothing pending
+/// is the kernel's `EPERM` and `pr_err`), and keeps the current value from
+/// INC's reply. [`FenceSource::signal_all`] runs INC to the last point
+/// made, and may run any number of times. Dropping the source closes the
+/// timeline's fd, and the kernel then signals whatever is still pending.
+///
+/// No timer ends a fence ([`FenceSource::hold_limit_ms`] is `None`) and it
+/// cannot end a fence with an error ([`FenceSource::fail`] is the default
+/// `Ok(None)`): F3a stays BLOCKED.
+pub struct PvrSwSource<D: PvrSwDevice> {
+    timeline: D,
+    /// The timeline's current value, as INC last reported it.
+    current: u64,
+    /// The highest point the kernel gave a fence on this timeline.
+    created: u64,
+    /// The point the first fence of this source gets.
+    first_point: u64,
+    /// The self-test's INC-to-status time.
+    release: Duration,
+}
+
+impl<D: PvrSwDevice> PvrSwSource<D> {
+    /// A source on a fresh `timeline` (current value 0, first point 1) with
+    /// the self-test's `release` time; no self-test (the tests).
+    pub fn new(timeline: D, release: Duration) -> Self {
+        Self {
+            timeline,
+            current: 0,
+            created: 0,
+            first_point: 1,
+            release,
+        }
+    }
+
+    /// Opens the source's timeline with `open`, then a second one with
+    /// `open` for the self-test ([`pvr_sw_self_test`]), which is closed
+    /// before this returns (closing signals its fence). The source's own
+    /// timeline is never touched by the self-test, so its first point stays
+    /// 1. The state the open or the self-test stops at, or the source.
+    pub fn self_tested(
+        mut open: impl FnMut() -> Result<D, PvrSwState>,
+    ) -> Result<Self, PvrSwState> {
+        let timeline = open()?;
+        let release = {
+            let mut test = open()?;
+            pvr_sw_self_test(&mut test)?
+        };
+        Ok(Self::new(timeline, release))
+    }
+
+    /// The timeline's current value as last reported.
+    #[cfg(test)]
+    pub fn current(&self) -> u64 {
+        self.current
+    }
+
+    /// Runs INC until the timeline reaches `target`, which must not be past
+    /// the last point made.
+    fn advance_to(&mut self, target: u64) -> io::Result<()> {
+        while self.current < target {
+            let value = self.timeline.inc()?;
+            if value <= self.current {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "pvr-sw: INC reported {value}, not past the current value {}",
+                        self.current
+                    ),
+                ));
+            }
+            self.current = value;
+        }
+        Ok(())
+    }
+}
+
+impl<D: PvrSwDevice> FenceSource for PvrSwSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        let (index, fd) = self.timeline.create()?;
+        // The kernel made this point whatever was asked: teardown passes it.
+        self.created = self.created.max(index);
+        if index != u64::from(point) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "pvr-sw: the kernel gave point {index} where {point} was asked for (the \
+                     timeline picks its points; they must stay dense from 1)"
+                ),
+            ));
+        }
+        Ok(fd)
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.advance_to(u64::from(point).min(self.created))
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.advance_to(self.created)
+    }
+
+    fn info_line(&self) -> Option<String> {
+        Some(pvr_sw_info_line(self.first_point, self.release))
+    }
+}
+
+/// The `PVR-SW-SOURCE` line printed after `FENCE-SOURCE pvr-sw
+/// reason=opened` (design §8.1): the first point of the source's timeline
+/// and the self-test's INC-to-status time.
+pub fn pvr_sw_info_line(first_point: u64, release: Duration) -> String {
+    format!(
+        "PVR-SW-SOURCE first_point={first_point} release_ms={:.3}",
+        release.as_secs_f64() * 1e3
+    )
+}
+
+/// A simulated `pvrsrvkm` driver for the host tests of [`PvrSwSource`]:
+/// every [`fake_pvr::FakePvr`] is one timeline of the shared
+/// [`fake_pvr::Sim`]; fences are one end of a socket pair each, told apart
+/// by inode, and follow the kernel's counting rules (design §3.3): points
+/// from `first_index`, INC by one, `EPERM` with nothing pending, every fence
+/// signalled when its timeline closes.
+#[cfg(test)]
+pub(crate) mod fake_pvr {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    pub const EPERM: i32 = 1;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Call {
+        /// Timeline `t` opened.
+        Open(usize),
+        /// Timeline `t` made a fence at this point.
+        Create(usize, u64),
+        /// Timeline `t` advanced to this value.
+        Inc(usize, u64),
+        /// INC refused with `EPERM` (nothing pending): must never happen.
+        IncRefused(usize),
+        /// Timeline `t` closed.
+        Close(usize),
+    }
+
+    pub struct Timeline {
+        pub next: u64,
+        pub current: u64,
+        pub closed: bool,
+        /// Fences: inode and point.
+        pub fences: Vec<(u64, u64)>,
+    }
+
+    pub struct Sim {
+        pub calls: Vec<Call>,
+        pub timelines: Vec<Timeline>,
+        /// The point the first fence of a timeline gets (1 in the kernel).
+        pub first_index: u64,
+        /// `create` fails with this errno.
+        pub fail_create: Option<i32>,
+        /// `inc` fails with this errno.
+        pub fail_inc: Option<i32>,
+        /// INC reports this value instead of the new current value.
+        pub inc_reports: Option<u64>,
+        /// INC advances but its fences are not seen to signal.
+        pub inc_unseen: bool,
+        /// Fences read as signalled from the start.
+        pub signals_at_once: bool,
+        /// A signalled fence reads this status instead of 1.
+        pub end_status: i32,
+    }
+
+    impl Default for Sim {
+        fn default() -> Self {
+            Self {
+                calls: Vec::new(),
+                timelines: Vec::new(),
+                first_index: 1,
+                fail_create: None,
+                fail_inc: None,
+                inc_reports: None,
+                inc_unseen: false,
+                signals_at_once: false,
+                end_status: 1,
+            }
+        }
+    }
+
+    impl Sim {
+        /// Whether fence `ino` reads as signalled.
+        pub fn signalled(&self, ino: u64) -> Option<bool> {
+            self.timelines.iter().find_map(|t| {
+                t.fences
+                    .iter()
+                    .find(|(i, _)| *i == ino)
+                    .map(|(_, p)| t.closed || *p <= t.current)
+            })
+        }
+        /// Timelines not closed.
+        pub fn open_timelines(&self) -> Vec<usize> {
+            (0..self.timelines.len())
+                .filter(|&t| !self.timelines[t].closed)
+                .collect()
+        }
+    }
+
+    /// One open timeline of the simulated driver.
+    pub struct FakePvr {
+        pub sim: Rc<RefCell<Sim>>,
+        pub id: usize,
+    }
+
+    /// The simulated driver; [`open`] opens timelines on it.
+    pub fn new(sim: Sim) -> Rc<RefCell<Sim>> {
+        Rc::new(RefCell::new(sim))
+    }
+
+    /// Opens a new timeline (`SwTimeline::open`).
+    pub fn open(sim: &Rc<RefCell<Sim>>) -> FakePvr {
+        let mut s = sim.borrow_mut();
+        let id = s.timelines.len();
+        let next = s.first_index;
+        s.timelines.push(Timeline {
+            next,
+            current: next - 1,
+            closed: false,
+            fences: Vec::new(),
+        });
+        s.calls.push(Call::Open(id));
+        FakePvr {
+            sim: Rc::clone(sim),
+            id,
+        }
+    }
+
+    pub fn ino(fd: BorrowedFd<'_>) -> u64 {
+        rustix::fs::fstat(fd).expect("fstat").st_ino
+    }
+
+    impl Drop for FakePvr {
+        fn drop(&mut self) {
+            let mut s = self.sim.borrow_mut();
+            // The last close force-completes every pending fence.
+            s.timelines[self.id].closed = true;
+            s.calls.push(Call::Close(self.id));
+        }
+    }
+
+    impl PvrSwDevice for FakePvr {
+        fn create(&mut self) -> io::Result<(u64, OwnedFd)> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(errno) = s.fail_create {
+                return Err(io::Error::from_raw_os_error(errno));
+            }
+            let (fd, _) = std::os::unix::net::UnixStream::pair()?;
+            let fd = OwnedFd::from(fd);
+            let t = &mut s.timelines[self.id];
+            let point = t.next;
+            t.next += 1;
+            t.fences.push((ino(fd.as_fd()), point));
+            s.calls.push(Call::Create(self.id, point));
+            Ok((point, fd))
+        }
+        fn inc(&mut self) -> io::Result<u64> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(errno) = s.fail_inc {
+                return Err(io::Error::from_raw_os_error(errno));
+            }
+            let t = &mut s.timelines[self.id];
+            if t.current == t.next - 1 {
+                s.calls.push(Call::IncRefused(self.id));
+                return Err(io::Error::from_raw_os_error(EPERM));
+            }
+            t.current += 1;
+            let value = t.current;
+            s.calls.push(Call::Inc(self.id, value));
+            Ok(s.inc_reports.unwrap_or(value))
+        }
+        fn wait_fence(&self, fence: BorrowedFd<'_>, _wait: Duration) -> io::Result<i32> {
+            let s = self.sim.borrow();
+            let signalled = s
+                .signalled(ino(fence))
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            if s.signals_at_once || (signalled && !s.inc_unseen) {
+                Ok(s.end_status)
+            } else {
+                Ok(0)
+            }
+        }
+    }
+}
+
+// --- galcore (docs/fences/vendor-gpu-fence-sources-design.md §4, §5, §8.2, §8.5) ---
+
+/// How long the self-test at open checks that a fresh fence is still
+/// pending (a harness choice, as the pvr-sw, kbase and v3d ones).
+pub const GALCORE_SELF_TEST_HOLD: Duration = Duration::from_millis(50);
+
+/// How long the self-test at open gives a fence to signal after its signal
+/// was set. The kernel signals inside the ioctl (design §4.4, `read from
+/// source`), so this only covers scheduling (a harness choice; the real
+/// time is `release_ms`, not measured before the first board run).
+pub const GALCORE_RELEASE_WAIT: Duration = Duration::from_millis(100);
+
+/// What opening, probing and self-testing `/dev/galcore` gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GalcoreState {
+    /// `/dev/galcore` does not exist.
+    NotPresent,
+    /// Opening the node failed otherwise; `PermissionDenied` (the X2's node
+    /// is root only) has its own reason.
+    OpenError(io::ErrorKind),
+    /// The `VERSION` probe matched neither known ABI (design §5.3).
+    AbiUnknown,
+    /// `CREATE_NATIVE_FENCE` answered a non-OK status.
+    NoNativeFence,
+    /// Another step failed (`version`, `hw-type`, `create`,
+    /// `native-fence`, `signal`, `destroy`).
+    SetupFailed(composition_fd::galcore::Step),
+    /// The self-test failed: `hold`, `release` or `status`.
+    SelfTestFailed(&'static str),
+    /// The node opened, its ABI is known and the self-test held, released
+    /// and signalled a fence.
+    Opened,
+}
+
+/// Picks the `galcore` source. Every state but [`GalcoreState::Opened`] is
+/// no source, with the reason of design §8.2; nothing is loaded or
+/// configured to make one.
+pub fn choose_galcore(state: GalcoreState) -> Choice {
+    let kind = |kind: io::ErrorKind| format!("{kind:?}").to_lowercase();
+    match state {
+        GalcoreState::Opened => Choice::Galcore,
+        GalcoreState::NotPresent => none("galcore-not-present"),
+        GalcoreState::OpenError(io::ErrorKind::PermissionDenied) => {
+            none("galcore-permission-denied")
+        }
+        GalcoreState::OpenError(io::ErrorKind::NotFound) => none("galcore-not-present"),
+        GalcoreState::OpenError(k) => none(format!("galcore-open-failed-{}", kind(k))),
+        GalcoreState::AbiUnknown => none("galcore-abi-unknown"),
+        GalcoreState::NoNativeFence => none("galcore-no-native-fence"),
+        GalcoreState::SetupFailed(step) => none(format!("galcore-setup-failed-{}", step.as_str())),
+        GalcoreState::SelfTestFailed(what) => none(format!("galcore-self-test-failed-{what}")),
+    }
+}
+
+/// The state a failed step of [`composition_fd::galcore::Galcore`] stops
+/// at: `open` with `NotFound` is [`GalcoreState::NotPresent`], with another
+/// error [`GalcoreState::OpenError`]; a `VERSION` probe that matched no ABI
+/// is [`GalcoreState::AbiUnknown`]; `CREATE_NATIVE_FENCE` with a non-OK
+/// status is [`GalcoreState::NoNativeFence`]; every other failure is
+/// [`GalcoreState::SetupFailed`] with its step.
+pub fn galcore_state_of(error: &composition_fd::galcore::GalcoreError) -> GalcoreState {
+    use composition_fd::galcore::Step;
+    match error.step {
+        Step::Open => match error.os_error().map(io::Error::kind) {
+            Some(io::ErrorKind::NotFound) => GalcoreState::NotPresent,
+            Some(k) => GalcoreState::OpenError(k),
+            None => GalcoreState::SetupFailed(Step::Open),
+        },
+        _ if error.is_abi_unknown() => GalcoreState::AbiUnknown,
+        Step::NativeFence if error.status().is_some() => GalcoreState::NoNativeFence,
+        step => GalcoreState::SetupFailed(step),
+    }
+}
+
+/// Opens the `galcore` device with `open` (on the board
+/// [`open_galcore_device`] and the self-test); never loads or configures
+/// anything. Returns the choice and, if it opened, what `open` gave.
+pub fn open_galcore<S>(open: impl FnOnce() -> Result<S, GalcoreState>) -> (Choice, Option<S>) {
+    let state = match open() {
+        Ok(device) => return (choose_galcore(GalcoreState::Opened), Some(device)),
+        // An opener that says "opened" without a device is no source.
+        Err(GalcoreState::Opened) => GalcoreState::NotPresent,
+        Err(state) => state,
+    };
+    (choose_galcore(state), None)
+}
+
+/// One `/dev/galcore` client after its ABI and `hardwareType` probes
+/// (design §4.2, §5.2): the real [`composition_fd::galcore::Galcore`] on
+/// the board, a fake in the tests. Dropping it closes the fd; the driver
+/// then destroys the client's signals but **does not signal a fence whose
+/// signal is unset** (design §4.6), so every signal with a fence must be
+/// set first.
+pub trait GalcoreDevice {
+    /// `USER_SIGNAL` `CREATE` (manual reset): a new signal id.
+    fn create_signal(&self) -> Result<i32, composition_fd::galcore::GalcoreError>;
+    /// `CREATE_NATIVE_FENCE` on `id`: its `sync_file`. Only while the
+    /// signal is unset, and only once per signal (design §4.2).
+    fn native_fence(&self, id: i32) -> Result<OwnedFd, composition_fd::galcore::GalcoreError>;
+    /// `USER_SIGNAL` `SIGNAL` with `state = 1`: signals the fence of `id`
+    /// inside the ioctl.
+    fn set_signal(&self, id: i32) -> Result<(), composition_fd::galcore::GalcoreError>;
+    /// `USER_SIGNAL` `DESTROY` on `id`.
+    fn destroy_signal(&self, id: i32) -> Result<(), composition_fd::galcore::GalcoreError>;
+    /// The ABI the `VERSION` probe found.
+    fn abi(&self) -> composition_fd::galcore::Abi;
+    /// `major.minor.patch` of the `VERSION` reply.
+    fn version(&self) -> (i32, i32, i32);
+    /// The build number of the `VERSION` reply.
+    fn build(&self) -> u32;
+    /// The `hardwareType` that answered the probe.
+    fn hw_type(&self) -> u32;
+    /// Waits up to `wait` for `fence` to end and returns its `sync_file`
+    /// status (1 signalled, negative an error, 0 still pending). The default
+    /// polls the fd and reads the status with
+    /// `composition_fd::sync_file::file_info`.
+    fn wait_fence(&self, fence: BorrowedFd<'_>, wait: Duration) -> io::Result<i32> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let timeout = Timespec {
+            tv_sec: i64::try_from(wait.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(wait.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&fence, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).map_err(io::Error::from)?;
+        Ok(composition_fd::sync_file::file_info(fence)?.status)
+    }
+}
+
+impl<T: composition_fd::galcore::Ioctl> GalcoreDevice for composition_fd::galcore::Galcore<T> {
+    fn create_signal(&self) -> Result<i32, composition_fd::galcore::GalcoreError> {
+        self.user_signal_create()
+    }
+    fn native_fence(&self, id: i32) -> Result<OwnedFd, composition_fd::galcore::GalcoreError> {
+        composition_fd::galcore::Galcore::native_fence(self, id)
+    }
+    fn set_signal(&self, id: i32) -> Result<(), composition_fd::galcore::GalcoreError> {
+        self.user_signal_set(id)
+    }
+    fn destroy_signal(&self, id: i32) -> Result<(), composition_fd::galcore::GalcoreError> {
+        self.user_signal_destroy(id)
+    }
+    fn abi(&self) -> composition_fd::galcore::Abi {
+        composition_fd::galcore::Galcore::abi(self)
+    }
+    fn version(&self) -> (i32, i32, i32) {
+        composition_fd::galcore::Galcore::version(self)
+    }
+    fn build(&self) -> u32 {
+        composition_fd::galcore::Galcore::build(self)
+    }
+    fn hw_type(&self) -> u32 {
+        composition_fd::galcore::Galcore::hw_type(self)
+    }
+}
+
+/// Opens `path` ([`composition_fd::galcore::Galcore::open`]: read-write,
+/// the `VERSION` probe of design §5.3, then the `hardwareType` probe). The
+/// opener the board's `--fence-source galcore` hands to
+/// [`GalcoreSource::self_tested`] (`crate::fences::open_galcore_source`).
+pub fn open_galcore_device(
+    path: &std::path::Path,
+) -> Result<composition_fd::galcore::Galcore, GalcoreState> {
+    composition_fd::galcore::Galcore::open(path).map_err(|e| galcore_state_of(&e))
+}
+
+/// Sets, then destroys, `id`, ignoring failures: the clean-up of a signal
+/// whose fence is not handed out (setting first, so that a fence the kernel
+/// may have made is never left unsignalled).
+fn galcore_discard<D: GalcoreDevice>(device: &D, id: i32) {
+    let _ = device.set_signal(id);
+    let _ = device.destroy_signal(id);
+}
+
+/// The self-test at open (design §8.2), on a signal of its own: the fence
+/// made on a fresh signal must still be pending after
+/// [`GALCORE_SELF_TEST_HOLD`], and after the signal is set end with status
+/// 1 within [`GALCORE_RELEASE_WAIT`]; then the signal is destroyed. Returns
+/// the time from just before the set to the status read. A failed create,
+/// native fence or destroy is that step's state ([`galcore_state_of`]); a
+/// fence that is not pending is `hold`, a set that fails or a fence still
+/// pending after it is `release`, and an error status or a status that
+/// cannot be read is `status`. On every failure the signal is set and
+/// destroyed before this returns.
+pub fn galcore_self_test<D: GalcoreDevice>(device: &D) -> Result<Duration, GalcoreState> {
+    let id = device.create_signal().map_err(|e| galcore_state_of(&e))?;
+    let fence = match device.native_fence(id) {
+        Ok(fence) => fence,
+        Err(e) => {
+            galcore_discard(device, id);
+            return Err(galcore_state_of(&e));
+        }
+    };
+    let fail = |what: &'static str| {
+        galcore_discard(device, id);
+        Err(GalcoreState::SelfTestFailed(what))
+    };
+    match device.wait_fence(fence.as_fd(), GALCORE_SELF_TEST_HOLD) {
+        Ok(0) => {}
+        Ok(1) => return fail("hold"),
+        Ok(_) | Err(_) => return fail("status"),
+    }
+    let start = Instant::now();
+    if device.set_signal(id).is_err() {
+        return fail("release");
+    }
+    let release = match device.wait_fence(fence.as_fd(), GALCORE_RELEASE_WAIT) {
+        Ok(1) => start.elapsed(),
+        Ok(0) => return fail("release"),
+        Ok(_) | Err(_) => return fail("status"),
+    };
+    device
+        .destroy_signal(id)
+        .map_err(|e| galcore_state_of(&e))?;
+    Ok(release)
+}
+
+/// Where [`GalcoreSource`] writes its `galcore_fence` records (on the
+/// board, standard output: the harness log).
+pub type GalcoreLog = Box<dyn FnMut(&str)>;
+
+/// The record [`GalcoreSource`] prints for every fence it makes, before the
+/// fence is used (design §4.6): what `galcore-release` needs after a kill.
+pub fn galcore_fence_record(point: u32, signal_id: i32) -> String {
+    format!("galcore_fence point={point} signal_id={signal_id}")
+}
+
+/// galcore user-signal native fences as a [`FenceSource`] (design §4, §5).
+/// **A fence the harness sets from the CPU, not a GPU job fence.**
+///
+/// One fresh user signal per point: `create(p)` makes the signal, makes its
+/// one native fence while it is still unset (`CREATE_NATIVE_FENCE` on a set
+/// signal gives no fence, and a second fence on a signal detaches the
+/// first), then logs a [`galcore_fence_record`] before handing the fence
+/// out. `signal_to(p)` sets, then destroys, every pending signal of a point
+/// `<= p`, in order; [`FenceSource::signal_all`] and dropping the source do
+/// the same for every pending signal, before the device closes. A signal
+/// whose set failed stays pending and is tried again by the next
+/// `signal_all` (and on drop).
+///
+/// No timer ends a fence ([`FenceSource::hold_limit_ms`] is `None`) and it
+/// cannot end a fence with an error ([`FenceSource::fail`] is the default
+/// `Ok(None)`): F3a stays BLOCKED. **Not crash-safe**: a holder killed
+/// between a create and its signal leaves a fence that never signals until
+/// `galcore-release` sets its id ([`run_galcore_release`]).
+pub struct GalcoreSource<D: GalcoreDevice> {
+    device: D,
+    /// Points made and not yet released, with their signal ids, in order.
+    pending: Vec<(u32, i32)>,
+    /// The highest point asked for.
+    last: u32,
+    /// The self-test's set-to-status time.
+    release: Duration,
+    /// Where the `galcore_fence` records go (the harness log, standard
+    /// output, on the board).
+    log: GalcoreLog,
+}
+
+impl<D: GalcoreDevice> GalcoreSource<D> {
+    /// A source on `device` with the self-test's `release` time, logging
+    /// its records with `log`; no self-test (the tests).
+    pub fn new(device: D, release: Duration, log: GalcoreLog) -> Self {
+        Self {
+            device,
+            pending: Vec::new(),
+            last: 0,
+            release,
+            log,
+        }
+    }
+
+    /// Runs the self-test ([`galcore_self_test`]) on its own signal of
+    /// `device`, then gives the source. The state the self-test stops at,
+    /// or the source; on a failure the device is closed.
+    pub fn self_tested(device: D, log: GalcoreLog) -> Result<Self, GalcoreState> {
+        let release = galcore_self_test(&device)?;
+        Ok(Self::new(device, release, log))
+    }
+
+    /// The signal ids still pending, in point order.
+    #[cfg(test)]
+    pub fn pending_ids(&self) -> Vec<i32> {
+        self.pending.iter().map(|&(_, id)| id).collect()
+    }
+
+    /// Sets, then destroys, every pending signal of a point `<= upto` (all
+    /// of them for `None`), in order, going on past failures; the first
+    /// error. A signal whose set failed stays pending; one whose destroy
+    /// failed does not (it is set: its fence has signalled, and closing the
+    /// device destroys it).
+    fn release(&mut self, upto: Option<u32>) -> io::Result<()> {
+        let mut first_error: Option<io::Error> = None;
+        let mut kept = Vec::new();
+        for (point, id) in std::mem::take(&mut self.pending) {
+            if upto.is_some_and(|upto| point > upto) {
+                kept.push((point, id));
+                continue;
+            }
+            match self.device.set_signal(id) {
+                Ok(()) => {
+                    if let Err(e) = self.device.destroy_signal(id) {
+                        first_error.get_or_insert(e.into());
+                    }
+                }
+                Err(e) => {
+                    first_error.get_or_insert(e.into());
+                    kept.push((point, id));
+                }
+            }
+        }
+        self.pending = kept;
+        first_error.map_or(Ok(()), Err)
+    }
+}
+
+impl<D: GalcoreDevice> FenceSource for GalcoreSource<D> {
+    fn create(&mut self, point: u32) -> io::Result<OwnedFd> {
+        if point <= self.last {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "galcore: point {point} is not after the last point {} asked for",
+                    self.last
+                ),
+            ));
+        }
+        self.last = point;
+        let id = self.device.create_signal()?;
+        let fence = match self.device.native_fence(id) {
+            Ok(fence) => fence,
+            Err(e) => {
+                galcore_discard(&self.device, id);
+                return Err(e.into());
+            }
+        };
+        self.pending.push((point, id));
+        (self.log)(&galcore_fence_record(point, id));
+        Ok(fence)
+    }
+
+    fn signal_to(&mut self, point: u32) -> io::Result<()> {
+        self.release(Some(point))
+    }
+
+    fn signal_all(&mut self) -> io::Result<()> {
+        self.release(None)
+    }
+
+    fn info_line(&self) -> Option<String> {
+        Some(galcore_info_line(
+            self.device.abi(),
+            self.device.version(),
+            self.device.build(),
+            self.device.hw_type(),
+            self.release,
+        ))
+    }
+}
+
+impl<D: GalcoreDevice> Drop for GalcoreSource<D> {
+    fn drop(&mut self) {
+        // Before the device closes: closing does not signal an unset fence.
+        let _ = self.release(None);
+    }
+}
+
+/// The `GALCORE-SOURCE` line printed after `FENCE-SOURCE galcore
+/// reason=opened` (design §8.2): the ABI, the `VERSION` reply, the
+/// `hardwareType` that answered and the self-test's set-to-status time.
+pub fn galcore_info_line(
+    abi: composition_fd::galcore::Abi,
+    version: (i32, i32, i32),
+    build: u32,
+    hw_type: u32,
+    release: Duration,
+) -> String {
+    let (major, minor, patch) = version;
+    format!(
+        "GALCORE-SOURCE abi={} version={major}.{minor}.{patch} build={build} hw_type={hw_type} \
+         release_ms={:.3}",
+        abi.name(),
+        release.as_secs_f64() * 1e3
+    )
+}
+
+/// `key=value` fields that say why a galcore step failed, without free
+/// text: `step=<step>` and one of `status=<n>`, `errno=<n>`,
+/// `error=<kind>`, `cause=abi-unknown` or `cause=no-descriptor`.
+pub fn galcore_error_fields(error: &composition_fd::galcore::GalcoreError) -> String {
+    use composition_fd::galcore::Cause;
+    let why = match &error.cause {
+        Cause::Status(s) => format!("status={s}"),
+        Cause::Os(e) => match e.raw_os_error() {
+            Some(errno) => format!("errno={errno}"),
+            None => format!("error={}", format!("{:?}", e.kind()).to_lowercase()),
+        },
+        Cause::AbiUnknown { .. } => "cause=abi-unknown".to_string(),
+        Cause::NoDescriptor => "cause=no-descriptor".to_string(),
+    };
+    format!("step={} {why}", error.step.as_str())
+}
+
+/// `drm-harness galcore-release` (design §4.6, §8.5): opens the device at
+/// `path` with `open` and sets each of `ids` in order, going on past
+/// failures. Only sets: never destroys an id, since it did not create
+/// them. `out` gets one line per id,
+/// `galcore_release signal_id=<id> result=set` or `result=failed
+/// <`[`galcore_error_fields`]`>`, or, if the device does not open, the one
+/// line `galcore_release result=open-failed reason=<galcore reason>
+/// <fields>`. True when every id was set.
+pub fn run_galcore_release<D: GalcoreDevice>(
+    path: &std::path::Path,
+    ids: &[i32],
+    open: impl FnOnce(&std::path::Path) -> Result<D, composition_fd::galcore::GalcoreError>,
+    out: &mut dyn FnMut(&str),
+) -> bool {
+    let device = match open(path) {
+        Ok(device) => device,
+        Err(e) => {
+            let reason = match choose_galcore(galcore_state_of(&e)) {
+                Choice::None { reason } => reason,
+                _ => "galcore-open-failed".to_string(),
+            };
+            out(&format!(
+                "galcore_release result=open-failed reason={reason} {}",
+                galcore_error_fields(&e)
+            ));
+            return false;
+        }
+    };
+    let mut all = true;
+    for &id in ids {
+        match device.set_signal(id) {
+            Ok(()) => out(&format!("galcore_release signal_id={id} result=set")),
+            Err(e) => {
+                all = false;
+                out(&format!(
+                    "galcore_release signal_id={id} result=failed {}",
+                    galcore_error_fields(&e)
+                ));
+            }
+        }
+    }
+    all
+}
+
+/// A simulated galcore driver for the host tests of [`GalcoreSource`] and
+/// `galcore-release`: every [`fake_galcore::FakeGalcore`] is one client of
+/// the shared [`fake_galcore::Sim`], whose signal ids are global as the
+/// driver's (design §4.6). Fences are one end of a socket pair each, told
+/// apart by inode, and follow the driver's rules (design §4.2, §4.6): a
+/// fence on a set signal is not made, a second fence on a signal detaches
+/// the first (which then never signals), setting a signal signals its
+/// fence, and closing a client does **not** signal an unset fence.
+#[cfg(test)]
+pub(crate) mod fake_galcore {
+    use super::*;
+    use composition_fd::galcore::{Abi, Cause, GalcoreError, Step};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// `gcvSTATUS_INVALID_ARGUMENT`, the status of a set on an unknown id.
+    pub const INVALID_ARGUMENT: i32 = -1;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Call {
+        /// Client `c` made signal `id`.
+        Create(usize, i32),
+        /// Client `c` made a fence on `id`.
+        Fence(usize, i32),
+        /// Client `c` set `id`.
+        Set(usize, i32),
+        /// Client `c` destroyed `id`.
+        Destroy(usize, i32),
+        /// A native fence asked for on a set signal: must never happen.
+        FenceOnSet(i32),
+        /// A second fence asked for on a signal: must never happen.
+        SecondFence(i32),
+        /// Client `c` closed.
+        Close(usize),
+    }
+
+    /// How a step fails.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Fail {
+        Os(i32),
+        Status(i32),
+        NoDescriptor,
+    }
+
+    impl Fail {
+        fn error(self, step: Step) -> GalcoreError {
+            let cause = match self {
+                Fail::Os(errno) => Cause::Os(io::Error::from_raw_os_error(errno)),
+                Fail::Status(s) => Cause::Status(s),
+                Fail::NoDescriptor => Cause::NoDescriptor,
+            };
+            GalcoreError { step, cause }
+        }
+    }
+
+    pub struct Signal {
+        pub id: i32,
+        pub owner: usize,
+        pub set: bool,
+        pub destroyed: bool,
+        /// The fence's inode; `None` before a fence or once detached.
+        pub fence: Option<u64>,
+    }
+
+    pub struct Sim {
+        pub calls: Vec<Call>,
+        pub signals: Vec<Signal>,
+        pub next_id: i32,
+        pub clients: usize,
+        pub closed: Vec<usize>,
+        pub abi: Abi,
+        pub version: (i32, i32, i32),
+        pub build: u32,
+        pub hw_type: u32,
+        pub fail_create: Option<Fail>,
+        pub fail_fence: Option<Fail>,
+        /// `set` fails for these ids.
+        pub fail_set: Vec<i32>,
+        pub fail_destroy: Option<Fail>,
+        /// A set signals the fence but it is not seen to.
+        pub set_unseen: bool,
+        /// Fences read as signalled from the start.
+        pub signals_at_once: bool,
+        /// A signalled fence reads this status instead of 1.
+        pub end_status: i32,
+    }
+
+    impl Default for Sim {
+        fn default() -> Self {
+            Self {
+                calls: Vec::new(),
+                signals: Vec::new(),
+                next_id: 1,
+                clients: 0,
+                closed: Vec::new(),
+                abi: Abi::Nxp6_4_11,
+                version: (6, 4, 11),
+                build: 1190909,
+                hw_type: 2,
+                fail_create: None,
+                fail_fence: None,
+                fail_set: Vec::new(),
+                fail_destroy: None,
+                set_unseen: false,
+                signals_at_once: false,
+                end_status: 1,
+            }
+        }
+    }
+
+    impl Sim {
+        /// Whether fence `ino` reads as signalled.
+        pub fn signalled(&self, ino: u64) -> Option<bool> {
+            self.signals
+                .iter()
+                .find(|s| s.fence == Some(ino))
+                .map(|s| s.set)
+        }
+        /// Ids whose fence never signals: unset, whatever their client.
+        pub fn orphans(&self) -> Vec<i32> {
+            self.signals
+                .iter()
+                .filter(|s| s.fence.is_some() && !s.set)
+                .map(|s| s.id)
+                .collect()
+        }
+        /// The calls that change a signal (no opens or closes).
+        pub fn actions(&self) -> Vec<Call> {
+            self.calls
+                .iter()
+                .filter(|c| !matches!(c, Call::Close(_)))
+                .cloned()
+                .collect()
+        }
+        fn signal(&mut self, id: i32) -> Option<&mut Signal> {
+            self.signals.iter_mut().find(|s| s.id == id && !s.destroyed)
+        }
+    }
+
+    /// One client of the simulated driver.
+    pub struct FakeGalcore {
+        pub sim: Rc<RefCell<Sim>>,
+        pub client: usize,
+    }
+
+    /// The simulated driver; [`open`] opens clients on it.
+    pub fn new(sim: Sim) -> Rc<RefCell<Sim>> {
+        Rc::new(RefCell::new(sim))
+    }
+
+    /// Opens a new client (`Galcore::open`).
+    pub fn open(sim: &Rc<RefCell<Sim>>) -> FakeGalcore {
+        let mut s = sim.borrow_mut();
+        let client = s.clients;
+        s.clients += 1;
+        FakeGalcore {
+            sim: Rc::clone(sim),
+            client,
+        }
+    }
+
+    pub fn ino(fd: BorrowedFd<'_>) -> u64 {
+        rustix::fs::fstat(fd).expect("fstat").st_ino
+    }
+
+    impl Drop for FakeGalcore {
+        fn drop(&mut self) {
+            let mut s = self.sim.borrow_mut();
+            // The process DB destroys the client's signals; an unset
+            // fence stays unsignalled (design §4.6).
+            for sig in s.signals.iter_mut().filter(|g| g.owner == self.client) {
+                sig.destroyed = true;
+            }
+            s.closed.push(self.client);
+            s.calls.push(Call::Close(self.client));
+        }
+    }
+
+    impl GalcoreDevice for FakeGalcore {
+        fn create_signal(&self) -> Result<i32, GalcoreError> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(f) = s.fail_create {
+                return Err(f.error(Step::Create));
+            }
+            let id = s.next_id;
+            s.next_id += 1;
+            s.signals.push(Signal {
+                id,
+                owner: self.client,
+                set: false,
+                destroyed: false,
+                fence: None,
+            });
+            s.calls.push(Call::Create(self.client, id));
+            Ok(id)
+        }
+        fn native_fence(&self, id: i32) -> Result<OwnedFd, GalcoreError> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(f) = s.fail_fence {
+                return Err(f.error(Step::NativeFence));
+            }
+            let (fd, _) = std::os::unix::net::UnixStream::pair().expect("socket pair");
+            let fd = OwnedFd::from(fd);
+            let client = self.client;
+            let Some(sig) = s.signal(id) else {
+                return Err(Fail::Status(INVALID_ARGUMENT).error(Step::NativeFence));
+            };
+            if sig.set {
+                s.calls.push(Call::FenceOnSet(id));
+                return Err(Fail::NoDescriptor.error(Step::NativeFence));
+            }
+            let second = sig.fence.is_some();
+            // A second fence detaches the first, which never signals.
+            sig.fence = Some(ino(fd.as_fd()));
+            if second {
+                s.calls.push(Call::SecondFence(id));
+            }
+            s.calls.push(Call::Fence(client, id));
+            Ok(fd)
+        }
+        fn set_signal(&self, id: i32) -> Result<(), GalcoreError> {
+            let mut s = self.sim.borrow_mut();
+            if s.fail_set.contains(&id) {
+                return Err(Fail::Os(22).error(Step::Signal));
+            }
+            // Global ids, no owner check (design §4.6). A destroyed signal
+            // whose fence still holds it stays in the table.
+            let client = self.client;
+            let Some(sig) = s
+                .signals
+                .iter_mut()
+                .find(|g| g.id == id && (!g.destroyed || (g.fence.is_some() && !g.set)))
+            else {
+                return Err(Fail::Status(INVALID_ARGUMENT).error(Step::Signal));
+            };
+            sig.set = true;
+            s.calls.push(Call::Set(client, id));
+            Ok(())
+        }
+        fn destroy_signal(&self, id: i32) -> Result<(), GalcoreError> {
+            let mut s = self.sim.borrow_mut();
+            if let Some(f) = s.fail_destroy {
+                return Err(f.error(Step::Destroy));
+            }
+            let client = self.client;
+            let Some(sig) = s.signal(id) else {
+                return Err(Fail::Status(INVALID_ARGUMENT).error(Step::Destroy));
+            };
+            sig.destroyed = true;
+            s.calls.push(Call::Destroy(client, id));
+            Ok(())
+        }
+        fn abi(&self) -> Abi {
+            self.sim.borrow().abi
+        }
+        fn version(&self) -> (i32, i32, i32) {
+            self.sim.borrow().version
+        }
+        fn build(&self) -> u32 {
+            self.sim.borrow().build
+        }
+        fn hw_type(&self) -> u32 {
+            self.sim.borrow().hw_type
+        }
+        fn wait_fence(&self, fence: BorrowedFd<'_>, _wait: Duration) -> io::Result<i32> {
+            let s = self.sim.borrow();
+            let signalled = s
+                .signalled(ino(fence))
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            if s.signals_at_once || (signalled && !s.set_unseen) {
+                Ok(s.end_status)
+            } else {
+                Ok(0)
+            }
+        }
+    }
+}
+
 /// A simulated v3d device for the host tests of [`V3dSource`] and the
 /// `v3d-probe`: jobs are told apart by the inode of their `sync_file`
 /// stand-in (one end of a socket pair), a job's chain runs out after
@@ -2508,7 +3744,9 @@ mod tests {
         for bad in ["VGEM", "vgem0", "v3d0"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+                ),
                 "{e}"
             );
         }
@@ -2755,7 +3993,9 @@ mod tests {
         for bad in ["PANTHOR", "panthor0", "panfrost", "mali", "gpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+                ),
                 "{e}"
             );
         }
@@ -3186,7 +4426,9 @@ mod tests {
         for bad in ["V3D", "v3d0", "vc4", "broadcom"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+                ),
                 "{e}"
             );
         }
@@ -3734,7 +4976,9 @@ mod kbase_tests {
         for bad in ["kbase", "KBASE-KCPU", "kbase_kcpu", "mali", "kcpu"] {
             let e = Requested::parse(bad).unwrap_err();
             assert!(
-                e.contains("expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none"),
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+                ),
                 "{e}"
             );
         }
@@ -4213,6 +5457,1143 @@ mod kbase_tests {
         assert_eq!(
             kbase_hold_limit_ms(kbase_live_timeout_ms(t(4000, Some(false)))),
             9000
+        );
+    }
+}
+
+/// Host tests of the `pvr-sw` source with the simulated driver (no
+/// `pvrsrvkm` here; design §8.1).
+#[cfg(test)]
+mod pvr_sw_tests {
+    use super::fake_pvr::{self, Call, FakePvr, Sim, EPERM};
+    use super::*;
+    use composition_fd::pvr::{SetupError, SetupStep};
+    use std::cell::RefCell;
+    use std::path::{Path, PathBuf};
+    use std::rc::Rc;
+
+    const ENOTTY: i32 = 25;
+    const EINVAL: i32 = 22;
+
+    fn source(sim: Sim) -> (PvrSwSource<FakePvr>, Rc<RefCell<Sim>>) {
+        let sim = fake_pvr::new(sim);
+        let timeline = fake_pvr::open(&sim);
+        (PvrSwSource::new(timeline, Duration::from_micros(250)), sim)
+    }
+
+    fn signalled(sim: &Rc<RefCell<Sim>>, fd: &OwnedFd) -> bool {
+        sim.borrow()
+            .signalled(fake_pvr::ino(fd.as_fd()))
+            .expect("a fence of the sim")
+    }
+
+    fn incs(sim: &Rc<RefCell<Sim>>) -> Vec<u64> {
+        sim.borrow()
+            .calls
+            .iter()
+            .filter_map(|c| match c {
+                Call::Inc(0, v) => Some(*v),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn never_refused(sim: &Rc<RefCell<Sim>>) {
+        assert!(
+            !sim.borrow()
+                .calls
+                .iter()
+                .any(|c| matches!(c, Call::IncRefused(_))),
+            "an INC with nothing pending reached the kernel"
+        );
+    }
+
+    #[test]
+    fn pvr_sw_parses_by_name_only_and_auto_never_picks_it() {
+        assert_eq!(Requested::parse("pvr-sw"), Ok(Requested::PvrSw));
+        for bad in ["pvr", "PVR-SW", "pvr_sw", "pvrsw", "pvrsrvkm", "pvr-sw "] {
+            let e = Requested::parse(bad).unwrap_err();
+            assert!(
+                e.contains(
+                    "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+                ),
+                "{e}"
+            );
+        }
+        // The sw_sync rule never gives pvr-sw, whatever it sees.
+        for requested in [Requested::Auto, Requested::SwSync, Requested::PvrSw] {
+            for node in [NodeState::Opened, NodeState::Missing] {
+                for mounted in [true, false] {
+                    assert_ne!(choose(requested, mounted, node), Choice::PvrSw);
+                }
+            }
+        }
+        assert_eq!(
+            source_line(&choose(Requested::PvrSw, true, NodeState::Opened)),
+            "FENCE-SOURCE none reason=pvr-sw-not-tried"
+        );
+    }
+
+    #[test]
+    fn pvr_sw_choice_reasons() {
+        assert_eq!(choose_pvr_sw(PvrSwState::Opened), Choice::PvrSw);
+        assert_eq!(
+            source_line(&Choice::PvrSw),
+            "FENCE-SOURCE pvr-sw reason=opened"
+        );
+        for (state, reason) in [
+            (PvrSwState::NotPresent, "pvr-sw-not-present"),
+            (
+                PvrSwState::LookupError(io::ErrorKind::NotFound),
+                "pvr-sw-lookup-failed-notfound",
+            ),
+            (
+                PvrSwState::LookupError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-lookup-failed-permissiondenied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::PermissionDenied),
+                "pvr-sw-permission-denied",
+            ),
+            (
+                PvrSwState::OpenError(io::ErrorKind::NotFound),
+                "pvr-sw-open-failed-notfound",
+            ),
+            (PvrSwState::NoNativeSync, "pvr-sw-no-native-sync"),
+            (
+                PvrSwState::SetupFailed(SetupStep::SyncInit),
+                "pvr-sw-setup-failed-sync-init",
+            ),
+            (
+                PvrSwState::SetupFailed(SetupStep::ForceSwOnly),
+                "pvr-sw-setup-failed-force-sw-only",
+            ),
+            (
+                PvrSwState::SetupFailed(SetupStep::Create),
+                "pvr-sw-setup-failed-create",
+            ),
+            (
+                PvrSwState::SelfTestFailed("hold"),
+                "pvr-sw-self-test-failed-hold",
+            ),
+            (
+                PvrSwState::SelfTestFailed("release"),
+                "pvr-sw-self-test-failed-release",
+            ),
+            (
+                PvrSwState::SelfTestFailed("status"),
+                "pvr-sw-self-test-failed-status",
+            ),
+        ] {
+            assert_eq!(
+                source_line(&choose_pvr_sw(state)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+    }
+
+    #[test]
+    fn pvr_sw_setup_errors_map_to_states() {
+        let e = |step, errno| SetupError {
+            step,
+            source: io::Error::from_raw_os_error(errno),
+        };
+        assert_eq!(
+            pvr_sw_state_of(&SetupError {
+                step: SetupStep::Open,
+                source: io::Error::from(io::ErrorKind::PermissionDenied),
+            }),
+            PvrSwState::OpenError(io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(
+            pvr_sw_state_of(&e(SetupStep::Open, ENOTTY)),
+            PvrSwState::OpenError(io::Error::from_raw_os_error(ENOTTY).kind())
+        );
+        for step in [SetupStep::SyncInit, SetupStep::ForceSwOnly] {
+            for errno in [ENOTTY, EINVAL] {
+                assert_eq!(
+                    pvr_sw_state_of(&e(step, errno)),
+                    PvrSwState::NoNativeSync,
+                    "{step} {errno}"
+                );
+            }
+            // EBUSY (a setup ioctl after a sync ioctl) is a setup failure.
+            assert_eq!(pvr_sw_state_of(&e(step, 16)), PvrSwState::SetupFailed(step));
+        }
+        assert_eq!(
+            pvr_sw_state_of(&e(SetupStep::Create, EINVAL)),
+            PvrSwState::SetupFailed(SetupStep::Create)
+        );
+        // The real opener on a path that is not a pvr node.
+        assert_eq!(
+            open_pvr_sw_device(Path::new("/nonexistent/renderD128")).err(),
+            Some(PvrSwState::OpenError(io::ErrorKind::NotFound))
+        );
+    }
+
+    #[test]
+    fn pvr_sw_open_finds_and_opens_or_gives_the_reason() {
+        let mut opened = 0;
+        let (choice, device) = open_pvr_sw(
+            || Ok(None),
+            |_: &Path| {
+                opened += 1;
+                Ok(())
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        assert!(device.is_none());
+        assert_eq!(opened, 0, "nothing opened without a node");
+        let (choice, _) = open_pvr_sw::<()>(
+            || Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            |_| Ok(()),
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-lookup-failed-permissiondenied"
+        );
+        let (choice, _) = open_pvr_sw::<()>(
+            || Ok(Some(PathBuf::from("/dev/dri/renderD128"))),
+            |p| {
+                assert_eq!(p, Path::new("/dev/dri/renderD128"));
+                Err(PvrSwState::NoNativeSync)
+            },
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-no-native-sync"
+        );
+        let (choice, _) = open_pvr_sw::<()>(
+            || Ok(Some(PathBuf::from("/dev/dri/renderD128"))),
+            |_| Err(PvrSwState::Opened),
+        );
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=pvr-sw-not-present"
+        );
+        let (choice, device) =
+            open_pvr_sw(|| Ok(Some(PathBuf::from("/dev/dri/renderD128"))), |_| Ok(7));
+        assert_eq!((choice, device), (Choice::PvrSw, Some(7)));
+    }
+
+    #[test]
+    fn pvr_sw_create_holds_and_signal_to_ends_points_up_to_p_only() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        for f in [&f1, &f2, &f3] {
+            assert!(!signalled(&sim, f), "pending before any INC");
+        }
+        src.signal_to(2).unwrap();
+        assert_eq!(incs(&sim), [1, 2], "one INC per point, in order");
+        assert_eq!(src.current(), 2);
+        assert!(signalled(&sim, &f1) && signalled(&sim, &f2));
+        assert!(!signalled(&sim, &f3), "point 3 still held");
+        // A point already passed advances nothing.
+        src.signal_to(1).unwrap();
+        src.signal_to(2).unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        src.signal_to(3).unwrap();
+        assert!(signalled(&sim, &f3));
+        assert_eq!(incs(&sim), [1, 2, 3]);
+        never_refused(&sim);
+        assert_eq!(src.hold_limit_ms(), None, "no timer ends a pvr-sw fence");
+    }
+
+    #[test]
+    fn pvr_sw_never_advances_past_the_last_point_made() {
+        let (mut src, sim) = source(Sim::default());
+        // Nothing made: no INC at all.
+        src.signal_to(5).unwrap();
+        src.signal_all().unwrap();
+        assert!(incs(&sim).is_empty());
+        let _f1 = src.create(1).unwrap();
+        let _f2 = src.create(2).unwrap();
+        // Asked for 7, the timeline stops at 2.
+        src.signal_to(7).unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        src.signal_to(u32::MAX).unwrap();
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        never_refused(&sim);
+        // The guard's next point still lines up with the kernel's.
+        let f3 = src.create(3).unwrap();
+        src.signal_to(3).unwrap();
+        assert!(signalled(&sim, &f3));
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_a_kernel_point_other_than_asked_is_invalid_data() {
+        // A timeline whose first point is not 1 (not the kernel's rule).
+        let (mut src, sim) = source(Sim {
+            first_index: 3,
+            ..Sim::default()
+        });
+        let e = src.create(1).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+        assert!(
+            e.to_string()
+                .contains("the kernel gave point 3 where 1 was asked for"),
+            "{e}"
+        );
+        // The fence the kernel made is passed at teardown, nothing more.
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [3]);
+        never_refused(&sim);
+        // Asking for a point out of order is refused the same way.
+        let (mut src, sim) = source(Sim::default());
+        let _f1 = src.create(1).unwrap();
+        assert_eq!(
+            src.create(5).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2]);
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_keeps_the_current_value_from_incs_reply() {
+        let (mut src, sim) = source(Sim::default());
+        for p in 1..=3 {
+            let _ = src.create(p).unwrap();
+        }
+        // INC says the timeline is at 3 already: no more INC for point 3.
+        sim.borrow_mut().inc_reports = Some(3);
+        src.signal_to(3).unwrap();
+        assert_eq!(src.current(), 3);
+        assert_eq!(incs(&sim), [1]);
+        // An INC whose reply does not move on is an error, not a loop.
+        let (mut src, sim) = source(Sim::default());
+        let _ = src.create(1).unwrap();
+        let _ = src.create(2).unwrap();
+        sim.borrow_mut().inc_reports = Some(0);
+        assert_eq!(
+            src.signal_to(2).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
+
+    #[test]
+    fn pvr_sw_signal_all_runs_inc_to_the_last_point_and_repeats() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        let f3 = src.create(3).unwrap();
+        src.signal_to(1).unwrap();
+        src.signal_all().unwrap();
+        assert_eq!(incs(&sim), [1, 2, 3]);
+        for f in [&f1, &f2, &f3] {
+            assert!(signalled(&sim, f));
+        }
+        let n = sim.borrow().calls.len();
+        src.signal_all().unwrap();
+        assert_eq!(sim.borrow().calls.len(), n, "twice: nothing more");
+        // After a cleanup the guard goes on with the next points.
+        let f4 = src.create(4).unwrap();
+        assert!(!signalled(&sim, &f4));
+        src.signal_all().unwrap();
+        assert!(signalled(&sim, &f4));
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_drop_closes_the_timeline_which_signals_the_rest() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let f2 = src.create(2).unwrap();
+        // INC fails: signal_all reports it, the fences still pend.
+        sim.borrow_mut().fail_inc = Some(EPERM);
+        assert_eq!(src.signal_all().unwrap_err().raw_os_error(), Some(EPERM));
+        assert!(!signalled(&sim, &f1));
+        drop(src);
+        assert!(sim.borrow().calls.ends_with(&[Call::Close(0)]));
+        assert!(signalled(&sim, &f1) && signalled(&sim, &f2));
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_fail_cannot_signal_an_error_and_changes_nothing() {
+        let (mut src, sim) = source(Sim::default());
+        let f1 = src.create(1).unwrap();
+        let calls = sim.borrow().calls.len();
+        assert_eq!(src.fail(1).unwrap(), None);
+        assert_eq!(sim.borrow().calls.len(), calls, "no driver call");
+        assert!(!signalled(&sim, &f1));
+    }
+
+    #[test]
+    fn pvr_sw_self_test_runs_on_a_separate_timeline_and_closes_it() {
+        let sim = fake_pvr::new(Sim::default());
+        let mut src = PvrSwSource::self_tested(|| Ok(fake_pvr::open(&sim))).expect("self-test");
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                Call::Open(0),
+                Call::Open(1),
+                Call::Create(1, 1),
+                Call::Inc(1, 1),
+                Call::Close(1),
+            ]
+        );
+        assert_eq!(sim.borrow().open_timelines(), [0]);
+        let line = src.info_line().unwrap();
+        assert!(
+            line.starts_with("PVR-SW-SOURCE first_point=1 release_ms="),
+            "{line}"
+        );
+        // The source's own timeline starts at point 1, untouched.
+        let f1 = src.create(1).unwrap();
+        src.signal_to(1).unwrap();
+        assert!(signalled(&sim, &f1));
+        assert_eq!(
+            sim.borrow().calls[5..],
+            [Call::Create(0, 1), Call::Inc(0, 1)]
+        );
+        never_refused(&sim);
+    }
+
+    #[test]
+    fn pvr_sw_self_test_failures_name_what_failed() {
+        let state = |s: Sim| {
+            let sim = fake_pvr::new(s);
+            let r = PvrSwSource::self_tested(|| Ok(fake_pvr::open(&sim))).err();
+            // Every timeline is closed again, pass or fail.
+            assert!(sim.borrow().open_timelines().is_empty());
+            r
+        };
+        assert_eq!(
+            state(Sim {
+                signals_at_once: true,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            state(Sim {
+                first_index: 2,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            state(Sim {
+                inc_unseen: true,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_inc: Some(EPERM),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                inc_reports: Some(2),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            state(Sim {
+                end_status: -5,
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SelfTestFailed("status"))
+        );
+        assert_eq!(
+            state(Sim {
+                fail_create: Some(EINVAL),
+                ..Sim::default()
+            }),
+            Some(PvrSwState::SetupFailed(SetupStep::Create))
+        );
+        // An open that fails, for the source or for the test timeline.
+        assert_eq!(
+            PvrSwSource::<FakePvr>::self_tested(|| Err(PvrSwState::NoNativeSync)).err(),
+            Some(PvrSwState::NoNativeSync)
+        );
+        let sim = fake_pvr::new(Sim::default());
+        let mut n = 0;
+        let r = PvrSwSource::self_tested(|| {
+            n += 1;
+            if n == 1 {
+                Ok(fake_pvr::open(&sim))
+            } else {
+                Err(PvrSwState::OpenError(io::ErrorKind::PermissionDenied))
+            }
+        });
+        assert_eq!(
+            r.err(),
+            Some(PvrSwState::OpenError(io::ErrorKind::PermissionDenied))
+        );
+        assert!(sim.borrow().open_timelines().is_empty());
+    }
+
+    #[test]
+    fn pvr_sw_info_line_format() {
+        assert_eq!(
+            pvr_sw_info_line(1, Duration::from_micros(1500)),
+            "PVR-SW-SOURCE first_point=1 release_ms=1.500"
+        );
+        let (src, _) = source(Sim::default());
+        assert_eq!(
+            src.info_line().unwrap(),
+            "PVR-SW-SOURCE first_point=1 release_ms=0.250"
+        );
+    }
+}
+
+/// Host tests of the `galcore` source and of `galcore-release` with the
+/// simulated driver (no `/dev/galcore` here; design §8.2, §8.5).
+#[cfg(test)]
+mod galcore_tests {
+    use super::fake_galcore::{self, Call, Fail, FakeGalcore, Sim, INVALID_ARGUMENT};
+    use super::*;
+    use composition_fd::galcore::{Abi, Cause, GalcoreError, Step};
+    use std::cell::RefCell;
+    use std::path::Path;
+    use std::rc::Rc;
+
+    type Log = Rc<RefCell<Vec<String>>>;
+
+    fn logger() -> (Log, GalcoreLog) {
+        let log: Log = Rc::default();
+        let sink = Rc::clone(&log);
+        (
+            log,
+            Box::new(move |line| sink.borrow_mut().push(line.into())),
+        )
+    }
+
+    fn source(sim: Sim) -> (GalcoreSource<FakeGalcore>, Rc<RefCell<Sim>>, Log) {
+        let sim = fake_galcore::new(sim);
+        let (log, sink) = logger();
+        let device = fake_galcore::open(&sim);
+        (
+            GalcoreSource::new(device, Duration::from_micros(250), sink),
+            sim,
+            log,
+        )
+    }
+
+    fn signalled(sim: &Rc<RefCell<Sim>>, fd: &OwnedFd) -> bool {
+        sim.borrow()
+            .signalled(fake_galcore::ino(fd.as_fd()))
+            .expect("a fence of the sim")
+    }
+
+    fn err(step: Step, cause: Cause) -> GalcoreError {
+        GalcoreError { step, cause }
+    }
+
+    #[test]
+    fn galcore_parses_by_name_only_and_auto_never_picks_it() {
+        assert_eq!(Requested::parse("galcore"), Ok(Requested::Galcore));
+        for bad in ["Galcore", "gal-core", "galcore ", "vivante", "gc"] {
+            assert!(Requested::parse(bad).unwrap_err().contains(
+                "expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none"
+            ));
+        }
+        // The sw_sync rule never gives galcore, whatever it sees.
+        for requested in [Requested::Auto, Requested::SwSync, Requested::Galcore] {
+            for mounted in [true, false] {
+                for node in [NodeState::Opened, NodeState::Missing] {
+                    assert_ne!(choose(requested, mounted, node), Choice::Galcore);
+                }
+            }
+        }
+        assert_eq!(
+            source_line(&choose(Requested::Galcore, true, NodeState::Opened)),
+            "FENCE-SOURCE none reason=galcore-not-tried"
+        );
+    }
+
+    #[test]
+    fn galcore_choice_reasons() {
+        assert_eq!(choose_galcore(GalcoreState::Opened), Choice::Galcore);
+        assert_eq!(
+            source_line(&Choice::Galcore),
+            "FENCE-SOURCE galcore reason=opened"
+        );
+        for (state, reason) in [
+            (GalcoreState::NotPresent, "galcore-not-present"),
+            (
+                GalcoreState::OpenError(io::ErrorKind::NotFound),
+                "galcore-not-present",
+            ),
+            (
+                GalcoreState::OpenError(io::ErrorKind::PermissionDenied),
+                "galcore-permission-denied",
+            ),
+            (
+                GalcoreState::OpenError(io::ErrorKind::Other),
+                "galcore-open-failed-other",
+            ),
+            (GalcoreState::AbiUnknown, "galcore-abi-unknown"),
+            (GalcoreState::NoNativeFence, "galcore-no-native-fence"),
+            (
+                GalcoreState::SetupFailed(Step::HwType),
+                "galcore-setup-failed-hw-type",
+            ),
+            (
+                GalcoreState::SetupFailed(Step::Create),
+                "galcore-setup-failed-create",
+            ),
+            (
+                GalcoreState::SetupFailed(Step::NativeFence),
+                "galcore-setup-failed-native-fence",
+            ),
+            (
+                GalcoreState::SetupFailed(Step::Destroy),
+                "galcore-setup-failed-destroy",
+            ),
+            (
+                GalcoreState::SelfTestFailed("hold"),
+                "galcore-self-test-failed-hold",
+            ),
+            (
+                GalcoreState::SelfTestFailed("release"),
+                "galcore-self-test-failed-release",
+            ),
+            (
+                GalcoreState::SelfTestFailed("status"),
+                "galcore-self-test-failed-status",
+            ),
+        ] {
+            assert_eq!(
+                source_line(&choose_galcore(state)),
+                format!("FENCE-SOURCE none reason={reason}")
+            );
+        }
+    }
+
+    #[test]
+    fn galcore_errors_map_to_states() {
+        let os = |errno| Cause::Os(io::Error::from_raw_os_error(errno));
+        assert_eq!(
+            galcore_state_of(&err(Step::Open, os(2))),
+            GalcoreState::NotPresent
+        );
+        assert_eq!(
+            galcore_state_of(&err(Step::Open, os(13))),
+            GalcoreState::OpenError(io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(
+            galcore_state_of(&err(Step::Open, os(6))),
+            GalcoreState::OpenError(io::Error::from_raw_os_error(6).kind())
+        );
+        assert_eq!(
+            galcore_state_of(&err(
+                Step::Version,
+                Cause::AbiUnknown {
+                    nxp: composition_fd::galcore::ProbeReply::Status(-1),
+                    st: None,
+                }
+            )),
+            GalcoreState::AbiUnknown
+        );
+        assert_eq!(
+            galcore_state_of(&err(Step::NativeFence, Cause::Status(-13))),
+            GalcoreState::NoNativeFence
+        );
+        assert_eq!(
+            galcore_state_of(&err(Step::NativeFence, Cause::NoDescriptor)),
+            GalcoreState::SetupFailed(Step::NativeFence)
+        );
+        assert_eq!(
+            galcore_state_of(&err(Step::NativeFence, os(25))),
+            GalcoreState::SetupFailed(Step::NativeFence)
+        );
+        for step in [Step::HwType, Step::Create, Step::Signal, Step::Destroy] {
+            assert_eq!(
+                galcore_state_of(&err(step, Cause::Status(-1))),
+                GalcoreState::SetupFailed(step)
+            );
+        }
+        // The real opener on a path that does not exist.
+        assert_eq!(
+            open_galcore_device(Path::new("/nonexistent/galcore")).err(),
+            Some(GalcoreState::NotPresent)
+        );
+        // open_galcore: an opener that says opened without a device.
+        let (choice, device) = open_galcore::<()>(|| Err(GalcoreState::Opened));
+        assert_eq!(
+            source_line(&choice),
+            "FENCE-SOURCE none reason=galcore-not-present"
+        );
+        assert!(device.is_none());
+        assert_eq!(open_galcore(|| Ok(7)), (Choice::Galcore, Some(7)));
+    }
+
+    #[test]
+    fn galcore_one_fresh_signal_per_point_fenced_before_it_is_set() {
+        let (mut src, sim, log) = source(Sim::default());
+        let fences: Vec<OwnedFd> = (1..=3).map(|p| src.create(p).unwrap()).collect();
+        assert!(fences.iter().all(|f| !signalled(&sim, f)));
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                Call::Create(0, 1),
+                Call::Fence(0, 1),
+                Call::Create(0, 2),
+                Call::Fence(0, 2),
+                Call::Create(0, 3),
+                Call::Fence(0, 3),
+            ]
+        );
+        // One galcore_fence record per create, in order.
+        assert_eq!(
+            *log.borrow(),
+            [
+                "galcore_fence point=1 signal_id=1",
+                "galcore_fence point=2 signal_id=2",
+                "galcore_fence point=3 signal_id=3",
+            ]
+        );
+        assert_eq!(src.pending_ids(), [1, 2, 3]);
+        assert_eq!(src.hold_limit_ms(), None, "no timer ends a galcore fence");
+    }
+
+    #[test]
+    fn galcore_record_is_logged_before_the_fence_is_handed_out() {
+        let (mut src, sim, log) = source(Sim::default());
+        let fd = src.create(1).unwrap();
+        // The record is out by the time the caller holds the fence.
+        assert_eq!(log.borrow().len(), 1);
+        assert!(!signalled(&sim, &fd));
+        // Ids follow the driver's (global) table, not the points.
+        sim.borrow_mut().next_id = 40;
+        src.create(2).unwrap();
+        assert_eq!(log.borrow()[1], "galcore_fence point=2 signal_id=40");
+        assert_eq!(
+            galcore_fence_record(9, 77),
+            "galcore_fence point=9 signal_id=77"
+        );
+    }
+
+    #[test]
+    fn galcore_signal_to_sets_then_destroys_points_up_to_p_in_order() {
+        let (mut src, sim, _log) = source(Sim::default());
+        let fences: Vec<OwnedFd> = (1..=3).map(|p| src.create(p).unwrap()).collect();
+        sim.borrow_mut().calls.clear();
+        src.signal_to(2).unwrap();
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                Call::Set(0, 1),
+                Call::Destroy(0, 1),
+                Call::Set(0, 2),
+                Call::Destroy(0, 2),
+            ]
+        );
+        assert!(signalled(&sim, &fences[0]) && signalled(&sim, &fences[1]));
+        assert!(!signalled(&sim, &fences[2]));
+        assert_eq!(src.pending_ids(), [3]);
+        // Again, or lower: nothing left to do.
+        sim.borrow_mut().calls.clear();
+        src.signal_to(2).unwrap();
+        src.signal_to(1).unwrap();
+        assert!(sim.borrow().calls.is_empty());
+        src.signal_to(3).unwrap();
+        assert!(signalled(&sim, &fences[2]));
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn galcore_signal_all_and_drop_set_every_pending_id_before_the_close() {
+        let (mut src, sim, _log) = source(Sim::default());
+        let fences: Vec<OwnedFd> = (1..=3).map(|p| src.create(p).unwrap()).collect();
+        src.signal_to(1).unwrap();
+        sim.borrow_mut().calls.clear();
+        src.signal_all().unwrap();
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                Call::Set(0, 2),
+                Call::Destroy(0, 2),
+                Call::Set(0, 3),
+                Call::Destroy(0, 3),
+            ]
+        );
+        assert!(fences.iter().all(|f| signalled(&sim, f)));
+        // Repeatable.
+        src.signal_all().unwrap();
+        // Drop with fences pending: set before the close.
+        let f4 = src.create(4).unwrap();
+        let f5 = src.create(5).unwrap();
+        sim.borrow_mut().calls.clear();
+        drop(src);
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                Call::Set(0, 4),
+                Call::Destroy(0, 4),
+                Call::Set(0, 5),
+                Call::Destroy(0, 5),
+                Call::Close(0),
+            ]
+        );
+        assert!(signalled(&sim, &f4) && signalled(&sim, &f5));
+        assert!(sim.borrow().orphans().is_empty());
+    }
+
+    #[test]
+    fn galcore_a_failed_set_stays_pending_and_is_retried() {
+        let (mut src, sim, _log) = source(Sim::default());
+        let fences: Vec<OwnedFd> = (1..=3).map(|p| src.create(p).unwrap()).collect();
+        sim.borrow_mut().fail_set = vec![2];
+        sim.borrow_mut().calls.clear();
+        let e = src.signal_all().unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");
+        assert!(e.to_string().starts_with("signal: "), "{e}");
+        // Past the failure: 3 is set as well.
+        assert_eq!(
+            sim.borrow().calls,
+            [
+                Call::Set(0, 1),
+                Call::Destroy(0, 1),
+                Call::Set(0, 3),
+                Call::Destroy(0, 3),
+            ]
+        );
+        assert_eq!(src.pending_ids(), [2]);
+        assert!(!signalled(&sim, &fences[1]));
+        sim.borrow_mut().fail_set.clear();
+        src.signal_all().unwrap();
+        assert!(fences.iter().all(|f| signalled(&sim, f)));
+        assert!(src.pending_ids().is_empty());
+    }
+
+    #[test]
+    fn galcore_a_failed_destroy_is_reported_but_the_fence_is_released() {
+        let (mut src, sim, _log) = source(Sim::default());
+        let fd = src.create(1).unwrap();
+        sim.borrow_mut().fail_destroy = Some(Fail::Status(-1));
+        assert!(src.signal_to(1).is_err());
+        assert!(signalled(&sim, &fd));
+        assert!(src.pending_ids().is_empty(), "set: not tried again");
+    }
+
+    #[test]
+    fn galcore_a_failed_native_fence_leaves_nothing_pending_and_no_record() {
+        let (mut src, sim, log) = source(Sim {
+            fail_fence: Some(Fail::Status(-13)),
+            ..Sim::default()
+        });
+        let e = src.create(1).unwrap_err();
+        assert!(e.to_string().contains("native-fence"), "{e}");
+        // The signal made is set and destroyed; nothing logged or pending.
+        assert_eq!(
+            sim.borrow().actions(),
+            [Call::Create(0, 1), Call::Set(0, 1), Call::Destroy(0, 1)]
+        );
+        assert!(log.borrow().is_empty());
+        assert!(src.pending_ids().is_empty());
+        // The point is used up; the next one works once the kernel does.
+        sim.borrow_mut().fail_fence = None;
+        assert!(src.create(1).is_err(), "a point is never asked twice");
+        src.create(2).unwrap();
+        assert_eq!(*log.borrow(), ["galcore_fence point=2 signal_id=2"]);
+    }
+
+    #[test]
+    fn galcore_never_makes_a_fence_on_a_set_signal_or_two_on_one() {
+        let (mut src, sim, _log) = source(Sim::default());
+        for p in 1..=4 {
+            let _fd = src.create(p).unwrap();
+            src.signal_to(p).unwrap();
+        }
+        drop(src);
+        let calls = sim.borrow().calls.clone();
+        assert!(
+            !calls
+                .iter()
+                .any(|c| matches!(c, Call::FenceOnSet(_) | Call::SecondFence(_))),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn galcore_fail_cannot_signal_an_error_and_changes_nothing() {
+        let (mut src, sim, _log) = source(Sim::default());
+        let fd = src.create(1).unwrap();
+        sim.borrow_mut().calls.clear();
+        assert_eq!(src.fail(1).unwrap(), None);
+        assert!(sim.borrow().calls.is_empty());
+        assert!(!signalled(&sim, &fd));
+    }
+
+    #[test]
+    fn galcore_self_test_uses_its_own_signal_and_leaves_the_source_fresh() {
+        let sim = fake_galcore::new(Sim {
+            abi: Abi::St6_4_21,
+            version: (6, 4, 21),
+            build: 1058597,
+            hw_type: 1,
+            ..Sim::default()
+        });
+        let (log, sink) = logger();
+        let mut src =
+            GalcoreSource::self_tested(fake_galcore::open(&sim), sink).expect("self-test");
+        assert_eq!(
+            sim.borrow().actions(),
+            [
+                Call::Create(0, 1),
+                Call::Fence(0, 1),
+                Call::Set(0, 1),
+                Call::Destroy(0, 1),
+            ]
+        );
+        // The self-test logs no galcore_fence record: it releases its own.
+        assert!(log.borrow().is_empty());
+        let line = src.info_line().unwrap();
+        assert!(
+            line.starts_with(
+                "GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=1 release_ms="
+            ),
+            "{line}"
+        );
+        // The source's first point is 1, on a fresh signal.
+        src.create(1).unwrap();
+        assert_eq!(*log.borrow(), ["galcore_fence point=1 signal_id=2"]);
+    }
+
+    #[test]
+    fn galcore_info_line_format() {
+        assert_eq!(
+            galcore_info_line(
+                Abi::Nxp6_4_11,
+                (6, 4, 11),
+                1190909,
+                2,
+                Duration::from_micros(250)
+            ),
+            "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.250"
+        );
+        let (src, _sim, _log) = source(Sim::default());
+        assert_eq!(
+            src.info_line().unwrap(),
+            "GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.250"
+        );
+    }
+
+    #[test]
+    fn galcore_self_test_failures_name_what_failed_and_release_the_signal() {
+        let run = |s: Sim| {
+            let sim = fake_galcore::new(s);
+            let (_log, sink) = logger();
+            let r = GalcoreSource::self_tested(fake_galcore::open(&sim), sink).err();
+            // Whatever failed, no fence was left unset and the device closed.
+            assert!(sim.borrow().orphans().is_empty());
+            assert_eq!(sim.borrow().closed, [0]);
+            r
+        };
+        assert_eq!(
+            run(Sim {
+                signals_at_once: true,
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SelfTestFailed("hold"))
+        );
+        assert_eq!(
+            run(Sim {
+                set_unseen: true,
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SelfTestFailed("release"))
+        );
+        assert_eq!(
+            run(Sim {
+                end_status: -22,
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SelfTestFailed("status"))
+        );
+        assert_eq!(
+            run(Sim {
+                fail_create: Some(Fail::Status(-1)),
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SetupFailed(Step::Create))
+        );
+        assert_eq!(
+            run(Sim {
+                fail_fence: Some(Fail::Status(-13)),
+                ..Sim::default()
+            }),
+            Some(GalcoreState::NoNativeFence)
+        );
+        assert_eq!(
+            run(Sim {
+                fail_fence: Some(Fail::NoDescriptor),
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SetupFailed(Step::NativeFence))
+        );
+        assert_eq!(
+            run(Sim {
+                fail_destroy: Some(Fail::Status(-1)),
+                ..Sim::default()
+            }),
+            Some(GalcoreState::SetupFailed(Step::Destroy))
+        );
+        // A set that fails: release; the fence stays unset in the fake,
+        // since its set fails every time.
+        let sim = fake_galcore::new(Sim {
+            fail_set: vec![1],
+            ..Sim::default()
+        });
+        let (_log, sink) = logger();
+        assert_eq!(
+            GalcoreSource::self_tested(fake_galcore::open(&sim), sink).err(),
+            Some(GalcoreState::SelfTestFailed("release"))
+        );
+    }
+
+    #[test]
+    fn galcore_a_killed_holder_leaves_orphans_that_release_by_id_recovers() {
+        let sim = fake_galcore::new(Sim::default());
+        let (log, sink) = logger();
+        let mut src = GalcoreSource::new(fake_galcore::open(&sim), Duration::ZERO, sink);
+        let fences: Vec<OwnedFd> = (1..=2).map(|p| src.create(p).unwrap()).collect();
+        // A SIGKILL: nothing of the source runs, the device just closes
+        // (the process DB destroys its signals; their fences stay unset).
+        std::mem::forget(src);
+        {
+            let mut s = sim.borrow_mut();
+            for sig in s.signals.iter_mut() {
+                sig.destroyed = true;
+            }
+        }
+        assert_eq!(sim.borrow().orphans(), [1, 2]);
+        // The ids come from the killed run's log.
+        let ids: Vec<i32> = log
+            .borrow()
+            .iter()
+            .map(|l| l.rsplit("signal_id=").next().unwrap().parse().unwrap())
+            .collect();
+        let mut out = Vec::new();
+        let all = run_galcore_release(
+            Path::new("/dev/galcore"),
+            &ids,
+            |_| Ok(fake_galcore::open(&sim)),
+            &mut |l| out.push(l.to_string()),
+        );
+        assert!(all);
+        assert_eq!(
+            out,
+            [
+                "galcore_release signal_id=1 result=set",
+                "galcore_release signal_id=2 result=set",
+            ]
+        );
+        assert!(fences.iter().all(|f| signalled(&sim, f)));
+        assert!(sim.borrow().orphans().is_empty());
+        // Only sets: the release never destroys an id.
+        assert!(!sim
+            .borrow()
+            .calls
+            .iter()
+            .any(|c| matches!(c, Call::Destroy(1, _))));
+    }
+
+    #[test]
+    fn galcore_release_reports_each_id_and_goes_on_past_failures() {
+        let sim = fake_galcore::new(Sim {
+            fail_set: vec![5],
+            ..Sim::default()
+        });
+        // Three ids of a "killed" client: 1, 2 exist; 5 fails; 9 unknown.
+        let holder = fake_galcore::open(&sim);
+        let _a = {
+            let id = holder.create_signal().unwrap();
+            holder.native_fence(id).unwrap()
+        };
+        let mut out = Vec::new();
+        let all = run_galcore_release(
+            Path::new("/dev/galcore"),
+            &[1, 5, 9],
+            |p| {
+                assert_eq!(p, Path::new("/dev/galcore"));
+                Ok(fake_galcore::open(&sim))
+            },
+            &mut |l| out.push(l.to_string()),
+        );
+        assert!(!all);
+        assert_eq!(
+            out,
+            [
+                "galcore_release signal_id=1 result=set".to_string(),
+                "galcore_release signal_id=5 result=failed step=signal errno=22".to_string(),
+                format!(
+                    "galcore_release signal_id=9 result=failed step=signal \
+                     status={INVALID_ARGUMENT}"
+                ),
+            ]
+        );
+        drop(holder);
+    }
+
+    #[test]
+    fn galcore_release_open_failures_give_one_line_and_no_id_lines() {
+        for (error, line) in [
+            (
+                err(Step::Open, Cause::Os(io::Error::from_raw_os_error(2))),
+                "galcore_release result=open-failed reason=galcore-not-present step=open errno=2",
+            ),
+            (
+                err(Step::Open, Cause::Os(io::Error::from_raw_os_error(13))),
+                "galcore_release result=open-failed reason=galcore-permission-denied step=open \
+                 errno=13",
+            ),
+            (
+                err(
+                    Step::Version,
+                    Cause::AbiUnknown {
+                        nxp: composition_fd::galcore::ProbeReply::Status(-1),
+                        st: None,
+                    },
+                ),
+                "galcore_release result=open-failed reason=galcore-abi-unknown step=version \
+                 cause=abi-unknown",
+            ),
+            (
+                err(Step::HwType, Cause::Status(-1)),
+                "galcore_release result=open-failed reason=galcore-setup-failed-hw-type \
+                 step=hw-type status=-1",
+            ),
+        ] {
+            let mut out = Vec::new();
+            let mut error = Some(error);
+            let all = run_galcore_release::<FakeGalcore>(
+                Path::new("/dev/galcore"),
+                &[1, 2],
+                |_| Err(error.take().unwrap()),
+                &mut |l| out.push(l.to_string()),
+            );
+            assert!(!all);
+            assert_eq!(out, [line]);
+        }
+    }
+
+    #[test]
+    fn galcore_error_fields_have_no_free_text() {
+        assert_eq!(
+            galcore_error_fields(&err(Step::NativeFence, Cause::NoDescriptor)),
+            "step=native-fence cause=no-descriptor"
+        );
+        assert_eq!(
+            galcore_error_fields(&err(Step::Signal, Cause::Os(io::Error::other("x y")))),
+            "step=signal error=other"
         );
     }
 }

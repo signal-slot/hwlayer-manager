@@ -82,7 +82,7 @@ The entry point equals the reset vector (Thumb bit set) in each ELF.
 
 Each ELF also has a `TLS` (4 bytes) and a `GNU_STACK` header. Section headers (the `.debug_*` ones omitted) are in the shared layout: `rom_start`, `text`, (`.ARM.exidx` in the engine), `initlevel`, `device_area`, `sw_isr_table`, `device_api_area`, `intc_table_area`, `rodata` in the first segment; `datas`, `scmi_protocol_area`, `device_states` (and `log_const_area`, `k_heap_area` in `imx95_m7`) at 0x20000000 loaded from flash-like addresses just after the ITCM image; `.last_section` at the end of the ITCM image; `bss`, `noinit` in DTCM. Full `readelf -S` output was captured during the run but is not reproduced here.
 
-Odd points (observed): the first segment is flagged RWE and its end address (e.g. `0x6480`) is also the load address of the `.data` segment, i.e. the image is linked as ITCM text with initialised data stored right after it, then copied by Zephyr at boot (inferred from Zephyr's usual startup, not read from this ELF's code). The `.last_section` segment sits at ITCM after the data copy source; it is a Zephyr marker.
+Odd points (observed 2026-12-15): the first segment is flagged RWE and its end address (e.g. `0x6480`) is also the load address of the `.data` segment, i.e. the image is linked as ITCM text with initialised data stored right after it, then copied by Zephyr at boot (inferred from Zephyr's usual startup, not read from this ELF's code). The `.last_section` segment sits at ITCM after the data copy source; it is a Zephyr marker.
 
 ## What this means for M2-12 (inferred; not a board result)
 

@@ -1,0 +1,63 @@
+# kill -9 orphan release test (runbook 7.3), STM32MP257F-DK, observed 2026-12-22 over ssh as root.
+# Board work directory replaced by <dir>. Part 1: holder, fds, kill. Part 2 (host): the script's command. Part 3: release.
+
+## part 1 (board)
+start date -u: 2026-12-22T18:29:43Z
+--- holder.log
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 60000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.043
+galcore_fence point=1 signal_id=167
+galcore_fence point=2 signal_id=168
+fence_hold held=2 hold_ms=60000 pid=2973
+pid=2973 comm=drm-harness
+--- fds of 2973
+fd 0 -> /dev/null
+fd 1 -> <dir>/holder.log
+fd 2 -> <dir>/holder.log
+fd 3 -> /dev/galcore
+fd 4 -> anon_inode:sync_file
+fd 5 -> anon_inode:sync_file
+--- /dev/galcore holders
+pid=1450 comm=weston fd=15
+pid=1473 comm=weston-keyboard fd=15
+pid=1475 comm=weston-desktop- fd=15
+pid=2973 comm=drm-harness fd=3
+--- kill -9 2973 at 2026-12-22T18:29:48Z
+kill_rc=0
+/proc/2973 gone
+drm-harness processes: none
+--- /dev/galcore holders after kill
+pid=1450 comm=weston fd=15
+pid=1473 comm=weston-keyboard fd=15
+pid=1475 comm=weston-desktop- fd=15
+--- holder.log after kill
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore --hold 2 --hold-ms 60000"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=st-6.4.21 version=6.4.21 build=1058597 hw_type=2 release_ms=0.043
+galcore_fence point=1 signal_id=167
+galcore_fence point=2 signal_id=168
+fence_hold held=2 hold_ms=60000 pid=2973
+dmesg lines: 638
+
+## part 2 (host): sh scripts/galcore-orphan-ids.sh --command holder.log
+drm-harness galcore-release --signal-id 167 --signal-id 168
+rc=0
+
+## part 3 (board)
+--- release date -u: 2026-12-22T18:29:58Z
+galcore_release signal_id=167 result=set
+galcore_release signal_id=168 result=set
+exit=0
+dmesg lines: 640
+--- repeat release and negative control (163 = control run id, released by the harness itself), date -u: 2026-12-22T18:30:00Z
+galcore_release signal_id=167 result=failed step=signal status=-19
+galcore_release signal_id=168 result=failed step=signal status=-19
+exit=1
+galcore_release signal_id=163 result=failed step=signal status=-19
+exit=1
+dmesg lines: 640
+drm-harness processes: none
+
+## new kernel lines in the session
+Two lines at 18:29:53Z (between the kill and the release), both from the network stack ('icmp: detected local route for <address> during ICMP sending, src <address>'); addresses withheld. No galcore line.

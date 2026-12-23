@@ -423,6 +423,17 @@ Folded from `docs/observed/bcm2712-load-2026-11-28.md` at commit `46abe0c7`, `do
 | debugfs and kernel log | `/sys/kernel/debug/dri/1/` has `hvs_dlists`, `hvs_dlist_allocs`, `hvs_lbm`, `hvs_upm`, `hvs_regs`, `hvs_underrun`, `crtc-N`, `state`, readable with sudo. Boot log: `vc4-drm axi:gpu: bound 107c580000.hvs`, HDMI 0/1, `mop` / `moplet` writeback units and two pixelvalves bound; the HVS sits behind an IOMMU (`bcm2712_iommu_*`). `modetest` not installed (`kmsprint` used) | observed 2026-11-28 (`docs/observed/bcm2712-topology.md` at commit `46abe0c7`, "Other observations") |
 | Facts `probe` left out | `probe` prints nothing about rotation (the raw property supports rotate-0/180 and reflect-x/y only), says "scaling not claimed" although the HVS scales, shows no modifiers, and shows one output with other CRTCs' primaries at mask `0b0` ("not on a probed output", not an empty `possible_crtcs`) | observed 2026-11-28 (`docs/observed/bcm2712-topology.md` at commit `46abe0c7`) |
 
+### BCM2712, second metrics round (observed 2026-12-21)
+
+Page: [bcm2712-metrics-2026-12-21](observed/bcm2712-metrics-2026-12-21.md), second dated round after `docs/observed/bcm2712-metrics-2026-11-29.md`. These figures are non-milestone: they say nothing about M1, M2 or M3 and never count toward them.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| `m2scene` runs | Three runs of 300 frames, `--profile generic`, over ssh only on the Raspberry Pi 5 (idle check before: no other session), 1920x1080@60.000 on `vc4`, kernel `6.18.50+rpt-rpi-2712` (same as 2026-11-29), scene accepted. Every run `committed=301 latched=301 dropped=0 timeouts=0`, 0 late. | observed 2026-12-21 |
+| Median (spread) | Commit to latched 17.236 ms (0.012); latched to released 16.668 ms (0.000, release `t` minus latched `t`); CPU 40 ms (10); RSS (`VmHWM`) 8240 kB (0) | observed 2026-12-21 |
+| Against 2026-11-29 | Commit to latched is 0.065 ms higher (17.171 ms before), larger than either round's spread and small against the 16.667 ms period; latch interval and latched to released unchanged; RSS 704 kB lower (build and sampler differ). With three runs and no confidence interval these are not read as significant; cause not investigated. | inferred 2026-12-21 |
+| Not available / not measured | No picture (KVM not available for the session); end-to-end latency not measured; bandwidth and power not available (no instrument on the farm) | not measured 2026-12-21; the absence is observed 2026-12-21 |
+
 ### BCM2712, unsupported combinations
 
 From `twoplane /dev/dri/card1 --frames 120 --unsupported`, 2026-11-28 (source `docs/observed/bcm2712.md` at commit `46abe0c7`, "Unsupported combinations"); the re-run gave the same lines. Before the plane-truncation fix the engine's view had 13 planes on the output (primary 83 and overlays 107..228); after the fix it has 16 and the OUTPUT reason disappears, see the recheck subsection above.
@@ -617,6 +628,20 @@ Raspberry Pi 4 Model B Rev 1.4 (BCM2711, HVS5), Raspberry Pi OS 64-bit (Debian 1
 | Errors, dropped frames | No error line in any run; 0 dropped, 0 timeouts, 0 late in the `m2scene` runs. The `TEST_ONLY` sessions committed nothing | observed 2026-11-28 (`docs/observed/bcm2711-rpi4-mode-zpos.md` at commit `46abe0c7`, `docs/observed/bcm2711-rpi4-sweep-scale.md` at commit `46abe0c7`) and 2026-11-29 (`3ec4792b:docs/observed/bcm2711-rpi4-metrics-2026-11-29.md`) |
 | Board scenarios A1 to A6 | `scripts/board-scenarios.sh --trace` at `92e6c21`, `drm-harness` as a `video`-group user, HDMI-A-1 1080x1080 on CRTC 100, planes 89 (bottom) and 125 (top): A1 to A4 PASS (A2: 1800 frames presented, 0 dropped, 0 missed vblanks, 3598 releases; A4: `DeviceLost` on the first attempt after 8780 us), A5 BLOCKED (`the connector offers only one mode (1080x1080@60, 1 listed)`), A6 PASS by the `not_released` rule with buffers 5 and 6 still `Scanning` after the loss (`still_busy=5,6`). Kernel lease: 17 planes leased, the engine keeps 16 (`leased_not_seen=290`). Picture: not measured (no camera or KVM). That the board behaves like the BCM2712 on A1 to A4 is the record's inference | observed 2026-12-03 (`docs/linux-board-scenarios-rpi4-2026-12-03.md`) |
 | Board state afterwards | Plane 89 back on `pixelvalve-2` with the fbcon framebuffer, CRTC 100 still active at 1080x1080, `getty@tty1` active, no process holding a `/dev/dri` node; `/tmp` files removed; nothing installed, no udev, seat or boot configuration touched | observed 2026-11-29 (`3ec4792b:docs/observed/bcm2711-rpi4-metrics-2026-11-29.md`) |
+
+### BCM2711, second metrics round (reTerminal CM4 and Raspberry Pi 4, observed 2026-12-21)
+
+Pages: [bcm2711-cm4-metrics-2026-12-21](observed/bcm2711-cm4-metrics-2026-12-21.md) (reTerminal CM4, second round after `docs/observed/bcm2711-cm4-metrics-2026-11-28.md`) and [bcm2711-rpi4-metrics-2026-12-21](observed/bcm2711-rpi4-metrics-2026-12-21.md) (Raspberry Pi 4 "elegance", second round after `docs/observed/bcm2711-rpi4-metrics-2026-11-29.md`). Both were run over ssh with no picture, after an idle check. These figures are non-milestone: they say nothing about M1, M2 or M3 and never count toward them.
+
+| Item | Finding | Basis |
+| --- | --- | --- |
+| reTerminal CM4, runs | Three runs of 600 frames per output, `--profile generic`, kernel `6.12.47+rpt-rpi-v8` (same as 2026-11-28). HDMI-A-1 1920x1080@60 and DSI-1 720x1280@60. Every run `committed=601 latched=601 dropped=0 timeouts=0`, 0 late. | observed 2026-12-21 |
+| reTerminal CM4, median (spread) | HDMI: commit to latched 16.963 ms (0.052), latched to released 16.672 ms (0.004), CPU 250 ms (80), RSS 696 kB (0). DSI: commit to latched 17.121 ms (0.002), latched to released 16.739 ms (0.000), CPU 230 ms (10), RSS 692 kB (0). | observed 2026-12-21 |
+| reTerminal CM4, against 2026-11-28 | The HDMI mode changed from 640x480@75 to 1920x1080@60 (cause not known; the page did not re-read the fbcon state), so the HDMI figures are not like for like and are not a regression. DSI is the same mode: commit to latched moved by +0.013 ms, inside the 2026-11-28 spread. The DSI panel still refreshes at about 59.76 Hz. | inferred 2026-12-21 |
+| Raspberry Pi 4, runs | Three runs of 300 frames, `--profile generic`, kernel `6.12.62+rpt-rpi-v8` (same as 2026-11-29), HDMI-A-1 1080x1080@60.069, period 16647 us (same mode as 2026-11-29). Every run `committed=301 latched=301 dropped=0 timeouts=0`, 0 late; `M-6.violations` 1 in every run as before. | observed 2026-12-21 |
+| Raspberry Pi 4, median (spread) | Commit to latched 16.747 ms (0.124); latched to released 16.653 ms (0.003, current definition: release `t` minus latched `t`); CPU 130 ms (30); RSS 692 kB (0) | observed 2026-12-21 |
+| Raspberry Pi 4, against 2026-11-29 | Commit to latched 16.801 ms (0.174) before, within the spreads. The 2026-11-29 latched-to-released 16.256 ms was tev-based (superseded); its logs recomputed with the current definition give 16.651 ms (0.012), so the apparent change is the definition. CPU and RSS use different samplers on the two dates and are not strictly comparable. | inferred 2026-12-21 |
+| Not available / not measured | No picture on either board; end-to-end latency not measured; bandwidth and power not available (no instrument on the farm) | not measured 2026-12-21; the absence is observed 2026-12-21 |
 
 ### BCM2711, read from source
 

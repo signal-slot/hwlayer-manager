@@ -5,8 +5,8 @@
 # Page: docs/board-regression-rpi5-2026-12-21.md. Copied from the reviewed summary of
 # that run (docs/board-regression/rpi5-2026-12-21/summary.txt). Replaces nothing: the
 # earlier baselines stay as the records of their runs.
-# Compared with rpi5-2026-12-14.baseline: DIFFERENT, two changes: A2 picture PASS -> FAIL and A2 row PASS -> FAIL.
-# Known not-PASS legs: A2 picture (blue region distance 58.1 against tolerance 48.0 with the white bar inside the region).
+# Compared with rpi5-2026-12-14.baseline as run: DIFFERENT, two changes: A2 picture PASS -> FAIL and A2 row PASS -> FAIL.
+# Known not-PASS legs: none after the re-judge below (as run: A2 picture, blue region distance 58.1 against tolerance 48.0 with the white bar inside the region).
 # Kept on purpose as notes (they do not change a verdict):
 # - A2 picture depends on where the moving bar is when the picture is taken (sampling grid of the blue region).
 #   2026-12-21: first picture FAIL 58.1; an A2-only rerun the same day gave one FAIL (58.6) and one PASS (39.3).
@@ -15,6 +15,9 @@
 # - Picture PASS of A1, A3, A5 and A6-before is weak evidence (shared blue/red colours of the scene before them).
 #   On 2026-12-21 the KVM returned stale frames after most row changes; the judged A5 picture was taken 7 s after the
 #   row's hold-end, see the page.
+# Re-judged 2026-12-22: the A2 lines below were re-judged on 2026-12-22 by the median judge (a2-judge, repository commit 2918ef49):
+#   A2 picture FAIL -> PASS and A2 row FAIL -> PASS (blue distance 58.1 -> 21.1, tolerance 48.0). The run's own judgement is kept in summary-as-run.txt.
+#   The picture was judged again by 'board-regression.sh judge'; log and trace legs are the run's (the raw trace is not committed). See docs/a2-passrate/rejudge.md.
 DATE 2026-12-21
 COMMIT 8d052963
 BOARD rpi5
@@ -22,7 +25,7 @@ CAPTURE kvm
 SOURCE board
 PALETTE harness
 ROW A1 log=PASS picture=PASS trace=PASS row=PASS
-ROW A2 log=PASS picture=FAIL trace=PASS row=FAIL
+ROW A2 log=PASS picture=PASS trace=PASS row=PASS
 ROW A3 log=PASS picture=PASS trace=PASS row=PASS
 ROW A4 log=PASS picture=PASS trace=PASS row=PASS
 ROW A5 log=PASS picture=PASS trace=PASS row=PASS
@@ -31,7 +34,7 @@ WHY A1 log scenario PASS
 WHY A1 picture 2 pictures PASS
 WHY A1 trace 2 trace files ok, required events seen
 WHY A2 log scenario PASS
-WHY A2 picture hold-start-1: camera-check FAIL
+WHY A2 picture 1 pictures PASS
 WHY A2 trace 1 trace files ok, required events seen
 WHY A3 log scenario PASS
 WHY A3 picture 4 pictures PASS

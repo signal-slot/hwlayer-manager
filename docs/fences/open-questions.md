@@ -121,9 +121,11 @@ open. Board records of 2026-12-19 now show the consequence of that, as
 portability evidence only (never M1 to M3): where the display holds a commit on
 a real GPU producer fence, a `latch_timeout` below the hold is reported while
 the commit stays pending, and the frame still latches after the signal; the
-same on the Raspberry Pi 5 and the reTerminal on 2026-12-20. What the records
-do not show is any run that sets the readiness timeout, so the interaction of
-the two timers on a board is not measured.**
+same on the Raspberry Pi 5 and the reTerminal on 2026-12-20. Until
+2026-12-23 no record set the readiness timeout; the F5 `readiness-latch` runs
+of 2026-12-23 now do, on the NanoPC-T6, the OK3572-C and the reTerminal (rows
+below). They are portability evidence for one board per source and do not decide
+the policy.**
 
 | Part | Answer | Tag | Source |
 |---|---|---|---|
@@ -138,10 +140,84 @@ the two timers on a board is not measured.**
 | What F4 shows about the question | with a driver that waits on the in-fence, a false `LatchTimeout` does occur: the timeout is reported although nothing is wrong, and it is only a report because the commit stays pending and latches (matches the current behaviour above). The scenario is judged by the pair "reported below the hold, not reported above it, latched after the signal", so PASS does not decide whether the timeout should be suspended | observed 2026-12-19 (reports); inferred (reading) | [NanoPC-T6 run](panthor-producer-run-nanopc-t6-2026-12-19.md), Pi 5 rerun, Pi 4 rerun |
 | F4 on the Raspberry Pi 5, 2026-12-20 (fixed-judge run) | hold 5000 ms. L=2500 ms: `timeout_reported=true stayed_pending=true b_latched_in_hold=false latched_after_signal=true`; L=10000 ms: no report, B latched after the signal; no second timeout in either. PASS. The timeout was reported while vc4 was correctly holding the commit on its in-fence (inferred from F4; the harness timeout is the engine's latch timeout) | observed 2026-12-20 | [Pi 5 page](v3d-producer-run-rpi5-2026-12-20.md) |
 | F4 on the reTerminal, 2026-12-20 | the same shape with the same values (L=2500 ms: reported, L=10000 ms: not reported, B latched after the signal in both, no second timeout). PASS. Log only, screen not observed. At `--hold-ms 12000` F4 is BLOCKED naming the 10000 ms limit of the v3d source | observed 2026-12-20 | [reTerminal run](v3d-producer-run-reterminal-2026-12-20.md) |
-| Latch timeout against the readiness wait | the records do not say that the readiness timeout (`set_readiness_timeout`) was set in F1 to F4. The only readiness event recorded is F3a's `fence_error_readiness_failed` on the NanoPC-T6 (errored fence, B dropped). A run of a hold longer than a readiness timeout, or of both timers together, is not in these records, including the 2026-12-20 Raspberry Pi 5 and reTerminal pages (the Raspberry Pi 5 page states that the readiness timeout was not exercised) | not measured | [NanoPC-T6 run](panthor-producer-run-nanopc-t6-2026-12-19.md) |
+| Latch timeout against the readiness wait | the records do not say that the readiness timeout (`set_readiness_timeout`) was set in F1 to F4. The only readiness event recorded is F3a's `fence_error_readiness_failed` on the NanoPC-T6 (errored fence, B dropped). A run of a hold longer than a readiness timeout, or of both timers together, is not in these records, including the 2026-12-20 Raspberry Pi 5 and reTerminal pages (the Raspberry Pi 5 page states that the readiness timeout was not exercised). History: this row stood as 'not measured' until the F5 runs; see the three F5 rows below and the [design note](readiness-latch-design.md) | not measured before the F5 runs of 2026-12-23; measured by the rows below | [NanoPC-T6 run](panthor-producer-run-nanopc-t6-2026-12-19.md) |
+| F5 readiness-latch on the NanoPC-T6 (panthor) | Cases: below-latch R<L<hold, above-latch L<R<hold, above-hold R>hold. Expectations: [design note](readiness-latch-design.md). H=3000 ms, L=1500 ms, R=1000/2000/4500 ms. Three cases PASS ("matches the reading", not "right"). Drop reason: in both drop cases B was dropped on the readiness timeout (buffers `TimedOut`). `LatchTimeout`: none in below-latch, one before the drop in above-latch, one false report in above-hold. Latched after the signal: engine side, not in the drop cases (`UnexpectedLatch{B}` about 15 ms after the signal) and `Presented{B}` in above-hold; kernel/screen side, the kernel flipped the dropped commit about 15 ms after the signal and the KVM showed B after the signal in each case. No difference from the design note's expectation; the backend's own 1 s latch-timeout log line (not the engine's `LatchTimeout`) fired in all three cases, as the page reads from the note. Not done: the `-EBUSY` probe between drop and flip is not implemented, so it is not measured. Portability evidence only, never M1 to M3; the suspension policy stays the owner's decision. | observed 2026-12-23 | [NanoPC-T6 page](readiness-latch-nanopc-t6-2026-12-23.md) |
+| F5 readiness-latch on the OK3572-C (kbase-kcpu) | Cases: below-latch R<L<hold, above-latch L<R<hold, above-hold R>hold. Expectations: [design note](readiness-latch-design.md). H=5000 ms, L=2500 ms, R=1500/4000/7000 ms. Three cases PASS. Drop reason: B dropped on the readiness timeout in both drop cases (buffers `TimedOut`). `LatchTimeout`: none in below-latch; one before the drop in above-latch; one false report, then `Presented{B}`, in above-hold. Latched after the signal: engine side, `UnexpectedLatch{B}` about 16 ms after the signal in both drop cases, `Presented{B}` in above-hold; kernel side, the kernel flipped the dropped commit about 16 ms after the signal (page-flip events). Screen side: B was **not** seen in a KVM still in the drop cases, because B stayed on screen only about 33 ms before the next case's frame A, so the screen disagreement is shown by the kernel's flip events, not by a picture (weaker than the design note's screen reading); in above-hold B was seen after the signal. The fence is a KCPU fence behind a `sw_sync` gate, not a GPU job fence. `-EBUSY` between drop and flip not measured. Portability evidence only, never M1 to M3; the suspension policy stays the owner's decision. | observed 2026-12-23 | [OK3572-C page](readiness-latch-ok3572-c-2026-12-23.md) |
+| F5 readiness-latch on the reTerminal (v3d) | Cases: below-latch R<L<hold, above-latch L<R<hold, above-hold R>hold. Expectations: [design note](readiness-latch-design.md). H=5000 ms, L=2500 ms, R=1500/4000/7000 ms. Three cases PASS. Drop reason: B dropped on the readiness timeout in both drop cases (buffers `TimedOut`; the trace shows `drop_reason=replaced`, as the note's S7 reads). `LatchTimeout`: none in below-latch; one before the drop in above-latch; one in above-hold. Latched after the signal: engine side, `UnexpectedLatch{B}` in both drop cases, `Presented{B}` 2 ms after the signal in above-hold; kernel side, the kernel flipped B in all three cases. Screen side: not watched (no KVM for this board), so B on screen while the engine says A is inferred from the log only. No difference from the design note's expectation. `-EBUSY` between drop and flip not measured. Portability evidence only, never M1 to M3; the suspension policy stays the owner's decision. | observed 2026-12-23 | [reTerminal page](readiness-latch-reterminal-2026-12-23.md) |
 | The producer's own limit | an unsignalled panthor job ends by itself with `ETIMEDOUT` (-110) about 5000 ms after submit (5093.532 ms in the T6 run; 5096.681 ms on the NanoPC-T6-2 probe), and the harness refuses holds over 4000 ms. A v3d hold chain runs out after about 15000 ms (the source's limit is 10000 ms). So on these producers an acquire fence cannot stay unsignalled for ever, and the harness cannot test a wait beyond that | observed 2026-12-19 (T6), observed 2026-12-15 (NanoPC-T6-2), read from source (limits) | [NanoPC-T6 run](panthor-producer-run-nanopc-t6-2026-12-19.md), [NanoPC-T6-2 first session](panthor-producer-run-nanopc-t6-2-2026-12-15.md), Pi 4 rerun |
 | NanoPC-T6-2 | F4 BLOCKED `no connected output` on 2026-12-15 (no sink); no result | observed 2026-12-15 | [display session](panthor-producer-run-nanopc-t6-2-display-2026-12-15.md) |
 | Evidence status | nothing here changes the code or the policy; it is portability evidence for one board per driver, not for any milestone | inferred | |
+
+## Q5. Is a `pvr-sw` or `galcore` fence a GPU completion?
+
+Answer: **no. Both are CPU-signalled, so a PASS is a software-timeline result ("not a producer"). Board runs now exist for both (observed 2026-12-22 and 2026-12-23, below); every PASS on them is a software-timeline result, not GPU completion, and counts toward none of M1, M2 or M3.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| `pvr-sw` | the fence is a software counting fence of the vendor module (`pvr_sw_fence_ops`), advanced by an ioctl from the CPU. It is not a GPU job | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5, §7 |
+| `galcore` | the fence is a user signal wrapped as a native fence, released by `USER_SIGNAL/SIGNAL` from the CPU. It is not a GPU job | read from source | [design](vendor-gpu-fence-sources-design.md) §4.4, §5.4, §7 |
+| What a PASS says | a statement about the display driver's in-fence handling, not about GPU completion. F1, F2 and F4 would be recorded as software-timeline results | inferred | [design](vendor-gpu-fence-sources-design.md) §0, §8 |
+| GPU-job-backed variants | not proposed, because they need the closed userspace | read from source | [design](vendor-gpu-fence-sources-design.md) §6 |
+| Board runs | `pvr-sw` on the Verdin AM62P: F1, F2, F3b, F4 PASS, F3a BLOCKED, `release_ms` 0.031 to 0.040 (INC to readable, not GPU time) ([AM62P run](in-fence-verdin-am62p-2026-12-23.md)). `galcore` on the STM32MP257F-DK: F1, F2, F3b, F4 PASS, F3a BLOCKED, `release_ms` 0.036 ([STM32 run](in-fence-stm32mp257f-dk-2026-12-23.md)). `galcore` on the Armadillo-X2: in two-layer mode F1/F2/F4 FAILed in planning before any fence was attached, F3a BLOCKED ([2026-12-22 page](in-fence-armadillo-x2-2026-12-22.md), history); in one-layer mode (`--frame-layers 1`) F1, F2 (median 15.6 ms), F4 PASS, F3a BLOCKED, F3b FAIL (still two layers; not measured), software-timeline results, not GPU completion ([2026-12-23 page](in-fence-armadillo-x2-2026-12-23.md)) | observed 2026-12-23 (AM62P, STM32, X2 one-layer); observed 2026-12-22 (X2 two-layer) | |
+| GPU-signalled fences on any of the three | not measured | not measured | |
+
+## Q6. Do tidss (AM62P), imx-drm (Armadillo-X2) and stm32-display (STM32MP257F-DK) accept these sync_files as `IN_FENCE_FD`, and do they wait on them?
+
+Answer: **answered for `tidss` (one `pvr-sw` fence) and for the STM32 LTDC (`stm` DRM, one `galcore` fence); for `imx-drm` too in the harness's one-layer frame mode (observed 2026-12-23; the 2026-12-22 two-layer run failed in frame planning before any fence was attached). These are single software-timeline fences, not GPU job fences.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| `pvr-sw` export | the `sync_file` is a standard one, created with `sync_file_create` | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5 |
+| Acceptance by the three display drivers | whether each lists `IN_FENCE_FD` on its planes and holds a commit on it is the first open point of the design. A FAIL there is a display-driver result unless the source's self-test also failed | read from source | [design](vendor-gpu-fence-sources-design.md) §9 |
+| Plane property presence | see Q1: i.MX95 has a record, but STM32MP257 (LTDC) and AM62P (tidss) have none, and the X2 display is `imx-drm` on `card1` with no record cited here | read from source | [design](vendor-gpu-fence-sources-design.md) §4.1, Q1 above |
+| Wait behaviour | a nonblocking commit worker is read to wait on plane in-fences with an untimed `dma_fence_wait` on the v6.18 reading; for the board kernels (6.6 and 6.12) this is a reading only | inferred | [design](vendor-gpu-fence-sources-design.md) §4.6, [`drm-core-atomic-helper.md`](drm-core-atomic-helper.md) §1 |
+| `tidss` on the AM62P (`pvr-sw`) | `IN_FENCE_FD` on planes 31 and 41; with a pending fence B did not latch for 5000 ms (F1 PASS) and was presented 13.9 to 16.6 ms after the signal (F2, 20 reps, 0 order violations); a bad descriptor was refused with `EINVAL`. Not separated: whether the driver or the engine held the commit; no picture was taken | observed 2026-12-23 | [AM62P run](in-fence-verdin-am62p-2026-12-23.md) |
+| LTDC on the STM32MP257F-DK (`galcore`) | `IN_FENCE_FD` on planes 34, 42 and 49; no latch for 5000 ms (F1 PASS), F2 median 16.5 ms over 20 reps, 0 violations, F4 PASS. A KVM still taken during a screen run shows frame B only; it does not show the hold | observed 2026-12-23 | [STM32 run](in-fence-stm32mp257f-dk-2026-12-23.md) |
+| `imx-drm` on the Armadillo-X2 (`galcore`) | F1, F2, F3b and F4 FAIL in the harness's two-layer frame planning (`result=plan.no_plane`, `imx-drm` has one plane per CRTC; `IN_FENCE_FD` listed on planes 32 and 35). The in-fence property was never set and no commit was made, so this says nothing about LCDIF or `galcore`. Superseded for F1, F2 and F4 by the one-layer run (`--frame-layers 1`, observed 2026-12-23): `IN_FENCE_FD` on the primary plane 35 held frame B for 5000 ms (F1 PASS), F2 PASS (20 reps, median 15.6 ms, max 16.2 ms, 0 violations), F4 PASS; a `galcore` software-timeline fence, not GPU completion. F3b still FAILs in planning (two layers), so bad-fd refusals on `imx-drm` are not measured | observed 2026-12-22 (two-layer run); observed 2026-12-23 (one-layer run) | [2026-12-22 page](in-fence-armadillo-x2-2026-12-22.md), [2026-12-23 page](in-fence-armadillo-x2-2026-12-23.md) |
+| GPU job fences, non-root use of the `0666` galcore node | not measured | not measured | |
+
+## Q7. Are `galcore` user signals orphaned after `kill -9`, and is release by signal id enough?
+
+Answer: **observed yes to both on the Armadillo-X2 and the STM32MP257F-DK (2026-12-22): after `kill -9` the signal ids stayed in the driver's table and `drm-harness galcore-release --signal-id` set them from a second process. Whether the display recovers after a kill during a display run is not measured.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Orphan | on close the process DB only drops a reference of each user signal; the exported fence holds another and nothing signals it. A harness killed between create and release leaves a fence that never signals | read from source | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| What the guard covers | `FenceGuard` covers SIGTERM, SIGINT, errors and drops, not SIGKILL, an abort or an OOM kill | read from source | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Effect on the display | on the untimed-wait reading, the CRTC's commit path stays stuck until reboot | inferred | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Release by id | `USER_SIGNAL/SIGNAL` looks the id up in the global signal DB with no owner check and the id stays while the fence holds its reference, so a second process can set it | read from source (lookup); inferred (that it releases the fence) | [design](vendor-gpu-fence-sources-design.md) §4.6 |
+| Orphan on a board | a holder with two fences was killed with SIGKILL; the ids were still in the driver's signal table 7 s (X2, ids 105, 106) and 10 s (STM32, ids 167, 168) later, so the kernel had not freed them on exit | observed 2026-12-22 | [X2 page](in-fence-armadillo-x2-2026-12-22.md), [STM32 preflight](in-fence-stm32mp257f-dk-2026-12-22.md) |
+| Release by id on a board | `galcore-release --signal-id` (command printed by `scripts/galcore-orphan-ids.sh --command` from the holder's log) gave `result=set`, exit 0, for both ids on both boards; no reboot; a repeat gave `status=-19`, the answer for an id already released | observed 2026-12-22 | same pages |
+| Whether the display recovers | not measured: no kill was sent during a display run (F1–F4 ran with no kill on the STM32 and on the X2), so whether a release by id unblocks a stuck commit is open | not measured | |
+| `pvr-sw` | not affected by this: closing the timeline fd signals everything | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5, §7 |
+
+## Q8. Which `galcore` ABI does each board's driver have?
+
+Answer: **answered on both boards: the probe detected `Nxp6_4_11` on the Armadillo-X2 (`VERSION` 6.4.11 build 1190909, `hw_type=2`) and `St6_4_21` on the STM32MP257F-DK (6.4.21 build 1058597, `hw_type=2`), as the design expected (observed 2026-12-22).**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Armadillo-X2 | galcore 6.4.11.p4 built into kernel 6.12.105; `gcsHAL_INTERFACE` has a `devIndex` and `devCtxt`, 64-byte `VERSION` form with the union at offset 40 | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §4.1, §4.3 |
+| STM32MP257F-DK | galcore 6.4.21 out of tree on kernel 6.6.129; no `devIndex` or `devCtxt`, union at offset 32, `sizeof` 376, both ioctl sizes must equal it | read from source (versions, fields); inferred (offsets on the board build) | [design](vendor-gpu-fence-sources-design.md) §5.1, §5.3 |
+| Probe order | send the NXP form first. The ST build refuses it on size before dispatch. Only then send the ST form. A reply that matches no table entry is `galcore-abi-unknown` and nothing else is sent. The reverse order is unsafe, because the NXP build would accept a 376-byte buffer and misread it | inferred | [design](vendor-gpu-fence-sources-design.md) §5.3 |
+| Probe on the boards | the NXP-first probe order picked the right ABI on both boards and the self-test passed on both; the X2 `release_ms` was 0.027 to 0.030 and the STM32's 0.036 to 0.041 | observed 2026-12-22 and 2026-12-23 | [X2 page](in-fence-armadillo-x2-2026-12-22.md), [STM32 preflight](in-fence-stm32mp257f-dk-2026-12-22.md) |
+| That the ST build refuses the NXP form without side effects | not separated: the run only shows the final ABI was detected and the fences worked | not measured | |
+| Board-build `sizeof(gcsHAL_INTERFACE)`, and the `hardwareType` that answers on the STM32 | not measured | not measured | [design](vendor-gpu-fence-sources-design.md) §9 |
+
+## Q9. Why does F3a stay BLOCKED with these sources?
+
+Answer: **none of the three can end a fence with an error, so `fail()` returns `Ok(None)` and the harness blocks `fence-error` by design.**
+
+| Part | Answer | Tag | Source |
+|---|---|---|---|
+| Harness rule | `fence-error` runs only if `fail()` can end a fence with an error; otherwise it is BLOCKED `no fence source that can signal an error` | read from source | [design](vendor-gpu-fence-sources-design.md) §2 |
+| `pvr-sw` | no file of the native sync path calls `dma_fence_set_error` | read from source | [design](vendor-gpu-fence-sources-design.md) §3.5 |
+| `galcore` | an error or cancel status stays on the signal and is not given to the fence | read from source | [design](vendor-gpu-fence-sources-design.md) §4.4, §5.4 |
+| Comparison | F3a is BLOCKED for all three, as for `sw_sync` boards. A BLOCKED is not a PASS or a FAIL | inferred | [design](vendor-gpu-fence-sources-design.md) §7 |
+| Other ways to an error | none proposed, because the GPU-job variants are out of scope | read from source | [design](vendor-gpu-fence-sources-design.md) §6 |
+| Board runs | F3a was BLOCKED `no fence source that can signal an error` on the AM62P (`pvr-sw`), on the STM32 (`galcore`) and on the X2 (`galcore`); how `tidss` or LTDC treat an errored fence is not measured | observed 2026-12-22 and 2026-12-23 | |
+
+Nothing in Q5 to Q9 counts toward any milestone.
 
 ## Summary
 
@@ -151,3 +227,8 @@ the two timers on a board is not measured.**
 | Honoured with `NONBLOCK`, and event timing? | vkms: blocking waits, nonblocking does not; boards unknown | vkms, read from source; still open for boards |
 | Token or per-layer fence? | per-buffer token, merged | host |
 | Suspend `LatchTimeout` while waiting? | not suspended; policy undecided | host; still open |
+| Is a `pvr-sw` or `galcore` fence a GPU completion? | no, CPU-signalled; the AM62P and STM32 PASSes are software-timeline results | read from source; observed 2026-12-23 (runs) |
+| Do tidss, imx-drm and stm32-display take these fences as `IN_FENCE_FD`? | tidss yes (one `pvr-sw` fence) and LTDC yes (one `galcore` fence), observed 2026-12-23; imx-drm yes in one-layer mode (`--frame-layers 1`, observed 2026-12-23; FAIL in two-layer frame planning on 2026-12-22); F3b/bad fd on imx-drm not measured | observed |
+| Orphaned `galcore` signals after `kill -9`, release by id? | orphaned and released by id on both galcore boards; display recovery not measured | observed 2026-12-22; not measured |
+| Which `galcore` ABI on each board? | `Nxp6_4_11` (X2), `St6_4_21` (STM32) | observed 2026-12-22 |
+| Why F3a stays BLOCKED? | no error path in any of the three; BLOCKED on all three boards | read from source; observed 2026-12-22/23 |
