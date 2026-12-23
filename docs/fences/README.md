@@ -9,6 +9,7 @@ Evidence kinds, taken from each file's own tags: **read from source**, **host**,
 | Note | Summary | Evidence kind |
 | --- | --- | --- |
 | [vkms-source.md](vkms-source.md) | What the vkms kernel source says about `IN_FENCE_FD` and which `sync_file` sources a vkms test can use. | read from source |
+| [vkms-errored-fence-source.md](vkms-errored-fence-source.md) | An errored `IN_FENCE_FD` through a blocking and a nonblocking vkms commit at v6.6 and v7.3.6: `dma_fence_wait` returns 0, the ioctl returns 0 and the frame is shown; the nonblocking worker does wait; closing a `sw_sync` timeline ends pending fences with `-ENOENT`. Nothing run. | read from source, inferred |
 | [vc4-source.md](vc4-source.md) | How vc4 (BCM2711, BCM2712) treats `IN_FENCE_FD`, implicit sync, the flip event and `OUT_FENCE_PTR`. | read from source |
 | [imx95-dpu-source.md](imx95-dpu-source.md) | The i.MX95 DPU fence and implicit-sync path, plus two quoted probe lines. | read from source, recorded probe |
 | [property-presence.md](property-presence.md) | Which recorded probes list `IN_FENCE_FD` and `OUT_FENCE_PTR`, per kernel and board row. | recorded probe |
