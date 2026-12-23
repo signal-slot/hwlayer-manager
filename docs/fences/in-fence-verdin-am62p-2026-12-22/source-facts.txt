@@ -1,0 +1,27 @@
+date -u: 2026-12-22T22:39:34Z
+uname -r: 6.6.138-7.6.1
+uname -m: aarch64
+id: uid=1000(torizon) gid=1000(torizon) groups=1000(torizon),4(adm),20(dialout),27(sudo),29(audio),44(video),46(plugdev),49(gpio),51(i2cdev),52(spidev),54(pwm),100(users),101(input),990(docker)
+--- ls -l /dev/dri
+total 0
+drwxr-xr-x 2 root root        100 Dec 22 22:07 by-path
+crw-rw---- 1 root video  226,   0 Dec 22 22:07 card0
+crw-rw---- 1 root video  226,   1 Dec 22 22:07 card1
+crw-rw-rw- 1 root render 226, 128 Dec 22 22:07 renderD128
+--- drivers (/sys/class/drm/*/device/driver)
+card0 tidss
+card1 pvrsrvkm
+renderD128 pvrsrvkm
+--- lsmod (pvrsrvkm|tidss|sw_sync)
+pvrsrvkm             1495040  27
+tidss                  86016  4
+--- /sys/module/pvrsrvkm
+/sys/module/pvrsrvkm
+--- /proc/config.gz
+CONFIG_SYNC_FILE=y
+# CONFIG_SW_SYNC is not set
+--- docker ps (before the preflight)
+slint-fx-demo Up 31 minutes
+tailscale Up 31 minutes
+--- dmesg | wc -l (before the preflight; read as the lease user, no sudo)
+780

@@ -501,6 +501,7 @@ and [`sow-traceability.md`](sow-traceability.md).
 - [`board-metrics-statistics.md`](board-metrics-statistics.md): Board metrics: what median and spread over three runs can say.
 - [`board-metrics.md`](board-metrics.md): method for the first board-side SoW §10 figures on non-NXP Linux DRM boards (outside the milestones; method only, figures go on `docs/platform-capabilities.md` pages).
 - [`board-power-bandwidth-options.md`](board-power-bandwidth-options.md): Board power and bandwidth: what a future figure would need.
+- [`a2-passrate/`](a2-passrate/README.md): pass rates of the A2 (rotate) picture judged by the median, per board, and the re-judge of the committed pictures, observed 2026-12-22.
 - [`board-regression/`](board-regression/): output and baseline of the latest board-regression run per board, read by `scripts/check-board-regression-all.sh`.
 - [`board-regression-armadillo-x2-2026-12-20.md`](board-regression-armadillo-x2-2026-12-20.md): Board regression run: Armadillo-X2 (i.MX8M Plus, LCDIFv3), HDMI sink back, rows FAIL on the plane limit, observed 2026-12-20
 - [`board-regression-imx95-2026-12-03.md`](board-regression-imx95-2026-12-03.md): Verdin iMX95 Linux DRM path regression run, observed 2026-12-03.

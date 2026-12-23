@@ -94,7 +94,7 @@ fn help_lists_the_fence_scenarios_and_the_group() {
 fn fence_options_are_checked() {
     refused(
         &["--fence-source", "writeback", "fence-hold"],
-        "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu or none",
+        "--fence-source: expected auto, sw_sync, vgem, panthor, v3d, kbase-kcpu, pvr-sw, galcore or none",
     );
     refused(
         &["--hold-ms", "0", "fence-hold"],
@@ -205,4 +205,105 @@ fn the_group_runs_the_five_in_order_and_ends_with_summary() {
         "{text}"
     );
     assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn frame_layers_is_checked_and_only_for_the_fence_scenarios() {
+    refused(
+        &["--frame-layers", "3", "fence-hold"],
+        "--frame-layers: expected 1 or 2, not 3",
+    );
+    refused(
+        &["fence-hold", "--frame-layers"],
+        "--frame-layers needs a value",
+    );
+    for scenario in ["two-planes", "all", "implicit-hold", "readiness-latch"] {
+        refused(
+            &["--frame-layers", "1", scenario],
+            &format!(
+                "--frame-layers is for fence-hold, fence-signal, fence-timeout and fences, \
+                 not {scenario}"
+            ),
+        );
+    }
+    let out = harness(&["--help"]);
+    assert!(stdout(&out).contains("--frame-layers <1|2>"));
+}
+
+#[test]
+fn one_layer_group_names_the_layers_of_each_scenario_and_keeps_the_verdicts() {
+    let out = harness(&["--fence-source", "none", "--frame-layers", "1", "fences"]);
+    let text = stdout(&out);
+    let layers: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("fence_frame_layers "))
+        .collect();
+    assert_eq!(
+        layers,
+        [
+            "fence_frame_layers scenario=fence-hold layers=1",
+            "fence_frame_layers scenario=fence-signal layers=1",
+            "fence_frame_layers scenario=fence-error layers=2",
+            "fence_frame_layers scenario=fence-badfd layers=2",
+            "fence_frame_layers scenario=fence-timeout layers=1",
+        ],
+        "{text}"
+    );
+    // The same verdicts as with two layers: nothing is blocked for the
+    // mode before a frame is planned.
+    let two = stdout(&harness(&["--fence-source", "none", "fences"]));
+    assert_eq!(verdicts(&text), verdicts(&two));
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn the_default_and_frame_layers_2_print_no_layers_line() {
+    for args in [
+        &["--fence-source", "none", "fences"][..],
+        &["--fence-source", "none", "--frame-layers", "2", "fences"][..],
+    ] {
+        let text = stdout(&harness(args));
+        assert!(!text.contains("fence_frame_layers"), "{args:?}: {text}");
+        assert_eq!(verdicts(&text).len(), 5, "{args:?}");
+    }
+}
+
+fn galcore_release(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_drm-harness"))
+        .arg("galcore-release")
+        .args(args)
+        .output()
+        .expect("run the harness")
+}
+
+/// `galcore-release` on a device path that does not exist: one open-failed
+/// line, no id line, exit 1; usage errors exit 2; `--help` exits 0. No
+/// galcore device is ever opened here.
+#[test]
+fn galcore_release_exit_codes_without_a_device() {
+    let out = galcore_release(&["--device", DEVICE, "--signal-id", "3", "4"]);
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert_eq!(
+        stdout(&out),
+        "galcore_release result=open-failed reason=galcore-not-present step=open errno=2\n"
+    );
+    for args in [
+        &[][..],
+        &["--signal-id"][..],
+        &["--signal-id", "x"][..],
+        &["--signal-id", "3", "--destroy"][..],
+    ] {
+        let out = galcore_release(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        assert!(stdout(&out).is_empty(), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("drm-harness: galcore-release: "), "{err}");
+        assert!(err.contains("Usage: drm-harness galcore-release"), "{err}");
+    }
+    let out = galcore_release(&["--help"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(stdout(&out).contains("--signal-id <ID>..."));
+    // The main help points at it.
+    let out = harness(&["--help"]);
+    assert!(stdout(&out).contains("drm-harness galcore-release"));
 }

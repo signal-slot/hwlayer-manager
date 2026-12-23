@@ -16,12 +16,19 @@ Optional "absent" list in the EXPECT file: colours that must NOT appear. Entry:
 "tolerance": <top-level tolerance>, "picture": "a"|"b"}. The share of a 32x32
 sample grid of the region within RGB distance `tolerance` of `colour` must be
 below `threshold`. Files without the key behave as before.
+
+Optional "stat" key, top level or per region (the region's wins): "mean"
+(default) or "median", the statistic taken over the region's 16x16 sample
+grid (median is per channel). The distance and tolerance rule is the same.
+Files without the key behave as before; the report names the statistic only
+when it is not mean.
 """
 import copy
 import json
 import math
 import os
 import re
+import statistics
 import struct
 import sys
 import zlib
@@ -29,6 +36,7 @@ import zlib
 SAMPLES = 16  # sample grid per region side
 ABSENT_SAMPLES = 32  # finer grid for absent-colour checks
 ABSENT_THRESHOLD = 0.02  # default maximum matching fraction
+STATS = ("mean", "median")  # region statistics; mean is the default
 
 
 class CheckError(Exception):
@@ -258,11 +266,14 @@ def map_point(c, u, v):
     return tx + (bx - tx) * v, ty + (by - ty) * v
 
 
-def mean_colour(img, corners, rect):
+def mean_colour(img, corners, rect, stat="mean"):
+    """Colour of rect over a SAMPLES x SAMPLES grid: the mean (default) or
+    the per-channel median of the samples."""
     u0, v0, u1, v1 = rect
     if not (0 <= u0 < u1 <= 1 and 0 <= v0 < v1 <= 1):
         raise CheckError("region rect must satisfy 0<=u0<u1<=1, 0<=v0<v1<=1: %r" % (rect,))
     acc, n = [0, 0, 0], 0
+    chans = ([], [], [])
     for j in range(SAMPLES):
         v = v0 + (v1 - v0) * (j + 0.5) / SAMPLES
         for i in range(SAMPLES):
@@ -276,6 +287,11 @@ def mean_colour(img, corners, rect):
             acc[1] += p[1]
             acc[2] += p[2]
             n += 1
+            if stat == "median":
+                for k in range(3):
+                    chans[k].append(p[k])
+    if stat == "median":
+        return tuple(float(statistics.median(c)) for c in chans)
     return tuple(a / n for a in acc)
 
 
@@ -310,11 +326,20 @@ def prepare(img, exp, rotation, corners=None):
     return img, corners or panel_corners(img, exp.get("panel", "auto"))
 
 
-def measure(img, corners, regions):
-    return {r["name"]: mean_colour(img, corners, r["rect"]) for r in regions}
+def region_stat(r, default_stat):
+    """The statistic of region r: its own "stat", else the file's, else mean."""
+    st = r.get("stat", default_stat)
+    if st not in STATS:
+        raise CheckError("stat must be one of %s, not %r" % (", ".join(STATS), st))
+    return st
 
 
-def check_regions(regions, means, default_tol):
+def measure(img, corners, regions, default_stat="mean"):
+    return {r["name"]: mean_colour(img, corners, r["rect"], region_stat(r, default_stat))
+            for r in regions}
+
+
+def check_regions(regions, means, default_tol, default_stat="mean"):
     rows = []
     for r in regions:
         if "expect" not in r:
@@ -322,8 +347,12 @@ def check_regions(regions, means, default_tol):
         m = means[r["name"]]
         tol = float(r.get("tolerance", default_tol))
         d = dist(m, r["expect"])
-        rows.append(dict(name=r["name"], measured=m, expected=r["expect"],
-                         distance=d, tolerance=tol, ok=d <= tol))
+        row = dict(name=r["name"], measured=m, expected=r["expect"],
+                   distance=d, tolerance=tol, ok=d <= tol)
+        st = region_stat(r, default_stat)
+        if st != "mean":  # mean rows stay as they were, in the report and --json
+            row["stat"] = st
+        rows.append(row)
     return rows
 
 
@@ -353,9 +382,12 @@ def run(exp, img_a, img_b=None, rotation=None):
     if len(set(names)) != len(names):
         raise CheckError("duplicate region names")
     tol = float(exp.get("tolerance", 40))
+    st = exp.get("stat", "mean")
+    if st not in STATS:
+        raise CheckError("stat must be one of %s, not %r" % (", ".join(STATS), st))
     a, ca = prepare(img_a, exp, rotation)
-    ma = measure(a, ca, regions)
-    results = {"regions": check_regions(regions, ma, tol)}
+    ma = measure(a, ca, regions, st)
+    results = {"regions": check_regions(regions, ma, tol, st)}
     absent = exp.get("absent", [])
     ab_a = [e for e in absent if e.get("picture", "a") == "a"]
     ab_b = [e for e in absent if e.get("picture", "a") == "b"]
@@ -368,11 +400,11 @@ def run(exp, img_a, img_b=None, rotation=None):
     if img_b is not None:
         b, _ = prepare(img_b, exp, rotation, corners=ca)
         cb = ca
-        mb = measure(b, cb, regions)
+        mb = measure(b, cb, regions, st)
         rb = exp.get("regions_after")
         if rb:
-            mb_after = {r["name"]: mean_colour(b, cb, r["rect"]) for r in rb}
-            results["regions_after"] = check_regions(rb, mb_after, tol)
+            mb_after = measure(b, cb, rb, st)
+            results["regions_after"] = check_regions(rb, mb_after, tol, st)
         cmp_rows = []
         for c in exp.get("compare", []):
             nm = c["region"]
@@ -409,7 +441,8 @@ def report(res):
         for r in res.get(key, []):
             lines.append("%-5s %s%-16s measured %s expected %s distance %6.1f tol %5.1f" % (
                 "PASS" if r["ok"] else "FAIL", "after:" if key == "regions_after" else "",
-                r["name"], fmt(r["measured"]), fmt(r["expected"]), r["distance"], r["tolerance"]))
+                r["name"], fmt(r["measured"]), fmt(r["expected"]), r["distance"], r["tolerance"])
+                + (" stat %s" % r["stat"] if "stat" in r else ""))
     for r in res.get("compare", []):
         lines.append("%-5s compare %-16s want %-7s distance %6.1f threshold %5.1f  A %s B %s" % (
             "PASS" if r["ok"] else "FAIL", r["name"], r["expect"], r["distance"],
@@ -547,6 +580,36 @@ def self_test():
     check(not run(exp_fw, full_pic)["pass"], "full-frame picture with wrong colour fails")
     check(panel_corners(full_pic, "full") == panel_corners(full_pic, [[0, 0], [199, 0], [199, 99], [0, 99]]),
           "panel full equals explicit edge corners")
+
+    # "stat": median: a white bar over 3 of the region's 16 sample columns
+    # moves the mean out of the tolerance but not the per-channel median
+    bar = _synth([(0.0, 0.0, 1.0, 1.0, BLUE), (0.50, 0.0, 0.58, 1.0, (255, 255, 255))],
+                 margin=(0, 0), rot180=False)
+    reg = [{"name": "blue", "rect": [0.42, 0.1, 0.82, 0.9], "expect": BLUE}]
+    exp_mean = {"rotation": 0, "tolerance": 48, "panel": "full", "regions": reg}
+    exp_med = dict(exp_mean, stat="median")
+    res = run(exp_mean, bar)
+    check(not res["pass"] and "stat" not in res["regions"][0], "bar moves the mean out (no stat key)")
+    check("stat" not in report(res), "mean rows do not name the statistic")
+    res = run(exp_med, bar)
+    check(res["pass"] and res["regions"][0]["measured"] == tuple(float(c) for c in BLUE),
+          "top-level stat median ignores the bar")
+    check(report(res).splitlines()[0].endswith(" stat median"), "median row names the statistic")
+    exp_reg = copy.deepcopy(exp_mean)
+    exp_reg["regions"][0]["stat"] = "median"
+    check(run(exp_reg, bar)["pass"], "per-region stat median")
+    exp_back = copy.deepcopy(exp_reg)
+    exp_back["stat"] = "median"
+    exp_back["regions"][0]["stat"] = "mean"
+    check(not run(exp_back, bar)["pass"], "region stat mean wins over the file's median")
+    check(run(dict(exp_mean, stat="mean"), bar)["regions"][0]
+          == run(exp_mean, bar)["regions"][0], "explicit stat mean equals no key")
+    for bad in ({"stat": "mode"}, {"regions": [dict(reg[0], stat="max")]}):
+        try:
+            run(dict(exp_mean, **bad), bar)
+            check(False, "unknown stat must be an error")
+        except CheckError:
+            check(True, "unknown stat rejected")
 
     check_readme_examples(check)
 

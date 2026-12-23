@@ -1,0 +1,73 @@
+DISPLAY-GUARD stopped init.d/S49weston
+harness version=0.1.0 scenario=readiness-latch args="--device /dev/dri/card0 --connector HDMI-A-1 --profile generic --fence-source kbase-kcpu --hold-ms 5000 --latch-timeout-ms 2500 --readiness-timeout-ms 1500,4000,7000 --trace <dir>/trace-rl.log readiness-latch"
+FENCE-SOURCE kbase-kcpu reason=opened
+KBASE-SOURCE api=1.38 ddk=K:g29p1-11eac0(GPL) signal_timeout_ms=10000 gate=sw_sync release_ms=0.032
+fence_source source=kbase-kcpu hold_limit_ms=9000
+plane 59: IN_FENCE_FD yes
+plane 77: IN_FENCE_FD yes
+plane 106: IN_FENCE_FD yes
+plane 124: IN_FENCE_FD yes
+plane 149: IN_FENCE_FD yes
+plane 167: IN_FENCE_FD yes
+plane 184: IN_FENCE_FD yes
+plane 203: IN_FENCE_FD yes
+crtc 94: OUT_FENCE_PTR yes
+crtc 141: OUT_FENCE_PTR yes
+readiness_latch_params source=kbase-kcpu hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500,4000,7000 above_hold_default=false hold_limit_ms=9000 margin_ms=500 drop_tolerance_ms=100 report_tolerance_ms=100
+session scenario=readiness-latch source=master device=/dev/dri/card0 driver=rockchip master=yes profile=generic producers=local
+output index=0 id=94 connector=HDMI-A-1 width=1920 height=1080 refresh_mhz=60000 mode=1920x1080 vrefresh=60 clock_khz=148500 selected=yes
+output index=1 id=141 connector=DSI-1 width=1024 height=600 refresh_mhz=56059 mode=1024x600 vrefresh=56 clock_khz=45000 selected=no
+plane id=59 kind=primary zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=106 kind=primary zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YVYU,VYUY,YUYV,UYVY,VU24
+plane id=149 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=167 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30,YU08,YU10,YUYV,VU24,VU30,XR30@0x800000000000022,AR30@0x800000000000022,XB30@0x800000000000022,AB30@0x800000000000022,XR24@0x800000000000022,AR24@0x800000000000022
+plane id=184 kind=overlay zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=203 kind=overlay zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG24,BG24,RG16,BG16,AR15,AB15,XR15,XB15,NV12,NV21,NV16,NV61,NV24,NV42,NV15,NV20,NV30
+plane id=77 kind=cursor zpos=0..9 on_output=yes alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+plane id=124 kind=cursor zpos=0..9 on_output=no alpha=true blend_mask=7 scaling=false formats=XR30,AR30,XB30,AB30,XR24,AR24,XB24,AB24,RG16,BG16,AR15,AB15,XR15,XB15
+step label=readiness-latch-below-latch-a expect="frame A: red rectangle over green full screen" t_ns=23483547498431
+assign step=readiness-latch-below-latch-a layer=0 buffer=1 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-below-latch-a layer=1 buffer=2 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-below-latch-a layers=2 assigned=2 planes=59,149
+assign step=readiness-latch-below-latch-b layer=0 buffer=3 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-below-latch-b layer=1 buffer=4 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-below-latch-b layers=2 assigned=2 planes=59,149
+commit step=readiness-latch-below-latch-b submission=2 fenced=yes planes=59,149
+step label=readiness-latch-below-latch-start expect="frame A: red rectangle over green full screen" t_ns=23483566781826
+step label=readiness-latch-below-latch-end expect="frame A: red rectangle over green full screen" t_ns=23488566889879
+FENCE-SIGNAL scenario=readiness-latch-below-latch rep=1 submission=2 t_ns=23488566963129
+step label=readiness-latch-below-latch-signalled expect="frame B (the engine says A)" t_ns=23488567034754
+readiness_latch case=below-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=1500 source=kbase-kcpu submission=2 create_ns=23483566436574 fwp_tick=45 fwp_ns=23483566445366 submit_tick=46 commit_ns=23483566763326 latch_timeout_tick=none latch_timeout_ns=none latch_timeouts=0 dropped_tick=1548 dropped_ns=23485069007212 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=23488566963129 signal_tick=5046 presented_tick=none presented_ns=none unexpected_latch_tick=5062 unexpected_latch_ns=23488582801880 flip_sequence=1306 flip_timestamp_ns=23488582744000 watched_until_tick=5062 readiness_signalled_after=0 latch_timeout_reported=false dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-below-latch PASS H=5000 L=2500 R=1500: Dropped{B} at t_fwp+R+3ms (buffers TimedOut), no LatchTimeout{B}, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +16ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-latch-a expect="frame A: red rectangle over green full screen" t_ns=23488610049235
+assign step=readiness-latch-above-latch-a layer=0 buffer=5 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-latch-a layer=1 buffer=6 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-latch-a layers=2 assigned=2 planes=59,149
+assign step=readiness-latch-above-latch-b layer=0 buffer=7 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-latch-b layer=1 buffer=8 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-latch-b layers=2 assigned=2 planes=59,149
+commit step=readiness-latch-above-latch-b submission=4 fenced=yes planes=59,149
+step label=readiness-latch-above-latch-start expect="frame A: red rectangle over green full screen" t_ns=23488616702687
+step label=readiness-latch-above-latch-end expect="frame A: red rectangle over green full screen" t_ns=23493616814781
+FENCE-SIGNAL scenario=readiness-latch-above-latch rep=2 submission=4 t_ns=23493616889865
+step label=readiness-latch-above-latch-signalled expect="frame B (the engine says A)" t_ns=23493616963074
+readiness_latch case=above-latch hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=4000 source=kbase-kcpu submission=4 create_ns=23488616380685 fwp_tick=5095 fwp_ns=23488616388019 submit_tick=5095 commit_ns=23488616678520 latch_timeout_tick=7602 latch_timeout_ns=23491122705495 latch_timeouts=1 dropped_tick=9107 dropped_ns=23492628649068 drop_reason=replaced readiness_after=TimedOut fence_state_before_signal=pending signal_ns=23493616889865 signal_tick=10096 presented_tick=none presented_ns=none unexpected_latch_tick=10112 unexpected_latch_ns=23493632837034 flip_sequence=1609 flip_timestamp_ns=23493632774000 watched_until_tick=10112 readiness_signalled_after=0 latch_timeout_reported=true dropped=true latched_after_signal=false kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-latch PASS H=5000 L=2500 R=4000: Dropped{B} at t_fwp+R+12ms (buffers TimedOut), one LatchTimeout{B} at t_submit+L+7ms before the drop, no Presented{B}; after the signal the kernel flipped the dropped commit: UnexpectedLatch{B} +16ms (engine and screen disagree, as the note reads)
+step label=readiness-latch-above-hold-a expect="frame A: red rectangle over green full screen" t_ns=23493659729220
+assign step=readiness-latch-above-hold-a layer=0 buffer=9 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-hold-a layer=1 buffer=10 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-hold-a layers=2 assigned=2 planes=59,149
+assign step=readiness-latch-above-hold-b layer=0 buffer=11 plane=59 kind=primary zpos=0 alpha=0xffff blend=Opaque src=0,0,1920x1080 dst=0,0,1920x1080
+assign step=readiness-latch-above-hold-b layer=1 buffer=12 plane=149 kind=overlay zpos=1 alpha=0xffff blend=Opaque src=0,0,960x540 dst=480,270,960x540
+plan step=readiness-latch-above-hold-b layers=2 assigned=2 planes=59,149
+commit step=readiness-latch-above-hold-b submission=6 fenced=yes planes=59,149
+step label=readiness-latch-above-hold-start expect="frame A: red rectangle over green full screen" t_ns=23493666724549
+step label=readiness-latch-above-hold-end expect="frame A: red rectangle over green full screen" t_ns=23498666838893
+FENCE-SIGNAL scenario=readiness-latch-above-hold rep=3 submission=6 t_ns=23498666912185
+step label=readiness-latch-above-hold-signalled expect="frame B: blue rectangle over yellow full screen" t_ns=23498666975435
+readiness_latch case=above-hold hold_ms=5000 latch_timeout_ms=2500 readiness_timeout_ms=7000 source=kbase-kcpu submission=6 create_ns=23493666409464 fwp_tick=10145 fwp_ns=23493666417505 submit_tick=10146 commit_ns=23493666701590 latch_timeout_tick=12652 latch_timeout_ns=23496172703273 latch_timeouts=1 dropped_tick=none dropped_ns=none drop_reason=none readiness_after=none fence_state_before_signal=pending signal_ns=23498666912185 signal_tick=15146 presented_tick=15162 presented_ns=23498682913395 unexpected_latch_tick=none unexpected_latch_ns=none flip_sequence=1912 flip_timestamp_ns=23498682801000 watched_until_tick=17265 readiness_signalled_after=0 latch_timeout_reported=true dropped=false latched_after_signal=true kernel_flip=true backend_latch_timeout_logged=true screen=unobserved
+VERDICT readiness-latch-above-hold PASS H=5000 L=2500 R=7000: one LatchTimeout{B} at t_submit+L+6ms while held, no drop up to t_fwp+R+100ms, Presented{B} +16ms after the signal (engine and screen agree)
+fence_cleanup signalled_to=3 result=ok
+trace lines=37 failed=0
+DISPLAY-GUARD restored init.d/S49weston active
+display-guard exit 0

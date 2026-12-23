@@ -1,0 +1,25 @@
+# preflight, form: drm-harness fence-source-check --fence-source galcore (no DRM card, no commit), three runs as root, observed 2026-12-23
+# (the first line is display-guard.sh detect, which printed nothing on this OpenRC board; last line: dmesg | wc -l after the three runs)
+detect_rc=0
+# run 1, form: drm-harness fence-source-check --fence-source galcore, date -u 06:03:30Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.030
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+# run 2, form: drm-harness fence-source-check --fence-source galcore, date -u 06:03:30Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.029
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+# run 3, form: drm-harness fence-source-check --fence-source galcore, date -u 06:03:30Z
+harness version=0.1.0 scenario=fence-source-check args="--fence-source galcore"
+FENCE-SOURCE galcore reason=opened
+GALCORE-SOURCE abi=nxp-6.4.11 version=6.4.11 build=1190909 hw_type=2 release_ms=0.057
+fence_source_check source=galcore held=0 result=opened
+exit=0
+
+424
