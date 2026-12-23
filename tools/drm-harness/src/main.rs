@@ -334,6 +334,14 @@ fn usage() -> String {
          \x20                       fence-timeout: the engine's latch timeout of its two runs,\n\
          \x20                       below and above --hold-ms [default: hold/2, hold*2];\n\
          \x20                       readiness-latch: its L is the first value\n\
+         \x20 --frame-layers <1|2>  fence-hold, fence-signal, fence-timeout (also in fences):\n\
+         \x20                       layers per frame [default: 2, red over green and blue over\n\
+         \x20                       yellow on two planes]. 1: the same picture in one\n\
+         \x20                       full-screen buffer on the primary plane, which carries the\n\
+         \x20                       IN_FENCE_FD, for outputs with one plane per CRTC; BLOCKED\n\
+         \x20                       if frame A is not planned on the primary plane alone.\n\
+         \x20                       fence-error and fence-badfd keep two layers. With 1 each\n\
+         \x20                       scenario prints `fence_frame_layers scenario=<S> layers=<N>`\n\
          {}\
          \x20 -h, --help            print this help\n\
          \n\
@@ -492,6 +500,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
     let mut repeats = None;
     let mut latch = None;
     let mut readiness = None;
+    let mut frame_layers = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (key, inline) = match arg.split_once('=') {
@@ -557,6 +566,9 @@ fn parse(args: &[String]) -> Result<Command, String> {
             }
             "--latch-timeout-ms" if mode == "run" => {
                 latch = Some(fences::parse_latch(&value(key)?)?)
+            }
+            "--frame-layers" if mode == "run" => {
+                frame_layers = Some(fences::FrameLayers::parse(&value(key)?)?)
             }
             "--readiness-timeout-ms" if mode == "run" => {
                 readiness = Some(readiness_latch::parse_flag(&value(key)?)?)
@@ -699,6 +711,12 @@ fn parse(args: &[String]) -> Result<Command, String> {
     if scenario != "all" && !known && !fenced {
         return Err(format!("unknown scenario {scenario}"));
     }
+    if frame_layers.is_some() && !fences::is_fence_scenario(&scenario) {
+        return Err(format!(
+            "--frame-layers is for fence-hold, fence-signal, fence-timeout and fences, \
+             not {scenario}"
+        ));
+    }
     if !fenced {
         for (given, option) in [
             (fence_source.is_some(), "--fence-source"),
@@ -763,7 +781,8 @@ fn parse(args: &[String]) -> Result<Command, String> {
             repeats.unwrap_or(fences::REPEATS),
             latch.unwrap_or((None, None)),
         )?
-        .with_hold_after_signal_ms(hold_after.unwrap_or(0))?;
+        .with_hold_after_signal_ms(hold_after.unwrap_or(0))?
+        .with_frame_layers(frame_layers.unwrap_or_default());
         if readiness_latch::is_scenario(&scenario) {
             let timeouts = readiness_latch::Timeouts::new(
                 fence_options.hold_ms,
@@ -1900,6 +1919,65 @@ mod tests {
         }
         assert!(parse(&args("--hold-after-signal-ms 99999999999 fence-hold")).is_err());
         assert!(parse(&args("--hold-after-signal-ms 5 all")).is_err());
+    }
+
+    #[test]
+    fn frame_layers_option_parses_and_defaults_to_two() {
+        let layers = |text: &str| match parse(&args(text)).unwrap() {
+            Command::Fences(_, fo, _, _, _) => fo.frame_layers,
+            _ => panic!("not a fence run: {text}"),
+        };
+        // Without the option every fence scenario keeps two layers.
+        for scenario in ["fence-hold", "fence-signal", "fence-timeout", "fences"] {
+            assert_eq!(
+                layers(&format!("--fence-source none {scenario}")),
+                fences::FrameLayers::Two
+            );
+        }
+        assert_eq!(
+            fences::FenceOptions::default().frame_layers,
+            fences::FrameLayers::Two
+        );
+        assert_eq!(
+            layers("--fence-source none --frame-layers 1 fences"),
+            fences::FrameLayers::One
+        );
+        assert_eq!(
+            layers("--fence-source none --frame-layers=1 fence-hold"),
+            fences::FrameLayers::One
+        );
+        assert_eq!(
+            layers("--fence-source galcore --frame-layers 2 fence-signal"),
+            fences::FrameLayers::Two
+        );
+        // F3a and F3b accept it (they keep two layers when run).
+        assert_eq!(
+            layers("--fence-source none --frame-layers 1 fence-badfd"),
+            fences::FrameLayers::One
+        );
+        for (text, message) in [
+            (
+                "--frame-layers 3 fence-hold",
+                "--frame-layers: expected 1 or 2",
+            ),
+            (
+                "--frame-layers 0 fence-hold",
+                "--frame-layers: expected 1 or 2",
+            ),
+            (
+                "--frame-layers fence-hold",
+                "expected 1 or 2, not fence-hold",
+            ),
+            ("fence-hold --frame-layers", "--frame-layers needs a value"),
+            ("--frame-layers 1 two-planes", "--frame-layers is for"),
+            ("--frame-layers 1 all", "--frame-layers is for"),
+            ("--frame-layers 1 implicit-hold", "--frame-layers is for"),
+            ("--frame-layers 1 readiness-latch", "--frame-layers is for"),
+        ] {
+            let error = parse(&args(text)).err().unwrap_or_else(|| panic!("{text}"));
+            assert!(error.contains(message), "{text}: {error}");
+        }
+        assert!(usage().contains("--frame-layers <1|2>"));
     }
 
     #[test]

@@ -210,7 +210,7 @@ fn run_one(
 /// Exports frame B's buffers as dma-bufs. `Err` is the BLOCKED verdict.
 fn export_b(s: &Session, p: &Pictures, name: &str) -> Result<Vec<OwnedFd>, Verdict> {
     let mut fds = Vec::new();
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         match s.engine.backend().export_dmabuf(b) {
             Ok(fd) => fds.push(fd),
             Err(error) => {

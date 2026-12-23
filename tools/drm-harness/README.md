@@ -81,6 +81,7 @@ drm-harness [OPTIONS] <SCENARIO>
 | `--repeats <N>` | 20 | `fence-signal`: repetitions (1 to 1000) |
 | `--hold-after-signal-ms <N>` | 0 (off) | `fence-hold`: after the signal and the flip, keep frame B on screen N ms, then tear down. Adds `step` records `label=fence-hold-frame-b-shown` (B latched) and `label=fence-hold-frame-b-hold-end`; `scripts/fence-step-snap.sh -l 'fence-hold-frame-b-shown=1.5'` can trigger a KVM still on the first. Without it neither record is printed |
 | `--latch-timeout-ms <BELOW>[,<ABOVE>]` | hold/2, hold*2 | `fence-timeout`: the engine's latch timeout of its first run (below `--hold-ms`) and second run (above it); `,<ABOVE>` alone sets only the second. `readiness-latch`: its L is the first value |
+| `--frame-layers 1\|2` | 2 | `fence-hold`, `fence-signal`, `fence-timeout` (also in `fences`): layers per frame. 2 is the `two-planes` geometry. 1 draws the same picture into one full-screen buffer on the primary plane, which carries the `IN_FENCE_FD`, for outputs with one plane per CRTC; see [One-layer frames](#one-layer-frames). Refused with any other scenario |
 | `--readiness-timeout-ms <A>[,<B>[,<C>]]` | (L+500)/2, hold-1000, hold+2000 | `readiness-latch`: the engine's readiness timeout of `below-latch`, `above-latch`, `above-hold`; an empty part keeps its default. R < L, L < R < hold and R > hold, else exit 2. The default `above-hold` value is lowered to the note's bound for the source (4500 for `panthor`, the hold limit for `v3d` and `kbase-kcpu`), never below hold+1000. The used values are printed in a `readiness_latch_params` record |
 
 Example for a camera run on the LVDS panel:
@@ -402,6 +403,34 @@ a property does not say the driver honours a fence.
 `all` does not run them. The fence options are refused with any other
 scenario, and the fence scenarios refuse `--provoke` and
 `--producers external`.
+
+### One-layer frames
+
+By default every frame of the fence scenarios has two layers on one CRTC:
+frame A is a red rectangle over a green full screen, frame B a blue
+rectangle over a yellow full screen, each on two planes. An output with one
+plane per CRTC finds no plan for that (`imx-drm` on the Armadillo-X2 gave
+`validate: Plan(NoPlane { layer: 1, ... })` before any fence was attached,
+`docs/fences/in-fence-armadillo-x2-2026-12-22.md`, observed 2026-12-22).
+`--frame-layers 1` gives F1 (`fence-hold`), F2 (`fence-signal`) and F4
+(`fence-timeout`) one layer per frame: the same picture drawn into one
+full-screen buffer, so the `step` records' `expect` texts stay true. Frame
+B's one buffer is pending on the fence, so it is the buffer whose plane
+gets the `IN_FENCE_FD`. The scenarios measure what they do with two layers:
+F1 that B does not latch while its fence is pending (and A's buffer is not
+released) and latches after the signal, F2 the order and the
+signal-to-presented latency of each repetition, F4 the wait on the fence
+with the engine's latch timeout below and above `--hold-ms`. Frame A must
+be planned as one layer on the primary plane; otherwise the scenario is
+`BLOCKED one-layer frame not on the primary plane (plane <ID> is <KIND>)`
+or `BLOCKED one-layer frame planned on <N> planes, not the primary plane
+alone`, after frame A was shown and before a fence is made. F3a
+(`fence-error`) and F3b (`fence-badfd`) keep two layers, exactly as
+without the option. With `--frame-layers 1` each scenario of the run prints
+`fence_frame_layers scenario=<S> layers=<1|2>` before its verdict; the
+default (and `--frame-layers 2`) prints no such line and is unchanged.
+`readiness-latch`, `implicit-hold` and `implicit-override` refuse the
+option (exit 2).
 
 **Fence source** (`--fence-source`, the design's §3 rule narrowed by plan
 #413): `sw_sync` is used only if debugfs is **already** mounted at

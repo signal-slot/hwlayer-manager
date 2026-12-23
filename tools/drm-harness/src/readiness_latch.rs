@@ -896,14 +896,14 @@ fn commit_b(
     name: &str,
     token: ReadyToken,
 ) -> Result<Result<Committed, u32>, String> {
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .begin_write(b)
             .map_err(|e| format!("begin_write B: {}", describe(&e)))?;
     }
     let fwp_tick = s.tick();
     let fwp_ns = now_ns();
-    for b in p.b_buffers {
+    for &b in &p.b_buffers {
         s.engine
             .finish_write_pending(b, token)
             .map_err(|e| format!("finish_write_pending B: {}", describe(&e)))?;
